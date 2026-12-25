@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { codeWord } from '../plainWords';
 
 type TypeRow = { label: string; enabled: boolean; sku: string };
 type Req = { user: string; handle: string | null; type: string; status: string; note?: string; orderId?: string | null; at?: number };
@@ -29,7 +30,7 @@ export function BadgeDesk() {
         {reqs.error ? <ApiErr msg={reqs.error} off={reqs.off} retry={reqs.reload} /> : (reqs.data ?? []).length === 0 ? <p className="muted small">No requests.</p> :
           <table className="tbl small mt"><thead><tr><th>Who</th><th>Badge</th><th>Note</th><th>Paid</th><th>Decision</th></tr></thead><tbody>
             {(reqs.data ?? []).map(r => { const id = `${r.type}:${r.user}`; return <tr key={id}>
-              <td>{r.handle ?? r.user}</td><td>{r.type}</td><td style={{ maxWidth: 260 }}>{r.note}</td><td>{r.orderId ? 'yes' : '—'}</td>
+              <td>{r.handle ?? r.user}</td><td>{codeWord(r.type)}</td><td style={{ maxWidth: 260 }}>{r.note}</td><td>{r.orderId ? 'yes' : '—'}</td>
               <td>{r.status === 'pending' ? <div className="row">
                 <input placeholder="Reason (shown to the user)" value={reason[id] ?? ''} onChange={e => setReason(x => ({ ...x, [id]: e.target.value }))} />
                 {(['approve', 'reject', 'unable'] as const).map(d => <button key={d} className={`btn sm ${d === 'approve' ? 'prism' : 'ghost'}`} disabled={(reason[id] ?? '').trim().length < 3}

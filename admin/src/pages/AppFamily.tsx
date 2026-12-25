@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi, uploadFile, API_URL } from '../api';
 import { Off } from '../TurnOn';
+import { codeWord } from '../plainWords';
 
 type Link = { url: string; enabled: boolean; appUrl?: string; latestVersion?: string; minVersion?: string; kind?: string };
 type App = { name: string; tagline?: string; iconUrl?: string; enabled: boolean; order: number; selfApp?: boolean; people?: 'everyone' | 'stores' | 'drivers'; android: Link; ios: Link; web: Link;
@@ -77,7 +78,7 @@ function Editor({ id, app, onDone }: { id: string; app: App; onDone: () => void 
     {!a.selfApp ? <label className="mt">Who gets it <select value={a.people ?? 'everyone'} onChange={e => setA({ ...a, people: e.target.value as App['people'] })}>
       <option value="everyone">Everyone</option><option value="stores">Stores only (partner app)</option><option value="drivers">Drivers only (partner app)</option></select></label> : null}
     {!a.selfApp ? <div className="mt">
-      <div className="row">{(['global', 'regions'] as const).map(s => <button key={s} className={'btn sm ' + (a.where?.scope === s ? 'prism' : 'ghost')} onClick={() => setA({ ...a, where: { ...a.where!, scope: s } })}>{s === 'global' ? 'Everywhere' : 'Only in chosen states / cities'}</button>)}</div>
+      <div className="row">{(['global', 'regions'] as const).map(s => <button key={s} className={'btn sm ' + (a.where?.scope === s ? 'prism' : 'ghost')} aria-pressed={a.where?.scope === s} onClick={() => setA({ ...a, where: { ...a.where!, scope: s } })}>{s === 'global' ? 'Everywhere' : 'Only in chosen states / cities'}</button>)}</div>
       {a.where?.scope === 'regions' ? <div className="grid mt oaf" style={{ gridTemplateColumns: '1fr 1fr', gap: 10 }}>
         <label>States (codes or names, comma separated)<input value={a.where.states.join(', ')} onChange={e => setA({ ...a, where: { ...a.where!, states: e.target.value.split(',').map(x => x.trim()).filter(Boolean) } })} placeholder="TN, Karnataka" /></label>
         <label>Cities (comma separated)<input value={a.where.cities.join(', ')} onChange={e => setA({ ...a, where: { ...a.where!, cities: e.target.value.split(',').map(x => x.trim()).filter(Boolean) } })} placeholder="Dharmapuri, Chennai" /></label>
@@ -140,7 +141,7 @@ export function AppFamily() {
     </Card>
     <Card title={`Waiting for approval (${pending.length})`}>
       {!pending.length ? <p className="muted">Nothing waiting.</p> : <table><thead><tr><th>Change</th><th>By</th><th>Reason</th><th>When</th><th /></tr></thead><tbody>
-        {pending.map(c => <tr key={c.id}><td><b>{c.kind}</b> {c.target}{c.payload?.enabled !== undefined ? <span className="small muted"> · {c.payload.enabled ? 'on' : 'off'}</span> : null}</td>
+        {pending.map(c => <tr key={c.id}><td><b>{codeWord(c.kind)}</b> {c.target}{c.payload?.enabled !== undefined ? <span className="small muted"> · {c.payload.enabled ? 'on' : 'off'}</span> : null}</td>
           <td className="small">{c.by}</td><td className="small">{c.reason}</td><td className="small">{when(c.at)}</td>
           <td className="row" style={{ gap: 6 }}>{!own(c) || canSelf(c) ? <button className="btn sm prism" onClick={() => decide(c.id, 'approve')}>{own(c) ? 'Approve my own change' : 'Approve'}</button> : <span className="small muted">Needs another person</span>}{!own(c) ? <button className="btn sm ghost" onClick={() => decide(c.id, 'reject')}>Reject</button> : <button className="btn sm ghost" onClick={() => decide(c.id, 'withdraw')}>Withdraw</button>}</td></tr>)}
       </tbody></table>}
@@ -157,6 +158,6 @@ export function AppFamily() {
           <td className="row" style={{ gap: 6 }}><button className="btn sm ghost" onClick={() => setEdit(id)}>Edit</button><button className="btn sm ghost" onClick={() => void links(id)}>Check links</button>{!a.selfApp ? <button className="btn sm ghost" onClick={() => remove(id)}>Remove</button> : null}</td>
         </tr>)}</tbody></table>
     </Card>
-    <Card title="Recent decisions">{!history.length ? <p className="muted">None yet.</p> : <ul className="small">{history.slice(0, 15).map(c => <li key={c.id}>{when(c.decidedAt)} · {c.kind} {c.target} · <b>{c.status}</b> by {c.decidedBy} (proposed by {c.by}){c.selfApproved ? <b> · self-approved</b> : null}</li>)}</ul>}</Card>
+    <Card title="Recent decisions">{!history.length ? <p className="muted">None yet.</p> : <ul className="small">{history.slice(0, 15).map(c => <li key={c.id}>{when(c.decidedAt)} · {codeWord(c.kind)} {c.target} · <b>{codeWord(c.status)}</b> by {c.decidedBy} (proposed by {c.by}){c.selfApproved ? <b> · self-approved</b> : null}</li>)}</ul>}</Card>
   </div>;
 }

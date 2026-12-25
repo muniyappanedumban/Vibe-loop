@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { Off } from '../TurnOn';
+import { codeWord } from '../plainWords';
 
 type Policy = { contact: string; agencyRegistered: boolean };
 type Ready = { policy: Policy; launchReady: boolean; checks: { key: string; label: string; ok: boolean; count?: number }[] };
@@ -15,7 +16,7 @@ function CaseRow({ c, agencies, act, busy }: { c: Case; agencies: Record<string,
   const [why, setWhy] = useState(''); const [agency, setAgency] = useState('ncrp'); const [ref, setRef] = useState(''); const [sure, setSure] = useState(false);
   const base = `/admin/child-safety/cases/${encodeURIComponent(c.id)}`;
   return <tr><td><b>{c.title}</b><br /><small className="muted">{when(c.at)} · <code>{c.id}</code>{c.userId ? <> · person <code>{c.userId}</code></> : null}</small></td>
-    <td>{c.status}<br /><small>{c.hold ? `Evidence kept until ${when(c.hold.until)}` : 'Evidence is not on hold'}</small></td>
+    <td>{codeWord(c.status)}<br /><small>{c.hold ? `Evidence kept until ${when(c.hold.until)}` : 'Evidence is not on hold'}</small></td>
     <td className="small">{c.reports.length ? c.reports.map((x, i) => <div key={i}>{agencies[x.agency] ?? x.agency}: {x.reference} ({when(x.at)})</div>) : 'Not reported'}</td>
     <td><input aria-label={`Reason for ${c.id}`} placeholder="Reason (needed)" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} />
       <div className="row" style={{ flexWrap: 'wrap' }}><button className="btn sm" disabled={busy || !long(why)} onClick={async () => { if (await act(`${base}/hold`, { reason: why.trim() }, 'The evidence is on hold for 90 days')) setWhy(''); }}>{c.hold ? 'Extend the hold' : 'Put evidence on hold'}</button></div>

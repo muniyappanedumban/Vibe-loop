@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { KIT } from '../App';
 import { Quiet } from '../TurnOn';
 import { api, useApi } from '../api';
+import { codeWord } from '../plainWords';
 
 type Fault = { id: string; source: string; place: string; message: string; stack: string; where: string; method?: string | null; rid: string; version?: string | null; platform?: string | null; module: string; severity: 'high' | 'medium' | 'low';
   first: number; last: number; count: number; solved: boolean; back: boolean; log: { at: number; by: string; solved: boolean; note: string }[] };
@@ -28,7 +29,7 @@ export function ErrorDesk() {
 function Line({ f, write, reload }: { f: Fault; write: boolean; reload: () => void }) {
   const { Pill } = KIT; const [note, setNote] = useState(''), [busy, setBusy] = useState(false), [msg, setMsg] = useState('');
   const send = async (solved: boolean) => { if (busy) return; setBusy(true); setMsg(''); try { await api(`/admin/faults/${f.id}`, { method: 'POST', body: { solved, note: note.trim() } }); setNote(''); setMsg('Saved successfully.'); reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
-  return <tr><td className="small">{when(f.last)}</td><td className="small"><b>{f.place}</b>{f.module ? <div className="muted">{f.module}</div> : null}</td>
+  return <tr><td className="small">{when(f.last)}</td><td className="small"><b>{f.place}</b>{f.module ? <div className="muted">{codeWord(f.module)}</div> : null}</td>
     <td className="small"><div className="row wrap"><Pill tone={TONE[f.severity]}>{SAY[f.severity]}</Pill>{f.solved ? <Pill tone="mint">Solved</Pill> : f.back ? <Pill tone="red">Came back</Pill> : null}</div>
       <details><summary style={{ overflowWrap: 'anywhere' }}>{f.message}</summary>
         <p className="muted small">{[`First ${when(f.first)}`, f.where && `${f.method ?? ''} ${f.where}`.trim(), f.rid && `request ${f.rid}`, f.version && `version ${f.version}`, f.platform].filter(Boolean).join(' · ')}</p>
@@ -51,6 +52,6 @@ export function HealthBoard() {
       {b.areas.map(a => <tr key={a.area}><td>{a.area}</td>{b.days.map(d => <td key={d}>{a.byDay[d] || ''}</td>)}<td>{a.open}{a.high ? ` (${a.high} serious)` : ''}</td><td>{a.rising ? <Pill tone="red">Rising</Pill> : null}</td></tr>)}
     </tbody></table></div>}
     <h4 className="mt">Switch changes in these days</h4>
-    {!b.changes.length ? <p className="muted">None.</p> : <ul className="small">{b.changes.map((c, i) => <li key={i}>{when(c.at)} · {c.key} · {c.kind} · {c.by}{c.reason ? ` · ${c.reason}` : ''}</li>)}</ul>}
+    {!b.changes.length ? <p className="muted">None.</p> : <ul className="small">{b.changes.map((c, i) => <li key={i}>{when(c.at)} · {c.key} · {codeWord(c.kind)} · {c.by}{c.reason ? ` · ${c.reason}` : ''}</li>)}</ul>}
   </Card>;
 }

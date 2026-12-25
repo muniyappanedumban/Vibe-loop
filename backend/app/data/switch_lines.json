@@ -5709,7 +5709,7 @@
   },
   "rajiPriceWatch": {
     "name": "RAJI price alerts",
-    "line": "RAJI shows a person's Shop price alerts with each item's price line (needs priceHistory)."
+    "line": "RAJI shows a person's Shop price alerts with each item's price line. It needs the switch “Price history and alerts”."
   },
   "studioChapters": {
     "name": "Video chapters",

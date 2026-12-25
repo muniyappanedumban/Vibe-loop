@@ -22,7 +22,7 @@ export function TravelLines() {
   const save = (s: LineSet) => run(async () => { const { key, ...b } = e; await api(`/admin/travel/lines/${s.id}/feed`, { method: 'PUT', body: { url: b.url, keyIn: b.keyIn, keyName: b.keyName, modes: b.modes, credit: b.credit, on: b.on, allowed: b.allowed, key: key || (s.feed?.keySet ? null : '') } }); setOpen(''); }, `Live times for ${s.name} saved`);
   return <Card title="Metro and bus lines" extra={<Pill tone="gray">{`${r.data.sets.length} places`}</Pill>}>
     {msg ? <p className="note" role="status">{msg}</p> : null}
-    <p className="note">Lines with their stops in order, from open data. People only look: there is no booking. Each file has its source line, and people see it. Make the files with scripts/transit_lines.py.</p>
+    <p className="note">Lines with their stops in order, from open data. People only look: there is no booking. Each file names its source, and people see it. The files are made on the server from open data; the technical team does that.</p>
     <div className="row"><label>Load line files <input type="file" accept="application/json" multiple disabled={busy} onChange={x => { void files(x.target.files); x.target.value = ''; }} /></label></div>
     {r.data.sets.length ? <table className="mt"><thead><tr><th>Place</th><th>Lines</th><th>Stops</th><th>Data of</th><th>Live times</th><th></th></tr></thead><tbody>
       {r.data.sets.map(s => <tr key={s.id}><td><b>{s.name}</b><br /><span className="note">{s.credit}</span></td><td>{(Object.keys(s.count) as Mode[]).map(m => `${MODE[m]} ${s.count[m]}`).join(', ')}</td><td>{s.stops}</td><td>{s.date}</td>

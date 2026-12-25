@@ -4,6 +4,7 @@ import { sure } from '../Ask';
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { ApiError, ApprovalPending, api, useApi } from '../api';
+import { codeWord } from '../plainWords';
 
 type Prov = { name: string; configured: boolean; mode: 'test' | 'live' | null };
 type Info = { on: boolean; live: boolean; providers: Prov[]; payout?: { id: string; amount: number; status: string; creator: string; kyc: string; hold: { reason: string; by: string; at: number } | null; dispute: { id: string; amount: number; at: number } | null; waits: boolean;
@@ -59,7 +60,7 @@ export function SendConfirm({ pid, provider, onOk }: { pid: string; provider: st
   if (q.error) return <p role="alert">Couldn’t load this payout, so it can’t be approved here: {q.error} <button className="btn sm ghost" onClick={q.reload}>Try again</button></p>;
   if (!p) return <p className="muted">Loading the payout…</p>;
   const mode = q.data!.providers.find(x => x.name === provider && x.configured)?.mode;
-  return <div className="small"><p>Approving SENDS {rs(p.amount)} to {p.creator} with {NAME[provider] ?? provider} ({mode === 'live' ? 'LIVE: real money' : mode === 'test' ? 'test' : 'not set up now'}). The payout is {p.status}.</p>
+  return <div className="small"><p>Approving SENDS {rs(p.amount)} to {p.creator} with {NAME[provider] ?? provider} ({mode === 'live' ? 'LIVE: real money' : mode === 'test' ? 'test' : 'not set up now'}). The payout is {codeWord(p.status)}.</p>
     {p.hold ? <p role="alert"><b>Payouts on hold: {p.hold.reason}, since {when(p.hold.at)} ({p.hold.by}).</b></p> : null}{p.dispute ? <p role="alert"><b>Open dispute {p.dispute.id}, since {when(p.dispute.at)}.</b></p> : null}
     <input aria-label={`Type the creator ${p.creator}`} placeholder={`Type ${p.creator}`} value={who} autoComplete="off" onChange={e => setWho(e.target.value)} />
     <input aria-label="Type the amount in rupees" placeholder={`Type ${p.amount.toFixed(2)}`} inputMode="decimal" value={amt} autoComplete="off" onChange={e => setAmt(e.target.value)} />{!ready ? <p role="alert">{p.waits ? 'It can’t be sent: it waits until the hold and the dispute are over.' : p.status !== 'approved' ? `It can’t be sent: the payout is ${p.status}.` : 'This provider isn’t set up now, so it can’t be sent.'}</p> : null}</div>;
@@ -85,7 +86,7 @@ export function PayoutSend({ id, close, changed }: { id: string; close: () => vo
   return <Card title={`Send payout ${p.id}`} extra={<button className="btn sm ghost" onClick={close}>Close</button>}>
     {done ? <p role={done.bad ? 'alert' : 'status'} className={done.bad ? 'error' : ''}>{done.text}</p> : null}
     {q.error ? <ApiErr msg={q.error} off={q.off} retry={q.reload} /> : null}
-    <table><tbody><tr><td>Creator</td><td>{p.creator} · payout details {p.kyc}</td></tr><tr><td>Amount</td><td>{rs(p.amount)}</td></tr><tr><td>Status</td><td>{p.status}</td></tr>
+    <table><tbody><tr><td>Creator</td><td>{p.creator} · payout details {p.kyc}</td></tr><tr><td>Amount</td><td>{rs(p.amount)}</td></tr><tr><td>Status</td><td>{codeWord(p.status)}</td></tr>
       <tr><td>Hold</td><td>{p.hold ? <b>On hold: {p.hold.reason}, since {when(p.hold.at)} ({p.hold.by})</b> : 'none'}</td></tr>
       <tr><td>Open dispute</td><td>{p.dispute ? <b>{p.dispute.id}, {p.dispute.amount ? rs(p.dispute.amount / 100) : 'amount not given'}, since {when(p.dispute.at)}</b> : 'none'}</td></tr>
       <tr><td>Last send</td><td>{p.transfer ? `${NAME[p.transfer.provider] ?? p.transfer.provider} · ${p.transfer.status} · reference ${p.transfer.ref ?? 'none'} · by ${p.transfer.sentBy}, ${when(p.transfer.at)}${p.transfer.settledAt ? ` · settled ${when(p.transfer.settledAt)}` : ''}${p.transfer.error ? ` · ${p.transfer.error}` : ''}` : 'never sent'}</td></tr></tbody></table>

@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ApiError, api } from '../api';
 import { KIT } from '../App';
 import { words } from '../blueprintEdit';
+import { codeWord } from '../plainWords';
 
 type Key = { key: string; master: boolean; hush: boolean; glow: boolean };
 type Overview = { keys: Key[]; cashLegal: { cashConfirmed: boolean; reference?: string; by?: string; at?: number }; cashLimits: { min: number; max: number } };
@@ -66,7 +67,7 @@ export function GameRewards() {
 
       <Card title={`Rewards catalogue · ${items.length}`}>
         <table className="tbl"><thead><tr><th>Id</th><th>Type</th><th>Name</th><th>Amount</th><th>Stock</th><th>Active</th></tr></thead>
-          <tbody>{items.map(r => <tr key={r.id}><td><code>{r.id}</code></td><td>{r.type}</td><td>{r.name}</td><td>{r.amount ? rs(r.amount) : '—'}</td><td>{r.stock ?? '—'}</td>
+          <tbody>{items.map(r => <tr key={r.id}><td><code>{r.id}</code></td><td>{codeWord(r.type)}</td><td>{r.name}</td><td>{r.amount ? rs(r.amount) : '—'}</td><td>{r.stock ?? '—'}</td>
             <td><button className="btn sm ghost" disabled={busy} onClick={() => run(() => api(`/admin/r78/rewards/${encodeURIComponent(r.id)}`, { method: 'PUT', body: { ...r, active: !r.active } }), `${r.name}: ${r.active ? 'off' : 'on'}`)}>{r.active ? 'On' : 'Off'}</button></td></tr>)}
             {!items.length ? <tr><td colSpan={6} className="muted small">No rewards yet.</td></tr> : null}</tbody></table>
         <div className="row">

@@ -20,6 +20,7 @@ import { WhoHasIt } from './WhoHasIt';
 import { DEAD_FEATURES, NOT_BUILT } from '../deadSwitches';
 import { KIT } from '../App';
 import { MODE_WORDS, SWITCH_GROUPS, stateLine, switchFind, switchGroup, switchWords, type About, type SwitchGroup } from '../easyAdmin';
+import { codeWord } from '../plainWords';
 
 type Item = About & { notReady?: boolean; switchOn: boolean; mode?: string; hold?: { kind: string } | null; essential?: boolean };
 
@@ -142,7 +143,7 @@ export function SwitchDesk() {
       {v ? <>
         <Card title={words(v.key).name} extra={<span className="row">
           <Pill tone={v.mode.mode === 'on' ? 'mint' : 'amber'}>{v.mode.mode === 'on' ? 'No limit set' : MODE_WORDS[v.mode.mode] ?? v.mode.mode}</Pill>
-          {v.hold ? <Pill tone="coral">stopped: {v.hold.kind}</Pill> : null}
+          {v.hold ? <Pill tone="coral">stopped: {codeWord(v.hold.kind)}</Pill> : null}
           {v.protected ? <Pill tone="gray">always on</Pill> : null}</span>}>
           <p className="easyline"><b>What people notice:</b> {words(v.key).notice || 'No description is written for this switch yet.'}{words(v.key).place ? ` Found in: ${words(v.key).place}.` : ''} <code>{v.key}</code></p>
           <p className="muted">Normal setting: <b>{v.default ? 'ON' : 'OFF'}</b>. The big switch in the list turns it on or off for everyone. More choices can limit it for some places, phones or people.
@@ -171,7 +172,7 @@ export function SwitchDesk() {
             <button className="btn sm prism" disabled={busy || !ok} onClick={() => run(() => api(`/admin/features/modes/${encodeURIComponent(v.key)}`, { method: 'PUT', body: body({ mode, ...(pl.length ? { platforms: pl } : {}), ...(minV ? { minAppVersion: minV } : {}) }) }), 'Saved successfully.')}>Save</button>
           </Card>
           <Card title="Stop it for a safety, legal or parent reason">
-            {v.hold ? <><p className="muted">Stopped ({v.hold.kind}): {v.hold.reason}</p>
+            {v.hold ? <><p className="muted">Stopped ({codeWord(v.hold.kind)}): {v.hold.reason}</p>
               <button className="btn sm ghost" disabled={busy || !ok} onClick={() => run(() => api(`/admin/features/holds/${encodeURIComponent(v.key)}`, { method: 'DELETE', body: body({}) }), 'Released')}>Release</button></>
               : <div className="row">{HOLDS.map(h => <button key={h} className="btn sm ghost" disabled={busy || !ok || v.protected} onClick={() => run(() => api(`/admin/features/holds/${encodeURIComponent(v.key)}`, { method: 'PUT', body: body({ kind: h }) }), `Stopped: ${h}`)}>Stop: {h}</button>)}</div>}
           </Card>

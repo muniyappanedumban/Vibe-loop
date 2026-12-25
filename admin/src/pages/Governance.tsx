@@ -2,6 +2,7 @@
    each module's health, and ad views the server did not count. Read only. */
 import { KIT } from '../App';
 import { useApi } from '../api';
+import { codeWord } from '../plainWords';
 
 type Waiting = { rows: { kind: string; count: number; page: string }[]; total: number };
 type Roles = { verbs: string[]; roles: Record<string, { role: string | null; areas: Record<string, string[]> }>; note: string };
@@ -17,7 +18,7 @@ export function Governance() {
   return <div className="grid">
     <Card title={`Waiting for a decision${w.data ? ` · ${w.data.total}` : ''}`}>{err(w.error)}
       {w.data && !w.data.rows.length ? <p className="muted small">Nothing you can decide is waiting.</p> : null}
-      {w.data?.rows.map(x => <div key={x.kind} className="frow"><div className="grow">{x.kind}</div><Pill tone={x.count ? 'violet' : 'gray'}>{x.count}</Pill><a className="link" href={x.page}>Open</a></div>)}
+      {w.data?.rows.map(x => <div key={x.kind} className="frow"><div className="grow">{codeWord(x.kind)}</div><Pill tone={x.count ? 'violet' : 'gray'}>{x.count}</Pill><a className="link" href={x.page}>Open</a></div>)}
     </Card>
     <Card title="Module health">{err(h.error)}
       {h.data ? <p className="muted small">Waiting approvals: {h.data.waitingApprovals}. Late orders and rides: {h.data.lateOrdersAndRides ?? 'ops desk is off'}.</p> : null}

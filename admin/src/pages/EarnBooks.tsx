@@ -10,6 +10,7 @@ import { usePeriod } from '../period';
 import { CreatorMoney, StoreAccess } from './StaffTools';
 import { KIT } from '../App';
 import { api, useApi, downloadCsv, useShows } from '../api';
+import { codeWord } from '../plainWords';
 
 const paise = (n: number) => '₹' + (n / 100).toLocaleString('en-IN', { minimumFractionDigits: n % 100 ? 2 : 0, maximumFractionDigits: 2 });
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
@@ -116,8 +117,8 @@ function Statement() {
     {s && <>
       <div className="kpis mt"><Kpi label="Opening" value={paise(s.opening)} /><Kpi label="Gross" value={paise(s.gross)} /><Kpi label="Fees" value={paise(s.commission)} /><Kpi label="Closing" value={paise(s.closing)} /></div>
       <table className="mt"><thead><tr><th>Date</th><th>Kind</th><th>Order / payout</th><th className="r">Gross</th><th className="r">Fee</th><th className="r">Tax</th><th className="r">Net</th><th>Status</th></tr></thead><tbody>
-        {s.lines.map((l, i) => <tr key={i}><td className="muted">{l.date}</td><td>{l.kind}</td><td className="mono">{l.orderId || l.payoutId || '—'}</td><td className="r num">{paise(l.gross)}</td>
-          <td className="r num">{paise(l.commission)}</td><td className="r num">{paise(l.tax)}</td><td className="r num">{paise(l.net)}</td><td>{l.status}</td></tr>)}
+        {s.lines.map((l, i) => <tr key={i}><td className="muted">{l.date}</td><td>{codeWord(l.kind)}</td><td className="mono">{l.orderId || l.payoutId || '—'}</td><td className="r num">{paise(l.gross)}</td>
+          <td className="r num">{paise(l.commission)}</td><td className="r num">{paise(l.tax)}</td><td className="r num">{paise(l.net)}</td><td>{codeWord(l.status)}</td></tr>)}
         {!s.lines.length && <tr><td colSpan={8} className="empty">No activity in {s.month}.</td></tr>}
       </tbody></table>
       <p className="note">{s.note}</p></>}
@@ -143,8 +144,8 @@ function Settlement() {
       <div className="kpis mt"><Kpi label="Orders" value={String(s.orders)} /><Kpi label="Gross" value={paise(s.totals.gross)} /><Kpi label="Refunded" value={paise(s.totals.refunded)} />
         <Kpi label="Creator share" value={paise(s.totals.creatorShare)} /><Kpi label="Platform net" value={paise(s.totals.platformNet)} /></div>
       <table className="mt"><thead><tr><th>Paid</th><th>Order</th><th>Provider</th><th>Kind</th><th className="r">Gross</th><th className="r">Refunded</th><th className="r">Creator</th><th className="r">Platform</th><th>Status</th></tr></thead><tbody>
-        {s.rows.slice(0, 500).map(o => <tr key={o.orderId}><td className="muted">{o.paidAt}</td><td className="mono">{o.orderId}</td><td>{o.provider}</td><td>{o.kind}</td><td className="r num">{paise(o.gross)}</td>
-          <td className="r num">{paise(o.refunded)}</td><td className="r num">{paise(o.creatorShare)}</td><td className="r num">{paise(o.platformNet)}</td><td>{o.status}</td></tr>)}
+        {s.rows.slice(0, 500).map(o => <tr key={o.orderId}><td className="muted">{o.paidAt}</td><td className="mono">{o.orderId}</td><td>{codeWord(o.provider)}</td><td>{codeWord(o.kind)}</td><td className="r num">{paise(o.gross)}</td>
+          <td className="r num">{paise(o.refunded)}</td><td className="r num">{paise(o.creatorShare)}</td><td className="r num">{paise(o.platformNet)}</td><td>{codeWord(o.status)}</td></tr>)}
         {!s.rows.length && <tr><td colSpan={9} className="empty">No live paid orders in this window (test-mode and demo orders are excluded).</td></tr>}
       </tbody></table>
       <p className="note">{s.note}</p></>}

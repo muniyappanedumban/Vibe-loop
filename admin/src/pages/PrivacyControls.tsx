@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, useSettingsChanged } from '../api';
 import { was } from '../settingsTag';
 import { KIT } from '../App';
+import { codeWord } from '../plainWords';
 
 type Layer = Record<string, unknown>;
 type Hist = { version: number; action: string; by: string; at: number; before: Layer | null; after: Layer | null };
@@ -84,7 +85,7 @@ export function PrivacyControls() {
       <Card title={`Chats under a hold · ${holds ? holds.length : '…'}`}>
         {holds == null ? <p className="muted">Holds can't be read with your role.</p> : holds.length === 0 ? <p className="muted">No chat is held.</p> : (
           <table className="tbl"><thead><tr><th>Chat</th><th>Kind</th><th>Why</th><th>By</th><th>Since (IST)</th></tr></thead>
-            <tbody>{holds.map(h => <tr key={h.cid}><td className="mono">{h.cid}</td><td>{h.kind}</td><td>{h.reason}</td><td>{h.by}</td><td>{h.at ? when(h.at) : ''}</td></tr>)}</tbody></table>)}
+            <tbody>{holds.map(h => <tr key={h.cid}><td className="mono">{h.cid}</td><td>{codeWord(h.kind)}</td><td>{h.reason}</td><td>{h.by}</td><td>{h.at ? when(h.at) : ''}</td></tr>)}</tbody></table>)}
         <p className="muted small">A hold is placed or lifted from the chat's case (privacy permission), with a reason, and kept in the history.</p>
       </Card>
       <Card title="Changes to these settings">

@@ -8,6 +8,7 @@ import { Off } from '../TurnOn';
 import { SupportProblems } from './SupportProblems';
 import { Bills } from './PersonBilling';
 import { due, ruleLine, rulesProblem, STEPS, WHEN_WORDS, DO_WORDS, type AgeRule, type Sla } from '../supportDue';
+import { codeWord } from '../plainWords';
 
 type Row = { tags?: string[]; personFirst?: boolean; id: string; ticket: string; status: string; priority: string; category: string; module: string | null; subject: string | null;
   department: string | null; assignee: string | null; possibleDuplicateOf: string | null; updatedAt: number; sla?: Sla };
@@ -29,7 +30,7 @@ export function SupportDesk() {
   const go = async (fn: () => Promise<unknown>, ok: string, after?: () => void) => { try { await fn(); setMsg(ok); after?.(); } catch (e) { setMsg((e as Error).message); } };
   return <div className="grid">
     <Card title="Vibe Desk" extra={<div className="row">{(['queue', 'problems', 'setup', 'reports'] as const).map(t =>
-      <button key={t} className={'btn sm ' + (tab === t ? 'prism' : 'ghost')} onClick={() => setTab(t)}>{{ queue: 'Tickets', problems: 'Repeated problems', setup: 'Departments & routing', reports: 'Reports' }[t]}</button>)}</div>}>
+      <button key={t} className={'btn sm ' + (tab === t ? 'prism' : 'ghost')} aria-pressed={tab === t} onClick={() => setTab(t)}>{{ queue: 'Tickets', problems: 'Repeated problems', setup: 'Departments & routing', reports: 'Reports' }[t]}</button>)}</div>}>
       <p className="note">Support tickets share one system with Speak Up. A ticket holds only what the person sent — never their chats.</p>
       {msg && <p className="small" role="status">{msg}</p>}
     </Card>
@@ -49,7 +50,7 @@ function Queue({ go }: { go: Go }) {
       <select value={status} onChange={e => setStatus(e.target.value)}><option value="">All open</option>{STATUSES.map(s => <option key={s} value={s}>{WORDS[s]}</option>)}</select></div>}>
       <Gate rs={[q]}>{() => q.data!.length === 0 ? <p className="muted">No tickets.</p> : <table className="tbl"><thead><tr><th>Ticket</th><th>Subject</th><th>Dept</th><th>Status</th><th>Due</th><th>Assignee</th></tr></thead><tbody>
         {q.data!.map(t => <tr key={t.id} onClick={() => setOpen(t.id)} style={{ cursor: 'pointer' }}>
-          <td>{t.ticket}<div className="muted small">{t.module} · {t.category}</div></td>
+          <td>{t.ticket}<div className="muted small">{codeWord(t.module)} · {codeWord(t.category)}</div></td>
           <td>{t.personFirst ? <div><Pill tone="red">Person first</Pill></div> : null}{t.subject}{t.tags?.length ? <div className="muted small">{t.tags.join(' · ')}</div> : null}{t.possibleDuplicateOf && <div><Pill tone="amber">maybe duplicate of {t.possibleDuplicateOf}</Pill></div>}</td>
           <td>{t.department ?? '—'}</td><td><Pill tone={t.priority === 'high' || t.priority === 'urgent' ? 'red' : 'gray'}>{WORDS[t.status] ?? t.status}</Pill></td><td>{(d => d.text ? <Pill tone={d.late ? 'red' : 'gray'}>{d.text}</Pill> : null)(due(t.sla, Date.now()))}</td><td>{t.assignee ?? 'Nobody'}</td></tr>)}
       </tbody></table>}</Gate>

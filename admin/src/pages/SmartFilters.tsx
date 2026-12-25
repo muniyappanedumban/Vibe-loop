@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, useSettingsChanged } from '../api';
 import { PhotoLooks, FilterPerson } from './StaffTools';
 import { KIT } from '../App';
+import { codeWord } from '../plainWords';
 
 type Layer = Record<string, unknown>;
 type Tpl = { id: string; type: string; name: string; category: string; text: Record<string, string>; style: Record<string, unknown>; plans: string[];
@@ -101,7 +102,7 @@ export function SmartFilters() {
         {msg ? <p className="muted">{msg}</p> : null}
         <table className="tbl"><thead><tr><th>Name</th><th>Type</th><th>Category</th><th>Languages</th><th>State</th><th>v</th><th></th></tr></thead>
           <tbody>{list.items.filter(t => !ftype || t.type === ftype).map(t => <tr key={t.id}>
-            <td><button className="btn sm ghost" onClick={() => setPick(t.id)}>{t.name}</button></td><td>{t.type}</td><td>{t.category}</td><td>{Object.keys(t.text).join(', ')}</td>
+            <td><button className="btn sm ghost" onClick={() => setPick(t.id)}>{t.name}</button></td><td>{codeWord(t.type)}</td><td>{codeWord(t.category)}</td><td>{Object.keys(t.text).join(', ')}</td>
             <td><Pill tone={t.state === 'published' ? 'mint' : t.state === 'disabled' ? 'gray' : 'amber'}>{t.state}</Pill></td><td>{t.version}</td>
             <td className="row">
               {t.state !== 'published' ? <button className="btn sm ghost" disabled={busy || !ok} onClick={() => act(t, 'publish')}>Publish</button> : <button className="btn sm ghost" disabled={busy || !ok} onClick={() => act(t, 'disable')}>Disable</button>}

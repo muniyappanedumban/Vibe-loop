@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { ConnectRoutes } from './StaffTools';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { codeWord } from '../plainWords';
 
 type Policy = { enabled?: boolean; dailySpendCapPaise?: number; monthlySpendCapPaise?: number; dailyCallQuota?: number; ratePerMin?: number };
 type Plug = { configured: boolean; mode: string | null; policy: Policy; usage: any; capabilities: string[]; custom: boolean; label?: string; baseUrl?: string; apiKey?: string; costPerCallPaise?: number; status?: string };
@@ -39,7 +40,7 @@ export function ConnectPage() {
     if (!/^[a-z][a-z0-9_]{1,40}$/.test(f.capability)) return setMsg('Capability: snake_case, e.g. text_to_speech');
     if (!f.baseUrl.startsWith('https://')) return setMsg('Base URL must start with https://');
     const reason = await why(`adding provider ${f.name}`); if (!reason) return;
-    run('add', () => api('/admin/connect/providers', { method: 'POST', body: { name: f.name, label: f.label.trim() || f.name, capability: f.capability, baseUrl: f.baseUrl.trim(), apiKey: f.apiKey || undefined, costPerCallPaise: Math.round(Number(f.costPerCallPaise) || 0), reason } }),
+    run('add', () => api('/admin/connect/providers', { method: 'POST', body: { name: f.name, label: f.label.trim() || f.name, capability: f.capability, baseUrl: f.baseUrl.trim(), apiKey: f.apiKey || undefined, costPerCallPaise: Math.round((Number(f.costPerCallPaise) || 0) * 100), reason } }),
       `${f.name} added. It is listed here but not used by the app yet`).then(() => setF({ name: '', label: '', capability: '', baseUrl: '', apiKey: '', costPerCallPaise: '0' }));
   };
   const remove = async (name: string) => { const reason = await why(`removing ${name}`); if (reason) run(name, () => api(`/admin/connect/providers/${name}?reason=${encodeURIComponent(reason)}`, { method: 'DELETE' }), `${name} removed`); };
@@ -51,7 +52,7 @@ export function ConnectPage() {
         {u.data!.note && <p className="muted small">{u.data!.note}</p>}
         <table><thead><tr><th>Plug</th><th>Today</th><th>Spend today</th><th>This month</th><th>Monthly cap</th><th>p95</th></tr></thead><tbody>
           {u.data!.items.map(i => <tr key={i.plug}>
-            <td><b>{i.plug}</b> {i.enabled ? <Pill tone="mint">on</Pill> : <Pill tone="gray">off</Pill>}{i.scope ? <div className="muted small">{i.scope}</div> : null}</td>
+            <td><b>{codeWord(i.plug)}</b> {i.enabled ? <Pill tone="mint">on</Pill> : <Pill tone="gray">off</Pill>}{i.scope ? <div className="muted small">{codeWord(i.scope)}</div> : null}</td>
             <td>{i.today.calls.toLocaleString('en-IN')} calls{i.today.failures ? ` · ${i.today.failures} failed` : ''}</td>
             <td>{inr(i.today.spendPaise)}{i.dailySpendCapPaise != null ? <span className="muted small"> / {inr(i.dailySpendCapPaise)}</span> : null}</td>
             <td>{inr(i.monthSpendPaise)}</td>
@@ -65,7 +66,7 @@ export function ConnectPage() {
         {Object.entries(o.data!.plugs).map(([name, p]) => <tr key={name}>
           <td><b>{p.label ?? name}</b>{p.custom ? <> <Pill tone="violet">added</Pill><div className="muted small">{p.baseUrl} · key {p.apiKey ?? 'none'} · {inr(p.costPerCallPaise)}/call</div></> : <div className="muted small">{p.mode ?? ''}</div>}</td>
           <td>{p.capabilities.join(', ') || '—'}</td>
-          <td>{p.custom ? <span className="muted small">{p.status}</span> : p.configured ? <Pill tone="mint">configured</Pill> : <Pill tone="gray">not set up</Pill>}{p.policy.enabled === false ? <> <Pill tone="red">off</Pill></> : null}</td>
+          <td>{p.custom ? <span className="muted small">{codeWord(p.status)}</span> : p.configured ? <Pill tone="mint">configured</Pill> : <Pill tone="gray">not set up</Pill>}{p.policy.enabled === false ? <> <Pill tone="red">off</Pill></> : null}</td>
           <td>{inr(p.policy.dailySpendCapPaise)} / {inr(p.policy.monthlySpendCapPaise)}</td>
           <td style={{ whiteSpace: 'nowrap' }}>
             <button className="btn sm ghost" disabled={busy === name} onClick={() => toggle(name, p)}>{p.policy.enabled === false ? 'Turn on' : 'Turn off'}</button>{' '}
@@ -81,7 +82,7 @@ export function ConnectPage() {
         <datalist id="vl-caps">{Object.keys(o.data?.capabilities ?? {}).map(c => <option key={c} value={c} />)}</datalist>
         <input placeholder="https://base.url" value={f.baseUrl} onChange={e => setF({ ...f, baseUrl: e.target.value })} aria-label="Base URL" />
         <input placeholder="API key (optional)" type="password" autoComplete="off" value={f.apiKey} onChange={e => setF({ ...f, apiKey: e.target.value })} aria-label="API key" />
-        <input placeholder="paise per call" inputMode="numeric" value={f.costPerCallPaise} onChange={e => setF({ ...f, costPerCallPaise: e.target.value })} aria-label="Cost per call in paise" style={{ width: 120 }} />
+        <input placeholder="₹ for one call" inputMode="decimal" value={f.costPerCallPaise} onChange={e => setF({ ...f, costPerCallPaise: e.target.value })} aria-label="Cost of one call in rupees" style={{ width: 120 }} />
         <button className="btn ink" disabled={busy === 'add'} onClick={add}>{busy === 'add' ? 'Adding…' : 'Add provider'}</button>
       </div>
     </Card>

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { Off } from '../TurnOn';
+import { codeWord } from '../plainWords';
 
 type Shift = { staff: string; day: string; start: string; end: string; role: string };
 type Roster = { shifts: Shift[]; note: string; by?: string };
@@ -28,7 +29,7 @@ export function OpsDesk() {
   return <div className="grid">
     <Card title={`On duty now${d.data ? ` · ${d.data.now}` : ''}`}>
       {d.data && !d.data.onDuty.length ? <p className="muted small">Nobody is on shift right now.</p> : null}
-      {d.data?.onDuty.map((x, i) => <p key={i} className="small"><b>{x.handle ?? x.staff}</b> · {x.role} · {x.start} to {x.end}</p>)}
+      {d.data?.onDuty.map((x, i) => <p key={i} className="small"><b>{x.handle ?? x.staff}</b> · {codeWord(x.role)} · {x.start} to {x.end}</p>)}
       {d.data?.note ? <p className="small">Hand-over: {d.data.note}</p> : null}
     </Card>
     <Card title="Reason for any change (kept in the audit log)"><input aria-label="Reason" value={why} maxLength={300} onChange={e => setWhy(e.target.value)} />{msg ? <p className="muted small" role="status">{msg}</p> : null}</Card>

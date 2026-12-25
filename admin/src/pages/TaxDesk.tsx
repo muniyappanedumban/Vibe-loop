@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { KIT } from '../App';
 import { api, downloadCsv, useApi } from '../api';
 import { Off } from '../TurnOn';
+import { codeWord } from '../plainWords';
 
 type Gst = { enabled: boolean; on: boolean; gstin: string; stateCode: string; rateBps: number; legalName: string; gstLegalName: string; address: string };
 type Sum = { gross: number; taxable: number; cgst: number; sgst: number; igst: number; count: number };
@@ -110,7 +111,7 @@ function Register() {
     <div className="row"><input type="month" value={from} onChange={e => setFrom(e.target.value)} /><input type="month" value={to} onChange={e => setTo(e.target.value)} />
       <select value={cat} onChange={e => setCat(e.target.value)}><option value="">All</option><option value="orders">Payments</option><option value="ads">Advertising</option></select></div>
     {r.error ? <Off r={r} /> : r.data ? <table className="mt"><thead><tr><th>Date</th><th>Category</th><th>Document</th><th>Number</th><th>Amount</th><th>Status</th></tr></thead>
-      <tbody>{r.data.items.slice(0, 200).map(x => <tr key={x.ref}><td>{day(x.at)}</td><td>{x.category}</td><td>{x.document}</td><td>{x.number || '—'}</td><td>{rs(x.gross)}</td><td>{x.status}</td></tr>)}</tbody></table> : null}
+      <tbody>{r.data.items.slice(0, 200).map(x => <tr key={x.ref}><td>{day(x.at)}</td><td>{codeWord(x.category)}</td><td>{x.document}</td><td>{x.number || '—'}</td><td>{rs(x.gross)}</td><td>{codeWord(x.status)}</td></tr>)}</tbody></table> : null}
     {msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
 }
 

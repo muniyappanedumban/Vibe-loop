@@ -10,6 +10,7 @@ import { todayIST } from '../financeHome';
 import { usePeriod } from '../period';
 import { Sales } from './Figures';
 import { RiskFlags } from './RiskFlags';
+import { codeWord } from '../plainWords';
 
 type Order = { id: string; userId: string; kind: string; amount: number; provider: string; providerRef: string | null; status: string; testMode: boolean; sandbox: boolean; at: number; way?: string | null; failReason?: string | null };
 type Health = { hours: number; providers: Record<string, { byStatus: Record<string, number>; total: number; paidRate: number | null; paidValue: number; stuck: number; webhooks: number }> };
@@ -49,7 +50,7 @@ export function TxMonitor() {
   const keys = (k: keyof By, now: string): Line[] => { const r = (by.data?.[k] ?? []).filter(x => x.key); return now && !r.some(x => x.key === now) ? [{ key: now, orders: 0, paid: 0, paidRate: 0, value: 0 }, ...r] : r; };      // what is picked stays in its list
   return (
     <div className="grid">
-      <Card title="Payment health" extra={<div className="row">{[1, 24, 168].map(h => <button key={h} className={'btn sm ' + (hours === h ? 'prism' : 'ghost')} onClick={() => setHours(h)}>{h === 168 ? '7d' : `${h}h`}</button>)}</div>}>
+      <Card title="Payment health" extra={<div className="row">{[1, 24, 168].map(h => <button key={h} className={'btn sm ' + (hours === h ? 'prism' : 'ghost')} aria-pressed={hours === h} onClick={() => setHours(h)}>{h === 168 ? '7d' : `${h}h`}</button>)}</div>}>
         {health.error ? <Off r={health} /> : !health.data ? <p className="muted">Loading…</p> : !Object.keys(health.data.providers).length ? <p className="muted">No orders in this window.</p> : (
           <table><thead><tr><th>Provider</th><th>Orders</th><th>Paid rate</th><th>Paid value</th><th>Stuck &gt;1h</th><th>Webhooks</th></tr></thead>
             <tbody>{Object.entries(health.data.providers).map(([p, h]) => (
@@ -77,7 +78,7 @@ export function TxMonitor() {
         {list.error ? <Off r={list} /> : !list.data ? <p className="muted">Loading…</p> : !list.data.orders.length ? <p className="muted">No matching orders.</p> : (
           <table className="mt"><thead><tr><th>Order</th><th>Kind</th><th>Amount</th><th>Provider</th><th>Status</th><th>When</th><th></th></tr></thead>
             <tbody>{list.data.orders.map(o => (
-              <tr key={o.id}><td><code>{o.id}</code><div className="small muted">{o.userId}{o.providerRef ? ` · ${o.providerRef}` : ''}</div></td><td>{o.kind}</td><td>{inr(o.amount)}</td>
+              <tr key={o.id}><td><code>{o.id}</code><div className="small muted">{o.userId}{o.providerRef ? ` · ${o.providerRef}` : ''}</div></td><td>{codeWord(o.kind)}</td><td>{inr(o.amount)}</td>
                 <td>{WAY_NAME[o.provider] ?? o.provider}{o.sandbox ? <Pill tone="amber">sandbox</Pill> : o.testMode ? <Pill tone="amber">test</Pill> : null}</td>
                 <td><Pill tone={o.status === 'paid' ? 'green' : ['created', 'creating'].includes(o.status) ? 'amber' : 'red'}>{o.status}</Pill>{o.way || o.failReason ? <div className="muted small">{[o.way, o.failReason].filter(Boolean).join(': ')}</div> : null}</td><td className="small">{when(o.at)}</td><td><OrderActions o={o} done={list.reload} /></td></tr>))}</tbody></table>)}
       </Card>

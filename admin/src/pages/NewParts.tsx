@@ -8,6 +8,7 @@ import { api, ApprovalPending, useApi } from '../api';
 import { Off } from '../TurnOn';
 import { reasonOk } from '../simplePlaces';
 import { GROUPS, NEW_PARTS, PHONES, onNow, ruleOf, waitsFor, whoLine, whoOf, whoProblem, type Row, type Rule, type Who } from '../newParts';
+import { codeWord } from '../plainWords';
 
 /** Plan, age, kind of account, phone, zone and city for one part. The server keeps the rule, and refuses it if somebody changed it meanwhile. */
 export function WhoForm({ row, busy, save, close }: { row: Row; busy: boolean; save: (rule: Rule, was: Rule) => void; close: () => void }) {
@@ -42,7 +43,7 @@ export function NewPartsCard() {
     {msg ? <p role="status" className="small">{msg}</p> : null}
     {q.error ? <Off r={q} /> : !q.data ? <p className="muted">Loading…</p> : <>
       <table className="tbl"><tbody>{NEW_PARTS.map(([group, keys]) => [<tr key={group}><th colSpan={3} scope="colgroup" style={{ textAlign: 'left' }}>{group}</th></tr>, ...keys.map(k => { const r = rows.find(x => x.id === k); if (!r) return null; const wait = r.switchOn ? waitsFor(k, rows) : null; const name = r.name ?? k;
-        return [<tr key={k}><td><b>{name}</b><br /><span className="muted small">{r.purpose}{wait ? ` Waiting for: ${wait}.` : ''}</span></td>
+        return [<tr key={k}><td><b>{name}</b><br /><span className="muted small">{codeWord(r.purpose)}{wait ? ` Waiting for: ${wait}.` : ''}</span></td>
           <td><button className="btn sm ghost" aria-expanded={open === k} aria-label={`Who may use ${name}: ${whoLine(r.rule)}`} onClick={() => setOpen(open === k ? null : k)}>{whoLine(r.rule)}</button></td>
           <td><button className={r.switchOn ? 'btn' : 'btn ghost'} role="switch" aria-checked={r.switchOn} aria-label={name} disabled={busy} onClick={() => save(`Turn ${r.switchOn ? 'off' : 'on'}: ${name}.`, reason => put(k, !r.switchOn, reason))}>{r.switchOn ? 'On' : 'Off'}</button></td></tr>, open === k ? <tr key={k + '-who'}><td colSpan={3}><WhoForm row={r} busy={busy} close={() => setOpen(null)} save={(rule, was) => save(`Who may use ${name}: ${whoLine(rule)}.`, reason => api(`/admin/features/center/${k}`, { method: 'PUT', body: { rule, was, reason } }))} /></td></tr> : null]; })])}</tbody></table>
       <div className="row" style={{ gap: 8, marginTop: 12, flexWrap: 'wrap' }}><button className="btn danger" disabled={busy || !live.length} onClick={stop}>Stop all of them now</button>

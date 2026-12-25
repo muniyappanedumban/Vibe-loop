@@ -51,7 +51,7 @@ function People({ lv, changed }: { lv: Levels; changed: () => void }) {
         <select aria-label="What the goal counts" value={f.goalWhat} onChange={e => setF({ ...f, goalWhat: e.target.value })}><option value="orders">paid orders</option><option value="campaigns">finished campaigns</option></select>
         <button className="btn sm prism" disabled={busy || !lv.on || f.who.trim().length < 2 || !level || !f.end} onClick={give}>Invite</button></div></>}
     </Card>
-    <Card title="People" extra={<div className="row wrap"><input aria-label="Find a person" placeholder="@ID" value={find} onChange={e => setFind(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') setWho(find.trim()); }} /><button className="btn sm ghost" onClick={() => setWho(find.trim())}>Find</button>
+    <Card title="People" extra={<div className="row wrap"><input aria-label="Find a person" placeholder="@ID" value={find} onChange={e => setFind(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') setWho(find.trim()); }} /><button className="btn sm ghost" disabled={find.trim() === who} onClick={() => setWho(find.trim())}>Find</button>
       {who ? <button className="btn sm ghost" onClick={() => { setWho(''); setFind(''); }}>Everybody</button> : <select aria-label="Which people" value={show} onChange={e => setShow(e.target.value)}>{SHOW.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>}</div>}>
       {r.error ? <Off r={r} /> : !r.data ? <p className="muted">Loading…</p> : !r.data.items.length ? <p className="muted">Nobody here.</p> : r.data.items.map(x => <Person key={x.id} x={x} busy={busy} run={run} />)}
     </Card></>;

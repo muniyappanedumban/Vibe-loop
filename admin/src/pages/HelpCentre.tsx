@@ -18,7 +18,7 @@ export function HelpCentre() {
   const go = async (fn: () => Promise<unknown>, ok: string, after?: () => void) => { try { await fn(); setMsg(ok); after?.(); } catch (e) { setMsg((e as Error).message); } };
   return <div className="grid">
     <Card title="Help centre" extra={<div className="row">{(['hours', 'content', 'rules', 'contacts', 'stats'] as const).map(t =>
-      <button key={t} className={'btn sm ' + (tab === t ? 'prism' : 'ghost')} onClick={() => setTab(t)}>{{ hours: 'Support hours', content: 'Categories & welcome', rules: 'Who sees it', contacts: 'Contacts', stats: 'Stats' }[t]}</button>)}</div>}>
+      <button key={t} className={'btn sm ' + (tab === t ? 'prism' : 'ghost')} aria-pressed={tab === t} onClick={() => setTab(t)}>{{ hours: 'Support hours', content: 'Categories & welcome', rules: 'Who sees it', contacts: 'Contacts', stats: 'Stats' }[t]}</button>)}</div>}>
       <p className="note">Write articles in Page Studio (FAQ / guide). Choose who sees each one under Who sees it.</p>
       {msg && <p className="small" role="status">{msg}</p>}
     </Card>

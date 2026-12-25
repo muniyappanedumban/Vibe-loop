@@ -4,6 +4,7 @@ import { KIT } from '../App';
 import { api, getUser, useApi } from '../api';
 import { Off } from '../TurnOn';
 import { Allowed } from './Allowed';
+import { codeWord } from '../plainWords';
 
 type Day = { day: string; sessions?: number; crashed?: number; crashFreePct?: number | null; requests?: number; errors5xx?: number; availabilityPct?: number | null };
 type Q = { target: number; windowDays: number; crashFreePct?: number | null; availabilityPct?: number | null; meetsTarget: boolean | null; days: Day[]; note: string };
@@ -32,7 +33,7 @@ function Encryption() { const { Card } = KIT; const r = useApi<Pii>('/admin/secu
   const go = async (p: string, body: unknown, ok: string) => { setBusy(true); setMsg(''); try { await api(`/admin/security/pii${p}`, { method: 'POST', body }); setMsg(ok); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); r.reload(); } };
   return <Card title="Encrypted e-mail addresses and phone numbers" extra={<button className="btn sm ghost" onClick={r.reload}>Reload</button>}>{r.error ? <Off r={r} /> : !d ? <p className="muted">Loading…</p> : <>
     <p>{left ? `${d.emailMissing} addresses and ${d.phoneMissing} numbers aren’t encrypted yet.` : 'All are encrypted.'} {d.verified ? 'Checked by the owner.' : 'Not checked by the owner yet.'} {d.lookupsUseIndex ? 'Sign-in uses the encrypted ones.' : 'Sign-in still uses the plain ones.'}</p>
-    {d.job.state ? <p className="small">Encrypting: {d.job.state} {d.job.error}</p> : null}
+    {d.job.state ? <p className="small">Encrypting: {codeWord(d.job.state)} {d.job.error}</p> : null}
     <div className="row"><button className="btn sm" disabled={busy || !left || d.job.state === 'running'} onClick={() => go('', undefined, 'Started')}>Encrypt the rest</button>
       {d.verified ? <button className="btn sm ghost" disabled={busy} onClick={() => go('/verify', { on: false }, 'Saved successfully.')}>Back to the plain ones</button> : <button className="btn sm ghost" disabled={busy || !!left} onClick={() => go('/verify', { on: true }, 'Saved successfully.')}>I checked it: the switch may take effect</button>}</div></>}
     {msg ? <p className="small" role="status">{msg}</p> : null}</Card>; }

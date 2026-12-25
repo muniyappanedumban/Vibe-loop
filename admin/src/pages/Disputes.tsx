@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { KIT, Who } from '../App';
 import { ApiError, ApprovalPending, api, useApi } from '../api';
+import { codeWord } from '../plainWords';
 
 type Order = { id: string; userId: string; creatorId: string | null; kind: string; amount: number; currency: string; provider: string; providerRef: string | null; status: string; at: number };
 type Dispute = { id: string; provider: string; providerRef: string; orderId: string | null; amount: number; takenBack?: number | null; status: 'open' | 'unmatched' | 'won' | 'lost'; outcome?: 'won' | 'lost' | null; reason: string; at: number; history: { at: number; by: string; what: string }[]; dueAt?: number | null; proof?: { at: number; by: string; note: string }[] | null };
@@ -66,7 +67,7 @@ function DisputeDetail({ id, canWrite, close, changed }: { id: string; canWrite:
       <tr><td>Amount</td><td>{d.amount ? money(d.amount) : 'The gateway gave none'}</td></tr>
       <tr><td>Opened</td><td>{when(d.at)} IST · {age(d.at)} ago</td></tr>
       {waits(d) ? <tr><td>The bank decided</td><td><b>{d.outcome}</b>, waits for {d.status === 'unmatched' ? 'its order' : d.amount ? 'the order’s payment to be confirmed' : 'an amount'}</td></tr> : null}
-      <tr><td>Order</td><td>{d.order ? <><span className="mono">{d.order.id}</span> · <Who id={d.order.userId}>buyer</Who> · {money(d.order.amount)} · {d.order.kind} · {d.order.status} · {when(d.order.at)} IST<br /><small className="muted">payer {d.order.userId} · {d.order.provider} {d.order.providerRef ?? ''}</small></> : 'Not linked'}</td></tr>
+      <tr><td>Order</td><td>{d.order ? <><span className="mono">{d.order.id}</span> · <Who id={d.order.userId}>buyer</Who> · {money(d.order.amount)} · {codeWord(d.order.kind)} · {codeWord(d.order.status)} · {when(d.order.at)} IST<br /><small className="muted">payer {d.order.userId} · {codeWord(d.order.provider)} {d.order.providerRef ?? ''}</small></> : 'Not linked'}</td></tr>
       <tr><td>Creator</td><td>{d.creator ? `${d.creator.handle}${d.hold ? ` · payouts held: ${d.hold.reason} (${d.hold.by})` : ' · payouts not held'}` : '—'}</td></tr>
     </tbody></table>
     {live && !canWrite ? <p className="note">Read only for you.</p> : null}
@@ -75,8 +76,8 @@ function DisputeDetail({ id, canWrite, close, changed }: { id: string; canWrite:
         <button className="btn sm" disabled={busy || !find.trim()} onClick={search}>Search</button></div>
       {needs && d.outcome === 'lost' ? amountField : null}
       {found ? !found.length ? <p className="empty">No order found. The text must match exactly.</p> : <table><tbody>{found.map(o => { const other = o.provider !== d.provider; const unpaid = o.status !== 'paid' && o.status !== 'refunded'; const over = typed !== null && typed > o.amount; const use = needs && d.outcome === 'lost' ? typed : null;
-        return <tr key={o.id}><td className="mono">{o.id}</td><td>{rs(o.amount, o.currency)}</td><td>{o.kind} · {o.status}</td><td>{when(o.at)} IST</td><td>payer {o.userId}<br />creator {o.creatorId ?? '—'}</td>
-          <td>{other ? <small className="muted">Paid with {o.provider}, the dispute is from {d.provider}</small> : unpaid ? <small className="muted">This order is {o.status}; only a paid or refunded one can be disputed</small> : over ? <small className="muted">The amount you typed is more than this order</small> :
+        return <tr key={o.id}><td className="mono">{o.id}</td><td>{rs(o.amount, o.currency)}</td><td>{codeWord(o.kind)} · {codeWord(o.status)}</td><td>{when(o.at)} IST</td><td>payer {o.userId}<br />creator {o.creatorId ?? '—'}</td>
+          <td>{other ? <small className="muted">Paid with {codeWord(o.provider)}, the dispute is from {codeWord(d.provider)}</small> : unpaid ? <small className="muted">This order is {codeWord(o.status)}; only a paid or refunded one can be disputed</small> : over ? <small className="muted">The amount you typed is more than this order</small> :
             <button className="btn sm" disabled={busy || badAmount} onClick={() => ask({ what: 'link', text: `Link ${d.id} to order ${o.id} (${rs(o.amount, o.currency)}, creator ${o.creatorId ?? 'none'}).` + (d.outcome === 'won' ? ' The bank decided won: it closes at once and nothing is taken back.' : d.outcome === 'lost' ? (d.amount || use) ? ` The bank decided lost: ${rs(Math.min(d.amount || use!, o.amount), o.currency)} is taken back from creator ${o.creatorId ?? 'none'} and the platform at once.` : ' The bank decided lost, but there is no amount: nothing is taken back until you enter one.' : ' The creator can’t ask for new payouts until it is decided.'),
               send: () => api(`${url}/link`, { method: 'POST', body: { orderId: o.id, seenOutcome: d.outcome ?? null, ...(use ? { amount: use } : {}) } }) })}>Link this order</button>}</td></tr>; })}</tbody></table> : null}</div> : null}
     {d.holdEnded ? <p className="note">The hold for this dispute was ended by hand by {d.holdEnded.by}, {when(d.holdEnded.at)} IST: {d.holdEnded.reason}</p> : null}

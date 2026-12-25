@@ -66,7 +66,7 @@ export function PromotionCentre() {
     <div className="grid">
       <Card title="Promotion Centre" extra={<div className="row wrap">
         {([...steps.map(([k, l]) => [k, l]), ['promotions', 'Promotions'], ['brands', 'Brands'], ['rules', 'Announcement rules'], ['settings', 'Settings']] as [Tab, string][]).map(([k, l]) =>
-          <button key={k} className={'btn sm ' + (tab === k ? 'prism' : 'ghost')} onClick={() => { setTab(k); setMsg(null); }}>{l}</button>)}
+          <button key={k} className={'btn sm ' + (tab === k ? 'prism' : 'ghost')} aria-pressed={tab === k} onClick={() => { setTab(k); setMsg(null); }}>{l}</button>)}
       </div>}>
         <p className="note">{m ? 'Everything LoopVib itself shows or sends. Never in private chats or private groups. Paid business ads stay in Ads Desk.' : 'Our own promotions and in-app messages. Never shown in Hush (in-app messages there are non-commercial only). Paid business ads stay in Ads Desk.'}</p>
         {msg && <div className="note" role="status">{msg}</div>}

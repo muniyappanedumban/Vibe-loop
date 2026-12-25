@@ -10,6 +10,7 @@ import { api, useApi } from '../api';
 import { Off } from '../TurnOn';
 import { was, withTag } from '../settingsTag';
 import { WHO, DEVICES, layerKey, withSwitch, changes, say, personProblem, type Layer, type WhoKind } from '../settingsTools';
+import { codeWord } from '../plainWords';
 
 type Eff = { path: string; value: unknown; decidedBy: string; layersAsked: string[] };
 type Tree = { modules: { module: string; on: boolean; features: { key: string; on: boolean; dependsOn: string[]; sides: string[] }[] }[] };
@@ -55,7 +56,7 @@ function ControlTree() {
     {mods.map(m => { const on = m.features.filter(f => f.on).length; const isOpen = !!q || open === m.module;
       return <div key={m.module}>
         <button className="frow" style={{ width: '100%', textAlign: 'left', background: 'none', border: 0, cursor: 'pointer' }} aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : m.module)}>
-          <span className="grow"><b>{m.module}</b><small>{on} of {m.features.length} features on</small></span>
+          <span className="grow"><b>{codeWord(m.module)}</b><small>{on} of {m.features.length} features on</small></span>
           <Pill tone={m.on ? 'mint' : 'red'}>{m.on ? 'ON' : 'OFF'}</Pill>
         </button>
         {isOpen ? <table><thead><tr><th>Feature</th><th>What it is</th><th>Needs</th><th>Now</th></tr></thead><tbody>

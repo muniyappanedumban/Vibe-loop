@@ -94,7 +94,7 @@ export function UserAppSettingsPage() {
       <LayerBar e={e} note="What people start with, and the limits, in Glow, Hush and the whole app. “Checked by the server” holds for everyone. “Starting value” is what a new person begins with and may change. Nothing changes until you press Save." />
       {errs.length > 0 && <div className="errbox" role="alert">{errs.length} value{errs.length > 1 ? 's' : ''} cannot be saved as written. Fix: {errs.map(s => s.label).join(', ')}</div>}
       <Card title={t ? `Search · ${rows.length}` : `${MOD_LABEL[mod]} settings · ${rows.length}`} extra={<div className="row">
-        <div className="tabs">{(['glow', 'hush', 'global'] as const).map(m => <button key={m} className={mod === m && !t ? 'on' : ''} onClick={() => { setMod(m); setQ(''); }}>{MOD_LABEL[m]}</button>)}</div>
+        <div className="tabs">{(['glow', 'hush', 'global'] as const).map(m => <button key={m} className={mod === m && !t ? 'on' : ''} aria-pressed={!!(mod === m && !t)} onClick={() => { setMod(m); setQ(''); }}>{MOD_LABEL[m]}</button>)}</div>
         <Search v={q} set={setQ} ph="Search settings by name…" /></div>}>
         {e.isLang && <div className="notready"><Icon name="key" size={16} /><span>A language can’t change settings. Pick everyone, a zone or a plan above.</span></div>}
         {rows.map(s => <SettingRow key={s.path} s={s} eff={eff} draft={e.draft} upd={e.upd} disabled={e.isLang} />)}
@@ -168,7 +168,7 @@ export function AllSwitchesPage() {
       <div className="tabs" style={{ marginBottom: 8 }}><button className="on">List</button><button onClick={() => setView('matrix')}>Table: every place and plan</button></div>
       <LayerBar e={e} note="Every switch in one list. Nothing changes until you press Save: look over your changes first. The buttons below act on the rows you see. Every save is kept in the history." />
       <Card title={`All switches · ${seen.length} of ${rows.length} shown`} extra={<div className="row"><Pill tone="red">{off} off</Pill>
-        <div className="tabs">{([['all', 'All'], ['glow', 'Glow'], ['hush', 'Hush'], ['platform', 'Platform'], ['games', 'Games']] as const).map(([k, l]) => <button key={k} className={mod === k ? 'on' : ''} onClick={() => setMod(k)}>{l}</button>)}</div>
+        <div className="tabs">{([['all', 'All'], ['glow', 'Glow'], ['hush', 'Hush'], ['platform', 'Platform'], ['games', 'Games']] as const).map(([k, l]) => <button key={k} className={mod === k ? 'on' : ''} aria-pressed={mod === k} onClick={() => setMod(k)}>{l}</button>)}</div>
         <Search v={q} set={setQ} ph="Search switches…" /></div>}>
         {e.isLang && <div className="notready"><Icon name="key" size={16} /><span>A language can’t change switches. Pick everyone, a zone or a plan above.</span></div>}
         <div className="row" style={{ marginBottom: 10 }}>

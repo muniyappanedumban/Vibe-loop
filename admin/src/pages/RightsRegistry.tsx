@@ -6,6 +6,7 @@ import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { FilmSongs } from './FilmSongs';
 import { RightsRules, type Rules } from './RightsRules';
+import { codeWord } from '../plainWords';
 
 type Asset = { id: string; type: string; refId: string | null; title: string; rightsHolder: string; source: string; license: { name: string; version: string; url: string };
   permissions: Record<string, boolean>; status: string; reviewer: string | null; reason: string; createdBy: string; at: number };
@@ -26,11 +27,11 @@ export function RightsRegistry() {
     <div className="grid">
       {msg ? <p className="small">{msg}</p> : null}
       <FilmSongs />
-      <Card title="Rights records" extra={<div className="row">{['PENDING_REVIEW', 'APPROVED', 'SUSPENDED', 'REJECTED'].map(s => <button key={s} className={'btn sm ' + (status === s ? 'prism' : 'ghost')} onClick={() => setStatus(s)}>{s.replace('_', ' ').toLowerCase()} {list.data?.counts[s] ?? 0}</button>)}</div>}>
+      <Card title="Rights records" extra={<div className="row">{['PENDING_REVIEW', 'APPROVED', 'SUSPENDED', 'REJECTED'].map(s => <button key={s} className={'btn sm ' + (status === s ? 'prism' : 'ghost')} aria-pressed={status === s} onClick={() => setStatus(s)}>{s.replace('_', ' ').toLowerCase()} {list.data?.counts[s] ?? 0}</button>)}</div>}>
         {!list.data ? <p className="muted">{list.error ?? 'Loading…'}</p> : !list.data.assets.length ? <p className="muted">Nothing here.</p> : (
           <table><thead><tr><th>Asset</th><th>Holder</th><th>Licence</th><th>Status</th><th /></tr></thead>
             <tbody>{list.data.assets.map(a => (
-              <tr key={a.id}><td><b>{a.title}</b><div className="small muted">{a.type}{a.refId ? ` · ${a.refId}` : ''} · {a.source}</div></td><td>{a.rightsHolder}</td>
+              <tr key={a.id}><td><b>{a.title}</b><div className="small muted">{codeWord(a.type)}{a.refId ? ` · ${a.refId}` : ''} · {a.source}</div></td><td>{a.rightsHolder}</td>
                 <td className="small">{a.license.name} {a.license.version}</td><td><Pill tone={tone(a.status)}>{a.status}</Pill>{a.reason ? <div className="small muted">{a.reason}</div> : null}</td>
                 <td><button className="btn sm ghost" onClick={() => setOpen(a.id)}>Open</button></td></tr>))}</tbody></table>)}
       </Card>

@@ -9,6 +9,7 @@ import { Off } from '../TurnOn';
 import { named, PaperHistory } from '../PaperHistory';
 import { TrustRules } from './TrustRules';
 import { checkDecision, docDecision, keepProblem, viewProblem, type Check, type Doc } from '../trustDesk';
+import { codeWord } from '../plainWords';
 
 const day = (t?: number) => (t ? new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' }) : '-');
 const nFiles = (d: Doc) => (Array.isArray(d.files) ? d.files.length : Number(d.files) || 0);
@@ -87,7 +88,7 @@ export function TrustDesk() {
     <Card title={`Checks waiting · ${q?.length ?? '…'}`}>
       <p className="muted small">Oldest first. A refusal or "unable" needs a reason the person sees, and refunds any payment. Your name is never shown to them.</p>
       <table className="tbl stack"><thead><tr><th>Check</th><th>Person</th><th>Documents</th><th>Asked</th><th>Decide</th></tr></thead><tbody>
-        {(q ?? []).map(k => <tr key={`${k.id}:${k.seen}`}><td>{k.kind === 'teacher' ? 'Teacher check' : k.kind}{k.slab ? ` · ${k.slab}` : ''} <span className="muted small">{k.scope}</span>{k.first ? <div className="small muted">{k.first === 'you' ? 'You approved it. Somebody else must too.' : 'Approved once. A second person must approve it.'}</div> : null}</td><td data-l="Person"><code>{k.userId}</code></td>
+        {(q ?? []).map(k => <tr key={`${k.id}:${k.seen}`}><td>{k.kind === 'teacher' ? 'Teacher check' : k.kind}{k.slab ? ` · ${k.slab}` : ''} <span className="muted small">{codeWord(k.scope)}</span>{k.first ? <div className="small muted">{k.first === 'you' ? 'You approved it. Somebody else must too.' : 'Approved once. A second person must approve it.'}</div> : null}</td><td data-l="Person"><code>{k.userId}</code></td>
           <td data-l="Documents">{k.docs.length} <button className="btn sm ghost" onClick={() => { setUser(k.userId); findDocs(k.userId); }}>Open in Document centre</button></td><td data-l="Asked">{day(k.at)}</td>
           <td><span className="row">{reasonBox(k.id, 'Reason (needed to refuse)')}{reasonBox(`r:${k.id}`, 'Note for our team')}
             <button className="btn sm" disabled={busy || k.first === 'you'} onClick={() => decideCheck(k, 'approve')}>Approve</button>

@@ -73,8 +73,9 @@ def admin_e2ee(a: M.User = Depends(perm("security")), db: Session = Depends(get_
     return {"usersWithKeys": users, "devices": db.scalar(select(func.count()).select_from(M.DeviceKey)) or 0, "e2eeConvs": convs,
             "encryptedMessages": db.scalar(select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.enc.is_not(None))) or 0,
             "note": "Staff cannot read, search or check encrypted messages. Who wrote to whom, when, and how large a message was can still be seen. "
-                    "A chat is only encrypted while every phone and browser of both people has a key; e2eeConvs counts all where both have at least one. Scope today: NaCl box per message to each device key, no forward secrecy yet; Signal-style double ratchet is the future path. "
-                    "A legacy device key that is replaced is audited (e2ee.key_replaced) but chat partners are not told; Sealed (/e2ee, key-change warnings) is the real E2EE."}
+                    "A chat is only encrypted while every phone and browser of both people has a key; the number above counts chats where both have at least one. "
+                    "Not there yet: if somebody steals a phone's key, older messages encrypted with it can be read. "
+                    "When an old key is replaced it is written in the action log, but the other person is not told; sealed chats do tell them."}
 
 # ---------- Blink (spark) viewers + replies ----------
 def live_spark(db: Session, sid: str, u: M.User) -> M.Spark:

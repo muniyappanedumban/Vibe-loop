@@ -5,6 +5,7 @@ import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { ReplyTemplates } from './ReplyTemplates';
 import { TransparencyCard } from './TransparencyCard';
+import { codeWord } from '../plainWords';
 
 type Item = { id: string; code: string; category: string; priority: string; status: string; at: number; assignee: string | null;
   sla: { ackOverdue: boolean; resolveOverdue: boolean; resolveDueAt: number } };
@@ -25,13 +26,13 @@ export function GrievanceDesk() {
     <div className="grid">
       {msg ? <p className="small">{msg}</p> : null}
       <Card title="Queue" extra={<div className="row">
-        <button className={'btn sm ' + (mine ? 'prism' : 'ghost')} onClick={() => setMine(!mine)}>Mine</button>
-        <button className={'btn sm ' + (overdue ? 'prism' : 'ghost')} onClick={() => setOverdue(!overdue)}>Overdue</button></div>}>
+        <button className={'btn sm ' + (mine ? 'prism' : 'ghost')} aria-pressed={mine} onClick={() => setMine(!mine)}>Mine</button>
+        <button className={'btn sm ' + (overdue ? 'prism' : 'ghost')} aria-pressed={overdue} onClick={() => setOverdue(!overdue)}>Overdue</button></div>}>
         {!q.data ? <p className="muted">{q.error ?? 'Loading…'}</p> : !q.data.length ? <p className="muted">Nothing waiting.</p> : (
           <table><thead><tr><th>Ticket</th><th>Category</th><th>Due</th><th>Assignee</th><th /></tr></thead>
             <tbody>{q.data.map(t => (
-              <tr key={t.id}><td><b>{t.code}</b> <Pill tone={t.priority === 'urgent' ? 'red' : t.priority === 'high' ? 'amber' : 'green'}>{t.priority}</Pill><div className="small muted">{t.status} · {when(t.at)}</div></td>
-                <td>{t.category}</td><td className="small">{when(t.sla.resolveDueAt)}{t.sla.ackOverdue || t.sla.resolveOverdue ? <Pill tone="red">overdue</Pill> : null}</td>
+              <tr key={t.id}><td><b>{t.code}</b> <Pill tone={t.priority === 'urgent' ? 'red' : t.priority === 'high' ? 'amber' : 'green'}>{t.priority}</Pill><div className="small muted">{codeWord(t.status)} · {when(t.at)}</div></td>
+                <td>{codeWord(t.category)}</td><td className="small">{when(t.sla.resolveDueAt)}{t.sla.ackOverdue || t.sla.resolveOverdue ? <Pill tone="red">overdue</Pill> : null}</td>
                 <td>{t.assignee ?? '—'}</td>
                 <td>{me.data && t.assignee !== me.data.handle ? <button className="btn sm ghost" disabled={busy !== null} aria-busy={busy === t.id} onClick={() => go(t.id, () => api(`/admin/speakup/${t.id}/assign`, { method: 'POST', body: { handle: me.data!.handle } }), `${t.code} assigned to you`)}>{busy === t.id ? 'Taking…' : 'Take'}</button> : null}</td></tr>))}</tbody></table>)}
       </Card>

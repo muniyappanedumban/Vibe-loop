@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { Off, SwitchHere } from '../TurnOn';
+import { codeWord } from '../plainWords';
 
 const SLOTS: [string, string][] = [['web_watch', 'Watch page'], ['web_trending', 'Trending page'], ['web_categories', 'Categories page'], ['web_communities', 'Communities page'], ['web_landing', 'Landing site']];
 type Web = { slots: Record<string, boolean>; house: boolean; advertisers: boolean; on: boolean; counts: Record<string, Record<string, { impression?: number; click?: number }>> };
@@ -81,7 +82,7 @@ export function AdsPlusCard({ can, money }: { can: boolean; money: boolean }) {
     <h4 className="mt">Website slot prices, rupees per 1000 views (kept for later; website ads are not charged now)</h4>
     {SLOTS.map(([k, l]) => <div key={k} className="frow"><div className="grow"><b>{l}</b></div><input type="number" min={0} disabled={!can} aria-label={l} defaultValue={(p.webPrices[k] ?? 0) / 100} onBlur={e => { const v = Math.round(Number(e.target.value) * 100); if (v !== (p.webPrices[k] ?? 0)) void put({ webPrices: { ...p.webPrices, [k]: v } }, `${l} price`); }} /></div>)}
     {money ? <><h4 className="mt">Gifts of ad balance</h4>
-      {(g.data?.items ?? []).map(x => <div key={x.id} className="frow"><div className="grow"><b>₹{(x.amount / 100).toLocaleString('en-IN')}</b><small>{x.from} to {x.to} · {ist(x.at)} · {x.status}</small></div>
+      {(g.data?.items ?? []).map(x => <div key={x.id} className="frow"><div className="grow"><b>₹{(x.amount / 100).toLocaleString('en-IN')}</b><small>{x.from} to {x.to} · {ist(x.at)} · {codeWord(x.status)}</small></div>
         {x.status === 'waiting' ? <><button className="btn sm" onClick={() => void decide(x.id, true)}>Approve</button><button className="btn sm ghost" onClick={() => void decide(x.id, false)}>Refuse</button></> : null}</div>)}
       {g.data && !g.data.items.length ? <p className="muted small">No gifts asked.</p> : null}</> : null}
     {msg ? <p className="small" role="status">{msg}</p> : null}

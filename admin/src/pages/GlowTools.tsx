@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { codeWord } from '../plainWords';
 
 type Exp = { key: string; name: string; variants: string[]; percent: number; status: string; note?: string };
 export function GlowTools() {
@@ -25,7 +26,7 @@ export function GlowTools() {
       </Card>
       <Card title="Product experiments">
         {exps.error ? <ApiErr msg={exps.error} off={exps.off} retry={exps.reload} /> : (exps.data?.items ?? []).map(x => <div className="row small" key={x.key}>
-          <b>{x.key}</b> {x.name} · {x.variants.join(' / ')} · {x.percent}% · {x.status}
+          <b>{x.key}</b> {x.name} · {x.variants.join(' / ')} · {x.percent}% · {codeWord(x.status)}
           {x.status === 'draft' ? <button className="btn" onClick={() => save({ ...x, status: 'running' })}>Start</button> : null}
           {x.status === 'running' ? <button className="btn" onClick={() => save({ ...x, status: 'stopped' })}>Stop</button> : null}
         </div>)}

@@ -5,6 +5,7 @@ import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { Off } from '../TurnOn';
 import { Allowed } from './Allowed';
+import { codeWord } from '../plainWords';
 
 const when = (t: number | null) => (t ? new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
 const rs = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
@@ -25,14 +26,14 @@ function Exceptions() { const [st, setSt] = useState('open'); const r = useApi<{
   const put = async (x: Ex, status: string) => { if (await run(`/admin/money/exceptions/${encodeURIComponent(x.key)}`, { status, note: (note[x.key] ?? '').trim() }, 'Saved successfully.', 'PUT')) setNote({ ...note, [x.key]: '' }); };
   return <List title="Payments that do not match" r={r} n={r.data?.items.length ?? 0} msg={msg} none="None." head={['Problem', 'Seen', 'Notes', 'Decide']}
     extra={<select aria-label="Which problems" value={st} onChange={e => setSt(e.target.value)}>{['open', 'investigating', 'resolved'].map(k => <option key={k} value={k}>{k}{r.data ? ` (${r.data.counts[k] ?? 0})` : ''}</option>)}</select>}>
-    {r.data?.items.map(x => <tr key={x.key}><td>{x.severity}: {x.kind}<br /><small className="muted">{x.detail ?? x.message} {x.orderId}</small></td><td>{when(x.seenAt)}</td><td className="small">{x.notes.map((n, i) => <div key={i}>{n.by}: {n.text}</div>)}</td>
+    {r.data?.items.map(x => <tr key={x.key}><td>{x.severity}: {codeWord(x.kind)}<br /><small className="muted">{x.detail ?? x.message} {x.orderId}</small></td><td>{when(x.seenAt)}</td><td className="small">{x.notes.map((n, i) => <div key={i}>{n.by}: {n.text}</div>)}</td>
       <td><div className="row"><input aria-label={`Note on ${x.key}`} placeholder="Note" maxLength={500} value={note[x.key] ?? ''} onChange={e => setNote({ ...note, [x.key]: e.target.value })} /><button className="btn sm ghost" disabled={busy} onClick={() => put(x, 'investigating')}>Looking into it</button>
         <button className="btn sm" disabled={busy || !(note[x.key] ?? '').trim()} title="Needs a note" onClick={() => put(x, 'resolved')}>Solved</button></div></td></tr>)}</List>; }
 
 type Charge = { id: string; kind: string; amount: number; reason: string | null; at: number; campaignId: string; advertiserId: string };
 function Charges() { const r = useApi<Charge[]>('/admin/ads/billing-disputes'); const { busy, msg, run } = useRun(r.reload); const [why, setWhy] = useState<Record<string, string>>({});
   const go = (c: Charge, action: string) => run(`/admin/ads/billing-events/${encodeURIComponent(c.id)}/decide`, { action, reason: why[c.id].trim() }, action === 'refund' ? 'Refunded' : 'Charge kept');
-  return <List title="Ad charges advertisers dispute" note="The advertiser gets your reason." r={r} n={r.data?.length ?? 0} msg={msg} none="None." head={['Charge', 'Advertiser says', 'Decide']}>{r.data?.map(c => <tr key={c.id}><td>{rs(c.amount)} for one {c.kind}<br /><small className="muted"><code>{c.campaignId}</code> {when(c.at)}</small></td><td>{c.reason}</td>
+  return <List title="Ad charges advertisers dispute" note="The advertiser gets your reason." r={r} n={r.data?.length ?? 0} msg={msg} none="None." head={['Charge', 'Advertiser says', 'Decide']}>{r.data?.map(c => <tr key={c.id}><td>{rs(c.amount)} for one {codeWord(c.kind)}<br /><small className="muted"><code>{c.campaignId}</code> {when(c.at)}</small></td><td>{c.reason}</td>
     <td><div className="row"><input aria-label={`Reason for charge ${c.id}`} placeholder="Reason" maxLength={300} value={why[c.id] ?? ''} onChange={e => setWhy({ ...why, [c.id]: e.target.value })} />{([['refund', 'Refund'], ['keep', 'Keep']] as const).map(([k, l]) => <button key={k} className="btn sm ghost" disabled={busy || (why[c.id] ?? '').trim().length < 3} onClick={() => go(c, k)}>{l}</button>)}</div></td></tr>)}</List>; }
 
 type Gift = { id: string; name: string; icon: string; price: number; animation: string; active: boolean; sort: number };
@@ -59,7 +60,7 @@ function Followers() { const r = useApi<Aud[]>('/admin/audience/reviews'); const
 
 type Ask = { id: string; kind: string; text: string; status: string; votes: number; at: number };
 function Asks() { const r = useApi<{ items: Ask[] }>('/admin/asks'); const { busy, msg, run } = useRun(r.reload);
-  return <List title="Questions and requests to creators" note="The newest 300." r={r} n={r.data?.items.length ?? 0} msg={msg} none="None." head={['Text', 'Votes', 'State', '']}>{r.data?.items.map(x => <tr key={x.id}><td>{x.text}<br /><small className="muted">{x.kind} {when(x.at)}</small></td><td>{x.votes}</td><td>{x.status}</td>
+  return <List title="Questions and requests to creators" note="The newest 300." r={r} n={r.data?.items.length ?? 0} msg={msg} none="None." head={['Text', 'Votes', 'State', '']}>{r.data?.items.map(x => <tr key={x.id}><td>{x.text}<br /><small className="muted">{codeWord(x.kind)} {when(x.at)}</small></td><td>{x.votes}</td><td>{codeWord(x.status)}</td>
     <td>{x.status === 'withdrawn' ? null : <button className="btn sm ghost" disabled={busy} onClick={() => run(`/admin/asks/${encodeURIComponent(x.id)}/${x.status === 'hidden' ? 'restore' : 'hide'}`, undefined, 'Saved successfully.')}>{x.status === 'hidden' ? 'Show again' : 'Hide'}</button>}</td></tr>)}</List>; }
 
 type Dead = { id: number; source: string; ref: string; error: string; attempts: number; nextAt: number | null; at: number };

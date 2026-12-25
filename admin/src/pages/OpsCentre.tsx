@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { Off, SwitchHere } from '../TurnOn';
+import { codeWord } from '../plainWords';
 
 const pct = (x: number | null | undefined) => x == null ? '—' : `${Math.round(x * 1000) / 10}%`;
 const ms = (x: number | null | undefined) => x == null ? '—' : x < 60_000 ? `${Math.round(x / 100) / 10} s` : `${Math.round(x / 360_000) / 10} h`;
@@ -129,7 +130,7 @@ export function HoodDeskPage() {
         <button className="btn sm ghost" onClick={async () => { const uid = await ask('User id to remove'); const r = uid && await reason('remove this member'); if (r) act(`/admin/towns/${id}/members/${uid}/remove`, { reason: r }, 'Member removed'); }}>Remove member</button>
         <button className="btn sm danger" onClick={async () => { const uid = await ask('User id of the new owner (must be a member)'); const r = uid && await reason('transfer ownership'); if (r) act(`/admin/towns/${id}/transfer`, { userId: uid, reason: r }, 'Ownership transferred'); }}>Transfer ownership</button>
       </div>
-      <h6 className="dsec">Reports</h6>{h.reports.length ? <ul>{h.reports.map((x: any) => <li key={x.code}>{x.code} · {x.category} · {x.status}</li>)}</ul> : <p className="muted">None.</p>}
+      <h6 className="dsec">Reports</h6>{h.reports.length ? <ul>{h.reports.map((x: any) => <li key={x.code}>{x.code} · {codeWord(x.category)} · {codeWord(x.status)}</li>)}</ul> : <p className="muted">None.</p>}
       <h6 className="dsec">Staff actions</h6>{h.staffActions.length ? <ul>{h.staffActions.map((x: any, i: number) => <li key={i}>{x.action} by {x.by}</li>)}</ul> : <p className="muted">None.</p>}
     </Card>; }}</Gate>}
   </div>;

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import { KIT } from '../App';
 import { istToMs, msToIst } from '../schedules';
+import { codeWord } from '../plainWords';
 
 type Prog = { id: string; title: string; partner: string; about: string; seats: number | null; closesAt: number; open: boolean };
 type Appl = { userId: string; status: string; at: number; profile?: { name?: string; location?: string; profession?: string; skills?: string[] } | null; certificate?: string | null };
@@ -30,7 +31,7 @@ export function Internships() {
     {pid ? <Card title={`Applications for ${items?.find(p => p.id === pid)?.title ?? pid}`}>
       <input aria-label="Note" maxLength={200} placeholder="Note or reason, at least 5 letters. It is kept in the audit log." value={note} onChange={e => setNote(e.target.value)} />
       {!apps ? <p className="small">{msg ? '' : 'Loading…'}</p> : !apps.length ? <p className="small">Nobody has applied yet.</p> : <div className="tablewrap"><table><thead><tr><th>Person</th><th>Status</th><th /></tr></thead><tbody>{apps.map(a => <tr key={a.userId}><td>{a.profile?.name ?? a.userId}<div className="muted small">{[a.profile?.location, a.profile?.profession, a.profile?.skills?.join(', ')].filter(Boolean).join(' · ')}</div>{contact?.id === a.userId ? <div className="small">{contact.text}</div> : null}</td>
-        <td>{a.status}{a.certificate ? <div className="muted small">{a.certificate}</div> : null}</td><td className="row">{(NEXT[a.status] ?? []).map(([s, l]) => <button key={s} className="btn sm ghost" disabled={busy || !why} onClick={() => step(a.userId, s)}>{l}</button>)}{a.status !== 'withdrawn' ? <button className="btn sm ghost" disabled={busy || !why} onClick={() => read(a.userId)}>Contact details</button> : null}</td></tr>)}</tbody></table></div>}</Card> : null}
+        <td>{codeWord(a.status)}{a.certificate ? <div className="muted small">{a.certificate}</div> : null}</td><td className="row">{(NEXT[a.status] ?? []).map(([s, l]) => <button key={s} className="btn sm ghost" disabled={busy || !why} onClick={() => step(a.userId, s)}>{l}</button>)}{a.status !== 'withdrawn' ? <button className="btn sm ghost" disabled={busy || !why} onClick={() => read(a.userId)}>Contact details</button> : null}</td></tr>)}</tbody></table></div>}</Card> : null}
     <Card title={items?.some(p => p.id === f.id) ? 'Edit internship' : 'New internship'}><div className="fgrid">
       <label><small>Short id (a-z, 0-9, -)</small><input maxLength={40} value={f.id} onChange={e => setF({ ...f, id: e.target.value.toLowerCase() })} /></label>
       <label><small>Title</small><input maxLength={120} value={f.title} onChange={e => setF({ ...f, title: e.target.value })} /></label>

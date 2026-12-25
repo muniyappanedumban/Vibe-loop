@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { SwitchHere } from '../TurnOn';
 import { api } from '../api';
+import { codeWord } from '../plainWords';
 
 type AppRow = { app: string; name: string; connected: boolean; counts: Record<string, number> | null; people: number | null; states?: string[] };
 type Asks = { more: boolean; kinds: { kind: string; switch: string; on: boolean; own: boolean; counts: Record<string, number>; shops: number }[]; shops: { shop: string; name: string; status: string; town: string | null; kinds: string[]; hidden: string[] }[] };
@@ -50,12 +51,12 @@ export function OneTapDesk() {
       {asksMsg ? <p className="small" role="status">{asksMsg}</p> : null}
       {!asks ? <p className="muted small">{asksMsg ? '' : 'Loading…'}</p> : <>
         <table className="tbl"><thead><tr><th>Kind</th><th>Now</th><th>Requests by state</th><th>Shops</th><th /></tr></thead><tbody>
-          {asks.kinds.map(k => <tr key={k.kind}><td>{k.kind}</td><td><Pill tone={k.on ? 'mint' : 'gray'}>{k.on ? 'on' : k.own ? 'waits for a main switch' : 'off'}</Pill></td>
+          {asks.kinds.map(k => <tr key={k.kind}><td>{codeWord(k.kind)}</td><td><Pill tone={k.on ? 'mint' : 'gray'}>{k.on ? 'on' : k.own ? 'waits for a main switch' : 'off'}</Pill></td>
             <td>{Object.entries(k.counts).map(([s, n]) => `${s}: ${n}`).join(' · ') || '—'}</td><td>{k.shops}</td>
             <td><button className="btn sm ghost" onClick={() => flip(k)}>{k.own ? 'Switch off…' : 'Switch on…'}</button></td></tr>)}
         </tbody></table>
         <table className="tbl mt"><thead><tr><th>Shop</th><th>Town</th><th>Takes (press to hide or show)</th></tr></thead><tbody>
-          {asks.shops.map(s => <tr key={s.shop}><td>{s.name}{s.status !== 'verified' ? <span className="muted small"> · {s.status}, not shown to people</span> : null}</td><td>{s.town ?? '—'}</td>
+          {asks.shops.map(s => <tr key={s.shop}><td>{s.name}{s.status !== 'verified' ? <span className="muted small"> · {codeWord(s.status)}, not shown to people</span> : null}</td><td>{s.town ?? '—'}</td>
             <td>{[...new Set([...s.kinds, ...s.hidden])].map(k => <button key={k} className="btn sm ghost" onClick={() => hide(s.shop, k, !s.hidden.includes(k))}>{k}: {s.hidden.includes(k) ? 'hidden' : 'shown'}</button>)}{!s.kinds.length && !s.hidden.length ? '—' : null}</td></tr>)}
           {!asks.shops.length ? <tr><td colSpan={3} className="muted small">No shop has chosen a kind yet.</td></tr> : null}
         </tbody></table>
@@ -71,7 +72,7 @@ export function OneTapDesk() {
     <Card title={`Orders · ${orders.length}`} extra={<select aria-label="App" value={app} onChange={e => setApp(e.target.value)}><option value="">All apps</option>{apps.map(a => <option key={a.app} value={a.app}>{a.name}</option>)}</select>}>
       {msg ? <p className="small" role="status">{msg}</p> : null}
       <table className="tbl"><thead><tr><th>When</th><th>App</th><th>Person</th><th>State</th><th>Total</th><th /></tr></thead><tbody>
-        {orders.map(o => <tr key={o.id}><td>{when(o.at)}</td><td>{o.app}</td><td>{o.person}</td><td>{o.state}</td>
+        {orders.map(o => <tr key={o.id}><td>{when(o.at)}</td><td>{o.app}</td><td>{o.person}</td><td>{codeWord(o.state)}</td>
           <td>{o.total != null ? `${(o.total / 100).toLocaleString('en-IN')} ${o.currency ?? ''}` : '—'}</td>
           <td><button className="btn sm ghost" onClick={() => details(o)}>Details…</button></td></tr>)}
         {!orders.length ? <tr><td colSpan={6} className="muted small">No orders.</td></tr> : null}

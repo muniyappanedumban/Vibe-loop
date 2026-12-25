@@ -5,7 +5,7 @@
 import { useEffect, useState } from 'react';
 import PulseCard from './PulseCard';
 import { KIT } from '../App';
-import { keyInWords } from '../plainWords';
+import { codeWord, keyInWords } from '../plainWords';
 import { WEIGHT, moved, wName } from '../rankWords';
 import { SwitchHere } from '../TurnOn';
 import { api, useApi } from '../api';
@@ -42,9 +42,9 @@ export function FeedSearch() {
   return (
     <div className="grid">
       <Card title="Feed & Search" extra={<div className="row">
-        {(['glow', 'hush'] as const).map(m => <button key={m} className={'btn sm ' + (module === m ? 'prism' : 'ghost')} onClick={() => setModule(m)}>{m === 'glow' ? 'Glow' : 'Hush'}</button>)}
+        {(['glow', 'hush'] as const).map(m => <button key={m} className={'btn sm ' + (module === m ? 'prism' : 'ghost')} aria-pressed={module === m} onClick={() => setModule(m)}>{m === 'glow' ? 'Glow' : 'Hush'}</button>)}
         <span className="muted small">|</span>
-        {(['ranking', 'search', 'interests', 'analytics'] as const).map(t => <button key={t} className={'btn sm ' + (tab === t ? 'prism' : 'ghost')} onClick={() => setTab(t)}>{t === 'ranking' ? 'Recommendations' : t === 'search' ? 'Search' : t === 'interests' ? 'Interests' : 'Analytics'}</button>)}</div>}>
+        {(['ranking', 'search', 'interests', 'analytics'] as const).map(t => <button key={t} className={'btn sm ' + (tab === t ? 'prism' : 'ghost')} aria-pressed={tab === t} onClick={() => setTab(t)}>{t === 'ranking' ? 'Recommendations' : t === 'search' ? 'Search' : t === 'interests' ? 'Interests' : 'Analytics'}</button>)}</div>}>
         <p className="muted small">Glow and Hush are tuned separately; one never changes the other. Every save is a new version you can roll back.</p>
         {msg ? <p className="small">{msg}</p> : null}
       </Card>
@@ -83,9 +83,9 @@ export function FeedSearch() {
           {test ? <>
             <p className="small muted mt">Normalised: <code>{test.normalized}</code>{test.expandedWith.length ? <> · also searched: {test.expandedWith.join(', ')}</> : null}{test.restricted ? <> · <Pill tone="red">restricted word</Pill></> : null}</p>
             <table><thead><tr><th>Result</th><th>Type</th><th>Match</th></tr></thead><tbody>
-              {test.results.map(r => <tr key={r.type + r.id}><td><b>{r.title}</b><div className="small muted">{r.sub}</div></td><td>{r.type}</td><td><Pill tone={r.match === 'exact' ? 'green' : 'amber'}>{r.match}</Pill></td></tr>)}
+              {test.results.map(r => <tr key={r.type + r.id}><td><b>{r.title}</b><div className="small muted">{r.sub}</div></td><td>{codeWord(r.type)}</td><td><Pill tone={r.match === 'exact' ? 'green' : 'amber'}>{r.match}</Pill></td></tr>)}
               {!test.results.length ? <tr><td colSpan={3} className="muted small">No direct results.</td></tr> : null}</tbody></table>
-            {test.related.length ? <><p className="small mt"><b>Related (shown apart)</b></p><ul className="small">{test.related.map(r => <li key={r.type + r.id}>{r.title} · {r.type} · {r.match}</li>)}</ul></> : null}
+            {test.related.length ? <><p className="small mt"><b>Related (shown apart)</b></p><ul className="small">{test.related.map(r => <li key={r.type + r.id}>{r.title} · {codeWord(r.type)} · {r.match}</li>)}</ul></> : null}
           </> : null}
         </Card>
         <Card title="Synonyms and spellings">
@@ -125,7 +125,7 @@ function Profiles({ c, module, note, surfaces, done }: { c: Cfg; module: string;
   const cur = { ...(all[sf] ?? {}), ...p };
   const save = () => api('/admin/ranking/config', { method: 'PUT', body: { module, note: note || `${PLACE[sf] ?? sf}: own numbers`, changes: { profiles: { ...all, [sf]: cur } } } })
     .then(() => { setP({}); setMsg('Saved as a new version'); done(); }).catch((e: any) => setMsg(e?.message ?? 'Not saved'));
-  return <Card title="Home and Videos with their own numbers" extra={<div className="row">{surfaces.map(x => <button key={x} className={'btn sm ' + (sf === x ? 'prism' : 'ghost')} onClick={() => { setSf(x); setP({}); }}>{PLACE[x] ?? x}</button>)}</div>}>
+  return <Card title="Home and Videos with their own numbers" extra={<div className="row">{surfaces.map(x => <button key={x} className={'btn sm ' + (sf === x ? 'prism' : 'ghost')} aria-pressed={sf === x} onClick={() => { setSf(x); setP({}); }}>{PLACE[x] ?? x}</button>)}</div>}>
     <p className="muted small">A number you don't move here is the one from above. Search goes by the words people type, not by these numbers.</p> <SwitchHere k={'rankingProfiles'} />
     <table><tbody>{Object.keys(c.weights).map(k => <tr key={k}><td><b>{wName(k)}</b></td>
       <td><input type="range" min={0} max={5} step={0.1} value={cur[k] ?? c.weights[k]} onChange={e => setP({ ...p, [k]: +e.target.value })} aria-label={`${sf} ${k}`} /></td>

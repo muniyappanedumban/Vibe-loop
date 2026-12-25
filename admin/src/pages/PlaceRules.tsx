@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { TurnOn } from '../TurnOn';
+import { codeWord } from '../plainWords';
 
 type LangRow = { state: string; languages: string[]; changed: boolean; by?: string; reason?: string };
 type ShareRow = { state: string; creatorShareBps: number; by?: string; reason?: string };
@@ -16,7 +17,7 @@ export function PlaceLanguages() {
   return <Card title="Languages by state"><Gate rs={[r]}>{() => <>
     {r.data!.on ? null : <TurnOn k="placeLanguages" title="Languages by state" then={r.reload} />}<p className="small muted">These languages come first in a person’s language list. No language is hidden. A state not listed follows all India.</p>
     <table className="wide"><thead><tr><th>State</th><th>Languages first</th><th>Changed by</th></tr></thead><tbody>
-      {r.data!.states.map(x => <tr key={x.state}><td><button className="btn sm ghost" onClick={() => { setSt(x.state); setLangs(x.languages.join(', ')); }}>{x.state}</button></td><td>{x.languages.join(', ') || 'None'}</td><td className="small muted">{x.changed ? `${x.by}: ${x.reason}` : 'Default'}</td></tr>)}</tbody></table>
+      {r.data!.states.map(x => <tr key={x.state}><td><button className="btn sm ghost" onClick={() => { setSt(x.state); setLangs(x.languages.join(', ')); }}>{codeWord(x.state)}</button></td><td>{x.languages.join(', ') || 'None'}</td><td className="small muted">{x.changed ? `${x.by}: ${x.reason}` : 'Default'}</td></tr>)}</tbody></table>
     <div className="row mt"><input aria-label="State code" placeholder="State (TN)" maxLength={2} value={st} onChange={e => setSt(e.target.value.toUpperCase())} />
       <input aria-label="Language codes" placeholder="Language codes (ta, te)" value={langs} onChange={e => setLangs(e.target.value)} />
       <input className="wide" aria-label="Reason for the change" placeholder="Reason (kept in the audit)" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} />
@@ -32,7 +33,7 @@ export function PlacePayoutShares() {
   return <Card title="Creator share by state"><Gate rs={[r]}>{() => <>
     {r.data!.on ? null : <TurnOn k="placePayouts" title="Creator share by state" then={r.reload} />}<p className="small muted">Sales by creators of these states use the share below. A creator’s or a campaign’s own rule still comes first. A state not listed follows all India.</p>
     {r.data!.states.length ? <table className="wide"><thead><tr><th>State</th><th>Creator share</th><th>Set by</th><th></th></tr></thead><tbody>
-      {r.data!.states.map(x => <tr key={x.state}><td>{x.state}</td><td>{x.creatorShareBps / 100}%</td><td className="small muted">{x.by}: {x.reason}</td><td><button className="btn sm ghost" disabled={busy || why.trim().length < 5} onClick={() => put(x.state, null)}>Back to all India</button></td></tr>)}</tbody></table> : <p className="small muted">No state has its own share: all India.</p>}
+      {r.data!.states.map(x => <tr key={x.state}><td>{codeWord(x.state)}</td><td>{x.creatorShareBps / 100}%</td><td className="small muted">{x.by}: {x.reason}</td><td><button className="btn sm ghost" disabled={busy || why.trim().length < 5} onClick={() => put(x.state, null)}>Back to all India</button></td></tr>)}</tbody></table> : <p className="small muted">No state has its own share: all India.</p>}
     <div className="row mt"><input aria-label="State code" placeholder="State (TN)" maxLength={2} value={st} onChange={e => setSt(e.target.value.toUpperCase())} />
       <input aria-label="Creator share in percent" placeholder="Creator share %" inputMode="decimal" value={pct} onChange={e => setPct(e.target.value)} />
       <input className="wide" aria-label="Reason for the change" placeholder="Reason (kept in the audit)" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} />

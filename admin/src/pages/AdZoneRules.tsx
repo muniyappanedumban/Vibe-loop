@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, ApiError } from '../api';
 import { TurnOn } from '../TurnOn';
+import { switchName } from '../plainWords';
 import { areaText, bodyOf, CLASSES, dayStart, dayText, districtText, emptyZone, formOf, idFor, PLACES, STAGES, type ZoneForm, type ZoneRule } from '../adZoneForm';
 
 type Named = { code: string; name: string }; type District = { id: string; name: string };
@@ -88,7 +89,7 @@ export function AdInstalls() {
   if (gone) return <Card title="App installs"><TurnOn k="installTrack" title="App installs from ads" /></Card>;
   const n = (v: number | undefined) => (v ?? 0).toLocaleString('en-IN');
   return <Card title="App installs">
-    <p className="muted">Counts reported by each app’s own server. Nothing here is estimated. New events arrive only while “installTrack” is on and the app’s product allows it.</p>
+    <p className="muted">Counts reported by each app’s own server. Nothing here is estimated. New ones arrive only while the switch “{switchName('installTrack')}” is on and the app’s product allows it.</p>
     <div className="row"><label>Group by <select value={by} onChange={e => setBy(e.target.value)}>{BY.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
       <label>Days <select value={days} onChange={e => setDays(Number(e.target.value))}>{[1, 7, 28, 90].map(x => <option key={x} value={x}>{x === 1 ? 'Today' : `${x} days`}</option>)}</select></label></div>
     {err ? <p className="muted" role="alert">{err}</p> : !rows ? <p className="muted">Loading…</p> : rows.length === 0 ? <p className="muted">No installs reported in these days.</p>

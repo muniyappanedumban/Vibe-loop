@@ -25,7 +25,7 @@ export function GeoIndia() {
       {sum.data ? <GeoReady codes={sum.data.states.map(s => s.code)} /> : null}
       <Card title="Import CSV">
         <p className="muted small">Columns of the file, in this order: {kind === 'districts' ? 'state code, name' : 'PIN, state code, district, post office, latitude, longitude'}. Places that are already there are updated. If one row is wrong, nothing is saved.</p>
-        <div className="row">{(['pincodes', 'districts'] as const).map(k => <button key={k} className={'btn sm ' + (kind === k ? 'prism' : 'ghost')} onClick={() => setKind(k)}>{k}</button>)}</div>
+        <div className="row">{(['pincodes', 'districts'] as const).map(k => <button key={k} className={'btn sm ' + (kind === k ? 'prism' : 'ghost')} aria-pressed={kind === k} onClick={() => setKind(k)}>{k}</button>)}</div>
         <textarea rows={8} style={{ width: '100%', fontFamily: 'monospace' }} value={csv} onChange={e => setCsv(e.target.value)} />
         <div className="row mt">
           <button className="btn sm prism" disabled={csv.trim().length < 3} onClick={() => go(async () => { const r = await api<{ added: number; updated: number }>('/admin/geo/import', { method: 'POST', body: { kind, csv } }); setCsv(''); return `Imported: ${r.added} added, ${r.updated} updated`; })}>Import</button>
@@ -34,7 +34,7 @@ export function GeoIndia() {
       </Card>
       <Card title="PIN lookup">
         <div className="row"><input placeholder="6-digit PIN" value={pin} onChange={e => setPin(e.target.value)} />
-          <button className="btn sm ghost" onClick={() => go(async () => { const r = await api<{ district: string; office: string; state: { name: string } }>(`/geo/pin/${pin.trim()}`); return `${pin}: ${r.office || '—'}, ${r.district}, ${r.state?.name}`; })}>Look up</button></div>
+          <button className="btn sm ghost" disabled={!/^\d{6}$/.test(pin.trim())} onClick={() => go(async () => { const r = await api<{ district: string; office: string; state: { name: string } }>(`/geo/pin/${pin.trim()}`); return `${pin}: ${r.office || '—'}, ${r.district}, ${r.state?.name}`; })}>Look up</button></div>
       </Card>
     </div>
   );

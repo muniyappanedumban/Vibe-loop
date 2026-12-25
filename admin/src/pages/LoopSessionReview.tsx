@@ -26,7 +26,7 @@ function LoopReview({ of }: { of: 'sessions' | 'posts' }) {
     setBusy(true); setMsg('');
     try { await api(`/admin/loop-${of}/${encodeURIComponent(s.id)}`, { method: 'POST', body: { action, reason: why[s.id].trim() } }); setMsg('Saved successfully.'); r.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   };
-  return <Card title={of === 'sessions' ? 'Public sessions' : 'Public posts'} extra={<div className="tabs">{TABS[of].map(([k, l]) => <button key={k} className={status === k ? 'on' : ''} onClick={() => setStatus(k)}>{l}</button>)}</div>}>
+  return <Card title={of === 'sessions' ? 'Public sessions' : 'Public posts'} extra={<div className="tabs">{TABS[of].map(([k, l]) => <button key={k} className={status === k ? 'on' : ''} aria-pressed={status === k} onClick={() => setStatus(k)}>{l}</button>)}</div>}>
     {msg ? <p className="small" role="status">{msg}</p> : null}
     <Gate rs={[r]}>{() => !r.data!.items.length ? <p className="muted small">Nothing here.</p> : <table className="tbl"><thead><tr><th>{of === 'sessions' ? 'Session' : 'Post'}</th><th>By</th><th>Details</th><th>Decide</th></tr></thead><tbody>
       {r.data!.items.map(s => { const ok = !busy && (why[s.id] ?? '').trim().length >= 5; const btn = (a: 'approve' | 'refuse' | 'stop', l: string) => <button className={a === 'approve' ? 'btn sm' : 'btn sm ghost'} disabled={!ok} onClick={() => act(s, a)}>{l}</button>;

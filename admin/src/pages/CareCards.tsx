@@ -3,7 +3,7 @@
    StoreRules: GET/PUT /admin/money/billing-rules (Payment methods). */
 import { useState } from 'react';
 import { KIT } from '../App';
-import { keyInWords } from '../plainWords';
+import { codeWord, keyInWords } from '../plainWords';
 import { api, useApi } from '../api';
 
 const when = (t: number) => new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' });
@@ -13,7 +13,7 @@ export function PrivacyDue() {
   const { Card, Pill, ApiErr } = KIT; const q = useApi<Due[]>('/admin/privacy/queue'); const left = useApi<{ items: Left[] }>('/admin/privacy/purge-left');
   return <><Card title="Data requests waiting">
     {q.error ? <ApiErr msg={q.error} off={q.off} retry={q.reload} /> : !q.data ? <p className="muted">Loading…</p> : !q.data.length ? <p className="muted">Nobody is waiting.</p> : <table><thead><tr><th>Person</th><th>Asked for</th><th>Asked on</th><th>Due</th></tr></thead>
-      <tbody>{q.data.map(x => <tr key={x.id}><td>{x.user}</td><td>{x.kind}</td><td>{when(x.at)}</td><td>{when(x.dueAt)} {x.overdue ? <Pill tone="red">late</Pill> : null}</td></tr>)}</tbody></table>}</Card>
+      <tbody>{q.data.map(x => <tr key={x.id}><td>{x.user}</td><td>{codeWord(x.kind)}</td><td>{when(x.at)}</td><td>{when(x.dueAt)} {x.overdue ? <Pill tone="red">late</Pill> : null}</td></tr>)}</tbody></table>}</Card>
     <Card title="Deleted accounts with something left">
       {left.error ? <ApiErr msg={left.error} off={left.off} retry={left.reload} /> : !left.data ? <p className="muted">Loading…</p> : !left.data.items.length ? <p className="muted">Every deletion finished.</p> : <table><thead><tr><th>Account</th><th>Not finished</th><th>For</th><th>Tries</th></tr></thead>
         <tbody>{left.data.items.map(x => <tr key={x.userId}><td><code>{x.userId}</code></td><td>{x.steps.join(', ')}</td><td>{x.ageHours == null ? 'unknown' : `${x.ageHours} hours`}</td><td>{x.tries}</td></tr>)}</tbody></table>}

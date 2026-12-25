@@ -95,3 +95,14 @@ export function plainHelp(h: string, path = ''): string {
 export const plainChoice = (o: unknown): string => { const s = String(o); return /^[a-z]+[A-Z_][A-Za-z_]*$/.test(s) || /^[a-z]{4,}$/.test(s) ? words(s) : s; };
 /** Any switch or setting key as words. */
 export const keyInWords = words;
+const SHORT = new Set(['kyc', 'gst', 'tds', 'tcs', 'upi', 'sms', 'otp', 'cod', 'emi', 'pan', 'url', 'qr', 'pdf', 'csv', 'id', 'ip', 'cpc', 'cpm', 'cpv', 'cpl', 'cpa', 'cpi', 'ctr', 'nps', 'sla', 'dpdp', 'tv', 'vip', 'api', 'sac', 'hsn', 'b2b', 'b2c', 'faq', 'pin']);
+const SAID: Record<string, string> = {
+  razorpay: 'Razorpay', phonepe: 'PhonePe', paytm: 'Paytm', cashfree: 'Cashfree', google_play: 'Google Play', app_store: 'App Store', whatsapp: 'WhatsApp', youtube: 'YouTube', rji: 'RAJI', raji: 'RAJI', loopvib: 'LoopVib', adworks: 'Paid ads',
+  owner: 'Owner', super_admin: 'Platform admin', ops_admin: 'Operations admin', devops_admin: 'Server admin', read_only: 'Read only', in_app: 'In the app', opt_in: 'Said yes', opt_out: 'Said no', na: 'Does not apply', ok: 'OK',
+};
+/** A code the server sends (a state, a kind, a role, a company) as a word: "on_hold" → "On hold", "kyc" → "KYC". Ids, handles, numbers and sentences stay as they are. */
+export const codeWord = (v: unknown): string => {
+  const s = String(v ?? ''); if (SAID[s]) return SAID[s];
+  if (!/^[a-z]{2,}(?:_[a-z]+|[A-Z][a-z]+)*$/.test(s) || /^(?:usr|org|ord|sub|cmp|adv|post|conv|plan|pay|inv|tkt)_/.test(s)) return SHORT.has(s) ? s.toUpperCase() : s;
+  return words(s).replace(/[A-Za-z]+/g, w => SHORT.has(w.toLowerCase()) ? w.toUpperCase() : w);
+};

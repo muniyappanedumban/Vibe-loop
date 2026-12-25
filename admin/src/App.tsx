@@ -81,7 +81,7 @@ import { wirePressFeedback } from './pressFeedback';
 import { closedNote } from './closedNote';
 import { byTreeOrder, sectionOf } from './adminSections'; import { MENU14, MENU20, hasFolders } from './adminMenu14'; import { BrandDesk } from './pages/BrandDesk'; import { Tours } from './pages/Tours'; import { AccountLife } from './pages/AccountLife'; import { Governance } from './pages/Governance'; import { OpsDesk } from './pages/OpsDesk'; import { Taglines } from './pages/Taglines';   // owner decision 34: numbered sidebar (adminNav20, ON by default since 12 Dec)   // Admin Manager V2 (adminLayoutV2, OFF by default)
 import { NEXT, NO_WHY, REPORT_NOTE, REPORT_PAGES } from './pageIntro';
-import { keyInWords, nameSwitches, switchName } from './plainWords';
+import { codeWord, keyInWords, nameSwitches, switchName } from './plainWords';
 import { istToMs, msToIst } from './schedules';
 import { stopNote, waitingStops } from './stopNote';
 import { SignInProblems } from './pages/SignInProblems';
@@ -714,11 +714,11 @@ function Kpi({ label, value, sub, tone, help }: { label: string; value: string; 
   const what = help ?? numberHelp(pageOf(location.hash), label);
   return <div className={'kpi ' + (tone ?? '')}><span className="kpi-l">{label}{what ? <details className="kpihelp"><summary aria-label={`What “${label}” means`}>?</summary><small>{what}</small></details> : null}</span><strong>{value}</strong>{sub && <span className="kpi-s">{sub}</span>}</div>;
 }
-const Pill = ({ tone, children }: { tone: string; children: ReactNode }) => <span className={'pill ' + tone}>{children}</span>;
+const Pill = ({ tone, children }: { tone: string; children: ReactNode }) => <span className={'pill ' + tone}>{typeof children === 'string' ? codeWord(children) : children}</span>;   // a code from the server is shown as a word
 const Toggle = ({ on, onClick, danger, label, disabled }: { on: boolean; onClick: () => void; danger?: boolean; label: string; disabled?: boolean }) =>
   <span className="tgw"><em aria-hidden="true">{on ? 'ON' : 'OFF'}</em><button role="switch" aria-checked={on} aria-label={label} disabled={disabled} className={'tg' + (on ? ' on' : '') + (danger ? ' danger' : '')} onClick={onClick}><i /></button></span>;
 const statusTone: Record<string, string> = { pending: 'amber', pending_review: 'amber', open: 'amber', review: 'amber', approved: 'mint', completed: 'mint', fulfilled: 'mint', paid: 'mint', cleared: 'mint', removed: 'red', rejected: 'red', suspended: 'red', escalated: 'violet' };
-const St = ({ v }: { v: string }) => <Pill tone={statusTone[v] ?? 'gray'}>{v.replace('_', ' ')}</Pill>;
+const St = ({ v }: { v: string }) => <Pill tone={statusTone[v] ?? 'gray'}>{v}</Pill>;
 const NotReady = ({ children }: { children: ReactNode }) => <div className="notready"><Icon name="key" size={16} /><span>{children}</span></div>;
 function ApiErr({ msg, retry, off }: { msg: string; retry?: () => void; off?: string | null }) {
   if (off) return <Card><TurnOn k={off} then={retry} /></Card>;      // a part that is off: its switch, in this place
@@ -1144,7 +1144,7 @@ function Abuse() {
         </div>}
       </Card>
       <Card title="Watchlist · new accounts (7 days) scoring ≥ 40">
-        {!r.data ? <p className="loading">Loading…</p> : <div className="mlist">{r.data.watchlist.map(w => <div key={w.id} className="mitem"><Score v={w.score} /><div className="grow"><b>{w.handle}</b><small>{w.why.join(' · ')}</small></div><a className="btn sm ghost" href={`#/users?open=${w.id}`}>Open</a></div>)}
+        {r.error ? <p className="muted">Not loaded. Use Try again beside it.</p> : !r.data ? <p className="loading">Loading…</p> : <div className="mlist">{r.data.watchlist.map(w => <div key={w.id} className="mitem"><Score v={w.score} /><div className="grow"><b>{w.handle}</b><small>{w.why.join(' · ')}</small></div><a className="btn sm ghost" href={`#/users?open=${w.id}`}>Open</a></div>)}
           {!r.data.watchlist.length && <p className="empty">Nobody suspicious right now.</p>}</div>}
       </Card>
     </div>
@@ -1164,7 +1164,7 @@ function Appeals() {
         <div className="grow"><b>{what[a.kind] ?? a.kind}</b> <small className="muted">· <Who id={a.user.id}>{a.user.handle}</Who> · {ago(a.at)}{a.status === 'open' && a.dueAt ? ` · answer by ${when(a.dueAt)}` : ''}</small> {a.overdue ? <Pill tone="red">{a.status === 'open' ? 'overdue' : 'answered late'}</Pill> : null}
           <p style={{ margin: '6px 0' }}>“{a.reason}”</p>
           {a.content?.text ? <small className="muted">{a.kind === 'post' ? 'Post: ' : ''}{a.content.text.slice(0, 200) || '(no text)'}</small> : null}
-          {a.content?.mediaId ? <small className="muted">File {a.content.mediaId} · {a.content.kind} · {a.content.note}</small> : null}
+          {a.content?.mediaId ? <small className="muted">File {a.content.mediaId} · {codeWord(a.content.kind)} · {a.content.note}</small> : null}
           {a.status === 'open' ? <input style={{ marginTop: 8, width: '100%' }} placeholder="Note to the member (optional)" value={notes[a.id] ?? ''} onChange={e => setNotes({ ...notes, [a.id]: e.target.value })} /> : <small>Decision: <St v={a.status} /> {a.note}</small>}
         </div>
         {a.status === 'open' && <div className="row"><button className="btn sm ghost" disabled={busy} onClick={() => decide(a, 'uphold')}>Keep decision</button><button className="btn sm prism" disabled={busy} onClick={() => decide(a, 'reverse')}>Reverse</button></div>}
@@ -1176,9 +1176,10 @@ function Appeals() {
 
 /** Image/video preview for held media — fetched with the staff token (held files aren't public). */
 function HeldMedia({ url, kind }: { url: string; kind: string }) {
-  const [src, setSrc] = useState<string | null>(null); const [show, setShow] = useState(false); const [calm] = useCalm();
-  useEffect(() => { if (!show) return; let u = ''; fetch(API_URL + url, { headers: { Authorization: 'Bearer ' + getToken() } }).then(r => r.ok ? r.blob() : null).then(b => { if (b) { u = URL.createObjectURL(b); setSrc(u); } }); return () => { if (u) URL.revokeObjectURL(u); }; }, [show, url]);
+  const [src, setSrc] = useState<string | null>(null); const [show, setShow] = useState(false); const [gone, setGone] = useState(false); const [calm] = useCalm();
+  useEffect(() => { if (!show) return; let u = ''; fetch(API_URL + url, { headers: { Authorization: 'Bearer ' + getToken() } }).then(r => r.ok ? r.blob() : null).then(b => { if (b) { u = URL.createObjectURL(b); setSrc(u); } else setGone(true); }).catch(() => setGone(true)); return () => { if (u) URL.revokeObjectURL(u); }; }, [show, url]);
   if (!show) return <button className="btn sm ghost" onClick={() => setShow(true)}>Show (blurred)</button>;
+  if (gone) return <small className="muted" role="status">This file could not be opened. <button className="btn sm ghost" onClick={() => { setGone(false); setShow(false); }}>Back</button></small>;
   if (!src) return <small className="muted">Loading…</small>;
   return kind === 'video' ? <HeldVideo src={src} label="held video" />
     : <img src={src} alt="held upload" style={{ maxWidth: 220, filter: heldFilter(calm), cursor: 'pointer' }} onClick={e => ((e.target as HTMLElement).style.filter = 'none')} />;
@@ -1207,7 +1208,7 @@ function ScanQueue() {
         {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> : <div className="mlist">
           {r.data.map(m => <div key={m.id} className="mitem" style={{ alignItems: 'flex-start' }}>
             <HeldMedia url={m.url} kind={m.kind} />
-            <div className="grow"><b>{m.owner}</b> <small className="muted">{m.kind} · {(m.size / 1024).toFixed(0)} KB · {ago(m.at)}</small><small>{m.note}</small>{m.looksLike ? <small>Looks like a removed file: {m.looksLike}</small> : null}<small className="mono muted">{m.sha256?.slice(0, 24)}…</small><St v={m.status} /></div>
+            <div className="grow"><b>{m.owner}</b> <small className="muted">{codeWord(m.kind)} · {(m.size / 1024).toFixed(0)} KB · {ago(m.at)}</small><small>{m.note}</small>{m.looksLike ? <small>Looks like a removed file: {m.looksLike}</small> : null}<small className="mono muted">{m.sha256?.slice(0, 24)}…</small><St v={m.status} /></div>
             <div className="row">{m.status !== 'clean' && <button className="btn sm ghost" disabled={busy} onClick={() => verdict(m, 'clean')}>Clear</button>}{m.status !== 'blocked' && <><button className="btn sm danger" disabled={busy} onClick={() => verdict(m, 'blocked')}>Block</button><button className="btn sm danger" disabled={busy} onClick={() => verdict(m, 'blocked', true)}>Block + blocklist</button></>}</div>
           </div>)}
           {!r.data.length && <p className="empty">Nothing {status}.</p>}
@@ -1259,13 +1260,13 @@ function Extras() {
     <div className="grid g2">
       {(['glow', 'hush'] as const).map(m => <Card key={m} title={m === 'glow' ? 'Glow add-ons' : 'Hush add-ons'} extra={<LivePill />}>
         {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> : <div className="mlist">
-          {Object.entries(r.data[m]).map(([k, v]) => <div key={k} className="mitem"><div className="grow"><b>{names[k]?.[0] ?? switchName(k)}</b><small>{about[names[k]?.[1] ?? '']?.purpose}</small></div>
+          {Object.entries(r.data[m]).map(([k, v]) => <div key={k} className="mitem"><div className="grow"><b>{names[k]?.[0] ?? switchName(k)}</b><small>{codeWord(about[names[k]?.[1] ?? '']?.purpose)}</small></div>
             <small>{v.week} this week{v.alertedNow ? ` · ${v.alertedNow} overdue now` : ''}</small>{flip(names[k]?.[1] ?? `addons.${m}.${k}`, names[k]?.[0] ?? switchName(k), v.on)}</div>)}
         </div>}
       </Card>)}
     </div>
     <div className="grid g2">{more.map(b => 'error' in b ? <Card key={b.n} title={`Batch ${b.n}`}><ApiErr msg={b.error} retry={() => location.reload()} /></Card>
-      : <Card key={b.n} title={`${b.module === 'glow' ? 'Glow' : 'Hush'} · ${b.title}`} extra={<LivePill />}><div className="mlist">{b.items.map(i => <div key={i.flag} className="mitem"><div className="grow"><b>{i.name}</b><small>{about[i.flag]?.purpose}</small></div><small>{i.week} this week</small>{flip(i.flag, i.name, i.on)}</div>)}</div></Card>)}</div>
+      : <Card key={b.n} title={`${b.module === 'glow' ? 'Glow' : 'Hush'} · ${b.title}`} extra={<LivePill />}><div className="mlist">{b.items.map(i => <div key={i.flag} className="mitem"><div className="grow"><b>{i.name}</b><small>{codeWord(about[i.flag]?.purpose)}</small></div><small>{i.week} this week</small>{flip(i.flag, i.name, i.on)}</div>)}</div></Card>)}</div>
     <ScheduledPostsCard />
     <Card title="Daily Spark questions" extra={<LivePill />}>
       <p className="note">Days without a custom question use the built-in rotation. Changing today's question keeps existing answers.</p>
@@ -1295,7 +1296,7 @@ function Incidents() {
         {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> : <div className="mlist">
           {r.data.map(i => <div key={i.id} className="mitem" style={{ alignItems: 'flex-start' }}>
             <div className="grow"><div className="row"><Pill tone={tone[i.severity] ?? 'gray'}>{i.severity}</Pill><b>{i.title}</b><St v={i.status} /></div>
-              <small className="muted">{i.kind} · opened {ago(i.at)}{i.userId ? ` · user ${i.userId}` : ''}</small>{i.detail && <small style={{ whiteSpace: 'pre-wrap' }}>{i.detail}</small>}
+              <small className="muted">{codeWord(i.kind)} · opened {ago(i.at)}{i.userId ? ` · user ${i.userId}` : ''}</small>{i.detail && <small style={{ whiteSpace: 'pre-wrap' }}>{i.detail}</small>}
               <ul className="small" style={{ margin: '6px 0 0', paddingLeft: 16 }}>{i.timeline.map((t, k) => <li key={k}><span className="muted">{when(t.at)} · {t.by}:</span> {t.note}</li>)}</ul>
               {i.status !== 'resolved' && <div className="row mt"><input placeholder="Timeline note" value={notes[i.id] ?? ''} onChange={e => setNotes({ ...notes, [i.id]: e.target.value })} style={{ flex: 1 }} />
                 <button className="btn sm ghost" disabled={busy || !(notes[i.id] ?? '').trim()} onClick={() => upd(i, {})}>Add note</button>
@@ -1337,7 +1338,7 @@ function Revenue() {
           ? <p className="empty">No paid orders yet. Fees appear here month by month once payments are on (live orders only; test and demo orders are left out).</p>
           : <div className="vbars">{months.map(m => <div key={m.month}><span className="num">{paise(m.fees)}</span><i style={{ height: (m.fees / max) * 160 }} /><small>{m.month}</small></div>)}</div>}</Card>
         <Card title="Platform fee">
-          <div className="fee">{[5, 8, 10, 12, 15].map(p => <button key={p} disabled={busy} className={'btn ' + (fee === p ? 'prism' : 'ghost')} onClick={() => p !== fee && run(() => api('/admin/money/settings', { method: 'PUT', body: { feePercent: p } }), `Platform fee set to ${p}%`, st.reload)}>{p}%</button>)}</div>
+          <div className="fee">{[5, 8, 10, 12, 15].map(p => <button key={p} disabled={busy} className={'btn ' + (fee === p ? 'prism' : 'ghost')} aria-pressed={fee === p} onClick={() => p !== fee && run(() => api('/admin/money/settings', { method: 'PUT', body: { feePercent: p } }), `Platform fee set to ${p}%`, st.reload)}>{p}%</button>)}</div>
           <p className="note">Saved in Money settings and kept in the history; it stays as you set it (never reset on a restart or deploy). New sales only. Turn fees on or off in <a href="#/money">Money switches</a>.</p>
         </Card>
       </div>
@@ -2397,7 +2398,7 @@ function BoostsPage() {
         <table><thead><tr><th>Creator tier</th><th>Boosts</th><th>Places</th><th>Every N posts</th></tr></thead><tbody>
           {slabs.data.map(s => { const v = ds[s.key]; return <tr key={s.key}><td><b>{s.name}</b> <small className="mono muted">{s.key}</small></td>
             <td><Toggle label={`Boosts for ${s.name}`} on={v.enabled} onClick={() => sset(s.key, { enabled: !v.enabled })} /></td>
-            <td><div className="row">{PLACES.filter(p => !p.startsWith('site_')).map(p => { const on = v.places.includes(p); return <button key={p} className={'btn sm ' + (on ? 'prism' : 'ghost')} onClick={() => sset(s.key, { places: on ? v.places.filter(x => x !== p) : [...v.places, p] })}>{PLACE_NAME[p] ?? p}</button>; })}</div></td>
+            <td><div className="row">{PLACES.filter(p => !p.startsWith('site_')).map(p => { const on = v.places.includes(p); return <button key={p} className={'btn sm ' + (on ? 'prism' : 'ghost')} aria-pressed={on} onClick={() => sset(s.key, { places: on ? v.places.filter(x => x !== p) : [...v.places, p] })}>{PLACE_NAME[p] ?? p}</button>; })}</div></td>
             <td><input type="number" min={3} max={50} aria-label="frequency" value={v.frequency} onChange={e => sset(s.key, { frequency: Math.trunc(+e.target.value) })} /></td></tr>; })}
         </tbody></table>
         <SaveBar careful was={sl.data} now={ds} dirty={sdirty} busy={busy} msg="Saved for each creator tier and kept in Change history." onDiscard={() => setDs(clone2(sl.data!))} onSave={() => run(() => api('/admin/ads/slabs', { method: 'PUT', body: ds }), 'Saved successfully.', sl.reload)} label="Save slabs" />
@@ -2409,7 +2410,7 @@ function BoostsPage() {
             <td><input aria-label="title" value={a.title} onChange={e => set(i, { title: e.target.value })} /><input aria-label="body" value={a.body} onChange={e => set(i, { body: e.target.value })} />{a.demo && <Demo />}</td>
             <td><input aria-label="sponsor" value={a.sponsor} onChange={e => set(i, { sponsor: e.target.value })} /></td>
             <td><input aria-label="cta" value={a.cta} onChange={e => set(i, { cta: e.target.value })} /><input className="mono" aria-label="url" value={a.url} onChange={e => set(i, { url: e.target.value })} /></td>
-            <td><div className="chips">{PLACES.map(p => { const on = a.places.includes(p); return <button key={p} className={'btn sm ' + (on ? 'prism' : 'ghost')} onClick={() => set(i, { places: on ? a.places.filter(x => x !== p) : [...a.places, p] })}>{PLACE_NAME[p] ?? p}</button>; })}</div></td>
+            <td><div className="chips">{PLACES.map(p => { const on = a.places.includes(p); return <button key={p} className={'btn sm ' + (on ? 'prism' : 'ghost')} aria-pressed={on} onClick={() => set(i, { places: on ? a.places.filter(x => x !== p) : [...a.places, p] })}>{PLACE_NAME[p] ?? p}</button>; })}</div></td>
             <td className="muted">{a.impressions ?? 0}</td>
             <td><Toggle label="Active" on={a.active} onClick={() => set(i, { active: !a.active })} /></td>
             <td className="r"><button className="iconbtn sm" aria-label="Delete ad" onClick={() => setD(d.filter((_, j) => j !== i))}><Icon name="x" size={13} /></button></td></tr>)}
@@ -2428,14 +2429,14 @@ function StashPage() {
     <Card title={`Stash products · ${r.data!.products.length}`} extra={<LivePill />}>
       <table><thead><tr><th>Product</th><th>Creator</th><th>Price</th><th>Kind</th><th>Stock</th><th>Status</th><th /></tr></thead><tbody>
         {r.data!.products.map(p => <tr key={p.id} className={p.active ? '' : 'dim'}><td><b>{p.title}</b> {p.demo && <Demo />}<br /><small className="muted">{p.desc}</small></td>
-          <td className="mono">{p.creatorHandle}</td><td>{p.price.amount ? p.price.display : 'Free'}</td><td>{p.kind}</td><td>{p.stock ?? '∞'}</td>
+          <td className="mono">{p.creatorHandle}</td><td>{p.price.amount ? p.price.display : 'Free'}</td><td>{codeWord(p.kind)}</td><td>{p.stock ?? '∞'}</td>
           <td>{p.active ? <Pill tone="mint">listed</Pill> : <Pill tone="red">hidden</Pill>}</td>
           <td className="r"><button disabled={busy} className={'btn sm ' + (p.active ? 'danger' : 'ghost')} onClick={() => run(() => api(`/admin/store/products/${p.id}`, { method: 'PATCH', body: { active: !p.active } }), `${p.title} ${p.active ? 'hidden' : 'listed'}`, r.reload)}>{p.active ? 'Hide' : 'Relist'}</button></td></tr>)}
         {!r.data!.products.length && <tr><td colSpan={7} className="empty">No products yet.</td></tr>}
       </tbody></table></Card>
     <Card title={`Stash orders · ${r.data!.orders.length}`}>
       <table><thead><tr><th>Order</th><th>Amount</th><th>Provider</th><th>Status</th><th>Fee</th><th>When</th></tr></thead><tbody>
-        {r.data!.orders.map(o => <tr key={o.id}><td className="mono">{o.id}</td><td>{paise(o.amount)}</td><td>{o.provider}{o.testMode && <Pill tone="amber">test</Pill>}</td><td><St v={o.status} /></td><td>{paise(o.fee)}</td><td className="muted">{when(o.at)}</td></tr>)}
+        {r.data!.orders.map(o => <tr key={o.id}><td className="mono">{o.id}</td><td>{paise(o.amount)}</td><td>{codeWord(o.provider)}{o.testMode && <Pill tone="amber">test</Pill>}</td><td><St v={o.status} /></td><td>{paise(o.fee)}</td><td className="muted">{when(o.at)}</td></tr>)}
         {!r.data!.orders.length && <tr><td colSpan={6} className="empty">No orders yet — orders appear when a fan checks out with a connected payment Plug.</td></tr>}
       </tbody></table></Card>
   </>}</Gate>;
@@ -2581,7 +2582,7 @@ function PromosPage() {
         <p className="note">Our own brand promotions — shown to everyone the targeting matches, labelled “From LoopVib”. Not ads: no sponsor, no money switch. {enabled ? '' : <b className="red">Promos are switched off for every country.</b>}</p>
         <table><thead><tr><th>Promo</th><th>Placements</th><th>Targeting</th><th>Schedule</th><th className="c">Priority</th><th>Status</th><th /></tr></thead><tbody>
           {list.data!.map(p => <tr key={p.id} className={p.active ? '' : 'dim'}>
-            <td><div className="who"><span className="pthumb">{p.mediaUrl ? <img src={mediaSrc(p.mediaUrl)!} alt="" /> : <Icon name="promos" size={16} />}</span><div><b>{p.title}</b><small>{p.kind} · {p.cta ?? 'no CTA'} → {p.url ?? '—'}</small></div></div></td>
+            <td><div className="who"><span className="pthumb">{p.mediaUrl ? <img src={mediaSrc(p.mediaUrl)!} alt="" /> : <Icon name="promos" size={16} />}</span><div><b>{p.title}</b><small>{codeWord(p.kind)} · {p.cta ?? 'no CTA'} → {p.url ?? '—'}</small></div></div></td>
             <td><div className="chips">{p.placement.map(x => <span key={x} className="tag">{PROMO_PLACES.find(y => y[0] === x)?.[1] ?? x}</span>)}</div></td>
             <td className="small">{targetText(p.target)}</td>
             <td>{windowText(p)}</td>
@@ -2605,13 +2606,13 @@ function PromosPage() {
           <div className="row"><label className="btn sm ghost"><Icon name="uploads" size={14} />{pct !== null ? `Uploading ${pct}%` : 'Upload image / video'}<input type="file" hidden accept="image/*,video/mp4,video/quicktime,video/webm" onChange={e => upload(e.target.files?.[0])} /></label>
             <input className="mono grow" aria-label="media url" value={d.mediaUrl ?? ''} onChange={e => set({ mediaUrl: e.target.value || null })} placeholder="/media/… or https://…" /></div>
           <span className="lbl">Placements</span>
-          <div className="chips">{PROMO_PLACES.map(([k, l]) => { const on = d.placement.includes(k); return <button key={k} className={'btn sm ' + (on ? 'prism' : 'ghost')} onClick={() => set({ placement: on ? d.placement.filter(x => x !== k) : [...d.placement, k] })}>{l}</button>; })}</div>
+          <div className="chips">{PROMO_PLACES.map(([k, l]) => { const on = d.placement.includes(k); return <button key={k} className={'btn sm ' + (on ? 'prism' : 'ghost')} aria-pressed={on} onClick={() => set({ placement: on ? d.placement.filter(x => x !== k) : [...d.placement, k] })}>{l}</button>; })}</div>
           <span className="lbl">Targeting</span>
           <div className="ptarget">
             <Field label="Global" hint="Everyone, every country. Turn off to target places."><Toggle label="Global" on={d.target.global} onClick={() => setT({ global: !d.target.global })} /></Field>
             {!d.target.global && <>
               <div className="trow"><b>Countries</b><Chips items={d.target.countries} set={v => setT({ countries: v.map(x => x.toUpperCase().slice(0, 2)) })} ph="ISO2, e.g. IN" mono /></div>
-              <div className="trow"><b>Zones</b><div className="chips">{Object.entries(zones.data ?? {}).map(([k, z]) => { const on = d.target.zones.includes(k); return <button key={k} title={z.name} className={'btn sm ' + (on ? 'prism' : 'ghost')} onClick={() => setT({ zones: on ? d.target.zones.filter(x => x !== k) : [...d.target.zones, k] })}>{k}</button>; })}</div></div>
+              <div className="trow"><b>Zones</b><div className="chips">{Object.entries(zones.data ?? {}).map(([k, z]) => { const on = d.target.zones.includes(k); return <button key={k} title={z.name} className={'btn sm ' + (on ? 'prism' : 'ghost')} aria-pressed={on} onClick={() => setT({ zones: on ? d.target.zones.filter(x => x !== k) : [...d.target.zones, k] })}>{k}</button>; })}</div></div>
               <div className="trow"><b>States</b><Chips items={d.target.states} set={v => setT({ states: v.map(x => x.toUpperCase().slice(0, 3)) })} ph="e.g. TN" mono /></div>
               <p className="note">Filled lists combine with AND — countries IN + states TN reaches Tamil Nadu only.</p></>}
           </div>
@@ -2652,7 +2653,7 @@ function UploadsPage() {
     {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> :
       <table><thead><tr><th>File</th><th>Kind</th><th>Size</th><th>Owner</th><th>Uploaded</th></tr></thead><tbody>
         {r.data.map(m => <tr key={m.id}><td><a className="link" href={API_URL + m.url} target="_blank" rel="noreferrer"><b>{m.name ?? m.id}</b></a><small className="mono">{m.mime}</small></td>
-          <td><span className="tag">{m.kind}</span>{m.durationSec ? <small>{m.durationSec.toFixed(0)} s</small> : null}</td><td className="num">{bytes(m.size)}</td><td>{m.owner}</td><td className="muted">{when(m.at)}</td></tr>)}
+          <td><span className="tag">{codeWord(m.kind)}</span>{m.durationSec ? <small>{m.durationSec.toFixed(0)} s</small> : null}</td><td className="num">{bytes(m.size)}</td><td>{m.owner}</td><td className="muted">{when(m.at)}</td></tr>)}
         {!r.data.length && <tr><td colSpan={5} className="empty">No uploads yet.</td></tr>}
       </tbody></table>}
   </Card>;
@@ -2893,7 +2894,7 @@ function ReconPage() {
         : <p className="empty">No issues — the books balance.</p>}
     </Card>}
     <Gate rs={[runs]}>{() => <Card title="Past runs">{runs.data!.length ? <table><thead><tr><th>When</th><th>Kind</th><th>By</th><th className="num">Issues</th><th /></tr></thead><tbody>
-      {runs.data!.map(x => <tr key={x.id}><td className="muted">{when(x.at)}</td><td>{x.kind}</td><td>{x.by}</td><td className="num">{n0(x.issueCount)}</td>
+      {runs.data!.map(x => <tr key={x.id}><td className="muted">{when(x.at)}</td><td>{codeWord(x.kind)}</td><td>{x.by}</td><td className="num">{n0(x.issueCount)}</td>
         <td className="r"><button className="btn sm ghost" onClick={() => api<ReconRun>(`/admin/money/reconcile/runs/${x.id}`).then(setOpen)}>Open</button></td></tr>)}</tbody></table> : <p className="empty">No runs yet.</p>}</Card>}</Gate>
   </>;
 }
@@ -3002,7 +3003,7 @@ function RenderPage() {
       </div>
       <Card title="Jobs" extra={<div className="row"><select value={status} onChange={e => setStatus(e.target.value)}>{['', 'queued', 'running', 'done', 'failed', 'skipped', 'dropped'].map(x => <option key={x} value={x}>{x || 'All'}</option>)}</select><LivePill /><button className="btn sm ghost" onClick={r.reload}>Refresh</button></div>}>
         {d.items.length ? <table><thead><tr><th>Post</th><th>Status</th><th>Tries</th><th>Result</th><th>Updated</th><th /></tr></thead><tbody>
-          {d.items.map(j => <tr key={j.postId}><td><code>{j.postId}</code></td><td><b>{j.status}</b></td><td>{j.attempts}</td>
+          {d.items.map(j => <tr key={j.postId}><td><code>{j.postId}</code></td><td><b>{codeWord(j.status)}</b></td><td>{j.attempts}</td>
             <td className="muted">{j.error ?? (j.out ? `${j.durationSec ? j.durationSec.toFixed(1) + ' s · ' : ''}${j.out}` : '—')}</td><td>{new Date(j.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</td>
             <td className="r">{['failed', 'skipped', 'done'].includes(j.status) && <button disabled={busy} className="btn sm ghost" onClick={() => run(() => api(`/admin/render/${j.postId}/retry`, { method: 'POST' }), 'Queued again', r.reload)}>Retry</button>}</td></tr>)}
         </tbody></table> : <p className="empty">No render jobs yet — they appear when someone posts a video Drop.</p>}
@@ -3334,7 +3335,7 @@ function Search({ v, set, ph }: { v: string; set: (s: string) => void; ph: strin
   return <label className="search"><Icon name="search" size={16} /><input value={v} onChange={e => set(e.target.value)} placeholder={ph} /></label>;
 }
 function Tabs<T extends string>({ v, set, opts }: { v: T; set: (t: T) => void; opts: [T, string][] }) {
-  return <div className="tabs">{opts.map(([k, l]) => <button key={k} className={v === k ? 'on' : ''} onClick={() => set(k)}>{l}</button>)}</div>;
+  return <div className="tabs">{opts.map(([k, l]) => <button key={k} className={v === k ? 'on' : ''} aria-pressed={v === k} onClick={() => set(k)}>{l}</button>)}</div>;
 }
 
 const VIEWS: Record<Slug, ComponentType> = {  // one page per line (sorted): add yours as a new line
@@ -3780,7 +3781,7 @@ function PageList({ kinds, title, intro, extra }: { kinds: string[]; title: stri
         <table><thead><tr><th>Page</th><th>Module</th><th>Kind</th><th className="c">Order</th><th>Version</th><th>Updated</th><th>Status</th><th /></tr></thead><tbody>
           {rows.map(p => <tr key={p.slug} className={(p.published ? '' : 'dim') + (edit === p.slug ? ' sel' : '')}>
             <td><button className="linkrow" onClick={() => open(p.slug)}><b>{p.title}</b><small className="mono">/{p.slug}</small></button></td>
-            <td><Pill tone={p.module === 'both' ? 'gray' : 'violet'}>{MODULE_LABEL[p.module]}</Pill></td><td><span className="tag">{p.kind}{p.itemsKind && p.itemsKind !== p.kind ? ' + ' + p.itemsKind : ''}</span></td>
+            <td><Pill tone={p.module === 'both' ? 'gray' : 'violet'}>{MODULE_LABEL[p.module]}</Pill></td><td><span className="tag">{codeWord(p.kind)}{p.itemsKind && p.itemsKind !== p.kind ? ' + ' + p.itemsKind : ''}</span></td>
             <td className="c num">{p.order}</td><td className="num">v{p.version}</td><td className="muted small">{when(p.updatedAt!)}<br />{p.updatedBy}</td>
             <td>{p.published ? <Pill tone="mint">published</Pill> : <Pill tone="amber">{p.publishAt ? `from ${when(p.publishAt)}` : 'draft'}</Pill>}</td>
             <td className="r"><button className="btn sm ghost" onClick={() => open(p.slug)}>Edit</button></td></tr>)}
@@ -3923,7 +3924,7 @@ function TicketDetail({ id, reload }: { id: string; reload: () => void }) {
       <span className="lbl">What happened</span><blockquote className="sudetails">{x.details}</blockquote>
       {!!x.evidence.length && <><span className="lbl">Evidence</span><div className="chips">{x.evidence.map(e => e.startsWith('/media/') ? <CaseFile key={e} url={`/admin/case-files/ticket/${x.id}/${e.slice(7)}`} label={e.slice(7)} /> : <a key={e} className="tag" href={e} target="_blank" rel="noreferrer noopener">{e}</a>)}</div></>}
       <span className="lbl">Status</span>
-      <div className="row">{['open', 'reviewing', 'actioned', 'closed'].map(s => <button key={s} className={'btn sm ' + (x.status === s ? 'prism' : 'ghost')} disabled={busy || x.status === s} onClick={() => send({ status: s }, `Status → ${s}`)}>{cap(s)}</button>)}</div>
+      <div className="row">{['open', 'reviewing', 'actioned', 'closed'].map(s => <button key={s} className={'btn sm ' + (x.status === s ? 'prism' : 'ghost')} aria-pressed={x.status === s} disabled={busy || x.status === s} onClick={() => send({ status: s }, `Status → ${s}`)}>{cap(s)}</button>)}</div>
       <span className="lbl">Actions on the target {!x.target && <small className="inl">— none available for this ticket</small>}</span>
       <div className="row"><button className="btn sm ghost" disabled={busy || !x.target} onClick={() => send({ action: 'warn' }, 'Warning sent')}>Warn user</button>
         <button className="btn sm ghost" disabled={busy || !x.target || x.targetType === 'user'} onClick={async () => await sure('Remove the reported content?') && send({ action: 'remove_content' }, 'Content removed')}>Remove content</button>

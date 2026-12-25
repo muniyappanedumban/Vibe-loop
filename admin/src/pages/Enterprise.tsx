@@ -9,6 +9,7 @@ import { Off } from '../TurnOn';
 import { ask, sure } from '../Ask';
 import { Prices } from './EnterprisePrices';
 import { keptName, TYPES, LIMIT_NAMES, featureName, limitsPatch, reasonOk, rupees, stateActions, statusWords, type EntCompany, type EntRequest, type EntTemplate } from '../enterpriseDesk';
+import { codeWord } from '../plainWords';
 
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const failed = (e: unknown) => (e instanceof Error ? e.message : 'the server refused');
@@ -27,12 +28,12 @@ function Requests({ say }: { say: Say }) {
     try { await api(`/admin/ent/requests/${encodeURIComponent(r.id)}`, { method: 'POST', body: { decision, note, template } }); say(`${r.companyName}: ${decision === 'approve' ? 'company panel opened' : decision === 'more' ? 'asked for more' : 'not approved'}.`); q.reload(); }
     catch (e) { say(`${r.companyName} was not changed: ${failed(e)}`); } finally { setBusy(false); }
   };
-  return <Card title={`Requests${q.data ? ` · ${q.data.waiting} waiting` : ''}`} extra={<div className="tabs">{[['new', 'New'], ['more', 'Asked for more'], ['approved', 'Approved'], ['rejected', 'Not approved'], ['all', 'All']].map(([k, l]) => <button key={k} className={status === k ? 'on' : ''} onClick={() => setStatus(k)}>{l}</button>)}</div>}>
+  return <Card title={`Requests${q.data ? ` · ${q.data.waiting} waiting` : ''}`} extra={<div className="tabs">{[['new', 'New'], ['more', 'Asked for more'], ['approved', 'Approved'], ['rejected', 'Not approved'], ['all', 'All']].map(([k, l]) => <button key={k} className={status === k ? 'on' : ''} aria-pressed={status === k} onClick={() => setStatus(k)}>{l}</button>)}</div>}>
     {q.error ? <Off r={q} /> : !q.data ? <p className="muted">Loading…</p> : !q.data.items.length ? <p className="muted">No requests here.</p> :
       <table><thead><tr><th>Company</th><th>Type</th><th>Brands</th><th>Branches</th><th>What they need</th><th>Asked</th><th>Status</th><th /></tr></thead><tbody>
         {q.data.items.map(r => <tr key={r.id}>
           <td><b>{r.companyName}</b>{keptName(r) ? <small>Existing business: {keptName(r)}. The panel keeps this name.</small> : null}<small>{r.handle ? `@${r.handle.replace(/^@/, '')} · ` : ''}{r.email}{r.gstin ? ` · GSTIN ${r.gstin}` : ''}</small></td>
-          <td>{r.type}</td><td>{r.brands}</td><td>{r.branches}</td><td style={{ maxWidth: 280, overflowWrap: 'anywhere' }}>{r.need}{r.note ? <small>Staff note: {r.note}</small> : null}</td><td>{when(r.at)}</td>
+          <td>{codeWord(r.type)}</td><td>{r.brands}</td><td>{r.branches}</td><td style={{ maxWidth: 280, overflowWrap: 'anywhere' }}>{r.need}{r.note ? <small>Staff note: {r.note}</small> : null}</td><td>{when(r.at)}</td>
           <td><Pill tone={r.status === 'rejected' ? 'red' : r.status === 'approved' ? 'mint' : 'gray'}>{r.status === 'more' ? 'asked for more' : r.status === 'rejected' ? 'not approved' : r.status}</Pill></td>
           <td>{r.status === 'new' || r.status === 'more' ? <span className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
             <select aria-label={`Template for ${r.companyName}`} defaultValue={r.type} id={`tpl-${r.id}`}>{TYPES.map(([k, l]) => <option key={k} value={k}>{l} template</option>)}</select>
@@ -60,7 +61,7 @@ function CompanyCard({ id, say, onChange }: { id: string; say: Say; onChange: ()
   const base = `/admin/ent/companies/${encodeURIComponent(c.id)}`;
   const saveLimits = () => { const p = limitsPatch(c.limits, typed); if (typeof p === 'string') { say(p); return; } if (!p) { say('Nothing was changed.'); return; } void send('changing the limits', base, 'PUT', { limits: p }); };
   return <Card title={c.name || c.id} extra={<Pill tone={c.status === 'on' ? 'mint' : c.status === 'frozen' ? 'gray' : 'red'}>{statusWords(c.status)}</Pill>}>
-    <p className="muted">{c.type} · {c.branches} branches · opened {when(c.at)}{c.businessStatus ? ` · business account ${c.businessStatus}` : ''}</p>
+    <p className="muted">{codeWord(c.type)} · {c.branches} branches · opened {when(c.at)}{c.businessStatus ? ` · business account ${c.businessStatus}` : ''}</p>
     <h3 className="zmh">What this company may use</h3>
     <p className="muted small">A part works only when it is on here and its switch for everyone is on too.</p>
     {Object.keys(c.features).map(k => <div key={k} className="frow"><div className="grow"><b>{featureName(k)}</b></div>
@@ -86,7 +87,7 @@ function Companies({ say }: { say: Say }) {
     <Card title="Companies" extra={<form className="row" style={{ gap: 6 }} onSubmit={e => { e.preventDefault(); setFind(text.trim()); }}><input aria-label="Company name" placeholder="Company name" value={text} maxLength={60} onChange={e => setText(e.target.value)} /><button className="btn sm ghost">Find</button></form>}>
       {q.error ? <Off r={q} /> : !q.data ? <p className="muted">Loading…</p> : !q.data.items.length ? <p className="muted">{find ? 'No company with that name.' : 'No company has been opened yet. Approve a request to open one.'}</p> :
         <table><thead><tr><th>Company</th><th>Type</th><th>Branches</th><th>Spend each month</th><th>Status</th><th /></tr></thead><tbody>
-          {q.data.items.map(c => <tr key={c.id}><td><b>{c.name || c.id}</b></td><td>{c.type}</td><td>{c.branches}</td><td>{rupees(c.limits.monthlySpend)}</td>
+          {q.data.items.map(c => <tr key={c.id}><td><b>{c.name || c.id}</b></td><td>{codeWord(c.type)}</td><td>{c.branches}</td><td>{rupees(c.limits.monthlySpend)}</td>
             <td><Pill tone={c.status === 'on' ? 'mint' : c.status === 'frozen' ? 'gray' : 'red'}>{statusWords(c.status)}</Pill></td>
             <td><button className="btn sm ghost" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? null : c.id)}>{open === c.id ? 'Close' : 'Open'}</button></td></tr>)}</tbody></table>}
     </Card>

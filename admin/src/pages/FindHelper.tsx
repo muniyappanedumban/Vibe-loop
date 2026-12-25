@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { SwitchHere } from '../TurnOn';
 import { api } from '../api';
 import { Icon } from '../icons';
-import { plainHelp, plainLabel } from '../plainWords';
+import { codeWord, plainHelp, plainLabel } from '../plainWords';
 import { EXAMPLES, FIRST, isHello, linkOf, say, valueNow, type Found, type Item } from '../helperTalk';
 import './FindHelper.css';
 
@@ -58,8 +58,8 @@ function Answers({ l, f, page, more, teach }: { l: Line; f: Found; page: (k: str
 }
 
 function One({ x, page }: { x: Item; page: (k: string) => PageAbout | null }) {
-  if (x.kind === 'switch') return x.ready === false ? <div className="fh-one"><b>{x.name}</b><small>{x.purpose}</small><small>This part is not built yet, so its switch does nothing.</small></div> : <SwitchHere k={x.id} />;
+  if (x.kind === 'switch') return x.ready === false ? <div className="fh-one"><b>{x.name}</b><small>{codeWord(x.purpose)}</small><small>This part is not built yet, so its switch does nothing.</small></div> : <SwitchHere k={x.id} />;
   if (x.kind === 'setting') return <div className="fh-one"><b>{plainLabel(x.name, x.id)}</b>{x.purpose ? <small>{plainHelp(x.purpose, x.id)}</small> : null}<small>Now: <strong>{valueNow(x.value)}</strong>. It is in User App Settings.</small></div>;
   const p = page(x.id)!;
-  return <div className="fh-one"><b>{p.name}</b><small>{x.purpose}</small><small>{p.place}{p.locked ? '. Your role cannot open it; ask the owner.' : ''}</small></div>;
+  return <div className="fh-one"><b>{p.name}</b><small>{codeWord(x.purpose)}</small><small>{p.place}{p.locked ? '. Your role cannot open it; ask the owner.' : ''}</small></div>;
 }

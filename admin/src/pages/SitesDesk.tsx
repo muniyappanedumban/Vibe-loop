@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { KIT } from '../App';
 import { SwitchHere } from '../TurnOn';
 import { api, useApi } from '../api';
+import { codeWord } from '../plainWords';
 
 type Row = { id: string; owner: string; kind: string; title: string; slug: string; published: boolean; hidden: boolean; created: number; paid: string[] };
 type List = { sites: Row[]; settings: { free: string[]; max: number }; formats: Record<string, string> };
@@ -32,7 +33,7 @@ export function SitesDesk() {
       <Search v={q} set={setQ} ph="Name or link name" />
       {r.error ? <ApiErr msg={r.error} off={r.off} retry={r.reload} /> : null}
       <table><thead><tr><th>Name</th><th>Kind</th><th>Link</th><th>State</th><th>Paid</th><th></th></tr></thead><tbody>
-        {(r.data?.sites ?? []).map(x => <tr key={x.id}><td>{x.title}</td><td>{x.kind}</td><td>/s/{x.slug}</td>
+        {(r.data?.sites ?? []).map(x => <tr key={x.id}><td>{x.title}</td><td>{codeWord(x.kind)}</td><td>/s/{x.slug}</td>
           <td>{x.hidden ? <Pill tone="red">hidden</Pill> : x.published ? <Pill tone="mint">published</Pill> : <Pill tone="gray">draft</Pill>}</td><td>{x.paid.join(', ') || '—'}</td>
           <td><button className="btn sm" onClick={() => run(api(`/admin/sites/${x.id}/hide?hide=${!x.hidden}`, { method: 'PUT' }), x.hidden ? 'Shown again' : 'Hidden')}>{x.hidden ? 'Show' : 'Hide'}</button></td></tr>)}
       </tbody></table>

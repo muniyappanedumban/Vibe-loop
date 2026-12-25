@@ -4,6 +4,7 @@ import { ask, sure } from '../Ask';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { codeWord } from '../plainWords';
 
 type Line = { account: string; party: string | null; debit: number; credit: number };
 type Entry = { id: string; kind: string; ref: string; memo: string; currency: string; reversesId: string | null; testMode: boolean; by: string; at: number; lines: Line[] };
@@ -33,7 +34,7 @@ export function Journal() {
     {can ? <button className="btn sm ghost" disabled={busy} onClick={fill}>Add missing entries</button> : null}</div>}>
     {msg ? <p className="small" role="status">{msg}</p> : null}
     {issues ? issues.length ? <div className="errbox" role="status">{issues.slice(0, 50).map((x, i) => <div key={i}>{x.detail}</div>)}</div> : <p className="small" role="status">The books are right.</p> : null}
-    {bal ? <table><thead><tr><th>Account</th><th className="num">Debit</th><th className="num">Credit</th></tr></thead><tbody>{bal.rows.map(b => <tr key={b.account}><td>{word(b.account)} <small className="muted">{b.type}</small></td><td className="num">{money(b.debit)}</td><td className="num">{money(b.credit)}</td></tr>)}
+    {bal ? <table><thead><tr><th>Account</th><th className="num">Debit</th><th className="num">Credit</th></tr></thead><tbody>{bal.rows.map(b => <tr key={b.account}><td>{word(b.account)} <small className="muted">{codeWord(b.type)}</small></td><td className="num">{money(b.debit)}</td><td className="num">{money(b.credit)}</td></tr>)}
       <tr><td><b>Total</b> <Pill tone={bal.balanced ? 'mint' : 'red'}>{bal.balanced ? 'balanced' : 'NOT balanced'}</Pill></td><td className="num">{money(bal.totalDebit)}</td><td className="num">{money(bal.totalCredit)}</td></tr></tbody></table> : null}
     <div className="row mt"><select aria-label="Account" value={account} onChange={e => { setAccount(e.target.value); setAt([]); }}><option value="">Every account</option>{(accounts.data ?? []).map(a => <option key={a.account} value={a.account}>{word(a.account)}</option>)}</select>
       <select aria-label="Search by" value={by} onChange={e => { setBy(e.target.value as 'ref' | 'party'); setAt([]); }}><option value="ref">Order, refund or payout id</option><option value="party">Person id</option></select>

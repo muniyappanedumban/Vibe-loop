@@ -5,11 +5,12 @@ import { KIT } from '../App';
 import { api, useApi, ApprovalPending } from '../api';
 import { Off } from '../TurnOn';
 import { ask } from '../Ask';
-import { MODELS, PURPOSE_WORDS, price, settingsProblem, type BizApiSettings } from '../bizApi';
+import { MODELS, PURPOSE_WORDS, price, settingsProblem, toPaise, type BizApiSettings } from '../bizApi';
+import { codeWord } from '../plainWords';
 
 type Tpl = { id: string; name: string; lang: string; kind: string; text: string; business: string };
 type View = { settings: BizApiSettings; templates: Tpl[]; businesses: { org: string; name: string; keys: number; on: boolean }[]; reports: { key: string; name?: string; reason?: string; at?: number }[] };
-const str = (n: number | null) => n == null ? '' : String(n);
+const str = (n: number | null) => n == null ? '' : String(n / 100);      // prices are typed in rupees, kept in paise
 
 export function BizApiDesk() {
   const { Card, Toggle, Pill } = KIT; const v = useApi<View>('/admin/biz-api');
@@ -20,7 +21,7 @@ export function BizApiDesk() {
   const s = v.data.settings, f = { perKeyDay: edit.perKeyDay ?? String(s.perKeyDay), perMinute: edit.perMinute ?? String(s.perMinute), keysPerOrg: edit.keysPerOrg ?? String(s.keysPerOrg), msgPaise: edit.msgPaise ?? str(s.msgPaise), monthPaise: edit.monthPaise ?? str(s.monthPaise), slowReports: edit.slowReports ?? String(s.slowReports ?? 3), slowPerMinute: edit.slowPerMinute ?? String(s.slowPerMinute ?? 5) };
   const bad = settingsProblem(f), put = (body: Partial<BizApiSettings>) => run(() => api('/admin/biz-api/settings', { method: 'PUT', body }));
   const num = (k: keyof typeof f, label: string, hint: string) => <div className="frow"><div className="grow"><b>{label}</b><small>{hint}</small></div>
-    <input aria-label={label} inputMode="numeric" maxLength={9} style={{ width: 110 }} value={f[k]} onChange={e => setEdit(x => ({ ...x, [k]: e.target.value }))} /></div>;
+    <input aria-label={label} inputMode="decimal" maxLength={9} style={{ width: 110 }} value={f[k]} onChange={e => setEdit(x => ({ ...x, [k]: e.target.value }))} /></div>;
   return <Card title="Business API" extra={<Pill tone="gray">switches in Feature Centre</Pill>}>
     {msg ? <p className="note" role="status"><b>{msg}</b></p> : null}
     <h4>Rules</h4>
@@ -44,15 +45,15 @@ export function BizApiDesk() {
     {num('slowPerMinute', 'Slowed messages per minute', 'The limit while slowed down.')}
     <div className="frow"><div className="grow"><b>Price model</b><small>Now: per message {price(s.msgPaise)}, per month {price(s.monthPaise)}.</small></div>
       <select aria-label="Price model" disabled={busy} value={s.priceModel} onChange={e => void put({ priceModel: e.target.value as BizApiSettings['priceModel'] })}>{MODELS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
-    {num('msgPaise', 'Price per message, paise', 'Empty = not set.')}
-    {num('monthPaise', 'Price per month, paise', 'Empty = not set.')}
+    {num('msgPaise', 'Price per message (₹)', 'For example 0.35. Empty = not set.')}
+    {num('monthPaise', 'Price per month (₹)', 'Empty = not set.')}
     {bad ? <p className="errbox" role="alert">{bad}</p> : null}
     <div className="row mt"><button className="btn sm" disabled={busy || !!bad} onClick={() => void run(async () => {
       if (!(await ask('Save the limits and prices? (kept in the history)'))) throw new Error('cancelled');
-      await api('/admin/biz-api/settings', { method: 'PUT', body: { perKeyDay: Number(f.perKeyDay), perMinute: Number(f.perMinute), keysPerOrg: Number(f.keysPerOrg), slowReports: Number(f.slowReports), slowPerMinute: Number(f.slowPerMinute), msgPaise: f.msgPaise.trim() ? Number(f.msgPaise) : null, monthPaise: f.monthPaise.trim() ? Number(f.monthPaise) : null } }); setEdit({});
+      await api('/admin/biz-api/settings', { method: 'PUT', body: { perKeyDay: Number(f.perKeyDay), perMinute: Number(f.perMinute), keysPerOrg: Number(f.keysPerOrg), slowReports: Number(f.slowReports), slowPerMinute: Number(f.slowPerMinute), msgPaise: toPaise(f.msgPaise), monthPaise: toPaise(f.monthPaise) } }); setEdit({});
     })}>Save limits and price</button></div>
     <h4>Templates to review ({v.data.templates.length})</h4>
-    {v.data.templates.length ? <div className="tablewrap"><table className="tbl"><tbody>{v.data.templates.map(t => <tr key={t.id}><td><b>{t.name}</b> · {t.lang}<br /><small>{t.business} · {t.kind}</small></td><td>{t.text}</td>
+    {v.data.templates.length ? <div className="tablewrap"><table className="tbl"><tbody>{v.data.templates.map(t => <tr key={t.id}><td><b>{t.name}</b> · {t.lang}<br /><small>{t.business} · {codeWord(t.kind)}</small></td><td>{t.text}</td>
       <td className="row"><button className="btn sm" disabled={busy} onClick={() => void run(() => api(`/admin/biz-api/templates/${t.id}`, { method: 'POST', body: { ok: true } }))}>Approve</button>
         <button className="btn sm ghost" disabled={busy} onClick={() => void run(async () => { const r = await ask(`Refuse "${t.name}"? The business sees the reason.`); if (!r || r.trim().length < 3) throw new Error('a reason of 3 letters or more is needed'); await api(`/admin/biz-api/templates/${t.id}`, { method: 'POST', body: { ok: false, reason: r.trim() } }); })}>Refuse</button></td></tr>)}</tbody></table></div> : <p className="muted">None waiting.</p>}
     <h4>Businesses with keys</h4>

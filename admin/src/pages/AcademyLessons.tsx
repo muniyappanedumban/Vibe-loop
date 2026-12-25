@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import { KIT } from '../App';
 import { removeOption, lessonProblem, roleBoxes } from '../academyForm';
+import { codeWord } from '../plainWords';
 
 type Item = { id: string; title: string; page?: string | null; published: boolean; version: number; questions: number; mandatory: boolean; status: 'todo' | 'done' | 'redo'; roles?: string[] };
 type List = { items: Item[]; editor: boolean; staffRoles?: string[]; seesProgress?: boolean; mandatoryLeft: number; mandatoryTotal: number };
@@ -50,7 +51,7 @@ export function AcademyLessons() {
         setMsg(r.added.length ? `Added ${r.added.length} RAJI lessons as drafts. Read them, choose the roles, then publish.` : 'The RAJI lessons are already here.'); })}>Add the RAJI lessons</button>{' '}
       {ls.seesProgress ? <button className="btn sm ghost mt" disabled={busy} onClick={() => run(async () => setProg(await api<Prog>('/admin/academy/progress')))}>Show staff progress</button> : null}
       {prog ? <table className="tbl mt"><thead><tr><th>Staff</th><th>Role</th><th>Required done</th><th>Left</th></tr></thead>
-        <tbody>{prog.staff.filter(s => s.mandatory).map(s => <tr key={s.handle}><td>{s.handle}</td><td>{s.role}</td><td>{s.done}/{s.mandatory}</td><td>{s.left.join(', ') || '—'}</td></tr>)}</tbody></table> : null}
+        <tbody>{prog.staff.filter(s => s.mandatory).map(s => <tr key={s.handle}><td>{s.handle}</td><td>{codeWord(s.role)}</td><td>{s.done}/{s.mandatory}</td><td>{s.left.join(', ') || '—'}</td></tr>)}</tbody></table> : null}
     </Card> : null}
   </>;
 }
@@ -71,7 +72,7 @@ function EditBox({ roles, ed, setEd, busy, save, onError }: { roles: string[]; e
     <textarea aria-label="Lesson text" rows={8} maxLength={20000} placeholder="What staff should know and do (plain text)" value={d.body} onChange={e => put({ body: e.target.value })} />
     <input aria-label="Admin page" placeholder="Admin page it teaches (optional, e.g. reports)" maxLength={40} value={d.page ?? ''} onChange={e => put({ page: e.target.value.trim() || null })} />
     <fieldset><legend className="small">Required for these roles</legend><div className="row wrap">{roleBoxes(roles, d.roles).map(r => <label key={r} className="row small">
-      <input type="checkbox" checked={d.roles.includes(r)} onChange={e => put({ roles: e.target.checked ? [...d.roles, r] : d.roles.filter(x => x !== r) })} /> {r}</label>)}</div></fieldset>
+      <input type="checkbox" checked={d.roles.includes(r)} onChange={e => put({ roles: e.target.checked ? [...d.roles, r] : d.roles.filter(x => x !== r) })} /> {codeWord(r)}</label>)}</div></fieldset>
     {d.questions.map((q, i) => <fieldset key={i}><legend className="small">Question {i + 1}</legend>
       <input aria-label={`Question ${i + 1}`} placeholder="Question" maxLength={300} value={q.q} onChange={e => putQ(i, { q: e.target.value })} />
       {q.options.map((o, j) => <div key={j} className="row">
