@@ -30,6 +30,13 @@ test('what the build step touches', () => {
     assert.doesNotMatch(out(`const a = ${same};`), /__door/, same);
   assert.doesNotMatch(out(`const a = <Btn onPress={() => navigation.navigate('B')} />;`, '/x/node_modules/y/src/a.tsx'), /__door/);
 });
+test('a button written shorter, onPress={go(\'Blog\')}, follows the page switch too', () => {
+  const page = (make: string, row: string) => out(`function P({ navigation }: any) { const go = ${make}; return <V>${row}</V>; }`); const plain = '(r: string, p?: any) => () => navigation.navigate(r, p)';
+  assert.match(page(plain, `<Row onPress={go('Blog')} />`), /__door\(\(\) => 'Blog'\) \? null/); assert.match(page(plain, `<Row onPress={go('Blog', { id: 1 })} />`), /__door/); assert.match(page(plain, `<Row onPress={on ? go('Blog') : undefined} />`), /__door/);
+  assert.match(page('(r: string) => () => { setMore(false); navigation.navigate(r); }', `<Row onPress={go('Blog')} />`), /__door/); assert.match(page('(to: string, p?: object) => () => navigation.navigate(to, { id, ...p })', `<Row onPress={go('Blog')} />`), /__door/);
+  assert.doesNotMatch(page(plain, `<Card onPress={go('PostDetail', { id: 1 })} />`), /__door/, 'a card with somebody\'s content stays');
+  for (const other of ['(r: string) => { save(r); }', '(r: string) => () => save(r)', '(r: string) => () => navigation.navigate(next, r)', 'useGo()']) assert.doesNotMatch(page(other, `<Row onPress={go('Blog')} />`), /__door/, other);
+});
 test('the whole app still builds through it, and many buttons are covered', () => {
   const walk = (d: string): string[] => readdirSync(d).flatMap(f => { const p = `${d}/${f}`; return statSync(p).isDirectory() ? walk(p) : p.endsWith('.tsx') ? [p] : []; }); let n = 0;
   for (const f of walk('src')) { const s = __RFS(f, 'utf8'); if (s.includes('navigate(')) n += (out(s, `/x/${f}`).match(/globalThis\.__door &&/g) ?? []).length; }
