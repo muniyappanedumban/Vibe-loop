@@ -103,14 +103,14 @@ function LeadNext({ fid }: { fid: string }) {
   const p = `/lead-forms/${enc(fid)}`; const [slots, setSlots] = useState<string | null>(null); const [has, setHas] = useState(false);
   const [board, setBoard] = useState<{ step: string; count: number; items: { id: string; callback?: string }[] }[] | null>(null); const [cost, setCost] = useState<{ perLead: number; maxPaise: number; over: boolean; leads: number } | null>(null);
   const [max, setMax] = useState(''); const [pick, setPick] = useState<string | null>(null); const [quote, setQuote] = useState<string | null>(null); const [qi, setQi] = useState({ name: '', qty: '1', price: '', gst: '0' });
-  const [cons, setCons] = useState<{ canMessage: boolean; events: { what: string; at: number }[] } | null>(null);
+  const [told, setTold] = useState<string | null>(null); const [cons, setCons] = useState<{ canMessage: boolean; events: { what: string; at: number }[] } | null>(null);
   useEffect(() => { call<{ slots: string[] }>('GET', `${p}/callback`).then(x => { setHas(true); setSlots(x.slots.join(', ')); }).catch(() => setHas(false));
     call<any>('GET', `${p}/board`).then(x => setBoard(x.columns)).catch(() => setBoard(null)); call<any>('GET', `${p}/cost-alert`).then(setCost).catch(() => setCost(null)); }, [fid]);
   useEffect(() => { setCons(null); setQuote(null); if (pick) call<any>('GET', `${p}/responses/${enc(pick)}/consent`).then(setCons).catch(() => setCons(null)); }, [pick]);
   const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
   return <View style={{ gap: S.sm }}>
     {has ? <><Field label={$t(K + 'slots', 'Call-back times people can pick, with commas')} value={slots ?? ''} onChangeText={setSlots} />
-      <Btn small kind="ghost" title={$t(K + 'save', 'Save')} onPress={() => void call('PUT', `${p}/callback`, { slots: (slots ?? '').split(',').map(x => x.trim()).filter(Boolean) })} /></> : null}
+      <Btn small kind="ghost" title={$t(K + 'save', 'Save')} onPress={() => call('PUT', `${p}/callback`, { slots: (slots ?? '').split(',').map(x => x.trim()).filter(Boolean) }).then(() => setTold($t(K + 'saved', 'Saved.')), e => setTold(said(e)))} />{told ? <Text accessibilityLiveRegion="polite" style={T.small}>{told}</Text> : null}</> : null}
     {board ? <><Text style={T.h3}>{$t(K + 'board', 'Lead board')}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
       {board.filter(c => c.count).map(c => <Chip key={c.step} label={`${c.step.replace('_', ' ')} ${c.count}`} active={c.items.some(i => i.id === pick)} onPress={() => setPick(c.items[0]?.id ?? null)} />)}</View>
       {pick ? <Text style={T.small}>{$t(K + 'lead_open', 'Lead {id}').replace('{id}', pick)}{board.flatMap(c => c.items).find(i => i.id === pick)?.callback ? ` · ${$t(K + 'callback', 'call back')}: ${board.flatMap(c => c.items).find(i => i.id === pick)?.callback}` : ''}</Text> : null}</> : null}
@@ -124,7 +124,7 @@ function LeadNext({ fid }: { fid: string }) {
       {quote ? <Text selectable style={T.small}>{quote}</Text> : null}</> : null}
     {cost ? <><Text style={[T.small, cost.over ? { fontWeight: '700' } : null]}>{$t(K + 'cpl', 'Cost per lead: {n}').replace('{n}', rs(cost.perLead))}{cost.over ? ' · ' + $t(K + 'cpl_over', 'above your limit') : ''}</Text>
       <View style={{ flexDirection: 'row', gap: S.sm, alignItems: 'center' }}><View style={{ flex: 1 }}><Field label={$t(K + 'cpl_max', 'Most per lead, rupees')} keyboardType="decimal-pad" value={max} onChangeText={setMax} /></View>
-        <Btn small kind="ghost" title={$t(K + 'save', 'Save')} disabled={!max} onPress={() => call<any>('PUT', `${p}/cost-alert`, { maxPaise: Math.round(Number(max) * 100) }).then(x => { setCost(x); setMax(''); }, () => {})} /></View></> : null}
+        <Btn small kind="ghost" title={$t(K + 'save', 'Save')} disabled={!max} onPress={() => call<any>('PUT', `${p}/cost-alert`, { maxPaise: Math.round(Number(max) * 100) }).then(x => { setCost(x); setMax(''); setTold($t(K + 'saved', 'Saved.')); }, e => setTold(said(e)))} /></View></> : null}
   </View>;
 }
 

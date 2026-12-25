@@ -142,3 +142,15 @@ def test_an_easy_ad_reaches_its_pin_codes_only_and_stops_on_hold(client, admin, 
     assert state() == "running" and seen("u4") == cid and seen("u5") is None
     act(client, riya, cid, "hold"); assert seen("u4") is None
     act(client, riya, cid, "run-again", endDate="add"); assert seen("u4") == cid
+
+def test_the_same_try_sent_again_is_one_draft(client, admin, riya, sw):
+    on(client, admin, radius={"enabled": True, "minKm": 1, "maxKm": 20}); sw("adsEasy"); business(client, admin, riya)
+    n = lambda: len(client.get("/business/campaigns", headers=riya).json()); was = n()
+    b = {"line": "Fresh dosa daily", "place": CIRCLE, "budget": 100000, "days": 3, "key": "try-easy-0001"}; got = [client.post("/business/ads/easy", headers=riya, json=b) for _ in range(2)]
+    assert [r.status_code for r in got] == [200, 200] and got[0].json()["campaign"]["id"] == got[1].json()["campaign"]["id"] and got[1].json()["quote"]["budget"] == 100000 and n() == was + 1
+    now = M.now_ms(); c = {"name": "Tea week", "type": "profile_promotion", "budget": 100000, "startAt": now + HOUR, "endAt": now + 3 * DAY, "placements": ["feed"], "key": "try-long-0001"}
+    out = []; ts = [threading.Thread(target=lambda: out.append(client.post("/business/campaigns", headers=riya, json=c))) for _ in range(3)]; [t.start() for t in ts]; [t.join() for t in ts]      # three at the same moment
+    assert [r.status_code for r in out] == [200] * 3 and len({r.json()["id"] for r in out}) == 1 and n() == was + 2
+    cid = out[0].json()["id"]; assert client.delete(f"/business/campaigns/{cid}", headers=riya).status_code == 200 and client.post("/business/campaigns", headers=riya, json=c).json()["id"] != cid      # the draft was thrown away: a new one
+    assert client.post("/business/campaigns", headers=riya, json={**c, "key": "no spaces!"}).status_code == 422
+    assert client.post("/business/campaigns", headers=riya, json={**c, "key": None}).json()["id"] != client.post("/business/campaigns", headers=riya, json={**c, "key": None}).json()["id"]

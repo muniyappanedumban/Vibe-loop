@@ -6,6 +6,7 @@ import { firstPicture } from './firstPicture';
 import { mayOpen } from './roleMenu';
 import { HolidayNote } from './holidays';
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent, useMemo } from 'react';
+import { sameTry } from './sameTry';
 import { pageOn } from './roleMenu';
 import { brandSwitchOn, savedBrand, saveBrand, current, byBrand, ALL } from './brandModel';
 import { Logo } from './brand';
@@ -46,7 +47,7 @@ import { STAGES, STAGE_LABEL, canSetStage, hasStages, stageError, stageOf, stage
 import { dailyRows } from './csv';
 import { LookPicker } from './looks';
 import { SizeGuide, CaptionChecks, readAsDataUrl, type SizeKey } from './creativeTools';
-import { AlertLogo, CopyButton, Empty, Field, FormError, Gate, Loading, Stat, Status, statusOf, useAction, useLoad } from './ui';
+import { AlertLogo, CopyButton, Empty, ErrorBox, Field, FormError, Gate, Loading, Stat, Status, statusOf, useAction, useLoad } from './ui';
 import { BRAND_STOP, GUIDE, clampStop, findStop, guideLabel, guideOn } from './guide21';
 import { TargetingExtra, emptyExtra, extraToTargeting, type ExtraTargeting } from './extra';
 import { go, useRoute } from './router';
@@ -413,10 +414,10 @@ function Packages() {
   const q = useLoad(() => api<{ items: Pkg[] }>('/business/packages').then(r => r.items).catch(e => { if (e instanceof ApiError && (e.status === 404 || e.status === 405)) return [] as Pkg[]; throw e; }), []);
   const [pick, setPick] = useState<Pkg | null>(null);
   const [name, setName] = useState(''); const [postId, setPostId] = useState(''); const [start, setStart] = useState(toIstInput(Date.now() + 3600_000));
-  const a = useAction();
+  const again = useRef(sameTry()).current; const a = useAction();
   if (!q.data?.length) return null;
   const make = (e: FormEvent) => { e.preventDefault(); if (!pick) return;
-    a.run(async () => { const c = await api<Campaign>('/business/campaigns/from-package', { method: 'POST', body: { packageId: pick.id, postId: postId.trim(), name: (name.trim().length >= 2 ? name.trim() : pick.name), startAt: fromIstInput(start) } }); go(`/campaigns/${c.id}`); }); };
+    a.run(async () => { const c = await api<Campaign>('/business/campaigns/from-package', { method: 'POST', body: again({ packageId: pick.id, postId: postId.trim(), name: (name.trim().length >= 2 ? name.trim() : pick.name), startAt: fromIstInput(start) }) }); go(`/campaigns/${c.id}`); }); };
   return (<>
     <h2>Ready-made packages</h2>
     <p className="muted small">A fixed price for a set number of days. It starts as a draft: nothing is charged until it's reviewed, approved and starts showing.</p>
@@ -530,6 +531,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
   const body = () => ({ name: d.name.trim().length >= 2 ? d.name.trim() : defaultName(d.objective, d.start), type: d.type, objective: d.objective, postId: d.type === 'sponsored_post' ? d.postId.trim() || null : null,
     creative: { ...(d.url ? { url: d.url.trim() } : {}), ...(d.brandId ? { brandId: d.brandId } : {}), ...(d.type === 'profile_promotion' && d.learnRouteId ? { learnRouteId: d.learnRouteId } : {}), ...(d.objective === 'app_installs' ? { ...(d.androidUrl ? { androidUrl: d.androidUrl.trim() } : {}), ...(d.iosUrl ? { iosUrl: d.iosUrl.trim() } : {}) } : {}) }, pricing: d.pricing, budget, dailyCap: cap, startAt: fromIstInput(d.start), endAt: fromIstInput(d.end),
     targeting: { countries: [...INDIA_ONLY], interests: list(d.interests), adultsOnly: d.adultsOnly, ...extraToTargeting(d.extra) }, placements: d.placements });
+  const again = useRef(sameTry()).current;
   const save = () => a.run(async () => {
     if (noBrand) { setStep(0); if (mode === 'everything') setStop(BRAND_STOP); throw new Error(brands.data?.length ? 'Choose the brand this campaign is for.' : 'Add a brand first: Company page, Brands.'); }
     // Vibe Reach §06: a material change to a campaign that was reviewed goes back to review; show the money difference first
@@ -537,7 +539,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
       const diff = budget - existing.budget;
       if (!await ask(`Budget ${rupees(existing.budget)} → ${rupees(budget)} (${diff >= 0 ? '+' : '−'}${rupees(Math.abs(diff))})${(cap ?? null) !== (existing.dailyCap ?? null) ? `, daily cap ${rupees(existing.dailyCap)} → ${rupees(cap)}` : ''}.\n\nNothing is charged now. When you resubmit, the new budget must be available in your wallet, and you're only charged for real delivery.`, 'Continue')) return;
     }
-    const c = existing ? await api<Campaign>(`/business/campaigns/${existing.id}`, { method: 'PUT', body: body() }) : await api<Campaign>('/business/campaigns', { method: 'POST', body: body() });
+    const c = existing ? await api<Campaign>(`/business/campaigns/${existing.id}`, { method: 'PUT', body: body() }) : await api<Campaign>('/business/campaigns', { method: 'POST', body: again(body()) });
     try { localStorage.removeItem(key); } catch { /* blocked */ }      // saved on the server now
     go(`/campaigns/${c.id}`);
   });
@@ -1228,11 +1230,12 @@ export const isNoAccount = (e: unknown) => e instanceof ApiError && e.status ===
 /** R53 campaign analytics by time window (approved 2 Dec). Hidden on a server that doesn't return windows. */
 function WindowReport({ id }: { id: string }) {
   const [w, setW] = useState<Win>('7d');
-  const q = useLoad(() => api<WinReport>(`/business/campaigns/${id}/report?window=${w}`).catch(() => null), [id, w]);
-  if (!q.loading && !hasWindows(q.data)) return null;
+  const q = useLoad(() => api<WinReport>(`/business/campaigns/${id}/report?window=${w}`), [id, w]);
+  if (!q.loading && !q.error && !hasWindows(q.data)) return null;
   return (
     <div data-mscreen="WindowReport" className="card" aria-busy={q.loading}>
       <div className="row" role="group" aria-label="Time window">{WINDOWS.map(([k, l]) => <button key={k} type="button" className={`btn${w === k ? ' btn--primary' : ''}`} aria-pressed={w === k} onClick={() => setW(k)}>{l}</button>)}</div>
+      {q.error ? <ErrorBox error={q.error} retry={q.reload} /> : !q.data ? <Loading rows={2} /> : null}
       {q.data && hasWindows(q.data) ? <div className="stats">{winTiles(q.data).map(t => <Stat key={t.label} label={t.label} value={t.value} note={t.note} />)}</div> : null}
       {q.data?.reachNote ? <p className="muted small">{q.data.reachNote}</p> : null}
       <p className="muted small">Paid results only. Organic results of your posts are in the Glow app's creator analytics.</p>
@@ -1242,12 +1245,15 @@ function WindowReport({ id }: { id: string }) {
 
 /** R67: what this campaign would cost, from the server's own rates (an estimate; nothing is stored or charged). Hidden on a server without it. */
 function QuotePanel({ body }: { body: ReturnType<typeof quoteBody> }) {
-  const key = body ? JSON.stringify(body) : '';
-  const q = useLoad(() => body ? api<Quote>('/business/campaigns/quote', { method: 'POST', body }).catch(() => null) : Promise.resolve(null), [key]);
-  if (!body || !q.data) return q.loading && body ? <p className="muted small">Working out the price…</p> : null;
-  const x = q.data;
+  const now = body ? JSON.stringify(body) : ''; const [key, setKey] = useState(now);      // asked once the typing rests, not at every letter
+  useEffect(() => { if (now === key) return; const t = setTimeout(() => setKey(now), 400); return () => clearTimeout(t); }, [now, key]);
+  const q = useLoad(() => key ? api<Quote>('/business/campaigns/quote', { method: 'POST', body: JSON.parse(key) }).catch(e => { if (e instanceof ApiError && [403, 404].includes(e.status)) return null; throw e; }) : Promise.resolve(null), [key]);
+  const was = useRef<Quote | null>(null); if (q.data) was.current = q.data; const x = q.data ?? (q.loading || now !== key ? was.current : null);      // the last price stays, dimmed, while the new one is worked out
+  if (!body) return null;
+  if (q.error && now === key) return <ErrorBox error={q.error} retry={q.reload} />;
+  if (!x) return q.loading ? <p className="muted small" role="status">Working out the price…</p> : null;
   return (
-    <div className="card" aria-live="polite">
+    <div className="card" aria-live="polite" aria-busy={x !== q.data || now !== key} style={x !== q.data || now !== key ? { opacity: .6 } : undefined}>
       <h3>Estimate</h3>
       {x.problems.length ? <ul className="list">{x.problems.map((p, i) => <li key={i} className="form-err">{p}</li>)}</ul> : null}
       <dl className="dl">

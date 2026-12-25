@@ -1,5 +1,6 @@
 // Small-shop ads (owner 14 Dec): the one-page easy ad, and the hold card on a campaign. Both show only while GET /business/ads/options says so.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { sameTry } from './sameTry';
 import { api, fromIstInput, rupees, toIstInput, uploadMedia, when, type Advertiser, type Campaign } from './api';
 import { readAsDataUrl } from './creativeTools';
 import { AreaMap } from './areaMap';
@@ -84,7 +85,7 @@ function EasyForm({ adv, o }: { adv: Advertiser; o: Options }) {
   const set = <K extends keyof Easy>(k: K, v: Easy[K]) => setD(p => ({ ...p, [k]: v }));
   const brands = useLoad(() => adv.needsBrand ? api<{ id: string; name: string; status: string }[]>('/business/brands').then(r => r.filter(b => b.status === 'active')) : Promise.resolve([]), []);
   const pick = (f?: File) => { if (f) void up.run(async () => { const u = await uploadMedia(f); if (u.kind !== 'image') throw new Error('Choose a photo'); setSeen(await readAsDataUrl(f)); set('photo', u.url); }); };
-  const save = () => a.run(async () => { const b = easyBody(d, o, adv.needsBrand === true); if ('problem' in b) throw new Error(b.problem); setMade(await api('/business/ads/easy', { method: 'POST', body: b.body })); scrollTo(0, 0); });
+  const again = useRef(sameTry()).current; const save = () => a.run(async () => { const b = easyBody(d, o, adv.needsBrand === true); if ('problem' in b) throw new Error(b.problem); setMade(await api('/business/ads/easy', { method: 'POST', body: again(b.body) })); scrollTo(0, 0); });
   const b = easyBody(d, o, adv.needsBrand === true), ready = easyReach('body' in b ? b.body : null);
   if (made) return <Ready adv={adv} made={made} photo={d.photo ? seen : null} />;
   return (

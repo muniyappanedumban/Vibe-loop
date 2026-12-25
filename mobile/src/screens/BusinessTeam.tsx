@@ -4,7 +4,7 @@ import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { S, T } from '../theme/tokens';
-import { Btn, Chip, Field, Header, Row, Screen, Section, Tag, useToast } from '../components/UI';
+import { Btn, Chip, Field, Header, LoadState, Row, Screen, Section, Tag, useToast } from '../components/UI';
 import { Card } from '../components/CompactCard';
 import { call } from '../lib/api';
 import { confirm } from '../lib/dialog';
@@ -17,7 +17,7 @@ const said = (r: string) => r.replace(/_/g, ' ').replace(/^./, c => c.toUpperCas
 export function BusinessTeam() {
   const { toast, show } = useToast(); const [o, setO] = useState<Org | null>(null); const [no, setNo] = useState<string | null>(null);
   const [handle, setHandle] = useState(''); const [role, setRole] = useState('read_only'); const [busy, setBusy] = useState(false);
-  const load = () => call<Org>('GET', '/org').then(setO).catch(e => setNo(e?.message ?? $t('app.common.not_available', 'Not available')));
+  const load = () => { setNo(null); return call<Org>('GET', '/org').then(setO).catch(e => setNo(e?.message ?? $t('app.common.not_available', 'Not available'))); };
   useEffect(() => { load(); }, []);
   const invite = async () => { if (busy || !handle.trim()) return; setBusy(true);
     try { setO(await call<Org>('POST', '/org/members', { handle: handle.trim(), role })); setHandle(''); show($t('app.screens.BusinessTeam.invited', 'Invited. They accept it in their app.')); } catch (e: any) { show(e?.message ?? $t('app.common.not_sent', 'Not sent'), 'err'); } finally { setBusy(false); } };
@@ -26,7 +26,7 @@ export function BusinessTeam() {
   const boss = o && ['owner', 'admin'].includes(o.myRole);
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t('app.screens.BusinessTeam.title', 'Team')} sub={o ? `${o.seatsUsed} / ${o.seats} ${$t('app.screens.BusinessTeam.seats', 'seats used')}` : undefined} />
-    {no ? <Text style={T.small}>{no}</Text> : !o ? <Text style={T.small}>{$t('app.screens.BusinessTeam.loading', 'Loading…')}</Text> : <>
+    {!o ? <LoadState loading={!no} err={no} onRetry={load} /> : <>
       <Section title={$t('app.screens.BusinessTeam.members', 'Members')}><Card>{o.members.map(m => <Row key={m.userId} icon="user" title={m.name ?? m.handle ?? m.userId} sub={said(m.role)}
         right={boss && m.role !== 'owner' ? <Btn small kind="ghost" title={$t('app.screens.BusinessTeam.remove', 'Remove')} onPress={() => remove(m)} /> : undefined} />)}</Card></Section>
       {o.invites.length ? <Section title={$t('app.screens.BusinessTeam.waiting', 'Invited, not accepted yet')}><Card>{o.invites.map(i => <Row key={i.userId} icon="send" title={i.handle} right={<Tag label={said(i.role)} />} />)}</Card></Section> : null}

@@ -24,7 +24,9 @@ import { Fx, useMotion } from '../lib/motion';
 // pause/resume/cancel, billing (GST details, spend limit, auto-recharge), invoices and leads. Ads only ever run in Glow.
 // Amounts from the API are paise; the UI shows rupees. Staging is sandbox money: a SANDBOX badge is always visible there.
 import { openPaymentResult } from './Payments';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { sameTry } from '../ads/sameTry';
+import { useUnsavedGuard } from '../lib/unsaved';
 import { View, Text, Pressable, Linking, StyleSheet, Image } from 'react-native';
 import { CampaignLevels, LookPick } from '../ads/levels';
 import { lookCreative, lookProblem, type Look } from '../lib/adLevels';
@@ -193,23 +195,24 @@ function CampaignForm({ navigation, route, o }: { navigation: any; route: any; o
   const STEPS = ['Objective', 'Audience', 'Placements', 'Budget', 'Creative', 'Review'];
   const brandNo = acct.d?.needsBrand === true && !brandId;      // the company keeps its budgets per brand: said on the first page, not after Submit
   const ok = [name.trim().length >= 2 && !brandNo && (kind === 'profile_promotion' || (kind === 'learn' ? !!lrId : !!postId)), !townsNo && !(more && whoProblem(who, o!, !!leads)), places.length > 0 && (!leads || places.some(p => p === 'feed' || p === 'explore')), Number(budget) >= minBudget && (!daily || (Number(daily) >= 100 && Number(daily) <= Number(budget))), title.trim().length > 0 && (!url || /^https:\/\//.test(url)) && (!leads || !enquiryProblem(enq, tray.items.map(i => i.file.kind))) && !lookNo, true][step];
+  const again = useRef(sameTry()).current; const sent = useUnsavedGuard(navigation, !!(name.trim() || title.trim() || body.trim() || tray.items.length));
   const create = async (submit: boolean) => {
-    if (tray.isLocked()) return;
+    if (tray.isLocked()) return; if (busy) return;
     setBusy(true); const release = tray.hold();
     try {
       const urls = tray.items.length ? await tray.uploadAll() : [], mediaUrl: string | undefined = urls[0];
       const now = Date.now(); const start = now + 5 * 60_000;
-      const c = await call<any>('POST', '/business/campaigns', { name: name.trim(), objective, type: kind === 'learn' ? 'profile_promotion' : kind, ...(kind === 'sponsored_post' ? { postId } : {}), pricing: 'cpm', budget: Math.round(Number(budget) * 100), dailyCap: daily ? Math.round(Number(daily) * 100) : null,
-        startAt: start, endAt: start + days * 86_400_000, placements: places, targeting: { interests, adultsOnly, ...where, ...narrow }, creative: { title: title.trim(), body: body.trim(), cta: cta.trim() || 'Learn more', ...(url ? { url } : {}), ...(mediaUrl ? { mediaUrl } : {}), ...(brandId ? { brandId } : {}), ...(kind === 'learn' && lrId ? { learnRouteId: lrId } : {}) } });
+      const c = await call<any>('POST', '/business/campaigns', again({ name: name.trim(), objective, type: kind === 'learn' ? 'profile_promotion' : kind, ...(kind === 'sponsored_post' ? { postId } : {}), pricing: 'cpm', budget: Math.round(Number(budget) * 100), dailyCap: daily ? Math.round(Number(daily) * 100) : null,
+        startAt: start, endAt: start + days * 86_400_000, placements: places, targeting: { interests, adultsOnly, ...where, ...narrow }, creative: { title: title.trim(), body: body.trim(), cta: cta.trim() || 'Learn more', ...(url ? { url } : {}), ...(mediaUrl ? { mediaUrl } : {}), ...(brandId ? { brandId } : {}), ...(kind === 'learn' && lrId ? { learnRouteId: lrId } : {}) } }, ['startAt', 'endAt']));
       // the message button or the form is its own part of the ad, reviewed too. If it can't be added, the draft is taken away again: it would run without its button.
       if (leads || picked) { try { const cr = await call<any>('POST', `/business/campaigns/${c.id}/creatives`, picked ? lookCreative(picked, { title, body, cta, url }, urls) : enquiryCreative(enq, { title: title.trim(), body: body.trim() }, mediaUrl ?? '')); if (submit) await call('POST', `/business/creatives/${cr.id}/submit`); }
         catch (e: any) {
           const gone = await call('DELETE', `/business/campaigns/${c.id}`).then(() => true).catch(() => false); if (gone) throw e;
-          show(e.message, 'err'); setTimeout(() => navigation.replace('BusinessCampaign', { id: c.id }), 700); return;      // the answer was lost and it is there after all: go on from that one, never a second
+          show(e.message, 'err'); setTimeout(() => { sent(); navigation.replace('BusinessCampaign', { id: c.id }); }, 700); return;      // the answer was lost and it is there after all: go on from that one, never a second
         } }
-      if (submit) { try { await call('POST', `/business/campaigns/${c.id}/submit`); show('Submitted for review'); } catch (e: any) { navigation.replace('BusinessCampaign', { id: c.id, note: e.message }); return; } }
+      if (submit) { try { await call('POST', `/business/campaigns/${c.id}/submit`); show('Submitted for review'); } catch (e: any) { sent(); navigation.replace('BusinessCampaign', { id: c.id, note: e.message }); return; } }
       else show('Saved as a draft');
-      setTimeout(() => navigation.replace('BusinessCampaign', { id: c.id }), 700);
+      setTimeout(() => { sent(); navigation.replace('BusinessCampaign', { id: c.id }); }, 700);
     } catch (e: any) { show(e.message, 'err'); } finally { release(); setBusy(false); }
   };
   const toggle = (l: string[], set: (v: string[]) => void, v: string) => set(l.includes(v) ? l.filter(x => x !== v) : [...l, v]);
@@ -433,7 +436,7 @@ export function BusinessBilling({ navigation }: any) {
         {(inv.d?.invoices ?? []).map((i: any) => <Row key={i.id} icon="book" title={`${i.number} · ${i.month ?? i.fy}`} sub={`${inr(i.gross)}${i.tax ? ` incl. GST ${inr(i.tax)}` : ''}${i.taxInvoice ? ' · tax invoice' : ''}`} onPress={() => view(i.id)} />)}
         {inv.d && !(inv.d.invoices ?? []).length ? <Text style={T.small}>{$t("app.screens.Business.no_invoices_yet_they_re_issued_monthly_f", "No invoices yet — they’re issued monthly for what you spent.")}</Text> : null}
         {inv.err && noAccount(inv.err) ? <Text style={T.small}>{$t("app.screens.Business.invoices_after_setup", "Your invoices show here after you set up a business account.")}</Text> : null}
-        {inv.err && !noAccount(inv.err) ? <Text style={T.small}>{inv.err.status === 404 ? 'Invoices aren’t available right now.' : inv.err.msg}</Text> : null}
+        {inv.err && !noAccount(inv.err) ? <Text style={T.small}>{inv.err.status === 404 ? 'Invoices aren’t available right now.' : inv.err.msg}</Text> : null}{inv.err && !noAccount(inv.err) && inv.err.status !== 404 ? <Btn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} icon="undo" style={{ alignSelf: 'flex-start', marginTop: 8 }} onPress={inv.reload} /> : null}
       </Card>
       {open ? <Card style={{ marginTop: S.md }}>
         <Text style={T.h3}>{open.number}</Text>

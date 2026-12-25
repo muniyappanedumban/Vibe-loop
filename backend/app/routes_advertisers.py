@@ -335,6 +335,7 @@ def topup_returned(db: Session, o: M.Order, rid: str, amount: int) -> None:
     if n: journal.post(db, "refund", [("gateway_clearing", None, -n), ("advertiser_wallet", o.ref_id, n)], idem=f"refund:{rid}", ref=rid, memo=f"ad wallet top-up {o.id}", currency=o.currency, test_mode=o.test_mode)
 
 class CampaignIn(BaseModel):
+    key: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{8,60}$")   # the same try sent again (the answer was lost) gives the same draft
     name: str = Field(default="", max_length=120)   # R61: optional; an empty name is given one (validate_campaign)
     type: Literal["sponsored_post", "profile_promotion"] = "sponsored_post"
     objective: Literal["reach", "engagement", "profile_visits", "clicks", "video_views", "leads", "followers", "app_installs", "events", "discovery", "enquiries", "creator_promo", "subscriptions", "sales", "conversions", "products", "app_engagement", "store_visits", "local", "word_link"] = "reach"   # R90 goals (ads_goals); the last four R169, OFF until offered
@@ -469,7 +470,14 @@ def owned_campaign(db: Session, u: M.User, cid: str) -> tuple[A.Advertiser, A.Ca
 @router.post("/business/campaigns")
 def create_campaign(b: CampaignIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     drafts_open(db, u)  # A13: the "ads" switch is enforced on every advertiser write; a draft needs no payments (vibeloop1 4 Dec)
-    c = make_campaign(db, u, my_adv(db, u), b); db.commit(); return cmp_json(c)
+    a = my_adv(db, u); row = None
+    if b.key:
+        from .kvutil import kv_lock
+        row = kv_lock(db, "adtry", f"{a.id}:{b.key}"); old = db.get(A.Campaign, (row.value or {}).get("id") or "")
+        if old and old.advertiser_id == a.id: db.rollback(); return cmp_json(old)
+    c = make_campaign(db, u, a, b)
+    if row is not None: row.value = {"id": c.id, "at": M.now_ms()}
+    db.commit(); return cmp_json(c)
 
 def make_campaign(db: Session, u: M.User, a: A.Advertiser, b: CampaignIn) -> A.Campaign:
     """One draft, checked; the caller commits (the company panel makes several at once)."""

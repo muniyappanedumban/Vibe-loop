@@ -55,7 +55,14 @@ async function confirmed(n: StepUpNeed, began: string | null): Promise<string> {
   return t;
 }
 
-export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown; onHeaders?: (h: Headers) => void } = {}, stepUp?: string, retried = false): Promise<T> {
+/** What is switched on is asked by many parts of one page: they share one answer for half a minute (per sign-in). A failed one is asked again. */
+const CONFIG = '/app-config'; let config: { tok: string | null; at: number; p: Promise<unknown> } | null = null;
+export function api<T = unknown>(path: string, opts: { method?: string; body?: unknown; onHeaders?: (h: Headers) => void } = {}, stepUp?: string, retried = false): Promise<T> {
+  if (path !== CONFIG || opts.method || opts.onHeaders || stepUp || retried) return ask1<T>(path, opts, stepUp, retried);
+  const tok = getToken(); if (config && config.tok === tok && Date.now() - config.at < 30_000) return config.p as Promise<T>;
+  const p = ask1<T>(path); const mine = { tok, at: Date.now(), p }; config = mine; p.catch(() => { if (config === mine) config = null; }); return p;
+}
+async function ask1<T = unknown>(path: string, opts: { method?: string; body?: unknown; onHeaders?: (h: Headers) => void } = {}, stepUp?: string, retried = false): Promise<T> {
   const headers: Record<string, string> = {};
   const tok = getToken();
   if (tok) headers.Authorization = `Bearer ${tok}`;

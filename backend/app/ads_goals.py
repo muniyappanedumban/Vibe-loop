@@ -103,6 +103,7 @@ def packages(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 
 class FromPackage(BaseModel):
+    key: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{8,60}$")
     packageId: str = Field(pattern=r"^[a-z0-9-]{2,30}$")
     name: str = Field(min_length=2, max_length=120)
     postId: str | None = Field(default=None, max_length=40)
@@ -117,7 +118,7 @@ def from_package(b: FromPackage, u: M.User = Depends(current_user), db: Session 
     from .routes_advertisers import policy, CampaignIn, create_campaign
     p = next((x for x in (policy(db).get("packages") or []) if x["id"] == b.packageId), None)
     if not p: raise HTTPException(404, "No such package")
-    cin = CampaignIn(name=b.name, objective=p["objective"], postId=b.postId, creative=b.creative, pricing="fixed", budget=p["price"],
+    cin = CampaignIn(key=b.key, name=b.name, objective=p["objective"], postId=b.postId, creative=b.creative, pricing="fixed", budget=p["price"],
                      startAt=b.startAt, endAt=b.startAt + p["days"] * 86_400_000, targeting=b.targeting, placements=b.placements)
     out = create_campaign(cin, u, db)
     c = db.get(A.Campaign, out["id"]); c.creative = {**(c.creative or {}), "package": {"id": p["id"], "name": p["name"]}}

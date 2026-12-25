@@ -2,6 +2,7 @@
 // It saves an ordinary campaign draft: review, price, wallet and reports are the ones every campaign has.
 import { vsp } from '../theme/tokens';
 import React, { useEffect, useRef, useState } from 'react';
+import { sameTry } from './sameTry';
 import { Text, View } from 'react-native';
 import { S, T, C } from '../theme/tokens';
 import { Btn, Chip, Field, Header, LoadState, Row, Screen, Tag, useToast } from '../components/UI';
@@ -44,13 +45,14 @@ export function EasyAd({ o, navigation, full, start }: { o: AdOptions; navigatio
   const no = easyProblem(step, { ...e, hasPhoto: tray.items.length > 0 || !!start?.photo }, o), slotsOn = o.on.slots === true && o.slots.length > 0, picked = o.slots.filter(s => e.slots.includes(s.id));
   const when = !slotsOn || !picked.length || picked.length === o.slots.length ? $t(K + 'all_day', 'All day') : picked.map(s => s.name).join(', ');
   /** The draft is saved once; going back and changing something makes a new one and takes the old one away, so one ad is never there twice. */
+  const again = useRef(sameTry()).current;
   const check = async () => {
     if (busy || tray.isLocked()) return; setBusy(true); const release = tray.hold();
     try {
       const item = tray.items[0]; if (item && up.current?.item !== item.id) up.current = { item: item.id, url: (await tray.uploadAll())[0] };
       const body = easyBody(e, o, item ? up.current!.url : start?.photo), key = JSON.stringify(body);
       if (saved?.key !== key) {
-        const r = await call<{ campaign: { id: string }; quote: Quote }>('POST', '/business/ads/easy', body); const old = saved; setSaved({ id: r.campaign.id, key, quote: r.quote });
+        const r = await call<{ campaign: { id: string }; quote: Quote }>('POST', '/business/ads/easy', again(body)); const old = saved; setSaved({ id: r.campaign.id, key, quote: r.quote });
         if (old) call('DELETE', `/business/campaigns/${idOf(old.id)}`).catch(() => {});      // a draft only; if it stays, it is in the list and can be deleted there
       }
       setStep(3);

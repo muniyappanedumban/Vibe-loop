@@ -23,7 +23,7 @@ export function BusinessStampCard() {
   const on = useOn(); const { toast, show } = useToast(); const [d, setD] = useState<ShopCard | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [need, setNeed] = useState('8'); const [reward, setReward] = useState(''); const [cardOn, setCardOn] = useState(false); const [who, setWho] = useState(''); const [last, setLast] = useState<(Mine & { handle: string }) | null>(null);
   const take = (c: ShopCard) => { setD(c); setNeed(String(c.need)); setReward(c.reward); setCardOn(c.on); };
-  const load = useCallback(() => { call<ShopCard>('GET', '/me/stamp-card').then(c => { take(c); setErr(null); }).catch(e => setErr(e?.message ?? 'Not loaded')); }, []);
+  const load = useCallback(() => { setErr(null); call<ShopCard>('GET', '/me/stamp-card').then(c => { take(c); setErr(null); }).catch(e => setErr(e?.message ?? 'Not loaded')); }, []);
   useEffect(() => { if (on) load(); }, [on, load]);
   const title = $t(K + 'title', 'Stamp card');
   if (!on) return <Screen><Header title={title} /><Text style={T.small}>{$t(K + 'off', "This isn't available right now.")}</Text></Screen>;
@@ -74,7 +74,7 @@ export function StampCardBlock({ id }: { id: string }) {
 /** The customer's own cards at every shop. */
 export function MyStamps() {
   const on = useOn(); const [d, setD] = useState<{ items: (Mine & { shop: { id: string; name: string; handle: string }; cardOn: boolean })[]; note: string } | null>(null); const [err, setErr] = useState<string | null>(null);
-  const load = useCallback(() => { call<any>('GET', '/me/stamps').then(r => { setD(r); setErr(null); }).catch(e => setErr(e?.message ?? 'Not loaded')); }, []);
+  const load = useCallback(() => { setErr(null); call<any>('GET', '/me/stamps').then(r => { setD(r); setErr(null); }).catch(e => setErr(e?.message ?? 'Not loaded')); }, []);
   useEffect(() => { if (on) load(); }, [on, load]);
   const title = $t(K + 'all', 'My stamp cards');
   if (!on) return <Screen><Header title={title} /><Text style={T.small}>{$t(K + 'off', "This isn't available right now.")}</Text></Screen>;

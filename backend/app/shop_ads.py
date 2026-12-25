@@ -202,6 +202,7 @@ class Place(BaseModel):
     pins: list[str] | None = Field(default=None, min_length=1, max_length=100); label: str = Field(default="", max_length=80)
 
 class EasyIn(BaseModel):
+    key: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{8,60}$")      # the same try sent again gives the same draft
     line: str = Field(min_length=3, max_length=80)
     photo: str | None = Field(default=None, max_length=200, pattern=r"^/media/[\w-]+(\.\w+)?$")
     url: str | None = Field(default=None, max_length=300, pattern=r"^https://\S+$")      # none: a photo ad opens a chat with the business
@@ -228,7 +229,12 @@ def easy(b: EasyIn, u: M.User = Depends(current_user), db: Session = Depends(get
     from .promo_settings import format_on
     from .routes_advertisers import CampaignIn, cmp_json, drafts_open, make_campaign, my_adv, policy
     need(db, u, "easy"); drafts_open(db, u)
-    adv = my_adv(db, u); line = b.line.strip(); where = places(policy(db))
+    adv = my_adv(db, u); row = None
+    if b.key:
+        from .kvutil import kv_lock
+        row = kv_lock(db, "adtry", f"{adv.id}:{b.key}"); old = db.get(A.Campaign, (row.value or {}).get("id") or "")
+        if old and old.advertiser_id == adv.id: return {"campaign": cmp_json(old), "quote": quote(QuoteIn(budget=old.budget, startAt=old.start_at, endAt=old.end_at, placements=old.placements, targeting=dict(old.targeting or {})), u, db)}
+    line = b.line.strip(); where = places(policy(db))
     if not where: raise HTTPException(409, "Ads aren't shown in the feed right now. Try again later")
     if not b.photo and len(line) < 10: raise HTTPException(400, "Write at least 10 letters, or add a photo")
     t = place_targeting(b.place)
@@ -246,6 +252,7 @@ def easy(b: EasyIn, u: M.User = Depends(current_user), db: Session = Depends(get
         else CRV.CreativeIn(format="click_to_chat", title=line, media=pic, cta="Message us")
     cr = CRV.AdCreative(campaign_id=c.id, advertiser_id=adv.id, format=words.format)
     CRV._apply(db, adv, c, cr, words); db.add(cr); db.flush(); CRV.send(db, u, adv, c, cr)
+    if row is not None: row.value = {"id": c.id, "at": M.now_ms()}
     audit(db, u.handle, "campaign.easy", c.id); db.commit()
     q = quote(QuoteIn(budget=c.budget, startAt=c.start_at, endAt=c.end_at, placements=c.placements, targeting=dict(c.targeting or {})), u, db)
     return {"campaign": cmp_json(c), "quote": q}

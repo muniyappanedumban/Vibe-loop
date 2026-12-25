@@ -20,7 +20,7 @@ const Call = ({ phone }: { phone: string }) => phone ? <Btn small kind="ghost" t
 
 function useList<R extends { id?: string }>(on: boolean, path: string) {
   const { toast, show } = useToast(); const [rows, setRows] = useState<R[] | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [open, setOpen] = useState<R | null>(null); const [sure, setSure] = useState(false); const [q, setQ] = useState('');
-  const load = useCallback(() => { if (on) call<{ items: R[] }>('GET', path).then(r => { setRows(r.items); setErr(null); }).catch(e => setErr(failed(e))); }, [on, path]);
+  const load = useCallback(() => { setErr(null); if (on) call<{ items: R[] }>('GET', path).then(r => { setRows(r.items); setErr(null); }).catch(e => setErr(failed(e))); }, [on, path]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
   const run = async (f: () => Promise<{ items: R[] }>, said: string) => { if (busy) return; setBusy(true); try { setRows((await f()).items); setOpen(null); setSure(false); show(said); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
   return { toast, rows, err, busy, load, open, q, setQ, sure, set: (p: Partial<R>) => setOpen(o => o && { ...o, ...p }), edit: (r: R | null) => { setSure(false); setOpen(r); },
