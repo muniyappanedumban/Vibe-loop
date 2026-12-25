@@ -9,7 +9,7 @@ Every switch is OFF. The admin closes the app or the Ads website by itself in th
 import datetime as dt, logging, re, threading
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, object_session
 from . import models as M, models_ads as A, ad_hold as HOLD
@@ -207,12 +207,20 @@ class EasyIn(BaseModel):
     photo: str | None = Field(default=None, max_length=200, pattern=r"^/media/[\w-]+(\.\w+)?$")
     url: str | None = Field(default=None, max_length=300, pattern=r"^https://\S+$")      # none: a photo ad opens a chat with the business
     place: Place
-    budget: int = Field(ge=100, le=1_000_000_000)
+    budget: int = Field(default=0, ge=0, le=1_000_000_000)
+    free: bool = False; giftId: str | None = Field(default=None, max_length=40)      # owner 26 Dec: a free ad (ads_free.py) or a gift from staff, no budget then
     days: int = Field(ge=1, le=90)
     slots: list[str] | None = Field(default=None, max_length=12)      # ids from options.slots; none = all day
     category: str | None = Field(default=None, max_length=40)
     targeting: dict | None = None      # who it is for, when chosen already: age, gender, devices, langs, interests, category
     brandId: str | None = Field(default=None, max_length=40)      # a company that keeps its budgets per brand names one
+
+    @model_validator(mode="after")
+    def _budget(self):
+        self.free = self.free or bool(self.giftId)
+        if not self.free and self.budget < 100: raise ValueError("budget: at least 100 paise")
+        if self.free and self.budget: raise ValueError("A free ad has no budget")
+        return self
 
 def place_targeting(p: Place) -> dict:
     point = [x is not None for x in (p.lat, p.lng, p.km)]
@@ -229,12 +237,18 @@ def easy(b: EasyIn, u: M.User = Depends(current_user), db: Session = Depends(get
     from .promo_settings import format_on
     from .routes_advertisers import CampaignIn, cmp_json, drafts_open, make_campaign, my_adv, policy
     need(db, u, "easy"); drafts_open(db, u)
+    price = lambda c: None if c.pricing == "free" else quote(QuoteIn(budget=c.budget, startAt=c.start_at, endAt=c.end_at, placements=c.placements, targeting=dict(c.targeting or {})), u, db)
     adv = my_adv(db, u); row = None
     if b.key:
         from .kvutil import kv_lock
         row = kv_lock(db, "adtry", f"{adv.id}:{b.key}"); old = db.get(A.Campaign, (row.value or {}).get("id") or "")
-        if old and old.advertiser_id == adv.id: return {"campaign": cmp_json(old), "quote": quote(QuoteIn(budget=old.budget, startAt=old.start_at, endAt=old.end_at, placements=old.placements, targeting=dict(old.targeting or {})), u, db)}
+        if old and old.advertiser_id == adv.id: return {"campaign": cmp_json(old), "quote": price(old)}
     line = b.line.strip(); where = places(policy(db))
+    kinds = None
+    if b.free:
+        from .ads_free import rules_for
+        fr = rules_for(db, adv, None, b.giftId); where = [p for p in where if p in fr["places"]]; kinds = fr["formats"]
+        if not where: raise HTTPException(409, "Free ads aren't shown in the feed right now. Use the long form to choose another place")
     if not where: raise HTTPException(409, "Ads aren't shown in the feed right now. Try again later")
     if not b.photo and len(line) < 10: raise HTTPException(400, "Write at least 10 letters, or add a photo")
     t = place_targeting(b.place)
@@ -244,18 +258,19 @@ def easy(b: EasyIn, u: M.User = Depends(current_user), db: Session = Depends(get
     if b.category: t["category"] = b.category
     if b.slots: t["slots"] = {"ids": b.slots}
     now = M.now_ms()
-    k = CampaignIn(name=line, type="profile_promotion", budget=b.budget, startAt=now, endAt=now + b.days * DAY, targeting=t, placements=where, creative={"brandId": b.brandId} if b.brandId else {})
+    k = CampaignIn(name=line, type="profile_promotion", budget=b.budget, pricing="free" if b.free else "cpm", giftId=b.giftId, startAt=now, endAt=now + b.days * DAY, targeting=t, placements=where, creative={"brandId": b.brandId} if b.brandId else {})
     c = make_campaign(db, u, adv, k); note(db, c.id, easy=True, days=b.days)
-    if b.photo and not b.url and not format_on(db, "click_to_chat"): raise HTTPException(400, "Add your website address: opening a chat from an ad is switched off right now")
+    chat = kinds is None or "click_to_chat" in kinds      # a free ad may be of the kinds staff opened for it; a picture without a page then opens the business's profile
+    if b.photo and not b.url and chat and not format_on(db, "click_to_chat"): raise HTTPException(400, "Add your website address: opening a chat from an ad is switched off right now")
+    if b.photo and not b.url and not chat and not CRV.more_buttons(db, db.get(M.User, adv.owner_id)): raise HTTPException(400, "Add your website address, or leave the photo out: a free ad can't open a chat right now")
     pic = [{"mediaId": b.photo.split("/")[-1].split(".")[0]}] if b.photo else []
     words = CRV.CreativeIn(format="text", title=adv.business_name[:80], body=line, url=b.url or "") if not pic else CRV.CreativeIn(format="image", title=line, media=pic, url=b.url) if b.url \
-        else CRV.CreativeIn(format="click_to_chat", title=line, media=pic, cta="Message us")
+        else CRV.CreativeIn(format="click_to_chat", title=line, media=pic, cta="Message us") if chat else CRV.CreativeIn(format="image", title=line, media=pic, cta="View profile")
     cr = CRV.AdCreative(campaign_id=c.id, advertiser_id=adv.id, format=words.format)
     CRV._apply(db, adv, c, cr, words); db.add(cr); db.flush(); CRV.send(db, u, adv, c, cr)
     if row is not None: row.value = {"id": c.id, "at": M.now_ms()}
     audit(db, u.handle, "campaign.easy", c.id); db.commit()
-    q = quote(QuoteIn(budget=c.budget, startAt=c.start_at, endAt=c.end_at, placements=c.placements, targeting=dict(c.targeting or {})), u, db)
-    return {"campaign": cmp_json(c), "quote": q}
+    return {"campaign": cmp_json(c), "quote": price(c)}
 
 def note(db: Session, cid: str, **kw) -> dict:
     """Read the server's own note about a campaign; with kw also change it (None removes)."""
@@ -386,6 +401,22 @@ def loop(stop: threading.Event, every_sec: int = 60):
 def _checked(db: Session, cid: str) -> bool:
     from .routes_ad_creatives import AdCreative
     return db.scalar(select(AdCreative.id).where(AdCreative.campaign_id == cid, AdCreative.status == "approved").limit(1)) is not None
+
+def say(c: A.Campaign) -> dict:
+    """Owner 26 Dec, ads text §18: the state of every campaign in one plain word, with the reason, on every list. {key, label, reason?, by?, from?}"""
+    db = object_session(c); st = c.status; now = M.now_ms(); why = (c.review_note or "").strip()
+    def s(key: str, label: str, **kw) -> dict: return {"key": key, "label": label, **{k: v for k, v in kw.items() if v}}
+    if st == "changes": return s("changes", "Needs changes", reason=why or "Our team asked for a change")
+    if st == "rejected": return s("rejected", "Not approved", reason=why or "Ask us why in Help")
+    if st == "paused" and db is not None:
+        by = HOLD.by(db, c)
+        if by == "money": return s("money", "On hold: not enough money", by="money")
+        if by not in HOLD.BUSINESS_MAY or HOLD.off(db, c.advertiser_id): return s("suspended", "On hold by LoopVib", by="loopvib", reason=why or "Ask us why in Help")
+        return s("paused", "On hold", by="you")
+    if st in ("approved", "active"):
+        if now >= c.end_at: return s("ended", "Ended")
+        return s("scheduled", "Scheduled", **{"from": c.start_at}) if now < c.start_at else s("running", "Running")
+    return s(*{"draft": ("draft", "Draft"), "pending": ("review", "Being checked"), "completed": ("ended", "Ended"), "cancelled": ("cancelled", "Stopped"), "archived": ("archived", "Archived")}.get(st, (st, st.replace("_", " ").capitalize())))
 
 def state_of(c: A.Campaign) -> dict:
     """{"state": ...} on every campaign answer while adsHold is ON; nothing otherwise."""

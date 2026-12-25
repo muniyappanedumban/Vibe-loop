@@ -110,7 +110,7 @@ def view(db: Session, t: M.Ticket, staff: bool = False) -> dict:
     from .routes_speakup import ticket_json
     m = meta(db, t.id)
     out = {**ticket_json(db, t, staff), "module": m.get("module"), "subject": m.get("subject"), "department": m.get("department"),
-           "rating": rating(t), "mergedInto": m.get("mergedInto"), "related": m.get("related", []), "possibleDuplicateOf": m.get("possibleDuplicateOf"),
+           "rating": rating(t), **({"campaign": m["campaign"]} if m.get("campaign") else {}), "mergedInto": m.get("mergedInto"), "related": m.get("related", []), "possibleDuplicateOf": m.get("possibleDuplicateOf"),
            "conversation": _thread(t, staff), "statusLabel": LABEL.get(t.status, t.status),
            "live": not m.get("mergedInto") and live(db, t, m.get("department"))}
     if staff:

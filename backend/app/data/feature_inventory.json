@@ -5238,5 +5238,68 @@
   "category": "future",
   "place": "Glow",
   "status": "development"
+ },
+ "adsFree": {
+  "name": "Free ads",
+  "purpose": "A person or business makes an ad without paying. Staff set how many, how long, where and how often. Checked like any ad, and it never touches money.",
+  "category": "future",
+  "place": "Ads",
+  "status": "development"
+ },
+ "adsGift": {
+  "name": "Give a free ad",
+  "purpose": "Staff give one business or person an ad without a charge. A second staff person says yes. Shown as a gift, never as income.",
+  "category": "future",
+  "place": "Ads",
+  "status": "development"
+ },
+ "adsByAccount": {
+  "name": "Who may make ads",
+  "purpose": "One table: nine kinds of account, and for each one free ads yes or no, paid ads yes or no, and its own limits.",
+  "category": "future",
+  "place": "Ads",
+  "status": "development"
+ },
+ "adsTagline": {
+  "name": "Tagline, offer and hashtags",
+  "purpose": "Extra words on every ad: a tagline, an offer line, a brand name and up to five hashtags. All of them can stay empty.",
+  "category": "future",
+  "place": "Ads",
+  "status": "development"
+ },
+ "adsAccess": {
+  "name": "Ads for everybody",
+  "purpose": "What the picture shows, for people who can't see it, lines under an ad video, and the same words in more languages.",
+  "category": "future",
+  "place": "Ads",
+  "status": "development"
+ },
+ "adsLinkKinds": {
+  "name": "Links of ads",
+  "purpose": "An ad may have a link, and none needs one. Staff tick which kinds are open. The page is shown before the ad is sent.",
+  "category": "future",
+  "place": "Ads",
+  "status": "development"
+ },
+ "adsMoreButtons": {
+  "name": "More buttons on ads",
+  "purpose": "Visit website, Explore now, View profile, Register now, Watch now, Follow us and Join now.",
+  "category": "future",
+  "place": "Ads",
+  "status": "development"
+ },
+ "adsOrder": {
+  "name": "Which ad comes first",
+  "purpose": "When several ads fit, staff choose the order: ads we give, paid, free, our own small ones. A free one never pushes a paid one out by itself.",
+  "category": "future",
+  "place": "Ads",
+  "status": "development"
+ },
+ "adsHelpAsk": {
+  "name": "Help about one ad",
+  "purpose": "On an ad's page: the numbers look wrong, money problem, look at my ad again, refund. Opens a help ticket with that ad attached.",
+  "category": "future",
+  "place": "Ads",
+  "status": "development"
  }
 }

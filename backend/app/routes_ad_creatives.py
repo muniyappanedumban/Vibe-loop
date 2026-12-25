@@ -37,6 +37,10 @@ from . import ad_groups as AG
 from .security import current_user, audit
 from .perms import perm
 from .ratelimit import write_limit
+from . import ads_words as WORDS      # tagline, offer, brand, hashtags, alt, captions, languages (owner 26 Dec; adsTagline, adsAccess: OFF)
+from .config_resolver import BASE as _BASE
+from .feature_registry import META as _META
+_BASE["features"].setdefault("adsMoreButtons", False); _META["adsMoreButtons"] = ("glow", "vibeloop4", "normal", ["adsManager"])
 
 router = APIRouter()
 MOD = perm("moderation")
@@ -52,7 +56,10 @@ FORMAT_PLACEMENTS = {"image": ("feed", "explore") + _HUSH, "video": ("feed", "ex
                      "event": ("feed", "explore"), "group_invite": ("feed", "explore"), "banner_ad": ("feed", "explore"), "job_ad": ("feed", "explore"), "product_ad": ("feed", "explore"), "service_ad": ("feed", "explore"), "collection_ad": ("feed", "explore")}
 # Owner 28 Nov: audio ads (one sound ≤60 s + optional cover photo) and text ads in professional templates (no media).
 TEXT_STYLES = ("classic", "bold", "spotlight", "minimal", "announcement", "offer", "hiring", "event")
-CTAS = ("Learn more", "Shop now", "Sign up", "Book now", "Contact us", "Message us", "Download", "Get offer", "Apply now", "Watch more", "Join group", "Order now", "Install", "Call now", "See the job")
+CTAS = ("Learn more", "Shop now", "Sign up", "Book now", "Contact us", "Message us", "Download", "Get offer", "Apply now", "Watch more", "Join group", "Order now", "Install", "Call now", "See the job",
+        "Visit website", "Explore now", "View profile", "Register now", "Watch now", "Follow us", "Join now")
+MORE_CTAS = CTAS[-7:]      # owner 26 Dec, ads text §9 (features.adsMoreButtons, OFF): not offered and not accepted on a new ad
+PROFILE_CTAS = ("View profile", "Follow us")      # they open the business's own profile, so they need no link
 # R191 part 6: the buttons that fit each campaign goal (features.adworks.ctaByGoal, OFF: any button, as today). Format rules stay as they are.
 _INFO, _SHOP, _ACT = ("Learn more", "Get offer"), ("Shop now", "Order now", "Get offer", "Book now"), ("Sign up", "Contact us", "Message us", "Apply now", "Book now")
 CTA_GOALS = {"reach": _INFO + ("Book now", "Contact us", "Message us"), "local": _INFO + ("Book now", "Contact us", "Message us"),
@@ -62,7 +69,15 @@ CTA_GOALS = {"reach": _INFO + ("Book now", "Contact us", "Message us"), "local":
              "leads": _ACT + ("See the job",), "enquiries": _ACT, "app_installs": ("Install", "Download", "Learn more"), "app_engagement": ("Install", "Download", "Learn more"),
              "events": ("Book now", "Sign up", "Learn more"), "subscriptions": ("Sign up", "Learn more"),
              "sales": _SHOP + ("Learn more",), "conversions": _SHOP + ("Learn more", "Sign up"), "store_visits": ("Get offer", "Learn more", "Book now")}
-CTA_GOALS = {k: tuple(dict.fromkeys(v + ("Join group",))) for k, v in CTA_GOALS.items()}      # "Join group" stays bound to group-invite ads only
+_MORE = {"Visit website": ("reach", "local", "clicks", "discovery", "products", "sales", "conversions", "store_visits"), "Explore now": ("reach", "local", "clicks", "discovery", "products", "sales", "creator_promo"),
+         "View profile": ("reach", "engagement", "profile_visits", "followers", "creator_promo"), "Follow us": ("engagement", "profile_visits", "followers", "creator_promo"), "Watch now": ("engagement", "video_views", "creator_promo", "subscriptions"),
+         "Register now": ("leads", "enquiries", "events", "subscriptions", "conversions"), "Join now": ("leads", "enquiries", "events", "subscriptions", "creator_promo", "engagement")}
+CTA_GOALS = {k: tuple(dict.fromkeys(v + tuple(c for c, gs in _MORE.items() if k in gs) + ("Join group",))) for k, v in CTA_GOALS.items()}      # "Join group" stays bound to group-invite ads only
+
+
+def more_buttons(db: Session, u: M.User | None) -> bool:
+    from .realtime import feature
+    return feature(db, u, "adsMoreButtons") is True
 
 
 def cta_fits(db: Session, objective: str, cta: str) -> bool:
@@ -111,7 +126,7 @@ def safety_settings(db: Session) -> dict:
 
 def check(db: Session, cr: AdCreative, c: A.Campaign) -> list[dict]:
     s = safety_settings(db); flags: list[dict] = []
-    text = " ".join([cr.title, cr.body, *[(m or {}).get("headline") or "" for m in cr.media or []]]).strip(); low = text.lower()
+    text = " ".join([cr.title, cr.body, *[(m or {}).get("headline") or "" for m in cr.media or []], WORDS.text((cr.lead_form or {}).get("words"))]).strip(); low = text.lower()
     for t in s["blockedTerms"]:
         if t.lower() in low: flags.append({"level": "block", "code": "blocked_term", "detail": t})
     for t in s["reviewTerms"]:
@@ -185,9 +200,12 @@ def validate(db: Session, owner_id: str, fmt: str, media: list[dict], b) -> None
         if m.get("url") and not str(m["url"]).startswith("https://"): raise HTTPException(400, "Card links must be https://")
     from .system_voice import impersonates   # ONE LIST 1554: an ad never reads like a notice from LoopVib (shared with promotions)
     adv = db.scalar(select(A.Advertiser.business_name).where(A.Advertiser.owner_id == owner_id).limit(1))
-    if (w := impersonates(getattr(b, "title", ""), getattr(b, "body", ""), getattr(b, "cta", ""), adv, *[m.get("headline") for m in media])):
+    if (w := impersonates(getattr(b, "title", ""), getattr(b, "body", ""), getattr(b, "cta", ""), adv, *[m.get("headline") for m in media], WORDS.text(b.model_dump(include=set(WORDS.KEYS)) if isinstance(b, WORDS.WordsIn) else None))):
         raise HTTPException(400, f"An ad can't read like a LoopVib notice (found “{w}”)")
     if b.url and not b.url.startswith("https://"): raise HTTPException(400, "Landing page must be https://")
+    from . import ads_links as LINKS
+    own = db.get(M.User, owner_id); LINKS.must(db, own, b.url, *(m.get("url") for m in media))
+    if b.cta in MORE_CTAS and not more_buttons(db, own): raise HTTPException(400, f"The button '{b.cta}' isn't open yet")
     if fmt == "audio" and sum(1 for m in media if (db.get(M.MediaFile, m.get("mediaId") or "") or M.MediaFile()).kind == "audio") != 1: raise HTTPException(400, "Audio ads need exactly one sound")
     if fmt == "text":
         if len(b.title.strip()) < 3 or len(b.body.strip()) < 10: raise HTTPException(400, "Text ads need a headline and at least a sentence")
@@ -209,7 +227,7 @@ def validate(db: Session, owner_id: str, fmt: str, media: list[dict], b) -> None
         if not fields or any(f not in LEAD_FIELDS for f in fields) or len(set(fields)) != len(fields):
             raise HTTPException(400, f"Lead form fields: pick from {', '.join(LEAD_FIELDS)}")
         if not str(lf.get("privacyUrl") or "").startswith("https://"): raise HTTPException(400, "Lead forms need your privacy policy link (https://)")
-    elif fmt in ("image", "video", "carousel") and not b.url: raise HTTPException(400, "Add a landing page (https://)")  # Blink/Flick ads may be awareness-only
+    elif fmt in ("image", "video", "carousel") and not b.url and b.cta not in PROFILE_CTAS and not LINKS.on(db, own): raise HTTPException(400, "Add a landing page (https://)")  # Blink/Flick ads may be awareness-only
 
 
 def event_of(b) -> dict:
@@ -331,6 +349,8 @@ def cr_json(db: Session, cr: AdCreative, full: bool = True) -> dict:
          "placements": list(FORMAT_PLACEMENTS[cr.format]), "style": (cr.lead_form or {}).get("style") if cr.format == "text" else None,
          "event": (cr.lead_form or {}).get("event") if cr.format == "event" else None, "group": _group_card(db, cr) if cr.format == "group_invite" else None, "job": _job_card(db, cr) if cr.format == "job_ad" else None, "shop": _shop_card(db, cr) if cr.format in ("product_ad", "collection_ad") else None, "service": _service_card(db, cr) if cr.format == "service_ad" else None}
     if cr.cta == "Call now": d["phone"] = (cr.lead_form or {}).get("phone")
+    if (w := (cr.lead_form or {}).get("words")):
+        adv = db.get(A.Advertiser, cr.advertiser_id); d.update(WORDS.shown(db, w, db.get(M.User, adv.owner_id) if adv else None))
     if full: d.update({"status": cr.status, "safety": cr.safety, "reviewNote": cr.review_note, "reviewedBy": cr.reviewed_by, "at": cr.at})
     return d
 
@@ -356,7 +376,7 @@ def servable(db: Session, c: A.Campaign, place: str, u: M.User) -> bool:
 
 
 # ---------------- business ----------------
-class CreativeIn(BaseModel):
+class CreativeIn(WORDS.WordsIn):
     format: Literal[FORMATS]  # type: ignore[valid-type]
     title: str = Field(default="", max_length=80); body: str = Field(default="", max_length=500)
     cta: Literal[CTAS] = "Learn more"  # type: ignore[valid-type]
@@ -370,6 +390,12 @@ class CreativeIn(BaseModel):
     productId: str | None = Field(default=None, max_length=40)   # Sponsored product (R169): one item of the owner's store
     productIds: list[str] | None = Field(default=None, max_length=6)   # Collection (R169): 2–6 items of the owner's store
     serviceId: str | None = Field(default=None, max_length=40)   # Sponsored service (R169): one of the owner's services
+
+def as_input(cr: AdCreative) -> CreativeIn:
+    """This ad as its form would send it again (a copy, a change staff or RAJI makes to one part of it): nothing is left behind."""
+    lf = cr.lead_form or {}; ids = lf.get("productIds") or []
+    return CreativeIn(format=cr.format, title=cr.title, body=cr.body, cta=cr.cta, url=cr.url, media=cr.media or [], leadForm={k: lf[k] for k in ("fields", "privacyUrl", "thankYou") if k in lf} or None, style=lf.get("style"), event=lf.get("event"),
+                      groupId=lf.get("groupId"), jobId=lf.get("jobId"), serviceId=lf.get("serviceId"), productId=ids[0] if cr.format == "product_ad" and ids else None, productIds=ids if cr.format == "collection_ad" else None, **(lf.get("words") or {}))
 
 def _own(db: Session, u: M.User, cid: str):
     from .routes_advertisers import owned_campaign
@@ -388,6 +414,7 @@ def _apply(db: Session, a: A.Advertiser, c: A.Campaign, cr: AdCreative, b: Creat
     validate(db, a.owner_id, b.format, media, b)
     if b.format == "job_ad" and any((c.targeting or {}).get(k) for k in ("age", "gender")): raise HTTPException(400, "A job ad can't choose an age or a gender. Take that out of the campaign first")
     from .ad_people import nameless; nameless(c.targeting or {}, b.format, b.cta, [b.url, *(m.get("url") for m in media)])
+    from .ads_free import format_ok; format_ok(db, a, c, b.format)      # a free ad: the kinds staff opened for it
     if not cta_fits(db, c.objective, b.cta): raise HTTPException(400, f"'{b.cta}' doesn't fit this campaign's goal; choose one of: {', '.join(CTA_GOALS.get(c.objective, CTAS))}")
     bad = [p for p in (c.placements or []) if p not in FORMAT_PLACEMENTS[b.format]]
     if len(bad) == len(c.placements or []): raise HTTPException(400, f"A {b.format.replace('_', ' ')} ad runs in {', '.join(FORMAT_PLACEMENTS[b.format])} — add one of those placements to the campaign")
@@ -395,6 +422,7 @@ def _apply(db: Session, a: A.Advertiser, c: A.Campaign, cr: AdCreative, b: Creat
     cr.lead_form = {k: v for k, v in (b.leadForm or {}).items() if k in ("fields", "privacyUrl", "thankYou")} if b.format == "lead_form" else ({"style": b.style or "classic"} if b.format == "text" else
                     {"event": event_of(b)} if b.format == "event" else {"groupId": b.groupId} if b.format == "group_invite" else {"jobId": b.jobId} if b.format == "job_ad" else {"productIds": [b.productId]} if b.format == "product_ad" else {"productIds": list(dict.fromkeys(b.productIds or []))} if b.format == "collection_ad" else {"serviceId": b.serviceId} if b.format == "service_ad" else {})  # text ads keep their template here
     if b.cta == "Call now": cr.lead_form = {**cr.lead_form, "phone": call_phone(db, a)}
+    if (w := WORDS.clean(db, db.get(M.User, a.owner_id), b)): cr.lead_form = {**cr.lead_form, "words": w}
     cr.status, cr.review_note = "draft", ""
     cr.safety = {"flags": check(db, cr, c), "checkedAt": M.now_ms()}
 
@@ -408,9 +436,9 @@ def add_creative(cid: str, b: CreativeIn, u: M.User = Depends(current_user), db:
 
 @router.get("/business/campaigns/{cid}/creatives")
 def list_creatives(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    a, _ = _own(db, u, cid)
+    a, _ = _own(db, u, cid); no = () if more_buttons(db, db.get(M.User, a.owner_id)) else MORE_CTAS
     return {"creatives": [cr_json(db, x) for x in db.scalars(select(AdCreative).where(AdCreative.campaign_id == cid).order_by(AdCreative.at))],
-            "formats": {f: list(p) for f, p in FORMAT_PLACEMENTS.items()}, "ctas": [x for x in CTAS if x != "Call now" or call_phone(db, a)], "ctasByGoal": {k: list(v) for k, v in CTA_GOALS.items()}, "leadFields": list(LEAD_FIELDS)}
+            "formats": {f: list(p) for f, p in FORMAT_PLACEMENTS.items()}, "ctas": [x for x in CTAS if (x != "Call now" or call_phone(db, a)) and x not in no], "ctasByGoal": {k: [x for x in v if x not in no] for k, v in CTA_GOALS.items()}, "leadFields": list(LEAD_FIELDS)}
 
 @router.put("/business/creatives/{crid}")
 def edit_creative(crid: str, b: CreativeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -428,7 +456,7 @@ def send(db: Session, u: M.User, a: A.Advertiser, c: A.Campaign, cr: AdCreative,
     """The checks, then pending; the caller commits. keep: what to do with the safety result when it is refused."""
     if cr.status not in ("draft", "rejected"): raise HTTPException(409, f"Can't submit a {cr.status} creative")
     from . import safety_words
-    words = " . ".join(str(x) for x in (getattr(cr, "title", None), getattr(cr, "body", None), getattr(cr, "cta", None)) if x)
+    words = " . ".join(str(x) for x in (getattr(cr, "title", None), getattr(cr, "body", None), getattr(cr, "cta", None), WORDS.text((cr.lead_form or {}).get("words"))) if x)
     cr.safety = {"flags": check(db, cr, c) + safety_words.ad_flags(db, words), "checkedAt": M.now_ms()}
     blocks = [f for f in cr.safety["flags"] if f["level"] == "block"]
     if blocks:
@@ -555,7 +583,8 @@ def review_queue(status: str = Query("pending", pattern="^(draft|pending|approve
     out = []
     for x in rows:
         adv = db.get(A.Advertiser, x.advertiser_id); c = db.get(A.Campaign, x.campaign_id)
-        out.append({**cr_json(db, x), "advertiser": adv.business_name if adv else "", "campaign": c.name if c else "", "targeting": c.targeting if c else {}})
+        out.append({**cr_json(db, x), "words": (x.lead_form or {}).get("words"),      # all of them, also while their switch is off: the yes covers every word that could be shown later
+                    "advertiser": adv.business_name if adv else "", "campaign": c.name if c else "", "targeting": c.targeting if c else {}})
     return {"creatives": out}
 
 class ReviewIn(BaseModel):

@@ -24,6 +24,7 @@ ALLOWED = {                                     # file → why a provider must b
     "mobile/src/lib/linkSafety.ts": "lookalike-domain check: the real hosts it protects people from imitations of",
     "backend/app/web_views.py": "tells link-preview robots (by their user-agent) from people, to send them a small page; never shown",
     "backend/app/rji_zero.py": "RAJI 1.0 question patterns: words people type (matched against the question, never shown)",
+    "backend/app/ads_links.py": "link kinds of an ad (owner's ads text 26 Dec, part 8): the advertiser must see which kind of page the button opens; the words come from the server only",
     "backend/app/ai_spam.py": "spam/scam DETECTION patterns (chat-link hosts like t.me / wa.me), matched against comments, never shown to people",
 }
 IMPORT = ("WhatsApp", "the approved chat import (features.waImport, owner 16 Dec) must say which app the file comes from")

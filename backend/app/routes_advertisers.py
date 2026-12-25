@@ -11,7 +11,7 @@ sensitive data. Teens never see adults-only campaigns. Every sponsored item is l
 import datetime as dt
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select, func, and_
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
@@ -43,6 +43,8 @@ from . import ad_people as PPL  # noqa: E402  small-shop ads: age, gender, devic
 router.include_router(PPL.router)
 from . import ads_reach as RCH  # noqa: E402  owner 19 Dec: customer lists, similar people, retargeting, safe places (each OFF)
 router.include_router(RCH.router)
+from . import ads_free as FREE, ads_help as HELP, ads_links as LINKS, ads_order as ORDER, ads_taglines as TL, ads_who as WHO, ads_words as WORDS  # noqa: E402  owner 26 Dec: free ads, who may, words, links, order (each OFF)
+for _r in (FREE, HELP, LINKS, ORDER, TL, WHO): router.include_router(_r.router)
 # mounted here so main.py stays untouched; first, so /business/campaigns/{cid}/creatives wins over /business/campaigns/{cid}/{action}
 router.include_router(CRV.router)
 router.include_router(BILL.router)
@@ -148,6 +150,7 @@ def wallet(db: Session, adv_id: str) -> int:
 def wallet_add(db: Session, adv_id: str, kind: str, amount: int, idem: str, of: str | None = None, **kw) -> A.AdWalletEntry | None:
     """of: for a refund, the idem of the charge it gives back (a company's budgets get it back on the day it was charged)."""
     if db.scalar(select(A.AdWalletEntry.id).where(A.AdWalletEntry.idem == idem)): return None
+    if kind == "spend" and kw.get("campaign_id") and FREE.is_free(db.get(A.Campaign, kw["campaign_id"])): return None      # a free ad never costs anything, whoever asks
     e = A.AdWalletEntry(advertiser_id=adv_id, kind=kind, amount=amount, idem=idem, **kw); db.add(e)
     try:
         with db.begin_nested(): db.flush()
@@ -209,7 +212,7 @@ def cmp_json(c: A.Campaign, staff: bool = False) -> dict:
     return {"id": c.id, "advertiserId": c.advertiser_id, "name": c.name, "type": c.type, "objective": c.objective, "postId": c.post_id, "creative": c.creative,
             "pricing": c.pricing, "budget": c.budget, "dailyCap": c.daily_cap, "startAt": c.start_at, "endAt": c.end_at, "targeting": c.targeting, "zone": ZN.label(c.targeting or {}),
             "placements": c.placements, "status": c.status, "reviewNote": c.review_note, "spent": c.spent, "remaining": max(0, c.budget - c.spent),
-            "impressions": c.impressions, "clicks": c.clicks, "ctr": round(c.clicks / c.impressions, 4) if c.impressions else None, "cpmRate": c.cpm_rate, "at": c.at, **({} if staff else NUM.of(c)), **SHOP.state_of(c)}
+            "impressions": c.impressions, "clicks": c.clicks, "ctr": round(c.clicks / c.impressions, 4) if c.impressions else None, "cpmRate": c.cpm_rate, "at": c.at, **({} if staff else NUM.of(c)), "say": SHOP.say(c), **FREE.of(SHOP.object_session(c), c), **SHOP.state_of(c)}
 
 
 # ================= business =================
@@ -341,12 +344,19 @@ class CampaignIn(BaseModel):
     objective: Literal["reach", "engagement", "profile_visits", "clicks", "video_views", "leads", "followers", "app_installs", "events", "discovery", "enquiries", "creator_promo", "subscriptions", "sales", "conversions", "products", "app_engagement", "store_visits", "local", "word_link"] = "reach"   # R90 goals (ads_goals); the last four R169, OFF until offered
     postId: str | None = Field(default=None, max_length=40)
     creative: dict = Field(default_factory=dict)
-    pricing: Literal["cpm", "fixed"] = "cpm"
-    budget: int = Field(ge=100, le=1_000_000_000)
+    pricing: Literal["cpm", "fixed", "free"] = "cpm"      # free: ads_free.py, budget 0
+    giftId: str | None = Field(default=None, max_length=40)      # a gift from staff this free ad uses
+    budget: int = Field(default=0, ge=0, le=1_000_000_000)
     dailyCap: int | None = Field(default=None, ge=100)
     startAt: int; endAt: int
     targeting: dict = Field(default_factory=dict)
     placements: list[Literal["feed", "explore", "search", "flicks", "blinks", "video_pre", "video_post", "hush_inbox", "hush_moods", "hush_channels", "hush_directory"]] = Field(default_factory=lambda: ["feed"], min_length=1)
+
+    @model_validator(mode="after")
+    def _budget(self):
+        if self.pricing != "free" and self.budget < 100: raise ValueError("budget: at least 100 paise")
+        if self.pricing != "free": self.giftId = None
+        return self
 
 RADIUS_DEFAULTS = {"enabled": False, "minKm": 1, "maxKm": 100}  # OFF by default (owner 1 Dec: yes, admin-set limits); admin: PUT /admin/ads/policy {"radius": {...}}
 
@@ -409,14 +419,16 @@ def goal_on(db: Session, objective: str):
     if objective in _goals_off(db): raise HTTPException(400, "This goal isn't offered right now. Pick another one")
 
 
-def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
+def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn, cid: str | None = None):
     if not b.name.strip():   # R61: the name is optional; named after its start day in IST
         import datetime as _dt; b.name = f"Campaign {_dt.datetime.fromtimestamp(b.startAt / 1000, _dt.timezone(_dt.timedelta(hours=5, minutes=30))):%d %b %Y}"
     pol = policy(db)
-    if b.budget < pol["minBudget"]: raise HTTPException(400, f"Minimum budget is ₹{pol['minBudget'] / 100:g}")
+    if b.pricing == "free": FREE.validate(db, a, b, cid)
+    else: WHO.must_paid(db, a)
+    if b.pricing != "free" and b.budget < pol["minBudget"]: raise HTTPException(400, f"Minimum budget is ₹{pol['minBudget'] / 100:g}")
     if (top := int(pol.get("maxBudgetRs") or 0)) and b.budget > top * 100: raise HTTPException(400, f"The largest budget for one campaign is ₹{top:,}")
     if b.endAt <= b.startAt: raise HTTPException(400, "End must be after start")
-    if (short := int(pol.get("minDays") or 0)) and b.endAt - b.startAt < short * DAY: raise HTTPException(400, f"A campaign runs at least {short} day{'' if short == 1 else 's'}")
+    if b.pricing != "free" and (short := int(pol.get("minDays") or 0)) and b.endAt - b.startAt < short * DAY: raise HTTPException(400, f"A campaign runs at least {short} day{'' if short == 1 else 's'}")
     if b.endAt - b.startAt > 90 * DAY: raise HTTPException(400, "Campaigns run at most 90 days")
     if b.dailyCap is not None and b.dailyCap > b.budget: raise HTTPException(400, "Daily cap can't exceed the budget")
     goal_on(db, b.objective)
@@ -431,6 +443,9 @@ def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
     elif b.objective == "word_link": raise HTTPException(400, "This goal needs one of your posts")
     cr = b.creative or {}
     if cr.get("url") and not str(cr["url"]).startswith("https://"): raise HTTPException(400, "Landing page must be https://")
+    b.creative = cr = WORDS.of_campaign(db, (_own := db.get(M.User, a.owner_id)), cr); LINKS.must(db, _own, cr.get("url"))
+    if b.giftId: cr["giftId"] = b.giftId
+    else: cr.pop("giftId", None)
     from .business_brands import check_campaign_brand; check_campaign_brand(db, a.id, cr)   # A01: one of this business's own brands
     _AI.validate(b.objective, cr)  # #178 store links
     from .learn_route_ads import check as _lr; _lr(db, a, cr, b.type, b.placements)      # R186: a checked Learn Route listing of this business
@@ -495,7 +510,8 @@ def edit_campaign(cid: str, b: CampaignIn, u: M.User = Depends(current_user), db
     a, c = owned_campaign(db, u, cid); c = HOLD.locked(db, cid)
     if not c or c.status not in ("draft", "changes", "rejected"): raise HTTPException(409, "Only drafts or campaigns sent back for changes can be edited")
     from .enterprise_budgets import branded; branded(db, a.id, b.creative, cid)
-    validate_campaign(db, a, b)
+    validate_campaign(db, a, b, cid)
+    if b.pricing == "free" and (_bid := db.get(_AU.AdBid, cid)): db.delete(_bid)      # made as a paid ad first: its bid goes
     t = ZR.clean_targeting(db, ZN.clean(dict(b.targeting or {})))
     if norm_cat(t.get("category")) in RESTRICTED: t["adultsOnly"] = True
     c.name, c.type, c.objective, c.post_id, c.creative, c.pricing = b.name.strip(), b.type, b.objective, b.postId, b.creative or {}, b.pricing
@@ -534,22 +550,28 @@ def business_action(cid: str, action: Literal["submit", "pause", "resume", "canc
 def act_campaign(db: Session, u: M.User, a: A.Advertiser, c: A.Campaign, action: str) -> None:
     """submit, pause, resume or cancel, on a campaign whose row is locked; the caller commits."""
     if action in ("submit", "resume"):
-        from .ads_money import must; must(db, a.id, "campaigns"); must(db, a.id, "wallet")
-        from .ad_limits import kyc_open, person_open; person_open(db, u); kyc_open(db, a, c, policy(db))      # owner 12 Dec: per person, and PAN above the monthly limit
-        spending_open(db, u)      # A13 (money and ads), released: pausing and cancelling always go
+        from .ads_money import must; must(db, a.id, "campaigns")
+        from .ad_limits import kyc_open, person_open; person_open(db, u)
+        if FREE.is_free(c): drafts_open(db, u)      # nothing is paid, so none of the money checks
+        else:
+            must(db, a.id, "wallet"); kyc_open(db, a, c, policy(db))      # owner 12 Dec: per person, and PAN above the monthly limit
+            WHO.must_paid(db, a); spending_open(db, u)      # A13 (money and ads), released: pausing and cancelling always go
         from .money_settled import may_begin; may_begin(db, a.owner_id if a.owner_id == u.id else None, a.owner_id)   # pausing and cancelling always go
     if action == "submit":
         if c.status not in ("draft", "changes", "rejected"): raise HTTPException(409, f"Can't submit a {c.status} campaign")
+        goal_on(db, c.objective); never_gambling(c); SHOP.check_days(c.targeting or {}, c.start_at, c.end_at)
+        if FREE.is_free(c): FREE.sent(db, u, a, c); WZ.record(db, c, action, u.handle); audit(db, u.handle, "campaign.submit", f"{c.id} free"); return
         if a.status != "verified" and policy(db)["requireVerified"] is not False: raise HTTPException(403, "Your business needs verification first")
         need = c.budget if c.pricing == "fixed" else min(c.budget, c.daily_cap or c.budget)
         if BILL.spendable(db, a.id) < need: raise HTTPException(402, f"Add at least ₹{need / 100:g} to your ad wallet first")  # wallet + credit line
         from .campaign_budget import check_aside; check_aside(db, c, need)
-        goal_on(db, c.objective); never_gambling(c); SHOP.check_days(c.targeting or {}, c.start_at, c.end_at); c.status = "pending"
+        c.status = "pending"
     elif action == "pause":
         if c.status not in ("approved", "active"): raise HTTPException(409, f"Can't pause a {c.status} campaign")
         HOLD.pause(db, c, "business")
     elif action == "resume":
         if c.status != "paused": raise HTTPException(409, "Only paused campaigns resume")
+        if FREE.is_free(c): FREE.resume(db, a, c)
         never_gambling(c); HOLD.resume(db, c, staff=False); _AN.resumed(db, c)
     else:
         if c.status in ("completed", "cancelled"): raise HTTPException(409, f"Already {c.status}")
@@ -668,6 +690,7 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tu
         mine = for_ads(u)
         if not mine & {str(x).lower() for x in t["interests"]}: return False
     if c.pricing != "cpm" and aid is not None and _ent_stopped(db, aid): return False      # cpm asks the same in can_spend
+    if FREE.is_free(c) and not FREE.may_show(db, u, c, now): return False      # its owner's switch, its views a day, the states staff opened
     # a fixed price is taken whole at the start: it runs until its end date. No wallet + credit left, or monthly spend limit reached (R170: house campaigns have no wallet)
     if (c.pricing == "cpm" and c.spent >= c.budget) or (c.daily_cap and spent_on(db, c.id, day(now)) >= c.daily_cap) or (c.pricing == "cpm" and BILL.can_spend(db, c.advertiser_id, 1, now, c.id) < 1 and not AP.is_house(db, c)):
         return day_is_paid(db, c, now) and not _ent_stopped(db, c.advertiser_id)      # a flat day is bought whole: shown until midnight, also when it was the last of the money
@@ -766,7 +789,12 @@ def sponsorable(p, owner_id) -> bool:
     """The one rule for a sponsored post, when the campaign is made AND every time it is shown: the owner's own, public, live and not removed."""
     return bool(p and owner_id and p.author_id == owner_id and not p.hidden and p.audience == "public" and p.publish_at is None)
 
-def campaign_for_slot(db: Session, u: M.User, place: str, at: tuple[float, float] | None = None) -> dict | None:
+def _winner(db: Session, u: M.User, lane: str, cands: list, cfg: dict, now: int, what: dict | None = None) -> dict | None:
+    """The auction, or for a lane of free ads whoever was shown least. A lane may hold both (a gift among our own): the auction first."""
+    from . import ads_auction as AU
+    return AU.run(db, u, [c for c in cands if not FREE.is_free(c)], cfg, now, what) or FREE.pick(db, u, [c for c in cands if FREE.is_free(c)], cfg, now, what)
+
+def campaign_for_slot(db: Session, u: M.User, place: str, at: tuple[float, float] | None = None, free_only: bool = False, before_small: bool | None = None) -> dict | None:
     """Runs the ADS-1 auction among eligible campaigns and returns the winner with a sealed price token."""
     from . import ads_auction as AU
     if place not in AU.PLACEMENTS: return None  # never chats, calls, Vault, payments, security, support, sign-in
@@ -779,16 +807,19 @@ def campaign_for_slot(db: Session, u: M.User, place: str, at: tuple[float, float
         if not is_known_adult(u): return None  # Hush ads: known adults only
     seen_today = db.scalar(select(func.count()).select_from(A.AdEvent).where(A.AdEvent.user_id == u.id, A.AdEvent.day == day(now), A.AdEvent.kind == "impression")) or 0
     if seen_today >= pol["maxPerUserDay"]: return None
-    cands = []; live = list(running(db)); blocked = blocked_advertisers(db, u, live)
+    cands = []; live = [c for c in running(db) if FREE.is_free(c) or not free_only]; blocked = blocked_advertisers(db, u, live)
     from . import next_ads as NA
     for c in live:
         if start_if_due(db, c, now): db.commit()      # a fixed start locked rows: commit at once, so no advertiser lock is held across the loop (deadlock); otherwise nothing is locked and one commit after the loop does
         if c.status == "active" and eligible(db, u, c, place, now, at, blocked) and (not AP.on(db) or AP.serves(db, place, AP.is_house(db, c))) and not NA.keep(db, u, c, now): cands.append(c)   # next phase ads (next_ads.py, all OFF)   # R170 (b): pools per placement
     db.commit()
     from . import ads_delivery as AD
-    what: dict = {}; changed = []
-    while (w := AU.run(db, u, cands, cfg, now, what)) and not SEEN.same(db, w["campaign"]):      # its post changed after the review: again without it
-        x = w["campaign"]; SEEN.back(db, x); db.commit(); changed.append(x.id); cands = [c for c in cands if c.id != x.id]
+    what: dict = {}; changed = []; w = None
+    for lane, cands in ORDER.lanes(db, cands):      # ads_order: paid first and then free, or as staff put them
+        if before_small is not None and ORDER.small_first(db, lane) is before_small: continue      # asked twice: the lanes before our small own ads, then those after
+        while (w := _winner(db, u, lane, cands, cfg, now, what)) and not SEEN.same(db, w["campaign"]):      # its post changed after the review: again without it
+            x = w["campaign"]; SEEN.back(db, x); db.commit(); changed.append(x.id); cands = [c for c in cands if c.id != x.id]
+        if w: break
     for i in changed: what.pop(i, None)
     if what and AD.on(db): AD.record(what, now)      # a real slot only; the admin's preview passes nothing
     if not w: return None
@@ -805,9 +836,11 @@ def campaign_for_slot(db: Session, u: M.User, place: str, at: tuple[float, float
     cta = say("cta") if not cr or cr.cta not in ("Call now", "Message us", "Join group") else None      # apps without those buttons open the page: it never promises a call or a chat
     from .business_brands import sponsor_name   # A01: the campaign's brand names the ad
     from .trust import ad_seals
+    own = db.get(M.User, adv.owner_id) if adv else None; said = WORDS.shown(db, (cr.lead_form or {}).get("words") if cr else old, own, u)      # tagline, offer, brand, hashtags, alt, captions, in the reader's language
+    words = {**words, **{k: said.pop(k) for k in ("title", "body") if k in said}}; cta = said.pop("cta", None) or cta
     return {"ad": {"format": cr.format if cr else "sponsored_post", "creative": CRV.cr_json(db, cr, full=False) if cr else None,"campaignId": c.id, "label": "Sponsored", "sponsor": sponsor_name(db, adv, c.creative), "type": c.type, "post": post,
                    "title": words.get("title"), "body": words.get("body"), "cta": cta or "Learn more",
-                   "url": say("url"), "mediaUrl": (c.creative or {}).get("mediaUrl"),
+                   "url": say("url"), "mediaUrl": (c.creative or {}).get("mediaUrl"), **LINKS.of_ad(db, own, cr, say("url")), **said,
                    **({"seals": sl} if (sl := ad_seals(db, adv.owner_id, "hush" if place in CRV._HUSH else "glow") if adv else []) else {}),
                    "why": PPL.why(db, u, c.targeting or {}),
                    **({"effects": fx} if cr and (fx := __import__("app.effects_engine", fromlist=["x"]).for_ad(db, u, cr.id)) else {}),   # adEffects (OFF): the advertiser's entrance + highlight
@@ -1121,11 +1154,12 @@ def verify(aid: str, b: VerifyIn, a: M.User = Depends(FIN), db: Session = Depend
 MONEY_KEYS = {"budget", "dailyCap", "spent", "remaining", "cpmRate"}
 # Own path: GET /admin/campaigns belongs to notification campaigns (campaigns.py, mounted first), which used to shadow this list.
 @router.get("/admin/ad-campaigns")
-def list_campaigns(status: str | None = None, a: M.User = Depends(REVIEW), db: Session = Depends(get_db)):
+def list_campaigns(status: str | None = None, pricing: Literal["free", "paid"] | None = None, a: M.User = Depends(REVIEW), db: Session = Depends(get_db)):
     from .perms import user_perms
     money = a.role == "owner" or bool({"finance.read", "moderation.read"} & user_perms(db, a))      # somebody who only reviews ads sees what is advertised, not what is paid
     q = select(A.Campaign).order_by(A.Campaign.at.desc()).limit(500)
     if status: q = q.where(A.Campaign.status == status)
+    if pricing: q = q.where(A.Campaign.pricing == "free" if pricing == "free" else A.Campaign.pricing != "free")
     rows = db.scalars(q).all(); advs = {x.id: x for x in db.scalars(select(A.Advertiser).where(A.Advertiser.id.in_([c.advertiser_id for c in rows] or [""])))}
     return [{**{k: v for k, v in cmp_json(c, True).items() if money or k not in MONEY_KEYS}, "advertiser": advs[c.advertiser_id].business_name if c.advertiser_id in advs else ""} for c in rows]
 
@@ -1166,7 +1200,8 @@ def review(cid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Session = Dep
     else: c.status = {"approve": "approved", "reject": "rejected", "request_changes": "changes", "cancel": "cancelled"}[b.action]; HOLD.forget(db, c)
     if b.action == "resume": _AN.resumed(db, c)
     if b.action == "approve": SEEN.keep(db, c); SHOP.start_now(db, c)
-    if b.action == "approve":   # price locked at approval: the place rate for its states + platform fees (R82; same as the quote)
+    if b.action == "approve" and FREE.is_free(c): FREE.opened(db, c)
+    elif b.action == "approve":   # price locked at approval: the place rate for its states + platform fees (R82; same as the quote)
         from . import ad_pricing as _AP; _owner = db.get(M.User, adv_owner) if (adv_owner := getattr(db.get(A.Advertiser, c.advertiser_id), "owner_id", None)) else None; c.cpm_rate = _AP.price(policy(db), c.targeting, db, c.placements, _AP.account_types(db, _owner))["cpm"]
         from .enterprise_money import cpm as _agreed; _own = _agreed(db, c); c.cpm_rate = _own or c.cpm_rate; SHOP.keep_prices(db, c, bool(_own))      # a company's own agreed price (features.entSlabs OFF)
     c.review_note, c.reviewed_by = b.note, a.handle
@@ -1230,7 +1265,7 @@ def auction_preview(userId: str, place: str = "feed", a: M.User = Depends(MOD), 
     now = M.now_ms(); pol = policy(db); cfg = auction_cfg(db, pol); db.info["gender_untold"] = True      # an ad for women or men is listed for everybody: staff never learn what a person answered
     cands = []; is_open = place in open_places(pol)      # a place staff closed shows nothing (campaign_for_slot)
     for c in running(db) if is_open else ():
-        if would_run(db, c, now) and eligible(db, u, c, place, now) and SEEN.same(db, c) and (not AP.on(db) or AP.serves(db, place, AP.is_house(db, c))): cands.append(c)
+        if not FREE.is_free(c) and would_run(db, c, now) and eligible(db, u, c, place, now) and SEEN.same(db, c) and (not AP.on(db) or AP.serves(db, place, AP.is_house(db, c))): cands.append(c)
     w = AU.run(db, u, cands, cfg, now)
     rows = []
     for c in cands:

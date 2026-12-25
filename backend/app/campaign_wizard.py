@@ -108,11 +108,11 @@ class CopyIn(BaseModel): campaignId: str = Field(max_length=40)
 
 @router.post("/business/creatives/{crid}/copy")
 def copy(crid: str, b: CopyIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    from .routes_ad_creatives import AdCreative, CreativeIn, _apply, _own, _own_creative, cr_json
+    from .routes_ad_creatives import AdCreative, _apply, _own, _own_creative, as_input, cr_json
     _, _, src = _own_creative(db, u, crid); a, c = _own(db, u, b.campaignId)
     if c.status in ("completed", "cancelled"): raise HTTPException(409, f"Campaign is {c.status}")
     new = AdCreative(campaign_id=c.id, advertiser_id=a.id, format=src.format)
-    _apply(db, a, c, new, CreativeIn(format=src.format, title=src.title, body=src.body, cta=src.cta, url=src.url, media=src.media or [], leadForm=src.lead_form or None))
+    _apply(db, a, c, new, as_input(src))      # all of it: a text ad keeps its look, an event its date
     db.add(new); audit(db, u.handle, "creative.copy", f"{src.id} -> {new.id} in {c.id}"); db.commit(); return cr_json(db, new)
 
 # ---------------- versions ----------------

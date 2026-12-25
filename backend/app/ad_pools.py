@@ -209,7 +209,8 @@ def controltower(a: M.User = Depends(CT), db: Session = Depends(get_db)):
             x["campaigns"] += n; x["byStatus"][st] = n; x["impressions"] += int(imp); x["clicks"] += int(clk)
             if pool != "house": x["spent"] += int(spent)      # house delivery is never money
     tally("house", C.id.in_(list(house)) if house else C.id.is_(None))
-    tally("external", C.id.not_in(list(house)) if house else C.id.is_not(None))
+    ext = C.id.not_in(list(house)) if house else C.id.is_not(None)
+    tally("external", ext & (C.pricing != "free")); tally("free", ext & (C.pricing == "free"))      # free ads (ads_free) are counted apart: they never bring money
     products = {}
     for cid, v in marks.items():
         p = products.setdefault(v.get("productId") or "?", {"houseCampaigns": 0}); p["houseCampaigns"] += 1
@@ -224,7 +225,7 @@ def controltower(a: M.User = Depends(CT), db: Session = Depends(get_db)):
     return {
         "switches": {"adPools": on(db), "adZones": ZR.on(db), "globalStop": stopped(db)},
         "ProductRegistry": {"where": "tab vibeloop4: /admin/app-family", "products": products},
-        "HouseCampaigns": by.get("house", {"campaigns": 0}), "ExternalCampaigns": by.get("external", {"campaigns": 0}),
+        "HouseCampaigns": by.get("house", {"campaigns": 0}), "ExternalCampaigns": by.get("external", {"campaigns": 0}), "FreeCampaigns": {k: v for k, v in by.get("free", {"campaigns": 0}).items() if k != "spent"},
         "ZoneControl": {"zones": [{"id": i, "name": z.get("name"), "on": bool(z.get("on"))} for i, z in sorted(ZR.zones(db).items())]},
         "InventoryControl": {p: place_pool(db, p) for p in PLACEMENTS if not p.startswith("hush_")},
         "InstallTrack": {"where": "tab vibeloop4: installtrack.report"},

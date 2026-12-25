@@ -33,7 +33,7 @@ def _on(db: Session) -> bool:
 
 def _target(c, cr) -> str:
     """What the code opens, in words for the advertiser; the destination itself is always the creative's own url."""
-    if cr.format == "lead_form" or cr.lead_form: return "lead form"
+    if cr.format == "lead_form": return "lead form"
     if cr.format == "group_invite": return "group"
     if (c.objective or "") == "app_installs": return "app"
     return "website"

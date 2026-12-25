@@ -91,6 +91,7 @@ def usual_cpm(db: Session, c: A.Campaign, adv: A.Advertiser) -> int:
 def apply_change(db: Session, c: A.Campaign, adv: A.Advertiser, budget: int, actor: M.User, reason: str) -> None:
     """Checks and writes one budget change. Called with the campaign row locked. Raises HTTPException on any refusal."""
     from . import campaign_wizard as WZ
+    if c.pricing == "free": raise HTTPException(409, "A free ad has no budget")
     if c.status not in STATES: raise HTTPException(409, f"A {c.status} campaign's budget can't be changed")
     if budget < (c.spent or 0): raise HTTPException(409, "The budget can't be lower than what is already spent")
     old = c.budget
