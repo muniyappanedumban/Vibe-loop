@@ -13,7 +13,7 @@ test('a spoken name finds friends, the exact one first', () => { const l = [{ na
 test('only a line that calls RAJI is a plan', () => { assert.ok(planLine('@RAJI plan Ooty on Saturday, 4 people')); assert.ok(!planLine('we should plan Ooty')); assert.ok(!planLine('@RAJI plan')); });
 test('the book shows words as words', () => { const h = bookHtml('Paati <b>', [{ q: 'Q & A', text: '<script>x</script>', day: '1 Jan 2027' }]); assert.ok(!h.includes('<script>')); assert.ok(h.includes('&lt;script&gt;')); });
 test('every page of the new features is behind its own switch', () => {
-  const app = read('../App.tsx'); const pages = ['Town', 'Family', 'Post', 'GroupPlan', 'VoiceMode'].flatMap(f => [...read(`../src/ideas/${f}.tsx`).matchAll(/^export function (\w+)\(/gm)].map(m => m[1])); assert.equal(pages.length, 17);
+  const app = read('../App.tsx'); const pages = ['Town', 'Family', 'Post', 'GroupPlan', 'VoiceMode'].flatMap(f => [...read(`../src/ideas/${f}.tsx`).matchAll(/^export (?:function (\w+)\(|const (\w+) = withVault)/gm)].map(m => m[1] ?? m[2])); assert.equal(pages.length, 17);
   for (const p of pages) assert.match(app, new RegExp(`\\b${p}: needs\\('\\w+', ${p}\\)`), p);
 });
 test('RAJI is never called AI and no page asks the phone where it is', () => { for (const f of readdirSync(new URL('../src/ideas', import.meta.url))) { const s = read(`../src/ideas/${f}`); assert.doesNotMatch(s, /RAJI AI|expo-location|getCurrentPosition/, f); } });
