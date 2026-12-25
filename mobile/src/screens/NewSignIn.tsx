@@ -4,7 +4,7 @@ import { vfs, vsp } from '../theme/tokens';
 import { SignInPromo } from '../components/SignInPromo';
 import React, { useState } from 'react';
 import { liveSheet } from '../theme/liveSheet';
-import { View, Text, StyleSheet, Pressable, TextInput } from 'react-native';
+import { Platform, View, Text, StyleSheet, Pressable, TextInput } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, R, S, T } from '../theme/tokens';
 import { authLook, authPanel } from '../theme/authLook';
@@ -66,10 +66,10 @@ export default function NewSignIn({ navigation }: { navigation: any }) {
         <Text style={st.sub}>{step === 'id' ? $t('app.screens.NewSignIn.sub', 'We send a 6-digit code. No password needed.') : `${$t('app.screens.NewSignIn.sent_to', 'Sent to')} ${ident}`}</Text></View>
       <View style={authPanel(design(), isDark(), C.surface)}>{step === 'id' ? (<>
         <Text style={st.label}>{$t('app.screens.NewSignIn.id_label', 'Phone number or email')}</Text>
-        <TextInput value={ident} onChangeText={setIdent} placeholder="98765 43210 or you@example.com" placeholderTextColor={C.inkSoft} autoCapitalize="none" keyboardType="default" style={st.input} accessibilityLabel={$t('app.screens.NewSignIn.id_label', 'Phone number or email')} />
+        <TextInput value={ident} onChangeText={setIdent} placeholder="98765 43210 or you@example.com" placeholderTextColor={C.inkSoft} autoCapitalize="none" autoCorrect={false} autoComplete="username" returnKeyType="send" onSubmitEditing={send} keyboardType="default" style={st.input} accessibilityLabel={$t('app.screens.NewSignIn.id_label', 'Phone number or email')} />
         <Btn title={busy ? $t('app.screens.NewSignIn.sending', 'Sending…') : again ?? $t('app.screens.NewSignIn.send', 'Send code')} onPress={send} disabled={busy || wait > 0} />
       </>) : (<>
-        <TextInput value={code} onChangeText={v => { const d = v.replace(/\D/g, '').slice(0, 6); setCode(d); if (d.length === 6) verify(d); }} keyboardType="number-pad" maxLength={6} style={st.code} accessibilityLabel={$t('app.screens.NewSignIn.code_label', '6-digit code')} />
+        <TextInput value={code} onChangeText={v => { const d = v.replace(/\D/g, '').slice(0, 6); setCode(d); if (d.length === 6) verify(d); }} keyboardType="number-pad" maxLength={6} autoFocus autoComplete={Platform.OS === 'android' ? 'sms-otp' : 'one-time-code'} textContentType="oneTimeCode" style={st.code} accessibilityLabel={$t('app.screens.NewSignIn.code_label', '6-digit code')} />
         <Btn title={busy ? $t('app.screens.NewSignIn.checking', 'Checking…') : $t('app.screens.NewSignIn.verify', 'Verify')} onPress={() => verify()} disabled={busy || code.length !== 6} />
         <Pressable onPress={send} disabled={busy || wait > 0} accessibilityRole="button" accessibilityState={{ disabled: busy || wait > 0 }} style={st.link}><Text style={[st.linkT, wait > 0 && { color: C.inkSoft }]}>{again ?? $t('app.screens.NewSignIn.again', 'Send a new code')}</Text></Pressable>
         <Pressable onPress={() => { setStep('id'); setCode(''); setWait(0); }} accessibilityRole="button" style={st.link}><Text style={st.linkT}>{$t('app.screens.NewSignIn.other', 'Use a different number or email')}</Text></Pressable>

@@ -151,7 +151,7 @@ def export_ics(u: M.User = Depends(current_user), db: Session = Depends(get_db))
         if e.get("yearly"): lines.append("RRULE:FREQ=YEARLY")
         lines.append("END:VEVENT")
     lines.append("END:VCALENDAR")
-    return Response("\r\n".join(lines) + "\r\n", media_type="text/calendar", headers={"Content-Disposition": 'attachment; filename="vibeloop.ics"'})
+    return Response("\r\n".join(lines) + "\r\n", media_type="text/calendar", headers={"Content-Disposition": 'attachment; filename="loopvib.ics"'})
 
 # ---------------- Tasks (M036)
 def _task_view(t): return t

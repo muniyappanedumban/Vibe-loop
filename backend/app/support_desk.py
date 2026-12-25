@@ -410,7 +410,7 @@ def reports_csv(days: int = Query(30, ge=1, le=365), a: M.User = Depends(SUP), d
             *(["Staff member", g["agent"], g["tickets"], g["resolved"], hours(g["avgFirstResponseMs"]), hours(g["avgResolutionMs"]), g["avgRating"]] for g in r["agents"])]
     if r["onlyNewest"]: rows.append([f"Only the newest {r['onlyNewest']} tickets are counted", "", None, None, None, None, None])
     audit(db, a.handle, "support.report_export", f"{days} days, {len(rows)} rows"); db.commit()
-    return _csv(rows, ["part", "name", "tickets", "resolved", "first_reply_hours", "resolution_hours", "rating_of_5"], f"vibeloop-support-{days}-days.csv")
+    return _csv(rows, ["part", "name", "tickets", "resolved", "first_reply_hours", "resolution_hours", "rating_of_5"], f"loopvib-support-{days}-days.csv")
 
 
 
