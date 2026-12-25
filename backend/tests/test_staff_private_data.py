@@ -206,6 +206,10 @@ NOT_OPENED = {          # routes no id opens in this test: the canary says nothi
     "/admin/approvals/requests/{rid}/steps",      # approvalFlows (OFF = 404 here): the approval steps of one request, staff names and times only; opened with a real request in test_approval_flows
     "/admin/risk/flags/{fid}/case",      # riskCases (OFF = 404 here): who took a fraud flag and staff notes, no message text; opened with a real flag in test_risk_cases
     "/admin/lawful/{rid}",      # R192 lawful-request desk: see test_lawful_requests
+    "/admin/exports/{jid}/file",      # one export file, kept an hour under a random token: only the member of staff who asked for it gets it, anyone else 404. Opened with a real export in test_ux_admin5
+    "/admin/work-meta/{queue}",      # six fixed queue names, not ids: priority, who has it and the due time of a piece of work, no person's words. Opened with real names in test_ux_admin5
+    "/admin/features/center/{key}/who",      # switch names, not ids: who has a switch, as counts and (for staff who may read people) names, no message text. Opened with a real switch in test_ux_admin5
+    "/admin/announcements/{aid}/acks/people",      # only an announcement that asks people to agree has a list (the sweep makes none): names and times, no chat text. Opened with a real one in test_ux_admin5
     "/admin/reports/{rid}/proof"}      # sealed-sender franking: opens only for a report of a franked message (the sweep has none); test_franking proves it returns the reported text and sender to moderation staff only (403 for others)      # R192 lawful-request desk: a logged request opens only with a real {rid} planted by two security admins; test_lawful_requests proves its fixed releasable fields and audit
 # /admin/access/people/{uid}/groups (R132, access.groups_of): the names of the access groups staff put a person in, from KV access_groups; no message text
 PARTS = 23      # 45 addresses after the develop merge (2 Dec), about 30-55 s each with the larger id list: two per part, under the 300 s mark below
