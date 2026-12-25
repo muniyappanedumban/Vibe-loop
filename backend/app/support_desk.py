@@ -8,7 +8,7 @@ A support ticket is a Speak Up ticket with a support category. What Speak Up lac
 User
   POST /support/tickets {module, category, subject, details, attachments}   own uploads only (images, documents, voice)
   GET  /support/tickets/{id}            the ticket + the public conversation (never internal notes)
-  POST /support/tickets/{id}/reply      · /reopen (≤ 7 days after it was resolved or closed) · /escalate (open > 48 h, once)
+  POST /support/tickets/{id}/reply (one that was resolved comes back by it) · /reopen (≤ 7 days after it was resolved or closed) · /escalate (open > 48 h, once)
   rating: Speak Up's POST /speakup/{id}/rate (#339) — read here for reports, not duplicated
 Staff (support perm, audited)
   GET/PUT /admin/support/departments · GET/PUT /admin/support/routing (first matching rule wins: category / module / keyword)
@@ -123,8 +123,18 @@ def view(db: Session, t: M.Ticket, staff: bool = False) -> dict:
 def _log(t: M.Ticket, entry: dict):
     t.history = [*(t.history or []), {"at": M.now_ms(), **entry}]; t.updated_at = M.now_ms()
 
+SAID = {"waiting": "Support needs something from you", "actioned": "Your request is solved", "closed": "Your request is closed"}      # our own words for a status ("reviewing") say nothing to people
+
 def _notify(db: Session, t: M.Ticket, body: str):
-    db.add(M.Notice(user_id=t.reporter_id, kind="system", title=f"Support {t.code}: {t.status}", body=body[:300], route="SpeakUp", params={"id": t.id}))
+    """A tap opens the ticket itself, where the person can answer."""
+    db.add(M.Notice(user_id=t.reporter_id, kind="system", title=f"{SAID.get(t.status, 'Support answered you')} ({t.code})", body=body[:300], route="SupportTicket", params={"id": t.id}))
+
+def tell_helper(db: Session, t: M.Ticket, title: str, but: str | None = None) -> None:
+    """The staff member who has this ticket hears about it. but: who did it themselves."""
+    from .grievance_desk import assignee
+    if not (h := assignee(t)) or h == but: return
+    if (u := db.scalar(select(M.User).where(M.User.handle == h))) and not u.suspended:
+        db.add(M.Notice(user_id=u.id, kind="system", title=f"{title} ({t.code})", body=f"{(meta(db, t.id).get('subject') or 'A report')[:120]}. Open the admin console.", route="Notifications"))
 
 def _attachments(db: Session, u: M.User, urls: list[str]) -> list[str]:
     from .routes_speakup import own_attachments
@@ -187,21 +197,29 @@ class ReplyIn(BaseModel): text: str = Field(min_length=1, max_length=2000); atta
 def reply(tid: str, b: ReplyIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     t = _own(db, u, tid)
     if t.status == "closed" or meta(db, t.id).get("mergedInto"): raise HTTPException(409, "This ticket is closed — reopen it or open a new one")
-    _log(t, {"from": "user", "msg": b.text.strip(), "attachments": _attachments(db, u, b.attachments)})
-    if t.status == "waiting": t.status = "reviewing"
+    again = t.status == "actioned"      # "Resolved. If it isn't, reply": the answer brings the ticket back, or nobody would ever read it
+    if again: _in_time(db, t)
+    files = _attachments(db, u, b.attachments); last = next((h for h in reversed(t.history or []) if h.get("msg") and not h.get("internal")), {})
+    _log(t, {"from": "user", "msg": b.text.strip(), "attachments": files})
+    if again: t.status = "reopened"; _log(t, {"from": "user", "status": "reopened", "public": "You answered, so this ticket is open again."}); audit(db, u.handle, "support.reopen", f"{t.code} by an answer")
+    elif t.status == "waiting": t.status = "reviewing"
+    if again or last.get("from") != "user": tell_helper(db, t, "A person answered on your ticket")      # once until staff write again, not for every line
     db.commit(); return view(db, t)
 
 def _done_at(t: M.Ticket) -> int | None:
     return next((h["at"] for h in reversed(t.history or []) if h.get("status") in ("actioned", "closed")), None)
 
+def _in_time(db: Session, t: M.Ticket) -> None:
+    from .user_app import setting as _st
+    days = int(_st(db, "limits.supportReopenDays") or REOPEN_DAYS)   # R96: admin value
+    if (M.now_ms() - (_done_at(t) or 0)) > days * DAY: raise HTTPException(409, f"Tickets can be reopened within {days} days — open a new one")
+
 @router.post("/support/tickets/{tid}/reopen")
 def reopen(tid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     t = _own(db, u, tid)
     if t.status not in ("actioned", "closed") or meta(db, t.id).get("mergedInto"): raise HTTPException(409, "Only resolved or closed tickets can be reopened")
-    from .user_app import setting as _st
-    days = int(_st(db, "limits.supportReopenDays") or REOPEN_DAYS)   # R96: admin value
-    if (M.now_ms() - (_done_at(t) or 0)) > days * DAY: raise HTTPException(409, f"Tickets can be reopened within {days} days — open a new one")
-    t.status = "reopened"; _log(t, {"from": "user", "status": "reopened", "public": "You reopened this ticket."})
+    _in_time(db, t)
+    t.status = "reopened"; _log(t, {"from": "user", "status": "reopened", "public": "You reopened this ticket."}); tell_helper(db, t, "A person opened your ticket again")
     audit(db, u.handle, "support.reopen", t.code); db.commit(); return view(db, t)
 
 @router.post("/support/tickets/{tid}/escalate")
