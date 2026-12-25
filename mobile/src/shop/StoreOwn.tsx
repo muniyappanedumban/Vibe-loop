@@ -1,4 +1,5 @@
 // A store's one list, and Grow my store (server own_raji.py; ownStore and ownGrow, OFF). Orders of LoopVib open their own page; orders of another app are answered through that app, which alone decides who has them.
+import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { Share, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -36,7 +37,7 @@ export function ShopStoreGrow({ route }: any) {
   if (!on) return <Off title={title} />;
   return <Frame id={id} page="ShopStoreGrow" store={store} title={title} sub={store?.name}><Wait v={v} err={l.err} load={l.load} />{v ? <>
     <View style={[wrap, { marginBottom: S.md }]}><Num big={String(v.seen)} small={$t(K + 'gr_seen', 'looks at your videos in 30 days')} /><Num big={String(v.videos)} small={$t(K + 'gr_videos', 'videos')} /></View>
-    <Card><Text style={T.h3}>RAJI</Text><Text style={[T.body, { marginTop: 4 }]}>{v.postAt ? $t(K + 'gr_best', 'Most people look at {h}:00. Post your next video at {t}.').replace('{h}', String(v.best)).replace('{t}', v.postAt) : $t(K + 'gr_few', 'With {n} looks or more I can tell you the best hour.').replace('{n}', String(v.least))}</Text>
+    <Card><Text style={T.h3}>{$t("app.shop.StoreOwn.raji", "RAJI")}</Text><Text style={[T.body, { marginTop: 4 }]}>{v.postAt ? $t(K + 'gr_best', 'Most people look at {h}:00. Post your next video at {t}.').replace('{h}', String(v.best)).replace('{t}', v.postAt) : $t(K + 'gr_few', 'With {n} looks or more I can tell you the best hour.').replace('{n}', String(v.least))}</Text>
       {story && hasPage(nav, 'StoryMaker') ? <View style={{ alignItems: 'flex-start', marginTop: S.md }}><Btn small icon="film" title={$t(K + 'gr_make', 'Make a video')} onPress={() => goTo(nav, 'StoryMaker')} /></View> : null}</Card>
     <Section title={$t(K + 'gr_tools', 'Quick tools')}><Card>{pics && hasPage(nav, 'AdPictures') ? <Row icon="image" title={$t(K + 'gr_pic', 'A clean picture of a dish')} sub={$t(K + 'gr_pic_sub', 'From your own photo')} onPress={() => goTo(nav, 'AdPictures')} /> : null}
       {offers ? <Row icon="gift" title={$t(K + 'gr_offer', 'An offer for quiet hours')} sub={$t(K + 'gr_offer_sub', 'You choose the amount')} onPress={() => goTo(nav, 'ShopStoreOffers', { id })} /> : null}
