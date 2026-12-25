@@ -1,5 +1,6 @@
 // L988 Creator Calendar (features.creatorCalendar, OFF): the person's own scheduled Drops (GET /posts/scheduled, routes_schedule)
 // shown as a month in India time. Pure: no fetching here, nothing new on the server.
+import { date } from './locale';
 const IST_MS = (5 * 60 + 30) * 60_000;
 export type Day = { key: string; day: number; inMonth: boolean; count: number };
 
@@ -19,7 +20,7 @@ export function monthGrid(anchorMs: number, publishTimes: number[]): { title: st
     days.push({ key, day: d.getUTCDate(), inMonth: d.getUTCMonth() === m, count: counts.get(key) ?? 0 });
   }
   const weeks: Day[][] = []; for (let i = 0; i < days.length; i += 7) weeks.push(days.slice(i, i + 7));
-  return { title: new Date(first).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' }), weeks };
+  return { title: date(new Date(first), { month: 'long', year: 'numeric', timeZone: 'UTC' }), weeks };
 }
 
 /** The anchor of the month before or after (India time), for the arrows. */

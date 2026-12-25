@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { create } from 'zustand';
 import { t as $t, useConfig } from './config';
 import { call, online, useSession } from './api';
+import { date } from './locale';
 
 export type Side = 'glow' | 'hush';
 export type TravelSwitch = { key: string; title: string; on: boolean };
@@ -57,7 +58,7 @@ export const routeLink = (items: { place?: { lat: number; lng: number } | null }
 export const tripCost = (days: { items: { cost?: number | null }[] }[]) => days.reduce((n, d) => n + d.items.reduce((m, i) => m + (i.cost ?? 0), 0), 0);
 /** Day n (from 0) of a trip that starts on this date: "Sat 30 Jan". */
 export const tripDay = (starts: string | null | undefined, n: number) => { const d = starts ? new Date(`${starts}T00:00:00Z`) : null; if (!d || Number.isNaN(+d)) return '';
-  d.setUTCDate(d.getUTCDate() + n); return d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).replace(',', ''); };
+  d.setUTCDate(d.getUTCDate() + n); return date(d, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).replace(',', ''); };
 /** Is a place open? Only for hours we can read for sure ("24/7", "Mo-Sa 09:00-18:00, 19:00-22:00; Su off"); anything else answers null and nothing is shown. at: India time. */
 const DAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 export const isOpen = (hours: string, at: Date): boolean | null => {

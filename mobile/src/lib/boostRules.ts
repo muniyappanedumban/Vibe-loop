@@ -2,6 +2,7 @@
 // - one uninterrupted second on screen, with the app open, nothing over it and the same page in front (vibeloop5: leaving stops the second, coming back starts a new one);
 // - a token counts only in the list that brought it: the same post seen in another list, a profile or a shared link is an ordinary view;
 // - told once per token; never for another account. Pure, see boostSeen.ts.
+import { num } from './locale';
 export type Boosted = { id: string; boostToken?: string; boostSeen?: string };
 export type SeenEvent = { eventId: string; boostId: string; kind: string; at: number };
 export const SEEN_MS = 1000, BATCH = 20, TOO_OLD = 6 * 3_600_000, RETRY_MS = 10_000, SOON_MS = 2000, LATE_MS = 500;
@@ -56,7 +57,7 @@ export function makeBoostSeen(d: Deps) {
 /** A boost's count of people. null: the server hides it because fewer than 50 people were reached; a missing one is still 0. */
 export const boostCount = (n: number | null | undefined): string => (n === null ? 'fewer than 50' : String(n ?? 0));
 /** Views and clicks are hidden with it, but 40 people can make 120 views: no number is claimed. Also for an advertiser's campaign. */
-export const boostViews = (n: number | null | undefined): string => (n === null ? 'Hidden' : (n ?? 0).toLocaleString('en-IN'));
+export const boostViews = (n: number | null | undefined): string => (n === null ? 'Hidden' : num(n ?? 0, 3));
 /** An advertiser's campaign. Hidden numbers come as null (vibeloop2's ad_numbers.py), also for one that hasn't begun: nobody can have seen that yet, so it says 0.
  *  What was spent can't tell: a campaign paid by click has views before it has cost anything. */
 export function campaignCounts(c: { impressions?: number | null; clicks?: number | null; reach?: number | null; startAt?: number; spent?: number }, now = Date.now()) {

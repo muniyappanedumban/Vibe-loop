@@ -2,6 +2,7 @@
  *  Time is only what passes while the app runs, on a clock the phone's settings can't move; what is left of a wait, and how far the next forgetting is,
  *  are stored and go on from there after a restart. The date and time of the phone are never looked at, so moving them does nothing.
  *  A correct PIN, real or decoy, changes nothing: otherwise the decoy could be used to clear the count, or the count would tell which PIN it was. */
+import { plural } from './plural';
 export type Tries = { n: number; wait: number; run: number };
 export const FREE = 5; export const HOUR = 3600_000; const MAX_N = 1000;
 export const WAITS = [30_000, 60_000, 2 * 60_000, 5 * 60_000, 15 * 60_000, HOUR];
@@ -13,4 +14,4 @@ export const readTries = (v: unknown): Tries => { if (v === null || v === undefi
 export const pass = (t: Tries, ms: number): Tries => { const d = Number.isFinite(ms) && ms > 0 ? ms : 0; const run = t.run + d; const n = Math.max(0, t.n - Math.floor(run / HOUR)); return { n, wait: Math.max(0, t.wait - d), run: n ? run % HOUR : 0 }; };
 /** Counted before the PIN is checked, so closing the app during the check saves nothing. */
 export const count = (t: Tries): Tries => { const n = Math.min(MAX_N, t.n + 1); return { n, wait: n >= FREE ? WAITS[Math.min(n - FREE, WAITS.length - 1)] : 0, run: t.run }; };
-export const say = (ms: number): string => { const s = Math.ceil(ms / 1000); return s < 60 ? `${s} second${s === 1 ? '' : 's'}` : `${Math.ceil(s / 60)} minute${s <= 60 ? '' : 's'}`; };
+export const say = (ms: number): string => { const s = Math.ceil(ms / 1000); return s < 60 ? `${s} ${plural(s, 'second', 'seconds')}` : `${Math.ceil(s / 60)} ${plural(Math.ceil(s / 60), 'minute', 'minutes')}`; };

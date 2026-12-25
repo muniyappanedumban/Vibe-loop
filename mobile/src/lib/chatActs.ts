@@ -1,5 +1,6 @@
 // Act on a message, and lists with a person and a day (owner's 37 parts, 24 and 25; switches chatActs and listPerson, OFF).
 // The words of a chat are read here, on this phone, and nowhere else. Only clear things are found: what could be a number like any other is left alone.
+import { num } from './locale';
 export type Act = { kind: 'flight' | 'date' | 'phone' | 'address' | 'amount'; text: string; at?: number; number?: string; amount?: number };
 const MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'], WEEK = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 const M = '(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*', W = '(sun|mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?)(?:day)?';
@@ -23,7 +24,7 @@ export function actsIn(text: string | null | undefined, now: number): Act[] {
   const w = whenIn(t, now); if (w && w.at > now) out.push({ kind: 'date', text: w.text, at: w.at });
   const p = t.match(PHONE); if (p) out.push({ kind: 'phone', text: p[0].trim(), number: '+91' + p[1].replace(/\D/g, '') });
   const line = t.split(/\n{2,}/).map(x => x.replace(/\n/g, ', ').trim()).find(x => PIN.test(x.replace(PHONE, '')) && (PLACE.test(x) || (x.match(/,/g) ?? []).length >= 2)); if (line) out.push({ kind: 'address', text: line.slice(0, 200) });
-  const a = t.match(AMOUNT), n = a ? Number((a[1] ?? a[2]).replace(/,/g, '')) : 0; if (a && n > 0 && n < 1e8) out.push({ kind: 'amount', text: `₹${n.toLocaleString('en-IN')}`, amount: n });
+  const a = t.match(AMOUNT), n = a ? Number((a[1] ?? a[2]).replace(/,/g, '')) : 0; if (a && n > 0 && n < 1e8) out.push({ kind: 'amount', text: `₹${num(n, 3)}`, amount: n });
   return out;
 }
 

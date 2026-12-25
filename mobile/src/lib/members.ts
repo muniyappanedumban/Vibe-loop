@@ -1,3 +1,5 @@
+import { date } from './locale';
+import { count, plural } from './plural';
 /** Memberships of a creator, in words and checks. No imports (test/members.test.ts). Amounts are paise. Nothing renews by itself. */
 export type Tier = { id: string; creatorId: string; name: string; price: number; perks: string[]; active: boolean; members?: number; joined?: boolean; /** longer times the creator offers now (memberTerms) */ terms?: { days: number; price: number }[] };
 export type Mine = { id: string; creatorId: string; tier: Tier | null; status: string; renewsAt: number };
@@ -16,12 +18,12 @@ export function ready(d: Draft): { ok: true; body: { name: string; price: number
   if (perks.some(x => x.length > PERK)) return { ok: false, say: `A perk can have ${PERK} letters` };
   return { ok: true, body: { name, price, perks } };
 }
-export const day = (ms: unknown): string => (typeof ms === 'number' && ms > 0 && !Number.isNaN(new Date(ms).getTime()) ? new Date(ms).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' }) : 'an unknown date');
+export const day = (ms: unknown): string => (typeof ms === 'number' && ms > 0 && !Number.isNaN(new Date(ms).getTime()) ? date(new Date(ms), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' }) : 'an unknown date');
 export const says = (m: Pick<Mine, 'status' | 'renewsAt'>, now: number): string => (m.status === 'active' && m.renewsAt > now ? `Paid until ${day(m.renewsAt)}. It isn’t renewed by itself.` : m.status === 'cancelled' && m.renewsAt > now ? `Cancelled. You keep it until ${day(m.renewsAt)}.` : `Ended on ${day(m.renewsAt)}.`);
 export const canCancel = (m: Mine, now: number): boolean => m.status === 'active' && m.renewsAt > now;
 /** What changing a price does, said before it is saved. */
 export const priceWords = (from: number, to: number): string | null => (from === to ? null : `New members pay ${rupees(to)}. Members you have now keep what they paid for until it ends, then ${rupees(to)} applies if they renew.`);
-export const offWords = (n: number): string => `Nobody new can join it.${n > 0 ? ` Your ${n} member${n === 1 ? '' : 's'} keep${n === 1 ? 's' : ''} what was paid for until it ends.` : ''}`;
+export const offWords = (n: number): string => `Nobody new can join it.${n > 0 ? ` Your ${count(n, 'member', 'members')} ${plural(n, 'keeps', 'keep')} what was paid for until it ends.` : ''}`;
 /** May this person make tiers now? Why not, in the server's order. */
 export const mayMake = (st: { status?: string; features?: Record<string, boolean>; open?: Record<string, boolean> } | null, on: boolean): string | null => (!on || st?.open?.memberships === false ? 'Memberships are switched off.' : !st ? 'Your Earn status couldn’t be read. Try again.' : st.status === 'pending' ? 'Your application for Earn is being looked at.' : st.status !== 'approved' ? 'Apply for Earn first, then you can offer memberships.' : !st.features?.memberships ? 'Memberships aren’t part of what was approved for you.' : null);
 

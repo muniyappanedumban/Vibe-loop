@@ -1,4 +1,5 @@
 // Words and rules of OneTap orders. Nothing here guesses: an unknown result is called unknown, and no connection is said plainly.
+import { count } from './plural';
 export type OneTapOrder = { id: string; app: string; state: string; total: number | null; currency: string; ref: string | null; at: number; updatedAt: number; text?: string | null; /** the person's own link to follow it */ url?: string | null };
 // R111: no company name in the app; a partner app's display name comes from the server (OurApps / GET /apps/family name), never hard-coded.
 // Partner ids are 'food' and 'ride' (vibeloop8 0cbb0a25f); the name is the admin's onetap.partners.<id>.name from GET /onetap/status.
@@ -13,7 +14,7 @@ export const isOver = (s: string) => s === 'done' || s === 'cancelled' || s === 
 export const mayAsk = (o: OneTapOrder, connected: boolean) => connected && !isOver(o.state);
 export const mayForget = (o: OneTapOrder) => isOver(o.state);
 export function orderLine(n: number, unknown: number): string {
-  const a = n === 0 ? 'No orders or rides yet' : n === 1 ? '1 order or ride' : `${n} orders and rides`;
+  const a = n === 0 ? 'No orders or rides yet' : count(n, 'order or ride', 'orders and rides');
   return unknown ? `${a}. ${unknown} with a result that isn't known yet` : a;
 }
 /** Money only in the currency the other app named; no amount, no text. Minor units of INR; another currency is shown with its code. */

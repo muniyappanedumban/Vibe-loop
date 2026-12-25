@@ -1,4 +1,5 @@
 // The rest of the Ads Manager's campaign page in the app (features.adsSamePages, OFF): the same words and rules as the website's portalModel, deliveryModel and versionDiff. Pure (test/adMore.test.ts).
+import { num } from './locale';
 export type AdCamp = { id: string; name: string; type: string; objective: string; postId?: string | null; creative?: Record<string, unknown> | null; pricing: string; budget: number; dailyCap?: number | null; startAt: number; endAt: number;
   targeting?: Record<string, unknown> | null; placements?: string[]; status: string; spent?: number; invalid?: { byReason?: Record<string, number> } | null };
 export type Earned = { cost: number; sales: number | null; value: number | null; perRupee: number | null; state: 'none' | 'few' | 'known'; note: string };
@@ -6,7 +7,7 @@ export type Delivery = { totals: Record<string, number> | null; auctions: number
 export type Seen = { reach: number | string; byAge: Record<string, number | string>; note: string };
 export type Appeal = { id: string; kind: string; target: string; status: string; note?: string | null; at: number };
 export type Step = { action: string; note: string; by: string; at: number; snapshot: Record<string, unknown> | null };
-const DAY = 86_400_000, HOUR = 3_600_000, n = (x: number) => x.toLocaleString('en-IN');
+const DAY = 86_400_000, HOUR = 3_600_000, n = (x: number) => num(x, 3);
 
 export const canEdit = (c: AdCamp) => ['draft', 'changes', 'rejected'].includes(c.status) && c.pricing !== 'fixed';
 export const canCopy = (c: AdCamp) => c.pricing !== 'fixed';      // a ready-made package has its own price and days: choose it again

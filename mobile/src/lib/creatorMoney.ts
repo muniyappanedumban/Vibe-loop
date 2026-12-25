@@ -1,6 +1,7 @@
 /** A creator's costs, shop links, sessions and shared sales: what the server would refuse is said first. Amounts are paise (test/creatorMoney.test.ts). */
 import { paiseOf, rupees } from './earnTools';
 import { parseWhen } from './whenField';
+import { date, dateTime } from './locale';
 export type Said<T> = { ok: true; body: T } | { ok: false; say: string };
 const no = (say: string) => ({ ok: false as const, say });
 export type Cost = { month: string; amount: number; note: string; at: number };
@@ -18,7 +19,7 @@ export const monthBy = (m: string, d: number): string => { const [y, mo] = m.spl
 /** The first year of the Indian financial year (April to March) a moment is in, and how the server names it: 2026-27. */
 export const fyNow = (ms = Date.now()): number => { const [y, m] = monthNow(ms).split('-').map(Number); return m >= 4 ? y : y - 1; };
 export const fyName = (y: number): string => `${y}-${String(y + 1).slice(2)}`;
-export const monthName = (m: string): string => new Date(`${m}-15T12:00:00Z`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+export const monthName = (m: string): string => date(new Date(`${m}-15T12:00:00Z`), { month: 'long', year: 'numeric', timeZone: 'UTC' });
 export function costReady(month: string, amount: string, note: string): Said<{ month: string; amount: number; note: string }> {
   const a = paiseOf(amount);
   if (a === null || a < 1) return no('Type what it cost in rupees, for example 450');
@@ -47,4 +48,4 @@ export function shareReady(text: string, others: Part[]): Said<number> {
 export const pct = (bps: number): string => `${bps / 100}%`;
 /** A time as it is typed. */
 export const whenText = (ms: number): string => { const d = new Date(ms), p = (n: number) => String(n).padStart(2, '0'); return `${p(d.getDate())}-${p(d.getMonth() + 1)}-${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`; };
-export const slotWhen = (s: Pick<Slot, 'startAt' | 'minutes'>): string => `${new Date(s.startAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })} (India time), ${s.minutes} minutes`;
+export const slotWhen = (s: Pick<Slot, 'startAt' | 'minutes'>): string => `${dateTime(new Date(s.startAt), { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })} (India time), ${s.minutes} minutes`;

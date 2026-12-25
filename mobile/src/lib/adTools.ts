@@ -1,5 +1,6 @@
 // Festival planner, offer maker, reach estimate and two versions (owner's yes 16 Dec): the pure half. Every part shows only while GET /business/ads/options says it is on.
 import type { CanvasSticker } from '../components/CanvasText';
+import { num } from './locale';
 
 const DAY = 86_400_000, IST = 19_800_000;
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -58,16 +59,16 @@ export const offerWords = (o: Offer, d: Design): CanvasSticker[] => [{ kind: 'te
 /** What the estimate is asked for. The start is rounded to the hour, so typing doesn't ask again by the second. */
 export const reachBody = (budget: number, days: number, targeting: Record<string, unknown>, placements: string[] = ['feed'], dailyCap: number | null = null, now = Date.now()) => {
   const a = Math.ceil(now / 3_600_000) * 3_600_000; return Number.isFinite(budget) && budget >= 100 && days >= 1 && days <= 90 && placements.length ? { budget: Math.round(budget), ...(dailyCap ? { dailyCap } : {}), startAt: a, endAt: a + days * DAY, placements, targeting } : null; };
-export const peopleText = (r: Reach) => r.people ? `${r.people.min.toLocaleString('en-IN')} to ${r.people.max.toLocaleString('en-IN')}` : null;
+export const peopleText = (r: Reach) => r.people ? `${num(r.people.min, 3)} to ${num(r.people.max, 3)}` : null;
 /** Why there is no number, in plain words. */
 export const noReach = (why: string | null) => why === 'few' ? 'Fewer than 1,000 people match, so we don’t show a number. Choose a bigger area to reach more people.'
   : why === 'small' ? 'This budget is too small for an estimate. Add to the budget or choose more days.' : why === 'place' ? 'Choose where to show it first.' : 'We don’t have enough data yet to say how many people may see it.';
 
 // ---------------- two versions ----------------
-export const tapsText = (v: Version) => v.views === null ? null : `${(v.taps ?? 0).toLocaleString('en-IN')} taps from ${v.views.toLocaleString('en-IN')} views`;
+export const tapsText = (v: Version) => v.views === null ? null : `${num(v.taps ?? 0)} taps from ${num(v.views)} views`;
 /** What the test says now. A leader is named only by the server, when both have enough views and the difference is clear. */
 export function testText(t: Test): string {
   if (t.status === 'chosen') return `Only version ${t.versions.find(v => v.id === t.use)?.key ?? ''} is shown now.`;
-  if (!t.enough) return t.status === 'running' ? `Not enough views yet. Each version needs ${t.need.toLocaleString('en-IN')}.` : `The test ended before each version had ${t.need.toLocaleString('en-IN')} views, so there is no result.`;
+  if (!t.enough) return t.status === 'running' ? `Not enough views yet. Each version needs ${num(t.need, 3)}.` : `The test ended before each version had ${num(t.need, 3)} views, so there is no result.`;
   return t.ahead ? `${t.ahead} is ahead.` : 'Too close to call. Both do about the same.';
 }
