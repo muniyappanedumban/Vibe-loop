@@ -1,4 +1,5 @@
 // R136 §9: ask for a feature, see the answer, take a waiting request back (shapes vibeloop8). Strict OFF: features.access_v2 and features.accessRequests.
+import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { Text } from 'react-native';
 import { S, T } from '../theme/tokens';
@@ -16,7 +17,7 @@ export function useAsks(page: boolean, show: (m: string, k?: any) => void) {
     back: (id: string) => run(() => call('POST', `/me/access/requests/${encodeURIComponent(id)}/withdraw`), 'Withdrawn') };
 }
 export function AsksCard({ a }: { a: ReturnType<typeof useAsks> }) {
-  return a.list?.length ? <Card style={{ marginTop: S.sm }}><Text style={T.h3}>What you asked for</Text>{a.list.map(x => <Row key={x.id} icon={x.status === 'approved' ? 'check' : x.status === 'pending' ? 'clock' : 'close'}
+  return a.list?.length ? <Card style={{ marginTop: S.sm }}><Text style={T.h3}>{$t("app.components.AccessAsks.what_you_asked_for", "What you asked for")}</Text>{a.list.map(x => <Row key={x.id} icon={x.status === 'approved' ? 'check' : x.status === 'pending' ? 'clock' : 'close'}
     title={`${labelOf(x.feature)} · ${x.mode === 'both' ? 'Glow and Hush' : x.mode === 'hush' ? 'Hush' : 'Glow'}`} sub={askLine(x)}
-    right={x.status === 'pending' ? <Btn small kind="ghost" title="Withdraw" disabled={a.busy} onPress={() => a.back(x.id)} /> : undefined} />)}</Card> : null;
+    right={x.status === 'pending' ? <Btn small kind="ghost" title={$t("app.components.AccessAsks.withdraw", "Withdraw")} disabled={a.busy} onPress={() => a.back(x.id)} /> : undefined} />)}</Card> : null;
 }

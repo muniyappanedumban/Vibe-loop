@@ -83,16 +83,16 @@ function Apps({ d, inSheet, close }: { d: Family; inSheet?: boolean; close?: () 
 function OneTapLink() {
   const nav = useNavigation<any>(); const on = useConfig(s => s.cfg.features.oneTapOrders === true && s.cfg.features['glow.oneTapOrders'] === true);   // master + Glow side, as the server
   if (!on) return null;
-  return <Pressable onPress={() => nav.navigate('OneTap')} accessibilityRole="button" accessibilityLabel="My orders and rides" style={{ minHeight: 44, justifyContent: 'center' }}>
-    <Text style={{ color: C.violet, fontWeight: '700' }}>My orders and rides</Text></Pressable>;
+  return <Pressable onPress={() => nav.navigate('OneTap')} accessibilityRole="button" accessibilityLabel={$t("app.components.OurApps.my_orders_and_rides", "My orders and rides")} style={{ minHeight: 44, justifyContent: 'center' }}>
+    <Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.components.OurApps.my_orders_and_rides", "My orders and rides")}</Text></Pressable>;
 }
 
 /** R143: price compare, only when its own switch and the OneTap master are on. */
 function CompareLink() {
   const nav = useNavigation<any>(); const on = useConfig(s => (s.cfg.features as any).oneTap === true && (s.cfg.features as any).priceCompare === true);
   if (!on) return null;
-  return <Pressable onPress={() => nav.navigate('Compare')} accessibilityRole="button" accessibilityLabel="Compare prices" style={{ minHeight: 44, justifyContent: 'center' }}>
-    <Text style={{ color: C.violet, fontWeight: '700' }}>Compare prices</Text></Pressable>;
+  return <Pressable onPress={() => nav.navigate('Compare')} accessibilityRole="button" accessibilityLabel={$t("app.components.OurApps.compare_prices", "Compare prices")} style={{ minHeight: 44, justifyContent: 'center' }}>
+    <Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.components.OurApps.compare_prices", "Compare prices")}</Text></Pressable>;
 }
 
 /** Section in the Home feed (placement home | both). */

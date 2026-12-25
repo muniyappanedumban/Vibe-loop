@@ -1,5 +1,6 @@
 // New post: the newest photos and videos on this phone in a row; tap to pick many, then Add (owner OK 19 Dec: expo-media-library, switch newPostRecents OFF).
 // Phone only: web keeps the browser picker. Asks for photo reading the first time; if refused, the row stays hidden and the gallery button still works.
+import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { View, Pressable, Image, ScrollView, Platform, Text } from 'react-native';
 import { C, S, vfs } from '../theme/tokens';
@@ -23,7 +24,7 @@ export function RecentShots({ max, onAdd }: { max: number; onAdd: (f: PickedMedi
     } catch { /* row stays hidden */ } };
   useEffect(() => { if (on) void load(false); }, [on]);
   if (!on) return null;
-  if (!items.length) return ask ? <Btn small kind="ghost" icon="image" title="Show my recent photos" style={{ alignSelf: 'flex-start', marginBottom: S.sm }} onPress={() => load(true)} /> : null;
+  if (!items.length) return ask ? <Btn small kind="ghost" icon="image" title={$t("app.components.RecentShots.show_my_recent_photos", "Show my recent photos")} style={{ alignSelf: 'flex-start', marginBottom: S.sm }} onPress={() => load(true)} /> : null;
   return <View style={{ marginBottom: S.sm }}>
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
       {items.map(a => { const n = sel.indexOf(a.id); return <Pressable key={a.id} onPress={() => setSel(x => toggleOrder(x, a.id, max))} accessibilityRole="checkbox" accessibilityState={{ checked: n >= 0 }} accessibilityLabel={a.mediaType === 'video' ? 'Video' : 'Photo'}>

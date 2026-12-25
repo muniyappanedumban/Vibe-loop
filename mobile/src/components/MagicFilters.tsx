@@ -1,5 +1,6 @@
 // Magic filters for Drops (#329): pick a look for a photo in the tray; the server bakes it into a new unpublished photo (open by its exact URL until used)
 // (original untouched) and the tray item becomes that photo. Hidden unless the server offers magic filters.
+import { t as $t } from '../lib/config';
 import { vsp } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { ScrollView, Pressable, Text, View } from 'react-native';
@@ -39,7 +40,7 @@ export function MagicFilters({ tray, onError, onSwap }: { tray: any; onError: (m
   };
   return (
     <View style={{ marginVertical: 8 }}>
-      <Text style={[T.small, { marginBottom: 4 }]}>Magic filters — applied to your first photo</Text>
+      <Text style={[T.small, { marginBottom: 4 }]}>{$t("app.components.MagicFilters.magic_filters_applied_to_your_first_phot", "Magic filters — applied to your first photo")}</Text>
       {list.length > 8 ? <Field placeholder={$t('app.components.MagicFilters.search', 'Search looks')} value={q} onChangeText={setQ} maxLength={30} /> : null}
       <View style={{ flexDirection: 'row', gap: 6, marginBottom: 6 }}>{STRENGTH.map(([v, l]) => <Chip key={v} label={$t('app.components.MagicFilters.s' + v * 10, l)} active={str === v} onPress={() => setStr(v)} />)}</View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>

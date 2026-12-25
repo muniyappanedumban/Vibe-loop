@@ -1,5 +1,6 @@
 // iPhone: a second Modal can't open over an open one, so the question lies over the whole window there.
 // Shows lib/dialog's question in the colours of the section one is in (Glow or Hush, light or dark). Back or a tap outside = cancel.
+import { t as $t } from '../lib/config';
 import { vfs, vsp } from '../theme/tokens';
 import React, { useEffect, useMemo } from 'react';
 import { Keyboard, Platform, View, Text, Pressable, ScrollView } from 'react-native';
@@ -21,7 +22,7 @@ export function DialogHost({ hush }: { hush: boolean }) {
   const reply = (v: unknown) => { if (Date.now() - since > 400) answer(top, v); };      // a double tap on the last question doesn't answer this one unread
   const no = () => reply(top.cancelValue);
   const card = (
-      <Pressable key={top.id} {...HOLDS} onAccessibilityEscape={no} accessibilityLabel="Close" onPress={no} style={{ flex: 1, backgroundColor: 'rgba(8,10,24,0.55)', alignItems: 'center', justifyContent: 'center', padding: vsp(24) }}>
+      <Pressable key={top.id} {...HOLDS} onAccessibilityEscape={no} accessibilityLabel={$t("app.components.Dialog.close", "Close")} onPress={no} style={{ flex: 1, backgroundColor: 'rgba(8,10,24,0.55)', alignItems: 'center', justifyContent: 'center', padding: vsp(24) }}>
         <Fx on={mo} kind="pop" trigger={top} style={{ width: 360, maxWidth: '100%' }}>
           <Pressable {...HOLDS} onPress={() => {}} style={{ backgroundColor: P.bg, borderRadius: 24, padding: vsp(22), borderWidth: 1, borderColor: P.line }}>
             <Text accessibilityRole="header" accessibilityLiveRegion="assertive" style={{ fontSize: vfs(19), fontWeight: '800', color: P.ink }}><Lx s={top.title} /></Text>
