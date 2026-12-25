@@ -4,7 +4,8 @@ import { usePayShown } from '../lib/payShown';
 import { Ev } from '../lib/motionEvent';
 import { t as $t } from '../lib/config';
 import { remarkFor } from '../lib/remarks';
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { call } from '../lib/api';
 import { Platform, View, Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Row, Section } from '../components/UI';
@@ -16,7 +17,9 @@ type Tool = { title: string; sub: string; icon: any; route?: string; params?: an
 
 export function StudioHub({ navigation }: any) {
   const live = useConfig(c => (c.cfg.screens as any)?.Live !== false); const sells = usePayShown('product'), store = useFeature('store') && sells; const ads = useFeature('ads'); const adsRemark = useConfig(c => remarkFor(c.cfg.features as any, (c.cfg as any).remarks, { feature: 'ads' }));   // R114
-  const sounds = useFeature('sounds'); const captions = useFeature('autoCaptions'); const tools = useConfig(c => (c.cfg.features as any).studioJobs === true);
+  const sounds = useFeature('sounds'); const captions = useFeature('autoCaptions'); const toolsOn = useConfig(c => (c.cfg.features as any).studioJobs === true); const [made, setMade] = useState(false);   // the row shows only when the server can really make files
+  useEffect(() => { let on = true; if (toolsOn) call<{ ready: boolean; tools: object }>('GET', '/studio/tools').then(r => { if (on) setMade(r.ready && Object.keys(r.tools ?? {}).length > 0); }).catch(() => {}); return () => { on = false; }; }, [toolsOn]);
+  const tools = toolsOn && made;
   const fromLink = useFeature('makerFromLink'); const designOn = useFeature('designMaker'); const storyOn = useFeature('storyMaker'); const photoOn = useFeature('photoMaker'); const styleOn = useFeature('myStyle'); const adpicOn = useFeature('adPictures'); const sitesOn = useFeature('sites');
   const lightOn = useConfig(x => (x.cfg.features as any).photoLight === true), splitOn = useConfig(x => (x.cfg.features as any).swipeSplit === true);
   const films = useConfig(c => (c.cfg.features as any).studioProjects === true); const ready = useConfig(c => (c.cfg.features as any).studioTemplates === true);

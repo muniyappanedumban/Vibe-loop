@@ -424,6 +424,8 @@ def login(b: SignIn, req: Request, db: Session = Depends(get_db)):
         ato.failed(db, ident, ip, cands)
         raise HTTPException(401, "Wrong email or password")
     ato.succeeded(db, u, ident, req)
+    from .security import hash_password, old_hash
+    if old_hash(u.password_hash): u.password_hash = hash_password(b.password)      # made stronger; saved with the audit line below
     from .routes_deactivate import refused
     if refused(u): raise HTTPException(403, "Account suspended")   # a self-deactivated account comes back on sign-in
     audit(db, u.handle, "auth.login")

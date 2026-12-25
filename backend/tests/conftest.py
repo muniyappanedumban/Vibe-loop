@@ -28,9 +28,9 @@ _push.EXPO_URL = _push.RECEIPT_URL = "http://127.0.0.1:9/no-expo-in-tests"
 
 from app import security as _security
 class _QuickHash:
-    """Every test signs somebody in. Here a password costs one round instead of 310,000; the app's own number is proven by test_one_list_server_rows (row 1520)."""
+    """Every test signs somebody in. Here a password costs one round instead of 600,000; the app's own number is proven by test_one_list_server_rows (row 1520)."""
     def __getattr__(self, n): return getattr(hashlib, n)
-    def pbkdf2_hmac(self, name, pw, salt, rounds): return hashlib.pbkdf2_hmac(name, pw, salt, 1 if rounds == 310_000 else rounds)
+    def pbkdf2_hmac(self, name, pw, salt, rounds): return hashlib.pbkdf2_hmac(name, pw, salt, 1 if rounds >= 290_000 else rounds)
 _security.hashlib = _QuickHash()
 
 @contextlib.contextmanager
@@ -44,9 +44,9 @@ def one_loop(c):
 
 from app import security as _security
 class _QuickHash:
-    """Every test signs somebody in. Here a password costs one round instead of 310,000; the app's own number is proven by test_one_list_server_rows (row 1520)."""
+    """Every test signs somebody in. Here a password costs one round instead of 600,000; the app's own number is proven by test_one_list_server_rows (row 1520)."""
     def __getattr__(self, n): return getattr(hashlib, n)
-    def pbkdf2_hmac(self, name, pw, salt, rounds): return hashlib.pbkdf2_hmac(name, pw, salt, 1 if rounds == 310_000 else rounds)
+    def pbkdf2_hmac(self, name, pw, salt, rounds): return hashlib.pbkdf2_hmac(name, pw, salt, 1 if rounds >= 290_000 else rounds)
 _security.hashlib = _QuickHash()
 
 @pytest.fixture()
