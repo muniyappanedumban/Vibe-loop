@@ -310,19 +310,21 @@ def _reconcile(db: Session, v: int) -> int:
     audit(db, "system", "price.reconcile", f"v{v} {'; '.join(did)}"[:300])
     db.flush(); return v
 
-def _can_be_live(i: PriceItem) -> dict:
+def _slabs(db: Session) -> dict: return {r.key: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == "priceSlabs"))}      # all of them in one read, for a whole list
+
+def _can_be_live(i: PriceItem, slabs: dict | None = None) -> dict:
     """Would publish accept this line as live (draft over current)? Same check_live, so the page never has its own copy."""
     from sqlalchemy.orm import object_session
-    d = i.draft or {}; slab = d["slab"] if "slab" in d else slab_of(object_session(i), i.code)
+    d = i.draft or {}; slab = d["slab"] if "slab" in d else slabs.get(i.code) if slabs is not None else slab_of(object_session(i), i.code)
     try: check_live(i.section, i.code, d.get("price", i.price), True, slab); return {"canBeLive": True, "whyNot": None}
     except HTTPException as e: return {"canBeLive": False, "whyNot": str(e.detail)}
 
-def ij(i: PriceItem, admin: bool = False) -> dict:
+def ij(i: PriceItem, admin: bool = False, slabs: dict | None = None) -> dict:
     d = {"code": i.code, "section": i.section, "audience": i.audience, "name": i.name, "price": i.price, "refundable": i.refundable, "note": NOTE.get(i.section),
          "status": status_of(i.section, i.code), **META.get(i.section, {})}
     from sqlalchemy.orm import object_session
-    if (sl := slab_of(object_session(i), i.code)): d["slab"] = sl
-    if admin: d |= {"active": i.active, "draft": i.draft, "draftBy": i.draft_by or None, "updatedAt": i.updated_at, **_can_be_live(i)}
+    if (sl := slabs.get(i.code) if slabs is not None else slab_of(object_session(i), i.code)): d["slab"] = sl
+    if admin: d |= {"active": i.active, "draft": i.draft, "draftBy": i.draft_by or None, "updatedAt": i.updated_at, **_can_be_live(i, slabs)}
     return d
 
 _SEED_CODES: frozenset[str] = frozenset()
@@ -617,7 +619,7 @@ def delete_rule(code: str, rid: str, a: M.User = Depends(perm("pricing.write")),
 def pricing(section: str | None = Query(None, max_length=20), authorization: str = Header(default=""), db: Session = Depends(get_db)):
     v = ensure(db); q = select(PriceItem).where(PriceItem.active.is_(True)).order_by(PriceItem.order_no)
     if section: q = q.where(PriceItem.section == section)
-    out = {"version": v, "currency": "INR", "gstInclusive": True, "minDirect": MIN_DIRECT, "items": [ij(i) for i in db.scalars(q)]}
+    sl = _slabs(db); out = {"version": v, "currency": "INR", "gstInclusive": True, "minDirect": MIN_DIRECT, "items": [ij(i, slabs=sl) for i in db.scalars(q)]}
     from .routes_config import optional_user
     u = optional_user(db, authorization) if authorization else None; where = _where(db, u) if u else None
     from .place_prices import chain
@@ -900,7 +902,7 @@ def receipt(oid: str, u: M.User = Depends(current_user), db: Session = Depends(g
 # ---------------- admin ----------------
 @router.get("/admin/prices")
 def admin_list(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
-    v = ensure(db); items = [ij(i, True) for i in db.scalars(select(PriceItem).order_by(PriceItem.order_no))]
+    v = ensure(db); sl = _slabs(db); items = [ij(i, True, sl) for i in db.scalars(select(PriceItem).order_by(PriceItem.order_no))]
     db.commit(); return {"version": v, "canAnyoneElseApprove": _someone_else_approves(db, a), "sections": list(SECTIONS), "items": items, "drafts": sum(1 for i in items if i["draft"])}
 
 class DraftIn(BaseModel):

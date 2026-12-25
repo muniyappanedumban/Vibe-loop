@@ -153,7 +153,7 @@ def _layers(db: Session, flag: str) -> bool:
 @router.get("/admin/money/pay-kinds")
 def pay_kinds(a: M.User = Depends(READ), db: Session = Depends(get_db)):
     from . import money_limits as ML, pay_methods as PM
-    p = paused(db); most = cash_most(db); cash_of = {c[1]: k for k, c in CASH.items()}
+    db = _Once(db); p = paused(db); most = cash_most(db); cash_of = {c[1]: k for k, c in CASH.items()}
     return {"main": _f(db, None, MAIN), "kinds": [{"kind": k, "name": n, "switch": f"pay_{k}", "on": _f(db, None, f"pay_{k}"), "some": _layers(db, f"pay_{k}"), "paused": f"buy.{k}" in p or "purchases" in p, "open": shown(db, None, k),
                                                    "ways": PM.ways(db, k), "cash": cash_of.get(k), **ML.times(db, k)} for k, n in NAMES.items()],
             "cash": [{"what": k, "name": n, "switch": s, "on": _f(db, None, s), "some": _layers(db, s), "most": most[k], "needs": None if most[k] else "Set the highest amount first"} for k, (s, _o, n) in CASH.items()],
