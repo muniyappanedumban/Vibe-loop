@@ -91,6 +91,7 @@ def start_loops(stop):
     from .pay_orders import loop as payorders_loop; jobs.start("payorders", payorders_loop, stop)  # orders whose gateway answer was lost, and expired links
     from .media_scope import scope_loop; jobs.start("mediascope", scope_loop, stop)  # piece two backstop: only widening can wait for it (10 min)
     from .ads_delivery import flush_loop as _addeliv; jobs.start("addeliv", _addeliv, stop, leader=False, everywhere=True)
+    from .integration_health import flush_loop as _outside; jobs.start("outside", _outside, stop, leader=False, everywhere=True)   # calls to outside services, each process its own counts; also takes over the retry numbers
     from .house_ads import flush_loop as _houseads; jobs.start("houseads", _houseads, stop, leader=False, everywhere=True)   # scale: house-ad impressions, each process its own counts
     from .feed_scale import pool_loop as _fypool; jobs.start("feedpool", _fypool, stop)   # scale: For You candidate pool (features.feedPrecompute; idle while OFF)   # each process writes its own counts, so the API processes too
     from .rji_zero import loop as raji_links_loop; jobs.start("rajilinks", raji_links_loop, stop)   # RAJI product cards: store links asked a few times a day (only while the admin's linkCheck is on)
