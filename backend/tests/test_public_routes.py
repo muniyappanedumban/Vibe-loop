@@ -96,7 +96,6 @@ PUBLIC = {
     "GET /_site/trending",
     "GET /_site/watch",
     "GET /_site/sitemap-pages.xml", "GET /_site/player.js", "GET /_site/site.js",      # the public pages' two script files, the same for everyone
-    "GET /_site/open/{kind}/{ref}",      # the way into the app (openInApp, OFF): an app link and the store buttons, nothing about the post or the person
     "POST /_site/ad", "POST /ads/web/event",      # website ads: a seen or tapped ad, with the token the ad came with; once for a visitor and hour, never charged
     "GET /_site/p/{pid}/captions.vtt",      # only what /p/{pid} already shows; OFF = not found
     "GET /_site/transparency",      # published half-year numbers only (small counts are hidden); OFF = not found
