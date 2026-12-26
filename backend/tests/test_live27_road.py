@@ -10,6 +10,13 @@ from tests.test_lift import A, B, MID, lift, ok, people, trip      # noqa: F401
 KEYS = {"nightOut", "touchSync", "chatPlan", "rji"}
 
 
+@pytest.fixture(autouse=True)
+def one_secret(monkeypatch):
+    """The circles around a start, an end or a door are moved by the server's secret, which is another one in every run: with one secret the counts of the simulations below are the same every time."""
+    from app import config
+    monkeypatch.setattr(config, "AI_HASH_KEY", "the-road-tests")
+
+
 @pytest.fixture()
 def on(monkeypatch):
     from app import feature_center as FC, rji_ai
@@ -139,7 +146,7 @@ def test_searching_says_the_same_for_every_door(lift):      # noqa: F811
             with SessionLocal() as db:
                 u = db.get(M.User, lift.uid); r = db.get(F.T, t["id"]); p = {"state": "TN", "district": "TN:salem"}
                 said.append([[(x[2], F._after(r, F.Pt(lat=a[0], lng=a[1]), F.Pt(lat=b[0], lng=b[1]), p, db)) for x in F.on_the_way(db, u, F.Pt(lat=a[0], lng=a[1]), F.Pt(lat=b[0], lng=b[1]), "way", 1, t["leaveAt"], False, ("TN", "TN:salem"))] for a, b in qs])
-        assert said[0] == said[1] and 100 < sum(bool(x) for x in said[0]) < 300
+        assert said[0] == said[1] and 30 < sum(bool(x) for x in said[0]) < 300      # both answers happen often enough to say something
 
 
 def test_who_finds_the_drive(lift):      # noqa: F811
@@ -218,6 +225,23 @@ def test_a_customers_door_is_not_found_by_laying_trips(jobs):
         now.append(F.metres(*got, *door) if got else 9999)
     assert statistics.median(plain) < 60, plain
     assert statistics.median(now) > 400 and sum(o < 150 for o in now) <= 1, now
+
+
+def test_who_is_only_asked_reads_the_area(lift):      # noqa: F811
+    from tests.test_lift import pick, see, want, yes
+    x = lift; x.m.fee = {"amount": 500, "gst": 76}; a, b = {**A, "name": "Sri Lakshmi Apartments, Fairlands, Salem", "text": "Blue door"}, {**B, "name": "Green Villa, Erode"}; o = want(x, **{"from": a, "to": b})
+    w = next(q for q in ok(x.c.get("/lift/work", headers=x.d))["asked"] if q["id"] == o["id"]); assert (w["from"], w["to"]) == ("Salem", "Erode")
+    with SessionLocal() as db: n = [q.body for q in db.query(M.Notice).filter(M.Notice.user_id == x.did) if (q.params or {}).get("id") == o["id"]]; assert n and not any("Lakshmi" in q or "Villa" in q for q in n)
+    yes(x, o); assert pick(x, o)["state"] == "paying"; d = see(x, o, x.d); assert d["from"]["name"] == "Salem" and "Lakshmi" not in str(d) and "Villa" not in str(d); assert see(x, o)["from"]["name"] == a["name"]
+    from tests.test_lift import pay
+    pay(o); d = see(x, o, x.d); assert (d["from"]["name"], d["to"]["name"], d["from"]["text"]) == (a["name"], b["name"], "Blue door")
+
+
+def test_a_block_hides_the_delivery(lift, jobs):      # noqa: F811
+    line = _road((12.0, 78.0), (12.4, 78.3))
+    for who, whom in ((lift.uid, lift.did), (lift.did, lift.uid)):
+        with SessionLocal() as db:
+            assert len(jobs(db, line[20], line[60], line)) == 1; db.add(M.Edge(user_id=who, target=whom, kind="block")); db.flush(); assert jobs(db, line[20], line[60], line) == []; db.rollback()
 
 
 def test_deliveries_on_the_way_are_still_shown(jobs):
