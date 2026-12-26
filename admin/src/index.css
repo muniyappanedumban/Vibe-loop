@@ -868,6 +868,7 @@ html[data-compact="1"] .grid { gap: 12px; }
 @media (max-width: 640px), (pointer: coarse) {
   .btn, .btn.sm, .tabs button, .pays > .tabs button, .lookpick, button.chip, label.chip, a.chip, .iconbtn, .iconbtn.sm { min-height: 44px; } .iconbtn, .iconbtn.sm { min-width: 44px; }
   input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=hidden]), select { min-height: 44px !important; }
+  select:not([multiple]) { -webkit-appearance: none; appearance: none; padding-right: 26px !important; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%) !important; background-size: 5px 5px !important; background-position: right 14px center, right 9px center !important; background-repeat: no-repeat !important; }      /* Safari on an iPhone drew it 26px high in its own way */
   .content summary:not(.kpihelp > summary), .exporttray__h { min-height: 44px; align-content: center; } .kpihelp > summary { position: relative; } .kpihelp > summary::after { content: ''; position: absolute; inset: -12px; }
   .content input:is([type=checkbox], [type=radio]) { width: 20px; height: 20px; position: relative; } .content input:is([type=checkbox], [type=radio]):not(label > input)::after { content: ''; position: absolute; inset: -12px; }      /* a lone box; inside its words the whole line is the place to press */
   .content label:has(> input:is([type=checkbox], [type=radio])) { min-height: 44px; align-content: center; }

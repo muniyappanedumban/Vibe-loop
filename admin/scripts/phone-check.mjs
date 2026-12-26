@@ -33,7 +33,7 @@ function look(mode) {
     if (own && parseFloat(cs.fontSize) < 10.5) out.add(`${name(el)} is only ${cs.fontSize} high`);
     if (el.matches('input:not([type=hidden], [type=checkbox], [type=radio], [type=range], [type=color], [type=file]), select') && el.clientWidth < 44) out.add(`${name(el)} field is only ${el.clientWidth}px wide`);
     // A long text scrolls inside its field and a long choice opens in the phone's own list: a fault only where the field could be wider.
-    if (el.matches('select') && el.selectedOptions[0] && r.width < W * 0.75) { const c = document.createElement('canvas').getContext('2d'); c.font = cs.font; if (c.measureText(el.selectedOptions[0].text).width > el.clientWidth - parseFloat(cs.paddingLeft) - 4) out.add(`select "${el.selectedOptions[0].text.slice(0, 40)}" chosen words cut off`); }
+    if (el.matches('select') && el.selectedOptions[0] && r.width < W * 0.75) { const c = document.createElement('canvas').getContext('2d'); c.font = cs.font; if (c.measureText(el.selectedOptions[0].text).width > el.clientWidth - parseFloat(cs.paddingLeft) - (cs.appearance === 'none' ? parseFloat(cs.paddingRight) - 1 : 4)) out.add(`select "${el.selectedOptions[0].text.slice(0, 40)}" chosen words cut off`); }
     if (el.matches('input[type=text], input:not([type]), input[inputmode], input[type=number]') && el.value && el.scrollWidth > el.clientWidth + 2 && (r.width < W * 0.4 || /number|date|month|time/.test(el.type) || /numeric|decimal/.test(el.inputMode))) out.add(`input value cut off: ${name(el)}`);
   }
   for (const el of root.querySelectorAll('button, a.btn, label.btn, select, summary, input:not([type=hidden], [type=range])')) {

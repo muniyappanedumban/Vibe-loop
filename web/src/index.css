@@ -299,6 +299,8 @@ button.card{font:inherit;color:inherit;cursor:pointer;display:flex;flex-directio
 
 /* A field below 16px makes the iPhone zoom in when it is tapped, and the page stays zoomed. */
 @media (max-width: 640px) { input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), select, textarea { font-size: 16px !important; } }
+/* Safari on an iPhone draws a list field its own way and too low; ours has the same height everywhere and its own small arrow. */
+@media (max-width: 640px), (pointer: coarse) { select:not([multiple]) { -webkit-appearance: none; appearance: none; padding-right: 26px !important; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%) !important; background-size: 5px 5px !important; background-position: right 14px center, right 9px center !important; background-repeat: no-repeat !important; } }
 
 /* campaign levels, what worked, how an ad looks (owner 15 Dec) */
 .levels { display: grid; grid-template-columns: minmax(0, 280px) minmax(0, 1fr); gap: 16px; align-items: start; } .levels__tree { position: sticky; top: 72px; } .levels__tree h2, .levels .card h2 { font-size: 1rem; margin: 12px 0 6px; } .levels__tree h2:first-child, .levels .card h2:first-child { margin-top: 0; }
