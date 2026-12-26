@@ -129,3 +129,29 @@ def test_the_books_agree_to_the_paisa_after_a_mixed_up_day(client, admin, monkey
         assert len(J.integrity_issues(db)) == issues and J.trial_balance(db, include_test=True)["balanced"]
         assert not db.scalar(select(func.count()).select_from(R.Refund).where(R.Refund.order_id.like(f"ord_st{seed}_%"), R.Refund.status.in_(("requested", "processing"))))
     bad = [x for x in client.post("/admin/money/reconcile", headers=admin).json()["issues"] if x.get("severity") == "error" and f"ord_st{seed}_" in json.dumps(x)]; assert not bad, bad
+
+
+
+
+
+
+
+
+
+
+    def send(rid):
+            s = client.post(f"/admin/money/refunds/{rid}/send", headers=admin)
+            with SessionLocal() as db: state = db.get(R.Refund, rid).status
+        bank.deaf = 0.0; assert client.post(f"/admin/money/refunds/{rid}/send", headers=admin).status_code == 200
+    def left_of(ref):
+        """What the Refunds page says can still go back. A refund that got no answer counts as gone on both sides, so it is never offered twice."""
+        page = client.get(f"/admin/money/orders/{oid(ref)}/back", headers=admin).json(); assert page["left"] == bank.left(ref), (page, bank.left(ref)); return page["left"]
+        r = client.post("/admin/money/refunds", headers=admin, json={"orderId": oid(ref), "amount": amount, "reason": "the storm"}); assert r.status_code == 200, (ref, amount, r.text); send(r.json()["id"])
+
+    with SessionLocal() as db: own = list(db.scalars(select(R.Refund.id).where(R.Refund.order_id.like(f"ord_st{seed}_%"), R.Refund.status == "requested").order_by(R.Refund.order_id, R.Refund.id)))
+    for rid in own: send(rid); bank.deaf = .3      # what was paid for is not there: the server asked for this money back by itself
+            if (left := left_of(ref)) > 0: give_back(ref, left if rnd.random() < .3 else rnd.randint(1, left)); bank.deaf = .3
+
+        if left_of(ref) > 1 and rnd.random() < .35: give_back(ref, rnd.randint(1, bank.left(ref) - 1)); bank.deaf = .3
+        if (left := left_of(ref)) > 0 and rnd.random() < .5:
+
