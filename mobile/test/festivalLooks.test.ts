@@ -87,3 +87,8 @@ test('a festival notice has the drawing of its own day only, a mail is written b
   const mail = new Function('name', 'text', `return ${/mailOf = \(name: string, text: string\) => ([^;]+);/.exec(days)![1]}`); const m = mail('Pongal & Sankranti', 'Hello\nநன்றி?'); assert.ok(m.startsWith('mailto:?subject=Pongal%20%26%20Sankranti&body=Hello%0D%0A') && !/[\s?&]/.test(m.slice(m.indexOf('&body=') + 6))); assert.ok(days.includes('setNoMail(x.who + x.lang)'));
   assert.ok(make.includes("template: 'personTalk'") && make.includes('slice(0, n - 1)') && make.includes("kind: 'long'")); assert.ok(days.includes('film={go.film}'));
 });
+test('letters of a festival: only for Latin words, only ones the app or the post carries', async () => {
+  const { latin, posterFont } = await import('../src/lib/festLetters'); assert.ok(latin('Happy Diwali!') && latin('Chapchâr Kût') && latin('Children’s Day') && !latin('தீபாவளி வாழ்த்துகள்') && !latin('Happy दिवाली') && !latin(''));
+  const may = [{ id: 'elegant' }, { id: 'retro' }]; assert.equal(posterFont('sora', 'Happy Diwali', may), 'retro'); assert.equal(posterFont('sora', 'दिवाली', may), undefined); assert.equal(posterFont('outfit', 'Happy Holi', may), undefined); assert.equal(posterFont('sora', 'Happy Diwali'), undefined); assert.equal(posterFont(undefined, 'x', may), undefined);
+  const known = new Set(['jakarta', 'outfit', 'manrope', 'sora']); for (const f of book) assert.ok(known.has(f.type), f.id);
+});

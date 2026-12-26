@@ -3,10 +3,10 @@
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
-import { agreed, bySource, CLASS, KIND, LANG, MODE, month, signed, up, USED, waiting, type Fest, type Year } from '../festivalYear';
+import { agreed, bySource, CLASS, iconSays, KIND, LANG, looked, MODE, month, seenSays, signed, up, USED, waiting, type Fest, type Year } from '../festivalYear';
 import { SwitchHere } from '../TurnOn';
 import { Got } from './Figures';
-import { Checks, FestivalMore } from './FestivalMore';
+import { ClosedDays, Checks, FestivalMore } from './FestivalMore';
 import { useRun, With } from './SmallCards';
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const FALL: Record<string, string> = { '': 'None', petals: 'Petals', rain: 'Rain', diyas: 'Lamps', confetti: 'Confetti', stars: 'Stars' };
@@ -33,7 +33,7 @@ function YearCard() {
         {!lines.length ? <tr><td colSpan={5} className="muted small">Nothing here.</td></tr> : null}</tbody></table></div>
       {f ? <One key={f.id} f={f} y={y} place={place} busy={busy || !can} run={run} put={put} /> : null}
       <Order y={y} busy={busy || !can} put={put} /><See y={y} names={names} /><Greets y={y} busy={busy || !can} run={run} /><Texts y={y} busy={busy || !can} run={run} />
-      <FestivalMore y={y} busy={busy || !can} place={place} />
+      <FestivalMore y={y} busy={busy || !can} place={place} /><ClosedDays can={can} />
       <h4>Earlier versions</h4>{y.past.length ? <table className="tbl"><tbody>{y.past.slice(0, 8).map(p => <tr key={p.v}><td className="small">{new Date(p.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</td><td className="small">{p.by}: {p.what}</td><td className="r"><button className="btn sm ghost" disabled={busy || !can} onClick={() => run(async () => { await api(`/admin/festivals/back/${p.v}`, { method: 'POST' }); return 'Back to how it was before that change.'; })}>Undo to before this</button></td></tr>)}</tbody></table> : <p className="small muted">No changes yet.</p>}
       {can ? null : <p className="small muted">You can read this; changing it needs another permission.</p>}</>; }}</Got></Card>;
 }
@@ -71,11 +71,13 @@ function One({ f, y, place, busy, run, put }: { f: Fest; y: Year; place: (s: str
     <p className="small muted">{Object.entries(f.use).map(([k, n]) => `${n} ${USED[k] ?? k}`).join(' · ') || 'Not used yet'}</p>
     <div className="row">{['Deep', 'Middle', 'Main', 'Second', 'Light'].map((n, i) => <label key={n} className="small">{n} <input type="color" value={c[i]} disabled={busy} onChange={e => setC(c.map((x, j) => (j === i ? e.target.value.toUpperCase() : x)))} /></label>)}
       <label className="small">Effect <select value={fall} disabled={busy || f.calm} onChange={e => setFall(e.target.value)}>{y.falls.map(x => <option key={x} value={x}>{FALL[x] ?? x}</option>)}</select></label>
-      <label className="small">Icon <select value={icon} disabled={busy} onChange={e => setIcon(e.target.value)}><option value="">None</option>{y.icons.map(x => <option key={x}>{x}</option>)}</select></label></div>
+      <label className="small">Icon <select value={icon} disabled={busy} onChange={e => setIcon(e.target.value)}><option value="">LoopVib's usual icon</option>{y.icons.map(x => <option key={x}>{x}</option>)}</select></label></div>
     <div className="row mt"><label className="small">Days before <input type="number" min={0} max={15} style={{ width: 60 }} disabled={busy} value={span[0]} onChange={e => setSpan([Number(e.target.value), span[1]])} /></label><label className="small">Days after <input type="number" min={0} max={15} style={{ width: 60 }} disabled={busy} value={span[1]} onChange={e => setSpan([span[0], Number(e.target.value)])} /></label>
       <details><summary className="small">Who gets it: {place(who)}</summary><div className="festwhere">{Object.entries(y.names).map(([k, n]) => <label key={k} className="small"><input type="checkbox" disabled={busy} checked={who.includes(k)} onChange={() => setWho(who.includes(k) ? who.filter(x => x !== k) : [...who, k])} /> {n}</label>)}</div><span className="small muted">Nothing ticked means all India.</span></details></div>
+    <p className="small muted">{iconSays(f, y.items)}</p>
     <p className="small muted">Ground, cards, words and buttons are made from these five colours, for day and night, and mended until they can be read. With other colours than LoopVib made, the still picture behind the pages is left out.</p>
-    <div className="row mt"><button className="btn sm" disabled={busy} onClick={() => put({ over: { [f.id]: { look: c, icon, states: who, before: span[0], after: span[1], ...(f.calm ? {} : { fall }) } } }, `${f.name} saved`)}>Save the look</button>{f.calm ? null : <button className="btn sm ghost" disabled={busy || y.hand?.id === f.id} onClick={() => put({ hand: f.id }, `${f.name} is on until midnight`)}>Wear this today</button>}{f.changed ? <button className="btn sm ghost" disabled={busy} onClick={() => put({ over: { [f.id]: null } }, `${f.name}: as LoopVib made it`)}>As it was made</button> : null}</div>
+    <div className="row mt"><button className="btn sm" disabled={busy} onClick={() => put({ over: { [f.id]: { look: c, icon, states: who, before: span[0], after: span[1], ...(f.calm ? {} : { fall }) } } }, `${f.name} saved`)}>Save the look</button>{f.calm ? null : <button className="btn sm ghost" disabled={busy || y.hand?.id === f.id || !looked(f)} onClick={() => put({ hand: f.id }, `${f.name} is on until midnight`)}>Wear this today</button>}{f.changed ? <button className="btn sm ghost" disabled={busy} onClick={() => put({ over: { [f.id]: null } }, `${f.name}: as LoopVib made it`)}>As it was made</button> : null}</div>
+    {f.calm || f.scene === 'none' ? null : <p className="row"><span className="small grow">{seenSays(f)} It can be worn today or planned only after somebody looked at it as it is now.</span>{looked(f) ? null : <button className="btn sm ghost" disabled={busy || c.join() !== f.look.join() || fall !== f.fall || icon !== f.icon} onClick={() => run(async () => { await api('/admin/look-checks/seen', { method: 'POST', body: { kind: 'festival', id: f.id, look: { look: f.look, fall: f.fall, icon: f.icon }, ok: true, note: '' } }); return `${f.name}: kept with your name`; })}>I looked at it, it is fine</button>}</p>}
     <h4>Days in {y.year}</h4><p className="small">{f.days.map(d => `${d.date} (${place(d.states)})`).join(' · ') || 'None confirmed'}</p>
     {f.sure ? <p className="small muted">Its fixed day was checked by {signed(f.sure)}{f.two && !f.sure.by2 ? '; it waits for a second person' : ''} <button className="btn sm ghost" disabled={busy} onClick={() => dates({ fixed_off: [f.id] }, 'Taken back')}>Take back</button></p> : null}
     {[...y.dates, ...y.half].filter(d => d.id === f.id).map(d => <p key={d.date + d.states.join()} className="small muted">{d.date}, {place(d.states)}: {d.by ? `checked by ${signed(d)}${d.by2 ? '' : ', waits for a second person'}` : 'not checked yet'}, {d.source} <button className="btn sm ghost" disabled={busy} onClick={() => dates({ drop: [{ id: d.id, date: d.date, states: d.states }] }, `${d.date} taken back`)}>Take back</button></p>)}

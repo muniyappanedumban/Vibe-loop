@@ -2049,6 +2049,7 @@ from . import shop_gap20 as _shop_gap20; app.include_router(_shop_gap20.router) 
 
 from . import user360 as _user360; app.include_router(_user360.router)  # S20 one page per person for staff
 from . import state_season as _state_season; app.include_router(_state_season.router)  # festivals, state language, exam weeks per state (vibeloop6, next phase, OFF)
+from . import state_holidays as _state_holidays; app.include_router(_state_holidays.router)  # the days banks and state offices are closed, from the states' own lists (behind festivalLooks)
 from . import festival_more as _festival_more; app.include_router(_festival_more.router)  # what stands on them: greeting on the phone, staff reminder, planned looks, district days, RAJI, website (LoopVib15, all OFF); before the next, whose /admin/festivals/... it shares
 from . import festival_looks as _festival_looks; app.include_router(_festival_looks.router)  # festivals of every state dress the app by themselves (LoopVib15, OFF)
 from . import family_circle as _family_circle; app.include_router(_family_circle.router)  # family check-ins in a Hush group (vibeloop6, next phase, OFF)

@@ -3,7 +3,7 @@
 import { contrast } from '../lib/contrast';
 /** One festival's theme, made and mended by the server (festival_looks.tokens): the app only puts it on. */
 export type Tones = Record<'bg' | 'card' | 'card2' | 'text' | 'soft' | 'main' | 'second' | 'line' | 'onMain' | 'danger', string>;
-export type Festival = { id: string; name: string; kind: string; colors: string[]; look: string[]; theme: { dark: Tones; light: Tones }; fall: string; art: string; pat: number[]; scene: string; frame: string; icon: string;
+export type Festival = { id: string; name: string; kind: string; colors: string[]; look: string[]; theme: { dark: Tones; light: Tones }; fall: string; art: string; pat: number[]; scene: string; frame: string; icon: string; /** the letters of its greeting (lib/videoLook useLetters) */ type?: string;
   greet: string; own?: string; lang?: string; part?: string; /** the scene as a still picture, on our own server */ pic?: string; why?: Why; main?: boolean; also?: string[]; startAt: number; endAt: number; /** when the whole festival is over; none: endAt */ until?: number; hand?: boolean; /** a day of the district they chose: it has no card, words or sticker of its own */ local?: boolean; /** RAJI opens with the greeting today (festivalRaji) */ raji?: boolean; /** how pages open on this day (festivalMotion) */ move?: string };
 /** Why the app looks like this today: the kind of day, where its date was checked, and whether the moon may still move it. */
 export type Why = { cls: string; states: string[]; source?: string; moon?: boolean };

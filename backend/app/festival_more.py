@@ -42,7 +42,7 @@ def planned(v: dict, p: dict, st: str, user, t: int) -> dict | None:
     """The look staff planned for this moment and this person. Of several the narrower one goes first (more is asked of who sees it, then fewer states), then the one that starts later; when it ends the other is there again.
     It needs the same checks as a day (F.ready), and a festival that is stopped, a quiet day and the person's own choice go first."""
     if v.get("stop") or p.get("noFestivals") or p.get("mode") == "original": return None
-    now = [w for w in v.get("plans") or [] if w["startAt"] <= t < w["endAt"] and F.ready(w, w["id"]) and w["id"] not in (v.get("off") or ()) and _takes(w, p, st, user)]
+    now = [w for w in v.get("plans") or [] if w["startAt"] <= t < w["endAt"] and F.ready(w, w["id"]) and w["id"] in (v.get("looked") or ()) and w["id"] not in (v.get("off") or ()) and _takes(w, p, st, user)]
     if not now: return None
     d = dt.datetime.fromtimestamp((t + F.IST) / 1000, dt.timezone.utc).date(); places = [st, *([p["home"]] if p.get("home") else [])]; q = F.quiet(v, places, d)
     if q == "quiet": return None
@@ -143,12 +143,12 @@ def near(v: dict, d: dt.date, n: int = NEAR) -> list[dict]:
     for r in v.get("local") or []:
         if not r.get("by2") and d.isoformat() <= r["date"] <= end.isoformat(): out["local:" + r["k"]] = {"key": "local:" + r["k"], "id": r["like"], "name": r["name"], "date": r["date"], "why": "one"}
     for w in v.get("plans") or []:
-        if not F.ready(w, w["id"]) and w["endAt"] > M.now_ms() and (on := dt.datetime.fromtimestamp((w["startAt"] + F.IST) / 1000, dt.timezone.utc).date()) <= end: out["plan:" + w["k"]] = {"key": "plan:" + w["k"], "id": w["id"], "name": f"Planned look {F.book()['by'][w['id']]['name']}", "date": max(on, d).isoformat(), "why": "one"}
+        if (wait := "one" if not F.ready(w, w["id"]) else "look" if w["id"] not in (v.get("looked") or ()) else "") and w["endAt"] > M.now_ms() and (on := dt.datetime.fromtimestamp((w["startAt"] + F.IST) / 1000, dt.timezone.utc).date()) <= end: out["plan:" + w["k"]] = {"key": "plan:" + w["k"], "id": w["id"], "name": f"Planned look {F.book()['by'][w['id']]['name']}", "date": max(on, d).isoformat(), "why": wait}
     return sorted(out.values(), key=lambda r: r["date"])
 
 @router.get("/admin/festivals/more")
 def more(a: M.User = Depends(READ), db: Session = Depends(get_db)):
-    v = F.pack(db); run = db.get(M.KV, (F.NS, "notice")); return {"plans": [{**w, "ready": F.ready(w, w["id"])} for w in v.get("plans") or []], "local": v.get("local") or [], "near": near(v, F.today()), "told": dict(run.value or {}) if run else {}}
+    v = F.pack(db); run = db.get(M.KV, (F.NS, "notice")); return {"plans": [{**w, "ready": F.ready(w, w["id"]), "looked": w["id"] in v["looked"]} for w in v.get("plans") or []], "local": v.get("local") or [], "near": near(v, F.today()), "told": dict(run.value or {}) if run else {}}
 
 class Plan(BaseModel):
     k: str | None = Field(None, max_length=12); id: str = Field(max_length=40); startAt: int; endAt: int; states: list[str] = Field(default_factory=list, max_length=40); langs: list[str] = Field(default_factory=list, max_length=25); newDays: int = Field(0, ge=0, le=60)
@@ -165,6 +165,7 @@ def put_plan(b: Plan, a: M.User = Depends(WRITE), db: Session = Depends(get_db))
     w = {**b.model_dump(), **both, "k": b.k or secrets.token_hex(4), "states": sorted({s.upper() for s in b.states}), "by": a.handle, "at": M.now_ms()}
     def change(v):
         rest = [q for q in v.get("plans") or [] if q["k"] != w["k"] and q["endAt"] > M.now_ms() - 30 * F.DAY]
+        F.need_look(db, v, b.id)
         if len(rest) >= 40: raise HTTPException(409, "Up to 40 planned looks. Remove one first")
         v["plans"] = sorted([*rest, w], key=lambda q: q["startAt"])
     F._save(db, a, f"planned look: {x['name']}", change); return more(a, db)

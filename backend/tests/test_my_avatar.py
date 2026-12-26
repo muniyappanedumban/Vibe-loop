@@ -59,6 +59,15 @@ def test_only_a_recipe_comes_in(client, riya, on, bad):
     agree(client, riya); assert client.put("/me/avatar", headers=riya, json={**PHOTO, **bad}).status_code == 422 and row() is None
 
 
+def test_old_names_of_clothes_still_open(client, admin, riya, on):
+    from app import my_avatar as A, avatar_use as U
+    ids = {x["id"] for k in ("clothes", "grounds") for x in A.WEAR[k]}; assert set(A.WAS.values()) <= ids and not set(A.WAS) & ids
+    r = put(client, riya, {"recipe": RECIPE, "wear": {"clothes": "saffronWhiteGreen", "ground": "threecolours"}}); assert r.status_code == 200, r.text; assert row()["wear"] == {"clothes": "blueGold", "ground": "goldnight"}
+    with SessionLocal() as db: k = db.get(M.KV, (K.NS, ME)); k.value = {**k.value, "wear": {"clothes": "saffronWhiteGreen", "ground": "threecolours"}}; db.commit()      # as it was saved before
+    assert client.get("/me/avatar", headers=riya).json()["mine"]["wear"] == {"clothes": "blueGold", "ground": "goldnight"}
+    with SessionLocal() as db: db.merge(M.KV(ns=U.K.NS, key="x-old", value={"yes": 1, "sets": {"saffronWhiteGreen": {"plain": "p"}, "": {"plain": "q"}}})); db.flush(); assert U.kept(db, "x-old") == {"yes": 1, "sets": {"": {"plain": "q"}, "blueGold": {"plain": "p"}}}; db.rollback()
+
+
 def test_what_the_admin_offers(client, admin, riya, on):
     agree(client, riya); values(client, admin, photos=2, styles=["Clay"], levels=["light"], wear=False); got = client.get("/me/avatar", headers=riya).json()
     assert got["photos"] == 2 and got["styles"] == ["Clay"] and got["levels"] == ["light"] and got["clothes"] and not any(x["festival"] for x in got["clothes"] + got["grounds"])

@@ -112,6 +112,7 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
     { route: 'Handy', label: 'Handy answers', sub: 'Small answers for shop, travel, money and more', icon: 'bulb', needs: 'handy' },
     { route: 'Features', label: "What's In", sub: 'Every feature and its status (staff / testing)', icon: 'star', needs: 'trendcheck' }] },
   { key: 'settings', label: 'Settings', icon: 'gear', module: 'social', rows: [{ route: 'SettingsHub', label: 'Control Room', sub: 'Account, privacy, notifications and more', icon: 'gear' },
+    { route: 'FestivalDays', label: 'Festivals', sub: 'Your state, one festival, or always the original look', icon: 'spark', needs: 'festivalLooks' },
     { route: 'PhotoColours', label: 'Colours from a photo', sub: 'Your photo gives the app its colours', icon: 'palette', needs: 'photoColours' },
     { route: 'MakeSpace', label: 'Make space', sub: 'Same photo twice, blurred photos, big videos', icon: 'trash', needs: 'spaceSaver' },
     { route: 'SoundAlert', label: 'Sound alerts', sub: 'See and feel a door bell or an alarm', icon: 'bell', needs: 'soundAlert' }] },
@@ -145,6 +146,7 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
     { route: 'ContentHub', label: 'Help & Support', icon: 'bulb' }, { route: 'SpeakUp', label: 'Speak Up', sub: 'Report a problem', icon: 'flag' }] },
   { key: 'hush-settings', label: 'Settings', icon: 'gear', module: 'chat', rows: [
     { route: 'HushSettings', label: 'Hush Control Room', icon: 'gear', needs: 'hushSettings' }, { route: 'LanguageRegion', label: 'Region & Lingo', icon: 'globe' }, { route: 'HushExtras', label: 'Hush Extras', icon: 'spark' },
+    { route: 'FestivalDays', label: 'Festivals', sub: 'Your state, one festival, or always the original look', icon: 'spark', needs: 'festivalLooks' },
     { route: 'Business', label: 'Ads Manager', sub: 'Promote your business', icon: 'chart' }] },   // shown while adsManagerApp is on (sectionSwitches: OPT_IN_ROUTES)
 ];
 

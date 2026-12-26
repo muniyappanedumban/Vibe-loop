@@ -120,6 +120,8 @@ def seen(b: SeenIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     v = F._by_id(F.pack(db)); x = F.row(v, b.id)
     if b.look.model_dump() != _look(x): raise HTTPException(409, "It was changed meanwhile. Look at it again")
     r = kv_lock(db, SEEN, f"festival:{b.id}", {}); r.value = {"by": a.handle, "at": M.now_ms(), "ok": b.ok, "note": b.note.strip(), **_look(x)}
+    from .routes_config import bump
+    bump(db)      # a look put on by hand or planned waits for this word (festival_looks.looked)
     audit(db, a.handle, "look.seen", f"festival {b.id}: {'fine' if b.ok else b.note.strip()}"[:200]); db.commit(); return {"rows": festival(v, x, F.today(), r.value)}
 
 

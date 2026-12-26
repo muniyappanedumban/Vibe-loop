@@ -11,16 +11,19 @@ import { Btn, Card, Chip, Choices, Field, Header, LoadError, Row, Screen, Sectio
 import { call } from '../lib/api';
 import { LANG_NAMES, loadConfig, t as $t, useConfig, useSwitch } from '../lib/config';
 import { IN_STATES, stateName } from '../lib/india';
+import { linkInk } from '../lib/linkInk';
 import { date } from '../lib/locale';
 import { wearNow } from '../theme/festivalWear';
 import type { Festival, Why } from '../theme/festivalLook';
 import { C, S, T } from '../theme/tokens';
 const K = 'app.screens.FestivalDays.';
-type Item = { id: string; name: string; date: string; kind: string; states: string[]; colors: string[]; pat: number[]; hidden?: boolean; greet: string; own?: string; calm?: boolean; pic?: string; why?: Why; /** a day of their own district, by its own name */ local?: boolean };
+type Item = { id: string; name: string; date: string; kind: string; states: string[]; colors: string[]; pat: number[]; hidden?: boolean; greet: string; own?: string; type?: string; calm?: boolean; pic?: string; why?: Why; /** a day of their own district, by its own name */ local?: boolean };
+/** The coming days banks and state offices are closed, from the state's own list; null: nobody has compared a list of this state yet. */
+export type Closed = { state: string; rows: { date: string; name: string; bank: boolean; office: boolean; moon?: boolean; part?: string }[]; source: string; url: string; /** the list names the days of the banks too */ banks: boolean };
 /** id, name, its states (none: all India), whether it has a picture, a quiet day */
 type Known = [string, string, string[], boolean, boolean];
 type Mine = { noFestivals?: boolean; mode?: string; one?: string; home?: string; hide?: string[]; communities?: string[]; district?: string; districtState?: string; lang?: string; raji?: boolean };
-type Page = { state: string; now: Festival | null; mine: Mine; communities: string[]; pics: string; names: Known[]; items: Item[] };
+type Page = { state: string; closed?: Closed | null; now: Festival | null; mine: Mine; communities: string[]; pics: string; names: Known[]; items: Item[] };
 type Words = { who: string; lang: string; text: string }[];
 const day = (d: string) => date(new Date(d + 'T00:00:00+05:30'), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 const MODES = () => [{ key: 'region', label: $t(K + 'region', 'My state and all India') }, { key: 'india', label: $t(K + 'india', 'All India only') }, { key: 'one', label: $t(K + 'one', 'One festival I pick') }, { key: 'still', label: $t(K + 'still', 'Colours and words, no falling shapes') }, { key: 'original', label: $t(K + 'original', 'Always the original LoopVib look') }];
@@ -51,7 +54,7 @@ export function FestivalDays({ navigation }: any) {
   const put = async (b: Record<string, unknown>) => { if (busy) return; setBusy(true); try { setD(await call<Page>('PUT', '/me/festivals', b)); await loadConfig().catch(() => {}); const c = useConfig.getState().cfg; await wearNow(c.festival ?? null); } catch (e: any) { show(e?.message ?? $t(K + 'not_saved', 'Not saved. Try again.'), 'err'); } finally { setBusy(false); } };
   const used = (id: string, what: string) => { call('POST', '/me/festivals/used', { id, what }).catch(() => {}); };
   const card = (id: string) => { used(id, 'card'); navigation.push('Engines', { kind: 'festivalScene', id }); };
-  const poster = (x: { id: string; name: string; greet?: string; own?: string; pic?: string; calm?: boolean }) => { used(x.id, 'poster'); navigation.navigate('PosterMaker', { lines: { title: x.calm ? x.name : x.own ?? x.greet ?? x.name, detail: !x.calm && x.own ? x.greet : '' }, scene: x.pic }); };
+  const poster = (x: { id: string; name: string; greet?: string; own?: string; type?: string; pic?: string; calm?: boolean }) => { used(x.id, 'poster'); navigation.navigate('PosterMaker', { lines: { title: x.calm ? x.name : x.own ?? x.greet ?? x.name, detail: !x.calm && x.own ? x.greet : '' }, scene: x.pic, type: x.type }); };
   const sticker = async (id: string) => { if (busy) return; setBusy(true); try { await call('POST', '/me/festivals/sticker', { id }); show($t(K + 'sticker_ready', 'It is with your own stickers in Hush.')); } catch (e: any) { show(e?.message ?? $t(K + 'not_saved', 'Not saved. Try again.'), 'err'); } finally { setBusy(false); } };
   /** What can be made of its scene; nothing is posted or sent by itself. A quiet day keeps only the poster, and only where the festival has a quiet scene of its own: its name, no greeting. No sticker (the server gives none). */
   const go = { film: useSwitch('avatarUse') && films, script: useSwitch('rji') && plans, tags: useSwitch('rji') && writes }, idea = (x: { name: string; greet?: string; own?: string }) => [x.name, x.own ?? x.greet].filter(Boolean).join(': ');
@@ -72,6 +75,7 @@ export function FestivalDays({ navigation }: any) {
             <Btn small kind="ghost" disabled={busy} title={x.hidden ? $t(K + 'show', 'Show it again') : $t(K + 'hide', 'Hide this one')} onPress={() => void put({ hide: x.hidden ? hide.filter(i => i !== x.id) : [...hide, x.id] })} /></View>{x.calm ? <Text style={T.small}>{$t(K + 'quiet', 'A quiet day. LoopVib keeps its usual look, without effects or greetings.')}</Text> : <><Ready id={x.id} name={x.name} onUsed={() => used(x.id, 'words')} />{writer ? <FestivalMake id={x.id} name={x.name} film={go.film} /> : null}</>}</View> : null}</View>)}
         {!d.items.length ? <EmptyNote text={$t(K + 'none', 'No confirmed festival day is near. Days appear here after our team has checked them.')} /> : null}
         {d.items.length > all ? <Btn small kind="ghost" title={$t(K + 'more_days', 'More days')} onPress={() => setAll(n => n + 20)} /> : null}</Card></Section>
+      {d.closed?.rows.length ? <Shut c={d.closed} /> : null}
       <Find d={d} busy={busy} makes={makes} onOne={i => void put({ mode: 'one', one: i, noFestivals: null })} />
       <Section title={$t(K + 'choice', 'What you want to see')}><Card style={{ gap: S.sm }}>
         <Choices options={MODES()} value={mode} onChange={(v: string) => { if (v === 'one' && !m.one) { setMore(true); } void put({ mode: v === 'region' ? null : v, noFestivals: null }); }} />
@@ -85,6 +89,15 @@ export function FestivalDays({ navigation }: any) {
       </Card></Section>
       <AppIconPicker /></>}
   </Screen>{toast}</View>;
+}
+/** Banks and offices: which are closed on which day, and where that is written. */
+function Shut({ c }: { c: Closed }) {
+  const [all, setAll] = useState(false), what = (r: Closed['rows'][number]) => (r.bank && r.office ? $t(K + 'shut_both', 'Banks and state offices are closed') : r.bank ? $t(K + 'shut_banks', 'Banks are closed') : $t(K + 'shut_offices', 'State offices are closed'));
+  return <Section title={$t(K + 'shut', 'Banks and offices')}><Card style={{ gap: S.sm }}>
+    {c.rows.slice(0, all ? undefined : 4).map(r => <View key={r.date + r.name + (r.part ?? '')} style={{ gap: 2 }}><Text style={T.body}>{r.name}</Text><Text style={T.small}>{[day(r.date), what(r), r.part, r.moon ? $t(K + 'why_moon', 'the moon can move it by a day') : ''].filter(Boolean).join(' · ')}</Text></View>)}
+    {!all && c.rows.length > 4 ? <Btn small kind="ghost" title={$t(K + 'more_days', 'More days')} onPress={() => setAll(true)} /> : null}
+    <Text style={T.small}>{$t(K + 'shut_rest', 'Sundays, and the second and fourth Saturday for banks, are not listed.')}{c.banks ? '' : ' ' + $t(K + 'shut_no_banks', 'This list names only the offices, not the banks.')}</Text>
+    <Pressable onPress={() => { Linking.openURL(c.url).catch(() => {}); }} accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center' }}><Text style={[T.small, { color: linkInk() }]}>{$t(K + 'shut_from', 'From the official list')}: {c.source}</Text></Pressable></Card></Section>;
 }
 /** The days of one district: chosen here by hand, from the lists of the state they live in and the one they call home. It is kept with its state: two states can have a district of one name. */
 function Districts({ states, value, at, on }: { states: string[]; value: string | null; at: string; on: (v: string | null, state: string | null) => void }) {

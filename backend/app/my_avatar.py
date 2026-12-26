@@ -25,6 +25,7 @@ from .security import audit, current_user
 
 router = APIRouter(tags=["avatar"])
 WEAR = json.loads((pathlib.Path(__file__).parent / "data/avatar_wear.json").read_text(encoding="utf-8"))
+WAS = WEAR["was"]      # clothes and backgrounds that have a new name: what was saved under the old one opens in the new
 DAY = 86_400_000; HEX = r"^#[0-9a-fA-F]{6}$"
 Step = Field(0, ge=-8, le=8, strict=True)
 
@@ -72,7 +73,9 @@ def agreed(db: Session, uid: str) -> bool:
     return state(db, uid)["face"]["accepted"]
 
 
-def mine(db: Session, uid: str) -> dict | None: return db.scalar(select(M.KV.value).where(M.KV.ns == K.NS, M.KV.key == uid))      # read fresh each time, never a copy from before the lock
+def mine(db: Session, uid: str) -> dict | None:
+    v = db.scalar(select(M.KV.value).where(M.KV.ns == K.NS, M.KV.key == uid))      # read fresh each time, never a copy from before the lock
+    return {**v, "wear": {k: WAS.get(x, x) for k, x in v["wear"].items()}} if v and v.get("wear") else v
 
 
 def rough(h: str) -> str:
@@ -116,7 +119,7 @@ def keep(b: AvatarIn, u: M.User = Depends(write_limit("pref")), db: Session = De
     elif made == "photo" and (old or {}).get("made") != "photo": raise HTTPException(400, "The report about the photos is missing")
     if r["style"] not in (value(db, u, "styles") or ["Soft"]): raise HTTPException(400, "This style is not offered")
     if K.LEVELS[b.level - 1] not in (value(db, u, "levels") or ["light"]): raise HTTPException(400, "This is not offered")
-    l = offered(db, u)
+    l = offered(db, u); b.wear.clothes, b.wear.ground = (WAS.get(w, w) for w in (b.wear.clothes, b.wear.ground))
     for k, x in (("clothes", l["clothes"]), ("ground", l["grounds"])):
         if (w := getattr(b.wear, k)) and w not in {q["id"] for q in x}: raise HTTPException(400, "This is not in the list")
     for k in ("skin", "hairColour", "lips", "eyes", "cloth"): r[k] = rough(r[k])
