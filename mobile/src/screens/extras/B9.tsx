@@ -1,3 +1,4 @@
+import { rupees } from '../../lib/locale';
 import { offsetMinutes, offsetText } from '../../lib/utcOffset';
 import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { SessionsLink } from '../LoopSessions';
@@ -34,7 +35,7 @@ const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
 const Empty = ({ text }: { text: string }) => <Card><Text style={T.small}>{text}</Text></Card>;
 const isOn = (k: string) => (useConfig.getState().cfg as any)?.addons?.hush?.[k] !== false;
 const Off = ({ name }: { name: string }) => <Screen><Header title={name} /><Empty text={`${name} is switched off right now.`} /></Screen>;
-const money = (minor: number, cur: string) => `${cur === 'INR' ? '₹' : cur + ' '}${(minor / 100).toFixed(2)}`;
+const money = (minor: number, cur: string) => rupees(minor, cur === 'INR' ? '₹' : cur + ' ');
 const cid = (route: any): string | null => route?.params?.convId ?? null;
 function useAct(show: (m: string, k?: 'ok' | 'err') => void) {
   const [busy, setBusy] = useState(false);

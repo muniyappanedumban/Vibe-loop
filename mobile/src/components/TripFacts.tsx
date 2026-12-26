@@ -1,6 +1,7 @@
 // Trip story facts (21 Dec, vibeloop8; tripFacts OFF): tables our team fills in (heights, tolls, tunnels, typical weather, time abroad,
 // tides, states, checkposts), the person's own step count, sharp bends, their own clips, and a stop bell that rings near a chosen stop
 // while this screen is open (on the phone only; nothing is sent). An empty table says "not available yet"; nothing is made up.
+import { rupees } from '../lib/locale';
 import React, { useEffect, useRef, useState } from 'react';
 import { Text, Vibration, View } from 'react-native';
 import { t as $t } from '../lib/config';
@@ -18,7 +19,6 @@ export const FACT_WORDS: Record<string, () => string> = {
 };
 type Stop = { id: string; lat: number; lng: number; place?: string | null };
 const box = { backgroundColor: '#11161d', borderRadius: 16, padding: 12, gap: 4, marginTop: 8 } as const; const w = { color: '#fff' } as const;
-const rupees = (p: number) => `₹${Math.round(p / 100)}`;
 
 function line(k: string, r: any): string {
   switch (k) {

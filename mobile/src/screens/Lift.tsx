@@ -203,7 +203,7 @@ function SplitCard({ o, put, run }: { o: any; put: (o: any) => void; run: (f: ()
   const sp = o.split as { n: number; each: number | null; names: string[] } | undefined;
   const send = () => run(async () => put(await call<any>('POST', `/lift/orders/${encodeURIComponent(o.id)}/split`, { people: ids.split(/[\s,]+/).filter(Boolean).slice(0, 3) })));
   return <Card style={{ marginBottom: S.md }}><Text style={[T.h3, { marginBottom: 6 }]}>{$t('app.lift.split', 'Split the fare')}</Text>
-    {sp ? <Text style={T.body}>{$t('app.lift.split_each', 'Your part: {a}. Shared with {n}.').replace('{a}', sp.each === null ? '—' : `₹${Math.round(sp.each / 100)}`).replace('{n}', sp.names.join(', '))}</Text> : null}
+    {sp ? <Text style={T.body}>{$t('app.lift.split_each', 'Your part: {a}. Shared with {n}.').replace('{a}', inr(sp.each)).replace('{n}', sp.names.join(', '))}</Text> : null}
     {o.side === 'person' ? <><Field label={$t('app.lift.split_who', '@IDs of up to three friends')} value={ids} onChangeText={setIds} maxLength={120} autoCapitalize="none" /><Btn small title={$t('app.lift.split_go', 'Share the fare')} onPress={send} disabled={!ids.trim()} /></> : null}
     <Text style={[T.small, { marginTop: 6 }]}>{$t('app.lift.split_note', 'Each pays the driver their own part.')}</Text></Card>;
 }

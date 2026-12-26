@@ -1,4 +1,5 @@
 // Quotations in a business chat (features.bizQuotes OFF; server biz_quotes.py). The customer accepts or declines while it is open; nothing is paid here.
+import { rupees as rs } from '../lib/locale';
 import React, { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { call } from '../lib/api';
@@ -7,7 +8,6 @@ import { t as $t } from '../lib/config';
 import { S, vfs } from '../theme/tokens';
 
 type Quote = { id: string; lines: { title: string; qty: number; paise: number }[]; gstPct: number; note: string; status: string; open: boolean; subtotal: number; cgst: number; sgst: number; total: number };
-const rs = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
 
 export function QuoteCard({ id, me, text, ink, soft, accent }: { id: string; me: boolean; text: string; ink: string; soft: string; accent: string }) {
   const [q, setQ] = useState<Quote | null>(null); const [busy, setBusy] = useState(false);

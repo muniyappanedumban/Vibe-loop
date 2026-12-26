@@ -8,6 +8,6 @@ export function whyLine(t: Tool): string {
   return { admin: 'Switched off by LoopVib', you: 'You switched this off', plan: 'In the business plan', limit: "Today's uses are finished. Come back tomorrow." }[t.why ?? 'admin'];
 }
 /** Paise to a rupee label without paise when they are zero: 19900 -> ₹199. */
-export const rupees = (paise: number): string => '₹' + (paise % 100 === 0 ? String(paise / 100) : (paise / 100).toFixed(2));
+export { rupees } from './locale';
 /** The owner's lines as points: trimmed, empty ones dropped, eight at most, 160 letters each. */
 export const pointsOf = (text: string): string[] => text.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 8).map(x => x.slice(0, 160));

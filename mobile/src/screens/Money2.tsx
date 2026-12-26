@@ -11,7 +11,7 @@ import { PlanTrial } from '../components/PlanTrial';
 import { PlayPlans } from '../components/PlayPlans';
 import { t as $t } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
-import { date, num } from '../lib/locale';
+import { date } from '../lib/locale';
 import { tall, twoLines } from '../lib/tall';
 import { rupees } from '../lib/billPreview';
 // Admin-switchable money features. Each screen renders only when the server config enables it (money && feature).
@@ -60,7 +60,7 @@ export function PayMethods({ kind }: { kind?: PayKind } = {}) {
   const upi = m.upi?.enabled ? `UPI${[m.upi.intent && 'app', m.upi.collect && 'UPI ID', m.upi.qr && 'QR'].filter(Boolean).length ? ` (${[m.upi.intent && 'app', m.upi.collect && 'UPI ID', m.upi.qr && 'QR'].filter(Boolean).join(' · ')})` : ''}` : null;
   const ways = [upi, m.card && 'cards', m.netbanking && 'netbanking', m.wallet && 'wallets'].filter(Boolean);
   const onlyUpi = m.upi?.enabled && !m.card && !m.netbanking && !m.wallet;
-  return <Text style={[T.small, { marginBottom: 8 }]}>{ways.length ? `Pay by ${ways.join(', ')}.` : 'Payments are paused right now.'}{m.minOrder ? ` Minimum ₹${num(m.minOrder / 100, 3)}.` : ''}{onlyUpi && m.upi?.maxPerTxn ? ` UPI limit ₹${num(m.upi.maxPerTxn / 100, 3)} per payment.` : ''}</Text>;
+  return <Text style={[T.small, { marginBottom: 8 }]}>{ways.length ? `Pay by ${ways.join(', ')}.` : 'Payments are paused right now.'}{m.minOrder ? ` Minimum ${rupees(m.minOrder)}.` : ''}{onlyUpi && m.upi?.maxPerTxn ? ` UPI limit ${rupees(m.upi.maxPerTxn)} per payment.` : ''}</Text>;
 }
 
 /** #259: paid files are only for buyers — GET /store/products/{id}/access returns a short-lived signed link. */
@@ -253,7 +253,7 @@ export function CashFlow({ navigation }: any) {
       <Header title={$t("app.screens.Money2.cash_flow", "Cash Flow")} sub={$t("app.screens.Money2.your_real_income_from_paid_orders_only", "Your real income from paid orders only")} />
       {!me ? <LoadState loading={!err && online()} err={err} offline={!online()} onRetry={read} /> : null}{/* no ₹0 before the sums were read */}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        {(!me ? [] : [['Props', inc.tips], ['Shop', inc.store], ['Passes', inc.subs], ['Fees', inc.fees], ['Net', inc.net]]).map(([l, v]) => <Card key={l as string} style={{ width: '48%' }}><Text style={T.small}>{l as string}</Text><Text style={T.h1}>₹{(((v as number) ?? 0) / 100).toFixed(0)}</Text></Card>)}
+        {(!me ? [] : [['Props', inc.tips], ['Shop', inc.store], ['Passes', inc.subs], ['Fees', inc.fees], ['Net', inc.net]]).map(([l, v]) => <Card key={l as string} style={{ width: '48%' }}><Text style={T.small}>{l as string}</Text><Text style={T.h1}>{rupees((v as number) ?? 0)}</Text></Card>)}
       </View>
       <Eligibility />
       <Card style={{ marginTop: 12 }}>

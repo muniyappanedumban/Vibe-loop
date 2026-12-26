@@ -6,7 +6,7 @@ import { Text } from 'react-native';
 import { S, T } from '../theme/tokens';
 import { Card } from './UI';
 import { t as $t, useSwitch } from '../lib/config';
-import { num } from '../lib/locale';
+import { rupees } from '../lib/locale';
 import { call } from '../lib/api';
 
 type Item = { id: string; title: string; price: number; currency: string };
@@ -16,7 +16,7 @@ export function useShopPrice(url?: string | null): Item | null {
   useEffect(() => { setIt(null); if (!ours) return; let live = true; const t = setTimeout(() => { call<{ product: Item | null }>('GET', `/me/links/shop-price?url=${encodeURIComponent(u)}`).then(r => { if (live) setIt(r.product); }).catch(() => {}); }, 500); return () => { live = false; clearTimeout(t); }; }, [ours, u]);
   return it;
 }
-export const shopPrice = (x: Item) => `${x.currency === 'INR' ? '₹' : `${x.currency} `}${num(x.price / 100, 2)}`;
+export const shopPrice = (x: Item) => rupees(x.price, x.currency === 'INR' ? '₹' : `${x.currency} `);
 
 type P = { domain: string; title: string | null; description: string | null; siteName: string | null };
 export function LinkCard({ url }: { url: string }) {

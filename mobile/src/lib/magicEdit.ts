@@ -25,7 +25,7 @@ export function thin(p: number[]): number[] {
 }
 /** The rectangle a picture fills inside a box when all of it is shown. */
 export function fitIn(W: number, H: number, ar: number): { w: number; h: number } { const w = Math.min(W, H * ar); return { w, h: w / ar }; }
-export const rupees = (p: number) => `₹${(p / 100).toFixed(2).replace(/\.00$/, '')}`;
+export { rupees } from './locale';
 
 export type Price = { over: number; price: number | null; canBuy: boolean; perDay: number | null };
 export const priceOf = (tool: ToolId, n: number, use: Use) => call<Price>('GET', `/media/magic-edit/price?tool=${tool}&n=${n}&use=${use}`);

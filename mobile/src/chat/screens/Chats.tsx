@@ -24,7 +24,7 @@ import { useStyles } from '../../theme/useStyles';
 import { speakUp } from '../../lib/speakUp';
 import { inkOn } from '../../lib/contrast';
 import { t as $t, useSwitch } from '../../lib/config'; import { billPage } from '../../lib/bills';
-import { clockTime, date as dayText } from '../../lib/locale';
+import { clockTime, date as dayText, rupees } from '../../lib/locale';
 import { useDesk, DeskChats } from '../WebDesk';
 import { StatusMark } from '../StatusMark';
 import { markStyle } from '../../lib/statusMarks';
@@ -1007,9 +1007,9 @@ function Bubble({ vanish, sky2, nameOf, peer, run, mood, m, me, theme, name, onL
       </View>)
     : (msg.ref as any)?.quote?.id ? <QuoteCard id={(msg.ref as any).quote.id} me={me} text={msg.text} ink={me ? '#fff' : CC.ink} soft={me ? 'rgba(255,255,255,.8)' : CC.inkSoft} accent={me ? '#fff' : CC.aqua} />
     : payRef ? (
-      <View style={{ gap: S.xs, minWidth: 180 }}><Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>₹{(payRef.amount / 100).toLocaleString('en-IN')}</Text>
+      <View style={{ gap: S.xs, minWidth: 180 }}><Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{rupees(payRef.amount)}</Text>
         {payRef.status === 'paid' ? <Text style={{ color: me ? '#fff' : CC.aqua, fontWeight: '700' }}>{$t('app.chat.BizShop.paid', 'Paid')}</Text>
-          : !me && payNow ? <Pressable hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }} accessibilityRole="button" onPress={() => checkout(`/pay-requests/${payRef.id}/pay`, {}, (m: string) => m && undefined)}><Text style={{ fontWeight: '700', color: CC.aqua }}>{payTitle(`₹${(payRef.amount / 100).toLocaleString('en-IN')}`)}</Text></Pressable> : null}
+          : !me && payNow ? <Pressable hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }} accessibilityRole="button" onPress={() => checkout(`/pay-requests/${payRef.id}/pay`, {}, (m: string) => m && undefined)}><Text style={{ fontWeight: '700', color: CC.aqua }}>{payTitle(rupees(payRef.amount))}</Text></Pressable> : null}
         <Text style={{ fontSize: vfs(11), color: me ? 'rgba(255,255,255,.8)' : CC.inkSoft }}>{said}</Text></View>)
     : shopRef ? (
       <Pressable onPress={() => bizNav.navigate('BizShop', { id: shopRef.shop })} accessibilityRole="button" accessibilityLabel={`${shopRef.title}, ${$t('app.chat.BizShop.open_shop', 'Open shop')}`} style={{ gap: S.xs, minWidth: 180 }}>
