@@ -185,7 +185,7 @@ def fit_list(mine: bool = False, cursor: int = Query(0, ge=0), u: M.User = Depen
     need(db, u, F_FIT, "Fit Check"); bl = blocked_ids(db, u.id)
     q = select(B12Fit).order_by(B12Fit.at.desc())
     if mine: q = q.where(B12Fit.user_id == u.id)
-    elif True: q = q.where(personal_sql(B12Fit.user_id, bl.uid))
+    else: q = q.where(personal_sql(B12Fit.user_id, bl.uid))
     rows = db.scalars(q.offset(cursor).limit(20)).all()
     return {"items": [fit_json(db, f, u) for f in rows], "nextCursor": cursor + 20 if len(rows) == 20 else None}
 
@@ -322,7 +322,7 @@ def pet_of_week(db: Session, u: M.User):
     bl = blocked_ids(db, u.id)
     q = (select(B12PetLike.pet_id, func.count().label("n")).join(B12Pet, B12Pet.id == B12PetLike.pet_id)
          .where(B12PetLike.at >= now_ms() - 7 * DAY).group_by(B12PetLike.pet_id).order_by(func.count().desc(), func.min(B12PetLike.at)).limit(1))
-    if True: q = q.where(personal_sql(B12Pet.owner_id, bl.uid))
+    q = q.where(personal_sql(B12Pet.owner_id, bl.uid))
     top = db.execute(q).first()
     return pet_json(db, db.get(B12Pet, top[0]), u, top[1]) if top else None
 
@@ -330,7 +330,7 @@ def pet_of_week(db: Session, u: M.User):
 def pet_list(species: str | None = Query(None, pattern=r"^(" + "|".join(SPECIES) + r")$"), following: bool = False, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_PET, "Pet Corner"); bl = blocked_ids(db, u.id)
     q = select(B12Pet).order_by(B12Pet.at.desc())
-    if True: q = q.where(personal_sql(B12Pet.owner_id, bl.uid))
+    q = q.where(personal_sql(B12Pet.owner_id, bl.uid))
     if species: q = q.where(B12Pet.species == species)
     if following: q = q.join(B12PetFollow, B12PetFollow.pet_id == B12Pet.id).where(B12PetFollow.user_id == u.id)
     mine = db.scalars(select(B12Pet).where(B12Pet.owner_id == u.id).order_by(B12Pet.at)).all()
@@ -409,7 +409,7 @@ def deal_list(area: str | None = Query(None, max_length=60), sort: str = Query("
               u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_DEAL, "Local Deals Board"); bl = blocked_ids(db, u.id)
     q = select(B12Deal).where(B12Deal.expires_at > now_ms(), B12Deal.hidden == False)  # noqa: E712 — expired deals drop off on their own
-    if True: q = q.where(__import__('app.leaving', fromlist=['away_sql']).away_sql(B12Deal.user_id, bl.uid))
+    q = q.where(__import__('app.leaving', fromlist=['away_sql']).away_sql(B12Deal.user_id, bl.uid))
     if area: q = q.where(B12Deal.area == area_of(area))
     rows = db.scalars(q.order_by(B12Deal.expires_at if sort == "ending" else B12Deal.at.desc()).limit(200)).all()
     if sort == "top": rows = sorted(rows, key=lambda d: (-len(d.upvotes or []), -d.at))
@@ -480,7 +480,7 @@ def doodle_day(day: str | None = Query(None, pattern=r"^\d{4}-\d{2}-\d{2}$"), u:
     if d > today(): raise HTTPException(400, "That day hasn't happened yet")
     bl = __import__("app.leaving", fromlist=["Away"]).Away(db, u)   # blocked either way, or leaving (test_leaving_sweep): asked about the people in hand
     q = select(B12Doodle).where(B12Doodle.day == d).order_by(B12Doodle.at.desc()).limit(100)
-    if True: q = q.where(personal_sql(B12Doodle.user_id, bl.uid))
+    q = q.where(personal_sql(B12Doodle.user_id, bl.uid))
     rows = db.scalars(q).all(); mine = db.scalar(select(B12Doodle).where(B12Doodle.day == d, B12Doodle.user_id == u.id))
     from ..leaving import gone_for   # suspended and erased authors too (test_leaving_sweep slice 2)
     people = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({x.user_id for x in rows} or {""})))}

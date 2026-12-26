@@ -296,7 +296,6 @@ def put_zones(z: dict = Body(...), was: str | None = None, a: M.User = Depends(S
         for f in ("states", "districts", "pins"):
             if not isinstance(v.get(f, []), list) or len(v.get(f, [])) > 5000: raise HTTPException(400, f"Zone {k}: {f} must be a list (≤ 5000)")
         if any(not _re.match(r"^[1-9][0-9]{5}$", str(p)) for p in v.get("pins", [])): raise HTTPException(400, f"Zone {k}: PIN codes are 6 digits")
-    seen, cur = set(), None
     for k in z:  # no parent loops
         cur, seen = k, set()
         while cur and cur not in seen: seen.add(cur); cur = z[cur].get("parent")

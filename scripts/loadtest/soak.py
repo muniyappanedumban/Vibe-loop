@@ -37,7 +37,7 @@ async def main(a):
                     try: s = await asyncio.wait_for(me.ask(path), 30)
                     except Exception: s = 599; me.close()
                     cur["lat"].append(time.perf_counter() - t); cur["n"] += 1
-                    if s >= 500 or s == 599: cur["err"] += 1
+                    if s >= 500: cur["err"] += 1
                 await asyncio.sleep(a.pause)
 
         async def sock():

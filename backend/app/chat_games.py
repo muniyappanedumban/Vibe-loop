@@ -23,12 +23,12 @@ router = APIRouter()
 BASE["features"].setdefault("chatGames", False); BASE["features"].setdefault("gameSounds", False); BASE["features"].setdefault("gameComputer", False)
 # R51: the 30-game registry. ONE list: app/data/games30.json is a copy of the app's mobile/src/lib/games30.json (a test keeps them equal).
 import logging, json as _json, os as _os, hashlib as _hl
-REGISTRY: list[dict] = _json.load(open(_os.path.join(_os.path.dirname(__file__), "data", "games30.json"), encoding="utf-8"))
+with open(_os.path.join(_os.path.dirname(__file__), "data", "games30.json"), encoding="utf-8") as _f: REGISTRY: list[dict] = _json.load(_f)
 # R77: the owner's new 16 (vibeloop4's list, same shape + "play": turn|realtime) join the registry; the old 30 stay registered and OFF.
 _G16 = _os.path.join(_os.path.dirname(__file__), "data", "games16.json")
 if _os.path.exists(_G16):
     _old = {g["id"] for g in REGISTRY}
-    REGISTRY = REGISTRY + [g for g in _json.load(open(_G16, encoding="utf-8")) if g["id"] not in _old]   # old ids stay as they were (vibeloop4 names new ones apart)
+    with open(_G16, encoding="utf-8") as _f: REGISTRY = REGISTRY + [g for g in _json.load(_f) if g["id"] not in _old]   # old ids stay as they were (vibeloop4 names new ones apart)
 def _modes(g: dict) -> list[str]:
     """The R77 rows came without the "modes" list every other row has (the app maps over it: J1 crash). Worked out from min/max, as the 30 have it."""
     def n(k):
