@@ -55,7 +55,7 @@ def _notice(db: Session, uid: str, title: str, body: str) -> None: db.add(M.Noti
 @router.get("/me/subscription/give")
 def look(u: M.User = Depends(current_user), db: Session = Depends(get_db)): return state(db, u)
 
-class GiveIn(BaseModel): userId: str = Field(min_length=3, max_length=40)
+class GiveIn(BaseModel): userId: str = Field(min_length=1, max_length=40)
 
 @router.post("/me/subscription/give")
 def give(b: GiveIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

@@ -189,6 +189,8 @@ def grace(db: Session, s: M.Subscription, usual: int) -> int:
 
 def _register():
     from . import makerchecker as MC
-    def do(db, p, ap): return {"moves": put_move(p["pid"], MoveIn(day=p["day"], reason=p["reason"]), ap, db)["plans"]}
+    def do(db, p, ap):
+        from .price_book import may_approve_prices
+        may_approve_prices(db, ap); return {"moves": put_move(p["pid"], MoveIn(day=p["day"], reason=p["reason"]), ap, db)["plans"]}
     MC.register("plans.move")(do); MC.LOOK.setdefault("plans.move", "Plans, agreed prices: does the plan show the day asked for?")
 _register()

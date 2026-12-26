@@ -39,7 +39,7 @@ def test_opens_with_the_last_part_only(client, admin, riya, open_):
     db = SessionLocal(); assert -books(db, "parts_held") == d["parts"]["paid"] and books(db, "revenue_subscription") == 0; db.close()
     b = client.post(f"/me/orders/{oid}/parts/pay", headers=riya).json(); assert client.get(f"/me/orders/{b['orderId']}", headers=riya).json()["partOf"]["id"] == oid; pay(b["orderId"]); assert sub() is None
     pay(client.post(f"/me/orders/{oid}/parts/pay", headers=riya).json()["orderId"]); assert sub()["planId"] == P and client.get(f"/me/orders/{oid}", headers=riya).json()["status"] == "paid"
-    db = SessionLocal(); assert books(db, "parts_held") == 0 and -books(db, "revenue_subscription") - books(db, "tax_payable") == total and books(db, "gateway_clearing") == total; db.close()
+    db = SessionLocal(); assert books(db, "parts_held") == 0 and -sum(books(db, k) for k in ("deferred_revenue", "revenue_subscription", "tax_payable")) == total and books(db, "gateway_clearing") == total; db.close()
     assert client.post(f"/me/orders/{oid}/parts/pay", headers=riya).status_code == 409
     s = client.get("/admin/finance/sales?includeTest=true", headers=admin).json(); assert "part" not in str([i.get("kind") for i in s.get("items", [])])
 

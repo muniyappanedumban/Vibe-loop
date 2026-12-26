@@ -230,6 +230,8 @@ def staff_stop(oid: str, b: StopIn, a: M.User = Depends(perm("refunds")), db: Se
 
 def _register():
     from . import makerchecker as MC
-    def do(db, p, ap): return {"kinds": put_rule(p["kind"], RuleIn(**p["b"]), ap, db)["kinds"]}
+    def do(db, p, ap):
+        from .price_book import may_approve_prices
+        may_approve_prices(db, ap); return {"kinds": put_rule(p["kind"], RuleIn(**p["b"]), ap, db)["kinds"]}
     MC.register("pay.parts")(do); MC.LOOK.setdefault("pay.parts", "Payments, in parts: are the numbers of this kind the ones asked for?")
 _register()

@@ -10,6 +10,8 @@ from tests.test_v5 import set_features
 pytestmark = pytest.mark.usefixtures("dated")
 P, L, MV = "plan_backstage", "/admin/money/plan-lengths", "/admin/money/plan-moves"
 
+def cost(r):
+    with SessionLocal() as db: return db.get(M.Order, r["orderId"]).amount
 def ids(c, h): return {p["id"]: p for p in c.get("/money/plans", headers=h).json()}
 def put(c, admin, *items): return c.put(L, headers=admin, json={"items": [dict(zip(("planId", "length", "price", "active"), i)) for i in items]})
 def price(c, admin, pid, paise):
@@ -30,7 +32,7 @@ def test_lengths_many_at_once(client, admin, riya):
     assert put(client, admin, (P, "year", 500, False), (P, "year", 600, False)).status_code == 400
     plan_approved(client, put(client, admin, (P, "quarter", 26900, True), (P, "year", None, False))); have = ids(client, riya); q = have[P + "--quarter"]
     assert P + "--year" not in have and q["of"] == P and q["period"] == "quarter" and q["name"] == have[P]["name"] and 0 < q["less"] < 20 and have[P]["less"] == 0
-    r = client.post("/money/subscribe", headers=riya, json={"planId": P + "--quarter"}).json(); assert r["amount"] == 26900
+    r = client.post("/money/subscribe", headers=riya, json={"planId": P + "--quarter"}).json(); assert cost(r) == 26900
     pay(r["orderId"]); s = client.get("/me/subscription", headers=riya).json()["subscription"]; assert s["planId"] == P + "--quarter" and 90 * DAY < s["renewsAt"] - M.now_ms() <= 91 * DAY
     db = SessionLocal(); from app.routes_subs import plan_features; assert plan_features(db, P + "--quarter") == plan_features(db, P); db.close()
     set_features(client, admin, planLengths=False); assert P + "--quarter" not in ids(client, riya)      # off again: not sold, whoever has it keeps it
@@ -51,7 +53,7 @@ def test_no_trial_or_details_on_a_length(client, admin, riya):
 def test_agreed_price_stays_and_a_lower_one_counts(client, admin, riya):
     setup(client, admin); set_features(client, admin, planAgreed=True); sid = buy(); was = client.get("/me/subscription", headers=riya).json()["subscription"]["renewal"]["amount"]
     price(client, admin, P, was + 5000); shift(sid, renews_at=M.now_ms() + 2 * DAY); assert client.get("/me/subscription", headers=riya).json()["subscription"]["renewal"]["amount"] == was
-    r = client.post("/me/subscription/renew", json={}, headers=riya).json(); assert r["amount"] == was; pay(r["orderId"]); assert client.get("/me/subscription", headers=riya).json()["subscription"]["renewal"]["amount"] == was      # kept after a renewal too
+    r = client.post("/me/subscription/renew", json={}, headers=riya).json(); assert cost(r) == was; pay(r["orderId"]); assert client.get("/me/subscription", headers=riya).json()["subscription"]["renewal"]["amount"] == was      # kept after a renewal too
     price(client, admin, P, was - 1000); assert client.get("/me/subscription", headers=riya).json()["subscription"]["renewal"]["amount"] == was - 1000
     price(client, admin, P, was + 5000); set_features(client, admin, planAgreed=False); assert client.get("/me/subscription", headers=riya).json()["subscription"]["renewal"]["amount"] == was + 5000      # off: today's price, as before
 
