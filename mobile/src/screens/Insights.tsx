@@ -22,17 +22,18 @@ import { C, S, T } from '../theme/tokens';
 import { Mo } from '../lib/motionKit';
 import { Screen, Header, Card, Btn, Field, Row, Toggle, Chip, Bar, Section, Tag, useToast, LoadError, LoadState } from '../components/UI';
 import { call, online } from '../lib/api';
+import { useNewest } from '../lib/newest';
 import { lexText } from '../lib/lexicon';
 import { ago } from '../lib/util';
 import { countWord } from '../lib/glowGaps';
 import { ActiveHoursCard } from './GlowCreator';
 
 function useLoad<X>(path: string | null, deps: any[] = []) {
-  const [data, setData] = useState<X | null>(null); const [err, setErr] = useState('');
+  const [data, setData] = useState<X | null>(null); const [err, setErr] = useState(''); const ask = useNewest();
   const load = useCallback(() => {
     if (!path) return;
     if (!online()) { setErr('Sign in to use this.'); return; }
-    call<X>('GET', path).then(d => { setData(d); setErr(''); }).catch(e => setErr(e.message));
+    ask(call<X>('GET', path), d => { setData(d); setErr(''); }, e => setErr(e.message));
   }, [path, ...deps]);
   usePulled(load);
   useFocusEffect(load);

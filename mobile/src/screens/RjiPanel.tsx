@@ -9,6 +9,7 @@ import { t as $t, useConfig } from '../lib/config';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Segmented, useToast, LoadState, ToggleRow } from '../components/UI';
 import { C, S, T } from '../theme/tokens';
 import { call } from '../lib/api';
+import { useNewest } from '../lib/newest';
 import { confirm } from '../lib/dialog';
 import { useSkyline } from '../theme/skylineHooks';
 import { SkylinePills } from '../components/SkylinePills';
@@ -108,7 +109,7 @@ function MemoryTab({ show }: P) {
 function HistoryTab({ show }: P) {
   const on = useFlag('rji'); /* vl10: same as memory */ const [items, setItems] = useState<Conv[] | null>(null); const [err, setErr] = useState<string | null>(null);
   const [q, setQ] = useState(''); const [arch, setArch] = useState(false); const [ren, setRen] = useState<{ id: string; title: string } | null>(null);
-  const load = () => { setErr(null); call<{ items: Conv[] }>('GET', `/rji/conversations?q=${encodeURIComponent(q.trim())}&archived=${arch}`).then(r => setItems(r.items)).catch(e => setErr(e?.message ?? $t('app.screens.RjiPanel.fb10', 'Could not load'))); };
+  const ask = useNewest(); const load = () => { setErr(null); ask(call<{ items: Conv[] }>('GET', `/rji/conversations?q=${encodeURIComponent(q.trim())}&archived=${arch}`), r => setItems(r.items), e => setErr(e?.message ?? $t('app.screens.RjiPanel.fb10', 'Could not load'))); };
   useEffect(() => { if (on) load(); }, [on, arch]);      // eslint-disable-line react-hooks/exhaustive-deps
   const edit = (c: Conv, b: Partial<Conv>) => call('PATCH', `/rji/conversations/${c.id}`, b).then(() => { setRen(null); load(); }).catch(e => show(e?.message ?? $t('app.screens.RjiPanel.fb11', 'Not saved'), 'err'));
   const del = async (c: Conv) => {

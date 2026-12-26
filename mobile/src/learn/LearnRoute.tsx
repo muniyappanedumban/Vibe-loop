@@ -6,6 +6,7 @@ import { Linking, Text, View } from 'react-native';
 import { S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, LoadError, LoadState, Screen, Tag, useToast } from '../components/UI';
 import { ApiError, call } from '../lib/api';
+import { useNewest } from '../lib/newest';
 import { LANG_NAMES, t as $t } from '../lib/config';
 import { hushShown } from '../lib/sides';
 import { pickEvidence } from '../screens/pro/Pro';
@@ -13,8 +14,8 @@ import { saveFile } from '../lib/savePng';
 import { actions, listingsPath, PRICE_WORD, routeLink, withoutStop, withStop, type LrCategory, type LrListing } from './learnRouteModel';
 
 function useGet<T>(path: string | null) {
-  const [data, setData] = useState<T | null>(null); const [err, setErr] = useState<string | null>(null);
-  const load = useCallback(() => { if (!path) return; setErr(null); call<T>('GET', path).then(setData).catch((e: unknown) =>
+  const [data, setData] = useState<T | null>(null); const [err, setErr] = useState<string | null>(null); const ask = useNewest();
+  const load = useCallback(() => { if (!path) return; setErr(null); ask(call<T>('GET', path), setData, (e: unknown) =>
     setErr(e instanceof ApiError && e.status === 404 ? $t("app.learn.LearnRoute.not_available", "Learn Route isn’t available here yet.") : e instanceof ApiError ? e.message : $t("app.learn.LearnRoute.offline", "Couldn’t load. Check your connection."))); }, [path]);
   useEffect(load, [load]);
   return { data, err, load, wait: !!path && !data && !err };

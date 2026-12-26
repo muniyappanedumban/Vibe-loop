@@ -9,6 +9,7 @@ import { T, S, C } from '../theme/tokens';
 import { date } from '../lib/locale';
 import { Screen, Header, Card, Chip, Field, Btn, LoadState } from '../components/UI';
 import { call } from '../lib/api';
+import { MoreRows } from '../components/ShowMore';
 import { useSwitch } from '../lib/config';
 import { IN_STATES } from '../lib/india';
 import { Mo } from '../lib/motionKit';
@@ -20,15 +21,18 @@ type Drop = { id: string; text?: string; author?: { handle?: string; name?: stri
 /** "1 person", "3 people": never "1 people". */
 export const peopleLabel = (n: number) => n === 1 ? $t("app.screens.GlowLists.one_person", "1 person") : $t("app.screens.GlowLists.n_people", "{n} people").replace('{n}', String(n));
 
-function Drops({ items, empty }: { items: Drop[] | null; empty: string }) {
+function DropRow({ p }: { p: Drop }) {
   const nav = useNavigation<any>();
-  if (!items) return null;
-  if (!items.length) return <Text style={T.small}>{empty}</Text>;
-  return <Mo motionKey="glow.r72_discover_search_typeahead_row_stagger" trigger={items.length}>{items.map(p => <Pressable key={p.id} accessibilityRole="button" onPress={() => nav.navigate('PostDetail', { id: p.id })}>
+  return <Pressable accessibilityRole="button" onPress={() => nav.navigate('PostDetail', { id: p.id })}>
     <Card style={{ marginBottom: S.sm }}>
       <Text style={T.body} numberOfLines={3}>{p.text || $t("app.screens.GlowLists.a_drop", "A Drop")}</Text>
       <Text style={T.small}>{p.author?.handle ?? ''}{typeof p.people === 'number' ? ` · ${peopleLabel(p.people)}` : ''}</Text>
-    </Card></Pressable>)}</Mo>;
+    </Card></Pressable>;
+}
+function Drops({ items, empty }: { items: Drop[] | null; empty: string }) {
+  if (!items) return null;
+  if (!items.length) return <Text style={T.small}>{empty}</Text>;
+  return <Mo motionKey="glow.r72_discover_search_typeahead_row_stagger" trigger={items.length}>{items.map(p => <DropRow key={p.id} p={p} />)}</Mo>;
 }
 
 function StatePicker({ value, onPick }: { value: string | null; onPick: (c: string) => void }) {
@@ -106,13 +110,13 @@ export function MostLists() {
 
 export function LookSearch() {
   const on = useSwitch('lookSearch'); const [emoji, setEmoji] = useState('');
-  const [d, setD] = useState<Drop[] | null>(null); const [err, setErr] = useState<string | null>(null);
-  const go = () => { setErr(null); call<any>('GET', `/glow/look?emoji=${encodeURIComponent(emoji.trim())}`).then(r => setD(r.items)).catch(e => setErr(e?.message ?? 'Error')); };
+  const [d, setD] = useState<{ path: string; r: any } | null>(null); const [err, setErr] = useState<string | null>(null);
+  const go = () => { setErr(null); const path = `/glow/look?emoji=${encodeURIComponent(emoji.trim())}`; call<any>('GET', path).then(r => setD({ path, r })).catch(e => setErr(e?.message ?? 'Error')); };
   return <Screen><Header title={$t("app.screens.GlowLists.emoji_title", "Search by emoji")} sub={$t("app.screens.GlowLists.emoji_sub", "Find Drops that use an emoji")} />
     {!on ? <Off /> : <>
       <Field value={emoji} onChangeText={setEmoji} placeholder={$t("app.screens.GlowLists.an_emoji", "An emoji")} maxLength={8} />
       <Btn title={$t("app.screens.GlowLists.search", "Search")} disabled={!emoji.trim()} onPress={go} style={{ marginVertical: S.sm }} />
-      {err ? <LoadState err={err} onRetry={go} /> : <Drops items={d} empty={$t("app.screens.GlowLists.no_drops", "Nothing here yet.")} />}
+      {err ? <LoadState err={err} onRetry={go} /> : d ? <><Drops items={d.r.items} empty={$t("app.screens.GlowLists.no_drops", "Nothing here yet.")} /><MoreRows path={d.path} first={d.r} by="cursor" row={(p: Drop) => <DropRow key={p.id} p={p} />} /></> : null}
     </>}</Screen>;
 }
 

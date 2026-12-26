@@ -14,6 +14,8 @@ import { T } from '../../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Tag, Row, Section, ToggleRow, LoadError, LoadState, Segmented, useToast } from '../../components/UI';
 import { Fx, SkeletonCard, useMotion } from '../../lib/motion';
 import { call } from '../../lib/api';
+import { useNewest } from '../../lib/newest';
+import { MoreRows } from '../../components/ShowMore';
 import { t as $t, useConfig } from '../../lib/config';
 import { uploadMedia } from '../../lib/uploads';
 import { CompanyUpdates } from '../BusinessBuzz';
@@ -25,8 +27,8 @@ const inr = (paise: number) => paise ? `₹${(paise / 100).toLocaleString('en-IN
 const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const ROUTE: Record<string, string> = { Meetings: 'MyMeetings', HiringNewJob: 'PostJob' };   // server nextSteps → app routes
 function useLoad<T>(path: string | null, deps: any[] = []) {
-  const [data, setData] = useState<T | null>(null); const [err, setErr] = useState<string | null>(null); const [status, setStatus] = useState<number | null>(null);
-  const load = () => { if (!path) return; setErr(null); setStatus(null); call<T>('GET', path).then(setData).catch(e => { setErr(e.message); setStatus(typeof e?.status === 'number' ? e.status : null); }); };
+  const [data, setData] = useState<T | null>(null); const [err, setErr] = useState<string | null>(null); const [status, setStatus] = useState<number | null>(null); const ask = useNewest();
+  const load = () => { if (!path) return; setErr(null); setStatus(null); ask(call<T>('GET', path), setData, e => { setErr(e.message); setStatus(typeof e?.status === 'number' ? e.status : null); }); };
   useEffect(load, [path, ...deps]);
   return { data, err, status, load, setData };
 }
@@ -226,12 +228,13 @@ export function Companies({ navigation }: any) {
   const [state, setState] = useState(''); const [q, setQ] = useState(''); const [path, setPath] = useState('/companies');
   const { data, err, load } = useLoad<any>(path);
   const search = () => { const p = new URLSearchParams(); if (state.trim()) p.set('state', state.trim()); if (q.trim()) p.set('q', q.trim()); setPath(`/companies?${p}`); };
+  const row = (c: any) => <Row key={c.id} title={`${c.name} ✓`} sub={`${c.category ?? ''}${c.state ? ` · ${c.state}` : ''} · ${c.openJobs} open job${c.openJobs === 1 ? '' : 's'}`} onPress={() => navigation.navigate('CompanyPage', { id: c.id })} />;
   return <Screen>
     <Header title="Companies" sub="Verified businesses" />
     <Field placeholder="Search by name" value={q} onChangeText={setQ} onEndEditing={search} returnKeyType="search" />
     <Field placeholder="State (e.g. TN or Tamil Nadu)" value={state} onChangeText={setState} onEndEditing={search} />
     {err ? <LoadError msg={err} onRetry={load} /> : !data ? <SkeletonCard media={false} /> : !data.items.length ? <Text style={T.small}>No verified companies match.</Text> :
-      data.items.map((c: any) => <Row key={c.id} title={`${c.name} ✓`} sub={`${c.category ?? ''}${c.state ? ` · ${c.state}` : ''} · ${c.openJobs} open job${c.openJobs === 1 ? '' : 's'}`} onPress={() => navigation.navigate('CompanyPage', { id: c.id })} />)}
+      <>{data.items.map(row)}<MoreRows path={path} first={data} row={row} /></>}
   </Screen>;
 }
 

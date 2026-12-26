@@ -134,7 +134,8 @@ def look(emoji: str = Query(..., min_length=1, max_length=8), cursor: int = Quer
     if cursor: q = q.where(M.Post.at < cursor)
     rows = list(db.scalars(q.order_by(M.Post.at.desc()).limit(SCAN)))
     items = _show(db, u, [p.id for p in rows]); at = {p.id: p.at for p in rows}
-    return {"items": items, "next": at[items[-1]["id"]] if len(items) == PAGE else None}
+    # twenty found: go on after the last of them; fewer found among all that were looked at: go on after the last one looked at
+    return {"items": items, "next": at[items[-1]["id"]] if len(items) == PAGE else rows[-1].at if len(rows) == SCAN else None}
 
 
 # ---------- L304 regional calendar (features.regionalCalendar, OFF) ----------

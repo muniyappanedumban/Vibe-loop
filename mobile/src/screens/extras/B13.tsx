@@ -17,6 +17,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../../theme/tokens';
 import { Screen, Header, Card, Row, Section, Btn, Field, Chip, Tag, useToast } from '../../components/UI';
 import { call, useSession } from '../../lib/api';
+import { useNewest } from '../../lib/newest';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ago } from '../../lib/util';
 import { parseWhen } from '../../lib/whenField';
@@ -25,8 +26,8 @@ import { Mo } from '../../lib/motionKit';
 type U = { id: string; name: string; handle: string } | null;
 
 function useLoad<X>(path: string | null): [X | null, string | null, () => void] {
-  const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
-  const load = useCallback(() => { if (!path) return; setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path]);
+  const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null); const ask = useNewest();
+  const load = useCallback(() => { if (!path) return; setErr(null); ask(call<X>('GET', path), setD, e => setErr(e.message)); }, [path]);
   usePulled(load);
   useFocusEffect(load);
   return [d, err, load];

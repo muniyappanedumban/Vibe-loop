@@ -17,6 +17,7 @@ import { Icon } from '../components/Icon';
 import { CountUp, FadeInUp, useStillFor, SkeletonCard } from '../lib/motion';
 import { Ev } from '../lib/motionEvent';
 import { call, online, useSession } from '../lib/api';
+import { useNewest } from '../lib/newest';
 import { mayGoPlain } from '../chat/sealGate';
 import { useChat, chat } from '../chat/useChat';
 import { useFeature } from '../lib/config';
@@ -120,8 +121,8 @@ export function LifeReel({ navigation, route }: any) {
   const [hush, setHush] = useState(false); const [sheet, setSheet] = useState(false); const [pick, setPick] = useState<string[]>(['glow', 'moods', 'places', 'friends']);
   const [aud, setAud] = useState<'friends' | 'link'>('friends'); const [shared, setShared] = useState<{ id: string; url: string } | null>(null); const [busy, setBusy] = useState(false);
   const convs = useChat(s => s.convs); const shown = useShown();
-  const read = () => { if (!online()) return; setD(null); setErr(null);
-    call<any>('GET', sharedId ? `/lifereel/${sharedId}` : `/me/lifereel?period=${period}`).then(r => { setD(r); if (sharedId) setHush((r.sections ?? []).includes('hush')); }).catch(e => setErr(e.status === 403 ? 'LifeReel is switched off right now.' : e.message)); };
+  const ask = useNewest(); const read = () => { if (!online()) return; setD(null); setErr(null);
+    ask(call<any>('GET', sharedId ? `/lifereel/${sharedId}` : `/me/lifereel?period=${period}`), r => { setD(r); if (sharedId) setHush((r.sections ?? []).includes('hush')); }, e => setErr(e.status === 403 ? 'LifeReel is switched off right now.' : e.message)); };
   useEffect(read, [period, sharedId]);
   useEffect(() => { if (sheet && !convs.length) chat.ensure?.(); }, [sheet]);
   const sections = useMemo(() => pick.filter(s => s !== 'hush' || hush), [pick, hush]);

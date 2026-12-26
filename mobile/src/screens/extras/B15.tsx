@@ -13,6 +13,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import * as Clipboard from 'expo-clipboard';
 import { Screen, Header, Card, Btn, Field, Chip, Tag, useToast } from '../../components/UI';
 import { call } from '../../lib/api';
+import { useNewest } from '../../lib/newest';
 import { C, S, T } from '../../theme/tokens';
 import { ago } from '../../lib/util';
 import { parseWhen } from '../../lib/whenField';
@@ -20,8 +21,8 @@ import { parseWhen } from '../../lib/whenField';
 type U = { id: string; name: string; handle: string } | null;
 
 function useLoad<X>(path: string | null, needConv = true): [X | null, string | null, () => void] {
-  const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
-  const load = useCallback(() => { if (!path) { setErr(needConv ? 'Open this from a chat' : 'Nothing to load'); return; } setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path, needConv]);
+  const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null); const ask = useNewest();
+  const load = useCallback(() => { if (!path) { setErr(needConv ? 'Open this from a chat' : 'Nothing to load'); return; } setErr(null); ask(call<X>('GET', path), setD, e => setErr(e.message)); }, [path, needConv]);
   usePulled(load);
   useFocusEffect(load);
   return [d, err, load];

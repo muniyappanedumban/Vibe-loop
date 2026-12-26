@@ -49,10 +49,11 @@ def list_polls(tid: str, before: int | None = None, limit: int = Query(20, ge=1,
     _on(db, u); t, mem = C.member(db, tid, u)
     rows = [r for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.startswith(f"{t.id}:", autoescape=True))) if isinstance(r.value, dict)]
     away = C.hidden_from(db, u, mem, {r.value.get("by") for r in rows})
-    rows = sorted([r for r in rows if r.value.get("by") not in away and (before is None or (r.value.get("at") or 0) < before)], key=lambda r: -(r.value.get("at") or 0))[:limit]
+    rows = sorted([r for r in rows if r.value.get("by") not in away and (before is None or (r.value.get("at") or 0) < before)], key=lambda r: -(r.value.get("at") or 0))
+    more = len(rows) > limit; rows = rows[:limit]
     people = {p.id: p for p in db.scalars(select(M.User).where(M.User.id.in_({r.value.get("by") for r in rows})))} if rows else {}
     cfg = C.cfg(db, CFG, t.id, DEF)
-    return {"items": [_json(r.value, r.key.split(":", 1)[1], u, people) for r in rows], "who": cfg["who"],
+    return {"items": [_json(r.value, r.key.split(":", 1)[1], u, people) for r in rows], "who": cfg["who"], "next": rows[-1].value.get("at") if more else None,
             "canCreate": cfg["who"] == "members" or mem.role in C.STAFF, "canManage": mem.role in C.STAFF}
 
 

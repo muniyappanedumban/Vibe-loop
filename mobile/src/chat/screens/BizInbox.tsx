@@ -9,6 +9,7 @@ import { Again } from '../Again';
 import { CC } from '../theme';
 import { S } from '../../theme/tokens';
 import { call } from '../../lib/api';
+import { useNewest } from '../../lib/newest';
 import { confirm } from '../../lib/dialog';
 import { t as $t, useConfig } from '../../lib/config';
 import { dateTime } from '../../lib/locale';
@@ -26,7 +27,7 @@ const words = (m: Line | null) => (!m ? $t('app.chat.BizInbox.nothing_yet', 'No 
 
 export function BizInbox({ navigation }: any) {
   const on = useInboxOn(); const [box, setBox] = useState<Box | null>(null); const [no, setNo] = useState<string | null>(null); const [f, setF] = useState<'all' | 'mine' | 'free'>('all');
-  const load = useCallback(() => { if (on) call<Box>('GET', `/biz-inbox?filter=${f}`).then(x => { setBox(x); setNo(null); }).catch(e => setNo(said(e))); }, [on, f]);
+  const ask = useNewest(); const load = useCallback(() => { if (on) ask(call<Box>('GET', `/biz-inbox?filter=${f}`), x => { setBox(x); setNo(null); }, e => setNo(said(e))); }, [on, f]);
   useFocusEffect(useCallback(() => { load(); const h = setInterval(load, 20_000); return () => clearInterval(h); }, [load]));
   const title = $t('app.chat.BizInbox.title', 'Team inbox');
   if (!on) return <CScreen><CHeader title={title} /><CNotReady what={$t('app.chat.BizInbox.off', 'The team inbox is switched off')} why={$t('app.chat.BizInbox.off_why', "LoopVib hasn't turned this on yet.")} /></CScreen>;
