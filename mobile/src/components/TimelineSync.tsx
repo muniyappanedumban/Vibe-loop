@@ -11,6 +11,7 @@ import { quotesOf, type Quote } from '../lib/quotes';
 import { T, S, C } from '../theme/tokens';
 import { call } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
+import { flash } from '../lib/flash';
 import { hNew, fromServer, toServer, addSuggested, type Hist, type SrvTrack } from '../lib/timeline';
 
 export type Ask = { kind: 'silence' | 'scenes' | 'auto' | 'look' | 'story'; n: number };
@@ -59,7 +60,11 @@ export function TimelineSync({ id, h, setH, ask, onOpen, onTeaser }: { id: strin
   const dirty = !!srv && saved !== h.now;
   // leaving with unsaved changes keeps them: the server holds the last 20 versions, so nothing older is lost either
   const left = useRef<(() => void) | null>(null);
-  left.current = dirty && !newer && !busy ? () => { call('PUT', `${path}/timeline`, { version: srv!.version, tracks: toServer(h.now, srv!.tracks) }).catch(() => {}); } : null;
+  left.current = dirty && !newer && !busy ? () => { const body = { version: srv!.version, tracks: toServer(h.now, srv!.tracks) };
+    const put = (again: boolean): void => { call('PUT', `${path}/timeline`, body).then(() => { if (again) flash($t('app.components.TimelineSync.saved', 'Saved')); }, (e: any) => { if (e?.status === 404) return;      // said wherever the person is by then; one tap tries again
+      if (e?.status === 409) flash($t('app.components.TimelineSync.left_newer', 'This video was also edited on another phone, so your last changes were not saved.'), 'err');
+      else flash($t('app.components.TimelineSync.left_not_saved', 'Your changes to the video were not saved.'), 'err', () => put(true), $t('app.components.UI.try_again', 'Try again')); }); };
+    put(false); } : null;
   useEffect(() => () => left.current?.(), []);
   // while the video is being made: how far it is, until it is done or the screen closes
   const making = busyState(srv?.render);

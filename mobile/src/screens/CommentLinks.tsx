@@ -8,6 +8,7 @@ import { CBtn, CCard, CChip, ct } from '../chat/ui';
 import { same, scope } from '../lib/accountScope';
 import { call, online } from '../lib/api';
 import { t as $t, useSwitch } from '../lib/config';
+import { nextStep } from '../lib/nextStep';
 import { confirm } from '../lib/dialog';
 import { openLinkSafely } from '../lib/linkSafety';
 import { showUrl } from '../lib/showUrl';
@@ -27,7 +28,7 @@ export function CommentLinks({ navigation, route }: any) {
   if (!on) return off(title); const one = items?.find(x => x.post.id === open);
   const put = (x: Item) => setItems(l => (l ?? []).map(y => (y.post.id === x.post.id ? x : y)));
   return <View style={{ flex: 1 }}><Screen><Header title={title} sub={$t(K + 'sub', 'Your link goes by private message')} onBack={one && !route?.params?.postId ? () => setOpen(null) : undefined} />
-    <LoadState loading={!items && !err} err={err} onRetry={load} offline={!online()} empty={items && !items.length ? $t(K + 'empty', 'When you have posted something, you can set a word for it here.') : null} />
+    <LoadState loading={!items && !err} err={err} onRetry={load} offline={!online()} empty={items && !items.length ? $t(K + 'empty', 'When you have posted something, you can set a word for it here.') : null} {...nextStep({ route: 'NewPost', params: { mode: 'post' }, title: $t('app.next.post', 'Make a post') })} />
     {one ? <Edit key={one.post.id} x={one} perDay={perDay} done={put} show={show} /> : items?.length ? <><Card>{items.map(x => <Row key={x.post.id} icon="comment" title={x.post.text || $t(K + 'no_words', 'A post without words')}
       sub={x.set ? `${x.set.on ? $t(K + 'on', 'On') : $t(K + 'is_off', 'Off')}: ${x.set.word} · ${$t(K + 'n_sent', '{n} sent').replace('{n}', String(x.counts?.sent ?? 0))}` : $t(K + 'not_set', 'No word set')} onPress={() => setOpen(x.post.id)} />)}</Card></> : null}
     <View style={{ alignItems: 'flex-start', marginTop: S.lg }}><Chip icon="bell" label={$t(K + 'mine', 'Messages I get')} onPress={() => navigation.navigate('WordMessages')} /></View></Screen>{toast}</View>;

@@ -8,6 +8,7 @@ import { call, online, useSession } from '../lib/api';
 import { useNewest } from '../lib/newest';
 import { siteBase } from '../lib/links';
 import { t as $t, useConfig } from '../lib/config';
+import { nextStep } from '../lib/nextStep';
 import { TABS, connectionsOn, type Tab } from '../lib/connections';
 import { Avatar, Btn, Card, Chip, Header, LoadState, Screen } from '../components/UI';
 import { useSimple } from '../lib/simple';
@@ -59,7 +60,7 @@ function ConnectionsFull({ navigation }: any) {
     : tab === 'blocked' ? <Card><Text style={T.body}>{$t("app.screens.Connections.blocked_how", "People you blocked can't find or reach you.")}</Text>
       <Btn kind="ghost" title={$t("app.screens.Connections.open_blocked", "Blocked accounts")} style={{ marginTop: S.sm }} onPress={() => navigation.navigate('HushBlocked')} /></Card>
     : <>{msg ? <Text style={[T.small, { marginBottom: S.sm }]}>{msg}</Text> : null}
-      <LoadState loading={list === null} err={err} onRetry={load} offline={!online()} empty={list && !list.length ? $t("app.screens.Connections.empty", "Nobody here yet.") : null} />
+      <LoadState loading={list === null} err={err} onRetry={load} offline={!online()} empty={list && !list.length ? $t("app.screens.Connections.empty", "Nobody here yet.") : null} {...nextStep({ route: 'SearchAll', params: { tab: 'people' }, title: $t('app.next.people', 'Find people') })} />
       {(list ?? []).map(row)}</>}
   </Screen>;
 }

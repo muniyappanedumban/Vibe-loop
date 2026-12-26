@@ -7,8 +7,8 @@ const SRC = join(import.meta.dirname, '..', 'src');
 const files = (d: string): string[] => readdirSync(d).flatMap(n => { const p = join(d, n); return statSync(p).isDirectory() ? files(p) : p.endsWith('.tsx') ? [p] : []; });
 const read = (f: string) => readFileSync(join(SRC, f), 'utf8');
 
-/** what is not a page asking the server: notes read from this phone (the text says what to do), and lists whose own tab asks again */
-const OWN_WAY: Record<string, number> = { 'components/MyDayPart.tsx': 1, 'components/ProfileTabs.tsx': 1 };
+/** what is not a page asking the server: notes read from this phone (the text says what to do) */
+const OWN_WAY: Record<string, number> = { 'components/MyDayPart.tsx': 1 };
 
 test('an error shown with LoadState always comes with Try again', () => {
   const bare: Record<string, number> = {};

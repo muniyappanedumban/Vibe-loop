@@ -1,6 +1,7 @@
 // Area guide (R154, off): everything the place list knows about an area, nearest to its middle first, with staff's alerts and official links.
 // Prices, free rooms and timetables are not ours to know: the link leads to who does.
 import { t as $t } from '../lib/config';
+import { nextStep } from '../lib/nextStep';
 import React, { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -28,7 +29,7 @@ export function TravelGuide({ navigation, route }: any) {
   useEffect(() => { const h = setTimeout(load, q && area ? 300 : 0); return () => clearTimeout(h); }, [area, part, area ? q : '']);   // the area list filters on the phone
   const more = () => { const n = asked.current; setBusy(true); call<Page>('GET', path(d!.next!)).then(r => { if (n === asked.current) setD(x => ({ ...r, items: [...x!.items, ...r.items] })); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
   if (!area) return <Screen><Header title={$t("app.screens.TravelGuide.area_guide", "Area guide")} sub={$t("app.screens.TravelGuide.choose_an_area", "Choose an area.")} />
-    <LoadState loading={!all && !err} err={err} onRetry={load} empty={all && !all.areas.length ? $t("app.screens.TravelGuide.no_area_is_loaded_yet", "Guides for towns are not here yet. Until then, open Travel for the map, trips and ways to go.") : null} />{all ? <Notes notes={all.notes} /> : null}
+    <LoadState loading={!all && !err} err={err} onRetry={load} empty={all && !all.areas.length ? $t("app.screens.TravelGuide.no_area_is_loaded_yet", "Guides for towns are not here yet. Until then, open Travel for the map, trips and ways to go.") : null} {...nextStep({ route: 'TravelHome', params: { side }, title: $t('app.next.travel', 'Open Travel') })} />{all ? <Notes notes={all.notes} /> : null}
     {all?.areas.length ? <><Field label={$t("app.screens.TravelGuide.find_area", "Find a town or area")} value={q} onChangeText={setQ} placeholder={$t("app.screens.TravelGuide.area_eg", "e.g. Dharmapuri")} />
       {(() => { const w = q.trim().toLowerCase(); const hits = (w ? all.areas.filter(a => a.area.toLowerCase().includes(w)) : [...all.areas].sort((a, b) => b.places - a.places)).slice(0, AREA_ROWS);   // all of India is thousands of towns: drawing them all at once froze the page
         return hits.length ? <Card>{hits.map(a => <Row key={a.area} icon="pin" title={a.area} sub={`${a.places} places`} onPress={() => navigation.push('TravelGuide', { area: a.area, side })} />)}</Card>

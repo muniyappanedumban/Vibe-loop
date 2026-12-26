@@ -32,7 +32,7 @@ test('the screen asks the server, shows the credit, and asks for the phone posit
 });
 test('a place from the map goes to a chat as a place card, only when the server says it may', () => {
   const m = readFileSync(new URL('../src/screens/CityMap.tsx', import.meta.url), 'utf8'), c = readFileSync(new URL('../src/chat/screens/Chats.tsx', import.meta.url), 'utf8');
-  assert.ok(m.includes("info.sendPlace ?") && m.includes("navigate('ShareToChat', { type: 'place'"));
+  assert.ok(m.includes("info.sendPlace && !isGoal ?") && m.includes("navigate('ShareToChat', { type: 'place'"));
   assert.ok(c.includes('tok.place(place.lat, place.lng'));
 });
 
@@ -77,7 +77,7 @@ test('place reviews: only customers own, an empty place says so, and the card sh
   const { starLine } = await import('../src/lib/cityMap');
   assert.equal(starLine(null, 0), 'No reviews yet. Be the first.'); assert.equal(starLine(4, 1), '4.0 of 5 · 1 review by LoopVib people'); assert.equal(starLine(3.46, 12), '3.5 of 5 · 12 reviews by LoopVib people');
   const fs = await import('node:fs'); const scr = fs.readFileSync(new URL('../src/screens/CityMap.tsx', import.meta.url), 'utf8'); const box = fs.readFileSync(new URL('../src/components/PlaceReviews.tsx', import.meta.url), 'utf8');
-  assert.match(scr, /info\.reviews \? <PlaceReviews/); assert.doesNotMatch(box, /google/i); assert.match(box, /maxLength=\{500\}/);
+  assert.match(scr, /info\.reviews && !isGoal \? <PlaceReviews/); assert.doesNotMatch(box, /google/i); assert.match(box, /maxLength=\{500\}/);
 });
 
 test('road alerts: a group of their own with a line that says the data is incomplete', async () => {
@@ -109,3 +109,7 @@ test('places looked at before: newest first, once each, 30 at most, a broken lis
   assert.deepEqual(seenFrom('{bad'), []); assert.deepEqual(seenFrom('[{"id":1}]'), []); assert.equal(seenFrom(JSON.stringify(l)).length, SEEN_MAX);
   const s = readFileSync(new URL('../src/lib/placeHistory.ts', import.meta.url), 'utf8'); assert.doesNotMatch(s, /call\(|fetch\(/);
 });
+
+test('the way to a place asked for elsewhere opens this map on it; it can be a home, so it is not saved, sent, reviewed or kept', () => {
+  const m = readFileSync(new URL('../src/screens/CityMap.tsx', import.meta.url), 'utf8');
+  assert.match(m, /route\?\.params\?\.routeTo/); for (const x of ['canSave && !isGoal', 'info.sendPlace && !isGoal', 'info.reviews && !isGoal']) assert.ok(m.includes(x), x); });

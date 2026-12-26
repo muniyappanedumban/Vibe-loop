@@ -49,6 +49,8 @@ export async function saveAccountToken(acc: Account, t: string, refresh?: string
   await secure.set(acc.id, t);
   moveTo(acc.id, () => useSession.setState({ accounts: exists ? s.accounts.map(a => (a.id === acc.id ? acc : a)) : [...s.accounts, acc], activeId: acc.id, token: t, mode: 'online' }));
 }
+/** A name changed on a profile page also goes to the accounts kept on this phone (the switcher, the games and the ID card read it there): it was written at sign-in only. */
+export const keepName = (r?: { id?: string; name?: string | null } | null) => { if (r?.name) useSession.setState(s => { const who = r.id ?? s.activeId; return { accounts: s.accounts.map(a => (a.id === who && a.name !== r.name ? { ...a, name: r.name! } : a)) }; }); };
 export async function activateAccount(id: string) { const t = await secure.get(id); if (!t) throw new ApiError(401, 'Session expired for this account — sign in again'); moveTo(id, () => useSession.setState({ activeId: id, token: t, mode: 'online' })); }
 /** Set by the outbox module (avoids an import cycle): drop a removed account's unsent items (message bodies, file uris) from the device. */
 let purgeOutbox: ((account: string) => void) | undefined;

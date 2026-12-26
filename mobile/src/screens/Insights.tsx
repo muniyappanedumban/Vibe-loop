@@ -3,6 +3,7 @@ import { topEdge } from '../lib/topEdge';
 import { vfs, vsp } from '../theme/tokens';
 import { plainKind } from '../lib/plainState';
 import { useSwitch, useConfig } from '../lib/config';
+import { goTo } from '../lib/guard';
 import { liveSheet } from '../theme/liveSheet';
 import { sectionOn } from '../lib/sectionSwitches';
 import { MoModal } from '../lib/motion';
@@ -216,7 +217,7 @@ export function CreatorInsights() {
         </CollapsibleSection>
         <CollapsibleSection screen="CreatorInsights" id="top-posts" index={2} title={$t("app.screens.Insights.top_posts", "Top posts")}>
           {reachOn && d.topPosts.length ? <ReachBars posts={d.topPosts} /> : null}
-          {d.topPosts.length ? <Mo motionKey="glow.r72_profile_creator_top_post_rank_shift">{d.topPosts.map((p: any) => <Row key={p.id} icon={p.kind === 'motion' ? 'film' : p.kind === 'thought' ? 'text' : 'image'} title={p.text || '(no caption)'} sub={`${countWord(p.views, $t("app.glowGaps.view", "view"), $t("app.glowGaps.views", "views"))}${p.reach != null ? ` · ${p.reach} reached` : ''} · ${p.engagement} engagements · ${ago(p.at)}`} />)}</Mo> : <Empty text="No posts in this window." />}
+          {d.topPosts.length ? <Mo motionKey="glow.r72_profile_creator_top_post_rank_shift">{d.topPosts.map((p: any) => <Row key={p.id} onPress={() => goTo('PostDetail', { id: p.id })} icon={p.kind === 'motion' ? 'film' : p.kind === 'thought' ? 'text' : 'image'} title={p.text || '(no caption)'} sub={`${countWord(p.views, $t("app.glowGaps.view", "view"), $t("app.glowGaps.views", "views"))}${p.reach != null ? ` · ${p.reach} reached` : ''} · ${p.engagement} engagements · ${ago(p.at)}`} />)}</Mo> : <Empty text="No posts in this window." />}
         </CollapsibleSection>
         <ActiveHoursCard />
         <Text style={[T.small, { marginTop: S.md }]}>{d.note}</Text>

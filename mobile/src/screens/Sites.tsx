@@ -2,7 +2,7 @@
 // portfolio sites, link-in-bio pages, visiting cards and staff/event ID cards. Each has a share link and QR; downloads open from a link
 // or QR only after payment (the price book line the admin sets). The download is opened by the server after the verified payment, never here.
 // Extends: design maker looks, price book + PaySheet, Ads Manager (Promote), print shops (the PDF link). RAJI only suggests.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, Text, TextInput, View, Share, Linking } from 'react-native';
 import { Header, Screen, Card, Btn, LoadState, useToast } from '../components/UI';
 import { call, online, ApiError } from '../lib/api';
@@ -59,10 +59,11 @@ function Editor({ m, site, onDone, show }: { m: Mine; site: Partial<Site> & { ki
   const ask = async (key: string, mode: 'tidy' | 'shorter' | 'formal') => {
     try { const r = await call<{ text: string }>('POST', '/me/sites/raji', { text: f[key] ?? '', ask: mode }); setF({ ...f, [key]: r.text }); show($t('app.screens.Sites.raji_done', 'RAJI suggested a change: keep it or edit it')); }
     catch (e: any) { show(e.message, 'err'); } };
+  const id = useRef(site.id);      // the page made by the first Save: with RAJI's notes open, or after a failed check, the next Save changes it instead of making a second one
   const save = async () => { if (!title.trim() || busy) return; setBusy(true);
     const body = { kind: site.kind, title, look, fields: f, pages: many ? pages : pages.slice(0, 1), links, search };
     try {
-      const r = site.id ? await call<Site>('PUT', `/me/sites/${site.id}`, body) : await call<Site>('POST', '/me/sites', body);
+      const r = id.current ? await call<Site>('PUT', `/me/sites/${id.current}`, body) : await call<Site>('POST', '/me/sites', body); id.current = r.id;
       if (m.raji) { const c = await call<{ notes: string[] }>('GET', `/me/sites/${r.id}/check`); setNotes(c.notes); if (c.notes.length) { setBusy(false); return; } }
       show($t('app.screens.Sites.saved', 'Saved')); onDone();
     } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };

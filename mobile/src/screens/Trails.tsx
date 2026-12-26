@@ -1,6 +1,7 @@
 // LoopTrail and Skill Journey (audit B/59; server: glow_trails.py): a creator's own Drops in order, with where you left off.
 // Skill journeys show progress only, never a certificate. Switches: features.loopTrails / features.skillJourney (off).
 import { t as $t } from '../lib/config';
+import { nextStep } from '../lib/nextStep';
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -31,7 +32,7 @@ export function Trails({ navigation, route }: any) {
       <Text style={T.h3}>{t.title}</Text><Text style={T.small}>{[t.owner?.name, t.category, count(t.count, $t("app.screens.Trails.post_one", "post"), $t("app.screens.Trails.post_other", "posts"))].filter(Boolean).join(' · ')}</Text>
       {t.progress ? <><View style={{ height: 6, borderRadius: 3, backgroundColor: C.track, marginVertical: S.sm, overflow: 'hidden' }}><View style={{ width: `${Math.min(100, (100 * t.progress.done) / Math.max(1, t.count))}%`, height: 6, backgroundColor: C.violet }} /></View>
         <Text style={T.small}>{t.progress.completed ? 'Completed' : `${t.progress.done} of ${t.count} watched`}</Text></> : null}</Card>)}
-    {!d?.length ? <LoadState loading={!d && !err} err={err} onRetry={load} empty={d ? (mine ? 'Nothing started yet.' : 'None yet.') : null} /> : null}
+    {!d?.length ? <LoadState loading={!d && !err} err={err} onRetry={load} empty={d ? (mine ? 'Nothing started yet.' : 'None yet.') : null} action={mine ? $t('app.next.all', 'Show all') : undefined} onAction={() => setMine(false)} /> : null}
   </Screen>;
 }
 
@@ -72,7 +73,7 @@ export function TrailNew({ navigation, route }: any) {
     <Text style={T.small}>{$t("app.screens.Trails.tap_your_drops_in_order", "Tap your Drops in order.")}</Text>
     {drops.map(p => { const n = pick.indexOf(p.id); return <Pressable key={p.id} accessibilityRole="checkbox" accessibilityState={{ checked: n >= 0 }} onPress={() => setPick(toggle(pick, p.id))} style={{ flexDirection: 'row', gap: 10, minHeight: 44, alignItems: 'center' }}>
       <Text style={{ width: 28, fontWeight: '700', color: C.violet }}>{n >= 0 ? n + 1 : '–'}</Text><Text style={[T.body, { flex: 1 }]} numberOfLines={1}>{p.text || 'Post'}</Text></Pressable>; })}
-    {!drops.length ? <LoadState loading={!own.d && !own.err} err={own.err} onRetry={own.load} empty={own.d ? 'You have no public posts yet.' : null} /> : null}
+    {!drops.length ? <LoadState loading={!own.d && !own.err} err={own.err} onRetry={own.load} empty={own.d ? 'You have no public posts yet.' : null} {...nextStep({ route: 'NewPost', params: { mode: 'post' }, title: $t('app.next.post', 'Make a post') })} /> : null}
     <Btn title={$t("app.screens.Trails.save", "Save")} disabled={busy || !title.trim() || !pick.length || (kind === 'skill' && !cat)} onPress={save} style={{ marginTop: S.md }} />
   </Screen>{toast}</View>;
 }

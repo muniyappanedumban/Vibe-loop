@@ -6,6 +6,7 @@ import { Btn, Card, Header, LoadState, Row, Screen, ToggleRow, useToast } from '
 import { C, S, T } from '../theme/tokens';
 import { call } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
+import { nextStep } from '../lib/nextStep';
 import { trialDay } from '../lib/trialVideos';
 import { num as fmtNum } from '../lib/locale';
 
@@ -34,7 +35,7 @@ export function TrialVideos() {
   const num = (n: number, w: string) => <View style={{ flex: 1, alignItems: 'center' }}><Text style={T.h3}>{fmtNum(n, 3)}</Text><Text style={[T.small, { color: C.inkSoft, textAlign: 'center' }]}>{w}</Text></View>;
   return <View style={{ flex: 1 }}><Screen onRefresh={async () => load()}>
     <Header title={$t(K + 'title', 'My trials')} sub={$t(K + 'sub', 'Only you can see this')} />
-    {!list ? <LoadState loading={!err} err={err} onRetry={load} /> : !list.length ? <Text style={[T.small, { color: C.inkSoft }]}>{$t(K + 'empty', 'No trials yet. When you post a video, choose "Try on new people first".')}</Text> : null}
+    {!list ? <LoadState loading={!err} err={err} onRetry={load} /> : !list.length ? <LoadState empty={$t(K + 'empty', 'No trials yet. When you post a video, choose "Try on new people first".')} {...nextStep({ route: 'NewPost', params: { mode: 'post' }, title: $t('app.next.post', 'Make a post') })} /> : null}
     {list?.map(t => <Card key={t.id}>
       <Text style={T.h3} numberOfLines={2}>{t.text || $t(K + 'untitled', 'Video')}</Text><Text style={[T.small, { color: C.inkSoft, marginBottom: S.sm }]}>{state(t)}</Text>
       <View style={{ flexDirection: 'row', marginBottom: S.sm }}>{num(t.views, $t(K + 'views', 'views'))}{num(t.likes, $t(K + 'likes', 'likes'))}{num(t.followers, $t(K + 'followers', 'new followers in this time'))}</View>

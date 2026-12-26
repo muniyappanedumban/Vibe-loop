@@ -402,19 +402,22 @@ export function useToast() {
 /** Shared list state: a spinner while loading, an error card with Try again, or the empty text — only after a successful empty load. */
 /** R166: a state's VibeMark, only when staff published art for it while VibeMarks is on; otherwise nothing at all (today's look). */
 const StateMark = ({ id }: { id: string }) => { const { MarkOr } = require('./Mark'); return <MarkOr id={id} size={40}>{null}</MarkOr>; };
-export function LoadState({ loading, err, onRetry, empty, offline, mark }: { loading?: boolean; err?: string | null; onRetry?: () => void; empty?: string | null; offline?: boolean;
-  /** R166: the VL_STATE_* mark for this screen's empty state (e.g. VL_STATE_NO_MESSAGES) */ mark?: string }) {
+export function LoadState({ loading, err, onRetry, empty, offline, mark, action, onAction }: { loading?: boolean; err?: string | null; onRetry?: () => void; empty?: string | null; offline?: boolean;
+  /** R166: the VL_STATE_* mark for this screen's empty state (e.g. VL_STATE_NO_MESSAGES) */ mark?: string;
+  /** What to do next when the list is truly empty: the words on the button and where it leads (same names as EmptyNote). */ action?: string; onAction?: () => void }) {
   const moSkel = useMotion('both.loading_lists'); const moErr = useMotion('both.error_card'); const moEmpty = useMotion('both.empty_states');
   const sky = useSkyline('glow');
   // R190 #37: Skyline's empty state is a centred icon tile over the words (staff art for the state still wins when published).
+  const next = empty && action && onAction ? <Btn small kind="ghost" title={action} onPress={onAction} style={{ marginTop: S.sm, alignSelf: sky ? 'center' : 'flex-start' }} /> : null;
   const emptyBody = empty ? (sky
     ? <View style={{ alignItems: 'center', paddingVertical: sky.space.xl, paddingHorizontal: sky.space.l }}>
         {mark ? <StateMark id={mark} /> : null}
         <View style={{ width: 56, height: 56, borderRadius: sky.radius.tile, backgroundColor: sky.c.surface2, alignItems: 'center', justifyContent: 'center', marginBottom: sky.space.m }}><Icon name="spark" size={24} color={sky.c.inkSoft} /></View>
         <Text style={[T.small, { textAlign: 'center' }]}>{empty}</Text>
         <Tagline place="empty" style={{ textAlign: 'center', marginTop: sky.space.s }} />
+        {next}
       </View>
-    : <>{mark ? <StateMark id={mark} /> : null}<Text style={T.small}>{empty}</Text></>) : null;
+    : <>{mark ? <StateMark id={mark} /> : null}<Text style={T.small}>{empty}</Text>{next}</>) : null;
   const emptyLine = empty && !sky ? <Tagline place="empty" /> : null;   // 19 Dec taglines (OFF)
   if (loading && moSkel) return <View accessibilityLabel={$t("app.components.UI.loading", "Loading")}><SkeletonCard media={false} /><SkeletonCard media={false} /><Tagline place="loading" style={{ textAlign: 'center' }} /></View>;
   if (err && !offline && moErr) return <Fx on kind="wobble" trigger={err}><Card style={{ marginVertical: S.sm }}><StateMark id="VL_SYSTEM_ERROR" /><Text style={[T.small, { color: sky ? sky.c.danger : C.danger }]} accessibilityLiveRegion="polite">{err}</Text>{onRetry ? <Btn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={onRetry} style={{ marginTop: 8 }} /> : null}</Card></Fx>;

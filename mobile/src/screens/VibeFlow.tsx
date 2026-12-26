@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Text } from 'react-native';
 import { call, online } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
+import { nextStep as goNext } from '../lib/nextStep';
 import { Mo } from '../lib/motionKit';
 import { Btn, Header, LoadState, Screen } from '../components/UI';
 import { S, T } from '../theme/tokens';
@@ -24,7 +25,7 @@ export function VibeFlow({ navigation }: any) {
   return <Screen onRefresh={on && online() ? async () => load() : undefined}>
     <Header title={$t("app.screens.VibeFlow.title", "Flow")} sub={$t("app.screens.VibeFlow.sub", "A journey through your interests")} />
     {!on ? <Text style={T.small}>{$t("app.screens.VibeFlow.off", "Flow isn't available right now.")}</Text>
-      : <LoadState offline={!online()} loading={!d && !err} err={d ? null : err} onRetry={load} empty={d && !d.length ? $t("app.screens.VibeFlow.empty", "Pick some interests to start.") : null} />}
+      : <LoadState offline={!online()} loading={!d && !err} err={d ? null : err} onRetry={load} empty={d && !d.length ? $t("app.screens.VibeFlow.empty", "Pick some interests to start.") : null} {...goNext({ route: 'FeedPrefs', title: $t('app.next.interests', 'Choose interests') })} />}
     {on && d && d.length && !step ? <><Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.VibeFlow.all_done", "You've seen every step.")}</Text><Btn title={$t("app.screens.VibeFlow.again", "Start again")} onPress={again} style={{ marginTop: S.sm }} /></> : null}
     {on && step ? <Mo motionKey="glow.interest_chips" trigger={step.id}>
       <Text style={[T.h3, { marginTop: S.md }]}>{step.title}</Text>

@@ -7,6 +7,7 @@ import { Btn, Header, LoadState, Screen } from '../components/UI';
 import { Card } from '../components/CompactCard';
 import { ApiError } from '../lib/api';
 import { t as $t, useSwitch } from '../lib/config';
+import { nextStep } from '../lib/nextStep';
 import { Advertiser, Campaign, Invoice, loadAccount, loadCampaigns, loadInvoices } from './api';
 import { rupees, statusLabel } from './model';
 import { statusText, sayText } from './adExtras';
@@ -238,7 +239,7 @@ export function ReportsView({ onBack }: { onBack: () => void }) {
   return <Screen>
     <Header title="Reports" sub="Pick a campaign to see its numbers" onBack={onBack} />
     <Wait q={q} />
-    {q.data && !q.data.length ? <Note text="No campaigns yet." /> : null}
+    {q.data && !q.data.length ? <LoadState empty="No campaigns yet." {...nextStep({ route: 'BusinessCampaignNew', title: $t('app.next.ad', 'Make an ad') })} /> : null}
     {q.data?.map(c => <Pressable key={c.id} onPress={() => setOpen(c.id)} accessibilityRole="button" accessibilityLabel={`${c.name}, report`}>
       <Card><Text style={T.h3}>{c.name}</Text><Text style={T.small}>{countOrDash(c.impressions)} seen · {countOrDash(c.clicks)} clicks · {rupees(c.spent)}</Text></Card>
     </Pressable>)}
@@ -256,7 +257,7 @@ export function CreativesView({ onBack }: { onBack: () => void }) {
     <Header title="Creatives" onBack={onBack} />
     <AdPicture />
     {err ? <Note text={err} retry={() => more(rows.length ? next : null)} /> : !done ? <LoadState loading /> : null}
-    {done && !rows.length ? <Note text="No creatives yet." /> : null}
+    {done && !rows.length ? <LoadState empty="No creatives yet." {...nextStep({ route: 'BusinessCampaignNew', title: $t('app.next.ad', 'Make an ad') })} /> : null}
     {rows.map(c => <Card key={c.id}><Text style={T.h3}>{c.headline || c.title || c.format || c.kind || c.id}</Text><Text style={T.small}>{statusText(c.status)} · {dayText(c.at)}</Text></Card>)}
     {next ? <Btn small kind="ghost" title="Show more" onPress={() => more(next)} /> : null}
   </Screen>;

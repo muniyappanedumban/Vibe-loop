@@ -10,6 +10,7 @@ import { noGreen } from '../theme/skylineTheme';   // R190: no green under Skyli
 import { PlanTrial } from '../components/PlanTrial';
 import { PlayPlans } from '../components/PlayPlans';
 import { t as $t } from '../lib/config';
+import { nextStep } from '../lib/nextStep';
 import { usePulled } from '../lib/usePulled';
 import { date, num } from '../lib/locale';
 import { tall, twoLines } from '../lib/tall';
@@ -81,7 +82,7 @@ export function Purchases({ navigation }: any) {
       <Header title={$t("app.screens.Money2.my_purchases", "My purchases")} sub={$t("app.screens.Money2.files_you_bought_or_claimed_in_the_kiosk", "Files you bought or claimed in the Kiosk")} />
       {err ? <View><Text style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.Money2.try_again", "Try again")} onPress={load} /></View>
         : !xs ? <ListLoading style={{ marginTop: 24 }} />
-        : !xs.length ? <LoadState empty={$t("app.screens.Money2.nothing_yet_items_you_buy_in_the_kiosk_s", "Nothing yet. Items you buy in the Kiosk show up here.")} />
+        : !xs.length ? <LoadState empty={$t("app.screens.Money2.nothing_yet_items_you_buy_in_the_kiosk_s", "Nothing yet. Items you buy in the Kiosk show up here.")} {...nextStep({ route: 'Stash', title: $t('app.next.kiosk', 'Look in the Kiosk') })} />
         : xs.map(p => <Card key={p.id} style={{ marginBottom: 8 }}><Text style={T.h3}>{p.title}</Text><Text style={T.small}>{p.price.amount === 0 ? 'Free' : p.price.display}{p.paidAt ? ` · paid ${date(new Date(p.paidAt), { day: 'numeric', month: 'numeric', year: 'numeric' })}` : ''}</Text>
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn small kind="ghost" title={$t("app.screens.Money2.open", "Open")} onPress={() => openPurchase(p.id, show)} />
               {(p as any).orderId ? <Btn small kind="ghost" title={$t("app.screens.Money2.request_a_refund", "Request a refund")} onPress={() => navigation.navigate('RefundRequests', { orderId: (p as any).orderId, title: p.title })} /> : null}</View></Card>)}

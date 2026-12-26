@@ -3,6 +3,7 @@
 // paid always apart; counts under 5 people say "fewer than 5"; no age breakdown; where views came from is not measured.
 import { vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
+import { nextStep } from '../lib/nextStep';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { Screen, Header, Card, Row, Btn, Chip, LoadState } from '../components/UI';
@@ -52,7 +53,7 @@ function PickPost({ mode, against }: { mode: 'hush' | 'glow'; against?: string }
   const kind = (k?: string | null) => (k === 'video' ? $t("app.components.SaveMedia.video", "Video") : k === 'image' ? $t("app.components.SaveMedia.photo", "Photo") : $t("app.screens.CreatorLearn.drop", "Drop"));
   return <Screen><Header title={$t("app.screens.CreatorGrowth.analytics", "Analytics")} sub={against ? $t("app.screens.CreatorGrowth.pick_other", "Choose the post to compare with") : $t("app.screens.CreatorGrowth.pick_post", "Choose a post to see its numbers")} />
     {err ? <LoadState err={err} onRetry={load} /> : null}
-    {own && !own.length ? <Text style={T.small}>{$t("app.screens.CreatorGrowth.no_posts", "You haven't posted yet.")}</Text> : null}
+    {own && !own.length ? <LoadState empty={$t("app.screens.CreatorGrowth.no_posts", "You haven't posted yet.")} {...nextStep({ route: 'NewPost', params: { mode: 'post' }, title: $t('app.next.post', 'Make a post') })} /> : null}
     {own?.length ? <Card>{own.filter(p => p.id !== against).slice(0, 20).map(p => <Row key={p.id} icon="chart" title={(p.text ?? '').split('\n')[0].slice(0, 60) || kind(p.mediaKind)} sub={day(p.at)} onPress={() => against ? navigation.replace('ReachWindows', { postId: against, other: p.id, mode }) : navigation.push('ReachWindows', { postId: p.id, mode })} />)}</Card> : null}
   </Screen>;
 }

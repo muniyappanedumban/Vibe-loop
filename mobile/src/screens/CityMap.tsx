@@ -33,7 +33,7 @@ import { localTile, removeCity, saveCity, savedMaps } from '../lib/offlineMap';
 import { word } from './Travel';
 import { City3dView, useFlatWhy } from '../components/City3dView';
 import { LookPrefs, cityAt, middleOf } from '../lib/city3d';
-import { openMapApp } from '../lib/openMapApp';
+import { openMapApp, type Goal } from '../lib/openMapApp';
 import { loadLook } from '../lib/city3dKeep';
 
 const H = 420;
@@ -93,8 +93,13 @@ export function CityMap({ route, navigation }: any) {
   const [vq, setVq] = useState(''); const [found, setFound] = useState<Village[] | null>(null); const [finding, setFinding] = useState(false);
   const findVillage = () => { if (!findable(vq) || finding) return; setFinding(true);
     call<{ found: Village[] }>('GET', `/travel/map/find?side=${side}&q=${encodeURIComponent(vq.trim())}`).then(r => setFound(r.found)).catch(e => { setFound(null); show(e?.message ?? $t('app.screens.CityMap.not_found', 'Not found'), 'err'); }).finally(() => setFinding(false)); };
-  const [dir, setDir] = useState(false); const [way, setWay] = useState<At[]>([]);      // directions inside the map (travelRoute, OFF)
-  useEffect(() => { setDir(false); }, [sel?.id]);
+  const goWay = useRef(false); const [dir, setDir] = useState(false); const [way, setWay] = useState<At[]>([]);      // directions inside the map (travelRoute, OFF)
+  useEffect(() => { setDir(goWay.current); goWay.current = false; }, [sel?.id]);
+  // "Show me the way" (WayButton, RAJI) opens this map on one place: its card is there at once, with the way when the map can draw it. It can be a person's home, so it is not
+  // kept in the places looked at, and its card offers only the way there.
+  const goal = route?.params?.routeTo as Goal | undefined; const isGoal = !!sel?.id.startsWith('goal:');
+  useEffect(() => { if (!info || goal?.lat == null || goal?.lng == null) return; const at = { lat: Number(goal.lat), lng: Number(goal.lng) }; goWay.current = !!info.route && !off;
+    setMid(at); setZ(15); setSel({ id: `goal:${at.lat},${at.lng}`, name: goal.name || $t('app.screens.CityMap.goal', 'Where you are going'), kind: '', hours: '', phone: '', site: '', ...at }); }, [!!info, goal?.lat, goal?.lng]);
   const onWay = (x: Way | null) => { const pts = x ? decodeLine(x.line) : []; setWay(pts); const f = fitWay(pts, w, H); if (f) { setMid(f.mid); setZ(f.z); } };
   const toMe = async () => { const c = await myPlace(); if (c) { setMid(c); setZ(NEAR_ZOOM); } };
   const myPlace = async (): Promise<At | null> => { setLocating(true);
@@ -233,20 +238,20 @@ export function CityMap({ route, navigation }: any) {
       {sel ? <Card style={{ marginTop: S.md }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={2}>{sel.name}</Text>
           <Text style={T.small}>{[word(sel.kind), sel.hours, far(sel.km)].filter(Boolean).join(' · ')}</Text>
-          {info.streets && !off ? <PlaceWords id={sel.id} side={side} /> : null}
+          {info.streets && !off && !isGoal ? <PlaceWords id={sel.id} side={side} /> : null}
           {sel.id.startsWith('mark:') ? <View style={{ flexDirection: 'row', gap: 8, marginTop: S.xs }}><Btn small kind="ink" title={$t('app.screens.CityMap.still_there', 'Still there')} onPress={() => voteMark(sel.id.slice(5), true)} /><Btn small kind="ghost" title={$t('app.screens.CityMap.not_there', 'Not there')} onPress={() => voteMark(sel.id.slice(5), false)} /></View> : null}
           {moreLines(sel.kind, sel.more).map(l => <Text key={l} style={[T.small, { color: C.inkSoft }]}>{l}</Text>)}</View>
           <Pressable onPress={() => setSel(null)} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10}><Icon name="close" size={20} color={C.ink} /></Pressable></View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}>
           {info.route && !off ? <Btn small kind="ink" icon="compass" title={dir ? $t("app.screens.CityMap.dir_close", "Close directions") : $t("app.components.MapRoute.title", "Directions")} onPress={() => setDir(!dir)} /> : null}
-          {info.go && !info.route ? <Btn small kind="ink" icon="compass" title={$t('app.screens.WaysToGo.own_map', "Directions in your map app")} onPress={() => openMapApp(sel)} /> : null}
+          {(isGoal ? !info.route || off : info.go && !info.route) ? <Btn small kind="ink" icon="compass" title={$t('app.screens.WaysToGo.own_map', "Directions in your map app")} onPress={() => openMapApp(sel)} /> : null}
           {info.googleLink ? <Btn small kind="ink" icon="compass" title={$t("app.screens.CityMap.google", "Open in Google Maps")} onPress={() => openLinkSafely(mapLink(sel.lat, sel.lng))} /> : null}
-          {info.sendPlace ? <Btn small kind="ink" icon="send" title={$t("app.screens.CityMap.send", "Send in Hush")} onPress={() => navigation.navigate('ShareToChat', { type: 'place', id: sel.id, title: sel.name, lat: sel.lat, lng: sel.lng })} /> : null}
-          {canSave ? <Btn small kind="ghost" icon="bookmark" disabled={busy} title={$t("app.screens.CityMap.save", "Save")} onPress={() => save(sel)} /> : null}
+          {info.sendPlace && !isGoal ? <Btn small kind="ink" icon="send" title={$t("app.screens.CityMap.send", "Send in Hush")} onPress={() => navigation.navigate('ShareToChat', { type: 'place', id: sel.id, title: sel.name, lat: sel.lat, lng: sel.lng })} /> : null}
+          {canSave && !isGoal ? <Btn small kind="ghost" icon="bookmark" disabled={busy} title={$t("app.screens.CityMap.save", "Save")} onPress={() => save(sel)} /> : null}
         </View>
         {dir && info.route && !off ? <RoutePanel key={`way-${sel.id}`} side={side} to={sel} middle={mid} myPlace={myPlace} onWay={onWay} onCost={info.cost ? (km, by) => navigation.navigate('TripCost', { side, km, by }) : undefined} /> : null}
-        {info.reviews ? <PlaceReviews placeId={sel.id} side={side} /> : null}
-        {info.suggest?.length && !off ? <ReportPlace key={sel.id} side={side} place={sel} /> : null}</Card> : null}
+        {info.reviews && !isGoal ? <PlaceReviews placeId={sel.id} side={side} /> : null}
+        {info.suggest?.length && !off && !isGoal ? <ReportPlace key={sel.id} side={side} place={sel} /> : null}</Card> : null}
       {info.roadNotes && !off && z >= 9 ? <RoadReports side={side} at={mid} onGo={a => { setMid(a); setZ(14); }} /> : null}
       {info.suggest?.length && !off && z >= 14 ? <AddPlace side={side} kinds={info.suggest} at={mid} /> : null}
       {picks?.picks.length ? <Card style={{ marginTop: S.md, paddingVertical: vsp(4) }}><Text style={[T.small, { marginTop: 8, marginHorizontal: 12 }]}>{$t("app.screens.CityMap.picks", "Picked by our team · not an advertisement")}</Text>

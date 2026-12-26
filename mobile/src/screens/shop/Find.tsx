@@ -38,7 +38,7 @@ function SearchBox({ value, onChange, onGo }: { value: string; onChange: (t: str
 export function ShopHome({ navigation }: any) {
   const { d, load, state } = useLoad(() => shop.home(), []); const [q, setQ] = useState('');
   const mine = useShop(s => s.mine); const near = usePart('near'), offers = usePart('offers'), wishes = usePart('wishes'), points = usePart('rewards'), rajiPart = usePart('raji'), rajiOn = useSwitch('rji'), repeat = useSwitch('shopRepeat'), print = useSwitch('shopPrint'), book = useSwitch('shopBookings'), brands = useSwitch('shopBrands'), parcel = useSwitch('shopParcels'); const raji = rajiPart && rajiOn;
-  const quick = useSwitch('quickStore'); const picture = useSwitch('shopPicture');      // one full screen a day: the admin's own picture, or a store's banner, never both
+  const gifts = useSwitch('shopGifts'); const quick = useSwitch('quickStore'); const picture = useSwitch('shopPicture');      // one full screen a day: the admin's own picture, or a store's banner, never both
   useEffect(() => { if (d) useShop.setState({ cart: d.counts.cart }); }, [d]);
   const go = () => navigation.navigate('ShopSearch', { q: q.trim() }); const simple = mine?.simple !== false; const warm = useWarm();
   const count = (n: number) => (n > 0 ? num(n) : undefined);
@@ -49,6 +49,7 @@ export function ShopHome({ navigation }: any) {
         {wishes ? <Row icon="heart" title={$t("app.screens.shop.Find.my_wishes", "My wishes")} onPress={() => navigation.navigate('ShopWishes')} /> : null}
         {repeat ? <Row icon="clock" title={$t('app.shop.repeats', 'Comes again')} onPress={() => navigation.navigate('ShopRepeats')} /> : null}
         {points ? <Row icon="gift" title={$t("app.screens.shop.Find.my_points", "My points")} onPress={() => navigation.navigate('ShopPoints')} /> : null}
+        {gifts ? <Row icon="gift" title={$t('app.shop.gifts.title', 'Gift cards')} sub={$t('app.shop.gifts.row', 'Your balance, buy one or send one')} onPress={() => navigation.navigate('ShopGifts')} /> : null}
         {print ? <Row icon="book" title={$t('app.shop.print', 'Print and Xerox')} onPress={() => navigation.navigate('ShopPrint')} /> : null}
         {parcel ? <Row icon="layers" title={$t('app.shop.Parcel.list', 'Parcels')} onPress={() => navigation.navigate('ShopParcels')} /> : null}
         {book ? <Row icon="calendar" title={$t('app.shop.book', 'Book a visit')} onPress={() => navigation.navigate('ShopBook')} /> : null}
@@ -128,7 +129,7 @@ export function ShopSearch({ route, navigation }: any) {
     <View style={[wrap, { marginBottom: S.md }]}><Chip icon="gear" label={on ? $t('app.shop.filters_n', 'Filters ({n})').replace('{n}', String(on)) : $t('app.shop.filters', 'Filters')} active={open} onPress={() => setOpen(v => !v)} />{sorts().map(s => <Chip key={s.key} label={s.label} active={f.sort === s.key} onPress={() => setF(x => ({ ...x, sort: s.key }))} />)}</View>
     {open ? <Filters f={f} set={setF} total={d?.total ?? null} onDone={() => setOpen(false)} /> : null}
     {f.q.trim() ? <ShopBanners page="search" kind={f.kind} q={f.q.trim()} /> : f.kind ? <ShopBanners page="kind" kind={f.kind} /> : null}
-    {err ? <LoadState err={err} onRetry={() => load()} /> : !d ? <LoadState loading /> : !d.items.length ? <LoadState empty={on ? $t('app.shop.none_filters', 'Nothing fits. Try fewer filters.') : $t('app.shop.none', 'Nothing found. Try other words.')} /> : <FoundList items={d.items} kind={f.kind} navigation={navigation} />}{d && !d.next ? <ShopBanners page="foot" /> : null}
+    {err ? <LoadState err={err} onRetry={() => load()} /> : !d ? <LoadState loading /> : !d.items.length ? <LoadState empty={on ? $t('app.shop.none_filters', 'Nothing fits. Try fewer filters.') : $t('app.shop.none', 'Nothing found. Try other words.')} action={on ? $t('app.next.no_filters', 'Take the filters off') : undefined} onAction={() => setF(x => ({ ...NOTHING, q: x.q, kind: x.kind, sort: x.sort }))} /> : <FoundList items={d.items} kind={f.kind} navigation={navigation} />}{d && !d.next ? <ShopBanners page="foot" /> : null}
     {busy && d ? <Text style={[T.small, gap]}>{$t("app.screens.shop.Find.loading", "Loading…")}</Text> : null}
     {cmp && picked.length > 1 ? <Btn style={gap} kind="ink" title={$t('app.shop.compare_n', 'Compare {n}').replace('{n}', String(picked.length))} onPress={() => navigation.navigate('ShopCompare')} /> : null}
   </ShopPage>;

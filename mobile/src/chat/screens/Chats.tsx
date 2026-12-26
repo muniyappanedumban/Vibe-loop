@@ -142,6 +142,7 @@ import { useGivenFiles } from '../useGivenFiles';
 import { CScreen, CTop, CHeader, CIconBtn, CAvatar, faceR, CCard, CBtn, CChip, CRow, CInput, CNotReady, CToggle, useSideRoom, useCToast, ct, when, hue } from '../ui';
 import { FieldRow } from '../../components/FieldRow';
 import { useChat, useChatParts, chat, Conv, Msg, Status } from '../useChat';
+import { peopleRows } from '../people';
 import { BackupNudge } from './ChatBackup'; import { OldChatRows } from './OldChats';
 import { AvatarStickers, GoToDate } from '../ChatExtras';
 import { MojiKeyButton, MojiKeyboard, MojiPreview, useMojiField } from '../../components/MojiKeyboard';
@@ -302,7 +303,7 @@ export function ChatListClassic({ navigation }: any) {
         {f === 'all' && !showArch ? <OldChatRows navigation={navigation} /> : null}
         {look?.cell && list.length > 2 && !showArch && f !== 'requests' ? <HushSponsoredRow place="hush_inbox" /> : null}
         {!st.ready && !st.error ? <ListSkeleton rows={5} label={$t("app.chat.screens.Chats.loading_chats", "Loading chats")} /> : null}
-        {!list.length && st.ready && !(st.error && !st.convs.length) ? <CCard style={{ alignItems: 'center', gap: 6 }}><BubbleMoji id={120} size={56} /><Text style={ct.h3}>{f === 'requests' ? $t('app.chat.screens.Chats.no_message_requests', 'No message requests') : $t('app.chat.screens.Chats.no_chats_here_yet', 'No chats here yet')}</Text><Text style={ct.small}>{$t("app.chat.screens.Chats.find_friends_by_their_exact_id", "Find friends by their exact @ID.")}</Text></CCard> : null}
+        {!list.length && st.ready && !(st.error && !st.convs.length) ? <CCard style={{ alignItems: 'center', gap: 6 }}><BubbleMoji id={120} size={56} /><Text style={ct.h3}>{f === 'requests' ? $t('app.chat.screens.Chats.no_message_requests', 'No message requests') : $t('app.chat.screens.Chats.no_chats_here_yet', 'No chats here yet')}</Text><Text style={ct.small}>{$t("app.chat.screens.Chats.find_friends_by_their_exact_id", "Find friends by their exact @ID.")}</Text>{f === 'requests' ? null : <CBtn small icon="plus" title={$t('app.chat.screens.ChatListSimple.new_chat', 'New chat')} onPress={() => navigation.navigate('NewChat')} />}</CCard> : null}
         <LiveFooter />
       </CScreen>
       {menu ? <View style={[s.sheet, { bottom: 110 }]}>
@@ -1215,6 +1216,9 @@ function NewChatScreen({ navigation, route }: any) {
   const { toast, show } = useCToast();
   const find = async () => { setFound(null); const v = h.trim().replace(/^@+/, ''); if (v.length < 2) { show($t('app.chat.screens.Chats.type_their_id_first', 'Type their @ID first'), true); return; } try { setFound(await chat.lookup(h.startsWith('@') ? h : '@' + h)); } catch (e: any) { show(e.message, true); } };
   const open = async (members: string[], t?: string) => { try { const c = await chat.newConv(members, t, route?.params?.module === 'glow' ? 'glow' : 'hush'); navigation.replace('ChatRoom', { id: c.id }); } catch (e: any) { show(e.message, true); } };
+  // 26 Dec: friends are found by name and drawn 40 at a time (every friend was drawn at once, and the group's name and button came after the last one); who is picked, the name and the button stay on top
+  const [who, setWho] = useState(''); const [most, setMost] = useState(40); const inGroup = useMemo(() => (addTo ? useChat.getState().convs.find(c => c.id === addTo)?.members.map(m => m.id) : undefined), [addTo]);
+  const rows = useMemo(() => peopleRows({ me: null, q: who, friends: st.friends, following: [], found: [], hide: inGroup }).known, [who, st.friends, inGroup]);
   const simple = useSimple();   // simple version: one list of people to tap or tick (NewChatSimple)
   const isFriend = found && st.friends.some(f => f.id === found.id);
   const selfOn = useConfig(x => (x.cfg.features as any).selfChat === true);   // R164 "Message yourself" (OFF until the admin)
@@ -1234,11 +1238,16 @@ function NewChatScreen({ navigation, route }: any) {
           </View>
           {!isFriend ? <Text style={[ct.small, { marginTop: S.sm }]}>{$t("app.chat.screens.Chats.not_friends_yet_your_first_message_lands", "Not friends yet: your first message lands in their Request Gate.")}</Text> : null}
         </CCard>) : null}
-      <Text style={[ct.tiny, { marginBottom: S.sm }]}>{$t("app.chat.screens.Chats.new_group_pick_friends", "NEW GROUP · PICK FRIENDS")}</Text>
-      {st.friends.map(f => <Ev key={f.id} motionKey="hush.r72_hush_chats_contact_pick_chip" kind="pop" when={pick.includes(f.id)} trigger={pick.includes(f.id)}><CRow title={f.name} sub={f.handle} right={<CToggle value={pick.includes(f.id)} onChange={v => { if (v && pick.length + 1 >= maxGroup) return show(`Groups can have up to ${maxGroup} people`, true); setPick(v ? [...pick, f.id] : pick.filter(x => x !== f.id)); }} label={`Add ${f.name}`} />} /></Ev>)}
+      <Text style={[ct.tiny, { marginBottom: S.sm }]}>{addTo ? $t('app.chat.screens.NewChatSimple.add_people', 'Add people') : $t("app.chat.screens.Chats.new_group_pick_friends", "NEW GROUP · PICK FRIENDS")}</Text>
+      {pick.length ? <CCard style={{ marginBottom: S.md }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.sm }}>{pick.map(id => <CChip key={id} icon="close" label={st.friends.find(f => f.id === id)?.name ?? id} onPress={() => setPick(pick.filter(x => x !== id))} />)}</View>
+        {addTo ? <CBtn title={`Add ${pick.length} to the group`} icon="plus" onPress={() => call('POST', `/conv/${addTo}/members`, { ids: pick }).then(() => { chat.loadAll(); navigation.goBack(); }).catch((e: any) => show(e.message, true))} /> : pick.length >= 2 ? (<Ev motionKey="hush.r72_hush_chats_new_group_step_slide" kind="slide"><CInput label={$t("app.chat.screens.Chats.group_name", "Group name")} value={title} onChangeText={setTitle} placeholder={$t("app.chat.screens.Chats.weekend_plan", "Weekend plan")} /><CBtn title={`Create group (${pick.length + 1})`} icon="friends" onPress={() => open(pick, title || 'New group')} /><CBtn kind="ghost" style={{ marginTop: S.sm }} title={$t("app.chat.screens.Chats.party_chat_vanishes_in_24h", "Party Chat · vanishes in 24h")} icon="fade" onPress={async () => { try { const cv = await chat.newConv(pick, title || 'Party Chat'); await chat.patchConv(cv.id, { fadeSec: 86400 }); navigation.replace('ChatRoom', { id: cv.id }); } catch (e: any) { show(e.message, true); } }} /></Ev>) : <Text style={ct.small}>{$t("app.chat.screens.Chats.pick_2_friends_to_start_a_group", "Pick 2+ friends to start a group.")}</Text>}
+      </CCard> : !addTo && st.friends.length ? <Text style={ct.small}>{$t("app.chat.screens.Chats.pick_2_friends_to_start_a_group", "Pick 2+ friends to start a group.")}</Text> : null}
+      {st.friends.length ? <CInput value={who} onChangeText={t => { setWho(t); setMost(40); }} autoCapitalize="none" autoCorrect={false} maxLength={40} placeholder={$t('app.chat.screens.Chats.friend_by_name', 'Find a friend by name')} accessibilityLabel={$t('app.chat.screens.Chats.friend_by_name', 'Find a friend by name')} /> : null}
+      {rows.slice(0, most).map(f => <Ev key={f.id} motionKey="hush.r72_hush_chats_contact_pick_chip" kind="pop" when={pick.includes(f.id)} trigger={pick.includes(f.id)}><CRow title={f.name} sub={f.handle} right={<CToggle value={pick.includes(f.id)} onChange={v => { if (v && pick.length + 1 >= maxGroup) return show(`Groups can have up to ${maxGroup} people`, true); setPick(v ? [...pick, f.id] : pick.filter(x => x !== f.id)); }} label={`Add ${f.name}`} />} /></Ev>)}
+      {rows.length > most ? <CBtn kind="ghost" title={$t('app.next.more', 'Show more')} onPress={() => setMost(most + 40)} /> : null}
+      {st.friends.length && !rows.length ? <Text style={ct.small}>{who.trim() ? $t('app.chat.screens.Chats.no_friend_named', 'No friend with that name.') : $t('app.chat.screens.Chats.all_in_group', 'Your friends are all in this group already.')}</Text> : null}
       {!st.friends.length ? <PartEnd part="friends" none={<Text style={ct.small}>{$t('app.chat.screens.People.no_friends_yet', 'No friends yet. Find someone with the box above.')}</Text>} /> : null}
-      {addTo && pick.length ? <CBtn title={`Add ${pick.length} to the group`} icon="plus" onPress={() => call('POST', `/conv/${addTo}/members`, { ids: pick }).then(() => { chat.loadAll(); navigation.goBack(); }).catch((e: any) => show(e.message, true))} /> : null}
-      {!addTo && pick.length >= 2 ? (<Ev motionKey="hush.r72_hush_chats_new_group_step_slide" kind="slide"><CInput label={$t("app.chat.screens.Chats.group_name", "Group name")} value={title} onChangeText={setTitle} placeholder={$t("app.chat.screens.Chats.weekend_plan", "Weekend plan")} /><CBtn title={`Create group (${pick.length + 1})`} icon="friends" onPress={() => open(pick, title || 'New group')} /><CBtn kind="ghost" style={{ marginTop: S.sm }} title={$t("app.chat.screens.Chats.party_chat_vanishes_in_24h", "Party Chat · vanishes in 24h")} icon="fade" onPress={async () => { try { const cv = await chat.newConv(pick, title || 'Party Chat'); await chat.patchConv(cv.id, { fadeSec: 86400 }); navigation.replace('ChatRoom', { id: cv.id }); } catch (e: any) { show(e.message, true); } }} /></Ev>) : <Text style={ct.small}>{$t("app.chat.screens.Chats.pick_2_friends_to_start_a_group", "Pick 2+ friends to start a group.")}</Text>}
     </CScreen>{toast}</View>
   );
 }
