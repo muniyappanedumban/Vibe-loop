@@ -2,7 +2,7 @@
 // once; the wipe grid, the letters and the magic words follow their rules; the rain is capped; quotes are cut.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { readFileSync as readText } from 'node:fs';      // named so: these tests read $t calls and moodSet as written (the strings sweep would wrap plain file reads in untr)
-import { askMagic, askRain, cellAt, chatQuake, clearedShare, excerpt, forgetOpened, fxClose, fxForget, fxShouldPlay, fxTrack, fxWords, isOpened, LETTER_MAX, loadOpened, magicMatch, magicOnce, onMagic, onOpened, onQuake, onRain, onReplay, onShake, OPENED_MAX, openedHere, openedIds, openHushed, rainRoom, replayFx, shakeMsg, steady, wipe } from '../src/lib/sendFxRule';
+import { askMagic, askRain, cellAt, chatQuake, clearedShare, excerpt, forgetOpened, fxClose, fxForget, fxShouldPlay, fxTrack, fxWords, isOpened, LETTER_MAX, lettersOf, fromRight, loadOpened, magicMatch, magicOnce, onMagic, onOpened, onQuake, onRain, onReplay, onShake, OPENED_MAX, openedHere, openedIds, openHushed, rainRoom, replayFx, shakeMsg, steady, wipe } from '../src/lib/sendFxRule';
 import { EFFECTS, EFFECT_IDS, FX_GROUPS, FX_TEXT, HIDE_FX, ICONS, isHideFx, PHONE_RAIN_MAX, readToken } from '../src/lib/moodSet';
 
 type M = { id: string; from: string; fx?: string };
@@ -129,4 +129,12 @@ test('a quote keeps 140 characters at most and never cuts a token in half', () =
   const tok = 'a'.repeat(125) + ' :party-bubblegum-confetti: tail';
   const c = excerpt(tok); assert.ok(!/:[a-z_-]*…$/.test(c) && c.length <= 141, c);
   assert.equal(excerpt(''), '');
+});
+
+test('a letter effect never takes an Indian letter apart, and an Urdu word stays whole', () => {
+  assert.deepEqual(lettersOf('நன்றி'), ['ந', 'ன்', 'றி']); assert.deepEqual(lettersOf('வணக்கம்'), ['வ', 'ண', 'க்', 'க', 'ம்']); assert.deepEqual(lettersOf('க்ஷமி'), ['க்ஷ', 'மி']); assert.deepEqual(lettersOf('ஸ்ரீ'), ['ஸ்ரீ']);
+  assert.deepEqual(lettersOf('नमस्ते'), ['न', 'म', 'स्ते']); assert.deepEqual(lettersOf('क्षमा'), ['क्ष', 'मा']); assert.deepEqual(lettersOf('ధన్యవాదాలు'), ['ధ', 'న్య', 'వా', 'దా', 'లు']);
+  assert.deepEqual(lettersOf('ಧನ್ಯ'), ['ಧ', 'ನ್ಯ']); assert.deepEqual(lettersOf('നന്ദി'), ['ന', 'ന്ദി']); assert.deepEqual(lettersOf('ਪੰਜਾਬੀ'), ['ਪੰ', 'ਜਾ', 'ਬੀ']); assert.deepEqual(lettersOf('রাত্রি'), ['রা', 'ত্রি']);
+  assert.deepEqual(lettersOf('شکریہ'), ['شکریہ']); assert.ok(fromRight('شکریہ') && !fromRight('நன்றி'));
+  assert.deepEqual(lettersOf('ok👍🏽🇮🇳👨‍👩‍👧'), ['o', 'k', '👍🏽', '🇮🇳', '👨‍👩‍👧']); assert.deepEqual(lettersOf('é'.normalize('NFD')), ['é'.normalize('NFD')]);
 });

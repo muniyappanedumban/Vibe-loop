@@ -116,11 +116,41 @@ export const LETTER_MAX = 80;
 export const WORD_MAX = 40;
 export type FxUnit = { s: string; tok: boolean };
 const TOK = /^:(?:i_)?[a-z]+-[a-z]+-[a-z]+:$/;
+/** A sign that belongs to the letter before it: vowel signs, dots and joiners of the Indian scripts (each script is a block of 128 with its signs in the
+ *  same places; Sinhala has its own), accents, the parts of an emoji. By number, because not every phone's engine knows \p{M}. */
+const isSign = (c: number): boolean => {
+  if (c === 0x200c || c === 0x200d || (c >= 0x300 && c <= 0x36f) || (c >= 0x20d0 && c <= 0x20ff) || (c >= 0xfe00 && c <= 0xfe0f) || (c >= 0x1f3fb && c <= 0x1f3ff) || (c >= 0xe0020 && c <= 0xe007f)) return true;
+  if (c < 0x900 || c > 0xdff) return false;
+  const o = c & 0x7f;
+  if (c >= 0xd80) return o <= 3 || o === 0x4a || (o >= 0x4f && o <= 0x5f) || o === 0x72 || o === 0x73;
+  return o <= 3 || (o >= 0x3a && o <= 0x3c) || (o >= 0x3e && o <= 0x4f) || (o >= 0x51 && o <= 0x57) || o === 0x62 || o === 0x63 || c === 0xa70 || c === 0xa71;
+};
+/** After the sign that takes the vowel away, the next consonant is drawn together with this one (Hindi "क्ष"); in Tamil only in க்ஷ and ஸ்ரீ. */
+const joined = (last: number, c: number, sofar: string): boolean => {
+  if (last === 0x200d) return true;
+  if (c >= 0x1f1e6 && c <= 0x1f1ff) return last >= 0x1f1e6 && last <= 0x1f1ff && Array.from(sofar).length === 1;      // a flag is two letters
+  if (last < 0x900 || last >= 0xd80 || (last & 0x7f) !== 0x4d || c < 0x900 || c >= 0xd80) return false;
+  return last !== 0xbcd || (sofar === 'க்' && c === 0xbb7) || (sofar === 'ஸ்' && c === 0xbb0);
+};
+const ARABIC = /[\u0600-\u08ff\ufb50-\ufdff\ufe70-\ufeff]/;
+/** The letters of a word as people see them, so an Indian letter never comes apart while it flies in. An Urdu word stays whole: its letters are written joined. */
+export function lettersOf(w: string): string[] {
+  if (ARABIC.test(w)) return [w];
+  const out: string[] = []; let last = 0;
+  for (const c of Array.from(w)) {
+    const n = c.codePointAt(0)!, k = out.length - 1;
+    if (k >= 0 && (isSign(n) || joined(last, n, out[k]))) out[k] += c; else out.push(c);
+    last = n;
+  }
+  return out;
+}
+/** Words that are read from the right (Urdu) stand in that order while they play. */
+export const fromRight = (s: string): boolean => ARABIC.test(s) || /[\u0590-\u05ff]/.test(s);
 /** Lines of words of units. A token stays one unit; anything past the caps comes back as null (the bubble then plays without letters). */
 export function fxWords(text: string, by: 'letter' | 'word'): FxUnit[][][] | null {
   const lines = (text ?? '').split('\n').map(l => l.split(/\s+/).filter(Boolean));
   const words = lines.flat(); if (!words.length || words.length > WORD_MAX) return null;
-  const unit = (w: string): FxUnit[] => (by === 'word' ? [{ s: w, tok: TOK.test(w) }] : w.split(/(:(?:i_)?[a-z]+-[a-z]+-[a-z]+:)/).filter(Boolean).flatMap((p): FxUnit[] => (TOK.test(p) ? [{ s: p, tok: true }] : Array.from(p).map(s => ({ s, tok: false })))));
+  const unit = (w: string): FxUnit[] => (by === 'word' ? [{ s: w, tok: TOK.test(w) }] : w.split(/(:(?:i_)?[a-z]+-[a-z]+-[a-z]+:)/).filter(Boolean).flatMap((p): FxUnit[] => (TOK.test(p) ? [{ s: p, tok: true }] : lettersOf(p).map(s => ({ s, tok: false })))));
   const out = lines.map(l => l.map(unit));
   if (by === 'letter' && out.flat(2).length > LETTER_MAX) return null;
   return out;

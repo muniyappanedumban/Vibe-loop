@@ -12,7 +12,7 @@ import { vfs } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import { isBig, type EffectId } from '../lib/moodSet';
 import { useSendFxOn } from '../lib/moodGates';
-import { fxWords, steady, type FxUnit } from '../lib/sendFxRule';
+import { fxWords, steady, type FxUnit, fromRight } from '../lib/sendFxRule';
 import { MoodEmoji } from '../components/MoodEmoji';
 import { HideVeil, useHideFx, useHushed } from './SendFxHide';
 
@@ -169,10 +169,11 @@ export function Letters({ p, v, lines, ink, size, line, w }: { p: Play; v: Anima
   const txt = [{ color: ink, fontSize: size, lineHeight: line, fontWeight: '500' as const }, p === 'sign_shop' ? { color: '#ffe9fb', textShadowColor: '#ff4fd8', textShadowRadius: 8, textShadowOffset: { width: 0, height: 0 } } : null];
   const unitBox = p === 'domino' ? { backgroundColor: 'rgba(255,255,255,.22)', borderRadius: 3, marginHorizontal: 0.5 } : p === 'word_train' ? { borderWidth: 1.5, borderColor: ink, borderRadius: 6, paddingHorizontal: 3, marginBottom: 4 } : null;
   const dot = { width: 5, height: 5, borderRadius: 3, backgroundColor: ink };
-  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end' }}>
+  const right = fromRight(lines.flat(2).map(u => (u.tok ? '' : u.s)).join('')), row = right ? 'row-reverse' as const : 'row' as const;      // an Urdu line begins on the right
+  return <View style={{ flexDirection: row, flexWrap: 'wrap', alignItems: 'flex-end' }}>
     {lines.map((l, li) => <React.Fragment key={li}>
       {li ? <View style={{ width: '100%', height: 0 }} /> : null}
-      {l.map((wd, wi) => { j++; const jj = j; return <View key={wi} style={{ flexDirection: 'row', marginRight: size * 0.3 }}>
+      {l.map((wd, wi) => { j++; const jj = j; return <View key={wi} style={{ flexDirection: row, ...(right ? { marginLeft: size * 0.3 } : { marginRight: size * 0.3 }) }}>
         {wd.map((u, ui) => { k++; return <A key={ui} style={[unitBox, unitLook(p, v, k, n, jj, W, w)]}>
           {u.tok ? <MoodEmoji tok={u.s} size={size * 1.3} hidden /> : <Text style={txt}>{u.s}</Text>}
           {p === 'crowd_wave' ? <View style={[dot, { position: 'absolute', bottom: -5, alignSelf: 'center', opacity: 0.45 }]} /> : null}
