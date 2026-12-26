@@ -151,6 +151,7 @@ def fill(db, uid, other):
             if b := isinstance(k, sa.CheckConstraint) and re.search(rf"\b{c.name}\s+BETWEEN\s+(\d+)\s+AND", str(k.sqltext), re.I): return int(b[1])
         n[0] += 1; ty = c.type
         if c.name in ("held", "damaged") and c.table.name == "shop_stock": return 0      # ck_shop_stock_enough: never more held than there is
+        if c.name == "least" and c.table.name == "store_tables": return 1      # ck_store_tables_seats: never for more people than it has seats
         if c.name == "state" and c.table.name == "lift_orders": return "asking"      # a state the app knows: a lift still on is cancelled, and no step leads out of an invented one
         if isinstance(ty, sa.Boolean): return False
         if isinstance(ty, (sa.Integer, sa.BigInteger)): return n[0]

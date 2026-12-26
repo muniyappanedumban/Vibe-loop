@@ -76,6 +76,7 @@ class ShopItem(Base):
     combo: Mapped[list] = _list(); bulk: Mapped[list] = _list(); most_per_order: Mapped[int | None] = mapped_column(Integer, nullable=True); offered_later: Mapped[bool] = mapped_column(Boolean, default=False)
     find: Mapped[str] = mapped_column(Text, default="")      # small letters: name, brand, kind, code; what the search reads
     sold: Mapped[int] = mapped_column(Integer, default=0); stars_sum: Mapped[int] = mapped_column(Integer, default=0); stars_n: Mapped[int] = mapped_column(Integer, default=0)
+    diet: Mapped[str | None] = mapped_column(String(8), nullable=True)      # 27 Dec: veg | egg | nonveg | vegan, as the store says; None: not said
     at: Mapped[int] = _at(); updated_at: Mapped[int] = _at()
     __table_args__ = (Index("ix_shop_items_live_kind", "kind_id", "at", postgresql_where=text("state = 'live'")), Index("ix_shop_items_store_state", "store_id", "state", "at"), Index("ix_shop_items_barcode", "barcode", postgresql_where=text("barcode <> ''")))
 
@@ -144,6 +145,7 @@ class ShopOrder(Base):
     pay_way: Mapped[str] = _words(12); pay_state: Mapped[str] = mapped_column(String(10), default="none"); pay_order_id: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
     address: Mapped[str | None] = mapped_column(Text, nullable=True); place: Mapped[dict] = _dict(); call_on_arrival: Mapped[bool] = mapped_column(Boolean, default=False)
     later_at: Mapped[int | None] = _when(); repeat_id: Mapped[str | None] = mapped_column(String(40), nullable=True); url: Mapped[str | None] = mapped_column(String(600), nullable=True); at: Mapped[int] = _at()
+    zone_id: Mapped[str | None] = mapped_column(String(60), nullable=True)      # 27 Dec: the drawn zone of the address when it was placed
     __table_args__ = (UniqueConstraint("buyer_id", "key", name="uq_shop_orders_once"), Index("ix_shop_orders_buyer", "buyer_id", "at"))
 
 class ShopOrderPart(Base):
@@ -211,6 +213,7 @@ class ShopCase(Base):
     id: Mapped[str] = _id("scs"); about: Mapped[str] = mapped_column(String(8)); about_id: Mapped[str] = mapped_column(String(40), index=True); person_id: Mapped[str] = _user(); reason: Mapped[str] = mapped_column(String(600))
     proof: Mapped[list] = _list(); penalty: Mapped[int | None] = _paise(); answer: Mapped[str] = _words(2000); answer_by: Mapped[int | None] = _when(); state: Mapped[str] = mapped_column(String(8), default="open", index=True)
     decided_by: Mapped[str | None] = mapped_column(String(40), nullable=True); decided_at: Mapped[int | None] = _when(); steps: Mapped[list] = _list(); at: Mapped[int] = _at()
+    agent_id: Mapped[str | None] = mapped_column(String(40), nullable=True); notes: Mapped[list | None] = mapped_column(JSON, nullable=True)      # 27 Dec: who of the staff has it, and what only staff read
 
 class ShopOffer(Base):
     __tablename__ = "shop_offers"

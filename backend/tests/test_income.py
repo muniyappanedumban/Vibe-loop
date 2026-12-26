@@ -83,6 +83,14 @@ def test_changes_need_a_reason_a_second_person_and_never_ones_own(client, admin,
     r = desk("/admin/income/rates", {"source": "views", "amount": 3000, "to": M.now_ms() + 9 * 86_400_000, "reason": "festival week"}); assert r["status"] == "executed", r
     db.expire_all(); new = db.scalars(select(I.IncomeRate).where(I.IncomeRate.amount == 3000)).one(); assert new.version == 2 and new.supersedes == "r1" and new.starts_at > M.now_ms() and db.get(I.IncomeRate, "r1").ends_at is None      # the next day in India; the ordinary one stays
 
+def test_an_amount_for_a_state_a_plan_or_a_level_must_fit_somebody(client, admin, desk, db):
+    c = client.get("/admin/income/rates", headers=admin).json()["choices"]; assert {"id": "TN", "name": "Tamil Nadu"} in c["place"] and len(c["place"]) >= 36 and c["plan"]
+    for who, x in (("place", "Tamilnad"), ("plan", "gold card"), ("level", "nobody")):
+        r = client.post("/admin/income/rates", json={"source": "views", "who": who, "whoId": x, "amount": 2100, "reason": "a word nobody has"}, headers=admin); assert r.status_code == 422 and "Choose it from the list" in r.text, r.text
+    assert desk("/admin/income/rates", {"source": "views", "who": "place", "whoId": "tamil nadu", "amount": 2100, "reason": "state week"})["status"] == "executed"
+    assert desk("/admin/income/rates", {"source": "views", "who": "plan", "whoId": c["plan"][0]["id"], "amount": 2200, "reason": "plan week"})["status"] == "executed"
+    db.expire_all(); assert db.scalars(select(I.IncomeRate.who_id).where(I.IncomeRate.amount == 2100)).all() == ["TN"]
+
 def test_the_persons_page_adds_up(client, riya, desk, db):
     add(db, row("v1", day=today(), units=700)); I.left_out(db, "views", UID, "p1", M.now_ms(), "staff", 3); db.commit()
     p = client.get("/me/income", headers=riya).json(); v = next(s for s in p["sources"] if s["key"] == "views"); assert v["estimated"] == 1400 and v["mine"] is True and p["total"]["estimated"] == sum(s["estimated"] for s in p["sources"])

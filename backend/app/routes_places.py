@@ -1,15 +1,15 @@
-"""Places (Google Maps): location search for posts/Blinks, approximate reverse lookup, server-side map previews,
-and opt-in nearby discovery. The Maps key lives only on the server (Admin → Plugs → Maps, encrypted); the app never
-sees it. Without a key, search falls back to places already used on public posts, and previews return 404 so the
-app shows a plain location card instead of a map.
+"""Places: location search for posts/Blinks, approximate reverse lookup, server-side map previews, and opt-in nearby
+discovery. Our own data answers first. Google Maps is an optional second source, OFF, asked only through vibemap.google()
+(switches, key, questions a day); the key lives only on the server (Admin → Plugs → Maps, encrypted) and the app never
+sees it. Without Google, previews return 404 and the app shows a plain location card instead of a map.
 
 Privacy (v6 §12): coordinates are rounded to ~1.1 km (2 decimals) before they are stored or shown unless the user
 explicitly picks an exact public place; nearby discovery is opt-in per request, never shows people (only public posts
 with a place), and never returns exact coordinates of other users' posts. Admin switch: features.places.
 
-  GET /places/search?q=&lat=&lng=      → {items:[{name, address, lat, lng, placeId, source}], provider}
+  GET /places/search?q=&lat=&lng=&names= → {items:[{name, address, lat, lng, placeId, source}], provider}
   GET /places/reverse?lat=&lng=        → {name, lat, lng, approximate:true}
-  GET /places/preview?lat=&lng=&zoom=  → PNG map image (Google Static Maps proxied, cached 1 day) or 404 when no key
+  GET /places/preview?lat=&lng=&zoom=  → PNG map image (Google Static Maps proxied, never kept here) or 404 when Google is not asked
   GET /places/nearby?lat=&lng=&radiusKm=&cursor= → public posts tagged near you (approximate distance only)
 """
 import math
@@ -29,7 +29,6 @@ from .routes_orbit import router as _orbit_router  # Orbit Map (friend location 
 router.include_router(_orbit_router)
 GOOGLE = "https://maps.googleapis.com/maps/api"
 TIMEOUT = 6
-_preview_cache: dict[tuple, bytes] = {}
 
 
 RADII = (1, 3, 5, 10, 25)   # km, as the app offers them (Nearby.tsx): Nearby answers no other question (a radius of 1.37 would measure a distance)
@@ -43,7 +42,8 @@ def _on(db: Session, u: M.User):
     if not feature(db, u, "places"): raise HTTPException(403, "This feature is switched off")
 
 
-def _key(db: Session) -> str | None:
+def google_key(db: Session) -> str | None:
+    """The saved key. Whether Google may be asked: vibemap.google()."""
     from .routes_integrations import get_config
     cfg = get_config(db, "maps")
     return cfg["key"] if cfg and cfg.get("provider", "google") == "google" else None
@@ -91,23 +91,21 @@ def _found(db: Session, u: M.User, q: str) -> list[dict]:
 
 @router.get("/places/search")
 def search(q: str = Query(..., min_length=2, max_length=80), lat: float | None = Query(None, ge=-90, le=90),
-           lng: float | None = Query(None, ge=-180, le=180), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+           lng: float | None = Query(None, ge=-180, le=180), names: bool = False, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """names=1: the page can use a name without a position, so Google may be asked too."""
     _on(db, u)
-    key = _key(db)
-    if not key: return {"items": _found(db, u, q), "provider": "vibeloop"}
+    from . import vibemap as V
+    own = _found(db, u, q); key = V.google(db, u, "search") if names and not own else None      # Google only for what our own map doesn't know
+    if not key: return {"items": own, "provider": "vibeloop"}
     params = {"query": q, "key": key, "language": "en", "region": "in"}
     if lat is not None and lng is not None: params |= {"location": f"{coarse(lat)},{coarse(lng)}", "radius": 20000}
-    db.commit()      # nothing is held while Google is asked
-    try:
-        r = httpx.get(f"{GOOGLE}/place/textsearch/json", params=params, timeout=TIMEOUT); d = r.json()
-    except (httpx.HTTPError, ValueError):
-        return {"items": _found(db, u, q), "provider": "vibeloop", "degraded": True}
-    if d.get("status") not in ("OK", "ZERO_RESULTS"):
-        return {"items": _found(db, u, q), "provider": "vibeloop", "degraded": True}
-    items = [{"name": x.get("name", "")[:120], "address": x.get("formatted_address", "")[:200],
-              "lat": x["geometry"]["location"]["lat"], "lng": x["geometry"]["location"]["lng"],  # public place, exact is fine
+    try: d = V.ask(db, httpx.get, f"{GOOGLE}/place/textsearch/json", params, TIMEOUT).json()
+    except (httpx.HTTPError, ValueError): d = {}
+    if d.get("status") not in ("OK", "ZERO_RESULTS"): return {"items": [], "provider": "vibeloop", "degraded": True}
+    # no position: Google's terms don't let it be drawn on our map or kept with a post. The name and the credit are shown.
+    items = [{"name": x.get("name", "")[:120], "address": x.get("formatted_address", "")[:200], "lat": None, "lng": None,
               "placeId": x.get("place_id"), "source": "google"} for x in (d.get("results") or [])[:10]]
-    return {"items": items, "provider": "google"}
+    return {"items": items, "provider": "google", "credit": V.CREDIT}
 
 
 @router.get("/places/reverse")
@@ -115,17 +113,16 @@ def reverse(lat: float = Query(..., ge=-90, le=90), lng: float = Query(..., ge=-
             u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Name of the area around the user's position — locality level only, coordinates rounded. "" when there is none: numbers aren't a name (serial.no_coords refuses them)."""
     _on(db, u)
-    la, ln = coarse(lat), coarse(lng); key = _key(db)
-    if key:
-        db.commit()      # nothing is held while Google is asked
-        try:
-            d = httpx.get(f"{GOOGLE}/geocode/json", params={"latlng": f"{la},{ln}", "key": key, "result_type": "sublocality|locality"}, timeout=TIMEOUT).json()
-            res = (d.get("results") or [])
-            if res: return {"name": res[0].get("formatted_address", "")[:120], "lat": la, "lng": ln, "approximate": True}
-        except (httpx.HTTPError, ValueError): pass
-    from .geo_india import nearest_office      # L665: no maps key (or no answer): the nearest imported post office within 15 km, as a name
+    la, ln = coarse(lat), coarse(lng)
+    from . import vibemap as V
+    from .geo_india import nearest_office      # L665: the nearest imported post office within 15 km, as a name
     try: office = nearest_office(db, la, ln)
     except Exception: db.rollback(); office = None      # a database error here must not leave the session in a failed transaction (vibeloop2 read)
+    if not office and (key := V.google(db, u, "address")):
+        try:
+            res = V.ask(db, httpx.get, f"{GOOGLE}/geocode/json", {"latlng": f"{la},{ln}", "key": key, "result_type": "sublocality|locality"}, TIMEOUT).json().get("results") or []
+            if res: return {"name": res[0].get("formatted_address", "")[:120], "lat": la, "lng": ln, "approximate": True, "source": "google", "credit": V.CREDIT}
+        except (httpx.HTTPError, ValueError): pass
     return {"name": office or "", "lat": la, "lng": ln, "approximate": True, **({"source": "post_office"} if office else {})}
 
 
@@ -133,19 +130,14 @@ def reverse(lat: float = Query(..., ge=-90, le=90), lng: float = Query(..., ge=-
 def preview(lat: float = Query(..., ge=-90, le=90), lng: float = Query(..., ge=-180, le=180), zoom: int = Query(14, ge=3, le=16),
             u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
-    key = _key(db)
+    from . import vibemap as V
+    key = V.google(db, u, "picture")
     if not key: raise HTTPException(404, "Map previews aren't available right now")
-    la, ln = coarse(lat), coarse(lng); ck = (la, ln, zoom)
-    if ck not in _preview_cache:
-        db.commit()      # nothing is held while Google is asked
-        try:
-            r = httpx.get(f"{GOOGLE}/staticmap", params={"center": f"{la},{ln}", "zoom": zoom, "size": "600x300", "scale": 2,
-                                                         "markers": f"color:0x1B2A7A|{la},{ln}", "key": key}, timeout=TIMEOUT)
-        except httpx.HTTPError: raise HTTPException(502, "Map service unreachable")
-        if r.status_code != 200 or not r.headers.get("content-type", "").startswith("image/"): raise HTTPException(502, "Map service error")
-        if len(_preview_cache) > 2000: _preview_cache.clear()
-        _preview_cache[ck] = r.content
-    return Response(_preview_cache[ck], media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
+    la, ln = coarse(lat), coarse(lng)
+    try: r = V.ask(db, httpx.get, f"{GOOGLE}/staticmap", {"center": f"{la},{ln}", "zoom": zoom, "size": "600x300", "scale": 2, "markers": f"color:0x1B2A7A|{la},{ln}", "key": key}, TIMEOUT)
+    except httpx.HTTPError: raise HTTPException(502, "Map service unreachable")
+    if r.status_code != 200 or not r.headers.get("content-type", "").startswith("image/"): raise HTTPException(502, "Map service error")
+    return Response(r.content, media_type="image/png", headers={"Cache-Control": "no-store"})      # Google's name is in the picture; it is not kept
 
 
 def _km(a_lat, a_lng, b_lat, b_lng) -> float:

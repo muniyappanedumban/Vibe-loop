@@ -6447,5 +6447,14 @@
   "scratchDeck": {"name": "Scratch deck", "line": "A song you may use on a turning record. Hold it, push it, pull it back, and the sound follows your finger."},
   "bassRoom": {"name": "Bass room", "line": "Liquid metal jumps to the low notes of a beat or of a song you may use. Your finger is the magnet."},
   "duetLine": {"name": "Duet line", "line": "A friend sings, and only the line of the notes goes into the chat. Follow it with your voice or a finger."},
-  "answerSorter": {"name": "Second look at search answers", "line": "Reads the first ten posts of a search once more and puts the best first. Needs its files on our own server. Off as shipped."}
+  "answerSorter": {"name": "Second look at search answers", "line": "Reads the first ten posts of a search once more and puts the best first. Needs its files on our own server. Off as shipped."},
+  "mapGoogle": {"name": "Google Maps beside VibeMap", "line": "A second source for what our own map doesn't know. Needs a Google key and a number of questions a day first. Google charges for it."},
+  "mapGoogleSearch": {"name": "Google: search for a place", "line": "Asked only when our own places have no answer. Shown as words with the Google Maps credit."},
+  "mapGoogleAddress": {"name": "Google: name of an area", "line": "Asked only when our own post office list doesn't know the area."},
+  "mapGooglePicture": {"name": "Google: small map picture", "line": "The small map on a post with a place."},
+  "supportKinds": {"name": "Help by kind of request", "line": "Tickets for orders, tables, rides and stores, each with its own times. People pick what it is about."},
+  "bookingDesk": {"name": "All bookings in one list", "line": "Staff see orders, tables, visits, rides and parcels in one list with common words, a search, filters and the day's numbers."},
+  "shopDays": {"name": "Special days of a store", "line": "A store can set days when it is closed or has other hours, fewer places or other offers. Buyers see it before they order."},
+  "shopPickupPlan": {"name": "Collect at the store", "line": "Stores set pickup hours and see what waits. People hear when it is ready and get a reminder."},
+  "shopSlotPlan": {"name": "Only free times to choose", "line": "At checkout people see only the times that still have a free place, and the next free time."}
 }

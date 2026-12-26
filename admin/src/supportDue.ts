@@ -1,7 +1,7 @@
 /** Support desk (R67 rows 61, 62): the due line of a ticket from the server's timers, and one age rule in plain words. No screen code. */
 export type Sla = { ackDueAt: number; ackAt: number | null; resolveDueAt: number; resolvedAt: number | null; ackOverdue: boolean; resolveOverdue: boolean; windowHours: number };
 export type Due = { text: string; late: boolean };
-const span = (ms: number) => { const h = Math.max(1, Math.round(Math.abs(ms) / 3_600_000)); return h < 48 ? `${h} h` : `${Math.round(h / 24)} days`; };
+const span = (ms: number) => { const m = Math.round(Math.abs(ms) / 60_000); if (m < 60) return `${Math.max(1, m)} min`; const h = Math.max(1, Math.round(Math.abs(ms) / 3_600_000)); return h < 48 ? `${h} h` : `${Math.round(h / 24)} days`; };
 
 /** What staff need next: the first answer if none was given yet, otherwise the fix. */
 export function due(s: Sla | null | undefined, now: number): Due {

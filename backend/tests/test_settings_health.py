@@ -20,6 +20,8 @@ def test_staff_only_and_off_by_default(client, admin, riya):
 
 def test_finds_what_cannot_work_and_never_shows_a_key(client, admin):
     _feats(client, admin, settingsHealth=True, calls=False, groupCalls=True, places=True)
+    assert "key:maps" not in _ids(client, admin)[0]                             # our own map needs no key
+    _feats(client, admin, settingsHealth=True, calls=False, groupCalls=True, places=True, mapGoogle=True)
     ids, _ = _ids(client, admin)
     assert "calls" in ids["depends:groupCalls"]["detail"] and ids["depends:groupCalls"]["level"] == "problem"
     assert "key:maps" in ids and "key:turn" not in ids                          # calls are off: no relay needed

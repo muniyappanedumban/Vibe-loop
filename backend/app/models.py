@@ -126,6 +126,7 @@ class Audit(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     at: Mapped[int] = mapped_column(BigInteger, default=now_ms, index=True)
     actor: Mapped[str] = mapped_column(String(120), index=True); action: Mapped[str] = mapped_column(String(80), index=True); detail: Mapped[str] = mapped_column(Text, default="")
+    more: Mapped[dict | None] = mapped_column(JSON, nullable=True)      # 27 Dec: {role, before, after, ref, approval, request} of a sensitive change; never a secret or a person's data
 
 # ENT-01: the database itself refuses UPDATE / DELETE / TRUNCATE on audit_log (migration b3e5a7c9d1f2 installs the same
 # triggers on real databases; this hook covers create_all, e.g. tests). Dropping the table (test resets) is unaffected.
@@ -513,6 +514,7 @@ class Subscription(Base):
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True); plan_id: Mapped[str] = mapped_column(String(40))
     status: Mapped[str] = mapped_column(String(12), default="active"); renews_at: Mapped[int] = mapped_column(BigInteger)
     order_id: Mapped[str] = mapped_column(String(40)); at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
+    price: Mapped[int | None] = mapped_column(BigInteger, nullable=True)      # 27 Dec: what was agreed for a renewal, in paise; None: the plan's own price
 
 class Ad(Base):
     """Admin-created ads only; always shown labelled \"Sponsored\"."""

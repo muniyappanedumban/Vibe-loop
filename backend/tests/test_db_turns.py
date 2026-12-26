@@ -35,6 +35,7 @@ def test_nobody_is_served_after_the_wait(small, monkeypatch):
         from fastapi.responses import JSONResponse
         return JSONResponse({}, 503)
     got = asyncio.run(many(a, 6)); assert sorted(got) == [200] * 3 + [503] * 3
+    monkeypatch.setattr(D, "POOL_TIMEOUT", 10)      # the turns came back: all ten are served, also on a slow computer (it failed on GitHub, 27 Dec)
     assert asyncio.run(many(app_of(lambda db: {"ok": True}), 10)) == [200] * 10 and small.pool.checkedout() == 0
 
 def test_a_slow_answer_without_a_connection_gives_its_turn_back(small):

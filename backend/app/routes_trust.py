@@ -155,6 +155,9 @@ DETACH = {("travel_requests", "user_id"): None,      # mobility.erase empties th
           ("shop_bookings", "user_id"): None, ("shop_prints", "user_id"): None, ("shop_proofs", "by_id"): None,      # the store's day and its counts stay without the person
           ("lift_orders", "person_id"): None, ("lift_orders", "driver_id"): None, ("lift_fees", "who_id"): None, ("lift_tips", "person_id"): None, ("lift_tips", "driver_id"): None, ("lift_stars", "by_id"): None,      # money records and the other side's history stay without the person
           ("shop_jobs", "sender_id"): None, ("shop_jobs", "buyer_id"): None, ("shop_jobs", "driver_id"): None,
+          ("special_days", "by_id"): None, ("pantry_moves", "by_id"): None, ("supplier_papers", "by_id"): None,      # the store's days, stock and supplier papers are the store's: only who typed them goes
+          ("agreements", "person_id"): None, ("agreements", "made_by"): None, ("agreements", "approved_by"): None, ("agreements", "accepted_by"): None,      # what two sides agreed stays, without the person
+          ("brought", "by_id"): None, ("brought", "user_id"): None,      # the other one's row: the count stays
           ("loop_posts", "chosen_id"): ("agreed", "open"), ("b5_office_slots", "booked_by"): ("booked", "open"),
           ("loop_session_items", "user_id"): None,      # the host's task, given to them: nobody does it now
           ("biz_api_keys", "created_by"): None,      # the key is the business's: the row stays without the maker's name, and opens nothing once the owner is gone (biz_api.api_key)
