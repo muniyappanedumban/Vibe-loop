@@ -92,6 +92,10 @@ def import_statement(b: dict = Body(...), a: M.User = Depends(perm("finance")), 
         v = dict(r.value or {})
         if int(v.get("amount") or 0) != amt: out["amountDifferent"] += 1; _alert(db, "amount_different", u, f"order {r.key}: expected {v.get('amount')}, bank {amt}", a.handle); continue
         o = mark_paid(db, r.key, PROVIDER, amt)
+        if o and o.status == "voided":      # it came after the cancel: in the books as owed to the payer, and this credit is used
+            v.update(state="paid", by="bank statement", note=f"came after the cancel, matched by {a.handle}", done=M.now_ms()); r.value = v
+            kv_lock(db, NS, u, {}).value = {"amount": amt, "date": x["date"], "by": a.handle, "order": r.key, "at": M.now_ms()}
+            _alert(db, "not_paid", u, f"order {r.key} was cancelled before its money came: give it back on the Refunds page", a.handle); continue
         if not o or o.status != "paid": _alert(db, "not_paid", u, f"order {r.key} could not be marked paid", a.handle); continue
         v.update(state="paid", by="bank statement", note=f"matched by {a.handle}", done=M.now_ms()); r.value = v
         kv_lock(db, NS, u, {}).value = {"amount": amt, "date": x["date"], "by": a.handle, "order": r.key, "at": M.now_ms()}; out["matched"].append(r.key)
