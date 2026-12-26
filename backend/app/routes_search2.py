@@ -89,13 +89,13 @@ def person_is(col, *where):
 CAND, POOL, SCAN = 60, 2000, 50_000      # people per step · spellings compared · rows read where a column has no index
 
 
-def people(db: Session, u: M.User, q: str, limit: int) -> list[M.User]:
+def people(db: Session, u: M.User, q: str, limit: int, where: tuple = ()) -> list[M.User]:
     """In steps that each read an index and stop: the exact name, people one knows, verified and other names that start so; only when these are
     too few also names that contain it, then close spellings. (Comparing the spelling of every account took longer with every new account.)"""
     from .leaving import leaving, away_sql
     handle, name = func.lower(M.User.handle), func.lower(M.User.name); es, hs = [esc(x) for x in typed(q)], esc(q.lstrip("@")); rows: dict[str, M.User] = {}
     like = lambda c, x: c.like(x, escape="\\")   # noqa: E731
-    ok = (M.User.suspended == False, M.User.id != u.id, is_here(u), away_sql(M.User.id, u.id))  # noqa: E712
+    ok = (M.User.suspended == False, M.User.id != u.id, is_here(u), away_sql(M.User.id, u.id), *where)  # noqa: E712
     def add(*where, order=()):
         for x in db.scalars(select(M.User).where(*ok, *where).order_by(*order).limit(CAND)):
             if not leaving(x): rows.setdefault(x.id, x)
