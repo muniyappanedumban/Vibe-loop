@@ -14,7 +14,7 @@ KIND = {"js": "text/javascript", "css": "text/css", "webp": "image/webp"}
 def _read(name: str) -> bytes:
     with open(os.path.join(_A, *name.split("/")), "rb") as f: return f.read()
 
-SCRIPTS = ("core.js", "shaders.js", "mine.js", "photo.js", "album.js", "host.js")
+SCRIPTS = ("core.js", "shaders.js", "mine.js", "photo.js", "album.js", "real.js", "host.js")
 FILES = {n: _read(n) for n in (*SCRIPTS, "fonts.css")} | {f"a/{n}": _read(f"a/{n}") for n in sorted(os.listdir(os.path.join(_A, "a"))) if n.endswith(".webp")}
 MARK = hashlib.sha256(b"".join(n.encode() + hashlib.sha256(b).digest() for n, b in sorted(FILES.items()))).hexdigest()[:12]
 PAGE = _read("page.html").decode()

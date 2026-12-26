@@ -20,6 +20,8 @@ import { call } from '../lib/api';
 import { useEngineValues } from '../lib/socialEngines';
 import { nextSpeed, packWave, readWave } from '../lib/voiceWave';
 import { VoiceWave } from '../components/engines/VoiceWave';
+import { VoiceSculpture } from '../components/engines/LiveReal';
+import { MoModal } from '../lib/motion';
 
 export function useVoiceRecorder(onDone: (file: { uri: string; durationSec: number; /** how loud it was (voiceLooks) */ wave?: string }) => void, onError: (m: string) => void, maxOverride?: number) {
   const looks = useSwitch('voiceLooks'); const rec = useAudioRecorder(looks ? METERED : RecordingPresets.HIGH_QUALITY); const loud = useRef<number[]>([]); const [on, setOn] = useState(false); const noteMax = useLimit('voiceNoteMaxSec', 300); const maxSec = maxOverride ?? noteMax;   // L992 Namma Voice passes its own limit
@@ -42,17 +44,18 @@ export function useVoiceRecorder(onDone: (file: { uri: string; durationSec: numb
 const METERED = { ...RecordingPresets.HIGH_QUALITY, isMeteringEnabled: true };
 const WAVES = new Map<string, string | null>();      // this session: a note is measured once
 export function VoicePlayer({ uri, me, durationSec, msgId, wave, onAt }: { uri: string; me: boolean; durationSec?: number; /** a note in a chat: the server knows its sound */ msgId?: string; /** or it came with the message */ wave?: string; /** 0 to 1 while it plays (moving words) */ onAt?: (at: number) => void }) {
-  const looks = useSwitch('voiceLooks'), own = useEngineValues('voiceLooks'); const [seen, setSeen] = useState<string | null>(wave ?? (msgId && WAVES.get(msgId)) ?? null);
+  const shapeOn = useSwitch('voiceSculpture'), [shape, setShape] = useState(false); const looks = useSwitch('voiceLooks'), own = useEngineValues('voiceLooks'); const [seen, setSeen] = useState<string | null>(wave ?? (msgId && WAVES.get(msgId)) ?? null);
   useEffect(() => { if (!looks || seen || !msgId || WAVES.has(msgId)) return; let live = true; call<{ wave: string | null }>('GET', `/messages/${msgId}/wave`).then(r => { WAVES.set(msgId, r.wave); if (live) setSeen(r.wave); }).catch(() => {}); return () => { live = false; }; }, [looks, msgId]);
   const levels = useMemo(() => readWave(seen), [seen]);
   const player = useAudioPlayer(uri, looks ? { updateInterval: 120 } : undefined); const st = useAudioPlayerStatus(player); const [rate, setRate] = useState(1); useOneSound(player);   // one sound app-wide, stops behind other screens
-  const covered = useCovered(); useEffect(() => { if (covered) try { player.pause(); } catch {} }, [covered]);
+  const covered = useCovered(); useEffect(() => { if (covered) { setShape(false); try { player.pause(); } catch {} } }, [covered]);
   useEffect(() => { try { player.setPlaybackRate(rate); } catch {} }, [rate]);
   const fg = me ? '#fff' : CC.ink; const pct = st.duration ? (st.currentTime / st.duration) * 100 : 0; useEffect(() => { onAt?.(pct / 100); }, [pct]);
   const jump = (at: number) => { const all = st.duration || durationSec || 0; if (all) player.seekTo(at * all); };
+  const press = () => (st.playing ? player.pause() : (st.currentTime >= (st.duration || 0) - 0.1 && player.seekTo(0), audio.playback().then(() => player.play())));
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 220 }}>
-      <Pressable accessibilityRole="button" onPress={() => (st.playing ? player.pause() : (st.currentTime >= (st.duration || 0) - 0.1 && player.seekTo(0), audio.playback().then(() => player.play())))} accessibilityLabel={st.playing ? 'Pause voice note' : 'Play voice note'} hitSlop={5} style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: me ? 'rgba(255,255,255,.2)' : CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}>
+      <Pressable accessibilityRole="button" onPress={press} accessibilityLabel={st.playing ? 'Pause voice note' : 'Play voice note'} hitSlop={5} style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: me ? 'rgba(255,255,255,.2)' : CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}>
         <Ev motionKey="hush.voice_playback" kind="pop" trigger={st.playing}><ChatIcon name={st.playing ? 'pause' : 'play'} size={18} color={me ? '#fff' : CC.teal} /></Ev>
       </Pressable>
       <View style={{ flex: 1 }}>
@@ -61,6 +64,9 @@ export function VoicePlayer({ uri, me, durationSec, msgId, wave, onAt }: { uri: 
         <Text style={{ color: fg, fontSize: vfs(11), marginTop: 4 }}>{Math.round(st.currentTime || 0)}s / {Math.round(st.duration || durationSec || 0)}s</Text>
       </View>
       <Pressable accessibilityRole="button" hitSlop={12} onPress={() => setRate(r => (looks ? nextSpeed(r, own.voiceTop) : r === 1 ? 1.5 : r === 1.5 ? 2 : 1))} accessibilityLabel={$t("app.chat.VoiceNote.voice_speed", "Voice speed")}><Ev motionKey="hush.voice_speed" kind="pop" trigger={rate}><Text style={{ color: fg, fontWeight: '700' }}>{rate}×</Text></Ev></Pressable>
+      {shapeOn && looks && levels ? <Pressable accessibilityRole="button" hitSlop={12} onPress={() => setShape(true)} accessibilityLabel={$t('app.chat.VoiceNote.shape', 'See this voice note as a shape')}><ChatIcon name="star" size={18} color={fg} /></Pressable> : null}
+      {shape && levels ? <MoModal visible transparent animationType="fade" onRequestClose={() => setShape(false)}><View style={{ flex: 1, justifyContent: 'center', padding: 16, gap: 12, backgroundColor: 'rgba(4,4,9,.94)' }}><VoiceSculpture levels={levels} sec={st.duration || durationSec || 0} at={st.playing ? pct / 100 : null} />
+        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 28 }}><Pressable accessibilityRole="button" onPress={press} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: '#fff', fontWeight: '700' }}>{st.playing ? $t('app.chat.VoiceNote.pause', 'Pause') : $t('app.chat.VoiceNote.play', 'Play')}</Text></Pressable><Pressable accessibilityRole="button" onPress={() => setShape(false)} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: '#fff', fontWeight: '700' }}>{$t('app.chat.VoiceNote.close', 'Close')}</Text></Pressable></View></View></MoModal> : null}
     </View>
   );
 }

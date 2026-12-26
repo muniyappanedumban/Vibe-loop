@@ -1,5 +1,5 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { clipSecs, forPage, heard, ownOf, pageAddress, startValues, tell, TYPED } from '../src/lib/liveEngines'; import { LIVE } from '../src/lib/liveEngines.data';
+import { clipSecs, forPage, heard, ownOf, pageAddress, startValues, tell, TYPED } from '../src/lib/liveEngines'; import { LIVE } from '../src/lib/liveEngines.data'; import { monthsOf, photosOf, weekOf } from '../src/lib/liveReal';
 test('the admin\'s value counts only inside its limits; the page gets its own numbers', () => {
   assert.deepEqual(startValues('portalWindow', undefined), { to: 'Lake', r: 92 });
   assert.deepEqual(startValues('portalWindow', { portalTo: 'Loft', portalSize: 500 }), { to: 'Loft', r: 92 });
@@ -16,4 +16,10 @@ test('what goes in is one safe call; what comes back is only a picture, a clip o
   const s = tell({ o: { w: 'a"\u2028</script>' } }); assert.ok(!s.includes('\u2028') && s.endsWith('true;')); const got: any[] = []; new Function('window', s)({ LVin: (m: any) => got.push(m) }); assert.deepEqual(got, [{ o: { w: 'a"\u2028</script>' } }]);
   assert.equal(heard('no'), null); assert.equal(heard('{"shot":"https://x.example/a.jpg"}'), null); assert.equal(heard('{"clip":"data:text/html;base64,AAAA"}'), null);
   assert.deepEqual(heard('{"ready":true,"gl":true}'), { ready: true, gl: true }); assert.ok(heard('{"shot":"data:image/jpeg;base64,AAAA"}')); assert.ok(heard('{"clip":"data:video/mp4;codecs=avc1;base64,AAAA"}'));
+});
+test('real facts: a week of shares, months in India time, only photos of a chat', () => {
+  const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], week = [3, 4, 5, 6, 0, 1, 2].map((d, i) => ({ d, n: i * 2 }));
+  assert.deepEqual(weekOf(week, names)!.at(-1), { day: 'Wed', part: 1 }); assert.equal(weekOf(week, names)![0].part, 0); assert.equal(weekOf(week.map(x => ({ ...x, n: 0 })), names), null); assert.equal(weekOf(undefined, names), null);
+  assert.deepEqual(monthsOf([Date.UTC(2026, 10, 30, 20)], 'en'), ['December 2026']);
+  assert.deepEqual(photosOf([{ kind: 'snap', at: 1, attachment: { url: 'a' } }, { kind: 'file', at: 2, attachment: { url: 'b', mime: 'video/mp4' } }, { kind: 'file', at: 3, attachment: { url: 'c', mime: 'image/png' } }, { at: 4 }]), [{ url: 'c', at: 3 }]);
 });

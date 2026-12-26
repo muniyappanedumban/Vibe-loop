@@ -366,6 +366,54 @@ export const LIVE = {
  "sceneWords": {
   "id": "write",
   "own": []
+ },
+ "weekAura": {
+  "id": "aura",
+  "own": []
+ },
+ "livingTicket": {
+  "id": "ticket",
+  "own": [
+   {
+    "s": "ticketLook",
+    "c": "look",
+    "t": "enum",
+    "def": "Dawn",
+    "options": [
+     "Dawn",
+     "Sunset",
+     "City"
+    ]
+   }
+  ]
+ },
+ "voiceSculpture": {
+  "id": "sculpt",
+  "own": [
+   {
+    "s": "sculptTurn",
+    "c": "sp",
+    "t": "int",
+    "def": 60,
+    "min": 0,
+    "max": 200,
+    "by": 100
+   }
+  ]
+ },
+ "photoTunnel": {
+  "id": "tunnel",
+  "own": [
+   {
+    "s": "tunnelDrift",
+    "c": "sp",
+    "t": "int",
+    "def": 35,
+    "min": 0,
+    "max": 100,
+    "by": 100
+   }
+  ]
  }
 } as const;
 export const CLIP = {"s": "liveClipSecs", "def": 5, "min": 2, "max": 10} as const;
