@@ -31,3 +31,13 @@ test('the money cards follow dark mode: no fixed white ground under letters that
   const r = (f: string) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
   assert.match(r('lib/moneyLook.ts'), /lookTotal = \(\) => \(\{ \.\.\.lookCard\(\), backgroundColor: C\.surface \}\)/); assert.ok(!/ml \? \[C\.white/.test(r('screens/Transactions.tsx')));
 });
+test('the numbers of a business stand on the ground of the theme: a fixed light box hid them in dark mode', () => {
+  const s = readFileSync(new URL('../src/ads/cLook.tsx', import.meta.url), 'utf8'); assert.ok(!s.includes('LOOK.page')); assert.match(s, /backgroundColor: C\.bg, borderRadius: 12, padding: 8/);
+});
+test('small brand-blue links: 4.5 to 1 on the page and on the soft boxes, and new ones use linkInk()', async () => {
+  const { linkInk } = await import('../src/lib/linkInk'); const { C } = await import('../src/theme/tokens');
+  for (const g of [C.bg, C.surface, C.violetSoft]) assert.ok(contrast(linkInk(), g) >= 4.5, `${linkInk()} on ${g}`);
+  const src = new URL('../src/', import.meta.url).pathname, bad: string[] = []; const { readdirSync } = await import('node:fs');
+  for (const f of (readdirSync(src, { recursive: true }) as string[]).filter(x => x.endsWith('.tsx'))) for (const m of readFileSync(src + f, 'utf8').matchAll(/<Text\b[^>\n]*?color: C\.violet(?![A-Za-z])[^>\n]*?>/g)) if (!/T\.h[123]\b|fontSize: vfs\((1[89]|[2-9]\d)\)/.test(m[0])) bad.push(f);
+  assert.deepEqual(bad, []);
+});

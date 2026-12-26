@@ -1,4 +1,5 @@
 import { vfs, vsp, TAP44 } from '../theme/tokens';
+import { linkInk } from '../lib/linkInk';
 import { PARTS, PART_NAMES, move, toggle, saveHome, useHomeLayout } from '../lib/homeArrange';
 import { useSimple } from '../lib/simple';
 import { SkyTop } from '../lift/look';
@@ -15,6 +16,7 @@ import { setSeenSkip, useSeenSkip } from '../lib/views';
 import { LOOKS, pickLook, usePerPersonLook, useVideoLook, FONTS, pickFont, usePerPersonFont, useVideoFont } from '../lib/videoLook';
 import { NotifTypes } from '../components/PersonRules';
 import { NotifyLook } from '../components/NotifyLook';
+import { allowPush } from '../lib/push';
 import { t as $t } from '../lib/config';
 import { count } from '../lib/plural';
 import { Fx, useMotion } from '../lib/motion';
@@ -51,6 +53,7 @@ import { SyncEmpty } from '../components/SyncEmpty';
 import { signOut, refresh } from '../lib/sync';
 import { useSocial } from '../store/useSocial';
 import { openNotice } from '../components/ModuleSwitch';
+import { NoticeHelp } from '../handy/live/Notices';
 import { canOpen } from '../lib/pushOpen';
 import { unreadNotices, visibleNotices } from '../lib/counts';
 import { addOlder, groupsIn, inFilter, type NoticeGroup } from '../lib/noticeGroups';
@@ -59,7 +62,7 @@ import { useVaultForCounts } from '../chat/vault';
 
 const REMOVED = new Set(['Tribes']);  // only routes that no longer exist; restored screens navigate normally
 // A function, not a constant: C's colours change when the Dark appearance is applied after this module loads.
-const KIND_OF = (): Record<string, { icon: any; tint: string }> => ({ comment: { icon: 'comment', tint: C.violet }, like: { icon: 'heart', tint: C.lime }, follow: { icon: 'users', tint: C.violet }, follow_request: { icon: 'users', tint: C.tangerine }, follow_accepted: { icon: 'check', tint: noGreen('#14B88D') }, mention: { icon: 'hash', tint: C.violet }, friend: { icon: 'users', tint: noGreen('#14B88D') }, ping: { icon: 'heart', tint: C.pink }, dm: { icon: 'chat', tint: noGreen('#14B88D') }, town: { icon: 'users', tint: C.tangerine }, reaction: { icon: 'smile', tint: C.lime }, approval: { icon: 'fingerprint', tint: C.pink }, earning: { icon: 'cash', tint: noGreen('#0D795C') }, system: { icon: 'flag', tint: C.tangerine }, loop: { icon: 'loops', tint: C.violet } });
+const KIND_OF = (): Record<string, { icon: any; tint: string }> => ({ comment: { icon: 'comment', tint: C.violet }, like: { icon: 'heart', tint: C.lime }, follow: { icon: 'users', tint: C.violet }, follow_request: { icon: 'users', tint: C.tangerine }, follow_accepted: { icon: 'check', tint: noGreen('#14B88D') }, mention: { icon: 'hash', tint: C.violet }, friend: { icon: 'users', tint: noGreen('#14B88D') }, ping: { icon: 'heart', tint: C.pink }, dm: { icon: 'chat', tint: noGreen('#14B88D') }, town: { icon: 'users', tint: C.tangerine }, reaction: { icon: 'smile', tint: C.lime }, approval: { icon: 'fingerprint', tint: C.pink }, earning: { icon: 'cash', tint: noGreen('#0D795C') }, system: { icon: 'flag', tint: C.tangerine }, loop: { icon: 'loops', tint: C.violet }, attention: { icon: 'eye', tint: C.tangerine } });
 const KIND = new Proxy({} as Record<string, { icon: any; tint: string }>, { get: (_, k: string) => KIND_OF()[k] });
 /** R72 (vibeloop8 1df194dd3): the person's quiet hours, right on the Pings screen. The same setting as Hush → Notifications
  *  (GET/PATCH /me/hush-settings quietHours); only on/off here, times stay in Hush settings. Hidden offline or if it can't load. */
@@ -112,13 +115,14 @@ export function Notifications({ navigation }: any) {
   const clearRead = async () => { if (!all.some(n => n.read)) return show($t('app.screens.System.none_read', 'There are no read notifications to clear.')); if (!(await confirm({ title: $t('app.screens.System.clear_read_ask', 'Clear all read notifications?'), message: $t('app.screens.System.clear_read_gone', 'They can’t be brought back. Unread ones stay.'), ok: $t('app.screens.System.clear_read_yes', 'Clear') }))) return; const clear = () => { useStore.setState(s => ({ notices: s.notices.filter(n => !n.read) }) as any); setOlder(o => o.filter(n => !n.read)); }; if (!online()) return clear(); call('DELETE', '/notices').then(() => { clear(); show('Cleared read notifications'); tick(); }).catch(e => show(`Not cleared. ${e.message}`, 'err')); };
   const loadOlder = () => { const last = every[every.length - 1]; if (!last || askedOlder.current) return; askedOlder.current = true; setFetching(true);
     call<any>('GET', `/notices?before=${last.at}&limit=30`).then(r => { setOlder(o => addOlder(o, r.items)); setMore(!!r.nextBefore); }).catch(e => show(e.message, 'err')).finally(() => { askedOlder.current = false; setFetching(false); }); };
-  const PINGS_ACTIONS = <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}><Pressable onPress={() => { st.readAll(); setSweep(x => x + 1); }} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.mark_all_read", "Mark all read")} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.System.mark_all_read", "Mark all read")}</Text></Pressable><Pressable onPress={clearRead} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.clear_read_pings", "Clear read notifications")} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.inkSoft, fontWeight: '700' }}>{$t("app.screens.System.clear_read", "Clear read")}</Text></Pressable></View>;
+  const PINGS_ACTIONS = <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}><Pressable onPress={() => { st.readAll(); setSweep(x => x + 1); }} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.mark_all_read", "Mark all read")} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: linkInk(), fontWeight: '700' }}>{$t("app.screens.System.mark_all_read", "Mark all read")}</Text></Pressable><Pressable onPress={clearRead} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.clear_read_pings", "Clear read notifications")} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.inkSoft, fontWeight: '700' }}>{$t("app.screens.System.clear_read", "Clear read")}</Text></Pressable></View>;
   return (
     <Screen keep="Notifications" onRefresh={() => import('../lib/sync').then(m => m.pullSync())}>
       <SkyTop title={$t("app.screens.System.pings", "Pings")} sub={`${unreadNotices(st.notices as any, vault)} unread`} right={sky ? undefined : PINGS_ACTIONS} />
       <PromoSlot placement="notifications" />
       {sky ? <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginTop: -8 }}>{PINGS_ACTIONS}</View> : null}
       <QuietHoursRow show={show} />
+      <NoticeHelp list={all} navigation={navigation} />
       {soc.privacy?.privateAccount ? <Row icon="user" title={$t("app.screens.System.follow_requests", "Follow requests")} sub={$t("app.screens.System.accept_or_decline_who_wants_to_follow_yo", "Accept or decline who wants to follow you")} onPress={() => navigation.navigate('FollowRequests')} /> : null}
       {sidesOn ? <Segmented style={{ marginBottom: S.md }} options={[{ key: 'all', label: $t('app.screens.System.side_all', 'All') }, { key: 'glow', label: $t('app.screens.System.side_glow', 'Glow') }, { key: 'hush', label: $t('app.screens.System.side_hush', 'Hush') }]} value={side as 'all' | 'glow' | 'hush'} onChange={k => kv.set({ side: k })} /> : null}
       <KeptReset show={kv.changed} onPress={kv.reset} style={{ marginTop: -8 }} />
@@ -135,7 +139,7 @@ export function Notifications({ navigation }: any) {
         </Pressable></Fx>
       ) : g.map(n => (
         <Fx key={n.id} on={moNew && !n.read} kind="drop"><Card holds style={[{ marginBottom: 10, padding: vsp(6), paddingHorizontal: vsp(12), borderColor: n.read ? C.line : C.violet }, ...(sky ? [skyRow(!n.read)!] : [])]} onPress={lost(n) ? () => { st.readNotice(n.id); setGoneId(g => (g === n.id ? null : n.id)); } : n.read && !opens(n) ? undefined : () => { st.readNotice(n.id); if (opens(n)) openNotice(navigation, n as any); }}>
-          <Row icon={(KIND[n.kind] ?? KIND.system).icon} tint={tintOf(n.kind)} title={n.title} sub={`${(n as any).module === 'chat' ? 'Chat · ' : ''}${n.body ? n.body + ' · ' : ''}${ago(n.at)}`} right={<Mo motionKey="glow.r72_notifications_screen_follow_back_inline" trigger={!!followBackId(n as any, soc.following, soc.requested)}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>{followBackId(n as any, soc.following, soc.requested) ? <Pressable onPress={() => { soc.follow((n.params as any).id); st.readNotice(n.id); }} hitSlop={8} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.follow_back", "Follow back")} style={{ backgroundColor: C.violet, borderRadius: 14, paddingHorizontal: vsp(12), paddingVertical: vsp(6) }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }}>{$t("app.screens.System.follow_back", "Follow back")}</Text></Pressable> : null}{(n as any).why && names.includes('RajiAsk') ? <Pressable onPress={() => navigation.navigate('RajiAsk', { why: (n as any).why })} hitSlop={{ top: 14, bottom: 14, left: 4, right: 4 }} accessibilityRole="button" accessibilityLabel={$t('app.screens.System.why_this', 'Why did I get this?')}><Text style={{ color: C.violet, fontWeight: '700', fontSize: vfs(12) }}>{$t('app.screens.System.why', 'Why?')}</Text></Pressable> : null}{!n.read ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.pink }} /> : null}<Pressable accessibilityRole="button" onPress={() => remove(n.id)} hitSlop={10} accessibilityLabel={$t("app.screens.System.delete_notification", "Delete notification")} style={TAP44}><Icon name="close" size={16} color={C.inkSoft} /></Pressable></View></Mo>} />
+          <Row icon={(KIND[n.kind] ?? KIND.system).icon} tint={tintOf(n.kind)} title={n.title} sub={`${(n as any).module === 'chat' ? 'Chat · ' : ''}${n.body ? n.body + ' · ' : ''}${ago(n.at)}`} right={<Mo motionKey="glow.r72_notifications_screen_follow_back_inline" trigger={!!followBackId(n as any, soc.following, soc.requested)}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>{followBackId(n as any, soc.following, soc.requested) ? <Pressable onPress={() => { soc.follow((n.params as any).id); st.readNotice(n.id); }} hitSlop={8} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.follow_back", "Follow back")} style={{ backgroundColor: C.violet, borderRadius: 14, paddingHorizontal: vsp(12), paddingVertical: vsp(6) }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }}>{$t("app.screens.System.follow_back", "Follow back")}</Text></Pressable> : null}{(n as any).why && names.includes('RajiAsk') ? <Pressable onPress={() => navigation.navigate('RajiAsk', { why: (n as any).why })} hitSlop={{ top: 14, bottom: 14, left: 4, right: 4 }} accessibilityRole="button" accessibilityLabel={$t('app.screens.System.why_this', 'Why did I get this?')}><Text style={{ color: linkInk(), fontWeight: '700', fontSize: vfs(12) }}>{$t('app.screens.System.why', 'Why?')}</Text></Pressable> : null}{!n.read ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.pink }} /> : null}<Pressable accessibilityRole="button" onPress={() => remove(n.id)} hitSlop={10} accessibilityLabel={$t("app.screens.System.delete_notification", "Delete notification")} style={TAP44}><Icon name="close" size={16} color={C.inkSoft} /></Pressable></View></Mo>} />
           {goneId === n.id && lost(n) ? <StatusPanel status={404} /> : null}
         </Card></Fx>
       ))}</React.Fragment>)}
@@ -169,7 +173,8 @@ export function PushPrefsCard() {
       <NotifTypes />
       <NotifyLook />
       <NotifTools onReset={setP} />
-      <Text style={[T.small, { marginTop: 8 }]}>{p.devices ? `Sent to ${count(p.devices, $t("app.screens.System.device_one", "device"), $t("app.screens.System.device_other", "devices"))} signed in to this account.` : 'No device has push turned on yet — allow notifications when the app asks.'}</Text>
+      <Text style={[T.small, { marginTop: 8 }]}>{p.devices ? `Sent to ${count(p.devices, $t("app.screens.System.device_one", "device"), $t("app.screens.System.device_other", "devices"))} signed in to this account.` : $t('app.screens.System.no_phone_yet', 'No phone gets notifications for this account yet.')}</Text>
+      {p.devices || Platform.OS === 'web' ? null : <Btn small icon="bell" title={$t('app.screens.System.allow_push', 'Allow notifications')} style={{ marginTop: 8, alignSelf: 'flex-start' }} onPress={async () => { setNo(''); const r = await allowPush(); if (r.ok) load(); else setNo(r.message); }} />}
     </Card>
   );
 }

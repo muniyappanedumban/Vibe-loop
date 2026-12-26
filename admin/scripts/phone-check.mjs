@@ -2,7 +2,7 @@
 // button is at least 44 px to a finger. Then the same pages while the connection is broken (words and "Try again", and it works again after a press) and with nothing in them
 // yet (a line that says what will stand there). Only reads: every other request is stopped here. Only for a local copy.
 // API=... WEB=... SEED_PASSWORD=... [CHROME=1] node scripts/phone-check.mjs [page,page | all]      a page may name a tab: myupi?tab=plans      PART=1 PARTS=4: a quarter of the pages
-import { chromium } from 'playwright'; import { existsSync, readFileSync } from 'node:fs';
+import { chromium, webkit } from 'playwright'; import { existsSync, readFileSync } from 'node:fs';
 const A = process.env.API ?? 'http://127.0.0.1:8000', W = process.env.WEB ?? 'http://127.0.0.1:4173', pw = process.env.SEED_PASSWORD ?? '', ONLY = process.argv[2] ?? 'adsdesk,money,myupi';
 if (!/^http:\/\/(127\.0\.0\.1|localhost):/.test(A) || !/^http:\/\/(127\.0\.0\.1|localhost):/.test(W)) throw new Error('only on a local copy');
 const PAGES = ONLY === 'all' ? JSON.parse(readFileSync(new URL('../../backend/app/data/admin_pages.json', import.meta.url), 'utf8')).pages.map(p => p.key).filter((_, i) => i % +(process.env.PARTS ?? 1) === +(process.env.PART ?? 1) - 1) : ONLY.split(',');
@@ -33,15 +33,15 @@ function look(mode) {
     if (own && parseFloat(cs.fontSize) < 10.5) out.add(`${name(el)} is only ${cs.fontSize} high`);
     if (el.matches('input:not([type=hidden], [type=checkbox], [type=radio], [type=range], [type=color], [type=file]), select') && el.clientWidth < 44) out.add(`${name(el)} field is only ${el.clientWidth}px wide`);
     // A long text scrolls inside its field and a long choice opens in the phone's own list: a fault only where the field could be wider.
-    if (el.matches('select') && el.selectedOptions[0] && r.width < W * 0.75) { const c = document.createElement('canvas').getContext('2d'); c.font = cs.font; if (c.measureText(el.selectedOptions[0].text).width > el.clientWidth - parseFloat(cs.paddingLeft) - 4) out.add(`select "${el.selectedOptions[0].text.slice(0, 40)}" chosen words cut off`); }
+    if (el.matches('select') && el.selectedOptions[0] && r.width < W * 0.75) { const c = document.createElement('canvas').getContext('2d'); c.font = cs.font; if (c.measureText(el.selectedOptions[0].text).width > el.clientWidth - parseFloat(cs.paddingLeft) - (cs.appearance === 'none' ? parseFloat(cs.paddingRight) - 1 : 4)) out.add(`select "${el.selectedOptions[0].text.slice(0, 40)}" chosen words cut off`); }
     if (el.matches('input[type=text], input:not([type]), input[inputmode], input[type=number]') && el.value && el.scrollWidth > el.clientWidth + 2 && (r.width < W * 0.4 || /number|date|month|time/.test(el.type) || /numeric|decimal/.test(el.inputMode))) out.add(`input value cut off: ${name(el)}`);
   }
   for (const el of root.querySelectorAll('button, a.btn, label.btn, select, summary, input:not([type=hidden], [type=range])')) {
     if (!shown(el) || el.closest('.tgw em')) continue; el.scrollIntoView({ block: 'center', inline: 'center' }); const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue;
     const mine = (x, y) => { const h = document.elementFromPoint(x, y); return !!h && (h === el || el.contains(h) || (el.labels && [...el.labels].some(l => l.contains(h))) || (h.closest('label') && h.closest('label').contains(el))); };
     const cx = r.left + r.width / 2, cy = r.top + r.height / 2; if (cx < 0 || cx > W || !mine(cx, cy)) continue;
-    let up = 0, down = 0; while (up < 22 && mine(cx, cy - up - 1)) up++; while (down < 22 && mine(cx, cy + down + 1)) down++;
-    if (up + down + 1 < 43) { const over = document.elementFromPoint(cx, up < 21 ? cy - up - 1 : cy + down + 1); out.add(`${name(el)} is ${up + down + 1}px high to a finger${over && r.height > 43 ? `, ${name(over)} lies over it` : ''}`); }
+    let up = 0, down = 0; while (up < 43 && mine(cx, cy - up - 1)) up++; while (up + down < 43 && mine(cx, cy + down + 1)) down++;      // the whole height counts: a box needn't stand in the middle of its words
+    if (up + down + 1 < 43) { const over = document.elementFromPoint(cx, up <= down ? cy - up - 1 : cy + down + 1); out.add(`${name(el)} is ${up + down + 1}px high to a finger${over && r.height > 43 ? `, ${name(over)} lies over it` : ''}`); }
   }
   for (const c of root.querySelectorAll('.card, section, details[open]')) { if (!shown(c) || c.querySelector('.card') || (c.tagName === 'DETAILS' && !c.open)) continue; const head = c.querySelector('.card-h, header, summary')?.innerText ?? ''; const rest = c.innerText.replace(head, '').trim(); if (!rest && !c.querySelector('input, svg, img, button, select, canvas')) out.add(`card "${head.trim().slice(0, 40)}" is empty`); }
   for (const t of root.querySelectorAll('table')) if (shown(t) && t.tHead && !t.classList.contains('norows') && ![...t.tBodies].some(b => b.rows.length)) out.add(`table "${text(t)}" has a heading and no line below it`);
@@ -54,7 +54,7 @@ function look(mode) {
 const KEPT = process.env.SIGNED_IN ?? '', kept = KEPT && existsSync(KEPT) ? JSON.parse(readFileSync(KEPT, 'utf8')) : null;      // SIGNED_IN=file: the answer of one sign-in (made with curl) for many runs, so the server's limit on sign-ins is not reached
 const l = kept ?? await (await fetch(A + '/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'admin@vibeloop.app', password: pw }) })).json();
 if (!l.token) throw new Error('no sign-in: ' + JSON.stringify(l).slice(0, 200));
-const started = Date.now(), faults = new Map(), b = await chromium.launch(process.env.CHROME ? { channel: 'chrome' } : {});
+const started = Date.now(), faults = new Map(), b = await (process.env.BROWSER === 'webkit' ? webkit : chromium).launch(process.env.CHROME ? { channel: 'chrome' } : {});      // BROWSER=webkit: Safari's engine, as on an iPhone
 /** An answer with nothing in it: every list of things is empty, every list of plain words stays (they are choices, not things). */
 const nothing = v => Array.isArray(v) ? (v.some(x => x && typeof x === 'object') ? [] : v) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, nothing(x)])) : v;
 const KEEP = /\/admin\/(me|turn-on|menu|nav)|\/me\b|\/app-config|\/plain-names|\/admin\/kv\//;
@@ -72,7 +72,7 @@ for (const lookName of LOOKS) for (const mode of MODES) await Promise.all([0, 1]
   const settle = async () => { let was = -1; for (let i = 0; i < 100; i++) { await p.waitForTimeout(250); const now = await p.evaluate(() => { const t = document.querySelector('.content')?.innerText ?? ''; return /Loading/.test(t) ? -2 : t.length; }); if (now > 0 && now === was) return; was = now; } };
   await p.goto(W + '/#/dashboard'); await settle();
   for (const key of PAGES.filter((_, i) => i % 2 === part)) {
-    on = `${key} ${lookName}${mode === 'full' ? '' : ' ' + mode}`; await p.setViewportSize({ width: 360, height: 780 }); cut = mode === 'broken';
+    on = `${key} ${lookName}${mode === 'full' ? '' : ' ' + mode}`; await p.setViewportSize({ width: 360, height: 780 }); if (mode === 'broken' && key === 'dashboard') { await p.evaluate(() => { location.hash = '#/audit'; }); await settle(); }      /* it is the page we start on: leave it first */ cut = mode === 'broken';
     await p.evaluate(h => { location.hash = h; }, '#/' + key); await p.waitForTimeout(150); await settle();
     const tabs = mode === 'broken' ? 0 : await p.locator('.content .tabs[role=tablist]').first().locator('[role=tab]').count().catch(() => 0), only = key.includes('?');
     for (let t = 0; t < Math.max(1, only ? 1 : tabs); t++) {

@@ -20,6 +20,7 @@ import { share } from '../lib/myBills';
 import { toPaise } from '../shop/storeRules';
 import { usedPct, type BookInfo, type BookPage, type Limit, type MoneyRow } from '../lib/moneyBook';
 import { bold, failed, gap, head, useLoad, wrap } from './shop/bits';
+import { HandyRow } from '../handy/Row';
 
 const e = encodeURIComponent; const today = () => new Date(Date.now() + 19_800_000).toISOString().slice(0, 10);
 const day = (d: string) => date(Date.parse(`${d}T06:00:00Z`));
@@ -47,7 +48,7 @@ export function MyMoney({ navigation }: any) {
     {d?.together ? <Card style={gap}><Text style={bold()}>{$t('app.money.open', 'Open a shared book')}</Text><Text style={[T.small, { marginTop: 4, marginBottom: S.sm }]}>{$t('app.money.open_sub', 'For a family or a business. Nobody is in it before they say yes.')}</Text>
       <View style={wrap}>{(['family', 'business'] as const).map(k => <Chip key={k} icon={k === 'family' ? 'users' : 'shop'} label={KIND(k)} active={kind === k} onPress={() => setKind(kind === k ? null : k)} />)}</View>
       {kind ? <View style={gap}><Field label={$t('app.money.name', 'Name')} value={name} onChangeText={setName} maxLength={80} /><Btn small title={$t('app.money.make', 'Open it')} disabled={busy || name.trim().length < 2} onPress={open} /></View> : null}</Card> : null}
-    {d ? <Text style={[T.small, gap, { color: C.inkSoft }]}>{$t('app.money.note', 'Only you and the people of a book see what is in it. Our team doesn’t. LoopVib moves no money here.')}</Text> : null}<SavingsGoals /></Screen>{toast}</View>;
+    {d ? <Text style={[T.small, gap, { color: C.inkSoft }]}>{$t('app.money.note', 'Only you and the people of a book see what is in it. Our team doesn’t. LoopVib moves no money here.')}</Text> : null}<HandyRow sec="pay" ids={['fewest-payments', 'pay-for-what-you-ate', 'what-a-loan-really-costs', 'plan-you-do-not-use']} navigation={navigation} /><SavingsGoals /></Screen>{toast}</View>;
 }
 
 function AddRow({ book, start, done }: { book: BookInfo; start: 'in' | 'out'; done: (words: string | null) => void }) {

@@ -390,3 +390,13 @@
 /admin/street/issues/{i}
 /admin/walls/{w}
 /admin/walls/{w}/wipe
+/admin/decks/{i}
+/admin/edited-signs/{mid}
+/admin/handy/{hid}
+/admin/handy/{hid}/real
+/admin/handy/{hid}/second
+/admin/picture-words/{mid}
+/admin/sky/warnings/{i}
+/admin/sky/{state}
+/admin/spins/{pid}
+/admin/engine-packs/{pack}

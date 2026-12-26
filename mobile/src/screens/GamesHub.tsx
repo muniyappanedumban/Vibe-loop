@@ -23,6 +23,7 @@ import { inChat } from '../lib/phoneGames';
 import { LOCAL_ROUTE } from '../lib/gameRoutes';
 import { GAMES30, GROUP_NAMES, MODE_NAMES, type GameDef, type Group } from '../lib/gameCatalog';
 import { plural } from '../lib/plural';
+import { HandyRow } from '../handy/Row';
 
 type Reg = GameDef & { open?: boolean; mine?: boolean; judged?: boolean; admin?: boolean };
 export { LOCAL_ROUTE };
@@ -65,6 +66,7 @@ export function GamesHub({ navigation }: any) {
       </View>
       {rules === g.id ? <View style={{ marginTop: S.sm }}>{regRules(g).map((r, i) => <Text key={i} style={T.small}>{i + 1}. {r}</Text>)}{g.note ? <Text style={[T.small, { marginTop: 4 }]}>{g.note}</Text> : null}</View> : null}
     </View></Card>)}</TourSpot>
+    <HandyRow sec="play" ids={['even-teams', 'fair-head-start', 'film-nobody-hates', 'match-timetable']} navigation={navigation} />
   </View></Screen></OrderOnTop>;
 }
 /** The registry falls back to the app's own list (same JSON) only to show names and rules; never to open a game. */

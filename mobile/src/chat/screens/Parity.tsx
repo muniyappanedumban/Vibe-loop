@@ -75,6 +75,7 @@ import { CallSound, CallVideo, callVideoWorks } from '../CallMedia';
 import { applyHold } from '../../lib/callHold';
 import { lineLate, mediaWhy, type MediaWhy } from '../../lib/callWait';
 import { CallExtrasLayer, CallPress, CallRings, useSayCaller } from '../../components/CallExtras';
+import { CallHelp } from '../../handy/live/Call';
 import { useVaultForCounts } from '../vault';
 import { micNow, tuneCamera, tuneHeard, tuneMine } from '../../lib/callSound';
 import { useSound } from '../../lib/soundPrefs';
@@ -83,6 +84,7 @@ import { BoardOver, useBoardOn } from '../Board';
 import { hasControls, SoundSheet } from '../../components/SoundControls';
 import { LiveShot, handOver, type LiveShotState } from '../../lib/liveShot';
 import { RajiCallLayer } from '../../components/RajiCallLayer';
+import { HandyRow } from '../../handy/Row';
 
 // ---------- WebRTC (native: react-native-webrtc, web: browser APIs) ----------
 const RTC: any = Platform.OS === 'web' ? { RTCPeerConnection: (globalThis as any).RTCPeerConnection, RTCSessionDescription: (globalThis as any).RTCSessionDescription, RTCIceCandidate: (globalThis as any).RTCIceCandidate, mediaDevices: (globalThis as any).navigator?.mediaDevices } : (() => { try { return require('react-native-webrtc'); } catch { return null; } })();
@@ -92,7 +94,7 @@ async function capBitrate(sender: any, maxBitrate: number) {
   try { const prm = sender?.getParameters?.(); if (!prm) return; if (!prm.encodings?.length) prm.encodings = [{}]; prm.encodings.forEach((e: any) => { e.maxBitrate = maxBitrate; }); await sender.setParameters(prm); } catch { /* not supported on this platform */ }
 }
 type CallState = 'idle' | 'calling' | 'ringing' | 'incoming' | 'connected' | 'reconnecting' | 'ended';
-type PeerState = { muted?: boolean; camOff?: boolean; reconnecting?: boolean; sharing?: boolean; held?: boolean; ask?: boolean; video?: boolean };
+type PeerState = { muted?: boolean; camOff?: boolean; reconnecting?: boolean; sharing?: boolean; held?: boolean; ask?: boolean; video?: boolean; /** Handy answers: still here, and how many minutes this person has */ here?: boolean; mins?: number };
 const GIVE_UP_MS = 30_000;  // network gone this long → the call ends
 /** Speaker vs earpiece (Android routes through expo-audio; iOS follows the system route). */
 async function routeAudio(speaker: boolean) {
@@ -351,7 +353,8 @@ function CallRoom({ navigation, route, mini = false, front = true, line, onMini,
   const hideCtl = !extra && autoHideOn && Platform.OS !== 'web' && seen && live && !onHold && !reader && idle;   // web: a mouse sends no touches, so never hidden there (vibeloop5 FIX 1)   // R72 (OFF): a watched video call hides its buttons after 4 s; a tap shows them
   const name = who?.name ?? $t('app.chat.screens.Parity.friend', 'Friend');
   const sound = <CallSound key="sound" stream={remote} />;      // first in every look of the call, so making it small never cuts the sound
-  if (mini) return <>{sound}<MiniCall name={name} hue={who?.hue} clock={label} muted={muted} live={live} onMute={toggleMute} onEnd={() => end()} onFull={onFull}
+  const help = <CallHelp key="help" hide={mini || hideCtl} over={state === 'ended'} callId={callId.current} pc={pc} live={live && state === 'connected' && !onHold} muted={muted} theirMuted={!!peerSt.muted} busy={!!peerSt.sharing || sharing} video={media === 'video'} camOff={camOff} name={first} secs={secs} toVoice={() => { if (!camOff) toggleCam(); }} end={() => end()} tell={st => { if (v2) tell(st); }} bottom={60 + barH + 72} />;      // Handy answers (OFF)
+  if (mini) return <>{sound}{help}<MiniCall name={name} hue={who?.hue} clock={label} muted={muted} live={live} onMute={toggleMute} onEnd={() => end()} onFull={onFull}
     picture={seen && !onHold ? <CallVideo key={`m${remoteN}`} stream={remote} style={StyleSheet.absoluteFill} fit="cover" /> : null} /></>;
   if (ask && state === 'ended') return <CallLook><NoAnswer who={who} callId={callId.current} why={err ?? $t("app.chat.screens.Parity.no_answer", "No answer")} onClose={close}
     onAgain={() => navigation.replace('Call', { peer: who, media })} onChat={p => { close(); navigation.navigate('ChatRoom', p); }} /></CallLook>;
@@ -397,6 +400,7 @@ function CallRoom({ navigation, route, mini = false, front = true, line, onMini,
         {state !== 'ended' ? <Cap word={state === 'incoming' ? $t('app.chat.CallHost.decline', 'Decline') : $t('app.chat.CallParts.c_end', 'End')}><Pressable accessibilityRole="button" onPress={() => end()} style={[cs.btn, { backgroundColor: '#E5484D' }]} accessibilityLabel={state === 'incoming' ? $t('app.chat.CallHost.decline', 'Decline') : $t('app.chat.screens.Parity.end_call', 'End call')}><ChatIcon name="close" size={30} color="#fff" /></Pressable></Cap> : null}
       </View></Ev>
       <RajiCallLayer callId={callId.current} live={live && state === 'connected' && !onHold} muted={muted} name={first} right={media === 'video' && local && callVideoWorks && !camOff ? 138 : 12} top={(nameEnd || (seen ? 116 : 342)) + 8} />{/* always under the name, line quality and notes ("You are sharing your screen"), never over them */}
+      {help}
       {hideCtl ? null : <CallExtrasLayer callId={callId.current} live={live && state === 'connected' && !onHold} people={who?.id ? [{ id: who.id, name: who.name }] : []} host bottom={60 + barH + 14} onOpen={setExtra} />}
       {sndCfg ? <SoundSheet open={sndOpen && live} onClose={() => setSndOpen(false)} c={sndCfg} p={snd} speaker={loudOut} live video={media === 'video'} /> : null}
       {board && boardOn && live && boardCid ? <BoardOver cid={boardCid} onClose={shutBoard} /> : null}
@@ -445,6 +449,7 @@ export function CallLog({ navigation }: any) {
       {!soonOnly && rows && !rows.length && (end || !more) ? <EmptyArt k="both.r132_screen_calls_empty_art" icon="clock" /> : null}
       {!soonOnly && rows && !rows.length && (end || !more) ? <Text style={ct.small}>{kind === 'all' ? simple ? $t("app.chat.screens.Parity.calls_none_simple", "No calls yet. Tap + to call someone.") : $t("app.chat.screens.Parity.no_calls_yet_start_one_from_any_1_1_chat", "No calls yet. Start one from any 1:1 chat.") : $t("app.chat.screens.Parity.calls_none", "No calls of this kind.")}</Text> : null}
       {more && all && !end && !err && !soonOnly ? <CBtn small kind="ghost" disabled={busy} title={$t("app.chat.screens.Parity.calls_older", "Show older calls")} style={{ marginTop: 12 }} onPress={() => load(kind, all[all.length - 1]?.id)} /> : null}
+      <HandyRow sec="call" ids={['everybody-free', 'data-for-this-call', 'best-corner', 'battery-to-the-end']} navigation={navigation} />
     </CScreen>
   );
 }

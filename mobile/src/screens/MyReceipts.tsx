@@ -15,6 +15,7 @@ import { useFiles } from '../components/useFiles';   // R193: the server makes t
 import { C, T, S } from '../theme/tokens';
 import { call, online } from '../lib/api';
 import { date, rupees } from '../lib/locale';
+import { HandyRow } from '../handy/Row';
 
 export type Receipt = { id: string; orderId: string; label: string; amount: number; currency: string; paidAt: number; status: string; taxDetails: boolean; document: string; testMode?: boolean;
   tax?: { supplier: { legalName: string; gstin: string; address?: string }; placeOfSupply: string; taxable: number; cgst: number; sgst: number; igst: number; total: number } | null;
@@ -41,6 +42,7 @@ function ReceiptList({ navigation }: any) {
     {err && rows ? <LoadState err={err} onRetry={() => load(next ?? undefined)} /> : null}
     {next && !err ? <Btn kind="ghost" title={busy ? $t('app.MyReceipts.loading', 'Loading…') : $t('app.MyReceipts.older_receipts', 'Older receipts')} disabled={busy} onPress={() => load(next)} style={{ marginTop: S.sm }} /> : null}
     <BillingDetails />
+    <HandyRow sec="pay" ids={['where-is-my-refund', 'bill-fingerprint', 'is-this-the-right-person', 'one-zero-too-many']} navigation={navigation} />
   </Screen>;
 }
 

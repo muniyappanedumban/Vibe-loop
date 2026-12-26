@@ -11,7 +11,7 @@ import { useNewest } from '../lib/newest';
 import { flash } from '../lib/flash';
 import { confirm } from '../lib/dialog';
 import { MOODS, cap, guessLine, tabsOf, week, words, type Care, type Food, type Guess, type Kept, type Mood } from '../lib/petCare';
-import { num, date } from '../lib/locale';
+import { date, rupees } from '../lib/locale';
 
 const oops = (e: any) => flash(e?.message || $t("app.ux6.not_saved", "Not saved. Try again."), 'err');   // a change that did not save is said, not dropped
 const K = 'app.screens.PetCare.'; const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm } as const; const gap = { marginBottom: S.md } as const;
@@ -129,7 +129,7 @@ function PetStories({ id, open }: { id: string; open: (post: string) => void }) 
 }
 
 /** Pets, more (all OFF, each its own switch): vaccine card, vet visit notes, spending, birthday, remembering, sitter sheet. A part that is off is not shown. */
-const inr = (p: number) => `₹${num(p / 100, 3)}`; const dateOf = (t: number) => date(new Date(t), { day: 'numeric', month: 'short', year: 'numeric' });
+const inr = (p: number) => rupees(p); const dateOf = (t: number) => date(new Date(t), { day: 'numeric', month: 'short', year: 'numeric' });
 function useGet2<R>(path: string): [R | null, (r: R) => void] { const [r, setR] = useState<R | null>(null); useEffect(() => { call<R>('GET', path).then(setR).catch(() => setR(null)); }, [path]); return [r, setR]; }
 function PetBook({ id }: { id: string }) {
   const [pp] = useGet2<{ done: { title: string; at: number }[]; due: { title: string; next: number }[]; code: string; note: string }>(`/pets/fun/${id}/passport`);

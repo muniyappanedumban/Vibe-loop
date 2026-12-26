@@ -6,6 +6,7 @@ import { realFile } from './fileKind';
 import { keepSent, showUrl } from './showUrl';
 import { uploadLoop, UploadError, uploadMax, DEFAULT_MAX_UPLOAD } from './uploadLoop';
 import { useConfig } from './config';
+import { pieceNow } from './lowSignal';
 import { sha256Hex } from './sha256Bytes';
 
 export type UploadFile = { uri: string; name: string; mime: string; size: number };
@@ -74,7 +75,7 @@ async function uploadOnce(f: UploadFile, st: UploadState, onState: (s: UploadSta
         return putOnce(send, refreshAccess);
       },
       complete: id => (mine(), call<any>('POST', `/uploads/${id}/complete`, undefined, COMPLETE_MS)),
-    }, st, onState, { chunk: CHUNK, max: currentUploadMax(), onProgress, beforeChunk: () => { if (paused?.()) throw new UploadPaused(); } });
+    }, st, onState, { chunk: pieceNow(useConfig.getState().cfg, CHUNK), max: currentUploadMax(), onProgress, beforeChunk: () => { if (paused?.()) throw new UploadPaused(); } });
   } catch (e) { throw e instanceof UploadError ? new ApiError(e.status, e.message, e.retryAfter) : e; }
 }
 

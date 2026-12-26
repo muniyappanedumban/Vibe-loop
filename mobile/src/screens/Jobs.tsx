@@ -15,9 +15,11 @@ import { MoreRows } from '../components/ShowMore';
 import { confirm } from '../lib/dialog';
 import { parseWhen } from '../lib/whenField';
 import { t as $t, useConfig } from '../lib/config';
+import { nextStep } from '../lib/nextStep';
 import { ist, num, dateTime, date } from '../lib/locale';
 import { BookingPay, useBookingPay } from '../components/BookingPay';
 import { count } from '../lib/plural';
+import { HandyRow } from '../handy/Row';
 
 const MODES: Record<string, string> = { onsite: 'On-site', remote: 'Remote', hybrid: 'Hybrid' };
 const TYPES: Record<string, string> = { full_time: 'Full-time', part_time: 'Part-time', contract: 'Contract', internship: 'Internship', freelance: 'Freelance' };
@@ -39,17 +41,19 @@ function JobRow({ j, onPress }: { j: any; onPress: () => void }) {
 }
 
 /** EM-17-101 job discovery */
-export function Jobs({ navigation }: any) {
-  const [q, setQ] = useState(''); const [mode, setMode] = useState<string | null>(null); const [type, setType] = useState<string | null>(null); const [state, setState] = useState('');
+export function Jobs({ navigation, route }: any) {
+  const [cat, setCat] = useState<string | null>(route?.params?.category ?? null);      // a category opened from the search
+  const [q, setQ] = useState(String(route?.params?.q ?? '')); const [mode, setMode] = useState<string | null>(null); const [type, setType] = useState<string | null>(null); const [state, setState] = useState(''); const [again, setAgain] = useState(0);
   const [list, setList] = useState<{ path: string; r: any } | null>(null); const rows: any[] | undefined = list?.r.items; const [err, setErr] = useState<string | null>(null); const ask = useNewest();
-  const load = () => { setErr(null); const p = new URLSearchParams(); if (q.trim()) p.set('q', q.trim()); if (mode) p.set('mode', mode); if (type) p.set('type', type); if (state.trim()) p.set('state', state.trim());
+  const load = () => { setErr(null); const p = new URLSearchParams(); if (q.trim()) p.set('q', q.trim()); if (cat) p.set('category', cat); if (mode) p.set('mode', mode); if (type) p.set('type', type); if (state.trim()) p.set('state', state.trim());
     const path = `/hiring/jobs?${p}`; ask(call<any>('GET', path), r => setList({ path, r }), e => setErr(e.message)); };
-  useEffect(load, [mode, type]); const warm = useWarm(); const row = (j: any) => <JobRow key={j.id} j={j} onPress={() => navigation.navigate('JobDetail', { id: j.id })} />;
+  useEffect(load, [mode, type, cat, again]); const warm = useWarm(); const row = (j: any) => <JobRow key={j.id} j={j} onPress={() => navigation.navigate('JobDetail', { id: j.id })} />;
   return (
     <View style={{ flex: 1 }}><Screen>
       {warm ? <WarmHeader kind="jobs" label={$t('app.warm.jobs', 'Jobs · work near you')} title="Jobs" sub="Verified employers · never pay to apply" /> : <Header title="Jobs" sub="Verified employers · never pay to apply" />}
       <Field placeholder="Search jobs" value={q} onChangeText={setQ} onEndEditing={load} returnKeyType="search" />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: 6 }}><View style={{ flexDirection: 'row', gap: 6 }}>
+        {cat ? <Chip key="cat" icon="close" label={String(route?.params?.label ?? cat)} active onPress={() => setCat(null)} /> : null}
         {Object.entries(MODES).map(([k, v]) => <Chip key={k} label={v} active={mode === k} onPress={() => setMode(mode === k ? null : k)} />)}
         {Object.entries(TYPES).map(([k, v]) => <Chip key={k} label={v} active={type === k} onPress={() => setType(type === k ? null : k)} />)}
       </View></ScrollView>
@@ -58,8 +62,9 @@ export function Jobs({ navigation }: any) {
         <Btn small kind="ghost" title="My applications" onPress={() => navigation.navigate('MyApplications')} />
         <Btn small kind="ghost" title="Interviews" onPress={() => navigation.navigate('MyMeetings')} />
       </View>
-      {err ? <LoadError msg={err} onRetry={load} /> : !rows ? <SkeletonCard media={false} /> : !rows.length ? <LoadState empty={"No open jobs match."} /> :
+      {err ? <LoadError msg={err} onRetry={load} /> : !rows ? <SkeletonCard media={false} /> : !rows.length ? <LoadState empty={"No open jobs match."} action={q.trim() || cat || mode || type || state.trim() ? $t('app.next.no_filters', 'Take the filters off') : undefined} onAction={() => { setQ(''); setCat(null); setState(''); setMode(null); setType(null); setAgain(n => n + 1); }} /> :
         <>{rows.map(row)}<MoreRows path={list!.path} first={list!.r} row={row} /></>}
+      <HandyRow sec="work" ids={['what-an-hour-really-pays', 'fake-job-marks', 'skills-you-lack', 'interview-answer-check']} navigation={navigation} />
     </Screen></View>
   );
 }
@@ -113,7 +118,7 @@ export function MyApplications({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title="My applications" />
-      {err ? <LoadError msg={err} onRetry={load} /> : !rows ? <SkeletonCard media={false} /> : !rows.length ? <LoadState empty={"You haven't applied to any jobs yet."} /> :
+      {err ? <LoadError msg={err} onRetry={load} /> : !rows ? <SkeletonCard media={false} /> : !rows.length ? <LoadState empty={"You haven't applied to any jobs yet."} {...nextStep({ route: 'Jobs', title: $t('app.next.jobs', 'See open jobs') })} /> :
         rows.map(a => <Card holds key={a.id} style={{ marginBottom: 8 }} onPress={() => navigation.navigate('JobDetail', { id: a.jobId })}>
           <Text style={T.h3}>{a.job?.title ?? 'Job'}</Text>
           <Text style={T.small}>{STATUS[a.status] ?? a.status} · updated {date(new Date(a.updatedAt ?? a.at), { day: 'numeric', month: 'short', year: 'numeric' })}{a.job?.status && a.job.status !== 'open' ? ` · job: ${plainState(a.job.status, $t)}` : ''}</Text>

@@ -1,6 +1,7 @@
 // Review and withdraw consents (Privacy dashboard → Consents). Marketing can be switched on/off freely. Terms and Privacy
 // are needed to run the account: withdrawing them is the same as leaving, so we point to sign-out / Delete account.
 import { t as $t, useSwitch } from '../lib/config';
+import { linkInk } from '../lib/linkInk';
 import { call } from '../lib/api';
 import { dateTime, date } from '../lib/locale';
 import React, { useEffect, useState } from 'react';
@@ -37,7 +38,7 @@ export function Consents({ navigation }: any) {
               {d === 'marketing' ? <Toggle value={!!x.accepted} onChange={v => !busy && setMarketing(v)} label={$t("app.screens.Consents.offers_and_news", "Offers and news")} /> : d === 'voice' ? <Toggle value={!!x.accepted} onChange={v => !busy && setVoice(v)} label={$t("app.screens.Consents.voice_help", "Voice help")} /> : null}
             </View>
             <Text style={[T.small, { marginTop: 6 }]}>{DOCS[d].what}</Text>
-            <Pressable onPress={() => openDoc(d).then(ok => !ok && setMissing(m => ({ ...m, [d]: true })))} accessibilityRole="link" hitSlop={{ top: 13, bottom: 13 }} style={{ marginTop: 6 }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.Consents.read_it", "Read it →")}</Text></Pressable>
+            <Pressable onPress={() => openDoc(d).then(ok => !ok && setMissing(m => ({ ...m, [d]: true })))} accessibilityRole="link" hitSlop={{ top: 13, bottom: 13 }} style={{ marginTop: 6 }}><Text style={{ color: linkInk(), fontWeight: '700' }}>{$t("app.screens.Consents.read_it", "Read it →")}</Text></Pressable>
             {missing[d] ? <Text style={[T.small, { marginTop: 4 }]}>{NOT_PUBLISHED}</Text> : null}
             {histOn ? (() => { const mine = (hist ?? []).filter(h => h.document === d); const on = opened === d; return <>
               <Pressable onPress={() => (histErr ? loadHist() : setOpened(on ? null : d))} disabled={!histErr && !mine.length} accessibilityRole="button" accessibilityState={{ expanded: on }} style={{ minHeight: 44, justifyContent: 'center' }}>

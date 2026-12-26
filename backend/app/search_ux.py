@@ -47,11 +47,16 @@ def _who(uid: str) -> str:
     return mac("search.day", f"{day}:{uid}".encode(), 16)      # R162: its own key, not the sign-in secret (the day's ids change once at the switch)
 
 def log(db: Session, u: M.User, out: dict, module: str, ms: int, private: bool):
-    if private or out.get("restricted"): return
+    if not out.get("restricted"): log_one(db, u, out["normalized"], module, len(out["results"]) + len(out["related"]), any(x["match"] == "exact" for x in out["results"]), ms, private)
+
+TYPING = 15_000      # the app searches while somebody types: "sh" and "sho" just before "shoes" are the same search, not two more
+
+def log_one(db: Session, u: M.User, q: str, module: str, results: int, exact: bool, ms: int, private: bool):
     from .adult import is_minor
-    if is_minor(u): return      # L1500: an under-18's searches are not logged, not even under the day's pseudonym
-    db.add(SearchLog(module=module, q=out["normalized"], who=_who(u.id), results=len(out["results"]) + len(out["related"]),
-                     exact=int(any(x["match"] == "exact" for x in out["results"])), ms=ms))
+    if private or is_minor(u): return      # L1500: an under-18's searches are not logged, not even under the day's pseudonym
+    who, now = _who(u.id), M.now_ms()
+    db.query(SearchLog).filter(SearchLog.at >= now - TYPING, SearchLog.who == who, SearchLog.module == module, SearchLog.q != q, func.left(q, func.length(SearchLog.q)) == SearchLog.q).delete(synchronize_session=False)
+    db.add(SearchLog(module=module, q=q[:60], who=who, results=results, exact=int(exact), ms=ms))
 
 def prefs(u: M.User) -> dict:
     p = ((u.settings or {}).get("search") or {})

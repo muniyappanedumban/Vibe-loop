@@ -1,6 +1,7 @@
 /** Adworks web — API client. Uses the shared LoopVib identity (/auth/login, /auth/mfa/verify): no second credential system.
  *  The token lives in sessionStorage only (closing the tab signs out), never localStorage. The server authorises every call;
  *  nothing here decides prices, entitlements or whether a payment succeeded. */
+import { refusal } from './plainError';
 import { whyNoFile } from './fileSay';
 import { ask as askOwn } from './ask';
 import { mayOffer, offerSwitch } from './rajiSwitch';
@@ -90,10 +91,7 @@ async function ask1<T = unknown>(path: string, opts: { method?: string; body?: u
       return api<T>(path, opts, await confirmed(need, tok), retried);
     }
     const d = (data as { detail?: unknown } | null)?.detail;
-    const msg = typeof d === 'string' ? d
-      : Array.isArray(d) ? d.map((x: { msg?: string }) => x.msg ?? JSON.stringify(x)).join('; ')
-      : d && typeof d === 'object' && 'message' in d ? String((d as { message: unknown }).message)
-      : `Request failed (${res.status})`;
+    const msg = refusal(res.status, d);
     const sw = res.headers.get('x-raji-switch');      // the person's own RAJI switch is off: offered in one press, then this goes on
     if (!opts.offered && mayOffer(opts.method ?? 'GET', path, res.status, sw)
       && await offerSwitch(sw, msg, askOwn, (p, body) => api(p, { method: 'PUT', body })) && (getToken() === tok || refresh.rotated.get(tok ?? '') === getToken())) return api<T>(path, { ...opts, offered: true }, stepUp, retried);

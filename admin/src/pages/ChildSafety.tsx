@@ -27,7 +27,7 @@ function CaseRow({ c, agencies, act, busy }: { c: Case; agencies: Record<string,
 }
 
 export function ChildSafety() {
-  const { Card, Pill } = KIT; const rd = useApi<Ready>('/admin/child-safety/readiness'); const cs = useApi<{ items: Case[]; agencies: Record<string, string> }>('/admin/child-safety/cases');
+  const { Card, Pill } = KIT; const rd = useApi<Ready>('/admin/child-safety/readiness'); const [at, setAt] = useState(0); const cs = useApi<{ items: Case[]; agencies: Record<string, string>; total: number; notReported: number }>(`/admin/child-safety/cases?offset=${at}`);
   const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false); const [edit, setEdit] = useState<Partial<Policy>>({}); const [why, setWhy] = useState(''); const pol = { contact: '', agencyRegistered: false, ...rd.data?.policy, ...edit }; const [drill, setDrill] = useState('');
   const [hs, setHs] = useState({ text: '', source: '', reason: '' }); const hashes = hs.text.split(/\s+/).filter(Boolean);
   const run = async (fn: () => Promise<string>) => { setBusy(true); setMsg(''); try { setMsg(await fn()); rd.reload(); cs.reload(); return true; } catch (e) { setMsg((e as Error).message); return false; } finally { setBusy(false); } };
@@ -38,6 +38,7 @@ export function ChildSafety() {
       <p className="note">File the report on the authority’s own site first, then record its number here. Nothing is sent from this page.</p>
       {cs.error ? <Off r={cs} /> : !cs.data ? <p className="muted">Loading…</p> : !cs.data.items.length ? <p className="muted">No child-safety cases.</p> : <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr><th>Case</th><th>Status</th><th>Reports</th><th>Act</th></tr></thead>
         <tbody>{cs.data.items.map(c => <CaseRow key={c.id} c={c} agencies={cs.data!.agencies} act={act} busy={busy} />)}</tbody></table></div>}
+      {cs.data?.total ? <div className="row small"><span className="muted">{cs.data.total} cases, {cs.data.notReported} not reported yet. These come first.</span>{at ? <button className="btn sm ghost" onClick={() => setAt(at - 200)}>Back</button> : null}{at + 200 < cs.data.total ? <button className="btn sm ghost" onClick={() => setAt(at + 200)}>Next 200</button> : null}</div> : null}
     </Card>
     <Card title="Ready for the public launch?" extra={rd.data ? <Pill tone={rd.data.launchReady ? 'mint' : 'red'}>{rd.data.launchReady ? 'Ready' : 'Not ready'}</Pill> : null}>
       {rd.error ? <Off r={rd} /> : <ul className="small">{(rd.data?.checks ?? []).map(c => <li key={c.key}><b>{c.ok ? 'Done' : 'Missing'}:</b> {c.label}{c.count != null ? ` (${c.count})` : ''}</li>)}</ul>}

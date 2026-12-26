@@ -7,6 +7,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { call, online, onForgetAccount, useSession } from './api';
 import { useConfig, useFeature } from './config';
 import { uid } from './util';
+import { signChange } from '../handy/lib/core';
+import { handyOn } from '../handy/store';
 import { LOCAL_KEY, FORM_KEY, FORMS, formWorth, type LocalDraft } from './draftLocal';
 export { worthOffering, RECOVER_FOR_MS, type LocalDraft } from './draftLocal';
 
@@ -19,6 +21,8 @@ export const renameDraft = (id: string, name: string) => call<Draft>('PATCH', `/
 export const copyDraft = (id: string) => call<Draft>('POST', `/me/drafts/${id}/copy`, {});
 export const deleteDraft = (id: string) => call('DELETE', `/me/drafts/${id}`);
 
+/** Only what changed, when that is much shorter than the whole text. null: send all of it. */
+export const shortSave = (had: string | null, now: string) => { if (had === null || now.length < 300 || !handyOn('fast-send-only-the-change')) return null; const c = signChange(had, now); return c.put.length + 60 < now.length ? c : null; };
 type State = 'idle' | 'saving' | 'saved' | 'conflict' | 'error' | 'off';
 /**
  * Autosave `body` as draft `initialId` (or a new id once there is something worth saving).
@@ -33,6 +37,7 @@ export function useAutosave(kind: Draft['kind'], body: DraftBody, worthSaving: b
   const latest = useRef({ kind, body, worthSaving, id, onConflict }); latest.current = { kind, body, worthSaving, id, onConflict };
   // one id and one save at a time: a second save waits for the first (no duplicate draft, no false conflict with our own save)
   const idRef = useRef<string | undefined>(initialId); const flight = useRef<Promise<unknown> | null>(null);
+  const sent = useRef<string | null>(null);      // the words the server has, for "Send only the change" (Handy answers, OFF)
   const push = async (): Promise<'saved' | 'conflict' | 'off' | 'error' | 'skipped'> => {
     while (flight.current) { await flight.current.catch(() => {}); }   // each save waits its turn (a loop: two waiters must not start together)
     const L = latest.current; if (!on || !online() || !L.worthSaving) return 'skipped';
@@ -40,10 +45,11 @@ export function useAutosave(kind: Draft['kind'], body: DraftBody, worthSaving: b
     setState('saving');
     const run = (async (): Promise<'saved' | 'conflict' | 'off' | 'error'> => {
     try {
-      const d = await call<Draft>('PUT', `/me/drafts/${did}`, { kind: L.kind, body: L.body, baseVersion: version.current ?? undefined, device: DEVICE });
-      version.current = d.version; setState('saved'); return 'saved';
+      const words = typeof L.body.text === 'string' ? L.body.text : '', small = version.current ? shortSave(sent.current, words) : null; const put = (b: object) => call<Draft>('PUT', `/me/drafts/${did}`, { kind: L.kind, body: L.body, baseVersion: version.current ?? undefined, device: DEVICE, ...b });
+      const d = small ? await put({ body: { ...L.body, text: '' }, textChange: small }).catch(e => { if (e?.status !== 422) throw e; return put({}); }) : await put({});      // 422: the server's words are other ones, so it gets all of them
+      version.current = d.version; sent.current = words; setState('saved'); return 'saved';
     } catch (e: any) {
-      if (e?.status === 409 && e?.body?.current) { version.current = e.body.current.version; setState('conflict'); L.onConflict?.(e.body.current); return 'conflict'; }
+      if (e?.status === 409 && e?.body?.current) { version.current = e.body.current.version; sent.current = null; setState('conflict'); L.onConflict?.(e.body.current); return 'conflict'; }
       if (e?.status === 403) { setState('off'); return 'off'; }
       setState('error'); return 'error';
     }
@@ -59,7 +65,7 @@ export function useAutosave(kind: Draft['kind'], body: DraftBody, worthSaving: b
   }, [key, kind, worthSaving, on]);
   /** Save now (the header's Save draft): flushes the pending autosave at once and returns what happened. */
   const saveNow = async () => { clearTimeout(timer.current); return push(); };
-  return { draftId: id, state, saveNow, setVersion: (v: number) => { version.current = v; }, discard: async () => { clearTimeout(timer.current); clearLocal(COMPOSE); if (id) await deleteDraft(id).catch(() => {}); } };      // posted or thrown away: the device copy goes too
+  return { draftId: id, state, saveNow, setVersion: (v: number) => { version.current = v; sent.current = null; }, discard: async () => { clearTimeout(timer.current); clearLocal(COMPOSE); if (id) await deleteDraft(id).catch(() => {}); } };      // posted or thrown away: the device copy goes too
 }
 
 

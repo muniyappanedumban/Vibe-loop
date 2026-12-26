@@ -4,6 +4,7 @@
 // lines under a video and the same words in more languages. GET /ads/allowed (vibeloop4, ads_free.py) says which of these this
 // account has; switches adsFree, adsGift, adsTagline, adsLinkKinds, adsAccess, adsHelpAsk, all OFF. While it answers 404 every part hides.
 import React, { useEffect, useState } from 'react';
+import { linkInk } from '../lib/linkInk';
 import { Image, View, Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Chip, Field, LoadError, Row, Tag } from '../components/UI';
@@ -244,7 +245,7 @@ export function AdAsk({ c, open }: { c: { id: string; pricing?: string | null };
   return <Card style={{ marginTop: S.md }}>
     <Text style={T.h3}>{$t(K + 'help', 'Help about this ad')}</Text>
     <Text style={[T.small, { marginTop: 2, marginBottom: 8 }]}>{$t(K + 'help_sub', 'Opens a help ticket with this ad attached.')}</Text>
-    {done !== null ? <Text accessibilityLiveRegion="polite" style={[T.small, { color: C.violet, marginBottom: 8 }]}>{done ? $t(K + 'asked', 'Sent. Your help ticket is {t}.').replace('{t}', done) : $t(K + 'asked_plain', 'Sent to our help team.')}</Text> : null}
+    {done !== null ? <Text accessibilityLiveRegion="polite" style={[T.small, { color: linkInk(), marginBottom: 8 }]}>{done ? $t(K + 'asked', 'Sent. Your help ticket is {t}.').replace('{t}', done) : $t(K + 'asked_plain', 'Sent to our help team.')}</Text> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{asksFor(isFreeAd(c)).map(([k, label]) => <Chip key={k} label={ASK_WORDS[k]?.() ?? label} active={what === k} onPress={() => { setWhat(k); setDone(null); setErr(null); }} />)}</View>
     {what ? <>
       <Field label={$t(K + 'ask_text', 'What happened? (at least 10 letters)')} value={text} onChangeText={setText} maxLength={ASK_MAX} multiline />

@@ -30,6 +30,7 @@ import { advertiserTypeOn, showSeal, studioCreativesOn, trustcheckOn } from './t
 import { TrustcheckPage, TrustedSeal, type TrustAccount } from './trust';
 import { adsManagerOff, offAnswer } from './configHooks';
 import { ErrorBox, Loading, useLoad, setAlertLogo } from './ui';
+import { PageGuard } from './PageGuard';
 import { Developers, DevShell } from './devPage';
 import { devOn, devPart, onDevSite } from './devModel';
 import { grouped, type Item } from './navGroups';
@@ -169,7 +170,7 @@ function Workspace() {
   const site = useSiteLook();   // C/79
   const lang = f?.webLanguages === true ? pickedLang(site, localStorage) : 'en';   // webLanguages (OFF): staff-typed words only
   useEffect(() => { if (lang !== 'en') document.documentElement.lang = lang; }, [lang]);
-  body = <Keeping.Provider value={autosaveOn(cfg.data?.features) ? me.data?.handle ?? null : null}><SiteBanner look={site} /><Suspense fallback={<Loading rows={4} label="Loading" />}>{body}</Suspense><SiteFooter look={site} /></Keeping.Provider>;
+  body = <Keeping.Provider value={autosaveOn(cfg.data?.features) ? me.data?.handle ?? null : null}><SiteBanner look={site} /><PageGuard at={route}><Suspense fallback={<Loading rows={4} label="Loading" />}>{body}</Suspense></PageGuard><SiteFooter look={site} /></Keeping.Provider>;
   // owner 15 Dec, point 67: the developer website has its own frame, so it also opens while the Ads Manager is switched off (bizApi, OFF)
   if (onDevSite(route, location.hostname) && (cfg.loading || devOn(f))) return <DevShell cfg={cfg.data} part={devPart(route, f)} f={f} business={acc.data?.businessName} signOut={signOut}>
     {cfg.loading ? <Loading rows={4} label="Loading your business account" /> : acc.data && mayOpen(acc.data.can, '/developers') ? <Developers key={devPart(route, f)} adv={acc.data} f={f} part={devPart(route, f)} /> : body}<Grievance /></DevShell>;

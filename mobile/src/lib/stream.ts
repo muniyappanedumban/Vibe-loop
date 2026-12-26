@@ -7,6 +7,7 @@ import { call, useSession } from './api';
 import { useConfig } from './config';
 import { useSound } from './soundPrefs';
 import { qualityFor } from './clearSound';
+import { dietSize } from '../handy/live/speed';
 
 export type Quality = 'auto' | string;   // 'auto' or '240p' | '360p' | …
 const KEY = 'vl.videoQuality';
@@ -33,7 +34,8 @@ export function useStream(uri: string, choose?: (picked: Quality, all: string[])
   }, [on, id]);
   if (!on || !info) return { src: uri, renditions: [] };
   const base = useSession.getState().apiUrl;
-  const q = own === 'auto' && sc?.picture ? qualityFor(sp.picture, info.renditions) : own;   // a size picked on the video itself wins over the Sound and picture page
+  const set = own === 'auto' && sc?.picture ? qualityFor(sp.picture, info.renditions) : own;   // a size picked on the video itself wins over the Sound and picture page
+  const q = set === 'auto' ? dietSize(info.renditions) ?? set : set;      // "Data diet" (OFF): the data that is left, on mobile data
   const want = choose ? choose(q, info.renditions) : q;      // the player everywhere: inside the admin's highest
   const pick = want !== 'auto' && info.playlists[want] ? info.playlists[want] : info.master;
   return { src: base + pick, renditions: info.renditions };

@@ -404,8 +404,9 @@ class CfgIn(BaseModel):
 
 @router.get("/admin/marketing")
 def admin_get(a: M.User = Depends(perm("marketing.read")), db: Session = Depends(get_db)):
-    v = cfg(db)
-    return {**v, **{f: {k: x for k, x in v[f].items() if k in SPENDS} for f in ("caps", "fees")}, "limitKeys": list(SPENDS), "keys": list(KEYS), "on": {k: feature(db, None, k) is True for k in KEYS}}
+    from .feature_center import switch_lines
+    v = cfg(db); lines = switch_lines()
+    return {**v, "names": {k: n for k in KEYS if (n := (lines.get(k) or {}).get("name"))}, **{f: {k: x for k, x in v[f].items() if k in SPENDS} for f in ("caps", "fees")}, "limitKeys": list(SPENDS), "keys": list(KEYS), "on": {k: feature(db, None, k) is True for k in KEYS}}
 
 
 @router.put("/admin/marketing")

@@ -1,5 +1,6 @@
 // My stores, and opening one with the LoopVib ID (owner's yes 16 Dec, "Selling"). Only the questions the kind of store needs; nothing is sent before the last page.
 import React, { useEffect, useState } from 'react';
+import { linkInk } from '../lib/linkInk';
 import { Pressable, Text, View } from 'react-native';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Tag, ToggleRow, useToast } from '../components/UI';
 import { Icon, type IconName } from '../components/Icon';
@@ -97,7 +98,7 @@ export function ShopStoreOpen({ navigation, route }: any) {
     <View style={{ marginTop: S.lg, gap: S.sm }}>{step === 'look' ? <><Btn title={$t(K + 'send', 'Send to be checked')} disabled={busy} onPress={send} /><Btn kind="ghost" title={$t(K + 'keep', 'Keep for later')} disabled={busy} onPress={later} /></> : <>{review && back ? <Btn title={$t(K + 'rv_back', 'Back to the summary')} onPress={toLook} /> : null}<Btn kind={review && back ? 'ghost' : undefined} title={$t(K + 'next', 'Next')} onPress={next} /></>}</View>
   </Screen><LocationPicker visible={map} onClose={() => setMap(false)} onPick={p => { setMap(false); if (p?.lat != null) put({ lat: p.lat, lng: p.lng, ...(s.address ? {} : { address: p.place }) }); else if (p) show($t(K + 'no_spot', 'That place has no spot on the map. Choose another one.'), 'err'); }} />{toast}</View>;
 }
-const EditLink = ({ what, onPress }: { what: string; onPress: () => void }) => <Pressable accessibilityRole="button" accessibilityLabel={$t(K + 'rv_edit_a', 'Edit {what}').replace('{what}', what)} onPress={onPress} hitSlop={8} style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: S.sm }}><Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{$t(K + 'rv_edit', 'Edit')}</Text></Pressable>;
+const EditLink = ({ what, onPress }: { what: string; onPress: () => void }) => <Pressable accessibilityRole="button" accessibilityLabel={$t(K + 'rv_edit_a', 'Edit {what}').replace('{what}', what)} onPress={onPress} hitSlop={8} style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: S.sm }}><Text style={[T.small, { color: linkInk(), fontWeight: '700' }]}>{$t(K + 'rv_edit', 'Edit')}</Text></Pressable>;
 const D = () => [$t(K + 'mon', 'Monday'), $t(K + 'tue', 'Tuesday'), $t(K + 'wed', 'Wednesday'), $t(K + 'thu', 'Thursday'), $t(K + 'fri', 'Friday'), $t(K + 'sat', 'Saturday'), $t(K + 'sun', 'Sunday')];
 export function DAYWORD(days: string[]): string { const n = days.map(d => D()[['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].indexOf(d)]); return n.length === 7 ? $t(K + 'every_day', 'Every day') : n.length > 2 ? $t(K + 'day_to', '{a} to {b}').replace('{a}', n[0]).replace('{b}', n[n.length - 1]) : n.join(', '); }
 export const dayName = (i: number) => D()[i];

@@ -1,8 +1,10 @@
 import { vfs, vsp } from '../theme/tokens';
+import { linkInk } from '../lib/linkInk';
 import { hushShown } from '../lib/sides';
 import { Mo } from '../lib/motionKit';
 import { liveSheet } from '../theme/liveSheet';
 import { useSwitch } from '../lib/config';
+import { nextStep } from '../lib/nextStep';
 import { InviteCard } from './LoopInvite';
 import { t as $t, useConfig } from '../lib/config';
 import { useFeature } from '../lib/config';
@@ -69,7 +71,7 @@ export function LoopsScreen({ navigation }: any) {
             </Card>
           );
         })}
-        {!loops.length ? <SyncEmpty empty={$t("app.screens.Loops.no_loops_here_yet", "No Loops here yet.")} /> : !list.length ? <LoadState empty={$t("app.screens.Loops.no_loops_here_yet", "No Loops here yet.")} /> : null}
+        {!loops.length ? <SyncEmpty empty={$t("app.screens.Loops.no_loops_here_yet", "No Loops here yet.")} {...nextStep({ route: 'NewLoop', title: $t('app.next.loop', 'Make a Loop') })} /> : !list.length ? <LoadState empty={$t("app.screens.Loops.no_loops_here_yet", "No Loops here yet.")} action={$t('app.next.all', 'Show all')} onAction={() => setF('all')} /> : null}
       </View>
     </Screen>
   );
@@ -317,7 +319,7 @@ export function Archive({ navigation }: any) {
         <Mo key={l.id} motionKey="glow.r72_loops_lifereel_lesson_card_flip" trigger={flips[l.id] ?? 0}><Card style={{ marginBottom: 12 }} onPress={() => flip(l.id)}>
           <View style={{ flexDirection: 'row', gap: 12 }}><Thumb hue={l.drafts[0].hue} w={70} h={96} radius={14} />
             <View style={{ flex: 1 }}><Tag label={`SCORE ${loopScore(l) ?? '—'}`} color={C.danger} bg={C.dangerSoft} /><Text style={[T.h3, { marginTop: 6 }]}>{l.title}</Text>
-              <Text style={[T.small, { marginTop: 6, color: C.violet, fontWeight: '700' }]}>{$t("app.screens.Loops.tap_for_the_lesson", "Tap for the lesson")}</Text></View></View>
+              <Text style={[T.small, { marginTop: 6, color: linkInk(), fontWeight: '700' }]}>{$t("app.screens.Loops.tap_for_the_lesson", "Tap for the lesson")}</Text></View></View>
         </Card></Mo>
       ) : (
         <Mo key={l.id} motionKey="glow.r72_loops_lifereel_lesson_card_flip" trigger={flips[l.id] ?? 0}><Card holds style={{ marginBottom: 12 }} onPress={flipOn ? () => flip(l.id) : undefined}>

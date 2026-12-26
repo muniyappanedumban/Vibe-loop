@@ -1,4 +1,5 @@
 import { vfs, vsp } from '../theme/tokens';
+import { linkInk } from '../lib/linkInk';
 import { plainState } from '../lib/plainState';
 import { ListLoading, EmptyNote } from '../components/ListStates';
 import { payTitle, payShown, usePayShown, type PayKind } from '../lib/payShown';
@@ -10,8 +11,9 @@ import { noGreen } from '../theme/skylineTheme';   // R190: no green under Skyli
 import { PlanTrial } from '../components/PlanTrial';
 import { PlayPlans } from '../components/PlayPlans';
 import { t as $t } from '../lib/config';
+import { nextStep } from '../lib/nextStep';
 import { usePulled } from '../lib/usePulled';
-import { date, num } from '../lib/locale';
+import { date } from '../lib/locale';
 import { tall, twoLines } from '../lib/tall';
 import { rupees } from '../lib/billPreview';
 // Admin-switchable money features. Each screen renders only when the server config enables it (money && feature).
@@ -60,7 +62,7 @@ export function PayMethods({ kind }: { kind?: PayKind } = {}) {
   const upi = m.upi?.enabled ? `UPI${[m.upi.intent && 'app', m.upi.collect && 'UPI ID', m.upi.qr && 'QR'].filter(Boolean).length ? ` (${[m.upi.intent && 'app', m.upi.collect && 'UPI ID', m.upi.qr && 'QR'].filter(Boolean).join(' · ')})` : ''}` : null;
   const ways = [upi, m.card && 'cards', m.netbanking && 'netbanking', m.wallet && 'wallets'].filter(Boolean);
   const onlyUpi = m.upi?.enabled && !m.card && !m.netbanking && !m.wallet;
-  return <Text style={[T.small, { marginBottom: 8 }]}>{ways.length ? `Pay by ${ways.join(', ')}.` : 'Payments are paused right now.'}{m.minOrder ? ` Minimum ₹${num(m.minOrder / 100, 3)}.` : ''}{onlyUpi && m.upi?.maxPerTxn ? ` UPI limit ₹${num(m.upi.maxPerTxn / 100, 3)} per payment.` : ''}</Text>;
+  return <Text style={[T.small, { marginBottom: 8 }]}>{ways.length ? `Pay by ${ways.join(', ')}.` : 'Payments are paused right now.'}{m.minOrder ? ` Minimum ${rupees(m.minOrder)}.` : ''}{onlyUpi && m.upi?.maxPerTxn ? ` UPI limit ${rupees(m.upi.maxPerTxn)} per payment.` : ''}</Text>;
 }
 
 /** #259: paid files are only for buyers — GET /store/products/{id}/access returns a short-lived signed link. */
@@ -81,7 +83,7 @@ export function Purchases({ navigation }: any) {
       <Header title={$t("app.screens.Money2.my_purchases", "My purchases")} sub={$t("app.screens.Money2.files_you_bought_or_claimed_in_the_kiosk", "Files you bought or claimed in the Kiosk")} />
       {err ? <View><Text style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.Money2.try_again", "Try again")} onPress={load} /></View>
         : !xs ? <ListLoading style={{ marginTop: 24 }} />
-        : !xs.length ? <LoadState empty={$t("app.screens.Money2.nothing_yet_items_you_buy_in_the_kiosk_s", "Nothing yet. Items you buy in the Kiosk show up here.")} />
+        : !xs.length ? <LoadState empty={$t("app.screens.Money2.nothing_yet_items_you_buy_in_the_kiosk_s", "Nothing yet. Items you buy in the Kiosk show up here.")} {...nextStep({ route: 'Stash', title: $t('app.next.kiosk', 'Look in the Kiosk') })} />
         : xs.map(p => <Card key={p.id} style={{ marginBottom: 8 }}><Text style={T.h3}>{p.title}</Text><Text style={T.small}>{p.price.amount === 0 ? 'Free' : p.price.display}{p.paidAt ? ` · paid ${date(new Date(p.paidAt), { day: 'numeric', month: 'numeric', year: 'numeric' })}` : ''}</Text>
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn small kind="ghost" title={$t("app.screens.Money2.open", "Open")} onPress={() => openPurchase(p.id, show)} />
               {(p as any).orderId ? <Btn small kind="ghost" title={$t("app.screens.Money2.request_a_refund", "Request a refund")} onPress={() => navigation.navigate('RefundRequests', { orderId: (p as any).orderId, title: p.title })} /> : null}</View></Card>)}
@@ -136,7 +138,7 @@ export function Stash({ navigation }: any) {
   if (!on) return <Off what={tr('name.store', 'Shop')} />;
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title={tr('name.store', 'Shop')} sub={$t("app.screens.Money2.creator_drops_presets_zines_guides", "Creator drops: presets, zines, guides")} right={<Pressable hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }} onPress={() => setAdding(!adding)} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>{adding ? 'Close' : '+ Sell'}</Text></Pressable>} />
+      <Header title={tr('name.store', 'Shop')} sub={$t("app.screens.Money2.creator_drops_presets_zines_guides", "Creator drops: presets, zines, guides")} right={<Pressable hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }} onPress={() => setAdding(!adding)} accessibilityRole="button"><Text style={{ color: linkInk(), fontWeight: '700' }}>{adding ? 'Close' : '+ Sell'}</Text></Pressable>} />
       {adding ? <SellForm show={show} reload={load} onDone={() => setAdding(false)} /> : null}
       <Btn small kind="ghost" title={$t("app.screens.Money2.my_purchases", "My purchases")} icon="download" style={{ alignSelf: 'flex-start', marginBottom: 8 }} onPress={() => navigation.navigate('Purchases')} />
       <PayLabel /><PayMethods />
@@ -253,7 +255,7 @@ export function CashFlow({ navigation }: any) {
       <Header title={$t("app.screens.Money2.cash_flow", "Cash Flow")} sub={$t("app.screens.Money2.your_real_income_from_paid_orders_only", "Your real income from paid orders only")} />
       {!me ? <LoadState loading={!err && online()} err={err} offline={!online()} onRetry={read} /> : null}{/* no ₹0 before the sums were read */}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        {(!me ? [] : [['Props', inc.tips], ['Shop', inc.store], ['Passes', inc.subs], ['Fees', inc.fees], ['Net', inc.net]]).map(([l, v]) => <Card key={l as string} style={{ width: '48%' }}><Text style={T.small}>{l as string}</Text><Text style={T.h1}>₹{(((v as number) ?? 0) / 100).toFixed(0)}</Text></Card>)}
+        {(!me ? [] : [['Props', inc.tips], ['Shop', inc.store], ['Passes', inc.subs], ['Fees', inc.fees], ['Net', inc.net]]).map(([l, v]) => <Card key={l as string} style={{ width: '48%' }}><Text style={T.small}>{l as string}</Text><Text style={T.h1}>{rupees((v as number) ?? 0)}</Text></Card>)}
       </View>
       <Eligibility />
       <Card style={{ marginTop: 12 }}>

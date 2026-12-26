@@ -2,16 +2,18 @@
 // portfolio sites, link-in-bio pages, visiting cards and staff/event ID cards. Each has a share link and QR; downloads open from a link
 // or QR only after payment (the price book line the admin sets). The download is opened by the server after the verified payment, never here.
 // Extends: design maker looks, price book + PaySheet, Ads Manager (Promote), print shops (the PDF link). RAJI only suggests.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, Text, TextInput, View, Share, Linking } from 'react-native';
 import { Header, Screen, Card, Btn, LoadState, useToast } from '../components/UI';
 import { call, online, ApiError } from '../lib/api';
 import { t as $t } from '../lib/config';
+import { usePhotoPair } from '../engines/photoPair';
 import { usePulled } from '../lib/usePulled';
 import { dateTime } from '../lib/locale';
 import { payTitle, usePayShown } from '../lib/payShown';
 import { PaySheet, PayOrder } from '../components/PaySheet';
 import { C, S, T } from '../theme/tokens';
+import { HandyRow } from '../handy/Row';
 
 type Block = { type: string; title: string; text: string };
 type Site = { id: string; kind: string; title: string; look: string; fields: Record<string, string>; pages: { name: string; blocks: Block[] }[];
@@ -55,21 +57,22 @@ function Editor({ m, site, onDone, show }: { m: Mine; site: Partial<Site> & { ki
   const [f, setF] = useState<Record<string, string>>(site.fields ?? {});
   const [pages, setPages] = useState(site.pages?.length ? site.pages : [{ name: 'Home', blocks: [] as Block[] }]);
   const [links, setLinks] = useState(site.links ?? []); const [search, setSearch] = useState(!!site.search); const [busy, setBusy] = useState(false); const [notes, setNotes] = useState<string[]>([]);
-  const many = site.kind === 'business' || site.kind === 'portfolio';
+  const many = site.kind === 'business' || site.kind === 'portfolio', photo = usePhotoPair('sites');
   const ask = async (key: string, mode: 'tidy' | 'shorter' | 'formal') => {
     try { const r = await call<{ text: string }>('POST', '/me/sites/raji', { text: f[key] ?? '', ask: mode }); setF({ ...f, [key]: r.text }); show($t('app.screens.Sites.raji_done', 'RAJI suggested a change: keep it or edit it')); }
     catch (e: any) { show(e.message, 'err'); } };
+  const id = useRef(site.id);      // the page made by the first Save: with RAJI's notes open, or after a failed check, the next Save changes it instead of making a second one
   const save = async () => { if (!title.trim() || busy) return; setBusy(true);
     const body = { kind: site.kind, title, look, fields: f, pages: many ? pages : pages.slice(0, 1), links, search };
     try {
-      const r = site.id ? await call<Site>('PUT', `/me/sites/${site.id}`, body) : await call<Site>('POST', '/me/sites', body);
+      const r = id.current ? await call<Site>('PUT', `/me/sites/${id.current}`, body) : await call<Site>('POST', '/me/sites', body); id.current = r.id;
       if (m.raji) { const c = await call<{ notes: string[] }>('GET', `/me/sites/${r.id}/check`); setNotes(c.notes); if (c.notes.length) { setBusy(false); return; } }
       show($t('app.screens.Sites.saved', 'Saved')); onDone();
     } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: S.md, gap: S.sm }}>
     <Text style={T.h2}>{kindNames()[site.kind]}</Text>
     <Field label={site.kind === 'business' ? $t(K + 'business_name', 'Business name') : $t(K + 'name', 'Name')} value={title} onChange={setTitle} />
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{m.looks.map(l => <Btn key={l} small kind={l === look ? undefined : 'ghost'} title={lookNames()[l] ?? l} onPress={() => setLook(l)} />)}</View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{m.looks.map(l => <Btn key={l} small kind={l === look ? undefined : 'ghost'} title={lookNames()[l] ?? l} onPress={() => setLook(l)} />)}{photo || look.startsWith('photo:') ? <Btn small icon="image" kind={look.startsWith('photo:') ? undefined : 'ghost'} title={$t('app.engines.Colours.mine', 'From my photo')} onPress={() => { if (photo) setLook(photo); }} /> : null}</View>
     {fieldsOf(site.kind).map(([k, label]) => <View key={k} style={{ gap: 4 }}>
       <Field label={label} value={f[k] ?? ''} onChange={v => setF({ ...f, [k]: v })} many={['summary', 'experience', 'education', 'about'].includes(k)} />
       {m.raji && (f[k] ?? '').length > 20 ? <View style={{ flexDirection: 'row', gap: 6 }}>
@@ -189,7 +192,7 @@ export function Sites() {
   const load = () => { setErr(null); return call<Mine>('GET', '/me/sites').then(setM).catch(e => setErr(e.message)); };
   usePulled(load);
   useEffect(() => { if (online()) load(); }, []);
-  if (m && editing) return <View style={{ flex: 1 }}><Screen><Editor m={m} site={editing} onDone={() => { setEditing(null); load(); }} show={show} /></Screen>{toast}</View>;
+  if (m && editing) return <View style={{ flex: 1 }}><Screen><Editor m={m} site={editing} onDone={() => { setEditing(null); load(); }} show={show} /><HandyRow sec="web" ids={['how-search-will-show-it', 'short-address', 'same-place-other-screen', 'answer-block']} /></Screen>{toast}</View>;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t('app.screens.Sites.title', 'LoopVib Sites')} sub={$t('app.screens.Sites.sub', 'Resume websites, business sites, link pages and cards, each with its own link and QR.')} />
     <LoadState loading={!m && !err} err={err} onRetry={load} />

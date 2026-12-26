@@ -80,6 +80,7 @@ def red_routes(root=None, routes=None) -> dict:
     return red
 
 KEPT = {
+    "Search: categories and best results first (search_categories.py, search_ux.log_one, vibeloop10, searchCategories OFF): the log keeps words under a name that is new every day (_who); the answer holds counts of different people a day per word, never who. People in v3 pass the same doors as GET /search/all": ["GET /search/categories", "GET /search/v3"],
     "Look after an elder (family_care.py, elderCare OFF): the only name in the answer is that of the person's own medicine": ["PUT /me/elder/care"],
     "Swap skills (pairs_more.py, skillPairs OFF): a listing is shown only after near_base.meets(), which asks gone_for, the block and the age": ["GET /skills/pairs"],
     "refund-request rule (rji_auto.on_ticket, vibeloop10, rajiTicketRules OFF): the shop owner's own notice names the buyer's handle on that owner's own order; nothing is sent to the buyer": ["POST /me/refund-requests"],

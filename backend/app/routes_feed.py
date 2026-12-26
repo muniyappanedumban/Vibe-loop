@@ -224,10 +224,12 @@ def list_comments(pid: str, cursor: int = Query(0, ge=0), sort: Literal["old", "
     if sort != "new" and not lead and _feat(db, u, "kindFirst") is True:   # kindFirst (OFF): within this page, kind words first, unkind last; pinned still leads
         from .comment_mood import mood as _mood
         page = sorted(page, key=lambda c: (not c.pinned, {"good": 0, "neutral": 1, "bad": 2}[_mood(c.text)]))
+    turn = None
+    if not cursor and not lead: from .handy_live import voice; page, turn = voice(db, u, _post.author_id, page, sort)      # somebody who rarely writes gets one turn at the top (OFF)
     parents = {c.reply_to for c in page if c.reply_to}
     shown = set(db.scalars(select(M.Comment.id).where(M.Comment.id.in_(parents), vis))) if parents else set()
     at_slide = CSE.slides(db, u, [c.id for c in page])
-    return {"items": [{**comment_json(db, c, u), **({"slide": at_slide[c.id]} if c.id in at_slide else {}), **({"replyTo": None} if c.reply_to and c.reply_to not in shown else {})} for c in page],  # your own reply to a hidden comment stands alone
+    return {"items": [{**comment_json(db, c, u), **({"slide": at_slide[c.id]} if c.id in at_slide else {}), **({"newVoice": True} if c.id == turn else {}), **({"replyTo": None} if c.reply_to and c.reply_to not in shown else {})} for c in page],  # your own reply to a hidden comment stands alone
              "nextCursor": cursor + PAGE if len(rows) > PAGE else None, "total": total, "waiting": waiting(db, u, pid)}
 
 @router.delete("/comments/{cid}")

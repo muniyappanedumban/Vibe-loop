@@ -3,6 +3,7 @@
 //  - SoundChip: "♪ title · artist" under any post that carries a sound; tapping opens the Sound Booth library so the
 //    viewer can find and "use this sound". Both hide themselves when the admin switches the feature off.
 import { vfs, vsp } from '../theme/tokens';
+import { linkInk } from '../lib/linkInk';
 import { t as $t } from '../lib/config';
 import React from 'react';
 import { View, Text, Pressable } from 'react-native';
@@ -28,7 +29,7 @@ export function SoundChip({ sound, navigation }: { sound?: string | null; naviga
     <Pressable hitSlop={{ top: 9, bottom: 9, left: 4, right: 4 }} onPress={() => navigation.navigate('Audio')} accessibilityRole="button" accessibilityLabel={`Sound: ${sound}. Open the sound library`}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginHorizontal: 12, marginTop: 8, paddingHorizontal: vsp(10), paddingVertical: vsp(5), borderRadius: 999, backgroundColor: C.violetSoft }}>
       <Icon name="music" size={13} color={C.violet} />
-      <Text numberOfLines={1} style={{ color: C.violet, fontWeight: '700', fontSize: vfs(12), maxWidth: 240 }}>{sound}</Text>
+      <Text numberOfLines={1} style={{ color: linkInk(), fontWeight: '700', fontSize: vfs(12), maxWidth: 240 }}>{sound}</Text>
     </Pressable>
   );
 }

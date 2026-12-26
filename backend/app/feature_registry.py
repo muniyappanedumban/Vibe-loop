@@ -106,7 +106,7 @@ META["liveReactionCounts"] = ("glow", "vibeloop9", "normal", [])      # L1606, r
 META["deviceRateLimit"] = ("core", "vibeloop9", "normal", [])      # L64, read in ratelimit.enforce_write
 # Admin-switch audit (tab vibeloop7, 5 Dec): keys the admin could switch without an owner, module or dependsOn. Defaults unchanged.
 # No dependsOn on purpose: a parent that is OFF would switch these OFF (sweep in resolve), which would change what people get today.
-META.update({k: ("core", "vibeloop9", "normal", []) for k in ("appLinks", "blueprint", "draftBridge", "emailOldAddress", "focusSwitch", "hopBack", "navV2",
+META.update({k: ("core", "vibeloop9", "normal", []) for k in ("appLinks", "blueprint", "draftBridge", "emailOldAddress", "securityMail", "focusSwitch", "hopBack", "navV2",
                                                               "noticeGrouping", "onboardingV2", "realtime", "rtlLayout", "settingsSearch")})
 META.update({k: ("glow", "vibeloop9", "normal", []) for k in ("blog", "hlsRenditions", "mediaDownloads", "news", "polls", "richReplies")})
 META["postsDownloads"] = ("glow", "vibeloop5", "normal", ["mediaDownloads"])
@@ -1027,7 +1027,9 @@ def rollback_change(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), d
     from .settings_guard import money_key, protect_key; money_key(db, a, key); protect_key(db, a, key)
     i = b.get("index")
     if not isinstance(i, int) or isinstance(i, bool) or not 0 <= i < len(rows): raise HTTPException(422, "index must name a history entry")
-    e = rows[i]; store = KINDS[e["kind"]]; cur = _kv(db, store); now = cur.get(key)
+    e = rows[i]
+    if b.get("at") is not None and b["at"] != e["at"]: raise HTTPException(409, "Somebody changed this feature meanwhile. Load the page again and choose once more")
+    store = KINDS[e["kind"]]; cur = _kv(db, store); now = cur.get(key)
     if e["kind"] == "hold" and now and a.role != "owner": raise HTTPException(403, "End or change the hold itself: that needs the owner or two people")
     bf = e["before"] or {}
     if e["kind"] == "hold" and e["before"]:   # the same rules as setting it now, not as they were then
@@ -1055,3 +1057,4 @@ META.update({"postLinks": ("glow", "vibeloop3", "normal", []), "inAppBrowser": (
 from .ideas26 import META_ROWS as _I26; META.update({k: v for k, v in _I26.items() if k not in META})   # owner yes 26 Dec: 21 features, all OFF
 from .social_engines import META_ROWS as _SE; META.update({k: v for k, v in _SE.items() if k not in META})   # owner 26 Dec: 36 engines, 30 lenses, 30 filters, all OFF
 from .engines26 import META_ROWS as _E26; META.update({k: v for k, v in _E26.items() if k not in META})   # owner yes 26 Dec: new engines, all OFF
+from .handy_keys import META_ROWS as _HM; META.update({k: v for k, v in _HM.items() if k not in META})   # Handy answers, owner yes 26 Dec: 25 switches, all OFF

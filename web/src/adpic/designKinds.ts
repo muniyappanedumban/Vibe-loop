@@ -1,6 +1,7 @@
 // Design maker (owner 13 Dec 2026; server switch designMaker, OFF): words to a resume, an invitation, a visiting card or a photo card.
 // Pure: the fields of each kind and where every word is drawn. The same list of draw steps makes the picture on the phone (PNG) and,
 // wrapped by the server, the PDF. Nothing here is somebody else's design: plain blocks, the person's own words and their own photo.
+import { designOf } from '../engines/palette';
 import { cardLines } from './cardLines';
 
 export type DesignKind = 'resume' | 'invitation' | 'card' | 'photo' | 'compare';
@@ -30,7 +31,7 @@ export const LOOKS: Look[] = [      // no green anywhere (owner's rule)
   { key: 'gold', name: 'Gold night', bg: '#1C1917', ink: '#FEF3C7', soft: '#D6C9A8', accent: '#F59E0B', onAccent: '#1C1917' },
   { key: 'plum', name: 'Plum night', bg: '#2A0F2E', ink: '#FFFFFF', soft: '#E0C8E4', accent: '#F472B6', onAccent: '#2A0F2E' },
 ];
-export const lookOf = (key?: string): Look => LOOKS.find(l => l.key === key) ?? LOOKS[0];
+export const lookOf = (key?: string): Look => LOOKS.find(l => l.key === key) ?? designOf(key) ?? LOOKS[0];      // designOf: colours of the person's own photo (photoColours, OFF)
 
 export const KINDS: Record<DesignKind, { name: string; w: number; h: number; photo: boolean; need: string; fields: DField[] }> = {
   resume: { name: 'Resume', w: 420, h: 594, photo: false, need: 'name', fields: [

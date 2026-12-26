@@ -240,6 +240,7 @@ table.strings input { min-width: 220px; } tr.missing td:last-child input { backg
 .chip.offc { background: #FFE6E9; color: #c21f33; padding: 5px 12px; }
 .banner.info { background: #EEE8FF; color: #4b2fc9; }
 .kpis.k5 { grid-template-columns: repeat(5, 1fr); }
+.kpis.k5.su { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 .cfgv { display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px; } .cfgv strong { font-size: 34px; font-weight: 800; background: var(--prism); -webkit-background-clip: text; background-clip: text; color: transparent; } .cfgv span { color: var(--inkSoft); }
 .minis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; } .minis > div { background: #F8F6FD; border-radius: var(--r1); padding: 12px 14px; display: flex; flex-direction: column; }
 .minis strong { font-size: 22px; font-weight: 800; } .minis span { font-size: 12px; color: var(--inkSoft); }
@@ -656,14 +657,14 @@ nav .navfold > button em { margin-left: 0; }
 /* ===== Skyline look (Skyline check, 13 Dec). On only while the server's Skyline switch is on (main.tsx sets data-skyline).
    Glow light tokens of mobile/src/theme/skyline.ts: sky-blue canvas, blue-to-violet accent, card radius 16, no pink and no green. ===== */
 :root[data-skyline] {
-  --bg: #EAF2FF; --surface: #FFFFFF; --ink: #0E1C44; --inkSoft: #46557F; --muted: #46557F; --line: #CBDAF6;
-  --accent: #2F6BFF; --accentSoft: #DCE8FF; --accentInk: #1F4FD6; --vivid: #7C5CFF; --money: #1F56D6; --moneySoft: #E3ECFF; --danger: #C80013;
-  --violet: var(--accent); --pink: var(--vivid); --lime: var(--vivid); --mint: #1F56D6; --prism: linear-gradient(135deg, #2F6BFF, #7C5CFF);
+  --bg: #F3F6FF; --surface: #FFFFFF; --ink: #0E1838; --inkSoft: #4A557E; --muted: #4A557E; --line: #E3E8F7;
+  --accent: #2F6BFF; --accentSoft: #E6ECFF; --accentInk: #1F4FD6; --vivid: #6A4DFF; --money: #1F56D6; --moneySoft: #E3ECFF; --danger: #C80013;
+  --violet: var(--accent); --pink: var(--vivid); --lime: var(--vivid); --mint: #1F56D6; --prism: linear-gradient(135deg, #2F6BFF, #6A4DFF);
   --r1: 11px; --r2: 16px; --r3: 22px;
   font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
 }
 :root[data-skyline] h1, :root[data-skyline] h2, :root[data-skyline] h3 { font-family: Manrope, "Plus Jakarta Sans", -apple-system, system-ui, sans-serif; font-weight: 800; }
-:root[data-skyline] .top { background: rgba(234,242,255,.92); }
+:root[data-skyline] .top { background: rgba(243,246,255,.92); }
 :root[data-skyline] .card { box-shadow: 0 6px 18px rgba(20,40,110,.08); }
 :root[data-skyline] .btn.prism { box-shadow: 0 6px 16px -8px rgba(47,107,255,.6); }
 :root[data-skyline] .tabs { background: #DCE8FF; }
@@ -809,7 +810,7 @@ html[data-compact="1"] .grid { gap: 12px; }
 .pagewhy { margin: 0 0 20px; max-width: 78ch; font-size: 15px; line-height: 1.55; color: var(--ink); } .pagewhy span { color: var(--inkSoft); }
 /* a row with a name and one box or switch: the box is always the same width, on the right edge */
 .content .frow > :is(input:not([type=checkbox], [type=radio], [type=range]), select) { width: 220px; flex: 0 0 auto; min-height: 38px; } .content .frow > input[type=number] { width: 140px; }
-@media (max-width: 640px) { .content .frow > select, .content .frow > input:not([type=checkbox], [type=radio], [type=range], [type=number]) { width: 100%; } }
+@media (max-width: 640px) { .content .frow > :is(select, input:not([type=checkbox], [type=radio], [type=range], [type=number])) { width: 100%; } }
 
 /* Payments page and Burn Rate (26 Dec) */
 .pays > .tabs { margin-bottom: 20px; flex-wrap: wrap; } .pays > .tabs button { min-height: 40px; font-size: 14px; }
@@ -868,6 +869,7 @@ html[data-compact="1"] .grid { gap: 12px; }
 @media (max-width: 640px), (pointer: coarse) {
   .btn, .btn.sm, .tabs button, .pays > .tabs button, .lookpick, button.chip, label.chip, a.chip, .iconbtn, .iconbtn.sm { min-height: 44px; } .iconbtn, .iconbtn.sm { min-width: 44px; }
   input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=hidden]), select { min-height: 44px !important; }
+  select:not([multiple]) { -webkit-appearance: none; appearance: none; padding-right: 26px !important; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%) !important; background-size: 5px 5px !important; background-position: right 14px center, right 9px center !important; background-repeat: no-repeat !important; }      /* Safari on an iPhone drew it 26px high in its own way */
   .content summary:not(.kpihelp > summary), .exporttray__h { min-height: 44px; align-content: center; } .kpihelp > summary { position: relative; } .kpihelp > summary::after { content: ''; position: absolute; inset: -12px; }
   .content input:is([type=checkbox], [type=radio]) { width: 20px; height: 20px; position: relative; } .content input:is([type=checkbox], [type=radio]):not(label > input)::after { content: ''; position: absolute; inset: -12px; }      /* a lone box; inside its words the whole line is the place to press */
   .content label:has(> input:is([type=checkbox], [type=radio])) { min-height: 44px; align-content: center; }
@@ -882,6 +884,9 @@ html[data-compact="1"] .grid { gap: 12px; }
 }
 @media (max-width: 640px) {
   .navrow { flex-wrap: wrap; } .navrow .grow { flex: 1 1 calc(100% - 90px); } .navrow .grow input { max-width: none; } .navrow .grow + .iconbtn { margin-left: auto; }
+  .content :is(p, .card) > label:has(> select) { width: 100%; }
+  .content .row > input:is(.grow, [style*="flex: 1"]) { flex-basis: min(180px, 100%) !important; }      /* a reason was 9px wide beside a long button */
+  .content .cmd-row { flex-wrap: wrap; } .content .cmd-row > * { min-width: 0; overflow-wrap: anywhere; }      /* Chat moods and effects */
   .content .row > label:has(> select) { flex: 1 1 max-content; max-width: 100%; }      /* two filters beside each other only where both show their words */
   .easytop__card small { display: block; } .sures small { white-space: normal; }      /* there is room below: a line is not cut */
 }

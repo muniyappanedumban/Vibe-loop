@@ -9,13 +9,16 @@ const TICKETS = { Open: 'Tickets nobody has taken up yet.', Reviewing: 'Tickets 
 export const NUMBER_HELP: Record<string, Record<string, string>> = {
   dashboard: {
     'Money from ads': 'What advertisers paid into their ad balance in this time. Test payments are left out.',
+    'What LoopVib earned': 'Its own sales in full and its fees on what others sold, paid in this time. Money from ads stands apart. Test payments are left out.',
+    'Products in the Shop': 'Products people can see and order now. The ones that wait for a check are not counted.',
+    'Ad campaigns running': 'Campaigns that are approved, have started and have not ended.',
     'Reactions': 'Every reaction that is stored now. Staff who may see money read sales and fees since the start under it.',
     'Emergency stops on': 'How many emergency stops are switched on now. Each one closes a part of the app for everybody.',
   },
   moderation: {
-    'Open': 'Reports nobody has decided yet, counted in the list on this page.',
-    'Escalated to T&S lead': 'Reports passed on to the trust and safety lead that are not decided yet, counted in this list.',
-    'Resolved': 'Reports in this list that are decided: the post stayed up or was removed.',
+    'Open': 'Reports nobody has decided yet. All of them, also those further down the list.',
+    'Escalated to T&S lead': 'Reports passed on to the trust and safety lead that are not decided yet.',
+    'Resolved': 'Reports that are decided: the post stayed up or was removed.',
   },
   revenue: {
     'Gross sales': 'Everything people paid on real orders since the start, before fees and refunds. Test and demo orders are left out.',
@@ -52,7 +55,7 @@ export const NUMBER_HELP: Record<string, Record<string, string>> = {
     'Towns': 'Every Town there is, suspended ones too.',
   },
   cashflow: {
-    'Platform income': "LoopVib's own income from orders the payment company confirmed: fees, plans, and ads that were shown.",
+    'Platform income': "LoopVib's own income from orders the payment company confirmed: fees, plans, what it sells itself (RAJI, services, joining fees), and ads that were shown.",
     'Paid orders': 'Orders the payment company confirmed. Under it: orders that were started and have no answer yet.',
     'Active Backstage Passes': 'Plans and passes that run now. Under it: what was paid for them since the start.',
     'Boost impressions': 'How often boosted posts were shown since the start.',
@@ -70,7 +73,7 @@ export const NUMBER_HELP: Record<string, Record<string, string>> = {
     'Fees': "LoopVib's share of these orders.",
     'Given back': 'Finished refunds of these orders.',
     'After refunds': 'Paid in total less what was given back.',
-    'Refunds waiting': 'Refunds somebody asked for that no staff member has decided yet.',
+    'Refunds waiting': 'Refunds that were approved and are not paid back yet.',
     'Issues': 'Everything the check found, serious or not. The list is below.',
     'Serious issues': 'Issues where money or records do not fit together. Somebody has to look at each.',
     'Rows in the file': "Rows read from the payment company's file.",
@@ -117,7 +120,7 @@ export const NUMBER_HELP: Record<string, Record<string, string>> = {
     '1:1 chats where both have a key': 'Chats between two people in which both have at least one key.',
     'Encrypted messages': 'Messages that are stored encrypted. Staff cannot read them.',
   },
-  speakup: { 'Urgent & open': 'Urgent tickets that are not finished. Look at these first.', ...TICKETS },
+  speakup: { 'Urgent & open': 'Urgent tickets that are not finished. Look at these first.', 'Other open': 'Tickets that are open in another way: given to somebody, waiting for the person, looked at inside, passed on, or opened again.', ...TICKETS },
   adsdesk: {
     'Ad spend': 'What these campaigns have used of their ad money so far.',
     'Impressions': 'How often the ads of these campaigns were shown.',

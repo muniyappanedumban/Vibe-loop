@@ -31,6 +31,7 @@ def test_where_a_memory_came_from(client, riya, on):
     d = mem(); assert [x["by"] for x in d["items"]] == ["chat", "form", "talk"] and "guesses" not in d and "from" not in d
     assert client.post("/rji/memory", headers=riya, json={"text": "x", "by": "guess"}).status_code == 422      # nobody can write that RAJI guessed it
     i = d["items"][0]["id"]; r = client.patch(f"/rji/memory/{i}", headers=riya, json={"text": "My shop opens at 7 am"}).json()["items"][0]; assert r["editedAt"] >= r["at"] and r["by"] == "chat"
+    k = client.patch(f"/rji/memory/{i}", headers=riya, json={"text": "My shop opens at 7 am"}).json()["items"][0]; assert k["used"] == 1 and k["usedAt"] >= k["at"] and k["editedAt"] == r["editedAt"]      # the same words again: "keep it", not a correction
 
 def test_a_guess_is_only_a_guess(client, riya, on):
     uid = _id(client, riya); _posts(uid, ["Fresh coffee", "Open now", "New beans today"]); on("rji"); mem = lambda: client.get("/rji/memory", headers=riya).json(); tell = lambda k, y: client.post("/rji/memory/guess", headers=riya, json={"key": k, "right": y})

@@ -21,8 +21,8 @@ NS = "rji"
 STAFF = perm("config")
 ROUTES = ("RjiAi", "RjiSettings", "RjiPlans", "RjiInbox", "RjiRules", "RjiTasks", "RjiIntegrations", "RjiShield", "RjiSupport", "RjiStudio", "RjiAds", "RjiWrite",
           "RjiCreate", "RjiOutreach", "RjiPhone", "RjiVision", "RjiTeam", "WinBack", "ShopVisits", "RjiSites",
-          "TownAsk", "NearNow", "CartHere", "AreaCuts", "BloodHelp", "ElderCare", "StoryBook", "SkillPairs", "CrossPost", "CrossInbox", "ShopWords", "PostTimes", "VoiceMode",
-          "KolamMaker", "BeatMaker", "GameMaker", "StreetIssues", "TownWall")
+          "Handy", "TownAsk", "NearNow", "CartHere", "AreaCuts", "BloodHelp", "ElderCare", "StoryBook", "SkillPairs", "CrossPost", "CrossInbox", "ShopWords", "PostTimes", "VoiceMode",
+          "KolamMaker", "BeatMaker", "GameMaker", "StreetIssues", "TownWall", "StarMap", "CalmSounds", "MathSteps", "SwaraTutor", "StudyDecks", "MakeSpace", "PhotoColours", "SoundAlert", "MistMap")
 # needs: a features.<key> that must be on for the lesson to show ("" = only the master)
 LESSONS = [
     {"id": "chat",     "title": "Ask RAJI anything",          "body": "Type or speak a question. RAJI answers from LoopVib's help pages and your own notes, and says so when it does not know.", "route": "RjiAi", "needs": "rjiChat"},
@@ -37,6 +37,7 @@ LESSONS = [
     {"id": "phone",    "title": "Alarms, calls and apps by voice", "body": "“Set alarm 6 am tomorrow”, “call Amma”, “open Maps”. Each action opens on your screen for your tap; nothing runs by itself.", "route": "RjiPhone", "needs": "rjiPhone"},
     {"id": "sites",    "title": "Help with websites", "body": "RAJI reads a page, or fills the boxes of a form on a listed website after your yes. You sign in, send and pay yourself, and Stop now is always there.", "route": "RjiSites", "needs": "rjiSites"},
     {"id": "voicemode", "title": "Use LoopVib by voice", "body": "RAJI reads what is new and does what you say. It repeats the action and waits for your yes before anything is sent.", "route": "VoiceMode", "needs": "voiceMode"},
+    {"id": "handy", "title": "Small answers for everyday questions", "body": "Which pack is cheaper, where the shade is on the bus, what a loan really costs. The answer is worked out on your phone and changes while you type.", "route": "Handy", "needs": "handy"},
     {"id": "town", "title": "Ask your town", "body": "Ask one question and people nearby who chose to answer get it. Your exact place is never shown.", "route": "TownAsk", "needs": "askTown"},
     {"id": "near", "title": "What is open near you now", "body": "Shops, food and helpers near you that are open at this moment.", "route": "NearNow", "needs": "nearNow"},
     {"id": "cuts", "title": "Power and water cuts", "body": "See cuts that people near you reported, and report one yourself.", "route": "AreaCuts", "needs": "areaCuts"},
@@ -52,6 +53,15 @@ LESSONS = [
     {"id": "game", "title": "Your own small game", "body": "Choose catch, jump, tap fast or a quiz race, pick the figures and the place, and give it a name. Friends play it in the chat. Points are only for fun.", "route": "GameMaker", "needs": "gameMaker"},
     {"id": "street", "title": "A light is out in your street", "body": "Say what is wrong and where. People of your town say if they see it too, and when it is repaired. A ready message for the office is written for you; you send it.", "route": "StreetIssues", "needs": "streetIssues"},
     {"id": "wall", "title": "Draw with your whole town", "body": "Everybody puts a few coloured tiles on one wall each day. When its time is over, the picture stays in the gallery.", "route": "TownWall", "needs": "townWall"},
+    {"id": "sky", "title": "The names of the stars", "body": "Hold your phone up in the dark. It shows which stars and planets are there, with their Indian names, and it works without internet.", "route": "StarMap", "needs": "starMap"},
+    {"id": "calm", "title": "Sounds to sleep by", "body": "Mix rain, sea, night or tanpura. Choose a time, and the sound fades out by itself.", "route": "CalmSounds", "needs": "calmSounds"},
+    {"id": "maths", "title": "A sum in steps", "body": "Type a sum or take a photo of it. You see each step and why it is right, and you can try it first.", "route": "MathSteps", "needs": "mathSteps"},
+    {"id": "swara", "title": "Sing Sa Re Ga Ma", "body": "Sing with the lesson and see if each note is right. Your voice stays on your phone.", "route": "SwaraTutor", "needs": "swaraTutor"},
+    {"id": "decks", "title": "Study cards with friends", "body": "Give a set of your study cards to a friend, or to everybody after a check. What you take is added to your own cards.", "route": "StudyDecks", "needs": "deckShare"},
+    {"id": "space", "title": "Make space on your phone", "body": "See photos you have twice, blurred ones and big videos. You choose what goes; nothing is deleted by itself.", "route": "MakeSpace", "needs": "spaceSaver"},
+    {"id": "colours", "title": "Your colours from a photo", "body": "Choose a photo you like, and the app takes its colours. The words always stay easy to read.", "route": "PhotoColours", "needs": "photoColours"},
+    {"id": "alerts", "title": "See a sound", "body": "If you do not hear well: leave this page open and the phone shows a door bell, an alarm or a crying baby. Do not rely on it for safety.", "route": "SoundAlert", "needs": "soundAlert"},
+    {"id": "mist", "title": "The map of your walks", "body": "The city map clears where you have walked. The path stays on your phone.", "route": "MistMap", "needs": "exploreFog"},
     {"id": "stop",     "title": "Pause or stop everything",     "body": "One button pauses all automations; another stops all RAJI activity. Both are at the top of RAJI settings.", "route": "RjiSettings", "needs": ""},
     {"id": "plans",    "title": "Plans and what each adds", "body": "See what your plan includes and what the others add. You are never charged without your OK, and nothing renews by itself.", "route": "RjiPlans", "needs": ""},
 ]

@@ -20,6 +20,7 @@ import { askFrom, askLine, canMake, canPay, leftLine, newIdem, type MakerState, 
 import { cleanLine } from '../lib/cleanSave';
 import { rupeeText } from '../lib/applyFee';
 import { useMakerSave } from '../lib/makerSave';
+import { usePhotoPair } from '../engines/photoPair';
 import { useVoiceRecorder, VoicePlayer } from '../chat/VoiceNote';
 import { AD_DESIGNS, AD_SIZES, EFFECTS, LOOKS, PHOTOS_MOST, PHOTO_LOOKS, SECONDS, SIZES, adParts, allOps, asLine, asText, factsOf, liftOf, markOp, type AdMark, marksOf, newDraftId, pixels, problem, type AdDesign, type AdRead, type AdSize, type AdWords, type Stroke } from '../lib/adPicture';
 
@@ -35,6 +36,7 @@ export function AdPictures({ navigation, route }: any) {
   const easy = useAdOptions()?.on.easy === true, adOpen = useConfig(c => sectionOn('BusinessCampaignNew', c.cfg.features as any)) && easy;      // only the easy ad takes a ready picture
   const [text, setText] = useState(String(route?.params?.text ?? '').slice(0, 300)), [f, setF] = useState(EMPTY), [read, setRead] = useState(false), [busy, setBusy] = useState('');
   const [pics, setPics] = useState<Pic[]>([]), [at, setAt] = useState(0), [touch, setTouch] = useState(false); const [design, setDesign] = useState<AdDesign>('shelf'), [colour, setColour] = useState('sky'), [size, setSize] = useState<AdSize>('post'), [all, setAll] = useState(false);
+  const photoPair = usePhotoPair('ads');
   const [effect, setEffect] = useState('drop'), [sec, setSec] = useState(6), [sounds, setSounds] = useState<{ id: string; title: string; source: string }[]>([]), [sound, setSound] = useState<string | null>(null), [voice, setVoice] = useState<{ uri: string; url: string; sec: number } | null>(null);
   const [drafts, setDrafts] = useState<Draft[]>([]), [q, setQ] = useState(''), [found, setFound] = useState<Found | null>(null); const draft = useRef(newDraftId()); const live = useRef(true); useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
   const load = () => { setErr(null); call<MakerState>('GET', '/maker').then(setM, e => setErr(e?.message ?? 'Could not load')); call<{ items: Draft[] }>('GET', '/ads/pictures/drafts').then(r => setDrafts(r.items), () => {}); };
@@ -96,7 +98,7 @@ export function AdPictures({ navigation, route }: any) {
       <View accessibilityLabel={`${$t(K + 'preview', 'Your ad')}: ${asText(words)}`} style={{ alignSelf: 'center', marginTop: S.md, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: C.line, opacity: busy === 'photo' ? 0.5 : 1 }}><DesignSheet ref={main} photo2Uri={markUri} ops={ops} w={SIZES[size].w} h={SIZES[size].h} shown={shown} photoUri={uriOf(pic)} /></View>
       <View style={wrap}>{AD_SIZES.map(s => <Chip key={s} label={`${$t(`${K}size_${s}`, SIZES[s].name)} ${SIZES[s].use}`} active={size === s} onPress={() => setSize(s)} />)}</View>
       <View style={wrap}>{AD_DESIGNS.map(d => <Chip key={d.key} label={$t(`${K}design_${d.key}`, d.name)} active={design === d.key} onPress={() => setDesign(d.key)} />)}</View>
-      <View style={wrap}>{LOOKS.map(l => <Chip key={l.key} label={$t(`${K}colour_${l.key}`, l.name)} active={colour === l.key} onPress={() => setColour(l.key)} />)}</View>
+      <View style={wrap}>{LOOKS.map(l => <Chip key={l.key} label={$t(`${K}colour_${l.key}`, l.name)} active={colour === l.key} onPress={() => setColour(l.key)} />)}{photoPair || colour.startsWith('photo:') ? <Chip icon="image" label={$t('app.engines.Colours.mine', 'From my photo')} active={colour.startsWith('photo:')} onPress={() => { if (photoPair) setColour(photoPair); }} /> : null}</View>
 
       <Card style={{ marginTop: S.md }}><Text style={T.h3}>{$t(K + 'photos', 'Photos')}</Text>
         {pics.length ? <View style={wrap}>{pics.map((p, i) => <Pressable key={p.url} onPress={() => { setAt(i); setTouch(false); }} accessibilityRole="button" accessibilityState={{ selected: p === pic }} accessibilityLabel={$t(K + 'photo_n', 'Photo {n}').replace('{n}', String(i + 1))} style={{ borderRadius: 10, borderWidth: 2, borderColor: p === pic ? C.violet : C.line, overflow: 'hidden' }}><Image source={{ uri: uriOf(p) }} style={{ width: 60, height: 60 }} resizeMode="contain" /></Pressable>)}</View> : <Text style={T.small}>{$t(K + 'no_photo', 'No photo? Words are enough.')}</Text>}

@@ -74,7 +74,7 @@ def repost(pid: str, b: RepostIn, u: M.User = Depends(write_limit("post")), db: 
     from .v2common import publishing_open; publishing_open(db)
     _on(db, u)
     from .routes_feed import viewable_post
-    o = viewable_post(db, pid[:40], u)
+    o = through = viewable_post(db, pid[:40], u)
     root = (o.canvas or {}).get("repostOf") if isinstance(o.canvas, dict) else None
     if root: o = viewable_post(db, str(root), u)
     if o.author_id == u.id: raise HTTPException(400, "That's your own Drop")
@@ -83,7 +83,7 @@ def repost(pid: str, b: RepostIn, u: M.User = Depends(write_limit("post")), db: 
     from .serial import post_json
     pin = PostIn(kind="thought", text=b.text.strip(), interest=o.interest or "Life", audience="public"); pin._content = True
     out = create_post(pin, u, db)
-    p = db.get(M.Post, out["id"]); p.canvas = {**(p.canvas or {}), "repostOf": o.id}
+    p = db.get(M.Post, out["id"]); p.canvas = {**(p.canvas or {}), "repostOf": o.id, **__import__("app.handy_live", fromlist=["via"]).via(db, u, through, o)}
     db.commit(); return post_json(db, p, u)
 
 

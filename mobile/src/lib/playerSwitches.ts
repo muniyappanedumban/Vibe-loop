@@ -5,12 +5,13 @@
 import { useEffect, useState } from 'react';
 import { useConfig } from './config';
 import { lowBatteryNow, onBatteryChange } from './lowBattery';
+import { onSignal, videosWait } from './lowSignal';
 import { switchesFrom, type PlayerSwitches } from './playerSwitchesModel';
 
 export type { PlayerSwitches };
 
 export function usePlayerSwitches(): PlayerSwitches {
   const f = useConfig(s => s.cfg.features as any) as Record<string, unknown> | undefined;      // the stored object: no new object per render
-  const low = useConfig(s => lowBatteryNow(s.cfg)); const [, tick] = useState(0); useEffect(() => onBatteryChange(() => tick(n => n + 1)), []);
-  const sw = switchesFrom(f); return low ? { ...sw, autoplay: false } : sw;      // low-battery mode: videos wait for a tap
+  const low = useConfig(s => lowBatteryNow(s.cfg)); const weak = useConfig(s => videosWait(s.cfg)); const [, tick] = useState(0); useEffect(() => onBatteryChange(() => tick(n => n + 1)), []); useEffect(() => onSignal(() => tick(n => n + 1)), []);
+  const sw = switchesFrom(f); return low || weak ? { ...sw, autoplay: false } : sw;      // low-battery mode and a weak signal: videos wait for a tap
 }

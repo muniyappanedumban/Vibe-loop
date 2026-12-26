@@ -4,6 +4,7 @@
 // server — search/preview go through /places/*. Without a key the server falls back to places already used on LoopVib
 // and previews 404, so MapPreview shows a plain location card instead of a map.
 import { useNavigation } from '@react-navigation/native';
+import { linkInk } from '../lib/linkInk';
 import { useVibeMapEverywhere } from './OnMap';
 import { t as $t } from '../lib/config';
 import { askPlace } from '../lib/placePerm';
@@ -112,7 +113,7 @@ export function LocationPicker({ visible, onClose, onPick, current }: { visible:
               </Pressable>))}
             {typed.length >= 2 && !hits.some(h => h.name.toLowerCase() === typed.toLowerCase()) ? (
               <Pressable onPress={() => setSel({ place: typed.slice(0, 80), lat: unnamed && area ? area.lat : null, lng: unnamed && area ? area.lng : null, approximate: true })} accessibilityRole="button" style={{ padding: S.md }}>
-                <Text style={[T.body, { color: C.violet }]}>{$t("app.components.LocationPicker.use", "Use “")}{typed.slice(0, 80)}” as the place name</Text>
+                <Text style={[T.body, { color: linkInk() }]}>{$t("app.components.LocationPicker.use", "Use “")}{typed.slice(0, 80)}” as the place name</Text>
               </Pressable>) : null}
             {sel ? <View style={{ gap: S.sm, marginTop: S.sm }}>
               <MapPreview lat={sel.lat} lng={sel.lng} name={sel.place} />

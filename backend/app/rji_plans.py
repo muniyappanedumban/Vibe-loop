@@ -60,10 +60,16 @@ def plans(db: Session) -> dict:
     return out
 
 def current(db: Session, uid: str) -> RjiSub | None:
-    now = M.now_ms()
+    from .kv_once import once
+    return once(db, ("rjisub", uid), lambda: _current(db, [uid]).get(uid))
+
+def _current(db: Session, ids: list[str]) -> dict[str, RjiSub]:
+    from .db import among
+    now = M.now_ms(); out: dict[str, RjiSub] = {}
     # "cancelled" still counts until its end date: the person paid for the period and was told they keep it (audit 12 Dec). "ended" (money went back, staff) does not.
-    rows = db.scalars(select(RjiSub).where(RjiSub.user_id == uid, RjiSub.status.in_(("active", "cancelled")), RjiSub.ends_at > now).order_by(RjiSub.ends_at.desc())).all()
-    return max(rows, key=lambda s: RANK[s.tier]) if rows else None
+    for s in db.scalars(select(RjiSub).where(among(RjiSub.user_id, ids), RjiSub.status.in_(("active", "cancelled")), RjiSub.ends_at > now).order_by(RjiSub.ends_at.desc())):
+        if s.user_id not in out or RANK[s.tier] > RANK[out[s.user_id].tier]: out[s.user_id] = s      # the highest, and of two the same the one that ends last
+    return out
 
 def bundled(db: Session, u: M.User) -> str | None:
     """A tier the person's LoopVib plan carries ("rji:plus" in its features), while that plan is entitled."""
@@ -89,6 +95,20 @@ def tier_of(db: Session, u: M.User) -> str:
     from .rji_team import seat_tier                          # R192 row 11: a seat in a Business team, while that plan carries it
     if (t := seat_tier(db, u)) and RANK[t] > RANK[best]: best = t
     return best
+
+def tiers_of(db: Session, ids) -> dict[str, str]:
+    """tier_of() for many people, 400 at a time: what each of them needs is asked for together first (one by one, 1,200 people asked 6,000 questions: vibeloop2, 26 Dec)."""
+    from .db import among
+    from .kv_once import ahead, tell
+    out, ids = {}, list(ids)
+    for i in range(0, len(ids), 400):
+        part = ids[i:i + 400]; people = list(db.scalars(select(M.User).where(among(M.User.id, part))))
+        ahead(db, NS, [k + p for k in ("admin:", "seat:") for p in part]); tell(db, "rjisub", part, _current(db, part))
+        S = M.Subscription; plans_ = {}
+        for s in db.scalars(select(S).where(among(S.user_id, part), S.status.in_(("active", "past_due"))).order_by(S.at.desc())): plans_.setdefault(s.user_id, s)
+        tell(db, "sub", part, plans_)
+        out |= {u.id: tier_of(db, u) for u in people}
+    return out
 
 def sub_json(db: Session, u: M.User) -> dict:
     s = current(db, u.id); b = bundled(db, u)

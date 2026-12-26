@@ -219,6 +219,27 @@ jobs:
       - name: Every page at 320, 360, 768 and 1280 px (nothing cut off, no button without an effect)
         run: node tests/e2e/sizes.mjs http://localhost:5289
 
+  landing-browsers:
+    name: Website in ${{ matrix.browser == 'webkit' && 'Safari' || 'Firefox' }}
+    needs: changes
+    if: ${{ needs.changes.outputs.landing == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy: { fail-fast: false, matrix: { browser: [firefox, webkit] } }   # webkit: Safari's engine, and every browser on an iPhone. Chrome's (Edge, Android) is the job above
+    defaults: { run: { working-directory: landing } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm, cache-dependency-path: landing/package-lock.json }
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: The same journeys and the same page sizes as in Chrome
+        env: { BROWSER: "${{ matrix.browser }}" }
+        run: |
+          npm run preview &
+          npx --yes wait-on -t 60000 http://localhost:5289 && npm run e2e -- http://localhost:5289 && node tests/e2e/sizes.mjs http://localhost:5289
+
   secrets:
     name: Secret scan
     runs-on: ubuntu-latest

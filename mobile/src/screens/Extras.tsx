@@ -31,7 +31,7 @@ import { sectionOn } from '../lib/sectionSwitches';
 import { CollapsibleSection, SectionsToolbar } from '../components/Collapsible';
 import { Fx, useMotion } from '../lib/motion';
 import { useConfig, useLimit, useStrings } from '../lib/config';
-import { openLink } from '../lib/guard';
+import { goTo, openLink } from '../lib/guard';
 import { switchModule } from '../components/ModuleSwitch';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MadeBy } from '../components/MadeBy';
@@ -48,7 +48,7 @@ import { useNavigation } from '@react-navigation/native';
 import { QuickTapEditor } from '../components/QuickTaps';
 import { TypingThemePick } from '../components/TypingThemePick';
 import { fontChoices, type FontId } from '../theme/fonts';
-import { LowBatteryCard } from '../components/LowBattery'; import { HomeWidgetCard } from '../components/HomeWidget';
+import { LowBatteryCard } from '../components/LowBattery'; import { LightSignalCard } from '../components/LightSignal'; import { PictureWordsCard } from '../engines/PictureWords'; import { HomeWidgetCard } from '../components/HomeWidget';
 import { isDark, fontPref, setFont, a11yPrefs, setA11y, appearanceMode, setAppearance, AppearanceMode, appearanceModes, previewPalette, keyboardChoice, setKeyboardLook, resetAppearance } from '../theme/appearance';
 import { HomeWallpaperPicker } from '../chat/Wallpaper';
 import { ComfortToggles } from '../components/ComfortToggles';
@@ -72,6 +72,7 @@ import { useHiddenMoji, offered } from '../lib/mojiOffer';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AssessmentsRow } from './Assessments';
 import { TrustScoreCard } from '../components/OwnScores';
+import { DuskRow } from '../handy/live/Look';
 import { countWord } from '../lib/glowGaps';
 import { dateTime } from '../lib/locale';
 
@@ -140,7 +141,7 @@ export function Growth() {
       <CollapsibleSection screen="Growth" id="engagement-rate" index={1} title={$t("app.screens.Extras.engagement_rate", "Engagement rate")}>
         <Card><Text style={T.h1}>{rate === null ? '—' : `${(rate * 100).toFixed(1)}%`}</Text><Bar pct={Math.min(100, (rate ?? 0) * 400)} /><Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Extras.engagement_how", "(reactions + comments + shares + saves) ÷ views")}</Text></Card>
       </CollapsibleSection>
-      <CollapsibleSection screen="Growth" id="top-drops" index={2} title={$t("app.screens.Extras.top_drops", "Top drops")}>{d.topPosts.slice(0, 3).map((p, i) => <Row key={p.id} icon="trophy" tint={C.tangerine} title={`${i + 1}. ${p.text}`} sub={`${countWord(p.shares, $t("app.glowGaps.share", "share"), $t("app.glowGaps.shares", "shares"))} · ${p.views === 1 ? `1 ${$t("app.glowGaps.view", "view")}` : `${compact(p.views)} ${$t("app.glowGaps.views", "views")}`}`} />)}</CollapsibleSection>
+      <CollapsibleSection screen="Growth" id="top-drops" index={2} title={$t("app.screens.Extras.top_drops", "Top drops")}>{d.topPosts.slice(0, 3).map((p, i) => <Row key={p.id} onPress={live ? () => goTo('PostDetail', { id: p.id }) : undefined} icon="trophy" tint={C.tangerine} title={`${i + 1}. ${p.text}`} sub={`${countWord(p.shares, $t("app.glowGaps.share", "share"), $t("app.glowGaps.shares", "shares"))} · ${p.views === 1 ? `1 ${$t("app.glowGaps.view", "view")}` : `${compact(p.views)} ${$t("app.glowGaps.views", "views")}`}`} />)}</CollapsibleSection>
       {placesOn ? <CollapsibleSection screen="Growth" id="audience-map" index={3} title={$t("app.screens.Extras.audience_map", "Audience map")}>
         {places.d ? <Card><Text style={T.small}>{$t("app.screens.Extras.audience_map_how", "Where the people who saw your Drops in the last 28 days live. Shown once 50 people have seen them, for states with 5 or more.")}</Text>
           {places.d.states.map(x => <View key={x.state} style={{ marginTop: 10 }}><Text style={{ fontWeight: '700', color: C.ink }}>{stateName(x.state) ?? x.state} · {x.people}+</Text><Bar pct={x.people / places.d!.states[0].people * 100} /></View>)}
@@ -301,6 +302,7 @@ function AppearanceCard() {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Fx on={moTheme} kind="spin" trigger={m}><Icon name="palette" size={20} /></Fx><Fx on={moLook} kind="rise" trigger={shown}><Text style={T.h3}>{$t("app.screens.Extras.appearance", "Appearance")}</Text></Fx></View>
       <Text style={[T.small, { marginTop: 2, marginBottom: 10 }]}>{$t("app.screens.Extras.look_now", "It changes straight away.")}</Text>
       <Choices options={opts()} value={opts().some(o => o.key === fix(m)) ? fix(m) : isDark('social') ? 'dark' : 'light'} onChange={(v: string) => { setM(v as AppearanceMode); setAppearance(v as AppearanceMode); }} />
+      <DuskRow />
       {splitOn ? <View style={{ marginTop: 12 }}>
         <Text style={[T.small, { marginBottom: 6 }]}>{$t("app.screens.Extras.glow_and_hush_separately", "Glow and Hush separately")}</Text>
         <Text style={[T.small, { marginBottom: 4 }]}>{$t("app.screens.Extras.motion_glow", "Glow")}</Text><Choices options={opts('social')} value={fix(shown.social)} onChange={(v: string) => pick('social', v)} />
@@ -406,7 +408,7 @@ function SettingsHubFull({ navigation }: any) {
       <CollapsibleSection screen="SettingsHub" id="other-settings" index={6} title={$t("app.screens.Extras.other_settings", "Other settings pages")}><OtherSettings navigation={navigation} /></CollapsibleSection>
       <CollapsibleSection screen="SettingsHub" id="look" index={1} title={$t("app.screens.Extras.look_accessibility", "Look & accessibility")}>
       <AppearanceCard />
-      <LowBatteryCard />
+      <LowBatteryCard /><LightSignalCard /><PictureWordsCard />
       <HomeWidgetCard />
       <MotionCard />
       <SettingsSearchCard />
@@ -450,6 +452,10 @@ function SettingsHubFull({ navigation }: any) {
         {keep('Timers') ? <Row icon="clock" tint={C.pink} title="Timers" sub="Focus and study sessions, weekly summary" onPress={() => navigation.navigate('Timers')} /> : null}
         {keep('Notes') ? <Row icon="text" tint={C.tangerine} title="Notes" sub="Quick notes, saved links, private notes" onPress={() => navigation.navigate('Notes')} /> : null}
         {(feats as any)?.flashcards === true ? <Row icon="book" tint={C.violet} title={$t("app.screens.StudyCards.title", "Study cards")} sub={$t("app.screens.StudyCards.sub", "Only you see them")} onPress={() => navigation.navigate('StudyCards')} /> : null}
+        {(feats as any)?.deckShare === true && (feats as any)?.flashcards === true ? <Row icon="book" tint={C.pink} title={$t("app.screens.Extras.shared_cards", "Shared study cards")} sub={$t("app.screens.Extras.shared_cards_sub", "Learn with cards that others made")} onPress={() => navigation.navigate('StudyDecks')} /> : null}
+        {(feats as any)?.mathSteps === true ? <Row icon="graph" tint={C.violet} title={$t("app.screens.Extras.maths_steps", "Maths in steps")} sub={$t("app.screens.Extras.maths_steps_sub", "A sum, and why each step is right")} onPress={() => navigation.navigate('MathSteps')} /> : null}
+        {(feats as any)?.swaraTutor === true ? <Row icon="mic" tint={C.pink} title={$t("app.screens.Extras.swara_tutor", "Swara tutor")} sub={$t("app.screens.Extras.swara_tutor_sub", "Sing, and see if each note is right")} onPress={() => navigation.navigate('SwaraTutor')} /> : null}
+        {(feats as any)?.calmSounds === true ? <Row icon="music" tint={C.violet} title={$t("app.screens.Extras.calm_sounds", "Calm sounds")} sub={$t("app.screens.Extras.calm_sounds_sub", "Rain, sea or tanpura, to read or to sleep")} onPress={() => navigation.navigate('CalmSounds')} /> : null}
         {keep('PrivateChatSettings') ? <Row icon="lock" tint={C.pink} title={$t("app.screens.Extras.private_chats", "Private chats")} sub={$t("app.screens.Extras.pin_for_locked_chats_hide_them_no_previe", "PIN for locked chats, hide them, no previews")} onPress={() => navigation.navigate('PrivateChatSettings')} /> : null}
         {keep('CreatorInsights') ? <Row icon="chart" tint={C.pink} title={$t("app.screens.Extras.creator_insights", "Creator insights")} sub={$t("app.screens.Extras.views_engagement_followers_earnings", "Views, engagement, followers, earnings")} onPress={() => navigation.navigate('CreatorInsights')} /> : null}
         {keep('BlinkArchive') ? <Row icon="archive" tint={C.tangerine} title={$t("app.screens.Extras.blink_archive_highlights", "Blinkvault & glints")} sub={$t("app.screens.Extras.expired_blinks_profile_highlights_sticke", "Expired Blinks, profile glints, stickers")} onPress={() => navigation.navigate('BlinkArchive')} /> : null}

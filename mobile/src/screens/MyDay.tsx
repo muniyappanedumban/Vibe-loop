@@ -9,6 +9,7 @@ import { Btn, Card, Header, LoadState, Row, Screen, Segmented, useToast } from '
 import { BirthDateCard } from '../components/BirthDateCard';
 import { MyDayPart, NotRead, type MyDayInfo } from '../components/MyDayPart';
 import type { IconName } from '../components/Icon';
+import { dayWords, LiveSkyCard } from '../engines/Sky';
 import { t as $t, useSwitch } from '../lib/config';
 import { useSession } from '../lib/api';
 import { reachableRoutes } from '../lib/meGate';
@@ -16,6 +17,7 @@ import { useGet } from '../lib/useGet';
 import { dayOf, daysUpTo, deleteMyDay, onMyDay, readMyDay, useMyDay, type MyDayEntry } from '../lib/myDayStore';
 import { km, minutesOf, stepMetres, totals } from '../lib/myDayMove';
 import { num } from '../lib/locale';
+import { HandyRow } from '../handy/Row';
 
 const K = 'app.screens.MyDay.'; const gap = { marginBottom: S.md } as const;
 /** Part id, its screen, picture and words; in the order of the page. A part whose screen isn't in this app version has no row. */
@@ -61,6 +63,7 @@ export function MyDay({ navigation }: any) {
   const nums = [may('move') && [n(t.steps), $t(K + 'steps', 'steps')], (may('move') || may('workouts') || may('yoga') || may('activities')) && [n(t.minutes), $t(K + 'minutes', 'minutes moved')], may('food') && [n(t.water), $t(K + 'glasses', 'glasses of water')]].filter(Boolean) as [string, string][];
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t(K + 'title', 'My Day')} sub={$t(K + 'sub', 'Your health notes stay on this phone')} />
+    <LiveSkyCard where="myday" title={dayWords()} />
     {!on ? <LoadState empty={$t(K + 'off', 'This isn’t available right now.')} /> : g.err && !g.d ? <LoadState err={g.err} onRetry={g.load} /> : !g.d ? <LoadState loading /> : !parts.length ? <><LoadState empty={$t(K + 'none', 'No part of My Day is open for you yet.')} />{Object.values(g.d.parts).some(p => p.on && p.why === 'age') ? <BirthDateCard show={show} saved={g.load} /> : null}</> : <>
       {nums.length ? <Card style={gap}><Text style={T.h3}>{$t(K + 'today', 'Today')}</Text>{d.failed ? <NotRead /> : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.md, marginTop: S.sm }}>{nums.map(([v, l]) => <Num key={l} v={v} l={l} />)}</View>}</Card> : null}
       <Card style={[gap, { paddingVertical: vsp(4) }]}>{(all ? parts : parts.slice(0, 6)).map(([id, to, icon, title, sub]) => <Row key={id} icon={icon} title={title()} sub={sub()} onPress={() => navigation.navigate(to)} />)}</Card>
@@ -70,6 +73,7 @@ export function MyDay({ navigation }: any) {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}><Btn small kind="danger" title={$t(K + 'delete_yes', 'Delete it')} onPress={() => deleteMyDay().then(() => { setAsk(false); show($t(K + 'deleted', 'Deleted')); }).catch(() => show($t(K + 'not_deleted', 'This phone couldn’t delete it. Try again.'), 'err'))} /><Btn small kind="ghost" title={$t(K + 'keep', 'Keep it')} onPress={() => setAsk(false)} /></View></>
           : <Btn small kind="ghost" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t(K + 'delete', 'Delete my health data')} onPress={() => setAsk(true)} />}</Card>
       <Text style={T.small}>{g.d.notDoctor}</Text></>}
+    <HandyRow sec="day" ids={['what-first', 'gap-filler', 'last-coffee', 'worry-box']} navigation={navigation} />
   </Screen>{toast}</View>;
 }
 

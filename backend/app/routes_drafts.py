@@ -57,12 +57,25 @@ def max_drafts(db: Session, u: M.User) -> int:
     except Exception: return 50
 
 
+class TextChange(BaseModel):
+    """Send only the change (Handy answers, OFF): where it starts, how many signs go, what comes in their place, and how long the text was."""
+    at: int = Field(ge=0); cut: int = Field(ge=0); put: str = Field(max_length=MAX_BODY); was: int = Field(ge=0)
+
+
 class DraftIn(BaseModel):
     kind: Literal["post", "thought", "story", "studio"] = "post"
     body: dict = Field(default_factory=dict)
     baseVersion: int | None = Field(default=None, ge=0)
     force: bool = False
     device: str = Field(default="", max_length=80)
+    textChange: TextChange | None = None
+
+
+def _whole(old: dict, body: dict, c: TextChange) -> dict:
+    """The saved words with this change in them. 422: the words here are not the ones the phone changed, so it sends all of them."""
+    had = old.get("text") if isinstance(old.get("text"), str) else ""
+    if len(had) != c.was or c.at + c.cut > c.was: raise HTTPException(422, "The saved text is another one. Send all of it")
+    return {**body, "text": had[:c.at] + c.put + had[c.at + c.cut:]}
 
 
 def _clean(body: dict) -> tuple[dict, str]:
@@ -109,6 +122,9 @@ def save_draft(did: str, b: DraftIn, u: M.User = Depends(current_user), db: Sess
     d = db.get(Draft, did, with_for_update=True)      # two devices at once: the second sees the first one's version
     if d and d.user_id != u.id: raise HTTPException(404, "Draft not found")
     if d and (d.kind == "studio") != (b.kind == "studio"): raise HTTPException(409, "This ID is already used")
+    if b.textChange is not None and not (d and b.baseVersion is not None and b.baseVersion < d.version):      # changed elsewhere meanwhile: said below, as always
+        if not d or b.kind == "studio" or b.baseVersion != d.version: raise HTTPException(422, "The saved text is another one. Send all of it")
+        body, title = _clean(_whole(d.body or {}, b.body, b.textChange))
     if d and isinstance(named := (d.body or {}).get("draftName"), str) and "draftName" not in body:      # the composer doesn't know the name: it stays
         body, title = _clean({**body, "draftName": named})
     if d:

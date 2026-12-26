@@ -1,6 +1,7 @@
 // Choose people from the phone's contacts: one, several or all, by name or number (features.contactsPicker, OFF; all at once: contactsPickAll, OFF).
 // The contacts are read after a tap and the phone's own question. Names never leave the phone; only the ticked numbers go to the one look-up.
 import { vsp } from '../theme/tokens';
+import { linkInk } from '../lib/linkInk';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Linking, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { C, R, S, T } from '../theme/tokens';
@@ -60,8 +61,8 @@ export function ContactPicker({ first = '', most, busy, onFind, onBack }: { /** 
       {part ? <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'part', 'Your phone shares only the contacts you allowed. You can allow more in phone settings.')}</Text> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48 }}>
         <Text accessibilityLiveRegion="polite" style={T.small}>{(shown.length === 1 ? $t(K + 'count_one', '1 contact') : $t(K + 'count', '{n} contacts')).replace('{n}', String(shown.length))}</Text>
-        {allOn && shown.length ? <Pressable onPress={() => setTicks(t => tickAll(t, shown, !every))} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}><Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{every ? $t(K + 'none', 'Clear all') : q ? $t(K + 'all_shown', 'Select these') : $t(K + 'all', 'Select all')}</Text></Pressable>
-          : people ? <Pressable onPress={() => setTicks({})} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}><Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{$t(K + 'none', 'Clear all')}</Text></Pressable> : null}</View>
+        {allOn && shown.length ? <Pressable onPress={() => setTicks(t => tickAll(t, shown, !every))} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}><Text style={[T.small, { color: linkInk(), fontWeight: '700' }]}>{every ? $t(K + 'none', 'Clear all') : q ? $t(K + 'all_shown', 'Select these') : $t(K + 'all', 'Select all')}</Text></Pressable>
+          : people ? <Pressable onPress={() => setTicks({})} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}><Text style={[T.small, { color: linkInk(), fontWeight: '700' }]}>{$t(K + 'none', 'Clear all')}</Text></Pressable> : null}</View>
       <FlatList style={{ flex: 1 }} data={shown} extraData={ticks} keyExtractor={c => c.id} renderItem={item} keyboardShouldPersistTaps="handled" initialNumToRender={14} windowSize={9}
         ListEmptyComponent={<Text style={[T.small, { textAlign: 'center', marginVertical: S.lg }]}>{q ? $t(K + 'no_match', 'No contact matches that.') : $t(K + 'empty', 'No contacts with a phone number on this phone.')}</Text>} />
     </>}

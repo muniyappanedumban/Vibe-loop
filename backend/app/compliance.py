@@ -34,12 +34,12 @@ def overview(a: M.User = Depends(perm()), db: Session = Depends(get_db)):
     out["privacy"] = {"pending": len(pend), "overdue": sum(1 for r in pend if now - r.at > 30 * DAY), "byKind": {k: sum(1 for r in pend if r.kind == k) for k in {r.kind for r in pend}},
                       "retentionPolicy": ret_policy(db), "retentionLastRun": ((db.get(M.KV, ("privacy", "retention_last")) or M.KV(value={})).value or {}).get("day"),
                       "act": "Admin → Privacy Desk / Retention"}
-    from .routes_speakup import overdue, sla, DONE
-    open_t = db.scalars(select(M.Ticket).where(M.Ticket.status.not_in(DONE)).limit(5000)).all()
-    s = [sla(t, now) for t in open_t]
+    from .routes_speakup import DONE, may_be_late, overdue, sla
+    late = {"ackOverdue": 0, "resolveOverdue": 0, "overdue": 0}
+    for t in db.scalars(select(M.Ticket).where(*may_be_late(now)).execution_options(yield_per=1000)):
+        x = sla(t, now); late["ackOverdue"] += x["ackOverdue"]; late["resolveOverdue"] += x["resolveOverdue"]; late["overdue"] += overdue(t, now)
     gp = db.get(M.Page, "grievance-officer")
-    out["grievance"] = {"open": len(open_t), "ackOverdue": sum(1 for x in s if x["ackOverdue"]), "resolveOverdue": sum(1 for x in s if x["resolveOverdue"]),
-                        "overdue": sum(1 for t in open_t if overdue(t, now)), "officerPublished": bool(gp and gp.published), "act": "Admin → Grievance Desk"}
+    out["grievance"] = {"open": db.scalar(select(func.count()).select_from(M.Ticket).where(M.Ticket.status.not_in(DONE))) or 0, **late, "officerPublished": bool(gp and gp.published), "act": "Admin → Grievance Desk"}
     from .consents import versions, ConsentRecord
     v = versions(db); cons = {}
     for doc, ver in v.items():

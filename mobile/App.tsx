@@ -47,6 +47,8 @@ import { startComfortSync } from './src/lib/comfortSync';
 import { WellbeingNudge } from './src/components/WellbeingNudge';
 import { KindNudge } from './src/components/KindNudge';
 import { LowBatteryHost } from './src/components/LowBattery';
+import { LightSignalHost } from './src/components/LightSignal';
+import { PictureWordsHost, PictureWords } from './src/engines/PictureWords';
 import { BlockedPost } from './src/components/BlockedPost';
 import { useConfig, loadConfig, navItems, limit, feature, t as $t } from './src/lib/config';
 import { pickTab, restoredTab, rememberTab, startRecovery, bootOk, READY_MS } from './src/lib/recovery';
@@ -193,6 +195,8 @@ import { StickerStore } from './src/screens/StickerStore';
 import { Sites } from './src/screens/Sites';
 import { MyLinks } from './src/screens/MyLinks';   // links: card look, read later, short links, stats, dead links (each OFF)
 import { WebExtras } from './src/components/WebExtras';   // web: keys, desktop notices, text size (each OFF)   // LoopVib Sites (sites, OFF)   // L199 (stickerStore, OFF)
+import { HandyRoot } from './src/handy/live/Root'; import { pageOpened } from './src/handy/live/speed';
+import { HandyHome, HandyAnswer } from './src/handy/Hub';   // Handy answers (owner 26 Dec; every one OFF, backend/app/handy.py)
 import { TownAsk, NearNow, CartHere, AreaCuts, BloodHelp } from './src/ideas/Town';   // 21 new features (owner 26 Dec; each OFF, backend/app/ideas26.py)
 import { ElderCare, StoryBook, SkillPairs, CapsulePair } from './src/ideas/Family';
 import { KolamMaker } from './src/engines/Kolam';   // new engines (owner 26 Dec; each OFF, backend/app/engines26.py)
@@ -201,6 +205,17 @@ import { FairDraw } from './src/engines/Draw';
 import { GameMaker } from './src/engines/Games';
 import { StreetIssues } from './src/engines/Street';
 import { TownWall } from './src/engines/Wall';
+import { CalmSounds } from './src/engines/Calm';
+import { MathSteps } from './src/engines/Maths';
+import { SwaraTutor } from './src/engines/Swara';
+import { SoundAlert } from './src/engines/SoundAlert';
+import { StudyDecks } from './src/engines/Decks';
+import { StarMap } from './src/engines/Stars';
+import { MakeSpace } from './src/engines/Space';
+import { PhotoColours } from './src/engines/Colours';
+import { SpinMake } from './src/engines/Spin';
+import { MistMap } from './src/engines/Mist';
+import { EditedSigns } from './src/engines/EditedSigns';
 import { CrossPost, CrossInbox, CreditAsks, ShopWords, WaButton, PostTimes } from './src/ideas/Post';
 import { GroupPlan } from './src/ideas/GroupPlan';
 import { VoiceMode } from './src/ideas/VoiceMode';
@@ -238,7 +253,7 @@ let webBack = false, webKey = '';
 if (Platform.OS === 'web' && typeof window !== 'undefined') window.addEventListener('popstate', () => { if (navRef.isReady() && navRef.canGoBack()) { webBack = true; navRef.goBack(); } });
 const webStep = () => { if (Platform.OS !== 'web' || typeof window === 'undefined') return; const k = JSON.stringify(navRef.getCurrentRoute()?.key ?? '');
   if (k === webKey) return; const first = !webKey; webKey = k; if (webBack) { webBack = false; return; } if (!first) window.history.pushState(window.history.state, ''); };
-const trackRoute = () => { webStep(); const r = navRef.getCurrentRoute(); if ((useConfig.getState().cfg.features as any).recentOpened === true && useSession.getState().activeId && r?.name && !isTab(SOCIAL_TABS, tabAlias(r.name)) && !isTab(CHAT_TABS, tabAlias(r.name))) noteOpened(r.name, r.params as any); leftAt(r?.name ?? null); useRoute.setState({ name: canonicalTab(r?.name ?? null), module: useSession.getState().module === 'chat' ? 'chat' : 'social' }); };
+const trackRoute = () => { webStep(); const r = navRef.getCurrentRoute(); pageOpened(r?.name); if ((useConfig.getState().cfg.features as any).recentOpened === true && useSession.getState().activeId && r?.name && !isTab(SOCIAL_TABS, tabAlias(r.name)) && !isTab(CHAT_TABS, tabAlias(r.name))) noteOpened(r.name, r.params as any); leftAt(r?.name ?? null); useRoute.setState({ name: canonicalTab(r?.name ?? null), module: useSession.getState().module === 'chat' ? 'chat' : 'social' }); };
 setNavigator((route, params) => { try { const r = tabAlias(route); if (isTab(SOCIAL_TABS, r)) (navRef as any).navigate('Main', { screen: r, params }); else if (isTab(CHAT_TABS, r)) { const page = pageFor(r, navItems(useConfig.getState().cfg, 'chat').map(i => i.key)); if (page) (navRef as any).navigate(page, params); else (navRef as any).navigate('ChatMain', { screen: r, params }); } else (navRef as any).navigate(route, params); } catch {} });
 useSession.subscribe(s => useRoute.setState({ module: s.module === 'chat' ? 'chat' : 'social' }));
 { let was: string | null | undefined = useSession.getState().activeId; loadOpened(was ?? ''); useSession.subscribe(s => { if (s.activeId !== was) { was = s.activeId; loadOpened(s.activeId ?? ''); } }); }   // 26 Dec: Recently opened, per account
@@ -261,14 +276,15 @@ const STACK: Record<string, React.ComponentType<any>> = {
   LearnRouteHome, LearnRouteList, LearnRouteDetail,      // R186 Learn Route (learnRoute + learnRouteMobile, OFF; the server decides)
   AdsMore: adsScreens.AdsMore, AdsCreatives: adsScreens.AdsCreatives, AdsReports: adsScreens.AdsReports, AdsLibrary: adsScreens.AdsLibrary, AdsAi: adsScreens.AdsAi, AdsLearn: adsScreens.AdsLearn, AdsNotifications: adsScreens.AdsNotifications,
   HushSettings: needs('hushSettings', Hush.HushSettings), HushProfile: needs('hushSettings', Hush.HushProfile), HushPrivacy: needs('hushSettings', Hush.HushPrivacy), HushBlocked: needs('hushSettings', Hush.HushBlocked), HushNotifications: needs('hushSettings', Hush.HushNotifications), HushChats: needs('hushSettings', Hush.HushChats), HushArchive: needs('hushSettings', Hush.HushArchive), HushCalls: needs('hushSettings', Hush.HushCalls), HushSecurity: needs('hushSettings', Hush.HushSecurity), HushStorage: needs('hushSettings', Hush.HushStorage), HushAbout: needs('hushSettings', Hush.HushAbout), HushVault, BlinkChain, WatchParty, Personas, Drafts,
-  KolamMaker: needs('kolamMaker', KolamMaker), BeatMaker: needs('beatMaker', BeatMaker), FairDraw: needs('fairDraw', FairDraw), GameMaker: needs('gameMaker', GameMaker), StreetIssues: needs('streetIssues', StreetIssues), TownWall: needs('townWall', TownWall), TownAsk: needs('askTown', TownAsk), NearNow: needs('nearNow', NearNow), CartHere: needs('cartHere', CartHere), AreaCuts: needs('areaCuts', AreaCuts), BloodHelp: needs('bloodHelp', BloodHelp), GroupPlan: needs('chatPlan', GroupPlan), ElderCare: needs('elderCare', ElderCare), StoryBook: needs('storyBook', StoryBook), SkillPairs: needs('skillPairs', SkillPairs), CapsulePair: needs('capsulePair', CapsulePair), CrossPost: needs('crossPost', CrossPost), CrossInbox: needs('crossInbox', CrossInbox), CreditAsks: needs('creditRepost', CreditAsks), ShopWords: needs('shopWords', ShopWords), WaButton: needs('waTaps', WaButton), PostTimes: needs('bestTime', PostTimes), VoiceMode: needs('voiceMode', VoiceMode),   // owner 26 Dec: 21 new features (each OFF)
+  KolamMaker: needs('kolamMaker', KolamMaker), BeatMaker: needs('beatMaker', BeatMaker), FairDraw: needs('fairDraw', FairDraw), GameMaker: needs('gameMaker', GameMaker), StreetIssues: needs('streetIssues', StreetIssues), TownWall: needs('townWall', TownWall), CalmSounds: needs('calmSounds', CalmSounds), MathSteps: needs('mathSteps', MathSteps), SwaraTutor: needs('swaraTutor', SwaraTutor), SoundAlert: needs('soundAlert', SoundAlert), StudyDecks: needs('deckShare', StudyDecks), StarMap: needs('starMap', StarMap), MakeSpace: needs('spaceSaver', MakeSpace), PhotoColours: needs('photoColours', PhotoColours), SpinMake: needs('spinView', SpinMake), MistMap: needs('exploreFog', MistMap), EditedSigns: needs('editedSigns', EditedSigns), PictureWords: needs('pictureWords', PictureWords), Handy: needs('handy', HandyHome), HandyAnswer: needs('handy', HandyAnswer),   // Handy answers: all of them, and one
+  TownAsk: needs('askTown', TownAsk), NearNow: needs('nearNow', NearNow), CartHere: needs('cartHere', CartHere), AreaCuts: needs('areaCuts', AreaCuts), BloodHelp: needs('bloodHelp', BloodHelp), GroupPlan: needs('chatPlan', GroupPlan), ElderCare: needs('elderCare', ElderCare), StoryBook: needs('storyBook', StoryBook), SkillPairs: needs('skillPairs', SkillPairs), CapsulePair: needs('capsulePair', CapsulePair), CrossPost: needs('crossPost', CrossPost), CrossInbox: needs('crossInbox', CrossInbox), CreditAsks: needs('creditRepost', CreditAsks), ShopWords: needs('shopWords', ShopWords), WaButton: needs('waTaps', WaButton), PostTimes: needs('bestTime', PostTimes), VoiceMode: needs('voiceMode', VoiceMode),   // owner 26 Dec: 21 new features (each OFF)
   ProfessionDocs: needs('professionPlans', ProfessionDocs),   // audit #37 (professionPlans + trust, OFF)
   PublishPreview: needs('publishRules', PublishPreview),   // R187 s18: per-destination preview (publishRules, OFF)
   PastAnnouncements: needs('pastAnnouncements', PastAnnouncements), SendFeedback: needs('feedbackAnytime', SendFeedback),   // 26 Dec UX gaps 10 and 12 (both OFF)
   InviteLink: needs('inviteAttribution', InviteLink), PostQr: needs('postQr', PostQr), SendToDevices: needs('deviceHandoff', SendToDevices), QrPairApprove: needs('qrPair', QrPairApprove),   // owner 12 Dec (d): a post's QR and link (postQr, OFF)
   AccountHub: needs('newAuthUI', AccountHub), SecurityCenter, TwoFactor, Devices, AccountActivity, DeleteAccount, MyData, AccountStanding, IdCheck, JoinFee, GlowExtras, HushExtras, DailySpark, Capsules, Kudos, Pacts, HushTab, SafeArrival, ...ADDON_SCREENS,
   Notifications, Settings, Sparks, NewPost, Search, PostDetail, Scheduled, EditPost, LifeReel, Badges, PayoutDetails, AdPreferences, Business, BusinessCampaignNew, BusinessCampaign, BusinessBilling, BusinessLeads, BoostCreate, Boosts, BoostDetail, GuardianConsent, Nominee, Emoji, Growth, Trust, SettingsHub,
-  TripStory: needs('routeStory', TripStory), TrustedContacts: needs('trustedContacts', TrustedContacts), GlowNearby: needs('glowNearby', GlowNearby), StudioExtras: needs('studioExtras', StudioExtras), VouchAsk: needs('trustedContacts', TrustedContacts), CreatorTeam: needs('creatorTeams', CreatorTeam), ScriptTogether: needs('scriptTogether', ScriptTogether), DropSeries: needs('dropSeries', DropSeries), StickerStore: needs('stickerStore', StickerStore), Sites: needs('sites', Sites), MyLinks: needs('readLater', MyLinks), Downloads, MediaLibrary, LeadFormFill: needs('leadForms', LeadFormFill), GroupInvites, TravelPlace, TravelList, TravelSettings, CityMap: needs('travelMap', CityMap), Trips, Trip, TravelGuide, FaceTints: needs('faceLenses', FaceTints), Engines, Spotlight, Connections, VibeId, Constellation, VibeTrace, VibeCapsules, EchoChain, VibeArchive, VibeFlow, VibeStage, ForgeTeam, MakeCamera, GreenScreen, SlowMagic, PlaceBlinks, VibeControl: needs('vibeControl', VibeControl), VibePulse,
+  TripStory: needs('routeStory', TripStory), TrustedContacts: needs('trustedContacts', TrustedContacts), GlowNearby: needs('glowNearby', GlowNearby), StudioExtras: needs('studioExtras', StudioExtras), VouchAsk: needs('trustedContacts', TrustedContacts), CreatorTeam: needs('creatorTeams', CreatorTeam), ScriptTogether: needs('scriptTogether', ScriptTogether), DropSeries: needs('dropSeries', DropSeries), StickerStore: needs('stickerStore', StickerStore), Sites: needs('sites', Sites), MyLinks: needs('readLater|shortLinks|linkCardStyle|deadLinks|rjiLinkCheck', MyLinks), Downloads, MediaLibrary, LeadFormFill: needs('leadForms', LeadFormFill), GroupInvites, TravelPlace, TravelList, TravelSettings, CityMap: needs('travelMap', CityMap), Trips, Trip, TravelGuide, FaceTints: needs('faceLenses', FaceTints), Engines, Spotlight, Connections, VibeId, Constellation, VibeTrace, VibeCapsules, EchoChain, VibeArchive, VibeFlow, VibeStage, ForgeTeam, MakeCamera, GreenScreen, SlowMagic, PlaceBlinks, VibeControl: needs('vibeControl', VibeControl), VibePulse,
   FocusModes, Tasks, Notes, Calendar, Timers, PrivateUnlock, PrivateChatSettings,  // CAT10K M025/M036/M037/M028
   TrialVideos, Wellbeing, BlinkArchive, Highlights, CreatorInsights, PrivacyDashboard, Copyright, CopyrightReport, Nearby, Orbit, BlinkStickersEdit,
   // Creator Studio & classic screens — restored; each can be switched off in Admin → Screen Switches.
@@ -442,7 +458,7 @@ export default function App() {
       <AppErrorBoundary>
       <NavigationContainer key={rootKey(uiLang, lookV)} initialState={lookState.current} ref={navRef} onReady={() => { onReady(); trackRoute(); }} onStateChange={trackRoute} documentTitle={{ enabled: false }} theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.bg } }}>
         <ShareInbox go={(r, p) => { if (navRef.isReady()) navRef.navigate(r, p); }} />
-        {/* a row (RAJI may stand beside the page): the column is centred by the row. alignSelf 'center' centres up and down here and took the page's whole height away on a computer */}<View style={{ flex: 1, flexDirection: 'row', justifyContent: 'center' }}><View style={[{ flex: 1, minWidth: 0 }, col && { width: '100%', maxWidth: WEB_COL, paddingTop: vsp(12), overflow: 'hidden' }]}>
+        {/* a row (RAJI may stand beside the page): the column is centred by the row. alignSelf 'center' centres up and down here and took the page's whole height away on a computer */}<HandyRoot go={p => { if (navRef.isReady()) (navRef as any).navigate(p); }}><View style={{ flex: 1, flexDirection: 'row', justifyContent: 'center' }}><View style={[{ flex: 1, minWidth: 0 }, col && { width: '100%', maxWidth: WEB_COL, paddingTop: vsp(12), overflow: 'hidden' }]}>
         <Stack.Navigator UNSTABLE_router={onePageBack as any} initialRouteName={initial} screenLayout={desk ? ({ children, route, navigation }: any) => (DESK_HOME.has(route.name) ? children : <DeskPage navigation={navigation} wide={route.name === 'ChatRoom' || /^Shop(Home|Search|Product|Compare)$/.test(route.name)}>{children}</DeskPage>) : undefined} screenOptions={{ headerShown: false, freezeOnBlur: true, contentStyle: { backgroundColor: C.bg }, animation: reduceMotion() ? 'none' : 'slide_from_right' }}>
           <Stack.Screen name="Onboarding" component={Onboarding} />
           <Stack.Screen name="SignIn" component={SignIn} />
@@ -452,7 +468,7 @@ export default function App() {
           <Stack.Screen name="ChatMain" component={HushSide} options={{ animation: 'none', contentStyle: { backgroundColor: CC.bg } }} />
           {Object.entries(GATED).map(([k, Comp]) => <Stack.Screen key={k} name={k} component={Comp} />)}
         </Stack.Navigator>
-        </View><RajiSide navRef={navRef} /></View>
+        </View><RajiSide navRef={navRef} /></View></HandyRoot>
         <RajiDot navRef={navRef} />
       </NavigationContainer>
       <WebExtras />
@@ -463,7 +479,7 @@ export default function App() {
       <AdsAboutHost />
       <WellbeingNudge />
       <PlayerHost />
-      <KindNudge /><LowBatteryHost /><HomeWidgetHost />
+      <KindNudge /><LowBatteryHost /><LightSignalHost /><PictureWordsHost /><HomeWidgetHost />
       <BlockedPost navigate={(r, p) => { try { (navRef as any).navigate(r, p); } catch {} }} />
       <AnnouncementHost />
       <LiveShareHost /><DriverPlaceHost /><HelpHost navRef={navRef} /><RingHost navRef={navRef} /><KeyHost />

@@ -1,4 +1,5 @@
-/* What people make with the new engines (owner's yes, 26 Dec 2026): street reports, town walls, games of their own and free draws. Staff look, say yes or no, and set the rules here.
+/* What people make with the new engines (owner's yes, 26 Dec 2026): street reports, town walls, games of their own and free draws, and (MadePictures.tsx) study cards, turning photos, notes about edited pictures and words for pictures.
+   Staff look, say yes or no, and set the rules here. Only the chosen part is loaded.
    Each part starts OFF; who may use it (state, plan, age, one person) is on the Switch desk. Server: street_issues.py, town_mural.py, made_games.py, fair_draw.py. */
 import { useEffect, useRef, useState } from 'react';
 import { KIT } from '../App';
@@ -7,17 +8,19 @@ import { ask, sure } from '../Ask';
 import { Calm } from '../calmView';
 import { Off, SwitchHere } from '../TurnOn';
 import { useSave } from './OtherApps';
+import { Decks, Edited, Spins, Words } from './MadePictures';
+import { CameraFiles } from './CameraFiles';
 
-type By = { id: string; name?: string; handle?: string } | null;
-const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
-const byLine = (b: By) => b ? [b.name, b.handle].filter(Boolean).join(', ') || b.id : 'The account is gone';
-const src = (u: string) => u.startsWith('/') ? API_URL + u : u;
-const Wait = () => <p className="muted" role="status">Loading…</p>;
-function Pick<T extends string>({ v, set, all, label }: { v: T; set: (x: T) => void; all: readonly (readonly [T, string])[]; label: string }) {
+export type By = { id: string; name?: string; handle?: string } | null;
+export const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+export const byLine = (b: By) => b ? [b.name, b.handle].filter(Boolean).join(', ') || b.id : 'The account is gone';
+export const src = (u: string) => u.startsWith('/') ? API_URL + u : u;
+export const Wait = () => <p className="muted" role="status">Loading…</p>;
+export function Pick<T extends string>({ v, set, all, label }: { v: T; set: (x: T) => void; all: readonly (readonly [T, string])[]; label: string }) {
   return <div className="row wrap" role="group" aria-label={label}>{all.map(([k, n]) => <button key={k} className={'btn sm' + (v === k ? '' : ' ghost')} aria-pressed={v === k} onClick={() => set(k)}>{n}</button>)}</div>;
 }
 /** The person reads this note, so it is written by hand. null: cancelled. */
-async function note(what: string, first = ''): Promise<string | null> {
+export async function note(what: string, first = ''): Promise<string | null> {
   const n = (await ask(`${what} The person reads this note:`, first))?.trim(); if (n === undefined) return null; if (n.length >= 5) return n;
   return note('Please write a few words more.', n);
 }
@@ -33,7 +36,12 @@ function Rules({ path, what, first }: { path: string; what: string; first: strin
     {say}<button className="btn mt" disabled={busy || !t || !now.kinds.length} onClick={() => void save(`Change the rules: ${what}.`, reason => api(path, { method: 'PUT', body: { ...now, reason } }))}>Save</button></div>;
 }
 
-export function MadeByPeople() { return <><Street /><Walls /><Games /><Draws /></>; }
+const PARTS = [['street', 'Street reports'], ['walls', 'Town walls'], ['games', 'Games'], ['draws', 'Free draws'], ['decks', 'Study cards'], ['spins', 'Products that turn'], ['edited', 'May be edited'], ['words', 'Pictures in words'], ['camera', 'Files for the camera']] as const;
+type Part = typeof PARTS[number][0]; const SHOW: Record<Part, () => React.ReactNode> = { street: Street, walls: Walls, games: Games, draws: Draws, decks: Decks, spins: Spins, edited: Edited, words: Words, camera: CameraFiles };
+export function MadeByPeople() {
+  const [p, setP] = useState<Part>('street'), Now = SHOW[p]; const { Card } = KIT;
+  return <><Card><Pick v={p} set={setP} all={PARTS} label="What to look at" /></Card><Now key={p} /></>;
+}
 
 type Issue = { id: string; by: By; town: string; kind: string; words: string; place: string; photo: string | null; at: number; state: string; here: number; fixed: number; note: string | null };
 const ISSUE = [['wait', 'Waiting for you'], ['open', 'Shown'], ['fixed', 'Repaired'], ['no', 'Not shown']] as const;

@@ -1,4 +1,5 @@
 import { vfs, vsp, TAP44 } from '../theme/tokens';
+import { linkInk } from '../lib/linkInk';
 import { ProfileTabs } from '../components/ProfileTabs';
 import { SkylineButtons } from '../components/SkylineButtons';
 import { liveSheet } from '../theme/liveSheet';
@@ -9,6 +10,7 @@ import { sideRoom } from '../theme/designLook';
 import { useGlowTabs, ProfileFace } from '../components/GlowProfileTabs';
 import { ShareProfileCard } from '../components/ShareProfileCard';
 import { t as $t } from '../lib/config';
+import { nextStep } from '../lib/nextStep';
 import { lensOf } from '../lib/config';
 import { Lx } from '../lib/lexicon';
 import React, { useEffect, useState } from 'react';
@@ -128,15 +130,16 @@ export function Profile({ navigation }: any) {
             <Pressable key={h.id} style={{ alignItems: 'center', width: 72 }} onPress={() => navigation.navigate('Highlights')} accessibilityRole="button" accessibilityLabel={`Highlight ${h.title}`}>
               <LinearGradient colors={VIVID as any} style={{ width: 66, height: 66, borderRadius: 33, padding: vsp(3) }}><View style={{ flex: 1, borderRadius: 30, backgroundColor: hueGround(h.hue), alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: C.bg }}><Icon name="star" size={20} color="#fff" /></View></LinearGradient>
               <Text style={{ fontSize: vfs(11), fontWeight: '700', marginTop: S.xs, color: C.ink }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{h.title}</Text></Pressable>))}</ScrollView></Mo>
-        </Section> : hlErr ? <LoadState err={hlErr} onRetry={loadHl} /> : online() && !simple ? <Pressable onPress={() => navigation.navigate('Highlights')} style={[TAP44, { marginTop: S.lg, alignItems: 'flex-start' }]} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>+ <Lx s="Pin your stories" /></Text></Pressable> : null}
+        </Section> : hlErr ? <LoadState err={hlErr} onRetry={loadHl} /> : online() && !simple ? <Pressable onPress={() => navigation.navigate('Highlights')} style={[TAP44, { marginTop: S.lg, alignItems: 'flex-start' }]} accessibilityRole="button"><Text style={{ color: linkInk(), fontWeight: '700' }}>+ <Lx s="Pin your stories" /></Text></Pressable> : null}
         {tabsOn ? <>{nv.viewer}<ProfileTabs own uid={useSess.getState().activeId ?? ''} name={prof?.name ?? ''} posts={mine} parts={srv?.user?.parts} navigation={navigation} open={p => { if (online()) openDrop(p); }} empty={$t("app.screens.Money.your_drops_show_up_here_tap_to_make_your", "Your Drops show up here. Tap + to make your first one.")}
-          more={gt.options.length ? { options: gt.options, tab, setTab, items: gt.items, err: gt.err } : undefined} state={postsErr ? <LoadState err={postsErr} onRetry={loadPosts} /> : !srv && postsLoading ? <LoadState loading /> : null} /></> : <>
+          more={gt.options.length ? { options: gt.options, tab, setTab, items: gt.items, err: gt.err, older: gt.older, retry: gt.retry, loading: gt.loading } : undefined} state={postsErr ? <LoadState err={postsErr} onRetry={loadPosts} /> : !srv && postsLoading ? <LoadState loading /> : null} /></> : <>
         <Mo motionKey="glow.r72_profile_creator_tab_indicator_stretch" trigger={tab}><Segmented style={{ marginTop: S.lg }} options={[{ key: 'all', label: words.all }, { key: 'motion', label: words.motion }, { key: 'photo', label: 'Photos' }, ...gt.options]} value={tab} onChange={setTab} /></Mo>
         <Section title={gt.items ? `${gt.title} · ${grid.length}` : `${tab === 'motion' ? words.motion : tab === 'photo' ? 'Photos' : words.all} · ${tab === 'all' ? dropCount : grid.length}`}>
-          {gt.err ? <LoadState err={gt.err} onRetry={() => setTab(tab)} /> : null}
+          {gt.err ? <LoadState err={gt.err} onRetry={gt.retry} /> : gt.loading ? <LoadState loading /> : null}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{nv.viewer}{grid.map((p, gi) => (
             <Pressable key={p.id} style={{ width: dropWidth(srv?.user?.theme, gi, PROFILE_W) as any }} accessibilityRole="button" accessibilityLabel={`Open post ${p.text.slice(0, 20)}`} onPress={() => online() && openDrop(p)}>{p.kind === 'thought' ? <View style={[s.gridT, { backgroundColor: p.bg ?? C.violet }]}><Text style={{ color: inkOn(p.bg ?? C.violet), fontWeight: '700', fontSize: vfs(11) }} numberOfLines={5}>{p.text}</Text></View> : <View><Media uri={(p as any).mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? posterOf(p) : mediaUri(p.mediaUrl)} hue={p.hue} lens={lensOf(p)} h={dropHeight(srv?.user?.theme, gi, 150)} radius={6} />{(p as any).mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? <View style={s.play}><Icon name="play" size={12} color="#fff" /></View> : null}</View>}</Pressable>))}</View>
-          {postsErr ? <LoadState err={postsErr} onRetry={loadPosts} /> : !srv && postsLoading ? <LoadState loading /> : !mine.length ? <Text style={T.small}>{$t("app.screens.Money.your_drops_show_up_here_tap_to_make_your", "Your Drops show up here. Tap + to make your first one.")}</Text> : null}
+          {postsErr ? <LoadState err={postsErr} onRetry={loadPosts} /> : !srv && postsLoading ? <LoadState loading /> : gt.items ? (!gt.items.length && !gt.err && !gt.loading ? <Text style={T.small}>{$t('app.components.ProfileTabs.nothing', 'Nothing here yet.')}</Text> : null) : !mine.length ? <LoadState empty={$t("app.screens.Money.your_drops_show_up_here_tap_to_make_your", "Your Drops show up here. Tap + to make your first one.")} {...nextStep({ route: 'NewPost', params: { mode: 'post' }, title: $t('app.next.post', 'Make a post') })} /> : null}
+          {gt.older ? <Btn small kind="ghost" title={$t('app.next.more', 'Show more')} onPress={gt.older} style={{ marginTop: 10 }} /> : null}
         </Section></>}
         {/* vlq #374: section cards (config menus.meSections) instead of one long list; Open Hush lives in the Glow⇄Hush switch */}
         {simple ? null : <MeSectionCards module="social" navigation={navigation} title={$t("app.screens.Money.tools", "Tools")} />}

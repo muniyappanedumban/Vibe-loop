@@ -15,7 +15,7 @@ export function ListLoading({ rows = 3, style }: { rows?: number; style?: ViewSt
 
 export function EmptyNote({ text, icon = 'spark', action, onAction }: { text: string; icon?: IconName; action?: string; onAction?: () => void }) {
   const on = useFeature('lookCompact');
-  if (!on) return <Text style={T.small}>{text}</Text>;
+  if (!on) return action && onAction ? <View style={{ gap: 8, alignItems: 'flex-start' }}><Text style={T.small}>{text}</Text><Btn small kind="ghost" title={action} onPress={onAction} /></View> : <Text style={T.small}>{text}</Text>;      // the next step is not a matter of looks
   return <View style={{ alignItems: 'center', paddingVertical: 20, gap: 8 }}>
     <View accessible={false} style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={26} color={C.violet} /></View>
     <Text style={[T.small, { textAlign: 'center' }]}>{text}</Text>

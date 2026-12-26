@@ -1,6 +1,7 @@
 // RAJI (owner GO 12 Dec): the assistant's chat, settings and plans screens. Skyline tokens when features.skyline is on; today's look otherwise.
 // Everything is OFF until features.rji is on, and each engine has its own switch; the server answers 404 then and the screen says so.
 // Replies are labelled automated. Nothing here sends, publishes or pays: actions are drafts the person approves.
+import { rupees as amount } from '../lib/locale';
 import { vfs, vsp } from '../theme/tokens';
 import { plainState, plainKind } from '../lib/plainState';
 import { CHero } from '../ads/cLook';
@@ -70,6 +71,8 @@ import { RajiHelpMore } from './RajiHelpMore';
 import { fromRji } from '../lib/clearSound';
 import { setSound, soundCfg, useSoundPrefs } from '../lib/soundPrefs';
 import { AudioPlayer } from '../components/AudioPlayer';
+import { AnswerMarks, AskHelp, HandNote, TrustStep, UndoLine } from '../handy/live/Raji';
+import { answeredRaji } from '../handy/store';
 
 type Trust = { sources?: Source[]; agree?: boolean; unsourced?: boolean };
 type Reply = Trust & { text: string; label: string; intent: string; source: string; model: string | null; actions: { label: string; route?: string; url?: string; android?: string | null; ios?: string | null }[] };
@@ -79,7 +82,7 @@ type Settings = { awayText?: string; switches: Record<string, boolean>; approval
 type Speak = { engine: 'server' | 'device' | 'none'; url?: string; text?: string; lang: string; rate?: number };
 type VoiceTurn = { heard: string; heardLang?: string; conversationId: string | null; reply: Reply | null; speak: Speak | null; stored: boolean; message?: string };
 type Plans = { needsPlan?: boolean; mine: { tier: string; name: string; paid: { tier: string; endsAt: number; source: string } | null; bundled: string | null }; note: string; tiers: { tier: string; name: string; month: number; year: number; trialDays: number; blurb: string; features: Record<string, string | number> }[] };
-const rupees = (m: number) => m ? `₹${(m / 100).toLocaleString('en-IN')}` : '₹0';
+const rupees = (m: number) => amount(m || 0);
 
 function useSky() { const sky = useSkyline('glow'); return { sky, accent: sky?.c.accent ?? C.violet, ink: sky?.c.ink ?? C.ink, soft: sky?.c.inkSoft ?? C.inkSoft, surface: sky?.c.surface ?? C.surface, radius: sky?.radius.card ?? 16 }; }
 
@@ -112,7 +115,8 @@ export function RjiAi({ navigation, route }: any) {
   const why = recentWhy(); const here = useRajiHere(); const talk = useConfig(x => talkOn(x.cfg.features));
   const [temp, setTemp] = useState(false); const [editing, setEditing] = useState(false); const turn = React.useRef(0);      // turn: an answer that comes after Stop or a new chat is dropped
   useEffect(() => { const c = route?.params?.cid; if (!on || typeof c !== 'string') return; const me = ++turn.current; call<{ messages: { from: string; text: string }[] }>('GET', `/rji/conversations/${encodeURIComponent(c)}`).then(r => { if (me !== turn.current) return; setCid(c); setLines(r.messages.map(m => ({ from: m.from === 'user' ? 'user' as const : 'rji' as const, text: String(m.text ?? '') }))); }, e => setErr(e?.message ?? $t('app.screens.RjiAi.fb2', 'Could not load'))); }, [on, route?.params?.cid]);      // a saved chat opened from a folder goes on where it was
-  const stop = () => { turn.current++; Speech.stop(); setBusy(false); };
+  const rest = React.useRef<string[]>([]);      // Handy answers (OFF): the questions that are still to come, one at a time
+  const stop = () => { turn.current++; rest.current = []; Speech.stop(); setBusy(false); };
   const fresh = (asTemp: boolean) => { stop(); setLines([]); setCid(null); setTemp(asTemp); setEditing(false); setTxt(''); setErr(null); setHeardUrl(null); };
   const askNew = async (asTemp: boolean) => { if (temp && lines.length && !(await confirm({ title: $t('app.screens.RjiAi.temp_leave', 'Leave this temporary chat?'), message: $t('app.screens.RjiAi.temp_leave_sub', 'It was not saved, so it cannot be opened again.'), ok: $t('app.screens.RjiAi.new_chat', 'New chat') }))) return; fresh(asTemp); };
   const send = (text?: string, notifyWhy?: string, again = false) => { const t = (text ?? txt).trim(); if (!t || busy) return; const me = ++turn.current, live = () => me === turn.current;
@@ -127,7 +131,8 @@ export function RjiAi({ navigation, route }: any) {
     return call<{ conversationId: string; reply: Reply }>('POST', '/rji/chat', temp ? { text: t, temporary: true, turns: tempTurns(base) } : { text: t, conversationId: cid, ...(redo ? { redo: true } : {}) }, 60000).then(async r => { if (!live()) return; setCid(r.conversationId);
       const a = (r.reply as any).intent === 'nomodel' ? await onPhone() : null;
       if (a) showPhone(a); else if (live()) setLines(l => [...l, { from: 'rji', text: r.reply.text, label: r.reply.label, source: r.reply.source, actions: r.reply.actions, sources: r.reply.sources, agree: r.reply.agree, unsourced: r.reply.unsourced }]); })
-      .catch(async e => { const a = await onPhone(); if (a) showPhone(a); else if (live()) setErr(e?.message ?? $t('app.screens.RjiAi.fb3', 'Not sent. Please try again.')); }); }).finally(() => { if (live()) setBusy(false); }); };
+      .catch(async e => { const a = await onPhone(); if (a) showPhone(a); else if (live()) { rest.current = []; setErr(e?.message ?? $t('app.screens.RjiAi.fb3', 'Not sent. Please try again.')); } }); }).finally(() => { if (live()) setBusy(false); }); };
+  useEffect(() => { if (!busy && rest.current.length) send(rest.current.shift()); }, [busy]);
   const saveOn = useConfig(x => (x.cfg.features as any).rajiSaveAnswer === true);
   const saveAs = async (i: number, as: 'pdf' | 'xlsx') => {
     try {
@@ -186,7 +191,7 @@ export function RjiAi({ navigation, route }: any) {
       <View style={{ backgroundColor: l.from === 'user' ? k.accent : k.surface, borderRadius: k.radius, padding: vsp(12) }}>
         <Text style={{ color: l.from === 'user' ? inkOn(k.accent) : k.ink, fontSize: T.body.fontSize, lineHeight: 22 }}>{l.text}</Text>
         {l.from === 'rji' ? <Text style={{ color: k.soft, fontSize: vfs(11), marginTop: 4 }}>{l.label}</Text> : null}
-        {l.from === 'rji' ? <RajiSources items={l.sources} agree={l.agree} unsourced={l.unsourced} /> : null}
+        {l.from === 'rji' ? <RajiSources items={l.sources} agree={l.agree} unsourced={l.unsourced} /> : null}{l.from === 'rji' ? <AnswerMarks l={l} ink={k.ink} soft={k.soft} /> : null}
         {l.actions?.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{l.actions.map(a => <Chip key={a.route ?? a.url ?? a.label} label={a.label} color={k.accent} onPress={() => openAction(a)} />)}</View> : null}
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4, justifyContent: l.from === 'user' ? 'flex-end' : 'flex-start' }}>
@@ -201,6 +206,7 @@ export function RjiAi({ navigation, route }: any) {
     {rec.on ? <Text style={[T.small, { color: k.accent }]}>{$t('app.screens.RjiAi.listening', 'Listening… tap the mic again to send. Nothing is kept unless you turned transcripts on.')}</Text> : null}
     {temp ? <Tag label={$t('app.screens.RjiAi.temp_on', 'Temporary chat: not saved, and RAJI’s memory is not used')} color={k.accent} bg={k.surface} /> : null}
     {editing ? <Text style={[T.small, { color: k.accent }]}>{$t('app.screens.RjiAi.editing', 'Changing your last question. The old answer is replaced.')}</Text> : null}
+    <AskHelp text={txt} busy={busy} memory={!temp} navigation={navigation} onParts={q => { rest.current = q.slice(1); send(q[0]); }} />
     <TourSpot id="raji.ask">
     {compact ? <FieldRow bar style={{ gap: 8, padding: 4, paddingLeft: 4, borderRadius: 26, backgroundColor: k.surface, borderWidth: 1, borderColor: C.line }}>
       <View style={{ flex: 1 }}><Field placeholder={$t('app.screens.RjiAi.ask', 'Ask RAJI')} value={txt} onChangeText={setTxt} onSubmitEditing={() => send()} returnKeyType="send" /></View>
@@ -415,22 +421,23 @@ export function RjiInbox({ navigation }: any) {
   if (!on) return <Screen><Header title={$t("app.screens.RjiAi.rji_ai_inbox", "RAJI Inbox")} /><Text style={T.small}>{$t('app.screens.RjiAi.off', 'RAJI is not available right now.')}</Text></Screen>;
   const act = (id: string, m: 'PUT' | 'DELETE', path: string, body: object | undefined, done: string) => { if (busy) return; setBusy(id); setErr(null); call(m, path, body).then(() => show(done)).catch(e => setErr(e?.message ?? $t('app.screens.RjiAi.fb14', 'Not done'))).finally(() => { setBusy(''); load(); }); };
   const pick = (id: string, on: boolean) => act(id, 'PUT', `/rji/autochat/${id}`, { on }, on ? $t('app.screens.RjiInbox.picked', 'RAJI may answer in this chat') : $t('app.screens.RjiInbox.unpicked', 'RAJI asks you first in this chat again'));
-  const drop = (it: InboxItem) => act(it.id, 'DELETE', `/rji/inbox/${it.id}`, undefined, $t('app.screens.RjiInbox.dropped', 'Thrown away'));
+  const drop = (it: InboxItem) => { answeredRaji(it.kind, false); return act(it.id, 'DELETE', `/rji/inbox/${it.id}`, undefined, $t('app.screens.RjiInbox.dropped', 'Thrown away')); };
   // The yes goes out with the mark of what is on this screen. When anything changed meanwhile the server does nothing, and the new version is loaded here.
   const yes = (it: InboxItem) => { if (busy) return; setBusy(it.id); setErr(null); const mine = edit[it.id];
     (mine && mine !== it.draft ? call<InboxItem>('PUT', `/rji/inbox/${it.id}`, { draft: mine }) : Promise.resolve(it)).then(now => call<{ status?: string; result?: string }>('POST', `/rji/inbox/${it.id}/send`, yesBody(now)))
-      .then(r => { if (r?.status === 'failed') setErr(r.result || $t('app.screens.RjiInbox.failed', 'That did not work.')); else show(it.kind === 'ask' ? $t('app.components.RajiYes.done', 'Done') : $t('app.screens.RjiRules.d_sent', 'Sent')); })
+      .then(r => { if (it.kind !== 'ask') answeredRaji(it.kind, !mine || mine === it.draft); if (r?.status === 'failed') setErr(r.result || $t('app.screens.RjiInbox.failed', 'That did not work.')); else show(it.kind === 'ask' ? $t('app.components.RajiYes.done', 'Done') : $t('app.screens.RjiRules.d_sent', 'Sent')); })
       .catch(e => { setErr(e?.message ?? $t('app.screens.RjiAi.fb15', 'Not done')); if (bound) setEdit(x => { const { [it.id]: _, ...rest } = x; return rest; }); }).finally(() => { setBusy(''); load(); }); };
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.RjiAi.rji_ai_inbox", "RAJI Inbox")} sub={$t('app.screens.RjiInbox.sub', 'Replies RAJI drafted for you. Nothing goes out without your tap.')} right={<Chip label={$t("app.screens.RjiAi.rules", "Rules")} color={k.accent} onPress={() => navigation.navigate('RjiRules')} />} />
     {items ? (() => { const wk = Date.now() - 7 * 86_400_000, waiting = items.filter(x => x.status === 'waiting').length, done = items.filter(x => x.status !== 'waiting' && x.status !== 'failed' && (x.at ?? 0) >= wk);
       return <CHero label={$t('app.raji.c.waiting', 'Waiting for your yes')} value={String(waiting)} kpis={[{ label: $t('app.raji.c.done_week', 'Done this week'), value: String(done.length) }, { label: $t('app.raji.c.replies', 'Replies sent'), value: String(done.filter(x => x.kind !== 'ask').length) }, { label: $t('app.raji.c.asks', 'Tasks done'), value: String(done.filter(x => x.kind === 'ask').length) }]} />; })() : null}{/* the C look (owner 19 Dec): tasks and results from this list only */}
+    <TrustStep navigation={navigation} />
     <LoadState loading={!items && !err} err={err} onRetry={() => { setErr(null); load(); }} empty={items && items.length === 0 ? $t('app.screens.RjiInbox.empty', 'Nothing waiting. Drafts appear here when a rule matches a message or comment.') : null} />
     {(items ?? []).map(it => it.kind === 'ask' || it.status !== 'waiting' ? <Card key={it.id}>
       <Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiInbox.need_yes', 'YOUR YES IS NEEDED')} · {when(it.at)}</Text>
       <Text style={[T.h3, { color: k.ink, marginTop: 4 }]}>{it.title ?? ''}</Text>
       {it.canEdit && it.status === 'waiting' ? <Field label={$t('app.screens.RjiInbox.words', 'The exact words (you can change them)')} value={edit[it.id] ?? it.draft} onChangeText={v => setEdit(e => ({ ...e, [it.id]: v }))} multiline /> : <Text style={[T.body, { color: k.ink, marginTop: 4 }]}>“{it.draft}”</Text>}
-      <AskFacts it={it} ink={k.ink} soft={k.soft} />
+      <AskFacts it={it} ink={k.ink} soft={k.soft} />{it.status === 'waiting' ? <UndoLine it={it} ink={k.ink} soft={k.soft} /> : null}
       {it.status !== 'waiting' ? <AskUnsure it={it} soft={k.soft} done={() => act(it.id, 'DELETE', `/rji/inbox/${it.id}`, undefined, $t('app.components.RajiYes.put_away', 'Put away'))} /> : <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
         <Btn small title={$t('app.screens.RjiInbox.approve', 'Approve')} style={{ flex: 1 }} disabled={!!busy} onPress={() => yes(it)} />
         <Btn small kind="ghost" title={$t('app.screens.RjiInbox.no', 'No')} disabled={!!busy} onPress={() => drop(it)} /></View>}
@@ -438,7 +445,7 @@ export function RjiInbox({ navigation }: any) {
       <Text style={[T.tiny, { color: k.soft }]}>{[ruleKindOne(it.kind), it.from ?? '', when(it.at)].filter(Boolean).join(' · ')}</Text>
       <Text style={[T.body, { color: k.ink, marginTop: 4 }]}>“{it.heard}”</Text>
       <Field label={$t('app.screens.RjiInbox.draft', 'Reply (edit before sending)')} value={edit[it.id] ?? it.draft} onChangeText={v => setEdit(e => ({ ...e, [it.id]: v }))} multiline />
-      <AskFacts it={it} ink={k.ink} soft={k.soft} />
+      <AskFacts it={it} ink={k.ink} soft={k.soft} /><UndoLine it={it} ink={k.ink} soft={k.soft} />
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
         <Btn small title={$t('app.screens.RjiInbox.send', 'Send')} style={{ flex: 1 }} disabled={!!busy} onPress={() => yes(it)} />
         <Btn small kind="ghost" title={$t('app.screens.RjiInbox.throw', 'Throw away')} disabled={!!busy} onPress={() => drop(it)} />
@@ -583,7 +590,7 @@ function DoIt({ text, busy }: { text: string; busy: boolean }) {
 export function RjiSupport({ route }: any) {
   const nav = useNavigation<any>();
   const on = useConfig(x => (x.cfg.features as any).rji === true && (x.cfg.features as any).rjiSupport === true); const k = useSky(); const { toast } = useToast();
-  const [q, setQ] = useState(''); const [a, setA] = useState<SupportAnswer | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [details, setDetails] = useState(''); const [url, setUrl] = useState<string | null>(null);
+  const [q, setQ] = useState(''); const [a, setA] = useState<SupportAnswer | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [more, setDetails] = useState(''); const [url, setUrl] = useState<string | null>(null);
   const superOn = useConfig(x => (x.cfg.features as any).rjiSuperAgent === true);
   const doIt = useConfig(x => (x.cfg.features as any).rjiEverywhere === true && (x.cfg.features as any).rjiDoIt === true);
   const everywhere = useConfig(x => (x.cfg.features as any).rjiEverywhere === true); const from: string | undefined = route?.params?.screen;   // the screen's name only, never what is on it
@@ -596,7 +603,8 @@ export function RjiSupport({ route }: any) {
       .then(r => { setA(r); if (r.heard) setQ(r.heard); if (r.speak?.engine === 'device' && r.speak.text) Speech.speak(r.speak.text, { language: r.speak.lang, rate: r.speak.rate ?? 1 }); else if (r.speak?.engine === 'server' && r.speak.url) setUrl(r.speak.url); })
       .catch(e => setErr(e?.message ?? $t('app.screens.RjiAi.fb28', 'Not answered'))).finally(() => setBusy(false)); };
   const rec = useVoiceRecorder(async f => { try { const up = await uploadMedia(f.uri, 'audio/m4a', 'voice.m4a'); ask('', up.url); } catch (e: any) { setErr(e?.message ?? $t('app.screens.RjiAi.fb29', 'Not sent')); } }, m => setErr(m));
-  const ticket = () => { if (!a?.next) return; setBusy(true);
+  const hand = React.useRef('');      // Handy answers (OFF): what was tried and what is wanted
+  const ticket = () => { if (!a?.next) return; setBusy(true); const details = [hand.current, more.trim()].filter(Boolean).join('\n');
     call<{ ticket?: string; id?: string }>('POST', '/rji/support/ticket', { module: 'glow', category: a.next.category, subject: a.next.subject, details: details.trim().length >= 10 ? details.trim() : `${q} (asked RAJI; no help page matched)` })
       .then(r => { setA(x => (x ? { ...x, say: $t('app.screens.RjiSupport.sent', 'Sent to our team. You get a notice when they answer.'), source: undefined, next: undefined, ticket: { code: r.ticket ?? '', id: r.id } } : x)); setDetails(''); }).catch(e => setErr(e?.message ?? $t('app.screens.RjiAi.fb30', 'Not sent'))).finally(() => setBusy(false)); };
   // A person is always one tap away: when the answer didn't help, and when there was none. The form opens with what was typed.
@@ -614,7 +622,7 @@ export function RjiSupport({ route }: any) {
       {a.source ? <Text style={[T.small, { color: k.soft, marginTop: 4 }]}>{$t('app.screens.RjiSupport.from', 'From the help page')} “{a.source.title}”</Text> : null}
       {a.designs?.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{a.designs.map(d => <Chip key={d.id} icon="layers" label={d.name.split(',')[0]} onPress={() => nav.navigate('DesignMaker', { find: d.name.split(',')[0] })} />)}</View> : null}
       {a.howTo?.video ? <OpenInPlayer uri={a.howTo.video} title={$t('app.screens.RjiSupport.how_to', 'How it works')} style={{ marginTop: 8 }} /> : null}
-      {a.next?.ticket ? <View style={{ marginTop: 8 }}><Field placeholder={$t('app.screens.RjiSupport.details', 'Add details for our team (optional)')} value={details} onChangeText={setDetails} multiline />
+      {a.next?.ticket ? <View style={{ marginTop: 8 }}><HandNote problem={q} onNote={x => { hand.current = x; }} /><Field placeholder={$t('app.screens.RjiSupport.details', 'Add details for our team (optional)')} value={more} onChangeText={setDetails} multiline />
         <Btn small title={$t('app.screens.RjiSupport.ticket', 'Send to our team')} disabled={busy} onPress={ticket} /></View> : null}
       {a.ticket?.id ? <Btn small title={`${$t('app.screens.RjiSupport.open_ticket', 'Open my ticket')} ${a.ticket.code}`} style={{ marginTop: 8 }} onPress={() => nav.navigate('SupportTicket', { id: a.ticket?.id })} /> : null}
       {a.contacts && Object.keys(a.contacts).length ? <View style={{ marginTop: 6 }}><ContactRows channels={a.contacts} /></View> : null}

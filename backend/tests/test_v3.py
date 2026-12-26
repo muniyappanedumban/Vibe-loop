@@ -62,15 +62,15 @@ def _gateway_says_paid(monkeypatch):
     from app.providers import razorpay, cashfree
     for m in (razorpay, cashfree): monkeypatch.setattr(m, "link_paid", lambda cfg, ref: 10**9)
 
-def _order(kind="product", provider="razorpay", amount=49900, ref="prd_zine", creator="u4"):
-    db = SessionLocal(); o = M.Order(id=M.nid("ord"), user_id="usr_riya", kind=kind, ref_id=ref, creator_id=creator, amount=amount, provider=provider, provider_ref="plink_test"); db.add(o); db.commit(); db.close(); return o.id
+def _order(kind="product", provider="razorpay", amount=49900, ref="prd_zine", creator="u4", test=True):
+    db = SessionLocal(); o = M.Order(id=M.nid("ord"), user_id="usr_riya", kind=kind, ref_id=ref, creator_id=creator, amount=amount, provider=provider, provider_ref="plink_test", test_mode=test); db.add(o); db.commit(); db.close(); return o.id
 def _status(oid):
     db = SessionLocal(); o = db.get(M.Order, oid); db.close(); return o.status, o.fee
 
 def test_razorpay_webhook_signature(client, riya, admin):
     money_on(client, admin)
     client.put("/admin/integrations", json={"razorpay": {"keyId": "k_dummy_for_test", "keySecret": "s_dummy_for_test", "webhookSecret": "whsec_unit_test"}}, headers=admin)
-    oid = _order()
+    oid = _order(test=False)
     body = json.dumps({"event": "payment_link.paid", "payload": {"payment_link": {"entity": {"reference_id": oid}}}}).encode()
     bad = client.post("/webhooks/razorpay", content=body, headers={"X-Razorpay-Signature": hmac.new(b"wrong", body, hashlib.sha256).hexdigest()})
     assert bad.status_code == 401 and _status(oid)[0] == "created"
@@ -81,6 +81,9 @@ def test_razorpay_webhook_signature(client, riya, admin):
     assert inc["paidOrders"] == 1 and inc["totals"]["store"] == 49900
     me = client.get("/money/me", headers=u(client, "u4")).json()
     assert me["income"]["store"] == 49900 and me["income"]["net"] == 49900 - round(49900 * 0.08)
+    from app.routes_money import mark_paid
+    with SessionLocal() as db: mark_paid(db, _order(), "razorpay"); db.commit()      # a test payment is not the company's income
+    assert client.get("/admin/money/income", headers=admin).json()["totals"]["store"] == 49900
 
 def test_cashfree_webhook_signature(client, admin):
     client.put("/admin/integrations", json={"cashfree": {"appId": "app_dummy", "secretKey": "sec_dummy", "webhookSecret": "cf_unit_secret"}}, headers=admin)

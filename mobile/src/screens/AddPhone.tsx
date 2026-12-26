@@ -1,6 +1,7 @@
 // Add or change your phone number (#137): SMS code to the NEW number → verified. Shown after sign-in to members who only
 // have an email ("Add and verify your phone" — skippable unless the admin turns on access.requirePhone), and from settings.
 import { vfs } from '../theme/tokens';
+import { linkInk } from '../lib/linkInk';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Platform, TextInput } from 'react-native';
@@ -43,7 +44,7 @@ export function AddPhone({ navigation, route }: any) {
         {Platform.OS === 'android' ? <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.AddPhone.android_may_offer_to_fill_the_code_from_", "Android may offer to fill the code from the SMS for you.")}</Text> : null}
         <Btn title={busy ? 'Checking…' : 'Verify'} icon="check" disabled={busy || code.length !== 6} style={{ marginTop: S.md }} onPress={() => confirm()} />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 }}>
-          <Pressable onPress={() => setTicket(null)} accessibilityRole="button" hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.AddPhone.change_number", "Change number")}</Text></Pressable>
+          <Pressable onPress={() => setTicket(null)} accessibilityRole="button" hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }}><Text style={{ color: linkInk(), fontWeight: '700' }}>{$t("app.screens.AddPhone.change_number", "Change number")}</Text></Pressable>
           <Pressable disabled={wait > 0} onPress={send} accessibilityRole="button" hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }}><Text style={{ color: wait ? C.inkSoft : C.violet, fontWeight: '700' }}>{wait ? `Resend in ${wait}s` : 'Resend code'}</Text></Pressable>
         </View>
       </>)}

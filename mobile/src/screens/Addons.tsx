@@ -6,7 +6,7 @@ import { noGreen, skyTint } from '../theme/skylineTheme';
 import { Ev } from '../lib/motionEvent';
 import { RemindButton, ShareTabs } from './LoopChat';
 import { t as $t } from '../lib/config';
-import { dateTime } from '../lib/locale';
+import { dateTime, rupees } from '../lib/locale';
 import { count } from '../lib/plural';
 import { usePulled } from '../lib/usePulled';
 import { CollapsibleSection } from '../components/Collapsible';
@@ -33,6 +33,8 @@ import { ADDON_ENTRIES } from './extras/index';
 import { extraShown } from '../lib/sectionSwitches';
 import { Mo } from '../lib/motionKit';
 import { VibeSyncCard } from '../components/VibeSyncCard';
+import { useChat } from '../chat/useChat';
+import { WorkHelp } from '../handy/live/Group';
 
 type U = { id: string; name: string; handle: string } | null;
 function useLoad<X>(path: string | null): [X | null, string | null, () => void] {
@@ -47,7 +49,7 @@ const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
   : <ListLoading style={{ marginTop: 30 }} />;
 const addon = (path: string) => { const a = (useConfig.getState().cfg as any).addons; const [m, k] = path.split('.'); return a?.[m]?.[k] !== false; };
 const extra = (e: { route: string; flag?: string }) => { const c = useConfig.getState().cfg as any; return extraShown(e, c.addons, c.features); };
-const money = (minor: number, cur: string) => `${cur === 'INR' ? '₹' : cur + ' '}${(minor / 100).toFixed(2)}`;
+const money = (minor: number, cur: string) => rupees(minor, cur === 'INR' ? '₹' : cur + ' ');
 const when = (t: number) => dateTime(new Date(t), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 // ---------------- hubs ----------------
@@ -161,7 +163,8 @@ export function Kudos() {
 // ---------------- Hush · Pacts ----------------
 type PItem = { id: string; text: string; done: boolean; by: string | null };
 type Pct = { id: string; title: string; dueAt: number | null; items: PItem[]; done: number; total: number; createdBy: U };
-function PactsScreen({ route }: any) {
+function PactsScreen({ route, navigation }: any) {
+  const people = useChat(s => s.convs.find(x => x.id === route?.params?.convId)?.members); const myId = useSession(x => x.activeId) ?? ''; const names = React.useMemo(() => ({ ...Object.fromEntries((people ?? []).map(m => [m.id, m.name.split(' ')[0]])), [myId]: $t('app.chat.CallPeople.you', 'You') }), [people, myId]);
   const cid = route?.params?.convId; const { toast, show } = useToast(); const [d, err, reload] = useLoad<Pct[]>(cid ? `/addons/convs/${cid}/pacts` : null);
   const [title, setTitle] = useState(''); const [items, setItems] = useState(''); const [adds, setAdds] = useState<Record<string, string>>({});
   const act = (p: Pct, body: any) => call('PATCH', `/addons/pacts/${p.id}`, body).then(reload).catch(e => show(e.message, 'err'));
@@ -173,6 +176,7 @@ function PactsScreen({ route }: any) {
       <Field label={$t("app.screens.Addons.items_one_per_line", "Items (one per line)")} value={items} onChangeText={setItems} multiline placeholder={'Book train\nPack sunscreen'} />
       <Btn title={$t("app.screens.Addons.create_pact", "Create Pact")} icon="check" disabled={!title.trim()} onPress={make} />
     </Card>
+    {d && (people?.length ?? 0) > 1 ? <WorkHelp items={d.flatMap(p => p.items)} names={names} navigation={navigation} /> : null}
     {!d ? <Wait err={err} retry={reload} /> : d.map(p => <Ev key={p.id} motionKey="hush.r72_hush_extras_pact_signed_seal" kind="stamp"><Card style={{ marginTop: S.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={[T.h3, { flex: 1 }]}>{p.title}</Text><Tag label={`${p.done}/${p.total}`} color={p.done === p.total && p.total ? C.money : C.violet} /></View>
       {p.items.map(i => <Pressable key={i.id} {...HOLDS} onPress={() => act(p, { toggle: i.id })} accessibilityRole="checkbox" accessibilityState={{ checked: i.done }} aria-checked={i.done} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: vsp(8) }}>

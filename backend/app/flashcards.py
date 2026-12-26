@@ -57,6 +57,7 @@ def review(cid: str, b: ReviewIn, u: M.User = Depends(on), db: Session = Depends
     r = kv_lock(db, NS, u.id); cards = [dict(c) for c in (r.value or {}).get("cards") or []]; now = M.now_ms()
     c = next((x for x in cards if x["id"] == cid), None)
     if not c: raise HTTPException(404, "No such card")
+    from . import deck_share; deck_share.spend(db, u)      # the day's number, only while shared study cards are on
     box = 0 if b.result == "again" else min(len(BOXES) - 1, c["box"] + (2 if b.result == "easy" else 1))
     c.update(box=box, due=now + (600_000 if b.result == "again" else BOXES[box] * DAY), reviews=[*c["reviews"][-19:], now])
     r.value = {"cards": cards}; db.commit(); return shown(c)

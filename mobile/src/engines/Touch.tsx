@@ -15,7 +15,9 @@ import { S, T, vfs } from '../theme/tokens';
 import { BOUNCE, bounceToken, dropIn, gentle, pulses, simulate, throwUp, TOUCHES, touchToken, type Body, type BounceKind, type EngineCard, type Touch } from './core';
 import { BeatCard } from './Beat';
 import { GameChatCard } from './Games';
+import { DeckChatCard } from './Decks';
 import { KolamCard } from './Kolam';
+import { SwaraCard } from './Swara';
 
 const K = 'app.engines.Touch.';
 const touchName = (k: Touch) => ({ heart: $t(K + 'heart', 'Heartbeat'), knock: $t(K + 'knock', 'Knock knock'), hug: $t(K + 'hug', 'Hug'), rain: $t(K + 'rain', 'Rain'), wave: $t(K + 'wave', 'Wave') })[k];
@@ -43,8 +45,10 @@ export function TouchArt({ k, size, play = 0 }: { k: Touch; size: number; play?:
   const svg = { width: size, height: size, viewBox: '-14 -14 128 128' };
   return <View style={{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden', backgroundColor: a.ground }}>{a.still ? <View style={LAYER}><Svg {...svg}>{a.still}</Svg></View> : null}<Animated.View style={[LAYER, { transform: move(k, v) }]}><Svg {...svg}>{a.moves}</Svg></Animated.View></View>;
 }
+/** The one place where an engine shakes the phone. The phone's own vibration setting still decides. */
+export function shakeNow(p: readonly number[]): void { try { Vibration.vibrate([...p]); } catch { /* a phone that refuses still shows it */ } }
 /** Shakes the phone in the rhythm of the touch. Only after a tap, and only the way the person set vibration for this app. */
-function shake(k: Touch): void { const mine = useComfort.getState().buzz; if (mine === 'off' || !buzzOffered(useConfig.getState().cfg.features, Platform.OS)) return; try { Vibration.vibrate([...(mine === 'light' ? gentle(TOUCHES[k]) : TOUCHES[k])]); } catch { /* a phone that refuses still shows it */ } }
+function shake(k: Touch): void { const mine = useComfort.getState().buzz; if (mine === 'off' || !buzzOffered(useConfig.getState().cfg.features, Platform.OS)) return; shakeNow(mine === 'light' ? gentle(TOUCHES[k]) : TOUCHES[k]); }
 export function TouchCard({ k, me, fresh }: { k: Touch; me: boolean; fresh?: boolean }) {
   const [play, setPlay] = useState(fresh ? 1 : 0), offered = useConfig(s => buzzOffered(s.cfg.features, Platform.OS)), mine = useComfort(s => s.buzz), ink = me ? '#fff' : CC.ink, name = touchName(k), feel = offered && mine !== 'off';
   useEffect(() => () => { if (Platform.OS === 'android') try { Vibration.cancel(); } catch { /* nothing to stop */ } }, []);
@@ -81,21 +85,21 @@ export function BounceCard({ kind, n, me, fresh }: { kind: BounceKind; n: number
 }
 
 // ---------------------------------------------------------------- one card in a chat, and the row in the attach sheet
-const SWITCH = { touch: 'touchMessages', bounce: 'stickerBounce', beat: 'beatMaker', kolam: 'kolamMaker', game: 'gameMaker' } as const;
+const SWITCH = { touch: 'touchMessages', bounce: 'stickerBounce', beat: 'beatMaker', kolam: 'kolamMaker', game: 'gameMaker', deck: 'deckShare', swara: 'swaraTutor' } as const;
 /** Switched off for this person: the words of what came, never its code. */
 export function EngineCardView({ tk, me, fresh, convId }: { tk: EngineCard; me: boolean; fresh?: boolean; convId?: string }) {
   const on = useSwitch(SWITCH[tk.t]);
-  if (!on) return <Text style={{ color: me ? '#fff' : CC.ink, fontWeight: '700' }}>{tk.t === 'touch' ? touchName(tk.k) : tk.t === 'bounce' ? $t(K + 'bounce', 'Bouncing stickers') : tk.t === 'beat' ? $t(K + 'a_beat', 'A beat') : tk.t === 'game' ? $t(K + 'a_game', 'A game') : $t(K + 'a_kolam', 'A kolam')}</Text>;
-  return tk.t === 'touch' ? <TouchCard k={tk.k} me={me} fresh={fresh} /> : tk.t === 'bounce' ? <BounceCard kind={tk.k} n={tk.n} me={me} fresh={fresh} /> : tk.t === 'beat' ? <BeatCard beat={tk.beat} me={me} convId={convId} /> : tk.t === 'game' ? <GameChatCard id={tk.id} me={me} /> : <KolamCard spec={tk} me={me} fresh={fresh} convId={convId} />;
+  if (!on) return <Text style={{ color: me ? '#fff' : CC.ink, fontWeight: '700' }}>{tk.t === 'touch' ? touchName(tk.k) : tk.t === 'bounce' ? $t(K + 'bounce', 'Bouncing stickers') : tk.t === 'beat' ? $t(K + 'a_beat', 'A beat') : tk.t === 'game' ? $t(K + 'a_game', 'A game') : tk.t === 'deck' ? $t(K + 'a_deck', 'Study cards') : tk.t === 'swara' ? $t(K + 'a_swara', 'A singing lesson') : $t(K + 'a_kolam', 'A kolam')}</Text>;
+  return tk.t === 'touch' ? <TouchCard k={tk.k} me={me} fresh={fresh} /> : tk.t === 'bounce' ? <BounceCard kind={tk.k} n={tk.n} me={me} fresh={fresh} /> : tk.t === 'beat' ? <BeatCard beat={tk.beat} me={me} convId={convId} /> : tk.t === 'game' ? <GameChatCard id={tk.id} me={me} /> : tk.t === 'deck' ? <DeckChatCard id={tk.id} me={me} /> : tk.t === 'swara' ? <SwaraCard at={tk.at} me={me} convId={convId} /> : <KolamCard spec={tk} me={me} fresh={fresh} convId={convId} />;
 }
 const TILE = { width: 84, minHeight: 104, alignItems: 'center', justifyContent: 'center', gap: 4, borderRadius: 16, padding: 6, backgroundColor: CC.surface, borderWidth: 1, borderColor: CC.line } as const;
 /** In the attach sheet: a touch and a handful of stickers go with one tap, a beat and a kolam open their own page. */
 export function EngineTray({ convId, onSend, onOpen }: { convId: string; onSend: (words: string) => void; onOpen: (route: string, p: { convId: string }) => void }) {
-  const touch = useSwitch('touchMessages'), bounce = useSwitch('stickerBounce'), beat = useSwitch('beatMaker'), kolam = useSwitch('kolamMaker'), game = useSwitch('gameMaker'); const [open, setOpen] = useState<'' | 'touch' | 'bounce'>(''), [n, setN] = useState(8);
-  if (!touch && !bounce && !beat && !kolam && !game) return null; const flip = (x: 'touch' | 'bounce') => setOpen(o => (o === x ? '' : x)); const how: [number, string][] = [[5, $t(K + 'few', 'A few')], [8, $t(K + 'some', 'Some')], [14, $t(K + 'many', 'Many')]];
+  const touch = useSwitch('touchMessages'), bounce = useSwitch('stickerBounce'), beat = useSwitch('beatMaker'), kolam = useSwitch('kolamMaker'), game = useSwitch('gameMaker'), swara = useSwitch('swaraTutor'), deck = useSwitch('deckShare'); const [open, setOpen] = useState<'' | 'touch' | 'bounce'>(''), [n, setN] = useState(8);
+  if (!touch && !bounce && !beat && !kolam && !game && !swara && !deck) return null; const flip = (x: 'touch' | 'bounce') => setOpen(o => (o === x ? '' : x)); const how: [number, string][] = [[5, $t(K + 'few', 'A few')], [8, $t(K + 'some', 'Some')], [14, $t(K + 'many', 'Many')]];
   return <View style={{ width: '100%', gap: S.sm }}>
     <View style={wrap}>{touch ? <CChip icon="heart" label={$t(K + 'touch', 'Touch message')} active={open === 'touch'} onPress={() => flip('touch')} /> : null}{bounce ? <CChip icon="spark" label={$t(K + 'bounce', 'Bouncing stickers')} active={open === 'bounce'} onPress={() => flip('bounce')} /> : null}
-      {beat ? <CChip icon="play" label={$t(K + 'make_beat', 'Make a beat')} onPress={() => onOpen('BeatMaker', { convId })} /> : null}{kolam ? <CChip icon="star" label={$t(K + 'make_kolam', 'Make a kolam')} onPress={() => onOpen('KolamMaker', { convId })} /> : null}{game ? <CChip icon="spark" label={$t(K + 'make_game', 'Make a game')} onPress={() => onOpen('GameMaker', { convId })} /> : null}</View>
+      {beat ? <CChip icon="play" label={$t(K + 'make_beat', 'Make a beat')} onPress={() => onOpen('BeatMaker', { convId })} /> : null}{kolam ? <CChip icon="star" label={$t(K + 'make_kolam', 'Make a kolam')} onPress={() => onOpen('KolamMaker', { convId })} /> : null}{game ? <CChip icon="spark" label={$t(K + 'make_game', 'Make a game')} onPress={() => onOpen('GameMaker', { convId })} /> : null}{swara ? <CChip icon="mic" label={$t(K + 'make_swara', 'Singing lesson')} onPress={() => onOpen('SwaraTutor', { convId })} /> : null}{deck ? <CChip icon="star" label={$t(K + 'make_deck', 'Study cards')} onPress={() => onOpen('StudyDecks', { convId })} /> : null}</View>
     {touch && open === 'touch' ? <View style={wrap}>{(Object.keys(TOUCHES) as Touch[]).map(k => <Pressable key={k} accessibilityRole="button" accessibilityLabel={`${$t(K + 'send', 'Send')}: ${touchName(k)}`} onPress={() => onSend(touchToken(k))} style={TILE}><TouchArt k={k} size={56} /><Text style={{ fontSize: vfs(12), fontWeight: '700', textAlign: 'center', color: CC.ink }}>{touchName(k)}</Text></Pressable>)}</View> : null}
     {bounce && open === 'bounce' ? <><View style={wrap}>{how.map(([v, l]) => <CChip key={v} label={l} active={n === v} onPress={() => setN(v)} />)}</View><View style={wrap}>{BOUNCE.map(k => <Pressable key={k} accessibilityRole="button" accessibilityLabel={`${$t(K + 'send', 'Send')}: ${bounceName(k)}`} onPress={() => onSend(bounceToken(k, n))} style={TILE}><Svg width={48} height={48} viewBox="0 0 100 100">{SHAPE[k](PAINT[k][0])}</Svg><Text style={{ fontSize: vfs(12), fontWeight: '700', textAlign: 'center', color: CC.ink }}>{bounceName(k)}</Text></Pressable>)}</View></> : null}</View>;
 }

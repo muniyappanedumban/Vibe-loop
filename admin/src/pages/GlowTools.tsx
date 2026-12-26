@@ -4,20 +4,22 @@ import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { codeWord } from '../plainWords';
+import { todayIST } from '../financeHome';
 
 type Exp = { key: string; name: string; variants: string[]; percent: number; status: string; note?: string };
 export function GlowTools() {
   const { Card, ApiErr } = KIT;
   const [msg, setMsg] = useState<string | null>(null);
-  const month = new Date().toISOString().slice(0, 7); const [m, setM] = useState(month);
+  const month = todayIST().slice(0, 7); const [m, setM] = useState(month);
   const costs = useApi<any>(`/admin/costs/creators?month=${m}`); const exps = useApi<{ items: Exp[] }>('/admin/experiments');
   const [e, setE] = useState({ key: '', name: '', variants: 'a,b', percent: '10' });
+  const vs = e.variants.split(',').map(s => s.trim()).filter(Boolean), pc = Number(e.percent), good = /^[a-z0-9_-]{2,40}$/.test(e.key) && e.name.trim().length > 1 && vs.length > 1 && vs.length < 6 && Number.isInteger(pc) && pc > 0 && pc < 101;
   const save = async (body: any) => { setMsg(null); try { await api('/admin/experiments', { method: 'PUT', body }); exps.reload(); } catch (x: any) { setMsg(x?.message ?? 'Error'); } };
   return (
     <div className="grid">
       {msg ? <p className="small" role="status">{msg}</p> : null}
       <Card title="Usage per creator">
-        <label className="small">Month <input className="cc" aria-label="month" value={m} onChange={x => setM(x.target.value)} size={8} /></label>
+        <label className="small">Month <input className="cc" type="month" value={m} onChange={x => { if (x.target.value) setM(x.target.value); }} /></label>
         {costs.error ? <ApiErr msg={costs.error} off={costs.off} retry={costs.reload} /> : costs.data ? <>
           <p className="note">{costs.data.note}</p>
           <table className="small"><thead><tr><th>Creator</th><th>Stored MB</th><th>Share</th><th>Added MB</th><th>Drops</th><th>Video Drops</th></tr></thead><tbody>
@@ -31,11 +33,11 @@ export function GlowTools() {
           {x.status === 'running' ? <button className="btn" onClick={() => save({ ...x, status: 'stopped' })}>Stop</button> : null}
         </div>)}
         <div className="row small">
-          <input aria-label="key" placeholder="key" size={14} value={e.key} onChange={x => setE({ ...e, key: x.target.value })} />
-          <input aria-label="name" placeholder="name" size={14} value={e.name} onChange={x => setE({ ...e, name: x.target.value })} />
-          <input aria-label="variants" placeholder="a,b" size={10} value={e.variants} onChange={x => setE({ ...e, variants: x.target.value })} />
-          <input className="cc" aria-label="percent" value={e.percent} onChange={x => setE({ ...e, percent: x.target.value })} size={3} />
-          <button className="btn" onClick={() => save({ key: e.key, name: e.name, variants: e.variants.split(',').map(s => s.trim()).filter(Boolean), percent: Number(e.percent), status: 'draft' })}>Add draft</button>
+          <label>What is tried <input value={e.name} maxLength={80} placeholder="Bigger play button" onChange={x => setE({ ...e, name: x.target.value })} /></label>
+          <label>Short name <input value={e.key} maxLength={40} placeholder="big-play" onChange={x => setE({ ...e, key: x.target.value.toLowerCase().replace(/\s+/g, '-') })} /></label>
+          <label>Versions, 2 to 5, with a comma between <input value={e.variants} onChange={x => setE({ ...e, variants: x.target.value })} /></label>
+          <label>People who take part, % <input inputMode="numeric" value={e.percent} onChange={x => setE({ ...e, percent: x.target.value })} size={3} /></label>
+          <button className="btn" disabled={!good} onClick={() => save({ key: e.key, name: e.name.trim(), variants: vs, percent: pc, status: 'draft' })}>Add draft</button>
         </div>
       </Card>
     </div>);

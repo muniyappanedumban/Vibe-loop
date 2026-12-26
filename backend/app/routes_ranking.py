@@ -127,7 +127,8 @@ def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "inte
     scored.sort(key=lambda x: (-x[0], -x[1].at, x[1].id))
     ranked = [p for _, p in scored]
     if mode == "foryou": ranked = RK.with_discovery(ranked, ctx, cfg)  # discovery share first, then the per-author / category caps
-    ranked = RK.diversify(ranked, cfg, off + 2 * size)      # later pages ask for more and get the same beginning
+    from .handy_live import feed as _mix
+    ranked = RK.diversify(ranked, _mix(db, u, cfg), off + 2 * size)      # later pages ask for more and get the same beginning
     ranked = list({p.id: p for p in ranked}.values())  # never the same post twice in one feed (spec §16)
     if mode in ("foryou", "circle"): ranked = RK.own_first(ranked, u.id, t0)
     page = ranked[off:off + size]

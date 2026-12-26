@@ -2,10 +2,12 @@
 // smaller ones beside it. Used by my own profile and by everybody else's. Passed on: GET /users/{id}/passed-on, always with the first author.
 // Together: GET /users/{id}/tagged, posts this person said yes to; what still waits for my yes is one row to the page that already answers it.
 import { vsp } from '../theme/tokens';
+import { linkInk } from '../lib/linkInk';
 import { SmallPic } from './SmallPic';
 import React, { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { t as $t, useSwitch } from '../lib/config';
+import { nextStep } from '../lib/nextStep';
 import { call, online } from '../lib/api';
 import { useOwn, useOwnWord } from '../lib/own';
 import { hueGround, inkOn } from '../lib/contrast';
@@ -15,7 +17,7 @@ import { isVideoUrl, posterOf } from '../lib/uploads';
 import { mediaUri } from '../lib/mediaUri';
 import { C, S, T } from '../theme/tokens';
 import { Icon } from './Icon';
-import { Card, LoadState, Row, Choices, Segmented } from './UI';
+import { Btn, Card, LoadState, Row, Choices, Segmented } from './UI';
 
 const K = 'app.components.ProfileTabs.';
 export const isClip = (p: any) => p.mediaKind === 'video' || p.kind === 'motion' || isVideoUrl(p.mediaUrl);
@@ -46,7 +48,7 @@ export function Mosaic({ items, open, by }: { items: any[]; open: (p: any) => vo
 }
 
 export function ProfileTabs({ uid, own, name, posts, parts, open, navigation, state, empty, more }: { uid: string; own?: boolean; name: string; posts: any[]; parts: Parts; open: (p: any) => void; navigation: any;
-  /** loading, an error or a private account, shown in place of the posts */ state?: React.ReactNode; empty: string; /** my Saved and Liked tabs (glowProfileTabs) */ more?: { options: { key: string; label: string }[]; tab: string; setTab: (t: any) => void; items: any[] | null; err?: string } }) {
+  /** loading, an error or a private account, shown in place of the posts */ state?: React.ReactNode; empty: string; /** my Saved and Liked tabs (glowProfileTabs) */ more?: { options: { key: string; label: string }[]; tab: string; setTab: (t: any) => void; items: any[] | null; err?: string; older?: () => void; retry?: () => void; loading?: boolean } }) {
   const [tab, setTab] = useState<Tab>('posts'); const [got, setGot] = useState<{ tab: Tab; items: any[]; next: number | null } | null>(null); const [err, setErr] = useState<string | null>(null); const [waiting, setWaiting] = useState(0); const [busy, setBusy] = useState(false);
   const own1 = useOwn(), word = useOwnWord(); const name1 = (id: string, plain: string) => (own1 ? word(id, plain) : plain);      // our names (ownNames, OFF) or the plain ones
   const askOn = useSwitch('collabRequests'); const far = tab === 'passed' || tab === 'together'; const turn = React.useRef(0);
@@ -59,12 +61,12 @@ export function ProfileTabs({ uid, own, name, posts, parts, open, navigation, st
   const options = ([['posts', $t(K + 'posts', 'Posts')], ['watch', name1('watch', $t(K + 'videos', 'Videos'))], ...(parts?.reposts ? [['passed', own1 ? $t(K + 'passed', 'Passed on') : $t(K + 'reposts', 'Reposts')]] : []), ...(parts?.together ? [['together', name1('together', $t(K + 'tagged', 'Tagged'))]] : [])] as [Tab, string][])
     .map(([key, label]) => ({ key, label })).concat((more?.options ?? []) as any);
   const pick = (t: Tab) => { setTab(t); more?.setTab(t === 'saved' || t === 'liked' ? t : 'all'); };
-  const say = (w: string) => <Text style={[T.small, { marginVertical: S.md }]}>{w}</Text>;
+  const say = (w: string) => <Text style={[T.small, { marginVertical: S.md }]}>{w}</Text>; const first = own ? nextStep({ route: 'NewPost', params: { mode: 'post' }, title: $t('app.next.post', 'Make a post') }) : {};      // my own empty page leads to the composer
   const list = got?.tab === tab ? got : null; const kept = tab === 'saved' || tab === 'liked';
   return <View style={{ marginTop: S.lg }}>
     <Mo motionKey="glow.r72_profile_creator_tab_indicator_stretch" trigger={tab}>{options.length > 4 ? <View style={{ marginBottom: S.md }}><Choices options={options} value={tab} onChange={pick} /></View> : <Segmented options={options} value={tab} onChange={pick} style={{ marginBottom: S.md }} />}</Mo>
-    {kept ? more?.err ? <LoadState err={more.err} /> : <>{<Mosaic items={more?.items ?? []} by={name} open={open} />}{!more?.items?.length ? say($t(K + 'nothing', 'Nothing here yet.')) : null}</>
-      : !far ? <>{mine.length ? null : state}<Mosaic items={tab === 'watch' ? clips : mine} by={name} open={open} />{!state && !(tab === 'watch' ? clips : mine).length ? say(tab === 'watch' ? $t(K + 'no_videos', 'No videos yet.') : empty) : null}</>
+    {kept ? more?.err ? <LoadState err={more.err} onRetry={more.retry} /> : more?.loading ? <LoadState loading /> : <>{<Mosaic items={more?.items ?? []} by={name} open={open} />}{!more?.items?.length ? say($t(K + 'nothing', 'Nothing here yet.')) : null}{more?.older ? <Btn small kind="ghost" title={$t('app.next.more', 'Show more')} onPress={more.older} style={{ marginTop: S.sm }} /> : null}</>
+      : !far ? <>{mine.length ? null : state}<Mosaic items={tab === 'watch' ? clips : mine} by={name} open={open} />{!state && !(tab === 'watch' ? clips : mine).length ? <View style={{ marginVertical: S.md }}><LoadState empty={tab === 'watch' ? $t(K + 'no_videos', 'No videos yet.') : empty} {...first} /></View> : null}</>
       : err ? <LoadState err={err} onRetry={() => load()} /> : !list ? <LoadState loading /> : tab === 'passed' ? <>
         {list.items.map(x => <Card key={x.id} style={{ marginBottom: S.sm }} onPress={() => navigation.navigate('PostDetail', { id: x.post.id })}>
           <View style={{ flexDirection: 'row', gap: S.md, alignItems: 'center' }}>
@@ -75,6 +77,6 @@ export function ProfileTabs({ uid, own, name, posts, parts, open, navigation, st
         {own && waiting ? <Card style={{ marginBottom: S.md }}><Row icon="users" title={$t(K + 'waiting', 'Waiting for your yes: {n}').replace('{n}', String(waiting))} onPress={() => navigation.navigate('CollabRequests')} /></Card> : null}
         <Mosaic items={list.items} by={name} open={p => navigation.navigate('PostDetail', { id: p.id })} />
         {!list.items.length ? say($t(K + 'none_together', 'No posts with others yet.')) : null}{own ? <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'yes_first', 'Nobody sees these until you say yes.')}</Text> : null}</>}
-    {far && list?.next != null ? <Pressable disabled={busy} onPress={() => load(list.next!)} accessibilityRole="button" style={{ padding: vsp(14), alignItems: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t(K + 'more', 'Show more')}</Text></Pressable> : null}
+    {far && list?.next != null ? <Pressable disabled={busy} onPress={() => load(list.next!)} accessibilityRole="button" style={{ padding: vsp(14), alignItems: 'center' }}><Text style={{ color: linkInk(), fontWeight: '700' }}>{$t(K + 'more', 'Show more')}</Text></Pressable> : null}
   </View>;
 }

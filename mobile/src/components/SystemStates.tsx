@@ -1,4 +1,5 @@
 import { FirstLine } from './Glyph';
+import { linkInk } from '../lib/linkInk';
 import { topEdge } from '../lib/topEdge';
 import { vfs, vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
@@ -9,6 +10,7 @@ import { errCode } from '../lib/errCode';
 import { MotionArt } from './MotionArt';
 import { Icon, type IconName } from './Icon';
 import { useMotionArt } from '../lib/motion';
+import { useLightSignal, weakNow } from '../lib/lowSignal';
 import { C } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Linking, Platform } from 'react-native';
@@ -28,14 +30,14 @@ export function reportLatency(ms: number) {
 }
 
 export function SlowNetworkPill() {
-  const slow = useNetSpeed(s => s.slow);
+  const light = useLightSignal() && weakNow(), late = useNetSpeed(s => s.slow), slow = late || light;
   // Said for a few seconds each time the connection turns slow, then out of the way: it lies over the page's title (14 Dec, looked at on a slow line).
   const [said, setSaid] = useState(false); useEffect(() => { if (!slow) { setSaid(false); return; } const t = setTimeout(() => setSaid(true), 5000); return () => clearTimeout(t); }, [slow]);
   if (!slow || said) return null;
   return (
-    <View pointerEvents="none" accessibilityRole="alert" accessibilityLabel={$t("app.components.SystemStates.slow_connection_things_may_take_longer_t", "Slow connection. Things may take longer to load.")}
+    <View pointerEvents="none" accessibilityRole="alert" accessibilityLabel={light ? $t('app.components.SystemStates.light', 'Weak signal: small pictures, videos wait for a tap') : $t("app.components.SystemStates.slow_connection_things_may_take_longer_t", "Slow connection. Things may take longer to load.")}
       style={{ position: 'absolute', top: topEdge(54), alignSelf: 'center', backgroundColor: 'rgba(0,0,0,.72)', borderRadius: 999, paddingHorizontal: vsp(12), paddingVertical: vsp(6) }}>
-      <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }}>{$t("app.components.SystemStates.slow_connection_things_may_take_longer", "Slow connection · things may take longer")}</Text>
+      <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }}>{light ? $t('app.components.SystemStates.light', 'Weak signal: small pictures, videos wait for a tap') : $t("app.components.SystemStates.slow_connection_things_may_take_longer", "Slow connection · things may take longer")}</Text>
     </View>
   );
 }
@@ -96,7 +98,7 @@ export function MaintenanceSoon({ navigate }: { navigate: (route: string) => voi
         <Text style={{ color: C.ink, fontWeight: '800' }}>{$t('app.components.SystemStates.planned_work', 'Planned work')} · {when}</Text>
         <Text style={{ color: C.ink, marginTop: 2 }} numberOfLines={3}>{n.title}{n.body ? ` — ${n.body}` : ''}</Text>
         <Text style={{ color: C.inkSoft, marginTop: 2, fontSize: vfs(12) }}>{$t('app.components.SystemStates.planned_pause', 'LoopVib may pause for a while then. Your data is safe.')}</Text>
-        <Pressable onPress={() => navigate('ServiceStatus')} accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}><Text style={{ color: C.violet, fontWeight: '800' }}>{$t('app.components.SystemStates.planned_details', 'Service status')} →</Text></Pressable>
+        <Pressable onPress={() => navigate('ServiceStatus')} accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}><Text style={{ color: linkInk(), fontWeight: '800' }}>{$t('app.components.SystemStates.planned_details', 'Service status')} →</Text></Pressable>
       </View>
       <Pressable onPress={close} accessibilityRole="button" accessibilityLabel={$t('app.components.SystemStates.planned_close', 'Close this note')} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="close" size={18} color={C.inkSoft} /></Pressable>
     </View>
@@ -142,7 +144,7 @@ export function StatusPanel({ status, message, onRetry, empty }: { status?: numb
         : <View accessible={false} style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}><Icon name={ICON[kind]} size={32} color={C.violet} /></View>}
       <Text style={{ fontSize: vfs(18), fontWeight: '800', textAlign: 'center', color: C.ink }}>{title}</Text>
       <Text style={{ textAlign: 'center', color: C.inkSoft, marginTop: 6 }}>{body}</Text>
-      {onRetry && (kind === 'offline' || kind === 'error') ? <Pressable hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }} onPress={onRetry} accessibilityRole="button" style={{ marginTop: 14 }}><Text style={{ color: C.violet, fontWeight: '800' }}>{$t("app.components.SystemStates.try_again", "Try again")}</Text></Pressable> : null}
+      {onRetry && (kind === 'offline' || kind === 'error') ? <Pressable hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }} onPress={onRetry} accessibilityRole="button" style={{ marginTop: 14 }}><Text style={{ color: linkInk(), fontWeight: '800' }}>{$t("app.components.SystemStates.try_again", "Try again")}</Text></Pressable> : null}
     </View>
   );
 }

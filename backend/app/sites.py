@@ -43,6 +43,18 @@ def code(fmt: str) -> str:
     return code_of("sites", FORMATS[fmt])
 
 
+def two(look: str) -> tuple[str, str]:
+    """The two colours of a look: one of ours, or a pair from the owner's own photo (photoColours); anything else is blue."""
+    from .photo_colours import read_pair
+    from .user_themes import _mix
+    p = read_pair(look); return (p[0], _mix(p[1], "#000000", 0.35)) if p else LOOKS.get(look, LOOKS["blue"])
+
+
+def _look_ok(db: Session, u: M.User, look: str, was: str | None = None) -> None:
+    from .photo_colours import pair_ok
+    if look not in LOOKS and look != was and not pair_ok(db, u, look, "sites"): raise HTTPException(403, "Not available")
+
+
 # ---------------- switches and storage
 def may(db: Session, u: M.User | None, key: str | None = None) -> bool:
     from .feature_center import may as m
@@ -97,7 +109,7 @@ class Page(BaseModel):
 class SiteIn(BaseModel):
     kind: str = Field(pattern="^(resume|business|portfolio|bio|card|idcard)$")
     title: str = Field(min_length=1, max_length=80)
-    look: str = Field(default="blue", pattern="^(blue|sun|leaf|rose|ink|plum)$")
+    look: str = Field(default="blue", pattern="^(blue|sun|leaf|rose|ink|plum|photo:#[0-9A-Fa-f]{6}-#[0-9A-Fa-f]{6})$")
     design: str | None = Field(default=None, max_length=40)
     fields: dict = Field(default_factory=dict)
     pages: list[Page] = Field(default_factory=list, max_length=8)
@@ -160,7 +172,7 @@ def create(b: SiteIn, req: Request, u: M.User = Depends(current_user), db: Sessi
     need(db, u, KINDS[b.kind]); ids = _list(db, u.id)
     if len(ids) >= settings(db)["max"]: raise HTTPException(400, "You have made as many as your plan allows")
     if not _design_ok(db, b.kind, b.design): raise HTTPException(400, "That design is not available")
-    sid = secrets.token_hex(8); s = {"id": sid, "owner": u.id, **_clean(b), "published": False, "created": int(time.time()), "paid": {}}
+    _look_ok(db, u, b.look); sid = secrets.token_hex(8); s = {"id": sid, "owner": u.id, **_clean(b), "published": False, "created": int(time.time()), "paid": {}}
     s["slug"] = _slug(db, b.slug, s["title"], sid)
     _put(db, s); _set_list(db, u.id, [*ids, sid]); db.merge(M.KV(ns="siteslug", key=s["slug"], value=sid)); db.commit()
     return view(db, s, req)
@@ -170,6 +182,7 @@ def create(b: SiteIn, req: Request, u: M.User = Depends(current_user), db: Sessi
 def update(sid: str, b: SiteIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s = mine(db, u, sid)
     if b.kind != s["kind"]: raise HTTPException(400, "The kind can't change")
+    _look_ok(db, u, b.look, s["look"])
     from . import sites_manager as SM; SM.keep_version(db, s, "edit")      # website manager: the last 10 versions
     if not _design_ok(db, b.kind, b.design): raise HTTPException(400, "That design is not available")
     new = _slug(db, b.slug, b.title, sid) if b.slug and b.slug != s["slug"] else s["slug"]
@@ -305,7 +318,7 @@ def _blocks(bs: list) -> str:
 
 
 def page_html(s: dict, part: int = 0) -> str:
-    a, d = LOOKS.get(s["look"], LOOKS["blue"]); f = s["fields"]; k = s["kind"]
+    a, d = two(s["look"]); f = s["fields"]; k = s["kind"]
     if k == "resume":
         body = (f'<div class="res"><aside><div class="av">{E(s["title"][:1])}</div><h1>{E(s["title"])}</h1><p>{E(f.get("role"))}</p>'
                 f'<p>{E(f.get("email"))}<br>{E(f.get("phone"))}<br>{E(f.get("place"))}</p></aside><main>'
@@ -400,7 +413,7 @@ def render(s: dict, fmt: str) -> tuple[bytes, str]:
         c.save(); return b.getvalue(), "application/pdf"
     from PIL import Image, ImageDraw
     w, h = SIZE_MM.get(s["kind"], (210, 297)); px = lambda v: int(v / 25.4 * 150)      # noqa: E731  150 dpi
-    a, d = LOOKS.get(s["look"], LOOKS["blue"])
+    a, d = two(s["look"])
     im = Image.new("RGB", (px(w), px(h)), "white"); g = ImageDraw.Draw(im); g.rectangle([0, 0, px(w), px(12)], fill=d); y = px(16)
     for ln in lines:
         if y > px(h) - 20: break
@@ -426,10 +439,15 @@ class SettingsIn(BaseModel):
 
 
 @router.get("/admin/sites")
-def admin_list(q: str = "", a: M.User = Depends(perm("moderation.read")), db: Session = Depends(get_db)):
-    rows = db.scalars(select(M.KV).where(M.KV.ns == NS).limit(2000)).all()
-    out = [r.value for r in rows if isinstance(r.value, dict) and (not q or q.lower() in (r.value.get("title") or "").lower() or q == r.value.get("slug"))]
-    return {"sites": [{k: s.get(k) for k in ("id", "owner", "kind", "title", "slug", "published", "hidden", "created")} | {"paid": sorted((s.get("paid") or {}))} for s in out[:200]],
+def admin_list(q: str = "", offset: int = 0, a: M.User = Depends(perm("moderation.read")), db: Session = Depends(get_db)):
+    from sqlalchemy import func
+    from .kvutil import kv_ms
+    q = q.strip()[:80]; s = select(M.KV).where(M.KV.ns == NS); one = _get(db, sid) if q and (sid := _slug_owner(db, q.lower())) else None      # the exact link first, then the titles
+    if q: s = s.where(M.KV.value["title"].as_string().icontains(q, autoescape=True), M.KV.key != (one["id"] if one else ""))
+    total = (db.scalar(select(func.count()).select_from(s.subquery())) or 0) + bool(one); skip = max(0, offset)
+    rows = db.scalars(s.order_by(kv_ms("created").desc(), M.KV.key).offset(max(0, skip - bool(one))).limit(200 - bool(one and not skip))).all()
+    out = [*([one] if one and not skip else []), *(r.value for r in rows if isinstance(r.value, dict))]
+    return {"total": total, "sites": [{k: s.get(k) for k in ("id", "owner", "kind", "title", "slug", "published", "hidden", "created")} | {"paid": sorted((s.get("paid") or {}))} for s in out],
             "settings": settings(db), "formats": {f: code(f) for f in FORMATS}}
 
 

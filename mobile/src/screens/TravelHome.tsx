@@ -16,6 +16,7 @@ import { call } from '../lib/api';
 import { Side, useTravelOn } from '../lib/travel';
 import { TravelOff } from '../components/TravelOff';
 import { Crumb, HOME_ICON, HomeInfo, VILLAGE_ZOOM, Village, browseUrl, crumbLine, findable, homeTarget, villageLine } from '../lib/cityMap';
+import { HandyRow } from '../handy/Row';
 
 const K = 'app.screens.TravelHome.';
 type Browse = { level: 'states' | 'districts' | 'towns'; items: any[] };
@@ -72,5 +73,6 @@ export function TravelHome({ route, navigation }: any) {
         {list?.level === 'towns' ? <Text style={[T.small, { marginTop: 6, color: C.inkSoft }]}>{$t(K + 'source', "Towns and villages come from India Post's open list. Small hamlets may be missing.")}</Text> : null}
       </View> : null}
     </> : null}
+    <HandyRow sec="trip" ids={['shady-seat', 'last-bus-alarm', 'comfort-stops', 'rain-plan']} navigation={navigation} />
   </Screen>{toast}</View>;
 }

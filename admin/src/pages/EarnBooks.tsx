@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { usePeriod } from '../period';
 import { CreatorMoney, StoreAccess } from './StaffTools';
 import { KIT } from '../App';
+import { todayIST } from '../financeHome';
 import { api, useApi, downloadCsv, useShows } from '../api';
 import { codeWord } from '../plainWords';
 import { PageActions } from '../PageHead';
@@ -17,7 +18,7 @@ const paise = (n: number) => '₹' + (n / 100).toLocaleString('en-IN', { minimum
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
 type Creator = { creatorId: string; handle: string; status: string; features: Record<string, boolean>; note: string; reviewedBy: string | null; at: number;
   followers: number; adult: boolean; twoFactor: boolean; accountAgeDays: number | null; members?: number; pausedNew?: boolean };
-type Liab = { currency: string; total: number; creators: { creatorId: string; handle: string; available: number; pending: number; held: number; payoutRequested: number; owed: number; paidToDate: number; onHold: boolean }[] };
+type Liab = { currency: string; total: number; count?: number; availableTotal?: number; pendingTotal?: number; payoutRequestedTotal?: number; creators: { creatorId: string; handle: string; available: number; pending: number; held: number; payoutRequested: number; owed: number; paidToDate: number; onHold: boolean }[] };
 type Stmt = { creatorId: string; month: string; opening: number; closing: number; gross: number; commission: number; totalsByKind: Record<string, number>;
   lines: { date: string; kind: string; orderId: string; payoutId: string; gross: number; commission: number; tax: number; net: number; status: string; reference: string; note: string }[]; note: string };
 type Settle = { orders: number; totals: { gross: number; refunded: number; creatorShare: number; platformNet: number }; rows: { orderId: string; paidAt: string; provider: string; kind: string; creatorId: string; gross: number; refunded: number; creatorShare: number; platformNet: number; status: string }[]; note: string };
@@ -83,10 +84,10 @@ function Liability() {
   const r = useApi<Liab>('/admin/books/liability?limit=200');
   const [err, setErr] = useState<string | null>(null);
   return <Gate rs={[r]}>{() => <>
-    <div className="kpis"><Kpi label="Owed to creators" value={paise(r.data!.total)} sub={`${r.data!.creators.length} creators`} />
-      <Kpi label="Available now" value={paise(r.data!.creators.reduce((a, c) => a + c.available, 0))} />
-      <Kpi label="Pending (refund window)" value={paise(r.data!.creators.reduce((a, c) => a + c.pending, 0))} />
-      <Kpi label="Payouts requested" value={paise(r.data!.creators.reduce((a, c) => a + c.payoutRequested, 0))} /></div>
+    <div className="kpis"><Kpi label="Owed to creators" value={paise(r.data!.total)} sub={`${r.data!.count ?? r.data!.creators.length} creators`} />
+      <Kpi label="Available now" value={paise(r.data!.availableTotal ?? r.data!.creators.reduce((a, c) => a + c.available, 0))} />
+      <Kpi label="Pending (refund window)" value={paise(r.data!.pendingTotal ?? r.data!.creators.reduce((a, c) => a + c.pending, 0))} />
+      <Kpi label="Payouts requested" value={paise(r.data!.payoutRequestedTotal ?? r.data!.creators.reduce((a, c) => a + c.payoutRequested, 0))} /></div>
     <Card title="Owed to creators" extra={<><PageActions><button className="btn sm ghost" onClick={() => downloadCsv('/admin/books/liability?format=csv&limit=1000', 'creator-liability.csv').catch(e => setErr(e.message))}>Download CSV</button></PageActions> <button className="btn sm ghost" onClick={() => downloadCsv('/admin/books/liability?format=xlsx&limit=1000', 'creator-liability.xlsx').catch(e => setErr(e.message))}>Excel</button></>}>
       {err && <p className="note">{err}</p>}
       <table><thead><tr><th>Creator</th><th className="r">Available</th><th className="r">Pending</th><th className="r">Held</th><th className="r">Requested</th><th className="r">Owed</th><th className="r">Paid to date</th><th /></tr></thead><tbody>
@@ -100,7 +101,7 @@ function Liability() {
 
 function Statement() {
   const { Card, Kpi } = KIT;
-  const [cid, setCid] = useState(''); const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [cid, setCid] = useState(''); const [month, setMonth] = useState(todayIST().slice(0, 7));
   const [s, setS] = useState<Stmt | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const path = `/admin/books/statements/${encodeURIComponent(cid.trim())}?month=${month}`; useShows(s ? path : null);
   const load = async () => {
@@ -128,10 +129,10 @@ function Statement() {
 
 function Settlement() {
   const { Card, Kpi } = KIT;
-  const today = new Date(); const first = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1));
-  const [{ from, to }, setP] = usePeriod({ from: first.toISOString().slice(0, 10), to: today.toISOString().slice(0, 10) }); const setFrom = (v: string) => setP({ from: v }), setTo = (v: string) => setP({ to: v });
+  const today = todayIST();      // days are India's days, as on every bill
+  const [{ from, to }, setP] = usePeriod({ from: today.slice(0, 8) + '01', to: today }); const setFrom = (v: string) => setP({ from: v }), setTo = (v: string) => setP({ to: v });
   const [provider, setProvider] = useState(''); const [s, setS] = useState<Settle | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
-  const fromMs = Date.parse(from + 'T00:00:00Z'), toMs = Date.parse(to + 'T00:00:00Z') + 86_400_000;
+  const fromMs = Date.parse(from + 'T00:00:00+05:30'), toMs = Date.parse(to + 'T00:00:00+05:30') + 86_400_000;
   const path = `/admin/books/settlement?fromMs=${fromMs}&toMs=${toMs}${provider ? '&provider=' + provider : ''}`; useShows(s ? path : null);
   const load = async () => { setBusy(true); setErr(null); try { setS(await api<Settle>(path)); } catch (e: any) { setS(null); setErr(e?.message ?? 'Could not load'); } finally { setBusy(false); } };
   return <Card title="Settlement report (live paid orders)">

@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import { readBody } from './bodyRead';
 import { dropShared } from './sharedGet';
-import { plainError } from './plainError';
+import { plainError, refusal } from './plainError';
 const plainNames = (s: string): string => { try { return require('./config').plain(s); } catch { return s; } };   // config.ts imports this file, so it is asked for only when needed
 import { create } from 'zustand';
 import { reading } from './pulled';
@@ -49,6 +49,8 @@ export async function saveAccountToken(acc: Account, t: string, refresh?: string
   await secure.set(acc.id, t);
   moveTo(acc.id, () => useSession.setState({ accounts: exists ? s.accounts.map(a => (a.id === acc.id ? acc : a)) : [...s.accounts, acc], activeId: acc.id, token: t, mode: 'online' }));
 }
+/** A name changed on a profile page also goes to the accounts kept on this phone (the switcher, the games and the ID card read it there): it was written at sign-in only. */
+export const keepName = (r?: { id?: string; name?: string | null } | null) => { if (r?.name) useSession.setState(s => { const who = r.id ?? s.activeId; return { accounts: s.accounts.map(a => (a.id === who && a.name !== r.name ? { ...a, name: r.name! } : a)) }; }); };
 export async function activateAccount(id: string) { const t = await secure.get(id); if (!t) throw new ApiError(401, 'Session expired for this account — sign in again'); moveTo(id, () => useSession.setState({ activeId: id, token: t, mode: 'online' })); }
 /** Set by the outbox module (avoids an import cycle): drop a removed account's unsent items (message bodies, file uris) from the device. */
 let purgeOutbox: ((account: string) => void) | undefined;
@@ -137,12 +139,15 @@ const changed = () => new ApiError(0, 'You switched accounts', undefined, { code
 
 /** Set by lib/appPin. While it holds an account, the server must first hide that person's locked chats from this session; nothing else is asked until it has. no: goes up then, and answers asked for before count no more. */
 export const cover = { no: 0, holds: (_: string | null): boolean => false, clear: async (_: string | null): Promise<void> => {} };
+/** Set by handy/live/speed (OFF). heard: a page reads this address. again: the line broke while reading; after how many milliseconds it is asked once more, or null. */
+export const quick = { heard: (() => {}) as (path: string) => void, again: (() => null) as (asked: number) => number | null };
 /** vl1 13 Dec: a module's calls carry X-Module (ads: the server can refuse them while adsManagerApp is off). Never overrides the app's own headers. */
 export const moduleCall = (mod: string) => <T = any>(method: string, path: string, body?: any, timeoutMs = 12000): Promise<T> => call<T>(method, path, body, timeoutMs, undefined, false, { 'x-module': mod });
 export function call<T = any>(method: string, path: string, body?: any, timeoutMs = 12000, stepUp?: string, retried = false, extra?: Record<string, string>): Promise<T> {
   if (badPath(path)) return Promise.reject(new ApiError(404, 'This was not found. It may have been removed.'));   // an address built from a missing id never leaves the phone (it would reach a list, or another address)
   if (method !== 'GET') dropShared();   // any write clears the short shared-GET cache, so a screen never shows the old value after a change (vl8 13 Dec)
   const BB = require('./bootBundle'), acct = String(useSession.getState().activeId ?? '');   // bootstrapBundle (OFF): nothing held or awaited then
+  if (method === 'GET') quick.heard(path); else BB.dropEarly();      // a write may change what was read ahead
   if (method === 'GET' && BB.wants(path, acct)) return reading(BB.takeAsync(path, acct).then((b: any) => (b.hit ? (b.v as T) : send<T>(method, path, body, timeoutMs, stepUp, retried, extra))));
   const p = send<T>(method, path, body, timeoutMs, stepUp, retried, extra); return method === 'GET' ? reading(p) : p;
 }
@@ -153,7 +158,7 @@ async function send<T>(method: string, path: string, body?: any, timeoutMs = 120
   const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), timeoutMs); const t0 = Date.now();
   try {
     const r = await fetch(apiUrl + path, { method, signal: ctl.signal, headers: { ...(extra ?? {}), ...(process.env.EXPO_PUBLIC_STORE === 'play' ? { 'x-app-channel': 'play' } : {}), 'content-type': 'application/json', 'x-app-version': APP_VERSION, ...(Platform.OS !== 'web' || path.startsWith('/learn-route') ? { 'x-platform': Platform.OS } : {}) /* Learn Route opens for the app and the web apart, and asks which */, 'x-device-id': DEVICE_ID || (await loadDeviceId()), 'x-device-name': DEVICE_NAME, ...(stepUp ? { 'x-step-up': stepUp } : {}), ...(unlock ? { 'x-private-unlock': unlock } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
-    try { require('../components/SystemStates').reportLatency(Date.now() - t0); } catch {}
+    try { require('../components/SystemStates').reportLatency(Date.now() - t0); require('./lowSignal').noteAnswer(Date.now() - t0, true); } catch {}
     const data = await readBody(r, method);
     if (r.ok && renewsSession(method, path)) await keepRenewed({ has: id => useSession.getState().accounts.some(a => a.id === id), active: () => useSession.getState().activeId, set: secure.set, use: t => useSession.setState({ token: t }) }, callerId, data);
     if (gone()) throw changed();
@@ -191,12 +196,13 @@ async function send<T>(method: string, path: string, body?: any, timeoutMs = 120
       if (gone()) throw changed(); if (tok) return call<T>(method, path, body, timeoutMs, tok, false, extra);
       throw new ApiError(401, String(data.detail.message ?? "Confirm it's you to continue"), undefined, data);
     }
-    if (!r.ok) { const ra = parseInt(r.headers.get('retry-after') ?? '', 10); throw new ApiError(r.status, typeof data.detail === 'string' ? plainNames(plainError(data.detail)) : typeof data.detail?.message === 'string' ? plainNames(data.detail.message) : `Request failed (${r.status})`, isFinite(ra) ? ra : (data.detail?.retryAfterSec ?? undefined), data); }
+    if (!r.ok) { const ra = parseInt(r.headers.get('retry-after') ?? '', 10); throw new ApiError(r.status, plainNames(refusal(r.status, data.detail)), isFinite(ra) ? ra : (data.detail?.retryAfterSec ?? undefined), data); }
     // Paid to the company's own UPI ID (backend pay_direct): there is no payment page to open, so every way of buying ends on the one page with the QR and the UPI apps.
     if (method === 'POST' && data?.payUrl === null && typeof data.orderId === 'string' && !path.startsWith('/me/')) { try { require('./payResult').openPaymentResult(data.orderId); } catch { /* not mounted yet */ } }
     return data as T;
   } catch (e: any) {
-    if (e instanceof ApiError) throw e; if (gone()) throw changed();
+    if (e instanceof ApiError) throw e; if (gone()) throw changed(); try { require('./lowSignal').noteAnswer(Date.now() - t0, false); } catch { /* never in the way of the answer */ }
+    const w = method === 'GET' && e?.name !== 'AbortError' ? quick.again(asked) : null; if (w !== null) { clearTimeout(timer); await new Promise(f => setTimeout(f, w)); if (gone()) throw changed(); return send<T>(method, path, body, timeoutMs, stepUp, retried, extra, asked + 1); }
     throw new ApiError(0, e?.name === 'AbortError' ? 'Server did not respond' : "Can't reach LoopVib. Check your internet and try again.");
   } finally { clearTimeout(timer); }
 }

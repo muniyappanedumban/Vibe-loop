@@ -12,5 +12,10 @@ export function isLowEnd(): boolean {
   return cached;
 }
 /** Low-end matters only while the Skyline design is on (features.skyline). */
-export const lowEndNow = (cfg: any): boolean => (cfg?.features?.skyline === true && isLowEnd()) || lowBatteryNow(cfg);   // + low-battery mode (features.lowBatteryMode)
+export const lowEndNow = (cfg: any): boolean => (cfg?.features?.skyline === true && isLowEnd()) || lowBatteryNow(cfg) || (cfg?.features?.handyFast === true && olderPhone());   // + low-battery mode (features.lowBatteryMode)
+/** "Kind to old phones" (Handy answers, OFF): memory and age together say what the phone carries. The person can switch it off for themselves. */
+function olderPhone(): boolean {
+  if (process.env.EXPO_OS === 'web') return false;
+  try { if (!require('../handy/store').handyOn('fast-kind-to-old-phones')) return false; const D = require('expo-device'), year = D.deviceYearClass; return D.totalMemory > 0 && year > 0 && require('../handy/lib/core').phoneFit(D.totalMemory / GB, year, 100) < 55; } catch { return false; }
+}
 import { lowBatteryNow } from './lowBattery';

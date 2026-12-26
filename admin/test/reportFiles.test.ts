@@ -9,8 +9,8 @@ const py = read(new URL('../../backend/app/report_files.py', import.meta.url));
 test('report files: every report of the server is shown by a page, so its button appears', () => {
   const reps = [...py.matchAll(/Rep\(f?"[^"]+", (?:"[^"]+"|None), f?"([^"]+)"([^\n]*)/g)].map(m => /page="([^"]+)"/.exec(m[2])?.[1] ?? m[1].replace(/\.csv$/, ''));
   assert.ok(reps.length > 40);
-  // the address inside useApi(…), useShows(…) or the finance page's <Read path=…>
-  const missing = reps.filter(p => p.endsWith('{id}') ? !src.includes(p.replace('{id}', '${')) : !new RegExp(`(?:(?:useApi(?:<[^\\n]{0,400}?>)?|useShows)\\([^()\\n]{0,60}|path=[^\\n]{0,20}|const path = (?=[^\\n]*useShows\\().)${p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}['"\`?$]`).test(src));
+  // the address inside useApi(…), useMore(…), useShows(…) or the finance page's <Read path=…>
+  const missing = reps.filter(p => p.endsWith('{id}') ? !src.includes(p.replace('{id}', '${')) : !new RegExp(`(?:(?:use(?:Api|More)(?:<[^\\n]{0,400}?>)?|useShows)\\([^()\\n]{0,60}|path=[^\\n]{0,20}|const path = (?=[^\\n]*useShows\\().)${p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}['"\`?$]`).test(src));
   assert.deepEqual(missing, []);
 });
 test('report files: the reports of the open page, each with that page’s filters', () => {

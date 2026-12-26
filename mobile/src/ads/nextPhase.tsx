@@ -11,7 +11,7 @@ import { AskRajiHere } from '../components/AskRajiHere';
 import { moduleCall } from '../lib/api';
 import { useNewest } from '../lib/newest';
 import { t as $t, useSwitch } from '../lib/config';
-import { date, dateTime, num } from '../lib/locale';
+import { date, dateTime, rupees } from '../lib/locale';
 
 const call = moduleCall('ads'); const K = 'app.ads.next.'; const enc = encodeURIComponent;
 const said = (e: unknown) => (e instanceof Error ? e.message : $t(K + 'error', 'Something went wrong. Try again.'));
@@ -146,7 +146,7 @@ function LeadsTop() {
 }
 
 type Goal = { id: string; name: string; festival: string; target: number; saved: number; by: string; left: number; pct: number };
-const rs = (p: number) => `₹${num(p / 100, 3)}`;
+const rs = (p: number) => rupees(p);
 /** Festival savings goals (festivalSavings, OFF): the person's own record; the money stays in their bank. */
 export function SavingsGoals() {
   const [d, setD] = useState<{ items: Goal[]; note: string } | null>(null); const [name, setName] = useState(''); const [amt, setAmt] = useState(''); const [add, setAdd] = useState<Record<string, string>>({}); const [msg, setMsg] = useState<string | null>(null);

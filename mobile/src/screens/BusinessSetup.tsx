@@ -2,6 +2,7 @@
 // in five small steps over routes that were there already: POST /business/account (only when there is none), then PUT /org/page.
 // Nothing is sent before the last step (with formResume ON the phone keeps what was typed until then), and no money is asked for anywhere here.
 import React, { useEffect, useRef, useState } from 'react';
+import { linkInk } from '../lib/linkInk';
 import { Pressable, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Screen, Header, Btn, Field, Chip, ToggleRow, LoadState, useToast } from '../components/UI';
@@ -48,7 +49,7 @@ export function BusinessSetup() {
   };
   // bizSetupReview: an Edit link next to each answer on the last page, and a way straight back to it.
   const toCheck = () => { const w = problem(step, f, has); if (w) return show(WHY()[w], 'err'); setBack(false); setI(STEPS.length - 1); };
-  const editTo = (to: (typeof STEPS)[number] | undefined, label: string) => (review && to ? <Pressable accessibilityRole="button" accessibilityLabel={$t(K + 'rv_edit_a', 'Edit {what}').replace('{what}', label)} onPress={() => { setBack(true); setI(STEPS.indexOf(to)); }} hitSlop={8} style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'flex-end' }}><Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{$t(K + 'rv_edit', 'Edit')}</Text></Pressable> : null);
+  const editTo = (to: (typeof STEPS)[number] | undefined, label: string) => (review && to ? <Pressable accessibilityRole="button" accessibilityLabel={$t(K + 'rv_edit_a', 'Edit {what}').replace('{what}', label)} onPress={() => { setBack(true); setI(STEPS.indexOf(to)); }} hitSlop={8} style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'flex-end' }}><Text style={[T.small, { color: linkInk(), fontWeight: '700' }]}>{$t(K + 'rv_edit', 'Edit')}</Text></Pressable> : null);
   const line = (label: string, value: string, to?: (typeof STEPS)[number]) => <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.sm, marginBottom: S.xs, ...(review ? { alignItems: 'center' as const } : {}) }}><Text style={[T.small, { color: C.inkSoft }]}>{label}</Text><Text style={[T.small, { flexShrink: 1, textAlign: 'right' }, review ? { marginLeft: 'auto' } : null]}>{value || '-'}</Text>{editTo(to, label)}</View>;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={title} sub={`${$t(K + 'step', 'Step')} ${i + 1} / ${STEPS.length}`} />

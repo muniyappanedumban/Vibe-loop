@@ -1,6 +1,7 @@
 import { vsp } from '../../theme/tokens';
 import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { t as $t } from '../../lib/config';
+import { nextStep } from '../../lib/nextStep';
 import { Mo } from '../../lib/motionKit';
 import { usePulled } from '../../lib/usePulled';
 import { ReportFlag } from '../../components/ReportFlag';
@@ -246,7 +247,7 @@ export function ComplimentCards({ navigation }: any) {
         <Text style={T.tiny}>{$t("app.screens.extras.B10.to_a_friend", "TO A FRIEND")}</Text>
         {!fr ? (frErr ? <Btn small kind="ghost" title={$t("app.screens.extras.B10.reload_friends", "Reload friends")} onPress={reloadFr} /> : <ListLoading />)
           : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 }}>{fr.map(f => <Chip key={f.id} label={f.name} active={to === f.id} onPress={() => setTo(f.id)} />)}
-            {!fr.length ? <Empty text="Add friends first — cards go to friends only." /> : null}</View>}
+            {!fr.length ? <Empty text="Add friends first — cards go to friends only." {...nextStep({ route: 'Friends', title: $t('app.next.friends', 'Find friends') })} /> : null}</View>}
         <Text style={T.tiny}>{$t("app.screens.extras.B10.card_design", "CARD DESIGN")}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 }}>{d.templates.map(t => <Chip key={t.key} label={t.label.split(' — ')[0]} active={tpl === t.key} onPress={() => setTpl(t.key)} />)}</View>
         <Text style={T.small}>{d.templates.find(t => t.key === tpl)?.label}</Text>

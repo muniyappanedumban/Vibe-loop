@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Text } from 'react-native';
 import { t as $t, useConfig } from '../lib/config';
+import { flash } from '../lib/flash';
 import { call, online } from '../lib/api';
 import { Card, Row } from './UI';
 import { S, T } from '../theme/tokens';
@@ -14,7 +15,7 @@ export function QuestsCard() {
   const load = () => { if (on && online()) call<{ items: Q[] }>('GET', '/quests').then(r => setItems(r.items ?? [])).catch(() => setItems([])); };
   useEffect(() => { setItems([]); load(); }, [on]);
   if (!on || !items.length) return null;
-  const toggle = (q: Q) => call(q.started ? 'DELETE' : 'POST', `/quests/${q.id}/start`).then(load).catch(() => {});
+  const toggle = (q: Q) => call(q.started ? 'DELETE' : 'POST', `/quests/${q.id}/start`).then(load).catch((e: any) => flash(e?.message || $t("app.ux6.not_done", "That didn't work. Try again."), 'err'));
   return <Card style={{ marginBottom: S.md }}>
     <Text style={T.h3}>{$t("app.components.QuestsCard.title", "Missions")}</Text>
     <Text style={[T.small, { marginBottom: 6 }]}>{$t("app.components.QuestsCard.sub", "Visit the places and check in to tick them off")}</Text>

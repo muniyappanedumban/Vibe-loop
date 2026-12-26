@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useSyncExternalStore, useContext, useRef } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore, useContext, useMemo, useRef } from 'react';
 import { ReadsCtx } from './pageReads';
 import { refusal, SWITCHED_OFF } from './refusal';
 import { noteClosed, noteOpen } from './switchedOff';
@@ -17,10 +17,10 @@ const RKEY = 'vibeloop.admin.refresh';   // rotating refresh token (security O1)
 
 export interface ApiUser { tag?: string; id: string; email: string; handle: string; name: string; role: string; suspended: boolean; mfaRequired: boolean; createdAt: number; avatar?: string | null; lastSeenAt?: number | null ; twoFactor?: boolean;
   verified?: boolean; lastSignInAt?: number | null; failed30?: number; state?: string | null; district?: string | null; kind?: string; phones?: string[]; phoneChecked?: boolean; emailChecked?: boolean; plan?: string | null; closing?: boolean }
-export interface OverviewSpan { accounts: number; active: number; posts: number; reactions: number; reports: number; payments: number | null; paidPaise: number | null; failed?: number; adsPaise?: number; before?: Omit<OverviewSpan, 'before'> }
+export interface OverviewSpan { accounts: number; active: number; posts: number; reactions: number; reports: number; payments: number | null; paidPaise: number | null; failed?: number; adsPaise?: number; oursPaise?: number; before?: Omit<OverviewSpan, 'before'> }
 /** What is waiting right now (backend money_now.py); null for staff who may not see finance. */
-export interface MoneyNow { plansRunning: number; plansLate: number; plansEnded: number; paymentsWaiting: number; paymentsToCheck: number; refundsWaiting: number }
-export interface Overview { work?: { key: string; name: string; page: string; n: number }[]; critical?: Record<string, number>; money?: MoneyNow | null; periods?: Record<'day' | 'week' | 'month', OverviewSpan>; users: number; creators: number; loops: number; reactions: number; posts: number; openReports: number; pendingPayouts: number | null; pendingPrivacy: number; gross: number | null; fees: number | null }
+export interface MoneyNow { plansRunning: number; plansLate: number; plansEnded: number; paymentsWaiting: number; paymentsToCheck: number; refundsAsked?: number; refundsWaiting: number }
+export interface Overview { offered?: { products?: number; stores?: number; kinds?: { name: string; n: number }[]; campaigns?: number }; work?: { key: string; name: string; page: string; n: number }[]; critical?: Record<string, number>; money?: MoneyNow | null; periods?: Record<'day' | 'week' | 'month', OverviewSpan>; users: number; creators: number; loops: number; reactions: number; posts: number; openReports: number; pendingPayouts: number | null; pendingPrivacy: number; gross: number | null; fees: number | null }
 export interface Report { id: string; reporter: string; target: string; reason: string; reasonCode: string | null; status: string; at: number }
 export interface ApiPayout { id: string; creator: string; creatorId?: string; amount: number; /** rupees held back and sent (payoutTax) */ tax?: number; net?: number; status: string; at: number; reviewedBy: string | null; hold?: { reason: string; by: string; at: number } | null }
 export interface AuditRow { id: number; at: number; actor: string; action: string; detail: string }
@@ -261,6 +261,19 @@ export function useApi<T>(path: string | null) {
   const page = useContext(ReadsCtx), me = useRef({});      // UX 55: the page's own "Updated N min ago" counts this read
   useEffect(() => { if (!page || !path) return; page.put(me.current, { at, loading, reload }); const who = me.current; return () => page.drop(who); }, [page, path, at, loading, reload]);
   return { data, error, off, loading, reload, at };
+}
+
+/** A long list: the server gives at most `step` rows at a time. The first part loads like useApi; `more` adds the next one under it. A reload starts at the first part again. */
+export function useMore<T extends { id: string | number }>(path: string, step = 100) {
+  const r = useApi<T[]>(path); const [rest, setRest] = useState<T[]>([]), [end, setEnd] = useState(false), [busy, setBusy] = useState(false), [fault, setFault] = useState('');
+  const first = useRef(r.data); if (first.current !== r.data) { first.current = r.data; if (rest.length) setRest([]); if (end) setEnd(false); if (fault) setFault(''); }
+  const rows = useMemo(() => r.data && [...r.data, ...rest], [r.data, rest]); const n = rows?.length ?? 0;
+  const more = async () => {
+    const of = r.data; setBusy(true); setFault('');
+    try { const next = await api<T[]>(`${path}${path.includes('?') ? '&' : '?'}offset=${n}`); if (first.current !== of) return; const have = new Set(rows!.map(x => x.id)); setRest(x => [...x, ...next.filter(y => !have.has(y.id))]); setEnd(next.length < step); }
+    catch (e) { setFault((e as Error).message); } finally { setBusy(false); }
+  };
+  return { ...r, data: rows, more, busy, fault, full: !end && (r.data?.length ?? 0) >= step };
 }
 
 export type Uploaded = { url: string; kind: string; mime: string; size: number; name: string };

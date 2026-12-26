@@ -10,7 +10,7 @@ RAJI never pays, refunds, opens, prices or asks for anything here: both only rea
 import re
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 from . import models as M
 from .config_resolver import BASE
@@ -210,7 +210,7 @@ def note(db: Session, now: int | None = None) -> dict:
     import datetime as dt
     from . import finance_close as F, models_recon as R
     from .rji_plans import RjiSub
-    from .trust_models import TrustDoc
+    from .trust_models import TrustCheck, TrustDoc
     now = now or M.now_ms(); O = M.Order; today = dt.datetime.fromtimestamp((now + IST) / 1000, dt.timezone.utc).date(); day = lambda i: (today - dt.timedelta(days=i)).isoformat()
     real = (O.test_mode.is_(False), ~O.note.startswith("demo")); s, e = F._span(day(1)); y = F.figures(db, day(1), book=False); before = [F.figures(db, day(i), book=False)["gross"] for i in range(2, 9)]
     failed, tried = _n(db, O.status.in_(("failed", "expired")), O.at >= s, O.at < e, *real), _n(db, O.at >= s, O.at < e, *real)
@@ -218,8 +218,11 @@ def note(db: Session, now: int | None = None) -> dict:
             "from": [{"what": k, "n": x["orders"], "paise": x["amount"]} for k, x in sorted(y["paid"].items())], "page": "finance"},
            {"id": "failed", "say": f"{failed} of {tried} payments started yesterday failed or ran out of time." if tried else "No payment was started yesterday.", "from": [{"what": "Started", "n": tried}, {"what": "Failed or ran out", "n": failed}], "page": "money"}]
     unknown, refunds = _n(db, O.status.in_(("creating", "unknown")), *real), _n(db, R.Refund.status.in_(("requested", "processing")), R.Refund.order_id == O.id, *real)
-    papers = _n(db, TrustDoc.status.in_(("added", "in_review"))); wait = [{"what": "Payments without a clear answer", "n": unknown}, {"what": "Refunds not finished", "n": refunds}, {"what": "Papers to check", "n": papers}]
-    out.append({"id": "waiting", "say": "Waiting for a person: " + ", ".join(f"{x['what'].lower()} {x['n']}" for x in wait if x["n"]) + "." if any(x["n"] for x in wait) else "Nothing waits for a person.", "from": wait, "page": "money"})
+    from .models_shop import ShopStore
+    from .models_shop_drivers import ShopDriver      # papers: a check that waits, and what somebody added whose account, store or driving can't start without it
+    needs = or_(TrustDoc.user_id.in_(select(M.User.id).where(M.User.profile["idPending"].as_boolean() == True)), TrustDoc.user_id.in_(select(ShopStore.owner_id)), TrustDoc.user_id.in_(select(ShopDriver.user_id)))      # noqa: E712
+    papers = _n(db, TrustCheck.status == "in_review") + _n(db, TrustDoc.status.in_(("added", "in_review")), needs); wait = [{"what": "Payments without a clear answer", "n": unknown}, {"what": "Refunds not finished", "n": refunds}, {"what": "Papers to check", "n": papers}]
+    out.append({"id": "waiting", "say": "Waiting for a person: " + ", ".join(f"{x['what'].lower()} {x['n']}" for x in wait if x["n"]) + "." if any(x["n"] for x in wait) else "Nothing waits for a person.", "from": wait, "page": "refunds" if refunds else "txmon" if unknown else "trustdesk"})
     if j := _joined(db, s, e):
         names = {"join": "Verification amounts", "second": "Verification for another account", "creator": "Creator editions", "brand": "Brand editions"}; rows = [{"what": w, "n": j[k]["paid"], "paise": j[k]["amount"]} for k, w in names.items() if k in j]
         out.insert(1, {"id": "joining", "say": f"Joining and edition fees yesterday: {_many(sum(x['n'] for x in rows), 'payment')}, {_rs(sum(x['paise'] for x in rows))}. Accounts waiting for payment: {j.get('waiting', 0)}.", "from": [*rows, {"what": "Accounts waiting", "n": j.get("waiting", 0)}], "page": "finance"})
@@ -230,7 +233,7 @@ def note(db: Session, now: int | None = None) -> dict:
     if mid and (y["gross"] > 3 * mid or y["gross"] * 3 < mid): odd.append({"say": f"Much {'more' if y['gross'] > mid else 'less'} came in than on a usual day.", "from": [{"what": "Yesterday", "paise": y["gross"]}, {"what": "Middle of the 7 days before", "paise": mid}]})
     out.append({"id": "odd", "say": " ".join(x["say"] for x in odd) or "Nothing looks unusual.", "from": [z for x in odd for z in x["from"]], "page": "money"})
     S = M.Subscription; plans = _n(db, S.status == "active", S.renews_at >= now, S.renews_at < now + 7 * DAY); raji = _n(db, RjiSub.status == "active", RjiSub.ends_at >= now, RjiSub.ends_at < now + 7 * DAY)
-    out.append({"id": "ending", "say": f"{_many(plans + raji, 'plan')} will end or renew in the next 7 days." if plans + raji else "No plan ends in the next 7 days.", "from": [{"what": "LoopVib plans", "n": plans}, {"what": "RAJI plans", "n": raji}], "page": "subscriptions"})
+    out.append({"id": "ending", "say": f"{_many(plans + raji, 'plan')} will end or renew in the next 7 days." if plans + raji else "No plan ends in the next 7 days.", "from": [{"what": "LoopVib plans", "n": plans}, {"what": "RAJI plans", "n": raji}], "page": "subsdesk"})
     out.append(_checks(db, s, e))   # merged from the money brief (vibeloop10, 21 Dec): ledger, GST and UPI references, read only
     return {"day": day(1), "lines": out, "rule": "RAJI only reads totals. It never changes a price, gives money back or opens an account."}
 

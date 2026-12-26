@@ -88,3 +88,52 @@ def test_the_reviews_with_a_report_are_found(client):
         db.add_all([M.Report(reporter_id="usr_riya", target=f"review:{rs[0].id}", reason="x"), M.Report(reporter_id="usr_riya", target=f"review:{rs[1].id}", reason="x", status="closed"),
                     M.Report(reporter_id="usr_riya", target=rs[2].id, reason="x")]); db.flush()
         assert set(db.scalars(select(M.Review.id).where(M.Review.id.in_([r.id for r in rs]), _reported()))) == {rs[0].id}; db.rollback()
+
+
+def _remembering(db):
+    db.info["kv_once"], db.info["facts"] = {}, {}; return db      # as on a page that only reads
+
+
+def test_the_raji_plans_of_many_people_are_the_same_as_one_by_one(client, monkeypatch):
+    from app import rji_plans as RP, routes_subs
+    monkeypatch.setattr(routes_subs, "plan_features", lambda db, pid: ["rji:plus"])      # a LoopVib plan that carries RAJI Plus
+    now = M.now_ms()
+    with SessionLocal() as db:
+        ids = _people(db, 24, "tr")
+        for i, uid in enumerate(ids):
+            if i % 3 == 0: db.add(M.KV(ns="rji", key=f"admin:{uid}", value={"tier": "business", "until": now + DAY if i % 2 else now - DAY}))
+            if i % 4 == 0: db.add_all([RP.RjiSub(user_id=uid, tier=t, status=st, starts_at=now - DAY, ends_at=now + d * DAY) for t, st, d in (("pro", "cancelled", 2), ("plus", "active", 9), ("business", "ended", 9), ("enterprise", "active", -1))])
+            if i % 5 == 0: db.add(M.Subscription(user_id=uid, plan_id="plan_none", status="active", order_id=f"ord_{uid}", renews_at=now + 9 * DAY, at=now))
+        db.commit()
+    with SessionLocal() as db: plain = {i: RP.tier_of(db, db.get(M.User, i)) for i in ids}
+    assert {"free", "plus", "pro", "business"} <= set(plain.values())
+    n = []
+    for part in (ids[:4], ids):
+        with SessionLocal() as db:
+            _remembering(db); RP.tier_of(db, db.get(M.User, "usr_riya"))      # the settings every line shares
+            with Asked() as a: got = RP.tiers_of(db, [*part, "usr_nobody"])
+            n.append(a.n); assert got == {i: plain[i] for i in part}
+    assert n[1] <= n[0] + 1, n
+
+
+def test_a_list_of_businesses_is_the_same_as_one_by_one(client):
+    from app import models_ads as A
+    from app.enterprise_models import EntCompany
+    from app.routes_account_mode import NS as MODE
+    from app.routes_advertisers import adv_json, advs_json
+    with SessionLocal() as db:
+        ids = _people(db, 12, "bz"); advs = [A.Advertiser(owner_id=o, business_name=o, email="b@example.com", category="shop") for o in ids]; db.add_all(advs); db.flush()
+        for i, a in enumerate(advs):
+            for k in range(i % 3): db.add(A.AdWalletEntry(advertiser_id=a.id, kind="topup", amount=500 + k, idem=f"{a.id}:{k}"))
+            if i % 4 == 0: db.add(EntCompany(id=a.id))
+            if i % 3 == 0: db.add_all([M.KV(ns=MODE, key=a.owner_id, value={"mode": "professional"}), M.KV(ns="adv_kind", key=a.id, value={"kind": "agency"})])
+        db.commit(); keys = [a.id for a in advs]
+    with SessionLocal() as db: plain = [adv_json(db.get(A.Advertiser, k), db) for k in keys]
+    assert {p["wallet"] for p in plain} == {0, 500, 1001} and {p["needsBrand"] for p in plain} == {True, False} and {p["advertiserType"] for p in plain} == {"professional", "normal"}
+    n = []
+    for part in (keys[:3], keys):
+        with SessionLocal() as db:
+            _remembering(db); rows = [db.get(A.Advertiser, k) for k in part]
+            with Asked() as a: got = advs_json(rows, db)
+            n.append(a.n); assert got == plain[:len(part)]
+    assert n[1] <= n[0], n

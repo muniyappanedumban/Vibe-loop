@@ -6,6 +6,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi, useSettingsChanged } from '../api';
 import { codeWord } from '../plainWords';
+import { dayOf } from '../workMeta';
 
 type Place = { key: string; area: string; default: boolean; upload: boolean; heavy: boolean };
 type Motion = { master?: boolean; areas: Record<string, boolean>; places: Record<string, boolean>; [k: string]: unknown };
@@ -75,7 +76,7 @@ export function MotionGraphics() {
 
 function SlotRow({ s, done }: { s: Slot; done: () => void }) {
   const [url, setUrl] = useState(s.asset?.mediaUrl ?? ''); const [alt, setAlt] = useState(s.asset?.alt ?? '');
-  const [from, setFrom] = useState(s.asset?.startAt ? new Date(s.asset.startAt).toISOString().slice(0, 10) : ''); const [to, setTo] = useState(s.asset?.endAt ? new Date(s.asset.endAt).toISOString().slice(0, 10) : '');
+  const [from, setFrom] = useState(dayOf(s.asset?.startAt)); const [to, setTo] = useState(dayOf(s.asset?.endAt));
   const [msg, setMsg] = useState<string | null>(null);
   const ist = (d: string) => d ? new Date(`${d}T00:00:00+05:30`).getTime() : null;
   const put = async (mediaUrl: string | null) => { setMsg(null); try { await api(`/admin/motion/assets/${s.key}`, { method: 'PUT', body: { mediaUrl, alt, startAt: ist(from), endAt: ist(to) } }); setMsg(mediaUrl ? 'Saved successfully.' : 'Removed'); done(); } catch (e: any) { setMsg(e?.message ?? String(e)); } };

@@ -76,7 +76,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .link-arrow:hover { text-decoration: underline; text-underline-offset: 4px; }
 .link-arrow svg { transition: transform var(--dur-2) var(--ease); }
 .link-arrow:hover svg { transform: translateX(3px); }
-@media (max-width: 640px), (pointer: coarse) { .link-arrow { min-height: 44px; } }      /* room for a thumb (tests/e2e/sizes.mjs) */
+@media (max-width: 640px), (pointer: coarse) { .link-arrow, .btn--sm { min-height: 44px; } }      /* room for a thumb (tests/e2e/sizes.mjs) */
 
 /* ---------- header ---------- */
 .announce { background: var(--ink); color: var(--bg); font-size: var(--fs-label); }
@@ -267,6 +267,8 @@ a.card:focus-visible { box-shadow: var(--ring); border-radius: var(--r-lg); }
 .field .hint { font-size: var(--fs-label); color: var(--ink-soft); }
 .input, .select, .textarea { width: 100%; min-height: 48px; padding: 0.7rem 0.9rem; border-radius: var(--r-sm); border: 1px solid var(--line-strong); background: var(--bg-elev); color: var(--ink); transition: border-color var(--dur-1), box-shadow var(--dur-1); }
 .textarea { min-height: 140px; resize: vertical; }
+/* Safari draws a list field its own way, 24px high; ours has the same height everywhere and its own small arrow. */
+.select { -webkit-appearance: none; appearance: none; padding-right: 2.4rem; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-size: 6px 6px; background-position: right 20px center, right 14px center; background-repeat: no-repeat; }
 .input:hover, .select:hover, .textarea:hover { border-color: var(--ink-soft); }
 .input:focus-visible, .select:focus-visible, .textarea:focus-visible { border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 30%, transparent); border-radius: var(--r-sm); }
 .input[aria-invalid="true"], .select[aria-invalid="true"], .textarea[aria-invalid="true"] { border-color: var(--c-error); }

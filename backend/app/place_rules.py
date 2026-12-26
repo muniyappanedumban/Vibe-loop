@@ -59,8 +59,9 @@ class LangIn(BaseModel):
 
 @router.get("/admin/places/languages")
 def get_languages(a: M.User = Depends(CFG_READ), db: Session = Depends(get_db)):
+    from .config_resolver import ALL_LANGS
     own = _row(db, "languages")
-    return {"on": _langs_on(db), "states": [{"state": s, "languages": langs_for(db, s), "changed": s in own, **({k: own[s].get(k) for k in ("by", "at", "reason")} if s in own else {})}
+    return {"on": _langs_on(db), "known": list(ALL_LANGS), "states": [{"state": s, "languages": langs_for(db, s), "changed": s in own, **({k: own[s].get(k) for k in ("by", "at", "reason")} if s in own else {})}
                                                          for s in sorted(set(DEFAULT_LANGS) | set(own))]}
 
 @router.put("/admin/places/languages")

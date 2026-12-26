@@ -277,14 +277,16 @@ def _complete(db: Session, sid: str, u: M.User):
     from .media_privacy import strip_file
     from .routes_trust import on_new_media, sha256_file
     sha = sha256_file(final)      # the blocklist knows the original bytes
-    strip_file(final, s.mime); size = os.path.getsize(final)   # then EXIF/GPS removed (v7 §14)
+    from . import edited_signs as ES
+    says = ES.at_upload(db, u, final, s.mime)      # what the file itself says, before its notes go (editedSigns, OFF)
+    strip_file(final, s.mime); ES.put_mark(db, u, final, s.mime, says); size = os.path.getsize(final)   # then EXIF/GPS removed (v7 §14)
     s = db.get(M.UploadSession, sid, with_for_update=True, populate_existing=True)
     if not s or s.done:      # cancelled meanwhile, or somebody else finished it
         os.remove(final)
         if s and s.media_id: return media_out(db.get(M.MediaFile, s.media_id), s.ext)
         raise HTTPException(404, "Upload not found")
     mf = M.MediaFile(id=mid, owner_id=u.id, mime=s.mime, size=size, kind=s.kind, name=s.filename, duration_sec=dur)
-    db.add(mf); on_new_media(db, mf, final, u, sha)
+    db.add(mf); ES.keep(db, mf, says); on_new_media(db, mf, final, u, sha)
     s.done, s.media_id = True, mid
     ext, mime = s.ext, s.mime
     audit(db, u.handle, "upload.complete", f"{mid} {mime} {s.size}B"); db.commit()

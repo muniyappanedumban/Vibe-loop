@@ -222,6 +222,8 @@ from .social_engines import NEW_KEYS as _SE   # the social engines, lenses and f
 for _k in _SE: BASE["features"].setdefault(_k, False)
 from .engines26 import NEW_KEYS as _E26   # the new engines of 26 Dec (vibeloop9), all OFF
 for _k in _E26: BASE["features"].setdefault(_k, False)
+from .handy_keys import NEW_KEYS as _HK   # Handy answers, owner's yes 26 Dec (vibeloop4): one main switch and one for each part, all OFF
+for _k in _HK: BASE["features"].setdefault(_k, False)
 BASE["features"].setdefault("postLinks", False)     # owner 21 Dec (next phase): a website on a photo/video/post, shown as a link bar (vibeloop3)
 BASE["features"].setdefault("inAppBrowser", False)  # owner 21 Dec (next phase): links open in a sheet inside the app (posts and Hush), after the link check (vibeloop3)
 BASE["features"]["placeBlinks"] = False  # L1327 (vibeloop4): "Blinks from <place>": live Blinks for everyone with that place name; never under-18s, never coordinates

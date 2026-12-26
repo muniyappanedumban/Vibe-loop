@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { call, online } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
+import { nextStep } from '../lib/nextStep';
 import { Mo } from '../lib/motionKit';
 import { Card, Header, LoadState, Row, Screen } from '../components/UI';
 import { S, T } from '../theme/tokens';
@@ -21,7 +22,7 @@ export function Constellation({ navigation }: any) {
   return <Screen onRefresh={on && online() ? async () => load() : undefined}>
     <Header title={$t("app.screens.Constellation.title", "Constellation")} sub={$t("app.screens.Constellation.sub", "People who share your interests")} />
     {!on ? <Text style={T.small}>{$t("app.screens.Constellation.off", "Constellation isn't available right now.")}</Text>
-      : <LoadState offline={!online()} loading={!g && !err} err={g ? null : err} onRetry={load} empty={g && !list.length ? $t("app.screens.Constellation.empty", "Pick some interests to see your constellation.") : null} />}
+      : <LoadState offline={!online()} loading={!g && !err} err={g ? null : err} onRetry={load} empty={g && !list.length ? $t("app.screens.Constellation.empty", "Pick some interests to see your constellation.") : null} {...nextStep({ route: 'FeedPrefs', title: $t('app.next.interests', 'Choose interests') })} />}
     {on ? list.map(s => <Mo key={s.id} motionKey="glow.interest_chips" trigger={s.people.length}><Card style={{ marginBottom: S.md }}>
       <Text style={T.h3}>{s.label}</Text>
       {s.people.length ? <View>{s.people.map(p => <Row key={p.id} icon="user" title={p.name} sub={`@${p.handle}`} onPress={() => navigation.navigate('VibeId', { id: p.id })} />)}</View>

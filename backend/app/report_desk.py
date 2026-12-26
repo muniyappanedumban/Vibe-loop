@@ -204,6 +204,23 @@ def report_order():
     live = M.Report.status.in_(("open", "escalated"))
     return (case((live, 0), else_=1), case((live, M.Report.at), else_=-M.Report.at), M.Report.id)
 
+def payout_order():
+    """Payouts to decide first, then those approved or on their way, who has waited longest on top; then the newest of the rest."""
+    s, t = M.Payout.status, M.Payout.at; ask, go = s == "pending_review", s.in_(("approved", "processing"))
+    return (case((ask, 0), (go, 1), else_=2), case((or_(ask, go), t), else_=-t), M.Payout.id)
+
+def privacy_order():
+    """The same for requests about a person's data: to do, then with a day set, then done."""
+    s, t = M.PrivacyRequest.status, M.PrivacyRequest.at; ask, dated = s == "pending", s == "scheduled"
+    return (case((ask, 0), (dated, 1), else_=2), case((or_(ask, dated), t), else_=-t), M.PrivacyRequest.id)
+
+def seen_by(db: Session, a: M.User) -> list:
+    """The reports this staff member may see, in the list and in every count: only their states, and none about themselves (who reported them stays unknown to them)."""
+    from .report_target import of_person
+    from .staff_security import report_in_zones, staff_zones
+    out = [report_in_zones(z)] if (z := staff_zones(db, a)) else []
+    return out if a.role == "owner" else [*out, *(M.Report.target.not_in(q) for q in of_person(a.id))]
+
 def waiting(db: Session) -> list[dict]:
     """For alert_sink, every minute: two counts. "open" = nobody has touched it."""
     now = M.now_ms(); n = lambda *w: db.scalar(select(func.count()).select_from(M.Ticket).where(M.Ticket.status == "open", *w)) or 0      # noqa: E731

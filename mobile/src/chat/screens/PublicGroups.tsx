@@ -11,9 +11,9 @@ import { LoadState } from '../../components/UI';
 import { CATEGORIES, catLabel, publicGroupsOn, joinResult, LABEL_GROUP, LABEL_HOOD } from '../../lib/publicGroups';
 
 type Item = { id: string; title: string; purpose?: string; category?: string; size: number; member: boolean; approval: boolean };
-export function PublicGroups({ navigation }: any) {
+export function PublicGroups({ navigation, route }: any) {
   const on = useConfig(x => publicGroupsOn(x.cfg.features)); const { toast, show } = useCToast();
-  const [q, setQ] = useState(''); const [cat, setCat] = useState<string | null>(null); const [items, setItems] = useState<Item[] | null>(null); const [next, setNext] = useState<string | null>(null); const [asked, setAsked] = useState<string[]>([]);
+  const [q, setQ] = useState(''); const [cat, setCat] = useState<string | null>(route?.params?.category ?? null); const [items, setItems] = useState<Item[] | null>(null); const [next, setNext] = useState<string | null>(null); const [asked, setAsked] = useState<string[]>([]);
   const [no, setNo] = useState<string | null>(null); const turn = useRef(0);      // a late answer to older words never replaces a newer one
   const near = useConfig(x => (x.cfg.features as any)?.groupsNearMe === true); const [st, setSt] = useState(''); const [city, setCity] = useState('');   // groups near me (21 Dec, OFF)
   const load = (before?: string | null) => { const my = before ? turn.current : ++turn.current; setNo(null); return call<{ items: Item[]; next: string | null }>('GET', `/groups/discover?q=${encodeURIComponent(q.trim())}${cat ? `&category=${cat}` : ''}${near && st.trim().length === 2 ? `&state=${st.trim()}` : ''}${near && city.trim() ? `&city=${encodeURIComponent(city.trim())}` : ''}${before ? `&before=${encodeURIComponent(before)}` : ''}&limit=20`)

@@ -1,5 +1,6 @@
 // CAT10K M054.A05 contextual tips: a one-time hint next to the thing it explains. "Got it" hides it for good (this phone).
 import { C, vfs, vsp } from '../theme/tokens';
+import { readOn } from '../lib/contrast';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -17,7 +18,7 @@ export function Tip({ id, text, app = 'glow', dark }: { id: string; text: string
   return (
     <View accessibilityRole="text" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: vsp(10), borderRadius: 12, marginBottom: 8, backgroundColor: k ? k.surface2 : dark ? '#173B66' : '#EFE9FF' }}>
       <Icon name="bulb" size={18} color={k ? k.accent : dark ? '#fff' : '#6C3BFF'} /><Text style={{ flex: 1, color: k ? k.ink : dark ? '#fff' : '#2A1F5C', fontSize: vfs(13) }}>{text}</Text>
-      <Pressable onPress={() => { setShow(false); AsyncStorage.setItem(key, '1').catch(() => {}); }} accessibilityRole="button" hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }}><Text style={{ fontWeight: '700', color: k ? k.accent : dark ? '#fff' : '#6C3BFF' }}>{$t("app.components.Tip.got_it", "Got it")}</Text></Pressable>
+      <Pressable onPress={() => { setShow(false); AsyncStorage.setItem(key, '1').catch(() => {}); }} accessibilityRole="button" hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }}><Text style={{ fontWeight: '700', color: k ? readOn(k.accent, k.surface2) : dark ? '#fff' : '#6C3BFF' }}>{$t("app.components.Tip.got_it", "Got it")}</Text></Pressable>
     </View>
   );
 }

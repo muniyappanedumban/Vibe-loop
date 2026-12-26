@@ -288,6 +288,7 @@ from . import privacy_rules; app.include_router(privacy_rules.router)  # CAT10K 
 from . import vibe_rooms; app.include_router(vibe_rooms.router)  # R167.14 themed rooms over the existing rooms (vibeRooms OFF)
 from . import experiments; app.include_router(experiments.router)
 from . import growth_metrics; app.include_router(growth_metrics.router)  # L282/L1499 churn, win-back size, ARPU (staff analytics)  # L274 experiments with holdouts on the existing rollouts
+from . import search_categories; app.include_router(search_categories.router)  # top categories in the one search (searchCategories OFF)
 from . import search_all; app.include_router(search_all.router)  # R165 one search over every category (unifiedSearch OFF)
 from . import audience_hours; app.include_router(audience_hours.router)  # L1055 audience active hours for creators (audienceHours OFF)
 from . import group_tools; app.include_router(group_tools.router)  # CAT10K M029 groups + M030 moderation
@@ -965,7 +966,7 @@ def react_post(pid: str, b: dict, u: M.User = Depends(current_user), db: Session
     else:
         from sqlalchemy.dialects.postgresql import insert as _ins
         new = db.execute(_ins(M.PostReaction).values(user_id=u.id, post_id=pid, key=key, at=M.now_ms()).on_conflict_do_nothing()).rowcount      # a double tap: one like
-        if new: from .social_notify import post_reaction; post_reaction(db, u, p)   # Glow activity + push (first reaction only)
+        if new: from .social_notify import post_reaction; post_reaction(db, u, p); __import__("app.handy_live", fromlist=["attention"]).attention(db, u, p)   # Glow activity + push (first reaction only)
     db.commit()
     from .live_counts import after_react; after_react(db, p)      # L1606: the author's live counter (liveReactionCounts, OFF)
     return post_json(db, p, u)
@@ -1162,18 +1163,20 @@ def admin_overview(a: M.User = Depends(perm()), db: Session = Depends(get_db)):
     from . import activity as A
     from . import money_now as MN
     from .perms import user_perms
-    money = "finance.read" in user_perms(db, a)      # sums of money only for staff who may see finance
+    from .report_desk import seen_by
+    may = user_perms(db, a); money = "finance.read" in may      # sums of money only for staff who may see finance
     c = lambda m, *w: db.scalar(select(func.count()).select_from(m).where(*w))
+    mine = seen_by(db, a); O = M.Order
+    sold, fees = db.execute(select(func.coalesce(func.sum(O.amount), 0), func.coalesce(func.sum(O.fee), 0)).where(O.status.in_(("paid", "refunded")), O.test_mode.is_(False), O.provider != "credits", ~O.note.startswith("demo"))).one() if money else (0, 0)
     t = A.today()
     now = M.now_ms()
     def span(days: int, back: int = 0) -> dict:      # today, the last 7 and the last 30 India days, today counted; test payments left out. back: the same length just before, up to the same time of day
-        first, last = A.day_add(t, 1 - days - back), A.day_add(t, -back); lo, hi, O = A.day_start_ms(first), now - back * 86_400_000 + (0 if back else 60_000), M.Order; when = lambda col: (col >= lo, col < hi)      # noqa: E731
+        first, last = A.day_add(t, 1 - days - back), A.day_add(t, -back); lo, hi = A.day_start_ms(first), now - back * 86_400_000 + (0 if back else 60_000); when = lambda col: (col >= lo, col < hi)      # noqa: E731
         n, paise = db.execute(select(func.count(), func.coalesce(func.sum(O.amount), 0)).where(*when(O.paid_at), O.status.in_(("paid", "refunded")), O.test_mode.is_(False), O.provider != "credits")).one()
-        return {"accounts": c(M.User, *when(M.User.created_at)), "active": A.distinct_between(db, first, last), "posts": c(M.Post, *when(M.Post.at)), "reactions": c(M.Reaction, *when(M.Reaction.at)), "reports": c(M.Report, *when(M.Report.at)), "payments": n if money else None, "paidPaise": int(paise) if money else None, **(MN.of_time(db, lo, hi) if money else {})}
-    return {"money": MN.now(db) if money else None, "periods": {k: {**span(n), "before": span(n, n)} for k, n in (("day", 1), ("week", 7), ("month", 30))}, "users": c(M.User), "creators": c(M.User, M.User.role == "creator"), "loops": c(M.Loop), "reactions": c(M.Reaction), "posts": c(M.Post),
-            "openReports": c(M.Report, M.Report.status == "open"), "pendingPayouts": c(M.Payout, M.Payout.status == "pending_review") if money else None,
-            "pendingPrivacy": c(M.PrivacyRequest, M.PrivacyRequest.status == "pending"), "gross": float(db.scalar(select(func.coalesce(func.sum(M.Txn.gross), 0)))) if money else None,
-            "fees": float(db.scalar(select(func.coalesce(func.sum(M.Txn.fee), 0)))) if money else None, "work": _work_meta.home(db, a), "critical": _work_meta.critical(db, a)}      # UX 58: every work queue, and what can't wait
+        return {"accounts": c(M.User, *when(M.User.created_at)), "active": A.distinct_between(db, first, last), "posts": c(M.Post, *when(M.Post.at)), "reactions": c(M.Reaction, *when(M.Reaction.at)), "reports": c(M.Report, *when(M.Report.at), *mine), "payments": n if money else None, "paidPaise": int(paise) if money else None, **(MN.of_time(db, lo, hi) if money else {})}
+    return {"money": MN.now(db) if money else None, "offered": MN.offered(db, may), "periods": {k: {**span(n), "before": span(n, n)} for k, n in (("day", 1), ("week", 7), ("month", 30))}, "users": c(M.User), "creators": c(M.User, M.User.role == "creator"), "loops": c(M.Loop), "reactions": c(M.Reaction), "posts": c(M.Post),
+            "openReports": c(M.Report, M.Report.status.in_(("open", "escalated")), *mine), "pendingPayouts": c(M.Payout, M.Payout.status == "pending_review") if money else None,
+            "pendingPrivacy": c(M.PrivacyRequest, M.PrivacyRequest.status == "pending"), "gross": int(sold) / 100 if money else None, "fees": int(fees) / 100 if money else None, "work": _work_meta.home(db, a), "critical": _work_meta.critical(db, a)}      # UX 58: every work queue, and what can't wait
 
 @app.get("/admin/users")
 def admin_users(q: str = Query("", max_length=100), limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("users")), db: Session = Depends(get_db),
@@ -1249,15 +1252,17 @@ def bulk_suspend(b: BulkSuspendIn, a: M.User = Depends(perm("users")), db: Sessi
     return {"done": done, "failed": failed}
 @app.get("/admin/reports")
 def admin_reports(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
+    from .report_desk import report_order, seen_by
     from .report_target import states
-    from .staff_security import report_in_zones, staff_zones
-    s = select(M.Report).order_by(*__import__("app.report_desk", fromlist=["x"]).report_order()).offset(offset).limit(page(limit))
-    if (z := staff_zones(db, a)): s = s.where(report_in_zones(z))
-    if a.role != "owner":
-        from .report_target import of_person
-        s = s.where(*(M.Report.target.not_in(q) for q in of_person(a.id)))      # who reported them stays unknown to them
+    s = select(M.Report).where(*seen_by(db, a)).order_by(*report_order()).offset(offset).limit(page(limit))
     rows = db.scalars(s).all(); st = states(db, [r.target for r in rows]); who = __import__("app.staff_security", fromlist=["x"]).may_see(db, a, "moderation.write")      # who reported it: for those who decide
     return [{"id": r.id, "reporter": r.reporter_id if who else None, "target": r.target, "targetState": st[r.target], "reason": r.reason, "reasonCode": r.reason_code, "status": r.status, "at": r.at} for r in rows]
+@app.get("/admin/reports-count")
+def admin_reports_count(a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
+    """How many there are in all: the list above is cut after 100."""
+    from .report_desk import seen_by
+    n = dict(db.execute(select(M.Report.status, func.count()).where(*seen_by(db, a)).group_by(M.Report.status)).all())
+    return {"open": n.get("open", 0), "escalated": n.get("escalated", 0), "decided": n.get("approved", 0) + n.get("removed", 0)}
 @app.patch("/admin/reports/{rid}")
 def admin_report(rid: str, b: dict, a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
     r = db.get(M.Report, rid)
@@ -1278,8 +1283,9 @@ def admin_report_content(rid: str, a: M.User = Depends(perm("moderation")), db: 
     d = content(db, r.target); audit(db, a.handle, "moderation.view", f"{r.id}"); db.commit(); return d
 @app.get("/admin/payouts")
 def admin_payouts(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("payouts")), db: Session = Depends(get_db)):
-    rows = db.execute(select(M.Payout, M.User.handle).join(M.User, M.User.id == M.Payout.creator_id).order_by(M.Payout.at.desc(), M.Payout.id).offset(offset).limit(page(limit))).all()
     from .ledger import PayoutHold
+    from .report_desk import payout_order
+    rows = db.execute(select(M.Payout, M.User.handle).join(M.User, M.User.id == M.Payout.creator_id).order_by(*payout_order()).offset(offset).limit(page(limit))).all()
     on = {x.creator_id: {"reason": x.reason, "by": x.by, "at": x.at} for x in db.scalars(select(PayoutHold).where(PayoutHold.creator_id.in_({p.creator_id for p, _ in rows} or {""})))}
     from . import payout_tax as PT; t = PT.many(db, [p.id for p, _ in rows])
     return [{"id": p.id, "creator": h, "creatorId": p.creator_id, "amount": p.amount, "status": p.status, "at": p.at, "reviewedBy": p.reviewed_by, "hold": on.get(p.creator_id), **PT.rupees(p.amount_paise, (t.get(p.id) or {}).get("tax") or 0)} for p, h in rows]   # approving and sending wait while it is on (ledger.payable)
@@ -1346,8 +1352,9 @@ def _mc_kill():
 _mc_kill()
 @app.get("/admin/privacy")
 def admin_privacy(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("privacy")), db: Session = Depends(get_db)):
-    rows = db.execute(select(M.PrivacyRequest, M.User).join(M.User, M.User.id == M.PrivacyRequest.user_id).order_by(M.PrivacyRequest.at.desc(), M.PrivacyRequest.id).offset(offset).limit(page(limit))).all()
     from .privacy_act import open_infos
+    from .report_desk import privacy_order
+    rows = db.execute(select(M.PrivacyRequest, M.User).join(M.User, M.User.id == M.PrivacyRequest.user_id).order_by(*privacy_order()).offset(offset).limit(page(limit))).all()
     return [{"id": r.id, "user": x.handle, "kind": r.kind, "status": r.status, "at": r.at, **i} for (r, x), i in zip(rows, open_infos(db, rows))]
 @app.post("/admin/privacy/{rid}/{action}")
 def admin_privacy_act(rid: str, action: str, b: dict | None = Body(default=None), a: M.User = Depends(perm("privacy")), db: Session = Depends(get_db)):
@@ -2039,11 +2046,15 @@ from . import more_parts as _more_parts; app.include_router(_more_parts.router) 
 from . import shop_growth as _shop_growth; app.include_router(_shop_growth.router)  # owner growth spec 21 Dec: product feed, outside shop sync, cart to order, sales (all OFF)
 from . import town_ask as _town_ask; app.include_router(_town_ask.router)  # vibeloop4 26 Dec: Ask my town (OFF)
 from . import near_now as _near_now; app.include_router(_near_now.router)  # vibeloop4 26 Dec: Right now nearby, My cart is here (OFF)
+from . import handy_real as _handyr, handy as _handy, handy_live as _handyl; [app.include_router(x.router) for x in (_handyr, _handy, _handyl)]  # vibeloop4 26 Dec: Handy answers, 240 small answers with their own rules (all OFF)
 from . import town_needs as _town_needs; app.include_router(_town_needs.router)  # vibeloop4 26 Dec: power, water and network cuts; blood help (OFF)
 from . import group_plan as _group_plan; app.include_router(_group_plan.router)  # vibeloop4 26 Dec: Plan in one chat (OFF)
 from . import fair_draw as _fair_draw, fair_queue as _fair_queue, stock_ahead as _stock_ahead, street_issues as _street_issues, town_mural as _town_mural  # vibeloop9 26 Dec: engines, batch 2 (all OFF)
 from . import step_down as _step_down, what_if as _what_if, if_then as _if_then
-for _m in (_fair_draw, _fair_queue, _stock_ahead, _street_issues, _town_mural, _step_down, _what_if, _if_then): app.include_router(_m.router)
+from . import deck_share as _deck_share, photo_sums as _photo_sums, live_sky as _live_sky, photo_colours as _photo_colours, spin_view as _spin_view, doodle as _doodle, edited_signs as _edited_signs, picture_words as _picture_words
+for _m in (_fair_draw, _fair_queue, _stock_ahead, _street_issues, _town_mural, _step_down, _what_if, _if_then,
+           _deck_share, _photo_sums, _live_sky, _photo_colours, _spin_view, _doodle, _edited_signs, _picture_words): app.include_router(_m.router)
+from . import engine_packs as _engine_packs, eye_page as _eye_page; app.include_router(_engine_packs.router); app.include_router(_eye_page.router)      # the camera page and its files (engines26, batch 4)
 from . import family_care as _family_care; app.include_router(_family_care.router)  # vibeloop4 26 Dec: medicine and home check; story book (OFF)
 from . import pairs_more as _pairs_more; app.include_router(_pairs_more.router)  # vibeloop4 26 Dec: skill swap pairs; memory capsule for two (OFF)
 from . import post_tools as _post_tools; app.include_router(_post_tools.router)  # vibeloop4 26 Dec: voices, buy from the video, checked captions, best time, shop words, WhatsApp button (OFF)

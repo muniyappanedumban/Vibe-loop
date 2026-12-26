@@ -20,6 +20,7 @@ import { SlideBar } from '../components/SlideBar';
 import { CapsuleShell, Gathering } from '../components/engines/CapsuleShell';
 import { useEngineValues } from '../lib/socialEngines';
 import { Head, line, Note, Page, Person, Sure, useDo, useRead, wrap, type Who } from './kit';
+import { HandyRow } from '../handy/Row';
 
 const K = 'app.ideas.Family.';
 /** Pick from my friends. Nobody else can be chosen: the server asks the same. */
@@ -38,7 +39,7 @@ const say = (hhmm: string) => { const h = Number(hhmm.slice(0, 2)); return `${h 
 export function ElderCare({ route }: any) {
   const elder = useSwitch('elderMode'); const [tab, setTab] = useState<'me' | 'family'>(route?.params?.family || !elder ? 'family' : 'me');
   return <Page title={$t(K + 'care', 'Medicine and home')}>{elder ? <Segmented value={tab} onChange={setTab} options={[{ key: 'me', label: $t(K + 'mine', 'Mine') }, { key: 'family', label: $t(K + 'family', 'My family') }]} /> : null}
-    {tab === 'me' && elder ? <MyCare /> : <FamilyCare />}</Page>;
+    {tab === 'me' && elder ? <MyCare /> : <FamilyCare />}<HandyRow sec="family" ids={['whose-turn-to-call', 'right-letter-size', 'what-do-i-call-them', 'fair-holidays']} /></Page>;
 }
 function MyCare() {
   const read = useRead<Care>('/me/elder/care'); const { run, busy, toast } = useDo(); const d = read.d; const [name, setName] = useState(''); const [times, setTimes] = useState<string[]>(['08:00']); const [own, setOwn] = useState(''); const [who, setWho] = useState<string[] | null>(null); const [rings, setRings] = useState(true);

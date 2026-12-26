@@ -1,4 +1,5 @@
 import { vsp } from '../theme/tokens';
+import { linkInk } from '../lib/linkInk';
 import { useIsFocused } from '@react-navigation/native';
 import { useSwitch } from '../lib/config';
 // Glow Live (ENT-6, API in vibeloop1's #284): live now list, go live, watch, comments, end.
@@ -137,7 +138,7 @@ export function LiveRoom({ navigation, route }: any) {
         {sigOn && (sig === 'poor' || sig === 'lost') ? <Mo motionKey="glow.r72_glow_live_connection_weak_bars" style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 3, marginBottom: 8 }}>
           {[6, 10, 14].map((h, i) => <View key={h} style={{ width: 5, height: h, borderRadius: 2, backgroundColor: i === 0 && sig === 'poor' ? C.tangerine : C.line }} />)}
           <Text style={[T.small, { marginLeft: 6 }]} accessibilityLiveRegion="polite">{mine ? $t("app.screens.LiveRoom.your_signal_weak", "Your connection is weak") : $t("app.screens.LiveRoom.host_signal_weak", "The host's connection is weak")}</Text></Mo> : null}
-        {folOn && mine && newFol > 0 ? <Mo motionKey="glow.r72_glow_live_new_follower_toast" trigger={newFol} style={{ alignSelf: 'flex-start', marginBottom: 8 }}><Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{(newFol === 1 ? $t("app.screens.LiveRoom.one_new_follower", "1 new follower since you went live") : $t("app.screens.LiveRoom.n_new_followers", "{n} new followers since you went live")).replace('{n}', String(newFol))}</Text></Mo> : null}
+        {folOn && mine && newFol > 0 ? <Mo motionKey="glow.r72_glow_live_new_follower_toast" trigger={newFol} style={{ alignSelf: 'flex-start', marginBottom: 8 }}><Text style={[T.small, { color: linkInk(), fontWeight: '700' }]}>{(newFol === 1 ? $t("app.screens.LiveRoom.one_new_follower", "1 new follower since you went live") : $t("app.screens.LiveRoom.n_new_followers", "{n} new followers since you went live")).replace('{n}', String(newFol))}</Text></Mo> : null}
         <StageCard id={id} host={!!mine} show={show} />
         <LiveExtras id={id} host={!!mine} show={show} fresh={tots} onTotals={t => flying.current?.total(Number(t.heart) || 0)} />
         {mine && !ended ? <LiveShield id={id} show={show} /> : null}

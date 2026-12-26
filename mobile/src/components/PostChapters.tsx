@@ -1,8 +1,9 @@
 // Chapters on a video post (owner 21 Dec, idea 1; features.studioChapters, OFF; server studio_chapters.py). Everybody who may see the post sees the list;
 // its owner names them, adds one at a time, or asks for marks found at scene changes (video_ops "story", when autoHighlights is on). onJump: the player moves there.
 import React, { useCallback, useEffect, useState } from 'react';
+import { linkInk } from '../lib/linkInk';
 import { Pressable, Text, View } from 'react-native';
-import { C, S, T } from '../theme/tokens';
+import { S, T } from '../theme/tokens';
 import { Btn, Card, Field, LoadState } from './UI';
 import { FieldRow } from './FieldRow';
 import { call } from '../lib/api';
@@ -33,7 +34,7 @@ export function PostChapters({ id, mine, video, onJump, show }: { id: string; mi
     <Text style={[T.h3, { marginBottom: 6 }]}>{w('title', 'Chapters')}</Text>
     {!edit ? <>
       {xs.map(x => <Pressable hitSlop={{ top: 4, bottom: 4, left: 12, right: 12 }} key={x.at} accessibilityRole="button" accessibilityLabel={`${clock(x.at)} ${x.name}`} disabled={!onJump} onPress={() => onJump?.(x.at)} style={{ flexDirection: 'row', gap: 10, paddingVertical: 6 }}>
-        <Text style={[T.small, { color: C.violet, fontWeight: '700', minWidth: 44 }]}>{clock(x.at)}</Text><Text style={[T.body, { flex: 1 }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85}>{x.name}</Text></Pressable>)}
+        <Text style={[T.small, { color: linkInk(), fontWeight: '700', minWidth: 44 }]}>{clock(x.at)}</Text><Text style={[T.body, { flex: 1 }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85}>{x.name}</Text></Pressable>)}
       {mine ? <Btn small kind="ghost" title={xs.length ? w('edit', 'Change chapters') : w('add', 'Add chapters')} onPress={open} /> : null}
     </> : <>
       {draft.map((d, i) => <FieldRow key={i}>

@@ -24,6 +24,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Pressable, Image, Linking, StyleSheet, Platform, AppState, Dimensions, useWindowDimensions } from 'react-native';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { AdEvent, AdSeen, onScreen, seenOf } from '../lib/adSeen';
+import { atEdge, backSoon, YOUNG_MS, type AdMore } from '../lib/adSlip';
+import { handyNum, handyOn } from '../handy/store';
 import { VideoClip } from './VideoClip';
 import { KeptSpeaker } from './SpeakerBtn';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -64,7 +66,7 @@ const abs = (u?: string) => (!u ? null : u.startsWith('/') ? useSession.getState
 let sent: Promise<unknown> = Promise.resolve(); const used = new WeakSet<Ad>();
 /** The video right before a full-screen ad: its creator may have a share of it (adShare). The server checks the video. */
 const after = new WeakMap<Ad, string>(); export const cameAfter = (ad: Ad, postId?: string) => { if (postId) after.set(ad, postId); };
-const event = (ad: Ad, type: AdEvent) => { used.add(ad); if (ad.campaignId) sent = sent.then(() => call('POST', `/ads/campaigns/${ad.campaignId}/event`, { type, session: SESSION, token: ad.token ?? '', ...(after.has(ad) ? { after: after.get(ad) } : {}) })).catch(() => {}); };
+const event = (ad: Ad, type: AdEvent, more?: AdMore) => { used.add(ad); if (ad.campaignId) sent = sent.then(() => call('POST', `/ads/campaigns/${ad.campaignId}/event`, { type, session: SESSION, token: ad.token ?? '', ...more, ...(after.has(ad) ? { after: after.get(ad) } : {}) })).catch(() => {}); };
 /** The ad's token lasts an hour on the server: one nobody has seen by then is fetched again. */
 const FRESH_MS = 50 * 60_000;
 
@@ -131,17 +133,23 @@ function useAdButton(ad: Ad | null, click: () => void) {
 /** Reports an ad only while it is on the screen. `page`: a full-screen ad, which its list says is showing; otherwise `box` is measured. */
 function useAdEvents(ad: Ad | null, page?: boolean) {
   const box = useRef<React.ComponentRef<typeof View>>(null); const focused = useIsFocused(); const { height } = useWindowDimensions(); const [on, setOn] = useState(false);
-  const seen = useRef(new AdSeen()); const send = (e: AdEvent[]) => { if (ad) e.forEach(x => event(ad, x)); };
+  const seen = useRef(new AdSeen()); const send = (e: AdEvent[], more?: AdMore) => { if (ad) e.forEach(x => event(ad, x, more)); }; const open = useRef(focused); open.current = focused; const finger = useRef<number | null>(null);
   const now = useRef(send); now.current = send;
   useEffect(() => { seen.current = seenOf(ad); setOn(false); }, [ad]);
   useEffect(() => {
     if (!ad || !focused || page === false) { seen.current.look(false, Date.now()); setOn(false); return; }
     let alive = true;
-    const take = (v: boolean) => { if (!alive) return; const up = v && AppState.currentState === 'active'; setOn(up); now.current(seen.current.look(up, Date.now())); };
+    const take = (v: boolean) => { if (!alive) return; const up = v && AppState.currentState === 'active'; setOn(up); const n = Date.now(), hold = handyOn('ads-paid-by-attention') ? handyNum('ads-paid-by-attention', 1) * 1000 : 0; now.current(seen.current.look(up, n, hold), hold ? { seenMs: seen.current.age(n) } : undefined); };
     const look = () => { if (page) return take(true); const b = box.current; if (!b) return take(false); b.measureInWindow((_x, y, _w, h) => take(onScreen(y, h, height))); };
     look(); const t = setInterval(look, 500); return () => { alive = false; clearInterval(t); };
   }, [ad, focused, page, height]);
-  return { box, on, end: () => now.current(seen.current.end()), leave: () => now.current(seen.current.leave()), click: () => now.current(seen.current.clicked()) };
+  // A tap right after the ad came up is told a little later, together with how soon the person was back; every other tap at once, as before.
+  const click = () => {
+    const n = Date.now(), e = seen.current.clicked(), age = seen.current.age(n); if (!ad || !e.includes('click') || age >= YOUNG_MS || !handyOn('ads-slip-of-the-finger')) return now.current(e);
+    if (e.length > 1) event(ad, 'impression'); const who = scope(), edge = atEdge(finger.current, Dimensions.get('window').width);
+    backSoon({ here: () => AppState.currentState === 'active' && open.current, onChange: f => { const s = AppState.addEventListener('change', f); return () => s.remove(); } }, ms => { if (same(who)) event(ad, 'click', { seenMs: age, edge, ...(ms === null ? {} : { stayMs: ms }) }); });
+  };
+  return { box, on, end: () => now.current(seen.current.end()), leave: () => now.current(seen.current.leave()), click, touch: (e: any) => { finger.current = e?.nativeEvent?.pageX ?? null; } };
 }
 
 function AdMenu({ ad, place, onHide, dark, part = 'both', state, pal }: { ad: Ad; place: Place; onHide: () => void; dark?: boolean; pal?: { ink: string; inkSoft: string; line: string; bg: string }; part?: 'both' | 'trigger' | 'panel'; state?: [('menu' | 'why' | null), (v: any) => void] }) {
@@ -199,7 +207,7 @@ export function SponsoredCard({ place, near, words }: { place: 'feed' | 'explore
   const snd = cr?.media?.find(m => m.kind === 'audio');
   const clip = abs(adClip(ad)); const img = abs(adPic(ad)); const textAd = cr?.format === 'text'; const ts = TEXT_LOOK[cr?.style ?? 'classic'] ?? TEXT_LOOK.classic;
   return (
-    <View ref={ev.box} collapsable={false}><Leaving going={fold.going.has('ad')}><Ev motionKey="both.moment_adsloc_31" kind="rise"><Card style={{ marginBottom: 16, padding: 0 }}>
+    <View ref={ev.box} collapsable={false} onTouchStart={ev.touch}><Leaving going={fold.going.has('ad')}><Ev motionKey="both.moment_adsloc_31" kind="rise"><Card style={{ marginBottom: 16, padding: 0 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: vsp(12) }}>
         <View style={st.logo}><Icon name="shop" size={16} color={C.violet} /></View>
         <View style={{ flex: 1 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Text style={{ fontWeight: '700', color: C.ink, flexShrink: 1 }} numberOfLines={1}>{ad.sponsor || 'Sponsored'}</Text><Seals of={ad} /></View><Fx on={moLabel} kind="shimmer"><Tag label={(ad.label || 'Sponsored').toUpperCase()} color={C.inkSoft} bg={C.track} /></Fx></View>
@@ -295,7 +303,7 @@ export function HushSponsoredRow({ place }: { place: HushPlace }) {
   if (!ad || teen) return null;   // second layer only: the server refuses Hush ads to teens / unknown age
   const img = abs(adPic(ad));
   return (
-    <View ref={ev.box} collapsable={false} style={hst.wrap} accessibilityLabel={`Sponsored by ${ad.sponsor || 'an advertiser'}`}><Ev motionKey="both.moment_adsloc_40" kind="rise">
+    <View ref={ev.box} collapsable={false} onTouchStart={ev.touch} style={hst.wrap} accessibilityLabel={`Sponsored by ${ad.sponsor || 'an advertiser'}`}><Ev motionKey="both.moment_adsloc_40" kind="rise">
       <View style={hst.row}>
         {img ? <Image source={{ uri: img }} style={hst.thumb} accessibilityIgnoresInvertColors accessibilityLabel={altOf(ad)} /> : <View style={[hst.thumb, hst.blank]}><Icon name="shop" size={18} color={CC.inkSoft} /></View>}
         <View style={{ flex: 1, minWidth: 0 }}>

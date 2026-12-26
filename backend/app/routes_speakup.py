@@ -85,6 +85,10 @@ def sla(t: M.Ticket, now: int | None = None) -> dict:
 def overdue(t: M.Ticket, now: int) -> bool:
     s = sla(t, now); return t.status not in DONE and (s["ackOverdue"] or s["resolveOverdue"])
 
+def may_be_late(now: int):
+    """The open ones old enough to be overdue (the shortest limit is 2 hours), for SQL; overdue() then says which of them are."""
+    return M.Ticket.status.not_in(DONE), M.Ticket.at < now - min(ACK_MS, *RESOLVE_MS.values())
+
 def rating_of(t: M.Ticket) -> dict | None:
     """EM-17-127: the reporter's latest rating after resolution. Stored as a history entry without "by"/"status", so it
     never counts as a staff acknowledgement or a status change in the SLA timers."""
@@ -261,7 +265,7 @@ def rate(tid: str, b: RateIn, u: M.User = Depends(current_user), db: Session = D
 def admin_list(status: Literal[STATUSES] | None = None, category: Literal[ADMIN_CATS] | None = None, priority: Literal["urgent", "high", "normal"] | None = None,  # type: ignore[valid-type]
                overdue_only: bool = Query(default=False, alias="overdue"), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     now = M.now_ms()
-    q = select(M.Ticket).order_by(*__import__("app.report_desk", fromlist=["x"]).ticket_order()).limit(500 if overdue_only else 100)
+    q = select(M.Ticket).order_by(*__import__("app.report_desk", fromlist=["x"]).ticket_order()).limit(100) if not overdue_only else select(M.Ticket).where(*may_be_late(now)).order_by(M.Ticket.at, M.Ticket.id).limit(5000)
     if status: q = q.where(M.Ticket.status == status)
     if category: q = q.where(M.Ticket.category == category)
     if priority: q = q.where(M.Ticket.priority == priority)
@@ -272,9 +276,8 @@ def admin_list(status: Literal[STATUSES] | None = None, category: Literal[ADMIN_
     counts = dict(db.execute(select(M.Ticket.status, func.count()).group_by(M.Ticket.status)).all())
     live = ("open", "reviewing", "assigned", "waiting", "internal", "escalated", "reopened")
     urgent_open = db.scalar(select(func.count()).select_from(M.Ticket).where(M.Ticket.priority == "urgent", M.Ticket.status.in_(live))) or 0
-    open_rows = db.scalars(select(M.Ticket).where(M.Ticket.status.in_(live)).limit(2000))
-    return {"items": [ticket_json(db, t, True, a) for t in rows], "counts": {s: counts.get(s, 0) for s in STATUSES}, "urgentOpen": urgent_open,
-            "overdue": sum(1 for t in open_rows if overdue(t, now))}
+    late = sum(1 for t in db.scalars(select(M.Ticket).where(*may_be_late(now)).execution_options(yield_per=1000)) if overdue(t, now))      # every one, a thousand at a time
+    return {"items": [ticket_json(db, t, True, a) for t in rows], "counts": {s: counts.get(s, 0) for s in STATUSES}, "urgentOpen": urgent_open, "overdue": late}
 
 class LegalOrderIn(BaseModel):
     authority: str = Field(min_length=3, max_length=120)  # e.g. "MeitY s69A", "Court of …", "Police (Cyber Cell) …"

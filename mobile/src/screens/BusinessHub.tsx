@@ -9,6 +9,7 @@ import { C, S, T } from '../theme/tokens';
 import { call } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { grouped, partIcon, shown, type Home } from '../lib/businessHub';
+import { HandyRow } from '../handy/Row';
 
 const K = 'app.screens.BusinessHub.';
 
@@ -30,6 +31,6 @@ export function BusinessHub() {
       {pageOn ? <Row icon="plus" title={$t(K + 'setup', 'Open a business account')} sub={$t(K + 'setup_sub', 'Five small steps: name, page, hours, buttons, check.')} onPress={() => navigation.navigate('BusinessSetup')} /> : null}
       <Row icon="user" title={$t(K + 'mode', 'Personal or business')} sub={$t(K + 'mode_sub', 'Switch how this account is used.')} onPress={() => navigation.navigate('AccountMode')} />
     </Card> : null}
-    {h && h.on && !rows.length ? <Text style={[T.small, { color: C.inkSoft }]}>{$t(K + 'none', 'No business tools are switched on yet.')}</Text> : null}
+    {h && h.on && !rows.length ? <Text style={[T.small, { color: C.inkSoft }]}>{$t(K + 'none', 'No business tools are switched on yet.')}</Text> : null}<HandyRow sec="biz" ids={['can-we-take-this-order', 'lowest-safe-price', 'break-even-bell', 'staff-for-the-hour']} />
   </Screen></View>;
 }

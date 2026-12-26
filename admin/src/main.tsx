@@ -5,6 +5,7 @@ import './fonts/fonts.css'
 import './index.css'
 import './looks.css'
 import App from './App.tsx'
+import { PageGuard } from './PageGuard'
 import { API_URL } from './api'
 
 // ENT-2: report uncaught admin errors (scrubbed server-side) so they show in Admin → Vitals → Errors.
@@ -16,7 +17,7 @@ window.addEventListener('unhandledrejection', ev => report(ev.reason))
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <PageGuard><App /></PageGuard>
   </StrictMode>,
 )
 

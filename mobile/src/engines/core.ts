@@ -5,7 +5,7 @@ export type PrivateKind = 'card' | 'aadhaar' | 'pan' | 'code';
 export type Found = { kind: PrivateKind; at: number; text: string };
 const digits = (s: string) => s.replace(/\D/g, '');
 /** The digits of our own scripts read as 0 to 9, one for one, so every place in the text stays where it is. */
-const plain = (s: string) => s.replace(/[०-९০-৯੦-੯૦-૯୦-୯௦-௯౦-౯೦-೯൦-൯٠-٩۰-۹]/g, c => { const n = c.charCodeAt(0); return String(n < 0x0900 ? n & 15 : (n & 15) - 6); });
+export const plain = (s: string) => s.replace(/[०-९০-৯੦-੯૦-૯୦-୯௦-௯౦-౯೦-೯൦-൯٠-٩۰-۹]/g, c => { const n = c.charCodeAt(0); return String(n < 0x0900 ? n & 15 : (n & 15) - 6); });
 /** The numbers payment cards really start with, by length: without this an order number or a phone's own serial number would pass too. */
 const CARD = /^(?:4\d{12}(?:\d{3}){0,2}|(?:5[0-8]|6\d|2[2-7]|35|8[12])\d{14}|(?:5[06]|6\d)\d{17}|3[47]\d{13}|3[068]\d{12})$/;
 /** A payment card: its start, its length and its check digit are right. */
@@ -73,12 +73,18 @@ export type KolamSpec = { seed: number; n: number; style: KolamStyle; look: numb
 export const beatToken = (b: Beat) => `[[beat:${Math.round(b.bpm)}|${b.grid.map(r => parseInt(r.map(x => (x ? '1' : '0')).join(''), 2).toString(16).padStart(2, '0')).join('')}]]`;
 export const kolamToken = (k: KolamSpec) => `[[kolam:${k.seed >>> 0}|${k.n}|${k.style === 'one' ? 'o' : 'm'}${k.look}]]`;
 export const gameToken = (id: string) => `[[game:${id}]]`;
-export type EngineCard = { t: 'game'; id: string } | { t: 'touch'; k: Touch } | { t: 'bounce'; k: BounceKind; n: number } | { t: 'beat'; beat: Beat } | ({ t: 'kolam' } & KolamSpec);
+/** A singing lesson: which one, in which raga, on which Sa (swara.ts); and a deck of study cards on the server (deck_share.py). */
+export type SwaraAt = { lesson: number; raga: number; sa: number };
+export const swaraToken = (a: SwaraAt) => `[[swara:${a.lesson}.${a.raga}.${a.sa}]]`;
+export const deckToken = (id: string) => `[[deck:${id}]]`;
+export type EngineCard = { t: 'game'; id: string } | { t: 'deck'; id: string } | { t: 'swara'; at: SwaraAt } | { t: 'touch'; k: Touch } | { t: 'bounce'; k: BounceKind; n: number } | { t: 'beat'; beat: Beat } | ({ t: 'kolam' } & KolamSpec);
 /** null for everything that is not exactly one of these cards: a changed card is shown as plain words. Nothing here is a file: the phone that gets it draws the kolam and plays the beat itself, also in an encrypted chat. */
 export function parseEngine(text: string | null | undefined): EngineCard | null {
   const s = text ?? ''; if (s.length > 32 || !s.startsWith('[[')) return null; let m = /^\[\[touch:([a-z]{3,6})\]\]$/.exec(s);
   if (m) return Object.hasOwn(TOUCHES, m[1]) ? { t: 'touch', k: m[1] as Touch } : null;
   m = /^\[\[game:(mg_[0-9a-f]{12})\]\]$/.exec(s); if (m) return { t: 'game', id: m[1] };
+  m = /^\[\[deck:(dk_[0-9a-f]{12})\]\]$/.exec(s); if (m) return { t: 'deck', id: m[1] };
+  m = /^\[\[swara:([0-5])\.([0-5])\.(\d|1[01])\]\]$/.exec(s); if (m) return { t: 'swara', at: { lesson: +m[1], raga: +m[2], sa: +m[3] } };
   m = /^\[\[bounce:([a-z]{4,5})\|(\d{1,2})\]\]$/.exec(s); if (m) { const n = +m[2]; return (BOUNCE as readonly string[]).includes(m[1]) && n >= 3 && n <= 14 ? { t: 'bounce', k: m[1] as BounceKind, n } : null; }
   m = /^\[\[beat:(\d{2,3})\|([0-9a-f]{8})\]\]$/.exec(s); if (m) { const bpm = +m[1], hex = m[2]; return bpm >= 60 && bpm <= 160 && hex !== '00000000' ? { t: 'beat', beat: { bpm, grid: TRACKS.map((_, i) => [...parseInt(hex.slice(i * 2, i * 2 + 2), 16).toString(2).padStart(STEPS, '0')].map(c => c === '1')) } } : null; }
   m = /^\[\[kolam:(\d{1,10})\|(4|6|8|10)\|([om])(\d)\]\]$/.exec(s); return m && +m[1] < 2 ** 32 ? { t: 'kolam', seed: +m[1], n: +m[2], style: m[3] === 'o' ? 'one' : 'mirror', look: +m[4] } : null;
@@ -189,10 +195,12 @@ export function renderBeat(b: Beat): Float32Array {
     else put(at, 0.42, i => { const t = i / RATE; ph += W * NOTES[j] * (1 + 0.004 * Math.sin(2 * Math.PI * 5.5 * t)); return 0.24 * (Math.sin(ph) + 0.18 * Math.sin(2 * ph)) * Math.min(1, t * 25) * Math.exp(-t * 5); }); }));
   let top = 0; for (const v of out) top = Math.max(top, Math.abs(v)); if (top > 0.95) for (let i = 0; i < n; i++) out[i] *= 0.95 / top; return out;
 }
-/** The loop as a sound file, `rounds` times over. */
-export function beatWav(b: Beat, rounds = 4): Uint8Array {
-  const one = renderBeat(b), n = one.length * rounds, u = new Uint8Array(44 + n * 2), v = new DataView(u.buffer); const word = (at: number, s: string) => { for (let i = 0; i < 4; i++) u[at + i] = s.charCodeAt(i); };
+/** Sound numbers between -1 and 1 as a file every phone can play, `rounds` times over. */
+export function wavOf(one: Float32Array, rounds = 1): Uint8Array {
+  const n = one.length * rounds, u = new Uint8Array(44 + n * 2), v = new DataView(u.buffer); const word = (at: number, s: string) => { for (let i = 0; i < 4; i++) u[at + i] = s.charCodeAt(i); };
   word(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); word(8, 'WAVE'); word(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, RATE, true); v.setUint32(28, RATE * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); word(36, 'data'); v.setUint32(40, n * 2, true);
-  for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.round(one[i % one.length] * 32767), true); return u;
+  for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.round(Math.max(-1, Math.min(1, one[i % one.length])) * 32767), true); return u;
 }
+/** The loop as a sound file. */
+export const beatWav = (b: Beat, rounds = 4): Uint8Array => wavOf(renderBeat(b), rounds);
 export const beatIsEmpty = (b: Beat) => !b.grid.some(r => r.some(Boolean));

@@ -23,7 +23,7 @@ router = APIRouter()
 from .config_resolver import BASE as _BASE  # noqa: E402
 from .feature_registry import META as _META  # noqa: E402
 _BASE["features"].setdefault("priorityCircle", False); _META["priorityCircle"] = ("hush", "vibeloop2", "normal", [])   # R164 L1282 (OFF)
-CARD_SWITCH = {"mystery": "mysteryDrop", "timer": "togetherTimer", "place": "placeDrop", "touch": "touchMessages", "bounce": "stickerBounce", "beat": "beatMaker", "kolam": "kolamMaker", "game": "gameMaker"}   # chat cards ([[kind:…]]) and the admin switch that closes each (L1792; the last five: engines26)
+CARD_SWITCH = {"mystery": "mysteryDrop", "timer": "togetherTimer", "place": "placeDrop", "touch": "touchMessages", "bounce": "stickerBounce", "beat": "beatMaker", "kolam": "kolamMaker", "game": "gameMaker", "deck": "deckShare", "swara": "swaraTutor"}   # chat cards ([[kind:…]]) and the admin switch that closes each (L1792; the last seven: engines26)
 CARD_KIND = re.compile(r"^\[\[(" + "|".join(CARD_SWITCH) + "):")
 FOLDERS = ("friends", "family", "work", "groups")
 FADES = (None, 3600, 86400, 604800)
@@ -588,8 +588,8 @@ def fade_at(c: M.Conv, base: int, exp: int | None, db: Session | None = None, u:
     fade = (base + sec * 1000) if sec else None
     return min(x for x in (exp, fade) if x) if (exp or fade) else None
 
-STICKER_RE = re.compile(r"\[\[(v|b):\d{1,4}\]\]|\[\[s:\d\.\d\.[^\]]+\]\]"); CARD_RE = re.compile(r"\[\[(mystery|timer|place|id|touch|bounce|beat|kolam|game):[\s\S]*\]\]")
-CARD_SAYS = {"touch": "Sent you a touch message", "bounce": "Sent bouncing stickers", "beat": "Sent a beat", "kolam": "Sent a kolam", "game": "Sent you a game"}
+STICKER_RE = re.compile(r"\[\[(v|b):\d{1,4}\]\]|\[\[s:\d\.\d\.[^\]]+\]\]"); CARD_RE = re.compile(r"\[\[(mystery|timer|place|id|touch|bounce|beat|kolam|game|deck|swara):[\s\S]*\]\]")
+CARD_SAYS = {"touch": "Sent you a touch message", "bounce": "Sent bouncing stickers", "beat": "Sent a beat", "kolam": "Sent a kolam", "game": "Sent you a game", "deck": "Sent you study cards", "swara": "Sent you a singing lesson"}
 def notice_words(text: str | None) -> str:
     """What a notice may say about a message: never a sticker's code, a Mystery Drop's secret or a place's coordinates."""
     t = (text or "").strip()
@@ -1108,13 +1108,13 @@ def forward(mid: str, b: ForwardIn, u: M.User = Depends(current_user), db: Sessi
     from .more_chat import refuse_private; refuse_private(_, "forwarded")      # "keep this chat private": their own messages too, what they answer is in them
     c = get_conv(db, b.convId, u); check_can_send(db, c, u)
     from .routes_trust import check_message; check_message(db, u, c, m.text or "")     # sweep 3: a forward passes the target chat's filters
-    from . import group_tools; group_tools.check_send(db, c, u, m.text or "", False)
+    from . import group_tools, handy_live; group_tools.check_send(db, c, u, m.text or "", False); slow = handy_live.brake(db, u, m)      # rumour brake (OFF)
     if m.kind == "poll": n = add_message(db, c, u, "text", f"Poll: {m.poll['q']}")
     else:
         n = add_message(db, c, u, m.kind, m.text, ref={k: v for k, v in m.ref.items() if k != "silent"} or None if isinstance(m.ref, dict) else m.ref, attachment=m.attachment)      # "silent" was the first sender's choice
         if m.attachment and (url := m.attachment.get("url", "")).startswith("/media/"): grant_media(db, url.split("/")[-1].split(".")[0], c.id)
     from .realtime import feature
-    if feature(db, u, "forwardLabel"): n.meta = {"fwd": min(5, ((m.meta or {}).get("fwd") or 0) + 1)}      # a count only, never whose it was or from which chat
+    if slow or feature(db, u, "forwardLabel"): n.meta = {"fwd": min(5, ((m.meta or {}).get("fwd") or 0) + 1)}      # a count only, never whose it was or from which chat
     db.commit(); publish_msg(db, c, n); return msg_json(db, n, u)
 
 @router.get("/messages/{mid}/edits")

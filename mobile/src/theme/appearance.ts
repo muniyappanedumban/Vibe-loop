@@ -8,6 +8,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { C, R, T, S, SCALE as SPACE_SCALE, SIZE_SCALE, sp } from './tokens';
 import { isMode, inWindow, startMode, darkNow, inForce, applyChoice, startPair, densityFactor, type Density } from './appearanceRules';
 import { CC } from '../chat/theme';
+import { isDeep, tones } from './ownTones';
 
 export type AppearanceMode = 'light' | 'dark' | 'system' | 'schedule' | 'black' | 'glass';   // R90: 'black' = pure-black (AMOLED), only with features.amoledTheme
 export type Mod = 'social' | 'chat';
@@ -25,15 +26,23 @@ let mine: { glow?: Pal; hush?: Pal } = {};
 let sched = { from: '19:00', to: '07:00' };
 import { sunTimes } from './sunTimes';
 export { sunTimes };
+/** "Dark at dusk" (Handy answers, OFF): the person's own town. While it is there the light look turns dark from sunset to sunrise in this town. */
+const DUSK_KEY = 'vl.appearance.dusk'; let dusk: { name: string; lat: number; lon: number } | null = null;
+export const duskAt = () => dusk;
+export async function setDusk(v: typeof dusk) { dusk = v; await (v ? AsyncStorage.setItem(DUSK_KEY, JSON.stringify(v)) : AsyncStorage.removeItem(DUSK_KEY)).catch(() => {}); }
+const lookNow = (m: Mod) => darkNow(cur[m] as any, Appearance.getColorScheme() === 'dark', cur[m] === 'schedule' && inDarkHours()) || (!!dusk && cur[m] === 'light' && inDarkHours());
+/** The sun went down or came up since the look was put on, or the choice changed: dressed again, the open page stays. Nothing happens when it already fits. */
+export function redressForDusk() { if (began && (['social', 'chat'] as Mod[]).some(m => (cur[m] === 'light' || cur[m] === 'schedule') && began![m] !== lookNow(m))) applyNow(); }
 export function inDarkHours(d = new Date()) {
-  const sun = sched.from === 'sunset' ? sunTimes(d) : null;   // owner 21 Dec ideas: auto look by sunset; staff set schedule.from 'sunset' (to 'sunrise')
+  const sun = dusk ? sunTimes(d, dusk.lat, dusk.lon) : sched.from === 'sunset' ? sunTimes(d) : null;   // owner 21 Dec ideas: auto look by sunset; staff set schedule.from 'sunset' (to 'sunrise')
   return inWindow(d.getHours() * 60 + d.getMinutes(), sun ? sun.set : sched.from, sun ? sun.rise : sched.to);
 }
 
 
 export async function loadAppearance(): Promise<Record<Mod, AppearanceMode>> {
   try {
-    const [legacy, so, ch, defs, k, sc, myc, amo] = await Promise.all([KEY, KEYS.social, KEYS.chat, DEF_KEY, KB_KEY, SCH_KEY, MYC_KEY, AMO_KEY].map(x => AsyncStorage.getItem(x)));
+    const [legacy, so, ch, defs, k, sc, myc, amo, du] = await Promise.all([KEY, KEYS.social, KEYS.chat, DEF_KEY, KB_KEY, SCH_KEY, MYC_KEY, AMO_KEY, DUSK_KEY].map(x => AsyncStorage.getItem(x)));
+    try { const v = JSON.parse(du || 'null'); dusk = v && Number.isFinite(v.lat) && Number.isFinite(v.lon) ? { name: String(v.name), lat: v.lat, lon: v.lon } : null; } catch { dusk = null; }
     try { mine = JSON.parse(myc || '{}') || {}; } catch {}
     let may: Partial<Record<Mod, any>> = {};
     if (sc) { try { const v = JSON.parse(sc); may = v?.modes ?? {}; oldBlack = amo === '1' && v?.amoledAllowed === true; if (v?.from && v?.to) sched = { from: v.from, to: v.to }; if (v?.split === false) split = false; } catch {} }
@@ -49,7 +58,9 @@ export const appearanceModes = () => ({ ...cur });
 /** null: never chosen, the admin's defaults apply. */
 export const appearanceChosen = () => (chosen.social || chosen.chat ? { ...cur } : null);
 let began: Record<Mod, boolean> | null = null;   // styles are made once, at start: a module keeps that look until the app restarts, also when the phone turns dark later
-export const isDark = (m: AppearanceMode | Mod = 'social') => { if (!ok(m) && began) return began[m]; const v = ok(m) ? m : cur[m as Mod]; return darkNow(v as any, Appearance.getColorScheme() === 'dark', v === 'schedule' && inDarkHours()); };
+const ownPal = (m: Mod) => mine[m === 'social' ? 'glow' : 'hush'];
+/** A person's own colours decide by their ground: the clock of the phone, the keyboard and the greys fit it. */
+export const isDark = (m: AppearanceMode | Mod = 'social') => { if (!ok(m)) { if (began) return began[m]; const p = ownPal(m); return p ? isDeep(p.bg) : lookNow(m); } return darkNow(m as any, Appearance.getColorScheme() === 'dark', m === 'schedule' && inDarkHours()); };
 export const keyboardLook = (m: Mod): 'light' | 'dark' | 'default' => kb === 'auto' ? (isDark(m) ? 'dark' : 'light') : kb;
 export const keyboardChoice = () => kb;
 export async function setKeyboardLook(v: KeyboardLook) { kb = v; await AsyncStorage.setItem(KB_KEY, v); }
@@ -67,8 +78,8 @@ export function applyAppearance(_m?: unknown) {
   if (isDark('social')) applyGlowDark(cur.social === 'black' || oldBlack);
   if (isDark('chat')) applyHushDark(cur.chat === 'black' || oldBlack);
   const g = mine.glow, h = mine.hush;   // personal colours win (already WCAG-checked by the server)
-  if (g) { Object.assign(C, { bg: g.bg, surface: g.surface, ink: g.ink, ink2: g.ink, violet: g.primary, pink: g.accent }); for (const k of ['h1', 'h2', 'h3', 'body'] as const) (T[k] as any).color = C.ink; }
-  if (h) Object.assign(CC, { bg: h.bg, surface: h.surface, ink: h.ink, ink2: h.ink, teal: h.primary, aqua: h.accent });
+  if (g) { const t = tones(g); Object.assign(C, { bg: g.bg, surface: g.surface, ink: g.ink, ink2: g.ink, violet: g.primary, pink: g.accent, inkSoft: t.inkSoft, line: t.line, track: t.track, violetSoft: t.soft, pinkSoft: t.accentSoft }); for (const k of ['h1', 'h2', 'h3', 'body'] as const) (T[k] as any).color = C.ink; for (const k of ['small', 'tiny'] as const) (T[k] as any).color = C.inkSoft; }
+  if (h) { const t = tones(h); Object.assign(CC, { bg: h.bg, surface: h.surface, ink: h.ink, ink2: h.ink, teal: h.primary, aqua: h.accent, inkSoft: t.inkSoft, line: t.line, track: t.track, tealSoft: t.soft, aquaSoft: t.accentSoft }); }
 }
 const H = /^#[0-9a-fA-F]{6}$/;
 function applyGlowDark(black: boolean) {
@@ -110,6 +121,12 @@ export async function syncMyColors(enabled?: boolean) {
 export const myColors = () => mine;
 async function reloadApp() { if (Platform.OS === 'web') { (globalThis as any).location?.reload(); return; } try { await require('../lib/resumeScreen').keepForLookChange(); } catch {} try { const U = require('expo-updates'); U.reloadAsync(); } catch { try { DevSettings.reload(); } catch {} } }
 export const restartToApply = reloadApp;
+
+/** Own colours the server has already kept (colours from a photo): for the next start, and put on at once. null takes them off again. */
+export async function wearColours(next: Partial<Record<'glow' | 'hush', Pal | null>>) {
+  mine = { ...mine }; for (const m of ['glow', 'hush'] as const) if (m in next) { const p = next[m]; if (p) mine[m] = p; else delete mine[m]; }
+  await AsyncStorage.setItem(MYC_KEY, JSON.stringify(mine)); applyNow();
+}
 
 /** Preview palettes (built-in light/dark), so a look can be seen before the app restarts. */
 export type PreviewPal = { bg: string; surface: string; ink: string; primary: string };

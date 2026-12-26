@@ -8,6 +8,7 @@ import { Screen, Header, Card, Row, Section } from '../components/UI';
 import { t as $t } from '../lib/config';
 import { useHelpOn } from './HelpNow';
 import { useCatalogOn, itemId } from '../lib/catalog10k';
+import { HandyRow } from '../handy/Row';
 
 const TIPS = [
   'LoopVib staff never ask for your password, OTP or UPI PIN — in chats, calls or email.',
@@ -43,6 +44,7 @@ export function SafetyCentre({ navigation }: any) {
         {RECOVERY.map((t, i) => <Text key={t} style={[T.body, { marginBottom: 8 }]}>{i + 1}. {t}</Text>)}
         <Row icon="user" title={$t("app.screens.SafetyCentre.start_account_recovery", "Start account recovery")} onPress={go('AccountRecovery')} />
       </Card></Section> : null}
+      <HandyRow sec="safe" ids={['where-a-link-really-goes', 'how-long-to-guess-it', 'code-in-words', 'are-you-really-you']} navigation={navigation} />
     </Screen>
   );
 }

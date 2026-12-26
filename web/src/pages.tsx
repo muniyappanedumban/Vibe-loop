@@ -28,6 +28,7 @@ import { MagicPicture } from './magicPicture';
 import { StudioCreatives, StudioPick } from './trust';
 import { OutcomeBilling } from './outcomes';
 import { DeliveryCard } from './delivery';
+import { AdDoing } from './adDoing';
 import { AppealBox, AudienceReport, NotCharged } from './portal';
 import { Bundles, SameCampaign } from './same';
 import { movedText, movedWhy } from './portalModel';
@@ -716,6 +717,7 @@ export function CampaignDetail({ id }: { id: string }) {
         <WindowReport id={id} />
         {c.pricing === 'cpm' && !['completed', 'cancelled', 'rejected'].includes(c.status) ? <FreqCap id={id} /> : null}
         {!['completed', 'cancelled', 'archived'].includes(c.status) ? <RulesCard id={c.id} free={c.pricing === 'free'} /> : null}
+        <AdDoing id={c.id} open={!['completed', 'cancelled', 'archived', 'rejected'].includes(c.status)} />
         <DeliveryCard id={c.id} />
         <AudienceReport id={c.id} />
         {c.pricing === 'free' ? null : <><NotCharged invalid={c.invalid} />
