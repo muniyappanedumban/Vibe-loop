@@ -2,6 +2,7 @@
 Nothing here is a second map, a second list of places or a second set of switches: every line names the switch, the setting and the counter that already decide.
 
   GET /admin/vibemap                 each service: its switches, who answers it, is it ready, what is wrong; use today; Google; the last changes
+  GET /admin/vibemap/report          one day, a week or a month in plain lines: questions, no answers, money, changes, what needs a look; also RAJI's
   PUT /admin/vibemap/switch          {key, on, sure}: through the settings layer, like every switch
   PUT /admin/vibemap/source          {service, where, name, on}: another source for one state, one town or one app. The same settings layers, nothing of its own
 
@@ -11,6 +12,7 @@ never "no limit"), and a SECOND person said yes to exactly these limits (KV "vib
 the emergency stop and the counting are Vibe Connect's (connect.py). VibeMap is always asked first; Google's terms don't let its answers be drawn on another map or be
 kept, so an answer from Google goes out as words with its credit, without a position, and no picture of it is kept here."""
 import re, time
+from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import func, or_, select
@@ -34,11 +36,11 @@ for _k in (MASTER, *GOOGLE.values()): BASE["features"].setdefault(_k, False); ME
 SERVICES = {
     "map": ("Map", "Streets and places to look at", ("travel", "travelMap"), "picture"),
     "search": ("Search", "Streets, shops, areas and villages by name", ("travelStreets", "travelVillages"), "search"),
-    "address": ("Address of a point", "The name of an area from a point, never a house", ("places",), "address"),
+    "address": ("Address of a point", "The name of an area from a point, never a house", ("places", "myPlaces", "pinMove"), "address"),
     "road": ("Directions", "The road, the kilometres and about how long", ("travelRoute", "mapChoice"), None),
     "near": ("Near me", "Food, shops, fuel, cash and health around a person", ("travelNearMe", "travelParking", "travelChargers"), None),
     "live": ("Live location in a chat", "A person shares where they are with one chat, for a set time", ("liveLocation", "onMyWay", "liveSeen"), None),
-    "chat": ("Places in a chat", "A place sent as a card in a chat", ("travelSendPlace",), None),
+    "chat": ("Places in a chat", "A place, or a way from one place to another, sent as a card in a chat", ("travelSendPlace", "placeWay"), None),
     "track": ("Orders and rides on the map", "Where an order or a ride is, only while it is on the way", ("shopLiveMap", "liveEta"), None),
     "zones": ("Areas drawn on the map", "Circles and shapes that switches, limits and ads can use", ("mapZones",), None),
     "offline": ("Maps without internet", "A city kept on the phone", ("travelOfflineMap",), None),
@@ -165,6 +167,23 @@ def _view(db: Session) -> dict:
 
 @router.get("/admin/vibemap")
 def overview(a: M.User = Depends(READ), db: Session = Depends(get_db)): return _view(db)
+
+def report_lines(db: Session, days: int) -> list[str]:
+    """Counted numbers only: no person, no place, nothing guessed. What was not counted is said."""
+    n = lambda x: f"{x:,}"  # noqa: E731
+    out = []; here = False
+    for p, name in (("vibemap-search", "Search"), ("vibemap-road", "Directions"), (PLUG, "Google Maps")):
+        u = K.days(p, days); here = here or u["scope"] != "shared"
+        if u["calls"]: out.append(f"{name}: {n(u['calls'])} questions, {n(u['failures'])} without an answer" + (f", ₹{u['spendPaise'] / 100:.2f} counted" if p == PLUG else ""))
+        else: out.append(f"{name}: no question counted")
+    k = db.scalar(select(func.count()).select_from(M.Audit).where(or_(M.Audit.action.like("vibemap.%"), M.Audit.action == "map_guard.areas", M.Audit.action == "config.zones"), M.Audit.at >= M.now_ms() - days * 86_400_000)) or 0
+    out.append(f"Changes to the map by staff: {n(k)}")
+    p = problems(db); out += [f"Needs a look: {x['say']}" for x in p] or ["Nothing needs a look now"]
+    if here: out.append("Counted on this server only, since its last start")
+    return out
+
+@router.get("/admin/vibemap/report")
+def report(days: Literal["1", "7", "30"] = "1", a: M.User = Depends(READ), db: Session = Depends(get_db)): return {"days": int(days), "lines": report_lines(db, int(days))}
 
 class SwitchIn(BaseModel): key: str; on: bool; sure: bool = False
 

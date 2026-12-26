@@ -77,3 +77,10 @@ def test_problems_come_from_counted_answers():
         for i in range(8): V.counted("road", i > 5, 10)
         assert "6 of 8" in V.problems(db, f, {})[0]["say"]
         assert "no road server" in V.problems(db, {**f, "travelRoute": True}, {"road": (False, "No road server is set")})[0]["say"]
+
+
+def test_the_report_counts_and_names_nobody(client, admin, riya):
+    assert client.get("/admin/vibemap/report", headers=riya).status_code == 403 and client.get("/admin/vibemap/report?days=3", headers=admin).status_code == 422
+    for i in range(3): V.counted("search", i > 0, 5)
+    K.record("maps", True, 5, 270); L = client.get("/admin/vibemap/report?days=7", headers=admin).json()["lines"]
+    assert "Search: 3 questions, 1 without an answer" in L and "Directions: no question counted" in L and any("₹2.70" in x for x in L)

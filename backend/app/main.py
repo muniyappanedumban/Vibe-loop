@@ -1834,6 +1834,7 @@ from . import more_chat, more_glow; app.include_router(more_chat.router); app.in
 from . import trial_videos; app.include_router(trial_videos.router)  # a video shown to people who don't follow its author first (features.trialVideo OFF)
 from . import shared_board; app.include_router(shared_board.router)  # people of a chat, call or class draw together, sealed (features.sharedBoard OFF)
 from . import walk_home; app.include_router(walk_home.router)  # Walk me home (features.walkHome OFF; stands on live location)
+from . import my_places; app.include_router(my_places.router)  # Home, Work and others, one person's own list (features.myPlaces OFF)
 from . import live_location; app.include_router(live_location.router)  # live location in a chat (features.liveLocation OFF; the place gate too)
 from . import chat_upi; app.include_router(chat_upi.router)  # owner decision 4: UPI in chat (features.chatUpi OFF)
 from . import biz_tools; app.include_router(biz_tools.router)  # R163 business chat tools (features.bizAway/bizGreeting/bizLabels/bizReplies/bizStats OFF; vibeloop3)

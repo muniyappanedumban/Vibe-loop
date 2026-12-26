@@ -8,7 +8,7 @@ import { APPS, HELP, budgetBuys, helpFor, limitProblem, paise, rupees, state, ty
 
 export function VibeMapPage() {
   const { Card, Pill, Toggle, Gate } = KIT;
-  const r = useApi<Center>('/admin/vibemap');
+  const r = useApi<Center>('/admin/vibemap'); const [days, setDays] = useState(1); const rep = useApi<{ lines: string[] }>(`/admin/vibemap/report?days=${days}`);
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const [per, setPer] = useState(''); const [why, setWhy] = useState(''); const [price, setPrice] = useState(''); const [month, setMonth] = useState('');
   const [part, setPart] = useState('search'); const [where, setWhere] = useState('city'); const [name, setName] = useState('');
   const run = async (f: () => Promise<unknown>, ok: string) => {
@@ -68,6 +68,8 @@ export function VibeMapPage() {
         <div className="row"><button type="button" className="btn sm" disabled={busy || name.trim().length < 2} onClick={() => source(part, where, name, true)}>Google too</button><button type="button" className="btn sm ghost" disabled={busy || name.trim().length < 2} onClick={() => source(part, where, name, false)}>VibeMap only</button></div>
       </Card>
       <Card title="Help">{HELP.map(([q, a]) => <details key={q}><summary>{q}</summary><p className="small">{a}</p></details>)}</Card>
+      <Card title="Report"><div className="row">{([[1, 'Today'], [7, '7 days'], [30, '30 days']] as const).map(([n, w]) => <button key={n} type="button" className={`btn sm${days === n ? '' : ' ghost'}`} aria-pressed={days === n} onClick={() => setDays(n)}>{w}</button>)}</div>
+        <Gate rs={[rep]}>{() => <>{rep.data!.lines.map(l => <p key={l} className="small">{l}</p>)}</>}</Gate></Card>
       <Card title="Last changes">{d.changes.length ? <table className="tbl"><tbody>{d.changes.map((c, i) => <tr key={i}><td>{new Date(c.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</td><td>{c.by}</td><td>{c.detail || c.what}</td></tr>)}</tbody></table> : <p className="muted small">No change yet.</p>}
         <p className="small"><a className="link" href="#/audit">Change history</a></p></Card>
     </>; }}</Gate>;

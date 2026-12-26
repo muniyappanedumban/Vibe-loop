@@ -109,6 +109,17 @@ def usage(plug: str) -> dict:
         return _summ(s["calls"], s["fail"], s["spend"], _local.get(f"{plug}:m:{mo}", {}).get("spend", 0), s["ms"],
                      _local.get(f"{plug}:rpm:{int(time.time() // 60)}", {}).get("n", 0), "this process only")
 
+def days(plug: str, n: int) -> dict:
+    """The last n days together, from the same counters (kept 40 days in Redis; in this process only since its start)."""
+    t = time.time(); all_ = [_day(t - i * 86400) for i in range(n)]; r = _redis(); rows, scope = None, "this process only"
+    if r:
+        try: rows = [{(k.decode() if isinstance(k, bytes) else k): int(v or 0) for k, v in (r.hgetall(f"vl:connect:{plug}:{d}") or {}).items()} for d in all_]; scope = "shared"
+        except Exception: rows = None
+    if rows is None:
+        with _lock: rows = [dict(_local.get(f"{plug}:{d}", {})) for d in all_]
+    add = lambda k: sum(x.get(k, 0) or 0 for x in rows)  # noqa: E731
+    return {"calls": add("calls"), "failures": add("fail"), "spendPaise": add("spend"), "scope": scope}
+
 def _summ(calls, fail, spend, month_spend, ms, rpm, scope) -> dict:
     ms = sorted(ms)
     return {"day": _day(), "calls": calls, "failures": fail, "failureRate": round(fail / calls, 4) if calls else 0.0, "spendPaise": spend,

@@ -123,6 +123,7 @@ GIVEN = {
     "modrules_read": (["{u}:*"], some("v", "at")), "modrules_me": (["{u}"], some("off")),      # which rules they read, sections they switched off
     "fanname": (["{u}:*"], some("at")),      # to whom they may be named as a follower
     "walkhome": (["{u}:*"], some("start", "until", "end", "how", "lat", "lng", "at", "goal")),      # walks home of the last day
+    "myplaces": (["{u}"], lambda v: {"places": __import__("app.my_places", fromlist=["opened"]).opened(v)}),      # Home, Work and others
     "liveloc": (["{u}:*"], lambda v: {**some("until", "end", "lat", "lng", "at")(v), **({"openedAt": sorted(v["seen"].values())} if v.get("seen") else {})}),      # live location shares of the last day
     "notes": (["{u}"], _notes), "planner": (["{u}"], some("events", "tasks", "timers", "templates", "goal")),
     "flashcards": (["{u}"], each("cards", "front", "back", "subject", "box", "due", "at")), "study_reminder": (["{u}"], some("hour")), "hood_saved": (["{u}"], some("ids")),

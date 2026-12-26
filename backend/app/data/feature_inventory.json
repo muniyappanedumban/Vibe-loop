@@ -304,6 +304,27 @@
     "place": "A chat, a call or a class",
     "status": "development"
   },
+  "myPlaces": {
+    "name": "Home, Work and other places",
+    "purpose": "A person keeps places to choose from later. Only they see the list. The addresses saved in the Shop are offered beside it, not copied",
+    "category": "future",
+    "place": "When choosing a place",
+    "status": "development"
+  },
+  "pinMove": {
+    "name": "Movable pin",
+    "purpose": "After choosing a place, the map can be moved under the pin until the spot is right: for a ride, a delivery address or a place sent in a chat",
+    "category": "future",
+    "place": "When choosing a place",
+    "status": "development"
+  },
+  "placeWay": {
+    "name": "Send a way in a chat",
+    "purpose": "A card with the start and the end of a way, sent in one chat. One tap opens the directions",
+    "category": "future",
+    "place": "A chat",
+    "status": "development"
+  },
   "liveSeen": {
     "name": "Who opened my live location",
     "purpose": "The person who shares sees who of the chat opened it, kept one day after the end. The others are told so on the card",

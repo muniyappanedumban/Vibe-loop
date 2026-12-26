@@ -363,6 +363,18 @@
     "name": "Shared board",
     "line": "People of a chat, a call or a class draw together on one board. It is sealed: LoopVib never sees the drawing."
   },
+  "myPlaces": {
+    "name": "Home, Work and other places",
+    "line": "A person keeps places to choose from later. Only they see the list. The addresses saved in the Shop are offered beside it, not copied."
+  },
+  "pinMove": {
+    "name": "Movable pin",
+    "line": "After choosing a place, the map can be moved under the pin until the spot is right: for a ride, a delivery address or a place sent in a chat."
+  },
+  "placeWay": {
+    "name": "Send a way in a chat",
+    "line": "A card with the start and the end of a way, sent in one chat. One tap opens the directions."
+  },
   "liveSeen": {
     "name": "Who opened my live location",
     "line": "A person who shares where they are sees who of the chat opened it. It goes one day after the end."

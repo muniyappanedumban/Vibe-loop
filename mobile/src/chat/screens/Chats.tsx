@@ -200,6 +200,7 @@ import { BizBar } from './BizShopKeep'; import { AskFileChip, FileAskLine, useNi
 import { OrderCard, SplitCard, UpiAsk, UpiCard } from '../MoneyCards';
 import { DishTable, TableChip } from '../../components/engines/live27/shop';
 import { LiveAsk, LiveCard, useLiveHere } from '../LiveLocation';
+import { PlaceAsk } from '../PlaceAsk';
 import { ChatLooks, TouchInvite } from '../../components/engines/live27/roadChat';
 import { KiteDoor, KiteInvite } from '../../components/engines/live27/homeChat';
 import { rupeesOf } from '../../lib/bizShopRules';
@@ -516,6 +517,7 @@ function ChatRoomScreen({ navigation, route }: any) {
   useEffect(() => { if (!laterOn && mode === 'later') setMode('text'); }, [laterOn, mode]);   // turned off while it was picked: back to a plain send (bg vibeloop8)
   const ownRoom = useOwn();   // LoopVib names and places (OFF)
   const sendPlace = async () => { setAttach(false); try { const p = await askPlace(Location); if (!p.granted) return show($t('app.chat.screens.Chats.location_is_off', 'Location is off'), true); show($t('app.chat.screens.Chats.finding_place', 'Finding your place…')); const at = await placeNow(Location as any); if (!at) return show($t('app.chat.screens.Chats.no_place', 'Your place could not be found. Try again near a window or outside.'), true); await sendCard(tok.place(at.lat, at.lng, at.name)); } catch (e: any) { show(e.message, true); } };
+  const wayOn = useConfig(x => (x.cfg.features as any).placeWay === true); const [wayAsk, setWayAsk] = useState(false);
   const boardOn = useBoardOn(); const upiOn = useConfig(x => (x.cfg.features as any).chatUpi === true); const [upiAsk, setUpiAsk] = useState(false), [tableOpen, setTableOpen] = useState(false); const [liveAsk, setLiveAsk] = useState(false); const liveHere = useLiveHere(!!c?.group); const roundOn = useConfig(x => (x.cfg.features as any).roundVideo === true) && Platform.OS !== 'web', roundMax = useLimit('roundVideoMaxSec', 60);
   const sealedOn = useConfig(x => x.cfg.features.sealed === true); const sealedGroupsOn = useConfig(x => (x.cfg.features as any).sealedGroups === true);
   const appOnly = useConfig(x => (x.cfg.features as any).webSealOpenApp === true); const webKeys = useWebKeys(appOnly);
@@ -817,6 +819,7 @@ function ChatRoomScreen({ navigation, route }: any) {
         {hinglishOn && !picked && mode === 'text' ? (() => { const h = hinglish(txt); return h ? <View style={s.attach}><CChip label={`${h.from} → ${h.to}`} onPress={() => onType(applyHinglish(txt, h))} /></View> : null; })() : null}
         {mode === 'text' && !editing ? <SuggestBar text={txt} kind="bubble" f={mf} onPick={m => run(() => sendCard(stickerToken('bubble', m)))} /> : null}
         {mode === 'poll' ? (<View style={{ paddingHorizontal: S.xs }}><CInput placeholder={$t("app.chat.screens.Chats.poll_question", "Poll question")} value={pollQ} onChangeText={setPollQ} /><CInput placeholder={$t("app.chat.screens.Chats.options_comma_separated", "Options, comma separated")} value={pollO} onChangeText={setPollO} />{sealedOn ? null : <PollPics options={pollO.split(',').map(x => x.trim()).filter(Boolean)} pics={pollPics} onChange={setPollPics} onError={m => show(m, true)} />}<QuizPick options={pollO.split(',').map(x => x.trim()).filter(Boolean)} right={quizRight} why={quizWhy} onRight={setQuizRight} onWhy={setQuizWhy} /></View>) : null}
+        {wayAsk && wayOn ? <PlaceAsk one={!!cards.placeDrop} send={sendCard} show={show} onClose={() => setWayAsk(false)} /> : null}
         {liveAsk && liveHere && !v3 ? <LiveAsk coded={sealed} cid={id} show={show} onClose={() => setLiveAsk(false)} /> : null}
         {upiAsk && upiOn && !sealed && !c.group ? <UpiAsk cid={id} show={show} onClose={() => setUpiAsk(false)} /> : null}
         {tableOpen && upiOn && !sealed && c.group ? <DishTable cid={id} members={c.members} show={show} onClose={() => setTableOpen(false)} /> : null}
@@ -858,6 +861,7 @@ function ChatRoomScreen({ navigation, route }: any) {
             {listenOn && !c.request ? <CChip icon="speaker" label={$t("app.chat.MoreChat.together", "Listen together")} active={songAsk} onPress={() => setSongAsk(!songAsk)} /> : null}
             {songAsk && listenOn ? <View style={{ width: '100%' }}><ListenStart c={c} show={show} onClose={() => { setSongAsk(false); setAttach(false); }} /></View> : null}
             {boardOn && !c.request ? <CChip icon="edit" label={$t('app.chat.Board.title', 'Shared board')} onPress={() => { setAttach(false); navigation.navigate('SharedBoard', { convId: id }); }} /> : null}
+            {wayOn ? <CChip icon="pin" label={$t("app.chat.PlaceAsk.title", "Send a place or a way")} onPress={() => { setAttach(false); setWayAsk(true); }} /> : null}
             {liveHere && !v3 ? <CChip icon="pin" label={$t("app.chat.LiveLocation.chip", "Live location")} onPress={() => { setAttach(false); setLiveAsk(true); }} /> : null}
             {upiOn && !sealed && !c.group && c.members.length === 1 ? <CChip icon="send" label={$t("app.chat.Upi.ask", "Ask for money by UPI")} onPress={() => { setAttach(false); setUpiAsk(true); }} /> : null}
             {!sealed && c.group ? <TableChip onPress={() => { setAttach(false); setTableOpen(true); }} /> : null}
