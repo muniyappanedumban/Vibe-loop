@@ -97,6 +97,7 @@ def turn(b: TurnIn, req: Request, u: M.User = Depends(write_limit("rji_voice")),
     lang = out["reply"]["lang"]
     rate = min(float(s.get("speechRate") or 1.0), 0.85) if s.get("elderMode") else float(s.get("speechRate") or 1.0)   # elder mode: a calmer, slower voice
     speak = speech_for(db, u, out["reply"]["text"], lang, rate) if b.speak and s["switches"].get("voiceReplies", True) else None
+    db.commit()      # the use gate() counted is saved only when the answer is there
     return {"heard": text[:500], "heardLang": lang, "label": label(lang), **out, "speak": speak}
 
 
@@ -110,7 +111,8 @@ def say(b: SayIn, u: M.User = Depends(write_limit("rji_voice")), db: Session = D
     gate(db, u, "voice"); s = settings_of(db, u); cfg = config(db)
     if not s["switches"].get("voiceReplies", True): raise switch_off("voiceReplies", "Voice replies are off in your RAJI settings")
     lang = b.lang if b.lang in LANGS or b.lang == "hi-Latn" else base(s.get("lang"))
-    return speech_for(db, u, b.text[:cfg["maxSayChars"]], lang, float(s.get("speechRate") or 1.0))
+    out = speech_for(db, u, b.text[:cfg["maxSayChars"]], lang, float(s.get("speechRate") or 1.0)); db.commit()      # the use gate() counted is saved only when the answer is there
+    return out
 
 
 # ---------------------------------------------------------------- admin

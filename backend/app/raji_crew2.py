@@ -42,7 +42,8 @@ def chain_step(b: ChainIn, u: M.User = Depends(current_user), db: Session = Depe
     from .rji_ai import gate
     gate(db, u, "chat", switches=False); s = _skill(db, u, b.ids[b.at])
     nxt = b.at + 1 if b.at + 1 < len(b.ids) else None
-    return {"skill": s["name"], "at": b.at, "steps": run_steps(db, u, s["steps"]), "next": nxt, "note": "Check this, then tap Next. Nothing was sent."}
+    steps = run_steps(db, u, s["steps"]); db.commit()      # the use gate() counted is saved only when the answer is there
+    return {"skill": s["name"], "at": b.at, "steps": steps, "next": nxt, "note": "Check this, then tap Next. Nothing was sent."}
 
 # ---------------------------------------------------------------- 9. shared skills
 def _shared(db: Session) -> list: return _doc(db, "skills:shared").get("items") or []
@@ -179,6 +180,7 @@ def script(b: ScriptIn, u: M.User = Depends(current_user), db: Session = Depends
     gate(db, u, "chat", switches=False)
     t = _write(db, u, f"Write short spoken lines for a {b.seconds}-second video, about {b.seconds * 2} words, one idea a line. Plain words.", b.topic)
     if not t: raise HTTPException(503, "RAJI can't write right now. Write your own lines in the box.")
+    db.commit()      # the use gate() counted is saved only when the answer is there
     return {"text": t}
 
 # ---------------------------------------------------------------- admin: hide a shared skill

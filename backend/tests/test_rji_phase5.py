@@ -76,3 +76,13 @@ def test_missed_call_gets_an_rji_reply_in_chat_when_the_person_allows(client, ri
     miss(); got = [m for m in msgs() if "Riya is filming" in (m.get("text") or "")]
     assert len(got) == 1 and "RAJI" in got[0]["text"]
     miss(); assert len([m for m in msgs() if "Riya is filming" in (m.get("text") or "")]) == 1                             # once per half hour
+
+def test_every_use_that_is_counted_is_also_saved(client, riya, admin, on):
+    """A number a day set by the admin never ran out where the answer was given without saving the count."""
+    client.put("/rji/settings", headers=riya, json={"switches": {"phone": True, "microphone": True, "voiceReplies": True}})
+    assert client.put("/admin/rji/entitlements", headers=admin, json={f: {"free": 50} for f in ("chat", "video", "phone", "shield", "voice")}).status_code == 200      # only a number is counted
+    used = lambda f: int(client.get("/rji/status", headers=riya).json()["features"][f]["used"])  # noqa: E731
+    for fid, path, body in (("chat", "/rji/compose", {"kind": "caption", "idea": "my new bike in the rain"}), ("video", "/rji/video/plan", {"idea": "my new bike in the rain"}),
+                            ("phone", "/rji/phone/intent", {"text": "set alarm 6 am tomorrow"}), ("shield", "/rji/shield/check", {"text": "share your OTP now"}), ("voice", "/rji/voice/say", {"text": "hello"})):
+        was = used(fid); r = client.post(path, headers=riya, json=body); assert r.status_code == 200, (path, r.text)
+        assert used(fid) == was + 1, path

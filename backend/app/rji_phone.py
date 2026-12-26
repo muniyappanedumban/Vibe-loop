@@ -185,6 +185,7 @@ def intent(b: IntentIn, u: M.User = Depends(current_user), db: Session = Depends
     from .realtime import feature as _ft
     it = own(s, parse(text, cfg, langs=_ft(db, u, "rajiPayLang")))
     if not it: return {"intent": None, "woke": woke, "say": "I did not find a phone action in that. Try: “set alarm 6 am tomorrow”, “open Maps”, “call Amma”, “pay 200 to name@upi”."}
+    db.commit()      # the use gate() counted is saved only when the answer is there
     return {"intent": it, "woke": woke, "confirmRequired": True, "tier": g["tier"]}
 
 class CfgIn(BaseModel):
