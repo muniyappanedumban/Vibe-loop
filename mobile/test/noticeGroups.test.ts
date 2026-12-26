@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { addOlder, groupOf, groupsIn, inFilter, knownKind } from '../src/lib/noticeGroups.ts';
+import { addOlder, olderPath, groupOf, groupsIn, inFilter, knownKind } from '../src/lib/noticeGroups.ts';
 
 const N = (id: string, kind: string, read = false) => ({ id, kind, read });
 test('every kind the server puts into a push category has a place', () => {
@@ -21,4 +21,8 @@ test('only filters with something are offered, always in the same order', () => 
 });
 test('older ones are added once, even when the same page comes twice', () => {
   const page = [N('a', 'like'), N('b', 'like')]; assert.deepEqual(addOlder(addOlder([], page), page).map(n => n.id), ['a', 'b']); assert.deepEqual(addOlder([N('a', 'like')], [N('b', 'like'), N('b', 'like')]).map(n => n.id), ['a', 'b']);
+});
+
+test('older notices are asked for by time and id, so none of the same moment is skipped', () => {
+  assert.equal(olderPath({ id: 'ntc_a1', at: 1766700000000 }), '/notices?before=1766700000000&beforeId=ntc_a1&limit=30');
 });
