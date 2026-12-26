@@ -66,7 +66,9 @@ def test_everything_is_off_and_every_kind_is_listed(client, riya):
 
 def test_activate_opens_every_kind_and_one_can_be_switched_off(client, admin, riya, open_, monkeypatch):
     shown = lambda: client.get("/app-config", headers=riya).json()["pay"]["shown"]  # noqa: E731
-    assert set(shown()) == set(MP.KINDS)
+    from app import pay_open
+    with SessionLocal() as db: none = pay_open.hidden(db)      # nobody typed a price: people don't see it
+    assert set(shown()) == set(MP.KINDS) - none and "join_fee" in shown() and "gift" in none
     tip = lambda: client.post("/money/tips", headers=riya, json={"to": "u4", "amount": 500})  # noqa: E731
     first = tip(); assert first.status_code == 200, first.text
     monkeypatch.setitem(F, "pay_tip", False); assert "tip" not in shown()

@@ -10,5 +10,5 @@ test('a group is chosen, never typed as a code', () => {
 
 test('a saved group is shown in words; an unknown one stays as it is', () => {
   const kinds = [{ kind: 'plan', name: 'People with a plan', choices: true }];
-  assert.deepEqual([groupWords('plan:*', kinds), groupWords('plan:plus', kinds), groupWords('gone:x', kinds), groupWords('plan:*', [])], ['People with a plan: all', 'People with a plan: plus', 'gone:x', 'plan:*']);
+  assert.deepEqual([groupWords('plan:*', kinds), groupWords('plan:plus', kinds), groupWords('plan:plus', kinds, { 'plan:plus': 'Plus' }), groupWords('gone:x', kinds), groupWords('plan:*', [])], ['People with a plan: all', 'People with a plan: plus', 'People with a plan: Plus', 'gone:x', 'plan:*']);
 });

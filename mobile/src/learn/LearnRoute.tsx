@@ -1,5 +1,6 @@
 // R186 Learn Route screens in the app: categories → listings (search, free/paid) → details with Navigate / Open course.
 // Every call is decided on the server (learnRoute + learnRouteMobile and the part switches); a closed one shows "not available".
+import { withParams } from '../components/RouteGuard';
 import { OnMap } from '../components/OnMap';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
@@ -124,7 +125,7 @@ function Certificate({ l }: { l: LrListing }) {
   </Card>;
 }
 
-export function LearnRouteDetail({ navigation, route }: any) {
+function LearnRouteDetailPage({ navigation, route }: any) {
   const r = useGet<LrListing>(route?.params?.id ? `/learn-route/listings/${encodeURIComponent(route.params.id)}` : null);
   const l = r.data;
   const word = { navigate: $t("app.learn.LearnRoute.navigate", "Navigate"), app: $t("app.learn.LearnRoute.open_app", "Open in the app"), open: $t("app.learn.LearnRoute.open_course", "Open course") };
@@ -144,3 +145,5 @@ export function LearnRouteDetail({ navigation, route }: any) {
     {l ? <Certificate l={l} /> : null}
   </Screen>;
 }
+/** Opened without its item (an old link): a plain sentence instead of an empty page. */
+export const LearnRouteDetail = withParams(LearnRouteDetailPage, ['id'], 'Learn Route');

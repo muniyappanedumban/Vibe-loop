@@ -13,3 +13,6 @@ export function readLook(v: string | null): LoopLook {
 }
 /** The same on screen: the script and address only count while the letters are on. */
 export const sameLook = (a: LoopLook, b: LoopLook): boolean => a.look === b.look && a.letters === b.letters && (!a.letters || (a.script === b.script && a.from === b.from));
+/** The full colour behind a list line's sign: always the same for the same sign. The dark sign stands on each with more than 7 to 1. */
+const TILES = ['#FFB21E', '#FF7AC2', '#8FD3FF', '#B99CFF', '#FF9A6B'] as const;
+export const tileOf = (sign: string): string => TILES[[...sign].reduce((a, c) => a + c.charCodeAt(0), 0) % TILES.length]!;

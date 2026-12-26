@@ -6,6 +6,7 @@ from app import crypto_store as C, lift as F, models as M, models_lift as L
 from app.config_resolver import BASE
 from app.db import SessionLocal
 from app.kvutil import kv_put
+from app.cache import cache
 from app.models_shop_drivers import ShopDriver
 from tests.test_shop_drivers import driver, people      # noqa: F401
 pytestmark = pytest.mark.usefixtures("dated")
@@ -202,3 +203,18 @@ def test_the_admin_says_which_codes(lift):
         do(x, o, "here"); do(x, o, "riding"); do(x, o, "done", 409); do(x, o, "done", code=see(x, o)["endCode"])
     finally:
         with SessionLocal() as db: kv_put(db, "shop", "times", {}); db.commit()
+
+
+def test_only_the_age_is_missing_is_said(client, riya, monkeypatch):
+    """Lift is open here: somebody without a date of birth hears what to do; while Lift is OFF it is still "not there"."""
+    from app.db import SessionLocal
+    from app import models as M
+    uid = client.get("/me", headers=riya).json()["id"]
+    with SessionLocal() as db: u = db.get(M.User, uid); old = dict(u.profile or {}); u.profile = {k: v for k, v in old.items() if k not in ("birthDate", "teen")}; db.commit()
+    try:
+        assert client.get("/lift", headers=riya).status_code == 404
+        monkeypatch.setitem(BASE["features"], "lift", True); cache.clear(); r = client.get("/lift", headers=riya)
+        assert r.status_code == 403 and "date of birth" in r.json()["detail"], r.text
+    finally:
+        with SessionLocal() as db: db.get(M.User, uid).profile = old; db.commit()
+        cache.clear()

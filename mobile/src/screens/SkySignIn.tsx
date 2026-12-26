@@ -1,6 +1,7 @@
 // R190 Skyline sign-in (features.skyline, OFF): the look of the approved preview, light / dark / glass. Only the look lives here:
 // NewSignIn keeps the one sign-in logic (requestOtp, verifyOtp, routing) and hands this view its state.
 // Glass draws the shared SkyGlassGround (drifting under both.signin_floats). Motion comes from the motion catalogue (both.signin_*), so the admin's motion switches and the phone's reduce-motion stop it.
+import { DoorTop } from '../components/DoorTop';
 import { sayWith } from '../lib/sayWith';
 import { vfs, vsp } from '../theme/tokens';
 import { BrandMark } from '../components/BrandMark';
@@ -39,6 +40,7 @@ export default function SkySignIn(p: P) {
       <View style={[st.body, { padding: space.xxl, gap: space.md }]}>
         {cine ? <CinemaHero colors={c.gradient as any} title={$t('app.screens.SkySignIn.welcome', 'Welcome back')} sub={$t('app.screens.SkySignIn.sub', 'Glow out loud. Hush in private.')} tab="in" signupOpen onTab={m => { if (m === 'up') p.create(); }} /> : <>
         {/* Round D design: a colour band with two drifting picture cards, the ring and the LOOPVIB word (owner 19 Dec) */}
+        <DoorTop at={p.step === 'id' ? 0.3 : 0.7}>
         <LinearGradient colors={p.step === 'id' ? ['#2F6BFF', '#1638B8'] : ['#6A4DFF', '#2F6BFF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[st.band, { borderRadius: radius.sheet }]}>
           <Fx on={floats} kind="float" style={[st.card1]}><LinearGradient colors={['#FF6A4D', '#FFB21E']} style={st.cardFill} /></Fx>
           <Fx on={floats} kind="sway" style={[st.card2]}><LinearGradient colors={['#6A4DFF', '#FF6A4D']} style={st.cardFill} /></Fx>
@@ -46,6 +48,7 @@ export default function SkySignIn(p: P) {
           <Text style={st.word}>LOOPVIB</Text>
           <Text style={st.by}>{$t('app.splash.by', 'LOOPVIB · A product of DENDO')}</Text>
         </LinearGradient>
+        </DoorTop>
         <Fx on={title} kind="rise"><View>
           <Text style={[type.display, { color: c.ink, fontSize: vfs(30), lineHeight: 38, fontWeight: '900', marginTop: space.sm }]}>{p.step === 'id' ? $t('app.screens.SkySignIn.your_number', 'Your number') : $t('app.screens.SkySignIn.enter_code', 'Enter the code')}</Text>
           <Text style={[type.body, { color: c.inkSoft, marginTop: 4 }]}>{p.step === 'id' ? $t('app.screens.SkySignIn.we_send', 'We send a 6-digit code.') : sayWith($t('app.screens.SkySignIn.sent_to', 'We sent a 6-digit code to {x}'), p.sentTo ?? p.ident)}</Text>

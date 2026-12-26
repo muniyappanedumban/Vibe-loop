@@ -1,4 +1,5 @@
 // The plan of a store or a driver, its level, and the wallet for LoopVib's own fees (server: shop_pay.py, shop_banner_money.py). Prices come from the admin; nothing is paid before the whole sum was shown.
+import { MoneyTop, PrintBand } from '../components/MoneyTop';
 import { vsp } from '../theme/tokens';
 import React, { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -56,7 +57,7 @@ function Plans({ side, storeId, service }: { side: 'store' | 'driver'; storeId: 
     {sold ? (() => { const open1 = v.items.map(o => o.cost.lines.filter(x => ['first', 'checking', 'opening'].includes(x.kind) && !x.notSet).reduce((t, x) => t + x.gross, 0)).find(n => n > 0) ?? 0;
       return open1 && !now ? <View style={{ marginBottom: S.md }}><VerifyCard kind={service ? 'service' : side} amount={open1} /></View> : null; })() : null}
     {v.mayOpen ? <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{$t(K + 'p_first', 'One thing first')}</Text><Text style={[T.body, { marginTop: 4 }]}>{v.mayOpen}</Text></Card> : null}
-    <Card><View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: S.sm }}><Text style={[T.h2, { flex: 1 }]}>{now ? now.name : $t(K + 'plan_none', 'No plan yet')}</Text>{now ? <Tag label={STATE(now.state)} color={now.state === 'grace' ? C.warn : undefined} /> : null}</View>
+    <Card>{now ? <PrintBand who={now.name} /> : null}<View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: S.sm }}><Text style={[T.h2, { flex: 1 }]}>{now ? now.name : $t(K + 'plan_none', 'No plan yet')}</Text>{now ? <Tag label={STATE(now.state)} color={now.state === 'grace' ? C.warn : undefined} /> : null}</View>
       {now ? <Text style={[T.body, { marginTop: 4 }]}>{$t(K + 'p_until', 'Until {d}').replace('{d}', day(now.until))}</Text> : null}
       {lv.v?.level ? <Text style={[T.body, { marginTop: 4 }]}>{$t(K + 'p_level', 'Level: {x}').replace('{x}', lv.v.level)}</Text> : null}
       {lv.v?.bannerDays ? <Text style={T.small}>{$t(K + 'p_bdays', 'Banner days left: {n} of {m}').replace('{n}', String(lv.v.bannerDaysLeft)).replace('{m}', String(lv.v.bannerDays))}{lv.v.newDaysAt ? `, ${$t(K + 'p_bnew', 'new ones on {d}').replace('{d}', day(lv.v.newDaysAt))}` : ''}</Text> : null}
@@ -80,7 +81,7 @@ function Purse({ side, show, onPay, tick }: { side: 'store' | 'driver'; show: (m
   const run = async (f: () => Promise<void>) => { if (busy) return; setBusy(true); try { await f(); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
   const add = () => run(async () => { const a = toPaise(n); if (!a || a < 100) throw new Error($t(K + 'amount', 'Write an amount, like 250')); onPay({ ...(await keep.addToWallet({ side, amount: a, key: key.current })), amount: a }, title); });
   const leave = () => run(async () => { if (!(await confirm({ title: $t(K + 'w_leave_t', 'Close the wallet?'), message: $t(K + 'w_leave_m', 'What is left, {n}, goes back to you. A closed wallet can not be opened again.').replace('{n}', inr(v.left)), ok: $t(K + 'w_leave', 'Close it'), destructive: true }))) return; await keep.leaveWallet(side); l.load(); });
-  return <Section title={title}><Card><Text style={[T.h2, { fontVariant: ['tabular-nums'] }]}>{inr(v.left)}</Text><Text style={T.small}>{v.closed ? $t(K + 'w_closed', 'This wallet is closed.') : $t(K + 'w_what', "For LoopVib's plans and fees only. Buyers' money never comes here.")}</Text>
+  return <Section title={title}><Card><MoneyTop who={title} label={title} amount={inr(v.left)}><Text style={[T.h2, { fontVariant: ['tabular-nums'] }]}>{inr(v.left)}</Text></MoneyTop><Text style={T.small}>{v.closed ? $t(K + 'w_closed', 'This wallet is closed.') : $t(K + 'w_what', "For LoopVib's plans and fees only. Buyers' money never comes here.")}</Text>
     {v.needed && sold ? <Text style={[T.small, { marginTop: 4 }]}>{$t(K + 'w_need', 'Keep at least {n} in it.').replace('{n}', inr(v.smallest ?? 0))}</Text> : null}
     {v.canAdd && !v.closed && (sold || v.lines.length) ? <>{sold ? <Field label={$t(K + 'w_add', 'Add money')} value={n} onChangeText={setN} keyboardType="decimal-pad" placeholder="₹" maxLength={10} /> : null}<View style={[wrap, { marginTop: S.md }]}>{sold ? <Btn small title={$t(K + 'w_addnow', 'Add')} disabled={busy || !n.trim()} onPress={add} /> : null}{v.lines.length ? <Btn small kind="ghost" title={$t(K + 'w_close', 'Close the wallet')} disabled={busy} onPress={leave} /> : null}</View></> : null}
     {(all ? v.lines : v.lines.slice(0, 5)).map(x => <Row key={x.id} title={x.what} sub={[x.why, day(x.at)].filter(Boolean).join(', ')} right={<Text style={[T.body, { fontVariant: ['tabular-nums'] }]}>{x.amount < 0 ? '− ' : ''}{inr(Math.abs(x.amount))}</Text>} />)}

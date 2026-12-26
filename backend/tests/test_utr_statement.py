@@ -15,7 +15,7 @@ def test_off(client, admin):
 
 
 def test_match_and_only(client, admin, riya, monkeypatch):
-    for k in ("payDirectUpi", "utrStatementMatch", "utrStatementOnly"): monkeypatch.setitem(BASE["features"], k, True)
+    for k in ("money", "payDirectUpi", "utrStatementMatch", "utrStatementOnly"): monkeypatch.setitem(BASE["features"], k, True)
     client.put("/admin/money/pay-modes", headers=admin, json={"modes": {"subscription": "direct"}, "upiId": "company@bank", "payee": "Test Co", **R})
     a = _order("us1", 100)["orderId"]; b = _order("us2", 200)["orderId"]
     client.post(f"/me/orders/{a}/utr", headers=riya, json={"utr": "900000000001"}); client.post(f"/me/orders/{b}/utr", headers=riya, json={"utr": "900000000002"})
@@ -31,7 +31,7 @@ def test_match_and_only(client, admin, riya, monkeypatch):
 
 def test_a_person_said_no_and_the_bank_says_yes(client, admin, riya, monkeypatch):
     """The file never overrules a person: they are told and look again. And one credit never pays two orders, also when a person used it first."""
-    for k in ("payDirectUpi", "utrStatementMatch", "utrStatementOnly"): monkeypatch.setitem(BASE["features"], k, True)
+    for k in ("money", "payDirectUpi", "utrStatementMatch", "utrStatementOnly"): monkeypatch.setitem(BASE["features"], k, True)
     client.put("/admin/money/pay-modes", headers=admin, json={"modes": {"subscription": "direct"}, "upiId": "company@bank", "payee": "Test Co", **R})
     a = _order("us5", 300)["orderId"]; b = _order("us6", 300)["orderId"]; give = lambda o, n: client.post(f"/me/orders/{o}/utr", headers=riya, json={"utr": n}).status_code; look = lambda o, **k: client.post(f"/admin/money/utr-checks/{o}", headers=admin, json={"note": "looked", **k})      # noqa: E731
     items = lambda s: {x["orderId"]: x for x in client.get(f"/admin/money/utr-checks?state={s}", headers=admin).json()["items"]}; load = lambda *r: client.post("/admin/money/utr-statement", headers=admin, json={"rows": [{"utr": u, "amount": n, "date": d} for u, n, d in r]}).json()      # noqa: E731

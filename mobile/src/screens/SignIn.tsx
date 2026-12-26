@@ -1,3 +1,4 @@
+import { DoorTop } from '../components/DoorTop';
 import { sayWith } from '../lib/sayWith';
 import { vfs, vsp } from '../theme/tokens';
 import { linkInk } from '../lib/linkInk';
@@ -187,6 +188,7 @@ export function SignInLegacy({ navigation, route }: any) {
         {sky && tab === 'up' ? <View style={{ flexDirection: 'row', gap: 6, marginBottom: 12 }} accessibilityLabel={`${$t("app.screens.SignIn.step", "Step")} ${step === 'id' ? 1 : step === 'account' ? 3 : 2} ${$t("app.screens.SignIn.of", "of")} 3`}>
           {[0, 1, 2].map(k => <View key={k} style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: k <= (step === 'id' ? 0 : step === 'account' ? 2 : 1) ? sky.c.accent : sky.c.surface2 }} />)}</View> : null}
         {adding ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}><IconBtn name="back" label={$t("app.screens.SignIn.back", "Back")} onPress={() => navigation.goBack()} /><Text style={T.h3}>{$t("app.screens.SignIn.add_account", "Add account (")}{sess.accounts.length}/{maxAcc})</Text></View> : null}
+        {one ? <DoorTop at={step === 'id' ? 0.3 : 0.7} style={{ marginTop: S.md }} /> : null}
         {one ? <View style={{ gap: S.xs, marginTop: S.lg }}>{/* the same plain heading as the first page (PhoneFirst) */}
           {step === 'id' && !adding && !hand ? <Pressable onPress={() => navigation.replace('SignIn')} accessibilityRole="button" style={s.link}><Text style={[T.small, { color: sky!.c.accent, fontWeight: '700' }]}>{$t('app.screens.SignIn.use_number', 'Use your mobile number')}</Text></Pressable> : null}
           <Text style={[s.h, { color: sky!.c.ink, marginTop: 0, fontWeight: '800', letterSpacing: 0 }]} accessibilityRole="header">{step === 'mfa' ? $t('app.screens.SignIn.one_more_step', 'One more step') : step === 'device' ? $t('app.screens.SignIn.use_other_device', 'Use your other device') : step === 'verify2' ? $t('app.screens.SignIn.verify_both', 'Verify email & phone') : step === 'code' ? $t('app.screens.SignIn.check_code', 'Check your code') : tab === 'in' ? $t('app.screens.SignIn.in_with_id', 'Sign in with your @ID') : $t('app.screens.SignIn.claim_id', 'Claim your @ID')}</Text>

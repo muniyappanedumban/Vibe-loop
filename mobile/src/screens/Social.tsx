@@ -3,7 +3,7 @@ import { sayWith } from '../lib/sayWith';
 import { many } from '../lib/plural';
 import { FirstLine } from '../components/Glyph';
 import { linkInk } from '../lib/linkInk';
-import { useVideoLook, useVideoFont } from '../lib/videoLook';
+import { LOOP_VIDEO, useVideoLook, useVideoFont } from '../lib/videoLook';
 import { arrange, useHomeLayout } from '../lib/homeArrange';
 import { ActingAsChip } from '../components/ActingAsChip';
 import { TripCards, TripStoryCard } from './TripStory';
@@ -716,7 +716,8 @@ export function Home({ navigation }: any) {
 /** In a browser a page belongs to its place: a page that moves when the order changes takes the list along. What is on it still belongs to its Flick (the keys below). */
 const pageKey = (p: any, i: number) => (Platform.OS === 'web' ? String(i) : p.id);
 export function Motion({ navigation }: any) {
-  const vlook = useVideoLook(); const vfont = useVideoFont();   // Videos fonts (videoFonts OFF = the phone's font)
+  const vlook = useVideoLook(); const loopV = useSwitch('loopLook'), wear = vlook ?? (loopV ? LOOP_VIDEO : null);   // LoopVib look (package step 69): only what the page wears. A look picked by staff or the person goes first, and what the page can do stays the same
+  const vfont = useVideoFont();   // Videos fonts (videoFonts OFF = the phone's font)
     // owner 21 Dec: Videos looks A-D (videoLooks, OFF = today)
   const lookC = useFeature('lookCompact');      // 19 Dec compact look: small pill tabs on videos (lookCompact OFF = today)
   useLiveSync();
@@ -841,7 +842,7 @@ export function Motion({ navigation }: any) {
   const pageWas = useRef(pageH); useEffect(() => { if (pageWas.current === pageH) return; pageWas.current = pageH; flicks.current?.scrollToOffset({ offset: at.current * pageH, animated: false }); }, [pageH]);      // the window has another size (a browser, a tablet turned): the same video stays, not two halves
   const sheet = useWatchSheet();
   return (
-    <View style={{ flex: 1, backgroundColor: '#000' }} onTouchStart={plus ? e => { finger.current = [e.nativeEvent.pageX, e.nativeEvent.pageY]; } : undefined}><SwipeCare at={activeId} navigation={navigation} />
+    <View style={{ flex: 1, backgroundColor: wear?.ground ?? '#000' }} onTouchStart={plus ? e => { finger.current = [e.nativeEvent.pageX, e.nativeEvent.pageY]; } : undefined}><SwipeCare at={activeId} navigation={navigation} />
       <TourSpot id="videos.watch" style={{ flex: 1 }}><FlatList key={fmode} style={pageH === height ? undefined : { flexGrow: 0, height: pageH }} data={withAd} keyExtractor={pageKey} ref={flicks} refreshing={pulling} onRefresh={pull} progressViewOffset={60} initialNumToRender={2} maxToRenderPerBatch={2} windowSize={3} pagingEnabled showsVerticalScrollIndicator={false} snapToInterval={pageH} decelerationRate={plus ? snapRate(clipSnap) : 'fast'}
         onViewableItemsChanged={onView} viewabilityConfig={{ itemVisiblePercentThreshold: 60 }} initialScrollIndex={startAt.current}
         getItemLayout={(_: any, index: number) => ({ length: pageH, offset: pageH * index, index })}   // every page is one screen high; a browser reports them all at 0, so the next Flick never started
@@ -865,9 +866,9 @@ export function Motion({ navigation }: any) {
           const more = <FlickMore post={p} navigation={navigation} moved={moved} onSound={vlook || !hearIn ? sheet.open : undefined} onHidden={id => { setGone(x => [...x, id]); setTabs(t => without(t, id)); }} />;
           // owner 20 Dec: the rail never climbs into the header or the status bar (railFit measures what is really drawn)
           const shown = btns.filter(b => b.n).length + (!sideOn && isVid ? 1 : 0) + (hearIn ? 1 : 0);
-          const fit = railFit({ n: btns.length + 1 + (!sideOn && isVid ? 1 : 0) + (hearIn ? 1 : 0), words: shown, numbers: btns.filter(b => /^\d/.test(b.n)).length, room: pageH - (ins.top + 112) - railBottom, btn: vlook ? 48 : 50, gap: vlook ? Number(vlook.rail.gap) : newLook ? 22 : 18, pad: vlook?.key === 'B' ? 24 : 0, fontScale, short }); const tight = fit !== 'full';
+          const fit = railFit({ n: btns.length + 1 + (!sideOn && isVid ? 1 : 0) + (hearIn ? 1 : 0), words: shown, numbers: btns.filter(b => /^\d/.test(b.n)).length, room: pageH - (ins.top + 112) - railBottom, btn: vlook ? 48 : 50, gap: wear ? Number(wear.rail.gap) : newLook ? 22 : 18, pad: vlook?.key === 'B' ? 24 : 0, fontScale, short }); const tight = fit !== 'full';
           const sound = hearIn ? <WatchSound style={[s.railBtn, tight && s.railBtnS]} label={tight ? undefined : $t('app.screens.Social.sound_word', 'Sound')} /> : null;
-          const speaker = !sideOn && isVid ? <RailSpeaker style={[s.railBtn, vlook && vlook.btn, tight && s.railBtnS]} size={tight ? 22 : vlook ? vlook.icon : 26} word={tight ? undefined : [{ color: '#fff', fontWeight: '700', fontSize: vfs(12), textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 4 }, vlook && vlook.count, vfont ? { fontFamily: vfont } : null]} /> : null;
+          const speaker = !sideOn && isVid ? <RailSpeaker style={[s.railBtn, wear && wear.btn, tight && s.railBtnS]} size={tight ? 22 : wear ? wear.icon : 26} word={tight ? undefined : [{ color: '#fff', fontWeight: '700', fontSize: vfs(12), textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 4 }, wear && wear.count, vfont ? { fontFamily: vfont } : null]} /> : null;
           // the volume alone at the left (videosSideVolume) ends above the name and the text; without room for its bar only the speaker stands there
           const free = (infoAt[p.id] ?? height) - 12, sideBar = !volBar || free - 172 >= leftEnd, sideAt = sideOn ? Math.max(leftEnd, Math.min(Math.round(height * 0.36), free - (volBar && sideBar ? 172 : 52))) : undefined;
           return (
@@ -880,26 +881,26 @@ export function Motion({ navigation }: any) {
             {own.clean && pc?.everywhere && (p as any).mediaKind === 'video' && p.mediaUrl && untouched((p as any).edit, lensOf(p)) ? <Pressable hitSlop={{ top: 4, bottom: 4, left: 12, right: 12 }} accessibilityRole="button" onPress={() => { play(outside(mediaUri(p.mediaUrl)!, p.text, false, p.id), flickList, { small: true }); navigation.navigate(tabAlias('Home')); }} style={[s.smallBtn, { top: smallTop }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(13) }}>{$t('app.screens.Social.make_small', 'Make it small')}</Text></Pressable> : null}
             {burst === p.id ? <View style={s.burst}><VibeMoji id={7} size={120} /></View> : null}
             {head}
-            {under ? null : <View style={[s.rail, { bottom: railBottom }, tight && { gap: fit === 'dense' ? DENSE_GAP : TIGHT_GAP }, newLook && !tight && { gap: 22 }, vlook && !tight && vlook.rail]}>{/* videosLayout: evenly spaced, clear of the tabs and the place card */}
+            {under ? null : <View style={[s.rail, { bottom: railBottom }, tight && { gap: fit === 'dense' ? DENSE_GAP : TIGHT_GAP }, newLook && !tight && { gap: 22 }, wear && !tight && wear.rail]}>{/* videosLayout: evenly spaced, clear of the tabs and the place card */}
               {btns.map((b: any) => (<TourSpot key={b.l} id={b.l === 'Share' ? 'videos.share' : 'videos.' + b.l}>
                 <Pressable accessibilityRole="button" key={b.l} onPress={b.on} accessibilityLabel={b.a ?? b.l} style={{ alignItems: 'center', gap: S.xs }}>
-                  <Ev motionKey="glow.like_on_flick" kind="pop" when={b.l === 'React' && !!mine} trigger={mine}><View style={[s.railBtn, vlook && vlook.btn, tight && s.railBtnS]}>{b.moji ? <VibeMoji id={b.moji} size={tight ? 26 : 30} /> : <Ev motionKey="glow.pause" kind="pop" when={b.i === 'play' || b.i === 'pause'} trigger={b.i}><Icon name={b.i} size={tight ? 22 : vlook ? vlook.icon : 26} color="#fff" /></Ev>}</View></Ev>
-                  {b.n && (!tight || (fit === 'tight' && /^\d/.test(b.n))) ? <Text style={[{ color: '#fff', fontWeight: '700', fontSize: vfs(12), textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 4 }, vlook && vlook.count, vfont ? { fontFamily: vfont } : null]}>{b.n}</Text> : null}
+                  <Ev motionKey="glow.like_on_flick" kind="pop" when={b.l === 'React' && !!mine} trigger={mine}><View style={[s.railBtn, wear && wear.btn, tight && s.railBtnS]}>{b.moji ? <VibeMoji id={b.moji} size={tight ? 26 : 30} /> : <Ev motionKey="glow.pause" kind="pop" when={b.i === 'play' || b.i === 'pause'} trigger={b.i}><Icon name={b.i} size={tight ? 22 : wear ? wear.icon : 26} color="#fff" /></Ev>}</View></Ev>
+                  {b.n && (!tight || (fit === 'tight' && /^\d/.test(b.n))) ? <Text style={[{ color: '#fff', fontWeight: '700', fontSize: vfs(12), textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 4 }, wear && wear.count, vfont ? { fontFamily: vfont } : null]}>{b.n}</Text> : null}
                 </Pressable></TourSpot>))}
               {sound}
               {more}
               {speaker}
             </View>}
             {helpOn && !simple ? <Pressable accessibilityRole="button" onPress={() => navigation.navigate('RajiAsk')} hitSlop={8} accessibilityLabel={$t('app.screens.Social.raji_help', 'RAJI help')} style={{ position: 'absolute', right: 16, top: ins.top + 10, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: R.pill, paddingHorizontal: S.md, minHeight: 36 }}><Icon name="spark" size={14} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }}>{$t('app.screens.Social.raji_help', 'RAJI help')}</Text></Pressable> : null}
-            <View onLayout={sideOn ? e => { const y = Math.round(e.nativeEvent.layout.y); setInfoAt(x => (x[p.id] === y ? x : { ...x, [p.id]: y })); } : undefined} style={[s.reelInfo, { bottom: infoBottom }, under && { right: 18, bottom: 96 + ins.bottom }, vlook && !under && vlook.info]}>{/* vl5: clear of the tab bar on tall phones */}
+            <View onLayout={sideOn ? e => { const y = Math.round(e.nativeEvent.layout.y); setInfoAt(x => (x[p.id] === y ? x : { ...x, [p.id]: y })); } : undefined} style={[s.reelInfo, { bottom: infoBottom }, under && { right: 18, bottom: 96 + ins.bottom }, wear && !under && wear.info]}>{/* vl5: clear of the tab bar on tall phones */}
               <AnsweringTag post={p} dark /><PathChoices post={p} dark /><DrawCard post={p} dark /><MadeGameCard post={p} dark />
               {fmode === 'friends' && (p as any).friendsLiked?.length ? <Text numberOfLines={1} style={{ color: '#fff', fontWeight: '700', marginBottom: S.xs }}>{$t("app.screens.Social.liked_by", "Liked by {names}").replace('{names}', (p as any).friendsLiked.join(', '))}</Text> : null}
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <Avatar name={c.name} hue={c.hue} size={38} ring />
-                <Mo motionKey="glow.r72_flicks_video_creator_name_marquee" style={{ flexShrink: 1 }}><Text style={[{ color: '#fff', fontWeight: '700', flexShrink: 1 }, vlook && vlook.handle, vfont ? { fontFamily: vfont } : null]} numberOfLines={1}>{c.handle}</Text></Mo>
-                {p.mine || p.by === 'me' ? null : <Ev motionKey="glow.follow_from_flick" kind="pop" trigger={followLabel(st, p.by)}><Pressable accessibilityRole="button" onPress={() => st.follow(p.by)} hitSlop={6} style={[s.followBtn, vlook && vlook.follow]}><Text style={[{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }, vlook && vlook.followText, vfont ? { fontFamily: vfont } : null]}>{followLabel(st, p.by)}</Text></Pressable></Ev>}
+                <Mo motionKey="glow.r72_flicks_video_creator_name_marquee" style={{ flexShrink: 1 }}><Text style={[{ color: '#fff', fontWeight: '700', flexShrink: 1 }, wear && wear.handle, vfont ? { fontFamily: vfont } : null]} numberOfLines={1}>{c.handle}</Text></Mo>
+                {p.mine || p.by === 'me' ? null : <Ev motionKey="glow.follow_from_flick" kind="pop" trigger={followLabel(st, p.by)}><Pressable accessibilityRole="button" onPress={() => st.follow(p.by)} hitSlop={6} style={[s.followBtn, wear && wear.follow]}><Text style={[{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }, wear && wear.followText, vfont ? { fontFamily: vfont } : null]}>{followLabel(st, p.by)}</Text></Pressable></Ev>}
               </View>
-              <Ev motionKey="glow.swipe_next" kind="pop" when={activeId === p.id} trigger={activeId}><Text style={{ color: '#fff', fontWeight: '600', marginTop: 10, fontSize: vfs(15), lineHeight: 22 }} numberOfLines={textLines}><MojiInline s={p.text ?? ''} size={18} /></Text></Ev>
+              <Ev motionKey="glow.swipe_next" kind="pop" when={activeId === p.id} trigger={activeId}><Text style={[{ color: '#fff', fontWeight: '600', marginTop: 10, fontSize: vfs(15), lineHeight: 22 }, tall < 700 ? null : wear?.text]} numberOfLines={textLines}><MojiInline s={p.text ?? ''} size={18} /></Text></Ev>
               {(p as any).sponsored ? <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12), marginTop: S.xs }}>{(p as any).sponsoredBy ? $t('app.hoodSponsor.by', 'Sponsored by {name}').replace('{name}', (p as any).sponsoredBy) : $t('app.campaign.sponsored', 'Sponsored')}</Text> : null}
               {p.aiMade ? <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: vfs(12), marginTop: S.xs }}>{$t("app.screens.Social.ai_made", "Made with AI")}</Text> : null}
               {(p as any).edit?.next ? <WhatNext key={p.id} id={p.id} navigation={navigation} flick /> : null}{(p as any).edit?.duetSync ? <DuetScore edit={(p as any).edit} /> : null}
@@ -911,7 +912,7 @@ export function Motion({ navigation }: any) {
               {under ? <WatchButtons p={p} list={btns} saved={st.saved.includes(p.id)} active={activeId === p.id} navigation={navigation}>{sound}{more}{isVid && !sideOn ? <RailSpeaker size={20} style={[s.railBtn, s.railBtnS]} /> : null}</WatchButtons> : null}
             </View>
             </View>
-            {clean && speaker ? <View style={[s.rail, { bottom: railBottom }, vlook && !tight && vlook.rail, { backgroundColor: 'transparent', borderColor: 'transparent' }]}>{speaker}</View> : null}{/* owner 21 Dec: the speaker stays in the clean picture, on the same spot */}
+            {clean && speaker ? <View style={[s.rail, { bottom: railBottom }, wear && !tight && wear.rail, { backgroundColor: 'transparent', borderColor: 'transparent' }]}>{speaker}</View> : null}{/* owner 21 Dec: the speaker stays in the clean picture, on the same spot */}
           </Pressable>); }} /></TourSpot>
       {pullErr ? <Text accessibilityRole="alert" style={{ position: 'absolute', top: ins.top + 80, alignSelf: 'center', color: readable(C.danger), backgroundColor: C.danger, borderRadius: 12, overflow: 'hidden', paddingHorizontal: S.md, paddingVertical: vsp(5), fontWeight: '700' }}>{$t("app.screens.Social.couldn_t_refresh_pull_to_try_again", "Couldn’t refresh. Pull to try again.")}</Text> : null}
       <OfflinePill style={{ position: 'absolute', top: ins.top + 50, left: 20 }} />

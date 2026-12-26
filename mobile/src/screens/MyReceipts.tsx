@@ -1,5 +1,6 @@
 // R67: the person's own receipts (vibeloop5 73533dbe + e64467c9). Never called a "tax invoice" until the GST serial exists:
 // the server's own words ("Receipt" / "Receipt with tax details") are shown. Credit notes show their RFND- reference.
+import { MoneyTop, PayCard, useMoneyTop } from '../components/MoneyTop';
 import { ListLoading, EmptyNote } from '../components/ListStates';
 import { vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
@@ -33,12 +34,13 @@ function ReceiptList({ navigation }: any) {
   const load = (before?: string) => { if (!online()) { setErr('Sign in and connect to see your receipts.'); return; } setBusy(true);
     call<{ items: Receipt[]; next: string | null }>('GET', `/me/invoices${before ? `?before=${encodeURIComponent(before)}` : ''}`).then(r => { setRows(x => [...(before ? x ?? [] : []), ...(r.items ?? [])]); setNext(r.next ?? null); setErr(null); }).catch(e => setErr(e.message)).finally(() => setBusy(false)); };
   usePulled(() => load());
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); }, []); const loop = useMoneyTop();
   return <Screen><MoneyHead sub={$t("app.screens.MyReceipts.every_payment_that_went_through_newest_f", "Every payment that went through, newest first")} />
     {err && !rows ? <LoadState err={err} onRetry={() => load()} /> : rows === null ? <ListLoading style={{ marginTop: S.lg }} />
       : !rows.length ? <LoadState empty={$t("app.screens.MyReceipts.no_receipts_yet_they_appear_here_once_a_", "No receipts yet. They appear here once a payment goes through.")} />
       : <><View style={{ flexDirection: 'row', gap: 6, marginBottom: S.sm }}>{(['all', 'paid', 'refunded'] as const).map(k => <Chip key={k} label={k === 'all' ? 'All' : k === 'paid' ? 'Paid' : 'Refunded'} active={f === k} onPress={() => setF(k)} />)}</View>
-      <Card>{rows.filter(r => f === 'all' || (f === 'refunded') === (r.status === 'refunded')).map(r => <Row key={r.id} icon="book" title={`${r.label} · ${money(r.amount, r.currency)}`} sub={`${(r as any).taxInvoice === true ? r.document : docName(r)} · ${date(r.paidAt)}${r.status === 'refunded' ? ' · refunded' : ''}${r.testMode ? ' · test' : ''}`} onPress={() => navigation.navigate('MyReceipt', { oid: r.orderId })} />)}</Card></>}
+      {loop ? rows.filter(r => f === 'all' || (f === 'refunded') === (r.status === 'refunded')).map(r => <PayCard key={r.id} who={r.label} title={r.label} amount={money(r.amount, r.currency)} sub={`${(r as any).taxInvoice === true ? r.document : docName(r)} · ${date(r.paidAt)}${r.status === 'refunded' ? ' · refunded' : ''}${r.testMode ? ' · test' : ''}`} onPress={() => navigation.navigate('MyReceipt', { oid: r.orderId })} />)
+        : <Card>{rows.filter(r => f === 'all' || (f === 'refunded') === (r.status === 'refunded')).map(r => <Row key={r.id} icon="book" title={`${r.label} · ${money(r.amount, r.currency)}`} sub={`${(r as any).taxInvoice === true ? r.document : docName(r)} · ${date(r.paidAt)}${r.status === 'refunded' ? ' · refunded' : ''}${r.testMode ? ' · test' : ''}`} onPress={() => navigation.navigate('MyReceipt', { oid: r.orderId })} />)}</Card>}</>}
     {err && rows ? <LoadState err={err} onRetry={() => load(next ?? undefined)} /> : null}
     {next && !err ? <Btn kind="ghost" title={busy ? $t('app.MyReceipts.loading', 'Loading…') : $t('app.MyReceipts.older_receipts', 'Older receipts')} disabled={busy} onPress={() => load(next)} style={{ marginTop: S.sm }} /> : null}
     <BillingDetails />
@@ -56,6 +58,7 @@ export function MyReceipt({ route }: any) {
   const line = (k: string, v: string) => <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: vsp(4) }}><Text style={T.small}>{k}</Text><Text style={{ fontWeight: '700', color: C.ink }}>{v}</Text></View>;
   return <Screen><Header title={r ? docName(r) : 'Receipt'} sub={r?.id ?? ''} />
     {err ? <LoadState err={err} onRetry={load} /> : !r ? <ListLoading /> : <>
+      <MoneyTop who={r.label} label={r.status === 'refunded' ? $t('app.screens.MyReceipts.refunded', 'Money back') : $t('app.screens.MyReceipts.paid', 'Paid')} amount={money(r.amount, r.currency)} note={r.label} style={{ marginBottom: S.sm }}><></></MoneyTop>
       <Card style={{ marginBottom: S.sm }}><View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}><Text style={T.h3}>LoopVib</Text><Chip label={r.status === 'refunded' ? $t('app.screens.MyReceipts.refunded', 'Money back') : $t('app.screens.MyReceipts.paid', 'Paid')} active /></View>{line('For', r.label)}{line('Paid', money(r.amount, r.currency))}{line('Date', date(r.paidAt))}{line('Status', r.status)}{r.testMode ? line('Mode', 'Test (not a real payment)') : null}</Card>
       {badge ? <Chip label={badge} icon="check" /> : null}
       {r.tax ? <Card style={{ marginBottom: S.sm }}><Text style={T.h3}>{$t("app.screens.MyReceipts.tax_details", "Tax details")}</Text>

@@ -1,6 +1,7 @@
 // Owner, 12 Dec (features.phoneFirstSignup, OFF): sign-in and sign-up open on the mobile number. One question a step:
 // number → SMS code → date of birth → name → (e-mail, while the admin keeps access.emailRequiredAtSignup ON) → the @ID last → "@ID is yours" → Home.
 // A number that already has an account is signed in after the code. Nothing of the sign-up engine is replaced: the codes are auth_otp's, the account is /auth/register's.
+import { DoorTop } from '../components/DoorTop';
 import { sayWith } from '../lib/sayWith';
 import { vfs } from '../theme/tokens';
 import { SignInPromo } from '../components/SignInPromo';
@@ -131,6 +132,7 @@ export default function PhoneFirst({ navigation }: { navigation: any }) {
           <View style={st.dots} accessibilityLabel={`${at + 1} / ${steps.length}`}>{steps.map((k, i) => <Ev key={k} motionKey="both.signin_progress_fill" kind="slide" when={i === at} trigger={at} style={{ flex: 1 }}><View style={[st.dot, { backgroundColor: i <= at ? c.accent : c.line }]} /></Ev>)}</View>
           <Text style={[st.small, { color: c.inkSoft, minWidth: 44, textAlign: 'right' }]}>{sayWith($t('app.screens.PhoneFirst.of', '{y} of {x}'), steps.length, at + 1)}</Text>
         </View> : null}
+        <DoorTop at={step === 'done' ? 1 : Math.min(0.95, (at + 0.3) / steps.length)} />
         <Fx on={titleM} kind="rise" trigger={step}><View style={{ gap: S.xs }}>
           {step === 'done' ? <LinearGradient colors={c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={st.tick}><Icon name="check" size={28} color="#fff" /></LinearGradient> : null}
           <Text style={[st.h1, { color: c.ink }]} accessibilityRole="header">{T1[step]}</Text>
