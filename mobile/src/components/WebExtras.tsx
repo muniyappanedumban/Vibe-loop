@@ -119,8 +119,8 @@ export function WebExtras() {
     {noticesOn && ask && signedIn && !quiet() ? <View style={{ position: 'absolute', right: S.md, bottom: S.md + (narrow ? 84 : 0), zIndex: 50, backgroundColor: C.surface, borderRadius: 14, paddingTop: S.sm, paddingHorizontal: S.sm, borderWidth: 1, borderColor: C.line, maxWidth: 320 }}>
       <Text style={T.small}>{$t('app.web.notices_ask', 'Show LoopVib notices on this computer while the tab is in the background?')}</Text>
       <View style={{ flexDirection: 'row', gap: S.sm }}>
-        <Pressable accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }} onPress={() => { N.requestPermission().finally(() => setAsk(false)); }}><Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{$t('app.web.notices_yes', 'Yes, show them')}</Text></Pressable>
-        <Pressable accessibilityRole="button" style={{ minHeight: 44, minWidth: 64, justifyContent: 'center' }} onPress={notNow}><Text style={T.small}>{$t('app.web.notices_no', 'Not now')}</Text></Pressable>
+        <Pressable hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }} onPress={() => { N.requestPermission().finally(() => setAsk(false)); }}><Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{$t('app.web.notices_yes', 'Yes, show them')}</Text></Pressable>
+        <Pressable hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }} accessibilityRole="button" style={{ minHeight: 44, minWidth: 64, justifyContent: 'center' }} onPress={notNow}><Text style={T.small}>{$t('app.web.notices_no', 'Not now')}</Text></Pressable>
       </View>
     </View> : null}
     <MoModal visible={sheet} transparent onRequestClose={() => setSheet(false)}>

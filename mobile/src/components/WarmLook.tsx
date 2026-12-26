@@ -74,7 +74,7 @@ export function MoreForLess({ more, have, free, onCart, count }: { more: number;
   return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: w.card, borderWidth: 1, borderColor: w.line, borderRadius: 18, padding: vsp(12), marginVertical: 8 }}>
     <View style={{ flex: 1 }}><Text style={{ color: w.ink, fontWeight: '700', fontSize: vfs(13) }}>{(free ? $t('app.warm.more_free', '{n} more for free delivery') : $t('app.warm.more_less', '{n} more for a cheaper delivery')).replace('{n}', rupees)}</Text>
       <View style={{ height: 6, borderRadius: 6, backgroundColor: w.line, marginTop: 6, overflow: 'hidden' }}><View style={{ width: `${Math.round(100 * have / Math.max(1, have + more))}%`, height: 6, backgroundColor: CORAL }} /></View></View>
-    {onCart ? <Pressable onPress={onCart} accessibilityRole="button" style={{ backgroundColor: CORAL, borderRadius: 12, paddingVertical: vsp(8), paddingHorizontal: vsp(11) }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: vfs(12.5) }}>{count ? $t('app.warm.cart_n', 'Cart · {n}').replace('{n}', String(count)) : $t('app.warm.cart', 'Cart')}</Text></Pressable> : null}
+    {onCart ? <Pressable hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }} onPress={onCart} accessibilityRole="button" style={{ backgroundColor: CORAL, borderRadius: 12, paddingVertical: vsp(8), paddingHorizontal: vsp(11) }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: vfs(12.5) }}>{count ? $t('app.warm.cart_n', 'Cart · {n}').replace('{n}', String(count)) : $t('app.warm.cart', 'Cart')}</Text></Pressable> : null}
   </View>;
 }
 

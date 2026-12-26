@@ -51,7 +51,7 @@ export function FlickParts({ player, uri, baseSpeed, trimmed, onTap, plain, chip
       {speedOn && !clean && !(plain && sheetOn) ? <Pressable onPress={() => setPicked(nextChipRate(effective))} hitSlop={10} accessibilityRole="button" accessibilityLabel={$t("app.components.FlickParts.speed", "Playback speed {n}x. Tap to change").replace('{n}', rateLabel(effective))} style={[s.chip, chipStyle]}>
         <Mo motionKey="glow.r72_flicks_video_speed_chip_cycle" trigger={effective}><Text style={s.chipT}>{rateLabel(effective)}</Text></Mo></Pressable> : null}
       {bufOn && loading ? <View pointerEvents="none" style={s.center}><Mo motionKey="glow.r72_flicks_video_buffering_ring_soft"><ActivityIndicator size="large" color="rgba(255,255,255,0.85)" accessibilityLabel={$t("app.components.FlickParts.loading", "Loading video")} /></Mo></View> : null}
-      {againOn && ended ? <View style={s.center}><Mo motionKey="glow.r72_flicks_video_watch_again_loop_arrow"><Pressable onPress={again} accessibilityRole="button" style={s.again}><Text style={s.chipT}>{$t("app.components.FlickParts.watch_again", "Watch again")}</Text></Pressable></Mo></View> : null}
+      {againOn && ended ? <View style={s.center}><Mo motionKey="glow.r72_flicks_video_watch_again_loop_arrow"><Pressable hitSlop={{ top: 3, bottom: 3, left: 12, right: 12 }} onPress={again} accessibilityRole="button" style={s.again}><Text style={s.chipT}>{$t("app.components.FlickParts.watch_again", "Watch again")}</Text></Pressable></Mo></View> : null}
     </>
   );
 }
@@ -95,7 +95,7 @@ export function FlickSound({ postId, has, navigation, children }: { postId: stri
       <View style={{ maxHeight: '60%', backgroundColor: C.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: S.md }}>
         {err ? <LoadState err={err} onRetry={go} /> : !d ? <ActivityIndicator color={C.violet} /> : <>
           <Text style={T.h3}>{d.sound.title}</Text><Text style={T.small}>{d.sound.artist}{d.sound.uses ? ` · ${d.sound.uses} ${$t("app.components.FlickParts.uses", "uses")}` : ''}</Text>
-          <ScrollView style={{ marginTop: S.sm }}>{d.posts.map((x: any) => <Pressable key={x.id} onPress={() => { setOpen(false); navigation.navigate('Comments', { id: x.id }); }} accessibilityRole="button" style={{ paddingVertical: vsp(8), borderBottomWidth: 1, borderColor: C.line }}><Text style={T.body} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{x.text || $t("app.components.FlickParts.untitled", "A Drop")}</Text></Pressable>)}</ScrollView>
+          <ScrollView style={{ marginTop: S.sm }}>{d.posts.map((x: any) => <Pressable hitSlop={{ top: 4, bottom: 4, left: 12, right: 12 }} key={x.id} onPress={() => { setOpen(false); navigation.navigate('Comments', { id: x.id }); }} accessibilityRole="button" style={{ paddingVertical: vsp(8), borderBottomWidth: 1, borderColor: C.line }}><Text style={T.body} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{x.text || $t("app.components.FlickParts.untitled", "A Drop")}</Text></Pressable>)}</ScrollView>
         </>}
       </View>
     </MoModal> : null}

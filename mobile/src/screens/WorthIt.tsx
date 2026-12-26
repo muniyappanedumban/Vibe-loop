@@ -115,7 +115,7 @@ export function WorthItCompare({ navigation }: any) {
       {list.length < 2 ? <Text style={T.body}>{NO_BEST.few}</Text> : !r.d ? <LoadState loading={!r.err} err={r.err} onRetry={r.load} /> : <>
         {there.length < r.d.length ? <Saying text="One of them can’t be seen any more, so it isn’t compared." /> : null}
         {there.map(x => <Ev key={x.id} motionKey="both.moment_worthit_29" kind="rise"><Card style={{ marginBottom: 10 }}>
-          <Pressable accessibilityRole="button" onPress={() => navigation.navigate('WorthIt', { id: x.id })}><Text style={T.h3}>{x.p!.name}</Text></Pressable>
+          <Pressable hitSlop={{ top: 10, bottom: 10, left: 12, right: 12 }} accessibilityRole="button" onPress={() => navigation.navigate('WorthIt', { id: x.id })}><Text style={T.h3}>{x.p!.name}</Text></Pressable>
           {keysAll.map(k => { const f = x.p!.facts.find(y => y.key === k); return <View key={k} style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, marginTop: 6 }}><Text style={T.small}>{k}</Text>{f ? <Ev motionKey={there.length > 1 && there.every(y => y.p!.facts.find(z => z.key === k)?.value === f.value) ? 'both.moment_worthit_32' : 'both.moment_worthit_31'} kind="slide"><Text style={T.body}>{f.value}</Text></Ev> : <Ev motionKey="both.moment_worthit_33" kind="shimmer"><Text style={T.body}>{$t("app.screens.WorthIt.not_stated", "not stated")}</Text></Ev>}</View>; })}
         </Card></Ev>)}
         <Text accessibilityRole="header" style={T.h3}>{$t("app.screens.WorthIt.what_matters_to_you", "What matters to you")}</Text>

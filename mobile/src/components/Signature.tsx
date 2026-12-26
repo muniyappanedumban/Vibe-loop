@@ -56,7 +56,7 @@ export function FeedDial({ onChanged }: { onChanged: () => void }) {
         {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{err}</Text> : null}
         <Dial left="Discover" right="Friends" value={d.friends} onChange={v => save({ ...d, friends: v })} />
         <Dial left="Calm" right="Hype" value={d.hype} onChange={v => save({ ...d, hype: v })} />
-        <Pressable onPress={() => save({ ...d, boosts: d.boosts === false })} accessibilityRole="switch" accessibilityState={{ checked: d.boosts !== false }} aria-checked={d.boosts !== false} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 }}>
+        <Pressable hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }} onPress={() => save({ ...d, boosts: d.boosts === false })} accessibilityRole="switch" accessibilityState={{ checked: d.boosts !== false }} aria-checked={d.boosts !== false} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 }}>
           <Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.components.Signature.show_boosted_posts", "Show boosted posts")}</Text><Text style={{ fontWeight: '700', color: d.boosts === false ? C.inkSoft : C.violet }}>{d.boosts === false ? 'Off' : 'On'}</Text>
         </Pressable>
         <Text style={[T.small, { marginTop: S.md }]}>{$t("app.components.Signature.changes_your_for_you_instantly_only_you_", "Changes your Mix instantly. Only you can see this.")}</Text>

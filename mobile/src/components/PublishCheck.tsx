@@ -1,6 +1,7 @@
 // UX gap 17 (features.publishFinalCheck, OFF): one last look before a post goes out. Which account, who sees it, when, where else,
 // and what may be wrong (no photo, a broken link, a time too close). One Post / Schedule button that stays busy until the post is saved.
 // The composer still makes every check itself; this sheet only shows them first. Switch OFF: the composer posts as today.
+import { FirstLine } from './Glyph';
 import React from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { MoModal } from '../lib/motion';
@@ -21,7 +22,7 @@ const WARN = (w: Warn): string => ({
 
 function Line({ icon, label, value }: { icon: IconName; label: string; value: string }) {
   return <View style={{ flexDirection: 'row', gap: S.md, alignItems: 'flex-start', paddingVertical: 8 }} accessible accessibilityLabel={`${label}: ${value}`}>
-    <Icon name={icon} size={18} color={C.violet} /><View style={{ flex: 1 }}><Text style={[T.tiny, { color: C.inkSoft }]}>{label}</Text><Text style={[T.body, { color: C.ink }]}>{value}</Text></View></View>;
+    <FirstLine of={T.tiny.fontSize}><Icon name={icon} size={18} color={C.violet} /></FirstLine><View style={{ flex: 1 }}><Text style={[T.tiny, { color: C.inkSoft }]}>{label}</Text><Text style={[T.body, { color: C.ink }]}>{value}</Text></View></View>;
 }
 
 export function PublishCheck({ open, facts, busy, progress, onPost, onClose }: { open: boolean; facts: CheckFacts; busy: boolean; progress: number | null; onPost: () => void; onClose: () => void }) {
@@ -43,7 +44,7 @@ export function PublishCheck({ open, facts, busy, progress, onPost, onClose }: {
         <Line icon="clock" label={$t(K + 'when', 'When')} value={facts.when} />
         {facts.also.length ? <Line icon="send" label={$t(K + 'also', 'Also goes to')} value={facts.also.join(', ')} /> : null}
         {facts.warns.map(w => <View key={w} accessibilityRole="alert" style={{ flexDirection: 'row', gap: S.sm, alignItems: 'flex-start', backgroundColor: C.warnSoft, borderRadius: 12, padding: S.sm, marginTop: S.sm }}>
-          <Icon name="flag" size={16} color={C.tangerine} /><Text style={[T.small, { flex: 1, color: C.ink }]}>{WARN(w)}</Text></View>)}
+          <FirstLine of={T.small.fontSize}><Icon name="flag" size={16} color={C.tangerine} /></FirstLine><Text style={[T.small, { flex: 1, color: C.ink }]}>{WARN(w)}</Text></View>)}
       </ScrollView>
       <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.md }}>
         <Btn kind="ghost" title={$t(K + 'edit', 'Keep editing')} disabled={busy} onPress={onClose} style={{ flex: 1 }} />

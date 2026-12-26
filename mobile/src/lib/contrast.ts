@@ -9,3 +9,5 @@ export const PAIRS = [['ink', 'bg', 4.5, 'Text on the background'], ['ink', 'sur
 export function checks(p: Pal5) {
   return PAIRS.map(([fg, bg, need, what]) => { const r = contrast(p[fg], bg === '#FFFFFF' ? bg : p[bg]); return { what, need, ratio: Math.floor(r * 10) / 10, ok: r >= need }; });   // rounded down: never shows 4.5 for a 4.46
 }
+/** A coloured ground for white words, made from a story's or a post's own hue: dark enough for every hue (yellow and green were 2.1 to 1). */
+export const hueGround = (hue: number | null | undefined): string => `hsl(${hue ?? 260}, 55%, 28%)`;

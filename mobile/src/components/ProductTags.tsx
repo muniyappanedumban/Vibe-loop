@@ -33,7 +33,7 @@ export function ProductTags({ postId, count, navigation, dark, by, onOpen }: { o
   const earns = creators && !!by && !by.mine && !!items?.some(p => p.shop && p.creatorId !== by.id);
   return (
     <View style={{ marginHorizontal: dark ? 0 : 12, marginTop: 8 }}>
-      <Pressable onPress={toggle} accessibilityRole="button" accessibilityLabel={`Shop ${count} ${plural(count, $t("app.components.ProductTags.tagged_product_one", "tagged product"), $t("app.components.ProductTags.tagged_product_other", "tagged products"))}`}
+      <Pressable hitSlop={{ top: 9, bottom: 9, left: 12, right: 12 }} onPress={toggle} accessibilityRole="button" accessibilityLabel={`Shop ${count} ${plural(count, $t("app.components.ProductTags.tagged_product_one", "tagged product"), $t("app.components.ProductTags.tagged_product_other", "tagged products"))}`}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingHorizontal: vsp(10), paddingVertical: vsp(5), borderRadius: 999, backgroundColor: noGreenSoft('#E5F6EE') }}>
         <Icon name="shop" size={13} color={noGreen('#0D795C')} /><Text style={{ color: noGreen('#0E7A4F'), fontWeight: '700', fontSize: vfs(12) }}>{$t("app.components.ProductTags.shop", "Shop ·")} {count}</Text>
       </Pressable>
@@ -46,7 +46,7 @@ export function ProductTags({ postId, count, navigation, dark, by, onOpen }: { o
               <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: C.ink }} numberOfLines={1}>{p.title}</Text>{p.store ? <Text style={{ color: C.inkSoft, fontSize: vfs(12) }} numberOfLines={1}>{p.stock === 0 ? $t('app.components.ProductTags.out', 'Out of stock') : p.store.name}</Text> : null}</View>
               <Text style={{ fontWeight: '800', color: noGreen('#0E7A4F') }}>{p.price.display}</Text>
             </Pressable>))}
-          {earns ? <Pressable accessibilityRole="link" onPress={() => navigation.navigate('ShopCorner', { id: by!.id })}><Text style={{ color: dark ? 'rgba(255,255,255,0.9)' : C.inkSoft, fontSize: vfs(12) }}>{$t('app.components.ProductTags.earns', '{name} may earn when you buy this. See their corner').replace('{name}', by!.name)}</Text></Pressable> : null}
+          {earns ? <Pressable hitSlop={{ top: 10, bottom: 10, left: 12, right: 12 }} accessibilityRole="link" onPress={() => navigation.navigate('ShopCorner', { id: by!.id })}><Text style={{ color: dark ? 'rgba(255,255,255,0.9)' : C.inkSoft, fontSize: vfs(12) }}>{$t('app.components.ProductTags.earns', '{name} may earn when you buy this. See their corner').replace('{name}', by!.name)}</Text></Pressable> : null}
           {!items.length ? <Text style={{ color: C.inkSoft, fontSize: vfs(12) }}>{$t("app.components.ProductTags.these_products_are_no_longer_available", "These products are no longer available.")}</Text> : null}
         </View>)) : null}
     </View>

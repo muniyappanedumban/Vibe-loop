@@ -144,7 +144,7 @@ type Item = { id: string; text: string; done: boolean; doneAt: number | null; ph
 type Board = { user: U; items: Item[]; done: number; max?: number; friend?: boolean };
 function ItemCard({ i, busy, run, onPerson, onDone }: { i: Item; busy: boolean; run: (fn: () => Promise<any>, ok?: string) => void; onPerson?: () => void; onDone?: () => void }) {
   return <Card style={{ marginBottom: S.md }}>
-    <Pressable disabled={!onPerson} onPress={onPerson} accessibilityRole={onPerson ? 'link' : undefined}><Text style={T.tiny}>{i.mine ? 'YOUR BOARD' : nameOf(i.user).toUpperCase()}{i.done ? ' · DONE' : ''}</Text></Pressable>
+    <Pressable hitSlop={{ top: 14, bottom: 14, left: 12, right: 12 }} disabled={!onPerson} onPress={onPerson} accessibilityRole={onPerson ? 'link' : undefined}><Text style={T.tiny}>{i.mine ? 'YOUR BOARD' : nameOf(i.user).toUpperCase()}{i.done ? ' · DONE' : ''}</Text></Pressable>
     <Text style={[T.body, { marginTop: 4, textDecorationLine: i.done ? 'line-through' : 'none' }]}>{i.text}</Text>
     {i.photoUrl ? <Image source={src(i.photoUrl)} style={{ width: '100%', height: 160, borderRadius: 10, marginTop: 8 }} accessibilityLabel={`Proof: ${i.text}`} /> : null}
     <Text style={[T.small, { marginTop: 6 }]}>{i.meToo} {$t("app.screens.extras.B11.me_too", "me too")}{i.meTooBy?.length ? ` · ${i.meTooBy.map(nameOf).join(', ')}` : ''}{i.doneAt ? ` · done ${ago(i.doneAt)}` : ''}</Text>

@@ -1,5 +1,6 @@
 // One card for every registration / verification / opening amount (owner 19 Dec): the amount, what it is for, what is included,
 // and after paying what was paid (amount, date, receipt). The words are the admin's, per kind (GET /verify-text). Hidden by the caller while payments are off.
+import { FirstLine } from './Glyph';
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -27,7 +28,7 @@ export function VerifyCard({ kind, amount, paid, onReceipt }: { kind: VerifyKind
       {paid ? <Text style={[T.small, white]}>{date(new Date(paid.at), { day: 'numeric', month: 'long', year: 'numeric' })}</Text> : null}
       {w?.for ? <Text style={[T.body, white, { marginTop: vsp(4) }]}>{w.for}</Text> : null}
       {w?.included.length ? <View style={{ marginTop: vsp(4), gap: 4 }}><Text style={[T.small, white, { fontWeight: '700' }]}>{$t(K + 'included', 'What is included')}</Text>
-        {w.included.map(x => <View key={x} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}><Icon name="check" size={16} color={C.white} /><Text style={[T.body, white, { flex: 1 }]}>{x}</Text></View>)}</View> : null}
+        {w.included.map(x => <View key={x} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}><FirstLine of={T.body.fontSize}><Icon name="check" size={16} color={C.white} /></FirstLine><Text style={[T.body, white, { flex: 1 }]}>{x}</Text></View>)}</View> : null}
       {paid && onReceipt ? <Pressable accessibilityRole="button" onPress={onReceipt} style={{ alignSelf: 'flex-start', marginTop: vsp(6), paddingVertical: vsp(6), paddingHorizontal: S.md, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.22)' }}>
         <Text style={[white, { fontWeight: '700' }]}>{$t(K + 'receipt', 'See the receipt')}</Text></Pressable> : null}
     </LinearGradient>

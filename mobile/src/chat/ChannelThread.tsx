@@ -25,7 +25,7 @@ export function ChannelThread({ cid, pid, owner }: { cid: string; pid: string; o
   const base = `/channels/${cid}/posts/${pid}/comments`;
   const load = () => call<{ on: boolean; items: Cm[] }>('GET', base).then(setD).catch(() => setD({ on: false, items: [] }));
   const send = () => { const s = text.trim(); if (!s) return; call('POST', base, { text: s, ...(reply ? { replyTo: reply.id } : {}) }).then(() => { setText(''); setReply(null); load(); }).catch(() => {}); };
-  if (!open) return <Pressable accessibilityRole="button" onPress={() => { setOpen(true); load(); }} style={{ marginTop: vsp(8) }}><Text style={[ct.small, { color: CC.teal, fontWeight: '700' }]}>{$t(K + 'open', 'Comments')}</Text></Pressable>;
+  if (!open) return <Pressable hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }} accessibilityRole="button" onPress={() => { setOpen(true); load(); }} style={{ marginTop: vsp(8) }}><Text style={[ct.small, { color: CC.teal, fontWeight: '700' }]}>{$t(K + 'open', 'Comments')}</Text></Pressable>;
   if (d && !d.on) return <Text style={[ct.tiny, { marginTop: vsp(8) }]}>{$t(K + 'off', 'Comments are off in this channel.')}</Text>;
   return (
     <View style={{ marginTop: vsp(8), gap: vsp(6) }}>
@@ -33,8 +33,8 @@ export function ChannelThread({ cid, pid, owner }: { cid: string; pid: string; o
         <Text style={{ color: CC.ink, fontSize: vfs(13) }}><Text style={{ fontWeight: '700', color: CC.ink }}>{c.by?.name ?? $t(K + 'someone', 'Someone')}{c.byOwner ? ' ✓' : ''}: </Text>{c.text}</Text>
         <View style={{ flexDirection: 'row', gap: vsp(12) }}>
           <Text style={ct.tiny}>{when(c.at)}</Text>
-          <Pressable accessibilityRole="button" onPress={() => setReply(c)}><Text style={[ct.tiny, { color: CC.teal }]}>{$t(K + 'reply', 'Reply')}</Text></Pressable>
-          {c.mine || owner ? <Pressable accessibilityRole="button" onPress={() => call('DELETE', `${base}/${c.id}`).then(load).catch((e: any) => flash(e?.message || $t("app.ux6.not_removed", "Not removed. Try again."), 'err'))}><Text style={[ct.tiny, { color: CC.coral }]}>{$t(K + 'remove', 'Remove')}</Text></Pressable> : null}
+          <Pressable hitSlop={{ top: 14, bottom: 14, left: 4, right: 4 }} accessibilityRole="button" onPress={() => setReply(c)}><Text style={[ct.tiny, { color: CC.teal }]}>{$t(K + 'reply', 'Reply')}</Text></Pressable>
+          {c.mine || owner ? <Pressable hitSlop={{ top: 14, bottom: 14, left: 4, right: 4 }} accessibilityRole="button" onPress={() => call('DELETE', `${base}/${c.id}`).then(load).catch((e: any) => flash(e?.message || $t("app.ux6.not_removed", "Not removed. Try again."), 'err'))}><Text style={[ct.tiny, { color: CC.coral }]}>{$t(K + 'remove', 'Remove')}</Text></Pressable> : null}
         </View></View>)}
       {reply ? <Text style={ct.tiny}>{$t(K + 'replying', 'Replying to {name}').replace('{name}', reply.by?.name ?? '')} · <Text onPress={() => setReply(null)} style={{ color: CC.coral }}>{$t(K + 'cancel', 'Cancel')}</Text></Text> : null}
       <CInput value={text} onChangeText={setText} onSubmitEditing={send} returnKeyType="send" maxLength={500} placeholder={$t(K + 'write', 'Add a comment')} accessibilityLabel={$t(K + 'write', 'Add a comment')} />

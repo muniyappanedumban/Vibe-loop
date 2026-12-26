@@ -95,9 +95,9 @@ export function NewLoop({ navigation, route }: any) {
   };
   const Stepper = ({ v, set, lo, hi, step }: any) => (
     <View style={s.stepper}>
-      <Pressable accessibilityRole="button" onPress={() => set(Math.max(lo, v - step))} style={s.stepBtn} accessibilityLabel={$t("app.screens.Loops.decrease", "Decrease")}><Text style={s.stepTxt}>–</Text></Pressable>
+      <Pressable hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }} accessibilityRole="button" onPress={() => set(Math.max(lo, v - step))} style={s.stepBtn} accessibilityLabel={$t("app.screens.Loops.decrease", "Decrease")}><Text style={s.stepTxt}>–</Text></Pressable>
       <Text style={{ fontWeight: '700', fontSize: vfs(22), minWidth: 44, textAlign: 'center', color: C.ink }}>{v}</Text>
-      <Pressable accessibilityRole="button" onPress={() => set(Math.min(hi, v + step))} style={s.stepBtn} accessibilityLabel={$t("app.screens.Loops.increase", "Increase")}><Text style={s.stepTxt}>+</Text></Pressable>
+      <Pressable hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }} accessibilityRole="button" onPress={() => set(Math.min(hi, v + step))} style={s.stepBtn} accessibilityLabel={$t("app.screens.Loops.increase", "Increase")}><Text style={s.stepTxt}>+</Text></Pressable>
     </View>
   );
   return (
@@ -277,7 +277,7 @@ export function FanReact({ navigation, route }: any) {
           </View>
           <View style={s.playBtn}><Icon name="play" color="#fff" size={26} /></View>
           {l.drafts.length > 1 ? (
-            <View style={s.abSwitch}>{l.drafts.map((x: any) => <Pressable accessibilityRole="button" key={x.version} onPress={() => setVer(x.version)} style={[s.abBtn, ver === x.version && { backgroundColor: C.lime }]}><Text style={{ fontWeight: '700', color: ver === x.version ? onSpark(C.ink) : '#fff' }}>{x.version}</Text></Pressable>)}</View>
+            <View style={s.abSwitch}>{l.drafts.map((x: any) => <Pressable hitSlop={{ top: 7, bottom: 7, left: 4, right: 4 }} accessibilityRole="button" key={x.version} onPress={() => setVer(x.version)} style={[s.abBtn, ver === x.version && { backgroundColor: C.lime }]}><Text style={{ fontWeight: '700', color: ver === x.version ? onSpark(C.ink) : '#fff' }}>{x.version}</Text></Pressable>)}</View>
           ) : null}
         </Thumb>
         {live && mine ? <View style={{ marginTop: 14 }}><LoopSupport loopId={l.id} creatorId={l.ownerId} show={show} /></View> : null}

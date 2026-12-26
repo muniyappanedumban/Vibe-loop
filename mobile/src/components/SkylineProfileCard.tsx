@@ -29,7 +29,7 @@ export function SkylineProfileCard({ sky, frame, name, handle, bio, avatar, hue,
           {bio ? <Text style={{ fontSize: vfs(13), color: c.ink, marginTop: 4 }} numberOfLines={3}>{bio}</Text> : null}
         </View>
         {stats.length ? <View style={[{ flexDirection: 'row', justifyContent: 'space-around', backgroundColor: c.surface, borderRadius: 20, padding: vsp(12) }, sky.mode === 'light' ? sky.shadow.card : { borderWidth: 1, borderColor: c.line }]}>
-          {stats.map(x => <Pressable key={x.label} onPress={x.onPress} disabled={!x.onPress} accessibilityRole={x.onPress ? 'button' : undefined} accessibilityLabel={`${x.label}: ${x.value}`} style={{ alignItems: 'center' }}>
+          {stats.map(x => <Pressable hitSlop={{ top: 3, bottom: 3, left: 4, right: 4 }} key={x.label} onPress={x.onPress} disabled={!x.onPress} accessibilityRole={x.onPress ? 'button' : undefined} accessibilityLabel={`${x.label}: ${x.value}`} style={{ alignItems: 'center' }}>
             <Text style={{ fontFamily: sky.font.heading, fontSize: vfs(17), fontWeight: '800', color: c.ink }}>{x.value}</Text>
             <Text style={{ fontSize: vfs(11), color: c.inkSoft }}>{x.label}</Text>
           </Pressable>)}

@@ -74,7 +74,7 @@ export const ChoreRotation = withVault('ChoreRotation', ChoreRotationScreen);
 // ---------------- Watch Queue ----------------
 type W = { id: string; title: string; kind: string; addedBy: U; votes: number; voted: boolean; watched: boolean; avg: number | null; ratings: number; myRating: number | null; mine: boolean };
 const Stars = ({ v, onPick }: { v: number | null; onPick: (n: number) => void }) => <View style={{ flexDirection: 'row', gap: 2 }}>
-  {[1, 2, 3, 4, 5].map(n => <Pressable key={n} onPress={() => onPick(n)} accessibilityRole="button" accessibilityLabel={`${n} stars`} hitSlop={4}><Text style={{ fontSize: vfs(20), color: (v ?? 0) >= n ? C.violet : C.inkSoft }}><SkyGlyph name="star" off={(v ?? 0) >= n ? '★' : '☆'} size={20} tone={(v ?? 0) >= n ? 'accent' : 'dim'} /></Text></Pressable>)}</View>;
+  {[1, 2, 3, 4, 5].map(n => <Pressable key={n} onPress={() => onPick(n)} accessibilityRole="button" accessibilityLabel={`${n} stars`} hitSlop={{ top: 9, bottom: 9, left: 4, right: 4 }}><Text style={{ fontSize: vfs(20), color: (v ?? 0) >= n ? C.violet : C.inkSoft }}><SkyGlyph name="star" off={(v ?? 0) >= n ? '★' : '☆'} size={20} tone={(v ?? 0) >= n ? 'accent' : 'dim'} /></Text></Pressable>)}</View>;
 function WatchQueueScreen({ route }: any) {
   const skyOn = useConfig(c => (c.cfg.features as any).skyline === true);   // R190: no glyphs under Skyline
   const cid = route?.params?.convId; const [d, err, reload] = useLoad<{ queue: W[]; watched: W[] }>(cid ? `/addons/b7/convs/${cid}/watch` : null);

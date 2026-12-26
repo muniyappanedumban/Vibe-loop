@@ -52,7 +52,7 @@ export function NammaVoice() {
       </ScrollView>
       {lang ? (
         <View style={{ marginTop: S.sm, borderRadius: 12, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, paddingBottom: vsp(8) }}>
-          <Pressable accessibilityRole="button" disabled={busy} onPress={() => (rec.on ? rec.stop(true) : rec.start())} style={{ margin: 12, paddingVertical: vsp(8), paddingHorizontal: vsp(14), borderRadius: 18, alignSelf: 'flex-start', backgroundColor: rec.on ? C.pinkSoft : C.violetSoft }}>
+          <Pressable hitSlop={{ top: 5, bottom: 5, left: 12, right: 12 }} accessibilityRole="button" disabled={busy} onPress={() => (rec.on ? rec.stop(true) : rec.start())} style={{ margin: 12, paddingVertical: vsp(8), paddingHorizontal: vsp(14), borderRadius: 18, alignSelf: 'flex-start', backgroundColor: rec.on ? C.pinkSoft : C.violetSoft }}>
             <Text style={{ color: rec.on ? C.pink : C.violet, fontWeight: '700' }}>{busy ? $t("app.components.NammaVoice.posting", "Posting…") : rec.on ? $t("app.components.NammaVoice.stop", "Stop and post") : $t("app.components.NammaVoice.record", "Record your voice (up to {n}s)").replace('{n}', String(maxSec))}</Text>
           </Pressable>
           {st.items.map(p => p.mediaUrl ? <AudioPost key={p.id} url={p.mediaUrl} text={p.text} durationSec={p.durationSec} /> : null)}

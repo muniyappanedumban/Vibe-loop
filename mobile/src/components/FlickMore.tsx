@@ -84,7 +84,7 @@ function FlickMoreRaw({ post: p, navigation, onHidden, onSound }: P) {
             {p.sound?.title ? <Text style={T.small}>{$t('app.components.FlickMore.sound', 'Sound')}: {p.sound.title}{p.sound.artist ? ` · ${p.sound.artist}` : ''}</Text> : null}
             {p.text ? <Text style={T.small} numberOfLines={6}>{p.text}</Text> : null}</View> : null}
           {view === 'speed' ? <View><Text style={T.h3}>{LABEL.speed[1]}</Text><View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm }}>
-            {SHEET_RATES.map(r => <Pressable key={r} onPress={() => { useFlickRate.getState().set(r); close(); }} accessibilityRole="button" accessibilityState={{ selected: r === rate }} style={[s.chip, r === rate && { backgroundColor: C.violet }]}>
+            {SHEET_RATES.map(r => <Pressable hitSlop={{ top: 5, bottom: 5, left: 4, right: 4 }} key={r} onPress={() => { useFlickRate.getState().set(r); close(); }} accessibilityRole="button" accessibilityState={{ selected: r === rate }} style={[s.chip, r === rate && { backgroundColor: C.violet }]}>
               <Text style={{ color: r === rate ? '#fff' : C.ink, fontWeight: '700' }}>{r}×</Text></Pressable>)}</View></View> : null}
           {view === 'save' ? <SaveMedia postId={p.id} done={close} /> : null}
           {view === 'report' ? <View><Text style={T.h3}>{LABEL.report[1]}</Text>

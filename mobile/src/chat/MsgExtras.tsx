@@ -38,7 +38,7 @@ function RjiReplyIdea({ heard }: { heard: string }) {
   const [idea, setIdea] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [note, setNote] = useState<string | null>(null);
   if (!on) return null;
   if (idea) return <View style={{ marginTop: 6 }}><Text style={{ fontSize: vfs(10), color: CC.teal }}>RAJI reply idea</Text><Text style={{ color: CC.ink }}>{idea}</Text>
-    <Pressable hitSlop={8} accessibilityRole="button" onPress={() => Clipboard.setStringAsync(idea).then(() => setNote('Copied. Paste it in the message box and send it yourself.'))}><Text style={{ fontSize: vfs(11), fontWeight: '700', color: CC.teal, marginTop: 2 }}>Copy</Text></Pressable>
+    <Pressable hitSlop={{ top: 14, bottom: 14, left: 12, right: 12 }} accessibilityRole="button" onPress={() => Clipboard.setStringAsync(idea).then(() => setNote('Copied. Paste it in the message box and send it yourself.'))}><Text style={{ fontSize: vfs(11), fontWeight: '700', color: CC.teal, marginTop: 2 }}>Copy</Text></Pressable>
     {note ? <Text style={{ fontSize: vfs(10), color: CC.teal }}>{note}</Text> : null}</View>;
   return <Pressable disabled={busy} hitSlop={8} accessibilityRole="button" onPress={() => { setBusy(true); setNote(null);
     call<{ available: boolean; text: string | null; note: string | null }>('POST', '/rji/assist', { kind: 'reply', text: heard.slice(0, 4000) }).then(r => r.available && r.text ? setIdea(r.text) : setNote(r.note ?? $t('app.chat.MsgExtras.raji_could_not_write_a_reply_r', 'RAJI could not write a reply right now.'))).catch(e => setNote(e.message)).finally(() => setBusy(false)); }}>
@@ -75,7 +75,7 @@ export function MsgTranslate({ msgId, text, at }: { msgId: string; text: string;
   if (!on || locked || !msgId || !text?.trim() || text.length > 5000) return null;
   return <View>
     {show && out ? <Mo motionKey="hush.r72_hush_messages_translate_bubble_swap" trigger={show}><View style={{ marginTop: 4 }}><Text style={{ color: CC.ink }}>{out}</Text><Text style={{ fontSize: vfs(10), color: CC.inkSoft }}>{$t('app.chat.MsgExtras.machine_translation', 'Machine translation · may be wrong')}</Text></View></Mo> : null}
-    <Pressable onPress={() => out ? setShow(!show) : run()} disabled={busy} hitSlop={8} accessibilityRole="button"><Text style={{ fontSize: vfs(11), fontWeight: '700', color: CC.teal, marginTop: 4 }}>{busy ? $t('app.chat.MsgExtras.translating', 'Translating…') : show ? $t('app.chat.MsgExtras.show_original', 'Show original') : $t('app.chat.MsgExtras.translate', 'Translate')}</Text></Pressable>
+    <Pressable onPress={() => out ? setShow(!show) : run()} disabled={busy} hitSlop={{ top: 14, bottom: 14, left: 12, right: 12 }} accessibilityRole="button"><Text style={{ fontSize: vfs(11), fontWeight: '700', color: CC.teal, marginTop: 4 }}>{busy ? $t('app.chat.MsgExtras.translating', 'Translating…') : show ? $t('app.chat.MsgExtras.show_original', 'Show original') : $t('app.chat.MsgExtras.translate', 'Translate')}</Text></Pressable>
     {err ? <Text style={{ fontSize: vfs(10), color: CC.inkSoft }}>{err}</Text> : null}</View>;
 }
 

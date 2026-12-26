@@ -1,3 +1,4 @@
+import { hueGround } from '../lib/contrast';
 import { topEdge } from '../lib/topEdge';
 import { vfs, vsp } from '../theme/tokens';
 import { plainKind } from '../lib/plainState';
@@ -137,7 +138,7 @@ export function BlinkArchive({ navigation }: any) {
         {items.map((b, bi) => (
           <React.Fragment key={b.id}>{monthsOn && (bi === 0 || monthOf(items[bi - 1].at) !== monthOf(b.at)) ? <Mo motionKey="glow.r72_blinks_stories_archive_calendar_flip" now style={{ width: '100%', marginTop: bi ? 8 : 0 }}><Text accessibilityRole="header" style={T.tiny}>{monthOf(b.at).toUpperCase()}</Text></Mo> : null}
           <Pressable onPress={() => toggle(b.id)} onLongPress={() => { if (sectionOn('BlinkStickersEdit', useConfig.getState().cfg.features as any)) navigation.navigate('BlinkStickersEdit', { id: b.id }); }} accessibilityRole="button" accessibilityLabel={`Story: ${b.text}`}
-            style={[st2.tile, { backgroundColor: `hsl(${b.hue}, 70%, 60%)` }, picked.includes(b.id) && { borderColor: C.ink, borderWidth: 3 }]}>
+            style={[st2.tile, { backgroundColor: hueGround(b.hue) }, picked.includes(b.id) && { borderColor: C.ink, borderWidth: 3 }]}>
             <Text style={st2.tileText} numberOfLines={4}>{b.text}</Text>
             <Text style={st2.tileMeta}>{b.expired ? 'expired' : 'live'} · {ago(b.at)}{b.close ? ' · close' : ''}</Text>
           </Pressable></React.Fragment>
@@ -165,11 +166,11 @@ export function Highlights({ navigation, route }: any) {
       {(h.data ?? []).map((x: any) => (
         <Card key={x.id} style={{ marginBottom: S.md }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Pressable disabled={!viewOn || !x.items.length} onPress={() => setWatch(x)} accessibilityRole={viewOn ? 'button' : undefined} accessibilityLabel={viewOn ? $t("app.screens.Insights.open_highlight", "Open {t}").replace('{t}', x.title) : undefined}><Mo motionKey="glow.r72_blinks_stories_add_to_highlight_pulse" trigger={x.count}><View style={[st2.cover, { backgroundColor: `hsl(${x.hue}, 70%, 60%)` }]}><Text style={st2.coverText} numberOfLines={2}>{x.cover?.text ?? x.title}</Text></View></Mo></Pressable>
+            <Pressable disabled={!viewOn || !x.items.length} onPress={() => setWatch(x)} accessibilityRole={viewOn ? 'button' : undefined} accessibilityLabel={viewOn ? $t("app.screens.Insights.open_highlight", "Open {t}").replace('{t}', x.title) : undefined}><Mo motionKey="glow.r72_blinks_stories_add_to_highlight_pulse" trigger={x.count}><View style={[st2.cover, { backgroundColor: hueGround(x.hue) }]}><Text style={st2.coverText} numberOfLines={2}>{x.cover?.text ?? x.title}</Text></View></Mo></Pressable>
             <View style={{ flex: 1 }}><Text style={T.h3}>{x.title}</Text><Text style={T.small}>{count(x.count, $t("app.screens.Insights.blink_one", "Blink"), $t("app.screens.Insights.blink_other", "Blinks"))}</Text></View>
           </View>
           <View style={{ flexDirection: 'row', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
-            {x.items.slice(0, 8).map((b: any) => <View key={b.id} style={[st2.mini, { backgroundColor: `hsl(${b.hue}, 70%, 60%)` }]}><Text style={st2.miniText} numberOfLines={3}>{b.text}</Text></View>)}
+            {x.items.slice(0, 8).map((b: any) => <View key={b.id} style={[st2.mini, { backgroundColor: hueGround(b.hue) }]}><Text style={st2.miniText} numberOfLines={3}>{b.text}</Text></View>)}
           </View>
           {mine ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
             <Btn small kind="ghost" title={$t("app.screens.Insights.move_up", "Move up")} onPress={() => move(x.id, x.position - 1)} />
@@ -339,7 +340,7 @@ const st2 = liveSheet(() => StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   tile: { width: '31%', aspectRatio: 9 / 14, borderRadius: 16, padding: vsp(8), justifyContent: 'space-between', borderWidth: 3, borderColor: 'transparent' },
   tileText: { color: '#fff', fontWeight: '700', fontSize: vfs(13) },
-  tileMeta: { color: 'rgba(255,255,255,.85)', fontWeight: '700', fontSize: vfs(10) },
+  tileMeta: { color: '#fff', fontWeight: '700', fontSize: vfs(10) },
   cover: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', padding: vsp(6) },
   coverText: { color: '#fff', fontWeight: '700', fontSize: vfs(10), textAlign: 'center' },
   mini: { width: 48, height: 72, borderRadius: 10, padding: vsp(4) },
@@ -370,13 +371,13 @@ function HighlightPlayer({ h, onClose }: { h: any; onClose: () => void }) {
   useEffect(() => { if (film) return; const t = setTimeout(next, 5000); return () => clearTimeout(t); }, [i]);   // eslint-disable-line react-hooks/exhaustive-deps
   if (!b) return null;
   return <MoModal visible transparent={false} animationType="fade" onRequestClose={onClose}>
-    <Pressable style={{ flex: 1, backgroundColor: `hsl(${b.hue}, 70%, 45%)`, padding: vsp(24), justifyContent: 'center' }} onPress={next} accessibilityRole="button" accessibilityLabel={$t("app.screens.Insights.next_blink", "Next Blink")}>
+    <Pressable style={{ flex: 1, backgroundColor: hueGround(b.hue), padding: vsp(24), justifyContent: 'center' }} onPress={next} accessibilityRole="button" accessibilityLabel={$t("app.screens.Insights.next_blink", "Next Blink")}>
       <Mo motionKey="glow.r72_blinks_stories_highlight_cover_morph" now trigger={i} key={i}>
         {film ? <View style={{ height: 360, borderRadius: 16, overflow: 'hidden' }}><VideoClip uri={mediaUri(b.mediaUrl)!} h={360} once sound onEnd={next} onError={next} /></View> : b.mediaUrl ? <Image source={{ uri: mediaUri(b.mediaUrl)! }} style={{ width: '100%', height: 360, borderRadius: 16 }} resizeMode="cover" /> : null}
         <Text style={{ color: '#fff', fontSize: vfs(22), fontWeight: '800', marginTop: 12 }}>{b.text}</Text>
       </Mo>
       <Text style={{ position: 'absolute', top: topEdge(50), left: 24, color: '#fff', fontWeight: '700' }}>{h.title} · {i + 1}/{h.items.length}</Text>
     </Pressable>
-    <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={$t("app.screens.Insights.close", "Close")} style={{ position: 'absolute', top: topEdge(44), right: 20, padding: vsp(8) }}><Text style={{ color: '#fff', fontWeight: '800' }}>{$t("app.screens.Insights.close", "Close")}</Text></Pressable>
+    <Pressable hitSlop={{ top: 5, bottom: 5, left: 12, right: 12 }} onPress={onClose} accessibilityRole="button" accessibilityLabel={$t("app.screens.Insights.close", "Close")} style={{ position: 'absolute', top: topEdge(44), right: 20, padding: vsp(8) }}><Text style={{ color: '#fff', fontWeight: '800' }}>{$t("app.screens.Insights.close", "Close")}</Text></Pressable>
   </MoModal>;
 }

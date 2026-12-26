@@ -304,7 +304,7 @@ export function HushSponsoredRow({ place }: { place: HushPlace }) {
           {ad.body ? <Text style={hst.body} numberOfLines={2}>{ad.body}</Text> : null}
           {go?.under ? <Text selectable accessibilityLiveRegion="polite" style={hst.body}>{go.under}</Text> : null}
         </View>
-        {go ? <Pressable onPress={go.press} disabled={go.busy} accessibilityRole={go.link ? 'link' : 'button'} style={hst.cta}><Text style={hst.ctaT}>{go.link && !ad.cta ? 'Open' : go.title}</Text></Pressable> : null}
+        {go ? <Pressable hitSlop={{ top: 5, bottom: 5, left: 12, right: 12 }} onPress={go.press} disabled={go.busy} accessibilityRole={go.link ? 'link' : 'button'} style={hst.cta}><Text style={hst.ctaT}>{go.link && !ad.cta ? 'Open' : go.title}</Text></Pressable> : null}
         <AdMenu ad={ad} place={place} onHide={() => setGone(true)} part="trigger" state={menu} pal={CC} />
       </View>
       <AdMenu ad={ad} place={place} onHide={() => setGone(true)} part="panel" state={menu} pal={CC} />

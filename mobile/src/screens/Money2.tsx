@@ -136,7 +136,7 @@ export function Stash({ navigation }: any) {
   if (!on) return <Off what={tr('name.store', 'Shop')} />;
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title={tr('name.store', 'Shop')} sub={$t("app.screens.Money2.creator_drops_presets_zines_guides", "Creator drops: presets, zines, guides")} right={<Pressable onPress={() => setAdding(!adding)} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>{adding ? 'Close' : '+ Sell'}</Text></Pressable>} />
+      <Header title={tr('name.store', 'Shop')} sub={$t("app.screens.Money2.creator_drops_presets_zines_guides", "Creator drops: presets, zines, guides")} right={<Pressable hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }} onPress={() => setAdding(!adding)} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>{adding ? 'Close' : '+ Sell'}</Text></Pressable>} />
       {adding ? <SellForm show={show} reload={load} onDone={() => setAdding(false)} /> : null}
       <Btn small kind="ghost" title={$t("app.screens.Money2.my_purchases", "My purchases")} icon="download" style={{ alignSelf: 'flex-start', marginBottom: 8 }} onPress={() => navigation.navigate('Purchases')} />
       <PayLabel /><PayMethods />
@@ -315,7 +315,7 @@ function Eligibility() {
     <Card style={{ marginTop: 12 }}>
       <Text style={T.h3} accessibilityRole="header">{e.eligible ? $t('app.Money2.you_can_earn_on_glow', 'You can earn on Glow') : $t('app.Money2.not_eligible_to_earn_yet', 'Not eligible to earn yet')}</Text>
       {e.rules.map(r => <View key={r.id} style={{ flexDirection: 'row', gap: 8, paddingVertical: vsp(4) }} accessible accessibilityLabel={`${r.ok ? 'Done' : 'Missing'}: ${r.need}. Now: ${r.have}.${r.ok ? '' : ' ' + r.fix}`}>
-        <View style={{ height: tall(19), justifyContent: 'center' }}><Icon name={r.ok ? 'check' : 'close'} size={16} color={r.ok ? C.ink : C.danger} /></View>
+        <View style={{ height: tall(Math.round(T.body.fontSize * 1.35)), justifyContent: 'center' }}><Icon name={r.ok ? 'check' : 'close'} size={16} color={r.ok ? C.ink : C.danger} /></View>
         <View style={{ flex: 1 }}><Text style={T.body}>{r.need} · <Text style={T.small}>{r.have}</Text></Text>{r.ok ? null : <Text style={T.small}>{r.fix}</Text>}</View>
       </View>)}
       <Text style={[T.small, { marginTop: 6 }]}>{e.note}</Text>

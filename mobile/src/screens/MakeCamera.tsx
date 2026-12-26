@@ -92,9 +92,9 @@ export function MakeCamera({ navigation }: any) {
       <Pressable onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel={$t("app.screens.MakeCamera.close", "Close camera")} hitSlop={10}><Icon name="close" size={26} color="#fff" /></Pressable>
       <View style={{ flex: 1 }} /><ProButton pro={pro} />
       <Pressable onPress={() => setFlash(f => (f === 'off' ? 'on' : 'off'))} accessibilityRole="switch" accessibilityState={{ checked: flash === 'on' }} accessibilityLabel={$t("app.screens.MakeCamera.flash", "Flash")} hitSlop={10}><Icon name="bolt" size={24} color={flash === 'on' ? '#FFD54A' : '#fff'} /></Pressable>
-      <Pressable onPress={() => setTimer(t => TIMERS[(TIMERS.indexOf(t as any) + 1) % TIMERS.length])} accessibilityRole="button" accessibilityLabel={$t("app.screens.MakeCamera.timer", "Timer") + (timer ? ` ${timer}s` : '')} hitSlop={10}>
+      <Pressable onPress={() => setTimer(t => TIMERS[(TIMERS.indexOf(t as any) + 1) % TIMERS.length])} accessibilityRole="button" accessibilityLabel={$t("app.screens.MakeCamera.timer", "Timer") + (timer ? ` ${timer}s` : '')} hitSlop={{ top: 10, bottom: 10, left: 12, right: 12 }}>
         <Text style={{ color: '#fff', fontWeight: '800' }}>{timer ? `${timer}s` : $t("app.screens.MakeCamera.timer", "Timer")}</Text></Pressable>
-      <Pressable onPress={() => setZoom(z => ZOOMS[(ZOOMS.indexOf(z as any) + 1) % ZOOMS.length])} accessibilityRole="button" accessibilityLabel={$t("app.screens.MakeCamera.zoom", "Zoom")} hitSlop={10}>
+      <Pressable onPress={() => setZoom(z => ZOOMS[(ZOOMS.indexOf(z as any) + 1) % ZOOMS.length])} accessibilityRole="button" accessibilityLabel={$t("app.screens.MakeCamera.zoom", "Zoom")} hitSlop={{ top: 10, bottom: 10, left: 12, right: 12 }}>
         <Text style={{ color: '#fff', fontWeight: '800' }}>{`${1 + zoom * 4}x`}</Text></Pressable>
       <Pressable onPress={() => setFacing(f => (f === 'back' ? 'front' : 'back'))} accessibilityRole="button" accessibilityLabel={$t("app.screens.MakeCamera.flip", "Switch camera")} hitSlop={10}><Icon name="redo" size={24} color="#fff" /></Pressable>
     </View>

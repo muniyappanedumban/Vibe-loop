@@ -110,7 +110,7 @@ export function GameFootball({ route, navigation }: any = {}) {
       {phase === 'aim' && canAim ? <View style={{ position: 'absolute', left: 0, top: 0, width: W, height: H }} pointerEvents="box-none">{[0, 1, 2].flatMap(c => [0, 1, 2].map(r => { const z = { col: c, row: r } as Zone; const p = zc(z); const d = Math.min(gw, gh) / 3.5;
         return <Pressable key={`zp${c}${r}`} accessibilityRole="button" accessibilityLabel={`Shoot ${['top', 'middle', 'bottom'][r]} ${['left', 'centre', 'right'][c]}`} onPress={() => { setAim(z); setPhase('power'); }} style={{ position: 'absolute', left: p.x - d / 2, top: p.y - d / 2, width: d, height: d, borderRadius: d / 2 }} />; }))}</View> : null}
     </View>
-    {phase === 'power' ? <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Football.shoot", "Shoot")} onPress={() => shoot(v)} style={{ marginTop: S.sm }}>
+    {phase === 'power' ? <Pressable hitSlop={{ top: 4, bottom: 4, left: 12, right: 12 }} accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Football.shoot", "Shoot")} onPress={() => shoot(v)} style={{ marginTop: S.sm }}>
       <Text style={T.small}>{$t("app.screens.games16.Football.power_tap_to_strike_too_much_sends_it_ov", "Power: tap to strike. Too much sends it over or off the post.")}</Text>
       <View style={{ height: 18, borderRadius: 9, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, overflow: 'hidden', marginTop: 4 }}>
         <View style={{ position: 'absolute', left: '70%', width: '22%', top: 0, bottom: 0, backgroundColor: '#E6F6EC' }} /><View style={{ width: `${Math.round(v * 100)}%`, height: '100%', backgroundColor: v > 0.92 ? '#E5484D' : v > 0.7 ? '#30A46C' : '#F5A524' }} /></View></Pressable> : null}

@@ -179,7 +179,7 @@ function PackingKitsScreen({ route }: any) {
         onPress={() => act('PATCH', `/addons/b16/packing/${p.id}`, { toggle: i.id })} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: vsp(8) }}>
         <Ev motionKey="hush.r72_hush_extras_pack_item_tick" kind="pop" trigger={i.done} style={{ flex: 1 }}><Text style={[T.body, { textDecorationLine: i.done ? 'line-through' : 'none', color: i.done ? C.inkSoft : C.ink }]}>{i.done ? <SkyGlyph name="check" off="✓" /> : '☐'} {i.text}</Text></Ev>
         {i.done && i.byUser ? <Text style={T.tiny}>{i.byUser.name}</Text> : null}
-        <Pressable accessibilityRole="button" hitSlop={8} accessibilityLabel={`Remove ${i.text}`} disabled={busy} onPress={() => act('PATCH', `/addons/b16/packing/${p.id}`, { remove: i.id })}><View style={{ marginLeft: 10 }}><Icon name="close" size={16} color={C.inkSoft} /></View></Pressable>
+        <Pressable accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 4, right: 4 }} accessibilityLabel={`Remove ${i.text}`} disabled={busy} onPress={() => act('PATCH', `/addons/b16/packing/${p.id}`, { remove: i.id })}><View style={{ marginLeft: 10 }}><Icon name="close" size={16} color={C.inkSoft} /></View></Pressable>
       </Pressable>)}
       <FieldRow>
         <View style={{ flex: 1 }}><Field value={adds[p.id] ?? ''} onChangeText={t => setAdds({ ...adds, [p.id]: t })} maxLength={100} placeholder={$t("app.screens.extras.B16.add_an_item", "Add an item")} /></View>

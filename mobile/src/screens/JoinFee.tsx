@@ -2,6 +2,7 @@
 // The server decides everything: lib/api opens this page at a 403 join_fee, and it leaves only when GET /me/join says the account is open.
 // Coming back from the payment page proves nothing, so the page asks the server again. Help, my data, deleting the account and leaving work
 // before paying too; the server keeps the list of what stays free.
+import { FirstLine } from '../components/Glyph';
 import { vfs, vsp } from '../theme/tokens';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, AppState, Linking, Pressable, Text, View } from 'react-native';
@@ -42,7 +43,7 @@ function Line({ name, value, strong }: { name: string; value: string; strong?: b
   return <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: vsp(6) }}><Text style={[T.body, { flexShrink: 1 }]}>{name}</Text><Text style={[T.body, { fontWeight: strong ? '800' : '600', textAlign: 'right', flexShrink: 1 }]}>{value}</Text></View>;
 }
 function Point({ words }: { words: string }) {
-  return <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', paddingVertical: vsp(5) }}><Icon name="check" size={18} color={C.violet} /><Text style={[T.body, { flex: 1 }]}>{words}</Text></View>;
+  return <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', paddingVertical: vsp(5) }}><FirstLine of={T.body.fontSize}><Icon name="check" size={18} color={C.violet} /></FirstLine><Text style={[T.body, { flex: 1 }]}>{words}</Text></View>;
 }
 
 export function JoinFee({ navigation }: any) {

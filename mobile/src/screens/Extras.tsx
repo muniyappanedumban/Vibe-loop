@@ -100,7 +100,7 @@ export function Emoji({ route }: any) {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
             <VibeMoji id={m.id} size={84} />
             <View style={{ flex: 1 }}><Text style={T.h2}>{m.name}</Text><Text style={T.small}>#{m.id} · {m.category}</Text></View>
-            <Pressable accessibilityRole="button" onPress={() => setSel(null)} accessibilityLabel={$t("app.screens.Extras.close", "Close")}><Icon name="close" /></Pressable>
+            <Pressable hitSlop={{ top: 10, bottom: 10, left: 4, right: 4 }} accessibilityRole="button" onPress={() => setSel(null)} accessibilityLabel={$t("app.screens.Extras.close", "Close")}><Icon name="close" /></Pressable>
           </View>
           <Btn style={{ marginTop: 14 }} icon={st.reactionPack.includes(m.id) ? 'check' : 'plus'} kind={st.reactionPack.includes(m.id) ? 'ink' : 'prism'} title={st.reactionPack.includes(m.id) ? 'In your Reaction Pack' : 'Add to Reaction Pack'} onPress={() => st.togglePack(m.id)} />
           <Btn style={{ marginTop: 8 }} kind="ghost" icon="smile" title={$t("app.screens.Extras.set_as_profile_mood", "Set as Profile Mood")} onPress={() => { st.setMood(m.id); setSel(null); }} />

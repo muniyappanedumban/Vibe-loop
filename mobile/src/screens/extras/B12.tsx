@@ -267,7 +267,7 @@ export function LocalDealsBoard() {
             right={x.mine ? <Tag label={`▲ ${x.upvotes}`} /> : <Toggle on={x.upvoted} label={`${x.upvoted ? '▲' : '△'} ${x.upvotes}`} a11y="Upvote deal" onPress={() => run(() => call('POST', `/addons/b12/deals/${x.id}/upvote`))} />} /></Mo>
           {!x.mine ? (x.reported ? <Text style={T.tiny}>{$t("app.screens.extras.B12.reported_thanks", "REPORTED — thanks")}</Text> : reporting === x.id
             ? <Chips>{REASONS.map(r => <Chip key={r} label={cap(r)} onPress={() => run(() => call('POST', `/addons/b12/deals/${x.id}/report`, { reason: r }).then(() => setReporting(null)), 'Reported — our team will check it')} />)}<Chip label={$t("app.screens.extras.B12.cancel", "Cancel")} onPress={() => setReporting(null)} /></Chips>
-            : <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.extras.B12.report_deal", "Report deal")} onPress={() => setReporting(x.id)}><Text style={T.tiny}>{$t("app.screens.extras.B12.report", "Report")}</Text></Pressable>) : null}
+            : <Pressable hitSlop={{ top: 10, bottom: 10, left: 12, right: 12 }} accessibilityRole="button" accessibilityLabel={$t("app.screens.extras.B12.report_deal", "Report deal")} onPress={() => setReporting(x.id)}><Text style={T.tiny}>{$t("app.screens.extras.B12.report", "Report")}</Text></Pressable>) : null}
         </View>)}
         {!d.items.length ? <Empty text="No live deals here — share one you spotted." /> : null}
       </Card>

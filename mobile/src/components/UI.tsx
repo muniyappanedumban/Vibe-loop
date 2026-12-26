@@ -1,3 +1,4 @@
+import { FirstLine } from './Glyph';
 import { vfs, vsp, TAP44 } from '../theme/tokens';
 import { PageRules } from './RulesButton';
 import { picture } from '../lib/picture';
@@ -219,7 +220,7 @@ export function NotReady({ feature, why, fallback, always, featureKey }: { featu
   if (!always && !show) return null;
   return (
     <View style={[st.notReady, sky && { backgroundColor: sky.c.surface2, borderWidth: 0, borderRadius: sky.radius.input, alignItems: 'flex-start' }]}>
-      <Icon name="flag" size={18} color={sky ? sky.c.inkSoft : C.tangerine} />
+      <FirstLine of={vfs(13)}><Icon name="flag" size={18} color={sky ? sky.c.inkSoft : C.tangerine} /></FirstLine>
       <View style={{ flex: 1 }}>
         <Text style={{ fontWeight: '700', color: C.ink, fontSize: vfs(13) }}>{always ? feature : `${feature} — not ready yet`}</Text>
         <Text style={[T.small, { marginTop: 2 }]}>{why}{fallback ? ` Manual path: ${fallback}` : ''}</Text>

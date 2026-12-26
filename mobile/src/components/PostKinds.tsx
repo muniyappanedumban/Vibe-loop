@@ -16,7 +16,7 @@ export function QuestionCard({ p, onAnswer }: { p: any; onAnswer?: () => void })
     <View style={{ backgroundColor: p.bg ?? C.violet, borderRadius: 22, padding: vsp(20), minHeight: 180, justifyContent: 'center' }}>
       <Text style={{ color: inkOn(p.bg ?? C.violet), fontWeight: '800', fontSize: vfs(12), letterSpacing: 1 }}>{$t("app.components.PostKinds.question", "QUESTION")}</Text>
       <Text style={{ color: inkOn(p.bg ?? C.violet), fontWeight: '800', fontSize: vfs(22), marginVertical: 10 }}>{p.text}</Text>
-      <Pressable onPress={onAnswer} accessibilityRole="button" accessibilityLabel={$t("app.components.PostKinds.answer_this_question", "Answer this question")} style={{ alignSelf: 'flex-start', backgroundColor: '#fff', borderRadius: 16, paddingHorizontal: vsp(14), paddingVertical: vsp(8) }}>
+      <Pressable hitSlop={{ top: 5, bottom: 5, left: 12, right: 12 }} onPress={onAnswer} accessibilityRole="button" accessibilityLabel={$t("app.components.PostKinds.answer_this_question", "Answer this question")} style={{ alignSelf: 'flex-start', backgroundColor: '#fff', borderRadius: 16, paddingHorizontal: vsp(14), paddingVertical: vsp(8) }}>
         <Text style={{ color: C.violet, fontWeight: '800' }}>{$t("app.components.PostKinds.answer", "Answer")}{p.commentCount ? ` · ${p.commentCount}` : ''}</Text>
       </Pressable>
     </View>

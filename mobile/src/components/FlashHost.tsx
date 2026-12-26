@@ -13,6 +13,6 @@ export function FlashHost() {
   return <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom: ins.bottom + 96 }}>
     <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: S.md, borderRadius: 14, backgroundColor: f.kind === 'err' ? C.danger : C.ink }}>
       <Text style={{ color: readable(f.kind === 'err' ? C.danger : C.ink), fontWeight: '700', flex: 1 }}>{f.text}</Text>
-      {f.undo ? <Pressable onPress={() => { const u = f.undo!; useFlash.setState({ cur: null }); u(); }} accessibilityRole="button"><Text style={{ color: readable(f.kind === 'err' ? C.danger : C.ink), textDecorationLine: 'underline', fontWeight: '800' }}>{(f.label ?? $t("app.screens.Social.undo", "Undo"))}</Text></Pressable> : null}
+      {f.undo ? <Pressable hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }} onPress={() => { const u = f.undo!; useFlash.setState({ cur: null }); u(); }} accessibilityRole="button"><Text style={{ color: readable(f.kind === 'err' ? C.danger : C.ink), textDecorationLine: 'underline', fontWeight: '800' }}>{(f.label ?? $t("app.screens.Social.undo", "Undo"))}</Text></Pressable> : null}
     </View></View>;
 }

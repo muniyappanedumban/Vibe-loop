@@ -43,8 +43,8 @@ export function AddPhone({ navigation, route }: any) {
         {Platform.OS === 'android' ? <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.AddPhone.android_may_offer_to_fill_the_code_from_", "Android may offer to fill the code from the SMS for you.")}</Text> : null}
         <Btn title={busy ? 'Checking…' : 'Verify'} icon="check" disabled={busy || code.length !== 6} style={{ marginTop: S.md }} onPress={() => confirm()} />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 }}>
-          <Pressable onPress={() => setTicket(null)} accessibilityRole="button" hitSlop={10}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.AddPhone.change_number", "Change number")}</Text></Pressable>
-          <Pressable disabled={wait > 0} onPress={send} accessibilityRole="button" hitSlop={10}><Text style={{ color: wait ? C.inkSoft : C.violet, fontWeight: '700' }}>{wait ? `Resend in ${wait}s` : 'Resend code'}</Text></Pressable>
+          <Pressable onPress={() => setTicket(null)} accessibilityRole="button" hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.AddPhone.change_number", "Change number")}</Text></Pressable>
+          <Pressable disabled={wait > 0} onPress={send} accessibilityRole="button" hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }}><Text style={{ color: wait ? C.inkSoft : C.violet, fontWeight: '700' }}>{wait ? `Resend in ${wait}s` : 'Resend code'}</Text></Pressable>
         </View>
       </>)}
       {fromLogin && !required ? <Btn kind="ghost" title={$t("app.screens.AddPhone.skip_for_now", "Skip for now")} style={{ marginTop: S.lg }} onPress={() => navigation.goBack()} /> : null}

@@ -148,7 +148,7 @@ function HushShopListScreen({ route }: any) {
       </View>
       {d.items.map(i => <Card key={i.id} style={{ marginTop: S.sm, opacity: i.bought ? 0.6 : 1 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: i.bought }} aria-checked={i.bought} accessibilityLabel={`${i.name} bought`}
+          <Pressable hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }} accessibilityRole="checkbox" accessibilityState={{ checked: i.bought }} aria-checked={i.bought} accessibilityLabel={`${i.name} bought`}
             onPress={() => quiet(act('PATCH', `/addons/b14/shop/${i.id}`, { bought: !i.bought }))}
             style={{ width: 28, height: 28, borderRadius: 8, borderWidth: 2, borderColor: C.violet, backgroundColor: i.bought ? C.violet : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
             <Ev motionKey="hush.r72_hush_messages_item_check_strike" kind="pop" trigger={i.bought}>{i.bought ? <Icon name="check" size={16} color="#fff" /> : <View />}</Ev>
@@ -158,10 +158,10 @@ function HushShopListScreen({ route }: any) {
             <Text style={T.tiny}>{i.bought ? `Bought by ${i.boughtBy?.name ?? 'someone'}${i.boughtAt ? ` · ${ago(i.boughtAt)}` : ''}` : `Added by ${i.addedBy?.name ?? 'someone'}`}</Text>
           </View>
           {!i.bought ? <>
-            <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.extras.B14.less", "Less")} onPress={() => i.qty > 1 && quiet(act('PATCH', `/addons/b14/shop/${i.id}`, { qty: i.qty - 1 }))} style={{ padding: vsp(6) }}><Text style={T.h3}>−</Text></Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.extras.B14.more", "More")} onPress={() => i.qty < 999 && quiet(act('PATCH', `/addons/b14/shop/${i.id}`, { qty: i.qty + 1 }))} style={{ padding: vsp(6) }}><Icon name="plus" size={16} color={C.ink} /></Pressable>
+            <Pressable hitSlop={{ top: 5, bottom: 5, left: 4, right: 4 }} accessibilityRole="button" accessibilityLabel={$t("app.screens.extras.B14.less", "Less")} onPress={() => i.qty > 1 && quiet(act('PATCH', `/addons/b14/shop/${i.id}`, { qty: i.qty - 1 }))} style={{ padding: vsp(6) }}><Text style={T.h3}>−</Text></Pressable>
+            <Pressable hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }} accessibilityRole="button" accessibilityLabel={$t("app.screens.extras.B14.more", "More")} onPress={() => i.qty < 999 && quiet(act('PATCH', `/addons/b14/shop/${i.id}`, { qty: i.qty + 1 }))} style={{ padding: vsp(6) }}><Icon name="plus" size={16} color={C.ink} /></Pressable>
           </> : null}
-          {i.mine ? <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.extras.B14.remove_item", "Remove item")} onPress={() => quiet(act('DELETE', `/addons/b14/shop/${i.id}`, undefined, 'Removed'))} style={{ padding: vsp(6) }}><Icon name="trash" size={16} color={C.inkSoft} /></Pressable> : null}
+          {i.mine ? <Pressable hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }} accessibilityRole="button" accessibilityLabel={$t("app.screens.extras.B14.remove_item", "Remove item")} onPress={() => quiet(act('DELETE', `/addons/b14/shop/${i.id}`, undefined, 'Removed'))} style={{ padding: vsp(6) }}><Icon name="trash" size={16} color={C.inkSoft} /></Pressable> : null}
         </View>
       </Card>)}
       {!d.items.length ? <Empty text="The list is empty. Add the first thing you need." /> : null}

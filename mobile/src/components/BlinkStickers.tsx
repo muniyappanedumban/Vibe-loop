@@ -52,7 +52,7 @@ function StickerCard({ s, mine, onAnswer }: { s: Sticker; mine: boolean; onAnswe
       <Text style={{ flexShrink: 1, fontWeight: '800', color: '#111' }}>♪ {String(s.config.title ?? '')}</Text>
     </View>);
   if (s.kind === 'mention') return (
-    <Pressable onPress={() => { try { require('../../App').navRef?.navigate?.('CreatorProfile', { id: s.config.userId }); } catch {} }} accessibilityRole="button" accessibilityLabel={`Mentioned ${s.config.name}`}
+    <Pressable hitSlop={{ top: 5, bottom: 5, left: 4, right: 4 }} onPress={() => { try { require('../../App').navRef?.navigate?.('CreatorProfile', { id: s.config.userId }); } catch {} }} accessibilityRole="button" accessibilityLabel={`Mentioned ${s.config.name}`}
       style={{ alignSelf: 'center', backgroundColor: 'rgba(255,255,255,.92)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, marginVertical: 4 }}>
       <Text style={{ fontWeight: '800', color: '#111' }}>@{String(s.config.handle ?? '').replace(/^@/, '')}</Text>
     </Pressable>);
@@ -64,7 +64,7 @@ function StickerCard({ s, mine, onAnswer }: { s: Sticker; mine: boolean; onAnswe
         {s.config.options.map((o: string, i: number) => {
           const chosen = s.mine?.option === i; const right = s.config.correct === i; const pct = s.counts && total ? Math.round((100 * s.counts[i]) / total) : null;
           return (
-            <Pressable key={i} disabled={!can} onPress={() => onAnswer({ option: i })} style={[st.opt, chosen && { borderColor: right ? C.lime : C.danger }]} accessibilityRole="button" accessibilityLabel={`Answer ${o}`}>
+            <Pressable hitSlop={{ top: 4, bottom: 4, left: 12, right: 12 }} key={i} disabled={!can} onPress={() => onAnswer({ option: i })} style={[st.opt, chosen && { borderColor: right ? C.lime : C.danger }]} accessibilityRole="button" accessibilityLabel={`Answer ${o}`}>
               {pct != null ? <View style={[st.fill, { width: `${pct}%`, backgroundColor: right ? 'rgba(200,244,90,.5)' : C.violetSoft }]} /> : null}
               <Text style={{ fontWeight: '700', flex: 1, color: INK_ON_LIGHT }}>{o}{right && s.config.correct != null ? '  ✓' : ''}</Text>
               {pct != null ? <Text style={{ fontWeight: '700', color: INK_ON_LIGHT }}>{pct}%</Text> : null}
@@ -81,7 +81,7 @@ function StickerCard({ s, mine, onAnswer }: { s: Sticker; mine: boolean; onAnswe
         <Text style={st.q}>{s.config.prompt}</Text>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
           {steps.map(v => (
-            <Pressable accessibilityRole="button" key={v} disabled={!can} onPress={() => setVal(v)} accessibilityLabel={`${v} percent`} style={[st.emojiStep, val === v && can && { backgroundColor: C.violetSoft }]}>
+            <Pressable hitSlop={{ top: 7, bottom: 7, left: 4, right: 4 }} accessibilityRole="button" key={v} disabled={!can} onPress={() => setVal(v)} accessibilityLabel={`${v} percent`} style={[st.emojiStep, val === v && can && { backgroundColor: C.violetSoft }]}>
               <Text style={{ fontSize: 14 + v / 6 }}>{s.config.emoji}</Text>
             </Pressable>
           ))}

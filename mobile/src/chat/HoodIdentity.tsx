@@ -48,7 +48,7 @@ export function HoodIdentity({ id, admin, show }: { id: string; admin: boolean; 
       </View>
       <Text style={ct.small}>{$t("app.chat.HoodIdentity.colour", "Colour")}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        {ACCENTS.map(c => <Pressable key={c} onPress={() => save({ accent: c })} disabled={busy} accessibilityRole="radio" accessibilityState={{ checked: accent === c }} accessibilityLabel={$t(`app.chat.HoodIdentity.c_${c.slice(1)}`, ACCENT_NAMES[c] ?? c)}
+        {ACCENTS.map(c => <Pressable hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }} key={c} onPress={() => save({ accent: c })} disabled={busy} accessibilityRole="radio" accessibilityState={{ checked: accent === c }} accessibilityLabel={$t(`app.chat.HoodIdentity.c_${c.slice(1)}`, ACCENT_NAMES[c] ?? c)}
           style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: c, borderWidth: accent === c ? 3 : 0, borderColor: CC.ink }} />)}
         {accent ? <CBtn small kind="ghost" title={$t("app.chat.HoodIdentity.no_colour", "No colour")} disabled={busy} onPress={() => save({ accent: null })} /> : null}
       </View>

@@ -21,7 +21,7 @@ export function ProfileNote({ uid, own }: { uid: string; own?: boolean }) {
       <Chip label="Everyone" active={aud === 'everyone'} onPress={() => setAud('everyone')} /><Chip label="Inner Circle" active={aud === 'close'} onPress={() => setAud('close')} />
       <Btn small title="Share" disabled={!txt.trim()} onPress={save} />{n ? <Btn small kind="ghost" title="Remove" onPress={drop} /> : null}<Btn small kind="ghost" title="Cancel" onPress={() => setEdit(false)} /></View>
     {err ? <Text style={{ color: C.danger, fontSize: vfs(12) }}>{err}</Text> : null}</View>;
-  return <Pressable disabled={!own} onPress={() => { setTxt(n?.text ?? ''); setAud(n?.audience ?? 'everyone'); setEdit(true); }} accessibilityRole={own ? 'button' : 'text'} accessibilityLabel={n ? `Note: ${n.text}` : 'Add a note'}
+  return <Pressable hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }} disabled={!own} onPress={() => { setTxt(n?.text ?? ''); setAud(n?.audience ?? 'everyone'); setEdit(true); }} accessibilityRole={own ? 'button' : 'text'} accessibilityLabel={n ? `Note: ${n.text}` : 'Add a note'}
     style={{ alignSelf: 'flex-start', marginTop: S.sm, minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: vsp(6), paddingHorizontal: S.sm, borderRadius: 18, backgroundColor: C.violetSoft }}>
     <Icon name={n?.audience === 'close' ? 'users' : 'chat'} size={16} color={C.violet} />
     <Text numberOfLines={2} style={{ fontSize: vfs(13), fontWeight: '600', color: n ? C.ink : C.inkSoft, maxWidth: 260 }}>{n ? n.text : 'Add a note'}</Text></Pressable>;

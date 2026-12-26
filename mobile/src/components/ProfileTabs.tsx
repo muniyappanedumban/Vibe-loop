@@ -8,7 +8,7 @@ import { Pressable, Text, View } from 'react-native';
 import { t as $t, useSwitch } from '../lib/config';
 import { call, online } from '../lib/api';
 import { useOwn, useOwnWord } from '../lib/own';
-import { inkOn } from '../lib/contrast';
+import { hueGround, inkOn } from '../lib/contrast';
 import { Mo } from '../lib/motionKit';
 import { pictureLabel } from '../lib/pictureLabel';
 import { isVideoUrl, posterOf } from '../lib/uploads';
@@ -23,7 +23,7 @@ type Tab = 'posts' | 'watch' | 'passed' | 'together' | 'saved' | 'liked';
 type Parts = { reposts?: boolean; together?: boolean } | undefined;
 
 function Tile({ p, h, big, onPress, by }: { p: any; h: number; big?: boolean; onPress: () => void; by: string }) {
-  const clip = isClip(p); const pic = clip ? posterOf(p) : mediaUri(p.mediaUrl); const bg = p.bg ?? `hsl(${p.hue ?? 260}, 45%, 45%)`; const [bad, setBad] = useState(false);
+  const clip = isClip(p); const pic = clip ? posterOf(p) : mediaUri(p.mediaUrl); const bg = p.bg ?? hueGround(p.hue); const [bad, setBad] = useState(false);
   return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${pictureLabel(p, by)}${p.text ? `. ${p.text.slice(0, 60)}` : ''}`} style={{ height: h, borderRadius: big ? 20 : 14, overflow: 'hidden', backgroundColor: pic && !bad ? C.line : bg }}>
     {pic && !bad ? <SmallPic uri={pic} side={h} style={{ width: '100%', height: '100%' }} resizeMode="cover" onError={() => setBad(true)} />
       : <Text style={{ padding: big ? 16 : 10, color: p.bg ? inkOn(p.bg) : '#fff', fontWeight: '700', fontSize: big ? 18 : 12, lineHeight: big ? 24 : 16 }} numberOfLines={big ? 8 : 4}>{p.text || p.kind}</Text>}

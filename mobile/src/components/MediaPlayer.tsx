@@ -59,7 +59,7 @@ export function MediaPlayer({ source, captions = [], autoPlay = true, startAt, o
     {shown.map((c, i) => <CaptionView key={i} c={c} />)}
     {s.status === 'loading' ? <Text style={[st.note, st.txt]} accessibilityLiveRegion="polite">{$t("app.components.MediaPlayer.loading", "Loading…")}</Text> : null}
     {s.status === 'error' ? <View style={st.note}><Text style={st.txt}>{$t("app.components.MediaPlayer.error", "This video can't play right now.")}</Text>
-      {s.tries < 3 ? <Pressable onPress={() => send({ t: 'retry' })} accessibilityRole="button"><Text style={st.btn}>{$t("app.components.MediaPlayer.retry", "Try again")}</Text></Pressable> : null}</View> : null}
+      {s.tries < 3 ? <Pressable hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }} onPress={() => send({ t: 'retry' })} accessibilityRole="button"><Text style={st.btn}>{$t("app.components.MediaPlayer.retry", "Try again")}</Text></Pressable> : null}</View> : null}
     <View pointerEvents="none" style={st.shade} />
     {/* play, pause and the time are on the seek bar; the row under it has the rest, so that full screen and close fit on a phone */}
     <SeekBar player={player} t={s.position} trim={null} paused={s.status !== 'playing'} onPaused={p => send({ t: p ? 'pause' : 'play' })} onSeek={x => send({ t: 'seek', to: x })} bottom={52} />
@@ -76,7 +76,7 @@ export function MediaPlayer({ source, captions = [], autoPlay = true, startAt, o
       {onClose ? <Pressable style={st.hit} onPress={() => { send({ t: 'close' }); onClose(); }} accessibilityRole="button" accessibilityLabel={$t("app.components.MediaPlayer.close", "Close")}><Icon name="close" size={22} color="#fff" /></Pressable> : null}
     </View>
     {menu ? <View style={[st.menu, s.fullscreen && { bottom: 56 + ins.bottom, right: S.sm + ins.right }]}>{(menu === 'speed' ? SPEEDS.map(x => [String(x), `${x}×`] as const) : (['auto', ...renditions] as string[]).map(q => [q, q === 'auto' ? $t("app.components.MediaPlayer.auto", "Auto") : q] as const)).map(([k, label]) =>
-      <Pressable key={k} onPress={() => { if (menu === 'speed') send({ t: 'speed', to: Number(k) }); else setQuality(k); setMenu(null); }} accessibilityRole="button"><Text style={st.btn}>{label}</Text></Pressable>)}</View> : null}
+      <Pressable hitSlop={{ top: 4, bottom: 4, left: 12, right: 12 }} key={k} onPress={() => { if (menu === 'speed') send({ t: 'speed', to: Number(k) }); else setQuality(k); setMenu(null); }} accessibilityRole="button"><Text style={st.btn}>{label}</Text></Pressable>)}</View> : null}
   </View>;
   return s.fullscreen ? <MoModal visible animationType="fade" supportedOrientations={['portrait', 'landscape']} onRequestClose={() => send({ t: 'fullscreen', on: false })}>{body}</MoModal> : body;
 }

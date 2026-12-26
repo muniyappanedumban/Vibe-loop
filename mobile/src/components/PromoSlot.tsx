@@ -67,7 +67,7 @@ export function PromoSlot({ placement, dark }: { placement: 'home_banner' | 'fee
         {L.look !== 'card' ? <Ev motionKey="both.moment_onetap_69" kind="pop" when={L.look === 'story'}><Ev motionKey="both.moment_onetap_68" kind="slide" when={L.look !== 'carousel'} trigger={at}><PromoLook look={L.look} frames={L.frames} at={at} setAt={go} subs={p.subs} /></Ev></Ev> : null}
         <Text style={s.title}>{p.title}</Text>
         {p.body ? <Text style={s.body}>{p.body}</Text> : null}
-        {link ? <Pressable onPress={tap} style={s.cta} accessibilityRole="link"><Text style={{ fontWeight: '700', color: '#0E1838' }}>{link.label || 'Open'}</Text></Pressable> : null}
+        {link ? <Pressable hitSlop={{ top: 3, bottom: 3, left: 12, right: 12 }} onPress={tap} style={s.cta} accessibilityRole="link"><Text style={{ fontWeight: '700', color: '#0E1838' }}>{link.label || 'Open'}</Text></Pressable> : null}
         {p.note ? <Text style={{ color: 'rgba(255,255,255,.85)', fontSize: vfs(12), marginTop: 8 }}>{p.note}</Text> : null}
       </LinearGradient>
     </View></Ev></Leaving>

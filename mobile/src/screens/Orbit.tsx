@@ -2,6 +2,7 @@
 // Approximate (~1 km) by default; precise only if you pick it. No history is kept. Your position is sent while this
 // screen is open (and once when you start), so friends see "updated N min ago" instead of silent tracking.
 // Server: /orbit/* (features.orbit, off until the admin enables it). Also exports <OrbitActivePill/> for module headers.
+import { FirstLine } from '../components/Glyph';
 import { ListLoading, EmptyNote } from '../components/ListStates';
 import { vsp } from '../theme/tokens';
 import { svgFace } from '../theme/skylineFonts';
@@ -45,7 +46,7 @@ export function OrbitActivePill({ navigation }: { navigation: any }) {
   }, []));
   if (!s?.active) return null;
   const end = Math.max(...s.shares.map(x => x.expiresAt));
-  return <Pressable onPress={() => navigation.navigate('Orbit')} accessibilityRole="button" accessibilityLabel={`Sharing your location, ends in ${left(end)}. Open Orbit Map`}
+  return <Pressable hitSlop={{ top: 9, bottom: 9, left: 4, right: 4 }} onPress={() => navigation.navigate('Orbit')} accessibilityRole="button" accessibilityLabel={`Sharing your location, ends in ${left(end)}. Open Orbit Map`}
     style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.mintSoft, borderRadius: R.pill, paddingHorizontal: vsp(12), paddingVertical: vsp(6) }}>
     <Icon name="pin" size={14} color={C.ink} /><Text style={[T.tiny, { color: C.ink }]}>{$t("app.screens.Orbit.sharing_location", "SHARING LOCATION ·")} {left(end).toUpperCase()}</Text></Pressable>;
 }
@@ -102,7 +103,7 @@ export function Orbit({ navigation }: any) {
       {err ? <LoadError msg={err} onRetry={load} /> : !st ? <ListLoading style={{ marginTop: S.xl }} /> : <>
         <Card>
           <View style={{ flexDirection: 'row', gap: S.md, alignItems: 'flex-start' }}>
-            <Icon name="shield" size={20} color={C.violet} />
+            <FirstLine of={T.small.fontSize}><Icon name="shield" size={20} color={C.violet} /></FirstLine>
             <Text style={[T.small, { flex: 1 }]}>{$t("app.screens.Orbit.only_friends_you_pick_can_see_you_only_u", "Only friends you pick can see you, only until the timer ends. Approximate area (about 1 km) unless you choose precise. Your location is updated while this screen is open; nothing is kept after sharing stops. LoopVib staff can't see where you are.")}</Text>
           </View>
         </Card>
@@ -148,7 +149,7 @@ export function Orbit({ navigation }: any) {
               {s.position?.stale ? <Tag label={$t("app.screens.Orbit.old", "OLD")} color={C.inkSoft} bg={C.line} /> : <Tag label={s.precision === 'precise' ? 'PRECISE' : 'APPROX'} />}
             </View>
             {s.position ? <Ev motionKey="hush.r72_orbit_location_sharing_friend_dot_glide" kind="slide" trigger={s.position.at}><MapPreview lat={s.position.lat} lng={s.position.lng} name={`${s.owner.name} — ${s.precision === 'precise' ? 'here' : 'around here'}`} h={140} /></Ev> : null}
-            <Pressable onPress={() => stop(s.id)} accessibilityRole="button" style={{ marginTop: S.sm }}><Text style={[T.small, { color: C.violet }]}>{$t("app.screens.Orbit.hide_from_my_list", "Hide from my list")}</Text></Pressable>
+            <Pressable hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }} onPress={() => stop(s.id)} accessibilityRole="button" style={{ marginTop: S.sm }}><Text style={[T.small, { color: C.violet }]}>{$t("app.screens.Orbit.hide_from_my_list", "Hide from my list")}</Text></Pressable>
           </Card>))}
       </>}
       {toast}

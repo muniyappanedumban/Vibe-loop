@@ -99,9 +99,9 @@ export function ProductSwatches({ id, mine, onPick }: { id: string; mine?: boole
     <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
       <TextInput value={name} onChangeText={setName} placeholder={$t("app.components.HubParts.colour_name", "Colour name")} maxLength={30} style={s.input} />
       <TextInput value={hex} onChangeText={setHex} placeholder="#RRGGBB" maxLength={7} autoCapitalize="characters" style={[s.input, { width: 90, flex: 0 }]} />
-      <Pressable onPress={() => { if (!name.trim() || !/^#[0-9a-fA-F]{6}$/.test(hex)) return setErr($t("app.components.HubParts.colour_bad", "Give a name and a colour like #FFC23D")); save([...vs, { id: '', name: name.trim(), hex }].map(v => (v.id ? v : { ...v, id: undefined as any }))); setName(''); setHex('#'); }} accessibilityRole="button" style={s.add}><Text style={{ color: '#fff', fontWeight: '700' }}>{$t("app.components.HubParts.add_colour", "Add")}</Text></Pressable>
+      <Pressable hitSlop={{ top: 3, bottom: 3, left: 4, right: 4 }} onPress={() => { if (!name.trim() || !/^#[0-9a-fA-F]{6}$/.test(hex)) return setErr($t("app.components.HubParts.colour_bad", "Give a name and a colour like #FFC23D")); save([...vs, { id: '', name: name.trim(), hex }].map(v => (v.id ? v : { ...v, id: undefined as any }))); setName(''); setHex('#'); }} accessibilityRole="button" style={s.add}><Text style={{ color: '#fff', fontWeight: '700' }}>{$t("app.components.HubParts.add_colour", "Add")}</Text></Pressable>
     </View>
-    {cur ? <Pressable onPress={() => { save(vs.filter(v => v.id !== cur.id)); setPick(null); }} accessibilityRole="button"><Text style={{ color: C.danger, fontWeight: '700', fontSize: vfs(12) }}>{$t("app.components.HubParts.remove_colour", "Remove {name}").replace('{name}', cur.name)}</Text></Pressable> : null}
+    {cur ? <Pressable hitSlop={{ top: 10, bottom: 10, left: 12, right: 12 }} onPress={() => { save(vs.filter(v => v.id !== cur.id)); setPick(null); }} accessibilityRole="button"><Text style={{ color: C.danger, fontWeight: '700', fontSize: vfs(12) }}>{$t("app.components.HubParts.remove_colour", "Remove {name}").replace('{name}', cur.name)}</Text></Pressable> : null}
     {err ? <Text accessibilityRole="alert" style={{ color: C.danger, fontSize: vfs(12) }}>{err}</Text> : null}
   </View> : null;
   return <View style={{ marginTop: 10 }}>

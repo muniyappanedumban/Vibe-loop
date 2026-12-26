@@ -166,7 +166,7 @@ type Board = { creator: U; pinned: Poll[]; answered: Poll[] };
 function PollCard({ p, busy, run, nav }: { p: Poll; busy: boolean; run: (fn: () => Promise<any>, ok?: string) => void; nav?: (id: string) => void }) {
   const [note, setNote] = useState('');
   return <Card style={{ marginBottom: S.md }}>
-    <Pressable accessibilityRole="button" disabled={!nav || !p.creator} onPress={() => nav && p.creator && nav(p.creator.id)}><Text style={T.tiny}>{nm(p.creator).toUpperCase()}{p.mine ? ' · YOU' : ''}</Text></Pressable>
+    <Pressable hitSlop={{ top: 14, bottom: 14, left: 12, right: 12 }} accessibilityRole="button" disabled={!nav || !p.creator} onPress={() => nav && p.creator && nav(p.creator.id)}><Text style={T.tiny}>{nm(p.creator).toUpperCase()}{p.mine ? ' · YOU' : ''}</Text></Pressable>
     <Text style={[T.h3, { marginTop: 4 }]}>{p.question}</Text>
     {p.options.map((o, i) => <View key={i} style={{ marginTop: 8 }}>
       <Text style={T.small}>{o} · {p.tally[i]}{p.myVote === i ? ' · your vote' : ''}</Text><Mo motionKey="glow.r72_glow_extras_poll_board_results_grow" trigger={p.total}><Bar pct={p.total ? Math.round(100 * p.tally[i] / p.total) : 0} /></Mo>

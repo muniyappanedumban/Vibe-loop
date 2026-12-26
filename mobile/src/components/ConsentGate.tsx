@@ -41,9 +41,9 @@ export function ConsentGate() {
           <Card key={d} style={{ marginBottom: 10 }}>
             <Text style={T.h3}>{DOCS[d].title} <Text style={T.tiny}>· version {c!.documents[d].current}</Text></Text>
             <Text style={[T.small, { marginTop: 4 }]}>{DOCS[d].what}</Text>
-            <Pressable onPress={() => openDoc(d).then(ok => !ok && setMissing(m => ({ ...m, [d]: true })))} accessibilityRole="link" style={{ marginTop: 6 }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.components.ConsentGate.read_the_full", "Read the full")} {DOCS[d].title} →</Text></Pressable>
+            <Pressable hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }} onPress={() => openDoc(d).then(ok => !ok && setMissing(m => ({ ...m, [d]: true })))} accessibilityRole="link" style={{ marginTop: 6 }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.components.ConsentGate.read_the_full", "Read the full")} {DOCS[d].title} →</Text></Pressable>
             {missing[d] ? <Text style={[T.small, { marginTop: 4 }]}>{NOT_PUBLISHED}</Text> : null}
-            <Pressable onPress={() => setTicked(t => ({ ...t, [d]: !t[d] }))} accessibilityRole="checkbox" accessibilityState={{ checked: !!ticked[d] }} aria-checked={!!ticked[d]} style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 10 }}>
+            <Pressable hitSlop={{ top: 10, bottom: 10, left: 12, right: 12 }} onPress={() => setTicked(t => ({ ...t, [d]: !t[d] }))} accessibilityRole="checkbox" accessibilityState={{ checked: !!ticked[d] }} aria-checked={!!ticked[d]} style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 10 }}>
               <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: C.violet, backgroundColor: ticked[d] ? C.violet : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{ticked[d] ? <Icon name="check" size={13} color="#fff" /> : null}</View>
               <Text style={[T.body, { flex: 1 }]}>{$t("app.components.ConsentGate.i_have_read_and_accept_the", "I have read and accept the")} {DOCS[d].title}</Text>
             </Pressable>
