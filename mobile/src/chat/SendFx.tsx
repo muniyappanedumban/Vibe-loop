@@ -76,6 +76,12 @@ export function useMoodCss(on: boolean) {
 /** A hover style from the table above, for a web element (nothing on the phone). */
 export const hover = (kind: 'row' | 'react' | 'quote' | 'fx' | 'send' | 'cell' | 'icon', on = true): any => (WEB && on ? { dataSet: { lvh: kind } } : {});
 
+/** A row of a chat list on the web app: it moves a little under the pointer while the mood set is on. The phone, and off: the row alone. */
+export function MoodRow({ children }: { children: React.ReactNode }) {
+  const on = useMoodSetOn('hush'); useMoodCss(on);
+  return WEB && on ? <View {...hover('row')}>{children}</View> : <>{children}</>;
+}
+
 // ---------------------------------------------------------------- names (literal keys for the string sweep; the same English as moodSet FX_TEXT)
 export const fxName = (f: EffectId): string => ({
   ember: $t('app.chat.SendFx.ember', 'Ember'), paper_plane: $t('app.chat.SendFx.paper_plane', 'Paper plane'), origami: $t('app.chat.SendFx.origami', 'Origami'),
