@@ -28,7 +28,7 @@ export function Find() {
     </section>
     <section className="section" style={{ paddingTop: 0 }}><div className="container">
       {list.length ? <ul className="find-list">{list.map(r => <li key={(r.ask ? 'q ' : 'p ') + r.title}><Link to={r.to}><b>{r.title}</b><span>{r.text.length > 150 ? r.text.slice(0, 147).trimEnd() + '…' : r.text}</span></Link></li>)}</ul>
-        : <><div className="btn-row">{QUICK.filter(([to]) => shown(to)).map(([to, label]) => <Link key={to} to={to} className="btn btn--secondary btn--sm">{label}</Link>)}</div>
+        : <><div className="btn-row">{QUICK.filter(([to]) => shown(to)).map(([to, label]) => <Link key={to} to={to} className="btn btn--secondary">{label}</Link>)}</div>
           <div style={{ marginTop: 'var(--s-6)' }}><PartPanels look={look} /></div></>}
     </div></section>
   </>;
