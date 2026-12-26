@@ -51,9 +51,9 @@ def on(db: Session, u: M.User | None, key: str) -> bool:
     return feature(db, u, key) is True
 
 def _need(db: Session, u: M.User, key: str):
-    from .adult import is_known_adult
+    from .adult import need_adult
     if not on(db, u, key): raise HTTPException(404, "Not available")
-    if not is_known_adult(u): raise HTTPException(403, "This is for people over 18")
+    need_adult(u, "This is for people over 18")
 
 def _day(ms: int) -> str: return dt.datetime.fromtimestamp(ms / 1000, IST).strftime("%Y-%m-%d")
 def _noon(day: str) -> int: return int(dt.datetime.fromisoformat(day + "T12:00:00+05:30").timestamp() * 1000)

@@ -1,5 +1,6 @@
 // R44 #8: games played together in a chat, each person on their own phone (vibeloop2 60d776e4). OFF: features.chatGames.
 // Original games only. The server holds the state and refuses stale moves (409) — the app never decides who won.
+import { withParams } from '../../components/RouteGuard';
 import { sayWith } from '../../lib/sayWith';
 import { memberTotal } from '../groupMembers';
 import { t as $t } from '../../lib/config';
@@ -52,7 +53,7 @@ function ChatGamesListScreen({ navigation, route }: any) {
   </View></CScreen>{toast}</View>;
 }
 
-export function ChatGameRoom({ route, navigation }: any) {
+function ChatGameRoomPage({ route, navigation }: any) {
   const on = useConfig(x => gamesOn(x.cfg.features)); const id: string = route?.params?.id ?? ''; const me = useSession(s => s.activeId); const { toast, show } = useCToast(); const win = useWindowDimensions();
   const [g, setG] = useState<ChatGame | null>(null); const [word, setWord] = useState(''); const [guess, setGuess] = useState(''); const conv = useChat(x => x.convs.find(c => c.id === g?.convId));
   const [no, setNo] = useState<string | null>(null);
@@ -90,3 +91,5 @@ export function ChatGameRoom({ route, navigation }: any) {
   </View></CScreen>{toast}</View>;
 }
 export const ChatGamesList = withVault('ChatGamesList', ChatGamesListScreen);
+/** Opened without its item (an old link): a plain sentence instead of an empty page. */
+export const ChatGameRoom = withParams(ChatGameRoomPage, ['id'], 'Game');

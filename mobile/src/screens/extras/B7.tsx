@@ -34,7 +34,7 @@ function useLoad<X>(path: string | null): [X | null, string | null, () => void] 
   return [d, err, load];
 }
 const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
-  ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.extras.B7.try_again", "Try again")} onPress={retry} style={{ marginTop: 10 }} /></Card>
+  ? <Card><Text style={T.body}>{err}</Text>{err === 'Open this from a chat' ? null : <Btn small kind="ghost" title={$t("app.screens.extras.B7.try_again", "Try again")} onPress={retry} style={{ marginTop: 10 }} />}</Card>
   : <ListLoading style={{ marginTop: 30 }} />;
 const Empty = ({ text }: { text: string }) => <Card><Text style={T.small}>{text}</Text></Card>;
 const isOn = (k: string) => (useConfig.getState().cfg as any)?.addons?.hush?.[k] !== false;

@@ -93,7 +93,11 @@ def _parcels_ready(db: Session) -> bool:
     except ImportError: return bool(PARCEL)
     return ready(db) is True
 def need(db: Session, u: M.User, part: str = MASTER) -> None:
-    if not on(db, u, part): raise HTTPException(404, "Not available")
+    if on(db, u, part): return
+    from .adult import need_adult
+    from .feature_center import may
+    if may(db, u, MASTER) and may(db, u, part): need_adult(u, "Lift is for people aged 18 or over")      # open here, only the age is missing: say so, "not available" helps nobody
+    raise HTTPException(404, "Not available")
 def check(db: Session, u: M.User, service: str, state: str | None, district: str | None) -> None:
     if why := allow(db, u, service, state, district): raise HTTPException(404 if why.endswith("available here") else 409, why)
 
