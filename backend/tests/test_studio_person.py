@@ -270,7 +270,7 @@ def test_a_clip_with_a_person_needs_no_photo(client, riya, clips, piper, monkeyp
     got = []; monkeypatch.setattr(S, "_ffmpeg_person", lambda photo, wav, lines, out, sec, pics, heard, words: (open(out, "wb").write(b"v"), got.append((photo, bool(wav), len(lines), sec, bool(heard), words)))); monkeypatch.setattr(S, "_mark", lambda p: 1 / 0)
     mine(client, riya); j = clip(client, riya, who="mine"); assert j.status_code == 200, j.text; work(); v = job(ME, j.json()["id"]); assert v["status"] == "done" and v["marked"] and got[0][1:3] == (True, 2) and got[0][5] == ["Avatar", "Made voice"] and v["sec"] == got[0][3], v
     assert "drawn person" in S._out(v)["label"]
-    with SessionLocal() as db: assert U.marks(db, [U.mid_of(v["out"])]) == {"Avatar", "Made voice"}
+    with SessionLocal() as db: assert U.marks(db, [U.mid_of(v["out"])]) == {"Avatar", "Made voice", "AI-made"}
     monkeypatch.delenv("PIPER_VOICES"); j = clip(client, riya, who=WHO).json(); work(); assert job(ME, j["id"])["status"] == "done" and got[1][1] is False and got[1][5] == []
 
 

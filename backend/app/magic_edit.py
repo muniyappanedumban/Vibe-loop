@@ -490,9 +490,10 @@ def _own_font(db: Session, key: str) -> bytes | None:
 
 def _creative(db: Session, u: M.User, url: str, title: str, size: str | None):
     """In the advertiser's creative library (studio_jobs.creatives) next to what Studio made; the ad itself is still reviewed."""
+    from .avatar_use import marks
     jid = "sj_" + secrets.token_hex(8); now = M.now_ms(); mf = db.get(M.MediaFile, url.split("/")[-1].split(".")[0])
     db.add(M.KV(ns="studiojob", key=jid, value={"id": jid, "owner": u.id, "type": "photos", "src": url, "side": "glow", "status": "done", "at": now, "doneAt": now, "tries": 0, "out": url, "size": mf.size if mf else None,
-                                                "params": {"title": f"{title} {size}" if size else title}, "forAds": True, "ai": False, "watermark": None}))
+                                                "params": {"title": f"{title} {size}" if size else title}, "forAds": True, "ai": bool(mf and marks(db, [mf.id])), "watermark": None}))
 
 
 def close_enough(was: str, now: str) -> bool:
