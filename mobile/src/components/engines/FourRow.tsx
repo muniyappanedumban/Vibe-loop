@@ -8,6 +8,7 @@ import { COLS, ROWS, falls, fourOf, full, landing, newDisc, phonePlays, type Cel
 import { useEngineRun } from '../../lib/engineRun';
 import { useEngineValues } from '../../lib/socialEngines';
 import { C, S, T } from '../../theme/tokens';
+import { DUR } from '../../theme/motionTokens';
 import { Btn, Chip } from '../UI';
 import { Floaters, type FloatRef } from './Floaters';
 const K = 'app.components.engines.FourRow.';
@@ -17,7 +18,7 @@ const EMPTY: Cells = Array(COLS * ROWS).fill(null);
 export function Disc({ who, size }: { who: number; size: number }) { const [f, r] = DISC[who] ?? DISC[0]; return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: f, alignItems: 'center', justifyContent: 'center' }}><View style={{ width: size * 0.62, height: size * 0.62, borderRadius: size, borderWidth: Math.max(1.5, size * 0.085), borderColor: r, borderStyle: who ? 'dashed' : 'solid' }} /></View>; }
 
 function Falling({ who, x, y, s, from }: { who: number; x: number; y: number; s: number; from: boolean }) {
-  const u = useRef(new Animated.Value(from ? 0 : 1)).current; useEffect(() => { if (from) Animated.timing(u, { toValue: 1, duration: 385, easing: t => t, useNativeDriver: true }).start(); }, []);
+  const u = useRef(new Animated.Value(from ? 0 : 1)).current; useEffect(() => { if (from) Animated.timing(u, { toValue: 1, duration: DUR.settle, easing: t => t, useNativeDriver: true }).start(); }, []);
   const steps = useMemo(() => Array.from({ length: 21 }, (_, i) => i / 20), []); const high = y * s + s;
   return <Animated.View style={{ position: 'absolute', left: x * s + s * 0.08, top: y * s + s * 0.08, transform: [{ translateY: u.interpolate({ inputRange: steps, outputRange: steps.map(v => (falls(v) - 1) * high) }) }] }}><Disc who={who} size={s * 0.84} /></Animated.View>;
 }

@@ -132,7 +132,7 @@ function BlinkStickersEditScreen({ route }: any) {
   const [items, setItems] = useState<Sticker[]>([]); const [kind, setKind] = useState<Kind>('quiz'); const pollOn = useSwitch('pollLive');
   const [prompt, setPrompt] = useState(''); const [opts, setOpts] = useState(['', '']); const [correct, setCorrect] = useState(0);
   const [emoji, setEmoji] = useState('😍'); const [hours, setHours] = useState(24); const [url, setUrl] = useState('https://'); const [label, setLabel] = useState('');
-  const flip = useSwitch('flipCountdown'), hype = useSwitch('hypeSlider'); const [tint, setTint] = useState('Coral'); const [resp, setResp] = useState<Record<string, any[]>>({}); const [err, setErr] = useState('');
+  const flip = useSwitch('flipCountdown'); const [tint, setTint] = useState('Coral'); const [resp, setResp] = useState<Record<string, any[]>>({}); const [err, setErr] = useState('');
   const musicOn = useConfig(c => (c.cfg.features as any).musicSticker === true); const [soundId, setSoundId] = useState<string | null>(null); const [sounds, setSounds] = useState<{ id: string; title: string }[]>([]);   // R72, OFF
   const findSounds = (q: string) => call<{ items: any[] }>('GET', `/sounds?q=${encodeURIComponent(q)}`).then(r => setSounds(r.items.filter(x => x.source === 'original' && x.status === 'active'))).catch(() => setSounds([]));
   const load = () => { setErr(''); return call<Sticker[]>('GET', `/sparks/${id}/stickers`).then(setItems).catch(e => setErr(e.message)); };
@@ -176,7 +176,7 @@ function BlinkStickersEditScreen({ route }: any) {
             ))}
             {opts.length < 4 ? <Btn small kind="ghost" title={$t("app.components.BlinkStickers.add_option", "Add option")} onPress={() => setOpts(x => [...x, ''])} /> : null}
           </>) : null}
-          {kind === 'slider' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{['😍', '🔥', '😂', '😮', '💜', ...(hype ? ['⭐', '❤️'] : [])].map(e => <Chip key={e} label={e} active={emoji === e} onPress={() => setEmoji(e)} />)}</View> : null}
+          {kind === 'slider' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{['😍', '🔥', '😂', '😮', '💜'].map(e => <Chip key={e} label={e} active={emoji === e} onPress={() => setEmoji(e)} />)}</View> : null}
           {kind === 'countdown' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{[1, 6, 24, 72].map(h => <Chip key={h} label={`${h}h`} active={hours === h} onPress={() => setHours(h)} />)}</View> : null}
           {kind === 'countdown' && flip ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{([['Coral', $t('app.components.BlinkStickers.coral', 'Coral')], ['Lagoon', $t('app.components.BlinkStickers.lagoon', 'Lagoon')], ['Violet', $t('app.components.BlinkStickers.violet', 'Violet')]] as const).map(([k, l]) => <Chip key={k} label={l} active={tint === k} onPress={() => setTint(k)} />)}</View> : null}
           {kind === 'link' ? (<><Field label={$t("app.components.BlinkStickers.link_https_only", "Link (https only)")} value={url} onChangeText={setUrl} autoCapitalize="none" maxLength={300} /><Field label={$t("app.components.BlinkStickers.button_text", "Button text")} value={label} onChangeText={setLabel} maxLength={40} /></>) : null}
