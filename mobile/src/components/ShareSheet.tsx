@@ -34,7 +34,7 @@ export function ShareSheetHost({ go }: { go: (route: string, params: object) => 
   const text = wordsOf(a.what); const end = (sent: boolean) => { setA(null); a.done(sent); };
   const copy = () => Clipboard.setStringAsync(text).then(() => true, () => false);
   const open = async (x: ShareApp) => {
-    const put = copies(x) && await copy();
+    const put = copies(x, text) && await copy();
     try { await Linking.openURL(x.open(text)); if (put) flash($t(K + 'copied_paste', 'Copied. Paste it in {app}').replace('{app}', x.name)); end(true); }
     catch { flash($t(K + 'no_app', '{app} could not open').replace('{app}', x.name)); }
   };
@@ -45,7 +45,7 @@ export function ShareSheetHost({ go }: { go: (route: string, params: object) => 
       <ScrollView>
         {online() && hushShown() ? <Row icon="send" title={$t(K + 'hush', 'A chat in Hush')} on={() => { end(true); go('ShareToChat', { type: 'words', id: 'words', title: text }); }} /> : null}
         <Row icon="copy" title={$t(K + 'copy', 'Copy')} on={() => { void copy().then(ok => { flash(ok ? $t(K + 'copied', 'Copied') : $t(K + 'not_copied', 'Could not copy')); end(ok); }); }} />
-        {appsOn(f).map(x => <Row key={x.id} icon={x.copy ? 'globe' : 'chat'} title={x.name} sub={copies(x) ? $t(K + 'copy_first', 'Copied first, then you paste it there') : undefined} on={() => { void open(x); }} />)}
+        {appsOn(f).map(x => <Row key={x.id} icon={copies(x, text) ? 'globe' : 'chat'} title={x.name} sub={copies(x, text) ? $t(K + 'copy_first', 'Copied first, then you paste it there') : undefined} on={() => { void open(x); }} />)}
         {f.shareOther === true ? <Row icon="more" title={$t(K + 'other', 'More apps')} on={() => { const w = a; setA(null); setTimeout(() => { phones(w.what as any, w.opts).then((r: any) => w.done(r?.action !== Share.dismissedAction), () => w.done(false)); }, 350); }} /> : null}
       </ScrollView>
       <Btn kind="ghost" title={$t(K + 'close', 'Close')} onPress={() => end(false)} />

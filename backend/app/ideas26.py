@@ -28,7 +28,7 @@ IDEAS = [
 # Post once everywhere: one switch for each outside app, so the admin can stop one without the others.
 PLATFORMS = [("crossTelegram", "Channel app"), ("crossInstagram", "Photo app"), ("crossFacebook", "Social page"), ("crossThreads", "Short posts app"), ("crossYoutube", "Video site")]
 # Sharing a link or words out of LoopVib (owner 26 Dec): with shareApps on, people see only the apps the admin switched on, not every app of the phone.
-SHARE = [("shareWhatsapp", "Chat app"), ("shareInstagram", "Photo app"), ("shareYoutube", "Video site"),
+SHARE = [("shareWhatsapp", "Chat app"), ("shareInstagram", "Photo app"), ("shareFacebook", "Social page"), ("shareYoutube", "Video site"), ("shareTelegram", "Channel app"), ("shareX", "Short posts app"),
          ("shareSms", "SMS"), ("shareMail", "e-mail"), ("shareOther", "all other apps of the phone")]
 NEW_KEYS = [i[1] for i in IDEAS] + [k for k, _ in PLATFORMS] + ["shareApps"] + [k for k, _ in SHARE]
 META_ROWS = {**{i[1]: (i[2], "vibeloop4", i[3], i[4]) for i in IDEAS}, **{k: ("glow", "vibeloop4", "high", ["crossPost"]) for k, _ in PLATFORMS}, "shareApps": ("both", "vibeloop2", "normal", []), **{k: ("both", "vibeloop2", "normal", ["shareApps"]) for k, _ in SHARE}}
