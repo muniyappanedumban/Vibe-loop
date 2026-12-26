@@ -1,6 +1,7 @@
 // Message plans and the week of a business (features.bizMessagePlan, bizWeek; both OFF), and the customer's own list of businesses that may write (always reachable).
 // Nothing goes out from a phone: a second person says yes, then the server sends to people who agreed, at their own quiet times not at all.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { linkInk } from '../lib/linkInk';
 import { Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../theme/tokens';
@@ -98,7 +99,7 @@ export function BusinessWeek({ navigation }: any) {
   return <Page title={title} sub={$t(K + 'week_sub', 'Posts, ads, messages and banners')} toast={x.toast}>
     {!d ? <LoadState loading={!x.err} err={x.err ?? undefined} onRetry={x.load} /> : <>
       <View style={[wrap, gap, { alignItems: 'center' }]}><Btn small kind="ghost" title={$t(K + 'before', 'Week before')} onPress={() => setFrom(d.from - 1)} /><Btn small kind="ghost" title={$t(K + 'after', 'Next week')} onPress={() => setFrom(d.until)} /></View>
-      {days.map(g => <Card key={g.at} style={gap}><Text style={T.h3} accessibilityRole="header">{day(g.at)}</Text>{g.festivals.map(f => <Text key={f.name} style={[T.small, { color: C.violet }]}>{f.name}</Text>)}
+      {days.map(g => <Card key={g.at} style={gap}><Text style={T.h3} accessibilityRole="header">{day(g.at)}</Text>{g.festivals.map(f => <Text key={f.name} style={[T.small, { color: linkInk() }]}>{f.name}</Text>)}
         {g.items.length ? g.items.map(i => <Row key={i.kind + i.id} title={i.title || KIND(i.kind)} sub={[KIND(i.kind), stateWord(i.state), waitsWord(i.waits, { you: $t(K + 'n_you', 'you decide'), second: $t(K + 'n_second', 'a second person says yes'), staff: $t(K + 'n_staff', 'LoopVib says yes') })].filter(Boolean).join(' · ')} onPress={() => navigation.navigate(i.route, i.params)} />)
           : <Text style={T.small}>{$t(K + 'free', 'Nothing planned')}</Text>}</Card>)}</>}
   </Page>;

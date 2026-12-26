@@ -1,4 +1,5 @@
 import { PostExtras } from '../components/PostExtras';
+import { linkInk } from '../lib/linkInk';
 import { PostIdeas } from '../ideas/Hooks';
 import { PlaceCardPick } from '../components/ProfilePostMore';
 import { VideoOwnerTools } from '../components/VideoMore'; import { ReelList } from '../components/FoundParts';
@@ -399,7 +400,7 @@ function DropMonth({ items, anchor, setAnchor, pick, setPick }: { items: Post[];
       return <Pressable key={d.key} disabled={!d.count} onPress={() => setPick(on ? null : d.key)} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: on, disabled: !d.count }}
         style={{ flex: 1, alignItems: 'center', paddingVertical: S.xs, borderRadius: R.sm, backgroundColor: on ? C.violet + '26' : undefined, opacity: d.inMonth ? 1 : 0.35 }}>
         <Text style={[T.small, { color: C.ink, fontWeight: d.count ? '700' : '400' }]}>{d.day}</Text>
-        {d.count ? <Text style={[T.small, { color: C.violet }]}>{d.count}</Text> : <Text style={T.small}> </Text>}
+        {d.count ? <Text style={[T.small, { color: linkInk() }]}>{d.count}</Text> : <Text style={T.small}> </Text>}
       </Pressable>; })}</View>)}
     {pick ? <Btn small kind="ghost" title={$t("app.screens.PostMedia.cal_all", "Show all")} onPress={() => setPick(null)} style={{ marginTop: S.xs }} /> : null}
   </Card>;

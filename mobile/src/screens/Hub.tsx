@@ -1,4 +1,5 @@
 import { hueGround } from '../lib/contrast';
+import { linkInk } from '../lib/linkInk';
 import { vfs, vsp } from '../theme/tokens';
 import { TellUsRows } from '../components/FeedbackPrompt';
 import { plainState, plainKind } from '../lib/plainState';
@@ -91,7 +92,7 @@ export function Prose({ body }: { body: string }) {
     const parts = raw.split(/(\*\*[^*]+\*\*|\[[^\]]+\]\(https?:\/\/[^)]+\))/g).filter(Boolean);
     return (<Text key={i} style={{ fontSize: vfs(15), lineHeight: 22, color: C.ink, marginLeft: bullet ? 12 : 0, marginBottom: line.trim() ? 4 : 8 }}>{bullet ? '•  ' : ''}{parts.map((p, j) => {
       const b = /^\*\*(.+)\*\*$/.exec(p); if (b) return <Text key={j} style={{ fontWeight: '700' }}>{b[1]}</Text>;
-      const l = /^\[([^\]]+)\]\((https?:\/\/[^)]+)\)$/.exec(p); if (l) return <Text key={j} style={{ color: C.violet, fontWeight: '700' }} onPress={() => Linking.openURL(l[2])}>{l[1]}</Text>;
+      const l = /^\[([^\]]+)\]\((https?:\/\/[^)]+)\)$/.exec(p); if (l) return <Text key={j} style={{ color: linkInk(), fontWeight: '700' }} onPress={() => Linking.openURL(l[2])}>{l[1]}</Text>;
       return <Text key={j}>{p}</Text>; })}</Text>);
   })}</View>);
 }
@@ -300,8 +301,8 @@ function CreatorProfileShown({ navigation, route }: any) {
         <Row icon="flag" tint={C.danger} title={$t("app.screens.Hub.report", "Report")} sub={$t("app.screens.Hub.harassment_impersonation_spam", "Harassment, impersonation, spam")} onPress={() => { setMore(false); navigation.navigate('SpeakUp', { target: { type: 'user', id } }); }} />
       </Card> : null}
       {shown.bio ? <Text style={{ lineHeight: 20, marginTop: S.md, ...(sky ? { color: sky.c.ink } : null) }}>{shown.bio}</Text> : null}
-      {creatorOn && ident!.category ? <Text style={[T.small, { marginTop: 6, color: C.violet, fontWeight: '700' }]}>{$t("app.screens.Hub.creator_category", "Creator · {c}").replace('{c}', ident!.category)}</Text> : null}
-      {shownLinks.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 6 }}>{shownLinks.filter(l => /^https?:\/\//i.test(l)).map(l => <Text key={l} style={{ color: C.violet, fontWeight: '700' }} {...linkKey(() => { Linking.openURL(l).catch(() => {}); })} onPress={() => Linking.openURL(l).catch(() => {})} accessibilityRole="link" numberOfLines={1}>{l.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')}</Text>)}</View> : null}
+      {creatorOn && ident!.category ? <Text style={[T.small, { marginTop: 6, color: linkInk(), fontWeight: '700' }]}>{$t("app.screens.Hub.creator_category", "Creator · {c}").replace('{c}', ident!.category)}</Text> : null}
+      {shownLinks.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 6 }}>{shownLinks.filter(l => /^https?:\/\//i.test(l)).map(l => <Text key={l} style={{ color: linkInk(), fontWeight: '700' }} {...linkKey(() => { Linking.openURL(l).catch(() => {}); })} onPress={() => Linking.openURL(l).catch(() => {})} accessibilityRole="link" numberOfLines={1}>{l.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')}</Text>)}</View> : null}
       {v.count ? <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Hub.vouched", "Vouched")} {Number(v.avg).toFixed(1)}<SkyGlyph name="star" off="★" size={12} /> by {v.count}</Text> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 }}>
         <Pop motionKey="glow.follow_button" trigger={fl} style={{ flex: 1 }}>{sky ? <SkylineButton sky={sky} title={following ? `✓ ${fl}` : fl} outline={following} onPress={() => so.follow(id)} /> : <Btn small icon={following ? 'check' : undefined} title={fl} kind={following ? 'ghost' : 'prism'} onPress={() => so.follow(id)} />}</Pop>
@@ -384,7 +385,7 @@ export function ProductView({ navigation, route }: any) {
       <Text style={{ marginTop: 6, lineHeight: 21, color: C.ink }}>{p.desc}</Text>
       {p.owned ? <Drop motionKey="glow.file_download" style={{ marginTop: 12 }}><Btn title={$t("app.screens.Hub.open_your_file", "Open your file")} icon="download" onPress={() => openPurchase(p.id, show)} /></Drop>
         : <>{p.price.amount > 0 && sellOn ? <><RefundRule creatorId={p.creatorId} /><FeeLine kind="product" amount={p.price.amount} creatorId={p.creatorId} /></> : null}{sellOn || p.price.amount === 0 ? <Pop motionKey="glow.add_to_cart" trigger={buyTap} style={{ marginTop: 12 }}><Btn title={(colour?.price ?? p.price.amount) === 0 ? 'Get it' : payTitle(colour?.price != null ? rupees(colour.price) : p.price.display)} onPress={() => { setBuyTap(n => n + 1); checkout('/store/orders', colour ? { productId: p.id, variantId: colour.id } : { productId: p.id }, show); }} /></Pop> : null}</>}
-      {sellOn && p.kind === 'physical' && typeof p.stock === 'number' && p.stock > 0 && p.stock <= 5 ? <Mo motionKey="glow.r72_kiosk_shop_paid_files_stock_low_pulse" style={{ marginTop: 6, alignSelf: 'flex-start' }}><Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{$t("app.screens.Hub.only_n_left", "Only {n} left").replace('{n}', String(p.stock))}</Text></Mo> : null}
+      {sellOn && p.kind === 'physical' && typeof p.stock === 'number' && p.stock > 0 && p.stock <= 5 ? <Mo motionKey="glow.r72_kiosk_shop_paid_files_stock_low_pulse" style={{ marginTop: 6, alignSelf: 'flex-start' }}><Text style={[T.small, { color: linkInk(), fontWeight: '700' }]}>{$t("app.screens.Hub.only_n_left", "Only {n} left").replace('{n}', String(p.stock))}</Text></Mo> : null}
       {p.locked && sellOn ? <Text style={[T.small, { marginTop: 6 }]}>The file unlocks after your payment is confirmed.</Text> : null}
       {p.owned ? <Stamp motionKey="glow.buy_unlock" style={{ marginTop: 6, alignSelf: 'flex-start' }}><Text style={T.small} accessibilityLabel={$t("app.screens.Hub.unlocked", "Unlocked")}>Unlocked — it's yours</Text></Stamp> : null}
       {f.productReviews !== false ? <Section title={`Real Talk · ${r.count}${r.avg ? ` · ${Number(r.avg).toFixed(1)}${skyP ? ' stars' : '★'}` : ''}`}>

@@ -1,5 +1,6 @@
 // Interactive Blink stickers: shown on a Blink in the viewer (answer once), and an editor for your own live Blinks.
 import { Ev } from '../lib/motionEvent';
+import { linkInk } from '../lib/linkInk';
 import { t as $t, useConfig, useSwitch } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
 import React, { useEffect, useState } from 'react';
@@ -118,7 +119,7 @@ function StickerCard({ s, on, mine, onAnswer, onCounts }: { s: Sticker; /** the 
   }
   return (
     <Pressable style={[st.card, { alignItems: 'center' }]} onPress={() => { if (can) onAnswer({}); Linking.openURL(s.config.url).catch(() => {}); }} accessibilityRole="link">
-      <Text style={{ fontWeight: '700', color: C.violet }}>{s.config.label}</Text>
+      <Text style={{ fontWeight: '700', color: linkInk() }}>{s.config.label}</Text>
     </Pressable>
   );
 }

@@ -1,4 +1,5 @@
 import { vfs } from '../theme/tokens';
+import { linkInk } from '../lib/linkInk';
 import { guardWords } from '../engines/guard';
 import { KeywordHelp } from '../components/KeywordHelp';   // vl10 keyword help (keywordSuggest, OFF)
 import { ActingAsChip } from '../components/ActingAsChip';
@@ -692,7 +693,7 @@ export function NewPost({ navigation, route }: any) {
             </>) : null}
           </>) : (<>
             <Text style={[T.tiny, { marginBottom: S.sm }]}>{$t("app.screens.Studio.blink_timer", "BLINK TIMER")}</Text>
-            {chainOf ? <Text style={[T.small, { color: C.violet }]}>{$t("app.screens.Studio.adding_your_frame_to_a_blink_chain_it_la", "Adding your frame to a Blink Chain — it lasts as long as the chain.")}</Text>
+            {chainOf ? <Text style={[T.small, { color: linkInk() }]}>{$t("app.screens.Studio.adding_your_frame_to_a_blink_chain_it_la", "Adding your frame to a Blink Chain — it lasts as long as the chain.")}</Text>
               : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs }}>{hourOpts.map(h => <Chip key={h} icon="clock" label={`${h}h`} active={hoursOk === h} onPress={() => setHours(h)} />)}</View>}
             {limOn && limCan ? <LimitPick value={lim} onChange={setLim} /> : null}
             {chainsOn && !chainOf && isOnline ? <Row icon="link" title={$t("app.screens.Studio.open_as_a_blink_chain", "Open as a Blink Chain")} sub={$t("app.screens.Studio.friends_can_add_their_own_frame_it_plays", "Friends can add their own frame — it plays as one group Blink")} right={<Toggle value={chainOpen} onChange={setChainOpen} label={$t("app.screens.Studio.open_as_a_blink_chain", "Open as a Blink Chain")} />} /> : null}

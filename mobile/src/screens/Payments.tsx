@@ -1,4 +1,5 @@
 import { vfs, vsp } from '../theme/tokens';
+import { linkInk } from '../lib/linkInk';
 import { sectionOn } from '../lib/sectionSwitches';
 import { usePayShown } from '../lib/payShown';
 import { PAY_KINDS } from '../lib/payKinds';
@@ -49,7 +50,7 @@ function PaymentsBody({ navigation }: any) {
     sub={`${payShort(p, $t)}${o.testMode ? ` · ${$t('app.screens.Payments.test', 'test')}` : ''} · ${when(o.at)}`} onPress={() => navigation.navigate('PaymentResult', { orderId: o.id })} />; };
   return (
     <Screen>
-      <MoneyHead sub={$t("app.screens.Payments.everything_you_paid_for_on_vibeloop", "Everything you paid for on LoopVib")} right={rows?.length ? <Pop motionKey="glow.cart_badge" trigger={rows.length}><Text style={{ fontWeight: '800', color: C.violet }} accessibilityLabel={`${many} payments`}>{many}</Text></Pop> : undefined} />
+      <MoneyHead sub={$t("app.screens.Payments.everything_you_paid_for_on_vibeloop", "Everything you paid for on LoopVib")} right={rows?.length ? <Pop motionKey="glow.cart_badge" trigger={rows.length}><Text style={{ fontWeight: '800', color: linkInk() }} accessibilityLabel={`${many} payments`}>{many}</Text></Pop> : undefined} />
       <AccountAccess />
       {err ? <Card><Text style={[T.body, { color: C.danger }]} accessibilityRole="alert">{err}</Text><Btn small kind="ghost" title={$t("app.screens.Payments.try_again", "Try again")} onPress={load} style={{ marginTop: 8 }} /></Card>
         : !rows ? <ListSkeleton rows={3} label={$t("app.screens.Payments.loading_payments", "Loading payments")} />

@@ -4,6 +4,7 @@
 // store opens (Google Play on Android, App Store on iPhone) or the web link. Nothing renders when the server says off.
 // The update note itself is vibeloop2's UpdateNote (SystemStates.tsx, #330), which reads /apps/update.
 import { vsp } from '../theme/tokens';
+import { linkInk } from '../lib/linkInk';
 import { useBtnSize } from '../lib/topFit';
 import { t as $t } from '../lib/config';
 import { MoModal } from '../lib/motion';
@@ -47,7 +48,7 @@ function Logo({ it, size }: { it: Item; size: number }) {
   const u = abs(it.iconUrl);
   return u ? <Image source={{ uri: u }} style={{ width: size, height: size, borderRadius: size * 0.24, backgroundColor: C.night }} accessibilityIgnoresInvertColors /> :
     <View style={{ width: size, height: size, borderRadius: size * 0.24, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ fontWeight: '800', color: C.violet, fontSize: size * 0.4 }}>{it.name[0]}</Text></View>;
+      <Text style={{ fontWeight: '800', color: linkInk(), fontSize: size * 0.4 }}>{it.name[0]}</Text></View>;
 }
 
 function Apps({ d, inSheet, close }: { d: Family; inSheet?: boolean; close?: () => void }) {
@@ -74,7 +75,7 @@ function Apps({ d, inSheet, close }: { d: Family; inSheet?: boolean; close?: () 
             {Tile(it, i, 44)}
             <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{it.name}</Text>{d.showTagline !== false && it.tagline ? <Text style={T.small} numberOfLines={2}>{it.tagline}</Text> : null}</View>
           </View>
-          <Text style={{ marginTop: 8, color: C.violet, fontWeight: '700' }}>{label(it)}</Text>
+          <Text style={{ marginTop: 8, color: linkInk(), fontWeight: '700' }}>{label(it)}</Text>
         </Pressable>))}
     </Wrap>);
 }
@@ -84,7 +85,7 @@ function OneTapLink() {
   const nav = useNavigation<any>(); const on = useConfig(s => s.cfg.features.oneTapOrders === true && s.cfg.features['glow.oneTapOrders'] === true);   // master + Glow side, as the server
   if (!on) return null;
   return <Pressable onPress={() => nav.navigate('OneTap')} accessibilityRole="button" accessibilityLabel={$t("app.components.OurApps.my_orders_and_rides", "My orders and rides")} style={{ minHeight: 44, justifyContent: 'center' }}>
-    <Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.components.OurApps.my_orders_and_rides", "My orders and rides")}</Text></Pressable>;
+    <Text style={{ color: linkInk(), fontWeight: '700' }}>{$t("app.components.OurApps.my_orders_and_rides", "My orders and rides")}</Text></Pressable>;
 }
 
 /** R143: price compare, only when its own switch and the OneTap master are on. */
@@ -92,7 +93,7 @@ function CompareLink() {
   const nav = useNavigation<any>(); const on = useConfig(s => (s.cfg.features as any).oneTap === true && (s.cfg.features as any).priceCompare === true);
   if (!on) return null;
   return <Pressable onPress={() => nav.navigate('Compare')} accessibilityRole="button" accessibilityLabel={$t("app.components.OurApps.compare_prices", "Compare prices")} style={{ minHeight: 44, justifyContent: 'center' }}>
-    <Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.components.OurApps.compare_prices", "Compare prices")}</Text></Pressable>;
+    <Text style={{ color: linkInk(), fontWeight: '700' }}>{$t("app.components.OurApps.compare_prices", "Compare prices")}</Text></Pressable>;
 }
 
 /** Section in the Home feed (placement home | both). */

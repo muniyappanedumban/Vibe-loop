@@ -3,6 +3,7 @@
 // Coming back from the payment page proves nothing, so the page asks the server again. Help, my data, deleting the account and leaving work
 // before paying too; the server keeps the list of what stays free.
 import { FirstLine } from '../components/Glyph';
+import { linkInk } from '../lib/linkInk';
 import { vfs, vsp } from '../theme/tokens';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, AppState, Linking, Pressable, Text, View } from 'react-native';
@@ -162,7 +163,7 @@ export function JoinFee({ navigation }: any) {
         return <View key={key(t)} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
           <Pressable disabled={t.accepted} onPress={() => setTicked(x => ({ ...x, [key(t)]: !x[key(t)] }))} accessibilityRole="checkbox" accessibilityState={{ checked: on, disabled: t.accepted }} aria-checked={on} accessibilityLabel={`${$t(K + 'agree', 'I have read and agree to')}: ${t.title}`} style={{ width: 44, minHeight: 48, justifyContent: 'center' }}>
             <View style={{ width: 24, height: 24, borderRadius: 7, borderWidth: 2, borderColor: on ? C.violet : C.inkSoft, backgroundColor: on ? C.violet : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{on ? <Icon name="check" size={16} color={C.surface} /> : null}</View></Pressable>
-          <Pressable onPress={() => { void openText(t); }} accessibilityRole="link" style={{ flex: 1, minHeight: 48, justifyContent: 'center' }}><Text style={T.body}>{$t(K + 'agree', 'I have read and agree to')} <Text style={{ color: C.violet, fontWeight: '700' }}>{t.title}</Text></Text></Pressable></View>; })}</View> : null}
+          <Pressable onPress={() => { void openText(t); }} accessibilityRole="link" style={{ flex: 1, minHeight: 48, justifyContent: 'center' }}><Text style={T.body}>{$t(K + 'agree', 'I have read and agree to')} <Text style={{ color: linkInk(), fontWeight: '700' }}>{t.title}</Text></Text></Pressable></View>; })}</View> : null}
       <View style={{ marginTop: S.md }}><PayMethods /></View>
       <Btn title={`${$t(K + 'pay', 'Pay')} ${inr(amount)}`} disabled={busy || !textsDone(j.texts, ticked)} onPress={pay} style={{ marginTop: S.md }} />
       {!textsDone(j.texts, ticked) ? <Text style={[T.small, { marginTop: 6 }]}>{$t(K + 'tick_first', 'Tick the texts above first.')}</Text> : null}

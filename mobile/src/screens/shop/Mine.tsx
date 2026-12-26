@@ -1,4 +1,5 @@
 import { ShopMeMore } from '../../shop/MoreParts';
+import { linkInk } from '../../lib/linkInk';
 // The shop: my shops, my wishes, offers, points, and what a person wants to see (features.shop, OFF; every part has its own switch).
 import { vsp } from '../../theme/tokens';
 import React, { useState } from 'react';
@@ -55,7 +56,7 @@ export function ShopPoints() {
   if (!on) return <Off title={$t('app.shop.points', 'My points')} />;
   return <ShopPage onRefresh={load}><Header title={d ? $t('app.shop.points_n', '{n} points').replace('{n}', num(d.points)) : $t('app.shop.points', 'My points')} sub={d?.endsAt ? $t('app.shop.points_end', 'They end on {d}').replace('{d}', date(d.endsAt)) : undefined} />{state}
     {d ? <>{d.worth !== null ? <Text style={{ color: C.ink, marginBottom: S.md }}>{$t('app.shop.points_now', 'Worth {p} now. Use them in your cart.').replace('{p}', inr(d.worth))}</Text> : null}
-      {!d.lines.length ? <LoadState empty={$t('app.shop.no_points', 'No points yet. They come with your orders.')} {...nextStep({ route: 'ShopHome', title: $t('app.next.shop', 'Look in the shop') })} /> : <Card style={{ paddingVertical: vsp(4) }}>{d.lines.map(l => <Row key={l.id} title={l.name} sub={date(l.at)} right={<Text style={{ color: C.violet, fontWeight: '700' }}>{l.points > 0 ? `+${num(l.points)}` : num(l.points)}</Text>} />)}</Card>}<UsePoints have={d.points} /></> : null}</ShopPage>;
+      {!d.lines.length ? <LoadState empty={$t('app.shop.no_points', 'No points yet. They come with your orders.')} {...nextStep({ route: 'ShopHome', title: $t('app.next.shop', 'Look in the shop') })} /> : <Card style={{ paddingVertical: vsp(4) }}>{d.lines.map(l => <Row key={l.id} title={l.name} sub={date(l.at)} right={<Text style={{ color: linkInk(), fontWeight: '700' }}>{l.points > 0 ? `+${num(l.points)}` : num(l.points)}</Text>} />)}</Card>}<UsePoints have={d.points} /></> : null}</ShopPage>;
 }
 
 /** Loyalty (shopLoyalty, OFF): spend points at a store that takes them; the store's one-use code is only for me. Hidden while the server says no. */

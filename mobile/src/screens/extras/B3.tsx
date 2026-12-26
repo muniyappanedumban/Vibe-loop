@@ -1,4 +1,5 @@
 import { PageLink } from '../../ideas/Hooks';
+import { linkInk } from '../../lib/linkInk';
 import { plainState } from '../../lib/plainState';
 import { vsp } from '../../theme/tokens';
 import { ListLoading, EmptyNote } from '../../components/ListStates';
@@ -245,7 +246,7 @@ export function WishShelf() {
   const add = () => run(() => call('POST', '/addons/b3/wishes', { title: title.trim(), link: link.trim() || null, note: note.trim() }), 'Added to your shelf', () => { setTitle(''); setLink(''); setNote(''); reload(); });
   const Item = ({ w, children }: { w: W; children?: React.ReactNode }) => <Card style={{ marginBottom: S.sm }}>
     <Text style={T.h3}>{w.title}</Text>{w.note ? <Text style={T.small}>{w.note}</Text> : null}
-    {w.link ? <Pressable hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }} accessibilityRole="link" onPress={() => Linking.openURL(w.link!)}><Text style={[T.small, { color: C.violet, marginTop: 4 }]} numberOfLines={1}>{w.link}</Text></Pressable> : null}{children}
+    {w.link ? <Pressable hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }} accessibilityRole="link" onPress={() => Linking.openURL(w.link!)}><Text style={[T.small, { color: linkInk(), marginTop: 4 }]} numberOfLines={1}>{w.link}</Text></Pressable> : null}{children}
   </Card>;
   if (of) return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B3.wish_shelf", "Wish Shelf")} sub={f ? `${name(f.owner)}’s shelf · claims stay secret` : 'Loading…'} />

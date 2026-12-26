@@ -1,5 +1,6 @@
 // The form inside a lead-form ad (features.adLeadForm, OFF). Nothing is filled in for the person and nothing is sent before they tick the box.
 import { vsp } from '../theme/tokens';
+import { linkInk } from '../lib/linkInk';
 import React, { useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 import { C, T } from '../theme/tokens';
@@ -38,7 +39,7 @@ export function AdLeadForm({ form, sponsor, shown, onClose }: { form: AdForm; sp
       <View style={{ flex: 1 }}><Text style={T.small}>{agree}</Text><Text style={[T.small, { fontWeight: '700', color: C.ink }]} numberOfLines={2}>{sponsor}</Text></View>
       <Toggle value={ok} onChange={setOk} label={agree} />
     </View>
-    <Text {...linkKey(privacy)} style={[T.small, { color: C.violet, paddingVertical: vsp(12) }]} onPress={privacy}>{$t("app.components.AdLeadForm.privacy", "How this business uses your details")}</Text>
+    <Text {...linkKey(privacy)} style={[T.small, { color: linkInk(), paddingVertical: vsp(12) }]} onPress={privacy}>{$t("app.components.AdLeadForm.privacy", "How this business uses your details")}</Text>
     <Text style={[T.small, { marginBottom: 10 }]}>{$t("app.components.AdLeadForm.kept", "Days until your details are deleted here:")} {form.keptDays}</Text>
     {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, marginBottom: 8 }]}>{err}</Text> : null}
     <View style={{ flexDirection: 'row', gap: 8 }}>

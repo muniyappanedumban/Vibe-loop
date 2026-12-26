@@ -1,6 +1,7 @@
 // Our own apps (features.ownApps, OFF; each app has its own on/off in admin's App Family): every app is its own page, opened with its id. Without an id: all of them, to choose.
 // The app opens, or its page in the right store. Orders and rides stand in the list that is there already (OneTap) and in My orders.
 import { vsp } from '../theme/tokens';
+import { linkInk } from '../lib/linkInk';
 import React, { useState } from 'react';
 import QRCode from 'react-native-qrcode-svg';
 import * as Clipboard from 'expo-clipboard';
@@ -32,7 +33,7 @@ export const ownApi = {
 
 function Logo({ a, size = 52 }: { a: OwnApp; size?: number }) {
   const soft = useSoft(); const u = a.iconUrl ? mediaUri(a.iconUrl) ?? a.iconUrl : null;
-  return <View style={{ width: size, height: size, borderRadius: size * 0.27, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: u ? C.night : soft }}>{u ? <Image source={{ uri: u }} style={{ width: size, height: size }} accessibilityIgnoresInvertColors /> : <Text style={{ color: C.violet, fontWeight: '800', fontSize: size * 0.42 }}>{a.name[0]}</Text>}</View>;
+  return <View style={{ width: size, height: size, borderRadius: size * 0.27, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: u ? C.night : soft }}>{u ? <Image source={{ uri: u }} style={{ width: size, height: size }} accessibilityIgnoresInvertColors /> : <Text style={{ color: linkInk(), fontWeight: '800', fontSize: size * 0.42 }}>{a.name[0]}</Text>}</View>;
 }
 /** A computer can't install a phone app: one code for each phone. */
 function Codes({ a }: { a: OwnApp }) {

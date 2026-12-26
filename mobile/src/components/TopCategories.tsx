@@ -1,6 +1,7 @@
 // Top categories in the search (lib/topCategories.ts). Two places on the same page: before anything is typed (Popular, Trending, New, Top rated, For you, Our picks) and
 // above the results, where the ones that fit come first and their neighbours after them. Tapping opens the part the category belongs to.
 import React, { useEffect, useState } from 'react';
+import { linkInk } from '../lib/linkInk';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { call, online } from '../lib/api';
 import { t as $t } from '../lib/config';
@@ -16,7 +17,7 @@ const WHY: Record<string, string> = { first: 'Our pick', trending: 'Trending', t
 function Tile({ c, open }: { c: Cat; open: (c: Cat) => void }) {
   const sub = under(c, $t(K + 'fit', '{n} fit'), $t(K + 'n', '{n} here')); const why = c.why ? $t(K + 'why_' + c.why, WHY[c.why]) : '';
   return <Pressable accessibilityRole="button" accessibilityLabel={[c.name, sub, why].filter(Boolean).join(', ')} onPress={() => open(c)} style={{ minHeight: 56, minWidth: 124, maxWidth: 220, borderRadius: 14, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, paddingHorizontal: S.md, paddingVertical: 9, justifyContent: 'center' }}>
-    <Text style={[T.h3, { fontSize: 14.5 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{c.name}</Text><Text style={T.small} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{sub}</Text>{why ? <Text style={[T.small, { color: C.violet, fontWeight: '700' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{why}</Text> : null}</Pressable>;
+    <Text style={[T.h3, { fontSize: 14.5 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{c.name}</Text><Text style={T.small} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{sub}</Text>{why ? <Text style={[T.small, { color: linkInk(), fontWeight: '700' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{why}</Text> : null}</Pressable>;
 }
 const Strip = ({ l, open }: { l: Cat[]; open: (c: Cat) => void }) => <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, paddingRight: S.md }}>{l.map(c => <Tile key={c.id} c={c} open={open} />)}</ScrollView>;
 

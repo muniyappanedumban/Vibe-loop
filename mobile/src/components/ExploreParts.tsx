@@ -5,6 +5,7 @@
 // (exploreTranslate, also needs features.translation) and, on your own Drop, its reach after publish (exploreOwnStats).
 // exploreSuggestions: people to follow, from GET /onboarding/suggestions; "Not now" hides one on this phone, Shuffle reorders.
 import { vsp } from '../theme/tokens';
+import { linkInk } from '../lib/linkInk';
 import { t as $t, useSwitch } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
 import React, { useEffect, useState } from 'react';
@@ -46,7 +47,7 @@ export function TileExtras({ p }: { p: Post }) {
         <Text style={[T.small, { color: C.ink }]} numberOfLines={open ? undefined : 2}>{text}</Text>
         {long && !open ? <Mo motionKey="glow.r72_glow_feed_long_caption_fade_mask" style={s.fadeWrap}>
           <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,0)', C.bg]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.fade} />
-          <Pressable onPress={() => setOpen(true)} accessibilityRole="button" hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }} style={{ backgroundColor: C.bg, paddingLeft: vsp(2) }}><Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{$t("app.components.ExploreParts.more", "more")}</Text></Pressable>
+          <Pressable onPress={() => setOpen(true)} accessibilityRole="button" hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }} style={{ backgroundColor: C.bg, paddingLeft: vsp(2) }}><Text style={[T.small, { color: linkInk(), fontWeight: '700' }]}>{$t("app.components.ExploreParts.more", "more")}</Text></Pressable>
         </Mo> : null}
       </View> : null}
     </View>
@@ -87,7 +88,7 @@ export function ExplorePeek({ p, onClose, navigation }: { p: Post | null; onClos
             <Text style={T.tiny}>{$t("app.components.ExploreParts.save_to_stack", "SAVE TO A STACK")}</Text>
             {cols.length ? <View style={[s.row, { flexWrap: 'wrap', marginTop: 4 }]}>{cols.map(x => <Btn key={x.id} small kind="ghost" title={x.name} onPress={() => save(x.id, x.name)} />)}</View>
               : <Text style={T.small}>{$t("app.components.ExploreParts.no_stacks", "No stacks yet. Make one in Save Stack.")}</Text>}
-            {savedTo ? <Mo motionKey="glow.r72_glow_feed_saved_to_collection_fly" now trigger={saveN}><Text style={[T.small, { color: C.violet, fontWeight: '700', marginTop: 4 }]}>{$t("app.components.ExploreParts.saved_to", "Saved to {name}").replace('{name}', savedTo)}</Text></Mo> : null}
+            {savedTo ? <Mo motionKey="glow.r72_glow_feed_saved_to_collection_fly" now trigger={saveN}><Text style={[T.small, { color: linkInk(), fontWeight: '700', marginTop: 4 }]}>{$t("app.components.ExploreParts.saved_to", "Saved to {name}").replace('{name}', savedTo)}</Text></Mo> : null}
             {saveErr ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{saveErr}</Text> : null}
           </View> : null}
           {statsOn && p.mine && reach && reach.length ? <Mo motionKey="glow.r72_glow_feed_post_insights_spark" now style={s.alt}>
@@ -122,7 +123,7 @@ export function ExploreSuggestions({ navigation }: { navigation: any }) {
     <View style={{ marginBottom: S.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
         <Text style={[T.tiny, { flex: 1 }]}>{$t("app.components.ExploreParts.people_to_follow", "PEOPLE YOU MIGHT LIKE")}</Text>
-        <Pressable onPress={shuffle} accessibilityRole="button" hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }}><Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{$t("app.components.ExploreParts.shuffle", "Shuffle")}</Text></Pressable>
+        <Pressable onPress={shuffle} accessibilityRole="button" hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }}><Text style={[T.small, { color: linkInk(), fontWeight: '700' }]}>{$t("app.components.ExploreParts.shuffle", "Shuffle")}</Text></Pressable>
       </View>
       <Mo motionKey="glow.r72_glow_feed_follow_suggestions_shuffle" trigger={shuffles}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>

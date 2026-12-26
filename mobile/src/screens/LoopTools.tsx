@@ -1,5 +1,6 @@
 // Everything behind features.loopExtras (OFF) for one Loop: what its creator sees, and what a member sees. Server: routes_loop_extras.py.
 import React, { useState } from 'react';
+import { linkInk } from '../lib/linkInk';
 import { Image, Pressable, Share, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { C, S, T } from '../theme/tokens';
@@ -60,7 +61,7 @@ function Questions({ l, run, busy, owner }: P & { owner?: boolean }) {
       <Btn small title={$t("app.screens.LoopTools.ask", "Ask")} disabled={busy || text.trim().length < 3} onPress={() => send(`${at(l)}/questions`, { version: ver, text })} /></View> : null}
     {q.d?.items.map(x => <View key={x.id} style={{ marginTop: S.md }}><Text style={T.body}>{x.text}</Text>
       <Text style={T.small}>{[name(x.by), `version ${x.version}`].filter(Boolean).join(' · ')}</Text>
-      {x.answer ? <Text style={[T.body, { color: C.violet, marginTop: 4 }]}>{x.answer}</Text> : !owner ? <Text style={T.small}>{$t("app.screens.LoopTools.waiting", "Not answered yet")}</Text>
+      {x.answer ? <Text style={[T.body, { color: linkInk(), marginTop: 4 }]}>{x.answer}</Text> : !owner ? <Text style={T.small}>{$t("app.screens.LoopTools.waiting", "Not answered yet")}</Text>
         : open === x.id ? <View><Field label={$t("app.screens.LoopTools.answer", "Answer")} value={text} onChangeText={setText} maxLength={1000} multiline /><View style={row}><Btn small title={$t("app.screens.LoopTools.send", "Send")} disabled={busy || !text.trim()} onPress={() => send(`${at(l)}/questions/${x.id}/answer`, { text })} /><Btn small kind="ghost" title={$t("app.screens.LoopTools.cancel", "Cancel")} onPress={() => { setOpen(null); setText(''); }} /></View></View>
         : <View style={row}><Btn small kind="ghost" title={$t("app.screens.LoopTools.answer", "Answer")} onPress={() => { setOpen(x.id); setText(''); }} /></View>}</View>)}
     {!q.d ? <LoadState loading={!q.err} err={q.err} onRetry={q.load} /> : !q.d.items.length ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.LoopTools.no_questions", "No questions yet.")}</Text> : null}

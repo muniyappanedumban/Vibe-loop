@@ -1,4 +1,5 @@
 import { vfs, vsp } from '../theme/tokens';
+import { linkInk } from '../lib/linkInk';
 import { Ev } from '../lib/motionEvent';
 // Full reaction library picker: 1000 VibeMoji (Glow) or 1000 BubbleMoji (Hush), searchable, lazily rendered small.
 import { t as $t, useConfig } from '../lib/config';
@@ -41,7 +42,7 @@ export function ReactionSheet({ kind, open, onClose, onPick, onPickToken }: { ki
         {moodOn && moodTab ? <MoodPicker tab={moodTab} onPick={x => { onPickToken!(x); onClose(); }} /> : <>
         <Text style={s.title}>{kind === 'vibe' ? 'VibeMoji' : 'BubbleMoji'} · {list.length}</Text>
         <TextInput value={q} onChangeText={setQ} placeholder={$t("app.components.ReactionSheet.search_1000_reactions", "Search 1000 reactions")} placeholderTextColor={C.inkSoft} style={s.search} />
-        {muteOn ? <Pressable hitSlop={{ top: 4, bottom: 4, left: 12, right: 12 }} onPress={() => setPacks(!packs)} accessibilityRole="button" style={{ minHeight: 36, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{packs ? $t("app.components.ReactionSheet.done", "Done") : $t("app.components.ReactionSheet.packs", "Choose packs")}</Text></Pressable> : null}
+        {muteOn ? <Pressable hitSlop={{ top: 4, bottom: 4, left: 12, right: 12 }} onPress={() => setPacks(!packs)} accessibilityRole="button" style={{ minHeight: 36, justifyContent: 'center' }}><Text style={{ color: linkInk(), fontWeight: '700' }}>{packs ? $t("app.components.ReactionSheet.done", "Done") : $t("app.components.ReactionSheet.packs", "Choose packs")}</Text></Pressable> : null}
         {packs ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>{cats.map(c => <Pressable hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }} key={c} onPress={() => toggle(c)} accessibilityRole="checkbox" accessibilityState={{ checked: !muted.includes(c) }} style={[s.chip, !muted.includes(c) && s.chipOn]}><Text style={{ fontWeight: '700', color: muted.includes(c) ? C.ink : C.white }}>{catLabel(c)}</Text></Pressable>)}</View> : null}
         {peek ? <Pressable onPress={() => setPeek(null)} accessibilityRole="button" accessibilityLabel={`${$t("app.components.ReactionSheet.close_preview", "Close preview")}: ${peek.name}`} style={{ alignItems: 'center', marginBottom: 8 }}><Ev motionKey="hush.peek_preview" kind="pop" trigger={peek.id}>{kind === 'vibe' ? <VibeMoji id={peek.id} size={120} /> : <BubbleMoji id={peek.id} size={120} />}</Ev><Text style={{ color: C.ink, fontWeight: '700' }}>{peek.name}</Text></Pressable> : null}
         {sectionsOn ? <FlatList horizontal keyboardShouldPersistTaps="handled" data={['All', ...cats]} keyExtractor={c => c} showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0, minHeight: 36, marginBottom: 10 }} contentContainerStyle={{ gap: 6 }}

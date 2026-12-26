@@ -2,6 +2,7 @@
 // smaller ones beside it. Used by my own profile and by everybody else's. Passed on: GET /users/{id}/passed-on, always with the first author.
 // Together: GET /users/{id}/tagged, posts this person said yes to; what still waits for my yes is one row to the page that already answers it.
 import { vsp } from '../theme/tokens';
+import { linkInk } from '../lib/linkInk';
 import { SmallPic } from './SmallPic';
 import React, { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -76,6 +77,6 @@ export function ProfileTabs({ uid, own, name, posts, parts, open, navigation, st
         {own && waiting ? <Card style={{ marginBottom: S.md }}><Row icon="users" title={$t(K + 'waiting', 'Waiting for your yes: {n}').replace('{n}', String(waiting))} onPress={() => navigation.navigate('CollabRequests')} /></Card> : null}
         <Mosaic items={list.items} by={name} open={p => navigation.navigate('PostDetail', { id: p.id })} />
         {!list.items.length ? say($t(K + 'none_together', 'No posts with others yet.')) : null}{own ? <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'yes_first', 'Nobody sees these until you say yes.')}</Text> : null}</>}
-    {far && list?.next != null ? <Pressable disabled={busy} onPress={() => load(list.next!)} accessibilityRole="button" style={{ padding: vsp(14), alignItems: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t(K + 'more', 'Show more')}</Text></Pressable> : null}
+    {far && list?.next != null ? <Pressable disabled={busy} onPress={() => load(list.next!)} accessibilityRole="button" style={{ padding: vsp(14), alignItems: 'center' }}><Text style={{ color: linkInk(), fontWeight: '700' }}>{$t(K + 'more', 'Show more')}</Text></Pressable> : null}
   </View>;
 }

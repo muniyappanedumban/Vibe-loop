@@ -1,5 +1,6 @@
 // Handy answers: the page with all of them, one part of it, and one answer. Everything is worked out on this phone; nothing a person types is sent.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { linkInk } from '../lib/linkInk';
 import { Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { online } from '../lib/api';
@@ -62,7 +63,7 @@ function One({ x, left, own, fav, given, navigation }: { x: Handy; left?: number
   const mark = (b: { fav?: boolean; off?: boolean }, ok: string, then?: () => void) => { setBusy(true); chooseHandy(x.id, b).then(() => { show(ok); then?.(); }, e => show(e?.message ?? $t(K + 'failed', 'Not saved. Try again.'), 'err')).finally(() => setBusy(false)); };
   return <View style={{ flex: 1 }}><Screen><Header title={nameOf(x)} sub={sayOf(x)} /><View style={{ gap: S.md }}>
     {over ? <Card style={{ gap: S.sm }}><Text accessibilityRole="alert" style={T.h3}>{$t(K + 'over', 'That is all for today')}</Text><Text style={T.body}>{$t(K + 'over_words', 'This answer is back tomorrow.')}</Text></Card>
-    : <><Card style={{ gap: S.sm }}>{touched ? null : <Text style={[T.tiny, { color: C.violet }]}>{$t(K + 'example', 'An example. Put in your own below')}</Text>}<Answer a={a} />
+    : <><Card style={{ gap: S.sm }}>{touched ? null : <Text style={[T.tiny, { color: linkInk() }]}>{$t(K + 'example', 'An example. Put in your own below')}</Text>}<Answer a={a} />
           <View style={wrap}><Btn small kind="ghost" icon="copy" title={$t(K + 'copy', 'Copy')} onPress={() => { Clipboard.setStringAsync(text).then(() => show($t(K + 'copied', 'Copied')), () => show($t(K + 'no_copy', 'Could not copy'), 'err')); }} />
             {raji ? <Btn small kind="ghost" icon="spark" title={$t(K + 'raji', 'Ask RAJI about it')} onPress={() => navigation.navigate('RjiAi', { q: text.slice(0, 600) })} /> : null}</View></Card>
         <Card style={{ gap: S.md }}>{mine ? <Btn small icon="check" title={$t(K + 'mine', 'Use my own')} onPress={() => change({ ...v, ...mine })} /> : null}
