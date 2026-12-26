@@ -46,3 +46,21 @@ def test_a_report_takes_it_out_and_never_deletes(shop):
     with SessionLocal() as db:
         uid = db.get(M.Product, x.rice).creator_id; it = RC.items(db, uid)[-1]; assert "Rice" in it["label"] and RC.undo(db, uid, it["id"]); db.commit()      # an appeal that succeeds
         assert db.get(S.ShopItem, x.rice).state == "live" and db.get(M.Product, x.rice).active
+
+def test_the_search_of_the_panel_finds_stores_and_products(shop):
+    from app.kvutil import kv_put
+    x = shop; ask = lambda q, h=x.admin: [(r["desk"], r["id"]) for r in ok(x.c.get("/admin/search", params={"q": q}, headers=h))["shop"]]      # noqa: E731
+    assert ask("selvi foods")[0] == ("sellers", x.sid) and ("products", x.rice) in ask("rice") and ask(x.dal) == [("products", x.dal)] and ask("r") == [] and ask("100%") == []
+    with SessionLocal() as db: p = db.get(M.User, "u5"); was = p.role; p.role = "custom"; kv_put(db, "custom_role", "def:lookers", {"label": "Lookers", "perms": ["users.read"], "groups": []}); kv_put(db, "custom_role", "user:u5", {"name": "lookers"}); db.commit()
+    try:
+        assert ask("rice", x.other) == []      # may look at people, not at stores
+        with SessionLocal() as db: kv_put(db, "custom_role", "def:lookers", {"label": "Lookers", "perms": ["users.read", "shop_stores.read"], "groups": []}); db.commit()
+        assert ("products", x.rice) in ask("rice", x.other)
+        with SessionLocal() as db: kv_put(db, "staff_scope", "u5", {"zones": ["AS"]}); db.commit()
+        assert ask("rice", x.other) == []      # another state's staff
+    finally:
+        with SessionLocal() as db:
+            db.get(M.User, "u5").role = was
+            for k in (("custom_role", "def:lookers"), ("custom_role", "user:u5"), ("staff_scope", "u5")):
+                if r := db.get(M.KV, k): db.delete(r)
+            db.commit()
