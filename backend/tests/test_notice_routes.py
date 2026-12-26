@@ -28,7 +28,7 @@ APP_ROUTES = {
     "FamilyAlert", "ShopVisit", "ShopVisits", "WinBack", "WinBackOffers", "MessagePlans", "BusinessMessages", "BusinessWeek", "PetPlan",      # familyShield, bizQrVisits, bizWinBack, petRoutine (extras/index.ts)
     "HomeBooking", "HomeSetup", "HomeRequests", "HomeRequests",      # home_services.py: a visit, the helper's own page
     "TravelRequests", "TravelListings",      # mobility.py
-    "ShopPrints", "ShopStoreWaits", "ShopStoreTables", "ShopStoreBookDays", "ShopBookings",      # shop_print.py: the customer's jobs and the store's
+    "ShopPrints", "ShopStorePantry", "ShopStoreWaits", "ShopStoreTables", "ShopStoreBookDays", "ShopBookings",      # shop_print.py: the customer's jobs and the store's
     "MyWork", "Institutions",      # employees.py, institutions.py (extras/index.ts)
     "OneTap", "OneTapShop",      # onetap_requests.py: the person's requests, the business's
     "BusinessComplain", "BusinessCases", "OwnApp", "OwnFamily", "FamilyPeople",      # own_apps.py, own_people.py: our own apps (extras/index.ts)
