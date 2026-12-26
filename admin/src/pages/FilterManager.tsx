@@ -18,9 +18,10 @@ export function FilterManager() {
   const [q, setQ] = useState(''); const [kind, setKind] = useState('all');
   const load = useCallback(async () => { try { setData(await api<Data>('/admin/filters')); setErr(null); } catch (e) { setErr((e as Error).message); } }, []);
   useEffect(() => { load(); }, [load]); useSettingsChanged(load);
+  const put = async (p: Patch | LookPatch) => { setData(await api<Data>('/admin/filters', { method: 'PUT', body: p })); setErr(null); };
   const save = async (p: Patch | LookPatch) => {
     setBusy(true);
-    try { setData(await api<Data>('/admin/filters', { method: 'PUT', body: p })); setErr(null); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+    try { await put(p); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
   const shown = useMemo(() => (data?.items ?? []).filter(x => (kind === 'all' || x.kind === kind || x.kind === 'both') && (!q || `${x.name} ${x.cat} ${x.id}`.toLowerCase().includes(q.toLowerCase()))), [data, q, kind]);
   const move = (i: number, d: -1 | 1) => {
@@ -31,7 +32,7 @@ export function FilterManager() {
     <h2>Filter manager</h2>
     <p style={{ opacity: 0.75 }}>Every filter of the camera, Create, Studio, the photo editor and Hush in one place.</p>
     {err ? <p role="alert" style={{ color: '#c0392b' }}>{err}</p> : null}
-    {data?.looks ? <NewFilters looks={data.looks} cats={data.lookCats ?? []} busy={busy} save={save} /> : null}
+    {data?.looks ? <NewFilters looks={data.looks} cats={data.lookCats ?? []} busy={busy} save={save} put={put} /> : null}
     <h3>The old list</h3>
     <p style={{ opacity: 0.75 }}>People see it only while New filters is off for them, or in an app from before it. Old posts keep a matching look.</p> <SwitchHere k={'filterCatalog'} />
     <Card title="Categories">

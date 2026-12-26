@@ -13,6 +13,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, ApprovalPending } from '../api';
 import { ask, typed } from '../Ask';
 import { NewPartsCard } from './NewParts';
+import { BulkPanel } from './BulkPanel';
 import { LaunchSign, useLaunchSigns } from './LaunchSign';
 import { RolloutCard, type Rollout } from './RolloutCard';
 import { LocationRulesCard } from './LocationRulesCard';
@@ -97,13 +98,10 @@ export function SwitchDesk() {
     if (!key) return; setBusy(true); setMsg(null);
     try { await f(); setMsg(done); setReason(''); await load(key); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   };
-  const bulk = async (m: 'on' | 'off') => {
-    if (!await sure(`Turn ${m.toUpperCase()} ${many?.length ?? 0} feature${many?.length === 1 ? '' : 's'} at once? Each change is kept in the history with your reason.`)) return;
-    setBusy(true); setBulkMsg(null);
-    try {
-      const r = await api<{ changed: string[]; unchanged: string[] }>('/admin/features/bulk', { method: 'POST', body: { keys: many, mode: m, reason: why.trim() } });
-      setBulkMsg(`${r.changed.length} changed${r.unchanged.length ? `, ${r.unchanged.length} already that way or limited another way` : ''}.`); setMany([]); setWhy(''); if (key) await load(key);
-    } catch (e) { setBulkMsg((e as Error).message); } finally { setBusy(false); }
+  const [turnMany, setTurnMany] = useState<'on' | 'off' | null>(null);      // UX 50: the list first, then what stayed as it was, and why
+  const sendMany = (m: 'on' | 'off') => async (keys: string[]) => {
+    const r = await api<{ changed: string[]; unchanged: string[] }>('/admin/features/bulk', { method: 'POST', body: { keys, mode: m, reason: why.trim() } });
+    return { done: r.changed, failed: Object.fromEntries(r.unchanged.map(k => [k, 'Already that way, or limited in another way'])) };
   };
   const body = (b: Record<string, unknown>) => ({ ...b, reason: reason.trim() });
 
@@ -135,10 +133,12 @@ export function SwitchDesk() {
         <div className="row mt"><button className="btn sm ghost" onClick={() => { setMany(many ? null : []); setBulkMsg(null); }}>{many ? 'Stop choosing' : 'Change several at once'}</button>
           {many ? <><span className="small">{many.length} chosen</span>
             <input aria-label="Reason for changing several switches" placeholder="Reason (5–300 characters)" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} />
-            <button className="btn sm" disabled={busy || !many.length || why.trim().length < 5} onClick={() => bulk('off')}>Turn off for everyone</button>
-            <button className="btn sm ghost" disabled={busy || !many.length || why.trim().length < 5} onClick={() => bulk('on')}>Remove the off</button></> : null}</div>
+            <button className="btn sm" disabled={busy || !many.length || why.trim().length < 5} onClick={() => setTurnMany('off')}>Turn off for everyone</button>
+            <button className="btn sm ghost" disabled={busy || !many.length || why.trim().length < 5} onClick={() => setTurnMany('on')}>Remove the off</button></> : null}</div>
         {many ? <p className="muted small">Removing the off returns a switch to its normal setting. It doesn't turn on what is normally off.</p> : null}
         {bulkMsg ? <p className="small" role="status">{bulkMsg}</p> : null}
+        {turnMany && many ? <BulkPanel verb={turnMany === 'off' ? 'Turn off for everyone:' : 'Remove the off:'} rows={many.map(k => ({ id: k, label: words(k).name }))} send={sendMany(turnMany)} note="Each change is kept in the history with your reason."
+          onClose={changed => { setTurnMany(null); if (changed) { setMany([]); setWhy(''); setBulkMsg('Done. Each change is in the history.'); void loadAbout(); reloadSigns(); if (key) void load(key); } }} /> : null}
       </Card>
       {v ? <>
         <Card title={words(v.key).name} extra={<span className="row">

@@ -5,6 +5,8 @@ import { KIT } from '../App';
 import { Quiet } from '../TurnOn';
 import { sure } from '../Ask';
 import { api, useApi } from '../api';
+import { oneByOne } from '../bulkRun';
+import { BulkPanel } from './BulkPanel';
 
 type Mode = 'metro' | 'rail' | 'bus'; const MODE: Record<Mode, string> = { metro: 'Metro', rail: 'Rail', bus: 'Bus' };
 type Feed = { url: string; keyIn: 'header' | 'query'; keyName: string; modes: Mode[]; credit: string; on: boolean; keySet: boolean };
@@ -17,13 +19,15 @@ export function TravelLines() {
   const { Card, Pill, Toggle } = KIT; const r = useApi<View>('/admin/travel/lines'); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const [open, setOpen] = useState(''); const [e, setE] = useState<Edit>(EMPTY);
   const run = async (go: () => Promise<unknown>, ok: string) => { if (busy) return; setBusy(true); setMsg(''); try { const said = await go(); setMsg(typeof said === 'string' ? said : ok); r.reload(); } catch (x) { setMsg(x instanceof Error ? x.message : 'That did not work'); } finally { setBusy(false); } };
   if (!r.data) return <Quiet r={r} title="Metro and bus lines" />;
-  const files = async (fs: FileList | null) => { if (fs?.length) await run(async () => { let n = 0; for (const f of Array.from(fs)) { try { await api('/admin/travel/lines', { method: 'POST', body: JSON.parse(await f.text()) }); n++; } catch (x) { throw new Error(`${n} loaded, then ${f.name}: ${x instanceof Error ? x.message : 'not a line file'}`); } } return `${n} ${n === 1 ? 'file' : 'files'} loaded`; }, ''); };
+  const [load, setLoad] = useState<File[] | null>(null);      // UX 50: the files first, then which ones could not be read, and why
+  const sendFiles = (names: string[]) => oneByOne(names, async n => { let body: unknown; try { body = JSON.parse(await load!.find(f => f.name === n)!.text()); } catch { throw new Error('Not a line file'); } await api('/admin/travel/lines', { method: 'POST', body }); });
   const edit = (s: LineSet) => { setOpen(open === s.id ? '' : s.id); setE(s.feed ? { ...s.feed, key: '', allowed: false } : { ...EMPTY, modes: (Object.keys(s.count) as Mode[]) }); };
   const save = (s: LineSet) => run(async () => { const { key, ...b } = e; await api(`/admin/travel/lines/${s.id}/feed`, { method: 'PUT', body: { url: b.url, keyIn: b.keyIn, keyName: b.keyName, modes: b.modes, credit: b.credit, on: b.on, allowed: b.allowed, key: key || (s.feed?.keySet ? null : '') } }); setOpen(''); }, `Live times for ${s.name} saved`);
   return <Card title="Metro and bus lines" extra={<Pill tone="gray">{`${r.data.sets.length} places`}</Pill>}>
     {msg ? <p className="note" role="status">{msg}</p> : null}
     <p className="note">Lines with their stops in order, from open data. People only look: there is no booking. Each file names its source, and people see it. The files are made on the server from open data; the technical team does that.</p>
-    <div className="row"><label>Load line files <input type="file" accept="application/json" multiple disabled={busy} onChange={x => { void files(x.target.files); x.target.value = ''; }} /></label></div>
+    <div className="row"><label>Load line files <input type="file" accept="application/json" multiple disabled={busy} onChange={x => { setLoad(x.target.files?.length ? [...x.target.files] : null); x.target.value = ''; }} /></label></div>
+    {load ? <BulkPanel verb="Load" rows={load.map(f => ({ id: f.name, label: f.name }))} send={sendFiles} onClose={changed => { setLoad(null); if (changed) r.reload(); }} /> : null}
     {r.data.sets.length ? <table className="mt"><thead><tr><th>Place</th><th>Lines</th><th>Stops</th><th>Data of</th><th>Live times</th><th></th></tr></thead><tbody>
       {r.data.sets.map(s => <tr key={s.id}><td><b>{s.name}</b><br /><span className="note">{s.credit}</span></td><td>{(Object.keys(s.count) as Mode[]).map(m => `${MODE[m]} ${s.count[m]}`).join(', ')}</td><td>{s.stops}</td><td>{s.date}</td>
         <td>{s.feed ? <Pill tone={s.feed.on ? 'mint' : 'gray'}>{s.feed.on ? 'feed set' : 'feed off'}</Pill> : 'None'}</td>
