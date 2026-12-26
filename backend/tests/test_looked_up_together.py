@@ -137,3 +137,27 @@ def test_a_list_of_businesses_is_the_same_as_one_by_one(client):
             with Asked() as a: got = advs_json(rows, db)
             n.append(a.n); assert got == plain[:len(part)]
     assert n[1] <= n[0], n
+
+
+def test_a_page_of_products_knows_what_is_mine(client):
+    from app import paid_files as PF, routes_store as RS
+    with SessionLocal() as db:
+        me = db.get(M.User, "usr_riya"); ps = [M.Product(creator_id="usr_riya" if i == 0 else "u1", title=f"p{i}", price=100) for i in range(8)]; db.add_all(ps); db.flush()
+        paid = lambda p, st: M.Order(id=f"ord_{p.id}", user_id=me.id, kind="product", ref_id=p.id, status=st, amount=100, provider="mock")
+        db.add_all([M.StoreClaim(user_id=me.id, product_id=ps[1].id, creator_id="u1"), paid(ps[2], "paid"), paid(ps[3], "created"), paid(ps[4], "paid"), M.StoreClaim(user_id=me.id, product_id=ps[5].id, creator_id="u1"), M.StoreClaim(user_id="u1", product_id=ps[6].id, creator_id="u1")])
+        db.add_all([PF.ProductRevocation(product_id=ps[i].id, user_id=me.id, by="x", reason="r") for i in (0, 4, 5)]); db.flush()
+        have = RS.owned(db, me, ps); assert have == {p.id for p in ps if RS.owns(db, me, p)} == {ps[0].id, ps[1].id, ps[2].id}
+        with Asked() as a: RS.owned(db, me, ps)
+        assert a.n == 3; db.rollback()
+
+
+def test_how_suspicious_many_accounts_look(client):
+    from app import routes_trust as RT
+    with SessionLocal() as db:
+        ids = _people(db, 9, "sp"); people = [db.get(M.User, i) for i in ids]
+        db.add_all([M.SpamFlag(user_id=i, kind="mass", detail="d", status=s) for i, s in ((ids[1], "open"), (ids[1], "open"), (ids[2], "cleared"), (ids[3], "counting"))])
+        db.add_all([M.Report(reporter_id="u1", target=ids[k], reason="spam") for k in (1, 4, 4)]); db.flush()
+        with Asked() as a: got = RT.suspicions(db, people)
+        assert a.n == 3 and got == {u.id: RT.suspicion(db, u) for u in people}
+        assert "2 spam flag(s)" in got[ids[1]][1] and "1 report(s)" in got[ids[1]][1] and "2 report(s)" in got[ids[4]][1]
+        assert not any("flag" in w for k in (2, 3) for w in got[ids[k]][1]); db.rollback()

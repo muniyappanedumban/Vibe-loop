@@ -119,10 +119,10 @@ class Verdict(BaseModel): ok: bool
 
 @router.get("/admin/win-back")
 def admin_get(db: Session = Depends(get_db), _=Depends(perm("adreview.read"))):
-    wait = []
-    for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.like("shop:%"))):
-        sid = r.key.split(":")[1]; s = db.get(M.User, sid)
-        wait += [{"shop": {"id": sid, "name": (s.name or s.handle) if s else sid}, **x} for x in (r.value or {}).get("items") or [] if x["state"] == "review"]
+    from .db import among
+    rows = [(k.split(":")[1], x) for k, v in db.execute(select(M.KV.key, M.KV.value).where(M.KV.ns == NS, M.KV.key.like("shop:%"))) for x in (v or {}).get("items") or [] if x["state"] == "review"]
+    names = {i: n or h for i, n, h in db.execute(select(M.User.id, M.User.name, M.User.handle).where(among(M.User.id, {s for s, _ in rows})))} if rows else {}
+    wait = [{"shop": {"id": s, "name": names.get(s, s)}, **x} for s, x in rows]
     return {"perMonth": per_month(db), "waiting": wait, "note": "Only people who said yes to the shop get an offer. This can't be switched off."}
 
 @router.put("/admin/win-back")
