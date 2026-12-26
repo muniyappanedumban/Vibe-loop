@@ -1,4 +1,5 @@
 // Creator-studio money screens (Go-Live Gate, Bag Check, Cashout) — restored; shown only when admin keeps their screens ON.
+import { MoneyTop, useMoneyTop } from '../components/MoneyTop';
 import { vfs, vsp } from '../theme/tokens';
 import { plainState, plainKind } from '../lib/plainState';
 import { noGreen } from '../theme/skylineTheme';
@@ -140,6 +141,7 @@ export function Earnings({ navigation }: any) {
 
 type ServerBal = { available: number; minPayout: number; onHold: boolean; canRequestPayout: boolean; payoutTax?: boolean };   // paise
 export function Payout({ navigation }: any) {
+  const loop = useMoneyTop();
   const st = useStore(); const live = online();
   const sky = useSkyline('glow');   // Skyline: the dark-mode red reads on navy; OFF = C.danger
   // Signed in: the server ledger is the only true balance (demo transactions are never withdrawable). Never show a
@@ -165,6 +167,7 @@ export function Payout({ navigation }: any) {
       <Screen>
         <Header title={$t("app.screens.Payouts.cashout", "Cashout")} sub={$t("app.screens.Payouts.requires_your_signed_approval", "Requires your signed approval")} />
         <KycStatusCard navigation={navigation} />
+        {loop && (!live || srv) ? <><MoneyTop who="cash out" label={$t("app.screens.Payouts.amount", "Amount")} amount={money(n)} note={live && !srv ? undefined : `${$t("app.screens.Payouts.available", "Available")} ${money(bal)} · minimum ${money(minPayout)}`} warn={srv?.onHold ? $t('app.screens.Payouts.on_hold', 'Payouts are on hold for your account') : undefined}><></></MoneyTop><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>{[500, 1000].map(v => <Chip key={v} label={money(v)} onPress={() => setAmt(String(v))} />)}<Chip label={$t("app.screens.Payouts.max", "Max")} onPress={() => setAmt(String(Math.floor(bal)))} /></View></> :
         <Card style={{ alignItems: 'center', paddingVertical: vsp(26) }}>
           <Text style={T.small}>{$t("app.screens.Payouts.amount", "Amount")}</Text>
           <Mo motionKey="both.r72_shared_payout_slider_amount" trigger={n}><Text style={{ fontSize: vfs(48), fontWeight: '700', letterSpacing: -2, color: C.ink }}>{money(n)}</Text></Mo>
@@ -172,7 +175,7 @@ export function Payout({ navigation }: any) {
             : live && !srv ? <Text style={T.small}>{$t("app.screens.Payouts.loading_your_balance", "Loading your balance…")}</Text>
             : <Text style={T.small}>{$t("app.screens.Payouts.available", "Available")} {money(bal)} · minimum {money(minPayout)}{srv?.onHold ? ' · payouts are on hold for your account' : ''}</Text>}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>{[500, 1000].map(v => <Chip key={v} label={money(v)} onPress={() => setAmt(String(v))} />)}<Chip label={$t("app.screens.Payouts.max", "Max")} onPress={() => setAmt(String(Math.floor(bal)))} /></View>
-        </Card>
+        </Card>}
         <View style={{ marginTop: S.lg }}><Field label={$t("app.screens.Payouts.custom_amount", "Custom amount")} keyboardType="numeric" value={amt} onChangeText={setAmt} /></View>
         {srv?.payoutTax && n > 0 ? <Card style={{ marginBottom: S.md }}>
           {heldErr ? <View style={{ alignItems: 'flex-start', gap: 8 }}><Text style={[T.small, { color: sky ? sky.c.danger : C.danger }]} accessibilityRole="alert">{heldErr}</Text><Chip label={$t('app.payoutTax.again', 'Try again')} onPress={() => setTick(t => t + 1)} /></View>

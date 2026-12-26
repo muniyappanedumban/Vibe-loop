@@ -1,4 +1,5 @@
 // My plan: what it is, what it costs, until when, cancel and take it back, change. Never behind the money switch: whoever has a plan can always see it and end it.
+import { PrintBand } from '../components/MoneyTop';
 import { ListLoading, EmptyNote } from '../components/ListStates';
 import { payTitle } from '../lib/payShown';
 import { t as $t, useConfig } from '../lib/config';
@@ -54,6 +55,7 @@ function PlanBody({ navigation }: any) {
         <PlanPause changed={load} />
       </>) : (<>
         <Card>
+          <PrintBand who={s.planName} />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><Text style={[T.h3, { flexShrink: 1 }]}>{s.planName}</Text><Tag label={w.title} />{plan?.module ? <Tag label={appOf(plan) === 'both' ? $t('app.screens.Money2.app_both', 'Glow and Hush') : appOf(plan) === 'glow' ? $t('app.screens.Money2.app_glow', 'Glow') : $t('app.screens.Money2.app_hush', 'Hush')} /> : null}</View>
           {plan?.price ? <Text style={[T.body, { marginTop: 4 }]}>{plan.price.display} {every(plan.period)}</Text> : null}
           <Text accessibilityLiveRegion="polite" style={[T.body, { marginTop: 8 }]}>{auto && s.status === 'active' ? $t('app.screens.MyPlan.renews_itself', 'Paid until {day}. It renews by itself, as you chose below.').replace('{day}', day(s.renewsAt)) : w.line}</Text>

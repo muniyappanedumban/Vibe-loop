@@ -18761,6 +18761,12 @@
   "app.money.no": "No",
   "app.money.mine": "My own book",
   "app.money.out_month": "out this month",
+  "app.screens.Addons.tab_square": "All square",
+  "app.screens.Addons.tab_owed": "You get back",
+  "app.screens.Addons.tab_owe": "You owe",
+  "app.screens.Payouts.on_hold": "Payouts are on hold for your account",
+  "app.money.net_after": "Yours after fees",
+  "app.money.fees": "Fees",
   "app.money.to_me": "Bills sent to me",
   "app.money.to_me_sub": "From businesses on LoopVib",
   "app.money.open": "Open a shared book",
@@ -26675,5 +26681,7 @@
   "app.engines.ChainRing.pause": "Pause the chain",
   "app.engines.ChainRing.play": "Play the chain",
   "app.engines.ChainRing.part_of": "The part of {name}",
-  "app.engines.ChainRing.one_film": "One film by {n} friends"
+  "app.engines.ChainRing.one_film": "One film by {n} friends",
+  "app.money.fill_both": "Bring in my store sales and Business API costs of this month",
+  "app.money.fill_api": "Bring in my Business API costs of this month"
 }

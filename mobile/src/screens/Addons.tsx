@@ -1,3 +1,5 @@
+import { MoneyTop, StateRing } from '../components/MoneyTop';
+import { settledOf } from '../lib/moneyRing';
 import { vibeCapsuleOn } from '../lib/vibeModules';
 import { sayWith } from '../lib/sayWith';
 import { vsp } from '../theme/tokens';
@@ -206,15 +208,15 @@ function HushTabScreen({ route }: any) {
   const settle = (t: TabT, uid?: string) => call('POST', `/addons/tabs/${t.id}/settle${uid ? `?uid=${uid}` : ''}`).then(() => { reload(); show('Marked settled'); }).catch(e => show(e.message, 'err'));
   return <View style={{ flex: 1 }}><Screen>
     <Ev motionKey="hush.r72_hush_chats_hush_header_calm_in" kind="rise"><Header title={$t("app.screens.Addons.hush_tab", "Hush Tab")} sub={$t("app.screens.Addons.who_paid_who_owes_no_money_moves_here", "Who paid, who owes — no money moves here")} /></Ev>
-    {d ? <Card style={{ backgroundColor: d.myNet >= 0 ? C.mintSoft : skyTint('#FFE9EC') }}><Text style={T.tiny}>{$t("app.screens.Addons.your_balance_in_this_chat", "YOUR BALANCE IN THIS CHAT")}</Text>
-      <Text style={[T.h2, { marginTop: 4 }]}>{d.myNet === 0 ? 'All square' : d.myNet > 0 ? `You’re owed ${money(d.myNet, 'INR')}` : `You owe ${money(-d.myNet, 'INR')}`}</Text></Card> : null}
+    {d ? <MoneyTop who={String(cid ?? 'tab')} label={d.myNet === 0 ? $t('app.screens.Addons.tab_square', 'All square') : d.myNet > 0 ? $t('app.screens.Addons.tab_owed', 'You get back') : $t('app.screens.Addons.tab_owe', 'You owe')} amount={money(Math.abs(d.myNet), 'INR')}><Card style={{ backgroundColor: d.myNet >= 0 ? C.mintSoft : skyTint('#FFE9EC') }}><Text style={T.tiny}>{$t("app.screens.Addons.your_balance_in_this_chat", "YOUR BALANCE IN THIS CHAT")}</Text>
+      <Text style={[T.h2, { marginTop: 4 }]}>{d.myNet === 0 ? 'All square' : d.myNet > 0 ? `You’re owed ${money(d.myNet, 'INR')}` : `You owe ${money(-d.myNet, 'INR')}`}</Text></Card></MoneyTop> : null}
     <Card style={{ marginTop: S.md }}>
       <Field label={$t("app.screens.Addons.what_for", "What for")} value={title} onChangeText={setTitle} maxLength={80} placeholder={$t("app.screens.Addons.dinner_at_toit", "Dinner at Toit")} />
       <Field label={$t("app.screens.Addons.total_you_paid", "Total you paid (₹)")} value={amt} onChangeText={t => setAmt(t.replace(/[^0-9.]/g, ''))} keyboardType="decimal-pad" placeholder="1200" />
       <Btn title={$t("app.screens.Addons.add_split_equally", "Add & split equally")} icon="cash" disabled={!title.trim() || !amt} onPress={add} />
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : d.tabs.map(t => <Card key={t.id} style={{ marginTop: S.md }}>
-      <View style={{ flexDirection: 'row' }}><Text style={[T.h3, { flex: 1 }]}>{t.title}</Text><Text style={T.h3}>{money(t.amount, t.currency)}</Text></View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}><StateRing full={settledOf(t.split)} tone="wait" size={48} /><Text style={[T.h3, { flex: 1 }]}>{t.title}</Text><Text style={T.h3}>{money(t.amount, t.currency)}</Text></View>
       <Text style={T.small}>{sayWith($t('app.screens.Addons.paid_by', "Paid by {x}"), t.paidBy?.name)} · {ago(t.at)}</Text>
       {t.split.map(s => <Row key={s.user?.id} icon={s.settled ? 'check' : 'clock'} tint={s.settled ? C.money : C.tangerine} title={s.user?.name ?? '—'} sub={money(s.share, t.currency)}
         right={!s.settled ? <Btn small kind="ghost" title={$t("app.screens.Addons.settled", "Settled")} onPress={() => settle(t, s.user?.id)} /> : <Tag label={$t("app.screens.Addons.settled_2", "SETTLED")} color={noGreen('#0D795C')} bg={C.mintSoft} />} />)}

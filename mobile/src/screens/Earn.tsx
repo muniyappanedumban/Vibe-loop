@@ -1,3 +1,4 @@
+import { MoneyTop } from '../components/MoneyTop';
 import { plainState } from '../lib/plainState';
 import { sayWith } from '../lib/sayWith';
 import { vfs, vsp } from '../theme/tokens';
@@ -93,12 +94,13 @@ function Overview({ bal, st, navigation, reload, show }: { bal: Balances; st: St
   };
   return (
     <View style={{ marginTop: S.md }}>
-      <Card dark style={skyFill() ? { backgroundColor: skyFill()!, borderWidth: 0 } : undefined}>
+      <MoneyTop who="earn" label={$t("app.screens.Earn.available_to_cash_out", "Available to cash out")} amount={paise(bal.available)} note={`${$t("app.screens.Earn.lifetime_gross", "Lifetime gross")} ${paise(bal.gross)} · platform fees ${paise(bal.commission)}`}
+        warn={bal.onHold ? $t("app.screens.Earn.payouts_are_on_hold_for_your_account_con", "Payouts are on hold for your account — contact support.") : undefined}><Card dark style={skyFill() ? { backgroundColor: skyFill()!, borderWidth: 0 } : undefined}>
         <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>{$t("app.screens.Earn.available_to_cash_out", "Available to cash out")}</Text>
         <Text style={{ color: '#fff', fontWeight: '800', fontSize: vfs(38), letterSpacing: -1.2 }} accessibilityLabel={`Available ${paise(bal.available)}`}>{paise(bal.available)}</Text>
         <Text style={{ color: '#FFFFFF', marginTop: 4 }}>{$t("app.screens.Earn.lifetime_gross", "Lifetime gross")} {paise(bal.gross)} · platform fees {paise(bal.commission)}</Text>
         {bal.onHold ? <Text style={{ color: '#FFD27A', fontWeight: '700', marginTop: 8 }}>{$t("app.screens.Earn.payouts_are_on_hold_for_your_account_con", "Payouts are on hold for your account — contact support.")}</Text> : null}
-      </Card>
+      </Card></MoneyTop>
       <StatStrip wrap style={{ marginTop: S.md }} items={[
         { label: 'Pending', value: paise(bal.pending), money: true }, { label: 'Held', value: paise(bal.held), money: true },
         { label: 'Requested', value: paise(bal.payoutRequested), money: true }, { label: 'Paid out', value: paise(bal.paid), money: true }]} />
