@@ -4,7 +4,7 @@
    used, the magic words, the standard emoji groups, the icon style and where it shows. One Save; the server
    checks and audits every change (PUT /admin/chat-moods). The pictures are drawn with the same engine as the app (moodSet.ts, a copy of
    mobile/src/lib/moodSet.ts kept identical by a test). Reports and announcements stay on their own pages: linked, not copied. */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
 import { cleanGates, EFFECT_IDS, EFFECTS, FX_GROUPS, FX_TEXT, fxPic, home, liveCount, MAGIC_MAX, MOOD_COUNT, MOODS, moodSvg, SHADES, swatchSvg, type EffectId, type MagicRow, type MoodGates } from '../moodSet';
@@ -65,8 +65,9 @@ export function ChatMoodDesk() {
         <Kpi label="Effects on" value={`${effOn} of ${EFFECT_IDS.length}`} />
       </div>
       <fieldset disabled={busy} style={{ border: 0, padding: 0 }}>
-        {SWITCHES.map(([k, name, words]) => <div key={k} className="cmd-row" style={{ border: '1px solid transparent', borderRadius: 10, padding: '6px 8px' }}>
-          <Toggle label={name} on={!!sw[k]} onClick={() => setSw({ ...sw, [k]: !sw[k] })} /> <strong>{name}</strong> <span className="muted small">{words}</span></div>)}
+        {SWITCHES.map(([k, name, words]) => <Fragment key={k}><div className="cmd-row" style={{ border: '1px solid transparent', borderRadius: 10, padding: '6px 8px' }}>
+          <Toggle label={name} on={!!sw[k]} onClick={() => setSw({ ...sw, [k]: !sw[k] })} /> <strong>{name}</strong> <span className="muted small">{words}</span></div>
+          {k === 'chatMoodSet' ? <p className="small muted" style={{ margin: '0 8px 6px 52px' }}>People on an older app see the short text (:joy-mango-dots:) until they update, so switch this on after most people have the new app.</p> : null}</Fragment>)}
       </fieldset>
     </Card>
 
