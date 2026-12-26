@@ -51,9 +51,10 @@ def stores(db, u, q: str, n: int) -> list:
     if not _shop(db, u): return []
     from . import home_services as H, models as M, shop_view as V
     from .routes_search2 import esc
-    from .search_all import _first
+    from .search_all import FLT, _first
+    near = (func.upper(V.ST.state_code) == u.state.upper(),) if FLT.get().get("mystate") else ()
     T = V.ST; like = f"%{esc(q)}%"
-    rows = db.scalars(select(T).join(M.User, M.User.id == T.owner_id).where(*V.visible(u)[2:], func.coalesce(T.kind, "").not_in(tuple(H.PART)), or_(func.lower(T.name).like(like, escape="\\"), func.lower(func.coalesce(T.town, "")).like(like, escape="\\")))
+    rows = db.scalars(select(T).join(M.User, M.User.id == T.owner_id).where(*V.visible(u)[2:], *near, func.coalesce(T.kind, "").not_in(tuple(H.PART)), or_(func.lower(T.name).like(like, escape="\\"), func.lower(func.coalesce(T.town, "")).like(like, escape="\\")))
                       .order_by(*_first(db, u, T.name, q, T.name), T.id).limit(n)).all()
     return [{"id": s.id, "name": s.name, "town": s.town, "picture": s.logo} for s in rows]
 
