@@ -181,7 +181,7 @@ def test_clothes_and_backgrounds():
 
 def test_said_plainly():
     line = json.loads((HERE / "app/data/switch_lines.json").read_text())[K.KEY]; assert 3 <= len(line["name"]) <= 40 and 10 <= len(line["line"]) <= 140 and not re.search(r"\b(ai|engine|model|exact)\b", line["name"] + " " + line["line"], re.I)
-    page = (HERE / "app/assets/eye/face.mjs").read_text() + (HERE / "app/assets/eye/face_fit.mjs").read_text(); assert not re.search(r"fetch\(|XMLHttpRequest|sendBeacon|localStorage|indexedDB|getUserMedia", page), "the page sends and keeps nothing"
+    page = (HERE / "app/assets/eye/face.mjs").read_text() + (HERE / "app/assets/eye/face_fit.mjs").read_text() + (HERE / "app/assets/eye/head_fit.mjs").read_text(); assert not re.search(r"fetch\(|XMLHttpRequest|sendBeacon|localStorage|indexedDB|getUserMedia", page), "the page sends and keeps nothing"
 
 
 def test_the_page(client):
