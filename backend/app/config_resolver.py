@@ -1287,3 +1287,8 @@ BASE["features"].update(dict.fromkeys(R112_ON, True))   # R112, last so no earli
 # (each member of staff may choose another in the top bar). Every one of them can still be switched off in Admin, for all, for a group or for one person. Last, after the lines that put them OFF.
 LOOK_ON = ("loopLook", "loopLetters", "loopPrint", "dayArc", "allPages", "quietPages", "areaScreens", "fiveFeels", "friendRings", "landingRing", "adworks.ringLook")
 BASE["features"].update(dict.fromkeys(LOOK_ON, True))
+
+# Money goes out or is earned only when the owner opens it (27 Dec): these three were ON in the code since the first version and only the server's payment lock (NO_PAYMENTS) held them.
+# OFF here means OFF everywhere until a finance person switches them on in Admin; the lock can then come off without opening anything. After R112_ON and LOOK_ON on purpose.
+MONEY_OFF = ("payouts", "paidLoops", "earn")
+BASE["features"].update(dict.fromkeys(MONEY_OFF, False))
