@@ -1,0 +1,115 @@
+{
+ "id": "dev",
+ "age": 24,
+ "says": "Very short dark hair, black glasses and a cream shirt",
+ "body": "male",
+ "mix": [
+  0.65,
+  0.1,
+  0.25
+ ],
+ "frame": {
+  "muscle": 0.5,
+  "weight": 0.45
+ },
+ "face": {
+  "eyes/*-eye-scale": 0.7,
+  "eyes/*-eye-corner2": 0.2,
+  "nose/nose-scale-vert": -0.25,
+  "nose/nose-scale-horiz": 0.1,
+  "nose/nose-point-width": -0.2,
+  "nose/nose-scale-depth": 0.5,
+  "mouth/mouth-lowerlip-volume": 0.5,
+  "mouth/mouth-upperlip-volume": 0.4,
+  "mouth/mouth-angles": 0.4,
+  "mouth/mouth-scale-horiz": -0.15,
+  "neck/neck-scale-horiz": -0.5,
+  "forehead/forehead-scale-vert": -0.3,
+  "head/head-oval": 0.4,
+  "chin/chin-width": 0.1,
+  "chin/chin-bones": -0.2,
+  "head/head-age": -1,
+  "eyes/*-eye-trans-in": 0.2,
+  "head/head-rectangular": 0.3
+ },
+ "smile": 0.52,
+ "rest": {
+  "mouthSmile": 0.25,
+  "eyeWide": 0.5
+ },
+ "eyeSize": 1.5,
+ "headSize": 1.08,
+ "turn": [
+  -9,
+  2,
+  0
+ ],
+ "skin": {
+  "tone": "#5E3823",
+  "flush": 0.35,
+  "lips": 0.4,
+  "lipTone": "#5E342D",
+  "stubble": 0
+ },
+ "eyes": {
+  "colour": "#33200F"
+ },
+ "lashes": {
+  "long": 0.03
+ },
+ "brows": {
+  "height": 1.22,
+  "arch": 0.12,
+  "thick": 0.38,
+  "angle": 0.1,
+  "long": 0.84,
+  "colour": "#17100C"
+ },
+ "hair": {
+  "colour": "#140D0A",
+  "comb": "crown",
+  "part": 0.15,
+  "sweep": 0.5,
+  "long": [
+   0.3,
+   0.07,
+   0.06
+  ],
+  "volume": 0.03,
+  "lift": 0.42,
+  "hold": 1.2,
+  "fall": 2.2,
+  "curl": 0.022,
+  "wave": 0.22,
+  "curlFrom": 0.02,
+  "clump": 0.7,
+  "locks": 1600,
+  "temple": 0.06,
+  "line": -0.04,
+  "fringe": {
+   "long": 0.3,
+   "width": 44,
+   "deep": 0.2,
+   "over": true,
+   "open": [
+    0,
+    0.6
+   ]
+  }
+ },
+ "wear": [
+  {
+   "piece": "shirt",
+   "colour": "#EFE9DC",
+   "kind": "cotton"
+  },
+  {
+   "piece": "glasses",
+   "colour": "#1D1D20",
+   "thick": 0.017,
+   "square": 3.2,
+   "tall": 0.86
+  }
+ ],
+ "seed": 8
+}

@@ -1,0 +1,98 @@
+{
+ "id": "gurbaaz",
+ "age": 25,
+ "says": "An orange turban, a neat beard and a dark blue kurta",
+ "body": "male",
+ "mix": [
+  0.15,
+  0.1,
+  0.75
+ ],
+ "frame": {
+  "muscle": 0.5,
+  "weight": 0.45
+ },
+ "face": {
+  "eyes/*-eye-scale": 0.7,
+  "eyes/*-eye-corner2": 0.2,
+  "nose/nose-scale-vert": -0.25,
+  "nose/nose-scale-horiz": -0.2,
+  "nose/nose-point-width": -0.2,
+  "nose/nose-scale-depth": 0.5,
+  "mouth/mouth-lowerlip-volume": 0.3,
+  "mouth/mouth-upperlip-volume": 0.2,
+  "mouth/mouth-angles": 0.4,
+  "mouth/mouth-scale-horiz": -0.15,
+  "neck/neck-scale-horiz": -0.5,
+  "forehead/forehead-scale-vert": -0.3,
+  "head/head-oval": 0.4,
+  "chin/chin-width": -0.2,
+  "chin/chin-bones": -0.2,
+  "head/head-age": -1,
+  "eyes/*-eye-trans-in": 0.2,
+  "nose/nose-hump": 0.25,
+  "head/head-scale-horiz": 0.1
+ },
+ "smile": 0.62,
+ "rest": {
+  "mouthSmile": 0.25,
+  "eyeWide": 0.5
+ },
+ "eyeSize": 1.5,
+ "headSize": 1.08,
+ "turn": [
+  -7,
+  2,
+  0
+ ],
+ "skin": {
+  "tone": "#BD8560",
+  "flush": 0.35,
+  "lips": 0.4,
+  "lipTone": "#8E5146",
+  "stubble": 0.5
+ },
+ "eyes": {
+  "colour": "#33200F"
+ },
+ "lashes": {
+  "long": 0.03
+ },
+ "brows": {
+  "height": 1.22,
+  "arch": 0.12,
+  "thick": 0.38,
+  "angle": 0.1,
+  "long": 0.84,
+  "colour": "#1C120E"
+ },
+ "hair": {
+  "colour": "#140D0A",
+  "kind": "none"
+ },
+ "wear": [
+  {
+   "piece": "kurta",
+   "colour": "#2B3350",
+   "trim": "#2B3350",
+   "kind": "cotton",
+   "button": "#D9C27A",
+   "buttonMetal": 1
+  },
+  {
+   "piece": "turban",
+   "colour": "#E07A2E",
+   "under": "#1F2A44",
+   "high": 0.27
+  }
+ ],
+ "beard": {
+  "long": 0.055,
+  "dense": 1.25,
+  "cover": 0.95,
+  "thick": 0.002,
+  "lift": 0.2,
+  "colour": "#1C120E"
+ },
+ "seed": 12
+}

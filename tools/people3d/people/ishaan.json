@@ -1,0 +1,124 @@
+{
+ "id": "ishaan",
+ "age": 21,
+ "says": "Layered dark hair with a parted fringe and an open red checked shirt over a dark top",
+ "body": "male",
+ "mix": [
+  0.15,
+  0.45,
+  0.4
+ ],
+ "frame": {
+  "muscle": 0.5,
+  "weight": 0.45
+ },
+ "face": {
+  "eyes/*-eye-scale": 0.7,
+  "eyes/*-eye-corner2": 0.2,
+  "nose/nose-scale-vert": -0.35,
+  "nose/nose-scale-horiz": -0.2,
+  "nose/nose-point-width": -0.2,
+  "nose/nose-scale-depth": 0.5,
+  "mouth/mouth-lowerlip-volume": 0.3,
+  "mouth/mouth-upperlip-volume": 0.2,
+  "mouth/mouth-angles": 0.4,
+  "mouth/mouth-scale-horiz": -0.15,
+  "neck/neck-scale-horiz": -0.5,
+  "forehead/forehead-scale-vert": -0.3,
+  "head/head-oval": 0.4,
+  "chin/chin-width": -0.2,
+  "chin/chin-bones": -0.2,
+  "head/head-age": -1,
+  "eyes/*-eye-trans-in": 0.2,
+  "head/head-diamond": 0.3,
+  "eyes/*-eye-epicanthus": -0.3,
+  "cheek/*-cheek-bones": 0.2
+ },
+ "smile": 0.52,
+ "rest": {
+  "mouthSmile": 0.25,
+  "eyeWide": 0.5
+ },
+ "eyeSize": 1.5,
+ "headSize": 1.08,
+ "turn": [
+  7,
+  2,
+  0
+ ],
+ "skin": {
+  "tone": "#C98F66",
+  "flush": 0.35,
+  "lips": 0.4,
+  "lipTone": "#8E5146",
+  "stubble": 0
+ },
+ "eyes": {
+  "colour": "#33200F"
+ },
+ "lashes": {
+  "long": 0.03
+ },
+ "brows": {
+  "height": 1.22,
+  "arch": 0.12,
+  "thick": 0.38,
+  "angle": 0.1,
+  "long": 0.84,
+  "colour": "#17100C"
+ },
+ "hair": {
+  "colour": "#1D1310",
+  "comb": "crown",
+  "part": 0.05,
+  "sweep": 0,
+  "long": [
+   1.05,
+   0.95,
+   1.35
+  ],
+  "volume": 0.07,
+  "lift": 0.3,
+  "hold": 0.8,
+  "fall": 2.6,
+  "curl": 0.05,
+  "wave": 0.8,
+  "clump": 0.72,
+  "locks": 420,
+  "fringe": {
+   "long": 0.95,
+   "width": 34,
+   "deep": 0.2,
+   "lift": 0.15,
+   "dir": [
+    0.9,
+    -0.5,
+    0.1
+   ],
+   "open": [
+    0.3,
+    0.72
+   ]
+  },
+  "line": -0.05
+ },
+ "wear": [
+  {
+   "piece": "tee",
+   "colour": "#1F2430"
+  },
+  {
+   "piece": "shirt",
+   "colour": "#A8413A",
+   "kind": "cotton",
+   "open": 0.45,
+   "openTop": 0.55,
+   "pattern": "checks",
+   "second": "#D98A6A",
+   "size": 0.55,
+   "loose": 0.2,
+   "gap": 0.13
+  }
+ ],
+ "seed": 10
+}

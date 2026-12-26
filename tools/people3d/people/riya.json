@@ -1,0 +1,112 @@
+{
+ "id": "riya",
+ "age": 23,
+ "says": "Full shoulder-length curls, round gold glasses, a nose pin and a yellow top",
+ "body": "female",
+ "mix": [
+  0.4,
+  0.2,
+  0.4
+ ],
+ "face": {
+  "eyes/*-eye-scale": 0.9,
+  "eyes/*-eye-corner2": 0.35,
+  "eyes/*-eye-bag": -0.4,
+  "eyes/*-eye-height2": 0.35,
+  "nose/nose-scale-vert": -0.35,
+  "nose/nose-scale-horiz": -0.15,
+  "nose/nose-point": 0.35,
+  "nose/nose-point-width": -0.3,
+  "nose/nose-scale-depth": 0.25,
+  "mouth/mouth-upperlip-volume": 0.3,
+  "mouth/mouth-lowerlip-volume": 0.25,
+  "neck/neck-scale-horiz": -0.6,
+  "forehead/forehead-scale-vert": -0.4,
+  "head/head-oval": 0.6,
+  "chin/chin-width": -0.6,
+  "chin/chin-bones": -0.6,
+  "cheek/*-cheek-volume": -0.3,
+  "chin/chin-height": -0.2,
+  "cheek/*-cheek-bones": -0.15,
+  "head/head-scale-horiz": -0.3,
+  "eyes/*-eye-trans-in": 0.2,
+  "mouth/mouth-angles": 0.4
+ },
+ "smile": 0.5,
+ "rest": {
+  "mouthSmile": 0.3,
+  "eyeWide": 0.15,
+  "browOuterUp": 0.1
+ },
+ "eyeSize": 1.42,
+ "headSize": 1.1,
+ "turn": [
+  6,
+  2,
+  0
+ ],
+ "skin": {
+  "tone": "#A06743",
+  "flush": 0.5,
+  "lips": 0.75,
+  "lipTone": "#8E4440"
+ },
+ "eyes": {
+  "colour": "#3A2012"
+ },
+ "brows": {
+  "height": 1.36,
+  "arch": 0.17,
+  "thick": 0.32,
+  "angle": 0.12,
+  "colour": "#20130D"
+ },
+ "hair": {
+  "colour": "#20120D",
+  "comb": "part",
+  "part": 0.2,
+  "long": [
+   1.9,
+   1.7,
+   1.8
+  ],
+  "volume": 0.12,
+  "lift": 0.5,
+  "hold": 0.8,
+  "fall": 1.6,
+  "curl": 0.085,
+  "wave": 0.42,
+  "curlFrom": 0.15,
+  "clump": 0.88,
+  "locks": 900,
+  "points": 46,
+  "loose": 0.12,
+  "keep": 44000,
+  "open": [
+   0.66,
+   0.86
+  ],
+  "line": -0.04
+ },
+ "wear": [
+  {
+   "piece": "tee",
+   "colour": "#EBC044",
+   "loose": 0.12,
+   "wide": 0.06
+  },
+  {
+   "piece": "glasses",
+   "colour": "#C99A3B",
+   "metal": 1,
+   "thick": 0.011,
+   "square": 2.0,
+   "size": 1.72,
+   "tall": 1
+  },
+  {
+   "piece": "nosepin"
+  }
+ ],
+ "seed": 11
+}

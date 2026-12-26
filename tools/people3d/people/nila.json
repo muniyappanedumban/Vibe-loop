@@ -1,0 +1,127 @@
+{
+ "id": "nila",
+ "age": 24,
+ "says": "Dark hair in a high bun, gold bell earrings and a green sari with a gold border",
+ "body": "female",
+ "mix": [
+  0.5,
+  0.2,
+  0.3
+ ],
+ "face": {
+  "eyes/*-eye-scale": 0.9,
+  "eyes/*-eye-corner2": 0.35,
+  "eyes/*-eye-bag": -0.4,
+  "eyes/*-eye-height2": 0.35,
+  "nose/nose-scale-vert": -0.35,
+  "nose/nose-scale-horiz": -0.1,
+  "nose/nose-point": 0.35,
+  "nose/nose-point-width": -0.3,
+  "nose/nose-scale-depth": 0.25,
+  "mouth/mouth-upperlip-volume": 0.35,
+  "mouth/mouth-lowerlip-volume": 0.3,
+  "neck/neck-scale-horiz": -0.6,
+  "forehead/forehead-scale-vert": -0.4,
+  "head/head-oval": 0.6,
+  "chin/chin-width": -0.6,
+  "chin/chin-bones": -0.6,
+  "cheek/*-cheek-volume": 0.1,
+  "chin/chin-height": -0.2,
+  "cheek/*-cheek-bones": -0.15,
+  "head/head-scale-horiz": -0.3,
+  "eyes/*-eye-trans-in": 0.2,
+  "mouth/mouth-angles": 0.4,
+  "head/head-round": 0.4
+ },
+ "smile": 0.5,
+ "rest": {
+  "mouthSmile": 0.3,
+  "eyeWide": 0.15,
+  "browOuterUp": 0.1
+ },
+ "eyeSize": 1.42,
+ "headSize": 1.1,
+ "turn": [
+  -8,
+  2,
+  0
+ ],
+ "skin": {
+  "tone": "#8A5534",
+  "flush": 0.4,
+  "lips": 0.75,
+  "lipTone": "#7E3A35"
+ },
+ "eyes": {
+  "colour": "#3A2012"
+ },
+ "brows": {
+  "height": 1.36,
+  "arch": 0.17,
+  "thick": 0.32,
+  "angle": 0.12,
+  "colour": "#20130D"
+ },
+ "hair": {
+  "colour": "#1A0F0B",
+  "comb": "to",
+  "at": [
+   0,
+   0.62,
+   0.8
+  ],
+  "long": [
+   2.2,
+   2.2,
+   2.2
+  ],
+  "lift": 0.06,
+  "volume": 0.03,
+  "curl": 0,
+  "fall": 0.2,
+  "clump": 0.25,
+  "uneven": 0,
+  "soft": 0,
+  "baby": 0.45,
+  "even": 3,
+  "line": -0.05,
+  "part": 0,
+  "tails": [
+   {
+    "kind": "bun",
+    "at": [
+     0,
+     0.62,
+     0.82
+    ],
+    "wide": 0.34
+   }
+  ]
+ },
+ "wear": [
+  {
+   "piece": "tee",
+   "colour": "#8E2F3C",
+   "kind": "silk",
+   "loose": 0.05,
+   "band": 0.05
+  },
+  {
+   "piece": "drape",
+   "how": "sari",
+   "colour": "#1E7A5A",
+   "kind": "silk",
+   "border": "#D9A93F",
+   "wide": 0.75,
+   "pleats": 6
+  },
+  {
+   "piece": "earrings",
+   "kind": "jhumka"
+  },
+  {
+   "piece": "dot"
+  }
+ ],
+ "seed": 5
+}
