@@ -24,7 +24,7 @@ const PRODUCT: Record<string, string> = { tip: 'Props (tips)', product: 'Stash (
 
 function Bars({ pts, k }: { pts: Day[]; k: 'users' | 'posts' }) {
   const max = Math.max(1, ...pts.map(p => p[k] ?? 0)); const every = Math.max(1, Math.ceil(pts.length / 6)); const lbl = (d: string) => `${+d.slice(8)}/${+d.slice(5, 7)}`;
-  return <div className="vbars" style={{ gap: pts.length > 14 ? 3 : 10 }}>{pts.map((p, i) => <div key={p.day} title={`${p.day}: ${p[k] ?? 0}`} style={{ minWidth: 0 }}><span className="num" style={{ fontSize: 10 }}>{pts.length > 14 ? '' : p[k] || ''}</span><i style={{ height: Math.max(2, ((p[k] ?? 0) / max) * 120) }} /><small style={{ whiteSpace: 'nowrap', fontSize: 10 }}>{i % every === 0 ? lbl(p.day) : ''}</small></div>)}</div>;
+  return <div className="vbars" style={{ gap: pts.length > 14 ? 3 : 10 }}>{pts.map((p, i) => <div key={p.day} title={`${p.day}: ${p[k] ?? 0}`} style={{ minWidth: 0 }}><span className="num" style={{ fontSize: 10 }}>{pts.length > 14 ? '' : p[k] || ''}</span><i style={{ height: Math.max(2, ((p[k] ?? 0) / max) * 120) }} /><small style={{ whiteSpace: 'nowrap', fontSize: 11 }}>{i % every === 0 ? lbl(p.day) : ''}</small></div>)}</div>;
 }
 
 export function BiPage() {

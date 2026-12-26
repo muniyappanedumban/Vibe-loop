@@ -110,6 +110,7 @@ STATEMENT_TIMEOUT_MS = int(os.environ.get("STATEMENT_TIMEOUT_MS", "15000"))
 REDIS_URL = os.environ.get("REDIS_URL", "").strip() or None
 # Set to 1 only when the API sits behind a proxy/load balancer you control that sets X-Forwarded-For.
 TRUST_PROXY = os.environ.get("TRUST_PROXY", "0") == "1"
+TRUST_PROXY_HOPS = max(1, int(os.environ.get("TRUST_PROXY_HOPS") or 1))      # how many proxies of ours stand before the API: 1 = Caddy (or nginx) alone, 2 = a cloud load balancer before it
 # Signed links for private chat attachments (opened outside the app, without the bearer header).
 MEDIA_LINK_TTL_SEC = int(os.environ.get("MEDIA_LINK_TTL_SEC", "900"))      # chat files: a link lives at most this long (one window, no grace); 15 min
 STORE_LINK_TTL_SEC = int(os.environ.get("STORE_LINK_TTL_SEC", "300"))      # a paid file's link: 5 min

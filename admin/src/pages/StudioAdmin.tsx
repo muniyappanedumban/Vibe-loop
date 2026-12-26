@@ -46,7 +46,7 @@ export function StudioAdmin() {
           <td>{k === 'export' ? <select aria-label={`${TOOL_TEXT[k]}: best quality`} value={t.maxQuality} onChange={e => set(k, { maxQuality: e.target.value })}>{(h?.qualities ?? [t.maxQuality]).map(x => <option key={x} value={x}>{codeWord(x)}</option>)}</select> : '-'}</td>
           <td><input aria-label={`${TOOL_TEXT[k]}: per day`} type="number" min={0} max={1000} value={t.perDay} onChange={e => set(k, { perDay: Number(e.target.value) })} /></td></tr>)}
       </tbody></table></div>
-      <button className="btn sm mt" disabled={busy || !dirty.size} onClick={save}>Save tools</button></> : <p className="muted">Loading…</p>}
+      <button className="btn sm mt" disabled={busy || !dirty.size} onClick={save}>Save tools</button></> : <p className="muted">{msg ? 'This part could not be loaded.' : 'Loading…'}</p>}
     </Card>
     {dl ? <Card title="Downloads of Glow media">
       <p className="muted small">Only for Drops whose author lets others save them. The author always gets their own file without a watermark. Hush media can never be downloaded.</p> <SwitchHere k={'mediaDownloads'} />

@@ -233,7 +233,7 @@ class DietRow(BaseModel): species: str = Field(max_length=12); fromKg: float = F
 class DietIn(BaseModel): rows: list[DietRow] = Field(max_length=200)
 
 @router.get("/admin/pets/diet")
-def admin_diet_now(a: M.User = Depends(perm("config.read")), db: Session = Depends(get_db)): return {"diet": cfg(db).get("diet") or []}
+def admin_diet_now(a: M.User = Depends(perm("config.read")), db: Session = Depends(get_db)): return {"diet": cfg(db).get("diet") or []}      # the panel's card "How much a pet eats"
 
 @router.put("/admin/pets/diet")
 def admin_diet(b: DietIn, a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):

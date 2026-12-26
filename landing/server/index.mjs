@@ -66,7 +66,7 @@ async function readBody(req, max = 16_384) {
 }
 
 function clientIp(req, cfg) {
-  if (cfg.trustProxy) { const f = req.headers['x-forwarded-for']; if (f) return String(f).split(',')[0].trim(); }
+  if (cfg.trustProxy) { const f = req.headers['x-forwarded-for']; if (f) return String(f).split(',').pop().trim(); }      // the last one is what our own proxy saw; the ones before it are the caller's words
   return req.socket.remoteAddress || 'unknown';
 }
 
@@ -301,7 +301,7 @@ async function remembered(cfg) {
   } catch { /* nothing kept yet: every product stays closed until the first answer */ }
 }
 async function remember(cfg) {
-  const text = JSON.stringify({ staff: hidden.staff, off: hidden.off, gone: hidden.gone, ...(JSON.stringify(hidden.words) === NONE ? {} : { words: hidden.words }) }); if (text === written || !cfg.dataDir) return;
+  const text = JSON.stringify({ staff: HIDEABLE.filter(x => hidden.staff.includes(x)), off: SECTIONS.filter(x => hidden.off.includes(x)), gone: Object.keys(PRODUCTS).filter(x => hidden.gone.includes(x)), ...(JSON.stringify(hidden.words) === NONE ? {} : { words: hidden.words }) }); if (text === written || !cfg.dataDir) return;
   try { await mkdir(cfg.dataDir, { recursive: true }); const to = join(cfg.dataDir, KEPT), part = `${to}.${process.pid}`; await writeFile(part, text, { mode: 0o600 }); await rename(part, to); written = text; } catch { /* a read-only copy: asked again after the next restart */ }
 }
 export const _resetHidden = () => { hidden = CLOSED(); written = ''; made.clear(); };

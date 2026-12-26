@@ -14,7 +14,7 @@ SAMPLE = {"name": "Music", "kind": "p", "fmt": "html", "handle": "riya.makes"}
 
 def _list(name: str) -> list[re.Pattern]:
     body = re.search(rf"const {name} = \[(.*?)\];\n", SITE.read_text(), re.S)[1]
-    found = re.findall(r"/(\^(?:\\.|\[(?:\\.|[^\]])*\]|[^/\[\\])*\$)/(?=[,\s\]]|$)", re.sub(r"^\s*//.*$", "", body, flags=re.M))
+    found = re.findall(r"/(\^(?:\\.|\[(?:\\.|[^\]\\])*\]|[^/\[\\])*\$)/(?=[,\s\]]|$)", re.sub(r"^\s*//.*$", "", body, flags=re.M))
     assert found, name; return [re.compile(x.replace("\\/", "/")) for x in found]
 
 
@@ -35,7 +35,7 @@ def test_the_website_hands_on_every_public_page():
 def test_a_public_page_holds_no_script_of_its_own():
     """static/site.js and static/player.js hold what the pages do. Only ld+json may stand inside."""
     files = [f for f in APP.glob("*.py") if re.search(r'APIRouter\(prefix="/_site"|@S\.router\.|public_site as S\b|public_site import [^\n]*\bpage\b', f.read_text())]; assert len(files) > 9
-    bad = [f"{f.name}: {m[0]}" for f in files for m in re.finditer(r"<script(?! src=| type=\"application/ld\+json\")[^>]*>|\son(?:click|submit|change|load|error|input)=", f.read_text())]
+    bad = [f"{f.name}: {m[0]}" for f in files for m in re.finditer(r"<script(?! src=| type=\"application/ld\+json\")[^>]*>|\son(?:click|submit|change|load|error|input)=", f.read_text(), re.I)]
     assert not bad, bad
 
 

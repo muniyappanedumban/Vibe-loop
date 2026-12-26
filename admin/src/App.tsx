@@ -12,7 +12,7 @@ import { AskWindow, ask, sure, tell, typed } from './Ask';
 import { WhyDoor } from './WhyDoor';
 import { FormChanges } from './FormChanges';
 import { APP_SCREENS, ESSENTIAL_SCREENS } from './appScreens';
-import { type ComponentType, Fragment, Suspense, lazy, createContext, useContext, useEffect, useMemo, useState, useRef } from 'react';
+import { type ComponentType, Fragment, Suspense, lazy, createContext, useCallback, useContext, useEffect, useMemo, useState, useRef } from 'react';
 import { actionWords, codeWord, detailWords } from './plainWords';
 import { MADE_BY } from './madeBy';
 import { featureOn, registryDefaults, type RegRow } from './switchState';
@@ -90,7 +90,8 @@ import { keyInWords, nameSwitches, switchName } from './plainWords';
 import { istToMs, msToIst } from './schedules';
 import { stopNote, waitingStops } from './stopNote';
 import { SignInProblems } from './pages/SignInProblems';
-import { ApprovalPending, STAFF, api, useApi, login, loginMfa, ApiError, getToken, getUser, setSession, API_URL, uploadFile, requestCode, loginWithCode, SWITCHED_OFF } from './api';
+import { ApprovalPending, STAFF, api, useApi, login, loginMfa, ApiError, getToken, getUser, setSession, API_URL, uploadFile, requestCode, loginWithCode, SWITCHED_OFF, tryAllAgain, useLost } from './api';
+import { forgetLost } from './lostReads';
 import { tagLike, was } from './settingsTag';
 import { StaffGoogleButton } from './pages/StaffGoogle';
 import { limitRows } from './limitRows';
@@ -740,7 +741,13 @@ function ApiErr({ msg, retry, off }: { msg: string; retry?: () => void; off?: st
   if (off) return <Card><TurnOn k={off} then={retry} /></Card>;      // a part that is off: its switch, in this place
   if (msg === SWITCHED_OFF) return <Card><b>Switched off</b><p className="muted">{msg}</p><a className="btn sm ghost" href="#/switchdesk">Open Switch desk</a></Card>;      // a part that is off is not a fault: no red box, no Retry
   return <Card className="apierr"><b>This could not be loaded</b><div className="errbox">{msg}</div>
-    {retry && <button className="btn sm ghost" onClick={retry}>Try again</button>}</Card>;
+    {retry && <button className="btn sm ghost" onClick={() => { retry(); tryAllAgain(); }}>Try again</button>}</Card>;
+}
+/** The page could not read everything: one line at the top with one "Try again" for all of it. Hidden where a card of the page has that button itself (.lostline in index.css). */
+function LostLine({ held, openAgain }: { held: boolean; openAgain: () => void }) {
+  if (!useLost()) return null;
+  return <div className="notready lostline" role="alert"><span className="grow">{held ? 'Some parts are still missing. What you typed is still here; opening the page again clears it.' : 'Some parts of this page could not be loaded.'}</span>
+    <button className="btn sm ghost" onClick={held ? openAgain : tryAllAgain}>{held ? 'Open the page again' : 'Try again'}</button></div>;
 }
 type Res<T> = { data: T | null; error: string | null; off?: string | null; loading: boolean; reload: () => void };
 /** Render children only when every resource loaded; otherwise an error or loading state. */
@@ -2022,7 +2029,7 @@ function LanguagesPage() {
             <div className="row"><button className="btn sm ghost" disabled={!ldDirty || busy} onClick={() => setLd(clone(lg.data!))}>Discard</button>
               <button className="btn sm prism" disabled={!ldDirty || busy} onClick={() => run(() => api('/admin/languages', { method: 'PUT', body: ld }), 'Saved successfully.', lg.reload)}>Save languages</button></div></div>
         </Card>
-        <Card title="Translation coverage" extra={<Fresh r={lr} />}>{ld.available.filter(l => l !== 'en').map(l => { const n = Object.keys(lr.data!.layers['lang:' + l]?.languages?.strings ?? {}).length;
+        <Card title="Translation coverage" extra={<Fresh r={lr} />}>{ld.available.some(l => l !== 'en') ? null : <p className="small muted">Only English so far.</p>}{ld.available.filter(l => l !== 'en').map(l => { const n = Object.keys(lr.data!.layers['lang:' + l]?.languages?.strings ?? {}).length;
           return <a key={l} href={'#/languages?lang=' + l} className={'qrow langrow' + (l === code ? ' on' : '')}><span><b>{LANG_NAMES[l] ?? l}</b> <code>{l}</code></span><Bar v={n} max={Math.max(keys.length, 1)} /><span className="num">{n}/{keys.length}</span></a>; })}</Card>
       </div>
       <Card title={`Strings · lang:${code} (${LANG_NAMES[code] ?? code})`} extra={<div className="row"><Pill tone="violet">{done}/{keys.length} translated</Pill>{sDirty ? <Pill tone="amber">Unsaved</Pill> : <Pill tone="gray">Saved</Pill>}<Search v={q} set={setQ} ph="Filter keys…" /></div>}>
@@ -3557,7 +3564,12 @@ function Console() {
   const can = (k: string) => !PAGE_PERM[k] || PAGE_PERM[k]!.split('|').some(x => !!mp.data?.perms.includes(x));   // a|b: either
   // Admin Manager V2: the server switch adminLayoutV2 (config base features, OFF unless the owner turns it on). Strict: only true counts.
   const layers = useApi<LayersRes>('/admin/config/layers'); const v2 = layers.data?.layers.base?.features?.adminLayoutV2 === true;
-  const [reads] = useState(() => new PageReads()); const [afresh, setAfresh] = useState(0); useEffect(() => { const f = () => setAfresh(x => x + 1); addEventListener('vl-turned-on', f); return () => removeEventListener('vl-turned-on', f); }, []); useEffect(() => { const f = (e: Event) => setToast((e as CustomEvent<string>).detail); addEventListener('vl-said', f); return () => removeEventListener('vl-said', f); }, []);      // a part was turned on: the page loads again with it
+  const [reads] = useState(() => new PageReads()); const [afresh, setAfresh] = useState(0);
+  // Reads a page makes by itself can only be asked again by opening the page again. Something typed is never thrown away for that: then the line at the top says so.
+  const typed = useRef(false); const [held, setHeld] = useState(false); const openAgain = useCallback(() => { typed.current = false; setHeld(false); forgetLost(); setAfresh(x => x + 1); }, []);
+  useEffect(() => { typed.current = false; setHeld(false); forgetLost(); }, [slug]);
+  useEffect(() => { const f = (e: Event) => { if (typed.current) { e.preventDefault(); setHeld(true); } else openAgain(); }; addEventListener('vl-read-again', f); return () => removeEventListener('vl-read-again', f); }, [openAgain]);
+  useEffect(() => { const f = () => setAfresh(x => x + 1); addEventListener('vl-turned-on', f); return () => removeEventListener('vl-turned-on', f); }, []); useEffect(() => { const f = (e: Event) => setToast((e as CustomEvent<string>).detail); addEventListener('vl-said', f); return () => removeEventListener('vl-said', f); }, []);      // a part was turned on: the page loads again with it
   const hid = useHiddenPages(); const pages = PAGES.filter(([k]) => can(k) && !HIDDEN_PAGES.includes(k) && !hid.includes(k));   // hid: the pages staff switched off (AdminPages)
   useEffect(() => { countOpen(slug, localStorage); }, [slug]);
   useEffect(() => { const k = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); (document.querySelector('.topsearch input') as HTMLInputElement | null)?.focus(); } }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);   // Cmd/Ctrl+K: the search box on every page
@@ -3590,7 +3602,7 @@ function Console() {
             <ReportFiles /><LookPicker />
             <button className="btn sm ghost" onClick={() => setSession(null)}>Sign out</button></div>
         </header>
-        <div className="content">{closedNote(slug, sectionOf(slug), mp.data?.closed) && <p className="notready" role="note"><Icon name="key" size={16} /><span>{closedNote(slug, sectionOf(slug), mp.data?.closed)}</span></p>}<div className="pagehead">{!NO_WHY.includes(slug) && HELP[slug] ? <p className="pagewhy">{HELP[slug]}{NEXT[slug] ? <span> {NEXT[slug]}</span> : null}</p> : <span />}<PageFresh reads={reads} /><div id={PAGE_ACTIONS_ID} className="row pageacts" /></div>{REPORT_PAGES.includes(slug) ? <p className="small muted reportnote">{REPORT_NOTE}</p> : null}<PermCtx.Provider value={mp.data}>{mp.error ? <ApiErr msg={mp.error} retry={mp.reload} /> : !mp.data ? <p className="loading">Loading your permissions…</p>
+        <div className="content" onInput={() => { typed.current = true; }}><LostLine held={held} openAgain={openAgain} />{closedNote(slug, sectionOf(slug), mp.data?.closed) && <p className="notready" role="note"><Icon name="key" size={16} /><span>{closedNote(slug, sectionOf(slug), mp.data?.closed)}</span></p>}<div className="pagehead">{!NO_WHY.includes(slug) && HELP[slug] ? <p className="pagewhy">{HELP[slug]}{NEXT[slug] ? <span> {NEXT[slug]}</span> : null}</p> : <span />}<PageFresh reads={reads} /><div id={PAGE_ACTIONS_ID} className="row pageacts" /></div>{REPORT_PAGES.includes(slug) ? <p className="small muted reportnote">{REPORT_NOTE}</p> : null}<PermCtx.Provider value={mp.data}>{mp.error ? <ApiErr msg={mp.error} retry={mp.reload} /> : !mp.data ? <p className="loading">Loading your permissions…</p>
           : can(slug) ? <>{['announcements', 'boosts', 'promocentre', 'promos'].includes(slug) ? <ContentApprovals /> : null}<Suspense fallback={<Card><p className="muted">Loading…</p></Card>}><ReadsCtx.Provider value={reads}><View key={afresh} /></ReadsCtx.Provider></Suspense><HiddenParts /></> : <Card title="No access"><p className="muted">Your role ({mp.data.role.replace(/_/g, ' ')}) doesn't include <code>{PAGE_PERM[slug]?.split('|').join(' or ')}</code>. Ask the owner to grant it in the Roles and permissions.</p></Card>}</PermCtx.Provider></div>
       </main>
       {mp.data ? <ExportTray /> : null}

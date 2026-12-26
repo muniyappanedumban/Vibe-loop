@@ -89,11 +89,11 @@ export function SmartFilters() {
         <div className="row">
           <select aria-label="Font" value={draft.font} onChange={e => setDraft({ ...draft, font: e.target.value })}>{list.fonts.map(f => <option key={f} value={f}>{codeWord(f)}</option>)}</select>
           <input aria-label="Size" type="number" min={8} max={200} value={draft.size} onChange={e => setDraft({ ...draft, size: Number(e.target.value) })} style={{ width: 70 }} />
-          <input aria-label="Colour" value={draft.color} onChange={e => setDraft({ ...draft, color: e.target.value })} style={{ width: 90 }} />
+          <input aria-label="Colour" value={draft.color} onChange={e => setDraft({ ...draft, color: e.target.value })} style={{ width: 120 }} />
           <select aria-label="Animation" value={draft.animation} onChange={e => setDraft({ ...draft, animation: e.target.value })}>{list.animations.map(a => <option key={a} value={a}>{codeWord(a)}</option>)}</select>
           <input aria-label="Plans" placeholder="Plans (ids, comma separated; empty = everyone)" value={draft.plans} onChange={e => setDraft({ ...draft, plans: e.target.value })} />
         </div>
-        <p className="muted small">Placeholders the phone fills: {list.placeholders.map(p => `{${p}}`).join(' ')}. Preview: <b style={{ color: draft.color }}>{fill(draft.en) || '—'}</b></p>
+        <p className="muted small">Placeholders the phone fills: {list.placeholders.map(p => `{${p}}`).join(' ')}. Preview: {fill(draft.en) ? <b style={{ color: draft.color }}>{fill(draft.en)}</b> : '—'}</p>
         <button className="btn sm prism" disabled={busy || !draft.name || !draft.category || !draft.en} onClick={create}>Create draft</button>
       </Card>
       <Card title={`Templates · ${list.items.length}`}>

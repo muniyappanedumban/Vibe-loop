@@ -11,9 +11,9 @@ type Props = { /** the list's own name */ table: string; f: Record<string, Choic
 export function SavedFilterBar(p: Props) { return useContext(PermCtx)?.tools?.savedFilters === true ? <Bar {...p} /> : null; }
 
 function Bar({ table, f, then }: Props) {
-  const uid = getUser()?.id; const [list, setList] = useState<Saved[]>(() => readSaved(table, uid)); const [name, setName] = useState(''); const [edit, setEdit] = useState(false);
+  const staff = getUser()?.id; const [list, setList] = useState<Saved[]>(() => readSaved(table, staff)); const [name, setName] = useState(''); const [edit, setEdit] = useState(false);
   const now = chosen(f), n = activeCount(now), known = list.some(s => sameSet(s.f, now));
-  const put = (l: Saved[]) => { setList(l); writeSaved(table, l, uid); if (!l.length) setEdit(false); };
+  const put = (l: Saved[]) => { setList(l); writeSaved(table, l, staff); if (!l.length) setEdit(false); };
   const use = (to: Record<string, string>) => { for (const [k, [v, set, normal = '']] of Object.entries(f)) if ((to[k] ?? normal) !== v) set(to[k] ?? normal); then?.(); };
   const rename = async (s: Saved) => { const to = await ask(`New name for "${s.name}"`, s.name); if (to?.trim()) put(renameSaved(list, s.name, to)); };
   if (!n && !list.length) return null;

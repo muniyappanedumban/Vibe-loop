@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore, useContext, use
 import { ReadsCtx } from './pageReads';
 import { refusal, SWITCHED_OFF } from './refusal';
 import { noteClosed, noteOpen } from './switchedOff';
+import { askLost, isLoss, lostCount, noteLost, onLost } from './lostReads';
 export { SWITCHED_OFF };
 import { CHANGED, keepTags, withWas } from './settingsTag';
 import { LAYERS, REGISTRY, asksRegistry, changesOf, needs, withReason, type Needs } from './saveDoor';
@@ -106,9 +107,11 @@ async function whyNeed(path: string, o: Opts): Promise<WhyNeed | null> {
 }
 /** A page never says "Loading…" for ever: a read without an answer ends here. Changes have no limit, so nobody presses twice for one that is still running. */
 const READ_MS = 60_000;
+/** Is the page that asked still the open one? An answer for a page that was left says nothing about this one. */
+const onPage = (hash: string) => hash === location.hash.split('?')[0];
 
 /** asked: the page put its own questions (the settings editor, the Switch desk). why: the typed reason, kept beside the change in the history. */
-type Opts = { method?: string; body?: unknown; asked?: boolean; why?: string };
+type Opts = { method?: string; body?: unknown; asked?: boolean; why?: string; /** useApi: this read asks again by itself */ asksAgain?: boolean };
 export async function api<T = unknown>(path: string, opts: Opts = {}): Promise<T> {
   const write = (opts.method ?? 'GET') !== 'GET';
   if (write && whyHandler && !opts.asked && opts.why === undefined) {
@@ -133,13 +136,14 @@ async function send<T>(path: string, opts: Opts, stepUp?: string, retried = fals
     res = await fetch(API_URL + withWas(path, opts.method, opts.body), { method: opts.method ?? 'GET', headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body), ...(read ? { signal: AbortSignal.timeout(READ_MS) } : {}) });
     text = await res.text();
   } catch (e) {
+    if (read && onPage(here)) noteLost(path, true, opts.asksAgain);
     if ((e as Error)?.name === 'TimeoutError') throw new ApiError('LoopVib is taking too long to answer. Try again in a moment.', 0);
     throw new ApiError('LoopVib can’t be reached right now. Check your connection and try again.', 0);
   }
   let data: unknown = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = text; }
   const reads = read, offKey = res.headers?.get('X-Switch-Off') ?? null;
-  if (reads && here === location.hash.split('?')[0]) { if (offKey && !path.startsWith('/admin/turn-on/')) noteClosed(path, offKey); else if (res.ok) noteOpen(path); }      // an answer for a page that was left says nothing about this one
+  if (reads && onPage(here)) { noteLost(path, isLoss(res.status, (data as { detail?: unknown } | null)?.detail), opts.asksAgain); if (offKey && !path.startsWith('/admin/turn-on/')) noteClosed(path, offKey); else if (res.ok) noteOpen(path); }
   if (!res.ok) {
     const d = (data as { detail?: unknown } | null)?.detail;
     const need = res.status === 401 && d && typeof d === 'object' && (d as { code?: string }).code === 'step_up_required' ? d as StepUpNeed : null;
@@ -231,11 +235,16 @@ export function useShows(path: string | null) { useEffect(() => { if (!path?.sta
 /** The reads that failed because of the connection or the server, on the page that is open. One "Try again" asks for all of them, and so does the connection when it
  *  comes back. Before 26 Dec every card had to be pressed by itself. */
 const failed = new Set<() => void>();
-export function tryAllAgain(): void { const all = [...failed]; failed.clear(); for (const again of all) again(); }
+/** One press asks for everything the page did not get: useApi by itself, a page that reads with api() by opening it again ('vl-read-again', the frame in App.tsx). */
+export function tryAllAgain(): void { askLost(() => { const all = [...failed]; failed.clear(); for (const again of all) again(); }, () => window.dispatchEvent(new Event('vl-read-again', { cancelable: true }))); }
+export const useLost = () => useSyncExternalStore(onLost, lostCount);
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('online', tryAllAgain);
 
+/** What the signed-in person may do is asked by many cards of one page. The last answer stands until the new one is there, so nothing jumps and nothing disappears when the connection does. */
+const MINE = '/admin/me/permissions'; let mine: { tok: string | null; d: unknown } | null = null;
+
 export function useApi<T>(path: string | null) {
-  const [data, setData] = useState<T | null>(null);
+  const [data, setData] = useState<T | null>(() => path === MINE && mine && mine.tok === getToken() ? mine.d as T : null);
   const [error, setError] = useState<string | null>(null); const [off, setOff] = useState<string | null>(null);      // off: the switch that closed it
   const [loading, setLoading] = useState(!!path);
   const [n, setN] = useState(0); const [at, setAt] = useState<number | null>(null);      // at: when it last loaded (UX 55, "Updated N min ago")
@@ -243,7 +252,7 @@ export function useApi<T>(path: string | null) {
   useEffect(() => {
     if (!path) { setLoading(false); return; }
     let live = true; setLoading(true);
-    api<T>(path).then(d => { if (live) { setData(d); setError(null); setOff(null); setAt(Date.now()); } }, e => { if (live) { const s = (e as ApiError).status; if (s === 0 || s >= 500) failed.add(again); setError(loadError(e as Error)); setOff((e as ApiError).off ?? null); } }).finally(() => live && setLoading(false));
+    api<T>(path, { asksAgain: true }).then(d => { if (path === MINE) mine = { tok: getToken(), d }; if (live) { setData(d); setError(null); setOff(null); setAt(Date.now()); } }, e => { if (live) { const s = (e as ApiError).status; if (s === 0 || s >= 500) failed.add(again); setError(loadError(e as Error)); setOff((e as ApiError).off ?? null); } }).finally(() => live && setLoading(false));
     return () => { live = false; failed.delete(again); };
   }, [path, n, again]);
   useShows(data !== null && !error ? path : null);
