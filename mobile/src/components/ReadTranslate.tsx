@@ -30,7 +30,7 @@ export function ReadAloud({ text, lang = 'en' }: { text: string; lang?: string }
     if (had && Date.now() < ends(had)) { if (had !== url) setUrl(had); else try { player.seekTo(0); player.play(); } catch {} return; } setBusy(true);
     call<{ url: string; second?: boolean }>('POST', '/speech/say', { text: text.slice(0, 1500), lang: v, ...(second ? { second } : {}) }).then(r => { const other = second && r.second === true; setKept(k => ({ ...k, [other ? 'other' : 'usual']: r.url })); setUrl(r.url); if (second && !other) setErr($t('app.components.ReadTranslate.other_not_now', 'The other voice is not ready just now. This is the usual voice.')); }).catch(e => setErr(e.message)).finally(() => setBusy(false)); };
   const other = on('secondVoice') && !!c.second?.includes(v);
-  return <View><Pressable onPress={() => go()} disabled={busy} accessibilityRole="button" accessibilityLabel="Read aloud" hitSlop={8} style={{ marginTop: 4 }}>
+  return <View><Pressable onPress={() => go()} disabled={busy} accessibilityRole="button" accessibilityLabel={$t("app.components.ReadTranslate.read_aloud", "Read aloud")} hitSlop={8} style={{ marginTop: 4 }}>
     <Text style={[T.small, { color: linkInk(), fontWeight: '700' }]}>{busy ? 'Preparing…' : 'Read aloud'}</Text>{err ? <Text style={T.tiny}>{err}</Text> : null}</Pressable>
     {other ? <Pressable onPress={() => go(true)} disabled={busy} accessibilityRole="button" hitSlop={8} style={{ marginTop: 4 }}><Text style={[T.small, { color: linkInk(), fontWeight: '700' }]}>{$t('app.components.ReadTranslate.other_voice', 'Hear it in another voice')}</Text></Pressable> : null}</View>;
 }
@@ -43,5 +43,5 @@ export function Translate({ text }: { text: string }) {
     call<{ text: string; source: string }>('POST', '/translate', { text: text.slice(0, 5000), target }).then(r => setOut(r.source === target ? text : r.text)).catch(e => setErr(e.message)).finally(() => setBusy(false)); };
   return <View style={{ marginTop: 4 }}>
     <Pressable onPress={go} disabled={busy} accessibilityRole="button" hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }}><Text style={[T.small, { color: linkInk(), fontWeight: '700' }]}>{busy ? 'Translating…' : out ? 'Show original' : 'See translation'}</Text></Pressable>
-    {out ? <Text style={[T.body, { marginTop: 4 }]}>{out}<Text style={T.tiny}>{'\n'}Machine translation</Text></Text> : null}{err ? <Text style={T.tiny}>{err}</Text> : null}</View>;
+    {out ? <Text style={[T.body, { marginTop: 4 }]}>{out}<Text style={T.tiny}>{'\n'}{$t("app.components.ReadTranslate.machine_translation", "Machine translation")}</Text></Text> : null}{err ? <Text style={T.tiny}>{err}</Text> : null}</View>;
 }

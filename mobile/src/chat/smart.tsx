@@ -59,7 +59,7 @@ export const tok = {
 /** R154: what is near a place somebody sent. Asked only on a tap, and only about the area (about 1 km): the exact point stays in the chat. */
 function NearPlace({ p, color }: { p: { lat: number; lng: number; name: string }; color: string }) {
   const on = useTravelOn('travel', 'hush'); if (!on) return null;
-  return <Pressable onPress={() => openRoute('TravelPlace', { name: p.name || 'Place', lat: Math.round(p.lat * 100) / 100, lng: Math.round(p.lng * 100) / 100 })} accessibilityRole="button" style={{ minHeight: 40, justifyContent: 'center' }}><Text style={{ color, fontWeight: '700' }}>What’s near</Text></Pressable>;
+  return <Pressable onPress={() => openRoute('TravelPlace', { name: p.name || 'Place', lat: Math.round(p.lat * 100) / 100, lng: Math.round(p.lng * 100) / 100 })} accessibilityRole="button" style={{ minHeight: 40, justifyContent: 'center' }}><Text style={{ color, fontWeight: '700' }}>{$t("app.chat.smart.what_s_near", "What’s near")}</Text></Pressable>;
 }
 function Countdown({ at }: { at: number }) {
   const [now, setNow] = useState(Date.now()); useEffect(() => { const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i); }, []);

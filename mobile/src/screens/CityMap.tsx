@@ -247,7 +247,7 @@ export function CityMap({ route, navigation }: any) {
           {info.streets && !off && !isGoal ? <PlaceWords id={sel.id} side={side} /> : null}
           {sel.id.startsWith('mark:') ? <View style={{ flexDirection: 'row', gap: 8, marginTop: S.xs }}><Btn small kind="ink" title={$t('app.screens.CityMap.still_there', 'Still there')} onPress={() => voteMark(sel.id.slice(5), true)} /><Btn small kind="ghost" title={$t('app.screens.CityMap.not_there', 'Not there')} onPress={() => voteMark(sel.id.slice(5), false)} /></View> : null}
           {moreLines(sel.kind, sel.more).map(l => <Text key={l} style={[T.small, { color: C.inkSoft }]}>{l}</Text>)}</View>
-          <Pressable onPress={() => setSel(null)} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10}><Icon name="close" size={20} color={C.ink} /></Pressable></View>
+          <Pressable onPress={() => setSel(null)} accessibilityRole="button" accessibilityLabel={$t("app.screens.CityMap.close", "Close")} hitSlop={10}><Icon name="close" size={20} color={C.ink} /></Pressable></View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}>
           {info.route && !off ? <Btn small kind="ink" icon="compass" title={dir ? $t("app.screens.CityMap.dir_close", "Close directions") : $t("app.components.MapRoute.title", "Directions")} onPress={() => setDir(!dir)} /> : null}
           {(isGoal ? !info.route || off : info.go && !info.route) ? <Btn small kind="ink" icon="compass" title={$t('app.screens.WaysToGo.own_map', "Directions in your map app")} onPress={() => openMapApp(sel)} /> : null}
