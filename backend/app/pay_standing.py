@@ -18,7 +18,7 @@ NAMES = {"created": "Started", "pending": "Waiting for the payer", "processing":
 
 def on(db: Session) -> bool:
     from .realtime import feature
-    return feature(db, None, SWITCH) is True
+    return feature(db, None, "payStatuses") is True
 
 def expr():
     from .models_recon import Refund as R

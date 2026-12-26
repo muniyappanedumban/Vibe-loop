@@ -35,7 +35,7 @@ def plan(db: Session, u: M.User | None, kind: str, amount: int, note: str = "") 
     """The parts for this amount, from staff's numbers only. None: this can't be paid in parts."""
     from .realtime import feature
     r = rules(db).get(kind)
-    if kind not in KINDS or not r or note.startswith(("renewal:", "change:")) or amount < r["least"] or feature(db, u, SWITCH) is not True: return None
+    if kind not in KINDS or not r or note.startswith(("renewal:", "change:")) or amount < r["least"] or feature(db, u, "payParts") is not True: return None
     n = r["count"]; first = -(-amount * r["first"] // 100); rest = amount - first; each = rest // (n - 1); now = M.now_ms()
     if first < 100 or each < 100: return None
     return [{"n": i + 1, "amount": first if i == 0 else each if i < n - 1 else rest - each * (n - 2), "due": now + i * r["days"] * DAY} for i in range(n)]
@@ -88,7 +88,7 @@ def view(db: Session, o: M.Order) -> dict | None:
 # ---------------------------------------------------------------- money came
 def main_of(db: Session, o: M.Order) -> M.Order | None: return db.get(M.Order, o.ref_id) if o.kind == KIND else None
 
-def hold(db: Session, oid: str) -> M.Order | None:
+def lock_all(db: Session, oid: str) -> M.Order | None:
     """Lock order: the parts by their ids, then the order itself (ordp_ stands after every ord_)."""
     from .pay_orders import locked
     r = db.get(M.KV, (NS, oid), populate_existing=True)
@@ -122,7 +122,7 @@ def _send_back(db: Session, p: M.Order, why: str) -> None:
 
 def close(db: Session, oid: str, by: str, why: str) -> M.Order:
     from .pay_orders import UNRESOLVED
-    o = hold(db, oid); r = kv_lock(db, NS, oid)
+    o = lock_all(db, oid); r = kv_lock(db, NS, oid)
     if not o or not r.value or o.status != "created" or r.value["state"] != "open": raise HTTPException(409, "This isn't open any more")
     ids = [x["order"] for x in r.value["parts"] if x.get("order")]; ps = list(db.scalars(select(M.Order).where(M.Order.id.in_(ids or [""]))))
     if any(p.status in UNRESOLVED for p in ps): raise HTTPException(409, "We are still waiting to hear about one part. Try again in a minute")
@@ -208,7 +208,7 @@ def desk(a: M.User = Depends(READ), db: Session = Depends(get_db)):
     from .realtime import feature
     v = rules(db); rs = db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.value["state"].as_string() == "open").order_by(M.KV.key).limit(200)).all(); os = {o.id: o for o in db.scalars(select(M.Order).where(M.Order.id.in_([r.key for r in rs] or [""])))}
     who = {x.id: x.handle for x in db.scalars(select(M.User).where(M.User.id.in_([r.value["uid"] for r in rs] or [""])))}
-    return {"on": feature(db, None, SWITCH) is True, "kinds": [{"kind": k, "name": NAMES[k], "rule": v.get(k)} for k in KINDS], "open": [{**view(db, os[r.key]), "handle": who.get(r.value["uid"]), "what": r.value["what"]} for r in rs if r.key in os]}
+    return {"on": feature(db, None, "payParts") is True, "kinds": [{"kind": k, "name": NAMES[k], "rule": v.get(k)} for k in KINDS], "open": [{**view(db, os[r.key]), "handle": who.get(r.value["uid"]), "what": r.value["what"]} for r in rs if r.key in os]}
 
 @router.put("/admin/money/parts/{kind}")
 def put_rule(kind: str, b: RuleIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):

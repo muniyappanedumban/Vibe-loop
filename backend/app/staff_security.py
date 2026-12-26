@@ -103,7 +103,7 @@ RECORDS = (("/admin/bills/", "oid", lambda: (M.Order, "user_id")),      # a bill
            ("/admin/ledger/creators/", "cid", lambda: (M.User, "id")), ("/admin/earn/creators/", "cid", lambda: (M.User, "id")), ("/admin/books/statements/", "cid", lambda: (M.User, "id")),
            ("/admin/onetap/orders/", "oid", lambda: (__import__("app.models_onetap", fromlist=["OneTapOrder"]).OneTapOrder, "user_id")), ("/admin/subscriptions/", "sid", lambda: (M.Subscription, "user_id")),
            ("/admin/support/tickets/", "tid", lambda: (M.Ticket, "reporter_id")), ("/admin/speakup/", "tid", lambda: (M.Ticket, "reporter_id")),
-           ("/admin/money/refund-requests/", "tid", lambda: (M.Ticket, "reporter_id")), ("/admin/money/orders/", "oid", lambda: (M.Order, "user_id")),
+           ("/admin/money/refund-requests/", "tid", lambda: (M.Ticket, "reporter_id")), ("/admin/money/orders/", "oid", lambda: (M.Order, "user_id")), ("/admin/money/parts/", "oid", lambda: (M.Order, "user_id")),
            ("/admin/emergency/requests/", "rid", lambda: (__import__("app.emergency", fromlist=["EmergencyRequest"]).EmergencyRequest, "user_id")),
            ("/admin/trust/docs/", "did", lambda: (__import__("app.trust_models", fromlist=["TrustDoc"]).TrustDoc, "user_id")),
            ("/admin/trust/checks/", "cid", lambda: (__import__("app.trust_models", fromlist=["TrustCheck"]).TrustCheck, "user_id")),

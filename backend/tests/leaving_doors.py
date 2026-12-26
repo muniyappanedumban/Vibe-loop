@@ -181,6 +181,8 @@ KEPT = {
         "POST /onetap/requests/{rid}/answer"],
     "a shop order's delivery (shop_shipping.py, vibeloop4): only the buyer or the seller of that order; the address is the buyer's own, and the chat note goes into their existing order chat through publish_msg, whose rules hold": [
         "PUT /biz-orders/{oid}/address", "POST /biz-orders/{oid}/shipped", "POST /biz-orders/{oid}/received"],
+    "pay in parts (pay_parts.py, vibeloop5): the next part of the caller's own order; create_order answers with that order only and names nobody": [
+        "POST /me/orders/{oid}/parts/pay"],
     "creator early access (L1415, early_access.py, vibeloop4): the buyer pays for one Drop; create_order answers with the caller's own order only, and a leaving or blocked author's Drop is never offered": [
         "POST /posts/{pid}/early-access/buy"],
     "share groups (chosen_posts.py): the only name written here is the group's own, as its owner typed it; the people are picked() and listed by _people(), which leave out who is leaving": [

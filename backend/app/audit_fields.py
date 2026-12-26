@@ -23,7 +23,7 @@ def on(db: Session) -> bool:
     """Not realtime.feature(): that would name this switch on every page where staff change something."""
     if SWITCH not in db.info:
         from .config_resolver import features_of
-        with db.no_autoflush: db.info[SWITCH] = features_of(db, None).get(SWITCH) is True
+        with db.no_autoflush: db.info[SWITCH] = features_of(db, None).get("auditFields") is True
     return db.info[SWITCH]
 
 def _safe(k: str, v):

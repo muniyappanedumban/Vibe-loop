@@ -22,7 +22,7 @@ SWITCH, NS, DAY, DAYS = "planTransfer", "plangive", 86_400_000, 7; router = APIR
 BASE["features"].setdefault(SWITCH, False); META.setdefault(SWITCH, ("money", "vibeloop5", "money", []))
 NOT_THEM = "This person can't take over a plan"
 
-def on(db: Session, u: M.User) -> bool: return feature(db, u, SWITCH) is True
+def on(db: Session, u: M.User) -> bool: return feature(db, u, "planTransfer") is True
 
 def _why_not(db: Session, s: M.Subscription) -> str | None:
     from .play_billing import row
@@ -37,6 +37,11 @@ def _why_not(db: Session, s: M.Subscription) -> str | None:
 
 def _live(r: M.KV | None) -> dict | None: return r.value if r and isinstance(r.value, dict) and r.value.get("until", 0) > M.now_ms() else None
 
+def _to(db: Session, u: M.User, s: M.Subscription | None) -> tuple[dict, M.User] | None:
+    """This person's own standing offer and who it is for. Somebody who left or was closed meanwhile: the offer counts no more, and nobody is named."""
+    v = _live(db.get(M.KV, (NS, s.id))) if s else None; t = db.get(M.User, v["to"]) if v and v["from"] == u.id else None
+    return (v, t) if t and not gone_for(u, t) else None
+
 def _got(db: Session, u: M.User) -> tuple[M.Subscription, dict, M.User] | None:
     """The newest offer to this person that still stands."""
     for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.value["to"].as_string() == u.id).order_by(M.KV.key.desc()).limit(20)):
@@ -45,9 +50,9 @@ def _got(db: Session, u: M.User) -> tuple[M.Subscription, dict, M.User] | None:
     return None
 
 def state(db: Session, u: M.User) -> dict:
-    s = current_sub(db, u.id); v = _live(db.get(M.KV, (NS, s.id))) if s else None; why = _why_not(db, s) if s else "No plan"; t = db.get(M.User, v["to"]) if v and v["from"] == u.id else None
+    s = current_sub(db, u.id); why = _why_not(db, s) if s else "No plan"; m = _to(db, u, s)
     g = _got(db, u) if on(db, u) else None; p = db.get(M.Plan, g[0].plan_id) if g else None
-    return {"on": on(db, u), "canGive": bool(s) and not why and not t, "why": why if s else None, "offered": {"handle": t.handle, "until": v["until"]} if t else None,
+    return {"on": on(db, u), "canGive": bool(s) and not why and not m, "why": why if s else None, "offered": {"handle": m[1].handle, "until": m[0]["until"]} if m else None,
             "got": {"id": g[0].id, "from": g[2].handle, "planName": p.name if p else "", "until": g[0].renews_at, "offerEnds": g[1]["until"]} if g else None}
 
 def _notice(db: Session, uid: str, title: str, body: str) -> None: db.add(M.Notice(user_id=uid, kind="subscription", title=title, body=body, route="Subscription"))
@@ -68,7 +73,7 @@ def give(b: GiveIn, u: M.User = Depends(current_user), db: Session = Depends(get
     if why := _why_not(db, s): raise HTTPException(409, why)
     if gone_for(u, t): raise HTTPException(404, "No one with that @ID")
     if t.id == u.id: raise HTTPException(400, "You already have the plan")
-    if _live(db.get(M.KV, (NS, s.id))): raise HTTPException(409, "You have offered this plan to somebody. Take that back first")
+    if _to(db, u, s): raise HTTPException(409, "You have offered this plan to somebody. Take that back first")
     if blocked_between(db, u.id, t.id) or not is_known_adult(t) or not on(db, t): raise HTTPException(409, NOT_THEM)      # which of these it is stays theirs
     p = db.get(M.Plan, s.plan_id); db.merge(M.KV(ns=NS, key=s.id, value={"from": u.id, "to": t.id, "at": M.now_ms(), "until": M.now_ms() + DAYS * DAY}))
     _notice(db, t.id, "You are offered a plan", f"@{u.handle.lstrip('@')} wants to hand over {p.name if p else 'a plan'} to you. Say yes or no in My plan."); audit(db, u.handle, "subscription.give_offer", f"{s.id} {t.id}"); db.commit(); return state(db, u)

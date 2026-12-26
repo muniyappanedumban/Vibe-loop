@@ -82,7 +82,7 @@ MOST = {"paise": 100_000_000, "days": 90, "percent": 50}
 
 def on(db: Session) -> bool:
     from .realtime import feature
-    return feature(db, None, SWITCH) is True
+    return feature(db, None, "ruleChanges") is True
 
 def _now(db: Session, kind: str) -> dict[str, dict]: return {f["key"]: f for f in KINDS[kind][1](db)}
 

@@ -28,7 +28,7 @@ NAMES = {"company": "Payments and refunds with the payment companies", "bank": "
 
 def on(db: Session) -> bool:
     from .realtime import feature
-    return feature(db, None, SWITCH) is True
+    return feature(db, None, "payMatch") is True
 
 def _issue(kind: str, sev: str, oid: str | None, detail: str, **more) -> dict: return {"kind": kind, "severity": sev, "orderId": oid, "detail": detail, **more}
 

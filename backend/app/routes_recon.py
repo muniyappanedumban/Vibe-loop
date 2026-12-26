@@ -123,7 +123,7 @@ def order_media_lines(oid: str, a: M.User = Depends(FIN), db: Session = Depends(
 def create_refund(b: RefundIn, a: M.User = Depends(perm("refunds")), db: Session = Depends(get_db)):
     from .pay_orders import locked
     from . import pay_parts
-    if b.orderId.startswith("ordp_"): pay_parts.hold(db, b.orderId)      # lock order: its parts first
+    if b.orderId.startswith("ordp_"): pay_parts.lock_all(db, b.orderId)      # lock order: its parts first
     o = locked(db, b.orderId)   # two requests at once: the second counts the first one's amount
     if not o: raise HTTPException(404, "Order not found")
     if not may_go_back(db, o): raise HTTPException(409, f"Only paid orders can be refunded (status: {o.status})")

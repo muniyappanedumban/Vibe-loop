@@ -410,3 +410,8 @@
 /admin/people3d/jobs/{jid}
 /admin/people3d/jobs/{jid}/file/{name}
 /admin/rights/assets/{aid}/picture
+/admin/money/parts/{kind}
+/admin/money/plan-moves/{pid}
+/admin/rule-changes/{rid}
+/admin/rule-changes/{rid}/ask
+/admin/rule-changes/{rid}/back
