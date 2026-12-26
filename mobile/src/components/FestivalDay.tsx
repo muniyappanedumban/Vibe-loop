@@ -1,5 +1,5 @@
 // The festival of the day on the two homes (features.festivalLooks, OFF): one greeting line in the state's own language, and once a day a light fall of petals or stars that ends by itself.
-// Never over typing, a call, payments or safety pages; a day of remembrance has the words alone. FestMark is the small drawing of empty lists: petals and rings of this festival's own count.
+// Never over typing, a call, payments or safety pages. A day of mourning keeps the original look: nothing of this is there. FestMark is the small drawing of empty lists: petals and rings of this festival's own count.
 import React, { useEffect, useState } from 'react';
 import { Keyboard, Platform, Pressable, Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';

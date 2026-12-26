@@ -23,7 +23,7 @@ export type SkyColors = {
   /** brand gradient, 135deg: primary buttons, the raised centre tab, selected states */ gradient: readonly [string, string];
   /** danger stays red (not part of the brand palette) */ danger: string;
   /** warning / story ring warm tones (orange to pink to violet), never green */ warm: readonly [string, string, string];
-  /** today's festival lends the accents (festivalLooks, OFF) */ fest?: boolean;
+  /** today's festival lends the colours (festivalLooks, OFF) */ fest?: boolean;
 };
 
 export type SkyGlass = {
@@ -64,11 +64,11 @@ const GLASS: Record<SkyModule, SkyGlass> = {
 };
 
 let FEST: Record<SkyModule, Festival | null> | null = null;
-/** Today's festival for each side, or none (theme/festivalWear.ts). It changes the accents and the blend only. */
+/** Today's festival for each side, or none (theme/festivalWear.ts). Every screen reads its colours here, so this is the only place that changes. */
 export const setFestival = (f: typeof FEST) => { FEST = f; };
 /** Colours for one module in one mode. Glass keeps the dark accents and reads white text on the frosted panels. */
 export function skyColors(m: SkyModule, mode: SkyMode): SkyColors {
-  const own = (m === 'glow' ? GLOW : HUSH)[mode === 'light' ? 'light' : 'dark'], f = FEST?.[m]; const base: SkyColors = f ? { ...own, ...festColors(f, mode !== 'light', mode === 'light' ? own.surface2 : own.surface, m === 'hush'), fest: true } : own;
+  const own = (m === 'glow' ? GLOW : HUSH)[mode === 'light' ? 'light' : 'dark'], f = FEST?.[m]; const base: SkyColors = f ? { ...own, ...festColors(f, mode !== 'light', m === 'hush'), fest: true } : own;
   if (mode !== 'glass') return base;
   const g = GLASS[m];
   return { ...base, bg: GLASS_BASE, surface: g.fill, surface2: g.fillStrong, ink: '#FFFFFF', inkSoft: g.inkSoft, line: g.line, accent: g.accent };   // buttons keep the gradient + onAccent

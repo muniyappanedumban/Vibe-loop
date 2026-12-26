@@ -6,24 +6,26 @@ import { chosenDesign } from './designs';
 import { festColors, mayDress, pickFestival, type Festivals } from './festivalLook';
 import { setFestival, skyColors } from './skyline';
 const KEY = 'vl.festival';
-let kept: Festivals | null = null, worn = '', born = 0, listening = false;
-const look = () => { const f = pickFestival(kept); return f ? f.id + f.colors.join() + f.night.join() : ''; };
+let kept: Festivals | null = null, worn = '', born = 0, listening = false, plain = false;
+const look = () => { const f = pickFestival(kept); return f ? f.id + JSON.stringify(f.theme) : ''; };
 export async function loadFestival() { born = Date.now(); try { kept = JSON.parse((await AsyncStorage.getItem(KEY)) || 'null'); } catch { kept = null; } }
 /** Called by the one function that dresses the tokens (index.ts), before it does: the festival of this moment, or none. */
 export function wearFestival(sky: boolean) {
   const f = pickFestival(kept), a = a11yPrefs(), m = myColors(), all = { contrast: a.contrast, safe: a.colours === 'safe', design: !sky && chosenDesign() !== null }; worn = look();
-  setFestival(f ? { glow: mayDress({ ...all, own: !!m.glow }) ? f : null, hush: mayDress({ ...all, own: !!m.hush }) ? f : null } : null);
+  setFestival(f && !plain ? { glow: mayDress({ ...all, own: !!m.glow }) ? f : null, hush: mayDress({ ...all, own: !!m.hush }) ? f : null } : null);
 }
 /** Without Skyline: the same accents laid over the usual theme. */
 export function paintFestival(C: any, CC: any, PRISM: any, AQUA: any, dark: { social: boolean; chat: boolean }) {
-  const f = pickFestival(kept); if (!f) return;
-  if (skyColors('glow', 'light').fest) { const g = festColors(f, dark.social, C.bg); Object.assign(C, { violet: g.accent, pink: g.accent2, violetSoft: dark.social ? C.violetSoft : f.colors[2] ?? C.violetSoft }); if (Array.isArray(PRISM)) { PRISM[0] = g.gradient[0]; PRISM[1] = PRISM[2] = g.gradient[1]; } }
-  if (skyColors('hush', 'light').fest) { const h = festColors(f, dark.chat, CC.bg, true); Object.assign(CC, { teal: h.accent, aqua: h.accent2 }); AQUA[0] = h.gradient[0]; AQUA[1] = h.gradient[1]; }
+  const f = pickFestival(kept); if (!f || plain) return;
+  if (skyColors('glow', 'light').fest) { const g = festColors(f, dark.social); Object.assign(C, { violet: g.accent, pink: g.accent2, violetSoft: g.surface2, bg: g.bg, surface: g.surface, ink: g.ink, inkSoft: g.inkSoft, line: g.line }); if (Array.isArray(PRISM)) { PRISM[0] = g.gradient[0]; PRISM[1] = PRISM[2] = g.gradient[1]; } }
+  if (skyColors('hush', 'light').fest) { const h = festColors(f, dark.chat, true); Object.assign(CC, { teal: h.accent, aqua: h.accent2, tealSoft: h.surface2, bg: h.bg, surface: h.surface, ink: h.ink, inkSoft: h.inkSoft, line: h.line }); AQUA[0] = h.gradient[0]; AQUA[1] = h.gradient[1]; }
 }
 let icons = false;
 /** A borrowed festival icon goes back when its festival is over, also after the switch went off. */
 function watchIcon() { if (icons) return; icons = true; const R = require('../lib/festivalIcon').returnIcon; void R('active'); AppState.addEventListener('change', v => { if (v === 'active' || v === 'background') void R(v); }); }
 const change = () => { if (look() === worn) return; try { const { quiet } = require('../lib/guard'), { Keyboard } = require('react-native'), { canRelook } = require('./liveSheet'); if (quiet() || Keyboard.isVisible?.() || !canRelook()) return; relook(); } catch {} };
+/** Pages about money, safety and sign-in always keep LoopVib's own colours. Called while such a page (or the one after it) is drawn, before its content; nothing happens on a day without a festival. */
+export function plainPage(on: boolean) { if (plain === on) return; plain = on; if (worn) try { require('./liveSheet').relookTokens(); } catch {} }
 /** New settings came. Just after the start the look changes at once; later it waits until the app was away for a minute, so nothing written is lost. */
 export async function syncFestival(on: boolean, f?: Festivals | null) {
   const next = on && f ? f : null; if (JSON.stringify(next) !== JSON.stringify(kept)) { kept = next; await (next ? AsyncStorage.setItem(KEY, JSON.stringify(next)) : AsyncStorage.removeItem(KEY)).catch(() => {}); }

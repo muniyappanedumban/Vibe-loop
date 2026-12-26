@@ -195,7 +195,7 @@
             "ios": "./assets/icon-baisakhi.png",
             "android": {
               "foregroundImage": "./assets/icon-sunrise-foreground.png",
-              "backgroundColor": "#A14F00"
+              "backgroundImage": "./assets/festival/baisakhi.jpg"
             }
           },
           {
@@ -203,7 +203,7 @@
             "ios": "./assets/icon-bathukamma.png",
             "android": {
               "foregroundImage": "./assets/icon-sunrise-foreground.png",
-              "backgroundColor": "#A3195B"
+              "backgroundImage": "./assets/festival/bathukamma.jpg"
             }
           },
           {
@@ -211,7 +211,7 @@
             "ios": "./assets/icon-bihu.png",
             "android": {
               "foregroundImage": "./assets/icon-sunrise-foreground.png",
-              "backgroundColor": "#A3271E"
+              "backgroundImage": "./assets/festival/bihu.jpg"
             }
           },
           {
@@ -219,7 +219,7 @@
             "ios": "./assets/icon-chapcharkut.png",
             "android": {
               "foregroundImage": "./assets/icon-sunrise-foreground.png",
-              "backgroundColor": "#A3271E"
+              "backgroundImage": "./assets/festival/chapcharkut.jpg"
             }
           },
           {
@@ -227,7 +227,7 @@
             "ios": "./assets/icon-chhath.png",
             "android": {
               "foregroundImage": "./assets/icon-sunrise-foreground.png",
-              "backgroundColor": "#A84500"
+              "backgroundImage": "./assets/festival/chhath.jpg"
             }
           },
           {
@@ -235,7 +235,7 @@
             "ios": "./assets/icon-durgapuja.png",
             "android": {
               "foregroundImage": "./assets/icon-sunrise-foreground.png",
-              "backgroundColor": "#8E1B4B"
+              "backgroundImage": "./assets/festival/durgapuja.jpg"
             }
           },
           {
@@ -243,7 +243,7 @@
             "ios": "./assets/icon-easter.png",
             "android": {
               "foregroundImage": "./assets/icon-sunrise-foreground.png",
-              "backgroundColor": "#7A4FB0"
+              "backgroundImage": "./assets/festival/easter.jpg"
             }
           },
           {
@@ -251,7 +251,7 @@
             "ios": "./assets/icon-ganeshchaturthi.png",
             "android": {
               "foregroundImage": "./assets/icon-sunrise-foreground.png",
-              "backgroundColor": "#AD3E09"
+              "backgroundImage": "./assets/festival/ganeshchaturthi.jpg"
             }
           },
           {
@@ -259,7 +259,7 @@
             "ios": "./assets/icon-gangaur.png",
             "android": {
               "foregroundImage": "./assets/icon-sunrise-foreground.png",
-              "backgroundColor": "#B0243C"
+              "backgroundImage": "./assets/festival/gangaur.jpg"
             }
           },
           {
@@ -267,7 +267,7 @@
             "ios": "./assets/icon-gudipadwa.png",
             "android": {
               "foregroundImage": "./assets/icon-sunrise-foreground.png",
-              "backgroundColor": "#A14F00"
+              "backgroundImage": "./assets/festival/gudipadwa.jpg"
             }
           },
           {
@@ -275,7 +275,7 @@
             "ios": "./assets/icon-gurpurab.png",
             "android": {
               "foregroundImage": "./assets/icon-sunrise-foreground.png",
-              "backgroundColor": "#975200"
+              "backgroundImage": "./assets/festival/gurpurab.jpg"
             }
           },
           {
@@ -283,7 +283,7 @@
             "ios": "./assets/icon-harela.png",
             "android": {
               "foregroundImage": "./assets/icon-sunrise-foreground.png",
-              "backgroundColor": "#1F6B3A"
+              "backgroundImage": "./assets/festival/harela.jpg"
             }
           },
           {
@@ -291,7 +291,7 @@
             "ios": "./assets/icon-hornbill.png",
             "android": {
               "foregroundImage": "./assets/icon-sunrise-foreground.png",
-              "backgroundColor": "#8E1B1B"
+              "backgroundImage": "./assets/festival/hornbill.jpg"
             }
           },
           {
@@ -299,7 +299,7 @@
             "ios": "./assets/icon-karthigai.png",
             "android": {
               "foregroundImage": "./assets/icon-sunrise-foreground.png",
-              "backgroundColor": "#9C4A00"
+              "backgroundImage": "./assets/festival/karthigai.jpg"
             }
           },
           {
@@ -307,7 +307,7 @@
             "ios": "./assets/icon-lohri.png",
             "android": {
               "foregroundImage": "./assets/icon-sunrise-foreground.png",
-              "backgroundColor": "#A33B00"
+              "backgroundImage": "./assets/festival/lohri.jpg"
             }
           },
           {
@@ -315,7 +315,7 @@
             "ios": "./assets/icon-losar.png",
             "android": {
               "foregroundImage": "./assets/icon-sunrise-foreground.png",
-              "backgroundColor": "#A3271E"
+              "backgroundImage": "./assets/festival/losar.jpg"
             }
           },
           {
@@ -323,7 +323,7 @@
             "ios": "./assets/icon-lotus.png",
             "android": {
               "foregroundImage": "./assets/icon-sunrise-foreground.png",
-              "backgroundColor": "#8A5A00"
+              "backgroundImage": "./assets/festival/lotus.jpg"
             }
           },
           {
@@ -331,7 +331,7 @@
             "ios": "./assets/icon-navratri.png",
             "android": {
               "foregroundImage": "./assets/icon-sunrise-foreground.png",
-              "backgroundColor": "#A3195B"
+              "backgroundImage": "./assets/festival/navratri.jpg"
             }
           },
           {
@@ -339,7 +339,7 @@
             "ios": "./assets/icon-newyear.png",
             "android": {
               "foregroundImage": "./assets/icon-sunrise-foreground.png",
-              "backgroundColor": "#5B3FD6"
+              "backgroundImage": "./assets/festival/newyear.jpg"
             }
           },
           {
@@ -347,7 +347,7 @@
             "ios": "./assets/icon-nuakhai.png",
             "android": {
               "foregroundImage": "./assets/icon-sunrise-foreground.png",
-              "backgroundColor": "#7A5200"
+              "backgroundImage": "./assets/festival/nuakhai.jpg"
             }
           },
           {
@@ -355,7 +355,7 @@
             "ios": "./assets/icon-poilaboishakh.png",
             "android": {
               "foregroundImage": "./assets/icon-sunrise-foreground.png",
-              "backgroundColor": "#B3202C"
+              "backgroundImage": "./assets/festival/poilaboishakh.jpg"
             }
           },
           {
@@ -363,7 +363,7 @@
             "ios": "./assets/icon-puthandu.png",
             "android": {
               "foregroundImage": "./assets/icon-sunrise-foreground.png",
-              "backgroundColor": "#8A5A00"
+              "backgroundImage": "./assets/festival/puthandu.jpg"
             }
           },
           {
@@ -371,7 +371,7 @@
             "ios": "./assets/icon-raja.png",
             "android": {
               "foregroundImage": "./assets/icon-sunrise-foreground.png",
-              "backgroundColor": "#A3195B"
+              "backgroundImage": "./assets/festival/raja.jpg"
             }
           },
           {
@@ -379,7 +379,7 @@
             "ios": "./assets/icon-rajyotsava.png",
             "android": {
               "foregroundImage": "./assets/icon-sunrise-foreground.png",
-              "backgroundColor": "#A3271E"
+              "backgroundImage": "./assets/festival/rajyotsava.jpg"
             }
           },
           {
@@ -387,7 +387,7 @@
             "ios": "./assets/icon-rakhi.png",
             "android": {
               "foregroundImage": "./assets/icon-sunrise-foreground.png",
-              "backgroundColor": "#B0243C"
+              "backgroundImage": "./assets/festival/rakhi.jpg"
             }
           },
           {
@@ -395,7 +395,7 @@
             "ios": "./assets/icon-rathyatra.png",
             "android": {
               "foregroundImage": "./assets/icon-sunrise-foreground.png",
-              "backgroundColor": "#A3271C"
+              "backgroundImage": "./assets/festival/rathyatra.jpg"
             }
           },
           {
@@ -403,7 +403,7 @@
             "ios": "./assets/icon-sankranti.png",
             "android": {
               "foregroundImage": "./assets/icon-sunrise-foreground.png",
-              "backgroundColor": "#8F4A00"
+              "backgroundImage": "./assets/festival/sankranti.jpg"
             }
           },
           {
@@ -411,7 +411,7 @@
             "ios": "./assets/icon-sarhul.png",
             "android": {
               "foregroundImage": "./assets/icon-sunrise-foreground.png",
-              "backgroundColor": "#1F6B3A"
+              "backgroundImage": "./assets/festival/sarhul.jpg"
             }
           },
           {
@@ -419,15 +419,15 @@
             "ios": "./assets/icon-teej.png",
             "android": {
               "foregroundImage": "./assets/icon-sunrise-foreground.png",
-              "backgroundColor": "#1F6B3A"
+              "backgroundImage": "./assets/festival/teej.jpg"
             }
           },
           {
-            "name": "Tricolour",
-            "ios": "./assets/icon-tricolour.png",
+            "name": "Nationalday",
+            "ios": "./assets/icon-nationalday.png",
             "android": {
               "foregroundImage": "./assets/icon-sunrise-foreground.png",
-              "backgroundColor": "#A74900"
+              "backgroundImage": "./assets/festival/nationalday.jpg"
             }
           },
           {
@@ -435,7 +435,7 @@
             "ios": "./assets/icon-ugadi.png",
             "android": {
               "foregroundImage": "./assets/icon-sunrise-foreground.png",
-              "backgroundColor": "#A3271E"
+              "backgroundImage": "./assets/festival/ugadi.jpg"
             }
           },
           {
@@ -443,7 +443,7 @@
             "ios": "./assets/icon-vishu.png",
             "android": {
               "foregroundImage": "./assets/icon-sunrise-foreground.png",
-              "backgroundColor": "#806000"
+              "backgroundImage": "./assets/festival/vishu.jpg"
             }
           },
           {
@@ -451,7 +451,7 @@
             "ios": "./assets/icon-wangala.png",
             "android": {
               "foregroundImage": "./assets/icon-sunrise-foreground.png",
-              "backgroundColor": "#A33B00"
+              "backgroundImage": "./assets/festival/wangala.jpg"
             }
           }
         ]

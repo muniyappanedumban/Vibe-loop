@@ -14,13 +14,13 @@ import { wearNow } from '../theme/festivalWear';
 import type { Festival } from '../theme/festivalLook';
 import { C, S, T } from '../theme/tokens';
 const K = 'app.screens.FestivalDays.';
-type Item = { id: string; name: string; date: string; kind: string; states: string[]; colors: string[]; pat: number[]; hidden?: boolean; greet: string; own?: string };
+type Item = { id: string; name: string; date: string; kind: string; states: string[]; colors: string[]; pat: number[]; hidden?: boolean; greet: string; own?: string; calm?: boolean };
 type Mine = { noFestivals?: boolean; mode?: string; one?: string; home?: string; hide?: string[]; communities?: string[]; district?: string; lang?: string };
 type Page = { state: string; now: Festival | null; mine: Mine; communities: string[]; names: [string, string][]; items: Item[] };
 type Words = { who: string; lang: string; text: string }[];
 const day = (d: string) => date(new Date(d + 'T00:00:00+05:30'), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 const MODES = () => [{ key: 'region', label: $t(K + 'region', 'My state and all India') }, { key: 'india', label: $t(K + 'india', 'All India only') }, { key: 'one', label: $t(K + 'one', 'One festival I pick') }, { key: 'still', label: $t(K + 'still', 'Colours and words, no falling shapes') }, { key: 'original', label: $t(K + 'original', 'Always the original LoopVib look') }];
-const WHO: () => Record<string, string> = () => ({ person: $t(K + 'who_person', 'From you'), creator: $t(K + 'who_creator', 'For your followers'), business: $t(K + 'who_business', 'From a business'), organisation: $t(K + 'who_org', 'From an organisation'), calm: $t(K + 'who_calm', 'Quiet words') });
+const WHO: () => Record<string, string> = () => ({ person: $t(K + 'who_person', 'From you'), creator: $t(K + 'who_creator', 'For your followers'), business: $t(K + 'who_business', 'From a business'), organisation: $t(K + 'who_org', 'From an organisation') });
 
 function Ready({ id, onUsed }: { id: string; onUsed: () => void }) {
   const [w, setW] = useState<Words | null>(null), [err, setErr] = useState<string | null>(null), who = WHO();
@@ -49,8 +49,8 @@ export function FestivalDays({ navigation }: any) {
         {open === d.now.id ? <View style={{ alignSelf: 'stretch' }}><Ready id={d.now.id} onUsed={() => used(d.now!.id, 'words')} /></View> : null}</Card> : null}
       <Section title={$t(K + 'coming', 'Coming up')}><Card>
         {d.items.filter(x => x.id !== d.now?.id).slice(0, all).map(x => <View key={x.id + x.date}><Row title={x.name} sub={`${day(x.date)} · ${x.states.length ? $t(K + 'state_day', 'State festival') : $t(K + 'india_day', 'All India')}${x.hidden ? ' · ' + $t(K + 'hidden', 'hidden') : ''}`} right={<FestArt f={x} size={32} />} onPress={() => setOpen(o => (o === x.id ? null : x.id))} />
-          {open === x.id ? <View style={{ gap: S.sm, paddingBottom: S.md }}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{scene && x.kind !== 'day' ? <Btn small icon="spark" title={$t(K + 'card', 'Make a card')} onPress={() => card(x.id)} /> : null}
-            <Btn small kind="ghost" disabled={busy} title={x.hidden ? $t(K + 'show', 'Show it again') : $t(K + 'hide', 'Hide this one')} onPress={() => void put({ hide: x.hidden ? hide.filter(i => i !== x.id) : [...hide, x.id] })} /></View><Ready id={x.id} onUsed={() => used(x.id, 'words')} /></View> : null}</View>)}
+          {open === x.id ? <View style={{ gap: S.sm, paddingBottom: S.md }}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{scene && !x.calm && x.kind !== 'day' ? <Btn small icon="spark" title={$t(K + 'card', 'Make a card')} onPress={() => card(x.id)} /> : null}
+            <Btn small kind="ghost" disabled={busy} title={x.hidden ? $t(K + 'show', 'Show it again') : $t(K + 'hide', 'Hide this one')} onPress={() => void put({ hide: x.hidden ? hide.filter(i => i !== x.id) : [...hide, x.id] })} /></View>{x.calm ? <Text style={T.small}>{$t(K + 'quiet', 'A quiet day. LoopVib keeps its usual look, without effects or greetings.')}</Text> : <Ready id={x.id} onUsed={() => used(x.id, 'words')} />}</View> : null}</View>)}
         {!d.items.length ? <EmptyNote text={$t(K + 'none', 'No confirmed festival day is near. Days appear here after our team has checked them.')} /> : null}
         {d.items.length > all ? <Btn small kind="ghost" title={$t(K + 'more_days', 'More days')} onPress={() => setAll(n => n + 20)} /> : null}</Card></Section>
       <Section title={$t(K + 'choice', 'What you want to see')}><Card style={{ gap: S.sm }}>

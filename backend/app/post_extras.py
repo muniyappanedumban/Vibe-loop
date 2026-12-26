@@ -51,7 +51,7 @@ def festival_now(db: Session, u: M.User) -> dict | None:
     c = R.active_campaign(camps, R.zone_for("IN", R.zones(db), u.state or ""), None)
     if c: return {"key": c["key"], "name": c.get("name") or c["key"], "endAt": c["endAt"], "colors": (c.get("theme") or {}).get("colors") or {}}
     from .festival_looks import current      # no theme made by hand: the day's own festival, while festivalLooks is on
-    f = current(db, u); return {"key": f["id"], "name": f["name"], "endAt": f["endAt"], "colors": {"accent": f["colors"][0], "second": f["colors"][1]}, "art": f["art"], "pat": f["pat"], "frame": f["frame"], "calm": f["calm"]} if f else None
+    f = current(db, u); return {"key": f["id"], "name": f["name"], "endAt": f["endAt"], "colors": {"accent": f["colors"][0], "second": f["colors"][1]}, "art": f["art"], "pat": f["pat"], "frame": f["frame"]} if f else None
 
 @router.get("/me/festival-frame")
 def my_frame(u: M.User = Depends(current_user), db: Session = Depends(get_db)):

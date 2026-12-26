@@ -5,11 +5,13 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fallKey, festColors, festivalOf, mayDress, mayFall, pickFestival, type Festival } from '../src/theme/festivalLook';
 import { allSkyColors, setFestival, skyColors } from '../src/theme/skyline';
 import { contrast } from '../src/lib/contrast';
+import { PLAIN } from '../src/lib/quietRules';
 import { backNow } from '../src/lib/festivalIcon';
 const src = (p: string) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const book = JSON.parse(src('../backend/app/data/festivals.json')).festivals as any[];
+const TONES = { dark: { bg: '#170f14', card: '#2a1a20', card2: '#3c262c', text: '#fff9ee', soft: '#d9c2b8', main: '#ffb03a', second: '#ff8a6a', line: '#5a3c2e', onMain: '#0b0b12' }, light: { bg: '#fffaf0', card: '#ffffff', card2: '#fff1dc', text: '#1a0f14', soft: '#6a4a3a', main: '#8a5000', second: '#b0321a', line: '#ecd9c4', onMain: '#ffffff' } };
 const at = (s: string) => Date.parse(s + '+05:30');
-const fest = (o: Partial<Festival> = {}): Festival => ({ id: 'onam', name: 'Onam', kind: 'festival', calm: false, colors: ['#8A5A00', '#A3271C', '#FFF0D6'], night: ['#FFC56B', '#FF9E90'], fall: 'petals', art: 'pookalam', pat: [8, 3, 0], scene: 'boat', frame: 'pookalam', icon: 'Onam', greet: 'Happy Onam', startAt: at('2027-09-12T00:00:00'), endAt: at('2027-09-13T00:00:00'), ...o });
+const fest = (o: Partial<Festival> = {}): Festival => ({ id: 'onam', name: 'Onam', kind: 'festival', colors: ['#8A5A00', '#A3271C', '#FFF0D6'], look: [], theme: TONES, fall: 'petals', art: 'pookalam', pat: [8, 3, 0], scene: 'boat', frame: 'pookalam', icon: 'Onam', greet: 'Happy Onam', startAt: at('2027-09-12T00:00:00'), endAt: at('2027-09-13T00:00:00'), ...o });
 
 test('OFF changes nothing, and no festival changes nothing', () => {
   const now = fest({ startAt: 0, endAt: 4e12 }); const was = JSON.stringify([skyColors('glow', 'light'), skyColors('hush', 'dark'), skyColors('glow', 'glass')]);
@@ -23,19 +25,17 @@ test('it changes at midnight in India without asking the server', () => {
   assert.equal(pickFestival({ now: { ...fest(), colors: ['red'] }, next: null }, at('2027-09-12T09:00:00')), null); assert.equal(pickFestival('x'), null);
   assert.equal(fallKey(fest(), at('2027-09-12T00:30:00')), 'onam:2027-09-12');
 });
-test('every festival can be read, by day and by night, on both sides', () => {
-  assert.ok(book.length > 250);
-  for (const x of book) for (const side of ['glow', 'hush'] as const) for (const mode of ['light', 'dark'] as const) {
-    const base = skyColors(side, mode), c = festColors({ colors: x.colors, night: x.colors }, mode === 'dark', mode === 'light' ? base.surface2 : base.surface, side === 'hush');
-    for (const g of [...c.gradient, c.accent]) assert.ok(contrast(g, c.onAccent) >= 4.5, `${x.id} ${mode} button ${g}`);
-    for (const g of [base.bg, base.surface]) assert.ok(contrast(c.accent, g) >= 4.4, `${x.id} ${mode} ${side} accent on ${g}`);
-  }
+test('it changes ground, words and buttons in one place, and an unreadable theme is not worn', () => {
+  const now = fest({ startAt: 0, endAt: 4e12 }), own = skyColors('glow', 'dark'); setFestival({ glow: now, hush: null }); const g = skyColors('glow', 'dark'), h = skyColors('hush', 'dark'); setFestival(null);
+  assert.equal(g.bg, TONES.dark.bg); assert.equal(g.surface, TONES.dark.card); assert.equal(g.accent, TONES.dark.main); assert.equal(g.danger, own.danger); assert.ok(contrast(g.danger, g.surface) >= 4.5); assert.equal(h.fest, undefined);
+  const c = festColors(now, false, true); assert.deepEqual([...c.gradient], [TONES.light.second, TONES.light.main]); for (const x of c.gradient) assert.ok(contrast(x, c.onAccent) >= 4.5);
+  assert.equal(pickFestival({ now: { ...now, theme: { ...TONES, light: { ...TONES.light, text: '#fff3e0' } } }, next: null }), null); assert.equal(pickFestival({ now: { ...now, theme: undefined }, next: null }), null);
 });
 test('the person goes before the festival', () => {
   assert.ok(mayDress({})); for (const k of ['own', 'design', 'contrast', 'safe'] as const) assert.equal(mayDress({ [k]: true }), false);
   const b = { seen: null, still: false, low: false, weak: false, quiet: false }, f = fest({ startAt: 0, endAt: 4e12 }); assert.ok(mayFall(f, b));
   for (const k of ['still', 'low', 'weak', 'quiet'] as const) assert.equal(mayFall(f, { ...b, [k]: true }), false); assert.equal(mayFall(f, { ...b, seen: fallKey(f) }), false);      // once a day
-  assert.equal(mayFall(fest({ calm: true }), b), false); assert.equal(mayFall(fest({ fall: '' }), b), false); assert.equal(mayFall(null, b), false);
+  assert.equal(mayFall(fest({ fall: '' }), b), false); assert.equal(mayFall(null, b), false);
 });
 test('a borrowed icon goes back after the festival, never over a newer choice', () => {
   const b = { icon: 'Onam', was: 'Night', until: 100 }; assert.equal(backNow(b, 'Onam', 99), undefined); assert.equal(backNow(b, 'Onam', 100), 'Night'); assert.equal(backNow(b, 'Holi', 100), undefined); assert.equal(backNow(null, 'Onam', 100), undefined); assert.equal(backNow({ ...b, was: null }, 'Onam', 100), null);
@@ -46,5 +46,7 @@ test('each icon the catalogue names is drawn, built and offered', () => {
 });
 test('it is on the two homes, in the look page and never on a page about money or safety', () => {
   for (const [p, s] of [['src/screens/Social.tsx', 'glow'], ['src/chat/screens/Chats.tsx', 'hush'], ['src/chat/screens/ChatListSimple.tsx', 'hush']]) assert.ok(src(p).includes(`<FestivalDay side="${s}" />`), p);
+  for (const r of ['Payments', 'ShopCheckout', 'SecurityCenter', 'ChangePassword', 'Safety']) assert.ok(PLAIN.has(r), r); assert.ok(!PLAIN.has('SignIn') && !PLAIN.has('Main')); const app = src('App.tsx') + src('src/screens/extras/index.ts'); for (const r of PLAIN) assert.match(app, new RegExp(`\\b${r}\\b`), r);
+  assert.ok(src('src/components/Gate.tsx').includes('<PlainPage name={key} />') && src('src/components/SideGate.tsx').includes('<PlainPage'));
   assert.match(src('src/lib/sectionSwitches.ts'), /FestivalDays: \['festivalLooks'\]/); assert.match(src('src/screens/extras/index.ts'), /ADDON_SCREENS, \{ FestivalDays \}/); assert.match(src('src/components/FestivalDay.tsx'), /f && !quiet\(\)/);
 });
