@@ -898,7 +898,7 @@ def _meta(db: Session) -> dict:
     ver = version(db)      # FIRST: read last, a save between the two gave the OLD layers the NEW number, and resolve() kept that answer under it for the whole TTL (virtual testers, 16 Dec)
     return {"layers": layers(db), "zones": zones(db), "slabs": slabs(db), "langs": languages(db), "ver": ver,
             "camps": (kv(db, "appcfg", "themeCampaigns") or {}).get("items", []),
-            "schedules": (kv(db, "appcfg", "featureSchedules") or {}).get("items", []),
+            "schedules": (kv(db, "appcfg", "featureSchedules") or {}).get("items", []), "planned": (kv(db, "appcfg", "plannedWork") or {}).get("items", []),
             "rollouts": kv(db, "appcfg", "featureRollouts") or {}, "holds": kv(db, "appcfg", "featureHolds") or {}, "modes": kv(db, "appcfg", "featureModes") or {}, "rules": kv(db, "appcfg", "featureRules") or {},
             "userToggles": kv(db, "appcfg", "featureUserToggle") or {},
             "fest": _fest(db), "careRead": _care_read(db), "where": kv(db, "featureWhere", "all") or {}}      # R185 location rules and the emergency switch: read with the rest, so a warm resolve asks the database nothing
@@ -1068,6 +1068,10 @@ def _resolve_now(db: Session, user: M.User | None = None, country: str | None = 
     off = own_off(ul)
     from .feature_schedule import apply as _sched  # EM-02-031: time-boxed feature switches (overlay, never cached)
     cfg = _sched(cfg, m.get("schedules") or [], zone)
+    modes = m.get("modes") or {}
+    if m.get("planned"):      # planned maintenance with a start and an end (plannedWork, OFF)
+        from .planned_work import apply as _planned
+        cfg, modes = _planned(cfg, m["planned"], modes, zone)
     # after the schedules, so a hold, rollout or protected key wins over a schedule that turns something on (deny wins)
     from .screen_rules import keep as _keep_screens   # R160: account, safety and law screens stay reachable
     from .feature_registry import only_true   # a section or a screen whose value nobody can read is OFF
@@ -1083,7 +1087,7 @@ def _resolve_now(db: Session, user: M.User | None = None, country: str | None = 
     from . import feature_registry as FR  # §04: protected keys, holds, dependencies, per-user rollout cohorts (deny wins)
     rolls = m.get("rollouts") or {}
     feats, _ = FR.apply(cfg["features"], rolls, m.get("holds") or {}, user.id if user else None,
-                        m.get("modes") or {}, cfg.get("modules") or {}, client, FR.where_for(db, user, rolls, m.get("where")))
+                        modes, cfg.get("modules") or {}, client, FR.where_for(db, user, rolls, m.get("where")))
     if feats.get("festivalLooks") is True:      # today's festival and tomorrow's, beside the theme: its hash stays, so no app starts again
         from .festival_looks import for_config
         cfg = {**cfg, "festival": for_config(db, m["fest"], user, camp, lambda k: feats.get(k) is True)}
@@ -1091,7 +1095,7 @@ def _resolve_now(db: Session, user: M.User | None = None, country: str | None = 
     if m.get("careRead"): cfg = {**cfg, "careRead": m["careRead"]}
     cfg = _AP.for_person(overlay({**cfg, "features": feats}))     # R190: Skyline and its glass mode only for people who have it
     from .feature_center import switchable   # R44/AD7: what people may switch off for themselves: the rules' userOff (and the old store, read as it)
-    return nav_tabs(_REM.served({**cfg, "featureModes": FR.modes_out(m.get("modes") or {}, cfg["features"]),
+    return nav_tabs(_REM.served({**cfg, "featureModes": FR.modes_out(modes, cfg["features"]),
                                  "userToggles": switchable(m.get("rules"), m.get("userToggles"))}))
 
 PLAN_TTL = 60   # seconds a person's plan is cached (a new or ended subscription shows within a minute; forget_plan() clears it at once)

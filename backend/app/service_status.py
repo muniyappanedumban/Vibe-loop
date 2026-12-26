@@ -57,8 +57,9 @@ def public_status():
         from .config_resolver import resolve
         try:
             if parts["database"] == "operational":
-                notices = _notices(db)
-                maint = bool((resolve(db, None).get("access") or {}).get("maintenance"))   # same switch the access gate uses
+                from .planned_work import for_status
+                now_cfg = resolve(db, None); notices = _notices(db) + for_status(db, now_cfg, M.now_ms())
+                maint = bool((now_cfg.get("access") or {}).get("maintenance"))   # same switch the access gate uses
         except Exception: parts["database"] = "outage"      # lost between the two: this page answers, above all then
     finally: db.close()
     rank = {"operational": 0, "info": 0, "degraded": 1, "outage": 2}
@@ -67,7 +68,7 @@ def public_status():
         if n.get("part") in parts and rank[n["level"]] > rank[parts[n["part"]]]: parts[n["part"]] = n["level"]
     worst = max([rank[v] for v in parts.values()] + [rank[n["level"]] for n in begun if not n.get("part")] + [0])
     overall = "maintenance" if maint else ("outage" if worst == 2 else "degraded" if worst == 1 else "operational")
-    out = {"overall": overall, "parts": parts, "checked": checked, "notices": [{k: n.get(k) for k in ("title", "body", "level", "part", "until", "at", "startsAt")} for n in notices],
+    out = {"overall": overall, "parts": parts, "checked": checked, "notices": [{k: n.get(k) for k in ("title", "body", "level", "part", "until", "at", "startsAt")} | ({"planned": True} if n.get("planned") else {}) for n in notices],
            "checkedAt": M.now_ms()}
     _cache.update(at=time.time(), v=out); return out
 

@@ -3613,7 +3613,7 @@ function Console() {
   useEffect(() => { typed.current = false; setHeld(false); forgetLost(); }, [slug]);
   useEffect(() => { const f = (e: Event) => { if (typed.current) { e.preventDefault(); setHeld(true); } else openAgain(); }; addEventListener('vl-read-again', f); return () => removeEventListener('vl-read-again', f); }, [openAgain]);
   useEffect(() => { const f = () => setAfresh(x => x + 1); addEventListener('vl-turned-on', f); return () => removeEventListener('vl-turned-on', f); }, []); useEffect(() => { const f = (e: Event) => setToast((e as CustomEvent<string>).detail); addEventListener('vl-said', f); return () => removeEventListener('vl-said', f); }, []);      // a part was turned on: the page loads again with it
-  const hid = useHiddenPages(); const pages = PAGES.filter(([k]) => can(k) && !HIDDEN_PAGES.includes(k) && !hid.includes(k));   // hid: the pages staff switched off (AdminPages)
+  const hid = useHiddenPages(PAGES); const pages = PAGES.filter(([k]) => can(k) && !HIDDEN_PAGES.includes(k) && !hid.includes(k));   // hid: the pages staff switched off (AdminPages)
   useEffect(() => { countOpen(slug, localStorage); }, [slug]);
   useEffect(() => { const k = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); (document.querySelector('.topsearch input') as HTMLInputElement | null)?.focus(); } }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);   // Cmd/Ctrl+K: the search box on every page
   const n20 = layers.data?.layers.base?.features?.adminNav20 !== false;   // ON by default (owner 12 Dec), like the server's own default: a server that never saved the switch shows the numbered sidebar; an admin can switch it off

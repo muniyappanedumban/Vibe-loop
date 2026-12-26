@@ -78,3 +78,14 @@ def test_safety_is_never_hidden_but_stays_foldable_unless_the_admin_forces_it():
     assert S.clean({"Trust": {"report-hub": {"open": False}}}) == {"Trust": {"report-hub": {"open": False}}}
     assert S.validate({"Trust": {"report-hub": {"forced": False}}}) is None
     assert S.clean({"Trust": {"report-hub": {"forced": True}}}) == {"Trust": {"report-hub": {"forced": True, "open": True}}}
+
+
+def test_places_and_own_sections():
+    own = {"title": {"en": "Read this", "ta": "படிக்கவும்"}, "text": {"en": "New rules"}, "button": {"en": "Open"}, "page": "house-rules"}
+    good = {"EditProfile": {"lastseen": {"pos": 1}, "own-1": {"pos": 2, "own": own}}}
+    assert S.validate(good) is None and S.clean(good) == good
+    for bad in ({"links": {"pos": 0}}, {"links": {"pos": True}}, {"links": {"pos": "2"}}, {"links": {"own": own}}, {"own-1": {"own": {**own, "title": {}}}}, {"own-1": {"own": {**own, "page": "https://x.in"}}}, {"own-1": {"own": {k: v for k, v in own.items() if k != "page"}}},
+                {"own-1": {"own": {**own, "html": "x"}}}, {"own-1": {"own": {**own, "text": {"en": "x" * 601}}}}, {f"own-{i}": {"own": own} for i in range(S.MOST_OWN + 1)}):
+        assert S.validate({"EditProfile": bad}), bad
+    assert S.clean({"EditProfile": {"links": {"pos": 0, "own": own}, "own-1": {"own": {"title": {}}}}}) == {}
+    assert S.validate({"Trust": {"report-hub": {"pos": 3}}}) is None and S.validate({"Trust": {"report-hub": {"pos": 3, "shown": False}}})      # moved yes, hidden never
