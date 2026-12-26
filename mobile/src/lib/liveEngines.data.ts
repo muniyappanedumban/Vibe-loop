@@ -672,6 +672,196 @@ export const LIVE = {
     "by": 10
    }
   ]
+ },
+ "nightRide": {
+  "id": "ride",
+  "own": [
+   {
+    "s": "rideMood",
+    "c": "v",
+    "t": "enum",
+    "def": "Neon",
+    "options": [
+     "Neon",
+     "Gold",
+     "Rain"
+    ]
+   },
+   {
+    "s": "rideLights",
+    "c": "ln",
+    "t": "int",
+    "def": 100,
+    "min": 0,
+    "max": 150,
+    "by": 100
+   }
+  ]
+ },
+ "findEachOther": {
+  "id": "find",
+  "own": [
+   {
+    "s": "findShine",
+    "c": "sp",
+    "t": "int",
+    "def": 100,
+    "min": 40,
+    "max": 200,
+    "by": 100
+   },
+   {
+    "s": "findSound",
+    "c": "snd",
+    "t": "bool",
+    "def": true
+   }
+  ]
+ },
+ "fitsRide": {
+  "id": "fits",
+  "own": [
+   {
+    "s": "fitsRoll",
+    "c": "sp",
+    "t": "int",
+    "def": 100,
+    "min": 30,
+    "max": 200,
+    "by": 100
+   },
+   {
+    "s": "fitsSound",
+    "c": "snd",
+    "t": "bool",
+    "def": true
+   }
+  ]
+ },
+ "beatRain": {
+  "id": "rain",
+  "own": [
+   {
+    "s": "rainMinutes",
+    "c": "m",
+    "t": "int",
+    "def": 20,
+    "min": 5,
+    "max": 90,
+    "by": 1
+   },
+   {
+    "s": "rainNow",
+    "c": "r",
+    "t": "enum",
+    "def": "Light rain",
+    "options": [
+     "Dry",
+     "Light rain",
+     "Heavy rain",
+     "Water on the road"
+    ]
+   },
+   {
+    "s": "rainLeave",
+    "c": "w",
+    "t": "int",
+    "def": 0,
+    "min": 0,
+    "max": 180,
+    "by": 1
+   }
+  ]
+ },
+ "brightWay": {
+  "id": "bright",
+  "own": [
+   {
+    "s": "brightGlow",
+    "c": "g",
+    "t": "int",
+    "def": 100,
+    "min": 30,
+    "max": 150,
+    "by": 100
+   },
+   {
+    "s": "brightWalk",
+    "c": "walk",
+    "t": "bool",
+    "def": true
+   }
+  ]
+ },
+ "riderHud": {
+  "id": "hud",
+  "own": [
+   {
+    "s": "hudColour",
+    "c": "c",
+    "t": "enum",
+    "def": "Ice",
+    "options": [
+     "Ice",
+     "Amber",
+     "Green"
+    ]
+   },
+   {
+    "s": "hudRoad",
+    "c": "sp",
+    "t": "int",
+    "def": 80,
+    "min": 0,
+    "max": 160,
+    "by": 100
+   }
+  ]
+ },
+ "wayTogether": {
+  "id": "same",
+  "own": [
+   {
+    "s": "togetherPace",
+    "c": "sp",
+    "t": "int",
+    "def": 100,
+    "min": 20,
+    "max": 200,
+    "by": 100
+   },
+   {
+    "s": "togetherAll",
+    "c": "all",
+    "t": "bool",
+    "def": true
+   }
+  ]
+ },
+ "fareWave": {
+  "id": "wave",
+  "own": [
+   {
+    "s": "waveRide",
+    "c": "v",
+    "t": "enum",
+    "def": "Auto",
+    "options": [
+     "Auto",
+     "Bike",
+     "Car"
+    ]
+   },
+   {
+    "s": "waveHigh",
+    "c": "sw",
+    "t": "int",
+    "def": 100,
+    "min": 40,
+    "max": 160,
+    "by": 100
+   }
+  ]
  }
 } as const;
 export const CLIP = {"s": "liveClipSecs", "def": 5, "min": 2, "max": 10} as const;

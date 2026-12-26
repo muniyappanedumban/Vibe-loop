@@ -16,7 +16,7 @@ export type Order = { id: string; number: string; side: 'person' | 'driver'; ser
   /** these three come with the parts of others; without them nothing is drawn */ map?: { url: string; credit?: string } | null; chat?: string | null; /** false: it can be read, nothing is sent or called any more */ chatOpen?: boolean; /** the fee comes back if I cancel now */ feeBack?: boolean | null };
 export type Home = { services: { key: Service; name: string; line: string }[]; parts: string[]; choices: { key: string; name: string; line: string; on: boolean }[]; state: string | null; district: string | null; running: Order[] };
 export type Kind = { service: Service; km: number; minutes: number; about: boolean; far: boolean; least: number; most: number; fee: Fee; freeNow: number | null };
-export type Going = Driver & { tripId: string; service: Service; leaveAt: number; from: string; to: string; km: number; free: number; womenOnly: boolean; price: number; fee: Fee };
+export type Going = Driver & { tripId: string; service: Service; leaveAt: number; from: string; to: string; km: number; free: number; womenOnly: boolean; price: number; fee: Fee; /** roughly where it goes, and from which to which piece the person rides along (wayTogether) */ way?: { line: [number, number][]; a: number; b: number } };
 export type Found = { services: Kind[]; people: Going[]; offer: boolean };
 
 export const OVER: State[] = ['done', 'cancelled', 'ended', 'not_there'];

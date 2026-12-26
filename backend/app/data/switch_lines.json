@@ -6273,5 +6273,13 @@
   "goldenSeat": {"name": "The golden window seat", "line": "Two places, a day and an hour: which window gets the low sun. Counted for a straight way; the real way may bend."},
   "balconyView": {"name": "A balcony at any hour", "line": "A drawn room with a drawn view of sea, hills or city, at any hour and floor. It says it is not a real room."},
   "dronePreview": {"name": "Fly over a drawn land", "line": "Two thumbs fly over a drawn valley, coast or city. It is a game and shows no real place."},
-  "routeFilm": {"name": "Trip as a film", "line": "A planned trip as a flight, day by day, with the stops people wrote. The land is drawn and only follows the kind of stop."}
+  "routeFilm": {"name": "Trip as a film", "line": "A planned trip as a flight, day by day, with the stops people wrote. The land is drawn and only follows the kind of stop."},
+  "nightRide": {"name": "The way home as a film", "line": "While a lift is on its way, the minutes that are left on a drawn night road. It shows no speed, as the app does not know it."},
+  "findEachOther": {"name": "Find each other", "line": "Two people who share their live place see the same three colours, how far it is and the direction. Nothing new is shared."},
+  "fitsRide": {"name": "People and bags on a ride", "line": "Put bags on a bike, an auto or a car and see which one takes them. Rough limits, the same as in Handy."},
+  "beatRain": {"name": "Beat the rain", "line": "A person says what falls and how long the way is. The app says how much longer it takes, and when. It is no forecast."},
+  "brightWay": {"name": "The way with working lights", "line": "Ways to a place, with the broken street lights people of the town reported on them. Other lights are not known."},
+  "riderHud": {"name": "Next turn on the road", "line": "The next turn of a way in big letters on a drawn road, following the person's place while the page is open."},
+  "wayTogether": {"name": "Ways that run together", "line": "Found own-way drops as lines, with the part a person would ride along. The lines are rough, about a kilometre."},
+  "fareWave": {"name": "Busy hours as a wave", "line": "The busy hours of lifts for the next half day as a sea, from the hours the admin set. It guesses no fares."}
 }

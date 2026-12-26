@@ -1,4 +1,5 @@
 // Live engines: the chat, the trip and the ride. What the app has already, in the shape their pages read (g_road.js). Pure: tested in test/live27.road.test.ts.
+import { decodeLine, type Way } from '../tripRoute';
 export type Face = { name: string; hue: number; me?: boolean };
 type Line = { id: string; from: string; kind: string; text?: string; plain?: string; enc?: unknown; deleted?: boolean; expiresAt?: number | null; sendAt?: number | null; sealedOnce?: boolean; failed?: string; automatic?: boolean };
 type Room = { secretMode?: unknown; privateMode?: unknown; vanish?: unknown; fadeSec?: number | null; members?: { id: string; name: string; hue: number }[] };
@@ -59,3 +60,56 @@ export function wayTime(iso: string | null, at: string, long: string): { start: 
 }
 /** What to look for in the list of places for the strongest feeling. The list has beaches, sights and places to eat; it doesn't know snow or a party. */
 export const FEEL: Record<string, string> = { sea: 'beach', snow: 'sights', hills: 'sights', night: 'restaurant' };
+
+/* ---- the ride ---- */
+type Pt = { lat: number; lng: number };
+export const metresTo = (a: Pt, b: Pt): number => { const x = Math.sin((b.lat - a.lat) * R0 / 2), y = Math.sin((b.lng - a.lng) * R0 / 2); return Math.round(12_742_000 * Math.asin(Math.min(1, Math.sqrt(x * x + Math.cos(a.lat * R0) * Math.cos(b.lat * R0) * y * y)))); };
+export const headingOf = (a: Pt, b: Pt): number => Math.round(heading(a, b)) % 360;
+/** The same code on both phones: each knows its own share and the other's. */
+export const findCode = (a: string, b: string): string => [a, b].sort().join('.');
+/** What is left of a lift: the minutes its page says, else the way from the last seen place with three tenths for the bends. */
+export function rideOf(o: { to: Pt & { name: string }; live: Pt | null }, mins: number | null): { to: string; mins: number; km: number } | null {
+  const km = o.live ? Math.round(metresTo(o.live, o.to) * 1.3 / 100) / 10 : -1; return mins == null && km < 0 ? null : { to: o.to.name, mins: mins ?? -1, km };
+}
+export type Bags = { bag: number; suitcase: number; parcel: number };
+export const EACH: Bags = { bag: 5, suitcase: 20, parcel: 10 }; const LONG: Bags = { bag: 40, suitcase: 70, parcel: 50 };
+/** Weight, longest side and people a bike, an auto and a car take: "Will it fit?" of handy/lib/shop.ts. */
+const TAKES = [[20, 60, 1], [80, 120, 3], [120, 150, 4]];
+export function loadOf(n: Bags, people: number) {
+  const ks = Object.keys(EACH) as (keyof Bags)[], kg = ks.reduce((s, k) => s + n[k] * EACH[k], 0), cm = Math.max(0, ...ks.filter(k => n[k]).map(k => LONG[k])), v = TAKES.findIndex(t => kg <= t[0] && cm <= t[1] && people <= t[2]);
+  return { n: { ...n }, each: ks.map(k => EACH[k]), people, kg, v, most: TAKES[v < 0 ? 2 : v][0] };
+}
+/** Points across the page from 0 to 1, north up, with the true shape of the way. */
+function flat(all: Pt[]): (p: Pt) => [number, number] {
+  const la = all.map(p => p.lat), lo = all.map(p => p.lng), min = (a: number[]) => a.reduce((x, y) => Math.min(x, y), Infinity), max = (a: number[]) => a.reduce((x, y) => Math.max(x, y), -Infinity), k = Math.cos((min(la) + max(la)) / 2 * R0), w = (max(lo) - min(lo)) * k, h = max(la) - min(la), s = Math.max(w, h, 1e-6), r = (v: number) => Math.round(v * 1000) / 1000;
+  return p => [r(0.5 + ((p.lng - (min(lo) + max(lo)) / 2) * k) / s), r(0.5 - (p.lat - (min(la) + max(la)) / 2) / s)];
+}
+const some = <X>(a: X[], n: number): X[] => (a.length <= n ? a : Array.from({ length: n }, (_, i) => a[Math.round(i * (a.length - 1) / (n - 1))]));
+/** The nearest spot of a line: metres away from it, and how far along (piece and part of it). */
+export function nearLine(line: Pt[], p: Pt): { m: number; at: number } {
+  let best = { m: Infinity, at: 0 }; const k = Math.cos(p.lat * R0) * 111_320;
+  for (let i = 0; i < line.length - 1; i++) { const ax = (line[i].lng - p.lng) * k, ay = (line[i].lat - p.lat) * 110_540, dx = (line[i + 1].lng - line[i].lng) * k, dy = (line[i + 1].lat - line[i].lat) * 110_540, n = dx * dx + dy * dy, t = n ? Math.min(1, Math.max(0, -(ax * dx + ay * dy) / n)) : 0, m = Math.hypot(ax + t * dx, ay + t * dy); if (m < best.m) best = { m, at: i + t }; }
+  return best;
+}
+export type Dark = { lat?: number; lng?: number; state: string };
+/** The ways with the broken lights reported at most sixty metres from each, all on one page; best = the one with the fewest, the quickest first. */
+export function brightWays(ways: Way[], dark: Dark[], to: string) {
+  const L = ways.slice(0, 3).map(w => ({ w, pts: decodeLine(w.line) })).filter(x => x.pts.length > 1); if (!L.length) return null; const xy = flat(L.flatMap(x => x.pts)), spots = dark.filter((d): d is Dark & Pt => d.lat != null && d.lng != null);
+  const out = L.map(x => ({ line: some(x.pts, 90).map(xy), dark: spots.filter(d => nearLine(x.pts, d).m <= 60).map(xy), min: x.w.min, km: x.w.km }));
+  return { ways: out, to, best: out.reduce((b, x, i) => (x.dark.length < out[b].dark.length ? i : b), 0) };
+}
+export const farOff = (w: Way, me: Pt): number => nearLine(decodeLine(w.line), me).m;
+/** The next turn: from the person's place when it is known, else the one they chose. */
+export function hudOf(w: Way, me: Pt | null, k: number, to: string) {
+  if (!w.steps.length) return null; const pts = decodeLine(w.line), last = w.steps.length - 1; let j = Math.min(last, k + 1), m = w.steps[Math.max(0, j - 1)].m, part = j / Math.max(1, last);
+  if (me && pts.length > 1) { const at = nearLine(pts, me).at; const f = w.steps.findIndex((s, i) => i > 0 && s.at > at); j = f < 0 ? last : f; const end = Math.min(pts.length - 1, w.steps[j].at), i = Math.floor(at), g = at - i; part = at / (pts.length - 1);
+    m = 0; for (let q = i; q < end; q++) m += metresTo(pts[q], pts[q + 1]) * (q === i ? 1 - g : 1); m = Math.round(m); }
+  const s = w.steps[j]; return { text: s.text, turn: s.turn, m, min: Math.max(1, Math.round(w.min * (1 - Math.min(0.999, part)))), to, then: w.steps[j + 1]?.text ?? '', live: !!me };
+}
+type Drop = { tripId: string; name: string; km: number; leaveAt: number; way?: { line: [number, number][]; a: number; b: number } };
+/** The found own-way drops as lines of one page; the share of the drive that is the person's way is counted by length. */
+export function togetherOf(people: Drop[], from: string, to: string, when: (at: number) => string) {
+  const L = people.filter(p => p.way && p.way.line.length > 1).slice(0, 12).map(p => ({ p, a: p.way!.a, b: p.way!.b, pts: p.way!.line.map(q => ({ lat: q[0], lng: q[1] })) })); if (!L.length) return null; const xy = flat(L.flatMap(x => x.pts));
+  const long = (pts: Pt[], a: number, b: number) => { let s = 0; for (let i = 0; i < pts.length - 1; i++) s += metresTo(pts[i], pts[i + 1]) * Math.max(0, Math.min(b, i + 1) - Math.max(a, i)); return s; };
+  return { from, to, ways: L.map(({ p, a, b, pts }, i) => ({ id: p.tripId, name: p.name, hue: (i * 137 + 320) % 360, line: pts.map(xy), a, b, km: p.km, pct: Math.min(100, Math.round(100 * long(pts, a, b) / Math.max(1, long(pts, 0, pts.length - 1)))), when: when(p.leaveAt) })) };
+}

@@ -31,3 +31,23 @@ test('the golden seat: going north in the evening the sun is on the left, going 
   assert.equal(seatOf(a, b, eve, 160, sun)!.path[0].m, 960);
 });
 test('day, hour and length', () => { assert.deepEqual(wayTime('2027-01-10', '16:00', '2:40'), { start: Date.parse('2027-01-10T10:30:00Z'), mins: 160 }); for (const x of [[null, '16:00', '2'], ['2027-01-10', '25:00', '2'], ['2027-01-10', '16:00', ''], ['2027-01-10', '16:00', '0']] as const) assert.equal(wayTime(...x), null); });
+import { brightWays, findCode, headingOf, hudOf, loadOf, metresTo, nearLine, rideOf, togetherOf } from '../src/lib/live27/roadReal';
+/** The other way round from decodeLine: a line of points for a way. */
+const enc = (p: number[][]) => { let a = 0, b = 0; const one = (v: number) => { let n = v < 0 ? ~(v << 1) : v << 1, s = ''; while (n >= 32) { s += String.fromCharCode((32 | (n & 31)) + 63); n >>= 5; } return s + String.fromCharCode(n + 63); }; return p.map(q => { const y = Math.round(q[0] * 1e6), x = Math.round(q[1] * 1e6), s = one(y - a) + one(x - b); a = y; b = x; return s; }).join(''); };
+const st = (text: string, turn: any, m: number, at: number) => ({ text, turn, m, at, s: 0, toll: false }), way = { km: 2.2, min: 10, toll: false, ferry: false, highway: false, line: enc([[12, 78], [12.01, 78], [12.01, 78.01]]), steps: [st('Go north', 'start', 1100, 0), st('Turn right', 'right', 1080, 1), st('You are there', 'end', 0, 2)] };
+test('the ride home: known minutes, else a rough way, else nothing', () => { const to = { name: 'Home', lat: 12.01, lng: 78 }; assert.deepEqual(rideOf({ to, live: null }, 14), { to: 'Home', mins: 14, km: -1 }); assert.equal(rideOf({ to, live: { lat: 12, lng: 78 } }, null)!.km, 1.4); assert.equal(rideOf({ to, live: null }, null), null); });
+test('two phones, one code; metres and direction', () => { assert.equal(findCode('b', 'a'), findCode('a', 'b')); const m = metresTo({ lat: 12, lng: 78 }, { lat: 12.01, lng: 78 }); assert.ok(m > 1100 && m < 1120); assert.equal(headingOf({ lat: 12, lng: 78 }, { lat: 12, lng: 78.01 }), 90); });
+test('bags and people: the smallest ride that takes them', () => {
+  const v = (bag: number, suitcase: number, parcel: number, p = 1) => loadOf({ bag, suitcase, parcel }, p).v; assert.equal(v(1, 0, 1), 0); assert.equal(v(0, 1, 0), 1); assert.equal(v(1, 0, 0, 2), 1); assert.equal(v(0, 0, 0, 4), 2); assert.equal(v(0, 5, 0), 2); assert.equal(v(0, 7, 0), -1); assert.equal(loadOf({ bag: 0, suitcase: 7, parcel: 0 }, 1).kg, 140);
+});
+test('broken lights belong to a way only when they are beside it', () => {
+  const other = { ...way, min: 12, line: enc([[12, 78], [12, 78.01], [12.01, 78.01]]) }, dark = [{ lat: 12.005, lng: 78.0002, state: 'open' }, { lat: 12.005, lng: 78.005, state: 'open' }, { state: 'open' }], d = brightWays([way, other], dark, 'Home')!;
+  assert.deepEqual(d.ways.map(w => w.dark.length), [1, 0]); assert.equal(d.best, 1); assert.ok(d.ways.every(w => w.line.every(q => q[0] >= 0 && q[0] <= 1 && q[1] >= 0 && q[1] <= 1))); assert.ok(d.ways[0].line[0][1] > d.ways[0].line[2][1]); assert.equal(brightWays([{ ...way, line: '' }], [], 'x'), null);
+});
+test('the next turn follows the place, and without a place the chosen one', () => {
+  const a = hudOf(way, { lat: 12.005, lng: 78 }, 0, 'Home')!; assert.equal(a.text, 'Turn right'); assert.ok(a.m > 540 && a.m < 570); assert.equal(a.then, 'You are there'); assert.equal(a.live, true);
+  const b = hudOf(way, { lat: 12.01, lng: 78.005 }, 0, 'Home')!; assert.equal(b.text, 'You are there'); assert.ok(b.m > 500 && b.m < 570); const c = hudOf(way, null, 0, 'Home')!; assert.deepEqual([c.text, c.m, c.live], ['Turn right', 1100, false]); assert.equal(hudOf(way, null, 9, 'Home')!.text, 'You are there'); assert.ok(nearLine([{ lat: 12, lng: 78 }, { lat: 12.01, lng: 78 }], { lat: 12, lng: 78.01 }).m > 1000);
+});
+test('ways that run together: the share is counted by length', () => {
+  const p = { tripId: 't1', name: 'Meera', km: 9, leaveAt: 5 }, d = togetherOf([{ ...p, way: { line: [[12, 78], [12.1, 78], [12.4, 78]], a: 1, b: 2 } }, { ...p, tripId: 't2' }], 'A', 'B', x => String(x))!; assert.equal(d.ways.length, 1); assert.equal(d.ways[0].pct, 75); assert.equal(togetherOf([p], 'A', 'B', String), null);
+});

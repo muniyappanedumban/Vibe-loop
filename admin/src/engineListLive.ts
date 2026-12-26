@@ -43,4 +43,12 @@ export const LIVE_GROUPS: [string, EngineRow[]][] = [
     {"k": "goldenSeat", "n": 0, "needs": ["travel", "travelMap", "travelStreets"], "own": ["goldenClouds"]},
     {"k": "balconyView", "n": 0, "needs": [], "own": ["balconySide", "balconyFloor"]},
     {"k": "dronePreview", "n": 0, "needs": [], "own": ["droneSpeed", "droneLand"]},
-    {"k": "routeFilm", "n": 0, "needs": ["travel", "travelTrips"], "own": ["filmStartHour", "filmDaySecs"]}]]];
+    {"k": "routeFilm", "n": 0, "needs": ["travel", "travelTrips"], "own": ["filmStartHour", "filmDaySecs"]},
+    {"k": "nightRide", "n": 0, "needs": ["lift"], "own": ["rideMood", "rideLights"]},
+    {"k": "findEachOther", "n": 0, "needs": ["liveLocation"], "own": ["findShine", "findSound"]},
+    {"k": "fitsRide", "n": 0, "needs": [], "own": ["fitsRoll", "fitsSound"]},
+    {"k": "beatRain", "n": 0, "needs": [], "own": ["rainMinutes", "rainNow", "rainLeave"]},
+    {"k": "brightWay", "n": 0, "needs": ["travel", "travelMap", "travelRoute", "streetIssues"], "own": ["brightGlow", "brightWalk"]},
+    {"k": "riderHud", "n": 0, "needs": ["travel", "travelMap", "travelRoute"], "own": ["hudColour", "hudRoad"]},
+    {"k": "wayTogether", "n": 0, "needs": ["lift"], "own": ["togetherPace", "togetherAll"]},
+    {"k": "fareWave", "n": 0, "needs": ["lift", "liftSurge"], "own": ["waveRide", "waveHigh"]}]]];

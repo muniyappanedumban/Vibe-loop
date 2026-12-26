@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { chat, useChat, type Conv } from '../../../chat/useChat';
-import { useVaultForCounts } from '../../../chat/vault';
+import { useShown, useVaultForCounts } from '../../../chat/vault';
 import { CallSound } from '../../../chat/CallMedia';
 import { call, useSession } from '../../../lib/api';
 import { t as $t, useSwitch } from '../../../lib/config';
@@ -72,8 +72,8 @@ export function NightOut({ cid, plan, members, busy, onPlan, put }: { cid: strin
 /** On the friends page: who is online, as lit windows. Only what each friend lets their friends see. */
 export function LitWindows({ navigation }: any) { return useSwitch('litWindows') ? <Windows navigation={navigation} /> : null; }
 function Windows({ navigation }: any) {
-  const friends = useChat(s => s.friends), live = useRealtime(s => s.presence), vault = useVaultForCounts(), convs = useChat(s => s.convs), [open, setOpen] = useState(false), [, tick] = useState(0); useEffect(() => { if (!open) return; const t = setInterval(() => tick(n => n + 1), 30_000); return () => clearInterval(t); }, [open]);
-  if (!friends.length || !vault) return null; const shut = new Set(convs.filter(c => !c.group && vault.includes(c.id)).map(c => c.members[0]?.id));      // a hidden chat's friend isn't named here
+  const friends = useChat(s => s.friends), live = useRealtime(s => s.presence), vault = useVaultForCounts(), shown = useShown(), convs = useChat(s => s.convs), [open, setOpen] = useState(false), [, tick] = useState(0); useEffect(() => { if (!open) return; const t = setInterval(() => tick(n => n + 1), 30_000); return () => clearInterval(t); }, [open]);
+  if (!friends.length || !vault) return null; const shut = new Set(convs.filter(c => !c.group && !shown(c.id)).map(c => c.members[0]?.id));      // a hidden chat's friend isn't named here
   const on = open ? onlineNow(friends.filter(f => !shut.has(f.id)), live, Date.now()) : [], go = (id: string) => { setOpen(false); chat.newConv([id]).then(c => navigation.navigate('ChatRoom', { id: c.id })).catch(() => {}); };
   return <View style={{ marginBottom: S.md }}><Row icon="home" title={$t(K + 'win_door', 'Lit windows')} sub={$t(K + 'win_sub', 'Friends who are online now')} onPress={() => setOpen(x => !x)} />{open ? <><LivePhoto bare engine="litWindows" navigation={null} real={{ data: { on: on.slice(0, 12).map(f => ({ id: f.id, name: f.name.split(' ')[0], hue: f.hue })), n: on.length }, look: true }} onAct={(n, v) => { if (n === 'open' && on.some(f => f.id === v)) go(String(v)); }} />
     {on.slice(0, 12).map(f => <Row key={f.id} icon="chat" title={f.name} sub={$t(K + 'open_chat', 'Open the chat')} onPress={() => go(f.id)} />)}</> : null}</View>;

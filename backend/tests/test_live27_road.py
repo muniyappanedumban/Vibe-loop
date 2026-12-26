@@ -1,9 +1,11 @@
 """The live engines of the chat, the trip and the ride (live27/road.py): the small server parts they needed. Each one only while its switch is on."""
 import pytest
-from app import group_plan as G, models as M, realtime as RT
+from app import group_plan as G, lift as F, models as M, realtime as RT
 from app.db import SessionLocal
 from app.feature_registry import META
 from tests.conftest import login
+from app.config_resolver import BASE
+from tests.test_lift import A, B, MID, lift, ok, people, trip      # noqa: F401
 
 KEYS = {"nightOut", "touchSync", "chatPlan", "rji"}
 
@@ -46,4 +48,18 @@ def test_touch(client, on, monkeypatch):
     on.discard("touchSync"); assert f()["type"] == "error" and not out
 
 
-def test_all_off(): assert all(META[k]["default"] is False if "default" in META[k] else True for k in ("chatCinema", "nightOut", "touchSync"))
+def test_ways_and_busy_hours(lift, on, monkeypatch):      # noqa: F811
+    from app import lift_rides as LR; monkeypatch.setattr(F, "open_at", lambda db, part, s, d: True)
+    for k in ("wayTogether", "fareWave"): KEYS.add(k); on.add(k)
+    try:
+        t = trip(lift, seats=3); find = lambda: ok(lift.c.post("/lift/search", headers=lift.u, json={"from": MID, "to": B, "service": "way", "laterAt": t["leaveAt"]}))["people"][0]
+        w = find()["way"]; assert 1 < len(w["line"]) <= 24 and 0 < w["a"] < w["b"] <= len(w["line"]) - 1 and all(round(v, 2) == v for p in w["line"] for v in p)      # a kilometre, never the door
+        on.discard("wayTogether"); assert "way" not in find()
+        monkeypatch.setattr(LR, "busy_pct", lambda db, now=None: 20 if ((now or M.now_ms()) - M.now_ms()) < 90 * 60_000 else 0); monkeypatch.setitem(BASE["features"], "liftSurge", True)
+        look = lambda: ok(lift.c.get("/lift/busy", headers=lift.u, params={"lat": A["lat"], "lng": A["lng"]}))
+        r = look(); assert r["pct"] == 20 and r["next"] == [20, 20] + [0] * 11
+        on.discard("fareWave"); assert look() == {"pct": 20}
+    finally: KEYS.difference_update({"wayTogether", "fareWave"})
+
+
+def test_all_off(): assert all(META[k]["default"] is False if "default" in META[k] else True for k in ("chatCinema", "nightOut", "touchSync", "wayTogether", "fareWave", "findEachOther", "riderHud"))

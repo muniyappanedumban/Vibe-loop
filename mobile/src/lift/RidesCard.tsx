@@ -32,8 +32,8 @@ export function RidesCard({ o, put, run }: { o: any; put: (o: any) => void; run:
 }
 
 /** Busy hours line before booking (liftSurge). */
-export function BusyLine({ at }: { at?: { lat: number; lng: number } | null }) {
-  const on = useSwitch('liftSurge'); const [pct, setPct] = useState(0);
-  useEffect(() => { if (on && at) call<{ pct: number }>('GET', `/lift/busy?lat=${at.lat}&lng=${at.lng}`).then(r => setPct(r.pct)).catch(() => {}); }, [on, at?.lat, at?.lng]);
-  return on && pct ? <Text style={[T.small, { marginVertical: 6 }]}>{$t('app.lift.busy', 'Busy hours: drivers may ask up to {a}% more now.').replace('{a}', String(pct))}</Text> : null;
+export function BusyLine({ at, more }: { at?: { lat: number; lng: number } | null; /** what else is drawn from the busy hours that come */ more?: (next?: number[]) => React.ReactNode }) {
+  const on = useSwitch('liftSurge'); const [{ pct, next }, setPct] = useState<{ pct: number; next?: number[] }>({ pct: 0 });
+  useEffect(() => { if (on && at) call<{ pct: number; next?: number[] }>('GET', `/lift/busy?lat=${at.lat}&lng=${at.lng}`).then(setPct).catch(() => {}); }, [on, at?.lat, at?.lng]);
+  return on ? <>{pct ? <Text style={[T.small, { marginVertical: 6 }]}>{$t('app.lift.busy', 'Busy hours: drivers may ask up to {a}% more now.').replace('{a}', String(pct))}</Text> : null}{more?.(next)}</> : null;
 }
