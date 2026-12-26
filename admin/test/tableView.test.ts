@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { Fragment, createElement as h, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { arrange, headsOf, placesOf, withColumns, type El } from '../src/tableView.ts';
@@ -39,4 +40,13 @@ test('a card shows the same nodes when there is nothing to choose, and finds a t
   const see = (n: ReactNode) => withColumns(n, (t, heads, key) => { found.push(`${key}:${heads.length}`); return h('i', { key }, 'chooser'); });
   assert.equal(renderToStaticMarkup(h('div', null, see([h('p', { key: 'p' }, 'x'), h('div', { key: 'd' }, 'before', table(ROWS)), false]))), '<div><p>x</p><div>before<i>chooser</i></div></div>');
   assert.deepEqual(found, ['cols0.1.1:6']); see(h(Part, null, table(ROWS))); assert.equal(found.length, 1);
+});
+
+test('a big table that a part of its own returns brings the chooser itself: no card or gate can see it', () => {
+  for (const [file, part] of [['App.tsx', 'AuditTable'], ['pages/JoiningFees.tsx', 'Past'], ['pages/PayWays.tsx', 'StatementFiles'], ['pages/PriceParts.tsx', 'PriceRules'], ['pages/PriceParts.tsx', 'PriceLine']]) {
+    const src = readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8'), at = src.indexOf(`function ${part}(`);
+    assert.ok(at >= 0, `${part} is in ${file}`);
+    const body = src.slice(at, src.indexOf('\n}\n', at));
+    assert.ok(/<Columns><table[\s\S]*<\/table><\/Columns>/.test(body), `${file} ${part}: the table is inside <Columns>`);
+  }
 });
