@@ -1,4 +1,5 @@
 import { sayWith } from '../../lib/sayWith';
+import { TownRadar } from '../../components/engines/live27/crowd';      // live engines, 26 Dec (each OFF)
 import { vfs, vsp } from '../../theme/tokens';
 import { HoodPermsCard, HoodPick, useHoodPerms, type HoodPerms } from '../GroupPerms';
 import { MoodByHand } from '../MoodByHand';
@@ -341,6 +342,7 @@ export function TownRoom({ route, navigation }: any) {
       {t.role ? <TownGroups tid={id} show={show} navigation={navigation} /> : null}
       <HoodEventsRow id={id} navigation={navigation} />
       {!admin ? <CBtn small kind="ghost" style={{ marginBottom: S.md }} title={simple ? $t("app.chat.screens.People.report_group", "Report this group") : $t("app.chat.screens.People.report_hood", "Report this Hood")} onPress={() => call('POST', '/reports', { target: `town:${id}`, reason: 'Reported Hood' }).then(() => show(simple ? $t("app.chat.screens.People.group_reported", "Thanks. Our team will look at this group.") : $t("app.chat.screens.People.hood_reported", "Thanks. Our team will look at this Hood."))).catch(e => show(e.message, true))} /> : null}{/* roadmap M83: report a community, through the one report queue */}
+      {t.role ? <TownRadar tid={id} navigation={navigation} /> : null}
       {t.role ? <TownPollsCard tid={id} role={t.role} show={show} /> : null}
       {t.role ? <TownMediaTab tid={id} role={t.role} show={show} /> : null}
       {t.role ? <TownFilesCard tid={id} role={t.role} show={show} /> : null}

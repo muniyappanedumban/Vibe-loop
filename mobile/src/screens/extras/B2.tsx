@@ -1,4 +1,5 @@
 import { sayWith } from '../../lib/sayWith';
+import { FloorDoor } from '../../components/engines/live27/crowd';      // live engines, 26 Dec (each OFF)
 import { vfs } from '../../theme/tokens';
 import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { t as $t } from '../../lib/config';
@@ -180,6 +181,7 @@ export function HotTakeDuel({ route, navigation }: any) {
       <Card style={{ backgroundColor: C.violetSoft }}><Text style={T.h2}>{d.statement}</Text><Text style={T.small}>{sayWith($t('app.screens.extras.B2.by', "by {x}"), d.author?.name ?? 'someone')}</Text>
         <Mo motionKey="glow.r72_glow_extras_duel_percent_fill" trigger={d.countA + d.countB} style={{ marginTop: 8 }}><Bar pct={d.countA + d.countB ? Math.round(100 * d.countA / (d.countA + d.countB)) : 50} /></Mo>
         <Text style={T.tiny}>{d.sideA} {d.countA} · {d.sideB} {d.countB}</Text><ReportFlag id={`duel:${d.id}`} mine={d.mineDuel} /></Card>
+      <FloorDoor duel={d} />
       <Card style={{ marginTop: S.md }}>
         <Mo motionKey="glow.r72_glow_extras_duel_sides_split"><View style={{ flexDirection: 'row', gap: 8 }}><Chip label={d.sideA} active={side === 'a'} onPress={() => setSide('a')} /><Chip label={d.sideB} active={side === 'b'} onPress={() => setSide('b')} /></View></Mo>
         <Field label={d.myTake ? `Your take: “${d.myTake.argument}” — change it` : 'Your one-line argument'} value={arg} onChangeText={setArg} maxLength={140} placeholder={$t("app.screens.extras.B2.make_it_count", "Make it count")} />

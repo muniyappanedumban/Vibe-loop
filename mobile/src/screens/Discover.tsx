@@ -1,4 +1,5 @@
 import { vsp } from '../theme/tokens';
+import { StormDoor } from '../components/engines/live27/crowd';      // live engines, 26 Dec (each OFF)
 import { linkInk } from '../lib/linkInk';
 import { t as $t, useFeature } from '../lib/config';
 import { FindDoors } from '../components/OwnLook';
@@ -110,6 +111,7 @@ export function Explore({ navigation }: any) {
       <Mo motionKey="glow.r72_discover_search_category_rail_bounce" trigger={railSwipes}><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginTop: S.sm, marginBottom: S.md }} onScrollEndDrag={() => setRailSwipes(n => n + 1)}>
         <Mo motionKey="glow.r72_glow_feed_feed_filter_chip_slide" trigger={tag}><Chip label={$t("app.screens.Discover.all", "All")} active={!tag} onPress={() => setTag(null)} /></Mo>{chips.map(t => <Pop motionKey="glow.interest_chips" trigger={tag === t} key={t}>{(() => { const ch = <Chip label={hot.includes(t) ? `Hot: ${t.slice(1)}` : sk ? t.replace(/^#/, '') : t} icon={hot.includes(t) ? undefined : 'hash'} active={tag === t} onPress={() => setTag(t)} />; return hot.includes(t) ? <Shine motionKey="glow.trending_tag" loops={2}>{ch}</Shine> : ch; })()}</Pop>)}
       </ScrollView></Mo>
+      <StormDoor navigation={navigation} />
       <WorldWindow navigation={navigation} home={reg?.state} />
       <LanguagePulse navigation={navigation} />
       <NammaVoice />

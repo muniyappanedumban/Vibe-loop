@@ -2,6 +2,7 @@ import { vsp } from '../theme/tokens';
 import { linkInk } from '../lib/linkInk';
 import { useIsFocused } from '@react-navigation/native';
 import { useSwitch } from '../lib/config';
+import { ChargeDoor, DialDoor, HotSeatDoor, LiquidDoor } from '../components/engines/live27/crowd';      // live engines, 26 Dec (each OFF)
 // Glow Live (ENT-6, API in vibeloop1's #284): live now list, go live, watch, comments, end.
 // The API signs a short-lived room token for our self-hosted LiveKit-class media server; video uses the LiveKit JS
 // client when it is in the build (web today). Without it — or without the media server keys in Admin → Plugs — the
@@ -49,6 +50,7 @@ export function LiveNow({ navigation }: any) {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>{(['video', 'audio'] as const).map(m => <Chip key={m} label={m === 'video' ? $t('app.screens.LiveRoom.video', 'Video') : $t('app.screens.LiveRoom.audio_room', 'Audio room')} active={mode === m} onPress={() => setMode(m)} />)}</View>
         <Btn title={$t("app.screens.LiveRoom.start_live", "Start live")} icon="live" disabled={title.trim().length < 3} onPress={start} />
       </Card>
+      {rows?.length ? <DialDoor navigation={navigation} /> : null}
       {rows?.length ? rows.map(v => <Mo key={v.id} motionKey="glow.r72_glow_live_join_live_zoom" trigger={joining === v.id}><Card style={{ marginBottom: 8 }} onPress={() => { setJoining(v.id); navigation.navigate('LiveRoom', { id: v.id }); }}>
         <Row icon="live" title={v.title} sub={`${v.host?.name ?? $t('app.screens.LiveRoom.live', 'Live')} · ${v.mode === 'audio' ? $t('app.screens.LiveRoom.tag_audio', 'AUDIO') : $t('app.screens.LiveRoom.tag_live', 'LIVE')}${v.peakViewers ? ` · ${$t('app.screens.LiveRoom.at_peak', '{n} watching at peak').replace('{n}', String(v.peakViewers))}` : ''}`} /></Card></Mo>)
         : rows ? <Text style={[T.small, { marginBottom: 10 }]}>{$t("app.screens.LiveRoom.nobody_is_live_right_now", "Nobody is live right now.")}</Text> : null}
@@ -177,12 +179,14 @@ function LiveExtras({ id, host, show, fresh, onTotals }: { id: string; host: boo
   const startVote = () => { const o = opts.map(x => x.trim()).filter(Boolean); if (vq.trim().length < 3 || o.length < 2) return show($t('app.screens.LiveRoom.vote_needs', 'Add a question and at least 2 options'), 'err'); call('POST', `/live/${id}/vote`, { question: vq.trim(), options: o }).then(() => { setVq(''); setOpts(['', '']); load(); }).catch(err); };
   return (<>
     {tot ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>{REACTS.map(([k, e]) => <Ev key={k} motionKey="glow.r72_glow_live_hearts_stream_right" kind="pop" trigger={tot[k] ?? 0}><Chip label={`${e} ${tot[k] ?? 0}`} onPress={() => react(k)} /></Ev>)}</View> : null}
+    {tot ? <ChargeDoor totals={tot} heart={() => react('heart')} /> : null}
     {vote !== undefined ? <Card style={{ marginBottom: 8 }}>
       <Text style={[T.h3, { marginBottom: 6 }]}>{$t("app.screens.LiveRoom.live_vote", "Live vote")}</Text>
       {vote ? <>
         <Text style={[T.body, { marginBottom: 6 }]}>{vote.question}</Text>
         {vote.options.map((o, i) => <Row key={i} icon={vote.myChoice === i ? 'check' : 'chart'} title={o.text} sub={vote.myChoice != null || !vote.open || host ? `${(o.votes === 1 ? $t('app.screens.LiveRoom.one_vote', '1 vote') : $t('app.screens.LiveRoom.n_votes', '{n} votes')).replace('{n}', String(o.votes))}${vote.total ? ` · ${Math.round(o.votes * 100 / vote.total)}%` : ''}` : $t('app.screens.LiveRoom.tap_to_vote', 'Tap to vote')}
           onPress={vote.open && vote.myChoice == null && !host ? () => act(`vote/${vote.id}`, { option: i }) : undefined} />)}
+        <LiquidDoor key={vote.id} q={vote.question} options={vote.options} mine={vote.myChoice} open={vote.open && vote.myChoice == null && !host} shown={vote.myChoice != null || !vote.open || host} vote={i => act(`vote/${vote.id}`, { option: i })} />
         {host && vote.open ? <Btn small kind="ghost" title={$t("app.screens.LiveRoom.close_vote", "Close vote")} onPress={() => act(`vote/${vote.id}/close`)} /> : !vote.open ? <Text style={T.small}>{$t("app.screens.LiveRoom.voting_closed", "Voting closed")}</Text> : null}
       </> : !host ? <Text style={T.small}>{$t("app.screens.LiveRoom.no_vote_running", "No vote running.")}</Text> : null}
       {host ? <View style={{ marginTop: 8 }}>
@@ -193,6 +197,7 @@ function LiveExtras({ id, host, show, fresh, onTotals }: { id: string; host: boo
     </Card> : null}
     {qs ? <Card style={{ marginBottom: 8 }}>
       <Text style={[T.h3, { marginBottom: 6 }]}>{$t("app.screens.LiveRoom.questions", "Questions")}</Text>
+      <HotSeatDoor qs={qs} host={host} act={act} />
       {qs.length ? qs.map(x => <Ev key={x.id} motionKey="glow.r72_glow_live_qa_question_card_slide" kind="slide"><View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6, opacity: x.answered ? 0.55 : 1 }}>
         <View style={{ flex: 1 }}><Text style={T.body}>{x.text}</Text><Text style={T.small}>{x.mine ? $t('app.screens.LiveRoom.you', 'You') : x.author ? `@${x.author.handle.replace(/^@/, '')}` : $t('app.screens.LiveRoom.a_viewer', 'A viewer')} · {x.votes} {$t("app.screens.LiveRoom.up", "up")}{x.answered ? ` · ${$t('app.screens.LiveRoom.is_answered', 'answered')}` : ''}</Text></View>
         {!x.mine && !x.answered ? <Chip label={x.upvoted ? $t('app.screens.LiveRoom.upvoted', '▲ Upvoted') : $t('app.screens.LiveRoom.upvote', '▲ Upvote')} active={x.upvoted} onPress={() => act(`questions/${x.id}/upvote`)} /> : null}
