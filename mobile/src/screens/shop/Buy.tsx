@@ -8,7 +8,7 @@ import { C, S, T } from '../../theme/tokens';
 import { Btn, Card, Chip, Field, LoadState, Row, ToggleRow, useToast } from '../../components/UI';
 import { FieldRow } from '../../components/FieldRow';
 import { Icon } from '../../components/Icon';
-import { inDigits, inr, validINPhone, clockTime, date, dateTime } from '../../lib/locale';
+import { inDigits, inr, validINPhone, clockTime, dateTime } from '../../lib/locale';
 import { t as $t, useSwitch } from '../../lib/config';
 import { PhoneField } from '../../components/PhoneField';
 import { PaySheet } from '../../components/PaySheet';
@@ -156,7 +156,7 @@ function SlotPick({ slots, collect, at, onPick }: { collect: boolean; slots: { f
   const days = [...new Set((slots ?? []).map(x => dayOf(x.from)))]; const [day, setDay] = useState<number | null>(null); const d = day ?? (at ? dayOf(at) : days[0]);
   if (slots === null) return null;
   if (!slots.length) return <Text style={T.small}>{collect ? $t('app.shop.no_times', 'No times are free now.') : $t('app.shop.no_slots', 'No delivery slots are open now.')}</Text>;
-  const today = dayOf(Date.now()), name = (t: number) => t === today ? $t('app.shop.today', 'Today') : t === today + 86_400_000 ? $t('app.shop.tomorrow', 'Tomorrow') : date(t, { weekday: 'short', day: 'numeric' });
+  const today = dayOf(Date.now()), name = (t: number) => t === today ? $t('app.shop.today', 'Today') : t === today + 86_400_000 ? $t('app.shop.tomorrow', 'Tomorrow') : new Date(t).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric' });
   return <View style={{ gap: S.sm }}>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs }}>{days.map(t => <Chip key={t} label={name(t)} active={t === d} onPress={() => setDay(t)} />)}</View>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs }}>{slots.filter(x => dayOf(x.from) === d).map(x => <Pressable hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }} key={x.from} accessibilityRole="button" accessibilityState={{ selected: at === x.from }} onPress={() => onPick(x.from)} style={{ width: '31.5%', paddingVertical: vsp(8), borderRadius: 12, alignItems: 'center', backgroundColor: at === x.from ? C.violet : C.violetSoft }}><Text style={{ fontSize: vfs(12), fontWeight: '700', color: at === x.from ? '#fff' : C.ink }}>{hm(x.from)}</Text>{x.left != null ? <Text style={{ fontSize: vfs(11), color: at === x.from ? '#fff' : C.inkSoft }}>{$t('app.shop.places_left', '{n} left').replace('{n}', String(x.left))}</Text> : null}</Pressable>)}</View>

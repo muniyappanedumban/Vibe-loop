@@ -1,6 +1,6 @@
 """Special days, and slots that are really free (shopDays, shopSlotPlan, both OFF): the closest day counts, the normal plan stays, two buyers never get the last place twice."""
 import threading
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 import pytest
 from sqlalchemy import select
 from app import models_shop as S, shop_base as B, shop_days as SD, shop_slots as SL

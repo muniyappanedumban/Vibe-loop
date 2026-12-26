@@ -168,8 +168,6 @@ def _doors(root):
 # The shop and our own apps (16 Dec), read by vibeloop9: a store isn't a business account. Every route with a store asks shop_base.store_of (its owner or the role the owner gave, the same 404
 # for everybody else), or shop_print.store_for / shop_base.store_open for a customer; a buyer's or a driver's own order, booking, parcel or job is found by their own id. Media files are opened by media_scope's rules.
 SHOP_DOORS = ["home_more.py:requests /home/requests", "home_more.py:answer /home/requests/{bid}/{word}", 
-    # special days and planned collecting (vl15, 27 Dec): each asks shop_base.store_of first, "manager" to change days or hours, "orders" to see what waits to be collected
-    "shop_days.py:days /shop/stores/{sid}/days", "shop_days.py:put_day /shop/stores/{sid}/days", "shop_days.py:drop_day /shop/stores/{sid}/days/{rid}", "shop_pickup.py:put_hours /shop/stores/{sid}/pickup-hours", "shop_pickup.py:pickups /shop/stores/{sid}/pickups",
     # money sent to a store (vl15, 27 Dec): shop_base.store_of with the "accounts" role first; one store's own payments and questions
     "money_sending.py:store_sent /shop/stores/{sid}/money/sent", "money_sending.py:store_statement /shop/stores/{sid}/money/statement", "money_sending.py:store_ask /shop/stores/{sid}/money/ask",
     # home services (vibeloop8): _ours lets in only the two sides of that visit, the store side through store_of; the helper's own page asks store_of for "manager"
@@ -221,6 +219,9 @@ SHOP_DOORS = ["home_more.py:requests /home/requests", "home_more.py:answer /home
     # read by vibeloop8, 21 Dec (shop_growth.py): _need asks shop_base.store_of with the "products" or "accounts" role first, then the switches
     "shop_growth.py:feed /shop/stores/{sid}/feed", "shop_growth.py:funnel /shop/stores/{sid}/funnel", "shop_growth.py:sales /shop/stores/{sid}/sales",
     "shop_quick.py:missing /shop/stores/{sid}/orders/{pid}/lines/{lid}/missing", "shop_fee_papers.py:months /shop/stores/{sid}/fee-papers", "shop_fee_papers.py:one /shop/stores/{sid}/fee-papers/{month}",
+    # read by vibeloop1, 27 Dec: each asks shop_base.store_of first (days: anyone of the store; pickups: "orders"; the ones that write: "manager", with the row locked)
+    "shop_days.py:days /shop/stores/{sid}/days", "shop_days.py:drop_day /shop/stores/{sid}/days/{rid}", "shop_days.py:put_day /shop/stores/{sid}/days",
+    "shop_pickup.py:pickups /shop/stores/{sid}/pickups", "shop_pickup.py:put_hours /shop/stores/{sid}/pickup-hours",
 ]
 
 def test_every_other_door_to_a_business_is_under_business():
