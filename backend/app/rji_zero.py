@@ -21,7 +21,7 @@ Store links (linkCheck, an admin setting, OFF): a job asks each card's store pag
 loses its button until it answers again; a slow or busy store is never counted. Only play.google.com and apps.apple.com are ever asked.
 Free limit: 20 questions a day to start (admin setting); staff accounts are not limited. Fixed answers and refusals do not use the limit."""
 import json, os, re
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from . import models as M, raji_said
@@ -346,8 +346,14 @@ class AskIn(BaseModel):
     rulesOnly: bool = False      # the main chat asks the fixed rules first and answers the rest itself: no model, nothing counted
 
 @router.post("/raji/ask")
-def ask(b: AskIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
+def ask(b: AskIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from . import raji_care
+    how = raji_care.level(b.text)
+    raji_care.limit(db, u, req, b.text)
     got = _ask(b, u, db)
+    if how == "maybe" and got["kind"] != "pass":      # pass: the chat answers, and says it there
+        said, _ = raji_care.words(db, b.text, None); have = got.get("numbers") or []
+        got = {**got, "say": f"{said}\n\n{got.get('say') or ''}".strip(), "numbers": [*NUMBERS["care"]["numbers"], *[n for n in have if (n.get("n") if isinstance(n, dict) else n) not in ("14416", "112")]]}
     if got.get("kind") not in ("app", "answer"): return got
     from .raji_basics import sums
     from .raji_paywords import answer as no_closed_prices

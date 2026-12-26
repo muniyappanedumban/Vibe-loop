@@ -93,6 +93,26 @@ def keyword_actions(text: str) -> list[str]:
     return out[:20]
 
 
+# rajiMarks (OFF): "Make it better" shows each word it would change, next to the person's own, and they take or leave each one
+BASE["features"].setdefault("rajiMarks", False); META["rajiMarks"] = ("rji", "vibeloop15", "low", ["rji", "rjiAssist"])
+FACT = re.compile(r"\d+(?:[.,:]\d+)*|@\w+")
+
+def marks(was: str, now: str) -> list[dict]:
+    """[{op: same|change|add|gone, was, now}], word by word. Joined, the "now" parts are the new text and the "was" parts the old one."""
+    from difflib import SequenceMatcher
+    a, b = (re.findall(r"\s*\S+", x)[:900] for x in (was, now)); key = lambda L: [x.strip() for x in L]
+    return [{"op": {"equal": "same", "replace": "change", "insert": "add", "delete": "gone"}[op], "was": "".join(a[i:j]), "now": "".join(b[k:n])} for op, i, j, k, n in SequenceMatcher(None, key(a), key(b), autojunk=False).get_opcodes()]
+
+def facts_changed(was: str, now: str) -> list[str]:
+    """Numbers, times and @names that are in only one of the two texts: a better spelling never changes these."""
+    return sorted(set(FACT.findall(was)) ^ set(FACT.findall(now)))[:10]
+
+def tidy(text: str) -> str:
+    """Without a model only what is sure: a word written twice, two spaces, a space before a comma, a small letter at the start of an English sentence."""
+    t = re.sub(r"[ \t]{2,}", " ", text); t = re.sub(r" ([,.;!?])(?=\s|$)", r"\1", t); t = re.sub(r"\b(the|a|an|is|are|to|of|and|in|on|for|with|we|I|you|it|this) \1\b", r"\1", t, flags=re.I)
+    return re.sub(r"(^|[.!?] )([a-z])(?=[a-z' ])", lambda m: m[1] + m[2].upper(), t) if t.isascii() else t
+
+
 @router.post("/rji/assist")
 def assist(b: AssistIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
     _gate(db, u)
@@ -120,6 +140,12 @@ def assist(b: AssistIn, u: M.User = Depends(write_limit("assistant")), db: Sessi
         r["items"] = keyword_actions(text); r["foundBy"] = "keywords in the text"
         r["note"] = "These lines were picked by keywords. Read the note yourself to be sure."
     elif b.kind == "actions": r["foundBy"] = "model"
+    if b.kind == "polish":
+        from .realtime import feature
+        if feature(db, u, "rajiMarks") is True:
+            new = r["text"] if out else tidy(text)
+            if out or new != text: r.update(available=True, text=new, marks=marks(text, new), factsChanged=facts_changed(text, new), foundBy="model" if out else "fixed rules", note=None if out else "Only what fixed rules are sure of. RAJI can't read for more right now.")
+            else: r["note"] = "Fixed rules found nothing to mark. RAJI can't read for more right now."
     if b.kind == "reminders":                                        # times read by rule, with or without a model
         from .rji_auto import parse_when
         now = M.now_ms(); found = []

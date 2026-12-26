@@ -21,7 +21,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from . import models as M
+from .config_resolver import BASE
 from .db import get_db
+from .feature_registry import META
 from .ratelimit import write_limit
 from .rji_lang import WRITE, base, detect, inr, wbase
 from .security import audit, current_user
@@ -30,7 +32,9 @@ log = logging.getLogger("vibeloop.rji")
 router = APIRouter(tags=["rji-content"])
 KINDS = {"caption": "one caption, one or two short sentences", "hashtags": "eight to twelve hashtags, one line, lowercase, no spaces inside a tag", "title": "one title of at most eight words",
          "script": "a spoken script of four to six short sentences, first what the viewer sees", "description": "a description of two to four sentences",
+         "story": "a short story in {n} parts, each with a heading and two or three short sentences; the same people in every part, and an end in the last one",
          "promo": "a product promotion of two or three sentences with one clear call to action", "announcement": "a short announcement of two or three sentences"}
+BASE["features"].setdefault("rajiStory", False); META["rajiStory"] = ("rji", "vibeloop15", "low", ["rji"])      # short stories in parts
 STOP_WORDS = {"the", "and", "for", "with", "this", "that", "from", "your", "our", "you", "are", "was", "have", "has", "will", "about", "into", "new", "hai", "aur", "kya", "mera", "meri", "aap"}
 TAG_RE = re.compile(r"[a-zऀ-෿]{4,}", re.I)
 SHOT_WORDS = ["Open on the subject, close and bright", "Show the detail people ask about", "Show it in use, hands and movement", "Show the result or the before and after", "Say the one thing to remember", "End on the name and a clear ask"]
@@ -44,12 +48,12 @@ def _lang_for(db: Session, u: M.User, text: str, asked: str | None) -> str:
 
 def _lang_name(lang: str) -> str: return "Hindi written in Latin letters (Hinglish)" if lang == "hi-Latn" else "Tamil written in Latin letters (Thanglish)" if lang == "ta-Latn" else WRITE[wbase(lang)][0]
 
-def draft(db: Session, u: M.User, tier: str, kind: str, idea: str, lang: str) -> dict:
+def draft(db: Session, u: M.User, tier: str, kind: str, idea: str, lang: str, n: int = 3) -> dict:
     """{text, source, model}: the model's draft, or rules. Never a claim, price or number the person did not give (the steer says so; rules use only the idea's words)."""
     from .rji_ai import settings_of
     try:
         from . import rji_models
-        steer = {"from": "system", "text": f"You are RAJI writing for a LoopVib creator or small business in India. Write {KINDS[kind]} in {_lang_name(lang)}. Use only what the idea says; "
+        steer = {"from": "system", "text": f"You are RAJI writing for a LoopVib creator or small business in India. Write {KINDS[kind].format(n=n)} in {_lang_name(lang)}. Use only what the idea says; "
                                            f"never invent prices, offers, places, numbers, dates or quotes. Rupees as ₹ with Indian grouping, lakh and crore. No links or phone numbers. Answer with the text only."}
         ans = rji_models.generate(db, u, tier, [steer, {"from": "user", "text": idea}], settings_of(db, u).get("model") or "auto")
         if ans and ans["text"].strip(): return {"text": ans["text"].strip()[:1500], "source": ans["source"], "model": ans["model"]}
@@ -57,6 +61,7 @@ def draft(db: Session, u: M.User, tier: str, kind: str, idea: str, lang: str) ->
     words = [w.lower() for w in TAG_RE.findall(idea) if w.lower() not in STOP_WORDS]
     seen = list(dict.fromkeys(words))
     if kind == "hashtags": text = " ".join("#" + w for w in seen[:10]) or "#vibeloop"
+    elif kind == "story": text = "\n\n".join([f"Part 1\n{idea.strip().rstrip('.')}.", *(f"Part {i}\n[What happens now?]" for i in range(2, n)), f"Part {n}\n[How does it end?]"])      # rules can't tell a story: the parts, with the person's own start
     elif kind == "title": text = " ".join(idea.split()[:8]).rstrip(".,!")
     elif kind == "script": text = "\n".join(f"{i + 1}. {line}" for i, line in enumerate([idea.strip().rstrip("."), "Here is what you see first.", "This is the part people ask about.", "This is how it is used.", "Remember this one thing.", "Tell us what you think below."]))
     else: text = idea.strip().rstrip(".") + "."
@@ -64,14 +69,17 @@ def draft(db: Session, u: M.User, tier: str, kind: str, idea: str, lang: str) ->
 
 
 class ComposeIn(BaseModel):
-    kind: Literal["caption", "hashtags", "title", "script", "description", "promo", "announcement"]; idea: str = Field(min_length=8, max_length=1200); lang: str | None = Field(default=None, max_length=10)
+    kind: Literal["caption", "hashtags", "title", "script", "description", "promo", "announcement", "story"]; parts: int = Field(default=3, ge=2, le=6); idea: str = Field(min_length=8, max_length=1200); lang: str | None = Field(default=None, max_length=10)
 
 @router.post("/rji/compose")
 def compose(b: ComposeIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
     from .assistant import mask
     from .rji_ai import gate
+    if b.kind == "story":
+        from .realtime import feature
+        if feature(db, u, "rajiStory") is not True: raise HTTPException(404, "Not available")
     g = gate(db, u, "chat"); idea, _ = mask(b.idea.strip()); lang = _lang_for(db, u, idea, b.lang)
-    d = draft(db, u, g["tier"], b.kind, idea, lang)
+    d = draft(db, u, g["tier"], b.kind, idea, lang, b.parts)
     db.commit()      # the use gate() counted is saved only when the answer is there
     return {"kind": b.kind, "lang": lang, **d, "aiMade": True, "note": "A draft. Edit it; nothing is posted until you post it." if d["source"] != "rules" else "This is built from your own words only. Edit it before posting."}
 
