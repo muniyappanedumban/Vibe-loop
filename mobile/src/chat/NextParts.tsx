@@ -7,6 +7,7 @@ import { toMarkup } from './MarkupSheet';
 import { MoModal } from '../lib/motion';
 import { call } from '../lib/api';
 import { flash } from '../lib/flash';
+import { goTo } from '../lib/guard';
 import { t as $t, useFeature } from '../lib/config';
 import { CBtn, CCard, CInput, ct } from './ui';
 import { CC } from './theme';
@@ -26,7 +27,8 @@ export function SeasonCard() {
     {now && !looks ? <Text style={ct.h3}>{$t('app.chat.NextParts.happy', 'Happy {name}!').replace('{name}', now.name)}</Text> : null}
     {next.length ? <Text style={ct.small}>{$t('app.chat.NextParts.coming', 'Coming up')}: {next.map(f => `${f.name} · ${day(f.date)}`).join('  ·  ')}</Text> : null}
     {s.exam ? <Text style={ct.small}>{$t('app.chat.NextParts.exam', 'Exam weeks in your state until {d}. Good luck!').replace('{d}', day(s.exam.until))}{s.exam.label ? ` (${s.exam.label})` : ''}</Text> : null}
-    <View style={{ flexDirection: 'row', gap: 8 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      {looks ? <CBtn small kind="ghost" title={$t('app.chat.NextParts.choose_look', 'Choose the look')} onPress={() => goTo('FestivalDays')} /> : null}
       {s.festivals?.length ? <CBtn small kind="ghost" title={$t('app.chat.NextParts.no_fest', 'Hide festivals')} onPress={() => hide('noFestivals')} /> : null}
       {s.exam ? <CBtn small kind="ghost" title={$t('app.chat.NextParts.no_exam', 'Not for me')} onPress={() => hide('noExam')} /> : null}
     </View>

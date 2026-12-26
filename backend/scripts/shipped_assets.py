@@ -22,7 +22,7 @@ WAITS = dict(holder="Not written down yet", source="licensed", licence="unknown"
 FAMILIES = [
     ("own-stickers", "sticker", "Drawn stickers and icons", ["backend/app/assets/stickers/*.png"], dict(OURS, evidence=REGISTER)),
     ("own-guides", "image", "Drawn pictures of the shop guides", ["backend/app/assets/guides/*.png"], dict(OURS, evidence="mobile/scripts/guide-art.mjs")),
-    ("festival-pictures", "image", "Festival drawings", ["backend/app/assets/live/fest/*", "mobile/assets/festival/*"], dict(OURS, evidence="backend/app/assets/live/g_fest.js draws them")),
+    ("festival-pictures", "image", "Festival drawings", ["backend/app/assets/live/fest/*", "backend/app/assets/festback/*", "mobile/assets/festival/*"], dict(OURS, evidence="backend/app/assets/live/g_fest.js draws them")),
     ("live-things", "image", "Things and food on the live pages", [LIVE + "o_*", LIVE + "f_*"], dict(OURS, evidence="backend/scripts/shipped_assets.py: the same files, byte for byte (26 Dec 2026), as in the owner's package loopvib-engines, stage/a; its THIRD-PARTY.md says they were made for LoopVib")),
     ("live-places", "image", "Places on the live pages", [LIVE + "s_*", LIVE + "land.webp"], dict(OURS, evidence="backend/scripts/shipped_assets.py: the same files, byte for byte (26 Dec 2026), as in the owner's package loopvib-engines, stage/a; its THIRD-PARTY.md says they were made for LoopVib")),
     ("neutral-head", "model3d", "Neutral head, the start of every 3D head", ["backend/app/assets/eye/head.json"], dict(holder="Google", source="open_license", licence="Apache-2.0", licenceUrl="https://www.apache.org/licenses/LICENSE-2.0", evidence="THIRD_PARTY_NOTICES: MediaPipe canonical face model")),

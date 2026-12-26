@@ -14,6 +14,8 @@ import { call, online } from '../lib/api';
 import { postOnce } from '../lib/postOnce';
 import { useAltOn } from '../components/AltTexts';
 import { useFestival } from '../components/FestivalDay';
+import { useTextStyles } from '../lib/textFonts';
+import { posterFont } from '../lib/festLetters';
 import { festPic } from '../theme/festivalWear';
 import { ALT_MAX } from '../lib/imageAlt';
 
@@ -42,14 +44,15 @@ export function PosterMaker({ navigation, route }: any) {
   const altOn = useAltOn(); const [alt, setAlt] = useState('');
   const [busy, setBusy] = useState(false); const { toast, show } = useToast(); const [emo, setEmo] = useState<string[]>([]);
   // the drawn scene of a festival instead of a photo (features.festivalLooks, OFF): no colour wash over it
-  const fest = useFestival(), [scene, setScene] = useState(false);
+  const fest = useFestival(), [scene, setScene] = useState(false), [type, setType] = useState<string | undefined>(route?.params?.type), { list } = useTextStyles('post');
   const drawn = async (pic: string, words?: { title: string; detail: string }) => { try { let uri = festPic(pic); if (Platform.OS !== 'web') { const F: any = await import('expo-file-system/legacy'); const r = await F.downloadAsync(uri, `${F.cacheDirectory}fest-${pic.split('/').pop()}`); if (r.status !== 200) throw new Error(); uri = r.uri; } setPhoto({ uri, mime: 'image/webp', name: 'festival.webp' }); setScene(true); if (words) { setTitle(words.title.slice(0, MAX)); setDetail(words.detail.slice(0, MAX)); } } catch { show($t('app.screens.PosterMaker.no_scene', 'The picture did not come. Try again.'), 'err'); } };
   useEffect(() => { if (route?.params?.scene) void drawn(route.params.scene); }, []);
+  const font = scene ? posterFont(type, title, list?.fonts) : undefined;      // the festival's own letters, only where the post keeps them (features.magicFonts)
   const lens = scene ? '' : tpl.lens;
   // switching template only replaces text you haven't changed yourself
   const choose = (t: Tpl) => { if (title === tpl.title) setTitle(t.title); if (detail === tpl.detail) setDetail(t.detail); setTpl(t); setEmo([]); };
   const stickers: CanvasSticker[] = [
-    ...(title.trim() ? [{ kind: 'text' as const, value: title.trim(), x: 0.5, y: 0.12, scale: 1.4, color: tpl.color }] : []),
+    ...(title.trim() ? [{ kind: 'text' as const, value: title.trim(), x: 0.5, y: 0.12, scale: 1.4, color: tpl.color, ...(font ? { font } : {}) }] : []),
     ...(detail.trim() ? [{ kind: 'text' as const, value: detail.trim(), x: 0.5, y: 0.82, scale: 0.9, color: tpl.color }] : []),
     ...(from.trim() ? [{ kind: 'text' as const, value: from.trim(), x: 0.5, y: 0.93, scale: 0.6, color: tpl.color }] : []),
     ...emo.map((e, i) => ({ kind: 'emoji' as const, value: e, x: SPOTS[i][0], y: SPOTS[i][1], scale: 1.6 })),
@@ -78,7 +81,7 @@ export function PosterMaker({ navigation, route }: any) {
           {!photo ? <View style={{ position: 'absolute', left: 0, right: 0, top: '45%', alignItems: 'center' }}><Text style={[T.h3, { color: '#fff' }]}>{$t("app.screens.PosterMaker.tap_to_pick_your_photo", "Tap to pick your photo")}</Text></View> : null}
         </Media>
       </Card>
-      {fest?.pic && !scene ? <Btn small kind="ghost" icon="spark" title={$t('app.screens.PosterMaker.festival_scene', "Use today's festival picture")} style={{ alignSelf: 'flex-end', marginTop: 6 }} onPress={() => void drawn(fest.pic!, { title: fest.own ?? fest.greet, detail: fest.own ? fest.greet : fest.name })} /> : null}
+      {fest?.pic && !scene ? <Btn small kind="ghost" icon="spark" title={$t('app.screens.PosterMaker.festival_scene', "Use today's festival picture")} style={{ alignSelf: 'flex-end', marginTop: 6 }} onPress={() => { setType(fest.type); void drawn(fest.pic!, { title: fest.own ?? fest.greet, detail: fest.own ? fest.greet : fest.name }); }} /> : null}
       {photo ? <Btn small kind="ghost" title={$t("app.screens.PosterMaker.change_photo", "Change photo")} icon="image" style={{ alignSelf: 'flex-end', marginTop: 6 }} onPress={pick} /> : null}
       <Field label={`Headline (${title.length}/${MAX})`} value={title} onChangeText={v => setTitle(v.slice(0, MAX))} />
       <Field label={`Details — date, time or place (${detail.length}/${MAX})`} value={detail} onChangeText={v => setDetail(v.slice(0, MAX))} placeholder={$t("app.screens.PosterMaker.sat_12_nov_7_pm_our_home", "Sat 12 Nov · 7 pm · Our home")} />

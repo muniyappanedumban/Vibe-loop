@@ -80,3 +80,8 @@ test('a day of a district is kept with its state and has no card, words or stick
   const p = src('src/screens/FestivalDays.tsx'); assert.ok(p.includes('states={[...new Set([d.state, m.home ?? \'\'])].filter(Boolean)}') && p.includes('put({ district: v, districtState: s })')); assert.ok(p.includes('{d.now.local ? null : <>') && p.includes('open === d.now.id && !d.now.local') && p.includes('writer && !d.now.local'));
   assert.ok(src('src/screens/SocialMore.tsx').includes('fest?.pic && !fest.local')); assert.ok(src('src/components/AppIconPicker.tsx').includes('fest.until ?? fest.endAt')); for (const k of ['left_lang', 'left_greeting']) assert.ok(src('src/components/FestivalMake.tsx').includes(k), k);
 });
+test('letters of a festival: only for Latin words, only ones the app or the post carries', async () => {
+  const { latin, posterFont } = await import('../src/lib/festLetters'); assert.ok(latin('Happy Diwali!') && latin('Chapchâr Kût') && latin('Children’s Day') && !latin('தீபாவளி வாழ்த்துகள்') && !latin('Happy दिवाली') && !latin(''));
+  const may = [{ id: 'elegant' }, { id: 'retro' }]; assert.equal(posterFont('sora', 'Happy Diwali', may), 'retro'); assert.equal(posterFont('sora', 'दिवाली', may), undefined); assert.equal(posterFont('outfit', 'Happy Holi', may), undefined); assert.equal(posterFont('sora', 'Happy Diwali'), undefined); assert.equal(posterFont(undefined, 'x', may), undefined);
+  const known = new Set(['jakarta', 'outfit', 'manrope', 'sora']); for (const f of book) assert.ok(known.has(f.type), f.id);
+});

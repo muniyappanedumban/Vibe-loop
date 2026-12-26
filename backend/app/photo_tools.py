@@ -1,11 +1,12 @@
 """Three more tools of Studio extras (studio_more.py includes this router), each behind its own switch, all OFF. The person's OWN photos only; nothing leaves the server.
-  newBackground  POST /studio/new-back {url, colour | photo | festival}   the subject on a plain colour, on another photo of theirs, or on the colours of a festival
+  newBackground  POST /studio/new-back {url, colour | photo | festival [scene]}   the subject on a plain colour, on another photo of theirs, or on a festival: its drawn scene, or its colours
   enlargePhoto   POST /studio/enlarge {url}    twice as wide and high, with nothing made up (magic_edit.enlarge)
   thingPlaces    POST /studio/things {url}     what is in the photo and where; needs the pack "places" (engine_packs.py), says so while it isn't here. Never who somebody is
   GET /studio/photo-tools    which of them this person has, and the festivals to choose from
-The festivals are festival_looks.py's own list and only while that part is on for the person; without it that choice isn't there. This file makes no scenes.
+The festivals are festival_looks.py's own list and only while that part is on for the person; without it that choice isn't there. Its scenes are our own drawings, made large beforehand (backend/scripts/festival_pictures.py large); without one, or while staff gave the festival other colours, its colours stand in.
 New background and Enlarge refuse a picture that another person posted publicly, as Magic Edit does; a photo with a new background gets the calm "May be edited" note while that switch is on (edited_signs.py)."""
 import contextlib, os, secrets, tempfile
+from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -19,6 +20,7 @@ from .security import current_user
 router = APIRouter(tags=["studio-more"])
 KEYS = ("newBackground", "enlargePhoto", "thingPlaces")
 for _k in (*KEYS, "cleanCut"): _BASE["features"].setdefault(_k, False); _META[_k] = ("glow", "LoopVib15", "normal", [])
+SCENES = Path(__file__).parent / "assets" / "festback"
 SIDE = 1400      # the size the subject is looked for in
 
 
@@ -46,12 +48,12 @@ def _photo(db: Session, u: M.User, url: str, side: int, theirs: bool = False):
 
 
 def festivals(db: Session, u: M.User) -> list[dict]:
-    """[{id, name, look}] of festival_looks.py, or nothing: the part isn't on this server, is off, stopped, or a festival is a quiet one."""
+    """[{id, name, look, pic}] of festival_looks.py (pic: the small picture of its scene, "" when only its colours are here), or nothing: the part isn't on this server, is off, stopped, or a festival is a quiet one."""
     try:
         from importlib import import_module; FL = import_module("app.festival_looks")      # by name: the file comes with the festivals
         if not _on(db, u, FL.KEY): return []
-        v = FL.pack(db); off = set(v.get("off") or ())
-        return [] if v.get("stop") else [{"id": x["id"], "name": x["name"], "look": x["look"]} for x in FL.book()["festivals"] if x.get("scene") not in (None, "none") and not x.get("calm") and x["id"] not in off and len(x.get("look") or []) >= 3]
+        v = FL.pack(db); small = lambda i: FL.pic(FL.row(v, i)) if hasattr(FL, "pic") and (SCENES / f"{i}.webp").is_file() else ""; off = set(v.get("off") or ())
+        return [] if v.get("stop") else [{"id": x["id"], "name": x["name"], "look": x["look"], "pic": small(x["id"])} for x in FL.book()["festivals"] if x.get("scene") not in (None, "none") and not x.get("calm") and x["id"] not in off and len(x.get("look") or []) >= 3]
     except (ImportError, AttributeError, KeyError, TypeError): return []
 
 def _bgr(hex_: str) -> tuple[int, int, int]: return tuple(int(hex_[i:i + 2], 16) for i in (5, 3, 1))
@@ -66,6 +68,15 @@ def festival_back(look: list[str], w: int, h: int):
         lights = np.concatenate([lights[..., :3] * (1 - a) + c * a, lights[..., 3:] * (1 - a) + a], -1)
     return cv2.resize(np.clip(base * (1 - lights[..., 3:]) + lights[..., :3], 0, 255).round().astype(np.uint8), (w, h), interpolation=cv2.INTER_CUBIC)
 
+def scene_back(i: str, w: int, h: int):
+    """The festival's drawn scene, cut to the photo's shape and not made larger here (over() does that a part at a time). None if the file can't be read."""
+    import cv2, numpy as np
+    from .magic_edit import fit
+    try: img = cv2.imdecode(np.frombuffer((SCENES / f"{i}.webp").read_bytes(), np.uint8), cv2.IMREAD_COLOR)
+    except OSError: return None
+    if img is None: return None
+    H, W = img.shape[:2]; k = min(1.0, W / w, H / h); return fit(img, (max(1, round(w * k)), max(1, round(h * k))), "crop")
+
 def on_back(img, alpha, back):
     """The subject over the new background (a picture, or one colour), in img itself. Half-seen edges take a little of it, so no rim of the old place stays."""
     import numpy as np
@@ -74,7 +85,7 @@ def on_back(img, alpha, back):
 
 
 class BackIn(BaseModel):
-    url: str = Field(max_length=120, pattern=r"^/media/[\w.-]+$"); colour: str | None = Field(None, pattern=r"^#[0-9A-Fa-f]{6}$"); photo: str | None = Field(None, max_length=120, pattern=r"^/media/[\w.-]+$"); festival: str | None = Field(None, max_length=40)
+    url: str = Field(max_length=120, pattern=r"^/media/[\w.-]+$"); colour: str | None = Field(None, pattern=r"^#[0-9A-Fa-f]{6}$"); photo: str | None = Field(None, max_length=120, pattern=r"^/media/[\w.-]+$"); festival: str | None = Field(None, max_length=40); scene: bool = False      # scene: its drawing, not only its colours
 
 @router.post("/studio/new-back")
 def new_back(b: BackIn, u: M.User = Depends(write_limit("photo_sticker")), db: Session = Depends(get_db)):
@@ -82,13 +93,13 @@ def new_back(b: BackIn, u: M.User = Depends(write_limit("photo_sticker")), db: S
     from . import edited_signs as ES, magic_edit as ME, render, social_more as SM
     _need(db, u, "newBackground")
     if sum(x is not None for x in (b.colour, b.photo, b.festival)) != 1: raise HTTPException(400, "Choose one background: a colour, a photo of yours or a festival")
-    look = next((f["look"] for f in festivals(db, u) if f["id"] == b.festival), None) if b.festival is not None else None
+    fest = next((f for f in festivals(db, u) if f["id"] == b.festival), None) if b.festival is not None else None; look = fest and fest["look"]
     if b.festival is not None and not look: raise HTTPException(404, "This festival isn't here")
     file = SM.cut_file(db, u); db.commit()
     with SM.a_place(), _photo(db, u, b.url, SIDE, True) as (first, p, small):
         cut = SM.alpha_of(small, os.path.join(render.media_dir(), f"back-{secrets.token_hex(6)}.png"), SIDE, file)      # on a copy, before anything big is open
         if cut is None: raise HTTPException(422, "Nothing stands out in this photo. Try one with a clear subject in the middle")
-        w, h = ME.size_of(p); k = min(1.0, ME.MAX_SIDE / max(w, h)); w, h = max(1, round(w * k)), max(1, round(h * k)); back = _bgr(b.colour) if b.colour else festival_back(look, *(max(1, round(x * min(1.0, 1000 / max(w, h)))) for x in (w, h))) if look else None      # only soft colours: a small copy is enough
+        w, h = ME.size_of(p); k = min(1.0, ME.MAX_SIDE / max(w, h)); w, h = max(1, round(w * k)), max(1, round(h * k)); drawn = scene_back(b.festival, w, h) if fest and b.scene and fest["pic"] else None; back = _bgr(b.colour) if b.colour else drawn if drawn is not None else festival_back(look, *(max(1, round(x * min(1.0, 1000 / max(w, h)))) for x in (w, h))) if look else None      # only soft colours: a small copy is enough
         with tempfile.TemporaryFile() as f:
             if b.photo:
                 with _photo(db, u, b.photo, ME.MAX_SIDE, True) as (_, _p, behind): ME.fit(behind, (w, h), "crop").tofile(f)      # on the disk while the other one is opened: never two big pictures at once
@@ -96,7 +107,7 @@ def new_back(b: BackIn, u: M.User = Depends(write_limit("photo_sticker")), db: S
             url = ME._save(db, u, on_back(ME.load(p), cut, back), first)
     made = db.get(M.MediaFile, url.split("/")[-1].split(".")[0])
     if ES.on(db, u): ES.keep(db, made, {"signs": ["tool"]}); db.commit()
-    return {"url": url, "view": ME.shown(db, url, u.id), "says": "The first photo stays as it was."}
+    return {"url": url, "view": ME.shown(db, url, u.id), "says": "The first photo stays as it was."} | ({"scene": drawn is not None} if fest else {})
 
 
 class OneIn(BaseModel): url: str = Field(max_length=120, pattern=r"^/media/[\w.-]+$")

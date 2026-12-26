@@ -7,6 +7,7 @@ import Svg, { Circle, Ellipse } from 'react-native-svg';
 import { t as $t, useConfig } from '../lib/config';
 import { lowEndNow } from '../lib/deviceClass';
 import { goTo, quiet } from '../lib/guard';
+import { useLetters } from '../lib/videoLook';
 import { readBattery } from '../lib/lowBattery';
 import { useStillFor } from '../lib/motion';
 import { PLAIN } from '../lib/quietRules';
@@ -43,9 +44,9 @@ export function FestBack({ side, page }: { side: 'glow' | 'hush'; page?: string 
 }
 /** The opening page and the first pages before sign-in: the scene of the festival kept on this phone, standing still, with a shade for the words over it. */
 export function FestOpen({ words }: { words?: boolean }) {
-  const f = wornFestival(); if (!f?.pic) return null;
+  const f = wornFestival(), type = useLetters(words ? f?.type : undefined, f?.own ?? f?.greet ?? ''); if (!f?.pic) return null;
   return <View pointerEvents="none" style={StyleSheet.absoluteFill}><FestPic pic={f.pic} style={{ width: '100%', height: '100%' }} /><View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(8,8,20,0.5)' }]} />
-    {words ? <Text style={{ position: 'absolute', left: 24, right: 24, bottom: 72, textAlign: 'center', color: '#fff', fontSize: 20, fontWeight: '700' }}>{f.own ?? f.greet}</Text> : null}</View>;
+    {words ? <Text style={{ position: 'absolute', left: 24, right: 24, bottom: 72, textAlign: 'center', color: '#fff', fontSize: 20, fontWeight: '700', ...type }}>{f.own ?? f.greet}</Text> : null}</View>;
 }
 /** While a list loads: the festival's small drawing above the usual sign, standing still (festivalMotion). Not with less motion, and not on pages about money or safety: there nothing of a festival is worn. */
 export function FestLoad({ children }: { children: React.ReactNode }) {
@@ -54,9 +55,9 @@ export function FestLoad({ children }: { children: React.ReactNode }) {
 const RAJI_SEEN = 'vl.festival.raji';
 /** RAJI's own first line on the day: the greeting our team approved, once a day (festivalRaji; the person's own switch is on the festival page). */
 export function RajiFestLine() {
-  const f = useFestival(), [on, setOn] = useState(false), key = f?.raji ? fallKey(f) : '';
+  const f = useFestival(), [on, setOn] = useState(false), type = useLetters(f?.raji ? f.type : undefined, f?.own ?? f?.greet ?? ''), key = f?.raji ? fallKey(f) : '';
   useEffect(() => { if (!key) { setOn(false); return; } let live = true; AsyncStorage.getItem(RAJI_SEEN).then(seen => { if (!live || seen === key) return; setOn(true); void AsyncStorage.setItem(RAJI_SEEN, key).catch(() => {}); }).catch(() => {}); return () => { live = false; }; }, [key]);
-  return f && on ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, marginBottom: S.md, padding: S.md, borderRadius: 16, backgroundColor: C.surface }}><FestArt f={f} size={30} /><View style={{ flex: 1, minWidth: 0 }}><Text style={[T.body, { fontWeight: '700' }]}>{f.own ?? f.greet}</Text>{f.own ? <Text style={T.small}>{f.greet}</Text> : null}</View></View> : null;
+  return f && on ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, marginBottom: S.md, padding: S.md, borderRadius: 16, backgroundColor: C.surface }}><FestArt f={f} size={30} /><View style={{ flex: 1, minWidth: 0 }}><Text style={[T.body, { fontWeight: '700' }, type]}>{f.own ?? f.greet}</Text>{f.own ? <Text style={T.small}>{f.greet}</Text> : null}</View></View> : null;
 }
 /** One soft fall, once a day, then gone. */
 function Fall({ f }: { f: Festival }) {
@@ -68,12 +69,12 @@ function Fall({ f }: { f: Festival }) {
   return on && !still ? <View pointerEvents="none" style={{ position: 'absolute', top: -80, left: 0, right: 0, height: 380, zIndex: 5 }}><Theme theme={f.fall as ThemeKey} /></View> : null;
 }
 export function FestivalDay({ side }: { side: 'glow' | 'hush' }) {
-  const f = useFestival(); if (!f) return null;
+  const f = useFestival(), type = useLetters(f?.type, f?.own ?? f?.greet ?? ''); if (!f) return null;
   const P = side === 'hush' ? CC : C, first = f.own ?? f.greet;
   return <View style={{ marginBottom: S.sm, zIndex: 1 }}>
     <Pressable onPress={() => goTo('FestivalDays')} accessibilityRole="button" accessibilityLabel={`${first}. ${f.name}`} accessibilityHint={$t(K + 'hint', 'Opens the coming festivals')} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: S.sm, paddingHorizontal: S.md, paddingVertical: 6, borderRadius: 14, backgroundColor: P.surface, borderWidth: Platform.OS === 'web' ? 1 : 0.5, borderColor: P.line }}>
       <FestArt f={f} size={30} />
-      <View style={{ flex: 1, minWidth: 0 }}><Text style={[T.body, { color: P.ink, fontWeight: '700' }]}>{first}</Text>{f.own || f.part || first !== f.name ? <Text style={[T.tiny, { color: P.inkSoft }]}>{f.part ? `${f.name} · ${f.part}` : f.name}</Text> : null}</View>
+      <View style={{ flex: 1, minWidth: 0 }}><Text style={[T.body, { color: P.ink, fontWeight: '700' }, type]}>{first}</Text>{f.own || f.part || first !== f.name ? <Text style={[T.tiny, { color: P.inkSoft }]}>{f.part ? `${f.name} · ${f.part}` : f.name}</Text> : null}</View>
       <Icon name="chevron" size={16} color={P.inkSoft} />
     </Pressable>
     <Fall f={f} />

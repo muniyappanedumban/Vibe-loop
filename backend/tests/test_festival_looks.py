@@ -23,7 +23,7 @@ def _clean(client, monkeypatch):
     from app import config
     from app.cache import cache
     monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); cache.clear(); F._KEPT.clear(); yield
-    with SessionLocal() as db: db.query(M.KV).filter(M.KV.ns.in_([F.NS, F.ME, "festival_use", "adFestival"])).delete(); db.query(M.KV).filter(M.KV.ns == "appcfg", M.KV.key == "themeCampaigns").delete(); db.query(M.KV).filter(M.KV.ns == "state_season", M.KV.key == "festival_dates").delete(); db.commit()
+    with SessionLocal() as db: db.query(M.KV).filter(M.KV.ns.in_([F.NS, F.ME, "festival_use", "adFestival", "look_seen"])).delete(); db.query(M.KV).filter(M.KV.ns == "appcfg", M.KV.key == "themeCampaigns").delete(); db.query(M.KV).filter(M.KV.ns == "state_season", M.KV.key == "festival_dates").delete(); db.commit()
 
 def _on(monkeypatch, *more):
     monkeypatch.setitem(BASE["features"], F.KEY, True); monkeypatch.setitem(BASE["features"], "festivalCalendar", True)
@@ -31,6 +31,13 @@ def _on(monkeypatch, *more):
 
 def _fixed():
     with SessionLocal() as db: db.merge(M.KV(ns=F.NS, key="all", value={"fixed": FIX})); db.commit()
+
+def _seen(*ids):
+    """A named person looked at these as they are now (look_checks.seen)."""
+    from app.look_checks import SEEN, _look
+    with SessionLocal() as db:
+        for i in ids: db.merge(M.KV(ns=SEEN, key=f"festival:{i}", value={"by": "a", "at": 1, "ok": True, "note": "", **_look(F.row(F.pack(db), i))}))
+        db.commit()
 
 def _state(st, email="riya@vibeloop.app"):
     with SessionLocal() as db: u = db.scalar(select(M.User).where(M.User.email == email)); u.state = st; db.commit(); return u.id
@@ -130,7 +137,7 @@ def test_why_this_look_and_its_picture():
     assert set(L.PICS) == {x["id"] for x in ALL if x["scene"] != "none"} and all(b[:4] == b"RIFF" and len(b) < 60_000 for b in L.PICS.values())
 
 def test_put_on_by_hand_for_one_day():
-    p = {"hand": {"id": "onam", "date": "2027-03-03"}}; assert ids(p, "KL", D(2027, 3, 3))[0] == "onam" and "onam" not in ids(p, "PB", D(2027, 3, 3)) and "onam" not in ids(p, "KL", D(2027, 3, 4))
+    p = {"hand": {"id": "onam", "date": "2027-03-03"}}; assert "onam" not in ids(p, "KL", D(2027, 3, 3)); p["looked"] = ["onam"]; assert ids(p, "KL", D(2027, 3, 3))[0] == "onam" and "onam" not in ids(p, "PB", D(2027, 3, 3)) and "onam" not in ids(p, "KL", D(2027, 3, 4))
 
 def test_only_checked_words_are_shown():
     x = F.book()["by"]["gudi-padwa"]; assert F.shown_words({}, x, "kok") is None and F.shown_words({"okay": {"gudi-padwa|kok": {}}}, x, "kok") and F.shown_words({}, x, "mr") is None and F.shown_words({}, x, "en")
@@ -177,12 +184,34 @@ def test_staff_confirm_move_stop_and_go_back(client, riya, admin, monkeypatch):
     assert client.put("/admin/festivals", headers=admin, json={"over": {"muharram": {"fall": "confetti"}}}).status_code == 422 and client.put("/admin/festivals", headers=admin, json={"over": {"pongal": {"look": ["red"]}}}).status_code == 422
     w = client.post("/admin/festivals/words", headers=admin, json={"id": "gudi-padwa", "lang": "kok"}).json(); assert w["okay"]["gudi-padwa|kok"]["by"]
     many = client.post("/admin/festivals/words", headers=admin, json={"ids": ["pongal", "holi"], "lang": "ta"}).json()["okay"]; assert many["pongal|ta"]["by"] and client.post("/admin/festivals/words", headers=admin, json={"ids": ["nope"], "lang": "ta"}).status_code == 422
-    assert client.put("/admin/festivals", headers=admin, json={"hand": "muharram"}).status_code == 422 and client.put("/admin/festivals", headers=admin, json={"hand": "onam"}).json()["hand"]["by"] and client.put("/admin/festivals", headers=admin, json={"hand": ""}).json()["hand"] is None
+    assert client.put("/admin/festivals", headers=admin, json={"hand": "muharram"}).status_code == 422 and client.put("/admin/festivals", headers=admin, json={"hand": "onam"}).status_code == 409; _seen("onam"); assert client.put("/admin/festivals", headers=admin, json={"hand": "onam"}).json()["hand"]["by"] and client.put("/admin/festivals", headers=admin, json={"hand": ""}).json()["hand"] is None
     sar = next(r for r in client.get("/admin/festivals", headers=admin).json()["ask"] if r["id"] == "sarhul"); assert sar["differ"][0]["date"] != sar["date"]; client.post("/admin/festivals/dates", headers=admin, json={"src": sar["src"]}); assert any(r["id"] == "sarhul" for r in client.get("/admin/festivals", headers=admin).json()["ask"])
     assert client.post("/admin/festivals/words", headers=admin, json={"who": "person", "lang": "ta", "text": "no place for it"}).status_code == 422
     s = client.put("/admin/festivals", headers=admin, json={"stop": True, "on": {"holi": False}, "order": ["pongal"]}).json(); assert s["stop"] and client.get("/admin/festivals/see?state=TN&day=2027-01-14", headers=admin).json()["look"] is None
     back = client.post(f"/admin/festivals/back/{s['past'][0]['v']}", headers=admin).json(); assert not back["stop"] and next(x for x in back["items"] if x["id"] == "holi")["on"]
     with SessionLocal() as db: assert db.scalar(select(M.Audit).where(M.Audit.action == "festival.looks"))
+
+def test_nothing_is_worn_before_somebody_looked_at_it(client, riya, admin, monkeypatch):
+    """S32.30: by hand only after a named person looked at the look as it is now; a change asks again; the stop and a quiet day never wait."""
+    _on(monkeypatch); _state("KL"); _fixed(); _at(monkeypatch, "2027-03-03T09:00:00"); put = lambda **b: client.put("/admin/festivals", headers=admin, json=b); item = lambda: next(x for x in client.get("/admin/festivals", headers=admin).json()["items"] if x["id"] == "onam")      # noqa: E731
+    say = lambda ok=True: client.post("/admin/look-checks/seen", headers=admin, json={"kind": "festival", "id": "onam", "look": {k: item()[k] for k in ("look", "fall", "icon")}, "ok": ok, "note": "" if ok else "too dark"}); now = lambda: (client.get("/app-config", headers=riya).json()["festival"]["now"] or {}).get("id")      # noqa: E731
+    r = put(hand="onam"); assert r.status_code == 409 and "Onam" in r.json()["detail"] and item()["seen"] is None and now() is None
+    assert say(False).status_code == 200 and item()["seen"]["ok"] is False and put(hand="onam").status_code == 409
+    assert say().status_code == 200 and item()["seen"]["same"] and item()["seen"]["by"]; assert put(hand="onam").status_code == 200 and now() == "onam"
+    assert put(over={"onam": {"fall": "stars"}}).status_code == 200 and item()["seen"]["same"] is False and now() is None; assert say().status_code == 200 and now() == "onam"      # changed: it waits, looked again: it is back
+    assert put(hand="onam", over={"onam": {"fall": "rain"}}).status_code == 409 and item()["fall"] == "stars"      # not both in one step, and nothing half
+    assert put(over={"onam": None}).status_code == 200 and put(stop=True).status_code == 200 and put(stop=False, hand="").status_code == 200
+
+def test_letters_of_a_festival():
+    assert {x["type"] for x in ALL} == {"jakarta", "outfit", "manrope", "sora"} and all(x["type"] == "jakarta" for x in ALL if x.get("calm")); fonts = (ROOT / "mobile/src/lib/videoLook.ts").read_text(); assert all(f"key: '{x['type']}'" in fonts for x in ALL)
+    assert F.person(v(), {}, "TN", D(2027, 1, 26))["type"] == "manrope" and F._hand({"key": "x", "startAt": 0, "endAt": 1, "name": "Onam"})["type"]
+
+def test_shared_icons_are_there():
+    app = (ROOT / "mobile/app.json").read_text(); picker = (ROOT / "mobile/src/components/AppIconPicker.tsx").read_text(); got = {x["icon"] for x in ALL if x.get("icon")}
+    assert len(got) > 5 and all(re.search(rf"\b{i}\b", app) and re.search(rf"\b{i}\b", picker) for i in got) and not any(x.get("icon") for x in ALL if x["scene"] == "none")
+
+def test_no_flag_colours():
+    ts = (ROOT / "admin/src/festivals.ts").read_text(); wear = (ROOT / "backend/app/data/avatar_wear.json").read_text().upper(); rows = [l for l in ts.split("['") if l.startswith(("republic-day", "independence-day"))]; assert len(rows) == 2 and not any(c in l for l in rows for c in ("#FF9933", "#138808")) and "#138808" not in wear and "#FF9933" not in wear
 
 def test_two_people_check_a_moving_day(client, riya, admin, monkeypatch):
     _on(monkeypatch); _state("TN"); _at(monkeypatch, "2027-01-02T09:00:00"); post = lambda h, **b: client.post("/admin/festivals/dates", headers=h, json=b)

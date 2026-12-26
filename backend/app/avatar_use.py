@@ -87,7 +87,9 @@ def need(db: Session, u: M.User, place: str, who: str | None = None) -> None:
     if who != "mine" and who not in library(): raise HTTPException(400, "We don't have this person")
 
 
-def kept(db: Session, uid: str) -> dict: return dict(db.scalar(select(M.KV.value).where(M.KV.ns == K.NS, M.KV.key == uid)) or {})
+def kept(db: Session, uid: str) -> dict:
+    v = dict(db.scalar(select(M.KV.value).where(M.KV.ns == K.NS, M.KV.key == uid)) or {})
+    return {**v, "sets": {w: s for w, s in v["sets"].items() if w not in A.WAS} | {A.WAS[w]: s for w, s in v["sets"].items() if w in A.WAS and A.WAS[w] not in v["sets"]}} if set(v.get("sets") or {}) & set(A.WAS) else v
 def recipe_of(v: dict) -> str: return hashlib.sha256(json.dumps([v.get("recipe"), v.get("level")], sort_keys=True).encode()).hexdigest()[:16]
 def _ids(v: dict) -> set[str]: return {s[p] for s in (v.get("sets") or {}).values() for p in POSES if isinstance(s.get(p), str)}
 
@@ -102,7 +104,7 @@ def pictures(db: Session, uid: str, who: str, wear: str = "") -> dict:
     if who != "mine":
         if not (x := library().get(who)): raise CantMake("This person is not here any more. Choose somebody else.")
         return {**{p: open_(f) for p, f in x["files"].items()}, "over": open_(x["wears"][wear]) if wear in x["wears"] else None}
-    s = (kept(db, uid).get("sets") or {}).get(wear)
+    s = (kept(db, uid).get("sets") or {}).get(A.WAS.get(wear, wear))
     if not s or A.mine(db, uid) is None: raise CantMake(GONE)
     rows = {m.id: m for m in db.scalars(select(M.MediaFile).where(M.MediaFile.id.in_([s[p] for p in POSES]), M.MediaFile.owner_id == uid))}
     if len(rows) != len({s[p] for p in POSES}) or any(m.scan_status not in ("clean", "pending") for m in rows.values()): raise CantMake(GONE)
@@ -186,7 +188,7 @@ def check(db: Session, u: M.User, p) -> None:
         if la["who"] != "mine": continue
         if sets is None: sets = kept(db, u.id).get("sets") or {}
         if A.mine(db, u.id) is None or not sets: raise HTTPException(409, GONE)
-        if (la.get("wear") or "") not in sets: raise HTTPException(409, "First make the pictures of your avatar in these clothes")
+        if A.WAS.get(w := la.get("wear") or "", w) not in sets: raise HTTPException(409, "First make the pictures of your avatar in these clothes")
 
 
 # ---------------------------------------------------------------- the person
@@ -243,6 +245,7 @@ def keep(b: PicturesIn, u: M.User = Depends(write_limit("pref")), db: Session = 
     if not v: raise HTTPException(404, "You have no avatar yet")
     if v["at"] != b.was: raise HTTPException(409, "Your avatar was changed somewhere else. Make the pictures again.")
     if v["made"] == "photo" and not A.agreed(db, u.id): raise HTTPException(403, "First agree that your photos may be looked at on your phone")
+    b.wear = A.WAS.get(b.wear, b.wear)
     if b.wear and b.wear not in {x["id"] for x in A.offered(db, u)["clothes"]}: raise HTTPException(400, "This is not in the list")
     ids = {p: mid_of(getattr(b.files, p)) for p in POSES}; rows = {m.id: m for m in db.scalars(select(M.MediaFile).where(M.MediaFile.id.in_(ids.values())))}
     if len(set(ids.values())) != 4 or any(i not in rows or rows[i].owner_id != u.id for i in ids.values()): raise HTTPException(404, "Only your own four pictures can be used")
