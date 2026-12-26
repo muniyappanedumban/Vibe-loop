@@ -21,6 +21,15 @@ def test_recorded_times_are_read_from_junit(tmp_path, monkeypatch):
     assert S.record(str(tmp_path)) == 1 and json.loads(t.read_text()) == {"tests/test_ci_shards.py": 3.5}
 
 
+def test_of_several_runs_the_middle_time_counts(tmp_path, monkeypatch):
+    """One run came to a slow machine: its times do not decide."""
+    t = tmp_path / "t.json"; monkeypatch.setattr(S, "TIMES", t)
+    for run, sec in (("101", 10), ("102", 11), ("103", 30)):
+        (tmp_path / "all" / run / "backend-times-1").mkdir(parents=True)
+        (tmp_path / "all" / run / "backend-times-1" / "times-1.xml").write_text(f'<testsuites><testsuite><testcase classname="tests.test_ci_shards" name="a" time="{sec}"/><testcase classname="tests.test_ci_shards" name="b" time="1"/></testsuite></testsuites>')
+    assert S.record(str(tmp_path / "all")) == 1 and json.loads(t.read_text()) == {"tests/test_ci_shards.py": 12.0}
+
+
 def test_recorded_times_are_read_from_the_log_too(tmp_path, monkeypatch, capsys):
     """CI writes one line in each shard's log, so the split can be made even again without downloading anything."""
     import io, sys

@@ -3,14 +3,16 @@
 and another with 15). Every file goes to exactly one shard: heaviest first, always to the shard with the least work so far.
 
   python scripts/ci_shards.py 3 16            the files of shard 3 of 16, one per line
-  python scripts/ci_shards.py --record DIR    rewrite scripts/ci_test_seconds.json from the junit files CI uploads (artifacts backend-times-*)
+  python scripts/ci_shards.py --record DIR    rewrite scripts/ci_test_seconds.json from the junit files CI uploads (artifacts backend-times-*). Best from
+                                              about five runs, one folder each (for r in RUN...: gh run download $r -p 'backend-times-*' -D DIR/$r):
+                                              GitHub's machines differ by half in speed, so the middle value of a file counts
   python scripts/ci_shards.py --print FILE    one line CI_TIMES {file: seconds} from one junit file; CI writes it in each shard's log
   gh run view RUN --log | python scripts/ci_shards.py --record -      the same as --record DIR, from those lines, without downloading anything
 
 The first times (13 Dec) are estimates: CI printed only each shard's slowest 15 tests, the rest is tests x average. Record again when the shards drift apart
 (26 Dec: 18 to 37 min).
 A file that has no recorded time yet counts as its number of tests x SECONDS_PER_TEST, so a new file needs no change here."""
-import json, pathlib, re, sys
+import json, pathlib, re, statistics, sys
 import xml.etree.ElementTree as ET
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -50,10 +52,11 @@ def from_log(lines, real: set[str]) -> dict[str, float]:
     return got
 
 def record(folder: str) -> int:
-    got: dict[str, float] = {}; real = set(files())
-    if folder == "-": got = from_log(sys.stdin, real)
+    runs: dict[str, dict] = {}; real = set(files())
+    if folder == "-": runs["-"] = from_log(sys.stdin, real)
     else:
-        for x in pathlib.Path(folder).rglob("*.xml"): times(x, real, got)
+        for x in pathlib.Path(folder).rglob("*.xml"): times(x, real, runs.setdefault(x.relative_to(folder).parts[0], {}))      # one folder: a run, or one part of the only run
+    got = {f: statistics.median(r[f] for r in runs.values() if f in r) for f in {f for r in runs.values() for f in r}}
     if not got: sys.exit("No test times found: nothing was changed")
     old = json.loads(TIMES.read_text()) if TIMES.exists() else {}
     new = {f: round(v, 1) for f, v in sorted({**{f: v for f, v in old.items() if f in real}, **got}.items())}

@@ -52,7 +52,7 @@ jobs:
     if: ${{ needs.changes.outputs.backend == 'true' }}
     runs-on: ubuntu-latest
     # 16 shards, each its own runner and Postgres, split by how long each file takes (backend/scripts/ci_shards.py). Split by file count, ten shards
-    # took 15 to 61 min and one hit the limit on a slow runner (13 Dec). Even shards should take about 20 min, so a runner three times slower still
+    # took 15 to 61 min and one hit the limit on a slow runner (13 Dec). Even shards should take about 10 min, so a runner three times slower still
     # finishes. If a shard gets long: record the times again, or add shards; don't raise the limit. fail-fast off: every shard reports its own failures.
     strategy:
       fail-fast: false
@@ -119,8 +119,9 @@ jobs:
           list=$(python scripts/ci_shards.py "$SHARD" 16)
           mapfile -t files <<< "$list"
           echo "shard $SHARD/16: ${#files[@]} files"
-          # 4 parallel workers (own DB each); slowest 15; any test stuck >2 min fails
-          python -m pytest -q -n 4 -rs --durations=15 --timeout=120 --junitxml="$RUNNER_TEMP/times-$SHARD.xml" "${files[@]}"
+          # 4 parallel workers (own DB each). One test at a time to whoever is free, the heavy files first: in blocks, one worker got a whole sweep and
+          # went on alone for ten minutes (26 Dec). The log ends with what failed and what was skipped; slowest 15; a test stuck for 4 min fails.
+          python -m pytest -q -n 4 --dist load --maxschedchunk 1 -rfEs --durations=15 --timeout=240 --junitxml="$RUNNER_TEMP/times-$SHARD.xml" "${files[@]}"
       # Read by `python scripts/ci_shards.py --record`, which keeps the split even: the line in the log, or the file. Never decides whether the job passes.
       - name: Write the test times in the log
         if: ${{ !cancelled() }}
