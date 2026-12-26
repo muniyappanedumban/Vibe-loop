@@ -10,7 +10,7 @@ import { StoreBadges, storeState } from '../components/StoreBadges';
 import { LearnRouteSection } from '../components/LearnRouteSection';
 import { WebPromo } from '../components/WebPromo';
 import { FEATURE_GROUPS, featureBySlug, type Feature } from '../content/features';
-import { homeParts, On, ringOn, say, useSiteLook, withText } from '../lib/siteLook';
+import { homeParts, On, ringOn, say, sectionOff, useSiteLook, withText } from '../lib/siteLook';
 import { MADE_IN } from '../content/company';
 import { SiteFestival } from '../components/SiteFestival';
 import { SiteTagline } from '../components/SiteTagline';
@@ -54,6 +54,28 @@ export function PartPanels({ look }: { look: ReturnType<typeof useSiteLook> }) {
 export default function Home() {
   const look = useSiteLook();      // B30: staff's words (admin Websites → landing text), else the text as built
   const glow = featureBySlug('glow')!, hush = featureBySlug('hush')!, loops = featureBySlug('loops')!, hoods = featureBySlug('hoods')!, raji = featureBySlug('raji')!, myDay = featureBySlug('my-day')!;
+  // The main parts: beside each other, or one at a time behind tabs in the new look.
+  const spots: { off: string; f: Feature; show: ReactNode }[] = [
+    { off: 'glow', f: glow, show: <Spotlight f={glow} tint="rgb(43 217 168 / 0.25)" eyebrow="Glow" title={say(look, "home.glowTitle", "Be seen \u2014 on your terms.")}
+      lead={say(look, "home.glowLead", "Glow is the public side of LoopVib. Post photos, short videos, thoughts and polls, then open Find to discover creators, tags and local groups you'd never have stumbled on.")}
+      points={['Posts: photos, short videos, thoughts and polls', 'Find: a discovery grid with search and #tags', 'Private profiles with follow requests', 'You choose who can comment']} cta={{ to: '/features/glow', label: 'Explore Glow' }} /> },
+    { off: 'hush', f: hush, show: <Spotlight f={hush} tint="rgb(15 95 110 / 0.25)" eyebrow="Hush" title={say(look, "home.hushTitle", "The quiet side, for the people who matter.")}
+      lead={say(look, "home.hushLead", "Hush has its own space and its own tab bar. Chat one-to-one or in groups, send voice notes and files, and call friends \u2014 without your followers in the room.")}
+      points={['Message requests keep strangers out of your inbox', 'Voice notes, photos, video, files and polls', '1:1 voice and video calls', 'Read receipts, typing and chat lock — your choice']} cta={{ to: '/features/hush', label: 'Explore Hush' }} /> },
+    { off: 'glow', f: loops, show: <Spotlight f={loops} tint="rgb(91 76 245 / 0.22)" eyebrow="Videos & Create" title={say(look, "home.loopsTitle", "Try it small before you go big.")}
+      lead={say(look, "home.loopsLead", "Drafts lets you share a draft with a small, private group, see their reactions and a score, then release it when it's ready. The video feed is where short videos live.")}
+      points={['Invite a small group to react to a draft', 'See reactions and a score', 'Release, rework or archive', 'Lenses, captions and drafts in Create']} cta={{ to: '/features/loops', label: 'Explore videos' }} /> },
+    { off: 'hush', f: hoods, show: <Spotlight f={hoods} tint="rgb(255 194 61 / 0.25)" eyebrow="Local groups" title={say(look, "home.hoodsTitle", "Your crowd, with house rules.")}
+      lead={say(look, "home.hoodsLead", "Start a local group for your club, your city or your obsession. Talk in topic rooms, pin notices to the board, and set house rules everyone accepts before joining.")}
+      points={['Open or secret local groups, with invite codes', 'Topic rooms and a notice board', 'Owner and moderator roles', 'Approve new members if you want to']} cta={{ to: '/features/hoods', label: 'Explore local groups' }} /> },
+    { off: 'raji', f: raji, show: <Spotlight f={raji} tint="rgb(47 107 255 / 0.25)" eyebrow="RAJI" title={say(look, "home.rajiTitle", "Your personal agent, 24/7.")}
+      lead={say(look, "home.rajiLead", "Ask by typing or speaking. RAJI sets reminders, helps you write, translates and finds the right page. It is not on for everyone yet.")}
+      points={['Asks before it sends, posts or pays, unless you made a rule', 'Indian languages, and mixed ones like Hinglish', 'See and delete everything it remembers', 'Switch it on or off for yourself at any time']} cta={{ to: '/features/raji', label: 'Meet RAJI' }} /> },
+    { off: 'myDay', f: myDay, show: <Spotlight f={myDay} tint="rgb(34 185 140 / 0.25)" eyebrow="My Day" title={say(look, "home.myDayTitle", "Move, eat, rest. One calm page.")}
+      lead={say(look, "home.myDayLead", "Walks, food, water, habits and reminders together. It is not on for everyone yet.")}
+      points={['Your health notes stay on your phone', 'Your place is read only between Start and Stop', 'No ads on any My Day page', 'Delete all of it in one tap']} cta={{ to: '/features/my-day', label: 'See My Day' }} /> },
+  ];
+  const ring = useRing(ringOn(look));
   // The parts below the first screen by name: staff order and hide them (admin Websites → Parts of the home page; lib/siteLook.ts homeParts).
   const part: Record<string, ReactNode> = {
     inside: <>
@@ -73,44 +95,9 @@ export default function Home() {
       {/* F–I. The main parts in words; the screens are on the Features page */}
       <section className="section section--alt" aria-labelledby="parts-title"><div className="container">
       <div className="section-head"><span className="eyebrow">The main parts</span><h2 id="parts-title">{say(look, "home.partsTitle", "What you can do with LoopVib.")}</h2></div>
-      <div className="words">
-      <On part="glow">
-      <Spotlight f={glow} tint="rgb(43 217 168 / 0.25)" eyebrow="Glow" title={say(look, "home.glowTitle", "Be seen \u2014 on your terms.")}
-        lead={say(look, "home.glowLead", "Glow is the public side of LoopVib. Post photos, short videos, thoughts and polls, then open Find to discover creators, tags and local groups you'd never have stumbled on.")}
-        points={['Posts: photos, short videos, thoughts and polls', 'Find: a discovery grid with search and #tags', 'Private profiles with follow requests', 'You choose who can comment']} cta={{ to: '/features/glow', label: 'Explore Glow' }} />
-      </On>
-
-      <On part="hush">
-      <Spotlight f={hush} tint="rgb(15 95 110 / 0.25)" eyebrow="Hush" title={say(look, "home.hushTitle", "The quiet side, for the people who matter.")}
-        lead={say(look, "home.hushLead", "Hush has its own space and its own tab bar. Chat one-to-one or in groups, send voice notes and files, and call friends \u2014 without your followers in the room.")}
-        points={['Message requests keep strangers out of your inbox', 'Voice notes, photos, video, files and polls', '1:1 voice and video calls', 'Read receipts, typing and chat lock — your choice']} cta={{ to: '/features/hush', label: 'Explore Hush' }} />
-      </On>
-
-      <On part="glow">
-      <Spotlight f={loops} tint="rgb(91 76 245 / 0.22)" eyebrow="Videos & Create" title={say(look, "home.loopsTitle", "Try it small before you go big.")}
-        lead={say(look, "home.loopsLead", "Drafts lets you share a draft with a small, private group, see their reactions and a score, then release it when it's ready. The video feed is where short videos live.")}
-        points={['Invite a small group to react to a draft', 'See reactions and a score', 'Release, rework or archive', 'Lenses, captions and drafts in Create']} cta={{ to: '/features/loops', label: 'Explore videos' }} />
-      </On>
-
-      <On part="hush">
-      <Spotlight f={hoods} tint="rgb(255 194 61 / 0.25)" eyebrow="Local groups" title={say(look, "home.hoodsTitle", "Your crowd, with house rules.")}
-        lead={say(look, "home.hoodsLead", "Start a local group for your club, your city or your obsession. Talk in topic rooms, pin notices to the board, and set house rules everyone accepts before joining.")}
-        points={['Open or secret local groups, with invite codes', 'Topic rooms and a notice board', 'Owner and moderator roles', 'Approve new members if you want to']} cta={{ to: '/features/hoods', label: 'Explore local groups' }} />
-      </On>
-
-      <On part="raji">
-      <Spotlight f={raji} tint="rgb(47 107 255 / 0.25)" eyebrow="RAJI" title={say(look, "home.rajiTitle", "Your personal agent, 24/7.")}
-        lead={say(look, "home.rajiLead", "Ask by typing or speaking. RAJI sets reminders, helps you write, translates and finds the right page. It is not on for everyone yet.")}
-        points={['Asks before it sends, posts or pays, unless you made a rule', 'Indian languages, and mixed ones like Hinglish', 'See and delete everything it remembers', 'Switch it on or off for yourself at any time']} cta={{ to: '/features/raji', label: 'Meet RAJI' }} />
-      </On>
-
-      <On part="myDay">
-      <Spotlight f={myDay} tint="rgb(34 185 140 / 0.25)" eyebrow="My Day" title={say(look, "home.myDayTitle", "Move, eat, rest. One calm page.")}
-        lead={say(look, "home.myDayLead", "Walks, food, water, habits and reminders together. It is not on for everyone yet.")}
-        points={['Your health notes stay on your phone', 'Your place is read only between Start and Stop', 'No ads on any My Day page', 'Delete all of it in one tap']} cta={{ to: '/features/my-day', label: 'See My Day' }} />
-      </On>
-
-      </div></div></section>
+      {ring ? <ring.RingTabs tabs={spots.filter(x => !sectionOff(look, x.off)).map(x => ({ key: x.f.slug, name: x.f.name, show: x.show }))} />
+        : <div className="words">{spots.map(x => <On key={x.f.slug} part={x.off}><>{x.show}</></On>)}</div>}
+      </div></section>
     </>,
     who: <>
       {/* J–L. Creators, business, advertisers */}
@@ -154,7 +141,7 @@ export default function Home() {
         <div className="container">
           <div>
             <span className="eyebrow"><Icon name="shield" size={16} /> Safety, privacy & wellbeing</span>
-            <h2 id="safety-title" style={{ fontSize: 'var(--fs-h2)', letterSpacing: 'var(--track-tight)', lineHeight: 1.1, marginTop: 'var(--s-3)' }}>{say(look, "home.safetyTitle", "Your rules, built in \u2014 not bolted on.")}</h2>
+            <h2 id="safety-title" style={{ fontSize: 'var(--fs-h2)', letterSpacing: 'var(--track-tight)', lineHeight: 1.1, marginTop: 'var(--s-3)' }}>{(ring ? say(look, 'home.safetyTitle', 'You keep the last word.') : say(look, "home.safetyTitle", "Your rules, built in \u2014 not bolted on."))}</h2>
             <ul className="checks">
               {['A Glassview privacy dashboard that shows exactly what we hold about you', 'Private profile, who-can-message-you and last-seen controls', 'Block and report from any profile, post or chat', 'Daily limits, break reminders, bedtime and quiet mode', 'Two-step sign-in and a list of your signed-in devices', 'Download your data or delete your account (with a grace period)', 'Location is only attached when you tag a place yourself'].map(p => <li key={p}><Icon name="check" size={18} /><span>{p}</span></li>)}
             </ul>
@@ -266,7 +253,7 @@ export default function Home() {
         <div className="container container--narrow">
           <div className="section-head">
             <span className="eyebrow">FAQ</span>
-            <h2 id="faq-title">{say(look, "home.faqTitle", "Still curious?")}</h2>
+            <h2 id="faq-title">{(ring ? say(look, 'home.faqTitle', 'Good to know') : say(look, "home.faqTitle", "Still curious?"))}</h2>
           </div>
           <SiteFaq look={look} page="home" />
           <p className="muted" style={{ marginTop: 'var(--s-5)' }}>More in the <Link to="/help">help centre</Link>.</p>
@@ -288,11 +275,10 @@ export default function Home() {
     </>,
     join: <>
       {/* Q. Final CTA */}
-      <CtaBand title={say(look, "home.joinTitle", "Your loop is waiting.")} body={say(look, "home.joinLead", "One app for both sides of your social life. Come say hello.")}
+      <CtaBand title={(ring ? say(look, 'home.joinTitle', 'Your people are one loop away.') : say(look, "home.joinTitle", "Your loop is waiting."))} body={say(look, "home.joinLead", "One app for both sides of your social life. Come say hello.")}
         primary={{ to: '/signup', label: 'Join the loop', id: 'final_get_started' }} secondary={{ to: '/features', label: "See what's inside", id: 'final_explore' }} />
     </>,
   };
-  const ring = useRing(ringOn(look));
   return (
     <>
       {/* C. Hero */}
