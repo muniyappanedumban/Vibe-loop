@@ -31,6 +31,9 @@ BASE["features"].setdefault("chatMoodSet", False); META["chatMoodSet"] = ("hush"
 BASE["features"].setdefault("chatSendFx", False); META["chatSendFx"] = ("hush", "vibeloop8", "normal", ["emojiKeyboard"])
 BASE["features"].setdefault("chatRoomMood", False); META["chatRoomMood"] = ("hush", "vibeloop8", "normal", ["emojiKeyboard"])
 BASE["features"].setdefault("chatMagicWords", False); META["chatMagicWords"] = ("hush", "vibeloop8", "normal", ["chatSendFx"])
+# Owner 27 Dec: long press on a message opens one list beside it, and one message can be put to RAJI. Drawn by the app from the menu's own actions; no server route.
+BASE["features"].setdefault("chatMenuList", False); META["chatMenuList"] = ("hush", "vibeloop8", "normal", [])
+BASE["features"].setdefault("chatAskRaji", False); META["chatAskRaji"] = ("hush", "vibeloop8", "normal", ["rji", "raji01"])
 SWITCHES = ("chatMoodSet", "chatSendFx", "chatRoomMood", "chatMagicWords")
 router = APIRouter()
 
