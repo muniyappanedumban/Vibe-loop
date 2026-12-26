@@ -53,6 +53,7 @@ BEFORE_PICK: list = []      # f(db, job, code) before the packet leaves the stor
 BEFORE_DROP: list = []      # f(db, job, driver) before "delivered": raises when a needed proof is missing (shop_parcel_more)
 MORE: list = []      # f(job) -> dict for the driver whose job it is: order number, times, whether a code is asked
 ON_STEP: list = [_part]  # f(db, job, old), in the same transaction: the order part follows its job
+ON_DRIVER: list = []     # f(db, driver, action), in the same transaction: open, refuse, pause. Returns what staff should know, or nothing (shop_pay.on_driver: money back after a no)
 
 
 # ---------------------------------------------------------------- the gates
@@ -530,8 +531,8 @@ def stop_work(db: Session, d: ShopDriver) -> None:
     for j in db.scalars(select(ShopJob).where(ShopJob.driver_id == d.user_id, ShopJob.state == "taken").with_for_update().execution_options(populate_existing=True)): _step(db, j, "open", "staff")
     db.flush()
 
-def decide(db: Session, a: M.User, uid: str, action: str, reason: str) -> ShopDriver:
-    """A person's decision, always, with a reason. The final yes needs every paper accepted in the papers desk first. The caller commits."""
+def decide(db: Session, a: M.User, uid: str, action: str, reason: str) -> str:
+    """A person's decision, always, with a reason. The final yes needs every paper accepted in the papers desk first. Returns what staff should know about the money, or nothing. The caller commits."""
     d = db.get(ShopDriver, uid, with_for_update=True, populate_existing=True)
     if not d: raise HTTPException(404, "Not found")
     if a.id == uid: raise HTTPException(403, "Somebody else must decide this one")
@@ -548,7 +549,8 @@ def decide(db: Session, a: M.User, uid: str, action: str, reason: str) -> ShopDr
     PL.add(db, a, "driver", "final", uid, {"open": "yes", "refuse": "no", "pause": "paused"}[action], ref=uid, kind="driver", reason=d.reason, remark=reason)
     if d.state != "open" and d.on_since is not None: _off(db, d)
     title = {"open": "You can drive with LoopVib", "refuse": "Not accepted yet", "pause": "Your work is paused"}[action]
-    db.add(M.Notice(user_id=uid, kind="account", title=title, body=d.reason or "Go online when you want to work.", route="DriverWork")); return d
+    db.add(M.Notice(user_id=uid, kind="account", title=title, body=d.reason or "Go online when you want to work.", route="DriverWork"))
+    return ". ".join(x for f in ON_DRIVER if (x := f(db, d, action)))
 
 
 # ---------------------------------------------------------------- the clock
