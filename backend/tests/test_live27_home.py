@@ -70,7 +70,7 @@ def test_lantern_sky(client, on, who):
     assert see("u1") == {"open": True, "festival": "A day", "n": 0, "wishes": [], "mine": None}
     for bad in ("", "   ", "call 98765", "@riya", "a/b", "x" * 17): assert go("u1", bad).status_code == 422, bad
     r = go("u1", " For   Amma "); assert r.status_code == 200 and r.json()["n"] == 1 and r.json()["mine"]["w"] == "For Amma" and r.json()["wishes"] == [] and go("u1", "Two").status_code == 409
-    o = see("u2"); assert o["n"] == 1 and o["wishes"] == ["For Amma"] and o["mine"] is None and "u1" not in str(o)      # a wish, no name
+    o = see("u2"); assert o["n"] == 1 and [q["w"] for q in o["wishes"]] == ["For Amma"] and o["mine"] is None and "u1" not in str(o)      # a wish, no name
     block("u1", "u2"); assert see("u2")["wishes"] == []
     on["scene"] = None; assert see("u2")["open"] is False and go("u2", "Peace").status_code == 409; on["scene"] = "page:powder"; assert go("u2", "Peace").status_code == 409
     assert client.delete("/keepsakes/lanterns", headers=who["u1"]).status_code == 200 and see("u1")["n"] == 0 and see("u1")["mine"] is None
@@ -78,6 +78,31 @@ def test_lantern_sky(client, on, who):
         today = dt.date.fromisoformat(L.day_of(M.now_ms()))
         for n in (0, 1, 2): db.add(M.KV(ns=L.SKY, key=f"{today - dt.timedelta(days=n)}:u1", value={"w": "Old", "at": 1}))
         db.commit(); assert L.sweep(db) == 1 and db.query(M.KV).filter(M.KV.ns == L.SKY).count() == 2
+
+
+def test_a_wish_can_be_reported(client, on, who, admin, monkeypatch):
+    see = lambda i: client.get("/keepsakes/lanterns", headers=who[i]).json()      # noqa: E731
+    say = lambda i, t: client.post("/speakup", headers=who[i], json={"category": "harassment", "targetType": "lantern", "targetId": t, "details": "This is not kind"})      # noqa: E731
+    act = lambda k: client.patch(f"/admin/speakup/{k}", headers=admin, json={"status": "actioned", "action": "remove_content", "message": "Done"})      # noqa: E731
+    client.post("/keepsakes/lanterns", headers=who["u1"], json={"w": "Bad words"}); t = see("u2")["wishes"][0]["i"]; assert "u1" not in t
+    try:
+        assert say("u1", t).status_code == 404 and say("u2", t[:-1] + ("0" if t[-1] != "0" else "1")).status_code == 404 and say("u2", "x").status_code == 404      # my own, none, nonsense
+        monkeypatch.setitem(BASE["features"], "lanternSky", False); assert say("u2", t).status_code == 404; monkeypatch.setitem(BASE["features"], "lanternSky", True)
+        block("u1", "u3"); assert see("u3")["wishes"] == [] and say("u3", t).status_code == 404
+        with SessionLocal() as db: db.query(M.Edge).filter(M.Edge.kind == "block", M.Edge.user_id == "u1").delete(); db.commit()
+        r = say("u2", t); assert r.status_code == 200 and see("u2")["wishes"] == [] and [q["i"] for q in see("u3")["wishes"]] == [t]      # hidden at once for the one who reported it
+        assert say("u2", t).status_code == 404      # twice: one ticket
+        with SessionLocal() as db:
+            assert db.query(M.Ticket).filter(M.Ticket.target_type == "lantern").count() == 1; name = db.get(M.User, "u1").handle
+        mine = next(x for x in client.get("/speakup/mine", headers=who["u2"]).json() if x["id"] == r.json()["id"]); assert "u1" not in str(mine["targetId"]) and name not in str(mine) and "target" not in mine
+        row = client.get(f"/admin/speakup/{r.json()['id']}", headers=admin).json(); assert row["target"]["userId"] == "u1" and "Bad words" in row["target"]["label"]
+        with SessionLocal() as db: k = db.get(M.Ticket, r.json()["id"]); from app import routes_speakup as SU; assert SU.ticket_json(db, k, True, db.get(M.User, "u2"))["target"]["userId"] is None      # staff who reported it: not told who wrote it
+        done = act(r.json()["id"]); assert done.status_code == 200, done.text
+        assert see("u3")["wishes"] == [] and see("u3")["n"] == 0 and see("u1")["mine"]["down"] is True and say("u3", t).status_code == 404
+        client.delete("/keepsakes/lanterns", headers=who["u1"]); assert client.post("/keepsakes/lanterns", headers=who["u1"], json={"w": "Again"}).status_code == 409      # no second one today
+        assert "Bad words" in client.get(f"/admin/speakup/{r.json()['id']}", headers=admin).text      # the case keeps the words
+    finally:
+        with SessionLocal() as db: db.query(M.Ticket).filter(M.Ticket.target_type == "lantern").delete(); db.commit()
 
 
 def test_colour_only_on_a_picture_whose_owner_said_yes(client, on, who):

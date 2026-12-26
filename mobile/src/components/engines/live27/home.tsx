@@ -26,21 +26,24 @@ const Say = ({ text }: { text: string }) => (text ? <Text style={T.small} access
 const failed = (e: any) => e?.message || $t(K + 'failed', 'That did not work. Try again.');
 
 /* ---- the sky ---- */
-type Sky = { open: boolean; festival: string | null; n: number; wishes: string[]; mine: { w: string; at: number } | null };
+type Sky = { open: boolean; festival: string | null; n: number; wishes: { i: string; w: string }[]; mine: { w: string; at: number; down?: boolean } | null };
 export function LanternSky({ navigation }: any) {
-  const { d, setD, err, load } = useGet<Sky>('/keepsakes/lanterns'); const [w, setW] = useState(''), [busy, setBusy] = useState(false), [said, setSaid] = useState('');
+  const { d, setD, err, load } = useGet<Sky>('/keepsakes/lanterns'); const [w, setW] = useState(''), [busy, setBusy] = useState(false), [said, setSaid] = useState(''), [one, setOne] = useState<string | null>(null);
+  useEffect(() => navigation?.addListener?.('focus', () => load()), [navigation, load]);      // back from Speak Up: a reported wish is gone from my sky
   useEffect(() => { const t = setInterval(() => { if (navigation?.isFocused?.() !== false) load(); }, 60_000); return () => clearInterval(t); }, [load]);      // eslint-disable-line react-hooks/exhaustive-deps
   if (!d) return err ? <Failed text={err} again={load} /> : <ListLoading />;
+  const seen = d.wishes.find(q => q.i === one), down = d.mine?.down === true;
   const go = async () => { const q = wishOf(w); if (busy || d.mine) return; if (q.wrong) { setSaid(q.wrong === 'empty' ? $t(K + 'write_first', 'Write a short wish first.') : $t(K + 'only_words', 'Only words, please: no numbers, names of accounts or links.')); return; }
     if (!(await confirm({ title: $t(K + 'go_q', 'Let your light go?'), message: $t(K + 'go_why', 'Everybody in this sky can read “{w}”. Your name is not on it. You can take it back.').replace('{w}', q.w), ok: $t(K + 'go', 'Let it go') }))) return;
     setBusy(true); setSaid(''); try { setD(await call<Sky>('POST', '/keepsakes/lanterns', { w: q.w })); setSaid($t(K + 'gone_up', 'Your light is in the sky.')); } catch (e) { setSaid(failed(e)); } finally { setBusy(false); } };
   const back = async () => { setBusy(true); try { await call('DELETE', '/keepsakes/lanterns'); setSaid($t(K + 'took_back', 'Your light is gone.')); await load(); } catch (e) { setSaid(failed(e)); } finally { setBusy(false); } };
   return <View style={gap}>
-    <LivePhoto engine="lanternSky" navigation={navigation} real={{ data: { n: d.n, wishes: d.wishes, mine: d.mine, open: d.open, draft: w }, look: true }} onAct={n => { if (n === 'release') go(); }} />
-    {d.mine ? <Btn kind="ghost" title={$t(K + 'take_back', 'Take my light back')} disabled={busy} onPress={back} /> : d.open ? <><Field label={$t(K + 'wish', 'Your wish, at most 16 letters')} value={w} maxLength={16} onChangeText={setW} /><Btn title={$t(K + 'let_go', 'Let my light go')} disabled={busy || !w.trim()} onPress={go} /></>
+    <LivePhoto engine="lanternSky" navigation={navigation} real={{ data: { n: d.n, wishes: d.wishes, mine: down ? null : d.mine, down, open: d.open && !down, draft: w }, look: true }} onAct={(n, v) => { if (n === 'release') go(); else if (n === 'wish') setOne(String(v)); }} />
+    {seen ? <View style={gap}><Text style={T.body} accessibilityLiveRegion="polite">“{seen.w}”</Text><Btn kind="ghost" icon="flag" title={$t(K + 'report_wish', 'Report this wish')} onPress={() => navigation.navigate('SpeakUp', { target: { type: 'lantern', id: seen.i } })} /></View> : null}
+    {down ? <Text style={T.small}>{$t(K + 'taken_down', 'Our team took your wish down after a report. No new light can go up today.')}</Text> : d.mine ? <Btn kind="ghost" title={$t(K + 'take_back', 'Take my light back')} disabled={busy} onPress={back} /> : d.open ? <><Field label={$t(K + 'wish', 'Your wish, at most 16 letters')} value={w} maxLength={16} onChangeText={setW} /><Btn title={$t(K + 'let_go', 'Let my light go')} disabled={busy || !w.trim()} onPress={go} /></>
       : <Text style={T.small}>{$t(K + 'sky_shut', 'Today is no festival of lamps where you are, so no new light can go up.')}</Text>}
     <Say text={said} />
-    {d.wishes.length ? <Text style={soft()}>{$t(K + 'some', 'Some wishes of today:')} {d.wishes.slice(0, 10).join(' · ')}</Text> : null}
+    {d.wishes.length ? <><Text style={soft()}>{$t(K + 'some', 'Some wishes of today:')} {$t(K + 'some_tap', 'Tap one to read it alone or to report it.')}</Text><View style={wrap}>{d.wishes.map(q => <Chip key={q.i} label={q.w} active={q.i === one} onPress={() => setOne(q.i === one ? null : q.i)} />)}</View></> : null}
     <Text style={soft()}>{$t(K + 'sky_how', 'One light a day. Wishes carry no names and are gone after a day or two.')}</Text></View>;
 }
 

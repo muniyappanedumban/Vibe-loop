@@ -11,7 +11,7 @@ function page(id: string, data: any, more: { still?: boolean; say?: Record<strin
     globalThis.P={v,LV,O,step:(n=1,dt=.05)=>{for(let i=0;i<n;i++){v.step(dt);NOW+=dt;}},tell:d=>{LV.data=REALLY[e.id](d);}};`, box);
   const P = box.P; return { ...P, acts, pics, S: P.v.S, draw: () => { texts.length = 0; P.v.draw(); return [...texts]; }, tap: (x: number, y: number) => { P.v.draw(); P.v.user(x, y, 0); P.v.user(x, y, 1); P.step(); P.v.user(x, y, 0); P.step(); } };
 }
-const sky = (m: object = {}) => ({ n: 3, wishes: ['Peace', 'Rain'], mine: null, open: true, draft: 'For Amma', ...m }), kite = (there: object | null = null) => ({ friend: { name: 'Zed' }, there });
+const sky = (m: object = {}) => ({ n: 3, wishes: [{ i: '2026-12-26:0123456789ab', w: 'Peace' }, { i: '2026-12-26:ba9876543210', w: 'Rain' }], mine: null, open: true, draft: 'For Amma', ...m }), kite = (there: object | null = null) => ({ friend: { name: 'Zed' }, there });
 test('without a photo or without data nobody is drawn, never a sample person', () => {
   for (const [id, w] of [['storm9', 'Choose a photo first'], ['petstar', 'Choose a photo of your pet'], ['frame9', 'Choose an old photo']]) { const p = page(id, null); p.step(3); p.tap(180, 200); assert.ok(p.draw().includes(w), id); assert.deepEqual(p.pics.filter((n: string) => /^p_/.test(n)), []); }
   assert.doesNotMatch(read('g_home.js'), /p_(moti|riya|meera|arjun|gurbaaz|raghav|nila|ishaan|kabir)|face\(/);
@@ -22,6 +22,12 @@ test('lantern sky: the real number, a light let go by hand, and my own light', (
   p.v.user(180, 400, 0); p.v.user(180, 400, 1); p.step(); p.v.user(180, 200, 1); p.step(30); p.v.user(180, 200, 0); p.step(); assert.deepEqual(p.acts, [['release', true]]);
   p.tell(sky({ n: 4, mine: { w: 'For Amma' } })); p.step(); assert.equal(p.S.busy(), true); p.step(200); const t = p.draw(); assert.ok(t.includes('Your light') && t.includes('For Amma') && !t.includes('Pull your light up')); assert.equal(p.S.busy(), false);
   const q = page('lantern', sky({ open: false })); q.v.user(180, 400, 0); q.v.user(180, 400, 1); q.step(); q.v.user(180, 200, 1); q.step(30); q.v.user(180, 200, 0); q.step(); assert.deepEqual(q.acts, []); assert.ok(q.draw().includes('The sky opens on a festival of lamps'));
+});
+test('lantern sky: a tap on a light with words names that wish; a wish taken down asks for nothing', () => {
+  const p = page('lantern', sky({ n: 90 })); const seen = new Set<string>(); for (let k = 0; k < 40 && seen.size < 2; k++) { for (let y = 20; y <= 300; y += 28) for (let x = 20; x < 350; x += 30) p.tap(x, y); p.acts.forEach((a: any) => { assert.equal(a[0], 'wish'); seen.add(a[1]); }); p.step(20); }
+  assert.deepEqual([...seen].sort(), ['2026-12-26:0123456789ab', '2026-12-26:ba9876543210']);
+  const d = page('lantern', sky({ wishes: [], open: false, down: true })).draw(); assert.ok(!d.includes('Pull your light up') && !d.includes('The sky opens on a festival of lamps'));
+  const s = readFileSync(new URL('../src/components/engines/live27/home.tsx', import.meta.url), 'utf8'); assert.match(s, /d\.wishes\.map\(q => <Chip/); assert.match(s, /'SpeakUp', \{ target: \{ type: 'lantern', id: seen\.i \} \}/);
 });
 test('colour storm: a throw colours the photo and comes to rest', () => { const p = page('storm9', null, { photo: 'colour', still: true }); p.tap(180, 200); assert.equal(p.S.busy(), true); assert.equal(p.v.say(), '1 throws of colour'); p.draw(); p.step(80); assert.equal(p.S.busy(), false); });
 test('kites: each phone counts its own string only, and says who is there', () => {
