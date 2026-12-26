@@ -5571,6 +5571,13 @@
   "place": "Me",
   "status": "development"
  },
+ "buttonTips": {
+  "name": "Names of buttons",
+  "purpose": "A button with only a picture says its name: when the mouse rests on it, or when it is held on a phone. Buttons also answer the mouse.",
+  "category": "future",
+  "place": "Everywhere",
+  "status": "development"
+ },
  "knowIt": {
   "name": "Know it",
   "purpose": "Point the camera at a bird, a plant, an insect or a thing and read its name. It can be wrong. The picture stays on the phone.",

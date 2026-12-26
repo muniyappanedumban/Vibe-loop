@@ -6219,6 +6219,7 @@
   "handWrite": {"name": "Write by hand", "line": "Write one letter at a time with a finger and it becomes text, in seven Indian scripts and English. All on the phone."},
   "nearbyMesh": {"name": "Nearby chat without internet", "line": "Phones in the same Wi-Fi or hotspot chat without internet. Two codes join them, messages hop on. Nothing is kept."},
   "liveWallpaper": {"name": "Live wallpaper", "line": "The home screen follows the time of day: the sky, an own photo or an own video. Moves on Android; a picture to save elsewhere."},
+  "buttonTips": {"name": "Names of buttons", "line": "A button with only a picture says its name: when the mouse rests on it, or when it is held on a phone. Buttons also answer the mouse."},
   "knowIt": {"name": "Know it", "line": "Point the camera at a bird, a plant, an insect or a thing and read its name. It can be wrong. The picture stays on the phone."},
   "poseCoach": {"name": "Pose coach", "line": "Counts squats and push-ups and says whether a yoga pose is right. The picture stays on the phone and is not kept."},
   "handSigns": {"name": "Hand signs in Videos", "line": "A hand moved up brings the next video, an open palm stops it, a thumb up likes it. The picture stays on the phone."},
