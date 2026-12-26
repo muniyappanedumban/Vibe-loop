@@ -9,7 +9,7 @@ import { t as $t, useSwitch } from '../lib/config';
 import { dateTime } from '../lib/locale';
 import { useReduceMotion } from '../lib/motion';
 import { Btn, Card, Chip, Field, Tag, ToggleRow } from '../components/UI';
-import { Head, line, Note, Page, Person, Sure, useDo, useRead, wrap, type Who } from '../ideas/kit';
+import { Head, Note, Page, Person, Sure, useDo, useRead, wrap, type Who } from '../ideas/kit';
 import { DUR } from '../theme/motionTokens';
 import { C, S, T, vfs } from '../theme/tokens';
 import { leftParts, verify, type Result, type Verdict } from './drawRules';

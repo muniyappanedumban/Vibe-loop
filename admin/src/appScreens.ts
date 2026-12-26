@@ -20,7 +20,7 @@ export const APP_SCREENS: string[] = [
   'ConfessionBox', 'Connections', 'Consents', 'Constellation', 'ContactNote', 'ContactSupport', 'ContentHub', 'Copilot', 'Copyright',
   'CopyrightReport', 'CountdownTogether', 'Create', 'CreateHub', 'CreateTown', 'CreatorBooks', 'CreatorGrowth', 'CreatorHub',
   'CreatorInsights', 'CreatorLearn', 'CreatorMap', 'CreatorMemory', 'CreatorMilestone', 'CreatorMilestones', 'CreatorPlan', 'CreatorPlanner',
-  'CreatorPollsBoard', 'CreatorPollsOf', 'CreatorProfile', 'CreatorRewards', 'CreatorSales', 'CreatorTeam', 'CreatorTools', 'TripStory', 'TrustedContacts', 'VouchAsk', 'GlowNearby', 'StudioExtras',
+  'CreatorPollsBoard', 'CreatorPollsOf', 'CreatorProfile', 'CreatorRewards', 'CreatorSales', 'CreatorTeam', 'CreatorTools', 'LinkGone', 'TripStory', 'TrustedContacts', 'VouchAsk', 'GlowNearby', 'StudioExtras',
   'CuriousCorner', 'CuriousQuestion', 'DailyDigest', 'DailyDoodlePrompt', 'DailySpark', 'DataUse', 'DeactivateAccount', 'DecisionDice',
   'DeleteAccount', 'DeletedPosts', 'DesiVibes', 'DesignMaker', 'DeviceApprovals', 'DeviceCode', 'Devices', 'DiscoveryReset', 'Downloads',
   'Drafts', 'DriveAlerts', 'DriverCard', 'DriverDay', 'DriverJob', 'DriverJoin', 'DriverSafety', 'DriverWork', 'DropLabels', 'DropSeries',
@@ -92,7 +92,7 @@ export const APP_SCREENS: string[] = [
   'TripPlanner', 'Trips', 'Trust', 'TwoFactor', 'TwoTruthsGame', 'TwoTruthsRound', 'Vault', 'VaultTab', 'VibeArchive', 'VibeBridge',
   'VibeCapsules', 'VibeCircle', 'VibeControl', 'VibeFlow', 'VibeId', 'VibeMarket', 'VibeMeter', 'VibePulse', 'VibeSafe', 'VibeSphere',
   'VibeStage', 'VibeSwap', 'VibeTrace', 'Vibes', 'VideoTimeline', 'VoteToPin', 'WakeUpBuddy', 'Wallet', 'WanderList', 'WanderListEdit',
-  'WanderLists', 'WatchParty', 'WatchQueue', 'WaysToGo', 'Wellbeing', 'WhatOthersSee', 'WhoFindsMe', 'WinBack', 'WinBackOffers',
+  'WanderLists', 'WatchParty', 'WatchQueue', 'WaysToGo', 'Wellbeing', 'WhatOthersSee', 'WhatsNew', 'WhoFindsMe', 'WinBack', 'WinBackOffers',
   'WishShelf', 'WordMessages', 'Work', 'WorkWithMe', 'WorkoutPair', 'WorthIt', 'WorthItCompare', 'WorthItEdit', 'YourActivity',
 ];
 export const ESSENTIAL_SCREENS: string[] = [

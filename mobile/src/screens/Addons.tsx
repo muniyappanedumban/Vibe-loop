@@ -1,4 +1,4 @@
-import { vfs, vsp } from '../theme/tokens';
+import { vsp } from '../theme/tokens';
 import { ListLoading, EmptyNote } from '../components/ListStates';
 import { niceDay } from '../lib/niceDay';
 import { ModuleLinks } from './LoopPosts';

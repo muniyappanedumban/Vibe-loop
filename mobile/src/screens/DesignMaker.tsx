@@ -3,7 +3,7 @@
 // the server, which keeps nothing. One finished design counts once (free ones a day, then the admin's price: asked before paying).
 import { Ev } from '../lib/motionEvent';
 import { t as $t, useSwitch } from '../lib/config';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Platform, View, Text, useWindowDimensions } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, Chip, LoadState, useToast } from '../components/UI';

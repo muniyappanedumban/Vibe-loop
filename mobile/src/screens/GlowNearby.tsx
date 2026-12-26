@@ -16,7 +16,7 @@ const Row = ({ p, nav }: { p: Post; nav: any }) => <Pressable accessibilityRole=
   <Text style={T.small} numberOfLines={1} adjustsFontSizeToFit>{p.author?.name || p.author?.handle || ''}</Text></Pressable>;
 
 export function GlowNearby({ navigation }: any) {
-  const f = useConfig(c => c.cfg.features as any); const { toast, show } = useToast();
+  const f = useConfig(c => c.cfg.features as any); const { toast } = useToast();
   const [day, setDay] = useState<Post | null | undefined>(undefined); const [tn, setTn] = useState<any>(null); const [walk, setWalk] = useState<Post[] | null>(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);      // undefined, null: not known yet
   const load = async () => {
     if (!(f.streetOfDay === true || f.thenNow === true || f.photoWalk === true)) return;

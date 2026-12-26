@@ -5,7 +5,7 @@ import { MovingOver } from './MovingPhoto';
 import { picture } from '../lib/picture';
 import { liveSheet } from '../theme/liveSheet';
 import React from 'react';
-import { Dimensions, View, Text, StyleSheet, Image } from 'react-native';
+import { Dimensions, View, Text, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { noGreen } from '../theme/skylineTheme';
 import Svg, { Circle, Path } from 'react-native-svg';

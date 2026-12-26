@@ -324,6 +324,7 @@ def _render(db: Session, u: M.User, p: M.Post, item: int) -> tuple[M.MediaFile, 
     mf = db.get(M.MediaFile, (url or "").split("/")[-1].split(".")[0])
     if not mf or mf.kind != "image" or mf.owner_id != u.id: raise HTTPException(400, "Only your own photos can be exported here")
     layers, edit = _parts(p, item)
+    from .realtime import feature
     from .render import path_of, release, _new_media
     held: list = []
     def own_image(v):

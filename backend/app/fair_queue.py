@@ -88,7 +88,6 @@ def show(db: Session, u: M.User, pid: str) -> dict:
 
 
 def _open(db: Session, u: M.User, pid: str) -> str:
-    from . import models_shop as S
     from .shop_view import one
     x = one(db, u, pid[:40])
     if not x or not B.on(db, u, "shopFlash", x[2]) or not B.on(db, u, KEY, x[2]): raise HTTPException(404, "Not available")

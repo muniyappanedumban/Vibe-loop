@@ -145,7 +145,7 @@ export const readTags = (s: string) => {
   for (const x of s.split(/[\s,]+/).map(t => t.replace(/^#+/, '')).filter(Boolean)) if (!out.some(o => o.toLowerCase() === x.toLowerCase())) out.push(x);
   return out.slice(0, 5);
 };
-const TAG = /^[\p{L}\p{N}][\p{L}\p{N}_\u0900-\u0dff\u200c\u200d]{0,29}$/u;      // the server's rule: one word of letters (any language) and numbers, at most 30
+const TAG = /^[\p{L}\p{N}][\p{L}\p{N}\u0900-\u0dff_\u200c\u200d]{0,29}$/u;      // the server's rule: one word of letters (any language) and numbers, at most 30
 export const tagProblem = (tags: string[]): string | null => { const bad = tags.find(t => !TAG.test(t)); return bad ? `A hashtag is one word of letters and numbers, at most 30: “${bad.slice(0, 40)}”` : null; };
 export const wordsForm = (w?: Words | null): WordsForm => ({ tagline: w?.tagline ?? '', offer: w?.offer ?? '', brand: w?.brand ?? '', hashtags: (w?.hashtags ?? []).map(t => `#${t}`).join(' '),
   alt: w?.alt ?? '', captions: captionsText(w?.captions),
