@@ -8,6 +8,7 @@ import { t as $t, useConfig } from '../lib/config';
 import { vibeBridgeOn, vibeCircleOn, vibeSphereOn } from '../lib/vibeModules';
 import { Btn, Header, LoadState, Row, Screen, Toggle, useToast } from '../components/UI';
 import { chat, useChat } from '../chat/useChat';
+import { PartEnd } from '../chat/PartEnd';
 import { dateTime } from '../lib/locale';
 import { S, T } from '../theme/tokens';
 
@@ -57,7 +58,7 @@ export function VibeCircle({ navigation }: any) {
       <Btn small style={{ marginTop: S.md, alignSelf: 'flex-start' }} icon="chat" title={$t("app.screens.VibeCircle.chat", "Start a group chat with my Circle")} disabled={busy || !d.members.length} onPress={open} />
       <Head>{$t("app.screens.VibeCircle.friends", "Your friends")}</Head>
       {friends.length ? [...friends].sort((a, b) => Number(inIt.has(b.id)) - Number(inIt.has(a.id)) || a.name.localeCompare(b.name)).map(f => <Row key={f.id} icon="user" title={f.name} sub={f.handle} right={<Toggle label={$t("app.screens.VibeCircle.in", "{name} is in my Circle").replace('{name}', f.name)} value={inIt.has(f.id)} onChange={v => { void put(f.id, v); }} />} />)
-        : <Text style={T.small}>{$t("app.screens.VibeCircle.none", "Add friends first, then choose who is in your Circle.")}</Text>}
+        : <PartEnd part="friends" none={<Text style={T.small}>{$t("app.screens.VibeCircle.none", "Add friends first, then choose who is in your Circle.")}</Text>} />}
     </> : null}
   </Screen>{toast}</View>;
 }

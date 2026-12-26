@@ -14,6 +14,7 @@ import { S } from '../../theme/tokens';
 import type { ChatIconName } from '../ChatIcon';
 import { CAvatar, CBtn, CCard, CHeader, CIconBtn, CRow, CScreen, CSegmented, ct, useCToast, when } from '../ui';
 import { FriendCodeCard } from '../FriendCode';
+import { PartEnd } from '../PartEnd';
 import { PeopleFinder } from '../PeopleFinder';
 import type { Person } from '../people';
 import { asker } from '../sealGate';
@@ -62,7 +63,7 @@ export default function PeopleSimple({ navigation }: { navigation: any }) {
           <CBtn small kind="ghost" title={$t(K + 'decline', 'Decline')} disabled={busy} onPress={() => run(() => chat.answer(r.id, false), $t(K + 'declined', 'Declined'))} /></View></View>)}</CCard></> : null}
       {st.friends.length ? <CCard>{[...st.friends].sort((a, b) => Number(!!b.bestie) - Number(!!a.bestie)).map(p => <CRow key={p.id} lead={face(p)} title={p.name} onPress={() => write(p.id)}
       sub={[at(p.handle), p.bestie ? $t(K + 'bestie', 'Bestie') : '', p.close ? $t(K + 'inner', 'Inner Circle') : ''].filter(Boolean).join(' · ')}
-      right={<CIconBtn size={44} name="more" label={`${$t(K + 'more_for', 'More for')} ${p.name}`} onPress={() => setMenu(p.id)} />} />)}</CCard> : nobody($t(K + 'no_friends', 'No friends yet. Find someone with the box above.'))}
+      right={<CIconBtn size={44} name="more" label={`${$t(K + 'more_for', 'More for')} ${p.name}`} onPress={() => setMenu(p.id)} />} />)}</CCard> : <PartEnd part="friends" none={nobody($t(K + 'no_friends', 'No friends yet. Find someone with the box above.'))} />}
       {st.outgoing.length ? <><Text accessibilityRole="header" style={[ct.h3, { marginTop: S.lg, marginBottom: S.sm }]}>{$t(K + 'you_asked', 'You asked')}</Text>
         <CCard>{st.outgoing.map(o => <CRow key={o.id} lead={face(o.to)} title={o.to.name} sub={at(o.to.handle)} onPress={() => profile(o.to.id)}
           right={connectionsOn(f) ? <CBtn small kind="ghost" title={$t(K + 'cancel', 'Cancel')} disabled={busy} onPress={() => run(async () => { await call('POST', `/me/friend-requests/${encodeURIComponent(o.id)}/cancel`); await chat.loadAll(); }, $t(K + 'cancelled', 'Request cancelled'))} /> : undefined} />)}</CCard></> : null}</>

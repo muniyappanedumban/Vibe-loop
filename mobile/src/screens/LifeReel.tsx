@@ -19,6 +19,7 @@ import { Ev } from '../lib/motionEvent';
 import { call, online, useSession } from '../lib/api';
 import { mayGoPlain } from '../chat/sealGate';
 import { useChat, chat } from '../chat/useChat';
+import { PartEnd } from '../chat/PartEnd';
 import { useFeature } from '../lib/config';
 import { useShown } from '../chat/vault';
 import { HushLockInline } from '../components/HushLock';
@@ -156,7 +157,7 @@ export function LifeReel({ navigation, route }: any) {
             <Text style={[T.tiny, { marginTop: 12, marginBottom: 4 }]}>{$t("app.screens.LifeReel.send_to_a_friend", "SEND TO A FRIEND")}</Text>
             <HushLockInline>
             {convs.filter(c => shown(c.id) && !c.request).slice(0, 8).map(c => <Row key={c.id} icon="chat" title={c.title} onPress={() => send(c.id)} right={<Icon name="send" size={16} color={C.violet} />} />)}
-            {!convs.length ? <Text style={T.small}>{$t("app.screens.LifeReel.open_hush_once_to_load_your_chats", "Open Hush once to load your chats.")}</Text> : null}
+            {!convs.length ? <PartEnd part="convs" none={<Text style={T.small}>{$t('app.chat.screens.Chats.no_chats_here_yet', 'No chats here yet')}</Text>} /> : null}
             </HushLockInline>
           </>) : null}
         </Card> : null}

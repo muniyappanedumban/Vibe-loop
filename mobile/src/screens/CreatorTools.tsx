@@ -63,7 +63,7 @@ export function RemovalRequests() {
     {err ? <LoadError msg={err} onRetry={load} /> : rows ? (rows.length ? rows.map(r => <Card key={r.id} style={{ marginBottom: 8 }}>
       <Text style={T.h3}>{r.from?.name ?? 'Someone'} · {r.reason.replace(/_/g, ' ')}</Text>{r.note ? <Text style={T.body}>{r.note}</Text> : null}
       {r.status === 'open' ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn small kind="danger" title={$t("app.screens.CreatorTools.take_it_down", "Take it down")} onPress={() => decide(r.id, 'removed')} /><Btn small kind="ghost" title={$t("app.screens.CreatorTools.keep_it", "Keep it")} onPress={() => decide(r.id, 'kept')} /></View>
-        : <Text style={[T.small, { marginTop: 6 }]}>{r.status === 'removed' ? 'Taken down' : 'Kept'}</Text>}</Card>) : <Text style={T.small}>{$t("app.screens.CreatorTools.no_requests", "No requests.")}</Text>) : null}
+        : <Text style={[T.small, { marginTop: 6 }]}>{r.status === 'removed' ? 'Taken down' : 'Kept'}</Text>}</Card>) : <Text style={T.small}>{$t("app.screens.CreatorTools.no_requests", "No requests.")}</Text>) : <LoadState loading />}
   </Screen>{toast}</View>);
 }
 

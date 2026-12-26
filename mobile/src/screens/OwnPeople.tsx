@@ -14,6 +14,7 @@ import { uploadMedia } from '../lib/uploads';
 import type { OneTapOrder } from '../lib/onetapRules';
 import { openOwnApp } from '../lib/ownApps';
 import { chat, useChat } from '../chat/useChat';
+import { PartEnd } from '../chat/PartEnd';
 import { useShown } from '../chat/vault';
 import { withVault } from '../components/VaultGate';
 import { eats, foodLine, lostText, nextTimes, NONE, paise, spice, togetherText, without, type Family, type Me, type Notes, type Together, type Who } from '../lib/ownPeople';
@@ -43,7 +44,7 @@ function OwnTogetherScreen({ route, navigation }: any) {
   const [app, setApp] = useState<string | null>(null), [place, setPlace] = useState(''), [fee, setFee] = useState(''), [ends, setEnds] = useState<number | null>(null), [mine, setMine] = useState<string | null>(null), [amount, setAmount] = useState('');
   const title = $t('app.own.p.together', 'Order together'); const o = d?.order ?? null; const mineNow = o?.rows.find(r => r.mine); const choice = app ?? apps[0]?.id ?? null; const theApp = apps.find(a => a.id === o?.app);
   const send = (m: string, path: string, body?: object) => p.run(async () => { put(await call<{ order: Together | null }>(m, url + path, body)); });
-  if (!cid) return p.page(title, $t('app.own.p.which_chat', 'In which chat?'), !chats.length ? <LoadState empty={$t('app.own.p.no_chats', 'No chats yet.')} /> : <Card style={{ paddingVertical: vsp(4) }}>{[...chats].sort((a, b) => Number(!!b.group) - Number(!!a.group)).slice(0, 60).map(c => <Row key={c.id} icon={c.group ? 'users' : 'user'} title={c.title} onPress={() => navigation.push('OwnTogether', { convId: c.id })} />)}</Card>);
+  if (!cid) return p.page(title, $t('app.own.p.which_chat', 'In which chat?'), !chats.length ? <PartEnd part="convs" none={<LoadState empty={$t('app.own.p.no_chats', 'No chats yet.')} />} /> : <Card style={{ paddingVertical: vsp(4) }}>{[...chats].sort((a, b) => Number(!!b.group) - Number(!!a.group)).slice(0, 60).map(c => <Row key={c.id} icon={c.group ? 'users' : 'user'} title={c.title} onPress={() => navigation.push('OwnTogether', { convId: c.id })} />)}</Card>);
   if (!d) return p.page(title, undefined, state, load);
   if (!o) return p.page(title, $t('app.own.p.together_sub', 'Everyone adds their own, one person orders'), <Card>
     {!apps.length ? <Text style={T.body}>{$t('app.own.p.no_app', 'No app is open in your area yet.')}</Text> : <>

@@ -9,6 +9,7 @@ import { ChatIcon } from './ChatIcon';
 import { useShown } from './vault';
 import { withVault } from '../components/VaultGate';
 import { useChat, Conv, Msg } from './useChat';
+import { PartEnd } from './PartEnd';
 import { call } from '../lib/api';
 import { useConfig, t as $t } from '../lib/config';
 import { Ev } from '../lib/motionEvent';
@@ -87,7 +88,8 @@ function CallPlanNewScreen({ navigation, route }: any) {
       <CCard style={{ gap: 10, marginBottom: 12 }}>
         <Text style={{ fontWeight: '700', color: CC.ink }}>{c ? (c.group ? c.title : c.members[0]?.name) : $t('app.chat.CallPlan.pick', 'Choose a chat')}</Text>
         {c ? (route?.params?.convId ? null : <CBtn small kind="ghost" title={$t('app.chat.CallPlan.change', 'Choose another chat')} onPress={() => setCid(null)} />)
-          : convs.filter(x => shown(x.id)).slice(0, 40).map(x => <CRow key={x.id} icon={x.group ? 'friends' : 'chats'} title={x.group ? x.title : (x.members[0]?.name ?? '')} onPress={() => setCid(x.id)} />)}
+          : convs.length ? convs.filter(x => shown(x.id)).slice(0, 40).map(x => <CRow key={x.id} icon={x.group ? 'friends' : 'chats'} title={x.group ? x.title : (x.members[0]?.name ?? '')} onPress={() => setCid(x.id)} />)
+          : <PartEnd part="convs" none={<Text style={{ color: CC.inkSoft }}>{$t('app.chat.screens.Chats.no_chats_here_yet', 'No chats here yet')}</Text>} />}
       </CCard>
       {c ? <CCard style={{ gap: 10 }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><CChip icon="phone" label={$t('app.chat.CallPlan.voice', 'Voice call')} active={media === 'audio'} onPress={() => setMedia('audio')} /><CChip icon="video" label={$t('app.chat.CallPlan.video', 'Video call')} active={media === 'video'} onPress={() => setMedia('video')} /></View>

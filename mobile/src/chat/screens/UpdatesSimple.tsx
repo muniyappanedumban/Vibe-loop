@@ -9,6 +9,7 @@ import { useOutbox } from '../../lib/outbox';
 import { S } from '../../theme/tokens';
 import { HushSponsoredRow } from '../../components/Sponsored';
 import { OfflineNote } from '../OfflineNote';
+import { PartEnd } from '../PartEnd';
 import { CC } from '../theme';
 import { ChatIcon } from '../ChatIcon';
 import { useLexTitle } from '../../lib/lexicon';
@@ -50,7 +51,7 @@ export default function UpdatesSimple({ navigation }: any) {
             <Face name={by.name} h={by.hue} ring />
             <View style={{ flex: 1 }}><Text style={ct.h3} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{by.name}</Text><Text style={ct.small}>{when(s.at)}</Text></View>
           </Pressable>); })}
-        {!others.length ? <Text style={[ct.small, { paddingVertical: S.md }]}>{$t(K + 'none', 'When your contacts share a Mood, it shows here for a day.')}</Text> : null}
+        {!others.length ? <PartEnd part="statuses" none={<Text style={[ct.small, { paddingVertical: S.md }]}>{$t(K + 'none', 'When your contacts share a Mood, it shows here for a day.')}</Text>} /> : null}
       </CCard>
       {list.length ? <HushSponsoredRow place="hush_moods" /> : null}
       {chansOn ? <>

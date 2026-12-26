@@ -6,6 +6,7 @@ import { Share, Text, View } from 'react-native';
 import { CBtn, CCard, CChip, CInput, CRow, CToggleRow, ct } from './ui';
 import { CC } from './theme';
 import { chat, useChat } from './useChat';
+import { PartEnd } from './PartEnd';
 import { call } from '../lib/api';
 import { confirm } from '../lib/dialog';
 import { t as $t, useConfig } from '../lib/config';
@@ -98,7 +99,7 @@ export function InviteFriends({ tid, show, member }: { tid: string; show: Show; 
   return <><CRow icon="friends" title={$t('app.chat.InviteFriends.title', 'Invite friends')} sub={$t('app.chat.InviteFriends.sub', 'Pick up to 20 friends at once')} onPress={() => setOpen(!open)} />
     {open ? <View style={{ gap: S.sm, marginBottom: S.sm }}>
       {friends.length ? <View style={wrap}>{friends.map(f => { const on1 = ids.includes(f.id); return <CChip key={f.id} icon={on1 ? 'check' : 'user'} label={f.name} active={on1} onPress={() => on1 ? setIds(ids.filter(x => x !== f.id)) : ids.length < 20 ? setIds([...ids, f.id]) : show($t('app.chat.InviteFriends.most', 'Up to 20 at a time'), true)} />; })}</View>
-        : <Text style={ct.small}>{$t('app.chat.InviteFriends.none', 'You have no friends to invite yet.')}</Text>}
+        : <PartEnd part="friends" none={<Text style={ct.small}>{$t('app.chat.InviteFriends.none', 'You have no friends to invite yet.')}</Text>} />}
       <CBtn small title={$t('app.chat.InviteFriends.send', 'Send invitations')} disabled={busy || !ids.length} onPress={send} />
     </View> : null}</>;
 }

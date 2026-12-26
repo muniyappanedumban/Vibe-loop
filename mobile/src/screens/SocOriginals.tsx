@@ -43,7 +43,7 @@ export function First100({ route }: any) {
     {err ? <LoadError msg={err} onRetry={load} /> : d ? <Card>
       {d.youreIn ? <Text style={[T.h3, { marginBottom: 6 }]}>{$t("app.screens.SocOriginals.you_re_in_this_club", "You're in this club")}</Text> : null}
       {d.members.length ? d.members.map((m: any, i: number) => <Row key={m.handle} icon="trophy" title={`${i + 1}. ${m.name}`} sub={m.handle} />) : <Text style={T.small}>{$t("app.screens.SocOriginals.no_followers_yet", "No followers yet.")}</Text>}
-    </Card> : null}
+    </Card> : <LoadState loading />}
   </Screen></View>);
 }
 
@@ -58,7 +58,7 @@ export function ColorDay({ navigation }: any) {
         <Text style={{ color: '#fff', fontWeight: '800', fontSize: vfs(22) }}>{d.color.name}</Text></View>
       <Btn title={$t("app.screens.SocOriginals.post_in_today_s_colour", "Post in today's colour")} icon="camera" onPress={() => navigation.navigate('NewPost', { text: '#colorday ' })} />
       <Card style={{ marginTop: 10 }}>{d.posts.length ? d.posts.map((id: string) => <Row key={id} icon="image" title={$t("app.screens.SocOriginals.color_day_drop", "Color Day Drop")} onPress={() => navigation.navigate('PostDetail', { id })} />) : <Text style={T.small}>{$t("app.screens.SocOriginals.no_color_day_drops_yet_today", "No Color Day Drops yet today.")}</Text>}</Card>
-    </> : null}
+    </> : <LoadState loading />}
   </Screen></View>);
 }
 
@@ -76,7 +76,7 @@ export function Fame({ navigation }: any) {
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
         {d.post ? <Btn small title={$t("app.screens.SocOriginals.see_their_drop", "See their Drop")} onPress={() => navigation.navigate('PostDetail', { id: d.post })} /> : null}
         <Btn small kind="ghost" title={$t("app.screens.SocOriginals.send_a_cheer", "Send a cheer")} onPress={() => navigation.navigate('Cheers', { userId: d.creator.id, name: d.creator.name })} />
-      </View></Card> : <Card><Text style={T.small}>{$t("app.screens.SocOriginals.no_emerging_creators_right_now_check_bac", "No emerging creators right now — check back soon.")}</Text></Card>) : null}
+      </View></Card> : <Card><Text style={T.small}>{$t("app.screens.SocOriginals.no_emerging_creators_right_now_check_bac", "No emerging creators right now — check back soon.")}</Text></Card>) : <LoadState loading />}
     <LocalTalent navigation={navigation} />
   </Screen></View>);
 }

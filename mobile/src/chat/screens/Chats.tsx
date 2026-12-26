@@ -127,6 +127,7 @@ import { polish, phrasebook } from '../textTools';
 import { useFeature as useFlag } from '../../lib/config';
 import { planLine } from '../../ideas/rules';
 import { mayGoPlain } from '../sealGate';
+import { PartEnd } from '../PartEnd';
 import { sealedSupported, sealedReadyFor, startSealed, decideDevice, deviceSnapshot, NewDeviceError, type PendingDevice } from '../sealed/machine';
 import { unverifiedSenderNote, groupDeviceLines, keyStateNote } from '../keyPins';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -780,7 +781,7 @@ function ChatRoomScreen({ navigation, route }: any) {
         {pickContact ? (
           <Ev motionKey="hush.contact_card" kind="rise" style={s.attach}>
             {friends.length ? friends.slice(0, 30).map(f => <CChip key={f.id} icon="user" label={f.name} onPress={() => { setPickContact(false); run(() => chat.send(id, { text: '', kind: 'contact', contactId: f.id } as any)); }} />)
-              : <Text style={ct.small}>{$t("app.chat.screens.Chats.add_friends_first_to_share_them", "Add friends first to share them.")}</Text>}
+              : <PartEnd part="friends" none={<Text style={ct.small}>{$t("app.chat.screens.Chats.add_friends_first_to_share_them", "Add friends first to share them.")}</Text>} />}
             <CChip icon="close" label={$t("app.chat.screens.Chats.cancel", "Cancel")} onPress={() => setPickContact(false)} />
           </Ev>) : null}
         {gifOpen ? <GifPicker onClose={() => setGifOpen(false)} onPick={url => { setGifOpen(false); run(() => chat.send(id, { text: '', kind: 'file', attachment: { url } } as any)); }} /> : null}
@@ -927,14 +928,14 @@ function AlbumGrid({ msgs, me, onOpen, onLong }: { msgs: any[]; me: boolean; onO
 
 // L1270: under a photo-chain prompt: reply with a photo, and the chain's photos (server keeps only what this reader may see).
 function ChainBar({ convId, msgId, me, onReply, onOpen }: { convId: string; msgId: string; me: boolean; onReply: () => void; onOpen: (uri: string) => void }) {
-  const [photos, setPhotos] = useState<any[] | null>(null);
-  const load = () => call<any[]>('GET', `/conv/${convId}/photo-chain/${msgId}`).then(r => setPhotos(r.filter(x => x.attachment?.url))).catch(() => setPhotos([]));
+  const [photos, setPhotos] = useState<any[] | null>(null), [no, setNo] = useState('');
+  const load = () => { setNo(''); call<any[]>('GET', `/conv/${convId}/photo-chain/${msgId}`).then(r => setPhotos(r.filter(x => x.attachment?.url))).catch((e: any) => setNo(e?.message || $t('app.ux6.load_failed', "Couldn't load this. Try again."))); };      // "See the chain" tries again
   return <View style={{ alignSelf: me ? 'flex-end' : 'flex-start', marginTop: S.xs, marginHorizontal: S.md, gap: 6 }}>
     <View style={{ flexDirection: 'row', gap: S.sm }}>
       <Pressable accessibilityRole="button" onPress={onReply} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: S.md, paddingVertical: vsp(6), borderRadius: R.pill, backgroundColor: CC.surface }}><ChatIcon name="camera" size={14} color={CC.ink} /><Text style={{ color: CC.ink, fontWeight: '600', fontSize: vfs(13) }}>{$t("app.chat.screens.Chats.reply_with_a_photo", "Reply with a photo")}</Text></Pressable>
       <Pressable accessibilityRole="button" onPress={load} style={{ paddingHorizontal: S.md, paddingVertical: vsp(6), borderRadius: R.pill, backgroundColor: CC.surface }}><Text style={{ color: CC.ink, fontSize: vfs(13) }}>{$t("app.chat.screens.Chats.see_the_chain", "See the chain")}</Text></Pressable>
     </View>
-    {photos ? (photos.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>{photos.map(p => <Pressable key={p.id} accessibilityRole="imagebutton" accessibilityLabel={$t("app.chat.screens.Chats.chain_photo", "Chain photo")} onPress={() => onOpen(p.attachment.url)}><Image source={{ uri: p.attachment.url }} style={{ width: 64, height: 64, borderRadius: R.sm }} /></Pressable>)}</ScrollView>
+    {no ? <Text accessibilityRole="alert" style={{ color: CC.inkSoft, fontSize: vfs(12) }}>{no}</Text> : photos ? (photos.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>{photos.map(p => <Pressable key={p.id} accessibilityRole="imagebutton" accessibilityLabel={$t("app.chat.screens.Chats.chain_photo", "Chain photo")} onPress={() => onOpen(p.attachment.url)}><Image source={{ uri: p.attachment.url }} style={{ width: 64, height: 64, borderRadius: R.sm }} /></Pressable>)}</ScrollView>
       : <Text style={{ color: CC.inkSoft, fontSize: vfs(12) }}>{$t("app.chat.screens.Chats.no_photos_yet", "No photos yet. Be the first.")}</Text>) : null}
   </View>;
 }
@@ -1209,6 +1210,7 @@ function NewChatScreen({ navigation, route }: any) {
         </CCard>) : null}
       <Text style={[ct.tiny, { marginBottom: S.sm }]}>{$t("app.chat.screens.Chats.new_group_pick_friends", "NEW GROUP · PICK FRIENDS")}</Text>
       {st.friends.map(f => <Ev key={f.id} motionKey="hush.r72_hush_chats_contact_pick_chip" kind="pop" when={pick.includes(f.id)} trigger={pick.includes(f.id)}><CRow title={f.name} sub={f.handle} right={<CToggle value={pick.includes(f.id)} onChange={v => { if (v && pick.length + 1 >= maxGroup) return show(`Groups can have up to ${maxGroup} people`, true); setPick(v ? [...pick, f.id] : pick.filter(x => x !== f.id)); }} label={`Add ${f.name}`} />} /></Ev>)}
+      {!st.friends.length ? <PartEnd part="friends" none={<Text style={ct.small}>{$t('app.chat.screens.People.no_friends_yet', 'No friends yet. Find someone with the box above.')}</Text>} /> : null}
       {addTo && pick.length ? <CBtn title={`Add ${pick.length} to the group`} icon="plus" onPress={() => call('POST', `/conv/${addTo}/members`, { ids: pick }).then(() => { chat.loadAll(); navigation.goBack(); }).catch((e: any) => show(e.message, true))} /> : null}
       {!addTo && pick.length >= 2 ? (<Ev motionKey="hush.r72_hush_chats_new_group_step_slide" kind="slide"><CInput label={$t("app.chat.screens.Chats.group_name", "Group name")} value={title} onChangeText={setTitle} placeholder={$t("app.chat.screens.Chats.weekend_plan", "Weekend plan")} /><CBtn title={`Create group (${pick.length + 1})`} icon="friends" onPress={() => open(pick, title || 'New group')} /><CBtn kind="ghost" style={{ marginTop: S.sm }} title={$t("app.chat.screens.Chats.party_chat_vanishes_in_24h", "Party Chat · vanishes in 24h")} icon="fade" onPress={async () => { try { const cv = await chat.newConv(pick, title || 'Party Chat'); await chat.patchConv(cv.id, { fadeSec: 86400 }); navigation.replace('ChatRoom', { id: cv.id }); } catch (e: any) { show(e.message, true); } }} /></Ev>) : <Text style={ct.small}>{$t("app.chat.screens.Chats.pick_2_friends_to_start_a_group", "Pick 2+ friends to start a group.")}</Text>}
     </CScreen>{toast}</View>
@@ -1223,6 +1225,7 @@ export function ShareToChat({ navigation, route }: any) {
   const dragOn = useFeature('dragShare'); const [dropping, setDropping] = useState(false);   // CALLS_15DEC #25 (OFF)
   useEffect(() => { if (!st.ready) chat.loadAll().catch(() => {}); }, []);
   if (!online()) return <SignInNeeded navigation={navigation} />;
+  const glow = route?.params?.from === 'glow', to = st.convs.filter(c => shown(c.id) && !c.request && (!glow || c.module === 'glow'));
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={place ? $t('app.chat.screens.Chats.send_place', 'Send a place') : type === 'learn' || type === 'film' || type === 'words' ? $t('app.chat.screens.Chats.send_learn', 'Send in Hush') : party ? 'Watch-party' : type === 'loop' ? 'Draft Bridge' : route?.params?.from === 'glow' ? $t('app.chat.screens.Chats.share', 'Share') : 'Post2Chat'} sub={place ? $t('app.chat.screens.Chats.send_place_sub', 'Pick a chat. It gets this place, never where you are.') : party ? 'Pick a chat — everyone there watches in sync' : type === 'loop' ? $t('app.chat.screens.Chats.send_an_unpublished_draft_to_a', 'Send an unpublished draft to a friend for feedback') : $t('app.chat.screens.Chats.share_privately_into_a_chat', 'Share privately into a chat')} />
@@ -1231,7 +1234,8 @@ export function ShareToChat({ navigation, route }: any) {
       {route?.params?.from === 'glow' ? <GlowShareTop shown={shown} id={id} text={title} type={type} note={note} onSent={(t, hush) => { show(hush ? $t('app.chat.screens.Chats.sent_hush', 'Sent. It is in your Hush chat with {name}').replace('{name}', t) : `Sent to ${t}`); setTimeout(() => navigation.goBack(), hush ? 1400 : 700); }} onError={m => show(m, true)} /> : null}
       {party ? <PartyCodeRow navigation={navigation} /> : null}
       {dragOn && !party && !place && type !== 'film' && type !== 'words' ? <DragShare busy={!!sentTo || dropping} title={title?.trim() || $t("app.chat.screens.Chats.photo_or_video", "A photo or video")} convs={st.convs.filter(c => shown(c.id) && !c.request)} onDrop={c => { setDropping(true); chat.share(c.id, type, id, note).then(() => { setSentTo(c.id); show(`Sent to ${c.title}`); setTimeout(() => navigation.goBack(), 700); }).catch(e => show(e.message, true)).finally(() => setDropping(false)); }} /> : null}
-      {st.convs.filter(c => shown(c.id) && !c.request && (route?.params?.from !== 'glow' || c.module === 'glow')).map(c => <CRow key={c.id} icon={c.group ? 'friends' : 'chats'} title={c.title} sub={c.group ? 'Group' : c.members[0]?.handle} right={sentTo === c.id ? <Mo motionKey="hush.r72_hush_media_private_share_targets_tick" now><ChatIcon name="check" size={18} color={CC.teal} /></Mo> : undefined} onPress={() => party ? chat.share(c.id, type, id, note || 'Join my watch-party').then(() => navigation.replace('WatchParty', { convId: c.id, postId: id })).catch(e => show(e.message, true)) : (place ? chat.send(c.id, { text: tok.place(place.lat, place.lng, String(title ?? '')) }).then(() => (note.trim() ? chat.send(c.id, { text: note.trim() }) : null)) : type === 'words' ? chat.send(c.id, { text: [note.trim(), String(title ?? '').trim()].filter(Boolean).join('\n\n') }) : type === 'film' ? import('../filmTo').then(x => x.filmTo(c.id, route.params.film, note)) : chat.share(c.id, type, id, note)).then(() => { setSentTo(c.id); show(`Sent to ${c.title}`); setTimeout(() => navigation.goBack(), 700); }).catch(e => show(e.message, true))} />)}
+      {!to.length ? <PartEnd part="convs" none={glow ? null : <Text style={ct.small}>{$t('app.chat.screens.Chats.no_chats_here_yet', 'No chats here yet')}</Text>} /> : null}
+      {to.map(c => <CRow key={c.id} icon={c.group ? 'friends' : 'chats'} title={c.title} sub={c.group ? 'Group' : c.members[0]?.handle} right={sentTo === c.id ? <Mo motionKey="hush.r72_hush_media_private_share_targets_tick" now><ChatIcon name="check" size={18} color={CC.teal} /></Mo> : undefined} onPress={() => party ? chat.share(c.id, type, id, note || 'Join my watch-party').then(() => navigation.replace('WatchParty', { convId: c.id, postId: id })).catch(e => show(e.message, true)) : (place ? chat.send(c.id, { text: tok.place(place.lat, place.lng, String(title ?? '')) }).then(() => (note.trim() ? chat.send(c.id, { text: note.trim() }) : null)) : type === 'words' ? chat.send(c.id, { text: [note.trim(), String(title ?? '').trim()].filter(Boolean).join('\n\n') }) : type === 'film' ? import('../filmTo').then(x => x.filmTo(c.id, route.params.film, note)) : chat.share(c.id, type, id, note)).then(() => { setSentTo(c.id); show(`Sent to ${c.title}`); setTimeout(() => navigation.goBack(), 700); }).catch(e => show(e.message, true))} />)}
     </CScreen>{toast}</View>
   );
 }

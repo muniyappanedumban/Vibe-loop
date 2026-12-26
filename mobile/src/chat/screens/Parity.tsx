@@ -43,6 +43,7 @@ import { BlinkActions } from '../BlinkActions';
 import { onEvent, rtSend, useRealtime, connectRealtime } from '../../lib/realtime';
 import { useConfig, useFeature, useLooksOn, feature } from '../../lib/config';
 import { chat, useChat } from '../useChat';
+import { PartEnd } from '../PartEnd';
 import { useSocial } from '../../store/useSocial';
 import * as WebCam from '../webCamera';
 import { webCameraAvailable } from '../webCamera';
@@ -426,7 +427,7 @@ export function CallLog({ navigation }: any) {
       {simple && fresh ? <CCard style={{ marginBottom: 12 }}>{friends.length ? friends.map(f => <CRow key={f.id} lead={<CAvatar name={f.name} h={f.hue ?? 180} size={40} uri={f.avatar} />} title={f.name} sub={f.handle} right={<View style={{ flexDirection: 'row', gap: 8 }}>
         <CIconBtn size={44} name="phone" label={`${$t("app.chat.screens.Parity.voice_call_to", "Voice call")}: ${f.name}`} onPress={() => navigation.navigate('Call', { peer: f, media: 'audio' })} />
         <CIconBtn size={44} name="video" label={`${$t("app.chat.screens.Parity.video_call_to", "Video call")}: ${f.name}`} onPress={() => navigation.navigate('Call', { peer: f, media: 'video' })} /></View>} />)
-        : <><Text style={[ct.small, { marginBottom: 8 }]}>{$t("app.chat.screens.Parity.call_add_first", "Add people first, then you can call them.")}</Text><CBtn small title={$t("app.chat.screens.Parity.find_people", "Find people")} onPress={() => navigation.navigate('HushFriendsPage')} /></>}</CCard> : null}
+        : <PartEnd part="friends" none={<><Text style={[ct.small, { marginBottom: 8 }]}>{$t("app.chat.screens.Parity.call_add_first", "Add people first, then you can call them.")}</Text><CBtn small title={$t("app.chat.screens.Parity.find_people", "Find people")} onPress={() => navigation.navigate('HushFriendsPage')} /></>} />}</CCard> : null}
       <CallsTop navigation={navigation} />
       {sumOn ? <CCard style={{ marginBottom: 12 }}><CRow icon="board" title={$t("app.chat.CallSummary.title", "Call summaries")} onPress={() => navigation.navigate('CallSummary')} /></CCard> : null}
       {more || plans ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>{(more ? CALL_KINDS : CALL_KINDS.slice(0, 1)).map(k => <CChip key={k} label={names[k]} active={k === kind && !soonOnly} onPress={() => { setPlanned(false); setKind(k); }} />)}

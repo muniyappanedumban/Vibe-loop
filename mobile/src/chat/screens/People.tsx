@@ -1,6 +1,7 @@
 import { vfs, vsp } from '../../theme/tokens';
 import { HoodPermsCard, HoodPick, useHoodPerms, type HoodPerms } from '../GroupPerms';
 import { MoodByHand } from '../MoodByHand';
+import { PartEnd, usePart } from '../PartEnd';
 import { useSkyline } from '../../theme/skylineHooks';
 import { inkOn } from '../../lib/contrast';
 import { useStyles } from '../../theme/useStyles';
@@ -70,7 +71,7 @@ function FriendsFull({ navigation }: any) {
   const ask = useConfig(x => (x.cfg.features as any).findRequest === true); const page = useConfig(x => (x.cfg.features as any).hushPerson === true) || ask;      // a person's page in Hush, and one request with words (OFF)
   const person = (id: string) => navigation.navigate(page ? 'HushPerson' : 'CreatorProfile', { id });
   const s = useStyles(make_s, 'chat.People.s');
-  const st = useChatParts('friends', 'incoming', 'outgoing'); const tr = useT(); const { toast, show } = useCToast();
+  const st = useChatParts('friends', 'incoming', 'outgoing'); const known = usePart('friends'); const tr = useT(); const { toast, show } = useCToast();
   const { going, leave } = useLeave('hush.r72_squad_moods_hoods_friend_removed_fold');   // R72 (OFF)
   const moReq = useMotion('hush.friend_request'); const moAccept = useMotion('hush.accept'); const moSquad = useMotion('hush.squad_list');
   const [sentN, setSentN] = useState(0); const [acceptN, setAcceptN] = useState(0);
@@ -102,7 +103,7 @@ function FriendsFull({ navigation }: any) {
             <CIconBtn name="close" label={$t("app.chat.screens.People.decline", "Decline")} onPress={() => run(chat.answer(r.id, false), 'Declined')} />
           </CCard>))}</>) : null}
       {st.outgoing.length ? <Text style={[ct.small, { marginVertical: 6 }]}>{$t("app.chat.screens.People.waiting_on", "Waiting on:")} {st.outgoing.map(o => o.to.handle).join(', ')}</Text> : null}
-      <Fx on={moAccept} kind="pop" changesOnly trigger={acceptN}><Text style={[ct.tiny, { marginVertical: S.sm }]}>{$t("app.chat.screens.People.all_friends", "All friends ·")} {st.friends.length}</Text></Fx>
+      <Fx on={moAccept} kind="pop" changesOnly trigger={acceptN}><Text style={[ct.tiny, { marginVertical: S.sm }]}>{$t("app.chat.screens.People.all_friends", "All friends ·")} {known.got || st.friends.length ? st.friends.length : '–'}</Text></Fx>
       <Fx on={moSquad} kind="rise" changesOnly trigger={st.friends.length}>{st.friends.map(f => (<Leaving key={f.id} going={going.has(f.id)}>
         <CCard style={{ marginBottom: S.sm, padding: vsp(10) }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -120,7 +121,7 @@ function FriendsFull({ navigation }: any) {
             <CChip label={$t("app.chat.screens.People.remove_friend", "Remove friend")} icon="close" onPress={() => asker.ask(`Remove ${f.name} as a friend? They aren't told.`, 'Remove friend', 'Remove').then(yes => { if (yes && !going.has(f.id)) leave(f.id, () => run(chat.unfriend(f.id), `${f.name.split(' ')[0]} was removed`)); })} />
           </View>
         </CCard></Leaving>))}</Fx>
-      {!st.friends.length ? <Text style={ct.small}>{$t('app.chat.screens.People.no_friends_yet', 'No friends yet. Find someone with the box above.')}</Text> : null}
+      {!st.friends.length ? <PartEnd part="friends" none={<Text style={ct.small}>{$t('app.chat.screens.People.no_friends_yet', 'No friends yet. Find someone with the box above.')}</Text>} /> : null}
     </CScreen>{toast}</View>
   );
 }
@@ -148,7 +149,7 @@ export function MyCodeFull({ top }: { top?: React.ReactNode }) {
 const BGS = ['#00B39B', '#14A8E6', '#FF6B5A', '#0B1F24', '#7B5CFF', '#FFC93C'];
 export function Vibes(p: any) { const simple = useSimple(); return simple && online() ? <UpdatesSimple {...p} /> : <VibesFull {...p} />; }   // simple version: Updates = Moods, then channels
 function VibesFull({ navigation }: any) {
-  const st = useChatParts('statuses'); const tr = useT(); const sess = useSession(); useOutbox(s => s.items); const netOn = useOutbox(s => s.online); const pend = chat.pendingStatuses(); const mediaOn = useFeature('moodMedia'); const statusH = useLimit('statusHours', 24);
+  const st = useChatParts('statuses'); const known = usePart('statuses'); const tr = useT(); const sess = useSession(); useOutbox(s => s.items); const netOn = useOutbox(s => s.online); const pend = chat.pendingStatuses(); const mediaOn = useFeature('moodMedia'); const statusH = useLimit('statusHours', 24);
   const moRing = useMotion('hush.moods_ring');
   if (!online()) return <SignInNeeded navigation={navigation} />;
   const mine = st.statuses.filter(x => typeof x.by === 'string' || (x.by as any).id === sess.activeId); const others = st.statuses.filter(x => !mine.includes(x));
@@ -161,13 +162,13 @@ function VibesFull({ navigation }: any) {
         <LinearGradient colors={AQUA as any} style={{ width: 52, height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="plus" color="#fff" /></LinearGradient>
         <View style={{ flex: 1 }}><Text style={ct.h3}>{mine.length ? `Your Moods · ${mine.length} active` : 'Share a Mood'}</Text><Text style={ct.small}>{mediaOn ? 'Photo, video, text or mood' : 'Text or mood'} · disappears after {statusH} {$t("app.chat.screens.People.hours", "hours")}</Text></View>
       </CCard>
-      <Text style={[ct.tiny, { marginBottom: S.sm }]}>{$t("app.chat.screens.People.recent", "RECENT ·")} {others.length}</Text>
+      <Text style={[ct.tiny, { marginBottom: S.sm }]}>{$t("app.chat.screens.People.recent", "RECENT ·")} {known.got || others.length ? others.length : '–'}</Text>
       <Fx on={moRing} kind="rise" changesOnly trigger={others.length}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {pend.map(v => <StatusTile key={v.id} v={v} />)}
         {[...mine, ...others].map(v => <StatusTile key={v.id} v={v} onPress={() => navigation.navigate('StatusView', { id: v.id })} />)}
       </View></Fx>
       {st.statuses.length ? <HushSponsoredRow place="hush_moods" /> : null}
-      {!st.statuses.length ? <Text style={ct.small}>{netOn ? 'No Moods from your friends right now.' : 'Moods from your friends load when you’re back online.'}</Text> : null}
+      {!st.statuses.length ? <PartEnd part="statuses" none={<Text style={ct.small}>{netOn ? 'No Moods from your friends right now.' : 'Moods from your friends load when you’re back online.'}</Text>} /> : null}
     </CScreen>
   );
 }
@@ -233,7 +234,7 @@ export function StatusCompose({ navigation }: any) {
           return <Pressable key={f.id} onPress={() => set(on ? list.filter(x => x !== f.id) : [...list, f.id])} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: S.sm }} accessibilityRole="checkbox" accessibilityState={{ checked: on }}>
             <CAvatar name={f.name} h={f.hue ?? 190} size={32} /><Text style={[ct.h3, { flex: 1, fontSize: vfs(15) }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{f.name}</Text>
             <View style={{ width: 22, height: 22, borderRadius: 7, borderWidth: 2, borderColor: on ? CC.teal : CC.line, backgroundColor: on ? CC.teal : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{on ? <ChatIcon name="check" size={14} color={inkOn(CC.teal)} /> : null}</View>
-          </Pressable>; }) : <Text style={ct.small}>{$t("app.chat.screens.People.add_friends_to_your_squad_first", "Add friends to your Squad first.")}</Text>}
+          </Pressable>; }) : <PartEnd part="friends" none={<Text style={ct.small}>{$t("app.chat.screens.People.add_friends_to_your_squad_first", "Add friends to your Squad first.")}</Text>} />}
         <CBtn small kind="ghost" title={$t("app.chat.screens.People.done", "Done")} style={{ marginTop: S.sm }} onPress={() => setPicker(null)} />
       </CCard> : null}
       {simple ? <CCard style={{ marginBottom: S.md }}><CRow icon="more" title={more ? $t("app.chat.screens.People.fewer_choices", "Fewer choices") : $t("app.chat.screens.People.more_choices", "More choices")} sub={`${$t("app.chat.screens.People.goes_away", "Goes away after")} ${hours ?? statusH} ${$t("app.chat.screens.People.hours", "hours")}`} onPress={() => setMore(!more)} /></CCard> : null}
@@ -251,7 +252,7 @@ export const paidHood = (e: any, navigation: any, show: (m: string, err?: boolea
 
 export function Towns({ navigation }: any) {
   const s = useStyles(make_s, 'chat.People.s');
-  const st = useChatParts('towns'); const tr = useT(); const [code, setCode] = useState<Record<string, string>>({}); const { toast, show } = useCToast();
+  const st = useChatParts('towns'); const known = usePart('towns'); const tr = useT(); const [code, setCode] = useState<Record<string, string>>({}); const { toast, show } = useCToast();
   const hoodsNetOn = useOutbox(s => s.online); const [rulesFor, setRulesFor] = useState<string | null>(null);      // every hook before the first return
   const pubOn = useConfig(x => publicGroupsOn(x.cfg.features));   // R44 #2 (OFF)
   const moHoods = useMotion('hush.hoods_groups'); const moJoin = useMotion('hush.join_group'); const [joinN, setJoinN] = useState(0);
@@ -263,7 +264,7 @@ export function Towns({ navigation }: any) {
       <OfflineNote what="Local groups" />
       <CampusBuzz navigation={navigation} show={show} />
       {pubOn ? <CRow icon="chats" title={$t("app.chat.screens.People.public_group_chats", "Public group chats")} sub={`Group chats anyone can find · a local group is a ${LABEL_HOOD.split(' ')[1].replace(/[()]/g, '')}`} onPress={() => navigation.navigate('PublicGroups')} /> : null}
-      <Fx on={moJoin} kind="pop" changesOnly trigger={joinN}><Text style={[ct.tiny, { marginBottom: S.sm }]}>{isSimple() ? $t("app.chat.screens.People.your_groups", "Your groups ·") : $t("app.chat.screens.People.your_hoods", "Your Hoods ·")} {mine.length}</Text></Fx>
+      <Fx on={moJoin} kind="pop" changesOnly trigger={joinN}><Text style={[ct.tiny, { marginBottom: S.sm }]}>{isSimple() ? $t("app.chat.screens.People.your_groups", "Your groups ·") : $t("app.chat.screens.People.your_hoods", "Your Hoods ·")} {known.got || mine.length ? mine.length : '–'}</Text></Fx>
       <Fx on={moHoods} kind="rise" changesOnly trigger={mine.length}>{mine.map(t => (
         <CCard key={t.id} onPress={() => navigation.navigate('TownRoom', { id: t.id })} style={{ marginBottom: S.sm, flexDirection: 'row', alignItems: 'center', gap: S.md }}>
           <LinearGradient colors={[hue(t.hue, 70, 55), hue(t.hue + 50, 70, 40)]} style={s.townIcon}><ChatIcon name="towns" color="#fff" fill="rgba(255,255,255,.3)" /></LinearGradient>
@@ -272,7 +273,7 @@ export function Towns({ navigation }: any) {
         </CCard>))}</Fx>
       <Text style={[ct.tiny, { marginVertical: S.sm }]}>{$t("app.chat.screens.People.discover", "Discover")}</Text>
       <FindGroups navigation={navigation} show={show} />
-      {!discover.length ? <Text style={ct.small}>{hoodsNetOn ? (isSimple() ? $t("app.chat.screens.People.no_new_groups", "No new groups right now.") : 'No new local groups to discover right now.') : 'Discover loads when you’re back online.'}</Text> : null}
+      {!discover.length ? <PartEnd part="towns" none={<Text style={ct.small}>{hoodsNetOn ? (isSimple() ? $t("app.chat.screens.People.no_new_groups", "No new groups right now.") : 'No new local groups to discover right now.') : 'Discover loads when you’re back online.'}</Text>} /> : null}
       {discover.map(t => (
         <CCard key={t.id} style={{ marginBottom: S.sm }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.md }}>

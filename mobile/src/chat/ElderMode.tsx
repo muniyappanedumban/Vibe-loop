@@ -21,6 +21,7 @@ import { CC } from './theme';
 import { CAvatar, CBtn, CCard, CHeader, CInput, CRow, CScreen, CToggleRow, ct, useCToast, when } from './ui';
 import { FieldRow } from '../components/FieldRow';
 import { chat, useChat } from './useChat';
+import { PartEnd } from './PartEnd';
 import { useShown, useVaultForCounts } from './vault';
 
 const SHIELD: string = ['Family', 'Shield'].join('');      // Family Scam Shield's own page (vibeloop8); the row is there only when the page is
@@ -107,7 +108,7 @@ function Settings({ navigation }: any) {
     <CCard style={{ marginBottom: 12, gap: 8 }}><Text style={ct.h3}>{$t('app.chat.ElderMode.four', 'Four people on the call page')}</Text>
       {people.map(p => <FieldRow key={p.id}><View style={{ flex: 1 }}><CInput label={p.name} value={p.label} maxLength={20} placeholder={$t('app.chat.ElderMode.who_is', 'Daughter, son, doctor')} onChangeText={x => setPeople(people.map(y => y.id === p.id ? { ...y, label: x } : y))} /></View><CBtn small kind="ghost" title={$t('app.chat.ElderMode.remove', 'Remove')} onPress={() => setPeople(people.filter(y => y.id !== p.id))} /></FieldRow>)}
       {people.length < 4 ? <CBtn small kind="ghost" icon="plus" title={$t('app.chat.ElderMode.add', 'Add a person')} onPress={() => setPick(!pick)} /> : null}
-      {pick && people.length < 4 ? can.length ? can.slice(0, 40).map(c => { const m = c.members[0]; return <CRow key={c.id} lead={<CAvatar name={m.name} h={m.hue ?? 180} size={40} uri={m.avatar} />} title={m.name} sub={m.handle} onPress={() => { setPeople([...people, { id: m.id, name: m.name, label: '' }]); setPick(false); }} />; }) : <Text style={ct.small}>{$t('app.chat.ElderMode.no_one', 'Start a chat with somebody first.')}</Text> : null}</CCard>
+      {pick && people.length < 4 ? can.length ? can.slice(0, 40).map(c => { const m = c.members[0]; return <CRow key={c.id} lead={<CAvatar name={m.name} h={m.hue ?? 180} size={40} uri={m.avatar} />} title={m.name} sub={m.handle} onPress={() => { setPeople([...people, { id: m.id, name: m.name, label: '' }]); setPick(false); }} />; }) : <PartEnd part="convs" none={<Text style={ct.small}>{$t('app.chat.ElderMode.no_one', 'Start a chat with somebody first.')}</Text>} /> : null}</CCard>
     {shield ? <CCard style={{ marginBottom: 12 }}><CRow icon="shield" title={$t('app.chat.ElderMode.shield', 'Scam Shield')} sub={$t('app.chat.ElderMode.shield_sub', 'Choose somebody you trust')} onPress={() => navigation.navigate(SHIELD)} /></CCard> : null}
     <CBtn title={$t('app.chat.ElderMode.save', 'Save')} disabled={busy || !d} onPress={save} />{toast}</CScreen>;
 }

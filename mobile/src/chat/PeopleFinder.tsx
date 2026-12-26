@@ -13,6 +13,7 @@ import { CAvatar, CBtn, CCard, CInput, CRow, ct } from './ui';
 import { CC } from './theme';
 import { numberIn, peopleRows, Person, wordOf } from './people';
 import { chat, useChat } from './useChat';
+import { PartEnd } from './PartEnd';
 
 const K = 'app.chat.PeopleFinder.';
 export function PeopleFinder({ navigation, onPick, right, known = true, hide, glow, note, children, after }: { /** people who are in already */ hide?: readonly string[]; navigation: any; onPick?: (p: Person) => void; /** a button or tick at the end of a row */ right?: (p: Person) => React.ReactNode;
@@ -62,7 +63,8 @@ export function PeopleFinder({ navigation, onPick, right, known = true, hide, gl
       {list.known.length ? <CCard style={{ marginBottom: S.lg }}>{list.known.map(row)}</CCard> : null}
       {list.others.length ? <><Text accessibilityRole="header" style={[ct.h3, { marginBottom: S.sm }]}>{$t(K + 'others', 'Other people on LoopVib')}</Text><CCard style={{ marginBottom: S.md }}>{list.others.map(row)}</CCard>
         {note ? <Text style={[ct.small, { marginBottom: S.md }]}>{note}</Text> : null}</> : null}
-      {done && !num && !said && !list.known.length && !list.others.length && (w.length >= 2 || (known && !w)) ? <Text style={[ct.small, { textAlign: 'center', marginVertical: S.lg }]}>{w ? $t(K + 'nobody', 'Nobody found. If you know their exact @ID, type it with the @.') : $t(K + 'empty', 'Search for a friend by name, or let them scan your code.')}</Text> : null}
+      {done && !num && !said && !list.known.length && !list.others.length && (w.length >= 2 || (known && !w)) ? w ? <Text style={[ct.small, { textAlign: 'center', marginVertical: S.lg }]}>{$t(K + 'nobody', 'Nobody found. If you know their exact @ID, type it with the @.')}</Text>
+        : <PartEnd part="friends" none={<Text style={[ct.small, { textAlign: 'center', marginVertical: S.lg }]}>{$t(K + 'empty', 'Search for a friend by name, or let them scan your code.')}</Text>} /> : null}
     </View>
   );
 }

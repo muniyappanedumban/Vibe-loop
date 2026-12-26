@@ -44,6 +44,7 @@ import { CC, BUBBLE_THEMES } from '../theme';
 import { ChatIcon } from '../ChatIcon';
 import { CScreen, CHeader, CAvatar, CCard, CBtn, CChip, CRow, CToggle, useCToast, ct, CNotReady, CInput } from '../ui';
 import { useChat, chat, type Profile } from '../useChat';
+import { PartEnd } from '../PartEnd';
 import { scope, same } from '../../lib/accountScope';
 import { sharedGet } from '../../lib/sharedGet';
 import { call, useSession, online } from '../../lib/api';
@@ -81,7 +82,8 @@ function useHush() {
   return { st, err, patch, toast, show, reload: load, saved };
 }
 /** GET /me/profile alone into the chat store (shared: two screens at once make one call). */
-const loadProfile = async () => { if (!online()) return; const mine = scope(); const r = await sharedGet<Profile>('profile:' + (mine.account ?? ''), () => call<Profile>('GET', '/me/profile'), 2000); if (same(mine)) useChat.setState({ profile: r }); };
+const loadProfile = async () => { if (!online()) return; const mine = scope(), say = (v: true | string, r?: Profile) => { if (same(mine)) useChat.setState(s => ({ parts: { ...s.parts, profile: v }, ...(r ? { profile: r } : {}) })); };
+  try { say(true, await sharedGet<Profile>('profile:' + (mine.account ?? ''), () => call<Profile>('GET', '/me/profile'), 2000)); } catch (e: any) { say(e?.message || 'Could not load'); throw e; } };
 function useProfileSave() {
   const p = useChat(s => s.profile); const { toast, show } = useCToast(); const [saved, setSaved] = useState(0);
   useEffect(() => { if (!p) loadProfile().catch(() => {}); }, [p]);   // only the profile: loadAll was 6 calls (the whole inbox) behind one screen
@@ -116,7 +118,7 @@ export function HushSettings({ navigation, route }: any) {
       <SkySide.Provider value="hush"><SettingsFinder navigation={navigation} side="hush" /><MoreTools /></SkySide.Provider>
       <CCard onPress={go('HushProfile')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <CAvatar name={p?.name ?? me?.name ?? ''} h={me?.hue ?? 180} size={52} uri={p?.avatar_chat ?? p?.avatar_social} />
-        <View style={{ flex: 1 }}><Text style={ct.h3}>{p?.name ?? me?.name}</Text><Text style={ct.small}>{p?.handle ?? me?.handle} · {p?.chat_bio || 'No Hush bio yet'}</Text></View>
+        <View style={{ flex: 1 }}><Text style={ct.h3}>{p?.name ?? me?.name}</Text><Text style={ct.small}>{[p?.handle ?? me?.handle, p ? p.chat_bio || 'No Hush bio yet' : ''].filter(Boolean).join(' · ')}</Text></View>
         <ChatIcon name="edit" size={18} color={CC.inkSoft} />
       </CCard>
       <SectionsToolbar hush screen="HushSettings" />
@@ -169,6 +171,8 @@ function HushProfileMore({ navigation }: any) {
 export function HushProfile({ navigation }: any) {
   const { p, save, toast, saved } = useProfileSave(); const [name, setName] = useState(p?.name ?? ''); const [bio, setBio] = useState(p?.chat_bio ?? '');
   useEffect(() => { setName(p?.name ?? ''); setBio(p?.chat_bio ?? ''); }, [p?.name, p?.chat_bio]);
+  if (!online()) return <SignInNeeded navigation={navigation} />;
+  if (!p) return <CScreen><CHeader title={$t("app.chat.screens.HushSettings.hush_profile", "Hush profile")} /><PartEnd part="profile" own={loadProfile} /></CScreen>;      // an empty form here was saved over the real bio
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={$t("app.chat.screens.HushSettings.hush_profile", "Hush profile")} sub={$t("app.chat.screens.HushSettings.what_your_squad_sees", "What your friends see")} />

@@ -9,6 +9,8 @@ import { liveSheet } from '../../theme/liveSheet';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, TextInput, StyleSheet } from 'react-native';
 import { useChatParts, useNewest, chat, Conv, type Msg } from '../useChat';
+import { usePart } from '../PartEnd';
+import { LoadState } from '../../components/UI';
 import { useShown } from '../vault';
 import { CScreen, CTop, CAvatar, CCard, CInput, CBtn, when as shortWhen } from '../ui';
 import { useSkyline } from '../../theme/skylineHooks';
@@ -25,7 +27,7 @@ const preview = (c: Conv, here?: Msg) => (c.last ? lastLine(c.last, here, $t, CA
 
 
 export default function ChatListV2({ navigation, onClassic }: { navigation: any; onClassic: () => void }) {
-  const st = useChatParts('convs', 'error'); const shown = useShown(); const newest = useNewest(); const [drawn, setDrawn] = useState(30);      // a long list is drawn as you scroll
+  const st = useChatParts('convs', 'error'); const read = usePart('convs'); const shown = useShown(); const newest = useNewest(); const [drawn, setDrawn] = useState(30);      // a long list is drawn as you scroll
   const fbOn = useFeature('flameBadges'), csOn = useConfig(c => (c.cfg as any).addons?.hush?.chatStreak !== false); const badgesOn = fbOn && csOn;   // both hooks every render
   const [flames, setFlames] = useState<{ convId: string; current: number }[] | null>(null);
   useEffect(() => { setFlames(null); if (badgesOn && online()) call<any[]>('GET', `/addons/b14/streaks?tz=330&badges=1`).then(setFlames).catch(() => setFlames(null)); }, [badgesOn]);
@@ -43,7 +45,7 @@ export default function ChatListV2({ navigation, onClassic }: { navigation: any;
       <CTop title={$t('app.chat.screens.ChatListV2.title', 'Chats')} sub={$t('app.chat.screens.ChatListV2.sub', 'Private, end-to-end where your chat allows')} />
       <CInput value={q} onChangeText={setQ} placeholder={$t('app.chat.screens.ChatListV2.search', 'Search chats')} style={{ borderRadius: sky.radius.pill }} />
       {rows.length && !q ? <CBtn small style={{ marginVertical: sky.space.md }} icon="plus" title={$t('app.chat.screens.ChatListV2.new_chat', 'New chat')} onPress={() => navigation.navigate('NewChat')} /> : null /* it was only there while the list was empty (APK 219) */}
-      {rows.length === 0 ? <View style={{ alignItems: 'center', gap: sky.space.md, marginTop: sky.space.xl }}><Text style={[sky.type.body, { color: sky.c.inkSoft, textAlign: 'center', fontFamily: sky.font.body }]}>{q ? $t('app.chat.screens.ChatListV2.none_found', 'No chats match your search.') : st.error || $t('app.chat.screens.ChatListV2.empty2', 'No chats yet.')}</Text>
+      {rows.length === 0 && !q && read.wait ? <LoadState loading /> : rows.length === 0 ? <View style={{ alignItems: 'center', gap: sky.space.md, marginTop: sky.space.xl }}><Text style={[sky.type.body, { color: sky.c.inkSoft, textAlign: 'center', fontFamily: sky.font.body }]}>{q ? $t('app.chat.screens.ChatListV2.none_found', 'No chats match your search.') : st.error || $t('app.chat.screens.ChatListV2.empty2', 'No chats yet.')}</Text>
         {q ? null : st.error ? <CBtn small kind="ink" title={$t('app.chat.screens.ChatListV2.retry', 'Try again')} onPress={() => chat.loadAll().catch(() => {})} /> : <CBtn small icon="plus" title={$t('app.chat.screens.ChatListV2.new_chat', 'New chat')} onPress={() => navigation.navigate('NewChat')} />}</View>
         : <CCard style={{ paddingVertical: sky.space.xs, paddingHorizontal: sky.space.l }}>{rows.slice(0, drawn).map((c, i) => (
         <Pressable key={c.id} onPress={() => open(c)} accessibilityRole="button" accessibilityLabel={c.title} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: sky.space.md, minHeight: 64, paddingVertical: sky.space.md, borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderTopColor: sky.c.line }, pressed && { opacity: 0.85 }]}>
@@ -62,7 +64,7 @@ export default function ChatListV2({ navigation, onClassic }: { navigation: any;
       <CTop title={$t('app.chat.screens.ChatListV2.title', 'Chats')} sub={$t('app.chat.screens.ChatListV2.sub', 'Private, end-to-end where your chat allows')} />
       <TextInput value={q} onChangeText={setQ} placeholder={$t('app.chat.screens.ChatListV2.search', 'Search chats')} placeholderTextColor={C.inkSoft} style={st_.search} accessibilityLabel={$t('app.chat.screens.ChatListV2.search', 'Search chats')} />
       {q ? null : <CBtn small icon="plus" title={$t('app.chat.screens.ChatListV2.new_chat', 'New chat')} onPress={() => navigation.navigate('NewChat')} />}
-      {rows.length === 0 ? <Text style={st_.empty}>{st.error || $t('app.chat.screens.ChatListV2.empty', 'No chats yet. Start one from New chat.')}</Text> : null}
+      {rows.length ? null : q ? <Text style={st_.empty}>{$t('app.chat.screens.ChatListV2.none_found', 'No chats match your search.')}</Text> : st.convs.length || read.got ? <Text style={st_.empty}>{$t('app.chat.screens.ChatListV2.empty', 'No chats yet. Start one from New chat.')}</Text> : <LoadState loading={read.wait} err={read.no ?? st.error} onRetry={read.again} />}
       {rows.slice(0, drawn).map(c => (
         <Pressable key={c.id} onPress={() => open(c)} accessibilityRole="button" accessibilityLabel={c.title} style={({ pressed }) => [st_.row, pressed && { opacity: 0.85 }]}>
           <CAvatar name={c.title} size={48} online={!c.group && !!c.members[0]?.lastSeen && Date.now() - (c.members[0].lastSeen ?? 0) < 300000} />

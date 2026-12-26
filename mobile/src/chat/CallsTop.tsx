@@ -7,6 +7,7 @@ import { ActivityIndicator, View, Text, Pressable } from 'react-native';
 import { t as $t, useConfig } from '../lib/config';
 import { call } from '../lib/api';
 import { useChat } from './useChat';
+import { PartEnd } from './PartEnd';
 import { CCard, CBtn, CAvatar, CIconBtn, CInput, CRow, ct } from './ui';
 import { CC } from './theme';
 import { ChatIcon, type ChatIconName } from './ChatIcon';
@@ -41,7 +42,7 @@ export function CallsTop({ navigation }: { navigation: any }) {
         {friends.length > 8 ? <CInput value={q} onChangeText={setQ} placeholder={$t('app.chat.CallPeople.find', 'Find a friend')} accessibilityLabel={$t('app.chat.CallPeople.find', 'Find a friend')} /> : null}
         {list.map(f => <CRow key={f.id} lead={<CAvatar name={f.name} h={f.hue ?? 180} size={40} uri={f.avatar} />} title={f.name} sub={f.handle} onPress={() => { setPick(null); navigation.navigate('Call', { peer: f, media: pick }); }} right={<ChatIcon name={pick === 'video' ? 'video' : 'phone'} size={22} color={CC.teal} />} />)}
         {list.length ? null : friends.length ? <Text style={ct.small}>{$t('app.chat.CallsTop.no_match', 'No friend with that name.')}</Text>
-          : <CBtn small title={$t('app.chat.screens.Parity.find_people', 'Find people')} onPress={() => navigation.navigate('HushFriendsPage')} />}
+          : <PartEnd part="friends" none={<CBtn small title={$t('app.chat.screens.Parity.find_people', 'Find people')} onPress={() => navigation.navigate('HushFriendsPage')} />} />}
       </View> : null}
       {favs.length ? <>
         <Text style={ct.small}>{$t('app.chat.CallsTop.favourites', 'Favourites · your pinned chats')}</Text>
