@@ -161,7 +161,9 @@ def send(u: M.User = Depends(write_limit("shop_driver")), db: Session = Depends(
     if not d or d.state not in ("draft", "refused"): raise HTTPException(409, "This was sent already")
     if (v := view(db, d, u))["missing"]: raise HTTPException(400, {"code": "missing", "missing": v["missing"], "message": "Something is still missing"})
     from .shop_guides import must_see
+    from .staff_fields import missing
     must_see(db, u, "driver", "open")
+    if why := missing(db, u, "driver"): raise HTTPException(409, why)      # a question staff added to this form (OFF)
     d.state, d.sent_at, d.reason, d.version = "waiting", M.now_ms(), "", d.version + 1; audit(db, u.handle, "shop.driver.send", u.id); db.commit(); return view(db, d, u)
 
 
