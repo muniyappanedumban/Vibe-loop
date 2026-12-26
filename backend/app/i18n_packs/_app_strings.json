@@ -25250,5 +25250,16 @@
   "app.engines.Write.send": "Send to a friend",
   "app.engines.Write.copy": "Copy",
   "app.engines.Write.copied": "Copied",
-  "app.engines.Write.own": "Your writing is read on this phone. It is not sent to us, not kept, and nothing is learned from it."
+  "app.engines.Write.own": "Your writing is read on this phone. It is not sent to us, not kept, and nothing is learned from it.",
+  "app.screens.Consents.offers_on": "Offers and news are on",
+  "app.screens.Consents.offers_off": "Withdrawn. No more offers or news",
+  "app.screens.Consents.voice_on": "Voice help is on",
+  "app.screens.Consents.voice_off": "Withdrawn. Voice help is off",
+  "app.screens.Consents.accepted_v": "Accepted version {v} · {when}",
+  "app.screens.Consents.accepted_old": "You accepted version {v}. The current one is {now}",
+  "app.screens.Consents.not_given": "Not given",
+  "app.screens.Consents.not_yet": "Not accepted yet",
+  "app.screens.Security.signed_out_one": "Signed out {device}",
+  "app.screens.Security.last_active": "active {when}",
+  "app.screens.Security.since": "signed in {when}"
 }
