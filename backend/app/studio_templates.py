@@ -110,8 +110,8 @@ def fill(t: dict, files: list[dict], words: dict[str, str], more: FilmIn | None 
         if more.voice:      # one piece of the voice for each turn, so the right mouth moves
             turns: list[list[dict]] = []
             for x in lines: turns[-1].append(x) if turns and turns[-1][0]["turn"] == x["turn"] else turns.append([x])
-            who = lambda n: (more.speakers[n] if n < len(more.speakers) else n % 2) if len(people) > 1 else 0
-            body["tracks"].append({"id": "voice", "kind": "voice", "items": [{"id": f"v{i}", "at": round(BEFORE + g[0]["at"], 2), "until": round(BEFORE + max(g[-1]["until"], g[0]["at"] + 0.1), 2), "src": more.voice.url, "from": g[0]["at"], "name": "Made voice", "by": f"p{who(g[0]['turn'])}"} for i, g in enumerate(turns)]})
+            speaks = lambda n: (more.speakers[n] if n < len(more.speakers) else n % 2) if len(people) > 1 else 0
+            body["tracks"].append({"id": "voice", "kind": "voice", "items": [{"id": f"v{i}", "at": round(BEFORE + g[0]["at"], 2), "until": round(BEFORE + max(g[-1]["until"], g[0]["at"] + 0.1), 2), "src": more.voice.url, "from": g[0]["at"], "name": "Made voice", "by": f"p{speaks(g[0]['turn'])}"} for i, g in enumerate(turns)]})
     if people and more.ready: body["ready"] = more.ready.model_dump()
     return body
 

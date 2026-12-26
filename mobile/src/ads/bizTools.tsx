@@ -1,5 +1,6 @@
 // Four tools for a business (owner's yes 16 Dec, drawn in LoopVib before we build): festival planner, offer maker, reach estimate, two versions.
 // Each shows only while the admin has it on for this person. They make ordinary posts, stories and ad drafts: no second kind of anything.
+import { madeFrom } from '../lib/mineMark';
 import { vsp } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { Platform, ScrollView, Text, View } from 'react-native';
@@ -48,7 +49,7 @@ function PhotoBox({ photo, onPick, lens, children, h = 320, quiet }: { /** the p
       const one = await call<{ view?: string | null; out?: string }>('GET', `/studio/jobs/${encodeURIComponent(js[0].id)}`); const ext = (one.out ?? '').split('.').pop() ?? 'png';
       if (!one.view) { setErr($t(K + 'studio_wait', 'That picture is still being checked. Try again in a minute.')); return; }
       const name = `studio-${js[0].id}.${ext}`; let uri = mediaUri(one.view);
-      if (Platform.OS !== 'web') { const F: any = await import('expo-file-system/legacy'); const r = await F.downloadAsync(uri, `${F.cacheDirectory}${name}`); if (r.status !== 200) throw new Error('That picture could not be opened. Try again.'); uri = r.uri; }
+      if (Platform.OS !== 'web') { const F: any = await import('expo-file-system/legacy'); const r = await F.downloadAsync(uri, `${F.cacheDirectory}${name}`); if (r.status !== 200) throw new Error('That picture could not be opened. Try again.'); uri = madeFrom(r.uri, uri); }
       onPick({ uri, mime: ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg', name });
     } catch (e: any) { setErr(e?.message ?? 'Not loaded'); } };
   return <>{photo ? <Card style={{ padding: 0, overflow: 'hidden' }}><Media uri={photo.uri} hue={30} lens={lens === 'none' ? undefined : lens} h={h}>{children}</Media></Card> : null}

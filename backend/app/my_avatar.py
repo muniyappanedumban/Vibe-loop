@@ -80,7 +80,7 @@ def rough(h: str) -> str:
     return "#" + "".join(f"{min(248, round(int(h[i:i + 2], 16) / 8) * 8):02X}" for i in (1, 3, 5))
 
 
-def one_at_a_time(db: Session, uid: str) -> None:
+def avatar_turn(db: Session, uid: str) -> None:
     """Keep, use, delete and taking the agreement back wait for each other, for this person only: a deleted avatar can't come back through a request that was under way."""
     db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"avatar:{uid}"})
 
@@ -105,7 +105,7 @@ def get_mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 @router.put("/me/avatar")
 def keep(b: AvatarIn, u: M.User = Depends(write_limit("pref")), db: Session = Depends(get_db)):
-    ready(db, u); one_at_a_time(db, u.id); old = mine(db, u.id); r = b.recipe.model_dump()
+    ready(db, u); avatar_turn(db, u.id); old = mine(db, u.id); r = b.recipe.model_dump()
     # an edit names the row it began from: one that is gone, or was changed elsewhere, is never written again
     if b.was != (old or {}).get("at"): raise HTTPException(409, "Your avatar was changed or deleted somewhere else. Here is how it is now.")
     made = "photo" if b.made == "photo" or (old or {}).get("made") == "photo" else "hand"      # what came from photos keeps saying so, whatever is changed by hand later
@@ -126,7 +126,7 @@ def keep(b: AvatarIn, u: M.User = Depends(write_limit("pref")), db: Session = De
 
 @router.post("/me/avatar/used")
 def used(u: M.User = Depends(write_limit("pref")), db: Session = Depends(get_db)):
-    ready(db, u); one_at_a_time(db, u.id); v = mine(db, u.id)
+    ready(db, u); avatar_turn(db, u.id); v = mine(db, u.id)
     if not v: raise HTTPException(404, "You have no avatar yet")
     db.execute(update(M.KV).where(M.KV.ns == K.NS, M.KV.key == u.id).values(value={**v, "used": M.now_ms()})); db.commit(); return {"ok": True}
 
@@ -139,13 +139,14 @@ def picture(b: PictureIn, u: M.User = Depends(write_limit("pref")), db: Session 
     """The page of the avatar has just uploaded a picture of it: that one file is marked, so a post with it says so (ai_label.py). Only a file of one's own."""
     ready(db, u); mid = b.url.split("/")[-1].split(".")[0]; m = db.get(M.MediaFile, mid)
     if not m or m.owner_id != u.id: raise HTTPException(404, "Not found")
-    kv_put(db, K.NS_PICTURE, mid, {"by": u.id, "at": M.now_ms()}); db.commit(); return {"ok": True}
+    from .avatar_use import AVATAR, mark, marks
+    mark(db, u.id, mid, AVATAR, *marks(db, [mid])); db.commit(); return {"ok": True}      # what the file already says stays
 
 
 @router.delete("/me/avatar")
 def remove(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .avatar_use import _erase, forget
-    one_at_a_time(db, u.id); n = db.execute(delete(M.KV).where(M.KV.ns == K.NS, M.KV.key == u.id)).rowcount; names = forget(db, u.id); db.commit(); _erase(db, names); return {"deleted": bool(n)}
+    avatar_turn(db, u.id); n = db.execute(delete(M.KV).where(M.KV.ns == K.NS, M.KV.key == u.id)).rowcount; names = forget(db, u.id); db.commit(); _erase(db, names); return {"deleted": bool(n)}
 
 
 @router.get("/me/avatar/export")
@@ -181,7 +182,7 @@ def tidy(db: Session, step: int = 500) -> int:
     n = 0; now = M.now_ms(); last = ""
     while keys := db.scalars(select(M.KV.key).where(M.KV.ns == K.NS, M.KV.key > last, kv_ms("used") < now - 30 * DAY).order_by(M.KV.key).limit(step)).all():
         for key in keys:
-            one_at_a_time(db, key); gone = db.execute(delete(M.KV).where(M.KV.ns == K.NS, M.KV.key == key, kv_ms("used") < now - int(value(db, db.get(M.User, key), "keepDays") or 365) * DAY)).rowcount; names = forget(db, key) if gone else []
+            avatar_turn(db, key); gone = db.execute(delete(M.KV).where(M.KV.ns == K.NS, M.KV.key == key, kv_ms("used") < now - int(value(db, db.get(M.User, key), "keepDays") or 365) * DAY)).rowcount; names = forget(db, key) if gone else []
             n += gone; db.commit(); _erase(db, names)      # one at a time: each lock is let go at once
         last = keys[-1]
     return n

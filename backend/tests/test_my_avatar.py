@@ -115,7 +115,7 @@ def test_what_is_deleted_stays_deleted_in_a_race(client, riya, on, how):
     agree(client, riya); put(client, riya, PHOTO); at = row()["at"]; got = []
     late = lambda: got.append(client.post("/me/avatar/used", headers=riya) if how == "used" else client.put("/me/avatar", headers=riya, json={**PHOTO, "was": at}))
     with SessionLocal() as db:
-        A.one_at_a_time(db, ME); t = threading.Thread(target=late); t.start(); time.sleep(0.8); assert not got, "it waits"
+        A.avatar_turn(db, ME); t = threading.Thread(target=late); t.start(); time.sleep(0.8); assert not got, "it waits"
         if how == "taken back":
             from app.consents import ConsentRecord, versions
             db.add(ConsentRecord(user_id=ME, document="face", version=versions(db)["face"], accepted=False)); A.withdrawn(db, ME)

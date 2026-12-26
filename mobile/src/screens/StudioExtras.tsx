@@ -1,5 +1,6 @@
 // Studio extras (owner 21 Dec, Studio ideas; each behind its own switch, all OFF): old photo fix, background blur, collage by colour,
 // brand kit. Your own photos only; the new picture stays private until you post it. Server: studio_more.py.
+import { madeFrom } from '../lib/mineMark';
 import React, { useEffect, useState } from 'react';
 import { Image, ScrollView, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
@@ -31,7 +32,7 @@ export function StudioExtras({ navigation }: any) {
     ['photoBlur', '/studio/blur-back', $t('app.screens.StudioExtras.blur', 'Blur the background'), false], ['enlargePhoto', '/studio/enlarge', $t('app.screens.StudioExtras.enlarge', 'Make a photo twice as large'), false], ['colourCollage', '/studio/colour-collage', $t('app.screens.StudioExtras.collage', 'Collage by colour'), true]];
   const toStudio = async () => { try { const F: any = await import('expo-file-system/legacy'); const to = `${F.cacheDirectory}studio-${Date.now()}.jpg`;
     const r = await F.downloadAsync(mediaUri(shown!), to); if (r.status !== 200) throw new Error('Not saved');
-    navigation.navigate('NewPost', { captured: [{ uri: r.uri, name: 'photo.jpg', mime: 'image/jpeg', size: 0, kind: 'image' }] }); } catch (e: any) { show(e?.message ?? 'Not opened', 'err'); } };
+    navigation.navigate('NewPost', { captured: [{ uri: madeFrom(r.uri, shown), name: 'photo.jpg', mime: 'image/jpeg', size: 0, kind: 'image' }] }); } catch (e: any) { show(e?.message ?? 'Not opened', 'err'); } };
   const shown = made ? (made.view?.[made.url] ?? made.url) : null;
   return <Screen><Header title={$t('app.screens.StudioExtras.title', 'Studio extras')} onBack={() => navigation.goBack()} />
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 14, gap: 10 }}>

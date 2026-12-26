@@ -52,7 +52,7 @@ export function AdPictures({ navigation, route }: any) {
   const parts = useMemo(() => adParts(size, design, colour, words, !!pic, liftOf(size, mark)), [size, design, colour, words, !!pic, mark]); const ops = useMemo(() => [...allOps(parts), ...markOp(size, mark)], [parts, mark]);
   const main = useRef<SheetRef>(null); const more = useRef<Record<string, SheetRef | null>>({});
   const draw = async (r: SheetRef | null | undefined, s: AdSize, scale = 1) => { if (!r) throw new Error($t(K + 'not_ready', 'The picture is still loading. Please try again.')); const p = pixels(s); return clean(await r.png(Math.round(p.width * scale), Math.round(p.height * scale))); };
-  const common = { pdfKind: 'adpic', file: () => 'ad-picture', px: pixels(size), sheet: main, navigation, show, from: () => pics.map(p => p.uri) };
+  const common = { pdfKind: 'adpic', file: () => 'ad-picture', px: pixels(size), sheet: main, navigation, show, from: () => pics.flatMap(p => [p.uri, p.url]) };
   const still = useMakerSave({ ...common, tool: 'adpic', onStatus: s => setM(x => x && { ...x, adpic: s }), own: async as => {
     if (as !== 'png' || !all) return false; let n = 0;
     for (const s of AD_SIZES) if (await savePng(await draw(s === size ? main.current : more.current[s], s), `ad-${s}`)) n++;
@@ -62,7 +62,7 @@ export function AdPictures({ navigation, route }: any) {
     if (pics.length > 1) { body.pages = []; for (let i = 0; i < pics.length; i++) body.pages.push(await draw(more.current[`p${i}`], size, k)); }
     else { body.layers = {}; for (const x of ['base', 'photo', 'words', 'price'] as const) if (parts[x].length) body.layers[x] = await draw(more.current[x], size, k); }
     const v = await call<{ mp4: string; seconds: number; sound: boolean; soundCredit?: string | null }>('POST', '/ads/pictures/video', body, 200000);
-    if (as === 'post') { let uri = `data:video/mp4;base64,${v.mp4}`; if (Platform.OS !== 'web') { const { File, Paths } = require('expo-file-system'); const x = new File(Paths.cache, `ad-${Date.now()}.mp4`); await x.write(v.mp4, { encoding: 'base64' }); uri = x.uri; } madeFrom(uri, ...pics.map(p => p.uri));
+    if (as === 'post') { let uri = `data:video/mp4;base64,${v.mp4}`; if (Platform.OS !== 'web') { const { File, Paths } = require('expo-file-system'); const x = new File(Paths.cache, `ad-${Date.now()}.mp4`); await x.write(v.mp4, { encoding: 'base64' }); uri = x.uri; } madeFrom(uri, ...pics.flatMap(p => [p.uri, p.url]));
       navigation.navigate('Main', { screen: 'Create', params: { captured: [{ uri, mime: 'video/mp4', kind: 'video', name: 'ad.mp4', width: SIZES[size].w, height: SIZES[size].h, durationSec: v.seconds }] } }, { pop: true }); return true; }
     if (await saveFile(v.mp4, `ad-${size}`, 'mp4', 'video/mp4')) show((v.sound ? $t(K + 'saved_sound', 'Video saved: {n} seconds, with sound') : $t(K + 'saved_video', 'Video saved: {n} seconds, no sound')).replace('{n}', String(v.seconds))); return true; } });
   const fresh = () => { still.reset(); moving.reset(); adId.current = newIdem(); setBare(false); setWmAsk(null); };
@@ -81,7 +81,7 @@ export function AdPictures({ navigation, route }: any) {
     const l: Pic[] = []; for (const p of d.photos) { const x: Pic = { url: p.url, uri: showUrl(p.show) ?? '', look: d.look || 'plain', whole: d.whole, keep: [], drop: [] }; if (p.avatar && x.uri) noteMine(x.uri); l.push(await make(x).catch(() => ({ ...x, whole: true, look: 'plain' }))); } if (live.current) { setPics(l); setAt(0); } });
   const drop = (id: string) => go('draft', async () => { await call('DELETE', `/ads/pictures/drafts/${id}`); setDrafts(l => l.filter(d => d.id !== id)); });
   const search = () => go('find', async () => setFound(await call<Found>('GET', `/ads/pictures/find?q=${encodeURIComponent(q.trim())}`)));
-  const asAd = () => go('ad', async () => { const png = await draw(main.current, size); let uri = `data:image/png;base64,${png}`; if (Platform.OS !== 'web') { const { File, Paths } = require('expo-file-system'); const x = new File(Paths.cache, `ad-${Date.now()}.png`); await x.write(png, { encoding: 'base64' }); uri = x.uri; } madeFrom(uri, ...pics.map(p => p.uri));
+  const asAd = () => go('ad', async () => { const png = await draw(main.current, size); let uri = `data:image/png;base64,${png}`; if (Platform.OS !== 'web') { const { File, Paths } = require('expo-file-system'); const x = new File(Paths.cache, `ad-${Date.now()}.png`); await x.write(png, { encoding: 'base64' }); uri = x.uri; } madeFrom(uri, ...pics.flatMap(p => [p.uri, p.url]));
     const up = await uploadMedia(uri, 'image/png', 'ad.png'); navigation.navigate('BusinessCampaignNew', { easy: { line: asLine(words), photo: up.url } }); });
   const rec = useVoiceRecorder(async v => { await go('voice', async () => { const up = await uploadMedia(v.uri, 'audio/mp4', 'voice.m4a'); if (live.current) setVoice({ uri: v.uri, url: up.url.split('?')[0], sec: v.durationSec }); }); }, e => show(e, 'err'), 30);
 
