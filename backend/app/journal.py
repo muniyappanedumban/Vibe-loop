@@ -22,6 +22,7 @@ Chart of accounts (normal balance in brackets):
   shop_wallet              [liability] what stores and delivery people keep for LoopVib's plans and fees (party = the person)
   shop_held                [liability] buyers' money for shop orders until the store delivers
   shop_payable             [liability] what a store is to get for what it delivered (party = the store); below zero: it took our part in cash
+  driver_payable           [liability] corrections on a delivery person's next payment (party = the person; money_sending.py)
   shop_delivery_cost       [expense]   what delivery people get for shop orders
   adjustments_expense      [expense]   goodwill credits and corrections paid to creators
 Signed amounts below: debit = positive, credit = negative."""
@@ -35,8 +36,8 @@ from . import models as M
 ACCOUNTS = {"gateway_clearing": "asset", "bank": "asset", "creator_payable": "liability", "advertiser_wallet": "liability",
             "revenue_commission": "revenue", "revenue_subscription": "revenue", "revenue_ads": "revenue", "adjustments_expense": "expense", "creator_rewards": "expense",
             "tax_payable": "liability", "tds_payable": "liability", "to_give_back": "liability", "deferred_revenue": "liability",
-            "gateway_fees": "expense", "gst_input_credit": "asset", "receivable": "asset", "shop_wallet": "liability", "shop_held": "liability", "shop_payable": "liability", "shop_delivery_cost": "expense"}      # receivable: debit notes not paid yet
-PARTY_ACCOUNTS = {"creator_payable", "advertiser_wallet", "shop_wallet", "shop_payable"}      # shop_wallet: the person; shop_payable: the store
+            "gateway_fees": "expense", "gst_input_credit": "asset", "receivable": "asset", "shop_wallet": "liability", "shop_held": "liability", "shop_payable": "liability", "driver_payable": "liability", "shop_delivery_cost": "expense"}      # receivable: debit notes not paid yet
+PARTY_ACCOUNTS = {"creator_payable", "advertiser_wallet", "shop_wallet", "shop_payable", "driver_payable"}      # shop_wallet: the person; shop_payable: the store
 
 
 class JournalEntry(Base):

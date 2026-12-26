@@ -257,12 +257,12 @@ def _out(db: Session, c: C, full: bool = False) -> dict:
 
 def _mine(db: Session, u: M.User, cid: str, lock: bool = False) -> C:
     c = db.get(C, cid, with_for_update=True, populate_existing=True) if lock else db.get(C, cid)
-    if not c or c.person_id != u.id or is_note(c): raise HTTPException(404, "Not found")
+    if not c or c.person_id != u.id or c.about == "money" or is_note(c): raise HTTPException(404, "Not found")
     return c
 
 @router.get("/shop/cases")
 def cases(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    return {"items": [_out(db, c) for c in db.scalars(select(C).where(C.person_id == u.id).order_by(C.at.desc()).limit(100)) if not is_note(c)]}
+    return {"items": [_out(db, c) for c in db.scalars(select(C).where(C.person_id == u.id, C.about != "money").order_by(C.at.desc()).limit(100)) if not is_note(c)]}
 
 @router.get("/shop/cases/{cid}")
 def case(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)): return _out(db, _mine(db, u, cid), True)
@@ -319,7 +319,7 @@ def _one(db: Session, a: M.User, rid: str) -> dict | None:
         if about not in ("product", "link"): acts.append({"key": "block", "name": "Ask to stop this account", "danger": True, "fields": [what, order]})
         return {"title": w[1], "tags": [f"{len(n)} warnings count"], "place": w[2], "table": {"head": ["Warning", "When"], "rows": [[MISTAKES[mistake_of(c)][0], {"at": c.at}] for c in n]}, "actions": acts}
     c = db.get(C, rid)
-    if not c: return None
+    if not c or c.about == "money": return None      # a question about a payment has its own desk (money_sending.py)
     w = who_of(db, c.about, c.about_id); names = dict(db.execute(select(M.User.id, M.User.handle).where(M.User.id.in_({x["by"] for x in c.steps or []}))).all()); done = c.state in ("decided", "dropped")
     names[MACHINE] = "RAJI"
     say = {"opened": "Opened", "noted": "Pointed out", "used": "A warning was given", "ok": "“I understand”", "answer": "Their side", "appeal": "Doesn't agree with the decision", "decided": "Decided", "dropped": "Taken back", "was": "Before that"}

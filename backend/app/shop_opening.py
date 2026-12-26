@@ -301,13 +301,17 @@ def sending(db: Session) -> dict: v = _kv(db, SEND); return {k: v.get(k, x[3]) f
 
 @SA.desk("sending", "When money is sent", area="shop_money", group="Money", by_place=False)
 def send_desk(db: Session, a: M.User, q: SA.Ask) -> dict:
+    from . import money_sending
     v = sending(db); T = S.ShopSettlement; day = func.to_char(func.timezone("Asia/Kolkata", func.to_timestamp(T.at / 1000)), "YYYY-MM-DD")
     rows = db.execute(select(day, func.count(), func.sum(T.amount), func.count().filter(T.state.in_(("waiting", "held")))).group_by(day).order_by(day.desc()).limit(31)).all()
     return {"note": "The payment company holds the money and sends it. LoopVib gets only its fee. Other days for one store, plan or kind: Plans, or Times and limits.", "head": ["Day", "Orders", "To stores", "Waiting"], "rows": [{"id": d, "cells": [d, n, {"paise": int(s or 0)}, w]} for d, n, s, w in rows], "next": None,
-            "settings": [*({"key": k, "name": n, "note": t, "kind": kind, "value": v[k]} for k, (n, t, kind, _) in SENDING.items()), *({"key": k, "name": n, "note": t, "kind": "switch", "value": True, "locked": True} for k, n, t in FIXED)]}
+            "settings": [*({"key": k, "name": n, "note": t, "kind": kind, "value": v[k]} for k, (n, t, kind, _) in SENDING.items()), *({"key": k, "name": n, "note": t, "kind": "switch", "value": True, "locked": True} for k, n, t in FIXED), *money_sending.fields(db)]}
 
 @SA.save("sending")
 def save_sending(db: Session, a: M.User, v: dict) -> None:
+    from . import money_sending
+    money_sending.save_fields(db, {k: v[k] for k in v if k not in SENDING}); v = {k: x for k, x in v.items() if k in SENDING}
+    if not v: return
     for k, x in v.items():
         name, _, kind, start = SENDING[k]
         if kind == "switch":
