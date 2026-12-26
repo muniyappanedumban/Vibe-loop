@@ -7,7 +7,7 @@ const moji = readFileSync(new URL('../src/chat/bubblemoji.ts', import.meta.url),
 test('Skyline remaps the Hush teal gradient and colours', () => {
   assert.match(theme, /CC\.aqua = h\.accent/);
   assert.match(theme, /CC\.sun = h\.accent/);
-  assert.match(theme, /\(AQUA as unknown as string\[\]\)\.splice\(0, 2, h\.gradient\[0\], h\.gradient\[1\]\)/);
+  assert.match(theme, /\(AQUA as unknown as string\[\]\)\.splice\(0, 2, \.\.\.mainOf\(h\)\.grad\)/);
 });
 test('BubbleMoji has no fixed green tick and its green bodies follow Skyline', () => {
   assert.doesNotMatch(moji, /stroke="#00B39B"/);
