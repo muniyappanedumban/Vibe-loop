@@ -65,7 +65,7 @@ def test_one_failing_receipt_check_does_not_stop_the_rest(lane, monkeypatch):
 def test_those_due_together_are_asked_about_in_one_request(lane, monkeypatch):
     asked = []; monkeypatch.setattr(push, "_ask_receipts", lambda ids, hdr: asked.append(ids) or {}); monkeypatch.setattr(push, "_receipts", lambda *a: None); monkeypatch.setattr(push, "RECEIPT_DELAY_SEC", 0.3)
     for n in range(5): push._later([(f"r{n}", f"t{n}", "k")], {})
-    assert until(lambda: sum(map(len, asked)) == 5, 2) and len(asked) <= 2
+    assert until(lambda: sum(map(len, asked)) == 5, 20) and len(asked) <= 2      # two seconds were too few on a busy machine (GitHub, 26 Dec)
 
 
 def test_full_queue_never_blocks_or_fails_the_send(lane, monkeypatch):
