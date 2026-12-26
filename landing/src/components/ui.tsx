@@ -75,11 +75,11 @@ export function FeatureCard({ f }: { f: Feature }) {
   );
 }
 
-export function Faq({ items }: { items: { q: string; a: ReactNode }[] }) {
+export function Faq({ items }: { items: { id?: string; q: string; a: ReactNode }[] }) {
   return (
     <div className="faq">
       {items.map(it => (
-        <details key={it.q}>
+        <details key={it.q} data-q={it.id}>
           <summary>{it.q}<Icon name="plus" size={20} /></summary>
           <div className="faq__a">{it.a}</div>
         </details>

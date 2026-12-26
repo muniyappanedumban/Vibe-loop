@@ -89,3 +89,22 @@ def test_reviewed_language_words(client, admin, monkeypatch):
         monkeypatch.setitem(BASE["features"], "landingLanguages", True); monkeypatch.setitem(BASE["features"], "webLanguages", True); cache.clear()
         assert shown(db, "landing")["texts"]["ta:home.heroTitle"] == "ஒரு ஆப், இரண்டு பக்கம்" and shown(db, "adsPortal")["texts"]["hi:web.nav.campaigns"] == "कैंपेन"
     cache.clear(); assert put(client, admin, "landing", was=r.json()).status_code == 200 and put(client, admin, "adsPortal", was=ads.json()).status_code == 200
+
+
+def test_home_parts_questions_and_page_words(client, admin, riya):
+    """S9.41, S9.43, S9.46 (26 Dec): the parts of the landing home page, its questions and each page's words in search results; the landing website only."""
+    was = client.get("/admin/site-look", headers=admin).json()["landing"]
+    new = {"homeHide": ["travel"], "homeOrder": ["faq", "inside"], "hideFaq": ["ride", "ride"], "faqWords": {"what": {"q": "", "a": "  Two sides,\n one app. "}, "hush": {"q": "", "a": ""}},
+           "questions": [{"q": "Is it free?", "a": "Yes.", "link": "/help", "linkText": "More", "page": "home"}], "pages": {"/features/hush": {"title": "Hush & calls", "description": "", "hide": False}, "/press": {"title": "", "description": "", "hide": True}, "/help": {"title": "", "description": "", "hide": False}},
+           "texts": {"home.faqTitle": "Ask us"}}
+    assert put(client, riya, "landing", was=was, **new).status_code == 403
+    r = put(client, admin, "landing", was=was, **new); assert r.status_code == 200, r.text
+    got = client.get("/admin/site-look", headers=admin).json()["landing"]
+    assert got["homeHide"] == ["travel"] and got["homeOrder"] == ["faq", "inside"] and got["hideFaq"] == ["ride"] and got["faqWords"] == {"what": {"q": "", "a": "Two sides, one app."}} and got["questions"] == new["questions"]
+    assert set(got["pages"]) == {"/features/hush", "/press"} and got["pages"]["/press"]["hide"] is True and got["texts"] == {"home.faqTitle": "Ask us"}
+    for bad in ({"homeHide": ["hero"]}, {"homeOrder": ["faq", "faq"]}, {"faqWords": {"What is": {"q": "x"}}}, {"questions": [{"q": "Hi?", "a": "<b>x</b>"}]}, {"questions": [{"q": "Hi?", "a": ""}]}, {"questions": [{"q": "Hi there", "a": "Yes.", "link": "javascript:alert(1)"}]},
+                {"questions": [{"q": "Free?", "a": "Yes."}, {"q": "FREE?", "a": "No."}]}, {"pages": {"features": {"title": "x"}}}, {"pages": {"/": {"title": "x"}}}, {"pages": {"/../admin": {"title": "x"}}}, {"pages": {"/press": {"title": "y" * 71}}}):
+        assert put(client, admin, "landing", was=got, **bad).status_code == 422, bad
+    for only in ({"homeHide": ["travel"]}, {"hideFaq": ["ride"]}, {"questions": new["questions"]}, {"pages": {"/press": {"hide": True}}}): assert put(client, admin, "pages", **only).status_code == 422, only      # not for the other websites
+    assert "homeHide: [] → ['travel']" in client.get("/admin/audit", headers=admin).text
+    assert put(client, admin, "landing", was=got).status_code == 200 and client.get("/admin/site-look", headers=admin).json()["landing"] == EMPTY

@@ -36,7 +36,8 @@ class Banner(BaseModel):
 # B30 (hardcoded audit, 7 Dec): the landing website's own words. Empty = the text as built (landing/src). Plain text only.
 COPY_KEYS = ("home.heroTitle", "home.heroLead", "home.ecoTitle", "home.tourTitle", "home.glowTitle", "home.glowLead", "home.hushTitle", "home.hushLead",
              "home.loopsTitle", "home.loopsLead", "home.hoodsTitle", "home.hoodsLead", "home.rajiTitle", "home.rajiLead", "home.myDayTitle", "home.myDayLead", "home.whoTitle", "home.safetyTitle", "home.howTitle", "home.valuesTitle",
-             "home.langTitle", "home.langLead", "features.title", "features.lead", "company.privacyTitle", "company.aboutTitle", "company.helpTitle")
+             "home.langTitle", "home.langLead", "features.title", "features.lead", "company.privacyTitle", "company.aboutTitle", "company.helpTitle",
+             "home.partsTitle", "home.travelTitle", "home.travelLead", "home.adsTitle", "home.adsLead", "home.faqTitle", "home.getTitle", "home.getLead", "home.joinTitle", "home.joinLead")
 BRAND_KEYS = ("brand.maker", "brand.tagline")      # owner 17 Dec: the line beside the logo and the tagline; also on the Ads Manager website. "-" = not shown
 # landingLanguages / webLanguages (OFF): languages a native speaker checked ("languages.reviewed" = "ta,hi") and their words "<code>:<key>". No machine translation.
 LANGS = ("hi", "ta", "te", "kn", "ml", "bn", "mr", "gu", "pa", "or")
@@ -72,6 +73,23 @@ class Stores(BaseModel):
     _p = field_validator("play")(classmethod(lambda cls, v: _store(v, "play.google.com")))
     _a = field_validator("appStore")(classmethod(lambda cls, v: _store(v, "apps.apple.com")))
 
+# 26 Dec (S9.41, S9.43, S9.46): the parts of the landing home page (landing/src/lib/siteLook.ts HOME_PARTS, the same list), its questions, and what search results say about one page.
+HOME_PARTS = ("inside", "main", "who", "safety", "travel", "ads", "learn", "offers", "how", "values", "lang", "faq", "get", "join")
+HomePart = Literal["inside", "main", "who", "safety", "travel", "ads", "learn", "offers", "how", "values", "lang", "faq", "get", "join"]
+PAGE_PATH = re.compile(r"/[a-z0-9][a-z0-9-]{0,40}(?:/[a-z0-9][a-z0-9-]{0,40}){0,2}")
+class FaqWords(BaseModel):
+    """Staff's words for a question the website was built with. Empty = as built."""
+    q: str = Field(default="", max_length=160); a: str = Field(default="", max_length=900)
+    _q = field_validator("q")(classmethod(lambda cls, v: _plain(v, 160))); _a = field_validator("a")(classmethod(lambda cls, v: _plain(v, 900)))
+class Question(FaqWords):
+    """A question staff wrote themselves."""
+    q: str = Field(min_length=3, max_length=160); a: str = Field(min_length=3, max_length=900)
+    link: str = Field(default="", max_length=300); linkText: str = Field(default="", max_length=40); page: Literal["home", "help"] = "home"
+    _l = field_validator("link")(classmethod(lambda cls, v: _link(v) if v.strip() else "")); _t = field_validator("linkText")(classmethod(lambda cls, v: _plain(v, 40)))
+class PageWords(BaseModel):
+    title: str = Field(default="", max_length=70); description: str = Field(default="", max_length=300); hide: bool = False      # hide: asks search engines to leave this page out
+    _t = field_validator("title")(classmethod(lambda cls, v: _plain(v, 70))); _d = field_validator("description")(classmethod(lambda cls, v: _plain(v, 300)))
+
 class Look(BaseModel):
     banner: Banner = Banner(); header: list[Link] = Field(default_factory=list, max_length=4); footer: list[Link] = Field(default_factory=list, max_length=8)
     note: str = Field(default="", max_length=200); title: str = Field(default="", max_length=70); description: str = Field(default="", max_length=300)
@@ -82,6 +100,12 @@ class Look(BaseModel):
     features: dict[str, FeatureText] = Field(default_factory=dict, max_length=80)      # B30: landing only; feature slug → tagline/summary
     hideFeatures: list[str] = Field(default_factory=list, max_length=80)      # B30: landing only; slugs left out of the features lists
     stepFeatures: list[str] = Field(default_factory=list, max_length=80)      # landing only: said as "being switched on step by step" also while its switch is on
+    homeHide: list[HomePart] = Field(default_factory=list, max_length=len(HOME_PARTS))      # landing only: parts of the home page that are not shown; its first screen always stays
+    homeOrder: list[HomePart] = Field(default_factory=list, max_length=len(HOME_PARTS))      # landing only: empty = the order it was built in
+    faqWords: dict[str, FaqWords] = Field(default_factory=dict, max_length=60)      # landing only: a built-in question's id → staff's words
+    hideFaq: list[str] = Field(default_factory=list, max_length=60)      # landing only: ids of built-in questions that are not shown
+    questions: list[Question] = Field(default_factory=list, max_length=30)      # landing only: staff's own questions, in this order after the built-in ones
+    pages: dict[str, PageWords] = Field(default_factory=dict, max_length=120)      # landing only: the page's address → its words in search results; the home page has title and description above
     @field_validator("texts")
     @classmethod
     def check_texts(cls, v):
@@ -94,10 +118,30 @@ class Look(BaseModel):
     def check_features(cls, v):
         if any(not SLUG.match(k) for k in v): raise ValueError("A feature is named by its slug (a-z, 0-9, -)")
         return {k: t for k, t in v.items() if t.tagline or t.summary}
-    @field_validator("hideFeatures", "stepFeatures")
+    @field_validator("homeHide", "homeOrder")
+    @classmethod
+    def check_parts(cls, v):
+        if len(set(v)) != len(v): raise ValueError("A part of the home page is named once")
+        return v
+    @field_validator("faqWords")
+    @classmethod
+    def check_faq_words(cls, v):
+        if any(not SLUG.match(k) for k in v): raise ValueError("A question is named by its short name (a-z, 0-9, -)")
+        return {k: t for k, t in v.items() if t.q or t.a}
+    @field_validator("questions")
+    @classmethod
+    def check_questions(cls, v):
+        if len({(x.page, x.q.lower()) for x in v}) != len(v): raise ValueError("The same question is there twice")
+        return v
+    @field_validator("pages")
+    @classmethod
+    def check_pages(cls, v):
+        if any(not PAGE_PATH.fullmatch(k) for k in v): raise ValueError("A page is named by its address, for example /features/hush")
+        return {k: t for k, t in v.items() if t.title or t.description or t.hide}
+    @field_validator("hideFeatures", "stepFeatures", "hideFaq")
     @classmethod
     def check_hide_features(cls, v):
-        if any(not SLUG.match(k) for k in v): raise ValueError("A feature is named by its slug (a-z, 0-9, -)")
+        if any(not SLUG.match(k) for k in v): raise ValueError("A feature or a question is named by its short name (a-z, 0-9, -)")
         return sorted(set(v))
 EMPTY = Look().model_dump()
 
@@ -124,6 +168,7 @@ def put_look(site: str, b: LookIn, a: M.User = Depends(perm("config.write")), db
     if b.hidePages and site != "landing": raise HTTPException(422, "Only the landing website has pages that can be hidden")
     if (b.stores.play or b.stores.appStore) and site != "landing": raise HTTPException(422, "Only the landing website shows the store links")
     if ((b.texts and not (site == "adsPortal" and all(k == LANG_LIST or _base(k) in BRAND_KEYS + WEB_KEYS for k in b.texts))) or b.features or b.hideFeatures or b.stepFeatures) and site != "landing": raise HTTPException(422, "Only the landing website's text can be changed here")
+    if site != "landing" and (b.homeHide or b.homeOrder or b.faqWords or b.hideFaq or b.questions or b.pages): raise HTTPException(422, "Only the landing website has these parts, questions and pages")
     if site == "landing" and any(_base(k) in WEB_KEYS for k in b.texts): raise HTTPException(422, "Those words belong to the Ads Manager website")
     r = kv_lock(db, NS, site, {}); new = b.model_dump(exclude={"was", "reason"})
     if {**EMPTY, **(r.value or {})} != b.was.model_dump(): db.rollback(); raise HTTPException(409, "Somebody changed this website since. Load it again")

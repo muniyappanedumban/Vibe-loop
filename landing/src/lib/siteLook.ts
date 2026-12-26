@@ -44,9 +44,28 @@ const SECTION_PAGES = ['contact', 'login', 'signup'];
 let answered = typeof window === 'undefined' || !config.apiBaseUrl || !!document.getElementById('root')?.firstElementChild;
 export const _setAnswered = (v: boolean) => { answered = v; };
 export const sectionOff = (look: SiteLook | null, part: string) => !!look?.off.includes(part);
+/** The parts of the home page in the order they were built; its first screen always stays on top. Same list in backend/app/site_look.py and server/index.mjs. */
+export const HOME_PARTS = ['inside', 'main', 'who', 'safety', 'travel', 'ads', 'learn', 'offers', 'how', 'values', 'lang', 'faq', 'get', 'join'];
+/** The home page's parts as staff ordered them, without the hidden ones. A part that is newer than staff's order stands after the part it was built behind. */
+export function homeParts(look: SiteLook | null): string[] {
+  const out = (look?.homeOrder ?? []).filter(x => HOME_PARTS.includes(x));
+  HOME_PARTS.forEach((p, i) => { if (!out.includes(p)) { const before = HOME_PARTS.slice(0, i).reverse().find(x => out.includes(x)); out.splice(before ? out.indexOf(before) + 1 : 0, 0, p); } });
+  return out.filter(x => !look?.homeHide?.includes(x) && !(x === 'faq' && sectionOff(look, 'faq')));      // the switch "questions" of the Switch Desk covers this page too
+}
+export type OwnQuestion = { q: string; a: string; link: string; linkText: string; page: string };
+export type PageWords = { title: string; description: string; hide: boolean };
+type Asked = { id?: string; q: string; a: string; link?: { to: string; label: string } };
+/** The questions of one page: the built-in ones in staff's words and without the hidden ones, then staff's own. */
+export function questionsFor(look: SiteLook | null, page: string, built: readonly Asked[]): Asked[] {
+  const own = (look?.questions ?? []).filter(x => x.page === page).map(x => ({ q: x.q, a: x.a, ...(x.link ? { link: { to: x.link, label: x.linkText || 'Read more' } } : {}) }));
+  const mine = built.filter(i => !i.id || !look?.hideFaq?.includes(i.id)).map(i => { const w = i.id ? look?.faqWords?.[i.id] : undefined; return w ? { ...i, q: w.q || i.q, a: w.a || i.a } : i; });
+  return [...mine.filter(i => !own.some(o => o.q.toLowerCase() === i.q.toLowerCase())), ...own];
+}
+/** What search results say about one page, where staff wrote something. */
+export const pageWords = (look: SiteLook | null, path: string): PageWords | null => (!look ? null : path === '/' ? { title: look.title, description: look.description, hide: false } : look.pages?.[path] ?? null);
 export type LookLink = { text: string; link: string };
 export type FeatureText = { tagline: string; summary: string };
-export type SiteLook = { pay?: string[]; texts?: Record<string, string>; features?: Record<string, FeatureText>; hideFeatures?: string[]; /** staff: always "step by step", also while its switch is on */ stepFeatures?: string[]; /** the app's switches that are on now (GET /app-config); no answer = none */ live?: Record<string, boolean>; banner: LookLink | null; header: LookLink[]; footer: LookLink[]; note: string; title: string; description: string; hideFromSearch: boolean; hidePages: string[]; off: string[]; enterprise?: true; stores?: { play: string; appStore: string }; /** R190: the admin switched the Skyline design on for this website */ skyline?: boolean };
+export type SiteLook = { homeHide?: string[]; homeOrder?: string[]; faqWords?: Record<string, { q: string; a: string }>; hideFaq?: string[]; questions?: OwnQuestion[]; pages?: Record<string, PageWords>; pay?: string[]; texts?: Record<string, string>; features?: Record<string, FeatureText>; hideFeatures?: string[]; /** staff: always "step by step", also while its switch is on */ stepFeatures?: string[]; /** the app's switches that are on now (GET /app-config); no answer = none */ live?: Record<string, boolean>; banner: LookLink | null; header: LookLink[]; footer: LookLink[]; note: string; title: string; description: string; hideFromSearch: boolean; hidePages: string[]; off: string[]; enterprise?: true; stores?: { play: string; appStore: string }; /** R190: the admin switched the Skyline design on for this website */ skyline?: boolean };
 
 const words = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 /** A page of this website or an https address; anything else is no link at all. The server checks this too. */
@@ -60,6 +79,19 @@ export const storeLink = (v: unknown, host: string): string => {
   } catch { return ''; }
 };
 const links = (v: unknown, max: number): LookLink[] => (Array.isArray(v) ? v : []).map(x => ({ text: words(x?.text, 30), link: safeLink(x?.link) })).filter(x => x.text && x.link).slice(0, max);
+
+const names = (v: unknown, ok: (x: string) => boolean) => (Array.isArray(v) ? v : []).filter((x: unknown): x is string => typeof x === 'string' && ok(x));
+const each = (v: unknown): [string, Record<string, unknown>][] => (v && typeof v === 'object' && !Array.isArray(v) ? Object.entries(v as Record<string, unknown>).filter((e): e is [string, Record<string, unknown>] => !!e[1] && typeof e[1] === 'object') : []);
+/** The home page's parts, the questions and each page's search words: only what staff set, only the names we know. */
+function own(l: Record<string, unknown>): Partial<SiteLook> {
+  const home = (x: string) => HOME_PARTS.includes(x); const short = (x: string) => /^[a-z0-9-]{2,41}$/.test(x);
+  const homeHide = names(l.homeHide, home), homeOrder = names(l.homeOrder, home), hideFaq = names(l.hideFaq, short);
+  const faqWords = each(l.faqWords).map(([k, v]) => [k, { q: words(v.q, 160), a: words(v.a, 900) }] as const).filter(([k, v]) => short(k) && (v.q || v.a));
+  const questions = (Array.isArray(l.questions) ? l.questions : []).map(x => ({ q: words(x?.q, 160), a: words(x?.a, 900), link: safeLink(x?.link), linkText: words(x?.linkText, 40), page: x?.page === 'help' ? 'help' : 'home' })).filter(x => x.q && x.a).slice(0, 30);
+  const pages = each(l.pages).map(([k, v]) => [k, { title: words(v.title, 70), description: words(v.description, 300), hide: v.hide === true }] as const).filter(([k, v]) => k.startsWith('/') && (v.title || v.description || v.hide));
+  return { ...(homeHide.length ? { homeHide } : {}), ...(homeOrder.length ? { homeOrder } : {}), ...(hideFaq.length ? { hideFaq } : {}), ...(faqWords.length ? { faqWords: Object.fromEntries(faqWords) } : {}),
+    ...(questions.length ? { questions } : {}), ...(pages.length ? { pages: Object.fromEntries(pages) } : {}) };
+}
 
 /** The look of one website in the server's answer, or null. `now`: a banner whose time is over is gone, also on a page that was left open. */
 export function readLook(answer: unknown, site: string, now: number, switches?: Record<string, unknown> | null): SiteLook | null {
@@ -78,6 +110,7 @@ export function readLook(answer: unknown, site: string, now: number, switches?: 
     ...(l.texts && typeof l.texts === 'object' ? { texts: Object.fromEntries(Object.entries(l.texts).map(([k, v]) => [k, words(v, 600)]).filter(([, v]) => v)) } : {}),      // B30: only when staff set some
     ...(l.features && typeof l.features === 'object' ? { features: Object.fromEntries(Object.entries(l.features).map(([k, v]) => [k, { tagline: words((v as FeatureText)?.tagline, 140), summary: words((v as FeatureText)?.summary, 600) }])) } : {}),
     ...(Array.isArray(l.hideFeatures) || slugs.length ? { hideFeatures: [...(Array.isArray(l.hideFeatures) ? l.hideFeatures : []).filter((x: unknown): x is string => typeof x === 'string'), ...slugs] } : {}), off: [...off, ...gone], ...(pay.length ? { pay } : {}), ...(Array.isArray(l.stepFeatures) && l.stepFeatures.length ? { stepFeatures: l.stepFeatures.filter((x: unknown): x is string => typeof x === 'string') } : {}), ...(switches ? { live: Object.fromEntries(Object.entries(switches).filter(([, v]) => v === true)) as Record<string, boolean> } : {}), ...(sky ? { skyline: true } : {}), ...(ent ? { enterprise: true } : {}),
+    ...own(l),
     ...(storeLink(l.stores?.play, 'play.google.com') || storeLink(l.stores?.appStore, 'apps.apple.com') ? { stores: { play: storeLink(l.stores?.play, 'play.google.com'), appStore: storeLink(l.stores?.appStore, 'apps.apple.com') } } : {}) };
 }
 
