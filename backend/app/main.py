@@ -2000,6 +2000,7 @@ from . import shop_many_pictures as _shop_many_pictures; app.include_router(_sho
 from . import shop_creators as _shop_creators; app.include_router(_shop_creators.router)  # owner 16 Dec: buying from a post, creators' picks (shopPosts, shopCreators, OFF)
 from . import home_services as _home; app.include_router(_home.router)  # owner 17 Dec: home helpers, cooks and guides (shop + shopHome, OFF)
 from . import shop_days as _shop_days; app.include_router(_shop_days.router)  # special days of stores and staff (shopDays, OFF)
+from . import shop_checks as _shop_checks, shop_trial as _shop_trial; app.include_router(_shop_checks.router); app.include_router(_shop_trial.router)  # who we may call, no new stores, price jumps, test stores (shopContact, storeJoinStop, priceJump, storeTrial, OFF)
 from . import shop_pickup as _shop_pickup; app.include_router(_shop_pickup.router)  # collecting at the store, planned (shopPickupPlan, OFF)
 from . import shop_finding as _shop_finding; app.include_router(_shop_finding.router)  # finding food: cuisines, veg, open now, collect near me (shopFoodFind, OFF)
 from . import shop_book as _shop_book; app.include_router(_shop_book.router)  # owner 16 Dec: bookings with a QR (shop + shopBookings, OFF)

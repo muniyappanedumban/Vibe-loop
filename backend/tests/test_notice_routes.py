@@ -23,6 +23,7 @@ APP_ROUTES = {
     "ShopHome", "ShopCase", "ShopOrder", "ShopProduct", "ShopStorePage", "ShopRepeats", "ShopStoreHome", "ShopStoreOrders", "ShopStoreProducts", "ShopStoreStock", "ShopStoreMoney", "ShopStoreOffers", "ShopReviews", "MyDayJars",      # version 23
     "DriverJoin", "DriverWork", "ShopDriverMoney", "ShopTrack", "ShopParcel", "HelpNow", "LiftWork", "LiftVehicles",      # shop_drivers.py: a driver's papers and work, the buyer's map (extras/index.ts)
     "PostAlerts",      # who I hear about (more_glow.py, mobile/src/screens/extras/index.ts)
+    "ShopTrial",      # shop_trial.py: a store may be tested, a test order moved (StoreTrial.tsx, extras/index.ts)
     "ShopBrands", "ShopMyBanners", "MyDayJars",      # the shop's brand check and store banners, savings jars (extras/index.ts)
     "LearnRouteHome", "LearnRouteList", "LearnRouteDetail",      # R186 Learn Route (App.tsx STACK)
     "FamilyAlert", "ShopVisit", "ShopVisits", "WinBack", "WinBackOffers", "MessagePlans", "BusinessMessages", "BusinessWeek", "PetPlan",      # familyShield, bizQrVisits, bizWinBack, petRoutine (extras/index.ts)

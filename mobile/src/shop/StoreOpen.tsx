@@ -11,8 +11,9 @@ import { t as $t, useSwitch } from '../lib/config';
 import { C, S, T } from '../theme/tokens';
 import { keep } from './storeApi';
 import { HoursEdit } from './HoursEdit';
+import { ContactFields, NO_CONTACT, TrialRows } from './StoreTrial';
 import { Off, Pic, failed, guidesFirst, photosUp, useLoad, wrap } from './storeKit';
-import { ALL_DAY, STEPS, bodyOf, hourLines, missing } from './storeRules';
+import { ALL_DAY, STEPS, bodyOf, contactLacks, hourLines, missing } from './storeRules';
 import type { MyStore, OrderWay, Service, StoreKind, StoreState } from './storeTypes';
 
 const K = 'app.shop.store.';
@@ -30,6 +31,7 @@ export function ShopStores({ navigation }: any) {
   const on = useSwitch('shop'), l = useLoad(() => keep.mine(), []); const title = $t(K + 'mine', 'My stores');
   if (!on && !l.v?.items.length) return <Off title={title} />;
   return <Screen><Header title={title} sub={$t(K + 'mine_sub', 'Your LoopVib ID opens them. No second account.')} />
+    <TrialRows navigation={navigation} />
     <LoadState loading={!l.v && !l.err} err={l.err} onRetry={l.load} offline={!online()} empty={l.v && !l.v.items.length ? $t(K + 'none', 'You have no store yet. It takes a few questions.') : null} />
     {l.v?.items.length ? <Card>{l.v.items.map(s => <Pressable key={s.id} accessibilityRole="button" accessibilityLabel={`${s.name}, ${STATE(s.state, s.open)}`} onPress={() => navigation.navigate(s.state === 'draft' || s.state === 'refused' ? 'ShopStoreOpen' : 'ShopStoreHome', { id: s.id })} style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, minHeight: 68, paddingVertical: S.sm }}>
       <Pic uri={s.logo} size={46} /><View style={{ flex: 1 }}><Text style={[T.body, { fontWeight: '700' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{s.name}</Text><Text style={T.small} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{[s.town, s.role !== 'owner' ? ROLE(s.role) : ''].filter(Boolean).join(', ') || s.address}</Text></View><Tag label={STATE(s.state, s.open)} /></Pressable>)}</Card> : null}
@@ -50,6 +52,8 @@ const NEED = (x: string): string => ({ kind: $t(K + 'n_kind', 'Choose what you o
 export function ShopStoreOpen({ navigation, route }: any) {
   const on = useSwitch('shop'), id = route?.params?.id as string | undefined, parent = route?.params?.parent as string | undefined; const { toast, show } = useToast(); const me = useSession(s => s.accounts?.find((a: any) => a.id === s.activeId)) as any;
   const kinds = useLoad(on ? () => keep.kinds() : null, [on]), [s, setS] = useState<Partial<MyStore>>({ orderWays: ['loopvib'], ...(parent ? { parentId: parent } : {}) }), [at, setAt] = useState(0), [busy, setBusy] = useState(false), [tried, setTried] = useState(false), [map, setMap] = useState(false), [sent, setSent] = useState<MyStore | null>(null);
+  const asksWho = useSwitch('shopContact'), [who, setWho] = useState(NO_CONTACT);      // shopContact (OFF): who we may call
+  useEffect(() => { if (id && asksWho) keep.contact(id).then(r => { if (r.contact) setWho(r.contact); }).catch(() => {}); }, [id, asksWho]);
   const review = useSwitch('shopSetupReview'), [back, setBack] = useState(false);
   const part: Record<Service, boolean> = { quick: useSwitch(SWITCH.quick), standard: useSwitch(SWITCH.standard), courier: useSwitch(SWITCH.courier), collect: useSwitch(SWITCH.collect) }, links = useSwitch('shopLinks');
   useEffect(() => { if (id) keep.mine().then(r => { const x = r.items.find(y => y.id === id); if (x) setS(x); }).catch(e => show(failed(e), 'err')); }, [id]);
@@ -64,7 +68,7 @@ export function ShopStoreOpen({ navigation, route }: any) {
   const toLook = () => { if (no.length) return setTried(true); setTried(false); setBack(false); setAt(steps.length - 1); };
   const save = async () => { const b = bodyOf(s); const x = s.id ? await keep.change(s.id, b) : await keep.make(b); setS(v => ({ ...v, id: x.id })); return x; };
   const run = async (f: () => Promise<void>) => { if (busy) return; setBusy(true); try { await f(); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
-  const send = () => run(async () => { const x = await save(); void kept.clear(); try { setSent(await keep.send(x.id)); } catch (e) { if (!guidesFirst(e, navigation, 'store', x.id)) throw e; } });      // saved on the server: the phone's copy goes
+  const send = () => run(async () => { if (asksWho && contactLacks(who).length) { setTried(true); show($t(K + 'ct_need', 'Say who we may call about the store'), 'err'); return; } const x = await save(); void kept.clear(); if (asksWho) await keep.setContact(x.id, who); try { setSent(await keep.send(x.id)); } catch (e) { if (!guidesFirst(e, navigation, 'store', x.id)) throw e; } });      // saved on the server: the phone's copy goes
   const later = () => run(async () => { await save(); void kept.clear(); show($t(K + 'kept', 'Kept. You find it in My stores.')); setTimeout(() => navigation.goBack(), 700); });
   if (sent) return <View style={{ flex: 1 }}><Screen><Header title={sent.state === 'open' ? $t(K + 'is_open', 'Your store is open') : $t(K + 'checking', 'We are checking your store')} />
     <Card><Row icon="check" title={$t(K + 'c_sent', 'Details sent')} /><Row icon="clock" title={sent.state === 'open' ? $t(K + 'c_done', 'Checked') : $t(K + 'c_people', 'LoopVib looks at them')} sub={sent.state === 'open' ? undefined : $t(K + 'c_tell', 'You get a message with the answer')} /><Row icon="shop" title={$t(K + 'c_add', 'You can add products now')} sub={$t(K + 'c_see', 'People see them when your store is open')} /></Card>
@@ -93,6 +97,7 @@ export function ShopStoreOpen({ navigation, route }: any) {
       {links && s.siteUrl ? <View style={{ marginTop: S.sm }}><ToggleRow value={!!s.orderWays?.includes('outside')} onChange={v => put({ orderWays: v ? [...new Set([...(s.orderWays ?? []), 'outside' as const])] : (s.orderWays ?? []).filter(x => x !== 'outside') })} label={$t(K + 'site_order', 'People may also order there')} /></View> : null}</Card> : null}
     {step === 'look' ? <><Card>{review ? <Text style={[T.h3, { marginBottom: S.xs }]}>{$t(K + 'rv_title', 'Check your answers')}</Text> : null}<Row icon="shop" title={s.name ?? ''} sub={kind?.name} right={edit('who', $t(K + 'f_name', 'Name of the store'))} />{s.address ? <Row icon="pin" title={s.address} sub={s.pin} right={edit('place', $t(K + 'f_address', 'Address'))} /> : null}<Row icon="clock" title={hourLines(s.hours ?? {}).map(h => `${DAYWORD(h.days)} ${h.times}`).join(', ') || $t(K + 'always', 'Always')} right={edit('hours', $t(K + 'rv_hours', 'Hours'))} /><Row icon="send" title={(s.services ?? []).map(x => SERVICE(x)[0]).join(', ')} right={edit('ways', $t(K + 'q_bring', 'How do people get it?'))} />{s.siteUrl ? <Row icon="globe" title={s.siteUrl} right={edit('site', $t(K + 'f_site', 'Your website'))} /> : null}</Card>
       <Card style={{ marginTop: S.md, flexDirection: 'row', alignItems: 'center', gap: S.md }}><Pic uri={s.logo} size={56} /><View style={{ flex: 1 }}><Text style={T.body}>{$t(K + 'logo_if', 'A picture or logo, if you have one')}</Text><Btn small kind="ghost" style={{ alignSelf: 'flex-start', marginTop: S.sm }} title={s.logo ? $t(K + 'change', 'Change') : $t(K + 'choose', 'Choose')} onPress={() => run(async () => { const [logo] = await photosUp('gallery', 1); if (logo) put({ logo }); })} /></View></Card>
+      {asksWho ? <Card style={{ marginTop: S.md }}><ContactFields v={who} put={setWho} tried={tried} /></Card> : null}
       {kind?.papers.length || kind?.ifHave.length ? <Card style={{ marginTop: S.md }}>{kind.papers.map(p => <Row key={p} icon="shield" title={p} sub={$t(K + 'paper_need', 'Needed by law for this kind of store')} />)}{kind.ifHave.length ? <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'paper_if', 'If you have them: {list}. You can add them later.').replace('{list}', kind.ifHave.join(', '))}</Text> : null}</Card> : null}
       <Text style={[T.small, { marginTop: S.md }]}>{$t(K + 'free_note', 'You see every fee before you agree to it.')}</Text></> : null}
     <View style={{ marginTop: S.lg, gap: S.sm }}>{step === 'look' ? <><Btn title={$t(K + 'send', 'Send to be checked')} disabled={busy} onPress={send} /><Btn kind="ghost" title={$t(K + 'keep', 'Keep for later')} disabled={busy} onPress={later} /></> : <>{review && back ? <Btn title={$t(K + 'rv_back', 'Back to the summary')} onPress={toLook} /> : null}<Btn kind={review && back ? 'ghost' : undefined} title={$t(K + 'next', 'Next')} onPress={next} /></>}</View>

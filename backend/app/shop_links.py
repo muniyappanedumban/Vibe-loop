@@ -21,7 +21,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
-from . import link_preview as LP, models as M, models_shop as S, shop_admin as SA
+from . import link_preview as LP, models as M, models_shop as S, shop_admin as SA, shop_checks as CK
 from .db import get_db
 from .kvutil import kv_lock, kv_ms, kv_put
 from .ratelimit import write_limit
@@ -220,7 +220,7 @@ def check(db: Session, pid: str, pool=None) -> dict:
         if i.state == "hidden" and i.reason == GONE: i.state, i.reason = "live", ""; out["state"] = "back"
         if price and price != p.price and not i.combo:
             out.update(state="price", was=p.price or None, price=price); p.price = price; i.updated_at = now
-            db.add(S.ShopPrice(product_id=pid, variant_id="", price=price))
+            CK.jumped(db, db.get(S.ShopStore, i.store_id), pid, p.title, out["was"], price, True); db.add(S.ShopPrice(product_id=pid, variant_id="", price=price))
     elif state == "gone" and i.state == "live" and rules(db)["hideGone"]: i.state, i.reason = "hidden", GONE
     kv_put(db, CHECKS, pid, out); db.commit(); return out
 
