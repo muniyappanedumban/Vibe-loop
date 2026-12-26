@@ -1,6 +1,6 @@
 """Server-driven app config: layered deep-merge (base → country → zone → slab → lang) + validation.
 Layers live in kv ns "config" (key = layerKey); version in kv ("config_meta","version"); zones/slabs/languages in kv ns "appcfg"."""
-import copy, marshal, re, json, hashlib
+import copy, marshal, re, json, hashlib, threading
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from . import models as M
@@ -937,7 +937,8 @@ def _resolve(db: Session, user: M.User | None = None, country: str | None = None
 # Only time-driven inputs (schedules, campaigns) may lag, by <= PERSON_TTL. Never shared across people (the id is in the key).
 # Off when CONFIG_CACHE_TTL_SEC is 0. Without Redis, another API process sees a write within PERSON_TTL (as the config cache already does).
 _ROW_KEYS = ("id", "role", "state", "city", "country", "profile", "settings", "verified", "suspended", "created_at", "phone_verified", "email_verified", "mfa_required")
-PERSON_TTL, _PERSON, _PERSON_MAX, WRITE_GEN = 5, {}, 20000, "cfg:wgen"
+PERSON_TTL, _PERSON, _PERSON_MAX, WRITE_GEN = 5, {}, 2000, "cfg:wgen"
+_PERSON_LOCK = threading.Lock()
 
 def _person_cached(db: Session, user, k: tuple, compute):
     from .config import CONFIG_CACHE_TTL_SEC
@@ -953,8 +954,10 @@ def _person_cached(db: Session, user, k: tuple, compute):
     now = time.monotonic(); hit = _PERSON.get(full)
     if hit and hit[0] > now: return hit[1]
     out = compute()
-    if len(_PERSON) >= _PERSON_MAX: _PERSON.clear()
-    _PERSON[full] = (now + ttl, out); return out
+    with _PERSON_LOCK:      # the oldest first: what is past its seconds goes. It used to stay until 20,000 were kept, 60 KB each: over 1 GB in every server process (26 Dec)
+        while _PERSON and (len(_PERSON) >= _PERSON_MAX or next(iter(_PERSON.values()))[0] <= now): _PERSON.pop(next(iter(_PERSON)))
+        _PERSON.pop(full, None); _PERSON[full] = (now + ttl, out)
+    return out
 
 # "Was here a moment ago" is written once a minute for everybody who has the app open, and no rule reads it: it must not make the kept answers of all the
 # others be worked out again (load run, 26 Dec: with a few people in the app nothing was ever found kept). Everything else counts, as said above.
