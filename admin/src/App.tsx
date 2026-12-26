@@ -1134,8 +1134,8 @@ function Abuse() {
     <div className="grid g2">
       <Card title="Spam flags" extra={<div className="row"><Fresh r={r} /><select value={status} onChange={e => setStatus(e.target.value)}>{['open', 'actioned', 'cleared', 'all'].map(x => <option key={x} value={x}>{codeWord(x)}</option>)}</select></div>}>
         {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> : <div className="mlist">
-          {first(r.data.flags, f => f.status === 'open' && f.id).map(f => <div key={f.id} className="mitem"><Score v={f.user.score} />
-            <div className="grow"><b><Who id={f.user.id}>{f.user.handle}</Who></b> <small className="muted">{f.kind.replace(/_/g, ' ')} · {ago(f.at)}</small><small>{f.detail}</small><small className="muted">{f.user.why.join(' · ')}</small>{f.status === 'open' ? <WorkLine q="spam" id={f.id} at={f.at} label={`the flag of ${f.user.handle}`} /> : null}
+          {first(r.data.flags, f => f.status === 'open' && String(f.id)).map(f => <div key={f.id} className="mitem"><Score v={f.user.score} />
+            <div className="grow"><b><Who id={f.user.id}>{f.user.handle}</Who></b> <small className="muted">{f.kind.replace(/_/g, ' ')} · {ago(f.at)}</small><small>{f.detail}</small><small className="muted">{f.user.why.join(' · ')}</small>{f.status === 'open' ? <WorkLine q="spam" id={String(f.id)} at={f.at} label={`the flag of ${f.user.handle}`} /> : null}
               <div className="row mt">{f.user.suspended ? <Pill tone="red">suspended</Pill> : f.user.restrictedUntil ? <Pill tone="amber">restricted</Pill> : null}<St v={f.status} /></div></div>
             {f.status === 'open' && <div className="row"><button className="btn sm ghost" disabled={busy} onClick={() => act(f, 'clear')}>Clear</button><button className="btn sm ghost" disabled={busy} onClick={() => act(f, 'restrict')}>Restrict 7d</button><button className="btn sm danger" disabled={busy} onClick={() => act(f, 'suspend')}>Suspend</button></div>}
           </div>)}
