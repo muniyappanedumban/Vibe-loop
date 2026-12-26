@@ -12,7 +12,7 @@ India Post's All-India Pincode Directory on data.gov.in has them; the point only
 import csv, io, re
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import String, Boolean, BigInteger, Float, Index, select, func, delete, text
+from sqlalchemy import String, Boolean, BigInteger, Float, Index, or_, select, func, delete, text
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base, get_db
 from . import models as M
@@ -129,24 +129,29 @@ def summary(a: M.User = Depends(CFG), db: Session = Depends(get_db)):
             "totals": {"districts": sum(dc.values()), "pincodes": sum(pc.values()), "demoRows": demo,
                        "pincodesWithLocation": db.scalar(select(func.count()).select_from(GeoPin).where(GeoPin.lat.isnot(None))) or 0}}
 
-def nearest_office(db: Session, lat: float, lng: float, max_km: float = 15.0) -> str | None:
-    """L665: the nearest imported post office within max_km, as "Office, District" (a NAME, never numbers). Bounding-box prefilter on
-    the lat/lng index, then the great-circle distance; None when nothing was imported near there."""
+def nearest_offices(db: Session, points: list[tuple[float, float]], max_km: float = 15.0) -> dict[tuple[float, float], str]:
+    """For each point the nearest imported post office within max_km, as "Office, District" (a NAME, never numbers), in one question. Bounding-box prefilter on
+    the lat/lng index, then the great-circle distance; a point is missing when nothing was imported near it."""
     import math
-    dlat = max_km / 111.0; dlng = max_km / (111.0 * max(0.2, math.cos(math.radians(lat))))
-    rows = db.execute(select(GeoPin, GeoDistrict.name).join(GeoDistrict, GeoDistrict.id == GeoPin.district_id, isouter=True)
-                      .where(GeoPin.lat.isnot(None), GeoPin.lat.between(lat - dlat, lat + dlat), GeoPin.lng.between(lng - dlng, lng + dlng)).limit(400)).all()
-    best = None
-    for p, dname in rows:
-        a = math.radians(p.lat - lat); b = math.radians(p.lng - lng)
-        h = math.sin(a / 2) ** 2 + math.cos(math.radians(lat)) * math.cos(math.radians(p.lat)) * math.sin(b / 2) ** 2
-        km = 2 * 6371 * math.asin(math.sqrt(min(1.0, h)))
-        if km <= max_km and (best is None or km < best[0]): best = (km, p, dname)
-    if not best: return None
-    _, p, dname = best
-    office = re.sub(r"\s+[BSH]\.?O\.?$", "", (p.office or "").strip())      # "Jayanagar S.O" → "Jayanagar"
-    parts = [x for x in (office, (dname or "").strip()) if x]
-    return ", ".join(dict.fromkeys(parts)) or None
+    points = list(dict.fromkeys(points)); out = {}; dlat = max_km / 111.0; wide = lambda lat: max_km / (111.0 * max(0.2, math.cos(math.radians(lat))))  # noqa: E731
+    if not points: return out
+    rows = db.execute(select(GeoPin.lat, GeoPin.lng, GeoPin.office, GeoDistrict.name).join(GeoDistrict, GeoDistrict.id == GeoPin.district_id, isouter=True)
+                      .where(GeoPin.lat.isnot(None), or_(*(GeoPin.lat.between(a - dlat, a + dlat) & GeoPin.lng.between(b - wide(a), b + wide(a)) for a, b in points))).limit(400 * len(points))).all()
+    for lat, lng in points:
+        best = None
+        for la, ln, office, dname in rows:
+            if abs(la - lat) > dlat: continue
+            a = math.radians(la - lat); b = math.radians(ln - lng)
+            h = math.sin(a / 2) ** 2 + math.cos(math.radians(lat)) * math.cos(math.radians(la)) * math.sin(b / 2) ** 2
+            km = 2 * 6371 * math.asin(math.sqrt(min(1.0, h)))
+            if km <= max_km and (best is None or km < best[0]): best = (km, office, dname)
+        if not best: continue
+        office = re.sub(r"\s+[BSH]\.?O\.?$", "", (best[1] or "").strip())      # "Jayanagar S.O" → "Jayanagar"
+        if name := ", ".join(dict.fromkeys(x for x in (office, (best[2] or "").strip()) if x)): out[(lat, lng)] = name
+    return out
+def nearest_office(db: Session, lat: float, lng: float, max_km: float = 15.0) -> str | None:
+    """L665: the same for one point."""
+    return nearest_offices(db, [(lat, lng)], max_km).get((lat, lng))
 
 class ImportIn(BaseModel):
     kind: str = Field(pattern="^(districts|pincodes)$"); csv: str = Field(min_length=3, max_length=3_000_000)

@@ -147,7 +147,7 @@ GIVEN = {
     "matchside": (["=by"], some("side", "at")), "matchmsg": (["=by"], some("text", "side", "at")),   # L998: their Match Vibes sides and messages
     "inst_member": (["=by"], some("role", "department", "state", "at")),      # which institution lists them
     "campus_proof": (["=by"], some("college", "domain", "at")),   # L997: which college e-mail domain they proved
-    "driverday": (["{u}:*"], some("ms", "costs", "income", "paise")), "driverhelp": (["{u}:*"], some("kind", "note", "at")), "shoplivetell": (["{u}"], some("at")), "helpset": (["{u}"], some("nearOk", "who")), "helpcall": (["{u}:*"], some("kind", "from", "until", "end")), "shopparcel": (["{u}:*"], some("state", "at", "name", "size", "grams", "fragile", "price", "steps")),     # a driver's hours, costs and calls for help
+    "driverday": (["{u}:*"], some("ms", "costs", "income", "paise", "gave")), "driverhelp": (["{u}:*"], some("kind", "note", "at")), "shoplivetell": (["{u}"], some("at")), "helpset": (["{u}"], some("nearOk", "who")), "helpcall": (["{u}:*"], some("kind", "from", "until", "end")), "shopparcel": (["{u}:*"], some("state", "at", "name", "size", "grams", "fragile", "price", "steps")),     # a driver's hours, costs and calls for help
     "identity": (["{u}"], some("creator", "active")),     # their creator profile (multi_identity)
     "towncover": (["=by"], some("url", "at")), "townmedia": (["=by"], some("town", "url", "kind", "caption", "at")),   # L120: a Hood cover they set, what they shared into Hood media tabs
     "townfile": (["=by"], some("town", "url", "name", "size", "mime", "at")),   # L1246: files they shared into Hood libraries

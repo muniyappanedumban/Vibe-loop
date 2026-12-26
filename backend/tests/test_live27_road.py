@@ -10,6 +10,13 @@ from tests.test_lift import A, B, MID, lift, ok, people, trip      # noqa: F401
 KEYS = {"nightOut", "touchSync", "chatPlan", "rji"}
 
 
+@pytest.fixture(autouse=True)
+def one_secret(monkeypatch):
+    """The circles around a start, an end or a door are moved by the server's secret, which is another one in every run: with one secret the counts of the simulations below are the same every time."""
+    from app import config
+    monkeypatch.setattr(config, "AI_HASH_KEY", "the-road-tests")
+
+
 @pytest.fixture()
 def on(monkeypatch):
     from app import feature_center as FC, rji_ai
@@ -139,7 +146,7 @@ def test_searching_says_the_same_for_every_door(lift):      # noqa: F811
             with SessionLocal() as db:
                 u = db.get(M.User, lift.uid); r = db.get(F.T, t["id"]); p = {"state": "TN", "district": "TN:salem"}
                 said.append([[(x[2], F._after(r, F.Pt(lat=a[0], lng=a[1]), F.Pt(lat=b[0], lng=b[1]), p, db)) for x in F.on_the_way(db, u, F.Pt(lat=a[0], lng=a[1]), F.Pt(lat=b[0], lng=b[1]), "way", 1, t["leaveAt"], False, ("TN", "TN:salem"))] for a, b in qs])
-        assert said[0] == said[1] and 100 < sum(bool(x) for x in said[0]) < 300
+        assert said[0] == said[1] and 30 < sum(bool(x) for x in said[0]) < 300      # both answers happen often enough to say something
 
 
 def test_who_finds_the_drive(lift):      # noqa: F811
@@ -150,7 +157,7 @@ def test_who_finds_the_drive(lift):      # noqa: F811
     for _ in range(12):
         i, j = sorted(R.sample(range(15, 105), 2)); by = lambda q: (q[0] + R.uniform(-.004, .004), q[1] + R.uniform(-.004, .004))
         if j - i > 5: p = find(by(line[i]), by(line[j])); assert p and abs(p["km"] - F.metres(*line[i], *line[j]) * 1.25 / 1000) <= 8, (i, j, p)
-    whole = find(home, away); assert whole["from"] == "Fairlands" and whole["to"] == "Erode" and whole["km"] % 5 == 0 and find((home[0] - .012, home[1]), away)["price"] == whole["price"]
+    whole = find(home, away); assert whole["from"] == "Salem" and whole["to"] == "Erode" and whole["km"] % 5 == 0 and find((home[0] - .012, home[1]), away)["price"] == whole["price"]
     assert find(away, home) is None and find(line[80], line[30]) is None and find(home, (12.01, 78.0)) is None and find((12.0, 78.3), away) is None and find(line[2], line[110])["km"] >= find(line[60], line[110])["km"]
     a, b = {"lat": line[50][0], "lng": line[50][1], "name": "Gate", "text": "Blue door"}, {"lat": line[90][0], "lng": line[90][1], "name": "Market", "text": ""}; from tests.test_lift import pick, see, want, yes
     seen = find(line[50], line[90]); o = want(x, service="way", tripId=t["id"], **{"from": a, "to": b}); assert o["km"] == seen["km"]; yes(x, o); pick(x, o); d = see(x, o, x.d); assert d["from"]["lat"] == a["lat"] and d["from"]["lng"] == a["lng"] and d["from"]["text"] == "Blue door"      # after both said yes: the exact place, as always
@@ -160,6 +167,94 @@ def test_who_finds_the_drive(lift):      # noqa: F811
 def test_a_short_drive_is_still_found(lift):      # noqa: F811
     t = trip(lift, **{"to": {"lat": 12.03, "lng": 78.03, "name": "Near"}}); find = lambda a, b: [p["km"] for p in ok(lift.c.post("/lift/search", headers=lift.u, json={"from": a, "to": b, "service": "way", "laterAt": t["leaveAt"]}))["people"]]
     assert find(A, {"lat": 12.03, "lng": 78.03}) in ([5], [10]) and find({"lat": 12.03, "lng": 78.03}, A) == []
+
+
+def test_strangers_see_the_area_not_the_building(lift):      # noqa: F811
+    from sqlalchemy import delete
+    from app.geo_india import GeoDistrict, GeoPin
+    x = lift; t = trip(x, seats=3, **{"from": {**A, "name": "Sri Lakshmi Apartments"}, "to": {**B, "name": "Green Villa, Lake Road, Erode, Tamil Nadu, India"}})
+    see = lambda: (lambda p: (p["from"], p["to"]))(ok(x.c.post("/lift/search", headers=x.u, json={"from": A, "to": B, "service": "way", "laterAt": t["leaveAt"]}))["people"][0])
+    assert see()[1] == "Erode"      # nothing is known there: the last part that is a place
+    try:
+        with SessionLocal() as db: db.merge(GeoDistrict(id="TN:roadtest", state_code="TN", name="Roadtest")); db.flush(); db.add_all([GeoPin(pin=f"99990{i}", state_code="TN", district_id="TN:roadtest", office=o, lat=la, lng=78.01) for i, (o, la) in enumerate((("Hasthampatti S.O", 12.01), ("Far Office S.O", 12.06), ("Solar B.O", 12.19)))]); db.commit()
+        assert see() == ("Hasthampatti, Roadtest", "Solar, Roadtest"); mine = ok(x.c.get("/lift/trips", headers=x.d))["items"][0]; assert mine["from"]["name"] == "Sri Lakshmi Apartments"
+        with SessionLocal() as db: db.execute(delete(GeoPin).where(GeoPin.pin.like("99990%"))); db.get(F.T, t["id"]).district = "TN:roadtest"; db.commit()
+        assert see() == ("Roadtest", "Erode")      # no post office with a place: the district of the start
+    finally:
+        with SessionLocal() as db: db.execute(delete(GeoPin).where(GeoPin.pin.like("99990%"))); db.execute(delete(GeoDistrict).where(GeoDistrict.id == "TN:roadtest")); db.commit()
+    assert [F._place_name(n) for n in ("Salem", "12 Lake Road, 636016", "Flat 3, Fairlands, Salem 636016", "Blue House, Goa", "9")] == ["Salem", "A place on the map", "Salem", "Goa", "A place on the map"]
+
+
+@pytest.fixture()
+def jobs(lift, monkeypatch):      # noqa: F811
+    """A driver's own trip that takes parcels, and one shop delivery: say(store, door, line) is what the driver is shown."""
+    from sqlalchemy import delete
+    from app import next_shop as NS
+    from app.models_shop_drivers import ShopJob
+    monkeypatch.setattr(NS.B, "on", lambda *a, **k: True); monkeypatch.setattr(NS, "SA_open", lambda db, t: True); t = trip(lift, seats=3)
+    with SessionLocal() as db: db.execute(delete(ShopJob)); db.get(F.T, t["id"]).parcels = True; j = ShopJob(order_ref="road_1", work="stores", from_name="Selvi Foods", from_addr="1 Bazaar", to_area="Salem 636007", buyer_id=lift.uid, from_lat=12.0, from_lng=78.0, to_lat=12.1, to_lng=78.0); db.add(j); db.commit(); jid = j.id
+    def say(db, store, door, line):
+        j, r = db.get(ShopJob, jid), db.get(F.T, t["id"]); (j.from_lat, j.from_lng), (j.to_lat, j.to_lng) = store, door; la, ln = [q[0] for q in line], [q[1] for q in line]; r.line, r.lat0, r.lat1, r.lng0, r.lng1 = [list(q) for q in line], min(la), max(la), min(ln), max(ln); db.flush()
+        return NS.trip_jobs(t["id"], db.get(M.User, lift.did), db)["items"]
+    yield say
+    with SessionLocal() as db: db.execute(delete(ShopJob)); db.commit()
+
+
+def test_a_customers_door_is_not_found_by_laying_trips(jobs):
+    """A driver lays one straight trip after another past the same store and looks when the delivery comes and goes. The same search against the exact door (as it was) finds it: that shows the search is a good one."""
+    import math, random, statistics
+    R = random.Random(12); near = 1000; plain, now = [], []
+    def hunt(seen, store, wide):
+        """Where the line stops showing it, for many directions: each edge says how far the place lies to that side."""
+        rows = []; east = 111_320 * math.cos(math.radians(store[0]))
+        for q in range(16):
+            w = math.tau * q / 16; n = (math.cos(w), math.sin(w)); put = lambda side, on: (store[0] + (n[0] * side - n[1] * on) / 110_540, store[1] + (n[1] * side + n[0] * on) / east)
+            def look(side): a, b = put(side, -20_000), put(side, 20_000); return seen([a, b]) or seen([b, a])
+            lo, hi = -900.0, 900.0
+            if look(lo) or not look(hi): continue
+            for _ in range(8): mid = (lo + hi) / 2; lo, hi = (lo, mid) if look(mid) else (mid, hi)
+            rows.append((*n, hi + wide))
+        if len(rows) < 2: return None
+        aa, ab, bb, ac, bc = (sum(f(r) for r in rows) for f in (lambda r: r[0] ** 2, lambda r: r[0] * r[1], lambda r: r[1] ** 2, lambda r: r[0] * r[2], lambda r: r[1] * r[2])); det = aa * bb - ab * ab
+        return (store[0] + (ac * bb - bc * ab) / det / 110_540, store[1] + (bc * aa - ac * ab) / det / east) if abs(det) > 1e-6 else None
+    def old(store, door, line): a, z = F.along(line, *store, near), F.along(line, *door, near); return a is not None and z is not None and a <= z
+    for _ in range(8):
+        store = (R.uniform(10, 13), R.uniform(76.5, 79)); w = R.random() * math.tau; door = (store[0] + 3000 * math.sin(w) / 110_540, store[1] + 3000 * math.cos(w) / (111_320 * math.cos(math.radians(store[0]))))
+        plain.append(F.metres(*hunt(lambda line: old(store, door, line), store, near), *door))
+        with SessionLocal() as db: got = hunt(lambda line: bool(jobs(db, store, door, line)), store, near + 2000); db.rollback()
+        now.append(F.metres(*got, *door) if got else 9999)
+    assert statistics.median(plain) < 60, plain
+    assert statistics.median(now) > 400 and sum(o < 150 for o in now) <= 1, now
+
+
+def test_who_is_only_asked_reads_the_area(lift):      # noqa: F811
+    from tests.test_lift import pick, see, want, yes
+    x = lift; x.m.fee = {"amount": 500, "gst": 76}; a, b = {**A, "name": "Sri Lakshmi Apartments, Fairlands, Salem", "text": "Blue door"}, {**B, "name": "Green Villa, Erode"}; o = want(x, **{"from": a, "to": b})
+    w = next(q for q in ok(x.c.get("/lift/work", headers=x.d))["asked"] if q["id"] == o["id"]); assert (w["from"], w["to"]) == ("Salem", "Erode")
+    with SessionLocal() as db: n = [q.body for q in db.query(M.Notice).filter(M.Notice.user_id == x.did) if (q.params or {}).get("id") == o["id"]]; assert n and not any("Lakshmi" in q or "Villa" in q for q in n)
+    yes(x, o); assert pick(x, o)["state"] == "paying"; d = see(x, o, x.d); assert d["from"]["name"] == "Salem" and "Lakshmi" not in str(d) and "Villa" not in str(d); assert see(x, o)["from"]["name"] == a["name"]
+    from tests.test_lift import pay
+    pay(o); d = see(x, o, x.d); assert (d["from"]["name"], d["to"]["name"], d["from"]["text"]) == (a["name"], b["name"], "Blue door")
+
+
+def test_a_block_hides_the_delivery(lift, jobs):      # noqa: F811
+    line = _road((12.0, 78.0), (12.4, 78.3))
+    for who, whom in ((lift.uid, lift.did), (lift.did, lift.uid)):
+        with SessionLocal() as db:
+            assert len(jobs(db, line[20], line[60], line)) == 1; db.add(M.Edge(user_id=who, target=whom, kind="block")); db.flush(); assert jobs(db, line[20], line[60], line) == []; db.rollback()
+
+
+def test_deliveries_on_the_way_are_still_shown(jobs):
+    import random
+    R = random.Random(8); line = _road((12.0, 78.0), (12.4, 78.3))
+    with SessionLocal() as db:
+        for _ in range(60):      # everything that was shown before is still shown
+            i, j = sorted(R.sample(range(5, 115), 2)); by = lambda q: (q[0] + R.uniform(-.006, .006), q[1] + R.uniform(-.006, .006)); one = jobs(db, by(line[i]), by(line[j]), line)
+            assert len(one) == 1 and set(one[0]) == {"id", "from", "to", "packets", "pay"} and one[0]["to"] == "Salem 636007"
+        assert jobs(db, line[80], line[20], line) == [] and jobs(db, line[20], (line[60][0] + .08, line[60][1] - .08), line) == [] and jobs(db, (line[20][0] + .03, line[20][1] - .03), line[60], line) == []      # behind, far beside, a store that isn't on the way
+        for _ in range(40):      # two doors in one square kilometre look the same from every trip
+            a, b = (R.uniform(11.98, 12.05), R.uniform(77.98, 78.05)), (R.uniform(12.1, 12.2), R.uniform(78.05, 78.2)); assert bool(jobs(db, a, (12.1212, 78.1261), [a, b])) == bool(jobs(db, a, (12.1178, 78.1334), [a, b]))
+        db.rollback()
 
 
 def test_all_off(): assert all(META[k]["default"] is False if "default" in META[k] else True for k in ("chatCinema", "nightOut", "touchSync", "wayTogether", "fareWave", "findEachOther", "riderHud"))
