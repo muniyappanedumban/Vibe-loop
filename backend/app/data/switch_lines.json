@@ -6453,5 +6453,8 @@
   "mapGoogleAddress": {"name": "Google: name of an area", "line": "Asked only when our own post office list doesn't know the area."},
   "mapGooglePicture": {"name": "Google: small map picture", "line": "The small map on a post with a place."},
   "bookingDesk": {"name": "All bookings in one list", "line": "Staff see orders, tables, visits, rides and parcels in one list with common words, a search, filters and the day's numbers."},
-  "supportKinds": {"name": "Help by kind of request", "line": "Tickets for orders, tables, rides and stores, each with its own times. People pick what it is about."}
+  "supportKinds": {"name": "Help by kind of request", "line": "Tickets for orders, tables, rides and stores, each with its own times. People pick what it is about."},
+  "shopDays": {"name": "Special days of stores", "line": "Holidays, short days, fewer places and notices for one store or an area. Free times follow them."},
+  "shopPickupPlan": {"name": "Collecting at the store", "line": "Stores set the hours for collecting, see what waits, and people are reminded when an order is ready."},
+  "shopSlotPlan": {"name": "Delivery times to choose", "line": "People choose a free delivery time. A time that is full or past its cut-off is not offered."}
 }

@@ -80,6 +80,8 @@ def red_routes(root=None, routes=None) -> dict:
     return red
 
 KEPT = {
+    "Special days and times of a store (shop_days.py, vl15, 27 Dec, shopDays and shopSlotPlan OFF): the name in _row is the name of the day (\"Diwali\"), typed by the store or by staff; a store's own people come in through shop_base.store_of, customers through store_for; the answers hold days and times, never a person": [
+        "GET /shop/stores/{sid}/days", "PUT /shop/stores/{sid}/days", "GET /shop/stores/{sid}/slots"],
     "Walk me home (walk_home.py, vl15, 26 Dec, walkHome OFF; tests/test_live27_city.py). Every name passes walk_home._with, which asks gone_for and the block. One exception, as in Help in danger: while a walk runs, the walker is still shown to the friends they chose for it, also when they are leaving LoopVib (never erased or stopped): an alarm must not open an empty page. After its end gone_for holds again": [
         "GET /me/walk-home", "POST /me/walk-home", "PUT /me/walk-home", "POST /me/walk-home/fine", "POST /me/walk-home/more", "POST /me/walk-home/take", "POST /me/walk-home/off", "POST /me/walk-home/stop", "GET /walk-home/{wid}", "POST /walk-home/{wid}/answer"],
     "festival words (festival_looks.words, festival_more.make, vl15, festivalLooks / festivalMaker OFF): approved greetings from the festival book; {name} is filled only with the caller's own name; no other person is read or shown, nothing is sent": ["GET /me/festivals/words", "GET /business/festivals", "POST /me/festivals/make"],

@@ -8,7 +8,7 @@ import { C, S, T } from '../../theme/tokens';
 import { Btn, Card, Chip, Field, LoadState, Row, ToggleRow, useToast } from '../../components/UI';
 import { FieldRow } from '../../components/FieldRow';
 import { Icon } from '../../components/Icon';
-import { inDigits, inr, validINPhone, clockTime } from '../../lib/locale';
+import { inDigits, inr, validINPhone, clockTime, date, dateTime } from '../../lib/locale';
 import { t as $t, useSwitch } from '../../lib/config';
 import { PhoneField } from '../../components/PhoneField';
 import { PaySheet } from '../../components/PaySheet';
@@ -133,7 +133,7 @@ export function ShopCheckout({ navigation }: any) {
       <View style={gap}><Costs costs={d.costs} total={d.total} gst={d.gstIncluded} split={d.gst} /></View>
       {noReturn.length ? <Card style={gap}><Text style={bold()}>{$t("app.screens.shop.Buy.can_t_be_sent_back", "Can’t be sent back")}</Text><Text style={[T.small, { marginVertical: 4 }]}>{noReturn.join(', ')}</Text><Text style={T.small}>{$t("app.screens.shop.Buy.damaged_wrong_missing_or_not_fresh_you_s", "Damaged, wrong, missing or not fresh: you still get your money back or a new one.")}</Text><ToggleRow label={$t("app.screens.shop.Buy.i_understand", "I understand")} value={ok} onChange={setOk} /></Card> : null}
       <Text style={[T.small, gap]}>{cancelWords(d.parts.map(p => ({ name: p.store.name, after: !!p.cancelAfterYes })), $t)} {$t('app.shop.card_note', 'LoopVib never keeps your card number.')}</Text>
-      {next ? <Card style={gap}><Text accessibilityLiveRegion="polite" style={T.body}>{$t('app.shop.next_free', 'Next free time: {t}').replace('{t}', new Date(next).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }))}</Text>{canLater ? <Btn small style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t('app.shop.take_next', 'Take this time')} disabled={busy} onPress={() => setLater(next)} /> : null}</Card> : null}
+      {next ? <Card style={gap}><Text accessibilityLiveRegion="polite" style={T.body}>{$t('app.shop.next_free', 'Next free time: {t}').replace('{t}', dateTime(next, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }))}</Text>{canLater ? <Btn small style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t('app.shop.take_next', 'Take this time')} disabled={busy} onPress={() => setLater(next)} /> : null}</Card> : null}
       <Btn style={gap} title={busy ? $t('app.shop.placing', 'Placing the order…') : !chosen && open.length ? $t('app.shop.choose_pay', 'Choose how to pay') : chosen && chosen.id !== 'cash' ? $t('app.shop.pay_amount', 'Pay {p}').replace('{p}', inr(d.total)) : $t('app.shop.place', 'Place the order')} disabled={busy || !chosen || !!stop || !!bad || !marked || (noReturn.length > 0 && !ok)} onPress={place} /></> : null}
   </ShopPage>;
 }
@@ -156,7 +156,7 @@ function SlotPick({ slots, collect, at, onPick }: { collect: boolean; slots: { f
   const days = [...new Set((slots ?? []).map(x => dayOf(x.from)))]; const [day, setDay] = useState<number | null>(null); const d = day ?? (at ? dayOf(at) : days[0]);
   if (slots === null) return null;
   if (!slots.length) return <Text style={T.small}>{collect ? $t('app.shop.no_times', 'No times are free now.') : $t('app.shop.no_slots', 'No delivery slots are open now.')}</Text>;
-  const today = dayOf(Date.now()), name = (t: number) => t === today ? $t('app.shop.today', 'Today') : t === today + 86_400_000 ? $t('app.shop.tomorrow', 'Tomorrow') : new Date(t).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric' });
+  const today = dayOf(Date.now()), name = (t: number) => t === today ? $t('app.shop.today', 'Today') : t === today + 86_400_000 ? $t('app.shop.tomorrow', 'Tomorrow') : date(t, { weekday: 'short', day: 'numeric' });
   return <View style={{ gap: S.sm }}>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs }}>{days.map(t => <Chip key={t} label={name(t)} active={t === d} onPress={() => setDay(t)} />)}</View>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs }}>{slots.filter(x => dayOf(x.from) === d).map(x => <Pressable hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }} key={x.from} accessibilityRole="button" accessibilityState={{ selected: at === x.from }} onPress={() => onPick(x.from)} style={{ width: '31.5%', paddingVertical: vsp(8), borderRadius: 12, alignItems: 'center', backgroundColor: at === x.from ? C.violet : C.violetSoft }}><Text style={{ fontSize: vfs(12), fontWeight: '700', color: at === x.from ? '#fff' : C.ink }}>{hm(x.from)}</Text>{x.left != null ? <Text style={{ fontSize: vfs(11), color: at === x.from ? '#fff' : C.inkSoft }}>{$t('app.shop.places_left', '{n} left').replace('{n}', String(x.left))}</Text> : null}</Pressable>)}</View>
