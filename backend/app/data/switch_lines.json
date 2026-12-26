@@ -6339,5 +6339,12 @@
   "searchFilters": {"line": "On the search page: only checked accounts, people I follow, this week, or my state.", "name": "Search: Filters"},
   "myAvatar": {"name": "My own avatar", "line": "A person's own drawn and 3D avatar from their own photo, worked out on their phone. The photo is not sent and not kept."},
   "festivalLooks": {"name": "Festival days and looks", "line": "Festivals of every Indian state change the colours, greeting and small art by themselves. Moving days wait for a named staff member."},
-  "festivalScene": {"name": "Festival scene", "line": "The festival of the day drawn stroke by stroke, with its greeting, your name and your photo if you like."}
+  "festivalScene": {"name": "Festival scene", "line": "The festival of the day drawn stroke by stroke, with its greeting, your name and your photo if you like."},
+  "callWindow": {"name": "One window in a call", "line": "Both people of a call wipe and write on the same cold glass. The lines live only inside the call and are not stored."},
+  "callStage": {"name": "Call as a film", "line": "A running call looks like a film on your own phone: a tap is the next camera. Nothing is sent or recorded."},
+  "streetStage": {"name": "Street stage", "line": "A live show whose host said it is for their Hood stands on a stage. A tap sends a real reaction. No place is shown."},
+  "walkHome": {"name": "Walk me home", "line": "Chosen friends stay with a person on the way. Whoever lets go of the button is asked first, then the friends are told."},
+  "fanRiver": {"name": "Fan river", "line": "A person's real followers as lights in a river. A name is shown only for a follower who said yes to it."},
+  "skillReel": {"name": "Skill film", "line": "Photos of your own work become a short opening like in a film, with your name and your craft. Nothing leaves the phone."},
+  "roomKey": {"name": "Room key", "line": "A stay the owner said yes to, shown as a key of glass over the real photo. It opens no real door, and says so."}
 }

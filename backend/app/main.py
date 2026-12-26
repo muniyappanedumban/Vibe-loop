@@ -1697,6 +1697,7 @@ from . import hush_touch; app.include_router(hush_touch.router)  # a Mood made b
 from . import chat_markup; app.include_router(chat_markup.router)  # L1706 draw on a photo before sending it in a chat (features.chatMarkup, OFF)
 from . import routes_em12; app.include_router(routes_em12.router)  # EM-12 Hush gaps: live @ID check, Vibe reactions
 from . import routes_creator_tools; app.include_router(routes_creator_tools.router)  # Creator PRD tools without AI (features.creatorTools)
+from . import city_live; app.include_router(city_live.router)  # street stage, fan river, one window (all OFF)
 from . import routes_live; app.include_router(routes_live.router)  # #97 Glow Live on the self-hosted SFU (screens.Live)
 from . import group_call_rooms; app.include_router(group_call_rooms.router)  # #298 group-call lobby, host controls, screen share, SFU above 6
 from . import all_business as _all_business; app.include_router(_all_business.router)  # all kinds of business in one list (businessList OFF)
@@ -1819,6 +1820,7 @@ from . import business_notices; app.include_router(business_notices.router)  # R
 from . import more_chat, more_glow; app.include_router(more_chat.router); app.include_router(more_glow.router)  # ten more parts people know from other apps (vibeloop5, OFF)
 from . import trial_videos; app.include_router(trial_videos.router)  # a video shown to people who don't follow its author first (features.trialVideo OFF)
 from . import shared_board; app.include_router(shared_board.router)  # people of a chat, call or class draw together, sealed (features.sharedBoard OFF)
+from . import walk_home; app.include_router(walk_home.router)  # Walk me home (features.walkHome OFF; stands on live location)
 from . import live_location; app.include_router(live_location.router)  # live location in a chat (features.liveLocation OFF; the place gate too)
 from . import chat_upi; app.include_router(chat_upi.router)  # owner decision 4: UPI in chat (features.chatUpi OFF)
 from . import biz_tools; app.include_router(biz_tools.router)  # R163 business chat tools (features.bizAway/bizGreeting/bizLabels/bizReplies/bizStats OFF; vibeloop3)

@@ -119,6 +119,8 @@ GIVEN = {
     "trialvid": (["=owner"], some("at", "until", "end", "how")),      # their trial videos
     "board": (["=by"], some("at")), "boardmark": (["=by"], some("at")),      # boards they opened and drew on: when only, the drawing is sealed and never readable here
     "modrules_read": (["{u}:*"], some("v", "at")), "modrules_me": (["{u}"], some("off")),      # which rules they read, sections they switched off
+    "fanname": (["{u}:*"], some("at")),      # to whom they may be named as a follower
+    "walkhome": (["{u}:*"], some("start", "until", "end", "how", "lat", "lng", "at", "goal")),      # walks home of the last day
     "liveloc": (["{u}:*"], some("until", "end", "lat", "lng", "at")),      # live location shares of the last day
     "notes": (["{u}"], _notes), "planner": (["{u}"], some("events", "tasks", "timers", "templates", "goal")),
     "flashcards": (["{u}"], each("cards", "front", "back", "subject", "box", "due", "at")), "study_reminder": (["{u}"], some("hour")), "hood_saved": (["{u}"], some("ids")),
