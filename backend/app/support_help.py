@@ -81,7 +81,8 @@ def resolve(db: Session, c: Ctx, drafts: bool = False) -> list[dict]:
     if off:
         cat = {r.key[5:]: (r.value or {}).get("category") for r in db.scalars(select(M.KV).where(M.KV.ns == "help", M.KV.key.like("meta:%")))}
         pages = [p for p in pages if cat.get(p.slug) not in off]
-    shown, replaced = [], set()
+    from .kv_once import ahead
+    shown, replaced = [], set(); ahead(db, "help", [f"rules:{p.slug}" for p in pages])      # one question for all their rules
     for p in pages:
         r = rules_of(db, p.slug)
         if not r: shown.append((p, r)); continue

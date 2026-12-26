@@ -196,12 +196,12 @@ def sweep(db: Session, force: bool = False) -> int:
             if m.value.get("told") or m.value.get("at"): db.commit(); continue
             m.value = {**m.value, "told": now}; db.commit(); n += 1
             for i in _friends(db, o, r.value["watchers"]): N.tell(i, f"{o.name} has not ticked {x['time']}", "A medicine is not ticked yet. Maybe call them.", "ElderCare", {"family": True})
-    total = len(questions(db))
+    qs = questions(db); total = len(qs)
     for r in db.scalars(select(M.KV).where(M.KV.ns == B, M.KV.value["on"].as_boolean() == True).limit(5000).with_for_update(skip_locked=True)):  # noqa: E712
         due = _due(r.value)
         if due <= r.value.get("asked", 0) or due > total or not 9 <= t.hour < 20: continue
         r.value = {**r.value, "asked": due}; o = db.get(M.User, r.key)
-        if o and may(db, o, STORY): N.tell(o.id, "This week's question", questions(db)[due - 1], "StoryBook", {"n": due}); n += 1
+        if o and may(db, o, STORY): N.tell(o.id, "This week's question", qs[due - 1], "StoryBook", {"n": due}); n += 1
     old = (t - timedelta(days=60)).date().isoformat()
     for r in db.scalars(select(M.KV).where(M.KV.ns == T, M.KV.key.contains(f":{old}:")).limit(500)): db.delete(r)
     db.commit(); return n

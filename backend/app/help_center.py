@@ -160,6 +160,10 @@ def _card(db: Session, a: dict) -> dict:
     return {"slug": a["slug"], "title": a["title"], "summary": a.get("summary", ""), "kind": a["kind"], "category": m.get("category"),
             "views": c.get("views", 0), "helpful": c.get("helpful", 0), "unhelpful": c.get("unhelpful", 0)}
 
+def _cards(db: Session, arts: list[dict]) -> list[dict]:
+    from .kv_once import ahead
+    ahead(db, "helpStats", [a["slug"] for a in arts]); ahead(db, "help", [f"meta:{a['slug']}" for a in arts]); return [_card(db, a) for a in arts]      # two questions, not two for each article
+
 C = dict(module=Query(None, pattern="^(glow|hush)$"), platform=Query(None, max_length=10), mode=Query(None, max_length=14), lang=Query(None, max_length=8),
          state=Query(None, max_length=4), district=Query(None, max_length=60), appVersion=Query(None, max_length=20))
 
@@ -175,18 +179,18 @@ def search(q: str = Query(..., min_length=2, max_length=80), module: str | None 
     hits.sort(key=lambda x: (-x[0], x[1]["title"]))
     if not hits: record_miss(db, q)
     db.commit()
-    return {"q": q, "items": [_card(db, a) for _, a in hits[:20]], "contactSupport": not hits}
+    return {"q": q, "items": _cards(db, [a for _, a in hits[:20]]), "contactSupport": not hits}
 
 @router.get("/support/help/popular")
 def popular(module: str | None = C["module"], platform: str | None = C["platform"], mode: str | None = C["mode"], lang: str | None = C["lang"],
             state: str | None = C["state"], district: str | None = C["district"], appVersion: str | None = C["appVersion"], db: Session = Depends(get_db)):
-    cards = [_card(db, a) for a in _articles(db, _ctx(module, platform, mode, lang, state, district, appVersion))]
+    cards = _cards(db, _articles(db, _ctx(module, platform, mode, lang, state, district, appVersion)))
     return sorted([x for x in cards if x["views"]], key=lambda x: -x["views"])[:10]
 
 @router.get("/support/help/home")
 def home(module: str | None = C["module"], platform: str | None = C["platform"], mode: str | None = C["mode"], lang: str | None = C["lang"],
          state: str | None = C["state"], district: str | None = C["district"], appVersion: str | None = C["appVersion"], db: Session = Depends(get_db)):
-    cards = [_card(db, a) for a in _articles(db, _ctx(module, platform, mode, lang, state, district, appVersion))]
+    cards = _cards(db, _articles(db, _ctx(module, platform, mode, lang, state, district, appVersion)))
     cats = _kv(db, "help", "categories", {"items": []})["items"]
     w = _kv(db, "help", "welcome", {})
     by = {c["id"]: [x for x in cards if x["category"] == c["id"]] for c in cats}
