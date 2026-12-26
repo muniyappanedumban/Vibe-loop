@@ -1,4 +1,5 @@
 import { vfs, vsp } from '../theme/tokens';
+import { linkInk } from '../lib/linkInk';
 import { joinWaits } from '../lib/joinMine';
 import { refusedByServer } from '../lib/retryId';
 import { SignInPromo } from '../components/SignInPromo';
@@ -201,7 +202,7 @@ export function SignInLegacy({ navigation, route }: any) {
           <Text style={[T.body, { marginTop: S.lg }]}>{$t("app.screens.SignIn.two_factor_is_on_for", "Two-factor is on for")} <Text style={{ fontWeight: '700', color: C.ink }}>{identifier}</Text>. {mfaPin ? $t("app.screens.SignIn.enter_two_step_pin", "Enter your six-digit two-step PIN.") : 'Enter the 6-digit code from your authenticator app, or one of your recovery codes.'}</Text>
           <Field label={$t("app.screens.SignIn.authenticator_or_recovery_code", "Authenticator or recovery code")} value={mfaCode} onChangeText={t => setMfaCode(t.replace(/[^0-9a-fA-F-]/g, '').slice(0, 19))} autoCapitalize="none" autoCorrect={false} autoComplete="one-time-code" returnKeyType="go" onSubmitEditing={() => { if (!busy) verify2(); }} keyboardType="default" placeholder="123456 or abcd-ef12-…" />
           <Btn title={busy ? $t('app.screens.NewSignIn.checking', 'Checking…') : $t('app.screens.SignIn.verify_in', 'Verify & sign in')} icon="lock" disabled={busy} onPress={verify2} style={{ marginTop: S.md }} />
-          <Pressable onPress={() => setStep('id')} style={{ marginTop: 14, minHeight: 44, justifyContent: 'center' }} hitSlop={8} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.SignIn.start_over", "Start over")}</Text></Pressable>
+          <Pressable onPress={() => setStep('id')} style={{ marginTop: 14, minHeight: 44, justifyContent: 'center' }} hitSlop={8} accessibilityRole="button"><Text style={{ color: linkInk(), fontWeight: '700' }}>{$t("app.screens.SignIn.start_over", "Start over")}</Text></Pressable>
           <Text style={[T.small, { marginTop: 10 }]}>{$t("app.screens.SignIn.lost_your_phone_and_your_recovery_codes_", "Lost your phone and your recovery codes? Contact support from the help page — staff can reset two-factor after checking it's you.")}</Text>
         </>) : step === 'id' ? (<>
           {cinema ? <View style={{ height: S.lg }} /> : <Ev motionKey="both.signin_tabs_slide" kind="slide" trigger={tab}><View style={{ flexDirection: 'row', gap: 8, marginVertical: S.lg }}>
@@ -221,16 +222,16 @@ export function SignInLegacy({ navigation, route }: any) {
           {whyLine}
           <Btn title={busy ? $t('app.screens.NewSignIn.sending', 'Sending…') : wait ? `${$t('app.screens.SignIn.again_in', 'Try again in')} ${wait}s` : tab === 'up' ? $t('app.screens.SignIn.send_codes', 'Send codes') : $t('app.screens.SignIn.send_login', 'Send login code')} icon="send" disabled={busy || wait > 0} onPress={send} />
           {tab === 'in' && passkeyOn ? <Btn kind="ghost" icon="lock" title={$t("app.screens.SignIn.use_a_passkey", "Use a passkey")} disabled={busy} onPress={withPasskey} style={{ marginTop: 10 }} /> : null}
-          {tab === 'in' ? <Pressable onPress={() => { setDHandle(ident.trim().startsWith('@') ? ident.trim() : ''); setStep('device'); }} accessibilityRole="button" style={{ marginTop: 12, alignItems: 'center', minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.SignIn.no_sms_or_email_use_my_other_device", "No SMS or email? Use my other device")}</Text></Pressable> : null}
+          {tab === 'in' ? <Pressable onPress={() => { setDHandle(ident.trim().startsWith('@') ? ident.trim() : ''); setStep('device'); }} accessibilityRole="button" style={{ marginTop: 12, alignItems: 'center', minHeight: 44, justifyContent: 'center' }}><Text style={{ color: linkInk(), fontWeight: '700' }}>{$t("app.screens.SignIn.no_sms_or_email_use_my_other_device", "No SMS or email? Use my other device")}</Text></Pressable> : null}
           <Text style={[T.small, { textAlign: 'center', marginTop: 10 }]}>{tab === 'up' ? 'We verify both your email and your phone. Neither is shown on your profile.' : 'We text or email you a 6-digit code — no password.'} {$t("app.screens.SignIn.up_to", "Up to")} {maxAcc} {$t("app.screens.SignIn.accounts_per_email", "accounts per email.")}</Text>
-          {tab === 'in' ? <Pressable onPress={() => { setPw(''); setStep('password'); }} accessibilityRole="button" style={{ marginTop: 4, alignItems: 'center', minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.SignIn.sign_in_with_a_password", "Sign in with a password")}</Text></Pressable> : null}
+          {tab === 'in' ? <Pressable onPress={() => { setPw(''); setStep('password'); }} accessibilityRole="button" style={{ marginTop: 4, alignItems: 'center', minHeight: 44, justifyContent: 'center' }}><Text style={{ color: linkInk(), fontWeight: '700' }}>{$t("app.screens.SignIn.sign_in_with_a_password", "Sign in with a password")}</Text></Pressable> : null}
         </>) : step === 'password' ? (<>
           <Text style={[T.small, { marginTop: S.lg, marginBottom: 8 }]}>{$t("app.screens.SignIn.only_for_accounts_that_already_have_a_pa", "Only for accounts that already have a password.")}</Text>
           <Field label={$t("app.screens.SignIn.email_or_id", "Email or @ID")} value={ident} onChangeText={setIdent} autoCapitalize="none" autoCorrect={false} autoComplete="username" />
           <Field label={$t("app.screens.SignIn.password", "Password")} value={pw} onChangeText={setPw} secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="current-password" returnKeyType="go" onSubmitEditing={() => { if (!busy && ident.trim().length >= 3 && pw) withPassword(); }} />
           {whyLine}
           <Btn title={busy ? $t('app.screens.NewSignIn.checking', 'Checking…') : $t('app.screens.SignIn.sign_in', 'Sign in')} icon="lock" disabled={busy || ident.trim().length < 3 || !pw} onPress={withPassword} />
-          <Pressable onPress={() => { setPw(''); setStep('id'); }} accessibilityRole="button" style={{ marginTop: 14, minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.SignIn.use_a_code_by_sms_or_email_instead", "Use a code by SMS or email instead")}</Text></Pressable>
+          <Pressable onPress={() => { setPw(''); setStep('id'); }} accessibilityRole="button" style={{ marginTop: 14, minHeight: 44, justifyContent: 'center' }}><Text style={{ color: linkInk(), fontWeight: '700' }}>{$t("app.screens.SignIn.use_a_code_by_sms_or_email_instead", "Use a code by SMS or email instead")}</Text></Pressable>
         </>) : step === 'device' ? (<>
           <View style={{ flexDirection: 'row', gap: 8, marginVertical: S.lg }}>
             {(qrOn ? ['code', 'approve', 'qr'] as const : ['code', 'approve'] as const).map(m => <Pressable key={m} onPress={() => { setDMode(m); setApprove(null); }} style={[s.seg, authLayout(design()).seg, dMode === m && s.segOn]} accessibilityRole="tab" accessibilityState={{ selected: dMode === m }} aria-selected={dMode === m}><Text style={{ fontWeight: '700', color: dMode === m ? '#fff' : C.ink }}>{m === 'code' ? 'Enter a code' : m === 'qr' ? 'Scan a QR' : 'Approve there'}</Text></Pressable>)}
@@ -250,7 +251,7 @@ export function SignInLegacy({ navigation, route }: any) {
               <Text style={[T.small, { marginTop: 4 }]}>{approve.state === 'pending' ? `${$t('app.screens.SignIn.open_there', 'Open LoopVib on your signed-in phone and tap Approve.')} ${Math.max(0, Math.round((approve.until - Date.now()) / 1000))}s` : $t('app.screens.SignIn.ask_again', 'You can send a new request.')}</Text>
               {approve.state !== 'pending' ? <Btn small kind="ghost" title={$t("app.screens.SignIn.send_a_new_request", "Send a new request")} style={{ marginTop: 8, alignSelf: 'flex-start' }} onPress={() => { setApprove(null); startApprove(); }} /> : null}
             </Card>)}
-          <Pressable onPress={() => { setStep('id'); setApprove(null); }} accessibilityRole="button" style={{ marginTop: 14, minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.SignIn.use_a_code_by_sms_or_email_instead", "Use a code by SMS or email instead")}</Text></Pressable>
+          <Pressable onPress={() => { setStep('id'); setApprove(null); }} accessibilityRole="button" style={{ marginTop: 14, minHeight: 44, justifyContent: 'center' }}><Text style={{ color: linkInk(), fontWeight: '700' }}>{$t("app.screens.SignIn.use_a_code_by_sms_or_email_instead", "Use a code by SMS or email instead")}</Text></Pressable>
         </>) : step === 'verify2' && two ? (<>
           {([['email', 'Email code', two.email, eCode, setECode, eWait] as const, ['sms', 'SMS code', two.phone, pCode, setPCode, pWait] as const]).map(([ch, label, t, val, set, w]) => {
             const ok = ch === 'email' ? done2.email : done2.phone;
@@ -272,7 +273,7 @@ export function SignInLegacy({ navigation, route }: any) {
           })}
           <Btn title={busy ? $t('app.screens.NewSignIn.checking', 'Checking…') : $t('app.screens.SignIn.verify_create', 'Verify & create account')} icon="lock" disabled={busy || (!done2.email && eCode.length !== 6) || (!done2.phone && pCode.length !== 6)} onPress={() => verifyBoth()} style={{ marginTop: S.lg }} />
           <Text style={[T.small, { marginTop: 10 }]}>{$t("app.screens.SignIn.codes_expire_in_5_minutes_and_lock_after", "Codes expire in 5 minutes and lock after 5 wrong tries. Your account turns on when both are verified.")}</Text>
-          <Pressable hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }} onPress={() => setStep('id')} accessibilityRole="button" style={{ marginTop: 12 }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.SignIn.change_details", "Change details")}</Text></Pressable>
+          <Pressable hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }} onPress={() => setStep('id')} accessibilityRole="button" style={{ marginTop: 12 }}><Text style={{ color: linkInk(), fontWeight: '700' }}>{$t("app.screens.SignIn.change_details", "Change details")}</Text></Pressable>
         </>) : (<>
           <Ev motionKey="both.signin_send_code" kind="rise"><Text style={[T.body, { marginTop: S.lg }]}>{$t("app.screens.SignIn.enter_the_6_digit_code_sent_to", "Enter the 6-digit code sent to")} <Text style={{ fontWeight: '700', color: C.ink }}>{ticket?.to}</Text>{identifier.trim().startsWith('@') ? <> {$t("app.screens.SignIn.for", "for")} <Text style={{ fontWeight: '700', color: C.ink }}>{identifier}</Text></> : null}.</Text></Ev>
           {ticket?.demoCode ? (
@@ -285,12 +286,12 @@ export function SignInLegacy({ navigation, route }: any) {
           {whyLine}
           <Btn title={busy ? $t('app.screens.NewSignIn.checking', 'Checking…') : $t('app.screens.SignIn.verify_go', 'Verify & continue')} icon="lock" disabled={busy || code.length !== 6} onPress={() => verify()} style={{ marginTop: S.lg }} />
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 14 }}>
-            <Pressable onPress={() => setStep('id')} style={s.link} hitSlop={8} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.SignIn.change", "Change")}</Text></Pressable>
+            <Pressable onPress={() => setStep('id')} style={s.link} hitSlop={8} accessibilityRole="button"><Text style={{ color: linkInk(), fontWeight: '700' }}>{$t("app.screens.SignIn.change", "Change")}</Text></Pressable>
             <Pressable disabled={wait > 0} onPress={send} style={s.link} hitSlop={8} accessibilityRole="button" accessibilityState={{ disabled: wait > 0 }}><Ev motionKey="both.r72_shared_resend_code_timer" kind="pop" when={wait <= 0} trigger={wait <= 0}><Text style={{ color: wait ? C.inkSoft : C.violet, fontWeight: '700' }}>{wait ? `${$t('app.screens.PhoneFirst.resend_in', 'Resend in')} ${wait}s` : $t('app.screens.SignIn.resend_code', 'Resend code')}</Text></Ev></Pressable>
           </View>
           <Text style={[T.small, { marginTop: 10 }]}>{$t("app.screens.SignIn.codes_expire_in_5_minutes_and_lock_after_2", "Codes expire in 5 minutes and lock after 5 wrong tries.")}</Text>
-          <Pressable hitSlop={{ top: 13, bottom: 4, left: 12, right: 12 }} onPress={() => navigation.navigate('AccountRecovery')} accessibilityRole="link" style={{ marginTop: 10 }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.SignIn.lost_access_to_your_email", "Lost access to your email?")}</Text></Pressable>
-          <Pressable hitSlop={{ top: 4, bottom: 13, left: 12, right: 12 }} onPress={() => navigation.navigate('ContentHub')} accessibilityRole="link" style={{ marginTop: 10 }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.SignIn.need_help_help_centre", "Need help? Help centre")}</Text></Pressable>
+          <Pressable hitSlop={{ top: 13, bottom: 4, left: 12, right: 12 }} onPress={() => navigation.navigate('AccountRecovery')} accessibilityRole="link" style={{ marginTop: 10 }}><Text style={{ color: linkInk(), fontWeight: '700' }}>{$t("app.screens.SignIn.lost_access_to_your_email", "Lost access to your email?")}</Text></Pressable>
+          <Pressable hitSlop={{ top: 4, bottom: 13, left: 12, right: 12 }} onPress={() => navigation.navigate('ContentHub')} accessibilityRole="link" style={{ marginTop: 10 }}><Text style={{ color: linkInk(), fontWeight: '700' }}>{$t("app.screens.SignIn.need_help_help_centre", "Need help? Help centre")}</Text></Pressable>
         </>)}
         </View>
         {/* The API server is a developer setting: release builds always talk to the build-time server (no phishing via a swapped URL). */}

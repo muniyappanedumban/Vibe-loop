@@ -1,6 +1,7 @@
 // Glow's first page in the eleven designs (theme/eleven.ts). Each one lays the same Drops out in its own way; what they do is the same everywhere:
 // a tap opens the Drop, and liking, comments and saving work in place. A Drop with a poll, a shop, a song or a paid label keeps the full card.
 import { vfs, vsp } from '../theme/tokens';
+import { linkInk } from '../lib/linkInk';
 import React from 'react';
 import { PanResponder, Pressable, ScrollView, Text, View, type TextStyle, type ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -131,7 +132,7 @@ function Acts1({ p }: { p: Post }) { const react = useSocial(s => s.react); cons
 // 10 Boardroom: a tight list; a row opens into the full Drop where it stands.
 const Board = ({ b, c }: One) => { const p = b.posts[0]; const [wide, setWide] = React.useState(false); const m = who(p); return <View style={{ borderBottomWidth: 1, borderColor: C.line }}>
   <Pressable onPress={() => setWide(!wide)} accessibilityRole="button" accessibilityState={{ expanded: wide }} accessibilityLabel={`${m.name}: ${p.text ?? ''}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 68, paddingVertical: vsp(8) }}>
-    <Avatar name={m.name} hue={m.hue} size={34} /><View style={{ flex: 1 }}><View style={{ flexDirection: 'row', gap: 8 }}><Text style={{ color: C.ink, fontWeight: '700', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{m.name}</Text><Text style={T.small}>{ago(p.at)}</Text>{(p as any).boosted ? <Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{(p as any).boostLabel ?? $t("app.components.ElevenFeed.boosted", "Boosted")}</Text> : null}</View><Text style={{ color: C.ink, fontSize: vfs(14) }} numberOfLines={wide ? 1 : 2}>{p.text}</Text>
+    <Avatar name={m.name} hue={m.hue} size={34} /><View style={{ flex: 1 }}><View style={{ flexDirection: 'row', gap: 8 }}><Text style={{ color: C.ink, fontWeight: '700', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{m.name}</Text><Text style={T.small}>{ago(p.at)}</Text>{(p as any).boosted ? <Text style={[T.small, { color: linkInk(), fontWeight: '700' }]}>{(p as any).boostLabel ?? $t("app.components.ElevenFeed.boosted", "Boosted")}</Text> : null}</View><Text style={{ color: C.ink, fontSize: vfs(14) }} numberOfLines={wide ? 1 : 2}>{p.text}</Text>
       <Text style={[T.small, { fontSize: vfs(12) }]}>{reactionText(p, compact)} {$t("app.components.ElevenFeed.likes", "likes")}, {p.comments.length} {$t("app.components.ElevenFeed.comments_n", "comments")}</Text></View>
     {!wide && hasPicture(p) ? <View style={{ width: 52 }}><Pic p={p} h={52} radius={4} /></View> : null}<View style={{ transform: [{ rotate: wide ? '90deg' : '0deg' }] }}><Icon name="chevron" size={16} color={C.inkSoft} /></View></Pressable>
   {wide ? c.full(p) : null}</View>; };

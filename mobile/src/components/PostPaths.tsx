@@ -1,5 +1,6 @@
 // Choose what happens next (features.loopPaths, OFF): the creator's choices under a post, each opens another post of theirs. Server: loop_paths.py.
 import React, { useEffect, useState } from 'react';
+import { linkInk } from '../lib/linkInk';
 import { Pressable, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { call, online, useSession } from '../lib/api';
@@ -43,7 +44,7 @@ export function StoryMap({ id, onOpen }: { id: string; onOpen: (id: string) => v
   if (!on || rows.length < 2) return null; const all = (r: Spot) => rows.filter(x => x.from === r.from && x.depth === r.depth).reduce((a, x) => a + (x.people ?? 0), 0);
   return <Card style={{ marginTop: S.lg, gap: S.sm }}><Text accessibilityRole="header" style={T.h3}>{$t('app.paths.map', 'Which way people went')}</Text>
     {rows.map((r, i) => { const n = r.people ?? 0, sum = all(r), share = sum ? n / sum : 0, deep = Math.min(r.depth, 6); return <Pressable key={i} accessibilityRole="button" disabled={r.gone} onPress={() => onOpen(r.id)} style={{ marginLeft: deep * 16, minHeight: 44, justifyContent: 'center', gap: 4, borderLeftWidth: r.depth ? 3 : 0, borderLeftColor: C.violetSoft, paddingLeft: r.depth ? S.sm : 0 }}>
-      <View style={{ flexDirection: 'row', gap: S.sm }}><Text style={[T.body, { flex: 1, fontWeight: '700' }]}>{r.words || $t('app.paths.start', 'The start')}</Text>{r.people === null ? null : <Text style={[T.body, { fontWeight: '800', color: C.violet }]}>{n === 1 ? $t('app.paths.one', '1 person') : $t('app.paths.n', '{n} people').replace('{n}', String(n))}</Text>}</View>
+      <View style={{ flexDirection: 'row', gap: S.sm }}><Text style={[T.body, { flex: 1, fontWeight: '700' }]}>{r.words || $t('app.paths.start', 'The start')}</Text>{r.people === null ? null : <Text style={[T.body, { fontWeight: '800', color: linkInk() }]}>{n === 1 ? $t('app.paths.one', '1 person') : $t('app.paths.n', '{n} people').replace('{n}', String(n))}</Text>}</View>
       {r.people === null ? null : <View accessible={false} style={{ height: 6, borderRadius: 3, backgroundColor: C.track, overflow: 'hidden' }}><View style={{ width: `${Math.round(share * 100)}%`, height: 6, backgroundColor: C.violet }} /></View>}
       <Text style={T.small}>{r.gone ? $t('app.paths.gone', 'This post is not there any more') : r.back ? $t('app.paths.back', 'Goes back to: {t}').replace('{t}', r.title) : r.title}</Text></Pressable>; })}
     <Text style={T.small}>{$t('app.paths.who', 'Each person counts once. Nobody sees who chose what.')}</Text></Card>;

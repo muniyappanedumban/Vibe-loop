@@ -1,6 +1,7 @@
 // LoopTrail and Skill Journey (audit B/59; server: glow_trails.py): a creator's own Drops in order, with where you left off.
 // Skill journeys show progress only, never a certificate. Switches: features.loopTrails / features.skillJourney (off).
 import { t as $t } from '../lib/config';
+import { linkInk } from '../lib/linkInk';
 import { nextStep } from '../lib/nextStep';
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -72,7 +73,7 @@ export function TrailNew({ navigation, route }: any) {
     {kind === 'skill' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{cats.map(c => <Chip key={c} label={c} active={cat === c} onPress={() => setCat(c)} />)}</View> : null}
     <Text style={T.small}>{$t("app.screens.Trails.tap_your_drops_in_order", "Tap your Drops in order.")}</Text>
     {drops.map(p => { const n = pick.indexOf(p.id); return <Pressable key={p.id} accessibilityRole="checkbox" accessibilityState={{ checked: n >= 0 }} onPress={() => setPick(toggle(pick, p.id))} style={{ flexDirection: 'row', gap: 10, minHeight: 44, alignItems: 'center' }}>
-      <Text style={{ width: 28, fontWeight: '700', color: C.violet }}>{n >= 0 ? n + 1 : '–'}</Text><Text style={[T.body, { flex: 1 }]} numberOfLines={1}>{p.text || 'Post'}</Text></Pressable>; })}
+      <Text style={{ width: 28, fontWeight: '700', color: linkInk() }}>{n >= 0 ? n + 1 : '–'}</Text><Text style={[T.body, { flex: 1 }]} numberOfLines={1}>{p.text || 'Post'}</Text></Pressable>; })}
     {!drops.length ? <LoadState loading={!own.d && !own.err} err={own.err} onRetry={own.load} empty={own.d ? 'You have no public posts yet.' : null} {...nextStep({ route: 'NewPost', params: { mode: 'post' }, title: $t('app.next.post', 'Make a post') })} /> : null}
     <Btn title={$t("app.screens.Trails.save", "Save")} disabled={busy || !title.trim() || !pick.length || (kind === 'skill' && !cat)} onPress={save} style={{ marginTop: S.md }} />
   </Screen>{toast}</View>;

@@ -1,4 +1,5 @@
 import { vfs, vsp } from '../theme/tokens';
+import { linkInk } from './linkInk';
 import { t as $t } from './config';
 import { noGreen } from '../theme/skylineTheme';
 import { DUR } from '../theme/motionTokens';
@@ -122,7 +123,7 @@ export function RupeeSpinner({ motionKey, size = 44 }: { motionKey: string; size
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel={$t("app.lib.motionKit.paying", "Paying")}>
       <Animated.View style={{ position: 'absolute', width: size, height: size, borderRadius: size / 2, borderWidth: 3, borderColor: C.line, borderTopColor: C.violet,
         transform: on ? [{ rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] : [] }} />
-      <Text style={{ fontWeight: '800', fontSize: size * 0.38, color: C.violet }}>₹</Text>
+      <Text style={{ fontWeight: '800', fontSize: size * 0.38, color: linkInk() }}>₹</Text>
     </View>
   );
 }

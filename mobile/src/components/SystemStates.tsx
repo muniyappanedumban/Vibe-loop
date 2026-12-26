@@ -1,4 +1,5 @@
 import { FirstLine } from './Glyph';
+import { linkInk } from '../lib/linkInk';
 import { topEdge } from '../lib/topEdge';
 import { vfs, vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
@@ -97,7 +98,7 @@ export function MaintenanceSoon({ navigate }: { navigate: (route: string) => voi
         <Text style={{ color: C.ink, fontWeight: '800' }}>{$t('app.components.SystemStates.planned_work', 'Planned work')} · {when}</Text>
         <Text style={{ color: C.ink, marginTop: 2 }} numberOfLines={3}>{n.title}{n.body ? ` — ${n.body}` : ''}</Text>
         <Text style={{ color: C.inkSoft, marginTop: 2, fontSize: vfs(12) }}>{$t('app.components.SystemStates.planned_pause', 'LoopVib may pause for a while then. Your data is safe.')}</Text>
-        <Pressable onPress={() => navigate('ServiceStatus')} accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}><Text style={{ color: C.violet, fontWeight: '800' }}>{$t('app.components.SystemStates.planned_details', 'Service status')} →</Text></Pressable>
+        <Pressable onPress={() => navigate('ServiceStatus')} accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}><Text style={{ color: linkInk(), fontWeight: '800' }}>{$t('app.components.SystemStates.planned_details', 'Service status')} →</Text></Pressable>
       </View>
       <Pressable onPress={close} accessibilityRole="button" accessibilityLabel={$t('app.components.SystemStates.planned_close', 'Close this note')} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="close" size={18} color={C.inkSoft} /></Pressable>
     </View>
@@ -143,7 +144,7 @@ export function StatusPanel({ status, message, onRetry, empty }: { status?: numb
         : <View accessible={false} style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}><Icon name={ICON[kind]} size={32} color={C.violet} /></View>}
       <Text style={{ fontSize: vfs(18), fontWeight: '800', textAlign: 'center', color: C.ink }}>{title}</Text>
       <Text style={{ textAlign: 'center', color: C.inkSoft, marginTop: 6 }}>{body}</Text>
-      {onRetry && (kind === 'offline' || kind === 'error') ? <Pressable hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }} onPress={onRetry} accessibilityRole="button" style={{ marginTop: 14 }}><Text style={{ color: C.violet, fontWeight: '800' }}>{$t("app.components.SystemStates.try_again", "Try again")}</Text></Pressable> : null}
+      {onRetry && (kind === 'offline' || kind === 'error') ? <Pressable hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }} onPress={onRetry} accessibilityRole="button" style={{ marginTop: 14 }}><Text style={{ color: linkInk(), fontWeight: '800' }}>{$t("app.components.SystemStates.try_again", "Try again")}</Text></Pressable> : null}
     </View>
   );
 }

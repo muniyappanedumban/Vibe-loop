@@ -3,6 +3,7 @@
 // without unmounting the app, so you return exactly where you were. Device-only setting; not available on the web,
 // and it can't be turned on unless the phone has a screen lock — we say so instead of pretending to protect you.
 import { vfs, vsp } from '../theme/tokens';
+import { linkInk } from './linkInk';
 import { t as $t } from './config';
 import React, { useEffect, useRef, useState } from 'react';
 import { AppState, Platform, View, Text, Pressable } from 'react-native';
@@ -62,7 +63,7 @@ export function AppLockOverlay() {
         {pins ? <PinPad title={$t("app.lib.appLock.vibeloop_is_locked", "LoopVib is locked")} sub={$t("app.lib.appLock.type_pin", "Type your PIN")} onDone={typed} /> : null}
         <Text style={{ color: C.inkSoft, textAlign: 'center', minHeight: 20 }} accessibilityLiveRegion="polite">{busy ? 'Checking…' : msg}</Text>
         <Pressable accessibilityRole="button" disabled={busy} onPress={() => (ask ? run(async () => { await forgot(); return null; }) : setAsk(true))} style={{ minHeight: 44, justifyContent: 'center' }}>
-          <Text style={{ color: C.violet, fontWeight: '700', textAlign: 'center' }}>{ask ? $t("app.lib.appLock.sign_out_all", "Sign out every account on this phone") : $t("app.lib.appLock.forgot_pin", "Forgot your PIN?")}</Text></Pressable>
+          <Text style={{ color: linkInk(), fontWeight: '700', textAlign: 'center' }}>{ask ? $t("app.lib.appLock.sign_out_all", "Sign out every account on this phone") : $t("app.lib.appLock.forgot_pin", "Forgot your PIN?")}</Text></Pressable>
       </>}
     </View>);
   return (

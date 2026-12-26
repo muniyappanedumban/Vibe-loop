@@ -2,6 +2,7 @@
 // height, drag-free "Full" button, back/forward, share, open in browser. Same locked web window as RAJI sites: no
 // cookies shared, no files, no location, https only. "About this page" shows the page's own description (linkPreviews).
 import React, { useEffect, useRef, useState } from 'react';
+import { linkInk } from '../lib/linkInk';
 import { View, Text, Pressable, Share, Linking, useWindowDimensions } from 'react-native';
 import { MoModal } from '../lib/motion';
 import { C, T } from '../theme/tokens';
@@ -41,7 +42,7 @@ export function LinkSheetHost() {
         <Tool icon={full ? 'download' : 'layers'} label={full ? $t(K + 'half', 'Half') : $t(K + 'full', 'Full')} on={() => setFull(!full)} />
       </View>
       {about ? <Pressable onPress={describe} accessibilityRole="button" style={{ paddingHorizontal: 14, paddingVertical: 8 }}>
-        <Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{$t(K + 'about', 'RAJI: about this page')}</Text>
+        <Text style={[T.small, { color: linkInk(), fontWeight: '700' }]}>{$t(K + 'about', 'RAJI: about this page')}</Text>
         {info ? <Text style={[T.small, { color: C.ink, marginTop: 4 }]} numberOfLines={4} accessibilityLiveRegion="polite">{info}</Text> : null}
       </Pressable> : null}
       <WebView ref={web} source={{ uri: url }} originWhitelist={['https://*']} incognito thirdPartyCookiesEnabled={false} sharedCookiesEnabled={false}

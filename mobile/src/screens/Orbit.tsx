@@ -3,6 +3,7 @@
 // screen is open (and once when you start), so friends see "updated N min ago" instead of silent tracking.
 // Server: /orbit/* (features.orbit, off until the admin enables it). Also exports <OrbitActivePill/> for module headers.
 import { FirstLine } from '../components/Glyph';
+import { linkInk } from '../lib/linkInk';
 import { ListLoading, EmptyNote } from '../components/ListStates';
 import { vsp } from '../theme/tokens';
 import { svgFace } from '../theme/skylineFonts';
@@ -151,7 +152,7 @@ export function Orbit({ navigation }: any) {
               {s.position?.stale ? <Tag label={$t("app.screens.Orbit.old", "OLD")} color={C.inkSoft} bg={C.line} /> : <Tag label={s.precision === 'precise' ? 'PRECISE' : 'APPROX'} />}
             </View>
             {s.position ? <Ev motionKey="hush.r72_orbit_location_sharing_friend_dot_glide" kind="slide" trigger={s.position.at}><MapPreview lat={s.position.lat} lng={s.position.lng} name={`${s.owner.name} — ${s.precision === 'precise' ? 'here' : 'around here'}`} h={140} /></Ev> : null}
-            <Pressable hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }} onPress={() => stop(s.id)} accessibilityRole="button" style={{ marginTop: S.sm }}><Text style={[T.small, { color: C.violet }]}>{$t("app.screens.Orbit.hide_from_my_list", "Hide from my list")}</Text></Pressable>
+            <Pressable hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }} onPress={() => stop(s.id)} accessibilityRole="button" style={{ marginTop: S.sm }}><Text style={[T.small, { color: linkInk() }]}>{$t("app.screens.Orbit.hide_from_my_list", "Hide from my list")}</Text></Pressable>
           </Card>))}
       </>}
       {toast}

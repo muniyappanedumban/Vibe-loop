@@ -1,5 +1,6 @@
 // My Day: sleep, calendar and quick actions (features.myDaySleep, myDayCalendar, myDayQuick; OFF). Focus is the page FocusModes. Sleep and own dates stay on this phone.
 import { vsp } from '../theme/tokens';
+import { linkInk } from '../lib/linkInk';
 import React, { useMemo, useState } from 'react';
 import { Linking, Platform, Pressable, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -61,7 +62,7 @@ function Month({ act, busy, vakya }: { act: Act; busy: boolean; vakya: boolean }
       {monthGrid(at.y, at.m).map((w, i) => <View key={i} style={{ flexDirection: 'row' }}>{w.map((d, j) => { if (!d) return <View key={j} style={{ flex: 1, borderWidth: 2, borderColor: 'transparent' }} />; const k = key(d), mine = datesOn(own.value, k).length > 0, on = k === day;
         return <Pressable key={j} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={[dateLabel(k), moon[d] && (moon[d] === 'full' ? $t(K + 'full', 'Full moon') : $t(K + 'new', 'New moon')), mine && $t(K + 'own_day', 'your date')].filter(Boolean).join(', ')} onPress={() => setDay(k)}
           style={{ flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 12, borderWidth: 2, borderColor: on ? C.violet : 'transparent' }}>
-          <Text style={[T.body, k === dayOf() && { fontWeight: '700', color: C.violet }]}>{d}</Text>
+          <Text style={[T.body, k === dayOf() && { fontWeight: '700', color: linkInk() }]}>{d}</Text>
           <View style={{ flexDirection: 'row', gap: 3, height: 8 }}>{moon[d] ? <View style={{ width: 7, height: 7, borderRadius: 4, borderWidth: 1, borderColor: C.ink, backgroundColor: moon[d] === 'new' ? C.ink : 'transparent' }} /> : null}{mine ? <View style={{ width: 7, height: 7, borderRadius: 2, backgroundColor: C.violet }} /> : null}</View></Pressable>; })}</View>)}</Card>
     <Card style={gap}><Text style={T.h3}>{dateLabel(day)}</Text>
       <Text style={[T.body, { marginTop: S.sm }]}>{$t(K + 'saka', 'Indian national calendar: {d} {m} {y} Saka').replace('{d}', String(s.day)).replace('{m}', SAKA[s.month]).replace('{y}', String(s.year))}</Text>

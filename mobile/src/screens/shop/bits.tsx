@@ -1,4 +1,5 @@
 import { Header as PlainHeader } from '../../components/UI';
+import { linkInk } from '../../lib/linkInk';
 import { readOn } from '../../lib/contrast';
 import { WarmHeader } from '../../components/WarmLook';
 import { ShopBar } from './ShopBar';
@@ -63,7 +64,7 @@ export function Price({ price, was, big }: { price: number | null; was: number |
   const off = percentOff(price, was);
   return <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: 6 }}>
     <Text style={{ color: C.ink, fontWeight: '800', fontSize: big ? 26 : 15 }}>{rupees(price)}</Text>
-    {off !== null ? <><Text style={[T.small, { textDecorationLine: 'line-through' }]}>{inr(was)}</Text><Text style={{ color: C.violet, fontWeight: '700', fontSize: big ? 15 : 12 }}>{$t('app.shop.off_percent', '{n}% off').replace('{n}', String(off))}</Text></> : null}</View>;
+    {off !== null ? <><Text style={[T.small, { textDecorationLine: 'line-through' }]}>{inr(was)}</Text><Text style={{ color: linkInk(), fontWeight: '700', fontSize: big ? 15 : 12 }}>{$t('app.shop.off_percent', '{n}% off').replace('{n}', String(off))}</Text></> : null}</View>;
 }
 
 /** Where it comes from and how: plain labels, so the buyer knows before opening it. */

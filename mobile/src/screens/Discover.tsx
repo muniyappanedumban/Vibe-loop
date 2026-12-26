@@ -1,4 +1,5 @@
 import { vsp } from '../theme/tokens';
+import { linkInk } from '../lib/linkInk';
 import { t as $t, useFeature } from '../lib/config';
 import { FindDoors } from '../components/OwnLook';
 import { useOwn, useOwnWord } from '../lib/own';
@@ -125,7 +126,7 @@ export function Explore({ navigation }: any) {
             </Media></Mo>
           </Pressable></Mo></Mo><TileExtras p={p} /></Rise>))}
       </View>
-      {paged && pg.err && grid.length ? <Pressable onPress={() => { setPg(x => ({ ...x, err: undefined })); setTimeout(() => loadPage(), 0); }} accessibilityRole="button" style={{ paddingVertical: S.md, alignItems: 'center' }}><Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{$t("app.screens.Discover.couldn_t_load_more_retry", "Couldn't load more · Retry")}</Text></Pressable> : null}
+      {paged && pg.err && grid.length ? <Pressable onPress={() => { setPg(x => ({ ...x, err: undefined })); setTimeout(() => loadPage(), 0); }} accessibilityRole="button" style={{ paddingVertical: S.md, alignItems: 'center' }}><Text style={[T.small, { color: linkInk(), fontWeight: '700' }]}>{$t("app.screens.Discover.couldn_t_load_more_retry", "Couldn't load more · Retry")}</Text></Pressable> : null}
       {!grid.length && online() && (pg.err || pg.loading || !(pg.done || pg.items.length)) ? <LoadState loading={!pg.err} err={pg.err} onRetry={() => loadPage(true)} />
         : !grid.length ? <Text style={T.small}>{tag ? 'Nothing for this tag yet.' : 'Nothing to drift through yet. Check back soon.'}</Text> : paged && pg.done ? <Mo motionKey="glow.r72_glow_feed_seen_all_caught_up"><Text style={[T.small, { textAlign: 'center', marginTop: S.lg }]}>{$t("app.screens.Discover.you_re_all_caught_up", "You're all caught up")}</Text></Mo> : null}
       {peekOn && peek ? <ExplorePeek p={peek} navigation={navigation} onClose={() => setPeek(null)} /> : null}

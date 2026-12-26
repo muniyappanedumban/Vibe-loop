@@ -1,6 +1,7 @@
 // Creator hub cards (features.creatorHubCards, OFF): this week's planned posts, posts that didn't go out, brand work due soon,
 // money waiting vs paid. Only real answers of the server and the phone's own outbox; each card loads on its own and says when it can't.
 import React, { useCallback, useEffect, useState } from 'react';
+import { linkInk } from '../lib/linkInk';
 import { Text, View } from 'react-native';
 import { C, R, S, T } from '../theme/tokens';
 import { Btn, Card, Row, Section } from '../components/UI';
@@ -38,7 +39,7 @@ export function CreatorHubCards({ navigation }: { navigation: any }) {
         <Text style={T.h3}>{$t("app.screens.CreatorHubCards.planned", "Planned posts")}</Text>
         <View style={{ flexDirection: 'row', gap: 4, marginTop: S.sm }} accessible accessibilityLabel={$t("app.screens.CreatorHubCards.n_this_week", "{n} planned in the next 7 days").replace('{n}', String(week.length))}>
           {strip.map(d => <View key={d.key} style={{ flex: 1, alignItems: 'center', paddingVertical: S.xs, borderRadius: R.sm, backgroundColor: d.count ? C.violetSoft : C.track, borderWidth: d.today ? 1 : 0, borderColor: C.violet }}>
-            <Text style={[T.small, { color: C.ink, fontWeight: d.count ? '700' : '400' }]}>{d.day}</Text><Text style={[T.small, { color: C.violet }]}>{d.count || ' '}</Text></View>)}
+            <Text style={[T.small, { color: C.ink, fontWeight: d.count ? '700' : '400' }]}>{d.day}</Text><Text style={[T.small, { color: linkInk() }]}>{d.count || ' '}</Text></View>)}
         </View>
         {week.length ? week.slice(0, 3).map(p => <Text key={p.id} style={[T.small, { marginTop: S.xs }]} numberOfLines={2}>{dateTime(p.publishAt!)} · {(p.text || $t("app.screens.CreatorHubCards.a_post", "A post")).slice(0, 60)}</Text>)
           : <><Text style={[T.small, { marginTop: S.xs }]}>{$t("app.screens.CreatorHubCards.nothing_planned", "Nothing planned for the next 7 days.")}</Text>
