@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Fragment, createElement as h, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { firstLines, nextSort, orderOf, rowsOf, sorted, sortNames, startsDown, valueOf } from '../src/tableSort.ts';
+import { firstLines, mayBeCut, nextSort, orderOf, rowsOf, sorted, sortNames, startsDown, valueOf } from '../src/tableSort.ts';
 
 const NOW = Date.UTC(2026, 11, 26, 7); const at = (s: string) => valueOf(s, NOW)?.v as number;
 const row = (k: string, ...c: ReactNode[]) => h('tr', { key: k }, ...c.map((x, i) => h('td', { key: i }, x)));
@@ -31,4 +31,9 @@ test('a group of lines moves together; a page with other lines than expected is 
 });
 test('left alone: under three rows, an order that means something, days as heads, a picture as the only name', () => {
   for (const t of [table(ROWS.slice(1)), table(ROWS, ['Order', 'Who']), table(ROWS, ['Who', 'Paid'], { 'data-sort': 'off' }), table(ROWS, ['Who', '12-24', '25+']), table(ROWS, [h('i', null, 'x'), 'Paid'])]) assert.equal(sortNames(t), null);
+});
+
+test('a table with as many rows as the server ever sends says there may be more, unless it has its own "Load more"', () => {
+  assert.equal(mayBeCut(200, ['Save', 'Columns']), true); assert.equal(mayBeCut(199, []), false); assert.equal(mayBeCut(37, []), false);
+  assert.equal(mayBeCut(100, ['Load more']), false); assert.equal(mayBeCut(500, ['Older']), false); assert.equal(mayBeCut(500, ['Remove', 'More settings']), true); assert.equal(mayBeCut(300, ['Next 200']), false);
 });
