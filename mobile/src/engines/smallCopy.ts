@@ -1,4 +1,5 @@
 // A smaller copy of a photo in one shape and the right way up, made on the phone, before it is sent (turning photos of a shop, features.spinView). Web, iPhone and Android.
+import { openImage } from './nitro';
 import { Platform } from 'react-native';
 import { mostPoints } from './photoReader';
 import { middle } from './spinRules';
@@ -12,7 +13,7 @@ export type Copy = { uri: string; w: number; h: number };
 export async function smallCopy(uri: string, w0: number, h0: number, side: number, ratio = 0): Promise<Copy | null> {
   if (Platform.OS === 'web') return webCopy(uri, side, ratio).catch(() => null); if (!uri.startsWith('file:') || w0 * h0 > mostPoints(Platform.OS)) return null;
   const made: any[] = []; try {
-    const { loadImage } = require('react-native-nitro-image'); let one: any = await loadImage({ filePath: uri }); made.push(one); const put = async (f: () => Promise<any>) => { one = await f(); made.push(one); };
+    let one: any = await openImage(uri); made.push(one); const put = async (f: () => Promise<any>) => { one = await f(); made.push(one); };
     const turn = Platform.OS === 'android' ? turnOf(head(uri)) : 0, k = Math.min(1, side / Math.max(one.width, one.height)); if (k < 1) await put(() => one.resizeAsync(Math.round(one.width * k), Math.round(one.height * k))); if (turn) await put(() => one.rotateAsync(turn));
     const c = middle(one.width, one.height, ratio); if (c.w !== one.width || c.h !== one.height) await put(() => one.cropAsync(c.x, c.y, c.x + c.w, c.y + c.h));
     const path: string = await one.saveToTemporaryFileAsync('jpg', 74); return { uri: path.startsWith('file:') ? path : `file://${path}`, w: one.width, h: one.height };

@@ -19,7 +19,9 @@ const browser = await ({ firefox, webkit }[process.env.BROWSER] ?? chromium).lau
 const desktop = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
 const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, ...(process.env.BROWSER === 'firefox' ? {} : { isMobile: true }) });
 const consoleErrors = [];
-for (const ctx of [desktop, mobile]) ctx.on('page', p => { p.on('console', m => m.type() === 'error' && consoleErrors.push(`${m.location()?.url || p.url()}: ${m.text()}`)); p.on('pageerror', e => consoleErrors.push(`${p.url()}: ${e}`)); });
+// Safari's engine writes this about our own address when a page is left while it still reads: not a fault. A request to another site is still one.
+const leftEarly = t => process.env.BROWSER === 'webkit' && /^Fetch API cannot load/.test(t) && t.includes(new URL(base).host + '/') && t.includes('due to access control checks');
+for (const ctx of [desktop, mobile]) ctx.on('page', p => { p.on('console', m => m.type() === 'error' && !leftEarly(m.text()) && consoleErrors.push(`${m.location()?.url || p.url()}: ${m.text()}`)); p.on('pageerror', e => consoleErrors.push(`${p.url()}: ${e}`)); });
 const page = await desktop.newPage();
 
 await check('J1 home explains LoopVib and where it is made', async () => {

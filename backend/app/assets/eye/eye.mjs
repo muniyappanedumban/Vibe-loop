@@ -4,7 +4,8 @@
 //   from the app (window.eye): {t:'stop'} · {t:'go'} · {t:'flip'} · {t:'want',k} · {t:'photo',d} · {t:'paint',c,bad}
 const C = JSON.parse(document.getElementById('c').textContent), Q = new URLSearchParams(location.search), v = document.getElementById('v'), o = document.getElementById('o'), F = C.files;
 const DO = { hand: 'hand', pose: 'pose', name: 'name' }[Q.get('do')] ?? 'hand', FPS = { hand: 8, pose: 12, name: 1.6 }[DO], BONES = [11, 12, 11, 13, 13, 15, 12, 14, 14, 16, 11, 23, 12, 24, 23, 24, 23, 25, 25, 27, 24, 26, 26, 28, 27, 31, 28, 32];
-const say = m => { const s = JSON.stringify(m); if (globalThis.ReactNativeWebView) ReactNativeWebView.postMessage(s); else if (parent !== window) parent.postMessage({ eye: s }, '*'); else console.log(s); };      // only our own web app may put this page in a frame
+const HOME = globalThis.location?.ancestorOrigins?.[0] || (globalThis.document?.referrer ? new URL(document.referrer).origin : globalThis.location?.origin);      // the web app this page stands in: nobody else gets a word
+const say = m => { const s = JSON.stringify(m); if (globalThis.ReactNativeWebView) ReactNativeWebView.postMessage(s); else if (parent !== window) parent.postMessage({ eye: s }, HOME); else console.log(s); };      // only our own web app may put this page in a frame
 let cam = Q.get('cam') === 'back' ? 'environment' : 'user', stream = null, look = null, kind = Q.get('kind') ?? 'things', timer = 0, run = 0, times = [], told = false, last = 0, paint = { c: '#ffffff', bad: [] }, loading = null, quiet = 0, fresh = false;
 
 const MODEL = { hand: () => 'hands.task', pose: () => 'poses.task', name: () => ({ birds: 'birds.tflite', plants: 'plants.tflite', insects: 'insects.tflite', india: 'look.tflite' })[kind] ?? 'things.tflite' };

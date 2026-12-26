@@ -399,3 +399,4 @@
 /admin/sky/warnings/{i}
 /admin/sky/{state}
 /admin/spins/{pid}
+/admin/engine-packs/{pack}
