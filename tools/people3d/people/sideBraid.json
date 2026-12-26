@@ -1,0 +1,143 @@
+{
+ "id": "sideBraid",
+ "age": 22,
+ "says": "A long braid over one shoulder, small gold earrings, and a mustard kurta with a rust collar",
+ "body": "female",
+ "mix": [
+  0.35,
+  0.25,
+  0.4
+ ],
+ "face": {
+  "eyes/*-eye-scale": 0.9,
+  "eyes/*-eye-corner2": 0.35,
+  "eyes/*-eye-bag": -0.4,
+  "eyes/*-eye-height2": 0.35,
+  "nose/nose-scale-vert": -0.35,
+  "nose/nose-scale-horiz": -0.2,
+  "nose/nose-point": 0.35,
+  "nose/nose-point-width": -0.3,
+  "nose/nose-scale-depth": 0.25,
+  "mouth/mouth-upperlip-volume": 0.2,
+  "mouth/mouth-lowerlip-volume": 0.1,
+  "neck/neck-scale-horiz": -0.6,
+  "forehead/forehead-scale-vert": -0.4,
+  "head/head-oval": 0.6,
+  "chin/chin-width": -0.6,
+  "chin/chin-bones": -0.6,
+  "cheek/*-cheek-volume": -0.3,
+  "chin/chin-height": -0.2,
+  "cheek/*-cheek-bones": -0.15,
+  "head/head-scale-horiz": -0.3,
+  "eyes/*-eye-trans-in": 0.2,
+  "mouth/mouth-angles": 0.4,
+  "head/head-round": 0.3
+ },
+ "smile": 0.5,
+ "rest": {
+  "mouthSmile": 0.3,
+  "eyeWide": 0.28,
+  "browOuterUp": 0.1
+ },
+ "eyeSize": 1.44,
+ "headSize": 1.1,
+ "turn": [
+  -6,
+  2,
+  0
+ ],
+ "skin": {
+  "tone": "#A9714A",
+  "flush": 0.5,
+  "lips": 0.75,
+  "lipTone": "#96443E"
+ },
+ "eyes": {
+  "colour": "#3A2012"
+ },
+ "brows": {
+  "height": 1.36,
+  "arch": 0.17,
+  "thick": 0.32,
+  "angle": 0.03,
+  "colour": "#20130D"
+ },
+ "hair": {
+  "colour": "#1A0F0B",
+  "comb": "to",
+  "at": [
+   0.15,
+   0.95,
+   -0.35
+  ],
+  "long": [
+   2.2,
+   2.2,
+   2.2
+  ],
+  "lift": 0.06,
+  "volume": 0.03,
+  "curl": 0,
+  "fall": 0.2,
+  "clump": 0.25,
+  "uneven": 0,
+  "soft": 0,
+  "baby": 0.45,
+  "even": 3,
+  "line": -0.05,
+  "tails": [
+   {
+    "kind": "braid",
+    "at": [
+     0.15,
+     0.95,
+     -0.35
+    ],
+    "wide": 0.3,
+    "long": 2.6,
+    "way": [
+     [
+      0.55,
+      0.75,
+      -0.95
+     ],
+     [
+      0.62,
+      0.15,
+      -1.35
+     ],
+     [
+      0.55,
+      -0.35,
+      -1.75
+     ],
+     [
+      0.5,
+      -0.55,
+      -2.4
+     ],
+     [
+      0.48,
+      -0.62,
+      -3.3
+     ]
+    ],
+    "tie": "#C5522E"
+   }
+  ]
+ },
+ "wear": [
+  {
+   "piece": "kurta",
+   "colour": "#D9962B",
+   "trim": "#A8541F",
+   "placket": 1.3,
+   "loose": 0.1
+  },
+  {
+   "piece": "earrings",
+   "kind": "stud"
+  }
+ ],
+ "seed": 21
+}

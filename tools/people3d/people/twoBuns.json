@@ -1,0 +1,157 @@
+{
+ "id": "twoBuns",
+ "age": 19,
+ "says": "Two buns on top, a tiny nose pin and a pink hoodie",
+ "body": "female",
+ "mix": [
+  0.5,
+  0.2,
+  0.3
+ ],
+ "face": {
+  "eyes/*-eye-scale": 0.9,
+  "eyes/*-eye-corner2": 0.35,
+  "eyes/*-eye-bag": -0.4,
+  "eyes/*-eye-height2": 0.35,
+  "nose/nose-scale-vert": -0.35,
+  "nose/nose-scale-horiz": -0.05,
+  "nose/nose-point": 0.35,
+  "nose/nose-point-width": -0.3,
+  "nose/nose-scale-depth": 0.25,
+  "mouth/mouth-upperlip-volume": 0.2,
+  "mouth/mouth-lowerlip-volume": 0.35,
+  "neck/neck-scale-horiz": -0.6,
+  "forehead/forehead-scale-vert": -0.4,
+  "head/head-oval": 0.6,
+  "chin/chin-width": -0.6,
+  "chin/chin-bones": -0.6,
+  "cheek/*-cheek-volume": 0.35,
+  "chin/chin-height": -0.2,
+  "cheek/*-cheek-bones": -0.15,
+  "head/head-scale-horiz": -0.3,
+  "eyes/*-eye-trans-in": 0.2,
+  "mouth/mouth-angles": 0.4,
+  "head/head-round": 0.5
+ },
+ "smile": 0.5,
+ "rest": {
+  "mouthSmile": 0.3,
+  "eyeWide": 0.28,
+  "browOuterUp": 0.1
+ },
+ "eyeSize": 1.44,
+ "headSize": 1.1,
+ "turn": [
+  6,
+  2,
+  0
+ ],
+ "skin": {
+  "tone": "#8C5836",
+  "flush": 0.5,
+  "lips": 0.75,
+  "lipTone": "#85403B"
+ },
+ "eyes": {
+  "colour": "#3A2012"
+ },
+ "brows": {
+  "height": 1.36,
+  "arch": 0.17,
+  "thick": 0.32,
+  "angle": 0.03,
+  "colour": "#20130D"
+ },
+ "hair": {
+  "colour": "#1A0F0B",
+  "part": 0,
+  "line": -0.05,
+  "tails": [
+   {
+    "kind": "bun",
+    "at": [
+     0.52,
+     0.35,
+     0.8
+    ],
+    "wide": 0.26
+   },
+   {
+    "kind": "bun",
+    "at": [
+     -0.52,
+     0.35,
+     0.8
+    ],
+    "wide": 0.26
+   }
+  ],
+  "parts": [
+   {
+    "comb": "to",
+    "at": [
+     0.52,
+     0.35,
+     0.8
+    ],
+    "long": [
+     2.2,
+     2.2,
+     2.2
+    ],
+    "lift": 0.06,
+    "volume": 0.03,
+    "curl": 0,
+    "fall": 0.2,
+    "clump": 0.25,
+    "uneven": 0,
+    "soft": 0,
+    "baby": 0.45,
+    "even": 3,
+    "line": -0.05,
+    "half": 1,
+    "keep": 30000
+   },
+   {
+    "comb": "to",
+    "at": [
+     -0.52,
+     0.35,
+     0.8
+    ],
+    "long": [
+     2.2,
+     2.2,
+     2.2
+    ],
+    "lift": 0.06,
+    "volume": 0.03,
+    "curl": 0,
+    "fall": 0.2,
+    "clump": 0.25,
+    "uneven": 0,
+    "soft": 0,
+    "baby": 0.45,
+    "even": 3,
+    "line": -0.05,
+    "half": -1,
+    "keep": 30000
+   }
+  ]
+ },
+ "wear": [
+  {
+   "piece": "hoodie",
+   "colour": "#E08AA6",
+   "loose": 0.18
+  },
+  {
+   "piece": "nosepin"
+  }
+ ],
+ "seed": 29,
+ "frame": {
+  "muscle": 0.5,
+  "weight": 0.7
+ }
+}

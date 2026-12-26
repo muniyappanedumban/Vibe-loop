@@ -22,7 +22,9 @@ class Person:
         u, _, w = np.linalg.svd((a - ca).T @ (c - cc)); s.R = (u @ w).T; s.t = cc - s.R @ ca
 
     def at(s, v): return H.blend(v - s.o)
-    def verts(s, expr, arms=None): return s.at(s.h.shape(expr, turn=s.turn, arms=arms))
+    def verts(s, expr, arms=None):
+        if expr.get("eyeBlink", 0) > .9: expr = {**expr, "eyeWide": -s.p.get("rest", {}).get("eyeWide", 0)}             # shut is shut, however wide the eyes are else
+        return s.at(s.h.shape(expr, turn=s.turn, arms=arms))
     def tohead(s, q): return (q - s.t) @ s.R
     def fromhead(s, q): return q @ s.R.T + s.t
 

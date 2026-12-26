@@ -70,14 +70,14 @@ def face(q, body):
 
 def _facehair(q):
     p = q.p; out = []; w = p.get("brows", {}); ex, r = q.ex, q.r; rnd = np.random.RandomState(5); hc = p["hair"].get("colour", "#120C0A")
-    n = int(1100 * w.get("dense", 1)); t = rnd.rand(n) ** .9; hgt, arch, ang, thick, lng = (w.get(k, d) for k, d in (("height", 1.42), ("arch", .22), ("angle", 0), ("thick", .30), ("long", 1)))
+    n = int(900 * w.get("dense", 1)); t = rnd.rand(n) ** .82; hgt, arch, ang, thick, lng = (w.get(k, d) for k, d in (("height", 1.42), ("arch", .22), ("angle", 0), ("thick", .30), ("long", 1)))
     path = lambda t: (ex + r * (-1.12 + 2.75 * lng * t), r * (hgt + arch * np.sin(np.pi * np.clip(t * .82 + .08, 0, 1)) * 1.5 - arch * .75 + ang * (t - .5) - .35 * np.clip(t - .7, 0, 1) * (1 + arch)))
-    prof = thick * r * (1 - smooth(.55, 1.02, t) * .82) * np.sqrt(np.clip(t / .10, 0, 1)).clip(.25, 1); off = (rnd.rand(n) - .5) * 1.0; X, Z = path(t); Z = Z + off * prof
+    prof = thick * r * (1 - smooth(.55, 1.02, t) * .82) * (.45 + .55 * smooth(0, .30, t)); off = (rnd.rand(n) + rnd.rand(n) * .5 - .75) * 1.0; X, Z = path(t); Z = Z + off * prof
     t2 = np.clip(t + .05, 0, 1.2); dx, dz = path(t2)[0] - path(t)[0], path(t2)[1] - path(t)[1]; a = np.arctan2(dz, dx) - off * .45 + (1 - smooth(0, .22, t)) * .55 + rnd.randn(n) * .04; L = (.075 + .03 * rnd.rand(n)) * (.6 + .4 * smooth(0, .12, t)) * (r / .2) * (1 - .3 * t)
     s = np.linspace(0, 1, 5); pts = [];
     for sg in (1, -1):
         px = X[:, None] + np.cos(a - 0)[:, None] * L[:, None] * s; pz = Z[:, None] + np.sin(a)[:, None] * L[:, None] * s - (s ** 2) * L[:, None] * .12; pts += front(q, sg * px.ravel(), pz.ravel())
-    rad = np.tile(np.array([.0022, .0032, .0030, .0022, .0006]), (2 * n, 1)); out.append(("brows", Bind(q, pts), 5, rad, matt("browdye", w.get("colour", hc)), np.tile(np.array([-.001, .004, .007, .008, .006]), 2 * n)))
+    rad = np.tile(np.array([.0010, .0019, .0018, .0012, .0003]), (2 * n, 1)); out.append(("brows", Bind(q, pts), 5, rad, matt("browdye", w.get("colour", hc)), np.tile(np.array([-.001, .004, .007, .008, .006]), 2 * n)))
     b = p.get("beard")
     if b:
         mask = _onpoints(q, q.beard); x, nn = scatter(q, int(90000 * b.get("dense", 1)), lambda x, n_: mask(x) ** 1.5 * b.get("cover", 1)); L = b.get("long", .06) * (.6 + .6 * np.random.rand(len(x))); d = unit(np.stack([x[:, 0] * .25, np.zeros(len(x)) - .25, -np.ones(len(x))], 1) + np.random.randn(len(x), 3) * .22); d = unit(d - (d * nn).sum(1, keepdims=True) * nn + nn * b.get("lift", .5))
@@ -159,7 +159,7 @@ def _grow(q, st, name):
         if g("half"): m = m * (x[:, 0] * g("half") > 0)
         if g("bare"): m = m * (np.abs(x[:, 0] - st.get("part", 0)) > .012)                          # the parting shows a little skin
         return m
-    gx, gn = scatter(q, g("guides", 5200), chance); cx, cn = scatter(q, g("count", 150000), chance); cx = cx[:g("keep", 60000)]; cn = cn[:len(cx)]; m = g("points", 26)
+    gx, gn = scatter(q, g("guides", 5200), chance); cx, cn = scatter(q, g("count", 150000), chance); cx = cx[:g("keep", 76000)]; cn = cn[:len(cx)]; m = g("points", 26)
     a, h = where(q, gx); L = g("long", [1.6, 1.2, 1.4]); top = smooth(.45, .8, h); bk = smooth(100, 140, a); ln = (L[0] * top + (1 - top) * (L[1] * (1 - bk) + L[2] * bk)) * (1 + (np.random.rand(len(gx)) - .5) * g("uneven", .15))
     if g("fringe"): fr = g("fringe"); f = smooth(fr.get("width", 38) + 6, fr.get("width", 38) - 4, a) if False else (1 - smooth(fr.get("width", 38) - 6, fr.get("width", 38) + 6, a)) * (1 - smooth(fr.get("deep", .30), fr.get("deep", .30) + .08, hairline(q, st, gx))); ln = ln * (1 - f) + f * fr.get("long", 1.0) * (1 + (np.random.rand(len(gx)) - .5) * .2)
     else: f = np.zeros(len(gx))
@@ -218,7 +218,7 @@ def _lay(q, st, name, gx, G, cx, cn, side, m):
             h, nn_, _, d = q.solid.find_nearest(Vector(P[i, j]))
             if (Vector(P[i, j]) - h).dot(nn_) < 0 and d < .5: bad[i] = True; break
     P, n, fine, fly = P[~bad], int((~bad).sum()), fine[~bad], fly[~bad]
-    s = np.linspace(0, 1, m); rad = g("thick", .0052) * fine[:, None] * (1 - smooth(g("taper", .55), 1, s)[None] * .85) * np.where(fly, .6, 1)[:, None]; strands(name, P, rad, q.hairmat)
+    s = np.linspace(0, 1, m); rad = g("thick", .0044) * fine[:, None] * (1 - smooth(g("taper", .55), 1, s)[None] * .85) * np.where(fly, .6, 1)[:, None]; strands(name, P, rad, q.hairmat)
 
 
 def _cut(P, k):

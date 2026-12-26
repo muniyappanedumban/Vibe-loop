@@ -36,7 +36,7 @@
  "smile": 0.62,
  "rest": {
   "mouthSmile": 0.25,
-  "eyeWide": 0.5
+  "eyeWide": 0.62
  },
  "eyeSize": 1.5,
  "headSize": 1.08,
@@ -50,7 +50,7 @@
   "flush": 0.35,
   "lips": 0.4,
   "lipTone": "#8E5146",
-  "stubble": 0.5
+  "stubble": 0.65
  },
  "eyes": {
   "colour": "#33200F"
@@ -62,7 +62,7 @@
   "height": 1.22,
   "arch": 0.12,
   "thick": 0.38,
-  "angle": 0.1,
+  "angle": 0.05,
   "long": 0.84,
   "colour": "#1C120E"
  },
@@ -87,12 +87,12 @@
   }
  ],
  "beard": {
-  "long": 0.055,
-  "dense": 1.25,
+  "long": 0.0385,
+  "dense": 1.9,
   "cover": 0.95,
-  "thick": 0.002,
+  "thick": 0.0017,
   "lift": 0.2,
-  "colour": "#1C120E"
+  "colour": "#22150F"
  },
  "seed": 12
 }

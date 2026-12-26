@@ -141,8 +141,9 @@ def face(q, o, expr):
     for s, a, c in q.eyeobj:
         e = q.now[q.b.verts(f"helper-{s}-eye")]; m, r = H.ball(e); m = Vector(m); r *= 1.0
         d = (look - m).normalized(); face_ = Vector(q.R @ np.array([0, -1, 0])); d = (d * .8 + face_ * .2).normalized(); turn = Vector((0, -1, 0)).rotation_difference(d)
-        k = q.sockets["lr".index(s)]; k.rotation_mode = "QUATERNION"; k.rotation_quaternion = Vector((0, -1, 0)).rotation_difference(face_); k.location = m - face_ * r * .32; k.scale = (r * 1.36, r * .95, r * .78)
+        k = q.sockets["lr".index(s)]; k.rotation_mode = "QUATERNION"; k.rotation_quaternion = Vector((0, -1, 0)).rotation_difference(face_); k.location = m - face_ * r * .32; k.scale = (r * 1.46, r * .95, r * .80)
         for x in (a, c): x.rotation_mode = "QUATERNION"; x.rotation_quaternion = turn; x.location = m; x.scale = (r * 1.09, r * 1.01, r)
+    for x in [o for _, a, c in q.eyeobj for o in (a, c)] + q.sockets: x.hide_render = expr.get("eyeBlink", 0) > .9            # shut lids: nothing of the ball can shine through
     bpy.context.view_layer.update()
 
 
@@ -194,6 +195,27 @@ def lamps(q, S, f):
     for l in q.lamps: l.hide_render = True
     bg = S.world.node_tree.nodes["Background"].inputs[1]; old = bg.default_value; bg.default_value = 0; S.view_settings.view_transform = "Standard"; S.view_settings.look = "None"
     for j in range(14):
-        a = j * math.pi / 6; v = (0, -.28, .96) if j == 12 else (0, -.28, -.96) if j == 13 else (math.sin(a) * .985, -math.cos(a) * .985, .12); o = lamp(q, "side", [x * 8 + y for x, y in zip(v, (0, .3, -.3))], (3, 3), 900, (1, .97, .94), (0, .3, -.3)); o.parent = None; o.location = Vector([x * 8 + y for x, y in zip(v, (0, .3, -.3))]); S.render.filepath = f"{f}-{j:02d}.png"; bpy.ops.render.render(write_still=True); q.lamps.remove(o); bpy.data.objects.remove(o)
+        a = j * math.pi / 6; v = (0, -.28, .96) if j == 12 else (0, -.28, -.96) if j == 13 else (math.sin(a) * .985, -math.cos(a) * .985, .12); o = lamp(q, "side", [x * 8 + y for x, y in zip(v, (0, .3, -.3))], (3, 3), 1500, (1, .97, .94), (0, .3, -.3)); o.parent = None; o.location = Vector([x * 8 + y for x, y in zip(v, (0, .3, -.3))]); S.render.filepath = f"{f}-{j:02d}.png"; bpy.ops.render.render(write_still=True); q.lamps.remove(o); bpy.data.objects.remove(o)
     for l in q.lamps: l.hide_render = False
     bg.default_value = old; S.view_settings.view_transform = "AgX"; S.view_settings.look = "AgX - Medium High Contrast"
+
+
+KEYS = {"blinkLeft": {"eyeBlinkLeft": 1}, "blinkRight": {"eyeBlinkRight": 1}, "jaw": {"jawOpen": 1}, "smile": {"lift": .5, "mouthSmile": .3}, "browsUp": {"browInnerUp": 1, "browOuterUp": 1}, "browsDown": {"browDown": 1}, "eyesWide": {"eyeWide": 1}}
+
+
+def rig(q, o, poses):
+    """For a file that is moved by hand (--blend): face shapes as sliders on the skin, and five bones: chest, neck with head, both arms. The pictures don't need it."""
+    b = q.b; n = 13380; o.shape_key_add(name="Basis"); base = q.now[:n]
+    for k, e in {**KEYS, **{a: x for a, x in poses.items() if a}}.items(): s = o.shape_key_add(name=k); s.value = 0; s.data.foreach_set("co", q.verts(e)[:n].astype("f").ravel())
+    J = lambda s: q.now[list(b.group["joint-" + s][0])].mean(0); A = bpy.data.armatures.new("bones"); r = bpy.data.objects.new("bones", A); bpy.context.scene.collection.objects.link(r); bpy.context.view_layer.objects.active = r; bpy.ops.object.mode_set(mode="EDIT")
+    neck, head = J("neck"), J("head"); up = np.array([0, 0, 1.0])
+    for name, a, z, par in (("chest", neck - up * 2, neck, None), ("head", neck, head + up * 1.2, "chest"), ("arm.L", J("l-shoulder"), J("l-elbow"), "chest"), ("arm.R", J("r-shoulder"), J("r-elbow"), "chest")):
+        e = A.edit_bones.new(name); e.head, e.tail = a.tolist(), z.tolist(); e.parent = A.edit_bones.get(par) if par else None
+    bpy.ops.object.mode_set(mode="OBJECT"); w = {"head": b.w["head"][:n], "arm.L": b.w["L"][:n], "arm.R": b.w["R"][:n]}; w["chest"] = np.clip(1 - sum(w.values()), 0, 1)
+    for k, x in w.items():
+        g = o.vertex_groups.new(name=k)
+        for i in np.nonzero(x > .001)[0]: g.add([int(i)], float(x[i]), "REPLACE")
+    m = o.modifiers.new("bones", "ARMATURE"); m.object = r; o.modifiers.move(len(o.modifiers) - 1, 0); bpy.context.view_layer.update()
+    for x in list(bpy.context.scene.collection.objects):                         # hair, eyes, teeth, brows and what is worn on the head go with the head; garments stay with the chest
+        if x in (o, r) or x.type in ("LIGHT", "CAMERA", "EMPTY") or x.parent: continue
+        co = np.array([v[:] for v in x.bound_box]); mid = np.array(x.matrix_world @ Vector(co.mean(0))); m = x.matrix_world.copy(); x.parent = r; x.parent_type = "BONE"; x.parent_bone = "chest" if x in getattr(q, "garments", []) or mid[2] < neck[2] else "head"; x.matrix_world = m

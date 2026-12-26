@@ -10,7 +10,7 @@
  ],
  "frame": {
   "muscle": 0.5,
-  "weight": 0.45
+  "weight": 0.3
  },
  "face": {
   "eyes/*-eye-scale": 0.7,
@@ -37,7 +37,7 @@
  "smile": 0.52,
  "rest": {
   "mouthSmile": 0.25,
-  "eyeWide": 0.5
+  "eyeWide": 0.62
  },
  "eyeSize": 1.5,
  "headSize": 1.08,
@@ -63,7 +63,7 @@
   "height": 1.22,
   "arch": 0.12,
   "thick": 0.38,
-  "angle": 0.1,
+  "angle": 0.05,
   "long": 0.84,
   "colour": "#17100C"
  },

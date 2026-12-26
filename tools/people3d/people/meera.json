@@ -35,7 +35,7 @@
  "smile": 0.5,
  "rest": {
   "mouthSmile": 0.3,
-  "eyeWide": 0.15,
+  "eyeWide": 0.3,
   "browOuterUp": 0.1
  },
  "eyeSize": 1.46,
@@ -58,13 +58,13 @@
   "height": 1.36,
   "arch": 0.17,
   "thick": 0.32,
-  "angle": 0.12,
+  "angle": 0.03,
   "colour": "#20130D"
  },
  "hair": {
   "colour": "#1A0F0B",
   "comb": "part",
-  "part": 0.12,
+  "part": 0.14,
   "long": [
    2.7,
    2.3,
@@ -76,17 +76,22 @@
   "curl": 0.03,
   "wave": 1.5,
   "fringe": {
-   "long": 1.45,
-   "width": 24,
+   "long": 2.1,
+   "width": 26,
    "deep": 0.17,
-   "lift": 0.18,
+   "lift": 0.08,
    "dir": [
     1,
-    -0.15,
-    0.05
+    0.35,
+    0.0
+   ],
+   "open": [
+    0.46,
+    0.72
    ]
   },
-  "line": -0.06
+  "line": -0.06,
+  "uneven": 0.08
  },
  "wear": [
   {

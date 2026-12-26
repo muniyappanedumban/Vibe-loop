@@ -1,0 +1,125 @@
+{
+ "recipe": "dc6a2a48d528b8c7fb87102fc4036b399125f0d8a7a57c833a75eae4161df811",
+ "date": "2026-12-26",
+ "rows": [
+  {
+   "id": "eyesSame",
+   "ok": true,
+   "value": 0.0,
+   "want": "below 0.02",
+   "hint": "Give both eyes the same size and height"
+  },
+  {
+   "id": "eyesOpen",
+   "ok": true,
+   "value": 0.3835,
+   "want": "0.25 to 0.95",
+   "hint": "Change eyeWide in rest"
+  },
+  {
+   "id": "lidsOnEyes",
+   "ok": true,
+   "value": 0.9104,
+   "want": "above 0.90",
+   "hint": "The lid goes into the eye: lower eyeSize"
+  },
+  {
+   "id": "eyesShut",
+   "ok": true,
+   "value": -0.0002,
+   "want": "below 0.12",
+   "hint": "The lids don't close: lower eyeWide"
+  },
+  {
+   "id": "mouthShut",
+   "ok": true,
+   "value": 0.0082,
+   "want": "below 0.05",
+   "hint": "The lips stand apart: lower mouthSmile or smile"
+  },
+  {
+   "id": "mouthTalk",
+   "ok": true,
+   "value": 0.0846,
+   "want": "wider than shut",
+   "hint": "The mouth stays shut: raise jawOpen"
+  },
+  {
+   "id": "mouthLaugh",
+   "ok": true,
+   "value": 0.0855,
+   "want": "wider than shut",
+   "hint": "The mouth stays shut: raise jawOpen"
+  },
+  {
+   "id": "even",
+   "ok": true,
+   "value": 0.0003,
+   "want": "below 0.03 of the width",
+   "hint": "One half of the face differs: use * in the face names"
+  },
+  {
+   "id": "finite",
+   "ok": true,
+   "value": 0.0,
+   "want": "only numbers",
+   "hint": "A step made no number"
+  },
+  {
+   "id": "flat",
+   "ok": true,
+   "value": 0.0,
+   "want": "0 crushed faces",
+   "hint": "Lower the strongest face value"
+  },
+  {
+   "id": "moves_blink",
+   "ok": true,
+   "value": 0.2414,
+   "want": "below 0.6",
+   "hint": "A pose moves the face too far"
+  },
+  {
+   "id": "moves_talk",
+   "ok": true,
+   "value": 0.1106,
+   "want": "below 0.6",
+   "hint": "A pose moves the face too far"
+  },
+  {
+   "id": "moves_laugh",
+   "ok": true,
+   "value": 0.1226,
+   "want": "below 0.6",
+   "hint": "A pose moves the face too far"
+  },
+  {
+   "id": "adult",
+   "ok": true,
+   "value": 24.0,
+   "want": "18 to 30",
+   "hint": "Every person is a grown-up of 18 to 30"
+  },
+  {
+   "id": "dressed",
+   "ok": true,
+   "value": 2.0,
+   "want": "a garment",
+   "hint": "Give the person clothes"
+  },
+  {
+   "id": "described",
+   "ok": true,
+   "value": 54.0,
+   "want": "a sentence",
+   "hint": "Write what can be seen in says"
+  },
+  {
+   "id": "frame",
+   "ok": true,
+   "value": 0.06,
+   "want": "space above the head",
+   "hint": "Move the camera back: shot.far"
+  }
+ ]
+}

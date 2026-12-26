@@ -167,6 +167,7 @@ META["vibeArchive"] = ("glow", "vibeloop7", "normal", [])   # R167-10
 META["vibeFlow"] = ("glow", "vibeloop7", "normal", [])   # R167-15
 META["vibeStage"] = ("glow", "vibeloop3", "normal", [])   # R167-16
 META["avatarMaker"] = ("core", "vibeloop6", "normal", [])
+META["avatarPeople"] = ("core", "LoopVib15", "normal", ["avatarMaker"])
 META["tonePreview"] = ("hush", "vibeloop6", "normal", [])
 META["chatMultiSelect"] = ("hush", "vibeloop6", "normal", [])
 META["mentionJump"] = ("hush", "vibeloop6", "normal", [])

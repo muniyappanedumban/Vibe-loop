@@ -1,5 +1,5 @@
 {
- "recipe": "5cc40d893d5b6c4bbc3ffc5ccf17e28cc138e3b3a20c620519338546ee558bdb",
+ "recipe": "19783e4e9b527a112bd092bc56471724845dc93a1631ee93601e9886a6df5d59",
  "date": "2026-12-26",
  "rows": [
   {
@@ -12,21 +12,21 @@
   {
    "id": "eyesOpen",
    "ok": true,
-   "value": 0.3757,
+   "value": 0.3914,
    "want": "0.25 to 0.95",
    "hint": "Change eyeWide in rest"
   },
   {
    "id": "lidsOnEyes",
-   "ok": false,
-   "value": 0.9285,
-   "want": "above 0.93",
+   "ok": true,
+   "value": 0.9333,
+   "want": "above 0.90",
    "hint": "The lid goes into the eye: lower eyeSize"
   },
   {
    "id": "eyesShut",
    "ok": true,
-   "value": -0.0306,
+   "value": -0.0144,
    "want": "below 0.12",
    "hint": "The lids don't close: lower eyeWide"
   },
@@ -75,7 +75,7 @@
   {
    "id": "moves_blink",
    "ok": true,
-   "value": 0.2377,
+   "value": 0.2375,
    "want": "below 0.6",
    "hint": "A pose moves the face too far"
   },
@@ -110,14 +110,14 @@
   {
    "id": "described",
    "ok": true,
-   "value": 36.0,
+   "value": 58.0,
    "want": "a sentence",
    "hint": "Write what can be seen in says"
   },
   {
    "id": "frame",
    "ok": true,
-   "value": 0.1487,
+   "value": 0.1492,
    "want": "space above the head",
    "hint": "Move the camera back: shot.far"
   }

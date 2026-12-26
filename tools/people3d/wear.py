@@ -23,7 +23,7 @@ def cloth(name, w):
     if pt == "dots":
         v = q.n("TexVoronoi"); v.inputs["Scale"].default_value = 1 / s; v.inputs["Randomness"].default_value = w.get("random", 0); q.link(co, v.inputs["Vector"]); col = q.mix(q.math("LESS_THAN", v.outputs["Distance"], w.get("wide", .22)), col, d)
     if pt == "flowers":
-        v = q.n("TexVoronoi"); v.inputs["Scale"].default_value = 1 / s; v.inputs["Randomness"].default_value = .8; q.link(co, v.inputs["Vector"]); n = q.noise(6 / s, 1); col = q.mix(q.math("LESS_THAN", q.math("ADD", v.outputs["Distance"], q.math("MULTIPLY", n, .35)), w.get("wide", .42)), col, d); col = q.mix(q.math("LESS_THAN", v.outputs["Distance"], .10), col, rgb(w.get("third", "#F2B33D")))
+        v = q.n("TexVoronoi"); v.inputs["Scale"].default_value = 1 / s; v.inputs["Randomness"].default_value = .8; q.link(co, v.inputs["Vector"]); n = q.noise(6 / s, 1); col = q.mix(q.math("LESS_THAN", q.math("ADD", v.outputs["Distance"], q.math("MULTIPLY", n, .35)), w.get("petal", .42)), col, d); col = q.mix(q.math("LESS_THAN", v.outputs["Distance"], .10), col, rgb(w.get("third", "#F2B33D")))
     if pt == "blocks": col = q.mix(q.math("LESS_THAN", Z, w.get("at", -2.3)), col, d)
     if pt == "tie":
         col = q.mix(q.math("MULTIPLY", q.math("SUBTRACT", q.noise(.9, 4), .42), 5, True), col, d)
@@ -307,6 +307,13 @@ def chain(q, w, name):
     if w.get("pendant"): ballat(name, p[p[:, 1].argmin()] + [0, -.03, -.07], (.05, .025, .06), plain(name + "p", w["pendant"], .15, .3, .5))
 
 
+def hearing(q, w, name):
+    """A hearing aid behind one ear, with its thin tube."""
+    sg = w.get("side", 1); v = q.flat[:13380][q.ears]; v = v[v[:, 0] * sg > 0]; m = plain(name, w.get("colour", "#E8E4DC"), .3, 0, .4); top = v[:, 2].max(); y = v[:, 1].mean(); x = np.abs(v[:, 0]); at = lambda *p: q.fromhead(np.array(p, float)[None] * [[sg, 1, 1]])[0]; ex = x.max()
+    tube(name, line([at(ex - .04, y + .20, top - .34), at(ex + .01, y + .17, top - .15), at(ex + .00, y + .07, top + .03), at(ex - .03, y - .04, top + .06)], 24, 3), np.interp(np.linspace(0, 1, 24), [0, .3, .75, 1], [.075, .09, .07, .028]), m)
+    tube(name + "wire", line([at(ex - .03, y - .04, top + .06), at(ex - .05, y - .15, top - .05), at(ex - .10, y - .13, top - .24), at(ex - .16, y - .06, top - .30)], 24, 3), .017, plain(name + "w", w.get("colour", "#DDE6EA"), .2, 0, .5)); ballat(name + "tip", at(ex - .17, y - .04, top - .31), (.035,) * 3, m)
+
+
 def headphones(q, w, name):
     """Over the head, or round the neck (at: neck)."""
     m, pad = plain(name, w.get("colour", "#E9E7E2"), .35, 0, .3), plain(name + "pad", w.get("pad", "#26262B"), .7); acc = plain(name + "acc", w.get("accent", "#F0A43A"), .3, .5); ear = q.flat[:13380][q.ears]; ex = np.abs(ear[:, 0]).max()
@@ -397,7 +404,7 @@ def _cowl(q, w, name, m, face, cz):
     o = sweep(name + "cowl", R, m, thick=.025); q.garments.append(o)
 
 
-PIECES = dict(tee=tee, kurta=kurta, shirt=shirt, hoodie=hoodie, drape=drape, glasses=glasses, earrings=earrings, dot=dot, nosepin=nosepin, chain=chain, headphones=headphones, turban=turban, cap=cap, scarf=scarf)
+PIECES = dict(tee=tee, kurta=kurta, shirt=shirt, hoodie=hoodie, drape=drape, glasses=glasses, earrings=earrings, dot=dot, nosepin=nosepin, chain=chain, headphones=headphones, turban=turban, cap=cap, scarf=scarf, hearing=hearing)
 
 
 def dress(q, body):

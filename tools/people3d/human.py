@@ -95,6 +95,8 @@ class Human:
             j = s.joint(s.v0, f"{q.lower()}-shoulder"); r = rot((0, 0, 1), np.radians(a) * sg * b.w[q]); v = np.einsum("nij,nj->ni", r, v - j) + j
         for ax, d in zip(((0, 1, 0), (1, 0, 0), (0, 0, 1)), turn):      # turn (to the person's left), nod (down), tilt
             if d: r = rot(ax, np.radians(d) * b.w["head"]); c = nk * .6 + hd * .4; v = np.einsum("nij,nj->ni", r, v - c) + c
+        k = p.get("shoulders", .62); x = np.abs(v[:, 0]); over = np.maximum(0, x - .62); slim = .62 + over * k + (1 - k) * .30 * (1 - np.exp(-over / .30)); v = v.copy()       # shoulders as slim as the larger head asks for: they stand inside the picture
+        v[:, 0] = np.where(x > .62, np.sign(v[:, 0]) * (slim * (1 - b.w["head"]) + x * b.w["head"]), v[:, 0])
         return v
 
     def around(s, x): return np.stack([np.bincount(s.edges[:, 0], x[s.edges[:, 1], k], 13380) for k in range(3)], 1) / s.deg

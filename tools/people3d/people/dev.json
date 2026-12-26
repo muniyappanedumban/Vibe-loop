@@ -35,7 +35,7 @@
  "smile": 0.52,
  "rest": {
   "mouthSmile": 0.25,
-  "eyeWide": 0.5
+  "eyeWide": 0.62
  },
  "eyeSize": 1.5,
  "headSize": 1.08,
@@ -61,7 +61,7 @@
   "height": 1.22,
   "arch": 0.12,
   "thick": 0.38,
-  "angle": 0.1,
+  "angle": 0.05,
   "long": 0.84,
   "colour": "#17100C"
  },
@@ -108,7 +108,9 @@
    "colour": "#1D1D20",
    "thick": 0.017,
    "square": 3.2,
-   "tall": 0.86
+   "tall": 0.84,
+   "size": 1.42,
+   "down": -0.01
   }
  ],
  "seed": 8

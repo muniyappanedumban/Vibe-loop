@@ -36,7 +36,7 @@
  "smile": 0.5,
  "rest": {
   "mouthSmile": 0.3,
-  "eyeWide": 0.15,
+  "eyeWide": 0.28,
   "browOuterUp": 0.1
  },
  "eyeSize": 1.42,
@@ -59,7 +59,7 @@
   "height": 1.36,
   "arch": 0.17,
   "thick": 0.32,
-  "angle": 0.12,
+  "angle": 0.03,
   "colour": "#20130D"
  },
  "hair": {

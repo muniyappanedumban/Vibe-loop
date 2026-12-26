@@ -1,0 +1,109 @@
+{
+ "id": "bangs",
+ "age": 20,
+ "says": "Straight chin-length hair with a full fringe and a sage green jumper",
+ "body": "female",
+ "mix": [
+  0.05,
+  0.8,
+  0.15
+ ],
+ "face": {
+  "eyes/*-eye-scale": 0.9,
+  "eyes/*-eye-corner2": 0.35,
+  "eyes/*-eye-bag": -0.4,
+  "eyes/*-eye-height2": 0.35,
+  "nose/nose-scale-vert": -0.55,
+  "nose/nose-scale-horiz": -0.35,
+  "nose/nose-point": 0.35,
+  "nose/nose-point-width": -0.3,
+  "nose/nose-scale-depth": 0.25,
+  "mouth/mouth-upperlip-volume": 0.2,
+  "mouth/mouth-lowerlip-volume": 0.1,
+  "neck/neck-scale-horiz": -0.6,
+  "forehead/forehead-scale-vert": -0.4,
+  "head/head-oval": 0,
+  "chin/chin-width": -0.6,
+  "chin/chin-bones": -0.6,
+  "cheek/*-cheek-volume": 0.2,
+  "chin/chin-height": -0.2,
+  "cheek/*-cheek-bones": -0.15,
+  "head/head-scale-horiz": -0.3,
+  "eyes/*-eye-trans-in": 0.2,
+  "mouth/mouth-angles": 0.4,
+  "head/head-round": 0.6,
+  "eyes/*-eye-epicanthus": -0.4
+ },
+ "smile": 0.5,
+ "rest": {
+  "mouthSmile": 0.3,
+  "eyeWide": 0.28,
+  "browOuterUp": 0.1
+ },
+ "eyeSize": 1.44,
+ "headSize": 1.1,
+ "turn": [
+  6,
+  2,
+  0
+ ],
+ "skin": {
+  "tone": "#DDA97E",
+  "flush": 0.75,
+  "lips": 0.75,
+  "lipTone": "#A64B48"
+ },
+ "eyes": {
+  "colour": "#3A2012"
+ },
+ "brows": {
+  "height": 1.36,
+  "arch": 0.17,
+  "thick": 0.32,
+  "angle": 0.03,
+  "colour": "#20130D"
+ },
+ "hair": {
+  "colour": "#1A0F0B",
+  "comb": "part",
+  "part": 0,
+  "long": [
+   1.25,
+   0.95,
+   0.95
+  ],
+  "volume": 0.05,
+  "lift": 0.14,
+  "fall": 3.0,
+  "curl": 0,
+  "wave": 1.5,
+  "fringe": {
+   "long": 0.52,
+   "width": 40,
+   "deep": 0.32,
+   "lift": 0.1,
+   "dir": [
+    0.05,
+    -0.75,
+    -0.25
+   ],
+   "over": true,
+   "open": [
+    0,
+    0.7
+   ]
+  },
+  "line": -0.06,
+  "uneven": 0.04
+ },
+ "wear": [
+  {
+   "piece": "tee",
+   "colour": "#8FA886",
+   "kind": "knit",
+   "loose": 0.16,
+   "band": 0.16
+  }
+ ],
+ "seed": 22
+}

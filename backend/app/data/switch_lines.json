@@ -631,6 +631,10 @@
     "name": "Avatar maker",
     "line": "People can build a drawn avatar from parts and use it as their Glow or Hush photo."
   },
+  "avatarPeople": {
+    "name": "3D people",
+    "line": "People can pick one of 24 ready 3D characters with a background colour as their Glow or Hush photo."
+  },
   "backupReminder": {
     "name": "Data backup reminder",
     "line": "People can ask for a reminder every month or three months to download a copy of their data."

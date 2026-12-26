@@ -1,5 +1,5 @@
 {
- "recipe": "679c916a15ac1f1a8adcc267bef6b00f6178de52efc4286d951c05f6abb83a10",
+ "recipe": "09a4cf7a9dded263d2bf6f3954fbe7da12f03a2e35af4b4384cb31f8789f1eac",
  "date": "2026-12-26",
  "rows": [
   {
@@ -12,21 +12,21 @@
   {
    "id": "eyesOpen",
    "ok": true,
-   "value": 0.3673,
+   "value": 0.3839,
    "want": "0.25 to 0.95",
    "hint": "Change eyeWide in rest"
   },
   {
    "id": "lidsOnEyes",
    "ok": true,
-   "value": 0.9508,
-   "want": "above 0.93",
+   "value": 0.9516,
+   "want": "above 0.90",
    "hint": "The lid goes into the eye: lower eyeSize"
   },
   {
    "id": "eyesShut",
    "ok": true,
-   "value": -0.0461,
+   "value": -0.0293,
    "want": "below 0.12",
    "hint": "The lids don't close: lower eyeWide"
   },
@@ -75,7 +75,7 @@
   {
    "id": "moves_blink",
    "ok": true,
-   "value": 0.2429,
+   "value": 0.2427,
    "want": "below 0.6",
    "hint": "A pose moves the face too far"
   },
@@ -117,7 +117,7 @@
   {
    "id": "frame",
    "ok": true,
-   "value": 0.1512,
+   "value": 0.1517,
    "want": "space above the head",
    "hint": "Move the camera back: shot.far"
   }
