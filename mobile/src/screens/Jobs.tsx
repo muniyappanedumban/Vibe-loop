@@ -10,6 +10,8 @@ import { T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Tag, LoadError, useToast, LoadState } from '../components/UI';
 import { Fx, SkeletonCard, useMotion } from '../lib/motion';
 import { call } from '../lib/api';
+import { useNewest } from '../lib/newest';
+import { MoreRows } from '../components/ShowMore';
 import { confirm } from '../lib/dialog';
 import { parseWhen } from '../lib/whenField';
 import { t as $t, useConfig } from '../lib/config';
@@ -38,10 +40,10 @@ function JobRow({ j, onPress }: { j: any; onPress: () => void }) {
 /** EM-17-101 job discovery */
 export function Jobs({ navigation }: any) {
   const [q, setQ] = useState(''); const [mode, setMode] = useState<string | null>(null); const [type, setType] = useState<string | null>(null); const [state, setState] = useState('');
-  const [rows, setRows] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null);
+  const [list, setList] = useState<{ path: string; r: any } | null>(null); const rows: any[] | undefined = list?.r.items; const [err, setErr] = useState<string | null>(null); const ask = useNewest();
   const load = () => { setErr(null); const p = new URLSearchParams(); if (q.trim()) p.set('q', q.trim()); if (mode) p.set('mode', mode); if (type) p.set('type', type); if (state.trim()) p.set('state', state.trim());
-    call<any>('GET', `/hiring/jobs?${p}`).then(r => setRows(r.items)).catch(e => setErr(e.message)); };
-  useEffect(load, [mode, type]); const warm = useWarm();
+    const path = `/hiring/jobs?${p}`; ask(call<any>('GET', path), r => setList({ path, r }), e => setErr(e.message)); };
+  useEffect(load, [mode, type]); const warm = useWarm(); const row = (j: any) => <JobRow key={j.id} j={j} onPress={() => navigation.navigate('JobDetail', { id: j.id })} />;
   return (
     <View style={{ flex: 1 }}><Screen>
       {warm ? <WarmHeader kind="jobs" label={$t('app.warm.jobs', 'Jobs · work near you')} title="Jobs" sub="Verified employers · never pay to apply" /> : <Header title="Jobs" sub="Verified employers · never pay to apply" />}
@@ -56,7 +58,7 @@ export function Jobs({ navigation }: any) {
         <Btn small kind="ghost" title="Interviews" onPress={() => navigation.navigate('MyMeetings')} />
       </View>
       {err ? <LoadError msg={err} onRetry={load} /> : !rows ? <SkeletonCard media={false} /> : !rows.length ? <LoadState empty={"No open jobs match."} /> :
-        rows.map(j => <JobRow key={j.id} j={j} onPress={() => navigation.navigate('JobDetail', { id: j.id })} />)}
+        <>{rows.map(row)}<MoreRows path={list!.path} first={list!.r} row={row} /></>}
     </Screen></View>
   );
 }
@@ -125,7 +127,7 @@ export function MyApplications({ navigation }: any) {
 export function MyMeetings({ navigation }: any) {
   const pages = useConfig(x => (x.cfg.features as any).meetingPages === true); const [host, setHost] = useState(false);
   const [tab, setTab] = useState<'upcoming' | 'past'>('upcoming'); const [rows, setRows] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
-  const load = () => { setErr(null); setRows(null); call<any>('GET', `/meetings?when=${tab}`).then(r => { setRows(Array.isArray(r) ? r : r.items); setHost(r.canHost === true); }).catch(e => setErr(e.message)); };
+  const ask = useNewest(); const load = () => { setErr(null); setRows(null); ask(call<any>('GET', `/meetings?when=${tab}`), r => { setRows(Array.isArray(r) ? r : r.items); setHost(r.canHost === true); }, e => setErr(e.message)); };
   useEffect(load, [tab]); useEffect(() => navigation?.addListener?.('focus', () => { if (pages) load(); }), [navigation, pages, tab]);
   const upd = (m: any) => setRows(r => (r ?? []).map(x => x.id === m.id ? m : x)); const moBooked = useMotion('both.interview_booked');   // R124 (OFF)
   const respond = (id: string, response: 'accept' | 'decline') => call<any>('POST', `/meetings/${id}/respond`, { response }).then(upd).catch(e => show(e.message, 'err'));

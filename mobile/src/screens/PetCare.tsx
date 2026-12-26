@@ -7,6 +7,7 @@ import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen } from '../components/UI';
 import { TourSpot } from '../components/Tour';
 import { call } from '../lib/api';
+import { useNewest } from '../lib/newest';
 import { flash } from '../lib/flash';
 import { confirm } from '../lib/dialog';
 import { MOODS, cap, guessLine, tabsOf, week, words, type Care, type Food, type Guess, type Kept, type Mood } from '../lib/petCare';
@@ -100,7 +101,7 @@ function Foods({ c, toMap }: { c: Care; toMap: () => void }) {
 export function PetFun({ toCamera, toMotion }: { toCamera: (look: string) => void; toMotion: () => void }) {
   const [st, setSt] = useState<Record<string, string[]> | null>(null); const [snd, setSnd] = useState<{ name: string; url: string }[] | null>(null); const [kind, setKind] = useState<'home' | 'wild'>('home'); const [looks, setLooks] = useState<string[] | null>(null);
   useEffect(() => { call<{ stickers: Record<string, string[]> }>('GET', '/pets/fun/stickers').then(r => setSt(r.stickers)).catch(() => setSt(null)); call<{ looks: string[] }>('GET', '/pets/fun/magic').then(r => setLooks(r.looks)).catch(() => setLooks(null)); }, []);
-  useEffect(() => { call<{ sounds: { name: string; url: string }[] }>('GET', `/pets/fun/sounds?kind=${kind}`).then(r => setSnd(r.sounds)).catch(() => setSnd(null)); }, [kind]);
+  const ask = useNewest(); useEffect(() => { ask(call<{ sounds: { name: string; url: string }[] }>('GET', `/pets/fun/sounds?kind=${kind}`), r => setSnd(r.sounds), () => setSnd(null)); }, [kind]);
   const play = (url: string) => require('react-native').Linking.openURL(url);
   return <>
     {st ? <Card style={gap}><Text style={T.h3}>{$t(K + 'stickers', 'Stickers with words')}</Text><View style={wrap}>{Object.values(st).flat().map(w => <Chip key={w} label={w} onPress={() => require('react-native').Share.share({ message: w })} />)}</View></Card> : null}

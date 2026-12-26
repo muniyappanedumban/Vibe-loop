@@ -7,6 +7,7 @@ import { Screen, Header, Btn, Field, LoadState, Segmented, ToggleRow, useToast }
 import { Card, Text } from './rjiKit';
 import { C, S, T } from '../theme/tokens';
 import { call } from '../lib/api';
+import { useNewest } from '../lib/newest';
 import { ago } from '../lib/businessMore';
 import { t as $t, useConfig } from '../lib/config';
 
@@ -52,7 +53,7 @@ export function BusinessComplain({ route }: any) {
 /** The business's side: every complaint, with its answer. */
 export function BusinessCases() {
   const on = useOn(); const navigation = useNavigation<any>(); const [state, setState] = useState<'open' | 'solved'>('open'); const [d, setD] = useState<Case[] | null>(null); const [err, setErr] = useState<string | null>(null);
-  const load = useCallback(() => { if (!on) return; setErr(null); call<{ items: Case[] }>('GET', `/org/cases?state=${state}`).then(x => setD(x.items)).catch(x => setErr(x?.message ?? $t('app.screens.BusinessCases.not_loaded', 'Not loaded'))); }, [on, state]);
+  const ask = useNewest(); const load = useCallback(() => { if (!on) return; setErr(null); ask(call<{ items: Case[] }>('GET', `/org/cases?state=${state}`), x => setD(x.items), x => setErr(x?.message ?? $t('app.screens.BusinessCases.not_loaded', 'Not loaded'))); }, [on, state]);
   useEffect(() => { setD(null); load(); }, [load]); const { toast, busy, run } = useWork(load); const title = $t('app.screens.BusinessCases.complaints', 'Complaints'); if (!on) return <Off title={title} />;
   return <View style={{ flex: 1 }}><Screen><Header title={title} onBack={() => navigation.goBack()} />
     <Segmented options={[{ key: 'open', label: $t('app.screens.BusinessCases.open', 'Open') }, { key: 'solved', label: $t('app.screens.BusinessCases.solved', 'Solved') }]} value={state} onChange={setState} style={{ marginBottom: S.sm }} />

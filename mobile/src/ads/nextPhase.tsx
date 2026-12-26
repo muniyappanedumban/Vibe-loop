@@ -9,6 +9,7 @@ import { FieldRow } from '../components/FieldRow';
 import { PhoneField } from '../components/PhoneField';
 import { AskRajiHere } from '../components/AskRajiHere';
 import { moduleCall } from '../lib/api';
+import { useNewest } from '../lib/newest';
 import { t as $t, useSwitch } from '../lib/config';
 
 const call = moduleCall('ads'); const K = 'app.ads.next.'; const enc = encodeURIComponent;
@@ -227,7 +228,7 @@ export function BusinessMarketing() {
   const [ev, setEv] = useState<any>(null); const [adv, setAdv] = useState<any>(null); const [rep, setRep] = useState<any>(null); const [nn, setNn] = useState(''); const [nv, setNv] = useState(''); const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => { call<any>('GET', '/business/ads/metrics').then(setM, () => setM(null)); call<any>('GET', '/business/measure/analytics').then(setAn, () => setAn(null)); call<any>('GET', '/business/measure/events').then(setEv, () => setEv(null));
     call<any>('GET', '/business/ads/advice').then(setAdv, () => setAdv(null)); call<any>('GET', '/business/ads/repeat').then(setRep, () => setRep(null)); }, []);
-  useEffect(() => { call<any>('GET', `/business/measure/attribution?model=${model}`).then(setAt, () => setAt(null)); }, [model]);
+  const askModel = useNewest(); useEffect(() => { askModel(call<any>('GET', `/business/measure/attribution?model=${model}`), setAt, () => setAt(null)); }, [model]);
   if (!m && !at && !an && !ev && !adv && !rep) return null;
   const n = (x: number | null, f: (y: number) => string = String) => (x == null ? '-' : f(x));
   return <Card style={{ marginTop: S.md, gap: S.sm }}><Text style={T.h3}>{$t(K + 'mk_biz', 'Marketing results')}</Text>

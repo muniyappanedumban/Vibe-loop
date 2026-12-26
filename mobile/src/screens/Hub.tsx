@@ -50,6 +50,7 @@ import { dropHeight, dropWidth } from '../lib/profileTheme';
 import { Icon, IconName } from '../components/Icon';
 import { ShortIdChip } from '../components/ShortIdChip';
 import { call, online, useSession } from '../lib/api'; import { ProfileNote } from '../components/ProfileNote'; import { SharedFriends } from '../components/FoundParts';
+import { call, online, useSession } from '../lib/api'; import { ProfileNote } from '../components/ProfileNote'; import { MoreRows } from '../components/ShowMore';
 import { useConfig, useFeature } from '../lib/config';
 import { VoiceAsk } from './Saathi';
 import { readNext } from '../lib/learnNext';
@@ -530,14 +531,15 @@ function ShopShelf({ creatorId, navigation }: { creatorId: string; navigation: a
 
 /** R163 "Tagged" (features.taggedTab, OFF): Drops by others that name this person as an accepted collaborator. The server applies every visibility rule. */
 function TaggedShelf({ id, navigation }: { id: string; navigation: any }) {
-  const on = useConfig(s => (s.cfg.features as any).taggedTab === true); const [items, setItems] = useState<any[]>([]);
-  useEffect(() => { if (on && online() && id) call<any>('GET', `/users/${id}/tagged`).then(r => setItems(r.items ?? [])).catch(() => setItems([])); }, [on, id]);
+  const on = useConfig(s => (s.cfg.features as any).taggedTab === true); const [d, setD] = useState<any>(null); const items: any[] = d?.items ?? []; const path = `/users/${id}/tagged`;
+  useEffect(() => { if (on && online() && id) call<any>('GET', path).then(setD).catch(() => setD(null)); }, [on, id]);
   if (!on || !items.length) return null;
+  const cell = (p: any) => <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={p.text || $t("app.screens.Hub.tagged_drop", "Tagged Drop")} onPress={() => navigation.navigate('PostDetail', { id: p.id })} style={{ width: '32%', aspectRatio: 1, borderRadius: 10, backgroundColor: `hsl(${p.hue ?? 200}, 60%, 85%)`, padding: vsp(6), justifyContent: 'flex-end' }}>
+    <Text style={T.small} numberOfLines={3}>{p.text}</Text></Pressable>;
   return (
-    <CollapsibleSection screen="CreatorProfile" id="tagged" index={1} title={`${$t("app.screens.Hub.tagged", "Tagged")} · ${items.length}`}>
+    <CollapsibleSection screen="CreatorProfile" id="tagged" index={1} title={`${$t("app.screens.Hub.tagged", "Tagged")} · ${items.length}${d.nextCursor ? '+' : ''}`}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-        {items.map(p => <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={p.text || $t("app.screens.Hub.tagged_drop", "Tagged Drop")} onPress={() => navigation.navigate('PostDetail', { id: p.id })} style={{ width: '32%', aspectRatio: 1, borderRadius: 10, backgroundColor: `hsl(${p.hue ?? 200}, 60%, 85%)`, padding: vsp(6), justifyContent: 'flex-end' }}>
-          <Text style={T.small} numberOfLines={3}>{p.text}</Text></Pressable>)}
+        {items.map(cell)}<MoreRows path={path} first={d} row={cell} />
       </View>
     </CollapsibleSection>
   );

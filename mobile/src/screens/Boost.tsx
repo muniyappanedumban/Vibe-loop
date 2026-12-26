@@ -11,6 +11,7 @@ import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Row, Chip, Field, StatStrip, Tag, LoadError, useToast } from '../components/UI';
 import { SkeletonCard, FadeInUp } from '../lib/motion';
 import { call, online } from '../lib/api';
+import { useNewest } from '../lib/newest';
 import { boostCount, boostViews } from '../lib/boostRules';
 import { SandboxBadge } from './Business';
 import { Mo } from '../lib/motionKit';
@@ -27,11 +28,11 @@ export function BoostCreate({ navigation, route }: any) {
   const targetKind: 'post' | 'blink' = route?.params?.targetKind ?? 'post'; const targetId: string = route?.params?.targetId; const preview: string = route?.params?.title ?? '';
   const { toast, show } = useToast(); const [budget, setBudget] = useState('200'); const [days, setDays] = useState(3); const [mult, setMult] = useState(1.25);
   const [q, setQ] = useState<any>(null); const [err, setErr] = useState<{ status?: number; msg: string } | null>(null); const [busy, setBusy] = useState(false);
-  const paise = Math.round(Number(budget || 0) * 100);
+  const paise = Math.round(Number(budget || 0) * 100); const ask = useNewest();      // the price of the amount typed last, never of the one before it
   useEffect(() => {
     if (!online()) { setErr({ msg: 'Sign in to boost your posts.' }); return; }
-    if (paise < 100) { setQ(null); return; }
-    const t = setTimeout(() => call<any>('GET', `/boosts/quote?budget=${paise}`).then(r => { setQ(r); setErr(null); if (r?.maxMultiplier) setMult(m => m <= r.maxMultiplier ? m : Math.max(MULTS[0], ...MULTS.filter(x => x <= r.maxMultiplier))); }).catch(e => setErr({ status: e.status, msg: e.message })), 250);
+    if (paise < 100) { ask(Promise.resolve(null), setQ); return; }
+    const t = setTimeout(() => ask(call<any>('GET', `/boosts/quote?budget=${paise}`), r => { setQ(r); setErr(null); if (r?.maxMultiplier) setMult(m => m <= r.maxMultiplier ? m : Math.max(MULTS[0], ...MULTS.filter(x => x <= r.maxMultiplier))); }, e => setErr({ status: e.status, msg: e.message })), 250);
     return () => clearTimeout(t);
   }, [paise]);
   const buy = async () => {

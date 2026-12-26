@@ -9,6 +9,7 @@ import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Row, Section, ToggleRow, Field, LoadError, useToast } from '../components/UI';
 import { SkeletonCard } from '../lib/motion';
 import { call, online } from '../lib/api';
+import { useNewest } from '../lib/newest';
 import { MyAlgorithmRow } from './MyAlgorithm';
 import { KeepSearches } from '../components/FoundParts';
 import { FeedDiscovery } from '../components/FeedDiscovery';
@@ -27,12 +28,11 @@ export function FeedPrefs({ navigation }: any) {
   const { toast, show } = useToast(); const [err, setErr] = useState<string | null>(null);
   const [dial, setDial] = useState<Dial | null>(null); const [mine, setMine] = useState<string[]>([]); const [catalog, setCatalog] = useState<string[]>([]);
   const [prefs, setPrefs] = useState<Prefs | null>(null); const [mod, setMod] = useState<'glow' | 'hush'>('glow'); const [kw, setKw] = useState(''); const [dur, setDur] = useState('30d'); const [pz, setPz] = useState<{ activity: boolean; crossModule: boolean } | null>(null); const [hist, setHist] = useState<any[]>([]);
-  const load = () => {
+  const ask = useNewest(); const load = () => {
     if (!online()) { setErr('Sign in to change your Stream preferences.'); return; }
     setErr(null);
-    Promise.all([call<Dial>('GET', '/me/feed-dial'), call<any>('GET', '/me/interests'), call<Prefs>('GET', `/me/content-prefs?module=${mod}`), call<any[]>('GET', `/me/search-history?module=${mod}`).catch(() => [])])
-      .then(([d, i, h, s]) => { setDial(d); setMine(i.interests ?? i ?? []); setCatalog(names(i.catalog ?? i.available ?? [])); setPrefs(h); call<any>('GET', '/me/personalization').then(setPz).catch(() => {}); setHist(s); })
-      .catch(e => setErr(e.message));
+    ask(Promise.all([call<Dial>('GET', '/me/feed-dial'), call<any>('GET', '/me/interests'), call<Prefs>('GET', `/me/content-prefs?module=${mod}`), call<any[]>('GET', `/me/search-history?module=${mod}`).catch(() => [])]),
+      ([d, i, h, s]) => { setDial(d); setMine(i.interests ?? i ?? []); setCatalog(names(i.catalog ?? i.available ?? [])); setPrefs(h); call<any>('GET', '/me/personalization').then(setPz).catch(() => {}); setHist(s); }, e => setErr(e.message));
   };
   useEffect(load, [mod]);
   const no = (e: any) => show(e.message, 'err');
