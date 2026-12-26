@@ -50,6 +50,7 @@ import { call, online, useSession } from '../lib/api';
 import { area, enquiryCreative, enquiryProblem, LEAD_WORDS, partBody, townsProblem, type Enquiry, type Part } from '../lib/adEnquiry';
 import { LocationPicker } from '../components/LocationPicker';
 import { PaySheet, PayOrder } from '../components/PaySheet';
+import { RajiAdIdeas } from '../components/RajiAdIdeas';
 import { countWord } from '../lib/glowGaps';
 import { CompanyRow } from './CompanyPanel';
 import { reachBody } from '../lib/adTools';
@@ -304,6 +305,7 @@ function CampaignForm({ navigation, route, o }: { navigation: any; route: any; o
       </>) : step === 4 ? (<>
         {looks.length ? <LookPick open={looks} look={picked} onLook={setLook} problem={lookNo} /> : null}
         <Field label={$t("app.screens.Business.headline", "Headline")} value={title} onChangeText={setTitle} maxLength={80} />
+        <RajiAdIdeas kind="headline" about={body || title} onPick={l => setTitle(l.slice(0, 80))} />
         <Field label={$t("app.screens.Business.text", "Text")} value={body} onChangeText={setBody} maxLength={200} multiline />
         <Field label={$t("app.screens.Business.button", "Button")} value={cta} onChangeText={setCta} maxLength={30} />
         <ButtonPicks list={leads ? [] : buttonsFor(ap.buttons, picked)} now={cta} onPick={setCta} />
@@ -311,7 +313,7 @@ function CampaignForm({ navigation, route, o }: { navigation: any; route: any; o
         {ap.links && al ? <><LinkKinds a={al} />{al.links.includes('inside') ? <MyPages onPick={setUrl} /> : null}<LinkCheckCard url={url} a={al} onState={(no, busy) => setLink({ no, busy })} /></> : null}
         <Text style={[T.tiny, { marginBottom: 8 }]}>{$t("app.screens.Business.image_or_video_optional", "IMAGE OR VIDEO (OPTIONAL)")}</Text>
         <MediaTray magic="ads" tray={tray} onError={m => show(m, 'err')} editable={false} />
-        {ap.words ? <AdWordsFields w={words} set={setWords} taglines={ap.taglines} /> : null}
+        {ap.words ? <AdWordsFields w={words} set={setWords} taglines={ap.taglines} about={[title, body].filter(Boolean).join('. ')} /> : null}
         {ap.access ? <AccessFields w={words} set={setWords} video={video} media={tray.items.length > 0} /> : null}
         {wordsNo ? <Text accessibilityLiveRegion="polite" style={[T.small, { color: C.danger, marginBottom: 8 }]}>{wordsNo}</Text> : null}
         {ap.words || ap.links ? <AdPreview c={{ type: kind, placements: places, creative: { title: title.trim(), body: body.trim(), cta, url: url || (PROFILE_BUTTONS.includes(cta) ? 'profile' : ''), ...partsOf(wordsBody(words), { tagline: ap.words, access: false }) } }} /> : null}
@@ -348,7 +350,7 @@ function FixPart({ p, onSent, onFail, change, keep }: { p: Part; onSent: () => v
     try { const url = tray.items.length ? (await tray.uploadAll())[0] : undefined; await call('PUT', `/business/creatives/${p.id}`, partBody(p, title, body, url)); if (!keep) await call('POST', `/business/creatives/${p.id}/submit`); onSent(); }
     catch (e: any) { setErr(e.message); onFail(); } finally { release(); setBusy(false); } };
   return <Card style={{ marginTop: S.md }}><Text style={T.h3}>{change ? $t('app.ads.versions.change_title', 'Change this version') : p.status === 'draft' ? own ? $t("app.screens.Business.part_not_sent", "The ad’s button hasn’t been sent yet") : $t('app.ads.versions.not_sent', 'This version hasn’t been sent yet') : own ? $t("app.screens.Business.part_not_approved", "The ad’s button wasn’t approved") : $t('app.ads.versions.not_approved', 'This version wasn’t approved')}</Text>{change && ['approved', 'pending'].includes(p.status) ? <Text style={[T.small, { marginBottom: S.sm }]}>{p.status === 'approved' ? $t('app.ads.versions.change_live', 'After a change it isn’t shown until our team has checked it again. To keep it running, make a copy and change the copy.') : $t('app.ads.versions.change_wait', 'It is being checked now. After a change it is sent again.')}</Text> : null}{p.reviewNote ? <Text style={T.small}>{p.reviewNote}</Text> : null}
-    <Field label={$t("app.screens.Business.headline", "Headline")} value={title} onChangeText={setTitle} maxLength={80} /><Field label={$t("app.screens.Business.text", "Text")} value={body} onChangeText={setBody} maxLength={200} multiline />
+    <Field label={$t("app.screens.Business.headline", "Headline")} value={title} onChangeText={setTitle} maxLength={80} /><RajiAdIdeas kind="headline" about={body || title} onPick={l => setTitle(l.slice(0, 80))} /><Field label={$t("app.screens.Business.text", "Text")} value={body} onChangeText={setBody} maxLength={200} multiline />
     {p.media.length === 1 ? <><Text style={T.small}>{$t("app.screens.Business.another_picture", "Another picture (optional)")}</Text><MediaTray magic="ads" tray={tray} onError={setErr} editable={false} /></> : null}
     {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{err}</Text> : null}
     <Btn small title={busy ? '…' : keep ? $t('app.ads.versions.save_change', 'Save') : p.status === 'draft' ? $t("app.screens.Business.submit_for_review", "Submit for review") : $t("app.screens.Business.send_again", "Send again")} disabled={busy || !title.trim()} onPress={send} style={{ marginTop: S.sm }} /></Card>;

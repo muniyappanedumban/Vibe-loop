@@ -184,3 +184,9 @@ test('words people read: in the shared list, never "unlimited" or "lifetime", no
   const day = 86400e3, now = Date.now(); assert.equal(used.get('st_scheduled'), sayOf({ status: 'approved', startAt: now + day, endAt: now + 2 * day }, now).label);
   for (const [k, en] of asksFor(false)) assert.equal(used.get('ask_' + k), en);
 });
+
+test('ideas for a line stand beside every headline and the tagline, and there are never two lists of ready lines', () => {
+  const b = fs.readFileSync(path.join(import.meta.dirname, '../src/screens/Business.tsx'), 'utf8'), x = fs.readFileSync(path.join(import.meta.dirname, '../src/ads/adExtras.tsx'), 'utf8');
+  assert.equal(b.match(/<RajiAdIdeas kind="headline" [^>]*?=> setTitle\(l\.slice\(0, 80\)\)/g)?.length, 2);
+  assert.match(x, /taglines && !ideas \? <ReadyTaglines/); assert.match(x, /<RajiAdIdeas about=\{about\}/);
+});
