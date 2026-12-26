@@ -1,0 +1,55 @@
+// People in what one makes (avatarUse, studioVoice; both OFF). Only drawn stand-ins and made-up addresses: no photo of anybody.
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+import * as P from '../src/lib/people.ts'; import { groundOps, thingOps } from '../src/lib/groundPicture.ts'; import { isMine, madeFrom, noteMine } from '../src/lib/mineMark.ts'; import { moveTo } from '../src/lib/accountScope.ts';
+import * as E from '../src/lib/studioEdit.ts'; import { filmBody, turnsOf } from '../src/lib/studioTemplates.ts'; import { comicOf, storyPages } from '../src/lib/storyKinds.ts'; import { LOOKS } from '../src/lib/designKinds.ts'; import { handedOn, makeTray } from '../src/lib/tray.ts';
+const src = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'), back = (f: string) => readFileSync(new URL(`../../backend/app/${f}`, import.meta.url), 'utf8');
+const pics = (n: string) => ({ plain: `/p/${n}.webp`, talk: `/p/${n}-talk.webp`, blink: `/p/${n}-blink.webp`, laugh: `/p/${n}-laugh.webp` });
+const all = (mine: P.MineToo | null = null): P.People => ({ items: [{ id: 'meera', name: 'Meera', alt: '', ratio: 0.5, pics: pics('meera'), wears: ['saree'] }], mine, clothes: [], grounds: [], things: [], most: 3, fallMost: 40 });
+const own = (p: Partial<P.MineToo> = {}): P.MineToo => ({ have: true, at: 1, allowed: true, stale: false, waiting: false, ratio: 0.6, sets: { '': { at: 1, waiting: false, plain: '/media/a.png' } }, ...p });
+const person = (id: string, act?: string): E.Item => ({ id, at: 0, until: 9, layer: { kind: 'person', who: 'meera', ...(act ? { act } : {}) } } as any), voice = (id: string, at: number, until: number, by?: string): E.Item => ({ id, at, until, ...(by ? { by } : {}) } as any);
+
+test('the pictures of a person: ours with a dress over them, the own one only in clothes that were drawn, nobody unknown', () => {
+  assert.equal(P.picsOf(null, 'meera'), null); assert.equal(P.picsOf(all(), 'nobody'), null); assert.equal(P.picsOf(all(), 'mine'), null);
+  assert.equal(P.picsOf(all(), 'meera')!.over, undefined); assert.equal(P.picsOf(all(), 'meera', 'saree')!.over, '/p/meera-wear-saree.webp'); assert.equal(P.picsOf(all(), 'meera', 'suit')!.over, undefined);
+  assert.equal(P.picsOf(all(own()), 'mine')!.ratio, 0.6); assert.equal(P.picsOf(all(own()), 'mine', 'saree'), null); assert.equal(P.picsOf(all(own({ have: false })), 'mine'), null); });
+test('what the own avatar still needs', () => { assert.equal(P.nextFor(null), 'none'); assert.equal(P.nextFor(own({ have: false })), 'make'); assert.equal(P.nextFor(own({ stale: true })), 'draw'); assert.equal(P.nextFor(own(), 'saree'), 'draw');
+  assert.equal(P.nextFor(own({ sets: { '': { at: 1, waiting: true } } })), 'wait'); assert.equal(P.nextFor(own()), 'ready'); });
+test('the face: mouth closed when nobody speaks, both ways while speaking, a blink now and then, nothing at all when still', () => {
+  const at = (talk: boolean, still = false) => Array.from({ length: 100 }, (_, i) => P.faceNow(i / 10, talk, still));
+  assert.ok(!at(false).includes('talk')); assert.ok(at(true).includes('talk') && at(true).includes('plain')); assert.equal(at(true).filter(x => x === 'blink').length, 4); assert.deepEqual([...new Set(at(true, true))], ['plain']); assert.equal(P.faceNow(0.1, false, false, 'laugh'), 'laugh'); });
+test('the voice belongs to the one it was given to, else to the first who talks', () => { const a = person('a', 'still'), b = person('b'), c = person('c'), xs = [a, b, c];
+  assert.deepEqual(xs.map(x => P.talks(x, xs, [voice('v', 1, 2)], 1.5)), [false, true, false]); assert.deepEqual(xs.map(x => P.talks(x, xs, [voice('v', 1, 2, 'c')], 1.5)), [false, false, true]);
+  assert.equal(P.talks(b, xs, [voice('v', 1, 2)], 2), false); assert.equal(P.talks(b, xs, [voice('v', 1, 2, 'gone')], 1), true); });
+test('captions without a voice are timed as on the server', () => { assert.deepEqual(P.quietLines(''), []); assert.deepEqual(P.quietLines('Hello there. One two three four five six!', 1), [{ at: 1, until: 2.6, text: 'Hello there.' }, { at: 2.6, until: 4.88, text: 'One two three four five six!' }]);
+  assert.match(back('studio_voice.py'), /max\(1\.6, 0\.38 \* len\(s\.split\(\)\)\)/); assert.ok(P.sentences('word '.repeat(200)).every(s => s.length <= 240)); assert.equal(P.sentences('x'.repeat(500)).join(''), 'x'.repeat(500)); assert.deepEqual(P.sentences('नमस्ते। चलो'), ['नमस्ते।', 'चलो']); });
+test('falling shapes spread over the picture, fall one eighth a second and stand where the film puts them', () => { const a = P.fallAt(40, 0), b = P.fallAt(40, 2); assert.match(back('studio_person.py'), /0\.5698402910 % 1, \(i \+ 1\) \* 0\.7548776662 % 1/);
+  assert.ok(a.every((p, i) => p.x >= 0 && p.x < 1 && p.y >= 0 && p.y < 1 && Math.abs(((b[i].y - p.y + 1) % 1) - 0.25) < 1e-9)); for (let k = 0; k < 4; k++) { assert.ok(a.filter(p => Math.floor(p.x * 4) === k).length >= 7); assert.ok(a.filter(p => Math.floor(p.y * 4) === k).length >= 7); } assert.deepEqual(P.fallAt(0, 3), []); });
+
+const wear = JSON.parse(back('data/avatar_wear.json'));
+test('every ground fills every shape of picture, every thing fits its square', () => {
+  for (const g of wear.grounds) for (const [w, h] of [[1080, 1920], [1080, 1350], [1080, 1080], [1920, 1080]]) { const o = groundOps(g, w, h) as any[]; assert.deepEqual([o[0].t, o[0].x, o[0].y, o[0].w, o[0].h], ['rect', 0, 0, w, h], g.id); assert.ok(o[0].fill, g.id);
+    assert.ok(o.length >= g.parts.length); if (g.parts.length > 1) assert.ok(o.slice(1).every(p => p.t === 'path' && p.at.every(Number.isFinite)), g.id);
+    if (g.parts.length > 1) { const k = o[1].at[2], xs = o.slice(1).map(p => p.at[0]); assert.ok(Math.min(...xs) - 60 * k <= 0.01 && Math.max(...xs) + 60 * k >= w - 0.01, `${g.id} ${w}x${h}`); } }
+  for (const t of wear.things) assert.equal(thingOps(t.parts, 512).length, t.parts.length); });
+
+test('a picture with the avatar stays known through every step, and leaving the account forgets it', () => { moveTo('a', () => {}); noteMine('file:///a.png?x=1'); assert.ok(isMine('file:///a.png')); assert.equal(isMine(null), false); assert.equal(madeFrom('file:///b.png', 'file:///c.png', null), 'file:///b.png'); assert.equal(isMine('file:///b.png'), false);
+  madeFrom('file:///b.png', undefined, 'file:///a.png'); assert.ok(isMine('file:///b.png')); moveTo('b', () => {}); assert.equal(isMine('file:///a.png'), false); assert.match(src('lib/uploads.ts'), /isMine/); });
+
+test('a person, a fall and the ready film stay through opening, saving and splitting', () => { let p = E.addFiles(E.blank('x'), [{ url: '/media/a.mp4', name: 'a', kind: 'video', dur: 10 }]); p = E.addItem(p, 'overlay', { at: 0, until: 9, layer: { kind: 'person', who: 'meera', wear: 'saree', value: 'Meera', x: 0.3, y: 0.7, scale: 1 } } as any);
+  p = E.addItem(p, 'overlay', { at: 0, until: 9, layer: { kind: 'fall', what: 'petals', colours: ['#FF0000'], many: 20 } } as any); p = { ...p, ready: { fest: 'onam', who: 'Family', lang: 'ml' } }; const q = E.open(JSON.parse(JSON.stringify(p))); assert.deepEqual(q.tracks, p.tracks); assert.deepEqual(q.ready, p.ready);
+  assert.equal(E.items(q, 'overlay').filter(P.isPerson).length, 1); assert.equal(E.items(q, 'overlay').filter(P.isFall).length, 1); assert.equal(E.open({ ...p, ready: { fest: 1 } }).ready, undefined); });
+
+test('who says what: two people at most, and only what is chosen is sent', () => { const t = turnsOf('Asha: Hi\nthere\nRavi: Hello\nAsha: Bye'); assert.deepEqual(t.names, ['Asha', 'Ravi']); assert.deepEqual(t.turns, [{ who: 0, text: 'Hi there' }, { who: 1, text: 'Hello' }, { who: 0, text: 'Bye' }]); assert.equal(t.bad, null);
+  assert.equal(turnsOf('A: 1\nB: 2\nC: 3').bad, 'third'); assert.equal(turnsOf(Array.from({ length: 17 }, (_, i) => `${i % 2 ? 'A' : 'B'}: x`).join('\n')).bad, 'many'); assert.deepEqual(turnsOf(''), { names: [], turns: [], bad: null });
+  const c: any = { files: [], words: { a: '1' }, who: [{ who: 'meera', wear: '', name: 'M' }, { who: 'mine', wear: 'saree', name: '' }], say: ' A: x\nB: y ', voice: null, fall: null }; assert.deepEqual(filmBody({ people: 0 } as any, c), { files: [], words: { a: '1' } });
+  const b: any = filmBody({ people: 2 } as any, c); assert.deepEqual([b.who, b.wear, b.speakers], [['meera', 'mine'], ['', 'saree'], [0, 1]]); assert.ok(!('voice' in b) && !('fall' in b)); assert.equal((filmBody({ people: 1 } as any, c) as any).speakers, undefined); });
+
+test('a comic with drawn people: one picture for each who speaks, other pages as before', () => { const text = 'Asha: Hi\nRavi: Hello!', look = LOOKS[0]; const plain = storyPages('comic', text, look, 'x'), got = storyPages('comic', text, look, 'x', 'outside', { Asha: { n: 0, ratio: 0.5, over: 4, mark: 'My avatar' } });
+  assert.deepEqual(comicOf(text).people, ['Asha', 'Ravi']); assert.deepEqual(storyPages('comic', text, look, 'x', 'outside', {}), plain); const ph = got.flat().filter((o: any) => o.t === 'photo') as any[]; assert.ok(ph.length >= 2 && ph.some(o => o.n === 4)); assert.ok(got.flat().some((o: any) => JSON.stringify(o).includes('My avatar'))); assert.ok(!plain.flat().some((o: any) => o.t === 'photo')); });
+
+test('"In a post" puts the finished file in the composer, and only one of our own server', () => { const u = (x: string) => `https://h${x}`; assert.deepEqual(handedOn('/media/f1.mp4', u), { url: '/media/f1.mp4', uri: 'https://h/media/f1.mp4', kind: 'video' }); assert.equal(handedOn('/media/p.png', u)!.kind, 'image');
+  for (const bad of [undefined, null, 7, '', 'https://x.y/a.png', '/media/../a', '/api/me', '/media/a b']) assert.equal(handedOn(bad, u), null); let sent = 0; const t = makeTray({ max: () => 2, upload: async () => { sent++; return { url: 'x' }; }, noEdit: {}, changed: () => {} } as any); t.appendRemote([handedOn('/media/f1.mp4', u)!]);
+  return t.uploadAll().then(r => { assert.deepEqual(r, ['/media/f1.mp4']); assert.equal(sent, 0); assert.match(src('screens/Studio.tsx'), /handedOn\(route\?\.params\?\.mediaUrl, mediaUri\)/); assert.match(src('screens/StudioEditor.tsx'), /navigate\('NewPost', \{ mediaUrl: job\.out, text: text\.trim\(\) \}\)/); }); });
+
+test('every door asks the switch, and the ways between the pages carry what was chosen', () => { for (const f of ['components/PersonPick.tsx', 'components/StudioPerson.tsx', 'screens/MyAvatar.tsx', 'screens/FestivalDays.tsx', 'screens/RjiCreate.tsx', 'screens/StoryMaker.tsx', 'chat/ChatExtras.tsx']) assert.match(src(f), /avatarUse|usePeople|askPeople/, f); assert.match(src('lib/usePeople.ts'), /avatarUse/); assert.match(src('components/MadeVoice.tsx'), /studioVoice/);
+  const tpl = src('screens/StudioTemplates.tsx'); for (const k of ['template', 'words', 'say', 'fest', 'who']) assert.match(tpl, new RegExp(`(params|start)\\??\\.${k}\\b`), k); assert.match(src('screens/RjiCreate.tsx'), /navigate\('StudioTemplates'/); assert.match(src('screens/FestivalDays.tsx'), /navigate\('StudioTemplates'/); });
