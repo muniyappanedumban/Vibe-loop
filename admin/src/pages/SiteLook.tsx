@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
+import { storyRows, storyText } from '../storyRows';
 
 type L = { text: string; link: string };
 /** R160: landing pages staff may hide (backend/app/site_look.py Look.hidePages). */
@@ -63,6 +64,7 @@ export function SiteLook() {
         <label className="small">Google Play <input type="url" placeholder="https://play.google.com/store/apps/details?id=" value={v.stores?.play ?? ''} maxLength={300} style={{ width: 320 }} onChange={e => up({ stores: { play: e.target.value.trim(), appStore: v.stores?.appStore ?? '' } })} /></label>
         <label className="small">App Store <input type="url" placeholder="https://apps.apple.com/in/app/" value={v.stores?.appStore ?? ''} maxLength={300} style={{ width: 320 }} onChange={e => up({ stores: { play: v.stores?.play ?? '', appStore: e.target.value.trim() } })} /></label></div> : null}
       {site === 'landing' ? <LandingText v={v} up={up} /> : null}
+      {site === 'landing' ? <Stories v={v} up={up} /> : null}
       {site === 'landing' || site === 'adsPortal' ? <LangWords site={site} v={v} up={up} /> : null}
     </div>
     <div className="row" style={{ flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
@@ -72,6 +74,17 @@ export function SiteLook() {
     </div>
     {msg ? <p className="small" role="status">{msg}</p> : null}
   </Card><EnquiryBands /><CreatorDeals /></>;
+}
+
+/** Creator stories on the website (landingStories, OFF): texts.stories, one on a line, "Name | story" (site_look.py). */
+function Stories({ v, up }: { v: Look; up: (x: Partial<Look>) => void }) {
+  const rows = storyRows(v.texts?.stories), put = (r: [string, string][]) => up({ texts: { ...(v.texts ?? {}), stories: storyText(r) } });
+  return <details><summary><b>Creator stories</b> <span className="muted small">Real people only, in their own words, and only with their yes. The page shows while its switch “Website: creator stories” is on and at least one story is here.</span></summary>
+    <div className="grid" style={{ gap: 8, marginTop: 8 }}>{rows.map(([n, s], i) => <div key={i} className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
+      <input aria-label={`Story ${i + 1}: name`} placeholder="Name" value={n} maxLength={60} onChange={e => put(rows.map((r, j) => (j === i ? [e.target.value, r[1]] : r)))} />
+      <textarea aria-label={`Story ${i + 1}: their words`} placeholder="What they say" value={s} maxLength={600} rows={2} style={{ flex: '1 1 320px' }} onChange={e => put(rows.map((r, j) => (j === i ? [r[0], e.target.value] : r)))} />
+      <button className="btn sm ghost" aria-label={`Remove story ${i + 1}`} onClick={() => put(rows.filter((_, j) => j !== i))}>Remove</button></div>)}
+      <span><button className="btn sm ghost" disabled={rows.length >= 30} onClick={() => put([...rows, ['', '']])}>Add a story</button></span></div></details>;
 }
 
 /** UX 26 Dec (landingLanguages / webLanguages, OFF): languages a native speaker checked and their words. The websites get them only while the switch is on.

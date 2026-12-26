@@ -89,3 +89,18 @@ def test_reviewed_language_words(client, admin, monkeypatch):
         monkeypatch.setitem(BASE["features"], "landingLanguages", True); monkeypatch.setitem(BASE["features"], "webLanguages", True); cache.clear()
         assert shown(db, "landing")["texts"]["ta:home.heroTitle"] == "ஒரு ஆப், இரண்டு பக்கம்" and shown(db, "adsPortal")["texts"]["hi:web.nav.campaigns"] == "कैंपेन"
     cache.clear(); assert put(client, admin, "landing", was=r.json()).status_code == 200 and put(client, admin, "adsPortal", was=ads.json()).status_code == 200
+
+
+def test_creator_stories_keep_their_lines_and_show_only_with_their_switch(client, admin, monkeypatch):
+    """landingStories (OFF): one story on a line. They could not be saved before (26 Dec)."""
+    from app import web_properties as W
+    from app.cache import cache
+    from app.config_resolver import BASE
+    monkeypatch.setattr(W, "state", lambda db: {"landing": {"key": "landing", "label": "Website", "url": "https://vibeloop.example", "enabled": True}})
+    typed = "Riya |  I post my drawings  here.\n\n | \nArjun | My shop | since 2019"; clean = "Riya | I post my drawings here.\nArjun | My shop / since 2019"
+    r = put(client, admin, "landing", texts={"stories": typed}); assert r.status_code == 200, r.text; assert r.json()["texts"] == {"stories": clean}
+    site = lambda: next(p for p in client.get("/web-properties").json() if p["key"] == "landing")      # noqa: E731
+    cache.clear(); assert not ((site().get("look") or {}).get("texts") or {}).get("stories") and "stories" in site()["modulesOff"]      # typed in, but nobody sees them yet
+    monkeypatch.setitem(BASE["features"], "landingStories", True); cache.clear(); assert site()["look"]["texts"]["stories"] == clean and "stories" not in (site().get("modulesOff") or [])
+    for bad in ("Only words", "Riya | ", "Riya | <b>x</b>", "Riya | " + "x" * 800, "\n".join(f"P{i} | hello" for i in range(31))): assert put(client, admin, "landing", was=r.json(), texts={"stories": bad}).status_code == 422, bad[:20]
+    assert put(client, admin, "pages", texts={"stories": clean}).status_code == 422; assert put(client, admin, "landing", was=r.json()).status_code == 200

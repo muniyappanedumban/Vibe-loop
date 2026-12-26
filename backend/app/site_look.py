@@ -42,15 +42,29 @@ BRAND_KEYS = ("brand.maker", "brand.tagline")      # owner 17 Dec: the line besi
 LANGS = ("hi", "ta", "te", "kn", "ml", "bn", "mr", "gu", "pa", "or")
 WEB_KEYS = tuple(f"web.nav.{k}" for k in ("overview", "campaigns", "create", "library", "audiences", "leads", "analytics", "billing", "team", "settings")) + ("web.signOut",)
 LANG_LIST = "languages.reviewed"
+STORIES, MOST_STORIES, STORY = "stories", 30, 700      # landingStories (OFF): what real people said, typed in by staff, one on a line: "Name | story"
 def _base(k: str) -> str: return k.split(":", 1)[1] if ":" in k and k.split(":", 1)[0] in LANGS else k
 def _lang_off(db: Session, site: str) -> bool:
     from .public_discover import on
     return site in ("landing", "adsPortal") and not on(db, "landingLanguages" if site == "landing" else "webLanguages")
+def _on_site(db: Session, key: str) -> bool:
+    from .public_discover import on
+    return on(db, key)
 SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{1,40}$")
 def _plain(v: str, n: int) -> str:
     v = " ".join(str(v).split())
     if len(v) > n or "<" in v or ">" in v: raise ValueError(f"Plain text up to {n} characters")
     return v
+def _stories(v: str) -> str:
+    """One story on each line. The lines stay lines: the website reads them one by one."""
+    out = []
+    for x in str(v).splitlines():
+        if not x.strip(" |\t"): continue
+        name, _, told = _plain(x, STORY).partition("|"); name, told = name.strip(), told.replace("|", "/").strip()
+        if not name or not told: raise ValueError("Write each story as: Name | story")
+        out.append(f"{name} | {told}")
+    if len(out) > MOST_STORIES: raise ValueError(f"Up to {MOST_STORIES} stories")
+    return "\n".join(out)
 class FeatureText(BaseModel):
     tagline: str = Field(default="", max_length=140); summary: str = Field(default="", max_length=600)
     @field_validator("tagline")
@@ -78,17 +92,17 @@ class Look(BaseModel):
     hideFromSearch: bool = False
     stores: Stores = Stores()      # landing only
     hidePages: list[Literal["features", "products", "creators", "business", "advertisers", "about"]] = Field(default_factory=list, max_length=6)   # R160: landing only; legal, safety, help, contact and sign-in pages always stay
-    texts: dict[str, str] = Field(default_factory=dict, max_length=(len(COPY_KEYS) + len(BRAND_KEYS) + len(WEB_KEYS)) * (len(LANGS) + 1) + 1)      # B30: landing only; key → plain text (empty key = as built)
+    texts: dict[str, str] = Field(default_factory=dict, max_length=(len(COPY_KEYS) + len(BRAND_KEYS) + len(WEB_KEYS)) * (len(LANGS) + 1) + 2)      # B30: landing only; key → plain text (empty key = as built)
     features: dict[str, FeatureText] = Field(default_factory=dict, max_length=80)      # B30: landing only; feature slug → tagline/summary
     hideFeatures: list[str] = Field(default_factory=list, max_length=80)      # B30: landing only; slugs left out of the features lists
     stepFeatures: list[str] = Field(default_factory=list, max_length=80)      # landing only: said as "being switched on step by step" also while its switch is on
     @field_validator("texts")
     @classmethod
     def check_texts(cls, v):
-        bad = [k for k in v if k != LANG_LIST and _base(k) not in COPY_KEYS + BRAND_KEYS + WEB_KEYS or (_base(k) in WEB_KEYS and ":" not in k)]
+        bad = [k for k in v if k not in (LANG_LIST, STORIES) and _base(k) not in COPY_KEYS + BRAND_KEYS + WEB_KEYS or (_base(k) in WEB_KEYS and ":" not in k)]
         if bad: raise ValueError(f"Unknown text: {bad[0]}")
         if (c := [x.strip() for x in str(v.get(LANG_LIST) or "").split(",") if x.strip()]) and any(x not in LANGS for x in c): raise ValueError("Languages are written as short codes, for example ta,hi")
-        return {k: _plain(t, 80 if _base(k) in BRAND_KEYS + WEB_KEYS else 600) for k, t in v.items() if str(t).strip()}
+        return {k: _stories(t) if k == STORIES else _plain(t, 80 if _base(k) in BRAND_KEYS + WEB_KEYS else 600) for k, t in v.items() if str(t).strip()}
     @field_validator("features")
     @classmethod
     def check_features(cls, v):
@@ -110,6 +124,7 @@ def shown(db: Session, site: str) -> dict | None:
     v = cache.get_or_set(CACHE_KEY, 30, lambda: looks(db)).get(site, EMPTY)
     if (u := v["banner"]["until"]) and u <= time.time() * 1000: v = {**v, "banner": EMPTY["banner"]}
     if any(k == LANG_LIST or ":" in k for k in v["texts"]) and _lang_off(db, site): v = {**v, "texts": {k: t for k, t in v["texts"].items() if k != LANG_LIST and ":" not in k}}      # other languages only while its switch is on
+    if STORIES in v["texts"] and not _on_site(db, "landingStories"): v = {**v, "texts": {k: t for k, t in v["texts"].items() if k != STORIES}}      # typed in, but not shown to anybody yet
     return v if v != EMPTY else None
 
 class LookIn(Look): was: Look; reason: str = Field(min_length=5, max_length=300)
