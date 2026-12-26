@@ -5704,30 +5704,9 @@
   "place": "Glow and Hush",
   "status": "development"
  },
- "shareFacebook": {
-  "name": "Share to Facebook",
-  "purpose": "Facebook is in the Share list. The person sees the message and sends it there.",
-  "category": "future",
-  "place": "Glow and Hush",
-  "status": "development"
- },
  "shareYoutube": {
   "name": "Share to YouTube",
   "purpose": "YouTube is in the Share list. The words are copied first, because that app takes none from outside.",
-  "category": "future",
-  "place": "Glow and Hush",
-  "status": "development"
- },
- "shareTelegram": {
-  "name": "Share to Telegram",
-  "purpose": "Telegram is in the Share list. The person sees the message and sends it there.",
-  "category": "future",
-  "place": "Glow and Hush",
-  "status": "development"
- },
- "shareX": {
-  "name": "Share to X",
-  "purpose": "X is in the Share list. The person sees the message and sends it there.",
   "category": "future",
   "place": "Glow and Hush",
   "status": "development"

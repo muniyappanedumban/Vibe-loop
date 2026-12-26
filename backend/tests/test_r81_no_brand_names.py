@@ -42,6 +42,9 @@ ONLY = {                                        # file -> (the one word it may u
 OWN_ACCOUNT = {f: ("telegram", "instagram", "facebook", "youtube", "whatsapp") for f in ("mobile/src/ideas/Post.tsx", "mobile/src/ideas/Hooks.tsx", "admin/src/pages/OtherApps.tsx", "backend/app/post_tools.py", "backend/app/ideas26.py",
     "backend/app/cross_post.py", "backend/app/cross_net.py", "backend/app/erase_extra.py", "backend/app/data/switch_lines.json", "backend/app/data/feature_inventory.json", "backend/app/i18n_packs/_app_strings.json")}
 OWN_ACCOUNT["backend/app/cross_net.py"] += ("reels", "messenger")      # words of the other side's interface, never shown
+# Owner's own words, 26 Dec 2026, about 21:10, to vibeloop2: "also  other platform based share and post also admin control based admin on off based only ..now its showing dfalult
+# instagram whatsapp and youtube we need admin control base users only add this also completly ..with RAJI 1.0 also". Only the three apps named there, only where sharing and RAJI name them.
+SHARE_LIST = {"mobile/src/lib/shareApps.ts": ("instagram", "whatsapp", "youtube"), "backend/app/rji_chat.py": ("instagram", "youtube", "whatsapp")}
 PENDING = {  # R81 part B, routed by vibeloop1 (vibeloop2 server message, vibeloop4 app text); remove a line when it's made generic
     "mobile/src/navigation/routes.ts",                  # vibeloop4: screenshot folder name 21-motion-reels
 }
@@ -61,6 +64,7 @@ def hits() -> dict[str, list[str]]:
                 for m in STR.finditer(ln):
                     v = m.group(2)
                     if rel in OWN_ACCOUNT and {w.lower() for w in re.findall(r"\b(?:" + WORDS + r")\b", v, re.I)} <= set(OWN_ACCOUNT[rel]): continue
+                    if rel in SHARE_LIST and {w.lower() for w in re.findall(r"\b(?:" + WORDS + r")\b", v, re.I)} <= set(SHARE_LIST[rel]): continue
                     if rel in ONLY and {w.lower() for w in re.findall(r"\b(?:" + WORDS + r")\b", v, re.I)} <= {ONLY[rel][0].lower()}: continue
                     if not re.search(r"\s", v) and ("://" in v or re.fullmatch(r"[\w.-]+\.[a-z]{2,}(/\S*)?", v)): continue   # a URL or host in code (link allow-lists)
                     out.setdefault(rel, []).append(m.group(2)[:80])

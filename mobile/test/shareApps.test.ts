@@ -16,8 +16,6 @@ test('off, or a file: the phone answers as before', () => {
 test('the words arrive whole', () => {
   const t = 'Tea & cake, 50% off — https://loopvib.com/p/a1.';
   assert.equal(by('whatsapp').open(t), 'https://wa.me/?text=' + encodeURIComponent(t));
-  assert.equal(by('facebook').open(t), 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent('https://loopvib.com/p/a1'));
-  assert.ok(by('telegram').open(t).startsWith('https://t.me/share/url?url=' + encodeURIComponent('https://loopvib.com/p/a1') + '&text=Tea'));
-  assert.equal(copies(by('instagram'), t), true); assert.equal(copies(by('facebook'), t), false); assert.equal(copies(by('facebook'), 'only words'), true);
+  assert.equal(by('sms').open('a b'), 'sms:?body=a%20b'); assert.equal(copies(by('instagram')), true); assert.equal(copies(by('whatsapp')), false);
   assert.equal(wordsOf({ message: 'x', url: 'https://a.in' }), 'x\nhttps://a.in');
 });
