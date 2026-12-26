@@ -36,7 +36,9 @@ DEFAULTS = {"enabled": True, "scanEveryMin": 15, "autoHoldOnHigh": True,
             "spikeMultiplier": 10, "spikeMin24h": 500_000, "newAccountDays": 7, "newAccountEarnings": 200_000,
             "fakeEngagementWindowH": 6, "fakeEngagementMinReactions": 20, "fakeEngagementNewShare": 0.6,
             "adClickCheck": False, "adClicksMin": 30, "adClicksNewShare": 0.6, "adClicksPerPerson": 40,
-            "couponCheck": False, "couponAccounts": 3, "failedCheck": False, "failedOrders24h": 10}
+            "couponCheck": False, "couponAccounts": 3, "failedCheck": False, "failedOrders24h": 10,
+            "bookingCheck": False, "bookingMissed30d": 3, "bookingOff30d": 10, "bookingSameTime": 3, "driverCheck": False, "driverFarM": 1000, "driverFar30d": 3, "driverOff30d": 10,
+            "inviteCheck": False, "inviteOnePhone": 3, "signupCheck": False, "signupOnePhone24h": 4, "staffCheck": False, "staffRefused24h": 10, "staffNightChanges": 30}
 
 
 class RiskFlag(Base):
