@@ -32,10 +32,10 @@ export function ClipCover({ uri, fit = 'cover', whole = false }: { uri: string; 
   return bad ? null : <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
     <Image source={{ uri }} fadeDuration={0} resizeMode={whole && wide ? 'contain' : fit} onLoad={size} onError={() => setBad(true)} style={s.fill} /></View>;
 }
-export function VideoWait({ seen, onAgain }: { seen: 'none' | 'spin' | 'error'; onAgain: () => void }) {
+export function VideoWait({ seen, onAgain, up = 0 }: { seen: 'none' | 'spin' | 'error'; onAgain: () => void; up?: number }) {
   if (seen === 'none') return null;
   if (seen === 'spin') return <View pointerEvents="none" accessible accessibilityRole="progressbar" accessibilityLabel={$t('app.components.VideoWait.loading', 'The video is loading')} style={s.mid}><View style={s.disc}><ActivityIndicator size="large" color="#fff" /></View></View>;
-  return <View pointerEvents="box-none" style={[s.mid, { gap: S.md, padding: S.lg, backgroundColor: 'rgba(0,0,0,0.6)' }]}><Text accessibilityRole="alert" style={s.words}>{$t('app.components.VideoWait.failed', 'This video did not load. Check your connection.')}</Text>
+  return <View pointerEvents="box-none" style={[s.mid, { gap: S.md, padding: S.lg, backgroundColor: 'rgba(0,0,0,0.6)' }, up ? { paddingBottom: up } : null]}><Text accessibilityRole="alert" style={s.words}>{$t('app.components.VideoWait.failed', 'This video did not load. Check your connection.')}</Text>
     <Pressable onPress={onAgain} accessibilityRole="button" style={s.again}><Text style={s.words}>{$t('app.components.UI.try_again', 'Try again')}</Text></Pressable></View>;
 }
 const s = liveSheet(() => StyleSheet.create({ fill: { width: '100%', height: '100%' }, disc: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)' }, mid: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }, words: { color: '#fff', fontWeight: '700', fontSize: vfs(14), textAlign: 'center' },

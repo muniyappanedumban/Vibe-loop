@@ -88,7 +88,7 @@ export function FlickSound({ postId, has, navigation, children }: { postId: stri
   const go = () => { setTaps(n => n + 1); setOpen(true); setErr(null); if (!online()) return setErr('You are offline');
     call<any>('GET', `/posts/${postId}/sound`).then(setD).catch((e: any) => setErr(e?.message ?? 'Could not load this sound')); };
   return <>
-    <Pressable onPress={go} accessibilityRole="button" accessibilityLabel={$t("app.components.FlickParts.open_sound", "Open this sound")} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+    <Pressable onPress={go} accessibilityRole="button" accessibilityLabel={$t("app.components.FlickParts.open_sound", "Open this sound")} style={{ flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
       <Mo motionKey="glow.r72_flicks_video_sound_page_spin" trigger={taps}><View style={s.disc}><Icon name="music" size={12} color="#fff" /></View></Mo>{children}</Pressable>
     {open ? <MoModal visible transparent animationType="slide" onRequestClose={() => setOpen(false)}>
       <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' }} onPress={() => setOpen(false)} accessibilityRole="button" accessibilityLabel={$t("app.components.FlickParts.close", "Close")} />
