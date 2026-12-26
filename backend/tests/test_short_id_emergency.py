@@ -1,6 +1,7 @@
 """R138: 5-character IDs (unique, no look-alikes, letter+digit, never reused, exact ID first in search) and emergency info (encrypted,
 consent, hard delete; break-glass with a second super admin, 15 minutes, requester only, logged, the person told at the opening)."""
 import pytest
+from sqlalchemy import select
 from app import models as M, short_id as SID, emergency as EM
 from app.config_resolver import BASE
 from app.db import SessionLocal
@@ -20,11 +21,19 @@ def on(monkeypatch, *keys):
     cache.clear()
 
 
-def test_ids_are_well_formed_and_unique():
-    seen = set()
+def test_ids_are_well_formed():
     for _ in range(300):
-        s = SID._candidate(); assert SID.well_formed(s) and not set(s) & set("01OIL") and s not in seen; seen.add(s)
+        s = SID._candidate(); assert SID.well_formed(s) and not set(s) & set("01OIL")      # the same one may be drawn twice (1 run in 500): assign() draws again, see below
     assert SID.norm(" ab2 cd ") == "AB2CD" and SID.norm("ab2c") is None and SID.norm("AAAAA") is None and SID.norm("22222") is None
+
+
+def test_an_id_that_is_taken_or_was_used_before_is_drawn_again(client, riya, monkeypatch):
+    with SessionLocal() as db:
+        a, b = db.scalars(select(M.User).order_by(M.User.id).limit(2)).all(); a.short_id = "TK2N7"; b.short_id = None
+        db.merge(SID.RetiredShortId(short_id="RT3D8", user_id="usr_gone", reason="test")); db.flush()
+        draws = iter(["TK2N7", "RT3D8", "FR4E9"]); monkeypatch.setattr(SID, "_candidate", lambda: next(draws))
+        assert SID.assign(db, b) == "FR4E9" and a.short_id == "TK2N7"
+        db.rollback()
 
 
 def test_off_by_default_and_backfill(client, riya, admin, monkeypatch):
