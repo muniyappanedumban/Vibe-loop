@@ -1,5 +1,6 @@
 // Studio hub (STUDIO-029): one place for every creative tool, grouped like the owner's Studio map. Only tools that open
 // are shown (R151): one that is switched off or not built is left out, and so is a group with nothing in it.
+import { HubTiles } from '../components/HubTiles';
 import { usePayShown } from '../lib/payShown';
 import { Ev } from '../lib/motionEvent';
 import { t as $t } from '../lib/config';
@@ -69,13 +70,14 @@ export function StudioHub({ navigation }: any) {
       { title: 'Story maker', sub: 'Your own words as slides, pictures or a video', icon: 'layers', route: storyOn ? 'StoryMaker' : undefined },
       { title: 'Poster Maker', sub: 'Diwali, Holi, Pongal, Onam, Ugadi, Eid, wedding and birthday — on your photo', icon: 'gift', route: 'PosterMaker' }]],
   ];
+  const looped = useSwitch('loopLook');
   const shown = groups.map(([g, tools]) => [g, tools.filter(t => t.route || t.note)] as [string, Tool[]]).filter(([, tools]) => tools.length);
   return (
     <Screen>
       <Header title={$t("app.screens.StudioHub.studio", "Studio")} sub={$t("app.screens.StudioHub.everything_you_can_make_or_start", "Everything you can make or start")} />
       {shown.map(([g, tools]) => (
         <Section key={g} title={g}>
-          {tools.map(t => <Card key={t.title} style={{ marginBottom: 8 }} onPress={t.route ? () => navigation.navigate(t.route!, t.params) : undefined}>
+          {looped && tools.every(t => t.route) ? <HubTiles doors={tools.map(t => ({ key: t.title, icon: t.icon, title: t.title, sub: t.sub, open: () => navigation.navigate(t.route!, t.params) }))}><></></HubTiles> : tools.map(t => <Card key={t.title} style={{ marginBottom: 8 }} onPress={t.route ? () => navigation.navigate(t.route!, t.params) : undefined}>
             {g === 'Start something' ? <Ev motionKey="glow.create_menu" kind="fan"><Row icon={t.icon} title={t.title} sub={t.sub} /></Ev> : <Row icon={t.icon} title={t.title} sub={t.sub} />}
           </Card>)}
         </Section>))}

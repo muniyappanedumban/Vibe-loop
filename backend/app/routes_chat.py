@@ -871,7 +871,11 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
     from .franking import stamp; stamp(db, u, m)      # L1531: the server binds a sealed message's proof commitment (switch OFF: dropped)
     from .routes_chat2 import answered; answered(db, m)      # R164 Drop Request: a file sent as the answer marks the request sent
     if defer: return m
-    db.commit(); publish_msg(db, c, m)
+    db.commit(); return after_send(db, c, m, u)
+
+def after_send(db: Session, c: M.Conv, m: M.ChatMsg, u: M.User):
+    """What follows once a message is stored for good. A caller that used defer and made its own commit (biz_api.send) calls it itself."""
+    publish_msg(db, c, m)
     if m.reply_to and (r := db.get(M.ChatMsg, m.reply_to)) and isinstance(r.ref, dict) and r.ref.get("type") == "filereq": publish_msg(db, c, r, "message.updated")
     out = msg_json(db, m, u)
     if not c.group:

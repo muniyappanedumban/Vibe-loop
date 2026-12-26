@@ -1,5 +1,6 @@
 // Transactions (features.transactions, OFF; server: transactions.py): what was paid, came back, waits or was sent to this person, each with its bill. It is the Receipts tab of
 // Plan and payments, not a list beside it (MyReceipts.tsx shows this while the switch is on). Bill as PDF or photo: save, share, send in a Hush chat.
+import { MoneyTop, PayCard, useMoneyTop } from '../components/MoneyTop';
 import { vfs, vsp } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
@@ -42,7 +43,7 @@ export function TransactionsBody({ navigation }: any) {
   const go = () => run(async () => { if (!d || !next) return; const r = await call<Pays>('GET', listPath({ ...pick, before: next })); setMore({ of: d, items: [...(older?.items ?? []), ...r.items], next: r.next }); });
   const auto = (on: boolean) => run(async () => { const r = await call<{ auto: boolean }>('PUT', '/me/transactions/auto', { on }); if (d) put({ ...d, auto: r.auto }); });
   const label = month ? date(Date.parse(`${month}-15T06:00:00Z`), { month: 'long', year: 'numeric' }) : ''; const any = !!(st || kind || q || month);
-  const ml = useMoneyLook(), fg = ml ? C.money : C.white;
+  const loop = useMoneyTop(), ml = useMoneyLook(), fg = ml ? C.money : C.white;
   return <View style={{ flex: 1 }}><Screen onRefresh={load}><MoneyHead sub={$t('app.pay.sub', 'Every payment with its bill, newest first')} />
     <Segmented options={[{ key: 'all', label: $t('app.pay.all_time', 'All') }, { key: 'month', label: $t('app.pay.by_month', 'By month') }]} value={month ? 'month' : 'all'} onChange={k => setMonth(k === 'month' ? monthNow() : null)} />
     {month ? <View style={[wrap, gap, { alignItems: 'center', justifyContent: 'space-between' }]}><Btn small kind="ghost" title={$t('app.bills.before', 'Month before')} onPress={() => setMonth(monthStep(month, -1))} /><Btn small kind="ghost" title={$t('app.bills.after', 'Next month')} disabled={month >= monthNow()} onPress={() => setMonth(monthStep(month, 1))} /></View> : null}
@@ -51,9 +52,10 @@ export function TransactionsBody({ navigation }: any) {
     {d && (d.kinds.length > 1 || kind) ? <View style={[wrap, gap]}>{d.kinds.map(k => <Chip key={k.id} label={k.name} active={kind === k.id} onPress={() => setKind(kind === k.id ? null : k.id)} />)}</View> : null}
     {state ?? (err ? <Text accessibilityRole="alert" style={[T.small, gap, { color: C.danger }]}>{err}</Text> : null)}
     {d ? <>
-      {d.totals ? <LinearGradient colors={ml ? [C.surface, C.surface] : [C.violet, C.pink]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[gap, { borderRadius: 22, padding: S.md }, ml?.total]}><Text style={[T.small, { color: fg }]}>{label || $t('app.pay.all_time', 'All')}</Text><Text style={{ color: fg, fontSize: vfs(ml ? 28 : 36), lineHeight: ml ? 34 : 44, fontWeight: '800', fontVariant: ['tabular-nums'], marginTop: 4 }}>{inr(d.totals.paid ?? 0)}</Text><Text style={[T.small, { color: fg }]}>{$t('app.pay.paid', 'Paid')}</Text>
-        {(['refunded', 'received'] as const).filter(s => d.totals![s]).map(s => <View key={s} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md, marginTop: 8 }}><Text style={[bold(), { flex: 1, color: fg }]}>{stateName(s)}</Text><Text style={[bold(), { color: fg }]}>{inr(d.totals![s]!)}</Text></View>)}</LinearGradient> : null}
+      {d.totals ? <MoneyTop who="payments" label={`${label || $t('app.pay.all_time', 'All')}, ${$t('app.pay.paid', 'Paid')}`} amount={inr(d.totals.paid ?? 0)} note={(['refunded', 'received'] as const).filter(s => d.totals![s]).map(s => `${stateName(s)} ${inr(d.totals![s] ?? 0)}`).join('\n') || undefined} style={gap}><LinearGradient colors={ml ? [C.surface, C.surface] : [C.violet, C.pink]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[gap, { borderRadius: 22, padding: S.md }, ml?.total]}><Text style={[T.small, { color: fg }]}>{label || $t('app.pay.all_time', 'All')}</Text><Text style={{ color: fg, fontSize: vfs(ml ? 28 : 36), lineHeight: ml ? 34 : 44, fontWeight: '800', fontVariant: ['tabular-nums'], marginTop: 4 }}>{inr(d.totals.paid ?? 0)}</Text><Text style={[T.small, { color: fg }]}>{$t('app.pay.paid', 'Paid')}</Text>
+        {(['refunded', 'received'] as const).filter(s => d.totals![s]).map(s => <View key={s} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md, marginTop: 8 }}><Text style={[bold(), { flex: 1, color: fg }]}>{stateName(s)}</Text><Text style={[bold(), { color: fg }]}>{inr(d.totals![s]!)}</Text></View>)}</LinearGradient></MoneyTop> : null}
       {!items.length ? <LoadState empty={any ? $t('app.pay.none_here', 'Nothing here. Choose something else above.') : $t('app.pay.none', 'No payments yet. They appear here with their bill.')} action={any ? $t('app.next.all', 'Show all') : undefined} onAction={() => { setMonth(null); setSt(null); setKind(null); setWord(''); setQ(''); }} />
+        : loop ? <View style={gap}>{items.map(p => <PayCard key={p.id} who={p.what} title={p.what} sub={about(p)} amount={sum(p)} onPress={() => (p.open ? navigation.navigate(p.open.screen, { id: p.open.id }) : navigation.navigate('Transaction', { id: p.id }))} />)}</View>
         : <Card style={{ ...gap, paddingVertical: vsp(4), ...(ml?.card ?? {}) }}>{items.map(p => <Row key={p.id} icon={ICON[p.state]} title={p.what} sub={about(p)} right={<Text style={bold()}>{sum(p)}</Text>} onPress={() => (p.open ? navigation.navigate(p.open.screen, { id: p.open.id }) : navigation.navigate('Transaction', { id: p.id }))} />)}</Card>}
       {next ? <Btn kind="ghost" title={$t('app.pay.older', 'Older payments')} disabled={busy} onPress={go} style={{ marginTop: S.sm }} /> : null}
       {d.can.auto ? <Card style={gap}><ToggleRow label={$t('app.pay.auto', 'Payment news and bills in Hush')} value={d.auto} onChange={auto} /><Text style={T.small}>{$t('app.pay.auto_note', 'LoopVib writes to you by itself when a payment, a refund or an order changes. Only you see that chat.')}</Text></Card> : null}
@@ -71,7 +73,7 @@ export function Transaction({ route, navigation }: any) {
   const { d, load, state } = useLoad<One>(() => call('GET', `/me/transactions/${encodeURIComponent(id)}`), [id]);
   const f: Format = d?.can.photo ? fmt : 'pdf'; const lined = useSwitch('txLines');
   return <View style={{ flex: 1 }}><Screen onRefresh={load}><Header title={d?.what ?? $t('app.pay.one', 'Payment')} sub={d ? about(d) : undefined} />{state}
-    {d ? <><Card><Text style={T.h2}>{sum(d)}</Text><Text style={[T.small, { marginTop: 4 }]}>{wordOf(d)}</Text></Card>
+    {d ? <><MoneyTop who={d.what} label={wordOf(d)} amount={sum(d)}><Card><Text style={T.h2}>{sum(d)}</Text><Text style={[T.small, { marginTop: 4 }]}>{wordOf(d)}</Text></Card></MoneyTop>
       {lined && d.detail ? <TxLines d={d.detail} /> : null}
       {lineSay(d, $t, inr) ? <Text style={[T.body, gap]}>{lineSay(d, $t, inr)}</Text> : d.state === 'waiting' ? <Text style={[T.body, gap]}>{$t('app.pay.wait_note', 'This isn’t finished yet. The bill comes once it is.')}</Text> : null}
       {(d.state === 'waiting' || d.state === 'failed') && d.id.startsWith('ord_') ? <Btn small title={$t('app.pay.look', 'Check or try again')} style={{ ...gap, alignSelf: 'flex-start' }} onPress={() => openPaymentResult(d.id)} /> : null}

@@ -274,8 +274,13 @@ def totals(db: Session, b: B, c) -> dict:
     return {"in": i, "out": o, "left": i - o, "toPay": due.get("out", 0), "toGet": due.get("in", 0), "categories": sorted(cats, key=lambda x: -x["amount"]),
             "people": [{"id": k, "name": h[k][1], "way": w, "amount": int(v)} for k, w, v, _ in ps if k in h], "departments": [{"name": k, "way": w, "amount": int(v)} for k, w, v, _ in (g(s.c.department) if b.kind in ("business", "brand") else []) if k]}
 
+def _api(db: Session, b: B) -> bool:
+    """Did the Business API ever take money from the wallet of this book's owner?"""
+    from . import models_ads as A
+    return b.kind == "business" and db.scalar(select(A.AdWalletEntry.id).join(A.Advertiser, A.Advertiser.id == A.AdWalletEntry.advertiser_id).where(A.Advertiser.owner_id == b.owner_id, A.AdWalletEntry.kind == "bizapi").limit(1)) is not None
+
 def book_json(db: Session, b: B, r: str) -> dict:
-    return {"id": b.id, "kind": b.kind, "name": b.name, "role": r, "categories": {w: kinds_of(b, w) for w in ("in", "out")}, "departments": (b.look or {}).get("departments") or [], "storeId": (b.look or {}).get("storeId") if r in BOSS else None}
+    return {"id": b.id, "kind": b.kind, "name": b.name, "role": r, "categories": {w: kinds_of(b, w) for w in ("in", "out")}, "departments": (b.look or {}).get("departments") or [], "storeId": (b.look or {}).get("storeId") if r in BOSS else None, "apiCosts": r == "owner" and _api(db, b)}
 
 @router.get("/me/money")
 def books(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -421,26 +426,31 @@ def close(bid: str, x: CloseIn, u: M.User = Depends(write_limit("post")), db: Se
 
 @router.post("/me/money/{bid}/fill")
 def fill(bid: str, month: str = Q(pattern=r"^20\d\d-(0[1-9]|1[0-2])$"), u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
-    """Brings in what LoopVib knows already: the finished orders and rides of a person, or what the store of this business sold. Each bill once; what changed since is put right."""
+    """Brings in what LoopVib knows already: the finished orders and rides of a person, or what the store of this business sold and what the Business API cost it, one row a day. Each bill once; what changed since is put right."""
     b, _ = get(db, u, bid, *BOSS, lock=True); got: list[tuple] = []; n = same = 0
     if b.kind == "person":
         from .own_bills import items
         got = [(f"own:{b.id}:{x['source']}:{x['id']}", "out", x["amount"], "Travel" if x["source"] == "ride" else "Food" if x["source"] == "food" else "Shopping", today(x["at"]), x["title"], x["number"]) for x in items(db, u, month) if not x["test"] and (x["amount"] or 0) > 0]
-    elif sid := (b.look or {}).get("storeId"):
+    else:
+        from .biz_access import GRANTS, role_in as seat
+        from .biz_api import day_costs
+        adv, r = seat(db, u); a, z = PA.period("month", f"{month}-01"); sid = (b.look or {}).get("storeId")
+        costs = day_costs(db, adv.id, a, z) if adv and adv.owner_id == b.owner_id and "billing.read" in GRANTS.get(r, set()) else {}      # only somebody who may see the bills of this business
+        got = [(f"bizapi:{b.id}:{d}", "out", p, "Tools and software", d, "LoopVib Business API", "") for d, p in sorted(costs.items())]
+        if not sid and not costs and not _api(db, b): raise HTTPException(400, "Choose your store in the settings of this book first")
+    if b.kind != "person" and sid:
         from . import models_shop as S, shop_base as SB
         s = db.get(S.ShopStore, sid)
         if not s or SB.role_in(db, u, s) is None: raise HTTPException(403, "Only somebody of the store can bring in its sales")
-        a, z = PA.period("month", f"{month}-01")
         for p, num, bill in db.execute(select(S.ShopOrderPart, S.ShopOrder.number, M.KV.value).join(S.ShopOrder, S.ShopOrder.id == S.ShopOrderPart.order_id).join(M.KV, (M.KV.ns == "shop_bill") & (M.KV.key == S.ShopOrderPart.id)).where(S.ShopOrderPart.store_id == sid, S.ShopOrderPart.state == "delivered", S.ShopOrderPart.state_at >= a, S.ShopOrderPart.state_at < z).limit(5000)):
             ds = [d for d in (bill or {}).get("papers") or [] if not d.get("test") and (d.get("seller") or {}).get("name") == s.name]; net = sum(d["total"] * (-1 if d["kind"] == "credit" else 1) for d in ds)
             if ds: got.append((f"shop:{b.id}:{p.id}", "in", net, "Sales", today(p.state_at), "LoopVib shop", num))
-    else: raise HTTPException(400, "Choose your store in the settings of this book first")
     had = {e.key: e for k in range(0, len(got), 500) for e in db.scalars(select(E).where(E.key.in_([g[0] for g in got[k:k + 500]])))}
     for key, way, amount, cat, day, party, num in got:
         if e := had.get(key):
             same += 1
             if amount <= 0: e.state = "void"; e.why = "Money back for all of it"
-            elif e.amount != amount: e.amount = amount; e.why = "Changed: money back for a part"
+            elif e.amount != amount: e.why = "Changed: money back for a part" if amount < e.amount else "Changed: more was charged on this day"; e.amount = amount
         elif amount > 0: add_row(db, b, way=way, amount=amount, category=cat, day=day, party=party[:120], note=f"Order {num}"[:300] if num else "", by=u.id, person="", state="ok", key=key); n += 1
     db.commit(); return {"added": n, "there": same}
 
