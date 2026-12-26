@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { Linked } from '../components/Linked';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
@@ -10,7 +10,7 @@ import { StoreBadges, storeState } from '../components/StoreBadges';
 import { LearnRouteSection } from '../components/LearnRouteSection';
 import { WebPromo } from '../components/WebPromo';
 import { FEATURE_GROUPS, featureBySlug, type Feature } from '../content/features';
-import { homeParts, On, say, useSiteLook, withText } from '../lib/siteLook';
+import { homeParts, On, ringOn, say, useSiteLook, withText } from '../lib/siteLook';
 import { MADE_IN } from '../content/company';
 import { SiteTagline } from '../components/SiteTagline';
 import { WatchStrip } from '../components/WatchStrip';
@@ -19,6 +19,13 @@ import { SiteFaq } from '../content/faq';
 import { LIVE_LANGUAGES } from '../content/languages';
 import { LangPicker, PeopleCount } from '../components/SiteExtras';
 
+type Ring = typeof import('../components/RingHome');
+/** The new look's first screen and demos (landingRing, OFF): fetched only while it is on. Until they are here, or if they don't come, the present first screen stays. */
+function useRing(on: boolean): Ring | null {
+  const [ring, setRing] = useState<Ring | null>(null);
+  useEffect(() => { let live = true; if (on) import('../components/RingHome').then(m => { if (live) setRing(m); }).catch(() => { delete document.documentElement.dataset.ring; }); return () => { live = false; }; }, [on]);
+  return on ? ring : null;
+}
 
 function Spotlight({ f, tint, eyebrow, title, lead, points, cta }: { f: Feature; tint: string; eyebrow: string; title: string; lead: string; points: string[]; cta: { to: string; label: string } }) {
   const id = `spot-${f.slug}`;
@@ -284,9 +291,11 @@ export default function Home() {
         primary={{ to: '/signup', label: 'Join the loop', id: 'final_get_started' }} secondary={{ to: '/features', label: "See what's inside", id: 'final_explore' }} />
     </>,
   };
+  const ring = useRing(ringOn(look));
   return (
     <>
       {/* C. Hero */}
+      {ring ? <ring.RingHero look={look} /> :
       <section className="hero" aria-labelledby="hero-title">
         <svg className="orbit" viewBox="0 0 520 520" aria-hidden="true">
           <circle cx="200" cy="260" r="150" stroke="rgb(124 108 255 / 0.5)" />
@@ -314,7 +323,8 @@ export default function Home() {
             <p className="phones-caption">Real screens, in the Dark, Light and Glass looks.</p>
           </div>
         </div>
-      </section>
+      </section>}
+      {ring ? <ring.RingDemos look={look} /> : null}
 
       <ShortAnswer path="/" />
       <WatchStrip />

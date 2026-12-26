@@ -344,6 +344,7 @@ BASE["features"].setdefault("mapHours", False)  # vl9 21 Dec idea: VibeMap: temp
 BASE["features"].setdefault("mapCrowds", False)  # vl9 21 Dec idea: VibeMap: festival crowds, OFF
 BASE["features"].setdefault("landingStories", False)  # vl9 21 Dec idea: Website: creator stories, OFF
 BASE["features"].setdefault("landingLanguages", False)  # vl9 21 Dec idea: Website: language picker, OFF
+BASE["features"].setdefault("landingRing", False)  # owner 26 Dec: the website's new look, OFF
 BASE["features"].setdefault("landingCounter", False)  # vl9 21 Dec idea: Website: people count, OFF
 BASE["features"].setdefault("deadLinks", False)  # vl9 21 Dec idea: Dead-link notice, OFF
 BASE["features"].setdefault("linkStats", False)  # vl9 21 Dec idea: Short link opens, OFF
