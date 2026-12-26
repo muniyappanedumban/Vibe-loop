@@ -57,3 +57,6 @@ export function orderOf(cells: (string | null)[], down: boolean, now: number): n
 /** The first press: newest, or largest, on top for times and numbers; A to Z for words. */
 export const startsDown = (cells: (string | null)[], now: number): boolean => { const v = cells.map(c => (c === null ? null : valueOf(c, now))).filter(Boolean); return v.length > 0 && v.every(x => x!.kind !== 'text'); };
 export const nextSort = (was: Sort | null, col: number, firstDown: boolean): Sort | null => (was?.col !== col ? { col, down: firstDown } : was.down === firstDown ? { col, down: !firstDown } : null);
+/** U14: the server cuts a long list at one of these. A table with exactly so many rows is most likely cut, and staff should not take it for all there is. */
+const CUTS = new Set([100, 200, 300, 400, 500, 1000, 2000, 5000]);
+export const mayBeCut = (rows: number, buttons: string[]): boolean => CUTS.has(rows) && !buttons.some(b => /^\s*(?:(?:show|load)\b.*\bmore|more|older|next)\b(?! settings| choices)/i.test(b));
