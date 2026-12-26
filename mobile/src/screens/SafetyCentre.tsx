@@ -26,7 +26,7 @@ const RECOVERY = [
 ];
 
 export function SafetyCentre({ navigation }: any) {
-  const tips = useCatalogOn(itemId(43, 6, 1), 'glow'); const guide = useCatalogOn(itemId(43, 7, 1), 'glow'); const help = useHelpOn(), area = useSwitch('areaScreens');
+  const tips = useCatalogOn(itemId(43, 6, 1), 'glow'); const guide = useCatalogOn(itemId(43, 7, 1), 'glow'); const help = useHelpOn(), area = useSwitch('areaScreens'), walk = useSwitch('walkHome');
   const go = (s: string, p?: any) => () => navigation.navigate(s, p);
   return (
     <Screen>
@@ -34,6 +34,7 @@ export function SafetyCentre({ navigation }: any) {
       {area ? <TourSpot id="safety.help"><HelpHead help={help} onHelp={go('HelpNow')} /></TourSpot> : null}
       <Card>
         {help && !area ? <TourSpot id="safety.help"><Row icon="live" tint={C.danger} title={$t('app.HelpNow.title', 'Help in danger')} onPress={go('HelpNow')} /></TourSpot> : null}
+        {walk ? <Row icon="pin" title={$t('app.HelpNow.walk', 'Walk me home')} sub={$t("app.screens.SafetyCentre.walk_sub", "Friends you choose stay with you on the way")} onPress={go('Engines', { kind: 'walkHome' })} /> : null}
         <Row icon="shield" title={$t("app.screens.SafetyCentre.security_centre", "Security centre")} sub={$t("app.screens.SafetyCentre.sign_ins_devices_two_factor", "Sign-ins, devices, two-factor")} onPress={go('SecurityCenter')} />
         <Row icon="lock" title={$t("app.screens.SafetyCentre.privacy", "Privacy")} sub={$t("app.screens.SafetyCentre.who_can_see_and_contact_you", "Who can see and contact you")} onPress={go('Settings', { section: 'privacy' })} />
         <Row icon="users" title={$t("app.screens.SafetyCentre.blocked_people", "Blocked people")} sub={$t("app.screens.SafetyCentre.people_who_can_t_reach_you_in_hush", "People who can't reach you in Hush")} onPress={() => navigation.navigate('MutedAndBlocked', { module: 'hush' })} />

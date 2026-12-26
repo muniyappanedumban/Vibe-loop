@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# RJI AI Studio engines installer (server, CPU). Owner-approved CPU set: OpenVoice v2 + Wav2Lip (~1.5 GB).
-# Idempotent: re-running skips what is already present. Writes two wrapper binaries the admin registers.
+# RJI AI Studio engines installer (server, CPU). OpenVoice v2 with MeloTTS (about 1 GB), both MIT.
+# Idempotent: re-running skips what is already present. Writes the wrapper binary the admin registers.
 set -euo pipefail
 DIR="${RJI_ENGINES_DIR:-/srv/rji-engines}"
 BIN="$DIR/bin"; MODELS="$DIR/models"; VENV="$DIR/venv"
@@ -30,35 +30,19 @@ except Exception as e:
 PY
 fi
 
-# --- lip-sync: Wav2Lip weights ---
-if [ ! -f "$MODELS/wav2lip/wav2lip_gan.pth" ]; then
-  echo "Installing Wav2Lip (~0.5 GB)…"
-  pip install --quiet "wav2lip" 2>/dev/null || true
-  mkdir -p "$MODELS/wav2lip"
-  # Fetch the GAN weights and the s3fd face detector from the project's published release.
-  : "${WAV2LIP_GAN_URL:?Set WAV2LIP_GAN_URL to the official wav2lip_gan.pth release URL}"
-  : "${S3FD_URL:?Set S3FD_URL to the official s3fd.pth release URL}"
-  curl -fL "$WAV2LIP_GAN_URL" -o "$MODELS/wav2lip/wav2lip_gan.pth"
-  curl -fL "$S3FD_URL"        -o "$MODELS/wav2lip/s3fd.pth"
-fi
+# --- lip-sync: nothing is installed. The Wav2Lip files may only be used for research, so a business may not run them
+# (github.com/Rudrabha/Wav2Lip, read 26 Dec 2026). Clips keep the slow zoom. What could be used later: README.md. ---
 
 # --- wrapper binaries (the app calls these; they honour the fixed CLI contract) ---
 cp "$(dirname "$0")/openvoice_cli.py" "$BIN/.rji-voiceclone.py"
-cp "$(dirname "$0")/wav2lip_cli.py"   "$BIN/.rji-lipsync.py"
 cat > "$BIN/rji-voiceclone" <<SH
 #!/usr/bin/env bash
 exec "$VENV/bin/python" "$BIN/.rji-voiceclone.py" "\$@"
 SH
-cat > "$BIN/rji-lipsync" <<SH
-#!/usr/bin/env bash
-exec "$VENV/bin/python" "$BIN/.rji-lipsync.py" "\$@"
-SH
-chmod +x "$BIN/rji-voiceclone" "$BIN/rji-lipsync"
+chmod +x "$BIN/rji-voiceclone"
 
 echo
 echo "Done. Register these in the admin panel (RJI AI → Studio):"
 echo "  voiceCloneEngine bin   = $BIN/rji-voiceclone"
 echo "  voiceCloneEngine model = $MODELS/openvoice"
-echo "  lipSyncEngine    bin   = $BIN/rji-lipsync"
-echo "  lipSyncEngine    model = $MODELS/wav2lip/wav2lip_gan.pth"
-echo "Then PUT /admin/rji/studio {voiceClone:true} and {lipSync:true} (refused until the files are present)."
+echo "Then PUT /admin/rji/studio {voiceClone:true} (refused until the files are present)."

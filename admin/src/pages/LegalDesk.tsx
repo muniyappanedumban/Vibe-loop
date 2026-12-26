@@ -4,7 +4,7 @@ import { KIT } from '../App';
 import { ApprovalPending, api, useApi } from '../api';
 
 type Stats = { versions: Record<string, string>; rows: { document: string; version: string; accepted: boolean; users: number }[] };
-const DOC: Record<string, string> = { terms: 'Terms', privacy: 'Privacy policy', marketing: 'Marketing messages', voice: 'Voice features' };
+const DOC: Record<string, string> = { terms: 'Terms', privacy: 'Privacy policy', marketing: 'Marketing messages', voice: 'Voice features', face: 'My avatar from my photos' };
 type Draft = { slug: string; title: string; made: boolean; version: number | null; published: boolean; needLawyer: boolean; asked: { version: number; by: string } | null; read: { version: number; lawyer: string; reference: string; by: string; at: number } | null; readNow: boolean };
 type Limits = { leastPaise: number; mostPaise: number; count: Record<string, number>; money: string };
 const STATE: Record<string, string> = { asked: 'waiting for the author', agreed: 'waiting for the payment between the two', active: 'agreed and begun', no: 'refused', cancelled: 'taken back' };

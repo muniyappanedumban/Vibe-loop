@@ -87,6 +87,33 @@ def to_csv(r: dict) -> str:
     return f.getvalue()
 
 
+def to_pdf(r: dict) -> bytes:
+    """The same numbers as the CSV on paper (features.adsReportPdf, OFF): the reportlab way of lead_billing._pdf, with a heading over each table. A number that is not there is "not known", never 0."""
+    import re
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import getSampleStyleSheet
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    from .pdf_fonts import BASE as FONT, markup, ready
+    bad = re.compile(r"[\x00-\x08\x0B\x0C\x0E-\x1F]"); st = getSampleStyleSheet(); body, head, top = st["BodyText"], st["Heading3"], st["Heading2"]; body.fontSize = 9
+    if ready():
+        for x in (body, head, top): x.fontName = FONT
+    say = lambda v, s=body: Paragraph(markup(bad.sub("", "not known" if v is None else str(v))[:300]), s)  # noqa: E731
+    rs = lambda p: None if p is None else f"₹{int(p) / 100:,.2f}"; pct = lambda x: None if x is None else f"{x * 100:.2f}%"; n = lambda x: None if x is None else f"{x:,}"  # noqa: E731
+    title = str(r["name"]); buf = io.BytesIO(); doc = SimpleDocTemplate(buf, pagesize=A4, title=bad.sub("", title)[:120], leftMargin=40, rightMargin=40, topMargin=40, bottomMargin=40)
+    def table(name, header, rows, widths):
+        t = Table([[say(h) for h in header]] + [[say(v) for v in row] for row in rows], repeatRows=1, colWidths=widths)
+        t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.25, colors.grey), ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EEF0F6")), ("VALIGN", (0, 0), (-1, -1), "TOP")])); return [Spacer(1, 10), say(name, head), t]
+    free = r.get("pricing") == "free"
+    flow = [say(title, top), say("Ad report by LoopVib. Days are India days.")]
+    flow += table("In short", ["What", "Number"], [["People who saw it", n(r["reach"]) if isinstance(r.get("reach"), int) else r.get("reach")], ["Times shown", n(r["impressions"])], ["Taps", n(r["clicks"])], ["Taps for every 100 times shown", pct(r.get("ctr"))], ["Video views", n(r["views"])],
+             ["Watched to the end", n(r["completions"])], ["Spent", "Free ad" if free else rs(sum(d["spend"] for d in r["byDay"]))], ["Paid back", rs(r.get("refunded"))], ["Refused, not counted and not charged", n(r["invalid"]["total"])]], [300, 215])
+    flow += table("Day by day", ["Day", "Shown", "Taps", "Views", "To the end", "Spent"], [[d["day"], n(d["impressions"]), n(d["clicks"]), n(d["views"]), n(d["completions"]), "Free" if free else rs(d["spend"])] for d in r["byDay"]], [100, 85, 80, 80, 80, 90]) if r["byDay"] else [Spacer(1, 10), say("Day by day", head), say("Nothing was shown yet.")]
+    for dim, name in (("state", "States"), ("city", "Towns"), ("language", "Languages"), ("platform", "Phones")):
+        if rows := r["breakdowns"].get(dim): flow += table(name, [name, "People"], [[x["key"], n(x["viewers"])] for x in rows], [300, 215])
+    doc.build(flow + [Spacer(1, 10), say(r["breakdownNote"]), say(r["metricsNote"])]); return buf.getvalue()
+
+
 # ---------------------------------------------------------------- R62 time-window report (vibeloop5; web: vibeloop3)
 WINDOWS = {"1h": 3600_000, "24h": 86_400_000, "7d": 7 * 86_400_000, "all": None}
 

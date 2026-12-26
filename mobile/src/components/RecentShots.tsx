@@ -1,5 +1,6 @@
 // New post: the newest photos and videos on this phone in a row; tap to pick many, then Add (owner OK 19 Dec: expo-media-library, switch newPostRecents OFF).
 // Phone only: web keeps the browser picker. Asks for photo reading the first time; if refused, the row stays hidden and the gallery button still works.
+import { inkOn } from '../lib/contrast';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { View, Pressable, Image, ScrollView, Platform, Text } from 'react-native';
@@ -31,7 +32,7 @@ export function RecentShots({ max, onAdd }: { max: number; onAdd: (f: PickedMedi
         <Image source={{ uri: a.uri }} style={{ width: 76, height: 96, borderRadius: 10, opacity: n >= 0 ? 0.75 : 1 }} />
         {a.mediaType === 'video' ? <View style={{ position: 'absolute', left: 6, bottom: 6 }}><Icon name="play" size={14} color="#fff" /></View> : null}
         <View style={{ position: 'absolute', top: 6, right: 6, width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, borderColor: '#fff', backgroundColor: n >= 0 ? C.violet : 'rgba(0,0,0,.25)', alignItems: 'center', justifyContent: 'center' }}>
-          {n >= 0 ? <Text style={{ color: '#fff', fontSize: vfs(11), fontWeight: '800' }}>{n + 1}</Text> : null}</View></Pressable>; })}
+          {n >= 0 ? <Text style={{ color: inkOn(C.violet), fontSize: vfs(11), fontWeight: '800' }}>{n + 1}</Text> : null}</View></Pressable>; })}
     </ScrollView>
     {sel.length ? <Btn small title={`Add ${sel.length}`} icon="plus" style={{ marginTop: S.xs, alignSelf: 'flex-start' }} onPress={() => { onAdd(sel.map(id => pickedFromAsset(items.find(a => a.id === id)))); setSel([]); }} /> : null}
   </View>;

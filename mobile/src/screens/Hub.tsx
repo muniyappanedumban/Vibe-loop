@@ -9,7 +9,7 @@ import { ChannelTrailer } from '../components/VideoMore';
 import { tabAlias } from '../lib/tabs';
 import { payTitle, usePayShown } from '../lib/payShown';
 import { MomentArt } from '../components/MomentArt';
-import { CodePosts } from './SocialMore'; import { PostAlertRow } from './MoreParts';
+import { CodePosts } from './SocialMore'; import { PostAlertRow } from './MoreParts'; import { FanNameRow } from '../components/engines/live27/city';
 import { ProfileTabs } from '../components/ProfileTabs';
 import { SkylineButton } from '../components/SkylineButtons';
 import { PromoSlot } from '../components/PromoSlot';
@@ -284,7 +284,7 @@ function CreatorProfileShown({ navigation, route }: any) {
       <View style={{ alignItems: 'flex-end', paddingHorizontal: vsp(20), paddingTop: vsp(8) }}><SearchEntry navigation={navigation} from="profile" who={{ id: srv?.user?.id ?? id, name: shown.name }} /></View>
       <ProfileHero ours={tabsOn} line={lineOn ? srv?.user?.moodDrop?.text : undefined} onMutuals={bothOn ? () => setBoth(v => !v) : undefined} tag={srv?.user?.tagline ? String(srv.user.tagline).toUpperCase() : undefined} onStat={k => navigation.push('FollowList', { uid: srv?.user?.id ?? id, tab: k === 'following' ? 'following' : 'followers', name: shown.name })}
         user={{ name: shown.name, handle: `${c.handle}${c.city ? ` · ${c.city}` : ''}${face && face.face !== 'public' ? ` · ${face.face === 'close' ? 'Inner Circle face' : 'Work face'}` : ''}`, hue: c.hue, avatar: creatorOn && ident!.avatar ? ident!.avatar : (c as any).avatar, cover: srv?.user?.cover,
-          profileVideo: srv?.user?.profileVideo, theme: srv?.user?.theme, thanksFrame: srv?.user?.thanksFrame, aiPerson: srv?.user?.aiPerson, numbers: srv?.user?.parts?.numbers, song: srv?.user?.song, pronouns: srv?.user?.pronouns, ...(srv || !online() ? { posts: srv?.user?.posts ?? posts.length, followers: srv?.user?.followers ?? 0, following: srv?.user?.following ?? 0 } : {}), mutuals: srv?.user?.mutuals, mutualFriends: srv?.user?.mutualFriends }}
+          profileVideo: srv?.user?.profileVideo, movingFace: srv?.user?.movingFace, theme: srv?.user?.theme, thanksFrame: srv?.user?.thanksFrame, aiPerson: srv?.user?.aiPerson, numbers: srv?.user?.parts?.numbers, song: srv?.user?.song, pronouns: srv?.user?.pronouns, ...(srv || !online() ? { posts: srv?.user?.posts ?? posts.length, followers: srv?.user?.followers ?? 0, following: srv?.user?.following ?? 0 } : {}), mutuals: srv?.user?.mutuals, mutualFriends: srv?.user?.mutualFriends }}
         top={<View style={{ flex: 1, flexDirection: 'row', justifyContent: 'space-between' }}><IconBtn dark name="back" label={$t("app.screens.Hub.back", "Back")} onPress={() => navigation.goBack()} /><IconBtn dark name="more" label={$t("app.screens.Hub.more_options", "More options")} onPress={() => setMore(m => !m)} /></View>} />
       <View style={{ paddingHorizontal: vsp(20) }}>
       <ShortIdChip id={srv?.user?.shortId} onCopied={() => show('ID copied')} />
@@ -297,7 +297,7 @@ function CreatorProfileShown({ navigation, route }: any) {
         {id ? <LocalHeroButton uid={id} /> : null}
         {require('../lib/config').feature('brandEnquiries') ? <Row icon="send" title={$t("app.screens.Hub.work_with_me", "Work with me")} sub={$t("app.screens.Hub.send_a_brand_enquiry_em_13_112", "Send a brand enquiry")} onPress={() => { setMore(false); navigation.navigate('WorkWithMe', { userId: id }); }} /> : null}
         {(f as any).duoFeed === true && online() ? <Row icon="users" title={$t("app.screens.SocialMore.duo", "Videos for two")} sub={$t("app.screens.SocialMore.duo_row", "For friends: videos that suit you both")} onPress={() => { setMore(false); navigation.navigate('DuoFeed', { id }); }} /> : null}
-        <PostAlertRow uid={id} show={show} />
+        <PostAlertRow uid={id} show={show} /><FanNameRow uid={id} />
         <ProfileNote uid={id} />
         <ContactNoteRow userId={id} name={shown.name} navigation={navigation} />
         <Row icon="flag" tint={C.danger} title={$t("app.screens.Hub.report", "Report")} sub={$t("app.screens.Hub.harassment_impersonation_spam", "Harassment, impersonation, spam")} onPress={() => { setMore(false); navigation.navigate('SpeakUp', { target: { type: 'user', id } }); }} />

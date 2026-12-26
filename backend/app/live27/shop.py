@@ -18,8 +18,16 @@ ENGINES = [
     ("flameDial", "flame", "glow", "normal", [], "Flame dial", "Turn a flame to choose the spice of a dish. Your own photo can feel the heat too."),
     ("pauseShop", "pause", "glow", "normal", ["shoppingTags"], "Pause and look", "The products tagged on a video, one at a time. Holding the button opens one."),
     ("hourMenu", "hours", "glow", "normal", [], "Hour menu", "Turn a clock, and the room, the light and the dish change with the hour."),
+    # style and shop shows
+    ("fitFilm", "fit", "glow", "normal", ["shop"], "Fit film", "A person puts the cloth of a product on their own photo. It is a drawing, not the real fit, and the photo stays on their phone."),
+    ("clothTouch", "cloth", "glow", "normal", ["shop"], "Cloth touch", "The photo of a cloth in the shop becomes cloth that folds under the finger."),
+    ("jewelLight", "jewel", "glow", "normal", ["shop"], "Jewel light", "A stone to turn in the light, drawn from the stone, size and metal the shop wrote on the product."),
+    ("livingWindow", "window9", "glow", "normal", ["shop"], "Living shopfront", "The page of a store gets a shop window with its own things in it. A tap picks one up."),
+    ("playableAd", "playad", "glow", "normal", ["adsFestival"], "Playable ad", "An approved ad can hold a small game with its own picture. It always says it is an ad. Only for known adults, no reward."),
+    ("dropCurtain", "curtain", "glow", "normal", [], "Drop curtain", "A curtain in front of a flash sale or a planned live. It opens at the real start, with the true number left."),
 ]
 _YOU = "People can change it."
+_SHINE = "The cloth itself is always the shop's photo. Ikat also stands for cotton and other flat weaves. " + _YOU
 # (engine, setting, control on the page, label, type, default, help, limits, steps in one)
 OPTIONS = [
     ("doorClock", "doorClockCount", "c", "Door clock: what the big number counts", "enum", "Time gone", "Time left is shown only while the shop gave a time. " + _YOU, {"options": ["Time gone", "Time left"]}, 0),
@@ -50,10 +58,20 @@ OPTIONS = [
     ("pauseShop", "pauseHold", "h", "Pause and look: how long to hold (tenths of a second)", "int", 9, _YOU, {"min": 4, "max": 20}, 10),
     ("hourMenu", "hourRain", "rain", "Hour menu: rain outside", "bool", False, _YOU, {}, 0),
     ("hourMenu", "hourRoom", "zm", "Hour menu: how close the room is (%)", "int", 125, _YOU, {"min": 100, "max": 160}, 100),
+    ("fitFilm", "fitShine", "f", "Fit film: how the cloth shines when the shop does not say", "enum", "Ikat", _SHINE, {"options": ["Silk", "Denim", "Brocade", "Sequins", "Ikat", "Velvet"]}, 0),
+    ("fitFilm", "fitLine", "n", "Fit film: cloth starts higher or lower", "int", 0, "In % of the photo; below 0 = lower. It works on a photo. A live camera waits for a body reader in the app. " + _YOU, {"min": -20, "max": 20}, 1),
+    ("fitFilm", "fitSize", "z", "Fit film: size of the pattern (%)", "int", 100, _YOU, {"min": 50, "max": 200}, 100),
+    ("clothTouch", "clothShine", "f", "Cloth touch: how it shines when the shop does not say", "enum", "Ikat", _SHINE, {"options": ["Silk", "Denim", "Brocade", "Sequins", "Ikat", "Velvet"]}, 0),
+    ("clothTouch", "clothSize", "z", "Cloth touch: size of the pattern (%)", "int", 100, _YOU, {"min": 50, "max": 200}, 100),
+    ("jewelLight", "jewelTurn", "sp", "Jewel light: turns by itself (%)", "int", 25, "0 = only by hand. It shows only where a store wrote Stone (diamond, ruby, emerald or sapphire) in the details of a product. The kind Jewellery asks for it: add the starting list of kinds. " + _YOU, {"min": 0, "max": 150}, 100),
+    ("livingWindow", "windowSign", "c", "Living shopfront: colour of the sign", "enum", "Pink", "The sign is the name of the store itself. " + _YOU, {"options": ["Pink", "Amber", "Ice"]}, 0),
+    ("playableAd", "playadRub", "n", "Playable ad: how much rubbing it takes (%)", "int", 100, "The advertiser chooses the game for one ad; staff see it when they review the ad.", {"min": 50, "max": 150}, 100),
+    ("dropCurtain", "curtainColour", "c", "Drop curtain: colour", "enum", "Red", "For a flash sale it needs Flash sales and their waiting room, for a planned live Planned lives. " + _YOU, {"options": ["Red", "Blue", "Green"]}, 0),
 ]
-IN_PLACE = ("groupStreet", "dishTable")      # they open inside another part of the app: no page of their own, no way in for RAJI
+IN_PLACE = ("groupStreet", "dishTable", "playableAd")      # they open inside another part of the app: no page of their own, no way in for RAJI
 WORDS = {
     "doorClock": ("door clock", "order clock"), "partyBox": ("party in a box", "party box"), "shopAisle": ("endless aisle", "shop aisle"), "fridgeLight": ("fridge light", "what can i cook"), "cartBeat": ("cart beat",),
     "productDuel": ("product duel", "two in the ring"), "unboxMoment": ("unbox",), "dishApart": ("dish apart", "take a dish apart"), "craveMap": ("craving map",), "surpriseDish": ("surprise dish", "lift the lid"),
     "warmClock": ("warm clock", "since the kitchen"), "kitchenCity": ("kitchen city",), "flameDial": ("flame dial",), "pauseShop": ("pause and look",), "hourMenu": ("hour menu",),
+    "fitFilm": ("fit film", "try cloth on me"), "clothTouch": ("cloth touch",), "jewelLight": ("jewel light",), "livingWindow": ("living shopfront", "shop window"), "dropCurtain": ("drop curtain", "shop curtain"),
 }

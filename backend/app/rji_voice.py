@@ -41,11 +41,15 @@ def _piper(db: Session, u: M.User, text: str, lang: str) -> str | None:
     from .ai_stop import stopped
     if stopped(db): return None      # emergency STOP ALL silences server voice (device/none fallback)
     v, exe = local_ai.voice(base(lang)), local_ai.piper_bin()
-    if not (v and exe): return None
+    from . import own_places
+    if not (v and exe) and not own_places.place("speak", base(lang)): return None
     from .render import media_dir
     from .routes_media import signed_attachment
     mid = secrets.token_hex(12); out = os.path.join(media_dir(), f"{mid}.wav")
-    try: subprocess.run([exe, "--model", v, "--output_file", out], input=text, text=True, check=True, timeout=60, capture_output=True)
+    if not (v and exe):      # a voice from the place staff filled (own_places.voiceIndian); nothing is held while it speaks
+        db.commit()
+        if not own_places.speak(text, base(lang), out): return None
+    try: v and exe and subprocess.run([exe, "--model", v, "--output_file", out], input=text, text=True, check=True, timeout=60, capture_output=True)
     except (subprocess.TimeoutExpired, subprocess.CalledProcessError, OSError): return None
     db.add(M.MediaFile(id=mid, owner_id=u.id, mime="audio/wav", size=os.path.getsize(out), kind="audio", scan_status="clean", name="rji-ai.wav"))
     db.add(M.KV(ns=local_ai.SAY_NS, key=f"{M.now_ms():015d}-{mid}", value={})); db.commit()      # swept with the other read-aloud files
@@ -66,7 +70,7 @@ def capabilities(u: M.User = Depends(current_user), db: Session = Depends(get_db
     from .rji_ai import on_for, settings_of
     if not on_for(db, u) or feature(db, u, "rjiVoice") is not True: raise HTTPException(404, "Not available")
     cfg = config(db); s = settings_of(db, u)
-    langs = [{"code": c, "name": LANGS[c][0], "native": LANGS[c][1], "tag": LANGS[c][2], "serverVoice": bool(local_ai.voice(c))} for c in cfg["languages"]]
+    langs = [{"code": c, "name": LANGS[c][0], "native": LANGS[c][1], "tag": LANGS[c][2], "serverVoice": local_ai.can_speak(c)} for c in cfg["languages"]]
     return {"listen": captions.capable(), "maxClipSec": cfg["maxClipSec"], "deviceSpeech": cfg["deviceSpeech"], "languages": langs, "hinglish": True,
             "autoDetect": {"admin": feature(db, u, "rjiLangDetect") is True, "mine": bool(s.get("autoDetect", True))}, "saveVoiceTranscripts": bool(s.get("saveVoiceTranscripts")),
             "always": {"admin": (a247 := feature(db, u, "rjiVoice247") is True), "mine": bool(s.get("voice247")), "onPhone": False,
@@ -138,7 +142,7 @@ class VoiceCfgIn(BaseModel):
 def admin_get(db: Session = Depends(get_db), _=Depends(perm("config"))):
     from . import captions, local_ai
     cfg = config(db)
-    return {**cfg, "listen": captions.capable(), "serverVoices": [c for c in LANGS if local_ai.voice(c)], "all": [{"code": c, "name": LANGS[c][0], "native": LANGS[c][1]} for c in LANGS],
+    return {**cfg, "listen": captions.capable(), "serverVoices": [c for c in LANGS if local_ai.can_speak(c)], "all": [{"code": c, "name": LANGS[c][0], "native": LANGS[c][1]} for c in LANGS],
             "disclosure": {c: disclosure(c, "the account owner") for c in ("en", "hi", "hi-Latn", "ta")}, "note": "Speech is self-hosted (whisper.cpp, Piper) or the phone's own voice. No paid speech service is called."}
 
 @router.put("/admin/rji/voice")

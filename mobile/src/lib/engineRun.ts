@@ -7,9 +7,9 @@ import { useStillFor } from './motion';
 import type { LiveKey } from './liveEngines';
 import type { EngineName } from './socialEngines.data';
 /** still: nothing moves by itself. save: nothing moves for ever, and what is drawn again and again is drawn about ten times a second (`gap`). What a finger starts still answers. */
-export function useEngineRun(key: EngineName | LiveKey): { still: boolean; save: boolean; gap: (ms: number) => number } {
+export function useEngineRun(key: EngineName | LiveKey): { still: boolean; save: boolean; /** the battery is low */ low: boolean; gap: (ms: number) => number } {
   const less = useStillFor('glow.filter_swipe'), run = useConfig(c => runOf(key, (c.cfg.defaults as any)?.social)); const [low, setLow] = useState(batteryLow);
   useEffect(() => onBatteryChange(() => setLow(batteryLow())), []);
   const still = less || run === 'still', save = !still && (low || run === 'save');
-  return useMemo(() => ({ still, save, gap: (ms: number) => paceOf(save, ms) }), [still, save]);
+  return useMemo(() => ({ still, save, low, gap: (ms: number) => paceOf(save, ms) }), [still, save, low]);
 }

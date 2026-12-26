@@ -71,6 +71,17 @@ def upcoming(limit: int = Query(30, ge=1, le=100), u: M.User = Depends(current_u
         out.append({**L._live_json(v), "reminders": counts.get(v.id, 0), "remindMe": v.id in mine, "mine": v.author_id == u.id})
     return out
 
+@router.get("/live/scheduled/{lid}")
+def one(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """One announced live and how it stands, by the server's clock: planned, late (15 minutes after its time, for 2 h), live, missed (never started), over, off (taken back).
+    Somebody who may not watch it hears the same as for a live that does not exist."""
+    _on(db, u); v = db.get(M.LiveEvent, lid[:40]); no = HTTPException(404, "Live not found")
+    if not v or v.status not in ("scheduled", "live", "ended", "cancelled"): raise no
+    try: L._may_watch(db, v, u)
+    except HTTPException: raise no from None
+    now = now_ms(); state = {"live": "live", "ended": "over", "cancelled": "off"}.get(v.status) or ("planned" if now < v.at + START_EARLY_MS else "late" if now <= v.at + GRACE_MS else "missed")
+    return {**_json(db, v, u), "state": state, "now": now}
+
 def _mine(db: Session, lid: str, u: M.User, lock: bool = False) -> M.LiveEvent:
     v = db.get(M.LiveEvent, lid, with_for_update=lock)   # LOW: start locks the row, so a double tap can't mint two tokens
     if not v or v.status != "scheduled" or v.author_id != u.id: raise HTTPException(404, "Live not found")

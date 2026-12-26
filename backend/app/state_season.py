@@ -47,7 +47,8 @@ def _kv(db: Session, ns: str, key: str) -> dict:
 
 
 def _today() -> str:
-    return (dt.datetime.utcnow() + dt.timedelta(hours=5, minutes=30)).date().isoformat()   # India date
+    from .festival_looks import today
+    return today().isoformat()   # India date
 
 
 @router.get("/me/season")
@@ -57,6 +58,10 @@ def my_season(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if _on(db, u, "festivalCalendar") and not mine.get("noFestivals"):
         dates = _kv(db, NS, "festival_dates").get(st, {})
         out["festivals"] = sorted(({"name": n, "date": dates[n], "today": dates[n] == today} for n in FESTIVALS.get(st, []) if dates.get(n, "") >= today), key=lambda f: f["date"])[:5]
+        from . import festival_looks as FL      # the one catalogue: its confirmed days of this state are listed here too, each name once
+        if _on(db, u, FL.KEY):
+            v = FL.pack(db); hide = set(mine.get("hide") or ()); have = {FL.find(f["name"], st) for f in out["festivals"]}
+            out["festivals"] = sorted([*(f for f in out["festivals"] if FL.find(f["name"], st) not in hide), *({"name": x["name"], "date": x["date"], "today": x["date"] == today} for x in FL.ahead(v, [st], FL.today(), 90, hide) if x["id"] not in have and not x["hidden"] and not x["calm"] and x["date"] >= today)], key=lambda f: f["date"])[:5]
     if _on(db, u, "motherTongue"):
         lang = _kv(db, NS, "langs").get(st) or LANG.get(st)
         if lang: out["language"] = lang
@@ -94,6 +99,7 @@ def get_staff(a: M.User = Depends(perm("config.read")), db: Session = Depends(ge
 @router.put("/admin/season")
 def put_staff(b: Staff, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     if b.festival_dates is not None:
+        from .config_resolver import invalidate; invalidate(db)      # festival_looks reads these days too, with the settings
         kv_put(db, NS, "festival_dates", {s.upper(): {n: _date(d) for n, d in v.items() if n in FESTIVALS.get(s.upper(), [])} for s, v in b.festival_dates.items()})
     if b.exam_weeks is not None:
         rows = {s.upper(): [{"from": _date(w.get("from", "")), "to": _date(w.get("to", "")), "label": str(w.get("label", ""))[:60]} for w in v] for s, v in b.exam_weeks.items()}

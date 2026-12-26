@@ -1,6 +1,7 @@
 // Shown over the app when the server says a required document (Terms, Privacy) needs your consent: first sign-in, or a
 // new version was published. Nothing shows on older servers without /me/consents. Declining means signing out — the
 // service can't run without Terms + Privacy — and says so plainly.
+import { inkOn } from '../lib/contrast';
 import { sayWith } from '../lib/sayWith';
 import { vsp } from '../theme/tokens';
 import { linkInk } from '../lib/linkInk';
@@ -47,7 +48,7 @@ export function ConsentGate() {
             <Pressable hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }} onPress={() => openDoc(d).then(ok => !ok && setMissing(m => ({ ...m, [d]: true })))} accessibilityRole="link" style={{ marginTop: 6 }}><Text style={{ color: linkInk(), fontWeight: '700' }}>{$t("app.components.ConsentGate.read_the_full", "Read the full")} {DOCS[d].title} →</Text></Pressable>
             {missing[d] ? <Text style={[T.small, { marginTop: 4 }]}>{NOT_PUBLISHED}</Text> : null}
             <Pressable hitSlop={{ top: 10, bottom: 10, left: 12, right: 12 }} onPress={() => setTicked(t => ({ ...t, [d]: !t[d] }))} accessibilityRole="checkbox" accessibilityState={{ checked: !!ticked[d] }} aria-checked={!!ticked[d]} style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 10 }}>
-              <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: C.violet, backgroundColor: ticked[d] ? C.violet : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{ticked[d] ? <Icon name="check" size={13} color="#fff" /> : null}</View>
+              <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: C.violet, backgroundColor: ticked[d] ? C.violet : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{ticked[d] ? <Icon name="check" size={13} color={inkOn(C.violet)} /> : null}</View>
               <Text style={[T.body, { flex: 1 }]}>{sayWith($t('app.components.ConsentGate.i_have_read_and_accept_the', "I have read and accept the {x}"), DOCS[d].title)}</Text>
             </Pressable>
           </Card>))}

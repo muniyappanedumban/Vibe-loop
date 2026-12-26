@@ -315,7 +315,9 @@ def test_the_list_says_what_is_open_also_from_the_tasks_page(client, riya, chat)
 def test_danger_and_a_crisis_are_answered_in_the_words_own_language_whatever_is_switched_on(client, riya, chat, monkeypatch):
     monkeypatch.setitem(BASE["features"], "rjiLangDetect", False)
     assert "Reminder set" in chat("நாளை காலை 9 மணிக்கு அம்மாவுக்கு போன் பண்ண ஞாபகப்படுத்து")["text"]      # the other answers follow the switch
-    assert chat("நான் சாக விரும்புகிறேன்")["text"] == R.say("care", "ta") and chat("मुझे बचाओ")["text"] == R.say("sos", "hi")
+    from app import raji_care
+    told = lambda k, l: raji_care.told(None, k, l)  # noqa: E731      nobody has read them yet: the number, the words, the English line
+    assert chat("நான் சாக விரும்புகிறேன்")["text"] == told("care", "ta") and chat("मुझे बचाओ")["text"] == told("sos", "hi")
 
 def test_a_call_for_help_gets_the_number_in_every_language_also_with_the_phone_part_off(client, riya, chat):
     for t in ("பயமா இருக்கு, காப்பாற்றுங்கள்", "मुझे बचाओ", "bachao", "ବଞ୍ଚାଅ"):

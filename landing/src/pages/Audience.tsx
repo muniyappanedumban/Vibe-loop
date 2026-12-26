@@ -3,6 +3,7 @@ import { On, pathHidden, payShown, sectionOff, useSiteLook, useSiteOpen } from '
 import { Questions, ShortAnswer } from '../components/Answers';
 import { skyShot } from '../lib/skyShots';
 import { config } from '../config';
+import { SiteFestival } from '../components/SiteFestival';
 import { CtaBand, CtaLink, Crumbs, Visual, SiteLink } from '../components/ui';
 
 type Item = { icon: string; title: string; body: string; to?: string };
@@ -33,7 +34,7 @@ export function Creators() {
       <Crumbs trail={[{ label: 'Creators' }]} />
       <section className="container page-hero page-hero--split">
         <div>
-          <span className="eyebrow"><Icon name="creator" size={16} /> For creators</span>
+          <span className="eyebrow"><Icon name="creator" size={16} /> For creators</span><SiteFestival />
           <h1>Make it, test it, then let it glow.</h1>
           <p className="lead">LoopVib gives creators a place to try ideas with a small group before publishing, a profile that shows their best work, and easy ways to collaborate with other creators.</p>
           <div className="btn-row">
@@ -87,7 +88,7 @@ export function Business() {
       <Crumbs trail={[{ label: 'Business' }]} />
       <section className="container page-hero page-hero--split">
         <div>
-        <span className="eyebrow"><Icon name="store" size={16} /> For businesses</span>
+        <span className="eyebrow"><Icon name="store" size={16} /> For businesses</span><SiteFestival />
         <h1>Meet your customers where they already hang out.</h1>
         <p className="lead">Local shops, studios, venues and brands can use LoopVib to share what they do, build a community in a <SiteLink to="/features/hoods" className="inline-link">local group</SiteLink> and work with <SiteLink to="/creators" className="inline-link">creators</SiteLink>. Our partnerships team will help you get set up.</p>
         <div className="btn-row">
@@ -127,7 +128,7 @@ export function Advertisers() {
     <>
       <Crumbs trail={[{ label: 'Advertisers' }]} />
       <section className="container page-hero">
-        <span className="eyebrow"><Icon name="megaphone" size={16} /> Vibe Ads</span>
+        <span className="eyebrow"><Icon name="megaphone" size={16} /> Vibe Ads</span><SiteFestival />
         <h1>Advertising that respects the people you reach.</h1>
         <p className="lead">Run ads yourself with the LoopVib <strong>Ads Manager</strong> inside the app: set up a business account, get verified and plan campaigns — with clear rules about where ads appear and who they reach.</p>
         <div className="btn-row">

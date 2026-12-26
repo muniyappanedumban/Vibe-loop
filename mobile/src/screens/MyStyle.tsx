@@ -37,7 +37,7 @@ export function MyStyle({ navigation, route }: any) {
   const load = async () => { setErr(null); const had = await loadStyle(); setPick(x => ({ ...x, ...had.pick, ...(from ? { state: from } : {}) })); setReady(true);
     try { const i = await call<StyleInfo>('GET', '/style'); setD(i); setPick(x => (x.state ? x : { ...x, state: stateCode(i.state) })); } catch (e: any) { if (e?.status === 403) { dropStyle(); setOff(e.message || ' '); } else if (had.info) setD(had.info); else setErr(e?.message ?? 'Could not load'); } };
   useEffect(() => { load(); }, []); useEffect(() => { if (ready && d) saveStyle({ info: d, pick }).then(() => syncWeekly()); }, [pick, d, ready]);
-  const { busy, ask, counted, save, reset, price } = useMakerSave({ tool: 'style', pdfKind: 'style', file: () => 'my-style', px: PAGE_PX, sheet, navigation, show, onStatus: s => setD(x => (x ? { ...x, status: s } : x)) });
+  const { busy, ask, counted, save, reset, price } = useMakerSave({ tool: 'style', pdfKind: 'style', file: () => 'my-style', from: () => [pic?.uri], px: PAGE_PX, sheet, navigation, show, onStatus: s => setD(x => (x ? { ...x, status: s } : x)) });
   const seen = useMemo(() => { const o: Partial<Record<Part, RGB>> = {}; if (px) for (const [k] of PARTS) { const s = seeds[k]?.[0]; if (s) o[k] = colourAt(px, s); } return o; }, [px, seeds]);
   const mask = useMemo(() => (px ? maskOf(px, seeds, area) : null), [px, seeds, area]);
   useEffect(() => { const n = ++job.current; if (!pic || !mask || !Object.values(wear).some(Boolean)) { setMade(null); return; }

@@ -42,6 +42,17 @@ def test_the_page_is_locked_and_serves_only_its_own_files():
     js = JS; assert not re.search(r"https?://(?!www\.w3\.org)|XMLHttpRequest|WebSocket|sendBeacon|localStorage", js)
 
 
+def test_the_parts_stand_in_their_order_and_the_moving_people_get_their_numbers(monkeypatch):
+    assert all(m.__name__.rsplit(".", 1)[-1] == n for n, m in E._PARTS.items()) and set(E._PARTS) == set(L.PARTS)
+    r = web.get("/live-engine", params={"k": "avatarMove"}).text; assert r.index("fit.js") < r.index("g_move.js") and "fit.js" not in web.get("/live-engine", params={"k": "festivalScene"}).text
+    fit = L.FILES["fit.js"].decode(); assert "export " not in fit and "return{BONES," in fit and "MOVES" in fit.rsplit("return{", 1)[1]
+    head = L.FILES["head.js"].decode(); assert r.index("fit.js") < r.index("head.js") < r.index("g_move.js") and "export " not in head and head.endswith("HEAD};})();") and "headMesh" in head and "poseHead" in head
+    assert dict((e[0], e[4]) for e in E.ENGINES)["avatarMove"] == ["avatarMaker", "avatarPeople"]      # what GET /me/avatar-maker/moves asks for; the app's row asks the same (Engines.tsx)
+    from app import avatar_maker; who = {"bangs"}; monkeypatch.setattr(avatar_maker, "approved", lambda db: who)
+    b = web.get(f"/live-engine/{L.MARK}/p/bangs.bin"); assert b.status_code == 200 and b.headers["content-encoding"] == "gzip" and b.content[:4] == b"LVB1"      # opened by the browser itself
+    for bad in (f"{L.MARK}/p/turban.bin", f"{L.MARK}/p/nobody.bin", f"{L.MARK}/p/..%2fcore.js", f"{L.MARK}/p/..%2f..%2f..%2fconfig.bin", "old/p/bangs.bin"): assert web.get("/live-engine/" + bad).status_code == 404, bad      # one nobody approved, a name we don't have, a path
+
+
 def test_raji_opens_each_only_while_it_is_on():
     assert set(E.WORDS) == set(E.NEW_KEYS) - set(E.IN_PLACE)
     for k, words in E.WORDS.items():
@@ -73,3 +84,9 @@ def test_an_engine_with_real_facts_draws_nothing_without_them():
         g = L.FILES[f"g_{n}.js"].decode(); real = re.findall(r"^REAL\.push\('(\w+)'\);", g, re.M); assert all(re.search(rf"^REALLY\.{i}=", g, re.M) for i in real), n
         free = (ROOT / f"mobile/src/lib/live27/{n}.ts").read_text(); assert all(e[1] in real or f"'{e[0]}'" in free or f"{e[0]}:" in free for e in E._PARTS[n].ENGINES), n
     for made_up in ("Riya, laughing", "'MAA'", "14F", "Arjun", "Full of talk"): assert made_up not in js, made_up
+
+
+def test_only_the_voice_flyer_may_ask_for_the_microphone():
+    for k in E.NEW_KEYS:
+        h = web.get("/live-engine", params={"k": k}).headers["permissions-policy"]; assert ("microphone=(self)" in h) == (k == "voiceFlyer") and "camera=()" in h
+    assert "MediaRecorder" not in L.FILES["g_crowd.js"].decode()

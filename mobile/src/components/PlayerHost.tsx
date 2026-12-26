@@ -134,7 +134,7 @@ function Playing({ c, it }: { c: P.PlayerCfg; it: P.Item }) {
   </View>;
 
   const up = q.items.slice(q.at + 1, q.at + 6); const shown = bars || it.kind === 'audio' || bad;
-  return <MoModal visible animationType="fade" supportedOrientations={['portrait', 'landscape']} onRequestClose={() => sheet ? setSheet(null) : locked ? undefined : set({ open: false })}>
+  return <MoModal visible typed animationType="fade" supportedOrientations={['portrait', 'landscape']} onRequestClose={() => sheet ? setSheet(null) : locked ? undefined : set({ open: false })}>
     <View style={{ flex: 1, backgroundColor: '#000' }} testID="player-page">
       {it.kind === 'video' ? <VideoView ref={view} player={player} style={st.whole} nativeControls={false} contentFit={fill ? 'cover' : 'contain'} allowsPictureInPicture={pip} startsPictureInPictureAutomatically={pip} />
         : <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><Icon name="wave" size={120} color="#6FA8FF" /></View>}

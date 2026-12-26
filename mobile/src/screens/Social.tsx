@@ -62,6 +62,7 @@ import { isDoubleTap, doubleTapReacts, DOUBLE_TAP_MS } from '../lib/doubleTap';
 import { pictureLabel } from '../lib/pictureLabel';
 import { useBlinkShot } from '../lib/useBlinkShot';
 import { MotionArt } from '../components/MotionArt';
+import { FestivalDay } from '../components/FestivalDay';
 import { lensOf } from '../lib/config';
 import { PostDoors } from '../components/engines/live27/crowd';      // live engines, 26 Dec (each OFF)
 import { tabAlias } from '../lib/tabs';
@@ -677,6 +678,7 @@ export function Home({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><Screen onEndReached={endReached} onScrollY={onScrollY} background={<HomeBg />} glassUnder onRefresh={online() ? () => fetchTab(null) : undefined}>
       <MindfulPause />
+      <FestivalDay side="glow" />
       {simple ? null : <MotionArt slot="admin.festival_header" motionKey="admin.festival_header" kind="float" style={{ width: '100%', height: 64, marginBottom: 6 }} />}
       {/* v7 Glow home: one floating top card (Me · Glow⇄Hush · Search · Pings) — Hush is reached through the switch only */}
       <View style={[s.topCard, !ctl() && shadow, { gap: fit.gap, paddingHorizontal: fit.pad }, design() === 'tiles' && { marginRight: -64 }, ctl()?.bar, skyHome?.glass ? { backgroundColor: skyHome.glass.fill, borderColor: skyHome.glass.line, ...NO_SHADOW } : null]}>

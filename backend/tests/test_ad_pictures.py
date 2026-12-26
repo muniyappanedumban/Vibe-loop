@@ -102,7 +102,11 @@ def test_a_draft_is_the_owners_and_keeps_only_their_photos(client, riya, admin, 
     f = io.BytesIO(); Image.new("RGB", (300, 200), (200, 30, 40)).save(f, "JPEG"); url = client.post("/media", files={"file": ("a.jpg", f.getvalue(), "image/jpeg")}, headers=riya).json()["url"].split("?")[0]
     d = {"text": "Tea ₹10", "title": "Tea", "price": "₹10", "sizes": ["story"], "photos": [url]}; p = "/ads/pictures/drafts/draft-0001"
     assert client.put(p, json=d, headers=riya).status_code == 200 and client.put(p, json={**d, "title": "Hot tea"}, headers=riya).status_code == 200
-    i = client.get("/ads/pictures/drafts", headers=riya).json()["items"]; assert len(i) == 1 and i[0]["title"] == "Hot tea" and i[0]["photos"][0]["url"] == url
+    i = client.get("/ads/pictures/drafts", headers=riya).json()["items"]; assert len(i) == 1 and i[0]["title"] == "Hot tea" and i[0]["photos"][0]["url"] == url; assert "avatar" not in i[0]["photos"][0]
+    from app.avatar_use import AVATAR, mark, mid_of
+    from app.db import SessionLocal
+    with SessionLocal() as db: mark(db, "usr_riya", mid_of(url), AVATAR); db.commit()
+    assert client.get("/ads/pictures/drafts", headers=riya).json()["items"][0]["photos"][0]["avatar"] is True      # opened again, the finished ad still gets its word
     assert client.put(p, json=d, headers=admin).status_code in (403, 404) and client.get("/ads/pictures/drafts", headers=admin).json()["items"] == []
     r = client.post("/ads/pictures/cut", json={"url": url, "whole": True, "look": "mono"}, headers=riya); assert r.status_code == 200 and (r.json()["width"], r.json()["height"]) == (300, 200)
     gone = client.delete(p, headers=riya); assert gone.status_code == 200

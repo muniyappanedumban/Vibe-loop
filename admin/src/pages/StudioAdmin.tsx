@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { SwitchHere } from '../TurnOn';
 import { api } from '../api';
+import { AvatarDesk } from './AvatarDesk';
 import { MagicAdmin } from './MagicAdmin';
 import { StudioDesk } from './StudioDesk';
 import { StudioTemplatesCard } from './StudioTemplatesCard';
@@ -36,7 +37,7 @@ export function StudioAdmin() {
       await api('/admin/config/base', { method: 'PUT', body: { ...base, downloads: { ...DL, ...(base.downloads ?? {}), [k]: !dl[k] } } });
       await load(); setMsg('Saved successfully.'); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return <div className="grid">
-    <StudioDesk /><StudioTemplatesCard />
+    <StudioDesk /><StudioTemplatesCard /><AvatarDesk />
     {msg ? <p className="small" role="status">{msg}</p> : null}
     <Card title="Studio tools and limits">
       <p className="muted small">People see nothing from here until Studio jobs is on. Higher export quality can also depend on a person's plan.</p> <SwitchHere k={'studioJobs'} />

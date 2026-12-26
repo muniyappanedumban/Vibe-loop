@@ -1,3 +1,4 @@
+import { inkOn } from '../lib/contrast';
 import { useOneSound } from '../lib/oneSound';
 import { linkInk } from '../lib/linkInk';
 import { vfs, vsp } from '../theme/tokens';
@@ -104,7 +105,7 @@ export function EchoPanel({ postId, isAuthor, show }: { postId: string; isAuthor
         <View style={{ flex: 1 }}><Text style={T.h3}>{$t("app.components.Signature.echoes", "Echoes ·")} {items.length}</Text><Text style={T.small}>10-second voice reactions</Text></View>
         {Platform.OS !== 'web' ? <Pressable onPressIn={rec.start} onPressOut={() => rec.stop(true)} disabled={busy} accessibilityRole="button" accessibilityLabel={$t("app.components.Signature.hold_to_record_an_echo", "Hold to record an Echo")}
           style={{ paddingHorizontal: vsp(14), minHeight: 44, borderRadius: 22, backgroundColor: rec.on ? C.danger : C.violet, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ color: '#fff', fontWeight: '700' }}>{busy ? 'Posting…' : rec.on ? 'Release to post' : 'Hold to Echo'}</Text></Pressable> : <Text style={T.small}>{$t("app.components.Signature.record_in_the_app", "Record in the app")}</Text>}
+          <Text style={{ color: inkOn(rec.on ? C.danger : C.violet), fontWeight: '700' }}>{busy ? 'Posting…' : rec.on ? 'Release to post' : 'Hold to Echo'}</Text></Pressable> : <Text style={T.small}>{$t("app.components.Signature.record_in_the_app", "Record in the app")}</Text>}
       </View>
       {items.map(e => (
         <View key={e.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: S.md }}>

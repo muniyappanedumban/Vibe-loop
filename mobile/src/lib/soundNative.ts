@@ -46,6 +46,12 @@ export async function cleanNote(uri: string, encrypted: boolean): Promise<string
     finally { clearTimeout(t); }
   } catch { return uri; }
 }
+/** A recording looked over by our server: too loud, too quiet, noisy (soundCheck). Only for one that isn't part of an encrypted chat; nothing is kept. */
+export async function checkSound(uri: string): Promise<{ key: string; ok: boolean; says: string }[]> {
+  const { apiUrl, token } = useSession.getState(); const body = new FormData();
+  if (Platform.OS === 'web') body.append('file', await (await fetch(uri)).blob(), 'note.m4a'); else body.append('file', { uri, name: 'note.m4a', type: 'audio/m4a' } as any);
+  const r = await fetch(apiUrl + '/sound/check', { method: 'POST', headers: { authorization: `Bearer ${token}` }, body }); return r.ok ? (await r.json()).groups[0]?.checks ?? [] : [];
+}
 let n = 0;
 /** Base64 from our server as something a player or an upload can open. */
 export async function saveBase64(data: string, mime: string, ext: string): Promise<string> {

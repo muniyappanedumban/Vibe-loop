@@ -1,4 +1,4 @@
-"""Live engines: RAJI, home help, film, stars and the feed. The same shapes as in engines27.py; drawn by assets/live/g_craft.js."""
+"""Live engines: RAJI, home help, film, stars and the feed, music and dance. The same shapes as in engines27.py; drawn by assets/live/g_craft.js."""
 # (key, id on the page, module, kind, needs, name, line)
 ENGINES = [
     ("rajiOrb", "orb", "rji", "normal", ["rji", "rajiTalk"], "RAJI as a light", "In the talk with RAJI a living light shows whether it listens, thinks or answers. Tap it to start or to stop the answer."),
@@ -21,6 +21,12 @@ ENGINES = [
     ("endlessDive", "dive", "glow", "normal", [], "Endless dive", "Fall from one of your photos into the next, on and on. Hold for more speed."),
     ("peakRibbon", "peaks", "glow", "normal", ["autoHighlights"], "Ribbon of best parts", "Your long video as a ribbon: it runs past the calm parts and stops at the lively ones. Tap one to mark it."),
     ("photoWall", "wall", "glow", "normal", [], "Wall of photos", "The newest photos of your feed on a curved wall around you. Turn it with a finger and tap one to open the post."),
+    ("crowdChoir", "choir", "hush", "normal", ["voiceNotes"], "Crowd choir", "Short voice clips that people of a chat gave for it sing together. Move your hand: across picks the voices, up makes them loud."),
+    ("danceTrail", "trail", "glow", "normal", [], "Dance trail", "Hands and feet of a dancer leave light in the air. Lead it with a finger, or with your own dance in front of the camera."),
+    ("beatRelay", "relay", "hush", "normal", ["beatMaker"], "Beat relay", "One round track goes from friend to friend in a chat. Each adds one part and passes it on."),
+    ("scratchDeck", "deck", "glow", "normal", ["studioProjects"], "Scratch deck", "A song you may use on a turning record. Hold it, push it, pull it back, and the sound follows your finger."),
+    ("bassRoom", "bass", "glow", "normal", ["profileThemes"], "Bass room", "Liquid metal jumps to the low notes of a beat or of a song you may use. Your finger is the magnet."),
+    ("duetLine", "duet", "hush", "normal", ["voiceNotes"], "Duet line", "A friend sings, and only the line of the notes goes into the chat. Follow it with your voice or a finger."),
 ]
 _C = "People can change it."
 # (engine, setting, control on the page, label, type, default, help, limits, steps in one)
@@ -52,6 +58,15 @@ OPTIONS = [
     ("peakRibbon", "peakBest", "k", "Ribbon of best parts: how much counts as the best (%)", "int", 38, _C, {"min": 10, "max": 90}, 100),
     ("photoWall", "wallCurve", "r", "Wall of photos: how curved (%)", "int", 100, _C, {"min": 50, "max": 140}, 100),
     ("photoWall", "wallTurn", "mir", "Wall of photos: turns slowly by itself", "bool", True, _C, {}, 0),
+    ("crowdChoir", "choirMood", "m", "Crowd choir: mood", "enum", "Warm", _C, {"options": ["Warm", "Dark", "Bright"]}, 0),
+    ("crowdChoir", "choirMost", "n", "Crowd choir: most voices", "int", 16, "So many people of one chat can give a voice.", {"min": 4, "max": 24}, 1),
+    ("danceTrail", "trailLight", "c", "Dance trail: light", "enum", "Fire", _C, {"options": ["Fire", "Ocean", "Neon"]}, 0),
+    ("danceTrail", "trailSpeed", "s", "Dance trail: speed (%)", "int", 100, "A finger always works. Dancing before the camera waits for two packs under Files for engines: The eye itself, and How a body stands.", {"min": 60, "max": 160}, 100),
+    ("beatRelay", "relaySpeed", "s", "Beat relay: beats a minute of a new track", "int", 100, _C, {"min": 70, "max": 140}, 1),
+    ("scratchDeck", "deckColour", "v", "Scratch deck: colour of the record", "enum", "Black", _C, {"options": ["Black", "Amber", "Violet"]}, 0),
+    ("bassRoom", "bassLight", "c", "Bass room: light of the room", "enum", "Orange", _C, {"options": ["Orange", "Blue", "Pink"]}, 0),
+    ("bassRoom", "bassSpeed", "s", "Bass room: beats a minute without a song", "int", 96, _C, {"min": 60, "max": 140}, 1),
+    ("duetLine", "duetHard", "s", "Duet line: how exact (%)", "int", 100, "Higher asks for a voice that is nearer to the line.", {"min": 50, "max": 160}, 100),
 ]
 IN_PLACE = ("stageLights", "peakRibbon")      # they open inside another part of the app: no page of their own, no way in for RAJI
 WORDS = {
@@ -60,4 +75,5 @@ WORDS = {
     "stickyMarks": ("marks that stick", "draw on my room"), "doorEye": ("look through the door", "door eye"), "lampMood": ("room in another light", "room lights"), "hallSeat": ("try a cinema seat", "cinema seat"),
     "filmChoices": ("direct the film", "film choices"), "scoreScene": ("music for a scene", "scene music"), "cameraRail": ("camera on rails", "camera rail"), "foleyPads": ("make the sounds", "film sounds"),
     "frontRow": ("front row", "stand in the front row"), "endlessDive": ("endless dive", "photo dive"), "photoWall": ("wall of photos", "photo wall"),
+    "crowdChoir": ("crowd choir", "choir of voices"), "danceTrail": ("dance trail", "dance with light"), "beatRelay": ("beat relay", "pass the beat"), "scratchDeck": ("scratch deck", "turning record"), "bassRoom": ("bass room", "dancing metal"), "duetLine": ("duet line", "sing along a line"),
 }

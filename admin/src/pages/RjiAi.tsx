@@ -1,6 +1,7 @@
 /* RAJI (owner GO 12 Dec): the assistant's Super Admin desk. Overview, engine switches (the real rows live in All switches: features.rji + rji*),
    feature × tier entitlements, plans and prices of the separate RAJI subscription, one person's overrides, and the models. Every change is a
    server call that is kept in the history; nothing here is decorative. Everything of RAJI is OFF until the owner turns features.rji on. */
+import { MyAvatarCard } from './MyAvatarCard';
 import { noted } from '../noted';
 import { RjiLimits, RjiPrices } from './RjiLimits';
 import { RajiYesCard } from './RajiYesCard';
@@ -44,7 +45,7 @@ type Desk = { sections: { key: string; name: string; on: boolean; page: string }
 type Audience = { promotionId: string; has: boolean; matched?: string; floor?: number; consent?: string; attested?: boolean; dpdpNote?: string };
 type Editor = { cats: Record<string, { on: boolean; tier: string; name: string; how: string; tool: string; switch: string; where: string; waiting: boolean }>; tiers: string[]; count: number; note: string };
 type Phone = { wakeWords: string[]; actions: Record<string, boolean>; upiMaxRupees: number; emergencyNumber: string; apps: Record<string, string>; note: string };
-type Studio = { maxSec: number; lipSync: boolean; voiceClone: boolean; textToVideo?: boolean; textToImage?: boolean; device?: string; textVideoMaxSec?: number; renderer: string; piper: boolean; engines: Record<string, string>; enginePaths: Record<string, { bin: string | null; model: string | null }>; jobs: Record<string, number> };
+type Studio = { maxSec: number; lipSync: boolean; voiceClone: boolean; textToVideo?: boolean; textToImage?: boolean; device?: string; textVideoMaxSec?: number; renderer: string; piper: boolean; engines: Record<string, string>; enginePaths: Record<string, { bin: string | null; model: string | null }>; licences?: Record<string, { program: string; licence: string; business: boolean | null; source: string; note: string; instead: string }>; voiceFiles?: { file: string; set: string; licence: string; business: boolean | null; used: boolean; says: string }[]; jobs: Record<string, number> };
 type ShieldOv = { days: number; flags: number; byLevel: Record<string, number>; byCategory: Record<string, number>; byState: Record<string, number>; openAdminAlerts: number; note: string };
 type Health = { reachable: boolean; models: string[]; hasModel: boolean; error?: string; external?: { on: boolean; configured: boolean } };
 const ENGINES: [string, string][] = [['rji', 'RAJI itself'], ['rjiChat', 'RAJI chat'], ['rjiVoice', 'Voice assistant'], ['rjiAutomation', 'Automation engine'], ['rjiSocial', 'Social media automation'], ['rjiMessaging', 'Messaging automation'], ['rjiPhone', 'Phone assistant'], ['rjiAds', 'Advertising assistant'], ['rjiVideo', 'Video assistance'], ['rjiScheduling', 'Scheduling'], ['rjiIntegrations', 'External integrations'], ['rjiMemory', 'AI memory'], ['rjiLearning', 'AI learning'], ['rjiExternalModels', 'External AI models'], ['rjiStudio', 'Avatar video and voice studio'], ['rjiSupport', 'AI support desk']];
@@ -64,7 +65,7 @@ export const NEW_PARTS: [string, string][] = [
 const TABS = ['Overview', 'Admin desk', 'Entitlements', 'Plans', 'Person', 'Models', 'Voice', 'Integrations', 'Shield', 'Phone', 'Studio', 'Editor', 'Audience', 'Super agent', 'Vision', 'Outreach', 'Insights', 'Business', 'Pets'] as const;
 /** The tabs in five groups, so a person sees at most five at a time (owner, 15 Dec). Every tab is in exactly one. */
 export const TAB_GROUPS: [string, (typeof TABS)[number][]][] = [['Today', ['Overview', 'Admin desk', 'Insights']], ['Plans and people', ['Plans', 'Entitlements', 'Person', 'Audience']], ['Talking and help', ['Voice', 'Phone', 'Super agent', 'Integrations', 'Shield']], ['Make', ['Studio', 'Editor', 'Vision', 'Models']], ['Business and pets', ['Business', 'Outreach', 'Pets']]];
-type Vision = { features: Record<string, boolean>; device: string; perDayAll: number; describePerDay: number; readsWords?: string[]; devices: string[]; catalogue: Record<string, { name: string; needs: string; status: string }>; note: string };
+type Vision = { features: Record<string, boolean>; device: string; perDayAll: number; describePerDay: number; readsWords?: string[]; devices: string[]; catalogue: Record<string, { name: string; needs: string; status: string; where?: string; switches?: string[]; waits?: string }>; note: string };
 type SupportCfg = { autoTicket: boolean; autoReply?: 'off' | 'closed' | 'always'; escalateWords: string[]; note: string };
 type Agent = { humanOnly: string[]; playbooks: Record<string, string>; tone: string; langs: string[]; autoQueue: boolean; categories: string[]; tones: string[]; languages: string[]; note: string };
 const rupees = (minor: number) => minor ? `₹${(minor / 100).toLocaleString('en-IN')}` : '₹0';
@@ -293,18 +294,27 @@ export function RjiAi() {
         <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 8 }}>{desk.takeMeThere.map(l => <a key={l.page} className="chip" href={'#' + l.page}>{l.label}</a>)}</div></Card>
     </> : <Card title="RAJI for admin"><p className="muted">{deskErr ?? 'Loading…'}</p></Card>)}
     {tab === 'Studio' && <RajiPicturesCard />}
-    {tab === 'Studio' && studio && <Card title="Avatar video Studio: lip-sync and voice-clone engines (owner-approved CPU set)">
-      <p className="muted">Clips use the person's own photo and our Piper voice by default. Lip-sync and voice clone turn on only after the owner installs a model on the server (deploy/rji-engines/install.sh) and you register its paths below. The switch is refused until the files are really present, so it can never be on while faked. Every clip keeps its AI-made label, and a person is asked for fresh consent before their voice is cloned.</p>
+    {tab === 'Studio' && <MyAvatarCard />}
+    {tab === 'Studio' && studio && <Card title="Avatar video Studio: lip-sync and voice-clone engines">
+      <p className="muted">Clips use the person's own photo and our Piper voice by default. Voice clone turns on only after its files are on the server (deploy/rji-engines/install.sh) and you register the paths below. A switch is refused until the files are really present and the licence allows business use. Every clip keeps its AI-made label, and a person is asked for fresh consent before their voice is cloned.</p>
       <table className="tbl"><tbody>
         <tr><td>Max clip length (seconds)</td><td><input className="narrow" aria-label="max seconds" defaultValue={studio.maxSec} disabled={busy} onBlur={e => Number(e.target.value) !== studio.maxSec && saveStudio({ maxSec: Number(e.target.value) })} /></td></tr>
         <tr><td>Renderer</td><td>{studio.renderer}{studio.piper ? ' · Piper voice installed' : ' · no Piper voice'}</td></tr>
       </tbody></table>
-      <h4>Lip-sync engine (Wav2Lip class)</h4>
+      <h4>Licences</h4>
+      <table className="tbl"><thead><tr><th>Program</th><th>Licence</th><th>Business use</th><th>Read at</th></tr></thead><tbody>
+        {Object.entries(studio.licences ?? {}).map(([id, l]) => <tr key={id}><td>{l.program}</td><td>{l.licence}<div className="small muted">{l.note}</div>{l.instead ? <div className="small muted">{l.instead}</div> : null}</td><td><Pill tone={l.business === true ? 'mint' : 'coral'}>{l.business === true ? 'yes' : l.business === false ? 'no' : 'not settled'}</Pill></td><td className="small muted">{l.source}</td></tr>)}
+      </tbody></table>
+      <h4>Reading voices on this server</h4>
+      {studio.voiceFiles?.length ? <table className="tbl"><thead><tr><th>File</th><th>Made from</th><th>Licence</th><th>Now</th></tr></thead><tbody>
+        {studio.voiceFiles.map(v => <tr key={v.file}><td>{v.file}</td><td>{v.set || 'not known'}</td><td>{v.licence || 'not known'}</td><td><Pill tone={!v.used ? 'coral' : v.says ? 'amber' : 'mint'}>{!v.used ? 'refused' : v.says ? 'look closer' : 'used'}</Pill>{v.says ? <div className="small muted">{v.says}</div> : null}</td></tr>)}
+      </tbody></table> : <p className="muted">No voice files are on this server. The phone's own voice reads instead.</p>}
+      <h4>Lip-sync engine</h4>
       <p className="muted">Status: {studio.engines.lipSync}</p>
       <table className="tbl"><tbody>
         <tr><td>Binary path</td><td><input aria-label="lipsync bin" defaultValue={studio.enginePaths.lipSync?.bin ?? ''} disabled={busy} onBlur={e => e.target.value && e.target.value !== (studio.enginePaths.lipSync?.bin ?? '') && saveStudio({ lipSyncEngine: { bin: e.target.value, model: studio.enginePaths.lipSync?.model ?? '' } })} /></td></tr>
         <tr><td>Model path</td><td><input aria-label="lipsync model" defaultValue={studio.enginePaths.lipSync?.model ?? ''} disabled={busy} onBlur={e => e.target.value && e.target.value !== (studio.enginePaths.lipSync?.model ?? '') && saveStudio({ lipSyncEngine: { bin: studio.enginePaths.lipSync?.bin ?? '', model: e.target.value } })} /></td></tr>
-        <tr><td>Lip-sync ON</td><td><Toggle on={studio.lipSync} label="lipSync" disabled={busy} onClick={() => saveStudio({ lipSync: !studio.lipSync })} /></td></tr>
+        <tr><td>Lip-sync ON</td><td><Toggle on={studio.lipSync && studio.licences?.lipSync?.business === true} label="lipSync" disabled={busy || studio.licences?.lipSync?.business !== true} onClick={() => saveStudio({ lipSync: !studio.lipSync })} /></td></tr>
       </tbody></table>
       <h4>Voice-clone engine (OpenVoice class)</h4>
       <p className="muted">Status: {studio.engines.voiceClone}</p>
@@ -379,8 +389,8 @@ export function RjiAi() {
         <tr><td>Uses a day, all features together</td><td><input className="narrow" aria-label="vision uses a day" defaultValue={vision.perDayAll} disabled={busy} onBlur={e => Number(e.target.value) !== vision.perDayAll && saveVision({ perDayAll: Number(e.target.value) })} /></td></tr>
         <tr><td>Pictures one person can have described a day. RAJI names colours and counts faces; {vision.readsWords?.length ? `it reads words in: ${vision.readsWords.join(', ')}` : 'it reads no words, because the free reading program (Tesseract) is not on this server'}</td><td><input className="narrow" aria-label="pictures described a day" defaultValue={vision.describePerDay} disabled={busy} onBlur={e => Number(e.target.value) !== vision.describePerDay && saveVision({ describePerDay: Number(e.target.value) })} /></td></tr>
       </tbody></table>
-      <table className="tbl"><thead><tr><th>Feature</th><th>Needs</th><th>Now</th><th>On</th></tr></thead><tbody>{Object.entries(vision.catalogue).map(([key, f]) => <tr key={key}><td>{f.name}</td><td>{f.needs}</td>
-        <td><Pill tone={f.status === 'ready' ? 'mint' : f.status === 'waiting_model' ? 'amber' : 'gray'}>{f.status === 'waiting_model' ? 'waiting for a model' : f.status}</Pill></td>
+      <table className="tbl"><thead><tr><th>Feature</th><th>Needs</th><th>Now</th><th>On</th></tr></thead><tbody>{Object.entries(vision.catalogue).map(([key, f]) => <tr key={key}><td>{f.name}{f.where ? <div className="small muted">{f.where}</div> : null}</td><td>{f.switches ? 'a tool LoopVib has' : f.needs}</td>
+        <td><Pill tone={f.status === 'ready' ? 'mint' : f.status === 'waiting_model' ? 'amber' : 'gray'}>{f.status === 'waiting_model' ? (f.switches ? 'waiting for its file' : 'waiting for a model') : f.status === 'off' && vision.features[key] === true ? 'its own switch is off' : f.status}</Pill>{f.waits ? <div className="small muted">{f.waits}</div> : null}{f.switches?.map(s => <SwitchHere key={s} k={s} />)}</td>
         <td><Toggle on={vision.features[key] === true} label={f.name} disabled={busy} onClick={() => saveVision({ features: { [key]: !(vision.features[key] === true) } })} /></td></tr>)}</tbody></table>
     </Card>}
     {tab === 'Outreach' && <><RjiOutreachCard /><RjiLeadsCard /></>}

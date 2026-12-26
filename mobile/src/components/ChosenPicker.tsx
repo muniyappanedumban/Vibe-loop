@@ -1,4 +1,5 @@
 // One picker for "who sees it": chosen people, or everyone except some. By @ID, name or (chosenPickNumber) a phone number; friends first; saved groups. lib/chosenRules.ts has the rules.
+import { inkOn } from '../lib/contrast';
 import React, { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -40,7 +41,7 @@ export function ChosenPicker({ value, onChange }: { value: Chosen; onChange: (c:
     {said ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginVertical: S.sm }]}>{said}</Text> : null}
     {rows.map(p => { const on = picked.has(p.id); return <Pressable key={p.id} onPress={() => onChange(toggled(value, p))} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={p.name} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 }}>
       <View style={{ flex: 1 }}><Text style={T.body} numberOfLines={1}>{p.name}</Text>{p.handle ? <Text style={T.small} numberOfLines={1}>{'@' + p.handle.replace(/^@/, '')}</Text> : null}</View>
-      <View style={{ width: 24, height: 24, borderRadius: 8, borderWidth: 2, borderColor: on ? C.violet : C.line, backgroundColor: on ? C.violet : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{on ? <Icon name="check" size={14} color="#fff" /> : null}</View>
+      <View style={{ width: 24, height: 24, borderRadius: 8, borderWidth: 2, borderColor: on ? C.violet : C.line, backgroundColor: on ? C.violet : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{on ? <Icon name="check" size={14} color={inkOn(C.violet)} /> : null}</View>
     </Pressable>; })}
     {groupsOn && groups && value.people.length ? <View style={{ marginTop: S.sm }}>
       <Field label={$t("app.components.ChosenPicker.group_name", "Save these people as a group")} value={name} onChangeText={setName} maxLength={40} />

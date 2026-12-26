@@ -72,3 +72,12 @@ def test_a_product_turns_after_staff_have_looked(x, monkeypatch):
     from app import user_app as UA
     real = UA.setting; monkeypatch.setattr(UA, "setting", lambda db, p, u=None, *a: False if p == "defaults.engines.spinReview" else "business" if p == "defaults.engines.spinSellers" and u is False else real(db, p, u, *a)); assert ok(go(l[:8]))["state"] == "wait"      # after a no somebody looks, also without the review
     ok(x.c.delete(at, headers=x.seller)); assert ok(go(l[:8]))["state"] == "open" and len(see()) == 8; monkeypatch.setitem(BASE["features"], "spinView", False); cache.clear(); assert x.c.get(f"/shop/products/{x.dal}/spin", headers=x.buyer).json() == {"pictures": []}; ok(x.c.delete(at, headers=x.seller))
+
+def test_a_room_that_is_closed_says_why(x):
+    """The curtain tells sold out, ended and not planned apart."""
+    at = f"/shop/stores/{sid(x)}/products/{x.dal}"; look = lambda: ok(x.c.get(f"/shop/products/{x.dal}/room", headers=x.buyer)); now = M.now_ms(); r = look(); assert (r["open"], r["why"]) == (False, "none") and abs(r["now"] - now) < 60_000      # noqa: E731
+    ok(x.c.put(f"{at}/flash", headers=x.seller, json={"price": 5000, "from": now + 60_000, "until": now + 3_600_000, "pieces": 2})); assert look()["why"] == "none"; ok(x.c.put(f"{at}/room", headers=x.seller, json={"on": True})); assert look()["open"] is True
+    def sale(**k):
+        with SessionLocal() as db: r = db.get(M.KV, ("shop_flash", x.dal)); r.value = {**r.value, **k}; db.commit()
+    sale(sold=2); assert look()["why"] == "sold"; sale(sold=1, until=now - 1, **{"from": now - 5000}); assert look()["why"] == "ended"
+    ok(x.c.put(f"{at}/flash", headers=x.seller, json={})); assert look()["why"] == "none"

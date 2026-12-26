@@ -1,5 +1,6 @@
 // Inline audio player for audio posts, sound pages and previews (expo-audio). Relative /media URLs are resolved
 // against the signed-in API. Speed 1× / 1.5× / 2×.
+import { inkOn } from '../lib/contrast';
 import { useOneSound } from '../lib/oneSound';
 import { vfs } from '../theme/tokens';
 import { t as $t } from '../lib/config';
@@ -29,7 +30,7 @@ export function AudioPlayer({ url, title, sub, durationSec, dark, start }: { url
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       <Pressable onPress={toggle} accessibilityRole="button" accessibilityLabel={st.playing ? 'Pause' : 'Play'}
         style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: C.violet, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name={st.playing ? 'pause' : 'play'} size={20} color="#fff" />
+        <Icon name={st.playing ? 'pause' : 'play'} size={20} color={inkOn(C.violet)} />
       </Pressable>
       <View style={{ flex: 1 }}>
         {title ? <Text numberOfLines={1} style={{ color: fg, fontWeight: '700' }}>{title}</Text> : null}

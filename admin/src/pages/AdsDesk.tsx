@@ -25,8 +25,8 @@ import { Fresh } from '../Fresh';
 
 type Adv = { id: string; businessName: string; legalName: string; email: string; category: string; website: string; taxId: string; status: string; reviewNote: string; wallet: number; creditLimit?: number; creditTermsDays?: number; at: number };
 type Cmp = { id: string; name: string; advertiser: string; objective: string; status: string; budget?: number; spent?: number; impressions: number; clicks: number; ctr: number | null; placements: string[]; targeting: Record<string, unknown>; creative: Record<string, string>; startAt: number; endAt: number; at?: number; sentAt?: number | null; reviewNote: string; label?: string;
-  seen?: string | null; post?: { text: string; media: string[] } | null; assignee?: string | null; firstApproval?: string | null };
-type Cr = { id: string; campaign: string; advertiser: string; format: string; title: string; body: string; cta: string; url: string; media: { mediaId: string; url: string; /** a link that opens a file nobody approved yet */ view?: string; kind: string; headline?: string | null }[]; status?: string; targeting: Record<string, unknown>; words?: AdWordsV | null; at?: number; sentAt?: number | null };
+  seen?: string | null; post?: { text: string; media: string[] } | null; /** what a person should look at in its areas */ look?: string[]; assignee?: string | null; firstApproval?: string | null };
+type Cr = { id: string; /** the mark of what this row shows: sent back with the answer, so a yes never covers something else */ version?: string; /** playableAd (OFF): the small game on its picture */ game?: 'cold' | 'wipe'; /** what our checks saw */ safety?: { flags?: { level: string; detail: string }[] } | null; campaign: string; advertiser: string; format: string; title: string; body: string; cta: string; url: string; media: { mediaId: string; url: string; /** a link that opens a file nobody approved yet */ view?: string; kind: string; headline?: string | null }[]; status?: string; targeting: Record<string, unknown>; words?: AdWordsV | null; at?: number; sentAt?: number | null };
 const inr = (p?: number | null) => `₹${((p ?? 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const day = (t?: number) => (t ? new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata',  day: 'numeric', month: 'short' }) : '—');
 const sandbox = /staging|localhost|127\.0\.0\.1/.test(API_URL);
@@ -46,6 +46,9 @@ function AdFiles({ x, ok, set }: { x: Cr; ok: string[]; set: (l: string[]) => vo
     {many ? <label className="small"><input type="checkbox" checked={ok.includes(m.mediaId)} onChange={e => set(e.target.checked ? [...ok, m.mediaId] : ok.filter(k => k !== m.mediaId))} /> Page {i + 1} is fine</label> : null}</div>)}</div>;
 }
 
+/** What the checks of an ad say to the person who reviews it. */
+const Looks = ({ l }: { l?: string[] }) => l?.length ? <div className="small"><b>Look at this:</b> {l.join('; ')}</div> : null;
+
 export function AdsDesk() {
   const { Card, Pill, Kpi } = KIT; const first = useUrgentFirst('ads'), firstFile = useUrgentFirst('adpictures');
   const [tab, setTab] = useState<'campaigns' | 'creatives' | 'advertisers'>('campaigns');
@@ -56,7 +59,7 @@ export function AdsDesk() {
   const crs = useApi<{ creatives: Cr[] }>(tab === 'creatives' ? '/admin/ad-review/creatives' : null);
   const advs = useApi<Adv[]>(tab === 'advertisers' ? `/admin/advertisers${ast !== 'all' ? `?status=${ast}` : ''}` : null);
   const [note, setNote] = useState<Record<string, string>>({}); const [busy, setBusy] = useState<string | null>(null); const [msg, setMsg] = useState<string | null>(null);
-  const run = async (id: string, fn: () => Promise<unknown>, done: string, reload: () => void) => { setBusy(id); setMsg(null); try { await fn(); setMsg(done); reload(); all.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(null); } };
+  const run = async (id: string, fn: () => Promise<unknown>, done: string, reload: () => void) => { setBusy(id); setMsg(null); try { await fn(); setMsg(done); reload(); all.reload(); } catch (e) { setMsg((e as Error).message); if ((e as { status?: number }).status === 409) reload(); /* it changed meanwhile: show what it is now */ } finally { setBusy(null); } };
   const meta = useApi<{ reasonCodes: Record<string, string>; secondApprovalAbove: number | null; moreDays?: boolean }>('/admin/ad-review/meta'); const [more, setMore] = useState<Record<string, string>>({});      // days staff add to an ad (adsMoreDays, OFF)
   const [code, setCode] = useState<Record<string, string>>({}); const [edit, setEdit] = useState<{ id: string; name: string; title: string; body: string } | null>(null); const [lim, setLim] = useState<string | null>(null);
   const why = (id: string) => ({ code: code[id] ?? 'other', reason: (note[id] ?? '').trim() }); const needWhy = (id: string) => why(id).reason.length < 5;
@@ -93,7 +96,7 @@ export function AdsDesk() {
                 <tr key={c.id}>
                   <td><b>{c.name}</b><div className="small muted">{c.advertiser} · {c.objective} · {day(c.startAt)}–{day(c.endAt)}</div><Pill tone={['active', 'approved'].includes(c.status) ? 'green' : c.status === 'pending' ? 'amber' : 'red'}>{c.status}</Pill>{c.assignee ? <div className="small">Assigned to {c.assignee}</div> : null}{c.firstApproval ? <div className="small">First approval: {c.firstApproval}. A second person is needed.</div> : null}{c.status === 'pending' ? <WorkLine q="ads" taken id={c.id} at={c.sentAt ?? c.at} label={c.name} /> : null}</td>
                   <td style={{ maxWidth: 260 }}><b>{c.creative?.title}</b><div className="small">{c.creative?.body}</div><AdWords w={c.creative as unknown as AdWordsV} />{c.creative?.url ? <div className="small muted">{c.creative.url}</div> : null}{c.post ? <div className="small muted">Post: {c.post.text}{c.post.media.map(u => { const src = u.startsWith('/') ? API_URL + u : u, kind = /\.(mp4|mov|webm)(\?|$)/i.test(u) ? 'video' : /\.(jpe?g|png|gif|webp)(\?|$)/i.test(u) ? 'photo' : 'file'; return <div key={u}>{kind === 'video' ? <video src={src} controls preload="metadata" style={{ maxWidth: 240, maxHeight: 240 }} /> : kind === 'photo' ? <img src={src} alt="The post's photo" style={{ maxWidth: 240, maxHeight: 240 }} /> : null} <a href={src} target="_blank" rel="noreferrer">Open the {kind}</a></div>; })}</div> : null}</td>
-                  <td className="small"><TargetChips t={c.targeting} /><br />{(c.placements ?? []).join(', ')}</td>
+                  <td className="small"><TargetChips t={c.targeting} /><br />{(c.placements ?? []).join(', ')}<Looks l={c.look} /></td>
                   <td>{c.label ? c.label : c.budget === undefined ? '' : `${inr(c.spent)} / ${inr(c.budget)}`}</td>
                   <td className="small">{c.impressions} imp · {c.clicks} clicks{c.ctr != null ? ` · ${(c.ctr * 100).toFixed(2)}%` : ''}</td>
                   <td><div className="row" style={{ gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -127,12 +130,12 @@ export function AdsDesk() {
             <table className="mt"><thead><tr><th>Creative</th><th>Media</th><th>Campaign</th><th /></tr></thead>
               <tbody>{firstFile(crs.data.creatives, x => x.id).map(x => (
                 <tr key={x.id}>
-                  <td style={{ maxWidth: 280 }}><b>{x.title}</b> <Pill tone="amber">{x.format}</Pill><div className="small">{x.body}</div><AdWords w={x.words} /><div className="small muted">{x.cta} → {x.url}</div><WorkLine q="adpictures" id={x.id} at={x.sentAt ?? x.at} label={x.title} /></td>
+                  <td style={{ maxWidth: 280 }}><b>{x.title}</b> <Pill tone="amber">{x.format}</Pill><div className="small">{x.body}</div>{x.game ? <div className="small"><b>{x.game === 'cold' ? 'Small game: people rub the picture until it is ice cold.' : 'Small game: people wipe frost off the picture.'}</b> Your yes covers the game too.</div> : null}<AdWords w={x.words} /><div className="small muted">{x.cta} → {x.url}</div><Looks l={(x.safety?.flags ?? []).map(f => f.detail)} /><WorkLine q="adpictures" id={x.id} at={x.sentAt ?? x.at} label={x.title} /></td>
                   <td><AdFiles x={x} ok={seen[x.id] ?? []} set={l => setSeen(o => ({ ...o, [x.id]: l }))} /></td>
                   <td className="small">{x.advertiser}<br />{x.campaign}<br /><TargetChips t={x.targeting} /></td>
                   <td><div className="row" style={{ gap: 6, alignItems: 'center' }}>{noteBox(x.id)}
-                    <button className="btn sm prism" disabled={busy === x.id || !allSeen(x, seen[x.id] ?? [])} onClick={() => run(x.id, () => api(`/admin/ads/creatives/${x.id}/review`, { method: 'POST', body: { action: 'approve', note: note[x.id] ?? '', ...(manyPages(x) ? { seen: x.media.map(m => m.mediaId) } : {}) } }), 'Creative approved', crs.reload)}>Approve</button>
-                    <button className="btn sm ghost" disabled={busy === x.id || needNote(x.id)} onClick={() => run(x.id, () => api(`/admin/ads/creatives/${x.id}/review`, { method: 'POST', body: { action: 'reject', note: note[x.id] } }), 'Creative rejected', crs.reload)}>Reject</button></div></td>
+                    <button className="btn sm prism" disabled={busy === x.id || !allSeen(x, seen[x.id] ?? [])} onClick={() => run(x.id, () => api(`/admin/ads/creatives/${x.id}/review`, { method: 'POST', body: { action: 'approve', version: x.version, note: note[x.id] ?? '', ...(manyPages(x) ? { seen: x.media.map(m => m.mediaId) } : {}) } }), 'Creative approved', crs.reload)}>Approve</button>
+                    <button className="btn sm ghost" disabled={busy === x.id || needNote(x.id)} onClick={() => run(x.id, () => api(`/admin/ads/creatives/${x.id}/review`, { method: 'POST', body: { action: 'reject', version: x.version, note: note[x.id] } }), 'Creative rejected', crs.reload)}>Reject</button></div></td>
                 </tr>))}</tbody></table>)
         ) : (<>
           <div className="row mt">{['pending', 'verified', 'rejected', 'suspended', 'all'].map(s => <button key={s} className={'btn sm ' + (ast === s ? 'prism' : 'ghost')} aria-pressed={ast === s} onClick={() => setAst(s)}>{codeWord(s)}</button>)}</div>

@@ -208,6 +208,7 @@ export function PetCorner({ navigation }: any) {
   </Screen>{toast}</View>;
 }
 export function PetCornerPet({ route, navigation }: any) {
+  const star = useSwitch('petStar');
   const id = route?.params?.id as string | undefined;
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<Pet>(id ? `/addons/b12/pets/${id}` : null); const { busy, run } = useAct(show, reload);
   const [edit, setEdit] = useState<{ name: string; bio: string } | null>(null);
@@ -226,6 +227,7 @@ export function PetCornerPet({ route, navigation }: any) {
         </Chips> : null}
       </Card>
       {d.mine ? <PetCareEntry id={d.id} name={d.name} /> : null}
+      {d.mine && d.mediaUrl && star ? <Card style={{ marginTop: S.md, paddingVertical: 4 }}><Row icon="heart" title={$t('app.screens.extras.B12.pet_star', 'Make {name} a film star').replace('{name}', d.name)} onPress={() => navigation.navigate('Engines', { kind: 'petStar', pet: d.id })} /></Card> : null}
       <PetPlanEntry id={d.id} name={d.name} />
       {d.mine ? <CollapsibleSection screen="PetCornerPet" id="manage" index={0} title={$t("app.screens.extras.B12.manage", "Manage")}><Card>
         {edit ? <>

@@ -19,6 +19,10 @@ NEW_LENSES = {"movie", "zoomin", "softblur", "portraitblur"}
 LENSES_ON = [k for k in LENSES if k not in NEW_LENSES]
 AUD3 = ["everyone", "friends", "nobody"]
 
+AVATAR_PEOPLE = ["longHair", "cropHair", "highBun", "plumEnds", "bigCurls", "blackGlasses", "headphones", "partedFringe", "roundGlasses", "turban", "headscarf", "moustache", "sideBraid", "bangs", "backCap", "ponytail", "buzzCut", "pixie", "topKnot", "halfUp", "twoBuns", "hearingAid", "stole", "shortCoils"]      # the order of the phone; the pictures are in assets/people (avatar_maker.py)
+AVATAR_MOVES = ["Stand", "Sit", "Think", "Smile", "Laugh", "Nod", "Listen", "Wave", "Joined hands", "Hand on heart", "Thumbs up", "High five", "Talk", "Talk lively", "Count on fingers", "Point here", "Type", "Work at a table", "Present", "Teach", "Walk", "Run", "Turn around", "Cheer", "Clap", "Easy dance", "Bounce dance", "Circle dance", "Stick dance", "Shoulder dance"]      # what a 3D person can do: the names of assets/eye/body_fit.mjs, in its order
+AVATAR_DUO = ["Greet each other", "Talk to each other", "Laugh together", "High five each other", "Clap together", "Cheer together", "Walk together", "Dance side by side", "Bounce side by side", "Stick dance for two"]      # two people in one picture (the same names as DUO in assets/eye/body_fit.mjs)
+
 def _s(path, module, label, type, default, enforced=False, help="", **kw):
     return {"path": path, "module": module, "label": label, "type": type, "default": default, "enforced": enforced, "help": help, **kw}
 
@@ -146,6 +150,12 @@ SETTINGS = [
     _s("addons.glow.capsuleMaxDays", "glow", "Time Capsules: furthest unlock date (days)", "int", 3650, True, min=1, max=36500),
     _s("addons.glow.kudos", "glow", "Add-on: Kudos (thank-you badges + weekly board)", "bool", True, True),
     _s("addons.glow.kudosPerDay", "glow", "Kudos each person can give per day", "int", 5, True, min=1, max=100),
+    _s("defaults.avatar.people", "global", "3D people: which ones are offered", "multi", AVATAR_PEOPLE, True, "features.avatarPeople: tap one to take it away or bring it back.", options=AVATAR_PEOPLE),
+    _s("defaults.avatar.peopleFirst", "global", "3D people: which one stands first", "enum", "longHair", True, "One that is not offered is left out.", options=AVATAR_PEOPLE),
+    _s("defaults.avatar.moves", "global", "3D people: which movements are offered", "multi", AVATAR_MOVES, True, "features.avatarMove: tap one to take it away or bring it back.", options=AVATAR_MOVES),
+    _s("defaults.avatar.moveTwo", "global", "3D people: what two people can do together", "multi", AVATAR_DUO, True, "features.avatarMove: side by side or turned to each other. None chosen: only one person at a time.", options=AVATAR_DUO),
+    _s("defaults.avatar.moveOwn", "global", "3D people: a person may put the head of their own avatar on a body", "bool", True, True, "Also needs features.myAvatar. Only for the person alone, 18 and over, after a yes on the page each time; it is drawn on the phone and nothing is kept."),
+    _s("defaults.avatar.moveSound", "global", "3D people: the recorded voice goes into a saved film", "bool", True, True, "Only on phones that can write picture and sound together; the page says so where it cannot."),
     # ---------------- Hush ----------------
     _s("defaults.hush.whoCanMessage", "hush", "Default: who can message", "enum", "everyone", options=AUD3),
     _s("defaults.hush.tones", "hush", "Tones people can preview in Hush notifications (features.tonePreview)", "multi", ["point", "win"], options=["move", "hit", "dice", "point", "win", "out"]),
@@ -305,6 +315,7 @@ SETTINGS = [
     _s("limits.elderLateMinutes", "hush", "Medicine check: minutes before the family is told", "int", 45, True, min=10, max=240),
     _s("limits.bestTimeLeast", "glow", "Best time to post: fewest people in an hour before it is shown", "int", 30, True, min=10, max=1000),
     _s("limits.crossPostsDay", "glow", "Post once everywhere: posts a day for each app", "int", 2, True, min=1, max=20),
+    _s("limits.crossAccounts", "glow", "Accounts of one outside app a person can link", "int", 5, True, min=1, max=20),
     _s("limits.wordLinksPerDay", "global", "Links by message one creator can send in a day (comment a word)", "int", 200, True, min=0, max=10000),
     _s("limits.commentVideoMaxSec", "global", "Longest video reply in comments (seconds)", "int", 30, False, min=5, max=120),
     _s("limits.autoHideReports", "global", "Auto-hide a post after N reports (0 = off)", "int", 5, True, min=0, max=1000),
@@ -346,6 +357,10 @@ for _n in range(2, 19):  # add-on batches contribute their own switches
     except ModuleNotFoundError: pass
 from .addons.addon_settings_sessions import SETTINGS as _SES  # noqa: E402  R155
 SETTINGS += _SES
+from .avatar_keys import SETTINGS as _MA  # noqa: E402
+SETTINGS += [_s(p, m if m in ("glow", "hush") else "global", w, t, d, True, h, **more) for p, m, w, t, d, h, more in _MA]      # my own avatar (owner 26 Dec)
+from .avatar_use_keys import SETTINGS as _MU  # noqa: E402
+SETTINGS += [_s(p, m, w, t, d, True, h, **more) for p, m, w, t, d, h, more in _MU]      # and what is made with it
 from .engines26 import CHOICES as _E26C, LIMITS as _E26L
 SETTINGS += [_s(p, m, w, "int", d, True, min=lo, max=hi) for p, m, w, d, lo, hi in _E26L] + [_s(p, m, w, t, d, True, **({"options": o} if o else {})) for p, m, w, t, d, o in _E26C]      # the engines of 26 Dec
 # R50 Smart Filters, per mode (vibeloop5): a collection shows in Hush / Glow only where that mode has it on (all OFF by default).

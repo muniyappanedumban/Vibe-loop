@@ -42,7 +42,8 @@ def put_key(b: KeyIn, u: M.User = Depends(current_user), sid: str | None = Depen
         if not make_room(db, u.id, mx): raise HTTPException(409, f"At most {mx} devices — remove one first")
         db.add(M.DeviceKey(user_id=u.id, device_id=dev, public_key=b.publicKey))
     db.flush(); from .e2ee_devices import keep_root; keep_root(db, u.id)      # R164: the first device is written down as the root while the device check is on
-    db.commit(); return {"ok": True, "deviceId": dev}
+    db.commit(); from .engine_chat import choir_pairs; choir_pairs(db, u.id)      # a chat of two that is encrypted from now on keeps no voices for a choir
+    return {"ok": True, "deviceId": dev}
 
 @router.delete("/keys/{device_id}")
 def del_key(device_id: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
