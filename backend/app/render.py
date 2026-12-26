@@ -447,7 +447,6 @@ def _process(db: Session, job_row: M.KV) -> str:
     if not _inputs_allowed(db, job, duet, p.author_id): return finish("failed", "This video can't be used. Upload it again")
     db.commit(); src_path = path_of(job["src"])      # with S3 the file is fetched first
     if not src_path: return finish("failed", "Source video file is missing")
-    src_mf = db.get(M.MediaFile, job["src"].split("/")[-1].split(".")[0])
     tmp_vid = os.path.join(media_dir(), f"render-{secrets.token_hex(6)}.mp4"); tmp_jpg = tmp_vid[:-4] + ".jpg"
     edit = _edit_of(db, p)
     held, wish = voice_effects.waiting(p), (p.edit or {}).get("goLive")

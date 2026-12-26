@@ -1,4 +1,4 @@
-"""R164 L1208 Batch Drop (features.batchDrop, OFF): several files in one send, each by the one send path; one bad file sends none."""
+"""R164 L1208 Batch Drop (older address; features.chatMultiSend, OFF): several files in one send, by the one way of sending; one bad file sends none."""
 import pytest
 from app import models as M
 from app.db import SessionLocal
@@ -12,7 +12,7 @@ from tests.test_hardening import PNG
 def on(monkeypatch):
     from app import config
     monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
-    for k in ("batchDrop", "chatMedia"): monkeypatch.setitem(BASE["features"], k, True)
+    for k in ("chatMultiSend", "chatMedia"): monkeypatch.setitem(BASE["features"], k, True)
     cache.clear(); yield; cache.clear()
 
 

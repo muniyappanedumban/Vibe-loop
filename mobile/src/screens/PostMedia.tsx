@@ -1,3 +1,4 @@
+import { rowAt } from '../lib/rtl';
 import { sayWith } from '../lib/sayWith';
 import { PostExtras } from '../components/PostExtras';
 import { linkInk } from '../lib/linkInk';
@@ -86,7 +87,7 @@ export type MediaItem = { url: string; kind: 'image' | 'video'; alt?: string; /*
 export function Carousel({ items, h = 340, lens, place, hue = 200, edit, photos, sound = false, active = true, onIndex }: { sound?: boolean; active?: boolean; onIndex?: (i: number) => void; items: MediaItem[]; h?: number; lens?: string | null; place?: string | null; hue?: number; edit?: any; photos?: (any | null)[] | null }) {
   const [w, setW] = useState(0); const [idx, setIdx] = useState(0); const win = useWindowDimensions();
   const width = w || win.width - 40;
-  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => { const i = Math.round(e.nativeEvent.contentOffset.x / width); if (i !== idx) { setIdx(i); onIndex?.(i); } };
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => { const i = Math.round(rowAt(e.nativeEvent) / width); if (i !== idx) { setIdx(i); onIndex?.(i); } };
   return (
     <View onLayout={e => setW(e.nativeEvent.layout.width)} style={{ height: h }}>
       <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onScroll={onScroll} scrollEventThrottle={32} accessibilityLabel={`Photo ${idx + 1} of ${items.length}`}>

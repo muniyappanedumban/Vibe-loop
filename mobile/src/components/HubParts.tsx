@@ -36,7 +36,7 @@ function Look360({ uri, ratio }: { uri: string; ratio: number }) {
   const h = Dimensions.get('window').height * 0.6, w = h * ratio; const ref = useRef<any>(null);
   useEffect(() => { setTimeout(() => ref.current?.scrollTo({ x: w, animated: false }), 0); }, [w]);
   const wrap = (x: number) => { if (x < w * 0.5 || x > w * 1.5) ref.current?.scrollTo({ x: ((x % w) + w) % w + (x < w ? w : 0), animated: false }); };
-  return <ScrollView ref={ref} horizontal showsHorizontalScrollIndicator={false} onMomentumScrollEnd={e => wrap(e.nativeEvent.contentOffset.x)} onScrollEndDrag={e => wrap(e.nativeEvent.contentOffset.x)}>
+  return <ScrollView ref={ref} horizontal style={{ direction: 'ltr' }} showsHorizontalScrollIndicator={false} onMomentumScrollEnd={e => wrap(e.nativeEvent.contentOffset.x)} onScrollEndDrag={e => wrap(e.nativeEvent.contentOffset.x)}>
     {[0, 1, 2].map(i => <Image key={i} source={{ uri }} style={{ width: w, height: h }} accessibilityIgnoresInvertColors />)}
   </ScrollView>;
 }

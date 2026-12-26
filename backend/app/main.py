@@ -427,7 +427,7 @@ def login(b: SignIn, req: Request, db: Session = Depends(get_db)):
     from .ratelimit import client_ip
     if ident.startswith("@"): ident = "@" + bare_handle(ident)      # "@@riya" is the same account: one count for all spellings, here and in ato
     ip = client_ip(req); enforce("login", ident, ip=ip)
-    if (why := ato.blocked(db, ident, ip)):   # EM-20-018: paused after distributed guessing / stuffing — same answer either way
+    if ato.blocked(db, ident, ip):   # EM-20-018: paused after distributed guessing / stuffing — same answer either way
         raise HTTPException(429, "Too many sign-in attempts — use a sign-in code instead, or try again later", headers={"Retry-After": str(ato.LOCK_MIN * 60)})
     from .security import RETIRED_SIGN_IN, retired
     if retired(b.password): raise HTTPException(403, RETIRED_SIGN_IN)      # before any account is looked up: the answer is the same whether there is one or not
@@ -492,7 +492,7 @@ def _feed_and_blinks(db: Session, u: M.User, N: int, hide, follows: list) -> tup
     posts = [p for p in _all if p.author_id not in hide and can_see(db, p, u, circles, hid)]
     sparks = [s for s in db.scalars(select(M.Spark).where(or_(and_(M.Spark.expires_at == None, M.Spark.at > M.now_ms() - 86_400_000), M.Spark.expires_at > M.now_ms()), blocked_sql(M.Spark.author_id, u.id)).order_by(M.Spark.at.desc()).limit(N)) if (s.expires_at or s.at + 86_400_000) > M.now_ms()]  # noqa: E711
     from .content_prefs import active as _prefs, muted_author as _muted  # FSI-3: Blinks muted (stories/all) or hidden stay out
-    _cp = _prefs(db, u, "glow"); _hid = _cp["hide"].get("story", set()) | _cp["ni"].get("story", set())
+    _cp = _prefs(db, u, "glow")
     posts = [p for p in posts if not __import__("app.content_prefs", fromlist=["post_blocked"]).post_blocked(_cp, p)]
     from .blink_rule import Viewer
     _v = Viewer(db, u, circles, set(follows) if len(follows) < 1000 else None); _v.load(s.author_id for s in sparks)
@@ -536,7 +536,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _ek = _my_edges(db, u)
     E = lambda kind: list(_ek.get(kind, []))
     from .leaving import Blocked
-    blocked = set(E("block")); hide = Blocked(db, u.id)     # blocked_ids() asked about the people in hand (scale: no platform-wide set)
+    hide = Blocked(db, u.id)     # blocked_ids() asked about the people in hand (scale: no platform-wide set)
     posts, sparks, boosted, vc, _looks, _limits = _feed_and_blinks(db, u, N, hide, E("follow"))
     from . import spark_boost as SB
     others, fol, _pf, creators = _creators(db, u, N)

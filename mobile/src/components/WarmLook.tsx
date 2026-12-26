@@ -14,6 +14,7 @@ import { Icon, type IconName } from './Icon';
 import { t as $t, useFeature } from '../lib/config';
 import { useNavigation } from '@react-navigation/native';
 import { num } from '../lib/locale';
+import { nearEnd } from '../lib/rtl';
 
 export type WarmKind = 'shop' | 'travel' | 'worth' | 'jobs';
 /** Top and bottom of each part's header: every part its own, none green. */
@@ -43,7 +44,7 @@ export function WarmHeader({ kind, label, title, sub, right, children }: { kind:
       <Defs><LinearGradient id={`wh-${kind}`} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={a} stopOpacity={op} /><Stop offset="0.65" stopColor={b} stopOpacity={op} /><Stop offset="1" stopColor={c} stopOpacity={op} /></LinearGradient></Defs>
       <Rect width="390" height="240" fill={`url(#wh-${kind})`} />
       <Path d="M0 206q60-26 120 0t130 0 140 0v40H0z" fill="#FFFFFF" opacity={0.14} /></Svg></View>
-    <View pointerEvents="none" style={{ position: 'absolute', right: 22, top: ins.top + 12, width: 64, height: 64, borderRadius: 32, borderWidth: 2, borderStyle: 'dashed', borderColor: '#FFD36B', opacity: 0.8, alignItems: 'center', justifyContent: 'center' }}><View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#FFD36B', opacity: 0.9 }} /></View>{/* a round sun: inside the stretched picture it came out as an oval */}
+    <View pointerEvents="none" style={{ position: 'absolute', ...nearEnd(22), top: ins.top + 12, width: 64, height: 64, borderRadius: 32, borderWidth: 2, borderStyle: 'dashed', borderColor: '#FFD36B', opacity: 0.8, alignItems: 'center', justifyContent: 'center' }}><View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#FFD36B', opacity: 0.9 }} /></View>{/* a round sun: inside the stretched picture it came out as an oval */}
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>{back ? <Pressable onPress={() => nav.goBack()} accessibilityRole="button" accessibilityLabel={$t('app.warm.back', 'Back')} style={{ width: 44, height: 44, marginLeft: -11, marginVertical: -11, marginRight: -7, alignItems: 'center', justifyContent: 'center' }}><Icon name="back" size={22} color="#fff" /></Pressable> : null}<SunRing /><Text style={{ color: '#fff', fontSize: vfs(11.5), fontWeight: '800', letterSpacing: 0.5, flex: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{label.toUpperCase()}</Text><PageRules color="#fff" />{right ? <View style={{ backgroundColor: 'rgba(14,24,56,0.42)', borderRadius: 12, paddingHorizontal: 4 }}>{right}</View> : null}</View>
     <Text accessibilityRole="header" style={{ color: '#fff', fontSize: vfs(28), lineHeight: 32, fontWeight: '800', marginTop: 8 }}>{title}</Text>
     {sub ? <Text style={{ color: '#fff', opacity: 0.92, fontSize: vfs(13), marginTop: 2 }}>{sub}</Text> : null}
