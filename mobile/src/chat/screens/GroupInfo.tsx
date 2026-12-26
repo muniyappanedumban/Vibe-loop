@@ -25,7 +25,8 @@ import { CATEGORIES, catLabel, publicGroupsOn, LABEL_GROUP } from '../../lib/pub
 import { call, online, useSession } from '../../lib/api';
 import { MEMBER_PAGE, joined, memberPage, memberTotal, memberWords, partOfMembers } from '../groupMembers';
 import { Ev } from '../../lib/motionEvent';
-import { chat } from '../useChat';
+import { chat, useChat } from '../useChat';
+import { GroupCare } from '../../handy/live/Group';
 import { CollapsibleSection, SectionsToolbar } from '../../components/Collapsible';
 import { EveryoneCard } from '../ChatExtras';
 import { GroupQrPanel } from './QrJoin';
@@ -33,6 +34,7 @@ import { RoomThemePicker } from '../RoomThemePicker';
 import { GroupPermsCard } from '../GroupPerms';
 import { outsiderRows } from '../../lib/roomOutsiders';
 import { dateTime } from '../../lib/locale';
+import { HandyRow } from '../../handy/Row';
 
 type Member = { id: string; name: string; handle: string; avatar?: string | null };
 type G = { id: string; title: string; members: Member[]; memberCount?: number; myRole: 'owner' | 'admin' | 'member'; roles: Record<string, string>; purpose: string; photo?: string | null;
@@ -81,6 +83,7 @@ function GroupInfoScreen({ navigation, route }: any) {
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={g.title} sub={`${memberWords(total)} · you're ${g.myRole}`} />
       <OfferCard offer={g.ownerOffer} owner={owner} members={people} act={actOwner} busy={busy} />
+      <GroupCare msgs={(useChat.getState().msgs[id] ?? []) as any} about={`${g.title} ${g.purpose ?? ''}`} admin={admin} navigation={navigation} />{/* Handy answers (OFF) */}
       <SectionsToolbar hush screen="GroupInfo" />
       <CollapsibleSection hush screen="GroupInfo" id="about" index={1} title={$t("app.chat.screens.GroupInfo.about_the_group", "About the group")}>
       {admin ? <CCard style={{ marginBottom: 10 }}>
@@ -184,6 +187,7 @@ function GroupInfoScreen({ navigation, route }: any) {
         onPress={() => Share.share({ message: `Join our call in ${g.title}: open the group in LoopVib Hush and tap the call button.` }).catch(() => {})} /></CCard>
       </CollapsibleSection>
       <CBtn kind="coral" title={$t("app.chat.screens.GroupInfo.leave_group", "Leave group")} disabled={busy} onPress={() => act(async () => { await call('POST', `/conv/${id}/leave`); navigation.navigate('ChatMain'); }, 'You left the group')} />
+      <HandyRow sec="group" ids={['how-many-will-come', 'seating-planner', 'common-ground']} navigation={navigation} />
     </CScreen>{toast}</View>
   );
 }

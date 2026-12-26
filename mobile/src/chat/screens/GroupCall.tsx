@@ -9,6 +9,7 @@ import { liveSheet } from '../../theme/liveSheet';
 // ring: true } from an incoming ring (shows Join / Not now first).
 import { CallSound, CallVideo, callVideoWorks } from '../CallMedia';
 import { CallExtrasLayer, CallPress, CallRings, useCallExtras, useSayCaller } from '../../components/CallExtras';
+import { GroupCallHelp } from '../../handy/live/Call';
 import { useVaultForCounts } from '../vault';
 import { hosted, usePart } from '../../lib/callParts';
 import { enders } from '../../lib/callLines';
@@ -265,8 +266,9 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
     const t = setInterval(async () => { const lv: [string, number][] = []; for (const [pid, x] of peers.current) { try { const st = await x.pc.getStats(); st.forEach((r: any) => { if (r.type === 'inbound-rtp' && r.kind === 'audio' && typeof r.audioLevel === 'number') lv.push([pid, r.audioLevel]); }); } catch {} }
       if (live) setSpeaking(loudest(lv)); }, 600); return () => { live = false; clearInterval(t); }; }, [outlineOn, onSfu]);
   const winH = useWindowDimensions().height; const Look: any = line ? CallLook : React.Fragment;
+  const helpNow = <GroupCallHelp key="help" hide={mini || hostOpen || chatOpen} over={phase === 'ended'} callId={callId.current} live={phase === 'in'} muted={muted} seats={seats} me={me ?? ''} peers={peers} direct={!onSfu} busy={sharing} secs={secs} leave={() => leave()} bottom={over + (layer ? tall + 10 : 0) + 8} />;      // Handy answers (OFF)
   if (mini) { const lead = others.find(x => x.id === speaking) ?? others[0], pic = lead && media === 'video' && callVideoWorks ? peers.current.get(lead.id) : null;
-    return <>{onSfu ? null : others.map(x => <CallSound key={x.id} stream={peers.current.get(x.id)?.stream} />)}
+    return <>{helpNow}{onSfu ? null : others.map(x => <CallSound key={x.id} stream={peers.current.get(x.id)?.stream} />)}
       <MiniCall name={name} hue={lead?.hue} clock={phase === 'in' ? `${people.length} · ${clock}` : phase === 'ended' ? $t('app.chat.CallPeople.over', 'Call ended') : $t('app.chat.CallPeople.joining', 'Joining')} muted={muted} live={phase === 'in'} onMute={toggleMute} onEnd={() => leave()} onFull={onFull}
         picture={pic?.stream && !pic.camOff ? <CallVideo stream={pic.stream} style={StyleSheet.absoluteFill} fit="cover" /> : null} /></>; }
   return (<Look>
@@ -309,6 +311,7 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}><TextInput value={say} onChangeText={setSay} onSubmitEditing={chatSend} placeholder={$t("app.chat.screens.GroupCall.say_something", "Say something")} placeholderTextColor="rgba(255,255,255,.5)" maxLength={300} style={{ flex: 1, color: '#fff', borderWidth: 1, borderColor: 'rgba(255,255,255,.3)', borderRadius: 10, paddingHorizontal: vsp(10), height: 40, paddingVertical: 0 }} />
           <Pressable hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }} onPress={chatSend} accessibilityRole="button" style={{ justifyContent: 'center', paddingHorizontal: vsp(12), backgroundColor: '#5B5BF0', borderRadius: 10 }}><Text style={{ color: '#fff', fontWeight: '700' }}>{$t("app.chat.screens.GroupCall.send", "Send")}</Text></Pressable></View>
       </View> : null}
+      {helpNow}
       {hostOpen ? null : <CallExtrasLayer group callId={callId.current} live={phase === 'in'} people={others} host={room ? room.host : iStarted.current} feel={feel} bottom={over} onTall={setTall} />}
       {hostOpen && room?.host && phase === 'in' ? <View style={[gs.panel, { bottom: over }]}>
         <ScrollView>

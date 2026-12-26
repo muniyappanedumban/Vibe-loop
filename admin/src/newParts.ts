@@ -11,6 +11,7 @@ export const NEW_PARTS: [string, string[]][] = [
   ['Creators and ads', ['commentLink', 'commentLinkAds']],
   ['Payments (test mode only)', ['savedPay', 'autoRenew']],
   ['New engines (26 Dec)', ['privateGuard', 'touchMessages', 'stickerBounce', 'kolamMaker', 'beatMaker', 'gameMaker', 'pathStats', 'fairDraw', 'streetIssues', 'townWall', 'fairQueue', 'stockForecast', 'stepDown', 'whatIf', 'ifThen']],
+  ['Handy answers (26 Dec): the page Handy answers has each one', ['handy']],
   ['My town (26 Dec)', ['askTown', 'nearNow', 'cartHere', 'areaCuts', 'bloodHelp']],
   ['Family, friends and voice (26 Dec)', ['elderCare', 'storyBook', 'capsulePair', 'skillPairs', 'chatPlan', 'shieldMore', 'voiceMode']],
   ['Posts and shops (26 Dec)', ['dubTracks', 'videoBuy', 'captionCheck', 'bestTime', 'shopWords', 'creditRepost', 'waTaps']],

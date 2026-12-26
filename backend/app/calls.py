@@ -155,6 +155,11 @@ def _renegotiate(db: Session, u: M.User, t: str, msg: dict, c: M.Call, peer: str
     if t == "call.state":
         st = msg.get("state") if isinstance(msg.get("state"), dict) else {}
         out = {k: bool(st[k]) for k in ("muted", "camOff", "reconnecting", "sharing", "held", "ask") if k in st}
+        if "here" in st or "mins" in st:      # Handy answers (OFF): "still here" after a long silence, and how many minutes this person has (0: no end)
+            from .handy import having
+            h = having(db, u, "call-both-on-mute", "call-polite-ending")
+            if st.get("here") is True and "call-both-on-mute" in h: out["here"] = True
+            if type(st.get("mins")) is int and 0 <= st["mins"] <= 240 and "call-polite-ending" in h: out["mins"] = st["mins"]
         if out.get("held") and not (feature(db, u, "callHold") or feature(db, u, "callWaiting")): return err("disabled", "Not enabled", t)      # letting go of a hold always works
         if st.get("video") is True:   # L673 (features.callVideoUpgrade, OFF): a voice call turns into a video call, for both
             from .user_app import setting as ua_setting

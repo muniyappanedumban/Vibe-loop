@@ -183,6 +183,7 @@ import { MyDayPin } from './MyDay';
 import { circles } from '../lib/storyRow';
 import { freshVideo } from '../lib/freshVideo';
 import { RepostOf } from '../components/PostR72';
+import { CreditLine, PostMarks, SwipeCare } from '../handy/live/Glow';
 import { AnsweringTag } from '../components/SocialExtras';
 import { PathChoices } from '../components/PostPaths';
 import { DrawCard } from '../engines/Draw';
@@ -335,6 +336,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.xs }}><Text style={{ fontWeight: '700', color: C.ink, flexShrink: 1 }} onPress={openAuthor}>{c.name} {'badge' in c && c.badge ? <Icon name="shield" size={13} color={C.violet} /> : null}</Text><Seals of={c} /></View>
           <Text style={T.small} numberOfLines={2}>{(p as any).sponsored ? `${(p as any).sponsoredBy ? $t('app.hoodSponsor.by', 'Sponsored by {name}').replace('{name}', (p as any).sponsoredBy) : $t('app.campaign.sponsored', 'Sponsored')} · ` : ''}{p.audience === 'chosen' ? `${$t("app.screens.Studio.chosen", "Chosen people")} · ` : ''}{p.place ? `${p.place} · ` : ''}{ago(p.at)}{mediaUpdatedLabel((p as any).canvas) ? ` · ${$t("app.r187.media_updated", "Media updated")}` : ''}{p.mood ? ` · ${moodLabel(moods, p.mood)}` : ''}{p.aiMade ? ` · ${$t("app.screens.Social.ai_made", "Made with AI")}` : ''}</Text>
           {(p as any).boosted ? <View style={{ alignSelf: 'flex-start', marginTop: 2 }}><BoostedTag label={(p as any).boostLabel} /></View> : null}
+          <PostMarks p={p} /><CreditLine p={p as any} />
         </View>
         {p.by !== 'me' ? <Chip label={followLabel(st, p.by)} active={followLabel(st, p.by) === 'Follow'} onPress={() => st.follow(p.by)} /> : <Pressable onPress={togglePin} disabled={pinBusy} accessibilityRole="button" accessibilityState={{ busy: pinBusy, selected: !!(p as any).pinned }} accessibilityLabel={$t("app.screens.Social.pin_to_profile_pin_3", "Pin to profile (Pin 3)")} style={TAP44}><Tag label={(p as any).pinned ? 'PINNED' : 'PIN'} /></Pressable>}
         <Pressable onPress={() => { setMenu(!menu); setWhy(null); setSure(false); }} hitSlop={10} accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.post_options", "Post options")} style={TAP44}><Fx on={moMenu} kind="pop" changesOnly trigger={menu}><MarkOr id="VL_SOCIAL_MORE" size={20}><Icon name="more" size={20} color={C.inkSoft} /></MarkOr></Fx></Pressable>
@@ -815,7 +817,7 @@ export function Motion({ navigation }: any) {
   const pageWas = useRef(pageH); useEffect(() => { if (pageWas.current === pageH) return; pageWas.current = pageH; flicks.current?.scrollToOffset({ offset: at.current * pageH, animated: false }); }, [pageH]);      // the window has another size (a browser, a tablet turned): the same video stays, not two halves
   const sheet = useWatchSheet();
   return (
-    <View style={{ flex: 1, backgroundColor: '#000' }} onTouchStart={plus ? e => { finger.current = [e.nativeEvent.pageX, e.nativeEvent.pageY]; } : undefined}>
+    <View style={{ flex: 1, backgroundColor: '#000' }} onTouchStart={plus ? e => { finger.current = [e.nativeEvent.pageX, e.nativeEvent.pageY]; } : undefined}><SwipeCare at={activeId} navigation={navigation} />
       <TourSpot id="videos.watch" style={{ flex: 1 }}><FlatList key={fmode} style={pageH === height ? undefined : { flexGrow: 0, height: pageH }} data={withAd} keyExtractor={pageKey} ref={flicks} refreshing={pulling} onRefresh={pull} progressViewOffset={60} initialNumToRender={2} maxToRenderPerBatch={2} windowSize={3} pagingEnabled showsVerticalScrollIndicator={false} snapToInterval={pageH} decelerationRate={plus ? snapRate(clipSnap) : 'fast'}
         onViewableItemsChanged={onView} viewabilityConfig={{ itemVisiblePercentThreshold: 60 }} initialScrollIndex={startAt.current}
         getItemLayout={(_: any, index: number) => ({ length: pageH, offset: pageH * index, index })}   // every page is one screen high; a browser reports them all at 0, so the next Flick never started

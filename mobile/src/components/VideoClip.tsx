@@ -42,6 +42,7 @@ import { reduceMotion, useMotion } from '../lib/motion';
 import { usePlayerSwitches } from '../lib/playerSwitches';
 import { endOf, isMoving, type Moving } from '../lib/movingWords';
 import { MovingWords } from './MovingWords';
+import { watchedTo } from '../handy/live/seen';
 
 export type Caption = { text: string; align: 'left' | 'center' | 'right'; at: number; style: 'pop' | 'clean' | 'neon' | Moving; until?: number; alt?: string; /** px from the bottom, where words cover the lower part (video ads) */ up?: number };
 export type VideoEdit = { trimStart: number; trimEnd: number; speed: number; captions: Caption[]; coverAt?: number; /** R171 video tools (render-time, features.videoTools) */ bright?: number; contrast?: number; saturation?: number; rotate?: 0 | 90 | 180 | 270; quality?: 'auto' | 'hd' | 'sd'; own?: { trimStart: number; trimEnd: number }; denoise?: boolean; loudness?: 'off' | 'auto'; voice?: 'deep' | 'high' | 'robot' | 'echo'; /** clear sound and picture (components/CleanVideo) */ noise?: 'off' | 'less' | 'least'; eq?: number[]; picture?: number; /** percent of the sound as filmed; 0 = posted without sound (features.postVolume) */ volume?: number };  // denoise/loudness: R71 area 12 (server applies only while features.mediaHelpers is ON)  // coverAt: #366 cover frame (source s)
@@ -182,6 +183,7 @@ function Clip({ poster, keepPlace: _keep, spot, flick, uri, edit, lens, city, si
     let h: any, was = -1, runs = 0; ran.current = false; const look = () => { let ct = 0; try { if (pastEnd(edit, player.duration)) { setLate(true); player.currentTime = ownEdit(edit)?.trimStart || 0; return; } ct = player.currentTime ?? 0; const c = correct(tr, ct); if (c != null) { player.currentTime = c; ct = c; } } catch {}
       if (!ran.current && was >= 0) { runs = running(was, ct) ? runs + 1 : 0; if (runs > 1) { ran.current = true; wait.tell('frame'); if (!once) try { player.bufferOptions = ahead(true, true, Platform.OS === 'ios'); } catch { /* released */ } } }   // it runs: the cover goes, also on a phone that never tells of its first frame
       was = ct; if (spot && goTo.current === null && ct > 0) spot.current = { uri, at: ct };
+      if (goTo.current === null) { try { watchedTo(uri, ct, player.duration); } catch { /* released */ } }
       const d = drawn.current; if (drawAgain(d.caps, d.t, ct, d.bar)) { d.t = ct; setT(ct); } h = setTimeout(look, nextLook(tr, ct, e.speed)); };
     look(); return () => clearTimeout(h);
   }, [player, e.trimStart, e.trimEnd, e.speed, stopAtEnd]);

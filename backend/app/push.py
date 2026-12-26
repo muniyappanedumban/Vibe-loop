@@ -161,6 +161,7 @@ def sweep_caps(db: Session) -> int:
         n += db.execute(delete(M.KV).where(M.KV.ns == CAPS, M.KV.key.in_(old[i:i + 500]), gone), execution_options={"synchronize_session": False}).rowcount; db.commit()
     return n
 
+QUIET_CHANNEL = "quiet"      # without sound or shaking (handy_live.hush): only for phones whose app made it
 RING_CHANNEL = "orders_ring"      # orders that ring (ring.py): only phones whose app made this channel ring; the others get one usual notice
 def ring_stop(uids: list[str], rid: str) -> None:
     """Somebody answered, or the time is over: the phones that can ring stop. Silent, and only the ring's own id goes out. An iPhone's tone ends by itself."""
@@ -454,6 +455,7 @@ def _gate_more(db, u: M.User, kind: str, title: str, body: str, data: dict, modu
         from .feature_center import silent
         if silent(db, u, data): return "feature_off", title, body      # R152: this add-on's notifications, by the admin or by the person
     if not vip and NR.hold_for_digest(db, u, kind, module, title): return "digest", title, body
+    if not vip and __import__("app.handy_live", fromlist=["evening"]).evening(db, u, kind, module): return "evening", title, body      # the buzz budget (OFF)
     from .routes_wellbeing import quiet_now   # after the digest: what comes in the quiet time stands in it
     if not vip and quiet_now(db, u, data): return "quiet_hours", title, body
     if module != "social":
@@ -517,6 +519,8 @@ def _deliver(db, u: M.User, uid: str, kind: str, as_kind: str, camp, title: str,
         if nl: title, body, data, extra = nl
         from . import notif_rules as NR
         snd, vib = NR.style(db, u, data) if not force else ("default", "default")
+        still = set()
+        if not force and __import__("app.handy_live", fromlist=["hush"]).hush(db, u, kind, data): snd, vib, still = "none", "off", with_safety(db, [t.token for t in expo], QUIET_CHANNEL)      # one buzz for a burst, kinds made quiet (OFF)
         data = {**data, **({"vibration": vib} if vib != "default" else {}), **({"sound": snd} if snd not in ("default", "none") else {})}  # app plays its bundled tone
         alarm = is_alarm(full, force); loud = with_safety(db, [t.token for t in expo]) if alarm else set()
         rid, rings = data.get("ringId"), set()
@@ -524,7 +528,7 @@ def _deliver(db, u: M.User, uid: str, kind: str, as_kind: str, camp, title: str,
             rings = with_safety(db, [t.token for t in expo], RING_CHANNEL); extra = {**extra, "ttl": max(5, int(data.get("ringSecs") or 30)), "collapseId": f"ring-{rid}"[:64]}
             if full.get("ringAgain"): expo = [t for t in expo if t.platform == "ios" and t.token in rings]
             if not expo: return "none"
-        msgs = [{"to": t.token, "title": title[:100], "body": body[:180], "data": {**data, "for": mark(t.token, uid)}, "sound": None if snd == "none" else "default", "channelId": SAFETY_CHANNEL if t.token in loud else RING_CHANNEL if t.token in rings else cat,
+        msgs = [{"to": t.token, "title": title[:100], "body": body[:180], "data": {**data, "for": mark(t.token, uid)}, "sound": None if snd == "none" else "default", "channelId": SAFETY_CHANNEL if t.token in loud else RING_CHANNEL if t.token in rings else QUIET_CHANNEL if t.token in still else cat,
                  "priority": "high" if cat in ("messages", "calls") or alarm or rid else "default", **extra, **({"sound": "ring.wav"} if t.token in rings and snd != "none" else {})} for t in expo]
         tickets = _ask_expo(db, msgs, hdr, line, len(expo))
         said, pending = _rows(db, uid, kind, as_kind, camp, title, body, full, module, force, _retrying, by, only_row, expo, tickets, said)

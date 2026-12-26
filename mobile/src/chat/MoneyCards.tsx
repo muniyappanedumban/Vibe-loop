@@ -12,6 +12,7 @@ import { t as $t, useConfig } from '../lib/config';
 import { S } from '../theme/tokens';
 import { paiseOf } from '../lib/chatToolRules';
 import { rupees } from '../lib/locale';
+import { SlowPay } from '../handy/live/Money';
 
 type Show = (m: string, err?: boolean) => void;
 const useOn = (k: string) => useConfig(x => (x.cfg.features as any)[k] === true);
@@ -60,8 +61,8 @@ export function SplitCard({ sid, me, show }: { sid: string; me: boolean; show: S
   </CCard>;
 }
 
-export function UpiCard({ rid, me, show }: { rid: string; me: boolean; show: Show }) {
-  const on = useOn('chatUpi'); const [d, setD] = useState<{ status: 'open' | 'settled' | 'cancelled'; amount: number; mine: boolean } | null>(null); const [busy, setBusy] = useState(false);
+export function UpiCard({ rid, cid, me, show }: { rid: string; cid?: string; me: boolean; show: Show }) {
+  const on = useOn('chatUpi'); const [d, setD] = useState<{ status: 'open' | 'settled' | 'cancelled'; amount: number; mine: boolean; known?: boolean; wait?: number } | null>(null); const [busy, setBusy] = useState(false);
   const load = () => call<any>('GET', `/upi-requests/${rid}`).then(setD).catch(() => setD(null)); useEffect(() => { if (on) load(); }, [on, rid]);
   if (!on || !d) return null;
   const pay = async () => { if (busy) return; setBusy(true); try { const r = await call<{ url: string }>('GET', `/upi-requests/${rid}/link`); await Linking.openURL(r.url).catch(() => show($t('app.chat.Upi.no_app', 'No UPI app was found on this phone'), true)); } catch (e: any) { show(e.message, true); load(); } setBusy(false); };
@@ -70,7 +71,7 @@ export function UpiCard({ rid, me, show }: { rid: string; me: boolean; show: Sho
     <Text style={ct.h3}>{rupees(d.amount)}</Text>
     {d.status !== 'open' ? <Text style={ct.small}>{d.status === 'settled' ? $t('app.chat.Upi.settled', 'Closed by the person who asked') : $t('app.chat.Upi.cancelled', 'Cancelled')}</Text>
       : d.mine ? <><Text style={ct.small}>{$t('app.chat.Upi.check', 'Check your bank app for the money, then close this.')}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}><CChip label={$t('app.chat.Upi.got', 'I received it')} onPress={() => close('settled')} /><CChip label={$t('app.chat.Upi.cancel', 'Cancel request')} onPress={() => close('cancelled')} /></View></>
-      : <><CBtn small title={$t('app.chat.Upi.pay', 'Pay with my UPI app')} disabled={busy} onPress={pay} /><Text style={ct.small}>{$t('app.chat.Upi.pay_why', 'Pay only people you know. Check the name in your UPI app before you enter your PIN.')}</Text></>}
+      : <SlowPay rid={rid} cid={cid} paise={d.amount} known={d.known} wait={d.wait}><CBtn small title={$t('app.chat.Upi.pay', 'Pay with my UPI app')} disabled={busy} onPress={pay} /><Text style={ct.small}>{$t('app.chat.Upi.pay_why', 'Pay only people you know. Check the name in your UPI app before you enter your PIN.')}</Text></SlowPay>}
   </CCard>;
 }
 

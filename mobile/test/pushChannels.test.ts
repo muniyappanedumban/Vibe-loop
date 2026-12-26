@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { CHANNELS, SAFETY_ALARMS, makeChannels } from '../src/lib/pushChannels.ts';
+import { CHANNELS, QUIET, SAFETY_ALARMS, makeChannels } from '../src/lib/pushChannels.ts';
 import { untr } from './untr';
 import * as __fs from 'node:fs';
 const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
@@ -19,3 +19,8 @@ test('every category the server sends has a channel; nothing here claims Do Not 
 });
 test('push registers them on Android only, before it asks', () => { const s = __RFS(new URL('../src/lib/push.ts', import.meta.url), 'utf8'); const i = s.indexOf("const channels = Platform.OS === 'android' ? await makeChannels("); assert.ok(i > 0 && i < s.indexOf('permitted(Notifications)')); });
 test('only what was made is reported, in the form the server takes', async () => { assert.ok((await made()).ok.length <= 8); for (const c of CHANNELS) assert.match(c.id, /^[a-z_]{1,30}$/); assert.match(__RFS(new URL('../src/lib/push.ts', import.meta.url), 'utf8'), /provider, \.\.\.\(channels\.length \? \{ channels \} : \{\}\) \}/); });
+test('quiet notices: a channel of their own only while that part is on, without sound or shaking, and always reported', async () => {
+  const l: [string, any][] = []; const all = async (id: string, c: any) => { l.push([id, c]); }; const ok = await makeChannels(all, { ...I, LOW: 3 }, true); assert.equal(ok.length, 8); assert.equal(ok[0], SAFETY_ALARMS); assert.ok(ok.includes(QUIET.id));
+  const c = l.find(x => x[0] === QUIET.id)![1]; assert.deepEqual([c.importance, c.enableVibrate, 'sound' in c], [3, false, false]); assert.ok(!(await makeChannels(async () => {}, { ...I, LOW: 3 })).includes(QUIET.id));
+  assert.ok(!(await makeChannels(async id => { if (id === QUIET.id) throw new Error('x'); }, { ...I, LOW: 3 }, true)).includes(QUIET.id)); assert.match(readFileSync(new URL('../../backend/app/push.py', import.meta.url), 'utf8'), /QUIET_CHANNEL = "quiet"/);
+});

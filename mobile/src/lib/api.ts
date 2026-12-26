@@ -137,12 +137,15 @@ const changed = () => new ApiError(0, 'You switched accounts', undefined, { code
 
 /** Set by lib/appPin. While it holds an account, the server must first hide that person's locked chats from this session; nothing else is asked until it has. no: goes up then, and answers asked for before count no more. */
 export const cover = { no: 0, holds: (_: string | null): boolean => false, clear: async (_: string | null): Promise<void> => {} };
+/** Set by handy/live/speed (OFF). heard: a page reads this address. again: the line broke while reading; after how many milliseconds it is asked once more, or null. */
+export const quick = { heard: (_: string): void => {}, again: (_: number): number | null => null };
 /** vl1 13 Dec: a module's calls carry X-Module (ads: the server can refuse them while adsManagerApp is off). Never overrides the app's own headers. */
 export const moduleCall = (mod: string) => <T = any>(method: string, path: string, body?: any, timeoutMs = 12000): Promise<T> => call<T>(method, path, body, timeoutMs, undefined, false, { 'x-module': mod });
 export function call<T = any>(method: string, path: string, body?: any, timeoutMs = 12000, stepUp?: string, retried = false, extra?: Record<string, string>): Promise<T> {
   if (badPath(path)) return Promise.reject(new ApiError(404, 'This was not found. It may have been removed.'));   // an address built from a missing id never leaves the phone (it would reach a list, or another address)
   if (method !== 'GET') dropShared();   // any write clears the short shared-GET cache, so a screen never shows the old value after a change (vl8 13 Dec)
   const BB = require('./bootBundle'), acct = String(useSession.getState().activeId ?? '');   // bootstrapBundle (OFF): nothing held or awaited then
+  if (method === 'GET') quick.heard(path); else BB.dropEarly();      // a write may change what was read ahead
   if (method === 'GET' && BB.wants(path, acct)) return reading(BB.takeAsync(path, acct).then((b: any) => (b.hit ? (b.v as T) : send<T>(method, path, body, timeoutMs, stepUp, retried, extra))));
   const p = send<T>(method, path, body, timeoutMs, stepUp, retried, extra); return method === 'GET' ? reading(p) : p;
 }
@@ -197,6 +200,7 @@ async function send<T>(method: string, path: string, body?: any, timeoutMs = 120
     return data as T;
   } catch (e: any) {
     if (e instanceof ApiError) throw e; if (gone()) throw changed();
+    const w = method === 'GET' && e?.name !== 'AbortError' ? quick.again(asked) : null; if (w !== null) { clearTimeout(timer); await new Promise(f => setTimeout(f, w)); if (gone()) throw changed(); return send<T>(method, path, body, timeoutMs, stepUp, retried, extra, asked + 1); }
     throw new ApiError(0, e?.name === 'AbortError' ? 'Server did not respond' : "Can't reach LoopVib. Check your internet and try again.");
   } finally { clearTimeout(timer); }
 }

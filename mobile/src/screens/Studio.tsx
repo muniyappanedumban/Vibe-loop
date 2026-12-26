@@ -7,6 +7,7 @@ import { TourSpot } from '../components/Tour';
 import { MovingChoice } from '../components/StoryMore';
 import { QuizPick } from './MoreParts'; import { quizBody } from '../lib/moreParts';
 import { confirm } from '../lib/dialog';
+import { nightHold } from '../handy/live/night';
 import { CleanVideo } from '../components/CleanVideo';
 import { useSound } from '../lib/soundPrefs';
 import { hushShown } from '../lib/sides';
@@ -382,9 +383,10 @@ export function NewPost({ navigation, route }: any) {
     if (local?.kind === 'video' && tooLong(local.duration, vEdit.trimEnd - vEdit.trimStart, vidMax)) { setOpen('edit'); setTool('video'); return show(`Videos can be up to ${fmtDur(vidMax)} — use Auto Cut or trim`, 'err'); }
     const stop = tray.current().some(x => x.file.kind === 'video') ? voiceStop(vEdit, { mode, items: tray.current().length, collab }) : null; if (stop) return show(stopText(stop), 'err');   // never sent with the real voice instead
     if (tagMemOn) { const next = withTags(myTags, text); setMyTags(next); saveTags(tagAccount, next); }   // L1633: remembered for next time
-    const multi = mode === 'post' && extra.length > 0; const sched = mode !== 'story' && schedAt != null;
+    const held = schedAt == null ? await nightHold(text, isOnline && schedOn && mode !== 'story') : 0; if (held === null) return; const goAt = held || schedAt;      // a hot post at night (OFF)
+    const multi = mode === 'post' && extra.length > 0; const sched = mode !== 'story' && goAt != null;
     if (!isOnline && (multi || sched)) return show('Go online to post several photos or schedule a post', 'err');
-    if (sched && schedAt! < Date.now() + 60_000) return show('Pick a publish time at least a minute from now', 'err');
+    if (sched && goAt! < Date.now() + 60_000) return show('Pick a publish time at least a minute from now', 'err');
     if (tray.isLocked()) return;  // already publishing (a second tap)
     const release = tray.hold();
     const isStory = mode === 'story';
@@ -441,10 +443,10 @@ export function NewPost({ navigation, route }: any) {
       if (hooksOn && hook && local?.kind === 'video' && mode === 'post') body.hook = { id: hook.id, topic: hook.topic };   // L1101: kept as canvas.hook
       const described = altOn && mode === 'post' && anyAlt(tray.current(), alts);
       if ((multi && urls.length > 1) || (described && urls.length)) body.media = described ? newMedia(urls, tray.current(), alts) : urls.map(url => ({ url }));
-      if (sched) body.publishAt = schedAt;
+      if (sched) body.publishAt = goAt;
       if (aiText && text.trim()) body.aiMade = true;
       const same = `post:${useSession.getState().activeId}:${JSON.stringify({ ...body, id: 0 })}`; if (isOnline) body.id = retryId(same);   // Post pressed again after a lost answer or a later step that failed: the same post, not a second one
-      if (sched && isOnline) { await applyDual(await applyEdits(await call<any>('POST', '/posts', body))); arrived(same); sent(); show(`Scheduled for ${fmt(schedAt!)}`); setTimeout(() => navigation.replace('Scheduled'), 700); return; }
+      if (sched && isOnline) { await applyDual(await applyEdits(await call<any>('POST', '/posts', body))); arrived(same); sent(); show(`Scheduled for ${fmt(goAt!)}`); setTimeout(() => navigation.replace('Scheduled'), 700); return; }
       if (isOnline) { try { let p = await call<any>('POST', '/posts', body); p = await applyCanvas(p); p = await applyEdits(p); p = await applyDual(p); p = await applyShopTags(p); if (cutsOn && cuts.length && local?.kind === 'video') { try { await applyCuts(call as any, p.id, (vEdit.trimEnd || local.duration || 0) - vEdit.trimStart, cuts, vEdit.speed || 1); } catch (e: any) { show($t("app.screens.Studio.cuts_later", "Posted. The removed parts couldn't be applied; open the timeline to try again."), 'err'); } } arrived(same); autoSaveOwn(local?.uri); if (waitsForVoice(p)) { if (body.sound) useSoundPick.getState().set(null); sent(); show($t("app.screens.Studio.voice_waits", "Your Drop goes out when its voice effect is ready")); setTimeout(() => navigation.replace('Scheduled'), 900); return; } useSocial.setState(s => ({ posts: [p, ...s.posts.filter(x => x.id !== p.id)] })); if (body.sound) useSoundPick.getState().set(null); } catch (e: any) { if (!isNetworkError(e) || afterPost()) throw e; arrived(same); enqueue({ id: body.id, kind: 'post', path: '/posts', body, file: fileOf(), fileField: local ? 'mediaUrl' : undefined, label: `Post · ${body.text.slice(0, 30)}` }); replaced(); show('Saved offline — your post posts when you reconnect'); setTimeout(() => navigation.goBack(), 900); return; } }
       else useSocial.setState(s => ({ posts: [{ ...body, mediaUrl: local?.uri ?? null, by: 'me', at: Date.now(), reactions: { heart: 0, fire: 0, laugh: 0, touch: 0, clap: 0, boom: 0 }, comments: [], shares: 0, views: 0, mine: true }, ...s.posts] }));
       const firstDrop = firstRef.current; sent(); show(firstDrop ? 'Your first post is live' : audience === 'quiet' ? 'Saved as a Quiet Share' : 'Posted'); if (firstDrop) setParty(true);

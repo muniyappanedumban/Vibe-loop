@@ -2,6 +2,15 @@
 
 Each session appends: changed files/PRs, tests, migrations, flags, known issues, next task. Newest first.
 
+## 2026-12-26 — vibeloop4 (chat "vl4b"): Handy answers, the 240 small answers the owner approved on 26 Dec
+- What it is: 240 answers in 24 parts. 148 are pages people open (Me > Handy answers, or a small row on twenty pages), 62 work by themselves inside the pages, 30 are for staff. All sums are done on the phone; nothing a person types is sent.
+- Ref: refs/keep/vl4b-eng-1 (all parts and the first repairs; one commit for each part). No migration: rules in KV `appcfg handy`, a person's choices in KV `handyme`.
+- Switches, all OFF: `handy` (main) and one for each part, `handyFeed` … `handyHome` (backend/app/handy_keys.py). Each single answer has its own rules in Admin > Handy answers: on or off, share of people, states, kinds of people, plan, start and end, uses a day, one number, second yes, undo, "why does this person not see it".
+- Files: rules `mobile/src/handy/lib/` (exact copy in `admin/src/handy/lib/`, plus `desk.ts` for staff), help inside pages `mobile/src/handy/live/`, server `handy.py`, `handy_live.py`, `handy_real.py`. After a change of a name or a line run `admin/scripts/handy-list.mjs`; `admin/test/handy.test.ts` turns red when the two copies or the server's list differ.
+- Tests: `backend/tests/test_handy.py`, `test_handy_live.py`, `mobile/test/handy.test.ts`, `admin/test/handy.test.ts`; added to `test_drafts.py`, `test_raji_trust.py`, `pushChannels.test.ts`.
+- Known: "Warm-phone care" waits, because the phone tells its temperature to a new native build only. Seventeen answers help inside a part with its own switch (RAJI, Shop, UPI in chat, chat games, film sizes, drafts); the admin reads which one next to the answer (`ALSO` in handy_keys.py).
+- Next: the temperature reader at the next app build, then take "fast-warm-phone-care" out of `WAITS`.
+
 ## 2026-11-28 (evening) — vibeloop6 (QA + security + CAT10K/calls)
 - Merged (owner, direct): #426 #427 #429 #431 (CI green). Stopped at #433: Actions billing-blocked (jobs fail with 0 steps).
 - Open PRs (mine): CAT10K stack #433→#444 (no migrations); #466 Cutroom mix (after #369); #470 group-call rooms + LiveKit

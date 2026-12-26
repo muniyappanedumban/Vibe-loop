@@ -23,6 +23,7 @@ import { ShopOpening } from '../../shop/ShopOpening';
 import { BannerPlace, OpeningBanner, ShopBanners, useShopBanners } from '../../shop/Banners';
 import { cut } from '../../shop/bannerRules';
 import { WarmHeader, WarmTiles, useWarm } from '../../components/WarmLook';
+import { HandyRow } from '../../handy/Row';
 
 function KindTile({ k, onPress }: { k: Pick<Kind, 'id' | 'name' | 'icon'>; onPress: () => void }) {
   const soft = useSoft();
@@ -77,6 +78,7 @@ export function ShopHome({ navigation }: any) {
       {goodsFirst ? <>{d.counts.coming > 0 ? <Card style={{ paddingVertical: vsp(4) }}><Row icon="archive" title={$t("app.screens.shop.Find.my_orders", "My orders")} sub={$t('app.shop.coming_n', '{n} on the way').replace('{n}', num(d.counts.coming))} onPress={() => navigation.navigate('ShopOrders')} /></Card> : null}{goods(d)}<View style={gap}>{own(d)}</View></> : <>{own(d)}{goods(d)}</>}
       <Card style={{ marginTop: S.lg, paddingVertical: vsp(4) }}><Row icon="gear" title={$t("app.screens.shop.Find.what_i_want_to_see", "What I want to see")} sub={$t("app.screens.shop.Find.add_or_remove_parts_of_the_shop", "Add or remove parts of the shop")} onPress={() => navigation.navigate('ShopSettings')} /><Row icon="bulb" title={$t("app.screens.shop.Find.help_with_an_order", "Help with an order")} onPress={() => navigation.navigate('ShopOrders', { help: true })} /></Card>
     <ShopBanners page="side" pin={d.address?.pin} /><ShopBanners page="foot" pin={d.address?.pin} /></> : null}
+    <HandyRow sec="shop" ids={['which-pack-is-cheaper', 'bargain-table', 'evening-price', 'honest-discount']} navigation={navigation} />
   </ShopPage>;
 }
 

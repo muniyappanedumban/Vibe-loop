@@ -12,6 +12,7 @@ import { dateTime } from '../lib/locale';
 import { payTitle, usePayShown } from '../lib/payShown';
 import { PaySheet, PayOrder } from '../components/PaySheet';
 import { C, S, T } from '../theme/tokens';
+import { HandyRow } from '../handy/Row';
 
 type Block = { type: string; title: string; text: string };
 type Site = { id: string; kind: string; title: string; look: string; fields: Record<string, string>; pages: { name: string; blocks: Block[] }[];
@@ -189,7 +190,7 @@ export function Sites() {
   const load = () => { setErr(null); return call<Mine>('GET', '/me/sites').then(setM).catch(e => setErr(e.message)); };
   usePulled(load);
   useEffect(() => { if (online()) load(); }, []);
-  if (m && editing) return <View style={{ flex: 1 }}><Screen><Editor m={m} site={editing} onDone={() => { setEditing(null); load(); }} show={show} /></Screen>{toast}</View>;
+  if (m && editing) return <View style={{ flex: 1 }}><Screen><Editor m={m} site={editing} onDone={() => { setEditing(null); load(); }} show={show} /><HandyRow sec="web" ids={['how-search-will-show-it', 'short-address', 'same-place-other-screen', 'answer-block']} /></Screen>{toast}</View>;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t('app.screens.Sites.title', 'LoopVib Sites')} sub={$t('app.screens.Sites.sub', 'Resume websites, business sites, link pages and cards, each with its own link and QR.')} />
     <LoadState loading={!m && !err} err={err} onRetry={load} />
