@@ -10,6 +10,7 @@ import { call, online } from '../lib/api';
 import { useConfig } from '../lib/config';
 import { ago, avgWords, byPrice, cheapestIndex, isOffer, money, offerTags, reviewProblem, type Product, type Review } from '../lib/compare';
 import { count } from '../lib/plural';
+import { RateRing } from '../components/RateRing';
 import { t as $t } from '../lib/config';
 
 const OFF = 'This isn’t available yet.';
@@ -74,7 +75,7 @@ function Reviews({ id, show }: { id: string; show: (m: string, k?: any) => void 
     </View>)}
     {d?.next ? <Btn small kind="ghost" title={$t("app.screens.Compare.more_reviews", "More reviews")} onPress={() => load(d.next!)} /> : null}
     <Text style={[T.h3, { marginTop: S.md }]}>{$t("app.screens.Compare.your_review", "Your review")}</Text>
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginVertical: S.xs }}>{[1, 2, 3, 4, 5].map(n => <Chip key={n} label={`${n}`} icon="star" active={rating === n} onPress={() => setRating(n)} />)}</View>
+    <RateRing value={rating} onPick={setRating}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginVertical: S.xs }}>{[1, 2, 3, 4, 5].map(n => <Chip key={n} label={`${n}`} icon="star" active={rating === n} onPress={() => setRating(n)} />)}</View></RateRing>
     <Field placeholder={$t("app.screens.Compare.what_was_it_like_optional", "What was it like? (optional)")} value={text} onChangeText={setText} maxLength={1000} multiline />
     <Btn title={busy ? 'Saving…' : 'Save review'} disabled={busy} onPress={post} />
     <Tag label={$t("app.screens.Compare.one_review_per_person", "One review per person")} />
