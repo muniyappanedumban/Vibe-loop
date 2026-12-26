@@ -295,12 +295,12 @@ class GuideIn(BaseModel):
 def build_stops(db: Session, u: M.User, stops: list[StopIn]) -> list[dict]:
     cap = int(on(db, u, "addons.glow.wanderListMaxStops"))
     if len(stops) > cap: raise HTTPException(400, f"A list can hold up to {cap} stops")
-    out = []
+    out = []; shut = blocked_ids(db, u.id)
     for i, s in enumerate(stops):
         if s.gemId:
             if not on(db, u, "addons.glow.hiddenGems"): raise HTTPException(400, "Hidden Gems is turned off — add this stop as free text")
             g = db.get(gem_model(), s.gemId)
-            if not g or g.user_id in blocked_ids(db, u.id): raise HTTPException(400, f"Stop {i + 1}: that Hidden Gem no longer exists")
+            if not g or g.user_id in shut: raise HTTPException(400, f"Stop {i + 1}: that Hidden Gem no longer exists")
             out.append({"gemId": g.id, "name": g.name, "area": g.area, "note": s.note.strip()})
         else:
             if len(s.name.strip()) < 2: raise HTTPException(400, f"Stop {i + 1} needs a place name")
