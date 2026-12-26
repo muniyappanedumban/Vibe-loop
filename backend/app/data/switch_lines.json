@@ -6260,5 +6260,12 @@
   "weekAura": {"name": "Your week as a glow", "line": "A person's last seven days as a glow: loud days burn, calm days breathe. Counted from their own messages and posts, for their eyes."},
   "livingTicket": {"name": "Shiny travel keepsake", "line": "A ticket saved in My tickets becomes a shiny card to tilt and tear. It says it is a keepsake, and the booking code is not on it."},
   "voiceSculpture": {"name": "Voice note as a shape", "line": "A voice note in a chat becomes a glowing shape that turns while it plays. For looking only."},
-  "photoTunnel": {"name": "Fly through a chat's photos", "line": "The newest photos of a chat, flown through month by month, inside the chat's own media page. For looking only."}
+  "photoTunnel": {"name": "Fly through a chat's photos", "line": "The newest photos of a chat, flown through month by month, inside the chat's own media page. For looking only."},
+  "chatCinema": {"name": "Chat as a film", "line": "The newest messages of a chat play back as a film scene on the phone. Inside that chat only, and only for looking."},
+  "roundTable": {"name": "Round table for calls", "line": "People of a group voice call sit around a table, and the light follows whoever speaks. The call itself stays the same."},
+  "nightOut": {"name": "Free hours in a group plan", "line": "In a group's plan people give their free hours. The app shows the time that suits all of them and what fits into it."},
+  "typedAlive": {"name": "Typed alive", "line": "A line plays back the way it was typed: fast letters are light, slow ones are heavy. It becomes a picture or a clip."},
+  "bubbleStuff": {"name": "Messages of glass and wood", "line": "The last messages of a chat made of glass, steel, velvet, neon, pearl or wood. A tap changes one. Only for looking."},
+  "touchSync": {"name": "Touch together", "line": "Two people of a chat hold the same place on the glass at the same time until a light opens. Nothing of it is stored."},
+  "litWindows": {"name": "Lit windows", "line": "Friends who are online are lit windows of one house at night. It shows only what people let their friends see."}
 }

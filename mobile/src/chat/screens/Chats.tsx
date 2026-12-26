@@ -193,6 +193,7 @@ import { TeamInboxBar } from './BizInbox';
 import { BizBar } from './BizShopKeep'; import { AskFileChip, FileAskLine, useNicknames } from '../ChatParts'; import { ScamWarn } from '../../components/ScamShield';
 import { OrderCard, SplitCard, UpiAsk, UpiCard } from '../MoneyCards';
 import { LiveAsk, LiveCard, useLiveHere } from '../LiveLocation';
+import { ChatLooks, TouchInvite } from '../../components/engines/live27/roadChat';
 import { rupeesOf } from '../../lib/bizShopRules';
 import { BizCard } from '../BizCard';
 import { BizApiBar } from '../BizApiBar';
@@ -672,6 +673,7 @@ function ChatRoomScreen({ navigation, route }: any) {
       <ScrollView ref={scroll} style={{ flex: 1 }} keyboardShouldPersistTaps="handled" onScroll={onScroll} scrollEventThrottle={32} onScrollBeginDrag={() => { pos.drag = true; }} onContentSizeChange={onSize} onLayout={onView} refreshControl={<RefreshControl refreshing={olderBusy} onRefresh={pull} tintColor={CC.teal} colors={[CC.teal]} />} contentContainerStyle={{ paddingTop: S.sm, paddingHorizontal: vsp(18), paddingBottom: S.xl }}>
         {more || olderErr ? <Pressable onPress={more ? loadOlder : pull} disabled={olderBusy} accessibilityRole="button" accessibilityState={{ busy: olderBusy }} style={{ alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: S.lg }}><Text style={{ fontWeight: '700', color: CC.teal }}>{olderBusy ? 'Loading older messages…' : olderErr ? $t('app.chat.screens.Chats.couldn_t_load_tap_to_try_again', 'Couldn’t load. Tap to try again') : $t('app.chat.screens.Chats.load_older_messages', 'Load older messages')}</Text></Pressable> : null}
         {settings ? <GoToDate find={goDay} /> : null}
+        <TouchInvite c={c} />
         {settings ? <ConvSettings c={c} onDone={() => showSettings(false)} show={show} /> : null}
         {gcall && groupCallsOn ? <Pressable onPress={() => navigation.navigate('GroupCall', { convId: id, callId: gcall.callId, media: gcall.media, title: c.title })} accessibilityRole="button" accessibilityLabel={$t("app.chat.screens.Chats.join_the_group_call", "Join the group call")}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: CC.tealSoft, borderRadius: R.md, padding: S.md, marginBottom: 10 }}>
@@ -1145,6 +1147,7 @@ function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: 
       {c.group || c.request || !c.members[0]?.id ? null : <><BizCard uid={c.members[0].id} show={show} /><BizApiBar uid={c.members[0].id} show={show} /></>}
       <CollapsibleSection hush screen="ChatInfo" id="shared" index={0} title={$t("app.chat.screens.Chats.shared_in_this_chat", "Shared in this chat")}>
       <CRow icon="folder" title={$t("app.chat.screens.Chats.media_files_links", "Media, files & links")} sub={$t("app.chat.screens.Chats.everything_shared_in_this_chat", "Everything shared in this chat")} onPress={() => { onDone(); nav.navigate('ChatMedia', { id: c.id, title: c.title }); }} />
+      <ChatLooks c={c} />
       {exportOn ? <Fx on={moExport && exported > 0} kind="stamp" trigger={exported} changesOnly><CRow icon="share" title={exporting ? 'Exporting…' : 'Export chat (PDF)'} sub={$t("app.chat.screens.Chats.your_own_copy_encrypted_messages_stay_en", "Your own copy; encrypted messages stay encrypted")} onPress={exportPdf} /></Fx> : null}
       <CRow icon="poll" title={$t("app.chat.screens.Chats.decisions", "Decisions")} sub={$t("app.chat.screens.Chats.what_this_chat_decided_in_polls", "What this chat decided in polls")} onPress={() => { onDone(); nav.navigate('ChatDecisions', { id: c.id, title: c.title }); }} />
       {addons?.pacts !== false ? <CRow icon="check" title={$t("app.chat.screens.Chats.pacts", "Pacts")} sub={$t("app.chat.screens.Chats.shared_checklists_for_this_chat", "Shared checklists for this chat")} onPress={() => nav.navigate('Pacts', { convId: c.id })} /> : null}

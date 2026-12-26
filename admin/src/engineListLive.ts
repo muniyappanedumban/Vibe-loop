@@ -30,4 +30,11 @@ export const LIVE_GROUPS: [string, EngineRow[]][] = [
     {"k": "weekAura", "n": 0, "needs": ["weekRecap"], "own": []},
     {"k": "livingTicket", "n": 0, "needs": ["travel", "travelTickets"], "own": ["ticketLook"]},
     {"k": "voiceSculpture", "n": 0, "needs": ["voiceLooks"], "own": ["sculptTurn"]},
-    {"k": "photoTunnel", "n": 0, "needs": [], "own": ["tunnelDrift"]}]]];
+    {"k": "photoTunnel", "n": 0, "needs": [], "own": ["tunnelDrift"]},
+    {"k": "chatCinema", "n": 0, "needs": [], "own": ["cinemaPace", "cinemaBars", "cinemaRain"]},
+    {"k": "roundTable", "n": 0, "needs": [], "own": ["roundFollow", "roundLamp"]},
+    {"k": "nightOut", "n": 0, "needs": ["chatPlan"], "own": ["nightDinner", "nightFilm", "nightRideHome"]},
+    {"k": "typedAlive", "n": 0, "needs": [], "own": ["alivePace"]},
+    {"k": "bubbleStuff", "n": 0, "needs": [], "own": ["stuffWobble", "stuffByWords"]},
+    {"k": "touchSync", "n": 0, "needs": ["realtime"], "own": ["touchSecs"]},
+    {"k": "litWindows", "n": 0, "needs": ["realtime"], "own": ["windowsRain"]}]]];

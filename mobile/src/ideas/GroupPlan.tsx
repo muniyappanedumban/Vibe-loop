@@ -7,12 +7,13 @@ import { call } from '../lib/api';
 import { num, date } from '../lib/locale';
 import { withVault } from '../components/VaultGate';
 import { SpeakToSearch } from '../components/SpeakToSearch';
+import { NightOut } from '../components/engines/live27/roadChat';
 import { Btn, Card, Field, Row, Tag } from '../components/UI';
 import { S, T } from '../theme/tokens';
 import { Head, line, Note, Page, Sure, useDo, useRead, wrap, type Who } from './kit';
 
 const K = 'app.ideas.GroupPlan.';
-type Plan = { v: number; title: string; to: string; start: string | null; when: string | null; people: number | null; by: Who; costs: { what: string; amount: number }[]; total: number; each: number | null; tasks: { id: string; text: string; done: boolean; who: Who }[]; yes: Who[]; waiting: Who[]; changes: { by: Who; note: string }[]; mine: { yes: boolean } | null; ready: boolean; mayEnd: boolean };
+type Plan = { v: number; title: string; to: string; start: string | null; when: string | null; people: number | null; by: Who; costs: { what: string; amount: number }[]; total: number; each: number | null; tasks: { id: string; text: string; done: boolean; who: Who }[]; yes: Who[]; waiting: Who[]; changes: { by: Who; note: string }[]; mine: { yes: boolean } | null; ready: boolean; mayEnd: boolean; /** free hours on that day, minutes (nightOut) */ free?: { who: Who; start: number; end: number; me: boolean }[] };
 const rs = (n: number) => `₹${num(n)}`; const names = (l: Who[]) => l.map(x => x?.name).filter(Boolean).join(', ');
 
 function GroupPlanScreen({ route, navigation }: any) {
@@ -32,6 +33,7 @@ function GroupPlanScreen({ route, navigation }: any) {
         <Note>{$t(K + 'asks_again', 'After a change everybody is asked again.')}</Note><View style={wrap}><Btn title={$t(K + 'save', 'Save')} disabled={busy || !edit.title.trim() || edit.to.trim().length < 2} onPress={save} /><Btn kind="ghost" title={$t(K + 'close', 'Close')} onPress={() => setEdit(null)} /></View></Card>
     : <><Card><Row icon="pin" title={arrows([p.start, p.to].filter(Boolean).join(' → '))} sub={p.when ? date(Date.parse(p.when)) : $t(K + 'no_day', 'No day yet')} />
           <Row icon="wallet" title={p.each ? $t(K + 'each', 'About {n} each').replace('{n}', rs(p.each)) : $t(K + 'no_costs', 'No costs yet')} sub={p.total ? $t(K + 'estimate', 'An estimate from what you wrote: {n} in all').replace('{n}', rs(p.total)) : undefined} />{p.costs.map((c, i) => <Note key={i}>{c.what}: {rs(c.amount)}</Note>)}</Card>
+        {p.free ? <Card><NightOut cid={cid} plan={p as any} members={new Set([...p.yes, ...p.waiting, ...p.changes.map(x => x.by)].map(x => x?.id)).size} busy={busy} onPlan={read.setD} put={b => put('PUT', '', b)} /></Card> : null}
         <Card style={{ gap: S.xs }}><Head>{$t(K + 'who_does', 'Who does what')}</Head>{p.tasks.map(t => <Row key={t.id} icon={t.done ? 'check' : 'clock'} title={t.text} sub={t.who?.name ?? $t(K + 'nobody', 'Nobody yet')} right={<View style={line}>{!t.who ? <Btn small kind="ghost" title={$t(K + 'take', 'I do it')} disabled={busy} onPress={() => put('PUT', `/tasks/${t.id}`, { mine: true })} /> : <Btn small kind="ghost" title={t.done ? $t(K + 'undo', 'Not done') : $t(K + 'done', 'Done')} disabled={busy} onPress={() => put('PUT', `/tasks/${t.id}`, { done: !t.done })} />}</View>} />)}</Card>
         <Card style={{ gap: S.sm }}>{p.ready ? <Tag label={$t(K + 'ready', 'Everybody agreed')} /> : null}{p.yes.length ? <Note>{$t(K + 'said_yes', 'Agreed: {n}').replace('{n}', names(p.yes))}</Note> : null}{p.waiting.length ? <Note>{$t(K + 'wait', 'Not answered yet: {n}').replace('{n}', names(p.waiting))}</Note> : null}
           {p.changes.map((c, i) => <Text key={i} style={T.body}>{$t(K + 'wants', '{name} wants a change').replace('{name}', c.by?.name ?? '')}{c.note ? `: ${c.note}` : ''}</Text>)}

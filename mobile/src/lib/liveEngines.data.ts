@@ -414,6 +414,143 @@ export const LIVE = {
     "by": 100
    }
   ]
+ },
+ "chatCinema": {
+  "id": "cinema",
+  "own": [
+   {
+    "s": "cinemaPace",
+    "c": "sp",
+    "t": "int",
+    "def": 100,
+    "min": 50,
+    "max": 180,
+    "by": 100
+   },
+   {
+    "s": "cinemaBars",
+    "c": "bars",
+    "t": "bool",
+    "def": true
+   },
+   {
+    "s": "cinemaRain",
+    "c": "rain",
+    "t": "bool",
+    "def": true
+   }
+  ]
+ },
+ "roundTable": {
+  "id": "round",
+  "own": [
+   {
+    "s": "roundFollow",
+    "c": "auto",
+    "t": "bool",
+    "def": true
+   },
+   {
+    "s": "roundLamp",
+    "c": "lamp",
+    "t": "int",
+    "def": 100,
+    "min": 30,
+    "max": 150,
+    "by": 100
+   }
+  ]
+ },
+ "nightOut": {
+  "id": "night",
+  "own": [
+   {
+    "s": "nightDinner",
+    "c": "d",
+    "t": "int",
+    "def": 60,
+    "min": 30,
+    "max": 90,
+    "by": 1
+   },
+   {
+    "s": "nightFilm",
+    "c": "f",
+    "t": "int",
+    "def": 150,
+    "min": 90,
+    "max": 180,
+    "by": 1
+   },
+   {
+    "s": "nightRideHome",
+    "c": "r",
+    "t": "int",
+    "def": 30,
+    "min": 10,
+    "max": 90,
+    "by": 1
+   }
+  ]
+ },
+ "typedAlive": {
+  "id": "alive",
+  "own": [
+   {
+    "s": "alivePace",
+    "c": "sp",
+    "t": "int",
+    "def": 100,
+    "min": 50,
+    "max": 200,
+    "by": 100
+   }
+  ]
+ },
+ "bubbleStuff": {
+  "id": "bubs",
+  "own": [
+   {
+    "s": "stuffWobble",
+    "c": "sq",
+    "t": "int",
+    "def": 35,
+    "min": 0,
+    "max": 100,
+    "by": 100
+   },
+   {
+    "s": "stuffByWords",
+    "c": "auto",
+    "t": "bool",
+    "def": true
+   }
+  ]
+ },
+ "touchSync": {
+  "id": "touch",
+  "own": [
+   {
+    "s": "touchSecs",
+    "c": "s",
+    "t": "int",
+    "def": 36,
+    "min": 20,
+    "max": 80,
+    "by": 10
+   }
+  ]
+ },
+ "litWindows": {
+  "id": "windows",
+  "own": [
+   {
+    "s": "windowsRain",
+    "c": "rain",
+    "t": "bool",
+    "def": true
+   }
+  ]
  }
 } as const;
 export const CLIP = {"s": "liveClipSecs", "def": 5, "min": 2, "max": 10} as const;

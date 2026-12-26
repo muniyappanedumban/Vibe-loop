@@ -1,0 +1,49 @@
+"""The live engines of the chat, the trip and the ride (live27/road.py): the small server parts they needed. Each one only while its switch is on."""
+import pytest
+from app import group_plan as G, models as M, realtime as RT
+from app.db import SessionLocal
+from app.feature_registry import META
+from tests.conftest import login
+
+KEYS = {"nightOut", "touchSync", "chatPlan", "rji"}
+
+
+@pytest.fixture()
+def on(monkeypatch):
+    from app import feature_center as FC, rji_ai
+    keys, old, may = set(KEYS), RT.feature, FC.may
+    monkeypatch.setattr(RT, "feature", lambda db, u, k, side=None: k in keys if k in KEYS else old(db, u, k))
+    monkeypatch.setattr(FC, "may", lambda db, u, k, *a, **kw: k in keys if k in KEYS else may(db, u, k, *a, **kw))
+    monkeypatch.setattr(rji_ai, "on_for", lambda db, u: True); return keys
+
+
+def test_free_hours(client, on):
+    who = {i: login(client, f"{i}@demo.vibeloop.app") for i in ("u1", "u2", "u3")}
+    with SessionLocal() as db: c = M.Conv(id="cv_road", group=True, title="Six pm", members=["u1", "u2"], created_by="u1"); db.merge(c); db.commit()
+    p = client.post("/conv/cv_road/plan", headers=who["u1"], json={"text": "@RAJI plan film on Saturday"}).json()["plan"]; assert p["free"] == []
+    put = lambda i, **b: client.put("/conv/cv_road/plan/free", headers=who[i], json=b)
+    assert put("u3", start=1080, end=1400).status_code == 404 and put("u1", start=1080, end=1090).status_code == 422 and put("u1", start=1080).status_code == 422 and put("u1", start=100, end=1400).status_code == 422
+    put("u1", start=1080, end=1400); p = put("u2", start=1140, end=1500).json()["plan"]
+    assert [(f["who"]["id"], f["start"], f["end"], f["me"]) for f in p["free"]] == [("u1", 1080, 1400, False), ("u2", 1140, 1500, True)] and p["v"] == 1 and len(p["yes"]) == 1      # nobody is asked again
+    assert len(put("u2").json()["plan"]["free"]) == 1
+    on.discard("nightOut"); assert put("u1", start=1080, end=1400).status_code == 404 and "free" not in client.get("/conv/cv_road/plan", headers=who["u1"]).json()["plan"]; on.add("nightOut")
+    with SessionLocal() as db: G.forget(db, "u2"); G.forget(db, "u3"); db.commit()
+    assert len(client.get("/conv/cv_road/plan", headers=who["u1"]).json()["plan"]["free"]) == 1
+    p = client.put("/conv/cv_road/plan", headers=who["u1"], json={"v": 1, "when": "2027-01-09"}).json()["plan"]; assert p["free"] == []      # another day, other hours
+    client.delete("/conv/cv_road/plan", headers=who["u1"])
+
+
+def test_touch(client, on, monkeypatch):
+    out = []; monkeypatch.setattr(RT.hub, "publish", lambda uids, e: out.append((uids, e)))
+    with SessionLocal() as db:
+        db.merge(M.Conv(id="cv_two", group=False, title="", members=["u1", "u2"], created_by="u1")); db.merge(M.Conv(id="cv_many", group=True, title="g", members=["u1", "u2", "u3"], created_by="u1")); db.commit()
+    f = lambda uid="u1", **k: RT.handle(uid, {"type": "touch", "convId": "cv_two", "x": 0.5, "y": 0.25, "on": True, **k})
+    assert f() is None and out == [(["u2"], {"type": "touch", "convId": "cv_two", "userId": "u1", "x": 0.5, "y": 0.25, "on": True})] and RT.ephemeral(out[0][1]); out.clear()
+    for bad in ({"uid": "u3"}, {"convId": "cv_many"}, {"convId": "no"}, {"x": 2}, {"y": "a"}, {"x": True}, {"x": float("nan")}): assert f(**bad)["type"] == "error", bad
+    with SessionLocal() as db: u = db.get(M.User, "u1"); was = dict(u.settings or {}); u.settings = {**was, "hush": {**(was.get("hush") or {}), "typingVisible": False}}; db.commit()
+    assert f() is None and not out      # who hides typing hides this
+    with SessionLocal() as db: db.get(M.User, "u1").settings = was; db.commit()
+    on.discard("touchSync"); assert f()["type"] == "error" and not out
+
+
+def test_all_off(): assert all(META[k]["default"] is False if "default" in META[k] else True for k in ("chatCinema", "nightOut", "touchSync"))

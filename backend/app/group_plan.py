@@ -4,6 +4,7 @@
   PUT  /conv/{cid}/plan {v, title?, when?, start?, to?, people?, costs?, tasks?}      anybody in the group; a change asks everybody again
   PUT  /conv/{cid}/plan/tasks/{tid} {mine, done}     take a task, or say it is done (asks nobody again)
   PUT  /conv/{cid}/plan/agree {v, yes, note?}
+  PUT  /conv/{cid}/plan/free {start, end}     my own free hours on the day of the plan, in minutes; nothing = take them back (nightOut, OFF; asks nobody again)
 Costs are what the people wrote themselves, shown as an estimate; RAJI makes no price up. Nothing is booked or paid here. `ready` is true only when every member said yes to this version;
 only then the app offers the route on VibeMap and seats in Lift. KV chatplan {conv id}."""
 import re
@@ -11,13 +12,13 @@ from datetime import date, timedelta
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
-from . import models as M, near_base as N
+from . import feature_center as FC, models as M, near_base as N
 from .db import get_db
 from .kvutil import kv_lock
 from .ratelimit import write_limit
 from .security import current_user
 
-KEY, NS = "chatPlan", "chatplan"
+KEY, NS, NIGHT = "chatPlan", "chatplan", "nightOut"
 router = APIRouter(tags=["group-plan"])
 CALL = re.compile(r"^(?:@? ?raji\b[,:]? ?)?(?:please )?(?:plan|make a plan|திட்டம்|योजना) ?(?:a |an |for |to )*", re.I)
 DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"); MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
@@ -70,7 +71,7 @@ def _out(db: Session, c: M.Conv, u: M.User, p: dict) -> dict:
     return {"plan": {**{k: p.get(k) for k in ("v", "title", "to", "start", "when", "people", "at")}, "by": N.person(db, p["by"]), "costs": costs, "total": total, "each": -(-total // n) if total else p.get("each"), "estimate": True,
                      "tasks": [{**t, "who": N.person(db, t["who"]) if t.get("who") in c.members else None} for t in p.get("tasks") or []],
                      "yes": [N.person(db, i) for i in yes], "waiting": [N.person(db, i) for i in c.members if i not in p["agree"]], "changes": [{"by": N.person(db, i), "note": a.get("note", "")} for i, a in p["agree"].items() if not a.get("yes") and i in c.members],
-                     "mine": p["agree"].get(u.id), "ready": len(yes) == len(c.members), "mayEnd": p["by"] == u.id or c.created_by == u.id}}
+                     "mine": p["agree"].get(u.id), **({"free": [{"who": N.person(db, i), "start": h[0], "end": h[1], "me": i == u.id} for i, h in (p.get("free") or {}).items() if i in c.members]} if FC.may(db, u, NIGHT) else {}), "ready": len(yes) == len(c.members), "mayEnd": p["by"] == u.id or c.created_by == u.id}}
 
 
 class PlanNew(BaseModel): text: str = Field(min_length=6, max_length=300)
@@ -113,6 +114,7 @@ def change(cid: str, b: PlanPut, u: M.User = Depends(write_limit("message")), db
     for k in ("title", "when", "start", "to", "people"):
         if k in b.model_fields_set: p[k] = N.words(x) if isinstance(x := getattr(b, k), str) and x.strip() else x if not isinstance(x, str) else None
     if not p.get("title") or not p.get("to"): db.rollback(); raise HTTPException(422, "A plan needs a name and a place")
+    if p.get("when") != r.value.get("when"): p.pop("free", None)      # the free hours were for the other day
     if b.costs is not None: p["costs"] = [{"what": x.what.strip(), "amount": x.amount} for x in b.costs]
     if b.tasks is not None: old = {t["id"]: t for t in p["tasks"]}; p["tasks"] = [{**(old.get(t.id) or {"id": M.nid("pt"), "who": None, "done": False}), "text": t.text.strip()} for t in b.tasks]
     p["v"] += 1; p["agree"] = {u.id: {"yes": True}}; r.value = p; db.commit(); _tell(c, u, p, f"{u.name} changed it. Is it still fine for you?"); return _out(db, c, u, p)
@@ -136,6 +138,15 @@ def agree(cid: str, b: AgreeIn, u: M.User = Depends(write_limit("react")), db: S
     elif not b.yes: _tell(c, u, r.value, f"{u.name} wants a change")
     return out
 
+class FreeIn(BaseModel): start: int | None = Field(None, ge=960, le=1530); end: int | None = Field(None, ge=990, le=1560)      # minutes of the day, from 4 pm to 2 am of the next one
+
+@router.put("/conv/{cid}/plan/free")
+def free(cid: str, b: FreeIn, u: M.User = Depends(write_limit("react")), db: Session = Depends(get_db)):
+    N.need(db, u, NIGHT); c = _conv(db, u, cid)
+    if (b.start is None) != (b.end is None) or b.start is not None and b.end - b.start < 30: raise HTTPException(422, "At least half an hour")
+    r = _held(db, c, None); h = {k: x for k, x in (r.value.get("free") or {}).items() if k != u.id}
+    r.value = {**r.value, "free": {**h, **({u.id: [b.start, b.end]} if b.start is not None else {})}}; db.commit(); return _out(db, c, u, r.value)
+
 @router.delete("/conv/{cid}/plan")
 def end(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = _conv(db, u, cid); r = _held(db, c, None)
@@ -148,4 +159,4 @@ def forget(db: Session, uid: str) -> None:
     from sqlalchemy import String, cast, select
     for r in db.scalars(select(M.KV).where(M.KV.ns == NS, cast(M.KV.value, String).contains(uid, autoescape=True)).with_for_update()):
         if r.value.get("by") == uid: db.delete(r); continue
-        r.value = {**r.value, "agree": {k: x for k, x in r.value["agree"].items() if k != uid}, "tasks": [{**t, "who": None} if t.get("who") == uid else t for t in r.value["tasks"]]}
+        r.value = {**r.value, "free": {k: x for k, x in (r.value.get("free") or {}).items() if k != uid}, "agree": {k: x for k, x in r.value["agree"].items() if k != uid}, "tasks": [{**t, "who": None} if t.get("who") == uid else t for t in r.value["tasks"]]}
