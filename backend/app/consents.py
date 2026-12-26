@@ -97,14 +97,15 @@ class ConsentIn(BaseModel):
 def give(b: ConsentIn, req: Request, u: M.User = Depends(current_user_any), db: Session = Depends(get_db)):
     from .voice_consent import switch_on
     if b.document == "voice" and not switch_on(db, u): raise HTTPException(404, "Voice help isn't available")
+    if b.document == "face":
+        from .my_avatar import one_at_a_time, withdrawn
+        one_at_a_time(db, u.id)      # an avatar being kept right now waits, and then sees the answer
     if b.document == "face" and b.accepted and not face_open(db, u): raise HTTPException(404, "Your own avatar isn't available")
     if b.version != versions(db)[b.document] and not (b.document == "face" and not b.accepted): raise HTTPException(409, "That isn't the current version — reload and read the latest")
     from .ratelimit import client_ip
     ip = client_ip(req); iph = hashlib.sha256(f"consent:{ip}".encode()).hexdigest()[:16] if ip else ""
     db.add(ConsentRecord(user_id=u.id, document=b.document, version=b.version, accepted=b.accepted, ip_hash=iph, user_agent=(req.headers.get("user-agent") or "")[:120]))
-    if b.document == "face" and not b.accepted:
-        from .my_avatar import withdrawn
-        withdrawn(db, u.id)
+    if b.document == "face" and not b.accepted: withdrawn(db, u.id)
     audit(db, u.handle, "consent.accept" if b.accepted else "consent.withdraw", f"{b.document} {b.version}"); db.commit()
     return my_consents(u, db)
 

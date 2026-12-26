@@ -114,8 +114,8 @@ def sweep(db: Session) -> None:
     begin([p for p in PACKS if wanted(db, p)])
 
 def page_files(db: Session) -> dict:
-    """For the camera page: {file: {url, size}} of every pack that is wanted and whole on this host."""
-    return {n: {"url": address(p, n), "size": f[1]} for p, (_, _, files) in PACKS.items() if here(p) and wanted(db, p) for n, f in files.items()}
+    """For the camera page: {file: {url, size, sha}} of every pack that is wanted and whole on this host."""
+    return {n: {"url": address(p, n), "size": f[1], "sha": f[2]} for p, (_, _, files) in PACKS.items() if here(p) and wanted(db, p) for n, f in files.items()}
 
 
 @router.get("/engine-packs")

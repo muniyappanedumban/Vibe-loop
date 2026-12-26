@@ -1,7 +1,9 @@
 // My own avatar (myAvatar, OFF). No photo and no real face here: the neutral head of the file is changed, turned and put on a pretend photo, and must be found again.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { NAMES, MOST, START, SKINS, behindOf, checks, cleanQuality, cleanRecipe, drawMe, fromPhotos, plainWear, pull, step, type Ground } from '../src/lib/myAvatar.ts';
+import { CLOTHS, EYES, HAIR_COLOURS, LIPS, NAMES, MOST, START, SKINS, behindOf, isPickedCopy, levelOf, mustTake, toKeep, checks, cleanQuality, cleanRecipe, drawMe, fromPhotos, plainWear, pull, step, type Ground } from '../src/lib/myAvatar.ts';
 import { faceAddress, readFace } from '../src/engines/faceRules.ts';
+import { clearMine, forgetPicked } from '../src/lib/avatarFiles.ts';
+import { createHash } from 'node:crypto';
 const ROOT = new URL('../../', import.meta.url), at = (p: string) => new URL(p, ROOT), F: any = await import(at('backend/app/assets/eye/face_fit.mjs').href), T = F.template(JSON.parse(fs.readFileSync(at('backend/app/assets/eye/head.json'), 'utf8'))), WEAR = JSON.parse(fs.readFileSync(at('backend/app/data/avatar_wear.json'), 'utf8'));
 /** A pretend photo of 1000 by 1000 of a head: turned by yaw, pitch and roll (degrees), `wide` of the picture. */
 const photo = (p: ArrayLike<number>, yaw = 0, pitch = 0, roll = 0, size = 0.4) => { const [a, b, c] = [yaw, pitch, roll].map(d => (d * Math.PI) / 180), o = []; for (let i = 0; i < 468; i++) { let x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2]; [y, z] = [y * Math.cos(b) - z * Math.sin(b), y * Math.sin(b) + z * Math.cos(b)]; [x, z] = [x * Math.cos(a) + z * Math.sin(a), z * Math.cos(a) - x * Math.sin(a)]; [x, y] = [x * Math.cos(c) - y * Math.sin(c), x * Math.sin(c) + y * Math.cos(c)]; const k = size / 15; o.push({ x: 0.5 + x * k, y: 0.5 - y * k, z: -z * k }); } return o; };
@@ -48,7 +50,35 @@ test('the checks say what is wrong and what to do', () => {
   assert.deepEqual(checks(START, {}, says).map(x => x.key), ['eyes', 'contrast']); assert.equal(checks(START, {}, says)[0].says, 'eyes:true'); assert.equal(behindOf(null), null);
 });
 test('the page is wired and honest', () => {
-  const app = fs.readFileSync(at('mobile/App.tsx'), 'utf8'), gate = fs.readFileSync(at('mobile/src/lib/meGate.ts'), 'utf8'), me = fs.readFileSync(at('mobile/src/screens/MyAvatar.tsx'), 'utf8'), box = fs.readFileSync(at('mobile/src/engines/FaceBox.tsx'), 'utf8'); assert.ok(app.includes("MyAvatar: needs('myAvatar', MyAvatar)") && gate.includes("['MyAvatar', 'myAvatar']"));
-  assert.ok(me.includes('It is a likeness, not a copy of your face.') && !/\bexact/i.test(me) && !/\bAI\b|\bmodel\b|\bengine\b/.test([...me.matchAll(/\$t\(K \+ '\w+', '([^']*)'/g)].map(m => m[1]).join(' '))); assert.ok(box.includes('mediaCapturePermissionGrantType="deny"') && !/uploadMedia/.test(box));
-  const look = me.slice(me.indexOf('const photos = async'), me.indexOf('const keep =')); assert.ok(!/uploadMedia|call\(/.test(look), 'photos of the person are never sent');
+  const app = fs.readFileSync(at('mobile/App.tsx'), 'utf8'), gate = fs.readFileSync(at('mobile/src/lib/meGate.ts'), 'utf8'), me = fs.readFileSync(at('mobile/src/screens/MyAvatar.tsx'), 'utf8'), box = fs.readFileSync(at('mobile/src/engines/FaceBox.tsx'), 'utf8'), web = fs.readFileSync(at('mobile/src/engines/LockedPage.tsx'), 'utf8'); assert.ok(app.includes("MyAvatar: needs('myAvatar', MyAvatar)") && gate.includes("['MyAvatar', 'myAvatar']"));
+  assert.ok(me.includes('It is a likeness, not a copy of your face.') && !/\bexact/i.test(me) && !/\bAI\b|\bmodel\b|\bengine\b/.test([...me.matchAll(/\$t\(K \+ '\w+', '([^']*)'/g)].map(m => m[1]).join(' '))); assert.ok(box.includes('<LockedPage') && !/\bcamera\b(?!,)/.test(box.slice(box.indexOf('<LockedPage'))) && web.includes("camera ? 'grantIfSameHostElseDeny' : 'deny'") && !/uploadMedia/.test(box + web));
+  const look = me.slice(me.indexOf('const photos = async'), me.indexOf('const keep =')); assert.ok(!/uploadMedia|sendMine|call\(/.test(look), 'photos of the person are never sent'); assert.ok(/finally \{ forgetPicked\(list\)/.test(look), 'their copies go in every case');
+  const edit = fs.readFileSync(at('mobile/src/screens/EditProfile.tsx'), 'utf8'), save = edit.indexOf('const save = async'); assert.ok(edit.indexOf('sendMine(') > save && !/sendMine/.test(me.slice(me.indexOf('const profile ='), me.indexOf('const hand ='))), 'the profile photo is sent with Save, not before');
+  const c = fs.readFileSync(at('mobile/src/screens/Consents.tsx'), 'utf8'); assert.ok(c.includes("d === 'face' && x.acceptedVersion && !x.accepted") && me.includes('o.agreed || o.gave'), 'a yes to an older text can be taken back');
 });
+test('1: what came from photos keeps saying so, and names the row it began from', () => {
+  const w = { clothes: null, ground: null }, q = { word: 'good', light: 'good', angle: 'good', photos: 3 } as const; assert.deepEqual(toKeep(START, w, 1, 'photo', 77, q), { recipe: START, wear: w, level: 1, was: 77, made: 'photo', own: true, quality: q });
+  const later = toKeep(START, w, 1, 'photo', 78); assert.equal(later.made, 'photo'); assert.equal(later.was, 78); assert.ok(!('quality' in later)); assert.ok(!('own' in toKeep(START, w, 1, 'hand', null, q)));
+  const s = { who: 'a', at: 5, photo: false }; assert.equal(mustTake(null, { who: 'a', at: null, agreed: false }), true); assert.equal(mustTake(s, { who: 'a', at: 5, agreed: true }), false); assert.equal(mustTake(s, { who: 'a', at: null, agreed: false }), true); assert.equal(mustTake(s, { who: 'a', at: 6, agreed: true }), true); assert.equal(mustTake(s, { who: 'b', at: 5, agreed: true }), true);
+  assert.equal(mustTake({ ...s, photo: true }, { who: 'a', at: 5, agreed: false }), true); assert.equal(mustTake(s, { who: 'a', at: 5, agreed: false }), false);
+});
+test('2: the copies of picked photos and our own pictures go, and nothing else', () => {
+  const cache = 'file:///data/user/0/app/cache/', gone: string[] = [], fs2 = { cache, drop: (u: string) => { gone.push(u); if (u.includes('broken')) throw new Error('x'); }, list: () => ['my-avatar-1.png', 'my-avatar.json', 'other.png'].map(name => ({ name, uri: cache + name })) };
+  forgetPicked([{ uri: `${cache}ImagePicker/broken.jpg`, film: `${cache}moving-1.mp4` }, { uri: `${cache}ImagePicker/b.jpg` }, { uri: 'file:///storage/emulated/0/DCIM/c.jpg' }, { uri: 'content://media/4' }, { uri: `${cache}../files/d.jpg` }], fs2); assert.deepEqual(gone, [`${cache}ImagePicker/broken.jpg`, `${cache}moving-1.mp4`, `${cache}ImagePicker/b.jpg`]);
+  gone.length = 0; clearMine(fs2); assert.deepEqual(gone, [`${cache}my-avatar-1.png`, `${cache}my-avatar.json`]); clearMine(null);
+  assert.equal(isPickedCopy('file:///private/var/m/Library/Caches/ImagePicker/a.jpg', 'file:///var/m/Library/Caches/'), true); assert.equal(isPickedCopy('file:///x/a.jpg', ''), false);
+});
+test('3: it begins with a head that is offered', () => { assert.equal(levelOf(['standard']), 2); assert.equal(levelOf(['standard'], 1), 2); assert.equal(levelOf(['light'], 2), 1); assert.equal(levelOf(['light', 'standard'], 2), 2); assert.equal(levelOf(['light', 'standard']), 1); });
+/** The real script both pages share, with a pretend phone cache and a pretend server. */
+const shared = async (C: any, saved: Record<string, Uint8Array>, server: Record<string, Uint8Array>) => {
+  const bag = new Map(Object.entries(saved)), asked: string[] = [], src = fs.readFileSync(at('backend/app/assets/eye/common.mjs'), 'utf8').replace(/^export /gm, ''), w: any = {};
+  const make = new Function('document', 'location', 'window', 'parent', 'caches', 'fetch', 'console', `${src}\nreturn files;`), files = make({ getElementById: () => ({ textContent: JSON.stringify(C) }), referrer: '' }, { search: '', origin: 'https://a.b' }, w, w, { open: async () => ({ keys: async () => [...bag.keys()].map(u => ({ url: `https://a.b${u}` })), delete: async (r: any) => bag.delete(new URL(r.url).pathname), match: async (u: string) => (bag.has(u) ? new Response(bag.get(u) as any) : undefined), put: async (u: string, r: Response) => void bag.set(u, new Uint8Array(await r.arrayBuffer())) }) }, async (u: string) => { asked.push(u); return server[u] ? new Response(server[u] as any) : new Response('', { status: 404 }); }, { log: () => {} });
+  return { files: files as (n: string[]) => Promise<Uint8Array[]>, bag, asked };
+};
+test('5 and 13: the page of the avatar leaves the camera’s files on the phone, and uses no file but the right one', async () => {
+  const b = (s: string) => new TextEncoder().encode(s), f = (url: string, d: Uint8Array) => ({ url, size: d.length, sha: createHash('sha256').update(d).digest('hex') }), face = b('face!'), hands = b('hands'), C = { files: { 'face.task': f('/p/face', face) }, keep: ['/p/face', '/p/hands'] };
+  const a = await shared(C, { '/p/hands': hands, '/p/old': b('old') }, { '/p/face': face }); assert.deepEqual(await a.files(['face.task']), [face]); assert.deepEqual([...a.bag.keys()].sort(), ['/p/face', '/p/hands']); await a.files(['face.task']); assert.equal(a.asked.length, 1, 'the second time from the phone');
+  const bad = await shared(C, { '/p/face': b('fake!') }, { '/p/face': face }); assert.deepEqual(await bad.files(['face.task']), [face]); assert.equal(bad.asked.length, 1, 'a wrong copy on the phone is read again');
+  const worse = await shared(C, {}, { '/p/face': b('fake!') }); await assert.rejects(worse.files(['face.task']), /files/); assert.equal(worse.bag.size, 0);
+});
+test('15: every colour one can choose is one the server keeps as it is', () => { for (const c of [...SKINS, ...HAIR_COLOURS, ...LIPS, ...EYES, ...CLOTHS]) for (const i of [1, 3, 5]) assert.equal(parseInt(c.slice(i, i + 2), 16) % 8, 0, c); });

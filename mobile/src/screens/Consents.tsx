@@ -39,6 +39,7 @@ export function Consents({ navigation }: any) {
               </View>
               {d === 'marketing' ? <Toggle value={!!x.accepted} onChange={v => !busy && setMarketing(v)} label={$t("app.screens.Consents.offers_and_news", "Offers and news")} /> : d === 'voice' ? <Toggle value={!!x.accepted} onChange={v => !busy && setVoice(v)} label={$t("app.screens.Consents.voice_help", "Voice help")} /> : d === 'face' ? <Toggle value={!!x.accepted} onChange={v => !busy && setFace(v)} label={$t("app.screens.Consents.face_label", "My avatar from my photos")} /> : null}
             </View>
+            {d === 'face' && x.acceptedVersion && !x.accepted ? <Btn small kind="ghost" style={{ alignSelf: 'flex-start', marginTop: 6 }} title={$t('app.screens.Consents.face_back', 'Take back my yes')} disabled={busy} onPress={() => void setFace(false)} /> : null}
             <Text style={[T.small, { marginTop: 6 }]}>{DOCS[d].what}</Text>
             <Pressable onPress={() => openDoc(d).then(ok => !ok && setMissing(m => ({ ...m, [d]: true })))} accessibilityRole="link" hitSlop={{ top: 13, bottom: 13 }} style={{ marginTop: 6 }}><Text style={{ color: linkInk(), fontWeight: '700' }}>{$t("app.screens.Consents.read_it", "Read it →")}</Text></Pressable>
             {missing[d] ? <Text style={[T.small, { marginTop: 4 }]}>{NOT_PUBLISHED}</Text> : null}

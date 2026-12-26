@@ -13,8 +13,9 @@ OPTIONS = [
     ("keepDays", "My own avatar: days it is kept after the last use", "int", 365, "After that it is deleted. Each use starts the days again.", {"min": 30, "max": 1095}),
 ]
 SETTINGS = [(P + s, "glow", label, kind, default, f"features.{KEY}: {help}", more) for s, label, kind, default, help, more in OPTIONS]
-NS = "myavatar"
-BY_PERSON = {NS: "their own avatar: steps, colours and choices (no photo and no points of a face)"}
-GIVEN = {NS: (["{u}"], ("recipe", "wear", "level", "made", "quality", "at", "used"))}
+NS, NS_PICTURE = "myavatar", "myavatarpic"
+BY_PERSON = {NS: "their own avatar: steps, colours, choices and words about the photos (no photo and no points of a face)"}
+BY_OWNER = {NS_PICTURE: "by"}      # key: the media file of a picture of it
+GIVEN = {NS: (["{u}"], ("recipe", "wear", "level", "made", "quality", "at", "used")), NS_PICTURE: (["=by"], ("at",))}
 CLOCK = ("my_avatar",)
 NAV = {w: ("MyAvatar", "your avatar", KEY) for w in ("avatar", "own avatar", "3d avatar", "avatar from my photo", "avatar from photo")}

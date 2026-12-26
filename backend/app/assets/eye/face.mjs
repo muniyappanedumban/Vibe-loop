@@ -9,7 +9,7 @@ const LASH = new Set([...EYE_R.up, ...EYE_L.up]);
 let look = null, opening = null, seen = [];
 async function eyes() {
   if (look) return look; if (!able()) throw new Error('old');
-  opening ??= (async () => { const [w, m] = await files(['vision.wasm', 'face.task']), V = await import(F['vision.mjs'].url), wasm = URL.createObjectURL(new Blob([w], { type: 'application/wasm' }));
+  opening ??= (async () => { const [w, m] = await files(['vision.wasm', 'face.task', 'vision.mjs', 'vision.js']), V = await import(F['vision.mjs'].url), wasm = URL.createObjectURL(new Blob([w], { type: 'application/wasm' }));
     return V.FaceLandmarker.createFromOptions({ wasmLoaderPath: F['vision.js'].url, wasmBinaryPath: wasm }, { baseOptions: { modelAssetBuffer: m, delegate: 'CPU' }, runningMode: 'IMAGE', numFaces: 3 }); })();
   try { return look = await opening; } finally { opening = null; }
 }

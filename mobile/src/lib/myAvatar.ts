@@ -5,14 +5,14 @@ import { BEHIND, BODY, FRONT, HEAD, box, darker, oval, type Face, type Part } fr
 
 export const NAMES = ['wide', 'jaw', 'chin', 'top', 'high', 'low', 'eyeW', 'eyeH', 'eyeGap', 'eyeTilt', 'browUp', 'browTilt', 'noseW', 'noseL', 'noseOut', 'lipW', 'lipFull', 'chinOut'] as const, MOST = 8;
 export const HAIRS = ['None', 'Short', 'Fade', 'Curls', 'Waves', 'Bob', 'Long', 'Bun', 'Headscarf', 'Turban'] as const, BEARDS = ['None', 'Stubble', 'Moustache', 'Beard'] as const, GLASSES = ['None', 'Round', 'Square'] as const, EXTRAS = ['None', 'Earrings', 'Bindi'] as const, STYLES = ['Soft', 'Clay', 'Comic'] as const;
-export const SKINS = ['#F8D8C0', '#E8B890', '#C88860', '#A87048', '#906040', '#603828'], HAIR_COLOURS = ['#181010', '#382018', '#582818', '#906030', '#888888', '#D8D8D8', '#A83030'], LIPS = ['#C07070', '#A85050', '#884038', '#C03050', '#E07888'], EYES = ['#201410', '#402818', '#685028', '#587058', '#5878A0'], CLOTHS = ['#20A098', '#F08828', '#B02030', '#2F6FFF', '#F8D048', '#FFFFFF', '#702888', '#202830'];
+export const SKINS = ['#F8D8C0', '#E8B890', '#C88860', '#A87048', '#906040', '#603828'], HAIR_COLOURS = ['#181010', '#382018', '#582818', '#906030', '#888888', '#D8D8D8', '#A83030'], LIPS = ['#C07070', '#A85050', '#884038', '#C03050', '#E07888'], EYES = ['#201810', '#402818', '#685028', '#587058', '#5878A0'], CLOTHS = ['#20A098', '#F08828', '#B02030', '#3070F8', '#F8D048', '#F8F8F8', '#702888', '#202830'];
 type Step = (typeof NAMES)[number];
 export type Recipe = { shape: Record<Step, number>; style: (typeof STYLES)[number]; skin: string; hair: (typeof HAIRS)[number]; hairColour: string; cloth: string; lips: string; eyes: string; beard: (typeof BEARDS)[number]; glasses: (typeof GLASSES)[number]; brows: number; extra: (typeof EXTRAS)[number] };
 export type Word = 'good' | 'fair' | 'weak'; export type Quality = { word: Word; light: Word; angle: Word; photos: number; mixed?: boolean };
 export type Wearing = { clothes: string | null; ground: string | null };
 export type Clothes = { id: string; name: string; festival: string[]; main: string; trim: string; neck: 'round' | 'vee' | 'collar' | 'open'; drape?: string }; export type Ground = { id: string; name: string; festival: string[]; parts: Part[] };
 export type Mine = { recipe: Recipe; wear: Wearing; level: 1 | 2; made: 'photo' | 'hand'; quality?: Quality | null; at: number; used: number };
-export type Offer = { mine: Mine | null; agreed: boolean; photos: number; styles: string[]; levels: string[]; keepDays: number; clothes: Clothes[]; grounds: Ground[] };
+export type Offer = { mine: Mine | null; agreed: boolean; /** a yes to any text, so it can be taken back */ gave?: boolean; photos: number; styles: string[]; levels: string[]; keepDays: number; clothes: Clothes[]; grounds: Ground[] };
 
 const one = <T,>(l: readonly T[], v: unknown, d: T): T => (l.includes(v as T) ? (v as T) : d), colour = (v: unknown, d: string) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toUpperCase() : d), obj = (v: unknown): any => (v && typeof v === 'object' ? v : {});
 export const step = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? Math.max(-MOST, Math.min(MOST, Math.round(v))) + 0 : 0);
@@ -24,6 +24,17 @@ export const cleanQuality = (v: any): Quality | null => { const o = obj(v), w: W
 /** What was found in photos goes over the avatar one has; what no photo can say (style, clothes, earrings) stays. */
 export const fromPhotos = (found: any, was: Recipe = START): Recipe => cleanRecipe({ ...was, ...obj(found), style: was.style, cloth: was.cloth, extra: was.extra }, was);
 export const plainWear = (o: Pick<Offer, 'clothes' | 'grounds'>, w?: Wearing | null): Wearing => ({ clothes: o.clothes.some(c => c.id === w?.clothes) ? w!.clothes : null, ground: o.grounds.some(g => g.id === w?.ground) ? w!.ground : null });
+
+/** The head to begin with: the kept one when it is offered, else one that is. */
+export const levelOf = (levels: string[], kept?: number | null): 1 | 2 => { const has = (n: 1 | 2) => levels.includes(n === 1 ? 'light' : 'standard'); return kept === 2 && has(2) ? 2 : has(1) ? 1 : 2; };
+/** What the page stands on: whose avatar, the row it began from (its `at`; null: none), and whether something from photos is not kept yet. */
+export type Seat = { who: string; at: number | null; photo: boolean };
+/** Must the page take what the server says now, and let go of what is on it? When the account, or the row under it, is another one (deleted here, on another phone, or by taking the yes back), or when the yes for photo work is gone. */
+export const mustTake = (was: Seat | null, now: { who: string; at: number | null; agreed: boolean }): boolean => !was || was.who !== now.who || was.at !== now.at || (was.photo && !now.agreed);
+/** What is sent to be kept. was: the row it began from; the server refuses when that is gone or newer. made stays what it was: something from photos never turns into something made by hand. */
+export const toKeep = (r: Recipe, wear: Wearing, level: 1 | 2, made: Mine['made'], was: number | null, q?: Quality | null) => ({ recipe: r, wear, level, was, made, ...(made === 'photo' && q ? { own: true, quality: q } : {}) });
+/** Is this a copy the photo picker made for this app (then it may be deleted), and not a photo of the person's own? */
+export const isPickedCopy = (uri: string, cache: string): boolean => { const u = uri.replace('file:///private/', 'file:///'), c = cache.replace('file:///private/', 'file:///').replace(/\/*$/, '/'); return u.startsWith('file:') && !u.includes('/../') && c.length > 9 && (u.startsWith(c) || /\/(Caches|cache)\/ImagePicker\//.test(u)); };
 
 // ---------- the drawing ----------
 const n = (v: number) => (Math.round(v * 100) / 100).toString(), ramp = (a: number, b: number, x: number) => Math.max(0, Math.min(1, (x - a) / (b - a)));
@@ -81,5 +92,5 @@ export function checks(r: Recipe, x: { seen?: Seen; holes?: number | null; behin
 }
 /** The colour a background mostly is: its first part is the whole square. */
 export const behindOf = (g?: Ground | null): string | null => { const c = g?.parts[0]?.f; return c && /^#[0-9a-f]{6}$/i.test(c) ? c : null; };
-/** The name every finished picture has: the server marks posts that hold one (ai_label.py). */
+/** The name every finished picture has on this phone (avatarFiles.ts deletes them by it). The server marks a picture by its file, not by this. */
 export const FILE = 'my-avatar';
