@@ -4,7 +4,7 @@
 // Standard emoji: 1,906 real emoji, read only when the tab is first opened, with search, six skin tones and groups.
 // Only what the admin left on is offered (config.chatMoodSet gates). What is picked is text: ":joy-mango-dots:" or the emoji itself.
 import React, { useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, TextInput, View, type LayoutChangeEvent } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { t as $t } from '../lib/config';
 import { PressScale, useMotion } from '../lib/motion';
@@ -32,7 +32,7 @@ function Chip({ on, label, onPress, children }: { on: boolean; label: string; on
 const allWord = () => $t('app.chat.MoodPicker.all', 'All');
 
 function TokGrid({ icon, onPick }: { icon: boolean; onPick: (s: string) => void }) {
-  const g = useMoodGates(); const moCell = useMotion('both.mood_picker_cell');
+  const g = useMoodGates(); const moCell = useMotion('both.mood_picker_cell'); const [size, onGrid] = useCellSize();
   const subjects = icon ? ICON_IDS : onMoods(g); const shades = onShades(g); const patterns = onPatterns(g);
   const [subj, setSubj] = useState(''); const [shade, setShade] = useState(''); const [pat, setPat] = useState('');
   const [n, setN] = useState(GRID_STEP); const [seen, setSeen] = useState('');
@@ -60,20 +60,27 @@ function TokGrid({ icon, onPick }: { icon: boolean; onPick: (s: string) => void 
     <FlatList horizontal data={['', ...patterns]} keyExtractor={k => k || 'all'} showsHorizontalScrollIndicator={false} style={s.row} contentContainerStyle={s.rowIn} keyboardShouldPersistTaps="handled"
       renderItem={({ item: k }) => <Chip on={pat === k} label={k ? `${$t('app.chat.MoodPicker.pattern', 'Pattern')} ${k}` : `${$t('app.chat.MoodPicker.pattern', 'Pattern')}: ${allWord()}`} onPress={() => reset(() => setPat(k))}>
         {k ? <View style={s.swatch}><SvgXml xml={swatchSvg(shade || 'ocean', k)} width={24} height={24} /></View> : <Text style={[s.chipT, pat === k && s.chipTOn]}>{allWord()}</Text>}</Chip>} />
-    <FlatList data={list} numColumns={8} keyExtractor={x => x} initialNumToRender={48} windowSize={5} keyboardShouldPersistTaps="handled" style={{ flex: 1 }}
-      columnWrapperStyle={{ gap: 4 }} contentContainerStyle={{ gap: 4, paddingBottom: vsp(8) }}
+    <FlatList data={list} numColumns={COLS} keyExtractor={x => x} initialNumToRender={48} windowSize={5} keyboardShouldPersistTaps="handled" style={{ flex: 1 }} onLayout={onGrid}
+      columnWrapperStyle={{ gap: GAP }} contentContainerStyle={{ gap: GAP, paddingBottom: vsp(8) }} extraData={size}
       onEndReachedThreshold={0.6} onEndReached={() => { if (n < all.length) setN(x => x + GRID_STEP); }}
-      renderItem={({ item: x }) => <Cell tok={x} mo={moCell} onPress={() => choose(x)} />} />
+      renderItem={({ item: x }) => <Cell tok={x} mo={moCell} size={size} onPress={() => choose(x)} />} />
   </View>;
 }
-const Cell = React.memo(function Cell({ tok, mo, onPress }: { tok: string; mo: boolean; onPress: () => void }) {
+/** Eight cells a row that always fit: the grid's width is measured and a cell is (width - 7 gaps) / 8 in whole points (a 360 dp phone: 8 x 38 + 28). */
+const COLS = 8, GAP = 4;
+function useCellSize(): [number, (e: LayoutChangeEvent) => void] {
+  const [w, setW] = useState(0);
+  return [w ? Math.floor((w - GAP * (COLS - 1)) / COLS) : 38, e => { const x = e.nativeEvent.layout.width; setW(v => (Math.abs(v - x) > 0.5 ? x : v)); }];
+}
+const cellBox = (size: number) => ({ width: size, height: Math.max(size, 40) });
+const Cell = React.memo(function Cell({ tok, mo, size, onPress }: { tok: string; mo: boolean; size: number; onPress: () => void }) {
   const t = readToken(tok);
-  return <PressScale scaleTo={mo ? 0.88 : 1} onPress={onPress} accessibilityRole="button" accessibilityLabel={t ? tokName(t) : tok} style={s.cell} {...hover('cell')}>
+  return <PressScale scaleTo={mo ? 0.88 : 1} onPress={onPress} accessibilityRole="button" accessibilityLabel={t ? tokName(t) : tok} style={[s.cell, cellBox(size)]} {...hover('cell')}>
     <MoodEmoji tok={tok} size={30} hidden /></PressScale>;
 });
 
 function StdGrid({ onPick }: { onPick: (s: string) => void }) {
-  const g = useMoodGates(); const moCell = useMotion('both.mood_picker_cell');
+  const g = useMoodGates(); const moCell = useMotion('both.mood_picker_cell'); const [size, onGrid] = useCellSize();
   const listAll = useMemo(() => loadStd(), []);
   const groups = useMemo(() => stdGroups(listAll).filter(x => !g.stdOff.includes(x)), [listAll, g.stdOff.join()]);
   const [q, setQ] = useState(''); const [group, setGroup] = useState(''); const [tone, setTone] = useState(0); const [n, setN] = useState(GRID_STEP);
@@ -87,16 +94,16 @@ function StdGrid({ onPick }: { onPick: (s: string) => void }) {
     </View>
     {q.trim() ? null : <FlatList horizontal data={['', ...groups]} keyExtractor={k => k || 'all'} showsHorizontalScrollIndicator={false} style={s.row} contentContainerStyle={s.rowIn} keyboardShouldPersistTaps="handled"
       renderItem={({ item: k }) => <Chip on={group === k} label={k || allWord()} onPress={() => { setGroup(k); setN(GRID_STEP); }}><Text style={[s.chipT, group === k && s.chipTOn]}>{k || allWord()}</Text></Chip>} />}
-    <FlatList data={list} numColumns={8} keyExtractor={e => e.ch} initialNumToRender={48} windowSize={5} keyboardShouldPersistTaps="handled" style={{ flex: 1 }}
-      columnWrapperStyle={{ gap: 4 }} contentContainerStyle={{ gap: 4, paddingBottom: vsp(8) }}
+    <FlatList data={list} numColumns={COLS} keyExtractor={e => e.ch} initialNumToRender={48} windowSize={5} keyboardShouldPersistTaps="handled" style={{ flex: 1 }} onLayout={onGrid}
+      columnWrapperStyle={{ gap: GAP }} contentContainerStyle={{ gap: GAP, paddingBottom: vsp(8) }} extraData={size}
       ListEmptyComponent={<Text style={s.empty}>{$t('app.chat.MoodPicker.none_found', 'Nothing found. Try another word.')}</Text>}
       onEndReachedThreshold={0.6} onEndReached={() => { if (n < all.length) setN(x => x + GRID_STEP); }}
-      renderItem={({ item: e }) => <StdCell e={e} tone={tone} mo={moCell} onPick={onPick} />} />
+      renderItem={({ item: e }) => <StdCell e={e} tone={tone} mo={moCell} size={size} onPick={onPick} />} />
   </View>;
 }
-const StdCell = React.memo(function StdCell({ e, tone, mo, onPick }: { e: StdEmoji; tone: number; mo: boolean; onPick: (s: string) => void }) {
+const StdCell = React.memo(function StdCell({ e, tone, mo, size, onPick }: { e: StdEmoji; tone: number; mo: boolean; size: number; onPick: (s: string) => void }) {
   const ch = toned(e, tone);
-  return <PressScale scaleTo={mo ? 0.88 : 1} onPress={() => onPick(ch)} accessibilityRole="button" accessibilityLabel={e.name} style={s.cell} {...hover('cell')}>
+  return <PressScale scaleTo={mo ? 0.88 : 1} onPress={() => onPick(ch)} accessibilityRole="button" accessibilityLabel={e.name} style={[s.cell, cellBox(size)]} {...hover('cell')}>
     <Text style={{ fontSize: vfs(26) }} allowFontScaling={false}>{ch}</Text></PressScale>;
 });
 
@@ -113,7 +120,7 @@ const s = liveSheet(() => StyleSheet.create({
   chipTOn: { color: C.violet },
   dot: { width: 22, height: 22, borderRadius: 11, borderWidth: 2 },
   swatch: { width: 24, height: 24, borderRadius: 6, overflow: 'hidden' },
-  cell: { flex: 1, maxWidth: '12.5%', aspectRatio: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 10 },
+  cell: { alignItems: 'center', justifyContent: 'center', borderRadius: 10 },
   search: { height: 40, borderRadius: 12, backgroundColor: C.track, color: C.ink, paddingHorizontal: vsp(12), fontWeight: '600', marginBottom: 6 },
   tone: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: 'transparent' },
   toneOn: { borderColor: C.violet },
