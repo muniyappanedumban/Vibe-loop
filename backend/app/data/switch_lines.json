@@ -6175,6 +6175,7 @@
   "loopCode": {"name": "Loop code", "line": "The friend code as a round picture that another phone reads with its camera, also when part of it is covered."},
   "dailyMoment": {"name": "Daily moment", "line": "Once a day, at the same surprise minute, friends take one photo each. You see theirs after you post yours."},
   "weekRecap": {"name": "Week recap", "line": "Four moving cards about your own week: what you made, your people, your minutes together and your vibe."},
+  "myAvatar": {"name": "My own avatar", "line": "A person's own drawn and 3D avatar from their own photo, worked out on their phone. The photo is not sent and not kept."},
   "avatarMoods": {"name": "Avatar with moods", "line": "A drawn you with eight hairstyles that blinks, winks and laughs. It can become the profile photo."},
   "vibeDeck": {"name": "Vibe deck", "line": "Adults who joined swipe through people who like the same things. Both have to say hi before anybody is told."},
   "audioRoomPlus": {"name": "Audio room look", "line": "Voice rooms as a stage: rings while somebody speaks, a raised hand to join, and taking turns."},

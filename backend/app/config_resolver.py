@@ -226,6 +226,7 @@ from .handy_keys import NEW_KEYS as _HK   # Handy answers, owner's yes 26 Dec (v
 for _k in _HK: BASE["features"].setdefault(_k, False)
 from .engines27 import NEW_KEYS as _E27   # the live engines of 26 Dec (LoopVib15), all OFF
 for _k in _E27: BASE["features"].setdefault(_k, False)
+BASE["features"].setdefault("myAvatar", False)     # owner 26 Dec (LoopVib15): a person's own avatar from their own photo, worked out on the phone (my_avatar.py)
 BASE["features"].setdefault("postLinks", False)     # owner 21 Dec (next phase): a website on a photo/video/post, shown as a link bar (vibeloop3)
 BASE["features"].setdefault("inAppBrowser", False)  # owner 21 Dec (next phase): links open in a sheet inside the app (posts and Hush), after the link check (vibeloop3)
 BASE["features"]["placeBlinks"] = False  # L1327 (vibeloop4): "Blinks from <place>": live Blinks for everyone with that place name; never under-18s, never coordinates
