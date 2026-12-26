@@ -10,7 +10,7 @@ from tests.test_festival_looks import FIX, _at, _clean, _on, _seen, _state, v   
 D = dt.date; NINE = "T09:30:00"
 def _save(**k):
     with SessionLocal() as db: db.merge(M.KV(ns=F.NS, key="all", value={**v(("pongal", "2027-01-15", [])), **k})); db.commit()
-def _riya(db): return db.scalar(select(M.User).where(M.User.email == "riya@vibeloop.app"))
+def _riya(db): return db.get(M.User, "usr_riya")
 def _now():
     with SessionLocal() as db: return R.resolve(db, _riya(db)).get("festival")
 @pytest.fixture(autouse=True)

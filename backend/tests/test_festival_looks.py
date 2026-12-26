@@ -39,8 +39,8 @@ def _seen(*ids):
         for i in ids: db.merge(M.KV(ns=SEEN, key=f"festival:{i}", value={"by": "a", "at": 1, "ok": True, "note": "", **_look(F.row(F.pack(db), i))}))
         db.commit()
 
-def _state(st, email="riya@vibeloop.app"):
-    with SessionLocal() as db: u = db.scalar(select(M.User).where(M.User.email == email)); u.state = st; db.commit(); return u.id
+def _state(st, uid="usr_riya"):      # by its id: two of the seeded accounts have one e-mail (usr_riya and usr_riya_chat), and either may come first
+    with SessionLocal() as db: u = db.get(M.User, uid); u.state = st; db.commit(); return u.id
 
 
 def test_the_catalogue_is_whole():
@@ -158,10 +158,10 @@ def _at(monkeypatch, s): t = int(dt.datetime.fromisoformat(s + "+05:30").timesta
 
 def test_the_settings_change_at_midnight_in_india(client, riya, monkeypatch):
     _fixed(); _state("KL"); assert "festival" not in client.get("/app-config", headers=riya).json()      # OFF: nothing is there
-    with SessionLocal() as db: before = R.resolve(db, db.scalar(select(M.User).where(M.User.email == "riya@vibeloop.app")))["theme"]["hash"]
+    with SessionLocal() as db: before = R.resolve(db, db.get(M.User, "usr_riya"))["theme"]["hash"]
     _on(monkeypatch); _at(monkeypatch, "2027-08-14T23:59:00")
     with SessionLocal() as db:
-        u = db.scalar(select(M.User).where(M.User.email == "riya@vibeloop.app")); c = R.resolve(db, u); f = c["festival"]
+        u = db.get(M.User, "usr_riya"); c = R.resolve(db, u); f = c["festival"]
         assert c["theme"]["hash"] == before and f["now"] is None and f["next"]["id"] == "independence-day" and f["next"]["startAt"] == F.ms(D(2027, 8, 15)) and "own" not in f["next"]      # its Malayalam words wait for somebody who speaks it
         t = _at(monkeypatch, "2027-08-15T00:00:00"); f = R.resolve(db, u)["festival"]; assert f["now"]["id"] == "independence-day" and f["now"]["startAt"] == t and f["now"]["endAt"] == t + F.DAY and f["next"] is None
         _at(monkeypatch, "2027-08-16T00:00:01"); assert R.resolve(db, u)["festival"] == {"now": None, "next": None}
@@ -218,7 +218,7 @@ def test_two_people_check_a_moving_day(client, riya, admin, monkeypatch):
     with SessionLocal() as db:
         one = db.scalar(select(M.User).where(M.User.role == "owner")); was = {}
         for n, role in ((one.id, "super_admin"),): u = db.get(M.User, n); was[n] = u.role; u.role = role
-        r = db.scalar(select(M.User).where(M.User.email == "riya@vibeloop.app")); was[r.id] = r.role; r.role = "super_admin"; db.commit(); a, b = one.handle, r.handle
+        r = db.get(M.User, "usr_riya"); was[r.id] = r.role; r.role = "super_admin"; db.commit(); a, b = one.handle, r.handle
     from app import perms; monkeypatch.setattr(perms, "granular_on", lambda *_a, **_k: True)
     try:
         day = {"id": "pongal", "date": "2027-01-15", "source": "DoPT list"}; x = post(admin, rows=[day]).json(); assert x["dates"] == [] and x["half"][0]["by"] == a and next(q for q in x["ask"] if q["id"] == "pongal" and not q["states"] and q["date"] == "2027-01-15")["half"] == a
@@ -250,7 +250,7 @@ def test_the_person_page_and_the_older_lists(client, riya, admin, monkeypatch):
     use = next(x for x in client.get("/admin/festivals", headers=admin).json()["items"] if x["id"] == "pongal")["use"]; assert use == {"hidden": 1, "card": 1, "sticker": 1}
 
 def test_days_staff_typed_before_still_count(client, riya, admin, monkeypatch):
-    _state("TN"); _on(monkeypatch); _at(monkeypatch, "2027-01-15T09:00:00"); now = lambda: F.current(db, db.scalar(select(M.User).where(M.User.email == "riya@vibeloop.app")))
+    _state("TN"); _on(monkeypatch); _at(monkeypatch, "2027-01-15T09:00:00"); now = lambda: F.current(db, db.get(M.User, "usr_riya"))
     assert client.put("/admin/season", headers=admin, json={"festival_dates": {"TN": {"Pongal": "2027-01-15"}}}).status_code == 200
     with SessionLocal() as db: assert now() is None and F.pack(db)["half"][0]["id"] == "pongal"      # typed there, but by no name: it waits for a check here
     client.post("/admin/festivals/dates", headers=admin, json={"rows": [{"id": "pongal", "date": "2027-01-15", "states": ["TN"], "source": "The state's list"}]})
