@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const app = readFileSync('src/App.tsx', 'utf8');
-const perm = app.slice(app.indexOf('const PAGE_PERM'), app.indexOf('type MyPerms'));
+const at = app.indexOf('const PAGE_PERM'), perm = app.slice(at, app.indexOf('\n};', at) + 1);
 const fn = (n: string) => { const i = app.indexOf(`function ${n}(`); return app.slice(i, app.indexOf('\n}', i)); };
 
 test('the menu asks for the permission the server asks for', () => {
