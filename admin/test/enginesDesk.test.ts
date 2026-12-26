@@ -6,7 +6,7 @@ import { ENGINES, KEYS, asText, engineLog, finds, fromText, lineFor, ownerOnly, 
 const of = (k: string) => ENGINES.find(e => e.k === k)!;
 test('the 36 engines and the live photos are there once, and the server knows each switch and value', () => {
   assert.equal(ENGINES.filter(e => e.group !== 'Live photos').length, 36); assert.equal(new Set(KEYS).size, KEYS.length); assert.ok(KEYS.includes('rackFocus') && KEYS.includes('signGlass')); const py = readFileSync(new URL('../../backend/app/social_engines.py', import.meta.url), 'utf8');
-  const live = readFileSync(new URL('../../backend/app/engines27.py', import.meta.url), 'utf8'); for (const e of ENGINES.filter(x => x.group === 'Live photos')) { assert.ok(live.includes(`("${e.k}", "`), e.k); for (const s of e.own) assert.ok(live.includes(`("${e.k}", "${s}"`), s); }
+  const live = ['engines27.py', ...['craft', 'crowd', 'fest', 'road', 'shop'].map(n => `live27/${n}.py`)].map(n => readFileSync(new URL(`../../backend/app/${n}`, import.meta.url), 'utf8')).join('');      // each part of the live photos has its own file for (const e of ENGINES.filter(x => x.group === 'Live photos')) { assert.ok(live.includes(`("${e.k}", "`), e.k); for (const s of e.own) assert.ok(live.includes(`("${e.k}", "${s}"`), s); }
   for (const e of ENGINES.filter(x => x.group !== 'Live photos')) { assert.ok(py.includes(`"${e.k}", "${e.group}"`), e.k); for (const s of e.own) assert.ok(py.includes(`("${e.k}", "${s}"`), s); }
 });
 test('who can use it: four choices, and what was limited by hand is never called everyone', () => {
