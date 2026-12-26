@@ -35,7 +35,7 @@ export function AdLeadForm({ form, sponsor, shown, onClose }: { form: AdForm; sp
   return <View style={{ marginTop: 14 }}>
     {form.fields.map(k => <Field key={k} label={label[k]} value={v[k] ?? ''} maxLength={120} editable={!busy} onChangeText={x => setV(s => ({ ...s, [k]: x }))}
       keyboardType={k === 'phone' ? 'phone-pad' : k === 'email' ? 'email-address' : 'default'} autoCapitalize={k === 'email' ? 'none' : 'words'} />)}
-    {form.toList ? <Text style={[T.small, { color: C.ink, marginBottom: 10 }]}>{$t("app.components.AdLeadForm.to_list", "This business also copies your details to its customer list at another company. They stay there after they are deleted here.")}</Text> : null}
+    {form.toList ? <Text style={[T.small, { color: C.ink, marginBottom: 10 }]}>{$t('app.components.AdLeadForm.to_list', 'This business also copies your details to its customer list at another company. They stay there after they are deleted here.')}</Text> : null}
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       <View style={{ flex: 1 }}><Text style={T.small}>{agree}</Text><Text style={[T.small, { fontWeight: '700', color: C.ink }]} numberOfLines={2}>{sponsor}</Text></View>
       <Toggle value={ok} onChange={setOk} label={agree} />
