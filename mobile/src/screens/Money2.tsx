@@ -1,3 +1,5 @@
+import { cards, longsOf, type Long } from '../lib/planLengths';
+import { LongPick } from '../components/PlanLong';
 import { AlsoHere } from '../components/AlsoHere';
 import { MoneyTop, PrintBand, StateRing, useMoneyTop } from '../components/MoneyTop';
 import { stateOf } from '../lib/moneyRing';
@@ -46,7 +48,7 @@ import { PlanBuy } from '../components/PlanBuy';
 export const useMoney = (flag: string | undefined, kind: PayKind | null) => useConfig(s => s.cfg.features.money === true && (!flag || s.cfg.features[flag] === true) && (kind === null || payShown(s.cfg, kind)));
 type Price = { amount: number; currency: string; display: string };
 type Product = { id: string; creatorId: string; title: string; desc: string; price: Price; mediaUrl?: string | null; locked?: boolean; owned?: boolean; kind: string; stock?: number | null; active: boolean };
-type Plan = { module?: string; trialDays?: number; id: string; name: string; perks: string[]; period: string; price: Price };
+type Plan = { of?: string; perMonth?: string; less?: number; module?: string; trialDays?: number; id: string; name: string; perks: string[]; period: string; price: Price };
 
 function Off({ what }: { what: string }) {   // R114 remark: the money switch's note
   return <Screen><Header title={what} /><Card style={{ alignItems: 'center', gap: 8, paddingVertical: vsp(30) }}><Icon name="lock" size={40} color={C.inkSoft} /><Text style={T.h3}>{$t("app.screens.Money2.not_switched_on", "Not switched on")}</Text><Text style={[T.small, { textAlign: 'center' }]}>{$t("app.screens.Money2.vibeloop_hasn_t_enabled", "LoopVib hasn't enabled")} {what} {$t("app.screens.Money2.in_your_region_yet", "in your region yet.")}</Text><Remark feature="money" /></Card></Screen>;
@@ -200,6 +202,7 @@ export function BackstagePass({ navigation, route }: any) {
   const forBiz = route?.params?.type === 'business';
   const on = useMoney('subscriptions', 'subscription'); const tr = useT(); const [plans, setPlans] = useState<Plan[]>([]); const [loading, setLoading] = useState(true); const [me, setMe] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
   const apps = appsOf(plans); const [app, setApp] = useState<App | null>(null); const pick = apps.length > 1 ? (app && apps.includes(app) ? app : apps.includes('both') ? 'both' : apps[0]) : null; const shown = pick ? plans.filter(p => appOf(p) === pick) : plans;
+  const longs = longsOf(shown), [long, setLong] = useState<Long>('month'), now: Long | null = longs.length ? (longs.includes(long) ? long : longs[0]) : null;      // planLengths (OFF): one card a plan, in the length chosen above
   const names: Record<App, string> = { glow: $t('app.screens.Money2.app_glow', 'Glow'), hush: $t('app.screens.Money2.app_hush', 'Hush'), both: $t('app.screens.Money2.app_both', 'Glow and Hush') };
   const load = () => {
     if (!online()) { setErr('Sign in to see Backstage Pass plans.'); setLoading(false); return; }
@@ -219,11 +222,13 @@ export function BackstagePass({ navigation, route }: any) {
       {loading && !plans.length ? <ListLoading style={{ marginVertical: 24 }} /> : null}
       <PlayPlans kind="plan" changed={load} />
       {pick ? <View accessibilityRole="tablist" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>{apps.map(a => <Chip key={a} label={names[a]} active={a === pick} onPress={() => setApp(a)} />)}</View> : null}
-      {shown.map(p => (
-        <Mo key={p.id} motionKey="glow.r72_brand_drops_promotions_pass_ticket_tear" trigger={!!me?.subscription}><LinearGradient colors={(loop ? ['#0A0F1E', '#0A0F1E'] : PRISM) as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.plan}>
+      {now ? <LongPick longs={longs} value={now} onChange={setLong} /> : null}
+      {cards(shown, now).map(p => (
+        <Mo key={p.of ?? p.id} motionKey="glow.r72_brand_drops_promotions_pass_ticket_tear" trigger={!!me?.subscription}><LinearGradient colors={(loop ? ['#0A0F1E', '#0A0F1E'] : PRISM) as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.plan}>
           <PrintBand who={p.name} />
           <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(22) }}>{p.name}</Text>
           <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(32), marginTop: 4 }}>{p.price.display}<Text style={{ fontSize: vfs(14) }}> {every(p.period)}</Text></Text>
+          {p.perMonth && p.period !== 'month' ? <Text style={{ color: 'rgba(255,255,255,.9)', fontSize: vfs(14) }}>{$t('app.screens.Money2.comes_to', '{a} for each month').replace('{a}', p.perMonth)}{p.less ? `, ${$t('app.screens.Money2.less', '{n}% less than by the month').replace('{n}', String(p.less))}` : ''}</Text> : null}
           {(p.price as any).gstIncluded > 0 ? <Text style={{ color: 'rgba(255,255,255,.9)', fontSize: vfs(13) }}>{$t('app.screens.Money2.gst_inside', 'GST inside this price:')} ₹{((p.price as any).gstIncluded / 100).toFixed(2)} ({(p.price as any).gstPercent}%)</Text> : null}
           {p.perks.map(x => <Text key={x} style={{ color: 'rgba(255,255,255,.9)', fontWeight: '700', marginTop: 4 }}>• {x}</Text>)}
           <PlanHas p={p as any} />
@@ -334,7 +339,7 @@ function Eligibility() {
 }
 
 /** Skyline ON: the label in sentence case; OFF = as it was. */
-function PayLabel() {
+export function PayLabel() {
   const sky = useSkyline('glow');
   return <Text style={T.tiny}>{sky ? $t("app.screens.Money2.pay_securely_sky", "Pay securely") : $t("app.screens.Money2.pay_securely", "PAY SECURELY")}</Text>;
 }

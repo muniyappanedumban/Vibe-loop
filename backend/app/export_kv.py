@@ -42,6 +42,7 @@ GIVEN = {
     "triptix": (["{u}"], some("tickets", "people")),      # My tickets: their tickets, stays, refunds and travellers
     "col_order": (["{u}"], some("ids")),      # UX lane 1: the order they put their collections in
     "handyme": (["{u}"], some("off", "fav", "ok", "num", "quiet")),      # Handy answers: what they hid, their favourites, what their friends may see, their own numbers, the kinds of notices without a sound
+    "plangive": (["=from", "=to"], some("at", "until")),      # a plan they offered to somebody, or were offered
     "billauto": (["{u}"], some("off")),      # Transactions: they turned off the bills in Hush
     "family": (["{u}", "{u}:*", "*:{u}"], some("state", "rel", "share", "at")),      # my family: the yes between two people, and what I share
     "ownbills": (["{u}"], some("office", "shared")),      # My bills: which ones the office pays, and which are on a Tab in a chat

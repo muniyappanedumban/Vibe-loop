@@ -71,7 +71,7 @@ def company(db: Session, now: int | None = None, by: str = "scheduler") -> dict:
                 if ans["state"] == "down": n["noAnswer"] += 1
                 elif x := _payment(v, ans): issues.append(x)
         except Exception: log.exception("compare %s failed", i); db.rollback(); n["noAnswer"] += 1
-    db.rollback(); issues += late(db); run = R.ReconRun(by=by, kind="company", summary={**n, "days": DAYS, "issues": len(issues), "errors": sum(x["severity"] == "error" for x in issues)}, issues=issues[:2000]); db.add(run); db.commit()
+    db.rollback(); issues += [*late(db), *no_file(db, now)]; run = R.ReconRun(by=by, kind="company", summary={**n, "days": DAYS, "issues": len(issues), "errors": sum(x["severity"] == "error" for x in issues)}, issues=issues[:2000]); db.add(run); db.commit()
     return {"id": run.id, "summary": run.summary, "issues": len(issues)}
 
 def late(db: Session, most: int = 200) -> list[dict]:
@@ -88,6 +88,16 @@ def late(db: Session, most: int = 200) -> list[dict]:
         if left <= 0 or len(out) >= most: break
         out.append(_issue("settlement_late", "warn", o.id, f"{o.provider} should have paid this out by {due.isoformat()}, by our reckoning")); left -= o.amount
     return out
+
+def no_file(db: Session, now: int) -> list[dict]:
+    """One line while money moved at the bank by our books on a whole day that no bank file covers yet. The file is one a day, so a day is late once the next one is over too."""
+    from zoneinfo import ZoneInfo
+    from .journal import JournalEntry as E, JournalLine as L
+    zone = ZoneInfo("Asia/Kolkata"); day = lambda ms: dt.datetime.fromtimestamp(ms / 1000, zone).date()      # noqa: E731
+    till = max((str((x or {}).get("to") or "") for x in db.scalars(select(R.ReconRun.summary).where(R.ReconRun.kind == "bank").order_by(R.ReconRun.at.desc()).limit(200))), default="")
+    end = int(dt.datetime.combine(day(now) - dt.timedelta(days=1), dt.time(), zone).timestamp() * 1000); a = int(dt.datetime.combine(dt.date.fromisoformat(till) + dt.timedelta(days=1), dt.time(), zone).timestamp() * 1000) if till else 0
+    first = db.scalar(select(func.min(E.at)).join(L, L.entry_id == E.id).where(L.account == "bank", E.test_mode.is_(False), E.at >= a, E.at < end)) if a < end else None
+    return [_issue("bank_no_file", "warn", None, f"Money moved at the bank since {day(first).isoformat()} by our books, and no bank file covers it yet. Load the bank's file in Compare with the bank", ref="bankfile")] if first else []
 
 def daily(db: Session) -> dict | None:
     """From the money clock (routes_recon.recon_loop: one process leads it). Once a day, or within ten minutes after staff asked. Only while the switch is on."""

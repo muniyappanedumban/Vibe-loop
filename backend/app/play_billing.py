@@ -439,7 +439,7 @@ def _all_items(db: Session) -> list[dict]:
     from .rji_plans import plans as rji
     out = [{"item": f"plan:{p.id}", "name": p.name, "period": p.period, "amount": (p.prices or {}).get("IN"), "on": p.active}
            for p in db.scalars(select(M.Plan).order_by(M.Plan.id)) if p.period != "once"]
-    return out + [{"item": f"rji:{t}:{per}", "name": f"{p['name']}", "period": per, "amount": p[per], "on": p["on"]} for t, p in rji(db).items() if t in ("plus", "pro", "business") for per in ("month", "year")]
+    return out + [{"item": f"rji:{t}:{per}", "name": f"{p['name']}", "period": per, "amount": p[per], "on": p["on"]} for t, p in rji(db).items() if t in ("plus", "pro", "business") for per in ("month", "quarter", "year") if per != "quarter" or p[per]]
 
 def admin_json(db: Session) -> dict:
     k = key(db); c = conf(db); rows = db.scalars(select(M.KV).where(M.KV.ns == NS)).all(); count: dict = {}

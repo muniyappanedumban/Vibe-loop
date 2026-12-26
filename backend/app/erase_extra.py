@@ -314,6 +314,7 @@ def run(db: Session, uid: str) -> list[str]:
     steps.append(("hood events", lambda: __import__("app.hood_plus", fromlist=["erase"]).erase(db, uid)))
     steps.append(("hood polls", lambda: __import__("app.town_polls", fromlist=["erase"]).erase(db, uid)))   # L1330: their polls go; their votes leave others' polls   # events they made go with EVERYONE's answers to them
     steps.append(("call summaries", lambda: __import__("app.call_summary", fromlist=["erase"]).erase(db, uid)))      # the others who said yes keep theirs, without this person's name
+    steps.append(("plan offers", lambda: __import__("app.plan_give", fromlist=["erase"]).erase(db, uid)))
     steps.append(("message plans", lambda: __import__("app.biz_plan", fromlist=["erase"]).erase(db, uid)))      # their plans, and their id in other businesses' plans
     steps.append(("3D stories", lambda: __import__("app.story3d", fromlist=["erase"]).erase(db, uid)))      # with their invitations and every answer to them
     steps.append(("user themes", lambda: __import__("app.user_themes", fromlist=["erase"]).erase(db, uid)))      # APPEAR-3: personal colours + published themes

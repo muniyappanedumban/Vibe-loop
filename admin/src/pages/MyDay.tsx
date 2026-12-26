@@ -53,7 +53,7 @@ function Parts({ d, reload, say }: { d: MyDayCfg; reload: () => void; say: (m: s
 
 function Prices({ d, reload, say }: { d: MyDayCfg; reload: () => void; say: (m: string) => void }) {
   const { Card, Pill, Toggle } = KIT; const pl = d.plan;
-  const [month, setMonth] = useState(pl.month ? String(pl.month / 100) : ''); const [year, setYear] = useState(pl.year ? String(pl.year / 100) : '');
+  const [month, setMonth] = useState(pl.month ? String(pl.month / 100) : ''); const [quarter, setQuarter] = useState(pl.quarter ? String(pl.quarter / 100) : ''); const [year, setYear] = useState(pl.year ? String(pl.year / 100) : '');
   const [trial, setTrial] = useState(String(pl.trialDays)); const [disc, setDisc] = useState(String(pl.discountPct)); const [busy, setBusy] = useState(false);
   const [price, setPrice] = useState<Record<string, string>>({});
   const send = async (body: object, words: string) => {
@@ -63,10 +63,10 @@ function Prices({ d, reload, say }: { d: MyDayCfg; reload: () => void; say: (m: 
     catch (e) { say(`Not saved: ${(e as Error).message}`); } finally { setBusy(false); }
   };
   const savePlan = () => {
-    const m = month.trim() ? paiseOf(month) : 0; const y = year.trim() ? paiseOf(year) : 0; const t = +trial; const dp = +disc;
-    if (m === null || y === null) { say('Write the price in rupees, like 99 or 99.50.'); return; }
+    const m = month.trim() ? paiseOf(month) : 0; const q = quarter.trim() ? paiseOf(quarter) : 0; const y = year.trim() ? paiseOf(year) : 0; const t = +trial; const dp = +disc;
+    if (m === null || q === null || y === null) { say('Write the price in rupees, like 99 or 99.50.'); return; }
     if (!Number.isInteger(t) || t < 0 || t > 90 || !Number.isInteger(dp) || dp < 0 || dp > 90) { say('Trial days and discount are whole numbers from 0 to 90.'); return; }
-    void send({ plan: { month: m, year: y, trialDays: t, discountPct: dp } }, `My Day plan: ${m ? rupeesOf(m) : 'no price'} a month, ${y ? rupeesOf(y) : 'no price'} a year, ${dp}% off the year, ${t} trial days?`);
+    void send({ plan: { month: m, quarter: q, year: y, trialDays: t, discountPct: dp } }, `My Day plan: ${m ? rupeesOf(m) : 'no price'} a month, ${q ? rupeesOf(q) : 'no price'} for 3 months, ${y ? rupeesOf(y) : 'no price'} a year, ${dp}% off the year, ${t} trial days?`);
   };
   const paid = Object.keys(d.parts).filter(id => d.parts[id].access === 'paid');
   return <Card title="Prices and the plan" extra={<Pill tone={d.paymentsOpen ? "amber" : "gray"}>{d.paymentsOpen ? 'Payments are open' : 'Payments are closed: nobody can be charged'}</Pill>}>
@@ -74,6 +74,7 @@ function Prices({ d, reload, say }: { d: MyDayCfg; reload: () => void; say: (m: 
       <Toggle on={pl.on} disabled={busy} label="Offer the My Day plan" onClick={() => void send({ plan: { on: !pl.on } }, pl.on ? 'Stop offering the My Day plan? People who paid keep it until their end date.' : 'Offer the My Day plan to people?')} /></div>
     <form className="row" style={{ gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }} onSubmit={e => { e.preventDefault(); savePlan(); }}>
       <label>Rupees a month<input inputMode="decimal" maxLength={10} value={month} onChange={e => setMonth(e.target.value)} placeholder="Not set" /></label>
+      <label>Rupees for 3 months<input inputMode="decimal" maxLength={10} value={quarter} onChange={e => setQuarter(e.target.value)} placeholder="Not set" /></label>
       <label>Rupees a year<input inputMode="decimal" maxLength={10} value={year} onChange={e => setYear(e.target.value)} placeholder="Not set" /></label>
       <label>Off the year, %<input inputMode="numeric" maxLength={2} value={disc} onChange={e => setDisc(e.target.value)} /></label>
       <label>Trial days<input inputMode="numeric" maxLength={2} value={trial} onChange={e => setTrial(e.target.value)} /></label>

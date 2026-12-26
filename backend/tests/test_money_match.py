@@ -65,3 +65,14 @@ def test_money_out_is_compared_and_what_nobody_explains_stays(client, admin, plu
 
 def test_only_numbers_of_a_transfer_are_kept():
     assert MM.refs("NEFT CR-HDFC0001234-RAMESH KUMAR-UTR998877") and "RAMESH" not in MM.refs("NEFT CR HDFC0001234 RAMESH KUMAR UTR998877") and MM.refs("RAMESH KUMAR") == ""
+
+
+def test_a_day_without_a_bank_file_is_said(client, admin, plus):
+    """Money moved and no file came: one line, once the next day is over too; a file that covers the days ends it."""
+    day = lambda n: (dt.datetime.now(MS.IST) + dt.timedelta(days=n)).date().isoformat()      # noqa: E731
+    with SessionLocal() as db:
+        J.post(db, "payout", [("creator_payable", "usr_riya", 1_001), ("bank", None, -1_001)], idem=M.nid("nf"), ref="po9", memo="UTR100100"); db.commit(); now = M.now_ms(); D = 86_400_000
+        said = MM.no_file(db, now + 2 * D); assert [x["kind"] for x in said] == ["bank_no_file"] and "Load the bank's file" in said[0]["detail"]
+        db.add(R.ReconRun(by="t", kind="bank", summary={"from": day(-400), "to": day(-1)}, issues=[])); db.commit()
+        assert MM.no_file(db, now) == [] and len(MM.no_file(db, now + 2 * D)) == 1      # today isn't over: not yet late
+        db.add(R.ReconRun(by="t", kind="bank", summary={"from": day(0), "to": day(1)}, issues=[])); db.commit(); assert MM.no_file(db, now + 2 * D) == []
