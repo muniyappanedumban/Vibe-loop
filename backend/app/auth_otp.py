@@ -482,7 +482,8 @@ def phone_first_start(b: PhoneFirstIn, req: Request, db: Session = Depends(get_d
     code = f"{secrets.randbelow(10**6):06d}"
     r = M.OtpRequest(user_id=None, identifier=phone, ip=ip, expires_at=M.now_ms() + OTP_TTL_MS, channel="sms", purpose=PRE, target=phone)
     db.add(r); db.flush(); r.code_hash = otp_hash(r.id, code); db.commit()
-    deliver(db, "sms", phone, "", code)
+    sent = deliver(db, "sms", phone, "", code)
+    if sent is False and not DEMO_OTP: raise HTTPException(503, SMS_FAIL, headers={"Retry-After": "60"})      # 26 Dec: said here too, as in issue(); it was "sent" even when the SMS was refused
     out = {"sent": True, "channel": "sms", "to": mask_phone(phone), "expiresIn": OTP_TTL_MS // 1000, "resendIn": resend_sec(db)}
     if DEMO_OTP:
         from .demo_codes import number_shown; out["demoCode"] = number_shown(db, acct, code)      # the real code only where there is no account to protect
