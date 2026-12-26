@@ -47,4 +47,4 @@ test('a recording does not stay on the phone, and a given voice can always be ta
   const m = src('src/components/MyVoices.tsx'); assert.doesNotMatch(m, /useSwitch|useFeature/); assert.match(m, /'DELETE', `\/conv\/\$\{encodeURIComponent\(m\.convId\)\}\/choir\/me`/); assert.match(src('src/screens/Consents.tsx'), /<MyVoices \/>/); assert.equal(s.split('<MyVoices />').length, 3);      // in the list of chats and beside every refusal
   assert.match(s, /<ReportFlag type="choir" id=\{v\.clip\} mine=\{v\.mine\}>/); assert.match(s, /hide\(v\.id, true\)/);
 });
-test('new facts for the picture do not end a saving that is under way', () => { assert.match(src('src/components/engines/LivePhoto.tsx'), /if \(m\.cut\) \{ setPhoto\(true\); if \(doing\.current === 'photo'\) free\(\); return; \}/); });
+test('new facts for the picture do not end a saving that is under way', () => { assert.match(src('src/components/engines/LivePhoto.tsx'), /if \(m\.cut\) \{ before\.current = null; setPhoto\(true\); if \(doing\.current === 'photo'\) free\(\); return; \}/); });
