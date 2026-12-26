@@ -34,7 +34,7 @@ function Spotlight({ f, tint, eyebrow, title, lead, points, cta }: { f: Feature;
 }
 
 /** Every part by what it is for, small enough to see them all. A part that isn't open to everyone yet carries a mark, explained once below. */
-function PartPanels({ look }: { look: ReturnType<typeof useSiteLook> }) {
+export function PartPanels({ look }: { look: ReturnType<typeof useSiteLook> }) {
   const groups = FEATURE_GROUPS.map(g => ({ title: g.title, parts: g.slugs.filter(s => !look?.hideFeatures?.includes(s)).map(s => withText(look, featureBySlug(s)!)) })).filter(g => g.parts.length);
   return <>
     <div className="parts">{groups.map(g => <section key={g.title} className="parts__panel" aria-label={g.title}><h3>{g.title}</h3><ul>{g.parts.map(f => <li key={f.slug}>

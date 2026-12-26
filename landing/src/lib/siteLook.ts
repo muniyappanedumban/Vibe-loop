@@ -29,6 +29,7 @@ export const PRODUCTS: Record<string, string[]> = {
   accessibility: ['/accessibility'],
   stories: ['/stories'],
   partners: ['/partners'],
+  search: ['/find'],
   enterprise: ['/enterprise'],
 };
 const under = (path: string, page: string) => path === page || path.startsWith(page + '/');

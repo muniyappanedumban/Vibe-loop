@@ -77,6 +77,7 @@ NOBODY = {"affiliatePayout", "reportFiles", "refundSend", "payoutTax", "taxHande
           "landingA11y",      # asked with no person (public website / landing)
           "landingStatus",      # asked with no person (public website / landing)
           "landingPress",      # asked with no person (public website / landing)
+          "landingSearch",      # asked with no person (public website / landing)
           "landingCompare",      # asked with no person (public website / landing)
           "sitesForms",      # asked with no person (public website / landing)
           "sitesAnalytics",      # asked with no person (public website / landing)

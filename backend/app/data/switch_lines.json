@@ -6142,5 +6142,9 @@
   "playBilling": {"name": "Google Play payment", "line": "People who have the app from the Play Store can pay for a plan with Google Play. Your own UPI stays first everywhere else."},
   "payoutTax": {"name": "Tax held back on creators' payouts (TDS)", "line": "Holds back income tax from creators' payouts by the rule finance sets under Tax rules, with the CA's reference. No rule: nothing is held back."},
   "taxHanded": {"name": "Tax paid to the government", "line": "Finance writes down GST and TDS it has paid, with the challan number, so what is owed goes down in the books. It moves no money."},
-  "myServiceCredits": {"name": "My service credits in the app", "line": "A part in My money tools: how many service credits the person has, what is held, and the last ten changes. Off: the credits still work, the person just does not see the list."}
+  "myServiceCredits": {"name": "My service credits in the app", "line": "A part in My money tools: how many service credits the person has, what is held, and the last ten changes. Off: the credits still work, the person just does not see the list."},
+  "landingSearch": {
+    "name": "Website: search",
+    "line": "A search on the website that finds its pages and answers; what people type stays in their browser"
+  }
 }

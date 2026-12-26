@@ -274,6 +274,7 @@ META["landingPartners"] = ("website", "vibeloop9", "normal", [])      # vl9 21 D
 META["landingA11y"] = ("website", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
 META["landingStatus"] = ("website", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
 META["landingPress"] = ("website", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["landingSearch"] = ("website", "vibeloop3", "normal", [])      # vl3 26 Dec, OFF
 META["landingCompare"] = ("website", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
 META["sitesForms"] = ("sites", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
 META["sitesAnalytics"] = ("sites", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF

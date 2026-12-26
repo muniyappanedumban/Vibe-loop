@@ -1,3 +1,4 @@
+import { useSiteLook } from '../lib/siteLook';
 import { SupportMail } from '../components/SupportMail';
 import { useBusinessName, useCompany } from '../lib/businessName';
 import { usePublishedPolicy } from '../lib/legalPolicy';
@@ -351,12 +352,13 @@ export function Delivery() {
 }
 
 export function NotFound() {
+  const look = useSiteLook();
   return (
     <section className="container page-hero" style={{ paddingBlock: 'var(--section-y)' }}>
       <span className="eyebrow">404</span>
       <h1>We couldn't find that page.</h1>
       <p className="lead">It may have moved, or the link may be wrong.</p>
-      <div className="btn-row"><Link to="/" className="btn btn--primary">Go to the home page</Link><Link to="/help" className="btn">Get help</Link></div>
+      <div className="btn-row"><Link to="/" className="btn btn--primary">Go to the home page</Link><Link to="/help" className="btn">Get help</Link>{look?.live?.landingSearch === true ? <Link to="/find" className="btn">Search</Link> : null}</div>
     </section>
   );
 }

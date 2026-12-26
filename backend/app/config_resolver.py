@@ -357,6 +357,7 @@ BASE["features"].setdefault("landingPartners", False)  # vl9 21 Dec idea: Websit
 BASE["features"].setdefault("landingA11y", False)  # vl9 21 Dec idea: Website: accessibility page, OFF
 BASE["features"].setdefault("landingStatus", False)  # vl9 21 Dec idea: Website: status page, OFF
 BASE["features"].setdefault("landingPress", False)  # vl9 21 Dec idea: Website: press kit, OFF
+BASE["features"].setdefault("landingSearch", False)  # vl3 26 Dec, S10.4: a search on the website over its own pages and questions, OFF
 BASE["features"].setdefault("landingCompare", False)  # vl9 21 Dec idea: Website: what makes LoopVib different, OFF
 BASE["features"].setdefault("sitesForms", False)  # vl9 21 Dec idea: Sites: contact form, OFF
 BASE["features"].setdefault("sitesAnalytics", False)  # vl9 21 Dec idea: Sites: page opens, OFF

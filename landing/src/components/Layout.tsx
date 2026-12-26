@@ -106,7 +106,7 @@ function MobileMenu({ look, onClose, returnFocusTo }: { look: SiteLook | null; o
         </div>
         <nav aria-label="Mobile">
           <ul>{NAV.filter(n => shows(look)(n.to)).map(n => <li key={n.to}><NavLink to={n.to} onClick={onClose}>{n.label}<Icon name="arrow" size={20} /></NavLink></li>)}</ul>
-          <ul className="mobile-menu__sub">{MENU_EXTRA.filter(n => shows(look)(n.to)).map(n => <li key={n.to}><NavLink to={n.to} onClick={onClose}>{n.label}</NavLink></li>)}{look?.header.map(l => <li key={l.link + l.text}><a href={l.link}>{l.text}</a></li>)}</ul>
+          <ul className="mobile-menu__sub">{look?.live?.landingSearch === true ? <li><NavLink to="/find" onClick={onClose}>Search</NavLink></li> : null}{MENU_EXTRA.filter(n => shows(look)(n.to)).map(n => <li key={n.to}><NavLink to={n.to} onClick={onClose}>{n.label}</NavLink></li>)}{look?.header.map(l => <li key={l.link + l.text}><a href={l.link}>{l.text}</a></li>)}</ul>
         </nav>
         <div className="mobile-menu__actions">
           {shows(look)('/signup') && <CtaLink to="/signup" id="menu_get_started" variant="prism" className="btn--block">Join the loop</CtaLink>}
@@ -142,6 +142,7 @@ function Header({ look }: { look: SiteLook | null }) {
           <ul>{NAV.filter(n => shows(look)(n.to)).map(n => <li key={n.to}><NavLink to={n.to}>{n.label}</NavLink></li>)}{look?.header.map(l => <li key={l.link + l.text}><a href={l.link}>{l.text}</a></li>)}</ul>
         </nav>
         <div className="header-actions">
+          {look?.live?.landingSearch === true ? <Link to="/find" className="icon-btn" aria-label="Search" title="Search"><Icon name="search" size={20} /></Link> : null}{/* landingSearch (OFF) */}
           <ThemeToggle />
           {shows(look)('/login') && <CtaLink to="/login" id="header_login" variant="secondary" size="sm">Log in</CtaLink>}
           {shows(look)('/signup') && <CtaLink to="/signup" id="header_get_started" variant="prism" size="sm">Join the loop</CtaLink>}
@@ -165,7 +166,7 @@ const FOOT = [
 
 /** Pages with a switch of their own (all OFF): in the footer only while the server says the switch is on, so a page that is on can be found. */
 const OWN_SWITCH: [string, string, string][] = [['/compare', 'Why LoopVib', 'landingCompare'], ['/stories', 'Creator stories', 'landingStories'], ['/partners', 'Partner with us', 'landingPartners'], ['/press', 'Press kit', 'landingPress'],
-  ['/accessibility', 'Accessibility', 'landingA11y'], ['/status', 'Is LoopVib working?', 'landingStatus']];
+  ['/accessibility', 'Accessibility', 'landingA11y'], ['/status', 'Is LoopVib working?', 'landingStatus'], ['/find', 'Search', 'landingSearch']];
 
 type Fam = { play: string; ios: string; apps: { name: string; url: string }[] };
 /** Owner 15 Dec: the store links and sister apps staff set in admin (App Family). Nothing from the server: the fixed list stays. */

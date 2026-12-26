@@ -254,6 +254,7 @@ export const PRODUCTS = {
   accessibility: ['/accessibility'],
   stories: ['/stories'],
   partners: ['/partners'],
+  search: ['/find'],
   enterprise: ['/enterprise'],
 };
 // Owner 19 Dec: "admin off, not shown; not shown by default". Until the API has answered once, every product behind a main switch is
