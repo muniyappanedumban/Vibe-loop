@@ -28986,5 +28986,11 @@
   "app.shop.store.book_n": "{n} bookings today",
   "app.shop.store.book_next": "Next: {t}",
   "app.shop.store.book_free": "Next free time: {t}",
-  "app.shop.store.book_ask": "Bookings that wait for your yes: {n}"
+  "app.shop.store.book_ask": "Bookings that wait for your yes: {n}",
+  "app.lift.back_part": "{a} of your {b} fee comes back.",
+  "app.cancel.title": "If you cancel",
+  "app.cancel.now": "{a} goes back to you. {b} is kept.",
+  "app.cancel.now_all": "All {a} goes back to you.",
+  "app.cancel.told": "The shop is told at once.",
+  "app.shop.fee_stays": "It doesn’t come back if you cancel."
 }
