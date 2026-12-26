@@ -74,7 +74,7 @@ import { remember, remembered } from './statusModel';
 const NAV = [['/', 'Overview'], ['/campaigns', 'Campaigns'], ['/create', 'Create'], ['/library', 'Creatives'], ['/audiences', 'Audiences'], ['/leads', 'Leads'], ['/analytics', 'Reports'], ['/billing', 'Billing'], ['/team', 'Team'], ['/settings', 'Settings'], ['/support', 'Helpdesk']] as const;
 const MORE = [['/forms', 'Lead forms'], ['/installs', 'App installs'], ['/compose', 'Post to Glow'], ['/invoices', 'Invoices'], ['/profile', 'Business profile']] as const;
 
-const KNOWN_OFF = ['policy', 'ad-library', 'learn', 'planner', 'ab-tests', 'measure', 'ai', 'trustcheck', 'team', 'leads', 'library', 'create', 'company', 'enterprise', 'developers', 'website-check', 'raji', 'notifications', 'week'];
+const KNOWN_OFF = ['ad-pictures', 'forms', 'plan', 'status', 'policy', 'ad-library', 'learn', 'planner', 'ab-tests', 'measure', 'ai', 'trustcheck', 'team', 'leads', 'library', 'create', 'company', 'enterprise', 'developers', 'website-check', 'raji', 'notifications', 'week'];
 export default function App() {
   const [tok, setTok] = useState(getToken);
   useEffect(() => { const f = () => setTok(getToken()); addEventListener('vl-auth', f); return () => removeEventListener('vl-auth', f); }, []);
