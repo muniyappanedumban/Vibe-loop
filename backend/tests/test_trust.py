@@ -383,6 +383,6 @@ def test_staff_see_every_mark_and_its_state_in_one_list(client, admin, riya, sta
     got = lambda show: {x["type"]: x for x in client.get(f"/admin/trust/seals?show={show}", headers=staff).json()["items"] if x["userId"] == "usr_riya"}
     al = got("all")
     assert {t: al[t]["state"] for t in ("maker", "pro", "seva", "inner_circle")} == {"maker": "on", "pro": "soon", "seva": "ended", "inner_circle": "taken"}
-    assert al["seva"]["paid"] and not al["maker"]["paid"] and al["inner_circle"]["reason"] == "Wrong papers"
+    assert al["seva"]["paid"] and not al["maker"]["paid"] and al["inner_circle"]["reason"] == "Wrong papers" and al["maker"]["checkId"] is None      # the check it came from: staff can look at it again
     assert "pro" in got("soon") and "maker" not in got("soon") and "maker" in got("on") and "seva" in got("ended") and set(got("taken")) == {"inner_circle"}
     assert client.get("/admin/trust/seals", headers=riya).status_code in (401, 403)

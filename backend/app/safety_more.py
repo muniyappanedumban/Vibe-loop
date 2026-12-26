@@ -46,9 +46,16 @@ def add_proof(rid: str, b: ProofIn, db: Session = Depends(get_db), u=Depends(cur
     db.commit(); return {"media": media}
 
 
+ENDING = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}      # the four kinds of picture an upload can be
+
 @router.get("/admin/reports/{rid}/shots")
 def see_proof(rid: str, db: Session = Depends(get_db), a=Depends(MOD)):
-    row = db.get(M.KV, ("report_proof", rid)); return {"media": row.value.get("media", []) if row else []}
+    """files: what to open with GET /admin/case-files/report/{rid}/{file} (media_cases.py). Staff with zones see only the reports of their zones, as on the report itself."""
+    from .staff_security import report_in_zones, staff_zones
+    if (z := staff_zones(db, a)) and not db.scalar(select(M.Report.id).where(M.Report.id == rid, report_in_zones(z))): raise HTTPException(404, "Report not found")
+    row = db.get(M.KV, ("report_proof", rid)); ids = row.value.get("media", []) if row else []
+    kind = {f.id: f.mime for f in db.scalars(select(M.MediaFile).where(M.MediaFile.id.in_(ids or [""])))}
+    return {"media": ids, "files": [f"{i}.{ENDING.get(kind[i], 'jpg')}" for i in ids if i in kind]}
 
 
 class SosIn(BaseModel):

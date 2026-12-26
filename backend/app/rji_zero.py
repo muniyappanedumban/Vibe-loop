@@ -404,7 +404,8 @@ class CfgIn(BaseModel):
 @router.get("/admin/raji")
 def admin_get(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     cfg = config(db); return {**cfg, "label": _label(db, None), "shown": {"facts": {k: fact(cfg, k) for k in FACT_KEYS}, "cards": cards(cfg, links_down(db, cfg))}, "neverAnswer": list(REFUSE),
-            "links": dict(((db.get(M.KV, (NS, "rajiLinks")) or M.KV(value={})).value) or {})}
+            "links": dict(((db.get(M.KV, (NS, "rajiLinks")) or M.KV(value={})).value) or {}),
+            "all": [{**c, **{k: o[k] for k in ("name", "line", "play", "appStore") if o.get(k)}, "hidden": o.get("hidden") is True} for c in SEED["cards"] for o in [cfg["cards"].get(c["id"]) or {}]]}      # hidden ones too: staff can show them again
 
 @router.put("/admin/raji")
 def admin_put(b: CfgIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
