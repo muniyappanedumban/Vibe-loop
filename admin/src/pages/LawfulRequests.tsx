@@ -6,6 +6,7 @@ import { KIT } from '../App';
 import { SwitchHere } from '../TurnOn';
 import { api } from '../api';
 import { sure } from '../Ask';
+import { WorkLine, useUrgentFirst } from './WorkMeta';
 
 type Req = { id: string; at: number; byHandle: string; authority: string; reference: string; basis: string; uid: string; fields: string[]; reason: string;
   status: 'logged' | 'approved' | 'released' | 'refused' | 'withdrawn'; approvedByHandle?: string; approvedAt?: number; releasedAt?: number; releasedFields?: string[]; note?: string };
@@ -14,7 +15,7 @@ const when = (t?: number) => t ? new Date(t).toLocaleString('en-IN', { timeZone:
 const TONE: Record<Req['status'], 'amber' | 'mint' | 'violet' | 'grey'> = { logged: 'amber', approved: 'violet', released: 'mint', refused: 'grey', withdrawn: 'grey' };
 
 export function LawfulRequests() {
-  const { Card, Pill } = KIT;
+  const { Card, Pill } = KIT; const first = useUrgentFirst('lawful');
   const [meta, setMeta] = useState<Fields | null>(null); const [items, setItems] = useState<Req[] | null>(null); const [status, setStatus] = useState('');
   const [data, setData] = useState<{ id: string; data: Record<string, unknown> } | null>(null); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState({ authority: '', reference: '', basis: '', uid: '', reason: '', fields: [] as string[] });
@@ -44,8 +45,8 @@ export function LawfulRequests() {
     </Card>
     <Card title="Requests" extra={<select aria-label="status" value={status} onChange={e => setStatus(e.target.value)}><option value="">all</option>{Object.keys(TONE).map(s => <option key={s} value={s}>{s}</option>)}</select>}>
       <table className="tbl"><thead><tr><th>When</th><th>Authority</th><th>Account</th><th>Fields</th><th>Logged by</th><th>Approved by</th><th>Status</th><th></th></tr></thead><tbody>
-        {(items ?? []).map(r => <tr key={r.id}>
-          <td>{when(r.at)}</td><td>{r.authority}<div className="muted">{r.reference} · {r.basis}</div></td><td>{r.uid}</td><td>{r.fields.join(', ')}</td><td>{r.byHandle}</td>
+        {first(items ?? [], r => (r.status === 'logged' || r.status === 'approved') && r.id).map(r => <tr key={r.id}>
+          <td>{when(r.at)}</td><td>{r.authority}<div className="muted">{r.reference} · {r.basis}</div>{r.status === 'logged' || r.status === 'approved' ? <WorkLine q="lawful" id={r.id} at={r.at} label={`the request ${r.reference}`} /> : null}</td><td>{r.uid}</td><td>{r.fields.join(', ')}</td><td>{r.byHandle}</td>
           <td>{r.approvedByHandle ? <>{r.approvedByHandle}<div className="muted">{when(r.approvedAt)}</div></> : '—'}{r.releasedAt ? <div className="muted">released {when(r.releasedAt)}</div> : null}</td>
           <td><Pill tone={TONE[r.status]}>{r.status}</Pill></td>
           <td className="row" style={{ gap: 4 }}>

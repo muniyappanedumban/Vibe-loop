@@ -10,13 +10,14 @@ import { ask, sure } from '../Ask';
 import { Prices } from './EnterprisePrices';
 import { keptName, TYPES, LIMIT_NAMES, featureName, limitsPatch, reasonOk, rupees, stateActions, statusWords, type EntCompany, type EntRequest, type EntTemplate } from '../enterpriseDesk';
 import { codeWord } from '../plainWords';
+import { WorkLine, useUrgentFirst } from './WorkMeta';
 
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const failed = (e: unknown) => (e instanceof Error ? e.message : 'the server refused');
 type Say = (m: string) => void;
 
 function Requests({ say }: { say: Say }) {
-  const { Card, Pill } = KIT; const [status, setStatus] = useState('new');
+  const { Card, Pill } = KIT; const first = useUrgentFirst('companies'); const [status, setStatus] = useState('new');
   const q = useApi<{ items: EntRequest[]; waiting: number }>(`/admin/ent/requests?status=${status}`); const [busy, setBusy] = useState(false);
   const decide = async (r: EntRequest, decision: 'approve' | 'more' | 'reject', template = '') => {
     if (decision === 'approve' && !await sure(`Open a company panel for ${r.companyName}? Its limits start from the ${template || r.type} template and nothing can be spent until finance sets a spending limit.`)) return;
@@ -31,8 +32,8 @@ function Requests({ say }: { say: Say }) {
   return <Card title={`Requests${q.data ? ` · ${q.data.waiting} waiting` : ''}`} extra={<div className="tabs">{[['new', 'New'], ['more', 'Asked for more'], ['approved', 'Approved'], ['rejected', 'Not approved'], ['all', 'All']].map(([k, l]) => <button key={k} className={status === k ? 'on' : ''} aria-pressed={status === k} onClick={() => setStatus(k)}>{l}</button>)}</div>}>
     {q.error ? <Off r={q} /> : !q.data ? <p className="muted">Loading…</p> : !q.data.items.length ? <p className="muted">No requests here.</p> :
       <table><thead><tr><th>Company</th><th>Type</th><th>Brands</th><th>Branches</th><th>What they need</th><th>Asked</th><th>Status</th><th /></tr></thead><tbody>
-        {q.data.items.map(r => <tr key={r.id}>
-          <td><b>{r.companyName}</b>{keptName(r) ? <small>Existing business: {keptName(r)}. The panel keeps this name.</small> : null}<small>{r.handle ? `@${r.handle.replace(/^@/, '')} · ` : ''}{r.email}{r.gstin ? ` · GSTIN ${r.gstin}` : ''}</small></td>
+        {first(q.data.items, r => r.status === 'new' && r.id).map(r => <tr key={r.id}>
+          <td><b>{r.companyName}</b>{keptName(r) ? <small>Existing business: {keptName(r)}. The panel keeps this name.</small> : null}<small>{r.handle ? `@${r.handle.replace(/^@/, '')} · ` : ''}{r.email}{r.gstin ? ` · GSTIN ${r.gstin}` : ''}</small>{r.status === 'new' ? <WorkLine q="companies" id={r.id} at={r.at} label={r.companyName} /> : null}</td>
           <td>{codeWord(r.type)}</td><td>{r.brands}</td><td>{r.branches}</td><td style={{ maxWidth: 280, overflowWrap: 'anywhere' }}>{r.need}{r.note ? <small>Staff note: {r.note}</small> : null}</td><td>{when(r.at)}</td>
           <td><Pill tone={r.status === 'rejected' ? 'red' : r.status === 'approved' ? 'mint' : 'gray'}>{r.status === 'more' ? 'asked for more' : r.status === 'rejected' ? 'not approved' : r.status}</Pill></td>
           <td>{r.status === 'new' || r.status === 'more' ? <span className="row" style={{ gap: 6, flexWrap: 'wrap' }}>

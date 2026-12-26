@@ -6,13 +6,14 @@ import { api, useApi } from '../api';
 import { Off } from '../TurnOn';
 import { named, PaperHistory } from '../PaperHistory';
 import { codeWord } from '../plainWords';
+import { WorkLine, useUrgentFirst } from './WorkMeta';
 
 type Row = { creatorId: string; handle: string; status: 'pending' | 'verified' | 'rejected'; legalName: string; pan: string;
   bank: { account: string; ifsc: string } | null; vpa: string | null; note: string; at: number; reviewedAt: number | null };
 const when = (t?: number | null) => (t ? new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata',  day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
 
 export function KycDesk() {
-  const { Card, Pill, Toggle } = KIT;
+  const { Card, Pill, Toggle } = KIT; const first = useUrgentFirst('kyc');
   const [status, setStatus] = useState<'pending' | 'verified' | 'rejected'>('pending');
   const list = useApi<Row[]>(`/admin/kyc?status=${status}`); const settings = useApi<{ required: boolean }>('/admin/kyc/settings');
   const [notes, setNotes] = useState<Record<string, string>>({}); const [busy, setBusy] = useState<string | null>(null); const [msg, setMsg] = useState<string | null>(null);
@@ -32,9 +33,9 @@ export function KycDesk() {
         {msg ? <p className="small">{msg}</p> : null}
         {list.error ? <Off r={list} /> : list.loading && !list.data ? <p className="muted">Loading…</p> : !list.data?.length ? <p className="muted">Nothing {status}.</p> : (
           <table className="mt"><thead><tr><th>Creator</th><th>Legal name</th><th>PAN</th><th>Pay to</th><th>Submitted</th><th>Status</th><th /></tr></thead>
-            <tbody>{list.data.map(r => (
+            <tbody>{first(list.data, r => r.status === 'pending' && r.creatorId).map(r => (
               <tr key={r.creatorId}>
-                <td><b>{r.handle}</b></td><td>{r.legalName}</td><td><code>{r.pan}</code></td>
+                <td><b>{r.handle}</b>{r.status === 'pending' ? <WorkLine q="kyc" id={r.creatorId} at={r.at} label={`the payout details of ${r.handle}`} /> : null}</td><td>{r.legalName}</td><td><code>{r.pan}</code></td>
                 <td>{r.bank ? <span>Bank <code>{r.bank.account}</code> · {r.bank.ifsc}</span> : null}{r.bank && r.vpa ? <br /> : null}{r.vpa ? <span>UPI <code>{r.vpa}</code></span> : null}</td>
                 <td className="small">{when(r.at)}</td>
                 <td><Pill tone={r.status === 'verified' ? 'green' : r.status === 'rejected' ? 'red' : 'amber'}>{r.status}</Pill>{r.note ? <div className="small muted">{r.note}</div> : null}</td>

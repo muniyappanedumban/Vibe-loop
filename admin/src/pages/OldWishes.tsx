@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { Off } from '../TurnOn';
+import { WorkLine, useUrgentFirst } from './WorkMeta';
 
 type Bundle = { name: string; line: string; placements: string[]; days: number; price: number | null; on: boolean };
 type Row = Omit<Bundle, 'price' | 'days'> & { price: string; days: string };
@@ -28,12 +29,12 @@ export function AdBundles() {
 type Ask = { town: string; hood: string; id: string; name: string; words: string; url: string | null; days: number; at: number; until: number | null; state: 'asked' | 'accepted' | 'live' };
 const STATE = { asked: 'Waits for the owner', accepted: 'The owner said yes. Your turn', live: 'Running' };
 export function HoodSponsors() {
-  const { Card } = KIT; const d = useApi<{ items: Ask[] }>('/admin/hood-sponsors'); const [why, setWhy] = useState<Record<string, string>>({}); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
+  const { Card } = KIT; const first = useUrgentFirst('sponsors'); const d = useApi<{ items: Ask[] }>('/admin/hood-sponsors'); const [why, setWhy] = useState<Record<string, string>>({}); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
   if (d.error) return <Card title="Hoods with a sponsor"><Off r={d} /></Card>;
   const act = async (a: Ask, yes: boolean) => { const k = `${a.town}:${a.id}`; setBusy(true); setMsg(''); try { await api(`/admin/hood-sponsors/${encodeURIComponent(a.town)}/${encodeURIComponent(a.id)}`, { method: 'POST', body: { yes, at: a.at, reason: (why[k] ?? '').trim() } }); setMsg('Saved. Both were told.'); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); d.reload(); } };
   return <Card title="Hoods with a sponsor"><p className="muted small">A checked business asks, the Hood’s owner says yes, then you. Look at the words and open the link before you say yes. Nothing is paid here.</p>
-    {!d.data ? <p className="loading">Loading…</p> : !d.data.items.length ? <p className="muted">Nobody is waiting.</p> : d.data.items.map(a => { const k = `${a.town}:${a.id}`, short = (why[k] ?? '').trim().length < 5; return <div key={k} style={{ marginBottom: 14 }}>
-      <b>{a.name}</b> for <b>{a.hood}</b>, {a.days} days. {STATE[a.state]}{a.until ? ` until ${new Date(a.until).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}` : ''}<p>{a.words}{a.url ? <> · <a href={a.url} target="_blank" rel="noopener noreferrer">{a.url}</a></> : null}</p>
+    {!d.data ? <p className="loading">Loading…</p> : !d.data.items.length ? <p className="muted">Nobody is waiting.</p> : first(d.data.items, a => a.state === 'accepted' && `${a.town}:${a.id}`).map(a => { const k = `${a.town}:${a.id}`, short = (why[k] ?? '').trim().length < 5; return <div key={k} style={{ marginBottom: 14 }}>
+      <b>{a.name}</b> for <b>{a.hood}</b>, {a.days} days. {STATE[a.state]}{a.until ? ` until ${new Date(a.until).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}` : ''}{a.state === 'accepted' ? <WorkLine q="sponsors" id={k} at={a.at} label={`${a.name} for ${a.hood}`} /> : null}<p>{a.words}{a.url ? <> · <a href={a.url} target="_blank" rel="noopener noreferrer">{a.url}</a></> : null}</p>
       <div className="row wrap"><input aria-label="Reason" placeholder="Reason (they see it when you say no)" maxLength={300} value={why[k] ?? ''} onChange={e => setWhy({ ...why, [k]: e.target.value })} />
         {a.state === 'accepted' ? <button className="btn sm" disabled={busy || short} onClick={() => void act(a, true)}>Yes, start it</button> : null}<button className="btn sm danger" disabled={busy || short} onClick={() => void act(a, false)}>{a.state === 'live' ? 'Stop it' : 'No'}</button></div></div>; })}
     {msg ? <p className="small" role="status">{msg}</p> : null}</Card>;

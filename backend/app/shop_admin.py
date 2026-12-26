@@ -210,6 +210,10 @@ class Desk:
     one: Callable | None = None; act: Callable | None = None; save: Callable | None = None; also: str | None = None
 
 DESKS: dict[str, Desk] = {}; TILES: list[Callable] = []
+# Desks where rows wait for our staff, and the tabs that show them ("" = the tab it opens with). Priority, owner and due date can be kept there (work_meta.py).
+WORK = {"sellers": ("", "waiting", "look"), "products": ("", "waiting"), "drivers": ("", "waiting"), "lift-vehicles": ("", "waiting"), "home-helpers": ("", "prices"), "listings": ("",), "brands": ("",),
+        "banner-waiting": ("", "today", "yesterday", "older"), "hygiene": ("", "sent", "appeal", "late"), "reviews": ("", "waiting", "reported"), "false-reviews": ("",), "warnings": ("", "open"),
+        "help-now": ("",), "driver-help": ("",), "late-parcels": ("", "way")}
 
 def desk(key: str, name: str, *, area: str, group: str | None = None, part: str = MASTER, by_place: bool = True, busy: Callable | None = None, also: str | None = None):
     """also: a second right the desk needs (papers); without it the desk isn't in the list. by_place=False: the rows have no place, so only staff for all of India open it. busy(db): still shown while the shop is off."""
@@ -252,6 +256,13 @@ def home(a: M.User = Depends(perm()), db: Session = Depends(get_db)):
             "where": {"states": w.states, "districts": w.districts}}
 
 
+def waiting(db: Session, a: M.User) -> list[dict]:
+    """For the admin's first page (work_meta.home): how many wait at each desk this person may open. The same numbers as on the shop's own first page."""
+    if not live(db): return []
+    w = where_of(db, a); tiles = [t for f in TILES if (t := f(db, a, w)) and t.get("desk") in WORK and _may(db, a, (d := DESKS[t["desk"]]).area) and (d.by_place or w.all) and _shown(db, d, True)]
+    return [{"key": f"shop-{t['desk']}", "name": f"Shop: {t['name']}", "page": "shop", "n": int(t["value"] or 0)} for t in tiles]
+
+
 # perm() at the door of each: staff only, whatever a desk does later; the right of the desk's own area is asked inside (_staff)
 @router.get("/admin/shop/desks/{key}")
 def read(key: str, request: Request, q: str = Query("", max_length=80), state: str = Query("", max_length=4), district: str = Query("", max_length=90), tab: str = Query("", max_length=30),
@@ -259,7 +270,7 @@ def read(key: str, request: Request, q: str = Query("", max_length=80), state: s
     if key not in DESKS: raise HTTPException(404, "Not found")
     a = _staff(db, request, u, DESKS[key].area, False); d, w = _find(db, key, a)
     if (state or district) and not (w.covers(state or district.split(":")[0], district or None) or (not district and any(x.startswith(state + ":") for x in w.districts))): raise HTTPException(403, "Your access doesn't cover this place")
-    return {"key": key, "name": d.name, "canChange": _may(db, a, d.area, True), "opens": d.one is not None, "byPlace": d.by_place, **d.read(db, a, Ask(w, q.strip(), state, district, tab, after, limit))}
+    return {"key": key, "name": d.name, "canChange": _may(db, a, d.area, True), "opens": d.one is not None, "byPlace": d.by_place, "work": tab in WORK.get(key, ()), **d.read(db, a, Ask(w, q.strip(), state, district, tab, after, limit))}
 
 
 def _row(db: Session, d: Desk, w: Where, a: M.User, rid: str) -> dict:

@@ -8,12 +8,13 @@ import { SafetyWords } from './SafetyWords';
 import { With } from './SmallCards';
 import { ACTION_TEXT, TYPE_TEXT, allowed, lengthProblem, type Alert, type Rules } from '../safetyDesk';
 import { codeWord } from '../plainWords';
+import { WorkLine, useUrgentFirst } from './WorkMeta';
 
 type Layer = Record<string, unknown> & { contentRules?: { rules?: Record<string, Record<string, string>>; warningsBeforeSuspend?: number; newAccountDays?: number } };
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 export function SafetyDesk() {
-  const { Card, Kpi, Pill } = KIT; const sum = useApi<{ urgent: number; open: number; blockedToday: number; appeals: number }>('/admin/safety/summary');
+  const { Card, Kpi, Pill } = KIT; const first = useUrgentFirst('alerts'); const sum = useApi<{ urgent: number; open: number; blockedToday: number; appeals: number }>('/admin/safety/summary');
   const [status, setStatus] = useState('open'); const [items, setItems] = useState<Alert[] | null>(null); const [rules, setRules] = useState<Rules | null>(null);
   const [sel, setSel] = useState<Alert | null>(null); const [detail, setDetail] = useState<Record<string, unknown> | null>(null); const [why, setWhy] = useState('');
   const [draft, setDraft] = useState<Record<string, Record<string, string>>>({}); const [warn, setWarn] = useState<number | null>(null); const [fresh, setFresh] = useState<number | null>(null);
@@ -42,7 +43,7 @@ export function SafetyDesk() {
     {sum.data ? <div className="kpis"><Kpi label="Urgent now" value={String(sum.data.urgent)} tone={sum.data.urgent ? 'bad' : ''} /><Kpi label="Waiting" value={String(sum.data.open)} /><Kpi label="Blocked today" value={sum.data.blockedToday.toLocaleString('en-IN')} /><Kpi label="Appeals" value={String(sum.data.appeals)} /></div> : null}
     <Card title={`Safety alerts · ${items?.length ?? '…'}`} extra={<div className="tabs">{['open', 'actioned', 'dismissed', 'all'].map(s => <button key={s} className={status === s ? 'on' : ''} aria-pressed={status === s} onClick={() => { setSel(null); setStatus(s); }}>{codeWord(s)}</button>)}</div>}>
       <table className="tbl"><thead><tr><th>Time</th><th>Where</th><th>Type</th><th>Account</th><th>Status</th><th /></tr></thead><tbody>
-        {(items ?? []).map(a => <tr key={a.id}><td>{when(a.at)}</td><td>{a.app}</td><td>{TYPE_TEXT[a.type] ?? a.type}</td><td><code>{a.uid}</code></td>
+        {first(items ?? [], a => a.status === 'open' && a.id).map(a => <tr key={a.id}><td>{when(a.at)}</td><td>{a.app}</td><td>{TYPE_TEXT[a.type] ?? a.type}{a.status === 'open' ? <WorkLine q="alerts" id={a.id} at={a.at} label={`the alert about ${a.uid}`} /> : null}</td><td><code>{a.uid}</code></td>
           <td><Pill tone={a.urgent ? 'coral' : 'amber'}>{a.urgent ? 'urgent' : a.status}</Pill></td><td><button className="btn sm ghost" onClick={() => pick(a)}>Decide</button></td></tr>)}
         {items && !items.length ? <tr><td colSpan={6} className="muted small">No alerts.</td></tr> : null}
       </tbody></table>

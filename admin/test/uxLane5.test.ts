@@ -104,11 +104,13 @@ import { criticalLines, queueRows } from '../src/dashQueues.ts';
 test('UX 55 + 58: how old the numbers are; every queue counted; what is critical', () => {
   const now = 10 * 3_600_000;
   assert.equal(freshText(now - 20_000, now), 'Updated just now'); assert.equal(freshText(now - 5 * 60_000, now), 'Updated 5 min ago'); assert.equal(freshText(now - 2 * 3_600_000, now), 'Updated 2 h ago'); assert.equal(freshText(null, now), 'Loading…');
-  const o = { openReports: 3, pendingPayouts: null, pendingPrivacy: 1, queues: { appeals: 2, incidents: 1, incidentsSerious: 1, tickets: 4, ticketsUrgent: 0 } };
-  const rows = queueRows(o); assert.deepEqual(rows.map(r => r.key), ['reports', 'privacy', 'appeals', 'incidents', 'tickets']);      // payouts hidden: no right to see money
-  assert.ok(rows.find(r => r.key === 'incidents')!.bad); assert.ok(!rows.find(r => r.key === 'tickets')!.bad);
-  assert.deepEqual(criticalLines(o, 2, true), ['2 emergency stops are on.', '1 serious incident is open.']);
-  assert.deepEqual(criticalLines({ ...o, queues: {} }, 0, null), []); assert.equal(criticalLines({ ...o, queues: {} }, 0, false).length, 1);
+  const q = (key: string, n: number) => ({ key, name: key, page: key, n });
+  const o = { work: [q('alerts', 0), q('incidents', 2), q('payouts', 0), q('tickets', 4)], critical: { incidentsSerious: 1, privacyLate: 3 } };
+  const w = queueRows(o); assert.deepEqual(w.waiting.map(r => [r.key, r.bad]), [['incidents', true], ['tickets', false]]);      // the server's order; red only where something can't wait
+  assert.deepEqual(w.empty.map(r => r.key), ['alerts', 'payouts']); assert.equal(w.total, 6); assert.equal(queueRows({}).total, 0);
+  assert.deepEqual(criticalLines(o, 2, true).map(l => l.text), ['2 emergency stops are on.', '1 serious incident is open.', '3 privacy requests are past their date.']);
+  assert.ok(criticalLines(o, 2, true).every(l => l.to));      // each line opens its page
+  assert.deepEqual(criticalLines({}, 0, null), []); assert.equal(criticalLines({}, 0, false).length, 1);
 });
 
 import { loadCols, moveCol, saveCols, shownCols, toggleCol } from '../src/tableColumns.ts';

@@ -8,6 +8,7 @@ import { Off } from '../TurnOn';
 import { SendConfirm } from './PayoutSend';
 import { ApprovalRules } from './ApprovalRules';
 import { codeWord } from '../plainWords';
+import { WorkLine, useUrgentFirst } from './WorkMeta';
 
 type Req = { id: string; action: string; target: string; payload: unknown; amount: number | null; summary: string; status: string;
   requestedBy: string; decidedBy: string | null; note: string; result: unknown; at: number; decidedAt: number | null; mine: boolean; look?: string; stuck?: boolean };
@@ -19,7 +20,9 @@ const ACTION: Record<string, string> = { refund: 'Refund', payout: 'Payout', pay
 const TARGET: Record<string, string> = { 'coupons.add': 'Plan coupon code', 'coupons.ad_add': 'Ad credit code', 'maker.rules': 'Design and Story maker price' };
 
 export function Approvals() {
-  const { Card, Pill } = KIT;
+  const { Card, Pill } = KIT; const change = useUrgentFirst('approvals'), post = useUrgentFirst('publish'), setting = useUrgentFirst('settings');
+  const queue = (r: Req) => (r.action === 'publish' ? 'publish' : r.target === 'config.layer' ? 'settings' : 'approvals');      // the same marks as on the page of that queue
+  const mine = (q: string) => (r: Req) => r.status === 'pending' && queue(r) === q && r.id, first = (l: Req[]) => change(post(setting(l, mine('settings')), mine('publish')), mine('approvals'));
   const [status, setTab] = useState<'pending' | 'executing' | 'unclear' | 'executed' | 'failed' | 'rejected' | 'expired' | 'closed'>('pending');
   const list = useApi<Req[]>(`/admin/approvals/requests?status=${status}`);
   const [ok, setOk] = useState<Record<string, boolean>>({}); const [round, setRound] = useState(0);   // round: every attempt asks for the typing again
@@ -40,9 +43,9 @@ export function Approvals() {
         {need.data && need.data.stuck + need.data.unclear > 0 ? <div className="banner" role="alert">{need.data.stuck + need.data.unclear} approved {need.data.stuck + need.data.unclear === 1 ? 'action needs' : 'actions need'} checking: <button className="btn sm ghost" onClick={() => setStatus('executing')}>never finished {need.data.stuck}</button> <button className="btn sm ghost" onClick={() => setStatus('unclear')}>no clear result {need.data.unclear}</button></div> : null}
         {list.error ? <Off r={list} /> : list.loading && !list.data ? <p className="muted">Loading…</p> : !list.data?.length ? <p className="muted">Nothing {status}.</p> : (
           <table className="mt stack"><thead><tr><th>Action</th><th>What</th><th>Amount</th><th>Requested</th><th>Status</th><th /></tr></thead>
-            <tbody>{list.data.map(r => (
+            <tbody>{first(list.data).map(r => (
               <tr key={r.id}>
-                <td><b>{TARGET[r.target] ?? ACTION[r.action] ?? r.action}</b><div className="small muted"><code>{r.target}</code></div></td>
+                <td><b>{TARGET[r.target] ?? ACTION[r.action] ?? r.action}</b><div className="small muted"><code>{r.target}</code></div>{r.status === 'pending' ? <WorkLine q={queue(r)} id={r.id} at={r.at} label={r.summary} /> : null}</td>
                 <td style={{ maxWidth: 320 }}>{r.summary}{r.result && Object.keys(r.result as object).length ? <div className="small muted">{Object.entries(r.result as Record<string, unknown>).map(([k, v]) => `${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`).join(' · ').slice(0, 400)}</div> : null}</td>
                 <td data-l="Amount">{inr(r.amount)}</td>
                 <td className="small" data-l="Requested">{r.requestedBy}{r.mine ? ' (you)' : ''}<br />{when(r.at)}</td>

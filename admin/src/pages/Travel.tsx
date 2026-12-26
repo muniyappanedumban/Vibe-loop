@@ -14,6 +14,7 @@ import { TravelLocal } from './TravelLocal';
 import { ListingsDesk, PAPER, RentalRules, RequestsDesk } from './TravelBookings';
 import { numbersProblem, MOST, type Num } from '../stateNumbers';
 import { codeWord } from '../plainWords';
+import { WorkLine, useUrgentFirst } from './WorkMeta';
 
 type Row = { key: string; title: string; on: boolean; glow: boolean; hush: boolean; built?: boolean };
 type View = { switches: Row[]; areas: { area: string; places: number; at: number }[]; starter: string; audience?: Record<string, string>; offline?: Off; offlineLimits?: Record<keyof Off, [number, number]> };
@@ -135,12 +136,12 @@ type Sent = { id: string; what: 'add' | 'fix'; name: string; kind: string; note:
 function Desk({ run, busy }: { run: (f: () => Promise<unknown>, done: string) => Promise<void> | void; busy: boolean }) {
   const d = useApi<{ items: Sent[]; waiting: number }>('/admin/travel/suggestions');
   const decide = async (n: Sent, ok: boolean) => { await run(() => api(`/admin/travel/suggestions/${n.id}`, { method: 'PUT', body: { ok } }), ok ? `${n.name}: accepted` : `${n.name}: refused`); d.reload(); };
-  const { Card, Pill } = KIT;
+  const { Card, Pill } = KIT; const first = useUrgentFirst('places');
   if (!d.data) return null;
   return <Card title="Places people sent" extra={<Pill tone={d.data.waiting ? 'mint' : 'gray'}>{d.data.waiting} waiting</Pill>}>
     <p className="note">Nothing here shows on the map until you accept it. Accepting a new place adds it to the map. Accepting a mistake only marks it as dealt with: correct the place in its city file.</p>
     {d.data.items.length ? <table><thead><tr><th>What</th><th>Place</th><th>Note</th><th>Where</th><th></th></tr></thead><tbody>
-      {d.data.items.map(n => <tr key={n.id}><td>{n.what === 'add' ? 'New place' : 'Mistake'}</td><td><b>{n.name}</b>{n.kind ? ` (${n.kind.replace(/_/g, ' ')})` : ''}</td><td>{n.note}</td>
+      {first(d.data.items, n => n.id).map(n => <tr key={n.id}><td>{n.what === 'add' ? 'New place' : 'Mistake'}</td><td><b>{n.name}</b>{n.kind ? ` (${n.kind.replace(/_/g, ' ')})` : ''}<WorkLine q="places" id={n.id} at={n.at} label={n.name} /></td><td>{n.note}</td>
         <td><a className="link" href={`https://www.openstreetmap.org/?mlat=${n.lat}&mlon=${n.lng}#map=17/${n.lat}/${n.lng}`} target="_blank" rel="noreferrer">See on a map</a></td>
         <td><button className="btn sm" disabled={busy} onClick={() => decide(n, true)}>Accept</button> <button className="btn sm ghost" disabled={busy} onClick={() => decide(n, false)}>Refuse</button></td></tr>)}
     </tbody></table> : <p className="note">No notes are waiting.</p>}
@@ -152,14 +153,14 @@ function Desk({ run, busy }: { run: (f: () => Promise<unknown>, done: string) =>
    before accepting. GET /admin/shop-vehicles?state= · PUT /admin/shop-vehicles/{id} {ok, reason} */
 type Veh = { id: string; name: string; wheels: number; fuel: string; seats: number; dayPaise: number; depositPaise: number; licence: string; area: string; lat: number; lng: number; picture: string | null; state: string; reason: string; shop: string; shopChecked: boolean; at: number; papers?: Record<string, { number: string; until: string }>; terms?: string };
 function ShopDesk({ run, busy }: { run: (f: () => Promise<unknown>, done: string) => Promise<void> | void; busy: boolean }) {
-  const { Card, Pill } = KIT; const [state, setState] = useState<'new' | 'ok' | 'refused'>('new'); const d = useApi<{ items: Veh[]; waiting: number }>(`/admin/shop-vehicles?state=${state}`); const [why, setWhy] = useState<Record<string, string>>({});
+  const { Card, Pill } = KIT; const first = useUrgentFirst('vehicles'); const [state, setState] = useState<'new' | 'ok' | 'refused'>('new'); const d = useApi<{ items: Veh[]; waiting: number }>(`/admin/shop-vehicles?state=${state}`); const [why, setWhy] = useState<Record<string, string>>({});
   const decide = async (v: Veh, ok: boolean) => { await run(() => api(`/admin/shop-vehicles/${v.id}`, { method: 'PUT', body: { ok, reason: why[v.id]?.trim() ?? '', seen: v.at } }), `${v.name}: ${ok ? 'accepted' : 'refused'}`); d.reload(); };
   if (!d.data) return d.error ? <Card title="Vehicles from rental shops"><Off r={d} /></Card> : null;
   return <Card title="Vehicles from rental shops" extra={<Pill tone={d.data.waiting ? 'mint' : 'gray'}>{d.data.waiting} waiting</Pill>}>
     <p className="note">People see a vehicle only after you accept it. First check the shop's rental licence number in the transport office's record. Refusing needs a reason: the shop reads it.</p>
     <div className="row">{([['new', 'Waiting'], ['ok', 'Accepted'], ['refused', 'Refused']] as const).map(([k, t]) => <button key={k} className={'btn sm ' + (state === k ? '' : 'ghost')} aria-pressed={state === k} onClick={() => setState(k)}>{t}</button>)}</div>
     {d.data.items.length ? <div style={{ overflowX: 'auto' }}><table><thead><tr><th>Vehicle</th><th>Shop</th><th>Licence</th><th>Rent</th><th>Where</th><th></th></tr></thead><tbody>
-      {d.data.items.map(v => <tr key={v.id}><td><b>{v.name}</b><div className="muted">{v.wheels} wheels, {v.fuel}, {v.seats} seats</div></td><td>{v.shop}{v.shopChecked ? null : <div className="muted">Business not checked yet</div>}</td><td className="mono">{v.licence}{Object.entries(v.papers ?? {}).map(([k, p]) => <div key={k} className="muted">{PAPER[k] ?? k}: {p.number}, until {p.until}</div>)}{v.terms ? <details><summary>Conditions</summary>{v.terms}</details> : null}</td>
+      {first(d.data.items, v => v.state === 'new' && v.id).map(v => <tr key={v.id}><td><b>{v.name}</b><div className="muted">{v.wheels} wheels, {v.fuel}, {v.seats} seats</div>{v.state === 'new' ? <WorkLine q="vehicles" id={v.id} at={v.at} label={v.name} /> : null}</td><td>{v.shop}{v.shopChecked ? null : <div className="muted">Business not checked yet</div>}</td><td className="mono">{v.licence}{Object.entries(v.papers ?? {}).map(([k, p]) => <div key={k} className="muted">{PAPER[k] ?? k}: {p.number}, until {p.until}</div>)}{v.terms ? <details><summary>Conditions</summary>{v.terms}</details> : null}</td>
         <td>₹{(v.dayPaise / 100).toLocaleString('en-IN')} a day{v.depositPaise ? <div className="muted">deposit ₹{(v.depositPaise / 100).toLocaleString('en-IN')}</div> : null}</td>
         <td><a className="link" href={`https://www.openstreetmap.org/?mlat=${v.lat}&mlon=${v.lng}#map=17/${v.lat}/${v.lng}`} target="_blank" rel="noreferrer">{v.area}</a></td>
         <td>{v.state !== 'ok' ? <button className="btn sm" disabled={busy || !v.shopChecked} onClick={() => decide(v, true)}>Accept</button> : null}
