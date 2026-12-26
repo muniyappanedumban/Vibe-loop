@@ -74,7 +74,7 @@ export function usePulse() {
 
 /** The Glow/Hush switch: only while both sides are on (one side off: there is nothing to switch to). */
 export function DSwitch(p: { dark?: boolean; active?: 'social' | 'chat' }) { const both = useConfig(x => sideOpen(x.cfg.modules, 'social') && sideOpen(x.cfg.modules, 'chat')); return both ? <TwoSides {...p} /> : null; }
-function TwoSides({ dark, active }: { dark?: boolean; active?: 'social' | 'chat' }) {
+function TwoSides({ dark: band, active }: { dark?: boolean; active?: 'social' | 'chat' }) {
   const nav = useNavigation<any>(); const stored = useSession(s => s.module); const module = active ?? stored; const tr = useT(); const p = usePulse(); const moSw = useMotion('both.glow_hush_switch'); const skG = useSkyline('glow'), skH = useSkyline('hush');   /* APK215 fault 4: Skyline's own pair on each side, no pink or green */
   const go = (m: 'social' | 'chat') => { if (m !== module) switchModule(nav, m); };
   const goRef = useRef(go); goRef.current = go;
@@ -84,14 +84,14 @@ function TwoSides({ dark, active }: { dark?: boolean; active?: 'social' | 'chat'
   })).current;
   const [sheet, setSheet] = useState(false);   // round D: hold the switch for every side
   const [wide, setWide] = useState(true);   // in a narrow bar (more buttons beside it) the words stay and the small icon goes; the switch never lies over its neighbours
-  const onBand = !!dark && loopWorn(), pick = onBand ? '#1A4FE0' : '#fff';      // LoopVib look: the header under it is the same blue, so the chosen side is white there, like its tabs
+  const dark = !!band && !loopWorn(), pick = '#fff';      // LoopVib look: no coloured band under it any more, so it is drawn as on a page
   const Side = ({ m, label, badge }: { m: 'social' | 'chat'; label: string; badge: number }) => {
     const on = module === m;
     return (
-      <Pressable hitSlop={{ top: 6, bottom: 6 }} onPress={() => go(m)} onLongPress={() => setSheet(true)} delayLongPress={400} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={`${label}${badge ? ` ${badge > 99 ? '99+' : badge} new` : ''}`} style={{ flex: 1, minHeight: 44, justifyContent: 'center' }}>
-        {on ? <Fx on={moSw} kind="pop" trigger={module} changesOnly /* the bar is new on each side: without this it popped a second time after every switch */ style={{ flex: 1 }}><LinearGradient colors={(onBand ? ['#FFFFFF', '#FFFFFF'] : m === 'social' ? (skG ? mainOf(skG.c).grad : VIVID) : (skH ? mainOf(skH.c).grad : AQUA)) as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.on}>
+      <Pressable hitSlop={{ top: 6, bottom: 6 }} onPress={() => go(m)} onLongPress={() => setSheet(true)} delayLongPress={400} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={`${label}${badge ? ` ${badge > 99 ? '99+' : badge} new` : ''}`} style={{ flex: 1, minHeight: 44, justifyContent: 'center', paddingVertical: 6 /* the chosen side stays inside the track; the touch place is 44 */ }}>
+        {on ? <Fx on={moSw} kind="pop" trigger={module} changesOnly /* the bar is new on each side: without this it popped a second time after every switch */ style={{ flex: 1 }}><LinearGradient colors={(m === 'social' ? (skG ? mainOf(skG.c).grad : VIVID) : (skH ? mainOf(skH.c).grad : AQUA)) as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.on}>
           {m === 'social' ? <Icon name="spark" size={18} color={pick} /> : <ChatIcon name="chats" size={18} color={pick} fill="rgba(255,255,255,.3)" />}{/* owner 19 Dec: icons only; the word is the accessibility name */}</LinearGradient></Fx>
-          : <View style={s.off}>{(() => { const col = onBand ? '#FFFFFF' : (skG ?? skH) ? (skG?.glass ? skG.c.ink : (skG ?? skH)!.c.inkSoft) : dark ? 'rgba(255,255,255,.7)' : '#5B6690'; return m === 'social' ? <Icon name="spark" size={18} color={col} /> : <ChatIcon name="chats" size={18} color={col} />; })()}</View>}
+          : <View style={s.off}>{(() => { const col = (skG ?? skH) ? (skG?.glass ? skG.c.ink : (skG ?? skH)!.c.inkSoft) : dark ? 'rgba(255,255,255,.7)' : '#5B6690'; return m === 'social' ? <Icon name="spark" size={18} color={col} /> : <ChatIcon name="chats" size={18} color={col} />; })()}</View>}
         {badge ? <View style={[s.badge, { backgroundColor: loopWorn() ? '#B3202E' : skG ? skG.c.danger : m === 'social' ? '#2F6BFF' : '#6A4DFF' }]}><Text maxFontSizeMultiplier={SWITCH_FONT_MAX} style={s.badgeT}>{' '}{badge > 99 ? '99+' : badge}</Text></View> : null}
       </Pressable>
     );
@@ -120,7 +120,7 @@ export function ChatBubble({ start }: { start?: string }) {
   );
 }
 const s = liveSheet(() => StyleSheet.create({
-  track: { flexDirection: 'row', width: '100%', maxWidth: 176, minWidth: 96, height: 40, borderRadius: 20, padding: vsp(3), backgroundColor: C.surface, borderWidth: 1, borderColor: '#E3E0EE' },
+  track: { flexDirection: 'row', width: '100%', maxWidth: 176, minWidth: 96, height: 40, borderRadius: 20, padding: vsp(3), alignItems: 'center', backgroundColor: C.surface, borderWidth: 1, borderColor: '#E3E0EE' },
   on: { flex: 1, borderRadius: 17, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: vsp(4) }, onT: { color: '#fff', fontWeight: '700', fontSize: vfs(13) },
   off: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: vsp(4) }, offT: { fontWeight: '700', fontSize: vfs(13), color: '#6B6785' },
   badge: { position: 'absolute', top: -6, right: 2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: vsp(4), alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' }, badgeT: { color: '#fff', fontSize: vfs(10), fontWeight: '700' },

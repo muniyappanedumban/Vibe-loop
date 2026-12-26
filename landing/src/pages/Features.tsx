@@ -7,7 +7,7 @@ import { CtaBand, CtaLink, Crumbs, FeatureCard, Visual, useSeo } from '../compon
 import { FEATURES, FEATURE_GROUPS, featureBySlug } from '../content/features';
 import { Questions, ShortAnswer } from '../components/Answers';
 import { ThemedTour } from '../components/ThemedTour';
-import { pathHidden, say, useSiteLook, withText } from '../lib/siteLook';
+import { pathHidden, ringOn, say, useSiteLook, withText } from '../lib/siteLook';
 
 
 export function FeaturesIndex() {
@@ -95,6 +95,7 @@ export function FeatureDetail() {
           <div className="grid grid--3">{related.filter(r => !look?.hideFeatures?.includes(r!.slug)).map(r => <FeatureCard key={r!.slug} f={withText(look, r!)} />)}</div>
         </div>
       </section>
+      {ringOn(look) ? <CtaBand title={say(look, 'home.joinTitle', 'Your people are one loop away.')} body={say(look, 'home.joinLead', 'One app for both sides of your social life. Come say hello.')} primary={{ to: '/signup', label: 'Join the loop', id: `feature_${f.slug}_end` }} /> : null}
     </>
   );
 }

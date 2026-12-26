@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
-from . import models as M, models_shop as S, shop_base as B, shop_cart as C, shop_desks as SD, shop_links as L, shop_orders as OR, shop_view as V
+from . import models as M, models_shop as S, shop_base as B, shop_cart as C, shop_desks as SD, shop_finding as FF, shop_links as L, shop_orders as OR, shop_view as V
 from .db import get_db
 from .ratelimit import write_limit
 from .security import current_user
@@ -67,7 +67,7 @@ def kinds(u: M.User = Depends(current_user), db: Session = Depends(get_db)): B.n
 
 @router.get("/shop/search")
 def search(q: str = Query("", max_length=80), kind: str = Query("", max_length=60), sort: Literal["best", "trending", "cheap", "dear", "new", "stars"] = "best", min: int | None = Query(None, ge=0, le=10**10), max: int | None = Query(None, ge=0, le=10**10), reach: Literal["", "today", "tomorrow", "week"] = "",
-           shop: Literal["", "small", "brand", "creator"] = "", store: str = Query("", max_length=40), km: int | None = Query(None, ge=1, le=100), stock: bool = False, stars: int | None = Query(None, ge=1, le=5), cursor: str = Query("", max_length=6), limit: int = Query(24, ge=1, le=60), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+           shop: Literal["", "small", "brand", "creator"] = "", store: str = Query("", max_length=40), km: int | None = Query(None, ge=1, le=100), stock: bool = False, stars: int | None = Query(None, ge=1, le=5), cuisine: str = Query("", pattern=FF.ID), veg: Literal["", "veg", "egg", "nonveg"] = "", cursor: str = Query("", max_length=6), limit: int = Query(24, ge=1, le=60), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     B.need(db, u); L, a = _look(db, u); w = [*V.visible(u), *(I.find.like(f"%{x}%", escape="\\") for x in words(q))]; off = int(cursor) if cursor.isdigit() else 0
     if kind: w.append(I.kind_id.in_(kind_ids(db, kind)))
     if store: w.append(I.store_id == store)
@@ -77,6 +77,9 @@ def search(q: str = Query("", max_length=80), kind: str = Query("", max_length=6
     if shop == "brand": w.append(ST.brand_id.isnot(None))
     if shop == "small": w += [ST.brand_id.is_(None), ST.advertiser_id.isnot(None)]
     if shop == "creator": w.append(ST.advertiser_id.is_(None))
+    FF.need(db, u, cuisine, veg)      # finding food (shopFoodFind, OFF)
+    if cuisine: w.append(FF.cooks(cuisine))
+    if veg: w.append(FF.is_veg(veg))
     if stock: w.append(~select(S.ShopStock.id).where(S.ShopStock.product_id == I.product_id, S.ShopStock.variant_id == "", S.ShopStock.on_hand <= S.ShopStock.held).exists())
     d = None
     if a and a.lat is not None and (km or reach == "today"): d = km or 10; w += [ST.lat.between(a.lat - d / 111, a.lat + d / 111), ST.lng.between(a.lng - d / 95, a.lng + d / 95)]
@@ -90,19 +93,20 @@ def store_json(db: Session, s: S.ShopStore, at: dict | None = None) -> dict:
     o = B.open_now(s); return {"id": s.id, "name": s.name, **o, "km": B.km((at or {}).get("lat"), (at or {}).get("lng"), s.lat, s.lng), "lat": s.lat, "lng": s.lng, "checked": True, "kind": s.kind or None, "logo": s.logo, "banner": s.banner, "about": s.about, "address": s.address, "town": s.town, "hours": s.hours}
 
 @router.get("/shop/near")
-def near(lat: float | None = Query(None, ge=-90, le=90), lng: float | None = Query(None, ge=-180, le=180), km: int = Query(5, ge=1, le=50), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    """Stores around a point. The point is used for this answer only: not kept, not logged."""
-    B.need(db, u); _, a = _look(db, u); at = {"lat": lat, "lng": lng} if lat is not None and lng is not None else C.point(a)
+def near(lat: float | None = Query(None, ge=-90, le=90), lng: float | None = Query(None, ge=-180, le=180), km: int = Query(5, ge=1, le=50), food: bool = False, open: bool = False, way: Literal["", "collect", "table"] = "", cuisine: str = Query("", pattern=FF.ID), veg: Literal["", "veg", "egg", "nonveg"] = "", q: str = Query("", max_length=80), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Stores around a point. The point is used for this answer only: not kept, not logged. food, open, way, cuisine, veg and q: finding food (shop_finding, OFF)."""
+    B.need(db, u); L, a = _look(db, u); more = (food, open, way, cuisine, veg, q.strip()); FF.need(db, u, *more); at = {"lat": lat, "lng": lng} if lat is not None and lng is not None else C.point(a)
     if at.get("lat") is None: return {"items": [], "map": None}
-    d = km / 111; rows = db.scalars(select(ST).join(M.User, M.User.id == ST.owner_id).where(*V.visible(u)[2:], ST.lat.between(at["lat"] - d, at["lat"] + d), ST.lng.between(at["lng"] - d * 1.2, at["lng"] + d * 1.2)).limit(300))
-    return {"items": sorted((x for s in rows if (x := store_json(db, s, at))["km"] is not None and x["km"] <= km), key=lambda x: x["km"])[:100], "map": None}
+    d = km / 111; rows = db.scalars(select(ST).join(M.User, M.User.id == ST.owner_id).where(*V.visible(u)[2:], ST.lat.between(at["lat"] - d, at["lat"] + d), ST.lng.between(at["lng"] - d * 1.2, at["lng"] + d * 1.2), *(FF.near_where(db, food, way, cuisine, veg, q) if any(more) else ())).limit(300))
+    got = [(s, x) for s in rows if (x := store_json(db, s, at))["km"] is not None and x["km"] <= km]
+    return {"items": sorted(FF.near_rows(db, u, L, got, way, open) if any(more) else (x for _, x in got), key=lambda x: x["km"])[:100], "map": None}
 
 @router.get("/shop/stores/{sid}")
 def store(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     B.need(db, u); s = db.get(ST, sid)
     if not s or s.state not in ("open", "paused") or B.seller_gone(db, u, s): raise HTTPException(404, "Not found")
     from .shop_days import shown
-    return {**store_json(db, s, C.point(_look(db, u)[1])), **({"special": x} if (x := shown(db, s)) else {}), "ways": V.Look(db, u, C.point(_look(db, u)[1])).ways(None, s), "products": db.scalar(select(func.count()).select_from(I).where(I.store_id == sid, I.state == "live")), "chat": s.owner_id, "orderWays": s.order_ways, **({"siteUrl": s.site_url, "appUrl": s.app_url} if "outside" in (s.order_ways or []) and B.on(db, u, "shopLinks", s) else {"siteUrl": None, "appUrl": None})}
+    return {**store_json(db, s, C.point(_look(db, u)[1])), **({"special": x} if (x := shown(db, s)) else {}), **FF.shown(db, u, s), "ways": V.Look(db, u, C.point(_look(db, u)[1])).ways(None, s), "products": db.scalar(select(func.count()).select_from(I).where(I.store_id == sid, I.state == "live")), "chat": s.owner_id, "orderWays": s.order_ways, **({"siteUrl": s.site_url, "appUrl": s.app_url} if "outside" in (s.order_ways or []) and B.on(db, u, "shopLinks", s) else {"siteUrl": None, "appUrl": None})}
 
 class ChatIn(BaseModel): about: str | None = Field(None, max_length=40)
 @router.post("/shop/stores/{sid}/chat")

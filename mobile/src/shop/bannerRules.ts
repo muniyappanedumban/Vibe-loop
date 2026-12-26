@@ -1,7 +1,9 @@
 // Banners of the shop: the sums and small decisions, without any screen (test/shopBanners.test.ts).
 export type Banner = { id: string; version: number; title: string; text: string; media: { url: string; kind: string } | null; cta: { label: string; url?: string | null; deepLink?: string | null } | null; brand: { id: string; name: string }; labelText?: string; label?: string; tone: string; moving: boolean; plays: boolean; sponsored: boolean; why: string[] };
 export type Place = { id: string; pos: number; size: 'wide' | 'line' | 'card' | 'slim' | 'tall' | 'full'; every: number | null; items: Banner[] };
-export type Page = 'home' | 'kind' | 'search' | 'list' | 'open' | 'foot' | 'side' | 'driver' | 'hood';
+export type Page = 'home' | 'kind' | 'search' | 'list' | 'open' | 'foot' | 'side' | 'driver' | 'hood' | 'store' | 'book' | 'lift' | 'desk';
+/** The switch a page belongs to: lifts can be open where the shop is not. */
+export const partOf = (p: Page): 'lift' | 'shop' => (p === 'lift' || p === 'driver' ? 'lift' : 'shop');
 
 /** White words on these are readable (4.5 to 1 and more at the darker end, where the words stand). */
 export const TONES: Record<string, [string, string]> = { a: ['#1F4FD0', '#6A46E0'], b: ['#9C1C35', '#B9531A'], c: ['#0B4A41', '#14735A'], d: ['#3B1B7A', '#A01F8E'], e: ['#12275E', '#2459E0'] };

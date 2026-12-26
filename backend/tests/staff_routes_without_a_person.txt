@@ -410,3 +410,6 @@
 /admin/people3d/jobs/{jid}
 /admin/people3d/jobs/{jid}/file/{name}
 /admin/rights/assets/{aid}/picture
+/admin/rji/helpers/{key}
+/admin/rji/helpers/{key}/prepare
+/admin/shop/desk-cards/{key}

@@ -5,7 +5,7 @@ import { usePayShown } from '../lib/payShown';
 import React, { useEffect, useState } from 'react';
 import { View, Linking, Platform } from 'react-native';
 import { Screen, Header, Btn, Chip, Field, Row, Tag, useToast, LoadState } from '../components/UI';
-import { Card, Text } from './rjiKit';
+import { Card, Text, Head, Care } from './rjiKit';
 import { C, T } from '../theme/tokens';
 import { RajiPicturesEntry } from './RajiPictures';
 import { call } from '../lib/api';
@@ -39,7 +39,7 @@ export function RjiPhone() {
       <Btn small title={busy ? '…' : $t('app.screens.RjiPhone.ask', 'Find the action')} disabled={busy || !text.trim()} onPress={ask} />
       {say ? <Text style={[T.body, { color: k.ink, marginTop: 8 }]}>{say}</Text> : null}
       {it && (it.android || it.ios) ? <Btn small title={$t('app.screens.RjiPhone.open', 'Open it')} onPress={open} /> : null}</Card> : null}
-    {acts.length ? <Card><Text style={[T.tiny, { color: k.soft }]}>{caps?.on ? $t('app.screens.RjiPhone.can', 'WHAT IS ON') : $t('app.screens.RjiPhone.can_turn_on', 'WHAT YOU CAN TURN ON')}</Text>
+    {acts.length ? <Card><Head soft={k.soft}>{caps?.on ? $t('app.screens.RjiPhone.can', 'WHAT IS ON') : $t('app.screens.RjiPhone.can_turn_on', 'WHAT YOU CAN TURN ON')}</Head>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{acts.map(a => <Tag key={a} label={ACT_NAMES[a] ?? a} color={k.accent} bg={k.surface} />)}</View>
       {caps?.actions.upiPay ? <Text style={[T.small, { color: k.soft, marginTop: 6 }]}>{`UPI: up to ₹${caps.upiMaxRupees}. Your UPI app asks your PIN.`}</Text> : null}</Card> : null}
     {(caps?.limits ?? []).map(l => <Text key={l} style={[T.small, { color: k.soft, marginTop: 4 }]}>{l}</Text>)}
@@ -108,7 +108,7 @@ export function RjiLearn({ navigation }: any) {
       <Text style={[T.small, { color: k.soft, marginTop: 4 }]}>{l.body}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}><Btn small title={$t('app.screens.RjiLearn.go', 'Take me there')} onPress={() => navigation.navigate(l.route)} />
         {l.done ? <Tag label={$t('app.screens.RjiLearn.isdone', 'Done')} color={k.accent} bg={k.surface} /> : <Btn small kind="ghost" title={$t('app.screens.RjiLearn.mark', 'Mark done')} onPress={() => call('POST', `/rji/learning/${l.id}/done`).then(load).catch(e => setErr(e?.message ?? $t('app.screens.RjiMore.fb7', 'Not saved')))} />}</View></Card>)}
-    {d?.aboutYou ? <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiLearn.about', 'YOUR OWN USE THIS WEEK')}</Text>
+    {d?.aboutYou ? <Card><Head soft={k.soft}>{$t('app.screens.RjiLearn.about', 'YOUR OWN USE THIS WEEK')}</Head>
       {d.aboutYou.usedThisWeek.map(x => <Row key={x.feature} title={x.name} sub={`${x.times} ${$t('app.screens.RjiLearn.times', 'times')}`} />)}
       <Row title={`${d.aboutYou.notesRemembered} ${$t('app.screens.RjiLearn.notes', 'notes remembered')}`} sub={`${$t('app.screens.RjiLearn.lang', 'Language')}: ${d.aboutYou.language}`} />
       <Btn small kind="ghost" title={$t('app.screens.RjiLearn.clear', 'Clear my lesson marks')} onPress={() => call('DELETE', '/rji/learning').then(load).catch(e => setErr(e?.message ?? $t('app.screens.RjiMore.fb8', 'Not cleared')))} /></Card> : null}
@@ -136,7 +136,7 @@ export function RjiTools({ navigation }: any) {
     <Header title={$t('app.screens.RjiTools.title', 'RAJI tools')} sub={$t('app.screens.RjiTools.sub', 'One assistant, many jobs')} />
     <LoadState loading={!list && !err} err={err} onRetry={read} />
     {f.rjiMeeting === true || f.rjiDocuments === true ? <Card>
-      <Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiTools.paste', 'PASTE MEETING NOTES OR A DOCUMENT')}</Text>
+      <Head soft={k.soft}>{$t('app.screens.RjiTools.paste', 'PASTE MEETING NOTES OR A DOCUMENT')}</Head>
       <Field label={$t('app.screens.RjiTools.text', 'Text (at least a few lines)')} value={text} onChangeText={setText} multiline />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
         {f.rjiMeeting === true ? <Btn small disabled={busy || text.trim().length < 20} title={$t('app.screens.RjiTools.meeting', 'Meeting summary')} onPress={() => digest('meeting')} /> : null}
@@ -147,22 +147,23 @@ export function RjiTools({ navigation }: any) {
         {dg.actions.length ? <Text style={[T.tiny, { color: k.soft, marginTop: 8 }]}>{$t('app.screens.RjiTools.actions', 'THINGS TO DO (YOUR OWN LINES)')}</Text> : null}
         {dg.actions.map((a, i) => <Row key={i} title={a} />)}
         {dg.times.length ? <Btn small kind="ghost" title={$t('app.screens.RjiTools.tasks', 'Open my reminders')} onPress={() => navigation.navigate('RjiTasks')} /> : null}</View> : null}</Card> : null}
-    <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiTools.research', 'ASK FROM MY NOTES AND HELP PAGES')}</Text>
+    <Card><Head soft={k.soft}>{$t('app.screens.RjiTools.research', 'ASK FROM MY NOTES AND HELP PAGES')}</Head>
       <Field label={$t('app.screens.RjiTools.question', 'Your question')} value={q} onChangeText={setQ} />
       <Btn small disabled={busy || q.trim().length < 3} title={$t('app.screens.RjiTools.ask', 'Find the answer')} onPress={() => run(call<Research>('POST', '/rji/tools/research', { q }).then(setRs))} />
       {rs ? <View style={{ marginTop: 10 }}>{rs.answer ? <Text style={[T.body, { color: k.ink }]}>{rs.answer}</Text> : null}
         {rs.yourNotes.map(n => <Row key={n.id} title={n.text} sub={n.from === 'notes' ? $t('app.screens.RjiTools.frommine', 'From your notes') : $t('app.screens.RjiTools.fromnote', 'From your RAJI notes')} />)}
         {rs.help ? <Row title={rs.help.title ?? $t('app.screens.RjiTools.helppage', 'Help page')} sub={rs.help.answer} /> : null}
         <Text style={[T.small, { color: k.soft }]}>{rs.note}</Text></View> : null}</Card>
-    {f.rjiVideoSearch === true ? <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiTools.video', 'FIND A VIDEO BY ITS WORDS')}</Text>
+    {f.rjiVideoSearch === true ? <Card><Head soft={k.soft}>{$t('app.screens.RjiTools.video', 'FIND A VIDEO BY ITS WORDS')}</Head>
       <Text style={[T.small, { color: k.soft }]}>{$t('app.screens.RjiTools.videohow', 'Searches the caption and tags people wrote. It does not look at the picture or listen to the sound.')}</Text>
       <Field label={$t('app.screens.RjiTools.videoq', 'Words on the video')} value={vq} onChangeText={setVq} />
       <Btn small disabled={busy || vq.trim().length < 2} title={$t('app.screens.RjiTools.search', 'Search videos')} onPress={() => run(call<{ items: Vid[]; note: string }>('GET', `/rji/tools/video-search?q=${encodeURIComponent(vq.trim())}`).then(r => { setVids(r.items); setVnote(r.note); }))} />
       {vids && vids.length === 0 ? <Text style={[T.small, { color: k.soft }]}>{$t('app.screens.RjiTools.novideo', 'No video matches those words.')}</Text> : null}
       {(vids ?? []).map(v => <Row key={v.id} title={v.text || $t('app.screens.RjiTools.untitled', 'Video')} onPress={() => navigation.navigate('PostDetail', { id: v.id })} />)}
       {vnote ? <Text style={[T.small, { color: k.soft }]}>{vnote}</Text> : null}</Card> : null}
-    {list ? <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiTools.all', 'ALL TOOLS')}</Text>
+    {list ? <Card><Head soft={k.soft}>{$t('app.screens.RjiTools.all', 'ALL TOOLS')}</Head>
       {list.filter(x => x.on && x.opens !== 'RjiTools' && x.opens !== 'Chat').map(x => <Row key={x.id} title={x.name} onPress={() => navigation.navigate(x.opens)} />)}</Card> : null}
+    <Care />
     {toast}
   </Screen>;
 }

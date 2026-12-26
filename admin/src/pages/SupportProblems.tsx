@@ -1,5 +1,6 @@
 /* R67: the same problem from several people. Staff write a help article (a draft: Page Studio publishes it) or make a task for somebody.
    GET/POST /admin/support/problems (support); POST /admin/pages needs the content permission. features.supportProblems is OFF. */
+import { Many, Pick, PickAll } from './BulkBar';
 import { useRef, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
@@ -15,6 +16,7 @@ export function SupportProblems() {
   const [days, setDays] = useState(30); const r = useApi<{ on: boolean; groups: Group[]; tasks: Task[]; readAll?: boolean }>(`/admin/support/problems?days=${days}`);
   const [f, setF] = useState<Form | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   const go = async (fn: () => Promise<unknown>, ok: string) => { setBusy(true); setMsg(''); try { await fn(); setMsg(ok); setF(null); r.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  const mark = (id: string, done: boolean) => api(`/admin/support/problems/${encodeURIComponent(id)}`, { method: 'POST', body: { done } });
   const draft = useRef<string | null>(null);   // the draft already saved, when only the task was refused: the next try must not make a second one
   const start = (g: Group, article: boolean) => { setMsg(''); draft.current = null; setF({ g, article, title: '', body: '', who: '' }); };
   const save = (x: Form) => go(async () => {
@@ -40,7 +42,8 @@ export function SupportProblems() {
         <label className="small">Who does it (handle, optional) <input value={f.who} maxLength={120} placeholder="@name" onChange={e => setF({ ...f, who: e.target.value })} /></label>
         <div className="row"><button className="btn sm" disabled={busy || f.title.trim().length < 4 || (f.article && !f.body.trim())} onClick={() => save(f)}>{f.article ? 'Save draft' : 'Save task'}</button><button className="btn sm ghost" onClick={() => setF(null)}>Cancel</button></div></div> : null}
     </Card>
-    <Card title="Tasks">{r.data!.tasks.length ? <table><tbody>{r.data!.tasks.map(t => <tr key={t.id} className={t.done ? 'dim' : ''}><td><b>{t.title}</b><br /><small className="muted">{t.assignee ?? 'Nobody yet'} · {t.tickets.length === 1 ? '1 ticket' : `${t.tickets.length} tickets`}{t.article ? ` · article ${t.article}` : ''}</small></td>
-      <td className="r"><button className="btn sm ghost" disabled={busy} onClick={() => go(() => api(`/admin/support/problems/${encodeURIComponent(t.id)}`, { method: 'POST', body: { done: !t.done } }), 'Saved successfully.')}>{t.done ? 'Open again' : 'Done'}</button></td></tr>)}</tbody></table> : <p className="muted">No tasks.</p>}</Card>
+    <Card title="Tasks">{r.data!.tasks.length ? <Many ids={r.data!.tasks.map(t => t.id)} name={id => r.data!.tasks.find(t => t.id === id)?.title ?? id} done={r.reload} acts={[true, false].map(done => ({ key: String(done), name: done ? 'Done' : 'Open again', plain: true,
+      no: (id: string) => (r.data!.tasks.find(t => t.id === id)?.done === done ? (done ? 'It is done' : 'It is open') : null), each: (id: string) => mark(id, done), undo: (id: string) => mark(id, !done) }))}>{p => <table>{p.on ? <thead><tr><PickAll p={p} /><th>Task</th><th /></tr></thead> : null}<tbody>{r.data!.tasks.map(t => <tr key={t.id} className={t.done ? 'dim' : ''}><Pick p={p} id={t.id} name={t.title} /><td><b>{t.title}</b><br /><small className="muted">{t.assignee ?? 'Nobody yet'} · {t.tickets.length === 1 ? '1 ticket' : `${t.tickets.length} tickets`}{t.article ? ` · article ${t.article}` : ''}</small></td>
+      <td className="r"><button className="btn sm ghost" disabled={busy} onClick={() => go(() => api(`/admin/support/problems/${encodeURIComponent(t.id)}`, { method: 'POST', body: { done: !t.done } }), 'Saved successfully.')}>{t.done ? 'Open again' : 'Done'}</button></td></tr>)}</tbody></table>}</Many> : <p className="muted">No tasks.</p>}</Card>
   </>}</Gate>;
 }

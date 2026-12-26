@@ -5,7 +5,7 @@ import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Screen, Header, Btn, Chip, Field, LoadState, Row, Section, Segmented, useToast } from '../components/UI';
-import { Card, Text } from './rjiKit';
+import { Card, Text, Care } from './rjiKit';
 import { C, S, T } from '../theme/tokens';
 import { useSkyline } from '../theme/skylineHooks';
 import { call } from '../lib/api';
@@ -68,6 +68,7 @@ export function RjiCreate() {
       {tools === null ? <LoadState loading={!toolsErr} err={toolsErr} onRetry={loadTools} /> : tools.length === 0 && vis.length === 0 ? <Text style={[T.small, { color: soft }]}>{$t('app.screens.RjiCreate.no_tools', 'No tools to show.')}</Text> :
         <Card>{tools.map(x => <Row key={x.id} icon="link" title={`${x.name} · ${x.how}`} sub={x.ready && x.allowed ? x.where : !x.allowed ? `${$t('app.screens.RjiCreate.needs_plan', 'Needs plan')}: ${x.tier}` : `${$t('app.screens.RjiCreate.waiting', 'Not ready')}: ${x.why}`} />)}{vis.map(v => <Row key={v.key} icon="link" title={v.name} sub={v.status === 'ready' ? $t('app.screens.RjiCreate.ready', 'Ready') : v.status === 'off' ? $t('app.screens.RjiCreate.off_admin', 'Switched off') : `${$t('app.screens.RjiCreate.waiting', 'Not ready')}: ${v.needs}`} />)}</Card>}
     </Section> : null}
+    <Care />
     {toast}
   </Screen>;
 }

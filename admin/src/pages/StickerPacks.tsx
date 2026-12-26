@@ -2,6 +2,7 @@
    a SECOND staff member publishes it, and "Take off sale" stops new sales (owners keep their packs). The price is a price-book item
    in the "stickers" section (Prices page); the app sells a pack only while features.stickerStore is on and that price is set and active.
    API: GET /admin/sticker-packs, PUT /admin/sticker-packs/{id}, POST .../publish, POST .../off. */
+import { Many, Pick, PickAll } from './BulkBar';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
@@ -23,8 +24,8 @@ export function StickerPacks() {
     <Card title={`Sticker packs · ${lib.data.items.length}`}>
       <p>A draft goes live only when a second staff member publishes it. People see the store only while it is switched on, and a pack can be bought only when it has a price (page All prices, under “stickers”).</p>
       {msg ? <p role="status">{msg}</p> : null}
-      <table><thead><tr><th>Id</th><th>Title</th><th>Live</th><th>Draft</th><th>Price item</th><th /></tr></thead><tbody>
-        {lib.data.items.map(r => <tr key={r.id}>
+      <Many ids={lib.data.items.map(r => r.id)} name={id => { const r = lib.data!.items.find(x => x.id === id); return (r?.live ?? r?.draft)?.title ?? id; }} done={lib.reload} acts={[{ key: 'off', name: 'Take off sale', plain: true, note: 'To sell one again, save it as a draft; a second person publishes it.', no: id => { const r = lib.data!.items.find(x => x.id === id); return !r?.live ? 'Not on sale' : r.live.off ? 'Already so' : null; }, each: id => api(`/admin/sticker-packs/${id}/off`, { method: 'POST' }) }]}>{pk => <table><thead><tr><PickAll p={pk} /><th>Id</th><th>Title</th><th>Live</th><th>Draft</th><th>Price item</th><th /></tr></thead><tbody>
+        {lib.data!.items.map(r => <tr key={r.id}><Pick p={pk} id={r.id} name={r.id} />
           <td><code>{r.id}</code></td><td>{(r.live ?? r.draft)?.title}</td>
           <td>{r.live ? `v${r.live.version}${r.live.off ? ' (off sale)' : ''}` : '—'}</td><td>{r.draft ? 'waiting for a second person' : '—'}</td>
           <td><code>{(r.draft ?? r.live)?.priceCode}</code></td>
@@ -32,7 +33,7 @@ export function StickerPacks() {
             {r.draft ? <button className="btn sm" onClick={() => act(`/admin/sticker-packs/${r.id}/publish`)}>Publish</button> : null}
             {r.live && !r.live.off ? <button className="btn sm ghost" onClick={() => act(`/admin/sticker-packs/${r.id}/off`)}>Take off sale</button> : null}</td>
         </tr>)}
-      </tbody></table>
+      </tbody></table>}</Many>
     </Card>
     <Card title="Draft a pack">
       <div className="row"><input placeholder="Pack id (a-z, 0-9, _)" value={id} onChange={e => setId(e.target.value)} /><input placeholder="Title" maxLength={40} value={title} onChange={e => setTitle(e.target.value)} /></div>

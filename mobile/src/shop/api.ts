@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { call } from '../lib/api';
 import { useConfig, useSwitch } from '../lib/config';
 import { nameOf, namesFrom, type OneTapOrder } from '../lib/onetapRules';
-import { findQuery, type Find } from './rules';
+import { findQuery, nearQuery, type Find, type FoodAsk } from './rules';
 import type { Address, AddressReach, Bill, BrandCard, BrandChoice, Brands, Cart, Found, Home, Kind, LiveNow, Mine, Offer, Order, Part, Pay, PayWay, Points, Product, ProductFull, Repeat, Review, Reviews, Store } from './types';
 
 const e = encodeURIComponent;
@@ -11,7 +11,8 @@ export const shop = {
   home: () => call<Home>('GET', '/shop/home'),
   kinds: () => call<Kind[]>('GET', '/shop/kinds'),
   find: (f: Find, cursor?: string | null) => call<Found>('GET', `/shop/search?${findQuery(f, cursor)}`),
-  near: (at: { lat: number; lng: number } | null, km: number) => call<{ items: Store[]; map?: { url: string; credit?: string } | null }>('GET', `/shop/near?km=${km}${at ? `&lat=${at.lat}&lng=${at.lng}` : ''}`),
+  near: (at: { lat: number; lng: number } | null, km: number, ask: FoodAsk | null = null) => call<{ items: Store[]; map?: { url: string; credit?: string } | null }>('GET', `/shop/near?km=${km}${at ? `&lat=${at.lat}&lng=${at.lng}` : ''}${nearQuery(ask)}`),
+  cuisines: () => call<{ items: { id: string; name: string }[] }>('GET', '/shop/cuisines'),      // shopFoodFind (OFF)
   product: (id: string) => call<ProductFull>('GET', `/shop/products/${e(id)}`),
   reviews: (id: string, cursor?: string | null) => call<Reviews>('GET', `/shop/products/${e(id)}/reviews${cursor ? `?cursor=${e(cursor)}` : ''}`),
   review: (id: string, b: Pick<Review, 'stars' | 'kind' | 'text' | 'media' | 'gifted'>) => call('POST', `/shop/products/${e(id)}/reviews`, b),

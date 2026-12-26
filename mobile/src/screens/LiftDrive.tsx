@@ -16,6 +16,7 @@ import { ReadAloudRow, RingSetup } from '../shop/Ring';
 import { here, useDrive } from '../shop/driveNow';
 import { call, useSession } from '../lib/api';
 import { rupeeText } from '../lib/applyFee';
+import { ShopBanners } from '../shop/Banners';
 import { t as $t, useSwitch } from '../lib/config';
 import { confirm } from '../lib/dialog';
 import { clockTime, date } from '../lib/locale';
@@ -80,6 +81,7 @@ export function LiftWork({ navigation, route }: any) {
   const turn = (v: boolean) => run(async () => { if (v) await here(true); try { await call('POST', '/me/driver/online', { on: v }); } catch (e) { if (!guidesFirst(e, navigation, 'driver')) throw e; } await look(); });
   const answer = (x: Asked, yes: boolean, price?: number) => run(async () => { try { await call('POST', `/lift/orders/${id_(x.id)}/answer`, yes ? { yes, price } : { yes }); if (yes) show($t(K + 'said', '{a} sees your price now').replace('{a}', x.person.name)); } finally { await load().catch(() => {}); } });
   return <Screen onRefresh={look}><Header title={title} sub={me?.town || undefined} />
+    {on && joined && !d.running.length && !all.length ? <ShopBanners page="driver" /> : null}
     {me && !joined ? <Card style={{ marginBottom: S.md }}><Text style={T.body}>{me.state === 'waiting' ? $t(K + 'checking', 'Staff are checking your papers. You hear from us.') : $t(K + 'join_first', 'First join as a driver and add your papers.')}</Text><Btn small style={{ ...gap, alignSelf: 'flex-start' }} title={$t(K + 'join', 'My papers')} onPress={() => navigation.navigate('DriverJoin')} /></Card> : null}
     {me && joined ? <Card style={{ marginBottom: S.md }}><Row icon="motion" title={me.online ? $t(K + 'online', 'You are online') : $t(K + 'offline', 'You are offline')} sub={me.cannot ?? (me.allowed.includes('rides') ? $t(K + 'place_note', 'Your place is shared only for a booked order, and goes when it ends.') : $t(K + 'no_rides', 'Staff have not opened lifts for you yet. Choose Rides in My papers.'))} right={<Toggle value={me.online} onChange={turn} label={$t(K + 'online_label', 'Online for lifts')} />} /></Card> : null}
     {d.running.map(o => <Card key={o.id} style={{ marginBottom: S.sm }}><Row icon={o.service === 'parcel' ? 'gift' : 'pin'} title={arrows(`${o.from.name} → ${o.to.name}`)} sub={[o.state === 'here' ? $t(K + 'you_here', 'You are there') : stateWord(o, $t), o.laterAt ? when(o.laterAt) : ''].filter(Boolean).join(', ')} right={<Tag label={o.price == null ? '' : rupeeText(o.price)} />} onPress={() => navigation.navigate('LiftJob', { id: o.id })} /></Card>)}

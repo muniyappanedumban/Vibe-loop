@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
-from . import models as M, models_shop as S, shop_base as B, shop_stock as K
+from . import models as M, models_shop as S, shop_admin as SA, shop_base as B, shop_stock as K
 from .db import get_db
 from .perms import perm
 from .security import audit, current_user
@@ -45,8 +45,8 @@ def move(sid: str, b: MoveIn, u: M.User = Depends(current_user), db: Session = D
 
 @router.get("/admin/shop/hubs")
 def hubs(a: M.User = Depends(perm("config.read")), db: Session = Depends(get_db)):
-    out = []
-    for s in db.scalars(select(ST).where(ST.parent_id.is_not(None)).order_by(ST.name)):
+    out = []; near = SA.where_of(db, a).sql(ST.state_code, ST.district)
+    for s in db.scalars(select(ST).where(ST.parent_id.is_not(None), *([] if near is None else [near])).order_by(ST.name)):
         if not is_hub(s): continue
         n, units, low = db.execute(select(func.count(), func.coalesce(func.sum(S.ShopStock.on_hand - S.ShopStock.held), 0),
                                           func.count().filter(S.ShopStock.low_at.is_not(None) & (S.ShopStock.on_hand - S.ShopStock.held <= S.ShopStock.low_at))).where(S.ShopStock.store_id == s.id)).one()

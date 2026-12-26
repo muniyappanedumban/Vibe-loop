@@ -136,6 +136,7 @@ SERVICES = ("shopQuick", "shopNormal", "shopFood", "shopParcels", "shopPrint", "
 MUST = [("Prices, the bill and My orders", "Buyer"), ("Help, money back and deleting the account", "Buyer"), ("Reporting damaged, wrong, missing or spoilt goods", "Buyer"),
         ("The store's own orders and money", "Store"), ("Every fee, before the store agrees", "Store"), ("112 and stopping a job", "Delivery"), ("What was earned", "Delivery"),
         ("A person decides before money is taken off", "Admin"), ("Money left goes back when leaving", "Admin"), ("History", "Admin")]
+BASE["features"].setdefault("adminBulk", False); META["adminBulk"] = ("admin", "vibeloop7", "normal", [])      # many rows at once in every admin list
 BASE["features"].setdefault(MASTER, False); META.setdefault(MASTER, ("core", "vibeloop-shop", "normal", []))
 for _k in PARTS: BASE["features"].setdefault(_k, False); META.setdefault(_k, ("core", "vibeloop-shop", "money" if PARTS[_k][2] == "Money" else "normal", [MASTER]))
 
@@ -268,10 +269,11 @@ def waiting(db: Session, a: M.User) -> list[dict]:
 @router.get("/admin/shop/desks/{key}")
 def read(key: str, request: Request, q: str = Query("", max_length=80), state: str = Query("", max_length=4), district: str = Query("", max_length=90), tab: str = Query("", max_length=30),
          after: str = Query("", max_length=80), limit: int = Query(50, ge=1, le=100), u: M.User = Depends(perm()), db: Session = Depends(get_db)):
+    from .realtime import feature
     if key not in DESKS: raise HTTPException(404, "Not found")
     a = _staff(db, request, u, DESKS[key].area, False); d, w = _find(db, key, a)
     if (state or district) and not (w.covers(state or district.split(":")[0], district or None) or (not district and any(x.startswith(state + ":") for x in w.districts))): raise HTTPException(403, "Your access doesn't cover this place")
-    return {"key": key, "name": d.name, "canChange": _may(db, a, d.area, True), "opens": d.one is not None, "byPlace": d.by_place, "work": tab in WORK.get(key, ()), **d.read(db, a, Ask(w, q.strip(), state, district, tab, after, limit))}
+    return {"key": key, "name": d.name, "canChange": _may(db, a, d.area, True), "opens": d.one is not None, "byPlace": d.by_place, "work": tab in WORK.get(key, ()), "many": feature(db, a, "adminBulk") is True and many_ok(d) and _may(db, a, d.area, True), **d.read(db, a, Ask(w, q.strip(), state, district, tab, after, limit))}
 
 
 def _row(db: Session, d: Desk, w: Where, a: M.User, rid: str) -> dict:
@@ -284,6 +286,25 @@ def read_one(key: str, rid: str, request: Request, u: M.User = Depends(perm()), 
     if key not in DESKS: raise HTTPException(404, "Not found")
     a = _staff(db, request, u, DESKS[key].area, False); d, w = _find(db, key, a); r = _row(db, d, w, a, rid[:80])
     return {**r, "actions": r.get("actions") or [] if _may(db, a, d.area, True) else []}
+
+
+# ---------------------------------------------------------------- many rows at once (owner 27 Dec; adminBulk, OFF)
+# What may be done to many at once. A yes or no about a person, a store, a paper or money is given one by one, so those words are not here, and money desks are left out as a whole.
+MANY = {"on", "off", "open", "close", "pause", "go", "hide", "show", "first", "unfirst", "edit", "change", "set", "remove"}; NOT_MANY = {"opening", "always", "papers", "ask-papers", "help-now", "driver-help", "warnings", "history"}
+def many_ok(d: Desk) -> bool: return bool(d.act) and d.area != "shop_money" and d.key not in NOT_MANY
+class CardsIn(BaseModel): ids: list[str] = Field(min_length=1, max_length=100)
+
+@router.post("/admin/shop/desk-cards/{key}")
+def cards(key: str, b: CardsIn, request: Request, u: M.User = Depends(perm()), db: Session = Depends(get_db)):
+    """The chosen rows with what may be done to many at once. Each change is then sent row by row to the desk's own address: the same rights, the same checks, one line each in the history."""
+    from .realtime import feature
+    if key not in DESKS or feature(db, u, "adminBulk") is not True or not many_ok(DESKS[key]): raise HTTPException(404, "Not found")
+    a = _staff(db, request, u, DESKS[key].area, True); d, w = _find(db, key, a); out = []
+    for rid in dict.fromkeys(x[:80] for x in b.ids):
+        try: r = _row(db, d, w, a, rid)
+        except HTTPException: continue      # gone, or in a place that isn't theirs
+        out.append({"id": rid, "title": r["title"], "actions": [x for x in r.get("actions") or [] if x["key"] in MANY and not x.get("seen")]})
+    return {"items": out}
 
 
 class ActIn(BaseModel): action: str = Field(min_length=1, max_length=30); reason: str = Field(min_length=5, max_length=300); values: dict = Field(default_factory=dict, max_length=40)

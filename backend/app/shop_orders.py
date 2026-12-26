@@ -419,12 +419,13 @@ def sweep(db: Session) -> dict:
 def loop(stop) -> None:
     from .db import SessionLocal
     from .shop_needs import sweep as papers
+    from .shop_trial import sweep as trials
     n = 0
     while not stop.wait(30):
         try:
             with SessionLocal() as db:
                 sweep(db); n += 1
-                if n % 30 == 1: papers(db)      # every 15 minutes
+                if n % 30 == 1: papers(db); trials(db)      # every 15 minutes
             if n % 30 == 2:
                 from . import paper_keep, shop_pantry
                 with SessionLocal() as db: shop_pantry.sweep(db); paper_keep.sweep(db); db.commit()

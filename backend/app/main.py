@@ -1911,6 +1911,7 @@ from . import rji_label as _rji_label; app.include_router(_rji_label.router)  # 
 from . import rji_tools; app.include_router(rji_tools.router)
 from . import raji_crew; app.include_router(raji_crew.router)
 from . import raji_crew2; app.include_router(raji_crew2.router)
+from . import raji_helpers; app.include_router(raji_helpers.router)
 from . import raji_topics, raji_plans, rji_texts; app.include_router(raji_topics.router); app.include_router(raji_plans.router); app.include_router(rji_texts.router)  # page 99 (26 Dec): finds the topic, plans step by step, fair questions and text versions; all OFF
 from . import studio_chapters; app.include_router(studio_chapters.router)
 from . import studio_angles; app.include_router(studio_angles.router)
@@ -2000,7 +2001,9 @@ from . import shop_many_pictures as _shop_many_pictures; app.include_router(_sho
 from . import shop_creators as _shop_creators; app.include_router(_shop_creators.router)  # owner 16 Dec: buying from a post, creators' picks (shopPosts, shopCreators, OFF)
 from . import home_services as _home; app.include_router(_home.router)  # owner 17 Dec: home helpers, cooks and guides (shop + shopHome, OFF)
 from . import shop_days as _shop_days; app.include_router(_shop_days.router)  # special days of stores and staff (shopDays, OFF)
+from . import shop_checks as _shop_checks, shop_trial as _shop_trial; app.include_router(_shop_checks.router); app.include_router(_shop_trial.router)  # who we may call, no new stores, price jumps, test stores (shopContact, storeJoinStop, priceJump, storeTrial, OFF)
 from . import shop_pickup as _shop_pickup; app.include_router(_shop_pickup.router)  # collecting at the store, planned (shopPickupPlan, OFF)
+from . import shop_finding as _shop_finding; app.include_router(_shop_finding.router)  # finding food: cuisines, veg, open now, collect near me (shopFoodFind, OFF)
 from . import shop_book as _shop_book; app.include_router(_shop_book.router)  # owner 16 Dec: bookings with a QR (shop + shopBookings, OFF)
 from . import shop_book_more as _shop_book_more, shop_tables as _shop_tables, shop_wait as _shop_wait; [app.include_router(x.router) for x in (_shop_book_more, _shop_tables, _shop_wait)]  # owner 27 Dec: tables, waiting list, rules and fee of a booking (tablePlan, tableWait, bookRules, bookFee, bookAgain, bookDays, all OFF)
 from . import shop_reviews as _shop_reviews; app.include_router(_shop_reviews.router)  # the shop: reviews, compare, other stores, prices, reporting (shopReviews, shopCompare OFF)

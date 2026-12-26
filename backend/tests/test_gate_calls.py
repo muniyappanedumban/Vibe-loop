@@ -217,6 +217,13 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
         cache.clear()
         with SessionLocal() as db: who = db.get(_Mo.User, "u3").handle
         q = client.post("/admin/ads/gift", headers=admin, json={"to": who, "days": 7, "viewsADay": 1000, "places": ["feed"], "useWithinDays": 30, "reason": "gate calls"}); assert q.status_code == 202, q.text
+    with monkeypatch.context() as mp:      # what a RAJI helper wrote down (raji_helpers): always a second person
+        for k in ("rji", "rjiAdmin", "rajiHelpers"): mp.setitem(BASE["features"], k, True)
+        cache.clear(); from app import models_shop as _S
+        with SessionLocal() as db: db.merge(_S.ShopOffer(id="sof_gate1", name="Over", state="live", until_at=_Mo.now_ms() - 1000)); db.commit()
+        q = client.put("/admin/rji/helpers/coupons", headers=admin, json={"on": True, "reason": "gate calls"}); assert q.status_code == 200, q.text
+        q = client.post("/admin/rji/helpers/coupons/prepare", headers=admin, json={"check": "over", "note": "End this old offer today, please"}); assert q.status_code == 202, q.text
+        with SessionLocal() as db: db.delete(db.get(_S.ShopOffer, "sof_gate1")); db.commit()
     cache.clear()
     assert TARGETS - set(asked) == set()
 

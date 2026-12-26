@@ -560,6 +560,8 @@ import { ShopStoreDays, ShopStorePickups } from '../../shop/StoreDays';      // 
 Object.assign(ADDON_SCREENS, { ShopStoreDays, ShopStorePickups });
 import { ShopStorePantry } from '../../shop/StorePantry';      // ingredients of a store (shopPantry, OFF)
 Object.assign(ADDON_SCREENS, { ShopStorePantry });
+import { ShopTrial } from '../../shop/StoreTrial';      // test stores (storeTrial, OFF)
+Object.assign(ADDON_SCREENS, { ShopTrial });
 import { ShopStoreMoney, ShopStoreOffers } from '../../shop/StoreMoney';
 import { ShopStorePage } from '../../shop/StorePage';
 import { ShopHelp } from '../../shop/Help';

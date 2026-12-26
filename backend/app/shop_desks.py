@@ -3,7 +3,7 @@ import re
 from fastapi import HTTPException
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session, aliased
-from . import models as M, models_shop as S, shop_admin as SA, shop_base as B, shop_needs as N, shop_orders as OR
+from . import models as M, models_shop as S, shop_admin as SA, shop_base as B, shop_checks as CK, shop_needs as N, shop_orders as OR, shop_trial as TS
 from .shop_more import own, set_own
 from .kvutil import kv_lock
 
@@ -22,10 +22,10 @@ def _rs(n: int | None) -> str: return "not set" if n is None else f"₹{n / 100:
 # ---------------------------------------------------------------- stores
 @SA.desk("sellers", "Sellers", area="shop_stores")
 def sellers(db: Session, a: M.User, q: SA.Ask) -> dict:
-    tab = q.tab or "waiting"; off = _off(q); w = _place(q, {"look": [ST.state.in_(("open", "paused")), ST.decided_at.is_(None)], "open": [ST.state.in_(("open", "paused"))]}.get(tab, [ST.state == tab]))
+    tab = q.tab or "waiting"; off = _off(q); w = _place(q, {"look": [ST.state.in_(("open", "paused")), ST.decided_at.is_(None)], "open": [ST.state.in_(("open", "paused"))], "test": [ST.state.in_(TS.BEFORE), ST.settings["trial"]["until"].as_string().is_not(None)]}.get(tab, [ST.state == tab]))
     if q.q: w.append(ST.name.icontains(q.q, autoescape=True) | ST.town.icontains(q.q, autoescape=True) | (ST.pin == q.q))
     rows = list(db.scalars(select(ST).where(*w).order_by(ST.sent_at if tab in ("waiting", "look") else ST.sent_at.desc(), ST.id).offset(off).limit(q.limit + 1)))
-    return {"tabs": [{"key": k, "name": n} for k, n in (("waiting", "To check"), ("look", "Opened by RAJI, look at it"), ("open", "Open"), ("blocked", "Blocked"), ("refused", "Refused"))], "head": ["Store", "Kind", "Place", "Sent"], "rows": [{"id": s.id, "cells": [s.name, s.kind, f"{s.town} {s.pin}".strip(), {"at": s.sent_at} if s.sent_at else ""], "on": s.state == "open"} for s in rows[:q.limit]], "next": _page(rows, q, off)}
+    return {"tabs": [{"key": k, "name": n} for k, n in (("waiting", "To check"), ("look", "Opened by RAJI, look at it"), ("open", "Open"), ("blocked", "Blocked"), ("refused", "Refused"), *([("draft", "Not sent yet"), ("test", "Test stores")] if SA.live(db, "storeTrial") else []))], "settings": CK.settings(db) if q.where.all else [], "head": ["Store", "Kind", "Place", "Sent"], "rows": [{"id": s.id, "cells": [s.name, s.kind, f"{s.town} {s.pin}".strip(), {"at": s.sent_at} if s.sent_at else ""], "on": s.state == "open"} for s in rows[:q.limit]], "next": _page(rows, q, off)}
 
 SAYS = {"missing": "not added", "looking": "being checked", "again": "not right", "ended": "ended", "right": "right"}
 @SA.one("sellers")
@@ -36,13 +36,17 @@ def seller(db: Session, a: M.User, rid: str) -> dict | None:
     r = N.look(db, s); n = db.scalar(select(func.count()).select_from(I).where(I.store_id == rid, I.state == "live")); block = ("block", "Close it for now")      # one person's quick stop; a stop for good is the Warnings desk: two warnings, proof, two people
     acts = {"waiting": [("yes", "Yes, open the store"), ("no", "No, send it back")], "open": [*([("seen", "Looked at it, all right")] if s.decided_at is None else []), block], "paused": [block], "blocked": [("free", "Open it again")], "refused": [("yes", "Yes, open the store")]}.get(s.state, []); ours = rid in own(db)
     if s.state in ("open", "paused", "waiting"): acts = [*acts, ("notown", "It is not our own store") if ours else ("own", "This is a store of our own")]      # the bill comes from our company, no fee to ourselves
-    return {"title": s.name, "tags": [s.state, *(["our own store"] if ours else []), *(["a paper has ended"] if (s.settings or {}).get("paperEnded") else [])], "place": {"state": s.state_code, "district": s.district}, "facts": [["Kind", "", s.kind or "not set"], ["Address", "", f"{s.address}, {s.town} {s.pin}"], ["Products in the shop", "", n], ["Own page", "", s.site_url or "none"], ["Own app", "", s.app_url or "none"], ["Who checks this kind", "", {"raji": "RAJI", "person": "a person", "both": "RAJI, then a person"}[r["by"]]], ["Reason last time", "", s.reason]],
-            "table": {"head": ["Paper", "", "How it stands", "Until"], "rows": [[p["name"], p["how"], SAYS[p["state"]], {"at": p["until"]} if p["until"] else ""] for p in r["papers"]]}, "actions": [{"key": k, "name": x} for k, x in acts]}
+    return {"title": s.name, "tags": [s.state, *(["our own store"] if ours else []), *(["a paper has ended"] if (s.settings or {}).get("paperEnded") else [])], "place": {"state": s.state_code, "district": s.district}, "facts": [["Kind", "", s.kind or "not set"], ["Address", "", f"{s.address}, {s.town} {s.pin}"], ["Products in the shop", "", n], ["Own page", "", s.site_url or "none"], ["Own app", "", s.app_url or "none"], ["Who checks this kind", "", {"raji": "RAJI", "person": "a person", "both": "RAJI, then a person"}[r["by"]]], ["Reason last time", "", s.reason], *CK.facts(db, s), *TS.facts(db, s)],
+            "table": {"head": ["Paper", "", "How it stands", "Until"], "rows": [[p["name"], p["how"], SAYS[p["state"]], {"at": p["until"]} if p["until"] else ""] for p in r["papers"]]}, "actions": [*({"key": k, "name": x} for k, x in acts), *CK.paper_button(db, a, s), *TS.buttons(db, s)]}
+@SA.save("sellers")
+def sellers_save(db: Session, a: M.User, v: dict) -> None: CK.save(db, v)
 @SA.act("sellers")
 def seller_do(db: Session, a: M.User, rid: str, action: str, reason: str, values: dict) -> dict:
     s = db.get(ST, rid, with_for_update=True, populate_existing=True); now = M.now_ms()
     if a.id in B.people_of(db, s): raise HTTPException(403, "Somebody else must decide about this store")
     if action in ("own", "notown"): set_own(db, rid, action == "own"); return {"said": "It is a store of our own now" if action == "own" else "It is not a store of our own any more"}
+    if action in ("trial", "trial_end"): return TS.act(db, s, action, values)
+    if action == "papers": return CK.ask_paper(db, a, s, reason, values)
     if action == "seen": s.decided_at = now; return {"said": "Kept"}
     if action in ("yes", "free"):
         from .paper_log import may_finish
@@ -58,7 +62,7 @@ def seller_do(db: Session, a: M.User, rid: str, action: str, reason: str, values
     from .paper_log import add
     add(db, a, "store", "final", s.owner_id, {"yes": "yes", "no": "no", "block": "blocked", "free": "open again"}[action], ref=rid, kind=s.kind or "", reason=s.reason, remark=reason)
     B.tell(db, s.owner_id, {"yes": "Your store is open", "no": "Your store was not accepted", "block": "Your store is closed for now", "free": "Your store is open again"}[action], s.name + (f": {reason}" if s.reason else ""), "ShopStoreHome", s.id); return {"said": {"yes": "The store is open", "no": "Sent back", "block": "Closed for now: no new orders, the open ones finish", "free": "Open again"}[action] + money}
-ON_STORE: list = []      # f(db, store, action): yes, no, block, free. Returns what staff should know, or nothing (shop_pay.on_store: money back after a no)
+ON_STORE: list = [TS.on_store]      # f(db, store, action): yes, no, block, free. Returns what staff should know, or nothing (shop_pay.on_store: money back after a no)
 
 @SA.tile
 def stores_waiting(db: Session, a: M.User, w: SA.Where) -> dict:
@@ -79,9 +83,10 @@ def _twins(db: Session, i: S.ShopItem) -> list[str]:
 @SA.desk("products", "Products", area="shop_stores")
 def products(db: Session, a: M.User, q: SA.Ask) -> dict:
     tab = q.tab or "waiting"; off = _off(q); w = _place(q, [I.state == tab, *(I.find.contains(x, autoescape=True) for x in q.q.lower().split()[:6])])
+    if tab == "jump": w[0] = I.product_id.in_(CK.flagged())
     if tab in ("twice", "told"): w[0] = I.state == "live" if tab == "twice" else I.state.in_(("live", "hidden", "waiting")); w.append(_twin() if tab == "twice" else _told())
     rows = db.execute(select(I, M.Product, ST).join(M.Product, M.Product.id == I.product_id).join(ST, ST.id == I.store_id).where(*w).order_by(*((I.store_id, func.lower(M.Product.title)) if tab == "twice" else ()), I.updated_at if tab == "waiting" else I.updated_at.desc(), I.product_id).offset(off).limit(q.limit + 1)).all()
-    return {"tabs": [{"key": k, "name": n} for k, n in (("waiting", "To check"), ("live", "In the shop"), ("told", "Reported"), ("twice", "Same product twice"), ("blocked", "Blocked"), ("refused", "Refused"))], "head": ["Product", "Store", "Price", "Link to", "Sent"],
+    return {"tabs": [{"key": k, "name": n} for k, n in (("waiting", "To check"), ("live", "In the shop"), ("told", "Reported"), ("twice", "Same product twice"), *CK.tab(db), ("blocked", "Blocked"), ("refused", "Refused"))], "head": ["Product", "Store", "Price", "Link to", "Sent"],
             "rows": [{"id": i.product_id, "cells": [p.title, s.name, _rs(p.price or None), i.source_host or "", {"at": i.updated_at}], "on": i.state == "live"} for i, p, s in rows[:q.limit]], "next": _page(rows, q, off)}
 
 @SA.one("products")
@@ -89,13 +94,14 @@ def product(db: Session, a: M.User, rid: str) -> dict | None:
     i = db.get(I, rid); p = db.get(M.Product, rid) if i else None; s = db.get(ST, i.store_id) if i else None; k = db.get(S.ShopKind, i.kind_id) if i and i.kind_id else None
     if not i: return None
     acts = {"waiting": [("yes", "Yes, show it in the shop"), ("no", "No, send it back")], "live": [("block", "Block it")], "hidden": [("block", "Block it")], "refused": [("yes", "Yes, show it in the shop"), ("block", "Block it")], "blocked": [("free", "Let the store change it again")], "draft": []}[i.state]; acts = [{"key": x, "name": n} for x, n in acts]
+    if j := CK.flag(db, rid): acts.append({"key": "jumpok", "name": "The price is right"})
     same = _twins(db, i); told = [f"{r.reason}" for r in db.scalars(select(M.Report).where(M.Report.target == f"product:{rid}", M.Report.status.in_(("open", "escalated"))).order_by(M.Report.at.desc()).limit(20))]
     if same: acts.append({"key": "copy", "name": "It is a copy: hide it"})
     if i.state in ("live", "hidden", "waiting"): acts.append({"key": "words", "name": "Correct the words or take out a picture", "fields": [{"key": "name", "name": "Name", "kind": "text", "value": p.title, "must": True}, {"key": "about", "name": "Words", "note": "Empty: as they are", "kind": "text", "value": p.desc if len(p.desc) <= 500 else ""},
         *([{"key": "kind", "name": "Kind", "kind": "choice", "value": i.kind_id or "", "choices": [[x.id, x.name] for x in _kinds(db) if x.active]}]), *([{"key": "out", "name": "Take out a picture", "kind": "choice", "value": "", "choices": [[str(n + 1), f"Picture {n + 1}"] for n in range(len(i.pictures))]}] if len(i.pictures or []) > 1 else [])]})
     if i.state == "live" and SA.where_of(db, a).all: acts.append({"key": "first", "name": "Show it under Chosen by our team"} if rid not in shown(db)["ids"] else {"key": "unfirst", "name": "Take it out of Chosen by our team"})
     return {"title": p.title, "tags": [i.state, *(["18+"] if i.age18 else []), *(["No return"] if i.no_return else [])], "place": {"state": s.state_code, "district": s.district}, "pictures": i.pictures, "facts": [["Store", "", s.name], ["Kind", "", k.name if k else "not set"], ["Price", "GST inside" if i.gst_included else "GST comes on top", _rs(p.price or None)], ["Printed price (MRP)", "", _rs(i.was)],
-            ["GST", "", "not set" if i.gst_bps is None else f"{i.gst_bps / 100:g}%"], ["Words", "", p.desc[:1000]], ["Opens another page", "", i.url or "no"], ["Reason last time", "", i.reason or ""], *([["Open reports", "Decide them under Reports", f"{len(told)}: " + "; ".join(told)[:600]]] if told else []), *([["The same product in this store", "", ", ".join(same)[:400]]] if same else [])], "actions": acts}
+            ["GST", "", "not set" if i.gst_bps is None else f"{i.gst_bps / 100:g}%"], ["Words", "", p.desc[:1000]], ["Opens another page", "", i.url or "no"], ["Reason last time", "", i.reason or ""], *([["The price moved a lot", "Within one day", f"{_rs(j['was'])} to {_rs(j['now'])}, {j['percent']}%"]] if j else []), *([["Open reports", "Decide them under Reports", f"{len(told)}: " + "; ".join(told)[:600]]] if told else []), *([["The same product in this store", "", ", ".join(same)[:400]]] if same else [])], "actions": acts}
 
 def _words(db: Session, s: S.ShopStore, i: S.ShopItem, p: M.Product, v: dict) -> list[str]:
     """What our staff put right in a store's product. Never the price, the stock or a paper; no new picture, only one less."""
@@ -127,6 +133,8 @@ def product_do(db: Session, a: M.User, rid: str, action: str, reason: str, value
     i = db.get(I, rid, with_for_update=True, populate_existing=True); p = db.get(M.Product, rid); s = db.get(ST, i.store_id)
     if a.id in B.people_of(db, s, "products"): raise HTTPException(403, "Somebody else must decide about this store")      # nobody checks their own products
     if action in ("first", "unfirst"): return choose(db, a, rid, action == "first")
+    if action in ("jumpok", "block", "copy"): CK.seen(db, rid)
+    if action == "jumpok": return {"said": "Kept: the price is right"}
     if action in ("copy", "words"):
         if action == "copy":
             if not _twins(db, i): raise HTTPException(409, "There is no second one in the shop any more")

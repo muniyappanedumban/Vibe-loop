@@ -15,8 +15,8 @@ import { ringsOf, swipeOf, topOf, wholeOf, type RingKey } from './areaRules';
 
 const K = 'app.engines.AreaLook.';
 const RING: Record<RingKey, { tint: string; icon: IconName; to: string; name: () => string }> = {
-  steps: { tint: '#2F6BFF', icon: 'bolt', to: 'MyDayMove', name: () => $t(K + 'steps', 'Steps') }, minutes: { tint: '#A06BFF', icon: 'flame', to: 'MyDayActivity', name: () => $t(K + 'minutes', 'Minutes moved') },
-  water: { tint: '#23A6F0', icon: 'heart', to: 'MyDayFood', name: () => $t(K + 'water', 'Glasses of water') }, meals: { tint: '#FF9A3D', icon: 'book', to: 'MyDayFood', name: () => $t(K + 'meals', 'Meals noted') } };
+  steps: { tint: '#2F6BFF', icon: 'body', to: 'MyDayMove', name: () => $t(K + 'steps', 'Steps') }, minutes: { tint: '#A06BFF', icon: 'flame', to: 'MyDayActivity', name: () => $t(K + 'minutes', 'Minutes moved') },
+  water: { tint: '#23A6F0', icon: 'wave', to: 'MyDayFood', name: () => $t(K + 'water', 'Glasses of water') }, meals: { tint: '#FF9A3D', icon: 'sun', to: 'MyDayFood', name: () => $t(K + 'meals', 'Meals noted') } };
 /** My Day: up to four rings in one, all from what the person noted on this phone. A tap opens the page where it is noted. */
 export function DayRings({ totals, open, onOpen }: { totals: Partial<Record<RingKey, number>>; open: RingKey[]; onOpen: (route: string) => void }) {
   const r = ringsOf(totals, open); if (!r.length) return null; const all = wholeOf(r);

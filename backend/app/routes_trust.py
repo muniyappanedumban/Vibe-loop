@@ -403,6 +403,7 @@ def build_export(db: Session, u: M.User, req: Request | None, by: str, own_only:
                 "postViews": raw('SELECT post_id AS "postId", day, watch_ms AS "watchMs", completed, source FROM post_views WHERE viewer_id = :u ORDER BY day DESC LIMIT 5000', u=u.id)}
     other, miss = ({}, []) if no_chats else export_other_tables(db, u.id); incomplete += miss
     if other.get("employees"): from .employees import mine as _work; other["employees"] = _work(db, u, 5000)      # sealed in the row; opened only here
+    if other.get("shop_stores"): from .shop_checks import given as _given; other["shop_stores"] = _given(db, u.id, other["shop_stores"])      # who we may call, opened only here
     if other.get("shop_addresses"): from .shop_erase import copy as _shop_copy; other["shop_addresses"] = _shop_copy(db, u.id)      # encrypted in the row; opened only here
     if not no_chats: other["money_books"] = __import__("app.money_book", fromlist=["copy"]).copy(db, u.id)      # their money books and bills
     emergency = __import__("app.emergency", fromlist=["export"]).export(db, u.id) if by == u.handle else None

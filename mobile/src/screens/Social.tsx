@@ -1,4 +1,5 @@
 import { tapBack } from '../lib/rtl';
+import { TwoSides } from '../components/TwoSides';
 import { sayWith } from '../lib/sayWith';
 import { many } from '../lib/plural';
 import { FirstLine } from '../components/Glyph';
@@ -453,11 +454,11 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
       {(p as any).poll ? (
         <View style={{ marginHorizontal: 14, marginTop: 10, padding: vsp(10), borderRadius: 14, backgroundColor: C.bg }}>
           <Text style={{ fontWeight: '700', marginBottom: 6, color: C.ink }}>{(p as any).poll.q}</Text>
-          {(p as any).poll.options.map((o: any, i: number) => { const tot = (p as any).poll.options.reduce((a: number, x: any) => a + (x.votes || 0), 0) || 1; return (
+          <TwoSides poll={(p as any).poll} onVote={vote} busy={voting !== null}>{(p as any).poll.options.map((o: any, i: number) => { const tot = (p as any).poll.options.reduce((a: number, x: any) => a + (x.votes || 0), 0) || 1; return (
             <Pressable accessibilityRole="button" key={i} onPress={() => vote(i)} disabled={voting !== null} accessibilityState={{ busy: voting === i, disabled: voting !== null, selected: (p as any).poll.myVote === i }} style={{ opacity: voting !== null && voting !== i ? 0.6 : 1, minHeight: 44, paddingVertical: S.xs, borderRadius: R.sm, marginTop: 5, overflow: 'hidden', backgroundColor: C.surface, justifyContent: 'center', paddingHorizontal: vsp(10) }} accessibilityLabel={`Vote ${o.text}, ${o.votes || 0}`}>
               <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${((o.votes || 0) / tot) * 100}%`, backgroundColor: C.violetSoft }} />
               <Fx on={moPoll} kind="pop" changesOnly trigger={(p as any).poll.myVote === i}><Text style={{ fontWeight: '700', color: C.ink }}>{voting === i ? '… ' : (p as any).poll.myVote === i ? <><SkyGlyph name="check" off="✓" size={14} /> </> : ''}{o.text} · {o.votes || 0}{quizWord((p as any).poll, i)}</Text></Fx>
-            </Pressable>); })}
+            </Pressable>); })}</TwoSides>
           <QuizSays poll={(p as any).poll} mine={!!p.mine || p.by === 'me'} ink={C.ink} />
         </View>) : null}
       {inDetail ? <PostDoors p={p} author={c?.name} vote={vote} /> : null}

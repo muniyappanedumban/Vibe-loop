@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
-from . import models as M, models_shop as S, shop_base as B, shop_guides as G, shop_links as L, shop_needs as N, shop_orders as OR, shop_stock as K
+from . import models as M, models_shop as S, shop_base as B, shop_checks as CK, shop_guides as G, shop_links as L, shop_needs as N, shop_orders as OR, shop_stock as K
 from .crypto_store import decrypt
 from .db import get_db
 from .ratelimit import write_limit
@@ -83,6 +83,7 @@ def new_store(b: StoreIn, u: M.User = Depends(WRITE), db: Session = Depends(get_
     from .models_ads import Advertiser
     B.need(db, u); _adult(db, u)
     if not b.name: raise HTTPException(422, "Give the store a name")
+    w = B.where_pin(db, b.pin) if b.pin else {}; CK.may_join(db, u, b.kind or "", w.get("state_code", ""), w.get("district", ""))
     db.get(M.User, u.id, with_for_update=True)
     if db.scalar(select(func.count()).select_from(ST).where(ST.owner_id == u.id, ST.state != "closed")) >= 20: raise HTTPException(409, "You can have 20 stores")
     s = ST(owner_id=u.id, name=b.name, advertiser_id=db.scalar(select(Advertiser.id).where(Advertiser.owner_id == u.id)), services=[], order_ways=["loopvib"], hours={}, settings={}); db.add(s); db.flush(); _set(db, u, s, b); out = store_json(db, s, "owner"); db.commit(); return out
@@ -101,7 +102,7 @@ def patch_store(sid: str, b: StorePatch, u: M.User = Depends(WRITE), db: Session
 
 READY = (("address", "Add the address"), ("pin", "Add the PIN code"), ("hours", "Add the opening hours"), ("services", "Choose how orders are brought"), ("order_ways", "Choose how people order"))
 class PauseIn(BaseModel): until: int | None = None
-BEFORE_OPEN: list = []      # f(db, store) -> why it can't open yet, or None (shop_pay.may_sell: a plan or a fee, when the admin asks for one)
+BEFORE_OPEN: list = [CK._missing]      # f(db, store) -> why it can't open yet, or None (shop_pay.may_sell: a plan or a fee, when the admin asks for one; shop_checks: who we may call)
 @router.get("/shop/stores/{sid}/papers")
 def papers(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """What this store needs, what is optional, and how each paper stands. Added in the Trust vault (POST /me/trust/docs)."""
@@ -118,10 +119,11 @@ def _do(do: str, sid: str, b: PauseIn | None, u: M.User, db: Session) -> dict:
         if s.state == "waiting": return store_json(db, s, "owner")
         if s.state not in ("draft", "refused"): raise HTTPException(409, "This store was checked already")
         B.need(db, u); _adult(db, u)
+        if s.decided_at is None: CK.may_join(db, u, s.kind, s.state_code, s.district)      # a store staff sent back may go on
         if miss := next((say for f, say in READY if not getattr(s, f)), None): raise HTTPException(422, miss)
         r = N.look(db, s, [s.kind])
         if r["closed"]: raise HTTPException(409, "This kind of store isn't open on LoopVib yet")
-        if lack := next((p for p in r["papers"] if not N.fine(p) and p["state"] in ("missing", "again", "ended")), None): raise HTTPException(409, {"code": "paper", "message": f"Add your {lack['name']} first", "paper": lack["paper"]})
+        if lack := CK.lack(db, s, r["papers"]) or next((p for p in r["papers"] if not N.fine(p) and p["state"] in ("missing", "again", "ended")), None): raise HTTPException(409, {"code": "paper", "message": f"Add your {lack['name']} first", "paper": lack["paper"]})
         if why := next((w for f in BEFORE_OPEN if (w := f(db, s))), None): raise HTTPException(409, why)
         G.must_see(db, u, "store", "open", G.kinds_of(s))
         s.state, s.sent_at, s.reason = "open" if r["ok"] and r["by"] == "raji" else "waiting", now, ""      # RAJI alone: open at once, a person looks at it afterwards
@@ -185,7 +187,7 @@ class ProductIn(BaseModel):
     name: str | None = Field(None, min_length=2, max_length=120); about: str | None = Field(None, max_length=4000); price: int | None = Price; was: int | None = Price; kindId: str | None = Field(None, max_length=60); pictures: list[str] | None = Field(None, max_length=10); videos: list[str] | None = Field(None, max_length=3)
     unit: str | None = Field(None, max_length=30); brand: str | None = Field(None, max_length=60); sku: str | None = Field(None, max_length=60); barcode: str | None = Field(None, pattern=r"^\d{0,14}$"); grams: int | None = Field(None, ge=0, le=1_000_000); gstBps: int | None = Field(None, ge=0, le=4000); gstIncluded: bool | None = None; hsn: str | None = Field(None, pattern=r"^\d{0,8}$")
     details: list[Detail] | None = Field(None, max_length=30); services: list[Service] | None = Field(None, max_length=4); orderWays: list[OrderWay] | None = Field(None, max_length=3); url: str | None = Field(None, max_length=600); returnDays: int | None = Field(None, ge=0, le=365); noReturn: bool | None = None; age18: bool | None = None
-    combo: list[Inside] | None = Field(None, max_length=20); bulk: list[Step] | None = Field(None, max_length=8); mostPerOrder: int | None = Field(None, ge=1, le=999); offeredLater: bool | None = None; state: Literal["draft", "live", "hidden"] | None = None
+    combo: list[Inside] | None = Field(None, max_length=20); bulk: list[Step] | None = Field(None, max_length=8); mostPerOrder: int | None = Field(None, ge=1, le=999); offeredLater: bool | None = None; state: Literal["draft", "live", "hidden"] | None = None; sure: bool = False      # sure: yes to "the price jumps" (shop_checks)
 class ProductNew(ProductIn): name: str = Field(min_length=2, max_length=120); stock: int | None = Field(None, ge=0, le=1_000_000); lowAt: int | None = Field(None, ge=0, le=1_000_000); key: str = Field(pattern=KEY)
 PLAIN = {"brand": "brand", "sku": "sku", "barcode": "barcode", "hsn": "hsn", "unit": "unit", "grams": "grams", "gstBps": "gst_bps", "gstIncluded": "gst_included", "services": "services", "orderWays": "order_ways", "returnDays": "return_days", "noReturn": "no_return", "age18": "age18", "mostPerOrder": "most_per_order", "offeredLater": "offered_later", "was": "was"}
 NEVER_NULL = {"brand": "", "sku": "", "barcode": "", "hsn": "", "unit": "", "gstIncluded": True, "noReturn": False, "age18": False, "offeredLater": False}
@@ -207,6 +209,7 @@ def _fill(db: Session, u: M.User, s: S.ShopStore, i: S.ShopItem, p: M.Product, b
     if d.get("name") and d["name"].strip() != p.title: p.title = d["name"].strip(); look = True
     if d.get("about") is not None: p.desc = d["about"].strip()
     if "price" in d:
+        if not new: CK.jumped(db, s, p.id, p.title, old, d["price"], b.sure)
         p.price = d["price"] or 0
         if not new: from .shop_prices import noted; noted(db, p, old)   # gap part 11: price history and alerts (OFF)
     if "kindId" in d and d["kindId"] != i.kind_id:
@@ -295,7 +298,7 @@ def patch_product(sid: str, pid: str, b: ProductIn, u: M.User = Depends(WRITE), 
     s = _may_sell(db, u, sid); i, p = _own(db, s, pid); look = _fill(db, u, s, i, p, b, False); _state(db, s, i, p, b.state, look); db.flush(); out = _jsons(db, [(i, p)])[0]; db.commit(); return out
 
 class VarIn(BaseModel): id: str | None = Field(None, max_length=40); name: str = Field(min_length=1, max_length=60); options: dict[str, str] = Field(default_factory=dict, max_length=5); price: int | None = Price; was: int | None = Price; sku: str = Field("", max_length=60); barcode: str = Field("", pattern=r"^\d{0,14}$"); picture: str | None = Field(None, max_length=200); stock: int | None = Field(None, ge=0, le=1_000_000)
-class VarsIn(BaseModel): variants: list[VarIn] = Field(max_length=60)
+class VarsIn(BaseModel): variants: list[VarIn] = Field(max_length=60); sure: bool = False
 @router.put("/shop/stores/{sid}/products/{pid}/variants")
 def put_variants(sid: str, pid: str, b: VarsIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     """The whole list. One that isn't in it any more is switched off, not deleted: old orders still name it."""
@@ -307,6 +310,7 @@ def put_variants(sid: str, pid: str, b: VarsIn, u: M.User = Depends(WRITE), db: 
         if x.id and x.id not in have: raise HTTPException(404, "That size is not in this product")
         if x.was is not None and x.price and x.was < x.price: raise HTTPException(422, "The price is above the printed price (MRP)")
         v = have.get(x.id) or next((v for v in have.values() if v.name.lower() == x.name.strip().lower() and v.id not in keep), None) or S.ShopVariant(id=M.nid("svr"), product_id=pid, name=""); old = v.price
+        if x.price != old and old: CK.jumped(db, s, pid, f"{p.title}, {x.name.strip()}", old, x.price, b.sure, v.id)
         if x.picture and x.picture != v.picture: B.files(db, u, [x.picture], 1); look = True
         v.name, v.options, v.price, v.was, v.sku, v.barcode, v.picture, v.pos, v.active = x.name.strip(), x.options, x.price, x.was, x.sku, x.barcode, x.picture, n, True; db.add(v); db.flush(); keep.add(v.id)
         if x.price and x.price != old: db.add(S.ShopPrice(product_id=pid, variant_id=v.id, price=x.price))
