@@ -1,5 +1,5 @@
 # Every page of the admin panel is opened and every button pressed once, on a throw-away copy inside the runner (owner, 26 Dec: "every button must work").
-# Fails on a script error, a 5xx answer or an empty page, and when the server does not send what a page reads. Nothing is deployed; no key or secret is used.
+# Fails on a script error, a 5xx answer or an empty page, when the server does not send what a page reads, and when a page does not fit a phone. Nothing is deployed; no key or secret is used.
 name: Admin buttons
 
 on:
@@ -27,7 +27,7 @@ jobs:
         image: postgres:16-alpine
         env: { POSTGRES_USER: vibeloop, POSTGRES_PASSWORD: vibeloop, POSTGRES_DB: vibeloop_e2e }
         ports: ["5432:5432"]
-        options: --health-cmd "pg_isready -U vibeloop" --health-interval 5s --health-retries 20
+        options: --health-cmd "pg_isready -U vibeloop -d vibeloop_e2e" --health-interval 5s --health-retries 20
     env:
       DATABASE_URL: postgresql+psycopg://vibeloop:vibeloop@localhost:5432/vibeloop_e2e
     steps:
@@ -68,12 +68,13 @@ jobs:
         if: ${{ !cancelled() && matrix.part == 3 }}
         working-directory: admin
         run: node scripts/phone-check.mjs
-      # Only a list for the repairs (in the run's summary), it fails nothing: these pages were not all repaired yet.
-      - name: Every page on a phone (a list)
+      # All 214 pages were clean on 26 Dec, so a fault here is new. The list also stands in the run's summary.
+      - name: Every page on a phone (320 to 390 px, full and with a broken connection)
         if: ${{ !cancelled() }}
-        continue-on-error: true
         working-directory: admin
-        run: PART=${{ matrix.part }} PARTS=4 MODES=full,broken LOOKS=light node scripts/phone-check.mjs all | tee -a "$GITHUB_STEP_SUMMARY"
+        run: |
+          set -o pipefail
+          PART=${{ matrix.part }} PARTS=4 MODES=full,broken LOOKS=light node scripts/phone-check.mjs all | tee -a "$GITHUB_STEP_SUMMARY"
       - name: API log on failure
         if: failure()
         run: tail -100 api.log
