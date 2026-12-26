@@ -1,3 +1,4 @@
+import { vibeCapsuleOn } from '../lib/vibeModules';
 import { sayWith } from '../lib/sayWith';
 import { vsp } from '../theme/tokens';
 import { ListLoading, EmptyNote } from '../components/ListStates';
@@ -55,6 +56,7 @@ const when = (t: number) => dateTime(new Date(t), { day: 'numeric', month: 'shor
 
 // ---------------- hubs ----------------
 export function GlowExtras({ navigation }: any) {
+  const capsules = useConfig(s => vibeCapsuleOn(s.cfg.features)) ? 'VibeCapsules' : 'Capsules';   // one list on the server: the newer page while it is on
   const items = [
     { k: 'glow.dailySpark', route: 'DailySpark', icon: 'spark', title: 'Daily Spark', sub: 'One question a day — answer to see everyone else’s' },
     { k: 'glow.capsules', route: 'Capsules', icon: 'lock', title: 'Time Capsules', sub: 'Seal a note today, open it on a date you choose' },
@@ -65,7 +67,7 @@ export function GlowExtras({ navigation }: any) {
     <QuestsCard />
     <ModuleLinks side="glow" navigation={navigation} />
     <VibeSyncCard navigation={navigation} />
-    <Card>{items.map(i => <Row key={i.route} icon={i.icon as any} title={i.title} sub={i.sub} onPress={() => navigation.navigate(i.route)} />)}
+    <Card>{items.map(i => <Row key={i.route} icon={i.icon as any} title={i.title} sub={i.sub} onPress={() => navigation.navigate(i.route === 'Capsules' ? capsules : i.route)} />)}
       {!items.length ? <Text style={T.small}>{$t("app.screens.Addons.extras_are_switched_off_right_now", "Extras are switched off right now.")}</Text> : null}</Card></Screen>;
 }
 export function HushExtras({ navigation }: any) {

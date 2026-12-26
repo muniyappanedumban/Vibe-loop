@@ -13,6 +13,8 @@ import { istToMs } from '../schedules';
 import { EMPTY, MODELS, SUBJECTS, WHY, creditProblem, grantBody, hasUses, stateOf, timesWords, type Credit, type Grant } from '../accessGrants';
 import { Off } from '../TurnOn';
 import { FeatureCard } from './FeatureCard';
+import { GroupPick, useKinds } from './GroupPick';
+import { groupWords } from '../groupPick';
 
 const day = (t: number | null) => (t ? new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' }) : 'no end');
 const MODES: [string, string][] = [['both', 'Glow and Hush'], ['glow', 'Glow'], ['hush', 'Hush']];
@@ -22,7 +24,7 @@ export function AccessDesk() {
   const { Card, Pill } = KIT;
   const rules = useApi<{ items: Grant[] }>('/admin/access/grants'), items = rules.data?.items; const feats = (useApi<{ key: string }[]>('/admin/features/registry').data ?? []).map(x => x.key).sort(); const [f, setF] = useState(EMPTY); const [ends, setEnds] = useState(''); const [starts, setStarts] = useState('');
   const [ask, setAsk] = useState({ user: '', feature: '', mode: 'glow' }); const [said, setSaid] = useState<string | null>(null);
-  const [c, setC] = useState<Credit>({ uid: '', kind: 'credit', amount: '', reason: '' }); const [idem, setIdem] = useState(key);
+  const kinds = useKinds(!!items?.some(x => x.subject === 'group')).data?.items ?? []; const [c, setC] = useState<Credit>({ uid: '', kind: 'credit', amount: '', reason: '' }); const [idem, setIdem] = useState(key);
   const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const run = async (fn: () => Promise<void>) => { setBusy(true); setMsg(null); try { await fn(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const add = () => { const r = grantBody(f, istToMs(ends), Date.now(), istToMs(starts)); if (r.problem) { setMsg(r.problem); return; }
@@ -50,7 +52,7 @@ export function AccessDesk() {
     </Card>
     <Card title="Give or refuse access">
       <p className="muted small">A rule for one person beats a rule for a zone or group. The law, the safety rules and a feature that is switched off always win.</p>
-      <div className="row">{sel('Who', f.subject, SUBJECTS, subject => setF({ ...f, subject }))}<input aria-label="Their id" placeholder="Their id" value={f.subjectId} onChange={e => setF({ ...f, subjectId: e.target.value })} />
+      <div className="row">{sel('Who', f.subject, SUBJECTS, subject => setF({ ...f, subject, subjectId: '' }))}{f.subject === 'group' ? <GroupPick value={f.subjectId} set={subjectId => setF({ ...f, subjectId })} plain /> : <input aria-label="Their id" placeholder="Their id" value={f.subjectId} onChange={e => setF({ ...f, subjectId: e.target.value })} />}
         <input aria-label="Feature" list="access-features" placeholder="Feature" value={f.feature} onChange={e => setF({ ...f, feature: e.target.value })} />{sel('App', f.mode, MODES, mode => setF({ ...f, mode }))}{sel('Access', f.model, MODELS, model => setF({ ...f, model }))}</div>
       <div className="row">{f.model === 'partial' ? <input aria-label="Parts" placeholder="Parts, separated by commas" value={f.parts} onChange={e => setF({ ...f, parts: e.target.value })} /> : null}
         {f.model === 'paid' ? <input aria-label="Price code" placeholder="Price-book code" value={f.priceCode} onChange={e => setF({ ...f, priceCode: e.target.value })} /> : null}
@@ -60,7 +62,7 @@ export function AccessDesk() {
         <input aria-label="Reason" placeholder="Why (kept in the audit log)" maxLength={300} value={f.reason} onChange={e => setF({ ...f, reason: e.target.value })} /><button className="btn sm" disabled={busy} onClick={add}>Save</button></div>
     </Card>
     <Card title={`Access rules · ${items?.length ?? '…'}`}><div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr><th>Who</th><th>Feature</th><th>App</th><th>Access</th><th>Until</th><th>Why</th><th /></tr></thead><tbody>
-      {(items ?? []).map(g => { const s = stateOf(g, Date.now()); return <tr key={g.id}><td>{g.subject} <code>{g.subjectId}</code></td><td>{g.feature}</td><td>{g.mode}</td>
+      {(items ?? []).map(g => { const s = stateOf(g, Date.now()); return <tr key={g.id}><td>{SUBJECTS.find(([k]) => k === g.subject)?.[1] ?? g.subject} {g.subject === 'group' ? groupWords(g.subjectId, kinds) : <code>{g.subjectId}</code>}</td><td>{g.feature}</td><td>{g.mode}</td>
         <td>{MODELS.find(([k]) => k === g.model)?.[1] ?? g.model}{g.parts?.length ? `: ${g.parts.join(', ')}` : ''}{g.uses ? `, ${timesWords(g.uses)}` : ''} <Pill tone={s === 'active' ? 'mint' : 'gray'}>{s}</Pill></td><td>{day(g.endAt)}</td><td className="small">{g.reason}</td>
         <td>{s === 'active' || s === 'not started' ? <button className="btn sm ghost" disabled={busy} onClick={() => end(g)}>End</button> : null}</td></tr>; })}
       {items && !items.length ? <tr><td colSpan={7} className="muted small">No access rules.</td></tr> : null}</tbody></table></div>

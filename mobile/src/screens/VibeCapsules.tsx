@@ -1,6 +1,7 @@
 // R167-08 VibeCapsule, Glow part (tab vibeloop7): capsules to myself and on my own Drop (GET/POST /vibe-capsules). A capsule into a chat is a planned
 // message (tab vibeloop2's chat). features.vibeCapsule (strict OFF), Time Capsules' own switch and my own off, asked by the server.
 import { sayWith } from '../lib/sayWith';
+import { useSectionOn } from '../lib/useSection';
 import React, { useEffect, useState } from 'react';
 import { askPlace } from '../lib/placePerm';
 import { Text } from 'react-native';
@@ -21,7 +22,7 @@ const SPOTS = 'vl.capsulePlaces';   // capsule id -> the place's position, kept 
 type Spot = { placeId: string; name: string; lat: number; lng: number };
 
 export function VibeCapsules({ route, navigation }: any) {
-  const on = useConfig(s => vibeCapsuleOn(s.cfg.features)); const postId: string | undefined = route?.params?.postId;
+  const on = useConfig(s => vibeCapsuleOn(s.cfg.features)); const postId: string | undefined = route?.params?.postId; const more = useSectionOn('Capsules');
   const [d, setD] = useState<Cap[] | null>(null); const [err, setErr] = useState<string | null>(null); const [title, setTitle] = useState(''); const [text, setText] = useState('');
   const load = () => { if (!online()) return; setErr(null); call<{ items: Cap[] }>('GET', '/vibe-capsules').then(r => setD(r.items)).catch(e => setErr(e?.message ?? 'Could not load')); };
   useEffect(() => { if (on) load(); }, [on]);
@@ -49,6 +50,7 @@ export function VibeCapsules({ route, navigation }: any) {
       <Field value={text} onChangeText={setText} maxLength={5000} multiline placeholder={$t("app.screens.VibeCapsules.text_ph", "What should it say?")} />
       <Btn title={$t("app.screens.VibeCapsules.seal", "Seal for a week")} disabled={!title.trim() || !text.trim()} onPress={make} style={{ marginTop: S.sm, marginBottom: S.md }} />
     </> : null}
+    {on && !postId && more ? <Row icon="clock" title={$t("app.screens.VibeCapsules.more", "Longer, for friends, or delete one")} sub={$t("app.screens.VibeCapsules.more_sub", "One month to five years, and capsules your friends opened")} onPress={() => navigation.navigate('Capsules')} /> : null}
     {on && placeOn && !postId ? <>
       <Field value={q} onChangeText={setQ} maxLength={80} placeholder={$t("app.screens.VibeCapsules.place_ph", "Or open it at a place")} onSubmitEditing={find} />
       {found.map(p => <Row key={p.placeId} icon="search" title={p.name} onPress={() => { setSpot(p); setFound([]); }} />)}
