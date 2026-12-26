@@ -1,3 +1,4 @@
+import { Many, Pick as PickRow, PickAll } from './pages/BulkBar';
 import { PersonBox } from './pages/PersonBox';
 import { noted } from './noted';
 import { FestivalToday, useFestOff, type Today } from './pages/FestivalToday';
@@ -3861,8 +3862,10 @@ function ReviewsPage() {
     <Card title="Moderation queue" extra={<div className="row"><Tabs v={type} set={setType} opts={[['', 'All'], ['vouch', 'Vouches'], ['product', 'Real Talk'], ['partner', 'Compared products']]} />
       <select aria-label="status filter" value={status} onChange={e => setStatus(e.target.value)}><option value="">Any status</option><option value="visible">Visible</option><option value="hidden">Hidden</option></select></div>}>
       <SavedFilterBar table="reviews" f={{ type: [type, v => setType(v as typeof type)], status: [status, setStatus] }} />
-      <Gate rs={[r]}>{() => <table><thead><tr><th>Review</th><th>About</th><th>Rating</th><th>By</th><th>When</th><th>Status</th><th /></tr></thead><tbody>
-        {r.data!.map(x => <tr key={x.id} className={x.status === 'hidden' ? 'dim' : ''}>
+      <Gate rs={[r]}>{() => <Many ids={r.data!.map(x => x.id)} name={id => { const x = r.data!.find(y => y.id === id); return x ? `${x.targetLabel}: ${x.text || 'no text'}`.slice(0, 90) : id; }} done={r.reload} acts={[
+        ...([['hidden', 'Hide'], ['visible', 'Show']] as const).map(([status, n]) => ({ key: status, name: n, plain: true, no: (id: string) => r.data!.find(x => x.id === id)?.status === status ? 'Already so' : null, each: (id: string) => api(`/admin/reviews/${id}`, { method: 'PATCH', body: { status } }) })),
+        { key: 'del', name: 'Delete', danger: true, plain: true, note: 'Deleted for good. Hide them instead if you may want them back.', each: id => api(`/admin/reviews/${id}`, { method: 'DELETE' }) }]}>{pk => <table><thead><tr><PickAll p={pk} /><th>Review</th><th>About</th><th>Rating</th><th>By</th><th>When</th><th>Status</th><th /></tr></thead><tbody>
+        {r.data!.map(x => <tr key={x.id} className={x.status === 'hidden' ? 'dim' : ''}><PickRow p={pk} id={x.id} name={x.targetLabel} />
           <td className="rvtext"><span className="row"><Pill tone={x.type === 'vouch' ? 'violet' : 'gray'}>{REVIEW_NAME[x.type]}</Pill>{x.context && <span className="tag">{x.context}</span>}{x.verifiedPurchase && <Pill tone="mint">verified buyer</Pill>}</span><small>{x.text || <i>no text</i>}</small></td>
           <td className="small"><b>{x.targetLabel}</b><br /><span className="mono muted">{x.targetId}</span></td><td>{stars(x.rating)}</td>
           <td className="mono small">{x.author?.handle}</td><td className="muted small">{when(x.at)}</td>
@@ -3870,7 +3873,7 @@ function ReviewsPage() {
           <td className="r nowrap"><button className="btn sm ghost" disabled={busy} onClick={() => run(() => api(`/admin/reviews/${x.id}`, { method: 'PATCH', body: { status: x.status === 'visible' ? 'hidden' : 'visible' } }), x.status === 'visible' ? 'Review hidden' : 'Review shown', r.reload)}>{x.status === 'visible' ? 'Hide' : 'Show'}</button>
             <button className="btn sm danger" disabled={busy} onClick={async () => await sure('Delete this review for good?') && run(() => api(`/admin/reviews/${x.id}`, { method: 'DELETE' }), 'Review deleted', r.reload)}>Delete</button></td></tr>)}
         {!r.data!.length && <tr><td colSpan={7} className="empty">No reviews match.</td></tr>}
-      </tbody></table>}</Gate>
+      </tbody></table>}</Many>}</Gate>
     </Card>
   </>;
 }

@@ -1,5 +1,6 @@
 /* Metro and bus lines (switches "Metro and bus lines", "Live times" and "Official booking sites" in the list on the same page). For looking only.
    GET, POST /admin/travel/lines · DELETE /admin/travel/lines/{id} · PUT, DELETE /admin/travel/lines/{id}/feed · POST .../feed/test */
+import { Many, Pick, PickAll } from './BulkBar';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { Quiet } from '../TurnOn';
@@ -28,10 +29,10 @@ export function TravelLines() {
     <p className="note">Lines with their stops in order, from open data. People only look: there is no booking. Each file names its source, and people see it. The files are made on the server from open data; the technical team does that.</p>
     <div className="row"><label>Load line files <input type="file" accept="application/json" multiple disabled={busy} onChange={x => { setLoad(x.target.files?.length ? [...x.target.files] : null); x.target.value = ''; }} /></label></div>
     {load ? <BulkPanel verb="Load" rows={load.map(f => ({ id: f.name, label: f.name }))} send={sendFiles} onClose={changed => { setLoad(null); if (changed) r.reload(); }} /> : null}
-    {r.data.sets.length ? <table className="mt"><thead><tr><th>Place</th><th>Lines</th><th>Stops</th><th>Data of</th><th>Live times</th><th></th></tr></thead><tbody>
-      {r.data.sets.map(s => <tr key={s.id}><td><b>{s.name}</b><br /><span className="note">{s.credit}</span></td><td>{(Object.keys(s.count) as Mode[]).map(m => `${MODE[m]} ${s.count[m]}`).join(', ')}</td><td>{s.stops}</td><td>{s.date}</td>
+    {r.data.sets.length ? <Many ids={r.data.sets.map(s => s.id)} name={id => r.data!.sets.find(s => s.id === id)?.name ?? id} done={r.reload} acts={[{ key: 'del', name: 'Remove', danger: true, plain: true, note: 'You can load the files again.', each: id => api(`/admin/travel/lines/${id}`, { method: 'DELETE' }) }]}>{pk => <table className="mt"><thead><tr><PickAll p={pk} /><th>Place</th><th>Lines</th><th>Stops</th><th>Data of</th><th>Live times</th><th></th></tr></thead><tbody>
+      {r.data!.sets.map(s => <tr key={s.id}><Pick p={pk} id={s.id} name={s.name} /><td><b>{s.name}</b><br /><span className="note">{s.credit}</span></td><td>{(Object.keys(s.count) as Mode[]).map(m => `${MODE[m]} ${s.count[m]}`).join(', ')}</td><td>{s.stops}</td><td>{s.date}</td>
         <td>{s.feed ? <Pill tone={s.feed.on ? 'mint' : 'gray'}>{s.feed.on ? 'feed set' : 'feed off'}</Pill> : 'None'}</td>
-        <td><button className="btn sm ghost" disabled={busy} onClick={() => edit(s)}>Live feed</button> <button className="btn sm ghost" disabled={busy} onClick={async () => { if (await sure(`Remove the lines of ${s.name}? You can load the file again.`)) void run(() => api(`/admin/travel/lines/${s.id}`, { method: 'DELETE' }), `${s.name} removed`); }}>Remove</button></td></tr>)}</tbody></table> : <p className="note">No line file is loaded yet.</p>}
+        <td><button className="btn sm ghost" disabled={busy} onClick={() => edit(s)}>Live feed</button> <button className="btn sm ghost" disabled={busy} onClick={async () => { if (await sure(`Remove the lines of ${s.name}? You can load the file again.`)) void run(() => api(`/admin/travel/lines/${s.id}`, { method: 'DELETE' }), `${s.name} removed`); }}>Remove</button></td></tr>)}</tbody></table>}</Many> : <p className="note">No line file is loaded yet.</p>}
     {r.data.sets.filter(s => s.id === open).map(s => <div key={s.id} className="mt"><h4>{`Live times for ${s.name} (optional)`}</h4>
       {!s.stopNumbers ? <p className="note">The stops of this file have no numbers, so no live feed can be matched to them. Load the transport company's own timetable file first.</p> : <>
         <p className="note">A GTFS Realtime address (trip updates) of the transport company. Without one, people read “No live times here”. The key is stored encrypted and never shown again.</p>
