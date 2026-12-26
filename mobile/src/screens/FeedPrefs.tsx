@@ -14,6 +14,7 @@ import { MyAlgorithmRow } from './MyAlgorithm';
 import { KeepSearches } from '../components/FoundParts';
 import { FeedDiscovery } from '../components/FeedDiscovery';
 import { StoryPeople } from '../components/StoryPeople';
+import { date } from '../lib/locale';
 
 type Pref = { id: number; kind: 'interested' | 'ni' | 'hide' | 'mute'; targetType: string; target: string; scope?: string; reason?: string; until?: number | null; user?: { name: string; handle: string } };
 type Prefs = { items: Pref[]; blocked: { user: { name: string } }[]; restricted: { user: { name: string } }[]; durations: string[] };
@@ -68,7 +69,7 @@ export function FeedPrefs({ navigation }: any) {
         {(['ni', 'hide', 'mute', 'interested'] as const).map(k => { const xs = prefs.items.filter(p => p.kind === k); return (
           <Section key={k} title={`${KIND[k]} (${xs.length})`} action={xs.length ? 'Reset' : undefined} onAction={() => reset(k)}><Card>
             {!xs.length ? <Text style={T.small}>{k === 'ni' ? 'Use “Not interested” on any post to see less like it.' : k === 'mute' ? 'Nothing muted.' : k === 'hide' ? 'Nothing hidden.' : 'Nothing marked.'}</Text> :
-              xs.map(p => <Row key={p.id} icon="eye" title={what(p)} sub={[p.scope && p.scope !== 'all' ? p.scope : '', p.reason?.replace(/_/g, ' ') ?? '', p.until ? `until ${new Date(p.until).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}` : ''].filter(Boolean).join(' · ')} right={<Btn small kind="ghost" title={$t("app.screens.FeedPrefs.undo", "Undo")} onPress={() => undo(p)} />} />)}
+              xs.map(p => <Row key={p.id} icon="eye" title={what(p)} sub={[p.scope && p.scope !== 'all' ? p.scope : '', p.reason?.replace(/_/g, ' ') ?? '', p.until ? `until ${date(new Date(p.until), { day: 'numeric', month: 'numeric', year: 'numeric' })}` : ''].filter(Boolean).join(' · ')} right={<Btn small kind="ghost" title={$t("app.screens.FeedPrefs.undo", "Undo")} onPress={() => undo(p)} />} />)}
             {k === 'mute' ? <View style={{ marginTop: 8 }}><Field value={kw} onChangeText={setKw} placeholder={$t("app.screens.FeedPrefs.mute_a_word_or_phrase", "Mute a word or phrase")} maxLength={60} />
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 6 }}>{(prefs.durations ?? ['24h', '7d', '30d', 'forever']).map(d => <Chip key={d} label={d === 'forever' ? 'Until I unmute' : d} active={dur === d} onPress={() => setDur(d)} />)}</View>
               <Btn small title={$t("app.screens.FeedPrefs.mute", "Mute")} disabled={!kw.trim()} onPress={muteWord} /></View> : null}

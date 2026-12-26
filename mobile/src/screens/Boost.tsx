@@ -15,9 +15,10 @@ import { useNewest } from '../lib/newest';
 import { boostCount, boostViews } from '../lib/boostRules';
 import { SandboxBadge } from './Business';
 import { Mo } from '../lib/motionKit';
+import { num, date } from '../lib/locale';
 
-const inr = (p?: number) => `₹${((p ?? 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
-const day = (t?: number) => (t ? new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '—');
+const inr = (p?: number) => `₹${num((p ?? 0) / 100, 2)}`;
+const day = (t?: number) => (t ? date(new Date(t), { day: 'numeric', month: 'short' }) : '—');
 
 /** The disclosure shown on every boosted Drop / Blink. */
 export const BoostedTag = ({ label }: { label?: string }) => <Tag label={(label || 'Boosted').toUpperCase()} color={C.white} bg={C.night} />;
@@ -48,7 +49,7 @@ export function BoostCreate({ navigation, route }: any) {
       {preview ? <Card><Text style={T.small}>“{preview.slice(0, 140)}”</Text></Card> : null}
       {q && !q.enabled ? <OffNote text={$t("app.screens.Boost.spark_boost_is_switched_off_right_now", "Spark Boost is switched off right now.")} />
         : q && !q.canBuy ? <Card style={{ marginTop: S.md }}><Text style={T.small}>{$t("app.screens.Boost.boosts_are_for_adults_18", "Boosts are for adults (18+).")}</Text></Card> : (<>
-        <Field label={`Budget (₹${q ? `, minimum ₹${(q.minBudget / 100).toLocaleString('en-IN')}` : ''})`} value={budget} onChangeText={v => setBudget(v.replace(/[^0-9]/g, ''))} keyboardType="number-pad" />
+        <Field label={`Budget (₹${q ? `, minimum ₹${num(q.minBudget / 100, 3)}` : ''})`} value={budget} onChangeText={v => setBudget(v.replace(/[^0-9]/g, ''))} keyboardType="number-pad" />
         <Text style={[T.tiny, { marginBottom: 8 }]}>{$t("app.screens.Boost.days", "DAYS")}</Text>
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: S.md }}>{[1, 3, 7, 14, 30].filter(d => !q || d <= q.maxDays).map(d => <Chip key={d} label={`${d} day${d > 1 ? 's' : ''}`} active={days === d} onPress={() => setDays(d)} />)}</View>
         <Text style={[T.tiny, { marginBottom: 8 }]}>{$t("app.screens.Boost.how_much_extra_reach", "HOW MUCH EXTRA REACH")}</Text>

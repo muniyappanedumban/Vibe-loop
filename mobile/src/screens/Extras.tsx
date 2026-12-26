@@ -72,6 +72,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AssessmentsRow } from './Assessments';
 import { TrustScoreCard } from '../components/OwnScores';
 import { countWord } from '../lib/glowGaps';
+import { dateTime } from '../lib/locale';
 
 export function Emoji({ route }: any) {
   const ins = useSafeAreaInsets();
@@ -489,7 +490,7 @@ function SyncCard({ navigation }: any) {
   const ss = useSession(); const on = ss.mode === 'online';
   return (
     <Card style={{ marginBottom: S.lg, borderColor: on ? C.mint : C.tangerine }}>
-      <Row icon={on ? 'globe' : 'eye'} tint={on ? noGreen('#0D795C') : C.tangerine} title={on ? signedInLabel(ss.accounts.find(a => a.id === ss.activeId)?.handle, ss.email) : 'Signed out'} sub={on ? `${__DEV__ ? ss.apiUrl + ' · ' : ''}${ss.lastSync ? 'synced ' + new Date(ss.lastSync).toLocaleTimeString('en-IN') : 'not synced'}${ss.error ? ' · ' + ss.error : ''}` : 'Sign in to see your account.'} />
+      <Row icon={on ? 'globe' : 'eye'} tint={on ? noGreen('#0D795C') : C.tangerine} title={on ? signedInLabel(ss.accounts.find(a => a.id === ss.activeId)?.handle, ss.email) : 'Signed out'} sub={on ? `${__DEV__ ? ss.apiUrl + ' · ' : ''}${ss.lastSync ? 'synced ' + dateTime(new Date(ss.lastSync), { hour: 'numeric', minute: '2-digit', second: '2-digit' }) : 'not synced'}${ss.error ? ' · ' + ss.error : ''}` : 'Sign in to see your account.'} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {on ? <Btn small kind="ghost" icon="undo" title={$t("app.screens.Extras.sync_now", "Sync now")} onPress={() => refresh()} style={{ flex: 1 }} /> : null}
         {on ? null : <Btn small kind="prism" title={$t("app.screens.Extras.sign_in", "Sign in")} onPress={() => navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] })} style={{ flex: 1 }} />}

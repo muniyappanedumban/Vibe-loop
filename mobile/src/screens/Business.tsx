@@ -61,9 +61,10 @@ import { altOf, buttonsFor, firstWay, fitWay, freeKindProblem, freeProblem, gift
 import { isVideoUrl } from '../lib/uploads';
 import { AdRun, AdStateTag, AdWho, EasyAd, useAdOptions, whoLine } from '../ads/shopAd';
 import { anyWho, NO_WHO, whoBody, whoProblem, type AdOptions } from '../lib/shopAd';
+import { num, date } from '../lib/locale';
 
-const inr = (p?: number | null) => `₹${((p ?? 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
-const day = (t?: number) => (t ? new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '—');
+const inr = (p?: number | null) => `₹${num((p ?? 0) / 100, 2)}`;
+const day = (t?: number) => (t ? date(new Date(t), { day: 'numeric', month: 'short' }) : '—');
 const CATS = ['retail', 'food', 'education', 'entertainment', 'tech', 'services', 'travel', 'beauty', 'fitness', 'local', 'other'];
 const STATUS: Record<string, [string, string]> = { draft: [C.inkSoft, C.track], pending: [C.warn, C.warnSoft], changes: [C.warn, C.warnSoft], approved: [C.money, C.moneySoft], scheduled: [C.violet, C.violetSoft], active: [C.money, C.moneySoft],
   paused: [C.inkSoft, C.track], rejected: [C.danger, C.dangerSoft], cancelled: [C.inkSoft, C.track], completed: [C.violet, C.violetSoft], verified: [C.money, C.moneySoft], suspended: [C.danger, C.dangerSoft], on_hold: [C.danger, C.dangerSoft], archived: [C.inkSoft, C.track] };
@@ -187,7 +188,7 @@ function CampaignForm({ navigation, route, o }: { navigation: any; route: any; o
   const allowed: string[] = (acct.d?.policy?.placements ?? ['feed', 'explore']); const minBudget = (acct.d?.policy?.minBudget ?? 50000) / 100;
   const [interests, setInterests] = useState<string[]>([]); const [adultsOnly, setAdultsOnly] = useState(false);
   // admin price per placement when the server sends one (policy.placementPrices: { place: { cpm|perDay paise } })
-  const priceOf = (k: string): string | undefined => { const h = k.startsWith('hush_') ? hushSku(k) : null; if (h) return `${h.slab ? 'from ' : ''}₹${(h.price / 100).toLocaleString('en-IN')} placement rate`; const p = acct.d?.policy?.placementPrices?.[k]; if (!p) return undefined; const v = p.cpm ?? p.perDay; return v ? `₹${(v / 100).toLocaleString('en-IN')} ${p.cpm ? 'per 1,000 views' : 'per day'}` : undefined; };
+  const priceOf = (k: string): string | undefined => { const h = k.startsWith('hush_') ? hushSku(k) : null; if (h) return `${h.slab ? 'from ' : ''}₹${num(h.price / 100, 3)} placement rate`; const p = acct.d?.policy?.placementPrices?.[k]; if (!p) return undefined; const v = p.cpm ?? p.perDay; return v ? `₹${num(v / 100, 3)} ${p.cpm ? 'per 1,000 views' : 'per day'}` : undefined; };
   const bundlesOn = useSwitch('adBundles'); const bundles = useLoad<{ items: AdBundle[] }>(bundlesOn ? '/business/ad-bundles' : null);      // staff's ready choices: places, days and one price
   const [places, setPlaces] = useState<string[]>(['feed']); const [budget, setBudget] = useState('500'); const [daily, setDaily] = useState(''); const [days, setDays] = useState(7);
   const [title, setTitle] = useState(''); const [body, setBody] = useState(''); const [cta, setCta] = useState('Learn more'); const [url, setUrl] = useState<string>(typeof pre.url === 'string' ? pre.url : ''); const [look, setLook] = useState<Look | null>(null), tray = useMediaTray(look === 'carousel' ? 10 : look === 'blink' ? o?.storyPages ?? 1 : 1);
@@ -282,7 +283,7 @@ function CampaignForm({ navigation, route, o }: { navigation: any; route: any; o
         <Card style={{ marginTop: S.md }}><Row icon="shield" title={$t("app.screens.Business.adults_only_18", "Adults only (18+)")} sub={$t("app.screens.Business.required_for_restricted_categories", "Required for restricted categories")} right={<Toggle value={adultsOnly} onChange={setAdultsOnly} label={$t("app.screens.Business.adults_only", "Adults only")} />} /></Card>
       </>) : step === 2 ? (<>
         {bundlesOn && bundles.d?.items?.length ? <View style={{ marginBottom: S.md }}><Text style={T.h3}>{$t('app.adBundles.title', 'Bundles')}</Text><Text style={[T.small, { marginBottom: 8 }]}>{$t('app.adBundles.sub', 'One price for all of it. You can still change everything.')}</Text>
-          {bundles.d.items.map(b => { const on = b.days === days && Number(budget) * 100 === b.price && b.placements.length === places.length && b.placements.every(x => places.includes(x)); return <Card key={b.name} style={{ marginBottom: 8, borderColor: on ? C.violet : C.line }} onPress={() => { setPlaces(b.placements); setDays(b.days); setBudget(String(b.price / 100)); setDaily(''); }}><Row icon={on ? 'check' : 'layers'} title={`${b.name}, ₹${(b.price / 100).toLocaleString('en-IN')}`} sub={[b.line, b.placements.map(p => PLACES.find(x => x[0] === p)?.[1] ?? p).join(', '), $t('app.adBundles.days', '{n} days').replace('{n}', String(b.days))].filter(Boolean).join(' · ')} /></Card>; })}</View> : null}
+          {bundles.d.items.map(b => { const on = b.days === days && Number(budget) * 100 === b.price && b.placements.length === places.length && b.placements.every(x => places.includes(x)); return <Card key={b.name} style={{ marginBottom: 8, borderColor: on ? C.violet : C.line }} onPress={() => { setPlaces(b.placements); setDays(b.days); setBudget(String(b.price / 100)); setDaily(''); }}><Row icon={on ? 'check' : 'layers'} title={`${b.name}, ₹${num(b.price / 100, 3)}`} sub={[b.line, b.placements.map(p => PLACES.find(x => x[0] === p)?.[1] ?? p).join(', '), $t('app.adBundles.days', '{n} days').replace('{n}', String(b.days))].filter(Boolean).join(' · ')} /></Card>; })}</View> : null}
         {PLACES.map(([k, t]) => allowed.includes(k)
           ? <Card key={k} style={{ marginBottom: 8, borderColor: places.includes(k) ? C.violet : C.line }} onPress={() => toggle(places, setPlaces, k)}><Row icon={places.includes(k) ? 'check' : 'image'} title={t} sub={priceOf(k)} /></Card>
           : <Card key={k} style={{ marginBottom: 8, opacity: 0.5 }}><Row icon="lock" title={t} sub={k.startsWith('hush_') ? 'Turned off by LoopVib' : 'Not open to advertisers yet'} /></Card>)}
@@ -291,7 +292,7 @@ function CampaignForm({ navigation, route, o }: { navigation: any; route: any; o
         {al && ap.ways.length ? <WayChoice a={al} list={ap.ways} way={wayNow} onWay={pickWay} /> : paid?.text ? <Text accessibilityRole={paidNo ? 'alert' : undefined} style={[T.small, { marginBottom: 8 }, paidNo ? { color: C.danger } : null]}>{paid.text}</Text> : null}
         {isFree ? null : <>
         <BudgetDial rupees={Number(budget) || 0} max={Math.max(minBudget * 10, Number(budget) || 0)} min={minBudget} onChange={n => setBudget(String(n))} under={$t('app.adBundles.days', '{n} days').replace('{n}', String(days))} />
-        <Field label={`Total budget (₹, minimum ₹${minBudget.toLocaleString('en-IN')})`} value={budget} onChangeText={v => setBudget(v.replace(/[^0-9]/g, ''))} keyboardType="number-pad" />
+        <Field label={`Total budget (₹, minimum ₹${num(minBudget, 3)})`} value={budget} onChangeText={v => setBudget(v.replace(/[^0-9]/g, ''))} keyboardType="number-pad" />
         <Field label={$t("app.screens.Business.daily_cap_optional", "Daily cap (₹, optional)")} value={daily} onChangeText={v => setDaily(v.replace(/[^0-9]/g, ''))} keyboardType="number-pad" />
         </>}
         <Text style={[T.tiny, { marginBottom: 8 }]}>{$t("app.screens.Business.run_for", "RUN FOR")}</Text>
@@ -326,7 +327,7 @@ function CampaignForm({ navigation, route, o }: { navigation: any; route: any; o
           <Row icon="bolt" title={name} sub={`${kind === 'sponsored_post' ? 'Boost a post' : kind === 'learn' ? `Learn Route: ${places2.find(l => l.id === lrId)?.name ?? ''}` : 'Promote my profile'} · ${goals.find(o => o[0] === objective)?.[1]}`} />
           <Row icon="users" title={$t("app.screens.Business.audience", "Audience")} sub={`${interests.length ? interests.join(', ') : 'Everyone in Glow'}${at && placed ? ` · ${km} km around ${at.label}` : 'cities' in where ? ` · ${(where.cities as string[]).join(', ')}` : ''}${adultsOnly ? ' · 18+' : ''}${more && whoLine(who, o!) ? ` · ${whoLine(who, o!)}` : ''}`} />
           <Row icon="image" title={$t("app.screens.Business.placements", "Placements")} sub={places.map(p => PLACES.find(x => x[0] === p)?.[1]).join(', ')} />
-          {isFree ? <Row icon="gift" title={(giftId ? $t('app.ads.plain.gift_days', 'Gift from LoopVib over {n} days') : $t('app.ads.plain.free_days', 'Free ad over {n} days')).replace('{n}', String(days))} sub={$t('app.ads.plain.no_money', 'No money is taken')} /> : <Row icon="cash" title={`₹${Number(budget).toLocaleString('en-IN')} over ${days} days`} sub={daily ? `Up to ₹${daily} a day` : 'No daily cap'} />}
+          {isFree ? <Row icon="gift" title={(giftId ? $t('app.ads.plain.gift_days', 'Gift from LoopVib over {n} days') : $t('app.ads.plain.free_days', 'Free ad over {n} days')).replace('{n}', String(days))} sub={$t('app.ads.plain.no_money', 'No money is taken')} /> : <Row icon="cash" title={`₹${num(Number(budget), 3)} over ${days} days`} sub={daily ? `Up to ₹${daily} a day` : 'No daily cap'} />}
           <Row icon="text" title={title} sub={body || '—'} />
         </Card>)}
       <View style={{ flexDirection: 'row', gap: 8, marginTop: S.lg }}>

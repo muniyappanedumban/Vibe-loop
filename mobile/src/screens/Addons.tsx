@@ -31,6 +31,7 @@ import { ADDON_ENTRIES } from './extras/index';
 import { extraShown } from '../lib/sectionSwitches';
 import { Mo } from '../lib/motionKit';
 import { VibeSyncCard } from '../components/VibeSyncCard';
+import { dateTime } from '../lib/locale';
 
 type U = { id: string; name: string; handle: string } | null;
 function useLoad<X>(path: string | null): [X | null, string | null, () => void] {
@@ -46,7 +47,7 @@ const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
 const addon = (path: string) => { const a = (useConfig.getState().cfg as any).addons; const [m, k] = path.split('.'); return a?.[m]?.[k] !== false; };
 const extra = (e: { route: string; flag?: string }) => { const c = useConfig.getState().cfg as any; return extraShown(e, c.addons, c.features); };
 const money = (minor: number, cur: string) => `${cur === 'INR' ? '₹' : cur + ' '}${(minor / 100).toFixed(2)}`;
-const when = (t: number) => new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = (t: number) => dateTime(new Date(t), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 // ---------------- hubs ----------------
 export function GlowExtras({ navigation }: any) {

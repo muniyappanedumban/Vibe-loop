@@ -17,6 +17,7 @@ import { useNewest } from '../../lib/newest';
 import { C, S, T } from '../../theme/tokens';
 import { ago } from '../../lib/util';
 import { parseWhen } from '../../lib/whenField';
+import { dateTime } from '../../lib/locale';
 
 type U = { id: string; name: string; handle: string } | null;
 
@@ -31,8 +32,8 @@ const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
   ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.extras.B15.try_again", "Try again")} onPress={retry} style={{ marginTop: 10 }} /></Card>
   : <ListLoading style={{ marginTop: 30 }} />;
 const Empty = ({ text }: { text: string }) => <Text style={[T.small, { marginTop: S.md }]}>{text}</Text>;
-const when = (t: number) => new Date(t).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-const clock = (t: number) => new Date(t).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+const when = (t: number) => dateTime(new Date(t), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const clock = (t: number) => dateTime(new Date(t), { hour: '2-digit', minute: '2-digit' });
 // "2026-11-20 18:30" (or "2026-11-20") → epoch ms; NaN when malformed
 // "6:30" / "06:30" → the next time that clock time comes round (today or tomorrow); NaN when malformed
 const nextClock = (s: string) => { const m = s.trim().match(/^(\d{1,2}):(\d{2})$/); if (!m || +m[1] > 23 || +m[2] > 59) return NaN;

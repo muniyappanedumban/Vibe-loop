@@ -23,6 +23,7 @@ import { uploadMedia } from '../lib/uploads';
 import { mediaUri } from '../lib/mediaUri';
 import { useSkyline } from '../theme/skylineHooks';
 import { SkylineProfileCard } from '../components/SkylineProfileCard';
+import { date } from '../lib/locale';
 export { usePages };
 
 type Page = { live: boolean; handle: string; about: string; logo?: string | null; cover?: string | null; hours?: Day[] | null; showPhone?: boolean; showAddress?: boolean; category?: string; buttons?: Record<string, boolean> | null; closed?: string[] | null; removed?: { reason: string; hold?: boolean } | null };
@@ -94,7 +95,7 @@ export function BusinessPageEdit({ navigation }: any) {
     <Header title={title} sub={b.name} />
     <ToggleRow label={$t('app.screens.BusinessPage.show_page', 'People can see this page')} value={f.live} onChange={v => setF({ ...f, live: v })} />
     <Field label={$t('app.screens.BusinessPage.id', 'Business @ID')} value={f.handle} onChangeText={v => setF({ ...f, handle: v.replace(/^@/, '').toLowerCase() })} autoCapitalize="none" autoCorrect={false} maxLength={20} editable={!locked} />
-    <Text style={[T.small, { marginBottom: 8 }]}>{locked ? `${$t('app.screens.BusinessPage.id_from', 'You can change it again on')} ${new Date(b.handleFrom!).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}` : $t('app.screens.BusinessPage.id_once', 'After a change, you can change it again in 30 days.')}</Text>
+    <Text style={[T.small, { marginBottom: 8 }]}>{locked ? `${$t('app.screens.BusinessPage.id_from', 'You can change it again on')} ${date(new Date(b.handleFrom!), { day: 'numeric', month: 'numeric', year: 'numeric' })}` : $t('app.screens.BusinessPage.id_once', 'After a change, you can change it again in 30 days.')}</Text>
     <Field label={$t('app.screens.BusinessPage.about', 'About')} value={f.about} onChangeText={v => setF({ ...f, about: v })} multiline maxLength={600} />
     {pic('logo', $t('app.screens.BusinessPage.logo', 'Logo'))}{pic('cover', $t('app.screens.BusinessPage.cover', 'Cover picture'))}
     <Text style={[T.h3, { marginTop: 4 }]}>{$t('app.screens.BusinessPage.hours', 'Opening hours')}</Text>

@@ -7,7 +7,7 @@ import { C, S, T } from '../../theme/tokens';
 import { Btn, Card, Chip, Field, LoadState, Row, ToggleRow, useToast } from '../../components/UI';
 import { FieldRow } from '../../components/FieldRow';
 import { Icon } from '../../components/Icon';
-import { inDigits, inr, validINPhone } from '../../lib/locale';
+import { inDigits, inr, validINPhone, clockTime } from '../../lib/locale';
 import { t as $t, useSwitch } from '../../lib/config';
 import { PhoneField } from '../../components/PhoneField';
 import { PaySheet } from '../../components/PaySheet';
@@ -140,7 +140,7 @@ function Placed({ o, navigation }: { o: Order & { pay?: Pay | null }; navigation
 }
 
 // Delivery slots: a row of days, then the times of that day in a compact grid (owner 19 Dec, grocery).
-const hm = (t: number) => new Date(t).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+const hm = (t: number) => clockTime(new Date(t));
 const dayOf = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
 function SlotPick({ slots, at, onPick }: { slots: { from: number; to: number }[] | null; at: number | null | undefined; onPick: (t: number) => void }) {
   const days = [...new Set((slots ?? []).map(x => dayOf(x.from)))]; const [day, setDay] = useState<number | null>(null); const d = day ?? (at ? dayOf(at) : days[0]);

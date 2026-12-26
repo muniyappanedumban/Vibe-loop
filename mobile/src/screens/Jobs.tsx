@@ -15,15 +15,15 @@ import { MoreRows } from '../components/ShowMore';
 import { confirm } from '../lib/dialog';
 import { parseWhen } from '../lib/whenField';
 import { t as $t, useConfig } from '../lib/config';
-import { ist } from '../lib/locale';
+import { ist, num, dateTime, date } from '../lib/locale';
 import { BookingPay, useBookingPay } from '../components/BookingPay';
 
 const MODES: Record<string, string> = { onsite: 'On-site', remote: 'Remote', hybrid: 'Hybrid' };
 const TYPES: Record<string, string> = { full_time: 'Full-time', part_time: 'Part-time', contract: 'Contract', internship: 'Internship', freelance: 'Freelance' };
 const STATUS: Record<string, string> = { applied: 'Applied', reviewing: 'Being reviewed', shortlisted: 'Shortlisted', interview: 'Interview', offered: 'Offer', hired: 'Hired', rejected: 'Not selected', withdrawn: 'Withdrawn' };
-const inr = (n?: number | null) => n == null ? '' : `₹${n.toLocaleString('en-IN')}`;
+const inr = (n?: number | null) => n == null ? '' : `₹${num(n, 3)}`;
 const pay = (j: any) => j.salaryMin || j.salaryMax ? `${inr(j.salaryMin)}${j.salaryMax ? ` – ${inr(j.salaryMax)}` : '+'}` : 'Salary not listed';
-const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const when = (ms: number) => dateTime(new Date(ms), { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const WHEN = { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' } as const;
 
 function JobRow({ j, onPress }: { j: any; onPress: () => void }) {
@@ -81,7 +81,7 @@ export function JobDetail({ route, navigation }: any) {
       <Card style={{ marginBottom: 10 }}>
         <Text style={T.small}>{MODES[j.workMode]}{j.location ? ` · ${j.location}` : ''}{j.state ? `, ${j.state}` : ''} · {TYPES[j.jobType]}{j.durationMonths ? ` · ${j.durationMonths} months` : ''}</Text>
         {j.workMode === 'remote' ? null : <OnMap place={[j.location, j.state].filter(Boolean).join(', ')} />}
-        <Text style={T.small}>{pay(j)} · {j.expMin}{j.expMax != null ? `–${j.expMax}` : '+'} yrs · {j.vacancies} opening{j.vacancies > 1 ? 's' : ''} · apply by {new Date(j.deadlineAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</Text>
+        <Text style={T.small}>{pay(j)} · {j.expMin}{j.expMax != null ? `–${j.expMax}` : '+'} yrs · {j.vacancies} opening{j.vacancies > 1 ? 's' : ''} · apply by {date(new Date(j.deadlineAt), { day: 'numeric', month: 'short', year: 'numeric' })}</Text>
         {j.skills?.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{j.skills.map((s: string) => <Tag key={s} label={s} />)}</View> : null}
         <Text style={[T.body, { marginTop: 10 }]}>{j.description}</Text>
         <Text style={[T.small, { marginTop: 8 }]}>Real employers never ask you to pay. Report this job if anyone does.</Text>
@@ -115,8 +115,8 @@ export function MyApplications({ navigation }: any) {
       {err ? <LoadError msg={err} onRetry={load} /> : !rows ? <SkeletonCard media={false} /> : !rows.length ? <LoadState empty={"You haven't applied to any jobs yet."} /> :
         rows.map(a => <Card holds key={a.id} style={{ marginBottom: 8 }} onPress={() => navigation.navigate('JobDetail', { id: a.jobId })}>
           <Text style={T.h3}>{a.job?.title ?? 'Job'}</Text>
-          <Text style={T.small}>{STATUS[a.status] ?? a.status} · updated {new Date(a.updatedAt ?? a.at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}{a.job?.status && a.job.status !== 'open' ? ` · job: ${plainState(a.job.status, $t)}` : ''}</Text>
-          <View style={{ marginTop: 6 }}>{(a.history ?? []).map((h: any, i: number) => <Text key={i} style={T.small}>• {STATUS[h.status] ?? h.status} — {new Date(h.at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</Text>)}</View>
+          <Text style={T.small}>{STATUS[a.status] ?? a.status} · updated {date(new Date(a.updatedAt ?? a.at), { day: 'numeric', month: 'short', year: 'numeric' })}{a.job?.status && a.job.status !== 'open' ? ` · job: ${plainState(a.job.status, $t)}` : ''}</Text>
+          <View style={{ marginTop: 6 }}>{(a.history ?? []).map((h: any, i: number) => <Text key={i} style={T.small}>• {STATUS[h.status] ?? h.status} — {date(new Date(h.at), { day: 'numeric', month: 'short', year: 'numeric' })}</Text>)}</View>
           {!['hired', 'rejected', 'withdrawn'].includes(a.status) ? <Btn small kind="ghost" title="Withdraw" onPress={() => withdraw(a.id)} /> : null}
         </Card>)}
     </Screen>{toast}</View>

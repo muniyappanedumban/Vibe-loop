@@ -14,6 +14,7 @@ import { useNewest } from '../lib/newest';
 import { itemId, useCatalogOn } from '../lib/catalog10k';
 import { downloadFile } from '../lib/downloadPdf';
 import { toIsoDate } from '../lib/whenField';
+import { dateTime, date as fmtDate } from '../lib/locale';
 
 function useLoad<X>(path: string): [X | null, string | null, () => void] {
   const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null); const ask = useNewest();
@@ -46,7 +47,7 @@ export function FocusModes() {
         {!d ? (err ? <LoadError msg={err} onRetry={reload} /> : <ListLoading />) : (<>
           <Card>
             <Text style={T.h3}>{d.current ? `${MODES.find(m => m[0] === d.current)?.[1]} is on` : 'No focus mode on'}</Text>
-            {d.until ? <Text style={T.small}>Until {new Date(d.until).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</Text> : null}
+            {d.until ? <Text style={T.small}>Until {dateTime(new Date(d.until), { hour: '2-digit', minute: '2-digit' })}</Text> : null}
             {d.current ? <Btn small kind="ghost" title="Turn off" onPress={() => run(() => call('POST', '/me/focus/activate', { mode: null }), 'Focus off')} style={{ marginTop: 10 }} /> : null}
           </Card>
           {on ? MODES.map(([k, label]) => {
@@ -92,7 +93,7 @@ export function Tasks() {
         {!d ? (err ? <LoadError msg={err} onRetry={reload} /> : <ListLoading />) : !d.items.length ? <EmptyNote icon="check" text="No tasks yet." /> : (
           <Card style={{ marginTop: 12 }}>{d.items.map(t => (
             <Row key={t.id} icon={t.done ? 'check' : 'clock'} title={t.title} tint={t.priority === 'high' ? C.danger : C.violet}
-              sub={[t.due ? `Due ${new Date(t.due).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}` : null, t.checklist.length ? `${t.checklist.filter(c => c.done).length}/${t.checklist.length} done` : null, t.owner ? 'Shared with you' : null].filter(Boolean).join(' · ') || undefined}
+              sub={[t.due ? `Due ${fmtDate(new Date(t.due), { day: 'numeric', month: 'short', year: 'numeric' })}` : null, t.checklist.length ? `${t.checklist.filter(c => c.done).length}/${t.checklist.length} done` : null, t.owner ? 'Shared with you' : null].filter(Boolean).join(' · ') || undefined}
               onPress={() => toggle(t)} />))}</Card>)}
       </Screen>
       {toast}
@@ -165,7 +166,7 @@ export function Calendar() {
           <Card style={{ marginTop: 12 }}>{d.items.map(e => (
             <View key={e.id}>
               <Row icon={e.kind === 'event' ? 'clock' : 'spark'} title={e.title}
-                sub={[new Date(e.at).toLocaleString('en-IN', e.kind === 'event' ? { dateStyle: 'medium', timeStyle: 'short' } : { day: 'numeric', month: 'long' }), e.kind !== 'event' ? 'every year' : null, e.location, e.countdownMs ? `in ${Math.ceil(e.countdownMs / 86400000)} days` : null, e.owner ? `invited · ${e.myRsvp ?? 'no answer yet'}` : null].filter(Boolean).join(' · ')}
+                sub={[dateTime(new Date(e.at), e.kind === 'event' ? { dateStyle: 'medium', timeStyle: 'short' } : { day: 'numeric', month: 'long' }), e.kind !== 'event' ? 'every year' : null, e.location, e.countdownMs ? `in ${Math.ceil(e.countdownMs / 86400000)} days` : null, e.owner ? `invited · ${e.myRsvp ?? 'no answer yet'}` : null].filter(Boolean).join(' · ')}
                 right={sure === e.id ? <Tag label={$t("app.screens.Personal.tap_again_remove", "Tap again to remove")} /> : undefined} onPress={e.owner ? undefined : () => { if (sure === e.id) { setSure(''); del(e); } else setSure(e.id); }} />
               {e.owner ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>{['yes', 'maybe', 'no'].map(a => <Chip key={a} label={a} active={e.myRsvp === a} onPress={() => rsvp(e, a)} />)}</View> : null}
             </View>))}<Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Personal.tap_to_remove", "Tap your own event twice to remove it.")}</Text>
@@ -210,7 +211,7 @@ export function Timers() {
           <Text style={T.h3}>Daily goal</Text>
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>{[0, 30, 60, 120].map(m => <Chip key={m} label={m ? `${m} min` : 'None'} active={(h.goal?.dailyMin ?? 0) === m} onPress={() => setGoal(m)} />)}</View>
         </Card> : null}
-        {!h ? (err ? <LoadError msg={err} onRetry={reload} /> : null) : h.items.length ? <Card style={{ marginTop: 12 }}>{h.items.slice(0, 10).map(s => <Row key={s.id} icon="clock" title={`${plainKind(s.kind, $t)} · ${s.minutes} min`} sub={new Date(s.startedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} />)}</Card> : null}
+        {!h ? (err ? <LoadError msg={err} onRetry={reload} /> : null) : h.items.length ? <Card style={{ marginTop: 12 }}>{h.items.slice(0, 10).map(s => <Row key={s.id} icon="clock" title={`${plainKind(s.kind, $t)} · ${s.minutes} min`} sub={dateTime(new Date(s.startedAt), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} />)}</Card> : null}
       </Screen>
       {toast}
     </View>

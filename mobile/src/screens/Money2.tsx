@@ -11,7 +11,7 @@ import { PlanTrial } from '../components/PlanTrial';
 import { PlayPlans } from '../components/PlayPlans';
 import { t as $t } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
-import { date } from '../lib/locale';
+import { date, num } from '../lib/locale';
 import { tall, twoLines } from '../lib/tall';
 import { rupees } from '../lib/billPreview';
 // Admin-switchable money features. Each screen renders only when the server config enables it (money && feature).
@@ -60,7 +60,7 @@ export function PayMethods({ kind }: { kind?: PayKind } = {}) {
   const upi = m.upi?.enabled ? `UPI${[m.upi.intent && 'app', m.upi.collect && 'UPI ID', m.upi.qr && 'QR'].filter(Boolean).length ? ` (${[m.upi.intent && 'app', m.upi.collect && 'UPI ID', m.upi.qr && 'QR'].filter(Boolean).join(' · ')})` : ''}` : null;
   const ways = [upi, m.card && 'cards', m.netbanking && 'netbanking', m.wallet && 'wallets'].filter(Boolean);
   const onlyUpi = m.upi?.enabled && !m.card && !m.netbanking && !m.wallet;
-  return <Text style={[T.small, { marginBottom: 8 }]}>{ways.length ? `Pay by ${ways.join(', ')}.` : 'Payments are paused right now.'}{m.minOrder ? ` Minimum ₹${(m.minOrder / 100).toLocaleString('en-IN')}.` : ''}{onlyUpi && m.upi?.maxPerTxn ? ` UPI limit ₹${(m.upi.maxPerTxn / 100).toLocaleString('en-IN')} per payment.` : ''}</Text>;
+  return <Text style={[T.small, { marginBottom: 8 }]}>{ways.length ? `Pay by ${ways.join(', ')}.` : 'Payments are paused right now.'}{m.minOrder ? ` Minimum ₹${num(m.minOrder / 100, 3)}.` : ''}{onlyUpi && m.upi?.maxPerTxn ? ` UPI limit ₹${num(m.upi.maxPerTxn / 100, 3)} per payment.` : ''}</Text>;
 }
 
 /** #259: paid files are only for buyers — GET /store/products/{id}/access returns a short-lived signed link. */
@@ -82,7 +82,7 @@ export function Purchases({ navigation }: any) {
       {err ? <View><Text style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.Money2.try_again", "Try again")} onPress={load} /></View>
         : !xs ? <ListLoading style={{ marginTop: 24 }} />
         : !xs.length ? <LoadState empty={$t("app.screens.Money2.nothing_yet_items_you_buy_in_the_kiosk_s", "Nothing yet. Items you buy in the Kiosk show up here.")} />
-        : xs.map(p => <Card key={p.id} style={{ marginBottom: 8 }}><Text style={T.h3}>{p.title}</Text><Text style={T.small}>{p.price.amount === 0 ? 'Free' : p.price.display}{p.paidAt ? ` · paid ${new Date(p.paidAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}` : ''}</Text>
+        : xs.map(p => <Card key={p.id} style={{ marginBottom: 8 }}><Text style={T.h3}>{p.title}</Text><Text style={T.small}>{p.price.amount === 0 ? 'Free' : p.price.display}{p.paidAt ? ` · paid ${date(new Date(p.paidAt), { day: 'numeric', month: 'numeric', year: 'numeric' })}` : ''}</Text>
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn small kind="ghost" title={$t("app.screens.Money2.open", "Open")} onPress={() => openPurchase(p.id, show)} />
               {(p as any).orderId ? <Btn small kind="ghost" title={$t("app.screens.Money2.request_a_refund", "Request a refund")} onPress={() => navigation.navigate('RefundRequests', { orderId: (p as any).orderId, title: p.title })} /> : null}</View></Card>)}
       <Btn kind="ghost" title={$t("app.screens.Money2.my_refund_requests", "My refund requests")} style={{ marginTop: 8 }} onPress={() => navigation.navigate('RefundRequests')} />
@@ -298,7 +298,7 @@ export function RefundRequests({ route }: any) {
             <Text style={T.h3}>{r.ticket ?? $t('app.Money2.refund', 'Refund')} · {askedAmount(r, rupees)}</Text>
             {r.status === 'rejected' || r.status === 'failed' ? null : <Steps motionKey="both.refund_status" steps={['Requested', 'Approved', 'Refunded']} reached={({ requested: 0, approved: 1, refunded: 2 } as Record<string, number>)[r.status] ?? 0} style={{ marginVertical: 6 }} />}
             <Text style={T.small}>{askedSay(r, $t)}{r.message && ['requested', 'rejected'].includes(r.status) ? ` ${r.message}` : ''}</Text>
-            <Text style={[T.small, { color: C.inkSoft }]}>{new Date(r.at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}{r.refund?.providerRef ? ` · ref ${r.refund.providerRef}` : ''}</Text>
+            <Text style={[T.small, { color: C.inkSoft }]}>{date(new Date(r.at), { day: 'numeric', month: 'numeric', year: 'numeric' })}{r.refund?.providerRef ? ` · ref ${r.refund.providerRef}` : ''}</Text>
             {papers && r.status === 'refunded' && r.refund?.id ? <Btn small kind="ghost" icon="download" title={$t('app.Money2.refund_note', 'Refund note (PDF)')} style={{ alignSelf: 'flex-start', marginTop: S.xs }} disabled={files.busy} onPress={() => { void files.get(`/me/refunds/${encodeURIComponent(r.refund.id)}/pdf`, `loopvib-refund-${r.ticket ?? r.id}.pdf`); }} /> : null}
           </Card>)}
       {files.note}

@@ -2,7 +2,7 @@
 // are needed to run the account: withdrawing them is the same as leaving, so we point to sign-out / Delete account.
 import { t as $t, useSwitch } from '../lib/config';
 import { call } from '../lib/api';
-import { dateTime } from '../lib/locale';
+import { dateTime, date } from '../lib/locale';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Linking, Pressable } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -12,7 +12,7 @@ import { online } from '../lib/api';
 import { WorkConsentRow } from './MyWork';
 import { useConsents, DOCS, DocKey, openDoc, NOT_PUBLISHED } from '../lib/consents';
 
-const when = (t: number | null) => (t ? new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
+const when = (t: number | null) => (t ? date(new Date(t), { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 
 export function Consents({ navigation }: any) {
   const { c, load, give } = useConsents(); const [missing, setMissing] = useState<Record<string, boolean>>({}); const [loaded, setLoaded] = useState(false); const [busy, setBusy] = useState(false); const { toast, show } = useToast();

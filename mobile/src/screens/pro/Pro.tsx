@@ -22,9 +22,10 @@ import { CompanyUpdates } from '../BusinessBuzz';
 import { testName } from '../Assessments';
 import { CompanyPageCard, usePages } from '../BusinessPage';
 import { useFeature, useSwitch } from '../../lib/config';
+import { num as fmtNum, dateTime, date } from '../../lib/locale';
 
-const inr = (paise: number) => paise ? `₹${(paise / 100).toLocaleString('en-IN')}` : 'Free';
-const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const inr = (paise: number) => paise ? `₹${fmtNum(paise / 100, 3)}` : 'Free';
+const when = (ms: number) => dateTime(new Date(ms), { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const ROUTE: Record<string, string> = { Meetings: 'MyMeetings', HiringNewJob: 'PostJob' };   // server nextSteps → app routes
 function useLoad<T>(path: string | null, deps: any[] = []) {
   const [data, setData] = useState<T | null>(null); const [err, setErr] = useState<string | null>(null); const [status, setStatus] = useState<number | null>(null); const ask = useNewest();
@@ -346,7 +347,7 @@ export function BookService({ route, navigation }: any) {
         {s.canBook === false ? <Text style={T.small}>{$t('app.screens.pro.Pro.pay_later', 'This one can’t be booked yet: paying isn’t open.')}</Text> : s.pricePaise ? <Text style={T.small}>{$t('app.screens.pro.Pro.pay_after', 'You pay only after they say yes to the time.')}</Text> : null}
         {s.description ? <Text style={[T.body, { marginTop: 4 }]}>{s.description}</Text> : null}<ReportFlag type="service" id={`${String(handle).replace(/^@/, '')}:${s.id}`} /></Card>)}
     {sid ? <>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 6 }}>{days.map(d => <Chip key={d} label={new Date(Date.now() + d * 86_400_000).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric' })} active={day === d} onPress={() => setDay(d)} />)}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 6 }}>{days.map(d => <Chip key={d} label={date(new Date(Date.now() + d * 86_400_000), { weekday: 'short', day: 'numeric' })} active={day === d} onPress={() => setDay(d)} />)}</View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{slots.map(h => <Chip key={h} label={`${h > 12 ? h - 12 : h}:00 ${h >= 12 ? 'PM' : 'AM'}`} active={slot === h} onPress={() => setSlot(h)} />)}</View>
       <Field label="Note (optional)" value={note} onChangeText={setNote} maxLength={500} multiline />
       <Btn title={busy ? 'Requesting…' : 'Request booking'} disabled={busy || slot == null} onPress={book} style={{ marginTop: 8 }} />

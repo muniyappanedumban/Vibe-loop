@@ -72,7 +72,8 @@ import { WorthAsk } from './GlowCreator';
 import { ThoughtLinks } from './GlowProfile';
 import { PostChapters } from '../components/PostChapters';
 import { PostPair } from '../components/PostPair';
-import { mediaChanged } from '../lib/postVersions';     // R187 §19 (bg vibeloop4)
+import { mediaChanged } from '../lib/postVersions';
+import { dateTime } from '../lib/locale';     // R187 §19 (bg vibeloop4)
 
 export type MediaItem = { url: string; kind: 'image' | 'video'; alt?: string; /** the cover of a video */ poster?: string };
 
@@ -366,7 +367,7 @@ export function EditPost({ navigation, route }: any) {
   );
 }
 
-export const fmt = (ms: number) => new Date(ms).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+export const fmt = (ms: number) => dateTime(new Date(ms), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 /** Quick picks for a publish time (no native date picker needed). */
 export function schedulePresets(maxDays: number): { label: string; at: number }[] {

@@ -17,6 +17,7 @@ import { Screen, Header, Card, Row, Section, Btn, Field, Chip, Tag, ToggleRow, u
 import { call, useSession } from '../../lib/api';
 import { MoreRows } from '../../components/ShowMore';
 import { ago, DAY, HOUR } from '../../lib/util';
+import { dateTime } from '../../lib/locale';
 
 export type AddonEntry = { route: string; title: string; sub: string; icon: string; module: 'glow' | 'hush'; flag: string; needsConv?: boolean };
 type U = { id: string; name: string; handle: string } | null;
@@ -34,7 +35,7 @@ const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
   : <ListLoading style={{ marginTop: 30 }} />;
 const Empty = ({ text }: { text: string }) => <Text style={[T.small, { paddingVertical: vsp(8) }]}>{text}</Text>;
 const NoConv = () => <Card><Text style={T.body}>{$t("app.screens.extras.B8.open_this_from_a_chat_extras", "Open this from a chat (⋯ › Extras).")}</Text></Card>;
-const when = (t: number) => new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = (t: number) => dateTime(new Date(t), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const parseHM = (s: string) => { const m = /^(\d{1,2}):(\d{2})$/.exec(s.trim()); if (!m) return null; const v = +m[1] * 60 + +m[2]; return +m[1] < 24 && +m[2] < 60 ? v : null; };
 type Friends = { list: Friend[] | null; err: string | null; retry: () => void };

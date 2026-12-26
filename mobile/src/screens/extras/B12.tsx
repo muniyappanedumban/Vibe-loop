@@ -25,6 +25,7 @@ import { pickMedia } from '../../chat/media';
 import { mediaUri } from '../../lib/mediaUri';
 import { useOpenFormGuard, useUnsavedGuard } from '../../lib/unsaved';
 import { Mo } from '../../lib/motionKit';
+import { num } from '../../lib/locale';
 
 type U = { id: string; name: string; handle: string } | null;
 const DAY = 86_400_000;
@@ -324,9 +325,9 @@ export function CreatorMilestones({ navigation }: any) {
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ backgroundColor: C.violetSoft }}>
         <Text style={T.tiny}>{$t("app.screens.extras.B12.your_progress", "YOUR PROGRESS")}</Text>
-        <Text style={[T.h2, { marginTop: 4 }]}>{d.progress.followers.toLocaleString('en-IN')} {$t("app.screens.extras.B12.fans", "Fans")}</Text>
+        <Text style={[T.h2, { marginTop: 4 }]}>{num(d.progress.followers)} {$t("app.screens.extras.B12.fans", "Fans")}</Text>
         <Mo motionKey="glow.r72_profile_creator_milestone_trail_step"><Bar pct={d.progress.pct} /></Mo>
-        <Text style={[T.small, { marginTop: 4 }]}>{d.progress.next ? `Next card at ${d.progress.next.toLocaleString('en-IN')}` : 'Every milestone unlocked'}</Text>
+        <Text style={[T.small, { marginTop: 4 }]}>{d.progress.next ? `Next card at ${num(d.progress.next, 3)}` : 'Every milestone unlocked'}</Text>
       </Card>
       {d.mine.length ? <CollapsibleSection screen="CreatorMilestones" id="your-cards" index={0} title={$t("app.screens.extras.B12.your_cards", "Your cards")}><Card>{d.mine.map(m => <Row key={m.id} icon="trophy" title={m.label} sub={`${m.congrats} congrats · ${ago(m.at)}`} onPress={() => open(m)} />)}</Card></CollapsibleSection> : null}
       <CollapsibleSection screen="CreatorMilestones" id="from-creators-you-follow" index={1} title={$t("app.screens.extras.B12.from_creators_you_follow", "From creators you follow")}><Card>
