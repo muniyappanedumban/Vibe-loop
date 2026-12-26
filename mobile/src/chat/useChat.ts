@@ -1,6 +1,7 @@
 // Chat module state. Server-backed only (Chat needs the API — offline demo shows an honest sign-in prompt).
 // Real-time: WebSocket gateway (src/lib/realtime.ts) when the admin `realtime` flag is on; 5 s polling is the fallback.
 import type { GroupKind } from './groupKinds';
+import { blankRow, draftRow, quoteOf } from '../lib/draftMsg';
 import { MEMBER_PAGE } from './groupMembers';
 import { atMost } from '../lib/nearScreen';
 import { CANT_OPEN } from '../lib/encryptionWords';
@@ -108,7 +109,7 @@ async function withSealedSender(convId: string) {
 }
 // owner 22 Dec, speed: a text shows at once with a "sending" tick (pending); the list refresh after the send replaces it with the stored copy (same id)
 const draftMsg = (convId: string, mid: string, b: { text: string; kind?: string; sendAt?: number; replyTo?: string; effect?: string }) => { if ((b.kind && b.kind !== 'text') || b.sendAt) return;
-  useChat.setState(s => ({ msgs: { ...s.msgs, [convId]: [...(s.msgs[convId] ?? []).filter(m => m.id !== mid), { id: mid, convId, from: 'me', text: b.text, kind: 'text', at: Date.now(), pending: true, replyTo: b.replyTo, ...(b.effect ? { effect: b.effect } : {}) } as any] } })); };
+  useChat.setState(s => ({ msgs: { ...s.msgs, [convId]: [...(s.msgs[convId] ?? []).filter(m => m.id !== mid), draftRow(convId, mid, b, Date.now(), s.msgs[convId] ?? [])] } })); };
 const undraftMsg = (convId: string, mid?: string) => { if (mid) useChat.setState(s => ({ msgs: { ...s.msgs, [convId]: (s.msgs[convId] ?? []).filter(m => !(m.id === mid && m.pending)) } })); };
 const afterSend = (convId: string) => Promise.all([chat.openConv(convId), chat.refreshConvs()]);
 export const useChat = create<S>()(() => init); loaded.msgs = () => useChat.getState().msgs;
@@ -251,7 +252,7 @@ export const chat = {
   },
   /** Pending (outbox) messages for a conversation, rendered after the synced ones. */
   pendingFor(convId: string): Msg[] {
-    return useOutbox.getState().items.filter(i => i.account === useSession.getState().activeId && i.kind === 'msg' && i.path === `/conv/${convId}/messages`).map(i => ({ id: i.id, convId, from: 'me', kind: i.body.kind ?? 'text', text: i.body.lock ? openOwn(i.body.lock) ?? '…' : i.body.text, replyTo: null, reactions: [], starred: false, pinned: false, edited: false, deleted: false, at: i.at, expiresAt: null, sendAt: null, poll: null, ref: null, opened: false, pending: true, progress: i.progress, failed: i.status === 'failed' ? sendHelp(i.errorStatus, i.error) : undefined, attachment: i.file ? { url: i.file.uri, name: i.file.name, size: i.file.size, mime: i.file.mime, kind: i.file.mime.startsWith('image/') ? 'image' : i.file.mime.startsWith('video/') ? 'video' : 'file' } : null }));
+    return useOutbox.getState().items.filter(i => i.account === useSession.getState().activeId && i.kind === 'msg' && i.path === `/conv/${convId}/messages`).map(i => ({ ...blankRow(convId, i.id, i.at), kind: i.body.kind ?? 'text', text: i.body.lock ? openOwn(i.body.lock) ?? '…' : i.body.text, replyTo: quoteOf(i.body.replyTo, get().msgs[convId] ?? []), progress: i.progress, failed: i.status === 'failed' ? sendHelp(i.errorStatus, i.error) : undefined, attachment: i.file ? { url: i.file.uri, name: i.file.name, size: i.file.size, mime: i.file.mime, kind: i.file.mime.startsWith('image/') ? 'image' : i.file.mime.startsWith('video/') ? 'video' : 'file' } : null }));
   },
   async msgAction(convId: string, id: string, action: 'react' | 'star' | 'pin' | 'vote' | 'open', body?: any) { const r = await wrap(action === 'react' ? call<any>('POST', `/messages/${id}/react`, body) : action === 'star' ? call<any>('POST', `/messages/${id}/star`, body) : action === 'pin' ? call<any>('POST', `/messages/${id}/pin`, body) : action === 'vote' ? call<any>('POST', `/messages/${id}/vote`, body) : call<any>('POST', `/messages/${id}/open`, body)); await shown(chat.refreshMsg(convId, id)); return r; },
   async edit(convId: string, id: string, text: string) { if (get().msgs[convId]?.find(m => m.id === id)?.enc) throw new Error('An encrypted message can’t be edited'); await mayGoPlain(get().convs.find(c => c.id === convId), 'share');

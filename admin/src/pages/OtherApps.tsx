@@ -26,7 +26,7 @@ export function useSave(done: () => void) {
 export function OtherApps() {
   const q = useApi<{ apps: App[]; say: string }>('/admin/cross'); const { Card } = KIT;
   return <><Card title="Sharing to other apps"><p className="muted">What people see when they press Share. While the first switch is on they get our own short list: a chat in Hush, copy, and only the apps switched on below. While it is off the phone shows its own list of every app.</p>
-    <SwitchHere k={['shareApps', 'shareWhatsapp', 'shareInstagram', 'shareYoutube', 'shareSms', 'shareMail', 'shareOther']} /><p><a className="btn sm ghost" href="#/switchdesk">Who gets each app</a></p></Card>
+    <SwitchHere k={['shareApps', 'shareWhatsapp', 'shareInstagram', 'shareFacebook', 'shareYoutube', 'shareTelegram', 'shareX', 'shareSms', 'shareMail', 'shareOther']} /><p><a className="btn sm ghost" href="#/switchdesk">Who gets each app</a></p></Card>
     <Card title="Posting to other apps"><p className="muted">{q.data?.say ?? 'People link their own accounts. LoopVib never sees their password.'} Each app has its own switch, and starts off.</p><SwitchHere k={['crossPost', 'crossInbox']} />
     <p><a className="btn sm ghost" href="#/switchdesk">Who gets each feature</a> <a className="btn sm ghost" href="#/userapp">Most posts in a day and other limits</a></p>{q.error ? <Off r={q} /> : !q.data ? <p className="muted" role="status">Loading…</p> : null}</Card>
     {q.data?.apps.map(a => <AppCard key={a.id} a={a} done={q.reload} />)}<CrossMoreCard /><Credit /><Blood /><Story /></>;
