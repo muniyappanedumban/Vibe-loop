@@ -3,7 +3,7 @@ import { istToMs } from './schedules';
 
 export type Media = { url: string; kind: string };
 export type Place = { id: string; name: string; on: boolean; ready: boolean; why?: string | null };
-export type Make = { on: boolean; places: Place[]; people: [string, string][]; limits: Record<string, number>; quiet: [number, number] | null; account: { id: string; name: string } | null; channel: { id: string; name: string } | null; binDays: number; mine: { roles: string[]; areas: string[] } };
+export type Make = { on: boolean; places: Place[]; people: [string, string][]; limits: Record<string, number | null>; quiet: [number, number] | null; account: { id: string; name: string } | null; channel: { id: string; name: string } | null; binDays: number; mine: { roles: string[]; areas: string[] } };
 export const KINDS: [string, string][] = [['banner', 'Banner'], ['moving', 'Moving banner'], ['video', 'Video'], ['picture', 'Picture'], ['post', 'Post'], ['poster', 'Poster'], ['notice', 'Notice']];
 const FORMAT: Record<string, string> = { banner: 'banner', moving: 'carousel', video: 'video', picture: 'image', post: 'card', poster: 'image', notice: 'text' };
 const FIRST: Record<string, string[]> = { post: ['glow'], poster: ['glow', 'hoods'], notice: ['notice'] };
@@ -15,6 +15,8 @@ export type Form = { kind: string; title: string; text: string; media: Media[]; 
 export const firstTo = (kind: string, places: Place[]) => (FIRST[kind] ?? ['shown']).filter(i => places.some(p => p.id === i && p.on && p.ready));
 export const EMPTY: Form = { kind: 'banner', title: '', text: '', media: [], label: '', link: '', people: 'everyone', states: [], districts: [], pins: '', start: '', end: '', days: [], from: '0', till: '24', perDay: '2', every: '', times: '1', to: ['shown'], surfaces: ['home'] };
 const whole = (v: string, lo: number, hi: number) => /^\d{1,4}$/.test(v.trim()) && Number(v) >= lo && Number(v) <= hi;
+/** The most for each person in a day, as typed: a number from 1 to 100, null for an empty box (no limit), undefined when it can't be read. */
+export const limitOf = (v: string): number | null | undefined => (!v.trim() ? null : whole(v, 1, 100) ? Number(v) : undefined);
 const pinsOf = (v: string) => v.split(/[\s,]+/).filter(Boolean);
 
 /** The first thing to put right, in plain words; '' = it can be saved. */
