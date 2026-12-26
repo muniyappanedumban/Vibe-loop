@@ -72,23 +72,44 @@ def _hand_over_mail(*a):
 
 def _mail(bind, eid, uid: str, title: str, body: str) -> bool:
     """The same alert by e-mail, only to an address its owner confirmed. Never more than a push may (push._security_slot: five an hour for one alert, then the next says how many were held).
-    It can't stop anything: a mail that fails is written in the log without the address."""
+    It can't stop anything: a mail that fails waits with the pushes that failed (deadletter, 1 minute to 12 hours) and is seen by staff; its letter holds no address."""
     import logging
-    from .providers import smtp
     try:
+        if _to(bind, eid, uid) is None: return False
         from .push import _security_slot
-        from .realtime import feature
-        with Session(bind) as db:
-            if db.scalar(select(M.SecurityEvent.id).where(M.SecurityEvent.id == eid)) is None: return False      # taken back, or the person was erased
-            u = db.get(M.User, uid)
-            if u is None or not u.email_verified or "@" not in (u.email or "") or not feature(db, u, "securityMail"): return False
-            cfg, to = smtp.config(db), u.email
-            if not cfg: return False
-            cfg = dict(cfg)
         held = _security_slot(f"mail:{uid}", title)
         if held is None: return False
-        more = f"\n\n{held} more like this since the last e-mail." if held else ""
-        r = smtp.send_note(cfg, to=to, subject=f"LoopVib: {title}", body=f"{title}.\n\n{body}{more}\n\nOpen the LoopVib app: Settings, Login & security. We never ask for your password or a code by e-mail.")
-    except Exception as e: r = {"ok": False, "message": type(e).__name__}
-    if not r.get("ok"): logging.getLogger("vibeloop").warning("security mail not sent (%s)", r.get("message"))
-    return bool(r.get("ok"))
+        p = {"uid": uid, "eid": eid, "title": title, "body": body, "held": held}
+        if (why := _post(bind, p)) in (None, "over"): return why is None
+        from .deadletter import dead_letter
+        with Session(bind) as db: dead_letter(db, "mail", f"{uid}:security", p, why); db.commit()
+    except Exception as e: why = type(e).__name__
+    logging.getLogger("vibeloop").warning("security mail not sent (%s)", why); return False
+
+
+def _to(bind, eid, uid: str) -> tuple[dict, str, int] | None:
+    """(mail server, address, when it happened), or None when no mail is due: switched off, no confirmed address, no mail server, or the event was taken back or erased with its person."""
+    from .providers import smtp
+    from .realtime import feature
+    with Session(bind) as db:
+        at, u = db.scalar(select(M.SecurityEvent.at).where(M.SecurityEvent.id == eid)), db.get(M.User, uid)
+        if at is None or u is None or not u.email_verified or "@" not in (u.email or "") or not feature(db, u, "securityMail"): return None
+        cfg = smtp.config(db); return (dict(cfg), u.email, at) if cfg else None
+
+
+def _post(bind, p: dict) -> str | None:
+    """None: the mail server took it. "over": nobody to tell any more. Else why it failed."""
+    import datetime as dt
+    from .providers import smtp
+    if (due := _to(bind, p["eid"], p["uid"])) is None: return "over"
+    cfg, to, at = due; when = dt.datetime.fromtimestamp(at / 1000, dt.timezone(dt.timedelta(minutes=330))).strftime("%d %b %Y, %H:%M")      # it may arrive hours later
+    more = f"\n\n{p['held']} more like this since the last e-mail." if p.get("held") else ""
+    try: r = smtp.send_note(cfg, to=to, subject=f"LoopVib: {p['title']}", body=f"{p['title']}.\nWhen: {when} (India time)\n\n{p['body']}{more}\n\nOpen the LoopVib app: Settings, Login & security. We never ask for your password or a code by e-mail.")
+    except Exception as e: return type(e).__name__
+    return None if r.get("ok") else str(r.get("message") or "refused").replace(to, "the address")
+
+
+def retry_mail(p: dict) -> bool | str:
+    """deadletter's handler for "mail": True sent, "over" not wanted any more, False try again later."""
+    from .db import engine
+    why = _post(engine, p); return "over" if why == "over" else why is None
