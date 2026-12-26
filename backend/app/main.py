@@ -965,7 +965,7 @@ def react_post(pid: str, b: dict, u: M.User = Depends(current_user), db: Session
     else:
         from sqlalchemy.dialects.postgresql import insert as _ins
         new = db.execute(_ins(M.PostReaction).values(user_id=u.id, post_id=pid, key=key, at=M.now_ms()).on_conflict_do_nothing()).rowcount      # a double tap: one like
-        if new: from .social_notify import post_reaction; post_reaction(db, u, p)   # Glow activity + push (first reaction only)
+        if new: from .social_notify import post_reaction; post_reaction(db, u, p); __import__("app.handy_live", fromlist=["attention"]).attention(db, u, p)   # Glow activity + push (first reaction only)
     db.commit()
     from .live_counts import after_react; after_react(db, p)      # L1606: the author's live counter (liveReactionCounts, OFF)
     return post_json(db, p, u)
@@ -2039,6 +2039,7 @@ from . import more_parts as _more_parts; app.include_router(_more_parts.router) 
 from . import shop_growth as _shop_growth; app.include_router(_shop_growth.router)  # owner growth spec 21 Dec: product feed, outside shop sync, cart to order, sales (all OFF)
 from . import town_ask as _town_ask; app.include_router(_town_ask.router)  # vibeloop4 26 Dec: Ask my town (OFF)
 from . import near_now as _near_now; app.include_router(_near_now.router)  # vibeloop4 26 Dec: Right now nearby, My cart is here (OFF)
+from . import handy_real as _handyr, handy as _handy, handy_live as _handyl; [app.include_router(x.router) for x in (_handyr, _handy, _handyl)]  # vibeloop4 26 Dec: Handy answers, 240 small answers with their own rules (all OFF)
 from . import town_needs as _town_needs; app.include_router(_town_needs.router)  # vibeloop4 26 Dec: power, water and network cuts; blood help (OFF)
 from . import group_plan as _group_plan; app.include_router(_group_plan.router)  # vibeloop4 26 Dec: Plan in one chat (OFF)
 from . import fair_draw as _fair_draw, fair_queue as _fair_queue, stock_ahead as _stock_ahead, street_issues as _street_issues, town_mural as _town_mural  # vibeloop9 26 Dec: engines, batch 2 (all OFF)

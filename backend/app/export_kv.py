@@ -40,6 +40,7 @@ GIVEN = {
     "drivertip": (["{u}:*", "*:{u}:*"], some("amount", "at")),      # thank-yous to delivery people, given or got
     "triptix": (["{u}"], some("tickets", "people")),      # My tickets: their tickets, stays, refunds and travellers
     "col_order": (["{u}"], some("ids")),      # UX lane 1: the order they put their collections in
+    "handyme": (["{u}"], some("off", "fav", "ok", "num", "quiet")),      # Handy answers: what they hid, their favourites, what their friends may see, their own numbers, the kinds of notices without a sound
     "billauto": (["{u}"], some("off")),      # Transactions: they turned off the bills in Hush
     "family": (["{u}", "{u}:*", "*:{u}"], some("state", "rel", "share", "at")),      # my family: the yes between two people, and what I share
     "ownbills": (["{u}"], some("office", "shared")),      # My bills: which ones the office pays, and which are on a Tab in a chat
@@ -159,7 +160,7 @@ BY_THEIR_POST = {"licence_price": some("pricePaise", "note", "days", "at"), "nam
 
 LEFT = {
     "the code Google Play knows them by, and which plan belongs to which Google purchase (the plan is in the download)": "play_acct play_sub",
-    "how often they did something today (Ask my town, cuts, blood help, posts to other apps)": "townaskday areacutday bloodday bloodtold crossday",
+    "how often they did something today (Ask my town, cuts, blood help, posts to other apps) and how many notices wait for their evening list": "townaskday areacutday bloodday bloodtold crossday buzzwait",
     "marks that point at other people's words or carts, and the ticks behind the medicine list": "townaskh cartfollow shopwordsent eldertook",
     "their saved ways to pay (the app shows them), which of their posts friends may add photos to, when their next summary of posts goes out, the list behind it, who used their key, and who is hidden from their stories (ids of other people)": "savedpay friendpic_on postalert_due postalert_me msgkey_try storyhide",
     "ids of their photo stickers (the files are in their media) and how often they tried a secret code in the last hour": "photostick codetry",

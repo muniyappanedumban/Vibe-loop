@@ -93,8 +93,8 @@ def _get(db: Session, rid: str, u: M.User) -> dict:
 @router.get("/upi-requests/{rid}")
 def request_now(rid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """How a request stands, for its card in the chat: never says paid."""
-    _need(db, u); v = _get(db, rid, u)
-    return {"id": rid, "status": v["status"], "amount": v["amount"], "note": v["note"], "mine": v["from"] == u.id}
+    _need(db, u); v = _get(db, rid, u); from .handy_live import first_payment
+    return {"id": rid, "status": v["status"], "amount": v["amount"], "note": v["note"], "mine": v["from"] == u.id, **first_payment(db, u, v)}
 
 @router.get("/upi-requests/{rid}/link")
 def link(rid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

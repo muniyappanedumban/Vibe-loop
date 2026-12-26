@@ -28,6 +28,7 @@ import { whereIAm } from '../lift/where';
 import { useUnsavedGuard } from '../lib/unsaved';
 import { ErrandForm, errandOf, myPoint, noErrand, RequestsRow, VisitMore, type More } from './HomeMore';
 import { bold, failed, gap, head, useLoad, wrap } from './shop/bits';
+import { HandyRow } from '../handy/Row';
 
 const e = encodeURIComponent;
 const K = 'app.home.';
@@ -86,7 +87,7 @@ export function HomeServices({ navigation, route }: any) {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm, paddingVertical: S.sm }}>{st.languages.map(l => <Chip key={l} label={langWord(l, $t)} active={lang === l} onPress={() => setLang(lang === l ? '' : l)} />)}</ScrollView></> : null}
     {kind && (st.parts.now || st.parts.any) ? <Card style={{ ...gap, paddingVertical: vsp(4) }}><Row icon="clock" title={$t(K + 'find', 'Find somebody')} sub={$t(K + 'find_sub', 'Somebody now, or let LoopVib ask for you')} onPress={() => navigation.navigate('HomeFind', { kind, pin: at ? '' : pin, at })} /></Card> : null}
     {ready ? !got ? <LoadState loading={!lost} err={lost} onRetry={() => setAgain(again + 1)} /> : got.length ? got.map(h => <Card key={h.id} style={gap} onPress={() => navigation.navigate('HomeHelper', { id: h.id, kind, pin: at ? '' : pin, at })}><Person h={h} /></Card>) : <LoadState empty={$t(K + 'none', 'Nobody near yet. Try another kind or place.')} /> : null}
-    {mineRow}</Screen>{toast}</View>;
+    {mineRow}<HandyRow sec="home" ids={['how-long-will-the-job-take', 'repair-or-buy-new', 'paint-and-tiles', 'power-cut-planner']} navigation={navigation} /></Screen>{toast}</View>;
 }
 
 const blank = { line: '', pin: '', floor: '', landmark: '' };

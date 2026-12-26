@@ -37,7 +37,8 @@ const CHAT_STACK = new Set(['ChatRoom', 'ChatMedia', 'NewChat', 'ChatSearch', 'S
 export { ROUTE_ALIAS };   // old notice routes → current screen names
 const TAB_NAMES = new Set(['Chats', 'Friends', 'Vibes', 'Towns', 'ChatMe', 'Home', 'Explore', 'Create', 'Motion', 'Profile']);
 /** A tap on a notice in a list: the same landing as a tap on the phone's own notification, so a Hush tab (Towns, Friends…) opens on the Hush side whoever sent it. */
-export function openNotice(nav: any, n: { route?: string | null; params?: any; module?: string | null }) {
+export function openNotice(nav: any, n: { route?: string | null; params?: any; module?: string | null; kind?: string }) {
+  require('../handy/store').noticeOpened(n.kind);      // Handy answers (OFF): which kinds are opened at all, on this phone only
   if (!n.route) { if (n.module === 'chat') switchModule(nav, 'chat'); return; }
   let root = nav; try { while (root?.getParent?.()) root = root.getParent(); } catch {}
   const to = landing(n.route, root?.getState?.()?.routeNames ?? [], n.params); const p = n.params ?? undefined;

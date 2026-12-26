@@ -27,6 +27,7 @@ import { call, online } from '../lib/api';
 import { scope, same } from '../lib/accountScope';
 import { glowUnread } from '../lib/counts';
 import { CreatorHubCards } from './CreatorHubCards';   // creatorHubCards (OFF): week, failed posts, brand work due, money
+import { HandyRow } from '../handy/Row';
 
 /** Creator Studio dashboard (the original LoopVib command centre). Every tile respects admin Screen Switches. */
 export default function CreatorHub({ navigation }: any) {
@@ -172,6 +173,7 @@ export default function CreatorHub({ navigation }: any) {
           <View style={{ flex: 1 }}><Text style={T.small}>{$t("app.screens.CreatorHub.available_balance", "Available balance")}</Text><Ev motionKey="glow.r132_creators_dash_earn_count" kind="rise"><Text style={[T.h1, { marginTop: 2 }]}>{money(bal!)}</Text></Ev></View>
         </Card>
       </Section> : null}
+      <HandyRow sec="creator" ids={['what-my-work-costs', 'good-partner', 'when-do-i-reach-it', 'contract-red-pen']} navigation={navigation} />
     </Screen>
   );
 }

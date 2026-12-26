@@ -31,6 +31,7 @@ import { HALF, days, firstTime, freeWord, isOver, newKey, onDay, sameDay, seatsW
 import { CODE, ownApi, type OwnApp } from './OwnApp';
 import { bold, failed, gap, head, useLoad, wrap } from './shop/bits';
 import { useCash, usePayShown } from '../lib/payShown';
+import { HandyRow } from '../handy/Row';
 
 const e = encodeURIComponent; const when = (at: number) => (sameDay(at, Date.now()) ? clockTime(at) : `${date(at, { weekday: 'short', day: 'numeric', month: 'short' })}, ${clockTime(at)}`);
 const api = {
@@ -55,7 +56,7 @@ export function LiftGo({ navigation }: any) {
   const on = useSwitch('lift'), own = useSwitch('ownApps'), shop = useSwitch('shop'), tap = useSwitch('oneTapOrders'), raji = useSwitch('liftRaji');
   const { d, load, state } = useLoad(async () => { const none = <A,>(p: Promise<A>) => p.catch(() => null); const [home, apps, orders] = await Promise.all([on ? api.home() : null, own ? none(ownApi.list()) : null, tap ? none(call<{ items: OneTapOrder[] }>('GET', '/onetap/orders')) : null]); return { home, apps: (apps?.items ?? []).filter((a: OwnApp) => a.on), orders: (orders?.items ?? []).filter(o => !tapOver(o.state)).slice(0, 5) }; }, [on, own, tap]);
   const go = (r: string, p?: object) => () => navigation.navigate(r, p); const run = d ? [...(d.home?.running ?? [])] : [];
-  const title = $t('app.lift.go', 'Go'); if (!on) return <Page title={title}>{off()}</Page>;
+  const title = $t('app.lift.go', 'Go'); if (!on) return <Page title={title}>{off()}<HandyRow sec="move" ids={['fair-cost-of-a-shared-lift', 'meet-half-way', 'will-it-fit', 'rain-clock']} navigation={navigation} /></Page>;
   return <Page title={title} sub={$t('app.lift.go_sub', 'Everything that brings you or your things somewhere')} onRefresh={load}>{state}<TargetCard /><LiftMeMore />{d ? <>
     {run.length || d.orders.length ? <Card style={{ marginBottom: S.md, paddingVertical: vsp(4) }}>{run.map(o => <Row key={o.id} icon={o.service === 'parcel' ? 'gift' : 'pin'} title={orderTitle(o)} sub={[stateWord(o, $t), o.laterAt ? when(o.laterAt) : ''].filter(Boolean).join(', ')} onPress={go('LiftOrder', { id: o.id })} />)}{d.orders.map(o => <Row key={o.id} icon="bolt" title={d.apps.find(a => (CODE[a.id] ?? a.id) === o.app)?.name ?? o.text ?? $t('app.lift.order', 'Order')} sub={tapState(o.state)} onPress={go('OneTap')} />)}</Card> : null}
     <Card style={{ paddingVertical: vsp(4) }}>{d.home?.services.some(s => s.key !== 'parcel') || d.home?.services.length === 0 ? <Row icon="users" title={$t('app.lift.lifts', 'Lifts')} sub={$t('app.lift.lifts_sub', 'With somebody going your way')} onPress={go('LiftFind')} /> : null}

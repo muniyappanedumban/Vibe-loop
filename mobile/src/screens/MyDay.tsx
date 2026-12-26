@@ -16,6 +16,7 @@ import { useGet } from '../lib/useGet';
 import { dayOf, daysUpTo, deleteMyDay, onMyDay, readMyDay, useMyDay, type MyDayEntry } from '../lib/myDayStore';
 import { km, minutesOf, stepMetres, totals } from '../lib/myDayMove';
 import { num } from '../lib/locale';
+import { HandyRow } from '../handy/Row';
 
 const K = 'app.screens.MyDay.'; const gap = { marginBottom: S.md } as const;
 /** Part id, its screen, picture and words; in the order of the page. A part whose screen isn't in this app version has no row. */
@@ -70,6 +71,7 @@ export function MyDay({ navigation }: any) {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}><Btn small kind="danger" title={$t(K + 'delete_yes', 'Delete it')} onPress={() => deleteMyDay().then(() => { setAsk(false); show($t(K + 'deleted', 'Deleted')); }).catch(() => show($t(K + 'not_deleted', 'This phone couldn’t delete it. Try again.'), 'err'))} /><Btn small kind="ghost" title={$t(K + 'keep', 'Keep it')} onPress={() => setAsk(false)} /></View></>
           : <Btn small kind="ghost" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t(K + 'delete', 'Delete my health data')} onPress={() => setAsk(true)} />}</Card>
       <Text style={T.small}>{g.d.notDoctor}</Text></>}
+    <HandyRow sec="day" ids={['what-first', 'gap-filler', 'last-coffee', 'worry-box']} navigation={navigation} />
   </Screen>{toast}</View>;
 }
 

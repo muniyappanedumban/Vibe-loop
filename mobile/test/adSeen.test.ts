@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { AdSeen, onScreen, seenOf } from '../src/lib/adSeen';
+import { atEdge, AWAY_MS, backSoon } from '../src/lib/adSlip';
 
 test('an ad counts as shown only when half of it is on the screen', () => {
   assert.equal(onScreen(900, 300, 800), false); assert.equal(onScreen(700, 300, 800), false); assert.equal(onScreen(650, 300, 800), true);
@@ -33,4 +34,13 @@ test('an ad whose page is built again is not reported again, and its time away i
 test('a tap faster than the next look: the impression goes first, and only once', () => {
   const a = new AdSeen(); assert.deepEqual(a.clicked(), ['impression', 'click']); assert.deepEqual(a.look(true, 0), []); assert.deepEqual(a.clicked(), []);      // a second tap opens the page again and is not reported again
   const b = new AdSeen(); b.look(true, 0); assert.deepEqual(b.clicked(), ['click']);
+});
+test('paid by attention: a glance reports nothing; after the time it counts once, and the view never comes before it', () => {
+  const a = new AdSeen(); assert.deepEqual(a.look(true, 0, 1000), []); a.look(false, 600); assert.deepEqual(a.look(true, 5000, 1000), []); assert.deepEqual(a.look(true, 6000, 1000), ['impression']); assert.equal(a.age(6000), 6000); assert.deepEqual(a.look(true, 7000, 1000), ['view']);
+  const b = new AdSeen(); b.look(true, 0, 5000); assert.deepEqual(b.look(true, 3000, 5000), []); assert.deepEqual(b.look(true, 5000, 5000), ['impression', 'view']); const c = new AdSeen(); c.look(true, 0, 3000); assert.deepEqual(c.clicked(), ['impression', 'click']);      // a tap proves it was seen
+});
+test('a slip of the finger: told when the person is back, or after five seconds', async () => {
+  const run = (steps: [number, boolean][]) => new Promise<number | null>(done => { let t = 0, here = true, look = () => {}; backSoon({ here: () => here, onChange: f => { look = f; return () => {}; }, now: () => t }, done); for (const [at, h] of steps) { t = at; here = h; look(); } });
+  assert.equal(await run([[100, false], [900, true]]), 900); assert.equal(await run([[100, false], [AWAY_MS + 1, false]]), null); assert.equal(await run([[AWAY_MS, true]]), null);      // never left: the tap was meant for this page
+  assert.equal(await run([[100, false], [20_000, true]]), null); assert.equal(atEdge(5, 360), true); assert.equal(atEdge(180, 360), false); assert.equal(atEdge(null, 360), false);
 });

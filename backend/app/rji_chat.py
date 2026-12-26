@@ -35,6 +35,7 @@ NAV = {"trips": ("Trips", "your trips"), "trip": ("Trips", "your trips"), "trip 
        "towns": ("Towns", "Towns"), "ads manager": ("Business", "Ads Manager"), "ads": ("RjiAds", "your ads with RAJI"), "campaigns": ("RjiAds", "your ads with RAJI"),
        "notifications": ("Notifications", "your notifications"), "earnings": ("Earnings", "your earnings"), "explore": ("Explore", "Explore"), "safe arrival": ("SafeArrival", "Safe Arrival"),
        "plans": ("RjiPlans", "RAJI plans"), "inbox": ("RjiInbox", "your RAJI inbox"), "reminders": ("RjiTasks", "your reminders"), "tasks": ("RjiTasks", "your tasks"), "support": ("RjiSupport", "Help by RAJI"),
+       **{k: ("Handy", "Handy answers", "handy") for k in ("handy", "handy answers", "small answers", "calculator", "calculators")},
        **{k: ("TownAsk", "Ask my town", "askTown") for k in ("ask my town", "ask town", "town questions")}, **{k: ("NearNow", "Right now nearby", "nearNow") for k in ("right now nearby", "near now", "what is happening nearby")},      # vibeloop4 26 Dec
        **{k: ("CartHere", "carts near you", "cartHere") for k in ("cart here", "carts near me", "cart is here")}, **{k: ("AreaCuts", "Is it only my house?", "areaCuts") for k in ("power cut", "water cut", "network cut")}, "blood help": ("BloodHelp", "Blood help", "bloodHelp"),
        **{k: ("ElderCare", "Medicine and home check", "elderCare") for k in ("medicine", "medicines", "medicine reminder")}, "story book": ("StoryBook", "the story book", "storyBook"), "skill pairs": ("SkillPairs", "Skill swap pairs", "skillPairs"), "memory capsule": ("CapsulePair", "capsules for two", "capsulePair"),
@@ -397,7 +398,9 @@ def edit_memory(mid: str, b: MemoryIn, u: M.User = Depends(current_user), db: Se
     row = kv_lock(db, NS, f"memory:{u.id}", {"items": []}); items = [dict(x) for x in (row.value or {}).get("items") or []]
     it = next((x for x in items if x["id"] == mid), None)
     if not it: raise HTTPException(404, "Not in your memory")
-    it["text"], it["kind"], it["editedAt"] = text, b.kind, M.now_ms(); row.value = {"items": items}; db.commit(); return {"items": memory_items(db, u)}
+    if (it["text"], it["kind"]) == (text, b.kind): it["used"], it["usedAt"] = min(99, int(it.get("used") or 0) + 1), M.now_ms()      # the same words again: "keep it", so it lasts longer (Handy answers: Memory that fades)
+    else: it["text"], it["kind"], it["editedAt"] = text, b.kind, M.now_ms()
+    row.value = {"items": items}; db.commit(); return {"items": memory_items(db, u)}
 
 @router.delete("/rji/memory/{mid}")
 def delete_memory(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

@@ -13,6 +13,7 @@ import { useFeature, useConfig, useSwitch } from '../lib/config';
 import { offered } from '../lib/faceLens';
 import { useLens30 } from '../lib/lensList';
 import { sectionOn } from '../lib/sectionSwitches';
+import { HandyRow } from '../handy/Row';
 
 type Tool = { title: string; sub: string; icon: any; route?: string; params?: any; chat?: boolean; /** shown without opening anything: a hint, or the admin's remark */ note?: boolean };
 
@@ -74,6 +75,7 @@ export function StudioHub({ navigation }: any) {
             {g === 'Start something' ? <Ev motionKey="glow.create_menu" kind="fan"><Row icon={t.icon} title={t.title} sub={t.sub} /></Ev> : <Row icon={t.icon} title={t.title} sub={t.sub} />}
           </Card>)}
         </Section>))}
+      <HandyRow sec="make" ids={['best-group-photo', 'how-big-can-i-print-it', 'rhyme-finder', 'even-headline']} navigation={navigation} />
     </Screen>
   );
 }

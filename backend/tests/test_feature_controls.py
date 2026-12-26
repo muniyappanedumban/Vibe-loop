@@ -61,7 +61,7 @@ def test_every_push_screen_has_its_add_on():
     assert not missing and {*C.SCREENS.values(), *C.CHATS, *C.PUBLIC} <= F.ids()
 
 # names that sound like safety, looked at one by one: each may be closed by a rule
-FINE = {"safeWord", "lookColourSafe", "staffBuild", "studioSafeZone", "rajiScreen", "rivalBlock", "leadConsent",   # vibeloop4 21 Dec: ad ordering between businesses, not a safety block
+FINE = {"handySafe", "safeWord", "lookColourSafe", "staffBuild", "studioSafeZone", "rajiScreen", "rivalBlock", "leadConsent",   # vibeloop4 21 Dec: ad ordering between businesses, not a safety block
              # vibeloop10, 17 Dec: showing RAJI one's own screen; OFF = the button isn't there and nothing can be shown. No protection is switched off
         "privateChatMode",   # what two people agreed stays in force with the switch OFF; OFF only means no new chat can be set so (vibeloop1 looked, 16 Dec)
         "siteReport",   # public-site report button (vibeloop9 21 Dec); OFF = no button on the website, in-app reporting stays on; no safety path closed

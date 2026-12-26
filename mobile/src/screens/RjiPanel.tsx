@@ -17,8 +17,9 @@ import { AudioPlayer } from '../components/AudioPlayer';
 import { date, dateTime } from '../lib/locale';
 import { cameFrom } from '../lib/rajiTrust';
 import { dueWords, type Due } from '../lib/rajiWords';
+import { FadingMemory } from '../handy/live/Raji';
 
-type Item = Due & { id: string; text: string; kind?: string; at?: number; by?: string; editedAt?: number };
+type Item = Due & { id: string; text: string; kind?: string; at?: number; by?: string; editedAt?: number; used?: number; usedAt?: number };
 type Guess = { key: string; text: string; from: number };
 type Act = { at: number; action: string; detail: string };
 type Conv = { id: string; title: string; at?: number; messages: number; pinned?: boolean; archived?: boolean ; noMemory?: boolean };
@@ -32,8 +33,8 @@ function useSky() { const sky = useSkyline('glow'); return { accent: sky?.c.acce
 const when = (ms?: number) => ms ? dateTime(ms) : '';
 const Off = () => <Card><Text style={T.small}>{$t('app.screens.RjiPanel.off', 'This is not switched on yet.')}</Text></Card>;
 
-export function RjiPanel() {
-  const sky = useSkyline('glow'); const on = useFlag('rji'); const [tab, setTab] = useState<Tab>('activity'); const { toast, show } = useToast();
+export function RjiPanel({ route }: { route?: { params?: { tab?: Tab } } }) {
+  const sky = useSkyline('glow'); const on = useFlag('rji'); const [tab, setTab] = useState<Tab>(route?.params?.tab ?? 'activity'); const { toast, show } = useToast();
   if (!on) return <Screen><Header title={$t('app.screens.RjiPanel.title', 'RAJI: my data')} /><Text style={T.small}>{$t('app.screens.RjiAi.off', 'RAJI is not available right now.')}</Text></Screen>;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t('app.screens.RjiPanel.title', 'RAJI: my data')} sub={$t('app.screens.RjiPanel.sub', 'What RAJI did, remembers and keeps for you')} />
@@ -103,7 +104,8 @@ function MemoryTab({ show }: P) {
     {gs.map(g => <View key={g.key} style={{ marginTop: S.sm }}><Text style={T.body}>{g.text}</Text><Text style={T.small}>{$t('app.screens.RjiPanel.guessed', 'Guessed from your last {n} posts · not sure · not used yet').replace('{n}', String(g.from))}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 }}><Btn small title={$t('app.screens.RjiPanel.guess_yes', 'Yes, right')} onPress={() => told(g, true)} /><Btn small kind="ghost" title={$t('app.screens.RjiPanel.forget', 'Forget')} onPress={() => told(g, false)} /></View></View>)}</Card> : null;
   if (items.length === 0) return <View>{top}{guessed}<LoadState empty={$t('app.screens.RjiPanel.memory_empty', 'RAJI remembers nothing yet.')} /></View>;
-  return <View>{top}{guessed}<Card>{items.map(m => <Row key={m.id} title={m.text} sub={`${kind(m.kind ?? 'fact')} · ${from ? cameFrom(m, date, $t) : when(m.at)}`} right={<View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '50%', gap: 4 }}><Btn small kind="ghost" title={from ? $t('app.screens.RjiPanel.correct', 'Correct') : $t('app.screens.RjiPanel.edit', 'Edit')} onPress={() => setD({ id: m.id, text: m.text, kind: m.kind ?? 'fact' })} /><Btn small kind="ghost" title={$t('app.screens.RjiPanel.forget', 'Forget')} onPress={() => forget(m)} /></View>} />)}</Card>
+  const needed = (m: Item) => call<{ items: Item[] }>('PATCH', `/rji/memory/${m.id}`, { text: m.text, kind: m.kind ?? 'fact' }).then(r => { setItems(r.items); show($t('app.screens.RjiPanel.saved', 'Saved')); }).catch(e => show(e?.message ?? $t('app.screens.RjiPanel.fb6', 'Not saved'), 'err'));      // the same words again: still needed
+  return <View>{top}{guessed}<FadingMemory items={items} onKeep={needed} onForget={forget} /><Card>{items.map(m => <Row key={m.id} title={m.text} sub={`${kind(m.kind ?? 'fact')} · ${from ? cameFrom(m, date, $t) : when(m.at)}`} right={<View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '50%', gap: 4 }}><Btn small kind="ghost" title={from ? $t('app.screens.RjiPanel.correct', 'Correct') : $t('app.screens.RjiPanel.edit', 'Edit')} onPress={() => setD({ id: m.id, text: m.text, kind: m.kind ?? 'fact' })} /><Btn small kind="ghost" title={$t('app.screens.RjiPanel.forget', 'Forget')} onPress={() => forget(m)} /></View>} />)}</Card>
     <Btn kind="danger" small title={$t('app.screens.RjiPanel.forget_all', 'Forget all')} onPress={forgetAll} style={{ marginTop: S.md }} /></View>;
 }
 

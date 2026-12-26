@@ -10,6 +10,7 @@ import { Btn, Card, Chip, Field, Header, Screen, LoadState } from '../components
 import { S, T } from '../theme/tokens';
 import { dateTime } from '../lib/locale';
 import { count } from '../lib/plural';
+import { HandyRow } from '../handy/Row';
 
 type Series = { id: string; title: string; count: number };
 type Drop = { id: string; text?: string; kind?: string; at?: number; mediaKind?: string };
@@ -57,6 +58,6 @@ export function DropSeries({ route, navigation }: any) {
         onPress={() => setPick(p => (p.includes(d.id) ? p.filter(x => x !== d.id) : p.length >= 50 ? p : [...p, d.id]))} />)}</View>
       <Btn title={$t('app.screens.DropSeries.save', 'Save series')} disabled={busy || !title.trim()} onPress={save} style={{ marginTop: S.sm }} />
     </Card> : null}
-    {msg ? <Text style={[T.small, { marginTop: S.sm }]}>{msg}</Text> : null}
+    {msg ? <Text style={[T.small, { marginTop: S.sm }]}>{msg}</Text> : null}<HandyRow sec="video" ids={['series-gap', 'story-order', 'drop-off-finder', 'caption-timing']} navigation={navigation} />
   </Screen>;
 }

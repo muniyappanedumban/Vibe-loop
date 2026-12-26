@@ -21,7 +21,7 @@ NS = "rji"
 STAFF = perm("config")
 ROUTES = ("RjiAi", "RjiSettings", "RjiPlans", "RjiInbox", "RjiRules", "RjiTasks", "RjiIntegrations", "RjiShield", "RjiSupport", "RjiStudio", "RjiAds", "RjiWrite",
           "RjiCreate", "RjiOutreach", "RjiPhone", "RjiVision", "RjiTeam", "WinBack", "ShopVisits", "RjiSites",
-          "TownAsk", "NearNow", "CartHere", "AreaCuts", "BloodHelp", "ElderCare", "StoryBook", "SkillPairs", "CrossPost", "CrossInbox", "ShopWords", "PostTimes", "VoiceMode",
+          "Handy", "TownAsk", "NearNow", "CartHere", "AreaCuts", "BloodHelp", "ElderCare", "StoryBook", "SkillPairs", "CrossPost", "CrossInbox", "ShopWords", "PostTimes", "VoiceMode",
           "KolamMaker", "BeatMaker", "GameMaker", "StreetIssues", "TownWall")
 # needs: a features.<key> that must be on for the lesson to show ("" = only the master)
 LESSONS = [
@@ -37,6 +37,7 @@ LESSONS = [
     {"id": "phone",    "title": "Alarms, calls and apps by voice", "body": "“Set alarm 6 am tomorrow”, “call Amma”, “open Maps”. Each action opens on your screen for your tap; nothing runs by itself.", "route": "RjiPhone", "needs": "rjiPhone"},
     {"id": "sites",    "title": "Help with websites", "body": "RAJI reads a page, or fills the boxes of a form on a listed website after your yes. You sign in, send and pay yourself, and Stop now is always there.", "route": "RjiSites", "needs": "rjiSites"},
     {"id": "voicemode", "title": "Use LoopVib by voice", "body": "RAJI reads what is new and does what you say. It repeats the action and waits for your yes before anything is sent.", "route": "VoiceMode", "needs": "voiceMode"},
+    {"id": "handy", "title": "Small answers for everyday questions", "body": "Which pack is cheaper, where the shade is on the bus, what a loan really costs. The answer is worked out on your phone and changes while you type.", "route": "Handy", "needs": "handy"},
     {"id": "town", "title": "Ask your town", "body": "Ask one question and people nearby who chose to answer get it. Your exact place is never shown.", "route": "TownAsk", "needs": "askTown"},
     {"id": "near", "title": "What is open near you now", "body": "Shops, food and helpers near you that are open at this moment.", "route": "NearNow", "needs": "nearNow"},
     {"id": "cuts", "title": "Power and water cuts", "body": "See cuts that people near you reported, and report one yourself.", "route": "AreaCuts", "needs": "areaCuts"},

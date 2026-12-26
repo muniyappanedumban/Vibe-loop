@@ -18,6 +18,7 @@ import { t as $t, useConfig } from '../lib/config';
 import { ist, num, dateTime, date } from '../lib/locale';
 import { BookingPay, useBookingPay } from '../components/BookingPay';
 import { count } from '../lib/plural';
+import { HandyRow } from '../handy/Row';
 
 const MODES: Record<string, string> = { onsite: 'On-site', remote: 'Remote', hybrid: 'Hybrid' };
 const TYPES: Record<string, string> = { full_time: 'Full-time', part_time: 'Part-time', contract: 'Contract', internship: 'Internship', freelance: 'Freelance' };
@@ -60,6 +61,7 @@ export function Jobs({ navigation }: any) {
       </View>
       {err ? <LoadError msg={err} onRetry={load} /> : !rows ? <SkeletonCard media={false} /> : !rows.length ? <LoadState empty={"No open jobs match."} /> :
         <>{rows.map(row)}<MoreRows path={list!.path} first={list!.r} row={row} /></>}
+      <HandyRow sec="work" ids={['what-an-hour-really-pays', 'fake-job-marks', 'skills-you-lack', 'interview-answer-check']} navigation={navigation} />
     </Screen></View>
   );
 }

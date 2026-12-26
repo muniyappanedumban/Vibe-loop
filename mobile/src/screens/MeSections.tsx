@@ -38,6 +38,7 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
     { route: 'HomeServices', label: 'Home services', sub: 'Helpers, cooks and guides, book by the hour', icon: 'home', needs: 'shopHome' },
     { route: 'TravelGuide', label: 'Travel guide', sub: 'Stays, food, sights and local guides', icon: 'search', needs: 'travelGuide' },
     { route: 'ShopOrders', label: 'Orders', sub: 'Follow, bills, money back', icon: 'archive', needs: 'shop' },
+    { route: 'Handy', label: 'Handy answers', sub: 'Small answers for shop, travel, money and more', icon: 'bulb', needs: 'handy' },
     { route: 'TownAsk', label: 'Ask my town', sub: 'People who live here answer', icon: 'comment', needs: 'askTown' },
     { route: 'NearNow', label: 'Right now nearby', sub: 'What your town posts now', icon: 'live', needs: 'nearNow' },
     { route: 'CartHere', label: 'Carts near me', sub: 'Sellers who are out now', icon: 'pin', needs: 'cartHere' },
@@ -118,6 +119,7 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
     { route: 'LiveCamera', label: 'Lensbox', sub: 'Camera, tints and Quick Looks', icon: 'camera', needs: 'liveCamera' }, { route: 'BubbleMojiGallery', label: 'BubbleMoji', icon: 'smile', needs: 'bubbleMojiGallery' }, { route: 'CreatorTeam', label: 'Creator team', icon: 'users', needs: 'creatorTeams' }, { route: 'ScriptTogether', label: 'Script Together', icon: 'text', needs: 'scriptTogether' }, { route: 'DropSeries', label: 'My series', icon: 'book', needs: 'dropSeries' }, { route: 'StickerStore', label: 'Sticker packs', icon: 'smile', needs: 'stickerStore' }] },
   { key: 'hush-help', label: 'Help', icon: 'bulb', module: 'chat', rows: [
     { route: 'RjiAi', label: 'RAJI', sub: 'Your assistant: chat, voice, replies and help', icon: 'spark', needs: 'rji' },
+    { route: 'Handy', label: 'Handy answers', sub: 'Small answers for calls, family, home and more', icon: 'bulb', needs: 'handy' },
     { route: 'BloodHelp', label: 'Blood help', sub: 'Ask for blood, or give', icon: 'heart', needs: 'bloodHelp' },
     { route: 'ElderCare', label: 'Medicine and home', sub: 'Reminders, and I reached home', icon: 'clock', needs: 'elderCare' },
     { route: 'VoiceMode', label: 'Voice mode', sub: 'Use LoopVib without typing', icon: 'mic', needs: 'voiceMode' },

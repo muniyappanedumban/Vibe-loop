@@ -13,6 +13,7 @@ import { hushShown } from '../lib/sides';
 import { pickEvidence } from '../screens/pro/Pro';
 import { saveFile } from '../lib/savePng';
 import { actions, listingsPath, PRICE_WORD, routeLink, withoutStop, withStop, type LrCategory, type LrListing } from './learnRouteModel';
+import { HandyRow } from '../handy/Row';
 
 function useGet<T>(path: string | null) {
   const [data, setData] = useState<T | null>(null); const [err, setErr] = useState<string | null>(null); const ask = useNewest();
@@ -42,6 +43,7 @@ export function LearnRouteHome({ navigation }: any) {
       </View>}
     <SavedAndRoute navigation={navigation} />
     <MyCertificates navigation={navigation} />
+    <HandyRow sec="work" ids={['75-attendance', 'marks-you-still-need', 'marks-for-each-hour', 'study-pairs']} navigation={navigation} />
   </Screen>;
 }
 

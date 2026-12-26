@@ -25,15 +25,23 @@ let mine: { glow?: Pal; hush?: Pal } = {};
 let sched = { from: '19:00', to: '07:00' };
 import { sunTimes } from './sunTimes';
 export { sunTimes };
+/** "Dark at dusk" (Handy answers, OFF): the person's own town. While it is there the light look turns dark from sunset to sunrise in this town. */
+const DUSK_KEY = 'vl.appearance.dusk'; let dusk: { name: string; lat: number; lon: number } | null = null;
+export const duskAt = () => dusk;
+export async function setDusk(v: typeof dusk) { dusk = v; await (v ? AsyncStorage.setItem(DUSK_KEY, JSON.stringify(v)) : AsyncStorage.removeItem(DUSK_KEY)).catch(() => {}); }
+const lookNow = (m: Mod) => darkNow(cur[m] as any, Appearance.getColorScheme() === 'dark', cur[m] === 'schedule' && inDarkHours()) || (!!dusk && cur[m] === 'light' && inDarkHours());
+/** The sun went down or came up since the look was put on, or the choice changed: dressed again, the open page stays. Nothing happens when it already fits. */
+export function redressForDusk() { if (began && (['social', 'chat'] as Mod[]).some(m => (cur[m] === 'light' || cur[m] === 'schedule') && began![m] !== lookNow(m))) applyNow(); }
 export function inDarkHours(d = new Date()) {
-  const sun = sched.from === 'sunset' ? sunTimes(d) : null;   // owner 21 Dec ideas: auto look by sunset; staff set schedule.from 'sunset' (to 'sunrise')
+  const sun = dusk ? sunTimes(d, dusk.lat, dusk.lon) : sched.from === 'sunset' ? sunTimes(d) : null;   // owner 21 Dec ideas: auto look by sunset; staff set schedule.from 'sunset' (to 'sunrise')
   return inWindow(d.getHours() * 60 + d.getMinutes(), sun ? sun.set : sched.from, sun ? sun.rise : sched.to);
 }
 
 
 export async function loadAppearance(): Promise<Record<Mod, AppearanceMode>> {
   try {
-    const [legacy, so, ch, defs, k, sc, myc, amo] = await Promise.all([KEY, KEYS.social, KEYS.chat, DEF_KEY, KB_KEY, SCH_KEY, MYC_KEY, AMO_KEY].map(x => AsyncStorage.getItem(x)));
+    const [legacy, so, ch, defs, k, sc, myc, amo, du] = await Promise.all([KEY, KEYS.social, KEYS.chat, DEF_KEY, KB_KEY, SCH_KEY, MYC_KEY, AMO_KEY, DUSK_KEY].map(x => AsyncStorage.getItem(x)));
+    try { const v = JSON.parse(du || 'null'); dusk = v && Number.isFinite(v.lat) && Number.isFinite(v.lon) ? { name: String(v.name), lat: v.lat, lon: v.lon } : null; } catch { dusk = null; }
     try { mine = JSON.parse(myc || '{}') || {}; } catch {}
     let may: Partial<Record<Mod, any>> = {};
     if (sc) { try { const v = JSON.parse(sc); may = v?.modes ?? {}; oldBlack = amo === '1' && v?.amoledAllowed === true; if (v?.from && v?.to) sched = { from: v.from, to: v.to }; if (v?.split === false) split = false; } catch {} }
@@ -49,7 +57,7 @@ export const appearanceModes = () => ({ ...cur });
 /** null: never chosen, the admin's defaults apply. */
 export const appearanceChosen = () => (chosen.social || chosen.chat ? { ...cur } : null);
 let began: Record<Mod, boolean> | null = null;   // styles are made once, at start: a module keeps that look until the app restarts, also when the phone turns dark later
-export const isDark = (m: AppearanceMode | Mod = 'social') => { if (!ok(m) && began) return began[m]; const v = ok(m) ? m : cur[m as Mod]; return darkNow(v as any, Appearance.getColorScheme() === 'dark', v === 'schedule' && inDarkHours()); };
+export const isDark = (m: AppearanceMode | Mod = 'social') => { if (!ok(m)) return began ? began[m] : lookNow(m); return darkNow(m as any, Appearance.getColorScheme() === 'dark', m === 'schedule' && inDarkHours()); };
 export const keyboardLook = (m: Mod): 'light' | 'dark' | 'default' => kb === 'auto' ? (isDark(m) ? 'dark' : 'light') : kb;
 export const keyboardChoice = () => kb;
 export async function setKeyboardLook(v: KeyboardLook) { kb = v; await AsyncStorage.setItem(KB_KEY, v); }

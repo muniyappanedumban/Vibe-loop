@@ -27,6 +27,7 @@ import { useOpenFormGuard, useUnsavedGuard } from '../../lib/unsaved';
 import { Mo } from '../../lib/motionKit';
 import { num } from '../../lib/locale';
 import { count } from '../../lib/plural';
+import { HandyRow } from '../../handy/Row';
 
 type U = { id: string; name: string; handle: string } | null;
 const DAY = 86_400_000;
@@ -202,6 +203,7 @@ export function PetCorner({ navigation }: any) {
         {!d.pets.length ? <Mo motionKey="glow.r72_glow_extras_pet_paw_trail"><Empty text={fol ? 'You’re not following any pets yet.' : 'No pets here yet.'} /></Mo> : null}
       </Card>
     </>}
+    <HandyRow sec="home" ids={['age-of-my-pet', 'food-bag-days']} navigation={navigation} />
   </Screen>{toast}</View>;
 }
 export function PetCornerPet({ route, navigation }: any) {
