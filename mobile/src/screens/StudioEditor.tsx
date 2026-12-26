@@ -119,12 +119,13 @@ function Editor({ id, navigation }: { id: string; navigation: any }) {
   const p = h?.now; const part = useParts(); const smart = cfg.studioSmart === true && ['smart', 'words', 'shorts', 'styles', 'brand'].some(part); const { seen, speech } = useSeen(smart, p);
   /** Saved by itself a moment after each change; one at a time, so an older one can never land on a newer one. */
   const save = useCallback(async (force = false): Promise<boolean> => {
-    if (saving.current) await saving.current; const now = H.current?.now; if (!now) return false; const body = JSON.stringify(now); if (body === kept.current && !force) return true;
+    while (saving.current) await saving.current;      // two that waited for the same save must not start together: each looks again
+    const now = H.current?.now; if (!now) return false; const body = JSON.stringify(now); if (body === kept.current && !force) return true;
     if (!now.clips.length && ver.current === undefined) return true;
     const go = (async () => { setState('saving');
       try { const d = await call<Draft>('PUT', `/me/drafts/${id}`, { kind: 'studio', body: now, baseVersion: ver.current, force, device: DEVICE }); ver.current = d.version; kept.current = body; const last = H.current?.now; if (JSON.stringify(last) === body) dropFilm(id, me); else if (last) keepFilm({ id, body: last, base: d.version, at: Date.now() }, me); if (here.current) setState('saved'); return true; }
       catch (e: any) { if (e?.status === 409 && e?.body?.current) { other.current = e.body.current; if (here.current) setState('other'); } else if (here.current) { setState('waits'); if (e?.status) show(tell(e), 'err'); } return false; } })();
-    saving.current = go; const ok = await go; if (saving.current === go) saving.current = null; return ok;
+    saving.current = go; try { return await go; } finally { saving.current = null; }
   }, [id]);
   // On this phone first: leaving, a crash or no network loses nothing. Taken away again once the server has it.
   useEffect(() => { if (!p || !p.clips.length || JSON.stringify(p) === kept.current) return; const z = setTimeout(() => keepFilm({ id, body: p, base: ver.current, at: Date.now() }, me), 300); return () => clearTimeout(z); }, [p]);
