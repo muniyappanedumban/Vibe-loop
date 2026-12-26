@@ -4,20 +4,25 @@ import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
 import { storyRows, storyText } from '../storyRows';
+import { noted, SAVED } from '../noted';
+import { siteProblem, type SiteFields } from '../siteParts';
+import { builtText, HomeParts, PagesInSearch, SiteQuestions } from './SiteParts';
 
 type L = { text: string; link: string };
 /** R160: landing pages staff may hide (backend/app/site_look.py Look.hidePages). */
 const LANDING_PAGES: [string, string][] = [['features', 'Features'], ['products', 'Our other apps'], ['creators', 'Creators'], ['business', 'Business'], ['advertisers', 'Advertisers'], ['about', 'About']];
-type Look = { banner: { text: string; link: string; until: number | null }; header: L[]; footer: L[]; note: string; title: string; description: string; hideFromSearch: boolean; stores?: { play: string; appStore: string }; hidePages?: string[]; texts?: Record<string, string>; features?: Record<string, { tagline: string; summary: string }>; hideFeatures?: string[]; stepFeatures?: string[] };
+type Look = { banner: { text: string; link: string; until: number | null }; header: L[]; footer: L[]; note: string; title: string; description: string; hideFromSearch: boolean; stores?: { play: string; appStore: string }; hidePages?: string[]; texts?: Record<string, string>; features?: Record<string, { tagline: string; summary: string }>; hideFeatures?: string[]; stepFeatures?: string[] } & SiteFields;
 const PATH = '/admin/site-look';
 /** B30: the landing website's own words (backend site_look.COPY_KEYS). Empty = the text the website was built with. */
 const BRAND: [string, string, string][] = [['brand.maker', 'Beside the logo', 'A product of DENDO'], ['brand.tagline', 'Tagline (footer)', 'Post loud. Talk quiet. Stay in the loop.']];
-const TEXTS: [string, string][] = [['home.heroTitle', 'Home: main title'], ['home.heroLead', 'Home: first paragraph'], ['home.ecoTitle', 'Home: "inside" title'], ['home.tourTitle', 'Features: screens title'],
+export const TEXTS: [string, string][] = [['home.heroTitle', 'Home: main title'], ['home.heroLead', 'Home: first paragraph'], ['home.ecoTitle', 'Home: "inside" title'], ['home.tourTitle', 'Features: screens title'],
   ['home.glowTitle', 'Home: Glow title'], ['home.glowLead', 'Home: Glow text'], ['home.hushTitle', 'Home: Hush title'], ['home.hushLead', 'Home: Hush text'], ['home.loopsTitle', 'Home: Videos title'],
   ['home.loopsLead', 'Home: Videos text'], ['home.hoodsTitle', 'Home: Local groups title'], ['home.hoodsLead', 'Home: Local groups text'], ['home.rajiTitle', 'Home: RAJI title'], ['home.rajiLead', 'Home: RAJI text'], ['home.myDayTitle', 'Home: My Day title'], ['home.myDayLead', 'Home: My Day text'], ['home.whoTitle', 'Home: makers and business title'],
   ['home.safetyTitle', 'Home: safety title'], ['home.howTitle', 'Home: how it works title'], ['home.valuesTitle', 'Home: promises title'], ['home.langTitle', 'Home: language title'],
   ['home.langLead', 'Home: language text'], ['features.title', 'Features page: title'], ['features.lead', 'Features page: text'], ['company.privacyTitle', 'Safety page: title'],
-  ['company.aboutTitle', 'About page: title'], ['company.helpTitle', 'Help page: title']];
+  ['company.aboutTitle', 'About page: title'], ['company.helpTitle', 'Help page: title'],
+  ['home.partsTitle', 'Home: main parts title'], ['home.travelTitle', 'Home: Travel guide title'], ['home.travelLead', 'Home: Travel guide text'], ['home.adsTitle', 'Home: Ads Manager title'], ['home.adsLead', 'Home: Ads Manager text'],
+  ['home.faqTitle', 'Home: questions title'], ['home.getTitle', 'Home: get the app title'], ['home.getLead', 'Home: get the app text'], ['home.joinTitle', 'Home: last line title'], ['home.joinLead', 'Home: last line text']];
 /** The parts the landing website tells about: landing/src/content/features.ts, the same list (a test compares them). true: it follows a switch of the app. */
 export const PARTS: [string, string, boolean][] = [['glow', 'Glow', false], ['hush', 'Hush', false], ['blinks', 'Stories', false], ['loops', 'Videos', false], ['raji', 'RAJI', true], ['my-day', 'My Day', true], ['travel', 'Travel guide', true], ['hoods', 'Local groups', false], ['moods', 'Moods', false], ['vibe-studio', 'Create', false], ['festcraft', 'Festcraft', false], ['vault', 'Hideaway', false], ['echo', 'Voice replies', false], ['feed-dial', 'Feed settings', false], ['personas', 'Facets', false], ['wellbeing', 'Wellbeing', false], ['shop', 'Shop', true], ['home-services', 'Home services', true], ['lift', 'Lift', true], ['vibe-map', 'VibeMap', true], ['watch-together', 'Watch together', true], ['games', 'Games', true], ['shared-board', 'Shared board', true], ['colleges', 'Colleges', true], ['pets', 'Pet Corner', true], ['circuit-mode', 'Circuit Mode', true], ['scam-shield', 'Family Scam Shield', true], ['elder-mode', 'Elder Mode', true], ['passport', 'LoopVib Passport', true], ['bills', 'Transactions and bills', true], ['creator-campaigns', 'Creator campaigns', true], ['business-api', 'Business Messaging API', true]];
 const NAMES: Record<string, string> = { pages: 'Public profile, post and help pages', landing: 'Public website', webapp: 'User web app', adsPortal: 'Ads Manager website' };
@@ -34,13 +39,13 @@ function Links({ name, rows, max, set }: { name: string; rows: L[]; max: number;
 export function SiteLook() {
   const { Card } = KIT;
   const [all, setAll] = useState<Record<string, Look> | null>(null); const [site, setSite] = useState('pages'); const [v, setV] = useState<Look | null>(null);
-  const [reason, setReason] = useState(''); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const load = useCallback(async () => { try { setAll(await api<Record<string, Look>>(PATH)); } catch (e) { setMsg((e as Error).message); } }, []);
   useEffect(() => { load(); }, [load]); useEffect(() => { setV(all ? all[site] : null); }, [all, site]);
   if (!all || !v) return <Card title="Header, footer and search details"><p className="muted" role="status">{msg ?? 'Loading…'}</p></Card>;
-  const up = (x: Partial<Look>) => setV({ ...v, ...x }); const was = all[site]; const changed = JSON.stringify(v) !== JSON.stringify(was);
+  const up = (x: Partial<Look>) => setV({ ...v, ...x }); const was = all[site]; const changed = JSON.stringify(v) !== JSON.stringify(was); const problem = site === 'landing' ? siteProblem(v) : null;
   const save = async () => { setBusy(true); setMsg(null);
-    try { const now = await api<Look>(`${PATH}/${site}`, { method: 'PUT', body: { ...v, was, reason: reason.trim() } }); setAll({ ...all, [site]: now }); setReason(''); setMsg('Saved. Visitors see it within a minute or so.'); }
+    try { const now = await api<Look>(`${PATH}/${site}`, { method: 'PUT', body: { ...v, was, reason: await noted(`${NAMES[site] ?? site}: header, footer and search details`) } }); setAll({ ...all, [site]: now }); setMsg(`${SAVED} Visitors see it within a minute or so.`); }
     catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return <><Card title="Header, footer and search details">
     <p className="muted small">Adds to a website; its own menu, the legal links and the credit always stay. Leave a field empty to keep what the website has.</p>
@@ -63,16 +68,15 @@ export function SiteLook() {
       {site === 'landing' ? <div><b>App store links</b> <span className="muted small">Leave empty while the app is not in that store; the website then says it is not there yet.</span>
         <label className="small">Google Play <input type="url" placeholder="https://play.google.com/store/apps/details?id=" value={v.stores?.play ?? ''} maxLength={300} style={{ width: 320 }} onChange={e => up({ stores: { play: e.target.value.trim(), appStore: v.stores?.appStore ?? '' } })} /></label>
         <label className="small">App Store <input type="url" placeholder="https://apps.apple.com/in/app/" value={v.stores?.appStore ?? ''} maxLength={300} style={{ width: 320 }} onChange={e => up({ stores: { play: v.stores?.play ?? '', appStore: e.target.value.trim() } })} /></label></div> : null}
-      {site === 'landing' ? <LandingText v={v} up={up} /> : null}
+      {site === 'landing' ? <><HomeParts v={v} up={up} /><SiteQuestions v={v} up={up} /><PagesInSearch v={v} up={up} /><LandingText v={v} up={up} /></> : null}
       {site === 'landing' ? <Stories v={v} up={up} /> : null}
       {site === 'landing' || site === 'adsPortal' ? <LangWords site={site} v={v} up={up} /> : null}
     </div>
     <div className="row" style={{ flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
-      <label className="small">Reason <input value={reason} maxLength={300} onChange={e => setReason(e.target.value)} /></label>
-      <button className="btn sm" disabled={busy || !changed || reason.trim().length < 5} onClick={save}>Save</button>
+      <button className="btn sm" disabled={busy || !changed || !!problem} onClick={save}>Save</button>
       <button className="btn sm ghost" disabled={busy} onClick={() => { setMsg(null); load(); }}>Load again</button>
     </div>
-    {msg ? <p className="small" role="status">{msg}</p> : null}
+    {problem && changed ? <p className="small" role="status">{problem}</p> : msg ? <p className="small" role="status">{msg}</p> : null}
   </Card><EnquiryBands /><CreatorDeals /></>;
 }
 
@@ -109,9 +113,9 @@ function LandingText({ v, up }: { v: Look; up: (x: Partial<Look>) => void }) {
   const t = v.texts ?? {}; const f = v.features ?? {}; const [slug, setSlug] = useState('');
   const setT = (k: string, val: string) => up({ texts: { ...t, [k]: val } });
   const setF = (k: string, x: Partial<{ tagline: string; summary: string }>) => up({ features: { ...f, [k]: { ...({ tagline: '', summary: '' }), ...(f[k] ?? {}), ...x } } });
-  return <details><summary><b>Website text</b> <span className="muted small">Empty keeps the words the website was built with.</span></summary>
+  return <details><summary><b>Website text</b> <span className="muted small">Empty keeps the grey words, which the website was built with.</span></summary>
     <div className="grid" style={{ gap: 8, marginTop: 8 }}>
-      {TEXTS.map(([k, name]) => <label key={k} className="small">{name} <textarea value={t[k] ?? ''} maxLength={600} rows={k.endsWith('Lead') || k.endsWith('lead') ? 3 : 1} style={{ width: '100%' }} onChange={e => setT(k, e.target.value)} /></label>)}
+      {TEXTS.map(([k, name]) => <label key={k} className="small">{name} <textarea value={t[k] ?? ''} placeholder={builtText(k)} maxLength={600} rows={/lead$/i.test(k) ? 3 : 1} style={{ width: '100%' }} onChange={e => setT(k, e.target.value)} /></label>)}
       <b>Features</b> <span className="muted small">By the feature's web address name (for example glow, hush, hoods).</span>
       {Object.keys(f).map(k => <div key={k} className="row" style={{ flexWrap: 'wrap', gap: 8 }}><code>{k}</code>
         <input aria-label={`${k} tagline`} placeholder="Tagline" value={f[k].tagline} maxLength={140} onChange={e => setF(k, { tagline: e.target.value })} />
@@ -132,41 +136,39 @@ function EnquiryBands() {
   const { Card } = KIT;
   type S = { bands: string[]; labels: Record<string, string>; shown: string[]; builtIn: Record<string, string> };
   const [s, setS] = useState<S | null>(null); const [words, setWords] = useState<Record<string, string>>({}); const [hidden, setHidden] = useState<string[]>([]);
-  const [reason, setReason] = useState(''); const [msg, setMsg] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
   const take = (x: S) => { setS(x); setWords(Object.fromEntries(x.bands.map(b => [b, x.labels[b] === x.builtIn[b] ? '' : x.labels[b]]))); setHidden(x.bands.filter(b => !x.shown.includes(b))); };
   useEffect(() => { api<S>('/admin/brand-enquiries/settings').then(take).catch(e => setMsg((e as Error).message)); }, []);
   if (!s) return <Card title="Brand enquiry budgets"><p className="muted small" role="status">{msg ?? 'Loading…'}</p></Card>;
   const save = async () => { setMsg(null);
-    try { take(await api<S>('/admin/brand-enquiries/settings', { method: 'PUT', body: { labels: words, hidden, reason: reason.trim() } })); setReason(''); setMsg('Saved successfully.'); }
+    try { take(await api<S>('/admin/brand-enquiries/settings', { method: 'PUT', body: { labels: words, hidden, reason: await noted('Brand enquiry budgets') } })); setMsg(SAVED); }
     catch (e) { setMsg((e as Error).message); } };
   return <Card title="Brand enquiry budgets">
     <p className="muted small">The budget choices in creators' brand-enquiry forms. Empty keeps the built-in words.</p>
     {s.bands.map(b => <span key={b} className="row" style={{ gap: 8 }}>
       <input aria-label={`${s.builtIn[b]}: words`} placeholder={s.builtIn[b]} value={words[b] ?? ''} maxLength={30} onChange={e => setWords({ ...words, [b]: e.target.value })} />
       <label className="small"><input type="checkbox" checked={!hidden.includes(b)} onChange={e => setHidden(e.target.checked ? hidden.filter(x => x !== b) : [...hidden, b])} /> Offered</label></span>)}
-    <span className="row" style={{ gap: 8, marginTop: 8 }}><label className="small">Reason <input value={reason} maxLength={300} onChange={e => setReason(e.target.value)} /></label>
-      <button className="btn sm" disabled={reason.trim().length < 5} onClick={save}>Save</button></span>
+    <div style={{ marginTop: 8 }}><button className="btn sm" onClick={save}>Save</button></div>
     {msg ? <p className="small" role="status">{msg}</p> : null}
   </Card>;
 }
 
 /** RAJI platform rows M5 and M10: how long a quotation stays open, the words under every agreement, and the smallest group in "Creators like you". */
 function CreatorDeals() {
-  const { Card } = KIT; const [d, setD] = useState<{ days: string; note: string; min: string; lowest: number } | null>(null); const [reason, setReason] = useState(''); const [msg, setMsg] = useState<string | null>(null);
+  const { Card } = KIT; const [d, setD] = useState<{ days: string; note: string; min: string; lowest: number } | null>(null); const [msg, setMsg] = useState<string | null>(null);
   const load = () => Promise.all([api<{ days: number; note: string }>('/admin/brand-enquiries/deals'), api<{ min: number; lowest: number }>('/admin/similar-creators')]).then(([a, b]) => setD({ days: String(a.days), note: a.note, min: String(b.min), lowest: b.lowest })).catch(e => setMsg((e as Error).message));
   useEffect(() => { void load(); }, []);
   if (!d) return <Card title="Quotations and creator groups"><p className="muted small" role="status">{msg ?? 'Loading…'}</p></Card>;
-  const ok = reason.trim().length >= 5 && +d.days >= 1 && +d.days <= 365 && +d.min >= d.lowest;
-  const save = async () => { setMsg(null); const r = reason.trim();
-    try { await api('/admin/brand-enquiries/deals', { method: 'PUT', body: { days: +d.days, note: d.note, reason: r } }); await api('/admin/similar-creators', { method: 'PUT', body: { min: +d.min, reason: r } }); setReason(''); await load(); setMsg('Saved successfully.'); }
+  const ok = +d.days >= 1 && +d.days <= 365 && +d.min >= d.lowest;
+  const save = async () => { setMsg(null); const r = await noted('Quotations and creator groups');
+    try { await api('/admin/brand-enquiries/deals', { method: 'PUT', body: { days: +d.days, note: d.note, reason: r } }); await api('/admin/similar-creators', { method: 'PUT', body: { min: +d.min, reason: r } }); await load(); setMsg(SAVED); }
     catch (e) { setMsg((e as Error).message); } };
   return <Card title="Quotations and creator groups">
     <p className="muted small">A creator and a brand agree in plain words; the brand pays the creator directly. Ask a lawyer to read your own line before you add it.</p>
     <label className="lbl">A quotation stays open for this many days <input className="narrow" type="number" min={1} max={365} value={d.days} onChange={e => setD({ ...d, days: e.target.value })} /></label>
     <label className="lbl">Your own line under every new agreement (optional) <textarea rows={3} maxLength={600} value={d.note} style={{ width: '100%' }} onChange={e => setD({ ...d, note: e.target.value })} /></label>
     <label className="lbl">Show "Creators like you" only for groups of at least this many (never under {d.lowest}) <input className="narrow" type="number" min={d.lowest} value={d.min} onChange={e => setD({ ...d, min: e.target.value })} /></label>
-    <span className="row" style={{ gap: 8, marginTop: 8 }}><label className="small">Reason <input value={reason} maxLength={300} onChange={e => setReason(e.target.value)} /></label>
-      <button className="btn sm" disabled={!ok} onClick={() => void save()}>Save</button></span>
+    <div style={{ marginTop: 8 }}><button className="btn sm" disabled={!ok} onClick={() => void save()}>Save</button></div>
     {msg ? <p className="small" role="status">{msg}</p> : null}
   </Card>;
 }

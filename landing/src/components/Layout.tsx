@@ -6,7 +6,7 @@ import { CtaLink, useSeo } from './ui';
 import { config } from '../config';
 import { track } from '../lib/analytics';
 import { MADE_IN } from '../content/company';
-import { brandLine, pathHidden, sectionOff, siteLang, useSiteLook, type SiteLook } from '../lib/siteLook';
+import { brandLine, pageWords, pathHidden, sectionOff, siteLang, useSiteLook, type SiteLook } from '../lib/siteLook';
 import { LangPicker } from './SiteExtras';
 import { useAssistantWords } from '../lib/assistant';
 import { useVisit } from '../lib/visit';
@@ -237,11 +237,13 @@ export function Layout() {
   useSeo(isMissing(pathname) ? '/__not-found__' : undefined);
   useVisit(pathname);       // page-open total for the admin; counted only while its switch is on
   useAssistantWords();      // the assistant's name and line from the admin, wherever a page prints them
-  useEffect(() => {   // after useSeo: staff's words for the home page, and "hide from search" for every page
+  useEffect(() => {   // after useSeo: staff's words for this page, and "hide from search". The server writes the same into the page it sends (server/index.mjs)
     if (!look) return; const set = (sel: string, v: string) => document.head.querySelector(sel)?.setAttribute('content', v);
-    if (pathname === '/' && look.title) { document.title = look.title; set('meta[property="og:title"]', look.title); }
-    if (pathname === '/' && look.description) { set('meta[name="description"]', look.description); set('meta[property="og:description"]', look.description); }
-    if (look.hideFromSearch) set('meta[name="robots"]', 'noindex,follow');
+    document.getElementById('first-look')?.remove();      // the server's line that hid parts until now
+    const w = pageWords(look, pathname);
+    if (w?.title) { document.title = w.title; set('meta[property="og:title"]', w.title); }
+    if (w?.description) { set('meta[name="description"]', w.description); set('meta[property="og:description"]', w.description); }
+    if (look.hideFromSearch || w?.hide) set('meta[name="robots"]', 'noindex,follow');
     if (siteLang(look) !== 'en') document.documentElement.lang = siteLang(look);      // landingLanguages: screen readers read the picked language
   }, [look, pathname]);
   useEffect(() => { track({ name: 'page_view', path: pathname }); }, [pathname]);
