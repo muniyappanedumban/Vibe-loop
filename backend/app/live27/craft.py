@@ -23,7 +23,7 @@ ENGINES = [
     ("photoWall", "wall", "glow", "normal", [], "Wall of photos", "The newest photos of your feed on a curved wall around you. Turn it with a finger and tap one to open the post."),
     ("crowdChoir", "choir", "hush", "normal", ["voiceNotes"], "Crowd choir", "Short voice clips that people of a chat gave for it sing together. Move your hand: across picks the voices, up makes them loud."),
     ("danceTrail", "trail", "glow", "normal", [], "Dance trail", "Hands and feet of a dancer leave light in the air. Lead it with a finger, or with your own dance in front of the camera."),
-    ("beatRelay", "relay", "hush", "normal", ["beatMaker"], "Beat relay", "One round track goes from friend to friend in a chat. Each adds one layer and passes it on."),
+    ("beatRelay", "relay", "hush", "normal", ["beatMaker"], "Beat relay", "One round track goes from friend to friend in a chat. Each adds one part and passes it on."),
     ("scratchDeck", "deck", "glow", "normal", ["studioProjects"], "Scratch deck", "A song you may use on a turning record. Hold it, push it, pull it back, and the sound follows your finger."),
     ("bassRoom", "bass", "glow", "normal", ["profileThemes"], "Bass room", "Liquid metal jumps to the low notes of a beat or of a song you may use. Your finger is the magnet."),
     ("duetLine", "duet", "hush", "normal", ["voiceNotes"], "Duet line", "A friend sings, and only the line of the notes goes into the chat. Follow it with your voice or a finger."),

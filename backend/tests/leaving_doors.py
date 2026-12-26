@@ -358,7 +358,7 @@ KEPT = {
         "GET /calls/links/{token}/preview",
     ],
     '_may_watch asks gone_for': [
-        "GET /live", "POST /live", "POST /live/{lid}/join",
+        "GET /live", "GET /live/scheduled/{lid}", "POST /live", "POST /live/{lid}/join",
     ],
     "the host's own live, and who helps or was removed in it": [
         "GET /live/{lid}/shield", "POST /live/{lid}/end", "POST /live/{lid}/mods", "POST /live/{lid}/remove", "POST /live/{lid}/unremove", "PUT /live/{lid}/calm", "PUT /live/{lid}/filter",
