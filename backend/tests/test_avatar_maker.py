@@ -53,7 +53,19 @@ from app.user_app import AVATAR_PEOPLE   # noqa: E402
 
 
 def _both(monkeypatch):
+    from app import rights
     for k in ("avatarMaker", "avatarPeople"): monkeypatch.setitem(BASE["features"], k, True)
+    monkeypatch.setattr(rights, "settings", lambda db: {"enforce": False})
+
+
+def test_with_rights_records_only_approved_people_are_offered(client, riya, monkeypatch):
+    from app import rights
+    _both(monkeypatch); see = lambda: [p["id"] for p in client.get("/me/avatar-maker/people", headers=riya).json()["people"]]
+    monkeypatch.setattr(rights, "usable_ids", lambda db, kind: {"turban", "bangs"} if kind == "avatar" else set())
+    monkeypatch.setattr(rights, "TYPES", ("sound", "avatar")); assert len(see()) == 24                     # the reviewers' rule is switched off
+    monkeypatch.setattr(rights, "settings", lambda db: {"enforce": True}); assert see() == ["turban", "bangs"]
+    assert client.post("/me/avatar-maker/person", headers=riya, json={"person": "stole"}).status_code == 400
+    monkeypatch.setattr(rights, "TYPES", ("sound",)); assert len(see()) == 24                              # no records for people yet: nothing is held back
 
 
 

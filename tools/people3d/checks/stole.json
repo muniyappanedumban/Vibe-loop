@@ -1,5 +1,5 @@
 {
- "recipe": "bd21843a39a51751a3c921314039bd80ea18e018374dd736f332db28a6b79248",
+ "recipe": "8d6203adddfb8ba43c66764a2eccc0c22316177cb69c5914bcbb7bd792031164",
  "date": "2026-12-26",
  "rows": [
   {
@@ -12,21 +12,21 @@
   {
    "id": "eyesOpen",
    "ok": true,
-   "value": 0.335,
+   "value": 0.3352,
    "want": "0.25 to 0.95",
    "hint": "Change eyeWide in rest"
   },
   {
    "id": "lidsOnEyes",
    "ok": true,
-   "value": 0.9448,
+   "value": 0.9451,
    "want": "above 0.90",
    "hint": "The lid goes into the eye: lower eyeSize"
   },
   {
    "id": "eyesShut",
    "ok": true,
-   "value": -0.0321,
+   "value": -0.0319,
    "want": "below 0.12",
    "hint": "The lids don't close: lower eyeWide"
   },
@@ -40,14 +40,14 @@
   {
    "id": "mouthTalk",
    "ok": true,
-   "value": 0.0859,
+   "value": 0.0858,
    "want": "wider than shut",
    "hint": "The mouth stays shut: raise jawOpen"
   },
   {
    "id": "mouthLaugh",
    "ok": true,
-   "value": 0.0866,
+   "value": 0.0864,
    "want": "wider than shut",
    "hint": "The mouth stays shut: raise jawOpen"
   },
@@ -117,7 +117,7 @@
   {
    "id": "frame",
    "ok": true,
-   "value": 0.1242,
+   "value": 0.1275,
    "want": "space above the head",
    "hint": "Move the camera back: shot.far"
   }

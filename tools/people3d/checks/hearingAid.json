@@ -1,5 +1,5 @@
 {
- "recipe": "4c10a551cca29468dba0c503b6b3d1feff692390f35b556c7813c194b16aa05b",
+ "recipe": "f0738b8d75f64042f78d81962d99d25e0b4f790c2628e6db9e0cf644f2d989a0",
  "date": "2026-12-26",
  "rows": [
   {
@@ -33,21 +33,21 @@
   {
    "id": "mouthShut",
    "ok": true,
-   "value": 0.0027,
+   "value": 0.0064,
    "want": "below 0.05",
    "hint": "The lips stand apart: lower mouthSmile or smile"
   },
   {
    "id": "mouthTalk",
    "ok": true,
-   "value": 0.0928,
+   "value": 0.0939,
    "want": "wider than shut",
    "hint": "The mouth stays shut: raise jawOpen"
   },
   {
    "id": "mouthLaugh",
    "ok": true,
-   "value": 0.0943,
+   "value": 0.0953,
    "want": "wider than shut",
    "hint": "The mouth stays shut: raise jawOpen"
   },

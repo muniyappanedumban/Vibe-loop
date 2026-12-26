@@ -1,5 +1,5 @@
 {
- "recipe": "3a8e210be8812dcf78b378c0c4a1ebb4151c140041e508861d02114a5125edc5",
+ "recipe": "6656a5a6f674f52fb98e87b95a8ebd9b258269b7f30391aea9e72cdf692a23dd",
  "date": "2026-12-26",
  "rows": [
   {
@@ -12,42 +12,42 @@
   {
    "id": "eyesOpen",
    "ok": true,
-   "value": 0.3351,
+   "value": 0.3563,
    "want": "0.25 to 0.95",
    "hint": "Change eyeWide in rest"
   },
   {
    "id": "lidsOnEyes",
    "ok": true,
-   "value": 0.9443,
+   "value": 0.9381,
    "want": "above 0.90",
    "hint": "The lid goes into the eye: lower eyeSize"
   },
   {
    "id": "eyesShut",
    "ok": true,
-   "value": -0.0327,
+   "value": -0.0348,
    "want": "below 0.12",
    "hint": "The lids don't close: lower eyeWide"
   },
   {
    "id": "mouthShut",
    "ok": true,
-   "value": 0.009,
+   "value": 0.0076,
    "want": "below 0.05",
    "hint": "The lips stand apart: lower mouthSmile or smile"
   },
   {
    "id": "mouthTalk",
    "ok": true,
-   "value": 0.0815,
+   "value": 0.077,
    "want": "wider than shut",
    "hint": "The mouth stays shut: raise jawOpen"
   },
   {
    "id": "mouthLaugh",
    "ok": true,
-   "value": 0.0818,
+   "value": 0.0773,
    "want": "wider than shut",
    "hint": "The mouth stays shut: raise jawOpen"
   },
@@ -75,7 +75,7 @@
   {
    "id": "moves_blink",
    "ok": true,
-   "value": 0.2476,
+   "value": 0.247,
    "want": "below 0.6",
    "hint": "A pose moves the face too far"
   },
@@ -117,7 +117,7 @@
   {
    "id": "frame",
    "ok": true,
-   "value": 0.0417,
+   "value": 0.0467,
    "want": "space above the head",
    "hint": "Move the camera back: shot.far"
   }

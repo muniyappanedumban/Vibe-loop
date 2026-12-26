@@ -1,5 +1,5 @@
 {
- "recipe": "b6d80acad080e553fbcd7d65fbb01f051240f216061a963af1e88e0fa48451d0",
+ "recipe": "046ac07c452a51b8e541a43e4813647a01485bb7486289be660af07341e2dc5c",
  "date": "2026-12-26",
  "rows": [
   {
@@ -19,7 +19,7 @@
   {
    "id": "lidsOnEyes",
    "ok": true,
-   "value": 0.9306,
+   "value": 0.9298,
    "want": "above 0.90",
    "hint": "The lid goes into the eye: lower eyeSize"
   },
@@ -33,21 +33,21 @@
   {
    "id": "mouthShut",
    "ok": true,
-   "value": 0.0033,
+   "value": 0.011,
    "want": "below 0.05",
    "hint": "The lips stand apart: lower mouthSmile or smile"
   },
   {
    "id": "mouthTalk",
    "ok": true,
-   "value": 0.1129,
+   "value": 0.1068,
    "want": "wider than shut",
    "hint": "The mouth stays shut: raise jawOpen"
   },
   {
    "id": "mouthLaugh",
    "ok": true,
-   "value": 0.1144,
+   "value": 0.1072,
    "want": "wider than shut",
    "hint": "The mouth stays shut: raise jawOpen"
   },
@@ -75,7 +75,7 @@
   {
    "id": "moves_blink",
    "ok": true,
-   "value": 0.2406,
+   "value": 0.2407,
    "want": "below 0.6",
    "hint": "A pose moves the face too far"
   },
@@ -117,7 +117,7 @@
   {
    "id": "frame",
    "ok": true,
-   "value": 0.1592,
+   "value": 0.1608,
    "want": "space above the head",
    "hint": "Move the camera back: shot.far"
   }

@@ -70,8 +70,10 @@ MARK = hashlib.sha256(b"".join(hashlib.sha256(PICTURES[i]).digest() for i in PEO
 
 def offered(db: Session, u: M.User) -> list[str]:
     """The people the admin offers, the chosen one first."""
+    from . import rights
     from .user_app import setting
     on, first = setting(db, "defaults.avatar.people", u), setting(db, "defaults.avatar.peopleFirst", u); ids = [i for i in PEOPLE if i in (on or [])]
+    if "avatar" in getattr(rights, "TYPES", ()) and rights.settings(db)["enforce"]: ok = rights.usable_ids(db, "avatar"); ids = [i for i in ids if i in ok]      # with rights records for people: only those a reviewer approved
     return [i for i in ids if i == first] + [i for i in ids if i != first]
 
 

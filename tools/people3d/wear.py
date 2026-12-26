@@ -343,9 +343,9 @@ def _soften(R, k=6):
 
 def turban(q, w, name):
     c, az, el, U, R = headshell(q, (240, 130), -.75); R = _soften(np.nan_to_num(R, nan=1.0), 24); A, E = np.meshgrid(az, el); ca = np.cos(A); a = np.abs(np.where(A > math.pi, A - 6.2832, A))
-    low = .30 - .84 * smooth(.35, 1.75, a) + .20 * smooth(2.0, 3.1, a); v = (E - low) / (math.pi / 2 - low)                         # the lower edge: over the forehead, down over the ears, to the neck
-    n = w.get("folds", 7); sl = np.sign(np.sin(A)) * 1.0; peak = np.exp(-(a / .55) ** 2); lay = (v * 1.15 + .34 * (1 - np.exp(-(a / .9))) * (1 - v)) * n; saw = lay - np.floor(lay); st = (1 - saw) ** .8 * smooth(0, .10, saw)      # layers that cross in a V over the forehead
-    th = w.get("high", .34); big = th * (np.sin(np.clip(v, 0, 1) * math.pi * .80 + .32) ** .7); r = R + .05 + big + .055 * st * (1 - smooth(.82, 1, v)) + .012 * np.sin(lay * 14 + A * 3); r = r * (1 - .05 * smooth(.7, 1, v)); keep = v > -.01; P = c + U * r[..., None]; P = P * [1, 1, 1]
+    low = .27 - .66 * smooth(.50, 1.55, a) - .14 * smooth(1.8, 2.9, a); v = (E - low) / (math.pi / 2 - low)                        # the lower edge: straight over the forehead, over the upper part of the ears, low at the neck
+    n = w.get("folds", 7); up = np.exp(-(a * a / (a + .12)) / .62); lay = (v * 1.05 - .36 * up * (1 - .45 * v)) * n + 4; saw = lay - np.floor(lay); st = saw ** .85 * (1 - smooth(.88, 1, saw))                        # even folds from both sides, rising to a point in front
+    th = w.get("high", .34); vv = np.clip(v, 0, 1); big = .06 + th * smooth(-.12, .42, vv) * (1 - .25 * smooth(.6, 1, vv)); r = R + big + .095 * st * (1 - smooth(.80, .97, v)) + .05 * up * np.exp(-((v - .55) / .30) ** 2); P = c + U * r[..., None]; P[..., 2] += w.get("tall", .30) * smooth(.30, .95, vv)
     rows, idx, m = P.shape[0], P.shape[1], cloth(name, w); low_i = np.clip(np.searchsorted(el, low[0]), 0, rows - 2)
     G = np.zeros((90, idx, 3)); inner = np.zeros((idx, 3))
     for j in range(idx): e = np.linspace(low[0, j], el[-1], 90); G[:, j] = np.stack([np.interp(e, el, P[:, j, k]) for k in range(3)], 1); inner[j] = c + U[low_i[j], j] * (R[low_i[j], j] + .01)

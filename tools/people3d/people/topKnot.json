@@ -15,7 +15,7 @@
  "face": {
   "eyes/*-eye-scale": 0.7,
   "eyes/*-eye-corner2": 0.2,
-  "nose/nose-scale-vert": -0.25,
+  "nose/nose-scale-vert": 0.1,
   "nose/nose-scale-horiz": -0.2,
   "nose/nose-point-width": -0.2,
   "nose/nose-scale-depth": 0.5,
@@ -27,11 +27,12 @@
   "forehead/forehead-scale-vert": -0.3,
   "head/head-oval": 0.4,
   "chin/chin-width": -0.2,
-  "chin/chin-bones": -0.2,
+  "chin/chin-bones": 0.2,
   "head/head-age": -1,
   "eyes/*-eye-trans-in": 0.2,
-  "nose/nose-hump": 0.3,
-  "head/head-rectangular": 0.2
+  "nose/nose-hump": 0.5,
+  "head/head-rectangular": 0.5,
+  "head/head-scale-horiz": -0.2
  },
  "smile": 0.52,
  "rest": {
@@ -60,11 +61,11 @@
  },
  "brows": {
   "height": 1.22,
-  "arch": 0.12,
-  "thick": 0.38,
+  "arch": 0.15,
+  "thick": 0.34,
   "angle": 0.05,
-  "long": 0.84,
-  "colour": "#17100C"
+  "long": 0.8,
+  "colour": "#2B1C14"
  },
  "hair": {
   "colour": "#140D0A",

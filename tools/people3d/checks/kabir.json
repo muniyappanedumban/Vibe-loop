@@ -1,5 +1,5 @@
 {
- "recipe": "adb3421ee9e2ad853163f47da8574fcb784c5aa975da146a6702886fa8668ade",
+ "recipe": "b25d3286560386aee742eb99d8a0a603c209c1b21995a2743677c565d665c6d4",
  "date": "2026-12-26",
  "rows": [
   {
@@ -117,7 +117,7 @@
   {
    "id": "frame",
    "ok": true,
-   "value": 0.1117,
+   "value": 0.135,
    "want": "space above the head",
    "hint": "Move the camera back: shot.far"
   }

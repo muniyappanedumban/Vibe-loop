@@ -1,5 +1,5 @@
 """Skin, eyes, light, camera and the maps (surface direction, depth, lamps) of the people."""
-import math, os
+import math, os, sys
 import bpy, numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
@@ -10,11 +10,24 @@ def rgb(h):
     c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]; return [x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4 for x in c]
 
 
+def device(C, want):
+    """What draws: PEOPLE3D_DEVICE empty = this Mac's graphics part (Metal); cpu = the processor alone; gpu = the first graphics part that is there."""
+    if want == "cpu": C.device = "CPU"; C.denoising_use_gpu = False; return
+    P = bpy.context.preferences.addons["cycles"].preferences
+    for kind in (("METAL",) if want != "gpu" else ("METAL",) if sys.platform == "darwin" else ("OPTIX", "CUDA", "HIP", "ONEAPI")):
+        try: P.compute_device_type = kind
+        except TypeError: continue                                              # this Blender doesn't know that kind
+        P.get_devices(); own = [d for d in P.devices if d.type == kind]
+        if own:
+            for d in P.devices: d.use = d.type == kind
+            C.device = "GPU"; C.denoising_use_gpu = True; return
+    raise SystemExit("No graphics part found: set PEOPLE3D_DEVICE=cpu")
+
+
 def scene(w, h, samples):
     bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene; S.render.engine = "CYCLES"; C = S.cycles
-    P = bpy.context.preferences.addons["cycles"].preferences; P.compute_device_type = "METAL"; P.get_devices()
-    for d in P.devices: d.use = d.type == "METAL"
-    C.device = "GPU"; C.samples = samples; C.use_adaptive_sampling = True; C.adaptive_threshold = .015; C.use_denoising = True; C.denoiser = "OPENIMAGEDENOISE"; C.denoising_use_gpu = True
+    device(C, os.environ.get("PEOPLE3D_DEVICE", ""))
+    C.samples = samples; C.use_adaptive_sampling = True; C.adaptive_threshold = .015; C.use_denoising = True; C.denoiser = "OPENIMAGEDENOISE"
     C.max_bounces = 8; C.transparent_max_bounces = 24; C.glossy_bounces = 4; C.diffuse_bounces = 3; C.transmission_bounces = 6; C.caustics_reflective = C.caustics_refractive = False
     S.render.film_transparent = True; S.render.resolution_x, S.render.resolution_y = w, h; S.render.image_settings.file_format = "PNG"; S.render.image_settings.color_mode = "RGBA"
     S.view_settings.view_transform = "AgX"; S.view_settings.look = "AgX - Medium High Contrast"; S.render.use_persistent_data = True

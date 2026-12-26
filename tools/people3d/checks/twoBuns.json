@@ -1,5 +1,5 @@
 {
- "recipe": "9d3e52460e8f2608c0edd2fca0b182d481deb2f4ff72f7faf751c4e608160e74",
+ "recipe": "b212489e13a46e492d2f41832193d91f510ca872af99e3ea3176fe0c6c492df2",
  "date": "2026-12-26",
  "rows": [
   {
@@ -33,21 +33,21 @@
   {
    "id": "mouthShut",
    "ok": true,
-   "value": 0.0115,
+   "value": 0.0067,
    "want": "below 0.05",
    "hint": "The lips stand apart: lower mouthSmile or smile"
   },
   {
    "id": "mouthTalk",
    "ok": true,
-   "value": 0.0889,
+   "value": 0.0852,
    "want": "wider than shut",
    "hint": "The mouth stays shut: raise jawOpen"
   },
   {
    "id": "mouthLaugh",
    "ok": true,
-   "value": 0.0905,
+   "value": 0.0863,
    "want": "wider than shut",
    "hint": "The mouth stays shut: raise jawOpen"
   },
@@ -117,7 +117,7 @@
   {
    "id": "frame",
    "ok": true,
-   "value": 0.145,
+   "value": 0.1475,
    "want": "space above the head",
    "hint": "Move the camera back: shot.far"
   }
