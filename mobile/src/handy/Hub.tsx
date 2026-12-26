@@ -54,7 +54,7 @@ export function HandyAnswer({ route, navigation }: any) {
 
 function One({ x, left, own, fav, given, navigation }: { x: Handy; left?: number; own: boolean; fav: boolean; given?: Record<string, unknown>; navigation: any }) {
   const start = useMemo(() => ({ ...first(x), ...Object.fromEntries(x.ins.filter(i => given && typeof given === 'object' && given[i.k] !== undefined).map(i => [i.k, within(i, given![i.k])])) }), [x]); const [v, setV] = useState<Record<string, any>>(start); const [touched, setTouched] = useState(!!given); const spent = useRef(false); const [over, setOver] = useState(left === 0);
-  const raji = useSwitch('rji'); const { toast, show } = useToast(); const [mine, setMine] = useState<Record<string, unknown> | null>(null); const [busy, setBusy] = useState(false);
+  const raji = useSwitch('rji'), fits = useSwitch('fitsRide'), rain = useSwitch('beatRain'), picture = x.id === 'move-will-it-fit' && fits ? 'fitsRide' : x.id === 'move-rain-clock' && rain ? 'beatRain' : null; const { toast, show } = useToast(); const [mine, setMine] = useState<Record<string, unknown> | null>(null); const [busy, setBusy] = useState(false);
   useEffect(() => { openedHandy(x.id); let live = true; mineFor(x.id).then(m => { if (live) setMine(m); }).catch(() => {}); return () => { live = false; }; }, [x]);
   // One opening is one use, and only when the person puts in something of their own.
   const change = (n: Record<string, any>) => { if (over) return; if (!spent.current) { spent.current = true; void countUse(x.id).then(ok => { if (!ok) setOver(true); }); } setTouched(true); setV(n); };
@@ -65,7 +65,8 @@ function One({ x, left, own, fav, given, navigation }: { x: Handy; left?: number
     {over ? <Card style={{ gap: S.sm }}><Text accessibilityRole="alert" style={T.h3}>{$t(K + 'over', 'That is all for today')}</Text><Text style={T.body}>{$t(K + 'over_words', 'This answer is back tomorrow.')}</Text></Card>
     : <><Card style={{ gap: S.sm }}>{touched ? null : <Text style={[T.tiny, { color: linkInk() }]}>{$t(K + 'example', 'An example. Put in your own below')}</Text>}<Answer a={a} />
           <View style={wrap}><Btn small kind="ghost" icon="copy" title={$t(K + 'copy', 'Copy')} onPress={() => { Clipboard.setStringAsync(text).then(() => show($t(K + 'copied', 'Copied')), () => show($t(K + 'no_copy', 'Could not copy'), 'err')); }} />
-            {raji ? <Btn small kind="ghost" icon="spark" title={$t(K + 'raji', 'Ask RAJI about it')} onPress={() => navigation.navigate('RjiAi', { q: text.slice(0, 600) })} /> : null}</View></Card>
+            {raji ? <Btn small kind="ghost" icon="spark" title={$t(K + 'raji', 'Ask RAJI about it')} onPress={() => navigation.navigate('RjiAi', { q: text.slice(0, 600) })} /> : null}
+            {picture ? <Btn small kind="ghost" icon="image" title={$t(K + 'picture', 'See it as a picture')} onPress={() => navigation.navigate('Engines', { kind: picture })} /> : null}</View></Card>
         <Card style={{ gap: S.md }}>{mine ? <Btn small icon="check" title={$t(K + 'mine', 'Use my own')} onPress={() => change({ ...v, ...mine })} /> : null}
           {x.ins.map(i => <Box key={i.k} x={x} i={i} v={v[i.k]} onChange={n => change({ ...v, [i.k]: n })} />)}
           <View style={wrap}>{texts.length ? <Btn small kind="ghost" title={$t(K + 'empty', 'Empty the texts')} onPress={() => change({ ...v, ...Object.fromEntries(texts.map(i => [i.k, ''])) })} /> : null}<Btn small kind="ghost" icon="undo" title={$t(K + 'again', 'Show the example')} onPress={() => { setV(first(x)); setTouched(false); }} /></View></Card></>}

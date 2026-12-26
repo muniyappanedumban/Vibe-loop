@@ -45,9 +45,31 @@ test('broken lights belong to a way only when they are beside it', () => {
   assert.deepEqual(d.ways.map(w => w.dark.length), [1, 0]); assert.equal(d.best, 1); assert.ok(d.ways.every(w => w.line.every(q => q[0] >= 0 && q[0] <= 1 && q[1] >= 0 && q[1] <= 1))); assert.ok(d.ways[0].line[0][1] > d.ways[0].line[2][1]); assert.equal(brightWays([{ ...way, line: '' }], [], 'x'), null);
 });
 test('the next turn follows the place, and without a place the chosen one', () => {
-  const a = hudOf(way, { lat: 12.005, lng: 78 }, 0, 'Home')!; assert.equal(a.text, 'Turn right'); assert.ok(a.m > 540 && a.m < 570); assert.equal(a.then, 'You are there'); assert.equal(a.live, true);
-  const b = hudOf(way, { lat: 12.01, lng: 78.005 }, 0, 'Home')!; assert.equal(b.text, 'You are there'); assert.ok(b.m > 500 && b.m < 570); const c = hudOf(way, null, 0, 'Home')!; assert.deepEqual([c.text, c.m, c.live], ['Turn right', 1100, false]); assert.equal(hudOf(way, null, 9, 'Home')!.text, 'You are there'); assert.ok(nearLine([{ lat: 12, lng: 78 }, { lat: 12.01, lng: 78 }], { lat: 12, lng: 78.01 }).m > 1000);
+  const a = hudOf(way, { lat: 12.005, lng: 78 }, 1, 'Home')!; assert.equal(a.text, 'Turn right'); assert.ok(a.m > 540 && a.m < 570); assert.equal(a.then, 'You are there'); assert.equal(a.live, true);
+  const late = { lat: 12.01, lng: 78.005 }, b = hudOf(way, late, 1, 'Home')!; assert.equal(b.text, 'You are there'); assert.ok(b.m > 500 && b.m < 570); const c = hudOf(way, null, 1, 'Home')!; assert.deepEqual([c.text, c.m, c.live, c.min], ['Turn right', 1100, false, 10]); assert.equal(hudOf(way, null, 9, 'Home')!.text, 'You are there'); assert.ok(nearLine([{ lat: 12, lng: 78 }, { lat: 12.01, lng: 78 }], { lat: 12, lng: 78.01 }).m > 1000);
+  const old = hudOf(way, late, 1, 'Home', false)!; assert.deepEqual([old.text, old.m, old.live], [b.text, b.m, false]);      // a reading that failed: the last turn stays, and it says the place isn't known
+});
+test('the minutes that are left follow the metres, not the number of points', () => {
+  const near = Array.from({ length: 21 }, (_, i) => [12 + i * 0.00001, 78]), w = { ...way, min: 30, line: enc([...near, [12.1, 78]]), steps: [st('Go', 'start', 1, 0), st('There', 'end', 0, 21)] }; assert.ok(hudOf(w, { lat: 12.0002, lng: 78 }, 1, 'x')!.min >= 29); assert.ok(Math.abs(hudOf(w, { lat: 12.05, lng: 78 }, 1, 'x')!.min - 15) <= 1);
 });
 test('ways that run together: the share is counted by length', () => {
   const p = { tripId: 't1', name: 'Meera', km: 9, leaveAt: 5 }, d = togetherOf([{ ...p, way: { line: [[12, 78], [12.1, 78], [12.4, 78]], a: 1, b: 2 } }, { ...p, tripId: 't2' }], 'A', 'B', x => String(x))!; assert.equal(d.ways.length, 1); assert.equal(d.ways[0].pct, 75); assert.equal(togetherOf([p], 'A', 'B', String), null);
+});
+import { readFileSync } from 'node:fs';
+import { tableSpeaker } from '../src/chat/speakerRule';
+import { FITS } from '../src/handy/lib/core';
+const file = (p: string) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+test('a message sent hidden stays hidden until it is opened here; my own words are mine', () => {
+  const c = { members: [{ id: 'u2', name: 'Asha', hue: 20 }] }, me = { name: 'P', hue: 1 }, L = [{ id: 'a', from: 'u2', kind: 'text', text: 'Secret', effect: 'foggy' }, { id: 'b', from: 'me', kind: 'text', text: 'Mine', effect: 'foggy' }, { id: 'c', from: 'u2', kind: 'text', text: 'Party', effect: 'confetti' }];
+  assert.deepEqual(plainLines(L, c, me, 9).map(x => x.text), ['Mine', 'Party']); assert.equal(plainLines(L, c, me, 9, id => id === 'a').length, 3);
+});
+test('round table: I am heard too, and nobody is said only when it is sure', () => {
+  assert.deepEqual(tableSpeaker([['u2', 0.01]], 'me', 0.4, false), { by: 'me', sure: true }); assert.deepEqual(tableSpeaker([], 'me', 0.4, true), { by: null, sure: true }); assert.deepEqual(tableSpeaker([], 'me', null, false), { by: null, sure: false }); assert.equal(tableSpeaker([['u2', 0.6]], 'me', 0.4, false).by, 'u2');
+});
+test('the pictures use the limits and the rain rule of Handy', () => {
+  assert.equal(loadOf({ bag: 0, suitcase: 0, parcel: 2 }, 1).most, FITS.Bike[0]); assert.match(file('src/handy/lib/shop.ts'), /const L: any = FITS/); const k = /\{ ?Dry: ?1, ?'Light rain': ?([\d.]+), ?'Heavy rain': ?([\d.]+), ?'Water on the road': ?([\d.]+)/, n = (p: string) => k.exec(file(p))!.slice(1).map(Number); assert.deepEqual(n('../backend/app/assets/live/g_road.js'), n('src/handy/lib/shop.ts'));
+});
+test('doors: the invitation stands by the message box, an old way is never shown under a new place, a hold follows the friend', () => {
+  const c = file('src/chat/screens/Chats.tsx'), r = file('src/components/engines/live27/roadRide.tsx'), t = file('src/components/engines/live27/roadChat.tsx'); assert.ok(c.indexOf('<TouchInvite') > c.lastIndexOf('</ScrollView>', c.indexOf('<BoardBar')) && c.indexOf('<TouchInvite') < c.indexOf('<BoardBar'));
+  assert.match(r, /const clear = \(\) => \{ n\.current\+\+; setBusy\(false\)/); assert.match(t, /if \(mine && at && !covered\) tell/);
 });

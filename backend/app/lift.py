@@ -309,17 +309,30 @@ def _way(db: Session, u: M.User, a: Pt, b: Pt, service: str, place: tuple) -> tu
     db.commit(); km, mins, line, exact = road(a, b, service); far = km >= rule(db, "liftFarKm", place={"state": place[0], "district": place[1]})
     if far and (not on(db, u, "liftFar") or not open_at(db, "liftFar", *place)): raise HTTPException(409, "Far trips aren't available here")
     return km, mins, line, exact, far
-def _rough_way(t: T, b: "SearchIn", near: int) -> dict:
-    """Live engine wayTogether: the way of an own-way drop as at most 24 points of about a kilometre, never the door, and the piece the person rides along."""
-    i, j = along(t.line, b.from_.lat, b.from_.lng, near), along(t.line, b.to.lat, b.to.lng, near); n = len(t.line) - 1; p = thin(t.line, 24); k = (len(p) - 1) / max(1, n)
-    return {"way": {"line": [[round(x[0], 2), round(x[1], 2)] for x in p], "a": round(i * k, 2), "b": round(j * k, 2)}} if i is not None and j is not None and j > i else {}
+def _hide_about(driver: str, p: list) -> tuple[float, float]:
+    """The middle of the circle that is left out around a start or an end: beside the real place by an amount only the server can work out, the same every time for one driver and one square kilometre."""
+    import hashlib, hmac
+    from .config import AI_HASH_KEY
+    la, ln = round(p[0], 2), round(p[1], 2); h = hmac.new(f"vl-way-ends:{AI_HASH_KEY}".encode(), f"{driver}:{la}:{ln}".encode(), hashlib.sha256).digest(); turn, far = int.from_bytes(h[:4], "big") / 2**32 * math.tau, math.sqrt(int.from_bytes(h[4:8], "big") / 2**32) * 1200
+    return la + far * math.sin(turn) / 110_540, ln + far * math.cos(turn) / (111_320 * math.cos(math.radians(la)))
+def _rough_way(t: T, b: "SearchIn") -> dict:
+    """Live engine wayTogether: the middle of an own-way drop as at most 24 points of about a kilometre, and the piece the person rides along. Nothing within 2 km of the driver's start or end is in it,
+    and all of it is worked out from what is left, so asking many times says no more than asking once. 4 km = 2 km, and at most 2 km from the real place to the middle of the circle."""
+    ends = [_hide_about(t.driver_id, p) for p in (t.line[0], t.line[-1])] if len(t.line) > 1 else []; p: list = []
+    for x in t.line if ends else []:
+        q = [round(x[0], 2), round(x[1], 2)]
+        if (not p or p[-1] != q) and all(metres(q[0], q[1], *e) > 4000 for e in ends): p.append(q)
+    p = thin(p, 24)
+    if len(p) < 2: return {}
+    a, z = along(p, b.from_.lat, b.from_.lng, 10**8), along(p, b.to.lat, b.to.lng, 10**8)
+    return {"way": {"line": p, "a": round(a, 2), "b": round(z, 2)}} if z > a else {}
 @router.post("/lift/search")
 def search(b: SearchIn, u: M.User = Depends(LOOK), db: Session = Depends(get_db)):
     need(db, u); place = where(db, b.from_.lat, b.from_.lng); at = _times(db, u, b.laterAt, place); kinds = [s for s in ([b.service] if b.service else L.SERVICES) if allow(db, u, s, *place) is None]
     if b.service and not kinds: check(db, u, b.service, *place)
     if b.women and (not on(db, u, "liftWomen") or not open_at(db, "liftWomen", *place)): raise HTTPException(409, "Women only isn't available here")
     from . import feature_center as FC
-    out, people = [], []; m = money(); lines = rule(db, "liftNearM", place={"state": place[0], "district": place[1]}) if FC.may(db, u, "wayTogether") else 0
+    out, people = [], []; m = money(); lines = FC.may(db, u, "wayTogether")
     for s in kinds:
         if s == "way": continue
         km, mins, _, exact, far = _way(db, u, b.from_, b.to, s, place); lim = limits(db, s, *place); lo, hi = fare(lim, lim["least"], km), fare(lim, lim["most"], km)
@@ -328,7 +341,7 @@ def search(b: SearchIn, u: M.User = Depends(LOOK), db: Session = Depends(get_db)
     for s in ("way", "parcel"):
         if s not in kinds: continue
         rows = on_the_way(db, u, b.from_, b.to, s, b.seats, at, b.women, place, b.kg if s == "parcel" else 0); st = stars_of(db, {t.driver_id for t, _, _ in rows}); lim = limits(db, s, *place)
-        for t, v, km in rows: p = fare(lim, min(max(t.per_km, lim["least"]), lim["most"]), km, b.seats if s == "way" else 1); people.append({"tripId": t.id, "service": s, "leaveAt": t.leave_at, "from": t.from_name, "to": t.to_name, "km": km, "free": t.free, "womenOnly": t.women, **(_rough_way(t, b, lines) if lines else {}), "price": p, "fee": m.person_fee(db, u, s, p, *place), **driver_card(db, t.driver_id, v, False, st)})
+        for t, v, km in rows: p = fare(lim, min(max(t.per_km, lim["least"]), lim["most"]), km, b.seats if s == "way" else 1); people.append({"tripId": t.id, "service": s, "leaveAt": t.leave_at, "from": t.from_name, "to": t.to_name, "km": km, "free": t.free, "womenOnly": t.women, **(_rough_way(t, b) if lines and FC.may(db, db.get(M.User, t.driver_id), "wayTogether") else {}), "price": p, "fee": m.person_fee(db, u, s, p, *place), **driver_card(db, t.driver_id, v, False, st)})
     return {"services": out, "people": people, "offer": on(db, u, "liftOffer") and open_at(db, "liftOffer", *place)}
 
 class OrderIn(SearchIn):

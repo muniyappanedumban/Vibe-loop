@@ -196,3 +196,5 @@ export const rungFor = (quality: string, all: string[]): string | null => { cons
 /** Whole days left, today counted; 0 when the day is over. */
 export const daysLeft = (until: number, now: number) => Math.max(0, Math.ceil((until - now) / 86_400_000));
 export const smoothShare = (ms: number[]) => (ms.length ? 1 - ms.filter(x => x > 17).length / ms.length : 1);
+/** Kilograms and the longest side in cm that a bike, an auto and a car take: for "Will it fit?" and the picture of it (fitsRide). */
+export const FITS: Record<string, [number, number]> = { Bike: [20, 60], Auto: [80, 120], Car: [120, 150] };
