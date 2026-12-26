@@ -57,7 +57,7 @@ function Links({ me, show }: { me: string; show: Show }) {
         : <Text style={T.small}>{$t("app.screens.CreatorSales.no_links", "No links yet. Add your own shop, book or class.")}</Text>}
     </Section>
     {a!.length < 10 ? <Section title={$t("app.screens.CreatorSales.add_a_link", "Add a link")}>
-      <Field label={$t("app.screens.CreatorSales.name", "Name")} value={title} onChangeText={setTitle} maxLength={60} /><Field label={$t("app.screens.CreatorSales.address", "Address")} value={url} onChangeText={setUrl} autoCapitalize="none" keyboardType="url" maxLength={300} placeholder="https://" />
+      <Field label={$t("app.screens.CreatorSales.name", "Name")} value={title} onChangeText={setTitle} maxLength={60} /><Field label={$t("app.screens.CreatorSales.address", "Address")} value={url} onChangeText={setUrl} autoCapitalize="none" keyboardType="url" maxLength={300} placeholder={$t("app.screens.CreatorSales.https", "https://")} />
       <Btn title={$t("app.screens.CreatorSales.add_link", "Add link")} disabled={busy} onPress={add} />
       <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.CreatorSales.links_note", "What is sold there is between you and the buyer. LoopVib takes no payment for it.")}</Text>
     </Section> : <Text style={T.small}>{$t("app.screens.CreatorSales.ten_links", "You can have 10 links.")}</Text>}

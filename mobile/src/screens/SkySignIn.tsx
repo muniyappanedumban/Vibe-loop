@@ -44,8 +44,8 @@ export default function SkySignIn(p: P) {
         <LinearGradient colors={p.step === 'id' ? ['#2F6BFF', '#1638B8'] : ['#6A4DFF', '#2F6BFF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[st.band, { borderRadius: radius.sheet }]}>
           <Fx on={floats} kind="float" style={[st.card1]}><LinearGradient colors={['#FF6A4D', '#FFB21E']} style={st.cardFill} /></Fx>
           <Fx on={floats} kind="sway" style={[st.card2]}><LinearGradient colors={['#6A4DFF', '#FF6A4D']} style={st.cardFill} /></Fx>
-          <Fx on={mark} kind="float"><View accessibilityRole="header" accessibilityLabel="LoopVib"><BrandMark size={56} /></View></Fx>
-          <Text style={st.word}>LOOPVIB</Text>
+          <Fx on={mark} kind="float"><View accessibilityRole="header" accessibilityLabel={$t("app.screens.SkySignIn.loopvib", "LoopVib")}><BrandMark size={56} /></View></Fx>
+          <Text style={st.word}>{$t("app.screens.SkySignIn.loopvib_2", "LOOPVIB")}</Text>
           <Text style={st.by}>{$t('app.splash.by', 'LOOPVIB · A product of DENDO')}</Text>
         </LinearGradient>
         </DoorTop>

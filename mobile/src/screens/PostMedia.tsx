@@ -176,7 +176,7 @@ function PostDetailScreen({ navigation, route }: any) {
       <Header title={$t("app.screens.PostMedia.drop", "Drop")} right={focus.offered ? <Btn small kind={focus.on ? 'prism' : 'ghost'} title={focus.on ? $t("app.screens.PostMedia.focus_on", "Focus on") : $t("app.screens.PostMedia.focus", "Focus")} onPress={focus.toggle} /> : undefined} />
       {busy ? <SkeletonCard /> :
         err ? <Card><StatusPanel status={errStatus} message={err} onRetry={load} /></Card> :
-        p && gone ? <Card><Text style={T.small}>You blocked the person who shared this. You can undo it in Muted &amp; blocked.</Text></Card> :
+        p && gone ? <Card><Text style={T.small}>{$t("app.screens.PostMedia.you_blocked_the_person_who_shared_this_y", "You blocked the person who shared this. You can undo it in Muted &amp; blocked.")}</Text></Card> :
         p ? (<>
           <VoiceWait post={p} onDone={load} show={show} />
           {p.scheduled && !waitsForVoice(p) ? <Card style={{ marginBottom: 12 }}><Text style={{ fontWeight: '700', color: C.ink }}>{sayWith($t('app.screens.PostMedia.scheduled_for', "Scheduled for {x}"), fmt(p.publishAt!))}</Text><Text style={T.small}>{$t("app.screens.PostMedia.only_you_can_see_this_until_then", "Only you can see this until then.")}</Text></Card> : null}
@@ -227,7 +227,7 @@ function CaptionsCard({ postId }: { postId: string }) {
       <Text style={T.h3}>{$t("app.screens.PostMedia.captions", "Captions")}</Text>
       <Text style={T.small}>{d.status === 'queued' ? 'Waiting its turn on the server. You can leave this page.' : d.status === 'running' ? 'Listening to your video… this can take a minute.' : d.status === 'done' ? (d.error || 'Generated — check the words and timing below.') : d.status === 'unavailable' ? d.error : 'Words shown on your video at the times you set.'}</Text>
       {on && off ? <Text style={[T.small, { marginTop: 8 }]}>{ai.state === 'off' ? 'AI features are off in your settings, so captions aren’t made for you. You can type them below.' : ai.state === 'loading' ? 'Reading your settings…' : 'Whether AI features are on couldn’t be read, so captions aren’t made for you now. You can type them below.'}</Text> : on ? <Btn small kind="ghost" icon="wand" title={d.status === 'queued' || d.status === 'running' ? 'Working…' : 'Auto captions from speech'} disabled={busy || ['queued', 'running'].includes(d.status)} style={{ marginTop: 8 }} onPress={auto} /> : null}
-      {made ? <Btn small kind="ghost" title="Use the captions made for you" style={{ marginTop: 8 }} onPress={() => { edited.current = false; setRows(made); setMade(null); }} /> : null}
+      {made ? <Btn small kind="ghost" title={$t("app.screens.PostMedia.use_the_captions_made_for_you", "Use the captions made for you")} style={{ marginTop: 8 }} onPress={() => { edited.current = false; setRows(made); setMade(null); }} /> : null}
       {rows.map((r, i) => (
         <FieldRow key={i} style={{ gap: 6, marginTop: 8 }}>
           <View style={{ width: 64 }}><Field label={$t("app.screens.PostMedia.at_s", "At (sec)")} value={r.at} onChangeText={v => edit(x => x.map((y, j) => (j === i ? { ...y, at: v.replace(/[^0-9.]/g, '') } : y)))} keyboardType="decimal-pad" /></View>
@@ -464,8 +464,8 @@ function CoverCard({ postId }: { postId: string }) {
   const go = () => { setBusy(true); call<any>('POST', `/posts/${postId}/cover`, { at: Math.max(0, Number(at) || 0) }).then(r => { setPoster(r.poster); show(`Cover set at ${r.at}s`); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
   return <Card style={{ marginTop: 12 }}>
     <Text style={T.h3}>{$t("app.screens.PostMedia.cover_frame", "Cover frame")}</Text>
-    <Field label="Second of the video to use" value={at} onChangeText={setAt} keyboardType="decimal-pad" maxLength={6} />
-    {poster ? <Image source={{ uri: mediaUri(poster)! }} style={{ width: 120, height: 160, borderRadius: 10, marginBottom: 8 }} accessibilityLabel="New cover" /> : null}
+    <Field label={$t("app.screens.PostMedia.second_of_the_video_to_use", "Second of the video to use")} value={at} onChangeText={setAt} keyboardType="decimal-pad" maxLength={6} />
+    {poster ? <Image source={{ uri: mediaUri(poster)! }} style={{ width: 120, height: 160, borderRadius: 10, marginBottom: 8 }} accessibilityLabel={$t("app.screens.PostMedia.new_cover", "New cover")} /> : null}
     <Btn small title={busy ? 'Setting…' : 'Use this moment'} disabled={busy} onPress={go} />{toast}
   </Card>;
 }

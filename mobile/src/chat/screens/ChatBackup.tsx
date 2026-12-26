@@ -48,17 +48,17 @@ function AutoCard({ convs, p1, p2, onOpen, show }: { convs: Conv[]; p1: string; 
     catch (e: any) { show(e?.message ?? $t('app.chat.screens.ChatBackup.backup_failed', 'Backup failed'), true); } finally { setBusy(false); }
   };
   return <CCard style={{ marginBottom: 12 }}>
-    <Text style={{ color: CC.ink, fontWeight: '700', marginBottom: 6 }}>Daily backup on this phone</Text>
+    <Text style={{ color: CC.ink, fontWeight: '700', marginBottom: 6 }}>{$t("app.chat.screens.ChatBackup.daily_backup_on_this_phone", "Daily backup on this phone")}</Text>
     <Text style={{ color: CC.inkSoft, fontSize: vfs(12), marginBottom: 8 }}>{p.on ? (p.lastAt ? `Last: ${dateTime(p.lastAt)}${p.lastNote ? ` · ${p.lastNote}` : ''}` : p.lastNote ?? $t('app.chat.screens.ChatBackup.first_backup_when_hush_next_op', 'First backup when Hush next opens')) : 'Off. Kept in the app’s own folder; the newest 7 stay. Uninstalling the app removes them.'}</Text>
     {p.on ? <>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         <CBtn small kind={p.wifiOnly ? 'aqua' : 'ghost'} title={p.wifiOnly ? 'Wi-Fi only: on' : 'Wi-Fi only: off'} onPress={() => put({ ...p, wifiOnly: !p.wifiOnly })} />
         <CBtn small kind={p.media ? 'aqua' : 'ghost'} title={p.media ? 'Include media: on' : 'Include media: off'} onPress={() => put({ ...p, media: !p.media })} />
         <CBtn small kind="ghost" title={busy ? 'Backing up…' : 'Back up now'} disabled={busy || !ready} onPress={now} />
-        <CBtn small kind="ghost" title="Turn off" onPress={() => { put({ ...p, on: false }); setPass(null).catch(() => {}); }} />
+        <CBtn small kind="ghost" title={$t("app.chat.screens.ChatBackup.turn_off", "Turn off")} onPress={() => { put({ ...p, on: false }); setPass(null).catch(() => {}); }} />
       </View>
       {files.slice(0, 7).map(f => <CBtn key={f.uri} small kind="ghost" title={`Open ${f.name.replace(/^auto-|\.vlbackup$/g, '')}`} onPress={() => onOpen(f.uri)} />)}
-    </> : <CBtn small title="Turn on daily backup" onPress={turnOn} />}
+    </> : <CBtn small title={$t("app.chat.screens.ChatBackup.turn_on_daily_backup", "Turn on daily backup")} onPress={turnOn} />}
   </CCard>;
 }
 

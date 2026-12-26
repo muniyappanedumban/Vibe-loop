@@ -23,7 +23,7 @@ function DropCard({ d, wide, onBrand }: { d: Drop; wide?: boolean; onBrand?: () 
     {d.mediaUrl ? <Image source={{ uri: mediaUri(d.mediaUrl) ?? d.mediaUrl }} style={{ width: '100%', height: wide ? 200 : 120, borderRadius: R.sm }} accessibilityLabel={d.title} /> : null}
     <Text style={[T.h3, { marginTop: 6 }]} numberOfLines={2}>{d.title}</Text>
     {d.body ? <Text style={T.small} numberOfLines={wide ? 6 : 2}>{d.body}</Text> : null}
-    {d.link ? <Text style={[T.small, { marginTop: 4, fontWeight: '700' }]} accessibilityRole="link" {...linkKey(() => open(d.link))} onPress={() => open(d.link)}>Open</Text> : null}
+    {d.link ? <Text style={[T.small, { marginTop: 4, fontWeight: '700' }]} accessibilityRole="link" {...linkKey(() => open(d.link))} onPress={() => open(d.link)}>{$t("app.screens.BrandDrops.open", "Open")}</Text> : null}
   </Card>);
 }
 
@@ -33,7 +33,7 @@ export function BrandDropsRail({ navigation }: { navigation: any }) {
   useEffect(() => { if (online()) call<any>('GET', '/glow/brand-drops?limit=20').then(r => setItems(Array.isArray(r) ? r : r?.items ?? [])).catch(() => setItems([])); }, []);
   if (!items.length) return null;
   return (<View style={{ marginBottom: 14 }}>
-    <Text style={[T.h3, { marginBottom: 8 }]}>Brand drops</Text>
+    <Text style={[T.h3, { marginBottom: 8 }]}>{$t("app.screens.BrandDrops.brand_drops", "Brand drops")}</Text>
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
       {items.map(d => <Ev key={d.id} motionKey="glow.drop_reveal" kind="rise"><DropCard d={d} onBrand={() => navigation.navigate('BrandPage', { id: d.brand.id })} /></Ev>)}
     </ScrollView>
@@ -57,7 +57,7 @@ export function BrandPage({ route }: any) {
     {err ? <LoadState err={err.msg} onRetry={err.gone ? undefined : retry} /> : <>
       {bell !== null ? <Mo motionKey="glow.r72_brand_drops_promotions_drop_notify_bell_shake" trigger={bell}><Btn small kind={bell ? 'ghost' : 'prism'} icon="bell" title={bell ? 'Post alerts on' : 'Tell me about new drops'} onPress={ring} style={{ alignSelf: 'flex-start', marginBottom: 10 }} /></Mo> : null}
       {b?.logoUrl ? <Image source={{ uri: mediaUri(b.logoUrl) ?? b.logoUrl }} style={{ width: 72, height: 72, borderRadius: 36, marginBottom: 10 }} accessibilityLabel={`${b.name} logo`} /> : null}
-      {!items ? <LoadState loading={!dropErr} err={dropErr} onRetry={retry} /> : items.length ? items.map(d => <Ev key={d.id} motionKey="glow.drop_reveal" kind="rise"><DropCard d={d} wide /></Ev>) : <Text style={T.small}>No drops right now.</Text>}
+      {!items ? <LoadState loading={!dropErr} err={dropErr} onRetry={retry} /> : items.length ? items.map(d => <Ev key={d.id} motionKey="glow.drop_reveal" kind="rise"><DropCard d={d} wide /></Ev>) : <Text style={T.small}>{$t("app.screens.BrandDrops.no_drops_right_now", "No drops right now.")}</Text>}
     </>}
   </Screen></View>);
 }

@@ -25,7 +25,7 @@ export function VoiceTranscript({ msgId, me, uri, at }: { msgId: string; me: boo
   const [t, setT] = useState<{ text: string; confidence: number | null } | null>(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   if (!on) return null;
   if (t) return <View style={{ marginTop: 6 }}>{looks && at !== undefined && at > 0 && t.text ? <Said text={t.text} at={at} me={me} /> : <Text style={{ color: me ? '#fff' : CC.ink }}>{t.text || '(no speech found)'}</Text>}
-    <Text style={{ fontSize: vfs(10), color: tone(me) }}>Automatic transcript{t.confidence != null ? ` · ${t.confidence >= 0.8 ? 'clear' : t.confidence >= 0.6 ? 'mostly clear' : 'unclear — listen to be sure'}` : ''}</Text>
+    <Text style={{ fontSize: vfs(10), color: tone(me) }}>{$t("app.chat.MsgExtras.auto_transcript", "Automatic transcript")}{t.confidence != null ? ` · ${t.confidence >= 0.8 ? $t("app.chat.MsgExtras.clear", "clear") : t.confidence >= 0.6 ? $t("app.chat.MsgExtras.mostly_clear", "mostly clear") : $t("app.chat.MsgExtras.unclear", "unclear — listen to be sure")}` : ''}</Text>
     {!me && t.text ? <RjiReplyIdea heard={t.text} /> : null}
     {t.text ? <VoiceActions text={t.text} me={me} /> : null}</View>;
   return <Pressable disabled={busy} hitSlop={8} accessibilityRole="button" onPress={() => { setBusy(true); setErr(null); const viaServer = () => server ? call<any>('POST', `/messages/${msgId}/transcript`) : Promise.reject(new Error('This phone can\'t transcribe this language on its own'));
@@ -52,8 +52,8 @@ function RjiReplyIdea({ heard }: { heard: string }) {
   const on = useConfig(s => (s.cfg.features as any)?.rji === true && (s.cfg.features as any)?.rjiAssist === true);
   const [idea, setIdea] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [note, setNote] = useState<string | null>(null);
   if (!on) return null;
-  if (idea) return <View style={{ marginTop: 6 }}><Text style={{ fontSize: vfs(10), color: CC.teal }}>RAJI reply idea</Text><Text style={{ color: CC.ink }}>{idea}</Text>
-    <Pressable hitSlop={{ top: 14, bottom: 14, left: 12, right: 12 }} accessibilityRole="button" onPress={() => Clipboard.setStringAsync(idea).then(() => setNote('Copied. Paste it in the message box and send it yourself.'))}><Text style={{ fontSize: vfs(11), fontWeight: '700', color: CC.teal, marginTop: 2 }}>Copy</Text></Pressable>
+  if (idea) return <View style={{ marginTop: 6 }}><Text style={{ fontSize: vfs(10), color: CC.teal }}>{$t("app.chat.MsgExtras.raji_reply_idea", "RAJI reply idea")}</Text><Text style={{ color: CC.ink }}>{idea}</Text>
+    <Pressable hitSlop={{ top: 14, bottom: 14, left: 12, right: 12 }} accessibilityRole="button" onPress={() => Clipboard.setStringAsync(idea).then(() => setNote('Copied. Paste it in the message box and send it yourself.'))}><Text style={{ fontSize: vfs(11), fontWeight: '700', color: CC.teal, marginTop: 2 }}>{$t("app.chat.MsgExtras.copy", "Copy")}</Text></Pressable>
     {note ? <Text style={{ fontSize: vfs(10), color: CC.teal }}>{note}</Text> : null}</View>;
   return <Pressable disabled={busy} hitSlop={8} accessibilityRole="button" onPress={() => { setBusy(true); setNote(null);
     call<{ available: boolean; text: string | null; note: string | null }>('POST', '/rji/assist', { kind: 'reply', text: heard.slice(0, 4000) }).then(r => r.available && r.text ? setIdea(r.text) : setNote(r.note ?? $t('app.chat.MsgExtras.raji_could_not_write_a_reply_r', 'RAJI could not write a reply right now.'))).catch(e => setNote(e.message)).finally(() => setBusy(false)); }}>

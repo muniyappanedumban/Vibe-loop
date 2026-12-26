@@ -23,7 +23,7 @@ export function Choice<V extends string>({ title, note, options, value, onChange
 export function Bands({ eq, onChange }: { eq: number[]; onChange: (eq: number[]) => void }) {
   const names = [$t(K + 'deep', 'Deep bass'), $t(K + 'bass', 'Bass'), $t(K + 'middle', 'Middle'), $t(K + 'voice', 'Voice'), $t(K + 'treble', 'Treble')];
   return <>{names.map((n, i) => <View key={n} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}><Text style={[T.body, { flex: 1 }]}>{n}</Text>
-    <Step sign="−" label={`${n}: ${$t(K + 'lower', 'lower')}`} disabled={eq[i] <= -8} onPress={() => onChange(nudge(eq, i, -1))} /><Text style={[T.body, { width: 52, textAlign: 'center' }]}>{eq[i] > 0 ? '+' : ''}{eq[i]} dB</Text>
+    <Step sign="−" label={`${n}: ${$t(K + 'lower', 'lower')}`} disabled={eq[i] <= -8} onPress={() => onChange(nudge(eq, i, -1))} /><Text style={[T.body, { width: 52, textAlign: 'center' }]}>{$t("app.components.SoundControls.n_db", "{n} dB").replace('{n}', () => `${eq[i]! > 0 ? '+' : ''}${eq[i]}`)}</Text>
     <Step sign="+" label={`${n}: ${$t(K + 'higher', 'higher')}`} disabled={eq[i] >= 8} onPress={() => onChange(nudge(eq, i, 1))} /></View>)}</>;
 }
 /** place: what is open now; 'all' = the Settings page. speaker: the sound comes from the loudspeaker now. live: a call is on (a phone's own microphone setting starts with the next call). */
