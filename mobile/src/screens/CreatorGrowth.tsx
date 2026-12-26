@@ -11,6 +11,7 @@ import { useNavigation } from '@react-navigation/native';
 import { call, online, useSession } from '../lib/api';
 import { IN_STATES } from '../lib/india';
 import { useConfig } from '../lib/config';
+import { OpeningCard, stayedLabel, type OpeningResult } from '../components/OpeningCard';
 import { visibleSections, sectionOn, WINDOWS, showCount, sameAge, more, type WinRow, type Win } from '../lib/creatorGrowth';
 const useMode = (route: any): 'hush' | 'glow' => (route?.params?.mode === 'hush' ? 'hush' : 'glow');
 // Two plain selectors: a selector that builds a new object each time re-renders forever (React #185 on Creator Growth and Guides).
@@ -58,9 +59,9 @@ function PickPost({ mode, against }: { mode: 'hush' | 'glow'; against?: string }
 
 /** Two of the person's own posts side by side, at the same age (features.comparePosts, OFF). The numbers are the ones Analytics shows for each. */
 function TwoPosts({ ids }: { ids: [string, string] }) {
-  const me = useSession(x => x.activeId); const [d, setD] = useState<WinRow[][] | null>(null); const [names, setNames] = useState<Record<string, string>>({}); const [w, setW] = useState<Win | null>(null); const [err, setErr] = useState('');
+  const me = useSession(x => x.activeId); const [d, setD] = useState<WinRow[][] | null>(null); const [names, setNames] = useState<Record<string, string>>({}); const [w, setW] = useState<Win | null>(null); const [err, setErr] = useState(''); const [start, setStart] = useState<(number | undefined)[]>([]);
   useEffect(() => { if (!online()) return; let live = true;
-    Promise.all(ids.map(i => call<{ windows: WinRow[] }>('GET', `/posts/${encodeURIComponent(i)}/insights`))).then(r => { if (live) { const x = r.map(y => y.windows); setD(x); setW(sameAge(x[0], x[1])); } }).catch(e => { if (live) setErr(e?.message ?? 'Could not load'); });
+    Promise.all(ids.map(i => call<{ windows: WinRow[]; opening?: OpeningResult }>('GET', `/posts/${encodeURIComponent(i)}/insights`))).then(r => { if (live) { const x = r.map(y => y.windows); setD(x); setStart(r.map(y => y.opening?.stayed)); setW(sameAge(x[0], x[1])); } }).catch(e => { if (live) setErr(e?.message ?? 'Could not load'); });
     if (me) call<any>('GET', `/users/${encodeURIComponent(me)}/posts`).then(r => { if (live) setNames(Object.fromEntries((r.items ?? []).map((p: any) => [p.id, (p.text ?? '').split('\n')[0].slice(0, 40)]))); }).catch(() => undefined);
     return () => { live = false; }; }, [ids[0], ids[1], me]);
   const at = (i: 0 | 1) => d?.[i].find(x => x.label === w); const a = at(0), b = at(1); const both = WINDOWS.filter(x => d?.every(y => y.some(r => r.label === x && r.reached)));
@@ -73,7 +74,8 @@ function TwoPosts({ ids }: { ids: [string, string] }) {
     {both.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: S.md }}>{both.map(x => <Chip key={x} label={x} active={w === x} onPress={() => setW(x)} />)}</View> : null}
     {a && b ? <Card><View style={{ flexDirection: 'row', gap: 8, paddingBottom: vsp(6) }}><View style={{ flex: 1.3 }} />{([0, 1] as const).map(i => <Text key={i} numberOfLines={2} style={[T.small, { flex: 1, textAlign: 'right' }]}>{name(i)}</Text>)}</View>
       {line($t("app.screens.CreatorGrowth.reach_people", "Reach"), a.total?.reach, b.total?.reach)}{line($t("app.screens.CreatorGrowth.organic", "Without a boost"), a.organic?.reach, b.organic?.reach)}{line($t("app.screens.CreatorGrowth.paid", "With a boost"), a.paid?.reach, b.paid?.reach)}
-      {line($t("app.screens.CreatorGrowth.engagement", "Comments and reactions"), a.total?.engagement, b.total?.engagement)}{line($t("app.screens.CreatorGrowth.saves", "Saves"), a.total?.saves, b.total?.saves)}{line($t("app.screens.CreatorGrowth.new_followers", "New followers"), a.followsAfterView, b.followsAfterView)}</Card> : null}
+      {line($t("app.screens.CreatorGrowth.engagement", "Comments and reactions"), a.total?.engagement, b.total?.engagement)}{line($t("app.screens.CreatorGrowth.saves", "Saves"), a.total?.saves, b.total?.saves)}{line($t("app.screens.CreatorGrowth.new_followers", "New followers"), a.followsAfterView, b.followsAfterView)}
+      {start[0] !== undefined && start[1] !== undefined ? <View style={{ flexDirection: 'row', gap: 8, paddingVertical: vsp(6) }}><Text style={[T.body, { flex: 1.3 }]}>{stayedLabel()}</Text>{start.map((x, i) => <Text key={i} style={[T.body, { flex: 1, textAlign: 'right', fontWeight: (x ?? 0) > (start[1 - i] ?? 0) ? '800' : '400' }]}>{x}%</Text>)}</View> : null}</Card> : null}
     <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.CreatorGrowth.compare_note", "Counts under 5 people show as “fewer than 5”. Two posts are too few to say why one did better.")}</Text>
   </View></Screen>;
 }
@@ -81,7 +83,7 @@ function TwoPosts({ ids }: { ids: [string, string] }) {
 export function ReachWindows({ route }: any) {
   const navigation = useNavigation<any>(); const canCompare = useConfig(x => (x.cfg.features as any).comparePosts === true); const other = String(route?.params?.other ?? '');
   const mode = useMode(route); const cfg = useCfg(); const on = sectionOn(cfg, mode, 'creatorAnalytics'); const pid = String(route?.params?.postId ?? '');
-  const [d, setD] = useState<{ windows: WinRow[]; method?: string } | null>(null); const [w, setW] = useState<Win>('3h'); const [err, setErr] = useState(''); const [site, setSite] = useState<number | null>(null);      // opened on the website without signing in: only when the server counts it
+  const [d, setD] = useState<{ windows: WinRow[]; method?: string; opening?: OpeningResult } | null>(null); const [w, setW] = useState<Win>('3h'); const [err, setErr] = useState(''); const [site, setSite] = useState<number | null>(null);      // opened on the website without signing in: only when the server counts it
   useEffect(() => { setSite(null); if (on && pid && online()) call<any>('GET', `/posts/${encodeURIComponent(pid)}/web-views`).then(x => setSite(x?.on === true ? Number(x.webViews) || 0 : null)).catch(() => undefined); }, [on, pid]);
   const moodOn = useConfig(x => (x.cfg.features as any).commentMood === true); const [cm, setCm] = useState<{ good: number; bad: number; neutral: number; total: number } | null>(null);   // owner 21 Dec: comment mood, own post only
   useEffect(() => { setCm(null); if (on && moodOn && pid && online()) call<any>('GET', `/me/posts/${encodeURIComponent(pid)}/comment-mood`).then(setCm).catch(() => undefined); }, [on, moodOn, pid]);
@@ -95,6 +97,7 @@ export function ReachWindows({ route }: any) {
   return <Screen><View testID="reach-windows"><Header title={$t("app.screens.CreatorGrowth.analytics", "Analytics")} sub={$t("app.screens.CreatorGrowth.reports_not_delivery_promises", "Reports, not delivery promises")} />
     {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: S.md }}>{WINDOWS.map(x => <Chip key={x} label={x} active={w === x} onPress={() => setW(x)} />)}</View>
+    {d?.opening ? <OpeningCard o={d.opening} /> : null}
     {cm && cm.total ? <Card style={{ marginBottom: S.sm }}><Text style={T.h3}>{$t("app.screens.CreatorGrowth.comment_mood", "Comment mood")}</Text>{line($t("app.screens.CreatorGrowth.mood_good", "Warm"), cm.good, undefined)}{line($t("app.screens.CreatorGrowth.mood_bad", "Harsh"), cm.bad, undefined)}{line($t("app.screens.CreatorGrowth.mood_neutral", "Neutral"), cm.neutral, undefined)}<Text style={T.small}>{$t("app.screens.CreatorGrowth.mood_how", "Counted from common words in English, Hindi and Tamil: a guide, not a judgement.")}</Text></Card> : null}
     {site !== null ? <Card style={{ marginBottom: S.sm }}>{line($t("app.screens.CreatorGrowth.website_views", "Opened on the website, all time"), site, undefined)}</Card> : null}
     {row && !row.reached ? <Text style={T.small}>{$t("app.screens.CreatorGrowth.not_yet_this_window_hasn_t_passed_since_", "Not yet — this window hasn't passed since you posted.")}</Text> : null}

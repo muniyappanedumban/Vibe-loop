@@ -502,7 +502,7 @@ export function NewPost({ navigation, route }: any) {
           {adv('video') && local?.kind === 'video' ? (
             <Card style={{ marginTop: S.md }}>
               <Text style={T.h3}>{$t("app.screens.Studio.auto_edit", "Auto Edit")}</Text>
-              {mode === 'post' ? <HookRow on={hooksOn} picked={hook?.id ?? null} onPick={pickHook} /> : null}
+              {mode === 'post' ? <HookRow on={hooksOn} picked={hook?.id ?? null} onPick={pickHook} video={{ caption: text, captions: vEdit.captions, trimStart: vEdit.trimStart, coverAt: vEdit.coverAt }} /> : null}
               {timelineOn && fromHush ? <Btn small kind="ghost" title={$t("app.screens.Studio.open_the_timeline", "Open the timeline")} onPress={() => navigation.navigate('VideoTimeline', { mode: fromHush ? 'hush' : 'glow', duration: (local?.duration ?? 0) >= 1 ? local!.duration : 20, els: local?.kind === 'video' ? [{ id: 'clip', track: 'video', start: 0, end: (local.duration ?? 0) >= 1 ? local.duration : 20, label: $t("app.screens.Studio.clip", "Clip") }] : [] })} style={{ marginBottom: S.sm }} /> : null}
               <Text style={T.small}>{$t("app.screens.Studio.original_kept", "Your original clip is kept. Trims and captions can be changed later.")}</Text>
               <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm, flexWrap: 'wrap' }}>
