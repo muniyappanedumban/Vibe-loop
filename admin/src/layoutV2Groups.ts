@@ -53,6 +53,7 @@ export const V2_GROUP_OF: Record<string, V2Group> = {
   appfeedback: 'Insight',
   location: 'Insight',
   travel: 'Insight',
+  vibemap: 'Insight',
   maker: 'Growth',
   announcements: 'Growth',
   campaigns: 'Growth',

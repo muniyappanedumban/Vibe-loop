@@ -57,12 +57,12 @@ export function LocationPicker({ visible, onClose, onPick, current }: { visible:
   const seq = useRef(0);
   useEffect(() => { if (visible) { setSel(current ?? null); setNote(''); setUnnamed(false); } }, [visible]);
 
-  useEffect(() => {   // debounced search (server: Google when the key is set, else places used on public posts)
+  useEffect(() => {   // debounced search (server: our own places first; Google only when the admin switched it on, and then a name without a position)
     const term = q.trim(); if (term.length < 2 || !online()) { setHits([]); return; }
     const my = ++seq.current;
     const t = setTimeout(() => {
       setBusy(true);
-      call<{ items: Hit[]; provider: string; degraded?: boolean }>('GET', `/places/search?q=${encodeURIComponent(term)}${area ? `&lat=${area.lat}&lng=${area.lng}` : ''}`)
+      call<{ items: Hit[]; provider: string; degraded?: boolean }>('GET', `/places/search?names=1&q=${encodeURIComponent(term)}${area ? `&lat=${area.lat}&lng=${area.lng}` : ''}`)
         .then(d => { if (my !== seq.current) return; setHits(d.items); setNote(d.degraded ? 'Map search is unavailable right now — showing places used on LoopVib.' : d.provider === 'vibeloop' && !d.items.length ? 'No match yet — you can still use the typed name.' : ''); })
         .catch((e: ApiError) => { if (my !== seq.current) return; if (e.status === 403) setOff(true); setHits([]); setNote(e.status === 403 ? '' : e.message); })
         .finally(() => my === seq.current && setBusy(false));
@@ -109,6 +109,7 @@ export function LocationPicker({ visible, onClose, onPick, current }: { visible:
                 style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, backgroundColor: sel?.place === h.name ? C.violetSoft : C.surface, borderRadius: R.lg, padding: S.md }}>
                 <Icon name="pin" size={18} color={C.violet} />
                 <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{h.name}</Text>{h.address ? <Text style={T.small} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{h.address}</Text> : null}</View>
+                {h.source === 'google' ? <Text style={T.small}>Google Maps</Text> : null}
                 {h.source === 'vibeloop' ? <Tag label={$t("app.components.LocationPicker.on_vibeloop", "ON LOOPVIB")} /> : null}
               </Pressable>))}
             {typed.length >= 2 && !hits.some(h => h.name.toLowerCase() === typed.toLowerCase()) ? (

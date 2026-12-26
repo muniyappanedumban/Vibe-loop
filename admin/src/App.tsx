@@ -251,6 +251,7 @@ const AppFeedbackPage = lazy(() => import('./pages/AppFeedback').then(m => ({ de
 const EarnBooksPage = lazy(() => import('./pages/EarnBooks').then(m => ({ default: m.EarnBooksPage })));
 const ChannelsPage = lazy(() => import('./pages/Channels').then(m => ({ default: m.ChannelsPage })));
 const LocationPage = lazy(() => import('./pages/Location').then(m => ({ default: m.LocationPage })));
+const VibeMapPage = lazy(() => import('./pages/VibeMap').then(m => ({ default: m.VibeMapPage })));
 const TravelPage = lazy(() => import('./pages/Travel').then(m => ({ default: m.TravelPage })));
 const MakerPage = lazy(() => import('./pages/Maker').then(m => ({ default: m.MakerPage })));
 const VitalsPage = lazy(() => import('./pages/Vitals').then(m => ({ default: m.VitalsPage })));
@@ -317,6 +318,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['appfeedback', 'App Feedback'],
   ['location', 'Map and location'],
   ['travel', 'Places and travel'],
+  ['vibemap', 'VibeMap control centre'],
   ['maker', 'Design and Story maker'],
   ['announcements', 'Announcements'],
   ['campaigns', 'Campaigns'],
@@ -646,6 +648,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   appfeedback: 'analytics.read',
   location: 'privacy.read',
   travel: 'config.read',
+  vibemap: 'config.read',
   maker: 'config.read',
   copyright: 'moderation.read',
   rights: 'rights.read',
@@ -3437,6 +3440,7 @@ const VIEWS: Record<Slug, ComponentType> = {  // one page per line (sorted): add
   limits: LimitsPage,
   location: LocationPage,
   travel: TravelPage,
+  vibemap: VibeMapPage,
   maker: MakerPage,
   moderation: Moderation,
   connections: ConnectionsDesk,
