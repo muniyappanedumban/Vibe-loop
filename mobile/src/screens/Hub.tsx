@@ -431,7 +431,7 @@ function HelpCentreTop({ module, navigation }: { module: 'glow' | 'hush'; naviga
   const rajiA = useSwitch('raji01'), rajiB = useSwitch('rji'); const rajiOn = rajiA && rajiB;      // RAJI 1.0: Ask RAJI from Help (owner 15 Dec), only while RAJI is on
   const [q, setQ] = useState(''); const [res, setRes] = useState<{ items: HelpItem[]; contactSupport: boolean } | null>(null); const [open, setOpen] = useState<string | null>(null);
   useEffect(() => { call<any>('GET', `/support/help/home?module=${module}`).then(setHome).catch(() => setHome(null)); }, [module]);
-  useEffect(() => { const k = q.trim(); if (k.length < 2) { setRes(null); return; } const t = setTimeout(() => call<any>('GET', `/support/help/search?q=${encodeURIComponent(k)}`).then(setRes).catch(() => setRes(null)), 300); return () => clearTimeout(t); }, [q]);
+  useEffect(() => { const k = q.trim(); if (k.length < 2) { setRes(null); return; } let live = true; const t = setTimeout(() => call<any>('GET', `/support/help/search?q=${encodeURIComponent(k)}`).then(r => { if (live) setRes(r); }).catch(() => { if (live) setRes(null); }), 300); return () => { live = false; clearTimeout(t); }; }, [q]);
   if (!home) return null;  // older server: the Content Hub pages below still work
   const go = (slug: string) => navigation.navigate('HelpArticle', { slug });
   return (
