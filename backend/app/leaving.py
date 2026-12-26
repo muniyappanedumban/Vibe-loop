@@ -119,10 +119,12 @@ class Away:
     __bool__ = __len__ = __iter__ = __or__ = __ror__ = __and__ = __rand__ = __sub__ = __rsub__ = _no
 
 
-def pre(lazy, rows, attr: str = "user_id") -> list:
+def pre(lazy, rows, attr: str = "user_id", people: bool = False) -> list:
     """rows as a list, with lazy (Away/Blocked/Leaving/HiddenAuthors/Pending) loaded for their `attr` ids in one query first: a loop that then asks
-    `row.attr in lazy` costs no query per row. A plain set is left alone."""
+    `row.attr in lazy` costs no query per row. A plain set is left alone. people=True: their accounts are fetched in one question too and stay with lazy,
+    so a line that names its person (db.get) finds them there."""
     rows = list(rows)
+    if people and _db_of(lazy) is not None and rows: from .v2common import people as fetch; lazy.held = fetch(lazy.db, [getattr(r, attr) for r in rows])
     if hasattr(lazy, "load"): lazy.load(getattr(r, attr) for r in rows)
     from .v2common import pending
     pending(_db_of(lazy)).load(getattr(r, attr) for r in rows) if _db_of(lazy) is not None else None   # can_see asks pending() about the same people
