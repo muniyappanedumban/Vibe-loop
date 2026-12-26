@@ -456,9 +456,9 @@ export function RjiRules({ navigation }: any) {
   const [items, setItems] = useState<Rule[] | null>(null); const [limit, setLimit] = useState<number | string>(''); const [err, setErr] = useState<string | null>(null); const [runs, setRuns] = useState<RuleRun[]>([]); const leadsOn = useConfig(x => (x.cfg.features as any).rjiLeads === true);
   const [draft, setDraft] = useState<Partial<Rule>>({ kind: 'dm', mode: 'approve', when: 'always', keywords: [], text: '' }); const [kw, setKw] = useState('');
   const load = () => call<{ items: Rule[]; limit: number | string; runs?: RuleRun[] }>('GET', '/rji/rules').then(r => { setItems(r.items); setRuns(r.runs ?? []); setLimit(r.limit); }).catch(e => setErr(e?.message ?? $t('app.screens.RjiAi.fb16', 'Could not load')));
+  const [busy, setBusy] = useState(false);
   useEffect(() => { if (on) load(); }, [on]);
   if (!on) return <Screen><Header title={$t("app.screens.RjiAi.rji_ai_rules", "RAJI Rules")} /><Text style={T.small}>{$t('app.screens.RjiAi.off', 'RAJI is not available right now.')}</Text></Screen>;
-  const [busy, setBusy] = useState(false);
   const run = (p: () => Promise<unknown>, done: string, after?: () => void) => { if (busy) return; setBusy(true); setErr(null); p().then(() => { show(done); after?.(); return load(); }).catch(e => setErr(e?.message ?? $t('app.screens.RjiAi.fb17', 'Not saved'))).finally(() => setBusy(false)); };
   const save = (r: Partial<Rule>, after?: () => void) => run(() => call('PUT', '/rji/rules', { ...r, keywords: r.keywords ?? [] }), $t('app.screens.RjiAi.saved', 'Saved'), after);
   const words = kw.split(',').map(x => x.trim()).filter(Boolean);
