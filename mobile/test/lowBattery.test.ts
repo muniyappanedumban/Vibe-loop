@@ -6,7 +6,7 @@ test('low at or under the admin percent, not while charging; power saver always 
 });
 test('switch OFF = never low', () => { assert.equal(lowBatteryNow({ features: {} }), false); });
 test('wired: autoplay waits and motion goes still', () => {
-  assert.match(readFileSync(new URL('../src/lib/playerSwitches.ts', import.meta.url), 'utf8'), /low \? \{ \.\.\.sw, autoplay: false \}/);
+  assert.match(readFileSync(new URL('../src/lib/playerSwitches.ts', import.meta.url), 'utf8'), /low(?: \|\| weak)? \? \{ \.\.\.sw, autoplay: false \}/);
   assert.match(readFileSync(new URL('../src/lib/deviceClass.ts', import.meta.url), 'utf8'), /\|\| lowBatteryNow\(cfg\)/);
 });
 

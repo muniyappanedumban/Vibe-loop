@@ -2,6 +2,7 @@
 // What moves is moved by the phone's animation thread only; it stands still when the page is not in front, for less motion, and on slow phones or a low battery.
 import React, { useEffect, useMemo, useRef } from 'react';
 import { Animated, Easing, View } from 'react-native';
+import { useReduceMotion } from '../lib/motion';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Defs, G, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { DUR, EASE } from '../theme/motionTokens';
@@ -26,8 +27,8 @@ function Scene({ land, ink, far, lamp }: { land: Land; ink: string; far: string;
 const CLOUD = 'M18 40a13 13 0 0 1 2-25.900A18 18 0 0 1 54 16.500 12 12 0 0 1 58 40z';
 /** Goes round and round while `run`. */
 function useLoop(run: boolean, ms: number, back = false): Animated.Value {
-  const v = useRef(new Animated.Value(0)).current;
-  useEffect(() => { if (!run) { v.setValue(0); return; } const go = (toValue: number, easing: (x: number) => number) => Animated.timing(v, { toValue, duration: ms, easing, useNativeDriver: true }); const a = Animated.loop(back ? Animated.sequence([go(1, EASE.wave), go(0, EASE.wave)]) : go(1, Easing.linear)); v.setValue(0); a.start(); return () => a.stop(); }, [run, ms, back, v]);
+  const v = useRef(new Animated.Value(0)).current, rm = useReduceMotion();
+  useEffect(() => { if (!run || rm) { v.setValue(0); return; } const go = (toValue: number, easing: (x: number) => number) => Animated.timing(v, { toValue, duration: ms, easing, useNativeDriver: true }); const a = Animated.loop(back ? Animated.sequence([go(1, EASE.wave), go(0, EASE.wave)]) : go(1, Easing.linear)); v.setValue(0); a.start(); return () => a.stop(); }, [run, rm, ms, back, v]);
   return v;
 }
 const FILL = { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 } as const;

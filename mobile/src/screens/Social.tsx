@@ -17,7 +17,7 @@ import { hideBars } from '../lib/videoBars';
 import { play, usePlayerCfg, usePlaying } from '../lib/playingNow';
 import { videosFor } from '../lib/playing';
 import { CatchMeUp, homeMosaic, Mosaic, OwnHello, StoryTiles } from '../components/OwnLook';
-import { SkyCard, useSkyIn } from '../engines/Sky';
+import { LiveSkyCard, useSkyIn } from '../engines/Sky';
 import { useOwn, useOwnLook, useOwnWord } from '../lib/own';
 import { WatchButtons } from '../components/WatchButtons';
 import { newFromPicks } from '../lib/ownLook';
@@ -630,7 +630,7 @@ export function Home({ navigation }: any) {
   const skyHere = useSkyIn('home');   // 26 Dec: the live sky behind the greeting (liveSky OFF = today's greeting)
   const bits: Record<HomePart, React.ReactNode> = {
     quick: <QuickTapBar navigation={navigation} />,
-    hello: skyHere ? <SkyCard where="home" title={`${greeting()}, ${(me?.name ?? 'there').split(' ')[0]}`} sub={helloSub} /> : <View style={home?.box?.(pal)}><Text style={[s.hello, home?.hello, home && { fontFamily: home.hello.fontFamily ? headFont(eleven) : undefined }]} accessibilityRole="header">{greeting()}, {(me?.name ?? 'there').split(' ')[0]}</Text>
+    hello: skyHere ? <LiveSkyCard where="home" title={`${greeting()}, ${(me?.name ?? 'there').split(' ')[0]}`} sub={helloSub} /> : <View style={home?.box?.(pal)}><Text style={[s.hello, home?.hello, home && { fontFamily: home.hello.fontFamily ? headFont(eleven) : undefined }]} accessibilityRole="header">{greeting()}, {(me?.name ?? 'there').split(' ')[0]}</Text>
       <Text style={[T.small, { marginBottom: home ? 0 : S.md }, home && { marginTop: 6, textAlign: home.hello.textAlign }, home?.light && { color: 'rgba(255,255,255,0.9)' }, (home?.hello.color === '#2A1657') && { color: '#2A1657' }]}>{helloSub}</Text></View>,
     stats: <>{feature('brandDrops') ? <BrandDropsRail navigation={navigation} /> : null}{week && !plain ? <Pressable onPress={() => navigation.navigate('CreatorInsights')} accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.open_creator_insights", "Open creator insights")}>
         <StatStrip style={{ marginBottom: S.md }} items={[{ label: 'Views · 7d', value: compact(week.totals.views) }, { label: 'New fans', value: `+${week.followers.new}` }, { label: 'Earned', value: `₹${num(Math.round(week.earnings?.net ?? 0))}`, money: true }]} />
@@ -650,7 +650,7 @@ export function Home({ navigation }: any) {
       </Pressable> : null}</>,
   };
   const picksOpen = feed === 'Circle'; const picksN = own && tabs.includes('Circle') ? newFromPicks(visible, st.following, since, Date.now()) : 0;
-  const ownTop = own ? skyHere ? <SkyCard where="home" title={`${greeting()}, ${(me?.name ?? 'there').split(' ')[0]}`} /> : <OwnHello hello={greeting()} name={(me?.name ?? 'there').split(' ')[0]} /> : null, catchMe = own && tabs.includes('Circle') ? <CatchMeUp n={picksN} open={picksOpen && tabs[0] !== 'Circle'} onPress={() => setFeed(picksOpen ? tabs[0] : 'Circle')} /> : null;
+  const ownTop = own ? skyHere ? <LiveSkyCard where="home" title={`${greeting()}, ${(me?.name ?? 'there').split(' ')[0]}`} /> : <OwnHello hello={greeting()} name={(me?.name ?? 'there').split(' ')[0]} /> : null, catchMe = own && tabs.includes('Circle') ? <CatchMeUp n={picksN} open={picksOpen && tabs[0] !== 'Circle'} onPress={() => setFeed(picksOpen ? tabs[0] : 'Circle')} /> : null;
   const rest = <><Pressable hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }} onPress={() => navigation.navigate('GlowExtras')} accessibilityRole="button" style={{ marginTop: S.sm, alignSelf: 'flex-start' }}><Text style={{ color: C.violet, fontWeight: '700' }}><Lx s={$t("app.screens.Social.glow_extras_time_capsules_kudos", "Glowplus · time capsules, thanks →")} /></Text></Pressable>
       <OurApps /></>;
   // Release 22: stories, tabs, then posts. The greeting, shortcuts, numbers, Stream settings and Daily Spark follow the second post, so nothing is missing.
