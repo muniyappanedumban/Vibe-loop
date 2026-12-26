@@ -1201,6 +1201,454 @@ export const LIVE = {
    }
   ]
  },
+ "chatCinema": {
+  "id": "cinema",
+  "own": [
+   {
+    "s": "cinemaPace",
+    "c": "sp",
+    "t": "int",
+    "def": 100,
+    "min": 50,
+    "max": 180,
+    "by": 100
+   },
+   {
+    "s": "cinemaBars",
+    "c": "bars",
+    "t": "bool",
+    "def": true
+   },
+   {
+    "s": "cinemaRain",
+    "c": "rain",
+    "t": "bool",
+    "def": true
+   }
+  ]
+ },
+ "roundTable": {
+  "id": "round",
+  "own": [
+   {
+    "s": "roundFollow",
+    "c": "auto",
+    "t": "bool",
+    "def": true
+   },
+   {
+    "s": "roundLamp",
+    "c": "lamp",
+    "t": "int",
+    "def": 100,
+    "min": 30,
+    "max": 150,
+    "by": 100
+   }
+  ]
+ },
+ "nightOut": {
+  "id": "night",
+  "own": [
+   {
+    "s": "nightDinner",
+    "c": "d",
+    "t": "int",
+    "def": 60,
+    "min": 30,
+    "max": 90,
+    "by": 1
+   },
+   {
+    "s": "nightFilm",
+    "c": "f",
+    "t": "int",
+    "def": 150,
+    "min": 90,
+    "max": 180,
+    "by": 1
+   },
+   {
+    "s": "nightRideHome",
+    "c": "r",
+    "t": "int",
+    "def": 30,
+    "min": 10,
+    "max": 90,
+    "by": 1
+   }
+  ]
+ },
+ "typedAlive": {
+  "id": "alive",
+  "own": [
+   {
+    "s": "alivePace",
+    "c": "sp",
+    "t": "int",
+    "def": 100,
+    "min": 50,
+    "max": 200,
+    "by": 100
+   }
+  ]
+ },
+ "bubbleStuff": {
+  "id": "bubs",
+  "own": [
+   {
+    "s": "stuffWobble",
+    "c": "sq",
+    "t": "int",
+    "def": 35,
+    "min": 0,
+    "max": 100,
+    "by": 100
+   },
+   {
+    "s": "stuffByWords",
+    "c": "auto",
+    "t": "bool",
+    "def": true
+   }
+  ]
+ },
+ "touchSync": {
+  "id": "touch",
+  "own": [
+   {
+    "s": "touchSecs",
+    "c": "s",
+    "t": "int",
+    "def": 36,
+    "min": 20,
+    "max": 80,
+    "by": 10
+   }
+  ]
+ },
+ "litWindows": {
+  "id": "windows",
+  "own": [
+   {
+    "s": "windowsRain",
+    "c": "rain",
+    "t": "bool",
+    "def": true
+   }
+  ]
+ },
+ "tripGlobe": {
+  "id": "globe",
+  "own": [
+   {
+    "s": "globeSway",
+    "c": "sp",
+    "t": "int",
+    "def": 40,
+    "min": 0,
+    "max": 150,
+    "by": 100
+   },
+   {
+    "s": "globeClose",
+    "c": "near",
+    "t": "bool",
+    "def": true
+   }
+  ]
+ },
+ "dreamPlace": {
+  "id": "dream",
+  "own": [
+   {
+    "s": "dreamHour",
+    "c": "hr",
+    "t": "int",
+    "def": 174,
+    "min": 50,
+    "max": 210,
+    "by": 10
+   }
+  ]
+ },
+ "goldenSeat": {
+  "id": "golden",
+  "own": [
+   {
+    "s": "goldenClouds",
+    "c": "sp",
+    "t": "int",
+    "def": 50,
+    "min": 0,
+    "max": 150,
+    "by": 100
+   }
+  ]
+ },
+ "balconyView": {
+  "id": "view",
+  "own": [
+   {
+    "s": "balconySide",
+    "c": "v",
+    "t": "enum",
+    "def": "Sea",
+    "options": [
+     "Sea",
+     "Hills",
+     "City"
+    ]
+   },
+   {
+    "s": "balconyFloor",
+    "c": "fl",
+    "t": "int",
+    "def": 12,
+    "min": 2,
+    "max": 30,
+    "by": 1
+   }
+  ]
+ },
+ "dronePreview": {
+  "id": "drone",
+  "own": [
+   {
+    "s": "droneSpeed",
+    "c": "sp",
+    "t": "int",
+    "def": 100,
+    "min": 50,
+    "max": 200,
+    "by": 100
+   },
+   {
+    "s": "droneLand",
+    "c": "pl",
+    "t": "enum",
+    "def": "Valley",
+    "options": [
+     "Valley",
+     "Coast",
+     "City"
+    ]
+   }
+  ]
+ },
+ "routeFilm": {
+  "id": "film2",
+  "own": [
+   {
+    "s": "filmStartHour",
+    "c": "hr",
+    "t": "int",
+    "def": 65,
+    "min": 50,
+    "max": 180,
+    "by": 10
+   },
+   {
+    "s": "filmDaySecs",
+    "c": "sec",
+    "t": "int",
+    "def": 36,
+    "min": 20,
+    "max": 80,
+    "by": 10
+   }
+  ]
+ },
+ "nightRide": {
+  "id": "ride",
+  "own": [
+   {
+    "s": "rideMood",
+    "c": "v",
+    "t": "enum",
+    "def": "Neon",
+    "options": [
+     "Neon",
+     "Gold",
+     "Rain"
+    ]
+   },
+   {
+    "s": "rideLights",
+    "c": "ln",
+    "t": "int",
+    "def": 100,
+    "min": 0,
+    "max": 150,
+    "by": 100
+   }
+  ]
+ },
+ "findEachOther": {
+  "id": "find",
+  "own": [
+   {
+    "s": "findShine",
+    "c": "sp",
+    "t": "int",
+    "def": 100,
+    "min": 40,
+    "max": 200,
+    "by": 100
+   },
+   {
+    "s": "findSound",
+    "c": "snd",
+    "t": "bool",
+    "def": true
+   }
+  ]
+ },
+ "fitsRide": {
+  "id": "fits",
+  "own": [
+   {
+    "s": "fitsRoll",
+    "c": "sp",
+    "t": "int",
+    "def": 100,
+    "min": 30,
+    "max": 200,
+    "by": 100
+   },
+   {
+    "s": "fitsSound",
+    "c": "snd",
+    "t": "bool",
+    "def": true
+   }
+  ]
+ },
+ "beatRain": {
+  "id": "rain",
+  "own": [
+   {
+    "s": "rainMinutes",
+    "c": "m",
+    "t": "int",
+    "def": 20,
+    "min": 5,
+    "max": 90,
+    "by": 1
+   },
+   {
+    "s": "rainNow",
+    "c": "r",
+    "t": "enum",
+    "def": "Light rain",
+    "options": [
+     "Dry",
+     "Light rain",
+     "Heavy rain",
+     "Water on the road"
+    ]
+   },
+   {
+    "s": "rainLeave",
+    "c": "w",
+    "t": "int",
+    "def": 0,
+    "min": 0,
+    "max": 180,
+    "by": 1
+   }
+  ]
+ },
+ "brightWay": {
+  "id": "bright",
+  "own": [
+   {
+    "s": "brightGlow",
+    "c": "g",
+    "t": "int",
+    "def": 100,
+    "min": 30,
+    "max": 150,
+    "by": 100
+   },
+   {
+    "s": "brightWalk",
+    "c": "walk",
+    "t": "bool",
+    "def": true
+   }
+  ]
+ },
+ "riderHud": {
+  "id": "hud",
+  "own": [
+   {
+    "s": "hudColour",
+    "c": "c",
+    "t": "enum",
+    "def": "Ice",
+    "options": [
+     "Ice",
+     "Amber",
+     "Green"
+    ]
+   },
+   {
+    "s": "hudRoad",
+    "c": "sp",
+    "t": "int",
+    "def": 80,
+    "min": 0,
+    "max": 160,
+    "by": 100
+   }
+  ]
+ },
+ "wayTogether": {
+  "id": "same",
+  "own": [
+   {
+    "s": "togetherPace",
+    "c": "sp",
+    "t": "int",
+    "def": 100,
+    "min": 20,
+    "max": 200,
+    "by": 100
+   },
+   {
+    "s": "togetherAll",
+    "c": "all",
+    "t": "bool",
+    "def": true
+   }
+  ]
+ },
+ "fareWave": {
+  "id": "wave",
+  "own": [
+   {
+    "s": "waveRide",
+    "c": "v",
+    "t": "enum",
+    "def": "Auto",
+    "options": [
+     "Auto",
+     "Bike",
+     "Car"
+    ]
+   },
+   {
+    "s": "waveHigh",
+    "c": "sw",
+    "t": "int",
+    "def": 100,
+    "min": 40,
+    "max": 160,
+    "by": 100
+   }
+  ]
+ },
  "rajiOrb": {
   "id": "orb",
   "own": [
