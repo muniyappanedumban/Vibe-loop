@@ -108,6 +108,55 @@ def test_plans_trial_wallet_and_opening_back(client, riya, admin, shop, on):
     r = client.post("/shop/wallet/leave", headers=riya, json={"side": "store"}); assert r.json()["goesBack"] == 20000 and client.post("/shop/wallet/add", headers=riya, json={"side": "store", "amount": 500, "key": N("add")}).status_code == 409
     assert act("wallets", f"store:{shop['owner']}", "sent", ref="UTR-77").status_code == 200 and act("wallets", f"store:{shop['owner']}", "sent", ref="UTR-78").status_code == 409
 
+@pytest.fixture
+def plan(client, admin, on):
+    """A plan of ₹118 and ₹50 for the check, as staff set them. Nothing is really paid: the test payment page."""
+    on.setattr(sandbox, "enabled", lambda: True)
+    def act(desk, rid, action, **v): r = client.post(f"/admin/shop/desks/{desk}/{rid}", headers=admin, json={"action": action, "reason": R, "values": v}); assert r.status_code == 200, r.text; return r.json()
+    pid = act("plans", "new", "add", side="store", name="Store basic", days=30, price=11800)["id"]; act("plans", pid, "open"); act("fees", "new", "add", kind="checking", amount=5000, gstBps=1800); return pid
+
+def pay(client, a): t = a["payUrl"].split("t=")[1]; assert client.post(f"/sandbox/pay/{a['orderId']}", params={"t": t}, data={"action": "pay", "outcome": "pay", "t": t}).status_code < 400
+def left(client, h): return client.get("/shop/wallet", headers=h, params={"side": "store"}).json()["left"]
+def state(sid, to):
+    with SessionLocal() as db: db.get(S.ShopStore, sid).state = to; db.commit()
+
+def test_a_no_of_our_staff_brings_the_opening_back(client, riya, admin, shop, plan):
+    """The plans page promises it: "If we say no, it comes back to you"."""
+    sid = shop["id"]; take = lambda way="wallet": client.post(f"/shop/plans/{plan}/take", headers=riya, json={"key": N("take"), "storeId": sid, "pay": way, "total": 16800}); no = lambda: client.post(f"/admin/shop/desks/sellers/{sid}", headers=admin, json={"action": "no", "reason": "The licence can not be read"})
+    uses = lambda db: list(db.scalars(select(S.ShopPlanUse).where(S.ShopPlanUse.store_id == sid).order_by(S.ShopPlanUse.from_at)))
+    pay(client, client.post("/shop/wallet/add", headers=riya, json={"side": "store", "amount": 20000, "key": N("add")}).json()); had = left(client, riya)
+    state(sid, "waiting"); assert take().status_code == 200 and left(client, riya) == had - 16800
+    r = no(); assert r.status_code == 200 and r.json()["said"] == "Sent back. ₹168.00 goes back to them", r.text
+    assert left(client, riya) == had
+    with SessionLocal() as db: assert [u.state for u in uses(db)] == ["stopped"] and db.scalar(select(func.count()).select_from(M.Notice).where(M.Notice.user_id == shop["owner"], M.Notice.title == "Your money is back")) >= 1; books(db)
+    # paid online: it waits on the refunds page, staff send it
+    state(sid, "waiting"); a = take("online").json(); pay(client, a); r = no(); assert r.json()["said"].endswith("₹168.00 goes back to them") and left(client, riya) == had
+    from app.models_recon import Refund
+    with SessionLocal() as db: assert [(x.amount, x.requested_by) for x in db.scalars(select(Refund).where(Refund.order_id == a["orderId"]))] == [(16800, "system:shop")]
+    # a yes uses it: a no after a later change gives nothing back
+    state(sid, "waiting"); assert take().status_code == 200
+    from app.shop_desks import ON_STORE
+    with SessionLocal() as db: [f(db, db.get(S.ShopStore, sid), "yes") for f in ON_STORE]; db.commit()
+    state(sid, "waiting"); assert no().json()["said"] == "Sent back" and left(client, riya) == had - 16800
+    with SessionLocal() as db: assert [u.state for u in uses(db)] == ["stopped", "stopped", "live"]
+
+def test_a_closed_wallet_never_stops_a_no(client, riya, admin, shop, plan):
+    sid = shop["id"]
+    with SessionLocal() as db:
+        u = S.ShopPlanUse(owner_id=shop["owner"], store_id=sid, plan_id=plan, state="live", from_at=M.now_ms(), until_at=M.now_ms() + SP.DAY, key=N("k")); db.add(u); db.flush(); kv_put(db, SP.PAID, u.id, {"lines": [{"kind": "plan", "gross": 11800, "tax": 1800}], "total": 11800, "tax": 1800, "how": "wallet", "backIfNo": 11800}); db.commit()
+        ls = SP.wallet(db, shop["owner"], "store")
+        if not ls or ls[-1]["kind"] != "leave": SP.put(db, shop["owner"], "store", "add", 100, N("k")); SP.leave(db, shop["owner"], "store", "u"); db.commit()
+    state(sid, "waiting"); r = client.post(f"/admin/shop/desks/sellers/{sid}", headers=admin, json={"action": "no", "reason": "The licence can not be read"}); assert r.status_code == 200 and "send ₹118.00 by hand" in r.json()["said"], r.text
+
+def test_a_store_that_needs_a_plan_has_one_before_we_look(client, riya, admin, shop, plan, on):
+    sid = shop["id"]; on.setattr("app.shop_needs.look", lambda db, s, kinds=None: {"ok": True, "closed": False, "papers": [], "by": "person"}); send = lambda: client.post(f"/shop/stores/{sid}/send", headers=riya)
+    with SessionLocal() as db: s = db.get(S.ShopStore, sid); s.state = "draft"; s.hours = {"mon": [["09:00", "18:00"]]}; kv_put(db, "shop", "money", {"needPlanStore": True}); db.commit()
+    r = send(); assert r.status_code == 409 and r.json()["detail"] == "Choose a plan first", r.text
+    state(sid, "waiting"); r = client.post(f"/admin/shop/desks/sellers/{sid}", headers=admin, json={"action": "yes", "reason": R}); assert r.status_code == 409 and "The store still has to do this: Choose a plan first" in r.json()["detail"], r.text
+    state(sid, "draft"); pay(client, client.post(f"/shop/plans/{plan}/take", headers=riya, json={"key": N("take"), "storeId": sid, "pay": "online"}).json()); r = send(); assert r.status_code == 200 and r.json()["state"] == "waiting", r.text
+    assert client.post(f"/admin/shop/desks/sellers/{sid}", headers=admin, json={"action": "yes", "reason": R}).status_code == 200
+    with SessionLocal() as db: assert SP.opening_back(db, shop["owner"], "store", sid, "staff", "Later") == 0
+
 def test_a_driver_needs_what_the_admin_set_and_nothing_else(client, admin, shop):
     with SessionLocal() as db:
         assert SP.may_work(db, shop["owner"]) is None; kv_put(db, "shop", "money", {"needWalletDriver": True, "smallestDriver": 5000}); assert SP.may_work(db, shop["owner"]) == "Add ₹50.00 to your wallet first"; db.rollback()

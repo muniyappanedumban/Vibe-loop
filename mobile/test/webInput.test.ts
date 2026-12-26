@@ -58,3 +58,7 @@ test('files for an open chat go to that chat, once, and never into a public post
   const x = read('src/components/WebExtras.tsx'); assert.ok(x.indexOf('if (chatOpen()) { giveChat(got); return; }') < x.indexOf("navigate?.('NewPost', { dropped: true })")); assert.match(read('src/chat/useGivenFiles.ts'), /await confirm\(/);
   assert.match(read('src/lib/media.ts'), /takeHeld\(\).*toPicked\(/);      // the same limits as picked files
 });
+test('the chat hands its Enter key to the part that sends, and only a message with words goes', () => {
+  assert.ok(/multiline=\{!hp\.enterToSend\}[^\n]*onKeyPress=\{deskEnter\(\(\) => \{ if \(txt\.trim\(\)\) send\(\); \}\)\}/.test(read('src/chat/screens/Chats.tsx')), 'on a computer Enter would only make a new line');
+  assert.ok(/enterSends\(n\)\) \{ e\.preventDefault\?\.\(\); send\(\); \}/.test(read('src/lib/deskEnter.ts')), 'without preventDefault the browser adds a line, and "Enter to send" sends a second time');
+});

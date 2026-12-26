@@ -224,3 +224,24 @@ def test_a_silent_phone_gives_no_minutes():
     from types import SimpleNamespace as N
     from app import live_eta as LE, models as M, shop_drivers as D
     j = N(state="picked", live={"lat": 12.0, "lng": 78.0, "at": M.now_ms() - LE.FRESH - 1000}); assert D.way(None, j, "two") == {"to": D.GOAL["picked"], "metres": None, "minutes": None, "byRoad": False}
+
+def test_a_no_to_a_driver_brings_the_opening_back(client, people, admin):
+    """What was paid for the opening goes back when staff say no. After a yes it is used."""
+    from app import models_shop as SH, shop_pay as SP
+    from app.kvutil import kv_put
+    (_, uid), *_ = people; no = lambda: client.post(f"/admin/shop/desks/drivers/{uid}", headers=admin, json={"action": "refuse", "reason": "The licence can not be read"})
+    def paid(key):
+        with SessionLocal() as db:
+            pl = SH.ShopPlan(side="driver", name="Rider", days=30, price=5000, active=False, what={}); db.add(pl); db.flush(); u = SH.ShopPlanUse(owner_id=uid, plan_id=pl.id, state="live", from_at=M.now_ms(), until_at=M.now_ms() + S.DAY, key=M.nid(key)); db.add(u); db.flush()
+            SP.put(db, uid, "driver", "add", 5000, M.nid("a")); SP.take(db, uid, "driver", "plan", 5000, 0, f"{u.id}:plan", "Rider", ref=u.id); kv_put(db, SP.PAID, u.id, {"lines": [{"kind": "plan", "gross": 5000, "tax": 0}], "total": 5000, "tax": 0, "how": "wallet", "backIfNo": 5000}); db.commit(); return u.id
+    def again():
+        with SessionLocal() as db: db.get(ShopDriver, uid).state = "waiting"; db.commit()
+    had = lambda: sum(x["amount"] for x in _wallet(uid)); first = paid("k"); before = had(); driver(uid, "waiting"); r = no()
+    assert r.status_code == 200 and r.json()["said"] == "Sent back. ₹50.00 goes back to them" and had() == before + 5000, r.text
+    second = paid("k"); before = had(); again(); assert client.post(f"/admin/shop/desks/drivers/{uid}", headers=admin, json={"action": "open", "reason": "Looked at every paper"}).json()["said"] == "They may drive now"
+    again(); assert no().json()["said"] == "Sent back" and had() == before
+    with SessionLocal() as db: assert [db.get(SH.ShopPlanUse, i).state for i in (first, second)] == ["stopped", "live"]
+
+def _wallet(uid):
+    from app import shop_pay as SP
+    with SessionLocal() as db: return SP.wallet(db, uid, "driver")

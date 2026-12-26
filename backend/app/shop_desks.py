@@ -52,13 +52,13 @@ def seller_do(db: Session, a: M.User, rid: str, action: str, reason: str, values
         r = N.look(db, s, [s.kind])
         if not r["ok"]: raise HTTPException(409, "This kind isn't open yet" if r["closed"] else "Not yet: " + ", ".join(f"{p['name']} is {SAYS[p['state']]}" for p in r["papers"] if not N.fine(p)))
         from .routes_shop_store import BEFORE_OPEN
-        if action == "yes" and (why := next((w for f in BEFORE_OPEN if (w := f(db, s))), None)): raise HTTPException(409, why)
+        if action == "yes" and (why := next((w for f in BEFORE_OPEN if (w := f(db, s))), None)): raise HTTPException(409, f"Not yet. The store still has to do this: {why}")
     s.state = {"yes": "open", "no": "refused", "block": "blocked", "free": "open"}[action]; s.reason = "" if action in ("yes", "free") else reason[:300]; s.decided_at = now
-    for f in ON_STORE: f(db, s, action)
+    money = "".join(f". {x}" for f in ON_STORE if (x := f(db, s, action)))
     from .paper_log import add
     add(db, a, "store", "final", s.owner_id, {"yes": "yes", "no": "no", "block": "blocked", "free": "open again"}[action], ref=rid, kind=s.kind or "", reason=s.reason, remark=reason)
-    B.tell(db, s.owner_id, {"yes": "Your store is open", "no": "Your store was not accepted", "block": "Your store is closed for now", "free": "Your store is open again"}[action], s.name + (f": {reason}" if s.reason else ""), "ShopStoreHome", s.id); return {"said": {"yes": "The store is open", "no": "Sent back", "block": "Closed for now: no new orders, the open ones finish", "free": "Open again"}[action]}
-ON_STORE: list = []      # f(db, store, action): yes, no, block, free (vibeloop5: money back after a no)
+    B.tell(db, s.owner_id, {"yes": "Your store is open", "no": "Your store was not accepted", "block": "Your store is closed for now", "free": "Your store is open again"}[action], s.name + (f": {reason}" if s.reason else ""), "ShopStoreHome", s.id); return {"said": {"yes": "The store is open", "no": "Sent back", "block": "Closed for now: no new orders, the open ones finish", "free": "Open again"}[action] + money}
+ON_STORE: list = []      # f(db, store, action): yes, no, block, free. Returns what staff should know, or nothing (shop_pay.on_store: money back after a no)
 
 @SA.tile
 def stores_waiting(db: Session, a: M.User, w: SA.Where) -> dict:
