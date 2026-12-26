@@ -5131,11 +5131,11 @@
   },
   "rajiSpendGuard": {
     "name": "RAJI: spending limit per task",
-    "line": "A person sets how much RAJI may spend on one task. RAJI stops and asks again before going over."
+    "line": "Not in use yet. RAJI never pays or orders by itself, so there is nothing to limit. Switching it on changes nothing."
   },
   "rajiConnectors": {
     "name": "RAJI: link mail, calendar, Notion",
-    "line": "A person links their own account on that service's sign-in page. LoopVib never sees the password."
+    "line": "Not in use yet. The app has no page for it and RAJI doesn't read linked accounts. Switching it on changes nothing."
   },
   "petSounds": {
     "name": "Sound library the admin fills",
