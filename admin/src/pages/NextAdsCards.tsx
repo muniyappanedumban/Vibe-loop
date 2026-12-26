@@ -16,7 +16,7 @@ export function WebAdsCard({ can }: { can: boolean }) {
   const save = async (next: Partial<Web>, what: string) => { const reason = await noted(`Why: ${what}? (5 letters or more)`); if (reason === null) return; setBusy(true); setMsg(null);
     try { await api('/admin/ads/web', { method: 'PUT', body: { slots: w.slots, house: w.house, advertisers: w.advertisers, ...next, reason } }); setMsg('Saved successfully.'); r.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const sum = (s: string, k: 'impression' | 'click') => Object.values(w.counts).reduce((n, c) => n + (c[s]?.[k] ?? 0), 0);
-  return <Card title="Ads on the website" extra={<Pill tone={w.on ? 'amber' : 'gray'}>{w.on ? 'Main switch on' : 'Main switch off (Feature centre: webAds)'}</Pill>}>
+  return <Card title="Ads on the website" extra={<Pill tone={w.on ? 'amber' : 'gray'}>{w.on ? 'Main switch on' : 'Main switch off'}</Pill>}>{w.on ? null : <SwitchHere k="webAds" />}
     <p className="muted small">Public website pages show house ads and campaigns that chose the website, marked Sponsored. Views and clicks are counted, never charged.</p>
     {msg ? <p className="small" role="status">{msg}</p> : null}
     {SLOTS.map(([k, l]) => <div key={k} className="frow"><div className="grow"><b>{l}</b><small>{sum(k, 'impression')} views, {sum(k, 'click')} clicks</small></div>
@@ -71,7 +71,7 @@ export function AdsPlusCard({ can, money }: { can: boolean; money: boolean }) {
   const decide = async (id: string, yes: boolean) => { const reason = await noted(yes ? 'Why approve this gift?' : 'Why refuse this gift?'); if (reason === null) return;
     try { await api(`/admin/ads/gifts/${encodeURIComponent(id)}`, { method: 'POST', body: { yes, reason } }); g.reload(); } catch (e) { setMsg((e as Error).message); } };
   return <Card title="Matches, salary week, website prices, gifts">
-    <p className="muted small">Each part has its own switch in Feature centre (matchMode, salaryWeek, webSlotPrices, adCreditGift), all OFF.</p>
+    <p className="muted small">Each part has its own switch, and all of them start off.</p>
     <h4>Big matches (India time)</h4>
     {p.matches.map((m, i) => <div key={i} className="frow"><div className="grow"><b>{m.name}</b><small>{ist(m.from)} to {ist(m.to)}</small></div>
       <button className="btn sm ghost" disabled={!can} onClick={() => void put({ matches: p.matches.filter((_, j) => j !== i) }, `remove ${m.name}`)}>Remove</button></div>)}
@@ -99,24 +99,24 @@ export function LeadsNextCard({ can }: { can: boolean }) {
     {msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
 }
 
-type Mk = { keys: string[]; limitKeys?: string[]; on: Record<string, boolean>; matrix: Record<string, { cities: string[]; plans: string[]; placements: string[] }>; caps: Record<string, number>; fees: Record<string, number> };
+type Mk = { keys: string[]; names?: Record<string, string>; limitKeys?: string[]; on: Record<string, boolean>; matrix: Record<string, { cities: string[]; plans: string[]; placements: string[] }>; caps: Record<string, number>; fees: Record<string, number> };
 /** marketing_plus.py: each part's switch state (turned on in Feature centre, per person and state there), and here its cities, plans,
     placements (empty = all), a budget cap and a fee. The ads emergency stop still stops all of it. */
 export function MarketingCard({ can }: { can: boolean }) {
   const { Card, Pill } = KIT; const r = useApi<Mk>('/admin/marketing'); const [msg, setMsg] = useState<string | null>(null);
   const m = r.data; if (!m) return r.error ? <Card title="Performance marketing"><Off r={r} /></Card> : null;
-  const list = (s: string) => s.split(',').map(x => x.trim()).filter(Boolean);
+  const nm = (k: string) => m.names?.[k] ?? codeWord(k); const list = (s: string) => s.split(',').map(x => x.trim()).filter(Boolean);
   const save = async (k: string, field: 'cities' | 'plans' | 'placements' | 'cap' | 'fee', v: string) => {
-    const reason = await noted(`Why change ${field} of ${k}? (5 letters or more)`); if (reason === null) return;
+    const reason = await noted(`Why change ${field} of “${nm(k)}”? (5 letters or more)`); if (reason === null) return;
     const matrix = { ...m.matrix }, caps = { ...m.caps }, fees = { ...m.fees };
     if (field === 'cap') caps[k] = Math.round(Number(v) * 100); else if (field === 'fee') fees[k] = Math.round(Number(v)); else matrix[k] = Object.assign({ cities: [], plans: [], placements: [] }, matrix[k], { [field]: list(v) });
     try { await api('/admin/marketing', { method: 'PUT', body: { matrix, caps, fees, reason } }); setMsg('Saved successfully.'); r.reload(); } catch (e) { setMsg((e as Error).message); } };
   return <Card title="Performance marketing"><p className="muted small">Empty = everywhere. Caps in rupees; fees in basis points (100 = 1%). Numbers shown to businesses come from stored events only.</p>
     <div className="scroll"><table className="tbl"><thead><tr><th>Part</th><th>Switch</th><th>Cities (districts)</th><th>Plans</th><th>Placements</th><th>Cap ₹</th><th>Fee bps</th></tr></thead><tbody>
-      {m.keys.map(k => { const x = m.matrix[k] ?? { cities: [], plans: [], placements: [] }; const cell = (f: 'cities' | 'plans' | 'placements') => <input aria-label={`${k} ${f}`} disabled={!can} defaultValue={x[f].join(', ')} onBlur={e => e.target.value !== x[f].join(', ') && void save(k, f, e.target.value)} />;
-        return <tr key={k}><td>{k}</td><td><Pill tone={m.on[k] ? 'amber' : 'gray'}>{m.on[k] ? 'on' : 'off'}</Pill></td><td>{cell('cities')}</td><td>{cell('plans')}</td><td>{cell('placements')}</td>
-          {m.limitKeys && !m.limitKeys.includes(k) ? <td colSpan={2} className="muted small">Spends nothing</td> : <><td><input type="number" min={0} aria-label={`${k} cap`} disabled={!can} defaultValue={(m.caps[k] ?? 0) / 100} onBlur={e => Number(e.target.value) * 100 !== (m.caps[k] ?? 0) && void save(k, 'cap', e.target.value)} /></td>
-          <td><input type="number" min={0} max={10000} aria-label={`${k} fee`} disabled={!can} defaultValue={m.fees[k] ?? 0} onBlur={e => Number(e.target.value) !== (m.fees[k] ?? 0) && void save(k, 'fee', e.target.value)} /></td></>}</tr>; })}
+      {m.keys.map(k => { const x = m.matrix[k] ?? { cities: [], plans: [], placements: [] }; const cell = (f: 'cities' | 'plans' | 'placements') => <input aria-label={`${nm(k)} ${f}`} disabled={!can} defaultValue={x[f].join(', ')} onBlur={e => e.target.value !== x[f].join(', ') && void save(k, f, e.target.value)} />;
+        return <tr key={k}><td>{nm(k)}</td><td><Pill tone={m.on[k] ? 'amber' : 'gray'}>{m.on[k] ? 'on' : 'off'}</Pill></td><td>{cell('cities')}</td><td>{cell('plans')}</td><td>{cell('placements')}</td>
+          {m.limitKeys && !m.limitKeys.includes(k) ? <td colSpan={2} className="muted small">Spends nothing</td> : <><td><input type="number" min={0} aria-label={`${nm(k)} cap`} disabled={!can} defaultValue={(m.caps[k] ?? 0) / 100} onBlur={e => Number(e.target.value) * 100 !== (m.caps[k] ?? 0) && void save(k, 'cap', e.target.value)} /></td>
+          <td><input type="number" min={0} max={10000} aria-label={`${nm(k)} fee`} disabled={!can} defaultValue={m.fees[k] ?? 0} onBlur={e => Number(e.target.value) !== (m.fees[k] ?? 0) && void save(k, 'fee', e.target.value)} /></td></>}</tr>; })}
     </tbody></table></div>{msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
 }
 
@@ -127,7 +127,7 @@ export function SeasonTipsCard({ can }: { can: boolean }) {
   const v = edit ?? Object.fromEntries(Array.from({ length: 12 }, (_, i) => [String(i + 1), (r.data!.months[String(i + 1)] ?? []).join('\n')]));
   const save = async () => { setMsg(null); try { await api('/admin/biz/season-tips', { method: 'PUT', body: { months: Object.fromEntries(Object.entries(v).map(([k, s]) => [k, s.split('\n').map(x => x.trim()).filter(Boolean)])) } }); setMsg('Saved successfully.'); setEdit(null); r.reload(); } catch (e) { setMsg((e as Error).message); } };
   const names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  return <Card title="Business tips by month"><p className="muted small">Shown to businesses in that month when bizSeasonTips is on. One tip per line, up to 20.</p>
+  return <Card title="Business tips by month"><p className="muted small">Shown to businesses in that month. One tip per line, up to 20.</p><SwitchHere k="bizSeasonTips" />
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 8 }}>{names.map((n, i) => <label key={n} className="small">{n}<textarea rows={3} disabled={!can} value={v[String(i + 1)]} onChange={e => setEdit({ ...v, [String(i + 1)]: e.target.value })} style={{ width: '100%' }} /></label>)}</div>
     {can ? <button className="btn" disabled={!edit} onClick={save}>Save</button> : null}{msg ? <p className="note">{msg}</p> : null}</Card>;
 }

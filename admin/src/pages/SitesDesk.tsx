@@ -7,14 +7,14 @@ import { api, useApi } from '../api';
 import { codeWord } from '../plainWords';
 
 type Row = { id: string; owner: string; kind: string; title: string; slug: string; published: boolean; hidden: boolean; created: number; paid: string[] };
-type List = { sites: Row[]; settings: { free: string[]; max: number }; formats: Record<string, string> };
+type List = { total: number; sites: Row[]; settings: { free: string[]; max: number }; formats: Record<string, string> };
 type Dom = { domains: { domain: string; site: string; slug: string; owner: string; state: string; checked: number | null }[] };
 const SW = ['sites', 'sitesResume', 'sitesBusiness', 'sitesBio', 'sitesCards', 'sitesIdCards', 'sitesDownloads', 'sitesPrint', 'sitesRaji', 'sitesVersions', 'sitesDomains', 'sitesSeo', 'sitesAnalytics', 'sitesForms'];
 
 export function SitesDesk() {
   const { Card, Pill, ApiErr, Search } = KIT;
-  const [q, setQ] = useState(''); const [msg, setMsg] = useState('');
-  const r = useApi<List>('/admin/sites?q=' + encodeURIComponent(q)); const d = useApi<Dom>('/admin/sites/domains');
+  const [q, setQ] = useState(''); const [at, setAt] = useState(0); const [msg, setMsg] = useState('');
+  const r = useApi<List>(`/admin/sites?q=${encodeURIComponent(q)}&offset=${at}`); const d = useApi<Dom>('/admin/sites/domains');
   const [free, setFree] = useState<string[] | null>(null); const [max, setMax] = useState<number | null>(null);
   const s = r.data?.settings; const f = free ?? s?.free ?? []; const m = max ?? s?.max ?? 20;
   const run = async (p: Promise<unknown>, ok: string) => { try { await p; setMsg(ok); r.reload(); } catch (e) { setMsg('Error: ' + (e as Error).message); } };
@@ -30,14 +30,15 @@ export function SitesDesk() {
       <button className="btn sm" onClick={() => run(api('/admin/sites/settings', { method: 'PUT', body: { free: f, max: m } }), 'Saved')}>Save</button>
     </Card>
     <Card title="Sites people made">
-      <Search v={q} set={setQ} ph="Name or link name" />
+      <Search v={q} set={v => { setQ(v); setAt(0); }} ph="Name or link name" />
       {r.error ? <ApiErr msg={r.error} off={r.off} retry={r.reload} /> : null}
       <table><thead><tr><th>Name</th><th>Kind</th><th>Link</th><th>State</th><th>Paid</th><th></th></tr></thead><tbody>
         {(r.data?.sites ?? []).map(x => <tr key={x.id}><td>{x.title}</td><td>{codeWord(x.kind)}</td><td>/s/{x.slug}</td>
           <td>{x.hidden ? <Pill tone="red">hidden</Pill> : x.published ? <Pill tone="mint">published</Pill> : <Pill tone="gray">draft</Pill>}</td><td>{x.paid.join(', ') || '—'}</td>
           <td><button className="btn sm" onClick={() => run(api(`/admin/sites/${x.id}/hide?hide=${!x.hidden}`, { method: 'PUT' }), x.hidden ? 'Shown again' : 'Hidden')}>{x.hidden ? 'Show' : 'Hide'}</button></td></tr>)}
       </tbody></table>
-      {r.data && !r.data.sites.length ? <p className="muted">No sites yet.</p> : null}
+      {r.data && !r.data.sites.length ? <p className="muted">{q.trim() ? 'No site found.' : 'No sites yet.'}</p> : null}
+      {r.data && r.data.total > 200 ? <div className="row small"><span className="muted">{at + 1} to {Math.min(at + 200, r.data.total)} of {r.data.total}</span>{at ? <button className="btn sm ghost" onClick={() => setAt(at - 200)}>Back</button> : null}{at + 200 < r.data.total ? <button className="btn sm ghost" onClick={() => setAt(at + 200)}>Next 200</button> : null}</div> : null}
     </Card>
     <Card title="Custom domains">
       <p className="note">A web address shows “verified” when its owner has proved it is theirs. Staff then connect it by hand.</p>

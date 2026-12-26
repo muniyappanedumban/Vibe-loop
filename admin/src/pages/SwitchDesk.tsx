@@ -192,7 +192,7 @@ export function SwitchDesk() {
                 <tbody>{v.history.map((h, i) => <tr key={`${h.at}-${i}`}>
                   <td>{when(h.at)}</td><td>{h.byHandle ?? h.by}</td><td>{h.kind === 'userToggle' ? "people's switch" : h.kind === 'hold' ? 'stop' : 'limit'}</td>
                   <td className="small">{short(h.before)}</td><td className="small">{short(h.after)}</td><td className="small">{h.reason}</td>
-                  <td><button className="btn sm ghost" disabled={busy || !ok} onClick={() => run(() => api(`/admin/features/history/${encodeURIComponent(v.key)}/rollback`, { method: 'POST', body: body({ index: i }) }), 'Put back')}>Put back</button></td>
+                  <td><button className="btn sm ghost" disabled={busy || !ok} onClick={() => run(() => api(`/admin/features/history/${encodeURIComponent(v.key)}/rollback`, { method: 'POST', body: body({ index: i, at: h.at }) }), 'Put back')}>Put back</button></td>
                 </tr>)}</tbody></table>)}
           </Card>
           </div>

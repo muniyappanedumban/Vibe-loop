@@ -7,6 +7,7 @@ import { SwitchHere } from '../TurnOn';
 import { api } from '../api';
 import { sure } from '../Ask';
 import { WorkLine, useUrgentFirst } from './WorkMeta';
+import { codeWord } from '../plainWords';
 
 type Req = { id: string; at: number; byHandle: string; authority: string; reference: string; basis: string; uid: string; fields: string[]; reason: string;
   status: 'logged' | 'approved' | 'released' | 'refused' | 'withdrawn'; approvedByHandle?: string; approvedAt?: number; releasedAt?: number; releasedFields?: string[]; note?: string };
@@ -39,16 +40,16 @@ export function LawfulRequests() {
         <input aria-label="account id" placeholder="Account id" value={draft.uid} onChange={e => setDraft({ ...draft, uid: e.target.value })} />
       </div>
       <textarea aria-label="reason" placeholder="Why, and where the paper copy is filed (10+ characters)" value={draft.reason} onChange={e => setDraft({ ...draft, reason: e.target.value })} />
-      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{Object.entries(meta?.releasable ?? {}).map(([k, d]) => <button key={k} title={d} className={'chip' + (draft.fields.includes(k) ? ' on' : '')} onClick={() => setDraft({ ...draft, fields: draft.fields.includes(k) ? draft.fields.filter(x => x !== k) : [...draft.fields, k] })}>{k}</button>)}</div>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{Object.entries(meta?.releasable ?? {}).map(([k, d]) => <button key={k} title={d} className={'chip' + (draft.fields.includes(k) ? ' on' : '')} aria-pressed={draft.fields.includes(k)} onClick={() => setDraft({ ...draft, fields: draft.fields.includes(k) ? draft.fields.filter(x => x !== k) : [...draft.fields, k] })}>{codeWord(k)}</button>)}</div>
       <button className="btn sm" disabled={busy || !draft.fields.length || draft.reason.length < 10} onClick={log}>Log request</button>
       {msg && <p className="muted">{msg}</p>}
     </Card>
-    <Card title="Requests" extra={<select aria-label="status" value={status} onChange={e => setStatus(e.target.value)}><option value="">all</option>{Object.keys(TONE).map(s => <option key={s} value={s}>{s}</option>)}</select>}>
+    <Card title="Requests" extra={<select aria-label="status" value={status} onChange={e => setStatus(e.target.value)}><option value="">all</option>{Object.keys(TONE).map(s => <option key={s} value={s}>{codeWord(s)}</option>)}</select>}>
       <table className="tbl"><thead><tr><th>When</th><th>Authority</th><th>Account</th><th>Fields</th><th>Logged by</th><th>Approved by</th><th>Status</th><th></th></tr></thead><tbody>
         {first(items ?? [], r => (r.status === 'logged' || r.status === 'approved') && r.id).map(r => <tr key={r.id}>
-          <td>{when(r.at)}</td><td>{r.authority}<div className="muted">{r.reference} · {r.basis}</div>{r.status === 'logged' || r.status === 'approved' ? <WorkLine q="lawful" id={r.id} at={r.at} label={`the request ${r.reference}`} /> : null}</td><td>{r.uid}</td><td>{r.fields.join(', ')}</td><td>{r.byHandle}</td>
+          <td>{when(r.at)}</td><td>{r.authority}<div className="muted">{r.reference} · {r.basis}</div>{r.status === 'logged' || r.status === 'approved' ? <WorkLine q="lawful" id={r.id} at={r.at} label={`the request ${r.reference}`} /> : null}</td><td>{r.uid}</td><td>{r.fields.map(codeWord).join(', ')}</td><td>{r.byHandle}</td>
           <td>{r.approvedByHandle ? <>{r.approvedByHandle}<div className="muted">{when(r.approvedAt)}</div></> : '—'}{r.releasedAt ? <div className="muted">released {when(r.releasedAt)}</div> : null}</td>
-          <td><Pill tone={TONE[r.status]}>{r.status}</Pill></td>
+          <td><Pill tone={TONE[r.status]}>{codeWord(r.status)}</Pill></td>
           <td className="row" style={{ gap: 4 }}>
             {r.status === 'logged' && <button className="btn sm" disabled={busy} onClick={() => act(r, 'approve')}>Approve (second admin)</button>}
             {r.status === 'approved' && <button className="btn sm" disabled={busy} onClick={() => act(r, 'release')}>Release</button>}

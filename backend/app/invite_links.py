@@ -219,7 +219,9 @@ def use_points(b: UsePts, u: M.User = Depends(current_user), db: Session = Depen
 @router.get("/admin/invite-points/asks")
 def asks(a: M.User = Depends(perm("marketing")), db: Session = Depends(get_db)):
     from sqlalchemy import select
-    rows = db.scalars(select(M.KV).where(M.KV.ns == ASK).limit(500)).all()
+    from sqlalchemy import case
+    from .kvutil import kv_ms
+    rows = db.scalars(select(M.KV).where(M.KV.ns == ASK).order_by(case((M.KV.value["done"].as_boolean() == True, 1), else_=0), kv_ms("at").desc(), M.KV.key).limit(500)).all()      # noqa: E712
     who = {p.id: p.handle for p in db.scalars(select(M.User).where(M.User.id.in_({(r.value or {}).get("who") or "" for r in rows})))} if rows else {}
     return {"items": sorted([{"key": r.key, **(r.value or {}), "handle": who.get((r.value or {}).get("who") or ""), "label": USES.get((r.value or {}).get("what") or "", ("",))[0]} for r in rows], key=lambda x: (bool(x.get("done")), -(x.get("at") or 0)))}
 

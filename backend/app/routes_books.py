@@ -88,9 +88,9 @@ def liability(limit: int = Query(100, ge=1, le=1000), format: Literal["json", "c
         if owed:
             rows.append({"creatorId": cid, "handle": users[cid].handle if cid in users else "", "available": b["available"], "pending": b["pending"],
                          "held": b["held"], "payoutRequested": b["payoutRequested"], "owed": owed, "paidToDate": b["paid"], "onHold": b["onHold"]})
-    rows.sort(key=lambda r: -r["owed"]); rows = rows[:limit]
+    rows.sort(key=lambda r: -r["owed"])
     if format != "json": return as_csv(rows, "creator-liability", format)
-    return {"currency": "INR", "total": sum(r["owed"] for r in rows), "creators": rows}
+    return {"currency": "INR", "total": sum(r["owed"] for r in rows), "count": len(rows), **{f"{k}Total": sum(r[k] for r in rows) for k in ("available", "pending", "held", "payoutRequested")}, "creators": rows[:limit]}
 
 
 # ---------- statements ----------

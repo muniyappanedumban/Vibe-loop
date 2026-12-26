@@ -6,6 +6,7 @@ import { api, useApi } from '../api';
 import { ask, sure } from '../Ask';
 import { Off, SwitchHere } from '../TurnOn';
 import { useSave } from './OtherApps';
+import { codeWord } from '../plainWords';
 
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const n0 = (n: number) => Math.round(n).toLocaleString('en-IN'); const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -64,8 +65,9 @@ function IfThen() {
 
 type Part = Named & { on: boolean; rests: boolean };
 type Down = { steps: Part[][]; slowMs: number; errPct: number; calmMin: number; level: number; since: number; manual: boolean; load: Load; log: { at: number; level: number; why: string; by: string; rest: string[]; back: string[] }[]; never: string; choices: Named[] };
+const plain = <T extends Named>(x: T): T => x.name === x.id ? { ...x, name: codeWord(x.id) } : x;      // a switch without a name of its own
 function Rest() {
-  const { Card, Pill } = KIT; const q = useApi<Down>('/admin/step-down'); type Edit = { steps: Named[][]; slowMs: number; errPct: number; calmMin: number }; const [t, setT] = useState<Edit | null>(null); const { busy, save, say } = useSave(() => { q.reload(); setT(null); }); const d = q.data; if (!d) return <Card title="Heavy parts rest when it is busy"><SwitchHere k="stepDown" />{q.error ? <Off r={q} /> : <Wait />}</Card>;
+  const { Card, Pill } = KIT; const q = useApi<Down>('/admin/step-down'); type Edit = { steps: Named[][]; slowMs: number; errPct: number; calmMin: number }; const [t, setT] = useState<Edit | null>(null); const { busy, save, say } = useSave(() => { q.reload(); setT(null); }); const d = q.data && { ...q.data, steps: q.data.steps.map(s => s.map(plain)), choices: q.data.choices.map(plain) }; if (!d) return <Card title="Heavy parts rest when it is busy"><SwitchHere k="stepDown" />{q.error ? <Off r={q} /> : <Wait />}</Card>;
   const e: Edit = t ?? { steps: d.steps, slowMs: d.slowMs, errPct: d.errPct, calmMin: d.calmMin }; const used = new Set(e.steps.flat().map(x => x.id)); const rests = new Set(d.steps.flat().filter(x => x.rests).map(x => x.id)); const put = (i: number, f: (s: Named[]) => Named[]) => setT({ ...e, steps: e.steps.map((s, j) => j === i ? f(s) : s) }); const names = (l: string[]) => l.map(k => d.choices.find(x => x.id === k)?.name ?? k).join(', ');
   const level = async (n: number | null) => { const why = await ask(n === null ? 'Let it choose by itself again? Why?' : n ? `Let the parts up to step ${n} rest now? Why?` : 'Bring all parts back now? Why?'); if (why === null) return; void save('step', () => api('/admin/step-down/level', { method: 'POST', body: { level: n, reason: why.trim().length < 5 ? `By hand: ${why.trim() || 'no reason typed'}` : why.trim() } })); };
   const num = (k: 'slowMs' | 'errPct' | 'calmMin', l: string, min: number, max: number, step = 1) => <label>{l}<input type="number" min={min} max={max} step={step} value={e[k]} disabled={busy} onChange={x => setT({ ...e, [k]: Number(x.target.value) })} /></label>; const good = e.slowMs >= 300 && e.slowMs <= 20000 && e.errPct >= 0.5 && e.errPct <= 50 && e.calmMin >= 3 && e.calmMin <= 120 && e.steps.every(s => s.length);

@@ -14,7 +14,8 @@ HOMES = re.compile(r"\b(my |our )?(home|house|flat|apartment)\b|வீடு|घ
 
 def need(db: Session, u: M.User, key: str) -> None:
     from .feature_center import may
-    if not may(db, u, key): raise HTTPException(404, "Not available")
+    from .turn_on import note_off
+    if not may(db, u, key): note_off(key); raise HTTPException(404, "Not available")
 
 def adult(u: M.User, what: str) -> None:
     from .adult import need_adult

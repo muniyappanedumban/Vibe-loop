@@ -7,7 +7,7 @@ import { api, useApi } from '../api';
 import { HelpRules } from './HelpRules';
 
 type Avail = { status: string; opens?: string | null; closes?: string | null; nextOpen?: string | null; ai: boolean; estimatedResponseHours: number; message?: string; timezone: string };
-type Cat = { id: string; name: string; names?: Record<string, string>; icon?: string };
+type Cat = { id: string; name: string; names?: Record<string, string>; icon?: string; feature?: string | null };
 type Stats = { month: string; articles: { slug: string; title: string | null; views?: number; helpful?: number; unhelpful?: number }[]; unansweredSearches: { q: string; n: number }[] };
 const CH = ['hush', 'glow', 'professional', 'grievance', 'general', 'privacy', 'business', 'messaging_calls', 'account_privacy', 'content_creator', 'moderation', 'website'];
 const TONE: Record<string, string> = { available: 'mint', limited: 'amber', closed: 'gray', holiday: 'blue', temporarily_closed: 'red' };
@@ -46,15 +46,15 @@ function Hours({ go }: { go: Go }) {
 function Content({ go }: { go: Go }) {
   const { Card, Gate } = KIT;
   const c = useApi<Cat[]>('/admin/help/categories'); const [cats, setCats] = useState<string | null>(null);
-  const [w, setW] = useState({ en: '', ta: '', hi: '' });
-  return <Gate rs={[c]}>{() => <>
+  const now = useApi<Record<string, string>>('/admin/help/welcome'), [typed, setTyped] = useState<Record<string, string>>({}), w: Record<string, string> = { en: '', ta: '', hi: '', ...now.data, ...typed };
+  return <Gate rs={[c, now]}>{() => <>
     <Card title="Categories"><p className="note">One per line, in display order: <code>id, Name, தமிழ் name (optional)</code></p>
       <textarea rows={8} style={{ width: '100%' }} value={cats ?? c.data!.map(x => [x.id, x.name, x.names?.ta ?? ''].join(', ').replace(/, $/, '')).join('\n')} onChange={e => setCats(e.target.value)} />
       <button className="btn prism" disabled={cats == null} onClick={() => go(() => api('/admin/help/categories', { method: 'PUT', body: cats!.split('\n').filter(l => l.trim()).map(l => {
-        const [id, name, ta] = l.split(',').map(s => s.trim()); return { id, name, names: ta ? { ta } : {} }; }) }), 'Saved successfully.', () => { setCats(null); c.reload(); })}>Save</button></Card>
+        const [id, name, ta] = l.split(',').map(s => s.trim()), old = c.data!.find(x => x.id === id), { ta: _, ...rest } = old?.names ?? {}; return { ...old, id, name, names: { ...rest, ...(ta ? { ta } : {}) } }; }) }), 'Saved successfully.', () => { setCats(null); c.reload(); })}>Save</button></Card>
     <Card title="Welcome message">
-      {(['en', 'ta', 'hi'] as const).map(l => <div key={l} className="row"><label style={{ width: 40 }}>{l}</label><input style={{ flex: 1 }} maxLength={300} value={w[l]} onChange={e => setW({ ...w, [l]: e.target.value })} /></div>)}
-      <button className="btn prism" disabled={!w.en.trim()} onClick={() => go(() => api('/admin/help/welcome', { method: 'PUT', body: Object.fromEntries(Object.entries(w).filter(([, v]) => v.trim())) }), 'Saved successfully.')}>Save</button></Card>
+      {(['en', 'ta', 'hi'] as const).map(l => <div key={l} className="row"><label style={{ width: 40 }}>{l}</label><input style={{ flex: 1 }} maxLength={300} aria-label={l} value={w[l]} onChange={e => setTyped({ ...typed, [l]: e.target.value })} /></div>)}
+      <button className="btn prism" disabled={!w.en.trim() || !Object.keys(typed).length} onClick={() => go(() => api('/admin/help/welcome', { method: 'PUT', body: Object.fromEntries(Object.entries(w).filter(([, v]) => v.trim())) }), 'Saved successfully.', () => { setTyped({}); now.reload(); })}>Save</button></Card>
   </>}</Gate>;
 }
 

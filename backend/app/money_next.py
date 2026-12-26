@@ -316,10 +316,10 @@ def _sum_lines(db: Session, account: str, s: int, e: int) -> int:
 def forecast(a: M.User = Depends(READ), db: Session = Depends(get_db)):
     _on(db, a, "cashForecast")
     from .journal import balances
-    b = balances(db); out_ = int(db.scalar(select(func.coalesce(func.sum(M.Payout.amount_paise), 0)).where(M.Payout.status.in_(("requested", "pending", "approved")))) or 0)
+    b = balances(db); out_ = int(db.scalar(select(func.coalesce(func.sum(M.Payout.amount_paise), 0)).where(M.Payout.status.in_(("pending_review", "approved", "processing")))) or 0)
     bank, held = int(b.get("bank", 0)), int(b.get("gateway_clearing", 0))
     return {"bank": bank, "comingIn": held, "goingOut": out_, "after": bank + held - out_, "low": bank + held - out_ < 0,
-            "note": "From the books and open payouts; settlement days are the admin's settleDays settings."}
+            "note": "From the books and open payouts; the days until a payment company pays out are set by the admin."}
 
 # 24: budget vs actual per expense head
 @router.get("/admin/finance/budgets")
@@ -408,7 +408,7 @@ def finance_health(a: M.User = Depends(READ), db: Session = Depends(get_db)):
     _on(db, a, "financeScore")
     still = lambda ns, st: db.scalar(select(func.count()).select_from(M.KV).where(M.KV.ns == ns, M.KV.value["state"].as_string() == st)) or 0      # noqa: E731  only what waits for an answer: a finished one is no open work
     utr, probs = still("utr_check", "waiting"), still("pay_problem", "open")
-    stuck = db.scalar(select(func.count()).select_from(M.Payout).where(M.Payout.status.in_(("requested", "pending")), M.Payout.at < M.now_ms() - 7 * DAY)) or 0
+    stuck = db.scalar(select(func.count()).select_from(M.Payout).where(M.Payout.status.in_(("pending_review", "approved", "processing")), M.Payout.at < M.now_ms() - 7 * DAY)) or 0
     fixes = [x for x in (("UPI payments to check", utr), ("Payment problems open", probs), ("Payouts waiting over 7 days", stuck)) if x[1]]
     return {"score": max(0, 100 - 2 * utr - 3 * probs - 5 * stuck), "fixes": [{"what": w, "count": n} for w, n in fixes]}
 
