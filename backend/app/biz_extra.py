@@ -2,7 +2,8 @@
   bizSuppliers   who we buy from: name, person, phone, e-mail, GSTIN, what they bring
   bizPlaces      our places in ONE list, whatever they are: branch, warehouse, franchise, office; with what is kept there and what runs low
   bizEvents      an event of a business (an update of the kind "event", routes_business_buzz.py) gets a start, a place and "I am coming"
-Suppliers and places are seen by the owner and the admins of that business only: never by customers, other businesses or in a public page.
+Suppliers and places are seen by the owner and the admins of that business only: never by customers, other businesses or in a public page. A business with a store that keeps suppliers
+(shop_supply.py, shopSuppliers) has one list for both: then the store's stock people see it too.
 A phone number and an e-mail address are kept encrypted. Nothing here orders, pays or moves the stock of the shop (shop_stock.py does that).
 Of an event the business sees HOW MANY are coming, never who.
 
@@ -61,7 +62,8 @@ def _out(r: M.KV) -> dict:
 
 
 def _rows(db: Session, ns: str, oid: str) -> list[dict]:
-    return sorted((_out(r) for r in db.scalars(select(M.KV).where(M.KV.ns == ns, M.KV.key.startswith(oid + ":", autoescape=True)))), key=lambda v: (v["name"].lower(), v["id"]))
+    from .shop_supply import of_business      # the suppliers of a business with a store are in the store's list (27 Dec): one list for both
+    return sorted([*(_out(r) for r in db.scalars(select(M.KV).where(M.KV.ns == ns, M.KV.key.startswith(oid + ":", autoescape=True)))), *(of_business(db, oid) if ns == SUP else [])], key=lambda v: (v["name"].lower(), v["id"]))
 
 
 def _phone(s: str) -> str:
@@ -80,6 +82,9 @@ def _save(db: Session, u: M.User, ns: str, adv, b: BaseModel) -> dict:
         if not GSTIN.fullmatch(v["gstin"]): raise HTTPException(422, "A GSTIN has 15 letters and digits, for example 33ABCDE1234F1Z5")
     if v.get("pin") and not re.fullmatch(r"[1-9]\d{5}", v["pin"]): raise HTTPException(422, "A PIN code has 6 digits")
     if "stock" in v and len({x["name"].lower() for x in v["stock"]}) < len(v["stock"]): raise HTTPException(422, "Two lines have the same name. Put them together")
+    if ns == SUP and (v["id"] or len(_rows(db, ns, adv.id)) < MOST[ns]):
+        from .shop_supply import save_business
+        if i := save_business(db, adv.id, v): audit(db, u.handle, f"org.{ns}", f"{adv.id} {i}"); db.commit(); return {"id": i, "items": _rows(db, ns, adv.id)}
     if v["id"]:
         if not db.get(M.KV, (ns, f"{adv.id}:{v['id']}")): raise HTTPException(404, "Not in your list any more")
     else:
@@ -93,7 +98,10 @@ def _save(db: Session, u: M.User, ns: str, adv, b: BaseModel) -> dict:
 
 def _delete(db: Session, u: M.User, ns: str, adv, iid: str) -> dict:
     r = db.get(M.KV, (ns, f"{adv.id}:{iid}"))
-    if r: db.delete(r); audit(db, u.handle, f"org.{ns}_deleted", f"{adv.id} {iid}"); db.commit()
+    from .shop_supply import drop_business
+    if r or (ns == SUP and drop_business(db, adv.id, iid)):
+        if r: db.delete(r)
+        audit(db, u.handle, f"org.{ns}_deleted", f"{adv.id} {iid}"); db.commit()
     return {"items": _rows(db, ns, adv.id)}
 
 

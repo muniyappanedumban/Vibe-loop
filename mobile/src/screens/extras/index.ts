@@ -281,6 +281,8 @@ import { FamilyAlert } from '../../components/ScamShield';
 import { ShopCorner } from '../ShopCorner';
 Object.assign(ADDON_SCREENS, { ShopCorner });      // shop + shopCreators (OFF)
 import { ShopBook, ShopBookings, ShopBookingSetup } from '../ShopBook';
+import { ShopStoreBookDays, ShopStoreTables, ShopStoreWaits, ShopWait } from '../ShopTables';
+Object.assign(ADDON_SCREENS, { ShopStoreTables, ShopStoreWaits, ShopStoreBookDays, ShopWait });      // tablePlan, tableWait, bookDays (OFF)
 Object.assign(ADDON_SCREENS, { ShopBook, ShopBookings, ShopBookingSetup });      // shop + shopBookings (OFF); bookings already made stay reachable
 import { HomeFind, HomeRequests } from '../HomeMore';
 import { HomeBooking, HomeHelper, HomeServices, HomeSetup } from '../HomeServices';
@@ -554,6 +556,8 @@ import { ShopStoreOpen, ShopStores } from '../../shop/StoreOpen';
 import { ShopStoreHome, ShopStoreOrder, ShopStoreOrders } from '../../shop/StoreHome';
 import { ShopStoreAdd, ShopStoreProduct, ShopStoreProducts } from '../../shop/StoreProducts';
 import { ShopStoreKitchen, ShopStoreLogo, ShopStorePeople, ShopStoreSettings, ShopStoreStock } from '../../shop/StoreMore';
+import { ShopStoreDays, ShopStorePickups } from '../../shop/StoreDays';      // special days, orders to collect (shopDays, shopPickupPlan, OFF)
+Object.assign(ADDON_SCREENS, { ShopStoreDays, ShopStorePickups });
 import { ShopStoreMoney, ShopStoreOffers } from '../../shop/StoreMoney';
 import { ShopStorePage } from '../../shop/StorePage';
 import { ShopHelp } from '../../shop/Help';

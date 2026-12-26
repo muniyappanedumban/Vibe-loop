@@ -3,7 +3,7 @@
 Directions come from our own road server (Valhalla, MIT, on open map data): its address is TRAVEL_ROUTER_URL on the server or, when that is empty,
 the optional box in the admin (a public https address; owner 16 Dec). No company is asked that the staff did not choose. Without it the app opens the phone's own map. The two points are used for the answer only: not stored, not written to a log.
 Prices are what the staff typed, with the day they typed them; nothing typed = nothing shown, and the person types their own. No toll amount is ever guessed."""
-import logging, os
+import logging, os, time
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -96,7 +96,12 @@ def route(b: RouteIn, u: M.User = Depends(current_user), db: Session = Depends(g
     from .ratelimit import _deny, limiter
     if (retry := limiter.hit(f"route:{u.id}", PER_HOUR, 3600)): _deny(retry)
     db.commit()      # no connection is held while the road server works
-    return {"by": b.by, "ways": ask(b), "credit": "© OpenStreetMap contributors", "live": False}      # live False: no traffic, road work or weather
+    from .vibemap import counted
+    t0 = time.perf_counter(); said = True      # "no road between these two" is an answer
+    try: ways = ask(b)
+    except HTTPException as e: said = e.status_code == 404; raise
+    finally: counted("road", said, (time.perf_counter() - t0) * 1000)
+    return {"by": b.by, "ways": ways, "credit": "© OpenStreetMap contributors", "live": False}      # live False: no traffic, road work or weather
 
 
 # ---------- admin ----------

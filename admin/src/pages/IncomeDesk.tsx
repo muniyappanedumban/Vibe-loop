@@ -5,13 +5,14 @@ import { useState, type ReactNode } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { Off, SwitchHere } from '../TurnOn';
-import { KINDS, WHO, amountWords, dayMs, hundredths, indiaMonth, missing, optional, rupees } from '../incomeDesk';
+import { KINDS, WHO, whoWords, type Choices, amountWords, dayMs, hundredths, indiaMonth, missing, optional, rupees } from '../incomeDesk';
 import { WorkLine, useUrgentFirst } from './WorkMeta';
 import { dueFromDay } from '../workMeta';
 import { GroupPick, useGroupWords } from './GroupPick';
 
 type Rules = { dayMax: number | null; monthMax: number | null; first: 'ads' | 'views'; pay: 'views' | 'minutes'; countedTo?: string; sources: { key: string; name: string; switch: string }[] };
 type Budget = { name: string; title: string; source: string; total: number; spent: number; from: number | null; to: number | null };
+type Rates_ = { items: Rate[]; choices?: Choices };
 type Rate = { id: string; source: string; who: string; whoId: string; kind: string; category: string; amount: number; from: number; to: number | null; version: number; reason: string; by: string; approvedBy: string; state: 'now' | 'coming' | 'ended' };
 type Ev = { person: string; handle: string | null; source: string; day: string; ref: string; kind: string; words: string; units: number; amount: number };
 type Month = { month: string; over: boolean; closed: boolean; total: number; fee: number; people: number; estimated: number; held: number; items: { person: string; handle: string; source: string; units: number; gross: number; fee: number; net: number }[] };
@@ -55,16 +56,18 @@ function Budgets({ q, sources }: { q: { data: { items: Budget[] } | null; error:
     <button className="btn sm prism" disabled={s.busy || !total || f.title.trim().length < 2 || f.reason.trim().length < 5} onClick={async () => { if (await s.send('/admin/income/budgets', 'PUT', { name: id, title: f.title, source: f.source, total, from: dayMs(f.from), to: dayMs(f.to), reason: f.reason })) setF(none); }}>Send for approval</button><Say msg={s.msg} /></>}</Part>;
 }
 
-function Rates({ q, sources }: { q: { data: { items: Rate[] } | null; error: string | null; reload: () => void }; sources: Rules['sources'] }) {
+function Rates({ q, sources }: { q: { data: Rates_ | null; error: string | null; reload: () => void }; sources: Rules['sources'] }) {
   const { Pill } = KIT; const s = useSend(q.reload); const inWords = useGroupWords((q.data?.items ?? []).filter(x => x.who === 'group').map(x => x.whoId)); const none = { source: 'views', who: 'everyone', whoId: '', kind: 'any', category: '', amount: '', from: '', reason: '' }; const [f, setF] = useState(none), [old, setOld] = useState(false), [end, setEnd] = useState<string | null>(null), [why, setWhy] = useState(''); const amount = hundredths(f.amount);
   return <Part q={q} title="Amounts">{r => <><p className="small muted">The closest one counts: a campaign, a person, a level, a plan, a state, then everyone. An amount never begins in the past; for views it begins with the next day in India.</p>
     {r.items.filter(x => old || x.state !== 'ended').map(x => <div key={x.id} className="frow"><div className="grow"><b>{sources.find(y => y.key === x.source)?.name ?? x.source}: {amountWords(x.source, x.amount)}</b> <Pill tone={x.state === 'now' ? 'violet' : 'gray'}>{x.state === 'now' ? 'now' : x.state === 'coming' ? 'coming' : 'ended'}</Pill>
-      <div className="small">{name(WHO, x.who)} {x.who === 'group' ? inWords(x.whoId) : x.whoId} · {name(KINDS, x.kind)}{x.category ? ` · ${x.category}` : ''} · version {x.version} · {when(x.from)}{x.to ? ` to ${when(x.to)}` : ''}</div><div className="small muted">{x.reason} · asked by {x.by}, agreed by {x.approvedBy}</div>
+      <div className="small">{name(WHO, x.who)} {x.who === 'group' ? inWords(x.whoId) : whoWords(x.who, x.whoId, r.choices)} · {name(KINDS, x.kind)}{x.category ? ` · ${x.category}` : ''} · version {x.version} · {when(x.from)}{x.to ? ` to ${when(x.to)}` : ''}</div><div className="small muted">{x.reason} · asked by {x.by}, agreed by {x.approvedBy}</div>
       {end === x.id ? <div className="row"><input aria-label="Reason to end it" placeholder="Reason" value={why} onChange={e => setWhy(e.target.value)} /><button className="btn sm" disabled={s.busy || why.trim().length < 5} onClick={async () => { if (await s.send(`/admin/income/rates/${x.id}/end`, 'POST', { reason: why })) { setEnd(null); setWhy(''); } }}>Send for approval</button><button className="btn sm" onClick={() => setEnd(null)}>Back</button></div> : null}</div>
       {x.state !== 'ended' && end !== x.id ? <button className="btn sm" onClick={() => { setEnd(x.id); setWhy(''); }}>End</button> : null}</div>)}
     {!r.items.length ? <p className="small muted">No amount yet. Nothing is earned.</p> : <button className="btn sm" onClick={() => setOld(!old)}>{old ? 'Hide ended ones' : 'Show ended ones'}</button>}
     <div className="grid2"><Pick label="Way to earn" value={f.source} set={source => setF({ ...f, source })} options={sources.filter(x => ['views', 'ads', 'referral'].includes(x.key)).map(x => [x.key, x.name])} /><Text label={f.source === 'ads' ? 'Percent of the ad' : 'Rupees for 1,000'} inputMode="decimal" value={f.amount} set={x => setF({ ...f, amount: x })} />
-      <Pick label="For whom" value={f.who} set={who => setF({ ...f, who, whoId: '' })} options={WHO} />{f.who === 'group' ? <div><span className="small">Which group</span><GroupPick value={f.whoId} set={whoId => setF({ ...f, whoId })} /></div> : f.who !== 'everyone' ? <Text label={f.who === 'person' ? 'Person’s ID' : 'Which one'} value={f.whoId} set={whoId => setF({ ...f, whoId })} /> : <span />}
+      <Pick label="For whom" value={f.who} set={who => setF({ ...f, who, whoId: '' })} options={WHO} />{f.who === 'group' ? <div><span className="small">Which group</span><GroupPick value={f.whoId} set={whoId => setF({ ...f, whoId })} /></div> : f.who === 'person' ? <label><span className="small">Which person</span><PersonBox placeholder="Name, @name or ID" value={f.whoId} onChange={e => setF({ ...f, whoId: e.target.value })} /></label>
+        : r.choices?.[f.who] ? <Pick label="Which one" value={f.whoId} set={whoId => setF({ ...f, whoId })} options={[['', r.choices[f.who]!.length ? 'Choose' : 'There is none yet'], ...r.choices[f.who]!.map(x => [x.id, x.name] as [string, string])]} />
+        : f.who !== 'everyone' ? <Text label="Which one" value={f.whoId} set={whoId => setF({ ...f, whoId })} /> : <span />}
       <Pick label="For what" value={f.kind} set={kind => setF({ ...f, kind })} options={KINDS} /><Text label="Category (optional)" value={f.category} set={category => setF({ ...f, category })} maxLength={30} /><Text label="From (empty: as soon as it is agreed)" type="date" value={f.from} set={from => setF({ ...f, from })} /></div>
     <Text label="Reason" value={f.reason} set={reason => setF({ ...f, reason })} /><button className="btn sm prism" disabled={s.busy || amount === null || f.reason.trim().length < 5 || (f.who !== 'everyone' && !f.whoId.trim())} onClick={async () => { if (await s.send('/admin/income/rates', 'POST', { ...f, amount, from: dayMs(f.from) })) setF(none); }}>Send for approval</button><Say msg={s.msg} /></>}</Part>;
 }
@@ -107,7 +110,7 @@ function Reports() {
 }
 
 export function IncomeDesk({ may }: { may: (p: string) => boolean }) {
-  const rules = useApi<Rules>(may('income_rules.read') ? '/admin/income/rules' : null), budgets = useApi<{ items: Budget[] }>(may('income_rules.read') ? '/admin/income/budgets' : null), rates = useApi<{ items: Rate[] }>(may('income_rates.read') ? '/admin/income/rates' : null);
+  const rules = useApi<Rules>(may('income_rules.read') ? '/admin/income/rules' : null), budgets = useApi<{ items: Budget[] }>(may('income_rules.read') ? '/admin/income/budgets' : null), rates = useApi<Rates_>(may('income_rates.read') ? '/admin/income/rates' : null);
   const sources = rules.data?.sources ?? [{ key: 'views', name: 'Video views', switch: 'viewIncome' }, { key: 'ads', name: 'Share of ads', switch: 'adShare' }];
   return <>{may('income_rules.read') ? <><Limits rules={rules} rates={rates.data?.items ?? null} budgets={budgets.data?.items ?? []} /><Budgets q={budgets} sources={sources} /></> : null}{may('income_rates.read') ? <Rates q={rates} sources={sources} /> : null}{may('income_fraud.read') ? <Looks /> : null}{may('income_review.read') ? <One adjust={may('income_adjust.write')} /> : null}{may('income_approve.read') ? <MonthCard /> : null}{may('income_reports.read') ? <Reports /> : null}</>;
 }

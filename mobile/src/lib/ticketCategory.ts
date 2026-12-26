@@ -20,3 +20,12 @@ export function suggestCategory(text: string): Cat | null {
   for (const [cat, words] of RULES) { const n = words.filter(w => t.includes(w)).length; if (n > hits) { best = cat; hits = n; } }
   return best;
 }
+
+/** More topics (supportKinds, OFF): orders, tables, rides and stores. The server knows the same names (support_kinds.py). */
+export const MORE = ['food', 'takeaway', 'delivery', 'table', 'booking', 'ride', 'driver', 'restaurant', 'vendor', 'refund_help', 'subscription'] as const;
+/** A ticket for support, not a report about somebody: it opens as a conversation. */
+export const isSupport = (category: string): boolean => (CATS as readonly string[]).includes(category) || (MORE as readonly string[]).includes(category);
+export type Thing = { type: 'order' | 'sale' | 'booking' | 'ride' | 'delivery'; id: string; title: string; sub: string; state: string; at: number | null };
+const FITS: Record<string, Thing['type'][]> = { food: ['order'], takeaway: ['order'], delivery: ['order', 'delivery'], table: ['booking'], booking: ['booking'], ride: ['ride'], driver: ['ride', 'delivery'], restaurant: ['sale', 'booking'], vendor: ['sale'], refund_help: ['order', 'ride', 'booking'], payment: ['order', 'ride', 'booking'] };
+/** The things that fit a topic, newest first, at most six; a topic without its own things shows none. */
+export const thingsFor = (category: string, all: Thing[]): Thing[] => (FITS[category] ? all.filter(x => FITS[category].includes(x.type)).slice(0, 6) : []);

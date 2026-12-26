@@ -4,7 +4,7 @@ What a rule may say more:
   how much   a minute, a guest, a piece, each with some free; price steps, hours and days also for delivery people and for lifts
   which      a priority (rank): the higher one counts, then the closest, then the newer. "Not together with": of two such fees only the one with the higher priority is taken
   words      its own name on the bill, and whether it comes back when the person cancels
-  new fees   convenience (LoopVib's, by the way of paying), pickup (the store's, for collecting), cancel_fee (cancel_rules.py)
+  new fees   convenience (LoopVib's, by the way of paying), pickup (the store's, for collecting; also with shopPickupPlan), cancel_fee (cancel_rules.py)
 While the switch is OFF a rule that uses any of this doesn't count, so every price is as before; it is kept and counts again when the switch is on. An order keeps the price it was made with."""
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
@@ -15,7 +15,7 @@ from .feature_registry import META
 KEY = "feeMore"
 SA.PARTS.setdefault(KEY, ("More kinds of fees", "Fees by way of paying, account, minute, guest or piece, with a priority, an own name and fees that don't go together.", "Extras"))
 BASE["features"].setdefault(KEY, False); META.setdefault(KEY, ("core", "vibeloop15", "high", []))      # also for lifts, which work without the shop
-NEW = (*MO.MORE, "pickup"); SCOPE = ("payWay", "account"); FIELDS = ("perMinute", "freeMinutes", "perGuest", "freeGuests", "perItem", "freeItems", "rank", "notWith", "refundable", "name"); TIME = ("steps", "hours", "days")
+NEW = MO.MORE; SCOPE = ("payWay", "account"); FIELDS = ("perMinute", "freeMinutes", "perGuest", "freeGuests", "perItem", "freeItems", "rank", "notWith", "refundable", "name"); TIME = ("steps", "hours", "days")
 PAY = ("upi", "cards", "cash", "seller_upi", "gift"); ACCOUNT = ("general", "professional", "organisation", "verified")
 
 def on(db: Session) -> bool:

@@ -207,7 +207,8 @@ OWN = {t: cols.split() for t, cols in {
     "statuses": "id user_id kind text moji bg at media",
     "store_claims": "user_id product_id creator_id at",
     "store_products": "id creator_id title desc price currency media_url kind stock active demo at preview_url rights_declared_at",
-    "subscriptions": "id user_id plan_id status renews_at order_id at",
+    "subscriptions": "id user_id plan_id status renews_at order_id price at",
+    "store_waits": "id store_id name people state state_at offer_until at",      # their place in a restaurant's waiting list
     "tabs": "id conv_id paid_by title amount currency at",
     "town_bans": "town_id user_id at",
     "town_join_requests": "town_id user_id note at",
@@ -223,10 +224,10 @@ DROP = {t: cols.split() for t, cols in {
     "shop_own_links": "id user_id ask_enc ask_until token_enc person_hash", "shop_own_jobs": "id link_id user_id asking version body",
     "shop_stores": "owner_id advertiser_id parent_id brand_id settings version", "shop_staff": "user_id", "shop_holds": "id key user_id", "shop_carts": "user_id address_id",
     "lift_vehicles": "user_id plate_enc plate_hash decided_by", "lift_trips": "driver_id key line free state_code district lat0 lat1 lng0 lng1", "lift_answers": "driver_id", "lift_fees": "once who_id ref",
-    "shop_cart_lines": "id user_id", "shop_addresses": "user_id body", "shop_orders": "buyer_id key pay_order_id address repeat_id",
+    "shop_cart_lines": "id user_id", "shop_addresses": "user_id body", "shop_orders": "buyer_id key pay_order_id address repeat_id zone_id",
     "shop_order_parts": "seller_id reach quote steps answer_by collect_code door_code code_tries",      # steps name the store's people
     "shop_proofs": "id by_id", "shop_problems": "line_id buyer_id ticket_id", "shop_repeats": "user_id address_id", "shop_plan_uses": "owner_id key pay_order_id",
-    "shop_wallet_lines": "owner_id key by", "shop_cases": "about_id person_id proof decided_by steps", "shop_point_lines": "id user_id key", "shop_wishes": "user_id", "shop_price_watch": "id user_id", "shop_tells": "id user_id", "shop_banners": "person_id creative change quote pay_order_id key promotion_id decided_by",
+    "shop_wallet_lines": "owner_id key by", "shop_cases": "about_id person_id proof decided_by steps agent_id notes", "shop_point_lines": "id user_id key", "shop_wishes": "user_id", "shop_price_watch": "id user_id", "shop_tells": "id user_id", "shop_banners": "person_id creative change quote pay_order_id key promotion_id decided_by",
     "travel_requests": "user_id key org_id item_id cancel_hours code tries", "shop_bookings": "user_id staff_id code data key", "shop_prints": "part_id user_id key files code ticket_hash ticket_until opened data gone_at",
     "shop_drivers": "user_id lat lng helper_enc version",
     "biz_api_keys": "org_id prefix hash created_by",   # the business's id and the key's secret parts
@@ -314,6 +315,7 @@ DROP = {t: cols.split() for t, cols in {
     "tabs": "split settled",
     "town_bans": "by reason",
     "towns": "invite_code",
+    "store_waits": "user_id key table_id note data",      # the store's own note and table
     "txns": "from_name",
 }.items()}
 
@@ -323,6 +325,8 @@ TWO = {t: {side: cols.split() for side, cols in v.items()} for t, v in {
     "lift_tips": {"person_id": "id about amount way at", "driver_id": "id about amount way at"}, "lift_stars": {"by_id": "id order_id stars words at", "about_id": "id stars words at"},
     "shop_jobs": {"sender_id": "id order_ref work state from_name from_addr from_pin packets at over_at", "buyer_id": "id order_ref work state packets at over_at",
                   "driver_id": "id work state packets cash_paise cash_taken pay_paise at over_at"},      # never the buyer's door to the driver, nor the driver to the buyer
+    "agreements": {"person_id": "id kind party area title version from_at until_at state accepted_at at", "accepted_by": "id kind party area title version from_at until_at state accepted_at at"},      # the staff who made or approved it: nothing
+    "brought": {"by_id": "id code state state_at at", "user_id": "id at"},      # never who the other one is
     "loop_battles": {"a_user": "a_post a_loop status ends_at at", "b_user": "b_post b_loop status ends_at at"},
     "loop_posts": {"owner_id": "id module side type kind title about area price photo options status expires_at at",      # c2: also names who was chosen: two people now
                    "chosen_id": "id module side type kind title area status at"},      # the one chosen sees what they were chosen for, not the owner's other fields
@@ -336,7 +340,7 @@ TWO = {t: {side: cols.split() for side, cols in v.items()} for t, v in {
     "follow_requests": {"from_id": "to_id status"}, "friend_requests": {"from_id": "to_id status"}, "friends": {"user_id": "friend_id close bestie since"},
     "kudos": {"from_id": "kind note"}, "mood_mutes": {"user_id": "muted_id"}, "orbit_shares": {"owner_id": "viewer_id precision started_at ended_at"}}.items()}
 
-STAFF = {"ui_layouts"}   # made at work, not about the person
+STAFF = {"ui_layouts", "special_days", "pantry_moves", "supplier_papers"}   # made at work, not about the person
 
 
 def classified() -> set: return set(OWN) | set(TWO) | STAFF

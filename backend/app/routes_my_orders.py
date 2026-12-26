@@ -56,6 +56,7 @@ def order_json(o: M.Order, db: Session, full: bool = False, back: dict | None = 
     restart, params = RESTART.get(o.kind), None      # the app has no page called "Money": Try again led nowhere for plans, tips and gifts
     if restart == "CreatorProfile" and not o.creator_id: restart = "CashFlow"
     if restart == "CreatorProfile": params = {"id": o.creator_id}
+    if o.kind == "booking" and (o.ref_id or "").startswith("sbk_"): restart = None      # a store's booking fee: its own page, not the meetings
     if not restart and (page := order_open.see(db, o)): restart, params = page["route"], page["params"] or None      # every other kind starts again on the page of the thing itself
     d = {"id": o.id, "kind": o.kind, "label": label_of(db, o), "amount": o.amount, "currency": o.currency,
          "status": state, "testMode": bool(o.test_mode), "at": o.at, "paidAt": o.paid_at,

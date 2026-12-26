@@ -24,7 +24,7 @@ from .security import audit, current_user
 router = APIRouter(tags=["rji"])
 NS = "rji"
 REPLY = ("off", "closed", "always")      # RAJI writes the first line on a new ticket: never, only while support is closed, or always (owner 14 Dec)
-NOT_AUTO = ("payment", "ads_billing")    # money is answered by a person
+NOT_AUTO = ("payment", "ads_billing", "refund_help", "subscription")    # money is answered by a person
 DEFAULTS = {"autoTicket": True, "autoReply": "off", "greeting": {"en": "Hi, RAJI here. I answer from LoopVib's help pages; if I cannot, I open a ticket for our team.",
                                                               "hi": "नमस्ते, मैं RAJI हूँ। मैं LoopVib के सहायता पृष्ठों से जवाब देता हूँ; न मिले तो हमारी टीम के लिए टिकट खोलता हूँ।",
                                                               "hi-Latn": "Namaste, RAJI yahan. Main LoopVib ke help pages se jawab deta hoon; na mile to team ke liye ticket kholta hoon."},

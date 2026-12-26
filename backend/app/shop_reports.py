@@ -119,6 +119,8 @@ def rows(db: Session, name: str, a: int, b: int, store: ST | None = None, near=N
         return _group([{"id": s.id, "store": s.name, "pages": sum((f.get("pages") or 0) * (f.get("copies") or 1) for f in x.files or []), "sold": x.total, "fee": None, "feeTax": None} for x, s in _all(db, q)], ("id", "store"), ("pages", "sold", "fee", "feeTax"))
     if name in ("lifts", "lift_driver"):
         from .lift_money import rows as lifts; return lifts(db, a, b)
+    if name == "pickups":
+        from .shop_pickup import report; return report(db, a, b, store, near)
     if name == "rides": return []      # opening the NXA Ride app isn't counted anywhere
     raise HTTPException(404, "No such report")
 

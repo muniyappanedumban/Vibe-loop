@@ -27,13 +27,17 @@ OPEN = ("creating", "created", "unknown")
 
 
 def ready(db: Session, u: M.User | None) -> bool:
-    """May something be paid now: the switch, the admin's money switch, this kind not paused, and a checkout that answers."""
+    """May a professional's service be paid now: its switch, and all that pays() asks."""
+    from .realtime import feature
+    return feature(db, u, "servicePay") is True and pays(db, u)
+
+def pays(db: Session, u: M.User | None) -> bool:
+    """The admin's money switch, this kind not paused, and a checkout that answers. Also for a store's booking fee (shop_book_more)."""
     from . import connect, money_pauses, sandbox
     from .billing_rules import route_for
     from .first_release import no_payments
-    from .realtime import feature
     from .routes_money import checkout_provider, feature_on, usable
-    if no_payments() or feature(db, u, "servicePay") is not True or not feature_on(db, u, "money"): return False
+    if no_payments() or not feature_on(db, u, "money"): return False
     if not money_pauses.shown(db, u, KIND): return False
     off = money_pauses.paused(db)
     if "purchases" in off or f"buy.{KIND}" in off or route_for(db, KIND) == "store" or connect.global_state(db).get("emergencyOff"): return False
@@ -124,6 +128,9 @@ def ended(db: Session, m: H.Meeting, why: str) -> None:
 
 def on_paid(db: Session, o: M.Order) -> None:
     """From mark_paid, once per order. Paid after the booking was cancelled, or after its time: asked back, finance decides."""
+    if (o.ref_id or "").startswith("sbk_"):
+        from .shop_book_more import on_paid as store_booking
+        return store_booking(db, o)
     from .pay_orders import alert
     from .refund_requests import open_for
     from .routes_loop_extras import people_first

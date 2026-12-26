@@ -93,3 +93,11 @@ export const reachWord = (stores: { name: string; reach: 'yes' | 'far' | 'collec
   if (only.length) return { text: t('app.shop.reach_collect', '{n}: collect from the store only').replace('{n}', only.map(s => s.name).join(', ')), bad: false };
   return stores.length && stores.every(s => s.reach === 'yes') ? { text: stores.length > 1 ? t('app.shop.reach_all', 'All stores deliver here') : t('app.shop.reach_yes', 'Delivers here'), bad: false } : null;
 };
+
+/** Until when a buyer may cancel, from each shop's own rule: some let you cancel after their yes, until it is packed. */
+export function cancelWords(shops: { name: string; after: boolean }[], t: (k: string, d: string) => string): string {
+  const after = shops.filter(x => x.after);
+  if (!after.length) return t('app.shop.cancel_until_yes', 'You can cancel until the shop accepts. After that, ask the shop.');
+  if (after.length === shops.length) return t('app.shop.cancel_until_packed', 'You can cancel until the order is packed.');
+  return t('app.shop.cancel_mixed', 'You can cancel until the shop accepts. At {s} you can cancel until it is packed.').replace('{s}', after.map(x => x.name).join(', '));
+}
