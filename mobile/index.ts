@@ -12,6 +12,7 @@ import { loadSkyFonts, skyFontEverywhere, wearSkyFonts } from './src/theme/skyli
 import { C, T } from './src/theme/tokens';
 import { CC } from './src/chat/theme';
 import { dressed, loadDesign } from './src/theme/designs';
+import { loadFestival, paintFestival, wearFestival } from './src/theme/festivalWear';
 import { loadAppearance, applyAppearance, loadA11y, applyA11y, loadFont, isDark } from './src/theme/appearance';
 
 // Set by the Ads build alongside APP_VARIANT=ads (app.config.js); unset = the LoopVib app.
@@ -21,15 +22,17 @@ const ADS = process.env.EXPO_PUBLIC_APP_VARIANT === 'ads';
 bootMark('imports');
 function Boot() {
   const [App, setApp] = useState<React.ComponentType | null>(null);
-  useEffect(() => { Promise.all([loadAppliedTheme(), loadAppearance(), loadA11y(), loadDesign(), loadFont(), loadSkyline().then(async on => { if (on) { await loadSkyFonts(); skyFontEverywhere(); } return on; })]).then(([t, m, a, , , sky]) => { bootMark('look');   // R190: Skyline's fonts load before the first screen
+  useEffect(() => { Promise.all([loadAppliedTheme(), loadAppearance(), loadA11y(), loadDesign(), loadFont(), loadSkyline().then(async on => { if (on) { await loadSkyFonts(); skyFontEverywhere(); } return on; }), loadFestival()]).then(([t, m, a, , , sky]) => { bootMark('look');   // R190: Skyline's fonts load before the first screen
     // Live look (no restart on light / dark / glass): the tokens are remembered as shipped, and the same dressing runs again on a change.
     const { keep, setDresser } = require('./src/theme/liveSheet'); const tok = require('./src/theme/tokens'); const cth = require('./src/chat/theme'); const cui = require('./src/chat/ui'); const at = require('./src/theme/applyTheme');
     keep(C, T, tok.S, tok.R, tok.ICON, tok.PRISM, tok.VIVID, CC, cth.AQUA, cth.BUBBLE_THEMES, cui.ct, at.NAV, at.TOKENS);
     const { rebuildSheets } = require('./src/theme/liveSheet');
     const inkChat = () => { for (const k of ['h1', 'h3']) cui.ct[k].color = CC.ink; for (const k of ['small', 'tiny']) cui.ct[k].color = CC.inkSoft; };   // Hush's text styles read the tokens once, when chat/ui loads: before the look is applied. Headings were dark on dark
     const dress = () => {
+      wearFestival(sky);
       if (sky) { applyTheme(skylineTheme()); applyAppearance(m); skylineSoftInk(C, CC, { social: isDark('social'), chat: isDark('chat') }); wearSkyFonts(T, cui.ct); skylineType(T, SKY_TYPE as any); }   // R190 Skyline (switch ON): its colours, fonts and type
       else { applyTheme(dressed(t)); applyAppearance(m); }
+      if (!sky) paintFestival(C, CC, tok.PRISM, cth.AQUA, { social: isDark('social'), chat: isDark('chat') });
       inkChat();
     };
     dress(); rebuildSheets(); setDresser(() => { dress(); applyA11y(); });

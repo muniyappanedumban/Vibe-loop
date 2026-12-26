@@ -4,7 +4,7 @@
 Run from the repo root:  python3 scripts/brand/make_logo.py        (needs rsvg-convert and ImageMagick's `magick`, nothing else)
 The drawing: a tilted loop with two short echo lines. At 32 px and below the loop is thicker and one echo line is dropped, so it stays readable.
 Change the drawing only here, then run this again; never edit the PNG files by hand."""
-import os, subprocess, tempfile
+import base64, os, subprocess, tempfile
 
 A, B = "#2F6BFF", "#7C5CFF"          # Skyline accent → accent2 (mobile/src/theme/skyline.ts)
 
@@ -42,6 +42,17 @@ def text(out, s):
 ALT = {"night": ("#0E1838", "#0E1838"), "sunrise": ("#FF8B3D", "#FFC83D"), "pongal": ("#327E32", "#F5A725"), "holi": ("#D71B61", "#8F24A9"), "eid": ("#016A5D", "#25A599"),
        "onam": ("#AF6A01", "#317D31"), "diwali": ("#6D1D97", "#FC8D03"), "christmas": ("#C52828", "#8F1B1B"), "monsoon": ("#0F5A5A", "#3AF3F3")}
 
+# Festival icons (26 Dec): the ground is this festival's own scene (mobile/assets/festival/<name>.jpg, drawn by backend/app/assets/live/g_fest.js); the mark stays LoopVib's own.
+FESTIVALS = "mobile/assets/festival/"
+def on_ground(jpg, scale=0.62):
+    with open(jpg, "rb") as f: b = base64.b64encode(f.read()).decode()
+    return svg(f'<image width="64" height="64" href="data:image/jpeg;base64,{b}"/>' + placed(scale))
+def festivals():
+    for n in sorted(os.listdir(FESTIVALS)):
+        if not n.endswith(".jpg"): continue
+        out, small = f"mobile/assets/icon-{n[:-4]}.png", f"{FESTIVALS}{n[:-4]}-small.png"; png(on_ground(FESTIVALS + n), out, 1024); png(on_ground(FESTIVALS + n), small, 168)
+        for f, k in ((out, 128), (small, 64)): subprocess.run(["magick", f, "-colors", str(k), "-strip", "PNG8:" + f], check=True)      # few colours: a small file
+
 def main():
     text("brand/loopvib-mark.svg", gradient_mark()); text("brand/loopvib-icon.svg", tile()); text("brand/loopvib-mark-one-colour.svg", bare(0.95, "#0E1C44"))
     m = "mobile/assets/"
@@ -49,6 +60,7 @@ def main():
     png(bare(0.5), m + "android-icon-foreground.png", 1024); png(bare(0.5), m + "android-icon-monochrome.png", 1024)      # inside Android's safe circle
     png(tile(scale=0.66), m + "splash-icon.png", 1024); png(tile(small=True), m + "favicon.png", 48); png(bare(0.76, small=True), m + "notification-icon.png", 96)
     for name, (a, b) in ALT.items(): png(square(a, b), f"{m}icon-{name}.png", 1024)
+    festivals()
     png(bare(0.5), m + "icon-night-foreground.png", 1024); png(bare(0.5), m + "icon-sunrise-foreground.png", 1024)
     l = "landing/public/"
     text(l + "loopvib-mark.svg", tile()); text(l + "favicon.svg", tile(small=True)); png(tile(small=True), l + "favicon.png", 64)

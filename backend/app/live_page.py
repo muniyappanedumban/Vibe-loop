@@ -16,6 +16,8 @@ def _read(name: str) -> bytes:
 
 SCRIPTS = ("core.js", "shaders.js", "mine.js", "photo.js", "album.js", "real.js", "host.js")
 FILES = {n: _read(n) for n in (*SCRIPTS, *(f"g_{p}.js" for p in PARTS), "fonts.css")} | {f"a/{n}": _read(f"a/{n}") for n in sorted(os.listdir(os.path.join(_A, "a"))) if n.endswith(".webp")}
+PICS = {n[:-5]: _read(f"fest/{n}") for n in sorted(os.listdir(os.path.join(_A, "fest"))) if n.endswith(".webp")}      # the festival scenes as still pictures (scripts/festival_pictures.py): behind the home, in lists, on a sticker
+FILES |= {f"fest/{i}.webp": b for i, b in PICS.items()}
 MARK = hashlib.sha256(b"".join(n.encode() + hashlib.sha256(b).digest() for n, b in sorted(FILES.items()))).hexdigest()[:12]
 PAGE = _read("page.html").decode()
 def _url(name: str) -> str: return f"live-engine/{MARK}/{name}"      # beside the page itself, so it also works where the API stands under /api

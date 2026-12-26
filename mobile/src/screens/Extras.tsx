@@ -293,7 +293,7 @@ function AppearanceCard() {
     : k === 'black' ? $t("app.screens.Extras.black", "Black") : k === 'glass' ? $t("app.screens.Extras.mode_glass", "Glass") : `${$t("app.screens.Extras.mode_night", "Night")} ${a?.schedule?.from ?? '19:00'}–${a?.schedule?.to ?? '07:00'}`;
   // One choice for both: exactly the modes the admin allows in both modules (owner 11 Dec: light, dark and glass; the server lists glass only while Skyline is on).
   const opts = (mod?: 'social' | 'chat') => [...(mod ? allowed(mod).filter(k => ['light', 'dark', 'system', 'schedule', 'glass'].includes(k)) : ['light', 'dark', 'glass', 'system', 'schedule'].filter(k => allowed('social').includes(k) && allowed('chat').includes(k))), ...(blackOn ? ['black'] : [])].map(k => ({ key: k, label: LBL(k) }));
-  const splitOn = a?.split === true;
+  const splitOn = a?.split === true; const festOn = useSwitch('festivalLooks');
   const [both, setBoth] = useState(appearanceModes()); const [kb, setKb] = useState(keyboardChoice()); const [draft, setDraft] = useState<any>(null);
   const shown = draft ?? both; const pick = (mod: 'social' | 'chat', v: string) => setDraft({ ...shown, [mod]: v });
   const fix = (v: string) => (blackOn || v !== 'black' ? v : 'dark');
@@ -325,6 +325,7 @@ function AppearanceCard() {
         <Ev motionKey="both.keyboard_look" kind="pop" trigger={kb}><Segmented options={[{ key: 'auto', label: $t("app.screens.Extras.match_app", "Match app") }, { key: 'light', label: $t("app.screens.Extras.mode_light", "Light") }, { key: 'dark', label: $t("app.screens.Extras.mode_dark", "Dark") }]} value={kb} onChange={(v: string) => { setKb(v as any); setKeyboardLook(v as any); }} /></Ev>
       </> : null}
       <TypingThemePick />
+      {festOn ? <Row icon="spark" title={$t("app.screens.FestivalDays.title", "Festivals")} sub={$t("app.screens.FestivalDays.row", "The coming days, and whether they may dress the app")} onPress={() => goTo('FestivalDays')} /> : null}
       {a?.wallpapers?.enabled === true && a.wallpapers.home === true ? <><Text style={[T.small, { marginTop: 12 }]}>{$t("app.screens.Extras.glow_home_background", "Glow home background")}</Text><HomeWallpaperPicker /></> : null}
       {/* R190 (owner 12 Dec): the 11 designs and Theme Studio are retired with Skyline ON; stored picks stay readable */}
       {splitOn || a?.keyboard?.enabled === true || (a?.wallpapers?.enabled === true && a.wallpapers.home === true) || a?.colorStudio?.enabled === true ? <Btn small kind="ghost" title={$t("app.screens.Extras.reset_looks_to_default", "Reset looks to default")} style={{ marginTop: 12 }} onPress={() => resetAppearance()} /> : null}

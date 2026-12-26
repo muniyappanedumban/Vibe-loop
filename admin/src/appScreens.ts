@@ -27,7 +27,7 @@ export const APP_SCREENS: string[] = [
   'DropTools', 'DualCamera', 'Duet', 'DuetSettings', 'DuoFeed', 'EarnTools', 'Earnings', 'EchoChain', 'EditPost', 'EditProfile', 'Editor',
   'ElderMode', 'Emergency', 'EmergencyCard', 'EmergencyInfo', 'Emoji', 'EmployerJobs', 'Engines', 'EventCountdowns', 'EventPlan', 'ExpenseCards',
   'Explore', 'FaceTints', 'Fame', 'FamilyAlert', 'FamilyPeople', 'FanMissions', 'FanReact', 'FeatureTour', 'Features', 'FeedPrefs',
-  'FestivalFlow', 'FestivalPlanner', 'FileTransfer', 'FindByNumber', 'First100', 'FitCheck', 'FitCheckPost', 'FocusModes',
+  'FestivalDays', 'FestivalFlow', 'FestivalPlanner', 'FileTransfer', 'FindByNumber', 'First100', 'FitCheck', 'FitCheckPost', 'FocusModes',
   'FollowRequests', 'FoodieStreets', 'ForgeTeam', 'Friends', 'GameAkhada', 'GameAntakshari', 'GameAshta', 'GameBadminton', 'GameBoat',
   'GameCarrom', 'GameCarromTarget', 'GameChess', 'GameChowka', 'GameColours', 'GameConsole', 'GameCricket', 'GameDots', 'GameDraw',
   'GameDuel', 'GameEmoji', 'GameFiveStones', 'GameFootball', 'GameFootballMatch', 'GameGilli', 'GameGilliDanda', 'GameGrid', 'GameGuess',

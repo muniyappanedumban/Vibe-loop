@@ -43,8 +43,8 @@ IDS = ("aadhaar", "pan", "voter_id", "passport")
 OK = ("accepted", "renewing")
 NAMES = {"driving_licence": "Driving licence", "vehicle_papers": "Vehicle papers", "vehicle_insurance": "Insurance", "vehicle_photos": "Vehicle photos", "identity": "Proof of who they are", "bank": "Bank account or UPI"}
 PAPERS = ("driving_licence", "vehicle_papers", "vehicle_insurance", "vehicle_photos", "identity", "bank")
-DEFAULT = {"papers": list(PAPERS), "maxKm": 15, "atOnce": 3, "waitMinutes": 5, "rings": 2, "maxHours": 10, "offerSeconds": 30, "sameWayM": 1000, "addressDays": 7}
-RANGE = {"maxKm": (1, 50), "atOnce": (1, 10), "waitMinutes": (1, 30), "rings": (1, 5), "maxHours": (1, 16), "offerSeconds": (10, 120), "sameWayM": (100, 5000), "addressDays": (1, 60)}
+DEFAULT = {"papers": list(PAPERS), "maxKm": 15, "atOnce": 3, "waitMinutes": 5, "rings": 2, "maxHours": 10, "offerSeconds": 30, "sameWayM": 1000, "addressDays": 7, "releasesDay": 5}
+RANGE = {"maxKm": (1, 50), "atOnce": (1, 10), "waitMinutes": (1, 30), "rings": (1, 5), "maxHours": (1, 16), "offerSeconds": (10, 120), "sameWayM": (100, 5000), "addressDays": (1, 60), "releasesDay": (1, 50)}
 MAY_WORK: list = []      # vibeloop5 adds f(db, uid) -> reason or None (plan ended, wallet not paid up). A running job is always finished
 def _part(db: Session, j: ShopJob, old: str):
     from .shop_orders import on_job
@@ -201,6 +201,7 @@ def _counter(j: ShopJob) -> bool: return j.work == "parcels" and bool(j.to_enc) 
 def job_view(j: ShopJob, full: bool, frm: tuple | None = None, vehicle: str | None = None) -> dict:
     """What its driver sees. Before taking it (full=False): the area, never the name or the door."""
     trip = metres(j.from_lat, j.from_lng, j.to_lat, j.to_lng)
+    if trip is not None and not full: trip = max(500, 500 * round(trip / 500))      # half kilometres: a few exact ones from known stores would point at the door. The pay was set when the job was made
     o = {"id": j.id, "work": j.work, "state": j.state, "from": j.from_name, "area": j.to_area, "trip": trip, "minutes": about(trip, vehicle), "away": metres(*frm, j.from_lat, j.from_lng) if frm else None,
          "packets": j.packets, "cashPaise": j.cash_paise, "payPaise": j.pay_paise, "dueAt": j.due_at, "cashAt": cash_at(j), "cashTo": cash_to(j)}
     if full:
@@ -315,7 +316,9 @@ def take(jid: str, u: M.User = Depends(write_limit("shop_driver")), db: Session 
 def release(jid: str, u: M.User = Depends(write_limit("shop_driver")), db: Session = Depends(get_db)):
     j = _job(db, jid, u)
     if j.state != "taken": raise HTTPException(409, "You have the packet already")
-    _step(db, j, "open", "driver"); db.commit(); return {"ok": True}
+    r = kv_lock(db, "driverday", f"{u.id}:{_day()}"); n = r.value.get("gave") or 0; most = cfg(db)["releasesDay"]      # taking a job shows the address: it can't be done all day long
+    if n >= most: raise HTTPException(409, f"You gave back {n} {'job' if n == 1 else 'jobs'} today, more isn't possible. Our team can take this one back: open Safety here, choose \"Something feels wrong\" and write why")
+    r.value = {**r.value, "gave": n + 1}; _step(db, j, "open", "driver"); db.commit(); return {"ok": True}
 
 NEXT = {"taken": ("picked",), "picked": ("at_door",), "at_door": ("delivered",), "going_back": ("came_back",)}
 class StepIn(BaseModel):
