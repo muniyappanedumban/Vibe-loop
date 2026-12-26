@@ -19,7 +19,7 @@ Both are made by scripts/gen_third_party_notices.py. Review: docs/audit/DEPENDEN
   Build stage only.
 - Alpine Linux base 3.x — Various OSS (musl MIT, BusyBox GPL-2.0) — all *-alpine images
   Unmodified OS packages.
-- MediaPipe Tasks Vision 1.5.0 and its hand sign and body position models (Google) — Apache-2.0 — backend/app/engine_packs.py
+- MediaPipe Tasks Vision 1.5.0 and its hand sign, body position and picture naming models, with the bird, plant and insect models of Coral test_data (Google) — Apache-2.0 — backend/app/engine_packs.py
   Fetched by the server from pinned addresses only when staff ask for it; runs in the camera page on the phone.
 
 ## Python packages (backend API) — 59
