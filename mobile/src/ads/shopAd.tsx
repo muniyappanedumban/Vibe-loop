@@ -20,6 +20,7 @@ import { ReachCard } from './bizTools';
 import { PartsNo, useAdParts, WayChoice } from './adExtras';
 import { firstWay, giftOf, paidNote, rulesOf } from './adWords';
 import { AD_LANGS, AGES, WEEK, clockText, mayNarrow, whoProblem, type Who, easyBody, easyProblem, firstKm, heldDays, holdDays, kmChoices, mayHold, mayRunAgain, fromRaji, type RajiFill, pins, whenText, type AdOptions, type AdState, type Easy } from '../lib/shopAd';
+import { num } from '../lib/locale';
 
 const call = moduleCall('ads'); const K = 'app.ads.shopAd.'; const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm } as const;
 const idOf = encodeURIComponent;
@@ -104,7 +105,7 @@ export function EasyAd({ o, navigation, full, start }: { o: AdOptions; navigatio
     : <Card><Text style={T.h2}>{e.line.trim()}</Text>
       {sum($t(K + 's_where', 'Where'), e.byPins ? pins(e.pins, o.maxPins).list.length === 1 ? pins(e.pins, o.maxPins).list[0] : $t(K + 'n_pins', '{n} PIN codes').replace('{n}', String(pins(e.pins, o.maxPins).list.length)) : $t(K + 'km_around', '{n} km around {place}').replace('{n}', String(e.km)).replace('{place}', e.at?.label ?? ''))}
       {sum($t(K + 'who', 'Who'), $t(K + 'everyone', 'Everyone'))}{sum($t(K + 'when_s', 'When'), `${when}, ${e.days} ${Number(e.days) === 1 ? $t(K + 'day', 'day') : $t(K + 'days_s', 'days')}`)}{free ? sum(gift ? $t('app.ads.plain.gift', 'Gift from LoopVib') : $t('app.ads.plain.free', 'Free ad'), $t('app.ads.plain.no_money', 'No money is taken')) : sum($t(K + 'budget_s', 'Budget'), rupees(Number(e.budget) * 100))}
-      {q?.estImpressions ? sum($t(K + 'shown', 'Showings'), $t(K + 'up_to', 'up to about {n}').replace('{n}', q.estImpressions.max.toLocaleString('en-IN'))) : null}
+      {q?.estImpressions ? sum($t(K + 'shown', 'Showings'), $t(K + 'up_to', 'up to about {n}').replace('{n}', num(q.estImpressions.max, 3))) : null}
       {(q?.slots ?? []).filter(s => s.cpm).map(s => <Text key={s.id} style={T.small}>{`${s.name}: ${$t(K + 'per_1000', '{p} for 1,000 showings').replace('{p}', rupees(s.cpm!))}`}</Text>)}
       {(q?.lines ?? []).map((l, i) => <Text key={i} style={T.small}>{l.amount == null ? l.label : `${l.label}: ${rupees(l.amount)}`}</Text>)}
       {(q?.problems ?? []).map(p => <Text key={p} accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{p}</Text>)}

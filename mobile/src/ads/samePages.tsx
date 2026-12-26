@@ -13,6 +13,7 @@ import { audienceWords, canStart, few, result, siteCode, testable, toFix, type P
 import { sayText } from './adExtras';
 import { sayOf } from './adWords';
 import type { Campaign } from './api';
+import { num } from '../lib/locale';
 
 const call = moduleCall('ads'); const K = 'app.ads.same.'; const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: 8 } as const;
 const said = (e: unknown) => e instanceof ApiError ? e.message : $t(K + 'net', 'That didn’t go through. Check your connection and try again.');
@@ -59,12 +60,12 @@ function Tests() {
         <Text style={[T.small, { marginBottom: 8 }]}>{$t(K + 'pick_two', 'Choose 2 to 4 campaigns')}</Text><View style={wrap}>{open.map(c => <Chip key={c.id} label={c.name} active={ids.includes(c.id)} onPress={() => setIds(x => x.includes(c.id) ? x.filter(i => i !== c.id) : x.length < 4 ? [...x, c.id] : x)} />)}</View>
         <Btn small title={$t(K + 'start', 'Start test')} disabled={q.busy || !canStart(name, ids)} style={{ alignSelf: 'flex-start', marginTop: S.md }} onPress={start} /></>}</Card>
     {q.d?.experiments.map(t => <Card key={t.id} style={gap}><Text style={T.h3}>{t.name}</Text><Text style={T.body}>{word(t)}</Text>
-      {t.arms.map(a => <Text key={a.campaignId} style={[T.small, { marginTop: 4 }]}>{called(a.campaignId)}: {few(a) ? $t(K + 'few', 'fewer than 50 people so far') : $t(K + 'arm', '{n} people, {p}% tapped').replace('{n}', a.reach!.toLocaleString('en-IN')).replace('{p}', (a.rate * 100).toFixed(1))}</Text>)}
+      {t.arms.map(a => <Text key={a.campaignId} style={[T.small, { marginTop: 4 }]}>{called(a.campaignId)}: {few(a) ? $t(K + 'few', 'fewer than 50 people so far') : $t(K + 'arm', '{n} people, {p}% tapped').replace('{n}', num(a.reach!, 3)).replace('{p}', (a.rate * 100).toFixed(1))}</Text>)}
       {t.status === 'running' ? <Btn small kind="ghost" title={$t(K + 'end', 'End test')} disabled={q.busy} style={{ alignSelf: 'flex-start', marginTop: S.sm }} onPress={async () => { if (await confirm({ title: $t(K + 'end_ask', 'End this test?'), message: $t(K + 'end_why', 'It can’t be started again.'), ok: $t(K + 'end', 'End test'), cancel: $t(K + 'keep', 'Keep') })) void q.act(() => call('POST', `/business/experiments/${encodeURIComponent(t.id)}/end`)); }} /> : <Text style={T.small}>{$t(K + 'ended', 'Ended')}</Text>}</Card>)}</Frame>;
 }
 type Funnel = { impressions: number | null; storeVisits: number | null; installs: number | null; firstOpens: number | null };
 function InstallRow({ c }: { c: Campaign }) {
-  const q = useGet<{ spent: number; appInstalls?: Funnel }>(`/business/campaigns/${encodeURIComponent(c.id)}/report`), f = q.d?.appInstalls, n = (x?: number | null) => x == null ? '—' : x.toLocaleString('en-IN');
+  const q = useGet<{ spent: number; appInstalls?: Funnel }>(`/business/campaigns/${encodeURIComponent(c.id)}/report`), f = q.d?.appInstalls, n = (x?: number | null) => x == null ? '—' : num(x, 3);
   return <Card style={gap}><Text style={T.h3}>{c.name}</Text>{!q.d ? <LoadState loading={!q.err} err={q.err} onRetry={q.load} /> : [[$t(K + 'seen', 'Shown'), n(f?.impressions)], [$t(K + 'store', 'Store visits'), n(f?.storeVisits)], [$t(K + 'installs_n', 'Installs'), n(f?.installs)], [$t(K + 'opens', 'First opens'), n(f?.firstOpens)], [$t(K + 'spent', 'Spent'), rupees(q.d.spent)]]
     .map(([a, b]) => <View key={a} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: vsp(3) }}><Text style={T.small}>{a}</Text><Text style={T.body}>{b}</Text></View>)}</Card>;
 }

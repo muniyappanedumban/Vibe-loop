@@ -12,6 +12,7 @@ import { AskRajiHere } from '../components/AskRajiHere';
 import { moduleCall } from '../lib/api';
 import { useNewest } from '../lib/newest';
 import { t as $t, useSwitch } from '../lib/config';
+import { date, dateTime, num } from '../lib/locale';
 
 const call = moduleCall('ads'); const K = 'app.ads.next.'; const enc = encodeURIComponent;
 const said = (e: unknown) => (e instanceof Error ? e.message : $t(K + 'error', 'Something went wrong. Try again.'));
@@ -96,7 +97,7 @@ function LeadForm({ fid }: { fid: string }) {
     {q?.average != null ? <Text style={T.small}>{$t(K + 'quality', 'Lead quality: {n} out of 100').replace('{n}', String(q.average))}{' · '}{['hot', 'warm', 'cold'].map(b => `${(q.items ?? []).filter(i => i.band === b).length} ${b}`).join(', ')}</Text> : null}
     <PhoneField label={$t(K + 'find', 'Find a lead by phone')} value={phone} onChange={setPhone} />
     <Btn small kind="ghost" title={$t(K + 'search', 'Search')} disabled={phone.replace(/\D/g, '').length < 10} onPress={() => call<any>('GET', `${p}/search?phone=${enc(phone)}`).then(x => setHits(x.items ?? []), e => setMsg(said(e)))} />
-    {hits ? hits.length ? hits.map(h => <Text key={h.id} style={T.small}>{h.status}{h.assignee ? ` · ${h.assignee}` : ''} · {new Date(h.at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}</Text>) : <Text style={T.small}>{$t(K + 'none', 'No lead with that number.')}</Text> : null}
+    {hits ? hits.length ? hits.map(h => <Text key={h.id} style={T.small}>{h.status}{h.assignee ? ` · ${h.assignee}` : ''} · {date(new Date(h.at), { day: 'numeric', month: 'numeric', year: 'numeric' })}</Text>) : <Text style={T.small}>{$t(K + 'none', 'No lead with that number.')}</Text> : null}
     <LeadNext fid={fid} />
     {msg ? <Text accessibilityLiveRegion="polite" style={T.small}>{msg}</Text> : null}
   </View>;
@@ -111,7 +112,7 @@ function LeadNext({ fid }: { fid: string }) {
   useEffect(() => { call<{ slots: string[] }>('GET', `${p}/callback`).then(x => { setHas(true); setSlots(x.slots.join(', ')); }).catch(() => setHas(false));
     call<any>('GET', `${p}/board`).then(x => setBoard(x.columns)).catch(() => setBoard(null)); call<any>('GET', `${p}/cost-alert`).then(setCost).catch(() => setCost(null)); }, [fid]);
   useEffect(() => { setCons(null); setQuote(null); if (pick) call<any>('GET', `${p}/responses/${enc(pick)}/consent`).then(setCons).catch(() => setCons(null)); }, [pick]);
-  const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
+  const when = (ms: number) => dateTime(new Date(ms), { dateStyle: 'medium', timeStyle: 'short' });
   return <View style={{ gap: S.sm }}>
     {has ? <><Field label={$t(K + 'slots', 'Call-back times people can pick, with commas')} value={slots ?? ''} onChangeText={setSlots} />
       <Btn small kind="ghost" title={$t(K + 'save', 'Save')} onPress={() => call('PUT', `${p}/callback`, { slots: (slots ?? '').split(',').map(x => x.trim()).filter(Boolean) }).then(() => setTold($t(K + 'saved', 'Saved.')), e => setTold(said(e)))} />{told ? <Text accessibilityLiveRegion="polite" style={T.small}>{told}</Text> : null}</> : null}
@@ -146,7 +147,7 @@ function LeadsTop() {
 }
 
 type Goal = { id: string; name: string; festival: string; target: number; saved: number; by: string; left: number; pct: number };
-const rs = (p: number) => `₹${(p / 100).toLocaleString('en-IN')}`;
+const rs = (p: number) => `₹${num(p / 100, 3)}`;
 /** Festival savings goals (festivalSavings, OFF): the person's own record; the money stays in their bank. */
 export function SavingsGoals() {
   const [d, setD] = useState<{ items: Goal[]; note: string } | null>(null); const [name, setName] = useState(''); const [amt, setAmt] = useState(''); const [add, setAdd] = useState<Record<string, string>>({}); const [msg, setMsg] = useState<string | null>(null);

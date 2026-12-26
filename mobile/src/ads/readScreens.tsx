@@ -25,6 +25,7 @@ import { Fx, useMotion } from '../lib/motion';
 import { Billing, BizNotice, NoticeCursor, CampaignFull, CreativeRow, GoalResults, Guide, InvoiceFull, Lead, LibraryAd, Report, Suggestion, archiveCampaign, campaignAction, changeBudget, loadOrg, loadNotices, markNoticeRead, setLeadStage, unarchiveCampaign, loadAdLibrary, loadBilling, loadCreatives, loadFeatures, loadGuide, loadGuides, loadSuggestions, loadInvoice, loadLeads, loadReport, loadResults } from './readApi';
 import { ACTION_WORDS, CampaignAction, budgetOn, checkBudget, mayEditBudget, STAGES, STAGE_LABEL, campaignActions, canSetStage, stageError, stageOf } from './actModel';
 import { countOrDash, ctrText, dayText, dayTotals, leadLine, paragraphs, rateText, taxRows } from './readModel';
+import { num } from '../lib/locale';
 
 function useLoad<X>(fn: () => Promise<X>, deps: unknown[] = []) {
   const [data, setData] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
@@ -157,7 +158,7 @@ export function CampaignDetail({ campaign, onBack }: { campaign: Campaign; onBac
       <Row label="Reach" value={countOrDash(rep.data.reach) + fw(reachWord(now.status, shut))} />
       {rep.data.refunded ? <Row label="Refunded" value={rupees(rep.data.refunded)} /> : null}
       {rep.data.metricsNote ? <Text style={T.small}>{rep.data.metricsNote}</Text> : null}
-      {(rep.data.byDay ?? []).slice(-14).reverse().map(d => <Row key={d.day} label={d.day + fw(dayWord(d.day, shut))} value={`${d.impressions.toLocaleString('en-IN')} seen · ${d.clicks} clicks · ${rupees(d.spend)}`} />)}
+      {(rep.data.byDay ?? []).slice(-14).reverse().map(d => <Row key={d.day} label={d.day + fw(dayWord(d.day, shut))} value={`${num(d.impressions)} seen · ${d.clicks} clicks · ${rupees(d.spend)}`} />)}
     </Card> : null}
     <AdSizes c={{ ...(rep.data ?? campaign), id: cid }} />
     <CampaignLevels id={cid} budget={now.budget} ended={['cancelled', 'completed', 'rejected', 'archived'].includes(now.status)} />

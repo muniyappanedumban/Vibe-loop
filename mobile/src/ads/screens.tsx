@@ -16,6 +16,7 @@ import { isFreeAd } from './adWords';
 import { CampaignDetail } from './readScreens';
 import { Fx, useMotion } from '../lib/motion';
 import { t as $t } from '../lib/config';
+import { num } from '../lib/locale';
 
 const TONE_COLOR: Record<Tone, string> = { ok: C.violet, warn: C.pink, bad: C.pink, muted: C.inkSoft };
 const TONE_BG: Record<Tone, string> = { ok: C.violetSoft, warn: C.pinkSoft, bad: C.pinkSoft, muted: C.track };
@@ -117,7 +118,7 @@ export function CampaignsScreen() {
           <SpendBar sky={sky} spent={c.spent} budget={c.budget} />
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
             <Text style={[sky.type.small, { color: sky.c.ink }]}>{isFreeAd(c as any) ? $t('app.ads.plain.free_short', 'Free ad, no money taken') : `${rupees(c.spent)} of ${rupees(c.budget)}`}</Text>
-            {c.impressions != null ? <Text style={[sky.type.small, { color: sky.c.inkSoft }]}>{c.impressions.toLocaleString('en-IN')} seen</Text> : null}
+            {c.impressions != null ? <Text style={[sky.type.small, { color: sky.c.inkSoft }]}>{num(c.impressions)} seen</Text> : null}
           </View>
           {c.reviewNote ? <Text style={[sky.type.small, { color: sky.c.inkSoft, marginTop: 4 }]}>{c.reviewNote}</Text> : null}
         </Card>
