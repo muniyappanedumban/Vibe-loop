@@ -31,10 +31,11 @@ def setup(c, admin, riya, **kw):
 def test_switch_off_by_default(client, riya):
     assert client.post("/lead-forms", json=FORM, headers=riya).status_code == 403
 
-def test_the_web_link_opens_a_page_and_not_raw_data(client, admin, riya):
+def test_the_web_link_opens_a_page_and_not_raw_data(client, admin, riya, monkeypatch):
     f, code = setup(client, admin, riya); r = client.post(f"/lead-forms/{f['id']}/placements", json=[{"kind": "web"}], headers=riya).json()[0]; assert "url" in r
     p = client.get(f"/_site/form/{code['web']}"); assert p.status_code == 200 and p.headers["cache-control"] == "no-store" and f["name"] in p.text and f"loopvib://open/LeadFormFill?code={code['web']}" in p.text
     assert "intent://open/LeadFormFill" in client.get(f"/_site/form/{code['web']}", headers={"user-agent": "Linux; Android 14"}).text
+    assert "It costs" not in p.text; monkeypatch.setattr("app.lead_billing.apply_fee", lambda db, f: 4900); assert "It costs ₹49 to send this form" in client.get(f"/_site/form/{code['web']}").text      # as GET /f/{code} says
     client.post(f"/lead-forms/{f['id']}/close", headers=riya); assert client.get(f"/_site/form/{code['web']}").status_code == client.get("/_site/form/nosuchcode1").status_code == 404
 
 def test_web_and_app_responses_dedupe_attribution_and_encryption(client, admin, riya):
