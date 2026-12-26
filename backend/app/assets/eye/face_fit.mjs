@@ -131,13 +131,14 @@ function outward(p, f, from) { let s = 0; for (let i = from; i < f.length; i += 
 export function holes(f) { const m = new Map(), key = (a, b) => a < b ? a * 65536 + b : b * 65536 + a; for (let i = 0; i < f.length; i += 3) for (const [a, b] of [[f[i], f[i + 1]], [f[i + 1], f[i + 2]], [f[i + 2], f[i]]]) m.set(key(a, b), (m.get(key(a, b)) ?? 0) + 1);
   const rim = new Set(); for (const l of [loop(EYE_R), loop(EYE_L), loop(LIPS_IN)]) l.forEach((a, i) => rim.add(key(a, l[(i + 1) % l.length]))); let n = 0; for (const [k, v] of m) if (v !== 2 && !(v === 1 && rim.has(k))) n++; return n; }
 
-/** The face at one moment, by numbers from 0 to 1: blink, open (the mouth), smile, brow. base is not changed. */
+/** The face at one moment, by numbers from 0 to 1: blink, open (the mouth), smile, brow, round and wide (the lips). base is not changed. */
 export function moved(base, e, out = Float64Array.from(base)) {
   out.set(base); const B = (i, k) => base[i * 3 + k];
   for (const o of [EYE_R, EYE_L]) { const shut = cl(o === EYE_L && e.wink ? 1 : e.blink ?? 0); if (shut > .01) for (let i = 0; i < 7; i++) { const u = o.up[i], l = o.low[i], y = lerp(B(l, 1), B(u, 1), .12), dy = (y - B(u, 1)) * shut; out[u * 3 + 1] += dy; out[u * 3 + 2] = lerp(B(u, 2), max(B(u, 2), B(l, 2)) + .12, shut); out[l * 3 + 1] += (y - B(l, 1)) * shut * .6; } }
   // at rest the lips lie on each other; the neutral head has them a little open
   const closed = 1 - cl((e.open ?? 0) * 3), my = (B(13, 1) + B(14, 1)) / 2; if (closed) { for (const [l, s] of [[LIPS_IN.up, 1], [LIPS_IN.low, -1]]) for (const i of l) out[i * 3 + 1] = lerp(B(i, 1), my + (B(78, 1) - my) * .5 * abs(B(i, 0) / (B(78, 0) || 1)) ** 2 + s * .015, closed); for (const i of LIPS_OUT) out[i * 3 + 1] += (my - B(i, 1)) * .14 * closed; }
   const open = cl(e.open ?? 0), smile = cl(e.smile ?? 0, -.5, 1), brow = e.brow ?? 0, cy = (B(13, 1) + B(14, 1)) / 2, w = abs(B(61, 0) - B(291, 0)) / 2;
+  const round1 = cl(e.round ?? 0), wide = cl(e.wide ?? 0); if (round1 || wide) for (let i = 0; i < 468; i++) { const x = B(i, 0), j = i * 3, k = exp(-(((B(i, 1) - cy) / 1.7) ** 2)) * (1 - st(w * .9, w * 1.9, abs(x))); if (k > .01) { out[j] += x * k * (wide * .16 - round1 * .34); out[j + 2] += k * (round1 * .55 - wide * .08); } }      // lips made round or wide, for words
   if (open || smile || brow) for (let i = 0; i < 468; i++) { const x = B(i, 0), y = B(i, 1), a = abs(x), s = sign1(x), j = i * 3;
     if (open && y < cy + .01) { const low = LOWER.has(i) || y < cy - .15 ? 1 : 0; out[j + 1] -= low * open * 1.5 * (1 - st(2.6, 7.4, a)) * (y < cy - 1 ? 1 : st(w * 1.02, w * .25, a) * .5 + .5 * st(w, w * .8, a)); }
     if (smile) { const c = exp(-(((a - w) / 1.5) ** 2 + ((y - cy) / 1.4) ** 2)), ch = exp(-(((a - 4.3) / 1.6) ** 2 + ((y + 1.6) / 1.7) ** 2)); out[j] += s * c * smile * .5; out[j + 1] += c * smile * .55 + ch * smile * .35; out[j + 2] += ch * smile * .3 - c * smile * .2; }
