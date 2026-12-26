@@ -19,7 +19,7 @@ from .kvutil import kv_lock
 from .raji_said import HourlyRepeat, Moment, Wish, asks_list, cancels, halt, keep, moment, no, question, say, trim, when_words, wish
 
 NS = "rji"; WAIT, LONGEST = 600_000, 400
-CALLED = re.compile(r"^(?:(?:hello|hey|hi|ok|okay)\s)?(?:raji|rji)(?:\sai)?[\s,:.!-]+|^ai[\s,:-]+(?=remind\b|remember\b|note\b)", re.I)      # "RJI AI, remind me …"
+CALLED = re.compile(r"^(?:(?:hello|hey|hi|ok|okay)\s)?(?:raji|rji)(?:\sai)?[\s,:.!-]+|^ai[\s,:-]+(?=remind\b|remember\b|note\b)", re.I)      # "RAJI, remind me …"
 LIST = re.compile(r"\b(?:my|all|open|pending) (?:open |pending )?(?:reminders?|tasks?|to-?dos?)\b|^reminders?\W*$|^to-?do list\W*$", re.I)
 ELSEWHERE = re.compile(r"^(?:open|go to|take me to)\b", re.I)      # the page itself: rji_chat.take_me
 POLITE = re.compile(r"(?:(?:thanks?|thank you|thx|ok|okay|hmm+|nice|good|great|super|nandri|dhanyavaad|dhanyawad|shukriya|raji|bhai|ji)[\s,.!]*)+", re.I)      # no reminder text
