@@ -106,4 +106,10 @@ export const LIVE_GROUPS: [string, EngineRow[]][] = [
     {"k": "endlessDive", "n": 0, "needs": [], "own": ["diveSpeed"]},
     {"k": "peakRibbon", "n": 0, "needs": ["autoHighlights"], "own": ["peakBest"]},
     {"k": "photoWall", "n": 0, "needs": [], "own": ["wallCurve", "wallTurn"]},
+    {"k": "crowdChoir", "n": 0, "needs": ["voiceNotes"], "own": ["choirMood", "choirMost"]},
+    {"k": "danceTrail", "n": 0, "needs": [], "own": ["trailLight", "trailSpeed"]},
+    {"k": "beatRelay", "n": 0, "needs": ["beatMaker"], "own": ["relaySpeed"]},
+    {"k": "scratchDeck", "n": 0, "needs": ["studioProjects"], "own": ["deckColour"]},
+    {"k": "bassRoom", "n": 0, "needs": ["profileThemes"], "own": ["bassLight", "bassSpeed"]},
+    {"k": "duetLine", "n": 0, "needs": ["voiceNotes"], "own": ["duetHard"]},
     {"k": "festivalScene", "n": 0, "needs": ["festivalLooks"], "own": ["festivalDrawSpeed", "festivalNameOn"]}]]];

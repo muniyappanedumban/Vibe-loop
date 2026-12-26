@@ -6339,5 +6339,11 @@
   "searchFilters": {"line": "On the search page: only checked accounts, people I follow, this week, or my state.", "name": "Search: Filters"},
   "myAvatar": {"name": "My own avatar", "line": "A person's own drawn and 3D avatar from their own photo, worked out on their phone. The photo is not sent and not kept."},
   "festivalLooks": {"name": "Festival days and looks", "line": "Festivals of every Indian state change the colours, greeting and small art by themselves. Moving days wait for a named staff member."},
-  "festivalScene": {"name": "Festival scene", "line": "The festival of the day drawn stroke by stroke, with its greeting, your name and your photo if you like."}
+  "festivalScene": {"name": "Festival scene", "line": "The festival of the day drawn stroke by stroke, with its greeting, your name and your photo if you like."},
+  "crowdChoir": {"name": "Crowd choir", "line": "Short voice clips that people of a chat gave for it sing together. Move your hand: across picks the voices, up makes them loud."},
+  "danceTrail": {"name": "Dance trail", "line": "Hands and feet of a dancer leave light in the air. Lead it with a finger, or with your own dance in front of the camera."},
+  "beatRelay": {"name": "Beat relay", "line": "One round track goes from friend to friend in a chat. Each adds one layer and passes it on."},
+  "scratchDeck": {"name": "Scratch deck", "line": "A song you may use on a turning record. Hold it, push it, pull it back, and the sound follows your finger."},
+  "bassRoom": {"name": "Bass room", "line": "Liquid metal jumps to the low notes of a beat or of a song you may use. Your finger is the magnet."},
+  "duetLine": {"name": "Duet line", "line": "A friend sings, and only the line of the notes goes into the chat. Follow it with your voice or a finger."}
 }

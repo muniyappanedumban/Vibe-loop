@@ -1988,6 +1988,125 @@ export const LIVE = {
    }
   ]
  },
+ "crowdChoir": {
+  "id": "choir",
+  "own": [
+   {
+    "s": "choirMood",
+    "c": "m",
+    "t": "enum",
+    "def": "Warm",
+    "options": [
+     "Warm",
+     "Dark",
+     "Bright"
+    ]
+   },
+   {
+    "s": "choirMost",
+    "c": "n",
+    "t": "int",
+    "def": 16,
+    "min": 4,
+    "max": 24,
+    "by": 1
+   }
+  ]
+ },
+ "danceTrail": {
+  "id": "trail",
+  "own": [
+   {
+    "s": "trailLight",
+    "c": "c",
+    "t": "enum",
+    "def": "Fire",
+    "options": [
+     "Fire",
+     "Ocean",
+     "Neon"
+    ]
+   },
+   {
+    "s": "trailSpeed",
+    "c": "s",
+    "t": "int",
+    "def": 100,
+    "min": 60,
+    "max": 160,
+    "by": 100
+   }
+  ]
+ },
+ "beatRelay": {
+  "id": "relay",
+  "own": [
+   {
+    "s": "relaySpeed",
+    "c": "s",
+    "t": "int",
+    "def": 100,
+    "min": 70,
+    "max": 140,
+    "by": 1
+   }
+  ]
+ },
+ "scratchDeck": {
+  "id": "deck",
+  "own": [
+   {
+    "s": "deckColour",
+    "c": "v",
+    "t": "enum",
+    "def": "Black",
+    "options": [
+     "Black",
+     "Amber",
+     "Violet"
+    ]
+   }
+  ]
+ },
+ "bassRoom": {
+  "id": "bass",
+  "own": [
+   {
+    "s": "bassLight",
+    "c": "c",
+    "t": "enum",
+    "def": "Orange",
+    "options": [
+     "Orange",
+     "Blue",
+     "Pink"
+    ]
+   },
+   {
+    "s": "bassSpeed",
+    "c": "s",
+    "t": "int",
+    "def": 96,
+    "min": 60,
+    "max": 140,
+    "by": 1
+   }
+  ]
+ },
+ "duetLine": {
+  "id": "duet",
+  "own": [
+   {
+    "s": "duetHard",
+    "c": "s",
+    "t": "int",
+    "def": 100,
+    "min": 50,
+    "max": 160,
+    "by": 100
+   }
+  ]
+ },
  "festivalScene": {
   "id": "fest",
   "own": [

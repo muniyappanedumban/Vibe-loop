@@ -50,7 +50,7 @@ async function asText(f: { uri: string; width?: number; height?: number; name?: 
 async function asPlace(data: string, name: string): Promise<string> { if (Platform.OS === 'web') return data; const F: any = await import('expo-file-system/legacy'); const to = `${F.cacheDirectory}${name}`; await F.writeAsStringAsync(to, data.slice(data.indexOf(',') + 1), { encoding: 'base64' }); return to; }
 
 /** Made around a sound: a button offers it, it starts silent. The value is the switch of the engine itself that must be on, '' = none. */
-const SOUNDS: Partial<Record<LiveKey, string>> = { foleyPads: '', scoreScene: '', frontRow: '', lampMood: '', liveDial: '', doorEye: 'kn', findEachOther: 'snd', fitsRide: 'snd' };
+const SOUNDS: Partial<Record<LiveKey, string>> = { foleyPads: '', scoreScene: '', frontRow: '', lampMood: '', crowdChoir: '', danceTrail: '', beatRelay: '', scratchDeck: '', bassRoom: '', duetLine: '', liveDial: '', doorEye: 'kn', findEachOther: 'snd', fitsRide: 'snd' };
 /** real: what an engine shows that is the person's own (LiveReal.tsx). look: it is only looked at, nothing is made of it. */
 export type Real = { data: Record<string, unknown>; album?: string[]; look?: boolean };
 export function LivePhoto({ engine, navigation, real, at, onAct, bare, wide, sound }: { /** the page may play its own sounds (after a tap); not given = it is silent */ sound?: boolean; /** a touch in the picture that means something: its name and value */ onAct?: (name: string, val: string | number | boolean) => void; /** only the picture, no buttons under it */ bare?: boolean; /** the most it may be wide */ wide?: number; engine: LiveKey; navigation: any; real?: Real; /** where a sound is playing, 0 to 1 */ at?: number | null }) {
