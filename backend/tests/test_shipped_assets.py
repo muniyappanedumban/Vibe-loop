@@ -47,7 +47,7 @@ def test_no_check_an_old_check_or_a_file_of_nobody_stops_it(tmp_path):
 
 def test_a_family_with_no_files_is_left_out_and_unknown_origin_says_so(tmp_path):
     t = tree(tmp_path); (t / S.LIVE / "p_old.webp").write_bytes(b"x"); (t / S.LIVE / "o_can.webp").write_bytes(b"x"); d = {x["id"]: x for x in S.build(t)["assets"]}
-    assert set(d) == {"longHair", "live-people-old", "live-things"} and d["live-things"]["licence"] == "unknown" and d["live-people-old"]["type"] == "image"
+    assert set(d) == {"longHair", "live-people-old", "live-things"} and d["live-things"]["licence"] == "LoopVib's own" and "THIRD-PARTY.md" in d["live-things"]["evidence"] and any(f[4]["licence"] == "unknown" for f in S.FAMILIES) and d["live-people-old"]["type"] == "image"
 
 def test_every_file_of_this_version_has_an_owner_here_and_kinds_fit_the_registry():
     try: d = S.build(ROOT)
