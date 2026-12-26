@@ -1,5 +1,7 @@
 // #86 KYC-UI: creator payout details (GET/PUT /me/kyc). Legal name + PAN + a bank account (with IFSC) or a UPI id.
 // The server stores them encrypted and only ever returns masked values; any change goes back to "pending" review.
+import { StateRing } from '../components/MoneyTop';
+import { stateOf } from '../lib/moneyRing';
 import { Ev } from '../lib/motionEvent';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
@@ -64,6 +66,7 @@ export function PayoutDetails({ navigation }: any) {
       <Header title={$t("app.screens.PayoutDetails.payout_details", "Payout details")} sub={$t("app.screens.PayoutDetails.where_your_earnings_go_kyc", "Where your earnings go · KYC")} />
       {err ? <LoadError msg={err} onRetry={load} /> : !k ? <SkeletonCard media={false} /> : (<>
         <Card>
+          {k.status !== 'none' ? <StateRing {...stateOf(k.status)} size={72} /> : null}
           <Row icon="shield" title={l!.t} sub={k.status === 'verified' ? 'Cashouts go to the account below' : k.status === 'pending' ? 'Finance usually checks within 2 working days' : k.status === 'rejected' ? (k.note || 'Please fix the details and send again') : k.required ? $t('app.PayoutDetails.needed_before_your_first_casho', 'Needed before your first cashout') : $t('app.PayoutDetails.optional_for_now', 'Optional for now')}
             right={<Ev motionKey="both.r72_shared_bank_verified_tick" kind="pop" when={k.status === 'verified'} trigger={k.status}><Tag label={sky ? l!.t : l!.t.toUpperCase()} color={l!.tone} bg={l!.bg} /></Ev>} />
           {k.status !== 'none' ? (<>

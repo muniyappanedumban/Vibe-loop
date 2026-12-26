@@ -1,3 +1,5 @@
+import { LoopPrint } from '../engines/LoopPrint';
+import { MoneyTop, useMoneyTop } from '../components/MoneyTop';
 import { sayWith } from '../lib/sayWith';
 import { vfs, vsp } from '../theme/tokens';
 import { linkInk } from '../lib/linkInk';
@@ -33,6 +35,7 @@ import { HandyRow } from '../handy/Row';
 
 /** Creator Studio dashboard (the original LoopVib command centre). Every tile respects admin Screen Switches. */
 export default function CreatorHub({ navigation }: any) {
+  const looped = useMoneyTop();
   const sky = useSkyline('glow');   // Skyline: the lime label turns accent blue and vanished on the blue hero; OFF = C.lime
   const moEnter = useMotion('both.r132_screen_creator_dashboard_enter');   // R132 (OFF until the admin)
   const screensCfg = useConfig(s => s.cfg.screens); const feats = useConfig(s => s.cfg.features); const on = (k: string) => screensCfg[k] !== false && sectionOn(k, feats as any);
@@ -80,7 +83,7 @@ export default function CreatorHub({ navigation }: any) {
       {hero ? (
         <Pressable accessibilityRole="button" onPress={() => navigation.navigate('LoopDetail', { id: hero.id })} style={{ marginTop: S.xl }}>
           <LinearGradient colors={skyHero(['#1B2F86', '#0E1838'])} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
-            <View style={s.heroGlow} />
+            {looped ? <><LoopPrint who={hero.title} set="loopvib" /><View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(10,15,30,0.86)' }]} /></> : <View style={s.heroGlow} />}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <View style={s.liveDot} /><Text style={{ color: sky ? sky.c.onAccent : C.lime, fontWeight: '700', fontSize: vfs(12), letterSpacing: 1 }}>{$t("app.screens.CreatorHub.live_loop", "LIVE LOOP")}</Text>
               <View style={{ flex: 1 }} />{hero.demo ? <DemoTag /> : null}
@@ -171,9 +174,9 @@ export default function CreatorHub({ navigation }: any) {
       </Section> : null}
 
       {bal !== null ? <Section title={$t("app.screens.CreatorHub.bag_check", "Bag Check")} action="Open" onAction={() => navigation.navigate('Earnings')}>
-        <Card style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <MoneyTop who="earn" label={$t("app.screens.CreatorHub.available_balance", "Available balance")} amount={money(bal!)}><Card style={{ flexDirection: 'row', alignItems: 'center' }}>
           <View style={{ flex: 1 }}><Text style={T.small}>{$t("app.screens.CreatorHub.available_balance", "Available balance")}</Text><Ev motionKey="glow.r132_creators_dash_earn_count" kind="rise"><Text style={[T.h1, { marginTop: 2 }]}>{money(bal!)}</Text></Ev></View>
-        </Card>
+        </Card></MoneyTop>
       </Section> : null}
       <HandyRow sec="creator" ids={['what-my-work-costs', 'good-partner', 'when-do-i-reach-it', 'contract-red-pen']} navigation={navigation} />
     </Screen>

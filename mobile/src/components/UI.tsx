@@ -464,10 +464,11 @@ export function StatStrip({ items, style, motionKey, wrap }: { items: { label: s
   // wrap: a label may take two lines instead of being cut (narrow phones; adjustsFontSizeToFit does nothing on web)
   // motionKey (266-place plan): when given, the count-up follows that place's admin switch + Reduce Motion
   const sky = useSkyline('glow'); const frost = sky?.glass ? { backgroundColor: sky.glass.fill, borderColor: sky.glass.line, borderWidth: 1, ...NO_SHADOW } : null;   // glass: the numbers sit on a frosted panel like the cards below them
+  const tiles = useSwitchUI('loopLook') ? { flexGrow: 1, flexBasis: '46%' as const, borderRadius: 22, borderWidth: 1, borderColor: C.line, borderLeftWidth: 1, borderLeftColor: C.line, backgroundColor: C.surface, paddingHorizontal: vsp(14), paddingVertical: vsp(14) } : null;      // the LoopVib look: each number is a tile of its own, two in a row
   return (
-    <View style={[seg.strip, ctl() ? { borderRadius: Math.min(24, ctl()!.r) } : shadow, style, frost]}>
+    <View style={[seg.strip, ctl() ? { borderRadius: Math.min(24, ctl()!.r) } : shadow, style, frost, tiles && { flexWrap: 'wrap', gap: S.sm, backgroundColor: 'transparent', borderWidth: 0, paddingVertical: 0, ...NO_SHADOW }]}>
       {items.map((it, i) => (
-        <View key={it.label} style={[seg.stat, i > 0 && seg.statDiv, items.length > 3 && { paddingHorizontal: vsp(6) }]} accessible accessibilityLabel={`${it.label}: ${it.value}`}>
+        <View key={it.label} style={[seg.stat, i > 0 && seg.statDiv, items.length > 3 && { paddingHorizontal: vsp(6) }, tiles]} accessible accessibilityLabel={`${it.label}: ${it.value}`}>
           <Text style={[seg.statL, items.length > 3 && { fontSize: vfs(12) }, Platform.OS === 'web' ? ({ overflowWrap: 'normal', wordBreak: 'normal' } as any) : null]} numberOfLines={wrap ? 2 : 1} adjustsFontSizeToFit minimumFontScale={0.75}>{/* four in a row at 360: a word is never split ("Reques/ted") */}{lexText(it.label)}</Text>
           {(() => { const mm = /^([₹+]?)([\d,]+)$/.exec(it.value); const webFit = Platform.OS === 'web' && it.value.length > 5 ? { fontSize: it.value.length > 9 || items.length > 3 ? 13 : 15 } : null;      // the browser doesn't shrink a number to fit: "₹45,0…"
             return mm

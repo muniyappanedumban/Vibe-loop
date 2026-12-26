@@ -1,5 +1,6 @@
 // My bills (features.ownBills, OFF; server: own_bills.py): finished orders and rides of our apps and the shop, month by month. PDF, Excel, a list for the
 // office, and one bill put on a chat's Hush Tab. No money moves here, and the list is not a tax invoice.
+import { MoneyTop } from '../components/MoneyTop';
 import { vsp } from '../theme/tokens';
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
@@ -44,8 +45,8 @@ export function MyBills({ navigation }: any) {
     <View style={[wrap, { alignItems: 'center', justifyContent: 'space-between' }]}><Btn small kind="ghost" title={$t('app.bills.before', 'Month before')} onPress={() => step(-1)} /><Btn small kind="ghost" title={$t('app.bills.after', 'Next month')} disabled={month >= monthNow()} onPress={() => step(1)} /></View>
     {state}
     {d ? <>
-      <Card style={gap}><Text style={T.small}>{label}</Text><Text style={[T.h2, { marginTop: 4 }]}>{inr(d.total)}</Text>
-        {d.sources.map(s => <View key={s.id} style={{ marginTop: 10, gap: 5 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md }}><Text style={[bold(), { flex: 1 }]}>{s.name}</Text><Text style={bold()}>{inr(s.total)}</Text></View><Bar pct={share(s.total, d.total)} /></View>)}</Card>
+      <MoneyTop who="my bills" label={label} amount={inr(d.total)} parts={d.sources.map(s => ({ name: s.name, value: s.total }))} style={gap}><Card style={gap}><Text style={T.small}>{label}</Text><Text style={[T.h2, { marginTop: 4 }]}>{inr(d.total)}</Text>
+        {d.sources.map(s => <View key={s.id} style={{ marginTop: 10, gap: 5 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md }}><Text style={[bold(), { flex: 1 }]}>{s.name}</Text><Text style={bold()}>{inr(s.total)}</Text></View><Bar pct={share(s.total, d.total)} /></View>)}</Card></MoneyTop>
       {d.sources.length > 1 ? <View style={gap}>{options.length < 5 ? <Segmented options={options} value={source} onChange={setSrc} /> : <Choices options={options} value={source} onChange={setSrc} />}</View> : null}
       {!list.length ? <LoadState empty={$t('app.bills.none', 'No bills in this month. An order shows here when it is finished.')} /> : <Card style={{ ...gap, paddingVertical: vsp(4) }}>{list.map(x => { const k = `${x.source}:${x.id}`; return <View key={k}>
         <Row icon={x.office ? 'check' : 'archive'} title={x.title} sub={[x.name, date(x.at), x.test ? $t('app.bills.test', 'Test, not counted') : x.office ? $t('app.bills.office_mark', 'For the office') : ''].filter(Boolean).join(', ')} right={<Text style={bold()}>{x.amount === null ? $t('app.bills.unknown', 'Not told') : inr(x.amount)}</Text>} onPress={() => { setAt(at === k ? null : k); setPick(false); }} />

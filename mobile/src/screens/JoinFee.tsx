@@ -2,6 +2,7 @@
 // The server decides everything: lib/api opens this page at a 403 join_fee, and it leaves only when GET /me/join says the account is open.
 // Coming back from the payment page proves nothing, so the page asks the server again. Help, my data, deleting the account and leaving work
 // before paying too; the server keeps the list of what stays free.
+import { PayRing } from '../components/MoneyTop';
 import { FirstLine } from '../components/Glyph';
 import { linkInk } from '../lib/linkInk';
 import { vfs, vsp } from '../theme/tokens';
@@ -170,7 +171,7 @@ export function JoinFee({ navigation }: any) {
     </> : null}
 
     {step === 'waiting' ? <><Card style={{ alignItems: 'center', gap: 10, paddingVertical: vsp(24) }}>
-        <RupeeSpinner motionKey="both.paying" />
+        <PayRing phase={ph} /><RupeeSpinner motionKey="both.paying" />
         <View accessibilityLiveRegion="polite" style={{ alignItems: 'center', gap: 6 }}><Text style={[T.h2, { textAlign: 'center' }]}>{payTitle(ph, $t)}</Text>
           <Text style={[T.body, { textAlign: 'center' }]}>{say}</Text></View>
         {j.pay?.testMode ? <Text style={[T.small, { color: C.warn }]}>{$t(K + 'test', 'Test mode. No real money moves.')}</Text> : null}

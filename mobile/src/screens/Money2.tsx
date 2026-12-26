@@ -1,3 +1,5 @@
+import { MoneyTop, PrintBand, StateRing, useMoneyTop } from '../components/MoneyTop';
+import { stateOf } from '../lib/moneyRing';
 import { sayWith } from '../lib/sayWith';
 import { vfs, vsp } from '../theme/tokens';
 import { linkInk } from '../lib/linkInk';
@@ -202,6 +204,7 @@ export function BackstagePass({ navigation, route }: any) {
     setErr(null); setLoading(true);
     call<Plan[]>('GET', forBiz ? '/money/plans?type=business' : '/money/plans').then(setPlans).catch(e => setErr(e.message)).finally(() => setLoading(false)); call('GET', '/money/me').then(setMe).catch(() => {});
   };
+  const loop = useMoneyTop();
   usePulled(() => { if (on) load(); });
   useEffect(() => { if (on) load(); }, [on]);
   if (!on) return <Off what={tr('name.subscription', 'Backstage Pass')} />;
@@ -215,7 +218,8 @@ export function BackstagePass({ navigation, route }: any) {
       <PlayPlans kind="plan" changed={load} />
       {pick ? <View accessibilityRole="tablist" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>{apps.map(a => <Chip key={a} label={names[a]} active={a === pick} onPress={() => setApp(a)} />)}</View> : null}
       {shown.map(p => (
-        <Mo key={p.id} motionKey="glow.r72_brand_drops_promotions_pass_ticket_tear" trigger={!!me?.subscription}><LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.plan}>
+        <Mo key={p.id} motionKey="glow.r72_brand_drops_promotions_pass_ticket_tear" trigger={!!me?.subscription}><LinearGradient colors={(loop ? ['#0A0F1E', '#0A0F1E'] : PRISM) as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.plan}>
+          <PrintBand who={p.name} />
           <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(22) }}>{p.name}</Text>
           <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(32), marginTop: 4 }}>{p.price.display}<Text style={{ fontSize: vfs(14) }}> {every(p.period)}</Text></Text>
           {(p.price as any).gstIncluded > 0 ? <Text style={{ color: 'rgba(255,255,255,.9)', fontSize: vfs(13) }}>{$t('app.screens.Money2.gst_inside', 'GST inside this price:')} ₹{((p.price as any).gstIncluded / 100).toFixed(2)} ({(p.price as any).gstPercent}%)</Text> : null}
@@ -255,9 +259,9 @@ export function CashFlow({ navigation }: any) {
     <Screen>
       <Header title={$t("app.screens.Money2.cash_flow", "Cash Flow")} sub={$t("app.screens.Money2.your_real_income_from_paid_orders_only", "Your real income from paid orders only")} />
       {!me ? <LoadState loading={!err && online()} err={err} offline={!online()} onRetry={read} /> : null}{/* no ₹0 before the sums were read */}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        {(!me ? [] : [['Props', inc.tips], ['Shop', inc.store], ['Passes', inc.subs], ['Fees', inc.fees], ['Net', inc.net]]).map(([l, v]) => <Card key={l as string} style={{ width: '48%' }}><Text style={T.small}>{l as string}</Text><Text style={T.h1}>{rupees((v as number) ?? 0)}</Text></Card>)}
-      </View>
+      {me ? <MoneyTop who="cash flow" label={$t('app.money.net_after', 'Yours after fees')} amount={rupees(inc.net ?? 0)} note={`${$t('app.money.fees', 'Fees')} ${rupees(inc.fees ?? 0)}`} parts={[{ name: tr('name.tip', 'Props'), value: inc.tips ?? 0 }, { name: tr('name.store', 'Shop'), value: inc.store ?? 0 }, { name: tr('name.subscription', 'Backstage Pass'), value: inc.subs ?? 0 }]}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+        {([['Props', inc.tips], ['Shop', inc.store], ['Passes', inc.subs], ['Fees', inc.fees], ['Net', inc.net]]).map(([l, v]) => <Card key={l as string} style={{ width: '48%' }}><Text style={T.small}>{l as string}</Text><Text style={T.h1}>{rupees((v as number) ?? 0)}</Text></Card>)}
+      </View></MoneyTop> : null}
       <Eligibility />
       <Card style={{ marginTop: 12 }}>
         {f.store && sells ? <Row icon="shop" title={tr('name.store', 'Shop')} sub={$t("app.screens.Money2.sell_presets_zines_guides", "Sell presets, zines, guides")} onPress={() => navigation.navigate('Stash')} /> : null}
@@ -298,6 +302,7 @@ export function RefundRequests({ route }: any) {
         : !rows ? <ListLoading style={{ marginTop: 24 }} />
         : !rows.length ? <LoadState empty={$t("app.screens.Money2.no_refund_requests", "No refund requests.")} />
         : rows.map(r => <Card key={r.id} style={{ marginBottom: 8 }}>
+            <StateRing {...stateOf(r.status)} size={56} />
             <Text style={T.h3}>{r.ticket ?? $t('app.Money2.refund', 'Refund')} · {askedAmount(r, rupees)}</Text>
             {r.status === 'rejected' || r.status === 'failed' ? null : <Steps motionKey="both.refund_status" steps={['Requested', 'Approved', 'Refunded']} reached={({ requested: 0, approved: 1, refunded: 2 } as Record<string, number>)[r.status] ?? 0} style={{ marginVertical: 6 }} />}
             <Text style={T.small}>{askedSay(r, $t)}{r.message && ['requested', 'rejected'].includes(r.status) ? ` ${r.message}` : ''}</Text>
