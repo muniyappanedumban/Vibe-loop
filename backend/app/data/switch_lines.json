@@ -6350,5 +6350,9 @@
   "festivalSite": {"name": "Festival: website", "line": "One line, one colour and a small picture on the website's home page on a festival day of all India."},
   "festivalAdmin": {"name": "Festival: admin's first page", "line": "The admin's first page shows the festival of the day in one line."},
   "avatarUse": {"name": "People in what you make", "line": "My avatar or one of our drawn people in films, stickers, stories and ad pictures. No new photo is needed each time."},
-  "studioVoice": {"name": "Words to voice", "line": "Studio reads your words aloud in one of our own voices and gives the times for the captions. It always carries the label."}
+  "studioVoice": {"name": "Words to voice", "line": "Studio reads your words aloud in one of our own voices and gives the times for the captions. It always carries the label."},
+  "avatarPeople": {
+    "name": "3D people",
+    "line": "People can pick one of 24 ready 3D characters with a background colour as their Glow or Hush photo."
+  }
 }

@@ -18,6 +18,8 @@ NEW_LENSES = {"movie", "zoomin", "softblur", "portraitblur"}
 LENSES_ON = [k for k in LENSES if k not in NEW_LENSES]
 AUD3 = ["everyone", "friends", "nobody"]
 
+AVATAR_PEOPLE = ["longHair", "cropHair", "highBun", "plumEnds", "bigCurls", "blackGlasses", "headphones", "partedFringe", "roundGlasses", "turban", "headscarf", "moustache", "sideBraid", "bangs", "backCap", "ponytail", "buzzCut", "pixie", "topKnot", "halfUp", "twoBuns", "hearingAid", "stole", "shortCoils"]      # the order of the phone; the pictures are in assets/people (avatar_maker.py)
+
 def _s(path, module, label, type, default, enforced=False, help="", **kw):
     return {"path": path, "module": module, "label": label, "type": type, "default": default, "enforced": enforced, "help": help, **kw}
 
@@ -145,6 +147,8 @@ SETTINGS = [
     _s("addons.glow.capsuleMaxDays", "glow", "Time Capsules: furthest unlock date (days)", "int", 3650, True, min=1, max=36500),
     _s("addons.glow.kudos", "glow", "Add-on: Kudos (thank-you badges + weekly board)", "bool", True, True),
     _s("addons.glow.kudosPerDay", "glow", "Kudos each person can give per day", "int", 5, True, min=1, max=100),
+    _s("defaults.avatar.people", "global", "3D people: which ones are offered", "multi", AVATAR_PEOPLE, True, "features.avatarPeople: tap one to take it away or bring it back.", options=AVATAR_PEOPLE),
+    _s("defaults.avatar.peopleFirst", "global", "3D people: which one stands first", "enum", "longHair", True, "One that is not offered is left out.", options=AVATAR_PEOPLE),
     # ---------------- Hush ----------------
     _s("defaults.hush.whoCanMessage", "hush", "Default: who can message", "enum", "everyone", options=AUD3),
     _s("defaults.hush.tones", "hush", "Tones people can preview in Hush notifications (features.tonePreview)", "multi", ["point", "win"], options=["move", "hit", "dice", "point", "win", "out"]),
