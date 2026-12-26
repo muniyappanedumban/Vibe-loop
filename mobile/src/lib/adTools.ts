@@ -1,6 +1,6 @@
 // Festival planner, offer maker, reach estimate and two versions (owner's yes 16 Dec): the pure half. Every part shows only while GET /business/ads/options says it is on.
 import type { CanvasSticker } from '../components/CanvasText';
-import { num } from './locale';
+import { num, rupees } from './locale';
 
 const DAY = 86_400_000, IST = 19_800_000;
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -39,7 +39,7 @@ export const DESIGNS: Design[] = [
 export type Offer = { what: string; price: string; until: string };
 /** A plain price in rupees: 60, 1,250 or 99.50. */
 export const priceOf = (t: string): number | null => { const s = t.replace(/[₹,\s]/g, ''); if (!/^\d{1,7}(\.\d{1,2})?$/.test(s)) return null; const n = Number(s); return n > 0 ? n : null; };
-export const priceText = (n: number) => `₹${n.toLocaleString('en-IN', n % 1 ? { minimumFractionDigits: 2 } : undefined)}`;
+export const priceText = (n: number) => rupees(Math.round(n * 100));
 /** When it ends: today 6 pm only while that is still ahead. */
 export function untilChoices(now = Date.now()): { label: string; text: string; at: number }[] {
   const day = Math.floor((now + IST) / DAY), at = (d: number, h: number) => (day + d) * DAY - IST + h * 3_600_000, week = new Date(now + IST).getUTCDay();

@@ -1,11 +1,11 @@
-import { date } from './locale';
+import { date, rupees as rupeesText } from './locale';
 import { count } from './plural';
 /** Tip jar, pause, refund policy and gifts, in words and checks. No imports (test/earnTools.test.ts). Amounts are paise. */
 export type Jar = { title: string; goal: number; loopId?: string | null; openedAt?: number; raised: number; percent: number; reached: boolean };
 export type JarAnswer = { jar: Jar | null; paused: boolean; refundPolicy: { days: number; text: string; note?: string } | null };
 export type Gift = { id: string; name: string; icon: string; price: number; animation?: string; active?: boolean };
 export type GiftRow = { id: string; gift: Gift | null; from: string; to: string; message: string; amount: number; at: number };
-export const rupees = (p: number): string => (Number.isFinite(p) ? '₹' + (p / 100).toLocaleString('en-IN', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 }) : '₹?');
+export const rupees = (p: number): string => (Number.isFinite(p) ? rupeesText(p) : '₹?');
 export const paiseOf = (s: string): number | null => { const t = s.trim().replace(/^₹\s*/, ''); if (!/^(\d{1,7}|\d{1,3}(,\d{2,3})+)(\.\d{1,2})?$/.test(t)) return null; const [r, p = ''] = t.replace(/,/g, '').split('.'); return Number(r) * 100 + Number((p + '00').slice(0, 2)); };
 export function jarReady(title: string, goal: string): { ok: true; body: { title: string; goal: number } } | { ok: false; say: string } {
   const t = title.trim(), g = paiseOf(goal); if (!t || t.length > 80) return { ok: false, say: 'Say what it is for, in 1 to 80 letters' };

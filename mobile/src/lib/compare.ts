@@ -1,10 +1,11 @@
 // R143 price compare + partner reviews (owner 29-30 Nov via R141 audit; server shapes vibeloop8). Partner prices only, never scraped.
 import { plural } from './plural';
+import { rupees } from './locale';
 export type Offer = { partner: { id: string; name: string }; priceMinor: number; currency: string; url: string; inStock: boolean; asOf: number; source: string; sponsored: boolean; affiliate: boolean };
 export type Product = { id: string; title: string; brand?: string; category?: string; image?: string; specs?: Record<string, string>; offers: Offer[]; cheapest?: number; note?: string };
 export type Review = { id: string; rating: number; text: string; at: number; author: { id: string; handle: string; name: string; hue?: number }; verifiedPurchase: boolean };
 
-export const money = (minor: number, cur = 'INR') => `${cur === 'INR' ? '₹' : cur + ' '}${(minor / 100).toLocaleString('en-IN', { minimumFractionDigits: minor % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
+export const money = (minor: number, cur = 'INR') => rupees(minor, cur === 'INR' ? '₹' : cur + ' ');
 export function ago(t: number, now = Date.now()): string { const m = Math.max(0, Math.round((now - t) / 60_000)); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; }
 /** Labels the law and the stores need: a paid placement and an earning link are always said, never hidden. */
 export function offerTags(o: Offer): string[] { return [o.sponsored ? 'Sponsored' : '', o.affiliate ? 'We may earn from this link' : '', o.inStock ? '' : 'Out of stock'].filter(Boolean); }

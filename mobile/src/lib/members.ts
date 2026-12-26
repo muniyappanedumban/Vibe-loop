@@ -1,11 +1,11 @@
-import { date } from './locale';
+import { date, rupees as rupeesText } from './locale';
 import { count, plural } from './plural';
 /** Memberships of a creator, in words and checks. No imports (test/members.test.ts). Amounts are paise. Nothing renews by itself. */
 export type Tier = { id: string; creatorId: string; name: string; price: number; perks: string[]; active: boolean; members?: number; joined?: boolean; /** longer times the creator offers now (memberTerms) */ terms?: { days: number; price: number }[] };
 export type Mine = { id: string; creatorId: string; tier: Tier | null; status: string; renewsAt: number };
 export type Member = { memberId: string; handle: string; tierId: string; status: string; renewsAt: number; since: number };
 export const MIN = 1000, MAX = 10_000_000, PERKS = 8, PERK = 80;
-export const rupees = (p: number): string => (Number.isFinite(p) ? '₹' + (p / 100).toLocaleString('en-IN', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 }) : '₹?');
+export const rupees = (p: number): string => (Number.isFinite(p) ? rupeesText(p) : '₹?');
 /** "99", "99.5", "1,499.00" → paise; anything else is nothing, never a guess. */
 export const paiseOf = (s: string): number | null => { const t = s.trim().replace(/^₹\s*/, ''); if (!/^(\d{1,7}|\d{1,3}(,\d{2,3})+)(\.\d{1,2})?$/.test(t)) return null; const [r, p = ''] = t.replace(/,/g, '').split('.'); return Number(r) * 100 + Number((p + '00').slice(0, 2)); };
 export type Draft = { name: string; price: string; perks: string };
