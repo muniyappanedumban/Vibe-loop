@@ -5513,7 +5513,7 @@
   "status": "development"
  },
  "soundAlert": {
-  "name": "Sound alerts for people who do not hear well",
+  "name": "Sound alerts for people hard of hearing",
   "purpose": "While its page is open, the phone listens for a smoke alarm, a crying baby, a door bell or a horn and shows and shakes it. Nothing is recorded or sent. It is no safety device.",
   "category": "future",
   "place": "Me",
