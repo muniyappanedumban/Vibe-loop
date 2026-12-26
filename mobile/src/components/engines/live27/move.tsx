@@ -19,7 +19,7 @@ import { LivePhoto } from '../LivePhoto';
 import { moveName } from './moveWords';
 import type { EnginePage } from './page';
 const K = 'app.components.engines.live27.move.';
-type Got = { people: One[]; moves: string[]; two?: string[]; own?: boolean; sound?: boolean };
+type Got = { people: One[]; moves: string[]; two?: string[]; own?: boolean; sound?: boolean; /** the place that fits today's festival in this person's state */ place?: { name: string; festival: string } | null };
 type One = { id: string; image: string }; type Said = { uri: string; sec: number; lv: number[] | null };
 const row = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 6 };
 const groupName = (g: string): string => (({ Calm: $t(K + 'g_calm', 'Calm'), Hello: $t(K + 'g_hello', 'Hello'), Talk: $t(K + 'g_talk', 'Talk'), Work: $t(K + 'g_work', 'Work'), 'On the move': $t(K + 'g_move', 'On the move'), Party: $t(K + 'g_party', 'Party'), Dance: $t(K + 'g_dance', 'Dance') } as Record<string, string>)[g] ?? g);
@@ -50,7 +50,7 @@ export function MovingPeople({ navigation, route }: any) {
   const again = () => { setLost(''); setFlat(false); setGo(x => x + 1); }, sound = !!said && got.sound !== false && !!can?.sound;
   return <View style={{ gap: S.md }}>
     {flat ? <View style={{ alignItems: 'center', gap: S.sm }}><View style={{ flexDirection: 'row' }}>{[one, ...(sec ? [sec] : [])].map(p => <Image key={p.id} source={src(p)} style={{ width: sec ? 150 : 240, height: sec ? 150 : 240, borderRadius: 18, backgroundColor: C.line }} accessibilityLabel={personSays(p.id)} />)}</View><Text style={[T.small, { textAlign: 'center' }]} accessibilityLiveRegion="polite">{$t(K + 'flat', 'This phone cannot show them moving right now, so here is a still picture.')}</Text><Btn small kind="ghost" title={$t(K + 'retry', 'Try again')} onPress={again} /></View>
-      : <LivePhoto engine="avatarMove" navigation={navigation} stillLow at={at} real={{ data }} mine={!!data.own} voice={said && got.sound !== false ? () => asSound(said.uri) : undefined} onMade={() => { if (data.own) void call('POST', '/me/avatar/used').catch(() => {}); }} onReady={c => { setCan(c); if (!c.gl) setFlat(true); }} onAct={(k, v) => { if (k === 'gl' && v === false) setFlat(true); if (k === 'lost') setLost(String(v)); }} />}
+      : <LivePhoto engine="avatarMove" navigation={navigation} stillLow at={at} real={{ data, ...(got.place ? { offer: { bg: { x: got.place.name, why: $t(K + 'today', 'For today: {name}').replace('{name}', got.place.festival) } } } : {}) }} mine={!!data.own} voice={said && got.sound !== false ? () => asSound(said.uri) : undefined} onMade={() => { if (data.own) void call('POST', '/me/avatar/used').catch(() => {}); }} onReady={c => { setCan(c); if (!c.gl) setFlat(true); }} onAct={(k, v) => { if (k === 'gl' && v === false) setFlat(true); if (k === 'lost') setLost(String(v)); }} />}
     {lost && !flat ? <View style={{ gap: S.sm }}><Text style={T.small} accessibilityLiveRegion="polite">{$t(K + 'lost', 'This person did not load. Check your connection, or choose somebody else.')}</Text><Btn small kind="ghost" title={$t(K + 'retry', 'Try again')} onPress={again} /></View> : null}
     {canTwo && got.moves.length ? <View style={row}><Chip label={$t(K + 'one', 'One person')} active={!both} onPress={() => setTwo(false)} /><Chip label={$t(K + 'two', 'Two people')} active={both} onPress={() => setTwo(true)} /></View> : null}
     <View style={{ gap: 6 }}><Text style={T.h3} accessibilityRole="header">{$t(K + 'who', 'Who')}</Text>{faces(who, got.people, first)}

@@ -105,16 +105,33 @@ def people(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     return {"people": [{"id": i, "image": f"/avatar-people/{MARK}/{i}.webp"} for i in _people(db, u)]}
 
 
+FLOWERS = {"marigold", "lotus", "hibiscus", "blossom", "tulip", "lily", "konna"}
+
+
+def place_of(look: dict | None) -> str | None:
+    """The place for moving people that fits a festival's own, confirmed day (festival_looks.current): lamps, flowers, lanterns, snow, or none. By what its look already shows; a quiet or serious day has none."""
+    from .festival_looks import book
+    if not look or not look.get("main"): return None
+    x = book()["by"].get(look.get("id") or "") or look; scene, art = str(x.get("scene") or "").removeprefix("page:"), x.get("art")
+    if x.get("calm") or scene in ("calm", "quiet", "none"): return None
+    if scene == "snowlights" or art == "snowflake": return "Snow"
+    if scene in ("lantern", "lanterns", "starpaper", "greenlight", "geostar"): return "Lanterns"
+    if "lamp" in scene or scene in ("diya", "candles") or x.get("fall") == "diyas" or art in ("diya", "candle"): return "Lamps"
+    return "Flowers" if x.get("fall") == "petals" or art in FLOWERS else None
+
+
 @router.get("/me/avatar-maker/moves")
 def moves(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    """For the page of moving people (features.avatarMove): who and which movements the admin offers, for one and for two, and whether the person's own avatar and voice may be used. What somebody makes with them never comes here."""
+    """For the page of moving people (features.avatarMove): who and which movements the admin offers, for one and for two, and whether the person's own avatar and voice may be used, and the place that fits today when it is a festival of theirs (it is only offered first). What somebody makes with them never comes here."""
     from .realtime import feature
     from .adult import is_known_adult
+    from .festival_looks import current
     from .user_app import AVATAR_DUO, AVATAR_MOVES, setting
     if not feature(db, u, "avatarMove"): raise HTTPException(404, "Not available")
     ids = _people(db, u); on = setting(db, "defaults.avatar.moves", u) or []; own = setting(db, "defaults.avatar.moveOwn", u) is True and feature(db, u, "myAvatar") and is_known_adult(u)      # the recipe itself: GET /me/avatar, with its own rules
+    look = current(db, u); place = place_of(look)
     return {"people": [{"id": i, "image": f"/avatar-people/{MARK}/{i}.webp"} for i in ids], "moves": [m for m in AVATAR_MOVES if m in on],
-            "two": [m for m in AVATAR_DUO if m in (setting(db, "defaults.avatar.moveTwo", u) or [])] if len(ids) > 1 else [], "own": own, "sound": setting(db, "defaults.avatar.moveSound", u) is True}
+            "two": [m for m in AVATAR_DUO if m in (setting(db, "defaults.avatar.moveTwo", u) or [])] if len(ids) > 1 else [], "own": own, "sound": setting(db, "defaults.avatar.moveSound", u) is True, "place": {"name": place, "festival": look["name"]} if place else None}
 
 
 @router.get("/avatar-people/{mark}/{pid}.webp")

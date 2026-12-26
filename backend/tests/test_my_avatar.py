@@ -227,3 +227,11 @@ def test_the_joined_scripts_can_be_read():
     from app import eye_page as Y
     if not (node := shutil.which("node")): pytest.skip("no node here")
     for n in ("eye.mjs", "face.mjs"): r = subprocess.run([node, "--input-type=module", "--check", "-"], input=Y.OWN[n][0], capture_output=True); assert r.returncode == 0, f"{n}: {r.stderr.decode()[:300]}"
+
+
+def test_build_and_height_are_steps_and_old_rows_open_unchanged(client, riya, on):
+    assert put(client, riya, {"recipe": RECIPE}).status_code == 200
+    with SessionLocal() as db: r = db.get(M.KV, (K.NS, ME)); r.value = {**r.value, "recipe": {k: v for k, v in r.value["recipe"].items() if k not in ("build", "height")}}; db.commit()
+    got = client.get("/me/avatar", headers=riya).json()["mine"]["recipe"]; assert got["hair"] == RECIPE["hair"] and not got.get("build") and not got.get("height")
+    assert put(client, riya, {"recipe": {**RECIPE, "build": -2, "height": 1}}).status_code == 200; got = row()["recipe"]; assert (got["build"], got["height"]) == (-2, 1)
+    for bad in ({"build": 3}, {"height": -3}, {"height": 1.5}, {"build": "2"}, {"weight": 1}): assert put(client, riya, {"recipe": {**RECIPE, **bad}}).status_code == 422, bad

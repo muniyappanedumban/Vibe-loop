@@ -134,6 +134,18 @@ def test_two_people_the_own_avatar_and_the_voice_are_the_admins_choice(client, r
     mine["defaults.avatar.people"] = ["bangs"]; assert ask()["two"] == [], "two need two"
     monkeypatch.setitem(BASE["features"], "avatarMaker", False); assert client.get("/me/avatar-maker/moves", headers=riya).status_code == 404
 
+def test_the_place_of_a_festival_is_offered_on_its_own_day_only(client, riya, monkeypatch):
+    from app import festival_looks as F
+    from app.avatar_maker import place_of
+    from app.live27.move import OPTIONS
+    by = F.book()["by"]; at = lambda i, **m: place_of({"id": i, "main": True, "scene": "", "art": "", **m})
+    assert [at(i) for i in ("diwali", "onam", "eid-al-fitr", "christmas", "losar", "guru-nanak-jayanti")] == ["Lamps", "Flowers", "Lanterns", "Lanterns", "Snow", "Lamps"]
+    assert at("diwali", main=False) is None and place_of(None) is None and not [i for i, x in by.items() if (x.get("calm") or x["scene"] in ("calm", "page:quiet", "none")) and at(i)], "no place on a quiet day, none on the days around"
+    places = next(o for o in OPTIONS if o[1] == "movePlace")[7]["options"]; assert {p for i in by if (p := at(i))} == {"Lamps", "Flowers", "Lanterns", "Snow"} <= set(places)
+    ask = lambda: client.get("/me/avatar-maker/moves", headers=riya).json()["place"]; _both(monkeypatch); monkeypatch.setitem(BASE["features"], "avatarMove", True); assert ask() is None, "the festival looks are off"
+    monkeypatch.setattr(F, "current", lambda db, u: {"id": "onam", "name": "Onam", "main": True, "scene": "page:pookalam"}); assert ask() == {"name": "Flowers", "festival": "Onam"}
+
+
 def test_every_offered_person_has_a_whole_dressed_body():
     import gzip, json, pathlib, struct
     d = pathlib.Path(__file__).parents[1] / "app/assets/live/p"; assert {f.stem for f in d.glob("*.bin")} == set(AVATAR_PEOPLE)

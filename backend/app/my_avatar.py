@@ -43,6 +43,7 @@ class Recipe(Strict):
     skin: str = Field(pattern=HEX); hairColour: str = Field(pattern=HEX); lips: str = Field(pattern=HEX); eyes: str = Field(pattern=HEX); cloth: str = Field("#1F9E9A", pattern=HEX)
     hair: Literal["None", "Long", "Waves", "Bob", "Bun", "Curls", "Short", "Fade", "Headscarf", "Turban"] = "Short"; beard: Literal["None", "Stubble", "Moustache", "Beard"] = "None"
     glasses: Literal["None", "Round", "Square"] = "None"; brows: int = Field(1, ge=0, le=2, strict=True); extra: Literal["None", "Earrings", "Bindi"] = "None"
+    build: int = Field(0, ge=-2, le=2, strict=True); height: int = Field(0, ge=-2, le=2, strict=True)      # of the body on the page of moving people; what was kept before has 0
 
 
 class Wear(Strict): clothes: str | None = Field(None, max_length=24); ground: str | None = Field(None, max_length=24)

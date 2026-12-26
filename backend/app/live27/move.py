@@ -7,7 +7,7 @@ ENGINES = [
 ]
 # (engine, setting, control on the page, label, type, default, help, limits, steps in one)
 OPTIONS = [
-    ("avatarMove", "movePlace", "bg", "Moving 3D people: place", "enum", "Studio", "People can choose another.", {"options": ["Studio", "Sunset", "Night", "Garden", "Party"]}, 0),
+    ("avatarMove", "movePlace", "bg", "Moving 3D people: place", "enum", "Studio", "People can choose another. On a festival day of their state the place that fits stands first in their list; nothing is chosen for them.", {"options": ["Studio", "Sunset", "Night", "Garden", "Party", "Lamps", "Flowers", "Lanterns", "Snow"]}, 0),
     ("avatarMove", "moveNear", "nr", "Moving 3D people: how near", "enum", "Whole", "People can choose another.", {"options": ["Whole", "Half", "Face"]}, 0),
     ("avatarMove", "moveCamera", "cm", "Moving 3D people: camera", "enum", "Slow", "Slow: sways a little. Round: goes all the way round.", {"options": ["Slow", "Still", "Round"]}, 0),
     ("avatarMove", "moveLight", "li", "Moving 3D people: light", "enum", "Day", "People can choose another.", {"options": ["Day", "Studio", "Evening"]}, 0),

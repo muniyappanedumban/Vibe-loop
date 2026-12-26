@@ -2639,7 +2639,11 @@ export const LIVE = {
      "Sunset",
      "Night",
      "Garden",
-     "Party"
+     "Party",
+     "Lamps",
+     "Flowers",
+     "Lanterns",
+     "Snow"
     ]
    },
    {
