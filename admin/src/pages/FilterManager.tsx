@@ -33,13 +33,13 @@ export function FilterManager() {
     {data?.looks ? <NewFilters looks={data.looks} cats={data.lookCats ?? []} busy={busy} save={save} put={put} /> : null}
     <h3>The old list</h3>
     <p style={{ opacity: 0.75 }}>People see it only while New filters is off for them, or in an app from before it. Old posts keep a matching look.</p> <SwitchHere k={'filterCatalog'} />
-    <Card title="Categories">
+    <Card title="Categories">{data ? null : <p className="muted">{err ? 'This part could not be loaded.' : 'Loading…'}</p>}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
         {(data?.cats ?? []).map(c => <label key={c.name} style={{ display: 'flex', gap: 6, alignItems: 'center' }}><Toggle on={c.on} disabled={busy} label={`Category ${c.name}`} onClick={() => save({ cats: { [c.name]: !c.on } })} />{c.name}</label>)}
       </div>
     </Card>
     <Card title={`Filters (${shown.length})`}>
-      <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+      <div className="row" style={{ marginBottom: 8 }}>
         <input aria-label="Search filters" placeholder="Search name, category or id" value={q} onChange={e => setQ(e.target.value)} />
         <select aria-label="Kind" value={kind} onChange={e => setKind(e.target.value)}><option value="all">All</option><option value="photo">Photo</option><option value="video">Video</option></select>
       </div>
