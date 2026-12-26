@@ -21,6 +21,7 @@ router = APIRouter(tags=["avatar"])
 POSES = ("plain", "talk", "blink", "laugh"); WORDS = "2026-12-26"      # the version of the question the person said yes to
 KEPT, SENT, MOST_BYTES = "my-avatar-kept.png", "my-avatar.png", 1_572_864
 AVATAR, VOICE = "Avatar", "Made voice"
+MADE = "AI-made"      # made from a clip or picture of RAJI: the post says so (ai_label.py), no word is drawn into the picture
 _A = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
 GONE = "Your avatar is not here any more. Choose somebody else or make it again."
 
@@ -122,16 +123,23 @@ def in_use(db: Session, uid: str) -> None:
 
 # ---------------------------------------------------------------- marks
 def mark(db: Session, uid: str, mid: str, *what: str) -> None:
-    """This one file has the own avatar or a made voice in it. The caller commits."""
+    """This one file has the own avatar, a made voice or something of RAJI in it. The caller commits."""
     if what: kv_put(db, MINE.NS_PICTURE, mid, {"by": uid, "at": M.now_ms(), "what": sorted(set(what))})
 
 
 def marks(db: Session, ids) -> set[str]:
-    """What these files say of themselves: Avatar, Made voice."""
+    """What these files say of themselves: Avatar, Made voice, AI-made."""
+    from .rji_studio import CLIP_NAMES
     ids = list(ids); out: set[str] = set()
+    if not ids: return out
     for v in db.scalars(select(M.KV.value).where(M.KV.ns == MINE.NS_PICTURE, M.KV.key.in_(ids))): out |= set((v or {}).get("what") or [AVATAR])
-    if db.scalar(select(M.MediaFile.id).where(M.MediaFile.id.in_(ids), M.MediaFile.name == "rji-ai.wav").limit(1)): out.add(VOICE)
+    for name in db.scalars(select(M.MediaFile.name).where(M.MediaFile.id.in_(ids), M.MediaFile.name.in_(("rji-ai.wav", *CLIP_NAMES)))): out.add(VOICE if name == "rji-ai.wav" else MADE)
     return out
+
+
+def pass_on(db: Session, uid: str, mid: str, *sources) -> None:
+    """A new file goes on saying what the files it was made from say (ids or addresses; None is nothing). The caller commits."""
+    if (ids := {mid_of(x) for x in sources if isinstance(x, str) and x}) and (got := marks(db, ids)): mark(db, uid, mid, *got, *marks(db, [mid]))
 
 
 def mid_of(url: str) -> str: return str(url).split("/")[-1].split("?")[0].split(".")[0]
@@ -144,10 +152,9 @@ def people_in(p) -> list[dict]:
 
 def labels(db: Session, uid: str, p) -> tuple[list[str], bool]:
     """(the small words for the picture, was any of it made by a machine) for a film."""
-    from .rji_studio import CLIP_NAMES
     from .studio_project import files
     ids = [mid_of(x) for x in files(p)]; got = marks(db, ids) | ({AVATAR} if any(la.get("who") == "mine" for la in people_in(p)) else set())
-    return sorted(got), bool(got) or db.scalar(select(M.MediaFile.id).where(M.MediaFile.id.in_(ids), M.MediaFile.name.in_(CLIP_NAMES)).limit(1)) is not None
+    return sorted(got - {MADE}), bool(got)
 
 
 def check(db: Session, u: M.User, p) -> None:

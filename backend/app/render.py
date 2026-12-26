@@ -317,9 +317,9 @@ def _new_media(db: Session, owner: str, path: str, kind: str, mime: str, ext: st
     mf = M.MediaFile(id=mid, owner_id=owner, mime=mime, size=os.path.getsize(dest), kind=kind, public=True, duration_sec=dur,
                      scan_status=(src.scan_status if src else "clean"), name=None)
     db.add(mf)
-    if src:      # one's own avatar or a made voice in the source: the new file says so too (avatar_use.py)
-        from .avatar_use import mark, marks
-        mark(db, owner, mid, *marks(db, [src.id]))
+    if src:      # one's own avatar, a made voice or something of RAJI in the source: the new file says so too (avatar_use.py)
+        from .avatar_use import pass_on
+        pass_on(db, owner, mid, src.id)
     return mf, f"/media/{mid}.{ext}"
 
 def process(db: Session, job_row: M.KV) -> str:
@@ -500,6 +500,7 @@ def _process(db: Session, job_row: M.KV) -> str:
     src_mf, wish = srcs[0], (p.edit or {}).get("goLive")
     edit["captions"] = (q.edit or {}).get("captions")      # saved meanwhile too; the trim and speed are the ones the file was made with
     vid_mf, vid_url = _new_media(db, p.author_id, tmp_vid, "video", "video/mp4", "mp4", src_mf)
+    from .avatar_use import pass_on; pass_on(db, p.author_id, vid_mf.id, *(x.id for x in srcs if x))      # also the other half of a duet
     if (_lim := _too_long(db, p, vid_mf, vid_url)) is not None:
         return finish("failed", f"Rendered video is {round(vid_mf.duration_sec)} s — longer than the {_lim} s allowed")
     _, poster_url = _new_media(db, p.author_id, tmp_jpg, "image", "image/jpeg", "jpg", src_mf)

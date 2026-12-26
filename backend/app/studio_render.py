@@ -466,7 +466,7 @@ def run(job: dict) -> dict:
         try: U.check(db, owner, p)      # asked again: an avatar may be deleted, or people switched off
         except HTTPException as e: raise CantMake(f"{str(e.detail).rstrip('.')}.")
         people = {i.id: U.pictures(db, job["owner"], la["who"], la.get("wear") or "") for i in items(p, "overlay") if isinstance(la := (i.model_extra or {}).get("layer"), dict) and la.get("kind") == "person"}
-        said = U.labels(db, job["owner"], p)[0]
+        said, by_ai = U.labels(db, job["owner"], p)
         kinds = {m.id: m.kind for m in db.scalars(select(M.MediaFile).where(M.MediaFile.id.in_({x[7:].split(".")[0] for x in files(p)})))}
     voiced = heard_by(p, total := seconds(p)); from . import studio_person as SP
     prm = job["params"]; held: dict[str, str] = {}; over = meets(p)
@@ -571,8 +571,8 @@ def run(job: dict) -> dict:
             for x in held.values(): release(x)
     note = "Made in the best quality your videos have" if not prm.get("test") and short < SF.HEIGHT[prm["quality"]] else None
     if missed: note = (note + ". " if note else "") + f"{missed} stickers could not be drawn"
-    got = SF._keep(job, final, mid, fmt, "video/webm" if fmt == "webm" else SF.VIDEO[fmt][2], "video", said)
-    if shown: got["cover"] = SF._keep(job, shown, shown_id, "jpg", "image/jpeg", "image", said)["out"]
+    got = SF._keep(job, final, mid, fmt, "video/webm" if fmt == "webm" else SF.VIDEO[fmt][2], "video", (says := {*said, *([U.MADE] if by_ai and not said else [])}))
+    if shown: got["cover"] = SF._keep(job, shown, shown_id, "jpg", "image/jpeg", "image", says)["out"]
     return {**got, "checks": checks, "madeAt": f"{W}x{H}", **({"note": note} if note else {})}
 
 

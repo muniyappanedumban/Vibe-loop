@@ -71,8 +71,8 @@ def make_clip(b: ClipIn, u: M.User = Depends(current_user), db: Session = Depend
     db.add(out)
     from .routes_trust import on_new_media
     on_new_media(db, out, dest, u)      # checked like any upload
-    from .avatar_use import mark, marks
-    mark(db, u.id, mid, *marks(db, [src_id]))      # a piece of a made voice is a made voice
+    from .avatar_use import pass_on
+    pass_on(db, u.id, mid, src_id)      # a piece of a made voice is a made voice
     audit(db, u.handle, "sound.clip", f"{mf.id} {b.start:.1f}-{b.end:.1f}s video={mf.kind == 'video'}"); db.commit()
     from .media_links import link
     url = f"/media/{mid}.m4a"; return {"mediaUrl": url, "view": link(db, url, u.id), "durationSec": out.duration_sec, "fromVideo": mf.kind == "video"}
