@@ -600,7 +600,7 @@
     "screen": "MentorMatch"
   },
   "addons.glow.hiddenGems": {
-    "name": "Hidden Gems",
+    "name": "Hidden gems from people",
     "purpose": "Recommend and upvote local places",
     "category": "social",
     "place": "Explore",
@@ -747,7 +747,7 @@
     "screen": "HabitBuddies"
   },
   "addons.hush.tripPlanner": {
-    "name": "Trip Planner",
+    "name": "Trip planner in chats",
     "purpose": "Day-by-day itinerary in chats",
     "category": "utility",
     "place": "Groups",
@@ -957,7 +957,7 @@
     "screen": "DailyDoodlePrompt"
   },
   "addons.glow.creatorMilestones": {
-    "name": "Creator Milestones",
+    "name": "Follower milestone cards",
     "purpose": "100 / 1k / 10k follower cards fans congratulate",
     "category": "social",
     "place": "Creator Studio",
@@ -999,7 +999,7 @@
     "screen": "HushNightOwl"
   },
   "addons.hush.groupRoles": {
-    "name": "Group Roles",
+    "name": "Group role labels",
     "purpose": "Admin-given role labels in group chats",
     "category": "social",
     "place": "Groups",
@@ -1945,7 +1945,7 @@
     "place": "Messages"
   },
   "chatCopy": {
-    "name": "Copy text",
+    "name": "Copy a message",
     "purpose": "Copy a message",
     "category": "core",
     "place": "Messages"
@@ -2809,7 +2809,7 @@
     "place": "Safety and account"
   },
   "languagePacks": {
-    "name": "Other languages",
+    "name": "App in other languages",
     "purpose": "Translated app, after a native speaker checked it",
     "category": "core",
     "place": "Settings"
@@ -3671,7 +3671,7 @@
     "place": "Settings"
   },
   "reviews": {
-    "name": "Reviews",
+    "name": "Reviews: main switch",
     "purpose": "Master switch for reviews",
     "category": "core",
     "place": "Business"
@@ -3881,7 +3881,7 @@
     "place": "Extensions"
   },
   "sfMultilingual": {
-    "name": "Other languages",
+    "name": "Overlays in other languages",
     "purpose": "Overlays in other languages",
     "category": "utility",
     "place": "Extensions"
@@ -4549,7 +4549,7 @@
     "screen": "PostQr"
   },
   "copyText": {
-    "name": "Copy text",
+    "name": "Copy a caption or a comment",
     "purpose": "Long-press a caption or comment to copy its text",
     "category": "utility",
     "place": "Feed posts, comments"

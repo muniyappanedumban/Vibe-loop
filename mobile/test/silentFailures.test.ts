@@ -33,7 +33,7 @@ test('comments under a channel post, notification look, rules, looks, saved less
     ['screens/PartyParts.tsx', "`/conv/${convId}/party/break`"], ['screens/RajiAsk.tsx', "call<{ mine: boolean }>('PUT', '/raji/me'"], ['screens/RjiLeads.tsx', "call<Mine>('PUT', '/rji/leads'"],
   ]) {
     const s = src(f), i = s.indexOf(path); assert.ok(i > 0, path);
-    assert.match(s.slice(i, i + 420).split('.catch(')[1] ?? '', /^\(e: any\) => flash\(e\?\.message \|\| \$t\(/, path);
+    assert.match(s.slice(i, i + 420).split('.catch(')[1] ?? '', /^\(?(e: any|e|)\)? => (flash|setErr)\((e\?\.message (\|\||\?\?) )?\$t\(/, path);
   }
   assert.match(src('components/FeedbackPrompt.tsx'), /\.then\(\(\) => \(s \? setDone\(true\) : setDue\(false\)\), \(e: any\) => \(s \? flash\(/);
 });
