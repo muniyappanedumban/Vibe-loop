@@ -50,6 +50,26 @@ def _done(session):
 def _undone(session, transaction): _done(session)
 
 
+def once(db: Session, key, work):
+    """A fact many helpers of one page ask for (which plan a person has, who they are for the rules: 44 and 24 times on one page): worked out one time while the page
+    only reads. It stays inside this session, and any write, lock, commit, rollback or AGE seconds end it. Don't change what comes back: the next helper gets the same."""
+    facts = db.info.get("facts"); now = time.monotonic()
+    if facts is None: return work()
+    if now - facts.get("at", now) > AGE: facts.clear()
+    if key not in facts: said = work(); facts.setdefault("at", now); facts[key] = said      # after the work: what it writes itself ends the older facts first
+    return facts[key]
+
+
+def _forget(session, *_):
+    if facts := session.info.get("facts"): facts.clear()
+
+for _what in ("after_commit", "after_soft_rollback", "after_flush"): event.listen(Db, _what, _forget)
+
+@event.listens_for(Db, "do_orm_execute")
+def _wrote(state):
+    if not state.is_select or getattr(state.statement, "_for_update_arg", None) is not None: _forget(state.session)
+
+
 def watch(engine, place):
     @event.listens_for(engine, "before_cursor_execute")
     def spoil(conn, cursor, statement, params, context, many):
