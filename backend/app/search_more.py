@@ -1,6 +1,8 @@
-"""Owner 19 Dec redesign (vibeloop10): one search also finds home helpers and the person's own shop orders.
+"""Owner 19 Dec redesign (vibeloop10): one search also finds home helpers and the person's own shop orders; since 26 Dec what the Shop sells, its stores and (on the phone) the app's own parts.
 features.searchMore OFF (admin + each person). Extends search_all's finders; nothing new is searched while it is off.
   helpers  open home-help, cook and guide stores the viewer may see (home_services' own rule), by name or town
+  items    things on sale in the Shop, through the Shop's own conditions and with its own card (the price of now); only while the Shop is open to the viewer
+  stores   open stores by name or town, the same conditions; helpers are the kind above
   orders   the viewer's OWN shop orders, by order number; nobody else's order is ever read"""
 from sqlalchemy import func, or_, select
 from .config_resolver import BASE
@@ -27,6 +29,33 @@ def helpers(db, u, q: str, n: int) -> list:
     from .search_all import _authors_ok
     ok = _authors_ok(db, u, {s.owner_id for s in rows})
     return [{"id": s.id, "name": s.name, "side": s.kind, "town": s.town, "picture": s.logo} for s in rows if s.owner_id in ok and H.mine(s)["on"]][:n]
+
+
+def _shop(db, u) -> bool:
+    from .feature_center import may
+    return _on(db, u) and bool(may(db, u, "shop"))
+
+
+def items(db, u, q: str, n: int) -> list:
+    if not _shop(db, u): return []
+    from . import models as M, routes_shop as R, shop_view as V
+    from .search_all import _first
+    I = V.I; ws = R.words(q)
+    if not ws: return []
+    rows = [tuple(r) for r in db.execute(V.base().where(*V.visible(u), *(I.find.like(f"%{w}%", escape="\\") for w in ws)).order_by(*_first(db, u, M.Product.title, q, I.sold.desc(), I.at.desc()), I.product_id).limit(n))]
+    if not rows: return []
+    return [{"id": c["id"], "name": c["name"], "price": c["price"], "store": c["store"]["name"], "picture": c["picture"]} for c in R._cards(db, R._look(db, u)[0], rows)]
+
+
+def stores(db, u, q: str, n: int) -> list:
+    if not _shop(db, u): return []
+    from . import home_services as H, models as M, shop_view as V
+    from .routes_search2 import esc
+    from .search_all import _first
+    T = V.ST; like = f"%{esc(q)}%"
+    rows = db.scalars(select(T).join(M.User, M.User.id == T.owner_id).where(*V.visible(u)[2:], func.coalesce(T.kind, "").not_in(tuple(H.PART)), or_(func.lower(T.name).like(like, escape="\\"), func.lower(func.coalesce(T.town, "")).like(like, escape="\\")))
+                      .order_by(*_first(db, u, T.name, q, T.name), T.id).limit(n)).all()
+    return [{"id": s.id, "name": s.name, "town": s.town, "picture": s.logo} for s in rows]
 
 
 def orders(db, u, q: str, n: int) -> list:
