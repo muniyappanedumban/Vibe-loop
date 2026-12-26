@@ -6477,5 +6477,13 @@
   "shopSlotPlan": {"name": "Only free times to choose", "line": "At checkout people see only the times that still have a free place, and the next free time."},
   "shopSettle": {"name": "When money is sent", "line": "Set the days money goes to stores and delivery people, hold it with a reason, correct it, and answer their questions."},
   "rajiHelpers": {"name": "RAJI: 15 helpers for staff", "line": "Each helper counts what stands still in one part: bookings, lifts, prices, bills. It changes nothing. Each one has its own on and off."},
-  "rajiBookingHelp": {"name": "Help pages: bookings and bills", "line": "Help pages about bookings, lifts, prices, GST, opening a store and driving. Only pages a person published are shown."}
+  "rajiBookingHelp": {"name": "Help pages: bookings and bills", "line": "Help pages about bookings, lifts, prices, GST, opening a store and driving. Only pages a person published are shown."},
+  "storeReviews": {
+    "name": "Reviews of stores and deliveries",
+    "line": "After an order or a visit people can rate the store and how it was brought."
+  },
+  "reviewRules": {
+    "name": "Rules for reviews",
+    "line": "Staff take a review down only for a written reason. The writer is told why and can ask again."
+  }
 }

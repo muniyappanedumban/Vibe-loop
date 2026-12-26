@@ -124,6 +124,8 @@ def signs(db: Session, days: int = 30, most: int = 5000) -> dict[str, list[str]]
     """{review: why it looks false}. Hints only, and never shown to anybody but the staff."""
     R = M.Review; rows = db.execute(select(R.id, R.author_id, R.rating, R.text, R.at, S.ShopItem.store_id, M.User.created_at, S.ShopReviewMore.line_id).join(S.ShopItem, S.ShopItem.product_id == R.target_id).join(M.User, M.User.id == R.author_id).outerjoin(S.ShopReviewMore, S.ShopReviewMore.review_id == R.id)
                                     .where(R.type == "product", R.status == "visible", R.at > M.now_ms() - days * DAY).order_by(R.at.desc()).limit(most)).all()
+    from .shop_store_reviews import ON, sign_rows
+    if SA.live(db, ON): rows = [*rows, *sign_rows(db, M.now_ms() - days * DAY, most)]
     out: dict[str, list[str]] = {}; words: dict[str, list] = {}; pair: dict[tuple, list] = {}; burst: dict[tuple, list] = {}; team: dict[str, set] = {}
     def add(rs, why):
         for r in rs: out.setdefault(r.id, []).append(why)
@@ -146,14 +148,14 @@ def signs(db: Session, days: int = 30, most: int = 5000) -> dict[str, list[str]]
 
 @SA.desk("false-reviews", "False reviews", area="shop_help", group="Support", part="shopReviews", by_place=False)
 def _reviews(db: Session, a: M.User, q: SA.Ask) -> dict:
-    why = signs(db); rows = db.execute(select(M.Review, M.Product.title).join(M.Product, M.Product.id == M.Review.target_id).where(M.Review.id.in_(why)).order_by(M.Review.at.desc()).limit(q.limit)).all() if why else []
-    return {"head": ["Product", "Stars", "Words", "Why we ask", "When"], "note": "These are hints. Open one and decide.", "rows": [{"id": r.id, "cells": [t, r.rating, r.text[:120], " · ".join(why[r.id]), {"at": r.at}]} for r, t in rows]}
+    why = signs(db); rows = db.execute(select(M.Review, M.Product.title).select_from(M.Review).outerjoin(M.Product, M.Product.id == M.Review.target_id).where(M.Review.id.in_(why)).order_by(M.Review.at.desc()).limit(q.limit)).all() if why else []
+    return {"head": ["Product", "Stars", "Words", "Why we ask", "When"], "note": "These are hints. Open one and decide.", "rows": [{"id": r.id, "cells": [t or "A store or a delivery", r.rating, r.text[:120], " · ".join(why[r.id]), {"at": r.at}]} for r, t in rows]}
 
 @SA.one("false-reviews")
 def _review(db: Session, a: M.User, rid: str) -> dict | None:
     r = db.get(M.Review, rid); p = db.get(M.Product, r.target_id) if r and r.type == "product" and db.get(S.ShopItem, r.target_id) else None
-    if not p: return None
-    return {"title": p.title, "tags": [r.status], "facts": [["Stars", "", r.rating], ["Words", "", r.text], ["Why we ask", "", " · ".join(signs(db).get(rid, [])) or "Nothing"]], "actions": [] if r.author_id == a.id or r.status != "visible" else [{"key": "hide", "name": "Hide this review", "danger": True}, {"key": "keep", "name": "It is real"}]}
+    if not p and not (r and r.type in ("store", "visit", "delivery")): return None
+    return {"title": p.title if p else "A store or a delivery", "tags": [r.status], "facts": [["Stars", "", r.rating], ["Words", "", r.text], ["Why we ask", "", " · ".join(signs(db).get(rid, [])) or "Nothing"]], "actions": [] if r.author_id == a.id or r.status != "visible" else [{"key": "hide", "name": "Hide this review", "danger": True}, {"key": "keep", "name": "It is real"}]}
 
 @SA.act("false-reviews")
 def _review_act(db: Session, a: M.User, rid: str, action: str, reason: str, values: dict) -> dict:

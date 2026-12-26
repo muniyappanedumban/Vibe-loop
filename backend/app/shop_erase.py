@@ -25,6 +25,7 @@ def erase(db: Session, uid: str) -> None:
     db.execute(update(Job).where(Job.sender_id == uid).values(from_addr="", from_lat=None, from_lng=None), execution_options={"synchronize_session": False})      # where their store was
     db.execute(update(Job).where(Job.driver_id == uid, Job.state == "taken").values(state="open", driver_id=None))      # not picked up yet: another driver can take it
     db.execute(update(S.ShopBanner).where(S.ShopBanner.person_id == uid).values(creative={}, change=None, words=[]))
+    from .shop_store_reviews import forget; forget(db, select(Review.id).where(Review.author_id == uid))      # what their reviews said before
     rated = list(db.scalars(select(Review.target_id).where(Review.author_id == uid, Review.type == "product")))      # their reviews go, and their stars with them
     db.execute(delete(Review).where(Review.author_id == uid, Review.type == "product"), execution_options={"synchronize_session": False})
     from .shop_reviews import recount
