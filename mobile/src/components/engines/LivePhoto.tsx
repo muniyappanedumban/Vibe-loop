@@ -8,6 +8,7 @@ import { useEngineRun } from '../../lib/engineRun';
 import { bakeFrag, PLAIN } from '../../lib/glBake';
 import { ALBUM, clipSecs, forPage, heard, LiveKey, MAY_PHOTO, NO_CUT, Own, ownOf, pageAddress, startValues, tell, TYPED, WORDS_ONLY } from '../../lib/liveEngines';
 import { pickMany, pickMedia } from '../../lib/media';
+import { FILE as MINE } from '../../lib/myAvatar';
 import { toCreate } from '../../lib/toCreate';
 import { C, S, T } from '../../theme/tokens';
 import { SlideBar } from '../SlideBar';
@@ -40,7 +41,8 @@ const words = (): Record<string, string> => ({
   Whip: $t(K + 'p_whip', 'Whip'), Punch: $t(K + 'p_punch', 'Punch'), Burn: $t(K + 'p_burn', 'Burn'), Shatter: $t(K + 'p_shatter', 'Shatter'), Drip: $t(K + 'p_drip', 'Drip'), Liquid: $t(K + 'p_liquid', 'Liquid'), Melt: $t(K + 'p_melt', 'Melt'), ...Object.assign({}, ...more().map(p => p.drawn)),
 });
 /** The picked photo as text for the page, not larger than it needs. */
-async function asText(f: { uri: string; width?: number; height?: number }, most = 1600): Promise<string> {
+async function asText(f: { uri: string; width?: number; height?: number; name?: string }, most = 1600): Promise<string> {
+  if (f.name?.startsWith(MINE)) { if (f.uri.startsWith('data:image/png')) return f.uri; if (Platform.OS !== 'web') { const F: any = await import('expo-file-system/legacy'); return `data:image/png;base64,${await F.readAsStringAsync(f.uri, { encoding: 'base64' })}`; } }      // my own avatar keeps its see-through background: the page cuts along it
   const p = await bakeFrag(f.uri, f.width ?? 0, f.height ?? 0, PLAIN, {}, most); if (p.uri.startsWith('data:')) return p.uri;
   const F: any = await import('expo-file-system/legacy'); const b = await F.readAsStringAsync(p.uri, { encoding: 'base64' }); F.deleteAsync(p.uri, { idempotent: true }).catch(() => {}); return `data:image/jpeg;base64,${b}`;
 }

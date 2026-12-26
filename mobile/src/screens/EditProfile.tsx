@@ -67,8 +67,9 @@ export function EditProfile({ navigation, route }: any) {
   const ins = useSafeAreaInsets(); const [f, setF] = useState<any>({}); const passportOn = usePassportOn(), loopPass = useSwitch('loopPassport'); const [busy, setBusy] = useState(false);
   const gBio = useMojiField(f.social_bio ?? '', v => setF((x: any) => (v.length > 160 ? x : { ...x, social_bio: v }))); const hBio = useMojiField(f.chat_bio ?? '', v => setF((x: any) => (v.length > 140 ? x : { ...x, chat_bio: v })));   /* an emoji that would pass the limit is not put in (never cut half-way) */   // L124: the same emoji keyboard as captions and comments (its own admin switch)
   useEffect(() => { if (!p) chat.loadAll().catch(() => {}); }, []);
-  const base = React.useRef<string>('');
+  const base = React.useRef<string>(''); const mineOn = useSwitch('myAvatar'), made = route?.params?.made as { field: 'avatar_social' | 'avatar_chat'; url: string } | undefined;
   useEffect(() => { if (p) setF({ name: p.name, tagline: (p as any).tagline ?? '', social_bio: p.social_bio, chat_bio: p.chat_bio, pronouns: p.pronouns ?? '', links: (p.links ?? []).join(' '), state: p.state ?? '', last_seen_visible: p.last_seen_visible !== false, avatar_social: p.avatar_social, avatar_chat: p.avatar_chat, cover: p.cover, profile_video: p.profile_video }); }, [p]);
+  useEffect(() => { if (!p || !made?.url || !['avatar_social', 'avatar_chat'].includes(made.field)) return; setF((x: any) => ({ ...x, [made.field]: made.url })); show($t('app.screens.EditProfile.avatar_ready', 'Avatar ready. Tap Save.')); }, [!!p, made?.url]);      // from My avatar: nothing changes before Save
   // Rules of hooks: the baseline effect and the unsaved guard stay ABOVE the signed-out early return.
   useEffect(() => { if (!base.current && Object.keys(f).length) base.current = JSON.stringify(f); }, [f]);
   const signedIn = useSession(x => x.mode === 'online' && !!x.token);   // reactive: online() read once could miss the session arriving after the first paint
@@ -122,6 +123,7 @@ export function EditProfile({ navigation, route }: any) {
       {f.avatar_social || f.avatar_chat ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
         {f.avatar_social ? <Btn small kind="ghost" icon="trash" title={$t('app.screens.EditProfile.remove_glow_photo', 'Remove Glow photo')} onPress={() => setF((x: any) => ({ ...x, avatar_social: null }))} /> : null}
         {f.avatar_chat ? <Btn small kind="ghost" icon="trash" title={$t('app.screens.EditProfile.remove_hush_photo', 'Remove Hush photo')} onPress={() => setF((x: any) => ({ ...x, avatar_chat: null }))} /> : null}</View> : null}
+      {mineOn ? <Btn small kind="ghost" icon="user" title={$t('app.screens.EditProfile.my_avatar', 'My avatar from my photo')} onPress={() => navigation.navigate('MyAvatar')} style={{ marginTop: S.sm }} /> : null}
       <AvatarMaker onUse={(field, url) => { setF((x: any) => ({ ...x, [field]: url })); show('Avatar ready — tap Save'); }} />
       {hushShown() ? <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.EditProfile.two_faces_friends_in_hush_see_your_hush_", "Two Faces: friends in Hush see your Hush photo & bio; everyone in Glow sees the Glow ones.")}</Text> : null}
       <Card style={{ marginTop: 12 }}>

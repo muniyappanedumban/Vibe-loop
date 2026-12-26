@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { call, online, useSession } from './api';
 import { onLeave, same, scope } from './accountScope';
 
-export type DocKey = 'terms' | 'privacy' | 'marketing' | 'voice';
+export type DocKey = 'terms' | 'privacy' | 'marketing' | 'voice' | 'face';
 export type DocState = { current: string; acceptedVersion: string | null; accepted: boolean; needsConsent: boolean; at: number | null };
 export type Consents = { documents: Record<DocKey, DocState>; needsConsent: DocKey[] };
 
@@ -12,8 +12,9 @@ export const DOCS: Record<DocKey, { title: string; what: string; required: boole
   privacy: { title: 'Privacy Policy', what: 'What we collect, why, how long we keep it, who it is shared with, and your rights to see, fix or erase it.', required: true },
   marketing: { title: 'Offers & news (optional)', what: 'Occasional emails or notifications about new features and offers. Off unless you turn it on; the app works the same either way.', required: false },
   voice: { title: 'Voice help with Saathi (optional)', what: 'Lets you speak to Saathi and hear replies. Your voice is used only to answer that request. Off unless you turn it on; you can turn it off any time, and typing always works.', required: false },
+  face: { title: 'My avatar from my photos (optional)', what: 'Lets your phone look at the shape of the face in photos you choose, to draw an avatar. The photos are not sent and not kept. Only steps, colours and your choices are kept. Taking this back deletes that avatar.', required: false },
 };
-export const docUrl = (d: DocKey) => `${useSession.getState().apiUrl.replace(/\/+$/, '')}/_site/legal/${d === 'marketing' || d === 'voice' ? 'privacy' : d}`;
+export const docUrl = (d: DocKey) => `${useSession.getState().apiUrl.replace(/\/+$/, '')}/_site/legal/${d === 'marketing' || d === 'voice' || d === 'face' ? 'privacy' : d}`;
 
 export const useConsents = create<{ c: Consents | null; load: () => Promise<Consents | null>; give: (d: DocKey, accepted: boolean) => Promise<void> }>((set, get) => ({
   c: null,

@@ -57,7 +57,7 @@ export function quality(l) {
   if (!l.length) return null; const front = l.reduce((a, b) => abs(b.yaw) + abs(b.pitch) < abs(a.yaw) + abs(a.pitch) ? b : a), light = cl(max(st(.3, .7, front.white), st(.24, .55, front.eyeWhite)) - st(.18, .5, front.side) * .5), angle = cl(1 - st(8, 34, abs(front.yaw)) * .7 - st(12, 32, abs(front.pitch)) * .5) * (.55 + .45 * st(90, 230, front.px));
   const sides = l.some(m => m.yaw > 14) + l.some(m => m.yaw < -14), many = l.length === 1 ? .35 : cl(.45 + .12 * (l.length - 1) + .14 * sides);
   let apart = 0; if (l.length > 1) { const a = PROPS.map((_, i) => l.reduce((s, m) => s + m.s[i], 0) / l.length); for (const m of l) apart = max(apart, m.s.reduce((s, v, i) => s + (i === 7 || i === 15 || i === 16 ? 0 : min(12, abs(v - a[i]))), 0) / (PROPS.length - 3)); }
-  const mixed = apart > 3.2, all = min(light, angle) * .7 + many * .3 - (mixed ? .3 : 0); return { light: word(light), angle: word(angle), photos: l.length, word: word(min(all, min(light, angle) + .25, l.length > 1 ? 1 : .7)), ...(mixed ? { mixed: true } : {}) };
+  const mixed = apart > 1.5, all = min(light, angle) * .7 + many * .3 - (mixed ? .3 : 0); return { light: word(light), angle: word(angle), photos: l.length, word: word(min(all, min(light, angle) + .25, l.length > 1 ? 1 : .7)), ...(mixed ? { mixed: true } : {}) };
 }
 /** Several photos become one set of steps: the one from the front knows widths and heights best, one from the side knows how far nose and chin stand out. */
 export function together(T, l) {

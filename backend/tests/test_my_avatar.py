@@ -115,3 +115,10 @@ def test_said_plainly():
 
 def test_the_page(client):
     r = client.get("/eye?do=face"); csp = r.headers["content-security-policy"]; assert r.status_code == 200 and "face_fit" not in r.headers and "camera=()" in r.headers["permissions-policy"]; assert "form-action 'none'" in csp and "default-src 'none'" in csp
+
+
+def test_a_post_with_it_is_marked(client, riya):
+    from app.ai_label import made_by_raji
+    with SessionLocal() as db:
+        for i, n in (("mavone", "my-avatar.png"), ("mavtwo", "my-avatar-1766.jpg"), ("mavthree", "holiday.png")): db.add(M.MediaFile(id=i, owner_id=ME, mime="image/png", size=1, kind="image", name=n))
+        db.flush(); assert [made_by_raji(db, M.Post(media_url=f"/media/{i}.png", media=[])) for i in ("mavone", "mavtwo", "mavthree")] == [True, True, False]; db.rollback()

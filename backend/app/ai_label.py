@@ -18,6 +18,7 @@ from .security import audit
 router = APIRouter()
 BASE["features"].setdefault("aiLabels", False)
 NS = "aiLabel"
+MY_AVATAR = "my-avatar"      # a picture of a person's own avatar (my_avatar.py; the app gives it this name): it is drawn, so its post always says so
 
 
 def on(db: Session, u: M.User | None) -> bool:
@@ -32,7 +33,7 @@ def made_by_raji(db: Session, p: M.Post) -> bool:
     """Is one of its files a clip RAJI Studio made? Those are AI-made whatever the author says."""
     from .rji_studio import CLIP_NAMES
     ids = [str(x).split("/")[-1].split("?")[0].split(".")[0] for x in [p.media_url, *((m or {}).get("url") for m in p.media or [])] if x]
-    return any((m := db.get(M.MediaFile, i)) and m.name in CLIP_NAMES for i in ids)
+    return any((m := db.get(M.MediaFile, i)) and (m.name in CLIP_NAMES or (m.name or "").startswith(MY_AVATAR)) for i in ids)
 
 
 def set_by_author(db: Session, u: M.User, p: M.Post, ai_made: bool | None):

@@ -19,14 +19,14 @@ export function faceAt(mood: Mood, t: number): Face {
   return { ...alive, ...(mood === 'Happy' ? { happy: true, open: 0.55 + 0.2 * Math.sin(t * 3) } : mood === 'Wow' ? { open: 1, brow: 2.2 } : mood === 'Wink' ? { smile: 1.2, wink: (t * 0.5) % 1 < 0.45 } : { blink: 1, smile: 0.8 }) };
 }
 export type Part = { d: string; f?: string; s?: string; w?: number; o?: number; even?: boolean; clip?: 'head' | 'body' };
-const HEAD = 'M-22-8C-22-35 22-35 22-8 22 14 12 28 0 28-12 28-22 14-22-8Z', BODY = 'M-50 150L-50 96C-50 56-30 46-11 41L11 41C30 46 50 56 50 96L50 150Z';
+export const HEAD = 'M-22-8C-22-35 22-35 22-8 22 14 12 28 0 28-12 28-22 14-22-8Z', BODY = 'M-50 150L-50 96C-50 56-30 46-11 41L11 41C30 46 50 56 50 96L50 150Z';
 export const CLIPS = { head: HEAD, body: BODY };
-const BEHIND: Record<string, string> = { Long: 'M-27-6C-31-43 31-43 27-6L31 50C16 57-16 57-31 50Z', Waves: 'M-26-6C-31-44 31-44 26-6 36 4 26 14 33 24 36 36 24 42 26 50 12 54-12 54-26 50-24 42-36 36-33 24-26 14-36 4-26-6Z', Bob: 'M-26-4C-31-42 31-42 26-4L29 18C24 27 14 25 12 18L-12 18C-14 25-24 27-29 18Z' };
-const FRONT: Record<string, string> = { Short: 'M-24-3C-29-40 28-44 24-3 21-15 14-20 4-19-6-18-18-17-24-3Z', Long: 'M-23 2C-26-37 26-37 23 2 19-14 9-22-1-25-5-14-16-9-23 2Z', Waves: 'M-23 0C-26-38 27-38 23 0 19-12 14-18 6-24-2-12-15-10-23 0Z', Bob: 'M-24-3C-26-37 26-37 24-3 12-13-10-13-24-3Z', Bun: 'M-23-5C-25-35 25-35 23-5 16-19-16-19-23-5Z', Fade: 'M-21-13C-21-36 21-36 21-13 12-22-12-22-21-13Z' };
+export const BEHIND: Record<string, string> = { Long: 'M-27-6C-31-43 31-43 27-6L31 50C16 57-16 57-31 50Z', Waves: 'M-26-6C-31-44 31-44 26-6 36 4 26 14 33 24 36 36 24 42 26 50 12 54-12 54-26 50-24 42-36 36-33 24-26 14-36 4-26-6Z', Bob: 'M-26-4C-31-42 31-42 26-4L29 18C24 27 14 25 12 18L-12 18C-14 25-24 27-29 18Z' };
+export const FRONT: Record<string, string> = { Short: 'M-24-3C-29-40 28-44 24-3 21-15 14-20 4-19-6-18-18-17-24-3Z', Long: 'M-23 2C-26-37 26-37 23 2 19-14 9-22-1-25-5-14-16-9-23 2Z', Waves: 'M-23 0C-26-38 27-38 23 0 19-12 14-18 6-24-2-12-15-10-23 0Z', Bob: 'M-24-3C-26-37 26-37 24-3 12-13-10-13-24-3Z', Bun: 'M-23-5C-25-35 25-35 23-5 16-19-16-19-23-5Z', Fade: 'M-21-13C-21-36 21-36 21-13 12-22-12-22-21-13Z' };
 const n = (v: number) => (Math.round(v * 100) / 100).toString();
-const oval = (x: number, y: number, a: number, b = a) => `M${n(x - a)} ${n(y)}a${n(a)} ${n(b)} 0 1 0 ${n(a * 2)} 0a${n(a)} ${n(b)} 0 1 0 ${n(-a * 2)} 0Z`;
-const box = (x: number, y: number, w: number, h: number, r: number) => `M${n(x + r)} ${n(y)}h${n(w - 2 * r)}a${n(r)} ${n(r)} 0 0 1 ${n(r)} ${n(r)}v${n(h - 2 * r)}a${n(r)} ${n(r)} 0 0 1 ${n(-r)} ${n(r)}h${n(2 * r - w)}a${n(r)} ${n(r)} 0 0 1 ${n(-r)} ${n(-r)}v${n(2 * r - h)}a${n(r)} ${n(r)} 0 0 1 ${n(r)} ${n(-r)}Z`;
-const darker = (h: string, t: number) => between(h, '#1a0820', t);
+export const oval = (x: number, y: number, a: number, b = a) => `M${n(x - a)} ${n(y)}a${n(a)} ${n(b)} 0 1 0 ${n(a * 2)} 0a${n(a)} ${n(b)} 0 1 0 ${n(-a * 2)} 0Z`;
+export const box = (x: number, y: number, w: number, h: number, r: number) => `M${n(x + r)} ${n(y)}h${n(w - 2 * r)}a${n(r)} ${n(r)} 0 0 1 ${n(r)} ${n(r)}v${n(h - 2 * r)}a${n(r)} ${n(r)} 0 0 1 ${n(-r)} ${n(r)}h${n(2 * r - w)}a${n(r)} ${n(r)} 0 0 1 ${n(-r)} ${n(-r)}v${n(2 * r - h)}a${n(r)} ${n(r)} 0 0 1 ${n(r)} ${n(-r)}Z`;
+export const darker = (h: string, t: number) => between(h, '#1a0820', t);
 /** back: behind the shoulders and turned with the head; body: never turned; front: the head. */
 export function drawYou(y: You, e: Face = {}): { back: Part[]; body: Part[]; front: Part[] } {
   const ox = (e.lx ?? 0) * 5, oy = (e.ly ?? 0) * 4, hc = COLOURS[y.colour], skin = SKINS[y.skin], sh = darker(skin, 0.2), scarf = y.hair === 'Headscarf', beard = y.extra === 'Beard' && !scarf; const back: Part[] = [], body: Part[] = [], F: Part[] = [];
