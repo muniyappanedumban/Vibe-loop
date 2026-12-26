@@ -6139,5 +6139,7 @@
   "whatIf": {"name": "What would this switch do?", "line": "Before you turn a switch on, it shows about how many people would get it, in which states, and how much work it brings. It only reads."},
   "ifThen": {"name": "Rules in plain words", "line": "Write a rule without code: when something happens too often, tell these staff, put it on the risk desk or hold the payouts. Every rule is tested on the last 30 days first."},
   "refundSend": {"name": "Refunds from the admin panel", "line": "A button on the Refunds page sends a refund back through the payment company, after a second question. Off: staff send it by hand and write its number."},
-  "playBilling": {"name": "Google Play payment", "line": "People who have the app from the Play Store can pay for a plan with Google Play. Your own UPI stays first everywhere else."}
+  "playBilling": {"name": "Google Play payment", "line": "People who have the app from the Play Store can pay for a plan with Google Play. Your own UPI stays first everywhere else."},
+  "payoutTax": {"name": "Tax held back on creators' payouts (TDS)", "line": "Holds back income tax from creators' payouts by the rule finance sets under Tax rules, with the CA's reference. No rule: nothing is held back."},
+  "taxHanded": {"name": "Tax paid to the government", "line": "Finance writes down GST and TDS it has paid, with the challan number, so what is owed goes down in the books. It moves no money."}
 }

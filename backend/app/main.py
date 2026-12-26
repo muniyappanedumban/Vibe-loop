@@ -551,7 +551,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
         "user": {"id": u.id, "name": u.name, "handle": u.handle, "role": u.role},
         "loops": [loop_json(db, l, _rs.get(l.id, []), _left, viewer=u.id) for l in loops],
         "txns": [{"id": t.id, "kind": t.kind, "from": t.from_name, "gross": t.gross, "fee": t.fee, "at": t.at, "demo": t.demo} for t in db.scalars(select(M.Txn).where(M.Txn.creator_id == u.id).order_by(M.Txn.at.desc()).limit(N))],
-        "payouts": [{"id": p.id, "amount": p.amount, "status": p.status, "at": p.at, "tokenId": p.token_id} for p in db.scalars(select(M.Payout).where(M.Payout.creator_id == u.id).order_by(M.Payout.at.desc()).limit(N))],
+        "payouts": __import__("app.payout_tax", fromlist=["listed"]).listed(db, db.scalars(select(M.Payout).where(M.Payout.creator_id == u.id).order_by(M.Payout.at.desc()).limit(N))),
         "notices": [{"id": n.id, "module": n.module or "social", "kind": n.kind, "title": n.title, "body": n.body, "at": n.at, "read": n.read, "route": n.route, "params": v2common.shown_params(n)} | ({"why": NL.why_of(n)} if _why else {}) for n in db.scalars(select(M.Notice).where(M.Notice.user_id == u.id).order_by(M.Notice.at.desc(), M.Notice.id.desc()).limit(100))],
         "audit": [{"id": str(a.id), "at": a.at, "actor": a.actor, "action": a.action, "detail": a.detail} for a in db.scalars(select(M.Audit).where(M.Audit.actor == u.handle).order_by(M.Audit.id.desc()).limit(50))],
         "assets": [{"id": a.id, "title": a.title, "kind": a.kind, "hue": a.hue, "synthetic": a.synthetic, "coreIdentity": a.core_identity, "versions": a.versions} for a in db.scalars(select(M.Asset).where(M.Asset.owner_id == u.id).limit(N))],
@@ -682,7 +682,7 @@ def balance(db, u) -> int:
     Seeded demo Txn rows are display-only and never withdrawable."""
     from .ledger import balances
     return balances(db, u.id)["available"]
-class PayoutIn(BaseModel): amount: float = Field(gt=0, le=100_000_000); approvalToken: str = Field(max_length=2048)  # rupees
+class PayoutIn(BaseModel): amount: float = Field(gt=0, le=100_000_000); approvalToken: str = Field(max_length=2048); tax: int | None = Field(default=None, ge=0)  # rupees; tax: the paise held back that the person saw before signing (payout_tax.py)
 @app.post("/payouts")
 def request_payout(b: PayoutIn, u: M.User = Depends(require("creator", "owner")), db: Session = Depends(get_db)):
     from .trust import start_activity; start_activity(db, u, "creator_payouts")
@@ -701,12 +701,14 @@ def request_payout(b: PayoutIn, u: M.User = Depends(require("creator", "owner"))
     from .payouts import kyc_ok
     if not kyc_ok(db, u.id): raise HTTPException(403, "Add your payout details and get them verified (KYC) before cashing out")
     if paise > balance(db, u): raise HTTPException(400, "Amount exceeds available balance")
+    from . import payout_tax as PT; w = PT.work(db, u.id, paise)      # None unless finance set a rule
+    if b.tax is not None and b.tax != (w["tax"] if w else 0): raise HTTPException(409, {"code": "tax_changed", "message": "The tax on this payout has changed since you looked. Look at the new amount and sign again"})
     tok = consume_approval(db, u, b.approvalToken, "payout", js_num(b.amount))  # same text as the client's `${amount}`
     from .money_settled import may_begin; may_begin(db, u.id, leaving_may=True)   # somebody leaving takes their money out first
     p = M.Payout(creator_id=u.id, amount=paise / 100, token_id=tok.jti); db.add(p); db.flush()
-    ledger.reserve_payout(db, u.id, p.id, paise)
+    ledger.reserve_payout(db, u.id, p.id, paise); PT.keep(db, p.id, w)
     audit(db, u.handle, "payout.request", f"{b.amount:g}"); db.commit()
-    return {"id": p.id, "amount": p.amount, "status": p.status, "at": p.at, "tokenId": p.token_id}
+    return {"id": p.id, "amount": p.amount, "status": p.status, "at": p.at, "tokenId": p.token_id, **PT.rupees(paise, w["tax"] if w else 0)}
 
 # ---------- misc creator ----------
 @app.post("/notices/read")
@@ -1278,7 +1280,8 @@ def admin_payouts(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=
     rows = db.execute(select(M.Payout, M.User.handle).join(M.User, M.User.id == M.Payout.creator_id).order_by(M.Payout.at.desc(), M.Payout.id).offset(offset).limit(page(limit))).all()
     from .ledger import PayoutHold
     on = {x.creator_id: {"reason": x.reason, "by": x.by, "at": x.at} for x in db.scalars(select(PayoutHold).where(PayoutHold.creator_id.in_({p.creator_id for p, _ in rows} or {""})))}
-    return [{"id": p.id, "creator": h, "creatorId": p.creator_id, "amount": p.amount, "status": p.status, "at": p.at, "reviewedBy": p.reviewed_by, "hold": on.get(p.creator_id)} for p, h in rows]   # approving and sending wait while it is on (ledger.payable)
+    from . import payout_tax as PT; t = PT.many(db, [p.id for p, _ in rows])
+    return [{"id": p.id, "creator": h, "creatorId": p.creator_id, "amount": p.amount, "status": p.status, "at": p.at, "reviewedBy": p.reviewed_by, "hold": on.get(p.creator_id), **PT.rupees(p.amount_paise, (t.get(p.id) or {}).get("tax") or 0)} for p, h in rows]   # approving and sending wait while it is on (ledger.payable)
 class Decide(BaseModel): decision: str = Field(max_length=20); approvalToken: str = Field(max_length=2048)
 @app.post("/admin/payouts/{pid}/decide")
 def admin_decide(pid: str, b: Decide, a: M.User = Depends(perm("payouts.approve")), db: Session = Depends(get_db)):
@@ -1693,7 +1696,7 @@ from . import script_together; app.include_router(script_together.router)  # L12
 from . import lead_billing as _lead_billing; app.include_router(_lead_billing.router)  # #347 lead billing, join caps, limits
 from . import lead_price as _lead_price; app.include_router(_lead_price.router)  # lead price rules + revenue by source (leadPriceRules OFF)
 from . import routes_invoice_register as _inv_reg; app.include_router(_inv_reg.router)  # R193 invoice register (invoiceRegister, OFF)
-from . import tax_rules as _tax_rules; app.include_router(_tax_rules.router)
+from . import tax_rules as _tax_rules, payout_tax as _payout_tax; app.include_router(_tax_rules.router); app.include_router(_payout_tax.router)
 from . import early_access as _early; app.include_router(_early.router)  # L1415 creator early access (earlyAccess, OFF)  # owner decision 2: TDS/TCS, SAC, promo credit (taxRules, OFF)
 from . import shop_shipping as _shop_ship; app.include_router(_shop_ship.router)  # owner decision 5: delivery of chat orders + seller KYC (shopShipping, OFF)
 from . import shop_proof as _shop_proof; app.include_router(_shop_proof.router)  # owner 16 Dec: packing photos and the buyer's answer (orderProof, OFF)

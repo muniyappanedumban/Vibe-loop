@@ -17,7 +17,7 @@ export interface OverviewSpan { accounts: number; active: number; posts: number;
 export interface MoneyNow { plansRunning: number; plansLate: number; plansEnded: number; paymentsWaiting: number; paymentsToCheck: number; refundsWaiting: number }
 export interface Overview { queues?: Record<string, number>; money?: MoneyNow | null; periods?: Record<'day' | 'week' | 'month', OverviewSpan>; users: number; creators: number; loops: number; reactions: number; posts: number; openReports: number; pendingPayouts: number | null; pendingPrivacy: number; gross: number | null; fees: number | null }
 export interface Report { id: string; reporter: string; target: string; reason: string; reasonCode: string | null; status: string; at: number }
-export interface ApiPayout { id: string; creator: string; creatorId?: string; amount: number; status: string; at: number; reviewedBy: string | null; hold?: { reason: string; by: string; at: number } | null }
+export interface ApiPayout { id: string; creator: string; creatorId?: string; amount: number; /** rupees held back and sent (payoutTax) */ tax?: number; net?: number; status: string; at: number; reviewedBy: string | null; hold?: { reason: string; by: string; at: number } | null }
 export interface AuditRow { id: number; at: number; actor: string; action: string; detail: string }
 export interface PrivacyReq { id: string; user: string; kind: string; status: string; at: number; overdue?: boolean; undated?: boolean; deleteAt?: number | null; held?: boolean; moneySince?: number; heldSince?: number; first?: { action: string; by: string; until: number; reason?: string | null } | null }
 export interface ApiAnnouncement { id: string; title: string; body: string; audience: string; by: string; at: number }

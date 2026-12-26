@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 from . import models as M
 from .db import get_db
 from .finance_close import CloseIn, NS as DAYS, ReopenIn, _on, _today, figures
@@ -152,6 +152,18 @@ def _tcs_tds(db, s, e):
         if m.get("test"): continue
         if m.get("tcs") or m.get("tds"): yield [_when(x.at), x.store_id, n, x.part_id, _rs(m.get("sold")), _rs(m.get("tcs")), _rs(m.get("tds")), x.state]
 
+def _payout_tax(db, s, e):
+    """Tax held back on creators' payouts (payout_tax.py), for whoever files the return. A PAN stays masked here as everywhere: the full one never leaves the server in a file."""
+    from . import crypto_store as C
+    from .payout_tax import many
+    from .payouts import CreatorKyc as K
+    yield ["asked", "payout", "creator", "name", "pan", "payout amount", "taxed amount", "rate %", "tax", "sent", "section", "year", "status"]
+    rows = db.scalars(select(M.Payout).where(M.Payout.at >= s, M.Payout.at < e).order_by(M.Payout.at, M.Payout.id).limit(ROWS + 1)).all(); t = many(db, [p.id for p in rows])
+    who = {k.creator_id: k for k in db.scalars(select(K).where(K.creator_id.in_({p.creator_id for p in rows if p.id in t} or {""})))}
+    for p in rows:
+        if not (v := t.get(p.id)): continue
+        k = who.get(p.creator_id); yield [_when(p.at), p.id, p.creator_id, k.legal_name if k else "", C.mask(C.decrypt(k.pan_enc)) if k else "", _rs(p.amount_paise), _rs(v["base"]), f"{v['bps'] / 100:g}", _rs(v["tax"]), _rs(p.amount_paise - v["tax"]), v.get("section") or "", v.get("fy") or "", p.status]
+
 def _payouts(db, s, e):
     yield ["time", "payout", "creator", "amount", "status", "checked by"]
     for x in db.scalars(select(M.Payout).where(M.Payout.at >= s, M.Payout.at < e).order_by(M.Payout.at, M.Payout.id).limit(ROWS + 1)): yield [_when(x.at), x.id, x.creator_id, _rs(x.amount_paise), x.status, x.reviewed_by or ""]
@@ -162,7 +174,7 @@ def _utr(db, s, e):
         v = r.value or {}
         if s <= (v.get("at") or 0) < e: yield [_when(v["at"]), r.key, v.get("kind", ""), _rs(v.get("amount")), v.get("utr", ""), v.get("state", ""), v.get("by", ""), v.get("note", "")]
 
-FILES = {"refunds": _refunds, "disputes": _disputes, "journal": _journal, "trial-balance": _trial, "credits": _credits, "service-credits": _service, "ad-wallet": _ads, "gstr3b": _gstr3b, "tcs-tds": _tcs_tds, "payouts": _payouts, "utr-checks": _utr}
+FILES = {"refunds": _refunds, "disputes": _disputes, "journal": _journal, "trial-balance": _trial, "credits": _credits, "service-credits": _service, "ad-wallet": _ads, "gstr3b": _gstr3b, "tcs-tds": _tcs_tds, "payout-tax": _payout_tax, "payouts": _payouts, "utr-checks": _utr}
 
 @router.get("/admin/money/files/{what}")
 def file(what: str, frm: int = Query(alias="from", ge=0), to: int = Query(ge=0), format: str = Query(default="csv", pattern="^(csv|xlsx)$"), a: M.User = Depends(READ), db: Session = Depends(get_db)):
@@ -223,11 +235,11 @@ class BankIn(BaseModel): rows: list[BankRow] = Field(min_length=1, max_length=50
 def bank_check(b: BankIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     """Each settlement booked to the bank, against what the bank shows: the same amount with its reference in the text, else the same amount within four days."""
     from .journal import JournalEntry as E, JournalLine as L
-    day = lambda ms: dt.datetime.fromtimestamp(ms / 1000, ZoneInfo("Asia/Kolkata")).date()  # noqa: E731
+    P = aliased(E); day = lambda ms: dt.datetime.fromtimestamp(ms / 1000, ZoneInfo("Asia/Kolkata")).date()  # noqa: E731, P: a corrected entry and its correction were never at the bank
     lo, hi = min(r.date for r in b.rows), max(r.date for r in b.rows)
     if (hi - lo).days > 366: raise HTTPException(400, "At most one year at once")
     s = int(dt.datetime.combine(lo - dt.timedelta(days=4), dt.time(), ZoneInfo("Asia/Kolkata")).timestamp() * 1000); e = int(dt.datetime.combine(hi + dt.timedelta(days=1), dt.time(), ZoneInfo("Asia/Kolkata")).timestamp() * 1000)
-    books = [{"ref": x.ref, "amount": int(n), "day": day(x.at), "memo": x.memo} for x, n in db.execute(select(E, func.sum(L.amount)).join(L, L.entry_id == E.id).where(L.account == "bank", L.amount > 0, E.test_mode.is_(False), E.at >= s, E.at < e).group_by(E.id).order_by(E.at, E.id))]
+    books = [{"ref": x.ref, "amount": int(n), "day": day(x.at), "memo": x.memo} for x, n in db.execute(select(E, func.sum(L.amount)).join(L, L.entry_id == E.id).where(L.account == "bank", L.amount > 0, E.test_mode.is_(False), E.at >= s, E.at < e, E.reverses_id.is_(None), E.id.not_in(select(P.reverses_id).where(P.reverses_id.is_not(None)))).group_by(E.id).order_by(E.at, E.id))]
     left = list(b.rows); wait, same = [], 0
     for want in (True, False):      # first those that name the reference
         rest = []

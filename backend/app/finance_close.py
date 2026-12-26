@@ -44,7 +44,8 @@ def figures(db: Session, day: str, book: bool = True) -> dict:
     back = int(db.scalar(select(func.coalesce(func.sum(R.Refund.amount), 0)).join(O, O.id == R.Refund.order_id).where(R.Refund.status == "processed", R.Refund.processed_at >= s, R.Refund.processed_at < e, *real)) or 0)
     from .payouts import PayoutTransfer as T
     out = int(db.scalar(select(func.coalesce(func.sum(M.Payout.amount_paise), 0)).join(T, T.payout_id == M.Payout.id).where(T.status == "paid", T.settled_at >= s, T.settled_at < e)) or 0)      # payouts are in rupees
-    from . import journal
+    from . import journal, payout_tax as PT
+    out -= sum(int(v.get("tax") or 0) for v in PT.many(db, db.scalars(select(T.payout_id).where(T.status == "paid", T.settled_at >= s, T.settled_at < e))).values())      # tax held back did not go out with it
     tb = journal.trial_balance(db) if book else {"balanced": None}      # the whole book is summed once, not for each day of a month
     return {"day": day, "paid": paid, "gross": sum(x["amount"] for x in paid.values()), "fees": sum(x["fees"] for x in paid.values()), "refunded": back, "paidOut": out,
             "journalBalanced": tb["balanced"], "currency": "INR"}

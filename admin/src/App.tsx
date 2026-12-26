@@ -94,6 +94,7 @@ import { Enterprise } from './pages/Enterprise';
 import { AdminPages, useHiddenPages } from './pages/AdminPages';
 import { SHOW_IN_MENU } from './wayfinder'; import { FindHelper } from './pages/FindHelper';
 import { AdminTour, startTour } from './pages/AdminTour';
+import { PayoutAmount } from './pages/PayoutTax';
 import type { ApiUser, Overview, MoneyNow, Report, ApiPayout, AuditRow, PrivacyReq, ApiAnnouncement, SearchResult, KV } from './api';
 import { HeldVideo, heldFilter, useCalm } from './calmView';   // L1530 calm viewing for staff
 // Admin speed (vl9, 21 Dec): pages used only by the page switch load when opened, not with the panel.
@@ -1013,7 +1014,7 @@ function Payouts() {
       {sending ? <PayoutSend key={sending} id={sending} close={() => setSending(null)} changed={r.reload} /> : null}
       <Card title="Pending approvals" extra={<LivePill />}>
         <table><thead><tr><th>ID</th><th>Creator</th><th>Amount</th><th>Requested</th><th /></tr></thead><tbody>
-          {pend.map(p => <tr key={p.id}><td className="mono">{p.id}</td><td><b><Who id={p.creatorId}>{p.creator}</Who></b>{p.hold ? <><br /><small role="note"><b>Payouts on hold</b>: {p.hold.reason}, since {when(p.hold.at)} ({p.hold.by})</small></> : null}</td><td className="num">{inr(p.amount)}</td><td className="muted">{when(p.at)}</td>
+          {pend.map(p => <tr key={p.id}><td className="mono">{p.id}</td><td><b><Who id={p.creatorId}>{p.creator}</Who></b>{p.hold ? <><br /><small role="note"><b>Payouts on hold</b>: {p.hold.reason}, since {when(p.hold.at)} ({p.hold.by})</small></> : null}</td><td className="num"><PayoutAmount p={p} /></td><td className="muted">{when(p.at)}</td>
             <td className="r">{pending?.id === p.id ? <div className="confirm"><span>Approval token <code>{pending.tokenId}</code> · expires {when(pending.expiresAt)}</span>
               <button disabled={busy} className={'btn sm ' + (pending.decision === 'approved' ? 'prism' : 'danger')} onClick={confirm}>Confirm {pending.decision === 'approved' ? 'approve' : 'reject'}</button>
               <button className="btn sm ghost" onClick={() => setPending(null)}>Cancel</button></div>
@@ -1022,7 +1023,7 @@ function Payouts() {
         </tbody></table>
       </Card>
       <Card title="History"><table><thead><tr><th>ID</th><th>Creator</th><th>Amount</th><th>Requested</th><th>Reviewed by</th><th>Status</th></tr></thead><tbody>
-        {r.data!.filter(p => p.status !== 'pending_review').map(p => <tr key={p.id}><td className="mono">{p.id}</td><td><Who id={p.creatorId}>{p.creator}</Who>{p.hold && p.status === 'approved' ? <><br /><small role="note"><b>Payouts on hold</b>: {p.hold.reason}, since {when(p.hold.at)} ({p.hold.by})</small></> : null}</td><td className="num">{inr(p.amount)}</td><td className="muted">{when(p.at)}</td><td>{p.reviewedBy ?? '—'}</td><td><St v={p.status} /> <button className="btn sm ghost" aria-label={`Details of payout ${p.id}`} onClick={() => setSending(p.id)}>{p.status === 'approved' ? 'Send…' : 'Details'}</button></td></tr>)}
+        {r.data!.filter(p => p.status !== 'pending_review').map(p => <tr key={p.id}><td className="mono">{p.id}</td><td><Who id={p.creatorId}>{p.creator}</Who>{p.hold && p.status === 'approved' ? <><br /><small role="note"><b>Payouts on hold</b>: {p.hold.reason}, since {when(p.hold.at)} ({p.hold.by})</small></> : null}</td><td className="num"><PayoutAmount p={p} /></td><td className="muted">{when(p.at)}</td><td>{p.reviewedBy ?? '—'}</td><td><St v={p.status} /> <button className="btn sm ghost" aria-label={`Details of payout ${p.id}`} onClick={() => setSending(p.id)}>{p.status === 'approved' ? 'Send…' : 'Details'}</button></td></tr>)}
         {!r.data!.some(p => p.status !== 'pending_review') && <tr><td colSpan={6} className="empty">No decided payouts yet.</td></tr>}
       </tbody></table></Card>
     </>;

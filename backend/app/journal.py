@@ -15,6 +15,7 @@ Chart of accounts (normal balance in brackets):
   revenue_ads              [revenue]   recognised ad spend
   deferred_revenue         [liability] subscription revenue paid for but not yet earned (LS-5; released daily)
   tax_payable              [liability] GST collected on platform supplies, owed to the government (LS-3; only when GST is on)
+  tds_payable              [liability] income tax held back from creators' payouts, owed to the government (payout_tax.py; only with a rule)
   gateway_fees             [expense]   payment gateway charges (MDR) deducted from settlements (LS-6)
   gst_input_credit         [asset]     GST charged on gateway fees, claimable as input tax credit (LS-6)
   shop_wallet              [liability] what stores and delivery people keep for LoopVib's plans and fees (party = the person)
@@ -24,15 +25,15 @@ Chart of accounts (normal balance in brackets):
   adjustments_expense      [expense]   goodwill credits and corrections paid to creators
 Signed amounts below: debit = positive, credit = negative."""
 from collections import defaultdict
-from sqlalchemy import String, Integer, BigInteger, ForeignKey, Index, select, func
-from sqlalchemy.orm import Mapped, mapped_column, Session
+from sqlalchemy import String, Integer, BigInteger, ForeignKey, Index, and_, or_, select, func
+from sqlalchemy.orm import Mapped, aliased, mapped_column, Session
 from sqlalchemy.exc import IntegrityError
 from .db import Base
 from . import models as M
 
 ACCOUNTS = {"gateway_clearing": "asset", "bank": "asset", "creator_payable": "liability", "advertiser_wallet": "liability",
             "revenue_commission": "revenue", "revenue_subscription": "revenue", "revenue_ads": "revenue", "adjustments_expense": "expense", "creator_rewards": "expense",
-            "tax_payable": "liability", "deferred_revenue": "liability",
+            "tax_payable": "liability", "tds_payable": "liability", "deferred_revenue": "liability",
             "gateway_fees": "expense", "gst_input_credit": "asset", "receivable": "asset", "shop_wallet": "liability", "shop_held": "liability", "shop_payable": "liability", "shop_delivery_cost": "expense"}      # receivable: debit notes not paid yet
 PARTY_ACCOUNTS = {"creator_payable", "advertiser_wallet", "shop_wallet", "shop_payable"}      # shop_wallet: the person; shop_payable: the store
 
@@ -149,8 +150,10 @@ def on_payout(db: Session, payout_id: str, creator_id: str, amount: int, paid: b
     """paid=True: money left our bank. paid=False after a paid payout bounced: it comes back."""
     sbx = (reference or "").startswith("SBX-")  # sandbox payouts never touch the real bank account
     memo = f"[sandbox] {reference}" if sbx else (reference or "")
-    if paid: post(db, "payout", [("creator_payable", creator_id, amount), ("bank", None, -amount)], idem=f"payout:{payout_id}", ref=payout_id, memo=memo, test_mode=sbx)
-    else: post(db, "payout_return", [("bank", None, amount), ("creator_payable", creator_id, -amount)], idem=f"payout_return:{payout_id}", ref=payout_id, memo=memo, test_mode=sbx)
+    from .payout_tax import held
+    t = held(db, payout_id); lines = [("creator_payable", creator_id, amount), ("bank", None, t - amount), ("tds_payable", None, -t)]      # t: tax held back, owed to the government and not to them
+    if paid: post(db, "payout", lines, idem=f"payout:{payout_id}", ref=payout_id, memo=memo, test_mode=sbx)
+    else: post(db, "payout_return", [(a, p, -n) for a, p, n in lines], idem=f"payout_return:{payout_id}", ref=payout_id, memo=memo, test_mode=sbx)
 
 def on_ad_topup(db: Session, o: M.Order):
     post(db, "ad_topup", [("gateway_clearing", None, o.amount), ("advertiser_wallet", o.ref_id, -o.amount)], idem=f"adtopup:{o.id}", ref=o.id, memo=_tag(o, "ad wallet top-up"), test_mode=o.test_mode)
@@ -174,6 +177,10 @@ def on_ad_refund(db: Session, advertiser_id: str, amount: int, key: str, campaig
 
 
 # ---------------- reports ----------------
+def not_handed_over():
+    """For sums of the GST a month collected: without tax that was paid to the government (payout_tax.py, kind tax_paid) and without the reversal of such an entry."""
+    P = aliased(JournalEntry); return and_(JournalEntry.kind != "tax_paid", or_(JournalEntry.reverses_id.is_(None), JournalEntry.reverses_id.not_in(select(P.id).where(P.kind == "tax_paid"))))
+
 def balances(db: Session, include_test: bool = False, party: bool = False) -> dict:
     q = select(JournalLine.account, *( [JournalLine.party_id] if party else []), func.sum(JournalLine.amount)).join(JournalEntry, JournalEntry.id == JournalLine.entry_id)
     if not include_test: q = q.where(JournalEntry.test_mode == False)  # noqa: E712

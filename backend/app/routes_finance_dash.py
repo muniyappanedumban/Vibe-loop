@@ -52,18 +52,18 @@ def months(frm: str, to: str) -> list[str]:
         if len(out) > 36: raise HTTPException(400, "At most 36 months")
     return out
 
-def _lines(db: Session, start: int | None, end: int, include_test: bool):
+def _lines(db: Session, start: int | None, end: int, include_test: bool, *where):
     """Added up by the database (the journal can hold millions of lines): kind, account, whose ad wallet, amount. Money in and money out stay apart."""
     party = case((J.JournalLine.account == literal_column("'advertiser_wallet'"), J.JournalLine.party_id)); way = J.JournalLine.amount > 0
     q = select(J.JournalEntry.kind, J.JournalLine.account, party, func.sum(J.JournalLine.amount)).join(
-        J.JournalEntry, J.JournalEntry.id == J.JournalLine.entry_id).where(J.JournalEntry.at < end).group_by(J.JournalEntry.kind, J.JournalLine.account, party, way)
+        J.JournalEntry, J.JournalEntry.id == J.JournalLine.entry_id).where(J.JournalEntry.at < end, *where).group_by(J.JournalEntry.kind, J.JournalLine.account, party, way)
     if start is not None: q = q.where(J.JournalEntry.at >= start)
     if not include_test: q = q.where(J.JournalEntry.test_mode == False)  # noqa: E712
     return [(k, acct, p, int(n)) for k, acct, p, n in db.execute(q)]
 
 def flows(db: Session, start: int, end: int, include_test: bool) -> dict:
     f = defaultdict(int)
-    for kind, acct, _, amt in _lines(db, start, end, include_test):
+    for kind, acct, _, amt in _lines(db, start, end, include_test, J.not_handed_over()):      # GST collected in a month stays that, also after it was paid to the government
         if acct == "gateway_clearing":
             if kind in COLLECT_KINDS and amt > 0: f["billings"] += amt
             elif kind == "refund": f["refunds"] += -amt
@@ -88,7 +88,7 @@ def balances_at(db: Session, end: int, include_test: bool) -> dict:
     prepaid = sum(-v for v in wallets.values() if v < 0)          # credit balance = we owe ad time
     receivable = sum(v for v in wallets.values() if v > 0)        # debit balance = agency owes us (credit line)
     subs = -b["deferred_revenue"]  # LS-5: real liability from the journal
-    return {"inClearing": b["gateway_clearing"], "bank": b["bank"], "gstInputCredit": b["gst_input_credit"], "creatorPayable": -b["creator_payable"], "taxPayable": -b["tax_payable"],
+    return {"inClearing": b["gateway_clearing"], "bank": b["bank"], "gstInputCredit": b["gst_input_credit"], "creatorPayable": -b["creator_payable"], "taxPayable": -b["tax_payable"], "tdsPayable": -b["tds_payable"],
             "deferred": {"adWallets": prepaid, "subscriptions": subs, "total": prepaid + subs, "subscriptionsNote": "deferred_revenue balance (released daily over each paid period)"},
             "receivable": receivable}
 

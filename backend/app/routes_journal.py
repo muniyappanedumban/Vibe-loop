@@ -88,8 +88,9 @@ def backfill(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
                                     + ([("creator_payable", o.creator_id, -int(cpart))] if cpart else []), idem=f"refund:{rid}", ref=rid, memo="backfill", test_mode=o.test_mode))
     for e in db.scalars(select(L.LedgerEntry).where(L.LedgerEntry.kind == "adjustment")):
         n["adjustments"] += bool(J.post(db, "adjustment", [("adjustments_expense", None, e.net), ("creator_payable", e.creator_id, -e.net)], idem=e.idem, ref=e.creator_id or "", memo="backfill"))
+    from .payout_tax import held
     for e in db.scalars(select(L.LedgerEntry).where(L.LedgerEntry.kind == "payout", L.LedgerEntry.status == "paid")):
-        n["payouts"] += bool(J.post(db, "payout", [("creator_payable", e.creator_id, -e.net), ("bank", None, e.net)], idem=f"payout:{e.payout_id}", ref=e.payout_id or "", memo="backfill"))
+        n["payouts"] += bool(J.post(db, "payout", [("creator_payable", e.creator_id, -e.net), ("bank", None, e.net + (t := held(db, e.payout_id or ""))), ("tds_payable", None, -t)], idem=f"payout:{e.payout_id}", ref=e.payout_id or "", memo="backfill"))
     try:
         from . import models_ads as A
         for w in db.scalars(select(A.AdWalletEntry)):

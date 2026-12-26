@@ -14,7 +14,7 @@ export const RESULT: Record<string, string> = { received: 'Received', repeat: 'S
 const when = (t: number | null) => t ? new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : 'none yet';
 /** Rupee files for a period: what the server calls it, and what people call it. */
 export const FILES: [string, string][] = [['refunds', 'Refunds'], ['disputes', 'Disputes'], ['journal', 'Every entry in the books'], ['trial-balance', 'Trial balance'], ['ad-wallet', 'Advertisers’ wallets'], ['service-credits', 'Service credits'], ['credits', 'Points'],
-  ['payouts', 'Payouts to creators'], ['gstr3b', 'GSTR-3B summary'], ['tcs-tds', 'TCS and TDS of stores'], ['utr-checks', 'UTRs sent for our own UPI ID']];
+  ['payouts', 'Payouts to creators'], ['gstr3b', 'GSTR-3B summary'], ['tcs-tds', 'TCS and TDS of stores'], ['payout-tax', 'TDS of creators’ payouts'], ['utr-checks', 'UTRs sent for our own UPI ID']];
 export const spanOf = (from: string, to: string) => ({ from: Date.parse(`${from}T00:00:00+05:30`), to: Date.parse(`${to}T00:00:00+05:30`) + 86_400_000 });
 
 export function PayEvents() {
