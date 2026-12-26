@@ -1,4 +1,5 @@
 import { noted } from './noted';
+import { FestivalToday } from './pages/FestivalToday';
 import CountedViewsCard from './pages/CountedViewsCard';
 import { EmojiKeyboardAdmin } from './pages/EmojiKeyboardAdmin';      // the emoji keyboard's switch and packs, shown on the VibeMoji page (it had no place before)
 import SameVideosCard from './pages/SameVideosCard';
@@ -873,6 +874,7 @@ function Dashboard() {
     const fresh = <Fresh r={ov} />; const crit = criticalLines(o, kills, health.data ? true : health.error ? false : null), work = queueRows(o);      // UX 55, 58
     return <>
       {crit.length ? <div className="critbox" role="alert"><b>Needs someone now</b><ul>{crit.map(l => <li key={l.text}>{l.to ? <a className="link" href={`#/${l.to}`}>{l.text}</a> : l.text}</li>)}</ul></div> : null}
+      <FestivalToday />
       <div className="hero">
         <div><h2>Today on LoopVib</h2><p>Every number below is real and comes from the server. {health.data ? 'The server is working.' : health.error ? 'The server did not answer the health check.' : 'Checking the server…'}</p></div>
         <div className="hero-ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" stroke="#EFEFF2" strokeWidth="12" fill="none" /><circle cx="60" cy="60" r="50" stroke="url(#lg2)" strokeWidth="12" fill="none" strokeDasharray="314" strokeDashoffset={314 * (1 - Math.min(1, o.creators / Math.max(1, o.users)))} strokeLinecap="round" transform="rotate(-90 60 60)" /><defs><linearGradient id="lg2"><stop offset="0" stopColor="#5B4CF5" /><stop offset=".6" stopColor="#5B4CF5" /><stop offset="1" stopColor="#5B4CF5" /></linearGradient></defs></svg><div><strong>{o.creators}</strong><span>Creators of {o.users}</span></div></div>

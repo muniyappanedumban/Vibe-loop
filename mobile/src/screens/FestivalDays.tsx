@@ -4,8 +4,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, Share, Text, View } from 'react-native';
 import { AppIconPicker } from '../components/AppIconPicker';
 import { FestArt, FestPic } from '../components/FestivalDay';
+import { FestivalMake } from '../components/FestivalMake';
 import { EmptyNote, ListLoading } from '../components/ListStates';
-import { Btn, Card, Chip, Choices, Field, Header, LoadError, Row, Screen, Section, useToast } from '../components/UI';
+import { Btn, Card, Chip, Choices, Field, Header, LoadError, Row, Screen, Section, ToggleRow, useToast } from '../components/UI';
 import { call } from '../lib/api';
 import { LANG_NAMES, loadConfig, t as $t, useConfig, useSwitch } from '../lib/config';
 import { IN_STATES, stateName } from '../lib/india';
@@ -14,10 +15,10 @@ import { wearNow } from '../theme/festivalWear';
 import type { Festival, Why } from '../theme/festivalLook';
 import { C, S, T } from '../theme/tokens';
 const K = 'app.screens.FestivalDays.';
-type Item = { id: string; name: string; date: string; kind: string; states: string[]; colors: string[]; pat: number[]; hidden?: boolean; greet: string; own?: string; calm?: boolean; pic?: string; why?: Why };
+type Item = { id: string; name: string; date: string; kind: string; states: string[]; colors: string[]; pat: number[]; hidden?: boolean; greet: string; own?: string; calm?: boolean; pic?: string; why?: Why; /** a day of their own district, by its own name */ local?: boolean };
 /** id, name, its states (none: all India), whether it has a picture, a quiet day */
 type Known = [string, string, string[], boolean, boolean];
-type Mine = { noFestivals?: boolean; mode?: string; one?: string; home?: string; hide?: string[]; communities?: string[]; district?: string; lang?: string };
+type Mine = { noFestivals?: boolean; mode?: string; one?: string; home?: string; hide?: string[]; communities?: string[]; district?: string; lang?: string; raji?: boolean };
 type Page = { state: string; now: Festival | null; mine: Mine; communities: string[]; pics: string; names: Known[]; items: Item[] };
 type Words = { who: string; lang: string; text: string }[];
 const day = (d: string) => date(new Date(d + 'T00:00:00+05:30'), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
@@ -40,7 +41,7 @@ function Ready({ id, onUsed }: { id: string; onUsed: () => void }) {
 }
 
 export function FestivalDays({ navigation }: any) {
-  const on = useSwitch('festivalLooks'), scene = useSwitch('festivalScene'), posters = useSwitch('posterMaker'), stickers = useSwitch('photoSticker'), uid = useConfig(s => s.loadedAt); const { toast, show } = useToast();
+  const on = useSwitch('festivalLooks'), scene = useSwitch('festivalScene'), posters = useSwitch('posterMaker'), stickers = useSwitch('photoSticker'), writer = useSwitch('festivalMaker'), local = useSwitch('festivalDistricts'), says = useSwitch('festivalRaji'), uid = useConfig(s => s.loadedAt); const { toast, show } = useToast();
   const [d, setD] = useState<Page | null>(null), [err, setErr] = useState<string | null>(null), [open, setOpen] = useState<string | null>(null), [busy, setBusy] = useState(false), [more, setMore] = useState(false), [all, setAll] = useState(12);
   const load = useCallback(() => { if (!on) return; setErr(null); call<Page>('GET', '/me/festivals').then(setD).catch(e => setErr(e?.message ?? '')); }, [on]); useEffect(load, [load, uid === 0]);
   const put = async (b: Record<string, unknown>) => { if (busy) return; setBusy(true); try { setD(await call<Page>('PUT', '/me/festivals', b)); await loadConfig().catch(() => {}); const c = useConfig.getState().cfg; await wearNow(c.festival ?? null); } catch (e: any) { show(e?.message ?? $t(K + 'not_saved', 'Not saved. Try again.'), 'err'); } finally { setBusy(false); } };
@@ -59,11 +60,11 @@ export function FestivalDays({ navigation }: any) {
         {d.now.why ? <Text style={[T.small, { textAlign: 'center' }]}>{$t(K + 'why', 'Why this look')}: {whyLine(d.now.why, d.state)}</Text> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, justifyContent: 'center' }}>{scene ? <Btn small icon="spark" title={$t(K + 'card', 'Make a card')} onPress={() => card(d.now!.id)} /> : null}{makes(d.now)}<Btn small kind="ghost" title={$t(K + 'words', 'Ready words')} onPress={() => setOpen(o => (o === d.now!.id ? null : d.now!.id))} />
           <Btn small kind="ghost" title={$t(K + 'hide', 'Hide this one')} disabled={busy} onPress={() => void put({ hide: [...hide, d.now!.id] })} /></View>
-        {open === d.now.id ? <View style={{ alignSelf: 'stretch' }}><Ready id={d.now.id} onUsed={() => used(d.now!.id, 'words')} /></View> : null}</Card> : null}
+        {open === d.now.id ? <View style={{ alignSelf: 'stretch' }}><Ready id={d.now.id} onUsed={() => used(d.now!.id, 'words')} /></View> : null}{writer ? <FestivalMake id={d.now.id} /> : null}</Card> : null}
       <Section title={$t(K + 'coming', 'Coming up')}><Card>
         {d.items.filter(x => x.id !== d.now?.id).slice(0, all).map(x => <View key={x.id + x.date}><Row title={x.name} sub={`${day(x.date)} · ${x.states.length ? $t(K + 'state_day', 'State festival') : $t(K + 'india_day', 'All India')}${x.hidden ? ' · ' + $t(K + 'hidden', 'hidden') : ''}`} right={<FestArt f={x} size={32} />} onPress={() => setOpen(o => (o === x.id ? null : x.id))} />
-          {open === x.id ? <View style={{ gap: S.sm, paddingBottom: S.md }}>{x.why ? <Text style={T.small}>{whyLine(x.why, d.state)}</Text> : null}<View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{scene && !x.calm && x.kind !== 'day' ? <Btn small icon="spark" title={$t(K + 'card', 'Make a card')} onPress={() => card(x.id)} /> : null}{x.calm ? null : makes(x)}
-            <Btn small kind="ghost" disabled={busy} title={x.hidden ? $t(K + 'show', 'Show it again') : $t(K + 'hide', 'Hide this one')} onPress={() => void put({ hide: x.hidden ? hide.filter(i => i !== x.id) : [...hide, x.id] })} /></View>{x.calm ? <Text style={T.small}>{$t(K + 'quiet', 'A quiet day. LoopVib keeps its usual look, without effects or greetings.')}</Text> : <Ready id={x.id} onUsed={() => used(x.id, 'words')} />}</View> : null}</View>)}
+          {open === x.id && x.local ? <Text style={[T.small, { paddingBottom: S.md }]}>{$t(K + 'local', 'A day of your district')}: {m.district}</Text> : open === x.id ? <View style={{ gap: S.sm, paddingBottom: S.md }}>{x.why ? <Text style={T.small}>{whyLine(x.why, d.state)}</Text> : null}<View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{scene && !x.calm && x.kind !== 'day' ? <Btn small icon="spark" title={$t(K + 'card', 'Make a card')} onPress={() => card(x.id)} /> : null}{x.calm ? null : makes(x)}
+            <Btn small kind="ghost" disabled={busy} title={x.hidden ? $t(K + 'show', 'Show it again') : $t(K + 'hide', 'Hide this one')} onPress={() => void put({ hide: x.hidden ? hide.filter(i => i !== x.id) : [...hide, x.id] })} /></View>{x.calm ? <Text style={T.small}>{$t(K + 'quiet', 'A quiet day. LoopVib keeps its usual look, without effects or greetings.')}</Text> : <><Ready id={x.id} onUsed={() => used(x.id, 'words')} />{writer ? <FestivalMake id={x.id} /> : null}</>}</View> : null}</View>)}
         {!d.items.length ? <EmptyNote text={$t(K + 'none', 'No confirmed festival day is near. Days appear here after our team has checked them.')} /> : null}
         {d.items.length > all ? <Btn small kind="ghost" title={$t(K + 'more_days', 'More days')} onPress={() => setAll(n => n + 20)} /> : null}</Card></Section>
       <Find d={d} busy={busy} makes={makes} onOne={i => void put({ mode: 'one', one: i, noFestivals: null })} />
@@ -73,10 +74,17 @@ export function FestivalDays({ navigation }: any) {
         {mode === 'one' ? <><Text style={T.small}>{$t(K + 'which', 'Which festival')}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{d.names.filter(([i]) => i === m.one || more).map(([i, n]) => <Chip key={i} label={n} active={i === m.one} onPress={() => { setMore(false); void put({ one: i }); }} />)}{more ? null : <Chip label={$t(K + 'change', 'Change')} onPress={() => setMore(true)} />}</View></> : null}
         <Pick title={$t(K + 'home', 'Festivals of another state too')} note={$t(K + 'home_note', 'For example the state your family comes from')} value={m.home ? stateName(m.home) ?? m.home : null} options={IN_STATES.map(s => [s.code, s.name])} on={v => void put({ home: v })} />
         <Pick title={$t(K + 'lang', 'Language of the greeting')} value={m.lang ? LANG_NAMES[m.lang] ?? m.lang : null} options={Object.entries(LANG_NAMES)} on={v => void put({ lang: v })} />
+        {local ? <Districts st={m.home ?? d.state} value={m.district ?? null} on={v => void put({ district: v })} /> : null}
+        {says ? <ToggleRow label={$t(K + 'raji', 'RAJI greets me on a festival')} value={m.raji !== false} onChange={v => void put({ raji: v ? null : false })} /> : null}
         {d.communities.length ? <Pick title={$t(K + 'community', 'Only these community days')} note={$t(K + 'community_note', 'You choose; we never guess it.')} value={m.communities?.length ? m.communities.join(', ') : null} options={d.communities.map(c => [c, c])} many={m.communities ?? []} on={v => void put({ communities: v ? ((m.communities ?? []).includes(v) ? (m.communities ?? []).filter(c => c !== v) : [...(m.communities ?? []), v]) : [] })} /> : null}
       </Card></Section>
       <AppIconPicker /></>}
   </Screen>{toast}</View>;
+}
+/** The days of one district: chosen here by hand, from the list of that state. */
+function Districts({ st, value, on }: { st: string; value: string | null; on: (v: string | null) => void }) {
+  const [names, setNames] = useState<string[]>([]); useEffect(() => { let live = true; setNames([]); if (st) call<{ name: string }[]>('GET', `/geo/states/${encodeURIComponent(st)}/districts`).then(r => { if (live) setNames(r.map(x => x.name)); }).catch(() => {}); return () => { live = false; }; }, [st]);
+  return names.length || value ? <Pick title={$t(K + 'district', 'Days of my district')} note={$t(K + 'district_note', 'Only if you choose one. Nobody sees it.')} value={value} options={[...new Set([...(value ? [value] : []), ...names])].map(n => [n, n] as const)} on={on} /> : null;
 }
 /** Every festival LoopVib knows, by its name or its state, with its picture. */
 function Find({ d, busy, makes, onOne }: { d: Page; busy: boolean; makes: (x: { id: string; name: string; pic?: string }) => React.ReactNode; onOne: (id: string) => void }) {

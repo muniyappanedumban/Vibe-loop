@@ -61,7 +61,7 @@ def my_season(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
         from . import festival_looks as FL      # the one catalogue: its confirmed days of this state are listed here too, each name once
         if _on(db, u, FL.KEY):
             v = FL.pack(db); hide = set(mine.get("hide") or ()); have = {FL.find(f["name"], st) for f in out["festivals"]}
-            out["festivals"] = sorted([*(f for f in out["festivals"] if FL.find(f["name"], st) not in hide), *({"name": x["name"], "date": x["date"], "today": x["date"] == today} for x in FL.ahead(v, [st], FL.today(), 90, hide) if x["id"] not in have and not x["hidden"] and x["kind"] != "remembrance" and x["date"] >= today)], key=lambda f: f["date"])[:5]
+            out["festivals"] = sorted([*(f for f in out["festivals"] if FL.find(f["name"], st) not in hide), *({"name": x["name"], "date": x["date"], "today": x["date"] == today} for x in FL.ahead(v, [st], FL.today(), 90, hide) if x["id"] not in have and not x["hidden"] and not x["calm"] and x["date"] >= today)], key=lambda f: f["date"])[:5]
     if _on(db, u, "motherTongue"):
         lang = _kv(db, NS, "langs").get(st) or LANG.get(st)
         if lang: out["language"] = lang

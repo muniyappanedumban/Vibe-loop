@@ -1,3 +1,4 @@
+import { inkOn } from '../lib/contrast';
 import { vfs, vsp } from '../theme/tokens';
 import { ListLoading, EmptyNote } from '../components/ListStates';
 import { Mo } from '../lib/motionKit';
@@ -167,7 +168,7 @@ function Recorder({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
           {levels.slice(-60).map((v, i) => <View key={i} style={{ width: 3, height: Math.max(3, v * 46), borderRadius: 2, backgroundColor: state.isRecording ? '#FF7AA8' : '#cfcfe0' }} />)}</Mo> : null}
         <Pressable onPress={state.isRecording ? stop : start} accessibilityRole="button" accessibilityLabel={state.isRecording ? 'Stop recording' : 'Start recording'}
           style={{ marginTop: 18, width: 76, height: 76, borderRadius: 38, backgroundColor: state.isRecording ? C.danger : C.violet, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name={state.isRecording ? 'pause' : 'mic'} size={30} color="#fff" />
+          <Icon name={state.isRecording ? 'pause' : 'mic'} size={30} color={inkOn(state.isRecording ? C.danger : C.violet)} />
         </Pressable>
       </Card>
       {fromFile ? <SoundFromFile maxSec={maxSec} disabled={state.isRecording || !!busy} onClip={setClip} /> : null}
@@ -210,7 +211,7 @@ function RightsForm({ d, set }: { d: Decl; set: (d: Decl) => void }) {
       {d.kind === 'permission' ? <Field placeholder={$t("app.screens.AudioStudio.where_the_permission_is_recorded_link_or", "Where the permission is recorded (link or reference)")} value={d.evidenceRef} onChangeText={v => set({ ...d, evidenceRef: v })} maxLength={300} autoCapitalize="none" /> : null}
       <Field placeholder={$t("app.screens.AudioStudio.in_a_sentence_who_made_it_and_how_you_ca", "In a sentence: who made it and how you can use it")} value={d.statement} onChangeText={v => set({ ...d, statement: v })} maxLength={2000} multiline />
       <Pressable hitSlop={{ top: 10, bottom: 10, left: 12, right: 12 }} onPress={() => set({ ...d, agree: !d.agree })} accessibilityRole="checkbox" accessibilityState={{ checked: d.agree }} aria-checked={d.agree} style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 6 }}>
-        <View style={{ width: 20, height: 20, borderRadius: 6, borderWidth: 2, borderColor: C.violet, backgroundColor: d.agree ? C.violet : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{d.agree ? <Icon name="check" size={12} color="#fff" /> : null}</View>
+        <View style={{ width: 20, height: 20, borderRadius: 6, borderWidth: 2, borderColor: C.violet, backgroundColor: d.agree ? C.violet : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{d.agree ? <Icon name="check" size={12} color={inkOn(C.violet)} /> : null}</View>
         <Text style={{ flex: 1, color: C.inkSoft, fontSize: vfs(12) }}>{$t("app.screens.AudioStudio.this_is_true_sounds_are_checked_before_o", "This is true. Sounds are checked before others can use them; non-commercial or no-derivatives licences (CC BY-NC / BY-ND) aren't accepted.")}</Text>
       </Pressable>
     </View>

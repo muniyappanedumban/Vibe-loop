@@ -69,7 +69,7 @@ export function AppIconPicker() {
   const [err, setErr] = useState<string | null>(null);
   if (!on) return null;
   const pick = async (n: string | null) => { setErr(null); try { await mod.setAlternateAppIcon(n); setCur(n); void keepIcon(); } catch (e: any) { setErr(FESTIVALS.some(i => i.name === n) ? $t("app.components.AppIconPicker.next_app", "This icon comes with the next app from the store.") : e?.message ?? 'Could not change the icon'); } };
-  const today = async () => { if (!day || !fest) return; const was = cur; await pick(day.name); try { if (mod.getAppIconName?.() !== day.name) return; } catch { return; } await borrowIcon({ icon: day.name!, was: was === day.name ? null : was, until: fest.endAt }); call('POST', '/me/festivals/used', { id: fest.id, what: 'icon' }).catch(() => {}); };
+  const today = async () => { if (!day || !fest) return; setErr(null); try { await borrowIcon(day.name!, fest.endAt, mod); setCur(day.name!); } catch { setErr($t("app.components.AppIconPicker.next_app", "This icon comes with the next app from the store.")); return; } call('POST', '/me/festivals/used', { id: fest.id, what: 'icon' }).catch(() => {}); };
   return (
     <View style={{ marginVertical: 8 }}>
       <Text style={[T.h3, { marginBottom: 6 }]}>{$t("app.components.AppIconPicker.app_icon", "App icon")}</Text>

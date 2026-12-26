@@ -1,5 +1,6 @@
 // One help page for buyers, stores and delivery people (server: shop_help.py). RAJI answers from the person's own orders and our help pages; a person is always one tap away.
 // Route: ShopHelp { from?: 'buyer' | 'store' | 'driver', id?: store, part?: order part, product?, ask?: the first question }
+import { inkOn } from '../lib/contrast';
 import React, { useEffect, useRef, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 import * as Speech from 'expo-speech';
@@ -41,7 +42,7 @@ export function ShopHelp({ navigation, route }: any) {
   const person = () => { const said = lines.filter((l): l is { me: true; text: string } => l.me).map(l => l.text); navigation.navigate('ContactSupport', { subject: said[said.length - 1] ?? '', details: lines.map(l => (l.me ? l.text : `RAJI: ${l.say}`)).join('\n') }); };
   const d = h.v, raji = apart ? ownOn : d?.raji, spoken = apart ? raji : d?.voice, can = (to: string) => hasPage(navigation, to); const name = d?.stores.find(s => s.id === storeId)?.name;
   return <View style={{ flex: 1 }}><Screen><Header title={side === 'store' ? $t(K + 'h_store', 'Help for my store') : $t(K + 'help', 'Help')} sub={name ?? (raji ? $t(K + 'h_sub', 'RAJI answers day and night') : undefined)} />
-    {lines.map((l, i) => l.me ? <View key={i} style={{ alignSelf: 'flex-end', maxWidth: '85%', backgroundColor: C.violet, borderRadius: R.lg, padding: S.md, marginBottom: S.sm }}><Text style={[T.body, { color: '#FFFFFF' }]}>{l.text}</Text></View>
+    {lines.map((l, i) => l.me ? <View key={i} style={{ alignSelf: 'flex-end', maxWidth: '85%', backgroundColor: C.violet, borderRadius: R.lg, padding: S.md, marginBottom: S.sm }}><Text style={[T.body, { color: inkOn(C.violet) }]}>{l.text}</Text></View>
       : <View key={i} style={{ marginBottom: S.md }} accessibilityLiveRegion="polite"><View style={{ alignSelf: 'flex-start', maxWidth: '92%', backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, borderRadius: R.lg, padding: S.md }}><Text style={T.body}>{l.say}</Text>{l.from ? <Text style={[T.small, { marginTop: 4 }]}>{$t(K + 'h_page', 'From the help page “{x}”').replace('{x}', l.from)}</Text> : null}</View>
         {l.rows.some(r => r.app || r.url || can(r.to)) ? <Card style={{ marginTop: S.sm }}>{l.rows.filter(r => r.app || r.url || can(r.to)).map((r, n) => <Row key={n} title={r.title} sub={r.sub || undefined} onPress={() => go(r)} right={r.price || r.picture ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}>{r.price ? <Text style={[T.body, { fontWeight: '700' }]}>{inr(r.price)}</Text> : null}{r.picture ? <Pic uri={r.picture} size={48} /> : null}</View> : undefined} />)}</Card> : null}
         {i === lines.length - 1 && (l.chips.length || l.person) ? <View style={[wrap, { marginTop: S.sm }]}>{l.chips.filter(c => can(c.to)).map(c => <Chip key={c.label} label={c.label} onPress={() => navigation.navigate(c.to, c.params)} />)}{l.person ? <Btn small title={$t(K + 'h_person', 'Write to a person')} onPress={person} /> : null}</View> : null}</View>)}
