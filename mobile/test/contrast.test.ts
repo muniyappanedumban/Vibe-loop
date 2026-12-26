@@ -41,3 +41,9 @@ test('small brand-blue links: 4.5 to 1 on the page and on the soft boxes, and ne
   for (const f of (readdirSync(src, { recursive: true }) as string[]).filter(x => x.endsWith('.tsx'))) for (const m of readFileSync(src + f, 'utf8').matchAll(/<Text\b[^>\n]*?color: C\.violet(?![A-Za-z])[^>\n]*?>/g)) if (!/T\.h[123]\b|fontSize: vfs\((1[89]|[2-9]\d)\)/.test(m[0])) bad.push(f);
   assert.deepEqual(bad, []);
 });
+test('the last small words: Save in Edit profile, quiet hours, players of a game, Earnings', () => {
+  const r = (f: string) => readFileSync(new URL('../src/screens/' + f + '.tsx', import.meta.url), 'utf8');
+  assert.match(r('EditProfile'), /readOn\(sky\.c\.accent, sky\.c\.surface2\)/); assert.ok(!/opacity: 0\.85[^}]*\}\}>\{quietWords/.test(r('System'))); assert.ok(!r('Earn').includes("'rgba(255,255,255,.8)', marginTop: 4"));
+  for (const g of ['#F3F6FF', '#0B1022']) for (const c of ['#3E63DD', '#E5484D', '#30A46C', '#F5A524']) assert.ok(contrast(readOn(c, g), g) >= 4.5, c + g);
+  for (const g of ['#6A4DFF', '#2F6BFF']) assert.ok(contrast('#FFFFFF', g) >= 4.49, g);
+});

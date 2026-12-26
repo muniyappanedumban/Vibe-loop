@@ -4614,8 +4614,8 @@
     "line": "A post, or words and pictures, as a card for a story in 9 looks. Other people's posts only if they allow reposts. Needs Story maker."
   },
   "searchMore": {
-    "line": "One search also finds home helpers and your own shop orders. Nobody else's order is ever shown.",
-    "name": "Search: helpers and my orders"
+    "line": "Search also finds things and stores of the Shop, home helpers, your own orders and the parts of the app.",
+    "name": "Search: Shop, helpers, orders, app parts"
   },
   "rajiShopping": {
     "name": "RAJI shopping in Hush",
@@ -6334,17 +6334,18 @@
   "beatRain": {"name": "Beat the rain", "line": "A person says what falls and how long the way is. The app says how much longer it takes, and when. It is no forecast."},
   "brightWay": {"name": "The way with working lights", "line": "Ways to a place, with the broken street lights people of the town reported on them. Other lights are not known."},
   "riderHud": {"name": "Next turn on the road", "line": "The next turn of a way in big letters on a drawn road, following the person's place while the page is open."},
-  "wayTogether": {"name": "Ways that run together", "line": "Found own-way drops as lines, with the part a person would ride along. The lines are rough, about a kilometre."},
+  "wayTogether": {"name": "Ways that run together", "line": "Found own-way drops as lines, with the part a person would ride along. Rough lines, without the start and end of a drive."},
   "fareWave": {"name": "Busy hours as a wave", "line": "The busy hours of lifts for the next half day as a sea, from the hours the admin set. It guesses no fares."},
+  "searchFilters": {"line": "On the search page: only checked accounts, people I follow, this week, or my state.", "name": "Search: Filters"},
   "crossAccounts": {"name": "Several accounts in one other app", "line": "A person links more than one account of the same app, says which is for the business, and picks one for each post."},
   "crossNumbers": {"name": "Numbers of my other apps", "line": "The person's own numbers from the apps they linked, in one table and as those apps count them. No estimates."},
-  "crossRivals": {"name": "Compare with other accounts", "line": "Followers and answers of up to ten public accounts beside your own, as Instagram and YouTube give them. Needs their app review."},
+  "crossRivals": {"name": "Compare with other accounts", "line": "Followers and answers of up to ten public accounts beside your own, as those apps give them. Needs their review first."},
   "crossHide": {"name": "Hide comments in other apps", "line": "A comment under your own post in a linked app can be hidden or shown again. The person says yes each time."},
   "crossMentions": {"name": "Who named me in other apps", "line": "Posts and photos where a linked account was named or tagged, only read. Each app must allow it first."},
   "adsPictureArea": {"name": "Picture and area check of ads", "line": "Looks at size, light and words of an ad's pictures, and follows the staff's own rules on which ads may run in which states."},
   "adsReportPdf": {"name": "Ad report as a PDF", "line": "The report of a campaign on paper, with the same numbers as the CSV file."},
-  "adsOutsideDraft": {"name": "Draft for ads in other apps", "line": "Shows how a campaign would look at Meta, Google or a job network, and what is missing. Only a draft: it can't send or pay."},
-  "leadListLink": {"name": "New leads into my own list", "line": "A business links the customer list app it uses. Only the owner can, with a key, and people agree in the form."},
+  "adsOutsideDraft": {"name": "Draft for ads in other apps", "line": "Shows how a campaign would look in other ad services, and what is missing. Only a draft: it can't send or pay."},
+  "leadListLink": {"name": "New leads into my own list", "line": "A business links the customer list app it uses. Only the owner can, with a key. The form tells people, before they agree."},
   "papersTable": {"name": "Many papers to one table", "line": "Photos of bills or forms become rows. The person checks every row, then gets an Excel or CSV file."},
   "speechIndian": {"name": "Listening in more Indian languages", "line": "Captions and voice typing in languages like Odia and Maithili, from a program on a machine of our own."},
   "voiceIndian": {"name": "A voice in more Indian languages", "line": "Read aloud and RAJI speak languages that have no voice yet, from a program on a machine of our own."},

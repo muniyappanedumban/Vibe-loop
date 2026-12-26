@@ -390,3 +390,27 @@ def test_the_chat_does_sums_and_says_what_it_can_do_without_a_model(client, riya
     r = say("What is 18% GST on 2500?"); assert r["intent"] == "sum" and r["text"] == "18% on ₹2,500 is ₹450. With it, the total is ₹2,950."
     assert say("What can you do for me?")["intent"] == "about"
     r = say("my otp is 482913"); assert "482913" not in r["text"] and "I hid what you typed" in r["text"]
+
+
+def test_a_persons_own_limit_wins_over_the_plan(client, riya, admin, on, no_model):
+    """A number for one person was ignored when the plan had a word (no number a day). It also wins over the plan's number; only "off" in the plan stays off."""
+    from app.db import SessionLocal
+    from app.rji_ai import value_for
+    from app import models as M
+    on(); plan = lambda v: client.put("/admin/rji/entitlements", headers=admin, json={"chat": {"free": v}}).status_code  # noqa: E731
+    def value(fid):
+        with SessionLocal() as db: return value_for(db, db.get(M.User, "usr_riya"), fid)[1]
+    assert client.put("/admin/rji/users/usr_riya", headers=admin, json={"limits": {"chat": 1, "autoSend": 3, "voiceClone": 5}}).status_code == 200
+    assert plan("advanced") == 200 and value("chat") == 1
+    assert client.post("/rji/chat", headers=riya, json={"text": "a"}).status_code == 200 and client.post("/rji/chat", headers=riya, json={"text": "b"}).status_code == 429
+    client.put("/admin/rji/users/usr_riya", headers=admin, json={"limits": {"chat": 60}}); assert plan(40) == 200 and value("chat") == 60
+    client.put("/admin/rji/entitlements", headers=admin, json={"voiceClone": {"free": "off"}}); client.put("/admin/rji/users/usr_riya", headers=admin, json={"limits": {"voiceClone": 5}}); assert value("voiceClone") == "off"
+
+
+def test_a_limit_for_one_person_does_not_open_sending_everywhere(client, riya, admin, on):
+    """The plan's "basic" for sending by itself means: only in the chats this person picked. A number a day changes how often, not where."""
+    from app.db import SessionLocal
+    from app.rji_auto import may_self_send
+    from app import models as M
+    on(); client.put("/admin/rji/entitlements", headers=admin, json={"autoSend": {"free": "basic"}}); client.put("/admin/rji/users/usr_riya", headers=admin, json={"limits": {"autoSend": 9}})
+    with SessionLocal() as db: assert may_self_send(db, db.get(M.User, "usr_riya"), "auto", "not_picked") is False

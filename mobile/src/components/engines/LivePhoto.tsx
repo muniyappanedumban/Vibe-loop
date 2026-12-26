@@ -69,7 +69,8 @@ export function LivePhoto({ engine, navigation, real, at, onAct, bare, wide, sou
   const on = useCallback(async (text: unknown) => {
     const m = heard(text); if (!m || !live.current) return;
     if (m.ready) { if (!m.gl) { setErr(cant()); return; } setReady({ clips: !!m.clips }); say({ say: words(), name: first, handle: me?.handle ?? '', o: forPage(engine, now.current), run, ...picture.current }); return; }
-    if (m.cut) { setPhoto(true); free(); return; } if (m.act) { act.current?.(m.act, m.val!); return; }
+    if (m.cut) { setPhoto(true); free(); return; } if (m.act === 'own') { const [c, x] = String(m.val).split(':'); if (ownOf(engine).some(o => o.c === c && o.options?.includes(x!))) setV(o => ({ ...o, [c!]: x })); return; }   /* a choice made inside the picture moves the chip under it */
+    if (m.act) { act.current?.(m.act, m.val!); return; }
     if (m.err) { free(); setErr(m.err === 'photo' ? $t(K + 'bad_photo', 'This photo could not be opened. Try another one.') : m.err === 'clip' ? $t(K + 'no_clip', 'This phone could not save a clip. The picture still works.') : cant()); return; }
     try {
       if (m.shot) { const uri = await asPlace(m.shot, `live-${Date.now()}.jpg`); free(); if (live.current) await toCreate(navigation, { uri, w: m.w ?? 1080, h: m.h ?? 1440 }, engine); }

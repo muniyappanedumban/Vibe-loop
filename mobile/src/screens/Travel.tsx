@@ -1,6 +1,7 @@
 // Places and travel (R154, off): what is around the place of a Drop or a Place Drop, a private travel list, and the person's own switches.
 // Real places only (open map data). What the list doesn't say isn't shown: no prices, free rooms or ratings are made up.
 import { vfs, vsp } from '../theme/tokens';
+import { linkInk } from '../lib/linkInk';
 import { noGreen } from '../theme/skylineTheme';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
@@ -33,7 +34,7 @@ export const word = (k = '') => (k.charAt(0).toUpperCase() + k.slice(1)).replace
 /** On a post: one line that opens its place. */
 export function PlaceStrip({ p, navigation, light }: { p: { id: string; place?: string | null }; navigation: any; light?: boolean }) {
   const on = useTravelOn('travel', 'glow'); if (!on || !p.place) return null;
-  const c = light ? '#fff' : C.violet;
+  const c = light ? '#fff' : linkInk();
   return <Pressable onPress={() => navigation.navigate('TravelPlace', { post: p.id, name: p.place })} accessibilityRole="button" accessibilityLabel={`About ${p.place} and what is near`}
     style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: light ? 0 : 14, marginTop: S.sm, minHeight: 44, paddingHorizontal: S.md, borderRadius: R.sm, backgroundColor: light ? 'rgba(0,0,0,0.4)' : C.violet + '12' }}>
     <Icon name="pin" size={16} color={c} /><Text style={{ flex: 1, color: light ? '#fff' : C.ink, fontWeight: '700' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{p.place}</Text><Text style={{ color: c, fontWeight: '700', fontSize: vfs(13) }}>{$t("app.screens.Travel.what_s_near", "What’s near")}</Text><Icon name="chevron" size={14} color={c} /></Pressable>;

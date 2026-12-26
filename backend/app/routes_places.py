@@ -59,7 +59,7 @@ def _known_places(db: Session, u: M.User, q: str, limit: int) -> list[dict]:
     from .private_account import private_rows
     from .routes_search2 import SCAN, person_is
     ok = [M.Post.place.isnot(None), M.Post.audience == "public", M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.place.icontains(q, autoescape=True)]  # noqa: E712
-    of = [M.Post.id.in_(select(M.Post.id).order_by(M.Post.at.desc()).limit(SCAN)),      # place has no index: other people's labels come from the newest posts
+    of = [M.Post.at >= func.coalesce(select(M.Post.at).order_by(M.Post.at.desc()).offset(SCAN - 1).limit(1).scalar_subquery(), 0),      # place has no index: other people's labels come from the newest posts, read once by their time
           person_is(M.Post.author_id, M.User.suspended == False, ~func.coalesce(private_rows(), False))]  # noqa: E712  asked of each author found, never a list of every private account
     n = func.count(func.distinct(M.Post.author_id))
     labels = [p for p in db.scalars(select(M.Post.place).where(*ok, *of).group_by(M.Post.place).having(n >= PEOPLE).order_by(n.desc(), M.Post.place).limit(LABELS)) if not COORDS.search(p)]

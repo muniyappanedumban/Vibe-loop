@@ -131,11 +131,12 @@ def count_use(db: Session, uid: str, fid: str, n: int = 1) -> int:
 class Denied(HTTPException): pass
 
 def value_for(db: Session, u: M.User, fid: str) -> tuple[str, object]:
-    """(tier, the value this person has for the feature): entitlement of the tier, then the admin's per-person limit or off."""
+    """(tier, the value this person has for the feature): entitlement of the tier, then the admin's per-person limit or off.
+    A number set for this person wins, also where the plan has a word (no number a day); what the plan has "off" stays off."""
     from .rji_plans import tier_of
     tier = tier_of(db, u); v = entitlements(db)[fid][tier]; a = user_admin(db, u.id)
     if fid in (a.get("off") or []): v = "off"
-    elif isinstance(v, int) and isinstance((a.get("limits") or {}).get(fid), int): v = min(v, a["limits"][fid])
+    elif v != "off" and isinstance((a.get("limits") or {}).get(fid), int): return tier, a["limits"][fid]      # exactly this many: no bonus on top
     if isinstance(v, int) and not isinstance(v, bool) and v > 0: v += invite_bonus(db, u)
     return tier, v
 
