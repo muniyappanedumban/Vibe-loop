@@ -72,7 +72,7 @@ def _rows(db: Session, u: M.User, span: tuple[int, int] | None = None, only: str
         for r, o in got:
             if r.id in past: continue
             done = r.status == "processed"; out.append(_row(f"back:{r.id}", o.kind, name_of(o.kind), "refunded" if done else "failed" if r.status == "failed" else "waiting", r.amount, o.currency, r.processed_at or r.at, o.test_mode, done,
-                                                            phase="refund_sent" if done else "refund_failed" if r.status == "failed" else "refund_coming", way=o.provider))
+                                                            phase="refund_sent" if done else "refund_failed" if r.status == "failed" else "refund_coming", way=o.provider) | {"owed": o.status == "voided"})      # owed: it was never counted as paid
     if only is None or only.startswith("out:"):
         q = inside(select(M.Payout).where(M.Payout.creator_id == u.id, M.Payout.status == "paid"), M.Payout.at)
         if only: q = q.where(M.Payout.id == only[4:])
@@ -103,7 +103,7 @@ def listing(month: str | None = Query(None, pattern=r"^20\d\d-(0[1-9]|1[0-2])$")
     rows = [x for x in every if (not state or x["state"] == state) and (not kind or x["kind"] == kind)]
     if q and (w := q.strip().lower()): rows = [x for x in rows if w in x["what"].lower() or w in x["id"].lower() or (x["amount"] is not None and w.replace(",", "").lstrip("₹") in f"{x['amount'] / 100:.2f}")]
     if before: t, last = before.split("~", 1); rows = [x for x in rows if (-x["at"], x["id"]) > (-int(t), last)]
-    tot = lambda s: sum(x["amount"] or 0 for x in every if x["state"] == s and not x["test"] and not x["credits"] and x["currency"] == "INR")      # noqa: E731
+    tot = lambda s: sum(x["amount"] or 0 for x in every if x["state"] == s and not x["test"] and not x["credits"] and not x.get("owed") and x["currency"] == "INR")      # noqa: E731
     return {"items": rows[:limit], "next": f"{rows[limit - 1]['at']}~{rows[limit - 1]['id']}" if len(rows) > limit else None, "kinds": [{"id": k, "name": n} for k, n in sorted(names.items(), key=lambda x: x[1])],
             "totals": {s: tot(s) for s in ("paid", "refunded", "received")} if month else None, "can": can(db, u), "auto": auto_on(db, u.id)}
 
