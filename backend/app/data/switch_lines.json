@@ -6485,5 +6485,7 @@
   "shopDishTimes": {"name": "Time to make a dish", "line": "A store says how long each dish takes and how many it makes at once. Order times follow it."},
   "shopBigOrders": {"name": "Notice for big orders", "line": "From a set number of pieces an order needs some hours of notice, so the kitchen can prepare."},
   "shopCookSteps": {"name": "See your food being made", "line": "People see when the kitchen starts and when it is ready, and are told once if it runs late."},
-  "shopCookFirst": {"name": "Put an order first", "line": "The kitchen marks one order to be made before the others."}
+  "shopCookFirst": {"name": "Put an order first", "line": "The kitchen marks one order to be made before the others."},
+  "shopGroupCart": {"name": "Order together from one store", "line": "In a chat everyone adds products of one store to one list. One person takes it into the cart and pays."},
+  "shopQuickCheckout": {"name": "Quick checkout", "line": "People who ordered before see address, delivery and payment as last time on one page with one button."}
 }

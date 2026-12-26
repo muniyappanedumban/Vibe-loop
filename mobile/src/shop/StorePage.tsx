@@ -36,6 +36,7 @@ type Card1 = { id: string; name: string; price: number; was: number | null; pict
 export const storeLink = (id: string) => `loopvib://open/ShopStorePage?id=${encodeURIComponent(id)}`;
 
 function ShopStorePagePage({ navigation, route }: any) {
+  const together = useSwitch('shopGroupCart');
   const id = String(route?.params?.id ?? ''), on = useSwitch('shop'), book = useSwitch('shopBookings'), dine = useSwitch('dineIn'); const s = useLoad<Seen>(id && on ? () => keep.seen(id) : null, [id, on]); const [q, setQ] = useState(''), [ask, setAsk] = useState(''), [more, setMore] = useState<Card1[]>([]), [next, setNext] = useState<string | null>(null), [busy, setBusy] = useState(false), [code, setCode] = useState(false); const { toast, show } = useToast(); const finding = useSwitch('shopFoodFind'), [veg, setVeg] = useState<Veg | null>(null);
   useEffect(() => { const t = setTimeout(() => setAsk(q.trim()), 350); return () => clearTimeout(t); }, [q]); const find = (cursor?: string | null) => call<{ items: Card1[]; total: number; next: string | null }>('GET', `/shop/search?store=${encodeURIComponent(id)}${ask ? `&q=${encodeURIComponent(ask)}` : ''}${finding && veg ? `&veg=${veg}` : ''}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
   const compact = useFeature('lookCompact');      // the shop's own bar with cart and orders, only in the compact look (OFF = today)
@@ -48,6 +49,7 @@ function ShopStorePagePage({ navigation, route }: any) {
     <View style={{ flexDirection: 'row', gap: S.md, alignItems: 'center' }}>{v.logo ? <Pic uri={v.logo} size={64} /> : null}<View style={[wrap, { flex: 1 }]}><Btn small icon="chat" title={$t(K + 'p_chat', 'Write to them')} disabled={busy} onPress={chat} /><Btn small kind="ghost" icon="user" title={$t(K + 'p_who', 'Posts and videos')} onPress={() => navigation.navigate('CreatorProfile', { id: v.chat })} /></View></View>
     <WindowDoor store={id} some={items.length > 0} navigation={navigation} />
     {v.about ? <Text style={[T.body, { marginTop: S.md }]}>{v.about}</Text> : null}
+    {together && v.open !== undefined ? <Card style={{ marginTop: S.md }}><Row icon="users" title={$t('app.own.p.together', 'Order together')} sub={$t('app.own.p.together_sub', 'Everyone adds their own, one person orders')} onPress={() => navigation.navigate('OwnTogether', { storeId: id, storeName: v.name })} /></Card> : null}
     {book && v.open !== undefined ? <Card style={{ marginTop: S.md }}><Row icon="calendar" title={dine && /food|restaurant|cafe|bakery|kitchen/i.test(v.kind ?? '') ? $t(K + 'p_table', 'Book a table') : $t('app.shop.book', 'Book a visit')} onPress={() => navigation.navigate('ShopBook', { storeId: id })} /></Card> : null}
     {v.cuisines?.length ? <Text style={[T.small, { marginTop: S.sm }]}>{v.cuisines.join(', ')}</Text> : null}
     {finding && (veg || items.some(x => x.veg)) ? <View style={[wrap, { marginTop: S.md }]}>{vegs().map(([k, l]) => <Chip key={k} label={l} active={veg === k} onPress={() => setVeg(veg === k ? null : k)} />)}</View> : null}
