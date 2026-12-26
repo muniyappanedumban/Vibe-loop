@@ -44,9 +44,9 @@ export function CostStats({ t }: { t: { impressions: number; clicks: number; spe
 type Own = Record<string, unknown> & { on: Record<string, boolean>; resting?: string | null; webOpen?: Record<string, boolean>; webFits?: boolean };
 /** Rules that act by themselves. Each line is there only while LoopVib has its switch on; with none on, the card is not drawn. */
 export function RulesCard({ id, free = false }: { id: string; free?: boolean }) {
-  const q = useLoad(() => api<Own>(`/business/campaigns/${id}/next`).catch(() => null), [id]);
+  const q = useLoad(() => api<Own>(`/business/campaigns/${id}/next`).catch(() => null), [id]); const [said, setSaid] = useState(false);      // kept here: the form starts again with the saved answer
   const saved = q.data && free ? { ...q.data, on: { ...q.data.on, budgetGuard: false }, webOpen: {} } : q.data;      // a free ad has no budget to guard, and is shown in the app only
-  return saved && (RULE_SWITCHES.some(k => saved.on[k]) || webPlaces(saved.webOpen).length) ? <RulesForm1 key={JSON.stringify(saved)} id={id} saved={saved} done={q.setData} /> : null;
+  return saved && (RULE_SWITCHES.some(k => saved.on[k]) || webPlaces(saved.webOpen).length) ? <RulesForm1 key={JSON.stringify(saved)} id={id} saved={saved} done={q.setData} said={said} setSaid={setSaid} /> : null;
 }
 type Counted = { slots: { slot: string; impressions: number; clicks: number }[] };
 /** The same ad on LoopVib's public website. Nobody is signed in there, so an ad for some people only is not shown. */
@@ -77,8 +77,8 @@ function MoreRules({ on, f, put }: { on: Record<string, boolean>; f: RulesForm; 
     {hits ? hits.length ? <div className="row">{hits.map(h => <label key={h.id} className="check"><input type="checkbox" checked={f.rivals.includes(h.id)} onChange={e => put({ rivals: e.target.checked ? [...f.rivals, h.id] : f.rivals.filter(x => x !== h.id) })} /> {h.name}</label>)}</div> : <p className="muted small">No business with that name.</p> : null}
     {f.rivals.length ? <p className="small">{f.rivals.length} chosen. <button type="button" className="btn btn--link" onClick={() => put({ rivals: [] })}>Take all away</button></p> : null}<FormError err={a.err} /></fieldset> : null}</>;
 }
-function RulesForm1({ id, saved, done }: { id: string; saved: Own; done: (v: Own) => void }) {
-  const [f, setF] = useState<RulesForm>(() => toForm(saved as Rules)); const a = useAction(); const on = saved.on, bad = rulesProblem(f); const [said, setSaid] = useState(false);
+function RulesForm1({ id, saved, done, said, setSaid }: { id: string; saved: Own; done: (v: Own) => void; said: boolean; setSaid: (v: boolean) => void }) {
+  const [f, setF] = useState<RulesForm>(() => toForm(saved as Rules)); const a = useAction(); const on = saved.on, bad = rulesProblem(f);
   const put = (v: Partial<RulesForm>) => { setF({ ...f, ...v }); setSaid(false); };
   return <form className="card" onSubmit={e => { e.preventDefault(); if (!bad) a.run(async () => { done(await api<Own>(`/business/campaigns/${id}/next`, { method: 'PUT', body: rulesBody(saved, f) })); setSaid(true); }); }}>
     <h2>Rules that act by themselves</h2><p className="muted small">The ad rests when a rule says so. No rule ever spends more than your budget.</p>{saved.resting ? <p className="notice" role="status">{saved.resting === 'costGuard' ? 'The ad is resting: one click costs more than you allowed. Change the words or the picture, or allow more.' : 'The ad is resting until midnight: today’s part of the budget is used.'}</p> : null}
