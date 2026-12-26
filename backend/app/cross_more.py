@@ -16,7 +16,7 @@ from .db import get_db
 from .feature_registry import META
 from .perms import perm
 from .ratelimit import write_limit
-from .security import audit, current_user
+from .security import audit
 
 router = APIRouter(tags=["cross-post"]); log = logging.getLogger("vibeloop")
 PARTS = {"crossAccounts": ["crossPost"], "crossNumbers": ["crossPost"], "crossRivals": ["crossPost"], "crossHide": ["crossPost", "crossInbox"], "crossMentions": ["crossPost", "crossInbox"]}

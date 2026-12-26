@@ -21,7 +21,7 @@ from .db import get_db
 from .kvutil import kv_ms, kv_put
 from .perms import perm
 from .ratelimit import write_limit
-from .security import audit, current_user
+from .security import current_user
 
 router = APIRouter(tags=["avatar"])
 WEAR = json.loads((pathlib.Path(__file__).parent / "data/avatar_wear.json").read_text(encoding="utf-8"))

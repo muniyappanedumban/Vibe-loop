@@ -124,7 +124,7 @@ def bigger(b: OneIn, u: M.User = Depends(write_limit("photo_sticker")), db: Sess
 @router.post("/studio/things")
 def things(b: OneIn, u: M.User = Depends(write_limit("photo_sticker")), db: Session = Depends(get_db)):
     """Looked at in a copy that is gone afterwards; what was seen is answered and not kept."""
-    from . import engine_packs as EP, magic_edit as ME, see_files, social_more as SM
+    from . import engine_packs as EP, see_files, social_more as SM
     _need(db, u, "thingPlaces"); file = EP.file_of(db, "places")
     if not file: raise HTTPException(409, "This isn't ready yet. Our team is still putting it in place")
     db.commit()

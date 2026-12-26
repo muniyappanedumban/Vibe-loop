@@ -21,7 +21,7 @@ from .db import get_db
 from .feature_registry import META
 from .geo_india import STATES
 from .india_states import codes, hit
-from .kvutil import kv_lock, kv_put
+from .kvutil import kv_lock
 from .perms import perm
 from .ratelimit import write_limit
 from .security import audit, current_user

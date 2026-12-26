@@ -370,7 +370,6 @@ class AllowIn(BaseModel): allow: bool = True; consentText: str = Field(default="
 @router.post("/rji/studio/voice-sample/allow-clone")
 def allow_clone(b: AllowIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """The person's fresh yes, given only after they are told a clone engine now exists. Until this, the stored sample is never used."""
-    from . import rji_avatar
     from .rji_ai import gate
     if not b.allow:                                             # taking the yes back never waits for a plan, a switch or the words
         if r := db.get(M.KV, (NS, f"voicesample:{u.id}"), with_for_update=True): r.value = {**(r.value or {}), "cloneOk": False, "cloneAt": M.now_ms()}; audit(db, u.handle, "rji.studio.cloneok", "False"); db.commit()
