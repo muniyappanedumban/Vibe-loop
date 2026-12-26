@@ -21,7 +21,7 @@ def together(*fs):
     ts = [threading.Thread(target=run, args=x) for x in enumerate(fs)]; [t.start() for t in ts]; [t.join(60) for t in ts]; return out
 
 
-PARTS = 4      # one walk took over 900 s on CI (run 50978…, shard 3); each part walks every 4th address
+PARTS = 12      # one walk took over 900 s on CI (run 50978…, shard 3), a quarter still 3 to 5 min (26 Dec); each part walks every 12th address
 
 
 @pytest.mark.timeout(900)   # every address with every method, twice
