@@ -24,7 +24,7 @@ import { Card, Text } from './rjiKit';
 import { useSkyline } from '../theme/skylineHooks';
 import { C, S, T } from '../theme/tokens';
 
-type Ask = { do: 'remind' | 'remember'; text: string; when?: string | null; dueAt?: number | null; trigger?: 'at' | 'daily' };
+type Ask = { do: 'remind' | 'remember'; text: string; when?: string | null; dueAt?: number | null; trigger?: 'at' | 'daily' | 'weekly' };
 type Mine = { switches: Record<string, boolean>; lang: string; saveVoiceTranscripts?: boolean; speechRate?: number };
 export const talkOn = (f: any) => ['rji', 'rjiChat', 'rjiVoice', 'rajiTalk'].every(k => f?.[k] === true);
 const canHear = () => { if (Platform.OS === 'web') return false; try { return require('expo-speech-recognition').ExpoSpeechRecognitionModule?.supportsOnDeviceRecognition?.() === true; } catch { return false; } };
@@ -54,9 +54,9 @@ export function RajiTalk({ navigation }: any) {
       said.current = r.reply.text; cut.current = false; setSpeaking(true); const done = () => { if (me === turn.current) setSpeaking(false); };
       Speech.speak(r.reply.text, { language: lang, rate: mine?.speechRate ?? 1, onDone: done, onStopped: done, onError: done });
     } catch (e: any) { if (me !== turn.current) return; setBusy(false); setLines(before); if (e?.status) setErr(e.message); if (!e?.status || e.status >= 500) setOffline(true); } };      // no answer came: the question is kept for Try again
-  // Nothing is saved until this tap: the same routes as everywhere else (memory, tasks, reminders).
+  // Nothing is saved until this tap: the same routes as everywhere else (memory, reminders).
   const yes = () => { const k = check; if (!k) return; const w = when.trim();
-    (k.do === 'remember' ? call('POST', '/rji/memory', { text: k.text, by: 'talk' }) : k.trigger === 'daily' && w ? call('POST', '/rji/tasks', { action: 'remind', text: k.text, when: w, trigger: 'daily' }) : call('POST', '/rji/reminders', { text: k.text, when: w || null }))
+    (k.do === 'remember' ? call('POST', '/rji/memory', { text: k.text, by: 'talk' })  : call('POST', '/rji/reminders', { text: k.text, when: w || null, trigger: k.trigger ?? 'at' }))
       .then(() => { setCheck(null); setErr(null); setLines(l => [...l, { from: 'rji', text: $t('app.screens.RajiTalk.saved', 'Saved.') }]); }).catch(e => setErr(e?.message ?? $t('app.screens.RajiTalk.notsaved', 'Not saved. Please try again.'))); };
   const state = talkState({ live, muted: muted || !!check, busy, speaking, offline });
   // Speaking over RAJI: the phone hears RAJI too, so RAJI's own words are taken out first (lib/rajiTalk.ts). RAJI stops at the first words that are the person's.
@@ -93,6 +93,7 @@ export function RajiTalk({ navigation }: any) {
       <Field label={check.do === 'remind' ? $t('app.screens.RajiTalk.reminder', 'Reminder') : $t('app.screens.RajiTalk.remember', 'Remember')} value={check.text} onChangeText={t => setCheck({ ...check, text: t })} maxLength={300} />
       {check.do === 'remind' ? <><Field label={$t('app.screens.RajiTalk.when', 'When, for example: at 9 pm')} value={when} onChangeText={setWhen} maxLength={60} />
         <ToggleRow label={$t('app.screens.RajiTalk.daily', 'Every day')} value={check.trigger === 'daily'} onChange={v => setCheck({ ...check, trigger: v ? 'daily' : 'at' })} />
+        <ToggleRow label={$t('app.screens.RajiTalk.weekly', 'Every week')} value={check.trigger === 'weekly'} onChange={v => setCheck({ ...check, trigger: v ? 'weekly' : 'at' })} />
         {check.dueAt && when === (check.when ?? '') ? <Text style={[T.small, { color: soft }]}>{dateTime(check.dueAt)}</Text> : null}</> : null}
       <Text style={[T.small, { color: soft }]}>{$t('app.screens.RajiTalk.nothing', 'Nothing is saved until you say yes.')}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}><Btn title={$t('app.screens.RajiTalk.yes', 'Yes, save it')} disabled={!check.text.trim()} onPress={yes} style={{ flex: 1 }} /><Btn kind="ghost" title={$t('app.screens.RajiTalk.no', 'No')} onPress={() => setCheck(null)} /></View></Card> : null}

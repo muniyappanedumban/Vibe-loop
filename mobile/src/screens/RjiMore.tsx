@@ -27,7 +27,7 @@ export function RjiPhone({ navigation }: any) {
   if (!on) return <Off title={$t('app.screens.RjiPhone.title', 'Phone actions')} />;
   const ask = () => { setBusy(true); setErr(null); setIt(null); setSay('');
     call<{ intent: Intent | null; say?: string }>('POST', '/rji/phone/intent', { text: text.trim() }).then(r => { setIt(r.intent); setSay(r.intent ? r.intent.say : r.say ?? ''); }).catch(e => setErr(e?.message ?? $t('app.screens.RjiMore.fb2', 'Not understood'))).finally(() => setBusy(false)); };
-  const open = () => { const url = Platform.OS === 'ios' ? it?.ios : it?.android; if (url) Linking.openURL(url).catch(() => setErr('That app is not installed or does not accept this link.')); };
+  const open = () => { const url = Platform.OS === 'ios' ? it?.ios : it?.android; if (url) Linking.openURL(url).catch(() => setErr($t('app.screens.RjiMore.app_not_installed', 'That app isn’t on this phone, or it can’t open this link.'))); };
   const acts = Object.entries(caps?.actions ?? {}).filter(([, v]) => v).map(([a]) => a);
   return <Screen>
     <Header title={$t('app.screens.RjiPhone.title', 'Phone actions')} sub={$t('app.screens.RjiPhone.sub', 'Alarms, calls, messages and apps in plain words. Each one opens for your tap.')} />
