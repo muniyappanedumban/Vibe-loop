@@ -1724,6 +1724,7 @@ from . import game_rounds; app.include_router(game_rounds.router)  # R78 knowled
 from . import routes_learn_route; app.include_router(routes_learn_route.router)  # R186 Learn Route categories and listings (learnRoute, OFF)
 from . import routes_ad_qr; app.include_router(routes_ad_qr.router)  # Brand QR Connect (adworks.qrConnect, OFF)
 from . import routes_experiment_log; app.include_router(routes_experiment_log.router)  # L1644 experiment log (experimentLog, OFF)
+from . import made_games as _made_games; app.include_router(_made_games.router)  # before chat_games: /games/{gid} would take /games/made
 from . import chat_games; app.include_router(chat_games.router)  # R44 item 8 / R51 games in chats (features.chatGames OFF)
 from . import arcade as _arcade; app.include_router(_arcade.router)  # Highway Dash, Signal Express, Akhada Bout (OFF): minutes a day and age.
 from . import games_tuning as _gtune; app.include_router(_gtune.router)  # R79 admin-only difficulty tuning (never sent to the app)
@@ -2025,7 +2026,6 @@ from . import comment_mood as _comment_mood; app.include_router(_comment_mood.ro
 _il.import_module(".teen_quiet", __package__)  # registers teenQuiet
 from . import safety_more as _safety_more; app.include_router(_safety_more.router)  # proof on reports, safe-word SOS, fake-account facts (vibeloop3, OFF)
 from . import glow_more as _glow_more; app.include_router(_glow_more.router)  # street of the day, then and now, photo walk, drafts on two phones, local hero (vibeloop3, OFF)
-from . import studio_more as _studio_more; app.include_router(_studio_more.router)  # old photo fix, background blur, colour collage, brand kit, post template (vibeloop3, OFF)
 from . import trusted_contacts as _trusted; app.include_router(_trusted.router)  # Safety: trusted contacts vouch during recovery (vibeloop3, OFF)  # engagement manager: mood of the comments under my own Drop (vibeloop3, OFF)  # people's map marks: ramps, lit streets, shade, clean toilets, water (vibeloop3, OFF)  # next phase #2/#12/#51: map memories, trip story, road notes (vibeloop3, OFF)
 from . import shop_hygiene as _shop_hygiene; app.include_router(_shop_hygiene.router)  # owner 21 Dec: kitchen hygiene checks (shopHygiene OFF)
 from . import more_parts as _more_parts; app.include_router(_more_parts.router)  # owner 21 Dec: vl8 preview ideas, 29 parts for Shop, Vibe Store, Lift and home (all OFF)
@@ -2035,8 +2035,8 @@ from . import near_now as _near_now; app.include_router(_near_now.router)  # vib
 from . import town_needs as _town_needs; app.include_router(_town_needs.router)  # vibeloop4 26 Dec: power, water and network cuts; blood help (OFF)
 from . import group_plan as _group_plan; app.include_router(_group_plan.router)  # vibeloop4 26 Dec: Plan in one chat (OFF)
 from . import fair_draw as _fair_draw, fair_queue as _fair_queue, stock_ahead as _stock_ahead, street_issues as _street_issues, town_mural as _town_mural  # vibeloop9 26 Dec: engines, batch 2 (all OFF)
-from . import made_games as _made_games, step_down as _step_down, what_if as _what_if, if_then as _if_then
-for _m in (_fair_draw, _fair_queue, _stock_ahead, _street_issues, _town_mural, _made_games, _step_down, _what_if, _if_then): app.include_router(_m.router)
+from . import step_down as _step_down, what_if as _what_if, if_then as _if_then
+for _m in (_fair_draw, _fair_queue, _stock_ahead, _street_issues, _town_mural, _step_down, _what_if, _if_then): app.include_router(_m.router)
 from . import family_care as _family_care; app.include_router(_family_care.router)  # vibeloop4 26 Dec: medicine and home check; story book (OFF)
 from . import pairs_more as _pairs_more; app.include_router(_pairs_more.router)  # vibeloop4 26 Dec: skill swap pairs; memory capsule for two (OFF)
 from . import post_tools as _post_tools; app.include_router(_post_tools.router)  # vibeloop4 26 Dec: voices, buy from the video, checked captions, best time, shop words, WhatsApp button (OFF)

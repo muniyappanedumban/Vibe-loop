@@ -5,7 +5,7 @@ export sizes (magic-edit /sizes), Talk Card (voice_bits). New here, on the perso
   photoBlur     POST /studio/blur-back {url, box?} the subject (the box, or the middle of the picture) kept sharp, the rest softly blurred
   colourCollage POST /studio/colour-collage {urls} 2-9 photos in one picture, ordered by colour (warm to cool)
   brandKit      GET/PUT /me/brand-kit {colours, font, logo}  my colours, font and logo kept for the Studio
-  postTemplate  GET /posts/{pid}/template          the layout of a post I may see (format, caption place and colour, look), never its words or pictures
+  postTemplate  GET /posts/{pid}/layout            the layout of a post I may see (format, caption place and colour, look), never its words or pictures
 Each new picture is private until posted (magic_edit.shown)."""
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -125,8 +125,8 @@ def put_kit(b: KitIn, db: Session = Depends(get_db), u=Depends(current_user)):
 
 
 
-@router.get("/posts/{pid}/template")
-def template(pid: str, db: Session = Depends(get_db), u=Depends(current_user)):
+@router.get("/posts/{pid}/layout")      # not /template: that address is the cut of a video (flick_template.py)
+def layout(pid: str, db: Session = Depends(get_db), u=Depends(current_user)):
     _on(db, u, "postTemplate")
     from .routes_feed import viewable_post
     p = viewable_post(db, pid, u); cv = p.canvas or {}

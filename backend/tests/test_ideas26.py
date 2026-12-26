@@ -242,6 +242,7 @@ def test_captions_checked_one_by_one(client, people, on, monkeypatch):
     p, r = _post(), people["usr_riya"]; assert client.post(f"/posts/{p}/captions/draft", headers=r, json={"langs": ["ta"]}).status_code == 503      # no engine here: said, not hidden
     from app import local_ai
     monkeypatch.setattr(local_ai, "translate_text", lambda t, l, source="auto": {"text": f"{l}:{t}"}); d = client.post(f"/posts/{p}/captions/draft", headers=r, json={"langs": ["ta", "hi"]}).json()
+    assert [x["lang"] for x in client.get(f"/posts/{p}/caption-langs", headers=r).json()["items"] if x["draft"]] == ["ta", "hi"] and client.get(f"/posts/{p}/caption-langs", headers=people["u1"]).status_code == 404      # what the page reads first
     assert [x["draft"] for x in d["items"][:2]] == [True, True]; from app.post_extras import shown
     def seen():
         with SessionLocal() as db: u = db.get(M.User, "u1"); u.settings = {**(u.settings or {}), "lang": "ta"}; db.commit(); return shown(db, u, db.get(M.Post, p), db.get(M.KV, ("postx", p)).value).get("captionShown")

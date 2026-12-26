@@ -95,7 +95,7 @@ def ask_shop(pid: str, b: ShopAsk, u: M.User = Depends(write_limit("message")), 
 # ---------------------------------------------------------------- 13 captions, checked one by one
 class DraftIn(BaseModel): langs: list[Literal["ta", "hi", "te", "kn", "ml", "en"]] = Field(min_length=1, max_length=6)
 
-@router.get("/posts/{pid}/captions")
+@router.get("/posts/{pid}/caption-langs")      # not /captions: that address is the subtitles of a video (captions.py)
 def captions(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     N.need(db, u, "captionLangs"); N.need(db, u, "captionCheck"); p = _mine(db, pid, u); x = N.get(db, "postx", p.id); ok, dr = x.get("captions") or {}, x.get("drafts") or {}
     return {"items": [{"lang": l, "name": NAMES[l], "text": ok.get(l) or dr.get(l) or "", "checked": l in ok, "draft": l in dr and l not in ok} for l in SIX], "original": p.text}
