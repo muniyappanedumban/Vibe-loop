@@ -61,7 +61,8 @@ def test_every_push_screen_has_its_add_on():
     assert not missing and {*C.SCREENS.values(), *C.CHATS, *C.PUBLIC} <= F.ids()
 
 # names that sound like safety, looked at one by one: each may be closed by a rule
-FINE = {"adsReportPdf",      # the report of a campaign as a PDF (page 99, 26 Dec): numbers of ads, no safety report
+FINE = {"areaScreens",      # looks only (26 Dec): rings, cards and pictures on the area pages; off, the same pages stand as before, with every help button
+        "adsReportPdf",      # the report of a campaign as a PDF (page 99, 26 Dec): numbers of ads, no safety report
         "handySafe", "safeWord", "lookColourSafe", "staffBuild", "studioSafeZone", "rajiScreen", "rivalBlock", "leadConsent",   # vibeloop4 21 Dec: ad ordering between businesses, not a safety block
              # vibeloop10, 17 Dec: showing RAJI one's own screen; OFF = the button isn't there and nothing can be shown. No protection is switched off
         "privateChatMode",   # what two people agreed stays in force with the switch OFF; OFF only means no new chat can be set so (vibeloop1 looked, 16 Dec)

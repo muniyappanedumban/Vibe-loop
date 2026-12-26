@@ -20,7 +20,7 @@ import { AvatarShots } from './AvatarShots';
 import { DesignSheet, type SheetRef } from './DesignSheet';
 import { Icon } from './Icon';
 import { Btn, Card, Chip } from './UI';
-import { C, R, S, T } from '../theme/tokens';
+import { C, S, T } from '../theme/tokens';
 const K = 'app.components.PersonPick.';
 const festivalFirst = <X extends { festival: string[] }>(l: X[], today?: string) => (today ? [...l].sort((a, b) => Number(b.festival.includes(today)) - Number(a.festival.includes(today))) : l);
 

@@ -40,3 +40,9 @@ test('the footer store links file passes through (GET only)', async () => {
   assert.equal(m.proxied('GET', '/_site/apps.json'), true);
   assert.equal(m.proxied('POST', '/_site/apps.json'), false);
 });
+test('the festival picture passes, and only that: one file of one folder, by GET, with nothing after it', () => {
+  const pic = '/live-engine/a1b2c3d4/fest/diwali.webp';
+  assert.ok(proxied('GET', pic)); assert.equal(String(proxyTarget(pic, 'http://api:8000')), 'http://api:8000' + pic); assert.equal(proxied('POST', pic), false);
+  for (const p of ['/live-engine', '/live-engine/../fest/a.webp', '/live-engine/a1b2c3d4/fest/../x.webp', '/live-engine/a1b2c3d4/p/x.bin', '/live-engine/a1b2c3d4/fest/x.js', '/live-engine/a1b2c3d4/fest/%2e%2e.webp', pic + '/x']) { assert.equal(proxied('GET', p), false, p); assert.equal(proxyTarget(p, 'http://api:8000'), null, p); }
+  assert.equal(proxyTarget(pic + '?x=1', 'http://api:8000'), null);
+});
