@@ -21,6 +21,7 @@ AUD3 = ["everyone", "friends", "nobody"]
 
 AVATAR_PEOPLE = ["longHair", "cropHair", "highBun", "plumEnds", "bigCurls", "blackGlasses", "headphones", "partedFringe", "roundGlasses", "turban", "headscarf", "moustache", "sideBraid", "bangs", "backCap", "ponytail", "buzzCut", "pixie", "topKnot", "halfUp", "twoBuns", "hearingAid", "stole", "shortCoils"]      # the order of the phone; the pictures are in assets/people (avatar_maker.py)
 AVATAR_MOVES = ["Stand", "Sit", "Think", "Smile", "Laugh", "Nod", "Listen", "Wave", "Joined hands", "Hand on heart", "Thumbs up", "High five", "Talk", "Talk lively", "Count on fingers", "Point here", "Type", "Work at a table", "Present", "Teach", "Walk", "Run", "Turn around", "Cheer", "Clap", "Easy dance", "Bounce dance", "Circle dance", "Stick dance", "Shoulder dance"]      # what a 3D person can do: the names of assets/eye/body_fit.mjs, in its order
+AVATAR_DUO = ["Greet each other", "Talk to each other", "Laugh together", "High five each other", "Clap together", "Cheer together", "Walk together", "Dance side by side", "Bounce side by side", "Stick dance for two"]      # two people in one picture (the same names as DUO in assets/eye/body_fit.mjs)
 
 def _s(path, module, label, type, default, enforced=False, help="", **kw):
     return {"path": path, "module": module, "label": label, "type": type, "default": default, "enforced": enforced, "help": help, **kw}
@@ -152,6 +153,9 @@ SETTINGS = [
     _s("defaults.avatar.people", "global", "3D people: which ones are offered", "multi", AVATAR_PEOPLE, True, "features.avatarPeople: tap one to take it away or bring it back.", options=AVATAR_PEOPLE),
     _s("defaults.avatar.peopleFirst", "global", "3D people: which one stands first", "enum", "longHair", True, "One that is not offered is left out.", options=AVATAR_PEOPLE),
     _s("defaults.avatar.moves", "global", "3D people: which movements are offered", "multi", AVATAR_MOVES, True, "features.avatarMove: tap one to take it away or bring it back.", options=AVATAR_MOVES),
+    _s("defaults.avatar.moveTwo", "global", "3D people: what two people can do together", "multi", AVATAR_DUO, True, "features.avatarMove: side by side or turned to each other. None chosen: only one person at a time.", options=AVATAR_DUO),
+    _s("defaults.avatar.moveOwn", "global", "3D people: a person may put the head of their own avatar on a body", "bool", True, True, "Also needs features.myAvatar. Only for the person alone, 18 and over, after a yes on the page each time; it is drawn on the phone and nothing is kept."),
+    _s("defaults.avatar.moveSound", "global", "3D people: the recorded voice goes into a saved film", "bool", True, True, "Only on phones that can write picture and sound together; the page says so where it cannot."),
     # ---------------- Hush ----------------
     _s("defaults.hush.whoCanMessage", "hush", "Default: who can message", "enum", "everyone", options=AUD3),
     _s("defaults.hush.tones", "hush", "Tones people can preview in Hush notifications (features.tonePreview)", "multi", ["point", "win"], options=["move", "hit", "dice", "point", "win", "out"]),

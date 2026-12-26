@@ -10,7 +10,7 @@ const LOOKS={Dark:{p:'rgba(12,13,20,.46)',t:'#ffffff',s:'rgba(255,255,255,.72)',
 const A1='#2c57f5',PINK='#ff4d8d',GOLD='#ffc24a',MINT='#4ff0b7',SKY='#5cc8ff',LILA='#a98bff',HOT='#ff6a3d',INK='#07070c';
 /* people in the pictures: 3D characters made for LoopVib, sample names */
 /* what the app gave: own = the person's photo is in the store; shot = a picture is being made; quiet = the person has taken over, so nothing plays by itself */
-const LV={own:false,album:null,data:null,at:null,shot:false,quiet:false,name:'',handle:'',turn:0,run:'full',say:{}},TR=s=>Object.prototype.hasOwnProperty.call(LV.say,s)?LV.say[s]||s:s,ME=n=>LV.own?'me':n,OS=s=>LV.own?'own':s,OW=s=>LV.own?'whole':s;
+const LV={own:false,album:null,data:null,at:null,shot:false,film:false,clock:null,quiet:false,name:'',handle:'',turn:0,run:'full',say:{}},TR=s=>Object.prototype.hasOwnProperty.call(LV.say,s)?LV.say[s]||s:s,ME=n=>LV.own?'me':n,OS=s=>LV.own?'own':s,OW=s=>LV.own?'whole':s;
 const PP={me:['','#101828','#8fa8ff'],meera:['Meera','#3a0f24','#c23a5e'],kabir:['Kabir','#06292b','#c9763a'],zoya:['Zoya','#1b0c36','#24b7d6'],arjun:['Arjun','#3a1a04','#f0a42c'],nila:['Nila','#05291c','#c9b53a'],dev:['Dev','#0a1c33','#7fb2ff'],tara:['Tara','#1c0f42','#e85aa8'],ishaan:['Ishaan','#300a10','#6a7cff'],riya:['Riya','#2a0a1c','#5a86ff'],gurbaaz:['Gurbaaz','#3a1c06','#ff9a3d'],ayesha:['Ayesha','#052b2b','#ff9a5a'],raghav:['Raghav','#1a1038','#e58ac8']},PN=Object.keys(PP);
 /* pictures */
 const IMG={},BASE=typeof ABASE==='undefined'?'a/':ABASE;let NOW=0;

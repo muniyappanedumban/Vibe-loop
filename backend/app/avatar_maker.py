@@ -68,12 +68,17 @@ PICTURES = {i: _file(i) for i in PEOPLE}
 MARK = hashlib.sha256(b"".join(hashlib.sha256(PICTURES[i]).digest() for i in PEOPLE)).hexdigest()[:12]
 
 
+def approved(db: Session) -> set[str]:
+    """The people whose rights record a reviewer approved and has not taken back; all of ours while the admin has switched that rule off."""
+    from . import rights
+    return set(PEOPLE) & rights.usable_ids(db, "avatar") if "avatar" in getattr(rights, "TYPES", ()) and rights.settings(db)["enforce"] else set(PEOPLE)
+
+
 def offered(db: Session, u: M.User) -> list[str]:
     """The people the admin offers, the chosen one first."""
-    from . import rights
     from .user_app import setting
     on, first = setting(db, "defaults.avatar.people", u), setting(db, "defaults.avatar.peopleFirst", u); ids = [i for i in PEOPLE if i in (on or [])]
-    if "avatar" in getattr(rights, "TYPES", ()) and rights.settings(db)["enforce"]: ok = rights.usable_ids(db, "avatar"); ids = [i for i in ids if i in ok]      # with rights records for people: only those a reviewer approved
+    ok = approved(db); ids = [i for i in ids if i in ok]
     return [i for i in ids if i == first] + [i for i in ids if i != first]
 
 
@@ -102,19 +107,21 @@ def people(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 @router.get("/me/avatar-maker/moves")
 def moves(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    """For the page of moving people (features.avatarMove): who and which movements the admin offers. What somebody makes with them never comes here."""
+    """For the page of moving people (features.avatarMove): who and which movements the admin offers, for one and for two, and whether the person's own avatar and voice may be used. What somebody makes with them never comes here."""
     from .realtime import feature
-    from .user_app import AVATAR_MOVES, setting
+    from .adult import is_known_adult
+    from .user_app import AVATAR_DUO, AVATAR_MOVES, setting
     if not feature(db, u, "avatarMove"): raise HTTPException(404, "Not available")
-    ids = _people(db, u); on = setting(db, "defaults.avatar.moves", u) or []
-    return {"people": [{"id": i, "image": f"/avatar-people/{MARK}/{i}.webp"} for i in ids], "moves": [m for m in AVATAR_MOVES if m in on]}
+    ids = _people(db, u); on = setting(db, "defaults.avatar.moves", u) or []; own = setting(db, "defaults.avatar.moveOwn", u) is True and feature(db, u, "myAvatar") and is_known_adult(u)      # the recipe itself: GET /me/avatar, with its own rules
+    return {"people": [{"id": i, "image": f"/avatar-people/{MARK}/{i}.webp"} for i in ids], "moves": [m for m in AVATAR_MOVES if m in on],
+            "two": [m for m in AVATAR_DUO if m in (setting(db, "defaults.avatar.moveTwo", u) or [])] if len(ids) > 1 else [], "own": own, "sound": setting(db, "defaults.avatar.moveSound", u) is True}
 
 
 @router.get("/avatar-people/{mark}/{pid}.webp")
-def person_picture(mark: str, pid: str):
-    """The picture itself, see-through: like a font it says nothing about anybody, so it needs no sign-in."""
-    if mark != MARK or pid not in PICTURES: raise HTTPException(404, "Not available")
-    return Response(PICTURES[pid], media_type="image/webp", headers={"cache-control": "public, max-age=31536000, immutable", "x-content-type-options": "nosniff"})
+def person_picture(mark: str, pid: str, db: Session = Depends(get_db)):
+    """The picture itself, see-through: like a font it says nothing about anybody, so it needs no sign-in. The name is looked up in a list, never on the disk, and only an approved person is given; kept for a day, so one that is taken back goes."""
+    if mark != MARK or pid not in PICTURES or pid not in approved(db): raise HTTPException(404, "Not available")
+    return Response(PICTURES[pid], media_type="image/webp", headers={"cache-control": "public, max-age=86400", "x-content-type-options": "nosniff"})
 
 
 @router.post("/me/avatar-maker/person")

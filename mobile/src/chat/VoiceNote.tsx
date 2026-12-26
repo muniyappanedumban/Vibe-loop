@@ -44,14 +44,14 @@ export function useVoiceRecorder(onDone: (file: { uri: string; durationSec: numb
 }
 const METERED = { ...RecordingPresets.HIGH_QUALITY, isMeteringEnabled: true };
 const WAVES = new Map<string, string | null>();      // this session: a note is measured once
-export function VoicePlayer({ uri, me, durationSec, msgId, wave, onAt }: { uri: string; me: boolean; durationSec?: number; /** a note in a chat: the server knows its sound */ msgId?: string; /** or it came with the message */ wave?: string; /** 0 to 1 while it plays (moving words) */ onAt?: (at: number) => void }) {
+export function VoicePlayer({ uri, me, durationSec, msgId, wave, onAt }: { uri: string; me: boolean; durationSec?: number; /** a note in a chat: the server knows its sound */ msgId?: string; /** or it came with the message */ wave?: string; /** 0 to 1 while it plays (moving words), and whether it plays now */ onAt?: (at: number, playing: boolean) => void }) {
   const shapeOn = useSwitch('voiceSculpture'), lampOn = useSwitch('storyLamp') && !!(msgId || wave), [shape, setShape] = useState<'' | 'shape' | 'lamp'>(''); const looks = useSwitch('voiceLooks'), own = useEngineValues('voiceLooks'); const [seen, setSeen] = useState<string | null>(wave ?? (msgId && WAVES.get(msgId)) ?? null);
   useEffect(() => { if (!looks || seen || !msgId || WAVES.has(msgId)) return; let live = true; call<{ wave: string | null }>('GET', `/messages/${msgId}/wave`).then(r => { WAVES.set(msgId, r.wave); if (live) setSeen(r.wave); }).catch(() => {}); return () => { live = false; }; }, [looks, msgId]);
   const levels = useMemo(() => readWave(seen), [seen]);
   const player = useAudioPlayer(uri, looks ? { updateInterval: 120 } : undefined); const st = useAudioPlayerStatus(player); const [rate, setRate] = useState(1); useOneSound(player);   // one sound app-wide, stops behind other screens
   const covered = useCovered(); useEffect(() => { if (covered) try { player.pause(); } catch {} if (covered) setShape(''); }, [covered]);
   useEffect(() => { try { player.setPlaybackRate(rate); } catch {} }, [rate]);
-  const fg = me ? '#fff' : CC.ink; const pct = st.duration ? (st.currentTime / st.duration) * 100 : 0; useEffect(() => { onAt?.(pct / 100); }, [pct]);
+  const fg = me ? '#fff' : CC.ink; const pct = st.duration ? (st.currentTime / st.duration) * 100 : 0; useEffect(() => { onAt?.(pct / 100, !!st.playing); }, [pct, st.playing]);
   const jump = (at: number) => { const all = st.duration || durationSec || 0; if (all) player.seekTo(at * all); };
   const press = () => (st.playing ? player.pause() : (st.currentTime >= (st.duration || 0) - 0.1 && player.seekTo(0), audio.playback().then(() => player.play())));
   return (
