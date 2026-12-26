@@ -5,13 +5,14 @@ import { usePulled } from '../../lib/usePulled';
 import { ListSkeleton, Fx, useMotion } from '../../lib/motion';
 // Hush broadcast channels (vlq #75): one-to-many updates. Owner posts; subscribers read, react and can mute.
 // API: /channels (discover/create), /channels/mine, /channels/{id}(/subscribe|/mute|/posts|/posts/{pid}/react). Switch: features.broadcastChannels.
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { HushSponsoredRow } from '../../components/Sponsored';
 import { View, Text, Pressable, ActivityIndicator } from 'react-native';
 import { CC } from '../theme';
 import { ChatIcon } from '../ChatIcon';
 import { CScreen, CTop, CHeader, CIconBtn, CCard, CBtn, CChip, CInput, CToggleRow, useCToast, ct, when } from '../ui';
 import { call } from '../../lib/api';
+import { MoreRows } from '../../components/ShowMore';
 import { useConfig, useFeature } from '../../lib/config';
 import { VLEmoji } from '../../components/VLEmoji';
 import { ChannelThread, ThreadsToggle } from '../ChannelThread';
@@ -44,12 +45,13 @@ function Row({ c, onPress, right }: { c: Channel; onPress: () => void; right?: R
 export function Channels({ navigation }: any) {
   const on = useFeature('broadcastChannels');
   const [mine, setMine] = useState<{ owned: Channel[]; subscribed: Channel[] } | null>(null);
-  const [found, setFound] = useState<Channel[]>([]); const [q, setQ] = useState(''); const [err, setErr] = useState<string | null>(null);
+  const [d, setD] = useState<{ path: string; r: any } | null>(null); const others = (r: any): Channel[] => (r?.items ?? []).filter((c: Channel) => !c.subscribed); const found = others(d?.r); const [q, setQ] = useState(''); const [err, setErr] = useState<string | null>(null);
   const [creating, setCreating] = useState(false); const [name, setName] = useState(''); const [about, setAbout] = useState(''); const [pub, setPub] = useState(true);
-  const { toast, show } = useCToast(); const moCh = useMotion('hush.channels');
+  const { toast, show } = useCToast(); const moCh = useMotion('hush.channels'); const turn = useRef(0);      // two words typed fast: the later answer counts
   const load = useCallback(async () => {
-    try { const [m, d] = await Promise.all([call<any>('GET', '/channels/mine'), call<any>('GET', `/channels${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`)]); setMine(m); setFound(d.items); setErr(null); }
-    catch (e: any) { setErr(e?.message ?? $t('app.chat.screens.Channels.could_not_load_channels', 'Could not load channels')); }
+    const path = `/channels${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`; const n = ++turn.current;
+    try { const [m, r] = await Promise.all([call<any>('GET', '/channels/mine'), call<any>('GET', path)]); if (n !== turn.current) return; setMine(m); setD({ path, r }); setErr(null); }
+    catch (e: any) { if (n === turn.current) setErr(e?.message ?? $t('app.chat.screens.Channels.could_not_load_channels', 'Could not load channels')); }
   }, [q]);
   useEffect(() => { if (on) { const t = setTimeout(load, 300); return () => clearTimeout(t); } }, [load, on]);
   useEffect(() => navigation.addListener?.('focus', () => on && load()), [navigation, load, on]);
@@ -58,6 +60,8 @@ export function Channels({ navigation }: any) {
     try { const c = await call<Channel>('POST', '/channels', { name: name.trim(), about: about.trim(), public: pub }); setCreating(false); setName(''); setAbout(''); show(`Created ${c.name}`); navigation.navigate('Channel', { id: c.id }); }
     catch (e: any) { show(e?.message ?? $t('app.chat.screens.Channels.could_not_create', 'Could not create'), true); }
   };
+  const row = (c: Channel) => <Row key={c.id} c={c} onPress={() => navigation.navigate('Channel', { id: c.id })}
+    right={<CBtn small title={$t("app.chat.screens.Channels.subscribe", "Subscribe")} onPress={async () => { try { await call('POST', `/channels/${c.id}/subscribe`); show(`Subscribed to ${c.name}`); load(); } catch (e: any) { show(e?.message ?? $t('app.chat.screens.Channels.failed', 'Failed'), true); } }} />} />;
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CTop title={$t("app.chat.screens.Channels.channels", "Channels")} right={<CIconBtn name="plus" label={$t("app.chat.screens.Channels.start_a_channel", "Start a channel")} onPress={() => setCreating(!creating)} />} />
@@ -77,9 +81,8 @@ export function Channels({ navigation }: any) {
       <Text style={[ct.tiny, { marginVertical: 8 }]}>{$t("app.chat.screens.Channels.discover", "Discover")}</Text>
       <CInput placeholder={$t("app.chat.screens.Channels.search_channels", "Search channels")} value={q} onChangeText={setQ} />
       <HushSponsoredRow place="hush_channels" />
-      {found.filter(c => !c.subscribed).map(c => <Row key={c.id} c={c} onPress={() => navigation.navigate('Channel', { id: c.id })}
-        right={<CBtn small title={$t("app.chat.screens.Channels.subscribe", "Subscribe")} onPress={async () => { try { await call('POST', `/channels/${c.id}/subscribe`); show(`Subscribed to ${c.name}`); load(); } catch (e: any) { show(e?.message ?? $t('app.chat.screens.Channels.failed', 'Failed'), true); } }} />} />)}
-      {mine && !found.filter(c => !c.subscribed).length ? <Text style={ct.small}>{q.trim() ? 'No channels match.' : 'Nothing new to discover yet.'}</Text> : null}
+      {found.map(row)}{d ? <MoreRows path={d.path} first={d.r} read={others} row={row} button={CBtn} /> : null}
+      {mine && !found.length && !d?.r.nextCursor ? <Text style={ct.small}>{q.trim() ? 'No channels match.' : 'Nothing new to discover yet.'}</Text> : null}
     </CScreen>{toast}</View>
   );
 }

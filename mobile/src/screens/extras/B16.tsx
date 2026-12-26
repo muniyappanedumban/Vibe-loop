@@ -14,6 +14,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { Screen, Header, Card, Btn, Field, Chip, Tag, Bar, useToast } from '../../components/UI';
 import { FieldRow } from '../../components/FieldRow';
 import { call } from '../../lib/api';
+import { useNewest } from '../../lib/newest';
 import { C, S, T } from '../../theme/tokens';
 import { Icon } from '../../components/Icon';
 import { SkyIcon } from '../../components/SkyIcon';
@@ -23,8 +24,8 @@ type U = { id: string; name: string; handle: string } | null;
 const GREEN = C.money;
 
 function useLoad<X>(path: string | null): [X | null, string | null, () => void] {
-  const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
-  const load = useCallback(() => { if (!path) { setErr('Open this from a chat'); return; } setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path]);
+  const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null); const ask = useNewest();
+  const load = useCallback(() => { if (!path) { setErr('Open this from a chat'); return; } setErr(null); ask(call<X>('GET', path), setD, e => setErr(e.message)); }, [path]);
   usePulled(load);
   useFocusEffect(load);
   return [d, err, load];

@@ -16,6 +16,7 @@ import { Btn, Card, Chip, Header, LoadState, Row, Screen, Segmented, Toggle, use
 import { Icon } from './Icon';
 import { Media } from './Lens';
 import { useExtras } from './SocialExtras';
+import { MoreRows } from './ShowMore';
 
 const white = { color: '#fff' } as const, pill = { borderRadius: 999, backgroundColor: 'rgba(10,12,24,0.62)', paddingHorizontal: vsp(12), paddingVertical: vsp(7) } as const;
 type Cm = { id: string; text: string; at: number; user: { name: string; handle: string }; mine: boolean; canRemove: boolean; held?: boolean };
@@ -91,15 +92,17 @@ export function MovingChoice({ file, onChange }: { file?: PickedMedia; onChange:
 type Act = { likes: number; comments: number; posts: number; most: number; items: { id: string; postId: string; text: string; photo: boolean; at: number; on: string }[]; nextCursor: number | null };
 /** yourActivity: my likes and my comments in one place; pick many and take them back. */
 export function YourActivity({ navigation }: any) {
-  const on = useSwitch('yourActivity'); const [d, setD] = useState<Act | null>(null); const [likes, setLikes] = useState<any[] | null>(null); const [tab, setTab] = useState<'likes' | 'comments'>('comments'); const [picked, setPicked] = useState<string[]>([]); const [sure, setSure] = useState(false); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const { toast, show } = useToast();
-  const load = () => { setErr(null); setPicked([]); setSure(false); return Promise.all([call<Act>('GET', '/me/activity'), call<any>('GET', '/me/likes')]).then(([a, l]) => { setD(a); setLikes(Array.isArray(l) ? l : l.items ?? []); }).catch(e => setErr(e.message)); };
+  const on = useSwitch('yourActivity'); const [d, setD] = useState<Act | null>(null); const [liked, setLiked] = useState<any>(null); const likes: any[] = Array.isArray(liked) ? liked : liked?.items ?? []; const [tab, setTab] = useState<'likes' | 'comments'>('comments'); const [picked, setPicked] = useState<string[]>([]); const [sure, setSure] = useState(false); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const { toast, show } = useToast();
+  const load = () => { setErr(null); setPicked([]); setSure(false); return Promise.all([call<Act>('GET', '/me/activity'), call<any>('GET', '/me/likes')]).then(([a, l]) => { setD(a); setLiked(l); }).catch(e => setErr(e.message)); };
   usePulled(load); useEffect(() => { if (on) load(); }, [on]);
   const title = $t("app.components.StoryMore.your_activity", "Your activity"); const most = d?.most ?? 100;
   if (!on) return <Screen><Header title={title} /><Text style={T.small}>{$t("app.components.StoryMore.off", "This page is switched off.")}</Text></Screen>;
   const tap = (id: string) => { setSure(false); setPicked(x => (x.includes(id) ? x.filter(y => y !== id) : x.length >= most ? x : [...x, id])); };
   const more = () => call<Act>('GET', `/me/activity?cursor=${d!.nextCursor}`).then(r => setD(x => ({ ...r, items: [...(x?.items ?? []), ...r.items] }))).catch(e => show(e.message, 'err'));
   const remove = () => { if (!sure) return setSure(true); setBusy(true); call<{ likes: number; comments: number }>('POST', '/me/activity/remove', { [tab]: picked }).then(r => { show(`${r[tab]} ${$t("app.components.StoryMore.removed", "removed")}`); return load(); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
-  const list = tab === 'likes' ? likes ?? [] : d?.items ?? [];
+  const list = tab === 'likes' ? likes : d?.items ?? [];
+  const cell = (p: any) => <Pressable key={p.id} onPress={() => tap(p.id)} accessibilityRole="checkbox" accessibilityState={{ checked: picked.includes(p.id) }} accessibilityLabel={p.text || $t("app.components.StoryMore.a_post", "A post")} style={{ width: '31.5%', borderRadius: 14, borderWidth: 3, borderColor: picked.includes(p.id) ? C.violet : 'transparent' }}>
+          <Media uri={p.mediaKind === 'video' ? posterOf(p) : showUrl(p.mediaUrl)} hue={p.hue ?? 200} h={120} radius={11}>{p.mediaUrl ? null : <Text style={[white, { padding: vsp(8), fontWeight: '700' }]} numberOfLines={5}>{p.text}</Text>}</Media></Pressable>;
   return <View style={{ flex: 1 }}><Screen><Header title={title} sub={$t("app.components.StoryMore.only_you", "Only you can see this")} />
     {d ? <><View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}>{([['likes', $t("app.components.StoryMore.likes", "Likes"), d.likes], ['comments', $t("app.components.StoryMore.comments", "Comments"), d.comments], ['posts', $t("app.components.StoryMore.posts", "Posts"), d.posts]] as [string, string, number][]).map(([k, l, n]) =>
         <Card key={k} style={{ flex: 1, alignItems: 'center' }}><Text style={T.h2}>{n}</Text><Text style={T.small}><Lx s={l} /></Text></Card>)}</View>
@@ -109,8 +112,7 @@ export function YourActivity({ navigation }: any) {
         <View style={{ flex: 1 }}><Text style={T.body}>{c.text || (c.photo ? $t("app.components.StoryMore.a_photo", "A photo") : $t("app.components.StoryMore.an_icon", "A sticker"))}</Text><Text style={T.small} numberOfLines={1}>{c.on ? `${$t("app.components.StoryMore.on", "On")}: ${c.on} · ` : ''}{ago(c.at)}</Text></View>
         {picked.includes(c.id) ? <Icon name="check" size={20} color={C.violet} /> : null}</Pressable>
         <Btn small kind="ghost" title={$t("app.components.StoryMore.open", "Open")} onPress={() => navigation.navigate('Comments', { id: c.postId, comment: c.id })} /></Card>)
-      : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{(likes ?? []).map(p => <Pressable key={p.id} onPress={() => tap(p.id)} accessibilityRole="checkbox" accessibilityState={{ checked: picked.includes(p.id) }} accessibilityLabel={p.text || $t("app.components.StoryMore.a_post", "A post")} style={{ width: '31.5%', borderRadius: 14, borderWidth: 3, borderColor: picked.includes(p.id) ? C.violet : 'transparent' }}>
-          <Media uri={p.mediaKind === 'video' ? posterOf(p) : showUrl(p.mediaUrl)} hue={p.hue ?? 200} h={120} radius={11}>{p.mediaUrl ? null : <Text style={[white, { padding: vsp(8), fontWeight: '700' }]} numberOfLines={5}>{p.text}</Text>}</Media></Pressable>)}</View>}
+      : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{likes.map(cell)}<MoreRows path="/me/likes" first={liked} row={cell} /></View>}
     {tab === 'comments' && d?.nextCursor ? <Btn small kind="ghost" title={$t("app.components.StoryMore.more", "Show more")} onPress={more} /> : null}
     <LoadState loading={!d && !err} err={err} onRetry={load} empty={d && !list.length ? (tab === 'likes' ? $t("app.components.StoryMore.no_likes", "You haven't liked anything yet.") : $t("app.components.StoryMore.no_comments", "You haven't commented yet.")) : null} />
     {picked.length ? <View style={{ marginTop: S.md, gap: S.sm }}><Btn kind={sure ? 'danger' : undefined} disabled={busy} title={sure ? $t("app.components.StoryMore.sure", "Yes, remove {n} for good").replace('{n}', String(picked.length)) : `${tab === 'likes' ? $t("app.components.StoryMore.take_back_likes", "Take back likes") : $t("app.components.StoryMore.delete_comments", "Delete comments")} (${picked.length})`} onPress={remove} />

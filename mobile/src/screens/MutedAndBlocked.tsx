@@ -7,12 +7,13 @@ import { Text } from 'react-native';
 import { T } from '../theme/tokens';
 import { Screen, Header, Card, Row, Segmented, Btn, LoadState, useToast, Section } from '../components/UI';
 import { call } from '../lib/api';
+import { useNewest } from '../lib/newest';
 import { block, restrict } from '../lib/blocked';
 
 const LABEL: Record<string, string> = { author: 'Account', keyword: 'Word', hashtag: 'Hashtag', topic: 'Topic', post: 'Post', profile: 'Account' };
 export function MutedAndBlocked() {
   const [mod, setMod] = useState<'glow' | 'hush'>('glow'); const [d, setD] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
-  const load = () => { setErr(null); call<any>('GET', `/me/content-prefs?module=${mod}`).then(setD).catch(e => setErr(e.message)); };
+  const ask = useNewest(); const load = () => { setErr(null); ask(call<any>('GET', `/me/content-prefs?module=${mod}`), setD, e => setErr(e.message)); };
   usePulled(load);
   useEffect(() => { setD(null); load(); }, [mod]);
   const undo = (id: number) => call('DELETE', `/me/content-prefs/${id}`).then(() => { show('Undone'); load(); }).catch(e => show(e.message, 'err'));

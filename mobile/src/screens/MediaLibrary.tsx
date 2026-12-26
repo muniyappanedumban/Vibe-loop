@@ -19,6 +19,8 @@ import { sectionOn } from '../lib/sectionSwitches';
 import { titleOf, type Item } from '../lib/playing';
 import { play } from '../lib/playingNow';
 import { useNavigation } from '@react-navigation/native';
+import { MoreButton, useLater } from '../components/ShowMore';
+import { onlyNew } from '../lib/nextPart';
 import { C, S, T } from '../theme/tokens';
 
 type Section = 'created' | 'received' | 'saved' | 'downloads';
@@ -49,18 +51,19 @@ export function MediaPreview({ open, title, onClose }: { open: Media | null; tit
 
 export function MediaLibrary() {
   const [section, setSection] = useState<Section>('created'); const [kind, setKind] = useState<Kind>('all');
-  const [items, setItems] = useState<Media[]>([]); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(true); const [again, setAgain] = useState(0); const [open, setOpen] = useState<Media | null>(null);
+  const [first, setFirst] = useState<{ path: string; r: any } | null>(null); const later = useLater(first?.path ?? null, first?.r); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(true); const [again, setAgain] = useState(0); const [open, setOpen] = useState<Media | null>(null);
   const navigation = useNavigation<any>(); const manage = useConfig(c => sectionOn('Downloads', c.cfg.features as any));
   const dl = useDownloads(useShallow(s => queueOf(s).items.filter(i => i.state === 'done')));
   useEffect(() => {
-    setMsg(''); setItems([]); setBusy(true);
+    setMsg(''); setFirst(null); setBusy(true);
     if (section === 'downloads') { downloads.resume(); return; }
     const k = kind === 'all' ? '' : `&kind=${kind}`;
-    const req = section === 'saved' ? call<any>('GET', '/me/library/saved').then(r => (r.items ?? []).filter((p: any) => p.mediaUrl).map((p: any) => ({ id: p.id, url: p.mediaUrl, kind: p.mediaKind === 'video' ? 'video' : 'image' })))
-      : call<{ items: Media[] }>('GET', `/me/media-library?section=${section}${k}`).then(r => r.items);
-    let live = true; req.then(x => { if (live) { setItems(x); setBusy(false); } }, (e: any) => { if (live) { setMsg(e.message ?? ''); setBusy(false); } });
+    const path = section === 'saved' ? '/me/library/saved' : `/me/media-library?section=${section}${k}`;
+    let live = true; call<any>('GET', path).then(r => { if (live) { setFirst({ path, r }); setBusy(false); } }, (e: any) => { if (live) { setMsg(e.message ?? ''); setBusy(false); } });
     return () => { live = false; };
   }, [section, kind, again]);
+  const lines = (r: any): Media[] => (section === 'saved' ? (r?.items ?? []).filter((p: any) => p.mediaUrl).map((p: any) => ({ id: p.id, url: p.mediaUrl, kind: p.mediaKind === 'video' ? 'video' : 'image' })) : r?.items ?? []);
+  const start = first ? lines(first.r) : []; const items = [...start, ...onlyNew(start, later.answers.flatMap(lines))];
   const shown = section === 'downloads' ? dl.map(d => ({ id: d.id, url: d.localUri ?? '', kind: d.kind === 'document' ? 'file' : d.kind, name: d.name })) : items;
   const list = kind === 'all' ? shown : shown.filter(m => m.kind === kind);
   const label: Record<Section, string> = { created: $t("app.screens.MediaLibrary.created", "Made by you"), received: $t("app.screens.MediaLibrary.received", "Received"), saved: $t("app.screens.MediaLibrary.saved", "Saved"), downloads: $t("app.screens.MediaLibrary.downloads", "Downloads") };
@@ -71,6 +74,7 @@ export function MediaLibrary() {
     {section === 'downloads' && manage ? <Btn small kind="ghost" title={$t("app.screens.MediaLibrary.manage", "Manage downloads")} onPress={() => navigation.navigate('Downloads')} style={{ marginTop: S.sm, alignSelf: 'flex-start' }} /> : null}
     {msg || (busy && section !== 'downloads') ? <LoadState loading={!msg} err={msg || null} onRetry={() => setAgain(n => n + 1)} /> : null}
     <FlatList data={list} keyExtractor={m => m.id} numColumns={3} style={{ marginTop: S.md }} columnWrapperStyle={{ gap: S.xs }} contentContainerStyle={{ gap: S.xs, paddingBottom: S.xl }}
+      ListFooterComponent={section === 'downloads' ? null : <MoreButton of={later} />}
       ListEmptyComponent={msg || (busy && section !== 'downloads') ? undefined : <Text style={T.small}>{$t("app.screens.MediaLibrary.empty", "Nothing here yet.")}</Text>}
       renderItem={({ item: m }) => <Pressable onPress={() => { if (!playOne(m, list)) setOpen(m); }} style={{ flex: 1 / 3, aspectRatio: 1, backgroundColor: C.line, borderRadius: 8, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}
         accessibilityRole="button" accessibilityLabel={m.name ?? kinds[m.kind as Kind] ?? m.kind}>

@@ -10,13 +10,14 @@ import { C, T } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import { Screen, Header, Card, Row, Btn, Field, Chip, Tag, ToggleRow, useToast, LoadError } from '../components/UI';
 import { call, useSession } from '../lib/api';
+import { useNewest } from '../lib/newest';
 import { itemId, useCatalogOn } from '../lib/catalog10k';
 import { downloadFile } from '../lib/downloadPdf';
 import { toIsoDate } from '../lib/whenField';
 
 function useLoad<X>(path: string): [X | null, string | null, () => void] {
-  const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
-  const load = useCallback(() => { setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path]);
+  const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null); const ask = useNewest();
+  const load = useCallback(() => { setErr(null); ask(call<X>('GET', path), setD, e => setErr(e.message)); }, [path]);
   useFocusEffect(load);
   return [d, err, load];
 }

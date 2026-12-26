@@ -7,6 +7,7 @@ import { AskCode, ShowCode } from '../components/ShopCode';
 import { Card, Text } from './rjiKit';
 import { C, S, T } from '../theme/tokens';
 import { call } from '../lib/api';
+import { useNewest } from '../lib/newest';
 import { t as $t } from '../lib/config';
 import { openMapApp } from '../lib/openMapApp';
 import { rupeesOf } from '../lib/bizShopRules';
@@ -30,7 +31,7 @@ export function TravelRequests({ navigation, route }: any) {
 
 function List({ start, navigation }: { start: 'mine' | 'shop'; navigation: any }) {
   const [when, setWhen] = useState<'now' | 'past'>('now'); const [d, setD] = useState<{ items: Req[]; more: boolean } | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
-  const load = useCallback((skip = 0) => { setErr(null); setBusy(true); return call<{ items: Req[]; more: boolean }>('GET', `/travel/requests?side=${start}&past=${when === 'past'}&skip=${skip}`).then(r => setD(o => ({ ...r, items: skip && o ? [...o.items, ...r.items.filter(x => !o.items.some(y => y.id === x.id))] : r.items }))).catch(e => setErr(failed(e))).finally(() => setBusy(false)); }, [start, when]);
+  const ask = useNewest(); const load = useCallback((skip = 0) => { setErr(null); setBusy(true); return ask(call<{ items: Req[]; more: boolean }>('GET', `/travel/requests?side=${start}&past=${when === 'past'}&skip=${skip}`), r => setD(o => ({ ...r, items: skip && o ? [...o.items, ...r.items.filter(x => !o.items.some(y => y.id === x.id))] : r.items })), e => setErr(failed(e))).finally(() => setBusy(false)); }, [start, when]);
   useEffect(() => { setD(null); load(); const off = navigation.addListener?.('focus', () => load()); return off; }, [load, navigation]);
   return <Screen onRefresh={() => load()}><Header title={start === 'shop' ? $t(K + 'title_shop', 'Requests of customers') : $t(K + 'title', 'My travel requests')} />
     <Segmented options={[{ key: 'now', label: $t(K + 'now', 'Open') }, { key: 'past', label: $t(K + 'past', 'Past') }]} value={when} onChange={(v: any) => setWhen(v)} />
