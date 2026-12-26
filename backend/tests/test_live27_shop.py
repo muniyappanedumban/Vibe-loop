@@ -57,7 +57,7 @@ def test_a_jewel_is_asked_for_its_stone_and_metal():
     assert all(k in KINDS for s in STORES for k in s["kinds"])
 
 @dated
-def test_the_game_of_an_ad_goes_through_the_review_and_only_to_known_adults(client, admin, riya, monkeypatch):
+def test_the_game_of_an_ad_goes_through_the_review_and_only_to_known_adults(client, admin, riya, cfg, monkeypatch):      # noqa: F811
     from app.providers import razorpay
     from app import ads_auction as AU, playable_ad as PA
     from app.routes_ad_creatives import AdCreative
@@ -72,7 +72,7 @@ def test_the_game_of_an_ad_goes_through_the_review_and_only_to_known_adults(clie
     say = lambda a, note="": ok(client.post(f"/admin/ads/creatives/{cr['id']}/review", json={"action": a, "note": note}, headers=admin))      # noqa: E731
     send = lambda: ok(client.post(p + "/submit", headers=riya))      # noqa: E731
     send(); say("approve"); assert put("cold").status_code == 404 and client.get(p + "/game", headers=riya).status_code == 404      # switched off
-    monkeypatch.setitem(BASE["features"], "adsFestival", True); monkeypatch.setitem(BASE["features"], "playableAd", True)
+    cfg(adsFestival=True, playableAd=True)
     assert ok(client.get(p + "/game", headers=riya)) == {"game": None, "status": "approved", "fits": True} and "game" not in slot()
     assert put("prize").status_code == 422 and put("cold", v).status_code in (403, 404) and put("cold", at=f"/business/creatives/{text['id']}").status_code == 400
     assert ok(put("cold")) == {"game": "cold", "status": "draft", "fits": True} and slot().get("title") != "Lime soda"      # back to staff: the ad itself rests too
@@ -80,8 +80,8 @@ def test_the_game_of_an_ad_goes_through_the_review_and_only_to_known_adults(clie
     say("reject", "Not this one"); send(); say("approve"); a = slot(); assert a["title"] == "Lime soda" and a["game"] == "cold" and a["label"] == "Sponsored"
     with SessionLocal() as db:
         c = db.get(AdCreative, cr["id"]); u = db.get(M.User, "u5") or db.query(M.User).filter(M.User.email == "u5@demo.vibeloop.app").one(); assert PA.for_ad(db, u, c) == "cold" and PA.for_ad(db, u, None) is None
-        monkeypatch.setattr(AU, "known_adult", lambda _u: False); assert PA.for_ad(db, u, c) is None; monkeypatch.undo()
-    monkeypatch.setitem(BASE["features"], "adsFestival", True); assert "game" not in slot(); monkeypatch.setitem(BASE["features"], "playableAd", True); assert slot()["game"] == "cold"
+        with monkeypatch.context() as m: m.setattr(AU, "known_adult", lambda _u: False); assert PA.for_ad(db, u, c) is None
+    cfg(playableAd=False); assert "game" not in slot(); cfg(playableAd=True, adsFestival=False); assert "game" not in slot(); cfg(adsFestival=True); assert slot()["game"] == "cold"
     assert ok(put(None)) == {"game": None, "status": "approved", "fits": True} and "game" not in slot()      # less than staff said yes to needs no new look
     assert ok(put("wipe"))["status"] == "draft"; ok(client.delete(p, headers=riya))
     with SessionLocal() as db: assert db.get(M.KV, (PA.NS, cr["id"])) is None
