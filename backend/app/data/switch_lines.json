@@ -4646,7 +4646,7 @@
     "line": "Removes every message from your copy of a chat. Others keep theirs: deleting can't remove copies already received."
   },
   "secretChat": {
-    "line": "A chat of two where messages leave the server once delivered, with a timer and no forwarding.",
+    "line": "A chat of two where words leave the server once the other phone has them, with a timer and no forwarding.",
     "name": "Hush: Secret chat"
   },
   "adsCustomerList": {
