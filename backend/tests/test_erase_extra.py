@@ -103,6 +103,7 @@ def test_what_is_erased_is_written_down_twice():
                                 "app_feedback_any",   # feedback any time, UX lane 2 (vibeloop8)
                                 "callpart",   # call parts, 15 Dec (vibeloop2)
                                 "myavatar",   # my own avatar, 26 Dec (LoopVib15)
+                                "avataruse",   # which pictures of it are kept, 26 Dec (LoopVib15)
                                     "forge", "forge_off",   # R167-06 VibeForge (vibeloop6tab)   # Glow gaps L67 / L1542 / L1699 (vibeloop7tab)
                                 "col_order"}   # UX lane 1: the order of a person's collections (vibeloop8)
 

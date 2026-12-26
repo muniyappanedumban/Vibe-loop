@@ -347,6 +347,8 @@ from .addons.addon_settings_sessions import SETTINGS as _SES  # noqa: E402  R155
 SETTINGS += _SES
 from .avatar_keys import SETTINGS as _MA  # noqa: E402
 SETTINGS += [_s(p, m, w, t, d, True, h, **more) for p, m, w, t, d, h, more in _MA]      # my own avatar (owner 26 Dec)
+from .avatar_use_keys import SETTINGS as _MU  # noqa: E402
+SETTINGS += [_s(p, m, w, t, d, True, h, **more) for p, m, w, t, d, h, more in _MU]      # and what is made with it
 from .engines26 import CHOICES as _E26C, LIMITS as _E26L
 SETTINGS += [_s(p, m, w, "int", d, True, min=lo, max=hi) for p, m, w, d, lo, hi in _E26L] + [_s(p, m, w, t, d, True, **({"options": o} if o else {})) for p, m, w, t, d, o in _E26C]      # the engines of 26 Dec
 # R50 Smart Filters, per mode (vibeloop5): a collection shows in Hush / Glow only where that mode has it on (all OFF by default).

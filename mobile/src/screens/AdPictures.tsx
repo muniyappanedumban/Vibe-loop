@@ -11,6 +11,8 @@ import { call, online } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { sectionOn } from '../lib/sectionSwitches';
 import { useAdOptions } from '../ads/shopAd';
+import { madeFrom, noteMine } from '../lib/mineMark';
+import { PersonPick } from '../components/PersonPick';
 import { pickMedia } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
 import { showUrl } from '../lib/showUrl';
@@ -27,7 +29,7 @@ import { AD_DESIGNS, AD_SIZES, EFFECTS, LOOKS, PHOTOS_MOST, PHOTO_LOOKS, SECONDS
 const K = 'app.screens.AdPictures.'; const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm } as const;
 /** One photo: the file that was added, and the picture made from it (cut out, or whole with a look). */
 type Pic = { url: string; uri: string; show?: string; look: string; whole: boolean; keep: Stroke[]; drop: Stroke[] };
-type Draft = AdWords & { id: string; text: string; design: string; colour: string; look: string; whole: boolean; sizes: AdSize[]; effect: string; sec: number; sound: string | null; photos: { url: string; show: string }[] };
+type Draft = AdWords & { id: string; text: string; design: string; colour: string; look: string; whole: boolean; sizes: AdSize[]; effect: string; sec: number; sound: string | null; photos: { url: string; show: string; /** the own avatar is in it */ avatar?: boolean }[] };
 type Found = { designs: { id: string; set: string; name: string }[]; sets: Record<string, any>; ads: { id: string; campaignId: string; title: string }[] };
 const EMPTY = { title: '', facts: '', price: '', unit: '', shop: '' }; const clean = (b64: string) => b64.replace(/\s/g, '').replace(/^data:image\/png;base64,/, '');
 
@@ -50,7 +52,7 @@ export function AdPictures({ navigation, route }: any) {
   const parts = useMemo(() => adParts(size, design, colour, words, !!pic, liftOf(size, mark)), [size, design, colour, words, !!pic, mark]); const ops = useMemo(() => [...allOps(parts), ...markOp(size, mark)], [parts, mark]);
   const main = useRef<SheetRef>(null); const more = useRef<Record<string, SheetRef | null>>({});
   const draw = async (r: SheetRef | null | undefined, s: AdSize, scale = 1) => { if (!r) throw new Error($t(K + 'not_ready', 'The picture is still loading. Please try again.')); const p = pixels(s); return clean(await r.png(Math.round(p.width * scale), Math.round(p.height * scale))); };
-  const common = { pdfKind: 'adpic', file: () => 'ad-picture', px: pixels(size), sheet: main, navigation, show };
+  const common = { pdfKind: 'adpic', file: () => 'ad-picture', px: pixels(size), sheet: main, navigation, show, from: () => pics.map(p => p.uri) };
   const still = useMakerSave({ ...common, tool: 'adpic', onStatus: s => setM(x => x && { ...x, adpic: s }), own: async as => {
     if (as !== 'png' || !all) return false; let n = 0;
     for (const s of AD_SIZES) if (await savePng(await draw(s === size ? main.current : more.current[s], s), `ad-${s}`)) n++;
@@ -60,7 +62,7 @@ export function AdPictures({ navigation, route }: any) {
     if (pics.length > 1) { body.pages = []; for (let i = 0; i < pics.length; i++) body.pages.push(await draw(more.current[`p${i}`], size, k)); }
     else { body.layers = {}; for (const x of ['base', 'photo', 'words', 'price'] as const) if (parts[x].length) body.layers[x] = await draw(more.current[x], size, k); }
     const v = await call<{ mp4: string; seconds: number; sound: boolean; soundCredit?: string | null }>('POST', '/ads/pictures/video', body, 200000);
-    if (as === 'post') { let uri = `data:video/mp4;base64,${v.mp4}`; if (Platform.OS !== 'web') { const { File, Paths } = require('expo-file-system'); const x = new File(Paths.cache, `ad-${Date.now()}.mp4`); await x.write(v.mp4, { encoding: 'base64' }); uri = x.uri; }
+    if (as === 'post') { let uri = `data:video/mp4;base64,${v.mp4}`; if (Platform.OS !== 'web') { const { File, Paths } = require('expo-file-system'); const x = new File(Paths.cache, `ad-${Date.now()}.mp4`); await x.write(v.mp4, { encoding: 'base64' }); uri = x.uri; } madeFrom(uri, ...pics.map(p => p.uri));
       navigation.navigate('Main', { screen: 'Create', params: { captured: [{ uri, mime: 'video/mp4', kind: 'video', name: 'ad.mp4', width: SIZES[size].w, height: SIZES[size].h, durationSec: v.seconds }] } }, { pop: true }); return true; }
     if (await saveFile(v.mp4, `ad-${size}`, 'mp4', 'video/mp4')) show((v.sound ? $t(K + 'saved_sound', 'Video saved: {n} seconds, with sound') : $t(K + 'saved_video', 'Video saved: {n} seconds, no sound')).replace('{n}', String(v.seconds))); return true; } });
   const fresh = () => { still.reset(); moving.reset(); adId.current = newIdem(); setBare(false); setWmAsk(null); };
@@ -70,16 +72,16 @@ export function AdPictures({ navigation, route }: any) {
   /** Asks the server for this photo's picture again; the photo itself stays as it was. */
   const make = async (p: Pic): Promise<Pic> => { if (p.whole && p.look === 'plain') return { ...p, show: undefined }; const r = await call<{ show: string }>('POST', '/ads/pictures/cut', { url: p.url, look: p.look, whole: p.whole, keep: marksOf(p.keep), drop: marksOf(p.drop) }, 60000); return { ...p, show: r.show }; };
   const change = (p: Partial<Pic>) => pic && go('photo', async () => { const i = pics.indexOf(pic), n = await make({ ...pic, ...p }); if (live.current) setPics(l => l.map((x, j) => (j === i ? n : x))); });
-  const add = (from: 'gallery' | 'camera') => go('photo', async () => { const x = await pickMedia(from, 'images'); if (!x) return; const url = (await uploadMedia(x.uri, x.mime, x.name)).url.split('?')[0]; let p: Pic = { url, uri: x.uri, look: 'plain', whole: false, keep: [], drop: [] };
+  const add = (from: 'gallery' | 'camera') => go('photo', async () => { const x = await pickMedia(from, 'images'); if (!x) return; const url = (await uploadMedia(x.uri, x.mime, x.name)).url.split('?')[0]; let p: Pic = { url, uri: x.uri, look: 'plain', whole: x.clear === true, keep: [], drop: [] };
     try { p = await make(p); } catch (e: any) { if (e?.status !== 422) throw e; p = { ...p, whole: true }; show($t(K + 'whole_used', 'Nothing stood out in this photo, so the whole photo is used.')); }      // nothing stands out: the whole photo, and it says so
     if (live.current) { setPics(l => [...l, p].slice(0, PHOTOS_MOST)); setAt(pics.length); fresh(); } });
   const unmark = (payPaise?: number) => go('mark', async () => { try { const x = await call<{ clean: MakerStatus | null }>('POST', '/ads/pictures/unmark', { idem: adId.current, ...(payPaise ? { payPaise } : {}) }); setBare(true); setWmAsk(null); if (x.clean) setWm(w => w && { ...w, clean: x.clean }); } catch (e: any) { const p = askFrom(e?.status, e?.body); if (!p) throw e; setWmAsk(p); } });
   const keepDraft = () => go('draft', async () => { const d = { text, ...f, facts: words.facts, design, colour, look: pic?.look ?? '', whole: pic?.whole ?? false, sizes: [size], effect, sec, sound, photos: pics.map(p => p.url) }; await call('PUT', `/ads/pictures/drafts/${draft.current}`, d); show($t(K + 'draft_ok', 'Kept. You can go on later, here or on the website.')); });
   const open = (d: Draft) => go('photo', async () => { draft.current = d.id; setText(d.text); setF({ title: d.title, facts: d.facts.join(', '), price: d.price, unit: d.unit, shop: d.shop }); setRead(true); if (AD_DESIGNS.some(x => x.key === d.design)) setDesign(d.design as AdDesign); setColour(d.colour || 'sky'); if (d.sizes[0]) setSize(d.sizes[0]); if (EFFECTS.some(x => x[0] === d.effect)) setEffect(d.effect); setSec(d.sec); setSound(d.sound); fresh(); setDrafts([]);
-    const l: Pic[] = []; for (const p of d.photos) { const x: Pic = { url: p.url, uri: showUrl(p.show) ?? '', look: d.look || 'plain', whole: d.whole, keep: [], drop: [] }; l.push(await make(x).catch(() => ({ ...x, whole: true, look: 'plain' }))); } if (live.current) { setPics(l); setAt(0); } });
+    const l: Pic[] = []; for (const p of d.photos) { const x: Pic = { url: p.url, uri: showUrl(p.show) ?? '', look: d.look || 'plain', whole: d.whole, keep: [], drop: [] }; if (p.avatar && x.uri) noteMine(x.uri); l.push(await make(x).catch(() => ({ ...x, whole: true, look: 'plain' }))); } if (live.current) { setPics(l); setAt(0); } });
   const drop = (id: string) => go('draft', async () => { await call('DELETE', `/ads/pictures/drafts/${id}`); setDrafts(l => l.filter(d => d.id !== id)); });
   const search = () => go('find', async () => setFound(await call<Found>('GET', `/ads/pictures/find?q=${encodeURIComponent(q.trim())}`)));
-  const asAd = () => go('ad', async () => { const png = await draw(main.current, size); let uri = `data:image/png;base64,${png}`; if (Platform.OS !== 'web') { const { File, Paths } = require('expo-file-system'); const x = new File(Paths.cache, `ad-${Date.now()}.png`); await x.write(png, { encoding: 'base64' }); uri = x.uri; }
+  const asAd = () => go('ad', async () => { const png = await draw(main.current, size); let uri = `data:image/png;base64,${png}`; if (Platform.OS !== 'web') { const { File, Paths } = require('expo-file-system'); const x = new File(Paths.cache, `ad-${Date.now()}.png`); await x.write(png, { encoding: 'base64' }); uri = x.uri; } madeFrom(uri, ...pics.map(p => p.uri));
     const up = await uploadMedia(uri, 'image/png', 'ad.png'); navigation.navigate('BusinessCampaignNew', { easy: { line: asLine(words), photo: up.url } }); });
   const rec = useVoiceRecorder(async v => { await go('voice', async () => { const up = await uploadMedia(v.uri, 'audio/mp4', 'voice.m4a'); if (live.current) setVoice({ uri: v.uri, url: up.url.split('?')[0], sec: v.durationSec }); }); }, e => show(e, 'err'), 30);
 
@@ -103,7 +105,7 @@ export function AdPictures({ navigation, route }: any) {
       <Card style={{ marginTop: S.md }}><Text style={T.h3}>{$t(K + 'photos', 'Photos')}</Text>
         {pics.length ? <View style={wrap}>{pics.map((p, i) => <Pressable key={p.url} onPress={() => { setAt(i); setTouch(false); }} accessibilityRole="button" accessibilityState={{ selected: p === pic }} accessibilityLabel={$t(K + 'photo_n', 'Photo {n}').replace('{n}', String(i + 1))} style={{ borderRadius: 10, borderWidth: 2, borderColor: p === pic ? C.violet : C.line, overflow: 'hidden' }}><Image source={{ uri: uriOf(p) }} style={{ width: 60, height: 60 }} resizeMode="contain" /></Pressable>)}</View> : <Text style={T.small}>{$t(K + 'no_photo', 'No photo? Words are enough.')}</Text>}
         <View style={wrap}>{pics.length < PHOTOS_MOST ? <><Btn small icon="image" title={busy === 'photo' ? '…' : pics.length ? $t(K + 'add_more', 'Add another') : $t(K + 'add', 'Add your photo')} disabled={working || !online()} onPress={() => add('gallery')} />{Platform.OS !== 'web' ? <Btn small kind="ghost" icon="camera" title={$t(K + 'take', 'Take a photo')} disabled={working || !online()} onPress={() => add('camera')} /> : null}</> : null}
-          {pic ? <Btn small kind="ghost" title={$t(K + 'remove', 'Remove')} disabled={working} onPress={() => { setPics(l => l.filter(p => p !== pic)); setAt(0); setTouch(false); }} /> : null}</View>
+          {pic ? <Btn small kind="ghost" title={$t(K + 'remove', 'Remove')} disabled={working} onPress={() => { setPics(l => l.filter(p => p !== pic)); setAt(0); setTouch(false); }} /> : null}</View>{pics.length < PHOTOS_MOST ? <PersonPick place="pictures" then={() => add('gallery')} /> : null}
         {pic ? <><ToggleRow label={$t(K + 'cut', 'Cut it out of the background')} value={!pic.whole} onChange={v => { if (working) return; setTouch(false); change({ whole: !v }); }} />
           {!pic.whole ? <Btn small kind="ghost" icon="wand" style={{ alignSelf: 'flex-start' }} title={touch ? $t(K + 'close_touch', 'Close touch-up') : $t(K + 'touch', 'Touch up the edges')} disabled={working} onPress={() => setTouch(!touch)} /> : null}
           {touch && !pic.whole ? <TouchUp key={pic.url} pic={pic} most={Math.min(width - 80, 420)} busy={working} onDone={x => { setTouch(false); change(x); }} /> : null}

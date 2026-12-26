@@ -99,15 +99,17 @@ def start_loops(stop):
     from .chat_due import due_loop; jobs.start("chatdue", due_loop, stop)   # planned chat messages: the rules are asked again at their time
     from .routes_onetap_orders import onetap_loop; jobs.start("onetap", onetap_loop, stop)  # old events, orders whose time is over
     from .routes_org import expiry_loop as orgverify_loop; jobs.start("orgverify", orgverify_loop, stop)
-    def _studio_loop(stop):
-        from .db import SessionLocal
-        from . import studio_jobs as SJ
-        while not stop.wait(5):
-            try:
-                with SessionLocal() as db: SJ.run_once(db)
-            except Exception: import logging; logging.getLogger("vibeloop.studio").exception("studio loop")
+    def _studio_loop(lane):
+        def loop(stop):
+            from .db import SessionLocal
+            from . import studio_jobs as SJ
+            while not stop.wait(5):
+                try:
+                    with SessionLocal() as db: SJ.run_once(db, 4 if lane == "films" else 1, lane)
+                except Exception: import logging; logging.getLogger("vibeloop.studio").exception("studio loop")
+        return loop
     from .studio_ffmpeg import install as _ffi; _ffi()     # R142: the FFmpeg engine when STUDIO_FFMPEG points at the binary
-    jobs.start("studiojobs", _studio_loop, stop, leader=False)
+    jobs.start("studiojobs", _studio_loop("films"), stop, leader=False); jobs.start("studiovoice", _studio_loop("voice"), stop, leader=False)      # words read aloud: a worker of their own
     def _adloc_loop(stop):
         from .db import SessionLocal
         from .ad_location import sweep
@@ -2065,6 +2067,7 @@ for _m in (_fair_draw, _fair_queue, _stock_ahead, _street_issues, _town_mural, _
            _deck_share, _photo_sums, _live_sky, _photo_colours, _spin_view, _doodle, _edited_signs, _picture_words): app.include_router(_m.router)
 from . import engine_packs as _engine_packs, eye_page as _eye_page; app.include_router(_engine_packs.router); app.include_router(_eye_page.router)      # the camera page and its files (engines26, batch 4)
 from . import my_avatar as _my_avatar; app.include_router(_my_avatar.router)      # my own avatar (owner 26 Dec), OFF
+from . import avatar_use as _avatar_use; app.include_router(_avatar_use.router)      # films, clips, stickers and pictures with it or with our drawn people, OFF
 from . import family_care as _family_care; app.include_router(_family_care.router)  # vibeloop4 26 Dec: medicine and home check; story book (OFF)
 from . import pairs_more as _pairs_more; app.include_router(_pairs_more.router)  # vibeloop4 26 Dec: skill swap pairs; memory capsule for two (OFF)
 from . import post_tools as _post_tools; app.include_router(_post_tools.router)  # vibeloop4 26 Dec: voices, buy from the video, checked captions, best time, shop words, WhatsApp button (OFF)

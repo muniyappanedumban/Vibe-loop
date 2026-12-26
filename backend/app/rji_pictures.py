@@ -155,7 +155,7 @@ def work(db: Session, r: M.KV, j: dict) -> None:
         return
     mid = secrets.token_hex(12); out = os.path.join(media_dir(), f"{mid}.jpg")
     with open(out, "wb") as f: f.write(marked(png))
-    if ST._gone(db, key, out): return
+    if not ST._ours(db, key, j, out): return
     db.add(M.MediaFile(id=mid, owner_id=j["owner"], mime="image/jpeg", size=os.path.getsize(out), kind="image", scan_status="pending", name=NAME))      # pending until a person of our staff has said yes
     r = db.get(M.KV, (NS, key), populate_existing=True); j.update(status="checking", out=f"/media/{mid}.jpg", doneAt=M.now_ms()); r.value = dict(j); db.commit()
 

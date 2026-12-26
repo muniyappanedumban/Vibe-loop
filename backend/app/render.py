@@ -316,7 +316,11 @@ def _new_media(db: Session, owner: str, path: str, kind: str, mime: str, ext: st
         dur = probe_duration(dest)
     mf = M.MediaFile(id=mid, owner_id=owner, mime=mime, size=os.path.getsize(dest), kind=kind, public=True, duration_sec=dur,
                      scan_status=(src.scan_status if src else "clean"), name=None)
-    db.add(mf); return mf, f"/media/{mid}.{ext}"
+    db.add(mf)
+    if src:      # one's own avatar or a made voice in the source: the new file says so too (avatar_use.py)
+        from .avatar_use import mark, marks
+        mark(db, owner, mid, *marks(db, [src.id]))
+    return mf, f"/media/{mid}.{ext}"
 
 def process(db: Session, job_row: M.KV) -> str:
     import time

@@ -10,7 +10,7 @@ import { Card } from '../components/CompactCard';
 import { CanvasText } from '../components/CanvasText';
 import { Media } from '../components/Lens';
 import { moduleCall, online, useSession } from '../lib/api';
-import { t as $t, useDefaults, useFeature, useLimit } from '../lib/config';
+import { t as $t, useDefaults, useFeature, useLimit, useSwitch } from '../lib/config';
 import { IN_STATES, stateName } from '../lib/india';
 import { pickMedia } from '../lib/media';
 import { postOnce } from '../lib/postOnce';
@@ -108,7 +108,7 @@ export function FestivalPlanner({ navigation, route }: any) {
 }
 
 function OnePlan({ f, navigation, easy, onBack }: { f: Festival; navigation: any; easy: boolean; onBack: () => void }) {
-  const [maxDays, setMaxDays] = useState(30), sched = useDefaults()?.glow?.schedulePosts !== false;
+  const briefs = useSwitch('partnerships'), [maxDays, setMaxDays] = useState(30), sched = useDefaults()?.glow?.schedulePosts !== false;
   useEffect(() => { let live = true; call<{ maxDays: number }>('GET', '/posts/scheduled').then(r => { if (live && r.maxDays) setMaxDays(r.maxDays); }, () => {}); return () => { live = false; }; }, []);      // the admin's own limit
   const [words, setWords] = useState<Record<string, string>>(() => Object.fromEntries(f.steps.map(s => [s.step, stepWords(s, f.name)]))), [off, setOff] = useState<string[]>([]), [made, setMade] = useState<string[]>([]), [photo, setPhoto] = useState<Photo | null>(null), [busy, setBusy] = useState(false); const { toast, show } = useToast(); const [up, setUp] = useState<{ from: string; url: string } | null>(null);
   const can = (s: Festival['steps'][number]) => sched && canPlan(s, maxDays), go = f.steps.filter(s => can(s) && !off.includes(s.step) && !made.includes(s.step) && words[s.step].trim());
@@ -126,6 +126,7 @@ function OnePlan({ f, navigation, easy, onBack }: { f: Festival; navigation: any
     <PhotoBox quiet photo={photo} onPick={setPhoto} h={200} />
     <Btn style={{ marginTop: S.md }} title={busy ? '…' : $t(K + 'make_posts', 'Make these posts')} disabled={busy || !go.length || !online()} onPress={make} />
     {easy && f.daysAway > 0 ? <Btn kind="ghost" style={{ marginTop: S.sm }} title={$t(K + 'also_ad', 'Make an ad for it too')} onPress={() => navigation.navigate('BusinessCampaignNew', { easy: { line: `${f.name}: ${words.early}`.slice(0, 80) } })} /> : null}
+    {briefs && f.daysAway > 0 ? <Btn kind="ghost" style={{ marginTop: S.sm }} title={$t(K + 'ask_creators', 'Ask creators for posts')} onPress={() => navigation.navigate('Marketplace', { tab: 'offers', brief: { title: f.name, body: `${f.name}, ${dateText(f.date)}. ${words[f.steps[0]?.step] ?? ''}`.trim() } })} /> : null}
     {made.length ? <Btn kind="ghost" style={{ marginTop: S.sm }} title={$t(K + 'see', 'See planned posts')} onPress={() => navigation.navigate('Scheduled')} /> : null}</Screen>{toast}</View>;
 }
 

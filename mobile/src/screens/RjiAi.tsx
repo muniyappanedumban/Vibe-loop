@@ -57,6 +57,9 @@ import { useSkyline } from '../theme/skylineHooks';
 import * as Speech from 'expo-speech';
 import { useVoiceRecorder } from '../chat/VoiceNote';
 import { uploadMedia } from '../lib/uploads';
+import { PersonPick } from '../components/PersonPick';
+import { nextFor, picsOf, type Who } from '../lib/people';
+import { usePeople } from '../lib/usePeople';
 import { pickMedia } from '../lib/media';
 import * as Clipboard from 'expo-clipboard';
 import * as RjiLocal from '../lib/rjiLocal';
@@ -643,25 +646,27 @@ export function RjiStudio() {
   const on = useConfig(x => (x.cfg.features as any).rji === true && (x.cfg.features as any).rjiStudio === true); const k = useSky(); const fx = useConfig(x => (x.cfg.features as any).videoRender === true); const { toast, show } = useToast(); const navigation = useNavigation<any>();
   const [cap, setCap] = useState<StudioCap | null>(null); const [clips, setClips] = useState<Clip[] | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [photo, setPhoto] = useState<string | null>(null); const [script, setScript] = useState(''); const [likeness, setLikeness] = useState(false); const [character, setCharacter] = useState(false);
-  const given = (useRoute<any>().params ?? {}) as { photoUrl?: string; character?: boolean }; useEffect(() => { if (typeof given.photoUrl === 'string' && given.photoUrl) { setPhoto(given.photoUrl); setCharacter(given.character === true); } }, [given.photoUrl]);      // from My avatar: the person still says yes to the rest
+  const given = (useRoute<any>().params ?? {}) as { photoUrl?: string; character?: boolean; who?: string; script?: string }; const [chosen, setPerson] = useState<Who | null>(null), { people } = usePeople('clips', on), person = people ? chosen : null, fine = !person || (!!picsOf(people, person.who, person.wear) && (person.who !== 'mine' || nextFor(people?.mine, person.wear) === 'ready'));
+  useEffect(() => { if (typeof given.who === 'string' && given.who) setPerson({ who: given.who, wear: '' }); if (typeof given.script === 'string' && given.script) setScript(given.script.slice(0, 1500)); }, [given.who, given.script]); useEffect(() => { if (typeof given.photoUrl === 'string' && given.photoUrl) { setPhoto(given.photoUrl); setCharacter(given.character === true); } }, [given.photoUrl]);      // from My avatar: the person still says yes to the rest
   const load = () => Promise.all([call<StudioCap>('GET', '/rji/studio/capabilities'), call<{ items: Clip[] }>('GET', '/rji/studio/jobs')]).then(([c, j]) => { setCap(c); setClips(j.items); }).catch(e => setErr(e?.message ?? $t('app.screens.RjiAi.fb31', 'Could not load')));
   useEffect(() => { if (on) load(); }, [on]);
   const pick = async () => { try { const m = await pickMedia('gallery', 'images'); if (!m) return; setBusy(true); const up = await uploadMedia(m.uri, m.mime, m.name); setPhoto(up.url); } catch (e: any) { setErr(e?.message ?? $t('app.screens.RjiAi.fb32', 'Not uploaded')); } finally { setBusy(false); } };
-  const make = () => { if (!photo) return; setBusy(true); setErr(null);
-    call<Clip & { monthLeft: number }>('POST', '/rji/studio/avatar', { photoUrl: photo, script: script.trim(), likeness, character }).then(r => { show($t('app.screens.RjiAi.queued_left', 'It’s being made. {n} left this month.').replace('{n}', String(r.monthLeft))); setScript(''); return load(); }).catch(e => setErr(e?.message ?? $t('app.screens.RjiAi.fb33', 'Not queued'))).finally(() => setBusy(false)); };
+  const make = () => { if (!photo && !person) return; setBusy(true); setErr(null);
+    call<Clip & { monthLeft: number }>('POST', '/rji/studio/avatar', person ? { ...(photo ? { photoUrl: photo } : {}), who: person.who, wear: person.wear, script: script.trim() } : { photoUrl: photo, script: script.trim(), likeness, character }).then(r => { show($t('app.screens.RjiAi.queued_left', 'It’s being made. {n} left this month.').replace('{n}', String(r.monthLeft))); setScript(''); return load(); }).catch(e => setErr(e?.message ?? $t('app.screens.RjiAi.fb33', 'Not queued'))).finally(() => setBusy(false)); };
   const recSample = useVoiceRecorder(async f => { try { setBusy(true); const up = await uploadMedia(f.uri, 'audio/m4a', 'sample.m4a');
     await call('POST', '/rji/studio/voice-sample', { url: up.url, consentText: 'This is my own voice and I allow RAJI to clone it for my clips.' }); show($t('app.screens.RjiAi.sample_kept', 'Your voice sample is kept, as you allowed')); await load(); } catch (e: any) { setErr(e?.message ?? $t('app.screens.RjiAi.fb34', 'Not kept')); } finally { setBusy(false); } }, m => setErr(m), 90);
   if (!on) return <Screen><Header title={$t("app.screens.RjiAi.rji_ai_studio", "RAJI Studio")} /><Text style={T.small}>{$t('app.screens.RjiStudio.off', 'RAJI Studio is not available right now.')}</Text></Screen>;
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.RjiAi.rji_ai_studio", "RAJI Studio")} sub={$t('app.screens.RjiStudio.sub', 'A talking clip from your own photo and our voice, with subtitles. Marked as made with RAJI. Lips do not move yet.')} />
+    <Header title={$t("app.screens.RjiAi.rji_ai_studio", "RAJI Studio")} sub={person ? $t('app.screens.RjiStudio.sub_person', 'A drawn person says your words in our voice, with subtitles. The mouth moves with the loudness of the voice. Marked as made with RAJI.') : $t('app.screens.RjiStudio.sub', 'A talking clip from your own photo and our voice, with subtitles. Marked as made with RAJI. Lips do not move yet.')} />
     <LoadState loading={!cap && !err} err={err} onRetry={() => { setErr(null); load(); }} />
     {cap ? <>
       <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiStudio.new', 'NEW CLIP')} · {cap.usedThisMonth}/{cap.clipsPerMonth} {$t('app.screens.RjiStudio.month', 'this month')}</Text>
-        <Btn small kind="ghost" title={photo ? $t('app.screens.RjiStudio.photook', 'Photo chosen · change') : $t('app.screens.RjiStudio.photo', 'Choose my photo')} disabled={busy} onPress={pick} style={{ marginTop: 6, marginBottom: 8 }} />
+        {people && (people.items.length || people.mine) ? <View style={{ marginTop: 8 }}><PersonPick place="clips" value={person} onChange={setPerson} />{person ? <Btn small kind="ghost" title={$t('app.screens.RjiStudio.no_person', 'Without a drawn person')} onPress={() => setPerson(null)} style={{ alignSelf: 'flex-start' }} /> : null}</View> : null}
+        <Btn small kind="ghost" title={photo ? $t('app.screens.RjiStudio.photook', 'Photo chosen · change') : person ? $t('app.screens.RjiStudio.photo_behind', 'A photo behind (optional)') : $t('app.screens.RjiStudio.photo', 'Choose my photo')} disabled={busy} onPress={pick} style={{ marginTop: 6, marginBottom: 8 }} />
         <Field placeholder={$t('app.screens.RjiStudio.script', 'What the clip should say (any Indian language)')} value={script} onChangeText={setScript} multiline />
-        <ToggleRow label={$t('app.screens.RjiStudio.likeness', 'This is me, or a character I made')} value={likeness} onChange={setLikeness} />
-        <ToggleRow label={$t('app.screens.RjiStudio.character', 'It is a drawn character, not a real face')} value={character} onChange={setCharacter} />
-        <Btn small style={{ marginTop: 8 }} title={$t('app.screens.RjiStudio.make', 'Make the clip')} disabled={busy || !photo || script.trim().length < 10 || !likeness} onPress={make} />
+        {person ? null : <><ToggleRow label={$t('app.screens.RjiStudio.likeness', 'This is me, or a character I made')} value={likeness} onChange={setLikeness} />
+        <ToggleRow label={$t('app.screens.RjiStudio.character', 'It is a drawn character, not a real face')} value={character} onChange={setCharacter} /></>}
+        <Btn small style={{ marginTop: 8 }} title={$t('app.screens.RjiStudio.make', 'Make the clip')} disabled={busy || script.trim().length < 10 || (person ? !fine : !photo || !likeness)} onPress={make} />
         {cap.limits.map(l => <Text key={l} style={[T.small, { color: k.soft, marginTop: 2 }]}>• {l}</Text>)}</Card>
       {cap.voiceClone || cap.hasVoiceSample ? <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiStudio.voice', 'MY VOICE')}</Text>
         <Text style={[T.small, { color: k.soft, marginTop: 4 }]}>{cap.voiceClone ? $t('app.screens.RjiStudio.cloneon', 'Voice clone is on.') : $t('app.screens.RjiStudio.cloneoff', 'Copying your voice is not available yet. You may keep a 20–90 s sample of your own voice now; you are asked again before it is ever used.')}</Text>

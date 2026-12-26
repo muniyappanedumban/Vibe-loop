@@ -152,7 +152,9 @@ def drafts(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_media import signed_attachment
     r = db.scalars(select(M.KV).where(M.KV.ns == "ad_picture_drafts", M.KV.key == u.id)).first(); items = list((r.value or {}).get("items", [])) if r else []
     ids = {p: p.split("/")[-1].split(".")[0] for d in items for p in d.get("photos", [])}; mine = set(db.scalars(select(M.MediaFile.id).where(M.MediaFile.id.in_(ids.values()), M.MediaFile.owner_id == u.id))) if ids else set()
-    return {"items": [{**d, "photos": [{"url": p, "show": signed_attachment({"url": p})["url"]} for p in d.get("photos", []) if ids[p] in mine]} for d in items], "most": DRAFTS}
+    from .avatar_keys import NS_PICTURE
+    drawn = {k for k, v in db.execute(select(M.KV.key, M.KV.value).where(M.KV.ns == NS_PICTURE, M.KV.key.in_(mine))) if "Avatar" in ((v or {}).get("what") or ["Avatar"])} if mine else set()      # opened again, the phone has to know which one has the own avatar in it
+    return {"items": [{**d, "photos": [{"url": p, "show": signed_attachment({"url": p})["url"], **({"avatar": True} if ids[p] in drawn else {})} for p in d.get("photos", []) if ids[p] in mine]} for d in items], "most": DRAFTS}
 
 @router.put("/ads/pictures/drafts/{did}")
 def keep_draft(b: DraftIn, did: str = Path(pattern=r"^[A-Za-z0-9-]{8,40}$"), u: M.User = Depends(write_limit("photo_sticker")), db: Session = Depends(get_db)):

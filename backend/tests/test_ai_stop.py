@@ -156,7 +156,7 @@ KNOWN = {"rji_vision.py": "asks", "meaning_search.py": "asks", "read_text.py": "
          "studio_smart.py": "asks",      # runs inside studio_jobs' queue; reading speech also asks the person's own switch (reads)
          "studio_desk.py": "never stopped: staff time how fast the server makes a test film, no AI",
          "magic_video.py": "runs inside studio_jobs' queue (studio_jobs.run_once asks before every batch)",
-         "rji_studio.py": "asks", "rji_voice.py": "asks",
+         "rji_studio.py": "asks", "studio_voice.py": "asks", "rji_voice.py": "asks",
          "rji_avatar.py": "never stopped: engine wrapper run only inside rji_studio's job (run_studio asks ai_stop before every batch)",
          "loop_magic.py": "inside render's job (render.py asks before every job); apply() runs only from render.process, ffprobe reads the length",
          "media_positions.py": "never stopped: a tool the owner runs by hand (nothing in the server calls it); reads a file's own data, no AI",

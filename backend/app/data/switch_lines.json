@@ -6348,5 +6348,7 @@
   "festivalMaker": {"name": "Festival: words by RAJI", "line": "RAJI drafts a post, carousel, reel, subtitles or hashtags for a festival. Nothing is posted by itself."},
   "festivalMotion": {"name": "Festival: page opening and loading", "line": "Pages open a little differently and lists load with the festival's small picture. Not with less motion."},
   "festivalSite": {"name": "Festival: website", "line": "One line, one colour and a small picture on the website's home page on a festival day of all India."},
-  "festivalAdmin": {"name": "Festival: admin's first page", "line": "The admin's first page shows the festival of the day in one line."}
+  "festivalAdmin": {"name": "Festival: admin's first page", "line": "The admin's first page shows the festival of the day in one line."},
+  "avatarUse": {"name": "People in what you make", "line": "My avatar or one of our drawn people in films, stickers, stories and ad pictures. No new photo is needed each time."},
+  "studioVoice": {"name": "Words to voice", "line": "Studio reads your words aloud in one of our own voices and gives the times for the captions. It always carries the label."}
 }
