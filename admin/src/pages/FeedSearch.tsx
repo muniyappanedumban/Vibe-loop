@@ -10,6 +10,7 @@ import { codeWord, keyInWords } from '../plainWords';
 import { WEIGHT, moved, wName } from '../rankWords';
 import { SwitchHere } from '../TurnOn';
 import { api, useApi } from '../api';
+import { SearchCategories } from './SearchCategories';
 import { Interests } from './Interests';
 import { FsiAnalytics } from './FsiAnalytics';
 
@@ -89,6 +90,7 @@ export function FeedSearch() {
             {test.related.length ? <><p className="small mt"><b>Related (shown apart)</b></p><ul className="small">{test.related.map(r => <li key={r.type + r.id}>{r.title} · {codeWord(r.type)} · {r.match}</li>)}</ul></> : null}
           </> : null}
         </Card>
+        {module === 'glow' ? <SearchCategories /> : null}
         <Card title="Synonyms and spellings">
           <p className="muted small">One group per line, words separated by commas. Searching any word also searches the others (labelled “synonym”, ranked after exact matches).</p>
           <textarea rows={8} style={{ width: '100%', fontFamily: 'monospace' }} value={synText} onChange={e => setSynText(e.target.value)} />

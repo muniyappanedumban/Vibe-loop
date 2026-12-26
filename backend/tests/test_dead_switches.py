@@ -10,7 +10,7 @@ DEFINE_ONLY = {"config_resolver.py", "feature_registry.py", "user_app.py", "conf
 
 
 DEFINING = re.compile(r"""BASE\["features"\](\.setdefault|\.update|\[["'][^"']+["']\]\s*=)""")   # a key's own default line is not a reader (vibeloop2 LOW-1)
-BUILT = {"game_": 'f"game_{', "pay_": 'f"pay_{'}   # keys read through a name built at run time: prefix -> the code that builds it (vibeloop2 LOW-2: add new ones here)
+BUILT = {"handy": "'handy' + s[0].toUpperCase()", "game_": 'f"game_{', "pay_": 'f"pay_{'}   # keys read through a name built at run time: prefix -> the code that builds it (vibeloop2 LOW-2: add new ones here)
 
 
 def _readers_blob() -> str:

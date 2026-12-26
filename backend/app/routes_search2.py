@@ -247,6 +247,8 @@ def save_history(db: Session, u: M.User, q: str, module: str = "glow"):
     db.execute(pg_insert(SearchHistory).values(user_id=u.id, module=module, q=q, at=M.now_ms())
                .on_conflict_do_update(index_elements=["user_id", "module", "q"], set_={"at": M.now_ms()}))
     mine = (SearchHistory.user_id == u.id) & (SearchHistory.module == module)
+    from .search_ux import TYPING
+    db.query(SearchHistory).filter(mine, SearchHistory.at >= M.now_ms() - TYPING, SearchHistory.q != q, func.left(q, func.length(SearchHistory.q)) == SearchHistory.q).delete(synchronize_session=False)      # the letters typed on the way to these words
     old = db.scalars(select(SearchHistory.q).where(mine).order_by(SearchHistory.at.desc()).offset(lim(db, u, "searchHistoryMax"))).all()
     if old: db.query(SearchHistory).filter(mine, SearchHistory.q.in_(old)).delete(synchronize_session=False)
     db.commit()
