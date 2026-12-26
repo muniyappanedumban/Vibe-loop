@@ -59,8 +59,8 @@ def rows(db: Session, name: str, a: int, b: int, store: ST | None = None, near=N
         if name == "collected":
             seen: set = set(); out = []
             for x, p, o, s in ps:
-                q = p.quote; carry = sum(l["gross"] for l in q["extra"] if l["kind"] != "packing"); fee = 0 if o.id in seen else sum(c["amount"] for c in o.costs or [] if c["key"] == "fee"); seen.add(o.id)
-                out.append({"at": x.at, "order": o.number, "store": s.name, "goods": q["goods"] - q["off"], "delivery": carry, "packing": sum(l["gross"] for l in q["extra"] if l["kind"] == "packing"), "buyerFee": fee, "total": q["total"] + fee, "paidBy": {"cash": "Cash", "upi": "UPI", "cards": "Card or bank"}.get(o.pay_way, o.pay_way), "state": {"back_part": "Part went back", "back_all": "All went back"}.get(o.pay_state, "Paid")})
+                q = p.quote; carry = sum(l["gross"] for l in q["extra"] if l["kind"] not in MO.HOME); fee = 0 if o.id in seen else sum(c["amount"] for c in o.costs or [] if c["key"] == "fee"); seen.add(o.id)
+                out.append({"at": x.at, "order": o.number, "store": s.name, "goods": q["goods"] - q["off"], "delivery": carry, "packing": sum(l["gross"] for l in q["extra"] if l["kind"] in MO.HOME), "buyerFee": fee, "total": q["total"] + fee, "paidBy": {"cash": "Cash", "upi": "UPI", "cards": "Card or bank"}.get(o.pay_way, o.pay_way), "state": {"back_part": "Part went back", "back_all": "All went back"}.get(o.pay_state, "Paid")})
             return out
         if name == "courier": return [{"at": x.at, "order": o.number, "courier": None, "amount": sum(l["gross"] for l in p.quote["extra"] if l["kind"] == "courier"), "cost": None, "left": None} for x, p, o, s in ps if p.service == "courier"]
         pay = _driver_pay(db, [p.id for _, p, _, _ in ps])
@@ -68,12 +68,12 @@ def rows(db: Session, name: str, a: int, b: int, store: ST | None = None, near=N
             out: dict = {}
             for x, p, o, s in ps:
                 if p.service == "collect": continue
-                r = out.setdefault((s.town, p.service), {"city": s.town, "service": {"quick": "Quick", "standard": "Normal", "courier": "Courier"}[p.service], "jobs": 0, "amount": 0, "stores": 0, "toDriver": 0}); r["jobs"] += 1; r["amount"] += sum(l["gross"] for l in p.quote["extra"] if l["kind"] != "packing"); r["stores"] += sum(l["gross"] for l in p.quote.get("storePays") or [])
+                r = out.setdefault((s.town, p.service), {"city": s.town, "service": {"quick": "Quick", "standard": "Normal", "courier": "Courier"}[p.service], "jobs": 0, "amount": 0, "stores": 0, "toDriver": 0}); r["jobs"] += 1; r["amount"] += sum(l["gross"] for l in p.quote["extra"] if l["kind"] not in MO.HOME); r["stores"] += sum(l["gross"] for l in p.quote.get("storePays") or [])
                 if not p.quote["selfDelivery"]: r["toDriver"] = None if r["toDriver"] is None or pay.get(p.id) is None else r["toDriver"] + pay[p.id]
             return [{**r, "left": None if r["toDriver"] is None else r["amount"] + r["stores"] - r["toDriver"]} for r in out.values()]
         recs = []; seen = set()
         for x, p, o, s in ps:
-            m = x.sums; carry = sum(l["gross"] for l in [*p.quote["extra"], *(p.quote.get("storePays") or [])] if l["kind"] != "packing"); tax = sum(l["tax"] for l in [*p.quote["extra"], *(p.quote.get("storePays") or [])] if l["kind"] != "packing")
+            m = x.sums; carry = sum(l["gross"] for l in [*p.quote["extra"], *(p.quote.get("storePays") or [])] if l["kind"] not in MO.HOME); tax = sum(l["tax"] for l in [*p.quote["extra"], *(p.quote.get("storePays") or [])] if l["kind"] not in MO.HOME)
             recs.append({"service": "Stores", "sold": m["sold"], "fee": m["fee"] - m["feeTax"], "feeTax": m["feeTax"], "cost": m["gift"]})
             if m["forCarrying"]: recs.append({"service": "Delivery", "fee": carry - tax, "feeTax": tax, "cost": pay.get(p.id)})
             if o.id not in seen and (f := next((c for c in o.costs or [] if c["key"] == "fee" and c["amount"]), None)): recs.append({"service": "Buyers' fee", "fee": f["amount"] - (f.get("tax") or 0), "feeTax": f.get("tax") or 0})
@@ -119,6 +119,8 @@ def rows(db: Session, name: str, a: int, b: int, store: ST | None = None, near=N
         return _group([{"id": s.id, "store": s.name, "pages": sum((f.get("pages") or 0) * (f.get("copies") or 1) for f in x.files or []), "sold": x.total, "fee": None, "feeTax": None} for x, s in _all(db, q)], ("id", "store"), ("pages", "sold", "fee", "feeTax"))
     if name in ("lifts", "lift_driver"):
         from .lift_money import rows as lifts; return lifts(db, a, b)
+    if name == "pickups":
+        from .shop_pickup import report; return report(db, a, b, store, near)
     if name == "rides": return []      # opening the NXA Ride app isn't counted anywhere
     raise HTTPException(404, "No such report")
 
