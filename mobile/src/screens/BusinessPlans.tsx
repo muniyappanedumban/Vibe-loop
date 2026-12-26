@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { linkInk } from '../lib/linkInk';
 import { Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { C, S, T } from '../theme/tokens';
+import { S, T } from '../theme/tokens';
 import { Btn, Chip, Field, Header, LoadState, Row, Screen, ToggleRow, useToast } from '../components/UI';
 import { Card } from '../components/CompactCard';
 import { call } from '../lib/api';
