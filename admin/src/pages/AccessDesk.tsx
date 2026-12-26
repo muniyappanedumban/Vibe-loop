@@ -1,9 +1,9 @@
 /* R136 items 1-2 and R132 screen 57: who may use which feature, why someone can or can't, and wallet credits (not cash; larger changes wait for a
    second finance person). Server: vibeloop2's access.py (features.access_v2) and wallet.py (features.wallet), both OFF. */
 import { ask as question } from '../Ask';
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { KIT } from '../App';
-import { api } from '../api';
+import { api, useApi } from '../api';
 import { ShortIds, WalletFix } from './StaffTools';
 import { PersonGroups, WalletGiven, WhoseNumber } from './SmallCards';
 import { AccessRequests } from './AccessRequests';
@@ -11,7 +11,7 @@ import { PointsCard } from './PointsCard';
 import { InviteAsks } from './ListDesks';
 import { istToMs } from '../schedules';
 import { EMPTY, MODELS, SUBJECTS, WHY, creditProblem, grantBody, hasUses, stateOf, timesWords, type Credit, type Grant } from '../accessGrants';
-import { type Fail, failOf, Off } from '../TurnOn';
+import { Off } from '../TurnOn';
 import { FeatureCard } from './FeatureCard';
 
 const day = (t: number | null) => (t ? new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' }) : 'no end');
@@ -20,18 +20,15 @@ const key = () => crypto.randomUUID();
 
 export function AccessDesk() {
   const { Card, Pill } = KIT;
-  const [items, setItems] = useState<Grant[] | null>(null); const [f, setF] = useState(EMPTY); const [ends, setEnds] = useState(''); const [starts, setStarts] = useState(''); const [feats, setFeats] = useState<string[]>([]);
+  const rules = useApi<{ items: Grant[] }>('/admin/access/grants'), items = rules.data?.items; const feats = (useApi<{ key: string }[]>('/admin/features/registry').data ?? []).map(x => x.key).sort(); const [f, setF] = useState(EMPTY); const [ends, setEnds] = useState(''); const [starts, setStarts] = useState('');
   const [ask, setAsk] = useState({ user: '', feature: '', mode: 'glow' }); const [said, setSaid] = useState<string | null>(null);
   const [c, setC] = useState<Credit>({ uid: '', kind: 'credit', amount: '', reason: '' }); const [idem, setIdem] = useState(key);
   const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
-  const [fail, setFail] = useState<Fail | null>(null);
-  const load = useCallback(async () => { try { setItems((await api<{ items: Grant[] }>('/admin/access/grants')).items); setFail(null); } catch (e) { setItems([]); setFail(failOf(e)); } }, []);
-  useEffect(() => { load(); api<{ key: string }[]>('/admin/features/registry').then(r => setFeats(r.map(x => x.key).sort()), () => {}); }, [load]);
   const run = async (fn: () => Promise<void>) => { setBusy(true); setMsg(null); try { await fn(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const add = () => { const r = grantBody(f, istToMs(ends), Date.now(), istToMs(starts)); if (r.problem) { setMsg(r.problem); return; }
-    run(async () => { await api('/admin/access/grants', { method: 'POST', body: r.body }); setF(EMPTY); setEnds(''); setStarts(''); await load(); setMsg('Saved successfully.'); }); };
+    run(async () => { await api('/admin/access/grants', { method: 'POST', body: r.body }); setF(EMPTY); setEnds(''); setStarts(''); rules.reload(); setMsg('Saved successfully.'); }); };
   const end = async (g: Grant) => { const why = (await question('Why does this end? (5 characters or more)') ?? '').trim(); if (why.length < 5) return;
-    run(async () => { await api(`/admin/access/grants/${encodeURIComponent(g.id)}?reason=${encodeURIComponent(why)}`, { method: 'DELETE' }); await load(); setMsg('Ended'); }); };
+    run(async () => { await api(`/admin/access/grants/${encodeURIComponent(g.id)}?reason=${encodeURIComponent(why)}`, { method: 'DELETE' }); rules.reload(); setMsg('Ended'); }); };
   const explain = () => run(async () => { setSaid(null); const r = await api<{ allowed: boolean; why: string }>(`/admin/access/explain?user=${encodeURIComponent(ask.user.trim())}&feature=${encodeURIComponent(ask.feature.trim())}&mode=${ask.mode}`);
     setSaid(`${r.allowed ? 'Yes' : 'No'}: ${WHY[r.why] ?? r.why}.`); });
   // One key per exact change: pressing again after a lost answer never adds twice; editing anything is a new change.
@@ -42,7 +39,7 @@ export function AccessDesk() {
   const sel = (label: string, v: string, opts: [string, string][], set: (v: string) => void) => <select aria-label={label} value={v} onChange={e => set(e.target.value)}>{opts.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>;
   return <div className="grid">
     {msg ? <p className="small" role="status">{msg}</p> : null}
-    {fail ? <Off r={{ ...fail, reload: () => void load() }} /> : null}
+    {rules.error ? <Off r={rules} /> : null}
     <datalist id="access-features">{feats.map(x => <option key={x} value={x} />)}</datalist>
     <FeatureCard />
     <Card title="Can this person use it?">

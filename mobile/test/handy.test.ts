@@ -98,3 +98,12 @@ test('a word inside another word is no sign', () => {
   assert.deepEqual([L.runs(['Lasts a long time', 'As long as you wash it cold', 'Not tight at all', 'I belong to the fans']), L.runs(['Too tight', 'Runs small', 'Good'])].map(r => [r.small, r.large]), [[0, 0], [2, 0]]);
 });
 test('who does the work is counted for each person, also when two have the same first name', () => { assert.match(read('../src/handy/live/Group.tsx'), /Object\.keys\(names\)\.map\(x => \[x, 0\]\)/); assert.equal(L.carries([['u1', 3], ['u2', 3]]).one, null); });
+test('RAJI: a sentence is no question, and only what really does not fit is asked about', () => {
+  assert.deepEqual(L.splitAsk('I am also tired today'), ['I am also tired today']); assert.deepEqual(L.splitAsk('What is 5% of 200? Thanks'), ['What is 5% of 200. Thanks']);
+  assert.deepEqual(L.splitAsk('Is it open? My shop opens at six. What should I sell and how much?'), ['Is it open', 'My shop opens at six. What should I sell', 'how much']);
+  assert.equal(L.clashes('I am vegetarian', 'eggplant curry'), false); assert.equal(L.clashes('I am vegetarian', 'an egg roll'), true); assert.equal(L.clashes('I am not vegetarian', 'chicken'), false); assert.equal(L.clashes('Allergic to nuts', 'nutrition plan'), false);
+  assert.equal(L.clashes('Works on Sunday', 'What shall I post on Sunday'), false); assert.equal(L.clashes('Works on Sunday', 'Plan a picnic for Sunday'), true);
+});
+test('data that is left: the MB are shared out over the days they were meant for, so a day does not get more while they are used up', () => {
+  assert.match(read('../src/handy/live/speed.ts'), /dietFor\(d\.mb, d\.days \?\? days, d\.min\)/); assert.match(read('../src/handy/live/DataLeft.tsx'), /days: n\.days/);
+});

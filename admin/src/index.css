@@ -878,7 +878,7 @@ html[data-compact="1"] .grid { gap: 12px; }
   /* 26 Dec, all 207 pages: also what looks like a word, a cross or an arrow is a button; a switch keeps its shape and gets the room of its row */
   .content button:not(.tg) { min-height: 44px; } .content .linkbtn { display: inline-flex; align-items: center; min-width: 44px; } .content .chip > button { min-width: 44px; } .content .tgw { min-height: 44px; }
   .content input[type=number] { min-width: 76px; } :where(.content) :where(input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file]), select) { min-width: 76px; }      /* :where: a wider rule of a page stays */
-  .content select { max-width: 100%; flex-shrink: 0; }
+  .content select { max-width: 100%; flex-shrink: 0; } .content .row > select { min-width: 76px; } .content input.cc { width: 72px; } .content input[type=color]:not(label > input) { min-width: 44px; min-height: 44px; }
   /* the files being made (ExportTray) lie over the bottom of the page: the page ends above them */
   body:has(.exporttray) .content { padding-bottom: 92px; }
 }

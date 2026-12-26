@@ -1,6 +1,7 @@
 // vl8's preview parts (owner yes 21 Dec). Every part is OFF behind its own switch; server: backend/app/more_parts.py. No money moves in any of them.
 // StoreMore (buyer, store page) · StoreOwnerMore (store dashboard) · ShopMeMore (My wishes) · LiftMeMore (Go) · LiftOrderMore (a lift) · LiftQueue (driver trips)
 // HelperMore (a helper's page) · HelperOwnMore (the helper's own page) · BookingMore (one visit)
+import { plainState } from '../lib/plainState';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Share, Text, View } from 'react-native';
 import { Btn, Card, Chip, Field, LoadError, Row, Section } from '../components/UI';
@@ -93,7 +94,7 @@ export function StoreOwnerMore({ id, show }: { id: string; show: Show }) {
     {on.maker ? <Card style={gap}><Head t={$t(K + 'maker', 'Handmade corner')} /><Field label={$t(K + 'craft', 'Your craft, e.g. pottery')} value={craft} maxLength={60} onChangeText={setCraft} />
       <View style={[wrap, gap]}><Btn small title={$t(K + 'maker_on', 'Show my store there')} disabled={busy} onPress={() => run(() => call('PUT', `${u}/maker`, { on: true, craft }), $t(K + 'saved', 'Saved'))} /><Btn small kind="ghost" title={$t(K + 'maker_off', 'Take it off')} disabled={busy} onPress={() => run(() => call('PUT', `${u}/maker`, { on: false, craft }), $t(K + 'saved', 'Saved'))} /></View></Card> : null}
     {on.tryOn && tr.v?.items.length ? <Card style={gap}><Head t={$t(K + 'try_asks', 'Try at home asks')} />{tr.v.items.slice(0, 20).map(x => <Row key={x.id} icon="gift" title={`${x.day}, ${x.slot}`} sub={$t(K + 'n_products', '{n} products').replace('{n}', String(x.products.length))}
-      right={x.state === 'asked' ? <View style={wrap}><Chip label={$t(K + 'yes', 'Yes')} onPress={() => run(async () => { await call('POST', `/shop/stores/${enc(id)}/try/${enc(x.id)}/answer`, { yes: true }); tr.load(); })} /><Chip label={$t(K + 'no', 'No')} onPress={() => run(async () => { await call('POST', `/shop/stores/${enc(id)}/try/${enc(x.id)}/answer`, { yes: false }); tr.load(); })} /></View> : <Text style={T.small}>{x.state}</Text>} />)}</Card> : null}
+      right={x.state === 'asked' ? <View style={wrap}><Chip label={$t(K + 'yes', 'Yes')} onPress={() => run(async () => { await call('POST', `/shop/stores/${enc(id)}/try/${enc(x.id)}/answer`, { yes: true }); tr.load(); })} /><Chip label={$t(K + 'no', 'No')} onPress={() => run(async () => { await call('POST', `/shop/stores/${enc(id)}/try/${enc(x.id)}/answer`, { yes: false }); tr.load(); })} /></View> : <Text style={T.small}>{plainState(x.state, $t)}</Text>} />)}</Card> : null}
   </Section>;
 }
 

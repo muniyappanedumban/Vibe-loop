@@ -64,3 +64,21 @@ def test_another_amount_than_the_price_came_to_our_upi_id(client, admin, riya, m
     rid = client.post("/admin/money/refunds", headers=admin, json={"orderId": oid, "reason": "another amount"}).json()["id"]
     assert client.put(f"/admin/money/refunds/{rid}", headers=admin, json={"status": "processed", "providerRef": f"5123456{came:05d}"}).status_code == 200 and moved() == [0, 0] and owed() == 0
     assert not [x for x in client.post("/admin/money/reconcile", headers=admin).json()["issues"] if x.get("orderId") == oid and x.get("severity") == "error"]
+
+
+def test_the_same_payment_sent_twice_to_our_upi_id(client, admin, riya):
+    """The first stays paid. The second is owed to the payer, once, and only it goes back."""
+    from app import pay_direct as PD
+    oid = "ord_twice_1"; client.put("/admin/approvals/settings", headers=admin, json={"enabled": False})
+    with SessionLocal() as db:
+        db.merge(M.Order(id=oid, user_id="usr_riya", kind="tip", ref_id="u2", creator_id="u2", amount=10_000, currency="INR", status="created", provider=PD.PROVIDER, provider_ref=None, test_mode=False, at=M.now_ms(), note="")); db.commit()
+    send = lambda who=admin, **k: client.post(f"/admin/money/orders/{oid}/extra", headers=who, json={"utr": "712345678901", "amount": 10_000, "note": "twice in the bank", **k})      # noqa: E731
+    assert send().status_code == 409                                                                   # not paid once yet
+    with SessionLocal() as db: assert RM.mark_paid(db, oid, PD.PROVIDER, 10_000).status == "paid"; db.commit(); was = J.balances(db)
+    assert send(riya).status_code in (401, 403) and send(utr="12345").status_code == 422
+    new = send().json()["orderId"]; assert send().status_code == 409                                    # one UTR, once
+    def moved():
+        with SessionLocal() as db: now = J.balances(db); assert db.get(M.Order, oid).status == "paid"; return {a: now.get(a, 0) - was.get(a, 0) for a in {*now, *was} if now.get(a, 0) != was.get(a, 0)}
+    assert moved() == {"bank": 10_000, "to_give_back": -10_000} and client.get(f"/me/orders/{new}", headers=riya).json()["phase"] == "owed"
+    rid = client.post("/admin/money/refunds", headers=admin, json={"orderId": new, "reason": "paid twice"}).json()["id"]
+    assert client.put(f"/admin/money/refunds/{rid}", headers=admin, json={"status": "processed", "providerRef": "712345678999"}).status_code == 200 and moved() == {}

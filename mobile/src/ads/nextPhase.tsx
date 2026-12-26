@@ -1,5 +1,6 @@
 // Next-phase parts for a business (backend next_ads.py, lead_plus.py, savings_goal.py). Every part hides unless its switch is on:
 // weatherAds, regionalAdPacks, districtAds, budgetGuard, festivalBooster, footfallAds, webAds, leadPlus, festivalSavings (all OFF).
+import { plainState } from '../lib/plainState';
 import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { S, T } from '../theme/tokens';
@@ -96,7 +97,7 @@ function LeadForm({ fid }: { fid: string }) {
     {q?.average != null ? <Text style={T.small}>{$t(K + 'quality', 'Lead quality: {n} out of 100').replace('{n}', String(q.average))}{' · '}{['hot', 'warm', 'cold'].map(b => `${(q.items ?? []).filter(i => i.band === b).length} ${b}`).join(', ')}</Text> : null}
     <PhoneField label={$t(K + 'find', 'Find a lead by phone')} value={phone} onChange={setPhone} />
     <Btn small kind="ghost" title={$t(K + 'search', 'Search')} disabled={phone.replace(/\D/g, '').length < 10} onPress={() => call<any>('GET', `${p}/search?phone=${enc(phone)}`).then(x => setHits(x.items ?? []), e => setMsg(said(e)))} />
-    {hits ? hits.length ? hits.map(h => <Text key={h.id} style={T.small}>{h.status}{h.assignee ? ` · ${h.assignee}` : ''} · {date(new Date(h.at), { day: 'numeric', month: 'numeric', year: 'numeric' })}</Text>) : <Text style={T.small}>{$t(K + 'none', 'No lead with that number.')}</Text> : null}
+    {hits ? hits.length ? hits.map(h => <Text key={h.id} style={T.small}>{plainState(h.status, $t)}{h.assignee ? ` · ${h.assignee}` : ''} · {date(new Date(h.at), { day: 'numeric', month: 'numeric', year: 'numeric' })}</Text>) : <Text style={T.small}>{$t(K + 'none', 'No lead with that number.')}</Text> : null}
     <LeadNext fid={fid} />
     {msg ? <Text accessibilityLiveRegion="polite" style={T.small}>{msg}</Text> : null}
   </View>;

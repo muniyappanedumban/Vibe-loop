@@ -10,7 +10,7 @@ import { careful, highImpact, noted } from '../noted';
 import { onNeedsMe } from '../switchState';
 import { sure } from '../Ask';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { api, ApprovalPending } from '../api';
+import { api, ApprovalPending, useApi } from '../api';
 import { ask, typed } from '../Ask';
 import { NewPartsCard } from './NewParts';
 import { BulkPanel } from './BulkPanel';
@@ -22,6 +22,7 @@ import { DEAD_FEATURES, NOT_BUILT } from '../deadSwitches';
 import { KIT } from '../App';
 import { MODE_WORDS, SWITCH_GROUPS, stateLine, switchFind, switchGroup, switchWords, type About, type SwitchGroup } from '../easyAdmin';
 import { codeWord } from '../plainWords';
+import { Off } from '../TurnOn';
 
 type Item = About & { notReady?: boolean; switchOn: boolean; mode?: string; hold?: { kind: string } | null; essential?: boolean };
 
@@ -51,12 +52,11 @@ const short = (x: unknown) => (x == null ? 'none' : typeof x === 'object' ? Obje
 
 export function SwitchDesk() {
   const { Card, Pill } = KIT;
-  const [reg, setReg] = useState<Reg[] | null>(null); const [q, setQ] = useState(''); const [key, setKey] = useState<string | null>(() => new URLSearchParams(location.hash.split('?')[1] ?? '').get('q'));      // the admin's search opens one switch
+  const list = useApi<Reg[] | { items?: Reg[] }>('/admin/features/registry'), reg = useMemo(() => (Array.isArray(list.data) ? list.data : list.data ? list.data.items ?? [] : null), [list.data]); const [q, setQ] = useState(''); const [key, setKey] = useState<string | null>(() => new URLSearchParams(location.hash.split('?')[1] ?? '').get('q'));      // the admin's search opens one switch
   const [v, setV] = useState<View | null>(null); const [err, setErr] = useState<string | null>(null); const [msg, setMsg] = useState<string | null>(null);
   const [reason, setReason] = useState(''); const [busy, setBusy] = useState(false);
   const [many, setMany] = useState<string[] | null>(null); const [why, setWhy] = useState(''); const [bulkMsg, setBulkMsg] = useState<string | null>(null);
   const [mode, setMode] = useState<string>('on'); const [pl, setPl] = useState<string[]>([]); const [minV, setMinV] = useState('');
-  useEffect(() => { api<Reg[]>('/admin/features/registry').then(r => setReg(Array.isArray(r) ? r : (r as { items?: Reg[] }).items ?? [])).catch(e => setErr((e as Error).message)); }, []);
   const load = useCallback(async (k: string) => {
     try { const x = await api<View>(`/admin/features/switch/${encodeURIComponent(k)}`); setV(x); setMode(x.mode.mode); setPl(x.mode.platforms ?? []); setMinV(x.mode.minAppVersion ?? ''); setErr(null); }
     catch (e) { setErr((e as Error).message); }
@@ -64,7 +64,7 @@ export function SwitchDesk() {
   useEffect(() => { if (key) load(key); }, [key, load]);
   const [about, setAbout] = useState<Record<string, Item>>({}); const [more, setMore] = useState(PAGE); const { signs, reload: reloadSigns } = useLaunchSigns(); const [unready, setUnready] = useState(false); const [flip, setFlip] = useState<string | null>(null); const [note, setNote] = useState<string | null>(null);      // plain names and what people notice, from the server's feature list
   const loadAbout = useCallback(() => api<{ items: Item[] }>('/admin/features/center').then(r => setAbout(Object.fromEntries((r.items ?? []).map(i => [i.id, i])))).catch(() => {}), []);
-  useEffect(() => { void loadAbout(); }, [loadAbout]);
+  useEffect(() => { if (!list.error) void loadAbout(); }, [loadAbout, list.error]);      // also when "Try again" was pressed
   const words = useCallback((k: string) => switchWords(k, about[k], KIT.FEATURE_DESC[k]), [about]);
   /** Registered, but nothing is built behind it or no screen uses it: kept out of the main list so nobody turns it on by mistake. */
   const notReady = useCallback((k: string) => about[k]?.notReady === true || DEAD_FEATURES.includes(k) || k in NOT_BUILT, [about]);
@@ -117,8 +117,8 @@ export function SwitchDesk() {
         <div><div className="tabs" role="group" aria-label="Part of LoopVib" style={{ margin: '0 0 8px', flexWrap: 'wrap' }}>{SWITCH_GROUPS.map(([g, n]) => <button key={g} className={group === g ? 'on' : ''} aria-pressed={group === g} onClick={() => { setGroup(g); setMore(PAGE); }}>{n} {g === 'all' ? matched.length : matched.filter(r => groupOf(r.key, r.module) === g).length}</button>)}</div></div>
         <p className="muted small">To change many at once, or for one place or plan, open <a className="link" href="#/switches">All switches</a>. The sign beside a switch comes from <a className="link" href="#/launch">Launch control</a>, where a test is recorded.</p>
         {unready ? <p className="muted small">These are not built yet, or no screen uses them. Turning one on changes nothing for people, so they have no switch here unless one is already on.</p> : null}
-        <p className="muted small" role="status">{reg ? `${found.length} of ${reg.length - (unready ? reg.length - waiting : waiting)} switches` : 'Loading…'}{note ? ` · ${note}` : ''}</p>
-        {err && !v ? <p className="muted">{err}</p> : null}
+        <p className="muted small" role="status">{reg ? `${found.length} of ${reg.length - (unready ? reg.length - waiting : waiting)} switches` : list.error ? '' : 'Loading…'}{note ? ` · ${note}` : ''}</p>
+        {list.error ? <Off r={list} /> : null}{err && !v ? <p className="muted">{err}</p> : null}
         <ul className="easyrows">
           {shown.map(r => { const w = words(r.key); const it = about[r.key]; const picked = many ? many.includes(r.key) : r.key === key;
             return <li key={r.key} className={'easyrow' + (picked ? ' on' : '')}>

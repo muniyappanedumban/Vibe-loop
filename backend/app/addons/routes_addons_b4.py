@@ -18,7 +18,7 @@ from .. import models as M
 from ..adult import is_known_adult, may_meet, need_adult
 from ..security import current_user, require, audit
 from ..v2common import user_json
-from ..leaving import Away, blocked_between
+from ..leaving import Away, blocked_between, pre
 from ..follow_only import Personal, personal_hidden
 
 router = APIRouter()
@@ -264,7 +264,7 @@ def mentor_list(topic: str | None = Query(None, max_length=40), u: M.User = Depe
     if topic and topic.strip(): q = q.where(B4MentorProfile.topic == topic_norm(topic))
     from ..leaving import Away as blocked_ids   # asked about the people in hand
     blocked = blocked_ids(db, u)
-    mentors = [p for p in db.scalars(q.order_by(B4MentorProfile.at.desc()).limit(100)) if p.user_id not in blocked and may_meet(db, u, db.get(M.User, p.user_id))]
+    mentors = [p for p in pre(blocked, db.scalars(q.order_by(B4MentorProfile.at.desc()).limit(100)), people=True) if p.user_id not in blocked and may_meet(db, u, db.get(M.User, p.user_id))]
     mine = db.scalars(select(B4MentorProfile).where(B4MentorProfile.user_id == u.id).order_by(B4MentorProfile.at)).all()
     ships = db.scalars(select(B4Mentorship).where((B4Mentorship.mentor_id == u.id) | (B4Mentorship.mentee_id == u.id), B4Mentorship.status.in_(["pending", "active"]))
                        .order_by(B4Mentorship.at.desc())).all()
@@ -376,7 +376,7 @@ def gem_list(area: str | None = Query(None, max_length=60), category: str | None
     if category: q = q.where(B4Gem.category == category)
     from ..leaving import Away as blocked_ids   # asked about the people in hand
     blocked = blocked_ids(db, u)
-    rows = [g for g in db.scalars(q.order_by(B4Gem.at.desc()).limit(500)) if g.user_id not in blocked]
+    rows = [g for g in pre(blocked, db.scalars(q.order_by(B4Gem.at.desc()).limit(500)), people=True) if g.user_id not in blocked]
     month = M.now_ms() - 30 * DAY
     top = sorted([g for g in rows if g.at > month], key=lambda g: (-len(g.upvotes or []), -g.at))[:5]
     if sort == "top": rows = sorted(rows, key=lambda g: (-len(g.upvotes or []), -g.at))
@@ -422,11 +422,15 @@ def admin_gem_remove(gid: str, a: M.User = Depends(STAFF), db: Session = Depends
 # =====================================================================
 # Glow · Recipe Box
 # =====================================================================
-def recipe_json(db: Session, r: B4Recipe, me: M.User, full: bool = False) -> dict:
-    cooked = db.scalar(select(func.count()).select_from(B4RecipeCook).where(B4RecipeCook.recipe_id == r.id)) or 0
-    saves = db.scalar(select(func.count()).select_from(B4RecipeSave).where(B4RecipeSave.recipe_id == r.id)) or 0
+def recipe_counts(db: Session, rows: list, me: M.User) -> tuple[dict, dict, set]:
+    """How often each of these was cooked and saved, and which ones I saved: three questions for the whole list."""
+    ids = [r.id for r in rows]; n = lambda T: dict(db.execute(select(T.recipe_id, func.count()).where(T.recipe_id.in_(ids)).group_by(T.recipe_id)).all())
+    return n(B4RecipeCook), n(B4RecipeSave), set(db.scalars(select(B4RecipeSave.recipe_id).where(B4RecipeSave.recipe_id.in_(ids), B4RecipeSave.user_id == me.id)))
+
+def recipe_json(db: Session, r: B4Recipe, me: M.User, full: bool = False, known: tuple | None = None) -> dict:
+    cooked, saves, mine = known or recipe_counts(db, [r], me)
     out = {"id": r.id, "title": r.title, "minutes": r.minutes, "servings": r.servings, "at": r.at, "user": who(db, r.user_id), "mine": r.user_id == me.id,
-           "cooked": cooked, "saves": saves, "saved": db.get(B4RecipeSave, (r.id, me.id)) is not None,
+           "cooked": cooked.get(r.id, 0), "saves": saves.get(r.id, 0), "saved": r.id in mine,
            "ingredientCount": len(r.ingredients or []), "stepCount": len(r.steps or [])}
     if full: out |= {"ingredients": r.ingredients or [], "steps": r.steps or []}
     return out
@@ -439,7 +443,8 @@ def recipe_list(tab: str = Query("all", pattern=r"^(all|mine|saved)$"), q: str |
     if tab == "saved": s = s.where(B4Recipe.id.in_(select(B4RecipeSave.recipe_id).where(B4RecipeSave.user_id == u.id)))
     if q and q.strip(): s = s.where(B4Recipe.title.ilike(f"%{q.strip()}%"))
     blocked = Personal(db, u)
-    return [recipe_json(db, r, u) for r in db.scalars(s.order_by(B4Recipe.at.desc()).limit(60)) if r.user_id not in blocked]
+    rows = [r for r in pre(blocked, db.scalars(s.order_by(B4Recipe.at.desc()).limit(60)), people=True) if r.user_id not in blocked]; known = recipe_counts(db, rows, u)
+    return [recipe_json(db, r, u, known=known) for r in rows]
 
 @router.get("/addons/b4/recipes/{rid}")
 def recipe_get(rid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -572,7 +577,7 @@ def meetup_list(u: M.User = Depends(current_user), db: Session = Depends(get_db)
     now = M.now_ms()
     from ..leaving import Away as blocked_ids   # asked about the people in hand
     blocked = blocked_ids(db, u)
-    up = [m for m in db.scalars(select(B4Meetup).where(B4Meetup.status == "open", B4Meetup.starts_at > now).order_by(B4Meetup.starts_at).limit(100)) if m.host_id not in blocked and is_known_adult(u) and is_known_adult(db.get(M.User, m.host_id))]
+    up = [m for m in pre(blocked, db.scalars(select(B4Meetup).where(B4Meetup.status == "open", B4Meetup.starts_at > now).order_by(B4Meetup.starts_at).limit(100)), "host_id", people=True) if m.host_id not in blocked and is_known_adult(u) and is_known_adult(db.get(M.User, m.host_id))]
     mine_ids = set(db.scalars(select(B4Rsvp.meetup_id).where(B4Rsvp.user_id == u.id)))
     mine = db.scalars(select(B4Meetup).where((B4Meetup.host_id == u.id) | (B4Meetup.id.in_(mine_ids or {"-"})), B4Meetup.starts_at > now - DAY).order_by(B4Meetup.starts_at)).all()
     return {"upcoming": [meetup_json(db, m, u) for m in up], "mine": [meetup_json(db, m, u) for m in mine], "maxCapacity": on(db, u, "addons.glow.meetupMaxCapacity")}

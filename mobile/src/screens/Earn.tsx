@@ -1,3 +1,4 @@
+import { plainState } from '../lib/plainState';
 import { sayWith } from '../lib/sayWith';
 import { vfs, vsp } from '../theme/tokens';
 import { ListLoading, EmptyNote } from '../components/ListStates';
@@ -159,7 +160,7 @@ function Activity() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <View style={{ flex: 1 }}>
               <Text style={{ fontWeight: '700', color: C.ink }}>{KIND_LABEL[e.kind] ?? e.kind}</Text>
-              <Text style={T.small}>{ago(e.at)} · <Text style={{ color: STATUS_TONE[e.status] ?? C.inkSoft, fontWeight: '700' }}>{e.status}</Text>{e.status === 'pending' && e.availableAt ? ` · available ${date(new Date(e.availableAt), { day: 'numeric', month: 'numeric', year: 'numeric' })}` : ''}</Text>
+              <Text style={T.small}>{ago(e.at)} · <Text style={{ color: STATUS_TONE[e.status] ?? C.inkSoft, fontWeight: '700' }}>{plainState(e.status, $t)}</Text>{e.status === 'pending' && e.availableAt ? ` · ${sayWith($t('app.screens.Earn.ready_on', 'ready on {x}'), date(new Date(e.availableAt)))}` : ''}</Text>
               {e.gross ? <Text style={T.small}>{$t("app.screens.Earn.gross", "Gross")} {paise(e.gross)} · fee {paise(e.commission)}{e.tax ? ` · tax ${paise(e.tax)}` : ''}</Text> : null}
               {e.note ? <Text style={T.small} numberOfLines={2}>{e.note}</Text> : null}
             </View>

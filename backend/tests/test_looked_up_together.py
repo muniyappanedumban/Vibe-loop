@@ -161,3 +161,20 @@ def test_how_suspicious_many_accounts_look(client):
         assert a.n == 3 and got == {u.id: RT.suspicion(db, u) for u in people}
         assert "2 spam flag(s)" in got[ids[1]][1] and "1 report(s)" in got[ids[1]][1] and "2 report(s)" in got[ids[4]][1]
         assert not any("flag" in w for k in (2, 3) for w in got[ids[k]][1]); db.rollback()
+
+
+def test_a_list_of_recipes_asks_no_more_for_more_lines(client):
+    from app.addons import routes_addons_b4 as B4
+    from app.leaving import Away, pre
+    with SessionLocal() as db:
+        ids = _people(db, 6, "rc"); me = db.get(M.User, "usr_riya")
+        rs = [B4.B4Recipe(user_id=i, title="r", ingredients=["a"], steps=["b"], minutes=5, servings=2) for i in ids]; db.add_all(rs); db.flush()
+        db.add_all([B4.B4RecipeSave(recipe_id=rs[0].id, user_id=me.id), B4.B4RecipeSave(recipe_id=rs[0].id, user_id="u1"), B4.B4RecipeSave(recipe_id=rs[1].id, user_id="u1")]); db.commit()
+        n = []
+        for part in (rs[:2], rs):
+            db.expunge_all(); me = db.get(M.User, "usr_riya"); away = Away(db, me)
+            with Asked() as a:
+                rows = pre(away, part, people=True); known = B4.recipe_counts(db, rows, me); got = [B4.recipe_json(db, r, me, known=known) for r in rows]
+            n.append(a.n); assert got == [B4.recipe_json(db, r, me) for r in part]
+        assert n[0] == n[1], n
+        assert [(g["saves"], g["saved"], g["user"]["id"]) for g in got[:3]] == [(2, True, ids[0]), (1, False, ids[1]), (0, False, ids[2])]

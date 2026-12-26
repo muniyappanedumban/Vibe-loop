@@ -19,7 +19,7 @@ from ..adult import may_meet
 from ..models import Base, nid, now_ms
 from ..security import current_user, require, audit
 from ..v2common import user_json, are_friends, find_by_handle
-from ..leaving import blocked_between
+from ..leaving import blocked_between, pre
 
 router = APIRouter()
 from ..perms import perm
@@ -230,7 +230,7 @@ def skill_list(q: str | None = Query(None, max_length=60), u: M.User = Depends(c
     st = select(SkillListing).where(SkillListing.open == True)  # noqa: E712
     if q: st = st.where(or_(SkillListing.teach.ilike(f"%{q.strip()}%"), SkillListing.learn.ilike(f"%{q.strip()}%")))
     bl = blocked_ids(db, u.id)
-    rows = [s for s in db.scalars(st.order_by(SkillListing.at.desc()).limit(60)) if s.user_id not in bl and may_meet(db, u, db.get(M.User, s.user_id))]
+    rows = [s for s in pre(bl, db.scalars(st.order_by(SkillListing.at.desc()).limit(60)), people=True) if s.user_id not in bl and may_meet(db, u, db.get(M.User, s.user_id))]
     mine = db.scalars(select(SkillListing).where(SkillListing.user_id == u.id).order_by(SkillListing.at.desc())).all()
     return {"board": [skill_json(db, s, u) for s in rows if s.user_id != u.id], "mine": [skill_json(db, s, u) for s in mine]}
 

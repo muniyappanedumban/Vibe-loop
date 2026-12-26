@@ -1,3 +1,4 @@
+import { plainState } from '../lib/plainState';
 import { sayWith } from '../lib/sayWith';
 import { t as $t } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
@@ -72,7 +73,7 @@ export function BrandEnquiries({ navigation }: any) {
       {err ? <LoadError msg={err} onRetry={load} /> : !rows ? <SkeletonCard media={false} /> : !rows.length ? <LoadState empty={$t("app.screens.BrandEnquiry.no_enquiries_yet", "No enquiries yet.")} /> :
         rows.map(r => <Card key={r.id} style={{ marginBottom: 8 }}>
           <Text style={T.h3}>{r.brand} · {r.budgetLabel ?? BUDGET[r.budget] ?? r.budget}</Text>
-          <Text style={T.small}>{sayWith($t('app.screens.BrandEnquiry.from', "from {x}"), r.from.name)} (@{String(r.from.handle).replace(/^@/, '')}) · {date(r.at)} · {r.status}</Text>
+          <Text style={T.small}>{sayWith($t('app.screens.BrandEnquiry.from', "from {x}"), r.from.name)} (@{String(r.from.handle).replace(/^@/, '')}) · {date(r.at)} · {plainState(r.status, $t)}</Text>
           <Text style={[T.body, { marginVertical: 6 }]}>{r.message}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             <Btn small title={$t("app.screens.BrandEnquiry.reply_by_email", "Reply by email")} onPress={() => { Linking.openURL(`mailto:${r.email}?subject=${encodeURIComponent('Re: ' + r.brand)}`); mark(r.id, 'replied'); }} />
