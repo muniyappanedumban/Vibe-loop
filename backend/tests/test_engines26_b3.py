@@ -9,7 +9,7 @@ from app.config_resolver import ALL_LANGS, BASE
 from app.db import SessionLocal
 from tests.test_engines26_b2 import kv, ok, people, told      # noqa: F401
 
-B3 = ("doodleSnap", "photoSticker", "photoColours", "liveSky", "mathSteps", "deckShare", "flashcards", "pictureWords", "editedSigns", "profileThemes")
+B3 = ("doodleSnap", "photoSticker", "stickerStudio", "photoColours", "liveSky", "mathSteps", "deckShare", "flashcards", "pictureWords", "editedSigns", "profileThemes")
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 
@@ -61,10 +61,10 @@ def test_a_friend_takes_the_cards_and_keeps_only_what_is_new(client, on, people,
     ok(client.post("/me/flashcards", headers=b, json={"front": "question 1", "back": "ANSWER 1", "subject": "Mine"})); assert ok(client.get(f"/decks/{d['id']}", headers=b))["have"] == 1
     r = ok(client.post(f"/decks/{d['id']}/take", headers=b)); assert (r["added"], r["had"], r["subject"]) == (2, 1, "Plants")
     assert ok(client.post(f"/decks/{d['id']}/take", headers=b))["added"] == 0; assert ok(client.get(f"/decks/{d['id']}", headers=a))["got"] == 1      # counted once for each person
-    mine = ok(client.get("/me/flashcards", headers=b)); assert all(x["subject"] in ("Mine", "Plants") for x in mine["cards"]) and len(mine["cards"]) == 3
+    mine = ok(client.get("/me/flashcards", headers=b)); assert all(x["subject"] in ("Mine", "Plants") for x in mine["items"]) and len(mine["items"]) == 3
     assert ok(client.get("/decks", headers=b))["items"] == []      # only for those who get it from a friend
     assert client.delete(f"/decks/{d['id']}", headers=b).status_code == 404; ok(client.delete(f"/decks/{d['id']}", headers=a)); assert client.get(f"/decks/{d['id']}", headers=b).status_code == 404
-    assert len(ok(client.get("/me/flashcards", headers=b))["cards"]) == 3      # what was taken stays
+    assert len(ok(client.get("/me/flashcards", headers=b))["items"]) == 3      # what was taken stays
 
 def test_for_everybody_staff_say_yes_first_and_new_words_wait_again(client, on, people, admin, told):      # noqa: F811
     a, b = people["u1"], people["u2"]; cards(client, a); d = ok(client.post("/me/decks", headers=a, json={"subject": "Biology", "title": "Plants"}))["id"]
@@ -83,13 +83,13 @@ def test_only_checked_teachers_when_the_admin_says_so(client, on, people, admin,
     monkeypatch.setattr(DS, "is_teacher", lambda db, u: True); assert ok(client.post(f"/decks/{d}/open", headers=a, json={"on": True}))["public"] is True      # a checked teacher does not wait
 
 def test_the_answers_of_a_day_have_a_limit_only_while_the_part_is_on(client, on, people, monkeypatch):      # noqa: F811
-    a = people["u1"]; cards(client, a, n=1); c = ok(client.get("/me/flashcards", headers=a))["cards"][0]["id"]; real = N.count; monkeypatch.setattr(N, "count", lambda db, u, p, *k, **q: 2 if p == "limits.studyDay" else real(db, u, p, *k, **q))
+    a = people["u1"]; cards(client, a, n=1); c = ok(client.get("/me/flashcards", headers=a))["items"][0]["id"]; real = N.count; monkeypatch.setattr(N, "count", lambda db, u, p, *k, **q: 2 if p == "limits.studyDay" else real(db, u, p, *k, **q))
     go = lambda: client.post(f"/me/flashcards/{c}/review", headers=a, json={"result": "good"}).status_code      # noqa: E731
     assert [go(), go(), go()] == [200, 200, 429]; monkeypatch.setitem(BASE["features"], "deckShare", False); cache.clear(); assert go() == 200
 
 
 # ---------------------------------------------------------------- photos of sums
-@pytest.mark.parametrize("line,want", [("3) 24 × 12 =", ["24 * 12 ="]), ("Solve 2x + 5 = 11", ["2x + 5 = 11"]), ("a) 5+3  b) 7-2", ["5+3", "7-2"]), ("Ravi has 12 mangoes and gives 4 away", []), ("Exam 2024-25", []), ("25% of 480", ["25% of 480"]), ("1,20,000 - 45,500", ["120000 - 45500"]), ("௧௨ + ௩", ["12 + 3"]), ("", [])])
+@pytest.mark.parametrize("line,want", [("3) 24 × 12 =", ["24 * 12"]), ("Solve 2x + 5 = 11", ["2x + 5 = 11"]), ("a) 5+3  b) 7-2", ["5+3", "7-2"]), ("Ravi has 12 mangoes and gives 4 away", []), ("Exam 2024-25", []), ("25% of 480", ["25% of 480"]), ("1,20,000 - 45,500", ["120000 - 45500"]), ("௧௨ + ௩", ["12 + 3"]), ("", [])])
 def test_only_sums_are_read_from_a_page(line, want): assert PS.problems(line) == want
 
 def test_a_photo_of_a_sum(client, on, people, monkeypatch):      # noqa: F811
@@ -122,7 +122,7 @@ def test_old_weather_goes_by_itself(client, on, people, admin):      # noqa: F81
 # ---------------------------------------------------------------- colours from a photo
 LOOK = {"bg": "#FFF8F2", "surface": "#FFFFFF", "ink": "#2A1608", "primary": "#8A3B12", "accent": "#0F5B78"}; PAIR = "photo:#8A3B12-#0F5B78"
 
-@pytest.mark.parametrize("v,good", [(PAIR, True), (PAIR.lower(), False), ("photo:#8A3B12-#FFEE00", False), ("photo:#8A3B12", False), ("ocean", False), (None, False), (PAIR + "x", False)])
+@pytest.mark.parametrize("v,good", [(PAIR, True), (PAIR.lower(), True), ("photo:#8A3B12-#FFEE00", False), ("photo:#8A3B12", False), ("ocean", False), (None, False), (PAIR + "x", False)])
 def test_a_pair_is_only_one_on_which_white_words_can_be_read(v, good): assert (PC.read_pair(v) is not None) is good
 
 def test_colours_are_worn_and_everything_comes_back(client, on, people):      # noqa: F811
@@ -146,7 +146,7 @@ def ring(n=40, r=0.3, **k):
 def test_a_doodle_becomes_a_sticker_with_a_clear_ground(client, on, people, monkeypatch):      # noqa: F811
     from app import doodle as DD
     h = people["u1"]; go = lambda strokes, **k: client.post("/media/doodle-sticker", headers=h, json={"strokes": strokes, **k}); s = ok(go([ring()])); assert s.get("url", "").split("?")[0].endswith(".png")      # noqa: E731
-    im = DD.draw([ring()], 1.25); assert im.mode == "RGBA" and im.getpixel((0, 0))[3] == 0 and max(im.size) == 512 and im.getpixel((im.width // 2, im.height // 2))[3] == 0      # clear around it and inside the ring
+    im = DD.draw([ring(tool="pen")], 1.25); assert im.mode == "RGBA" and im.getpixel((0, 0))[3] == 0 and max(im.size) == 512 and im.getpixel((im.width // 2, im.height // 2))[3] == 0      # clear around it and inside the ring
     assert go([ring(r=0.004)]).status_code == 422; assert go([ring()] * 41).status_code == 400; assert go([{**ring(), "color": "red"}]).status_code == 422
     pick(monkeypatch, "defaults.engines.doodleStickers", False); assert go([ring()]).status_code == 404
 

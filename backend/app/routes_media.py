@@ -92,8 +92,10 @@ def upload(file: UploadFile = File(...), videoType: str | None = Query(default=N
     from .media_privacy import strip_file
     from .routes_trust import on_new_media, sha256_file
     sha = sha256_file(final)      # the blocklist knows the original bytes
-    strip_file(final, mime)       # then EXIF/GPS removed
-    mf = M.MediaFile(id=mid, owner_id=u.id, mime=mime, size=os.path.getsize(final), kind=kind, name=(file.filename or "")[:200] or None, duration_sec=dur); db.add(mf)
+    from . import edited_signs as ES
+    says = ES.at_upload(db, u, final, mime)      # what the file itself says, before its notes go (editedSigns, OFF), as in routes_uploads
+    strip_file(final, mime); ES.put_mark(db, u, final, mime, says)       # then EXIF/GPS removed
+    mf = M.MediaFile(id=mid, owner_id=u.id, mime=mime, size=os.path.getsize(final), kind=kind, name=(file.filename or "")[:200] or None, duration_sec=dur); db.add(mf); ES.keep(db, mf, says)
     on_new_media(db, mf, final, u, sha)
     audit(db, u.handle, "media.upload", f"{mid} {mime} {len(data)}B"); db.commit()
     storage.commit(os.path.join(MEDIA_DIR, f"{mid}.{ext}"), f"{mid}.{ext}", mime)   # s3 mode: row first, then the bucket (never an object without a row)

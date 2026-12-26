@@ -3,7 +3,7 @@ It never says who or what is in it, and it says so. A person's own description (
 on this server, no model, no key. The sentence is made by the app in the reader's language (lib/describeLine).
   GET|PUT /posts/{pid}/picture-words · POST /posts/{pid}/picture-words/wrong {id, why} · staff: GET /admin/picture-words?state= · POST /admin/picture-words/{mid} {show, note}
 KV picwords {media id} {seen, state: ok|flag|off, post, by, wrong: [people], note, at} · picnone {post id} {by}: the poster wants none"""
-import logging
+import logging, re
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -30,12 +30,14 @@ def pics(p: M.Post) -> list[dict]:
     l = [m for m in p.media or [] if isinstance(m, dict) and m.get("url") and m.get("kind") != "video"] or ([{"url": p.media_url}] if p.media_url and p.media_kind != "video" and not p.media else [])
     return [{"id": mid_of(m["url"]), "url": m["url"], "alt": m.get("alt")} for m in l if not str(m["url"]).lower().split("?")[0].endswith((".mp4", ".mov", ".webm", ".m4a", ".mp3"))]
 
+LONG_NUMBER = re.compile(r"(?<!\d)\+?\d(?:[\s().-]{0,2}\d){9,}(?!\d)")      # ten digits and more: a phone, a card, an account. A date or a price has fewer
+
 def facts(data: bytes) -> dict:
-    """What is measured. Numbers of phones, cards and the like in the words are covered (assistant.mask)."""
+    """What is measured. Numbers of phones, cards and the like in the words are covered."""
     from . import read_text
     from .assistant import mask
     from .rji_vision import look
-    seen = look(data); t = read_text.words(data); w = "" if not t else " ".join(x for x in mask(t)[0].split() if any(c.isalnum() for c in x))
+    seen = look(data); t = read_text.words(data); w = "" if not t else " ".join(x for x in LONG_NUMBER.sub("•••", mask(t)[0]).split() if any(c.isalnum() for c in x))
     return {**seen, "text": w[:300] if len(w) >= 3 else "", "wordsRead": t is not None, "page": len(w) >= 220}
 
 def make(db: Session, p: M.Post, mid: str) -> dict | None:

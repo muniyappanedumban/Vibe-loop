@@ -66,8 +66,9 @@ def store_set(sid: str, pid: str, b: SpinIn, u: M.User = Depends(write_limit("sh
     if any(f is None or f.kind != "image" for f in files): raise HTTPException(400, "Only photos can go in")
     size = sum(f.size or 0 for f in files)
     if size + _used(db, sid, pid) > N.count(db, u, "limits.spinStoreMB", 300, 5, 20_000) * 1_000_000: raise HTTPException(409, "The photos of your store take too much room. Take fewer, or remove a turn of another product")
-    review = _choice(db, "spinReview", True) is True and b.pictures != had; r = kv_lock(db, NS, pid, {}); was = r.value or {}
-    r.value = {"store": sid, "by": u.id, "pictures": b.pictures, "bytes": size, "state": "wait" if review else was.get("state") or "open", "note": None, "at": M.now_ms()}; db.commit(); return _mine(db, u, s, pid)
+    r = kv_lock(db, NS, pid, {}); was = r.value or {}; same = b.pictures == had and was.get("state") in ("open", "off")      # what staff said stays with the same photos
+    state = was["state"] if same else "wait" if _choice(db, "spinReview", True) is True or was.get("state") == "off" else "open"      # after a no somebody always looks again
+    r.value = {"store": sid, "by": u.id, "pictures": b.pictures, "bytes": size, "state": state, "note": was.get("note") if same else None, "at": M.now_ms()}; db.commit(); return _mine(db, u, s, pid)
 
 @router.delete("/shop/stores/{sid}/products/{pid}/spin")
 def store_drop(sid: str, pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

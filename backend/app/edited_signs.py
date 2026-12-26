@@ -49,8 +49,11 @@ def at_upload(db: Session, u: M.User, path: str, mime: str) -> dict | None:
         with open(path, "rb") as f: b = f.read()
         out, want = {"signs": says(b)}, _choice(db, "signsKinds", list(SIGNS)); out["signs"] = [s for s in out["signs"] if s in want]
         if "mark" in want and _choice(db, "signsMark", True):
-            from .picture_mark import read
-            c = read(b); of = N.get(db, HAND, f"{c:08x}").get("uid") if c is not None else None
+            try:
+                from .picture_mark import read
+                c = read(b)
+            except Exception as e: log.warning("mark not read (%s)", type(e).__name__); c = None      # what the file itself says still counts
+            of = N.get(db, HAND, f"{c:08x}").get("uid") if c is not None else None
             if of and of != u.id: out["signs"].append("mark"); out["of"] = of
             out["had"] = c is not None
         return out if out["signs"] or out.get("had") else None
