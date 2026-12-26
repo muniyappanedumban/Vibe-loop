@@ -19,8 +19,8 @@ def ident(name): a = re.sub(r"[^A-Za-z0-9 ]", "", name).split(); return a[0].low
 
 
 def names(fit):
-    """Read from the file, not run: a line in MOVES starts with the name in quotes."""
-    s = open(fit, encoding="utf-8").read(); s = s[s.index("export const MOVES"):]; return {ident(n): n for n in re.findall(r"^  '([^']+)': \{ g: '", s, re.M)}
+    """Read from the file, not run: a line in MOVES starts with the name in quotes. The movements of two people together are not among them."""
+    s = open(fit, encoding="utf-8").read(); s = s[s.index("export const MOVES"):].split("\nexport ", 1)[0]; return {ident(n): n for n in re.findall(r"^  '([^']+)': \{ g: '", s, re.M)}
 
 
 def _node(node, *a):
