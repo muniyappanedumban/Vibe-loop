@@ -13,7 +13,8 @@
   POST /me/walk-home/take       this phone takes the walk over; until then one phone owns it and the others only show it (x-device-id)
   POST /me/walk-home/off {id}   one friend is taken off without a word; not after an alarm
 
-After an alarm "I am fine" and "I am home" need the lock of the app on that phone (the phone checks it and says which PIN it was, by: own or second). The second PIN (duress.py) looks the same on the
+A walk that began with the lock of the app needs it to end, and for "I am fine" while we ask or after an alarm (the phone checks it and says which PIN it was, by: own or second).
+When the time is over without "I am home" that is an alarm too: who said yes sees the last place, with its age, for ALARM_MIN more. The second PIN (duress.py) looks the same on the
 phone, and the friends are told that help is needed. An alarm's letters are never taken back: friends read that it was ended on the phone, and to call.
 
 The clock is the server's: a phone that is off, broken or without net is noticed here, and the friends hear what we know and what we don't. We never say that a way is safe, nor that somebody is home
@@ -32,7 +33,7 @@ from .security import current_user
 
 NAME, NS, MIN, DAY, LOUD_PER_HOUR, JOIN = "walkHome", "walkhome", 60_000, 86_400_000, 5, 5
 ALARM_MIN = 60      # after an alarm the friends see the last place for at least so long
-PROOF_S, ASKS_A_DAY = 60, 3      # seconds to type a PIN; how often one friend is asked in a day without a yes
+PROOF_S, LOCK_S, ASKS_A_DAY, AGE_MS = 60, 30, 3, 600_000      # seconds to answer with a PIN, when a phone came back and in an ordinary question; how old a place may be; how often one friend is asked in a day without a yes
 router = APIRouter(tags=["walk-home"])
 
 def _open(db: Session, u: M.User) -> bool:
@@ -72,12 +73,14 @@ def _running(db: Session, uid: str) -> M.KV | None:
     r = next((r for r in _rows(db, uid) if not r.value.get("end") and not r.value.get("hidden")), None); return kv_lock(db, NS, r.key) if r else None
 
 # ---------------------------------------------------------------- telling
-def _ordinary(uid: str, key: str, kind: str, title: str, body: str) -> tuple: return ("push", uid, title, body, {"id": key, "walk": True, "kind": kind})
+def _ordinary(uid: str, key: str, kind: str, title: str, body: str, by: str | None = None) -> tuple:
+    """It comes from the walker (or by), never from whoever just happened to look: a block between two friends silences nobody."""
+    return ("push", by or key.split(":")[0], uid, title, body, {"id": key, "walk": True, "kind": kind})
 def _notice(db: Session, uid: str, key: str, title: str, body: str) -> None: db.add(M.Notice(user_id=uid, kind="safety", title=title, body=body, route="HelpNow", params={"id": key, "walk": True}))
-def _me(db: Session, u: M.User, key: str, v: dict, kind: str, title: str, body: str, loud: bool = True) -> list:
+def _me(db: Session, u: M.User, key: str, v: dict, kind: str, title: str, body: str, by: str | None = None) -> list:
     """To the walker. The question comes through quiet hours, at once. Nothing at all once the phone was told that the walk is over."""
     if v.get("hidden"): return []
-    _notice(db, u.id, key, title, body); return [("me", u.id, title, body, {"id": key, "walk": True, "kind": kind, "help": f"walk:{key.split(':')[-1]}:me", "say": -1})] if loud else [_ordinary(u.id, key, kind, title, body)]
+    _notice(db, u.id, key, title, body); return [("me", u.id, title, body, {"id": key, "walk": True, "kind": kind, "help": f"walk:{key.split(':')[-1]}:me", "say": -1})] if not by else [_ordinary(u.id, key, kind, title, body, by)]
 def _letters(db: Session, u: M.User, key: str, v: dict, kind: str, title: str, body: str, to: list[str], alarm: bool) -> tuple:
     from .deadletter import duty
     v["loudAt"] = M.now_ms()
@@ -111,7 +114,7 @@ def _send(out: list) -> None:
     for o in out:
         if o[0] == "letters": push._submit_alarm(deadletter.now, o[1])
         elif o[0] == "me": push._submit_alarm(push._send, o[1], "addon", o[2], o[3], {"route": "HelpNow", "params": o[4], "must": True}, True)
-        else: push.queue(o[1], "addon", o[2], o[3], {"route": "HelpNow", "params": o[4], "must": True})
+        else: push._submit(push._addon, o[1], o[2], "addon", o[3], o[4], {"route": "HelpNow", "params": o[5], "must": True}, False)
 def still(db: Session, params: dict, uid: str) -> bool:
     """Before each later try of a letter. An alarm that was raised is told for an hour, whatever was pressed since; what followed it only while it is the newest. Never to somebody who left or blocked."""
     r = db.get(M.KV, (NS, str(params.get("id"))), populate_existing=True); v = (r.value if r else None) or {}; u = db.get(M.User, r.key.split(":")[0]) if r else None; now = M.now_ms()
@@ -133,24 +136,29 @@ def _over(db: Session, u: M.User, key: str, v: dict, how: str) -> list:
     for k in ("lat", "lng", "at", "goal", "beat", "told", "ask", "there", "quiet"): v.pop(k, None)
     v.update(end=late or M.now_ms(), how=how); gone = "Their place is no longer shared."; own = f"{ENDED if v.get('alarmed') else 'They ended it on their phone.'} {gone}"
     title, body = {"home": (f"{first} says: I am home", own), "stop": (f"{first} ended the walk", own),
-                   "time": (f"{first}: the time is over", f"They did not say that they are home, and we do not know. Call them. {gone}"),
+                   "time": (f"{first}: the walk has ended", f"The time is over. They did not say that they are home, and we do not know. Call them. {gone}"),
                    "closed": (f"{first}: the walk has ended", f"LoopVib ended it. We do not know if they are home. Call them. {gone}")}[how]
     out = _friends(db, u, key, v, how, title, body, alarm=how in ("time", "closed"))
     if how in ("time", "closed") and not hidden: out += _me(db, u, key, v, "ended", "The walk has ended", "The time is over, and we ask your friends to call you. Your place is no longer shared." if how == "time" else "LoopVib ended it, and we ask your friends to call you. Your place is no longer shared.")
     return out
 
 def _alarm(db: Session, u: M.User, key: str, v: dict, kind: str, title: str, body: str) -> list:
-    now = M.now_ms(); v.update(told=kind, toldAt=now, ask=None, until=max(v["until"], now + ALARM_MIN * MIN), proof=bool(v.get("lock"))); return _friends(db, u, key, v, kind, title, body, alarm=True)
+    now = M.now_ms(); end = now + ALARM_MIN * MIN; v.update(told=kind, toldAt=now, ask=None, last=v["until"] <= end, until=max(v["until"], end), proof=bool(v.get("lock")))      # last: this alarm set the end, so nothing more comes after it
+    return _friends(db, u, key, v, kind, title, body, alarm=True)
+def _secs(v: dict) -> int: return max(v["askS"], PROOF_S if v.get("proof") else LOCK_S if v.get("lock") else 0)
 def _ask(db: Session, u: M.User, key: str, v: dict) -> list:
-    s = max(v["askS"], PROOF_S) if v.get("proof") else v["askS"]; v["ask"] = M.now_ms() + s * 1000
+    s = _secs(v); v["ask"] = M.now_ms() + s * 1000
     return _me(db, u, key, v, "ask", "Are you all right?", f"Open LoopVib and {'say you are fine' if v.get('proof') else 'hold the button, or say you are fine'}. Else we write to your friends in {s} seconds.")
 def _tick(db: Session, u: M.User, key: str, v: dict, seen_since: int = 0) -> list:
     """What the time has done to this walk. Changes v, answers what is to be sent. seen_since: when this server began to listen without a break. A break of ours is forgiven once for one silence, so that
     rounds that are slow again and again can never keep a silent phone quiet."""
     now = M.now_ms(); first = _first(u); out = _owed(db, u, key, v)
     if v.get("end"): return out
-    if now >= v["until"]: return out + _over(db, u, key, v, "time")
     if not _goes(u): return out + _over(db, u, key, v, "closed")
+    if now >= v["until"]:
+        if v.get("hidden") or v.get("told") and v.get("last"): return out + _over(db, u, key, v, "time")
+        v["soon"] = False; out += _me(db, u, key, v, "over", "The time is over", "You did not say that you are home, so we write to your friends now. Say that you are home, or that you are fine.")
+        out += _alarm(db, u, key, v, "time", f"{first}: the time is over", f"They did not say that they are home, and we do not know why. Call them now. Who said yes sees the last place we know for {ALARM_MIN} minutes more. In danger, call 112.")
     if "lat" in v and not _place_ok(db, u):
         for k in ("lat", "lng", "at"): v.pop(k, None)
     if v.get("hidden"): return out
@@ -197,13 +205,17 @@ def loop(stop, every_sec: int = 5):
 
 # ---------------------------------------------------------------- what is shown
 def _dev(x_device_id: str = Header(default="")) -> str: return x_device_id[:80]
+def _wakes(db: Session, o: M.User, v: dict) -> bool:
+    """Can we ring a phone of theirs at all? No phone that takes our messages, or their phone said that it may not show them."""
+    from .session_end import live
+    return o.id not in v.get("deaf", []) and bool(live(db, o))
 def _view(db: Session, u: M.User, r: M.KV | None, dev: str) -> dict | None:
     if not r or not r.value or r.value.get("end") or r.value.get("hidden"): return None
     v = r.value; now = M.now_ms(); who = _with(db, u, v["friends"]); name = lambda i: who[i].name
-    return {"id": r.key, "mine": v.get("dev", "") == dev, "clock": _clock_ok(db), "needs": bool(v.get("lock") and v.get("alarmed")), "proof": bool(v.get("proof")), "fine": bool(v.get("fine")), "leftMs": max(0, v["until"] - now), "hold": bool(v.get("hold")), "n": v.get("n", 0), "askMs": max(0, v["ask"] - now) if v.get("ask") else None,
+    return {"id": r.key, "mine": v.get("dev", "") == dev, "clock": _clock_ok(db), "lock": bool(v.get("lock")), "secs": _secs(v), "needs": bool(v.get("lock") and v.get("alarmed")), "proof": bool(v.get("proof")), "fine": bool(v.get("fine")), "leftMs": max(0, v["until"] - now), "hold": bool(v.get("hold")), "n": v.get("n", 0), "askMs": max(0, v["ask"] - now) if v.get("ask") else None,
             "restMs": max(0, v.get("rest", 0) - now), "told": v.get("told"), "heard": _heard(db, r.key, v),
             "place": "lat" in v, "goal": (v.get("goal") or {}).get("name"), "metres": LL._left(v) if "lat" in v else None, "there": bool(v.get("there")),
-            "friends": [{"id": i, "name": name(i), "yes": yes} for i, yes in v["friends"].items() if i in who]}
+            "friends": [{"id": i, "name": name(i), "yes": yes, "wake": _wakes(db, who[i], v)} for i, yes in v["friends"].items() if i in who]}
 def _asks(db: Session, u: M.User) -> list[dict]:
     """Walks that run now and name me; only the friends' rows are looked at."""
     from .v2common import friends_of
@@ -219,13 +231,15 @@ def mine(dev: str = Depends(_dev), u: M.User = Depends(current_user), db: Sessio
         if v != r.value: r.value = v; db.flush()
     can = [o for o in sorted(_with(db, u, friends_of(db, u.id)).values(), key=lambda o: o.name.lower())[:100] if _on(db, o)] if ok and not (r and not r.value.get("end")) else []
     # a friend's side needs no switch here: what they were asked still opens
-    ans = {"available": ok, "most": _num(db, u, "walkFriends", 4, 2, 5), "longest": LL.longest(db, u), "askSecs": _num(db, u, "walkAskSecs", 15, 10, 60), "lostSecs": _num(db, u, "walkLostSecs", 90, 60, 300), "restSecs": _num(db, u, "walkRestSecs", 120, 30, 600),
+    ans = {"available": ok, "clock": _clock_ok(db), "lockSecs": LOCK_S, "most": _num(db, u, "walkFriends", 4, 2, 5), "longest": LL.longest(db, u), "askSecs": _num(db, u, "walkAskSecs", 15, 10, 60), "lostSecs": _num(db, u, "walkLostSecs", 90, 60, 300), "restSecs": _num(db, u, "walkRestSecs", 120, 30, 600),
            "people": [{"id": o.id, "name": o.name} for o in can], "walk": _view(db, u, r, dev), "last": next((v["how"] for v in (q.value for q in _rows(db, u.id)) if v.get("how") in ("time", "closed") and not v.get("hidden") and v["end"] > M.now_ms() - 60 * MIN), None) if not r or r.value.get("end") else None, "asks": _asks(db, u)}
     db.commit(); _send(out); return ans
 
-class Place(BaseModel): lat: float | None = Field(None, ge=-90, le=90, allow_inf_nan=False); lng: float | None = Field(None, ge=-180, le=180, allow_inf_nan=False)
+class Place(BaseModel): lat: float | None = Field(None, ge=-90, le=90, allow_inf_nan=False); lng: float | None = Field(None, ge=-180, le=180, allow_inf_nan=False); age: int = Field(0, ge=0, le=2 ** 53)      # age: how old the fix is, in ms
 class Start(Place): to: list[str] = Field(min_length=1, max_length=5); minutes: int = Field(ge=LL.SHORT, le=LL.LONG); goal: LL.Goal | None = None; lock: bool = False      # lock: this phone has the lock of the app
-def _at(b: Place) -> dict: return {"lat": round(b.lat, 5), "lng": round(b.lng, 5), "at": M.now_ms()} if b.lat is not None and b.lng is not None else {}
+def _at(b: Place) -> dict:
+    """With the time it was found, not the time it came. A place older than AGE_MS is none."""
+    return {"lat": round(b.lat, 5), "lng": round(b.lng, 5), "at": M.now_ms() - b.age} if b.lat is not None and b.lng is not None and b.age <= AGE_MS else {}
 def _decoy(db: Session) -> bool:
     from .duress import decoy
     return decoy(db)
@@ -238,11 +252,13 @@ def start(b: Start, dev: str = Depends(_dev), u: M.User = Depends(write_limit("l
     if b.minutes > (m := LL.longest(db, u)): raise HTTPException(400, f"At most {m} minutes")
     who = _with(db, u, ids)
     if len(who) != len(ids) or not all(_on(db, o) for o in who.values()): raise HTTPException(404, "One of them can't be asked now")
+    if not _clock_ok(db): raise HTTPException(409, "We could not notice a silent phone now, so no walk can start. Call a friend and stay on the line")
     db.execute(select(M.User.id).where(M.User.id == u.id).with_for_update())      # two taps at once: one walk
     out: list = []
     if old := _running(db, u.id):
-        if _live(old.value): raise HTTPException(409, "A walk is running already")
-        v = dict(old.value); out = _over(db, u, old.key, v, "time"); old.value = v; db.flush()
+        v = dict(old.value); out = _tick(db, u, old.key, v, _BORN); old.value = v      # a new walk never makes the end of an old one quiet
+        if not v.get("end"): db.commit(); _send(out); raise HTTPException(409, "A walk is running already")
+        db.flush()
     now = M.now_ms(); past = [r.value for r in _rows(db, u.id) if r.value.get("start", 0) > now - DAY]
     for i in ids:
         if sum(i in v.get("off", []) or i in v["friends"] and v["friends"][i] is not True for v in past) >= ASKS_A_DAY: raise HTTPException(429, f"You asked {who[i].name} {ASKS_A_DAY} times today without a yes. Call them, or ask somebody else")
@@ -254,10 +270,10 @@ def start(b: Start, dev: str = Depends(_dev), u: M.User = Depends(write_limit("l
     for i in ids: _notice(db, i, key, title, body); out.append(_ordinary(i, key, "please", title, body))
     db.flush(); ans = _view(db, u, r, dev); db.commit(); _send(out); return ans
 
-def _own(db: Session, u: M.User, dev: str) -> tuple[M.KV | None, dict]:
-    """My running walk, for something only its own phone may do."""
+def _own(db: Session, u: M.User, dev: str, by: str | None = None) -> tuple[M.KV | None, dict]:
+    """My running walk, for something only its own phone may do. A quiet call for help is heard from every phone."""
     r = _running(db, u.id); v = dict(r.value) if r else {}
-    if v and v.get("dev", "") != dev: raise HTTPException(409, "This walk runs on another phone. Take it over here first")
+    if v and v.get("dev", "") != dev and by != "second": raise HTTPException(409, "This walk runs on another phone. Take it over here first")
     return r, v
 
 class Beat(Place): hold: bool; n: int = Field(ge=0, le=2 ** 53)
@@ -271,7 +287,7 @@ def beat(b: Beat, dev: str = Depends(_dev), u: M.User = Depends(write_limit("wal
         v["beat"] = now
         if b.n > v.get("n", 0):
             v["n"] = b.n; was = v.get("told")
-            if _place_ok(db, u): v.update(_at(b))
+            if (p := _at(b)) and p["at"] >= v.get("at", 0) and _place_ok(db, u): v.update(p)
             if (m := LL._left(v) if "lat" in v else None) is not None: v["there"] = m <= LL.THERE_M
             if b.hold: v.update(hold=True, fine=False)
             elif v.get("hold"): v.update(hold=False, fine=False, rest=0)      # let go just now: the question starts at once
@@ -279,7 +295,7 @@ def beat(b: Beat, dev: str = Depends(_dev), u: M.User = Depends(write_limit("wal
             if was == "lost" and v.get("lock"):      # the phone is back, the person has not said anything yet: asked, and only the lock answers
                 v.update(told=None); out += _calm(db, u, r.key, v, "back", f"{first}'s phone is back", back) + _ask(db, u, r.key, v)
             elif was == "lost" and not b.hold: v.update(told=None, rest=0); out += _calm(db, u, r.key, v, "back", f"{first}'s phone is back", back)
-            elif b.hold and not v.get("proof"):
+            elif b.hold and not v.get("proof") and was != "time":      # the finger was on the button when the time ended: only words answer that
                 v.update(ask=None, rest=0)
                 if was: v.update(told=None); out += _calm(db, u, r.key, v, "back", f"{first} holds the button again", ENDED)
     out += _tick(db, u, r.key, v, _BORN)
@@ -288,12 +304,12 @@ def beat(b: Beat, dev: str = Depends(_dev), u: M.User = Depends(write_limit("wal
 def _calm(db: Session, u: M.User, key: str, v: dict, kind: str, title: str, body: str) -> list:
     """Nothing calm is said to the friends after a quiet call for help."""
     return [] if v.get("quiet") else _friends(db, u, key, v, kind, title, body)
-class By(BaseModel): by: Literal["own", "second"] | None = None      # which PIN opened the lock, as the phone found
-def _quiet(db: Session, v: dict, by: str | None) -> bool:
-    """Was this pressed under force? The second PIN, or a phone whose app was opened with it since the walk began, or no word of the lock after a quiet call. No lock where there is one: refused."""
+class By(BaseModel): by: Literal["own", "second"] | None = None; id: str | None = Field(None, max_length=80)      # which PIN opened the lock, as the phone found; id: the walk it was said for, when it comes late
+def _quiet(db: Session, v: dict, by: str | None, lock: bool) -> bool:
+    """Was this pressed under force? The second PIN, or a phone whose app was opened with it since the walk began, or no word of the lock after a quiet call. lock: this needs the lock, if the walk began with one; without it, refused."""
     if by: return by == "second"
     if _decoy(db) and not v.get("decoy"): return True
-    if v.get("lock") and v.get("alarmed"): raise HTTPException(403, "Unlock LoopVib first, then say it again")
+    if v.get("lock") and lock: raise HTTPException(403, "Unlock LoopVib first, then say it again")
     return False
 def _help(db: Session, u: M.User, key: str, v: dict) -> list:
     """Nothing of it is shown on the walker's phone."""
@@ -301,13 +317,23 @@ def _help(db: Session, u: M.User, key: str, v: dict) -> list:
     v["quiet"] = M.now_ms(); first = _first(u)
     return _friends(db, u, key, v, "help", f"{first} needs help", "They asked for it in a way that their phone does not show. Somebody may be next to them. Call 112 for them. Do not write to them about it.", alarm=True, at_once=True)
 
+def _late(db: Session, u: M.User, b: By, r: M.KV | None, v: dict, dev: str) -> bool:
+    """The second PIN, said without a net, comes when it can: for a walk that ran out meanwhile, or from a phone that does not own it any more, the friends are still told, and nothing else changes."""
+    if b.by != "second": return False
+    if b.id and (not r or r.key != b.id):
+        r = kv_lock(db, NS, b.id) if b.id.startswith(u.id + ":") and db.get(M.KV, (NS, b.id)) else None; v = dict(r.value) if r else {}
+        if v.get("how") != "time": return True      # ended with the lock, or gone, or told already (hidden)
+    elif not r or v.get("dev", "") == dev: return False
+    out = _help(db, u, r.key, v); r.value = v; db.commit(); _send(out); return True
+
 @router.post("/me/walk-home/fine")
 def fine(b: By = By(), dev: str = Depends(_dev), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    r, v = _own(db, u, dev)
+    r, v = _own(db, u, dev, b.by)
+    if _late(db, u, b, r, v, dev): return {"walk": _view(db, u, _running(db, u.id), dev)}
     if not r: return {"walk": None}
     now = M.now_ms(); out: list = []
     if _live(v):
-        quiet = _quiet(db, v, b.by); open_ = v.get("told") or v.get("proof") or v.get("quiet")
+        quiet = _quiet(db, v, b.by, bool(v.get("alarmed") or v.get("ask") or v.get("proof"))); open_ = v.get("told") or v.get("proof") or v.get("quiet")
         v.update(beat=now, ask=None, told=None, proof=False, fine=True, rest=now + v["restS"] * 1000)
         if quiet: out = _help(db, u, r.key, v)
         elif open_:
@@ -347,9 +373,10 @@ class Stop(By): home: bool = False
 @router.post("/me/walk-home/stop")
 def stop(b: Stop = Stop(), dev: str = Depends(_dev), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """With the second PIN it is over on the phone; the friends keep the last place for an hour and hear that help is needed."""
-    r, v = _own(db, u, dev)
+    r, v = _own(db, u, dev, b.by)
+    if _late(db, u, b, r, v, dev): return {"walk": _view(db, u, _running(db, u.id), dev)}
     if not r: return {"walk": None}
-    if _live(v) and _quiet(db, v, b.by) or v.get("quiet") and b.by != "own":
+    if _quiet(db, v, b.by, True) or v.get("quiet") and b.by != "own":
         out = _help(db, u, r.key, v); v.update(hidden=True, ask=None, until=max(v["until"], M.now_ms() + ALARM_MIN * MIN))
     else: v["quiet"] = None; out = _over(db, u, r.key, v, "home" if b.home else "stop")
     r.value = v; db.commit(); _send(out); return {"walk": None}
@@ -358,15 +385,20 @@ def stop(b: Stop = Stop(), dev: str = Depends(_dev), u: M.User = Depends(current
 def _asked(db: Session, wid: str, u: M.User) -> tuple[M.KV, M.User]:
     """Only a friend who was chosen and still is one; anybody else gets "not found", without a reason."""
     r = db.get(M.KV, (NS, wid), populate_existing=True); who = db.get(M.User, wid.split(":")[0]) if r and r.value else None
-    if not who or u.id not in r.value["friends"] or u.id not in _with(db, who, [u.id]) or who.id not in _with(db, u, [who.id], runs=not r.value.get("end")): raise HTTPException(404, "Not found")
+    if not who or u.id not in r.value["friends"] or u.id not in _with(db, who, [u.id]): raise HTTPException(404, "Not found")
+    if who.suspended and (not r.value.get("end") or r.value.get("how") == "closed"):      # LoopVib ended it: the friends we asked to call may read that, without a place
+        from .v2common import friends_of
+        ok = who.id in friends_of(db, u.id) and not (who.settings or {}).get("deletedAt")
+    else: ok = who.id in _with(db, u, [who.id], runs=not r.value.get("end"))
+    if not ok: raise HTTPException(404, "Not found")
     return r, who
 def _card(db: Session, r: M.KV, who: M.User, u: M.User) -> dict:
     v = r.value; yes = v["friends"][u.id]; base = {"id": r.key, "name": who.name, "userId": who.id, "yes": yes}
-    if not _live(v): return {**base, "live": False, "how": v.get("how") or "time", "alarmed": bool(v.get("alarmed")) and yes is not False}
+    if not _live(v): return {**base, "live": False, "how": v.get("how") or "time", "alarmed": bool(v.get("alarmed")) and yes is not False, "told": "help" if v.get("quiet") and yes is not False else None}
     if yes is False: return {**base, "live": True}      # they said no: left alone, also with an alarm
     from .map_shapes import map_tiles
     now = M.now_ms(); told = "help" if v.get("quiet") else v.get("told")
-    out = {**base, "live": True, "leftMs": v["until"] - now, "told": told, "clock": _clock_ok(db)}
+    out = {**base, "live": True, "leftMs": v["until"] - now, "told": told, "clock": _clock_ok(db), "wake": _wakes(db, u, v)}
     if yes is not True: return out
     see = {"lat": v["lat"], "lng": v["lng"]} if "lat" in v and _place_ok(db, who) else None
     return {**out, "alarmed": bool(v.get("alarmed")), "hold": bool(v.get("hold")), "asked": bool(v.get("ask")), "beatAgo": max(0, now - v["beat"]), "place": see, "atAgo": max(0, now - v["at"]) if see else None, "goal": (v.get("goal") or {}).get("name"), "metres": LL._left(v) if see else None, "there": bool(v.get("there")), "map": map_tiles(db) if see else None,
@@ -381,14 +413,13 @@ def look(wid: str, u: M.User = Depends(current_user), db: Session = Depends(get_
         if v != r.value: r.value = v; db.flush()
         if u.id not in v["friends"]: db.commit(); raise HTTPException(404, "Not found")
     ans = _card(db, r, who, u); db.commit(); _send(out); return ans
-class Answer(BaseModel): yes: bool
+class Answer(BaseModel): yes: bool; rings: bool = True      # rings: may this phone show our messages, as it says itself
 @router.post("/walk-home/{wid}/answer")
 def answer(wid: str, b: Answer, u: M.User = Depends(write_limit("shared_board")), db: Session = Depends(get_db)):
     """Yes, no, and "I can't any more" at any time: the walker hears it at once."""
     r, who = _asked(db, wid, u); r = kv_lock(db, NS, wid)
     if not _live(r.value) or u.id not in r.value["friends"]: raise HTTPException(409, "It is over")
-    was = r.value["friends"][u.id]; out: list = []
+    was = r.value["friends"][u.id]; out: list = []; v = {**r.value, "friends": {**r.value["friends"], u.id: b.yes}, "deaf": [i for i in r.value.get("deaf", []) if i != u.id] + ([] if b.rings else [u.id])}; r.value = v
     if was is not b.yes:
-        v = {**r.value, "friends": {**r.value["friends"], u.id: b.yes}}; r.value = v
-        out = _me(db, who, wid, v, "answer", f"{_first(u)} {'is with you' if b.yes else 'can not be with you'}", "They see where you are until it ends." if b.yes else "They do not see where you are.", loud=False)
+        out = _me(db, who, wid, v, "answer", f"{_first(u)} {'is with you' if b.yes else 'can not be with you'}", ("They see where you are until it ends." + ("" if _wakes(db, u, v) else " But we can not wake their phone. In an alarm they see it only when they open LoopVib.")) if b.yes else "They do not see where you are.", by=u.id)
     db.flush(); ans = _card(db, r, who, u); db.commit(); _send(out); return ans
