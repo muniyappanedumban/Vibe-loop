@@ -91,10 +91,10 @@ export function CampaignMore({ c, navigation, onChanged }: { c: AdCamp; navigati
   const [open, setOpen] = useState(c.status === 'rejected'), [edit, setEdit] = useState(false), [busy, setBusy] = useState(false), [msg, setMsg] = useState<string | null>(null); const files = useFiles(setMsg);
   const run = async (f: () => Promise<string | null>) => { setBusy(true); setMsg(null); try { setMsg(await f()); } catch (e) { setMsg(e instanceof Error ? e.message : said(e)); } finally { setBusy(false); } };
   const copy = () => run(async () => {      // the ads of the first one come along; one that can't is said, the copy itself stays
-    const now = await call<AdCamp>('POST', '/business/campaigns', copyBody(c, Date.now())); let left = 0;
+    const now = await call<AdCamp>('POST', '/business/campaigns', copyBody(c, Date.now())); let left = 0, games = 0;
     const ads = await call<{ creatives: { id: string }[] }>('GET', `${path(c.id)}/creatives`).then(r => r.creatives, () => []);
-    for (const a of ads) await call('POST', `/business/creatives/${encodeURIComponent(a.id)}/copy`, { campaignId: now.id }).catch(() => { left++; });
-    navigation.push('BusinessCampaign', { id: now.id, ...(left ? { note: $t(K + 'copied_part', '{n} of the ads could not be copied. Add them again.').replace('{n}', String(left)) } : {}) }); return null; });
+    for (const a of ads) await call<{ gameLeftOut?: boolean }>('POST', `/business/creatives/${encodeURIComponent(a.id)}/copy`, { campaignId: now.id }).then(r => { if (r?.gameLeftOut) games++; }, () => { left++; });
+    navigation.push('BusinessCampaign', { id: now.id, ...(left || games ? { note: [left ? $t(K + 'copied_part', '{n} of the ads could not be copied. Add them again.').replace('{n}', String(left)) : '', games ? $t(K + 'copied_no_game', 'The small game could not come along. The ads are copied without it.') : ''].filter(Boolean).join(' ') } : {}) }); return null; });
   const ran = !['draft', 'pending', 'changes', 'rejected'].includes(c.status);
   const problems = <AdProblems c={c} navigation={navigation} copy={on && canCopy(c) && !busy ? copy : undefined} again={onChanged} />;      // adProblemCards (OFF): also while the More part is off
   if (!on) return problems;

@@ -1,5 +1,5 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { albumOf, boxOf, cityOf, clothSaid, curtainLive, curtainSale, isCloth, jewelOf, shineOf, DISH_KINDS, doorFacts, drawnOf, duelRounds, fetched, fitting, isDish, minuteOf, othersShares, pantry, pictureList, placeIn, sameThing, spiceOf, tableShares, timed, warmFacts, warmNow } from '../src/lib/live27/shopReal';
+import { albumOf, boxOf, cityOf, clothSaid, curtainLive, curtainSale, isCloth, jewelOf, notNatural, shineOf, DISH_KINDS, doorFacts, drawnOf, duelRounds, fetched, fitting, isDish, minuteOf, othersShares, pantry, pictureList, placeIn, sameThing, spiceOf, tableShares, timed, warmFacts, warmNow } from '../src/lib/live27/shopReal';
 const step = (state: any, at: number) => ({ state, at });
 test('pictures: each once, a missing one leaves its thing without', () => {
   const p = pictureList(['a', null, 'b', 'a', 'c'], 2); assert.deepEqual(p, { list: ['a', 'b'], at: [0, -1, 1, 0, -1] });
@@ -59,11 +59,20 @@ test('what the page says is checked', () => {
 test('cloth and stone: only what the store wrote', () => {
   const f = (o: object) => Object.entries(o).map(([name, value]) => ({ name, value: String(value) }));
   assert.ok(isCloth({ kind: 'fashion.saris' }) && isCloth({ kind: 'craft', details: f({ Cloth: 'Cotton' }) })); assert.ok(!isCloth({ kind: 'fashion.shoes', details: f({ Cloth: 'Canvas' }) }) && !isCloth({ kind: 'grocery' }) && !isCloth({}));
-  assert.deepEqual(['Kanchipuram silk with zari', 'Pure Silk', 'Cotton silk', 'Velvet', 'Blue denim', 'Polyester', ''].map(shineOf), ['Brocade', 'Silk', 'Ikat', 'Velvet', 'Denim', '', '']); assert.equal(clothSaid(f({ Colour: 'Red', Cloth: ' Khadi ' })), 'Khadi');
+  assert.deepEqual(['Kanchipuram silk with zari', 'Pure Silk', 'Cotton silk', 'Velvet', 'Blue denim', 'Polyester', '', 'Mulberry silk', 'Handloom silk', 'Handloom cotton', 'Handloom', 'Mulmul', 'Mul'].map(shineOf), ['Brocade', 'Silk', 'Ikat', 'Velvet', 'Denim', '', '', 'Silk', 'Silk', 'Ikat', 'Ikat', 'Ikat', 'Ikat']); assert.equal(clothSaid(f({ Colour: 'Red', Cloth: ' Khadi ' })), 'Khadi');
   assert.deepEqual(jewelOf(f({ Stone: 'Ruby', 'Stone size': '0.5 carat', Metal: 'White gold' })), { m: 1, stone: 'Ruby', size: '0.5 carat', metal: 'White gold', k: 'white' }); assert.equal(jewelOf(f({ Stone: 'Diamond', Metal: 'Gold 22K' }))!.k, 'gold');
   for (const s of ['No stone', 'Another stone', 'Diamond and ruby', 'Glass like diamond', 'Imitation emerald', '']) assert.equal(jewelOf(f({ Stone: s })), null, s); assert.equal(jewelOf(f({ Colour: 'Ruby' })), null);
 });
-test('the curtain: the time and the numbers of the server, and a live that really began', () => {
-  const r = { open: true, from: 5000, until: 9000, left: 3, waiting: 2, price: 100 }; assert.deepEqual(curtainSale({ ...r, now: 10_400 }, 7000), { from: 5000, until: 9000, left: 3, wait: 2, skew: 3000 }); assert.equal(curtainSale({ ...r, open: false }, 0), null);
-  const a = [{ id: 'x', title: 'Talk', at: 50, reminders: 4 }]; assert.deepEqual(curtainLive('x', a, []), { name: 'Talk', from: 50, asked: 4, go: false }); assert.deepEqual(curtainLive('x', a, [{ id: 'x', title: 'Talk', at: 50 }]), { name: 'Talk', from: 50, asked: 0, go: true }); assert.equal(curtainLive('y', a, []), null);
+test('a stone that is no natural one is never drawn as one, and is called what the store calls it', () => {
+  const f = (Stone: string, more: object = {}) => Object.entries({ Stone, ...more }).map(([name, value]) => ({ name, value: String(value) }));
+  for (const s of ['American diamond', 'CZ diamond', 'Cubic zirconia diamond', 'Artificial ruby', 'Simulated sapphire', 'Imitation emerald', 'AD diamond']) { assert.equal(jewelOf(f(s)), null, s); assert.equal(notNatural(f(s)), 'imitation', s); }
+  for (const s of ['Lab grown diamond', 'Synthetic ruby', 'CVD diamond']) { assert.equal(jewelOf(f(s)), null, s); assert.equal(notNatural(f(s)), 'lab', s); }
+  assert.equal(jewelOf(f('Diamond'), 'American diamond ring'), null); assert.equal(jewelOf(f('Ruby', { 'Stone type': 'Imitation' })), null); assert.equal(jewelOf(f('Diamond cut')), null); assert.equal(notNatural(f('Ruby'), 'American style ring'), ''); assert.equal(notNatural(f('Diamond, not lab grown')), '');
+  assert.equal(jewelOf(f('Emerald-cut diamond'), 'Ring')!.m, 0); assert.deepEqual(['Gold 22K', 'Rose gold', 'Sterling silver', 'Titanium', ''].map(Metal => jewelOf(f('Ruby', Metal ? { Metal } : {}))!.k), ['gold', 'rose', 'white', '', '']);
+});
+test('the curtain: the time and the numbers of the server, whose turn it is, and a live that really began', () => {
+  const r = { open: true, from: 5000, until: 9000, left: 3, waiting: 2, price: 100, state: 'wait', turnUntil: null as number | null }, is = { from: 5000, until: 9000, left: 3, wait: 2, skew: 3000, turn: 0, line: true };
+  assert.deepEqual(curtainSale({ ...r, now: 10_400 }, 7000), is); assert.deepEqual(curtainSale({ ...r, now: 10_400, state: 'turn', turnUntil: 12_000 }, 7000), { ...is, turn: 12_000, line: false }); assert.equal(curtainSale({ ...r, now: 10_400, state: 'turn', turnUntil: 9900 }, 7000)!.turn, 0); assert.equal(curtainSale({ ...r, state: 'done' }, 0)!.line, false); assert.equal(curtainSale({ ...r, open: false }, 0), null);
+  const v = { id: 'x', title: 'Talk', at: 50_000, reminders: 4, now: 40_000 }, at = (state: any) => curtainLive({ ...v, state }, 10_000), out = { name: 'Talk', from: 50_000, asked: 4, go: false, late: false, skew: 30_000 };
+  assert.deepEqual(at('planned'), out); assert.deepEqual(at('late'), { ...out, late: true }); assert.deepEqual(at('live'), { ...out, asked: 0, go: true }); for (const s of ['missed', 'over', 'off']) assert.equal(at(s), null, s);
 });

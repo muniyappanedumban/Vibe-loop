@@ -68,6 +68,7 @@ export const shopWords = (): LiveWords => ({
     'It is live now': $t(K + 's_it_is_live_now', 'It is live now'), 'Now open': $t(K + 's_now_open', 'Now open'), '{n} left': $t(K + 's_n_left', '{n} left'),
     'Everything is sold': $t(K + 's_everything_is_sold', 'Everything is sold'), 'This has ended': $t(K + 's_this_has_ended', 'This has ended'), 'Pull it up': $t(K + 's_pull_it_up', 'Pull it up'),
     'Starts at {t}': $t(K + 's_starts_at_t', 'Starts at {t}'), 'The host has not started yet': $t(K + 's_the_host_has_not_started_yet', 'The host has not started yet'), 'A moment…': $t(K + 's_a_moment', 'A moment…'),
+    'The host is late': $t(K + 's_the_host_is_late', 'The host is late'), 'Your turn until {t}': $t(K + 's_your_turn_until_t', 'Your turn until {t}'), 'The price is for the line first': $t(K + 's_the_price_is_for_the_line_first', 'The price is for the line first'),
     '{n} waiting in line': $t(K + 's_n_waiting_in_line', '{n} waiting in line'), '{n} asked to be reminded': $t(K + 's_n_asked_to_be_reminded', '{n} asked to be reminded'), Red: $t(K + 's_red', 'Red'),
     Green: $t(K + 's_green', 'Green'),
   },

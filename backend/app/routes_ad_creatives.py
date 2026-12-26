@@ -22,6 +22,7 @@ creative that fits the slot's placement; legacy campaigns (no creatives) keep se
 
 Leads are encrypted at rest, kept 90 days, visible only to the advertiser and finance/moderation staff, and a person
 can submit a given form once. Teens never see lead forms."""
+import hashlib
 import json
 from typing import Literal
 from urllib.parse import urlparse
@@ -586,26 +587,38 @@ def click_to_chat(crid: str, u: M.User = Depends(current_user), db: Session = De
 
 
 # ---------------- staff review ----------------
+def version(db: Session, cr) -> str:
+    """A short mark of all that staff say yes to: words, link, pictures, form and game. Only the dates are left out: they change when it is shown, never what."""
+    from .playable_ad import of as game_of
+    x = [cr.format, cr.title, cr.body, cr.cta, cr.url, cr.media, {k: v for k, v in (cr.lead_form or {}).items() if k != "dates"}, game_of(db, cr.id)]
+    return hashlib.sha256(json.dumps(x, sort_keys=True, default=str).encode()).hexdigest()[:32]
+
+def _row(db: Session, x, sent: int | None = None) -> dict:
+    from .playable_ad import of as game_of
+    adv = db.get(A.Advertiser, x.advertiser_id); c = db.get(A.Campaign, x.campaign_id)
+    return {**cr_json(db, x), "version": version(db, x), "sentAt": sent, "words": (x.lead_form or {}).get("words"),      # all of them, also while their switch is off: the yes covers every word that could be shown later
+            "advertiser": adv.business_name if adv else "", "campaign": c.name if c else "", "targeting": c.targeting if c else {}, **({"game": g} if (g := game_of(db, x.id)) else {})}
+
 @router.get("/admin/ads/creatives")
 def review_queue(status: str = Query("pending", pattern="^(draft|pending|approved|rejected)$"), a: M.User = Depends(REVIEW), db: Session = Depends(get_db)):
-    from .ad_review import sent_at; from .playable_ad import of as game_of
+    from .ad_review import sent_at
     rows = db.scalars(select(AdCreative).where(AdCreative.status == status).order_by(AdCreative.at).limit(200)).all()
-    out = []; sent = sent_at(db, "creative.submit", [x.id for x in rows] if status == "pending" else [])
-    for x in rows:
-        adv = db.get(A.Advertiser, x.advertiser_id); c = db.get(A.Campaign, x.campaign_id)
-        out.append({**cr_json(db, x), "sentAt": sent.get(x.id), "words": (x.lead_form or {}).get("words"),      # all of them, also while their switch is off: the yes covers every word that could be shown later
-                    "advertiser": adv.business_name if adv else "", "campaign": c.name if c else "", "targeting": c.targeting if c else {}, **({"game": g} if (g := game_of(db, x.id)) else {})})
-    return {"creatives": out}
+    sent = sent_at(db, "creative.submit", [x.id for x in rows] if status == "pending" else [])
+    return {"creatives": [_row(db, x, sent.get(x.id)) for x in rows]}
 
 class ReviewIn(BaseModel):
     action: Literal["approve", "reject"]; note: str = Field(default="", max_length=300)
+    version: str | None = Field(default=None, max_length=64)      # what staff looked at (the row's own mark); an ad with a game is never approved without it
     seen: list[str] = Field(default_factory=list, max_length=10)      # a story of several pages: the files staff looked at and said yes to, in order
 
 @router.post("/admin/ads/creatives/{crid}/review")
 def review_creative(crid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Session = Depends(get_db)):
-    cr = db.get(AdCreative, crid)
+    cr = db.get(AdCreative, crid, with_for_update=True, populate_existing=True)
     if not cr: raise HTTPException(404, "Creative not found")
     if cr.status != "pending": raise HTTPException(409, f"Creative is {cr.status}")
+    from .playable_ad import of as game_of
+    if (b.version is not None or b.action == "approve" and game_of(db, crid)) and b.version != version(db, cr):
+        raise HTTPException(409, {"code": "ad_changed", "message": "This ad was changed after you opened it. Look at it again, then decide", "row": _row(db, cr)})
     c = db.get(A.Campaign, cr.campaign_id)
     if b.action == "approve":
         if cr.format == "blink" and len(cr.media or []) > 1 and b.seen != [m.get("mediaId") for m in cr.media]: raise HTTPException(409, "Look at every page of this story first")
