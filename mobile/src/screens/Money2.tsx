@@ -11,6 +11,7 @@ import { t as $t } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import { date } from '../lib/locale';
 import { tall, twoLines } from '../lib/tall';
+import { rupees } from '../lib/billPreview';
 // Admin-switchable money features. Each screen renders only when the server config enables it (money && feature).
 // Payments use the payment provider's hosted checkout (one checkout: the server picks the gateway) — no card data touches the app.
 import { Shine, Steps, Mo } from '../lib/motionKit';
@@ -28,6 +29,8 @@ import { call, online, useSession } from '../lib/api';
 import { useConfig, useSwitch, useT } from '../lib/config';
 import { creator } from '../store/useSocial';
 import { openPaymentResult } from './Payments';
+import { useFiles } from '../components/useFiles';
+import { askedAmount, askedSay } from '../lib/paySay';
 import { RefundRule } from '../components/RefundRule';
 import { PlanBuy } from '../components/PlanBuy';
 
@@ -61,7 +64,7 @@ export function PayMethods({ kind }: { kind?: PayKind } = {}) {
 /** #259: paid files are only for buyers — GET /store/products/{id}/access returns a short-lived signed link. */
 export async function openPurchase(id: string, show: (m: string, k?: 'ok' | 'err') => void) {
   try { const r = await call<{ url: string }>('GET', `/store/products/${id}/access`); const u = r.url.startsWith('/') ? useSession.getState().apiUrl + r.url : r.url; Linking.openURL(u); }
-  catch (e: any) { show(e?.status === 403 ? 'Your payment is still being confirmed — try again in a minute.' : e.message, 'err'); }
+  catch (e: any) { show(e?.status === 403 ? $t('app.Money2.not_confirmed', "Your payment isn't confirmed yet. Try again in a minute.") : e.message, 'err'); }
 }
 
 /** What you bought or claimed (GET /me/purchases). */
@@ -267,9 +270,8 @@ const s = liveSheet(() => StyleSheet.create({ plan: { borderRadius: 28, padding:
 
 /** EM-17-114/115 refund request + status (vibeloop3's #340: /me/refund-requests). Opened with {orderId} to ask. */
 const REASONS: [string, string][] = [['not_received', "I didn't get it"], ['duplicate_charge', 'Charged twice'], ['not_as_described', 'Not as described'], ['accidental', 'Bought by mistake'], ['cancelled_service', 'Service cancelled'], ['other', 'Other']];
-const RSTATUS: Record<string, string> = { requested: 'Requested — finance is reviewing', approved: 'Approved — refund on its way', refunded: 'Refunded', rejected: 'Not approved', failed: 'Refund failed — support will contact you' };
 export function RefundRequests({ route }: any) {
-  const orderId: string | undefined = route?.params?.orderId; const { toast, show } = useToast();
+  const orderId: string | undefined = route?.params?.orderId; const { toast, show } = useToast(); const papers = useSwitch('invoicePdf'), files = useFiles(show);
   const [rows, setRows] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null); const [reason, setReason] = useState('not_received'); const [note, setNote] = useState(''); const [busy, setBusy] = useState(false);
   const load = () => { setErr(null); call<any[]>('GET', '/me/refund-requests').then(setRows).catch(e => setErr(e.status === 404 ? 'Refund requests are not available yet.' : e.message)); };
   usePulled(() => load());
@@ -290,11 +292,13 @@ export function RefundRequests({ route }: any) {
         : !rows ? <ListLoading style={{ marginTop: 24 }} />
         : !rows.length ? <LoadState empty={$t("app.screens.Money2.no_refund_requests", "No refund requests.")} />
         : rows.map(r => <Card key={r.id} style={{ marginBottom: 8 }}>
-            <Text style={T.h3}>{r.ticket ?? 'Refund'} · ₹{((r.refund?.amount ?? r.orderAmount ?? 0) / 100).toLocaleString('en-IN')}</Text>
+            <Text style={T.h3}>{r.ticket ?? $t('app.Money2.refund', 'Refund')} · {askedAmount(r, rupees)}</Text>
             {r.status === 'rejected' || r.status === 'failed' ? null : <Steps motionKey="both.refund_status" steps={['Requested', 'Approved', 'Refunded']} reached={({ requested: 0, approved: 1, refunded: 2 } as Record<string, number>)[r.status] ?? 0} style={{ marginVertical: 6 }} />}
-            <Text style={T.small}>{RSTATUS[r.status] ?? r.status}{r.message ? ` · ${r.message}` : ''}</Text>
+            <Text style={T.small}>{askedSay(r, $t)}{r.message && ['requested', 'rejected'].includes(r.status) ? ` ${r.message}` : ''}</Text>
             <Text style={[T.small, { color: C.inkSoft }]}>{new Date(r.at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}{r.refund?.providerRef ? ` · ref ${r.refund.providerRef}` : ''}</Text>
+            {papers && r.status === 'refunded' && r.refund?.id ? <Btn small kind="ghost" icon="download" title={$t('app.Money2.refund_note', 'Refund note (PDF)')} style={{ alignSelf: 'flex-start', marginTop: S.xs }} disabled={files.busy} onPress={() => { void files.get(`/me/refunds/${encodeURIComponent(r.refund.id)}/pdf`, `loopvib-refund-${r.ticket ?? r.id}.pdf`); }} /> : null}
           </Card>)}
+      {files.note}
     </Screen>{toast}</View>
   );
 }

@@ -36,7 +36,7 @@ export function PaySheet({ order, title, amount, onClose }: { order: PayOrder | 
         <Text style={T.small}>{$t("app.components.PaySheet.scan_with_that_phone_s_camera_a_upi_app_", "Scan with that phone's camera. A UPI app's scanner can't read this code.")}</Text>
         <View style={s.qr} accessible accessibilityLabel={$t("app.components.PaySheet.code_that_opens_the_payment_page_on_anot", "Code that opens the payment page on another phone")}><QRCode value={order.payUrl} size={150} color="#0B1F24" backgroundColor="#fff" /></View>
         <Text style={[T.tiny, { marginTop: S.md }]}>{$t("app.components.PaySheet.step_2_done", "STEP 2 · DONE")}</Text>
-        <Text style={T.small}>{$t("app.components.PaySheet.we_unlock_it_as_soon_as_the_payment_prov", "We unlock it as soon as the payment provider confirms — usually within a minute. You can close this.")}</Text>
+        <Text style={T.small}>{$t('app.components.PaySheet.opens_itself', 'It opens by itself as soon as the bank confirms the payment, usually within a minute. You can close this.')}</Text>
         {order.orderId ? <Btn kind="ghost" title={$t("app.components.PaySheet.see", "I paid on the other phone")} onPress={toResult} style={{ marginTop: S.md }} /> : null}
         <Btn title={$t("app.components.PaySheet.close", "Close")} kind="ink" onPress={onClose} style={{ marginTop: S.md }} />
       </View></Fx>

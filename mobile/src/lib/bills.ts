@@ -1,7 +1,7 @@
 // Bills (REST_23 Z3; server: transactions.py): the pure parts, tested in test/bills.test.ts.
 export type State = 'paid' | 'refunded' | 'failed' | 'waiting' | 'received';
 export type Can = { file: boolean; photo: boolean; send: boolean; auto: boolean };
-export type Pay = { id: string; kind: string; what: string; state: State; amount: number | null; currency: string; at: number; test: boolean; hasBill: boolean; open: { screen: string; id: string } | null };
+export type Pay = { id: string; kind: string; what: string; state: State; amount: number | null; currency: string; at: number; test: boolean; hasBill: boolean; open: { screen: string; id: string } | null; /** what became of it (paySay.ts) */ phase?: string | null; /** paid with service credits: shown, not counted */ credits?: boolean };
 export type Pays = { items: Pay[]; next: string | null; kinds: { id: string; name: string }[]; totals: Partial<Record<State, number>> | null; can: Can; auto: boolean };
 export type Format = 'pdf' | 'png';
 /** own: for the person's own papers, with the order number. share: for somebody else, without it. */
