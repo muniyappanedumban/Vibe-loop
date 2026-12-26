@@ -10,7 +10,7 @@
   features.flicksCuts     "Use as template" also hands over how long each shot of the video is (flick_template), found with FFmpeg and kept     KV ("vidcuts", pid)
   features.codePosts      a post that opens with a secret code. It is a post for chosen people (chosen_posts) whose list starts empty; the right code adds the person to it.
                           PUT/DELETE /posts/{pid}/code · GET /users/{uid}/code-posts (hint only) · POST /posts/{pid}/unlock      KV ("codepost", pid) {"hash", "hint", "in"}, ("codetry", "<pid>:<uid>")"""
-import logging, os, secrets, subprocess, sys, threading
+import contextlib, logging, os, secrets, subprocess, sys, threading
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -67,6 +67,13 @@ _cutting = threading.BoundedSemaphore(2)      # GrabCut takes about a second of 
 class PhotoIn(BaseModel):
     url: str = Field(max_length=200, pattern=r"^/media/[A-Za-z0-9]+\.[a-z0-9]+$")
     rim: int = Field(0, ge=0, le=10); sense: int = Field(18, ge=4, le=60)      # features.cutoutBorder (OFF): the white border, and how close it is cut (photo_cut.py)
+
+@contextlib.contextmanager
+def a_place():
+    """One of the two places for heavy work on a picture, from opening it until it is saved."""
+    if not _cutting.acquire(timeout=10): raise _cut_busy()
+    try: yield
+    finally: _cutting.release()
 
 def _cut_busy() -> HTTPException: return HTTPException(503, "Busy just now. Please try again in a moment")
 

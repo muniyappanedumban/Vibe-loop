@@ -85,7 +85,7 @@ def turns_of(v: dict) -> dict:
         else: turns.append({"voice": w + 1, "at": round(a, 2), "until": round(b, 2)})
     for t in turns: t["text"] = " ".join(x["w"] for x in v.get("words") or [] if t["at"] - 0.2 <= x["at"] < t["until"])[:400]
     voices = max(side, default=-1) + 1
-    return {"voices": voices, "turns": turns[:400], "says": "An estimate from pauses and loudness. It doesn't know who anybody is." if voices > 1 else "Only one voice can be told apart here. Two people side are equally loud sound like one to it."}
+    return {"voices": voices, "turns": turns[:400], "says": "An estimate from pauses and loudness. It doesn't know who anybody is." if voices > 1 else "Only one voice can be told apart here. Two people who are equally loud sound like one."}
 
 
 def _video_post(db: Session, pid: str, u: M.User) -> M.Post:

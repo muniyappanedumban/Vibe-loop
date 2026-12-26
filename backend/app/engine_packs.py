@@ -51,6 +51,7 @@ LICENCES = {"cutout": ("U-2-Net small, by Xuebin Qin and others", "Apache 2.0", 
 MIME = {"mjs": "text/javascript", "js": "text/javascript", "wasm": "application/wasm"}
 _whole: set[str] = set()                    # files this process has seen whole; nothing in the folder changes afterwards
 _busy = threading.Lock()
+AGAIN = 30 * 60_000
 _transport = None                            # tests put a pretend outside here (httpx.MockTransport); never set in the app
 
 
@@ -72,7 +73,9 @@ def here(pack: str) -> bool: return all(has(pack, n) for n in PACKS[pack][2])
 def file_of(db: Session, pack: str) -> str | None:
     """Where a server pack's one file lies; None while staff don't want it or it isn't here yet (then this host starts to get it)."""
     if not wanted(db, pack): return None
-    if not here(pack): begin([pack]); return None
+    if not here(pack):
+        if time.time() * 1000 - (N.get(db, NS, pack).get("noteAt") or 0) > AGAIN: begin([pack])      # after a fault not with every request; staff and the clock still can
+        return None
     return _path(pack, next(iter(PACKS[pack][2])))
 def bytes_of(pack: str) -> int: return sum(f[1] for f in PACKS[pack][2].values())
 def wanted(db: Session, pack: str) -> bool: return bool(N.get(db, NS, pack).get("on"))

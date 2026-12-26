@@ -20,14 +20,15 @@ function useCaps() {
 const on = (k: string) => useConfig.getState().cfg.features?.[k] === true;
 
 export function ReadAloud({ text, lang = 'en' }: { text: string; lang?: string }) {
-  const c = useCaps(); const [url, setUrl] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
+  const c = useCaps(); const [url, setUrl] = useState<string | null>(null); const [kept, setKept] = useState<{ usual?: string; other?: string }>({}); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   const player = useAudioPlayer(url ? useSession.getState().apiUrl + url : null); useOneSound(player);   // one sound app-wide, stops behind other screens
   useEffect(() => { if (url) try { player.play(); } catch {} }, [url]);
   const v = c?.voices.includes(lang) ? lang : c?.voices.includes('en') ? 'en' : null;
   if (!on('speechOutput') || !c?.speak || !v || !text.trim()) return null;
-  const ends = Number(/[?&]exp=(\d+)/.exec(url ?? '')?.[1] ?? 0) * 1000;   // the link to the audio ends: after that a tap asks for a new one
-  const go = (second = false) => { if (!second && url && Date.now() < ends) { try { player.seekTo(0); player.play(); } catch {} return; } setBusy(true); setErr(null);
-    call<{ url: string }>('POST', '/speech/say', { text: text.slice(0, 1500), lang: v, ...(second ? { second } : {}) }).then(r => setUrl(r.url)).catch(e => setErr(e.message)).finally(() => setBusy(false)); };
+  const ends = (x: string) => Number(/[?&]exp=(\d+)/.exec(x)?.[1] ?? 0) * 1000;   // the link to the audio ends: after that a tap asks for a new one
+  const go = (second = false) => { setErr(null); const had = kept[second ? 'other' : 'usual'];   // each voice keeps its own sound
+    if (had && Date.now() < ends(had)) { if (had !== url) setUrl(had); else try { player.seekTo(0); player.play(); } catch {} return; } setBusy(true);
+    call<{ url: string; second?: boolean }>('POST', '/speech/say', { text: text.slice(0, 1500), lang: v, ...(second ? { second } : {}) }).then(r => { const other = second && r.second === true; setKept(k => ({ ...k, [other ? 'other' : 'usual']: r.url })); setUrl(r.url); if (second && !other) setErr($t('app.components.ReadTranslate.other_not_now', 'The other voice is not ready just now. This is the usual voice.')); }).catch(e => setErr(e.message)).finally(() => setBusy(false)); };
   const other = on('secondVoice') && !!c.second?.includes(v);
   return <View><Pressable onPress={() => go()} disabled={busy} accessibilityRole="button" accessibilityLabel="Read aloud" hitSlop={8} style={{ marginTop: 4 }}>
     <Text style={[T.small, { color: linkInk(), fontWeight: '700' }]}>{busy ? 'Preparing…' : 'Read aloud'}</Text>{err ? <Text style={T.tiny}>{err}</Text> : null}</Pressable>

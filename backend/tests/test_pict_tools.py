@@ -173,3 +173,91 @@ def test_real_files_say_what_they_should(tmp_path):
     assert {"person", "ball"} <= {x["key"] for x in SF.ask("places", f("yolox_nano.onnx"), img)}; far = SF.ask("far", f("midas_small.onnx"), img); assert far[120:160, 100:130].mean() > far[:30].mean() + 60
     a = SM.alpha_of(img, str(tmp_path / "a.png"), 1400, f("u2netp.onnx")); assert a[150, 240] > 240 and a[20, 20] == 0 and PC.cut_fine(np.full((300, 300, 3), 90, np.uint8), f("u2netp.onnx")) is None
     r = lambda n: np.frombuffer(W.open(f(n)).readframes(10**9), np.int16).astype(np.float32) / 32768; x, want = r("mix.wav"), r("enh_stream.wav"); y = SF.ask("quiet", f("gtcrn.onnx"), x, 30); n = min(len(y), len(want)); assert len(y) == len(x) and np.corrcoef(y[:n], want[:n])[0, 1] > 0.999      # noqa: E731
+
+
+# ---- the review of 26 Dec: big pictures, the way back, what is said ----
+def whole_enlarge(img):
+    import cv2
+    h, w = img.shape[:2]; big = cv2.resize(img, (w * 2, h * 2), interpolation=cv2.INTER_LANCZOS4); k = np.ones((3, 3), np.uint8); lo, hi = (cv2.resize(f(img, k), (w * 2, h * 2), interpolation=cv2.INTER_NEAREST) for f in (cv2.erode, cv2.dilate))
+    return np.minimum(np.maximum(cv2.addWeighted(big, 1.35, cv2.GaussianBlur(big, (0, 0), 1.4), -0.35, 0), lo), hi)
+def test_strips_leave_no_seam():
+    import cv2
+    img = np.random.default_rng(3).integers(0, 256, (600, 90, 3), np.uint8); assert (ME.enlarge(img) == whole_enlarge(img)).all()      # 1, 2: the same as in one piece
+    small = np.random.default_rng(4).random((40, 30), np.float32); assert np.abs(np.vstack([ME.part(small, 700, 500, a, min(700, a + ME.ROWS)) for a in range(0, 700, ME.ROWS)]) - cv2.resize(small, (500, 700), interpolation=cv2.INTER_LINEAR)).max() < 0.04
+    a = np.full((600, 50, 3), 100, np.uint8); ME.over(a, (0, 200, 0), np.float32([[1.0], [0.0]])); assert tuple(a[0, 0]) == (0, 200, 0) and tuple(a[-1, 0]) == (100, 100, 100)
+def test_big_pictures_are_worked_on_small(monkeypatch):
+    import cv2
+    seen = []; cut, blur = cv2.grabCut, cv2.GaussianBlur; monkeypatch.setattr(cv2, "grabCut", lambda i, *a: seen.append(i.shape) or cut(i, *a)); monkeypatch.setattr(cv2, "GaussianBlur", lambda i, *a, **k: seen.append(i.shape) or blur(i, *a, **k))
+    img = np.asarray(subject(2400, 3200))[:, :, ::-1].copy(); was = img.copy(); far = np.zeros((256, 256), np.uint8); far[64:220, 77:179] = 230
+    for b in (ST.blur_back(img), ST.blur_far(img, far)): assert b.shape == img.shape and (img == was).all() and (b[1700:1750, 1150:1250] == img[1700:1750, 1150:1250]).mean() > 0.9 and b[:200].std() < img[:200].std() / 2
+    assert seen and max(max(s[:2]) for s in seen) <= 1000; assert ST.blur_far(img, np.full((256, 256), 128, np.uint8)) is None      # 9: nothing lies behind, so today's blur does it
+def test_one_place_until_it_is_saved(client, riya, on, monkeypatch):
+    on("newBackground", "enlargePhoto", "photoBlur"); url = send(client, riya, subject()); free = []; save = ME._save; monkeypatch.setattr(ME, "_save", lambda *a: free.append(SM._cutting._value) or save(*a))
+    for p, b in (("new-back", {"colour": "#00ff00"}), ("enlarge", {}), ("blur-back", {})): assert client.post(f"/studio/{p}", headers=riya, json={"url": url, **b}).status_code == 200
+    assert free == [1, 1, 1] and SM._cutting._value == 2; plain = send(client, riya, Image.new("RGB", (300, 300), (90, 90, 90))); assert client.post("/studio/new-back", headers=riya, json={"url": plain, "colour": "#00ff00"}).status_code == 422 and SM._cutting._value == 2
+@pytest.mark.parametrize("mode,ext", [("RGB", "jpg"), ("RGB", "png"), ("RGBA", "png"), ("LA", "png"), ("P", "png"), ("L", "jpg"), ("CMYK", "jpg")])
+@pytest.mark.parametrize("turn", [1, 6])
+def test_opening_small_shows_the_same_picture(tmp_path, mode, ext, turn):
+    im = subject(1200, 800).convert(mode); p = str(tmp_path / f"a.{ext}"); ex = Image.Exif(); ex[274] = turn; im.save(p, exif=ex); a, b = ME.load(p), ME.load(p, 300)
+    w, h = (800, 1200) if turn == 6 else (1200, 800); assert a.shape == (h, w, 3) and b.shape == (h // 4, w // 4, 3) and ME.size_of(p) == (w, h); import cv2; assert np.abs(cv2.resize(a, (w // 4, h // 4), interpolation=cv2.INTER_AREA).astype(int) - b).mean() < 4
+    assert ME.load(p, 300, alpha=True).shape[2] == (4 if mode in ("RGBA", "LA") else 3)
+
+@pytest.mark.skipif(not R.FFMPEG, reason="no FFmpeg")
+def test_finer_notes_always_go_back(client, riya, on, monkeypatch, tmp_path):      # 3
+    f = str(tmp_path / "a.wav"); subprocess.run([R.FFMPEG, "-v", "error", "-y", "-f", "f32le", "-ar", "16000", "-ac", "1", "-i", "pipe:0", f], input=tone(noise=0.04).tobytes(), check=True); wav = open(f, "rb").read(); on("clearSound", "clearNotes", "noteFiner"); monkeypatch.setattr(EP, "file_of", lambda db, p: "/x.onnx")
+    up = lambda: client.post("/sound/note", headers=riya, files={"file": ("a.wav", wav, "audio/wav")}); real_ff = CS._ffmpeg; usual = []      # noqa: E731
+    def bad(match, err):
+        def go(*a, secs):
+            if match in a: raise err
+            usual.append("-af" in a); return real_ff(*a, secs=secs)
+        return go
+    from fastapi import HTTPException
+    monkeypatch.setattr(SF, "ask", lambda w, file, x, sec: x)
+    for match, err in (("16000", HTTPException(503, "slow")), ("pipe:9", None), ("f32le", OSError("full"))): usual.clear(); monkeypatch.setattr(CS, "_ffmpeg", bad(match, err)); r = up(); assert r.status_code == 200 and r.json()["audio"] and usual[-1] is (err is not None)
+    def encode(*a, secs):
+        if "-i" in a and str(a[a.index("-i") + 1]).endswith("note.raw"): raise HTTPException(503, "slow")
+        usual.append("-af" in a); return real_ff(*a, secs=secs)
+    usual.clear(); monkeypatch.setattr(CS, "_ffmpeg", encode); assert up().status_code == 200 and usual == [False, True]
+    def broken(*a): raise RuntimeError("anything")
+    usual.clear(); monkeypatch.setattr(CS, "_ffmpeg", bad("-", None)); monkeypatch.setattr(SF, "ask", broken); assert up().status_code == 200 and usual == [False, True]
+
+def test_a_logo_of_any_kind(client, riya, on, monkeypatch, tmp_path):      # 8
+    import cv2
+    img = np.asarray(subject(400, 500))[:, :, ::-1].copy(); logo = np.random.default_rng(1).integers(0, 65536, (60, 120, 3)).astype(np.uint16); assert MC.logo_seen(img, logo) is False
+    monkeypatch.setattr(MC, "_logo_seen", lambda *a: cv2.cvtColor(np.zeros((2, 2), np.float64), cv2.COLOR_BGR2GRAY)); assert MC.logo_seen(img, logo) is None; monkeypatch.undo()
+    f = str(tmp_path / "l.png"); cv2.imwrite(f, logo); assert ME.load(f, 600, alpha=True).dtype == np.uint8
+def test_the_checks_with_a_16_bit_logo(client, riya, on):
+    import cv2
+    url = send(client, riya, subject(1080, 1350)); uid = client.get("/me", headers=riya).json()["id"]; b = cv2.imencode(".png", np.random.default_rng(1).integers(0, 65536, (60, 120, 3)).astype(np.uint16))[1].tobytes(); open(os.path.join(R.media_dir(), "pictlogo16.png"), "wb").write(b)
+    with SessionLocal() as db: db.merge(M.MediaFile(id="pictlogo16", owner_id=uid, mime="image/png", size=len(b), kind="image", scan_status="clean", name="l")); db.commit()
+    on("pictureCheck", "brandCheck", "brandKit"); assert client.put("/me/brand-kit", headers=riya, json={"logo": "/media/pictlogo16.png"}).status_code == 200; r = client.post("/me/checks", headers=riya, json={"url": url}); assert r.status_code == 200, r.text
+    g = {x["key"]: x["checks"] for x in r.json()["groups"]}; assert g["brand"] == [{"key": "logo", "ok": False, "says": "Your logo was not found. It may be missing, very small, turned or covered"}] and [c["says"] for c in g["picture"] if c["key"] == "rights"] == ["Not found among the newest public posts"]
+def test_the_files_own_size_is_told(): assert MC.picture_rows(np.asarray(subject(1536, 1024))[:, :, ::-1].copy(), (6000, 4000))[0]["says"] == "6000 × 4000"      # 13
+
+@pytest.mark.parametrize("first", ["வணக்கம்", "नमस्ते", "नमस्कार", "నమస్కారం", "നമസ്കാരം", "ನಮಸ್ಕಾರ", "Hello", "Namaskaram", "welcome back,"])
+def test_greetings(first): assert SS.GREET.match(first + " friends") and SS.GREET.match(first)      # 10
+@pytest.mark.parametrize("first", ["Hidden places", "History of Salem", "Three tips", "Heymans"])
+def test_no_greetings(first): assert not SS.GREET.match(first)
+def test_vowel_signs_count():      # 12
+    ok = lambda word, text: next(r["ok"] for r in MC.brand_rows(None, {"words": [word]}, None, text))      # noqa: E731
+    assert not ok("काका", "केकी") and ok("काका", "मेरे काका!") and ok("செல்வி", "இது செல்வி, உணவகம்") and not ok("செல்வி", "செல்வம்") and ok("Selvi Foods", "SELVI_foods.") and ok("Café", "cafe\u0301")
+
+def test_no_new_try_right_after_a_fault(monkeypatch):      # 16
+    import time
+    got, row = [], {"on": True, "noteAt": time.time() * 1000 - 60_000}; monkeypatch.setattr(EP, "begin", lambda p: got.append(p)); monkeypatch.setattr(EP, "here", lambda p: False); monkeypatch.setattr(EP.N, "get", lambda *a: row)
+    assert EP.file_of(None, "far") is None and got == []; row["noteAt"] -= EP.AGAIN; assert EP.file_of(None, "far") is None and got == [["far"]]
+def test_second_voice_leaves_nothing_half_and_runs_alone(client, riya, on, monkeypatch, tmp_path):      # 6, 17
+    p = tmp_path / "two"; p.write_text(f"#!{sys.executable}\nimport sys;sys.stdin.read();open(sys.argv[-1],'wb').write(b'K'*99);sys.exit(1)"); p.chmod(0o755); monkeypatch.setenv("KOKORO_BIN", str(p)); monkeypatch.setenv("PIPER_VOICES", str(tmp_path)); on("speechOutput", "secondVoice"); wavs = lambda: {f for f in os.listdir(R.media_dir()) if f.endswith(".wav")}; was = wavs()      # noqa: E731
+    assert client.post("/speech/say", headers=riya, json={"text": "Hello", "lang": "hi", "second": True}).status_code == 503 and wavs() == was
+    with LA._alone(0) as a, LA._alone(0) as b: assert a and not b
+    with LA._alone(0) as a: assert a
+def test_enlarge_asks_whose_picture_it_is(client, riya, on, monkeypatch):      # 18
+    on("enlargePhoto"); url = send(client, riya, subject(300, 400)); monkeypatch.setattr(ME, "_theirs", lambda *a: "@someone"); assert client.post("/studio/enlarge", headers=riya, json={"url": url}).status_code == 403
+def test_a_background_from_the_real_festival_list(client, riya, on):      # joined with festival_looks.py
+    on("newBackground"); assert client.get("/studio/photo-tools", headers=riya).json()["festivals"] == []; on("festivalCalendar", "festivalLooks"); f = client.get("/studio/photo-tools", headers=riya).json()["festivals"]; from app import festival_looks as FL
+    assert len(f) > 50 and "martyrs-day" not in {x["id"] for x in f} and {x["id"] for x in f} <= set(FL.book()["by"]); one = next(x for x in f if x["id"] == "new-year"); r = client.post("/studio/new-back", headers=riya, json={"url": send(client, riya, subject()), "festival": "new-year"}); assert r.status_code == 200, r.text
+    top = np.asarray(pic(client, riya, r.json()["url"]))[:3].reshape(-1, 3).mean(0); want = [int(one["look"][0][i:i + 2], 16) for i in (1, 3, 5)]; assert np.abs(top - want).max() < 60
+@pytest.mark.parametrize("turn", range(1, 9))
+def test_a_small_copy_is_turned_the_same_way(tmp_path, turn):
+    im = Image.new("RGB", (800, 600), (10, 10, 10)); d = ImageDraw.Draw(im); d.rectangle((0, 0, 200, 150), fill=(250, 0, 0)); d.rectangle((600, 0, 800, 150), fill=(0, 250, 0)); p = str(tmp_path / "a.jpg"); ex = Image.Exif(); ex[274] = turn; im.save(p, exif=ex, quality=95); a, b = ME.load(p), ME.load(p, 200)
+    import cv2; assert np.abs(cv2.resize(a, b.shape[1::-1], interpolation=cv2.INTER_AREA).astype(int) - b).mean() < 4

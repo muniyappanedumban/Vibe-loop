@@ -319,7 +319,7 @@ def shorts(url: str, u: M.User = Depends(current_user), db: Session = Depends(ge
 
 # ---- before posting: how the film starts, and whose turn it is (page 99: E040, E048) ---------------------------------------------------------
 for _k in ("openingGuess", "voiceTurns"): BASE["features"].setdefault(_k, False); META[_k] = ("glow", "LoopVib15", "normal", ["studioSmart"])
-GREET = re.compile(r"^(hi+|hey+|hello+|hallo|namaste|namaskar\w*|vanakkam|salaam|good (morning|evening|afternoon)|welcome( back)?|வணக்கம்|नमस्ते|नमस्कार|నమస్కారం|നമസ്കാരം|ನಮಸ್ಕಾರ)\b", re.I)
+GREET = re.compile(r"^(hi+|hey+|hello+|hallo|namaste|namaskar\w*|vanakkam|salaam|good (morning|evening|afternoon)|welcome( back)?|வணக்கம்|नमस्ते|नमस्कार|నమస్కారం|നമസ്കാരം|ನಮಸ್ಕಾರ)(?!\w)", re.I)      # not \\b: a vowel sign at the end is no letter to it
 
 
 def _moves(v: dict) -> bool | None:

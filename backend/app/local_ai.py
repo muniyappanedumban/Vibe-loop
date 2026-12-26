@@ -17,7 +17,7 @@ LibreTranslate: LIBRETRANSLATE_URL, an internal URL of the self-hosted container
 a private file for the person who asked, opened by a link that ends and deleted by the first hourly clean-up after an hour; translations are never kept. Either text can be private. Without the engine the
 endpoint answers 503 with a plain message and the app hides the button. Text is never logged.
 """
-import os, secrets, shutil, subprocess, threading
+import contextlib, fcntl, os, secrets, shutil, subprocess, time
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -47,7 +47,22 @@ def voice(lang: str) -> str | None:
     from .storage import inside
     d = os.environ.get("PIPER_VOICES"); p = inside(d, f"{lang}.onnx") if d and lang in CODES else None
     return p if p and os.path.isfile(p) else None
-_speaks = threading.BoundedSemaphore(1)
+@contextlib.contextmanager
+def _alone(sec: float):
+    """The second speaker takes over a gigabyte: one at a time over all workers of this server. False: somebody else has it."""
+    from .render import media_dir
+    lock, end, got = open(os.path.join(media_dir(), ".second_voice.lock"), "a"), time.monotonic() + sec, False
+    try:
+        while not got:
+            try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB); got = True
+            except OSError:
+                if time.monotonic() > end: break
+                time.sleep(0.2)
+        yield got
+    finally: lock.close()
+def _drop(path: str) -> None:
+    try: os.unlink(path)
+    except OSError: pass
 SECOND = {"en": ("b", "bf_emma"), "hi": ("h", "hf_alpha")}      # language: its letter there, the voice
 def second_bin() -> str | None: b = os.environ.get("KOKORO_BIN") or ""; return b if os.path.isfile(b) and os.access(b, os.X_OK) else None
 def lt_url() -> str | None:
@@ -105,16 +120,15 @@ def say(b: SayIn, u: M.User = Depends(write_limit("assistant")), db: Session = D
     from .routes_media import signed_attachment
     mid = secrets.token_hex(12); out = os.path.join(media_dir(), f"{mid}.wav")
     db.commit()      # nothing is held while Piper speaks
-    if other and not _speaks.acquire(timeout=5): other = None      # it takes a lot of memory: one at a time
-    elif other:
-        try: subprocess.run([other, "-l", SECOND[b.lang][0], "-m", SECOND[b.lang][1], "-o", out], input=b.text, text=True, check=True, timeout=45, capture_output=True, env={**{k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "HF_HOME", "TMPDIR", "LD_LIBRARY_PATH")}, "HF_HUB_OFFLINE": "1"})
-        except (subprocess.SubprocessError, OSError): other = None
-        finally: _speaks.release()
-        if other and not (os.path.isfile(out) and os.path.getsize(out) > 44): other = None
+    if other:
+        with _alone(5) as mine:
+            try: mine and subprocess.run([other, "-l", SECOND[b.lang][0], "-m", SECOND[b.lang][1], "-o", out], input=b.text, text=True, check=True, timeout=45, capture_output=True, env={**{k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "HF_HOME", "TMPDIR", "LD_LIBRARY_PATH")}, "HF_HUB_OFFLINE": "1"})
+            except (subprocess.SubprocessError, OSError): mine = False
+        if not (mine and os.path.isfile(out) and os.path.getsize(out) > 44): other = None; _drop(out)      # half a file is nobody's
     if not other and not (v and exe): raise HTTPException(503, "Read aloud didn't work. Please try again.")
     try: other or subprocess.run([exe, "--model", v, "--output_file", out], input=b.text, text=True, check=True, timeout=60, capture_output=True)
-    except subprocess.TimeoutExpired: raise HTTPException(503, "That took too long — try a shorter piece.")
-    except (subprocess.CalledProcessError, OSError): raise HTTPException(503, "Read aloud didn't work. Please try again.")
+    except subprocess.TimeoutExpired: _drop(out); raise HTTPException(503, "That took too long — try a shorter piece.")
+    except (subprocess.CalledProcessError, OSError): _drop(out); raise HTTPException(503, "Read aloud didn't work. Please try again.")
     mf = M.MediaFile(id=mid, owner_id=u.id, mime="audio/wav", size=os.path.getsize(out), kind="audio", scan_status="clean", name="read-aloud.wav"); db.add(mf)
     db.add(M.KV(ns=SAY_NS, key=f"{M.now_ms():015d}-{mid}", value={})); db.commit()
     # never public and never shared with someone else: the text can be a followers-only Drop or a private answer

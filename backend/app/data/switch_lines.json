@@ -6350,6 +6350,6 @@
   "soundCheck": {"name": "Sound check", "line": "Says before posting whether a recording is too loud, too quiet or noisy. Hints only, nothing is kept."},
   "openingGuess": {"name": "First three seconds", "line": "Before posting: an estimate of how strong the start of a video is, with the reasons. No promise of views."},
   "voiceTurns": {"name": "Whose turn is it", "line": "Splits a talk into Voice 1 and Voice 2 by pauses and loudness. An estimate; it never says who somebody is."},
-  "noteFiner": {"name": "Finer voice notes", "line": "Takes more noise out of voice notes of up to 45 seconds. Needs its file; without it, the usual clean-up."},
+  "noteFiner": {"name": "Finer voice notes", "line": "Takes more noise out of voice notes of up to 20 seconds. Needs its file; without it, the usual clean-up."},
   "secondVoice": {"name": "Second reading voice", "line": "People can hear a text in another voice, in English and Hindi. Needs its program on the server."}
 }

@@ -5,7 +5,7 @@
     sound    features.soundCheck     too quiet, too loud, noise behind it; also POST /sound/check for a recording that isn't uploaded (clear_sound)
     words    features.contentKeywords (content_keywords.checks)      film  what the Studio found in a film it made (studio_render.look_over)
 All OFF. Own files only, nothing is kept, nothing is stopped: ok false means "look at this", never "no"."""
-import re
+import unicodedata
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -32,21 +32,21 @@ def _on(db: Session, u: M.User, k: str) -> bool:
 
 
 # ---- pictures ----
-def picture_rows(img) -> list[dict]:
-    """What can be measured in the picture itself (OpenCV's BGR)."""
+def picture_rows(img, size: tuple[int, int] | None = None) -> list[dict]:
+    """What can be measured in the picture itself (OpenCV's BGR). size: the file's own width and height, when img is a smaller copy."""
     import cv2, numpy as np
-    h, w = img.shape[:2]; short = min(h, w); g = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY); k = min(1.0, 768 / max(h, w)); s = cv2.resize(g, (max(8, round(w * k)), max(8, round(h * k))), interpolation=cv2.INTER_AREA); light = float(s.mean())
+    h, w = img.shape[:2]; W, H = size or (w, h); g = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY); k = min(1.0, 768 / max(h, w)); s = cv2.resize(g, (max(8, round(w * k)), max(8, round(h * k))), interpolation=cv2.INTER_AREA); light = float(s.mean())
     parts = [p for a in np.array_split(cv2.Laplacian(s, cv2.CV_32F), 4) for p in np.array_split(a, 4, axis=1)]; sharp = max(float(p.var()) for p in parts); ratio = w / h      # the sharpest part counts: a soft background is no fault
     near = min(SHAPES, key=lambda n: abs(SHAPES[n] - ratio))
-    return [row("size", short >= 720, f"{w} × {h}", f"{w} × {h} is small. It looks soft on a big screen"),
+    return [row("size", min(W, H) >= 720, f"{W} × {H}", f"{W} × {H} is small. It looks soft on a big screen"),
             row("light", 55 <= light <= 215, "The light is good", "It is very dark" if light < 55 else "It is very bright"),
             row("sharp", sharp >= 60, "It is sharp", "It looks blurred"),
             row("shape", 0.5 <= ratio <= 2, f"{near} fits" if abs(SHAPES[near] - ratio) < 0.03 * ratio else "The shape is fine", "It is very wide. The sides may be cut off" if ratio > 2 else "It is very tall. Top and bottom may be cut off")]
 
-def rights_rows(db: Session, u: M.User, mf: M.MediaFile, path: str) -> list[dict]:
+def rights_rows(db: Session, u: M.User, mf: M.MediaFile, path: str, img=None) -> list[dict]:
     from . import edited_signs as ES, magic_edit as ME, near_base as N
-    theirs_is = ME._theirs(db, u, path); out = [row("rights", not theirs_is, "Nobody else has this picture in a public post", f"This picture is also {theirs_is}'s post. Ask first, or say whose it is")]
-    if ES.on(db, u): signs = N.get(db, ES.NS, mf.id).get("signs") or []; out.append(row("label", not signs, "Its file doesn't say that a tool changed it", "Its file says that a tool made or changed it. People see a small note"))
+    theirs_is = ME._theirs(db, u, path, img); out = [row("rights", not theirs_is, "Not found among the newest public posts", f"This picture is also {theirs_is}'s post. Ask first, or say whose it is")]
+    if ES.on(db, u) and N.get(db, ES.NS, mf.id).get("signs"): out.append(row("label", False, "", "Its file says that a tool made or changed it. People see a small note"))      # no sign is no news: older files and moving pictures were never read
     return out
 
 
@@ -60,7 +60,13 @@ def colour_share(img, colours: list[str]) -> float:
 
 def logo_seen(img, logo) -> bool | None:
     """Is the logo on the picture, upright and at least a twelfth of its width? None: a logo of one plain colour can't be looked for."""
+    import cv2
+    try: return _logo_seen(img, logo)
+    except cv2.error: return None
+
+def _logo_seen(img, logo) -> bool | None:
     import cv2, numpy as np
+    if logo.dtype != np.uint8: logo = (logo / 257).astype(np.uint8) if logo.dtype == np.uint16 else np.clip(logo, 0, 255).astype(np.uint8)
     if logo.ndim == 3 and logo.shape[2] == 4:
         ys, xs = np.where(logo[..., 3] > 30)
         if not len(xs): return None
@@ -78,9 +84,13 @@ def logo_seen(img, logo) -> bool | None:
             if cv2.matchTemplate(g, cv2.resize(t, (w, h), interpolation=cv2.INTER_AREA), cv2.TM_CCOEFF_NORMED).max() >= 0.72: return True
     return False if tried else None
 
+def norm(text: str) -> str:
+    """Letters, their vowel signs and numbers, with one space between words."""
+    return " ".join("".join(c if c.isalnum() or unicodedata.category(c)[0] == "M" else " " for c in unicodedata.normalize("NFC", text).lower()).split())
+
 def brand_rows(img, kit: dict, logo, text: str | None) -> list[dict]:
     """text: the words that go with the picture and those read on it; None when there are none to look in."""
-    out = []; norm = lambda x: re.sub(r"[\W_]+", " ", x.lower()).strip()      # noqa: E731
+    out = []
     if c := kit.get("colours"): share = colour_share(img, c); out.append(row("colours", share >= 0.03, f"Your colours fill about {max(1, round(share * 100))}% of it", "Your colours are hardly in it"))
     if logo is not None and (seen := logo_seen(img, logo)) is not None: out.append(row("logo", seen, "Your logo is on it", "Your logo was not found. It may be missing, very small, turned or covered"))
     if (ws := kit.get("words")) and text is not None: t = f" {norm(text)} "; gone = [w for w in ws if f" {norm(w)} " not in t]; out.append(row("words", not gone, "Your words are there", "Not there: " + ", ".join(gone[:4])))
@@ -90,11 +100,11 @@ def _kit(db: Session, u: M.User) -> dict: r = db.get(M.KV, ("brand_kit", u.id));
 
 def _brand(db: Session, u: M.User, img, kit: dict, on_it: str | None, text: str) -> list[dict]:
     """on_it: the words read on the picture; None when they can't be read here."""
-    import cv2
-    from . import render
+    from . import magic_edit as ME, render
     logo = None; url = kit.get("logo") or ""
     if url and (mf := db.get(M.MediaFile, url.split("/")[-1].split(".")[0])) and mf.owner_id == u.id and (p := render.path_of(url)):
-        try: logo = cv2.imread(p, cv2.IMREAD_UNCHANGED)
+        try: logo = ME.load(p, 600, alpha=True)
+        except HTTPException: pass      # a logo that can't be opened is not looked for
         finally: render.release(p)
     return brand_rows(img, kit, logo, f"{text}\n{on_it or ''}" if text.strip() or on_it is not None else None)
 
@@ -124,8 +134,8 @@ def sound_of(path: str) -> list[dict]:
 
 # ---- the one list ----
 def _film(db: Session, u: M.User, url: str) -> list[dict]:
-    from .studio_jobs import _where
-    return next((r.value["checks"] for r in db.scalars(select(M.KV).where(*_where("owner", u.id)).limit(500)) if r.value.get("out") == url and r.value.get("checks")), [])
+    from .studio_jobs import _where, kv_ms
+    return next((r.value["checks"] for r in db.scalars(select(M.KV).where(*_where("owner", u.id)).order_by(kv_ms("at").desc()).limit(500)) if r.value.get("out") == url and r.value.get("checks")), [])
 
 class CheckIn(BaseModel): url: str = Field(max_length=120, pattern=r"^/media/[\w.-]+$"); text: str = Field("", max_length=3000)
 
@@ -145,12 +155,10 @@ def look(b: CheckIn, u: M.User = Depends(write_limit("sound_try")), db: Session 
     try:
         if kind == "image" and (on["pictureCheck"] or on["brandCheck"]):
             kit = _kit(db, u) if on["brandCheck"] else {}; db.commit(); on_it = read_text.words(path) if kit.get("words") else None      # before a place is taken: reading can be slow
-            if not SM._cutting.acquire(timeout=10): raise HTTPException(503, "Busy just now. Please try again in a moment")
-            try:
-                img = ME.load(path)
-                if on["pictureCheck"]: add("picture", [*picture_rows(img), *rights_rows(db, u, mf, path)])
+            with SM.a_place():
+                img = ME.load(path, 1536)
+                if on["pictureCheck"]: add("picture", [*picture_rows(img, ME.size_of(path)), *rights_rows(db, u, mf, path, img)])
                 if on["brandCheck"]: add("brand", _brand(db, u, img, kit, on_it, b.text))
-            finally: SM._cutting.release()
         if kind != "image" and on["soundCheck"]: db.commit(); add("sound", sound_of(path))
     finally: render.release(path)
     return {"groups": groups, "note": NOTE}

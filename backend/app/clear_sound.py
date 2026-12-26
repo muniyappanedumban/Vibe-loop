@@ -7,7 +7,7 @@ The app reads GET /app-config → sound: {calls, modes, boost, edit, picture, rj
 (200 = twice, about 6 dB); headphones have their own, never higher, limit.
 Editing: Post.edit.noise (off|less|least), eq (five bands, dB) and picture (0-200 %) are used when the video is rendered, plain FFmpeg on our own
 server, and only while `clearEdit` / `clearPicture` are on for the author."""
-import base64, os, re, subprocess, tempfile, threading
+import base64, logging, os, re, subprocess, tempfile, threading, time
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile
@@ -31,9 +31,9 @@ PARTS = {"calls": "clearCalls", "modes": "soundModes", "boost": "soundBoost", "e
 for _k in (MAIN, *PARTS.values()):
     BASE["features"].setdefault(_k, False); META[_k] = ("both", "vibeloop7", "normal", [] if _k == MAIN else [MAIN])
 
-# page 99, M15: a stronger clean-up of voice notes with the pack "quiet" (engine_packs.py). Without the file, or when it takes too long, the usual one
+# page 99, M15: a stronger clean-up of voice notes with the pack "quiet" (engine_packs.py). Without the file, when it takes too long or goes wrong in any way: the usual one
 BASE["features"].setdefault("noteFiner", False); META["noteFiner"] = ("both", "LoopVib15", "normal", ["clearNotes"])
-FINER_SEC, FINER_WAIT = 45, 12      # a longer note goes the usual way
+FINER_SEC, FINER_WAIT = 20, 12      # a longer note goes the usual way; all steps of the finer way together, so that the usual one still fits into the 30 s of a request
 
 BANDS = (60, 170, 1000, 3000, 9000)   # deep bass, bass, middle, voice, treble (Hz)
 EQ_MAX = 8
@@ -137,13 +137,18 @@ class _Slot:
         if not _SLOTS.acquire(blocking=False): raise HTTPException(429, "Many people are doing this now. Please try again in a moment")
     def __exit__(self, *a): _SLOTS.release()
 
-def _finer(src: str, d: str, file: str) -> str | None:
-    """The note with less noise, 16,000 numbers a second (a voice, not music); None: not done here."""
+def _finer(src: str, d: str, file: str, out: str) -> bool:
+    """Writes the note with less noise to `out`. False, whatever went wrong: not done, go the usual way."""
+    end = time.monotonic() + FINER_WAIT
+    try: return _finer_steps(src, d, file, out, end)
+    except Exception as e: logging.getLogger("vibeloop.sound").warning("finer note not made: %s", type(e).__name__); return False
+
+def _finer_steps(src: str, d: str, file: str, out: str, end: float) -> bool:
     import numpy as np
     from . import see_files
-    raw = os.path.join(d, "note.raw"); _ffmpeg("-t", str(FINER_SEC + 1), "-i", src, "-vn", "-ac", "1", "-ar", "16000", "-f", "f32le", raw, secs=5); x = np.fromfile(raw, np.float32)
-    if not 1600 < len(x) <= FINER_SEC * 16000 or (y := see_files.ask("quiet", file, x, FINER_WAIT)) is None: return None
-    y.tofile(raw); return raw
+    raw = os.path.join(d, "note.raw"); _ffmpeg("-t", str(FINER_SEC + 1), "-i", src, "-vn", "-ac", "1", "-ar", "16000", "-f", "f32le", raw, secs=3); x = np.fromfile(raw, np.float32)
+    if not 1600 < len(x) <= FINER_SEC * 16000 or (left := end - time.monotonic() - 2) < 1 or (y := see_files.ask("quiet", file, x, left)) is None: return False
+    y.tofile(raw); _ffmpeg("-f", "f32le", "-ar", "16000", "-ac", "1", "-i", raw, "-c:a", "aac", "-b:a", "64k", "-movflags", "+faststart", out, secs=max(1, end - time.monotonic())); return os.path.getsize(out) > 0
 
 def _b64(path: str) -> str:
     with open(path, "rb") as f: return base64.b64encode(f.read()).decode()
@@ -187,9 +192,8 @@ def clean_note(file: UploadFile, u: M.User = Depends(write_limit("sound_try")), 
         src, out = os.path.join(d, "in"), os.path.join(d, "out.m4a")
         with open(src, "wb") as f:
             while part := file.file.read(1 << 20): f.write(part)
-        raw = _finer(src, d, pack) if pack else None
-        if raw: _ffmpeg("-f", "f32le", "-ar", "16000", "-ac", "1", "-i", raw, "-c:a", "aac", "-b:a", "64k", "-movflags", "+faststart", out, secs=7)
-        else: _ffmpeg("-t", "1800", "-i", src, "-vn", "-af", NOISE["less"], "-ac", "1", "-c:a", "aac", "-b:a", "64k", "-movflags", "+faststart", out, secs=NOTE_SEC)
+        start = time.monotonic()
+        if not (pack and _finer(src, d, pack, out)): _ffmpeg("-t", "1800", "-i", src, "-vn", "-af", NOISE["less"], "-ac", "1", "-c:a", "aac", "-b:a", "64k", "-movflags", "+faststart", out, secs=min(NOTE_SEC, 28 - (time.monotonic() - start)))
         return {"audio": _b64(out), "mime": "audio/mp4"}
 
 

@@ -21,7 +21,7 @@ Rules: only the person's own upload, never a view-once one; the original file is
 media is theirs (audited), and a picture another person already has in a public post of theirs is refused: their name stays on their work.
 The filling is classical (OpenCV Telea), not AI: good on water, sky and walls, smudged on busy backgrounds; nothing leaves the server.
 picture and change (pictures from words) have no engine: the owner has not approved a paid server, so they answer "waiting" and make nothing."""
-import logging, os, secrets
+import logging, math, os, secrets
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
@@ -202,17 +202,56 @@ def price(tool: str = Query(max_length=20), n: int = Query(1, ge=1, le=20), use:
 
 
 # ---------------- pictures ----------------
-def load(path: str):
-    """The picture upright (a phone's turn applied), at most MAX_SIDE, as OpenCV's BGR."""
-    import numpy as np
-    from PIL import Image, ImageOps
+TURNS = {2: "FLIP_LEFT_RIGHT", 3: "ROTATE_180", 4: "FLIP_TOP_BOTTOM", 5: "TRANSPOSE", 6: "ROTATE_270", 7: "TRANSVERSE", 8: "ROTATE_90"}      # what a phone's turn note means
+
+def size_of(path: str) -> tuple[int, int]:
+    """(width, height) of the file itself, upright; only its first lines are read."""
+    from PIL import Image
+    from . import image_limits  # noqa: F401
+    try:
+        with Image.open(path) as im: w, h = im.size; return (h, w) if im.getexif().get(274, 1) in (5, 6, 7, 8) else (w, h)
+    except Exception: raise HTTPException(422, "This photo can't be opened")
+
+def _turned(a, how: str):
+    import cv2
+    if how in ("TRANSPOSE", "TRANSVERSE"): a = cv2.transpose(a); return a if how == "TRANSPOSE" else cv2.flip(a, -1)
+    if how.startswith("FLIP"): return cv2.flip(a, 1 if how == "FLIP_LEFT_RIGHT" else 0)
+    return cv2.rotate(a, {"ROTATE_180": cv2.ROTATE_180, "ROTATE_270": cv2.ROTATE_90_CLOCKWISE, "ROTATE_90": cv2.ROTATE_90_COUNTERCLOCKWISE}[how])      # Pillow counts against the clock
+
+def load(path: str, side: int = MAX_SIDE, alpha: bool = False):
+    """The picture upright (a phone's turn applied), at most `side`, as OpenCV's BGR; with alpha: BGRA when it has see-through parts. The file is open once (50 megapixels:
+    200 MB) and everything else is done in strips, so no second or third copy of that size is ever there."""
+    import cv2, numpy as np
+    from PIL import Image
     from . import image_limits
     if image_limits.too_big(path): raise HTTPException(400, "This photo is too large")
     try:
         with Image.open(path) as im:
-            im = ImageOps.exif_transpose(im).convert("RGB"); im.thumbnail((MAX_SIDE, MAX_SIDE)); return np.asarray(im)[:, :, ::-1].copy()
+            turn = TURNS.get(im.getexif().get(274, 1)); want = "RGBA" if alpha and (im.mode in ("RGBA", "LA", "PA") or "transparency" in im.info) else "RGB"; W, H = im.size; k = min(1.0, side / max(W, H))
+            w, h = max(1, round(W * k)), max(1, round(H * k)); im.draft(None, (w, h)); W, H = im.size; im.load()      # a JPEG is opened at a half, a quarter or an eighth when that is enough
+            out = np.empty((h, w, len(want)), np.uint8); step = H / h; rows = max(8, int(600 / step)); more = int(3 * step) + 2 if (w, h) != (W, H) else 0      # more: what the rows at an edge look at beyond it
+            for y in range(0, h, rows):
+                z = min(h, y + rows); a, b = max(0, int(y * step) - more), min(H, math.ceil(z * step) + more); piece = im.crop((0, a, W, b)); piece = piece if piece.mode == want else piece.convert(want)
+                if (w, h) != (W, H): piece = piece.resize((w, z - y), Image.Resampling.BICUBIC, box=(0, y * step - a, W, min(b - a, z * step - a)))
+                out[y:z] = cv2.cvtColor(np.asarray(piece), cv2.COLOR_RGBA2BGRA if want == "RGBA" else cv2.COLOR_RGB2BGR)
+        del im; return _turned(out, turn) if turn else out
     except HTTPException: raise
     except Exception: raise HTTPException(422, "This photo can't be opened")
+
+ROWS = 256      # big pictures are worked on in strips of so many rows
+def part(small, h: int, w: int, a: int, b: int):
+    """The rows a to b of `small` as it would be at h x w, as numbers with a point."""
+    import cv2, numpy as np
+    sh, sw = small.shape[:2]; kx, ky = sw / w, sh / h
+    return cv2.warpAffine(small.astype(np.float32) if small.dtype != np.float32 else small, np.array([[kx, 0, kx / 2 - 0.5], [0, ky, ky * (a + 0.5) - 0.5]], np.float64), (w, b - a), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE)
+
+def over(img, top, much) -> None:
+    """Lays `top` over img, in img itself. much: 0 to 1 for each point; both may be smaller copies, top also one colour (B, G, R)."""
+    import numpy as np
+    h, w = img.shape[:2]
+    for y in range(0, h, ROWS):
+        z = min(h, y + ROWS); a = part(much, h, w, y, z)[..., None]; t = np.float32(top) if isinstance(top, tuple) else top[y:z] if top.shape[:2] == (h, w) else part(top, h, w, y, z)
+        img[y:z] = np.clip(img[y:z] * (1 - a) + t * a + 0.5, 0, 255).astype(np.uint8)
 
 
 def find_text(img) -> list[dict]:
@@ -309,8 +348,12 @@ def enlarge(img):
     import cv2, numpy as np
     h, w = img.shape[:2]
     if max(h, w) * 2 > MAX_SIDE: return None
-    big = cv2.resize(img, (w * 2, h * 2), interpolation=cv2.INTER_LANCZOS4); k = np.ones((3, 3), np.uint8); lo, hi = (cv2.resize(f(img, k), (w * 2, h * 2), interpolation=cv2.INTER_NEAREST) for f in (cv2.erode, cv2.dilate))
-    return np.minimum(np.maximum(cv2.addWeighted(big, 1.35, cv2.GaussianBlur(big, (0, 0), 1.4), -0.35, 0), lo), hi)
+    out, k, more = np.empty((h * 2, w * 2, 3), np.uint8), np.ones((3, 3), np.uint8), 12      # in strips, each with a few rows more on both sides, so no seam shows
+    for y in range(0, h, ROWS):
+        z = min(h, y + ROWS); a = max(0, y - more); s = img[a:min(h, z + more)]; size = (w * 2, s.shape[0] * 2); big = cv2.resize(s, size, interpolation=cv2.INTER_LANCZOS4)
+        lo, hi = (cv2.resize(f(s, k), size, interpolation=cv2.INTER_NEAREST) for f in (cv2.erode, cv2.dilate)); big = np.minimum(np.maximum(cv2.addWeighted(big, 1.35, cv2.GaussianBlur(big, (0, 0), 1.4), -0.35, 0), lo), hi)
+        out[y * 2:z * 2] = big[(y - a) * 2:(z - a) * 2]
+    return out
 
 
 def shown(db: Session, made, uid: str) -> dict:
@@ -333,20 +376,20 @@ LOOKS = 20
 _LOOKS: dict[str, int] = {}      # a stored file never changes, so neither does how it looks
 
 
-def _look(path: str) -> int:
-    """What a picture looks like in 64 bits: is each of 9x8 grey squares lighter than the one beside it."""
+def _look(path: str, img=None) -> int:
+    """img: the picture, when it is open already. What a picture looks like in 64 bits: is each of 9x8 grey squares lighter than the one beside it."""
     import cv2, numpy as np
-    s = cv2.resize(cv2.cvtColor(load(path), cv2.COLOR_BGR2GRAY), (9, 8), interpolation=cv2.INTER_AREA).astype(np.int16)
+    s = cv2.resize(cv2.cvtColor(load(path, 512) if img is None else img, cv2.COLOR_BGR2GRAY), (9, 8), interpolation=cv2.INTER_AREA).astype(np.int16)
     return int("".join("1" if x else "0" for x in (s[:, 1:] > s[:, :-1]).flatten()), 2)
 
 
-def _theirs(db: Session, u: M.User, path: str) -> str | None:
+def _theirs(db: Session, u: M.User, path: str, img=None) -> str | None:
     """The @ID of somebody else whose photo post holds this very picture (same look, also after a resize or a re-save); else None. Only posts
     this person can open today are looked at and named: never a private, hidden, planned or narrower one. Of the 60 newest, at most LOOKS
     pictures are opened for one request; what was opened before is remembered."""
     from .leaving import blocked_between
     from .routes_feed import can_see
-    mine = _look(path); opened = 0
+    mine = _look(path, img); opened = 0
     for p in db.scalars(select(M.Post).where(M.Post.media_kind == "image", M.Post.author_id != u.id, M.Post.media_url.is_not(None), M.Post.audience == "public", M.Post.hidden == False, M.Post.publish_at.is_(None)).order_by(M.Post.at.desc()).limit(60)):
         seen = _LOOKS.get(p.media_url)
         if seen is None:
