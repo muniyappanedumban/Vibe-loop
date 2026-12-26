@@ -1,7 +1,7 @@
 // Calm sounds (features.calmSounds, OFF; owner yes 26 Dec 2026): twelve sounds one mixes for sleep, work or prayer. The phone makes every sound itself (calm.ts), so nothing is loaded and no song is used.
 // Three arcs round a drawing show how loud it is; the dark page for the night shows only the time and tonight's real moon. The admin chooses the sounds and the longest time.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, AppState, Modal, Platform, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, AppState, Platform, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useAudioPlayer } from 'expo-audio';
@@ -9,7 +9,7 @@ import { encodeBase64 } from 'tweetnacl-util';
 import { t as $t, useFeature } from '../lib/config';
 import { buzz } from '../lib/comfort';
 import { confirm } from '../lib/dialog';
-import { useReduceMotion } from '../lib/motion';
+import { MoModal, useReduceMotion } from '../lib/motion';
 import { claimSound, releaseSound, useScreenFocused } from '../lib/oneSound';
 import { postOnce } from '../lib/postOnce';
 import { saveFile } from '../lib/savePng';
@@ -63,10 +63,10 @@ function DarkPage({ left, onClose }: { left: number | null; onClose: () => void 
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 10_000); return () => clearInterval(t); }, []);
   useEffect(() => { if (rm) return; const a = Animated.loop(Animated.sequence([Animated.timing(b, { toValue: 1, duration: DUR.ambient, easing: EASE.wave, useNativeDriver: true }), Animated.timing(b, { toValue: 0, duration: DUR.ambient, easing: EASE.wave, useNativeDriver: true })])); a.start(); return () => a.stop(); }, [rm, b]);
   const tap = () => { const t = Date.now(); if (t - last.current < 450) onClose(); last.current = t; };
-  return <Modal visible animationType="fade" onRequestClose={onClose} statusBarTranslucent><Pressable accessibilityRole="button" accessibilityLabel={$t(K + 'dark_back', 'Dark page. Tap twice to come back.')} onPress={tap} onAccessibilityTap={onClose} style={{ flex: 1, backgroundColor: '#000', alignItems: 'center', justifyContent: 'center', gap: 26 }}>
+  return <MoModal visible animationType="fade" onRequestClose={onClose} statusBarTranslucent><Pressable accessibilityRole="button" accessibilityLabel={$t(K + 'dark_back', 'Dark page. Tap twice to come back.')} onPress={tap} onAccessibilityTap={onClose} style={{ flex: 1, backgroundColor: '#000', alignItems: 'center', justifyContent: 'center', gap: 26 }}>
     <Animated.View style={{ opacity: b.interpolate({ inputRange: [0, 1], outputRange: [0.5, 0.85] }) }}><Svg width={96} height={96} viewBox="-50 -50 100 100"><Circle r={42} fill="#0D0D12" /><Path d={moonShape(42, Math.max(0.03, f.lit), f.grows)} fill="#8E8A78" rotation={f.grows ? 40 : -40} /></Svg></Animated.View>
     <Text style={{ color: '#6E6A60', fontSize: vfs(54), fontWeight: '300', fontVariant: ['tabular-nums'] }}>{`${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`}</Text>
-    <Text style={{ color: '#5A574F', fontSize: vfs(14), textAlign: 'center' }}>{left === null ? '' : $t(K + 'still', 'Plays for {t} more').replace('{t}', timeLeft(left))}{'\n'}{$t(K + 'twice', 'Tap twice to come back')}</Text></Pressable></Modal>;
+    <Text style={{ color: '#5A574F', fontSize: vfs(14), textAlign: 'center' }}>{left === null ? '' : $t(K + 'still', 'Plays for {t} more').replace('{t}', timeLeft(left))}{'\n'}{$t(K + 'twice', 'Tap twice to come back')}</Text></Pressable></MoModal>;
 }
 
 const readMixes = (raw: any): { last: Mix; mine: Mix[] } => ({ last: allowed(raw?.last ?? {}, EVERY), mine: (Array.isArray(raw?.mine) ? raw.mine : []).slice(0, 6).map((m: any) => allowed(m ?? {}, EVERY)).filter((m: Mix) => Object.keys(m).length) });

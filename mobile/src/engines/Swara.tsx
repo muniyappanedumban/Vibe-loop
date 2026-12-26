@@ -2,6 +2,7 @@
 // six ragas, the first lessons every child learns. The phone listens only while the page is open and one has pressed Sing; the voice becomes a few numbers and is never kept or sent (useEar.ts, swara.ts).
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, Text, View } from 'react-native';
+import { useReduceMotion } from '../lib/motion';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAudioPlayer } from 'expo-audio';
 import { t as $t, useConfig } from '../lib/config';
@@ -53,13 +54,13 @@ function Ladder({ raga, school, want, y, seen, tone }: { raga: Raga; school: Sch
 }
 
 export const SwaraTutor = withVault('SwaraTutor', SwaraTutorScreen);
-function SwaraTutorScreen(p: any) { return canHear ? <Teacher {...p} /> : <Page title={$t(K + 'title', 'Singing teacher')}><Card><Text style={T.body}>{cantHear()}</Text></Card></Page>; }
-function Teacher({ route, navigation }: any) {
-  const convId: string | undefined = route?.params?.convId, may = useChoice('swaraLessons', EVERY), share = useChoice('swaraShare', true), sends = useConfig(x => x.cfg.modules.chat !== false); const { run, busy, toast, show } = useDo();
+function SwaraTutorScreen({ route, navigation }: any) { const convId: string | undefined = route?.params?.convId; return canHear ? <Teacher sent={route?.params?.at} convId={convId} navigation={navigation} /> : <Page title={$t(K + 'title', 'Singing teacher')}><Card><Text style={T.body}>{cantHear()}</Text></Card></Page>; }
+function Teacher({ sent, convId, navigation }: { sent?: any; convId?: string; navigation: any }) {
+  const rm = useReduceMotion(), may = useChoice('swaraLessons', EVERY), share = useChoice('swaraShare', true), sends = useConfig(x => x.cfg.modules.chat !== false); const { run, busy, toast, show } = useDo();
   const [k, keep] = useKept<Kept>('swara', FIRST, read), [sing, setSing] = useState<Sing>(begin), [finding, setFinding] = useState(false), [first, setFirst] = useState<string | null>(null), [over, setOver] = useState(false), [seen, setSeen] = useState(false), [tone, setTone] = useState<'right' | 'near' | 'off'>('off'), [pick, setPick] = useState<'lesson' | 'score' | null>(null);
-  useEffect(() => { const c = parseEngine(route?.params?.at); if (c?.t === 'swara') keep(x => ({ ...x, id: LESSONS[c.at.lesson].id, raga: RAGA[c.at.raga], sa: c.at.sa })); }, []);
+  useEffect(() => { const c = parseEngine(sent); if (c?.t === 'swara') keep(x => ({ ...x, id: LESSONS[c.at.lesson].id, raga: RAGA[c.at.raga], sa: c.at.sa })); }, []);
   const list = LESSONS.filter(l => may.includes(l.id)), id = may.includes(k.id) ? k.id : list[0]?.id ?? 'stairs', notes = useMemo(() => lesson(id, k.raga), [id, k.raga]), sa = SA[k.sa][1]; const y = useRef(new Animated.Value(TALL)).current, now = useRef(sing), heard = useRef<number[]>([]), look = useRef({ seen: false, tone: 'off' as 'right' | 'near' | 'off' });
-  const move = useCallback((semi: number) => Animated.timing(y, { toValue: TALL - (Math.max(-1.4, Math.min(13.4, semi)) + 1.5) * STEP, duration: DUR.flick, easing: EASE.out, useNativeDriver: true }).start(), [y]);
+  const move = useCallback((semi: number) => { const to = TALL - (Math.max(-1.4, Math.min(13.4, semi)) + 1.5) * STEP; if (rm) y.setValue(to); else Animated.timing(y, { toValue: to, duration: DUR.flick, easing: EASE.out, useNativeDriver: true }).start(); }, [y, rm]);
   const piece = (x: Float32Array) => {
     const q = loud(x) > 0.007 ? pitch(x) : null, f = q && q.sure > 0.7 ? q.f : null;
     if (finding) { if (f) heard.current.push(f); if (heard.current.length >= 28) { const s = saOf(heard.current); ear.stop(); setFinding(false); if (s) { const i = SA.reduce((best, [, v], j) => { const d = (z: number) => Math.abs(((12 * Math.log2(s / z)) % 12 + 18) % 12 - 6); return d(v) < d(SA[best][1]) ? j : best; }, 0); keep(o => ({ ...o, sa: i })); show($t(K + 'found', 'Your Sa is {n}').replace('{n}', SA[i][0])); } } return; }

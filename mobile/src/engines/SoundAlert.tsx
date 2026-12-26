@@ -1,11 +1,11 @@
 // Sound alerts (features.soundAlert, OFF; owner yes 26 Dec 2026): for people who do not hear well, or who sit with earphones. The phone lies on the table, listens, and shows a door bell, a crying baby, a cooker, a horn or
 // a knock so big that one sees it from across the room. Only while the page is open and only when the person starts it; nothing is recorded, kept or sent. It can miss a sound, and it says so.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Modal, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { useComfort } from '../lib/comfort';
 import { confirm } from '../lib/dialog';
 import { t as $t } from '../lib/config';
-import { useReduceMotion } from '../lib/motion';
+import { MoModal, useReduceMotion } from '../lib/motion';
 import { stayAwake } from '../lib/stayAwake';
 import { Btn, Card, Field, ToggleRow } from '../components/UI';
 import { Icon } from '../components/Icon';
@@ -31,8 +31,8 @@ const clock = (t: number) => { const d = new Date(t); return `${String(d.getHour
 function Big({ k, name, at, onOk }: { k: Alert; name: string; at: number; onOk: () => void }) {
   const { width, height } = useWindowDimensions(), rm = useReduceMotion(), v = useRef(new Animated.Value(1)).current, size = Math.min(width, height) * 0.62;
   useEffect(() => { if (rm) return; const a = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 0.86, duration: DUR.slow, easing: EASE.wave, useNativeDriver: true }), Animated.timing(v, { toValue: 1, duration: DUR.slow, easing: EASE.wave, useNativeDriver: true })])); a.start(); return () => a.stop(); }, [rm, v]);
-  return <Modal visible animationType="fade" onRequestClose={onOk} statusBarTranslucent><Pressable accessibilityRole="button" accessibilityLabel={`${name}. ${$t(K + 'seen', 'Tap when you have seen it')}`} onPress={onOk} style={{ flex: 1, backgroundColor: ALERT_INK[k], alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 }}>
-    <Animated.View style={{ transform: [{ scale: v }] }}><AlertArt k={k} size={size} /></Animated.View><Text accessibilityRole="alert" adjustsFontSizeToFit numberOfLines={2} style={{ color: '#fff', fontSize: vfs(44), fontWeight: '900', textAlign: 'center' }}>{name}</Text><Text style={{ color: '#fff', fontSize: vfs(20), fontWeight: '700' }}>{clock(at)}</Text><Text style={{ color: '#fff', fontSize: vfs(16), marginTop: 18 }}>{$t(K + 'seen', 'Tap when you have seen it')}</Text></Pressable></Modal>;
+  return <MoModal visible animationType="fade" onRequestClose={onOk} statusBarTranslucent><Pressable accessibilityRole="button" accessibilityLabel={`${name}. ${$t(K + 'seen', 'Tap when you have seen it')}`} onPress={onOk} style={{ flex: 1, backgroundColor: ALERT_INK[k], alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 }}>
+    <Animated.View style={{ transform: [{ scale: v }] }}><AlertArt k={k} size={size} /></Animated.View><Text accessibilityRole="alert" adjustsFontSizeToFit numberOfLines={2} style={{ color: '#fff', fontSize: vfs(44), fontWeight: '900', textAlign: 'center' }}>{name}</Text><Text style={{ color: '#fff', fontSize: vfs(20), fontWeight: '700' }}>{clock(at)}</Text><Text style={{ color: '#fff', fontSize: vfs(16), marginTop: 18 }}>{$t(K + 'seen', 'Tap when you have seen it')}</Text></Pressable></MoModal>;
 }
 
 export function SoundAlert() { return canHear ? <Listener /> : <Page title={$t(K + 'title', 'Sound alerts')}><Card><Text style={T.body}>{cantHear()}</Text></Card></Page>; }

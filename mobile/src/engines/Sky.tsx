@@ -9,6 +9,7 @@ import { shownLang, t as $t, useConfig, useShownLang, useSwitch } from '../lib/c
 import { isLowEnd } from '../lib/deviceClass';
 import { openRoute } from '../lib/guard';
 import { lowBatteryNow } from '../lib/lowBattery';
+import { clockIn, dateIn } from '../lib/locale';
 import { useReduceMotion } from '../lib/motion';
 import { Icon } from '../components/Icon';
 import { C, S, T, vfs } from '../theme/tokens';
@@ -43,12 +44,12 @@ const advice = (k: string): string => ({ heat: $t(K + 'a_heat', 'Very hot today.
   cold: $t(K + 'a_cold', 'Very cold today. Keep warm, and look after old people and babies.'), fog: $t(K + 'a_fog', 'Thick fog. Drive slowly, with your lights low.'), sea: $t(K + 'a_sea', 'The sea is rough today. Do not go into the water.') } as Record<string, string>)[k] ?? '';
 
 /** "Saturday, 26 December" in the person's language. */
-export function dayWords(): string { const lang = shownLang(useConfig.getState().cfg); try { return new Date().toLocaleDateString(`${lang || 'en'}-IN`, { weekday: 'long', day: 'numeric', month: 'long' }); } catch { return new Date().toDateString(); } }
+export function dayWords(): string { const lang = shownLang(useConfig.getState().cfg); return dateIn(lang, Date.now(), { weekday: 'long', day: 'numeric', month: 'long' }); }
 /** `at`: another place than one's own (a place to travel to). Our staff's weather belongs to the state of the person, so there it is left out. */
-export function SkyCard({ where, title, sub, at, style }: { where: SkyPlace; title: string; sub?: string; at?: { lat: number; lng: number }; style?: any }) {
+export function LiveSkyCard({ where, title, sub, at, style }: { where: SkyPlace; title: string; sub?: string; at?: { lat: number; lng: number }; style?: any }) {
   const on = useSkyIn(where), mine = useWeather(on && !at), lat = at?.lat, lng = at?.lng, got = useMemo(() => (lat !== undefined && lng !== undefined ? { ...NONE, state: stateNear(lat, lng) } : mine), [mine, lat, lng]), t = useMinute(on), rm = useReduceMotion(), here = useIsFocused(), cfg = useConfig(s => s.cfg), lang = useShownLang(), stars = useSwitch('starMap'); const [w, setW] = useState(0), [open, setOpen] = useState(''), id = useMemo(() => 'sky' + Math.random().toString(36).slice(2), []), { fontScale } = useWindowDimensions();
   const slow = isLowEnd() || lowBatteryNow(cfg), sky = useMemo(() => skyAt(t, lat !== undefined && lng !== undefined ? [lat, lng] : pointOf(got.state), got.weather, slow ? 24 : 60), [t, lat, lng, got.state, got.weather, slow]); if (!on) return null;
-  const clock = (ms: number) => { try { return new Date(ms).toLocaleTimeString(`${lang || 'en'}-IN`, { hour: 'numeric', minute: '2-digit' }); } catch { return new Date(ms).toTimeString().slice(0, 5); } };
+  const clock = (ms: number) => clockIn(lang, ms);
   const facts = at ? '' : [got.weather ? [weatherName(got.weather), got.high !== null ? `${got.high}°` : ''].filter(Boolean).join(' ') : got.high !== null ? `${got.high}°` : '', sky.next ? (sky.next.what === 'rise' ? $t(K + 'rise', 'Sunrise {t}') : $t(K + 'set', 'Sunset {t}')).replace('{t}', clock(sky.next.ms)) : '', got.name && got.weather ? got.name : ''].filter(Boolean).join(' · ');
   const height = Math.round(150 * Math.min(1.35, Math.max(1, fontScale * 0.92))), soft = { textShadowColor: 'rgba(4,10,30,.55)', textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } };
   return <View style={[{ marginBottom: S.md, gap: S.sm }, style]}>

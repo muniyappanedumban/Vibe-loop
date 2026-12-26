@@ -33,7 +33,7 @@ type Op = '+' | '-' | '*' | '/' | '^' | 'of';
 type Node = { t: 'n'; v: Num } | { t: 'v'; s: string } | { t: 'o'; o: Op; a: Node; b: Node; par?: boolean; tight?: boolean; near?: boolean } | { t: '-'; a: Node; par?: boolean } | { t: '%'; a: Node } | { t: 'r'; a: Node };
 /** Other writings of the same signs, digits of our own scripts, 1,20,000, 2 1/3, 15 % of 240. */
 export function clean(s: string): string {
-  let t = plain(s).replace(/\s*\n+\s*/g, ' ; ').replace(/²/g, '^2').replace(/³/g, '^3').normalize('NFKC').replace(/⁄/g, '/').replace(/[−–—]/g, '-').replace(/[×·∙⋅✕✖]/g, '*').replace(/÷/g, ':').replace(/√/g, ' sqrt ').replace(/[{[]/g, '(').replace(/[}\]]/g, ')').replace(/\*\*/g, '^').toLowerCase();
+  let t = plain(s).replace(/\s*\n+\s*/g, ' ; ').replace(/²/g, '^2').replace(/³/g, '^3').normalize('NFKC').replace(/⁄/g, '/').replace(/[−–—]/g, '-').replace(/[×·∙⋅\u2715\u2716]/g, '*').replace(/÷/g, ':').replace(/√/g, ' sqrt ').replace(/[{[]/g, '(').replace(/[}\]]/g, ')').replace(/\*\*/g, '^').toLowerCase();
   t = t.replace(/(\d),(?=\d{2,3}(?!\d))/g, '$1').replace(/([\d)])\s*x\s*(?=[\d(])/g, (m, a) => (/=/.test(t) || /[a-z]/.test(t.replace(/\bof\b|sqrt/g, '').replace(/([\d)])\s*x\s*(?=[\d(])/g, '')) ? m : `${a}*`)); return t.replace(/(?<![\d./])(\d+)\s+(\d+)\s*\/\s*(\d+)(?!\d)/g, '($1+$2/$3)').replace(/\s+/g, ' ').trim();
 }
 type Tok = { k: 'n'; v: Num; whole: boolean } | { k: 'v'; s: string } | { k: 's'; s: string };

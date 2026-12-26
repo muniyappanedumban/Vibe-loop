@@ -1,14 +1,15 @@
 // Make space on this phone (features.spaceSaver, OFF; owner yes 26 Dec 2026): photos that are nearly the same, blurred and dark ones, old screenshots, long videos, and files LoopVib itself no longer needs.
 // The photos are looked at on the phone and go nowhere. Nothing goes without a tick, our question and the phone's own question; that can't be switched off. The admin chooses what may be proposed.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, AppState, Image, Linking, Modal, Platform, Pressable, Text, View } from 'react-native';
+import { Animated, AppState, Image, Linking, Platform, Pressable, Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path } from 'react-native-svg';
 import { t as $t } from '../lib/config';
 import { buzz } from '../lib/comfort';
 import { confirm } from '../lib/dialog';
-import { useReduceMotion } from '../lib/motion';
+import { date, dateTime } from '../lib/locale';
+import { MoModal, useReduceMotion } from '../lib/motion';
 import { useScreenFocused } from '../lib/oneSound';
 import { stayAwake } from '../lib/stayAwake';
 import { Bar, Btn, Card, Chip, ToggleRow } from '../components/UI';
@@ -50,7 +51,7 @@ function Glass({ parts, rise }: { parts: { k: Kind; share: number }[]; rise: Ani
     <View style={{ position: 'absolute', top: 6, left: 26, width: 28, height: 7, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.9)' }} /></View>;
 }
 function Thumb({ s, uri, on, best, w = 76, h = 96, onPress, onHold }: { s: Shot; uri?: string; on: boolean; best?: boolean; w?: number; h?: number; onPress: () => void; onHold: () => void }) {
-  const what = s.video ? $t(K + 'a_video', 'Video, {n} s').replace('{n}', String(Math.round(s.sec ?? 0))) : $t(K + 'a_photo', 'Photo of {d}').replace('{d}', new Date(s.ms).toLocaleDateString());
+  const what = s.video ? $t(K + 'a_video', 'Video, {n} s').replace('{n}', String(Math.round(s.sec ?? 0))) : $t(K + 'a_photo', 'Photo of {d}').replace('{d}', date(s.ms));
   return <Pressable accessibilityRole={best ? 'image' : 'checkbox'} accessibilityState={best ? undefined : { checked: on }} accessibilityLabel={`${what}${best ? `. ${$t(K + 'best', 'Best')}` : ''}. ${big(total([s.id], new Map([[s.id, s]])))}`} accessibilityActions={[{ name: 'longpress', label: $t(K + 'large', 'See it large') }]} onAccessibilityAction={onHold} onPress={best ? onHold : onPress} onLongPress={onHold}>
     <Image source={{ uri }} resizeMethod="resize" style={{ width: w, height: h, borderRadius: 14, backgroundColor: C.track, opacity: on ? 0.5 : 1 }} />{s.video ? <View style={{ position: 'absolute', left: 6, bottom: 6, flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 9, paddingHorizontal: 6, paddingVertical: 2 }}><Icon name="play" size={10} color="#fff" /><Text style={{ color: '#fff', fontSize: vfs(10), fontWeight: '700' }}>{big(total([s.id], new Map([[s.id, s]])))}</Text></View> : null}
     {best ? <View style={{ position: 'absolute', left: 6, top: 6, flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: '#fff', borderRadius: 10, paddingHorizontal: 7, paddingVertical: 3 }}><Icon name="star" size={11} color="#E09B00" /><Text style={{ color: '#222', fontSize: vfs(10.5), fontWeight: '800' }}>{$t(K + 'best', 'Best')}</Text></View>
@@ -110,7 +111,7 @@ export function MakeSpace() {
     {looseBytes ? <Card style={{ gap: S.sm }}><View style={line}><View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: INK.leftovers[1] }} /><View style={{ flex: 1 }}><Head>{nameOf('leftovers')}</Head></View><Text style={T.small}>{big(looseBytes)}</Text></View><Note>{hint('leftovers')}</Note><Btn small kind="ghost" icon="trash" title={$t(K + 'sweep', 'Remove')} style={{ alignSelf: 'flex-start' }} disabled={busy} onPress={sweep} /></Card> : null}
     <Card style={{ gap: S.sm }}>{often === 'off' ? null : <ToggleRow label={often === 'week' ? $t(K + 'remind_week', 'Remind me every week') : $t(K + 'remind_month', 'Remind me every month')} value={kept.remind} onChange={ring} />}{kept.made ? <Note>{$t(K + 'so_far', 'So far you made {s} of space here.').replace('{s}', big(kept.made))}</Note> : null}{cloud ? <Note>{$t(K + 'cloud', '{n} photos are only in your cloud and were left out.').replace('{n}', String(cloud))}</Note> : null}{kept.fine.length ? <Btn small kind="ghost" icon="undo" title={$t(K + 'again', 'Propose the kept ones again')} style={{ alignSelf: 'flex-start' }} onPress={() => keep(k => ({ ...k, fine: [] }))} /> : null}<Note>{$t(K + 'promise', 'No photo leaves this phone, and nothing goes without your yes.')}</Note></Card>
     {chosen.length ? <View style={{ height: 64 }} /> : null}
-    <Modal visible={!!view} transparent animationType="fade" onRequestClose={() => setView(null)} statusBarTranslucent>{view ? <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.94)', padding: S.lg, paddingVertical: 48, gap: S.md }}><Pressable accessibilityRole="button" accessibilityLabel={$t(K + 'back', 'Back')} onPress={() => setView(null)} style={{ flex: 1 }}><Image source={{ uri: d.uri.get(view.id) }} resizeMode="contain" style={{ flex: 1 }} /></Pressable><Text style={{ color: '#fff', textAlign: 'center', fontSize: vfs(13) }}>{`${new Date(view.ms).toLocaleString()} · ${big(total([view.id], by))}`}</Text>
-      <View style={[wrap, { justifyContent: 'center' }]}><Btn small icon={sel.has(view.id) ? 'close' : 'check'} title={sel.has(view.id) ? $t(K + 'untick_one', 'Take the tick away') : $t(K + 'tick_one', 'Tick it')} onPress={() => { flip(view.id); setView(null); }} /><Btn small kind="ghost" icon="heart" title={$t(K + 'keep_one', 'Keep it')} onPress={() => { fine([view.id]); setView(null); }} /></View></View> : null}</Modal>
+    <MoModal visible={!!view} transparent animationType="fade" onRequestClose={() => setView(null)} statusBarTranslucent>{view ? <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.94)', padding: S.lg, paddingVertical: 48, gap: S.md }}><Pressable accessibilityRole="button" accessibilityLabel={$t(K + 'back', 'Back')} onPress={() => setView(null)} style={{ flex: 1 }}><Image source={{ uri: d.uri.get(view.id) }} resizeMode="contain" style={{ flex: 1 }} /></Pressable><Text style={{ color: '#fff', textAlign: 'center', fontSize: vfs(13) }}>{`${dateTime(view.ms)} · ${big(total([view.id], by))}`}</Text>
+      <View style={[wrap, { justifyContent: 'center' }]}><Btn small icon={sel.has(view.id) ? 'close' : 'check'} title={sel.has(view.id) ? $t(K + 'untick_one', 'Take the tick away') : $t(K + 'tick_one', 'Tick it')} onPress={() => { flip(view.id); setView(null); }} /><Btn small kind="ghost" icon="heart" title={$t(K + 'keep_one', 'Keep it')} onPress={() => { fine([view.id]); setView(null); }} /></View></View> : null}</MoModal>
   </Page>;
 }
