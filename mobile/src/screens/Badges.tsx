@@ -5,7 +5,7 @@ import { t as $t, useFeature } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
-import { S, T, C } from '../theme/tokens';
+import { S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, LoadState, useToast } from '../components/UI';
 import { call, online } from '../lib/api';
 import { PaySheet, PayOrder } from '../components/PaySheet';

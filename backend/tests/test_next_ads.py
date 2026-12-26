@@ -80,7 +80,7 @@ def _on_the_website(client, admin, **own):
         if not db.get(A.Campaign, "na_w"):
             db.add(A.AdWalletEntry(advertiser_id="na_a", kind="topup", amount=100_000, idem="na-web-money"))
             db.add(A.Campaign(id="na_w", advertiser_id="na_a", name="Plan B for Diwali", placements=["feed"], targeting={"countries": ["IN"]}, creative={"title": "Fresh cakes", "body": "Every morning", "cta": "Shop now", "url": "https://cakes.example/today"},
-                              budget=10_000, pricing="cpm", start_at=0, end_at=M.now_ms() + 9_999_999, status="active"))
+                              budget=10_000, pricing="cpm", start_at=0, end_at=M.now_ms() + 9_999_999, status="active")); db.flush()
         c = db.get(A.Campaign, "na_w"); c.spent, c.pricing, c.status, c.targeting, c.daily_cap = 0, "cpm", "active", {"countries": ["IN"]}, None
         c.creative = {"title": "Fresh cakes", "body": "Every morning", "cta": "Shop now", "url": "https://cakes.example/today"}
         db.merge(M.KV(ns=NA.OWN, key="na_w", value={"webSlots": ["web_watch"], **own})); db.commit()

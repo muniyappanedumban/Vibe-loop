@@ -570,7 +570,7 @@ function DoIt({ text, busy }: { text: string; busy: boolean }) {
 
 export function RjiSupport({ route }: any) {
   const nav = useNavigation<any>();
-  const on = useConfig(x => (x.cfg.features as any).rji === true && (x.cfg.features as any).rjiSupport === true); const k = useSky(); const { toast, show } = useToast();
+  const on = useConfig(x => (x.cfg.features as any).rji === true && (x.cfg.features as any).rjiSupport === true); const k = useSky(); const { toast } = useToast();
   const [q, setQ] = useState(''); const [a, setA] = useState<SupportAnswer | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [details, setDetails] = useState(''); const [url, setUrl] = useState<string | null>(null);
   const superOn = useConfig(x => (x.cfg.features as any).rjiSuperAgent === true);
   const doIt = useConfig(x => (x.cfg.features as any).rjiEverywhere === true && (x.cfg.features as any).rjiDoIt === true);
