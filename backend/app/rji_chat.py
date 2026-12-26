@@ -273,7 +273,7 @@ def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, a
     if not v.get("title"): v["title"] = text[:60]
     reply = {"from": "rji", "at": now, "automated": True, "label": LABEL.get(lang, LABEL["en"]), "lang": lang, "actions": [], "model": None, "source": "rules", "intent": "chat"}
     parts = [raji_said.say("hid", lang)] if had_secret else []
-    if (perhaps := raji_care.level(text) == "maybe"): said, tap = raji_care.words(db, text, lang); parts.insert(0, said); reply["actions"] += tap; reply["care"] = True      # it may be said lightly: the care answer first, then the normal one
+    if (perhaps := raji_care.level(text) == "maybe" and not raji_care.cry(text)): said, tap = raji_care.words(db, text, lang); parts.insert(0, said); reply["actions"] += tap; reply["care"] = True      # it may be said lightly: the care answer first, then the normal one
     if (got := raji_remind.answer(db, u, text, lang, had_secret=had_secret, use_memory=use_memory, ask_first=ask_first)):      # a crisis, a refusal, stop, reminders, what to remember: by rule, in their own language
         reply["intent"] = got["intent"]; parts.append(got["say"]); reply["actions"] += got["actions"]
         if got.get("confirm"): reply["confirm"] = got["confirm"]      # a talk: nothing is kept before the person's yes
