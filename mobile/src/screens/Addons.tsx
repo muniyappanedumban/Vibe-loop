@@ -1,3 +1,4 @@
+import { sayWith } from '../lib/sayWith';
 import { vsp } from '../theme/tokens';
 import { ListLoading, EmptyNote } from '../components/ListStates';
 import { niceDay } from '../lib/niceDay';
@@ -212,7 +213,7 @@ function HushTabScreen({ route }: any) {
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : d.tabs.map(t => <Card key={t.id} style={{ marginTop: S.md }}>
       <View style={{ flexDirection: 'row' }}><Text style={[T.h3, { flex: 1 }]}>{t.title}</Text><Text style={T.h3}>{money(t.amount, t.currency)}</Text></View>
-      <Text style={T.small}>{$t("app.screens.Addons.paid_by", "Paid by")} {t.paidBy?.name} · {ago(t.at)}</Text>
+      <Text style={T.small}>{sayWith($t('app.screens.Addons.paid_by', "Paid by {x}"), t.paidBy?.name)} · {ago(t.at)}</Text>
       {t.split.map(s => <Row key={s.user?.id} icon={s.settled ? 'check' : 'clock'} tint={s.settled ? C.money : C.tangerine} title={s.user?.name ?? '—'} sub={money(s.share, t.currency)}
         right={!s.settled ? <Btn small kind="ghost" title={$t("app.screens.Addons.settled", "Settled")} onPress={() => settle(t, s.user?.id)} /> : <Tag label={$t("app.screens.Addons.settled_2", "SETTLED")} color={noGreen('#0D795C')} bg={C.mintSoft} />} />)}
       {t.mine && t.split.some(s => !s.settled) ? <RemindButton tabId={t.id} show={show} /> : null}
@@ -251,7 +252,7 @@ export function SafeArrival() {
       {warning ? <Text accessibilityRole="alert" style={[T.body, { color: C.danger, marginTop: 6, fontWeight: '700' }]}>{warning}</Text> : null}
       {d.mine.clockOk === false ? <Text accessibilityRole="alert" style={[T.body, { color: C.danger, marginTop: 6, fontWeight: '700' }]}>{$t("app.screens.Addons.safe_clock", "Alerts may be late right now. Tell someone yourself when you expect to arrive.")}</Text> : null}
       {warning ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}><Btn small title={$t("app.screens.Addons.safe_choose", "Choose someone else")} onPress={() => { setW([]); setChoose(true); }} />{d.mine.status === 'alerted' || reach(d.mine) === 'nobody' ? <Btn small kind="danger" title={$t("app.screens.Addons.call_112", "Call 112")} onPress={() => { Linking.openURL('tel:112').catch(() => show($t("app.screens.Addons.dial_112", "Dial 112 on your phone"), 'err')); }} /> : null}</View> : null}
-      <Text style={[T.h2, { marginTop: 4 }]}>{$t("app.screens.Addons.check_in_by", "Check in by")} {when(d.mine.dueAt)}</Text>
+      <Text style={[T.h2, { marginTop: 4 }]}>{sayWith($t('app.screens.Addons.check_in_by', "Check in by {x}"), when(d.mine.dueAt))}</Text>
       <Text style={T.small}>{d.mine.note || 'No note'} · watching: {d.mine.watchers.map(x => x?.name).join(', ')}</Text>
       <Btn title={$t("app.screens.Addons.i_ve_arrived_safely", "I’ve arrived safely")} icon="check" style={{ marginTop: S.md }} disabled={busy} onPress={() => act('arrived')} />
       {home ? <Fx on={moHome} kind="slide" trigger={home} style={{ alignSelf: 'center', marginTop: 8 }}><View accessible accessibilityLabel={$t("app.screens.Addons.arrived_home", "Arrived home")}><Icon name="home" size={30} color={C.violet} /></View></Fx> : null}

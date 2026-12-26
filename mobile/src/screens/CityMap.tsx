@@ -1,6 +1,7 @@
 // City view (maps, owner 13 Dec 2026; off). A map of public places inside Places and travel: drag to move, + and - to zoom, tap a pin.
 // The background is the one the admin chose for every map; none chosen = a plain ground with the pins. Layers (metro, buses, airports) each
 // have their own admin switch. Only imported public places are shown: never a person, and the phone's own position is never asked for.
+import { sayWith } from '../lib/sayWith';
 import { AskRajiBtn } from '../components/AskRajiBtn';
 import { TourSpot } from '../components/Tour';
 import { vfs, vsp } from '../theme/tokens';
@@ -278,7 +279,7 @@ export function CityMap({ route, navigation }: any) {
               <Text style={T.small}>{$t("app.screens.CityMap.keep_note", "Saves the map of the city and its places on this phone. Uses storage and data while saving; Wi-Fi is better.")}</Text>
               {sizeOn && !prog ? <View style={{ flexDirection: 'row', gap: 8, marginTop: S.sm }}>{([[2, $t('app.screens.CityMap.size_small', 'Small')], [1, $t('app.screens.CityMap.size_medium', 'Medium')], [0, $t('app.screens.CityMap.size_full', 'Full detail')]] as const).map(([d, n]) => <Chip key={d} label={n} active={drop === d} onPress={() => setDrop(d)} />)}</View> : null}
               {!prog ? <Btn small icon="download" title={$t("app.screens.CityMap.keep", "Save for offline")} onPress={() => keepCity(city)} style={{ marginTop: S.sm, alignSelf: 'flex-start' }} /> : null}</>}
-          {prog ? <View style={{ marginTop: S.sm }}><Text style={T.small} accessibilityLiveRegion="polite">{prog[1] ? `${$t("app.screens.CityMap.saving", "Saving")} ${prog[0]} / ${prog[1]} · ${$t("app.screens.CityMap.about", "about")} ${packMb(prog[1])} MB` : $t("app.screens.CityMap.starting", "Getting ready…")}</Text>
+          {prog ? <View style={{ marginTop: S.sm }}><Text style={T.small} accessibilityLiveRegion="polite">{prog[1] ? `${$t("app.screens.CityMap.saving", "Saving")} ${prog[0]} / ${prog[1]} · ${sayWith($t('app.screens.CityMap.about', "about {x}"), `${packMb(prog[1])} MB`)}` : $t("app.screens.CityMap.starting", "Getting ready…")}</Text>
             <View style={{ height: 6, borderRadius: 3, backgroundColor: C.line, marginTop: 6, overflow: 'hidden' }}><View style={{ height: 6, borderRadius: 3, backgroundColor: C.violet, width: `${prog[1] ? Math.round(prog[0] / prog[1] * 100) : 0}%` }} /></View>
             <Btn small kind="ghost" title={$t("app.screens.CityMap.stop", "Stop")} onPress={() => { stop.current = true; }} style={{ marginTop: S.sm, alignSelf: 'flex-start' }} /></View> : null}
         </Card> : null}</View>

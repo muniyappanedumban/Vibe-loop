@@ -1,5 +1,6 @@
 // Add-on batch 14 (Hush) — Night Owl Mode · Group Roles · Shared Shopping List · Polls with Deadlines · Voice Note Notes · Chat Streak.
 // Chat-bound screens take route.params.convId. Everything talks to /addons/b14/*; the server enforces every rule and the addons.hush.* switches (403 when off).
+import { sayWith } from '../../lib/sayWith';
 import { many } from '../../lib/plural';
 import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { vsp } from '../../theme/tokens';
@@ -199,7 +200,7 @@ function HushDeadlinePollsScreen({ route }: any) {
         <Text style={[T.h3, { flex: 1 }]}>{p.question}</Text>
         <Ev motionKey="hush.r72_hush_messages_deadline_bar_drain" kind="rise" when={!p.closed} trigger={p.closed ? 'closed' : left(p.closesAt)}><Tag label={p.closed ? 'CLOSED' : left(p.closesAt).toUpperCase()} color={p.closed ? C.inkSoft : C.violet} /></Ev>
       </View>
-      <Text style={[T.small, { marginTop: 2 }]}>{$t("app.screens.extras.B14.by", "by")} {p.createdBy?.name ?? 'someone'} · {p.voters} {$t("app.screens.extras.B14.voted", "voted ·")} {p.closed ? 'closed' : 'closes'} {clock(p.closed && p.result ? p.result.closedAt : p.closesAt)}</Text>
+      <Text style={[T.small, { marginTop: 2 }]}>{sayWith($t('app.screens.extras.B14.by', "by {x}"), p.createdBy?.name ?? 'someone')} · {p.voters} {$t("app.screens.extras.B14.voted", "voted ·")} {p.closed ? 'closed' : 'closes'} {clock(p.closed && p.result ? p.result.closedAt : p.closesAt)}</Text>
       {p.options.map(o => { const pct = p.voters ? Math.round(100 * o.votes / p.voters) : 0; const won = p.closed && p.result?.winners.includes(o.i);
         return <Pressable key={o.i} disabled={p.closed} onPress={() => quiet(act('POST', `/addons/b14/polls/${p.id}/vote`, { option: o.i }))} accessibilityRole="button" style={{ marginTop: 10 }}>
           <View style={{ flexDirection: 'row', marginBottom: 4 }}>
@@ -264,7 +265,7 @@ function HushChatStreakScreen({ route, navigation }: any) {
       {flame && d.freeze ? <><FlameCard d={d} busy={busy} onFreeze={freeze} onWrite={() => navigation.navigate('ChatRoom', { id: cid })} />{no ? <Text style={[T.small, { color: C.danger, marginTop: 6 }]} accessibilityLiveRegion="polite">{no}</Text> : null}</> : <Card style={{ alignItems: 'center', backgroundColor: d.atRisk ? C.pinkSoft : C.violetSoft }}>
         <Icon name="flame" size={40} color={d.current ? C.violet : C.inkSoft} />
         <Text style={T.h1}>{d.current}</Text>
-        <Text style={T.small}>{$t("app.screens.extras.B14.day_streak_with", "day flame with")} {d.with?.name ?? 'them'} · best {d.best}</Text>
+        <Text style={T.small}>{sayWith($t('app.screens.extras.B14.day_streak_with', "day flame with {x}"), d.with?.name ?? 'them')} · best {d.best}</Text>
         <View style={{ marginTop: 8 }}><Tag label={d.todayDone ? 'TODAY COUNTED' : d.atRisk ? (d.iSentToday ? `WAITING ON ${(d.with?.name ?? 'THEM').toUpperCase()}` : 'SEND A MESSAGE TODAY') : 'START ONE TODAY'} color={d.todayDone ? C.money : C.violet} /></View>
       </Card>}
       <Text style={[T.h3, { marginTop: S.lg }]}>{$t("app.screens.extras.B14.last_14_days", "Last 14 days")}</Text>

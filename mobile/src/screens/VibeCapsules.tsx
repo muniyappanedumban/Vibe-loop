@@ -1,5 +1,6 @@
 // R167-08 VibeCapsule, Glow part (tab vibeloop7): capsules to myself and on my own Drop (GET/POST /vibe-capsules). A capsule into a chat is a planned
 // message (tab vibeloop2's chat). features.vibeCapsule (strict OFF), Time Capsules' own switch and my own off, asked by the server.
+import { sayWith } from '../lib/sayWith';
 import React, { useEffect, useState } from 'react';
 import { askPlace } from '../lib/placePerm';
 import { Text } from 'react-native';
@@ -51,7 +52,7 @@ export function VibeCapsules({ route, navigation }: any) {
     {on && placeOn && !postId ? <>
       <Field value={q} onChangeText={setQ} maxLength={80} placeholder={$t("app.screens.VibeCapsules.place_ph", "Or open it at a place")} onSubmitEditing={find} />
       {found.map(p => <Row key={p.placeId} icon="search" title={p.name} onPress={() => { setSpot(p); setFound([]); }} />)}
-      {spot ? <Btn title={`${$t("app.screens.VibeCapsules.seal_at", "Seal for a week, open at")} ${spot.name}`} disabled={!title.trim() || !text.trim()} onPress={makeAt} style={{ marginTop: S.sm }} /> : null}
+      {spot ? <Btn title={sayWith($t('app.screens.VibeCapsules.seal_at', "Seal for a week, open at {x}"), spot.name)} disabled={!title.trim() || !text.trim()} onPress={makeAt} style={{ marginTop: S.sm }} /> : null}
     </> : null}
     {on && d ? d.filter(c => c.sealed && spots[c.id] && c.unlockAt <= Date.now()).map(c => <Btn key={`here-${c.id}`} kind="ghost" title={`${$t("app.screens.VibeCapsules.im_here", "I'm here")}: ${c.title}`} onPress={() => here(c.id)} style={{ marginTop: S.sm }} />) : null}
     {on && d ? d.map(c => <Mo key={c.id} motionKey="glow.interest_chips" trigger={c.sealed}><Row icon="library" title={c.title} sub={c.sealed ? date(new Date(c.unlockAt), { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' }) : (c.text ?? '')} /></Mo>) : null}

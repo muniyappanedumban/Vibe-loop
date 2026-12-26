@@ -18,7 +18,7 @@ SLOTS = {"single": ("Single plan", "1d", True, "A short pass, paid once."), "wee
          "individual": ("Individual plan", "month", True, "For one person, only the features you tick."), "all": ("Complete plan", "month", True, "Every paid feature, also new ones.")}
 LENGTHS = ("1d", "week", "month", "60d", "180d", "year")
 NAMES = {"auto_edits": "Automatic edits", "hd_download": "HD downloads", "watermark_free": "No watermark", "uhd_download": "4K downloads", "extra_storage": "More storage", "advanced_filters": "Advanced filters",
-         "magic_filters": "Magic filters", "story_analytics": "Story numbers", "longer_moments": "Longer Moments", "custom_moment_labels": "Own Moment labels", "priority_support": "Faster support", "creator_tools_pro": "Creator tools",
+         "magic_filters": "Magic filters", "story_analytics": "Story numbers", "longer_moments": "Longer stories", "custom_moment_labels": "Own story labels", "priority_support": "Faster support", "creator_tools_pro": "Creator tools",
          "ad_free_glow": "Glow without ads", "business_team": "Business team", "business_updates": "More business updates", "ads_manager": "Ads Manager", "watch_party": "Watch Party"}
 
 def names(keys) -> list[str]: return [NAMES.get(k, k.replace("_", " ").capitalize()) for k in keys]

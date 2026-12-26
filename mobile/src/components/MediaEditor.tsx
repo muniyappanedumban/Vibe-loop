@@ -1,5 +1,6 @@
 // Darkroom editor for picked (or already-posted) photos and videos: size presets, drag-to-position crop, zoom,
 // rotate, flip, 47 Vibe Lens filters (incl. India festival presets), my saved presets and light. Edit one item, or "Apply to all". Replace or delete from here too.
+import { sayWith } from '../lib/sayWith';
 import { vfs } from '../theme/tokens';
 import { t as $t, useConfig } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
@@ -154,7 +155,7 @@ export function MediaEditor({ items, startId, visible, onClose, onSave, onSaveAl
                 <Pressable hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }} key={p.id} onPress={() => set({ filter: p.filter, light: p.light })} accessibilityRole="button" accessibilityLabel={`LoopVib preset ${p.name}`} style={[st.preset, e.filter === p.filter && e.light === p.light && { borderColor: brand }]}><Text style={st.presetT}>✦ {p.name}</Text></Pressable>))}
               {presets.filter(p => presetOk(p.filter)).map(p => (
                 <Pressable hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }} key={p.id} onPress={() => set({ filter: p.filter, light: p.light })} onLongPress={() => removePreset(p.id)} accessibilityRole="button" accessibilityLabel={`My preset ${p.name}`} accessibilityHint={$t("app.components.MediaEditor.long_press_to_delete", "Long press to delete")} style={[st.preset, e.filter === p.filter && e.light === p.light && { borderColor: brand }]}><Text style={st.presetT}>{p.name}</Text></Pressable>))}
-              {presets.length ? <Text style={st.presetHint}>{$t("app.components.MediaEditor.long_press_to_delete_up_to", "Long-press to delete · up to")} {MAX_PRESETS}</Text> : null}
+              {presets.length ? <Text style={st.presetHint}>{sayWith($t('app.components.MediaEditor.long_press_to_delete_up_to', "Long-press to delete · up to {x}"), MAX_PRESETS)}</Text> : null}
             </ScrollView>
           </>) : (
             <View style={st.lightRow}>

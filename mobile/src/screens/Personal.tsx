@@ -1,6 +1,7 @@
 // CAT10K personal tools: Focus modes (M025), Tasks (M036) and Notes (M037).
 // Server: /me/focus*, /me/planner/tasks*, /me/notes*. Each is switched by the admin catalogue (catalog.off in /app-config);
 // the server refuses switched-off actions (403), so the screens only show what is on.
+import { sayWith } from '../lib/sayWith';
 import { ListLoading, EmptyNote } from '../components/ListStates';
 import { plainKind } from '../lib/plainState';
 import React, { useCallback, useState } from 'react';
@@ -32,7 +33,7 @@ function SleepTimes({ s, save }: { s: { on: boolean; from: number; to: number } 
   const from = s?.from ?? 22, to = s?.to ?? 7; const put = (x: object) => save({ on: true, from, to, tzOffsetMin: -new Date().getTimezoneOffset(), ...x });
   return <View style={{ gap: 8, marginTop: 4 }}>
     <ToggleRow label={$t('app.screens.Personal.sleep_nightly', 'Every night, {a} to {b}').replace('{a}', hourWords(from)).replace('{b}', hourWords(to))} value={!!s?.on} onChange={v => put({ on: v })} />
-    {s?.on ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{[20, 21, 22, 23, 0].map(h => <Chip key={h} label={`${$t('app.screens.Personal.sleep_from', 'From')} ${hourWords(h)}`} active={from === h} onPress={() => put({ from: h })} />)}{[5, 6, 7, 8].map(h => <Chip key={h} label={`${$t('app.screens.Personal.sleep_to', 'To')} ${hourWords(h)}`} active={to === h} onPress={() => put({ to: h })} />)}</View> : null}
+    {s?.on ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{[20, 21, 22, 23, 0].map(h => <Chip key={h} label={sayWith($t('app.screens.Personal.sleep_from', 'From {x}'), hourWords(h))} active={from === h} onPress={() => put({ from: h })} />)}{[5, 6, 7, 8].map(h => <Chip key={h} label={sayWith($t('app.screens.Personal.sleep_to', 'To {x}'), hourWords(h))} active={to === h} onPress={() => put({ to: h })} />)}</View> : null}
   </View>;
 }
 

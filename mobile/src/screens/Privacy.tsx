@@ -1,5 +1,6 @@
 // Privacy & standing: Delete account (grace period + cancel), Download my data, Account standing + appeals.
 // Server: /me/delete, /me/deletion, /me/deletion/cancel, /me/export, /me/standing, /appeals. Admin switches: privacy.*, safety.*.
+import { sayWith } from '../lib/sayWith';
 import { ListLoading, EmptyNote } from '../components/ListStates';
 import { saveText } from '../lib/savePng';
 import { noGreen } from '../theme/skylineTheme';
@@ -63,7 +64,7 @@ export function DeleteAccount({ navigation }: any) {
           <Mo motionKey="both.r72_shared_delete_steps_plain" now><Card style={{ borderColor: C.danger }}>
             <Text style={T.h3}>{$t("app.screens.Privacy.your_account_is_scheduled_for_deletion", "Your account is scheduled for deletion")}</Text>
             <Text style={[T.small, { marginVertical: 8 }]}>{d.erasureHeld ? 'It will be fully erased after a review, within the period the law allows.' : `It will be erased on ${d.deleteAt ? when(d.deleteAt) : 'soon'}.`} {$t("app.screens.Privacy.changed_your_mind_keep_it", "Changed your mind? Keep it.")}</Text>
-            {d.waits ? <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.Privacy.there_is", "There is")} {d.waits}. The account stays hidden from others and is erased once that is settled.</Text> : null}
+            {d.waits ? <Text style={[T.small, { marginBottom: 8 }]}>{sayWith($t('app.screens.Privacy.there_is', "There is {x}"), d.waits)}. The account stays hidden from others and is erased once that is settled.</Text> : null}
             <Btn title={busy ? 'Working…' : 'Keep my account'} kind="ink" disabled={busy} onPress={cancel} />
           </Card></Mo>
         ) : (

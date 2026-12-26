@@ -1,3 +1,4 @@
+import { sayWith } from '../lib/sayWith';
 import { hueGround } from '../lib/contrast';
 import { topEdge } from '../lib/topEdge';
 import { vfs, vsp } from '../theme/tokens';
@@ -97,7 +98,7 @@ export function Wellbeing() {
           const active = b.v ? p.bedtime?.startMin === b.v.startMin && p.bedtime?.endMin === b.v.endMin : !p.bedtime;
           return <Chip key={b.label} label={b.label} active={active} onPress={() => save(b.v ? { bedtime: b.v } : { clearBedtime: true })} />;
         })}</View>
-        {p.bedtime ? <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Insights.quiet_from", "Quiet from")} {hhmm(p.bedtime.startMin)} {$t("app.screens.Insights.to", "to")} {hhmm(p.bedtime.endMin)}{s.bedtimeNow ? ' · on now' : ''}</Text> : null}
+        {p.bedtime ? <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Insights.quiet_from", "Quiet from")} {sayWith($t('app.screens.Insights.to', "{y} to {x}"), hhmm(p.bedtime.endMin), hhmm(p.bedtime.startMin))}{s.bedtimeNow ? ' · on now' : ''}</Text> : null}
       </CollapsibleSection>
       <Card style={{ marginTop: S.md }}>
         <Row title={$t("app.screens.Insights.quiet_mode", "Quiet mode")} sub={$t("app.screens.Insights.hold_notifications_until_you_turn_this_o", "Hold notifications until you turn this off")} right={<Toggle label={$t("app.screens.Insights.quiet_mode", "Quiet mode")} value={!!p.quietMode} onChange={v => save({ quietMode: v })} />} />
@@ -284,7 +285,7 @@ export function Copyright({ navigation }: any) {
           {x.againstMe.length ? x.againstMe.map((n: any) => (
             <Card key={n.id} style={{ marginBottom: S.sm }}>
               <Mo motionKey="both.r72_shared_claim_status_steps" trigger={n.status}><Text style={T.h3}>{STATUS[n.status] ?? n.status}</Text></Mo>
-              <Text style={T.small}>{$t("app.screens.Insights.claim_by", "Claim by")} {n.claimantName} · {ago(n.at)}</Text>
+              <Text style={T.small}>{sayWith($t('app.screens.Insights.claim_by', "Claim by {x}"), n.claimantName)} · {ago(n.at)}</Text>
               <Text style={[T.body, { marginTop: 6 }]} numberOfLines={3}>{n.work}</Text>
               {n.decisionNote ? <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Insights.note", "Note:")} {n.decisionNote}</Text> : null}
               {n.status === 'taken_down' ? <Btn small kind="ghost" title={$t("app.screens.Insights.send_a_counter_notice", "Send a counter-notice")} onPress={() => setCounterFor(n.id)} style={{ marginTop: 8 }} /> : null}

@@ -564,6 +564,26 @@ def invite(token: str, req: Request):
     r.headers["Cache-Control"] = "no-store"; r.headers["Referrer-Policy"] = "no-referrer"
     return r
 
+@router.get("/form/{code}", response_class=HTMLResponse)
+def form_page(code: str, req: Request, db: Session = Depends(get_db)):
+    """Where the web link of a lead form lands: who asks, why and what, as GET /f/{code} says it, and one button that opens the form in the app. A form that is off, held, closed or full isn't found."""
+    from .realtime import feature
+    from .lead_billing import apply_fee
+    from .routes_leadforms import _by_code
+    if not re.fullmatch(r"[A-Za-z0-9_-]{8,40}", code): return not_found(req)
+    try: _, f = _by_code(db, code)
+    except HTTPException: return not_found(req)
+    who = db.get(M.User, f.owner_id)
+    if who is None or feature(db, who, "leadForms") is not True: return not_found(req)      # the switch as it stands for the business that asks
+    c = cfg(req); play = c["play"]; get = f'<p>{store_buttons(c)}</p>' if play or c["ios"] else ""; who = who.name; to = f"open/LeadFormFill?code={code}"
+    fb = f";S.browser_fallback_url={quote(play, safe='')}" if play else ""
+    url = f"intent://{to}#Intent;scheme=loopvib;package=app.vibeloop.mobile{fb};end" if "Android" in req.headers.get("user-agent", "") else f"loopvib://{to}"
+    asks = ", ".join([{"pin": "PIN code"}.get(x, x.replace("_", " ").capitalize()) for x in f.spec.get("fields", [])] + [q["label"] for q in f.spec.get("questions", [])])
+    r = page(req, f"{f.name} · LoopVib", f"A form from {who}.", f'<h1>{E(f.name)}</h1><p>From {E(who)}</p><p>{E(f.purpose or "")}</p>' + (f'<p class="muted">It asks for: {E(asks)}. Answers are kept for {int(f.retention_days)} days.</p>' if asks else "") + (f"<p>It costs ₹{fee / 100:,.2f} to send this form.</p>".replace(".00 ", " ") if (fee := apply_fee(db, f)) else "")
+             + f'<p><a class="cta" href="{E(url)}">Fill in on LoopVib</a></p><p class="muted">You need a LoopVib account. Nothing is sent before you agree.</p>{get}', path="/form", index=False)
+    r.headers["Cache-Control"] = "no-store"; r.headers["Referrer-Policy"] = "no-referrer"
+    return r
+
 @router.get("/open/{kind}/{ref}", response_class=HTMLResponse)
 def open_app(kind: str, ref: str, req: Request, db: Session = Depends(get_db)):
     """openInApp (OFF): Android opens the app by its intent link; a phone without the app goes on to Google Play, or back to the page when no store

@@ -52,6 +52,7 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
     { route: 'KolamMaker', label: 'Kolam', sub: 'A new one each time, or the one of your name', icon: 'star', needs: 'kolamMaker' },
     { route: 'BeatMaker', label: 'Beat maker', sub: 'Tap squares, make a loop, send it to a friend', icon: 'music', needs: 'beatMaker' },
     { route: 'GameMaker', label: 'Game maker', sub: 'Your own small game in one minute', icon: 'trophy', needs: 'gameMaker' },
+    { route: 'HandWrite', label: 'Write by hand', sub: 'Your finger writes, it becomes text', icon: 'text', needs: 'handWrite' },
     { route: 'KnowIt', label: 'Know it', sub: 'Point at a bird, a plant or a thing and read its name', icon: 'search', needs: 'knowIt' },
     { route: 'PoseCoach', label: 'Pose coach', sub: 'Counts squats and looks at your yoga pose', icon: 'motion', needs: 'poseCoach' },
     { route: 'StarMap', label: 'Star map', sub: 'Hold the phone up: these stars are there now', icon: 'star', needs: 'starMap' },

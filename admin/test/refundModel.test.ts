@@ -12,7 +12,7 @@ test('an amount that can\'t be read is a mistake, never "all of it"', () => {
 });
 test('no more than what is left, and only of a paid payment', () => {
   assert.equal(amountProblem('', b()), ''); assert.equal(amountProblem('66.67', b({ back: 3_333, left: 6_667 })), ''); assert.match(amountProblem('66.68', b({ back: 3_333, left: 6_667 })), /Only ₹66\.67/);
-  assert.equal(amountProblem('', b({ status: 'voided' })), ''); assert.match(backLine(b({ status: 'voided' })), /paid after it was cancelled · ₹100 can still go back/);      // the money came although it was cancelled
+  assert.equal(amountProblem('', b({ status: 'voided' })), ''); assert.match(backLine(b({ status: 'voided' })), /cancelled, but ₹100 came · ₹100 can still go back/); assert.match(backLine(b({ status: 'voided', came: 9_900, left: 9_900 })), /but ₹99 came · ₹99 can still go back/);      // the money came although it was cancelled
   assert.match(amountProblem('', b({ status: 'voided', left: 0 })), /Only a paid payment/); assert.match(amountProblem('', b({ status: 'voided', left: 0, back: 10_000 })), /Everything has gone back/);
   assert.match(amountProblem('', b({ left: 0, coming: 10_000 })), /on its way/); assert.match(amountProblem('', b({ status: 'refunded', left: 0 })), /has gone back already/); assert.match(amountProblem('', b({ status: 'chargeback', left: 0 })), /Only a paid payment/);
 });

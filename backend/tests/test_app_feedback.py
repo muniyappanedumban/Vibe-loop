@@ -69,3 +69,10 @@ def test_public_retention_view(client, admin):
     r = client.get("/retention/policy").json()
     hist = next(i for i in r["items"] if i["what"] == "Your search history")
     assert hist == {"what": "Your search history", "days": 90, "text": "Deleted after 90 days"} and r["dataRequestDays"] >= 1
+
+
+def test_a_note_keeps_no_number_address_or_code(client, riya, monkeypatch):
+    monkeypatch.setitem(R.BASE["features"], "feedbackAnytime", True); cache.clear() if hasattr(cache, "clear") else None
+    r = client.post("/feedback/anytime", headers=riya, json={"score": 1, "note": "Calls drop every 10 minutes. Ring me on 98765 43210 or meera@example.com, my OTP is 482913"}); assert r.status_code == 200, r.text
+    with SessionLocal() as db: note = db.scalars(select(M.KV).where(M.KV.ns == F.NS)).one().value["note"]
+    assert note.startswith("Calls drop every 10 minutes") and not any(x in note for x in ("98765", "43210", "meera", "482913")), note

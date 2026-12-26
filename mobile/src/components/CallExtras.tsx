@@ -1,5 +1,6 @@
 // During a call, for one person and for groups (owner, 15 Dec; backend call_extras.py, all OFF): messages to everyone or one person with small text
 // over the call, emoji that fit the call, the caller's name said aloud, and moving rings and buttons. The one place for these: both call pages use it.
+import { sayWith } from '../lib/sayWith';
 import { vfs, vsp } from '../theme/tokens';
 import { liveSheet } from '../theme/liveSheet';
 import React, { useEffect, useRef, useState } from 'react';
@@ -82,7 +83,7 @@ export function CallExtrasLayer({ callId, live, group, people, host, feel: feel0
   const react = (e: string) => { const t = mayReact(times.current, Date.now()); if (!t || !callId) return; times.current = t; if (rtSend({ type: T + 'react', callId, emoji: e, ...(group ? {} : { feel }) })) float(e); };
   const pick = (f: Feel) => { if (callId && rtSend({ type: T + 'feel', callId, feel: f })) setFeel(f); };
   const nameOf = (id?: string) => people.find(p => p.id === id)?.name ?? $t('app.CallExtras.you_small', 'you'); const set = x.emoji?.[feel] ?? [];
-  const whom = (l: Line) => !group ? l.who : l.to ? `${l.who} ${$t('app.CallExtras.to', 'to')} ${nameOf(l.to)}` : `${l.who} ${$t('app.CallExtras.to_everyone', 'to everyone')}`;
+  const whom = (l: Line) => !group ? l.who : l.to ? sayWith($t('app.CallExtras.to', '{y} to {x}'), nameOf(l.to), l.who) : `${l.who} ${$t('app.CallExtras.to_everyone', 'to everyone')}`;
   return <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>{fly.map(f => <Fly key={f.id} emoji={f.e} left={f.left} still={still} done={() => setFly(a => a.filter(z => z.id !== f.id))} />)}</View>
     <View pointerEvents="box-none" onLayout={e => onTall?.(Math.round(e.nativeEvent.layout.height))} style={{ position: 'absolute', left: 12, right: 12, bottom: bottom + up, gap: 8 }}>

@@ -1,3 +1,4 @@
+import { sayWith } from '../../lib/sayWith';
 import { vsp } from '../../theme/tokens';
 import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { noGreen } from '../../theme/skylineTheme';
@@ -226,7 +227,7 @@ function PollOfPlansScreen({ route }: any) {
     {!d ? <Wait err={err} retry={reload} /> : d.map(p => <Ev key={p.id} motionKey="hush.r72_squad_moods_hoods_plan_winner_rise" kind="rise"><Card style={{ marginTop: S.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={[T.h3, { flex: 1 }]}>{p.title}</Text>
         {p.closed ? <Tag label={$t("app.screens.extras.B17.locked_in", "LOCKED IN")} color={noGreen("#0D795C")} /> : <Tag label={`${p.responded} REPLIED`} />}</View>
-      <Text style={[T.small, { marginTop: 2 }]}>{p.place ? `${p.place} · ` : ''}{$t("app.screens.extras.B17.by", "by")} {p.createdBy?.name ?? 'someone'} · {ago(p.at)}</Text>
+      <Text style={[T.small, { marginTop: 2 }]}>{p.place ? `${p.place} · ` : ''}{sayWith($t('app.screens.extras.B17.by', "by {x}"), p.createdBy?.name ?? 'someone')} · {ago(p.at)}</Text>
       <OnMap place={p.place} side="hush" />
       {p.slots.map(s => { const final = p.finalSlot === s.i; const best = !p.closed && p.best === s.i; const mine = p.myTicks.includes(s.i);
         return <Pressable key={s.i} disabled={p.closed || busy} onPress={() => tick(p, s.i)} accessibilityRole="checkbox" accessibilityState={{ checked: mine }} aria-checked={mine}

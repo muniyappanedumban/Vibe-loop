@@ -5550,6 +5550,13 @@
   "place": "Me",
   "status": "development"
  },
+ "handWrite": {
+  "name": "Write by hand",
+  "purpose": "Write one letter at a time with a finger and it becomes text, in seven Indian scripts and English. All on the phone.",
+  "category": "future",
+  "place": "Me",
+  "status": "development"
+ },
  "knowIt": {
   "name": "Know it",
   "purpose": "Point the camera at a bird, a plant, an insect or a thing and read its name. It can be wrong. The picture stays on the phone.",

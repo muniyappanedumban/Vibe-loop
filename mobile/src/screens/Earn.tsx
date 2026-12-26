@@ -1,3 +1,4 @@
+import { sayWith } from '../lib/sayWith';
 import { vfs, vsp } from '../theme/tokens';
 import { ListLoading, EmptyNote } from '../components/ListStates';
 import { useSwitch } from '../lib/config';
@@ -100,7 +101,7 @@ function Overview({ bal, st, navigation, reload, show }: { bal: Balances; st: St
       <StatStrip wrap style={{ marginTop: S.md }} items={[
         { label: 'Pending', value: paise(bal.pending), money: true }, { label: 'Held', value: paise(bal.held), money: true },
         { label: 'Requested', value: paise(bal.payoutRequested), money: true }, { label: 'Paid out', value: paise(bal.paid), money: true }]} />
-      <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.Earn.new_earnings_stay_pending_for", "New earnings stay pending for")} {bal.holdDays} {$t("app.screens.Earn.days_refund_window_then_become_available", "days (refund window), then become available. Minimum cash-out")} {paise(bal.minPayout)}.</Text>
+      <Text style={[T.small, { marginTop: 8 }]}>{sayWith($t('app.screens.Earn.new_earnings_stay_pending_for_x', "New earnings stay pending for {x} days (refund window), then become available. Minimum cash-out"), bal.holdDays)} {paise(bal.minPayout)}.</Text>
       {countOn && nextAt ? <Mo motionKey="glow.r72_profile_creator_payout_day_countdown" style={{ marginTop: 8 }}><Card><Text style={T.h3}>{(() => { const d = Math.max(1, Math.ceil((nextAt.at - Date.now()) / 86400000)); return (d === 1 ? $t("app.screens.Earn.available_in_1_day", "{amt} becomes available tomorrow") : $t("app.screens.Earn.available_in_n_days", "{amt} becomes available in {n} days")).replace('{amt}', paise(nextAt.net)).replace('{n}', String(d)); })()}</Text>
         <Text style={T.small}>{date(new Date(nextAt.at), { day: 'numeric', month: 'numeric', year: 'numeric' })}</Text></Card></Mo> : null}
       <Btn title={bal.canRequestPayout ? 'Request payout' : `Cash-out opens at ${paise(bal.minPayout)}`} icon="cash" kind="ink" disabled={!bal.canRequestPayout}

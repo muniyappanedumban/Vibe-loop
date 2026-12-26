@@ -1,3 +1,4 @@
+import re
 """Gap parts 1 and 5 (vibeloop10): tracking links (trackLinks) and the dispatch desk (dispatchPlus), both OFF."""
 from app.config_resolver import BASE
 from app.db import SessionLocal
@@ -18,7 +19,8 @@ def test_tracking_link(client, people, monkeypatch):
     assert client.post("/shop-jobs/of/sop_t/links", headers=h2, json={}).status_code == 404      # not the buyer
     a = client.post("/shop-jobs/of/sop_t/links", headers=hb, json={"hours": 2}).json(); p = client.post("/shop-jobs/of/sop_t/links", headers=hb, json={"password": "rose1"}).json()
     v = client.post(f"/t/{a['token']}", json={}); assert v.status_code == 200 and v.json()["store"] == "Selvi Foods"
-    assert "blue gate" not in v.text and "Anu" not in v.text and "4821" not in v.text and "9000000001" not in v.text and "lat" not in v.text
+    # 4821 is the delivery code; a time in milliseconds can hold these digits by chance
+    assert "blue gate" not in v.text and "Anu" not in v.text and "4821" not in re.sub(r"\b\d{13}\b", "", v.text) and "9000000001" not in v.text and "lat" not in v.text
     assert client.get(f"/t/{a['token']}").status_code == 200
     assert client.post(f"/t/{p['token']}", json={"password": "nope"}).status_code == 404 and client.post(f"/t/{p['token']}", json={"password": "rose1"}).status_code == 200
     ls = client.get("/shop-jobs/of/sop_t/links", headers=hb).json()["links"]; assert {x["token"]: x["opens"] for x in ls} == {a["token"]: 1, p["token"]: 1}

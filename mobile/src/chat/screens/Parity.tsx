@@ -1,3 +1,4 @@
+import { sayWith } from '../../lib/sayWith';
 import { many } from '../../lib/plural';
 import { topEdge } from '../../lib/topEdge';
 import { mediaWords } from '../callWords';
@@ -639,7 +640,7 @@ export function SparkExtras({ id, to, mine, bottom, glow, tight, onHeight, onSen
     <View onLayout={size} style={{ position: 'absolute', left: 16, right: 16, bottom, gap: 8 }}>
       {open && finder ? null : <><StoryComments id={id} tight={tight} onBusy={onTyping} />
       <BlinkActions id={id} mine /></>}
-      <Pressable hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }} accessibilityRole="button" onPress={() => { if (!open && noViewers !== null) setAgain(n => n + 1); setOpen(!open); onTyping?.(!open); }} accessibilityLabel={$t("app.chat.screens.Parity.seen_by", "Seen by")} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><ChatIcon name="eye" size={18} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700' }}>{$t("app.chat.screens.Parity.seen_by", "Seen by")} {viewers ? viewers.length : ''}</Text></Pressable>
+      <Pressable hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }} accessibilityRole="button" onPress={() => { if (!open && noViewers !== null) setAgain(n => n + 1); setOpen(!open); onTyping?.(!open); }} accessibilityLabel={sayWith($t('app.chat.screens.Parity.seen_by', "Seen by {x}"), viewers ? viewers.length : '')} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><ChatIcon name="eye" size={18} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700', flexShrink: 1 }}>{sayWith($t('app.chat.screens.Parity.seen_by', "Seen by {x}"), viewers ? viewers.length : '')}</Text></Pressable>
       {open && finder && viewers?.length ? <View style={{ backgroundColor: 'rgba(0,0,0,.8)', borderRadius: 16, padding: vsp(12), maxHeight: 340 }}><SeenList id={id} list={viewers} dark show={m => onSent?.(m)} /></View> : open ? <View style={{ backgroundColor: 'rgba(0,0,0,.7)', borderRadius: 16, padding: vsp(12), maxHeight: 260 }}>{(viewers ?? []).map(v => <Ev key={v.user?.id} motionKey="glow.viewers_list" kind="rise"><Text style={{ color: '#fff', fontWeight: '700', paddingVertical: vsp(4) }}>{v.user?.name} · {when(v.viewedAt)}</Text></Ev>)}{!viewers?.length ? <Text style={{ color: '#fff' }}>{viewers ? $t("app.chat.screens.Parity.no_views_yet", "No views yet") : noViewers !== null ? noViewers || $t("app.ux6.load_failed", "Couldn't load this. Try again.") : $t("app.components.UI.loading", "Loading")}</Text> : null}</View> : null}
     </View>);
   return (

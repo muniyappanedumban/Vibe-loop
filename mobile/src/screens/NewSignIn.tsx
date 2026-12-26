@@ -1,5 +1,6 @@
 // Redesigned sign-in (owner order, 7 Dec): phone or email, a 6-digit code, then in. Reuses today's sign-in API (requestOtp, verifyOtp).
 // Shown only while features.newAuthUI is ON. Sign-up has one engine: the full SignIn sign-up (age, name, @ID, phone and email codes), opened from "Create an account". MFA and passkeys stay in SignIn too.
+import { sayWith } from '../lib/sayWith';
 import { vfs, vsp } from '../theme/tokens';
 import { SignInPromo } from '../components/SignInPromo';
 import React, { useState } from 'react';
@@ -49,7 +50,7 @@ export default function NewSignIn({ navigation }: { navigation: any }) {
       await goHomeAfterLogin(navigation, r);
     } catch (e: any) { failed(e); if (refusedByServer(e)) setCode(''); } finally { inFlight.current = false; setBusy(false); }
   };
-  const again = wait > 0 ? `${$t('app.screens.NewSignIn.again_in', 'New code in')} ${wait}s` : null;      // null: a new code may be asked for now
+  const again = wait > 0 ? sayWith($t('app.screens.NewSignIn.again_in', 'New code in {x}'), `${wait}s`) : null;      // null: a new code may be asked for now
   const onCode = (v: string) => { const d = v.replace(/\D/g, '').slice(0, 6); setCode(d); if (d.length === 6) verify(d); };
   if (sky) return <SkySignIn sky={sky} step={step} ident={ident} setIdent={setIdent} code={code} onCode={onCode} busy={busy} send={send} verify={() => verify()} sentTo={sent?.to ?? ident} demoCode={sent?.demoCode ?? null} demoSms={sent?.channel === 'sms'}
     back={() => { setStep('id'); setCode(''); setWait(0); }} create={() => navigation.navigate('SignIn', { tab: 'up' })} note={note} wait={again} toast={toast} />;
@@ -63,7 +64,7 @@ export default function NewSignIn({ navigation }: { navigation: any }) {
       </LinearGradient></Ev>
       <View style={[st.hero, { alignItems: look.align === 'center' ? 'center' : 'flex-start' }]}><Text style={st.eyebrow}>{$t('app.screens.NewSignIn.welcome', 'Welcome back')}</Text>
         <Text style={st.h1}>{step === 'id' ? $t('app.screens.NewSignIn.title', 'Sign in to LoopVib') : $t('app.screens.NewSignIn.enter_code', 'Enter the code')}</Text>
-        <Text style={st.sub}>{step === 'id' ? $t('app.screens.NewSignIn.sub', 'We send a 6-digit code. No password needed.') : `${$t('app.screens.NewSignIn.sent_to', 'Sent to')} ${ident}`}</Text></View>
+        <Text style={st.sub}>{step === 'id' ? $t('app.screens.NewSignIn.sub', 'We send a 6-digit code. No password needed.') : sayWith($t('app.screens.NewSignIn.sent_to', 'Sent to {x}'), ident)}</Text></View>
       <View style={authPanel(design(), isDark(), C.surface)}>{step === 'id' ? (<>
         <Text style={st.label}>{$t('app.screens.NewSignIn.id_label', 'Phone number or email')}</Text>
         <TextInput value={ident} onChangeText={setIdent} placeholder="98765 43210 or you@example.com" placeholderTextColor={C.inkSoft} autoCapitalize="none" autoCorrect={false} autoComplete="username" returnKeyType="send" onSubmitEditing={send} keyboardType="default" style={st.input} accessibilityLabel={$t('app.screens.NewSignIn.id_label', 'Phone number or email')} />

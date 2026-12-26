@@ -37,6 +37,16 @@ def test_being_here_does_not_move_it(client):
         ses.last_seen = M.now_ms() + 3; db.get(M.User, "u1").last_seen_at = M.now_ms() + 3; db.add(M.KV(ns="t_here", key="a", value={})); db.commit()
         assert cache.peek(R.WRITE_GEN) != after
 
+def test_old_answers_are_let_go(client, monkeypatch):
+    """Kept for seconds, so only the people of the last seconds are held: it used to grow to 20,000 answers, over 1 GB in every server process (long run, 26 Dec)."""
+    import time
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 30); R._PERSON.clear()
+    at = time.monotonic(); monkeypatch.setattr(time, "monotonic", lambda: at)
+    feats("usr_riya"); feats("u1"); assert len(R._PERSON) == 2
+    at += R.PERSON_TTL + 1; feats("u2"); assert len(R._PERSON) == 1
+    monkeypatch.setattr(R, "_PERSON_MAX", 2); feats("u1"); feats("usr_riya"); assert len(R._PERSON) == 2 and feats("usr_riya")
+    R._PERSON.clear()
+
 def test_off_when_config_cache_is_off(client, monkeypatch):
     monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); R._PERSON.clear()
     feats("usr_riya"); assert not R._PERSON

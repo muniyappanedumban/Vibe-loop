@@ -5,6 +5,7 @@ import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { Off, Quiet } from '../TurnOn';
 import { ask, sure } from '../Ask';
+import { paiseOf } from '../refundModel';
 import { firstPick, importedSay, numbers, type Imported, type Utr } from '../utrModel';
 import { WorkLine, useUrgentFirst } from './WorkMeta';
 import { Columns } from './AnyTable';
@@ -28,11 +29,11 @@ export function SellerWays({ write }: { write: boolean }) {
     <li><div className="grow"><b>Cash</b><small>At the door, to the driver or to the helper.</small></div><a className="btn sm ghost" href="#/joinfees">Set cash limits</a></li></ul>{msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
 }
 
-function UtrRow({ u, later, write, decide }: { u: Utr; /** staff had not found it before */ later?: boolean; write: boolean; decide: (u: Utr, ok: boolean, utr?: string) => void }) {
+function UtrRow({ u, later, write, decide, other }: { u: Utr; /** staff had not found it before */ later?: boolean; write: boolean; decide: (u: Utr, ok: boolean, utr?: string) => void; other: (u: Utr, utr: string) => void }) {
   const all = numbers(u), [no, setNo] = useState(firstPick(u));
   return <tr><td>{when(u.at)}</td><td>{u.orderId}{later ? null : <WorkLine q="upi" id={u.orderId} at={u.at} label={`the payment ${u.orderId}`} />}</td><td>{rs(u.amount)}</td>
     <td>{all.length > 1 ? <select aria-label={`Which number did you find for ${u.orderId}?`} value={no} disabled={!write} onChange={e => setNo(e.target.value)}>{all.map((n, i) => <option key={n} value={n}>{n}{i ? ' (sent before)' : ''}</option>)}</select> : u.utr}{u.inBank ? <div className="small">The bank statement shows {all.length > 1 ? u.inBank : 'it'}</div> : null}</td><td>{u.to ?? '—'}</td>
-    <td>{write ? <span className="row"><button className="btn sm" onClick={() => decide(u, true, no)}>{later ? 'Found now' : 'Paid'}</button>{later ? null : <button className="btn sm ghost" onClick={() => decide(u, false)}>Not found</button>}</span> : null}</td></tr>;
+    <td>{write ? <span className="row"><button className="btn sm" onClick={() => decide(u, true, no)}>{later ? 'Found now' : 'Paid'}</button>{later ? null : <button className="btn sm ghost" onClick={() => decide(u, false)}>Not found</button>}<button className="btn sm ghost" onClick={() => other(u, no)}>Another amount</button></span> : null}</td></tr>;
 }
 const UTR_HEAD = <thead><tr><th>Sent</th><th>Order</th><th>Amount</th><th>UTR</th><th>Paid to</th><th /></tr></thead>;
 
@@ -45,16 +46,21 @@ export function UtrChecks({ write }: { write: boolean }) {
     const note = ok ? 'Seen in the bank by the person who pressed Paid' : 'Not found in the bank';
     try { await api(`/admin/money/utr-checks/${encodeURIComponent(u.orderId)}`, { method: 'POST', body: { ok, note, ...(utr ? { utr } : {}) } }); again(); setMsg(ok ? `${rs(u.amount)} is marked paid. What they bought is open now.` : 'Not found. The person was told, and can send the number again.'); } catch (e) { setMsg((e as Error).message); }
   };
+  const other = async (u: Utr, utr: string) => {
+    setMsg(''); const said = await ask(`How much came with the number ${utr}, in rupees? The price is ${rs(u.amount)}. This payment is then cancelled, the money can go back on the Refunds page, and the person is asked to pay the exact amount.`); if (said === null) return;
+    const came = paiseOf(said); if (!came) { setMsg('Type the amount in rupees, for example 99 or 99.50.'); return; }
+    try { await api(`/admin/money/utr-checks/${encodeURIComponent(u.orderId)}`, { method: 'POST', body: { ok: false, came, utr, note: 'Seen in the bank with another amount' } }); again(); setMsg(`${rs(came)} is written down. Give it back on the Refunds page: ${u.orderId}`); } catch (e) { setMsg((e as Error).message); }
+  };
   const statement = async (f?: File) => { if (!f) return; try { const r = await api<Imported>('/admin/money/utr-statement', { method: 'POST', body: { csv: await f.text() } }); again(); setMsg(importedSay(r)); } catch (x) { setMsg((x as Error).message); } };
   return <Card title="Payments to your UPI ID">
     <p className="small muted">Look in your bank or UPI app for the same amount and the same 12-digit number (UTR). Found: press Paid. What the person bought opens at that moment.</p>
     {write ? <div className="row wrap"><label className="btn sm">Import bank statement (CSV)<input type="file" accept=".csv,text/csv" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; void statement(f); }} /></label>
       <span className="muted small">When the bank statement shows the same payment reference (UTR) and amount, the order is marked paid.</span></div> : null}
     {l.error ? <Off r={l} /> : !l.data ? <p className="loading">Loading…</p> : !l.data.items.length ? <p className="muted">Nothing waiting.</p>
-      : <table>{UTR_HEAD}<tbody>{first(l.data.items, u => u.orderId).map(u => <UtrRow key={u.orderId + u.utr} u={u} write={write} decide={(...x) => void decide(...x)} />)}</tbody></table>}
+      : <table>{UTR_HEAD}<tbody>{first(l.data.items, u => u.orderId).map(u => <UtrRow key={u.orderId + u.utr} u={u} write={write} decide={(...x) => void decide(...x)} other={(...x) => void other(...x)} />)}</tbody></table>}
     {msg ? <p className="small" role="status">{msg}</p> : null}
     {old.data?.items.length ? <details open={old.data.items.some(u => u.inBank)}><summary>Not found before, and still not paid ({old.data.items.length})</summary><p className="small muted">The money can come later, or somebody overlooked it. If you find it now, the payment is completed as usual.</p>
-      <table>{UTR_HEAD}<tbody>{old.data.items.map(u => <UtrRow key={u.orderId + u.utr} later u={u} write={write} decide={(...x) => void decide(...x)} />)}</tbody></table></details> : null}
+      <table>{UTR_HEAD}<tbody>{old.data.items.map(u => <UtrRow key={u.orderId + u.utr} later u={u} write={write} decide={(...x) => void decide(...x)} other={(...x) => void other(...x)} />)}</tbody></table></details> : null}
     {odd.data?.items.length ? <details><summary>What needs a look in the bank statements ({odd.data.items.length})</summary><ul className="small">{odd.data.items.slice(0, 30).map((x, i) => <li key={i}>{when(x.at)}: {x.utr}, {x.detail}</li>)}</ul></details> : null}
   </Card>;
 }

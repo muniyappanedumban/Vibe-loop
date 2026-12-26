@@ -1,5 +1,6 @@
 // Loop invitations: the creator's one-time code (made by the server), and the page where the invited person uses it.
 // Server: loop_invites.py. A code is sent in the body, never in an address.
+import { sayWith } from '../lib/sayWith';
 import React, { useEffect, useState } from 'react';
 import { Share, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -29,7 +30,7 @@ export function InviteCard({ id, invite, onClose }: { id: string; invite?: Invit
     <Text accessibilityRole="header" style={T.h3}>{$t("app.screens.LoopInvite.title", "Invite one person")}</Text>
     {ok ? <>
       <Text selectable accessibilityLabel={[...invite.code].join(' ')} style={[T.h2, { letterSpacing: 3, color: C.ink, marginVertical: 8 }]}>{invite.code}</Text>
-      <Text style={T.small}>{$t("app.screens.LoopInvite.until", "Works once, until")} {dateTime(invite.expiresAt)}</Text>
+      <Text style={T.small}>{sayWith($t('app.screens.LoopInvite.until', "Works once, until {x}"), dateTime(invite.expiresAt))}</Text>
     </> : invite?.used ? <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.LoopInvite.used", "This code was used.")}</Text> : null}
     {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, marginTop: 6 }]}>{err}</Text> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>

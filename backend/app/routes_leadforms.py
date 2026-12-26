@@ -184,7 +184,8 @@ def add_placement(fid: str, b: list[PlaceIn], u: M.User = Depends(current_user),
     for p in b:
         x = LeadPlacement(form_id=f.id, kind=p.kind, ref_id=p.refId, code=secrets.token_urlsafe(9)); db.add(x); out.append(x)
     db.flush(); audit(db, u.handle, "leadform.place", f"{f.id} {len(out)}"); db.commit()
-    return [{"id": x.id, "kind": x.kind, "refId": x.ref_id, "code": x.code, "link": f"/f/{x.code}"} for x in out]
+    from .public_site import site_base
+    base = site_base(); return [{"id": x.id, "kind": x.kind, "refId": x.ref_id, "code": x.code, "link": f"/f/{x.code}", "url": f"{base}/form/{x.code}" if base else None} for x in out]
 
 def _by_code(db: Session, code: str) -> tuple[LeadPlacement, LeadForm]:
     x = db.scalar(select(LeadPlacement).where(LeadPlacement.code == code, LeadPlacement.active == True))  # noqa: E712
