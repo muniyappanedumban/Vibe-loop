@@ -304,6 +304,7 @@ SETTINGS = [
     _s("limits.elderLateMinutes", "hush", "Medicine check: minutes before the family is told", "int", 45, True, min=10, max=240),
     _s("limits.bestTimeLeast", "glow", "Best time to post: fewest people in an hour before it is shown", "int", 30, True, min=10, max=1000),
     _s("limits.crossPostsDay", "glow", "Post once everywhere: posts a day for each app", "int", 2, True, min=1, max=20),
+    _s("limits.crossAccounts", "glow", "Accounts of one outside app a person can link", "int", 5, True, min=1, max=20),
     _s("limits.wordLinksPerDay", "global", "Links by message one creator can send in a day (comment a word)", "int", 200, True, min=0, max=10000),
     _s("limits.commentVideoMaxSec", "global", "Longest video reply in comments (seconds)", "int", 30, False, min=5, max=120),
     _s("limits.autoHideReports", "global", "Auto-hide a post after N reports (0 = off)", "int", 5, True, min=0, max=1000),

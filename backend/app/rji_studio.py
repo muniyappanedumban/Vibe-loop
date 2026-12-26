@@ -149,15 +149,23 @@ def _srt(script: str, sec: int) -> str:
     def ts(t): h, r = divmod(t, 3600); m, s_ = divmod(r, 60); return f"{int(h):02d}:{int(m):02d}:{int(s_):02d},{int((s_ % 1) * 1000):03d}"
     return "\n".join(f"{i + 1}\n{ts(i * each)} --> {ts((i + 1) * each)}\n{l}\n" for i, l in enumerate(lines))
 
+def _clone_there(cfg: dict) -> bool:
+    """Can a person's own voice be made at all: a program on this server, or the place staff filled for it (own_places.voiceOwnPlace)."""
+    from . import own_places, rji_avatar
+    return bool(cfg.get("voiceClone") and rji_avatar.present(cfg, "voiceClone") or own_places.place("voice"))
+
 def _clone_wav(db: Session, owner: M.User, j: dict, cfg: dict, out_wav: str) -> str | None:
     """The person's cloned voice, only when: admin voiceClone on, engine really installed, and the person left a consent sample they marked OK to clone."""
     from . import rji_avatar
     from .render import path_of
-    if not (cfg.get("voiceClone") and rji_avatar.present(cfg, "voiceClone")): return None
+    if not _clone_there(cfg): return None
     smp = db.get(M.KV, {"ns": NS, "key": f"voicesample:{owner.id}"}); v = (smp.value if smp else None) or {}
     if not v.get("cloneOk") or not v.get("url"): return None
     ref = next((p for ext in (".wav", ".m4a", ".mp3", ".ogg") if (p := path_of(v["url"] + ext)) and os.path.exists(p)), path_of(v["url"]))
     if not ref or not os.path.exists(ref): return None
+    if not (cfg.get("voiceClone") and rji_avatar.present(cfg, "voiceClone")):
+        from . import own_places
+        db.commit(); return own_places.own_voice(ref, v.get("cloneConsent") or v.get("consent") or "", j["script"], j["lang"], out_wav)
     return rji_avatar.clone_voice(cfg, ref, j["script"], j["lang"], out_wav)     # raises engine_waiting if it can't
 
 def _gone(db: Session, key: str, out: str) -> bool:
@@ -278,7 +286,7 @@ def allow_clone(b: AllowIn, u: M.User = Depends(current_user), db: Session = Dep
         return {"cloneReady": False, "note": "Turned off; your clips use our RAJI voice."}
     gate(db, u, "voiceClone", risk="low", count=False)          # their plan must allow a cloned voice
     cfg = config(db)
-    if not (cfg.get("voiceClone") and rji_avatar.present(cfg, "voiceClone")): raise HTTPException(409, "Copying your voice isn't available yet, so there is nothing to allow.")
+    if not _clone_there(cfg): raise HTTPException(409, "Copying your voice isn't available yet, so there is nothing to allow.")
     r = db.get(M.KV, {"ns": NS, "key": f"voicesample:{u.id}"})
     if not r: raise HTTPException(404, "Record a consent voice sample first")
     if "my own voice" not in b.consentText.lower() and "meri awaaz" not in b.consentText.lower() and "मेरी आवाज़" not in b.consentText: raise HTTPException(400, "Say the consent sentence confirming it is your own voice.")
@@ -296,9 +304,9 @@ def capabilities(u: M.User = Depends(current_user), db: Session = Depends(get_db
     cap = CATALOGUE["avatarVideo"][3][("free", "plus", "pro", "business", "enterprise").index(g["tier"])]
     used = db.get(M.KV, {"ns": NS, "key": _month_key(u.id)})
     smp = db.get(M.KV, {"ns": NS, "key": f"voicesample:{u.id}"})
-    lip_live = bool(cfg["lipSync"]) and rji_avatar.present(cfg, "lipSync"); clone_live = bool(cfg["voiceClone"]) and rji_avatar.present(cfg, "voiceClone")
+    lip_live = bool(cfg["lipSync"]) and rji_avatar.present(cfg, "lipSync"); clone_live = _clone_there(cfg)
     return {"tier": g["tier"], "clipsPerMonth": cap, "usedThisMonth": int(((used.value if used else {}) or {}).get("n") or 0), "maxSec": cfg["maxSec"], "renderer": "ffmpeg" if FFMPEG else "waiting",
-            "voices": [k for k in LANGS if local_ai.voice(k)], "lipSync": lip_live, "voiceClone": clone_live, "textToVideo": bool(cfg.get("textToVideo")) and rji_avatar.present(cfg, "textToVideo"), "textVideoMaxSec": cfg.get("textVideoMaxSec"), "hasVoiceSample": bool(smp), "cloneAllowed": bool((smp.value if smp else {} or {}).get("cloneOk")),
+            "voices": [k for k in LANGS if local_ai.can_speak(k)], "lipSync": lip_live, "voiceClone": clone_live, "textToVideo": bool(cfg.get("textToVideo")) and rji_avatar.present(cfg, "textToVideo"), "textVideoMaxSec": cfg.get("textVideoMaxSec"), "hasVoiceSample": bool(smp), "cloneAllowed": bool((smp.value if smp else {} or {}).get("cloneOk")),
             "limits": ["Your own photo or a character you made; never another person.",
                        ("Your cloned voice (you allowed it) in your language." if clone_live and (smp.value if smp else {} or {}).get("cloneOk") else "Our RAJI voice in your language (or subtitles only where no voice is installed); a copy of your own voice is not available yet, and never used without your yes."),
                        ("A lip-synced face from your photo." if lip_live else "A slow zoom on the photo. The lips don't move with the words yet."),
@@ -324,7 +332,7 @@ def admin_get(db: Session = Depends(get_db), _=Depends(perm("config"))):
     cfg = config(db)
     n = {s: 0 for s in ("queued", "running", "done", "failed", "engine_waiting")}
     for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.like("studio:%"))): n[(r.value or {}).get("status", "queued")] = n.get((r.value or {}).get("status", "queued"), 0) + 1
-    return {**{k: v for k, v in cfg.items() if k != "engines"}, "renderer": "ffmpeg" if FFMPEG else "waiting", "piper": bool(local_ai.piper_bin()), "voices": [k for k in LANGS if local_ai.voice(k)], "jobs": n,
+    return {**{k: v for k, v in cfg.items() if k != "engines"}, "renderer": "ffmpeg" if FFMPEG else "waiting", "piper": bool(local_ai.piper_bin()), "voices": [k for k in LANGS if local_ai.can_speak(k)], "jobs": n,
             "engines": _engine_status(cfg), "enginePaths": {k: {"bin": (e or {}).get("bin"), "model": (e or {}).get("model")} for k, e in (cfg.get("engines") or {}).items()}}
 
 @router.put("/admin/rji/studio")

@@ -15,6 +15,8 @@ OAUTH = {
     "threads": {"auth": "https://threads.net/oauth/authorize", "token": THREADS + "/oauth/access_token", "scope": "threads_basic,threads_content_publish,threads_read_replies,threads_manage_replies"},
     "youtube": {"auth": "https://accounts.google.com/o/oauth2/v2/auth", "token": "https://oauth2.googleapis.com/token", "scope": "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.force-ssl https://www.googleapis.com/auth/youtube.readonly", "extra": {"access_type": "offline", "prompt": "consent"}},
 }
+# What more is asked at the sign-in while a part is on (its own switch). Each needs the other app's review before people who don't work on our app can say yes to it.
+MORE = {"crossNumbers": {"facebook": "read_insights", "instagram": "instagram_manage_insights", "threads": "threads_manage_insights"}, "crossRivals": {"instagram": "instagram_manage_insights"}, "crossMentions": {"threads": "threads_manage_mentions"}}
 LONGEST = {"telegram": 1000, "instagram": 2200, "facebook": 5000, "threads": 500, "youtube": 4900}
 
 
@@ -183,6 +185,81 @@ def reply(svc: str, cfg: dict, tok: dict, to: dict, kind: str, rid: str, text: s
         c = ask("POST", f"{THREADS}/v1.0/{part(to['id'])}/threads", data={"media_type": "TEXT", "text": text[:500], "reply_to_id": rid, "access_token": tok["token"]})["id"]; ask("POST", f"{THREADS}/v1.0/{part(to['id'])}/threads_publish", data={"creation_id": c, "access_token": tok["token"]})
     elif svc == "youtube": ask("POST", f"{GOOGLE}/youtube/v3/comments", params={"part": "snippet"}, headers={"Authorization": f"Bearer {tok['token']}"}, json={"snippet": {"parentId": rid, "textOriginal": text}})
     else: raise Refused("Answer this one in the app itself")
+
+def hide(svc: str, cfg: dict, tok: dict, to: dict, rid: str, on: bool) -> None:
+    """A comment under the person's own post, out of sight or back. Each app's own way: Page comments is_hidden, Instagram hide, Threads manage_reply (first-level replies), YouTube setModerationStatus."""
+    v = part(cfg.get("graph") or "v24.0"); yes = "true" if on else "false"
+    if svc == "facebook": ask("POST", f"{GRAPH}/{v}/{part(rid)}", data={"is_hidden": yes, "access_token": to["token"]})
+    elif svc == "instagram": ask("POST", f"{GRAPH}/{v}/{part(rid)}", data={"hide": yes, "access_token": to["token"]})
+    elif svc == "threads": ask("POST", f"{THREADS}/v1.0/{part(rid)}/manage_reply", data={"hide": yes, "access_token": tok["token"]})
+    elif svc == "youtube": ask("POST", f"{GOOGLE}/youtube/v3/comments/setModerationStatus", params={"id": part(rid), "moderationStatus": "heldForReview" if on else "published"}, headers={"Authorization": f"Bearer {tok['token']}"})
+    else: raise Refused("Hide this one in the app itself")
+
+
+# ---------------------------------------------------------------- numbers, other accounts, mentions. None: the app does not give that number; never a zero in its place
+KINDS = ("views", "likes", "comments", "shares", "saves")
+def _n(x) -> int | None:
+    try: return max(0, int(x))
+    except (TypeError, ValueError): return None
+def _insights(d: dict) -> dict:
+    out = {}
+    for x in d.get("data") or []:
+        v = x.get("total_value") or next(iter(reversed(x.get("values") or [])), {}); out[x.get("name")] = _n(v.get("value") if isinstance(v, dict) else None)
+    return out
+
+def followers(svc: str, cfg: dict, tok: dict, to: dict) -> int | None:
+    v = part(cfg.get("graph") or "v24.0")
+    if svc == "telegram": return _n(ask("GET", f"{TG}/bot{part(tok['token'])}/getChatMemberCount", params={"chat_id": to["id"]}).get("result"))
+    if svc in ("facebook", "instagram"): return _n(ask("GET", f"{GRAPH}/{v}/{part(to['id'])}", params={"fields": "followers_count", "access_token": to["token"]}).get("followers_count"))
+    if svc == "threads": return _insights(ask("GET", f"{THREADS}/v1.0/{part(to['id'])}/threads_insights", params={"metric": "followers_count", "access_token": tok["token"]})).get("followers_count")
+    s = next(iter(ask("GET", f"{GOOGLE}/youtube/v3/channels", params={"part": "statistics", "id": to["id"]}, headers={"Authorization": f"Bearer {tok['token']}"}).get("items") or []), {}).get("statistics") or {}
+    return None if s.get("hiddenSubscriberCount") else _n(s.get("subscriberCount"))
+
+def numbers(svc: str, cfg: dict, tok: dict, to: dict, rid: str) -> dict:
+    """One post that LoopVib put there: {views, likes, comments, shares, saves}, each a number the app gave or None."""
+    v = part(cfg.get("graph") or "v24.0"); out = dict.fromkeys(KINDS)
+    if svc == "instagram":
+        d = _insights(ask("GET", f"{GRAPH}/{v}/{part(rid)}/insights", params={"metric": "views,likes,comments,shares,saved", "access_token": to["token"]}))
+        return {**out, **{k: d.get(k) for k in ("views", "likes", "comments", "shares")}, "saves": d.get("saved")}
+    if svc == "threads":
+        d = _insights(ask("GET", f"{THREADS}/v1.0/{part(rid)}/insights", params={"metric": "views,likes,replies,shares", "access_token": tok["token"]}))
+        return {**out, "views": d.get("views"), "likes": d.get("likes"), "comments": d.get("replies"), "shares": d.get("shares")}
+    if svc == "facebook":
+        d = ask("GET", f"{GRAPH}/{v}/{part(rid)}", params={"fields": "shares,comments.limit(0).summary(true),reactions.limit(0).summary(true)", "access_token": to["token"]})
+        try: seen = _insights(ask("GET", f"{GRAPH}/{v}/{part(rid)}/insights", params={"metric": "post_media_view", "access_token": to["token"]})).get("post_media_view")
+        except Refused as e:
+            if e.relink or e.again: raise
+            seen = None      # the page gives no views for this post
+        some = lambda k: _n(((d.get(k) or {}).get("summary") or {}).get("total_count"))  # noqa: E731
+        return {**out, "views": seen, "likes": some("reactions"), "comments": some("comments"), "shares": _n((d.get("shares") or {}).get("count"))}
+    if svc == "youtube":
+        s = next(iter(ask("GET", f"{GOOGLE}/youtube/v3/videos", params={"part": "statistics", "id": rid}, headers={"Authorization": f"Bearer {tok['token']}"}).get("items") or []), {}).get("statistics") or {}
+        return {**out, "views": _n(s.get("viewCount")), "likes": _n(s.get("likeCount")), "comments": _n(s.get("commentCount"))}
+    return out      # Telegram gives a bot no numbers of a post
+
+RIVALS = ("instagram", "youtube")      # the two whose official way gives public numbers of a named account
+def rival(svc: str, cfg: dict, tok: dict, to: dict, name: str) -> dict:
+    """The public numbers of a named business account or channel: {name, followers, posts, likes, comments}. likes and comments: the middle of its newest posts, only where the app gives them."""
+    v = part(cfg.get("graph") or "v24.0"); n = part(name.lstrip("@"))
+    if ":" in n: raise Refused("That name is not right")
+    if svc == "instagram":
+        d = ask("GET", f"{GRAPH}/{v}/{part(to['id'])}", params={"fields": f"business_discovery.username({n}){{username,name,followers_count,media_count,media.limit(12){{like_count,comments_count}}}}", "access_token": to["token"]}).get("business_discovery") or {}
+        if not d: raise Refused("No business or creator account with this name was found")
+        mid = lambda k: (lambda l: l[len(l) // 2] if l else None)(sorted(x for x in (_n(m.get(k)) for m in (d.get("media") or {}).get("data") or []) if x is not None))  # noqa: E731
+        return {"name": "@" + str(d.get("username") or n), "followers": _n(d.get("followers_count")), "posts": _n(d.get("media_count")), "likes": mid("like_count"), "comments": mid("comments_count")}
+    if svc != "youtube": raise Refused("This app gives no numbers of other accounts")
+    c = next(iter(ask("GET", f"{GOOGLE}/youtube/v3/channels", params={"part": "snippet,statistics", "forHandle": "@" + n}, headers={"Authorization": f"Bearer {tok['token']}"}).get("items") or []), None)
+    if not c: raise Refused("No channel with this name was found")
+    s = c.get("statistics") or {}; return {"name": (c.get("snippet") or {}).get("title") or "@" + n, "followers": None if s.get("hiddenSubscriberCount") else _n(s.get("subscriberCount")), "posts": _n(s.get("videoCount")), "likes": None, "comments": None}
+
+MENTIONS = ("facebook", "instagram", "threads")
+def mentions(svc: str, cfg: dict, tok: dict, to: dict) -> list[dict]:
+    """Public posts of others that name or tag this account, as the app itself hands them out: [{id, by, text, at, url}]. No search of the whole app: none of them allows that."""
+    v = part(cfg.get("graph") or "v24.0"); safe = lambda u: u if str(u or "").startswith("https://") else None  # noqa: E731
+    if svc == "instagram": return [{"id": x["id"], "by": "@" + (x.get("username") or "somebody"), "text": x.get("caption") or "", "at": _iso(x.get("timestamp")), "url": safe(x.get("permalink"))} for x in ask("GET", f"{GRAPH}/{v}/{part(to['id'])}/tags", params={"fields": "id,username,caption,timestamp,permalink", "limit": 25, "access_token": to["token"]}).get("data") or []]
+    if svc == "facebook": return [{"id": x["id"], "by": (x.get("from") or {}).get("name") or "Somebody", "text": x.get("message") or "", "at": _iso(x.get("tagged_time")), "url": safe(x.get("permalink_url"))} for x in ask("GET", f"{GRAPH}/{v}/{part(to['id'])}/tagged", params={"fields": "id,from{name},message,tagged_time,permalink_url", "limit": 25, "access_token": to["token"]}).get("data") or []]
+    if svc == "threads": return [{"id": x["id"], "by": "@" + (x.get("username") or "somebody"), "text": x.get("text") or "", "at": _iso(x.get("timestamp")), "url": safe(x.get("permalink"))} for x in ask("GET", f"{THREADS}/v1.0/{part(to['id'])}/mentions", params={"fields": "id,username,text,timestamp,permalink", "limit": 25, "access_token": tok["token"]}).get("data") or []]
+    return []
 
 def stop(svc: str, cfg: dict, tok: dict) -> None:
     """Unlinked: the service is told too. Whatever it says, our copy goes."""

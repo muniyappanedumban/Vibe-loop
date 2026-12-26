@@ -147,7 +147,8 @@ def check(db: Session, cr: AdCreative, c: A.Campaign) -> list[dict]:
     for m in cr.media or []:
         mf = db.get(M.MediaFile, (m or {}).get("mediaId") or "")
         if mf and mf.scan_status != "clean": flags.append({"level": "block" if mf.scan_status == "blocked" else "review", "code": "media_not_clean", "detail": mf.id})
-    return flags
+    from . import ad_place_rules as PLACE
+    return flags + PLACE.flags(db, cr, c, text, s)      # the picture and the area (adsPictureArea, OFF: nothing)
 
 
 # ---------------- validation ----------------
@@ -453,6 +454,8 @@ def edit_creative(crid: str, b: CreativeIn, u: M.User = Depends(current_user), d
 @router.post("/business/creatives/{crid}/submit")
 def submit_creative(crid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     a, c, cr = _own_creative(db, u, crid)
+    from .ad_place_rules import look
+    if cr.status in ("draft", "rejected") and (pics := look(db, cr)): a, c, cr = _own_creative(db, u, crid); cr.safety = {**(cr.safety or {}), "pictures": pics}
     send(db, u, a, c, cr, lambda: db.commit()); db.commit()
     return cr_json(db, cr)
 
@@ -461,7 +464,7 @@ def send(db: Session, u: M.User, a: A.Advertiser, c: A.Campaign, cr: AdCreative,
     if cr.status not in ("draft", "rejected"): raise HTTPException(409, f"Can't submit a {cr.status} creative")
     from . import safety_words
     words = " . ".join(str(x) for x in (getattr(cr, "title", None), getattr(cr, "body", None), getattr(cr, "cta", None), WORDS.text((cr.lead_form or {}).get("words"))) if x)
-    cr.safety = {"flags": check(db, cr, c) + safety_words.ad_flags(db, words), "checkedAt": M.now_ms()}
+    pics = (cr.safety or {}).get("pictures"); cr.safety = {"flags": check(db, cr, c) + safety_words.ad_flags(db, words), "checkedAt": M.now_ms(), **({"pictures": pics} if pics else {})}
     blocks = [f for f in cr.safety["flags"] if f["level"] == "block"]
     if blocks:
         keep(); raise HTTPException(400, "Fix before submitting: " + "; ".join(f"{f['code'].replace('_', ' ')} ({f['detail']})" for f in blocks))
@@ -551,6 +554,7 @@ def submit_lead(crid: str, b: LeadIn, u: M.User = Depends(current_user), db: Ses
     try:
         with db.begin_nested(): db.add(lead); db.flush()
         from .biz_webhooks import enqueue      # L277 (bizWebhooks OFF): ids only, never the answers
+        from .lead_list import enqueue as to_list; to_list(db, cr.advertiser_id, lead.id)      # the business's own customer list (leadListLink, OFF)
         enqueue(db, cr.advertiser_id, "lead.created", {"leadId": lead.id, "campaignId": cr.campaign_id, "creativeId": crid, "at": int(__import__("time").time())})
     except IntegrityError:
         return {"submitted": True, "duplicate": True}

@@ -67,7 +67,7 @@ import { ask, askText } from './ask';
 import { BudgetChange } from './budgetChange';
 import { AboutFirst, HoldCard, loadOptions, Open } from './shop';
 import { anyone, noTimes, peopleText, placeText, shows, timesOut, timesText } from './shopModel';
-import { AutoTopup, BusinessEvents, PublicPage } from './bizTools';
+import { AutoTopup, BusinessEvents, CustomerListApp, PublicPage, ReportPdf } from './bizTools';
 import { payShown } from './payShown';
 import { BusinessApi } from './bizApi';
 import { onDevSite } from './devModel';
@@ -727,6 +727,7 @@ export function CampaignDetail({ id }: { id: string }) {
           <div className="table-wrap"><table><thead><tr><th scope="col">Day</th><th scope="col">Impressions</th><th scope="col">Clicks</th><th scope="col">Spend</th></tr></thead>
             <tbody>{c.byDay.map(r => <tr key={r.day}><td className="nowrap">{dayOf(r.day)}</td><td>{num(r.impressions)}</td><td>{num(r.clicks)}</td><td>{rupees(r.spend)}</td></tr>)}</tbody></table></div>
           <button className="btn" disabled={a.busy} onClick={() => a.run(() => download(`/business/campaigns/${c.id}/report.csv`, `campaign-${c.id}-report.csv`))}>Full report CSV</button>
+          <ReportPdf id={c.id} />
           <button className="btn" onClick={() => saveBlob(new Blob([toCsv(dailyRows(c.byDay))], { type: 'text/csv' }), `campaign-${c.id}-daily.csv`)}>Export CSV</button>
           {/* R114 port (owner 28 Nov): the same daily rows as Excel, and as a printable page for "Save as PDF" */}
           <button className="btn" onClick={() => saveBlob(toXlsx(dailyRows(c.byDay).map(r => ({ ...r, spend_inr: Number(r.spend_inr) })), 'Daily'), `campaign-${c.id}-daily.xlsx`)}>Excel</button>
@@ -1186,7 +1187,7 @@ export function Settings({ signOut, looks = false }: { signOut: () => void; look
       </div>
       <Devices signOut={signOut} />
       <PublicPage />
-      <BusinessEvents />
+      <BusinessEvents /><CustomerListApp />
       <BusinessApi />
       <MotionChoice />
       {looks && <LookPicker />}

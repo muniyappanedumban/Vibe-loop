@@ -5619,5 +5619,19 @@
   "category": "future",
   "place": "Glow",
   "status": "development"
- }
+ },
+  "crossAccounts": {"name": "Several accounts in one other app", "purpose": "A person links more than one account of the same app, says which is for the business, and picks one for each post.", "category": "future", "place": "Glow", "status": "development"},
+  "crossNumbers": {"name": "Numbers of my other apps", "purpose": "The person's own numbers from the apps they linked, in one table and as those apps count them. No estimates.", "category": "future", "place": "Glow", "status": "development"},
+  "crossRivals": {"name": "Compare with other accounts", "purpose": "Followers and answers of up to ten public accounts beside your own, as Instagram and YouTube give them. Needs their app review.", "category": "future", "place": "Glow", "status": "development"},
+  "crossHide": {"name": "Hide comments in other apps", "purpose": "A comment under your own post in a linked app can be hidden or shown again. The person says yes each time.", "category": "future", "place": "Glow", "status": "development"},
+  "crossMentions": {"name": "Who named me in other apps", "purpose": "Posts and photos where a linked account was named or tagged, only read. Each app must allow it first.", "category": "future", "place": "Glow", "status": "development"},
+  "adsPictureArea": {"name": "Picture and area check of ads", "purpose": "Looks at size, light and words of an ad's pictures, and follows the staff's own rules on which ads may run in which states.", "category": "future", "place": "Ads", "status": "development"},
+  "adsReportPdf": {"name": "Ad report as a PDF", "purpose": "The report of a campaign on paper, with the same numbers as the CSV file.", "category": "future", "place": "Ads", "status": "development"},
+  "adsOutsideDraft": {"name": "Draft for ads in other apps", "purpose": "Shows how a campaign would look at Meta, Google or a job network, and what is missing. Only a draft: it can't send or pay.", "category": "future", "place": "Ads", "status": "development"},
+  "leadListLink": {"name": "New leads into my own list", "purpose": "A business links the customer list app it uses. Only the owner can, with a key, and people agree in the form.", "category": "future", "place": "Ads", "status": "development"},
+  "papersTable": {"name": "Many papers to one table", "purpose": "Photos of bills or forms become rows. The person checks every row, then gets an Excel or CSV file.", "category": "future", "place": "LoopVib", "status": "development"},
+  "speechIndian": {"name": "Listening in more Indian languages", "purpose": "Captions and voice typing in languages like Odia and Maithili, from a program on a machine of our own.", "category": "future", "place": "LoopVib", "status": "development"},
+  "voiceIndian": {"name": "A voice in more Indian languages", "purpose": "Read aloud and RAJI speak languages that have no voice yet, from a program on a machine of our own.", "category": "future", "place": "LoopVib", "status": "development"},
+  "voiceOwnPlace": {"name": "My own voice, on our machine", "purpose": "RAJI Studio speaks with the person's own voice, only from their own sample and after their own yes.", "category": "future", "place": "LoopVib", "status": "development"},
+  "translateIndian": {"name": "Translation in all 22 languages", "purpose": "Translation for all 22 languages of India from a program on a machine of our own.", "category": "future", "place": "LoopVib", "status": "development"}
 }

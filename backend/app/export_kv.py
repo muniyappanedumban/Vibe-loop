@@ -79,7 +79,7 @@ GIVEN = {
     "bloodreq": (["=by"], lambda v: {**some("group", "units", "hospital", "when", "state", "at")(v), "phone": decrypt(v["phone"])}),
     "eldercare": (["{u}"], lambda v: {"tellLate": bool(v.get("tellLate")), "medicines": [{"name": decrypt(m["name"]), "times": m["times"]} for m in v.get("meds") or []]}), "elderhome": (["{u}"], some("at")),
     "storybook": (["{u}"], some("on", "start")), "storypage": (["{u}:*"], lambda v: {"question": v.get("q"), "text": decrypt(v["text"]) if v.get("text") else "", "audio": v.get("audio"), "at": v.get("at")}),
-    "shopwords": (["{u}"], some("on", "words")), "wabutton": (["{u}"], some("text", "last4")), "crossLink": (["{u}:*"], some("name", "at")),      # which other apps they linked: the name only, never a token
+    "shopwords": (["{u}"], some("on", "words")), "wabutton": (["{u}"], some("text", "last4")), "lead_list": (["=owner"], some("on", "sent")), "crossLink": (["{u}:*"], some("name", "at", "biz", "rivals")),      # which other apps they linked: the name only, never a token
     "famshield": (["{u}", "{u}:*"], some("warn", "tell", "otp", "links", "state", "at")),   # their choices, and whether their trusted person said yes
     "msgplan": (["{u}:*"], some("name", "text", "at", "state", "sentAt")), "msgplan_got": (["{u}"], lambda v: {"times": [x["at"] for x in v.get("items") or []]}), "bizmute": (["{u}:*"], some("until")),      # their business's message plans; when planned messages came; whom they muted
     "winback": (["got:{u}:*", "shop:{u}"], each("items", "percent", "days", "away", "state", "at", "until", "used", "sent")),   # offers they got; their own shop's offers

@@ -80,6 +80,7 @@ def red_routes(root=None, routes=None) -> dict:
     return red
 
 KEPT = {
+    "Page 99 (26 Dec, OFF): the cells of the person's own bill or form, read from their own photo (raji_paper.row); and names of public accounts in another app that the person typed (cross_more.py). Nobody of LoopVib is named or written to": ["POST /raji/papers/row", "PUT /me/cross/rivals"],
     "Secret chat (secret_chat.py, vibeloop10, secretChat OFF): the phone says it has a text, inside a chat the person is in (get_conv); the answer is a count, nobody is named or written to": ["POST /conv/{cid}/secret/got"],
     "Search: categories and best results first (search_categories.py, search_ux.log_one, vibeloop10, searchCategories OFF): the log keeps words under a name that is new every day (_who); the answer holds counts of different people a day per word, never who. People in v3 pass the same doors as GET /search/all": ["GET /search/categories", "GET /search/v3"],
     "Look after an elder (family_care.py, elderCare OFF): the only name in the answer is that of the person's own medicine": ["PUT /me/elder/care"],
@@ -319,7 +320,8 @@ KEPT = {
     "not a person: a place, plan, gift, tier, campaign, form, file, brand or Hood has that name; or one's own business": [
         "PUT /me/hush-business",
         "GET /sphere",   # R167.2: Hood and place names and counts; no person
-        "GET /business/brands", "GET /business/campaigns", "GET /business/campaigns/archived", "GET /business/campaigns/{cid}/report", "GET /business/campaigns/{cid}/report.csv", "GET /business/experiments",
+        "GET /business/brands", "GET /business/campaigns", "GET /business/campaigns/archived", "GET /business/campaigns/{cid}/report", "GET /business/campaigns/{cid}/report.csv", "GET /business/campaigns/{cid}/report.pdf", "GET /business/campaigns/{cid}/outside-draft",      # the business's own campaign: totals, and its own words (page 99, 26 Dec)
+        "GET /business/experiments",
         "GET /earn/gifts", "GET /geo/pin/{pin}", "GET /geo/states", "GET /geo/states/{code}/districts", "GET /health/ready", "GET /lead-forms", "GET /me/earn/tiers", "GET /me/gifts",
         "GET /me/memberships", "GET /me/storage/duplicates", "GET /me/storage/large", "GET /me/subscription", "GET /metrics", "GET /money/plans", "GET /promos/slot",
         "GET /qr/scan/{tok}", "POST /business/billing/recharge", "POST /business/brands", "POST /business/brands/{bid}/archive", "POST /business/campaigns",

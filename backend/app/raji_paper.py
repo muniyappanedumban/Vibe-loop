@@ -2,12 +2,14 @@
 
   rajiTalkOver  a person may speak over RAJI in Talk to RAJI. It happens on the phone (mobile lib/rajiTalk.ts, heardOver); here is only the switch.
   rajiPaper     RAJI reads a paper from a photo: what it is, the last day, the amount; and offers a reminder. POST /raji/paper/read {url}, POST /raji/paper/remind {text, at}
+  papersTable   many bills or forms to one table: POST /raji/papers/row {url, what} reads one photo into named cells; the person puts them right; raji_save.py makes the Excel file (OFF)
   rajiHelp      Help by RAJI also shows three things to try, my tickets and a person (mobile screens/RajiHelpMore.tsx). Here is only the switch.
 
 A paper is read by read_text.py, a free program on our own server. The photo is deleted after the reading and the words are kept nowhere: they go back to the person's phone.
 RAJI pays nothing and saves nothing by itself: the reminder is made when the person taps. A day or an amount that is not clear is asked, never guessed."""
 import re
 from datetime import date, datetime, timedelta
+from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -20,7 +22,7 @@ from .ratelimit import write_limit
 from .rji_extra import IST
 from .security import current_user
 
-for _k, _needs in (("rajiTalkOver", ["rji", "rjiChat", "rjiVoice", "rajiTalk"]), ("rajiPaper", ["rji", "rjiScheduling"]), ("rajiHelp", ["rji", "rjiSupport"])):
+for _k, _needs in (("rajiTalkOver", ["rji", "rjiChat", "rjiVoice", "rajiTalk"]), ("rajiPaper", ["rji", "rjiScheduling"]), ("rajiHelp", ["rji", "rjiSupport"]), ("papersTable", ["rji", "rjiScheduling", "rajiPaper"])):
     BASE["features"].setdefault(_k, False); META[_k] = ("rji", "vibeloop10", "normal", _needs); USER_OFF.add(_k)
 router = APIRouter(tags=["raji"])
 KINDS = (("Electricity bill", r"electric|\bkwh\b|\btneb\b|tangedco|bescom|units consumed"), ("Water bill", r"water (?:bill|tax|charges)|jal board"), ("Gas bill", r"\blpg\b|gas (?:bill|cylinder)"), ("School fee", r"school|college|tuition"),
@@ -67,13 +69,13 @@ def _door(db: Session, u: M.User) -> None:
 
 class ReadIn(BaseModel): url: str = Field(max_length=200, pattern=r"^/media/[A-Za-z0-9]{1,40}\.[a-z0-9]{1,5}$")
 
-@router.post("/raji/paper/read")
-def read(b: ReadIn, u: M.User = Depends(write_limit("photo_sticker")), db: Session = Depends(get_db)):
+def _text(b: ReadIn, u: M.User, db: Session) -> str:
+    """The words on one photo of the person's own. The photo goes, read or not; one paper of today's allowance is used."""
     from . import photo_paper_extras as PP, read_text, render
     from .perms import is_staff
     from .rji_ai import count_use, usage
     from .rji_extra import config
-    _door(db, u); m = PP._mine(db, u, b.url, "image"); most = int(config(db)["papersPerDay"])
+    m = PP._mine(db, u, b.url, "image"); most = int(config(db)["papersPerDay"])
     if not is_staff(u) and int(usage(db, u.id).get("paper") or 0) >= most: raise HTTPException(429, f"RAJI reads {most} papers a day for you. Come back tomorrow.")
     db.commit(); path = render.path_of(b.url)
     if not path: raise HTTPException(409, "This photo isn't ready yet. Try again in a moment")
@@ -82,7 +84,11 @@ def read(b: ReadIn, u: M.User = Depends(write_limit("photo_sticker")), db: Sessi
     finally: render.release(path)
     m = db.get(M.MediaFile, m.id); PP._gone(db, m)      # read or not, the photo goes; one that is used in a chat or a post stays there
     if t is None: db.commit(); raise HTTPException(503, "I can't read photos just now. Please type it yourself")
-    count_use(db, u.id, "paper"); db.commit(); now = datetime.now(IST); f = facts(t, now)
+    count_use(db, u.id, "paper"); db.commit(); return t
+
+@router.post("/raji/paper/read")
+def read(b: ReadIn, u: M.User = Depends(write_limit("photo_sticker")), db: Session = Depends(get_db)):
+    _door(db, u); t = _text(b, u, db); now = datetime.now(IST); f = facts(t, now)
     if len(re.findall(r"\w{2,}", t)) < 3: return {**f, "say": "I can't read this photo. Put the paper in good light and take it again.", "text": "", "read": False}
     return {**f, "say": says(f, now), "text": t[:4000], "read": True}
 
@@ -102,3 +108,38 @@ def remind(b: RemindIn, u: M.User = Depends(current_user), db: Session = Depends
     _door(db, u); now = M.now_ms()
     if not now < b.at < now + 400 * 86_400_000: raise HTTPException(422, "Choose a time that is still to come, at most a year from now")
     it = add_reminder(db, u, b.text.strip(), None, due=b.at); db.commit(); return it
+
+
+# ---------------------------------------------------------------- many papers, one table (papersTable, OFF)
+BILL = ("Paper", "From", "Bill number", "Bill day", "Last day", "Amount", "GST number")
+GSTIN = re.compile(r"\b\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]\b")
+NUMBER = re.compile(r"(?i)\b(?:bill|invoice|receipt|consumer|voucher)\s*(?:no|number|num|#)\b\s*[.:#-]*\s*([A-Z0-9][A-Z0-9/-]{1,24})")
+ISSUED = re.compile(r"(?i)\b(?:bill|invoice|receipt)?\s*dat(?:e|ed)\b(?!\s*of birth)")
+def bill_row(text: str, now: datetime) -> dict:
+    """One bill as cells. What is not on the paper, or not clear, stays empty."""
+    f = facts(text, now); day = ""
+    for m in ISSUED.finditer(text):
+        if re.search(r"(?i)(?:due|last|expiry)\s*$", text[:m.start()][-8:]): continue
+        if d := days(text[m.end():m.end() + 30]): day = d[0].isoformat(); break
+    who = next((" ".join(x.split())[:60] for x in text.splitlines()[:6] if sum(c.isalpha() for c in x) >= 4 and not re.search(r"(?i)\b(?:tax invoice|original|duplicate|cash memo|receipt|bill|invoice)\b", x)), ""); n = NUMBER.search(text); g = GSTIN.search(text)
+    return dict(zip(BILL, (f["kind"] or "", who, n[1] if n and any(c.isdigit() for c in n[1]) else "", day, f["due"] or "", f"{f['amount'] / 100:.2f}" if f["amount"] else "", g[0] if g else "")))
+
+def form_row(text: str) -> dict:
+    """A filled form: every line "Name: Ravi" is a cell called Name. At most 20, each name once."""
+    out: dict = {}
+    for line in text.splitlines():
+        k, s, v = line.partition(":"); k, v = " ".join(k.split()).strip(" .-*"), " ".join(v.split()).strip(" _.")
+        if s and v and 2 <= len(k) <= 40 and any(c.isalpha() for c in k) and k.lower() not in (x.lower() for x in out): out[k] = v[:200]
+        if len(out) == 20: break
+    return out
+
+class RowIn(ReadIn): what: Literal["bill", "form"] = "bill"
+
+@router.post("/raji/papers/row")
+def row(b: RowIn, u: M.User = Depends(write_limit("photo_sticker")), db: Session = Depends(get_db)):
+    """One photo to one line of the table. Nothing is kept here; the person looks at every cell before a file is made."""
+    from .realtime import feature
+    _door(db, u)
+    if feature(db, u, "papersTable") is not True: raise HTTPException(404, "Not available")
+    t = _text(b, u, db); cells = bill_row(t, datetime.now(IST)) if b.what == "bill" else form_row(t); got = [v for k, v in cells.items() if v]
+    return {"columns": list(cells), "cells": list(cells.values()), "read": len(got) > 0, "say": "Please check each cell." if got else "Nothing could be read on this paper. Type it yourself, or take the photo again in good light."}

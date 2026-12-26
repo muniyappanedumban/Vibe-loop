@@ -652,6 +652,21 @@ def my_report_csv(cid: str, u: M.User = Depends(current_user), db: Session = Dep
     from .ad_numbers import quiet
     _, c = owned_campaign(db, u, cid); return _csv(quiet(db, c, report(db, c)))
 
+from .config_resolver import BASE as _BASE_PDF  # noqa: E402
+from .feature_registry import META as _META_PDF  # noqa: E402
+_BASE_PDF["features"].setdefault("adsReportPdf", False); _META_PDF.setdefault("adsReportPdf", ("glow", "vibeloop15", "normal", ["adsManager"]))      # page 99 E076: the report as a PDF
+
+def _pdf(db: Session, u: M.User, r: dict):
+    from fastapi.responses import Response
+    from .realtime import feature
+    if feature(db, u, "adsReportPdf") is not True: raise HTTPException(404, "Not available")
+    return Response(CR.to_pdf(r), media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="campaign-{r["id"]}.pdf"', "Cache-Control": "no-store"})
+
+@router.get("/business/campaigns/{cid}/report.pdf")
+def my_report_pdf(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .ad_numbers import quiet
+    _, c = owned_campaign(db, u, cid); return _pdf(db, u, quiet(db, c, report(db, c)))
+
 def _csv(r: dict):
     from fastapi.responses import Response
     return Response(CR.to_csv(r), media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="campaign-{r["id"]}.csv"'})
@@ -1209,6 +1224,12 @@ def admin_report_csv(cid: str, a: M.User = Depends(MOD), db: Session = Depends(g
     c = db.get(A.Campaign, cid)
     if not c: raise HTTPException(404, "Campaign not found")
     audit(db, a.handle, "campaign.report_export", cid); db.commit(); return _csv(report(db, c))
+
+@router.get("/admin/campaigns/{cid}/report.pdf")
+def admin_report_pdf(cid: str, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
+    c = db.get(A.Campaign, cid)
+    if not c: raise HTTPException(404, "Campaign not found")
+    out = _pdf(db, a, report(db, c)); audit(db, a.handle, "campaign.report_export", f"{cid} pdf"); db.commit(); return out
 
 class ReviewIn(BaseModel):
     action: Literal["approve", "reject", "request_changes", "pause", "resume", "cancel"]

@@ -44,17 +44,24 @@ def voice(lang: str) -> str | None:
     from .storage import inside
     d = os.environ.get("PIPER_VOICES"); p = inside(d, f"{lang}.onnx") if d and lang in CODES else None
     return p if p and os.path.isfile(p) else None
-def lt_url() -> str | None:
+def ours(u: str | None) -> str | None:
     """Only a machine of ours (as studio_write.url): this computer, a private address, or a name inside our own network."""
     import ipaddress, re
     from urllib.parse import urlsplit
-    u = (os.environ.get("LIBRETRANSLATE_URL") or "").strip().rstrip("/")
+    u = (u or "").strip().rstrip("/")
     if not u: return None
     try: p = urlsplit(u); h = p.hostname or ""; p.port
     except ValueError: return None
     try: ours = ipaddress.ip_address(h).is_private and not ipaddress.ip_address(h).is_unspecified and not ipaddress.ip_address(h).is_link_local
     except ValueError: ours = bool(re.fullmatch(r"[A-Za-z][A-Za-z0-9-]*", h))
     return u if ours and p.scheme in ("http", "https") and not p.username else None
+def lt_url(lang: str | None = None) -> str | None:
+    """Our translation: the place staff filled for the Indian languages when it is on, answers and knows this one (own_places.translateIndian), else LibreTranslate."""
+    from . import own_places
+    return own_places.place("translate", lang) or ours(os.environ.get("LIBRETRANSLATE_URL"))
+def can_speak(lang: str) -> bool:
+    from . import own_places
+    return bool(voice(lang) or own_places.place("speak", lang))
 
 SAY_NS, SAY_KEEP_MS = "readAloud", 3_600_000   # one row per audio file, its time first in the key
 
@@ -86,18 +93,22 @@ def capabilities():
     """What this server can do, so the app shows only working buttons."""
     d = os.environ.get("PIPER_VOICES") or ""
     voices = sorted(f[:-5] for f in os.listdir(d) if f.endswith(".onnx")) if d and os.path.isdir(d) else []
-    return {"speak": bool(piper_bin() and voices), "voices": voices, "translate": bool(lt_url())}
+    voices = sorted({*(voices if piper_bin() else []), *(c for c in CODES if can_speak(c) and not voice(c))})
+    return {"speak": bool(voices), "voices": voices, "translate": bool(lt_url())}
 
 @router.post("/speech/say")
 def say(b: SayIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
     _on(db, u, "speechOutput")
+    from . import own_places
     v, exe = voice(b.lang), piper_bin()
-    if not (v and exe): raise HTTPException(503, "Read aloud isn't available in this language yet.")
+    if not (v and exe) and not own_places.place("speak", b.lang): raise HTTPException(503, "Read aloud isn't available in this language yet.")
     from .render import media_dir
     from .routes_media import signed_attachment
     mid = secrets.token_hex(12); out = os.path.join(media_dir(), f"{mid}.wav")
     db.commit()      # nothing is held while Piper speaks
-    try: subprocess.run([exe, "--model", v, "--output_file", out], input=b.text, text=True, check=True, timeout=60, capture_output=True)
+    if not (v and exe):
+        if not own_places.speak(b.text, b.lang, out): raise HTTPException(503, "Read aloud didn't work. Please try again.")
+    try: v and exe and subprocess.run([exe, "--model", v, "--output_file", out], input=b.text, text=True, check=True, timeout=60, capture_output=True)
     except subprocess.TimeoutExpired: raise HTTPException(503, "That took too long — try a shorter piece.")
     except (subprocess.CalledProcessError, OSError): raise HTTPException(503, "Read aloud didn't work. Please try again.")
     mf = M.MediaFile(id=mid, owner_id=u.id, mime="audio/wav", size=os.path.getsize(out), kind="audio", scan_status="clean", name="read-aloud.wav"); db.add(mf)
@@ -123,7 +134,7 @@ def _engine(db: Session, u: M.User, text: str, target: str, source: str = "auto"
 def translate_text(text: str, target: str, source: str = "auto") -> dict:
     """One translation by our own model, without any per-person count: for server jobs that keep their own limit (dubbing on the render
     worker). Nothing is kept, nothing logged but the failure's kind. 503 missing or slow, 422 a language it lacks. The caller holds no row."""
-    base = lt_url()
+    base = lt_url(target)
     if not base: raise HTTPException(503, "Translation isn't set up on this server yet.")
     if target not in CODES or (source != "auto" and source not in CODES): raise HTTPException(422, "This language can't be translated here yet.")
     try:

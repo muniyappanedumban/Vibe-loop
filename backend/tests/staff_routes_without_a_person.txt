@@ -401,3 +401,6 @@
 /admin/spins/{pid}
 /admin/engine-packs/{pack}
 /admin/places/{pid}/questions/{tid}
+/admin/campaigns/{cid}/report.pdf
+/admin/places/{kind}
+/admin/places/{kind}/check
