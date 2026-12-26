@@ -120,7 +120,7 @@ const TOK = /^:(?:i_)?[a-z]+-[a-z]+-[a-z]+:$/;
 export function fxWords(text: string, by: 'letter' | 'word'): FxUnit[][][] | null {
   const lines = (text ?? '').split('\n').map(l => l.split(/\s+/).filter(Boolean));
   const words = lines.flat(); if (!words.length || words.length > WORD_MAX) return null;
-  const unit = (w: string): FxUnit[] => (by === 'word' ? [{ s: w, tok: TOK.test(w) }] : w.split(/(:(?:i_)?[a-z]+-[a-z]+-[a-z]+:)/).filter(Boolean).flatMap(p => (TOK.test(p) ? [{ s: p, tok: true }] : Array.from(p).map(s => ({ s, tok: false })))));
+  const unit = (w: string): FxUnit[] => (by === 'word' ? [{ s: w, tok: TOK.test(w) }] : w.split(/(:(?:i_)?[a-z]+-[a-z]+-[a-z]+:)/).filter(Boolean).flatMap((p): FxUnit[] => (TOK.test(p) ? [{ s: p, tok: true }] : Array.from(p).map(s => ({ s, tok: false })))));
   const out = lines.map(l => l.map(unit));
   if (by === 'letter' && out.flat(2).length > LETTER_MAX) return null;
   return out;

@@ -69,14 +69,14 @@ const GRID = { fog: [8, 3], silver: [8, 3], candle: [10, 1] } as const;
 function Wipe({ kind, open, a11y, children }: P & { kind: 'fog' | 'silver' | 'candle' }) {
   const [cols, rows] = GRID[kind];
   const [cl, setCl] = useState<boolean[]>(() => Array(cols * rows).fill(false));
-  const box = useRef({ w: 0, h: 0, x: 0, y: 0 }); const ref = useRef<View>(null); const done = useRef(false);
+  const box = useRef({ w: 0, h: 0, x: 0, y: 0 }); const ref = useRef<React.ComponentRef<typeof View>>(null); const done = useRef(false);
   const flame = useRef(new Animated.Value(0)).current;
   const at = (px: number, py: number) => {
     const x = px - box.current.x, y = kind === 'candle' ? box.current.h / 2 : py - box.current.y;
     if (kind === 'candle') flame.setValue(Math.max(0, Math.min(box.current.w - 18, x - 9)));
     setCl(c => { const n = wipe(c, cellAt(x, y, box.current.w, box.current.h, cols, rows), cols); if (!done.current && clearedShare(n) >= (kind === 'candle' ? 0.7 : OPEN_SHARE)) { done.current = true; setTimeout(open, 160); } return n; });
   };
-  const measure = () => ref.current?.measure?.((_x, _y, w, h, px, py) => { box.current = { w, h, x: px, y: py }; });
+  const measure = () => ref.current?.measure?.((_x: number, _y: number, w: number, h: number, px: number, py: number) => { box.current = { w, h, x: px, y: py }; });
   const pan = useRef(PanResponder.create({
     onStartShouldSetPanResponder: () => false,
     onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) + Math.abs(g.dy) > 4,
