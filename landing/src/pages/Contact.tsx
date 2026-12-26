@@ -31,6 +31,7 @@ export default function Contact() {
   const formRef = useRef<HTMLFormElement>(null);
   const connected = isContactConnected();
 
+  const check = (k: keyof ContactInput) => () => { if (v[k].trim()) setErrors(x => ({ ...x, [k]: validateContact(v)[k] })); };      // on leaving a field that has words in it
   const set = (k: keyof ContactInput) => (e: { target: { value: string } }) => { setV(s => ({ ...s, [k]: e.target.value })); if (errors[k]) setErrors(x => ({ ...x, [k]: undefined })); };
 
   async function submit(e: FormEvent) {
@@ -90,20 +91,21 @@ export default function Contact() {
             </div>
           ) : (
             <form ref={formRef} className="form" noValidate onSubmit={submit} aria-describedby="contact-privacy">
+              <p className="hint">Please fill in every field.</p>
               <div className="field">
                 <label htmlFor="c-name">Your name</label>
-                <input id="c-name" name="name" className="input" autoComplete="name" maxLength={80} value={v.name} onChange={set('name')} aria-invalid={!!errors.name} aria-describedby={errors.name ? 'c-name-err' : undefined} />
+                <input id="c-name" name="name" className="input" autoComplete="name" maxLength={80} value={v.name} onChange={set('name')} onBlur={check('name')} aria-required aria-invalid={!!errors.name} aria-describedby={errors.name ? 'c-name-err' : undefined} />
                 <FieldError id="c-name-err" msg={errors.name} />
               </div>
               <div className="field">
                 <label htmlFor="c-email">Email</label>
-                <input id="c-email" name="email" type="email" inputMode="email" className="input" autoComplete="email" maxLength={200} value={v.email} onChange={set('email')} aria-invalid={!!errors.email} aria-describedby={`c-email-hint${errors.email ? ' c-email-err' : ''}`} />
+                <input id="c-email" name="email" type="email" inputMode="email" className="input" autoComplete="email" maxLength={200} value={v.email} onChange={set('email')} onBlur={check('email')} aria-required aria-invalid={!!errors.email} aria-describedby={`c-email-hint${errors.email ? ' c-email-err' : ''}`} />
                 <p id="c-email-hint" className="hint">We'll only use this to reply to you.</p>
                 <FieldError id="c-email-err" msg={errors.email} />
               </div>
               <div className="field">
                 <label htmlFor="c-topic">What's it about?</label>
-                <select id="c-topic" name="topic" className="select" value={v.topic} onChange={set('topic')} aria-invalid={!!errors.topic} aria-describedby={errors.topic ? 'c-topic-err' : undefined}>
+                <select id="c-topic" name="topic" className="select" value={v.topic} onChange={set('topic')} onBlur={check('topic')} aria-required aria-invalid={!!errors.topic} aria-describedby={errors.topic ? 'c-topic-err' : undefined}>
                   <option value="">Choose a topic</option>
                   {TOPICS.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
                 </select>
@@ -111,7 +113,7 @@ export default function Contact() {
               </div>
               <div className="field">
                 <label htmlFor="c-msg">Message</label>
-                <textarea id="c-msg" name="message" className="textarea" maxLength={2000} value={v.message} onChange={set('message')} aria-invalid={!!errors.message} aria-describedby={`c-msg-hint${errors.message ? ' c-msg-err' : ''}`} />
+                <textarea id="c-msg" name="message" className="textarea" maxLength={2000} value={v.message} onChange={set('message')} onBlur={check('message')} aria-required aria-invalid={!!errors.message} aria-describedby={`c-msg-hint${errors.message ? ' c-msg-err' : ''}`} />
                 <p id="c-msg-hint" className="hint">Please don't include passwords, card numbers or other sensitive details. {v.message.length}/2000</p>
                 <FieldError id="c-msg-err" msg={errors.message} />
               </div>
