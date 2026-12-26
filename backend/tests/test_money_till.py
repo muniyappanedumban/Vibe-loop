@@ -86,3 +86,21 @@ from app import journal as J, models as M, models_recon as R, routes_money as RM
 
 
 
+
+
+def test_own_upi_payments_booked_the_old_way_move_to_the_bank_once(client, admin):
+    """Booked before 26 Dec: the sale and a part given back stood at a payment company. A payment through a company and a sale that was reversed stay as they are."""
+    from app import settlements as ST
+    look = lambda db: (J.balances(db).get("bank", 0), J.balances(db).get("gateway_clearing", 0))      # noqa: E731
+    with SessionLocal() as db:
+        ST.own_upi_to_bank(db); db.commit()
+        if (k := db.get(M.KV, ("money", "tillMoved"))): db.delete(k); db.commit()      # as on a server where it never ran
+        bank, held = look(db)
+        for i, (p, amount) in enumerate((("upi_direct", 10_000), ("razorpay", 7_000), ("upi_direct", 3_000))):
+            db.add(M.Order(id=f"ord_was_{i}", user_id="usr_riya", kind="subscription", ref_id="plus", amount=amount, currency="INR", status="paid", provider=p, provider_ref=f"was_{i}", test_mode=False, at=M.now_ms(), note="")); db.flush()
+            e = J.post(db, "platform_sale", [("gateway_clearing", None, amount), ("revenue_commission", None, -amount)], idem=f"sale:ord_was_{i}", ref=f"ord_was_{i}")
+        J.reverse(db, e.id, "test", "wrong"); r = R.Refund(order_id="ord_was_0", amount=4_000, reason="part", requested_by="test", status="processed"); db.add(r); db.flush()
+        J.post(db, "refund", [("gateway_clearing", None, -4_000), ("revenue_commission", None, 4_000)], idem=f"refund:{r.id}", ref=r.id); db.commit()
+        assert look(db) == (bank, held + 13_000)
+        assert ST.own_upi_to_bank(db) == 2; db.commit(); assert look(db) == (bank + 6_000, held + 7_000)
+        assert not ST.own_upi_to_bank(db) and db.get(M.KV, ("money", "tillMoved")); db.commit(); assert look(db) == (bank + 6_000, held + 7_000) and J.trial_balance(db)["balanced"]

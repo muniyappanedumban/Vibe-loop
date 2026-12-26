@@ -64,8 +64,22 @@ def fetch(db: Session, since: int, until: int) -> tuple[list[dict], list[dict]]:
             errors.append({"provider": name, "error": f"Couldn't reach {name}. Try again later."})      # CodeQL stack-trace: no exception text to the client
     return rows, errors
 
+def own_upi_to_bank(db: Session) -> int:
+    """Payments to our own UPI ID that were booked before journal.till() stand at a payment company, and no payout ever clears them. Each such entry (and what was given back of it)
+    is moved to the bank by one entry of its own; nothing old is changed. Once nothing is left to move it isn't looked for again."""
+    if db.get(M.KV, ("money", "tillMoved")): return 0
+    from .models_recon import Refund
+    E, L = J.JournalEntry, J.JournalLine; n = 0
+    own = select(M.Order.id).where(M.Order.provider == "upi_direct")
+    old = select(E, func.sum(L.amount)).join(L, L.entry_id == E.id).where(L.account == "gateway_clearing", E.reverses_id.is_(None), E.id.not_in(select(E.reverses_id).where(E.reverses_id.is_not(None))),
+              E.ref.in_(own) | E.idem.in_(select("refund:" + Refund.id).where(Refund.order_id.in_(own)))).group_by(E.id).having(func.sum(L.amount) != 0)
+    for e, amount in db.execute(old).all():
+        n += bool(J.post(db, "to_bank", [("bank", None, int(amount)), ("gateway_clearing", None, -int(amount))], idem=f"till:{e.id}", ref=e.id, memo="paid to our own UPI ID: it was in our bank from the start", currency=e.currency, test_mode=e.test_mode))
+    if not n: db.merge(M.KV(ns="money", key="tillMoved", value={"at": M.now_ms()})); db.flush()
+    return n
+
 def sync(db: Session, days: int = 3, now: int | None = None, by: str = "system") -> dict:
-    now = now or M.now_ms(); old = [(v or {}).get("paidAt") or (v or {}).get("seen") or now for v in db.scalars(select(M.KV.value).where(M.KV.ns == WAIT).limit(200))]
+    own_upi_to_bank(db); now = now or M.now_ms(); old = [(v or {}).get("paidAt") or (v or {}).get("seen") or now for v in db.scalars(select(M.KV.value).where(M.KV.ns == WAIT).limit(200))]
     if old: days = max(days, min(60, (now - min(old)) // DAY + 1))      # one that couldn't be booked is asked for again until its payment is in
     rows, errors = fetch(db, now - days * DAY, now)
     rows += sandbox_stub(db, now)
