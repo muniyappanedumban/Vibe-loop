@@ -161,7 +161,7 @@ const FOOT = [
   { h: 'For you', links: [['/creators', 'Creators'], ['/business', 'Business'], ['/advertisers', 'Advertisers'], ['/safety', 'Safety & privacy'], ['/features/wellbeing', 'Wellbeing']] },
   { h: 'Our other apps', links: [['/products/nxa-ride', 'NXA Ride'], ['/products/nxa-ride-partner', 'NXA Ride Partner'], ['/products', 'All our apps']] },
   { h: 'Company', links: [['/about', 'About LoopVib'], ['/help', 'Help'], ['/contact', 'Contact']] },
-  { h: 'Legal', links: [['/privacy', 'Privacy'], ['/terms', 'Terms'], ['/refund', 'Refunds & cancellation'], ['/shipping', 'Shipping & delivery'], ['/cookies', 'Cookies'], ['/delete-account', 'Delete your account'], ['/child-safety', 'Child safety standards'], ['/contact', 'Contact']] },
+  { h: 'Legal', links: [['/privacy', 'Privacy'], ['/terms', 'Terms'], ['/refund', 'Refunds & cancellation'], ['/shipping', 'Shipping & delivery'], ['/cookies', 'Cookies'], ['/delete-account', 'Delete your account'], ['/child-safety', 'Child safety standards'], ['/licences', 'Free software'], ['/contact', 'Contact']] },
 ];
 
 /** Pages with a switch of their own (all OFF): in the footer only while the server says the switch is on, so a page that is on can be found. */

@@ -44,6 +44,16 @@ def npm(folder: str) -> list:
     return out
 
 
+def unnamed(folder: str) -> list:
+    """What we ship, but what stands in neither list of names and licence texts: landing/public/licences.txt (phones and browsers), THIRD_PARTY_NOTICES (server)."""
+    read = lambda f: open(os.path.join(folder, f), encoding="utf-8").read(); plain = lambda n: re.sub(r"[-_.]+", "-", n).lower()  # noqa: E731
+    known = set(re.findall(r"^(\S+) \d", read("landing/public/licences.txt"), re.M)); server = {plain(n) for n in re.findall(r"^### (\S+) ", read("THIRD_PARTY_NOTICES"), re.M)}; out = set()
+    for lock in glob.glob(os.path.join(folder, "*", "package-lock.json")):
+        for path, p in json.load(open(lock, encoding="utf-8"))["packages"].items():
+            if "node_modules/" in path and not any(p.get(k) for k in ("dev", "devOptional", "optional", "link")): out.add(path.split("node_modules/")[-1])
+    return sorted(out - known) + sorted(n for n in re.findall(r"^([\w.\-]+)(?:\[[^\]]*\])?==", read("backend/requirements.lock"), re.M) if plain(n) not in server)
+
+
 def told(info: dict) -> str:
     """What a Python package says about itself: the exact line, else its class, else its short word."""
     if info.get("license_expression"): return info["license_expression"]
@@ -89,6 +99,7 @@ def self_test():
 if __name__ == "__main__":
     self_test(); folder = sys.argv[1] if len(sys.argv) > 1 else "."; rows = npm(folder) + python(folder) + android(folder); found = bad(rows)
     for where, name, licence in found: print(f"::error::{where}: {name} has the licence {licence or 'nobody named'}. Read it, then see the top of .github/quality/licences.py")
+    if late := unnamed(folder): print(f"::warning::{len(late)} new packages are not in our lists of names and licence texts yet ({', '.join(late[:8])}). See the top of scripts/gen_third_party_notices.py")
     count = {}
     for where, *_ in rows: count[where] = count.get(where, 0) + 1
     if min(count.get("server", 0), count.get("mobile", 0)) < 40: sys.exit(f"::error::too few packages found, so the lock files were not read: {count}")

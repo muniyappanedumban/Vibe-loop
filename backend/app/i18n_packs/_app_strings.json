@@ -2963,6 +2963,8 @@
   "app.screens.Consents.consents": "Consents",
   "app.screens.Consents.delete_account": "Delete account",
   "app.screens.Consents.download_my_data": "Download my data",
+  "app.screens.Consents.free_software": "Free software in LoopVib",
+  "app.screens.Consents.free_software_what": "The parts of this app that other people wrote and shared, with their names and licences.",
   "app.screens.Consents.nothing_to_show_right_now": "Nothing to show right now.",
   "app.screens.Consents.offers_and_news": "Offers and news",
   "app.screens.Consents.read_it": "Read it →",

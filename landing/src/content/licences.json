@@ -1,0 +1,41 @@
+{
+ "parts": 605,
+ "kinds": [
+  [
+   "MIT",
+   519
+  ],
+  [
+   "ISC",
+   29
+  ],
+  [
+   "Apache-2.0",
+   13
+  ],
+  [
+   "BSD-2-Clause",
+   10
+  ],
+  [
+   "BSD-3-Clause",
+   8
+  ],
+  [
+   "MIT AND OFL-1.1",
+   4
+  ],
+  [
+   "BlueOak-1.0.0",
+   4
+  ],
+  [
+   "Unlicense",
+   4
+  ],
+  [
+   "Others",
+   14
+  ]
+ ]
+}
