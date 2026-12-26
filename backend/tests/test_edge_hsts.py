@@ -61,3 +61,10 @@ def test_each_website_asks_the_admins_switch_before_it_is_served(caddy):
     sites = {n: b for n, b in site_blocks(caddy.read_text()) if not n.startswith("(")}
     asks = lambda host: sorted(re.findall(r"uri /web-properties/gate\?prop=(\w+)", next(b for n, b in sites.items() if f"{{${host}_HOST" in n)))
     assert asks("ADMIN") == ["adsPortal", "webapp"] and asks("WEB") == ["landing"] and asks("API") == []
+
+
+def test_a_live_update_makes_a_request_wait_and_not_fail():
+    """Production: every way to the app or the website waits while a new version starts. No lb_retry_match: only what was never sent goes again (or a GET)."""
+    s = CADDYFILES[1].read_text(); ways = re.findall(r"^\t+(?:reverse_proxy|forward_auth)\b[^\n]*(?:\n\t+import wait_restart)?", s, re.M)
+    assert len(ways) == 6 and all(w.endswith("import wait_restart") for w in ways), ways
+    assert "lb_try_duration 75s" in s and "lb_retry_match" not in s
