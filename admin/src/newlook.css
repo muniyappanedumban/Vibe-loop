@@ -1,0 +1,34 @@
+/* The new look of the admin panel (owner 26 Dec): colours of the logo, Anek letters, round buttons. <html data-adminnew>, chosen by each member of staff in the top bar.
+   Dark and glass stand on looks.css (data-adminlook) and change only what is listed here. */
+@font-face { font-family: 'LV Anek'; font-style: normal; font-weight: 400 750; font-display: swap; src: url('./fonts/anek-latin.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2190-2193, U+2212, U+2215; }
+@font-face { font-family: 'LV Anek'; font-style: normal; font-weight: 400 750; font-display: swap; src: url('./fonts/anek-rupee.woff2') format('woff2'); unicode-range: U+20B9; }
+:root[data-adminnew] {
+  --bg: #f7f8fc; --surface: #fff; --surface2: #eceff8; --card: var(--surface); --ink: #0a0f1e; --inkSoft: #4a5268; --muted: #4a5268; --line: #e2e6f1;
+  --accent: #1a4fe0; --accentSoft: #dbe4ff; --accentInk: #1a4fe0; --vivid: #8f3fd1; --violet: var(--accent); --pink: var(--vivid); --lime: #ffb21e; --mint: #0e9384; --sun: #ffb21e;
+  --money: #0b6b45; --moneySoft: #d9f3e6; --danger: #b3202e; --red: #b3202e; --prism: linear-gradient(#2f6bff, #2f6bff); --r1: 10px; --r2: 16px; --r3: 20px;
+  font-family: 'LV Anek', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; font-size: 15px; letter-spacing: 0;
+}
+:root[data-adminnew][data-adminlook] {
+  --bg: #05070d; --surface: #10141f; --surface2: #1a2030; --ink: #f5f7ff; --inkSoft: #a9b3cc; --muted: #a9b3cc; --line: #222a3d;
+  --accent: #8fb0ff; --accentSoft: #26304a; --accentInk: #8fb0ff; --vivid: #b36bf0; --mint: #7fe0ae; --money: #7fe0ae; --moneySoft: #0f2e22; --danger: #ff9ea6; --red: #ff9ea6;
+}
+:root[data-adminnew][data-adminlook='glass'] {
+  --bg: #0a1030; --surface: rgb(20 28 66 / .58); --surface2: rgb(255 255 255 / .14); --ink: #fff; --inkSoft: #d9e1fb; --muted: #d9e1fb; --line: rgb(255 255 255 / .16);
+  --accent: #c9d8ff; --accentSoft: rgb(47 107 255 / .28); --accentInk: #c9d8ff;
+}
+:root[data-adminnew] :is(h1, h2, h3) { font-family: inherit; font-weight: 700; letter-spacing: -.01em; }
+:root[data-adminnew] :is(button, select, input, textarea) { font-family: inherit; }
+:root[data-adminnew] .btn { border-radius: 999px; }
+:root[data-adminnew] .btn:not(.ghost):not(.ghostd):not(.danger) { background: #2f6bff; border-color: transparent; color: #fff; }
+:root[data-adminnew] .card { border-radius: var(--r2); box-shadow: 0 1px 2px rgb(23 32 58 / .08); }
+:root[data-adminnew] .top { background: color-mix(in srgb, var(--bg) 92%, transparent); }
+:root[data-adminnew][data-adminlook='dark'] .side { background: #0b0f19; }
+:root[data-adminnew] :is(a, button, select, input, textarea, summary, [tabindex]):focus-visible { outline: 3px solid #2f6bff; outline-offset: 2px; }
+:root[data-adminnew][data-adminlook] :is(a, button, select, input, textarea, summary, [tabindex]):focus-visible { outline-color: #ffb21e; }
+:root[data-adminnew] .brand b { font-family: inherit; font-weight: 750; letter-spacing: -.01em; }
+/* Found by measuring the contrast of the words on all 203 pages. */
+:root[data-adminnew][data-adminlook] .fh-open { background: #2f6bff; color: #fff; }
+:root[data-adminnew][data-adminlook] .side nav em { background: #ffb21e; color: #1c1200; }
+:root[data-adminnew][data-adminlook='glass'] .kpi.bad strong { color: #ffd0d4; }
+:root[data-adminnew][data-adminlook] .pc-cta { color: #1a4fe0; background: #fff; }
+:root[data-adminnew][data-adminlook='glass'] .navfold > button span { color: #fff; }
