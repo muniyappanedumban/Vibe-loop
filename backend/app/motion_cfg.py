@@ -57,11 +57,15 @@ def validate(v: dict) -> str | None:
 def _kv(db, key):
     r = db.get(M.KV, ("motionAssets", key)); return r.value if r else None
 
+def _all(db) -> dict:
+    """Every picture at once: the app asks for this list each time it starts, and it was one question for each of the 57 places."""
+    return {r.key: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == "motionAssets"))}
+
 @router.get("/motion/assets")
 def live_assets(db: Session = Depends(get_db)):
-    now = M.now_ms(); out = {}
+    now = M.now_ms(); out = {}; have = _all(db)
     for k in SLOTS:
-        a = _kv(db, k)
+        a = have.get(k)
         if a and a.get("mediaUrl") and (a.get("startAt") or 0) <= now and (not a.get("endAt") or now < a["endAt"]):
             out[k] = {"url": a["mediaUrl"], "alt": a.get("alt", "")}
     return out
@@ -73,7 +77,7 @@ def catalogue(a: M.User = Depends(STAFF)):
 
 @router.get("/admin/motion/assets")
 def admin_assets(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    return [{"key": k, "area": KEYS[k]["area"], "asset": _kv(db, k)} for k in SLOTS]
+    have = _all(db); return [{"key": k, "area": KEYS[k]["area"], "asset": have.get(k)} for k in SLOTS]
 
 def clean_image(db: Session, url: str) -> M.MediaFile:
     """The uploaded image behind a /media/ link staff want to show to everybody."""

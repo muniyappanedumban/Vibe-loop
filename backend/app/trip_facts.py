@@ -96,19 +96,19 @@ def facts(db: Session, stops: list[dict], cards: list[str], steps: int | None, v
         places = [s.get("place") or "" for s in stops]
         put("tolls", "roads", [r for r in rows(db, "roads") if any(_named(p, r["frm"]) for p in places) and any(_named(p, r["to"]) for p in places)][:6])
     if "weather" in cards:
-        found = []
+        found = []; table = rows(db, "weather")
         for s in stops:
             m = dt.datetime.fromtimestamp(s["at"] / 1000, dt.timezone.utc).month
-            found += [r for r in rows(db, "weather") if r["month"] == m and _named(s.get("place"), r["city"]) and r not in found]
+            found += [r for r in table if r["month"] == m and _named(s.get("place"), r["city"]) and r not in found]
         put("weather", "weather", found[:6])
     if "abroad" in cards:
         put("abroad", "zones", [r for r in rows(db, "zones") if any(_named(s.get("place"), r["country"]) for s in stops)][:4])
     if "states" in cards:
-        seen = []
+        seen = []; table = rows(db, "states")
         for s in stops:
-            for r in rows(db, "states"):
+            for r in table:
                 if r["south"] <= s["lat"] <= r["north"] and r["west"] <= s["lng"] <= r["east"] and r["state"] not in seen: seen.append(r["state"]); break
-        out["states"] = {"rows": [{"state": x} for x in seen], "count": len(seen)} if rows(db, "states") else {"empty": True}
+        out["states"] = {"rows": [{"state": x} for x in seen], "count": len(seen)} if table else {"empty": True}
     if "steps" in cards: out["steps"] = {"count": steps} if steps else {"empty": True}
     if "bends" in cards:
         bends = []

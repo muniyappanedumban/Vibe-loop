@@ -8,3 +8,15 @@ def test_dev_docs(client, monkeypatch):
     monkeypatch.setitem(BASE["features"], "devDocs", True); cache.clear()
     r = client.get("/developers"); t = r.text
     assert r.status_code == 200 and "/business-api/messages" in t and "lead.created" in t and "/admin/" not in t and 'lang="en-IN"' in t
+
+
+def test_the_page_reads_only_the_public_routes():
+    """The first reader waited 20 seconds while the list of the whole app was made; the page needs a few dozen lines of it."""
+    import time
+    from app import dev_docs
+    from app.main import app
+    was = app.openapi_schema; t = time.process_time(); got = dev_docs.routes(app)
+    assert time.process_time() - t < 3 and app.openapi_schema is was
+    assert got and got == sorted(got, key=lambda x: (x[1], x[0])) and all(p.startswith(dev_docs.PUBLIC) for _, p, _ in got)
+    want = {(m, r.path) for r in app.routes if str(getattr(r, "path", "")).startswith(dev_docs.PUBLIC) and getattr(r, "include_in_schema", False) for m in r.methods}
+    assert {(m, p) for m, p, _ in got} == want

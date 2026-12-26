@@ -19,11 +19,12 @@ def on(db: Session) -> bool:
 
 
 def routes(app) -> list[tuple[str, str, str]]:
-    """From the app's own OpenAPI list (FastAPI keeps it once made), so the page never names a route that does not exist."""
-    out = []
-    for p, ops in (app.openapi().get("paths") or {}).items():
-        if p.startswith(PUBLIC):
-            out += [(m.upper(), p, ((o.get("description") or o.get("summary") or "").strip().splitlines() or [""])[0]) for m, o in ops.items()]
+    """From the app's own routes, so the page never names one that does not exist. Only the public ones are read: the whole list of the app (thousands of routes) took
+    the first reader 20 seconds, and everybody on the same server waited with them."""
+    from fastapi.openapi.utils import get_openapi
+    mine = [r for r in app.routes if str(getattr(r, "path", "")).startswith(PUBLIC)]
+    out = [(m.upper(), p, ((o.get("description") or o.get("summary") or "").strip().splitlines() or [""])[0])
+           for p, ops in (get_openapi(title="LoopVib", version="1", routes=mine).get("paths") or {}).items() for m, o in ops.items()]
     return sorted(out, key=lambda x: (x[1], x[0]))
 
 
