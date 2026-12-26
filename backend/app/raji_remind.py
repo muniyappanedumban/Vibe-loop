@@ -13,7 +13,6 @@ When something is missing RAJI asks for it, and the next answer counts: KV ("rji
   answer(db, u, text)   does it: {intent, say, actions, confirm?}, or None
 A crisis, a refusal and the numbers to call are the same in the chat, in a talk and on the RAJI page."""
 import re
-from fastapi import HTTPException
 from sqlalchemy.orm import Session
 from . import models as M
 from .kvutil import kv_lock

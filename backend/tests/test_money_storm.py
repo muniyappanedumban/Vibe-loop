@@ -85,14 +85,18 @@ def test_the_books_agree_to_the_paisa_after_a_mixed_up_day(client, admin, monkey
     assert all(got[r] in {"paid": ("paid",), "closed": ("voided",)}.get(f, ("created", "unknown")) for r, f in fate.items()), [(f, got[r]) for r, f in fate.items()]
     paid = [r for r in fate if fate[r] == "paid"]
 
-    def give_back(ref, amount):
-        r = client.post("/admin/money/refunds", headers=admin, json={"orderId": oid(ref), "amount": amount, "reason": "the storm"}); assert r.status_code == 200, r.text
+    def send(rid):
         for _ in range(6):      # staff press again as long as the answer is a clear no
-            s = client.post(f"/admin/money/refunds/{r.json()['id']}/send", headers=admin)
-            with SessionLocal() as db: state = db.get(R.Refund, r.json()["id"]).status
+            s = client.post(f"/admin/money/refunds/{rid}/send", headers=admin)
+            with SessionLocal() as db: state = db.get(R.Refund, rid).status
             if state != "requested": return
             assert s.status_code >= 400, s.text
-        bank.deaf = 0.0; assert client.post(f"/admin/money/refunds/{r.json()['id']}/send", headers=admin).status_code == 200
+        bank.deaf = 0.0; assert client.post(f"/admin/money/refunds/{rid}/send", headers=admin).status_code == 200
+    def left_of(ref):
+        """What the Refunds page says can still go back. A refund that got no answer counts as gone on both sides, so it is never offered twice."""
+        page = client.get(f"/admin/money/orders/{oid(ref)}/back", headers=admin).json(); assert page["left"] == bank.left(ref), (page, bank.left(ref)); return page["left"]
+    def give_back(ref, amount):
+        r = client.post("/admin/money/refunds", headers=admin, json={"orderId": oid(ref), "amount": amount, "reason": "the storm"}); assert r.status_code == 200, (ref, amount, r.text); send(r.json()["id"])
     def answers(share_lost):
         """The payment company finishes what is on its way; some of its events get lost."""
         out = []
@@ -101,16 +105,18 @@ def test_the_books_agree_to_the_paisa_after_a_mixed_up_day(client, admin, monkey
             if rnd.random() >= share_lost: out.append(event("refund.processed" if x["status"] == "processed" else "refund.failed", refund={"id": x["id"], "notes": x["notes"], "amount": x["amount"]}))
         return out
 
+    with SessionLocal() as db: own = list(db.scalars(select(R.Refund.id).where(R.Refund.order_id.like(f"ord_st{seed}_%"), R.Refund.status == "requested").order_by(R.Refund.order_id, R.Refund.id)))
     bank.deaf = .3
+    for rid in own: send(rid); bank.deaf = .3      # what was paid for is not there: the server asked for this money back by itself
     for ref in paid:
         for _ in range(rnd.choice([0, 1, 1, 2])):
-            if (left := bank.left(ref)) > 0: give_back(ref, left if rnd.random() < .3 else rnd.randint(1, left)); bank.deaf = .3
+            if (left := left_of(ref)) > 0: give_back(ref, left if rnd.random() < .3 else rnd.randint(1, left)); bank.deaf = .3
     deliver(answers(.15)); bank.deaf = 0.0; assert client.post("/admin/money/refunds/sync", headers=admin).status_code == 200      # the lost ones are asked about
 
     bank.deaf = .3; events, disputes = [], {}
     for k, ref in enumerate(paid):      # a bank takes money back, now and then while a part is still on its way to the payer
-        if bank.left(ref) > 1 and rnd.random() < .35: give_back(ref, rnd.randint(1, bank.left(ref) - 1)); bank.deaf = .3
-        if (left := bank.left(ref)) > 0 and rnd.random() < .5:
+        if left_of(ref) > 1 and rnd.random() < .35: give_back(ref, rnd.randint(1, bank.left(ref) - 1)); bank.deaf = .3
+        if (left := left_of(ref)) > 0 and rnd.random() < .5:
             amount, lost = (left if rnd.random() < .6 else rnd.randint(1, left)), rnd.random() < .7; d = {"id": f"disp_{seed}_{k:02d}", "amount": amount}; notes = {"notes": {"orderId": oid(ref)}}; disputes[ref] = d["id"]
             events += [event("payment.dispute.created", dispute=d, payment=notes), event(f"payment.dispute.{'lost' if lost else 'won'}", dispute=d, payment=notes)]
             if lost: bank.taken[ref] = amount
@@ -129,29 +135,3 @@ def test_the_books_agree_to_the_paisa_after_a_mixed_up_day(client, admin, monkey
         assert len(J.integrity_issues(db)) == issues and J.trial_balance(db, include_test=True)["balanced"]
         assert not db.scalar(select(func.count()).select_from(R.Refund).where(R.Refund.order_id.like(f"ord_st{seed}_%"), R.Refund.status.in_(("requested", "processing"))))
     bad = [x for x in client.post("/admin/money/reconcile", headers=admin).json()["issues"] if x.get("severity") == "error" and f"ord_st{seed}_" in json.dumps(x)]; assert not bad, bad
-
-
-
-
-
-
-
-
-
-
-    def send(rid):
-            s = client.post(f"/admin/money/refunds/{rid}/send", headers=admin)
-            with SessionLocal() as db: state = db.get(R.Refund, rid).status
-        bank.deaf = 0.0; assert client.post(f"/admin/money/refunds/{rid}/send", headers=admin).status_code == 200
-    def left_of(ref):
-        """What the Refunds page says can still go back. A refund that got no answer counts as gone on both sides, so it is never offered twice."""
-        page = client.get(f"/admin/money/orders/{oid(ref)}/back", headers=admin).json(); assert page["left"] == bank.left(ref), (page, bank.left(ref)); return page["left"]
-        r = client.post("/admin/money/refunds", headers=admin, json={"orderId": oid(ref), "amount": amount, "reason": "the storm"}); assert r.status_code == 200, (ref, amount, r.text); send(r.json()["id"])
-
-    with SessionLocal() as db: own = list(db.scalars(select(R.Refund.id).where(R.Refund.order_id.like(f"ord_st{seed}_%"), R.Refund.status == "requested").order_by(R.Refund.order_id, R.Refund.id)))
-    for rid in own: send(rid); bank.deaf = .3      # what was paid for is not there: the server asked for this money back by itself
-            if (left := left_of(ref)) > 0: give_back(ref, left if rnd.random() < .3 else rnd.randint(1, left)); bank.deaf = .3
-
-        if left_of(ref) > 1 and rnd.random() < .35: give_back(ref, rnd.randint(1, bank.left(ref) - 1)); bank.deaf = .3
-        if (left := left_of(ref)) > 0 and rnd.random() < .5:
-

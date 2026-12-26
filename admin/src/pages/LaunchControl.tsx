@@ -22,9 +22,9 @@ export function LaunchControl() {
   const [edit, setEdit] = useState<{ id: string; state: string; words: string; reason: string } | null>(null);
   const load = useCallback(async () => { try { setD(await api<Page>('/admin/launch')); } catch (e) { setMsg((e as Error).message); } }, []);
   useEffect(() => { void load(); }, [load]);
+  const [ready, setReady] = useState<{ on: { id: string; name: string; why?: string }[]; left: number } | null>(null);      // UX 50: the list first
   if (!d) return <Card title="Launch control"><p className="muted">{msg ?? 'Loading…'}</p></Card>;
   const run = async (f: () => Promise<string | null>) => { setBusy(true); setMsg(null); try { const m = await f(); if (m) setMsg(m); await load(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
-  const [ready, setReady] = useState<{ on: { id: string; name: string; why?: string }[]; left: number } | null>(null);      // UX 50: the list first
   const allOn = () => run(async () => {
     const c = await api<OnReply>('/admin/launch/on', { method: 'POST', body: { reason: 'Check before turning on', dryRun: true } });
     if (!c.on?.length) return 'Nothing is ready to turn on.'; setReady({ on: c.on, left: c.left ?? 0 }); return null; });

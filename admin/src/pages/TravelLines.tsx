@@ -18,8 +18,8 @@ const EMPTY: Edit = { url: '', keyIn: 'header', keyName: 'x-api-key', modes: ['m
 export function TravelLines() {
   const { Card, Pill, Toggle } = KIT; const r = useApi<View>('/admin/travel/lines'); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const [open, setOpen] = useState(''); const [e, setE] = useState<Edit>(EMPTY);
   const run = async (go: () => Promise<unknown>, ok: string) => { if (busy) return; setBusy(true); setMsg(''); try { const said = await go(); setMsg(typeof said === 'string' ? said : ok); r.reload(); } catch (x) { setMsg(x instanceof Error ? x.message : 'That did not work'); } finally { setBusy(false); } };
-  if (!r.data) return <Quiet r={r} title="Metro and bus lines" />;
   const [load, setLoad] = useState<File[] | null>(null);      // UX 50: the files first, then which ones could not be read, and why
+  if (!r.data) return <Quiet r={r} title="Metro and bus lines" />;
   const sendFiles = (names: string[]) => oneByOne(names, async n => { let body: unknown; try { body = JSON.parse(await load!.find(f => f.name === n)!.text()); } catch { throw new Error('Not a line file'); } await api('/admin/travel/lines', { method: 'POST', body }); });
   const edit = (s: LineSet) => { setOpen(open === s.id ? '' : s.id); setE(s.feed ? { ...s.feed, key: '', allowed: false } : { ...EMPTY, modes: (Object.keys(s.count) as Mode[]) }); };
   const save = (s: LineSet) => run(async () => { const { key, ...b } = e; await api(`/admin/travel/lines/${s.id}/feed`, { method: 'PUT', body: { url: b.url, keyIn: b.keyIn, keyName: b.keyName, modes: b.modes, credit: b.credit, on: b.on, allowed: b.allowed, key: key || (s.feed?.keySet ? null : '') } }); setOpen(''); }, `Live times for ${s.name} saved`);
