@@ -1,5 +1,6 @@
 // The Shop page (owner, 16 Dec; switch shop, OFF): every desk in one place. A desk is registered on the server (backend/app/shop_admin.py) and drawn here; this page adds
 // Places, Switches, Must-have and Staff. While the shop is off only what prepares the opening is shown.
+import { RajiHelpers } from './RajiHelpers';
 import { careful, noted } from '../noted';
 import { useEffect, useRef, useState } from 'react';
 import { KIT, Who } from '../App';
@@ -185,6 +186,7 @@ export function ShopDesk() {
       {t.desks.length > 1 ? <div className="row" style={{ flexWrap: 'wrap' }}>{t.desks.map(d => <button key={d.key} aria-pressed={d === desk} className={'btn sm' + (d === desk ? '' : ' ghost')} onClick={() => setSub(d.key)}>{d.name}</button>)}</div> : null}
       {desk?.key.startsWith('lift') ? <><LiftAsk /><LiftRides /><LiftAreas /></> : null}
       {t.key === 'today' ? <Hubs /> : null}
+      {t.key === 'today' ? <RajiHelpers quiet /> : null}
       {t.key === 'today' ? <ParcelRules /> : null}{t.key === 'today' ? <RuleDesk /> : null}
       {t.key === 'today' ? <Today h={h} go={k => { const to = tabs.find(x => x.desks.some(d => d.key === k)); if (to) { setTab(to.key); setSub(k); } }} /> : Own ? <Own /> : desk ? <DeskView key={desk.key + (deskOf(hash)?.[1] ?? '')} desk={desk} /> : null}
     </div>; }}</KIT.Gate>;

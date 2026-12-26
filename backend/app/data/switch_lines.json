@@ -6470,5 +6470,7 @@
   "shopDays": {"name": "Special days of a store", "line": "A store can set days when it is closed or has other hours, fewer places or other offers. Buyers see it before they order."},
   "shopPickupPlan": {"name": "Collect at the store", "line": "Stores set pickup hours and see what waits. People hear when it is ready and get a reminder."},
   "shopSlotPlan": {"name": "Only free times to choose", "line": "At checkout people see only the times that still have a free place, and the next free time."},
-  "shopSettle": {"name": "When money is sent", "line": "Set the days money goes to stores and delivery people, hold it with a reason, correct it, and answer their questions."}
+  "shopSettle": {"name": "When money is sent", "line": "Set the days money goes to stores and delivery people, hold it with a reason, correct it, and answer their questions."},
+  "rajiHelpers": {"name": "RAJI: 15 helpers for staff", "line": "Each helper counts what stands still in one part: bookings, lifts, prices, bills. It changes nothing. Each one has its own on and off."},
+  "rajiBookingHelp": {"name": "Help pages: bookings and bills", "line": "Help pages about bookings, lifts, prices, GST, opening a store and driving. Only pages a person published are shown."}
 }
