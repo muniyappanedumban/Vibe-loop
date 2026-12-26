@@ -1,6 +1,5 @@
 // A dish on a video or a post (server: own_plans.py; ownApps + ownFoodVideo, OFF). One press opens it in the food app, which takes the order and the money.
 // The server looks at the address each time, so a post can't send anybody to another site.
-import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Field } from '../components/UI';

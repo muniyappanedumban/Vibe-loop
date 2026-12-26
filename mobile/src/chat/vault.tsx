@@ -3,7 +3,6 @@
 // A decoy PIN opens an empty vault. The vault locks again whenever the app leaves the foreground.
 // The PIN never leaves the device: only a salted slow hash is kept (SecureStore on phones). Wrong PINs: lib/pinLimit.
 // Admin switch: features.hiddenVault.
-import { t as $t } from '../lib/config';
 import { vfs } from '../theme/tokens';
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, Pressable, AppState, Platform } from 'react-native';

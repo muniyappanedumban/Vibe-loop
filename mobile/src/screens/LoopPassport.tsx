@@ -1,5 +1,4 @@
 // LoopVib Passport (server loop_passport.py; loopPassport, OFF): profile, store, rides and parcels, in three designs. The Creator Passport and the Gaming Passport stay and are two more pages.
-import { t as $t } from '../lib/config';
 import { vsp } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { Share, Text, View } from 'react-native';

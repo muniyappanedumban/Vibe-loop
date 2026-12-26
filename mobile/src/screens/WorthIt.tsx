@@ -1,5 +1,4 @@
 // WorthIt: a product as the poster stated it, its reviews, and a comparison of two or three. It only shows: people buy elsewhere, with their own account.
-import { t as $t } from '../lib/config';
 import { WarmHeader, useWarm, ScoreRing } from '../components/WarmLook';
 import React, { useCallback, useRef, useState } from 'react';
 import { usePulled } from '../lib/usePulled';

@@ -1,7 +1,6 @@
 // RAJI Duet controls for a 1:1 Hush chat (owner 13 Dec, behind features.rji + rjiTools + rjiDuet, all OFF by default).
 // DuetToggle sits in the chat's settings; DuetAsk sits above the message box and shows only once both people turned Duet on.
 // RAJI never reads the chat: only the question typed here is sent, and the answer goes into the chat only when I tap Post.
-import { t as $t } from '../lib/config';
 import { vsp } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { create } from 'zustand';

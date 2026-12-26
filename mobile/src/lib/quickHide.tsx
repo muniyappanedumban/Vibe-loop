@@ -1,6 +1,5 @@
 // Hide at once (features.quickHide, OFF, and each person's own choice on this phone): two fingers, three quick taps anywhere. The page is left for the home page, the hidden
 // vault locks, and the app is covered until it is opened again with the app lock, or the phone's own unlock when it has one. Nothing is deleted and nothing is sent.
-import { t as $t } from './config';
 import React, { useRef, useState } from 'react';
 import { GestureResponderEvent, Platform, Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';

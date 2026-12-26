@@ -1,4 +1,3 @@
-import { t as $t } from '../lib/config';
 import { vfs, vsp } from '../theme/tokens';
 import { glowShown, hushShown } from '../lib/sides';
 import { Ev } from '../lib/motionEvent';

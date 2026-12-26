@@ -1,6 +1,5 @@
 // Next-phase parts for a business (backend next_ads.py, lead_plus.py, savings_goal.py). Every part hides unless its switch is on:
 // weatherAds, regionalAdPacks, districtAds, budgetGuard, festivalBooster, footfallAds, webAds, leadPlus, festivalSavings (all OFF).
-import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { S, T } from '../theme/tokens';

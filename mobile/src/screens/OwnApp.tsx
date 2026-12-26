@@ -1,6 +1,5 @@
 // Our own apps (features.ownApps, OFF; each app has its own on/off in admin's App Family): every app is its own page, opened with its id. Without an id: all of them, to choose.
 // The app opens, or its page in the right store. Orders and rides stand in the list that is there already (OneTap) and in My orders.
-import { t as $t } from '../lib/config';
 import { vsp } from '../theme/tokens';
 import React, { useState } from 'react';
 import QRCode from 'react-native-qrcode-svg';

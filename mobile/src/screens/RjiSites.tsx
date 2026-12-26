@@ -1,6 +1,5 @@
 // RAJI website helper (owner 16 Dec, sample 8; features.rjiSites, OFF): reads a page or fills boxes on a website from the admin's list. Every step is
 // shown and "Stop now" is always there. The window is the person's own: RAJI types after their yes, and the website's button, sign-in and payment are theirs.
-import { t as $t } from '../lib/config';
 import { vsp } from '../theme/tokens';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Platform, View } from 'react-native';

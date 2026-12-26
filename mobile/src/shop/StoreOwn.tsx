@@ -1,5 +1,4 @@
 // A store's one list, and Grow my store (server own_raji.py; ownStore and ownGrow, OFF). Orders of LoopVib open their own page; orders of another app are answered through that app, which alone decides who has them.
-import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { Share, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
