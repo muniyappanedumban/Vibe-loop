@@ -9,6 +9,7 @@ import { Image, View, Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Chip, Field, LoadError, Row, Tag } from '../components/UI';
 import { Card } from '../components/CompactCard';
+import { RajiAdIdeas } from '../components/RajiAdIdeas';
 import { moduleCall, online } from '../lib/api';
 import { useSwitch, t as $t } from '../lib/config';
 import { date, num } from '../lib/locale';
@@ -121,12 +122,13 @@ function ReadyTaglines({ onPick }: { onPick: (line: string) => void }) {
     {cur ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>{cur.lines.slice(0, 20).map(l => <Chip key={l} label={l} onPress={() => onPick(l.slice(0, WORD_MAX.tagline))} />)}</View> : null}
   </View>;
 }
-export function AdWordsFields({ w, set, taglines }: { w: WordsForm; set: SetWords; taglines: boolean }) {
-  const tagNo = tagProblem(readTags(w.hashtags));
+export function AdWordsFields({ w, set, taglines, about }: { w: WordsForm; set: SetWords; taglines: boolean; /** what the ad already says */ about?: string }) {
+  const tagNo = tagProblem(readTags(w.hashtags)); const ideas = useSwitch('adsTaglineIdeas');      // the ideas under the tagline have the ready lines too: never two lists of them
   return <View style={{ marginTop: S.md }}>
     <Text style={[T.h3, { marginBottom: 6 }]}>{$t(K + 'words', 'More words (optional)')}</Text>
-    {taglines ? <ReadyTaglines onPick={l => set(x => ({ ...x, tagline: l }))} /> : null}
+    {taglines && !ideas ? <ReadyTaglines onPick={l => set(x => ({ ...x, tagline: l }))} /> : null}
     <Field label={$t(K + 'tagline', 'Tagline')} placeholder={$t(K + 'tagline_eg', 'For example: Fresh from our farm every morning')} value={w.tagline} onChangeText={v => set(x => ({ ...x, tagline: v }))} maxLength={WORD_MAX.tagline} />
+    <RajiAdIdeas about={about} onPick={l => set(x => ({ ...x, tagline: l.slice(0, WORD_MAX.tagline) }))} />
     <Field label={$t(K + 'offer', 'Offer')} placeholder={$t(K + 'offer_eg', 'For example: 20% off till Sunday')} value={w.offer} onChangeText={v => set(x => ({ ...x, offer: v }))} maxLength={WORD_MAX.offer} />
     <Field label={$t(K + 'brand', 'Brand name')} value={w.brand} onChangeText={v => set(x => ({ ...x, brand: v }))} maxLength={WORD_MAX.brand} />
     <Field label={$t(K + 'tags', 'Hashtags (up to 5)')} placeholder="#diwali #chennai" value={w.hashtags} autoCapitalize="none" maxLength={200} onChangeText={v => set(x => ({ ...x, hashtags: v }))} />
