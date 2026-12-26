@@ -313,3 +313,27 @@ def test_unit_there_is_one_place_that_sends(tmp_path):
     at = senders(pathlib.Path(M.__file__).parent); assert at == {("push.py", "_ask_expo"), ("push.py", "_farewell"), ("routes_integrations.py", "test_expo")}, at
     for code in ("def f():\n httpx.post(EXPO_URL)", "def f():\n httpx.post(push.EXPO_URL)", "async def f():\n await c.post(url=push.EXPO_URL)", "def f():\n httpx.post('https://exp.host/--/api/v2/push/send')"):
         p = tmp_path / "x.py"; p.write_text(code); assert senders(None, [p]) == {("x.py", "f")}, code
+
+
+def test_safety_alerts_also_go_by_mail_to_a_confirmed_address_when_switched_on(client, riya, monkeypatch):
+    """A new sign-in and a change to how the account is protected: one mail each, five an hour at most, no device, code or address in it. OFF, or an address nobody confirmed: none."""
+    from app import config, security_push as SP
+    from app.config_resolver import BASE
+    from app.providers import smtp
+    from app.routes_security import event
+    monkeypatch.undo()      # the real hourly limit
+    assert BASE["features"]["securityMail"] is False
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setattr(push, "_submit", lambda f, *a: f(*a))
+    out = []; monkeypatch.setattr(smtp, "config", lambda db: {"host": "x"}); monkeypatch.setattr(smtp, "send_note", lambda c, **k: out.append(k) or {"ok": True})
+    def happens(kind, ok=True):
+        with SessionLocal() as db:
+            u = db.get(M.User, "usr_riya"); u.email_verified = ok; event(db, u, kind, "Pixel 9 of Meera", "10.0.0.7"); db.commit(); return u.email
+    happens("new_device"); happens("2fa_off"); assert out == []                                   # the switch is off
+    monkeypatch.setitem(BASE["features"], "securityMail", True)
+    happens("new_device", ok=False); assert out == []                                             # not a confirmed address
+    to = happens("new_device"); happens("2fa_off")
+    assert [m["to"] for m in out] == [to, to] and out[0]["subject"] == "LoopVib: " + SP.NEW_DEVICE[0] and "Two-factor sign-in was turned off" in out[1]["body"]
+    assert not any(w in m["body"] for m in out for w in ("Pixel", "Meera", "10.0.0", to))
+    happens("sign_in"); assert len(out) == 2                                                      # an ordinary sign-in is no alarm
+    for _ in range(8): happens("new_device")
+    assert len([m for m in out if m["subject"].endswith(SP.NEW_DEVICE[0])]) == push.SECURITY_PER_HOUR
