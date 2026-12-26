@@ -6,6 +6,9 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Linking, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { create } from 'zustand';
+import { useNavigation } from '@react-navigation/native';
+import { WalkPage } from '../components/engines/live27/cityWalk';
+import { isMine } from '../lib/live27/cityReal';
 import { Map } from '../chat/LiveLocation';
 import { Btn, Card, Field, Header, LoadState, Row, Screen, ToggleRow, useToast } from '../components/UI';
 import { Icon } from '../components/Icon';
@@ -35,7 +38,10 @@ export async function startHelp(kind: 'danger' | 'breakdown') {
   const quick = await Promise.race([here(true), new Promise<null>(r => setTimeout(() => r(null), 4000))]); keep(await call<Mine>('POST', '/me/help-now/start', { kind, ...(quick ?? {}) }));
 }
 
-export function HelpNow({ route }: any) { const id: string | undefined = route?.params?.id; return id ? <HelpTold id={id} /> : <HelpMine />; }
+export function HelpNow({ route }: any) { const id: string | undefined = route?.params?.id; return id && route.params.walk ? <WalkNotice id={id} /> : id ? <HelpTold id={id} /> : <HelpMine />; }
+
+/** A notice of Walk me home comes the same way as a call for help. */
+function WalkNotice({ id }: { id: string }) { const nav = useNavigation<any>(); return <Screen scroll={!isMine(id, me())}><Header title={$t(K + 'walk', 'Walk me home')} /><WalkPage navigation={nav} route={{ params: { id } }} /></Screen>; }
 
 function HoldBtn({ busy, go }: { busy: boolean; go: () => void }) {
   const [p, setP] = useState(0), t = useRef<any>(null), from = useRef(0); const stop = () => { clearInterval(t.current); t.current = null; setP(0); }; useEffect(() => stop, []);

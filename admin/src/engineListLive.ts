@@ -106,4 +106,11 @@ export const LIVE_GROUPS: [string, EngineRow[]][] = [
     {"k": "endlessDive", "n": 0, "needs": [], "own": ["diveSpeed"]},
     {"k": "peakRibbon", "n": 0, "needs": ["autoHighlights"], "own": ["peakBest"]},
     {"k": "photoWall", "n": 0, "needs": [], "own": ["wallCurve", "wallTurn"]},
-    {"k": "festivalScene", "n": 0, "needs": ["festivalLooks"], "own": ["festivalDrawSpeed", "festivalNameOn"]}]]];
+    {"k": "festivalScene", "n": 0, "needs": ["festivalLooks"], "own": ["festivalDrawSpeed", "festivalNameOn"]},
+    {"k": "callWindow", "n": 0, "needs": ["calls"], "own": ["windowFog"]},
+    {"k": "callStage", "n": 0, "needs": ["calls"], "own": ["stageFilm", "stageSecs"]},
+    {"k": "streetStage", "n": 0, "needs": ["live"], "own": ["streetFade"]},
+    {"k": "walkHome", "n": 0, "needs": ["liveLocation", "onMyWay"], "own": ["walkFriends", "walkAskSecs", "walkLostSecs", "walkRestSecs"]},
+    {"k": "fanRiver", "n": 0, "needs": [], "own": ["fanLights"]},
+    {"k": "skillReel", "n": 0, "needs": [], "own": ["reelSecs"]},
+    {"k": "roomKey", "n": 0, "needs": ["travelRequests"], "own": ["keyHour"]}]]];

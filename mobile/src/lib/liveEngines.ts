@@ -1,7 +1,7 @@
 // The live engines (owner 26 Dec 2026, backend app/engines27.py; all OFF): what the page of an engine is told and what it may answer. Pure (test/liveEngines.test.ts).
 import { CLIP, LIVE } from './liveEngines.data';
-import { CRAFT } from './live27/craft'; import { CROWD } from './live27/crowd'; import { FEST } from './live27/fest'; import { ROAD } from './live27/road'; import { SHOP } from './live27/shop';
-const PARTS = [CROWD, SHOP, ROAD, CRAFT, FEST];
+import { CITY } from './live27/city'; import { CRAFT } from './live27/craft'; import { CROWD } from './live27/crowd'; import { FEST } from './live27/fest'; import { ROAD } from './live27/road'; import { SHOP } from './live27/shop';
+const PARTS = [CROWD, SHOP, ROAD, CRAFT, FEST, CITY];
 export type LiveKey = keyof typeof LIVE;
 export type Own = { s: string; c: string; t: 'int' | 'enum' | 'bool'; def: number | string | boolean; min?: number; max?: number; by?: number; options?: readonly string[] };
 export const ownOf = (key: LiveKey): Own[] => LIVE[key].own as unknown as Own[];

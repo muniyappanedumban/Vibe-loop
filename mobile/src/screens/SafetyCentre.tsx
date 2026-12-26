@@ -5,7 +5,7 @@ import React from 'react';
 import { Text } from 'react-native';
 import { C, T } from '../theme/tokens';
 import { Screen, Header, Card, Row, Section } from '../components/UI';
-import { t as $t } from '../lib/config';
+import { t as $t, useSwitch } from '../lib/config';
 import { useHelpOn } from './HelpNow';
 import { useCatalogOn, itemId } from '../lib/catalog10k';
 import { HandyRow } from '../handy/Row';
@@ -25,13 +25,14 @@ const RECOVERY = [
 ];
 
 export function SafetyCentre({ navigation }: any) {
-  const tips = useCatalogOn(itemId(43, 6, 1), 'glow'); const guide = useCatalogOn(itemId(43, 7, 1), 'glow'); const help = useHelpOn();
+  const tips = useCatalogOn(itemId(43, 6, 1), 'glow'); const guide = useCatalogOn(itemId(43, 7, 1), 'glow'); const help = useHelpOn(), walk = useSwitch('walkHome');
   const go = (s: string, p?: any) => () => navigation.navigate(s, p);
   return (
     <Screen>
       <Header title={$t("app.screens.SafetyCentre.safety_centre", "Safety centre")} sub={$t("app.screens.SafetyCentre.tools_to_stay_in_control_of_who_reaches_", "Tools to stay in control of who reaches you")} />
       <Card>
         {help ? <TourSpot id="safety.help"><Row icon="live" tint={C.danger} title={$t('app.HelpNow.title', 'Help in danger')} onPress={go('HelpNow')} /></TourSpot> : null}
+        {walk ? <Row icon="pin" title={$t('app.HelpNow.walk', 'Walk me home')} sub={$t("app.screens.SafetyCentre.walk_sub", "Friends you choose stay with you on the way")} onPress={go('Engines', { kind: 'walkHome' })} /> : null}
         <Row icon="shield" title={$t("app.screens.SafetyCentre.security_centre", "Security centre")} sub={$t("app.screens.SafetyCentre.sign_ins_devices_two_factor", "Sign-ins, devices, two-factor")} onPress={go('SecurityCenter')} />
         <Row icon="lock" title={$t("app.screens.SafetyCentre.privacy", "Privacy")} sub={$t("app.screens.SafetyCentre.who_can_see_and_contact_you", "Who can see and contact you")} onPress={go('Settings', { section: 'privacy' })} />
         <Row icon="users" title={$t("app.screens.SafetyCentre.blocked_people", "Blocked people")} sub={$t("app.screens.SafetyCentre.people_who_can_t_reach_you_in_hush", "People who can't reach you in Hush")} onPress={go('HushBlocked')} />

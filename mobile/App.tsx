@@ -68,6 +68,7 @@ import { LinkSheetHost } from './src/components/LinkSheet';
 import { LiveShareHost } from './src/chat/LiveLocation';   // live location in a chat (liveLocation OFF): the bar while one shares
 import { DriverPlaceHost } from './src/shop/DriverScreens';
 import { HelpHost } from './src/screens/HelpNow';
+import { WalkHost } from './src/components/engines/live27/cityWalk';
 import { RingHost } from './src/shop/Ring';
 import { KeyHost } from './src/chat/MoreChat';
 import { PromoSlot } from './src/components/PromoSlot';
@@ -489,7 +490,7 @@ export default function App() {
       <KindNudge /><LowBatteryHost /><LightSignalHost /><PictureWordsHost /><HomeWidgetHost /><ButtonTipHost />
       <BlockedPost navigate={(r, p) => { try { (navRef as any).navigate(r, p); } catch {} }} />
       <AnnouncementHost />
-      <LiveShareHost /><DriverPlaceHost /><HelpHost navRef={navRef} /><RingHost navRef={navRef} /><KeyHost />
+      <LiveShareHost /><DriverPlaceHost /><HelpHost navRef={navRef} /><WalkHost navRef={navRef} /><RingHost navRef={navRef} /><KeyHost />
       <InAppHost />
       <LinkSheetHost />
       <FlashHost />
