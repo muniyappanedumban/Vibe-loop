@@ -135,8 +135,15 @@ class AskIn(BaseModel):
     module: Literal["glow", "hush"] | None = None; voice: bool = False
 
 def _ask(db: Session, u: M.User, q: str, lang_asked: str | None, module: str | None, voice: bool, heard: str | None = None) -> dict:
-    from .rji_ai import gate, settings_of
+    from .realtime import feature
+    from .rji_ai import gate, on_for, settings_of
     from .rji_voice import speech_for
+    from . import raji_care
+    how = raji_care.level(q)
+    if how == "care" and on_for(db, u) and feature(db, u, "rjiSupport") is True:      # before the plan, the day's limit and the help pages
+        lg = raji_care.lang_of(db, q, lang_asked); said, tap = raji_care.words(db, q, lang_asked); cfg = config(db)
+        return {"answer": said, "say": said, "lang": lg, "label": label(lg), "sources": [], "escalate": True, "tier": "free", "care": True, "actions": tap, "greeting": cfg["greeting"].get(lg) or cfg["greeting"]["en"], "next": {"ticket": bool(cfg["autoTicket"]), "category": _category(q), "subject": q[:120]},
+                **({"speak": speech_for(db, u, said[:1500], lg, 1.0)} if voice else {})}
     g = gate(db, u, "support", risk="low"); s = settings_of(db, u); cfg = config(db)
     lang = lang_asked if lang_asked in LANGS or lang_asked == "hi-Latn" else (heard if heard in LANGS else (detect(q, base(s.get("lang"))) if s.get("autoDetect", True) else base(s.get("lang"))))
     from .raji_paywords import answer as no_closed_prices
@@ -149,12 +156,15 @@ def _ask(db: Session, u: M.User, q: str, lang_asked: str | None, module: str | N
             from .support_help import public_contacts
             out["contacts"] = public_contacts(None, getattr(u, "state", None), db)["channels"]      # the checked ones only, like the Help page
     else: out["say"] = out["answer"]
+    if how: said, tap = raji_care.words(db, q, lang); out.update(care=True, actions=tap, say=f"{said}\n\n{out['say']}", answer=f"{said}\n\n{out['answer']}" if out["answer"] else None)
     if voice and s["switches"].get("voiceReplies", True): out["speak"] = speech_for(db, u, out["say"][:1500], lang, float(s.get("speechRate") or 1.0))
     db.commit()      # the use that gate() counted: without this a number a day never ran out
     return out
 
 @router.post("/rji/support/ask")
-def ask(b: AskIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
+def ask(b: AskIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .raji_care import limit
+    limit(db, u, req, b.question)
     return _ask(db, u, b.question.strip(), b.lang, b.module, b.voice)
 
 class VoiceIn(BaseModel): url: str = Field(max_length=300); module: Literal["glow", "hush"] | None = None
@@ -307,10 +317,15 @@ class EntAskIn(BaseModel): question: str = Field(min_length=2, max_length=500)
 @router.post("/ent/rji/ask")
 def ent_rji_ask(b: EntAskIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
     from .public_help_ask import answer
+    from . import raji_care
     x = _ent(u, db); q = b.question.strip(); topic = _ent_topic(q)
+    if (how := raji_care.level(q)): said, tap = raji_care.words(db, q, None); care = {"kind": "help", "answer": said, "sources": [], "actions": tap, "care": True, "automated": True}
+    if how == "care": return care
+    if how: topic = None
     if topic:
         try: return {"kind": "data", "topic": topic, "answer": _ent_fact(x, topic), "sources": [], "automated": True}
         except PermissionError: return {"kind": "refused", "topic": topic, "answer": f"Your role ({x.role.replace('_', ' ')}) can't see that. Ask the company owner.", "sources": [], "automated": True}
     out = answer(q, _ent_pages(db, u))
+    if how: return {**care, "answer": raji_care.put_first(db, q, None, out.get("answer")), "sources": out.get("sources") or []}
     if not out.get("answer"): return {"kind": "none", "answer": None, "sources": [], "contact": True, "automated": True, "say": "I have no help page on that yet. Ask your LoopVib support contact."}
     return {"kind": "help", **out}

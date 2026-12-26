@@ -9,6 +9,7 @@ import { T } from '../theme/tokens';
 import { call } from '../lib/api';
 import { useGet } from '../lib/useGet';
 import { t as $t } from '../lib/config';
+import { RajiLines, RajiPlans } from './RajiMind';
 
 type Skill = { id: string; name: string; steps: { do: string; arg: string }[] };
 type Kit = { f: any; k: { accent: string; ink: string; soft: string }; busy: boolean; run: (p: Promise<unknown>) => void; show: (m: string) => void; mine: Skill[]; reload: () => void };
@@ -20,15 +21,17 @@ const said = (steps: any[]) => steps.map(r => r.do === 'research' ? (r.result?.i
 
 /** Which extra tabs are on: [id, label]. */
 export const moreTabs = (f: any): [string, string][] => f.rji !== true ? [] : ([['chains', tr('t_chains', 'Chains'), f.rajiSkills && f.rajiSkillChains], ['shared', tr('t_shared', 'Shared'), f.rajiSkills && f.rajiSharedSkills],
-  ['schedule', tr('t_schedule', 'Schedule'), f.rajiSkills && f.rajiCrewSchedule], ['replies', tr('t_replies', 'Replies'), f.rajiReplyDrafts], ['prices', tr('t_prices', 'Prices'), f.rajiPriceWatch && f.priceHistory]] as const)
+  ['schedule', tr('t_schedule', 'Schedule'), f.rajiSkills && f.rajiCrewSchedule], ['replies', tr('t_replies', 'Replies'), f.rajiReplyDrafts], ['prices', tr('t_prices', 'Prices'), f.rajiPriceWatch && f.priceHistory], ['plans', tr('t_plans', 'Plans'), f.rajiPlan], ['lines', tr('t_lines', 'Teach RAJI'), f.rajiTopicLines]] as const)
   .filter(x => x[2] === true).map(x => [x[0], x[1]]);
 
-export function RajiCrewMore({ tab, kit }: { tab: string; kit: Kit }) {
+export function RajiCrewMore({ tab, kit, start }: { tab: string; kit: Kit; start?: any }) {
   if (tab === 'chains') return <Chains kit={kit} />;
   if (tab === 'shared') return <Shared kit={kit} />;
   if (tab === 'schedule') return <Schedule kit={kit} />;
   if (tab === 'replies') return <Replies kit={kit} />;
   if (tab === 'prices') return <Prices kit={kit} />;
+  if (tab === 'plans') return <RajiPlans kit={kit} start={start} />;
+  if (tab === 'lines') return <RajiLines kit={kit} />;
   return null;
 }
 

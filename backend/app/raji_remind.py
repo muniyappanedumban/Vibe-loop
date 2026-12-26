@@ -48,7 +48,9 @@ def first(db: Session, text: str, lang: str | None, typed: bool = False) -> dict
     """typed: the chat, where people who build with the business API may write "API key"; it is no secret of ours there."""
     from . import rji_zero as Z
     own = spoken(db, text, lang)
-    if Z.CARE.search(text): return {"intent": "care", "say": say("care", own), "actions": [_call("14416", own), _call("112", own)]}
+    from .raji_care import level
+    if level(text) == "care":      # raji_care.json and rji_zero.CARE; blackmailed as well: also who stops that
+        more = VICTIM.search(text); return {"intent": "care", "say": say("care", own) + (f"\n\n{say('safe', own)}" if more else ""), "actions": [_call("14416", own), _call("112", own), *([_call("1930", own), _person(own)] if more else [])]}
     why = Z.refused(text)
     if VICTIM.search(text) or why and (HARMED if why == "adult" else REPORTS).search(text): return {"intent": "safe", "say": say("safe", own), "actions": [_person(own), _call("1930", own), _call("112", own)]}
     return {"intent": "refused", "why": why, "say": say(why, lang), "actions": []} if why and not (typed and why == "secrets") else None

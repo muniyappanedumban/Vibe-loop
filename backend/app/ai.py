@@ -197,7 +197,7 @@ def mj(m: M.AiModel) -> dict:
 @router.get("/admin/ai/models")
 def list_models(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     rows = db.scalars(select(M.AiModel).order_by(M.AiModel.name, M.AiModel.version.desc()).limit(500)).all()
-    return {"registered": [{"name": s.name, "modes": list(s.modes), "floor": s.floor} for s in SPECS.values()], "versions": [mj(m) for m in rows]}
+    return {"registered": [{"name": s.name, "modes": list(s.modes), "floor": s.floor} for s in SPECS.values()], "versions": [mj(m) for m in rows], "waiting": waiting(db)}
 
 
 class TrainIn(BaseModel): mode: str = Field(pattern="^(hush|glow|both)$")
@@ -215,10 +215,35 @@ def train(name: str, b: TrainIn, a: M.User = Depends(STAFF), db: Session = Depen
 class ReasonIn(BaseModel): reason: str = Field(min_length=5, max_length=300)
 
 
+# ---------------- a second person switches it on (features.trainTwoPeople, OFF) ----------------
+YES_MS = 72 * 3_600_000
+
+def second_yes(db: Session, a: M.User, key: str, reason: str) -> dict | None:
+    """None: go on. Else {by, at}: it now waits for somebody else with the same right. Where there is nobody else the owner may do both, and that is written down."""
+    from .kvutil import kv_lock
+    from .perms import staff_with
+    from .realtime import feature
+    if feature(db, None, "trainTwoPeople") is not True: return None
+    r = kv_lock(db, "ai_yes", key, {}); v = dict(r.value or {}); fresh = v.get("by") and int(v.get("at") or 0) > M.now_ms() - YES_MS
+    if fresh and v["by"] != a.id: db.delete(r); audit(db, a.handle, "ai.second_yes", f"{key}: asked by {v.get('handle')}"[:300]); return None
+    if not any(x.id != a.id for x in staff_with(db, "config.write")):
+        if a.role != "owner": raise HTTPException(409, "A second person has to say yes, and there is nobody else with this right")
+        db.delete(r); audit(db, a.handle, "ai.alone", f"{key}: the owner did both, no second person has this right"[:300]); return None
+    if not fresh: v = {"by": a.id, "handle": a.handle, "at": M.now_ms(), "reason": reason[:300]}; r.value = v; audit(db, a.handle, "ai.first_yes", f"{key}: {reason}"[:300])
+    db.commit(); return {"by": v["handle"], "at": v["at"]}
+
+def waiting(db: Session) -> dict:
+    return {r.key: {k: (r.value or {}).get(k) for k in ("handle", "at", "reason")} for r in db.scalars(select(M.KV).where(M.KV.ns == "ai_yes")) if int((r.value or {}).get("at") or 0) > M.now_ms() - YES_MS}
+
+BASE["features"].setdefault("trainTwoPeople", False)
+
+
 @router.post("/admin/ai/models/{name}/versions/{version}/activate")
 def activate_route(name: str, version: int, b: ReasonIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     m = db.scalar(select(M.AiModel).where(M.AiModel.name == name, M.AiModel.version == version))
     if not m: raise HTTPException(404, "No such version")
+    if why := gate(db, m): raise HTTPException(409, why)
+    if wait := second_yes(db, a, f"{name}:{version}", b.reason): return {**mj(m), "waiting": wait}
     activate(db, m, a.handle, b.reason); return mj(m)
 
 

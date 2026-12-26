@@ -185,11 +185,70 @@ def pay_answer(db: Session, u: M.User, q: str) -> dict | None:
     return out(say + ("" if shown(db, u, o.kind) else " This kind of payment isn't open right now."), "failed", o.id)
 
 
+# ---------------------------------------------------------------- something doesn't work (page 99: Find the fault, Technical help)
+# rajiFindFault  (OFF)  POST /raji/fault: three short questions with buttons, then ONE next step. Fixed table, nothing is guessed and nothing is stored.
+# rajiTechHelp   (OFF)  "the camera is not working" in RAJI's chat or voice: the steps for that part, and whether our own error page has the same fault from others today (error_desk.py:
+#                       a count for a part, never who).
+for _k, _need in (("rajiFindFault", ["rji"]), ("rajiTechHelp", ["rji", "rjiChat"])): BASE["features"].setdefault(_k, False); META[_k] = ("rji", "vibeloop15", "low", _need)
+# id: (name, the words people use, the first word of the server addresses it stands on (error_desk.module), steps)
+FAULTS = {"signin": ("Signing in", r"sign ?in|log ?in|login|sign ?up", ("auth",), ["Check that the number or e-mail is the one of this account.", "Ask for a new code and use only the newest one.", "Check that the phone's date and time are set by themselves."]),
+          "messages": ("Messages", r"messages?|chats?|hush", ("chats", "messages"), ["Check that you are online.", "Close the chat and open it again.", "If one person never answers, look whether one of you blocked the other."]),
+          "calls": ("Calls", r"calls?|calling", ("calls",), ["Allow the microphone and camera for LoopVib in the phone's settings.", "Try once with Wi-Fi off, on mobile data.", "Close other apps that use the microphone."]),
+          "camera": ("Camera and pictures", r"camera|photos?|pictures?", ("media", "uploads"), ["Allow the camera and photos for LoopVib in the phone's settings.", "Close other apps that use the camera.", "Look whether the phone has free space."]),
+          "upload": ("Posting", r"upload(?:ing)?|post(?:ing)?|story|stories|reels?", ("posts", "media", "uploads"), ["Check that you are online. Wi-Fi is better for a long video.", "Try a shorter video or a smaller photo.", "Look in your drafts: what you made is often still there."]),
+          "video": ("Videos and sound", r"videos?|sound|audio|play(?:ing)?", ("feed", "media"), ["Turn the sound up and look at the silent button of the phone.", "Choose a lower picture quality on a slow line.", "Close the app and open it again."]),
+          "notices": ("Notifications", r"notifications?|notices?|alerts?", ("notices", "push"), ["Allow notifications for LoopVib in the phone's settings.", "Look at the quiet hours in LoopVib's settings.", "Take LoopVib off the phone's battery saver list."]),
+          "app": ("The app itself", r"app|loopvib|screen|phone", (), ["Close the app and open it again.", "Install the newest version from your app store.", "Start the phone again."])}
+FAULT_ASK = [("part", "What doesn't work?", [(k, v[0]) for k, v in FAULTS.items()]), ("how", "What do you see?", [("closed", "It closes or stops"), ("nothing", "Nothing happens"), ("words", "It shows a message"), ("slow", "It is slow")]),
+             ("tried", "Did you close the app and open it again?", [("no", "Not yet"), ("yes", "Yes, still the same"), ("before", "It worked before the last update")])]
+BROKEN = re.compile(r"\b(?:not work(?:ing)?|does ?n[o']?t (?:work|open|load|play|send)|won'?t (?:open|load|play|send|work)|stopped working|crash(?:es|ed|ing)?|stuck|freez(?:es|ing)|frozen|too slow|very slow|keeps closing|nahi chal|kaam nahi|velai seiyala|work agala)\b|काम नहीं|नहीं चल|வேலை செய்யவில்லை|வேலை செய்யல", re.I)
+SEEN_FROM = 3      # fewer than this is no sign of a fault for everybody
+
+def seen_by_others(db: Session, part: str) -> int:
+    """How often our own error page counted an open fault in this part today and yesterday. 0: nothing there, or it can't be read."""
+    from . import observability as O
+    from .error_desk import NS
+    mods = FAULTS[part][2]; days = {O._ist_day(M.now_ms()), O._ist_day(M.now_ms() - DAY)}
+    if not mods: return 0
+    return sum(int(n) for v in db.scalars(select(M.KV.value).where(M.KV.ns == NS, M.KV.value["module"].as_string().in_(mods))) if not v.get("solved") and v.get("source") in ("api", "job", "service") for d, n in (v.get("days") or {}).items() if d in days)
+
+def fault_step(db: Session, part: str, how: str, tried: str) -> dict:
+    """One next step. Others have it too: nothing to do for the person. Closing and opening again comes first when nobody tried it."""
+    name, _, _, steps = FAULTS[part]
+    if (n := seen_by_others(db, part)) >= SEEN_FROM: return {"say": f"{name}: our own page of faults counted this part {n} times since yesterday, so it is most likely on our side. You don't need to change anything. Look at the status page, or try again later.", "why": "ours", "open": "ServiceStatus"}
+    if tried == "no": return {"say": "Close the app fully and open it again. Most small faults go away with this. Come back here if it stays.", "why": "restart", "open": None}
+    if tried == "before": return {"say": "Look in your app store for a newer version first. If you have the newest one, tell our team: write which phone you have.", "why": "update", "open": "ContactSupport"}
+    if how == "words": return {"say": "Take a picture of the message and send it to our team. The words in it tell us what is wrong. Leave out codes and passwords.", "why": "message", "open": "ContactSupport"}
+    if how == "slow": return {"say": "Try once on another network, for example mobile data in place of Wi-Fi. If it is still slow, tell our team the time and the place.", "why": "slow", "open": None}
+    return {"say": steps[0] + " " + (steps[1] if how == "nothing" else steps[-1]), "why": "steps", "open": "ContactSupport" if how == "closed" else None}
+
+class FaultIn(BaseModel): part: str | None = Field(default=None, max_length=12); how: str | None = Field(default=None, max_length=12); tried: str | None = Field(default=None, max_length=12)
+
+@router.post("/raji/fault")
+def fault(b: FaultIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .realtime import feature
+    from .rji_ai import on_for
+    if not on_for(db, u) or feature(db, u, "rajiFindFault") is not True: raise HTTPException(404, "Not available")
+    got = b.model_dump()
+    for i, (key, ask, choices) in enumerate(FAULT_ASK, 1):
+        if got[key] is None: return {"ask": key, "n": i, "of": len(FAULT_ASK), "say": ask, "choices": [{"id": c, "name": n} for c, n in choices]}
+        if got[key] not in dict(choices): raise HTTPException(422, "Pick one of the answers")
+    return {"done": True, "part": b.part, "partName": FAULTS[b.part][0], **fault_step(db, b.part, b.how, b.tried)}
+
+def tech_answer(db: Session, u: M.User, q: str) -> dict | None:
+    from .realtime import feature
+    if not BROKEN.search(q) or feature(db, u, "rajiTechHelp") is not True: return None
+    part = next((k for k, v in FAULTS.items() if re.search(rf"\b(?:{v[1]})\b", q, re.I)), None)
+    if not part: return None
+    if (n := seen_by_others(db, part)) >= SEEN_FROM: return _say(f"{FAULTS[part][0]}: this part had {n} faults on our side since yesterday. Our team sees them. You don't need to change anything; try again later.", "ours") | {"open": "ServiceStatus"}
+    return _say(f"{FAULTS[part][0]}. Try this, one after the other:\n" + "\n".join(f"{i}. {s}" for i, s in enumerate(FAULTS[part][3], 1)) + "\nIf it stays, our team helps you.", "steps", "help")
+
+
 def chat(db: Session, u: M.User, q: str) -> dict | None:
     """For RAJI's chat, voice and the RAJI 1.0 page: a secret first, then bills, payments and what is closed. None: not such a question, RAJI goes on as before."""
     from .raji_bills import bill_answer
     from .raji_ads import chat as ad_answer
-    return pay_answer(db, u, q) or bill_answer(db, u, q) or ad_answer(db, u, q) or why_answer(db, u, q)
+    return pay_answer(db, u, q) or bill_answer(db, u, q) or ad_answer(db, u, q) or why_answer(db, u, q) or tech_answer(db, u, q)
 
 
 # ---------------------------------------------------------------- the morning note for staff
