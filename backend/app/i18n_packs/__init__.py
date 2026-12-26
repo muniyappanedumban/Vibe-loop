@@ -11,7 +11,7 @@ _DIR = os.path.dirname(__file__)
 
 @lru_cache(maxsize=1)
 def catalog() -> list[str]:
-    c = json.load(open(os.path.join(_DIR, "_catalog.json"), encoding="utf-8"))
+    with open(os.path.join(_DIR, "_catalog.json"), encoding="utf-8") as f: c = json.load(f)
     # name.* (Lexicon names) are coined brand words that stay in Latin script in every language (vibeloop1 decision,
     # 2026-11-27), so they're "brand name", not "missing": coverage counts only translatable text (nav + actions).
     return c["nav"] + c["action"]
@@ -20,7 +20,7 @@ def catalog() -> list[str]:
 def pack(code: str) -> dict:
     p = os.path.join(_DIR, f"{code}.json")
     if not code.isalpha() or not os.path.isfile(p): return {"meta": {}, "strings": {}}
-    return json.load(open(p, encoding="utf-8"))
+    with open(p, encoding="utf-8") as f: return json.load(f)
 
 def merged_strings(code: str, db_strings: dict) -> dict:
     """Pack strings under the DB layer's strings (DB wins)."""

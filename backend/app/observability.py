@@ -27,7 +27,7 @@ RING_MAX = 200
 _lock = Lock(); _local: dict[int, dict] = {}; _ring: deque = deque(maxlen=RING_MAX)
 SCRUB = [(re.compile(r"Failing row contains \(.*", re.S), "Failing row contains ‹row›"), (re.compile(r"input_value=.*?(?=, input_type=|\n|$)"), "input_value=‹value›"), (re.compile(r"(invalid input (?:syntax|value) for [^:]{1,40}): \"[^\"]*\""), r"\1: ‹value›"),
          (re.compile(r"(?i)bearer\s+[\w\-.]+"), "Bearer ‹redacted›"), (re.compile(r"(?i)(token|code|password|secret|key)=[^&\s\"']+"), r"\1=‹redacted›"),
-         (re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+"), "‹email›"), (re.compile(r"Key \(([^)]*)\)=\([^)]*\)"), r"Key (\1)=‹value›"), (re.compile(r"(?<!\d)(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}(?!\d)"), "‹phone›"),      # Postgres repeats a value itself
+         (re.compile(r"[\w.+-]{1,64}@[\w-]+\.[\w.]+"), "‹email›"), (re.compile(r"Key \(([^)]*)\)=\([^)]*\)"), r"Key (\1)=‹value›"), (re.compile(r"(?<!\d)(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}(?!\d)"), "‹phone›"),      # Postgres repeats a value itself
          (re.compile(r"eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]+"), "‹jwt›")]
 SENTRY = False
 

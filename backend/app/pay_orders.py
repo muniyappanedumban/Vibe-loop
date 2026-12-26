@@ -261,7 +261,7 @@ ALLOWED = {
     "disputed": {"paid", "chargeback", "refunded"},
     "chargeback": {"paid"}, "voided": set(), "refunded": set(), "cancelled": set(),
 }
-HIST = "orderhist"; _pending: list = []
+HIST = "orderhist"
 ODD = "orderodd"      # one row for each order with a move outside ALLOWED, so the daily check finds the few without reading every order
 
 def allowed(was: str | None, now: str) -> bool:

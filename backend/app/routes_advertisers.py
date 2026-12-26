@@ -910,7 +910,6 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
             CR.record_invalid(db, cid, u.id, "no_view", now); return {"counted": False, "reason": "no view"}
         key = f"{ {'complete': 'o', 'skip': 'k', 'close': 'z'}.get(b.type, b.type[0])}:{cid}:{u.id}:{day(now)}"  # skip ≠ 's' (store visits use s:)
     if db.scalar(select(A.AdEvent.id).where(A.AdEvent.dedupe == key)): db.rollback(); CR.record_invalid(db, cid, u.id, "duplicate", now); return {"counted": False, "reason": "duplicate"}
-    bid = AU.bid_of(db, c)
     billing = tok["t"]
     cost = 0
     from .ad_pools import is_house
