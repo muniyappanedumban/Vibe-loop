@@ -80,6 +80,8 @@ def red_routes(root=None, routes=None) -> dict:
     return red
 
 KEPT = {
+    "Walk me home (walk_home.py, vl15, 26 Dec, walkHome OFF; tests/test_live27_city.py). Every name passes walk_home._with, which asks gone_for and the block. One exception, as in Help in danger: while a walk runs, the walker is still shown to the friends they chose for it, also when they are leaving LoopVib (never erased or stopped): an alarm must not open an empty page. After its end gone_for holds again": [
+        "GET /me/walk-home", "POST /me/walk-home", "PUT /me/walk-home", "POST /me/walk-home/fine", "POST /me/walk-home/more", "POST /me/walk-home/take", "POST /me/walk-home/off", "POST /me/walk-home/stop", "GET /walk-home/{wid}", "POST /walk-home/{wid}/answer"],
     "festival words (festival_looks.words, festival_more.make, vl15, festivalLooks / festivalMaker OFF): approved greetings from the festival book; {name} is filled only with the caller's own name; no other person is read or shown, nothing is sent": ["GET /me/festivals/words", "GET /business/festivals", "POST /me/festivals/make"],
     "Page 99 (26 Dec, OFF): the cells of the person's own bill or form, read from their own photo (raji_paper.row); and names of public accounts in another app that the person typed (cross_more.py). Nobody of LoopVib is named or written to": ["POST /raji/papers/row", "PUT /me/cross/rivals"],
     "Secret chat (secret_chat.py, vibeloop10, secretChat OFF): the phone says it has a text, inside a chat the person is in (get_conv); the answer is a count, nobody is named or written to": ["POST /conv/{cid}/secret/got"],

@@ -97,6 +97,7 @@ def start_loops(stop):
     from .call_summary import loop as callsum_loop; jobs.start("callsummary", callsum_loop, stop)   # call summaries and their links go at their time
     from .call_plans import loop as callplan_loop; jobs.start("callplans", callplan_loop, stop)   # planned calls: reminders at their time (nothing is sent while callSchedule is OFF)
     from .chat_due import due_loop; jobs.start("chatdue", due_loop, stop)   # planned chat messages: the rules are asked again at their time
+    from .walk_home import loop as walks_loop; jobs.start("walkhome", walks_loop, stop)   # Walk me home: silent phones and questions without an answer; on its own, so nothing slow holds it up
     from .routes_onetap_orders import onetap_loop; jobs.start("onetap", onetap_loop, stop)  # old events, orders whose time is over
     from .routes_org import expiry_loop as orgverify_loop; jobs.start("orgverify", orgverify_loop, stop)
     def _studio_loop(lane):

@@ -81,6 +81,12 @@ def _submit(fn, *a):
     if SYNC: fn(*a)
     else: POOL.submit(fn, *a)
 
+ALARMS = ThreadPoolExecutor(max_workers=3, thread_name_prefix="vl-alarm")
+def _submit_alarm(fn, *a):
+    """Workers of their own: a full line of ordinary pushes never holds up a call for help."""
+    if SYNC: fn(*a)
+    else: ALARMS.submit(fn, *a)
+
 def in_quiet_hours(settings: dict, now: datetime | None = None) -> bool:
     """Quiet hours in the person's own time zone. Optional weekend window (curated #039): Friday and Saturday nights
     use `weekend.from/to` instead. An overnight window belongs to the evening it starts on (Fri 23:00 → Sat 09:00 is
@@ -333,7 +339,7 @@ _EMAIL = _re.compile(r"[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,8}")      # 
 _PHONE = _re.compile(r"(\+?\d[\d\s-]{8,}\d)")
 _ID = _re.compile(r"^[A-Za-z0-9_.:-]{1,60}$")
 DATA_KEEP = {"ringId", "ringSecs", "kind", "route", "params", "sound", "vibration", "noticeId", "category"}
-PARAMS_KEEP = {"id", "convId", "postId", "userId", "loopId", "sparkId", "townId", "ticketId", "callId", "commentId", "orderId", "formId", "tab", "urgent", "media", "ring", "meetingId", "open"}   # media, ring: a group call rings first, and as the voice or video call it is
+PARAMS_KEEP = {"id", "convId", "postId", "userId", "loopId", "sparkId", "townId", "ticketId", "callId", "commentId", "orderId", "formId", "tab", "urgent", "media", "ring", "meetingId", "open", "walk"}   # walk: a walk home opens its own page, not a call for help (walk_home.py). media, ring: a group call rings first, and as the voice or video call it is
 
 
 def _scrub(t: str) -> str:
@@ -355,6 +361,10 @@ PLAIN_ORDERS = {"Order accepted", "Packed", "On the way", "Delivered", "The stor
                 "Lift confirmed", "Your driver is here", "You have arrived", "Order done", "Lift cancelled", "Nobody could take it", "The way changed", "A stop was added", "New booking", "Your booking ended", "New request", "Your request ended", "Nobody is free yet"}
 
 
+# Walk me home, for who gets an ordinary push: what it is about, never who (the name only where previews are on)
+WALK_WORDS = {"please": "A friend asks you to stay with them on their way", "letgo": "A friend let go of the button and did not answer. Open LoopVib", "lost": "We lost touch with a friend's phone. Open LoopVib", "help": "A friend needs help. Open LoopVib",
+              "time": "A friend's walk: the time is over. Open LoopVib", "closed": "A friend's walk has ended. Open LoopVib", "home": "A friend's walk has ended", "stop": "A friend's walk has ended", "fine": "News about a friend's walk", "back": "News about a friend's walk", "answer": "A friend answered you"}
+
 def minimise(module: str | None, kind: str, title: str, body: str, data: dict | None, preview: bool = False) -> tuple[str, str, dict]:
     """R125: the one place a push is shaped before it goes to Expo. Hush (every module but social): body 'New message' (or 'Incoming call'), never the
     words; the title only as the person's own settings show it (sender, or 'LoopVib' when they hide senders); the app fetches the rest by id after it opens. Glow: the line shown, with any email or phone number taken out. data: only ids and app hints."""
@@ -367,6 +377,7 @@ def minimise(module: str | None, kind: str, title: str, body: str, data: dict | 
         return (_scrub(title)[:100] if kind in HUSH_NAMED else "LoopVib") or "Hush", ("You have a reminder" if kind == "reminder" else "Missed call" if kind == "call" else "Incoming call" if CATEGORY.get(kind) == "calls" else "New message"), out
     if kind == "digest" and not preview: return _scrub(title)[:100], "Open LoopVib to see them", out      # the title is a count
     if kind in ALWAYS or preview: return _scrub(title)[:100], _scrub(body)[:180], out
+    if p.get("walk") is True and p.get("kind") in WALK_WORDS: return "LoopVib", WALK_WORDS[p["kind"]], out
     return "LoopVib", title if kind == "orders" and title in PLAIN_ORDERS else GLOW_WORDS.get(kind) or "Something new for you", out      # R125 (vibeloop5 MED): no name, no user-written text leaves India unless the owner turns previews on
 
 
