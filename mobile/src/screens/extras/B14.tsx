@@ -1,5 +1,6 @@
 // Add-on batch 14 (Hush) — Night Owl Mode · Group Roles · Shared Shopping List · Polls with Deadlines · Voice Note Notes · Chat Streak.
 // Chat-bound screens take route.params.convId. Everything talks to /addons/b14/*; the server enforces every rule and the addons.hush.* switches (403 when off).
+import { many } from '../../lib/plural';
 import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { vsp } from '../../theme/tokens';
 import { t as $t, useSwitch } from '../../lib/config';
@@ -79,7 +80,7 @@ export function HushNightOwl({ navigation }: any) {
       </Card>
       <Text style={[T.h3, { marginTop: S.lg }]}>{$t("app.screens.extras.B14.last_digest", "Last digest")}</Text>
       {!dg ? <Empty text="No digest yet — held alerts are summed up here after your window ends." /> : <Card style={{ marginTop: S.sm }}>
-        <Text style={T.body}>{dg.held} {$t("app.screens.extras.B14.alert", "alert")}{dg.held === 1 ? '' : 's'} {$t("app.screens.extras.B14.held", "held ·")} {dg.messages} {$t("app.screens.extras.B14.message", "message")}{dg.messages === 1 ? '' : 's'}</Text>
+        <Text style={T.body}>{many(dg.held, $t('app.screens.extras.B14.n_held_1', '{n} alert held'), $t('app.screens.extras.B14.n_held', '{n} alerts held'))} · {many(dg.messages, $t('app.screens.extras.B14.n_messages_1', '{n} message'), $t('app.screens.extras.B14.n_messages', '{n} messages'))}</Text>
         <Text style={T.small}>{clock(dg.since)} → {clock(dg.until)}</Text>
         {dg.convs.filter(c => shown(c.convId)).map(c => <Pressable key={c.convId} onPress={() => navigation?.navigate?.('ChatRoom', { id: c.convId })} accessibilityRole="button"
           style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: vsp(8), borderTopWidth: 1, borderTopColor: C.line, marginTop: 8 }}>
