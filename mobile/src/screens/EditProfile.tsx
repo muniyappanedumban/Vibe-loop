@@ -4,6 +4,7 @@ import { MomentArt } from '../components/MomentArt';
 import { hushShown } from '../lib/sides';
 import { EditMore, LineCard } from './ProfileParts';
 import { LinearGradient } from 'expo-linear-gradient';
+import { mainOf } from '../theme/skyline';
 import { toBox, fromBox } from '../lib/mojiText';
 import { liveSheet } from '../theme/liveSheet';
 import { Icon } from '../components/Icon';
@@ -108,8 +109,8 @@ export function EditProfile({ navigation, route }: any) {
       {sky ? <Pressable onPress={() => pick(which === 'chat' ? 'avatar_chat' : 'avatar_social')} accessibilityRole="button" accessibilityLabel={$t("app.screens.EditProfile.change_photo", "Change photo")}
         style={{ alignSelf: 'center', marginVertical: 12 }}>
         <Avatar name={f.name || me.name} hue={280} size={86} radius={30} uri={((k: 'avatar_chat' | 'avatar_social') => (k in f ? f[k] : (p as any)?.[k]) ?? undefined)(which === 'chat' ? 'avatar_chat' : 'avatar_social')} />
-        <LinearGradient colors={sky.c.gradient as unknown as [string, string]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-          style={{ position: 'absolute', right: -4, bottom: -4, width: 30, height: 30, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}><Icon name="camera" size={15} color={sky.c.onAccent} /></LinearGradient>
+        <LinearGradient colors={mainOf(sky.c).grad as unknown as [string, string]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+          style={{ position: 'absolute', right: -4, bottom: -4, width: 30, height: 30, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}><Icon name="camera" size={15} color={mainOf(sky.c).ink} /></LinearGradient>
       </Pressable> : null}
       <VoiceIntroEditor me={useSession.getState().activeId ?? undefined} />
       {badgesOn ? <Btn small title={$t("app.screens.EditProfile.badges", "Badges")} kind="ghost" onPress={() => navigation.navigate('Badges')} style={{ alignSelf: 'flex-start', marginBottom: S.sm }} /> : null}
