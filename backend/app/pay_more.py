@@ -179,7 +179,19 @@ def _settlements(db, s, e):
     yield ["paid out", "company", "its number", "utr", "amount", "fees", "gst on fees", "to our bank", "written down", "by", "taken back"]
     for x in reversed(rows(db, s, e, most=ROWS + 1)): yield [_when(x["paidAt"]), x["company"], x["reference"], x["utr"], _rs(x["amount"]), _rs(x["fees"]), _rs(x["feeTax"]), _rs(x["toBank"]), _when(x["at"]), x["by"], "yes" if x["takenBack"] else ""]
 
-FILES = {"settlements": _settlements, "refunds": _refunds, "disputes": _disputes, "journal": _journal, "trial-balance": _trial, "credits": _credits, "service-credits": _service, "ad-wallet": _ads, "gstr3b": _gstr3b, "tcs-tds": _tcs_tds, "payout-tax": _payout_tax, "payouts": _payouts, "utr-checks": _utr}
+def _coupons(db, s, e):
+    """Every code and offer that ran in this time, with what it gave away until now. Plan codes: what was paid with them, from the orders."""
+    from .code_desk import STATE, _rows as codes
+    from .coupons import NS, note
+    ks = [r.key for r in db.scalars(select(M.KV).where(M.KV.ns == NS))]; O = M.Order
+    paid = {n: (c, int(t or 0)) for n, c, t in db.execute(select(O.note, func.count(), func.sum(O.amount)).where(O.note.in_([note(k) for k in ks]), O.paid_at.is_not(None), O.paid_at >= s, O.paid_at < e, O.provider != "parts").group_by(O.note))} if ks else {}
+    yield ["code or offer", "for", "what it is for", "gives", "made", "used", "most uses", "given away", "budget", "state", "paid with it in this time", "sum of those payments"]
+    for r in codes(db):
+        if r["at"] >= e: continue
+        n, t = paid.get(note(r["code"]), (0, 0)) if r["id"].startswith("plan-") else ("", None)
+        yield [r["code"] or r["name"], r["for"], r["text"], r["gives"], _when(r["at"]), r["used"], r["most"] or "no limit", "" if r["given"] is None else _rs(r["given"]), _rs(r["budget"]) if r["budget"] else "no limit", STATE[r["state"]], n, "" if t is None else _rs(t)]
+
+FILES = {"coupons": _coupons, "settlements": _settlements, "refunds": _refunds, "disputes": _disputes, "journal": _journal, "trial-balance": _trial, "credits": _credits, "service-credits": _service, "ad-wallet": _ads, "gstr3b": _gstr3b, "tcs-tds": _tcs_tds, "payout-tax": _payout_tax, "payouts": _payouts, "utr-checks": _utr}
 
 @router.get("/admin/money/files/{what}")
 def file(what: str, frm: int = Query(alias="from", ge=0), to: int = Query(ge=0), format: str = Query(default="csv", pattern="^(csv|xlsx)$"), a: M.User = Depends(READ), db: Session = Depends(get_db)):
