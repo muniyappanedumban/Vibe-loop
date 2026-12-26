@@ -1,6 +1,6 @@
 """The money block of the main dashboard (owner, 26 Dec 2026): what is waiting, which plans run, what failed and what ads brought in. Counts only,
 from the orders, plans and refunds themselves; every line opens the page where it is worked on. Test payments are left out."""
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from . import models as M
@@ -33,4 +33,25 @@ def of_time(db: Session, lo: int, hi: int | None = None) -> dict:
     O = M.Order; hi = hi or M.now_ms() + 60_000
     failed = db.scalar(select(func.count()).select_from(O).where(O.status == "failed", O.at >= lo, O.at < hi, O.test_mode.is_(False))) or 0
     ads = db.scalar(select(func.coalesce(func.sum(O.amount), 0)).where(O.kind == "ad_topup", O.paid_at >= lo, O.paid_at < hi, O.status == "paid", O.test_mode.is_(False))) or 0
-    return {"failed": failed, "adsPaise": int(ads)}
+    from .ledger import NOT_OURS
+    mine = case((O.creator_id.is_(None) & (O.kind != "ad_topup") & O.kind.not_in(NOT_OURS), O.amount), (O.kind.in_(NOT_OURS) | (O.kind == "ad_topup"), 0), else_=O.fee)      # our own sale in full, a fee of somebody else's; as on the income page
+    ours = db.scalar(select(func.coalesce(func.sum(mine), 0)).where(O.paid_at >= lo, O.paid_at < hi, O.status == "paid", O.test_mode.is_(False), O.provider != "credits", ~O.note.startswith("demo"))) or 0
+    return {"failed": failed, "adsPaise": int(ads), "oursPaise": int(ours)}
+
+
+def offered(db: Session, may: set) -> dict:
+    """S9: what is offered in the app now and which advertisements run. Only the parts this person may open."""
+    from . import models_shop as S
+    from .models_ads import Campaign
+    out: dict = {}
+    if "shop_stores.read" in may:
+        kinds = {k: (n, up) for k, n, up in db.execute(select(S.ShopKind.id, S.ShopKind.name, S.ShopKind.parent_id))}; top: dict = {}; live = 0
+        for kind, n in db.execute(select(S.ShopItem.kind_id, func.count()).where(S.ShopItem.state == "live").group_by(S.ShopItem.kind_id)):
+            seen = set(); live += n
+            while kind in kinds and kinds[kind][1] in kinds and kind not in seen: seen.add(kind); kind = kinds[kind][1]      # counted under the first kind of the tree
+            name = kinds[kind][0] if kind in kinds else "No kind yet"; top[name] = top.get(name, 0) + n
+        out |= {"products": live, "stores": db.scalar(select(func.count()).select_from(S.ShopStore).where(S.ShopStore.state == "open")) or 0, "kinds": [{"name": k, "n": n} for k, n in sorted(top.items(), key=lambda x: (-x[1], x[0]))[:6]]}
+    if "adreview.read" in may:
+        C = Campaign; now = M.now_ms()
+        out["campaigns"] = db.scalar(select(func.count()).select_from(C).where(C.status == "active", C.start_at <= now, C.end_at > now)) or 0
+    return out

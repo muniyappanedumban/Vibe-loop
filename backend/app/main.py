@@ -1163,7 +1163,7 @@ def admin_overview(a: M.User = Depends(perm()), db: Session = Depends(get_db)):
     from . import money_now as MN
     from .perms import user_perms
     from .report_desk import seen_by
-    money = "finance.read" in user_perms(db, a)      # sums of money only for staff who may see finance
+    may = user_perms(db, a); money = "finance.read" in may      # sums of money only for staff who may see finance
     c = lambda m, *w: db.scalar(select(func.count()).select_from(m).where(*w))
     mine = seen_by(db, a); O = M.Order
     sold, fees = db.execute(select(func.coalesce(func.sum(O.amount), 0), func.coalesce(func.sum(O.fee), 0)).where(O.status.in_(("paid", "refunded")), O.test_mode.is_(False), O.provider != "credits", ~O.note.startswith("demo"))).one() if money else (0, 0)
@@ -1173,7 +1173,7 @@ def admin_overview(a: M.User = Depends(perm()), db: Session = Depends(get_db)):
         first, last = A.day_add(t, 1 - days - back), A.day_add(t, -back); lo, hi = A.day_start_ms(first), now - back * 86_400_000 + (0 if back else 60_000); when = lambda col: (col >= lo, col < hi)      # noqa: E731
         n, paise = db.execute(select(func.count(), func.coalesce(func.sum(O.amount), 0)).where(*when(O.paid_at), O.status.in_(("paid", "refunded")), O.test_mode.is_(False), O.provider != "credits")).one()
         return {"accounts": c(M.User, *when(M.User.created_at)), "active": A.distinct_between(db, first, last), "posts": c(M.Post, *when(M.Post.at)), "reactions": c(M.Reaction, *when(M.Reaction.at)), "reports": c(M.Report, *when(M.Report.at), *mine), "payments": n if money else None, "paidPaise": int(paise) if money else None, **(MN.of_time(db, lo, hi) if money else {})}
-    return {"money": MN.now(db) if money else None, "periods": {k: {**span(n), "before": span(n, n)} for k, n in (("day", 1), ("week", 7), ("month", 30))}, "users": c(M.User), "creators": c(M.User, M.User.role == "creator"), "loops": c(M.Loop), "reactions": c(M.Reaction), "posts": c(M.Post),
+    return {"money": MN.now(db) if money else None, "offered": MN.offered(db, may), "periods": {k: {**span(n), "before": span(n, n)} for k, n in (("day", 1), ("week", 7), ("month", 30))}, "users": c(M.User), "creators": c(M.User, M.User.role == "creator"), "loops": c(M.Loop), "reactions": c(M.Reaction), "posts": c(M.Post),
             "openReports": c(M.Report, M.Report.status.in_(("open", "escalated")), *mine), "pendingPayouts": c(M.Payout, M.Payout.status == "pending_review") if money else None,
             "pendingPrivacy": c(M.PrivacyRequest, M.PrivacyRequest.status == "pending"), "gross": int(sold) / 100 if money else None, "fees": int(fees) / 100 if money else None, "work": _work_meta.home(db, a), "critical": _work_meta.critical(db, a)}      # UX 58: every work queue, and what can't wait
 
