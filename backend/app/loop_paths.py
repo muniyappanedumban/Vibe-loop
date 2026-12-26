@@ -2,6 +2,8 @@
 post of their own.  KV postpath/<post id> = {by, items: [{words, postId}]}: goes with the post and with the person.
 
   GET/PUT /posts/{pid}/choices {items}     the creator's own; an empty list takes them away
+  POST    /posts/{pid}/choices/pick {postId}      a viewer chose: counted once for each person (features.pathStats, OFF; owner yes 26 Dec, engine 26)
+  GET     /posts/{pid}/choices/map         the creator's whole story as a tree, with how many people chose each way; numbers only, never who
 A viewer gets them with the post (serial.preload_posts), only the ones they may open themselves now."""
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -30,6 +32,44 @@ def _mine(db: Session, u: M.User, pid: str) -> M.Post:
 def _out(db: Session, pid: str) -> dict:
     from .user_app import limit
     r = db.get(M.KV, (NS, pid)); return {"items": (r.value or {}).get("items") or [] if r else [], "max": limit(db, "limits.loopPathsMax", 3, 1, 10)}
+
+PICK = "postpathpick"      # KV {post}:{person} {to, at}: the way somebody chose the first time
+class PickIn(BaseModel): postId: str = Field(max_length=40)
+
+def _picked(db: Session, pids: list[str]) -> dict[str, dict[str, int]]:
+    """{post: {the post that was chosen: how many people}}."""
+    from sqlalchemy import func
+    out: dict = {}; to = M.KV.value["to"].as_string()
+    for pid in pids: out[pid] = {k: int(n) for k, n in db.execute(select(to, func.count()).where(M.KV.ns == PICK, M.KV.key.startswith(f"{pid}:", autoescape=True)).group_by(to))}
+    return out
+
+@router.post("/posts/{pid}/choices/pick")
+def pick(pid: str, b: PickIn, u: M.User = Depends(write_limit("react")), db: Session = Depends(get_db)):
+    from .kvutil import insert_once
+    from .realtime import feature
+    from .routes_feed import viewable_post
+    if not feature(db, u, "loopPaths") or not feature(db, u, "pathStats"): raise HTTPException(404, "Not available")
+    p = viewable_post(db, pid[:40], u); r = db.get(M.KV, (NS, p.id))
+    if not r or b.postId not in {c["postId"] for c in r.value.get("items") or []}: raise HTTPException(404, "Not found")
+    if p.author_id != u.id: insert_once(db, M.KV, ns=PICK, key=f"{p.id}:{u.id}", value={"to": b.postId, "at": M.now_ms()}); db.commit()
+    return {"ok": True}
+
+@router.get("/posts/{pid}/choices/map")
+def story_map(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .realtime import feature
+    p = _mine(db, u, pid)
+    if not feature(db, u, "pathStats"): raise HTTPException(404, "Not available")
+    seen, rows, level = {p.id}, [{"id": p.id, "words": "", "from": None, "depth": 0}], [p.id]
+    for depth in range(1, 9):      # a story that comes back to an earlier post doesn't go round for ever
+        kv = {r.key: (r.value or {}).get("items") or [] for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.in_(level)))}; nxt = []
+        for a in level:
+            for c in kv.get(a, []):
+                rows.append({"id": c["postId"], "words": c["words"], "from": a, "depth": depth, **({"back": True} if c["postId"] in seen else {})})
+                if c["postId"] not in seen: seen.add(c["postId"]); nxt.append(c["postId"])
+        level = nxt
+        if not level or len(rows) > 60: break
+    posts = {x.id: x for x in db.scalars(select(M.Post).where(M.Post.id.in_(seen), M.Post.author_id == u.id))}; got = _picked(db, [i for i in seen if any(r["from"] == i for r in rows)])
+    return {"items": [{**r, "title": " ".join((posts[r["id"]].text or "").split())[:60] if r["id"] in posts else "", "gone": r["id"] not in posts or posts[r["id"]].hidden, "people": got.get(r["from"], {}).get(r["id"], 0) if r["from"] else None} for r in rows[:60]]}
 
 @router.get("/posts/{pid}/choices")
 def read(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)): return _out(db, _mine(db, u, pid).id)

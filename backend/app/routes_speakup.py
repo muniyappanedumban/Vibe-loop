@@ -313,6 +313,7 @@ def do_action(db: Session, a: M.User, t: M.Ticket, action: str) -> str:
     if not info: raise HTTPException(400, "This ticket has no actionable target")
     uid = info["userId"]
     if not uid and db.info.get("staff_zones"): raise HTTPException(403, "Your admin access doesn't cover this person's state")      # whose it is isn't known
+    if not uid and action != "remove_content": raise HTTPException(400, "Nobody is named behind this. Look at it on its own admin page")
     if action == "warn":
         db.add(M.Notice(user_id=uid, kind="system", title="A heads-up from the LoopVib team",
                         body="Something you shared was reported and goes against House Rules. Please give them a read — repeat issues can lead to a suspension.", route="PageView", params={"slug": "house-rules"}))

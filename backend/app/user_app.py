@@ -344,6 +344,8 @@ for _n in range(2, 19):  # add-on batches contribute their own switches
     except ModuleNotFoundError: pass
 from .addons.addon_settings_sessions import SETTINGS as _SES  # noqa: E402  R155
 SETTINGS += _SES
+from .engines26 import LIMITS as _E26L
+SETTINGS += [_s(p, m, w, "int", d, True, min=lo, max=hi) for p, m, w, d, lo, hi in _E26L]      # the engines of 26 Dec
 # R50 Smart Filters, per mode (vibeloop5): a collection shows in Hush / Glow only where that mode has it on (all OFF by default).
 def _rate_settings():
     """R96 write-rate table (vibeloop2): every write bucket's per-person and per-IP limit is an admin key, kept inside a security floor/ceiling."""

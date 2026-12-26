@@ -2030,6 +2030,9 @@ from . import town_ask as _town_ask; app.include_router(_town_ask.router)  # vib
 from . import near_now as _near_now; app.include_router(_near_now.router)  # vibeloop4 26 Dec: Right now nearby, My cart is here (OFF)
 from . import town_needs as _town_needs; app.include_router(_town_needs.router)  # vibeloop4 26 Dec: power, water and network cuts; blood help (OFF)
 from . import group_plan as _group_plan; app.include_router(_group_plan.router)  # vibeloop4 26 Dec: Plan in one chat (OFF)
+from . import fair_draw as _fair_draw, fair_queue as _fair_queue, stock_ahead as _stock_ahead, street_issues as _street_issues, town_mural as _town_mural  # vibeloop9 26 Dec: engines, batch 2 (all OFF)
+from . import made_games as _made_games, step_down as _step_down, what_if as _what_if, if_then as _if_then
+for _m in (_fair_draw, _fair_queue, _stock_ahead, _street_issues, _town_mural, _made_games, _step_down, _what_if, _if_then): app.include_router(_m.router)
 from . import family_care as _family_care; app.include_router(_family_care.router)  # vibeloop4 26 Dec: medicine and home check; story book (OFF)
 from . import pairs_more as _pairs_more; app.include_router(_pairs_more.router)  # vibeloop4 26 Dec: skill swap pairs; memory capsule for two (OFF)
 from . import post_tools as _post_tools; app.include_router(_post_tools.router)  # vibeloop4 26 Dec: voices, buy from the video, checked captions, best time, shop words, WhatsApp button (OFF)

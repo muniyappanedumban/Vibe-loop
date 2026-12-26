@@ -262,6 +262,8 @@ USER_OFF |= MAGIC
 USER_OFF |= {"loopPassport", "shopOrderChat", "liveEta", "mapChoice", "contentLicencePaid", "familyPeople", "groupKinds", "callCaptions", "shopTimesShown", "shopHandCode", "onMyWay", "helpNow", "driverMyDay", "shopRing", "liftRing", "shopDrivers", "shopLiveMap", "liveLocation", "roundVideo", "trialVideo"}
 BASE["features"].setdefault("homeWidget", False); META.setdefault("homeWidget", ("core", "vibeloop7", "normal", [])); USER_OFF |= {"homeWidget"}      # owner 16 Dec: LoopVib on the phone's home screen, OFF
 USER_OFF |= GLOW7_LOOKS      # looks: each person may switch them off for themselves (feature_center user toggle), unless the admin's rule says userOff false
+from .engines26 import NEW_KEYS as _E26  # noqa: E402
+USER_OFF |= set(_E26)      # owner 26 Dec: every new engine can be switched off by the person too
 USER_OFF |= {"webDesk", "qrPairCode", "msgMarks"}   # owner 15 Dec (web, "OK all"): each person may switch off the computer layout and the 6-digit step for themselves
 
 

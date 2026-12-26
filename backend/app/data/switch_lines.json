@@ -6122,5 +6122,20 @@
   "adsTaglineIdeas": {"name": "Ready taglines", "line": "A list of short lines that staff write in six groups. People pick one for an ad and change it as they like."},
   "adsOutside": {"name": "Outside ad services", "line": "A place for the keys of Google Analytics, Google Ads and Meta, with a check and an error list. Nothing about people is sent."},
   "adsVersionDates": {"name": "Dates for one version of an ad", "line": "The festival picture from Friday to Sunday, the usual one before and after. The ad goes on and its versions change by themselves."},
-  "adsMoreDays": {"name": "Staff give an ad more days", "line": "People who check ads can let one run up to 90 days longer, with a reason the business reads. No money moves."}
+  "adsMoreDays": {"name": "Staff give an ad more days", "line": "People who check ads can let one run up to 90 days longer, with a reason the business reads. No money moves."},
+  "privateGuard": {"name": "Private number check", "line": "Before a message, comment or post goes, the phone spots a card, Aadhaar or PAN number or a one-time code and offers to hide it. Nothing is sent to us to check."},
+  "touchMessages": {"name": "Touch messages", "line": "A heartbeat, a knock, a hug, rain or a wave. The other person sees it move, and on Android feels it when they tap, if their vibration is on. Both need the newest app."},
+  "stickerBounce": {"name": "Bouncing stickers", "line": "Stickers that fall, bounce and pile up inside the chat bubble. A tap throws them up again, to the side the phone leans. Both need the newest app."},
+  "kolamMaker": {"name": "Kolam maker", "line": "Draws a new dot kolam each time, in one line, or the one that belongs to a name. To post, save or send in a chat, where it draws itself. Made on the phone."},
+  "beatMaker": {"name": "Beat maker", "line": "Taps on a grid make an original loop of drum, tabla, shaker and flute. A friend can play it in the chat, change it and send it back. Made on the phone."},
+  "fairDraw": {"name": "Free draws under a post", "line": "A creator gives something away. Entering is always free, and anybody can check on their own phone that nobody chose the winner. Adults only. Open it state by state."},
+  "fairQueue": {"name": "Waiting room for flash sales", "line": "Everybody who comes before the sale starts has the same chance, and a few people at a time get their turn to buy at the sale price."},
+  "stockForecast": {"name": "Stock forecast", "line": "Tells a store which products will run out, on which day and why, from its own sales, its closed days and the festivals of its state."},
+  "pathStats": {"name": "Which way people choose", "line": "The creator of a choose-what-happens-next story sees its map and how many people took each way. Only numbers, never who."},
+  "streetIssues": {"name": "Street problems", "line": "A broken street light, a hole in the road, rubbish or a leak, with a photo. People of the town say they see it too, and later that it is repaired. The app writes a message for the office in charge."},
+  "townWall": {"name": "Town wall", "line": "One picture that a whole town makes together: everybody puts a few coloured tiles on it each day. You start a wall, choose its size and its last day, and can wipe a corner."},
+  "gameMaker": {"name": "Game maker", "line": "People make a small game without code: catch, jump, tap fast or a quiz race, with drawn figures or their own photos, and share it in a chat or on Glow."},
+  "stepDown": {"name": "Rest heavy parts under strain", "line": "When the servers are busy, heavy parts rest in the order you set and come back when it is calm. Chats, calls and payments never rest."},
+  "whatIf": {"name": "What would this switch do?", "line": "Before you turn a switch on, it shows about how many people would get it, in which states, and how much work it brings. It only reads."},
+  "ifThen": {"name": "Rules in plain words", "line": "Write a rule without code: when something happens too often, tell these staff, put it on the risk desk or hold the payouts. Every rule is tested on the last 30 days first."}
 }

@@ -21,7 +21,8 @@ NS = "rji"
 STAFF = perm("config")
 ROUTES = ("RjiAi", "RjiSettings", "RjiPlans", "RjiInbox", "RjiRules", "RjiTasks", "RjiIntegrations", "RjiShield", "RjiSupport", "RjiStudio", "RjiAds", "RjiWrite",
           "RjiCreate", "RjiOutreach", "RjiPhone", "RjiVision", "RjiTeam", "WinBack", "ShopVisits", "RjiSites",
-          "TownAsk", "NearNow", "CartHere", "AreaCuts", "BloodHelp", "ElderCare", "StoryBook", "SkillPairs", "CrossPost", "CrossInbox", "ShopWords", "PostTimes", "VoiceMode")
+          "TownAsk", "NearNow", "CartHere", "AreaCuts", "BloodHelp", "ElderCare", "StoryBook", "SkillPairs", "CrossPost", "CrossInbox", "ShopWords", "PostTimes", "VoiceMode",
+          "KolamMaker", "BeatMaker", "GameMaker", "StreetIssues", "TownWall")
 # needs: a features.<key> that must be on for the lesson to show ("" = only the master)
 LESSONS = [
     {"id": "chat",     "title": "Ask RAJI anything",          "body": "Type or speak a question. RAJI answers from LoopVib's help pages and your own notes, and says so when it does not know.", "route": "RjiAi", "needs": "rjiChat"},
@@ -46,6 +47,11 @@ LESSONS = [
     {"id": "crosspost", "title": "Post once, share to your other apps", "body": "Connect your own accounts, choose the apps and post. RAJI shows which app took it and which did not.", "route": "CrossPost", "needs": "crossPost"},
     {"id": "crossinbox", "title": "Messages from your other apps", "body": "Read and answer messages from your connected business accounts here. RAJI can suggest a reply; you send it.", "route": "CrossInbox", "needs": "crossInbox"},
     {"id": "posttimes", "title": "The best time to post", "body": "See when your own followers are here, from your own posts only.", "route": "PostTimes", "needs": "bestTime"},
+    {"id": "kolam", "title": "A kolam of your own", "body": "Tap New kolam, or write a name and see the kolam that belongs to it. Post it, save it, or send it in a chat, where it draws itself.", "route": "KolamMaker", "needs": "kolamMaker"},
+    {"id": "beat", "title": "Make your own beat", "body": "Tap the squares and listen. A friend can play your beat in the chat, change it and send it back. No song is copied: your phone makes every sound.", "route": "BeatMaker", "needs": "beatMaker"},
+    {"id": "game", "title": "Your own small game", "body": "Choose catch, jump, tap fast or a quiz race, pick the figures and the place, and give it a name. Friends play it in the chat. Points are only for fun.", "route": "GameMaker", "needs": "gameMaker"},
+    {"id": "street", "title": "A light is out in your street", "body": "Say what is wrong and where. People of your town say if they see it too, and when it is repaired. A ready message for the office is written for you; you send it.", "route": "StreetIssues", "needs": "streetIssues"},
+    {"id": "wall", "title": "Draw with your whole town", "body": "Everybody puts a few coloured tiles on one wall each day. When its time is over, the picture stays in the gallery.", "route": "TownWall", "needs": "townWall"},
     {"id": "stop",     "title": "Pause or stop everything",     "body": "One button pauses all automations; another stops all RAJI activity. Both are at the top of RAJI settings.", "route": "RjiSettings", "needs": ""},
     {"id": "plans",    "title": "Plans and what each adds", "body": "See what your plan includes and what the others add. You are never charged without your OK, and nothing renews by itself.", "route": "RjiPlans", "needs": ""},
 ]
