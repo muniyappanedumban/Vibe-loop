@@ -74,7 +74,8 @@ export function Explore({ navigation }: any) {
   };
   useEffect(() => { loadPage(true); }, [pkey]);
   // A first page too short to scroll never reaches onEndReached: while the grid ends above the bottom of the screen, load the next page.
-  const simple = useSimple(); const [more, setMore] = useState(false); const extras = spot || vid || stars || trace || caps || arch || flowOn || sphere || bridge;
+  const simple = useSimple(); const [more, setMore] = useState(false); const reel = useFeature('lifeReel');   // S20.7: the identity card is in Tools (simple), Trace is in My year
+  const extras = spot || (vid && !simple) || stars || (trace && !reel) || caps || arch || flowOn || sphere || bridge;
   const { height: winH } = useWindowDimensions(); const [gridBottom, setGridBottom] = useState(0);   // measured: does the grid end above the screen's bottom?
   const autoN = React.useRef({ key: '', n: 0 });   // at most 3 automatic pages per tag, so a server that repeats a cursor can't loop us
   useEffect(() => { if (autoN.current.key !== pkey) autoN.current = { key: pkey, n: 0 };
@@ -97,9 +98,9 @@ export function Explore({ navigation }: any) {
       {readsOn && online() ? <Row icon="book" title={$t('app.screens.Reads.title', 'Reads')} sub={$t('app.screens.Reads.sub', 'Longer stories from people here')} onPress={() => navigation.navigate('Reads')} /> : null}
       {lr1 && lr2 && lr3 && online() ? <Row icon="book" title={$t("app.learn.LearnRoute.title", "Learn Route")} sub={$t("app.learn.LearnRoute.sub", "Find a place or a course to learn")} onPress={() => navigation.navigate('LearnRouteHome')} /> : null}
       {spot ? <Row icon="star" title={$t("app.screens.Spotlight.title", "Stage")} sub={$t("app.screens.Spotlight.sub", "Most-watched short videos")} onPress={() => navigation.navigate('Spotlight')} /> : null}
-      {vid ? <Row icon="user" title={$t("app.screens.VibeId.title", "VibeID")} sub={$t("app.screens.VibeId.sub", "Your identity in one card")} onPress={() => navigation.navigate('VibeId')} /> : null}
+      {vid && !simple ? <Row icon="user" title={$t("app.screens.VibeId.title", "VibeID")} sub={$t("app.screens.VibeId.sub", "Your identity in one card")} onPress={() => navigation.navigate('VibeId')} /> : null}
       {stars ? <Row icon="users" title={$t("app.screens.Constellation.title", "Constellation")} sub={$t("app.screens.Constellation.sub", "People who share your interests")} onPress={() => navigation.navigate('Constellation')} /> : null}
-      {trace ? <Row icon="fingerprint" title={$t("app.screens.VibeTrace.title", "Trace")} sub={$t("app.screens.VibeTrace.sub", "Your moments, only for you")} onPress={() => navigation.navigate('VibeTrace')} /> : null}
+      {trace && !reel ? <Row icon="fingerprint" title={$t("app.screens.VibeTrace.title", "Trace")} sub={$t("app.screens.VibeTrace.sub", "Your moments, only for you")} onPress={() => navigation.navigate('VibeTrace')} /> : null}
       {caps ? <Row icon="clock" title={$t("app.screens.VibeCapsules.title", "Capsules")} sub={$t("app.screens.VibeCapsules.sub", "Words for your future self")} onPress={() => navigation.navigate('VibeCapsules')} /> : null}
       {arch ? <Row icon="archive" title={$t("app.screens.VibeArchive.title", "Archive")} sub={$t("app.screens.VibeArchive.sub", "Everything you keep, together")} onPress={() => navigation.navigate('VibeArchive')} /> : null}
       {flowOn ? <Row icon="compass" title={$t("app.screens.VibeFlow.title", "Flow")} sub={$t("app.screens.VibeFlow.sub", "A journey through your interests")} onPress={() => navigation.navigate('VibeFlow')} /> : null}

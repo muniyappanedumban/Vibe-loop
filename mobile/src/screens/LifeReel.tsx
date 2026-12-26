@@ -23,7 +23,10 @@ import { useNewest } from '../lib/newest';
 import { mayGoPlain } from '../chat/sealGate';
 import { useChat, chat } from '../chat/useChat';
 import { PartEnd } from '../chat/PartEnd';
-import { useFeature } from '../lib/config';
+import { useFeature, useConfig } from '../lib/config';
+import { vibeTraceOn } from '../lib/vibeModules';
+import { ENTRIES } from './extras/entries';
+import { extraShown } from '../lib/sectionSwitches';
 import { useShown } from '../chat/vault';
 import { HushLockInline } from '../components/HushLock';
 import { Mo } from '../lib/motionKit';
@@ -119,6 +122,17 @@ function Story({ d, hush }: { d: Reel; hush: boolean }) {
 }
 
 
+/** S20.7: the other pages about my past, each behind its own switch. */
+function Memories({ navigation }: any) {
+  const cfg = useConfig(s => s.cfg) as any; const has = (r: string) => { const e = ENTRIES.find(x => x.route === r); return !!e && extraShown(e, cfg.addons, cfg.features); };
+  const day = has('MemoryLane'), back = has('ThrowbackThursday'), line = vibeTraceOn(cfg.features);
+  return day || back || line ? <Card style={{ marginTop: S.md }}>
+    {day ? <Row icon="clock" title={$t("app.screens.LifeReel.on_this_day", "On this day")} sub={$t("app.screens.LifeReel.on_this_day_sub", "Your posts from this day in years past")} onPress={() => navigation.navigate('MemoryLane')} /> : null}
+    {line ? <Row icon="fingerprint" title={$t("app.screens.VibeTrace.title", "Trace")} sub={$t("app.screens.VibeTrace.sub", "Your moments, only for you")} onPress={() => navigation.navigate('VibeTrace')} /> : null}
+    {back ? <Row icon="undo" title={$t("app.screens.LifeReel.throwback", "Throwback Thursday")} sub={$t("app.screens.LifeReel.throwback_sub", "Bring back an old post")} onPress={() => navigation.navigate('ThrowbackThursday')} /> : null}
+  </Card> : null;
+}
+
 export function LifeReel({ navigation, route }: any) {
   const sharedId: string | undefined = route?.params?.id; const on = useFeature('lifeReel'); const { toast, show } = useToast();
   const [period, setPeriod] = useState<Period>('all'); const [d, setD] = useState<Reel | null>(null); const [err, setErr] = useState<string | null>(null);
@@ -139,6 +153,7 @@ export function LifeReel({ navigation, route }: any) {
       <Header title={$t("app.screens.LifeReel.lifereel", "Yearbook")} sub={sharedId ? `${d?.you?.name ?? 'A friend'}'s story` : 'Your LoopVib story, in cards'} />
       {!sharedId ? <Mo motionKey="glow.r72_loops_lifereel_year_scrubber_tick" trigger={period} style={{ marginBottom: S.md }}><Segmented options={[{ key: 'all', label: 'All time' }, { key: 'year', label: 'This year' }, { key: 'month', label: 'This month' }]} value={period} onChange={setPeriod} /></Mo> : null}
       {err ? <LoadError msg={err} onRetry={read} /> : !d ? <SkeletonCard /> : <Ev motionKey="glow.lifereel_intro" kind="rise"><Story d={d} hush={hush} /></Ev>}
+      {!sharedId ? <Memories navigation={navigation} /> : null}
       {d && !sharedId ? (<>
         <Card style={{ marginTop: S.lg }}>
           {!hushShown() ? null : <Row icon="lock" title={$t("app.screens.LifeReel.include_hush_counts", "Include Hush counts")} sub={$t("app.screens.LifeReel.messages_calls_and_minutes_never_content", "Messages, calls and minutes — never content. Off unless you turn it on.")} right={<Toggle value={hush} onChange={setHush} label={$t("app.screens.LifeReel.include_hush_counts", "Include Hush counts")} />} />}

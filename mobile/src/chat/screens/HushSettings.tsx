@@ -454,6 +454,7 @@ export function HushCalls({ navigation }: any) {
 // ---------------- security ----------------
 export function HushSecurity({ navigation }: any) {
   const { st, err, patch, toast, show, reload } = useHush(); const fE2ee = useFeature('e2ee'); const fLock = useFeature('chatLock');
+  const oneDoor = useConfig(c => { const x = (c.cfg as any).security; return x?.twoFactor !== false && x?.sessionList !== false; });   // S20.7: the Security page has these three; while one is hidden there, the rows stay here
   const pk = useMyKey(fE2ee); const said = deviceWords(fE2ee, pk); const moLock = useMotion('hush.encrypted_lock');
   useEffect(() => { if (fE2ee && !myPublicKey()) ensureKeys().catch(() => {}); }, [fE2ee]);
   if (!st) return <Loading err={err} title={$t("app.chat.screens.HushSettings.security", "Security")} onRetry={reload} />;
@@ -469,9 +470,10 @@ export function HushSecurity({ navigation }: any) {
       </CCard>
       <CCard style={{ marginTop: 12 }}>
         {fLock ? <CRow icon="lock" title={$t("app.chat.screens.HushSettings.lock_hush", "Lock Hush")} sub={$t("app.chat.screens.HushSettings.ask_for_device_unlock_when_opening_locke", "Ask for device unlock when opening locked chats")} right={<CToggle value={st.settings.chatLock} onChange={v => patch({ chatLock: v })} label={$t("app.chat.screens.HushSettings.chat_lock", "Chat lock")} />} /> : null}
+        {oneDoor ? <CRow icon="lock" title={$t("app.chat.screens.HushSettings.sign_in_safety", "Sign-in safety")} sub={$t("app.chat.screens.HushSettings.sign_in_safety_sub", "Two-step sign-in, your devices, account activity")} onPress={() => navigation.navigate('SecurityCenter')} /> : <>
         <CRow icon="lock" title={$t("app.chat.screens.HushSettings.two_factor_sign_in", "Two-factor sign-in")} sub={$t("app.chat.screens.HushSettings.authenticator_app_recovery_codes", "Authenticator app + recovery codes")} onPress={() => navigation.navigate('TwoFactor')} />
         <CRow icon="phone" title={$t("app.chat.screens.HushSettings.your_devices", "Your devices")} sub={$t("app.chat.screens.HushSettings.see_and_sign_out_devices", "See and sign out devices")} onPress={() => navigation.navigate('Devices')} />
-        <CRow icon="clock" title={$t("app.chat.screens.HushSettings.account_activity", "Account activity")} sub={$t("app.chat.screens.HushSettings.sign_ins_and_security_changes", "Sign-ins and security changes")} onPress={() => navigation.navigate('AccountActivity')} />
+        <CRow icon="clock" title={$t("app.chat.screens.HushSettings.account_activity", "Account activity")} sub={$t("app.chat.screens.HushSettings.sign_ins_and_security_changes", "Sign-ins and security changes")} onPress={() => navigation.navigate('AccountActivity')} /></>}
         <CRow icon="shield" title={$t("app.chat.screens.HushSettings.account_standing", "Account standing")} sub={$t("app.chat.screens.HushSettings.removed_content_limits_appeals", "Removed content, limits, appeals")} onPress={() => navigation.navigate('AccountStanding')} />
         <CRow icon="share" title={$t("app.chat.screens.HushSettings.download_my_data", "Download my data")} sub={$t("app.chat.screens.HushSettings.everything_we_keep_about_you", "Everything we keep about you")} onPress={() => navigation.navigate('MyData')} />
         <CRow icon="close" title={$t("app.chat.screens.HushSettings.delete_account", "Delete account")} sub={$t("app.chat.screens.HushSettings.signed_out_and_hidden_now_erased_later_y", "Signed out and hidden now, erased later; you can cancel")} onPress={() => navigation.navigate('DeleteAccount')} />
