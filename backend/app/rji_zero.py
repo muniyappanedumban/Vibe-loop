@@ -255,8 +255,9 @@ def emergency_answer(db: Session, u: M.User, q: str, lat: float | None, lng: flo
     if SAVES.search(q) or not (EMERGENCY_ASK.search(q) or danger(q)): return None
     from . import travel as T
     from .loop_help import NOTE
+    from .raji_care import told
     out = {"kind": "emergency", "numbers": T.EMERGENCY[:1], "hospitals": [], "police": [], "source": "LoopVib emergency list",
-           "say": "If you're in danger, call 112 now. " + NOTE.split(". ")[0] + "." if lang == "en" else raji_said.say("sos", lang)}
+           "say": "If you're in danger, call 112 now. " + NOTE.split(". ")[0] + "." if lang == "en" else told(db, "sos", lang)}
     more = lambda s: out.update(say=out["say"] + s) if lang == "en" else None  # noqa: E731      other languages: one short line and the numbers
     if not T.may(db, u, "travelEmergency", "glow"): return out
     out["numbers"] = T.EMERGENCY; out["open"] = "Emergency"
@@ -355,7 +356,7 @@ def ask(b: AskIn, req: Request, u: M.User = Depends(current_user), db: Session =
     got = _ask(b, u, db)
     if how == "maybe" and got["kind"] not in ("pass", "emergency"):      # pass: the chat answers, and says it there
         said, _ = raji_care.words(db, b.text, None); have = got.get("numbers") or []
-        got = {**got, "say": f"{said}\n\n{got.get('say') or ''}".strip(), "numbers": [*NUMBERS["care"]["numbers"], *[n for n in have if (n.get("n") if isinstance(n, dict) else n) not in ("14416", "112")]]}
+        got = {**got, "say": f"{said}\n\n{got.get('say') or ''}".strip(), "numbers": [*NUMBERS["urgent" if raji_care.urgent(b.text) else "care"]["numbers"], *[n for n in have if (n.get("n") if isinstance(n, dict) else n) not in ("14416", "112")]]}
     if got.get("kind") not in ("app", "answer"): return got
     from .raji_basics import sums
     from .raji_paywords import answer as no_closed_prices

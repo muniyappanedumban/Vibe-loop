@@ -26,8 +26,16 @@ test('it has already happened: 112 first and short, 14416 second', () => {
   assert.deepEqual(careLine('i was raped')!.numbers, ['14416', '112']);
 });
 
+test('a translation nobody has read stands between the number and the English line', () => {
+  const D = JSON.parse(src('../src/lib/rajiCareList.ts').split('export default ')[1].trim().replace(/;$/, '')), q = 'நான் சாக போறேன்', id = 'ta|care';
+  const draft = `14416\n${D.say.ta}\n\n${D.say.en}`; assert.equal(careLine(q)!.text, draft); assert.equal(careLine(q, null, {})!.text, draft); assert.equal(careLine(q, null, { [id]: 'other' })!.text, draft);
+  assert.equal(careLine(q, null, { [id]: D.marks[id] })!.text, D.say.ta); assert.equal(careLine('அவ விஷம் குடிச்சிட்டா', null, { [id]: D.marks[id] })!.text, `112\n${D.urgent.ta}\n\n${D.urgent.en}`);
+  assert.equal(careLine('i want to die')!.text, D.say.en);
+  for (const f of ['RjiAi', 'RajiAsk']) assert.doesNotMatch(src(`../src/screens/${f}.tsx`), /careLine\((?!.*careRead)/);
+});
+
 test('the phone model never answers such words, and no internet still shows the care answer', () => {
   const s = src('../src/screens/RjiAi.tsx');
-  assert.match(s, /onPhone = \(\) => care\?\.how === 'care' \? Promise\.resolve\(null\)/); assert.match(s, /if \(a \|\| care\) showPhone\(a\); else if \(live\(\)\) \{ rest/);
+  assert.match(s, /onPhone = \(\) => care\?\.how === 'care' \|\| care\?\.numbers\[0\] === '112' \? Promise\.resolve\(null\)/); assert.match(s, /if \(a \|\| care\) showPhone\(a\); else if \(live\(\)\) \{ rest/);
   assert.match(src('../src/screens/RajiAsk.tsx'), /careLine\(q, /);
 });

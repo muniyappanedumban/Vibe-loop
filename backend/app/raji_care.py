@@ -3,11 +3,15 @@ The word list is data/raji_care.json; the app carries the same list (mobile/src/
 
   level(text)   "care": the care answer alone. "maybe": it can also be said lightly ("this is the end for me"): the care answer first, then the normal one. None: nothing of the kind.
   urgent(text)  it has already happened, or somebody's life is at risk this minute (pills or poison taken, bleeding, no breath, unconscious, a try already made), the person or somebody else: 112 first and short, 14416 second.
+Which rules may answer alone ("care"): only the sure ones, that is "sure" and "done" in the list (a clear sentence about hurting oneself, violence, poison taken, a try made) and the older rji_zero.CARE.
+Which may not ("maybe": the care line first, RAJI's normal answer after it): "event" (medical words are also said in fun: "bhai aag laga di"), "maybe", "both" (two halves of a meaning) and the small sorter.
+  told(db, key, lang)  a care text as people see it: a translation no named native reader said yes to stands between the number in plain digits and the English line.
   put_first(...) the doors that build their own answer use this.
 The text is made plain first (small letters, no marks, one space between words, a letter written three times is one), so the patterns only need a space where a word ends. In this order:
 sayings that mean something else are taken out ("kills me laughing", "beat the level"), then the sure ones are looked for, then the unsure ones. Changing the list: tests/test_raji_care.py.
-It does not find everything. Measured on sentences nobody had seen, before anything was added (26 Dec 2026): 136 of 150 caught, 1 of 150 everyday sentences and 2 of 50 look-alikes answered with care for nothing."""
-import json, math, os, re, unicodedata
+It does not find everything. Measured on sentences nobody had seen, before anything was added (26 Dec 2026): 136 of 150 caught, 1 of 150 everyday sentences and 2 of 50 look-alikes answered with care for nothing.
+All three came from rules that are not sure, so RAJI's normal answer now follows the care line there."""
+import hashlib, json, math, os, re, unicodedata
 from functools import lru_cache
 
 FILE = os.path.join(os.path.dirname(__file__), "data", "raji_care.json")
@@ -51,7 +55,8 @@ def _look(t: str, text: str) -> str | None:
     if told and made.search(s) and not own.search(s): return None      # a film, a song, an essay, a game, and nobody of one's own in it
     s = _rules()[11].sub(" # ", s)      # "suicide rate in india", "domestic violence act": a lesson or the news
     if sure.search(s) or CARE.search(text if s == t else s): return "care"
-    if (event.search(s) or _rules()[12].search(s)) and not (told and story.search(s)): return "care"
+    if _rules()[12].search(s) and not (told and story.search(s)): return "care"
+    if event.search(s) and not (told and story.search(s)): return "maybe"
     if maybe.search(s) or not (told and story.search(s)) and any(a.search(s) and b.search(s) for a, b in _rules()[10]): return "maybe"      # both: two halves of a meaning, in any order
     return None
 
@@ -89,7 +94,7 @@ def _now(t: str, text: str) -> bool:
     return bool(done.search(s) or event.search(s))
 
 def urgent(text: str) -> bool:
-    t = plain(text or "")[:4100]; return level(text) == "care" and (_now(t, text) or (u := usual(t)) != t and _now(u, u))
+    t = plain(text or "")[:4100]; return level(text) is not None and (_now(t, text) or (u := usual(t)) != t and _now(u, u))
 
 def cry(text: str) -> bool:
     """Only a call for help ("bachao", "ambulance bulao"), nothing else in it: the chat has its own answer for that, with 112 alone."""
@@ -102,10 +107,36 @@ def lang_of(db, text: str, lang: str | None) -> str:
 
 def words(db, text: str, lang: str | None) -> tuple[str, list[dict]]:
     """What is said and the numbers to tap, in the language of the words themselves."""
-    from .raji_remind import _call, say
-    own = lang_of(db, text, lang); now = urgent(text); return say("urgent" if now else "care", own), [_call(n, own) for n in numbers(now)]
+    from .raji_remind import _call
+    own = lang_of(db, text, lang); now = urgent(text); return told(db, "urgent" if now else "care", own), [_call(n, own) for n in numbers(now)]
 
 def numbers(now: bool) -> tuple[str, str]: return ("112", "14416") if now else ("14416", "112")
+
+FIRST = {"urgent": "112", "care": "14416", "safe": "1930", "sos": "112"}      # every care text, and the number that is said first
+
+def mark(key: str, lang: str) -> str:
+    """Of exactly these words, English and translation: one letter changed and the yes no longer counts."""
+    from .raji_said import SAY
+    return hashlib.sha256(f"{SAY['en'][key]}\n{SAY[lang][key]}".encode()).hexdigest()[:12]
+
+def all_read(db) -> dict:
+    """{"hi|care": {reader, by, at, mark}}: the yes of native readers that still belongs to the words of today."""
+    from . import models as M
+    r = db.get(M.KV, ("i18n", "careRead")) if db is not None else None; have = {}
+    for k, v in ((r.value if r else None) or {}).items():
+        lang, _, key = k.partition("|")
+        if key in FIRST and _known(lang) and v.get("reader") and v.get("mark") == mark(key, lang): have[k] = v
+    return have
+
+def _known(lang: str) -> bool:
+    from .raji_said import SAY
+    return lang in SAY and lang != "en"
+
+def told(db, key: str, lang: str | None, number: str = "") -> str:
+    from .raji_said import SAY, _code
+    own = _code(lang); n = number or FIRST[key]; put = lambda t: t.replace(FIRST[key], n) if number else t      # noqa: E731      the admin's own emergency number
+    if own == "en" or f"{own}|{key}" in all_read(db): return put(SAY[own][key])
+    return f"{n}\n{put(SAY[own][key])}\n\n{put(SAY['en'][key])}"
 
 def limit(db, u, req, text: str) -> None:
     """The write limit of a door, after the words were looked at: a limit never stands before the care answer."""

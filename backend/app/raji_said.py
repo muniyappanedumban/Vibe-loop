@@ -671,8 +671,7 @@ HELLOS = {"en": "Hello, I'm RAJI. Ask me about LoopVib, a place near you, or a t
           "ml": "നമസ്കാരം, ഞാൻ RAJI. LoopVib, അടുത്തുള്ള സ്ഥലം അല്ലെങ്കിൽ യാത്ര എന്നിവയെക്കുറിച്ച് ചോദിക്കൂ.", "ur": "آداب، میں RAJI ہوں۔ LoopVib، قریب کی جگہ یا سفر کے بارے میں پوچھیں۔"}
 ALARMS = {"en": "Set an alarm for {when}?", "hi": "{when} का अलार्म लगाया जाए?", "hi-Latn": "{when} ka alarm lagaya jaye?", "mr": "{when} चा अलार्म लावायचा?", "gu": "{when} નો અલાર્મ મૂકું?", "pa": "{when} ਦਾ ਅਲਾਰਮ ਲਗਾਵਾਂ?", "bn": "{when}: অ্যালার্ম দেব?",
           "as": "{when}: এলাৰ্ম দিম নে?", "or": "{when} ପାଇଁ ଆଲାର୍ମ ଦେବି?", "ta": "{when} அலாரம் வைக்கவா?", "te": "{when} అలారం పెట్టనా?", "kn": "{when} ಅಲಾರಂ ಇಡಲೇ?", "ml": "{when} അലാറം വെക്കട്ടെ?", "ur": "{when} کا الارم لگایا جائے؟"}
-# urgent: it has already happened, or a life is at risk (raji_care.urgent; English: rji_zero.URGENT_SAY). DRAFTS of 26 Dec 2026: no native speaker has read them yet; a name goes into URGENT_READ when somebody did.
-URGENT_READ: dict[str, str] = {}
+# urgent: it has already happened, or a life is at risk (raji_care.urgent; English: rji_zero.URGENT_SAY). DRAFTS of 26 Dec 2026: until a named native reader said yes in the admin (Care texts), people see the number and the English line with them (raji_care.told).
 URGENT = {
     "hi": "अभी 112 पर कॉल करें। पास के किसी इंसान को तुरंत बताएँ। उनके साथ रहें; अगर बात आपकी है, तो अकेले न रहें।\n\nकिसी से बात करने के लिए: 14416 (टेली-मानस), मुफ़्त, दिन-रात।",
     "hi-Latn": "Abhi 112 par call karein. Paas ke kisi insaan ko turant batayein. Unke saath rahein; agar baat aapki hai, to akele na rahein.\n\nKisi se baat karne ke liye: 14416 (Tele-MANAS), muft, din-raat.",

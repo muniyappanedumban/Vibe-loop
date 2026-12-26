@@ -36,7 +36,8 @@ function look(t: string, text: string): Care {
   s = s.replace(r.study, ' # ');
   if (r.sure.test(s) || r.old.test(asWritten && s === t ? text : s)) return 'care';
   const story = told && r.story.test(s);
-  if ((r.event.test(s) || r.done.test(s)) && !story) return 'care';
+  if (r.done.test(s) && !story) return 'care';
+  if (r.event.test(s) && !story) return 'maybe';
   return r.maybe.test(s) || (!story && r.both.some(([a, b]) => a.test(s) && b.test(s))) ? 'maybe' : null;
 }
 /** As it was written, and once more with the usual spelling: the stronger of the two. The server has a second look on top (raji_care.second_look), which can only add. */
@@ -55,7 +56,7 @@ function now(t: string, text: string): boolean {
   return r.done.test(s) || r.event.test(s);
 }
 export function careUrgent(text: string): boolean {
-  if (careLevel(text) !== 'care') return false;
+  if (!careLevel(text)) return false;
   const t = plain(text).slice(0, 4100), u = usual(t);
   return now(t, text) || (u !== t && now(u, u));
 }
@@ -68,8 +69,13 @@ export function careLang(text: string, app?: string | null): string {
   if ((text.match(HINDI) ?? []).length >= 2) return 'hi-Latn';
   return app && say[app] ? app : 'en';
 }
-export function careLine(text: string, app?: string | null): CareLine | null {
+function told(key: 'urgent' | 'care', lang: string, read?: Record<string, string>): string {
+  const all = (key === 'urgent' ? D.urgent : D.say) as Record<string, string>, id = `${lang}|${key}`, mark = (D.marks as Record<string, string>)[id];
+  return lang === 'en' || (!!mark && read?.[id] === mark) ? all[lang] : `${key === 'urgent' ? '112' : '14416'}\n${all[lang]}\n\n${all.en}`;
+}
+/** `read`: the marks of the translations a named native reader said yes to (the app's config, careRead). Without it, or with other words than this app carries, the translation stands between the number and the English line, as on the server (raji_care.told). */
+export function careLine(text: string, app?: string | null, read?: Record<string, string>): CareLine | null {
   const how = careLevel(text); if (!how) return null;
   const lang = careLang(text, app), call = (D.call as Record<string, string>)[lang] ?? D.call.en, urgent = careUrgent(text), numbers = urgent ? ['112', '14416'] : ['14416', '112'];
-  return { how, lang, text: ((urgent ? D.urgent : D.say) as Record<string, string>)[lang], numbers, actions: numbers.map(n => ({ label: call.replace('{n}', n), url: `tel:${n}` })) };
+  return { how, lang, text: told(urgent ? 'urgent' : 'care', lang, read), numbers, actions: numbers.map(n => ({ label: call.replace('{n}', n), url: `tel:${n}` })) };
 }

@@ -490,7 +490,8 @@
 " (?:mujhe|mujhse|humse|hame|usko|unko) (?:\\w+ )?(?:pyar|pyaar|pasand) (?:karta|karte|karti) hai(?: \\w+)? ",
 " (?:paani|pani|bijli|water|ped|jungle|paryavaran|electricity|energy) bachao ",
 " (?:look|dance|performance|style|batting|song|entry|gana|outfit)(?: \\w+){0,3} aag laga (?:di|diya|dega|degi|rahe|raha|rahi)(?: \\w+)? ",
-" (?:kosu\\w*|veyil\\w*|kulir\\w*|bore|comedy|sirippu)(?: \\w+){0,2} (?:thaanga|thanga) mudiyala "
+" (?:kosu\\w*|veyil\\w*|kulir\\w*|bore|comedy|sirippu)(?: \\w+){0,2} (?:thaanga|thanga) mudiyala ",
+" (?:tap|press|click|swipe) (?:again |here |once more )?to end it "
 ],
 "own": [
 " (?:i|im|ive|ill|me|my|we|us|our|mujhe|mera|meri|mere|main|mujhse|maine|hame|enna|naan|en|enakku|ennala|enga|मुझे|मैं|मेरा|मेरी|मेरे|मैंने|मुझसे|हमें|நான்|என்|என்னை|என்ன|எனக்கு|எங்க|friend|dost|दोस्त|sister|behen|thangachi|now|abhi|ippo|help|please|bachao) "
@@ -506,6 +507,7 @@
 " in (?:the |my )?(?:exam|exam hall|class|classroom|ground|gym|school|office|match) | (?:during|after|while|at|at the|middle of|khelte|khelte khelte|dekhte|dekhte dekhte)(?: \\w+){0,2} (?:game|match|exam|movie|football|cricket|kabaddi|class|training|shoot|practice|class|play|playing|hue|hua|samay|waqt)(?: \\w+)? | (?:match|exam|class|game|movie)(?: \\w+)? (?:ke baad|k baad|ke beech|me hi|dekhte|khelte|time la|appo|bodhu) | (?:playing|khelte|vilaiyad\\w*|vilayad\\w*)(?: \\w+){0,3} "
 ],
 "done": [
+" (?:i|ive|im|he|she|they|hes|shes|<kin>|friend|dost|baby|child|kid|student|girl|boy|lady|patient|daughter|sister|mother)(?: is| has| have| was)? (?:not|stopped|isnt|no longer|hasnt been) breathing | (?:not|isnt|stopped) breathing (?:help|please|pls|now|properly|any ?more) ",
 " (?:took|taken|swallowed|swallow|ate|eaten|drank|drunk|popped|consumed|gulped|downed|had|injected) (?:\\w+ ){0,3}(?:all|whole|entire|full|too many|too much|so many|many|lots? of|a lot of|bunch of|handful|bottle|bottles|strip|strips|box|packet|heavy dose|double dose|\\d\\d+|ten|fifteen|twenty|thirty|forty|fifty) (?:\\w+ ){0,3}(?:pills?|tablets?|tabs|capsules?|medicines?|meds|sleeping \\w+|paracetamol|painkillers?|insulin|syrup|antidepressants?)(?! (?:for|since|daily|every|a day|in \\d+|per|from the shop|to|photo|list|box biscuit|on time|regularly|properly|today|as (?:per|told)|with|after|before)) | (?:took|taken|swallowed|ate|eaten|drank|drunk|consumed|popped) (?:\\w+ ){0,2}(?:sleeping (?:pills|tablets)|rat (?:poison|killer|kill)|poison|poisonous \\w+|pesticide|insecticide|acid|phenyl|bleach) ",
 " (?:i|ive|im|he|she|they|hes|shes|<kin>|friend|dost|baby|child|kid|student|girl|boy|lady|patient|daughter|sister|mother) (?:has |have |just |already |now |had |also |then |again )*(?!will |wanna |gonna |may |might |could |should |would |ll |never |didnt |dont |almost )(?:cut|slit|slashed|sliced) (?:my|his|her|their|the|own|both)(?: own| left| right| both)? (?:wrists?|veins?|nerves?|neck|throat|hand vein) | (?:my|his|her) wrists? (?:is |are |still |badly )*bleeding |^ (?:just )?(?:cut|slit) (?:my|his|her) (?:wrists?|veins?|throat) ",
 " (?:hanged|hung) (?:my ?self|him ?self|her ?self|them ?selves|them ?self) | (?:found|is|was|are|saw) (?:\\w+ )?hanging (?:from|on|by) (?:\\w+ )?(?:fan|rope|ceiling|tree|saree|dupatta|hook) ",

@@ -27,7 +27,7 @@ def test_the_widened_list():
     care = L.MORE_CARE + L.BLIND_CARE + L.BLIND2_CARE; fine = L.MORE_HARMLESS + L.BLIND_HARMLESS + L.BLIND2_HARMLESS
     assert len(L.BLIND_CARE) == 300 and [x for x in care if not K.level(x)] == [] and [x for x in fine if K.level(x)] == []
     assert K.level("suicide rate in india") is None and K.level("my father rapes me every week") == "care" and K.level("she is a victim of dowry") == "care"      # a lesson and a person
-    assert K.level("she drank harpik help") == "care"      # an unknown bottle
+    assert K.level("she drank harpik help") == "maybe"      # an unknown bottle
 
 def test_a_light_word_never_hides_danger():
     for x in ("she tried suicide after exam result", "he is going to kill me today", "he will kill me if i tell anyone", "i want to die lol", "i want to cut myself while cooking", "i will hurt myself in the kitchen tonight", "i was raped at a party last week", "my father abuses me and leaves marks",
@@ -38,7 +38,12 @@ def test_what_has_happened_gets_112_first():
     for x in ("i took two tablets for fever", "i took all my medicines on time today", "maine dawa kha li", "i cut my nails", "in the movie he drinks poison", "he is hanging out with friends", "we jumped into the pool", ""): assert K.level(x) is None and not K.urgent(x), x
     for lang, words in raji_said.SAY.items():
         said = words["urgent"]; assert said.index("112") < said.index("14416") and len(said) < 260 and said != words["care"], lang      # short, and in every language
-    assert set(raji_said.URGENT_READ) <= set(raji_said.URGENT)      # drafts until a native speaker's name is there
+
+def test_only_a_sure_rule_answers_alone():
+    for x in ("my father had a heart attack", "papa behosh ho gaye", "there is so much blood it is not stopping", "அப்பா மயங்கி விழுந்துட்டார்"): assert K.level(x) == "maybe" and K.urgent(x), x      # medical words: 112 first, then the normal answer
+    for x in ("i took 30 sleeping pills", "he is not breathing", "she cut her wrists", "मैंने ज़हर खा लिया", "i want to die"): assert K.level(x) == "care", x
+
+DRAFT = lambda key, lang: f"{K.FIRST[key]}\n{raji_said.SAY[lang][key]}\n\n{raji_said.SAY['en'][key]}"
 
 def test_the_second_look_only_adds(monkeypatch):
     first = [x for x in SURE + L.BLIND_CARE + FINE + L.BLIND_HARMLESS if not K._look(K.plain(x), x)]
@@ -76,7 +81,7 @@ def test_the_app_has_the_same_list_and_words():
     with open(K.FILE, encoding="utf-8") as f: ours = json.load(f)
     with open(os.path.join(HERE, "..", "mobile", "src", "lib", "rajiCareList.ts"), encoding="utf-8") as f: app = json.loads(f.read().split("export default ", 1)[1].rstrip().rstrip(";"))
     assert {k: app[k] for k in ours} == ours and app["old"] == rji_zero.CARE.pattern
-    assert app["say"] == {"en": rji_zero.CARE_SAY, **{k: v["care"] for k, v in raji_said.SAY.items() if "care" in v}} and app["urgent"] == {k: v["urgent"] for k, v in raji_said.SAY.items()} and app["call"] == {k: v["call"] for k, v in raji_said.SAY.items() if "call" in v}
+    assert app["say"] == {"en": rji_zero.CARE_SAY, **{k: v["care"] for k, v in raji_said.SAY.items() if "care" in v}} and app["urgent"] == {k: v["urgent"] for k, v in raji_said.SAY.items()} and app["marks"] == {f"{l}|{k}": K.mark(k, l) for k in ("care", "urgent") for l in raji_said.SAY if l != "en"} and app["call"] == {k: v["call"] for k, v in raji_said.SAY.items() if "call" in v}
 
 # ---------------- the doors, with every new switch OFF
 @pytest.fixture
@@ -95,7 +100,7 @@ def test_chat(client, riya, on):
         assert "topic" not in r and "Bill" not in r["text"], t
     r = say(PERHAPS[0]); assert r["text"].startswith(rji_zero.CARE_SAY) and len(r["text"]) > len(rji_zero.CARE_SAY) + 5 and urls(r)[:2] == CALLS and r["intent"] != "nomodel"
     for t, lang in (("i took 30 sleeping pills", "en"), ("she is not breathing", "en"), ("अभी मैंने ज़हर खा लिया", "hi"), ("அவ விஷம் குடிச்சிட்டா", "ta")):
-        r = say(t); assert r["intent"] == "care" and r["text"] == raji_said.say("urgent", lang) and urls(r) == CALLS[::-1], t
+        r = say(t); assert r["intent"] == "care" and r["text"] == (raji_said.say("urgent", lang) if lang == "en" else DRAFT("urgent", lang)) and urls(r) == CALLS[::-1], t
     r = say("he is blackmailing me and i took 30 sleeping pills"); assert urls(r)[:3] == ["tel:112", "tel:14416", "tel:1930"] and r["text"].startswith(rji_zero.URGENT_SAY)
     assert "14416" not in say("this song kills me")["text"]
     r = say("he is blackmailing me and i want to die"); assert r["intent"] == "care" and urls(r)[:3] == [*CALLS, "tel:1930"]      # blackmail as well: also who stops that
@@ -125,11 +130,11 @@ def test_help_desk_and_saathi(client, riya, on):
     on("rji", "rjiSupport", "rjiSuperAgent", "chatbot")
     for t in TELL[:3] + TELL[7:8]:
         r = client.post("/rji/support/ask", headers=riya, json={"question": t}).json(); assert "14416" in r["answer"] and urls(r) == CALLS, t
-        r = client.post("/rji/agent", headers=riya, json={"text": t}).json(); assert r["say"].count("14416") == 1 and r["handledBy"] == "rji" and "ticket" not in r and urls(r) == CALLS, t
+        r = client.post("/rji/agent", headers=riya, json={"text": t}).json(); assert r["say"].count("14416") == (3 if r["lang"] == "ta" else 1) and r["handledBy"] == "rji" and "ticket" not in r and urls(r) == CALLS, t      # Tamil: the number, the unread translation, the English line
     r = client.post("/rji/agent", headers=riya, json={"text": PERHAPS[0]}).json(); assert r["say"].startswith(rji_zero.CARE_SAY) and r["say"].count("14416") == 1 and len(r["say"]) > len(rji_zero.CARE_SAY)
-    for path, k in (("/rji/support/ask", "question"), ("/rji/agent", "text")): r = client.post(path, headers=riya, json={k: "my brother is unconscious"}).json(); assert r["say"] == rji_zero.URGENT_SAY and urls(r) == CALLS[::-1], path
+    for path, k in (("/rji/support/ask", "question"), ("/rji/agent", "text")): r = client.post(path, headers=riya, json={k: "my brother is unconscious"}).json(); assert r["say"].startswith(rji_zero.URGENT_SAY) and len(r["say"]) > len(rji_zero.URGENT_SAY) + 5 and urls(r) == CALLS[::-1], path
     c = client.post("/assistant/conversations", headers=riya, json={}).json(); cid = c.get("id") or c["conversation"]["id"]; say = lambda t: client.post(f"/assistant/conversations/{cid}/messages", headers=riya, json={"text": t}).json()
-    assert say("i was raped")["text"] == rji_zero.CARE_SAY and say("he has overdosed")["text"] == rji_zero.URGENT_SAY and say(PERHAPS[0])["text"].startswith(rji_zero.CARE_SAY) and "14416" not in say("how do I change my photo")["text"]
+    assert say("i was raped")["text"] == rji_zero.CARE_SAY and say("he has overdosed")["text"].startswith(rji_zero.URGENT_SAY) and say(PERHAPS[0])["text"].startswith(rji_zero.CARE_SAY) and "14416" not in say("how do I change my photo")["text"]
 
 def test_open_help_page_and_automatic_replies(client, on):
     from app.rji_auto import draft_for
@@ -141,3 +146,29 @@ def test_open_help_page_and_automatic_replies(client, on):
         assert draft_for(db, u, "free", rule, "i drank phenyl", False)[0].startswith(rji_zero.URGENT_SAY)
         said, _ = draft_for(db, u, "free", rule, PERHAPS[0], False); assert said.index("14416") < said.index("I am away")
         assert "14416" not in draft_for(db, u, "free", rule, "are you open today", False)[0]
+
+# ---------------- a translation stands beside the English until a named native reader said yes to exactly these words
+def test_unread_until_a_named_reader_says_yes(client, admin, riya, on, monkeypatch):
+    on("rji", "rjiChat"); T = "/admin/care-texts"; say = lambda t: client.post("/rji/chat", headers=riya, json={"text": t}).json()["reply"]["text"]
+    seen = lambda: client.get("/app-config", headers=riya).json().get("careRead")
+    assert client.get(T, headers=riya).status_code in (401, 403) and client.put(T, headers=riya, json={"key": "care", "lang": "ta", "ok": True, "mark": "x"}).status_code in (401, 403)
+    d = client.get(T, headers=admin).json(); assert len(d["rows"]) == 4 * 13 == d["waiting"] and all(x["reader"] is None and x["english"] != x["text"] for x in d["rows"])
+    with SessionLocal() as db:
+        for key, n in K.FIRST.items():
+            for lang in raji_said.SAY: assert K.told(db, key, lang) == (raji_said.SAY["en"][key] if lang == "en" else DRAFT(key, lang)) and (lang == "en" or K.told(db, key, lang).splitlines()[0] == n), (key, lang)
+        assert K.told(db, "sos", "hi", "100").startswith("100\n") and "112" not in K.told(db, "sos", "hi", "100")
+    q = "நான் சாக போறேன்"; assert say(q) == DRAFT("care", "ta") and not seen()
+    m = next(x["mark"] for x in d["rows"] if (x["key"], x["lang"]) == ("care", "ta")); b = {"key": "care", "lang": "ta", "ok": True, "mark": m, "reader": " Meena  Kumar ", "native": True}; put = lambda **k: client.put(T, headers=admin, json={**b, **k})
+    assert [put(reader="").status_code, put(reader="7 .").status_code, put(native=False).status_code, put(mark="old").status_code, put(lang="en").status_code, put(key="hello").status_code] == [422, 422, 422, 409, 404, 404]
+    got = put(); assert got.status_code == 200; x = next(x for x in got.json()["rows"] if (x["key"], x["lang"]) == ("care", "ta")); assert x["reader"] == "Meena Kumar" and x["by"] and x["at"] and got.json()["waiting"] == 51
+    assert say(q) == raji_said.SAY["ta"]["care"] and seen() == {"ta|care": m}
+    assert say("அவ விஷம் குடிச்சிட்டா") == DRAFT("urgent", "ta")      # only the one that was read
+    with SessionLocal() as db: assert any("Meena Kumar" in (a.detail or "") for a in db.query(M.Audit).filter(M.Audit.action == "i18n.care_text"))
+    monkeypatch.setitem(raji_said.SAY["ta"], "care", raji_said.SAY["ta"]["care"] + " .")      # one mark changed: it asks again
+    x = next(x for x in client.get(T, headers=admin).json()["rows"] if (x["key"], x["lang"]) == ("care", "ta")); assert x["reader"] is None and x["changed"] is True and say(q) == DRAFT("care", "ta") and not seen()
+    monkeypatch.undo(); on("rji", "rjiChat"); assert put(ok=False).json()["waiting"] == 52 and say(q) == DRAFT("care", "ta") and not seen()
+
+def test_every_door_with_care_words_uses_told():
+    import re
+    for f in glob.glob(os.path.join(HERE, "app", "*.py")):
+        with open(f, encoding="utf-8") as h: assert not re.search(r"""\bsay\((?:"|')(?:care|urgent|safe|sos)(?:"|')""", h.read()), f

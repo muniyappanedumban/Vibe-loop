@@ -843,7 +843,7 @@ def _followers(db: Session, uid: str) -> int:
     from .follower_counts import count; return count(db, uid)      # a big number is kept for a minute
 
 META_KEY = "cfg:meta"
-META_KEYS = ("layers", "zones", "slabs", "langs", "ver", "camps", "schedules", "rollouts", "holds", "modes", "rules", "userToggles", "where", "fest")      # every key _meta builds: a cached meta missing one is a miss (a partial write)
+META_KEYS = ("layers", "zones", "slabs", "langs", "ver", "camps", "schedules", "rollouts", "holds", "modes", "rules", "userToggles", "where", "fest", "careRead")      # every key _meta builds: a cached meta missing one is a miss (a partial write)
 GEN_KEY = "cfg:gen"      # one shared counter (Redis INCR), raised after every committed config change: one clock for every host
 
 
@@ -867,6 +867,11 @@ def _fest(db: Session) -> dict:
     return pack(db)
 
 
+def _care_read(db: Session) -> dict:
+    from .raji_care import all_read      # the care texts a native reader said yes to: the app compares the marks with its own list (lib/rajiCare)
+    return {k: v["mark"] for k, v in all_read(db).items()}
+
+
 def _meta(db: Session) -> dict:
     ver = version(db)      # FIRST: read last, a save between the two gave the OLD layers the NEW number, and resolve() kept that answer under it for the whole TTL (virtual testers, 16 Dec)
     return {"layers": layers(db), "zones": zones(db), "slabs": slabs(db), "langs": languages(db), "ver": ver,
@@ -874,7 +879,7 @@ def _meta(db: Session) -> dict:
             "schedules": (kv(db, "appcfg", "featureSchedules") or {}).get("items", []),
             "rollouts": kv(db, "appcfg", "featureRollouts") or {}, "holds": kv(db, "appcfg", "featureHolds") or {}, "modes": kv(db, "appcfg", "featureModes") or {}, "rules": kv(db, "appcfg", "featureRules") or {},
             "userToggles": kv(db, "appcfg", "featureUserToggle") or {},
-            "fest": _fest(db), "where": kv(db, "featureWhere", "all") or {}}      # R185 location rules and the emergency switch: read with the rest, so a warm resolve asks the database nothing
+            "fest": _fest(db), "careRead": _care_read(db), "where": kv(db, "featureWhere", "all") or {}}      # R185 location rules and the emergency switch: read with the rest, so a warm resolve asks the database nothing
 
 def invalidate(db: Session | None = None):
     """Drop the cached config inputs. Called by every config write (routes_config.bump). With a session, the session is marked
@@ -1061,6 +1066,7 @@ def _resolve_now(db: Session, user: M.User | None = None, country: str | None = 
         from .festival_looks import for_config
         cfg = {**cfg, "festival": for_config(db, m["fest"], user, camp, lambda k: feats.get(k) is True)}
         if camp and not ((cfg["festival"]["now"] or {}).get("hand")): cfg = {**{k: x for k, x in cfg.items() if k != "themeCampaign"}, "theme": made(None)["theme"]}      # a quiet day, or the person's own choice: the theme made by hand is not worn either
+    if m.get("careRead"): cfg = {**cfg, "careRead": m["careRead"]}
     cfg = _AP.for_person(overlay({**cfg, "features": feats}))     # R190: Skyline and its glass mode only for people who have it
     from .feature_center import switchable   # R44/AD7: what people may switch off for themselves: the rules' userOff (and the old store, read as it)
     return nav_tabs(_REM.served({**cfg, "featureModes": FR.modes_out(m.get("modes") or {}, cfg["features"]),

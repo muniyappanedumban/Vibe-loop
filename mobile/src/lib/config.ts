@@ -26,6 +26,7 @@ export type AppConfig = {
   /** APPEAR-2: admin-controlled light/dark/system per module, chat wallpapers, keyboard look. */
   appearance?: AppearanceCfg;
   /** Kinds of payment open for this person (lib/payKinds.ts). Missing = none. */ pay?: { shown: string[]; minutes?: Record<string, number>; see?: string[] };
+  /** Care texts a named native reader said yes to: 'hi|care' -> the mark of exactly those words (lib/rajiCare). */ careRead?: Record<string, string>;
   languages: { default: string; available: string[]; strings: Record<string, string> }; theme?: import('../theme/applyTheme').Theme; /** Today's festival and tomorrow's (festivalLooks, OFF; theme/festivalLook.ts). */ festival?: import('../theme/festivalLook').Festivals; banner: { id: string; text: string; tone?: string; suggestLang?: string } | string | null;
 };
 export type Wallpaper = { id: string; name: string; kind: 'plain' | 'color' | 'gradient' | 'photo' | 'dark' | 'filter'; color?: string; colors?: string[]; image?: string; tint?: string; tintOpacity?: number };

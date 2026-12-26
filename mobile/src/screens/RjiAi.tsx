@@ -131,9 +131,9 @@ export function RjiAi({ navigation, route }: any) {
     const redo = (again || editing) && !temp && !!cid && savedPair(lines); const base = again || editing ? lines.slice(0, Math.max(0, lastAsk(lines))) : lines;
     setBusy(true); setTxt(''); setEditing(false); setErr(null); voiceAgain.current = null; Speech.stop(); setLines([...base, { from: 'user', text: t }]);
     // The model on this phone (lib/rjiLocal) answers when the server has no model, or when there is no internet. Nothing is sent anywhere then.
-    // Words about self-harm or violence (lib/rajiCare): the care answer first, whatever answers after it.
-    const care = careLine(t, shownLang(useConfig.getState().cfg));
-    const onPhone = () => care?.how === 'care' ? Promise.resolve(null) : RjiLocal.answer([...base, { from: 'user' as const, text: t }].filter(x => x.from === 'user' || x.from === 'rji').map(x => ({ from: x.from as 'user' | 'rji', text: x.text })));
+    // Words about self-harm or violence (lib/rajiCare): the care answer first, whatever answers after it. With 112 the small model on this phone says nothing: it can't be told to leave treatment out.
+    const care = careLine(t, shownLang(useConfig.getState().cfg), useConfig.getState().cfg.careRead);
+    const onPhone = () => care?.how === 'care' || care?.numbers[0] === '112' ? Promise.resolve(null) : RjiLocal.answer([...base, { from: 'user' as const, text: t }].filter(x => x.from === 'user' || x.from === 'rji').map(x => ({ from: x.from as 'user' | 'rji', text: x.text })));
     const showPhone = (a: string | null) => live() && setLines(l => [...l, { from: 'rji', text: [care?.text, a].filter(Boolean).join('\n\n'), label: a ? 'RAJI · on this phone' : 'RAJI', source: a ? 'phone' : 'rules', actions: care?.actions ?? [] }]);
     // One door: with RAJI 1.0 on, the fixed rules (refusals, fixed answers, near me, makers) speak first; the rest goes to the chat as before.
     const rules = !topic && raji01 && askable(t) ? call<any>('POST', '/raji/ask', { text: t, rulesOnly: true, ...(notifyWhy ? { notifyWhy } : {}) }).then(a => ruleLine(a, t, $t)).catch(() => null) : Promise.resolve(null);
@@ -610,7 +610,7 @@ export function RjiSupport({ route }: any) {
   const everywhere = useConfig(x => (x.cfg.features as any).rjiEverywhere === true); const from: string | undefined = route?.params?.screen;   // the screen's name only, never what is on it
   useEffect(() => { const first = route?.params?.q; if (typeof first === 'string' && first) setQ(first); }, []);
   const ask = (text: string, voiceUrl?: string) => { setBusy(true); setErr(null);
-    const failed = (m: string) => { const c = careLine(text, shownLang(useConfig.getState().cfg)); if (c) setA({ answer: c.text, say: c.text, lang: c.lang, label: 'RAJI', actions: c.actions }); else setErr(m); };
+    const failed = (m: string) => { const c = careLine(text, shownLang(useConfig.getState().cfg), useConfig.getState().cfg.careRead); if (c) setA({ answer: c.text, say: c.text, lang: c.lang, label: 'RAJI', actions: c.actions }); else setErr(m); };
     if (superOn) { (voiceUrl ? call<AgentAnswer>('POST', '/rji/agent/voice', { url: voiceUrl }) : everywhere ? call<AgentAnswer>('POST', '/rji/ask', { text, screen: from }) : call<AgentAnswer>('POST', '/rji/agent', { text })).then(r => { if (r.heard) setQ(r.heard); if (r.speak?.engine === 'device' && r.speak.text) Speech.speak(r.speak.text, { language: r.speak.lang, rate: r.speak.rate ?? 1 }); else if (r.speak?.engine === 'server' && r.speak.url) setUrl(r.speak.url); setA({ answer: r.kind === 'ticket' ? null : r.say, say: r.say, lang: r.lang, actions: r.actions,
       label: r.handledBy === 'person' ? (r.team?.online ? $t('app.screens.RjiSupport.team_on', 'RAJI · our team is online') : $t('app.screens.RjiSupport.team_away', 'RAJI · our team is away. They answer when they are back.')) : 'RAJI', next: r.ticket ? undefined : r.kind === 'ticket' ? r.next : undefined, ticket: r.ticket, contacts: r.ticket ? undefined : r.contacts }); })
       .catch(e => failed(e?.message ?? $t('app.screens.RjiAi.fb27', 'Not answered'))).finally(() => setBusy(false)); return; }

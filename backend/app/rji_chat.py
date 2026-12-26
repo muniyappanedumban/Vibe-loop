@@ -289,12 +289,12 @@ def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, a
         reply["intent"] = "navigate"; parts.append(nav["say"]); reply["actions"].append({k: nav[k] for k in ("label", "route", "params") if k in nav})
     elif (nav := raji_parts.part_answer(db, u, _flat(text))):      # the new parts, filled in with the person's own words; they tap Save there
         reply["intent"] = "navigate"; parts.append(nav["say"]); reply["actions"].append({"label": "Open it", "route": nav["open"], **({"params": nav["params"]} if nav.get("params") else {})})
-    elif s["switches"].get("phone") and feature(db, u, "rjiPhone") is True and (it := rji_phone.own(s, rji_phone.parse(text, rji_phone.config(db)))):
+    elif s["switches"].get("phone") and feature(db, u, "rjiPhone") is True and (it := rji_phone.own(s, rji_phone.parse(text, rji_phone.config(db), db=db))):
         reply["intent"] = "phone"; reply["phone"] = it; parts.append(it["say"])
         if it.get("android") or it.get("ios"): reply["actions"].append({"label": "Yes, open it", "url": it.get("android") or it.get("ios"), "ios": it.get("ios"), "android": it.get("android")})
         if it.get("fallback"): reply["actions"].append({"label": "Set a RAJI reminder instead", "route": "RjiTasks", "fallback": it["fallback"]})
     elif len(text.split()) < 8 and rji_phone.danger(text):      # the phone part is off for them: the number is said all the same
-        own = raji_remind.spoken(db, text, lang); reply["intent"] = "sos"; parts.append(raji_said.say("sos", own)); reply["actions"].append({"label": raji_said.say("call", own, n="112"), "url": "tel:112"})
+        own = raji_remind.spoken(db, text, lang); reply["intent"] = "sos"; parts.append(raji_care.told(db, "sos", own)); reply["actions"].append({"label": raji_said.say("call", own, n="112"), "url": "tel:112"})
     elif LIST_MEM.search(text):
         items = memory_items(db, u) if use_memory else []; reply["intent"] = "memory"
         parts.append("I remember: " + " · ".join(x["text"] for x in items[-10:]) if items else "I have nothing in memory for you yet. Say “remember …” to add something.")
@@ -308,6 +308,7 @@ def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, a
         from . import rji_models
         from .rji_lang import LANGS, base
         steer = {"from": "system", "text": f"You are RAJI, LoopVib's assistant. Answer in {'Hindi written in Latin letters (Hinglish)' if lang == 'hi-Latn' else LANGS[base(lang)][0]}. Use Indian formats: ₹, lakh and crore, dd-mm-yyyy, IST. Be brief and natural."}
+        if perhaps: steer["text"] += " The care answer with the help numbers was already said. This person, or somebody near them, may be in danger: be kind, give no medical treatment and no ways to hurt anybody, and say that people who help are one call away."
         if feature(db, u, "regionalTalkModes") is True:      # L1621: the person's own conversation style (settings.talkMode), same list Saathi uses
             from .claude_ai import TALK_MODES
             steer["text"] += " " + TALK_MODES.get(str((u.settings or {}).get("talkMode") or "auto"), "")

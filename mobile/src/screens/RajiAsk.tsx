@@ -49,7 +49,7 @@ export function RajiAsk({ navigation, route }: any) {
       setTurns(t => t.map((x, i) => (i === t.length - 1 ? { ...x, a } : x)));
       if (a.left !== undefined) setSt(s => (s ? { ...s, left: a.left } : s));
     } catch (e: any) {
-      const c = careLine(q, shownLang(useConfig.getState().cfg));      // no internet, or a used-up day: words about self-harm or violence still get the care answer
+      const c = careLine(q, shownLang(useConfig.getState().cfg), useConfig.getState().cfg.careRead);      // no internet, or a used-up day: words about self-harm or violence still get the care answer
       if (c && live()) setTurns(t => t.map((x, i) => (i === t.length - 1 ? { ...x, a: { label: 'RAJI', kind: 'refused', say: c.text, numbers: c.numbers.map(n => ({ n, name: n === '112' ? $t(K + 'all_emergencies', 'All emergencies') : 'Tele-MANAS' })) } } : x)));
       else if (live()) setTurns(t => t.map((x, i) => (i === t.length - 1 ? { ...x, err: e?.message ?? $t('app.screens.RajiAsk.fb2', 'That did not work. Try again.') } : x))); }
     finally { if (live()) setBusy(false); }
