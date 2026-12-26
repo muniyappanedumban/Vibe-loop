@@ -9,10 +9,10 @@ from app.money_pauses import KINDS
 # How what a kind bought ends with a full refund: a function routes_recon.finalize calls, or the paid row itself is what grants it
 TAKE_BACK = {"subscription": "money_back", "myday": "on_money_back", "shop_fee": "fee_returned", "lift_fee": "fee_returned", "join_fee": "money_gone", "join_second": "money_gone",
              "edition_fee": "money_gone", "ticket": "on_ticket_back", "brief": "on_money_back", "rji": "on_money_back", "service": "on_refunded", "membership": "on_membership_back",
-             "shop_banner": "banner_money_back", "shop": "shop_money_back", "shop_wallet": "returned", "shop_order": "returned", "ad_topup": "topup_returned", "booking": "refund_settled"}
+             "shop_banner": "banner_money_back", "shop": "shop_money_back", "shop_wallet": "returned", "shop_order": "returned", "ad_topup": "topup_returned"}
 STATUS_ONLY = {"product": "the download is open only while a paid order exists (routes_store.owns)", "early": "early_access.has_paid reads status paid",
                "coaching": "the slot is booked only while its order is paid (_slot_state)", "tip": "nothing is bought", "gift": "a gift that was given; the ledger takes the creator's share back",
-               "apply_fee": "lead_billing.refund_fee: the fee only"}
+               "booking": "service_pay._state reads the status of the booking's order", "apply_fee": "lead_billing.refund_fee: the fee only"}
 HELD = {"shop_wallet", "shop_order", "shop_fee", "shop_banner", "lift_fee", "ad_topup"}      # booked as held money, not as a sale
 
 

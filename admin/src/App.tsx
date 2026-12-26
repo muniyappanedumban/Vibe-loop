@@ -54,11 +54,9 @@ import { Campaigns } from './pages/Campaigns';
 import { PayoutRail, PayoutSend } from './pages/PayoutSend';
 import { ButtonSwitches } from './pages/ButtonSwitches';
 import { ReconDaily } from './pages/ReconDaily';
-import { MoneyCurrencies, RefundRequests } from './pages/RefundRequests';
-import { PlaceLanguages, PlacePayoutShares } from './pages/PlaceRules';
-import { DisputeReview, LinePicker, type MediaLine } from './pages/MoneyReview';
+import { RefundsPage } from './pages/Refunds';
+import { PlaceLanguages } from './pages/PlaceRules';
 import { Translations } from './pages/Translations';
-import { RefundTools } from './pages/StaffTools';
 import { IncomeDesk } from './pages/IncomeDesk';
 import { FinanceLedger } from './pages/FinanceLedger';
 import { FinanceRepeating, FinanceStatements, MoneyPages } from './pages/FinanceHome';
@@ -2837,46 +2835,7 @@ function RealtimePage() {
     </>; }}</Gate>;
 }
 
-/* ===================== Money ops: refunds + reconciliation ===================== */
-type Refund = { id: string; orderId: string; amount: number; reason: string; status: string; providerRef: string | null; requestedBy: string; processedBy: string | null; at: number; processedAt: number | null };
-function RefundsPage() {
-  const [status, setStatus] = useState(''); const r = useApi<Refund[]>('/admin/money/refunds' + (status ? `?status=${status}` : ''));
-  const { run, busy } = useAct();
-  const [orderId, setOrderId] = useState(''); const [amount, setAmount] = useState(''); const [reason, setReason] = useState('');
-  const [refs, setRefs] = useState<Record<string, string>>({});
-  const [lines, setLines] = useState<MediaLine[]>([]); const [line, setLine] = useState('');
-  const order = (v: string) => { setOrderId(v); setLines([]); setLine(''); };
-  const findLines = async () => { try { setLines(await api<MediaLine[]>(`/admin/money/orders/${encodeURIComponent(orderId.trim())}/media-lines`)); } catch { setLines([]); } };
-  const create = () => run(() => api<Refund & { message: string }>('/admin/money/refunds', { method: 'POST', body: { orderId: orderId.trim(), amount: amount ? Math.round(Number(amount) * 100) : undefined, reason, line: line || undefined } }),
-    'Refund recorded — now return the money in the provider dashboard', () => { setLines([]); setLine(''); setOrderId(''); setAmount(''); setReason(''); r.reload(); });
-  const mark = (id: string, st: 'processed' | 'failed') => run(() => api(`/admin/money/refunds/${id}`, { method: 'PUT', body: { status: st, providerRef: refs[id] ?? '' } }), st === 'processed' ? 'Marked processed' : 'Marked failed', r.reload);
-  return <>
-    <div className="banner">Recording a refund doesn't move money. Refund in the Razorpay/Cashfree dashboard first, then mark it here with the refund number they give you.</div>
-    <RefundRequests changed={r.reload} />
-    <DisputeReview />
-    <RefundTools reload={r.reload} />
-    <Card title="New refund">
-      <div className="row" style={{ flexWrap: 'wrap' }}><input placeholder="Order id" value={orderId} onChange={e => order(e.target.value)} onBlur={() => { if (orderId.trim()) findLines(); }} />
-        <input placeholder="Amount ₹ (blank = full remaining)" value={amount} onChange={e => setAmount(e.target.value.replace(/[^\d.]/g, ''))} />
-        <input className="grow" placeholder="Reason (kept in the history)" value={reason} maxLength={200} onChange={e => setReason(e.target.value)} />
-        {lines.length && amount ? <LinePicker lines={lines} value={line} onChange={setLine} /> : null}
-        <button className="btn prism" disabled={busy || !orderId.trim() || (!!lines.length && !!amount && !line)} onClick={create}>Record refund</button></div>
-    </Card>
-    <Gate rs={[r]}>{() => <Card title={`${r.data!.length} refunds`} extra={<div className="row"><select value={status} onChange={e => setStatus(e.target.value)}>{['', 'requested', 'processed', 'failed'].map(x => <option key={x} value={x}>{x || 'All'}</option>)}</select><LivePill /></div>}>
-      {r.data!.length ? <table><thead><tr><th>Refund</th><th>Order</th><th className="num">Amount</th><th>Status</th><th>Reason</th><th>By</th><th>When</th><th /></tr></thead><tbody>
-        {r.data!.map(x => <tr key={x.id}><td className="mono">{x.id}</td><td className="mono">{x.orderId}</td><td className="num">{paise(x.amount)}</td><td><St v={x.status} />{x.providerRef && <small className="muted"> {x.providerRef}</small>}</td>
-          <td className="muted">{x.reason || '—'}</td><td>{x.processedBy ?? x.requestedBy}</td><td className="muted">{when(x.processedAt ?? x.at)}</td>
-          <td className="r">{x.status === 'requested' && <div className="row end"><input placeholder="Provider refund id" value={refs[x.id] ?? ''} onChange={e => setRefs({ ...refs, [x.id]: e.target.value })} />
-            <button className="btn sm prism" disabled={busy || !(refs[x.id] ?? '').trim()} onClick={() => mark(x.id, 'processed')}>Processed</button><button className="btn sm ghost" disabled={busy} onClick={() => mark(x.id, 'failed')}>Failed</button></div>}
-            {x.status === 'processing' && !x.providerRef && <div className="row end"><small className="muted">No clear answer. Only if the gateway lists it as failed, and always with a second person:</small><button className="btn sm ghost" disabled={busy} onClick={() => mark(x.id, 'failed')}>Ask to mark it failed</button></div>}</td></tr>)}
-      </tbody></table> : <p className="empty">No refunds yet.</p>}
-    </Card>}</Gate>
-    <Card title="Which payments are open"><p className="small muted">Every kind of payment, its switch, its times and the stop for a problem are on one page.</p><a className="btn sm ghost" href="#/joinfees">Joining and fees</a></Card>
-    <MoneyCurrencies />
-    <PlacePayoutShares />
-  </>;
-}
-
+/* ===================== Money ops: reconciliation (refunds: pages/Refunds.tsx) ===================== */
 type ReconIssue = { kind: string; severity: string; orderId: string | null; detail: string };
 type ReconRun = { id: string; kind: string; by: string; at: number; summary: Record<string, any>; issueCount?: number; issues?: ReconIssue[] };
 const RECON_WORDS: Record<string, string> = { orders: 'Orders checked', paidOrders: 'Paid orders', gross: 'Paid in total', fees: 'Fees', refunded: 'Given back', net: 'After refunds', pendingRefunds: 'Refunds waiting', issues: 'Issues', errors: 'Serious issues', rows: 'Rows in the file', matched: 'Rows that fit' };

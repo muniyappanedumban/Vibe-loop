@@ -6137,5 +6137,6 @@
   "gameMaker": {"name": "Game maker", "line": "People make a small game without code: catch, jump, tap fast or a quiz race, with drawn figures or their own photos, and share it in a chat or on Glow."},
   "stepDown": {"name": "Rest heavy parts under strain", "line": "When the servers are busy, heavy parts rest in the order you set and come back when it is calm. Chats, calls and payments never rest."},
   "whatIf": {"name": "What would this switch do?", "line": "Before you turn a switch on, it shows about how many people would get it, in which states, and how much work it brings. It only reads."},
-  "ifThen": {"name": "Rules in plain words", "line": "Write a rule without code: when something happens too often, tell these staff, put it on the risk desk or hold the payouts. Every rule is tested on the last 30 days first."}
+  "ifThen": {"name": "Rules in plain words", "line": "Write a rule without code: when something happens too often, tell these staff, put it on the risk desk or hold the payouts. Every rule is tested on the last 30 days first."},
+  "refundSend": {"name": "Refunds from the admin panel", "line": "A button on the Refunds page sends a refund back through the payment company, after a second question. Off: staff send it by hand and write its number."}
 }

@@ -1,7 +1,7 @@
 /* ADMIN-3 Transaction monitor: search payment orders and see per-provider health (paid rate, stuck orders, webhooks).
    GET /admin/money/orders, /admin/money/health (finance.read); staging shows sandbox/test orders.
    An order that isn't settled can be checked with the payment provider again, or closed when there is no payment (finance; audited). */
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { exportLater } from './ExportTray';
@@ -38,7 +38,17 @@ function OrderActions({ o, done }: { o: Order; done: () => void }) {
     {msg ? <div className="small" role="status">{msg}</div> : null}</>;
 }
 
+type Told = { status: string; payer?: { title: string; say: string }; steps: { from: string | null; to: string; at: number; unexpected?: boolean }[] };
+/** One order: every change of its status, and what the payer reads about it now. */
+function Story({ o }: { o: Order }) {
+  const r = useApi<Told>(`/admin/money/orders/${encodeURIComponent(o.id)}/history`); if (r.error) return <Off r={r} />; if (!r.data) return <p className="muted small">Loading…</p>; const d = r.data;
+  return <>{d.payer ? <p className="small">The payer reads: <b>{d.payer.title}</b>. {d.payer.say}</p> : null}
+    {d.steps.length ? <ol className="small">{d.steps.map((s, i) => <li key={i}>{when(s.at)}: {s.from ? `${s.from} → ${s.to}` : s.to}{s.unexpected ? <b> (not an expected change)</b> : null}</li>)}</ol> : <p className="muted small">No change of its status was written down.</p>}
+    {o.status === 'paid' ? <a className="btn sm ghost" href={`#/refunds?order=${encodeURIComponent(o.id)}`}>Give money back</a> : null}</>;
+}
+
 export function TxMonitor() {
+  const [open, setOpen] = useState('');
   const { Card, Pill } = KIT;
   const [status, setStatus] = useState(''); const [provider, setProvider] = useState(''); const [q, setQ] = useState(''); const [hours, setHours] = useState(24); const [err, setErr] = useState('');
   const [kind, setKind] = useState(''); const [way, setWay] = useState(''); const [plan, setPlan] = useState(''); const [real, setReal] = useState(''); const [p, setP] = usePeriod({ from: `${todayIST().slice(0, 7)}-01`, to: todayIST() });
@@ -64,7 +74,7 @@ export function TxMonitor() {
         <div className="row">
           <input placeholder="Order id, provider ref or user id" value={q} onChange={e => setQ(e.target.value)} />
           <select value={status} onChange={e => setStatus(e.target.value)}>{['', 'creating', 'created', 'unknown', 'paid', 'refunded', 'failed', 'expired', 'cancelled', 'voided', 'chargeback'].map(s => <option key={s} value={s}>{s || 'any status'}</option>)}</select>
-          <select value={provider} onChange={e => setProvider(e.target.value)}>{['', 'razorpay', 'cashfree', 'phonepe', 'paytm', 'payu'].map(s => <option key={s} value={s}>{s ? WAY_NAME[s] : 'any provider'}</option>)}</select>
+          <select value={provider} onChange={e => setProvider(e.target.value)}>{['', 'razorpay', 'cashfree', 'phonepe', 'paytm', 'payu', 'upi_direct'].map(s => <option key={s} value={s}>{s ? WAY_NAME[s] : 'any provider'}</option>)}</select>
           <select aria-label="what was bought" value={kind} onChange={e => { setKind(e.target.value); if (e.target.value !== 'subscription') setPlan(''); }}><option value="">anything bought</option>{keys('kind', kind).map(x => <option key={x.key} value={x.key!}>{x.name ?? x.key}</option>)}</select>
           <select aria-label="way to pay" value={way} onChange={e => setWay(e.target.value)}><option value="">any way to pay</option>{keys('way', way).map(x => <option key={x.key} value={x.key!}>{x.key}</option>)}</select>
           <select aria-label="plan" value={plan} onChange={e => setPlan(e.target.value)}><option value="">any plan</option>{keys('plan', plan).map(x => <option key={x.key} value={x.key!}>{x.name ?? x.key}</option>)}</select>
@@ -76,10 +86,11 @@ export function TxMonitor() {
           <thead><tr><th>{name}</th><th>Orders</th><th>Paid</th><th>Paid rate</th><th>Money paid</th></tr></thead><tbody>{by.data![k].map(x => <tr key={x.key ?? ''}><td>{x.name ?? x.key ?? 'not told by the gateway'}</td><td>{x.orders}</td><td>{x.paid}</td><td>{Math.round(x.paidRate * 100)}%</td><td>{inr(x.value)}</td></tr>)}</tbody></table> : null)}</details> : null}
         {list.error ? <Off r={list} /> : !list.data ? <p className="muted">Loading…</p> : !list.data.orders.length ? <p className="muted">No matching orders.</p> : (
           <table className="mt"><thead><tr><th>Order</th><th>Kind</th><th>Amount</th><th>Provider</th><th>Status</th><th>When</th><th></th></tr></thead>
-            <tbody>{list.data.orders.map(o => (
-              <tr key={o.id}><td><code>{o.id}</code><div className="small muted">{o.userId}{o.providerRef ? ` · ${o.providerRef}` : ''}</div></td><td>{o.kind}</td><td>{inr(o.amount)}</td>
+            <tbody>{list.data.orders.map(o => <Fragment key={o.id}>
+              <tr><td><code>{o.id}</code><div className="small muted">{o.userId}{o.providerRef ? ` · ${o.providerRef}` : ''}</div></td><td>{o.kind}</td><td>{inr(o.amount)}</td>
                 <td>{WAY_NAME[o.provider] ?? o.provider}{o.sandbox ? <Pill tone="amber">sandbox</Pill> : o.testMode ? <Pill tone="amber">test</Pill> : null}</td>
-                <td><Pill tone={o.status === 'paid' ? 'green' : ['created', 'creating'].includes(o.status) ? 'amber' : 'red'}>{o.status}</Pill>{o.way || o.failReason ? <div className="muted small">{[o.way, o.failReason].filter(Boolean).join(': ')}</div> : null}</td><td className="small">{when(o.at)}</td><td><OrderActions o={o} done={list.reload} /></td></tr>))}</tbody></table>)}
+                <td><Pill tone={o.status === 'paid' ? 'green' : ['created', 'creating'].includes(o.status) ? 'amber' : 'red'}>{o.status}</Pill>{o.way || o.failReason ? <div className="muted small">{[o.way, o.failReason].filter(Boolean).join(': ')}</div> : null}</td><td className="small">{when(o.at)}</td><td><button className="btn sm ghost" aria-expanded={open === o.id} onClick={() => setOpen(open === o.id ? '' : o.id)}>{open === o.id ? 'Close' : 'What happened'}</button><OrderActions o={o} done={list.reload} /></td></tr>
+              {open === o.id ? <tr><td colSpan={7}><Story o={o} /></td></tr> : null}</Fragment>)}</tbody></table>)}
       </Card>
     </div>
   );

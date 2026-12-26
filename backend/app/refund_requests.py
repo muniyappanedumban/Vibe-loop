@@ -39,10 +39,14 @@ def _refund_of(t: M.Ticket) -> str | None:
 
 def rj(db: Session, t: M.Ticket, staff: bool = False) -> dict:
     o = db.get(M.Order, t.target_id); rid = _refund_of(t); r = db.get(R.Refund, rid) if rid else None
+    if r and r.status == "failed":      # one that was done again is told as the later one; one written down by mistake was none
+        from .routes_recon import over
+        done = over(db, [r.order_id])
+        while r and r.status == "failed" and r.id in done: r = db.get(R.Refund, done[r.id])
     state = {"open": "requested", "actioned": "approved", "closed": "rejected"}.get(t.status, t.status)
     if r: state = {"requested": "approved", "processing": "approved", "processed": "refunded", "failed": "failed"}.get(r.status, r.status)
     d = {"id": t.id, "ticket": t.code, "orderId": t.target_id, "orderAmount": o.amount if o else None, "orderKind": o.kind if o else None,
-         "reason": (t.details or "").split("\n", 1)[0], "status": state, "refund": {"id": r.id, "amount": r.amount, "status": r.status, "providerRef": r.provider_ref} if r else None,
+         "reason": (t.details or "").split("\n", 1)[0], "status": state, "refund": {"id": r.id, "amount": r.amount, "status": r.status, "providerRef": r.provider_ref} if r else None, "credits": bool(o) and o.provider == "credits",
          "message": next((h.get("public") for h in reversed(t.history or []) if h.get("public")), None), "at": t.at}
     if staff: d["note"] = (t.details or "").split("\n", 1)[1] if "\n" in (t.details or "") else ""; d["userId"] = t.reporter_id
     return d
@@ -131,6 +135,14 @@ def close(db: Session, t: M.Ticket, r: R.Refund, by: str):
     t.history = [*(t.history or []), {"at": now, "by": by, "status": "actioned", "refundId": r.id, "public": f"Approved: ₹{r.amount / 100:g} will be returned to your original payment method."}]
     db.add(M.Notice(user_id=t.reporter_id, kind="payment", title="Refund approved", body=f"₹{r.amount / 100:g} will be returned to you.", route="Payments"))
     audit(db, by, "refund_request.approve", f"{t.code} refund {r.id}")
+
+def again(db: Session, r: R.Refund, by: str) -> None:
+    """The refund that closed a request was written down by mistake: the request is open again, and the person is told. In the same commit."""
+    t = next((t for t in db.scalars(select(M.Ticket).where(M.Ticket.category == "refund", M.Ticket.target_id == r.order_id, M.Ticket.status == "actioned").with_for_update()) if _refund_of(t) == r.id), None)
+    if not t: return
+    now = M.now_ms(); t.status, t.updated_at = "open", now
+    t.history = [*(t.history or []), {"at": now, "by": by, "status": "open", "public": "The refund was written down by mistake and was not sent. Our team looks at your request again."}]
+    db.add(M.Notice(user_id=t.reporter_id, kind="payment", title="Your refund request is open again", body=f"₹{r.amount / 100:g} was approved by mistake and was not sent. Our team looks at your request again.", route="Payments"))
 
 class ApproveIn(BaseModel): amount: int | None = Field(default=None, gt=0); line: str | None = Field(default=None, max_length=120)
 
