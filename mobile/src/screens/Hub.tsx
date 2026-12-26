@@ -22,6 +22,7 @@ import { useSectionOn } from '../lib/useSection';
 import { ProductHeart, ProductSwatches, ZoomablePicture, useReadProgress } from '../components/HubParts';
 import { Presentation } from '../lib/multiIdentity';
 import { plain, useSwitch } from '../lib/config';
+import { QuietHead } from '../engines/QuietLook';
 import { flash } from '../lib/flash';
 import { WaOnProfile } from '../ideas/Hooks';
 import { glowShown, hushShown, pageSideOpen } from '../lib/sides';
@@ -448,6 +449,7 @@ function HelpCentreTop({ module, navigation }: { module: 'glow' | 'hush'; naviga
   const go = (slug: string) => navigation.navigate('HelpArticle', { slug });
   return (
     <View>
+      <QuietHead who="help" line={$t("app.engines.QuietLook.wrong", "What went wrong?")} small={$t("app.engines.QuietLook.wrong_small", "Say it in your own words, or write to a person.")} />
       {home.welcome ? <Text style={[T.small, { marginBottom: 8 }]}>{home.welcome}</Text> : null}
       <Field value={q} onChangeText={setQ} placeholder={$t("app.screens.Hub.search_help_short", "Search help")} />
       {rajiOn ? <Btn small icon="spark" title={$t("app.screens.Hub.ask_raji", "Ask RAJI")} onPress={() => navigation.navigate('RajiAsk', q.trim().length >= 2 ? { text: q.trim() } : undefined)} style={{ alignSelf: 'flex-start', marginBottom: 8 }} /> : null}

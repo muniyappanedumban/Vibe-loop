@@ -51,6 +51,7 @@ ENGINES = [
     ("hangout", "hush", "normal", ["groupCalls"], "Hangout: walk near to hear", "A group voice call as one floor: walk near somebody to hear them well, walk away and they get quiet. Every voice still reaches everyone."),
     ("chainFilm", "glow", "normal", ["blinkChains"], "Chain film", "A story chain plays as one film: each friend is one piece of a ring, with pause, replay and a tap to a friend's part. Needs story chains."),
     ("allPages", "core", "normal", [], "All of LoopVib", "One page from the menu: a ring with the open parts of the app, the pages of each, and a search over every page. Closed pages are not shown."),
+    ("quietPages", "core", "normal", [], "Quiet pages", "Pings, drafts, saved posts, help and your numbers open with a loop print and one clear line; drafts show their picture."),
     ("areaScreens", "core", "normal", [], "Area screens", "My Day as rings, jobs one card at a time, a help button and phone numbers in the Safety centre, pets and local groups as picture cards."),
     ("fiveFeels", "glow", "normal", [], "Five feelings", "A like as before; held a moment it offers Obsessed, Iconic, Crying, Calm and Unreal. The number of likes stays one number."),
     ("moodWheel", "glow", "normal", ["moodSearch"], "Mood wheel in search", "The moods of the search page as a ring to turn. It shows posts of that mood and who made them. Needs the switch Search by mood."),

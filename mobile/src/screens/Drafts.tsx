@@ -11,10 +11,14 @@ import { Mo } from '../lib/motionKit';
 import { listDrafts, deleteDraft, renameDraft, copyDraft, Draft } from '../lib/drafts';
 import { online } from '../lib/api';
 import { absUrl } from '../chat/media';
+import { QuietHead, QuietThumb } from '../engines/QuietLook';
 import { useFeature, useConfig } from '../lib/config';
 import { ago } from '../lib/util';
 
 const KIND: Record<string, string> = { post: 'Post', thought: 'Text post', story: 'Story' };
+
+/** The first photo of a draft; a video has no still picture here. */
+const photoOf = (d: Draft): string | null => { const b = d.body ?? {}, m = (Array.isArray(b.media) && b.media.length ? b.media : typeof b.mediaUrl === 'string' ? [{ url: b.mediaUrl, kind: b.mediaKind }] : []).find((x: any) => x?.url && x.kind !== 'video'); return m ? absUrl(d.view?.[m.url] ?? m.url) : null; };
 
 /** What is in the draft, without opening the composer: its words, its photos (videos by name) and its poll. */
 function Preview({ d }: { d: Draft }) {
@@ -41,9 +45,11 @@ export function Drafts({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.Drafts.drafts", "Drafts")} sub={d ? `${d.items.length} of ${d.max} · synced across your devices` : 'Loading…'} />
+      {d?.items.length ? <QuietHead who="drafts" line={$t("app.engines.QuietLook.half", "Half made, still yours")} small={$t("app.engines.QuietLook.half_small", "Tap one to go on with it.")} /> : null}
       {err || !d ? <LoadState loading={!d && !err} err={err || null} onRetry={() => { setErr(''); load(); }} /> : null}
       {/* R72: useLeave('glow.r72_create_make_draft_delete_fold') (vl4-r72) when joined: the fold goes on the row that leaves, not the list */}{d?.items.map(x => (
         <Mo key={x.id} motionKey="glow.r72_create_make_draft_resume_zoom" trigger={opened === x.id}><Card holds onPress={() => { setOpened(x.id); navigation.navigate('NewPost', { draftId: x.id, mode: x.kind }); }} style={{ marginBottom: S.md, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <QuietThumb who={x.title || x.id} uri={photoOf(x)} />
           <View style={{ flex: 1 }}>
             <View style={{ flexDirection: 'row', gap: 6, marginBottom: 6 }}><Tag label={KIND[x.kind] ?? x.kind} />{x.body?.pollQ ? <Tag label={$t("app.screens.Drafts.poll", "POLL")} color={C.ink} bg={C.line} /> : null}</View>
             <Text style={T.h3} numberOfLines={2}>{x.title || x.body?.pollQ || 'Untitled draft'}</Text>

@@ -59,6 +59,8 @@ import { unreadNotices, visibleNotices } from '../lib/counts';
 import { addOlder, olderPath, groupsIn, inFilter, type NoticeGroup } from '../lib/noticeGroups';
 import { confirm } from '../lib/dialog';
 import { useVaultForCounts } from '../chat/vault';
+import { QuietHead } from '../engines/QuietLook';
+import { num } from '../lib/locale';
 
 const REMOVED = new Set(['Tribes']);  // only routes that no longer exist; restored screens navigate normally
 // A function, not a constant: C's colours change when the Dark appearance is applied after this module loads.
@@ -121,6 +123,7 @@ export function Notifications({ navigation }: any) {
       <SkyTop title={$t("app.screens.System.pings", "Pings")} sub={$t('app.screens.System.n_unread', '{n} unread').replace('{n}', String(unreadNotices(st.notices as any, vault)))} right={sky ? undefined : PINGS_ACTIONS} />
       <PromoSlot placement="notifications" />
       {sky ? <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginTop: -8 }}>{PINGS_ACTIONS}</View> : null}
+      {unreadNotices(st.notices as any, vault) ? <QuietHead who="pings" big={num(unreadNotices(st.notices as any, vault), 0)} line={$t("app.engines.QuietLook.waiting", "waiting for you")} /> : <QuietHead who="pings" line={$t("app.engines.QuietLook.all_seen", "Nothing is waiting for you")} />}
       <QuietHoursRow show={show} />
       <NoticeHelp list={all} navigation={navigation} />
       {soc.privacy?.privateAccount ? <Row icon="user" title={$t("app.screens.System.follow_requests", "Follow requests")} sub={$t("app.screens.System.accept_or_decline_who_wants_to_follow_yo", "Accept or decline who wants to follow you")} onPress={() => navigation.navigate('FollowRequests')} /> : null}

@@ -6222,6 +6222,7 @@
   "hangout": {"name": "Hangout: walk near to hear", "line": "A group voice call as one floor: walk near somebody to hear them well, walk away and they get quiet. Every voice still reaches everyone."},
   "msgMarksLoop": {"name": "Status style: the loop", "line": "Half a ring when sent, the open ring of the logo when delivered; it closes round a small sun when seen."},
   "chainFilm": {"name": "Chain film", "line": "A story chain plays as one film: each friend is one piece of a ring, with pause, replay and a tap to a friend's part. Needs story chains."},
+  "quietPages": {"name": "Quiet pages", "line": "Pings, drafts, saved posts, help and your numbers open with a loop print and one clear line; drafts show their picture."},
   "areaScreens": {"name": "Area screens", "line": "My Day as rings, jobs one card at a time, a help button and phone numbers in the Safety centre, pets and local groups as picture cards."},
   "allPages": {"name": "All of LoopVib", "line": "One page from the menu: a ring with the open parts of the app, the pages of each, and a search over every page. Closed pages are not shown."},
   "fiveFeels": {"name": "Five feelings", "line": "A like as before; held a moment it offers Obsessed, Iconic, Crying, Calm and Unreal. The number of likes stays one number."},

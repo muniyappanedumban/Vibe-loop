@@ -26684,5 +26684,15 @@
   "app.engines.ChainRing.one_film": "One film by {n} friends",
   "app.money.fill_both": "Bring in my store sales and Business API costs of this month",
   "app.money.fill_api": "Bring in my Business API costs of this month",
-  "app.components.RouteGuard.opens_from": "Nothing to show here. This page opens from another page, or the link is old."
+  "app.components.RouteGuard.opens_from": "Nothing to show here. This page opens from another page, or the link is old.",
+  "app.engines.QuietLook.waiting": "waiting for you",
+  "app.engines.QuietLook.all_seen": "Nothing is waiting for you",
+  "app.engines.QuietLook.half": "Half made, still yours",
+  "app.engines.QuietLook.half_small": "Tap one to go on with it.",
+  "app.engines.QuietLook.kept": "Everything you kept",
+  "app.engines.QuietLook.kept_small": "Only you see it, until you share it.",
+  "app.engines.QuietLook.wrong": "What went wrong?",
+  "app.engines.QuietLook.wrong_small": "Say it in your own words, or write to a person.",
+  "app.engines.QuietLook.looked": "times people looked at your posts",
+  "app.engines.QuietLook.in_days": "In the last {n} days"
 }

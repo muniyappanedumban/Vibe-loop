@@ -5620,6 +5620,13 @@
   "place": "Glow",
   "status": "development"
  },
+ "quietPages": {
+  "name": "Quiet pages",
+  "purpose": "Pings, drafts, saved posts, help and your numbers open with a loop print and one clear line; drafts show their picture.",
+  "category": "future",
+  "place": "LoopVib",
+  "status": "development"
+ },
  "areaScreens": {
   "name": "Area screens",
   "purpose": "My Day as rings, jobs one card at a time, a help button and phone numbers in the Safety centre, pets and local groups as picture cards.",
