@@ -1,5 +1,6 @@
 // Jobs — app screens for the hiring module (task/170): discovery (EM-17-101), details (102), apply (103),
 // application status (104) and interview schedule (106). All data comes from /hiring/* and /meetings.
+import { JobStack } from '../engines/AreaLook';
 import { WarmHeader, useWarm } from '../components/WarmLook';
 import { plainState } from '../lib/plainState';
 import { OnMap } from '../components/OnMap';
@@ -14,7 +15,7 @@ import { useNewest } from '../lib/newest';
 import { MoreRows } from '../components/ShowMore';
 import { confirm } from '../lib/dialog';
 import { parseWhen } from '../lib/whenField';
-import { t as $t, useConfig } from '../lib/config';
+import { t as $t, useConfig, useSwitch } from '../lib/config';
 import { nextStep } from '../lib/nextStep';
 import { ist, num, dateTime, date } from '../lib/locale';
 import { BookingPay, useBookingPay } from '../components/BookingPay';
@@ -47,7 +48,7 @@ export function Jobs({ navigation, route }: any) {
   const [list, setList] = useState<{ path: string; r: any } | null>(null); const rows: any[] | undefined = list?.r.items; const [err, setErr] = useState<string | null>(null); const ask = useNewest();
   const load = () => { setErr(null); const p = new URLSearchParams(); if (q.trim()) p.set('q', q.trim()); if (cat) p.set('category', cat); if (mode) p.set('mode', mode); if (type) p.set('type', type); if (state.trim()) p.set('state', state.trim());
     const path = `/hiring/jobs?${p}`; ask(call<any>('GET', path), r => setList({ path, r }), e => setErr(e.message)); };
-  useEffect(load, [mode, type, cat, again]); const warm = useWarm(); const row = (j: any) => <JobRow key={j.id} j={j} onPress={() => navigation.navigate('JobDetail', { id: j.id })} />;
+  useEffect(load, [mode, type, cat, again]); const area = useSwitch('areaScreens'), [asList, setAsList] = useState(false); const warm = useWarm(); const row = (j: any) => <JobRow key={j.id} j={j} onPress={() => navigation.navigate('JobDetail', { id: j.id })} />;
   return (
     <View style={{ flex: 1 }}><Screen>
       {warm ? <WarmHeader kind="jobs" label={$t('app.warm.jobs', 'Jobs · work near you')} title="Jobs" sub="Verified employers · never pay to apply" /> : <Header title="Jobs" sub="Verified employers · never pay to apply" />}
@@ -63,6 +64,7 @@ export function Jobs({ navigation, route }: any) {
         <Btn small kind="ghost" title="Interviews" onPress={() => navigation.navigate('MyMeetings')} />
       </View>
       {err ? <LoadError msg={err} onRetry={load} /> : !rows ? <SkeletonCard media={false} /> : !rows.length ? <LoadState empty={"No open jobs match."} action={q.trim() || cat || mode || type || state.trim() ? $t('app.next.no_filters', 'Take the filters off') : undefined} onAction={() => { setQ(''); setCat(null); setState(''); setMode(null); setType(null); setAgain(n => n + 1); }} /> :
+        area && !asList ? <JobStack key={list!.path} jobs={rows.map(j => ({ id: j.id, title: j.title, who: j.employer?.name ?? '', where: [MODES[j.workMode] ?? j.workMode, j.location].filter(Boolean).join(', '), pay: pay(j), tags: [TYPES[j.jobType] ?? j.jobType].filter(Boolean) }))} onOpen={id => navigation.navigate('JobDetail', { id })} onList={() => setAsList(true)} /> :
         <>{rows.map(row)}<MoreRows path={list!.path} first={list!.r} row={row} /></>}
       <HandyRow sec="work" ids={['what-an-hour-really-pays', 'fake-job-marks', 'skills-you-lack', 'interview-answer-check']} navigation={navigation} />
     </Screen></View>

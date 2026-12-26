@@ -1,9 +1,10 @@
+import { PrintCard } from '../../engines/AreaLook';
 import { niceDay } from '../../lib/niceDay';
 import { SmallPic } from '../../components/SmallPic';
 import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { PetCareEntry } from '../PetCare';
 import { PetPlanEntry } from '../PetPlan';
-import { t as $t } from '../../lib/config';
+import { t as $t, useSwitch } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
 import { ReportFlag } from '../../components/ReportFlag';
 import { CollapsibleSection } from '../../components/Collapsible';
@@ -169,7 +170,7 @@ export function PetCorner({ navigation }: any) {
   const [d, err, reload] = useLoad<PetData>(`/addons/b12/pets${qs ? '?' + qs : ''}`); const { busy, run } = useAct(show, reload);
   const [f, setF] = useState({ name: '', species: 'dog', bio: '' }); const [photo, setPhoto] = useState<string | null>(null); const [adding, setAdding] = useState(false);
   useUnsavedGuard(navigation, adding && (!!f.name.trim() || !!f.bio.trim() || !!photo));   // a half-made pet profile asks before the page closes
-  const open = (p: Pet) => navigation.navigate('PetCornerPet', { id: p.id });
+  const area = useSwitch('areaScreens'), open = (p: Pet) => navigation.navigate('PetCornerPet', { id: p.id });
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B12.pet_corner", "Pet Corner")} sub={$t("app.screens.extras.B12.profiles_for_the_pets_you_love_follow_gl", "Profiles for the pets you love — follow, Glow, crown Pet of the Week")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
@@ -180,7 +181,7 @@ export function PetCorner({ navigation }: any) {
           : <Empty text="No Glows this week yet — Glow a pet to crown one." />}
       </Card>
       <TourSpot id="pets.pet"><Section title={$t("app.screens.extras.B12.your_pets", "Your pets")} action={adding ? 'Close' : '+ Add pet'} onAction={() => setAdding(!adding)}><Card>
-        {d.mine.map(p => <Row key={p.id} icon="heart" title={p.name} sub={`${cap(p.species)} · ${p.followers} Fans · ${p.likes} Glows`} onPress={() => open(p)} />)}
+        {area ? d.mine.map(p => <PrintCard key={p.id} who={p.name} title={p.name} line={`${cap(p.species)} · ${p.followers} Fans · ${p.likes} Glows`} picture={p.mediaUrl ? <View style={{ width: 150 }}><Photo url={p.mediaUrl} h={150} label={p.name} /></View> : undefined} onPress={() => open(p)} />) : d.mine.map(p => <Row key={p.id} icon="heart" title={p.name} sub={`${cap(p.species)} · ${p.followers} Fans · ${p.likes} Glows`} onPress={() => open(p)} />)}
         {!d.mine.length && !adding ? <Empty text="Add your pet's profile so friends can follow along." /> : null}
         {adding ? <View style={{ marginTop: 8 }}>
           <Field label={$t("app.screens.extras.B12.name", "Name")} value={f.name} onChangeText={v => setF({ ...f, name: v })} maxLength={40} placeholder={$t("app.screens.extras.B12.biscuit", "Biscuit")} />

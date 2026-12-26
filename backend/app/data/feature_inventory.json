@@ -5620,6 +5620,13 @@
   "place": "Glow",
   "status": "development"
  },
+ "areaScreens": {
+  "name": "Area screens",
+  "purpose": "My Day as rings, jobs one card at a time, a help button and phone numbers in the Safety centre, pets and local groups as picture cards.",
+  "category": "future",
+  "place": "LoopVib",
+  "status": "development"
+ },
  "allPages": {
   "name": "All of LoopVib",
   "purpose": "One page from the menu: a ring with the open parts of the app, the pages of each, and a search over every page. Closed pages are not shown.",
