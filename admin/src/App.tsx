@@ -191,6 +191,7 @@ const BadgeDesk = lazy(() => import('./pages/BadgeDesk').then(m => ({ default: m
 const GlowTools = lazy(() => import('./pages/GlowTools').then(m => ({ default: m.GlowTools })));
 const MotionGraphics = lazy(() => import('./pages/MotionGraphics').then(m => ({ default: m.MotionGraphics })));
 const EffectsDesk = lazy(() => import('./pages/EffectsDesk').then(m => ({ default: m.EffectsDesk })));   // effects engine (owner yes 26 Dec)
+const EnginesDesk = lazy(() => import('./pages/EnginesDesk').then(m => ({ default: m.EnginesDesk })));   // the 36 social engines (owner, 26 Dec)
 const VibeMarks = lazy(() => import('./pages/VibeMarks').then(m => ({ default: m.VibeMarks })));
 const StickerPacks = lazy(() => import('./pages/StickerPacks').then(m => ({ default: m.StickerPacks })));
 const HookTemplatesPage = lazy(() => import('./pages/HookTemplates').then(m => ({ default: m.HookTemplatesPage })));
@@ -423,6 +424,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['glowtools', 'Glow staff tools'],
   ['motion', 'Motion & Graphics'],
   ['effects', 'Effects'],
+  ['socialengines', 'Social engines'],
   ['vibemarks', 'Vibe Marks'],
   ['stickerpacks', 'Sticker packs'],
   ['hooks', 'Hook Templates'],
@@ -632,6 +634,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   badges: 'users.read',
   glowtools: 'config.read',
   motion: 'config.read',
+  socialengines: 'config.read',
   vibemarks: 'config.read',
   stickerpacks: 'config.read',
   hooks: 'config.read',
@@ -3409,6 +3412,7 @@ const VIEWS: Record<Slug, ComponentType> = {  // one page per line (sorted): add
   glowtools: GlowTools,
   motion: MotionGraphics,
   effects: EffectsDesk,
+  socialengines: EnginesDesk,
   vibemarks: VibeMarks,
   stickerpacks: StickerPacks,
   hooks: HookTemplatesPage,

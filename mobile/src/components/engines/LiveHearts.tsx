@@ -22,7 +22,7 @@ export const LiveHearts = forwardRef<HeartsRef, { id: string; onTotals: (t: Reco
   const tap = (x: number, y: number) => { fly.current?.add(x, y, { size: 30, up: Math.max(110, y * 0.8), side: 40 }); st.wait++; if (!st.send) st.send = setTimeout(send, 2000); setCombo(c => c + 1); clearTimeout(st.calm); st.calm = setTimeout(() => setCombo(0), 1200); };
   return <Pressable onLayout={e => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })} onPressIn={e => { st.by = true; tap(e.nativeEvent.locationX || box.w / 2, e.nativeEvent.locationY || box.h * 0.7); }} accessibilityRole="button" accessibilityLabel={$t('app.components.engines.LiveHearts.send', 'Send a heart')}
     onPress={() => { if (!st.by) tap(box.w / 2, box.h * 0.7); st.by = false; }} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }}>
-    <Floaters ref={fly} most={heartsMost} />
+    <Floaters ref={fly} engine="liveHearts" most={heartsMost} />
     {heartsCombo && combo > 2 ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: box.h * 0.22, alignItems: 'center' }}><Mo motionKey="glow.r72_glow_live_hearts_stream_right" trigger={combo}><Text style={{ color: '#ffe04a', fontWeight: '900', fontSize: vfs(30 + Math.min(24, combo)), textShadowColor: 'rgba(0,0,0,.6)', textShadowRadius: 6 }}>×{combo}</Text></Mo></View> : null}
   </Pressable>;
 });

@@ -264,6 +264,8 @@ BASE["features"].setdefault("homeWidget", False); META.setdefault("homeWidget", 
 USER_OFF |= GLOW7_LOOKS      # looks: each person may switch them off for themselves (feature_center user toggle), unless the admin's rule says userOff false
 from .engines26 import NEW_KEYS as _E26  # noqa: E402
 USER_OFF |= set(_E26)      # owner 26 Dec: every new engine can be switched off by the person too
+from .social_engines import NEW_KEYS as _SE  # noqa: E402
+USER_OFF |= set(_SE)      # owner 26 Dec: and every social engine
 USER_OFF |= {"webDesk", "qrPairCode", "msgMarks"}   # owner 15 Dec (web, "OK all"): each person may switch off the computer layout and the 6-digit step for themselves
 
 

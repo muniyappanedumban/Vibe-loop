@@ -7,7 +7,7 @@ import { call } from '../../lib/api';
 import { t as $t } from '../../lib/config';
 import { chance } from '../../lib/crumbs';
 import { back, cardsOf, smooth, type CardKind, type Recap } from '../../lib/friendRules';
-import { useStillFor } from '../../lib/motion';
+import { useEngineRun } from '../../lib/engineRun';
 import { useScreenFocused } from '../../lib/oneSound';
 import { useEngineValues } from '../../lib/socialEngines';
 import { svgFile } from '../../lib/svgFile';
@@ -33,11 +33,11 @@ const CardArt = React.forwardRef<any, { r: Recap; kind: CardKind; t: number; w: 
     {kind === 'vibe' && r.vibe ? <>{W1(110, 62, 24, $t(K + 'vibe', 'Your vibe is'), '#fff')}{[0, 1, 2, 3, 4].map(i => { const q = Math.max(0.1, (124 + ((60 - 124) * i) / 4) * u); return <Rect key={i} x={-q} y={-q * 0.62} width={q * 2} height={q * 1.24} rx={q * 0.62} fill={['#05513F', '#FFD23F', '#FF4D2E', '#FFFFFF', '#3B1A9E'][i]} transform={`translate(110 206) rotate(${i === 4 ? 0 : ((Math.sin(t * 1.4 + i * 0.6) * 0.35 * 180) / Math.PI).toFixed(1)})`} />; })}{W1(110, 212, 17, vibes()[r.vibe][0], '#fff', '900')}{W1(110, 356, 16, vibes()[r.vibe][1], '#fff', '700')}</> : null}</Svg>;
 });
 export function WeekRecap({ navigation }: any) {
-  const { recapMs } = useEngineValues('weekRecap'); const win = useWindowDimensions(); const still = useStillFor('glow.filter_swipe'), here = useScreenFocused(); const { show, toast } = useToast(); const [r, setR] = useState<Recap | null>(null); const [err, setErr] = useState<string | null>(null); const [i, setI] = useState(0); const [t, setT] = useState(still ? 9 : 0); const [held, setHeld] = useState(false); const [busy, setBusy] = useState(false); const pic = useRef<any>(null);
+  const { recapMs } = useEngineValues('weekRecap'); const win = useWindowDimensions(); const { still, gap } = useEngineRun('weekRecap'), here = useScreenFocused(); const { show, toast } = useToast(); const [r, setR] = useState<Recap | null>(null); const [err, setErr] = useState<string | null>(null); const [i, setI] = useState(0); const [t, setT] = useState(still ? 9 : 0); const [held, setHeld] = useState(false); const [busy, setBusy] = useState(false); const pic = useRef<any>(null);
   const load = useCallback(() => { call<Recap>('GET', `/me/week-recap?tz=${-new Date().getTimezoneOffset()}`).then(x => { setR(x); setErr(null); }).catch(e => setErr(e.message)); }, []); useFocusEffect(load); usePulled(load);
   const cards = r ? cardsOf(r) : []; const at = Math.min(i, Math.max(0, cards.length - 1)); const many = cards.length; const from = useRef(0); const go = (to: number) => { from.current = 0; setT(still ? 9 : 0); setI(((to % many) + many) % many); };
   // a card draws itself for a moment and then waits; the next one comes by itself, unless less motion is wished
-  useEffect(() => { if (!many || !here || held || busy || still) return; const t0 = Date.now() - from.current * 1000; const id = setInterval(() => { const s = (Date.now() - t0) / 1000; from.current = s; if (s * 1000 >= recapMs) go(at + 1); else setT(s); }, 40); return () => clearInterval(id); }, [many, at, here, held, busy, still, recapMs]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!many || !here || held || busy || still) return; const t0 = Date.now() - from.current * 1000; const id = setInterval(() => { const s = (Date.now() - t0) / 1000; from.current = s; if (s * 1000 >= recapMs) go(at + 1); else setT(s); }, gap(40)); return () => clearInterval(id); }, [many, at, here, held, busy, still, gap, recapMs]);   // eslint-disable-line react-hooks/exhaustive-deps
   const share = async () => { if (busy) return; setBusy(true); try { await new Promise(q => setTimeout(q, 80)); const f = await svgFile(pic.current, 1080, 1915, 'week'); await toCreate(navigation, f, 'week'); } catch (e: any) { show(e?.message ?? $t(K + 'failed', 'That didn’t work. Try again.'), 'err'); } finally { setBusy(false); } };
   if (err && !r) return <View style={{ gap: S.sm }}><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t(K + 'again', 'Try again')} onPress={load} /></View>; if (!r) return <ListLoading />;
   if (!r.made && many < 2) return <Text style={T.body}>{$t(K + 'empty', 'Your week is still quiet. Post something or write to a friend, and it shows up here.')}</Text>;

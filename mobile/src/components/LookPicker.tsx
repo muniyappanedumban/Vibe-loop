@@ -6,8 +6,9 @@ import { call, online } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { useEngineValues } from '../lib/socialEngines';
 import { LOOKS, LOOK_CATS, forKind, letGo, newLook, swiped } from '../lib/newLooks';
-import { reduceMotion, useStillFor } from '../lib/motion';
+import { reduceMotion } from '../lib/motion';
 import { DUR } from '../theme/motionTokens';
+import { useEngineRun } from '../lib/engineRun';
 import { C, S, vfs } from '../theme/tokens';
 import { Icon } from './Icon';
 import { LensOverlay, Media } from './Lens';
@@ -83,7 +84,7 @@ export function LookPicker({ uri, hue = 220, kind = 'photo', value, onPick, stre
  *  (the real picture for a still photo; a live camera only has the see-through colour, so without `peek` that is what slides in). */
 export function SwipeLooks({ kind = 'photo', value, onPick, peek, children, off }: { kind?: 'photo' | 'video'; value: string; onPick: (key: string, amt?: number) => void; peek?: (key: string) => React.ReactNode; children: React.ReactNode; off?: boolean }) {
   const swipeOn = useEngineValues('trueFilters').lookSwipe; const on = useTrueLooks() && swipeOn && !off; const list = useLookList(kind); const keys = useMemo(() => list.filter(x => !x.locked).map(x => x.key), [list]);
-  const still = useStillFor('glow.filter_swipe'); const x = useRef(new Animated.Value(0)).current; const name = useRef(new Animated.Value(0)).current; const [w, setW] = useState(0); const [next, setNext] = useState<{ key: string; dir: 1 | -1 } | null>(null); const [said, setSaid] = useState('');
+  const { still } = useEngineRun('trueFilters'); const x = useRef(new Animated.Value(0)).current; const name = useRef(new Animated.Value(0)).current; const [w, setW] = useState(0); const [next, setNext] = useState<{ key: string; dir: 1 | -1 } | null>(null); const [said, setSaid] = useState('');
   const base = value.split('@')[0] || 'none'; const now = useRef({ w, keys, base, onPick, still }); now.current = { w, keys, base, onPick, still }; const from = useRef<1 | -1>(1); const busy = useRef(false);
   const label = (k: string) => list.find(i => i.key === k)?.name ?? '';
   const done = (key: string | null) => { busy.current = false; if (key) { now.current.onPick(key, list.find(i => i.key === key)?.amt); setSaid(label(key)); name.setValue(1); Animated.timing(name, { toValue: 0, duration: DUR.long, delay: DUR.base, useNativeDriver: true }).start(); } setNext(null); x.setValue(0); };

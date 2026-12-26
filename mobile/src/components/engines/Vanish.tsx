@@ -6,7 +6,7 @@ import Svg, { Circle } from 'react-native-svg';
 import { call } from '../../lib/api';
 import { t as $t, useSwitch } from '../../lib/config';
 import { LASTS, WAYS, between, crumb, grid, ringPart, type Way } from '../../lib/crumbs';
-import { useStillFor } from '../../lib/motion';
+import { useEngineRun } from '../../lib/engineRun';
 import { onEvent } from '../../lib/realtime';
 import { useEngineValues } from '../../lib/socialEngines';
 import { S } from '../../theme/tokens';
@@ -28,7 +28,7 @@ function Crumbs({ w, h, way, from, to, onEnd }: { w: number; h: number; way: Way
 }
 
 export function Vanishing({ id, expiresAt, vanish, me, from, to, onGone, children }: { id: string; expiresAt?: number | null; vanish?: { sec: number; how: string } | null; me: boolean; /** the bubble's two colours */ from: string; to: string; onGone: () => void; children: React.ReactNode }) {
-  const on = useSwitch('vanishLook') && !!vanish; const still = useStillFor('glow.filter_swipe'); const [box, setBox] = useState({ w: 0, h: 0 }); const [, tick] = useState(0); const [end, setEnd] = useState(false); const first = useRef(0);
+  const on = useSwitch('vanishLook') && !!vanish; const { still } = useEngineRun('vanishLook'); const [box, setBox] = useState({ w: 0, h: 0 }); const [, tick] = useState(0); const [end, setEnd] = useState(false); const first = useRef(0);
   const left = on && expiresAt ? expiresAt - Date.now() - skew : Infinity; const runs = left < LONGEST; if (runs && !first.current) first.current = Math.max(left, 1);
   useEffect(() => { if (!runs || end) return; const gone = setTimeout(() => setEnd(true), Math.max(0, left)); const t = setInterval(() => tick(n => n + 1), 200); return () => { clearTimeout(gone); clearInterval(t); }; }, [runs, end, expiresAt]);
   useEffect(() => { if (!end || (box.w && !still)) return; const t = setTimeout(onGone, still ? 200 : 0); return () => clearTimeout(t); }, [end, still]);

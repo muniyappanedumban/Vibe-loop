@@ -5,7 +5,7 @@ import Svg, { Line, Path } from 'react-native-svg';
 import { buzz } from '../../lib/comfort';
 import { t as $t } from '../../lib/config';
 import { COLS, ROWS, falls, fourOf, full, landing, newDisc, phonePlays, type Cells, type Skill } from '../../lib/fourRow';
-import { useStillFor } from '../../lib/motion';
+import { useEngineRun } from '../../lib/engineRun';
 import { useEngineValues } from '../../lib/socialEngines';
 import { C, S, T } from '../../theme/tokens';
 import { Btn, Chip } from '../UI';
@@ -23,7 +23,7 @@ function Falling({ who, x, y, s, from }: { who: number; x: number; y: number; s:
 }
 
 export function FourBoard({ cells, turn, onDrop, width, names }: { cells: Cells; /** may I drop a disc now */ turn: boolean; onDrop: (column: number) => void; width: number; names?: string[] }) {
-  const still = useStillFor('glow.filter_swipe'); const s = (width - 12) / COLS, w = s * COLS, h = s * ROWS; const was = useRef<Cells>(cells); const fresh = newDisc(was.current, cells); useEffect(() => { was.current = cells; }, [cells]);
+  const { still } = useEngineRun('fourInRow'); const s = (width - 12) / COLS, w = s * COLS, h = s * ROWS; const was = useRef<Cells>(cells); const fresh = newDisc(was.current, cells); useEffect(() => { was.current = cells; }, [cells]);
   const win = useMemo(() => fourOf(cells), [cells]); const [line, setLine] = useState(false); useEffect(() => { setLine(false); if (!win) return; const t = setTimeout(() => setLine(true), still ? 0 : 500); return () => clearTimeout(t); }, [win, still]);
   const front = useMemo(() => { let d = `M0 0H${w}V${h}H0Z`; const r = s * 0.4; for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) d += `M${x * s + s / 2 - r} ${y * s + s / 2}a${r} ${r} 0 1 0 ${r * 2} 0a${r} ${r} 0 1 0 ${-r * 2} 0Z`; return d; }, [s, w, h]);
   const mid = (i: number) => ({ x: (i % COLS) * s + s / 2, y: Math.floor(i / COLS) * s + s / 2 }); const a = win && mid(win.cells[0]), b = win && mid(win.cells[3]);
@@ -39,7 +39,7 @@ export function FourBoard({ cells, turn, onDrop, width, names }: { cells: Cells;
 
 /** Against the phone. Nothing leaves it. */
 export function FourSolo() {
-  const own = useEngineValues('fourInRow'); const still = useStillFor('glow.filter_swipe'); const win = useWindowDimensions(); const width = Math.min(win.width - S.lg * 2, 420); const fly = useRef<FloatRef>(null);
+  const own = useEngineValues('fourInRow'); const { still } = useEngineRun('fourInRow'); const win = useWindowDimensions(); const width = Math.min(win.width - S.lg * 2, 420); const fly = useRef<FloatRef>(null);
   const [skill, setSkill] = useState<Skill>(own.fourSkill as Skill); const [cells, setCells] = useState<Cells>(EMPTY); const [turn, setTurn] = useState(0); const [won, setWon] = useState([0, 0]); const first = useRef(0);
   const end = useMemo(() => { const w = fourOf(cells); return w ? w.who : full(cells) ? 2 : -1; }, [cells]);
   const put = (x: number, who: number) => setCells(b => { const y = landing(b, x); if (y < 0 || fourOf(b)) return b; const n = [...b]; n[y * COLS + x] = who; return n; });
@@ -51,7 +51,7 @@ export function FourSolo() {
   return <View style={{ gap: S.md }}>
     <View style={{ flexDirection: 'row', gap: S.sm }} accessibilityRole="radiogroup">{([['Easy', $t(K + 'easy', 'Easy')], ['Good', $t(K + 'good', 'Good')], ['Strong', $t(K + 'strong', 'Strong')]] as [Skill, string][]).map(([k, l]) => <Chip key={k} label={l} active={skill === k} onPress={() => setSkill(k)} />)}</View>
     <Text style={[T.h3, { textAlign: 'center' }]} accessibilityLiveRegion="polite">{said}</Text>
-    <View><FourBoard cells={cells} turn={turn === 0 && end < 0} width={width} names={[$t(K + 'you', 'You'), $t(K + 'phone', 'Phone')]} onDrop={x => { put(x, 0); setTurn(1); }} /><Floaters ref={fly} most={40} /></View>
+    <View><FourBoard cells={cells} turn={turn === 0 && end < 0} width={width} names={[$t(K + 'you', 'You'), $t(K + 'phone', 'Phone')]} onDrop={x => { put(x, 0); setTurn(1); }} /><Floaters ref={fly} engine="fourInRow" most={40} /></View>
     <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>{side(0, $t(K + 'you', 'You'))}{side(1, $t(K + 'phone', 'Phone'))}</View>
     {end >= 0 ? <Btn title={$t(K + 'again', 'Play again')} onPress={again} /> : <Text style={[T.small, { color: C.inkSoft, textAlign: 'center' }]}>{$t(K + 'friends', 'To play with a friend, open a chat and choose Games.')}</Text>}
   </View>;

@@ -5,7 +5,7 @@ import { t as $t } from '../../lib/config';
 import { colourName } from '../../lib/colourName';
 import { keep, kept } from '../../lib/engineKept';
 import { buzz } from '../../lib/comfort';
-import { useStillFor } from '../../lib/motion';
+import { useEngineRun } from '../../lib/engineRun';
 import { useScreenFocused } from '../../lib/oneSound';
 import { COLOURS, EXTRAS, FIRST, HAIRS, LOOKS, MOODS, SKINS, cleanYou, faceAt, surpriseYou, type You } from '../../lib/moods';
 import { useEngineValues } from '../../lib/socialEngines';
@@ -21,9 +21,9 @@ const moods = (): Record<You['mood'], string> => ({ Happy: $t(K + 'happy', 'Happ
 const Dots = ({ list, value, onPick, label }: { list: string[]; value: number; onPick: (i: number) => void; label: string }) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{list.map((c, i) => <Pressable key={c} onPress={() => onPick(i)} accessibilityRole="button" accessibilityState={{ selected: value === i }} accessibilityLabel={`${label}: ${colourName(c)}`} hitSlop={6}
   style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: c, borderWidth: value === i ? 3 : 1, borderColor: value === i ? C.ink : C.line }} />)}</View>;
 export function AvatarMoods({ onUse }: { onUse: (field: 'avatar_social' | 'avatar_chat', url: string) => void }) {
-  const { avatarHair, avatarMood } = useEngineValues('avatarMoods'); const still = useStillFor('glow.filter_swipe'), here = useScreenFocused(); const [open, setOpen] = useState(false); const [you, setYou] = useState<You>(() => cleanYou({ hair: avatarHair, mood: avatarMood })); const [t, setT] = useState(1); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null); const svg = useRef<any>(null); const pop = useRef(new Animated.Value(1)).current;
+  const { avatarHair, avatarMood } = useEngineValues('avatarMoods'); const { still, save } = useEngineRun('avatarMoods'), here = useScreenFocused(); const [open, setOpen] = useState(false); const [you, setYou] = useState<You>(() => cleanYou({ hair: avatarHair, mood: avatarMood })); const [t, setT] = useState(1); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null); const svg = useRef<any>(null); const pop = useRef(new Animated.Value(1)).current;
   useEffect(() => { if (!open) return; let live = true; kept<You>('you').then(v => { if (live && v) setYou(o => cleanYou(v, o)); }); return () => { live = false; }; }, [open]);
-  useEffect(() => { if (!open || still || !here || busy) return; const t0 = Date.now(), i = setInterval(() => setT(1 + (Date.now() - t0) / 1000), 90); return () => clearInterval(i); }, [open, still, here, busy]);
+  useEffect(() => { if (!open || still || save || !here || busy) return; const t0 = Date.now(), i = setInterval(() => setT(1 + (Date.now() - t0) / 1000), 90); return () => clearInterval(i); }, [open, still, save, here, busy]);
   if (!open) return <Btn small kind="ghost" icon="user" title={$t('app.components.AvatarMaker.make', 'Make an avatar')} onPress={() => setOpen(true)} style={{ marginTop: S.sm }} />;
   const put = (y: You) => { setYou(y); keep('you', y); if (still) return; pop.setValue(0.86); Animated.spring(pop, { toValue: 1, speed: 14, bounciness: 14, useNativeDriver: true }).start(); }; const set = (p: Partial<You>) => put({ ...you, ...p });
   // the photo shows the mood itself, not the blink of that moment

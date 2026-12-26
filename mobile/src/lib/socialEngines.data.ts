@@ -189,3 +189,6 @@ export const ENGINE_DEFAULTS = {
     "roomTurns": "Everyone at once"
   }
 } as const;
+/** Every engine, in the order of the list. */
+export const ENGINE_KEYS = ["trueFilters", "artFilters", "faceLens30", "twoWayPhoto", "cutoutBorder", "photoBooth", "autoCollage", "mirrorLens", "bounceClip", "storyTurns", "pollLive", "hypeSlider", "flipCountdown", "addYoursWall", "capsuleGather", "clipFeedPlus", "beatCuts", "captionStyles", "duetPlus", "speedCurve", "liveHearts", "vanishLook", "voiceLooks", "fourInRow", "drawGlow", "peekHold", "flamePage", "skyTheme", "friendMapAreas", "friendOrbit", "loopCode", "dailyMoment", "weekRecap", "avatarMoods", "vibeDeck", "audioRoomPlus"] as const;
+export type EngineName = (typeof ENGINE_KEYS)[number];

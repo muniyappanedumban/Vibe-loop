@@ -6,7 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { t as $t } from '../../lib/config';
 import { chance, ringPart } from '../../lib/crumbs';
-import { useStillFor } from '../../lib/motion';
+import { useEngineRun } from '../../lib/engineRun';
 import { vfs, vsp } from '../../theme/tokens';
 import { Icon } from '../Icon';
 const K = 'app.components.engines.HoldPeek.';
@@ -24,12 +24,12 @@ function Cover({ kind, seed }: { kind: string; seed: string }) {
 
 export function HoldPeek({ cover, seed, open, draw, onClose }: { cover: string; seed: string; /** spends one view and gives the link */ open: () => Promise<Opened>; draw: (o: Opened, on: { ready: () => void; bad: () => void; play: boolean }) => React.ReactNode; onClose: () => void }) {
   const [hold, setHold] = useState(false), [now, setNow] = useState<Opened | null>(null), [ready, setReady] = useState(false), [used, setUsed] = useState(0), [left, setLeft] = useState<number | null>(null), [gone, setGone] = useState(false), [err, setErr] = useState<string | null>(null), [reader, setReader] = useState(false);
-  const still = useStillFor('glow.filter_swipe'); const veil = useRef(new Animated.Value(1)).current; const st = useRef({ hold: false, busy: false, live: true, view: null as Opened | null }).current; const pic = useRef<string | null>(null);
+  const { still, gap } = useEngineRun('peekHold'); const veil = useRef(new Animated.Value(1)).current; const st = useRef({ hold: false, busy: false, live: true, view: null as Opened | null }).current; const pic = useRef<string | null>(null);
   useEffect(() => { st.live = true; AccessibilityInfo.isScreenReaderEnabled().then(v => { if (st.live) setReader(v); }).catch(() => {}); return () => { st.live = false; }; }, []);
   const seen = hold && ready && !!now;
   useEffect(() => { Animated.timing(veil, { toValue: seen ? 0 : 1, duration: still ? 0 : 110, useNativeDriver: true }).start(); }, [seen]);
   const over = () => { const v = st.view; if (!v) return; st.view = null; setUsed(0); setNow(null); st.hold = false; setHold(false); if (v.left <= 0) { setGone(true); pic.current = null; } };
-  useEffect(() => { if (!seen || !now) return; const from = Date.now() - used * 1000; const t = setInterval(() => { const u = (Date.now() - from) / 1000; if (u >= now.showSec) over(); else setUsed(u); }, 80); return () => clearInterval(t); }, [seen, now]);
+  useEffect(() => { if (!seen || !now) return; const from = Date.now() - used * 1000; const t = setInterval(() => { const u = (Date.now() - from) / 1000; if (u >= now.showSec) over(); else setUsed(u); }, gap(80)); return () => clearInterval(t); }, [seen, now]);
   const press = async () => {
     if (gone || st.hold) return; st.hold = true; setHold(true); setErr(null); if (st.view || st.busy) return; st.busy = true;
     try { const o = await open(); if (!st.live) return; if (pic.current) o.url = pic.current; else { pic.current = o.url; setReady(false); } st.view = o; setNow(o); setLeft(o.left); }      // the same photo again: the picture that is here already, but a new view

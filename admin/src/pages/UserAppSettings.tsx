@@ -16,7 +16,7 @@ import { keyWords, switchMatches, switchRank, switchWords, type About } from '..
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type J = any;
-type Setting = { path: string; module: 'glow' | 'hush' | 'global'; label: string; type: 'bool' | 'int' | 'enum' | 'multi' | 'str' | 'version'; default: J;
+export type Setting = { path: string; module: 'glow' | 'hush' | 'global'; label: string; type: 'bool' | 'int' | 'enum' | 'multi' | 'str' | 'version'; default: J;
   enforced: boolean; help: string; min?: number; max?: number; options?: J[]; maxLen?: number };
 type Schema = { settings: Setting[] };
 
@@ -44,7 +44,7 @@ export function checkValue(s: Setting, v: J): string | null {
 
 const MOD_LABEL = { glow: 'Glow', hush: 'Hush', global: 'Whole app' } as const;
 
-function SettingRow({ s, eff, draft, upd, disabled }: { s: Setting; eff: J; draft: J; upd: (f: (d: J) => void) => void; disabled: boolean }) {
+export function SettingRow({ s, eff, draft, upd, disabled }: { s: Setting; eff: J; draft: J; upd: (f: (d: J) => void) => void; disabled: boolean }) {
   const { Toggle, Pill } = KIT; const note = s.help ? plainHelp(s.help, s.path) : '';
   const v = getP(eff, s.path); const set = getP(draft, s.path) !== undefined; const err = set ? checkValue(s, getP(draft, s.path)) : null;
   const put = (x: J) => upd(d => setP(d, s.path, x));

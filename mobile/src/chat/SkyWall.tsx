@@ -5,8 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { t as $t, useConfig, useSwitch } from '../lib/config';
 import { chance } from '../lib/crumbs';
-import { batteryLow } from '../lib/lowBattery';
-import { useStillFor } from '../lib/motion';
+import { useEngineRun } from '../lib/engineRun';
 import { useScreenFocused } from '../lib/oneSound';
 import { LANDS, hourNow, landOf, landShapes, skyAt, type Land } from '../lib/sky';
 import { useEngineValues } from '../lib/socialEngines';
@@ -26,7 +25,7 @@ function Cloud({ n, day, move }: { n: number; day: number; move: boolean }) {
 }
 
 export const SkyWall = React.memo(function SkyWall({ land, hour, small }: { land: Land; /** a preview at this hour; else now */ hour?: number; small?: boolean }) {
-  const [now, setNow] = useState(hourNow); const here = useScreenFocused(), still = useStillFor('glow.filter_swipe'); useEffect(() => { if (hour !== undefined || !here) return; setNow(hourNow()); const t = setInterval(() => setNow(hourNow()), 60_000); return () => clearInterval(t); }, [hour, here]);
+  const [now, setNow] = useState(hourNow); const here = useScreenFocused(), { still, save } = useEngineRun('skyTheme'); useEffect(() => { if (hour !== undefined || !here) return; setNow(hourNow()); const t = setInterval(() => setNow(hourNow()), 60_000); return () => clearInterval(t); }, [hour, here]);
   const at = Math.round((hour ?? now) * 12) / 12; const sky = useMemo(() => skyAt(at), [at]), shapes = useMemo(() => landShapes(land, sky), [land, sky]); const night = 1 - sky.day;
   return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
     <LinearGradient colors={sky.colors} locations={[0, 0.45, 0.8]} style={StyleSheet.absoluteFill} />
@@ -35,7 +34,7 @@ export const SkyWall = React.memo(function SkyWall({ land, hour, small }: { land
       {sky.sun ? <><Circle cx={sky.sun.x} cy={sky.sun.y} r={34} fill="rgba(255,244,200,.22)" /><Circle cx={sky.sun.x} cy={sky.sun.y} r={22} fill={sky.sun.high > 0.4 ? '#FFF0BE' : '#FFC27A'} /></> : null}
       {sky.moon ? <><Circle cx={sky.moon.x} cy={sky.moon.y} r={17} fill="#F3F0FF" /><Circle cx={sky.moon.x - 5} cy={sky.moon.y - 3} r={3.5} fill="#D6D0EE" /><Circle cx={sky.moon.x + 6} cy={sky.moon.y + 5} r={2.5} fill="#D6D0EE" /></> : null}
     </Svg>
-    {small ? null : [0, 1, 2].map(n => <Cloud key={n} n={n} day={sky.day} move={here && !still && !batteryLow()} />)}
+    {small ? null : [0, 1, 2].map(n => <Cloud key={n} n={n} day={sky.day} move={here && !still && !save} />)}
     <Svg width="100%" height="100%" viewBox="0 0 220 390" preserveAspectRatio="xMidYMax slice" style={StyleSheet.absoluteFill}>{shapes.map((s, i) => <Path key={i} d={s.d} fill={s.f} />)}</Svg>
   </View>;
 });

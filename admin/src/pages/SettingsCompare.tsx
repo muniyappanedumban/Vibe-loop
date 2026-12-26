@@ -41,17 +41,21 @@ function Versions({ layer, pick, setPick }: { layer: string; pick: [string, stri
   </>;
 }
 
+/** Puts one setting back to what it was before a change; the rest of the group stays as it is. cur: that group of settings, as loaded. */
+export const putBack = (layer: string, path: string, c: OneChange, cur: object): Promise<unknown> => {
+  const q = was(cur); return api(`/admin/config/${encodeURIComponent(layer)}${q}${q ? '&' : '?'}why=${encodeURIComponent(`Undo: ${path} back to before change ${c.version}`.slice(0, 300))}`, { method: 'PUT', body: tagLike(withValue(cur, c.keys, c.was), cur) });
+};
 /** UX 46: one setting's history in one layer, newest first, each change with one-tap Undo (that setting only goes back; the rest stays). */
 export function SettingHistory({ layer, path }: { layer: string; path: string }) {
   const h = useApi<LayerHist[]>(`/admin/config/${encodeURIComponent(layer)}/history`); const layers = useApi<{ layers: Record<string, object> }>('/admin/config/layers');
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   if (!h.data || !layers.data) return <p className="muted" role={h.error || layers.error ? 'alert' : 'status'}>{h.error ?? layers.error ?? 'Loading…'}</p>;
   const rows = historyOf(h.data, path);
-  const undo = async ({ version: v, was: value, keys }: OneChange) => {
-    if (!await sure(`Put "${plainPath(path)}" back to ${show(value)}, as it was before change ${v}? Only this setting changes. It is kept in the history and can be undone too.`)) return;
-    const cur = layers.data!.layers[layer] ?? {}; const q = was(cur); setBusy(true); setMsg('');
+  const undo = async (c: OneChange) => {
+    if (!await sure(`Put "${plainPath(path)}" back to ${show(c.was)}, as it was before change ${c.version}? Only this setting changes. It is kept in the history and can be undone too.`)) return;
+    setBusy(true); setMsg('');
     try {
-      await api(`/admin/config/${encodeURIComponent(layer)}${q}${q ? '&' : '?'}why=${encodeURIComponent(`Undo: ${path} back to before change ${v}`.slice(0, 300))}`, { method: 'PUT', body: tagLike(withValue(cur, keys, value), cur) });
+      await putBack(layer, path, c, layers.data!.layers[layer] ?? {});
       setMsg('Saved successfully. It is back.'); dispatchEvent(new Event('vl-settings')); h.reload(); layers.reload();
     } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   };
