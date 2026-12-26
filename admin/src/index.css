@@ -869,12 +869,14 @@ html[data-compact="1"] .grid { gap: 12px; }
   .btn, .btn.sm, .tabs button, .pays > .tabs button, .lookpick, button.chip, label.chip, a.chip, .iconbtn, .iconbtn.sm { min-height: 44px; } .iconbtn, .iconbtn.sm { min-width: 44px; }
   input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=hidden]), select { min-height: 44px !important; }
   .content summary:not(.kpihelp > summary), .exporttray__h { min-height: 44px; align-content: center; } .kpihelp > summary { position: relative; } .kpihelp > summary::after { content: ''; position: absolute; inset: -12px; }
-  .content input:is([type=checkbox], [type=radio]) { width: 20px; height: 20px; position: relative; } .content input:is([type=checkbox], [type=radio])::after { content: ''; position: absolute; inset: -12px; }
+  .content input:is([type=checkbox], [type=radio]) { width: 20px; height: 20px; position: relative; } .content input:is([type=checkbox], [type=radio]):not(label > input)::after { content: ''; position: absolute; inset: -12px; }      /* a lone box; inside its words the whole line is the place to press */
   .content label:has(> input:is([type=checkbox], [type=radio])) { min-height: 44px; align-content: center; }
+  :where(.content :not(.card) > label:has(> input:is([type=checkbox], [type=radio]))) { display: inline-block; }
   table.cards td:has(> :is(input[type=checkbox], input[type=radio], .tgw)) { min-height: 44px; }
   /* 26 Dec, all 207 pages: also what looks like a word, a cross or an arrow is a button; a switch keeps its shape and gets the room of its row */
   .content button:not(.tg) { min-height: 44px; } .content .linkbtn { display: inline-flex; align-items: center; min-width: 44px; } .content .chip > button { min-width: 44px; } .content .tgw { min-height: 44px; }
-  .content :is(input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file]), select) { min-width: 76px; } .content select { max-width: 100%; flex-shrink: 0; }
+  .content input[type=number] { min-width: 76px; } :where(.content) :where(input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file]), select) { min-width: 76px; }      /* :where: a wider rule of a page stays */
+  .content select { max-width: 100%; flex-shrink: 0; }
   /* the files being made (ExportTray) lie over the bottom of the page: the page ends above them */
   body:has(.exporttray) .content { padding-bottom: 92px; }
 }

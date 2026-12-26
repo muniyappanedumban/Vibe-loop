@@ -2,7 +2,7 @@
 // button is at least 44 px to a finger. Then the same pages while the connection is broken (words and "Try again", and it works again after a press) and with nothing in them
 // yet (a line that says what will stand there). Only reads: every other request is stopped here. Only for a local copy.
 // API=... WEB=... SEED_PASSWORD=... [CHROME=1] node scripts/phone-check.mjs [page,page | all]      a page may name a tab: myupi?tab=plans      PART=1 PARTS=4: a quarter of the pages
-import { chromium } from 'playwright'; import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { chromium } from 'playwright'; import { existsSync, readFileSync } from 'node:fs';
 const A = process.env.API ?? 'http://127.0.0.1:8000', W = process.env.WEB ?? 'http://127.0.0.1:4173', pw = process.env.SEED_PASSWORD ?? '', ONLY = process.argv[2] ?? 'adsdesk,money,myupi';
 if (!/^http:\/\/(127\.0\.0\.1|localhost):/.test(A) || !/^http:\/\/(127\.0\.0\.1|localhost):/.test(W)) throw new Error('only on a local copy');
 const PAGES = ONLY === 'all' ? JSON.parse(readFileSync(new URL('../../backend/app/data/admin_pages.json', import.meta.url), 'utf8')).pages.map(p => p.key).filter((_, i) => i % +(process.env.PARTS ?? 1) === +(process.env.PART ?? 1) - 1) : ONLY.split(',');
@@ -12,7 +12,7 @@ const WIDTHS = [320, 360, 390], MODES = (process.env.MODES ?? 'full,broken,empty
 function look(mode) {
   const PICTURE = '.phone, .pcard, .tabbar, .pgprev';      // the app shown as a picture: its small letters are the point
   const out = new Set(), W = innerWidth, root = document.querySelector('.content') ?? document.body;
-  const text = el => (el.innerText || el.getAttribute('aria-label') || el.getAttribute('placeholder') || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+  const text = el => (el.innerText || el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.labels?.[0]?.innerText || '').trim().replace(/\s+/g, ' ').slice(0, 40);
   const name = el => { const c = typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : ''; const t = text(el); return `${el.tagName.toLowerCase()}${c}${t ? ` "${t}"` : ''}`; };
   const over = [['page', document.documentElement], ['content', root]].filter(([, e]) => e.scrollWidth > e.clientWidth + 1).map(([n, e]) => `${n} scrolls sideways by ${e.scrollWidth - e.clientWidth}px`); for (const o of over) out.add(o);
   const shown = el => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !el.closest('[aria-hidden="true"], .visually-hidden, .sr-only');
@@ -41,19 +41,19 @@ function look(mode) {
     const mine = (x, y) => { const h = document.elementFromPoint(x, y); return !!h && (h === el || el.contains(h) || (el.labels && [...el.labels].some(l => l.contains(h))) || (h.closest('label') && h.closest('label').contains(el))); };
     const cx = r.left + r.width / 2, cy = r.top + r.height / 2; if (cx < 0 || cx > W || !mine(cx, cy)) continue;
     let up = 0, down = 0; while (up < 22 && mine(cx, cy - up - 1)) up++; while (down < 22 && mine(cx, cy + down + 1)) down++;
-    if (up + down + 1 < 43) out.add(`${name(el)} is ${up + down + 1}px high to a finger`);
+    if (up + down + 1 < 43) { const over = document.elementFromPoint(cx, up < 21 ? cy - up - 1 : cy + down + 1); out.add(`${name(el)} is ${up + down + 1}px high to a finger${over && r.height > 43 ? `, ${name(over)} lies over it` : ''}`); }
   }
   for (const c of root.querySelectorAll('.card, section, details[open]')) { if (!shown(c) || c.querySelector('.card') || (c.tagName === 'DETAILS' && !c.open)) continue; const head = c.querySelector('.card-h, header, summary')?.innerText ?? ''; const rest = c.innerText.replace(head, '').trim(); if (!rest && !c.querySelector('input, svg, img, button, select, canvas')) out.add(`card "${head.trim().slice(0, 40)}" is empty`); }
   for (const t of root.querySelectorAll('table')) if (shown(t) && t.tHead && !t.classList.contains('norows') && ![...t.tBodies].some(b => b.rows.length)) out.add(`table "${text(t)}" has a heading and no line below it`);
   const words = root.innerText.trim(); if (words.length < 40) out.add('almost empty page'); if (/Loading…/.test(words)) out.add('still says Loading…');
   if (/\b(undefined|NaN|null|Infinity|\[object)\b/.test(words)) out.add('shows a computer word: ' + /.{0,30}\b(undefined|NaN|null|Infinity|\[object)\b.{0,20}/.exec(words)[0]);
+  if (mode !== 'broken' && /This could not be loaded/.test(words)) out.add('a card could not be loaded: ' + /.{0,60}\s+This could not be loaded\s+.{0,60}/s.exec(words)[0].replace(/\s+/g, ' '));
   if (mode === 'broken') { const again = [...root.querySelectorAll('button')].filter(b => shown(b) && /try again/i.test(b.innerText)); if (!again.length) out.add('no "Try again"'); }
   return [...out];
 }
-const KEPT = process.env.SIGNED_IN ?? '', kept = KEPT && existsSync(KEPT) ? JSON.parse(readFileSync(KEPT, 'utf8')) : null;      // SIGNED_IN=file: one sign-in for many runs, so the server's limit on sign-ins is not reached
+const KEPT = process.env.SIGNED_IN ?? '', kept = KEPT && existsSync(KEPT) ? JSON.parse(readFileSync(KEPT, 'utf8')) : null;      // SIGNED_IN=file: the answer of one sign-in (made with curl) for many runs, so the server's limit on sign-ins is not reached
 const l = kept ?? await (await fetch(A + '/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'admin@vibeloop.app', password: pw }) })).json();
 if (!l.token) throw new Error('no sign-in: ' + JSON.stringify(l).slice(0, 200));
-if (KEPT && !kept) writeFileSync(KEPT, JSON.stringify({ token: l.token, user: l.user }), { mode: 0o600 });
 const started = Date.now(), faults = new Map(), b = await chromium.launch(process.env.CHROME ? { channel: 'chrome' } : {});
 /** An answer with nothing in it: every list of things is empty, every list of plain words stays (they are choices, not things). */
 const nothing = v => Array.isArray(v) ? (v.some(x => x && typeof x === 'object') ? [] : v) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, nothing(x)])) : v;
