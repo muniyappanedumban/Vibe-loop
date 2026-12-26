@@ -11,6 +11,7 @@ import { MeSectionCards } from './MeSections';
 import { sectionOn } from '../lib/sectionSwitches';
 import { toolsFrom, PLACED_ROUTES, shownInTools } from '../lib/simplePlaces';
 import { useSimple } from '../lib/simple';
+import { vibeIdOn } from '../lib/vibeModules';
 import type { IconName } from '../components/Icon';
 
 export function ProfileTools({ navigation }: any) {
@@ -30,6 +31,7 @@ export function ProfileTools({ navigation }: any) {
     [on && spark, $t('app.screens.ProfileTools.question', 'Question of the day'), 'spark', 'DailySpark'],
     [on && f.myDay === true, $t('app.screens.MyDay.title', 'My Day'), 'calendar', 'MyDay'],
     [true, $t('app.screens.ProfileTools.code', 'My code'), 'link', 'MyCode'],
+    [on && simple && vibeIdOn(f), $t('app.screens.ProfileTools.id_card', 'Identity card'), 'user', 'VibeId'],
     [true, $t('app.screens.ProfileTools.extras', 'More in Glow'), 'layers', 'GlowExtras'],
   ];
   return <Screen><Header title={$t('app.screens.ProfileTools.title', 'Tools')} sub={$t('app.screens.ProfileTools.sub', 'Business, creating and extras')} />

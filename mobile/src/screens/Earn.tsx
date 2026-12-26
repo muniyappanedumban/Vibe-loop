@@ -86,7 +86,7 @@ function Overview({ bal, st, navigation, reload, show }: { bal: Balances; st: St
     call<{ items: Entry[] }>('GET', '/me/earnings/ledger?limit=100').then(r => { const now = Date.now(); const due = r.items.filter(e => e.status === 'pending' && e.availableAt && e.availableAt > now).sort((a, b) => a.availableAt! - b.availableAt!);
       if (!due.length) return setNextAt(null); const at = due[0].availableAt!; setNextAt({ at, net: due.filter(e => e.availableAt! - at < 86400000).reduce((a, e) => a + e.net, 0) }); }).catch(() => setNextAt(null)); }, [countOn, bal.pending]);
   const income = useIncome();      // income by source (OFF) takes the place of "By stream": one list, not two
-  const [applying, setApplying] = useState(false); const books = useMoney('creatorBooks', null), sales = useMoney('creatorSales', null); const ads = useConfig(x => x.cfg.features.adsManager === true && x.cfg.features.partnerships === true);
+  const [applying, setApplying] = useState(false); const flow = useMoney(undefined, null); const books = useMoney('creatorBooks', null), sales = useMoney('creatorSales', null); const ads = useConfig(x => x.cfg.features.adsManager === true && x.cfg.features.partnerships === true);
   const apply = async () => {
     setApplying(true);
     try { await call('POST', '/me/earn/apply', { features: ['tips', 'gifts', 'memberships'] }); show('Application sent — the team will review it'); reload(); }
@@ -114,6 +114,7 @@ function Overview({ bal, st, navigation, reload, show }: { bal: Balances; st: St
       {books ? <Row icon="chart" title={$t("app.screens.Earn.costs_and_profit", "Costs and profit")} sub={$t("app.screens.Earn.costs_and_profit_sub", "Your costs, supporters and an estimate")} onPress={() => navigation.navigate('CreatorBooks')} /> : null}
       {sales ? <Row icon="shop" title={$t("app.screens.Earn.shop_links_sessions", "Shop links and sessions")} sub={$t("app.screens.Earn.shop_links_sessions_sub", "Links, booked sessions, shared sales")} onPress={() => navigation.navigate('CreatorSales')} /> : null}
       {ads ? <Row icon="shop" title={$t("app.screens.Earn.partnerships", "Partnerships")} sub={$t("app.screens.Earn.paid_work_with_businesses", "Paid work with businesses")} onPress={() => navigation.navigate('Marketplace')} /> : null}
+      {flow ? <Row icon="wallet" title={$t("app.screens.Earn.by_kind", "Income by kind")} sub={$t("app.screens.Earn.by_kind_sub", "Shop, plans and tips, after fees")} onPress={() => navigation.navigate('CashFlow')} /> : null}
       {sales ? <Row icon="calendar" title={$t("app.screens.Earn.my_sessions", "My sessions")} sub={$t("app.screens.Earn.one_to_one", "1:1 time you booked")} onPress={() => navigation.navigate('Coaching')} /> : null}
       <LoopMetrics />
       <FeesCard navigation={navigation} />

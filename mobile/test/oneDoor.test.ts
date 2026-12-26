@@ -38,6 +38,29 @@ test('my numbers: Creator Studio opens Creator insights, which opens the year pa
 test('the icon sheet has no tile for people; sticker packs show only while they are on', () => {
   const s = src('screens/CreatorHub.tsx'); assert.ok(!s.includes("'IconKit'")); assert.match(s, /stickerStore === true \? \[/);
 });
+test('drafts: planned posts and what waits to be sent are one tap away, also while drafts are off', () => {
+  const s = src('screens/Drafts.tsx'); assert.equal(s.split('<NotOutYet navigation={navigation} />').length - 1, 3);
+  assert.match(s, /planned \? <Row[^\n]*navigate\('Scheduled'\)/); assert.match(s, /waiting \? <Row[^\n]*navigate\('Outbox'\)/);
+});
+test('sign-in safety: Hush security opens the Security page; the old rows stay while a part is hidden there', () => {
+  const s = src('chat/screens/HushSettings.tsx'); assert.match(s, /x\?\.twoFactor !== false && x\?\.sessionList !== false/); assert.match(s, /oneDoor \? <CRow[^\n]*navigate\('SecurityCenter'\)/);
+  for (const r of ['TwoFactor', 'Devices', 'AccountActivity']) { assert.ok(s.includes(`navigate('${r}')`), r); assert.ok(src('screens/Security.tsx').includes(`navigate('${r}')`), r); }
+});
+test('series, boosts, income: the page that stays leads to the other one, behind its switch', () => {
+  assert.match(src('screens/CreatorPlan.tsx'), /drops \? <Card[^\n]*navigate\('DropSeries'\)/); assert.match(src('screens/Business.tsx'), /boostsOn \? <Card[^\n]*navigate\('Boosts'\)/);
+  assert.match(src('screens/Earn.tsx'), /flow \? <Row[^\n]*navigate\('CashFlow'\)/);
+});
+test('notes and plans: search, calendar file and timers are one tap away, from the same lists on the server', () => {
+  const s = src('screens/MyPlans.tsx'), old = src('screens/Personal.tsx'); for (const r of ['Notes', 'Calendar', 'Tasks']) assert.ok(s.includes(`['${r}', '`), r); assert.match(s, /navigate\('Timers'\)/);
+  for (const p of ['/me/notes', '/me/planner/events', '/me/planner/tasks']) { assert.ok(s.includes(`'${p}'`), p); assert.ok(old.includes(p), p); }
+});
+test('my past: My year leads to On this day, Trace and Throwback; Discover shows Trace only while My year is off', () => {
+  const s = src('screens/LifeReel.tsx'); for (const r of ['MemoryLane', 'VibeTrace', 'ThrowbackThursday']) assert.ok(s.includes(`navigate('${r}')`), r);
+  assert.match(s, /!sharedId \? <Memories /); assert.match(src('screens/Discover.tsx'), /trace && !reel \? <Row/);
+});
+test('identity card: in Tools in the simple version, in Discover otherwise', () => {
+  assert.match(src('screens/ProfileTools.tsx'), /\[on && simple && vibeIdOn\(f\)[^\n]*'VibeId'\]/); assert.match(src('screens/Discover.tsx'), /vid && !simple \? <Row/);
+});
 test('old addresses keep working', () => {
   for (const r of ['HushBlocked', 'SaveStack', 'BlinkArchive', 'Capsules', 'IconKit']) { assert.ok(routes.includes(`name: '${r}'`), r); assert.match(app, new RegExp(`\\b${r}\\b`)); }
   for (const r of ['PostArchive', 'CreatorPlanner']) assert.match(src('screens/extras/index.ts') + app, new RegExp(`\\b${r}\\b`));
