@@ -13,7 +13,7 @@ export function paiseOf(typed: string): number | null | undefined {
 }
 /** What is wrong with the amount, or '' when it can go back. */
 export function amountProblem(typed: string, b: Back): string {
-  if (b.status !== 'paid') return b.status === 'refunded' ? 'All of this payment has gone back already.' : `Only a paid payment can go back. This one is: ${b.status.replace(/_/g, ' ')}.`;
+  if (b.status !== 'paid' && b.left <= 0 && !(b.status === 'voided' && b.back + b.coming > 0)) return b.status === 'refunded' ? 'All of this payment has gone back already.' : `Only a paid payment can go back. This one is: ${b.status.replace(/_/g, ' ')}.`;
   if (b.left <= 0) return 'Everything has gone back, or is on its way.';
   const p = paiseOf(typed); if (p === undefined) return 'Type the amount in rupees, for example 250 or 99.50.';
   return p !== null && p > b.left ? `Only ${money(b.left)} of this payment can still go back.` : '';
@@ -21,7 +21,7 @@ export function amountProblem(typed: string, b: Back): string {
 /** The button names the sum it writes down, so an empty field is never a surprise. */
 export const recordWord = (typed: string, b: Back): string => { const p = paiseOf(typed); return p === undefined ? 'Record a refund' : p === null || p === b.left ? `Record a refund of all ${money(b.left)}` : `Record a refund of ${money(p)}`; };
 /** One line about the payment: what it was, what went back, what is left. */
-export const backLine = (b: Back): string => [`${b.name}, ${money(b.amount)}`, b.test && 'test payment, no real money', b.back > 0 && `${money(b.back)} has gone back`, b.coming > 0 && `${money(b.coming)} is on its way back`, b.status === 'paid' && `${money(b.left)} can still go back`].filter(Boolean).join(' · ');
+export const backLine = (b: Back): string => [`${b.name}, ${money(b.amount)}`, b.test && 'test payment, no real money', b.back > 0 && `${money(b.back)} has gone back`, b.coming > 0 && `${money(b.coming)} is on its way back`, b.status === 'voided' && b.left > 0 && 'paid after it was cancelled', (b.status === 'paid' || b.left > 0) && `${money(b.left)} can still go back`].filter(Boolean).join(' · ');
 /** "₹99 of ₹499" for a part; the whole amount alone. */
 export const partOf = (r: Refund): string => r.orderAmount && r.amount < r.orderAmount ? `${money(r.amount)} of ${money(r.orderAmount)}` : money(r.amount);
 /** The button that sends it, or null: then staff send it by hand and write its number. */

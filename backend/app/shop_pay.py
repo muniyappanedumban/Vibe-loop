@@ -346,7 +346,7 @@ def start_refund(db: Session, order_id: str | None, amount: int, why: str) -> st
 
 def wallet_refund(db: Session, o: M.Order | None, r, live: bool, ask: bool = False) -> None:
     """Staff send a top-up back: the money leaves the wallet when it is asked for, and returns when the refund fails. From a closed wallet only what staff have not sent yet."""
-    if not o or o.kind != "shop_wallet": return
+    if not o or o.kind != "shop_wallet" or o.status == "voided": return      # voided: that money never reached the wallet
     side = (o.note or "store:").split(":", 1)[0]; ls = wallet(db, o.user_id, side); mine = f"returned:{r.id}"
     if ask: lock(db, f"{side}:{o.user_id}"); ls = wallet(db, o.user_id, side)
     if ls and ls[-1]["kind"] == "leave":
