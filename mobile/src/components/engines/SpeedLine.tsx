@@ -20,7 +20,7 @@ export function SpeedLine({ busy, onApply }: { busy: boolean; onApply: (c: Curve
   return <View>
     <Text style={T.small}>{$t(K + 'how', 'Drag the dip to the moment that should be slow.')}</Text>
     <View {...pan.panHandlers} onLayout={e => setW(e.nativeEvent.layout.width)} accessible accessibilityRole="adjustable" accessibilityLabel={$t(K + 'place', 'Slow part at')} accessibilityValue={{ min: 15, max: 85, now: c.at, text: `${c.at}%` }} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-      onAccessibilityAction={e => setC(q => ({ ...q, at: Math.max(15, Math.min(85, q.at + (e.nativeEvent.actionName === 'increment' ? 5 : -5))) }))} style={{ height: H, borderRadius: 14, backgroundColor: '#0e0a18', overflow: 'hidden', marginVertical: S.sm }}>
+      onAccessibilityAction={e => setC(q => ({ ...q, at: Math.max(15, Math.min(85, q.at + (e.nativeEvent.actionName === 'increment' ? 5 : -5))) }))} style={{ height: H, borderRadius: 14, backgroundColor: '#0e0a18', overflow: 'hidden', marginVertical: S.sm, direction: 'ltr' }}>
       {w ? <Svg pointerEvents="none" width={w} height={H}>{[1, 2, 3].map(n => <Line key={n} x1={0} x2={w} y1={Y(n)} y2={Y(n)} stroke="rgba(255,255,255,.18)" strokeWidth={1} />)}
         <Path d={`${curvePath(c, w, H)}L${w} ${H}L0 ${H}Z`} fill="rgba(255,224,74,.18)" /><Path d={curvePath(c, w, H)} stroke="#ffe04a" strokeWidth={3} fill="none" />
         {still ? null : <><Line x1={u * w} x2={u * w} y1={0} y2={H} stroke="rgba(255,255,255,.7)" strokeWidth={1.5} /><Circle cx={u * w} cy={Y(v)} r={6} fill="#fff" /></>}

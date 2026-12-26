@@ -1,4 +1,5 @@
 // Hush (chat module) icon set — duotone: stroke over an aqua-gradient fill, distinct from Glow's prism duotone.
+import { DIRECTIONAL, isRtl } from '../lib/rtl';
 import React from 'react';
 import Svg, { Path, Circle, Rect, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { AQUA } from './theme';
@@ -67,7 +68,7 @@ function ChatIconRaw({ name, size = 22, color = '#0B1F24', fill }: { name: ChatI
   const gid = 'hi' + React.useId().replace(/[^a-zA-Z0-9]/g, '');
   const light = /^#f|^#e|^white|^rgba\(255/i.test(color);
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" style={DIRECTIONAL.has(name) && isRtl() ? { transform: [{ scaleX: -1 }] } : undefined}>
       {fill ? null : <Defs><LinearGradient id={gid} x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={light ? '#FFFFFF' : AQUA[0]} stopOpacity={0.38} /><Stop offset="1" stopColor={light ? '#FFFFFF' : AQUA[1]} stopOpacity={0.12} /></LinearGradient></Defs>}
       {(D[name] ?? D.spark)(color, fill ?? `url(#${gid})`)}
     </Svg>

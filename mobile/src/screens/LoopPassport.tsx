@@ -1,4 +1,5 @@
 // LoopVib Passport (server loop_passport.py; loopPassport, OFF): profile, store, rides and parcels, in three designs. The Creator Passport and the Gaming Passport stay and are two more pages.
+import { arrows } from '../lib/rtlRules';
 import { vsp } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { Share, Text, View } from 'react-native';
@@ -48,7 +49,7 @@ export function LoopPassport({ route, navigation }: any) {
   return <Screen><Header title={title} />{!id && pages.length > 1 ? <Segmented value={page} onChange={setPage} options={pages} /> : null}
     {!id && page === 'store' && (d?.stores?.length ?? 0) > 1 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginTop: S.sm }}>{d!.stores!.map((x, i) => <Chip key={x.id} label={x.name} active={store ? store === x.id : i === 0} onPress={() => setStore(x.id)} />)}</View> : null}
     {!d ? page === 'store' && !id && err ? <Card style={{ marginTop: S.md }}><Text style={T.body}>{$t(K + 'no_store', 'A store of yours shows here once it is open.')}</Text></Card> : <LoadState loading={!err} err={err} onRetry={() => setN(x => x + 1)} /> : <View style={{ gap: S.md, marginTop: S.md }}><PassportFace d={d} design={d.design} look={id ? lookNow() : look} />
-      {d.trips.length ? <Card><Text style={T.h3}>{$t(K + 'trips', 'Trips')}</Text>{d.trips.map((x, i) => <Row key={i} icon={x.parcel ? 'layers' : 'pin'} title={`${x.from} → ${x.to}`} sub={`${x.km} km, ${day(x.at)}`} />)}</Card> : null}
+      {d.trips.length ? <Card><Text style={T.h3}>{$t(K + 'trips', 'Trips')}</Text>{d.trips.map((x, i) => <Row key={i} icon={x.parcel ? 'layers' : 'pin'} title={arrows(`${x.from} → ${x.to}`)} sub={`${x.km} km, ${day(x.at)}`} />)}</Card> : null}
       {id ? null : <><Section title={$t(K + 'design', 'Design')}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs }}>{([['classic', 'Classic'], ['card', 'Card'], ['bold', 'Bold']] as [Design, string][]).map(([k, l]) => <Chip key={k} label={$t(K + 'd_' + k, l)} active={d.design === k} onPress={() => put({ design: k })} />)}</View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginTop: S.xs }}>{([['light', 'Light'], ['dark', 'Dark'], ['glass', 'Glass']] as [Look, string][]).map(([k, l]) => <Chip key={k} label={$t(K + 'k_' + k, l)} active={look === k} onPress={() => setLook(k)} />)}</View></Section>
         <Section title={$t(K + 'who', 'Who can see this page')}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs }}>{([['everyone', 'Everyone'], ['friends', 'Friends'], ['me', 'Only me']] as [Who, string][]).map(([k, l]) => <Chip key={k} label={$t(K + 'w_' + k, l)} active={d.who?.[page] === k} onPress={() => put({ who: { [page]: k } })} />)}</View></Section>

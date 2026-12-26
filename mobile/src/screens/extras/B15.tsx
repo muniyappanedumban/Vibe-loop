@@ -1,3 +1,4 @@
+import { arrows } from '../../lib/rtlRules';
 import { sayWith } from '../../lib/sayWith';
 import { vsp } from '../../theme/tokens';
 import { ListLoading, EmptyNote } from '../../components/ListStates';
@@ -280,7 +281,7 @@ function GratitudeRoundScreen({ route }: any) {
           onPress={() => act('POST', `/addons/b15/convs/${cid}/gratitude`, { toId: to, text: text.trim() }, 'Shared — it stays sealed until the reveal').then(r => { if (r) setText(''); })} />
       </Card> : null}
       {d.revealed ? (d.entries.length ? d.entries.map(e => <Card key={e.id} style={{ marginTop: S.sm }}>
-        <Text style={T.small}>{e.from?.name} → {e.to?.name}{e.aboutMe ? ' (you!)' : ''}</Text>
+        <Text style={T.small}>{arrows(`${e.from?.name ?? ''} → ${e.to?.name ?? ''}`)}{e.aboutMe ? ' (you!)' : ''}</Text>
         <Text style={[T.body, { marginTop: 4 }]}>“{e.text}”</Text>
       </Card>) : <Empty text="No one took part that week." />) : null}
     </>}
