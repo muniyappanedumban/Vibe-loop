@@ -154,7 +154,11 @@ def closed_by(db: Session, u: M.User, key: str, side: str) -> str | None:
 def may(db: Session, u: M.User, key: str, side: str) -> bool: return closed_by(db, u, key, side) is None
 
 def _need(db: Session, u: M.User, key: str, side: str):
-    if w := closed_by(db, u, key, side): raise HTTPException(403, {"admin": "This isn't available right now", "age": "This is for people over 18", "plan": "This comes with a paid plan", "you": "You turned this off in Places and travel"}[w])
+    if w := closed_by(db, u, key, side):
+        if w == "age":
+            from .adult import need_adult
+            need_adult(u, "This is for people over 18")
+        raise HTTPException(403, {"admin": "This isn't available right now", "age": "This is for people over 18", "plan": "This comes with a paid plan", "you": "You turned this off in Places and travel"}[w])
 
 
 # ---------- places ----------

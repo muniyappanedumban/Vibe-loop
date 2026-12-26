@@ -26639,5 +26639,6 @@
   "app.components.ShareSheet.not_copied": "Could not copy",
   "app.components.ShareSheet.copy_first": "Copied first, then you paste it there",
   "app.components.ShareSheet.other": "More apps",
-  "app.engines.AllPages.title": "All of LoopVib"
+  "app.engines.AllPages.title": "All of LoopVib",
+  "app.components.RouteGuard.opens_from": "Nothing to show here. This page opens from another page, or the link is old."
 }
