@@ -11,7 +11,7 @@ Buckets: auth buckets (15 min windows, keyed by identifier + IP) and write bucke
 import ipaddress, logging, math, threading, time, uuid
 from collections import deque
 from fastapi import Depends, HTTPException, Request
-from .config import REDIS_URL, TRUST_PROXY
+from .config import REDIS_URL, TRUST_PROXY, TRUST_PROXY_HOPS
 
 log = logging.getLogger("vibeloop.ratelimit")
 
@@ -192,10 +192,11 @@ WRITE_LIMITS = {
 }
 
 def client_ip(req: Request) -> str:
-    """X-Forwarded-For is spoofable — only honoured with TRUST_PROXY=1 (behind your own load balancer)."""
+    """X-Forwarded-For can be written by the caller: honoured only with TRUST_PROXY=1, and then counted from the RIGHT. Each proxy adds the address it saw at the end,
+    so only the last ones (TRUST_PROXY_HOPS) are ours to believe; whatever stands before them would let one person look like thousands and dodge every limit."""
     if TRUST_PROXY:
-        xff = req.headers.get("x-forwarded-for", "")
-        if xff: return xff.split(",")[0].strip()[:64]
+        seen = [x for part in req.headers.getlist("x-forwarded-for") for v in part.split(",") if (x := v.strip())]
+        if seen: return seen[-min(TRUST_PROXY_HOPS, len(seen))][:64]
     return req.client.host if req.client else ""
 
 ADMIN_KEYS = {"react": ("limits.reactRatePerUser10m", "limits.reactRatePerIp10m"), "edge": ("limits.edgeRatePerUser10m", "limits.edgeRatePerIp10m")}   # R96: admin keys win

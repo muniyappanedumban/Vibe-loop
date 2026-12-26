@@ -233,7 +233,7 @@ def reopen_month(month: str, b: ReopenIn, a: M.User = Depends(FIN), db: Session 
 
 
 # ---------- the bank's statement ----------
-class BankRow(BaseModel): date: dt.date; amount: int = Field(ge=1, le=100_000_000_000); text: str = Field(default="", max_length=300)      # money in, paise
+class BankRow(BaseModel): date: dt.date = Field(ge=dt.date(2000, 1, 1), le=dt.date(2199, 12, 31)); amount: int = Field(ge=1, le=100_000_000_000); text: str = Field(default="", max_length=300)      # money in, paise
 class BankIn(BaseModel): rows: list[BankRow] = Field(min_length=1, max_length=5000)
 
 @router.post("/admin/money/bank-check")

@@ -203,6 +203,16 @@ async def _twice(req, exc):
                                                         getattr(getattr(exc.orig, "diag", None), "constraint_name", None))      # often the same one: a real fault, not double taps
     from fastapi.responses import JSONResponse as _J
     return _J({"detail": "That was sent twice at once. Please check it and try again if needed."}, status_code=409)
+from sqlalchemy.exc import DataError as _Data  # noqa: E402
+@app.exception_handler(_Data)
+async def _too_large(req, exc):
+    """A number above what a table can hold, a date in the year 99999, a text longer than its column: the request is wrong, not the server. 422 with plain words, at every address at once
+    (found on 26 Dec by sending hostile values to every read address). Division by zero and the like (not a refused value) stay a fault."""
+    state = getattr(exc.orig, "sqlstate", None) or ""
+    if not state.startswith("22") or state == "22012": raise exc
+    import logging; logging.getLogger("vibeloop.input").warning("value refused by the database: %s %s %s", req.method, getattr(req.scope.get("route"), "path", "?"), state)
+    from fastapi.responses import JSONResponse as _J
+    return _J({"detail": "A number or a text here is too large or can’t be read. Check it and try again."}, status_code=422)
 from .route_path import route_path  # noqa: E402
 from .biz_access import BusinessAccessMiddleware  # noqa: E402
 from .moji_text import TagClean; app.add_middleware(TagClean)   # vibeloop2 MED: stray invisible tag letters removed from JSON bodies before any route or word filter (inside the body cap)
