@@ -1,5 +1,6 @@
 // RAJI life helpers (owner's yes 21 Dec; backend raji_life.py, every switch OFF): errands, packing list, gift ideas, day card, habit coach.
 // RAJI only suggests; nothing is bought, sent or saved from here.
+import { inkOn } from '../lib/contrast';
 import { date } from '../lib/locale';
 import { t as $t, useSwitch } from '../lib/config';
 import React, { useState } from 'react';
@@ -74,7 +75,7 @@ function Recap() {
     <Field label={$t(K + 'tasks', 'Tasks done')} value={tasks} onChangeText={setTasks} keyboardType="number-pad" />
     <Field label={$t(K + 'water', 'Glasses of water')} value={water} onChangeText={setWater} keyboardType="number-pad" />
     <Btn small style={{ alignSelf: 'flex-start' }} title={$t(K + 'make_card', 'Make my card')} disabled={a.busy} onPress={() => a.ask('/rji/life/recap', { steps: +steps || 0, tasks: +tasks || 0, water: Math.min(40, +water || 0) })} />
-    {a.res ? <View style={{ marginTop: S.sm, padding: S.md, borderRadius: 16, backgroundColor: C.violet }}>{a.res.lines.map(l => <Text key={l} style={[T.body, { color: '#fff' }]}>{l}</Text>)}</View> : null}
+    {a.res ? <View style={{ marginTop: S.sm, padding: S.md, borderRadius: 16, backgroundColor: C.violet }}>{a.res.lines.map(l => <Text key={l} style={[T.body, { color: inkOn(C.violet) }]}>{l}</Text>)}</View> : null}
     {a.res ? <Btn small kind="ghost" icon="send" style={{ alignSelf: 'flex-start', marginTop: S.sm }} title={$t(K + 'share', 'Share')} onPress={() => Share.share({ message: a.res!.lines.join('\n') }).catch(() => {})} /> : null}<Err m={a.err} /></Card>;
 }
 

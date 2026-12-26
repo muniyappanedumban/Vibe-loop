@@ -1,4 +1,5 @@
 // Owner 16 Dec ("OK all", the 16 parts page): four more chat parts, each behind its own switch (OFF) and each person's own off. Server: more_chat.py; plain rules: lib/moreParts.ts.
+import { inkOn } from '../lib/contrast';
 import { useOneSound } from '../lib/oneSound';
 import { vfs, vsp } from '../theme/tokens';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -57,7 +58,7 @@ export function AllFiles({ navigation }: any) {
         style={{ width: '32.5%', aspectRatio: 1, borderRadius: 10, overflow: 'hidden', backgroundColor: CC.tealSoft }}>
         {vid ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#1A1D2B' }}><ChatIcon name="video" size={26} color="#fff" /></View> : <Image source={{ uri: absUrl(a.url) }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />}
         {a.size ? <Text style={{ position: 'absolute', left: 5, bottom: 5, color: '#fff', backgroundColor: 'rgba(0,0,0,.62)', borderRadius: 7, overflow: 'hidden', paddingHorizontal: vsp(6), paddingVertical: vsp(1), fontSize: vfs(11), fontWeight: '700' }}>{sizeText(a.size)}</Text> : null}
-        {pick ? <View style={{ position: 'absolute', right: 5, top: 5, width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: '#fff', backgroundColor: got ? CC.teal : 'rgba(0,0,0,.35)', alignItems: 'center', justifyContent: 'center' }}>{got ? <ChatIcon name="check" size={14} color="#fff" /> : null}</View> : null}</Pressable>; })}</View>
+        {pick ? <View style={{ position: 'absolute', right: 5, top: 5, width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: '#fff', backgroundColor: got ? CC.teal : 'rgba(0,0,0,.35)', alignItems: 'center', justifyContent: 'center' }}>{got ? <ChatIcon name="check" size={14} color={inkOn(CC.teal)} /> : null}</View> : null}</Pressable>; })}</View>
       : items?.length ? <CCard>{items.map(x => <CRow key={x.id} icon={kind === 'links' ? 'link' : 'folder'} title={(x.links?.[0] ?? x.attachment?.name ?? $t('app.chat.MoreChat.a_file', 'File')).replace(/^https?:\/\//, '')} sub={[x.chat, sizeText(x.attachment?.size), when(x.at)].filter(Boolean).join(' · ')}
         right={pick ? <CToggle value={pick.includes(x.id)} onChange={() => tap(x)} label={$t('app.chat.MoreChat.choose', 'Choose')} /> : undefined} onPress={() => show1(x)} />)}</CCard> : null}
     {items && !items.length && !err ? <Text style={[ct.small, { marginTop: 10 }]}>{q ? $t('app.chat.MoreChat.nothing_found', 'Nothing found.') : $t('app.chat.MoreChat.nothing', 'Nothing here yet.')}</Text> : null}
