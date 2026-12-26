@@ -1,5 +1,6 @@
 /* One person's account, for staff who were asked about it: agreed documents, nominee (DPDP s.14), a one-time password code (owner only), holds on a chat.
    Below: the location gate (location_gate.py): who may test places, and the two-person legal sign-off, which opens nothing by itself. */
+import { PersonBox } from './PersonBox';
 import { useState, type ReactNode } from 'react';
 import { sure } from '../Ask';
 import { KIT } from '../App';
@@ -17,7 +18,7 @@ const Text = ({ label, v, on, max = 300, type = 'text' }: { label: string; v: st
 type Doc = { current: string; acceptedVersion: string | null; accepted: boolean; needsConsent: boolean; at: number | null };
 function Legal() { const { Card } = KIT; const [id, setId] = useState(''); const { busy, msg, go } = useDo(); const [c, setC] = useState<{ userId: string; state: Record<string, Doc> } | null>(null); const [n, setN] = useState<{ handle: string; nominee: Record<string, unknown> | null } | null>(null);
   const clear = (v: string) => { setId(v); setC(null); setN(null); }; const u = encodeURIComponent(id.trim());
-  return <Card title="Agreed documents and nominee"><p className="note">Looking up a nominee is kept in the history.</p><div className="row"><Text label="Person’s id" max={40} v={id} on={clear} />
+  return <Card title="Agreed documents and nominee"><p className="note">Looking up a nominee is kept in the history.</p><div className="row"><PersonBox aria-label="Person’s id" placeholder="Name, @name or ID" maxLength={40} value={id} onChange={e => clear(e.target.value)} />
     <button className="btn sm" disabled={busy || !id.trim()} onClick={() => go(async () => setC(await api(`/admin/privacy/consents?userId=${u}`)))}>Agreed documents</button><button className="btn sm ghost" disabled={busy || !id.trim()} onClick={() => go(async () => setN(await api(`/admin/users/${u}/nominee`)))}>Nominee</button></div>
     {msg ? <p className="small" role="alert">{msg}</p> : null}
     {c ? <table className="tbl mt"><thead><tr><th>Document</th><th>Agreed to</th><th>Now in force</th></tr></thead><tbody>{Object.entries(c.state).map(([d, s]) => <tr key={d}><td>{d}</td><td>{s.acceptedVersion ? `${s.acceptedVersion}, ${when(s.at)}` : 'Not agreed'}</td><td>{s.current}{s.needsConsent ? ' (must agree)' : ''}</td></tr>)}</tbody></table> : null}

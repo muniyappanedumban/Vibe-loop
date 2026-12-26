@@ -1,3 +1,4 @@
+import { PersonBox } from './pages/PersonBox';
 import { noted } from './noted';
 import { FestivalToday, useFestOff, type Today } from './pages/FestivalToday';
 import { dress, festStyle } from './festivalDress';
@@ -3136,7 +3137,7 @@ function PushPage() {
     <Card title="Send a test push">
       <p className="note">Sends “Test from LoopVib” to every phone of one member. It can take a minute.</p>
       <form className="row" onSubmit={e => { e.preventDefault(); run(() => api<{ queued: boolean; tokens: number; message: string }>('/admin/push/test', { method: 'POST', body: { userId: uid.trim() } }), undefined, x => { setRes(x); r.reload(); }); }}>
-        <input className="mono" aria-label="User id" value={uid} onChange={e => setUid(e.target.value)} placeholder="User id, e.g. usr_riya" />
+        <PersonBox className="mono" aria-label="User id" value={uid} onChange={e => setUid(e.target.value)} placeholder="Name, @name or ID" />
         <button className="btn sm prism" disabled={busy || !uid.trim()}>Send test</button>
         {res && <span className={'small ' + (res.queued ? '' : 'red')} data-test-result><Icon name={res.queued ? 'check' : 'x'} size={14} /> {res.message} ({res.tokens} token{res.tokens === 1 ? '' : 's'})</span>}
       </form></Card>

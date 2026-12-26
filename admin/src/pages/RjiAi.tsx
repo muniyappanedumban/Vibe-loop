@@ -1,6 +1,7 @@
 /* RAJI (owner GO 12 Dec): the assistant's Super Admin desk. Overview, engine switches (the real rows live in All switches: features.rji + rji*),
    feature × tier entitlements, plans and prices of the separate RAJI subscription, one person's overrides, and the models. Every change is a
    server call that is kept in the history; nothing here is decorative. Everything of RAJI is OFF until the owner turns features.rji on. */
+import { PersonBox } from './PersonBox';
 import { MyAvatarCard } from './MyAvatarCard';
 import { noted } from '../noted';
 import { RjiLimits, RjiPrices } from './RjiLimits';
@@ -170,7 +171,7 @@ export function RjiAi() {
     {tab === 'Plans' && fin && <RjiPrices />}
     {tab === 'Plans' && <RjiLimits />}
     {tab === 'Person' && <Card title="One person">
-      <div className="row"><input aria-label="user id" placeholder="user id (usr_…)" value={uid} onChange={e => setUid(e.target.value)} /><button className="btn" disabled={busy || !uid.trim()} onClick={findPerson}>Open</button></div>
+      <div className="row"><PersonBox aria-label="user id" placeholder="Name, @name or ID" value={uid} onChange={e => setUid(e.target.value)} /><button className="btn" disabled={busy || !uid.trim()} onClick={findPerson}>Open</button></div>
       {person && <>
         <p><b>{person.user.handle}</b> · tier now: <Pill tone="violet">{person.tier}</Pill>{person.admin.suspended ? <> <Pill tone="coral">suspended</Pill></> : null}</p>
         <table className="tbl"><tbody>

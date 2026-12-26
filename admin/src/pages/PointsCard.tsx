@@ -1,4 +1,5 @@
 /* Reward points (features.credits): staff give or correct somebody's points. Not money and not wallet credits. POST /admin/credits/grant (ops permission, audited). */
+import { PersonBox } from './PersonBox';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
@@ -13,7 +14,7 @@ export function PointsCard() {
     catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return <Card title="Reward points">
     <p className="muted small">Points are not money and can’t be paid out. Use a minus to correct a mistake.</p>
-    <div className="row"><input aria-label="Person id for points" disabled={busy} placeholder="Person id" maxLength={40} value={f.userId} onChange={e => edit({ userId: e.target.value })} />
+    <div className="row"><PersonBox aria-label="Person id for points" disabled={busy} placeholder="Name, @name or ID" maxLength={40} value={f.userId} onChange={e => edit({ userId: e.target.value })} />
       <input aria-label="Points" disabled={busy} type="number" step={1} min={-10000} max={10000} placeholder="Points, e.g. 50 or -50" value={f.amount} onChange={e => edit({ amount: e.target.value })} />
       <input aria-label="Reason for the points" disabled={busy} placeholder="Why" maxLength={40} value={f.reason} onChange={e => edit({ reason: e.target.value })} />
       <button className="btn sm" disabled={busy || !ok} onClick={save}>Save</button></div>

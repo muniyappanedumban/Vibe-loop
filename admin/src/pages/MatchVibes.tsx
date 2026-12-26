@@ -1,6 +1,7 @@
 /* Match Vibes (L998, features.matchVibes OFF): matches whose fan room opens 60 min before the start and closes 6 h after.
    NO betting, odds, money predictions or fantasy points: the room says so to every fan. GET/PUT /admin/match-vibes (content.read / content.write, kept in the history);
    POST /admin/match-vibes/{id}/ban keeps one person out of one room. */
+import { PersonBox } from './PersonBox';
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { SwitchHere } from '../TurnOn';
@@ -46,7 +47,7 @@ export function MatchVibesPage() {
       </div>
       <div className="row" style={{ gap: 8, marginTop: 12 }}>
         <select aria-label="Match" value={ban.id} onChange={e => setBan(b => ({ ...b, id: e.target.value }))}><option value="">Keep a person out of…</option>{items.filter(m => m.id).map(m => <option key={m.id} value={m.id}>{`${m.home} vs ${m.away}`}</option>)}</select>
-        <input aria-label="Person's id" placeholder="usr_…" value={ban.user} onChange={e => setBan(b => ({ ...b, user: e.target.value }))} />
+        <PersonBox aria-label="Person's id" placeholder="Name, @name or ID" value={ban.user} onChange={e => setBan(b => ({ ...b, user: e.target.value }))} />
         <button className="btn sm ghost" disabled={!ban.id || ban.user.trim().length < 3} onClick={keepOut}>Keep out</button>
       </div>
       {msg && <p className="note">{msg}</p>}
