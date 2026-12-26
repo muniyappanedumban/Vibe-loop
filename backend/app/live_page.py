@@ -1,6 +1,7 @@
 """The live engines' own page (owner, 26 Dec 2026: "LoopVib 2027 engines"). The app shows it in a locked web view (phones) or a frame (web app), the way the camera page of the eye works.
 Everything is drawn on the person's phone. Their photo is handed to the page by the app and stays there: the rules below let the page load only its own files and send nothing anywhere.
 There is nothing about a person on it, so it needs no sign-in: like a font file it is open, and whether somebody gets it is decided by the switch, which the app asks before it opens the page.
+One page may ask for the microphone, the voice flyer: it reads only how loud it is, on the phone (g_crowd.js, EAR), and the rules below still leave it nowhere to send anything.
   GET /live-engine?k=rackFocus · GET /live-engine/{mark}/{name}   (its own scripts, fonts and pictures; {mark} is the start of the fingerprint, so they may be kept for a year)"""
 import hashlib, html, json, os
 from fastapi import APIRouter, HTTPException
@@ -32,7 +33,7 @@ def page(k: str):
     said = json.dumps({"k": e["id"], "name": e["name"], "from": [o for o in CORS_ORIGINS if o != "*"]}, separators=(",", ":")).replace("<", "\\u003c")
     base = f'<script src="{_url("base.js")}"></script>'
     out = PAGE.replace("__fonts.css__", _url("fonts.css")).replace("__SCRIPTS__", base + "".join(f'<script src="{_url(n)}"></script>' for n in (*SCRIPTS[:-1], *([FILE[k]] if k in FILE else []), SCRIPTS[-1]))).replace("__NAME__", html.escape(e["name"])).replace("__SET__", said)
-    return HTMLResponse(out, headers={"content-security-policy": RULES, "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=()", "x-robots-tag": "noindex", "cache-control": "no-cache"})
+    return HTMLResponse(out, headers={"content-security-policy": RULES, "permissions-policy": f"camera=(), microphone=({'self' if k == 'voiceFlyer' else ''}), geolocation=(), payment=()", "x-robots-tag": "noindex", "cache-control": "no-cache"})
 
 
 @router.get("/live-engine/{mark}/{name:path}")
