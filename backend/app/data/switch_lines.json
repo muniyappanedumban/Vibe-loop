@@ -6386,5 +6386,19 @@
   "secretDoor": {"name": "Secret door game", "line": "In a chat: two to four people each turn their own rings of one heavy door. It opens when all four are set."},
   "lightHockey": {"name": "Light hockey game", "line": "Two phones of one chat become one table for a puck of light. Also alone against the phone. No stakes."},
   "towerOfUs": {"name": "Tower of us game", "line": "A tower of photo blocks: this week's photos of a chat, or one's own. The photos stay on the phone."},
-  "laserLine": {"name": "Laser line puzzle", "line": "One small puzzle a day: turn mirrors until the light arrives. It can be sent to a chat."}
+  "laserLine": {"name": "Laser line puzzle", "line": "One small puzzle a day: turn mirrors until the light arrives. It can be sent to a chat."},
+  "crossAccounts": {"name": "Several accounts in one other app", "line": "A person links more than one account of the same app, says which is for the business, and picks one for each post."},
+  "crossNumbers": {"name": "Numbers of my other apps", "line": "The person's own numbers from the apps they linked, in one table and as those apps count them. No estimates."},
+  "crossRivals": {"name": "Compare with other accounts", "line": "Followers and answers of up to ten public accounts beside your own, as those apps give them. Needs their review first."},
+  "crossHide": {"name": "Hide comments in other apps", "line": "A comment under your own post in a linked app can be hidden or shown again. The person says yes each time."},
+  "crossMentions": {"name": "Who named me in other apps", "line": "Posts and photos where a linked account was named or tagged, only read. Each app must allow it first."},
+  "adsPictureArea": {"name": "Picture and area check of ads", "line": "Looks at size, light and words of an ad's pictures, and follows the staff's own rules on which ads may run in which states."},
+  "adsReportPdf": {"name": "Ad report as a PDF", "line": "The report of a campaign on paper, with the same numbers as the CSV file."},
+  "adsOutsideDraft": {"name": "Draft for ads in other apps", "line": "Shows how a campaign would look in other ad services, and what is missing. Only a draft: it can't send or pay."},
+  "leadListLink": {"name": "New leads into my own list", "line": "A business links the customer list app it uses. Only the owner can, with a key. The form tells people, before they agree."},
+  "papersTable": {"name": "Many papers to one table", "line": "Photos of bills or forms become rows. The person checks every row, then gets an Excel or CSV file."},
+  "speechIndian": {"name": "Listening in more Indian languages", "line": "Captions and voice typing in languages like Odia and Maithili, from a program on a machine of our own."},
+  "voiceIndian": {"name": "A voice in more Indian languages", "line": "Read aloud and RAJI speak languages that have no voice yet, from a program on a machine of our own."},
+  "voiceOwnPlace": {"name": "My own voice, on our machine", "line": "RAJI Studio speaks with the person's own voice, only from their own sample and after their own yes."},
+  "translateIndian": {"name": "Translation in all 22 languages", "line": "Translation for all 22 languages of India from a program on a machine of our own."}
 }

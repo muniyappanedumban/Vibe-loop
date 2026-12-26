@@ -2073,6 +2073,7 @@ from . import family_care as _family_care; app.include_router(_family_care.route
 from . import pairs_more as _pairs_more; app.include_router(_pairs_more.router)  # vibeloop4 26 Dec: skill swap pairs; memory capsule for two (OFF)
 from . import post_tools as _post_tools; app.include_router(_post_tools.router)  # vibeloop4 26 Dec: voices, buy from the video, checked captions, best time, shop words, WhatsApp button (OFF)
 from . import cross_post as _cross_post; app.include_router(_cross_post.router)  # vibeloop4 26 Dec: post once everywhere; one inbox (OFF)
+from . import cross_more as _cross_more, ad_place_rules as _ad_place, lead_list as _lead_list, own_places as _own_places; [app.include_router(x.router) for x in (_cross_more, _ad_place, _lead_list, _own_places)]  # page 99, business part: more of the linked apps, picture and area rules, customer list, places for our own machines (all OFF)
 from . import credit_repost as _credit_repost; app.include_router(_credit_repost.router)  # vibeloop4 26 Dec: repost with credit (OFF)
 from . import work_meta as _work_meta; app.include_router(_work_meta.router)  # vibeloop8 26 Dec (UX 49, 59): priority, owner, due date and triage state on staff work queues
 from . import admin_exports as _admin_exports; app.include_router(_admin_exports.router)  # vibeloop8 26 Dec (UX 52): admin files made in the background, kept an hour

@@ -402,3 +402,6 @@
 /admin/engine-packs/{pack}
 /admin/places/{pid}/questions/{tid}
 /admin/rji/texts/{n}/live
+/admin/campaigns/{cid}/report.pdf
+/admin/places/{kind}
+/admin/places/{kind}/check

@@ -65,17 +65,24 @@ def _drop(path: str) -> None:
     except OSError: pass
 SECOND = {"en": ("b", "bf_emma"), "hi": ("h", "hf_alpha")}      # language: its letter there, the voice
 def second_bin() -> str | None: b = os.environ.get("KOKORO_BIN") or ""; return b if os.path.isfile(b) and os.access(b, os.X_OK) else None
-def lt_url() -> str | None:
+def ours(u: str | None) -> str | None:
     """Only a machine of ours (as studio_write.url): this computer, a private address, or a name inside our own network."""
     import ipaddress, re
     from urllib.parse import urlsplit
-    u = (os.environ.get("LIBRETRANSLATE_URL") or "").strip().rstrip("/")
+    u = (u or "").strip().rstrip("/")
     if not u: return None
     try: p = urlsplit(u); h = p.hostname or ""; p.port
     except ValueError: return None
-    try: ours = ipaddress.ip_address(h).is_private and not ipaddress.ip_address(h).is_unspecified and not ipaddress.ip_address(h).is_link_local
-    except ValueError: ours = bool(re.fullmatch(r"[A-Za-z][A-Za-z0-9-]*", h))
+    try: ip = ipaddress.ip_address(h); ip = getattr(ip, "ipv4_mapped", None) or ip; ours = ip.is_private and not ip.is_unspecified and not ip.is_link_local and ip != ipaddress.ip_address("fd00:ec2::254")
+    except ValueError: ours = bool(re.fullmatch(r"[A-Za-z][A-Za-z0-9-]*", h)) and h.lower() not in ("instance-data", "metadata")      # the cloud's own page about this machine is never a place of ours
     return u if ours and p.scheme in ("http", "https") and not p.username else None
+def lt_url(lang: str | None = None) -> str | None:
+    """Our translation: the place staff filled for the Indian languages when it is on, answers and knows this one (own_places.translateIndian), else LibreTranslate."""
+    from . import own_places
+    return own_places.place("translate", lang) or ours(os.environ.get("LIBRETRANSLATE_URL"))
+def can_speak(lang: str) -> bool:
+    from . import own_places
+    return bool(voice(lang) or own_places.place("speak", lang))
 
 SAY_NS, SAY_KEEP_MS = "readAloud", 3_600_000   # one row per audio file, its time first in the key
 
@@ -108,14 +115,16 @@ def capabilities():
     """What this server can do, so the app shows only working buttons."""
     d = os.environ.get("PIPER_VOICES") or ""
     voices = sorted(f[:-5] for f in os.listdir(d) if f.endswith(".onnx")) if d and os.path.isdir(d) else []
-    return {"speak": bool(piper_bin() and voices), "voices": voices, "second": sorted(SECOND) if second_bin() else [], "translate": bool(lt_url())}
+    voices = sorted({*(voices if piper_bin() else []), *(c for c in CODES if can_speak(c) and not voice(c))})
+    return {"speak": bool(voices), "voices": voices, "second": sorted(SECOND) if second_bin() else [], "translate": bool(lt_url())}
 
 @router.post("/speech/say")
 def say(b: SayIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
     _on(db, u, "speechOutput")
+    from . import own_places
     from .realtime import feature
     v, exe = voice(b.lang), piper_bin(); other = second_bin() if b.second and b.lang in SECOND and feature(db, u, "secondVoice") is True else None
-    if not (v and exe) and not other: raise HTTPException(503, "Read aloud isn't available in this language yet.")
+    if not (v and exe) and not other and not own_places.place("speak", b.lang): raise HTTPException(503, "Read aloud isn't available in this language yet.")
     from .render import media_dir
     from .routes_media import signed_attachment
     mid = secrets.token_hex(12); out = os.path.join(media_dir(), f"{mid}.wav")
@@ -125,8 +134,8 @@ def say(b: SayIn, u: M.User = Depends(write_limit("assistant")), db: Session = D
             try: mine and subprocess.run([other, "-l", SECOND[b.lang][0], "-m", SECOND[b.lang][1], "-o", out], input=b.text, text=True, check=True, timeout=45, capture_output=True, env={**{k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "HF_HOME", "TMPDIR", "LD_LIBRARY_PATH")}, "HF_HUB_OFFLINE": "1"})
             except (subprocess.SubprocessError, OSError): mine = False
         if not (mine and os.path.isfile(out) and os.path.getsize(out) > 44): other = None; _drop(out)      # half a file is nobody's
-    if not other and not (v and exe): raise HTTPException(503, "Read aloud didn't work. Please try again.")
-    try: other or subprocess.run([exe, "--model", v, "--output_file", out], input=b.text, text=True, check=True, timeout=60, capture_output=True)
+    if not other and not (v and exe) and not own_places.speak(b.text, b.lang, out): _drop(out); raise HTTPException(503, "Read aloud didn't work. Please try again.")
+    try: other or (v and exe and subprocess.run([exe, "--model", v, "--output_file", out], input=b.text, text=True, check=True, timeout=60, capture_output=True))
     except subprocess.TimeoutExpired: _drop(out); raise HTTPException(503, "That took too long — try a shorter piece.")
     except (subprocess.CalledProcessError, OSError): _drop(out); raise HTTPException(503, "Read aloud didn't work. Please try again.")
     mf = M.MediaFile(id=mid, owner_id=u.id, mime="audio/wav", size=os.path.getsize(out), kind="audio", scan_status="clean", name="read-aloud.wav"); db.add(mf)
@@ -152,11 +161,19 @@ def _engine(db: Session, u: M.User, text: str, target: str, source: str = "auto"
 def translate_text(text: str, target: str, source: str = "auto") -> dict:
     """One translation by our own model, without any per-person count: for server jobs that keep their own limit (dubbing on the render
     worker). Nothing is kept, nothing logged but the failure's kind. 503 missing or slow, 422 a language it lacks. The caller holds no row."""
-    base = lt_url()
+    from . import own_places
+    lt = ours(os.environ.get("LIBRETRANSLATE_URL")); own = own_places.place("translate", target) if source == "auto" or own_places.place("translate", source) else None
+    if own and lt and own != lt:      # our own place first; when it is down or lacks something, everything works as before
+        try: return _translated(own, text, target, source, 15)
+        except HTTPException: pass
+        own = None
+    return _translated(own or lt, text, target, source)
+
+def _translated(base: str | None, text: str, target: str, source: str, wait: float = 30) -> dict:
     if not base: raise HTTPException(503, "Translation isn't set up on this server yet.")
     if target not in CODES or (source != "auto" and source not in CODES): raise HTTPException(422, "This language can't be translated here yet.")
     try:
-        r = httpx.post(f"{base}/translate", json={"q": text, "source": source, "target": target, "format": "text"}, timeout=30)
+        r = httpx.post(f"{base}/translate", json={"q": text, "source": source, "target": target, "format": "text"}, timeout=wait)
     except httpx.TimeoutException: raise HTTPException(503, "Translation is slow right now. Try again in a moment.", headers={"Retry-After": "30"})
     except Exception: raise HTTPException(503, "Translation isn't reachable right now. Try again in a moment.", headers={"Retry-After": "30"})
     if getattr(r, "status_code", 200) == 400: raise HTTPException(422, "This language can't be translated here yet.")
