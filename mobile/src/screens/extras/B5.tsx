@@ -1,3 +1,4 @@
+import { sayWith } from '../../lib/sayWith';
 import { vsp } from '../../theme/tokens';
 import { plainState } from '../../lib/plainState';
 import { ListLoading, EmptyNote } from '../../components/ListStates';
@@ -61,7 +62,7 @@ export function CollabCanvas({ route }: any) {
       {c.tiles.map((t, i) => <Mo key={t.id} motionKey="glow.r72_glow_extras_canvas_stroke_fade"><View style={{ padding: vsp(10), borderRadius: 12, backgroundColor: C.violetSoft, marginBottom: 6 }}><Text style={T.body}>{t.text}</Text><Text style={T.tiny}>{i + 1} · {t.by?.name}</Text></View></Mo>)}
       {!c.tiles.length ? <Empty t="No tiles yet." /> : null}
       {c.isAuthor && !c.locked ? (c.myTurn ? <View style={{ marginTop: 8 }}><Field label={$t("app.screens.extras.B5.your_tile", "Your tile")} value={tile} onChangeText={setTile} maxLength={280} multiline placeholder={$t("app.screens.extras.B5.add_the_next_line", "Add the next line…")} />
-        <Btn small title={$t("app.screens.extras.B5.add_tile", "Add tile")} disabled={busy || !tile.trim()} onPress={() => add(c)} /></View> : <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.extras.B5.waiting_for", "Waiting for")} {c.nextUp?.name}’s turn.</Text>) : null}
+        <Btn small title={$t("app.screens.extras.B5.add_tile", "Add tile")} disabled={busy || !tile.trim()} onPress={() => add(c)} /></View> : <Text style={[T.small, { marginTop: 8 }]}>{sayWith($t('app.screens.extras.B5.waiting_for_x', "Waiting for {x}’s turn."), c.nextUp?.name)}</Text>) : null}
       {c.mine ? <Btn small kind="ghost" title={c.locked ? 'Unlock' : 'Lock as final'} icon="lock" disabled={busy} onPress={() => lock(c)} style={{ marginTop: 8 }} /> : null}
     </View> : null}
   </Card>;

@@ -1,5 +1,6 @@
 // R153: the SMS code was right and the number has several accounts. The ones this phone knows open with a tap; any other one is
 // named by the person and proved by its email code or authenticator app. Nothing here says which accounts the number has.
+import { sayWith } from '../lib/sayWith';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
@@ -27,7 +28,7 @@ export function ChooseAccount({ ticket, onIn, onEnd, say }: { ticket: string; on
       <Field label={$t("app.components.ChooseAccount.id_or_email", "@ID or email")} value={account} onChangeText={v => { setAccount(v); setSent(null); setCode(''); }} autoCapitalize="none" autoCorrect={false} placeholder="@yourname" />
       {sent ? (<>
         <Text style={[T.small, { marginBottom: S.sm }]} accessibilityLiveRegion="polite">{sent.message}</Text>
-        {sent.demoCode ? <Text style={[T.small, { marginBottom: S.sm }]}>{$t("app.components.ChooseAccount.demo_code", "Demo mode. Your code is")} {sent.demoCode}</Text> : null}
+        {sent.demoCode ? <Text style={[T.small, { marginBottom: S.sm }]}>{sayWith($t('app.components.ChooseAccount.demo_code', "Demo mode. Your code is {x}"), sent.demoCode)}</Text> : null}
         <Field label={$t("app.components.ChooseAccount.code", "Code from your email or authenticator app")} value={code} onChangeText={v => setCode(v.replace(/[^0-9a-fA-F-]/g, '').slice(0, 19))} autoCapitalize="none" placeholder="123456" />
         <Btn title={$t("app.components.ChooseAccount.sign_in", "Sign in")} icon="lock" disabled={busy || !named || code.length < 6} onPress={prove} />
         <Btn kind="ghost" title={$t("app.components.ChooseAccount.new_code", "Send a new code")} disabled={busy} style={{ marginTop: S.sm }} onPress={ask} />

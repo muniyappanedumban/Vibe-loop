@@ -1,3 +1,4 @@
+import { sayWith } from '../lib/sayWith';
 import { vfs, vsp } from '../theme/tokens';
 import { linkInk } from '../lib/linkInk';
 import { skyHero, noGreen, onSpark, sparkOnHero } from '../theme/skylineTheme';
@@ -98,7 +99,7 @@ export default function CreatorHub({ navigation }: any) {
             </View>
             <View style={{ marginTop: 16 }}>
               <Bar pct={((b?.total ?? 0) / Math.max(1, hero.members.length)) * 100} color={sparkOnHero(C.lime)} bg="rgba(255,255,255,0.12)" />
-              <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: vfs(12), fontWeight: '700', marginTop: 6 }}>{b?.total ?? 0} {$t("app.screens.CreatorHub.of", "of")} {hero.members.length} {$t("app.screens.CreatorHub.members_reacted_target", "members reacted · target")} {hero.minScore}</Text>
+              <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: vfs(12), fontWeight: '700', marginTop: 6 }}>{sayWith($t('app.screens.CreatorHub.of_x', "{y} of {x} members reacted · target"), hero.members.length, b?.total ?? 0)} {hero.minScore}</Text>
             </View>
           </LinearGradient>
         </Pressable>

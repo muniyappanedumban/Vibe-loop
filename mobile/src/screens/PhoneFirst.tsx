@@ -1,6 +1,7 @@
 // Owner, 12 Dec (features.phoneFirstSignup, OFF): sign-in and sign-up open on the mobile number. One question a step:
 // number → SMS code → date of birth → name → (e-mail, while the admin keeps access.emailRequiredAtSignup ON) → the @ID last → "@ID is yours" → Home.
 // A number that already has an account is signed in after the code. Nothing of the sign-up engine is replaced: the codes are auth_otp's, the account is /auth/register's.
+import { sayWith } from '../lib/sayWith';
 import { vfs } from '../theme/tokens';
 import { SignInPromo } from '../components/SignInPromo';
 import React, { useEffect, useRef, useState } from 'react';
@@ -90,11 +91,11 @@ export default function PhoneFirst({ navigation }: { navigation: any }) {
     emailCode: $t('app.screens.PhoneFirst.t_email_code', 'Check your email'), done: `${me.current?.handle ?? ''} ${$t('app.screens.PhoneFirst.t_done', 'is yours')}` };
   const HINT: Partial<Record<Step, string>> = {
     phone: $t('app.screens.PhoneFirst.h_phone', 'We send a 6-digit code by SMS. Works for new and existing accounts.'),
-    code: `${$t('app.screens.PhoneFirst.h_code', 'Sent to')} ${sent?.to ?? full}`,
+    code: sayWith($t('app.screens.PhoneFirst.h_code', 'Sent to {x}'), sent?.to ?? full),
     dob: `${$t('app.screens.PhoneFirst.h_dob', 'You must be at least')} ${minAge}. ${$t('app.screens.PhoneFirst.h_dob2', 'Not shown on your profile.')}`,
     name: $t('app.screens.PhoneFirst.h_name', 'This is how friends see you. You can change it later.'),
     email: $t('app.screens.PhoneFirst.h_email', 'For sign-in codes and getting your account back. Never shown.'),
-    emailCode: `${$t('app.screens.PhoneFirst.h_code', 'Sent to')} ${sent?.to ?? email}`,
+    emailCode: sayWith($t('app.screens.PhoneFirst.h_code', 'Sent to {x}'), sent?.to ?? email),
     done: $t('app.screens.PhoneFirst.h_done2', 'Share it so friends can find you on Glow and Hush.') };
   const CTA: Record<Step, [string, () => any, boolean]> = {
     phone: [$t('app.screens.PhoneFirst.send', 'Send code'), sendCode, digits(phone).length === 10], code: [$t('app.screens.PhoneFirst.verify', 'Verify'), () => checkCode(), code.length === 6],
@@ -114,7 +115,7 @@ export default function PhoneFirst({ navigation }: { navigation: any }) {
       <Text style={[st.small, { color: c.inkSoft, flex: 1 }]}>{$t('app.screens.PhoneFirst.demo', 'Demo mode. Your code is')} <Text style={{ color: c.ink, fontWeight: '800', letterSpacing: 2 }}>{sent.demoCode}</Text></Text>
       <Pressable onPress={() => on(sent.demoCode!)} accessibilityRole="button" style={[st.use, { borderColor: c.accent }]}><Text style={[st.small, { color: c.accent, fontWeight: '700' }]}>{$t('app.screens.PhoneFirst.use', 'Use')}</Text></Pressable></View> : null}
     <Pressable onPress={resend} disabled={wait > 0 || busy} accessibilityRole="button" style={st.link}><Text style={[st.small, { color: wait > 0 ? c.inkSoft : c.accent, fontWeight: '700' }]}>
-      {wait > 0 ? `${$t('app.screens.PhoneFirst.resend_in', 'Resend in')} 0:${String(wait).padStart(2, '0')}` : $t('app.screens.PhoneFirst.resend', 'Send a new code')}</Text></Pressable>
+      {wait > 0 ? sayWith($t('app.screens.PhoneFirst.resend_in', 'Resend in {x}'), `0:${String(wait).padStart(2, '0')}`) : $t('app.screens.PhoneFirst.resend', 'Send a new code')}</Text></Pressable>
     {step === 'code' && sent && wait <= 0 ? <Text style={[st.small, { color: c.inkSoft }]} accessibilityLiveRegion="polite">{$t('app.screens.PhoneFirst.not_arrived', "Didn't get it? Try again, or use email.")}</Text> : null}
   </>);
   return (
@@ -128,7 +129,7 @@ export default function PhoneFirst({ navigation }: { navigation: any }) {
         {step !== 'done' && step !== 'phone' ? /* the first page is for sign-in too, so no step count there */ <View style={st.top}>
           {step !== 'dob' ? <Pressable onPress={back} accessibilityRole="button" accessibilityLabel={$t('app.screens.PhoneFirst.back', 'Back')} hitSlop={8} style={[st.backB, { backgroundColor: c.surface2 }]}><Icon name="back" size={18} color={c.ink} /></Pressable> : <View style={st.backB} />}
           <View style={st.dots} accessibilityLabel={`${at + 1} / ${steps.length}`}>{steps.map((k, i) => <Ev key={k} motionKey="both.signin_progress_fill" kind="slide" when={i === at} trigger={at} style={{ flex: 1 }}><View style={[st.dot, { backgroundColor: i <= at ? c.accent : c.line }]} /></Ev>)}</View>
-          <Text style={[st.small, { color: c.inkSoft, minWidth: 44, textAlign: 'right' }]}>{at + 1} {$t('app.screens.PhoneFirst.of', 'of')} {steps.length}</Text>
+          <Text style={[st.small, { color: c.inkSoft, minWidth: 44, textAlign: 'right' }]}>{sayWith($t('app.screens.PhoneFirst.of', '{y} of {x}'), steps.length, at + 1)}</Text>
         </View> : null}
         <Fx on={titleM} kind="rise" trigger={step}><View style={{ gap: S.xs }}>
           {step === 'done' ? <LinearGradient colors={c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={st.tick}><Icon name="check" size={28} color="#fff" /></LinearGradient> : null}

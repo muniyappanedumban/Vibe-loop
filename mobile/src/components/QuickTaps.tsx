@@ -1,5 +1,6 @@
 // Vibe Tap (EM-14-008): up to 5 quick-action shortcuts on Home, chosen by you (Settings → Quick taps). Saved in your
 // account settings (PUT /settings quickTaps), so they follow you to other devices. Only routes from this list are allowed.
+import { sayWith } from '../lib/sayWith';
 import { vsp, TAP44 } from '../theme/tokens';
 import { pageOpen } from '../lib/openDoor';
 import { pageSideOpen } from '../lib/sides';
@@ -58,7 +59,7 @@ export function QuickTapEditor() {
   return (
     <Card style={{ marginBottom: 12 }}>
       <Text style={T.h3}>{$t("app.components.QuickTaps.quick_taps", "Quick taps")}</Text>
-      <Text style={[T.small, { marginTop: 2, marginBottom: 10 }]}>{$t("app.components.QuickTaps.up_to", "Up to")} {MAX} {$t("app.components.QuickTaps.shortcuts_on_your_home_tap_to_add_or_rem", "shortcuts on your Home. Tap to add or remove; they show in the order you pick.")}</Text>
+      <Text style={[T.small, { marginTop: 2, marginBottom: 10 }]}>{sayWith($t('app.components.QuickTaps.up_to_x', "Up to {x} shortcuts on your Home. Tap to add or remove; they show in the order you pick."), MAX)}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{TAPS.filter(open).map(t => <Chip key={t.key} label={t.label} active={keys.includes(t.key)} onPress={() => toggle(t.key)} />)}</View>
     </Card>
   );

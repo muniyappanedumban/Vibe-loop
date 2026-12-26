@@ -1,3 +1,4 @@
+import { sayWith } from '../lib/sayWith';
 import { skyTint } from '../theme/skylineTheme';
 import { OffNote } from '../components/OffNote';
 // R51 batch 3 (16 games): skill games on one timing meter, the two race boards, three team games, Antakshari, Draw & Guess.
@@ -55,7 +56,7 @@ function RaceGame({ id }: { id: RaceId }) {
           onPress={() => { setR(raceMove(r, k, thr!)); setThr(null); }} style={{ flex: 1, height: 40, borderRadius: 10, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center', backgroundColor: p === r.turn && thr != null ? skyTint('#FFF4D6') : C.surface }}>
           <Text style={{ fontWeight: '700', color: C.ink }}>{st < 0 ? 'home' : st >= len ? <SkyGlyph name="check" off="✓" size={16} /> : st}</Text></Pressable>)}</View>)}
     </View>
-    <Text style={T.small}>{$t("app.screens.Games5c.throw_the_4_cowries_a_4_or_an_8_none_fac", "Throw the 4 cowries. A 4 or an 8 (none face up) lets a pawn in and gives another throw. Land exactly on")} {len} {$t("app.screens.Games5c.to_finish", "to finish.")}</Text>
+    <Text style={T.small}>{sayWith($t('app.screens.Games5c.throw_the_4_cowries_a_4_or_an_8_none_fac_x', "Throw the 4 cowries. A 4 or an 8 (none face up) lets a pawn in and gives another throw. Land exactly on {x} to finish."), len)}</Text>
     {r.winner == null && thr == null ? <Btn title={$t("app.screens.Games5c.throw_cowries", "Throw cowries")} onPress={() => setThr(throwValue([0, 1, 2, 3].filter(() => Math.random() < 0.5).length))} style={{ marginTop: S.md }} /> : null}
     {thr != null && r.winner == null ? <Btn kind="ghost" title={$t("app.screens.Games5c.no_move_pass", "No move — pass")} onPress={() => { setR({ ...r, turn: (r.turn + 1) % r.players }); setThr(null); }} style={{ marginTop: S.sm }} /> : null}
     {r.winner != null ? <Btn kind="ghost" title={$t("app.screens.Games5c.new_game", "New game")} onPress={() => setR(raceNew(id, 2))} /> : null}

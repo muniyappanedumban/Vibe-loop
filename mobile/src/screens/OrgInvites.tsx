@@ -1,5 +1,6 @@
 // Workspace invitations: a business asks you to join its workspace, you accept or decline; here you can also leave the one you are in.
 // Server: GET /org/invites, POST /org/invites/{orgId}/accept | decline, GET /org, DELETE /org/members/{me}.
+import { sayWith } from '../lib/sayWith';
 import { t as $t } from '../lib/config';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -57,7 +58,7 @@ function Invitations({ me }: { me: string | null }) {
         {items.map(i => <Card key={i.orgId} style={{ marginBottom: S.sm }}>
           <Text style={T.h3}>{i.orgName}</Text>
           <Text style={T.small}>{[roleName(i.role), i.department, date(i.at)].filter(Boolean).join(' · ')}</Text>
-          <Text style={T.small}>{$t("app.screens.OrgInvites.invited_by", "Invited by")} {i.by}</Text>
+          <Text style={T.small}>{sayWith($t('app.screens.OrgInvites.invited_by', "Invited by {x}"), i.by)}</Text>
           <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.OrgInvites.members_see", "If you join, its members see your name and LoopVib ID.")}</Text>
           {why?.id === i.orgId ? <Text accessibilityRole="alert" style={[T.body, { marginTop: S.sm }]}>{why.text}</Text> : null}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>

@@ -1,5 +1,6 @@
 // RAJI: phone actions, vision tools, team seats and learning (R192 audit rows 14, 18, 11, 16). Each has its own server switch, OFF by default;
 // the screen says "not available" while it is off. Nothing here runs by itself: a phone action opens on the person's screen for their tap.
+import { sayWith } from '../lib/sayWith';
 import { usePayShown } from '../lib/payShown';
 import React, { useEffect, useState } from 'react';
 import { View, Linking, Platform } from 'react-native';
@@ -76,7 +77,7 @@ export function RjiTeam({ navigation }: any) {
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t('app.screens.RjiTeam.title', 'Team seats')} sub={$t('app.screens.RjiTeam.sub', 'Share your RAJI Business plan with people you invite. They join only when they accept.')} />
     <LoadState loading={!t && !err} err={err} onRetry={t ? undefined : load} empty={null} />
-    {t?.memberOf ? <Card><Row title={`${$t('app.screens.RjiTeam.in', 'You are in the team of')} ${who(t.memberOf)}`} sub={t.memberOf.active ? `RAJI plan: ${t.memberOf.tier}` : $t('app.screens.RjiTeam.inactive', 'This seat is not active right now.')} />
+    {t?.memberOf ? <Card><Row title={sayWith($t('app.screens.RjiTeam.in', 'You are in the team of {x}'), who(t.memberOf))} sub={t.memberOf.active ? `RAJI plan: ${t.memberOf.tier}` : $t('app.screens.RjiTeam.inactive', 'This seat is not active right now.')} />
       <Btn small kind="danger" title={$t('app.screens.RjiTeam.leave', 'Leave this team')} onPress={() => act(call('POST', '/rji/team/leave'), 'You left the team')} /></Card> : null}
     {(t?.invites ?? []).map(p => <Card key={p.id}><Row title={`${who(p)} ${$t('app.screens.RjiTeam.invited_you', 'invited you to their team')}`} />
       <View style={{ flexDirection: 'row', gap: 8 }}><Btn small title={$t('app.screens.RjiTeam.accept', 'Accept')} onPress={() => act(call('POST', '/rji/team/accept', { ownerId: p.id }), 'You joined the team')} />

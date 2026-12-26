@@ -1,5 +1,6 @@
 // Shared business inbox (41 decisions #31; server: backend/app/biz_inbox.py, features.bizInbox OFF). A business's team answers the chats
 // whose customers said yes. Those chats are not end-to-end encrypted while shared, and both the chat and this screen say so.
+import { sayWith } from '../../lib/sayWith';
 import { vfs } from '../../theme/tokens';
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
@@ -57,7 +58,7 @@ export function BizInboxChat({ navigation, route }: any) {
   const seen = new Set(d.messages.map(m => m.id)); const all = [...older.filter(m => !seen.has(m.id)), ...d.messages];
   const back = () => run(async () => { const x = await call<One>('GET', `/biz-inbox/${id}?before=${all[0].at}`); setOlder([...x.messages, ...all]); setMore(x.more); });
   return <View style={{ flex: 1 }}><CScreen>
-    <CHeader title={d.customer?.name ?? ''} sub={d.assignee ? `${$t('app.chat.BizInbox.answered_by', 'Answered by')} ${d.assignee.name}` : $t('app.chat.BizInbox.nobody', 'Nobody yet')} />
+    <CHeader title={d.customer?.name ?? ''} sub={d.assignee ? sayWith($t('app.chat.BizInbox.answered_by', 'Answered by {x}'), d.assignee.name) : $t('app.chat.BizInbox.nobody', 'Nobody yet')} />
     <Text style={[ct.small, { marginBottom: S.sm }]}>{PLAIN()}</Text>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }}>
       {!d.assignee && box ? <CBtn small title={$t('app.chat.BizInbox.take', 'I’ll answer')} disabled={busy} onPress={() => give(box.me)} /> : null}

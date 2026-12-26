@@ -1,6 +1,7 @@
 // R75 showcase: Moksha Patam, the traditional Indian snakes-and-ladders, drawn in code (react-native-svg): a painted board, our own
 // snake "Naga" and ladders, a lotus at 100, player tokens with the real person's name and initial, a rolling die, hop-by-hop moves and a
 // win celebration. Reduce Motion: moves and the die change at once. Same rules and switch as before (game_snakeladder, OFF by default).
+import { sayWith } from '../lib/sayWith';
 import { svgFace } from '../theme/skylineFonts';
 import { skyTint } from '../theme/skylineTheme';
 import { t as $t } from '../lib/config';
@@ -95,7 +96,7 @@ export function GameSnakes({ route, navigation }: any = {}) {
     <View testID="game-snakeladder-players" style={{ flexDirection: 'row', gap: S.sm, marginVertical: S.sm }}>
       {names.map((n, i) => <View key={i} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, padding: S.sm, borderRadius: 14, backgroundColor: s.turn === i && s.winner == null ? skyTint('#FFF3DC') : C.surface, borderWidth: s.turn === i ? 2 : 1, borderColor: s.turn === i ? SAFFRON : C.line }}>
         <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: TOKEN[i], alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontWeight: '800' }}>{n.slice(0, 1).toUpperCase()}</Text></View>
-        <View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={{ fontWeight: '700', color: C.ink }}>{n}</Text><Text style={T.small}>{$t("app.screens.MokshaPatam.on", "on")} {shown[i] || 'start'}</Text></View></View>)}
+        <View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={{ fontWeight: '700', color: C.ink }}>{n}</Text><Text style={T.small}>{sayWith($t('app.screens.MokshaPatam.on', "on {x}"), shown[i] || 'start')}</Text></View></View>)}
     </View>
     <View testID="game-snakeladder-board" style={{ alignSelf: 'center', borderRadius: 16, overflow: 'hidden', borderWidth: 3, borderColor: INDIGO }}>
       <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>

@@ -1,3 +1,4 @@
+import { sayWith } from '../../lib/sayWith';
 import { vfs } from '../../theme/tokens';
 import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { t as $t } from '../../lib/config';
@@ -176,7 +177,7 @@ export function HotTakeDuel({ route, navigation }: any) {
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B2.hot_take", "Hot Take")} sub={d ? `${d.countA + d.countB} people picked a side` : ''} />
     {!d ? <Wait err={err} retry={reload} /> : <>
-      <Card style={{ backgroundColor: C.violetSoft }}><Text style={T.h2}>{d.statement}</Text><Text style={T.small}>{$t("app.screens.extras.B2.by", "by")} {d.author?.name ?? 'someone'}</Text>
+      <Card style={{ backgroundColor: C.violetSoft }}><Text style={T.h2}>{d.statement}</Text><Text style={T.small}>{sayWith($t('app.screens.extras.B2.by', "by {x}"), d.author?.name ?? 'someone')}</Text>
         <Mo motionKey="glow.r72_glow_extras_duel_percent_fill" trigger={d.countA + d.countB} style={{ marginTop: 8 }}><Bar pct={d.countA + d.countB ? Math.round(100 * d.countA / (d.countA + d.countB)) : 50} /></Mo>
         <Text style={T.tiny}>{d.sideA} {d.countA} · {d.sideB} {d.countB}</Text><ReportFlag id={`duel:${d.id}`} mine={d.mineDuel} /></Card>
       <Card style={{ marginTop: S.md }}>

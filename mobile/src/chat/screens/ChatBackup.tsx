@@ -1,3 +1,4 @@
+import { sayWith } from '../../lib/sayWith';
 import { vfs, vsp } from '../../theme/tokens';
 import { t as $t } from '../../lib/config';
 import { date, dateTime } from '../../lib/locale';
@@ -137,7 +138,7 @@ export function ChatBackup({ navigation }: any) {
           {m.from !== 'me' ? <Text style={{ color: CC.inkSoft, fontSize: vfs(11) }}>{m.from}</Text> : null}
           <Text style={{ color: CC.ink }}>{m.text}</Text><Text style={{ color: CC.inkSoft, fontSize: vfs(10) }}>{dateTime(m.at)}</Text></View>)}
       </> : <>
-        <Text style={{ color: CC.inkSoft, marginBottom: 8 }}>{$t("app.chat.screens.ChatBackup.backup_from", "Backup from")} {dateTime(opened.madeAt)} · read only</Text>
+        <Text style={{ color: CC.inkSoft, marginBottom: 8 }}>{sayWith($t('app.chat.screens.ChatBackup.backup_from', "Backup from {x}"), dateTime(opened.madeAt))} · read only</Text>
         {opened.convs.map(c => <CCard key={c.id} style={{ marginBottom: 6 }} onPress={() => setView(c.id)}><Text style={{ color: CC.ink, fontWeight: '700' }}>{c.title}</Text><Text style={{ color: CC.inkSoft }}>{c.messages.length} {c.messages.length === 1 ? $t("app.chat.screens.ChatBackup.message", "message") : $t("app.chat.screens.ChatBackup.messages", "messages")}</Text></CCard>)}
         <CBtn kind="ghost" title={$t("app.chat.screens.ChatBackup.close_backup", "Close backup")} onPress={() => setOpened(null)} />
       </>}

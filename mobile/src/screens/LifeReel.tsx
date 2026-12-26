@@ -1,3 +1,4 @@
+import { sayWith } from '../lib/sayWith';
 import { vfs, vsp } from '../theme/tokens';
 import { hushShown } from '../lib/sides';
 import { noGreen } from '../theme/skylineTheme';
@@ -92,7 +93,7 @@ function Story({ d, hush }: { d: Reel; hush: boolean }) {
   const bk = (d as any).bucket;
   if (bk && bk.total) cards.push({ key: 'bucket', colors: [noGreen('#2FB67C'), '#1E4C80'], body: <>
     <Text style={st.kicker}>{$t("app.screens.LifeReel.bucket_list", "BUCKET LIST")}</Text>
-    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}><CountUp value={bk.done ?? 0} format={fmt} style={st.huge} /><Text style={st.sub}>{$t("app.screens.LifeReel.of", "of")} {fmt(bk.total)} {$t("app.screens.LifeReel.dreams_done", "dreams done")}</Text></View>
+    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}><CountUp value={bk.done ?? 0} format={fmt} style={st.huge} /><Text style={[st.sub, { flexShrink: 1 }]}>{sayWith($t('app.screens.LifeReel.of_dreams_done', "of {x} dreams done"), fmt(bk.total))}</Text></View>
     {(bk.recentDone ?? []).slice(0, 3).map((x: any) => <Text key={x.text + x.at} style={[st.sub, { marginTop: 8 }]} numberOfLines={1}><SkyGlyph name="check" off="✓" size={13} /> {x.text}</Text>)}
   </> });
   if (hush && h.messagesSent != null) cards.push({ key: 'hush', colors: ['#173B66', '#0B1F24'], body: <>
@@ -111,7 +112,7 @@ function Story({ d, hush }: { d: Reel; hush: boolean }) {
           </LinearGradient>))}
       </ScrollView>
       <View style={{ flexDirection: 'row', gap: 6, marginTop: 10 }}>{cards.map((c, k) => <View key={c.key} style={{ width: k === i ? 18 : 6, height: 6, borderRadius: 3, backgroundColor: k === i ? C.lime : C.line }} />)}</View>
-      <Ev motionKey="glow.lifereel_chapters" kind="pop" trigger={i}><Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.LifeReel.swipe", "Swipe ·")} {i + 1} {$t("app.screens.LifeReel.of", "of")} {cards.length}</Text></Ev>
+      <Ev motionKey="glow.lifereel_chapters" kind="pop" trigger={i}><Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.LifeReel.swipe", "Swipe ·")} {sayWith($t('app.screens.LifeReel.of', "{y} of {x}"), cards.length, i + 1)}</Text></Ev>
     </View>
   );
 }

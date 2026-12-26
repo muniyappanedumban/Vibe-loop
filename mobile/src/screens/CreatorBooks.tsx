@@ -1,4 +1,5 @@
 // Earn → Costs and profit: what came in, what it cost, who supports me, and an estimate. Every number is the server's. OFF: features.creatorBooks.
+import { sayWith } from '../lib/sayWith';
 import { ListLoading, EmptyNote } from '../components/ListStates';
 import { vsp } from '../theme/tokens';
 import { t as $t, useSwitch } from '../lib/config';
@@ -118,8 +119,8 @@ function Next() {
   if (none) return <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.CreatorBooks.no_history", "There is no estimate yet: nothing was paid to you in the last 6 months.")}</Text>;
   return <>
     <Card style={{ marginTop: S.md }}>
-      <Text style={T.small}>{monthName(a!.next.month)}</Text><Text style={[T.h2, { marginTop: 4 }]}>{$t("app.screens.CreatorBooks.about", "About")} {rupees(a!.next.estimate)}</Text>
-      <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.CreatorBooks.basis", "An estimate, not a promise: the average of your last 3 full months, before the fee. They ranged from")} {rupees(a!.next.low)} {$t("app.screens.CreatorBooks.to", "to")} {rupees(a!.next.high)}.</Text>
+      <Text style={T.small}>{monthName(a!.next.month)}</Text><Text style={[T.h2, { marginTop: 4 }]}>{sayWith($t('app.screens.CreatorBooks.about', "About {x}"), rupees(a!.next.estimate))}</Text>
+      <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.CreatorBooks.basis", "An estimate, not a promise: the average of your last 3 full months, before the fee. They ranged from")} {sayWith($t('app.screens.CreatorBooks.to', "{y} to {x}"), rupees(a!.next.high), rupees(a!.next.low))}.</Text>
     </Card>
     <Section title={$t("app.screens.CreatorBooks.last_six", "The last 6 months")}><Card>{a!.history.map(h => <View key={h.month} style={{ paddingVertical: vsp(6) }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={T.body}>{monthName(h.month)}</Text><Text style={{ fontWeight: '700', color: C.ink }}>{rupees(h.amount)}</Text></View>

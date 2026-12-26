@@ -1,4 +1,5 @@
 // For accounts finished by phone alone: shows that the email on the account is one's own, with a code by SMS and one by email. Server: own_email.py.
+import { sayWith } from '../lib/sayWith';
 import React, { useEffect, useRef, useState } from 'react';
 import { Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -30,8 +31,8 @@ export function OwnEmail() {
       {c.noEmail ? null : <Text style={[T.small, { marginVertical: 8 }]}>{c.email}. {$t("app.components.OwnEmail.why", "We send one code to your phone and one to this email. Afterwards you can sign in with it, your other devices are signed out, and payouts pause for 72 hours.")}</Text>}
       <Btn disabled={busy || (!!c.noEmail && mail.trim().length < 5)} title={$t("app.components.OwnEmail.send", "Send codes")} onPress={start} />
     </> : <>
-      <Field label={`${$t("app.components.OwnEmail.code_to", "Code sent to")} ${sent.phone}`} value={p} onChangeText={x => setP(six(x))} keyboardType="number-pad" maxLength={6} />
-      <Field label={`${$t("app.components.OwnEmail.code_to", "Code sent to")} ${sent.email}`} value={e} onChangeText={x => setE(six(x))} keyboardType="number-pad" maxLength={6} />
+      <Field label={sayWith($t('app.components.OwnEmail.code_to', "Code sent to {x}"), sent.phone)} value={p} onChangeText={x => setP(six(x))} keyboardType="number-pad" maxLength={6} />
+      <Field label={sayWith($t('app.components.OwnEmail.code_to', "Code sent to {x}"), sent.email)} value={e} onChangeText={x => setE(six(x))} keyboardType="number-pad" maxLength={6} />
       {sent.needsTotp ? <Field label={$t("app.components.OwnEmail.totp", "Authenticator code")} value={totp} onChangeText={x => setTotp(six(x))} keyboardType="number-pad" maxLength={6} /> : null}
       {sent.demoCodes?.phone || sent.demoCodes?.email ? <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.components.OwnEmail.demo", "Demo codes:")} {sent.demoCodes.phone} · {sent.demoCodes.email}</Text> : null}
       <Btn disabled={busy || p.length !== 6 || e.length !== 6 || (sent.needsTotp && totp.length !== 6)} title={$t("app.components.OwnEmail.confirm", "Confirm")} onPress={confirm} />

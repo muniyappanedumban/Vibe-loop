@@ -1,3 +1,4 @@
+import { sayWith } from '../../lib/sayWith';
 import { vsp } from '../../theme/tokens';
 import { plainState } from '../../lib/plainState';
 import { ListLoading, EmptyNote } from '../../components/ListStates';
@@ -120,7 +121,7 @@ export function TwoTruthsRound({ route, navigation }: any) {
     <Header title={$t("app.screens.extras.B11.spot_the_lie", "Spot the lie")} sub={g ? `${nameOf(g.author)} · ${count(g.guesses, $t("app.screens.extras.B11.guess_one", "guess"), $t("app.screens.extras.B11.guess_other", "guesses"))}${g.revealed ? '' : ` · reveals at ${g.revealAt}`}` : ''} />
     {!g ? <Wait err={err} retry={reload} /> : <>
       {g.revealed && g.gotIt !== null ? <Card style={{ backgroundColor: g.gotIt ? C.moneySoft : C.pinkSoft }}><Text style={T.h2}>{g.gotIt ? 'You spotted it!' : 'You got fooled'}</Text>
-        <Text style={T.small}>{g.fooled} {$t("app.screens.extras.B11.of", "of")} {g.guesses} {$t("app.screens.extras.B11.people_were_fooled", "people were fooled.")}</Text></Card> : null}
+        <Text style={T.small}>{sayWith($t('app.screens.extras.B11.of_x', "{y} of {x} people were fooled."), g.guesses, g.fooled)}</Text></Card> : null}
       {g.statements.map((s, i) => {
         const isLie = g.lie === i; const n = g.counts?.[i] ?? 0;
         return <Card key={i} style={{ marginTop: S.md, borderWidth: 2, borderColor: g.myGuess === i ? C.violet : 'transparent' }}

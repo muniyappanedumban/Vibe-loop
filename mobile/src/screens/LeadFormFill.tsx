@@ -1,3 +1,4 @@
+import { sayWith } from '../lib/sayWith';
 import { usePayShown } from '../lib/payShown';
 import { t as $t } from '../lib/config';
 import { FixedFooter, FooterHost } from '../components/UI';
@@ -41,7 +42,7 @@ export function LeadFormFill({ route, navigation }: any) {
     const r = done.receipt;
     return <Screen><Header title={$t("app.screens.LeadFormFill.sent", "Sent")} /><Card>
       <Text style={T.h3}>{done.duplicate ? 'You already answered this form' : (done.thankYou || 'Thanks — your answers were sent.')}</Text>
-      {r && <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.LeadFormFill.shared_with", "Shared with")} {r.recipient}: {r.shared.join(', ')}. Kept for {r.keptForDays} {$t("app.screens.LeadFormFill.days_marketing", "days. Marketing:")} {r.marketingOptIn ? 'yes' : 'no'}.</Text>}
+      {r && <Text style={[T.small, { marginTop: 8 }]}>{sayWith($t('app.screens.LeadFormFill.shared_with', "Shared with {x}"), r.recipient)}: {r.shared.join(', ')}. Kept for {r.keptForDays} {$t("app.screens.LeadFormFill.days_marketing", "days. Marketing:")} {r.marketingOptIn ? 'yes' : 'no'}.</Text>}
       {r?.joined && <Text style={[T.small, { marginTop: 6 }]}>{{ joined: 'You joined their group.', already: 'You were already in their group.', full: 'Their group is full, so you were not added.', blocked: 'You were not added to their group.' }[r.joined as string]}</Text>}
       <Btn title={$t("app.screens.LeadFormFill.done", "Done")} onPress={() => navigation.goBack()} style={{ marginTop: 14 }} />
     </Card></Screen>;
@@ -49,7 +50,7 @@ export function LeadFormFill({ route, navigation }: any) {
   if (!f) return <Screen><Header title={$t("app.screens.LeadFormFill.form", "Form")} />{err ? <LoadError msg={err} onRetry={load} /> : <Text style={T.small}>{$t("app.screens.LeadFormFill.loading", "Loading…")}</Text>}</Screen>;
   return <FooterHost><Screen>
     <Header title={f.name} sub={f.recipient ? `Answers go to ${f.recipient}` : undefined} />
-    <Card><Text style={T.small}>{f.purpose}</Text><Text style={[T.small, { marginTop: 6, color: C.inkSoft }]}>{$t("app.screens.LeadFormFill.kept_for", "Kept for")} {f.retentionDays} {$t("app.screens.LeadFormFill.days_then_deleted", "days, then deleted.")}</Text></Card>
+    <Card><Text style={T.small}>{f.purpose}</Text><Text style={[T.small, { marginTop: 6, color: C.inkSoft }]}>{sayWith($t('app.screens.LeadFormFill.kept_for_x', "Kept for {x} days, then deleted."), f.retentionDays)}</Text></Card>
     {f.applyFeePaise && (shown || f.myFee) ? <Card style={{ marginTop: 12 }}><Text style={T.small}>{feeLine(f.applyFeePaise, f.myFee)}</Text></Card> : null}
     {f.fields.map(k => <Field key={k} label={LABEL[k] ?? k} value={v[k] ?? ''} onChangeText={x => set(k, x)} keyboardType={k === 'phone' || k === 'pin' ? 'number-pad' : k === 'email' ? 'email-address' : 'default'} />)}
     {f.questions.map(q => q.type === 'choice' || q.type === 'yesno'

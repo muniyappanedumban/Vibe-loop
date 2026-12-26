@@ -1,3 +1,4 @@
+import { sayWith } from '../lib/sayWith';
 import { vfs, vsp } from '../theme/tokens';
 import { linkInk } from '../lib/linkInk';
 import { plainState } from '../lib/plainState';
@@ -149,7 +150,7 @@ export function Stash({ navigation }: any) {
           <Card key={p.id} style={{ width: '47.5%', padding: 0, overflow: 'hidden' }}>
             <Pressable onPress={() => navigation.navigate('ProductView', { id: p.id, product: p })} accessibilityRole="button" accessibilityLabel={`${p.title} by ${c.name}, ${p.price.amount === 0 ? 'free' : p.price.display}. Open details`}>
               <Media uri={mediaUri(p.mediaUrl)} hue={(p.title.length * 37) % 360} h={120} />
-              <View style={{ paddingHorizontal: vsp(10), paddingTop: vsp(10) }}><Text style={[T.h3, twoLines(T.h3.fontSize)]} numberOfLines={2}>{p.title}</Text><Text style={T.small} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{$t("app.screens.Money2.by", "by")} {c.name}</Text></View>
+              <View style={{ paddingHorizontal: vsp(10), paddingTop: vsp(10) }}><Text style={[T.h3, twoLines(T.h3.fontSize)]} numberOfLines={2}>{p.title}</Text><Text style={T.small} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{sayWith($t('app.screens.Money2.by', "by {x}"), c.name)}</Text></View>
             </Pressable>
             <View style={{ paddingHorizontal: vsp(10), paddingBottom: vsp(10) }}>
               <Text style={{ fontWeight: '700', fontSize: vfs(18), marginVertical: 6, color: C.ink }}>{p.price.amount === 0 ? 'Free' : p.price.display}</Text>
