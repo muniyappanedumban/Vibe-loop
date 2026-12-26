@@ -7,7 +7,8 @@ from app import push as P
 def test_only_push_py_talks_to_expo_and_every_send_is_minimised():
     app = pathlib.Path(P.__file__).parent
     talkers = {p.name for p in app.rglob("*.py") if "exp.host" in p.read_text() or "EXPO_URL" in p.read_text()}
-    assert talkers == {"push.py", "routes_integrations.py"}, talkers      # routes_integrations: the admin's reachability check, a fixed fake token and the word "test"
+    assert "httpx.post" not in (app / "integration_health.py").read_text()      # it only knows the address, to count how the calls of the others went
+    assert talkers == {"push.py", "routes_integrations.py", "integration_health.py"}, talkers      # routes_integrations: the admin's reachability check, a fixed fake token and the word "test"
     ri = (app / "routes_integrations.py").read_text(); assert ri.count("httpx.post(EXPO_URL") == 1 and "ExponentPushToken[vibeloop-reachability-check]" in ri
     src = pathlib.Path(P.__file__).read_text()
     assert src.count("httpx.post(EXPO_URL") == 2      # _send (shaped by minimise) and _farewell (fixed words, empty data)
