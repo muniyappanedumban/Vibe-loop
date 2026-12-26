@@ -141,6 +141,7 @@ BASE["features"].setdefault("vibeArchive", False)  # R167-10 (tab vibeloop7): co
 BASE["features"].setdefault("vibeFlow", False)  # R167-15 (tab vibeloop7): a discovery journey by interest (vibe_flow.py)
 BASE["features"].setdefault("vibeStage", False)  # R167-16 (vibeloop3): a staged live with scenes, votes and viewers' choices (vibe_stage.py)
 BASE["features"].setdefault("avatarMaker", False)  # R164 (tab vibeloop6): a drawn avatar made from parts, drawn on our server
+BASE["features"].setdefault("avatarPeople", False)  # LoopVib15: ready 3D people in the avatar maker; which ones: defaults.avatar.people
 BASE["features"].setdefault("tonePreview", False)  # R72 (tab vibeloop6): hear the tones the app ships, in Hush notifications; which ones: defaults.hush.tones
 BASE["features"].setdefault("chatMultiSelect", False)  # R72 (tab vibeloop6): pick several Hush chats and archive, mute or mark them read at once
 BASE["features"].setdefault("mentionJump", False)  # R72 (tab vibeloop6): a button that jumps to a message naming me in a Hush chat
@@ -1028,8 +1029,9 @@ def _resolve_now(db: Session, user: M.User | None = None, country: str | None = 
     if user and any(k.startswith("acct:") for k in ls):
         from .routes_account_mode import account_mode
         acct = account_mode(db, user)
-    cfg = cache.shared_or_set(f"cfg:{m['ver']}:{country}:{zone}:{slab}:{lang}:{camp['key'] if camp else '-'}:{role}:{city}:{device}:{appver}:{plan}:{mode}:{acct}:{state}:{int(spec)}", ttl,
+    made = lambda camp: cache.shared_or_set(f"cfg:{m['ver']}:{country}:{zone}:{slab}:{lang}:{camp['key'] if camp else '-'}:{role}:{city}:{device}:{appver}:{plan}:{mode}:{acct}:{state}:{int(spec)}", ttl,
                            lambda: resolve_with(ls, country, zone, slab, lang, m["ver"], {"available": ["en"], "default": "en"} if eng else m["langs"], camp, role, city, device, appver, plan, mode, acct, state, spec))
+    cfg = made(camp)
     ul = user_layer(db, user.id) if user else None
     if ul: cfg = user_overlay(cfg, ul)
     off = own_off(ul)
@@ -1051,7 +1053,8 @@ def _resolve_now(db: Session, user: M.User | None = None, country: str | None = 
                         m.get("modes") or {}, cfg.get("modules") or {}, client, FR.where_for(db, user, rolls, m.get("where")))
     if feats.get("festivalLooks") is True:      # today's festival and tomorrow's, beside the theme: its hash stays, so no app starts again
         from .festival_looks import for_config
-        cfg = {**cfg, "festival": for_config(db, m["fest"], user, camp)}
+        cfg = {**cfg, "festival": for_config(db, m["fest"], user, camp, lambda k: feats.get(k) is True)}
+        if camp and not ((cfg["festival"]["now"] or {}).get("hand")): cfg = {**{k: x for k, x in cfg.items() if k != "themeCampaign"}, "theme": made(None)["theme"]}      # a quiet day, or the person's own choice: the theme made by hand is not worn either
     cfg = _AP.for_person(overlay({**cfg, "features": feats}))     # R190: Skyline and its glass mode only for people who have it
     from .feature_center import switchable   # R44/AD7: what people may switch off for themselves: the rules' userOff (and the old store, read as it)
     return nav_tabs(_REM.served({**cfg, "featureModes": FR.modes_out(m.get("modes") or {}, cfg["features"]),

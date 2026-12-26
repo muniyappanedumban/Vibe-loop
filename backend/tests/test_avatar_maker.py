@@ -45,3 +45,78 @@ def test_unused_ones_are_tidied_and_the_file_is_private(client, riya, monkeypatc
     with SessionLocal() as db:
         mine = db.query(M.MediaFile).filter(M.MediaFile.owner_id == "usr_riya", M.MediaFile.name == "avatar.png").all()
         assert len(mine) == 3 and not any(f.public for f in mine) and urls[-1].split("/")[-1].split(".")[0] in {f.id for f in mine}
+
+
+# ---------- 3D people (features.avatarPeople) ----------
+from app.avatar_maker import MARK, PICTURES, PersonIn, draw_person   # noqa: E402
+from app.user_app import AVATAR_PEOPLE   # noqa: E402
+
+
+def _both(monkeypatch):
+    from app import rights
+    for k in ("avatarMaker", "avatarPeople"): monkeypatch.setitem(BASE["features"], k, True)
+    monkeypatch.setattr(rights, "settings", lambda db: {"enforce": False})
+
+
+def test_with_rights_records_only_approved_people_are_offered(client, riya, monkeypatch):
+    from app import rights
+    _both(monkeypatch); see = lambda: [p["id"] for p in client.get("/me/avatar-maker/people", headers=riya).json()["people"]]
+    monkeypatch.setattr(rights, "usable_ids", lambda db, kind: {"turban", "bangs"} if kind == "avatar" else set())
+    monkeypatch.setattr(rights, "TYPES", ("sound", "avatar")); assert len(see()) == 24                     # the reviewers' rule is switched off
+    monkeypatch.setattr(rights, "settings", lambda db: {"enforce": True}); assert see() == ["turban", "bangs"]
+    assert client.post("/me/avatar-maker/person", headers=riya, json={"person": "stole"}).status_code == 400
+    monkeypatch.setattr(rights, "TYPES", ("sound",)); assert len(see()) == 24                              # no records for people yet: nothing is held back
+
+
+
+def test_people_are_off_and_need_the_maker(client, riya, monkeypatch):
+    assert BASE["features"]["avatarPeople"] is False
+    for on in ((), ("avatarMaker",), ("avatarPeople",)):
+        with monkeypatch.context() as m:
+            for k in on: m.setitem(BASE["features"], k, True)
+            assert client.get("/me/avatar-maker/people", headers=riya).status_code == 404 and client.post("/me/avatar-maker/person", headers=riya, json={"person": "longHair"}).status_code == 404
+
+
+def test_every_ready_person_is_small_square_and_see_through():
+    import io
+    from PIL import Image
+    assert len(AVATAR_PEOPLE) == len(set(AVATAR_PEOPLE)) == 24 and set(PICTURES) == set(AVATAR_PEOPLE)
+    for i, raw in PICTURES.items():
+        im = Image.open(io.BytesIO(raw)); assert im.format == "WEBP" and im.size == (512, 512) and im.mode == "RGBA" and len(raw) < 40 * 1024, i
+        assert im.getpixel((2, 2))[3] == 0 and im.getpixel((256, 250))[3] == 255, i
+    assert len({hash(v) for v in PICTURES.values()}) == 24
+
+
+def test_a_person_becomes_my_own_picture_on_the_chosen_colour(client, riya, monkeypatch):
+    import io
+    from PIL import Image
+    _both(monkeypatch); got = client.get("/me/avatar-maker/people", headers=riya).json()["people"]; assert [p["id"] for p in got] == AVATAR_PEOPLE
+    pic = client.get(got[3]["image"]); assert pic.status_code == 200 and pic.content == PICTURES[got[3]["id"]] and "immutable" in pic.headers["cache-control"]
+    assert client.get(f"/avatar-people/{MARK}/nobody.webp").status_code == 404 and client.get("/avatar-people/old/longHair.webp").status_code == 404
+    r = client.post("/me/avatar-maker/person", headers=riya, json={"person": "turban", "bg": 1}); assert r.status_code == 200, r.text
+    im = Image.open(io.BytesIO(client.get(r.json()["url"], headers=riya).content)); assert im.mode == "RGB" and im.size == (512, 512) and im.getpixel((2, 2)) == (0x0E, 0x7C, 0x86)
+    with SessionLocal() as db: f = db.get(M.MediaFile, r.json()["url"].split("/")[-1].split(".")[0]); assert f.owner_id == "usr_riya" and not f.public
+    assert draw_person(PersonIn(person="bangs", bg=2)) == draw_person(PersonIn(person="bangs", bg=2))
+
+
+@pytest.mark.parametrize("bad", [{"person": "../secret"}, {"person": "nobody"}, {"person": "bangs", "bg": 6}, {"person": "bangs", "bg": -1}, {"person": "bangs", "words": "hi"}, {}])
+def test_unknown_people_are_refused(client, riya, monkeypatch, bad):
+    _both(monkeypatch); assert client.post("/me/avatar-maker/person", headers=riya, json=bad).status_code in (400, 422)
+
+
+def test_the_admin_chooses_who_is_offered_and_who_stands_first(client, riya, monkeypatch):
+    from app import user_app
+    _both(monkeypatch); real = user_app.setting; mine = {"defaults.avatar.people": ["bangs", "turban", "stole"], "defaults.avatar.peopleFirst": "stole"}
+    monkeypatch.setattr(user_app, "setting", lambda db, path, u=None: mine[path] if path in mine else real(db, path, u))
+    assert [p["id"] for p in client.get("/me/avatar-maker/people", headers=riya).json()["people"]] == ["stole", "turban", "bangs"]
+    assert client.post("/me/avatar-maker/person", headers=riya, json={"person": "longHair"}).status_code == 400 and client.post("/me/avatar-maker/person", headers=riya, json={"person": "turban"}).status_code == 200
+
+
+def test_every_picture_has_its_source_and_licence():
+    import json, pathlib
+    app = pathlib.Path(__file__).parents[1] / "app/assets"
+    for d in ("people", "live/a"):
+        rows = {r["id"]: r for r in json.loads((app / d / "assets.json").read_text())["assets"]}; assert (app / d / "CREDITS.md").exists()
+        for r in rows.values(): assert set(r) == {"id", "source", "licence", "commercial", "credit", "version", "retired"} and r["source"] and r["licence"] and r["commercial"] is True and isinstance(r["retired"], bool), r
+        here = {f.stem for f in (app / d).glob("*.webp")}; here = here if d == "people" else {x for x in here if x[:2] in ("p_", "n_", "d_", "l_")}
+        assert here and here <= set(rows), here - set(rows); assert not any(rows[i]["retired"] for i in here)

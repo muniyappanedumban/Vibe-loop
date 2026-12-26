@@ -7,6 +7,7 @@ import Svg, { Circle, Ellipse } from 'react-native-svg';
 import { t as $t, useConfig } from '../lib/config';
 import { lowEndNow } from '../lib/deviceClass';
 import { goTo, quiet } from '../lib/guard';
+import { readBattery } from '../lib/lowBattery';
 import { useStillFor } from '../lib/motion';
 import { PLAIN } from '../lib/quietRules';
 import type { ThemeKey } from '../lib/layers';
@@ -34,11 +35,11 @@ export function FestArt({ f, size = 44 }: { f: Pick<Festival, 'colors' | 'pat'>;
 export function FestPic({ pic, style }: { pic?: string; style?: any }) {
   const [bad, setBad] = useState(''); return pic && bad !== pic ? <Image source={{ uri: festPic(pic) }} style={style} resizeMode="cover" fadeDuration={0} onError={() => setBad(pic)} accessible={false} accessibilityIgnoresInvertColors /> : null;
 }
-/** The scene, very light, behind a page: so light that every word stays readable (backend test: .16 at night, .12 by day). It drifts once when the page opens, then stands still. Not on weak phones, and not on pages about money or safety. */
+/** The scene, very light, behind a page: so light that every word stays readable (backend test: .10 at night, .08 by day). It drifts once when the page opens, then stands still. Not on weak phones, and not on pages about money or safety. */
 export function FestBack({ side, page }: { side: 'glow' | 'hush'; page?: string }) {
   const f = useFestival(), worn = f && wornFestival(side)?.id === f.id && !PLAIN.has((page ?? '').split('-')[0]) && !!f.pic && !lowEndNow(useConfig.getState().cfg), still = useStillFor('both.festival_theme_fall') || !f?.fall, [go] = useState(() => new Animated.Value(0));
   useEffect(() => { if (!worn || still) return; const a = Animated.timing(go, { toValue: 1, duration: FALL_MS, useNativeDriver: true }); a.start(); return () => a.stop(); }, [worn, still, go]);
-  return worn ? <Animated.View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={[StyleSheet.absoluteFill, { overflow: 'hidden', opacity: isDark(side === 'hush' ? 'chat' : 'social') ? 0.16 : 0.12, transform: [{ scale: still ? 1 : go.interpolate({ inputRange: [0, 1], outputRange: [1.08, 1] }) }] }]}><FestPic pic={f!.pic} style={{ width: '100%', height: '100%' }} /></Animated.View> : null;
+  return worn ? <Animated.View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={[StyleSheet.absoluteFill, { overflow: 'hidden', opacity: isDark(side === 'hush' ? 'chat' : 'social') ? 0.1 : 0.08, transform: [{ scale: still ? 1 : go.interpolate({ inputRange: [0, 1], outputRange: [1.08, 1] }) }] }]}><FestPic pic={f!.pic} style={{ width: '100%', height: '100%' }} /></Animated.View> : null;
 }
 /** The opening page and the first pages before sign-in: the scene of the festival kept on this phone, standing still, with a shade for the words over it. */
 export function FestOpen({ words }: { words?: boolean }) {
@@ -46,11 +47,22 @@ export function FestOpen({ words }: { words?: boolean }) {
   return <View pointerEvents="none" style={StyleSheet.absoluteFill}><FestPic pic={f.pic} style={{ width: '100%', height: '100%' }} /><View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(8,8,20,0.5)' }]} />
     {words ? <Text style={{ position: 'absolute', left: 24, right: 24, bottom: 72, textAlign: 'center', color: '#fff', fontSize: 20, fontWeight: '700' }}>{f.own ?? f.greet}</Text> : null}</View>;
 }
+/** While a list loads: the festival's small drawing above the usual sign, standing still (festivalMotion). Not with less motion, and not on pages about money or safety: there nothing of a festival is worn. */
+export function FestLoad({ children }: { children: React.ReactNode }) {
+  const f = useFestival(), still = useStillFor('both.festival_theme_fall'); return f?.move && !still && wornFestival()?.id === f.id && !quiet() ? <View><View style={{ alignItems: 'center', paddingVertical: S.sm }}><FestArt f={f} size={40} /></View>{children}</View> : <>{children}</>;
+}
+const RAJI_SEEN = 'vl.festival.raji';
+/** RAJI's own first line on the day: the greeting our team approved, once a day (festivalRaji; the person's own switch is on the festival page). */
+export function RajiFestLine() {
+  const f = useFestival(), [on, setOn] = useState(false), key = f?.raji ? fallKey(f) : '';
+  useEffect(() => { if (!key) { setOn(false); return; } let live = true; AsyncStorage.getItem(RAJI_SEEN).then(seen => { if (!live || seen === key) return; setOn(true); void AsyncStorage.setItem(RAJI_SEEN, key).catch(() => {}); }).catch(() => {}); return () => { live = false; }; }, [key]);
+  return f && on ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, marginBottom: S.md, padding: S.md, borderRadius: 16, backgroundColor: C.surface }}><FestArt f={f} size={30} /><View style={{ flex: 1, minWidth: 0 }}><Text style={[T.body, { fontWeight: '700' }]}>{f.own ?? f.greet}</Text>{f.own ? <Text style={T.small}>{f.greet}</Text> : null}</View></View> : null;
+}
 /** One soft fall, once a day, then gone. */
 function Fall({ f }: { f: Festival }) {
   const still = useStillFor('both.festival_theme_fall'), [on, setOn] = useState(false);
-  useEffect(() => { let live = true, off: ReturnType<typeof setTimeout> | undefined; AsyncStorage.getItem(SEEN).then(seen => {
-    if (!live || !mayFall(f, { seen, still, low: false, weak: lowEndNow(useConfig.getState().cfg), quiet: quiet() || Keyboard.isVisible?.() === true })) return;
+  useEffect(() => { let live = true, off: ReturnType<typeof setTimeout> | undefined; Promise.all([AsyncStorage.getItem(SEEN), readBattery(Number(useConfig.getState().cfg?.limits?.lowBatteryPct) || 20)]).then(([seen, low]) => {
+    if (!live || !mayFall(f, { seen, still, low, weak: lowEndNow(useConfig.getState().cfg), quiet: quiet() || Keyboard.isVisible?.() === true })) return;
     AsyncStorage.setItem(SEEN, fallKey(f)).catch(() => {}); setOn(true); off = setTimeout(() => setOn(false), FALL_MS);
   }).catch(() => {}); return () => { live = false; if (off) clearTimeout(off); }; }, [f.id, still]);
   return on && !still ? <View pointerEvents="none" style={{ position: 'absolute', top: -80, left: 0, right: 0, height: 380, zIndex: 5 }}><Theme theme={f.fall as ThemeKey} /></View> : null;

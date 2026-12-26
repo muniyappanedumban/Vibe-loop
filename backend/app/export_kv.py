@@ -45,6 +45,7 @@ GIVEN = {
     "family": (["{u}", "{u}:*", "*:{u}"], some("state", "rel", "share", "at")),      # my family: the yes between two people, and what I share
     "ownbills": (["{u}"], some("office", "shared")),      # My bills: which ones the office pays, and which are on a Tab in a chat
     "studiomine": (["{u}"], some("off")),      # which parts of the studio they hid for themselves
+    "brand_kit": (["{u}"], some("colours", "font", "logo", "words")),      # Studio extras: their brand kit
     "studiobrand": (["{u}"], some("name", "logo", "colours")),      # Video studio: their own logo, name and colours
     "studiostyle": (["{u}"], lambda v: {"items": [{k: x for k, x in s.items() if k != "was"} for s in v.get("items") or []]}),      # their saved styles
     "studiohist": (["=owner"], lambda v: {"rows": [{k: x.get(k) for k in ("version", "at", "body")} for x in v.get("rows") or []]}),      # earlier versions of their films
@@ -100,7 +101,7 @@ GIVEN = {
     "calmtime": (["{u}"], some("until")), "duofeed": (["{u}:*", "*:{u}"], some("on", "at")),      # quiet time from strangers; that they share a video feed (not with whom)
     "shareGroups": (["{u}"], each("items", "name")),   # the names of their saved groups, not who is in them
     "read_hours": (["{u}"], some("h")), "filterhide": (["{u}"], some("ids")), "vibeid": (["{u}"], some("show")), "vibeflow": (["{u}"], some("done", "at")), "echochain": (["*:{u}"], _own), "echoparent": (["=by"], some("parent")), "capsule_drop": (["*:{u}"], _own), "capsule_drop_of": (["{u}:*"], some("post")), "capsule_place": (["{u}:*"], some("placeId", "name", "opened")),
-    "rji": (["settings:{u}", "memory:{u}", "reminders:{u}", "sites:{u}"], _own),   # R192 RAJI: their own switches, memory and reminders (conversations: GET /rji/export)
+    "rji": (["settings:{u}", "memory:{u}", "reminders:{u}", "sites:{u}", "topiclines:{u}", "plans:{u}"], _own),   # R192 RAJI: their own switches, memory and reminders (conversations: GET /rji/export)
     "questci": (["{u}:*"], some("name", "at")),   # R167.11 the places one checked in at
     "questrun": (["{u}:*"], some("qid", "started", "done")),   # R167.11 the missions one started
     "hushbiz": (["{u}"], some("name", "category", "about", "hours", "settings")),

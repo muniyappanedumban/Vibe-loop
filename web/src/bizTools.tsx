@@ -97,6 +97,15 @@ export function PublicPage() {
 }
 
 /** The same public page with its own address, words, picture and parts (bizWebPage, OFF; backend/app/biz_webpage.py). LoopVib's team checks every version before people see it. */
+/** RAJI's first draft for one box, from a few words of the owner (rajiSiteWords). It fills the box; saving and the check stay as they are. */
+function RajiWords({ what, put }: { what: 'desc' | 'about' | 'part'; put: (t: string) => void }) {
+  const [open, setOpen] = useState(false); const [points, setPoints] = useState(''); const [note, setNote] = useState(''); const a = useAction();
+  const go = () => a.run(async () => { const r = await api<{ text: string; note: string }>('/org/web-page/words', { method: 'POST', body: { what, points: points.trim() } }); put(r.text); setNote(r.note); setOpen(false); });
+  return <div style={{ marginBottom: 16 }}>{open ? <><Field label="What should it say?" hint="A few words, for example: filter coffee since 1980, open from 7"><input value={points} onChange={e => setPoints(e.target.value)} maxLength={600} /></Field>
+    <div className="row"><button type="button" className="btn" disabled={a.busy || points.trim().length < 8} onClick={go}>{a.busy ? 'Writing…' : 'Write it'}</button><button type="button" className="btn btn--link" onClick={() => setOpen(false)}>Cancel</button></div></>
+    : <button type="button" className="btn btn--link" onClick={() => { setNote(''); setOpen(true); }}>Let RAJI write this</button>}<FormError err={a.err} />{note && <p className="muted small" role="status">{note}</p>}</div>;
+}
+
 function WebsitePage({ w, on, done }: { w: Web; on: boolean; done: () => void }) {
   const [p, setP] = useState<WebPage>({ ...w.draft, parts: w.draft.parts ?? [] }); const [at, setAt] = useState(''); const a = useAction(), up = useAction();
   const set = (x: Partial<WebPage>) => setP(o => ({ ...o, ...x })); const wait = w.state === 'waiting'; const s = webState(w); const link = pageLink(API_URL, w.path); const total = w.visits.reduce((n, d) => n + d.n, 0), most = Math.max(1, ...w.visits.map(d => d.n));
@@ -120,11 +129,14 @@ function WebsitePage({ w, on, done }: { w: Web; on: boolean; done: () => void })
           <Field label="Own address word" hint={`The address ends in /b/${p.word || 'your-word'}`}><input value={p.word} onChange={e => set({ word: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-') })} maxLength={40} autoCapitalize="none" /></Field>
         </div>
         <Field label="About your business" hint={`${p.about.length} of 600`}><textarea value={p.about} onChange={e => set({ about: e.target.value })} maxLength={600} rows={4} /></Field>
+        {w.raji && <RajiWords what="about" put={t => set({ about: t })} />}
         {p.parts.map((x, i) => <div key={i} className="card"><Field label={`Part ${i + 1}: title`}><input value={x.title} onChange={e => set({ parts: p.parts.map((y, j) => j === i ? { ...y, title: e.target.value } : y) })} maxLength={70} placeholder="Products, services, offers, opening hours …" /></Field>
           <Field label="Words" hint={`${x.text.length} of 600`}><textarea value={x.text} onChange={e => set({ parts: p.parts.map((y, j) => j === i ? { ...y, text: e.target.value } : y) })} maxLength={600} rows={3} /></Field>
+          {w.raji && <RajiWords what="part" put={t => setP(o => ({ ...o, parts: o.parts.map((y, j) => j === i ? { ...y, text: t } : y) }))} />}
           <button type="button" className="btn btn--link" onClick={() => set({ parts: p.parts.filter((_, j) => j !== i) })}>Remove this part</button></div>)}
         {p.parts.length < 8 && <div className="row" style={{ marginBottom: 16 }}><button type="button" className="btn" onClick={() => set({ parts: [...p.parts, { title: '', text: '' }] })}>Add a part</button></div>}
         <Field label="Words under the title in search results (optional)" hint={`${p.desc.length} of 160`}><input value={p.desc} onChange={e => set({ desc: e.target.value })} maxLength={160} /></Field>
+        {w.raji && <RajiWords what="desc" put={t => set({ desc: t })} />}
         <Field label="Contact line (optional)" hint="One phone number or one e-mail address. Everybody can see it."><input value={p.contact} onChange={e => set({ contact: e.target.value })} maxLength={80} autoComplete="off" /></Field>
         <div className="row" style={{ marginBottom: 16 }}><label className="btn">{up.busy ? 'Uploading…' : p.image ? 'Change the picture' : 'Add a picture'}<input type="file" accept="image/*" className="sr" disabled={up.busy} onChange={e => { pick(e.target.files?.[0]); e.target.value = ''; }} /></label>
           {p.image && <><span className="small">A picture is added.</span><button type="button" className="btn btn--link" onClick={() => set({ image: null, imageText: '' })}>Remove it</button></>}</div><FormError err={up.err} />

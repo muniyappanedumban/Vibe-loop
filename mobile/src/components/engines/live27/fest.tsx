@@ -17,7 +17,7 @@ type Coming = Pick<Festival, 'id' | 'name' | 'greet' | 'own' | 'scene' | 'art' |
 /** Read alone when the page is opened on a day without a festival, so today's costs no call. */
 export function FestivalScene({ navigation, route }: any) {
   const now = useConfig(s => festivalOf(s.cfg)); const ask = route?.params?.id as string | undefined; const [rows, setRows] = useState<Coming[] | null>(null), [err, setErr] = useState(''), [n, setN] = useState(0), [id, setId] = useState<string | undefined>(ask);
-  useEffect(() => { let on = true; setErr(''); call<{ items: Coming[] }>('GET', '/me/festivals').then(x => { if (on) setRows(x.items.filter(r => !r.hidden && !r.calm).slice(0, 8)); }).catch(e => { if (on) setErr(e?.message ?? ''); }); return () => { on = false; }; }, [n]);
+  useEffect(() => { let on = true; setErr(''); call<{ items: Coming[] }>('GET', '/me/festivals').then(x => { if (on) setRows(x.items.filter(r => !r.hidden && !r.calm && r.scene !== 'none').slice(0, 8)); }).catch(e => { if (on) setErr(e?.message ?? ''); }); return () => { on = false; }; }, [n]);
   const f = (id && id !== now?.id ? rows?.find(r => r.id === id) : undefined) ?? now ?? rows?.[0];
   if (!f) return err ? <View style={{ gap: S.sm }}><Text style={T.small} accessibilityLiveRegion="polite">{err}</Text><Btn kind="ghost" title={$t(K + 'retry', 'Try again')} onPress={() => setN(x => x + 1)} /></View>
     : rows ? <Text style={T.small}>{$t(K + 'none', 'No confirmed festival day is coming up. It opens here when one is near.')}</Text> : <ListLoading />;

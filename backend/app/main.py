@@ -68,6 +68,7 @@ def start_loops(stop):
     from .storage import storage_loop             # MEDIA_BACKEND=s3: copy local media to the bucket, retry erasure deletes
     from .watch import database_loop; jobs.start("dbwatch", database_loop, stop, leader=False)  # tells the webhook when the database doesn't answer
     from .ads_plus import daily_loop as ads_daily; jobs.start("adsdaily", ads_daily, stop)   # adDailyHush (OFF): yesterday's ads at 9 for those who chose it
+    from .festival_more import loop as festival_clock; jobs.start("festivals", festival_clock, stop)   # festivalNotice, festivalRemind (OFF): one greeting on the day; staff told of days nobody checked
     from .biz_growth import loop as biz_auto; jobs.start("bizauto", biz_auto, stop)   # bizAutomation (OFF): Hush messages of the business rules
     from .admin_exports import sweep_loop as exports_loop; jobs.start("exports", exports_loop, stop)   # UX 52: admin files made in the background go after an hour
     from .media_costs import loop as mediacost_loop; jobs.start("mediacost", mediacost_loop, stop)   # media traffic counted for the cost model (only while mediaCostModel is on)
@@ -1798,7 +1799,7 @@ from . import notice_words; app.include_router(notice_words.router)  # C/77: sta
 from . import site_look; app.include_router(site_look.router)  # C/79: banner, links and search details per website
 from . import call_extras; app.include_router(call_extras.router)  # messages and emoji during a call: switches (OFF), the admin's emoji
 from . import call_summary; app.include_router(call_summary.router)  # the summary of a call: chat, PDF, Word, picture, link (OFF)
-from . import clear_sound; app.include_router(clear_sound.router)  # Clear sound and picture: switches (OFF), the admin's range
+from . import clear_sound, media_checks as _media_checks; app.include_router(clear_sound.router); app.include_router(_media_checks.router)  # Clear sound and picture: switches (OFF), the admin's range
 from . import media_player; app.include_router(media_player.router)  # the media player everywhere: switches (OFF), the admin's limits
 from . import party_plus; app.include_router(party_plus.router)  # Party: join by code, invites, waiting room, admin limits (all OFF)
 from . import simple_places; app.include_router(simple_places.router)  # Simple LoopVib: each tool on Home, under Tools, or not listed
@@ -1897,6 +1898,7 @@ from . import rji_label as _rji_label; app.include_router(_rji_label.router)  # 
 from . import rji_tools; app.include_router(rji_tools.router)
 from . import raji_crew; app.include_router(raji_crew.router)
 from . import raji_crew2; app.include_router(raji_crew2.router)
+from . import raji_topics, raji_plans, rji_texts; app.include_router(raji_topics.router); app.include_router(raji_plans.router); app.include_router(rji_texts.router)  # page 99 (26 Dec): finds the topic, plans step by step, fair questions and text versions; all OFF
 from . import studio_chapters; app.include_router(studio_chapters.router)
 from . import studio_angles; app.include_router(studio_angles.router)
 from . import version_pairs; app.include_router(version_pairs.router)  # owner 21 Dec: RAJI skills, skill maker, crew, LoopVib research; all OFF
@@ -2039,6 +2041,7 @@ from . import shop_gap20 as _shop_gap20; app.include_router(_shop_gap20.router) 
 
 from . import user360 as _user360; app.include_router(_user360.router)  # S20 one page per person for staff
 from . import state_season as _state_season; app.include_router(_state_season.router)  # festivals, state language, exam weeks per state (vibeloop6, next phase, OFF)
+from . import festival_more as _festival_more; app.include_router(_festival_more.router)  # what stands on them: greeting on the phone, staff reminder, planned looks, district days, RAJI, website (LoopVib15, all OFF); before the next, whose /admin/festivals/... it shares
 from . import festival_looks as _festival_looks; app.include_router(_festival_looks.router)  # festivals of every state dress the app by themselves (LoopVib15, OFF)
 from . import family_circle as _family_circle; app.include_router(_family_circle.router)  # family check-ins in a Hush group (vibeloop6, next phase, OFF)
 from . import walk_unlock as _walk_unlock; app.include_router(_walk_unlock.router)  # next phase #24: shop offers that open on arrival (vibeloop3, OFF)

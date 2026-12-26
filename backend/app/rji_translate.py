@@ -13,6 +13,7 @@ from .rji_lang import WRITE, label, wbase
 from .security import current_user
 
 BASE["features"].setdefault("rjiTranslate", False); META["rjiTranslate"] = ("core", "vibeloop-rji", "low", ["rji"])
+BASE["features"].setdefault("rajiManyLangs", False); META["rajiManyLangs"] = ("rji", "vibeloop15", "low", ["rji", "rjiTranslate"])
 router = APIRouter(tags=["rji"])
 
 
@@ -32,11 +33,15 @@ def _run(db: Session, u: M.User, system: str, text: str) -> dict:
 
 class XlateIn(BaseModel):
     text: str = Field(min_length=1, max_length=2000); to: str = Field(max_length=10); frm: str | None = Field(default=None, max_length=10)
+    many: bool = False      # one of several languages asked at once (rajiManyLangs): the app asks one after the other, so each shows when it is ready
 
 
 @router.post("/rji/translate")
 def translate(b: XlateIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _gate(db, u); to = wbase(b.to)
+    if b.many:
+        from .realtime import feature
+        if feature(db, u, "rajiManyLangs") is not True: raise HTTPException(404, "Not available")
     if to not in WRITE: raise HTTPException(422, "Unknown target language")
     src = f" from {WRITE[wbase(b.frm)][0]}" if b.frm else ""
     system = (f"Translate the user's message{src} into {WRITE[to][0]} ({WRITE[to][1]}). "

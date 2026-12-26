@@ -56,7 +56,7 @@ def festivals(state: str = Query("", pattern="^([A-Za-z]{2})?$"), u: M.User = De
     if feature(db, u, "festivalLooks") is True:      # the catalogue's sure days too, with ready words; never a day of remembrance, and a day already checked above once
         v = FL.pack(db); have = {FL.find(x["name"], st) for x in out}
         for x in FL.ahead(v, [st], today, 400):
-            if x["id"] in have or x["kind"] == "remembrance": continue
+            if x["id"] in have or x["calm"]: continue
             d = max(dt.date.fromisoformat(x["date"]), today); r = FL.row(v, x["id"])
             out.append({"id": _key(x["date"], x["name"]), "name": x["name"], "date": x["date"], "daysAway": (d - today).days, "allIndia": not x["states"], "checkedOn": 0, "steps": _plan(d, today), "words": [w for w in FL.words(v, r, st, u.name or "") if w["who"] == "business"]})
         out.sort(key=lambda x: x["date"])

@@ -58,6 +58,36 @@ def parse_whisper_json(data: dict) -> list[dict]:
         if len(out) >= MAX_SEGMENTS: break
     return out
 
+# ---- whose turn it is (features.voiceTurns, OFF; asked with GET /studio/turns, studio_smart.py) ----
+LEAST_APART = 8.0      # steps of the wave, about 5 dB: closer than that and two voices can't be told apart
+
+def turns_of(v: dict) -> dict:
+    """The parts of a talk, from what studio_smart.look_at found: a pause ends a part, and parts that are clearly louder or softer than the others are called
+    "Voice 1" and "Voice 2". Only loudness and pauses are used: nothing about a voice itself is measured, kept or compared with anybody. An estimate."""
+    import statistics
+    from .studio_smart import STEP, quiet_parts
+    wave, sec = [float(x) for x in v.get("wave") or []], float(v.get("sec") or 0)
+    if not wave or sec <= 0 or v.get("silent"): return {"voices": 0, "turns": [], "says": "Nobody can be heard here."}
+    step = sec / len(wave)
+    if step > 0.7: return {"voices": 0, "turns": [], "says": "This is too long for it. Choose a part of up to twenty minutes."}
+    gaps, _ = quiet_parts([x * 0.6 - 60 for x in wave], least=max(0.3, step) * STEP / step, floor=0.02); k = step / STEP; at, talk = 0.0, []
+    for a, b in [*([g[0] * k, g[1] * k] for g in gaps), [sec, sec]]:
+        if a - at >= 0.4: talk.append([at, a])
+        at = b
+    level = [statistics.median(wave[int(a / step):max(int(a / step) + 1, int(b / step))]) for a, b in talk]; side = [0] * len(talk); long = [b - a for a, b in talk]
+    if len(talk) >= 2:      # the two groups that lie furthest from each other inside themselves the closest
+        order = sorted(range(len(talk)), key=lambda i: level[i]); mean = lambda xs: sum(level[i] * long[i] for i in xs) / sum(long[i] for i in xs); cost = lambda xs: sum(long[i] * (level[i] - mean(xs)) ** 2 for i in xs)      # noqa: E731
+        n = min(range(1, len(order)), key=lambda n: cost(order[:n]) + cost(order[n:])); soft = set(order[:n])
+        if mean(order[n:]) - mean(order[:n]) >= LEAST_APART and level[order[n]] - level[order[n - 1]] >= LEAST_APART / 2: side = [int((i in soft) != (0 in soft)) for i in range(len(talk))]
+    turns: list[dict] = []
+    for (a, b), w in zip(talk, side):
+        if turns and turns[-1]["voice"] == w + 1: turns[-1]["until"] = round(b, 2)
+        else: turns.append({"voice": w + 1, "at": round(a, 2), "until": round(b, 2)})
+    for t in turns: t["text"] = " ".join(x["w"] for x in v.get("words") or [] if t["at"] - 0.2 <= x["at"] < t["until"])[:400]
+    voices = max(side, default=-1) + 1
+    return {"voices": voices, "turns": turns[:400], "says": "An estimate from pauses and loudness. It doesn't know who anybody is." if voices > 1 else "Only one voice can be told apart here. Two people who are equally loud sound like one."}
+
+
 def _video_post(db: Session, pid: str, u: M.User) -> M.Post:
     p = db.get(M.Post, pid[:40])
     if not p or p.author_id != u.id or p.hidden: raise HTTPException(404, "Post not found")

@@ -25,7 +25,7 @@ from .ratelimit import write_limit
 from .realtime import feature
 from .rji_lang import LANGS
 from .rji_support import CATS, _ask, _category, account
-from .security import audit
+from .security import audit, current_user
 
 BASE["features"].setdefault("rjiSuperAgent", False)
 META["rjiSuperAgent"] = ("core", "vibeloop-rji", "low", ["rji", "rjiSupport"])
@@ -57,6 +57,16 @@ class AgentIn(BaseModel):
     text: str = Field(min_length=2, max_length=500); lang: str | None = Field(default=None, max_length=10); module: Literal["glow", "hush"] | None = None
 
 def _route(db: Session, req: Request, u: M.User, q: str, lang: str | None, module: str | None, heard: str | None = None) -> dict:
+    """Somebody in danger or thinking of ending their life hears the care answer before any saved reply, account check or ticket."""
+    from . import raji_care
+    if (how := raji_care.level(q)) is None: return _normal(db, req, u, q, lang, module, heard)
+    if feature(db, u, "rjiSuperAgent") is not True: raise HTTPException(404, "Not available")
+    said, tap = raji_care.words(db, q, lang); extra = {"care": True, "actions": tap}
+    if how == "care": lg = raji_care.lang_of(db, q, lang); return {"category": _category(q), "lang": lg, "team": _team(db, u, lg), "tier": "free", "tone": "plain", "handledBy": "rji", "kind": "answer", "say": said, **extra}
+    r = _normal(db, req, u, q, lang, module, heard); have = r.get("say") or ""
+    return {**r, **extra, "say": have if have.startswith(said) else f"{said}\n\n{have.replace(said, '').strip()}"}
+
+def _normal(db: Session, req: Request, u: M.User, q: str, lang: str | None, module: str | None, heard: str | None = None) -> dict:
     if feature(db, u, "rjiSuperAgent") is not True: raise HTTPException(404, "Not available")
     from .rji_ai import settings_of
     cfg = config(db); cat = _category(q); s = settings_of(db, u)
@@ -90,7 +100,9 @@ def _route(db: Session, req: Request, u: M.User, q: str, lang: str | None, modul
     return {**out, "handledBy": "person", "kind": "ticket", "ticket": t, "say": say, "next": base.get("next"), "contacts": base.get("contacts")}
 
 @router.post("/rji/agent")
-def agent(b: AgentIn, req: Request, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
+def agent(b: AgentIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .raji_care import limit
+    limit(db, u, req, b.text)
     return _route(db, req, u, b.text.strip(), b.lang, b.module)
 
 class VoiceIn(BaseModel): url: str = Field(max_length=300); module: Literal["glow", "hush"] | None = None
@@ -173,7 +185,9 @@ class AskIn(BaseModel):
     text: str = Field(min_length=2, max_length=500); screen: str | None = Field(default=None, max_length=40); lang: str | None = Field(default=None, max_length=10); module: Literal["glow", "hush"] | None = None
 
 @router.post("/rji/ask")
-def ask_door(b: AskIn, req: Request, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
+def ask_door(b: AskIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .raji_care import limit
+    limit(db, u, req, b.text)
     screen = b.screen if b.screen and SCREEN.match(b.screen) else None      # a name that isn't one is dropped, not passed on
     _door(db, u, screen); q = b.text.strip()
     from . import rji_support as S

@@ -1,3 +1,4 @@
+import { inkOn } from '../lib/contrast';
 import { useSwitch } from '../lib/config';
 // The 3D city inside VibeMap (screens/CityMap) and inside the map video maker (components/MapVideo). Server switch travelCity3d, OFF.
 // Drawn on this phone from our own cut of the open map. Old phones, a low battery (the person's choice) and a phone that can't draw it get the flat map.
@@ -77,7 +78,7 @@ export function City3dView({ side, at, look, setLook, name, moving, height, plac
   return <View>
     {!town.city || dead ? <Waiting part={town.part} height={height} err={dead ? $t('app.components.City3dView.cant', 'This phone can’t draw the 3D map. The flat map works here.') : town.err} onFlat={onFlat} />
       : <CityPicture city={town.city} still={still} play={false} moving={cars} height={height} onView={onView} onFail={() => setDead(true)} handlers={hands.panHandlers}>
-        {pins.map(x => <Pressable key={x.p.id} onPress={() => onPlace(x.p)} accessibilityRole="button" accessibilityLabel={x.p.name} hitSlop={8} style={{ position: 'absolute', left: x.left - 14, top: x.top - 28, width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: C.violet, borderWidth: 2, borderColor: '#fff' }}><Icon name="pin" size={14} color="#fff" /></Pressable>)}
+        {pins.map(x => <Pressable key={x.p.id} onPress={() => onPlace(x.p)} accessibilityRole="button" accessibilityLabel={x.p.name} hitSlop={8} style={{ position: 'absolute', left: x.left - 14, top: x.top - 28, width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: C.violet, borderWidth: 2, borderColor: '#fff' }}><Icon name="pin" size={14} color={inkOn(C.violet)} /></Pressable>)}
         <View style={{ position: 'absolute', right: 10, top: 10, gap: 8 }}>
           {([['plus', 0.75, $t('app.components.City3dView.nearer', 'Nearer')], ['minus', 1.33, $t('app.components.City3dView.further', 'Further away')]] as const).map(([n, k, l]) => <Pressable key={n} accessibilityRole="button" accessibilityLabel={l} onPress={() => setCam(c => nearer(c, k))} style={round(false)}>{n === 'plus' ? <Icon name="plus" size={20} color={C.ink} /> : <View style={{ width: 14, height: 2, borderRadius: 1, backgroundColor: C.ink }} />}</Pressable>)}
           {flyOn ? <Pressable accessibilityRole="button" accessibilityLabel={$t('app.components.City3dView.fly', 'Fly around')} accessibilityState={{ selected: flying }} onPress={() => setFlying(!flying)} style={round(flying)}><Text style={{ fontWeight: '800', color: flying ? '#fff' : C.ink }}>{$t('app.components.City3dView.fly_short', 'Fly')}</Text></Pressable> : null}

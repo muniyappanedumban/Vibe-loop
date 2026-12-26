@@ -1,4 +1,5 @@
-"""Live engines: the crowd and the talk. The same shapes as in engines27.py; drawn by assets/live/g_crowd.js. Every count is one the app or the server already has; nothing here keeps anything."""
+"""Live engines: the crowd and the talk. The same shapes as in engines27.py; drawn by assets/live/g_crowd.js. Every count is one the app or the server already has; nothing here keeps anything.
+The seven light games (108 to 114) stand at the end; four of them are played by the people of one chat (live_games.py, on the chat games that exist)."""
 # (key, id on the page, module, kind, needs, name, line)
 ENGINES = [
     ("crowdLights", "stadium", "glow", "normal", [], "Your word in crowd lights", "A drawn stadium crowd holds up its lights and writes a person's word. Tap to send a wave through it."),
@@ -18,6 +19,13 @@ ENGINES = [
     ("nextBall", "nextball", "glow", "normal", [], "Next ball game", "A game: call the next drawn ball and build a streak. No real match, no money, no points."),
     ("dayInSixty", "digest", "glow", "normal", [], "The day in sixty seconds", "What waits today and what is looked at nearby, as moving words cut to a beat. For the person's own eyes."),
     ("hotSeat", "hotseat", "glow", "normal", ["live"], "Hot seat for live questions", "In a live: the questions people asked fly in from the dark, and the host catches the next one to answer."),
+    ("ghostRun", "ghost", "glow", "normal", ["chatGames"], "Ghost run game", "A run through 24 gates of light, against one's own last run or one a friend showed in a chat. Nothing to win."),
+    ("shadowPose", "pose", "glow", "normal", ["chatGames"], "Shadow pose game", "A wall of light with a shape cut in it: move the hands and feet of a drawn figure to fit through."),
+    ("voiceFlyer", "flyer", "glow", "normal", ["chatGames"], "Voice flyer game", "A bird flown by voice or finger. Only how loud it is counts, on the phone. No sound is recorded or sent."),
+    ("secretDoor", "door", "hush", "normal", ["chatGames"], "Secret door game", "In a chat: two to four people each turn their own rings of one heavy door. It opens when all four are set."),
+    ("lightHockey", "hockey", "hush", "normal", ["chatGames"], "Light hockey game", "Two phones of one chat become one table for a puck of light. Also alone against the phone. No stakes."),
+    ("towerOfUs", "tower", "hush", "normal", ["chatGames"], "Tower of us game", "A tower of photo blocks: this week's photos of a chat, or one's own. The photos stay on the phone."),
+    ("laserLine", "laser", "glow", "normal", ["chatGames"], "Laser line puzzle", "One small puzzle a day: turn mirrors until the light arrives. It can be sent to a chat."),
 ]
 # (engine, setting, control on the page, label, type, default, help, limits, steps in one)
 _MORE = "People can choose another."
@@ -55,8 +63,18 @@ OPTIONS = [
     ("dayInSixty", "sixtyMood", "m", "The day in sixty seconds: mood", "enum", "Bold", _MORE, {"options": ["Bold", "Calm", "Neon"]}, 0),
     ("hotSeat", "seatSecs", "s", "Hot seat for live questions: seconds for an answer", "int", 60, "The ring only shows the time; nothing is cut off.", {"min": 20, "max": 120}, 1),
     ("hotSeat", "seatMost", "q", "Hot seat for live questions: questions in the air", "int", 5, "", {"min": 3, "max": 6}, 1),
+    ("ghostRun", "ghostSpeed", "s", "Ghost run game: speed (%)", "int", 100, "A friend's run is raced at the speed it was run.", {"min": 60, "max": 160}, 100),
+    ("shadowPose", "poseSpeed", "s", "Shadow pose game: speed of the wall (%)", "int", 100, "Played with a finger. Playing with the camera waits: the app has no part that reads a body yet.", {"min": 60, "max": 160}, 100),
+    ("shadowPose", "poseLight", "c", "Shadow pose game: light", "enum", "Amber", _MORE, {"options": ["Amber", "Violet", "Ice"]}, 0),
+    ("voiceFlyer", "flyerSpeed", "s", "Voice flyer game: speed (%)", "int", 100, "", {"min": 50, "max": 160}, 100),
+    ("voiceFlyer", "flyerOver", "v", "Voice flyer game: fly over", "enum", "Coast", _MORE, {"options": ["Coast", "Peaks", "Night town"]}, 0),
+    ("secretDoor", "doorMetal", "m", "Secret door game: metal", "enum", "Bronze", "The words behind the door are written by the person who makes it.", {"options": ["Bronze", "Steel", "Rose"]}, 0),
+    ("lightHockey", "hockeySpeed", "s", "Light hockey game: puck speed (%)", "int", 100, "", {"min": 70, "max": 160}, 100),
+    ("towerOfUs", "towerSwing", "s", "Tower of us game: swing speed (%)", "int", 100, "", {"min": 60, "max": 180}, 100),
+    ("laserLine", "laserLight", "c", "Laser line puzzle: light", "enum", "Red", _MORE, {"options": ["Red", "Green", "Blue"]}, 0),
 ]
 # they open inside another part of the app: no page of their own, no way in for RAJI
 IN_PLACE = ("groupSkyline", "liquidVote", "crowdCharge", "blindPick", "groupMosaic", "mindFloor", "contextLens", "replyGalaxy", "captionClash", "hotSeat")
 WORDS = {"crowdLights": ("crowd lights", "stadium lights"), "liveDial": ("live dial", "radio dial"), "roomRadar": ("room radar", "voice room radar"), "trendStorm": ("trend storm", "trend weather"),
-         "thirdUmpire": ("third umpire", "umpire game"), "nextBall": ("next ball", "next ball game"), "dayInSixty": ("day in sixty seconds", "sixty seconds")}
+         "thirdUmpire": ("third umpire", "umpire game"), "nextBall": ("next ball", "next ball game"), "dayInSixty": ("day in sixty seconds", "sixty seconds"),
+         "ghostRun": ("ghost run",), "shadowPose": ("shadow pose",), "voiceFlyer": ("voice flyer", "fly with my voice"), "secretDoor": ("secret door",), "lightHockey": ("light hockey",), "towerOfUs": ("tower of us", "photo tower"), "laserLine": ("laser line", "laser puzzle")}
