@@ -1,7 +1,8 @@
 // Every page at 320, 360, 768 and 1280 px: nothing sticks out sideways, no words are cut off or run out of their box, every button and link does
 // something, every picture loads, and controls are big enough for a thumb. Against the BUILT site (npm run build && npm run preview).
 // Usage: node tests/e2e/sizes.mjs [baseUrl] [/one/page ...]      CHROME=chrome uses the installed Chrome instead of Playwright's own.
-import { chromium } from 'playwright';
+// BROWSER=firefox or webkit (Safari's engine, and every browser on an iPhone) opens it there; Chrome's engine is Edge and Android too.
+import { chromium, firefox, webkit } from 'playwright';
 import { ROUTES } from '../../scripts/routes.mjs';
 
 const [first, ...rest] = process.argv.slice(2);
@@ -52,7 +53,7 @@ function look() {
 }
 
 const started = Date.now(); const faults = new Map(); const errors = new Set(); let done = 0;
-const browser = await chromium.launch(process.env.CHROME ? { channel: process.env.CHROME } : {});
+const browser = await ({ firefox, webkit }[process.env.BROWSER] ?? chromium).launch(process.env.CHROME ? { channel: process.env.CHROME } : {});
 const queue = [...paths];
 await Promise.all(Array.from({ length: TOGETHER }, async () => {
   const ctx = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: WIDTHS[0], height: 800 } });

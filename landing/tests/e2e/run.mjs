@@ -1,6 +1,6 @@
 // End-to-end journeys against the BUILT site (npm run build && npm run preview). Usage: node tests/e2e/run.mjs [baseUrl] [words: only the checks with these words in their name]
 // Prints PASS/FAIL per check and writes evidence/e2e-report.json. Exit code 1 if anything failed.
-import { chromium } from 'playwright';
+import { chromium, firefox, webkit } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { ROUTES } from '../../scripts/routes.mjs';
@@ -15,11 +15,11 @@ const check = async (name, fn) => {
 };
 const assert = (c, m) => { if (!c) throw new Error(m); };
 
-const browser = await chromium.launch(process.env.CHROME ? { channel: process.env.CHROME } : {});      // CHROME=chrome uses the installed Chrome
+const browser = await ({ firefox, webkit }[process.env.BROWSER] ?? chromium).launch(process.env.CHROME ? { channel: process.env.CHROME } : {});      // CHROME=chrome uses the installed Chrome; BROWSER=firefox or webkit (Safari, iPhone)
 const desktop = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
-const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, ...(process.env.BROWSER === 'firefox' ? {} : { isMobile: true }) });
 const consoleErrors = [];
-for (const ctx of [desktop, mobile]) ctx.on('page', p => { p.on('console', m => m.type() === 'error' && consoleErrors.push(`${p.url()}: ${m.text()}`)); p.on('pageerror', e => consoleErrors.push(`${p.url()}: ${e}`)); });
+for (const ctx of [desktop, mobile]) ctx.on('page', p => { p.on('console', m => m.type() === 'error' && consoleErrors.push(`${m.location()?.url || p.url()}: ${m.text()}`)); p.on('pageerror', e => consoleErrors.push(`${p.url()}: ${e}`)); });
 const page = await desktop.newPage();
 
 await check('J1 home explains LoopVib and where it is made', async () => {
@@ -117,7 +117,7 @@ await check('J10 every route works on direct load + refresh, with its own title'
   const titles = new Set();
   for (const r of ROUTES) {
     const res = await page.goto(base + r.path);
-    assert(res.status() === 200, `${r.path} → ${res.status()}`);
+    assert([200, 304].includes(res.status()), `${r.path} → ${res.status()}`);      // 304: Firefox asks whether its copy is still right
     await page.reload();
     const t = await page.title(); assert(t === r.title, `${r.path} title "${t}"`); titles.add(t);
   }
@@ -127,9 +127,9 @@ await check('J10 every route works on direct load + refresh, with its own title'
 });
 
 await check('Keyboard: skip link and visible focus', async () => {
-  await page.goto(base + '/');
-  await page.keyboard.press('Tab');
-  assert(await page.evaluate(() => document.activeElement?.textContent) === 'Skip to content', 'skip link not first');
+  let first = '';      // Safari on a Mac goes to links with Option and Tab
+  for (const keys of ['Tab', 'Alt+Tab']) { await page.goto(base + '/'); await page.keyboard.press(keys); first = await page.evaluate(() => document.activeElement?.textContent); if (first === 'Skip to content') break; }
+  assert(first === 'Skip to content', 'skip link not first');
   const shadow = await page.evaluate(() => getComputedStyle(document.activeElement).boxShadow);
   assert(shadow && shadow !== 'none', 'no focus ring');
   await page.keyboard.press('Enter');
@@ -211,7 +211,7 @@ await check('Scroll-reveal: with motion on, every revealed element ends fully vi
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const p = await ctx.newPage(); const hidden = [];
   for (const r of ['/', '/about', '/creators', '/products/nxa-ride', '/safety']) {
-    await p.goto(base + r);
+    await p.goto(base + r); await p.locator('.reveal').first().waitFor({ state: 'attached', timeout: 8000 }).catch(() => {});
     const tagged = await p.locator('.reveal').count();
     await p.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 300) { window.scrollTo(0, y); await new Promise(d => requestAnimationFrame(() => requestAnimationFrame(d))); await new Promise(res => setTimeout(res, 40)); } });
     await p.waitForTimeout(900);
