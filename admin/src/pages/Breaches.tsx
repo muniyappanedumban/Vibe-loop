@@ -5,6 +5,7 @@ import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { Off } from '../TurnOn';
 import { istToMs } from '../schedules';
+import { WorkLine, useUrgentFirst } from './WorkMeta';
 
 type Breach = { id: string; title: string; detail: string; status: string; dataTypes?: string[]; usersAffected?: number; usersListed: number; usersPending: boolean; usersNotified?: number; usersNotifiedAt?: number;
   discoveredAt: number; boardDueAt: number; boardOverdue: boolean; boardNotifiedAt?: number; boardReference?: string; containedAt?: number; rootCause?: string; timeline: { at: number; by: string; note: string }[] };
@@ -18,7 +19,7 @@ function One({ b, done }: { b: Breach; done: () => void }) {
   const patch = (body: Record<string, unknown>, ok: string) => run(() => api(base, { method: 'PATCH', body }), ok);
   const addPeople = () => run(async () => { const l = ids(more); for (let i = 0; i < l.length; i += 20000) await api(base, { method: 'PATCH', body: { addUserIds: l.slice(i, i + 20000) } }); setMore(''); }, 'Added');
   return <Card title={b.title} extra={<Pill tone={b.status === 'resolved' ? 'green' : b.boardOverdue ? 'red' : 'amber'}>{b.status === 'resolved' ? 'Resolved' : b.boardOverdue ? 'Board notice overdue' : 'Open'}</Pill>}>
-    {b.detail ? <p>{b.detail}</p> : null}
+    {b.status !== 'resolved' ? <WorkLine q="breaches" id={b.id} at={b.discoveredAt} label={b.title} /> : null}{b.detail ? <p>{b.detail}</p> : null}
     <ul className="small"><li>Found {when(b.discoveredAt)}. {b.boardNotifiedAt ? `The Board was told ${when(b.boardNotifiedAt)}${b.boardReference ? `, reference ${b.boardReference}` : ''}.` : `Tell the Board by ${when(b.boardDueAt)}.`}</li>
       <li>{b.usersAffected ?? 0} people affected, {b.usersListed} listed, {b.usersNotified ?? 0} told{b.usersNotifiedAt ? ` (last ${when(b.usersNotifiedAt)})` : ''}. {b.dataTypes?.length ? `Data: ${b.dataTypes.join(', ')}.` : ''}</li>
       <li>{b.containedAt ? `Stopped ${when(b.containedAt)}.` : 'Not stopped yet.'}</li></ul>
@@ -38,7 +39,7 @@ function One({ b, done }: { b: Breach; done: () => void }) {
 
 const NEW = { title: '', detail: '', found: '', types: '', affected: '' };
 export function Breaches() {
-  const { Card } = KIT; const r = useApi<Breach[]>('/admin/privacy/breaches'); const [f, setF] = useState(NEW); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
+  const { Card } = KIT; const first = useUrgentFirst('breaches'); const r = useApi<Breach[]>('/admin/privacy/breaches'); const [f, setF] = useState(NEW); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   const open = async () => { setBusy(true); setMsg('');
     try { await api('/admin/privacy/breaches', { method: 'POST', body: { title: f.title.trim(), detail: f.detail.trim(), discoveredAt: istToMs(f.found), dataTypes: f.types.split(',').map(x => x.trim()).filter(Boolean).slice(0, 30), usersAffected: Math.max(0, Math.round(Number(f.affected) || 0)) } }); setF(NEW); r.reload(); }
     catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
@@ -49,6 +50,6 @@ export function Breaches() {
         <input aria-label="Kinds of data" placeholder="Data, e.g. email, phone" value={f.types} onChange={e => setF({ ...f, types: e.target.value })} /><input aria-label="How many people" type="number" min={0} placeholder="How many people" value={f.affected} onChange={e => setF({ ...f, affected: e.target.value })} /></div>
       <textarea aria-label="Details" rows={3} maxLength={5000} placeholder="Details" value={f.detail} onChange={e => setF({ ...f, detail: e.target.value })} />
       <button className="btn sm" disabled={busy || f.title.trim().length < 3} onClick={open}>Record</button>{msg ? <p role="alert" className="small">{msg}</p> : null}</Card>
-    {r.error ? <Off r={r} /> : !r.data ? <p className="muted">Loading…</p> : !r.data.length ? <p className="muted">No breaches recorded.</p> : r.data.map(b => <One key={b.id} b={b} done={r.reload} />)}
+    {r.error ? <Off r={r} /> : !r.data ? <p className="muted">Loading…</p> : !r.data.length ? <p className="muted">No breaches recorded.</p> : first(r.data, b => b.status !== 'resolved' && b.id).map(b => <One key={b.id} b={b} done={r.reload} />)}
   </div>;
 }

@@ -6,6 +6,7 @@ import { api, useApi } from '../api';
 import { Off, Quiet } from '../TurnOn';
 import { ask, sure } from '../Ask';
 import { firstPick, importedSay, numbers, type Imported, type Utr } from '../utrModel';
+import { WorkLine, useUrgentFirst } from './WorkMeta';
 
 type Kind = { kind: string; name: string; mode: string };
 type Modes = { kinds: Kind[]; modes: string[]; direct: { upiId: string; payee: string; needs: string | null; qr?: string; bank?: string; accountSet?: boolean; accountEnd?: string; ifsc?: string } };
@@ -28,14 +29,14 @@ export function SellerWays({ write }: { write: boolean }) {
 
 function UtrRow({ u, later, write, decide }: { u: Utr; /** staff had not found it before */ later?: boolean; write: boolean; decide: (u: Utr, ok: boolean, utr?: string) => void }) {
   const all = numbers(u), [no, setNo] = useState(firstPick(u));
-  return <tr><td>{when(u.at)}</td><td>{u.orderId}</td><td>{rs(u.amount)}</td>
+  return <tr><td>{when(u.at)}</td><td>{u.orderId}{later ? null : <WorkLine q="upi" id={u.orderId} at={u.at} label={`the payment ${u.orderId}`} />}</td><td>{rs(u.amount)}</td>
     <td>{all.length > 1 ? <select aria-label={`Which number did you find for ${u.orderId}?`} value={no} disabled={!write} onChange={e => setNo(e.target.value)}>{all.map((n, i) => <option key={n} value={n}>{n}{i ? ' (sent before)' : ''}</option>)}</select> : u.utr}{u.inBank ? <div className="small">The bank statement shows {all.length > 1 ? u.inBank : 'it'}</div> : null}</td><td>{u.to ?? '—'}</td>
     <td>{write ? <span className="row"><button className="btn sm" onClick={() => decide(u, true, no)}>{later ? 'Found now' : 'Paid'}</button>{later ? null : <button className="btn sm ghost" onClick={() => decide(u, false)}>Not found</button>}</span> : null}</td></tr>;
 }
 const UTR_HEAD = <thead><tr><th>Sent</th><th>Order</th><th>Amount</th><th>UTR</th><th>Paid to</th><th /></tr></thead>;
 
 export function UtrChecks({ write }: { write: boolean }) {
-  const { Card } = KIT; const l = useApi<{ items: Utr[] }>('/admin/money/utr-checks'), old = useApi<{ items: Utr[] }>('/admin/money/utr-checks?state=refused'), odd = useApi<{ items: { kind: string; utr: string; detail: string; at: number }[] }>('/admin/money/utr-statement/alerts'); const [msg, setMsg] = useState('');
+  const { Card } = KIT; const first = useUrgentFirst('upi'); const l = useApi<{ items: Utr[] }>('/admin/money/utr-checks'), old = useApi<{ items: Utr[] }>('/admin/money/utr-checks?state=refused'), odd = useApi<{ items: { kind: string; utr: string; detail: string; at: number }[] }>('/admin/money/utr-statement/alerts'); const [msg, setMsg] = useState('');
   const again = () => { l.reload(); old.reload(); odd.reload(); };
   const decide = async (u: Utr, ok: boolean, utr?: string) => {
     setMsg(''); const past = ok && old.data?.items.some(x => x.orderId === u.orderId); if (past && !await sure(`Is ${rs(u.amount)} with the number ${utr} in the bank now? What the person bought opens at once.`)) return;
@@ -48,7 +49,7 @@ export function UtrChecks({ write }: { write: boolean }) {
     {write ? <div className="row wrap"><label className="btn sm">Import bank statement (CSV)<input type="file" accept=".csv,text/csv" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; void statement(f); }} /></label>
       <span className="muted small">When the bank statement shows the same payment reference (UTR) and amount, the order is marked paid.</span></div> : null}
     {l.error ? <Off r={l} /> : !l.data ? <p className="loading">Loading…</p> : !l.data.items.length ? <p className="muted">Nothing waiting.</p>
-      : <table>{UTR_HEAD}<tbody>{l.data.items.map(u => <UtrRow key={u.orderId + u.utr} u={u} write={write} decide={(...x) => void decide(...x)} />)}</tbody></table>}
+      : <table>{UTR_HEAD}<tbody>{first(l.data.items, u => u.orderId).map(u => <UtrRow key={u.orderId + u.utr} u={u} write={write} decide={(...x) => void decide(...x)} />)}</tbody></table>}
     {msg ? <p className="small" role="status">{msg}</p> : null}
     {old.data?.items.length ? <details open={old.data.items.some(u => u.inBank)}><summary>Not found before, and still not paid ({old.data.items.length})</summary><p className="small muted">The money can come later, or somebody overlooked it. If you find it now, the payment is completed as usual.</p>
       <table>{UTR_HEAD}<tbody>{old.data.items.map(u => <UtrRow key={u.orderId + u.utr} later u={u} write={write} decide={(...x) => void decide(...x)} />)}</tbody></table></details> : null}
@@ -57,7 +58,7 @@ export function UtrChecks({ write }: { write: boolean }) {
 }
 
 export function PayProblems({ write }: { write: boolean }) {
-  const { Card } = KIT; const l = useApi<{ items: Problem[] }>('/admin/money/pay-problems'); const [msg, setMsg] = useState('');
+  const { Card } = KIT; const first = useUrgentFirst('payproblems'); const l = useApi<{ items: Problem[] }>('/admin/money/pay-problems'); const [msg, setMsg] = useState('');
   const answer = async (p: Problem, state: 'solved' | 'turned_down') => {
     const note = await ask('Your answer to the payer'); if (!note || note.trim().length < 3) return;
     try { await api(`/admin/money/pay-problems/${encodeURIComponent(p.orderId)}`, { method: 'POST', body: { state, note } }); l.reload(); setMsg('Answered'); } catch (e) { setMsg((e as Error).message); }
@@ -65,7 +66,7 @@ export function PayProblems({ write }: { write: boolean }) {
   return <Card title="Problems with UPI payments">
     <p className="small muted">Payments to the company or to a store, with no gateway to ask. Answering moves no money: a payment found is marked under UTRs to check, money a store owes back under its refunds by hand.</p>
     {l.error ? <Off r={l} /> : !l.data ? <p className="loading">Loading…</p> : !l.data.items.length ? <p className="muted">No open problems.</p>
-      : <table><thead><tr><th>Told</th><th>Order</th><th>Paid to</th><th>Amount</th><th>Problem</th><th /></tr></thead><tbody>{l.data.items.map(p => <tr key={p.orderId}><td>{when(p.at)}</td><td>{p.orderId}</td><td>{p.way === 'seller' ? 'Store' : 'Company'}</td><td>{rs(p.amount)}</td>
+      : <table><thead><tr><th>Told</th><th>Order</th><th>Paid to</th><th>Amount</th><th>Problem</th><th /></tr></thead><tbody>{first(l.data.items, p => p.orderId).map(p => <tr key={p.orderId}><td>{when(p.at)}</td><td>{p.orderId}<WorkLine q="payproblems" taken id={p.orderId} at={p.at} label={`the problem of ${p.orderId}`} /></td><td>{p.way === 'seller' ? 'Store' : 'Company'}</td><td>{rs(p.amount)}</td>
         <td>{p.whatName}{p.utr ? `, UTR ${p.utr}` : ''}<div className="small muted">{p.text}</div></td>
         <td>{write ? <span className="row"><button className="btn sm ghost" onClick={async () => { const note = await ask('Note for taking or escalating'); if (!note || note.trim().length < 3) return; const esc = !!(await ask('Escalate to a senior? Type yes', '')); try { await api(`/admin/money/pay-problems/${encodeURIComponent(p.orderId)}/take`, { method: 'POST', body: { note, escalate: esc } }); l.reload(); setMsg(esc ? 'Escalated' : 'Taken'); } catch (e) { setMsg((e as Error).message); } }}>{p.escalated ? 'Escalated' : p.owner ? `With ${p.owner}` : 'Take'}</button><button className="btn sm" onClick={() => void answer(p, 'solved')}>Solved</button><button className="btn sm ghost" onClick={() => void answer(p, 'turned_down')}>Turn down</button></span> : null}</td></tr>)}</tbody></table>}
     {msg ? <p className="small" role="status">{msg}</p> : null}

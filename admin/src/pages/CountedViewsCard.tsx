@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
+import { dueFromDay } from '../workMeta';
+import { WorkLine, useUrgentFirst } from './WorkMeta';
 
 type Row = { id: string; day: string; kind: 'video' | 'live'; by: string; seen: number; counted: number; held: number; watchSec: number; leftOut: Record<string, number>; state: string; why: string[]; decidedBy: string; note: string };
 type Held = { on: boolean; waiting: number; items: Row[] };
@@ -18,7 +20,7 @@ const OUT: Record<string, string> = { short: 'watched too short', own: 'own', st
 const day = (ms: number) => new Date(ms).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 
 export default function CountedViewsCard() {
-  const { Card, Pill } = KIT; const [d, setD] = useState<Held | null>(null); const [r, setR] = useState<Rules | null>(null); const [f, setF] = useState<Record<string, string>>({}); const [why, setWhy] = useState('');
+  const { Card, Pill } = KIT; const first = useUrgentFirst('countedviews'); const [d, setD] = useState<Held | null>(null); const [r, setR] = useState<Rules | null>(null); const [f, setF] = useState<Record<string, string>>({}); const [why, setWhy] = useState('');
   const [state, setState] = useState<'held' | 'decided'>('held'); const [notes, setNotes] = useState<Record<string, string>>({}); const [msg, setMsg] = useState(''); const [whole, setWhole] = useState(false); const [busy, setBusy] = useState(false);
   const load = useCallback(() => api<Held>(`/admin/counted-views?state=${state}`).then(setD).catch(e => setMsg((e as Error).message)), [state]);
   const fill = (x: Rules) => { setR(x); setF(Object.fromEntries(Object.keys(x.between).map(k => [k, x.rules[k] == null ? '' : String(x.rules[k])]))); };
@@ -33,10 +35,10 @@ export default function CountedViewsCard() {
     <p className="muted">One row is one video and one day. A creator sees the reasons as numbers, never who watched. {d && !d.on ? <Pill tone="gray">switch is off</Pill> : null}</p>
     {d && state === 'held' && d.items.length > 1 ? <label><input type="checkbox" checked={whole} onChange={e => setWhole(e.target.checked)} /> My decision is for all waiting videos of the same creator and day</label> : null}
     {msg ? <p role="status">{msg}</p> : null}
-    {!d ? (msg ? null : <p>Loading…</p>) : d.items.length ? <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr><th>Video</th><th>Views</th><th>Why it waits</th><th>Your decision</th></tr></thead><tbody>{d.items.map(x => { const k = x.id + x.day; return <tr key={k}>
+    {!d ? (msg ? null : <p>Loading…</p>) : d.items.length ? <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr><th>Video</th><th>Views</th><th>Why it waits</th><th>Your decision</th></tr></thead><tbody>{first(d.items, x => x.state === 'held' && `${x.id}:${x.day}`).map(x => { const k = x.id + x.day; return <tr key={k}>
       <td><b>{x.by || 'A creator'}</b><br />{x.day}{x.kind === 'live' ? ', live' : ''}<br /><span className="mono muted">{x.id}</span></td>
       <td>{x.seen} seen<br />{x.held ? `${x.held} waiting` : `${x.counted} counted`}<br /><span className="muted">{Math.round(x.watchSec / 60)} min watched</span>{Object.keys(x.leftOut).length ? <><br /><span className="muted">Left out: {list(x.leftOut)}</span></> : null}</td>
-      <td>{x.why.map(w => WHY[w] ?? w).join(', ') || 'Nothing odd'}{x.decidedBy ? <><br /><span className="muted">{x.decidedBy}: {x.note}</span></> : null}</td>
+      <td>{x.state === 'held' ? <WorkLine q="countedviews" id={`${x.id}:${x.day}`} at={dueFromDay(x.day)} label={`${x.id} on ${x.day}`} /> : null}{x.why.map(w => WHY[w] ?? w).join(', ') || 'Nothing odd'}{x.decidedBy ? <><br /><span className="muted">{x.decidedBy}: {x.note}</span></> : null}</td>
       <td><input aria-label={`Reason for ${x.id} on ${x.day}`} placeholder="Reason" maxLength={300} value={notes[k] ?? ''} onChange={e => setNotes({ ...notes, [k]: e.target.value })} />
         <div className="row">{x.state === 'held' || !x.counted ? <button type="button" className="btn sm ghost" disabled={busy || (notes[k] ?? '').trim().length < 5} onClick={() => decide(x, true)}>Count them</button> : null}
           {x.state === 'held' || x.counted ? <button type="button" className="btn sm danger" disabled={busy || (notes[k] ?? '').trim().length < 5} onClick={() => decide(x, false)}>Leave out</button> : null}</div></td></tr>; })}</tbody></table></div>

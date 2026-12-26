@@ -5,6 +5,7 @@ import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { Off, SwitchHere } from '../TurnOn';
 import { ask } from '../Ask';
+import { WorkLine, useUrgentFirst } from './WorkMeta';
 
 type Needs = { phone: boolean; email: boolean; papers: boolean };
 type Level = { id?: string; name: string; about: string; kinds: string[]; tools: string[]; badge: boolean; contact: boolean; open: boolean; on: boolean; needs: Needs; terms: string; people?: number; fee?: '' | 'creator' | 'brand'; feeDays?: number; auto?: boolean };
@@ -31,7 +32,7 @@ export function SpecialDesk() {
 }
 
 function People({ lv, changed }: { lv: Levels; changed: () => void }) {
-  const { Card } = KIT; const [show, setShow] = useState('asked'), [find, setFind] = useState(''), [who, setWho] = useState(''), [busy, setBusy] = useState(false), [msg, setMsg] = useState('');
+  const { Card } = KIT; const first = useUrgentFirst('special'); const [show, setShow] = useState('asked'), [find, setFind] = useState(''), [who, setWho] = useState(''), [busy, setBusy] = useState(false), [msg, setMsg] = useState('');
   const r = useApi<{ items: Edition[] }>(`/admin/special?show=${show}${who ? `&who=${encodeURIComponent(who)}` : ''}`); const on = lv.items.filter(l => l.on);
   const [f, setF] = useState({ who: '', level: '', kind: '', start: '', end: '', brands: '', contact: '', goalWhat: 'orders', goalN: '' }); const level = on.find(l => l.id === f.level);
   const run = async (fn: () => Promise<unknown>, done = 'Saved successfully.') => { if (busy) return false; setBusy(true); try { await fn(); setMsg(done); r.reload(); changed(); return true; } catch (e) { setMsg((e as Error).message); return false; } finally { setBusy(false); } };
@@ -53,7 +54,7 @@ function People({ lv, changed }: { lv: Levels; changed: () => void }) {
     </Card>
     <Card title="People" extra={<div className="row wrap"><input aria-label="Find a person" placeholder="@ID" value={find} onChange={e => setFind(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') setWho(find.trim()); }} /><button className="btn sm ghost" disabled={find.trim() === who} onClick={() => setWho(find.trim())}>Find</button>
       {who ? <button className="btn sm ghost" onClick={() => { setWho(''); setFind(''); }}>Everybody</button> : <select aria-label="Which people" value={show} onChange={e => setShow(e.target.value)}>{SHOW.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>}</div>}>
-      {r.error ? <Off r={r} /> : !r.data ? <p className="muted">Loading…</p> : !r.data.items.length ? <p className="muted">Nobody here.</p> : r.data.items.map(x => <Person key={x.id} x={x} busy={busy} run={run} />)}
+      {r.error ? <Off r={r} /> : !r.data ? <p className="muted">Loading…</p> : !r.data.items.length ? <p className="muted">Nobody here.</p> : first(r.data.items, x => x.state === 'asked' && `${x.userId}:${x.id}`).map(x => <Person key={x.id} x={x} busy={busy} run={run} />)}
     </Card></>;
 }
 
@@ -64,7 +65,7 @@ function Person({ x, busy, run }: { x: Edition; busy: boolean; run: (fn: () => P
   const numbers = () => run(async () => setM(await api<Month>(`${path}/month${month ? `?month=${month}` : ''}`)), '');
   const runs = ['proof', 'soon', 'on', 'paused'].includes(x.state);
   return <div className="mt"><div className="row wrap"><b>{x.name}</b><span className="muted small">{x.handle} · {x.levelName} · {KIND[x.kind] ?? x.kind} · {x.number}</span><Pill tone={s[1]}>{s[0]}</Pill>{x.end ? <span className="small muted">{date(x.start)} to {date(x.end)}</span> : null}<button className="btn sm ghost" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Close' : 'Open'}</button></div>
-    {x.words ? <p className="small">{x.words}</p> : null}
+    {x.state === 'asked' ? <WorkLine q="special" id={`${x.userId}:${x.id}`} at={x.history.filter(h => h.what === 'asked').pop()?.at} label={x.name} /> : null}{x.words ? <p className="small">{x.words}</p> : null}
     {open ? <div className="grid"><p className="small">Phone {x.phone ? 'proved' : 'not proved'} · e-mail {x.email ? 'proved' : 'not proved'}{x.missing.includes('fee') ? ' · waits for the payment' : ''}{x.paidUntil ? ` · paid until ${date(x.paidUntil)}` : ''}{x.missing.includes('papers') ? ' · papers needed' : x.papersOk ? ' · papers accepted' : ''}{x.yesAt ? ` · said yes on ${date(x.yesAt)}` : ''}{x.pausedUntil ? ` · paused until ${date(x.pausedUntil)}` : ''}{x.note ? ` · ${x.note}` : ''}</p>
       {x.evidence.length ? <div className="row wrap">{x.evidence.map((f, i) => <CaseFile key={f} url={`/admin/case-files/special/${encodeURIComponent(x.userId)}/${encodeURIComponent(x.id)}/${f.slice(7)}`} label={`file ${i + 1}`} />)}{!x.papersOk && ['invited', 'asked', 'proof'].includes(x.state) ? <button className="btn sm prism" disabled={busy} onClick={() => act('papers')}>The papers are right</button> : null}</div> : null}
       <div className="row wrap">{x.state === 'asked' ? <><label className="small">Last day <input type="date" value={end} onChange={e => setEnd(e.target.value)} /></label><button className="btn sm prism" disabled={busy || !end} onClick={() => act('allow', { end: dayMs(end, true) })}>Allow</button><button className="btn sm ghost" disabled={busy} onClick={() => act('refuse')}>Refuse</button></> : null}

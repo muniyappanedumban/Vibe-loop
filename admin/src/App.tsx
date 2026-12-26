@@ -95,6 +95,7 @@ import { AdminPages, useHiddenPages } from './pages/AdminPages';
 import { SHOW_IN_MENU } from './wayfinder'; import { FindHelper } from './pages/FindHelper';
 import { AdminTour, startTour } from './pages/AdminTour';
 import type { ApiUser, Overview, MoneyNow, Report, ApiPayout, AuditRow, PrivacyReq, ApiAnnouncement, SearchResult, KV } from './api';
+import { WorkLine, useUrgentFirst } from './pages/WorkMeta';
 import { HeldVideo, heldFilter, useCalm } from './calmView';   // L1530 calm viewing for staff
 // Admin speed (vl9, 21 Dec): pages used only by the page switch load when opened, not with the panel.
 const ConnectionsDesk = lazy(() => import('./pages/ConnectionsDesk').then(m => ({ default: m.ConnectionsDesk })));
@@ -843,9 +844,9 @@ function Dashboard() {
   const act = useApi<{ series: { day: string; dau: number }[] }>(may('analytics.read') ? '/admin/analytics/active?days=7' : null);
   return <Gate rs={[ov, ...(may('config.read') ? [kill] : []), ...(may('audit.read') ? [audit] : [])]}>{() => {
     const o = ov.data!; const kills = Object.values(kill.data ?? {}).filter(v => v?.on).length;
-    const fresh = <Fresh at={ov.at} reload={ov.reload} loading={ov.loading} />; const crit = criticalLines(o, kills, health.data ? true : health.error ? false : null);      // UX 55, 58
+    const fresh = <Fresh at={ov.at} reload={ov.reload} loading={ov.loading} />; const crit = criticalLines(o, kills, health.data ? true : health.error ? false : null), work = queueRows(o);      // UX 55, 58
     return <>
-      {crit.length ? <div className="critbox" role="alert"><b>Needs someone now</b><ul>{crit.map(l => <li key={l}>{l}</li>)}</ul></div> : null}
+      {crit.length ? <div className="critbox" role="alert"><b>Needs someone now</b><ul>{crit.map(l => <li key={l.text}>{l.to ? <a className="link" href={`#/${l.to}`}>{l.text}</a> : l.text}</li>)}</ul></div> : null}
       <div className="hero">
         <div><h2>Today on LoopVib</h2><p>Every number below is real and comes from the server. {health.data ? 'The server is working.' : health.error ? 'The server did not answer the health check.' : 'Checking the server…'}</p></div>
         <div className="hero-ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" stroke="#EFEFF2" strokeWidth="12" fill="none" /><circle cx="60" cy="60" r="50" stroke="url(#lg2)" strokeWidth="12" fill="none" strokeDasharray="314" strokeDashoffset={314 * (1 - Math.min(1, o.creators / Math.max(1, o.users)))} strokeLinecap="round" transform="rotate(-90 60 60)" /><defs><linearGradient id="lg2"><stop offset="0" stopColor="#5B4CF5" /><stop offset=".6" stopColor="#5B4CF5" /><stop offset="1" stopColor="#5B4CF5" /></linearGradient></defs></svg><div><strong>{o.creators}</strong><span>Creators of {o.users}</span></div></div>
@@ -864,8 +865,9 @@ function Dashboard() {
       {may('config.read') ? <DashConfig /> : null}
       <div className="grid g2-1">
         {act.data && act.data.series.length > 1 ? <Card title="Active accounts per day" extra={<div className="row"><Fresh at={act.at} reload={act.reload} loading={act.loading} /><a className="link" href="#/analytics">More →</a></div>}><LineChart data={act.data.series.map(x => x.dau)} labels={act.data.series.map(x => x.day.slice(8))} /></Card> : null}
-        <Card title="Queues" extra={fresh}>
-          <ul className="queues">{queueRows(o).map(q => <li key={q.key} className={q.bad ? 'bad' : ''}><a href={`#/${q.to}`}><Icon name={q.icon} /><span>{q.name}</span><b>{q.n.toLocaleString('en-IN')}</b></a></li>)}</ul>
+        <Card title={work.total ? `Work that waits: ${work.total.toLocaleString('en-IN')}` : 'Work queues'} extra={fresh}>
+          {work.waiting.length ? <ul className="queues">{work.waiting.map(q => <li key={q.key} className={q.bad ? 'bad' : ''}><a href={`#/${q.page}`}><Icon name={q.page} /><span>{q.name}</span><b>{q.n.toLocaleString('en-IN')}</b></a></li>)}</ul> : <p className="muted">Nothing waits for you.</p>}
+          {work.empty.length ? <details className="mt"><summary className="small">{work.empty.length} empty</summary><p className="small">{work.empty.map((q, i) => <span key={q.key}>{i ? ' · ' : ''}<a className="link" href={`#/${q.page}`}>{q.name}</a></span>)}</p></details> : null}
         </Card>
       </div>
       {audit.data ? <Card title="Recent admin activity" extra={<div className="row"><Fresh at={audit.at} reload={audit.reload} loading={audit.loading} /><a className="link" href="#/audit">Open the history →</a></div>}><AuditTable rows={audit.data} /></Card> : null}
@@ -956,6 +958,7 @@ function ReportedContent({ id }: { id: string }) {
     {d.media.map((m, i) => <CaseFile key={m} url={`/admin/case-files/report/${id}/${m.replace(/^\/media\//, '')}`} label={`file ${i + 1}`} />)}<Suspense fallback={null}><ReportShots id={id} /></Suspense></div>;
 }
 function Moderation() {
+  const first = useUrgentFirst('reports');
   const r = useApi<Report[]>('/admin/reports');
   const st = useSettings();
   const { run, busy } = useAct();
@@ -975,9 +978,9 @@ function Moderation() {
       </div>
       <Card title="Review queue" extra={<div className="row"><LivePill /><Tabs v={tab} set={setTab} opts={[['pending', 'Open'], ['all', 'All']]} /></div>}>
         <p className="note">Choose a reason code before approving, removing or escalating. The server refuses a decision without one. Removing takes the content down and tells both people. Your decision counts for every open report about the same thing.</p>
-        <div className="mlist">{list.map(m => <div key={m.id} className="mitem">
+        <div className="mlist">{first(list, m => open(m) && m.id).map(m => <div key={m.id} className="mitem">
           <div className="thumb" />
-          <div className="grow"><b>{m.reason}</b><small>target {String(m.target).startsWith('town:') ? <><b>Hood</b> <code>{String(m.target).slice(5)}</code> <a href="#chat">Hush &amp; Hoods</a></> : <code>{m.target}</code>} {m.reporter ? ` · reported by ${m.reporter}` : ''} · {when(m.at)}</small><code>{m.id}{m.reasonCode ? ' · ' + m.reasonCode : ''}</code><ReportedContent id={m.id} /></div>
+          <div className="grow"><b>{m.reason}</b><small>target {String(m.target).startsWith('town:') ? <><b>Hood</b> <code>{String(m.target).slice(5)}</code> <a href="#chat">Hush &amp; Hoods</a></> : <code>{m.target}</code>} {m.reporter ? ` · reported by ${m.reporter}` : ''} · {when(m.at)}</small><code>{m.id}{m.reasonCode ? ' · ' + m.reasonCode : ''}</code>{open(m) ? <WorkLine q="reports" id={m.id} at={m.at} label={`the report ${m.id}`} /> : null}<ReportedContent id={m.id} /></div>
           <St v={m.status} />
           {open(m) && <div className="row">
             <select aria-label="Reason code" value={codes[m.id] ?? ''} onChange={e => setCodes(c => ({ ...c, [m.id]: e.target.value }))}>
@@ -993,6 +996,7 @@ function Moderation() {
 }
 
 function Payouts() {
+  const first = useUrgentFirst('payouts');
   const [sending, setSending] = useState<string | null>(null);
   const r = useApi<ApiPayout[]>('/admin/payouts');
   const kill = useKv<{ on: boolean }>('kill');
@@ -1013,7 +1017,7 @@ function Payouts() {
       {sending ? <PayoutSend key={sending} id={sending} close={() => setSending(null)} changed={r.reload} /> : null}
       <Card title="Pending approvals" extra={<LivePill />}>
         <table><thead><tr><th>ID</th><th>Creator</th><th>Amount</th><th>Requested</th><th /></tr></thead><tbody>
-          {pend.map(p => <tr key={p.id}><td className="mono">{p.id}</td><td><b><Who id={p.creatorId}>{p.creator}</Who></b>{p.hold ? <><br /><small role="note"><b>Payouts on hold</b>: {p.hold.reason}, since {when(p.hold.at)} ({p.hold.by})</small></> : null}</td><td className="num">{inr(p.amount)}</td><td className="muted">{when(p.at)}</td>
+          {first(pend, p => p.id).map(p => <tr key={p.id}><td className="mono">{p.id}</td><td><b><Who id={p.creatorId}>{p.creator}</Who></b>{p.hold ? <><br /><small role="note"><b>Payouts on hold</b>: {p.hold.reason}, since {when(p.hold.at)} ({p.hold.by})</small></> : null}<WorkLine q="payouts" id={p.id} at={p.at} label={`the payout ${p.id}`} /></td><td className="num">{inr(p.amount)}</td><td className="muted">{when(p.at)}</td>
             <td className="r">{pending?.id === p.id ? <div className="confirm"><span>Approval token <code>{pending.tokenId}</code> · expires {when(pending.expiresAt)}</span>
               <button disabled={busy} className={'btn sm ' + (pending.decision === 'approved' ? 'prism' : 'danger')} onClick={confirm}>Confirm {pending.decision === 'approved' ? 'approve' : 'reject'}</button>
               <button className="btn sm ghost" onClick={() => setPending(null)}>Cancel</button></div>
@@ -1091,12 +1095,13 @@ function Audit() {
 }
 
 function Privacy() {
+  const first = useUrgentFirst('privacy');
   const r = useApi<PrivacyReq[]>('/admin/privacy');
   const { run, busy } = useAct();
   return <Gate rs={[r]}>{() => {
     return <div className="grid g2-1">
       <Card title="Data subject requests" extra={<LivePill />}><table><thead><tr><th>ID</th><th>User</th><th>Type</th><th>Received</th><th>Status</th><th /></tr></thead><tbody>
-        {r.data!.map(x => <tr key={x.id}><td className="mono">{x.id}</td><td>{x.user}</td><td><Pill tone={x.kind.includes('delet') ? 'red' : 'violet'}>{x.kind}</Pill></td><td className="muted">{when(x.at)}</td><td><St v={x.status} />{x.overdue ? <Pill tone="red">overdue</Pill> : null}{x.undated ? <Pill tone="gold">no waiting time</Pill> : null}{x.moneySince ? <Pill tone="gold">{`waits for money since ${when(x.moneySince)}`}</Pill> : null}{x.held ? <Pill tone="red">{`held since ${when(x.heldSince!)}: suspended`}</Pill> : null}{x.first ? <Pill tone="violet">{`1 of 2: ${x.first.action} by ${x.first.by}, until ${when(x.first.until)}${x.first.reason ? `: ${x.first.reason}` : ''}`}</Pill> : null}</td>
+        {first(r.data!, x => x.status === 'pending' && x.id).map(x => <tr key={x.id}><td className="mono">{x.id}</td><td>{x.user}{x.status === 'pending' ? <WorkLine q="privacy" id={x.id} at={x.at} label={`the request ${x.id}`} /> : null}</td><td><Pill tone={x.kind.includes('delet') ? 'red' : 'violet'}>{x.kind}</Pill></td><td className="muted">{when(x.at)}</td><td><St v={x.status} />{x.overdue ? <Pill tone="red">overdue</Pill> : null}{x.undated ? <Pill tone="gold">no waiting time</Pill> : null}{x.moneySince ? <Pill tone="gold">{`waits for money since ${when(x.moneySince)}`}</Pill> : null}{x.held ? <Pill tone="red">{`held since ${when(x.heldSince!)}: suspended`}</Pill> : null}{x.first ? <Pill tone="violet">{`1 of 2: ${x.first.action} by ${x.first.by}, until ${when(x.first.until)}${x.first.reason ? `: ${x.first.reason}` : ''}`}</Pill> : null}</td>
           <td className="r">{['pending', 'scheduled'].includes(x.status) && <div className="row end">{x.undated && <button disabled={busy} className="btn sm" onClick={async () => await sure(`Start the waiting time of this request (${x.kind})? The person is told.`) && run(() => api<{ secondPerson?: boolean; message?: string }>(`/admin/privacy/${x.id}/start`, { method: 'POST' }).then(y => { if (y.secondPerson) throw new Error(y.message); return y; }), `${x.id}: the waiting time runs, the person was told`, r.reload)}>Start waiting time</button>}<button disabled={busy} className="btn sm prism" onClick={() => run(() => api<{ secondPerson?: boolean; message?: string }>(`/admin/privacy/${x.id}/fulfil`, { method: 'POST' }).then(y => { if (y.secondPerson) throw new Error(y.message); return y; }), `${x.id} fulfilled`, r.reload)}>Fulfil</button><button disabled={busy} className="btn sm ghost" onClick={() => run(async () => { const reason = await ask('Why? The person reads this sentence.') || ''; const y = await api<{ secondPerson?: boolean; message?: string }>(`/admin/privacy/${x.id}/reject`, { method: 'POST', body: { reason } }); if (y.secondPerson) throw new Error(y.message); return y; }, `${x.id} rejected`, r.reload)}>Reject</button></div>}</td></tr>)}
         {!r.data!.length && <tr><td colSpan={6} className="empty">No privacy requests. Users file them from the mobile app’s privacy settings.</td></tr>}
       </tbody></table></Card>
@@ -1135,6 +1140,7 @@ function GuardianConsentCard() {
 type SpamFlagRow = { id: number; kind: string; detail: string; status: string; at: number; user: { id: string; handle: string; name: string; suspended: boolean; restrictedUntil: number | null; score: number; why: string[] } };
 type Watch = { id: string; handle: string; name: string; score: number; why: string[] };
 function Abuse() {
+  const first = useUrgentFirst('spam');
   const [status, setStatus] = useState('open');
   const r = useApi<{ flags: SpamFlagRow[]; watchlist: Watch[] }>('/admin/spam?status=' + status); const { run, busy } = useAct();
   const act = (f: SpamFlagRow, action: string) => run(() => api(`/admin/spam/${f.id}`, { method: 'POST', body: { action } }), `${f.user.handle}: ${action}`, r.reload);
@@ -1144,8 +1150,8 @@ function Abuse() {
     <div className="grid g2">
       <Card title="Spam flags" extra={<div className="row"><LivePill /><select value={status} onChange={e => setStatus(e.target.value)}>{['open', 'actioned', 'cleared', 'all'].map(x => <option key={x} value={x}>{codeWord(x)}</option>)}</select></div>}>
         {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> : <div className="mlist">
-          {r.data.flags.map(f => <div key={f.id} className="mitem"><Score v={f.user.score} />
-            <div className="grow"><b><Who id={f.user.id}>{f.user.handle}</Who></b> <small className="muted">{f.kind.replace(/_/g, ' ')} · {ago(f.at)}</small><small>{f.detail}</small><small className="muted">{f.user.why.join(' · ')}</small>
+          {first(r.data.flags, f => f.status === 'open' && f.id).map(f => <div key={f.id} className="mitem"><Score v={f.user.score} />
+            <div className="grow"><b><Who id={f.user.id}>{f.user.handle}</Who></b> <small className="muted">{f.kind.replace(/_/g, ' ')} · {ago(f.at)}</small><small>{f.detail}</small><small className="muted">{f.user.why.join(' · ')}</small>{f.status === 'open' ? <WorkLine q="spam" id={f.id} at={f.at} label={`the flag of ${f.user.handle}`} /> : null}
               <div className="row mt">{f.user.suspended ? <Pill tone="red">suspended</Pill> : f.user.restrictedUntil ? <Pill tone="amber">restricted</Pill> : null}<St v={f.status} /></div></div>
             {f.status === 'open' && <div className="row"><button className="btn sm ghost" disabled={busy} onClick={() => act(f, 'clear')}>Clear</button><button className="btn sm ghost" disabled={busy} onClick={() => act(f, 'restrict')}>Restrict 7d</button><button className="btn sm danger" disabled={busy} onClick={() => act(f, 'suspend')}>Suspend</button></div>}
           </div>)}
@@ -1162,6 +1168,7 @@ function Abuse() {
 
 type AppealRow = { dueAt?: number; overdue?: boolean; id: string; kind: string; target: string; reason: string; status: string; note: string; at: number; decidedAt: number | null; user: { id: string; handle: string; name: string; suspended: boolean }; content?: { text?: string; media?: string | null; mediaId?: string; kind?: string; status?: string; note?: string } };
 function Appeals() {
+  const first = useUrgentFirst('appeals');
   const [status, setStatus] = useState('open'); const r = useApi<AppealRow[]>('/admin/appeals?status=' + status); const { run, busy } = useAct();
   const [notes, setNotes] = useState<Record<string, string>>({});
   const decide = (a: AppealRow, decision: 'uphold' | 'reverse') => run(() => api(`/admin/appeals/${a.id}/decide`, { method: 'POST', body: { decision, note: notes[a.id] ?? '' } }), `Appeal ${decision === 'reverse' ? 'reversed' : 'upheld'}`, r.reload);
@@ -1169,9 +1176,9 @@ function Appeals() {
   return <Card title={r.data ? `${r.data.length} ${status} appeals` : 'Appeals'} extra={<div className="row"><LivePill /><select value={status} onChange={e => setStatus(e.target.value)}>{['open', 'upheld', 'reversed', 'all'].map(x => <option key={x} value={x}>{codeWord(x)}</option>)}</select></div>}>
     <p className="note">Members appeal from the app (Account standing). Reversing lifts the suspension or restriction, restores the post, or clears the file. The member is notified either way.</p>
     {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> : <div className="mlist">
-      {r.data.map(a => <div key={a.id} className="mitem" style={{ alignItems: 'flex-start' }}>
+      {first(r.data, a => a.status === 'open' && a.id).map(a => <div key={a.id} className="mitem" style={{ alignItems: 'flex-start' }}>
         <div className="grow"><b>{what[a.kind] ?? a.kind}</b> <small className="muted">· <Who id={a.user.id}>{a.user.handle}</Who> · {ago(a.at)}{a.status === 'open' && a.dueAt ? ` · answer by ${when(a.dueAt)}` : ''}</small> {a.overdue ? <Pill tone="red">{a.status === 'open' ? 'overdue' : 'answered late'}</Pill> : null}
-          <p style={{ margin: '6px 0' }}>“{a.reason}”</p>
+          {a.status === 'open' ? <WorkLine q="appeals" id={a.id} at={a.at} label={`the appeal of ${a.user.handle}`} /> : null}<p style={{ margin: '6px 0' }}>“{a.reason}”</p>
           {a.content?.text ? <small className="muted">{a.kind === 'post' ? 'Post: ' : ''}{a.content.text.slice(0, 200) || '(no text)'}</small> : null}
           {a.content?.mediaId ? <small className="muted">File {a.content.mediaId} · {codeWord(a.content.kind)} · {a.content.note}</small> : null}
           {a.status === 'open' ? <input style={{ marginTop: 8, width: '100%' }} placeholder="Note to the member (optional)" value={notes[a.id] ?? ''} onChange={e => setNotes({ ...notes, [a.id]: e.target.value })} /> : <small>Decision: <St v={a.status} /> {a.note}</small>}
@@ -1205,6 +1212,7 @@ function CaseFile({ url, label }: { url: string; label: string }) {
 }
 type ScanRow = { looksLike?: string | null; id: string; owner: string; kind: string; mime: string; size: number; status: string; note: string | null; sha256: string | null; at: number; url: string };
 function ScanQueue() {
+  const first = useUrgentFirst('scan');
   const [status, setStatus] = useState('pending'); const r = useApi<ScanRow[]>('/admin/scan-queue?status=' + status);
   const hl = useApi<{ sha256: string; label: string; addedBy: string; at: number }[]>('/admin/hash-blocklist'); const { run, busy } = useAct();
   const canRemove = !!useContext(PermCtx)?.perms.includes('security.write');
@@ -1215,9 +1223,9 @@ function ScanQueue() {
     <div className="grid g2-1">
       <Card title={r.data ? `${r.data.length} ${status}` : 'Safety scan queue'} extra={<div className="row"><LivePill /><select value={status} onChange={e => setStatus(e.target.value)}>{['pending', 'blocked', 'all'].map(x => <option key={x} value={x}>{codeWord(x)}</option>)}</select></div>}>
         {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> : <div className="mlist">
-          {r.data.map(m => <div key={m.id} className="mitem" style={{ alignItems: 'flex-start' }}>
+          {first(r.data, m => m.status === 'pending' && m.id).map(m => <div key={m.id} className="mitem" style={{ alignItems: 'flex-start' }}>
             <HeldMedia url={m.url} kind={m.kind} />
-            <div className="grow"><b>{m.owner}</b> <small className="muted">{codeWord(m.kind)} · {(m.size / 1024).toFixed(0)} KB · {ago(m.at)}</small><small>{m.note}</small>{m.looksLike ? <small>Looks like a removed file: {m.looksLike}</small> : null}<small className="mono muted">{m.sha256?.slice(0, 24)}…</small><St v={m.status} /></div>
+            <div className="grow"><b>{m.owner}</b> <small className="muted">{codeWord(m.kind)} · {(m.size / 1024).toFixed(0)} KB · {ago(m.at)}</small><small>{m.note}</small>{m.looksLike ? <small>Looks like a removed file: {m.looksLike}</small> : null}<small className="mono muted">{m.sha256?.slice(0, 24)}…</small><St v={m.status} />{m.status === 'pending' ? <WorkLine q="scan" id={m.id} at={m.at} label={`the file of ${m.owner}`} /> : null}</div>
             <div className="row">{m.status !== 'clean' && <button className="btn sm ghost" disabled={busy} onClick={() => verdict(m, 'clean')}>Clear</button>}{m.status !== 'blocked' && <><button className="btn sm danger" disabled={busy} onClick={() => verdict(m, 'blocked')}>Block</button><button className="btn sm danger" disabled={busy} onClick={() => verdict(m, 'blocked', true)}>Block + blocklist</button></>}</div>
           </div>)}
           {!r.data.length && <p className="empty">Nothing {status}.</p>}
@@ -1294,6 +1302,7 @@ function Extras() {
 
 type IncidentRow = { id: string; severity: string; kind: string; title: string; detail: string; status: string; userId: string | null; timeline: { at: number; by: string; note: string }[]; at: number; resolvedAt: number | null };
 function Incidents() {
+  const first = useUrgentFirst('incidents');
   const [status, setStatus] = useState('active'); const r = useApi<IncidentRow[]>('/admin/incidents?status=' + status); const { run, busy } = useAct();
   const [f, setF] = useState({ title: '', severity: 'medium', detail: '' }); const [notes, setNotes] = useState<Record<string, string>>({});
   const tone: Record<string, string> = { critical: 'red', high: 'red', medium: 'amber', low: 'gray' };
@@ -1303,9 +1312,9 @@ function Incidents() {
     <div className="grid g2-1">
       <Card title={r.data ? `${r.data.length} ${status} incidents` : 'Incidents'} extra={<div className="row"><LivePill /><select value={status} onChange={e => setStatus(e.target.value)}>{['active', 'open', 'investigating', 'resolved', 'all'].map(x => <option key={x} value={x}>{codeWord(x)}</option>)}</select></div>}>
         {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> : <div className="mlist">
-          {r.data.map(i => <div key={i.id} className="mitem" style={{ alignItems: 'flex-start' }}>
+          {first(r.data, i => i.status !== 'resolved' && i.id).map(i => <div key={i.id} className="mitem" style={{ alignItems: 'flex-start' }}>
             <div className="grow"><div className="row"><Pill tone={tone[i.severity] ?? 'gray'}>{i.severity}</Pill><b>{i.title}</b><St v={i.status} /></div>
-              <small className="muted">{codeWord(i.kind)} · opened {ago(i.at)}{i.userId ? ` · user ${i.userId}` : ''}</small>{i.detail && <small style={{ whiteSpace: 'pre-wrap' }}>{i.detail}</small>}
+              <small className="muted">{codeWord(i.kind)} · opened {ago(i.at)}{i.userId ? ` · user ${i.userId}` : ''}</small>{i.detail && <small style={{ whiteSpace: 'pre-wrap' }}>{i.detail}</small>}{i.status !== 'resolved' ? <WorkLine q="incidents" id={i.id} at={i.at} label={i.title} /> : null}
               <ul className="small" style={{ margin: '6px 0 0', paddingLeft: 16 }}>{i.timeline.map((t, k) => <li key={k}><span className="muted">{when(t.at)} · {t.by}:</span> {t.note}</li>)}</ul>
               {i.status !== 'resolved' && <div className="row mt"><input placeholder="Timeline note" value={notes[i.id] ?? ''} onChange={e => setNotes({ ...notes, [i.id]: e.target.value })} style={{ flex: 1 }} />
                 <button className="btn sm ghost" disabled={busy || !(notes[i.id] ?? '').trim()} onClick={() => upd(i, {})}>Add note</button>
@@ -2943,13 +2952,14 @@ function StickersPage() {
 type CopyNotice = { id: string; postId: string; status: string; work: string; at: number; decidedAt: number | null; decisionNote: string; counterStatement: string | null; counteredAt: number | null;
   claimantName: string; claimantEmail: string; signature: string; filedBy: string; authorId: string; decidedBy: string | null; counterSignature: string | null; authorStrikes: number };
 function CopyrightPage() {
+  const first = useUrgentFirst('copyright');
   const [status, setStatus] = useState('open'); const r = useApi<CopyNotice[]>('/admin/copyright' + (status ? `?status=${status}` : ''));
   const { run, busy } = useAct(); const [notes, setNotes] = useState<Record<string, string>>({});
   const decide = (id: string, action: 'takedown' | 'reject' | 'restore') => run(() => api(`/admin/copyright/${id}/decide`, { method: 'POST', body: { action, note: notes[id] ?? '' } }),
     { takedown: 'Post taken down — author notified', reject: 'Notice rejected', restore: 'Post restored — author notified' }[action], r.reload);
   return <Gate rs={[r]}>{() => <Card title={`${r.data!.length} notices`} extra={<div className="row"><select value={status} onChange={e => setStatus(e.target.value)}>{['open', 'taken_down', 'countered', 'rejected', 'restored', ''].map(x => <option key={x} value={x}>{x ? x.replace('_', ' ') : 'All'}</option>)}</select><LivePill /></div>}>
-    {r.data!.length ? r.data!.map(n => <div key={n.id} className="frow" style={{ alignItems: 'flex-start', flexDirection: 'column', gap: 6, borderBottom: '1px solid var(--line)', paddingBottom: 12, marginBottom: 12 }}>
-      <div className="row" style={{ flexWrap: 'wrap' }}><St v={n.status} /><code>{n.id}</code><span>post <code>{n.postId}</code></span><span className="muted">{when(n.at)}</span>{n.authorStrikes ? <Pill tone={n.authorStrikes >= 3 ? 'bad' : 'amber'}>{n.authorStrikes} strike{n.authorStrikes > 1 ? 's' : ''}</Pill> : null}</div>
+    {r.data!.length ? first(r.data!, n => ['open', 'countered'].includes(n.status) && n.id).map(n => <div key={n.id} className="frow" style={{ alignItems: 'flex-start', flexDirection: 'column', gap: 6, borderBottom: '1px solid var(--line)', paddingBottom: 12, marginBottom: 12 }}>
+      <div className="row" style={{ flexWrap: 'wrap' }}><St v={n.status} /><code>{n.id}</code><span>post <code>{n.postId}</code></span><span className="muted">{when(n.at)}</span>{n.authorStrikes ? <Pill tone={n.authorStrikes >= 3 ? 'bad' : 'amber'}>{n.authorStrikes} strike{n.authorStrikes > 1 ? 's' : ''}</Pill> : null}</div>{['open', 'countered'].includes(n.status) ? <WorkLine q="copyright" id={n.id} at={n.status === 'countered' ? n.counteredAt ?? n.at : n.at} label={`the notice ${n.id}`} /> : null}
       <div><b>{n.claimantName}</b> <span className="muted">{n.claimantEmail} · signed “{n.signature}”</span></div>
       <div><small className="muted">Original work</small><br />{n.work}</div>
       {n.counterStatement && <div><small className="muted">Counter-notice ({n.counteredAt ? when(n.counteredAt) : ''}) · signed “{n.counterSignature}”</small><br />{n.counterStatement}</div>}

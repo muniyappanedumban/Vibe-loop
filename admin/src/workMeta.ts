@@ -15,6 +15,16 @@ export function dueLine(dueAt: number | null | undefined, now: number): { text: 
 export const dueFromDay = (day: string): number | null => (/^\d{4}-\d{2}-\d{2}$/.test(day) ? Date.parse(`${day}T23:59:00+05:30`) : null);
 export const dayOf = (ms: number | null | undefined): string => (ms ? new Date(ms + 5.5 * 3_600_000).toISOString().slice(0, 10) : '');
 const RANK: Record<string, number> = { urgent: 0, high: 1, normal: 2, low: 3 };
+/** What staff marked urgent or due comes first; everything else keeps the order the page gives it. */
+export function urgentFirst<T>(items: T[], meta: (t: T) => Meta | undefined): T[] {
+  const key = items.map(t => { const m = meta(t) ?? {}; return [RANK[m.priority ?? 'normal'], m.dueAt ?? Number.MAX_SAFE_INTEGER] as const; });
+  return items.map((_, i) => i).sort((a, b) => key[a][0] - key[b][0] || key[a][1] - key[b][1] || a - b).map(i => items[i]);
+}
+/** The words of the line under an item: what is known, in the order people ask for it. The waiting time only for an item that still waits. */
+export function lineParts(m: Meta, at: number | null | undefined, now: number): { wait: string; priority: string; tone: string; owner: string; due: string; late: boolean } {
+  const p = PRIORITY.find(([k]) => k === m.priority && k !== 'normal'), d = dueLine(m.dueAt, now);
+  return { wait: at ? (now - at < 60_000 ? 'Just came in' : `Waiting ${ageText(at, now)}`) : '', priority: p?.[1] ?? '', tone: m.priority === 'urgent' ? 'red' : m.priority === 'high' ? 'amber' : 'gray', owner: m.owner ? `${m.owner} has it` : '', due: d.text, late: d.late };
+}
 /** Most urgent first: priority, then late or soonest due, then the oldest. */
 export function byUrgency<T>(items: T[], meta: (t: T) => Meta | undefined, at: (t: T) => number | undefined): T[] {
   const key = (t: T) => { const m = meta(t) ?? {}; return [RANK[m.priority ?? 'normal'], m.dueAt ?? Infinity, at(t) ?? Infinity] as const; };

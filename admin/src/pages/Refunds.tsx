@@ -10,6 +10,7 @@ import { PlacePayoutShares } from './PlaceRules';
 import { MoneyCurrencies, RefundRequests } from './RefundRequests';
 import { useRun } from './SmallCards';
 import { RefundTools } from './StaffTools';
+import { WorkLine, useUrgentFirst } from './WorkMeta';
 
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const STATE: Record<string, [string, string]> = { requested: ['To send', 'amber'], processing: ['On its way', 'amber'], processed: ['Given back', 'mint'], failed: ['Failed', 'coral'] };
@@ -56,7 +57,7 @@ function Next({ x, may, done, again }: { x: Refund; /** this person may approve 
 }
 
 export function RefundsPage() {
-  const { Card, Gate, Pill } = KIT; const may = useApi<{ perms: string[] }>('/admin/me/permissions').data?.perms.includes('refunds.approve') === true; const [status, setStatus] = useState(''); const r = useApi<Refund[]>('/admin/money/refunds' + (status ? `?status=${status}` : '')); const [draft, setDraft] = useState<Draft>(() => ({ n: 0, orderId: new URLSearchParams(location.hash.split('?')[1] ?? '').get('order') ?? '', amount: '', reason: '' }));      // #/refunds?order=…: from the list of payments
+  const { Card, Gate, Pill } = KIT; const urgent = useUrgentFirst('refunds'); const may = useApi<{ perms: string[] }>('/admin/me/permissions').data?.perms.includes('refunds.approve') === true; const [status, setStatus] = useState(''); const r = useApi<Refund[]>('/admin/money/refunds' + (status ? `?status=${status}` : '')); const [draft, setDraft] = useState<Draft>(() => ({ n: 0, orderId: new URLSearchParams(location.hash.split('?')[1] ?? '').get('order') ?? '', amount: '', reason: '' }));      // #/refunds?order=…: from the list of payments
   const again = (x: Refund) => { setDraft(d => ({ n: d.n + 1, orderId: x.orderId, amount: String(x.amount / 100), reason: x.reason })); document.getElementById('new-refund')?.scrollIntoView({ block: 'start' }); };
   return <>
     <div className="banner">Writing a refund down moves no money by itself. A test payment goes back with one button. A real one is sent in the payment company’s own page or from the bank, and its number is written here.</div>
@@ -66,8 +67,8 @@ export function RefundsPage() {
     <div id="new-refund"><NewRefund key={draft.n} first={draft} done={r.reload} /></div>
     <Gate rs={[r]}>{() => <Card title={`${r.data!.length} refunds`} extra={<div className="row"><select aria-label="Which refunds" value={status} onChange={e => setStatus(e.target.value)}><option value="">All</option>{Object.entries(STATE).map(([k, [n]]) => <option key={k} value={k}>{n}</option>)}</select><button className="btn sm ghost" onClick={r.reload}>Refresh</button></div>}>
       {r.data!.length ? <table><thead><tr><th>Refund</th><th>Payment</th><th className="num">Amount</th><th>State</th><th>Reason</th><th>By</th><th>When</th><th>Next step</th></tr></thead><tbody>
-        {r.data!.map(x => <tr key={x.id}><td className="mono">{x.id}</td><td>{x.name ?? ''}{x.test ? <> <Pill tone="gray">test</Pill></> : null}<div className="mono small muted">{x.orderId}</div></td><td className="num">{partOf(x)}</td><td><Pill tone={STATE[x.status]?.[1] ?? 'gray'}>{STATE[x.status]?.[0] ?? x.status}</Pill>{x.providerRef ? <div className="small muted">{x.providerRef}</div> : null}</td>
-          <td className="muted">{x.reason || '–'}</td><td>{x.processedBy ?? x.requestedBy}</td><td className="muted">{when(x.processedAt ?? x.at)}</td><td><Next x={x} may={may} done={r.reload} again={() => again(x)} /></td></tr>)}
+        {urgent(r.data!, x => x.status === 'requested' && x.id).map(x => <tr key={x.id}><td className="mono">{x.id}</td><td>{x.name ?? ''}{x.test ? <> <Pill tone="gray">test</Pill></> : null}<div className="mono small muted">{x.orderId}</div></td><td className="num">{partOf(x)}</td><td><Pill tone={STATE[x.status]?.[1] ?? 'gray'}>{STATE[x.status]?.[0] ?? x.status}</Pill>{x.providerRef ? <div className="small muted">{x.providerRef}</div> : null}</td>
+          <td className="muted">{x.reason || '–'}{x.status === 'requested' ? <WorkLine q="refunds" id={x.id} at={x.at} label={`the refund ${x.id}`} /> : null}</td><td>{x.processedBy ?? x.requestedBy}</td><td className="muted">{when(x.processedAt ?? x.at)}</td><td><Next x={x} may={may} done={r.reload} again={() => again(x)} /></td></tr>)}
       </tbody></table> : <p className="empty">{status ? 'None.' : 'No refunds yet.'}</p>}</Card>}</Gate>
     <Card title="Which payments are open"><p className="small muted">Every kind of payment, its switch, its times and the stop for a problem are on one page.</p><a className="btn sm ghost" href="#/joinfees">Joining and fees</a></Card>
     <MoneyCurrencies />

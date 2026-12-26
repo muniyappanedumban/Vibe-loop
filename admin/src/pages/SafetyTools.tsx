@@ -4,6 +4,7 @@ import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { Off } from '../TurnOn';
 import { Allowed } from './Allowed';
+import { WorkLine, useUrgentFirst } from './WorkMeta';
 
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 type Live = { id: string; title: string; hostId: string; audience: string; mode: string; startedAt: number | null; at: number; host?: { handle: string; name: string }; reasons?: string[] };
@@ -21,11 +22,11 @@ function LiveRooms() {
 }
 
 function Signups() {
-  const { Card } = KIT; const [state, setState] = useState<'open' | 'closed'>('open'); const r = useApi<Signup[]>(`/admin/signup/reviews?state=${state}`); const [note, setNote] = useState<Record<string, string>>({}); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
+  const { Card } = KIT; const first = useUrgentFirst('signups'); const [state, setState] = useState<'open' | 'closed'>('open'); const r = useApi<Signup[]>(`/admin/signup/reviews?state=${state}`); const [note, setNote] = useState<Record<string, string>>({}); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   const close = async (s: Signup, outcome: string) => { setBusy(true); setMsg(''); try { await api(`/admin/signup/reviews/${encodeURIComponent(s.userId)}`, { method: 'POST', body: { outcome, note: (note[s.userId] ?? '').trim() } }); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); r.reload(); } };
   return <Card title="New accounts to look at" extra={<select aria-label="Which accounts" value={state} onChange={e => setState(e.target.value as 'open')}><option value="open">To decide</option><option value="closed">Decided</option></select>}>
     <p className="note">This only records what you decided. To suspend an account, use the person’s own page first.</p>{msg ? <p className="small" role="alert">{msg}</p> : null}
-    {r.error ? <Off r={r} /> : !r.data?.length ? <p className="muted">{r.data ? 'None.' : 'Loading…'}</p> : <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr><th>Account</th><th>Why</th><th>Decision</th></tr></thead><tbody>{r.data.map(s => <tr key={s.userId}><td>{s.name} {s.handle}<br /><small className="muted"><code>{s.userId}</code> {when(s.at)}</small></td>
+    {r.error ? <Off r={r} /> : !r.data?.length ? <p className="muted">{r.data ? 'None.' : 'Loading…'}</p> : <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr><th>Account</th><th>Why</th><th>Decision</th></tr></thead><tbody>{first(r.data, s => state === 'open' && s.userId).map(s => <tr key={s.userId}><td>{s.name} {s.handle}<br /><small className="muted"><code>{s.userId}</code> {when(s.at)}</small>{state === 'open' ? <WorkLine q="signups" id={s.userId} at={s.at} label={s.handle} /> : null}</td>
       <td className="small">{Array.isArray(s.why) ? s.why.join(', ') : s.why}</td><td>{state === 'closed' ? `${s.outcome ?? ''} ${s.note ?? ''}` : <div className="row"><input aria-label={`Note about ${s.handle}`} placeholder="Note" maxLength={300} value={note[s.userId] ?? ''} onChange={e => setNote({ ...note, [s.userId]: e.target.value })} />
         {([['fine', 'Fine'], ['watch', 'Keep watching'], ['suspended', 'Was suspended']] as const).map(([k, l]) => <button key={k} className="btn sm ghost" disabled={busy} onClick={() => close(s, k)}>{l}</button>)}</div>}</td></tr>)}</tbody></table></div>}</Card>;
 }

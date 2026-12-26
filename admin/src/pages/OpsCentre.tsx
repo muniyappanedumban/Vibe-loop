@@ -10,6 +10,7 @@ import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { Off, SwitchHere } from '../TurnOn';
 import { codeWord } from '../plainWords';
+import { WorkLine, useUrgentFirst } from './WorkMeta';
 
 const pct = (x: number | null | undefined) => x == null ? '—' : `${Math.round(x * 1000) / 10}%`;
 const ms = (x: number | null | undefined) => x == null ? '—' : x < 60_000 ? `${Math.round(x / 100) / 10} s` : `${Math.round(x / 360_000) / 10} h`;
@@ -152,12 +153,12 @@ function AutoJobs() {
         {j.kept ? null : <button className="btn sm ghost" disabled={busy || !r.data!.on} onClick={() => act(j, j.on ? 'off' : 'on')}>{j.on ? 'Switch off' : 'Switch on'}</button>}</div></td></tr>)}</tbody></table></>}</Gate></Card>;
 }
 
-type Campaign = { id: string; title: string; body: string; deliverable: string; fee: number; slots: number; taken: number; deadline: number; status: string; business: string | null; reviewNote?: string };
+type Campaign = { id: string; title: string; body: string; deliverable: string; fee: number; slots: number; taken: number; deadline: number; status: string; business: string | null; reviewNote?: string; at?: number };
 type Limit = { least: number; most: number; name: string };
 type CampaignRules = { review: boolean; maxOpen: number; ratingDays: number; numbers?: Partial<Record<'maxOpen' | 'ratingDays', Limit>> };
 /** Campaigns that brands offer to creators (backend/app/marketplace.py; switches partnerships and brandCampaigns, OFF). A dispute is an ordinary ticket in Support. */
 function BrandCampaigns() {
-  const { Card, Pill } = KIT; const [status, setStatus] = useState(''); const [f, setF] = useState<CampaignRules | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
+  const { Card, Pill } = KIT; const first = useUrgentFirst('briefs'); const [status, setStatus] = useState(''); const [f, setF] = useState<CampaignRules | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   const r = useApi<Campaign[]>(`/admin/briefs${status ? `?status=${status}` : ''}`); const rules = useApi<CampaignRules>('/admin/briefs/settings'); const v = f ?? rules.data;
   const run = async (fn: () => Promise<unknown>) => { setBusy(true); try { await fn(); setMsg('Saved successfully.'); setF(null); r.reload(); rules.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const act = async (c: Campaign, what: 'allow' | 'refuse' | 'remove') => { const reason = await ask(`${what === 'allow' ? 'Allow' : what === 'refuse' ? 'Refuse' : 'Remove'} “${c.title}”. Why?${what === 'allow' ? ' (kept in the audit log)' : ' The brand reads this.'}`); if (!reason || reason.trim().length < 5) return;
@@ -171,7 +172,7 @@ function BrandCampaigns() {
       <label className="small">Days until one rating alone shows <input type="number" min={v.numbers?.ratingDays?.least ?? 1} max={v.numbers?.ratingDays?.most} value={v.ratingDays} onChange={e => setF({ ...v, ratingDays: +e.target.value })} /></label>
       <button className="btn sm prism" disabled={busy || !f} onClick={saveRules}>Save</button></div> : null}
     {r.error ? <Off r={r} /> : !r.data ? <p className="muted">Loading…</p> : !r.data.length ? <p className="muted">None here.</p> :
-      <table className="tbl stack"><tbody>{r.data.map(c => <tr key={c.id}><td><b>{c.title}</b><div className="small muted">{c.business ?? '—'} · {c.deliverable} · ₹{(c.fee / 100).toLocaleString('en-IN')} for each creator · {c.taken} of {c.slots} places taken · apply until {at(c.deadline)}</div><div className="small">{c.body}</div>{c.reviewNote ? <div className="small muted">{c.reviewNote}</div> : null}</td>
+      <table className="tbl stack"><tbody>{first(r.data, c => c.status === 'review' && c.id).map(c => <tr key={c.id}><td><b>{c.title}</b>{c.status === 'review' ? <WorkLine q="briefs" id={c.id} at={c.at} label={c.title} /> : null}<div className="small muted">{c.business ?? '—'} · {c.deliverable} · ₹{(c.fee / 100).toLocaleString('en-IN')} for each creator · {c.taken} of {c.slots} places taken · apply until {at(c.deadline)}</div><div className="small">{c.body}</div>{c.reviewNote ? <div className="small muted">{c.reviewNote}</div> : null}</td>
         <td><Pill tone={c.status === 'open' ? 'mint' : c.status === 'review' ? 'amber' : 'grey'}>{c.status === 'review' ? 'waiting' : c.status}</Pill></td>
         <td><div className="row" style={{ gap: 4 }}>{c.status === 'review' ? <><button className="btn sm prism" disabled={busy} onClick={() => act(c, 'allow')}>Allow</button><button className="btn sm ghost" disabled={busy} onClick={() => act(c, 'refuse')}>Refuse</button></> : null}
           {c.status === 'open' || c.status === 'closed' ? <button className="btn sm ghost" disabled={busy} onClick={() => act(c, 'remove')}>Remove</button> : null}</div></td></tr>)}</tbody></table>}

@@ -7,6 +7,7 @@ import { Off } from '../TurnOn';
 import { ask } from '../Ask';
 import { pageWords, rupee, seenBy, toPaise, WAY, type Cash, type PayKind } from '../joinModel';
 import { LinePicker, type MediaLine } from './MoneyReview';
+import { WorkLine, useUrgentFirst } from './WorkMeta';
 
 type Req = { id: string; ticket: string; orderId: string; orderAmount: number | null; orderKind: string | null; reason: string; note?: string; status: string; message?: string | null; waiting?: boolean; at: number; refund: { amount: number; status: string } | null };
 type Pause = { what: string; paused: boolean; by?: string; at?: number; reason?: string };
@@ -32,13 +33,13 @@ function Decide({ x, done }: { x: Req; done: (msg: string) => void }) {
 }
 
 export function RefundRequests({ changed }: { changed: () => void }) {
-  const { Card, Gate, Pill } = KIT; const [status, setStatus] = useState('open'); const [open, setOpen] = useState(''); const [msg, setMsg] = useState('');
+  const { Card, Gate, Pill } = KIT; const first = useUrgentFirst('refundasks'); const [status, setStatus] = useState('open'); const [open, setOpen] = useState(''); const [msg, setMsg] = useState('');
   const r = useApi<Req[]>(`/admin/money/refund-requests?status=${status}`);
   return <Card title="Refund requests" extra={<select aria-label="Which requests" value={status} onChange={e => { setStatus(e.target.value); setOpen(''); }}><option value="open">Waiting</option><option value="actioned">Approved</option><option value="closed">Refused</option><option value="all">All</option></select>}>
     {msg ? <p className="small" role="status">{msg}</p> : null}
-    <Gate rs={[r]}>{() => r.data!.length ? <>{r.data!.map(x => <div key={x.id} className="mt">
+    <Gate rs={[r]}>{() => r.data!.length ? <>{first(r.data!, x => x.status === 'requested' && x.id).map(x => <div key={x.id} className="mt">
       <div className="row"><b>{x.ticket}</b><span>{words(x.reason)}</span><span className="muted small">{x.orderAmount === null ? 'order not found' : rs(x.orderAmount)} · {words(x.orderKind ?? '')} · {when(x.at)}</span><Pill tone={x.status === 'failed' ? 'coral' : x.status === 'refunded' ? 'mint' : 'amber'}>{x.waiting ? 'waiting for a second person' : x.status === 'approved' ? 'approved, not paid back yet' : x.status}</Pill>
-        {x.status === 'requested' ? <button className="btn sm ghost" aria-expanded={open === x.id} onClick={() => setOpen(open === x.id ? '' : x.id)}>{open === x.id ? 'Close' : 'Decide'}</button> : null}</div>
+        {x.status === 'requested' ? <button className="btn sm ghost" aria-expanded={open === x.id} onClick={() => setOpen(open === x.id ? '' : x.id)}>{open === x.id ? 'Close' : 'Decide'}</button> : null}</div>{x.status === 'requested' ? <WorkLine q="refundasks" id={x.id} at={x.at} label={x.ticket} /> : null}
       {open === x.id ? <Decide x={x} done={m => { setMsg(m); setOpen(''); r.reload(); changed(); }} /> : null}</div>)}</> : <p className="empty">{status === 'open' ? 'Nobody is waiting for a refund decision.' : 'None.'}</p>}</Gate>
   </Card>;
 }

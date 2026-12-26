@@ -1159,19 +1159,8 @@ def admin_overview(a: M.User = Depends(perm()), db: Session = Depends(get_db)):
     return {"money": MN.now(db) if money else None, "periods": {k: {**span(n), "before": span(n, n)} for k, n in (("day", 1), ("week", 7), ("month", 30))}, "users": c(M.User), "creators": c(M.User, M.User.role == "creator"), "loops": c(M.Loop), "reactions": c(M.Reaction), "posts": c(M.Post),
             "openReports": c(M.Report, M.Report.status == "open"), "pendingPayouts": c(M.Payout, M.Payout.status == "pending_review") if money else None,
             "pendingPrivacy": c(M.PrivacyRequest, M.PrivacyRequest.status == "pending"), "gross": float(db.scalar(select(func.coalesce(func.sum(M.Txn.gross), 0)))) if money else None,
-            "fees": float(db.scalar(select(func.coalesce(func.sum(M.Txn.fee), 0)))) if money else None, "queues": _queues(db, a)}
+            "fees": float(db.scalar(select(func.coalesce(func.sum(M.Txn.fee), 0)))) if money else None, "work": _work_meta.home(db, a), "critical": _work_meta.critical(db, a)}      # UX 58: every work queue, and what can't wait
 
-def _queues(db: Session, a: M.User) -> dict:
-    """UX 58: how many wait in each work queue, only those this staff member may open, and what is critical now (shown in red on the first page)."""
-    from .perms import user_perms
-    mine = user_perms(db, a); c = lambda m, *w: db.scalar(select(func.count()).select_from(m).where(*w))
-    out: dict = {}
-    if "moderation.read" in mine:
-        out |= {"appeals": c(M.Appeal, M.Appeal.status == "open"), "spam": c(M.SpamFlag, M.SpamFlag.status == "open"), "scan": c(M.MediaFile, M.MediaFile.scan_status == "pending"),
-                "incidents": c(M.Incident, M.Incident.status.in_(("open", "investigating"))), "incidentsSerious": c(M.Incident, M.Incident.status.in_(("open", "investigating")), M.Incident.severity.in_(("high", "critical")))}
-    if "support.read" in mine:
-        out |= {"tickets": c(M.Ticket, M.Ticket.status.in_(("open", "reviewing"))), "ticketsUrgent": c(M.Ticket, M.Ticket.status.in_(("open", "reviewing")), M.Ticket.priority == "urgent")}
-    return out
 @app.get("/admin/users")
 def admin_users(q: str = Query("", max_length=100), limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("users")), db: Session = Depends(get_db),
                 state: str = Query("", max_length=10), status: str = Query("", max_length=12), kind: str = Query("", max_length=14), phone: str = Query("", max_length=8), paid: bool | None = None, plan: str = Query("", max_length=40), group: str = Query("", max_length=60), checked: bool | None = None, verified: bool | None = None, newest: bool = False, more: bool = False):

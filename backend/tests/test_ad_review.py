@@ -40,6 +40,12 @@ def test_archived_keeps_its_status_and_comes_back(client, admin, riya, sent):
     assert do(client, admin, c, "restore").status_code == 200 and c in rows(client, admin, "all") and do(client, admin, c, "restore").status_code == 409
     do(client, admin, c, "archive", WHY); assert biz(client, riya, c, "submit").status_code == 200 and c in rows(client, admin)      # sent in again
 
+def test_its_wait_counts_from_when_it_was_sent(client, admin, sent):
+    c = sent["id"]
+    with SessionLocal() as db: db.get(A.Campaign, c).at = 1_000; db.commit()      # an old draft, sent today
+    assert rows(client, admin)[c]["sentAt"] > M.now_ms() - 600_000 and rows(client, admin)[c]["at"] == 1_000
+    staff(client, admin, c, "reject"); assert rows(client, admin, "rejected")[c]["sentAt"] is None
+
 def test_assigned_only_to_who_may_review(client, admin, sent):
     c = sent["id"]; assert do(client, admin, c, "assign").status_code == 200 and c in rows(client, admin, "mine"); h = person("ar_rev"); person("ar_supp", "support")
     assert all(do(client, admin, c, "assign", {"to": t}).status_code == 400 for t in ("@riya.makes", "@nobody.here", "@ar_supp"))

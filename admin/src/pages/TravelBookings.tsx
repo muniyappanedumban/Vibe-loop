@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { Off } from '../TurnOn';
+import { WorkLine, useUrgentFirst } from './WorkMeta';
 
 type Run = (f: () => Promise<unknown>, done: string) => Promise<void> | void;
 type Listing = { id: string; kind: string; name: string; about: string; unit: string; pricePaise: number; many: number; pictures: string[]; includes: string[]; terms: string; offerPct: number | null; offerUntil: string | null; licence: string; area: string; lat: number; lng: number; state: string; reason: string; shop: string; shopChecked: boolean; at: number };
@@ -15,14 +16,14 @@ const PART: Record<string, string> = { out: 'handing over', back: 'return', depo
 export const PAPER: Record<string, string> = { rc: 'Registration (RC)', insurance: 'Insurance', permit: 'Rental permit', puc: 'Pollution certificate (not for electric)' };
 
 export function ListingsDesk({ run, busy }: { run: Run; busy: boolean }) {
-  const { Card, Pill } = KIT; const [state, setState] = useState<'new' | 'ok' | 'refused'>('new'); const d = useApi<{ items: Listing[]; waiting: number }>(`/admin/travel/listings?state=${state}`); const [why, setWhy] = useState<Record<string, string>>({});
+  const { Card, Pill } = KIT; const first = useUrgentFirst('stays'); const [state, setState] = useState<'new' | 'ok' | 'refused'>('new'); const d = useApi<{ items: Listing[]; waiting: number }>(`/admin/travel/listings?state=${state}`); const [why, setWhy] = useState<Record<string, string>>({});
   const decide = async (v: Listing, ok: boolean) => { await run(() => api(`/admin/travel/listings/${v.id}`, { method: 'PUT', body: { ok, reason: why[v.id]?.trim() ?? '', seen: v.at } }), `${v.name}: ${ok ? 'accepted' : 'refused'}`); d.reload(); };
   if (!d.data) return d.error ? <Card title="Stays, tours and parking of businesses"><Off r={d} /></Card> : null;
   return <Card title="Stays, tours and parking of businesses" extra={<Pill tone={d.data.waiting ? 'mint' : 'gray'}>{d.data.waiting} waiting</Pill>}>
     <p className="note">People see one only after you accept it. First check the licence or registration number. New words, pictures or a new place come back here.</p>
     <div className="row">{([['new', 'Waiting'], ['ok', 'Accepted'], ['refused', 'Refused']] as const).map(([k, t]) => <button key={k} className={'btn sm ' + (state === k ? '' : 'ghost')} aria-pressed={state === k} onClick={() => setState(k)}>{t}</button>)}</div>
     {d.data.items.length ? <div style={{ overflowX: 'auto' }}><table><thead><tr><th>What</th><th>Business</th><th>Licence</th><th>Price</th><th>Where</th><th></th></tr></thead><tbody>
-      {d.data.items.map(v => <tr key={v.id}><td><b>{v.name}</b><div className="muted">{KIND[v.kind]}, {v.many} {v.kind === 'stay' ? 'rooms' : v.kind === 'tour' ? 'people' : 'spaces'}</div>
+      {first(d.data.items, v => v.state === 'new' && v.id).map(v => <tr key={v.id}><td><b>{v.name}</b><div className="muted">{KIND[v.kind]}, {v.many} {v.kind === 'stay' ? 'rooms' : v.kind === 'tour' ? 'people' : 'spaces'}</div>{v.state === 'new' ? <WorkLine q="stays" id={v.id} at={v.at} label={v.name} /> : null}
         <details><summary>Words and pictures</summary><p>{v.about || 'No description'}</p>{v.includes.length ? <p>With: {v.includes.join(', ')}</p> : null}{v.terms ? <p>Conditions: {v.terms}</p> : null}{v.pictures.map((p, i) => <div key={p}><a className="link" href={p} target="_blank" rel="noreferrer">Picture {i + 1}</a></div>)}</details></td>
         <td>{v.shop}{v.shopChecked ? null : <div className="muted">Business not checked yet</div>}</td><td className="mono">{v.licence}</td><td>{rs(v.pricePaise)} {UNIT[v.unit]}{v.offerPct ? <div className="muted">{v.offerPct}% less until {v.offerUntil}</div> : null}</td>
         <td><a className="link" href={`https://www.openstreetmap.org/?mlat=${v.lat}&mlon=${v.lng}#map=17/${v.lat}/${v.lng}`} target="_blank" rel="noreferrer">{v.area}</a></td>
