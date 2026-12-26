@@ -558,6 +558,8 @@ import { ShopStoreAdd, ShopStoreProduct, ShopStoreProducts } from '../../shop/St
 import { ShopStoreKitchen, ShopStoreLogo, ShopStorePeople, ShopStoreSettings, ShopStoreStock } from '../../shop/StoreMore';
 import { ShopStoreDays, ShopStorePickups } from '../../shop/StoreDays';      // special days, orders to collect (shopDays, shopPickupPlan, OFF)
 Object.assign(ADDON_SCREENS, { ShopStoreDays, ShopStorePickups });
+import { ShopStorePantry } from '../../shop/StorePantry';      // ingredients of a store (shopPantry, OFF)
+Object.assign(ADDON_SCREENS, { ShopStorePantry });
 import { ShopStoreMoney, ShopStoreOffers } from '../../shop/StoreMoney';
 import { ShopStorePage } from '../../shop/StorePage';
 import { ShopHelp } from '../../shop/Help';
