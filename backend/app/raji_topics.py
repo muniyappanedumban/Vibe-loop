@@ -129,7 +129,9 @@ CAREFUL = re.compile(r"\b(?:delete|erase|wipe|deactivate|close my|remove (?:my |
                      r"suicide|kill|die|hurt|harm|abuse\w*|threat\w*|blackmail\w*|harass\w*|rape|beat(?:ing)? me|unsafe|danger|police|emergency|fraud|scam\w*|hack\w*|stolen|marna|mar dunga|bachao|kaapathu|kapathunga)\b"
                      r"|₹|पैसा|पैसे|भुगतान|मिटा|हटा दो खाता|पुलिस|बचाओ|खतरा|धमकी|பணம்|நீக்க|அழி|காப்பாற்ற|மிரட்ட|போலீஸ்|கடவுச்சொல்", re.I)
 
-def careful(text: str) -> bool: return bool(CAREFUL.search(text or ""))
+def careful(text: str) -> bool:
+    from .raji_care import level
+    return bool(CAREFUL.search(text or "") or level(text or ""))
 
 def steps_of(db: Session, u: M.User, topic: str) -> list[dict]:
     """The steps of a topic with what each needs. A step whose part is off for this person has no page to open and says so."""

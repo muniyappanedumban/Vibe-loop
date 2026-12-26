@@ -51,7 +51,7 @@ import { FieldRow } from '../components/FieldRow';
 import { Card, Text } from './rjiKit';
 import { C, S, T } from '../theme/tokens';
 import { call } from '../lib/api';
-import { useConfig, loadConfig, useFeature } from '../lib/config';
+import { useConfig, loadConfig, shownLang, useFeature } from '../lib/config';
 import { useSkyline } from '../theme/skylineHooks';
 import * as Speech from 'expo-speech';
 import { useVoiceRecorder } from '../chat/VoiceNote';
@@ -59,6 +59,7 @@ import { uploadMedia } from '../lib/uploads';
 import { pickMedia } from '../lib/media';
 import * as Clipboard from 'expo-clipboard';
 import * as RjiLocal from '../lib/rjiLocal';
+import { careLine } from '../lib/rajiCare';
 import { lastAsk, savedPair, tempTurns } from '../lib/rajiChat';
 import { RAJI_LANGS } from '../lib/speechLang';
 import { turnOn } from '../lib/rajiSwitch';
@@ -126,15 +127,17 @@ export function RjiAi({ navigation, route }: any) {
     const redo = (again || editing) && !temp && !!cid && savedPair(lines); const base = again || editing ? lines.slice(0, Math.max(0, lastAsk(lines))) : lines;
     setBusy(true); setTxt(''); setEditing(false); setErr(null); voiceAgain.current = null; Speech.stop(); setLines([...base, { from: 'user', text: t }]);
     // The model on this phone (lib/rjiLocal) answers when the server has no model, or when there is no internet. Nothing is sent anywhere then.
-    const onPhone = () => RjiLocal.answer([...base, { from: 'user' as const, text: t }].filter(x => x.from === 'user' || x.from === 'rji').map(x => ({ from: x.from as 'user' | 'rji', text: x.text })));
-    const showPhone = (a: string) => live() && setLines(l => [...l, { from: 'rji', text: a, label: 'RAJI · on this phone', source: 'phone', actions: [] }]);
+    // Words about self-harm or violence (lib/rajiCare): the care answer first, whatever answers after it.
+    const care = careLine(t, shownLang(useConfig.getState().cfg));
+    const onPhone = () => care?.how === 'care' ? Promise.resolve(null) : RjiLocal.answer([...base, { from: 'user' as const, text: t }].filter(x => x.from === 'user' || x.from === 'rji').map(x => ({ from: x.from as 'user' | 'rji', text: x.text })));
+    const showPhone = (a: string | null) => live() && setLines(l => [...l, { from: 'rji', text: [care?.text, a].filter(Boolean).join('\n\n'), label: a ? 'RAJI · on this phone' : 'RAJI', source: a ? 'phone' : 'rules', actions: care?.actions ?? [] }]);
     // One door: with RAJI 1.0 on, the fixed rules (refusals, fixed answers, near me, makers) speak first; the rest goes to the chat as before.
     const rules = !topic && raji01 && askable(t) ? call<any>('POST', '/raji/ask', { text: t, rulesOnly: true, ...(notifyWhy ? { notifyWhy } : {}) }).then(a => ruleLine(a, t, $t)).catch(() => null) : Promise.resolve(null);
     rules.then(rl => { if (!live()) return; if (rl) { setLines(l => [...l, { from: 'rji', text: rl.text, label: rl.label, source: 'rules', actions: rl.actions }]); return; }
     return call<{ conversationId: string; reply: Reply }>('POST', '/rji/chat', { ...(temp ? { text: t, temporary: true, turns: tempTurns(base) } : { text: t, conversationId: cid, ...(redo ? { redo: true } : {}) }), ...(topic ? { topic } : {}) }, 60000).then(async r => { if (!live()) return; setCid(r.conversationId);
       const a = r.reply.intent === 'nomodel' ? await onPhone() : null;
-      if (a) showPhone(a); else if (live()) setLines(l => [...l, { from: 'rji', text: r.reply.text, label: r.reply.label, source: r.reply.source, actions: r.reply.actions, sources: r.reply.sources, agree: r.reply.agree, unsourced: r.reply.unsourced, topic: r.reply.topic }]); })
-      .catch(async e => { const a = await onPhone(); if (a) showPhone(a); else if (live()) { rest.current = []; setErr(e?.message ?? $t('app.screens.RjiAi.fb3', 'Not sent. Please try again.')); } }); }).finally(() => { if (live()) setBusy(false); }); };
+      if (a || (care && r.reply.intent === 'nomodel')) showPhone(a); else if (live()) setLines(l => [...l, { from: 'rji', text: r.reply.text, label: r.reply.label, source: r.reply.source, actions: r.reply.actions, sources: r.reply.sources, agree: r.reply.agree, unsourced: r.reply.unsourced, topic: r.reply.topic }]); })
+      .catch(async e => { const a = await onPhone(); if (a || care) showPhone(a); else if (live()) { rest.current = []; setErr(e?.message ?? $t('app.screens.RjiAi.fb3', 'Not sent. Please try again.')); } }); }).finally(() => { if (live()) setBusy(false); }); };
   useEffect(() => { if (!busy && rest.current.length) send(rest.current.shift()); }, [busy]);
   const saveOn = useConfig(x => (x.cfg.features as any).rajiSaveAnswer === true);
   const saveAs = async (i: number, as: 'pdf' | 'xlsx') => {
@@ -571,8 +574,8 @@ export function RjiShield() {
 }
 
 
-type AgentAnswer = { handledBy: 'rji' | 'person'; kind: string; say: string; lang: string; heard?: string; speak?: Speak | null; team?: { online: boolean }; ticket?: { code: string; id?: string } | null; next?: SupportAnswer['next']; contacts?: Channels };
-type SupportAnswer = { answer: string | null; say: string; label: string; lang: string; escalate?: boolean; source?: { slug: string; title: string }; more?: { slug: string; title: string }[]; next?: { ticket: boolean; category: string; subject: string }; ticket?: { code: string; id?: string } | null; contacts?: Channels; speak?: Speak | null; heard?: string; howTo?: { module: string; name: string; video: string }; designs?: { id: string; set: string; name: string }[] };
+type AgentAnswer = { handledBy: 'rji' | 'person'; kind: string; say: string; actions?: { label: string; url?: string }[]; lang: string; heard?: string; speak?: Speak | null; team?: { online: boolean }; ticket?: { code: string; id?: string } | null; next?: SupportAnswer['next']; contacts?: Channels };
+type SupportAnswer = { answer: string | null; say: string; label: string; lang: string; /** 14416 and 112 under the care answer */ actions?: { label: string; url?: string }[]; escalate?: boolean; source?: { slug: string; title: string }; more?: { slug: string; title: string }[]; next?: { ticket: boolean; category: string; subject: string }; ticket?: { code: string; id?: string } | null; contacts?: Channels; speak?: Speak | null; heard?: string; howTo?: { module: string; name: string; video: string }; designs?: { id: string; set: string; name: string }[] };
 /** "Do it for me": RAJI plans one setting change; the person confirms, and can undo. The request goes to the setting's own route. */
 function DoIt({ text, busy }: { text: string; busy: boolean }) {
   const k = useSky(); const navigation = useNavigation<any>(); const [p, setP] = useState<Plan | null>(null); const [state, setState] = useState<'idle' | 'working' | 'done' | 'undone'>('idle'); const [err, setErr] = useState<string | null>(null);
@@ -601,12 +604,13 @@ export function RjiSupport({ route }: any) {
   const everywhere = useConfig(x => (x.cfg.features as any).rjiEverywhere === true); const from: string | undefined = route?.params?.screen;   // the screen's name only, never what is on it
   useEffect(() => { const first = route?.params?.q; if (typeof first === 'string' && first) setQ(first); }, []);
   const ask = (text: string, voiceUrl?: string) => { setBusy(true); setErr(null);
-    if (superOn) { (voiceUrl ? call<AgentAnswer>('POST', '/rji/agent/voice', { url: voiceUrl }) : everywhere ? call<AgentAnswer>('POST', '/rji/ask', { text, screen: from }) : call<AgentAnswer>('POST', '/rji/agent', { text })).then(r => { if (r.heard) setQ(r.heard); if (r.speak?.engine === 'device' && r.speak.text) Speech.speak(r.speak.text, { language: r.speak.lang, rate: r.speak.rate ?? 1 }); else if (r.speak?.engine === 'server' && r.speak.url) setUrl(r.speak.url); setA({ answer: r.kind === 'ticket' ? null : r.say, say: r.say, lang: r.lang,
+    const failed = (m: string) => { const c = careLine(text, shownLang(useConfig.getState().cfg)); if (c) setA({ answer: c.text, say: c.text, lang: c.lang, label: 'RAJI', actions: c.actions }); else setErr(m); };
+    if (superOn) { (voiceUrl ? call<AgentAnswer>('POST', '/rji/agent/voice', { url: voiceUrl }) : everywhere ? call<AgentAnswer>('POST', '/rji/ask', { text, screen: from }) : call<AgentAnswer>('POST', '/rji/agent', { text })).then(r => { if (r.heard) setQ(r.heard); if (r.speak?.engine === 'device' && r.speak.text) Speech.speak(r.speak.text, { language: r.speak.lang, rate: r.speak.rate ?? 1 }); else if (r.speak?.engine === 'server' && r.speak.url) setUrl(r.speak.url); setA({ answer: r.kind === 'ticket' ? null : r.say, say: r.say, lang: r.lang, actions: r.actions,
       label: r.handledBy === 'person' ? (r.team?.online ? $t('app.screens.RjiSupport.team_on', 'RAJI · our team is online') : $t('app.screens.RjiSupport.team_away', 'RAJI · our team is away. They answer when they are back.')) : 'RAJI', next: r.ticket ? undefined : r.kind === 'ticket' ? r.next : undefined, ticket: r.ticket, contacts: r.ticket ? undefined : r.contacts }); })
-      .catch(e => setErr(e?.message ?? $t('app.screens.RjiAi.fb27', 'Not answered'))).finally(() => setBusy(false)); return; }
+      .catch(e => failed(e?.message ?? $t('app.screens.RjiAi.fb27', 'Not answered'))).finally(() => setBusy(false)); return; }
     (voiceUrl ? call<SupportAnswer>('POST', '/rji/support/voice', { url: voiceUrl }) : call<SupportAnswer>('POST', '/rji/support/ask', { question: text, voice: true }))
       .then(r => { setA(r); if (r.heard) setQ(r.heard); if (r.speak?.engine === 'device' && r.speak.text) Speech.speak(r.speak.text, { language: r.speak.lang, rate: r.speak.rate ?? 1 }); else if (r.speak?.engine === 'server' && r.speak.url) setUrl(r.speak.url); })
-      .catch(e => setErr(e?.message ?? $t('app.screens.RjiAi.fb28', 'Not answered'))).finally(() => setBusy(false)); };
+      .catch(e => failed(e?.message ?? $t('app.screens.RjiAi.fb28', 'Not answered'))).finally(() => setBusy(false)); };
   const rec = useVoiceRecorder(async f => { try { const up = await uploadMedia(f.uri, 'audio/m4a', 'voice.m4a'); ask('', up.url); } catch (e: any) { setErr(e?.message ?? $t('app.screens.RjiAi.fb29', 'Not sent')); } }, m => setErr(m));
   const hand = React.useRef('');      // Handy answers (OFF): what was tried and what is wanted
   const ticket = () => { if (!a?.next) return; setBusy(true); const details = [hand.current, more.trim()].filter(Boolean).join('\n');
@@ -624,6 +628,7 @@ export function RjiSupport({ route }: any) {
         <Btn small kind={rec.on ? 'danger' : 'ghost'} title={rec.on ? $t('app.screens.RjiSupport.stop', 'Stop') : $t('app.screens.RjiSupport.speak', 'Speak')} disabled={busy} onPress={() => rec.on ? rec.stop() : rec.start()} /></View></Card>
     {doIt ? <DoIt text={q.trim()} busy={busy} /> : null}
     {a ? <Card><Text style={[T.tiny, { color: k.soft }]}>{a.label}</Text><Text style={[T.body, { color: k.ink, marginTop: 4 }]}>{a.say}</Text>
+      {a.actions?.some(x => x.url?.startsWith('tel:')) ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>{a.actions.filter(x => x.url?.startsWith('tel:')).map((x, i) => <Btn key={x.url} small kind={i ? 'ghost' : undefined} icon="bell" title={x.label} onPress={() => { Linking.openURL(x.url!).catch(() => {}); }} />)}</View> : null}
       {a.source ? <Text style={[T.small, { color: k.soft, marginTop: 4 }]}>{$t('app.screens.RjiSupport.from', 'From the help page')} “{a.source.title}”</Text> : null}
       {a.designs?.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{a.designs.map(d => <Chip key={d.id} icon="layers" label={d.name.split(',')[0]} onPress={() => nav.navigate('DesignMaker', { find: d.name.split(',')[0] })} />)}</View> : null}
       {a.howTo?.video ? <OpenInPlayer uri={a.howTo.video} title={$t('app.screens.RjiSupport.how_to', 'How it works')} style={{ marginTop: 8 }} /> : null}

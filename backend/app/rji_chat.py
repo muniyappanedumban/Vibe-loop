@@ -234,14 +234,24 @@ def pick_lang(db: Session, u: M.User, s: dict, text: str, asked: str | None, hea
         return got
     return own
 
+def care_alone(db: Session, u: M.User, text: str, lang: str | None) -> dict | None:
+    """The care answer when the chat itself can't answer now. Nothing is kept or counted."""
+    from . import raji_care
+    if not raji_care.level(text): return None
+    said, tap = raji_care.words(db, text, lang); lg = raji_care.lang_of(db, text, lang)
+    return {"conversationId": None, "tier": "free", "stored": False, "reply": {"from": "rji", "at": M.now_ms(), "automated": True, "label": LABEL.get(lg, LABEL["en"]), "lang": lg, "actions": tap, "model": None, "source": "rules", "intent": "care", "text": said}}
+
 def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, asked_lang: str | None, ip: str, *, store: bool = True, voice: bool = False, heard: str | None = None, g: dict | None = None,
             temporary: bool = False, turns: list[dict] | None = None, redo: bool = False, ask_first: bool = False, topic: str | None = None) -> dict:
     """One turn: gate, mask, intent or model, answer in the right language. store=False (a voice turn without transcript consent) keeps nothing."""
     from .assistant import mask
     from .rji_ai import gate, settings_of
     from .realtime import feature
-    g = g or gate(db, u, "chat"); enforce_write("assistant", u.id, ip, db, u)
-    from . import clear_sound, media_player, raji_basics, raji_parts, raji_remind, raji_topics, raji_trust, raji_why, rji_phone
+    try: g = g or gate(db, u, "chat"); enforce_write("assistant", u.id, ip, db, u)
+    except HTTPException as e:
+        if e.status_code != 404 and (alone := care_alone(db, u, text_in, asked_lang)): return alone      # a used-up day, a pause or a missing plan never stands before the care answer
+        raise
+    from . import clear_sound, media_player, raji_basics, raji_care, raji_parts, raji_remind, raji_topics, raji_trust, raji_why, rji_phone
     s = settings_of(db, u); text, had_secret = mask(text_in.strip()); text, woke = rji_phone.strip_wake(text, rji_phone.config(db)) if voice or text[:2].lower() in ("rj", "he", "ok", "आर") else (text, False)
     from .rji_languages import answers_in
     lang = answers_in(db, pick_lang(db, u, s, text or text_in, asked_lang, heard))
@@ -257,6 +267,7 @@ def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, a
     if not v.get("title"): v["title"] = text[:60]
     reply = {"from": "rji", "at": now, "automated": True, "label": LABEL.get(lang, LABEL["en"]), "lang": lang, "actions": [], "model": None, "source": "rules", "intent": "chat"}
     parts = [raji_said.say("hid", lang)] if had_secret else []
+    if (perhaps := raji_care.level(text) == "maybe"): said, tap = raji_care.words(db, text, lang); parts.insert(0, said); reply["actions"] += tap; reply["care"] = True      # it may be said lightly: the care answer first, then the normal one
     if (got := raji_remind.answer(db, u, text, lang, had_secret=had_secret, use_memory=use_memory, ask_first=ask_first)):      # a crisis, a refusal, stop, reminders, what to remember: by rule, in their own language
         reply["intent"] = got["intent"]; parts.append(got["say"]); reply["actions"] += got["actions"]
         if got.get("confirm"): reply["confirm"] = got["confirm"]      # a talk: nothing is kept before the person's yes
@@ -305,7 +316,7 @@ def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, a
         elif mind:      # unsure: the three nearest topics as buttons; money, account, help: the pages where rules and people answer
             reply["intent"], reply["topic"] = "topic", mind["topic"]; parts.append(mind["say"]); reply["actions"] += mind["actions"]
         else:
-            reply["intent"] = "nomodel"
+            reply["intent"] = "care" if perhaps else "nomodel"      # "nomodel" lets the phone's own model put its answer in place of this one
             from .rji_gateway import resting
             away = rji_models.config(db).get("serverOn") and resting(rji_models.config(db)["serverUrl"])      # the model server is down, not this question: say so honestly
             parts.append(raji_said.say("paused" if away else "cannot", lang))
@@ -324,9 +335,11 @@ def chat(b: ChatIn, req: Request, u: M.User = Depends(current_user), db: Session
         from .realtime import feature
         from .rji_ai import gate
         if feature(db, u, "rajiTalk") is not True: raise HTTPException(404, "Not available")
-        gate(db, u, "voice", count=False)
         from .rji_extra import talk_use
-        left = talk_use(db, u)
+        try: gate(db, u, "voice", count=False); left = talk_use(db, u)
+        except HTTPException as e:
+            if e.status_code != 404 and (alone := care_alone(db, u, b.text, b.lang)): return {**alone, "talkSecondsLeft": 0}
+            raise
     if b.temporary and b.conversationId: raise HTTPException(422, "A temporary chat has no saved conversation")
     from .assistant import mask
     out = respond(db, u, b.text, b.conversationId, b.lang, client_ip(req), ask_first=b.talk, store=not b.temporary, temporary=b.temporary, redo=b.redo, topic=b.topic,

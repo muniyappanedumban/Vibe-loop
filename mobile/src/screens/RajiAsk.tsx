@@ -1,6 +1,6 @@
 // RAJI 1.0: ask anything basic (owner approved the preview, 13 Dec 2026). Behind features.rji + features.raji01 (OFF) and the person's own switch.
 // Everything shown comes from POST /raji/ask: the app adds no answer of its own.
-import { t as $t, useShownLang } from '../lib/config';
+import { t as $t, shownLang, useConfig, useShownLang } from '../lib/config';
 import { askPlace } from '../lib/placePerm';
 import React, { useEffect, useRef, useState } from 'react';
 import { isDefault } from '../lib/assistantLabel';
@@ -18,6 +18,7 @@ import { Screen, Header, Card, Btn, Field, Chip, Row, Toggle, LoadState } from '
 import { call, online } from '../lib/api';
 import { PlacesMap } from '../components/PlacesMap';
 import { recentWhy } from '../lib/push';
+import { careLine } from '../lib/rajiCare';
 import { openLinkSafely } from '../lib/linkSafety';
 import { RajiAnswer, RajiStatus, RajiTurn, RAJI_MAX, STARTERS, askable, noteUnder, leftToday, storeLinks, kmText, startLink, placeLine, mapReach } from '../lib/raji';
 import { num } from '../lib/locale';
@@ -46,7 +47,10 @@ export function RajiAsk({ navigation, route }: any) {
       const a = await call<RajiAnswer>('POST', '/raji/ask', { text: q, ...(at ?? {}), ...(notifyWhy ? { notifyWhy } : {}) }, 60000); if (!live()) return;
       setTurns(t => t.map((x, i) => (i === t.length - 1 ? { ...x, a } : x)));
       if (a.left !== undefined) setSt(s => (s ? { ...s, left: a.left } : s));
-    } catch (e: any) { if (live()) setTurns(t => t.map((x, i) => (i === t.length - 1 ? { ...x, err: e?.message ?? $t('app.screens.RajiAsk.fb2', 'That did not work. Try again.') } : x))); }
+    } catch (e: any) {
+      const c = careLine(q, shownLang(useConfig.getState().cfg));      // no internet, or a used-up day: words about self-harm or violence still get the care answer
+      if (c && live()) setTurns(t => t.map((x, i) => (i === t.length - 1 ? { ...x, a: { label: 'RAJI', kind: 'refused', say: c.text, numbers: [{ n: '14416', name: 'Tele-MANAS' }, { n: '112', name: $t(K + 'all_emergencies', 'All emergencies') }] } } : x)));
+      else if (live()) setTurns(t => t.map((x, i) => (i === t.length - 1 ? { ...x, err: e?.message ?? $t('app.screens.RajiAsk.fb2', 'That did not work. Try again.') } : x))); }
     finally { if (live()) setBusy(false); }
   };
   // "Why?" on the notification list: the question is asked once, as soon as RAJI is ready
