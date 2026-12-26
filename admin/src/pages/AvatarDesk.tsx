@@ -5,7 +5,7 @@ import { KIT, useMay } from '../App';
 import { sure } from '../Ask';
 import { Off, SwitchHere } from '../TurnOn';
 import { api, useApi } from '../api';
-import { NOW, VALUES, jobState, nextStep, rightsOf, size, sums, valueOf, waiting, type Board, type Check, type Job, type Shop } from '../avatarDesk';
+import { NOW, VALUES, costOf, jobState, nextStep, rightsOf, size, sums, valueOf, waiting, type Board, type Check, type Job, type Shop } from '../avatarDesk';
 import { codeWord } from '../plainWords';
 import { MyAvatarCard } from './MyAvatarCard';
 import { StaffPicture, saveStaffFile } from './StaffPicture';
@@ -90,7 +90,8 @@ function Found({ b, reload, busy, edit, go }: { b: Board; reload: () => void } &
       {b.festivals.toMend.length > n ? <button className="btn sm ghost" onClick={() => setN(n + 50)}>Show more</button> : null}</>}</>;
 }
 function Room({ s }: { s: Shop }) {
-  return <><h4>Work of the server, last 30 days</h4>{s.took.length ? <table className="tbl"><thead><tr><th>What</th><th>How many</th><th>Minutes</th><th>Did not work</th></tr></thead><tbody>{s.took.map(x => <tr key={x.what}><td>{x.what}</td><td>{x.n}</td><td>{x.min}</td><td>{x.failed}</td></tr>)}</tbody></table> : <p className="muted">No work was finished yet.</p>}
+  return <><h4>Work of the server, last 30 days</h4>{s.took.length ? <table className="tbl"><thead><tr><th>What</th><th>How many</th><th>Minutes</th><th>Did not work</th>{s.money ? <th>Cost</th> : null}</tr></thead><tbody>{s.took.map(x => <tr key={x.what}><td>{x.what}</td><td>{x.n}</td><td>{x.min}</td><td>{x.failed}</td>{s.money ? <td>{costOf(x.min, s.hourPaise)}</td> : null}</tr>)}{s.money && s.took.length > 1 ? <tr><td><b>Together</b></td><td>{s.took.reduce((n, x) => n + x.n, 0)}</td><td>{Math.round(s.took.reduce((n, x) => n + x.min, 0) * 10) / 10}</td><td>{s.took.reduce((n, x) => n + x.failed, 0)}</td><td><b>{costOf(s.took.reduce((n, x) => n + x.min, 0), s.hourPaise)}</b></td></tr> : null}</tbody></table> : <p className="muted">No work was finished yet.</p>}
+    {!s.money ? <p className="muted small">What it costs is shown to staff who may read Finance.</p> : s.hourPaise ? <p className="muted small">Minutes times the price of an hour that was typed on the page of costs: {costOf(60, s.hourPaise)}.</p> : <p className="muted small">The cost is not known: nobody typed a price for an hour of server work yet.</p>}
     <p className="small">Files of the workshop: {s.room.files} files, {size(s.room.bytes)}. Free on the server: {s.room.freeGb} GB; new work waits below {s.diskLeftGb} GB.</p>
     <div className="row wrap" style={{ gap: 8 }}><a className="btn sm ghost" href="#/costs">What an hour of it costs</a><a className="btn sm ghost" href="#/retention">How many days files stay</a><a className="btn sm ghost" href="#/userapp">Values of own avatars</a></div></>;
 }

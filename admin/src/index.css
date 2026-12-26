@@ -898,3 +898,8 @@ table.norows::after { content: 'Nothing here yet.'; display: block; padding: 14p
 .thsort::after { content: '↕'; opacity: .35; margin-left: 4px; } .thsort:hover::after, .thsort:focus-visible::after { opacity: 1; }
 th[aria-sort=ascending] > .thsort::after { content: '↑'; opacity: 1; } th[aria-sort=descending] > .thsort::after { content: '↓'; opacity: 1; }
 .sortby { display: none; } @media (max-width: 640px) { .content label.sortby { display: flex; gap: 8px; align-items: center; margin: 4px 0 8px; font-size: 12px; } }
+
+/* The festival's accent on the frame (festivalDress.ts, switch festivalAdmin, OFF). Only the usual light look; whoever asks their computer for more contrast keeps the usual colours. */
+@media not (prefers-contrast: more) {
+  :root:not([data-adminlook]) .app[data-fest] { --accent: var(--fest); --accentSoft: var(--fest-soft); --accentInk: var(--fest-ink); --violet: var(--fest); --prism: var(--fest); }
+}

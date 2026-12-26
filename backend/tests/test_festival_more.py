@@ -179,3 +179,13 @@ def test_the_website_and_the_admin_have_a_light_touch(client, admin, monkeypatch
 def test_checks_have_the_one_shape(client, admin, monkeypatch):
     _save(); _at(monkeypatch, "2027-01-02" + NINE); c = client.get("/admin/festivals/checks?id=pongal", headers=admin).json()["checks"]; assert all(set(x) == {"key", "ok", "says"} for x in c) and {x["key"] for x in c} >= {"day", "colours", "effect", "words"} and next(x for x in c if x["key"] == "day")["ok"]
     assert not next(x for x in client.get("/admin/festivals/checks?id=eid-al-fitr", headers=admin).json()["checks"] if x["key"] == "day")["ok"]
+
+def test_a_long_talk_comes_in_parts_and_makes_nothing_up(client, riya, monkeypatch):
+    _state("TN"); _save(); _on(monkeypatch, "festivalMaker"); _at(monkeypatch, "2027-01-10" + NINE); from app import rji_ai, rji_content; how_ = []; ideas = []; said = {"source": "rules", "text": "x"}
+    monkeypatch.setattr(rji_ai, "gate", lambda *a, **k: {"tier": "free"}); monkeypatch.setattr(rji_content, "_lang_for", lambda db, u, t, lang: lang or "en"); monkeypatch.setattr(rji_content, "draft", lambda db, u, tier, kind, idea, lang, how="": (how_.append(how), ideas.append(idea)) and {"model": None, **said})
+    do = lambda **b: client.post("/me/festivals/make", headers=riya, json={"id": "pongal", "kind": "long", **b})      # noqa: E731
+    r = [do(seconds=600, part=n).json() for n in range(1, 6)]; assert all(x["parts"] == 5 and x["part"] == i + 1 and x["seconds"] == 120 for i, x in enumerate(r)) and F.book()["by"]["pongal"]["greet"]["en"] in r[0]["text"] and r[4]["text"].endswith("below.") and all("[" in x["text"] for x in r) and "greet, say" in how_[0] and "Do not greet again" in how_[2] and "friendly question" in how_[4]
+    assert F.book()["by"]["pongal"]["greet"]["en"] in ideas[0] and F.book()["by"]["pongal"]["greet"]["en"] not in ideas[1]
+    assert do(seconds=601).status_code == 422 and do(seconds=180, part=3).status_code == 422 and do(kind="reel", seconds=300).status_code == 422 and do(kind="post", part=2).status_code == 422 and do(kind="reel", seconds=180).status_code == 200 and "parts" not in do(kind="post").json()
+    said.update(source="model", text=("Welcome! " + "One warm sentence. " * 100)[:1500]); t = do(seconds=300).json()["text"]; assert t.endswith("sentence.") and len(t) < 1500
+    ta = [do(seconds=300, part=n, lang="ta").json()["left"] for n in (1, 2)]; assert ta == ["greeting", ""]

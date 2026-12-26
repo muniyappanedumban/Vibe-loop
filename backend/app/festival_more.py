@@ -69,8 +69,14 @@ def _on(db: Session, u: M.User | None, k: str) -> bool:
     return feature(db, u, k) is True
 
 KINDS = {"post": ("caption", "one post for a feed: two or three short, warm sentences"), "carousel": ("caption", "the words of five carousel slides, one line each, numbered 1 to 5, the last one asks a friendly question"),
-         "reel": ("script", ""), "subtitles": ("script", ""), "hashtags": ("hashtags", "")}
-class Make(BaseModel): id: str = Field(max_length=40); kind: str = Field(pattern="^(" + "|".join(KINDS) + ")$"); about: str = Field("", max_length=400); lang: str | None = Field(None, max_length=10); seconds: int = Field(30, ge=5, le=180)
+         "reel": ("script", ""), "subtitles": ("script", ""), "hashtags": ("hashtags", ""), "long": ("script", "")}
+LONG, PART_SEC = 600, 120      # a long talk is written part by part: 120 seconds of speech are what one answer of the writer, and one film of the Studio's "Somebody tells it", can hold
+def parts_of(sec: int) -> int: return max(1, -(-sec // PART_SEC))
+def part_words(n: int, of: int, sec: int) -> str:
+    """What the writer is asked for in one part, so that the parts follow each other without saying the same again."""
+    does = "greet, say which day it is and what this talk is about" if n == 1 else "say thank you and end with one friendly question to the viewers" if n == of else ("tell how a family gets ready for this day", "tell how the day itself goes, from the morning on", "tell what people like to share with each other on this day")[(n - 2) % 3] + "; where only the speaker can know it, leave a place in [square brackets] for their own story"
+    return f"part {n} of {of} of a spoken talk for one person, about {sec} seconds of speech and at most 1300 letters. In this part: {does}. {'' if n == 1 else 'Do not greet again. '}Only the spoken words, no title"
+class Make(BaseModel): id: str = Field(max_length=40); kind: str = Field(pattern="^(" + "|".join(KINDS) + ")$"); about: str = Field("", max_length=400); lang: str | None = Field(None, max_length=10); seconds: int = Field(30, ge=5, le=LONG); part: int = Field(1, ge=1, le=LONG // PART_SEC)
 
 def _tag(s: str) -> str: return "#" + re.sub(r"[^0-9A-Za-z]", "", s)
 
@@ -81,20 +87,26 @@ def make(b: Make, u: M.User = Depends(write_limit("assistant")), db: Session = D
     from .assistant import mask
     from .rji_ai import gate
     if not _on(db, u, "festivalMaker") or not _on(db, u, F.KEY): raise HTTPException(404, "Not available")
+    long = b.kind == "long"; many = parts_of(b.seconds) if long else 1
+    if b.seconds > 180 and not long: raise HTTPException(422, "Up to 180 seconds. A longer one is written in parts")
+    if b.part > many: raise HTTPException(422, f"It has {many} part{'s' if many > 1 else ''}")
     v = F.pack(db); x = F.row(v, b.id) if b.id in F.book()["by"] else None
     if not x or x.get("calm") or x["kind"] == "day": raise HTTPException(404, "No words for this day")
     st = (u.state or "").upper(); day = next((r["date"] for r in F.ahead(v, [st, *(x.get("states") or [])], F.today()) if r["id"] == b.id), None); names = {s[0]: s[1] for s in F.STATES}; about, _ = mask(b.about.strip())
     g = gate(db, u, "chat"); lang = C._lang_for(db, u, about or f"The festival {x['name']}", b.lang); hello = x["greet"]["en"] if lang == "en" else F.shown_words(v, x, lang)      # in another language only the greeting somebody who speaks it approved
-    known = [*([dt.date.fromisoformat(day).strftime("%-d %B")] if day else []), *([f"Kept in {', '.join(names.get(s, s) for s in x['states'][:4])}"] if x.get("states") else [])]; facts = [*([hello] if hello else []), *known]; kind, how = KINDS[b.kind]
-    rule = "" if lang == "en" else f" Use this greeting exactly as written: {hello}." if hello else " Write no greeting and no wish for this festival: nobody has approved one in this language."
+    known = [*([dt.date.fromisoformat(day).strftime("%-d %B")] if day else []), *([f"Kept in {', '.join(names.get(s, s) for s in x['states'][:4])}"] if x.get("states") else [])]; first = b.part == 1; facts = [*([hello] if hello and first else []), *known]; kind, how = KINDS[b.kind]
+    if long: how = part_words(b.part, many, round(b.seconds / many))
+    rule = "" if lang == "en" or not first else f" Use this greeting exactly as written: {hello}." if hello else " Write no greeting and no wish for this festival: nobody has approved one in this language."
     d = C.draft(db, u, g["tier"], kind, f"The festival {x['name']}. Facts: {'; '.join(facts)}.{' The person adds: ' + about if about else ''}{rule}", lang, how=how); text = d["text"]; asked = lang
     if d["source"] == "rules":      # no writer answered: the approved words, not a sentence made of facts. They are English, but for a post with approved words in that language
         ready = {w["lang"]: w["text"] for w in F.words(v, x, st, u.name or "", lang) if w["who"] == "creator"}; lang = lang if b.kind == "post" and hello and lang in ready else "en"; en = x["greet"]["en"]; lines = [en, *known, *([about] if about else []), "How do you keep this day? Tell us below."]
-        text = {"post": "\n".join([ready.get(lang, en), *([about] if about else [])]), "carousel": "\n".join(f"{i + 1}. {w}" for i, w in enumerate(lines)), "hashtags": " ".join(dict.fromkeys([_tag(x["name"]), _tag(en), *(_tag(names.get(s, s)) for s in x.get("states", [])[:3]), "#LoopVib"]))}.get(b.kind, "\n".join(lines))
+        talk = [*([en, *known, *([about] if about else [])] if b.part == 1 else []), *(["[Say here in your own words what this part is about.]", "[Tell something only you know: a person, a place, a day you remember.]"] if many == 1 or b.part not in (1, many) else ["[Say here what you will talk about.]"] if b.part == 1 else ["[Say here what you want them to remember.]"]), *(["How do you keep this day? Tell us below."] if b.part == many else [])]      # the frame of a talk: nobody's story is made up
+        text = {"long": "\n".join(talk), "post": "\n".join([ready.get(lang, en), *([about] if about else [])]), "carousel": "\n".join(f"{i + 1}. {w}" for i, w in enumerate(lines)), "hashtags": " ".join(dict.fromkeys([_tag(x["name"]), _tag(en), *(_tag(names.get(s, s)) for s in x.get("states", [])[:3]), "#LoopVib"]))}.get(b.kind, "\n".join(lines))
     elif lang != "en" and hello and b.kind == "post" and hello not in text: text = f"{hello}\n{text}"
+    if long and len(text) >= 1500 and (cut := max(text.rfind(m) for m in ".!?।॥")) > 700: text = text[:cut + 1]      # the writer's answer ends at 1500 letters: at the end of a sentence, not in a word
     if b.kind == "subtitles": text = C._srt([re.sub(r"^\s*\d+[.)]\s*", "", w).strip() for w in text.split("\n") if w.strip()][:14], float(b.seconds))
-    F._count(db, b.id, "raji"); db.commit(); left = "lang" if lang != asked else "greeting" if not hello and b.kind != "hashtags" else ""      # what is not as they asked: the app says it in their own language
-    return {"kind": b.kind, "lang": lang, "text": text, "source": d["source"], "aiMade": True, "left": left, "note": {"lang": "RAJI could not write in your language just now, so this is English. ", "greeting": "It has no greeting: nobody has approved one in this language yet. Add your own. "}.get(left, "") + "A draft. Change it as you like. Nothing is posted until you post it."}
+    F._count(db, b.id, "raji"); db.commit(); left = "lang" if lang != asked else "greeting" if not hello and first and b.kind != "hashtags" else ""      # what is not as they asked: the app says it in their own language
+    return {"kind": b.kind, "lang": lang, "text": text, "source": d["source"], "aiMade": True, "left": left, **({"part": b.part, "parts": many, "seconds": round(b.seconds / many)} if long else {}), "note": {"lang": "RAJI could not write in your language just now, so this is English. ", "greeting": "It has no greeting: nobody has approved one in this language yet. Add your own. "}.get(left, "") + "A draft. Change it as you like. Nothing is posted until you post it."}
 
 
 # ---------------------------------------------------------------- the website and the admin's first page
@@ -105,7 +117,7 @@ def light_touch(v: dict, st: str = "") -> dict:
 
 @router.get("/public/festival", dependencies=[Depends(ip_limit("public_festival"))])
 def public(resp: Response, db: Session = Depends(get_db)):
-    """For the website's home page only, from the days of all India: nobody's place is asked. Pages about payment, safety, law and sign-in never ask for it."""
+    """For the website's home page and the pages about people, business and LoopVib itself (never prices, law, safety, help or sign-in), from the days of all India: nobody's place is asked. Pages about payment, safety, law and sign-in never ask for it."""
     from . import config, config_resolver as R
     resp.headers["Cache-Control"] = "public, max-age=60"      # a minute, as the settings it is read from
     return light_touch(R.meta_cached(db, config.CONFIG_CACHE_TTL_SEC)["fest"]) if _on(db, None, F.KEY) and _on(db, None, "festivalSite") else {"on": False}

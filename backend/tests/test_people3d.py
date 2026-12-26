@@ -199,3 +199,22 @@ def test_all_drawings_together_have_a_limit(client, admin, shop):
 
 def test_a_file_that_goes_while_it_is_weighed(tmp_path, monkeypatch):
     (tmp_path / "a").write_bytes(b"12345"); monkeypatch.setattr(P.os, "walk", lambda d: [(str(tmp_path), [], ["gone", "a"])]); assert P._weigh(str(tmp_path)) == 5
+
+def test_the_price_of_an_hour_is_the_owners_own_or_not_known(client, admin, shop):
+    from app.db import SessionLocal; from app import models as M
+    see = lambda h=admin: {k: v for k, v in client.get("/admin/people3d", headers=h).json().items() if k in ("money", "hourPaise")}      # noqa: E731
+    with SessionLocal() as db: r = db.get(M.KV, ("settings", "mediaCostRates")); was = r and dict(r.value or {}); db.merge(M.KV(ns="settings", key="mediaCostRates", value={**(was or {}), "workPerHour": 0})); db.commit()
+    try:
+        assert see() == {"money": True, "hourPaise": None}
+        with SessionLocal() as db: db.merge(M.KV(ns="settings", key="mediaCostRates", value={**(was or {}), "workPerHour": 4000})); db.commit()
+        assert see()["hourPaise"] == 4000
+        from app.perms import role_perms; seen = set()
+        for role in ("config_manager", "auditor"):
+            with SessionLocal() as db: may = "finance.read" in role_perms(db, role)
+            c = staff(client, "u6", role); assert see(c) == ({"money": True, "hourPaise": 4000} if may else {"money": False, "hourPaise": None}), role; seen.add(may)
+        assert False in seen
+    finally:
+        with SessionLocal() as db:
+            if was is None: db.delete(db.get(M.KV, ("settings", "mediaCostRates")))
+            else: db.merge(M.KV(ns="settings", key="mediaCostRates", value=was))
+            db.commit()
