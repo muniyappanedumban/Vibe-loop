@@ -9,6 +9,7 @@ import { Calm } from '../calmView';
 import { Off, SwitchHere } from '../TurnOn';
 import { useSave } from './OtherApps';
 import { Decks, Edited, Spins, Words } from './MadePictures';
+import { CameraFiles } from './CameraFiles';
 
 export type By = { id: string; name?: string; handle?: string } | null;
 export const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
@@ -35,8 +36,8 @@ function Rules({ path, what, first }: { path: string; what: string; first: strin
     {say}<button className="btn mt" disabled={busy || !t || !now.kinds.length} onClick={() => void save(`Change the rules: ${what}.`, reason => api(path, { method: 'PUT', body: { ...now, reason } }))}>Save</button></div>;
 }
 
-const PARTS = [['street', 'Street reports'], ['walls', 'Town walls'], ['games', 'Games'], ['draws', 'Free draws'], ['decks', 'Study cards'], ['spins', 'Products that turn'], ['edited', 'May be edited'], ['words', 'Pictures in words']] as const;
-type Part = typeof PARTS[number][0]; const SHOW: Record<Part, () => React.ReactNode> = { street: Street, walls: Walls, games: Games, draws: Draws, decks: Decks, spins: Spins, edited: Edited, words: Words };
+const PARTS = [['street', 'Street reports'], ['walls', 'Town walls'], ['games', 'Games'], ['draws', 'Free draws'], ['decks', 'Study cards'], ['spins', 'Products that turn'], ['edited', 'May be edited'], ['words', 'Pictures in words'], ['camera', 'Files for the camera']] as const;
+type Part = typeof PARTS[number][0]; const SHOW: Record<Part, () => React.ReactNode> = { street: Street, walls: Walls, games: Games, draws: Draws, decks: Decks, spins: Spins, edited: Edited, words: Words, camera: CameraFiles };
 export function MadeByPeople() {
   const [p, setP] = useState<Part>('street'), Now = SHOW[p]; const { Card } = KIT;
   return <><Card><Pick v={p} set={setP} all={PARTS} label="What to look at" /></Card><Now key={p} /></>;

@@ -257,7 +257,7 @@ class TimeoutMiddleware:
     """Caps wall-clock time per HTTP request (REQUEST_TIMEOUT_SEC). If nothing was sent yet → 504; if the response already
     started, the connection is cut. Uploads, media streaming and WebSockets are exempt (long by design).
     Note: sync endpoints run in a worker thread that cannot be killed — the DB statement_timeout bounds their queries."""
-    EXEMPT = ("/media", "/uploads", "/ws")
+    EXEMPT = ("/media", "/uploads", "/ws", "/engine-packs")
     def __init__(self, app, timeout: float | None = None):
         from .config import REQUEST_TIMEOUT_SEC
         self.app, self.timeout = app, REQUEST_TIMEOUT_SEC if timeout is None else timeout

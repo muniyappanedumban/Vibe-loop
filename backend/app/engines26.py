@@ -35,6 +35,8 @@ ENGINES = [
     ("lowSignal", "both", "normal", [], "Light mode on a weak signal", "On a weak network pictures come small and videos wait for a tap. The person can always have it, or never."),
     ("pictureWords", "glow", "normal", [], "Pictures in words", "Says what is on a picture for people who use a screen reader. People can say it is wrong, the author can write their own."),
     ("editedSigns", "glow", "normal", [], "May be edited", "A picture with signs of an editing tool gets a quiet note. It is a hint, not a proof; the author can ask your staff."),
+    # batch 4: the camera as an eye
+    ("handSigns", "glow", "normal", [], "Hand signs in Videos", "A hand moved up brings the next video, an open palm stops it, a thumb up likes it. The picture stays on the phone."),
 ]
 NEW_KEYS = [e[0] for e in ENGINES]
 META_ROWS = {e[0]: (e[1], "vibeloop9", e[2], e[3]) for e in ENGINES}
@@ -64,7 +66,8 @@ LIMITS = [("limits.fairDrawDays", "glow", "Free draws: longest time a draw runs 
           ("limits.spaceOldDays", "global", "Make space: how old a screenshot or big video must be (days)", 30, 1, 730), ("limits.calmHours", "global", "Calm sounds: longest time they play (hours)", 8, 1, 24), ("limits.mathsClass", "hush", "Maths: up to which class", 10, 1, 12), ("limits.mathsDay", "hush", "Maths: sums a person can open in a day", 30, 1, 500),
           ("limits.mathsPhotos", "hush", "Maths: photos of sums a person can send in a day (0 = none)", 10, 0, 200), ("limits.studyDay", "hush", "Study cards: answers a person can give in a day", 300, 10, 5000), ("limits.deckCards", "hush", "Study cards: most cards in a shared set", 200, 5, 1000), ("limits.deckEach", "hush", "Study cards: sets one person can share", 30, 1, 300),
           ("limits.lowSignalMs", "global", "Light mode: an answer slower than this counts as weak (milliseconds)", 2500, 500, 10_000), ("limits.lightPicture", "global", "Light mode: width of the small pictures (points)", 240, 120, 720), ("limits.wordsPerRun", "glow", "Pictures in words: pictures read every half minute (0 = only when somebody asks)", 12, 0, 200),
-          ("limits.wordsWrong", "glow", "Pictures in words: people who must say it is wrong before it goes", 3, 1, 50)]
+          ("limits.wordsWrong", "glow", "Pictures in words: people who must say it is wrong before it goes", 3, 1, 50),
+          ("limits.handHold", "glow", "Hand signs: how long a sign is held (milliseconds)", 700, 400, 2000)]
 _E = "defaults.engines."
 # What the admin may choose for them, same page: path, section, words, type, usual, options
 CHOICES = [(_E + "snapStrength", "global", "Clean shapes: how easily a drawn line becomes a clean shape", "enum", "middle", ["light", "middle", "strong"]), (_E + "doodleStickers", "global", "Clean shapes: a doodle can become a sticker", "bool", True, None),
@@ -80,6 +83,7 @@ CHOICES = [(_E + "snapStrength", "global", "Clean shapes: how easily a drawn lin
            (_E + "signalFrom", "global", "Light mode: from which network on", "enum", "3g", ["2g", "3g", "slow"]), (_E + "signalPieces", "global", "Light mode: uploads go in small pieces", "bool", True, None), (_E + "signalVideos", "global", "Light mode: videos wait for a tap", "bool", True, None),
            (_E + "wordsLanguages", "glow", "Pictures in words: languages (none chosen = all)", "multi", [], ["en", "as", "bn", "brx", "doi", "gu", "hi", "kn", "ks", "kok", "mai", "ml", "mni", "mr", "ne", "or", "pa", "sa", "sat", "sd", "ta", "te", "ur"]),
            (_E + "signsKinds", "glow", "May be edited: which signs count", "multi", ["tool", "made", "mark"], ["tool", "made", "mark"]), (_E + "signsMark", "glow", "May be edited: people may put a hidden mark on their own pictures", "bool", True, None),
-           (_E + "signsPlaces", "glow", "May be edited: where the note shows", "multi", ["posts"], ["posts"]), (_E + "signsWords", "glow", "May be edited: your own words for the note (empty = LoopVib's words)", "str", "", None)]
+           (_E + "signsPlaces", "glow", "May be edited: where the note shows", "multi", ["posts"], ["posts"]), (_E + "signsWords", "glow", "May be edited: your own words for the note (empty = LoopVib's words)", "str", "", None),
+           (_E + "handKinds", "glow", "Hand signs: which ones count (hand up, hand down, open palm, thumb up, three fingers)", "multi", ["swipeUp", "swipeDown", "palm", "up", "love"], ["swipeUp", "swipeDown", "palm", "up", "love"])]
 # The modules whose sweep() the clock calls (ideas26_clock.py)
-CLOCK = ("fair_draw", "fair_queue", "stock_ahead", "street_issues", "town_mural", "step_down", "if_then", "live_sky", "picture_words")
+CLOCK = ("fair_draw", "fair_queue", "stock_ahead", "street_issues", "town_mural", "step_down", "if_then", "live_sky", "picture_words", "engine_packs")
