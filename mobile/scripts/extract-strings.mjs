@@ -48,7 +48,7 @@ for (const f of list) {
   total += edits.length; changed++;
   if (!write) continue;
   let out = src; for (const [a, b, r] of edits.sort((x, y) => y[0] - x[0])) out = out.slice(0, a) + r + out.slice(b);
-  if (!/import \{ t as \$t \}/.test(out)) {
+  if (!/^import .*\bt as \$t\b/m.test(out)) {      // also when it stands beside other names: import { feature, t as $t }
     const rel = path.relative(path.dirname(f), path.join(ROOT, 'src/lib/config')).replace(/\\/g, '/'); const spec = rel.startsWith('.') ? rel : './' + rel;
     const firstImport = out.search(/^import /m); const at = firstImport < 0 ? 0 : firstImport;
     out = out.slice(0, at) + `import { t as $t } from '${spec}';\n` + out.slice(at);   // $t: no clash with local t / tr names

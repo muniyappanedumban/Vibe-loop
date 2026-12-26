@@ -24,7 +24,7 @@ export function NotifyLook() {
   return (
     <Card>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: SKY_SPACE.m, marginBottom: SKY_SPACE.sm }}>
-        <View style={{ backgroundColor: l.tile, borderRadius: SKY_RADIUS.chip, padding: vsp(4) }}><Image source={require('../../assets/icon.png')} style={{ width: 28, height: 28, borderRadius: SKY_RADIUS.chip - 4 }} accessibilityLabel="LoopVib" /></View>
+        <View style={{ backgroundColor: l.tile, borderRadius: SKY_RADIUS.chip, padding: vsp(4) }}><Image source={require('../../assets/icon.png')} style={{ width: 28, height: 28, borderRadius: SKY_RADIUS.chip - 4 }} accessibilityLabel={$t("app.components.NotifyLook.loopvib", "LoopVib")} /></View>
         <Text style={{ ...SKY_TYPE.h3, fontFamily: head, color: ink }}>{$t('app.components.NotifyLook.title', 'LoopVib notifications')}</Text>
       </View>
       {Object.keys(part).filter(p => l.allowed.includes(p)).map(p => <ToggleRow key={p} label={part[p]} value={(l as any)[p]} onChange={v => save({ [p]: v } as any)} />)}

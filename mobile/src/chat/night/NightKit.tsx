@@ -1,6 +1,7 @@
 // Hush "night letter" look (owner 19 Dec 2026: "DESIGN APPROVED — START DEVELOPMENT", designs C-hush and D-hush).
 // features.hushNight is ON by default (owner 19 Dec); admin turns it off to bring the old look back.
 // Only the look changes: the same chats, the same actions and the same server calls as the screens that use it.
+import { t as $t } from '../../lib/config';
 import { vfs, vsp } from '../../theme/tokens';
 import React from 'react';
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
@@ -84,7 +85,7 @@ export function NightSheet({ open, onClose, head, big, rows, pal }: { open: bool
   const run = (a: SheetAction) => { onClose(); setTimeout(a.onPress, 180); };
   return (
     <MoModal visible={open} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <Pressable style={{ flex: 1, backgroundColor: '#0C0828AA' }} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
+      <Pressable style={{ flex: 1, backgroundColor: '#0C0828AA' }} onPress={onClose} accessibilityRole="button" accessibilityLabel={$t("app.chat.night.NightKit.close", "Close")} />
       <View accessibilityViewIsModal style={{ position: 'absolute', left: 10, right: 10, bottom: 10, backgroundColor: pal.card, borderRadius: 32, paddingHorizontal: vsp(16), paddingTop: vsp(10), paddingBottom: vsp(18), maxWidth: 560, alignSelf: 'center', width: Math.min(width - 20, 560) }}>
         <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: pal.tint, alignSelf: 'center', marginBottom: vsp(12) }} />
         {head}
@@ -154,7 +155,7 @@ export function NightBand({ title, sub, mark, right, onBack, logo, onLongPress }
     <View style={{ marginHorizontal: -pad, marginTop: -lift, paddingTop: lift + 6, paddingHorizontal: pad, paddingBottom: vsp(18), marginBottom: vsp(16), borderBottomLeftRadius: 32, borderBottomRightRadius: 32, overflow: 'hidden' }}>
       <Aurora height={400} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: vsp(12), minHeight: 48 }}>
-        {onBack ? <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Back" hitSlop={4} style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: '#ffffff2e', borderWidth: 1, borderColor: '#ffffff47', opacity: pressed ? 0.7 : 1 })}><ChatIcon name="back" size={18} color="#fff" /></Pressable> : logo ? <SunMark size={34} /> : null}
+        {onBack ? <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={$t("app.chat.night.NightKit.back", "Back")} hitSlop={4} style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: '#ffffff2e', borderWidth: 1, borderColor: '#ffffff47', opacity: pressed ? 0.7 : 1 })}><ChatIcon name="back" size={18} color="#fff" /></Pressable> : logo ? <SunMark size={34} /> : null}
         {!right ? <>
         <Pressable accessibilityRole="button" disabled={!onLongPress} onLongPress={onLongPress} style={{ flex: 1, minWidth: 120, minHeight: 44, justifyContent: 'center' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: vsp(5) }}><Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: '#fff', fontSize: logo ? 28 : 22, fontWeight: '800', letterSpacing: -0.4, flexShrink: 1 }}>{title}</Text>{mark}</View>

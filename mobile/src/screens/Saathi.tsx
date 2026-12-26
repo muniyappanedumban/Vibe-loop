@@ -53,7 +53,7 @@ export function Saathi({ navigation, route }: any) {
     <Field value={txt} onChangeText={setTxt} placeholder={$t("app.screens.Saathi.ask_about_your_account_privacy_payments", "Ask about your account, privacy, payments…")} maxLength={1000} />
     <VoiceAsk onText={v => setTxt(x => (x ? x + ' ' : '') + v)} />
     <Ev motionKey="both.thinking" kind="pop" when={busy} trigger={busy}><Btn title={busy ? 'Sending…' : 'Send'} disabled={busy || !txt.trim()} onPress={send} /></Ev>
-    {cid ? <View style={{ flexDirection: 'row', gap: 8, marginTop: S.md, flexWrap: 'wrap' }}><Chip label="Helpful" onPress={() => feedback(true)} /><Chip label="Not helpful" onPress={() => feedback(false)} /></View> : null}
+    {cid ? <View style={{ flexDirection: 'row', gap: 8, marginTop: S.md, flexWrap: 'wrap' }}><Chip label={$t("app.screens.Saathi.helpful", "Helpful")} onPress={() => feedback(true)} /><Chip label={$t("app.screens.Saathi.not_helpful", "Not helpful")} onPress={() => feedback(false)} /></View> : null}
     {sure && !ticket ? <Text style={[T.small, { marginBottom: 6 }]}>{$t("app.screens.Saathi.share_this_chat_with_our_team_a_person_w", "Share this chat with our team? A person will read it and reply in Speak Up.")}</Text> : null}
     {cid ? <Btn small kind="ghost" title={$t("app.screens.Saathi.delete_this_conversation", "Delete this conversation")} onPress={forget} style={{ marginTop: 10 }} /> : null}
   </View></Screen>{toast}</View>;
@@ -72,5 +72,5 @@ export function VoiceAsk({ onText, levelsKey }: { onText: (t: string) => void; /
   if (!feature('speechInput') || !online()) return null;
   return <View style={{ marginBottom: 6 }}>
     <Btn small kind="ghost" icon="mic" disabled={busy} title={busy ? 'Listening back…' : rec.on ? 'Stop and type it in' : 'Speak your question'} onPress={() => (rec.on ? rec.stop(true) : rec.start())} />
-    {levelsKey && rec.on ? <Mo motionKey={levelsKey} now><View accessibilityLabel="Recording" style={{ flexDirection: 'row', gap: 3, alignItems: 'flex-end', height: 16, marginTop: 6 }}>{[8, 14, 10, 16, 6].map((h, k) => <View key={k} style={{ width: 4, height: h, borderRadius: 2, backgroundColor: C.danger }} />)}</View></Mo> : null}{toast}</View>;
+    {levelsKey && rec.on ? <Mo motionKey={levelsKey} now><View accessibilityLabel={$t("app.screens.Saathi.recording", "Recording")} style={{ flexDirection: 'row', gap: 3, alignItems: 'flex-end', height: 16, marginTop: 6 }}>{[8, 14, 10, 16, 6].map((h, k) => <View key={k} style={{ width: 4, height: h, borderRadius: 2, backgroundColor: C.danger }} />)}</View></Mo> : null}{toast}</View>;
 }

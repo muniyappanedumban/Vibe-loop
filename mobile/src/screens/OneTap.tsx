@@ -54,7 +54,7 @@ export function OneTap() {
   const linked = (app: string) => apps?.some(a => a.app === app && a.connected) === true;
   return (
     <Screen>
-      <Header title="OneTap" sub={asks ? $t("app.screens.OneTap.sub_asks", "Ask shops on LoopVib") : $t("app.screens.OneTap.sub", "Orders from our partner apps")} />
+      <Header title={$t("app.screens.OneTap.onetap", "OneTap")} sub={asks ? $t("app.screens.OneTap.sub_asks", "Ask shops on LoopVib") : $t("app.screens.OneTap.sub", "Orders from our partner apps")} />
       <OneTapAsk shown={setAsks} />
       {asks && d && apps && !apps.length && !d.items.length ? null : !d || !apps ? <><LoadState loading={!err} err={err} onRetry={load} />{err && refused ? <Remark feature="oneTapOrders" /> : null}</> : <>
         {err ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginBottom: 10 }]}>{`${err} What you see may be old.`}</Text> : null}
@@ -64,7 +64,7 @@ export function OneTap() {
             <Ev motionKey="both.moment_onetap_21" kind="pop" when={a.connected} trigger={a.connected}><Ev motionKey="both.moment_onetap_22" kind="slide" when={!a.connected} trigger={a.connected}><Text style={T.small}>{a.connected ? 'Connected' : `${a.name} isn't connected to LoopVib yet. Please use the ${a.name} app.`}</Text></Ev></Ev>
           </Card>
         ))}
-        <Text accessibilityRole="header" style={[T.h3, { marginTop: 8 }]}>My orders and rides</Text>
+        <Text accessibilityRole="header" style={[T.h3, { marginTop: 8 }]}>{$t("app.screens.OneTap.my_orders_and_rides", "My orders and rides")}</Text>
         {d.count > 0 ? <MomentArt motionKey="both.moment_onetap_66" trigger={d.count} size={28} /> : null}<Text style={[T.small, { marginBottom: 10 }]}>{orderLine(d.count, d.unknown)}</Text>
         {d.items.map(o => (
           <Ev key={o.id} motionKey="both.moment_onetap_64" kind="rise"><Card style={{ marginBottom: 10 }}>

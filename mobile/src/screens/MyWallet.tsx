@@ -184,11 +184,11 @@ function GstTools() {
   const [st, setSt] = useState(''); const [am, setAm] = useState(''); const [sp, setSp] = useState<any>(null);
   if (!chk && !split) return null;
   return <Part title={$t('app.wallet.gst', 'GST helper')}>
-    {chk ? <><Field label="GSTIN" autoCapitalize="characters" maxLength={15} value={g} onChangeText={v => { setG(v); setR(null); }} />
+    {chk ? <><Field label={$t("app.screens.MyWallet.gstin", "GSTIN")} autoCapitalize="characters" maxLength={15} value={g} onChangeText={v => { setG(v); setR(null); }} />
       <Btn small kind="ghost" disabled={g.length !== 15} title={$t('app.wallet.check', 'Check')} style={{ alignSelf: 'flex-start' }} onPress={() => call('GET', `/gst/check-gstin?g=${encodeURIComponent(g)}`).then(setR).catch(() => {})} />
       {r ? <Text style={[T.small, { color: r.ok ? C.ink : C.danger }]}>{r.why}</Text> : null}</> : null}
     {split ? <><View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: S.sm, marginTop: S.sm }}>
-      <View style={{ flex: 1 }}><Field label={$t('app.wallet.state', 'Buyer state')} value={st} onChangeText={setSt} placeholder="TN" /></View>
+      <View style={{ flex: 1 }}><Field label={$t('app.wallet.state', 'Buyer state')} value={st} onChangeText={setSt} placeholder={$t("app.screens.MyWallet.tn", "TN")} /></View>
       <View style={{ flex: 1 }}><Field label="₹" keyboardType="numeric" value={am} onChangeText={setAm} /></View></View>
       <Btn small kind="ghost" disabled={!st || !am} title={$t('app.wallet.split', 'Show tax split')} style={{ alignSelf: 'flex-start' }} onPress={() => call('GET', `/gst/split?buyerState=${encodeURIComponent(st)}&amount=${rs(am)}`).then(setSp).catch(() => {})} />
       {sp ? <Text style={T.small}>{sp.why}: {sp.igst != null ? `IGST ${money(sp.igst)}` : `CGST ${money(sp.cgst)} + SGST ${money(sp.sgst)}`} · {$t('app.wallet.taxable', 'taxable')} {money(sp.taxable)}</Text> : null}</> : null}

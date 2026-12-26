@@ -25,13 +25,13 @@ export function StorageToolsCard() {
   const setWarn = (gb: number | null) => call('PUT', '/me/storage/prefs', { warnBytes: gb ? gb * 1073741824 : null }).then(reload).catch(oops);
   return (
     <CCard style={{ marginTop: 12 }}>
-      <Text style={ct.h3}>Storage tools</Text>
+      <Text style={ct.h3}>{$t("app.chat.cat10kCards.storage_tools", "Storage tools")}</Text>
       {s ? <Text style={[ct.small, { marginTop: 4 }]}>{Object.entries(s.byKind || {}).map(([k, v]: any) => `${k}: ${v.count} · ${mb(v.bytes)}`).join('  ·  ') || 'No uploads yet'}</Text> : null}
-      {s?.warning ? <Text style={[ct.small, { marginTop: 6, fontWeight: '700' }]}>You're over your storage warning ({mb(s.warnBytes)}).</Text> : null}
-      {big ? <CRow icon="clip" title="Large files" sub={big.items.length ? `${big.items.length} files over 10 MB · biggest ${mb(big.items[0].size)}` : 'Nothing over 10 MB'} /> : null}
-      {dup ? <CRow icon="clip" title="Duplicates" sub={dup.groups.length ? `${dup.groups.length} sets · ${mb(dup.wastedBytes)} repeated` : 'No duplicate uploads'} /> : null}
+      {s?.warning ? <Text style={[ct.small, { marginTop: 6, fontWeight: '700' }]}>{$t("app.chat.cat10kCards.over_warning", "You're over your storage warning ({size}).").replace('{size}', () => mb(s!.warnBytes))}</Text> : null}
+      {big ? <CRow icon="clip" title={$t("app.chat.cat10kCards.large_files", "Large files")} sub={big.items.length ? `${big.items.length} files over 10 MB · biggest ${mb(big.items[0].size)}` : 'Nothing over 10 MB'} /> : null}
+      {dup ? <CRow icon="clip" title={$t("app.chat.cat10kCards.duplicates", "Duplicates")} sub={dup.groups.length ? `${dup.groups.length} sets · ${mb(dup.wastedBytes)} repeated` : 'No duplicate uploads'} /> : null}
       {warnOn && s ? <>
-        <Text style={[ct.small, { marginTop: 8 }]}>Warn me above</Text>
+        <Text style={[ct.small, { marginTop: 8 }]}>{$t("app.chat.cat10kCards.warn_me_above", "Warn me above")}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>{[null, 1, 5, 20].map(g => <CChip key={String(g)} label={g ? `${g} GB` : 'Off'} active={(s.warnBytes ?? null) === (g ? g * 1073741824 : null)} onPress={() => setWarn(g)} />)}</View>
       </> : null}
     </CCard>
@@ -45,11 +45,11 @@ export function NotifRulesCard() {
   const put = (b: any) => call('PUT', '/me/notif-rules', b).then(reload).catch(oops);
   return (
     <CCard style={{ marginTop: 12 }}>
-      <Text style={ct.h3}>Smart notifications</Text>
-      {prioOn ? <CRow icon="friends" title="Priority people" sub={r.priority.length ? `${r.priority.length} can reach you in quiet hours and focus modes` : 'Add people from a chat\'s settings (⋯)'} right={r.priority.length ? <CChip label="Clear" onPress={() => put({ priority: [] })} /> : undefined} /> : null}
-      {r.mentionOnly.length ? <CRow icon="chats" title="Mention-only groups" sub={`${r.mentionOnly.length} groups ping you only for @mentions`} right={<CChip label="Clear" onPress={() => put({ mentionOnly: [] })} />} /> : null}
+      <Text style={ct.h3}>{$t("app.chat.cat10kCards.smart_notifications", "Smart notifications")}</Text>
+      {prioOn ? <CRow icon="friends" title={$t("app.chat.cat10kCards.priority_people", "Priority people")} sub={r.priority.length ? `${r.priority.length} can reach you in quiet hours and focus modes` : 'Add people from a chat\'s settings (⋯)'} right={r.priority.length ? <CChip label={$t("app.chat.cat10kCards.clear", "Clear")} onPress={() => put({ priority: [] })} /> : undefined} /> : null}
+      {r.mentionOnly.length ? <CRow icon="chats" title={$t("app.chat.cat10kCards.mention_only_groups", "Mention-only groups")} sub={`${r.mentionOnly.length} groups ping you only for @mentions`} right={<CChip label={$t("app.chat.cat10kCards.clear", "Clear")} onPress={() => put({ mentionOnly: [] })} />} /> : null}
       {digestOn ? <>
-        <CRow icon="bell" title="Glow digest" sub="Bundle likes, comments and follows into one summary" right={<CToggle value={!!r.digest.on} onChange={v => put({ digest: { on: v } })} label="Glow digest" />} />
+        <CRow icon="bell" title={$t("app.chat.cat10kCards.glow_digest", "Glow digest")} sub={$t("app.chat.cat10kCards.bundle_likes_comments_and_follows_into_o", "Bundle likes, comments and follows into one summary")} right={<CToggle value={!!r.digest.on} onChange={v => put({ digest: { on: v } })} label={$t("app.chat.cat10kCards.glow_digest", "Glow digest")} />} />
         {r.digest.on ? [30, 60, 180, 1440].map(m => <CChip key={m} label={m < 60 ? `${m} min` : m === 1440 ? 'Daily' : `${m / 60} h`} active={r.digest.everyMin === m} onPress={() => put({ digest: { on: true, everyMin: m } })} />) : null}
       </> : null}
     </CCard>
@@ -64,9 +64,9 @@ export function PrivacyExceptionsCard() {
   const any = rows.some(([k]) => r[k]?.length);
   return (
     <CCard style={{ marginTop: 12, marginBottom: 12 }}>
-      <Text style={ct.h3}>Exceptions</Text>
+      <Text style={ct.h3}>{$t("app.chat.cat10kCards.exceptions", "Exceptions")}</Text>
       <Text style={[ct.small, { marginTop: 4 }]}>{any ? 'Change them from a chat\'s settings (⋯).' : 'None yet — set them from a chat\'s settings (⋯).'}</Text>
-      {rows.filter(([k]) => r[k]?.length).map(([k, l]) => <CRow key={k} icon="eye" title={l} sub={`${r[k].length} ${k.endsWith('Chats') ? 'chats' : 'people'}`} right={<CChip label="Clear" onPress={() => call('PUT', '/me/privacy/exceptions', { [k]: [] }).then(reload).catch(oops)} />} />)}
+      {rows.filter(([k]) => r[k]?.length).map(([k, l]) => <CRow key={k} icon="eye" title={l} sub={`${r[k].length} ${k.endsWith('Chats') ? 'chats' : 'people'}`} right={<CChip label={$t("app.chat.cat10kCards.clear", "Clear")} onPress={() => call('PUT', '/me/privacy/exceptions', { [k]: [] }).then(reload).catch(oops)} />} />)}
     </CCard>
   );
 }
@@ -99,11 +99,11 @@ export function GroupExtrasCard({ cid, members, admin, show }: { cid: string; me
   const now = Date.now();
   return (
     <CCard style={{ marginBottom: 10 }}>
-      <Text style={[ct.h3, { marginBottom: 6 }]}>Moderation</Text>
+      <Text style={[ct.h3, { marginBottom: 6 }]}>{$t("app.chat.cat10kCards.moderation", "Moderation")}</Text>
       {kwOn ? <>
-        <Text style={ct.small}>Blocked words (comma separated) — messages with them are refused. Doesn't apply to encrypted chats.</Text>
-        <CInput label="Blocked words" value={kw ?? (x.keywords || []).join(', ')} onChangeText={setKw} />
-        <CChip label="Save words" onPress={() => run(call('PUT', `/conv/${cid}/group/keywords`, { keywords: (kw ?? '').split(',').map(s => s.trim()).filter(Boolean) }), 'Saved')} />
+        <Text style={ct.small}>{$t("app.chat.cat10kCards.blocked_words_comma_separated_messages_w", "Blocked words (comma separated) — messages with them are refused. Doesn't apply to encrypted chats.")}</Text>
+        <CInput label={$t("app.chat.cat10kCards.blocked_words", "Blocked words")} value={kw ?? (x.keywords || []).join(', ')} onChangeText={setKw} />
+        <CChip label={$t("app.chat.cat10kCards.save_words", "Save words")} onPress={() => run(call('PUT', `/conv/${cid}/group/keywords`, { keywords: (kw ?? '').split(',').map(s => s.trim()).filter(Boolean) }), 'Saved')} />
       </> : null}
       {members.map(m => {
         const muted = (x.muted?.[m.id] ?? 0) > now;

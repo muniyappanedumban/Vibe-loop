@@ -35,13 +35,13 @@ export function MyLinks({ navigation }: any) {
       </Card> : null}
       {checkOn ? <Card>
         <Text style={T.h3}>{$t('app.screens.MyLinks.check_title', 'Is this link safe?')}</Text>
-        <TextInput value={url} onChangeText={setUrl} placeholder="https://" autoCapitalize="none" accessibilityLabel={$t('app.screens.MyLinks.check_link', 'Link to check')}
+        <TextInput value={url} onChangeText={setUrl} placeholder={$t("app.screens.MyLinks.https", "https://")} autoCapitalize="none" accessibilityLabel={$t('app.screens.MyLinks.check_link', 'Link to check')}
           style={{ borderWidth: 1, borderColor: C.line, borderRadius: 10, padding: S.sm, color: C.ink, marginTop: S.sm }} />
         {url.trim() ? (() => { const r = checkLink(url.trim()); return <Text style={[T.small, { marginTop: S.sm, color: r.level === 'danger' ? C.pink : C.ink }]} accessibilityLiveRegion="polite">
           {r.level === 'danger' ? $t('app.screens.MyLinks.check_danger', 'Do not open this link.') : r.level === 'caution' ? $t('app.screens.MyLinks.check_caution', 'Be careful with this link.') : $t('app.screens.MyLinks.check_ok', 'Nothing wrong was found, but still take care.')} {r.site}{r.reasons.length ? ` · ${r.reasons.join(' · ')}` : ''}</Text>; })() : null}
       </Card> : null}
       {laterOn || shortOn ? <Card>
-        <TextInput value={url} onChangeText={setUrl} placeholder="https://" autoCapitalize="none" accessibilityLabel={$t('app.screens.MyLinks.link', 'Link')}
+        <TextInput value={url} onChangeText={setUrl} placeholder={$t("app.screens.MyLinks.https", "https://")} autoCapitalize="none" accessibilityLabel={$t('app.screens.MyLinks.link', 'Link')}
           style={{ borderWidth: 1, borderColor: C.line, borderRadius: 10, padding: S.sm, color: C.ink }} />
         <View style={{ flexDirection: 'row', gap: 6, marginTop: S.sm }}>
           {laterOn ? <Btn small title={$t('app.screens.MyLinks.keep', 'Read later')} onPress={() => act(() => call('POST', '/me/read-later', { url }), $t('app.screens.MyLinks.kept', 'Kept to read later'))} /> : null}
