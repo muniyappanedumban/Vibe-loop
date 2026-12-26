@@ -165,6 +165,11 @@ def _kept(what: str, f, v: dict, st: str, d: dt.date):
     return _KEPT[k]
 def live(v: dict, st: str, d: dt.date) -> list[dict]: return list(_kept("live", _live, v, st, d))
 
+def own_day(v: dict, i: str, places: list[str], d: dt.date) -> bool:
+    """Is this the festival's own, confirmed day in one of these places? A look staff put on or planned for another day is only a look: nobody is greeted for it."""
+    if i not in book()["by"] or i in (v.get("off") or ()): return False
+    x = row(v, i); return any(on == d for s in places if not x.get("states") or hit(s, x["states"]) for on, _r in days(v, x, s, d.year))
+
 def _live(v: dict, st: str, d: dt.date) -> list[dict]:
     """The festivals of one day in one state, the first one leads: its own day before the days around it, a national day first, then the state's own, then the order staff set."""
     if v.get("stop"): return []
@@ -178,7 +183,7 @@ def _live(v: dict, st: str, d: dt.date) -> list[dict]:
             for on, r in days(v, x, st, y):
                 if -b <= (n := (d - on).days) <= a: out.append({"x": x, "on": on, "n": n, "r": r, "sort": (n != 0, x["kind"] != "national", not own, order.get(x["id"], 999), CLASSES.index(x["cls"]), abs(n), x["id"])})
     if (h := v.get("hand")) and h["date"] == d.isoformat() and (not (x := row(v, h["id"])).get("states") or hit(st, x["states"])) and not x.get("calm"):      # staff put it on for today, by name
-        out = [{"x": x, "on": d, "n": 0, "r": {"hand": True}, "sort": (-1,)}, *(o for o in out if o["x"]["id"] != x["id"])]
+        out = [{"x": x, "on": d, "n": 0, "r": {"hand": True}, "own": own_day(v, x["id"], [st], d), "sort": (-1,)}, *(o for o in out if o["x"]["id"] != x["id"])]
     return sorted(out, key=lambda o: o["sort"])
 
 def langs(v: dict, st: str, lang: str = "") -> list[str]:
@@ -190,7 +195,7 @@ def shown_words(v: dict, x: dict, lang: str) -> str | None:
 
 def pic(x: dict) -> str:
     """The scene as a still picture (scripts/festival_pictures.py), beside the live engine's page. Not when staff gave the festival other colours: then the small drawing stands in."""
-    return f"live-engine/{MARK}/fest/{x['id']}.webp" if x["id"] in PICS and x["look"] == book()["by"][x["id"]]["look"] else ""
+    i = x.get("like") or x["id"]; return f"live-engine/{MARK}/fest/{i}.webp" if i in PICS and x["look"] == book()["by"][i]["look"] else ""
 
 @functools.lru_cache(1)
 def _moon() -> set: return {(r["id"], r["date"]) for r in almanac()["rows"] if r.get("moon")}
@@ -206,7 +211,7 @@ def payload(v: dict, hits: list[dict], st: str, d: dt.date, lang: str = "") -> d
     h = hits[0]; x = h["x"]; own = next(((l, w) for l in langs(v, st, lang) if (w := shown_words(v, x, l))), None)
     part = (x.get("parts") or {}).get(str(h["n"]))
     return {"id": x["id"], "name": _name(x, st), "kind": x["kind"], "colors": x["colors"], "look": x["look"], "theme": tokens(x["look"]), "fall": x.get("fall", ""), "art": x["art"], "pat": x["pat"],
-            "scene": x["scene"], "frame": x["frame"], "icon": x.get("icon", ""), "greet": x["greet"]["en"], **({"own": own[1], "lang": own[0]} if own else {}), **({"part": part} if part else {}), "main": h["n"] == 0,
+            "scene": x["scene"], "frame": x["frame"], "icon": x.get("icon", ""), "greet": x["greet"]["en"], **({"own": own[1], "lang": own[0]} if own else {}), **({"part": part} if part else {}), "main": h["n"] == 0 and h.get("own", True), **({"local": True} if x.get("like") else {}),
             "pic": pic(x), "why": why(x, h["on"], h["r"]), "also": [o["x"]["name"] for o in hits[1:4]], "startAt": ms(d), "endAt": ms(h["on"] + dt.timedelta(x.get("span", [0, 0])[1] + 1))}
 
 def _hand(c: dict) -> dict:
@@ -220,8 +225,8 @@ def _hand(c: dict) -> dict:
 def mine(db: Session, uid: str) -> dict: r = db.get(M.KV, (ME, uid)); return dict(r.value or {}) if r else {}
 
 def wants(p: dict, x: dict) -> bool:
-    """Is this festival one the person takes: not hidden, and inside the communities and the district they chose themselves?"""
-    return not (x["id"] in (p.get("hide") or ()) or p.get("mode") == "one" and x["id"] != p.get("one") or p.get("communities") and x.get("community") and x["community"] not in p["communities"] or p.get("district") and x.get("districts") and p["district"] not in x["districts"])
+    """Is this festival one the person takes: not hidden, and inside the communities they chose themselves? A district they chose only adds its own days, it takes none away"""
+    return not (x["id"] in (p.get("hide") or ()) or p.get("mode") == "one" and x["id"] != p.get("one") or p.get("communities") and x.get("community") and x["community"] not in p["communities"])
 
 def person(v: dict, p: dict, st: str, d: dt.date, more=()) -> dict | None:
     """One day as this person sees it: their state (or none), the state they call home, and only what they chose themselves. On a quiet day (mourning, remembrance): nothing at all, the original look."""
@@ -229,7 +234,7 @@ def person(v: dict, p: dict, st: str, d: dt.date, more=()) -> dict | None:
     if p.get("noFestivals") or mode == "original" or (q := quiet(v, own, d)) == "quiet": return None
     places = [""] if mode == "india" else own
     if mode == "one" and (s := row(v, p["one"]).get("states") if p.get("one") in book()["by"] else None) and not any(hit(o, s) for o in own if o): places = list(book()["langs"])      # their own state's day first; elsewhere's only when it is not kept at home
-    hits = [o for o in more if wants(p, o["x"])]      # days of their own district (festival_more.local)
+    hits = [o for o in (() if mode == "india" else more) if wants(p, o["x"])]      # days of their own district (festival_more.local)
     for s in dict.fromkeys(places):
         for o in live(v, s, d):
             if not o["x"].get("calm") and wants(p, o["x"]) and not any(h["x"]["id"] == o["x"]["id"] for h in hits): hits.append(o)
@@ -242,22 +247,29 @@ def by_hand(v: dict, p: dict, st: str, d: dt.date, camp: dict) -> dict | None:
     if v.get("stop") or p.get("noFestivals") or mode == "original" or q == "quiet": return None
     h = _hand(camp); x = book()["by"].get(h["id"], {"id": h["id"]})
     if not wants(p, x) or mode == "india" and x.get("states"): return None
-    return {**h, "fall": ""} if q or mode == "still" else h
+    h = {**h, "main": own_day(v, h["id"], [st, *([p["home"]] if p.get("home") else [])], d)}; return {**h, "fall": ""} if q or mode == "still" else h
 
 def for_config(db: Session, v: dict, user, camp: dict | None, on=lambda k: False) -> dict:
     """{now, next}: today's look and tomorrow's, so the app changes at midnight in India by itself, without asking again. `on`: is this part of festival_more.py on for this person?"""
     from . import festival_more as X
     p = mine(db, user.id) if user else {}; st = (getattr(user, "state", "") or "").upper(); d = today()
     if v.get("stop"): return {"now": None, "next": None}
-    plans, t, night = on("festivalPlans"), M.now_ms(), ms(d + dt.timedelta(1)); near = lambda q: X.local(v, p, q) if on("festivalDistricts") else ()      # noqa: E731
-    def at(q: dt.date, t: int):
+    plans, t, last = on("festivalPlans"), M.now_ms(), ms(d + dt.timedelta(2)); near = lambda q: X.local(v, p, q, st) if on("festivalDistricts") else ()      # noqa: E731
+    def at(t: int) -> dict | None:
+        q = dt.datetime.fromtimestamp((t + IST) / 1000, dt.timezone.utc).date()
         if camp and camp["endAt"] > t and (h := by_hand(v, p, st, q, camp)): return h
         return (plans and X.planned(v, p, st, user, t)) or person(v, p, st, q, near(q))
-    a, b = at(d, t), at(d + dt.timedelta(1), night)
-    if plans and a and not a.get("hand") and a["endAt"] < night: b = (c := person(v, p, st, d, near(d))) and {**c, "startAt": a["endAt"]} or b      # a planned look ends today: the day's own festival is there again
-    if plans and not (a and a.get("hand")) and (c := X.planned(v, p, st, user, t, night)): a, b = a and {**a, "endAt": min(a["endAt"], c["startAt"])}, c      # one starts later today
-    elif b and a and b["id"] == a["id"] and b["name"] == a["name"] and b["startAt"] <= a["endAt"]: a, b = {**a, "endAt": min(max(a["endAt"], b["endAt"]), ms(d + dt.timedelta(2)))}, None      # the same festival goes on; no further than the days looked at here
-    elif a and a["endAt"] > night: a = {**a, "endAt": night}      # tomorrow is another day: a festival, a quiet day, or the usual look
+    # every moment until the end of tomorrow at which the look can change: midnight, a planned look that starts or ends, the end of a theme made by hand. Each stretch is asked on its own day, so none runs over a quiet day
+    cuts = sorted({c for c in (ms(d + dt.timedelta(1)), last, *([camp["endAt"]] if camp else []), *(w[k] for w in (v.get("plans") or [] if plans else ()) for k in ("startAt", "endAt"))) if t < c <= last}); parts, s = [], t
+    same = lambda a, b: a and b and all(a.get(k) == b.get(k) for k in ("id", "name", "hand", "main", "fall", "part", "own"))      # noqa: E731
+    for c in cuts:
+        x = at(s)
+        if x and parts and same(parts[-1], x) and parts[-1]["endAt"] == s: parts[-1]["endAt"] = c
+        elif x: parts.append({**x, "endAt": c, **({"startAt": s} if s > t else {})})
+        s = c
+    for x, y in zip(parts[-2::-1], parts[:0:-1]):      # until: when this festival is over, also where its later days differ a little (a borrowed app icon goes back then)
+        if x["id"] == y["id"] and x["endAt"] == y["startAt"]: x["until"] = y.get("until", y["endAt"])
+    a = parts[0] if parts and parts[0]["startAt"] <= t else None; b = next((x for x in parts if x is not a), None)
     dress = lambda x: x and {**x, **({"raji": True} if x["main"] and p.get("raji") is not False and on("festivalRaji") else {}), **({"move": X.MOVES.get(x["fall"], "fade")} if on("festivalMotion") else {})}      # noqa: E731
     return {"now": dress(a), "next": dress(b)}
 
@@ -290,29 +302,32 @@ def _need(db: Session, u: M.User):
 
 class Mine(BaseModel):
     noFestivals: bool | None = None; mode: str | None = Field(None, pattern="^(" + "|".join(MODES) + ")$"); one: str | None = Field(None, max_length=40); home: str | None = Field(None, max_length=2)
-    hide: list[str] | None = Field(None, max_length=300); communities: list[str] | None = Field(None, max_length=60); district: str | None = Field(None, max_length=60); lang: str | None = Field(None, max_length=3); raji: bool | None = None      # false: RAJI says no first line
+    hide: list[str] | None = Field(None, max_length=300); communities: list[str] | None = Field(None, max_length=60); district: str | None = Field(None, max_length=60); districtState: str | None = Field(None, max_length=2); lang: str | None = Field(None, max_length=3); raji: bool | None = None      # false: RAJI says no first line
 
 @router.get("/me/festivals")
 def my_festivals(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _need(db, u); v, p, st = pack(db), mine(db, u.id), (u.state or "").upper(); d = today()
     def scene(i): x = row(v, i); own = next((w for l in langs(v, st, p.get("lang") or "") if (w := shown_words(v, x, l))), None); return {"scene": x["scene"], "greet": x["greet"]["en"], **({"own": own} if own else {})}
     from . import festival_more as X; from .realtime import feature
-    here = [{"id": r["like"], "local": True, "name": r["name"], "date": r["date"], "kind": "state", "states": [r["state"]], "colors": row(v, r["like"])["colors"], "pat": row(v, r["like"])["pat"], "greet": r["name"], "scene": row(v, r["like"])["scene"]} for r in v.get("local") or [] if r.get("by2") and p.get("district") in r["districts"] and r["date"] >= d.isoformat()] if feature(db, u, "festivalDistricts") is True else []
+    here = [{"id": f"local:{r['k']}", "hidden": f"local:{r['k']}" in (p.get("hide") or ()), "local": True, "name": r["name"], "date": r["date"], "kind": "state", "states": [r["state"]], "colors": row(v, r["like"])["colors"], "pat": row(v, r["like"])["pat"], "greet": r["name"], "scene": row(v, r["like"])["scene"]} for r in X.chosen(v, p, st) if r["date"] >= d.isoformat()] if feature(db, u, "festivalDistricts") is True else []
     return {"state": st, "now": current(db, u), "mine": {k: p[k] for k in Mine.model_fields if k in p}, "states": sorted(book()["langs"]), "communities": sorted({x["community"] for x in book()["festivals"] if x.get("community")}),
             "pics": f"live-engine/{MARK}/fest/", "names": [[x["id"], x["name"], x.get("states", []), x["id"] in PICS, bool(x.get("calm"))] for x in book()["festivals"] if x["scene"] != "none"], "items": sorted([*here, *({**x, **scene(x["id"])} for x in ahead(v, list(dict.fromkeys([st, *([p["home"]] if p.get("home") else [])])), d, hide=set(p.get("hide") or ()))[:80])], key=lambda x: x["date"])}
 
 @router.put("/me/festivals")
 def put_festivals(b: Mine, u: M.User = Depends(write_limit("react")), db: Session = Depends(get_db)):
     """Only what the person typed or tapped is kept; a community, a district or a language is never worked out about anyone."""
-    _need(db, u); new = {k: val for k, val in b.model_dump(exclude_unset=True).items()}; by = book()["by"]
-    if new.get("home") and not hit(new["home"], book()["langs"]): raise HTTPException(422, "Unknown state")
-    if any(i not in by for i in [*(new.get("hide") or []), *([new["one"]] if new.get("one") else [])]): raise HTTPException(422, "Unknown festival")
+    _need(db, u); new = b.model_dump(exclude_unset=True); by = book()["by"]; mine_ = mine(db, u.id)
+    where = new.pop("districtState", None)
+    if "district" in new: new["districtState"] = (where or mine_.get("home") or u.state or "") if new["district"] else None      # two states have a district of the same name: it is kept with its state
+    if any(new.get(k) and not hit(new[k].upper(), book()["langs"]) for k in ("home", "districtState")): raise HTTPException(422, "Unknown state")
+    if any(i not in by and not LOCAL.match(i) for i in [*(new.get("hide") or []), *([new["one"]] if new.get("one") else [])]): raise HTTPException(422, "Unknown festival")
     r = kv_lock(db, ME, u.id); v = dict(r.value or {}); was = set(v.get("hide") or ())
-    for k, val in new.items(): v.pop(k, None) if val in (None, "", []) else v.__setitem__(k, val.upper() if k == "home" else val)
+    for k, val in new.items(): v.pop(k, None) if val in (None, "", []) else v.__setitem__(k, val.upper() if k in ("home", "districtState") else val)
     r.value = v
-    for i in set(v.get("hide") or ()) - was: _count(db, i, "hidden")
+    for i in {i for i in v.get("hide") or () if i in by} - was: _count(db, i, "hidden")
     db.commit(); return my_festivals(u, db)
 
+LOCAL = re.compile(r"^local:[0-9a-f]{1,12}$")
 class One(BaseModel): id: str = Field(max_length=40)
 
 @router.post("/me/festivals/sticker")
@@ -339,6 +354,7 @@ def _count(db: Session, i: str, what: str): r = kv_lock(db, "festival_use", i); 
 @router.post("/me/festivals/used")
 def used(b: Used, u: M.User = Depends(write_limit("react")), db: Session = Depends(get_db)):
     _need(db, u)
+    if LOCAL.match(b.id): return {"ok": True}      # a day of a district is not counted: few people live there
     if b.id not in book()["by"]: raise HTTPException(422, "Unknown festival")
     _count(db, b.id, b.what); db.commit(); return {"ok": True}      # a number for the festival, never who
 

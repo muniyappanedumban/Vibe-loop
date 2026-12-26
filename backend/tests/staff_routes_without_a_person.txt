@@ -135,6 +135,7 @@
 /admin/features/rollouts/{key}/withdraw
 /admin/features/switch/{key}
 /admin/features/user-toggle/{key}
+/admin/festivals/back/{n}
 /admin/games/tuning/{gid}
 /admin/games/tuning/{gid}/reset
 /admin/gifs/{gid}/review

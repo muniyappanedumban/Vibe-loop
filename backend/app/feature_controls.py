@@ -46,6 +46,7 @@ NOBODY = {"affiliatePayout", "payoutTax", "taxHanded", "playBilling", "reportFil
           "travelBookLinks",      # is a station's own site shown: asked while a place is written out, no person in it (travel._site)
           "financeRepeating",      # staff: one line on the money page (statements.py)
           "adminFindById",      # staff: the admin search bar opens an account or order by its ID (admin_exact.py)
+          "festivalSite",      # the festival line of the website's home page: asked with no person (festival_more.public)
           "glowWeb",      # the public website asks with no person (public_site.videos)
           "rjiLinkCheck",      # asked with no person (public website / landing)
           "linkShopPrice",      # asked with no person (public website / landing)

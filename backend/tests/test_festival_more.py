@@ -50,6 +50,41 @@ def test_staff_hear_of_days_nobody_checked(client, admin, monkeypatch):
         _at(monkeypatch, "2027-01-13T10:30:00"); assert X.remind(db) >= 1 and X.remind(db) == 0      # once more two days before, not every day
     assert "clash:muharram|2027-06-16" in {r["key"] for r in X.near(v(("raja-parba", "2027-06-15", ["OD"])), D(2027, 6, 10))}
 
+def _put(client, admin, **k):
+    r = client.put("/admin/festivals/plans", headers=admin, json=k); assert r.status_code == 200, r.text; return r.json()["plans"]
+def _ids(f): return [(x["id"], x["startAt"], x["endAt"]) if x else None for x in (f["now"], f["next"])]
+
+def test_no_stretch_runs_over_a_quiet_day(client, riya, admin, monkeypatch):
+    """The phone keeps `now` and `next` and changes by itself, so neither may last into a day that is quiet."""
+    _state("TN"); _save(); _on(monkeypatch, "festivalPlans"); day = F.ms(D(2027, 1, 29)); _at(monkeypatch, "2027-01-29T08:00:00"); _put(client, admin, id="holi", startAt=day, endAt=F.ms(D(2027, 2, 2)))
+    f = _now(); assert _ids(f) == [("holi", day, day + F.DAY), None]; _at(monkeypatch, "2027-01-28T22:00:00"); assert _ids(_now())[1] == ("holi", day, day + F.DAY)      # 30 January: Martyrs' Day
+    _at(monkeypatch, "2027-01-30T10:00:00"); f = _now(); assert f["now"] is None and f["next"]["startAt"] == day + 2 * F.DAY; _at(monkeypatch, "2027-01-31T10:00:00"); assert _now()["now"]["id"] == "holi"
+    with SessionLocal() as db:
+        camp = {"key": "ours", "name": "Our day", "startAt": 0, "endAt": 4e12, "theme": {"social": {"accent": "#C2185B", "gradient": ["#C2185B", "#FF9800"]}}}; _at(monkeypatch, "2027-01-29T08:00:00"); f = F.for_config(db, F.pack(db), _riya(db), camp); assert f["now"]["hand"] and f["now"]["endAt"] == day + F.DAY and f["next"] is None      # a theme made by hand neither
+
+def test_a_plan_needs_the_same_checks_as_a_day(client, riya, admin, monkeypatch):
+    uid = _state("TN"); _save(); _on(monkeypatch, "festivalPlans", "festivalRaji", "festivalNotice", "push"); t = _at(monkeypatch, "2027-03-03" + NINE); H = X.HOUR
+    with SessionLocal() as db: a = db.scalar(select(M.User).where(M.User.email == "admin@vibeloop.app")) or db.scalar(select(M.User).where(M.User.role == "owner")); aid, was = a.id, a.role; r = _riya(db); wr = r.role; a.role = r.role = "super_admin"; db.commit()
+    try:
+        w = _put(client, admin, id="holi", startAt=t - H, endAt=t + 9 * H)[0]; assert w["by"] and "by2" not in w and w["ready"] is False and _now()["now"] is None; assert client.post("/admin/festivals/plans", headers=admin, json={"k": w["k"]}).status_code == 422
+        assert "plan:" + w["k"] in {n["key"] for n in client.get("/admin/festivals/more", headers=admin).json()["near"]}
+        two = client.post("/admin/festivals/plans", headers=riya, json={"k": w["k"]}).json()["plans"][0]; assert two["ready"] and two["by2"] != two["by"]; n = _now()["now"]; assert n["id"] == "holi" and n["main"] is False and "raji" not in n      # a look on another day: RAJI greets nobody
+        _state("TN")
+        c = _put(client, admin, id="christmas", startAt=t - H, endAt=t + 9 * H, states=["TN"]); assert next(x for x in c if x["id"] == "christmas")["ready"] and _now()["now"]["id"] == "christmas"      # a fixed day nobody doubts: one person
+    finally:
+        with SessionLocal() as db: db.get(M.User, aid).role = was; _riya(db).role = wr; db.commit()
+    with SessionLocal() as db:
+        v_ = F.pack(db); assert X.planned({**v_, "h": "", "off": ["christmas", "holi"]}, {}, "TN", None, t) is None      # stopped by staff: a plan does not bring it back
+        hand = {**v_, "h": "", "hand": {"id": "onam", "date": "2027-03-03"}}; u = _riya(db); assert X.greeting(hand, {}, u, D(2027, 3, 3)) is None and not X.kept_today(hand, D(2027, 3, 3)) and F.person(hand, {}, "KL", D(2027, 3, 3))["main"] is False
+        own = {**v_, "h": "", "hand": {"id": "pongal", "date": "2027-01-15"}}; assert X.greeting(own, {}, u, D(2027, 1, 15))["id"] == "pongal"; db.add(M.PushToken(token="ExponentPushToken[fest2]", user_id=uid, platform="android", provider="expo")); db.commit(); assert X.tell(db) == 0      # no festival today: nobody is looked at
+    _at(monkeypatch, "2028-03-03" + NINE); t = F.ms(D(2028, 12, 25)); _put(client, admin, id="christmas", startAt=t - H, endAt=t + H); _at(monkeypatch, "2028-12-25T00:30:00"); assert _now()["now"]["main"] and _now()["now"]["raji"]      # on its own day it is the festival
+
+def test_two_plans_at_one_time_have_one_rule(client, riya, admin, monkeypatch):
+    _state("TN"); _save(); _on(monkeypatch, "festivalPlans"); t = _at(monkeypatch, "2027-03-03T10:00:00"); H = X.HOUR; go = lambda i, a, z, **k: _put(client, admin, id=i, startAt=t + a * H, endAt=t + z * H, **k)      # noqa: E731
+    go("christmas", -1, 8); go("holi", 2, 4, states=["TN"]); go("onam", 3, 10); f = _now(); assert _ids(f) == [("christmas", t - H, t + 2 * H), ("holi", t + 2 * H, t + 4 * H)]      # what the phone was told ...
+    for h, i in ((2.5, "holi"), (3.5, "holi"), (4.5, "onam"), (9, "onam")): _at(monkeypatch, "2027-03-03T10:00:00"); monkeypatch.setattr(M, "now_ms", lambda h=h: t + int(h * H)); assert _now()["now"]["id"] == i, h      # ... is what the server says then: the narrower, then the later; afterwards the other is back
+    monkeypatch.setattr(M, "now_ms", lambda: t + int(2.5 * H)); n = _now(); assert n["next"]["id"] == "onam" and n["next"]["startAt"] == n["now"]["endAt"] == t + 4 * H
+
 def test_a_planned_look_starts_and_ends_by_itself(client, riya, admin, monkeypatch):
     _state("TN"); _save(); _on(monkeypatch, "festivalPlans"); t = _at(monkeypatch, "2027-03-03T10:00:00"); H = X.HOUR; put = lambda **k: client.put("/admin/festivals/plans", headers=admin, json={"id": "holi", "startAt": t + H, "endAt": t + 3 * H, **k})      # noqa: E731
     assert put(endAt=t).status_code == 422 and put(id="muharram").status_code == 422 and put(states=["ZZ"]).status_code == 422 and client.put("/admin/festivals/plans", headers=riya, json={"id": "holi", "startAt": t, "endAt": t + H}).status_code == 403
@@ -69,8 +104,50 @@ def test_a_district_day_shows_only_to_who_chose_it(client, riya, admin, monkeypa
     assert client.post("/admin/festivals/local", headers=admin, json={**day, "districts": []}).status_code == 422 and client.post("/admin/festivals/local", headers=admin, json={**day, "like": "muharram"}).status_code == 422
     r = client.post("/admin/festivals/local", headers=admin, json=day).json()["local"][0]; assert r["by"] == r["by2"] and r["alone"]; assert _now()["now"] is None
     me = client.put("/me/festivals", headers=riya, json={"district": "Nilgiris"}).json(); assert me["now"]["name"] == "Ooty Flower Show" and me["now"]["greet"] == "Ooty Flower Show" and "own" not in me["now"] and me["items"][0]["local"] and client.put("/me/festivals", headers=riya, json={"district": "Salem"}).json()["now"] is None
-    assert X.local({"local": [{**r, "by2": None}]}, {"district": "Nilgiris"}, D(2027, 5, 10)) == []      # one person is not enough
+    assert X.local({"local": [{**r, "by2": None}]}, {"district": "Nilgiris"}, D(2027, 5, 10), "TN") == []      # one person is not enough
     assert client.request("DELETE", "/admin/festivals/local", headers=admin, json={"k": r["k"]}).json()["local"] == []
+
+def _local(**k): return {"k": "ab12", "name": "River Fair", "like": "pongal", "date": "2027-01-15", "state": "UP", "districts": ["Pratapgarh"], "source": "x", "by": "a", "by2": "b", **k}
+def test_a_district_adds_and_takes_nothing_away(client, riya, monkeypatch):
+    """Pratapgarh is in Uttar Pradesh and in Rajasthan; the day of one is not the day of the other."""
+    _state("UP"); _save(local=[_local()], dates=[*v(("pongal", "2027-01-15", []), ("diwali", "2027-10-29", []))["dates"]]); _on(monkeypatch); _at(monkeypatch, "2027-01-15" + NINE); put = lambda **k: client.put("/me/festivals", headers=riya, json=k).json()      # noqa: E731
+    me = put(district="Pratapgarh"); assert me["now"] is None and not any(x.get("local") for x in me["items"]); _on(monkeypatch, "festivalDistricts")      # OFF: what was chosen counts for nothing
+    me = put(district="Pratapgarh", districtState="RJ"); assert me["now"] is None and me["mine"]["districtState"] == "RJ" and not any(x.get("local") for x in me["items"])
+    me = put(district="Pratapgarh"); n = me["now"]; assert me["mine"]["districtState"] == "UP" and n["id"] == "local:ab12" and n["local"] and n["name"] == "River Fair" and n["pic"].endswith("pongal.webp"); assert client.put("/me/festivals", headers=riya, json={"district": "X", "districtState": "ZZ"}).status_code == 422
+    assert client.post("/me/festivals/used", headers=riya, json={"id": "local:ab12", "what": "poster"}).status_code == 200 and client.get("/me/festivals/words?id=local:ab12", headers=riya).status_code == 404
+    me = put(hide=["local:ab12"]); assert me["now"] is None and next(x for x in me["items"] if x.get("local"))["hidden"]; assert client.put("/me/festivals", headers=riya, json={"hide": ["local:../x"]}).status_code == 422
+    assert "districtState" not in put(district=None, hide=[])["mine"]
+    p = {**v(("pongal", "2027-01-15", []), ("diwali", "2027-01-15", [])), "local": [_local(state="TN", districts=["Salem"])]}; d = D(2027, 1, 15); c = {"district": "Salem", "districtState": "TN"}; f = F.person(p, c, "TN", d, X.local(p, c, d, "TN")); assert f["id"] == "pongal" and {"Diwali", "River Fair"} <= set(f["also"])      # same look, both there: the state's festival leads
+    assert F.person(p, {**c, "hide": ["pongal", "diwali"]}, "TN", d, X.local(p, c, d, "TN"))["id"] == "local:ab12"
+
+def test_only_days_that_are_over_make_room(client, admin, monkeypatch):
+    _at(monkeypatch, "2027-05-10T10:00:00"); day = {"name": "Ooty Flower Show", "like": "pongal", "date": "2028-05-10", "state": "TN", "districts": ["Nilgiris"], "source": "The district's own notice"}; go = lambda: client.post("/admin/festivals/local", headers=admin, json=day)      # noqa: E731
+    _save(local=[_local(k=f"{i:x}", date="2027-05-01" if i < 5 else "2027-06-01") for i in range(300)]); r = go(); assert r.status_code == 200 and len(r.json()["local"]) == 300 and sum(x["date"] == "2027-06-01" for x in r.json()["local"]) == 295
+    _save(local=[_local(k=f"{i:x}", date="2027-06-01") for i in range(300)]); assert go().status_code == 409
+
+def test_the_clock_tries_again_until_the_evening(client, riya, monkeypatch):
+    uid = _state("TN"); _on(monkeypatch, "festivalNotice", "push"); _save(dates=[]); _at(monkeypatch, "2027-01-15" + NINE); got = lambda db: db.scalars(select(M.Notice).where(M.Notice.kind == "festival", M.Notice.user_id == uid)).all()      # noqa: E731
+    with SessionLocal() as db:
+        db.add(M.PushToken(token="ExponentPushToken[fest3]", user_id=uid, platform="android", provider="expo")); u = _riya(db); u.settings = {**(u.settings or {}), "quietHours": {"on": True, "from": 0, "to": 11}}; db.commit(); X.turn(db); assert not got(db)
+    _save()      # the day is confirmed at half past nine; this person sleeps until eleven
+    with SessionLocal() as db:
+        from app import realtime; asked = []; real = realtime.feature; monkeypatch.setattr(realtime, "feature", lambda db, u, k, side=None: asked.append(k) or real(db, u, k, side))      # that one counts a use
+        _at(monkeypatch, "2027-01-15T10:00:00"); X.turn(db); assert not got(db); _at(monkeypatch, "2027-01-15T10:10:00"); X.turn(db); assert not got(db)
+        for h in ("11:30", "12:30", "19:00"): _at(monkeypatch, f"2027-01-15T{h}:00"); X.turn(db); assert len(got(db)) == 1, h
+        assert not {"festivalNotice", "festivalLooks"} & set(asked)
+
+def test_the_clock_reads_nobody_while_it_is_on_for_nobody(client, admin, monkeypatch):
+    from app.access import AccessGrant as G
+    with SessionLocal() as db:
+        k = "festivalNotice"; meta = {}; monkeypatch.setattr(R, "meta_cached", lambda *a: meta); assert not X._somewhere(db, k)
+        for m, on in (({"layers": {"base": {"features": {k: False}}}}, False), ({"layers": {"state:tn": {"features": {k: True}}}}, True), ({"schedules": [{"feature": k, "on": True}]}, True), ({"schedules": [{"feature": k, "on": False}]}, False), ({"rollouts": {k: {"pct": 5}}}, True)): meta.clear(); meta.update(m); assert X._somewhere(db, k) is on, m
+        meta.clear(); g = G(subject="user", subject_id="u1", feature=k, model="free", start_at=0, reason="test", by_admin="t"); db.add(g); db.flush(); assert X._somewhere(db, k); g.model = "denied"; db.flush(); assert not X._somewhere(db, k); db.rollback()
+
+def test_reminders_wait_for_somebody_with_the_switch(client, admin, monkeypatch):
+    _on(monkeypatch); _save(dates=[], fixed={}); _at(monkeypatch, "2027-01-07T10:30:00")
+    with SessionLocal() as db:
+        assert X.remind(db) == -1 and not db.get(M.KV, (F.NS, "remind")); monkeypatch.setattr(X, "_somewhere", lambda db, k: k == "festivalRemind"); X.turn(db); assert not db.get(M.KV, (F.NS, "reminded"))
+        db.info.clear(); _on(monkeypatch, "festivalRemind"); X.turn(db); assert db.get(M.KV, (F.NS, "reminded")) and db.scalar(select(M.Notice.id).where(M.Notice.title.like("%festival day%")))
 
 def test_raji_says_one_line_and_pages_move_only_when_on(client, riya, monkeypatch):
     _state("TN"); _save(); _on(monkeypatch); _at(monkeypatch, "2027-01-15" + NINE); n = _now()["now"]; assert "raji" not in n and "move" not in n
@@ -83,12 +160,20 @@ def test_raji_writes_with_the_festival_as_a_fact(client, riya, monkeypatch):
     monkeypatch.setattr(rji_content, "draft", lambda db, u, tier, kind, idea, lang, how="": seen.append((kind, idea, how)) or {"text": "x", "source": "rules", "model": None}); do = lambda k, i="onam", **b: client.post("/me/festivals/make", headers=riya, json={"id": i, "kind": k, **b})      # noqa: E731
     assert "Onam" in do("post", about="my shop is open").json()["text"] and "12 September" in seen[0][1] and "Kerala" in seen[0][1] and "my shop is open" in seen[0][1]
     c = do("carousel").json(); assert c["text"].startswith("1. ") and "carousel" in seen[1][2] and "Nothing is posted" in c["note"]; assert "-->" in do("subtitles").json()["text"] and do("hashtags").json()["text"].startswith("#Onam") and do("reel").json()["text"]
+    r = do("carousel").json(); assert r["aiMade"] and r["lang"] == "en" and r["left"] == ""
     assert do("post", "muharram").status_code == 404 and do("post", "bank-closing").status_code == 404 and do("video").status_code == 422
     with SessionLocal() as db: assert not db.scalar(select(M.Post).where(M.Post.text.like("%Happy Onam%")))
 
+def test_drafts_in_another_language_use_only_an_approved_greeting(client, riya, monkeypatch):
+    _state("TN"); _save(); _on(monkeypatch, "festivalMaker"); _at(monkeypatch, "2027-01-10" + NINE); from app import rji_ai, rji_content; ideas = []; said = {"source": "model", "text": "Vanakkam"}; ta = F.book()["by"]["pongal"]["greet"]["ta"]; en = F.book()["by"]["pongal"]["greet"]["en"]
+    monkeypatch.setattr(rji_ai, "gate", lambda *a, **k: {"tier": "free"}); monkeypatch.setattr(rji_content, "draft", lambda db, u, tier, kind, idea, lang, how="": ideas.append(idea) or {"model": None, **said}); do = lambda k="post": client.post("/me/festivals/make", headers=riya, json={"id": "pongal", "kind": k, "lang": "ta"}).json()      # noqa: E731
+    r = do(); assert r["lang"] == "ta" and r["left"] == "greeting" and r["aiMade"] and ta not in ideas[-1] and en not in ideas[-1] and "no greeting" in ideas[-1] and "nobody has approved" in r["note"]
+    said["source"] = "rules"; r = do("carousel"); assert r["lang"] == "en" and r["left"] == "lang" and en in r["text"] and "this is English" in r["note"]
+    _save(okay={"pongal|ta": {"by": "a"}, "text:creator|ta": {"by": "a"}}); said["source"] = "model"; r = do(); assert ta in ideas[-1] and en not in ideas[-1] and r["text"].startswith(ta) and r["left"] == ""; said["source"] = "rules"; r = do(); assert r["lang"] == "ta" and ta in r["text"] and r["left"] == ""
+
 def test_the_website_and_the_admin_have_a_light_touch(client, admin, monkeypatch):
     _save(); _on(monkeypatch, "festivalSite", "festivalAdmin"); _at(monkeypatch, "2027-01-26" + NINE)
-    s = client.get("/public/festival").json(); assert s["id"] == "republic-day" and s["pic"].endswith("republic-day.webp") and re.match(r"^#[0-9a-f]{6}$", s["accent"]) and set(s) == {"on", "id", "name", "line", "accent", "ink", "pic", "endAt"} and client.get("/admin/festivals/today", headers=admin).json()["id"] == "republic-day"
+    c = client.get("/public/festival"); assert "max-age=60" in c.headers["cache-control"]; from app.ratelimit import IP_LIMITS; assert IP_LIMITS["public_festival"]; s = c.json(); assert s["id"] == "republic-day" and s["pic"].endswith("republic-day.webp") and re.match(r"^#[0-9a-f]{6}$", s["accent"]) and set(s) == {"on", "id", "name", "line", "accent", "ink", "pic", "endAt"} and client.get("/admin/festivals/today", headers=admin).json()["id"] == "republic-day"
     _at(monkeypatch, "2027-01-15" + NINE); assert client.get("/public/festival").json() == {"on": False}; _at(monkeypatch, "2027-01-30" + NINE); assert client.get("/public/festival").json() == {"on": False} and client.get("/admin/festivals/today", headers=admin).json() == {"on": False}
 
 def test_checks_have_the_one_shape(client, admin, monkeypatch):

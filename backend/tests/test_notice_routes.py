@@ -8,6 +8,7 @@ Object.assign additions in index.ts). When the app adds or renames a screen, ref
 import pathlib, re
 
 APP_ROUTES = {
+    "FestivalDays",      # festival_more.py: the greeting on the day (extras/index.ts)
     "JoinFee",
     "ShopGifts", "RajiCrew",      # shop_gift.py: a gift card that came; raji_crew2.py: a planned skill is done (extras/index.ts)
     "Handy", "VoiceMode", "TownAsk", "NearNow", "AreaCuts", "BloodHelp", "ElderCare", "StoryBook", "SkillPairs", "CrossPost", "CrossInbox", "PostTimes",      # the 21 new features of 26 Dec (App.tsx STACK); RAJI's lessons open them

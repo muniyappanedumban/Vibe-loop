@@ -76,3 +76,7 @@ test('the greeting of RAJI, the writer and the district are there only when they
   const d = src('src/components/FestivalDay.tsx'), p = src('src/screens/FestivalDays.tsx'); assert.match(d, /f\?\.raji \? fallKey\(f\) : ''/); for (const x of ['RjiAi', 'RajiAsk']) assert.ok(src(`src/screens/${x}.tsx`).includes('<RajiFestLine />'), x);
   for (const k of ['festivalMaker', 'festivalDistricts', 'festivalRaji']) assert.ok(p.includes(`useSwitch('${k}')`), k); assert.ok(!/rji\/posts|\/posts/.test(src('src/components/FestivalMake.tsx')));      // it writes, it never posts
 });
+test('a day of a district is kept with its state and has no card, words or sticker of its own; a borrowed icon goes back when the whole festival is over', () => {
+  const p = src('src/screens/FestivalDays.tsx'); assert.ok(p.includes('states={[...new Set([d.state, m.home ?? \'\'])].filter(Boolean)}') && p.includes('put({ district: v, districtState: s })')); assert.ok(p.includes('{d.now.local ? null : <>') && p.includes('open === d.now.id && !d.now.local') && p.includes('writer && !d.now.local'));
+  assert.ok(src('src/screens/SocialMore.tsx').includes('fest?.pic && !fest.local')); assert.ok(src('src/components/AppIconPicker.tsx').includes('fest.until ?? fest.endAt')); for (const k of ['left_lang', 'left_greeting']) assert.ok(src('src/components/FestivalMake.tsx').includes(k), k);
+});
