@@ -1,3 +1,4 @@
+import { useHeldTip } from './ButtonTips';
 import { num } from '../lib/locale';
 import { FirstLine } from './Glyph';
 import { linkInk } from '../lib/linkInk';
@@ -124,9 +125,9 @@ export function Header({ title, sub: given, right, back = true, onBack }: { /** 
 }
 
 export function IconBtn({ name, onPress, label, dark, badge, size = 44 }: { name: IconName; onPress?: () => void; label: string; dark?: boolean; badge?: number; size?: number }) {
-  const sz = useBtnSize(size); const glass = useSkyline('glow')?.glass;   // glass: a frosted circle, not the solid navy of dark
+  const held = useHeldTip(label), sz = useBtnSize(size); const glass = useSkyline('glow')?.glass;   // glass: a frosted circle, not the solid navy of dark
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={badge ? `${label}, ${badge} new` : label} onPress={onPress} hitSlop={sz < 44 ? (44 - sz) / 2 : undefined} style={({ pressed }) => [{ width: sz, height: sz, borderRadius: sz / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: dark ? 'rgba(255,255,255,0.12)' : glass ? glass.fill : C.surface, borderWidth: dark ? 0 : 1, borderColor: glass ? glass.line : C.line, opacity: pressed ? 0.7 : 1 }]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={badge ? `${label}, ${badge} new` : label} onPress={onPress} onLongPress={held} hitSlop={sz < 44 ? (44 - sz) / 2 : undefined} style={({ pressed }) => [{ width: sz, height: sz, borderRadius: sz / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: dark ? 'rgba(255,255,255,0.12)' : glass ? glass.fill : C.surface, borderWidth: dark ? 0 : 1, borderColor: glass ? glass.line : C.line, opacity: pressed ? 0.7 : 1 }]}>
       <Icon name={name} size={20} color={dark ? '#fff' : C.ink} />
       {badge ? <View style={st.badge}><Text maxFontSizeMultiplier={1.4} style={{ color: inkOn(C.pink), fontSize: vfs(10), fontWeight: '700' }}>{badge}</Text></View> : null}
     </Pressable>
@@ -177,18 +178,19 @@ export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, sma
 }
 
 /** R187 §27: a chip is 40 tall, so 2 more above and below makes a 44pt touch target; a long (Indic) label stays on one line inside it. */
+const PRESSED = { opacity: 0.7 };
 const CHIP_SLOP = { top: 2, bottom: 2 };
 export function Chip({ label, active, onPress, color = C.violet, icon }: { label: string; active?: boolean; onPress?: () => void; color?: string; icon?: IconName }) {
   const k = ctl(); const onC = k?.onInk ? C.ink : inkOn(C.pink); const sky = useSkyline('glow');
   // R190 full rebuild: quiet filled pills; the chosen one takes the accent.
   if (sky) return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} hitSlop={CHIP_SLOP} style={[st.chip, { height: tall(44, 1.4), borderWidth: 0, paddingHorizontal: sky.space.l, backgroundColor: active ? sky.c.accent : sky.c.surface2 }]}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} hitSlop={CHIP_SLOP} style={({ pressed }) => [st.chip, { height: tall(44, 1.4), borderWidth: 0, paddingHorizontal: sky.space.l, backgroundColor: active ? sky.c.accent : sky.c.surface2 }, pressed && PRESSED]}>
       {(icon ?? skyWords(label).icon) ? <Icon name={(icon ?? skyWords(label).icon)!} size={14} color={active ? sky.c.onAccent : sky.c.inkSoft} /> : null}
       <Text maxFontSizeMultiplier={1.4} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[sky.type.label, { flexShrink: 1, fontWeight: active ? '700' : '600', color: active ? sky.c.onAccent : sky.c.ink, fontFamily: sky.font.body }]}><Lx s={skyWords(label).text} /></Text>
     </Pressable>
   );
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} hitSlop={CHIP_SLOP} style={[st.chip, k?.chip, active && (k?.on ?? { backgroundColor: C.pink, borderColor: C.pink })]}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} hitSlop={CHIP_SLOP} style={({ pressed }) => [st.chip, k?.chip, active && (k?.on ?? { backgroundColor: C.pink, borderColor: C.pink }), pressed && PRESSED]}>
       {icon ? <Icon name={icon} size={14} color={active ? onC : color} /> : null}
       <Text maxFontSizeMultiplier={1.4} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ flexShrink: 1, fontSize: vfs(14), fontWeight: active ? '700' : '500', color: active ? onC : C.ink }}><Lx s={label} /></Text>
     </Pressable>
