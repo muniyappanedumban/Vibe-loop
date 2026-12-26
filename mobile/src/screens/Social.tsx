@@ -197,6 +197,7 @@ import { DrawCard } from '../engines/Draw';
 import { WordsUnder } from '../engines/PictureWords';
 import { SignNote } from '../engines/EditedSigns';
 import { MadeGameCard } from '../engines/Games';
+import { DayArc } from '../engines/DayArc';
 import { flicksPath } from '../lib/chatExtras';
 import { num } from '../lib/locale';
 
@@ -207,7 +208,9 @@ function OpenMapTag({ lat, lng, navigation }: { lat: number; lng: number; naviga
   return <Pressable onPress={() => navigation.navigate('CityMap', { side: 'glow', lat, lng })} accessibilityRole="button" style={TAP44}><Tag label={$t("app.screens.Social.open_map", "OPEN MAP")} /></Pressable>;
 }
 const tileSide = () => Math.round(Dimensions.get('window').width * 0.47);
-export function SparkRow({ navigation }: any) {
+/** The day arc (dayArc, OFF) stands where the row stood; the row stays for days without stories and for more people than fit. */
+export function SparkRow({ navigation }: any) { const arc = useSwitch('dayArc'), row = <StoryRow navigation={navigation} />; return arc ? <DayArc navigation={navigation} row={row} /> : row; }
+function StoryRow({ navigation }: any) {
   const sp = useSocial(s => s.sparks); const seen = useSocial(s => s.seenSparks); const me = useStore(s => s.user);
   const al = avatarLook(design(), 66); const sq = al ? { borderRadius: al.radius } : null;   // the ring follows the picture's shape
   const simple = useSimple();   // Simple LoopVib: "Your story"
