@@ -1,5 +1,6 @@
 // R123/R132 (approved screens R126 5-14): my seals, my checks, my documents; add a document; ask for a check. Contract: .coord/R123_DESIGN_vibeloop8.md §12.
 // Strict OFF: features.trust === true (documents also trustVault, seals also realmark). Optional for everyone; paying never buys a seal.
+import { plainState } from '../lib/plainState';
 import { EmptyArt } from '../components/EmptyArt';
 import React, { useEffect, useRef, useState } from 'react';
 import { usePulled } from '../lib/usePulled';
@@ -35,7 +36,7 @@ export function MyTrust({ navigation }: any) {
     {!d ? <LoadState loading={!err} err={err} onRetry={load} /> : <>
       {seals ? <Card style={{ marginBottom: S.sm }}><Text style={T.h3}>My seals</Text>
         {!d.seals.length ? <Text style={T.small}>None yet.</Text> : d.seals.map(s => <View key={s.type} style={{ marginTop: S.sm }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}><Ev motionKey="glow.r132_seals_seal_appear" kind="pop"><Ev motionKey="glow.r132_seals_seal_tier_switch" kind="stamp" trigger={s.plan}><Ev motionKey="glow.r132_seals_seal_granted" kind="stamp" when={s.status === 'active'} trigger={s.status}><Seal kind={s.type} tier={s.plan} size={28} /></Ev></Ev></Ev><Ev motionKey="glow.r132_seals_seal_renew_due" kind="pop" when={s.status === 'lapsed'}><Ev motionKey="glow.r132_seals_seal_removed" kind="rise" when={s.status === 'revoked'} trigger={s.status}><Text style={T.small}>{s.status}</Text></Ev></Ev></View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}><Ev motionKey="glow.r132_seals_seal_appear" kind="pop"><Ev motionKey="glow.r132_seals_seal_tier_switch" kind="stamp" trigger={s.plan}><Ev motionKey="glow.r132_seals_seal_granted" kind="stamp" when={s.status === 'active'} trigger={s.status}><Seal kind={s.type} tier={s.plan} size={28} /></Ev></Ev></Ev><Ev motionKey="glow.r132_seals_seal_renew_due" kind="pop" when={s.status === 'lapsed'}><Ev motionKey="glow.r132_seals_seal_removed" kind="rise" when={s.status === 'revoked'} trigger={s.status}><Text style={T.small}>{plainState(s.status, $t)}</Text></Ev></Ev></View>
           <Row icon="eye" title="Show in Glow" right={<Toggle value={s.showGlow} onChange={v => side(s, 'showGlow', v)} label="Show in Glow" />} />
           <Row icon="eye" title="Show in Hush" right={<Toggle value={s.showHush} onChange={v => side(s, 'showHush', v)} label="Show in Hush" />} /></View>)}
       </Card> : null}

@@ -153,7 +153,7 @@ export function MyMeetings({ navigation }: any) {
       {err ? <LoadError msg={err} onRetry={load} /> : !rows ? <SkeletonCard media={false} /> : !rows.length ? <LoadState empty={"Nothing scheduled."} /> :
         rows.map(m => <Card key={m.id} holds style={{ marginBottom: 8 }} onPress={pages ? () => navigation.navigate('MeetingView', { id: m.id }) : undefined}>
           <Fx on={moBooked && m.myResponse === 'accepted'} kind="stamp" trigger={m.myResponse} changesOnly><Text style={T.h3}>{m.title}</Text></Fx>
-          <Text style={T.small}>{ist(m.startsAt, WHEN)} · {m.durationMin} min · {m.mode === 'video' ? 'Video' : m.mode === 'phone' ? 'Phone' : m.place || 'In person'} · {m.status !== 'scheduled' ? m.status : m.startsAt + m.durationMin * 60_000 > Date.now() ? 'waiting for an answer' : 'not confirmed'}</Text>
+          <Text style={T.small}>{ist(m.startsAt, WHEN)} · {m.durationMin} min · {m.mode === 'video' ? 'Video' : m.mode === 'phone' ? 'Phone' : m.place || 'In person'} · {m.status !== 'scheduled' ? plainState(m.status, $t) : m.startsAt + m.durationMin * 60_000 > Date.now() ? 'waiting for an answer' : 'not confirmed'}</Text>
           {m.agenda ? <Text style={[T.small, { marginTop: 4 }]} numberOfLines={3}>{m.agenda}</Text> : null}
           {!pages && tab === 'upcoming' && m.status !== 'cancelled' && m.mode !== 'video' && m.mode !== 'phone' ? <OnMap place={m.place} side="hush" /> : null}
           <BookingPay id={m.id} title={m.title} pay={pay} />
