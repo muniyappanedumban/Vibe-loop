@@ -114,6 +114,9 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     P("/admin/announcements", {"title": "Gate", "body": "gate calls", "audience": "staff"})
     U(f"/admin/announcements/{P('/admin/announcements/gated', {'title': 'Gate', 'body': 'gate calls'})['id']}/rules", {"active": True})
     U("/admin/ads", [{"title": "Gate", "url": "https://a.example/x", "sponsor": "Gate"}])
+    from app import journal as J; import datetime as _dt; monkeypatch.setitem(_B["features"], "taxHanded", True); _c.clear()
+    with SessionLocal() as db: J.post(db, "platform_sale", [("gateway_clearing", None, 11800), ("revenue_subscription", None, -10000), ("tax_payable", None, -1800)], idem="gate:sale"); db.commit()
+    P("/admin/finance/tax-handed", {"kind": "gst", "amount": 1800, "day": str(_dt.datetime.now(_dt.timezone(_dt.timedelta(hours=5, minutes=30))).date()), "reference": "GATE0001", "reason": "gate calls"})
     promo = P("/admin/promos", {"title": "Gate", "placement": ["feed"], "target": {"global": True}})["id"]; ok(client.patch(f"/admin/promos/{promo}", json={"title": "Gate 2"}, headers=admin))
     brand = P("/admin/brands", {"name": "Gate brand", "ownership": "own"})["id"]; drop = P(f"/admin/brands/{brand}/drops", {"title": "Gate drop"})["id"]; U(f"/admin/brands/{brand}/drops/{drop}", {"title": "Gate drop 2"})
     assert client.post("/admin/money/coupons", headers=admin, json={"code": "GATE1", "percent": 5, "startAt": now_ms(), "endAt": now_ms() + 86_400_000, "reason": "gate calls"}).status_code == 202   # always a second person

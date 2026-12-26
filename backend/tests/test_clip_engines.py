@@ -75,7 +75,7 @@ def test_moving_captions_are_kept(client, riya, admin):
     with pytest.raises(ValidationError): Cap(text="a", at=0, style="spin")
 
 
-def test_live_hearts_slow_mode_and_spam(client, admin, riya, monkeypatch):
+def test_live_hearts_slow_mode_and_spam(client, admin, riya, dated, monkeypatch):
     on(client, admin); monkeypatch.setattr(L, "close_room", lambda cfg, room: True); monkeypatch.setattr(L, "remove_participant", lambda *a: True)
     from app.ratelimit import limiter; limiter.reset()
     lid = client.post("/live", json={"title": "Hearts"}, headers=riya).json()["id"]; a, b = person("usr_lh_a"), person("usr_lh_b")

@@ -53,8 +53,8 @@ def talked(db: Session, uid: str, chats: dict[str, str], since: int, now: int) -
     """{friend: (mine, theirs, last)} since then. Only counts and times: no words are read."""
     if not chats: return {}
     C = M.ChatMsg; out: dict[str, list[int]] = {}
-    for cid, me, n, last in db.execute(select(C.conv_id, C.sender == uid, func.count(), func.max(C.at)).where(C.conv_id.in_(chats), C.at >= since, C.at <= now, C.kind != "system", C.deleted == False,  # noqa: E712
-                                                                                                         or_(C.send_at.is_(None), C.send_at <= now)).group_by(C.conv_id, C.sender == uid)):
+    for cid, me, n, last in db.execute(select(C.conv_id, (C.sender == uid).label("is_mine"), func.count(), func.max(C.at)).where(C.conv_id.in_(chats), C.at >= since, C.at <= now, C.kind != "system", C.deleted == False,  # noqa: E712
+                                                                                                         or_(C.send_at.is_(None), C.send_at <= now)).group_by(C.conv_id, "is_mine")):
         x = out.setdefault(chats[cid], [0, 0, 0]); x[0 if me else 1] += n; x[2] = max(x[2], last or 0)
     return {k: tuple(v) for k, v in out.items()}
 
@@ -95,10 +95,10 @@ def recap(tz: int = Query(330, ge=-720, le=840), u: M.User = Depends(current_use
     order = sorted((i for i in said if said[i][0] and said[i][1]), key=lambda i: (-min(said[i][:2]), i))[:6]; named = people(db, u, order); top = [i for i in order if i in named][:3]
     first = min(said[top[0]][:2]) if top else 1
     K = M.Call; ms = db.scalar(select(func.sum(K.ended_at - K.answered_at)).where(K.answered_at.is_not(None), K.ended_at > K.answered_at, K.started_at >= since, or_((K.caller_id == u.id) & K.callee_id.in_(fr or {""}), (K.callee_id == u.id) & K.caller_id.in_(fr or {""})))) or 0
-    C = M.ChatMsg; slot = func.floor((C.at + tz * 60_000) / HOUR)
-    hours: dict[int, int] = {int(h): n for h, n in db.execute(select(slot, func.count()).where(C.sender == u.id, C.conv_id.in_(chats or {""}), C.at >= since, C.at <= now, C.deleted == False).group_by(slot))}  # noqa: E712
-    P = M.Post; slot = func.floor((P.at + tz * 60_000) / HOUR)
-    for h, n in db.execute(select(slot, func.count()).where(P.author_id == u.id, P.at >= since, P.at <= now).group_by(slot)): hours[int(h)] = hours.get(int(h), 0) + 3 * n
+    C = M.ChatMsg; slot = func.floor((C.at + tz * 60_000) / HOUR).label("hour_slot")      # grouped by its name: Postgres takes a repeated value for another expression
+    hours: dict[int, int] = {int(h): n for h, n in db.execute(select(slot, func.count()).where(C.sender == u.id, C.conv_id.in_(chats or {""}), C.at >= since, C.at <= now, C.deleted == False).group_by("hour_slot"))}  # noqa: E712
+    P = M.Post; slot = func.floor((P.at + tz * 60_000) / HOUR).label("hour_slot")
+    for h, n in db.execute(select(slot, func.count()).where(P.author_id == u.id, P.at >= since, P.at <= now).group_by("hour_slot")): hours[int(h)] = hours.get(int(h), 0) + 3 * n
     parts, days = {}, {}
     for h, n in hours.items():
         k = next((v for v, a, b in VIBES if a <= h % 24 < b), "night"); parts[k] = parts.get(k, 0) + n; d = (h // 24 + 3) % 7; days[d] = days.get(d, 0) + n      # 1 Jan 1970 was a Thursday; 0 = Monday
