@@ -119,3 +119,18 @@ test('Hush, day and family by hand: hours over midnight and with am and pm, prom
   assert.match(ask('chat-promise-keeper', { a: 'I’ll bring it; let me know when; ok' }), /^1 promise .*Bring it$/); assert.equal(L.apology('Sorry I forgot, I’ll fix it')[2][1], true);
   assert.match(ask('day-door-check', { a: 'business brunch, price list', r: 'Normal' }), /^Only keys/); assert.match(ask('raji-handover-note', { a: 'gave the OTP 447123' }), /Take out first/); assert.match(ask('raji-handover-note', {}), /No code or bank detail seen/); assert.match(ask('family-whose-turn-to-call', { a: 'You 9, Ravi 2' }), /^Your turn/); assert.match(ask('family-family-function-planner', { d: 75, g: 400 }), /^Do now: Book the hall/);
 });
+test('Care and money by hand: links, scripts, hours as people write them, names, change', () => {
+  const g = (id: string, v: object) => ask(id, v);
+  const link = (u: string) => g('safe-where-a-link-really-goes', { u });
+  assert.match(link('https://loopvib.com.win-prize.top/login'), /^win-prize.top \| Careful/); assert.match(link('https://netbanking.hdfcbank.com/x'), /^hdfcbank.com \| This is the real/); assert.match(link('https://onlinesbi.sbi.bank.in'), /^sbi.bank.in \| This is the real/); assert.match(link('https://sbi.co.in@evil.top/a'), /^evil.top \| Careful: "sbi.co.in"/); assert.match(link('http://10.2.3.4/pay'), /^10.2.3.4 \| Careful/);
+  assert.match(g('safe-ask-for-less', { p: 'Delivery', a: 'Full name, mobile number, address' }), /^Only what is needed/);
+  const s = (x: string, to: string) => g('set-same-word-other-script', { x, s: to }).split(' |')[0];
+  assert.equal(s('गंगा', 'Tamil'), 'கங்கா'); assert.equal(s('कृष्ण।', 'Tamil'), 'க்ருஷ்ண।'); assert.equal(s('தமிழ்', 'Gujarati'), 'તમિળ્'); assert.equal(s('मदुरै', 'Tamil'), 'மதுரை');
+  assert.match(g('home-power-cut-planner', { d: 'Fan 70W, TV: 90 watts' }), /^Runs 4 h 47 min/); assert.match(g('home-will-the-washing-dry', { s: '4 pm', h: 85 }), /^Not before dark/);
+  assert.match(g('home-neighbour-kind-time', { a: '10-1 pm, 20-9' }), /9:00 am is best/);
+  assert.match(g('biz-staff-for-the-hour', { a: '10 am 8, 1 pm 42' }), /at 1:00 pm/); assert.match(g('biz-diary-without-holes', { a: '1-2 pm', o: '9 am - 5 pm' }), /9:00 am.*12:15 pm.*2:00 pm/);
+  assert.match(g('ads-move-the-money', { a: 'A 200 0; B 100 0' }), /^Leave it as it is/); assert.match(g('ads-ad-and-page-match', { a: 'Sarees 20% off', b: 'Sarees 20 % off' }), /keeps the promise/);
+  assert.match(g('pay-is-this-the-right-person', { a: 'Ravi Kumar', b: 'Ravi Kumari' }), /^Nearly the same/); assert.match(g('pay-is-this-the-right-person', { a: '', b: '' }), /^Type both/);
+  assert.match(g('pay-exact-change', { b: 4, g: 10, n: '1' }), /3 pieces\..*3 × ₹2/); assert.match(g('pay-fewest-payments', { a: 'Asha 3,000, Ravi ₹0' }), /^1 payment \| Each one's share is ₹1,500/); assert.match(g('pay-plan-you-do-not-use', { a: 'Gym ₹1,200 1' }), /^₹14,400 a year/);
+  assert.match(g('call-everybody-free', { a: '11-1 pm; 12-14' }), /^12:00 pm works for all \| 1 hour /);
+});
