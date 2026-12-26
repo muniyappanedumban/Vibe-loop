@@ -1,13 +1,13 @@
 // Studio tools (R130/R132 screens 66-69): what is asked of the server for each tool. Pure: no screen, no network.
-export type ToolId = 'export' | 'convert_audio' | 'cut_video' | 'cut_audio' | 'photos' | 'colour' | 'shrink' | 'gif' | 'photo_change' | 'photos_pdf';
-export type ToolInfo = { formats: string[]; qualities?: { id: string; why: string | null }[]; /** split for Moods: seconds in each part */ every?: number[]; maxSec?: number };
+export type ToolId = 'export' | 'convert_audio' | 'cut_video' | 'cut_audio' | 'photos' | 'colour' | 'shrink' | 'gif' | 'photo_change' | 'photos_pdf' | 'tts';
+export type ToolInfo = { formats: string[]; qualities?: { id: string; why: string | null }[]; /** split for Moods: seconds in each part */ every?: number[]; maxSec?: number; /** words to voice */ voices?: { id: string; lang: string; name: string }[]; maxLetters?: number };
 export type Tools = { ready: boolean; tools: Partial<Record<ToolId, ToolInfo>>; bitrates: number[]; maxSec: number; watermark: string; withoutWatermark: boolean };
 export type Src = { url: string; name: string; dur: number };
 export type Picks = { quality: string; format: string; fps: number; bitrate: number; start: number; end: number; cut: 'keep' | 'remove' | 'silence' | 'split'; parts: number; plain: boolean; sound: boolean; ads: boolean; every: number; temp: number; tint: number; strength: number; look: string; size: 'big' | 'medium' | 'small' };
 export type Photo = { url: string; name: string };
-export type StudioJob = { id: string; type: string; status: string; at?: number; size?: number | null; error?: string | null; reason?: string | null; view?: string | null; set?: string | null; out?: string | null; part?: number | null; parts?: number | null };
+export type StudioJob = { id: string; type: string; status: string; at?: number; size?: number | null; error?: string | null; reason?: string | null; view?: string | null; set?: string | null; out?: string | null; part?: number | null; parts?: number | null; /** words to voice, on the page of one job: how long, and when each sentence is said */ sec?: number | null; lines?: { at: number; until: number; text: string; turn?: number }[] | null };
 
-export const TOOL_IDS: ToolId[] = ['export', 'convert_audio', 'cut_video', 'cut_audio', 'photos', 'colour', 'shrink', 'gif', 'photo_change', 'photos_pdf'];
+export const TOOL_IDS: ToolId[] = ['export', 'convert_audio', 'cut_video', 'cut_audio', 'photos', 'colour', 'shrink', 'gif', 'photo_change', 'photos_pdf', 'tts'];
 export const ofPhotos = (t: ToolId) => t === 'photo_change' || t === 'photos_pdf';      // these start from photos, up to 20 at once
 export const PHOTOS_MOST = 20;
 export const isCut = (t: ToolId) => t === 'cut_video' || t === 'cut_audio';
