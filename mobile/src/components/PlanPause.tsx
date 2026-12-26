@@ -1,4 +1,5 @@
 // Pause a paid plan and go on later with the days that were left (planPause, OFF). The server decides who can; nothing is charged or paid back.
+import { sayWith } from '../lib/sayWith';
 import React, { useEffect, useState } from 'react';
 import { Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -18,7 +19,7 @@ export function PlanPause({ changed }: { changed: () => unknown }) {
   if (!d || (!d.paused && !(d.on && d.canPause))) return null;
   return <Card style={{ marginTop: S.md }}>
     {d.paused ? <><Text style={T.h3}>{d.paused.planName}: {$t('app.components.PlanPause.paused', 'paused')}</Text>
-      <Text style={[T.body, { marginVertical: 8 }]}>{$t('app.components.PlanPause.days_left', 'Days kept for you:')} {d.paused.daysLeft}.{d.paused.until ? ` ${$t('app.components.PlanPause.starts_by_itself', 'It starts again by itself on')} ${date(d.paused.until)}.` : ''}</Text>
+      <Text style={[T.body, { marginVertical: 8 }]}>{$t('app.components.PlanPause.days_left', 'Days kept for you:')} {d.paused.daysLeft}.{d.paused.until ? ` ${sayWith($t('app.components.PlanPause.starts_by_itself', 'It starts again by itself on {x}'), date(d.paused.until))}.` : ''}</Text>
       <Btn title={$t('app.components.PlanPause.start_again', 'Start my plan again')} disabled={busy} onPress={() => void go('unpause')} /></>
       : sure ? <><Text style={T.h3}>{$t('app.components.PlanPause.sure', 'Pause your plan?')}</Text>
         <Text style={[T.body, { marginVertical: 8 }]}>{$t('app.components.PlanPause.what_happens', 'What the plan gives you stops now. The days you have left are kept. You can pause once in a paid time, for at most this many days:')} {d.maxDays}.</Text>

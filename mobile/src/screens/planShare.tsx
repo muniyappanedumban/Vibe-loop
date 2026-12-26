@@ -1,4 +1,5 @@
 // Notes & plans (features.myPlans, OFF): who it's shared with, folders, and a copy to keep. Nobody is put into anything: the server sends an invitation first.
+import { sayWith } from '../lib/sayWith';
 import { saveText } from '../lib/savePng';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
@@ -41,7 +42,7 @@ export function People({ value, onChange }: { value: string[]; onChange: (ids: s
 /** On my own note or to-do. */
 export function ShareWith({ shared, path, run, busy }: { shared: string[]; path: string; run: Run; busy: boolean }) {
   const [pick, setPick] = useState<string[] | null>(null);
-  if (!pick) return <Btn small kind="ghost" icon="users" title={shared.length ? `${$t("app.screens.planShare.shared_with", "Shared with")} ${shared.length}` : $t("app.screens.planShare.share", "Share")} onPress={() => setPick(shared)} />;
+  if (!pick) return <Btn small kind="ghost" icon="users" title={shared.length ? sayWith($t('app.screens.planShare.shared_with', "Shared with {x}"), shared.length) : $t("app.screens.planShare.share", "Share")} onPress={() => setPick(shared)} />;
   const changed = [...pick].sort().join() !== [...shared].sort().join();
   return <View style={{ width: '100%', gap: S.sm }}><People value={pick} onChange={setPick} />
     <View style={wrap}><Btn small disabled={busy || !changed} title={$t("app.screens.planShare.save", "Save")} onPress={async () => { if (await run('PATCH', path, { shared: pick })) setPick(null); }} />

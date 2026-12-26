@@ -1,5 +1,6 @@
 // Add-on batch 16 (Hush) — Recipe Swap Chat · Workout Log Pair · Packing Kits · Mood Weather · Question of the Night · Lost & Found Board.
 // Every screen lives inside a chat (route.params.convId), talks to /addons/b16/* and respects addons.hush.* switches (server returns 403 when off).
+import { sayWith } from '../../lib/sayWith';
 import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { vsp } from '../../theme/tokens';
 import { SkyGlyph } from '../../components/SkyGlyph';
@@ -173,7 +174,7 @@ function PackingKitsScreen({ route }: any) {
     <Text style={T.h3}>{$t("app.screens.extras.B16.lists_in_this_chat", "Lists in this chat")}</Text>
     {!lists ? <Wait err={err} retry={reload} /> : lists.map(p => <Card key={p.id} style={{ marginTop: S.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={[T.h3, { flex: 1 }]}>{p.title}</Text><Tag label={`${p.done}/${p.total}`} color={p.done === p.total && p.total ? GREEN : C.violet} /></View>
-      <Text style={[T.small, { marginTop: 2 }]}>{$t("app.screens.extras.B16.by", "by")} {p.createdBy?.name ?? 'Member'} · {ago(p.at)}</Text>
+      <Text style={[T.small, { marginTop: 2 }]}>{sayWith($t('app.screens.extras.B16.by', "by {x}"), p.createdBy?.name ?? 'Member')} · {ago(p.at)}</Text>
       <Bar pct={p.total ? (100 * p.done) / p.total : 0} color={p.done === p.total && p.total ? GREEN : C.violet} />
       {p.items.map(i => <Pressable key={i.id} {...HOLDS} disabled={busy} accessibilityRole="checkbox" accessibilityState={{ checked: i.done }} aria-checked={i.done}
         onPress={() => act('PATCH', `/addons/b16/packing/${p.id}`, { toggle: i.id })} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: vsp(8) }}>
@@ -228,7 +229,7 @@ function MoodWeatherScreen({ route, navigation }: any) {
         <Text style={T.tiny}>{$t("app.screens.extras.B16.group_forecast", "GROUP FORECAST")}</Text>
         {d.forecast ? <SkyIcon sky={d.forecast} size={64} /> : null}
         <Text style={T.h2}>{d.forecastLabel ?? 'No reports yet'}</Text>
-        <Text style={T.small}>{d.reported} {$t("app.screens.extras.B16.of", "of")} {d.members} {$t("app.screens.extras.B16.reported_today", "reported today")}</Text>
+        <Text style={T.small}>{sayWith($t('app.screens.extras.B16.of_x', "{y} of {x} reported today"), d.members, d.reported)}</Text>
       </Card>
       <Card style={{ marginTop: S.md }}>
         <Text style={T.h3}>{d.mine ? 'Your weather today — tap to change' : 'Set your weather'}</Text>
@@ -274,8 +275,8 @@ function NightQuestionScreen({ route }: any) {
     {!d ? <Wait err={err} retry={reload} /> : <>
       {!d.open || !t ? <Card style={{ alignItems: 'center' }}>
         <Icon name="clock" size={44} color={C.violet} />
-        <Text style={[T.h3, { marginTop: 6, textAlign: 'center' }]}>{$t("app.screens.extras.B16.tonight_s_question_opens_at", "Tonight’s question opens at")} {String(d.opensAt).padStart(2, '0')}:00</Text>
-        <Text style={[T.small, { textAlign: 'center', marginTop: 4 }]}>{$t("app.screens.extras.B16.come_back_this_evening_it_stays_open_unt", "Come back this evening — it stays open until")} {String(d.closesAt).padStart(2, '0')}:00.</Text>
+        <Text style={[T.h3, { marginTop: 6, textAlign: 'center' }]}>{sayWith($t('app.screens.extras.B16.tonight_s_question_opens_at', "Tonight’s question opens at {x}"), `${String(d.opensAt).padStart(2, '0')}:00`)}</Text>
+        <Text style={[T.small, { textAlign: 'center', marginTop: 4 }]}>{sayWith($t('app.screens.extras.B16.come_back_this_evening_it_stays_open_unt', "Come back this evening — it stays open until {x}"), `${String(d.closesAt).padStart(2, '0')}:00`)}.</Text>
       </Card> : <Card style={{ backgroundColor: C.violetSoft }}>
         <Text style={T.tiny}>{$t("app.screens.extras.B16.tonight", "TONIGHT ·")} {t.night}</Text>
         <Text style={[T.h2, { marginTop: 6 }]}>{t.question}</Text>

@@ -1,4 +1,5 @@
 // R163 business chat tools (server: backend/app/biz_tools.py). Each part shows only while its switch is on for this account.
+import { sayWith } from '../../lib/sayWith';
 import { noGreen } from '../../theme/skylineTheme';   // R190: no green under Skyline
 import { t as $t } from '../../lib/config';
 import React, { useEffect, useState } from 'react';
@@ -67,7 +68,7 @@ export function BizBroadcasts() {
   const load = () => { setNo(null); call<{ lists: BList[]; optedIn: number; people: { id: string; name: string }[] }>('GET', '/me/broadcast-lists').then(setD).catch(e => setNo(e?.message ?? $t('app.chat.screens.BizChatTools.not_available', 'Not available'))); };
   useEffect(() => { load(); }, []);
   const send = async (l: BList) => { if (busy || !text.trim()) return; setBusy(true);
-    try { const r = await call<{ sent: number; skipped: number }>('POST', `/me/broadcast-lists/${l.id}/send`, { text: text.trim() }); show(`${$t('app.chat.BizBroadcasts.sent_to', 'Sent to')} ${r.sent}`); setText(''); } catch (e: any) { show(e?.message ?? $t('app.chat.screens.BizChatTools.not_sent', 'Not sent'), true); } finally { setBusy(false); } };
+    try { const r = await call<{ sent: number; skipped: number }>('POST', `/me/broadcast-lists/${l.id}/send`, { text: text.trim() }); show(sayWith($t('app.chat.BizBroadcasts.sent_to', 'Sent to {x}'), r.sent)); setText(''); } catch (e: any) { show(e?.message ?? $t('app.chat.screens.BizChatTools.not_sent', 'Not sent'), true); } finally { setBusy(false); } };
   const put = async (l: BList, members: string[]) => { if (busy) return; setBusy(true); try { setD(await call('PUT', `/me/broadcast-lists/${l.id}`, { name: l.name, members })); } catch (e: any) { show(e?.message ?? $t('app.chat.screens.BizChatTools.not_saved', 'Not saved'), true); } finally { setBusy(false); } };
   const add = async () => { const id = slug(name); if (!id) return; try { setD(await call('PUT', `/me/broadcast-lists/${id}`, { name: name.trim(), members: [] })); setName(''); } catch (e: any) { show(e?.message ?? $t('app.chat.screens.BizChatTools.not_saved', 'Not saved'), true); } };
   return <View style={{ flex: 1 }}><CScreen><CHeader title={$t('app.chat.BizBroadcasts.title', 'Broadcast lists')} sub={d ? `${d.optedIn} ${d.optedIn === 1 ? $t('app.chat.BizBroadcasts.said_yes_one', 'customer said yes') : $t('app.chat.BizBroadcasts.said_yes', 'customers said yes')}` : undefined} />

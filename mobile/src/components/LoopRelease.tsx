@@ -1,3 +1,4 @@
+import { sayWith } from '../lib/sayWith';
 import { t as $t } from '../lib/config';
 import { dateTime } from '../lib/locale';
 // PRD-173/174 + Drop expiry (backend: vibeloop3 #473, backend/app/loop_release.py). Owner-only; each piece renders
@@ -17,7 +18,7 @@ export function ReleaseNotes({ loopId }: { loopId: string }) {
   if (!d) return null;
   return <Section title={$t("app.components.LoopRelease.release_notes", "Release notes")}><Card>
     {d.notes.length ? d.notes.map((n, i) => <Text key={i} style={[T.body, { marginBottom: 6 }]}>• {n}</Text>) : <Text style={T.small}>{$t("app.components.LoopRelease.no_reactions_yet_nothing_to_summarise", "No reactions yet — nothing to summarise.")}</Text>}
-    {d.source ? <Text style={T.tiny}>{$t("app.components.LoopRelease.from", "From")} {d.source}.</Text> : null}
+    {d.source ? <Text style={T.tiny}>{sayWith($t('app.components.LoopRelease.from', "From {x}"), d.source)}.</Text> : null}
   </Card></Section>;
 }
 

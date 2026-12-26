@@ -1,5 +1,6 @@
 // The person's script over the camera (lib/prompter.ts; features.cameraScript, OFF). Mounted by MakeCamera in video mode. It starts with the recording,
 // stops with it, and a touch on the words pauses. Words and choices stay on this phone, for this account only.
+import { sayWith } from '../lib/sayWith';
 import { vfs, vsp } from '../theme/tokens';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useRef, useState } from 'react';
@@ -43,7 +44,7 @@ export function ScriptOnScreen({ recording, secs, top }: { recording: boolean; /
     <Text accessibilityRole="header" style={T.h3}>{$t('app.components.ScriptOnScreen.title', 'Your script')}</Text>
     <Text style={[T.small, { marginVertical: 6 }]}>{$t('app.components.ScriptOnScreen.why', 'The words roll over the camera while you record. Only you see them: they are not in the video and stay on this phone.')}</Text>
     <TextInput value={edit} onChangeText={setEdit} multiline maxLength={SCRIPT_MAX} autoFocus textAlignVertical="top" accessibilityLabel={$t('app.components.ScriptOnScreen.title', 'Your script')} placeholder={$t('app.components.ScriptOnScreen.hint', 'Write or paste what you want to say')} placeholderTextColor={C.inkSoft} style={[st.box, { color: C.ink, borderColor: C.line }]} />
-    <Text style={[T.small, { marginVertical: 6 }]}>{edit.trim() ? `${$t('app.components.ScriptOnScreen.takes', 'Takes about')} ${secondsFor(edit, v.speed)} ${$t('app.components.ScriptOnScreen.seconds', 'seconds')}` : ' '}</Text>
+    <Text style={[T.small, { marginVertical: 6 }]}>{edit.trim() ? sayWith($t('app.components.ScriptOnScreen.takes_x', 'Takes about {x} seconds'), secondsFor(edit, v.speed)) : ' '}</Text>
     <View style={{ flexDirection: 'row', gap: S.sm }}><Btn small title={$t('app.components.ScriptOnScreen.save', 'Use this script')} onPress={() => { put({ text: edit.trim(), show: true }); setEdit(null); }} /><Btn small kind="ghost" title={$t('app.components.ScriptOnScreen.cancel', 'Cancel')} onPress={() => setEdit(null)} />{raji ? <Btn small kind="ghost" title={busy ? $t('app.components.ScriptOnScreen.writing', 'Writing…') : $t('app.components.ScriptOnScreen.raji', 'RAJI: write from my topic')} disabled={busy || (edit ?? '').trim().length < 3} onPress={() => { setBusy(true); call<{ text: string }>('POST', '/raji/script', { topic: (edit ?? '').trim() }).then(r => setEdit(r.text)).catch(e => setErr(e?.message ?? '')).finally(() => setBusy(false)); }} /> : null}</View>{err ? <Text style={T.small}>{err}</Text> : null}
   </View></View></MoModal>;
   if (!has || !v.show) return <>{recording ? null : <View style={[st.row, { position: 'absolute', top, left: 16 }]}>
@@ -64,7 +65,7 @@ export function ScriptOnScreen({ recording, secs, top }: { recording: boolean; /
         {key($t('app.components.ScriptOnScreen.change', 'Change the script'), <Text style={st.word}>{$t('app.components.ScriptOnScreen.change_short', 'Change')}</Text>, () => { setRun(false); setEdit(v.text); })}
         {key($t('app.components.ScriptOnScreen.hide', 'Hide the script'), <Icon name="close" size={18} color="#fff" />, () => { setRun(false); put({ show: false }); })}</>}
     </View>
-    {over && !recording ? <Text style={st.note}>{$t('app.components.ScriptOnScreen.over', 'At this speed the script is longer than your video by about')} {over} {$t('app.components.ScriptOnScreen.seconds', 'seconds')}.</Text> : null}
+    {over && !recording ? <Text style={st.note}>{sayWith($t('app.components.ScriptOnScreen.over_x', 'At this speed the script is longer than your video by about {x} seconds'), over)}.</Text> : null}
     {sheet}
   </View>;
 }

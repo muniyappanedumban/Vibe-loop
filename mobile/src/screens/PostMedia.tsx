@@ -1,3 +1,4 @@
+import { sayWith } from '../lib/sayWith';
 import { PostExtras } from '../components/PostExtras';
 import { linkInk } from '../lib/linkInk';
 import { PostIdeas } from '../ideas/Hooks';
@@ -177,7 +178,7 @@ function PostDetailScreen({ navigation, route }: any) {
         p && gone ? <Card><Text style={T.small}>You blocked the person who shared this. You can undo it in Muted &amp; blocked.</Text></Card> :
         p ? (<>
           <VoiceWait post={p} onDone={load} show={show} />
-          {p.scheduled && !waitsForVoice(p) ? <Card style={{ marginBottom: 12 }}><Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.screens.PostMedia.scheduled_for", "Scheduled for")} {fmt(p.publishAt!)}</Text><Text style={T.small}>{$t("app.screens.PostMedia.only_you_can_see_this_until_then", "Only you can see this until then.")}</Text></Card> : null}
+          {p.scheduled && !waitsForVoice(p) ? <Card style={{ marginBottom: 12 }}><Text style={{ fontWeight: '700', color: C.ink }}>{sayWith($t('app.screens.PostMedia.scheduled_for', "Scheduled for {x}"), fmt(p.publishAt!))}</Text><Text style={T.small}>{$t("app.screens.PostMedia.only_you_can_see_this_until_then", "Only you can see this until then.")}</Text></Card> : null}
           {cut ? <Btn small kind="ghost" title={$t("app.screens.PostMedia.whole_drop", "Moment playing. Play the whole Drop")} style={{ marginBottom: S.sm }} onPress={() => setWhole(true)} /> : null}
           <PostCard p={shownPost ?? p} navigation={navigation} inDetail active={focused && !w.open} onWatch={w.onWatch} onHide={w.onHide} />
           <MomentCard p={p} />

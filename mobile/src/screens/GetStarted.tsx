@@ -3,6 +3,7 @@
 // → privacy preset (POST /me/privacy-preset) → feed prefs (PUT /me/feed-dial) → follow people (GET /onboarding/suggestions,
 // POST /onboarding/follow). Progress is saved (POST /onboarding/progress), so it resumes; skipping is always allowed.
 // Admins choose which steps run (defaults.onboarding.steps); a step the server doesn't list is skipped here too.
+import { sayWith } from '../lib/sayWith';
 import { t as $t } from '../lib/config';
 import { pushAnswered, registerPush } from '../lib/push';
 import { catalogOn, itemId } from '../lib/catalog10k';
@@ -133,7 +134,7 @@ export function GetStarted({ navigation }: any) {
         <Btn title={busy ? 'Saving…' : 'Continue'} icon="check" disabled={busy} style={{ marginTop: S.md }} onPress={saveDial} />
       </>) : step === 'interests' ? (<>
         <Text style={[T.h3, { marginBottom: 6 }]}>{$t("app.screens.GetStarted.what_are_you_into", "What are you into?")}</Text>
-        <Text style={[T.small, { marginBottom: S.md }]}>{$t("app.screens.GetStarted.pick_up_to", "Pick up to")} {MAX_INTERESTS}. This shapes your Interests stream. You can change it any time.</Text>
+        <Text style={[T.small, { marginBottom: S.md }]}>{sayWith($t('app.screens.GetStarted.pick_up_to', "Pick up to {x}"), MAX_INTERESTS)}. This shapes your Interests stream. You can change it any time.</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{ob.catalog.map(i => <Chip key={i} label={i} active={picked.includes(i)} onPress={() => setPicked(p => toggle(p, i, MAX_INTERESTS))} />)}</View>
         <Btn title={busy ? 'Saving…' : picked.length ? `Continue with ${picked.length}` : 'Continue'} icon="check" disabled={busy || !picked.length} style={{ marginTop: S.xl }} onPress={saveInterests} />
       </>) : (<>

@@ -1,5 +1,6 @@
 // RAJI platform rows M5, M10 and M14: a creator's rate card, quotations with the whole agreement in plain words, creators like me, and the agency's page.
 // Switches rateCard, brandQuotes, creatorPeers, creatorAgency, all OFF. Server: creator_deals.py, creator_peers.py, creator_team.py. No money moves here.
+import { sayWith } from '../lib/sayWith';
 import React, { useEffect, useState } from 'react';
 import { Share, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -56,7 +57,7 @@ function WriteQuote({ eid, brand, from, days, done, show }: { eid: string; brand
   const [rows, setRows] = useState<TypedLine[]>(from ? typed(from.lines) : [{ what: '', price: '' }]); const [more, setMore] = useState(!!(from?.due || from?.usage || from?.terms)); const [v, setV] = useState({ due: from?.due ?? '', usage: from?.usage ?? '', terms: from?.terms ?? '' }); const [busy, setBusy] = useState(false);
   const lines = linesOf(rows, false);
   const send = () => { setBusy(true); call<Quote>('POST', `/me/enquiries/${eid}/quote`, { lines, ...v }).then(q => { show(q.state === 'draft' ? $t('app.screens.BrandDeals.draft_saved', 'Saved for the creator to check and send') : $t('app.screens.BrandDeals.quote_sent', 'Quotation sent')); done(); }).catch(e => show(fail(e), 'err')).finally(() => setBusy(false)); };
-  return <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{$t('app.screens.BrandDeals.quote_for', 'Quotation for')} {brand}</Text>
+  return <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{sayWith($t('app.screens.BrandDeals.quote_for', 'Quotation for {x}'), brand)}</Text>
     <Lines rows={rows} set={setRows} optional={false} />
     {!more ? <View style={row}><Chip label={$t('app.screens.BrandDeals.more', 'More (optional)')} onPress={() => setMore(true)} /></View> : <>
       <Field label={$t('app.screens.BrandDeals.due', 'When it will be ready (optional)')} value={v.due} onChangeText={due => setV({ ...v, due })} maxLength={80} />
@@ -81,7 +82,7 @@ export function BrandDeals({ route }: any) {
       {err ? <LoadError msg={err} onRetry={load} /> : !d ? <SkeletonCard media={false} /> : !d.items.length && !write ? <Text style={T.small}>{$t('app.screens.BrandDeals.none', 'No quotations yet. A creator writes one from a brand enquiry.')}</Text>
         : d.items.map(q => <Card key={`${q.id}${q.mine}`} style={{ marginBottom: S.sm }}>
           <Text style={T.h3}>{q.mine ? q.brand : q.other.name} · {inr(q.totalPaise)}</Text>
-          <Text style={T.small}>{stateWord(q.state)}{q.state === 'sent' ? ` · ${$t('app.screens.BrandDeals.until', 'open until')} ${date(q.until)}` : ''}{q.byAgency ? ` · ${$t('app.screens.BrandDeals.by_agency', 'written by your agency')}` : ''}</Text>
+          <Text style={T.small}>{stateWord(q.state)}{q.state === 'sent' ? ` · ${sayWith($t('app.screens.BrandDeals.until', 'open until {x}'), date(q.until))}` : ''}{q.byAgency ? ` · ${$t('app.screens.BrandDeals.by_agency', 'written by your agency')}` : ''}</Text>
           {open === q.id ? <Text selectable style={[T.body, { marginTop: S.sm }]}>{q.text}</Text> : null}
           <View style={row}>
             <Chip label={open === q.id ? $t('app.screens.BrandDeals.close', 'Close') : $t('app.screens.BrandDeals.read', 'Read the agreement')} onPress={() => setOpen(open === q.id ? null : q.id)} />

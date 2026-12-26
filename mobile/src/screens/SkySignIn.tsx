@@ -1,6 +1,7 @@
 // R190 Skyline sign-in (features.skyline, OFF): the look of the approved preview, light / dark / glass. Only the look lives here:
 // NewSignIn keeps the one sign-in logic (requestOtp, verifyOtp, routing) and hands this view its state.
 // Glass draws the shared SkyGlassGround (drifting under both.signin_floats). Motion comes from the motion catalogue (both.signin_*), so the admin's motion switches and the phone's reduce-motion stop it.
+import { sayWith } from '../lib/sayWith';
 import { vfs, vsp } from '../theme/tokens';
 import { BrandMark } from '../components/BrandMark';
 import React, { useRef, useState } from 'react';
@@ -47,7 +48,7 @@ export default function SkySignIn(p: P) {
         </LinearGradient>
         <Fx on={title} kind="rise"><View>
           <Text style={[type.display, { color: c.ink, fontSize: vfs(30), lineHeight: 38, fontWeight: '900', marginTop: space.sm }]}>{p.step === 'id' ? $t('app.screens.SkySignIn.your_number', 'Your number') : $t('app.screens.SkySignIn.enter_code', 'Enter the code')}</Text>
-          <Text style={[type.body, { color: c.inkSoft, marginTop: 4 }]}>{p.step === 'id' ? $t('app.screens.SkySignIn.we_send', 'We send a 6-digit code.') : `${$t('app.screens.SkySignIn.sent_to', 'We sent a 6-digit code to')} ${p.sentTo ?? p.ident}`}</Text>
+          <Text style={[type.body, { color: c.inkSoft, marginTop: 4 }]}>{p.step === 'id' ? $t('app.screens.SkySignIn.we_send', 'We send a 6-digit code.') : sayWith($t('app.screens.SkySignIn.sent_to', 'We sent a 6-digit code to {x}'), p.sentTo ?? p.ident)}</Text>
         </View></Fx>
         </>}
         <Fx on={fields} kind="rise"><View style={[panel, { padding: space.l, gap: space.md }]}>

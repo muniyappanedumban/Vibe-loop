@@ -1,3 +1,4 @@
+import { sayWith } from '../../lib/sayWith';
 import { vsp } from '../../theme/tokens';
 import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { noGreen } from '../../theme/skylineTheme';
@@ -156,7 +157,7 @@ function PlaceNoteDropScreen({ route }: any) {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: S.md }}>
         {SPANS.filter(s => !d || s <= d.maxHours * 60).map(s => <Chip key={s} label={left(s)} active={mins === s} onPress={() => setMins(s)} />)}
       </View>
-      <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.extras.B15.until_about", "Until about")} {clock(Date.now() + mins * 60_000)}</Text>
+      <Text style={[T.small, { marginBottom: 8 }]}>{sayWith($t('app.screens.extras.B15.until_about', "Until about {x}"), clock(Date.now() + mins * 60_000))}</Text>
       <Btn title={$t("app.screens.extras.B15.drop_note", "Drop note")} icon="pin" disabled={busy || !place.trim() || !cid} onPress={() => act('POST', `/addons/b15/convs/${cid}/place-notes`, { place: place.trim(), note: note.trim(), minutes: mins }, 'Note dropped').then(r => { if (r) { setPlace(''); setNote(''); } })} />
     </Card>
     <Text style={[T.h3, { marginTop: S.lg }]}>{$t("app.screens.extras.B15.right_now", "Right now")}</Text>

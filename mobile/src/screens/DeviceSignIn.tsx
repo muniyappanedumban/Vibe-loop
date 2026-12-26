@@ -1,6 +1,7 @@
 // Sign in on another device without SMS or email (server: server lane, device-login branch on top of #137).
 //  DeviceCode (Security → Sign in another device): a 6-digit code that changes every 60 s; type it on the new device
 //  together with your @ID. DeviceApprovals: requests from new devices ("Approve sign-in?") — approve or deny.
+import { sayWith } from '../lib/sayWith';
 import { vfs, vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
@@ -28,7 +29,7 @@ export function DeviceCode({ navigation }: any) {
           <Text style={T.small}>{$t("app.screens.DeviceSignIn.and_this_code", "and this code:")}</Text>
           <Text accessibilityLabel={`Code ${c.code.split('').join(' ')}`} selectable style={{ fontSize: vfs(44), fontWeight: '800', letterSpacing: 10, color: C.ink, marginTop: 10, fontVariant: ['tabular-nums'] }}>{c.code.slice(0, 3)} {c.code.slice(3)}</Text>
           <View style={{ height: 6, alignSelf: 'stretch', borderRadius: 3, backgroundColor: C.track, marginTop: 16, overflow: 'hidden' }}><View style={{ height: 6, width: `${Math.round((left / (c.expiresIn || 60)) * 100)}%`, backgroundColor: C.violet }} /></View>
-          <Text style={[T.small, { marginTop: 6 }]} accessibilityLiveRegion="polite">{$t("app.screens.DeviceSignIn.new_code_in", "New code in")} {left}s</Text>
+          <Text style={[T.small, { marginTop: 6 }]} accessibilityLiveRegion="polite">{sayWith($t('app.screens.DeviceSignIn.new_code_in', "New code in {x}"), `${left}s`)}</Text>
         </Card>
         <Btn kind="ghost" title={$t("app.screens.DeviceSignIn.requests_from_new_devices", "Requests from new devices")} icon="shield" style={{ marginTop: S.md }} onPress={() => navigation.navigate('DeviceApprovals')} />
         <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>{$t("app.screens.DeviceSignIn.only_show_this_code_to_yourself_anyone_w", "Only show this code to yourself. Anyone with it and your @ID can sign in as you for the next minute. Wrong codes lock after 5 tries.")}</Text>

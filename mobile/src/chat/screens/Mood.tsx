@@ -1,3 +1,4 @@
+import { sayWith } from '../../lib/sayWith';
 import { withParams } from '../../components/RouteGuard';
 import { vfs, vsp } from '../../theme/tokens';
 import { isSimple } from '../../lib/simple';
@@ -121,7 +122,7 @@ function StatusViewInner({ navigation, route }: any) {
   const d = dayOf(v.at, Date.now()); const time = dateTime(v.at, { hour: '2-digit', minute: '2-digit', hour12: false });
   const day = d === 'today' ? $t("app.chat.screens.Mood.today", "Today") : d === 'yesterday' ? $t("app.chat.screens.Mood.yesterday", "Yesterday") : date(v.at, { day: 'numeric', month: 'short' });
   const sub = [`${day}, ${time}`, v.city, mine ? audienceName(v.audience) : null].filter(Boolean).join(' · ');
-  const l = left(v.expiresAt, Date.now()); const ends = l ? `${$t("app.chat.screens.Mood.ends_in", "Ends in")} ${l.unit === 'hours' ? hoursText(l.n) : `${l.n} ${$t("app.chat.screens.Mood.min", "min")}`}` : '';
+  const l = left(v.expiresAt, Date.now()); const ends = l ? sayWith($t('app.chat.screens.Mood.ends_in', "Ends in {x}"), l.unit === 'hours' ? hoursText(l.n) : `${l.n} ${$t("app.chat.screens.Mood.min", "min")}`) : '';
   const seen = !views ? $t("app.chat.screens.Mood.views", "Views") : views.hidden && !views.count ? $t("app.chat.screens.Mood.views_are_off", "Views are off") : !views.count ? $t("app.chat.screens.Mood.no_views_yet", "No views yet") : views.count === 1 ? $t("app.chat.screens.Mood.1_view", "1 view") : `${views.count} ${$t("app.chat.screens.Mood.views_many", "views")}`;
   // CALLS_15DEC #22: double tap the middle for a heart (the chats' own switch: features.chatDoubleTap and the person's Hush setting); it never replaces a reaction already chosen
   const pressOne = (x: number, w: number) => { if (x < w * 0.28) go(-1); else if (x > w * 0.72) go(1); else if (kind === 'image' && ready) pic.open({ uri: v.media!.url, kind: 'image', caption: v.text || undefined }); };

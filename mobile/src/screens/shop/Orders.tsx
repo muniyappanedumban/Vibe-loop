@@ -1,3 +1,4 @@
+import { sayWith } from '../../lib/sayWith';
 import { ShopHeader as Header } from './bits';
 import { linkInk } from '../../lib/linkInk';
 import { SwapAnswer } from '../../shop/Missing';
@@ -149,7 +150,7 @@ export function ShopBill({ route }: any) {
     {d ? <>{d.papers.map((p, n) => <Card key={`${p.number}${n}`} style={{ gap: 8, marginBottom: S.md }}><Text style={bold()}>{p.title}</Text><Text style={T.small}>{p.number}, {date(p.at)}</Text>
         {p.lines.map((l, i) => <View key={i}><View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md }}><Text style={{ color: C.ink, flex: 1 }}>{l.name} × {l.qty}</Text><Text style={{ color: C.ink }}>{inr(l.amount)}</Text></View>{l.off > 0 ? <Text style={T.small}>{$t('app.shop.bill_off', '{a} less {b} offer').replace('{a}', inr(l.full)).replace('{b}', inr(l.off))}</Text> : null}</View>)}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md, borderTopWidth: 1, borderTopColor: C.line, paddingTop: vsp(8) }}><View style={{ flex: 1 }}><Text style={bold()}>{p.credit ? $t('app.shop.bill_back', 'Goes back to you') : $t('app.shop.total', 'Total')}</Text>{p.tax > 0 ? <Text style={T.small}>{$t('app.shop.bill_before', 'Before GST: {t}').replace('{t}', inr(p.total - p.tax))}</Text> : null}{p.tax > 0 ? <Text style={T.small}>{$t('app.shop.bill_gst', 'GST in it: {t}').replace('{t}', inr(p.tax))}</Text> : null}</View><Text style={bold()}>{inr(p.total)}</Text></View>
-        <Text style={T.small}>{$t("app.screens.shop.Orders.sold_by", "Sold by")} {p.gstin ? `${p.soldBy}, GST ${p.gstin}` : p.soldBy}</Text>{p.test ? <Text style={T.small}>{$t('app.shop.bill_test', 'Test payment. Not a real bill.')}</Text> : null}</Card>)}
+        <Text style={T.small}>{sayWith($t('app.screens.shop.Orders.sold_by', "Sold by {x}"), p.gstin ? `${p.soldBy}, GST ${p.gstin}` : p.soldBy)}</Text>{p.test ? <Text style={T.small}>{$t('app.shop.bill_test', 'Test payment. Not a real bill.')}</Text> : null}</Card>)}
       <Text style={T.small}>{$t("app.screens.shop.Orders.paid_with", "Paid with")}: {payWord(d.payWay, $t)}</Text>
       <View style={gap}><PaperFiles path={billOf({ order: String(id) })} name={d.order} show={show} /></View></> : null}</ShopPage>;
 }

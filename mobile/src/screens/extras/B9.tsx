@@ -1,3 +1,4 @@
+import { sayWith } from '../../lib/sayWith';
 import { rupees } from '../../lib/locale';
 import { offsetMinutes, offsetText } from '../../lib/utcOffset';
 import { ListLoading, EmptyNote } from '../../components/ListStates';
@@ -203,7 +204,7 @@ function SharedBudgetScreen({ route, navigation }: any) {
     <Header title={$t("app.screens.extras.B9.shared_budget", "Shared Budget")} sub={$t("app.screens.extras.B9.plan_together_nothing_is_charged", "Plan together — nothing is charged")} />
     {!list ? <Wait err={err} retry={reload} /> : <>
       {!list.length ? <Empty text="No budgets in this chat yet." /> : list.map(b => <Ev key={b.id} motionKey="hush.r72_squad_moods_hoods_budget_split_bars" kind="rise"><Card style={{ marginBottom: S.md }}>
-        <Text style={T.h2}>{b.title}</Text><Text style={T.tiny}>{money(b.totalSpent, b.currency)} {$t("app.screens.extras.B9.of", "of")} {money(b.totalLimit, b.currency)} · by {b.createdBy?.name}</Text>
+        <Text style={T.h2}>{b.title}</Text><Text style={T.tiny}>{sayWith($t('app.screens.extras.B9.of', "{y} of {x}"), money(b.totalLimit, b.currency), money(b.totalSpent, b.currency))} · by {b.createdBy?.name}</Text>
         {b.categories.map(k => <View key={k.id} style={{ marginTop: 10 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={[T.body, { flexShrink: 1 }]}>{k.name}</Text>
             <Text style={[T.small, k.remaining < 0 ? { color: C.pink } : null]}>{k.remaining < 0 ? 'over by ' + money(-k.remaining, b.currency) : money(k.remaining, b.currency) + ' left'}</Text></View>
@@ -239,7 +240,7 @@ function VoteToPinScreen({ route }: any) {
     <Header title={$t("app.screens.extras.B9.vote_to_pin", "Vote to Pin")} sub={$t("app.screens.extras.B9.half_the_chat_says_yes_it_s_pinned", "Half the chat says yes → it's pinned")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <CollapsibleSection screen="VoteToPin" id="pinned-note" index={0} title={$t("app.screens.extras.B9.pinned_note", "Pinned note")}>{d.pinned ? <Card style={{ backgroundColor: C.violetSoft }}><Text style={T.body}>{d.pinned.text}</Text>
-        <Text style={[T.tiny, { marginTop: 4 }]}>{$t("app.screens.extras.B9.by", "by")} {d.pinned.by?.name} · pinned {ago(d.pinned.pinnedAt || d.pinned.at)}</Text>
+        <Text style={[T.tiny, { marginTop: 4 }]}>{sayWith($t('app.screens.extras.B9.by', "by {x}"), d.pinned.by?.name)} · pinned {ago(d.pinned.pinnedAt || d.pinned.at)}</Text>
         <Btn small kind="ghost" title={$t("app.screens.extras.B9.unpin", "Unpin")} onPress={() => drop(d.pinned!)} disabled={busy} style={{ marginTop: 8 }} /></Card> : <Empty text="Nothing pinned yet." />}</CollapsibleSection>
       <Card style={{ marginTop: S.md }}><Field label={$t("app.screens.extras.B9.propose_a_note_to_pin", "Propose a note to pin")} value={txt} onChangeText={setTxt} multiline maxLength={300} />
         <Btn title={$t("app.screens.extras.B9.propose", "Propose")} icon="pin" disabled={busy || !txt.trim()} onPress={propose} /></Card>

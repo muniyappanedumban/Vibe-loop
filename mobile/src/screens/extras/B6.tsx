@@ -1,3 +1,4 @@
+import { sayWith } from '../../lib/sayWith';
 import { vfs, vsp } from '../../theme/tokens';
 import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { useSkyline } from '../../theme/skylineHooks';
@@ -227,12 +228,12 @@ function GiftPoolScreen({ route, navigation }: any) {
       <Btn title={$t("app.screens.extras.B6.start_pool", "Start pool")} icon="gift" disabled={!who.trim() || !target.trim()} onPress={make} />
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : d.map(g => <Card key={g.id} style={{ marginTop: S.md }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={[T.h3, { flex: 1 }]}>{$t("app.screens.extras.B6.for", "For")} {g.forName}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={[T.h3, { flex: 1 }]}>{sayWith($t('app.screens.extras.B6.for', "For {x}"), g.forName)}</Text>
         {g.purchased ? <Tag label={$t("app.screens.extras.B6.bought", "BOUGHT")} color={noGreen("#0D795C")} /> : <Tag label={`${g.pct}%`} />}</View>
       {g.idea ? <Text style={[T.small, { marginTop: 2 }]}>{g.idea}</Text> : null}
-      <Text style={[T.body, { marginTop: 8 }]}>{cur(g.pledged, g.currency)} {$t("app.screens.extras.B6.of", "of")} {cur(g.target, g.currency)}</Text>
+      <Text style={[T.body, { marginTop: 8 }]}>{sayWith($t('app.screens.extras.B6.of', "{y} of {x}"), cur(g.target, g.currency), cur(g.pledged, g.currency))}</Text>
       <Ev motionKey="hush.r72_squad_moods_hoods_pool_jar_fill" kind="rise" trigger={g.pct}><Bar pct={g.pct} color={g.purchased ? C.money : C.violet} /></Ev>
-      <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.extras.B6.organised_by", "Organised by")} {g.organiser?.name}{g.pledges.length ? ` · ${g.pledges.map(p => `${p.user?.name} ${cur(p.amount, g.currency)}`).join(', ')}` : ''}</Text>
+      <Text style={[T.small, { marginTop: 6 }]}>{sayWith($t('app.screens.extras.B6.organised_by', "Organised by {x}"), g.organiser?.name)}{g.pledges.length ? ` · ${g.pledges.map(p => `${p.user?.name} ${cur(p.amount, g.currency)}`).join(', ')}` : ''}</Text>
       {!g.purchased ? <FieldRow style={{ gap: 8, marginTop: 8 }}>
         <View style={{ flex: 1 }}><Field value={pl[g.id] ?? ''} onChangeText={t => setPl({ ...pl, [g.id]: t })} keyboardType="decimal-pad" placeholder={g.myPledge ? `Yours: ${(g.myPledge / 100).toFixed(0)} — 0 to withdraw` : 'Your pledge'} /></View>
         <Btn small title={$t("app.screens.extras.B6.pledge", "Pledge")} disabled={!(pl[g.id] ?? '').trim()} onPress={() => pledge(g)} />

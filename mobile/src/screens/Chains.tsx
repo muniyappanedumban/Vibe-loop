@@ -1,3 +1,4 @@
+import { sayWith } from '../lib/sayWith';
 import { useOneSound } from '../lib/oneSound';
 import { vfs } from '../theme/tokens';
 import { AllAnswers } from '../components/StoryMore';
@@ -65,7 +66,7 @@ function BlinkChainScreen({ navigation, route }: any) {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 }}>
           <MoodAvatar userId={f.user?.id} name={f.user?.name ?? 'You'} hue={f.user?.hue} size={36} uri={f.user?.avatar} />
           <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700' }} numberOfLines={1}>{f.by === 'me' ? 'You' : f.user?.name}</Text>
-            <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: vfs(12), fontWeight: '700' }}>{$t("app.screens.Chains.blink_chain_frame", "Blink Chain · frame")} {i + 1} {$t("app.screens.Chains.of", "of")} {chain.frames.length} · {ago(f.at)}</Text></View>
+            <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: vfs(12), fontWeight: '700' }}>{$t("app.screens.Chains.blink_chain_frame", "Blink Chain · frame")} {sayWith($t('app.screens.Chains.of', "{y} of {x}"), chain.frames.length, i + 1)} · {ago(f.at)}</Text></View>
           <IconBtn dark name="close" label={$t("app.screens.Chains.close", "Close")} size={38} onPress={() => navigation.goBack()} />
         </View>
       </View>

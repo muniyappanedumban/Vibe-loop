@@ -1,5 +1,6 @@
 // R44 #8: games played together in a chat, each person on their own phone (vibeloop2 60d776e4). OFF: features.chatGames.
 // Original games only. The server holds the state and refuses stale moves (409) — the app never decides who won.
+import { sayWith } from '../../lib/sayWith';
 import { memberTotal } from '../groupMembers';
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
@@ -45,7 +46,7 @@ function ChatGamesListScreen({ navigation, route }: any) {
       <Text style={ct.h3}>{GAME_NAMES[g.game]}</Text><Text style={ct.small}>{g.players.length} {$t("app.chat.screens.ChatGames.playing", "playing")}{g.mine ? '' : ' · tap to join'}</Text></CCard>)}
     {open.length < MAX_OPEN ? boards.map(k => <CBtn key={k} small kind="ghost" title={`Start ${boardOf(k)!.name}`} disabled={busy} onPress={() => act(call<ChatGame>('POST', `/conv/${cid}/games`, { game: k }))} style={{ marginTop: 6 }} />) : null}
     {open.length < MAX_OPEN ? offer.map(k => <CBtn key={k} small kind="ghost" title={`Start ${GAME_NAMES[k]}`} onPress={() => start(k)} style={{ marginTop: 6 }} />)
-      : <Text style={ct.small}>{$t("app.chat.screens.ChatGames.this_chat_has", "This chat has")} {MAX_OPEN} {$t("app.chat.screens.ChatGames.games_going_finish_one_to_start_another", "games going. Finish one to start another.")}</Text>}
+      : <Text style={ct.small}>{sayWith($t('app.chat.screens.ChatGames.this_chat_has_x', "This chat has {x} games going. Finish one to start another."), MAX_OPEN)}</Text>}
     {offer.includes('four') ? <CBtn small kind="ghost" title={$t("app.chat.screens.ChatGames.four_against_the_phone", "Four in a Row against the phone")} onPress={() => navigation.navigate('Engines', { kind: 'fourInRow' })} style={{ marginTop: 12 }} /> : null}
     <CBtn small kind="ghost" title={$t("app.chat.screens.ChatGames.games_on_this_phone_only", "Games on this phone only")} onPress={() => navigation.navigate('GameConsole')} style={{ marginTop: 12 }} />
   </View></CScreen>{toast}</View>;

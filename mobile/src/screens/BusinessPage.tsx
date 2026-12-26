@@ -1,5 +1,6 @@
 // R153 business profile (server business_page.py, switch businessPage): the business's own home, its page editor, and the card customers see.
 // GST, Udyam and FSSAI are never asked for here.
+import { sayWith } from '../lib/sayWith';
 import { usePayShown } from '../lib/payShown';
 import { OnMap } from '../components/OnMap';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -95,7 +96,7 @@ export function BusinessPageEdit({ navigation }: any) {
     <Header title={title} sub={b.name} />
     <ToggleRow label={$t('app.screens.BusinessPage.show_page', 'People can see this page')} value={f.live} onChange={v => setF({ ...f, live: v })} />
     <Field label={$t('app.screens.BusinessPage.id', 'Business @ID')} value={f.handle} onChangeText={v => setF({ ...f, handle: v.replace(/^@/, '').toLowerCase() })} autoCapitalize="none" autoCorrect={false} maxLength={20} editable={!locked} />
-    <Text style={[T.small, { marginBottom: 8 }]}>{locked ? `${$t('app.screens.BusinessPage.id_from', 'You can change it again on')} ${date(new Date(b.handleFrom!), { day: 'numeric', month: 'numeric', year: 'numeric' })}` : $t('app.screens.BusinessPage.id_once', 'After a change, you can change it again in 30 days.')}</Text>
+    <Text style={[T.small, { marginBottom: 8 }]}>{locked ? sayWith($t('app.screens.BusinessPage.id_from', 'You can change it again on {x}'), date(new Date(b.handleFrom!), { day: 'numeric', month: 'numeric', year: 'numeric' })) : $t('app.screens.BusinessPage.id_once', 'After a change, you can change it again in 30 days.')}</Text>
     <Field label={$t('app.screens.BusinessPage.about', 'About')} value={f.about} onChangeText={v => setF({ ...f, about: v })} multiline maxLength={600} />
     {pic('logo', $t('app.screens.BusinessPage.logo', 'Logo'))}{pic('cover', $t('app.screens.BusinessPage.cover', 'Cover picture'))}
     <Text style={[T.h3, { marginTop: 4 }]}>{$t('app.screens.BusinessPage.hours', 'Opening hours')}</Text>

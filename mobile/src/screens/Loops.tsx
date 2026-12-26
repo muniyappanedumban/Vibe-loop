@@ -1,3 +1,4 @@
+import { sayWith } from '../lib/sayWith';
 import { vfs, vsp } from '../theme/tokens';
 import { linkInk } from '../lib/linkInk';
 import { hushShown } from '../lib/sides';
@@ -192,7 +193,7 @@ export function LoopDetail({ navigation, route }: any) {
 
         <Section title={$t("app.screens.Loops.feedback_summary", "Feedback summary")}>
           <Card>
-            <Text style={T.small}>{$t("app.screens.Loops.on_device_keyword_summary_of", "On-device keyword summary of")} {counted(l).length} {$t("app.screens.Loops.counted_reactions", "counted reactions")}</Text>
+            <Text style={T.small}>{sayWith($t('app.screens.Loops.on_device_keyword_summary_of_x', "On-device keyword summary of {x} counted reactions"), counted(l).length)}</Text>
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
               <View style={[s.sent, { backgroundColor: C.mintSoft }]}><Text style={{ fontWeight: '700', fontSize: vfs(20), color: noGreen('#0D795C') }}>{sen.pos}</Text><Text style={T.small}>{$t("app.screens.Loops.positive_cues", "positive cues")}</Text><Text style={{ fontWeight: '700', marginTop: 4, color: C.ink }}>{sen.posTop.join(', ') || '—'}</Text></View>
               <View style={[s.sent, { backgroundColor: C.dangerSoft }]}><Text style={{ fontWeight: '700', fontSize: vfs(20), color: C.danger }}>{sen.neg}</Text><Text style={T.small}>{$t("app.screens.Loops.concerns", "concerns")}</Text><Text style={{ fontWeight: '700', marginTop: 4, color: C.ink }}>{sen.negTop.join(', ') || '—'}</Text></View>

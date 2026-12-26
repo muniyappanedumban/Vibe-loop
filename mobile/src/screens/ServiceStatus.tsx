@@ -1,3 +1,4 @@
+import { sayWith } from '../lib/sayWith';
 import { t as $t } from '../lib/config';
 import { noGreen } from '../theme/skylineTheme';
 import { usePulled } from '../lib/usePulled';
@@ -26,7 +27,7 @@ export function ServiceStatus() {
           <Text style={T.h2}>{d.overall === 'operational' ? 'Everything is working' : WORD[d.overall]}</Text>
         </Card>
         {d.notices.map((n: any, i: number) => <Card key={i} style={{ marginBottom: 8 }}><Text style={T.h3}>{n.title}</Text>{n.body ? <Text style={T.body}>{n.body}</Text> : null}
-          {n.until ? <Text style={T.small}>{$t("app.screens.ServiceStatus.expected_until", "Expected until")} {dateTime(n.until)}</Text> : null}</Card>)}
+          {n.until ? <Text style={T.small}>{sayWith($t('app.screens.ServiceStatus.expected_until', "Expected until {x}"), dateTime(n.until))}</Text> : null}</Card>)}
         <Card>{Object.entries(d.parts).map(([k, v]: any) => <Row key={k} title={LABEL[k] ?? k} right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: TONE[v] }} /><Text style={T.small}>{WORD[v] ?? v}</Text></View>} />)}</Card>
       </>}
     </Screen>

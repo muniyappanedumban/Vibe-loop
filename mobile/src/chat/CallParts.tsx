@@ -1,4 +1,5 @@
 // What the calls of 15 Dec add to a 1:1 call page (preview screens 2, 4, 8, 28-30). Each part has its own switch, OFF (lib/callParts).
+import { sayWith } from '../lib/sayWith';
 import { Aurora, NIGHT, useNight } from './night/NightKit';
 import { vfs, vsp } from '../theme/tokens';
 import { useReduceMotion } from '../lib/motion';
@@ -79,7 +80,7 @@ export function QuickWords({ who, words = quickWords(), onDone, onChat }: { who:
 /** Screen 2: Message and Remind me, above Answer and Decline. */
 export function QuickReply({ who, callId, open, setOpen, onDone, onChat }: { who: Who; callId: string; open: any; setOpen: (v: any) => void; onDone: () => void; onChat: ToChat }) {
   const chip = (icon: ChatIconName, label: string, k: string) => <Pressable accessibilityRole="button" accessibilityState={{ expanded: open === k }} onPress={() => setOpen(open === k ? false : k)} style={[st.chip, open === k && { backgroundColor: '#fff' }]}><ChatIcon name={icon} size={18} color={open === k ? '#1F5CFF' : '#fff'} /><Text style={{ flexShrink: 1, color: open === k ? '#1F5CFF' : '#fff', fontWeight: '700' }}>{label}</Text></Pressable>;
-  const later = (min: 10 | 30 | 60) => { call('POST', `/calls/${callId}/remind`, { min }).then(() => flash(`${$t('app.chat.CallParts.reminder_set', 'We will remind you in')} ${min} min`)).catch(said).finally(onDone); };
+  const later = (min: 10 | 30 | 60) => { call('POST', `/calls/${callId}/remind`, { min }).then(() => flash(sayWith($t('app.chat.CallParts.reminder_set', 'We will remind you in {x}'), `${min} min`))).catch(said).finally(onDone); };
   return <View style={{ alignSelf: 'stretch', gap: 12, paddingHorizontal: vsp(8) }}>
     {open === 'say' ? <QuickWords who={who} onDone={onDone} onChat={onChat} /> : null}
     {open === 'remind' ? <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}>{([10, 30, 60] as const).map(m => <Pressable key={m} accessibilityRole="button" onPress={() => later(m)} style={st.chip}><Text style={{ color: '#fff', fontWeight: '700' }}>{m === 60 ? $t('app.chat.CallParts.hour', '1 hour') : `${m} min`}</Text></Pressable>)}</View> : null}
@@ -104,9 +105,9 @@ export function DragBox({ w, h, label, children, onTap, y = 70 }: { w: number; h
 export const MINI_W = 168, MINI_H = 124;
 /** Screen 30: the call in a small window over any page. */
 export function MiniCall({ name, hue, clock, muted, live, picture, onMute, onEnd, onFull }: { name: string; hue?: number; clock: string; muted: boolean; live: boolean; picture: React.ReactNode; onMute: () => void; onEnd: () => void; onFull: () => void }) {
-  return <DragBox w={MINI_W} h={MINI_H} y={116} onTap={onFull} label={`${$t('app.chat.CallParts.call_with', 'Call with')} ${name}`}>
+  return <DragBox w={MINI_W} h={MINI_H} y={116} onTap={onFull} label={sayWith($t('app.chat.CallParts.call_with', 'Call with {x}'), name)}>
     <View style={st.mini}>{picture}
-      <Pressable accessibilityRole="button" accessibilityLabel={`${$t('app.chat.CallParts.open_call', 'Open the call with')} ${name}`} onPress={() => { if (Date.now() - lastDrag > 300) onFull(); }} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={sayWith($t('app.chat.CallParts.open_call', 'Open the call with {x}'), name)} onPress={() => { if (Date.now() - lastDrag > 300) onFull(); }} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 }}>
         {picture ? null : <CAvatar name={name} h={hue ?? 190} size={34} />}<Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={st.miniT}>{name}</Text><Text style={st.miniS}>{clock}</Text></Pressable>
       <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 14, paddingBottom: vsp(8) }}>
         {live ? <Pressable accessibilityRole="button" accessibilityLabel={muted ? $t('app.chat.CallParts.unmute', 'Unmute') : $t('app.chat.CallParts.mute', 'Mute')} accessibilityState={{ selected: muted }} hitSlop={6} onPress={onMute} style={[st.miniB, muted && { backgroundColor: '#fff' }]}><ChatIcon name={muted ? 'micOff' : 'mic'} size={18} color={muted ? '#122A83' : '#fff'} /></Pressable> : null}

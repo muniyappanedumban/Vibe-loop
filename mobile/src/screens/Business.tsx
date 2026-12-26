@@ -1,3 +1,4 @@
+import { sayWith } from '../lib/sayWith';
 import { vfs, vsp } from '../theme/tokens';
 import { useEditGuard } from '../lib/unsaved';
 import { useScreenKey } from '../lib/usePulled';
@@ -134,7 +135,7 @@ export function Business({ navigation }: any) {
             <ReasonLine c={c} />
             <Text style={[T.small, { marginTop: 4 }]}>{c.objective} · {(c.placements ?? []).join(', ')} · {day(c.startAt)} – {day(c.endAt)}</Text>
             <View style={st.bar}><View style={[st.fill, { width: `${Math.min(100, (100 * (c.spent ?? 0)) / Math.max(1, c.budget))}%` }]} /></View>
-            <Text style={T.small}>{isFreeAd(c) ? $t('app.ads.plain.free_short', 'Free ad, no money taken') : <>{inr(c.spent)} {$t("app.screens.Business.of", "of")} {inr(c.budget)}</>} · {campaignCounts(c).impressions === 'Hidden' ? $t("app.screens.Business.few_yet", "views and clicks show once 50 people have seen it") : <>{campaignCounts(c).impressions} {$t("app.screens.Business.impressions", "impressions ·")} {campaignCounts(c).clicks} {$t("app.screens.Business.clicks", "clicks")}</>}{c.ctr != null ? ` · CTR ${(c.ctr * 100).toFixed(2)}%` : ''}</Text>
+            <Text style={T.small}>{isFreeAd(c) ? $t('app.ads.plain.free_short', 'Free ad, no money taken') : <>{sayWith($t('app.screens.Business.of', "{y} of {x}"), inr(c.budget), inr(c.spent))}</>} · {campaignCounts(c).impressions === 'Hidden' ? $t("app.screens.Business.few_yet", "views and clicks show once 50 people have seen it") : <>{campaignCounts(c).impressions} {$t("app.screens.Business.impressions", "impressions ·")} {campaignCounts(c).clicks} {$t("app.screens.Business.clicks", "clicks")}</>}{c.ctr != null ? ` · CTR ${(c.ctr * 100).toFixed(2)}%` : ''}</Text>
           </Card></FadeInUp>)) : <Card><Text style={T.small}>{$t("app.screens.Business.no_campaigns_yet_create_one_it_starts_as", "No campaigns yet. Create one — it starts as a draft until you submit it for review.")}</Text></Card>}
         </CollapsibleSection>
         <CollapsibleSection screen="Business" id="wallet" index={1} title={$t("app.screens.Business.ad_wallet", "Ad wallet")} summary={inr(a.wallet)}>
@@ -484,7 +485,7 @@ export function BusinessBilling({ navigation }: any) {
       {open ? <Card style={{ marginTop: S.md }}>
         <Text style={T.h3}>{open.number}</Text>
         <Text style={T.small}>{open.seller?.legalName}{open.seller?.gstin ? ` · GSTIN ${open.seller.gstin}` : ''}</Text>
-        <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Business.billed_to", "Billed to")} {open.buyer?.name}{open.buyer?.gstin ? ` · GSTIN ${open.buyer.gstin}` : ''} · SAC {open.sac}</Text>
+        <Text style={[T.small, { marginTop: 6 }]}>{sayWith($t('app.screens.Business.billed_to', "Billed to {x}"), open.buyer?.name)}{open.buyer?.gstin ? ` · GSTIN ${open.buyer.gstin}` : ''} · SAC {open.sac}</Text>
         <StatStrip style={{ marginTop: 8 }} items={[{ label: 'Taxable', value: inr(open.taxable) }, { label: open.igst ? 'IGST' : 'CGST + SGST', value: inr(open.igst || open.cgst + open.sgst) }, { label: 'Total', value: inr(open.gross), money: true }]} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
           <Btn small kind="ghost" title={$t("app.screens.Business.close", "Close")} onPress={() => setOpen(null)} /></View>{papers ? <InvoicePdf key={open.id} i={open} show={show} /> : null}

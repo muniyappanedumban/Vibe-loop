@@ -4,7 +4,7 @@ test('code step: six boxes over one hidden input, the masked destination once, a
   const v = readFileSync(new URL('../src/screens/SkySignIn.tsx', import.meta.url), 'utf8');
   const n = readFileSync(new URL('../src/screens/NewSignIn.tsx', import.meta.url), 'utf8');
   assert.match(v, /\[0, 1, 2, 3, 4, 5\]\.map\(i =>/); assert.match(v, /<CodeEntry boxes/); assert.match(readFileSync(new URL("../src/components/CodeEntry.tsx", import.meta.url), "utf8"), /textContentType="oneTimeCode" autoComplete=/);
-  assert.match(v, /\$\{p\.sentTo \?\? p\.ident\}/); assert.match(v, /\{p\.demoCode \? <Fx/);
+  assert.match(v, /code to \{x\}'\), p\.sentTo \?\? p\.ident\)\}/); assert.match(v, /\{p\.demoCode \? <Fx/);
   assert.match(n, /setSent\(\{ to: t\?\.to \?\? ident\.trim\(\), demoCode: t\?\.demoCode \?\? null/);
 });
 test('legacy code step names the number once: "for <id>" only when the person typed an @ID', () => {
