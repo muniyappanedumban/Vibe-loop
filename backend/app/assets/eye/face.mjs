@@ -19,14 +19,17 @@ async function photo(i, d) {
   let l; try { l = await eyes(); } catch (e) { return say({ t: 'no', why: reason(e) }); }
   let im = new Image(), c = document.createElement('canvas'); try {
     im.src = d; await im.decode(); const k = min(1, 1024 / max(im.naturalWidth, im.naturalHeight)); c.width = max(1, round(im.naturalWidth * k)); c.height = max(1, round(im.naturalHeight * k)); const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, c.width, c.height);
-    const r = l.detect(c).faceLandmarks, p = r[0], w = c.width, h = c.height; if (r.length !== 1) return say({ t: 'face', i, why: refuse({ faces: r.length }) });
-    const on = lay(T, p, w, h), I = { d: x.getImageData(0, 0, w, h).data, w, h }, look1 = colours(I, p), px = hypot((p[234].x - p[454].x) * w, (p[234].y - p[454].y) * h) / max(.35, cos(on.yaw * PI / 180)), m = { faces: 1, px, wide: px / w, ...on, ...look1 }, why = refuse(m);
+    let r = l.detect(c).faceLandmarks, at = null; const W = im.naturalWidth, H = im.naturalHeight, cut = o => { const n = min(1024, max(512, o.s)); c.width = c.height = n; x.drawImage(im, o.x, o.y, o.s, o.s, 0, 0, n, n); return l.detect(c).faceLandmarks; };      // a small face, as in a photo of the whole body: cut out of the big photo and looked at again
+    if (!r.length) { const found = []; for (const o of windows(W, H)) { const f = cut(o).filter(q => abs(q[234].x - q[454].x) > .02); for (const q of f) found.push(round1(q.map(v => ({ x: (o.x + v.x * o.s) / W, y: (o.y + v.y * o.s) / H })), W, H) ?? o); if (f.length > 1 || several(found)) return say({ t: 'face', i, why: 'many' }); } at = found[0] ?? null; } else if (r.length === 1) at = round1(r[0], W, H);
+    let cloth = null; if (at) { const n = min(1, 1024 / max(W, H)); c.width = round(W * n); c.height = round(H * n); x.drawImage(im, 0, 0, c.width, c.height); const big = { d: x.getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height }; r = cut(at); if (r.length === 1) cloth = q => clothOf(big, { x: at.x * n, y: at.y * n, s: at.s * n }, q); }
+    const p = r[0], w = c.width, h = c.height; if (r.length !== 1) return say({ t: 'face', i, why: refuse({ faces: r.length }) });
+    const on = lay(T, p, w, h), I = { d: x.getImageData(0, 0, w, h).data, w, h }, look1 = colours(I, p), px = hypot((p[234].x - p[454].x) * w, (p[234].y - p[454].y) * h) / max(.35, cos(on.yaw * PI / 180)), m = { faces: 1, px: at ? px * min(1, at.s / w) : px, wide: px / w, ...on, ...look1, cloth: cloth?.(rgb(look1.skin)) ?? null }, why = refuse(m);
     if (!why) { seen = seen.filter(s => s.i !== i); seen.push({ i, ...m }); } say({ t: 'face', i, why });
   } catch { say({ t: 'face', i, why: 'photo' }); } finally { im.src = ''; im = null; c.width = c.height = 0; c = null; }      // the photo is gone here
 }
 function work() {
   if (!seen.length) return say({ t: 'no', why: 'photo' }); const s = coarse(together(T, seen)), q = quality(seen), f = seen.reduce((a, b) => abs(b.yaw) < abs(a.yaw) ? b : a), votes = k => { const n = {}; for (const m of seen) n[m[k]] = (n[m[k]] ?? 0) + 1; return Object.keys(n).sort((a, b) => n[b] - n[a] || (a === f[k] ? -1 : 1))[0]; };
-  const e = steps(T, f.p), r = { shape: s, skin: f.skin, hair: votes('hair'), hairColour: f.hairColour, beard: votes('beard'), glasses: votes('glasses'), lips: f.lips, eyes: f.eyes }, out = { uneven: round(uneven(T, f.p) * 1000) / 1000, eyes: round(e[7] * 10) / 10, px: round(f.px) };
+  const e = steps(T, f.p), r = { shape: s, skin: f.skin, hair: votes('hair'), hairColour: f.hairColour, beard: votes('beard'), glasses: votes('glasses'), lips: f.lips, eyes: f.eyes, ...(seen.find(m => m.cloth) ? { cloth: seen.find(m => m.cloth).cloth } : {}) }, out = { uneven: round(uneven(T, f.p) * 1000) / 1000, eyes: round(e[7] * 10) / 10, px: round(f.px) };
   seen = []; say({ t: 'made', r, q, seen: out });
 }
 

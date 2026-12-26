@@ -51,6 +51,16 @@ export function uneven(T, p) { let s = 0; for (let i = 0; i < 468; i++) { const 
 // ---------- what a photo is like ----------
 /** Refuses a photo with a plain reason, or says nothing. m: {faces, wide: the face as a part of the picture, px: its width in points, white: how bright the brightest calm parts are, eyeWhite, yaw, pitch}. Never judged by how dark a skin is: only by the light around it and in the eyes. */
 export function refuse(m) { return !m.faces ? 'none' : m.faces > 1 ? 'many' : m.px < 90 || m.wide < .1 ? 'small' : m.white < .3 && m.eyeWhite < .24 ? 'dark' : abs(m.yaw) > 50 || abs(m.pitch) > 32 ? 'turned' : ''; }
+// ---------- a photo of the whole body: the face is cut out first and looked at again ----------
+const inside = (x, y, s, w, h) => { s = min(s, w, h); return { x: round(cl(x, 0, w - s)), y: round(cl(y, 0, h - s)), s: round(s) }; };
+/** Where to look when no face was found in the whole photo: squares over its upper part, where a head is. */
+export function windows(w, h) { const s = min(w, h) * .55, out = []; for (const y of w > h ? [0, .5] : [0, .22]) for (const x of [.5, 0, 1]) out.push(inside(x * (w - s), y * (h - s), s, w, h)); return out; }
+/** The square round a face, pts 0 to 1 of a picture of w x h: room for the hair and the neck. null when the face already fills the picture. */
+export function round1(pts, w, h) { let a = 9, b = -9, c = 9, d = -9; for (const p of pts) { a = min(a, p.x); b = max(b, p.x); c = min(c, p.y); d = max(d, p.y); } const s = max((b - a) * w, (d - c) * h) * 2.1; return s > min(w, h) * .82 ? null : inside((a + b) / 2 * w - s / 2, (c + d) / 2 * h - s * .54, s, w, h); }
+/** Two faces that are one and the same: their middles lie close together. l: [{x, y, s}] in points of the photo. */
+export const several = l => l.some((a, i) => l.some((b, j) => j > i && hypot(a.x + a.s / 2 - b.x - b.s / 2, a.y + a.s / 2 - b.y - b.s / 2) > (a.s + b.s) * .2));
+/** The colour of the clothes below a face (at: the square of round1), or null: nothing below, or it is skin. */
+export function clothOf(I, at, skin) { const x = at.x + at.s / 2, y = at.y + at.s, l = []; for (const v of [.12, .3, .5]) for (const u of [-.3, -.15, .15, .3]) { const p = [x + u * at.s, y + v * at.s]; if (p[0] >= 0 && p[1] >= 0 && p[0] < I.w && p[1] < I.h) l.push(pick(I, [p], max(1, round(at.s / 40)))); } const c = l.filter(Boolean); if (c.length < 6) return null; const m = [0, 1, 2].map(k => middle(c.map(q => q[k]))); return apartC(m, skin) < .12 ? null : rough(m); }
 const word = v => v >= .72 ? 'good' : v >= .42 ? 'fair' : 'weak';
 /** light, angle, number of photos and all of it together, in words only. l: [{white, eyeWhite, side, px, yaw, pitch, p}] */
 export function quality(l) {
