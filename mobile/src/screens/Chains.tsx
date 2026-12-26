@@ -49,9 +49,10 @@ export const BlinkChain = withParams(BlinkChainScreen, ['id'], 'Story chain');
 function BlinkChainScreen({ navigation, route }: any) {
   const ins = useSafeAreaInsets(); const [chain, setChain] = useState<{ rootId: string; open: boolean; frames: any[] } | null>(null); const [err, setErr] = useState('');
   const [i, setI] = useState(0); const [ran, setRan] = useState(false); const [held, setHeld] = useState(false); const allOn = useSwitch('storyAddYours'); const [grid, setGrid] = useState(true);
-  useEffect(() => { call<any>('GET', `/chains/${route?.params?.id}`).then(setChain).catch(e => setErr(e.message)); }, [route?.params?.id]);
+  const read = () => { setErr(''); call<any>('GET', `/chains/${route?.params?.id}`).then(setChain).catch(e => setErr(e.message)); };
+  useEffect(read, [route?.params?.id]);
   useEffect(() => { setRan(false); }, [i]);
-  if (err || !chain) return <Screen><Header title={$t("app.screens.Chains.blink_chain", "Blink Chain")} /><Text style={T.small}>{err || 'Loading…'}</Text></Screen>;
+  if (err || !chain) return <Screen><Header title={$t("app.screens.Chains.blink_chain", "Blink Chain")} /><LoadState loading={!err} err={err || null} onRetry={read} /></Screen>;
   if (allOn && grid) return <AllAnswers chain={chain} onPlay={n => { setI(n); setGrid(false); }} onAdd={() => navigation.navigate('NewPost', { mode: 'story', chainOf: chain.rootId })} />;
   const f = chain.frames[i]; const last = i === chain.frames.length - 1 && ran;
   return (

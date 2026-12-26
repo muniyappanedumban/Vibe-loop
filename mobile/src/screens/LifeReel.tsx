@@ -12,7 +12,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet, useWindowDimensions, Animated, Easing, Platform, Linking } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, S, T, VIVID } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Row, Toggle, Segmented, Avatar, useToast } from '../components/UI';
+import { Screen, Header, Card, Btn, LoadError, Row, Toggle, Segmented, Avatar, useToast } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { CountUp, FadeInUp, useStillFor, SkeletonCard } from '../lib/motion';
 import { Ev } from '../lib/motionEvent';
@@ -120,8 +120,9 @@ export function LifeReel({ navigation, route }: any) {
   const [hush, setHush] = useState(false); const [sheet, setSheet] = useState(false); const [pick, setPick] = useState<string[]>(['glow', 'moods', 'places', 'friends']);
   const [aud, setAud] = useState<'friends' | 'link'>('friends'); const [shared, setShared] = useState<{ id: string; url: string } | null>(null); const [busy, setBusy] = useState(false);
   const convs = useChat(s => s.convs); const shown = useShown();
-  useEffect(() => { if (!online()) return; setD(null); setErr(null);
-    call<any>('GET', sharedId ? `/lifereel/${sharedId}` : `/me/lifereel?period=${period}`).then(r => { setD(r); if (sharedId) setHush((r.sections ?? []).includes('hush')); }).catch(e => setErr(e.status === 403 ? 'LifeReel is switched off right now.' : e.message)); }, [period, sharedId]);
+  const read = () => { if (!online()) return; setD(null); setErr(null);
+    call<any>('GET', sharedId ? `/lifereel/${sharedId}` : `/me/lifereel?period=${period}`).then(r => { setD(r); if (sharedId) setHush((r.sections ?? []).includes('hush')); }).catch(e => setErr(e.status === 403 ? 'LifeReel is switched off right now.' : e.message)); };
+  useEffect(read, [period, sharedId]);
   useEffect(() => { if (sheet && !convs.length) chat.ensure?.(); }, [sheet]);
   const sections = useMemo(() => pick.filter(s => s !== 'hush' || hush), [pick, hush]);
   const share = async () => { setBusy(true); try { const r = await call<any>('POST', '/me/lifereel/share', { period, sections: hush ? Array.from(new Set([...sections, 'hush'])) : sections, audience: aud }); setShared(r); show(aud === 'link' ? 'Link ready' : 'Shared with your friends'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
@@ -132,7 +133,7 @@ export function LifeReel({ navigation, route }: any) {
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.LifeReel.lifereel", "Yearbook")} sub={sharedId ? `${d?.you?.name ?? 'A friend'}'s story` : 'Your LoopVib story, in cards'} />
       {!sharedId ? <Mo motionKey="glow.r72_loops_lifereel_year_scrubber_tick" trigger={period} style={{ marginBottom: S.md }}><Segmented options={[{ key: 'all', label: 'All time' }, { key: 'year', label: 'This year' }, { key: 'month', label: 'This month' }]} value={period} onChange={setPeriod} /></Mo> : null}
-      {err ? <Card><Text style={T.small}>{err}</Text></Card> : !d ? <SkeletonCard /> : <Ev motionKey="glow.lifereel_intro" kind="rise"><Story d={d} hush={hush} /></Ev>}
+      {err ? <LoadError msg={err} onRetry={read} /> : !d ? <SkeletonCard /> : <Ev motionKey="glow.lifereel_intro" kind="rise"><Story d={d} hush={hush} /></Ev>}
       {d && !sharedId ? (<>
         <Card style={{ marginTop: S.lg }}>
           {!hushShown() ? null : <Row icon="lock" title={$t("app.screens.LifeReel.include_hush_counts", "Include Hush counts")} sub={$t("app.screens.LifeReel.messages_calls_and_minutes_never_content", "Messages, calls and minutes — never content. Off unless you turn it on.")} right={<Toggle value={hush} onChange={setHush} label={$t("app.screens.LifeReel.include_hush_counts", "Include Hush counts")} />} />}

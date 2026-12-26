@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 import { create } from 'zustand';
 import { CBtn, CCard, ct } from '../chat/ui';
-import { Btn, Card, Field, Header, Row, Screen, ToggleRow } from './UI';
+import { Btn, Card, Field, Header, LoadState, Row, Screen, ToggleRow } from './UI';
 import { S, T } from '../theme/tokens';
 import { call, useSession } from '../lib/api';
 import { block } from '../lib/blocked';
@@ -19,10 +19,12 @@ export const useFamilyOn = () => { const a = useSwitch('rji'), b = useSwitch('rj
 const useMine = create<{ me: string | null; d: Mine | null; known: string[] }>(() => ({ me: null, d: null, known: [] }));
 const keep = (d: Mine) => useMine.setState({ me: useSession.getState().activeId, d });
 const load = () => { const me = useSession.getState().activeId; return call<Mine>('GET', '/family-shield').then(d => { if (useSession.getState().activeId === me) keep(d); }); };
+/** no: why it could not be read; read: ask again. */
 function useFamily(on: boolean) {
+  const [no, setNo] = useState(''); const read = useCallback(() => { setNo(''); load().catch(e => setNo(wordsOf(e))); }, []);
   const me = useSession(s => s.activeId); const st = useMine(); const ok = on && st.me === me;
-  useEffect(() => { if (on && useMine.getState().me !== me) { useMine.setState({ me: null, d: null, known: [] }); load().catch(() => {}); } }, [on, me]);
-  return { d: ok ? st.d : null, known: st.known };
+  useEffect(() => { if (on && useMine.getState().me !== me) { useMine.setState({ me: null, d: null, known: [] }); read(); } }, [on, me, read]);
+  return { d: ok ? st.d : null, known: st.known, no, read };
 }
 const wordsOf = (e: any) => e?.message ?? $t(K + 'failed', 'Not done. Try again.');
 const why = (k: ScamKind): string => ({
@@ -83,9 +85,9 @@ export function FamilyControls() {
 
 /** What the trusted person opens from the notification. There is no message to see, and no way to ask for it. */
 export function FamilyAlert({ route, navigation }: any) {
-  const on = useFamilyOn(); const { d } = useFamily(on); const p = route?.params ?? {}; const dial = useCallback((n: string) => { Linking.openURL(`tel:${n}`).catch(() => {}); }, []);
+  const on = useFamilyOn(); const { d, no, read } = useFamily(on); const p = route?.params ?? {}; const dial = useCallback((n: string) => { Linking.openURL(`tel:${n}`).catch(() => {}); }, []);
   const who = d?.asks.find(a => a.id === p.id && a.state === 'yes'); const at = Number(p.at);
-  if (!on || !who) return <Screen><Header title={$t(K + 'alert', 'Scam Shield')} /><Text style={T.small}>{!on || d ? $t(K + 'gone', 'This isn’t available any more.') : $t(K + 'loading', 'Loading…')}</Text></Screen>;
+  if (!on || !who) return <Screen><Header title={$t(K + 'alert', 'Scam Shield')} />{!on || d ? <Text style={T.small}>{$t(K + 'gone', 'This isn’t available any more.')}</Text> : <LoadState loading={!no} err={no || null} onRetry={read} />}</Screen>;
   return <Screen><Header title={$t(K + 'may_need', '{name} may need you').replace('{name}', who.name)} sub={$t(K + 'pressed', 'Sent because {name} pressed the button').replace('{name}', who.name)} />
     <Card style={{ marginBottom: S.md }}><Row icon="shield" title={$t(K + 'kind_other', 'A suspicious message')} sub={named(String(p.kind))} />
       {at > 0 ? <Row icon="clock" title={$t(K + 'when', 'When')} sub={new Date(at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} /> : null}</Card>

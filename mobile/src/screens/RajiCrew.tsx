@@ -34,7 +34,7 @@ export function RajiCrew({ route }: any = {}) {
   const [line, setLine] = useState(''); const [made, setMade] = useState<{ name: string; steps: Step[] } | null>(null); const [ran, setRan] = useState<Ran[] | null>(null);
   const [goal, setGoal] = useState(''); const [thread, setThread] = useState<Post[] | null>(null);
   const [q, setQ] = useState(''); const [found, setFound] = useState<Found | null>(null);
-  const load = useCallback(() => { if (f.rajiSkills === true) call<Lib>('GET', '/raji/skills').then(setLib).catch(e => setErr(e?.message ?? tr('no_load', 'Could not load'))); }, [f.rajiSkills]);
+  const load = useCallback(() => { setErr(null); if (f.rajiSkills === true) call<Lib>('GET', '/raji/skills').then(setLib).catch(e => setErr(e?.message ?? tr('no_load', 'Could not load'))); }, [f.rajiSkills]);
   useEffect(load, [load]);
   if (!tabs.length) return <Screen><Header title={tr('title', 'Skills and crew')} /><Text style={T.small}>{tr('off', 'This is not available right now.')}</Text></Screen>;
   const run = (p: Promise<unknown>) => { setBusy(true); p.catch(e => show(e?.message ?? tr('fail', 'That did not work. Try again.'))).finally(() => setBusy(false)); };
@@ -47,7 +47,7 @@ export function RajiCrew({ route }: any = {}) {
     <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>{tabs.map(([id, name]) => <Chip key={id} label={name} active={tab === id} onPress={() => setTab(id)} />)}</View>
 
     {tab === 'skills' ? <>
-      <LoadState loading={!lib && !err} err={err} />
+      <LoadState loading={!lib && !err} err={err} onRetry={load} />
       {f.rajiSkillMaker === true ? <Card>
         <Text style={[T.tiny, { color: k.soft }]}>{tr('make_h', 'MAKE A SKILL IN ONE LINE')}</Text>
         <Field label={tr('make_l', 'For example: find bakery in Salem, then write an enquiry')} value={line} onChangeText={setLine} />

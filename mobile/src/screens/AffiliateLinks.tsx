@@ -3,7 +3,7 @@ import { t as $t } from '../lib/config';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Linking, Text } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { Screen, Header, Card, Btn, Field, Row, Section, ToggleRow, useToast } from '../components/UI';
+import { Screen, Header, Card, Btn, Field, LoadState, Row, Section, ToggleRow, useToast } from '../components/UI';
 import { S, T } from '../theme/tokens';
 import { call } from '../lib/api';
 import { useConfig, useSwitch } from '../lib/config';
@@ -41,7 +41,7 @@ function DirectUpi({ show }: { show: (m: string, kind?: 'err') => void }) {
 export function AffiliateLinks({ route }: any) {
   const on = useConfig(x => { const f = x.cfg.features as any; return f.creatorAffiliate === true || (f.shop === true && f.shopCreators === true); }); const { toast, show } = useToast();
   const [mine, setMine] = useState<Mine | null>(null); const [prods, setProds] = useState<Prod[]>([]); const [pid, setPid] = useState<string>(route?.params?.productId ?? ''); const [code, setCode] = useState('');
-  const load = useCallback(() => { call<Mine>('GET', '/affiliate/links').then(setMine).catch(() => setMine(null)); call<{ items: Prod[] }>('GET', '/affiliate/products').then(r => setProds(r.items)).catch(() => setProds([])); }, []);
+  const [err, setErr] = useState<string | null>(null); const load = useCallback(() => { setErr(null); call<Mine>('GET', '/affiliate/links').then(setMine).catch(e => { setMine(null); setErr(e?.message ?? $t('app.screens.AffiliateLinks.not_done', 'Not done')); }); call<{ items: Prod[] }>('GET', '/affiliate/products').then(r => setProds(r.items)).catch(() => setProds([])); }, []);
   useEffect(() => { if (on) load(); }, [on, load]);
   if (!on) return <Screen><Header title={$t('app.screens.AffiliateLinks.title', 'Affiliate links')} /><Text style={T.small}>{$t('app.screens.AffiliateLinks.off', 'Affiliate links are not available right now.')}</Text></Screen>;
   const fail = (e: any) => show(e?.message ?? $t('app.screens.AffiliateLinks.not_done', 'Not done'));
@@ -54,7 +54,7 @@ export function AffiliateLinks({ route }: any) {
       {mine?.items.length ? <Card>{mine.items.map(l => <Row key={l.code} icon="link" title={`${l.title ?? l.code}${l.paused ? ` · ${$t('app.screens.AffiliateLinks.paused', 'paused')}` : ''}`}
         sub={`${l.opens} ${$t('app.screens.AffiliateLinks.opens', 'opens')} · ${l.paidOrders} ${$t('app.screens.AffiliateLinks.orders', 'paid orders')} · ${inr(l.paidAmount)} · ${$t('app.screens.AffiliateLinks.rate', 'Commission')} ${inr(l.commission)}`}
         onPress={async () => { await Clipboard.setStringAsync(l.code); show($t('app.screens.AffiliateLinks.copied', 'Link code copied')); }} />)}</Card>
-        : <Text style={T.small}>{$t('app.screens.AffiliateLinks.none', 'You have no links yet.')}</Text>}
+        : mine ? <Text style={T.small}>{$t('app.screens.AffiliateLinks.none', 'You have no links yet.')}</Text> : <LoadState loading={!err} err={err} onRetry={load} />}
       <Card><Field placeholder={$t('app.screens.AffiliateLinks.pid', 'Product code from the seller')} value={pid} onChangeText={setPid} autoCapitalize="none" />
         <Btn small title={$t('app.screens.AffiliateLinks.make', 'Make my link')} disabled={!pid.trim()} onPress={make} /></Card>
     </Section>

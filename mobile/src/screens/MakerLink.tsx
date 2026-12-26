@@ -1,18 +1,18 @@
 // Make from a link (Design maker + Story maker, owner 13 Dec 2026). Paste a link, the server reads the words the page shows the
 // public, and the person starts a design or a story about the same subject. Pictures, video and music from the link are not taken.
 import { t as $t } from '../lib/config';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { View, Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Field, Chip, Row, useToast } from '../components/UI';
+import { Screen, Header, Card, Btn, Field, Chip, LoadState, Row, useToast } from '../components/UI';
 import { call, online } from '../lib/api';
-import { MakerState, MakerTool, LinkRead, looksLikeLink, posterLines, storyText, leftLine, canMake, PriceAsk, newIdem, askFrom, canPay, askLine } from '../lib/maker';
+import { useMaker } from '../lib/useMaker';
+import { MakerTool, LinkRead, looksLikeLink, posterLines, storyText, leftLine, canMake, PriceAsk, newIdem, askFrom, canPay, askLine } from '../lib/maker';
 import { rupeeText } from '../lib/applyFee';
 
 export function MakerLink({ navigation, route }: any) {
-  const [st, setSt] = useState<MakerState | null>(null); const [tool, setTool] = useState<MakerTool>(route?.params?.tool === 'story' ? 'story' : 'design');
+  const { st, setSt, no: noSt, read: readSt } = useMaker(); const [tool, setTool] = useState<MakerTool>(route?.params?.tool === 'story' ? 'story' : 'design');
   const [url, setUrl] = useState(''); const [read, setRead] = useState<LinkRead | null>(null); const [busy, setBusy] = useState(false); const { toast, show } = useToast();
-  useEffect(() => { call<MakerState>('GET', '/maker').then(setSt).catch(() => setSt(null)); }, []);
   const mine = st ? st[tool] : null;
   const fetchLink = async () => {
     setBusy(true); setRead(null);
@@ -35,6 +35,7 @@ export function MakerLink({ navigation, route }: any) {
       else show(e.message, 'err');
     } finally { setBusy(false); }
   };
+  if (st === undefined || noSt) return <Screen><Header title={$t("app.screens.MakerLink.make_from_a_link", "Make from a link")} /><LoadState loading={!noSt} err={noSt} onRetry={readSt} /></Screen>;
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.MakerLink.make_from_a_link", "Make from a link")} sub={$t("app.screens.MakerLink.sub", "Paste a link. We read its words and you make your own.")} />

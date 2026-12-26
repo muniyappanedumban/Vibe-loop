@@ -25,17 +25,17 @@ const DAYS = () => [$t(K + 'mon', 'Monday'), $t(K + 'tue', 'Tuesday'), $t(K + 'w
 export function BusinessSetup() {
   const on = useConfig(x => (x.cfg.features as any).loopvibBusiness === true && (x.cfg.features as any).businessPage === true);
   const navigation = useNavigation<any>(); const { toast, show } = useToast();
-  const [has, setHas] = useState<boolean | null>(null); const [kinds, setKinds] = useState<string[]>(KINDS); const [f, setF] = useState<Setup>(empty()); const [i, setI] = useState(0);
+  const [has, setHas] = useState<boolean | null>(null); const [no, setNo] = useState<string | null>(null), [again, setAgain] = useState(0); const [kinds, setKinds] = useState<string[]>(KINDS); const [f, setF] = useState<Setup>(empty()); const [i, setI] = useState(0);
   const [busy, setBusy] = useState(false); const sending = useRef(false);
   const review = useConfig(x => (x.cfg.features as any).bizSetupReview === true); const [back, setBack] = useState(false);
-  useEffect(() => { if (!on) return; let live = true;
+  useEffect(() => { if (!on) return; let live = true; setNo(null);
     call<any>('GET', '/org/page').then(r => { if (!live) return; setHas(true); if (r.categories?.length) setKinds(r.categories);
-      setF(x => ({ ...x, name: r.name ?? '', category: r.category ?? 'other', handle: r.page?.handle ?? '', about: r.page?.about ?? '' })); }).catch(() => { if (live) setHas(false); });
-    return () => { live = false; }; }, [on]);
+      setF(x => ({ ...x, name: r.name ?? '', category: r.category ?? 'other', handle: r.page?.handle ?? '', about: r.page?.about ?? '' })); }).catch(e => { if (!live) return; if (e?.status === 404) setHas(false); else setNo(e?.message ?? $t('app.ux6.load_failed', "Couldn't load this. Try again.")); });      // only 404 means: no business yet
+    return () => { live = false; }; }, [on, again]);
   const kept = useFormResume<{ f: Setup; i: number }>('businessSetup', { f, i }, on && has !== null, i > 0 || !!(f.name.trim() || f.email.trim() || f.handle.trim() || f.about.trim()), v => { setF(x => ({ ...x, ...v.f })); setI(Math.min(Math.max(0, v.i || 0), STEPS.length - 1)); });      // UX gap 16 (formResume, OFF): kept on this phone until it is opened
   const title = $t(K + 'title', 'Open a business account');
   if (!on) return <Screen><Header title={title} /><Text style={T.small}>{$t(K + 'off', "Business accounts aren't available right now.")}</Text></Screen>;
-  if (has === null) return <Screen><Header title={title} /><LoadState loading err={null} onRetry={() => {}} /></Screen>;
+  if (has === null) return <Screen><Header title={title} /><LoadState loading={!no} err={no} onRetry={() => setAgain(n => n + 1)} /></Screen>;
   const step = STEPS[i]; const set = (p: Partial<Setup>) => setF(x => ({ ...x, ...p }));
   const next = () => { const w = problem(step, f, has); if (w) return show(WHY()[w], 'err'); setI(i + 1); };
   const open = async () => {

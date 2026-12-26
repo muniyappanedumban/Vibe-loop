@@ -9,7 +9,7 @@ import { liveSheet } from '../theme/liveSheet';
 import { call } from '../lib/api';
 import { t as $t } from '../lib/config';
 import { HOURS, VIEWS, linkOf, tokenOf, untilText } from '../lib/privateLink';
-import { Btn, Card, Chip, Field, Header, Row, Screen, Section, useToast } from '../components/UI';
+import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Section, useToast } from '../components/UI';
 import { C, S, T } from '../theme/tokens';
 
 type Live = { end: string; until: number; maxViews: number | null; views: number };
@@ -17,9 +17,9 @@ type Live = { end: string; until: number; maxViews: number | null; views: number
 export function PrivateLink({ navigation, route }: any) {
   const id = String(route?.params?.id ?? ''); const given = String(route?.params?.token ?? '');
   const { show, toast } = useToast();
-  const [links, setLinks] = useState<Live[]>([]); const [hours, setHours] = useState(24); const [max, setMax] = useState(0);
+  const [links, setLinks] = useState<Live[] | null>(null); const [noList, setNoList] = useState<string | null>(null); const [hours, setHours] = useState(24); const [max, setMax] = useState(0);
   const [made, setMade] = useState(''); const [busy, setBusy] = useState(false); const [paste, setPaste] = useState(''); const [err, setErr] = useState('');
-  const load = useCallback(() => { if (id) call<{ links: Live[] }>('GET', `/posts/${encodeURIComponent(id)}/private-links`).then(r => setLinks(r.links ?? [])).catch(e => setErr(e.message ?? '')); }, [id]);
+  const load = useCallback(() => { if (!id) return; setNoList(null); call<{ links: Live[] }>('GET', `/posts/${encodeURIComponent(id)}/private-links`).then(r => setLinks(r.links ?? [])).catch(e => setNoList(e.message ?? '')); }, [id]);
   useEffect(load, [load]);
   const open = useCallback((token: string) => {
     if (!token) { setErr($t('app.screens.PrivateLink.bad', "That doesn't look like a private link")); return; }
@@ -53,7 +53,7 @@ export function PrivateLink({ navigation, route }: any) {
           <Text style={[T.small, s.note]}>{$t('app.screens.PrivateLink.how', 'The other person opens it in LoopVib, signed in: by tapping it, or by pasting it under Me > Open a private link.')}</Text>
         </Card> : null}
         <Section title={$t('app.screens.PrivateLink.live', 'Live links')}>
-          {links.length ? links.map(l => <Row key={l.end} icon="link" title={'…' + l.end} sub={untilText(l, Date.now())} right={<Btn small kind="ghost" title={$t('app.screens.PrivateLink.take_back', 'Take back')} onPress={() => back(l.end)} />} />)
+          {noList || !links ? <LoadState loading={!noList} err={noList} onRetry={load} /> : links.length ? links.map(l => <Row key={l.end} icon="link" title={'…' + l.end} sub={untilText(l, Date.now())} right={<Btn small kind="ghost" title={$t('app.screens.PrivateLink.take_back', 'Take back')} onPress={() => back(l.end)} />} />)
             : <Text style={T.small}>{$t('app.screens.PrivateLink.none', 'No live links for this Drop.')}</Text>}
         </Section>
       </> : <>

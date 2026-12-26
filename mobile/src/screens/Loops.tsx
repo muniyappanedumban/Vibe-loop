@@ -24,6 +24,7 @@ import { useStore } from '../store/useStore';
 import { loopScore, breakdown, loopHealth, sentiment, counted } from '../lib/score';
 import { ago, HOUR } from '../lib/util';
 import { call, online, useSession } from '../lib/api';
+import { SyncEmpty } from '../components/SyncEmpty';
 import { must } from '../lib/sync';
 import { InviteSupporters, LoopSupport } from './CreatorSales';
 import { LoopWhyCard } from '../components/VoiceBits';
@@ -68,7 +69,7 @@ export function LoopsScreen({ navigation }: any) {
             </Card>
           );
         })}
-        {!list.length ? <LoadState empty={$t("app.screens.Loops.no_loops_here_yet", "No Loops here yet.")} /> : null}
+        {!loops.length ? <SyncEmpty empty={$t("app.screens.Loops.no_loops_here_yet", "No Loops here yet.")} /> : !list.length ? <LoadState empty={$t("app.screens.Loops.no_loops_here_yet", "No Loops here yet.")} /> : null}
       </View>
     </Screen>
   );

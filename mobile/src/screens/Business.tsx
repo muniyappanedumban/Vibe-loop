@@ -240,6 +240,7 @@ function CampaignForm({ navigation, route, o }: { navigation: any; route: any; o
         {kind === 'sponsored_post' ? (<>
           <Text style={[T.tiny, { marginBottom: 8 }]}>{$t("app.screens.Business.pick_the_drop_to_boost", "PICK THE POST TO BOOST")}</Text>
           {(mine.d?.items ?? []).filter((p: any) => !p.hidden).slice(0, 12).map((p: any) => <Card key={p.id} style={{ marginBottom: 6, borderColor: postId === p.id ? C.violet : C.line }} onPress={() => setPostId(p.id)}><Row icon={postId === p.id ? 'check' : 'image'} title={(p.text || 'Photo post').slice(0, 60)} sub={countWord(p.views, $t("app.glowGaps.view", "view"), $t("app.glowGaps.views", "views"))} /></Card>)}
+          {mine.err ? <LoadError msg={mine.err.msg} onRetry={mine.reload} /> : !mine.d ? <SkeletonCard media={false} /> : null}
           {mine.d && !(mine.d.items ?? []).length ? <Text style={T.small}>{$t("app.screens.Business.post_a_drop_first_you_can_only_boost_you", "Post something first. You can only boost your own posts.")}</Text> : null}
         </>) : null}
         <Text style={[T.tiny, { marginTop: 12, marginBottom: 8 }]}>{$t("app.screens.Business.goal", "GOAL")}</Text>

@@ -16,7 +16,7 @@ import { View, Text, Linking, ActivityIndicator, Platform } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import * as Clipboard from 'expo-clipboard';
 import { C, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Row, Section, Btn, Field, ToggleRow, useToast, Tag, Chip } from '../components/UI';
+import { Screen, Header, Card, Row, Section, Btn, Field, ToggleRow, LoadError, useToast, Tag, Chip } from '../components/UI';
 import { call, useSession } from '../lib/api';
 import { Fx, useMotion } from '../lib/motion';
 import { signOut } from '../lib/sync';
@@ -196,9 +196,10 @@ export function Devices({ navigation }: any) {
  *  Compare the code on both screens first: it is that device's own key. */
 function DeviceCheck() {
   const on = useConfig(s => (s.cfg.features as any).e2eeDeviceCheck === true); const { toast, show } = useToast();
-  const [list, setList] = useState<MyDevice[] | null>(null); const [busy, setBusy] = useState(false);
-  const load = useCallback(() => { if (on) myDevices().then(setList).catch(() => setList([])); }, [on]);
+  const [list, setList] = useState<MyDevice[] | null>(null); const [busy, setBusy] = useState(false); const [no, setNo] = useState<string | null>(null);
+  const load = useCallback(() => { if (!on) return; setNo(null); myDevices().then(setList).catch((e: any) => { setList(null); setNo(e?.message ?? $t('app.ux6.load_failed', "Couldn't load this. Try again.")); }); }, [on]);
   useFocusEffect(load);
+  if (on && no) return <Section title={$t("app.screens.Security.encrypted_chats_devices", "Encrypted chats on your devices")}><LoadError msg={no} onRetry={load} /></Section>;
   if (!on || !list) return null;
   const self = list.find(d => d.me); const waiting = list.filter(d => !d.trusted && !d.me);
   const ok = async (d: MyDevice) => { setBusy(true); try { await confirmDevice(d); show($t("app.screens.Security.device_confirmed", "Confirmed: it can read your encrypted chats now")); load(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };

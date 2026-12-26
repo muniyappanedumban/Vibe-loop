@@ -12,7 +12,7 @@ import React, { useCallback, useState } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../theme/tokens';
-import { Screen, Header, Row, Section, Btn, Field, useToast, Tag } from '../components/UI';
+import { Screen, Header, Row, Section, Btn, Field, LoadError, useToast, Tag } from '../components/UI';
 import { Card } from '../components/CompactCard';
 import { confirmsHandle } from '../lib/confirmHandle';
 import { call, useSession, useGate } from '../lib/api';
@@ -59,7 +59,7 @@ export function DeleteAccount({ navigation }: any) {
     <View style={{ flex: 1 }}>
       <Screen>
         <Header title={$t("app.screens.Privacy.delete_account", "Delete account")} sub={$t("app.screens.Privacy.leave_vibeloop_for_good", "Leave LoopVib for good")} />
-        {!d ? (err ? <Card><Text style={T.body}>{err}</Text></Card> : <ListLoading />) : d.scheduled ? (
+        {!d ? (err ? <LoadError msg={err} onRetry={reload} /> : <ListLoading />) : d.scheduled ? (
           <Mo motionKey="both.r72_shared_delete_steps_plain" now><Card style={{ borderColor: C.danger }}>
             <Text style={T.h3}>{$t("app.screens.Privacy.your_account_is_scheduled_for_deletion", "Your account is scheduled for deletion")}</Text>
             <Text style={[T.small, { marginVertical: 8 }]}>{d.erasureHeld ? 'It will be fully erased after a review, within the period the law allows.' : `It will be erased on ${d.deleteAt ? when(d.deleteAt) : 'soon'}.`} {$t("app.screens.Privacy.changed_your_mind_keep_it", "Changed your mind? Keep it.")}</Text>

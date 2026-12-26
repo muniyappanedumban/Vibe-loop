@@ -7,7 +7,7 @@ import { t as $t } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
-import { Screen, Header, Card, Btn, Toggle, Chip } from '../components/UI';
+import { Screen, Header, Card, Btn, LoadState, Toggle, Chip } from '../components/UI';
 import { TourSpot } from '../components/Tour';
 import { C, T, S } from '../theme/tokens';
 import { call, online } from '../lib/api';
@@ -33,7 +33,7 @@ export function GamesHub({ navigation }: any) {
   const history = useConfig(x => (x.cfg.features as Record<string, unknown>).gameHistory === true);
   const sounds = useConfig(x => gameSoundsOn(x.cfg.features)); const [mySounds, setMySounds] = useMySounds();
   const [rules, setRules] = useState<string | null>(null); const [err, setErr] = useState<string | null>(null);
-  const load = () => { if (!online()) { setErr('Games need a connection.'); return; } call<Reg[]>('GET', '/games/registry').then(r => { const rows = (Array.isArray(r) ? r : (r as any)?.items ?? []).filter((g: any) => !g.hidden); tookRegistry(rows); setReg(rows.map((g: Reg) => mineNow(g, useConfig.getState().cfg.features as any))); setErr(null); }).catch(e => setErr(e?.message ?? 'Could not load games')); };
+  const load = () => { if (!online()) { setErr('Games need a connection.'); return; } setErr(null); call<Reg[]>('GET', '/games/registry').then(r => { const rows = (Array.isArray(r) ? r : (r as any)?.items ?? []).filter((g: any) => !g.hidden); tookRegistry(rows); setReg(rows.map((g: Reg) => mineNow(g, useConfig.getState().cfg.features as any))); setErr(null); }).catch(e => setErr(e?.message ?? 'Could not load games')); };
   usePulled(() => { if (on) load(); });
   useEffect(() => { if (on) load(); }, [on]);
   if (!on) return <Screen><Header title={$t("app.screens.GamesHub.games", "Games")} /><OffNote text={$t("app.screens.GamesHub.games_are_turned_off_by_vibeloop", "Games are turned off by LoopVib.")} /></Screen>;
@@ -42,7 +42,7 @@ export function GamesHub({ navigation }: any) {
   const list = (reg ?? []).filter(g => g.built !== false).filter(g => g.open || (g.mine === false && g.admin)).filter(g => group === 'all' || g.group === group);
   return <OrderOnTop><Screen><View testID="games-hub">
     <Fx on={moEnter} kind="rise"><Header title={$t("app.screens.GamesHub.games", "Games")} sub={$t("app.screens.GamesHub.classic_and_new_games_play_here_or_with_", "Classic and new games. Play here, or with friends in a chat.")} /></Fx>
-    {err ? <Text style={[T.small, { color: C.danger }]} accessibilityRole="alert">{err}</Text> : null}
+    {!reg ? <LoadState loading={!err} err={err} onRetry={load} /> : err ? <Text style={[T.small, { color: C.danger }]} accessibilityRole="alert">{err}</Text> : null}
     {comps && !waiting ? <Btn small kind="ghost" icon="star" title={$t("app.screens.GamesHub.competitions", "Competitions")} style={{ marginBottom: S.md }} onPress={() => navigation.navigate('Competitions')} /> : null}
     {history ? <TourSpot id="games.scores"><Btn small kind="ghost" icon="clock" title={$t("app.screens.GameHistory.title", "My games")} style={{ marginBottom: S.md }} onPress={() => navigation.navigate('GameHistory')} /></TourSpot> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }}>

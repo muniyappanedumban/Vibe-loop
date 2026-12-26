@@ -3,7 +3,7 @@
 // HelperMore (a helper's page) · HelperOwnMore (the helper's own page) · BookingMore (one visit)
 import React, { useCallback, useEffect, useState } from 'react';
 import { Share, Text, View } from 'react-native';
-import { Btn, Card, Chip, Field, Row, Section } from '../components/UI';
+import { Btn, Card, Chip, Field, LoadError, Row, Section } from '../components/UI';
 import { call } from '../lib/api';
 import { rupeeText } from '../lib/applyFee';
 import { t as $t, useSwitch } from '../lib/config';
@@ -21,9 +21,9 @@ const Raji = ({ t }: { t?: string | null }) => (t ? <Text style={[T.small, gap]}
 
 /** GET url while `on`; null url or off = nothing asked. */
 function useGet<X>(on: boolean, url: string | null) {
-  const [v, setV] = useState<X | null>(null);
-  const load = useCallback(() => { if (on && url) call<X>('GET', url).then(setV).catch(() => setV(null)); }, [on, url]);
-  useEffect(load, [load]); return { v, load, set: setV };
+  const [v, setV] = useState<X | null>(null), [no, setNo] = useState<string | null>(null);
+  const load = useCallback(() => { setNo(null); if (on && url) call<X>('GET', url).then(setV).catch(e => { setV(null); if (e?.status !== 404) setNo(failed(e)); }); }, [on, url]);
+  useEffect(load, [load]); return { v, no, load, set: setV };
 }
 function useRun(show: Show) {
   const [busy, setBusy] = useState(false);
@@ -31,7 +31,7 @@ function useRun(show: Show) {
 }
 const Head = ({ t }: { t: string }) => <Text style={T.h3}>{t}</Text>;
 /** One plain line when a list has nothing yet, so no card stands empty. */
-const Nothing = ({ n }: { n: number | undefined }) => (n ? null : <Text style={T.small}>{$t(K + 'nothing_yet', 'Nothing here yet.')}</Text>);
+const Nothing = ({ n }: { n: number | undefined }) => (n !== 0 ? null : <Text style={T.small}>{$t(K + 'nothing_yet', 'Nothing here yet.')}</Text>);
 
 // ---------------------------------------------------------------- the store page, for a buyer
 type Story = { story: { text: string; productId?: string | null } | null }; type Badge = { level: string; why: string };
@@ -111,7 +111,7 @@ export function ShopMeMore({ show, wishes }: { show: Show; wishes: { id: string;
     {q ? <Card><Row icon="star" title={q.won ? $t(K + 'quest_won', 'This week’s quest is done') : $t(K + 'quest', 'Weekly quest: {d} of {n} stores').replace('{d}', String(q.done)).replace('{n}', String(q.need))} /><Raji t={q.raji} /></Card> : null}
     {on.sizes && sz.v && mine ? <Card style={gap}><Head t={$t(K + 'sizes', 'My sizes')} /><View style={wrap}>{sz.v.fields.map(f => <Field key={f} label={$t(K + 'size_' + f, f)} value={mine[f] ?? ''} maxLength={12} onChangeText={x => setMine({ ...mine, [f]: x })} />)}</View><Raji t={sz.v.raji} />
       <Btn small style={gap} title={$t(K + 'save', 'Save')} disabled={busy} onPress={() => run(() => call('PUT', '/shop/me/sizes', { sizes: mine }), $t(K + 'saved', 'Saved'))} /></Card> : null}
-    {on.looks ? <Card style={gap}><Head t={$t(K + 'looks', 'My looks')} /><Nothing n={lk.v?.items.length} />{(lk.v?.items ?? []).map(l => <Row key={l.id} icon="layers" title={l.name} sub={`${l.items.map(i => i.name).join(', ')} · ${rupeeText(l.total)}`} right={<Chip label={$t(K + 'remove', 'Remove')} onPress={() => run(async () => { await call('DELETE', `/shop/me/looks/${enc(l.id)}`); lk.load(); })} />} />)}
+    {on.looks ? <Card style={gap}><Head t={$t(K + 'looks', 'My looks')} />{lk.no ? <LoadError msg={lk.no} onRetry={lk.load} style={gap} /> : null}<Nothing n={lk.v?.items.length} />{(lk.v?.items ?? []).map(l => <Row key={l.id} icon="layers" title={l.name} sub={`${l.items.map(i => i.name).join(', ')} · ${rupeeText(l.total)}`} right={<Chip label={$t(K + 'remove', 'Remove')} onPress={() => run(async () => { await call('DELETE', `/shop/me/looks/${enc(l.id)}`); lk.load(); })} />} />)}
       {wishes.length > 1 ? <><View style={[wrap, gap]}>{wishes.slice(0, 30).map(w => <Chip key={w.id} label={w.name} active={pick.includes(w.id)} onPress={() => setPick(pick.includes(w.id) ? pick.filter(x => x !== w.id) : [...pick, w.id].slice(0, 8))} />)}</View>
         <Field label={$t(K + 'look_name', 'Name of the look')} value={name} maxLength={40} onChangeText={setName} /><Btn small style={gap} title={$t(K + 'save_look', 'Save the look')} disabled={busy || pick.length < 2 || name.trim().length < 2} onPress={() => run(async () => { await call('POST', '/shop/me/looks', { name: name.trim(), productIds: pick }); setPick([]); setName(''); lk.load(); })} /></>
         : <Text style={T.small}>{$t(K + 'look_hint', 'Add two or more wishes to make a look.')}</Text>}</Card> : null}

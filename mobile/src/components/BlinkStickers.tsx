@@ -6,7 +6,7 @@ import React, { useEffect, useState } from 'react';
 import { withParams } from './RouteGuard';
 import { View, Text, Pressable, TextInput, StyleSheet, Linking } from 'react-native';
 import { C, S, T, INK_ON_LIGHT } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Field, Chip, Row, useToast } from './UI';
+import { Screen, Header, Card, Btn, Field, Chip, LoadError, Row, useToast } from './UI';
 import { FieldRow } from './FieldRow';
 import { call, online } from '../lib/api';
 import { ago } from '../lib/util';
@@ -129,7 +129,7 @@ function BlinkStickersEditScreen({ route }: any) {
   const [resp, setResp] = useState<Record<string, any[]>>({}); const [err, setErr] = useState('');
   const musicOn = useConfig(c => (c.cfg.features as any).musicSticker === true); const [soundId, setSoundId] = useState<string | null>(null); const [sounds, setSounds] = useState<{ id: string; title: string }[]>([]);   // R72, OFF
   const findSounds = (q: string) => call<{ items: any[] }>('GET', `/sounds?q=${encodeURIComponent(q)}`).then(r => setSounds(r.items.filter(x => x.source === 'original' && x.status === 'active'))).catch(() => setSounds([]));
-  const load = () => call<Sticker[]>('GET', `/sparks/${id}/stickers`).then(setItems).catch(e => setErr(e.message));
+  const load = () => { setErr(''); return call<Sticker[]>('GET', `/sparks/${id}/stickers`).then(setItems).catch(e => setErr(e.message)); };
   useEffect(() => { if (online()) load(); else setErr('Sign in to add stickers.'); }, [id]);
   const add = async () => {
     const body: any = { kind, prompt };
@@ -145,7 +145,7 @@ function BlinkStickersEditScreen({ route }: any) {
   return (
     <Screen>
       <Header title={$t("app.components.BlinkStickers.blink_stickers", "Blink stickers")} sub={$t("app.components.BlinkStickers.up_to_3_per_blink_answers_are_visible_on", "Up to 3 per Blink. Answers are visible only to you.")} />
-      {err ? <Text style={[T.small, { textAlign: 'center', marginTop: 20 }]}>{err}</Text> : null}
+      {err ? <LoadError msg={err} onRetry={online() ? load : undefined} style={{ marginVertical: S.md }} /> : null}
       {items.map(s => (
         <Card key={s.id} style={{ marginBottom: S.sm }}>
           <Row title={`${s.kind[0].toUpperCase()}${s.kind.slice(1)}: ${s.config.prompt ?? s.config.label ?? ''}`} sub={`${s.responses} response${s.responses === 1 ? '' : 's'}`} onPress={() => showResp(s.id)} />

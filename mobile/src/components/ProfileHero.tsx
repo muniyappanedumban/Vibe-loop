@@ -27,7 +27,7 @@ import { useSkyline } from '../theme/skylineHooks';
 import { Icon } from './Icon';
 
 const abs = (u?: string | null) => showUrl(u);
-const fmt = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${Math.round(n / 1e3)}K` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : String(n));
+const fmt = (n?: number) => (n === undefined ? '–' : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${Math.round(n / 1e3)}K` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : String(n));
 
 function CoverVideo({ uri }: { uri: string }) {
   const player = useVideoPlayer(clipSource(uri), p => { p.loop = true; p.muted = true; p.play(); });
@@ -41,7 +41,7 @@ function CoverVideo({ uri }: { uri: string }) {
 }
 
 export type HeroUser = { name: string; handle: string; hue?: number; avatar?: string | null; cover?: string | null; profileVideo?: string | null; pronouns?: string; badge?: boolean; /** the person says this profile shows an AI-made person */ aiPerson?: boolean; /** false: they keep their follower numbers to themselves */ numbers?: boolean;
-  posts?: number; followers?: number; following?: number; mutuals?: { count: number; sample: { id: string; name: string; hue?: number; avatar?: string | null }[] }; mutualFriends?: number; theme?: ProfileTheme | null; /** the thank-you ring for bringing friends (features.inviteRewards) */ thanksFrame?: boolean; song?: Song | null };
+  /** undefined: not read yet, shown as a dash */ posts?: number; followers?: number; following?: number; mutuals?: { count: number; sample: { id: string; name: string; hue?: number; avatar?: string | null }[] }; mutualFriends?: number; theme?: ProfileTheme | null; /** the thank-you ring for bringing friends (features.inviteRewards) */ thanksFrame?: boolean; song?: Song | null };
 
 export function ProfileHero({ user, top, tag, onStat, onMutuals, onAvatar, parallax, ours, line }: { /** our own layout (features.profileTabs): the name and today's line on a wide cover */ ours?: boolean; line?: string | null; /** R72 slice 3 (features.profileCoverParallax): the page's scroll, the cover moves at half speed */ parallax?: Animated.Value; user: HeroUser; top?: React.ReactNode; tag?: string; onStat?: (k: 'posts' | 'followers' | 'following') => void; onMutuals?: () => void; onAvatar?: () => void }) {
   const lc = useFeature('lookCompact');      // 19 Dec: a low 3:1 cover (lookCompact OFF = today)
@@ -52,7 +52,7 @@ export function ProfileHero({ user, top, tag, onStat, onMutuals, onAvatar, paral
   const paint = coverColours(user.theme), font = nameFont(user.theme, Platform.OS);   // P2: the owner's own look; none = as before
   const simple = useSimple(); const word = simple || isOwn() ? (x: string) => x : lexText;   // simple mode: Posts, Followers, Following
   const own = useOwn(), ownWord = useOwnWord();      // our own names for the numbers (ownNames, OFF)
-  const stats = [{ label: simple || own ? 'Posts' : 'Drops', value: fmt(user.posts ?? 0) }, { label: own ? ownWord('supporters', 'Followers') : 'Followers', value: fmt(user.followers ?? 0) }, { label: own ? ownWord('picks', 'Following').replace(/^My (.)/, (_, c) => c.toUpperCase()) : 'Following', value: fmt(user.following ?? 0) }].slice(0, user.numbers === false ? 1 : 3);
+  const stats = [{ label: simple || own ? 'Posts' : 'Drops', value: fmt(user.posts) }, { label: own ? ownWord('supporters', 'Followers') : 'Followers', value: fmt(user.followers) }, { label: own ? ownWord('picks', 'Following').replace(/^My (.)/, (_, c) => c.toUpperCase()) : 'Following', value: fmt(user.following) }].slice(0, user.numbers === false ? 1 : 3);
   const sky = useSkyline('glow'); const c = sky?.c;      // R190 Skyline choice 1 (cover with left avatar); null while the skyline switch is OFF: today's header
   return (
     <View>
@@ -85,8 +85,8 @@ export function ProfileHero({ user, top, tag, onStat, onMutuals, onAvatar, paral
             : <StatStrip motionKey="glow.stats" items={stats} />}</Mo>
           {onStat && user.numbers !== false ? <View style={[StyleSheet.absoluteFill, { flexDirection: 'row' }]}>
             <View style={{ flex: 1 }} />
-            <Pressable style={{ flex: 1 }} onPress={() => onStat('followers')} accessibilityRole="button" accessibilityLabel={`${user.followers ?? 0} followers — see who`} />
-            <Pressable style={{ flex: 1 }} onPress={() => onStat('following')} accessibilityRole="button" accessibilityLabel={`Following ${user.following ?? 0} — see who`} />
+            <Pressable style={{ flex: 1 }} onPress={() => onStat('followers')} accessibilityRole="button" accessibilityLabel={user.followers === undefined ? 'Followers' : `${user.followers} followers — see who`} />
+            <Pressable style={{ flex: 1 }} onPress={() => onStat('following')} accessibilityRole="button" accessibilityLabel={user.following === undefined ? 'Following' : `Following ${user.following} — see who`} />
           </View> : null}
         </View>
       </View>

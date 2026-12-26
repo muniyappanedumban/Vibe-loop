@@ -1,7 +1,7 @@
 // Places and travel (R154). Off unless the admin opened it; then the person's own switch, Glow and Hush apart. The server asks the same again.
 import { useEffect } from 'react';
 import { create } from 'zustand';
-import { useConfig } from './config';
+import { t as $t, useConfig } from './config';
 import { call, online, useSession } from './api';
 
 export type Side = 'glow' | 'hush';
@@ -17,15 +17,24 @@ export const adminOpen = (f: Record<string, unknown>, key: string, side: Side) =
 /** The person's own switch, from the server's list: what the admin closed isn't in it. */
 export const ownOpen = (m: Mine | null, key: string, side: Side) => { const on = (k: string) => !!m?.[side].find(x => x.key === k)?.on; return on(key) && (ALONE.has(key) || on('travel')); };
 
-export const useTravel = create<{ of: string; mine: Mine | null }>(() => ({ of: '', mine: null }));
+export const useTravel = create<{ of: string; mine: Mine | null; /** why it could not be read */ no?: string | null }>(() => ({ of: '', mine: null, no: null }));
 /** Asked once per account and settings version, and only when a switch is on. */
-const load = (of: string) => { if (useTravel.getState().of === of) return; useTravel.setState({ of, mine: null });
-  call<Mine>('GET', '/travel/me').then(mine => { if (useTravel.getState().of === of) useTravel.setState({ mine }); }).catch(() => { if (useTravel.getState().of === of) useTravel.setState({ of: '' }); }); };
+const load = (of: string) => { if (useTravel.getState().of === of) return; useTravel.setState({ of, mine: null, no: null });
+  call<Mine>('GET', '/travel/me').then(mine => { if (useTravel.getState().of === of) useTravel.setState({ mine }); }).catch((e: any) => { if (useTravel.getState().of !== of) return;
+    if (e?.status === 404 || e?.status === 403) useTravel.setState({ mine: { glow: [], hush: [] } });      // nothing of it is open here
+    else useTravel.setState({ of: '', no: e?.message || $t('app.ux6.load_failed', "Couldn't load this. Try again.") }); }); };
 export function useTravelOn(key: string, side: Side): boolean {
   const open = useConfig(s => adminOpen(s.cfg.features as any, key, side)); const at = useConfig(s => s.loadedAt); const who = useSession(s => s.activeId);
   const mine = useTravel(s => (s.of === `${who}:${at}` ? s.mine : null));
   useEffect(() => { if (open && online()) load(`${who}:${at}`); }, [open, who, at]);
   return open && ownOpen(mine, key, side);
+}
+
+/** Why a travel page is not shown (components/TravelOff): being read, could not be read, or closed (neither). Asks nothing by itself: useTravelOn does. */
+export function useTravelRead(key: string, side: Side): { wait: boolean; no: string | null; retry: () => void } {
+  const open = useConfig(s => adminOpen(s.cfg.features as any, key, side)); const at = useConfig(s => s.loadedAt); const who = useSession(s => s.activeId); const st = useTravel(); const of = `${who}:${at}`;
+  const no = open && st.of === '' ? st.no ?? null : null;
+  return { wait: open && !no && !(st.of === of && st.mine), no, retry: () => load(of) };
 }
 
 export { kmBetween, dirLink } from './vibeDistance';

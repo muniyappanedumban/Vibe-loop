@@ -30,7 +30,8 @@ export function RajiTalk({ navigation }: any) {
   const [live, setLive] = useState(false); const [muted, setMuted] = useState(false); const [busy, setBusy] = useState(false); const [speaking, setSpeaking] = useState(false); const [offline, setOffline] = useState(false);
   const [check, setCheck] = useState<Ask | null>(null); const [when, setWhen] = useState(''); const [left, setLeft] = useState<number | null>(null);
   const [sec, setSec] = useState(0); const [lines, setLines] = useState<ChatLine[]>([]); const cid = useRef<string | null>(null); const last = useRef(''); const turn = useRef(0);
-  useEffect(() => { if (on) call<Mine>('GET', '/rji/settings').then(setMine).catch(e => setErr(e?.message ?? $t('app.screens.RajiTalk.load', 'Could not load'))); }, [on]);
+  const read = () => { if (!on) return; setErr(null); call<Mine>('GET', '/rji/settings').then(setMine).catch(e => setErr(e?.message ?? $t('app.screens.RajiTalk.load', 'Could not load'))); };
+  useEffect(read, [on]);      // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!live) return; const i = setInterval(() => setSec(s => s + 1), 1000); return () => clearInterval(i); }, [live]);
   const quiet = () => { turn.current++; Speech.stop(); setSpeaking(false); setBusy(false); };
   const end = () => { quiet(); setLive(false); setOffline(false); };
@@ -77,7 +78,7 @@ export function RajiTalk({ navigation }: any) {
           {state === 'offline' ? <Btn title={$t('app.screens.RajiTalk.retry', 'Try again')} onPress={() => ask(last.current)} /> : null}
           <Btn kind="ghost" title={muted ? $t('app.screens.RajiTalk.unmute', 'Microphone on') : $t('app.screens.RajiTalk.mute', 'Microphone off')} onPress={() => setMuted(!muted)} />
           <Btn kind="danger" title={$t('app.screens.RajiTalk.end', 'End')} onPress={end} /></>}</View>
-      {err ? <Text style={[T.small, { color: C.pink, marginTop: 8 }]}>{err}</Text> : null}</Card>
+      {err ? <Text style={[T.small, { color: C.pink, marginTop: 8 }]}>{err}</Text> : null}{err && !mine ? <Btn small kind="ghost" title={$t('app.components.UI.try_again', 'Try again')} onPress={read} style={{ marginTop: 8, alignSelf: 'flex-start' }} /> : null}</Card>
     {check ? <Card><Text style={[T.body, { color: ink, fontWeight: '800' }]}>{$t('app.screens.RajiTalk.check', 'Please check')}</Text>
       <Field label={check.do === 'remind' ? $t('app.screens.RajiTalk.reminder', 'Reminder') : $t('app.screens.RajiTalk.remember', 'Remember')} value={check.text} onChangeText={t => setCheck({ ...check, text: t })} maxLength={300} />
       {check.do === 'remind' ? <><Field label={$t('app.screens.RajiTalk.when', 'When, for example: at 9 pm')} value={when} onChangeText={setWhen} maxLength={60} />

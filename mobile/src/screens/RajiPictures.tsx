@@ -6,7 +6,7 @@ import { call, online } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { mediaUri } from '../lib/mediaUri';
 import { saveFile } from '../lib/savePng';
-import { Btn, Chip, Field, Header, Row, Screen } from '../components/UI';
+import { Btn, Chip, Field, Header, LoadError, Row, Screen } from '../components/UI';
 import { Card, Text } from './rjiKit';
 import { C, S, T } from '../theme/tokens';
 
@@ -34,7 +34,7 @@ export function RajiPictures({ navigation }: any) {
       <Text style={[T.small, { marginBottom: S.sm }]}>{d?.people ? $t('app.screens.RajiPictures.rules_people', 'English words. No real people, no children. Our team looks at every picture before you see it.') : $t('app.screens.RajiPictures.rules', 'English words. Things, places, animals and patterns, not people. Our team looks at every picture before you see it.')}</Text>
       <Btn title={$t('app.screens.RajiPictures.make', 'Make the picture')} disabled={busy || !online() || words.trim().length < 5 || !d || d.left <= 0} onPress={make} />
       {d ? <Text style={[T.small, { marginTop: S.sm }]}>{$t('app.screens.RajiPictures.left', '{n} left for now').replace('{n}', String(d.left))}</Text> : null}</Card>
-    {err ? <Text accessibilityLiveRegion="polite" style={[T.small, { color: C.pink, marginVertical: S.sm }]}>{err}</Text> : null}
+    {err && !d ? <LoadError msg={err} onRetry={() => { setErr(''); void load(); }} style={{ marginVertical: S.sm }} /> : err ? <Text accessibilityLiveRegion="polite" style={[T.small, { color: C.pink, marginVertical: S.sm }]}>{err}</Text> : null}
     {d?.items.map(p => <Card key={p.id}>
       {p.url ? <Image source={{ uri: mediaUri(p.url) ?? undefined }} accessibilityLabel={`${$t('app.screens.RajiPictures.alt', 'Picture made by RAJI:')} ${p.words}`} style={{ width: '100%', maxWidth: 520, aspectRatio: RATIO[p.shape], borderRadius: 12, marginBottom: S.sm }} resizeMode="cover" /> : null}
       <Text style={T.body}>{p.words}</Text><Text style={T.small}>{p.why || say[p.status]}</Text>

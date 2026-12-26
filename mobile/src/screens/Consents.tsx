@@ -6,8 +6,9 @@ import { dateTime } from '../lib/locale';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Linking, Pressable } from 'react-native';
 import { C, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Toggle, Btn, useToast } from '../components/UI';
+import { Screen, Header, Card, LoadState, Toggle, Btn, useToast } from '../components/UI';
 import { SkeletonCard } from '../lib/motion';
+import { online } from '../lib/api';
 import { WorkConsentRow } from './MyWork';
 import { useConsents, DOCS, DocKey, openDoc, NOT_PUBLISHED } from '../lib/consents';
 
@@ -18,14 +19,14 @@ export function Consents({ navigation }: any) {
   // UX gap 13 (consentHistory, OFF): every version accepted or withdrawn, with dates, under each document.
   const histOn = useSwitch('consentHistory'); const [hist, setHist] = useState<{ document: string; version: string; accepted: boolean; at: number }[] | null>(null); const [histErr, setHistErr] = useState(false); const [opened, setOpened] = useState<string | null>(null);
   const loadHist = () => { setHistErr(false); call<{ items: any[] }>('GET', '/me/consents/history').then(r => setHist(r.items ?? [])).catch(() => setHistErr(true)); };
-  useEffect(() => { load().finally(() => setLoaded(true)); }, []);
+  const read = () => { setLoaded(false); load().finally(() => setLoaded(true)); }; useEffect(read, []);  // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (histOn) loadHist(); }, [histOn, c?.documents?.marketing?.at, c?.documents?.voice?.at]);      // a change here shows up in the list
   const setMarketing = async (on: boolean) => { setBusy(true); try { await give('marketing', on); show(on ? 'Offers & news on' : 'Withdrawn — no more offers or news'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const setVoice = async (on: boolean) => { setBusy(true); try { await give('voice', on); show(on ? 'Voice help on' : 'Withdrawn — voice help off'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.Consents.consents", "Consents")} sub={$t("app.screens.Consents.what_you_agreed_to_and_when", "What you agreed to, and when")} />
-      {!loaded ? <SkeletonCard media={false} /> : !c ? <Card><Text style={T.small}>{$t("app.screens.Consents.nothing_to_show_right_now", "Nothing to show right now.")}</Text></Card> : (<>
+      {!loaded ? <SkeletonCard media={false} /> : !c ? <LoadState offline={!online()} err={$t('app.ux6.load_failed', "Couldn't load this. Try again.")} onRetry={read} /> : (<>
         {(Object.keys(DOCS) as DocKey[]).map(d => { const x = c.documents[d]; if (!x) return null; return (
           <Card key={d} style={{ marginBottom: 10 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>

@@ -32,7 +32,7 @@ export function CreatorTeam({ navigation }: any) {
     {err ? <Card><Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title={$t('app.screens.CreatorTeam.retry', 'Try again')} onPress={load} style={{ marginTop: S.sm }} /></Card> : null}
     <Card>
       <Text style={T.h3}>{$t('app.screens.CreatorTeam.your_team', 'Your team')}</Text>
-      {!d?.team.length ? <Text style={[T.small, { marginTop: S.sm }]}>{$t('app.screens.CreatorTeam.none', 'Nobody is on your team yet.')}</Text>
+      {!d ? null : !d.team.length ? <Text style={[T.small, { marginTop: S.sm }]}>{$t('app.screens.CreatorTeam.none', 'Nobody is on your team yet.')}</Text>
         : d.team.map(x => <View key={x.id} style={{ marginTop: S.sm, gap: 4 }}>
           <Text style={T.body}>{x.name} (@{x.handle}) · {x.status === 'accepted' ? roleWord(x.role) : $t('app.screens.CreatorTeam.waiting', 'waiting for a yes')}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>

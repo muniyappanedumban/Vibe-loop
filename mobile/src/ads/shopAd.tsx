@@ -23,11 +23,15 @@ const call = moduleCall('ads'); const K = 'app.ads.shopAd.'; const wrap = { flex
 const idOf = encodeURIComponent;
 
 /** What the admin opened for shops. undefined: still asking; null: nothing (off, or an older server), so today's screens stay as they are. */
-export function useAdOptions(): AdOptions | null | undefined {
+/** What the server allows here; null = nothing of it, or not read. */
+export const useAdOptions = (): AdOptions | null | undefined => useAdOptionsRead().o;
+/** The same, and why it could not be read: a page that is only one of these parts then says so, and not that the part is closed. 404 and 403 = switched off. */
+export function useAdOptionsRead(): { o: AdOptions | null | undefined; err: string | null; retry: () => void } {
   const uid = useSession(s => s.activeId), any = useConfig(s => { const f = s.cfg.features as any; return ['adsEasy', 'adsHold', 'adsSlots', 'adsAge', 'adsGender', 'adsDevice', 'adsReadLang', 'adsSmallZones', 'adsDayReports', 'adsFormatPage', 'adGroups', 'adsFestival', 'adsOffer', 'adsReach', 'adsVersions'].some(k => f?.[k] === true); });
-  const [o, setO] = useState<AdOptions | null | undefined>(undefined);
-  useEffect(() => { if (!any || !uid || !online()) return setO(null); let live = true; setO(undefined); call<AdOptions>('GET', '/business/ads/options').then(r => { if (live) setO(r?.on ? r : null); }, () => { if (live) setO(null); }); return () => { live = false; }; }, [any, uid]);
-  return o;
+  const [o, setO] = useState<AdOptions | null | undefined>(undefined); const [err, setErr] = useState<string | null>(null), [again, setAgain] = useState(0);
+  useEffect(() => { setErr(null); if (!any || !uid || !online()) return setO(null); let live = true; setO(undefined);
+    call<AdOptions>('GET', '/business/ads/options').then(r => { if (live) setO(r?.on ? r : null); }, (e: any) => { if (live) { setO(null); setErr(e?.status === 404 || e?.status === 403 ? null : e?.message || $t('app.ux6.load_failed', "Couldn't load this. Try again.")); } }); return () => { live = false; }; }, [any, uid, again]);
+  return { o, err, retry: () => setAgain(n => n + 1) };
 }
 
 type Quote = { rate?: { cpm: number } | null; estImpressions?: { min: number; max: number }; lines?: { label: string; amount: number | null }[]; problems?: string[]; slots?: { id: string; name: string; cpm: number | null }[] };

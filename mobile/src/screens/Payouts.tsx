@@ -20,6 +20,7 @@ import { useSocial, compact } from '../store/useSocial';
 import { VibeMoji } from '../components/VibeMoji';
 import { ago, money, DAY } from '../lib/util';
 import { online, call, useSession } from '../lib/api';
+import { SyncEmpty } from '../components/SyncEmpty';
 import { mayCashOut, mayPublish } from '../lib/askPerson';
 import { thisPhone } from '../lib/thisPhone';
 import { switchModule } from '../components/ModuleSwitch';
@@ -50,7 +51,7 @@ export function ReleaseGate({ navigation, route }: any) {
   const { toast, show } = useToast(); const loopsOn = useFeature('loops');
   const bioPublish = useSwitch('publishBiometric');
   if (!loopsOn) return <Screen><Header title={$t("app.screens.Payouts.release_gate", "Release gate")} /><NotReady always feature={$t("app.screens.Payouts.release_gate", "Release gate")} why={$t("app.screens.Payouts.loops_off", "Loops are turned off right now.")} /></Screen>;   // features.loops (ON, admin)
-  if (!l) return null;
+  if (!l) return <Screen><Header title={$t("app.screens.Payouts.release_gate", "Release gate")} /><SyncEmpty empty={$t("app.screens.Loops.loop_not_found", "Loop not found")} /></Screen>;      // never a blank page
   const sc = loopScore(l); const passes = sc !== null && sc >= l.minScore;
   const synth = l.drafts.some(d => d.synthetic);
   const allChecked = checks.rights && checks.music && checks.consent && (!synth || checks.synthetic);

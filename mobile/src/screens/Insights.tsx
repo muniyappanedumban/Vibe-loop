@@ -19,7 +19,7 @@ import { VideoClip } from '../components/VideoClip';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../theme/tokens';
 import { Mo } from '../lib/motionKit';
-import { Screen, Header, Card, Btn, Field, Row, Toggle, Chip, Bar, Section, Tag, useToast, LoadState } from '../components/UI';
+import { Screen, Header, Card, Btn, Field, Row, Toggle, Chip, Bar, Section, Tag, useToast, LoadError, LoadState } from '../components/UI';
 import { call, online } from '../lib/api';
 import { lexText } from '../lib/lexicon';
 import { ago } from '../lib/util';
@@ -156,7 +156,7 @@ export function Highlights({ navigation, route }: any) {
   return (
     <Screen>
       <Header title={$t("app.screens.Insights.highlights", "Glints")} sub={mine ? 'Collections of your stories shown on your profile' : 'Pinned stories'} right={mine ? <Btn small title={$t("app.screens.Insights.new", "New")} icon="plus" onPress={() => navigation.navigate('BlinkArchive')} /> : undefined} />
-      {h.err ? <Empty text={h.err} /> : null}
+      {h.err ? <LoadError msg={h.err} onRetry={h.reload} /> : !h.data ? <LoadState loading /> : null}
       {(h.data ?? []).map((x: any) => (
         <Card key={x.id} style={{ marginBottom: S.md }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -192,7 +192,7 @@ export function CreatorInsights() {
       <Header title={$t("app.screens.Insights.creator_insights", "Creator insights")} sub={$t("app.screens.Insights.how_your_glow_posts_are_doing", "How your Glow posts are doing")} />
       <TrialsRow />
       <View style={st2.chips}>{WINDOWS.map(w => <Chip key={w} label={`${w} days`} active={days === w} onPress={() => setDays(w)} />)}</View>
-      {a.err ? <Empty text={a.err} /> : !d ? <Empty text="Loading…" /> : (<>
+      {a.err ? <LoadError msg={a.err} onRetry={a.reload} style={{ marginTop: 24 }} /> : !d ? <LoadState loading /> : (<>
         <Card style={{ marginTop: S.md }}>
           <View style={st2.stats}>{stat('Posts', d.totals.posts)}{stat('Views', d.totals.views)}{d.totals.reach != null ? stat('Reach', d.totals.reach) : stat('Reactions', d.totals.reactions)}</View>
           <View style={st2.stats}>{d.totals.reach != null ? stat('Reactions', d.totals.reactions) : null}{stat('Comments', d.totals.comments)}{stat('Shares', d.totals.shares)}{stat('Saves', d.totals.saves)}</View>
@@ -226,7 +226,7 @@ export function PrivacyDashboard({ navigation }: any) {
   return (
     <Screen>
       <Header title={$t("app.screens.Insights.privacy_dashboard", "Privacy dashboard")} sub={$t("app.screens.Insights.what_we_hold_about_you_and_who_can_see_w", "What we hold about you, and who can see what")} />
-      {d.err ? <Empty text={d.err} /> : !x ? <Empty text="Loading…" /> : (<>
+      {d.err ? <LoadError msg={d.err} onRetry={d.reload} style={{ marginTop: 24 }} /> : !x ? <LoadState loading /> : (<>
         <Ev motionKey="hush.r72_hush_safety_privacy_checkup_progress_fill" kind="rise"><CollapsibleSection screen="PrivacyDashboard" id="your-data" index={0} title={$t("app.screens.Insights.your_data", "Your data")}>
           <Card><View style={st2.dataGrid}>{Object.entries(x.data).map(([k, v]) => <View key={k} style={st2.dataCell}><Text style={T.h3}>{String(v)}</Text><Text style={[T.tiny, { letterSpacing: 0 }]} numberOfLines={2}>{DATA_LABELS[k] ?? k}</Text></View>)}</View></Card>
         </CollapsibleSection></Ev>
@@ -272,7 +272,7 @@ export function Copyright({ navigation }: any) {
   return (
     <Screen>
       <Header title={$t("app.screens.Insights.copyright", "Copyright")} sub={$t("app.screens.Insights.notices_you_filed_and_notices_about_your", "Notices you filed and notices about your posts")} right={<Btn small title={$t("app.screens.Insights.report", "Report")} icon="flag" onPress={() => navigation.navigate('CopyrightReport')} />} />
-      {d.err ? <Empty text={d.err} /> : !x ? <Empty text="Loading…" /> : (<>
+      {d.err ? <LoadError msg={d.err} onRetry={d.reload} style={{ marginTop: 24 }} /> : !x ? <LoadState loading /> : (<>
         <CollapsibleSection screen="Copyright" id="about-your-posts" index={0} title={$t("app.screens.Insights.about_your_posts", "About your posts")}>
           {x.againstMe.length ? x.againstMe.map((n: any) => (
             <Card key={n.id} style={{ marginBottom: S.sm }}>

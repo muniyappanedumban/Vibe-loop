@@ -46,6 +46,7 @@ import { LocationChoiceCard } from '../components/LocationConsentHost';
 import { thisPhone } from '../lib/thisPhone';
 import { ago } from '../lib/util';
 import { online, useSession, call, APP_VERSION } from '../lib/api';
+import { SyncEmpty } from '../components/SyncEmpty';
 import { signOut, refresh } from '../lib/sync';
 import { useSocial } from '../store/useSocial';
 import { openNotice } from '../components/ModuleSwitch';
@@ -132,7 +133,7 @@ export function Notifications({ navigation }: any) {
       ))}</React.Fragment>)}
       </Fx>
       {more && online() ? <Btn small kind="ghost" title={$t("app.screens.System.load_older_pings", "Load older notifications")} onPress={loadOlder} /> : null}
-      {!list.length ? <View style={{ gap: S.sm }}><LoadState empty={$t("app.screens.System.no_pings_here", "No notifications here.")} mark="VL_STATE_NO_NOTIFICATIONS" /><Btn small kind="ghost" title={$t("app.screens.System.find_people", "Find people to follow")} onPress={() => navigation.navigate('Search')} /></View> : null}
+      {!list.length ? <View style={{ gap: S.sm }}>{st.notices.length ? <LoadState empty={$t("app.screens.System.no_pings_here", "No notifications here.")} mark="VL_STATE_NO_NOTIFICATIONS" /> : <SyncEmpty empty={$t("app.screens.System.no_pings_here", "No notifications here.")} mark="VL_STATE_NO_NOTIFICATIONS" />}<Btn small kind="ghost" title={$t("app.screens.System.find_people", "Find people to follow")} onPress={() => navigation.navigate('Search')} /></View> : null}
     {toast}</Screen>
   );
 }

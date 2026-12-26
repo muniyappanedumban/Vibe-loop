@@ -238,15 +238,16 @@ export function Props({ route }: any) {
 
 export function CashFlow({ navigation }: any) {
   const on = useMoney(undefined, null), sells = usePayShown('product'), plans = usePayShown('subscription'), tips = usePayShown('tip'); const tr = useT(); const [me, setMe] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const f = useConfig(s => s.cfg.features);
-  useEffect(() => { if (on && online()) call('GET', '/money/me').then(setMe).catch(e => setErr(e.message)); }, [on]);
+  const read = () => { if (!on || !online()) return; setErr(null); call('GET', '/money/me').then(setMe).catch(e => setErr(e.message)); };
+  useEffect(read, [on]);
   if (!on) return <Off what="Cash Flow" />;
   const inc = me?.income ?? {};
   return (
     <Screen>
       <Header title={$t("app.screens.Money2.cash_flow", "Cash Flow")} sub={$t("app.screens.Money2.your_real_income_from_paid_orders_only", "Your real income from paid orders only")} />
-      {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
+      {!me ? <LoadState loading={!err && online()} err={err} offline={!online()} onRetry={read} /> : null}{/* no ₹0 before the sums were read */}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        {[['Props', inc.tips], ['Shop', inc.store], ['Passes', inc.subs], ['Fees', inc.fees], ['Net', inc.net]].map(([l, v]) => <Card key={l as string} style={{ width: '48%' }}><Text style={T.small}>{l as string}</Text><Text style={T.h1}>₹{(((v as number) ?? 0) / 100).toFixed(0)}</Text></Card>)}
+        {(!me ? [] : [['Props', inc.tips], ['Shop', inc.store], ['Passes', inc.subs], ['Fees', inc.fees], ['Net', inc.net]]).map(([l, v]) => <Card key={l as string} style={{ width: '48%' }}><Text style={T.small}>{l as string}</Text><Text style={T.h1}>₹{(((v as number) ?? 0) / 100).toFixed(0)}</Text></Card>)}
       </View>
       <Eligibility />
       <Card style={{ marginTop: 12 }}>
