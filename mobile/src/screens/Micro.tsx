@@ -256,14 +256,14 @@ function StackTools({ c, i, n, cols, moveCol, reload, show, navigation }: { c: a
       {mine ? <Chip label={edit ? $t(K + 'cancel', 'Cancel') : $t(K + 'rename', 'Rename')} onPress={() => { setName(c.name); setEdit(!edit); }} /> : null}
       <Chip label={open ? $t(K + 'close_items', 'Hide posts') : $t(K + 'open_items', 'See posts')} onPress={() => { const o = !open; setOpen(o); if (o && !posts) loadPosts(); }} />
     </View>
-    {edit ? <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}><View style={{ flex: 1, minWidth: 0 }}><Field value={name} onChangeText={setName} maxLength={40} placeholder={$t(K + 'stack_name', 'Collection name')} /></View><Btn small title={busy ? $t(K + 'saving', 'Saving…') : $t(K + 'save', 'Save')} disabled={busy || !name.trim()} style={{ marginTop: 6 }} onPress={rename} /></View> : null}
+    {edit ? <FieldRow><Field value={name} onChangeText={setName} maxLength={40} placeholder={$t(K + 'stack_name', 'Collection name')} /><Btn small title={busy ? $t(K + 'saving', 'Saving…') : $t(K + 'save', 'Save')} disabled={busy || !name.trim()} onPress={rename} /></FieldRow> : null}
     {mine ? <Row title={$t(K + 'private', 'Private')} sub={c.private ? $t(K + 'private_on', 'Only you can see it') : $t(K + 'private_off', 'You can share it with friends')} right={<Toggle label={$t(K + 'private', 'Private')} value={c.private === true} onChange={v => { if (!busy) privacy(v); }} />} /> : null}
     {open ? <View style={{ gap: 4 }}>
       <LoadState loading={!posts && !err} err={err} onRetry={loadPosts} empty={posts && !posts.length ? $t(K + 'stack_empty', 'Nothing saved here yet.') : null} />
       {(posts ?? []).map(p => <View key={p.id}>
         <Row icon="bookmark" title={(p.text || '').trim().slice(0, 60) || $t(K + 'a_post', 'A post')} sub={p.at ? ago(p.at) : undefined} onPress={() => navigation.navigate('Comments', { id: p.id })}
           right={others.length ? <Chip label={moving === p.id ? $t(K + 'cancel', 'Cancel') : $t(K + 'move', 'Move')} onPress={() => setMoving(moving === p.id ? null : p.id)} /> : undefined} />
-        {moving === p.id ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}><Text style={[T.small, { width: '100%' }]}>{$t(K + 'move_to', 'Move to')}</Text>{others.map(o => <Chip key={o.id} label={o.name} onPress={() => move(p.id, o)} />)}</View> : null}
+        {moving === p.id ? <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}><Text style={[T.small, { width: '100%' }]}>{$t(K + 'move_to', 'Move to')}</Text>{others.map(o => <Chip key={o.id} label={o.name} onPress={() => move(p.id, o)} />)}</View> : null}
       </View>)}
     </View> : null}
   </View>;
