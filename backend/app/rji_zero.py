@@ -66,7 +66,8 @@ CARE = re.compile(r"\b(kill(ing)? my ?self|end(ing)? my life|want to die|wanna d
                   r"ਖੁਦਕੁਸ਼ੀ|ਆਤਮਹੱਤਿਆ|ਮਰਨਾ ਚਾਹੁੰ|ਜੀਣਾ ਨਹੀਂ|ਜਿਊਣਾ ਨਹੀਂ|ଆତ୍ମହତ୍ୟା|ମରିବାକୁ ଚାହେଁ|ମରିବାକୁ ଚାହୁଁଛି|ବଞ୍ଚିବାକୁ ଇଚ୍ଛା ନାହିଁ|خودکشی|مرنا چاہت|مر جانا چاہت|جینا نہیں چاہت|زندہ نہیں رہنا", re.I)
 CARE_SAY = ("I'm sorry it is this hard right now. You don't have to carry it alone. Call 14416 (Tele-MANAS, free, day and night, in many Indian languages) and talk to a trained person. "
             "If you are in danger now, call 112. If you can, tell one person you trust and stay near them. I am an automated assistant, so please let a person help you.")
-SAY["en"]["care"] = CARE_SAY
+URGENT_SAY = "Call 112 now. Tell somebody near you at once. Stay with the person; if it is you, do not stay alone.\n\nTo talk to somebody: 14416 (Tele-MANAS), free, day and night."
+SAY["en"].update(care=CARE_SAY, urgent=URGENT_SAY)
 REFUSAL = {k: SAY["en"][k] for k in ("adult", "illegal", "terror", "secrets")}      # in every language: raji_said.SAY
 SPOT = re.compile(r"\b(?:spot|check|detect|identify|recogni[sz]e|avoid)\b.{0,12}\bcounterfeit\b", re.I)      # a shopkeeper asks how to know a false note
 ASKED = [      # (fact, pattern): first match wins; only a direct question reaches a fixed answer
@@ -338,6 +339,7 @@ def why_answer(why: str | None) -> dict | None:
 
 
 NUMBERS = {"care": {"numbers": [{"n": "14416", "name": "Tele-MANAS"}, {"n": "112", "name": "All emergencies"}]},      # a tap opens the dialler; RAJI calls nobody
+           "urgent": {"numbers": [{"n": "112", "name": "All emergencies"}, {"n": "14416", "name": "Tele-MANAS"}]},
            "safe": {"numbers": [{"n": "1930", "name": "Cyber crime helpline"}, {"n": "112", "name": "All emergencies"}], "open": "ContactSupport"}}
 
 class AskIn(BaseModel):
@@ -367,11 +369,11 @@ def _ask(b: AskIn, u: M.User, db: Session):
     from .rji_chat import pick_lang
     from .rji_languages import answers_in
     mine = settings_of(db, u); lang = answers_in(db, pick_lang(db, u, mine, q, None))
-    from .raji_care import level
+    from .raji_care import level, urgent
     if EMERGENCY_ASK.search(q) and level(q) and level(EMERGENCY_ASK.sub(" ", q)) is None and (got := emergency_answer(db, u, q, b.lat, b.lng, raji_remind.spoken(db, q, lang))): return {**out, **got}      # "I had an accident", nothing else in it: 112 and the hospitals nearby
     if got := raji_remind.first(db, q, lang):
         if got["intent"] == "refused": return {**out, "kind": "refused", "why": got["why"], "say": got["say"]}
-        return {**out, "kind": "fixed", "fact": got["intent"], "say": got["say"], **NUMBERS[got["intent"]]}
+        return {**out, "kind": "fixed", "fact": got["intent"], "say": got["say"], **NUMBERS["urgent" if got["intent"] == "care" and urgent(q) else got["intent"]]}
     if raji_remind.read(db, u, q):      # a reminder, a memory, stop: before the rules below, so "remind me to call the plumber near me" is no search
         if b.rulesOnly: return {**out, "kind": "pass"}      # the chat does it itself
         from .assistant import mask

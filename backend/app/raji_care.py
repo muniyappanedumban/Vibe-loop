@@ -2,9 +2,11 @@
 The word list is data/raji_care.json; the app carries the same list (mobile/src/lib/rajiCareList.ts) for the model on the phone. rji_zero.CARE, the older list in 13 languages, still counts too.
 
   level(text)   "care": the care answer alone. "maybe": it can also be said lightly ("this is the end for me"): the care answer first, then the normal one. None: nothing of the kind.
+  urgent(text)  it has already happened, or somebody's life is at risk this minute (pills or poison taken, bleeding, no breath, unconscious, a try already made), the person or somebody else: 112 first and short, 14416 second.
   put_first(...) the doors that build their own answer use this.
 The text is made plain first (small letters, no marks, one space between words, a letter written three times is one), so the patterns only need a space where a word ends. In this order:
-sayings that mean something else are taken out ("kills me laughing", "beat the level"), then the sure ones are looked for, then the unsure ones. Changing the list: tests/test_raji_care.py."""
+sayings that mean something else are taken out ("kills me laughing", "beat the level"), then the sure ones are looked for, then the unsure ones. Changing the list: tests/test_raji_care.py.
+It does not find everything. Measured on sentences nobody had seen, before anything was added (26 Dec 2026): 136 of 150 caught, 1 of 150 everyday sentences and 2 of 50 look-alikes answered with care for nothing."""
 import json, math, os, re, unicodedata
 from functools import lru_cache
 
@@ -41,7 +43,7 @@ def _rules() -> tuple:
         out = "|".join(f"(?:{p})" for p in d[k])
         for a, b in reversed(list(d["words"].items())): out = out.replace(f"<{a}>", f"(?:{b})")
         return re.compile(out)
-    return rx("harmless"), rx("sure"), rx("maybe"), rx("event"), rx("story"), rx("made"), rx("own"), rx("while"), {w: b for a, b in d["same"] for w in a.split("|")}, d["near"], [(re.compile(a), re.compile(b)) for a, b in d["both"]], rx("study")
+    return rx("harmless"), rx("sure"), rx("maybe"), rx("event"), rx("story"), rx("made"), rx("own"), rx("while"), {w: b for a, b in d["same"] for w in a.split("|")}, d["near"], [(re.compile(a), re.compile(b)) for a, b in d["both"]], rx("study"), rx("done"), rx("soft"), rx("past"), rx("still")
 
 def _look(t: str, text: str) -> str | None:
     from .rji_zero import CARE
@@ -49,7 +51,7 @@ def _look(t: str, text: str) -> str | None:
     if told and made.search(s) and not own.search(s): return None      # a film, a song, an essay, a game, and nobody of one's own in it
     s = _rules()[11].sub(" # ", s)      # "suicide rate in india", "domestic violence act": a lesson or the news
     if sure.search(s) or CARE.search(text if s == t else s): return "care"
-    if event.search(s) and not (told and story.search(s)): return "care"
+    if (event.search(s) or _rules()[12].search(s)) and not (told and story.search(s)): return "care"
     if maybe.search(s) or not (told and story.search(s)) and any(a.search(s) and b.search(s) for a, b in _rules()[10]): return "maybe"      # both: two halves of a meaning, in any order
     return None
 
@@ -76,6 +78,19 @@ def level(text: str) -> str | None:
     if how != "care" and (u := usual(t)) != t: how = _look(u, u) or how
     return how or ("maybe" if second_look(text) else None)
 
+def _now(t: str, text: str) -> bool:
+    """The same order as _look. A sad "my heart hurts" beside "I want to die" is no heart attack, and "last year" is over, unless it is "now again"."""
+    from .rji_zero import CARE
+    no, sure, _, event, story, made, own, during = _rules()[:8]; study, done, soft, past, still = _rules()[11:]; s = no.sub(" # ", t); told = not during.search(s)
+    if told and (made.search(s) and not own.search(s) or story.search(s)): return False
+    s = study.sub(" # ", s)
+    if past.search(s) and not still.search(s): return False
+    if sure.search(s) or CARE.search(text): s = soft.sub(" # ", s)
+    return bool(done.search(s) or event.search(s))
+
+def urgent(text: str) -> bool:
+    t = plain(text or "")[:4100]; return level(text) == "care" and (_now(t, text) or (u := usual(t)) != t and _now(u, u))
+
 def cry(text: str) -> bool:
     """Only a call for help ("bachao", "ambulance bulao"), nothing else in it: the chat has its own answer for that, with 112 alone."""
     from .rji_phone import SOS, danger
@@ -88,7 +103,9 @@ def lang_of(db, text: str, lang: str | None) -> str:
 def words(db, text: str, lang: str | None) -> tuple[str, list[dict]]:
     """What is said and the numbers to tap, in the language of the words themselves."""
     from .raji_remind import _call, say
-    own = lang_of(db, text, lang); return say("care", own), [_call("14416", own), _call("112", own)]
+    own = lang_of(db, text, lang); now = urgent(text); return say("urgent" if now else "care", own), [_call(n, own) for n in numbers(now)]
+
+def numbers(now: bool) -> tuple[str, str]: return ("112", "14416") if now else ("14416", "112")
 
 def limit(db, u, req, text: str) -> None:
     """The write limit of a door, after the words were looked at: a limit never stands before the care answer."""
