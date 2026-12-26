@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { sure } from '../Ask';
+import { PageActions } from '../PageHead';
 
 type Theme = { id: string; name: string; mark: string | null; colours: { bg?: string; fg?: string }; rules: { slowModeSec: number; onlyAdminsPost: boolean; voiceRoom: boolean; stage: boolean } };
 const SLOW: [number, string][] = [[0, 'Off'], [10, '10 s'], [30, '30 s'], [60, '1 min'], [300, '5 min'], [900, '15 min']];
@@ -32,7 +33,7 @@ export function RoomThemes() {
         {RULES.map(([k, l]) => <label key={k} className="small"><input type="checkbox" checked={edit.rules[k]} onChange={e => setEdit({ ...edit, rules: { ...edit.rules, [k]: e.target.checked } })} /> {l}</label>)}
         <button className="btn sm" disabled={busy || edit.name.trim().length < 2} onClick={save}>Save</button>
         <button className="btn sm ghost" onClick={() => setEdit(null)}>Back</button>
-      </div> : <p><button className="btn sm" onClick={() => { setMsg(''); setEdit(BLANK); }}>Add a theme</button></p>}
+      </div> : <p><PageActions><button className="btn sm" onClick={() => { setMsg(''); setEdit(BLANK); }}>Add a theme</button></PageActions></p>}
       {r.data!.items.length === 0 ? <p className="empty">No room themes yet. Groups see the choice once you add one.</p> :
         <table className="tbl"><thead><tr><th>Theme</th><th>Slow mode</th><th>Rules</th><th /></tr></thead><tbody>{r.data!.items.map(t => <tr key={t.id}>
           <td><span style={{ background: t.colours.bg, color: t.colours.fg, padding: '2px 8px', borderRadius: 8 }}>{t.name}</span></td><td>{SLOW.find(([v]) => v === t.rules.slowModeSec)?.[1] ?? `${t.rules.slowModeSec} s`}</td>

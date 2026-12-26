@@ -11,6 +11,7 @@ import { usePeriod } from '../period';
 import { Sales } from './Figures';
 import { RiskFlags } from './RiskFlags';
 import { SavedFilterBar } from './SavedFilterBar';
+import { PageActions } from '../PageHead';
 
 type Order = { id: string; userId: string; kind: string; amount: number; provider: string; providerRef: string | null; status: string; testMode: boolean; sandbox: boolean; at: number; way?: string | null; failReason?: string | null };
 type Health = { hours: number; providers: Record<string, { byStatus: Record<string, number>; total: number; paidRate: number | null; paidValue: number; stuck: number; webhooks: number }> };
@@ -69,7 +70,7 @@ export function TxMonitor() {
       </Card>
       <RiskFlags />
       <Sales />
-      <Card title="Transactions" extra={<div className="row"><span className="small muted">{list.data ? `${list.data.total} found` : ''}</span><button className="btn sm ghost" disabled={!list.data?.total} onClick={() => { setErr(''); exportLater(`/admin/money/orders.csv?${qs}`, 'vibeloop-orders.csv').catch(e => setErr(e instanceof Error ? e.message : String(e))); }}>Download</button></div>}>
+      <Card title="Transactions" extra={<div className="row"><span className="small muted">{list.data ? `${list.data.total} found` : ''}</span><PageActions><button className="btn sm ghost" disabled={!list.data?.total} onClick={() => { setErr(''); exportLater(`/admin/money/orders.csv?${qs}`, 'vibeloop-orders.csv').catch(e => setErr(e instanceof Error ? e.message : String(e))); }}>Download</button></PageActions></div>}>
         {err ? <p className="small error" role="alert">{err}</p> : null}
         <LiveChecks />
         <div className="row">

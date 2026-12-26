@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { KIT } from '../App';
 import { api, downloadCsv, useApi } from '../api';
 import { Off } from '../TurnOn';
+import { PageActions } from '../PageHead';
 
 type Pair = { from: string; to: string; fromName: string; toName: string; state: 'asked' | 'yes' | 'no' | 'ended'; until: number; note: string; askedBy: string; by: string; mayAnswer: boolean };
 type D = { on: boolean; brands: { id: string; name: string; active: boolean }[]; apps: { id: string; name: string; brand: string }[]; pairs: Pair[] };
@@ -29,7 +30,7 @@ export function BrandCross() {
       <details className="mt"><summary className="small">Which brand each app belongs to</summary><div className="row wrap mt">{d.apps.map(a => <label key={a.id} className="small">{a.name} <select value={a.brand} disabled={busy} onChange={e => void go(() => api('/admin/brand-cross/apps', { method: 'PUT', body: { apps: { ...Object.fromEntries(d.apps.map(x => [x.id, x.brand])), [a.id]: e.target.value } } }), 'Saved successfully.')}><option value="">None</option>{live.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>)}</div></details>
       {msg ? <p className="note" role="status">{msg}</p> : null}
     </Card>
-    <Card title="Results for each brand" extra={<><select aria-label="Days" value={days} onChange={e => setDays(+e.target.value)}>{[7, 30, 90].map(x => <option key={x} value={x}>{x} days</option>)}</select> <button className="btn sm ghost" onClick={() => void go(() => downloadCsv(`/admin/brand-cross/report.csv?days=${days}`, 'brands.csv'), 'Downloaded')}>Download</button></>}>
+    <Card title="Results for each brand" extra={<><select aria-label="Days" value={days} onChange={e => setDays(+e.target.value)}>{[7, 30, 90].map(x => <option key={x} value={x}>{x} days</option>)}</select> <PageActions><button className="btn sm ghost" onClick={() => void go(() => downloadCsv(`/admin/brand-cross/report.csv?days=${days}`, 'brands.csv'), 'Downloaded')}>Download</button></PageActions></>}>
       {rep.error ? <Off r={rep} /> : !rep.data ? <p className="loading">Loading…</p> : !rep.data.rows.length ? <p className="muted small">No promotions of our own brands yet.</p> :
         <table className="tbl"><thead><tr><th>Shown by</th><th>Brand shown</th><th>Promotions</th><th>Views</th><th>People</th><th>Taps</th><th>Stayed</th></tr></thead><tbody>{rep.data.rows.map(x => <tr key={x.from + x.to}><td>{x.fromName}</td><td>{x.own ? 'itself' : x.toName}</td><td>{x.promotions}</td><td>{x.views}</td><td>{x.people}</td><td>{x.taps}</td><td>{x.stayed}</td></tr>)}</tbody></table>}
       <p className="muted small">Counted from what was really shown. “Stayed” is counted only while tap results are switched on in Settings.</p></Card></>;

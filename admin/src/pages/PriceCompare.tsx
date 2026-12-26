@@ -4,6 +4,7 @@ import { ask, sure } from '../Ask';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { PageActions } from '../PageHead';
 
 type Partner = { id: string; name: string; enabled: boolean; hosts: string[] | null; affParam: string | null; affTag: string | null; hasKey: boolean; offers?: number };
 type Product = { id: string; title: string; brand: string; category: string; from: string; hidden: boolean };
@@ -64,7 +65,7 @@ export function PriceComparePage() {
   const [q, setQ] = useState(''); const [open, setOpen] = useState<string | null>(null);
   const items = useApi<Product[]>(`/admin/compare/products?q=${encodeURIComponent(q.slice(0, 80))}`);
   return <>
-    <Card title="Shops" extra={<button className="btn sm" onClick={() => setEdit(NEW)}>Add a shop</button>}>
+    <Card title="Shops" extra={<PageActions><button className="btn sm" onClick={() => setEdit(NEW)}>Add a shop</button></PageActions>}>
       <Gate rs={[shops]}>{() => shops.data!.length ? <table><thead><tr><th>Shop</th><th>Websites</th><th>Offers</th><th>State</th><th /></tr></thead><tbody>{shops.data!.map(p => <tr key={p.id}>
         <td><b>{p.name}</b></td><td className="small">{(p.hosts ?? []).join(', ')}</td><td className="num">{p.offers ?? 0}</td>
         <td>{p.enabled ? <Pill tone="mint">Shown</Pill> : <Pill tone="gray">Off</Pill>} {p.hasKey ? null : <Pill tone="amber">No key</Pill>}</td>

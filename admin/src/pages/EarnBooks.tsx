@@ -11,6 +11,7 @@ import { CreatorMoney, StoreAccess } from './StaffTools';
 import { KIT } from '../App';
 import { api, useApi, downloadCsv, useShows } from '../api';
 import { codeWord } from '../plainWords';
+import { PageActions } from '../PageHead';
 
 const paise = (n: number) => '₹' + (n / 100).toLocaleString('en-IN', { minimumFractionDigits: n % 100 ? 2 : 0, maximumFractionDigits: 2 });
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
@@ -86,7 +87,7 @@ function Liability() {
       <Kpi label="Available now" value={paise(r.data!.creators.reduce((a, c) => a + c.available, 0))} />
       <Kpi label="Pending (refund window)" value={paise(r.data!.creators.reduce((a, c) => a + c.pending, 0))} />
       <Kpi label="Payouts requested" value={paise(r.data!.creators.reduce((a, c) => a + c.payoutRequested, 0))} /></div>
-    <Card title="Owed to creators" extra={<><button className="btn sm ghost" onClick={() => downloadCsv('/admin/books/liability?format=csv&limit=1000', 'creator-liability.csv').catch(e => setErr(e.message))}>Download CSV</button> <button className="btn sm ghost" onClick={() => downloadCsv('/admin/books/liability?format=xlsx&limit=1000', 'creator-liability.xlsx').catch(e => setErr(e.message))}>Excel</button></>}>
+    <Card title="Owed to creators" extra={<><PageActions><button className="btn sm ghost" onClick={() => downloadCsv('/admin/books/liability?format=csv&limit=1000', 'creator-liability.csv').catch(e => setErr(e.message))}>Download CSV</button></PageActions> <button className="btn sm ghost" onClick={() => downloadCsv('/admin/books/liability?format=xlsx&limit=1000', 'creator-liability.xlsx').catch(e => setErr(e.message))}>Excel</button></>}>
       {err && <p className="note">{err}</p>}
       <table><thead><tr><th>Creator</th><th className="r">Available</th><th className="r">Pending</th><th className="r">Held</th><th className="r">Requested</th><th className="r">Owed</th><th className="r">Paid to date</th><th /></tr></thead><tbody>
         {r.data!.creators.map(c => <tr key={c.creatorId}><td className="mono">{c.handle || c.creatorId}</td><td className="r num">{paise(c.available)}</td><td className="r num">{paise(c.pending)}</td>
