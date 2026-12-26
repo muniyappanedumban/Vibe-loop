@@ -678,7 +678,7 @@ export function NewPost({ navigation, route }: any) {
             <Field placeholder={$t("app.screens.Studio.question_e_g_dosa_or_idli", "Question (e.g. Dosa or idli?)")} value={pollQ} onChangeText={setPollQ} maxLength={80} />
             <Field placeholder={$t("app.screens.Studio.options_comma_separated_2_4", "Options, comma separated (2–4)")} value={pollO} onChangeText={setPollO} />
             <QuizPick options={pollO.split(',').map(x => x.trim()).filter(Boolean).slice(0, 4)} right={quizRight} why={quizWhy} onRight={setQuizRight} onWhy={setQuizWhy} />
-            {linksOn ? <Field label={$t("app.screens.Studio.web_link", "Website or link (optional)")} placeholder="https://" value={webLink} onChangeText={setWebLink} autoCapitalize="none" keyboardType="url" maxLength={500} /> : null}
+            {linksOn ? <Field label={$t("app.screens.Studio.web_link", "Website or link (optional)")} placeholder={$t("app.screens.Studio.https", "https://")} value={webLink} onChangeText={setWebLink} autoCapitalize="none" keyboardType="url" maxLength={500} /> : null}
             <Field label={$t("app.screens.Studio.collab_drop_co_creator_id", "Collab Drop — co-creator @ID")} placeholder="@name" value={collab} onChangeText={t => setCollab(t.trim().toLowerCase())} autoCapitalize="none" />
             <ProductTagPicker value={shopTags} onChange={setShopTags} />
             <DishPicker value={dish} onChange={setDish} />

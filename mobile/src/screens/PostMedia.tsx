@@ -176,7 +176,7 @@ function PostDetailScreen({ navigation, route }: any) {
       <Header title={$t("app.screens.PostMedia.drop", "Drop")} right={focus.offered ? <Btn small kind={focus.on ? 'prism' : 'ghost'} title={focus.on ? $t("app.screens.PostMedia.focus_on", "Focus on") : $t("app.screens.PostMedia.focus", "Focus")} onPress={focus.toggle} /> : undefined} />
       {busy ? <SkeletonCard /> :
         err ? <Card><StatusPanel status={errStatus} message={err} onRetry={load} /></Card> :
-        p && gone ? <Card><Text style={T.small}>{$t("app.screens.PostMedia.you_blocked_the_person_who_shared_this_y", "You blocked the person who shared this. You can undo it in Muted &amp; blocked.")}</Text></Card> :
+        p && gone ? <Card><Text style={T.small}>{$t("app.screens.PostMedia.you_blocked_the_person_who_shared_this_y", "You blocked the person who shared this. You can undo it in Muted & blocked.")}</Text></Card> :
         p ? (<>
           <VoiceWait post={p} onDone={load} show={show} />
           {p.scheduled && !waitsForVoice(p) ? <Card style={{ marginBottom: 12 }}><Text style={{ fontWeight: '700', color: C.ink }}>{sayWith($t('app.screens.PostMedia.scheduled_for', "Scheduled for {x}"), fmt(p.publishAt!))}</Text><Text style={T.small}>{$t("app.screens.PostMedia.only_you_can_see_this_until_then", "Only you can see this until then.")}</Text></Card> : null}
