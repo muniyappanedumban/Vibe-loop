@@ -1,4 +1,5 @@
 import { MoneyTop } from '../components/MoneyTop';
+import { WaysToEarn } from '../components/WaysToEarn';
 import { plainState } from '../lib/plainState';
 import { sayWith } from '../lib/sayWith';
 import { vfs, vsp } from '../theme/tokens';
@@ -70,6 +71,7 @@ function Dashboard({ navigation }: any) {
         {err ? <Card style={{ marginTop: S.md }}><Text style={{ color: sky ? sky.c.danger : C.danger, fontWeight: '700' }}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.Earn.try_again", "Try again")} onPress={load} style={{ marginTop: 8, alignSelf: 'flex-start' }} /></Card> : null}
         {!bal && busy ? <ListLoading style={{ marginTop: 30 }} /> : null}
         {bal && tab === 'overview' ? <Overview bal={bal} st={st} navigation={navigation} reload={load} show={show} /> : null}
+        {tab === 'overview' ? <View style={{ marginTop: S.md }}><WaysToEarn navigation={navigation} not={['creator']} /></View> : null}
         {tab === 'activity' ? <Activity /> : null}
         {tab === 'statement' ? <StatementView /> : null}
       </Screen>

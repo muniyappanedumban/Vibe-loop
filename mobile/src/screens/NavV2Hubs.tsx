@@ -11,6 +11,8 @@ import { C, T } from '../theme/tokens';
 import { CC } from '../chat/theme';
 import { useConfig } from '../lib/config';
 import { sectionOn } from '../lib/sectionSwitches';
+import { WaysToEarn } from '../components/WaysToEarn';
+import { waysFor } from '../lib/waysToEarn';
 
 type E = { route: string; title: string; sub: string; /** its switch in Extras */ flag?: string };
 /** Hidden exactly when the screen behind it is switched off (components/Gate.tsx) or left out of Extras. */
@@ -43,9 +45,10 @@ const WORK: (E & { icon: ChatIconName })[] = [
   { route: 'MyReceipts', title: 'My receipts', sub: 'Every payment that went through', icon: 'key' },
 ];
 export function WorkHub({ navigation }: any) {
-  const xs = useAvailable(navigation, WORK) as typeof WORK;
+  const xs = useAvailable(navigation, WORK) as typeof WORK, f = useConfig(s => s.cfg.features) as any, earn = waysFor(f, r => sectionOn(r, f)).length > 0;
   return <CScreen><CHeader title={$t("app.screens.NavV2Hubs.work", "Work")} sub={$t("app.screens.NavV2Hubs.work_chats_stay_separate_from_personal_o", "Work chats stay separate from personal ones")} />
+    <WaysToEarn navigation={navigation} />
     {xs.length ? xs.map(x => <CCard key={x.route} style={{ marginBottom: 8 }}><CRow icon={x.icon} title={x.title} sub={x.sub} onPress={() => navigation.navigate(x.route)} /></CCard>)
-      : <View><Text style={{ color: CC.inkSoft }}>{$t("app.screens.NavV2Hubs.work_tools_aren_t_switched_on_yet", "Work tools aren't switched on yet.")}</Text></View>}
+      : earn ? null : <View><Text style={{ color: CC.inkSoft }}>{$t("app.screens.NavV2Hubs.work_tools_aren_t_switched_on_yet", "Work tools aren't switched on yet.")}</Text></View>}
   </CScreen>;
 }

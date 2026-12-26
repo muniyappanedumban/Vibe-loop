@@ -32,6 +32,7 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
     { route: 'ShopStoreHome', label: 'Store', sub: 'Your own shop', icon: 'shop', needs: 'shop' },
     { route: 'ShopHome', label: 'Shopping', sub: 'Products, food and shops near you', icon: 'shop', needs: 'shop' },
     { route: 'TravelHome', label: 'Travel', sub: 'Places, trips and ways to go', icon: 'compass', needs: 'travelHome' },
+    { route: 'DriverWork', label: 'Drive with LoopVib', sub: 'Your jobs, your day and your papers', icon: 'send', needs: 'shopDrivers' },
     { route: 'LiftGo', label: 'Lift', sub: 'Rides you share', icon: 'pin', needs: 'lift' },
     { route: 'WorthItCompare', label: 'Worth it', sub: 'Compare the products you saved', icon: 'bulb' },
     { route: 'Jobs', label: 'Jobs', sub: 'Openings and your applications', icon: 'archive' },
