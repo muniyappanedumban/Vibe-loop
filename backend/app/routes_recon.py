@@ -73,10 +73,13 @@ def rupees(p: int) -> str:
     from .raji_bills import rs
     return rs(p)
 
-def may_go_back(db: Session, o: M.Order) -> bool:
-    """Paid, or cancelled and the money came all the same (routes_money.late)."""
+def came(db: Session, o: M.Order) -> int:
+    """What came for this payment and may go back: all of a paid one; of a cancelled one what arrived all the same, which can be another amount (routes_money.owe_back)."""
     from .routes_money import AFTER
-    return o.status == "paid" or o.status == "voided" and db.get(M.KV, (AFTER, o.id)) is not None
+    if o.status == "voided": k = db.get(M.KV, (AFTER, o.id)); return int(k.value["amount"]) if k else 0
+    return o.amount
+
+def may_go_back(db: Session, o: M.Order) -> bool: return o.status == "paid" or o.status == "voided" and came(db, o) > 0
 
 def ways(db: Session, orders: list[M.Order]) -> dict[str, str]:
     """How the money of each payment goes back. test: at once, through the test gateway. gateway: through the payment company, from the Refunds page (refundSend, OFF).
@@ -97,7 +100,7 @@ def order_back(oid: str, a: M.User = Depends(perm("refunds")), db: Session = Dep
     if not o: raise HTTPException(404, "There is no payment with this number")
     done, coming = refunded_sum(db, oid), refunded_sum(db, oid, ("requested", "processing"))
     return {"id": o.id, "name": NAMES.get(o.kind, o.kind), "amount": o.amount, "status": o.status, "paidAt": o.paid_at, "provider": o.provider, "test": o.test_mode, "send": ways(db, [o])[o.id],
-            "back": done, "coming": coming, "left": max(0, o.amount - done - coming) if may_go_back(db, o) else 0}
+            "back": done, "coming": coming, "left": max(0, came(db, o) - done - coming) if may_go_back(db, o) else 0, **({"came": came(db, o)} if o.status == "voided" else {})}
 
 class RefundIn(BaseModel):
     orderId: str = Field(max_length=40)
@@ -123,7 +126,7 @@ def create_refund(b: RefundIn, a: M.User = Depends(perm("refunds")), db: Session
     if not may_go_back(db, o): raise HTTPException(409, f"Only paid orders can be refunded (status: {o.status})")
     if o.provider == "play": raise HTTPException(409, "Google Play took this payment. Refund it in Play Console: it is written down here by itself within an hour.")
     case = _RR.case_for(db, o, b.ticket) if b.ticket else None   # under the order's lock: one request is answered once
-    remaining = o.amount - refunded_sum(db, o.id, LIVE)
+    whole = came(db, o); remaining = whole - refunded_sum(db, o.id, LIVE)
     amount = b.amount or remaining
     if remaining <= 0: raise HTTPException(409, "Order is already fully refunded or has refunds pending")
     if amount > remaining: raise HTTPException(400, f"Only {rupees(remaining)} of this payment can still go back")
@@ -136,7 +139,7 @@ def create_refund(b: RefundIn, a: M.User = Depends(perm("refunds")), db: Session
         raise HTTPException(400, {"message": "Say which line this refund pays back", "lines": [*ids, "other"]})
     from . import service_credits as SC
     from . import makerchecker as MC  # threshold is on the order's total refunded incl. this one, so splitting a refund doesn't dodge it
-    if (g := MC.gate(db, a, "refund", "refund.create", {**b.model_dump(), "amount": amount}, o.amount - remaining + amount, f"refund {amount} on order {o.id} — {b.reason}")): return g
+    if (g := MC.gate(db, a, "refund", "refund.create", {**b.model_dump(), "amount": amount}, whole - remaining + amount, f"refund {amount} on order {o.id} — {b.reason}")): return g
     r = R.Refund(order_id=o.id, amount=amount, reason=b.reason.strip(), requested_by=a.handle)
     db.add(r); db.flush()
     if was and was.amount == amount: db.add(M.KV(ns=AGAIN, key=r.id, value={"of": was.id}))      # another amount is a part, or something else: then the sums decide (over)
@@ -278,7 +281,7 @@ def send_refund(rid: str, a: M.User = Depends(perm("refunds.approve")), db: Sess
     if not r: raise HTTPException(404, "Refund not found")
     if r.status != "requested": raise HTTPException(409, f"Refund is {r.status}")
     if o and not may_go_back(db, o): raise HTTPException(409, f"This order is {o.status}; check the gateway before sending money back")
-    if o and refunded_sum(db, o.id, LIVE) > o.amount: raise HTTPException(409, "Another refund of this order is held or paid, so this one would send back more than was paid. Mark it failed")
+    if o and refunded_sum(db, o.id, LIVE) > came(db, o): raise HTTPException(409, "Another refund of this order is held or paid, so this one would send back more than was paid. Mark it failed")
     if not o or not o.provider_ref: raise HTTPException(409, "Order has no provider payment reference — refund it manually")
     from . import sandbox
     if o.provider_ref.startswith("sbx_") and sandbox.enabled():  # sandbox payment → sandbox refund, settles at once
@@ -389,7 +392,7 @@ def ledger_check(db: Session) -> tuple[dict, list]:
     in_wallet = and_(O.kind == "ad_topup", O.status != "voided", or_(rf > 0, O.status == "chargeback"), ~exists().where(W.order_id == O.id, W.kind == "topup_back"))
     stale = and_(O.status == "created", O.at < now - STALE_MS); serious = or_(
         and_(O.status.in_(("creating", "unknown")), O.at < now - 3_600_000), and_(done, or_(O.paid_at.is_(None), O.fee < 0, O.fee > O.amount, no_sub)), in_wallet,
-        rf > O.amount, and_(O.status == "refunded", rf < O.amount), and_(O.status == "paid", O.amount > 0, rf >= O.amount))
+        and_(rf > O.amount, O.status != "voided"), and_(O.status == "refunded", rf < O.amount), and_(O.status == "paid", O.amount > 0, rf >= O.amount))
     look = select(O, rf, no_sub, in_wallet).outerjoin(back, back.c.order_id == O.id).where(~O.note.startswith("demo"))
     rows = db.execute(look.where(serious).order_by(O.at.desc()).limit(MOST)).all()
     rows += db.execute(look.where(~serious, or_(stale, and_(done, O.test_mode.is_(True)))).order_by(O.at.desc()).limit(MOST - len(rows))).all() if len(rows) < MOST else []
@@ -404,7 +407,7 @@ def ledger_check(db: Session) -> tuple[dict, list]:
             if lost: issues.append(_issue("subscription_missing", "error", o.id, "Paid subscription order has no subscription row"))
             if o.test_mode: issues.append(_issue("test_mode_paid", "info", o.id, "Paid in provider test mode — no real money"))
         if kept: issues.append(_issue("topup_refund_in_wallet", "error", o.id, "The money went back, but it is still in the ad wallet (from before this was taken out by itself)"))
-        if ref > o.amount: issues.append(_issue("over_refunded", "error", o.id, f"Refunded {ref} > amount {o.amount}"))
+        if ref > (came(db, o) if o.status == "voided" else o.amount): issues.append(_issue("over_refunded", "error", o.id, f"Refunded {ref} > amount {o.amount}"))
         if o.status == "refunded" and ref < o.amount: issues.append(_issue("refund_status_mismatch", "error", o.id, f"Marked refunded but only {ref} of {o.amount} processed"))
         if o.status == "paid" and o.amount and ref >= o.amount: issues.append(_issue("refund_status_mismatch", "warn", o.id, "Fully refunded but still marked paid"))
     for r in db.scalars(select(R.Refund).where(R.Refund.status == "processing", R.Refund.provider_ref.is_(None))):

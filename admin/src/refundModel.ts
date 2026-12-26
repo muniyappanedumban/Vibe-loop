@@ -3,7 +3,7 @@ export type Way = 'test' | 'gateway' | 'hand';
 export type Refund = { id: string; orderId: string; amount: number; reason: string; status: string; providerRef: string | null; requestedBy: string; processedBy: string | null; at: number; processedAt: number | null;
   name?: string; orderAmount?: number; orderStatus?: string; provider?: string; test?: boolean; send?: Way; /** a failed one: the refund that took its place, or 'mistake': it was never meant to go */ again?: string };
 /** One payment, read before an amount is typed (GET /admin/money/orders/{id}/back). */
-export type Back = { id: string; name: string; amount: number; status: string; paidAt: number | null; provider: string; test: boolean; send: Way; back: number; coming: number; left: number };
+export type Back = { id: string; name: string; amount: number; status: string; paidAt: number | null; provider: string; test: boolean; send: Way; back: number; coming: number; left: number; /** a cancelled payment: what arrived for it all the same */ came?: number };
 
 export const money = (p: number) => '₹' + (p / 100).toLocaleString('en-IN', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 });
 /** '' = everything that is left (null). A number that can't be read is never "everything": it is a mistake (undefined). */
@@ -21,7 +21,7 @@ export function amountProblem(typed: string, b: Back): string {
 /** The button names the sum it writes down, so an empty field is never a surprise. */
 export const recordWord = (typed: string, b: Back): string => { const p = paiseOf(typed); return p === undefined ? 'Record a refund' : p === null || p === b.left ? `Record a refund of all ${money(b.left)}` : `Record a refund of ${money(p)}`; };
 /** One line about the payment: what it was, what went back, what is left. */
-export const backLine = (b: Back): string => [`${b.name}, ${money(b.amount)}`, b.test && 'test payment, no real money', b.back > 0 && `${money(b.back)} has gone back`, b.coming > 0 && `${money(b.coming)} is on its way back`, b.status === 'voided' && b.left > 0 && 'paid after it was cancelled', (b.status === 'paid' || b.left > 0) && `${money(b.left)} can still go back`].filter(Boolean).join(' · ');
+export const backLine = (b: Back): string => [`${b.name}, ${money(b.amount)}`, b.test && 'test payment, no real money', b.back > 0 && `${money(b.back)} has gone back`, b.coming > 0 && `${money(b.coming)} is on its way back`, b.status === 'voided' && b.left > 0 && `cancelled, but ${money(b.came ?? b.amount)} came`, (b.status === 'paid' || b.left > 0) && `${money(b.left)} can still go back`].filter(Boolean).join(' · ');
 /** "₹99 of ₹499" for a part; the whole amount alone. */
 export const partOf = (r: Refund): string => r.orderAmount && r.amount < r.orderAmount ? `${money(r.amount)} of ${money(r.orderAmount)}` : money(r.amount);
 /** The button that sends it, or null: then staff send it by hand and write its number. */

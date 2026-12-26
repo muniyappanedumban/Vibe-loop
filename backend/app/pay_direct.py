@@ -198,7 +198,24 @@ def checks(state: str = "waiting", a: M.User = Depends(perm("finance.read")), db
     from .utr_statement import in_bank
     bank = in_bank(db, out); return {"items": [{**x, "inBank": bank.get(x["orderId"])} for x in out]}      # inBank: the UTR of theirs a bank statement has shown with this amount
 
-class CheckIn(BaseModel): ok: bool; note: str = Field(min_length=3, max_length=300); utr: str | None = Field(None, pattern=r"^\d{12}$")
+class CheckIn(BaseModel):
+    came: int | None = Field(None, gt=0, le=100_000_000)      # with ok false: this number is in the bank, but with another amount (paise)
+    ok: bool; note: str = Field(min_length=3, max_length=300); utr: str | None = Field(None, pattern=r"^\d{12}$")
+
+def _other(db: Session, r: M.KV, v: dict, b: CheckIn, a: M.User, oid: str) -> dict:
+    """The number is in the bank with another amount. It pays nothing: the payment is cancelled, the money stands in the books as owed to the payer, and they are told to pay the right amount."""
+    from . import pay_orders as PO, utr_statement as US
+    from .routes_money import owe_back
+    if b.ok or b.came == int(v.get("amount") or 0): raise HTTPException(422, {"code": "same_amount", "message": "This is the right amount. Press Paid"})
+    if b.utr and b.utr not in sent(v): raise HTTPException(422, {"code": "not_sent", "message": "The payer didn't send this UTR"})
+    v = found(v, b.utr or v["utr"])
+    if db.scalar(select(M.KV.key).where(M.KV.ns == NS, M.KV.key != oid, M.KV.value["utr"].as_string() == v["utr"], M.KV.value["state"].as_string() == "paid").limit(1)): raise HTTPException(409, {"code": "utr_used", "message": "This UTR already paid another order"})
+    if US.on(db, "utrStatementOnly") and not US.seen(db, v["utr"], b.came): raise HTTPException(409, {"code": "no_statement", "message": "The bank statement doesn't show this UTR and amount yet. Import the statement first"})
+    o = PO.locked(db, oid)
+    if not o or o.status not in ("created", "voided") or not owe_back(db, o, b.came, f"another amount than the price of {o.amount / 100:.2f}: to give back"): raise HTTPException(409, {"code": "not_open", "message": "This payment is finished already"})
+    o.status = "voided"; v.update(state="paid", by=a.handle, note=f"another amount came: {b.note}"[:300], came=b.came, done=M.now_ms()); r.value = v
+    db.add(M.Notice(user_id=v["uid"], kind="payment", title="You sent a different amount", body=f"₹{b.came / 100:,.2f} reached us, but the price is ₹{o.amount / 100:,.2f}. We are sending your money back. Please pay again with the exact amount.", route="PaymentResult", params={"orderId": oid}))
+    audit(db, a.handle, "pay.utr_check", f"{oid} another amount {b.came}: {b.note}"[:300]); db.commit(); return {"ok": True, "state": "other_amount"}
 
 @router.post("/admin/money/utr-checks/{oid}")
 def check(oid: str, b: CheckIn, a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)):
@@ -206,6 +223,7 @@ def check(oid: str, b: CheckIn, a: M.User = Depends(perm("finance")), db: Sessio
     r = kv_lock(db, NS, oid, {}); v = dict(r.value or {})
     if not v.get("utr"): raise HTTPException(404, "Not found")
     if v.get("state") != "waiting" and not (b.ok and v.get("state") == "refused"): raise HTTPException(409, {"code": "done", "message": f"Already {v.get('state')}"})
+    if b.came is not None: return _other(db, r, v, b, a, oid)
     if b.ok:
         if b.utr and b.utr not in sent(v): raise HTTPException(422, {"code": "not_sent", "message": "The payer didn't send this UTR"})
         v = found(v, b.utr or v["utr"])

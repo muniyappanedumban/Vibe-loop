@@ -224,12 +224,14 @@ def late(db: Session, o: M.Order, ans: dict | None = None):
     from .pay_orders import alert, locked
     alert(db, o, f"a payment event arrived for an order that is {o.status}; check whether money was taken")
     if o.status != "voided" or (ans or {}).get("state") != "paid" or (ans.get("paid") if ans.get("paid") is not None else o.amount) < o.amount: return
-    o = locked(db, o.id)
-    if db.get(M.KV, (AFTER, o.id)): return
+    if owe_back(db, locked(db, o.id), o.amount, "paid after it was cancelled: to give back"): alert(db, o, "the money of this cancelled payment arrived: give it back on the Refunds page")
+
+def owe_back(db: Session, o: M.Order, amount: int, memo: str) -> bool:
+    """Money came for a cancelled order: it stands in the books as owed to the payer, once. The caller holds the order."""
+    if db.get(M.KV, (AFTER, o.id)): return False
     from .journal import post, till
-    db.add(M.KV(ns=AFTER, key=o.id, value={"amount": o.amount, "at": M.now_ms()}))
-    post(db, "late_money", [(till(o), None, o.amount), ("to_give_back", None, -o.amount)], idem=f"late:{o.id}", ref=o.id, memo="paid after it was cancelled: to give back", currency=o.currency, test_mode=o.test_mode)
-    alert(db, o, "the money of this cancelled payment arrived: give it back on the Refunds page")
+    db.add(M.KV(ns=AFTER, key=o.id, value={"amount": amount, "at": M.now_ms()}))
+    post(db, "late_money", [(till(o), None, amount), ("to_give_back", None, -amount)], idem=f"late:{o.id}", ref=o.id, memo=memo, currency=o.currency, test_mode=o.test_mode); db.flush(); return True
 
 REPEATED = ("tip", "gift", "ad_topup", "shop_wallet")   # kinds people rightly buy again, also with two pages open
 def same_thing(o: M.Order):
