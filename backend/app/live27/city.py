@@ -3,7 +3,7 @@
 ENGINES = [
     ("callWindow", "window1", "hush", "normal", ["calls"], "One window in a call", "Both people of a call wipe and write on the same cold glass. The lines live only inside the call and are not stored."),
     ("callStage", "callset", "hush", "normal", ["calls"], "Call as a film", "A running call looks like a film on your own phone: a tap is the next camera. Nothing is sent or recorded."),
-    ("streetStage", "streetst", "glow", "normal", ["live"], "Street stage", "A live show whose host said it is for their Hood stands on a stage. A tap sends a real reaction. No place is shown."),
+    ("streetStage", "streetst", "glow", "normal", ["live"], "Street stage", "A live show whose host said it is for their neighbourhood group stands on a stage. A tap sends a real reaction. No place is shown."),
     ("walkHome", "walk", "hush", "safety", ["liveLocation", "onMyWay"], "Walk me home", "Chosen friends stay with a person on the way. Whoever lets go of the button is asked first, then the friends are told."),
     ("fanRiver", "river9", "glow", "normal", [], "Fan river", "A person's real followers as lights in a river. A name is shown only for a follower who said yes to it."),
     ("skillReel", "skill", "glow", "normal", [], "Skill film", "Photos of your own work become a short opening like in a film, with your name and your craft. Nothing leaves the phone."),
@@ -22,7 +22,7 @@ OPTIONS = [
     ("walkHome", "walkRestSecs", "r", "Walk me home: seconds of rest after \"I am fine\"", "int", 120, "Then we ask again.", {"min": 30, "max": 600}, 1),
     ("fanRiver", "fanLights", "n", "Fan river: at most so many lights", "int", 420, "Never more lights than followers.", {"min": 150, "max": 600}, 1),
     ("skillReel", "reelSecs", "s", "Skill film: seconds for each shot", "int", 3, _C, {"min": 2, "max": 6}, 1),
-    ("roomKey", "keyHour", "hr", "Room key: hour when you arrive, in tenths", "int", 186, "186 = twenty-four minutes to seven in the evening. People can change it.", {"min": 60, "max": 235}, 10),
+    ("roomKey", "keyHour", "hr", "Room key: light of which hour, in tenths", "int", 186, "186 = the light of early evening. Only the light on the photo, never a time of arrival. People can change it.", {"min": 60, "max": 235}, 10),
 ]
 IN_PLACE = ("callWindow", "callStage", "streetStage", "roomKey")      # inside a call, the live list and a stay that was agreed; no way in for RAJI
 WORDS = {"walkHome": ("walk me home", "walk home with friends"), "fanRiver": ("fan river", "river of followers"), "skillReel": ("skill film", "film of my work")}
