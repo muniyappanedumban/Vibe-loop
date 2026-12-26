@@ -18,6 +18,8 @@ import { askPlace } from '../lib/placePerm';
 import { FindEachOther } from '../components/engines/live27/roadRide';
 import { useTravelOn } from '../lib/travel';
 import { clockTime } from '../lib/locale';
+import { loopWorn, mainOf, skyColors } from '../theme/skyline';
+import { useChat } from './useChat'; import { useShown } from './vault';
 
 type Show = (m: string, err?: boolean) => void;
 type Mine = { available: boolean; longest: number; groups: boolean; way?: boolean; sharing: Share[] };
@@ -108,7 +110,7 @@ export function LiveCard({ sid, until, me, show, conv }: { sid: string; until: n
 
 /** Over every page while this account shares, below the page's own top buttons (it covered the call buttons of a chat): the visible sign, the sending, and Stop. */
 export function LiveShareHost() {
-  const on = useSwitch(), of = useSession(s => s.activeId), m = useMine(), top = useSafeAreaInsets().top; const [now, setNow] = useState(Date.now()), [err, setErr] = useState(false); const list = m.of === of ? running(m.d?.sharing ?? [], now) : []; const n = list.length;
+  const on = useSwitch(), of = useSession(s => s.activeId), m = useMine(), top = useSafeAreaInsets().top; const [now, setNow] = useState(Date.now()), [err, setErr] = useState(false), [open, setOpen] = useState(false); const convs = useChat(s => s.convs), shown = useShown(); const list = m.of === of ? running(m.d?.sharing ?? [], now) : []; const n = list.length;
   useEffect(() => { useMine.setState({ of: null, d: null, last: null }); if (on && of) load(); }, [on, of]);
   useEffect(() => {
     if (!n) return; let busy = false;
@@ -120,9 +122,14 @@ export function LiveShareHost() {
   }, [n, of]);
   if (!n) return null;
   const stop = () => { setErr(false); call('POST', '/me/live-location/stop').then(load).catch(() => setErr(true)); };
-  const left = minutesLeft(Math.max(...list.map(s => s.until)), now);
+  const one = (id: string) => { setErr(false); call('POST', `/live-location/${encodeURIComponent(id)}/stop`).then(load).catch(() => setErr(true)); };
+  const left = minutesLeft(Math.max(...list.map(s => s.until)), now), ground = loopWorn() ? mainOf(skyColors('hush', 'light')).fill : '#5A55E0';
   return <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: top + 62, alignItems: 'center' }}>
-    <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, maxWidth: '94%', backgroundColor: '#5A55E0', borderRadius: 22, paddingLeft: vsp(14), paddingRight: vsp(6), paddingVertical: vsp(4) }}>
+    <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, maxWidth: '94%', backgroundColor: ground, borderRadius: 22, paddingLeft: vsp(14), paddingRight: vsp(6), paddingVertical: vsp(4) }}>
       <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(13), flexShrink: 1 }}>{err ? $t(K + 'not_stopped', "Couldn't stop it. Try again.") : $t(K + 'bar', 'Sharing your live location, {n} min left').replace('{n}', String(left))}</Text>
-      <CBtn small title={$t(K + 'stop_short', 'Stop')} onPress={stop} /></View></View>;
+      {n > 1 ? <CBtn small kind="ghost" title={open ? $t(K + 'close', 'Close') : $t(K + 'who_sees', 'Who sees it')} onPress={() => setOpen(!open)} /> : null}
+      <CBtn small title={n > 1 ? $t(K + 'stop_all', 'Stop all') : $t(K + 'stop_short', 'Stop')} onPress={stop} /></View>
+    {open && n > 1 ? <CCard style={{ width: '94%', maxWidth: 420, marginTop: S.xs, gap: S.sm }}>{list.map(s => { const name = (shown(s.convId) ? convs.find(c => c.id === s.convId)?.title : null) ?? $t(K + 'a_chat', 'A chat'); return (
+      <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}><View style={{ flex: 1, minWidth: 0 }}><Text style={ct.h3} numberOfLines={1}>{name}</Text><Text style={ct.small}>{$t(K + 'until', 'Live until {t}').replace('{t}', clock(s.until))}</Text></View>
+        <CBtn small kind="ghost" title={$t(K + 'stop_short', 'Stop')} onPress={() => one(s.id)} /></View>); })}</CCard> : null}</View>;
 }

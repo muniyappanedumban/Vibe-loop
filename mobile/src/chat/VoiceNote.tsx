@@ -23,6 +23,7 @@ import { VoiceWave } from '../components/engines/VoiceWave';
 import { VoiceSculpture } from '../components/engines/LiveReal';
 import { StoryLamp } from '../components/engines/live27/homeChat';
 import { MoModal } from '../lib/motion';
+import { loopWorn } from '../theme/skyline'; import { ON_SUN, SUN } from './loopRoom';
 
 export function useVoiceRecorder(onDone: (file: { uri: string; durationSec: number; /** how loud it was (voiceLooks) */ wave?: string; /** loudness in decibels, one for every 60 ms (only when asked for) */ loud?: number[] }) => void, onError: (m: string) => void, maxOverride?: number, /** also hand over how loud it was: lips follow it (moving people) */ meter?: boolean) {
   const looks = useSwitch('voiceLooks') || !!meter; const rec = useAudioRecorder(looks ? METERED : RecordingPresets.HIGH_QUALITY); const loud = useRef<number[]>([]); const [on, setOn] = useState(false); const noteMax = useLimit('voiceNoteMaxSec', 300); const maxSec = maxOverride ?? noteMax;   // L992 Namma Voice passes its own limit
@@ -56,8 +57,8 @@ export function VoicePlayer({ uri, me, durationSec, msgId, wave, onAt }: { uri: 
   const press = () => (st.playing ? player.pause() : (st.currentTime >= (st.duration || 0) - 0.1 && player.seekTo(0), audio.playback().then(() => player.play())));
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 220 }}>
-      <Pressable accessibilityRole="button" onPress={press} accessibilityLabel={st.playing ? 'Pause voice note' : 'Play voice note'} hitSlop={5} style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: me ? 'rgba(255,255,255,.2)' : CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}>
-        <Ev motionKey="hush.voice_playback" kind="pop" trigger={st.playing}><ChatIcon name={st.playing ? 'pause' : 'play'} size={18} color={me ? '#fff' : CC.teal} /></Ev>
+      <Pressable accessibilityRole="button" onPress={press} accessibilityLabel={st.playing ? 'Pause voice note' : 'Play voice note'} hitSlop={5} style={{ width: loopWorn() ? 42 : 38, height: loopWorn() ? 42 : 38, borderRadius: 21, backgroundColor: loopWorn() ? SUN : me ? 'rgba(255,255,255,.2)' : CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}>
+        <Ev motionKey="hush.voice_playback" kind="pop" trigger={st.playing}><ChatIcon name={st.playing ? 'pause' : 'play'} size={18} color={loopWorn() ? ON_SUN : me ? '#fff' : CC.teal} /></Ev>
       </Pressable>
       <View style={{ flex: 1 }}>
         {looks ? <VoiceWave levels={levels} at={pct / 100} look={own.voiceLook} color={me ? '#fff' : CC.teal} dim={me ? 'rgba(255,255,255,.45)' : CC.line} onJump={jump} />
