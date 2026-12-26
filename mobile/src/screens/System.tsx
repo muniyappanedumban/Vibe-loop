@@ -76,7 +76,7 @@ function QuietHoursRow({ show }: { show: (m: string, k?: any) => void }) {
   const sw = <Mo motionKey="both.r72_shared_quiet_hours_moon" trigger={n}><Toggle value={q.on} onChange={v => !busy && flip(v)} label={$t("app.screens.System.quiet_hours", "Quiet hours")} /></Mo>;
   // redesign 19 Dec (page D-settings): a violet card that deepens to night when on; the plain row stays when the new look is off
   if (sky) return <View style={{ marginBottom: S.md, borderRadius: 20, padding: vsp(16), flexDirection: 'row', alignItems: 'center', gap: S.md, backgroundColor: q.on ? '#3B2FB8' : '#6A4DFF' }}>
-    <Icon name="clock" color="#fff" /><View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: vfs(15) }}>{$t("app.screens.System.quiet_hours", "Quiet hours")}</Text><Text style={{ color: '#fff', opacity: 0.85, fontSize: vfs(12) }}>{quietWords(q)}</Text></View>{sw}</View>;
+    <Icon name="clock" color="#fff" /><View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: vfs(15) }}>{$t("app.screens.System.quiet_hours", "Quiet hours")}</Text><Text style={{ color: '#fff', fontSize: vfs(12) }}>{quietWords(q)}</Text></View>{sw}</View>;
   return <Card style={{ marginBottom: S.sm }}><Row icon="clock" title={$t("app.screens.System.quiet_hours", "Quiet hours")} sub={quietWords(q)} right={sw} /></Card>;
 }
 export function Notifications({ navigation }: any) {

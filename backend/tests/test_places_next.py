@@ -32,7 +32,8 @@ def test_places_next(client, admin, riya):
     try: assert n() == [0, 0]      # a block hides the words, both ways
     finally:
         with SessionLocal() as db: db.query(M.Edge).filter_by(user_id="usr_riya", kind="block", target="u4").delete(); db.commit()
-    for x in p["said"]: assert client.delete(f"/admin/places/pn_1/{x['kind']}/{x['id']}", headers=admin).json() == {"hidden": True}
-    assert n() == [0, 0] and client.delete("/admin/places/pn_1/visited", headers=admin).json() == {"visited": False}
+    for x in p["said"]:
+        r = client.delete(f"/admin/places/pn_1/{x['kind']}/{x['id']}", headers=admin); assert r.json() == {"hidden": True}
+    r = client.delete("/admin/places/pn_1/visited", headers=admin); assert n() == [0, 0] and r.json() == {"visited": False}
     t = client.get("/town-pages/Chennai", headers=riya).json(); assert t["places"] >= 1 and t["byKind"]["food"] >= 1
     assert client.get("/places/offers?district=Chennai", headers=riya).json()["items"] == []
