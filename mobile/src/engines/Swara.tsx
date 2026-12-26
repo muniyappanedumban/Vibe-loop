@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Animated, Platform, Pressable, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAudioPlayer } from 'expo-audio';
-import { useFeature, t as $t } from '../lib/config';
+import { t as $t, useConfig } from '../lib/config';
 import { buzz } from '../lib/comfort';
 import { openRoute } from '../lib/guard';
 import { useOneSound } from '../lib/oneSound';
@@ -55,7 +55,7 @@ function Ladder({ raga, school, want, y, seen, tone }: { raga: Raga; school: Sch
 export const SwaraTutor = withVault('SwaraTutor', SwaraTutorScreen);
 function SwaraTutorScreen(p: any) { return canHear ? <Teacher {...p} /> : <Page title={$t(K + 'title', 'Singing teacher')}><Card><Text style={T.body}>{cantHear()}</Text></Card></Page>; }
 function Teacher({ route, navigation }: any) {
-  const convId: string | undefined = route?.params?.convId, may = useChoice('swaraLessons', EVERY), share = useChoice('swaraShare', true), sends = useFeature('chat' as any) !== false; const { run, busy, toast, show } = useDo();
+  const convId: string | undefined = route?.params?.convId, may = useChoice('swaraLessons', EVERY), share = useChoice('swaraShare', true), sends = useConfig(x => x.cfg.modules.chat !== false); const { run, busy, toast, show } = useDo();
   const [k, keep] = useKept<Kept>('swara', FIRST, read), [sing, setSing] = useState<Sing>(begin), [finding, setFinding] = useState(false), [first, setFirst] = useState<string | null>(null), [over, setOver] = useState(false), [seen, setSeen] = useState(false), [tone, setTone] = useState<'right' | 'near' | 'off'>('off'), [pick, setPick] = useState<'lesson' | 'score' | null>(null);
   useEffect(() => { const c = parseEngine(route?.params?.at); if (c?.t === 'swara') keep(x => ({ ...x, id: LESSONS[c.at.lesson].id, raga: RAGA[c.at.raga], sa: c.at.sa })); }, []);
   const list = LESSONS.filter(l => may.includes(l.id)), id = may.includes(k.id) ? k.id : list[0]?.id ?? 'stairs', notes = useMemo(() => lesson(id, k.raga), [id, k.raga]), sa = SA[k.sa][1]; const y = useRef(new Animated.Value(TALL)).current, now = useRef(sing), heard = useRef<number[]>([]), look = useRef({ seen: false, tone: 'off' as 'right' | 'near' | 'off' });

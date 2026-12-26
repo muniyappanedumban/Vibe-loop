@@ -8,6 +8,8 @@ export const STATE_POINT: Record<string, [number, number]> = { JK: [33.8, 75.0],
   WB: [23.5, 87.9], JH: [23.6, 85.5], OD: [20.5, 84.4], CG: [21.3, 82.0], MP: [23.5, 78.3], GJ: [22.6, 71.7], DH: [20.3, 73.0], MH: [19.5, 75.9], KA: [14.8, 75.9], GA: [15.4, 74.0], LD: [10.6, 72.6], KL: [10.3, 76.4], TN: [11.0, 78.4], PY: [11.94, 79.8], AN: [11.7, 92.7], TG: [17.8, 79.1], AP: [15.9, 79.9], LA: [34.4, 77.4] };
 export const INDIA: [number, number] = [22, 79];
 export const pointOf = (state?: string | null): [number, number] => STATE_POINT[String(state ?? '').toUpperCase()] ?? INDIA;
+/** The state whose middle is nearest to a point; null outside India (a trip abroad has no such land in front of its sky). */
+export function stateNear(lat: number, lng: number): string | null { if (!(lat > 6 && lat < 37.5 && lng > 67.5 && lng < 98)) return null; const k = Math.cos((lat * Math.PI) / 180); return Object.entries(STATE_POINT).map(([s, [a, b]]) => [s, Math.hypot(a - lat, (b - lng) * k)] as const).sort((x, y) => x[1] - y[1])[0][0]; }
 
 export type RGB = [number, number, number];
 const hex = (h: string): RGB => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)) as RGB, str = (c: RGB) => '#' + c.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('').toUpperCase();

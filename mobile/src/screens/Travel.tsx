@@ -11,6 +11,7 @@ import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Section, Toggle
 import { FieldRow } from '../components/FieldRow';
 import { Icon, IconName } from '../components/Icon';
 import { MapCredit } from '../components/MapCredit';
+import { SkyCard } from '../engines/Sky';
 import { call } from '../lib/api';
 import { linkKey } from '../lib/linkKey';
 import { openLinkSafely } from '../lib/linkSafety';
@@ -48,6 +49,7 @@ export function TravelPlace({ navigation, route }: any) {
   return <View style={{ flex: 1 }}><Screen>
     <Header title={pl?.name ?? q.name ?? 'Place'} sub={[word(pl?.kind), pl?.area].filter(Boolean).join(', ') || undefined} />
     <LoadState loading={!v && !err} err={err} onRetry={load} />
+    {here ? <SkyCard where="travel" title={$t('app.screens.Travel.sky_there', 'The sky there now')} at={here} /> : null}
     {v ? <>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>
         {here && cityOn ? <Chip icon="layers" label={$t("app.screens.CityMap.title", "City view")} onPress={() => navigation.navigate('CityMap', { side, lat: here.lat, lng: here.lng })} /> : null}
