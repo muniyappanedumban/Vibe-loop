@@ -119,8 +119,8 @@ def test_a_website_ad_follows_the_rules_of_the_app(client, admin, riya):
     assert _shown(client) is None      # nothing left to spend
     with SessionLocal() as db: db.add(A.AdWalletEntry(advertiser_id="na_a", kind="topup", amount=100_000, idem="na-web-again")); db.commit()
     assert _shown(client)
-    cfg(client, admin, {"features": {"ads": False}}); assert _shown(client) is None      # paid ads are closed
-    cfg(client, admin, {"features": {"ads": True}}); assert _shown(client)
+    cfg(client, admin, {"features": {"webAds": True, "money": True, "ads": False}}); assert _shown(client) is None      # paid ads are closed
+    cfg(client, admin, {"features": {"webAds": True, "money": True, "ads": True}}); assert _shown(client)
     _on_the_website(client, admin, districts=["Salem"]); assert _shown(client) is None      # the business's own rule: some districts only
     r = client.get("/business/campaigns/na_w/next", headers=riya).json(); assert r["webFits"] is False and r["webOpen"]["web_watch"] is True
 

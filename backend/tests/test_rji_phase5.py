@@ -27,7 +27,7 @@ def test_support_answers_or_opens_a_real_ticket(client, riya, admin, on):
     finally: client.put("/admin/support/contacts", headers=admin, json={})
 
 def test_a_person_can_always_be_reached_also_when_todays_questions_are_used_up(client, riya, admin, on):
-    assert client.put("/admin/rji/users/usr_riya", headers=admin, json={"limits": {"support": 1}}).status_code == 200
+    assert client.put("/admin/rji/entitlements", headers=admin, json={"support": {"free": 1}}).status_code == 200      # a number a day, when the admin wants one
     ask = lambda: client.post("/rji/support/ask", headers=riya, json={"question": "zzqx plorf wibble"})  # noqa: E731
     assert ask().status_code == 200 and ask().status_code == 429
     for n in range(2):
