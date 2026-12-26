@@ -975,7 +975,7 @@ def verify_guardian_consent(b: CodeIn, u: M.User = Depends(current_user), db: Se
 PRIV = perm("privacy")
 @router.get("/admin/guardian-consent")
 def admin_guardian_list(status: str | None = None, a: M.User = Depends(PRIV), db: Session = Depends(get_db)):
-    from sqlalchemy import and_, case
+    from sqlalchemy import case
     from .kvutil import kv_ms
     st = func.coalesce(M.KV.value["status"].as_string(), "none"); asked = st == "requested"; on = and_(M.KV.ns == GC_NS, M.KV.key == M.User.id)
     teens = lambda *cols: select(*cols).select_from(M.User).outerjoin(M.KV, on).where(M.User.profile["teen"].as_boolean() == True)      # noqa: E712, E731

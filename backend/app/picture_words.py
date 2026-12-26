@@ -14,7 +14,7 @@ from .db import get_db
 from .kvutil import kv_lock, kv_ms, kv_put
 from .perms import perm
 from .ratelimit import write_limit
-from .security import audit, current_user
+from .security import audit
 
 KEY, NS, NONE, DAYS = "pictureWords", "picwords", "picnone", 14
 log, router = logging.getLogger("vibeloop.words"), APIRouter(tags=["picture-words"])

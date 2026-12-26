@@ -71,9 +71,11 @@ const RoundMark = () => <Svg width={24} height={18} viewBox="0 0 24 18" accessib
 
 type Way = 'walk' | 'plate' | 'tap';
 let Motion: any = null; try { Motion = Platform.OS === 'web' ? null : require('expo-sensors').DeviceMotion; } catch { /* not in this build */ }
+const Cam: any = Platform.OS === 'web' ? WebCam : (() => { try { return require('expo-camera'); } catch { return null; } })();
+const useCamPermission: () => [any, () => Promise<any>] = Cam ? Cam.useCameraPermissions : () => [null, async () => null];
 /** The camera of the store: a ring with one place for each photo; it takes them by itself while one walks round the thing or turns it on a plate. */
 function Shoot({ n, onDone, onClose }: { n: number; onDone: (l: Copy[]) => void; onClose: () => void }) {
-  const Cam = Platform.OS === 'web' ? WebCam : (() => { try { return require('expo-camera'); } catch { return null; } })(); const [perm, ask] = Cam ? Cam.useCameraPermissions() : [null, async () => null]; const calm = useReduceMotion();
+  const [perm, ask] = useCamPermission(); const calm = useReduceMotion();
   const [way, setWay] = useState<Way>(Motion ? 'walk' : 'tap'), [going, setGoing] = useState(false), [l, setL] = useState<Copy[]>([]), [ghost, setGhost] = useState(true), [say, setSay] = useState<'' | 'fast' | 'turn' | 'still'>(''), [size, setSize] = useState<string | undefined>(), [err, setErr] = useState('');
   const cam = useRef<any>(null), live = useRef(true), taking = useRef(false), angle = useRef(0), last = useRef(0), have = useRef<Copy[]>([]), dot = useRef(new Animated.Value(0)).current, flash = useRef(new Animated.Value(0)).current, kept = useRef(false); have.current = l;
   useEffect(() => { live.current = true; if (Cam && !perm?.granted) void ask(); stayAwake(true, 'spin'); return () => { live.current = false; stayAwake(false, 'spin'); if (!kept.current) have.current.forEach(x => forget(x.uri)); }; }, []);

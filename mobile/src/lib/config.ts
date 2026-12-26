@@ -108,6 +108,8 @@ export const plain = (s: string): string => (useConfig.getState().cfg.features?.
  *  backend/tests/test_app_feature_keys.py, which also proves every key read here by name is sent). */
 const flagOn = (s: Pick<S, 'cfg'>, key: string) => s.cfg.features[key] === true;
 export const useFeature = (key: string) => useConfig(s => flagOn(s, key));
+/** 'a|b': on when any of them is. */
+export const useAnyFeature = (keys: string) => useConfig(s => keys.split('|').some(k => flagOn(s, k)));
 export const feature = (key: string) => flagOn(useConfig.getState(), key);
 export const useScreenOn = (key: string) => useConfig(s => s.cfg.screens[key] !== false);
 // Explore (Drift) is the discover section: its admin switch hides the tab (sectionSwitches covers stack routes).

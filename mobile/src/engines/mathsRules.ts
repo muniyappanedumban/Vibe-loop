@@ -120,7 +120,6 @@ export function line(p: Poly): string {
   return ks.map((k, i) => { const v = p[k], a = { n: Math.abs(v.n), d: v.d }, c = k && is(a, 1) ? '' : k && a.d > 1 && !(point && ends(a)) ? `(${T(a)})` : T(a); return `${i ? (v.n < 0 ? ' − ' : ' + ') : v.n < 0 ? '−' : ''}${c}${name(k)}`; }).join('');
 }
 const bottoms = (...ps: Poly[]) => ps.flatMap(p => Object.values(p)).reduce((l, v) => lcm(l, v.d), 1);
-const at = (p: Poly, s: string, v: Num): Num => Object.keys(p).reduce((a, k) => add(a, [...k].reduce((x, c) => (c === s ? mul(x, v) : x), p[k])), ZERO);
 /** A bracket with a letter in it has to be opened. */
 const opens = (n: Node): boolean => (n.t === 'n' || n.t === 'v' ? false : n.t === 'o' ? (!!n.par && vars(n).size > 0 && n.o !== '/') || opens(n.a) || opens(n.b) : (n.t === '-' && !!n.par && vars(n).size > 0) || opens(n.a));
 type Eq = { a: Node; b: Node };

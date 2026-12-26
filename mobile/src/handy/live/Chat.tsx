@@ -30,7 +30,7 @@ export function ChatHelp({ c, msgs, txt, setTxt, sealed, plain, expSec, setExpSe
   useEffect(() => { if (!(sleep || rhythm) || !f?.id || !online()) return; let live = true; call<{ ok: string[]; wakes: number | null }>('GET', `/handy/with/${encodeURIComponent(f.id)}`).then(r => { if (live) setW(r); }).catch(() => {}); return () => { live = false; }; }, [sleep, rhythm, f?.id]);
   // "Gone after 1 hour" was chosen here for one message only: when that message is out, the chat is as it was.
   const newest = useMemo(() => [...msgs].reverse().find(m => m.from === 'me')?.id ?? '', [msgs]); useEffect(() => { if (mine.current !== null && mine.current !== newest) { mine.current = null; setExpSec(0); } }, [newest]);
-  const words = (m: M) => m.plain ?? m.text; const last = msgs[msgs.length - 1], quiet = last ? (Date.now() - last.at) / DAY : 0;
+  const last = msgs[msgs.length - 1], quiet = last ? (Date.now() - last.at) / DAY : 0;
   const hours = useMemo(() => { if (!rhythm || !w?.ok.includes('chat-reply-rhythm') || last?.from !== 'me' || Date.now() - last.at > DAY) return null; const t = msgs.filter(m => m.from !== 'me' && m.kind !== 'system').slice(-80); if (t.length < 10) return null; const h = usualHours(t.map(m => new Date(m.at).getHours())); return h.length && h[0][1] >= 3 ? h[0][0] : null; }, [rhythm, w, last?.id, msgs.length]);
   const say = (id: string, tag: string, big: string, sub: string | undefined, acts?: Act[], icon?: any, more?: React.ReactNode) => <Strip key={tag} side="hush" id={id} icon={icon} navigation={navigation} big={big} sub={sub} acts={acts} onClose={() => setDone(x => [...x, tag])}>{more}</Strip>;
   const x = rest.trim(), new_ = (tag: string) => !done.includes(tag);

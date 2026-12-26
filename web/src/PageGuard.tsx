@@ -3,11 +3,11 @@ import { isGone, loadAgain } from './brokenPage';
 
 /** One part that breaks never leaves an empty white page: the menu stays and the page says what to do. A page whose file is gone after a release loads the new
  *  version by itself. at: where the person is; going somewhere else always starts clean. */
-export class PageGuard extends Component<{ at?: string; children: ReactNode }, { error: unknown }> {
-  state = { error: null as unknown };
+export class PageGuard extends Component<{ at?: string; children: ReactNode }, { error: unknown; at?: string }> {
+  state = { error: null as unknown, at: this.props.at };
+  static getDerivedStateFromProps(p: { at?: string }, s: { at?: string }) { return p.at !== s.at ? { at: p.at, error: null } : null; }
   static getDerivedStateFromError(error: unknown) { return { error: error || new Error('unknown') }; }
   componentDidCatch(error: unknown) { if (isGone(error)) void loadAgain(); else reportError(error); }      // main.tsx tells the server
-  componentDidUpdate(was: { at?: string }) { if (was.at !== this.props.at && this.state.error) this.setState({ error: null }); }
   render() {
     const { error } = this.state; if (!error) return this.props.children;
     const gone = isGone(error);
