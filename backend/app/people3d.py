@@ -67,7 +67,7 @@ def may_turn_on(db: Session, before: dict | None, after: dict | None) -> None:
 
 def on(db: Session) -> bool:
     from .realtime import feature
-    return feature(db, None, SWITCH) is True
+    return feature(db, None, "avatarWorkshop") is True
 
 def shipped_people() -> dict:
     """recipe -> its line in the written list. Only these can be drawn."""

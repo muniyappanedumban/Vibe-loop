@@ -63,7 +63,7 @@ def value(db, u, k):
 def ready(db: Session, u: M.User) -> None:
     from .adult import need_adult
     from .realtime import feature
-    if not feature(db, u, K.KEY): raise HTTPException(404, "Not available")
+    if not feature(db, u, "myAvatar"): raise HTTPException(404, "Not available")
     need_adult(u, "Your own avatar is for people of 18 and over")
 
 
