@@ -120,13 +120,13 @@ def _wish(db: Session, t: str | None, lock: bool = False) -> M.KV | None:
 def _wish_target():
     """Report this wish: Speak Up's own path and queue. Who wrote it stands in the ticket for staff only, and not for staff who reported it themselves."""
     from .routes_speakup import register_target
-    who = lambda r: r.key.partition(":")[2]      # noqa: E731
-    def info(db, t): r = _wish(db, t); return {"label": f"Wish on a light (Lantern sky): {r.value['w']}", "userId": who(r)} if r else None
+    writer = lambda r: r.key.partition(":")[2]      # noqa: E731
+    def info(db, t): r = _wish(db, t); return {"label": f"Wish on a light (Lantern sky): {r.value['w']}", "userId": writer(r)} if r else None
     def visible(db, u, t):
         from .realtime import feature
         from .v2common import blocked_ids
         if not feature(db, u, "lanternSky") or (r := _wish(db, t)) is None: return False
-        p = db.get(M.User, who(r)); again = db.scalar(select(M.Ticket.id).where(M.Ticket.reporter_id == u.id, M.Ticket.target_type == SKY, M.Ticket.target_id == t).limit(1))
+        p = db.get(M.User, writer(r)); again = db.scalar(select(M.Ticket.id).where(M.Ticket.reporter_id == u.id, M.Ticket.target_type == SKY, M.Ticket.target_id == t).limit(1))
         return p is not None and p.id != u.id and not p.suspended and p.id not in blocked_ids(db, u.id) and not again      # reported once: it is hidden for me, so there is nothing to report again
     def remove(db, t):
         if (r := _wish(db, t, lock=True)) is None: return None

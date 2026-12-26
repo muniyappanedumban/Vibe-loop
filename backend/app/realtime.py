@@ -823,7 +823,7 @@ def handle(uid: str, msg: dict) -> dict | None:
         if t in ("touch", "kite"):      # live engines touchSync and kiteDuel (OFF): where a finger is on the glass, or a kite in the sky, to the one other person of the chat; never stored. Whoever hides their typing here hides this too
             from . import privacy_rules as PR
             from .v2common import blocked_ids, ghost_now
-            if not feature(db, u, "touchSync" if t == "touch" else "kiteDuel"): return err("disabled", "Not enabled", t)
+            if not (feature(db, u, "touchSync") if t == "touch" else feature(db, u, "kiteDuel")): return err("disabled", "Not enabled", t)
             if t == "kite":
                 from .live_home import kite_day
                 if not kite_day(db, u): return err("disabled", "Kites fly on a kite festival", t)

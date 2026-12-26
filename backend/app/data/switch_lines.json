@@ -6425,7 +6425,7 @@
   "avatarMove": {"name": "Moving 3D people", "line": "An invented 3D person walks, talks, works or dances, and says typed words with moving lips."},
   "crowdChoir": {"name": "Crowd choir", "line": "Short voice clips that people of a chat gave for it sing together. Move your hand: across picks the voices, up makes them loud."},
   "danceTrail": {"name": "Dance trail", "line": "Hands and feet of a dancer leave light in the air. Lead it with a finger, or with your own dance in front of the camera."},
-  "beatRelay": {"name": "Beat relay", "line": "One round track goes from friend to friend in a chat. Each adds one layer and passes it on."},
+  "beatRelay": {"name": "Beat relay", "line": "One round track goes from friend to friend in a chat. Each adds one part and passes it on."},
   "scratchDeck": {"name": "Scratch deck", "line": "A song you may use on a turning record. Hold it, push it, pull it back, and the sound follows your finger."},
   "bassRoom": {"name": "Bass room", "line": "Liquid metal jumps to the low notes of a beat or of a song you may use. Your finger is the magnet."},
   "duetLine": {"name": "Duet line", "line": "A friend sings, and only the line of the notes goes into the chat. Follow it with your voice or a finger."}
