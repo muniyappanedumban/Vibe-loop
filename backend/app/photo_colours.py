@@ -97,9 +97,9 @@ def wear(b: WearIn, u: M.User = Depends(write_limit("edge")), db: Session = Depe
         from . import sites as ST
         old = dict(was.get("sites") or {})
         for i in dict.fromkeys(b.sites):
-            s = ST.mine(db, u, i)
-            if read_pair(s.get("look")) is None: old[i] = s.get("look") or "blue"
-            s["look"] = key; ST._put(db, s)
+            site = ST.mine(db, u, i)
+            if read_pair(site.get("look")) is None: old[i] = site.get("look") or "blue"
+            site["look"] = key; ST._put(db, site)
         was["sites"] = old
     r.value = {"look": c, "pair": key, "places": sorted(put | set(v.get("places") or [])), "sites": sorted({*b.sites, *(v.get("sites") or [])}), "was": was, "at": M.now_ms()}; db.commit(); return _j(db, u)
 

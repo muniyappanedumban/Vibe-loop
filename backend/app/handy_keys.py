@@ -7,7 +7,7 @@ PARTS = [
     ("feed", "glow", "normal", "Glow feed", "Glow home, Find and comments"),
     ("video", "glow", "normal", "Stories and videos", "Stories, Videos and series"),
     ("make", "glow", "normal", "Create", "the camera and the photo, video and design makers"),
-    ("chat", "hush", "safety", "Hush chat", "one-to-one chats. Everything is worked out on the phone; no message is read by us"),
+    ("chat", "hush", "safety", "Hush chat", "one-to-one chats. Worked out on the phone; we read no message"),
     ("call", "hush", "normal", "Calls", "voice, video and group calls"),
     ("group", "hush", "normal", "Groups and communities", "Hush groups, local groups and events. Worked out on the phone"),
     ("raji", "both", "normal", "RAJI", "RAJI in chat, by voice and inside every page"),
@@ -23,7 +23,7 @@ PARTS = [
     ("ads", "glow", "high", "Ads Manager", "Ads Manager in the app and on the website. Ads stay on Glow only"),
     ("pay", "both", "normal", "Payments and money", "payments, plans, bills and My money. They only calculate; no money moves"),
     ("safe", "both", "safety", "Safety and privacy", "the Safety centre, sign-in and reports"),
-    ("set", "both", "normal", "Notices, settings, languages", "notifications, the Control Room and languages"),
+    ("set", "both", "normal", "Notices and settings", "notifications, the Control Room and languages"),
     ("web", "links", "normal", "Web app and websites", "the web app, the public website and LoopVib Sites"),
     ("admin", "both", "normal", "Admin and staff", "the admin panel. Only staff see these"),
     ("fast", "both", "normal", "Speed, offline, quality", "how quick and smooth every page is"),
@@ -33,7 +33,7 @@ KEY = {p[0]: "handy" + p[0].capitalize() for p in PARTS}
 NEW_KEYS = [MAIN, *KEY.values()]
 META_ROWS = {MAIN: ("both", "vibeloop4", "normal", []), **{KEY[p[0]]: (p[1], "vibeloop4", p[2], [MAIN]) for p in PARTS}}
 LINES = {MAIN: {"name": "Handy answers", "line": "240 small answers for every part of LoopVib. The main switch: while it is off, nobody sees any of them."},
-         **{KEY[p[0]]: {"name": f"Handy answers: {p[3]}", "line": f"The ten answers for {p[4]}. Each one also has its own on and off on the page Handy answers."} for p in PARTS}}
+         **{KEY[p[0]]: {"name": f"Handy answers: {p[3]}", "line": f"The ten answers for {p[4]}. Each has its own on and off in Handy answers."} for p in PARTS}}
 # The one number an admin can change in an answer: what it means, the usual value, least, most.
 NUM: dict[str, tuple[str, int, int, int]] = {
     "feed-fair-share-cap": ("Most of one page that one account may take, %", 25, 5, 60),
