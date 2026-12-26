@@ -234,6 +234,8 @@ def design_looks(a: M.User = Depends(STAFF)):
 router.include_router(CA.router)
 from . import feature_schedule as _FS  # noqa: E402  EM-02-031 scheduled feature switches
 router.include_router(_FS.router)
+from . import planned_work as _PW  # noqa: E402  planned maintenance with a start and an end (plannedWork, OFF)
+router.include_router(_PW.router)
 
 @router.get("/admin/theme/campaigns")
 def get_theme_campaigns(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):

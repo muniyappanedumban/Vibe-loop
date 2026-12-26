@@ -31,9 +31,17 @@ for (const [n, subs] of Object.entries(TREE)) for (const [sub, keys] of subs) fo
   SECTION_OF[k] = SECTIONS[Number(n) - 1]; SUB_OF[k] = sub; ORDER[k] = seq++;
 }
 
-export const sectionOf = (k: string): Section | 'Other' => SECTION_OF[k] ?? 'Other';
-export const subOf = (k: string): string => SUB_OF[k] ?? '';
+/** Pages staff put somewhere else: page → the page it stands after (Admin panel pages, PUT /admin/menu). It takes that page's section and category in every menu. */
+let after: Record<string, string> = {}; const built: Record<string, string> = {};
+export const spot = (k: string): string => after[k] ?? k;
+export const builtName = (k: string): string | undefined => built[k];
+/** Names and places from the server onto the one list of pages. What is not named has its own name again. */
+export function applyMenu(pages: readonly (readonly [string, string])[], m: { names?: Record<string, string>; after?: Record<string, string> } | null | undefined): void {
+  if (!m) return; after = m.after ?? {}; for (const p of pages as unknown as [string, string][]) { built[p[0]] ??= p[1]; p[1] = m.names?.[p[0]] ?? built[p[0]]; }
+}
+export const sectionOf = (k: string): Section | 'Other' => SECTION_OF[spot(k)] ?? 'Other';
+export const subOf = (k: string): string => SUB_OF[spot(k)] ?? '';
 /** The sub-sections of a section, in order (for the sidebar). */
 export const subsOf = (s: string): string[] => { const i = (SECTIONS as readonly string[]).indexOf(s); return i < 0 ? [] : TREE[i + 1].map(x => x[0]); };
 /** Pages in the order the tree lists them (the sidebar shows them in this order inside a sub-section). */
-export const byTreeOrder = (a: string, b: string): number => (ORDER[a] ?? 1e9) - (ORDER[b] ?? 1e9);
+export const byTreeOrder = (a: string, b: string): number => (ORDER[spot(a)] ?? 1e9) + (after[a] ? 0.5 : 0) - (ORDER[spot(b)] ?? 1e9) - (after[b] ? 0.5 : 0);

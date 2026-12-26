@@ -70,7 +70,7 @@ for (const lookName of LOOKS) for (const mode of MODES) await Promise.all([0, 1]
   await p.route(u => u.href.startsWith(A), async r => {
     try { const m = r.request().method(), u = r.request().url(); if (cut) return r.abort('internetdisconnected'); if (m !== 'GET' && m !== 'OPTIONS' && !/\/auth\/|\/me\/|client-errors/.test(u)) return r.abort();
     if (mode !== 'empty' || m !== 'GET' || KEEP.test(u.slice(A.length))) return r.continue();
-    const a = await r.fetch(); if (!/json/.test(a.headers()['content-type'] ?? '') || !a.ok()) return r.fulfill({ response: a }); return await r.fulfill({ response: a, json: nothing(await a.json()) }); } catch { /* the page was left meanwhile */ }
+    const a = await r.fetch(); if (!/json/.test(a.headers()['content-type'] ?? '') || !a.ok()) return r.fulfill({ response: a }); return await r.fulfill({ response: a, json: nothing(await a.json()) }); } catch { await r.continue().catch(() => {}); /* the page was left meanwhile, or this one read was lost: without an answer the page would say Loading… for ever */ }
   });
   const settle = async () => { let was = -1; for (let i = 0; i < 100; i++) { await p.waitForTimeout(250); const now = await p.evaluate(() => { const t = document.querySelector('.content')?.innerText ?? ''; return /Loading/.test(t) ? -2 : t.length; }); if (now > 0 && now === was) return; was = now; } };
   await p.goto(W + '/#/dashboard'); await settle();

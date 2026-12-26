@@ -6475,5 +6475,7 @@
   "shopPickupPlan": {"name": "Collect at the store", "line": "Stores set pickup hours and see what waits. People hear when it is ready and get a reminder."},
   "shopFoodFind": {"name": "Finding food", "line": "People find places with food near them by cuisine, veg, open now, a table, or where they can collect the order."},
   "shopSlotPlan": {"name": "Only free times to choose", "line": "At checkout people see only the times that still have a free place, and the next free time."},
-  "shopSettle": {"name": "When money is sent", "line": "Set the days money goes to stores and delivery people, hold it with a reason, correct it, and answer their questions."}
+  "shopSettle": {"name": "When money is sent", "line": "Set the days money goes to stores and delivery people, hold it with a reason, correct it, and answer their questions."},
+  "plannedWork": {"name": "Planned maintenance", "line": "Staff set a start and an end to pause the app, one part or one feature, everywhere or in some zones. People are told before."},
+  "sectionsBuild": {"name": "Build the sections of a page", "line": "Staff move the sections of an app page and add their own, with words and a button to a page from Page Studio."}
 }
