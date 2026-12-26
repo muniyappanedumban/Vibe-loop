@@ -20,9 +20,9 @@ function per(p: string): string {
 }
 function line(m: PlayMine): string {
   const s = standing(m);
-  return s === 'waiting' ? $t(K + 'waiting', 'Google Play is waiting for your payment. The plan opens by itself when it is paid.')
-    : s === 'hold' ? $t(K + 'hold', 'On hold: Google Play couldn’t take the payment. It opens again when the payment goes through there.')
-    : (s === 'grace' ? $t(K + 'grace', 'Google Play couldn’t take the payment yet and tries again. Your plan is open until {day}.') : s === 'renews' ? $t(K + 'renews', 'Google Play renews it on {day}.') : $t(K + 'ends', 'It ends on {day}. Nothing more is charged.')).replace('{day}', day(m.until));
+  return s === 'waiting' ? $t(K + 'waiting', 'The app store is waiting for your payment. The plan opens by itself when it is paid.')
+    : s === 'hold' ? $t(K + 'hold', 'On hold: the app store couldn’t take the payment. It opens again when the payment goes through there.')
+    : (s === 'grace' ? $t(K + 'grace', 'The app store couldn’t take the payment yet and tries again. Your plan is open until {day}.') : s === 'renews' ? $t(K + 'renews', 'The app store renews it on {day}.') : $t(K + 'ends', 'It ends on {day}. Nothing more is charged.')).replace('{day}', day(m.until));
 }
 
 /** changed: called when a plan opened, so the page around it reads the plan again. */
@@ -34,7 +34,7 @@ export function PlayPlans({ kind, changed }: { kind: 'plan' | 'rji'; changed?: (
     try {
       if (look && (await catchUp()) > 0) { if (live.current) setSay($t(K + 'opened', 'Your plan is open.')); tell.current?.(); }
       const r = await plans(); if (!live.current) return; setD(r); setErr('');
-      if (playHere()) setCost(await prices(r.items).catch(() => { if (live.current) setErr($t(K + 'no_prices', 'Google Play gave no prices. Check your internet and try again.')); return [] as PlayPrice[]; }));
+      if (playHere()) setCost(await prices(r.items).catch(() => { if (live.current) setErr($t(K + 'no_prices', 'The app store gave no prices. Check your internet and try again.')); return [] as PlayPrice[]; }));
     } catch (e: any) { if (live.current && e?.status !== 404) setErr(e?.message ?? $t(K + 'failed', 'That did not work. Try again.')); }
   }, []);
   useEffect(() => { live.current = true; if (on) void load(true); return () => { live.current = false; }; }, [on, load]);
@@ -47,12 +47,12 @@ export function PlayPlans({ kind, changed }: { kind: 'plan' | 'rji'; changed?: (
     catch (e: any) { if (live.current) setErr(e?.message ?? $t(K + 'failed', 'That did not work. Try again.')); } finally { if (live.current) setBusy(''); }
   };
   return <Card style={{ marginBottom: S.md }}>
-    <Text style={T.h3}>{mine.length ? $t(K + 'yours', 'Paid through Google Play') : $t(K + 'title', 'Pay with Google Play')}</Text>
+    <Text style={T.h3}>{mine.length ? $t(K + 'yours', 'Paid through the app store') : $t(K + 'title', 'Pay through the app store')}</Text>
     {mine.map(m => <View key={m.item} style={{ marginTop: S.sm }}><Text style={T.body}>{m.name}</Text><Text style={[T.small, { marginBottom: S.sm }]}>{line(m)}</Text>
-      <Btn small kind="ghost" title={$t(K + 'manage', 'Change or stop it in Google Play')} onPress={() => { Linking.openURL(m.manageUrl).catch(() => setErr($t(K + 'no_open', 'Google Play couldn’t open. Open it yourself, then Payments and subscriptions.'))); }} style={{ alignSelf: 'flex-start' }} /></View>)}
+      <Btn small kind="ghost" title={$t(K + 'manage', 'Change or stop it in the app store')} onPress={() => { Linking.openURL(m.manageUrl).catch(() => setErr($t(K + 'no_open', 'The app store couldn’t open. Open it yourself, then Payments and subscriptions.'))); }} style={{ alignSelf: 'flex-start' }} /></View>)}
     {sale.map(i => <View key={i.item} style={{ marginTop: S.sm }}><Text style={T.body}>{i.name}</Text><Text style={[T.small, { marginBottom: S.sm }]}>{i.price} {per(i.period)}</Text>
       <Btn small title={busy === i.item ? $t(K + 'busy', 'Please wait…') : $t(K + 'pay', 'Pay {price}').replace('{price}', i.price)} disabled={!!busy} onPress={() => void pay(i.item)} style={{ alignSelf: 'flex-start' }} /></View>)}
-    {sale.length ? <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'note', 'Google Play takes the payment and renews the plan until you stop it there.')}</Text> : null}
+    {sale.length ? <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'note', 'The app store takes the payment and renews the plan until you stop it there.')}</Text> : null}
     {say ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: S.sm }]}>{say}</Text> : null}
     {err ? <><Text accessibilityRole="alert" style={[T.small, { color: C.danger, marginTop: S.sm }]}>{err}</Text><Btn small kind="ghost" title={$t(K + 'again', 'Try again')} onPress={() => void load(true)} style={{ alignSelf: 'flex-start', marginTop: S.sm }} /></> : null}
   </Card>;

@@ -68,8 +68,8 @@ def test_a_purchase_becomes_one_paid_order_and_the_plan_has_googles_end(client, 
     assert verify(client, riya).status_code == 200 and orders() == [("subscription", "plan_backstage", 10900, "paid", "GPA.1-1", False)]      # Google's amount, once
     m = sub(client, riya); assert m["status"] == "active" and m["renewsAt"] == r["until"] and m["via"] == "play" and "sku=backstage" in m["manageUrl"] and m["renewal"] is None and m["renewsItself"]
     for path, body in (("cancel", None), ("resume", None), ("renew", {}), ("change", {"planId": "plan_creator_pro"})):
-        x = client.post(f"/me/subscription/{path}", headers=riya, json=body); assert x.status_code == 409 and "Google Play" in x.json()["detail"], path
-    x = client.post("/money/subscribe", headers=riya, json={"planId": "plan_creator_pro"}); assert x.status_code == 409 and "Google Play" in x.json()["detail"]      # nobody pays twice
+        x = client.post(f"/me/subscription/{path}", headers=riya, json=body); assert x.status_code == 409 and "app store" in x.json()["detail"], path
+    x = client.post("/money/subscribe", headers=riya, json={"planId": "plan_creator_pro"}); assert x.status_code == 409 and "app store" in x.json()["detail"]      # nobody pays twice
     assert client.post("/me/play/start", headers=riya, json={"item": "plan:plan_backstage"}).status_code == 409
     with SessionLocal() as db: oid = db.scalar(select(M.Order.id).where(M.Order.provider == "play")); sid = m["id"]
     assert "Play Console" in client.post("/admin/money/refunds", headers=admin, json={"orderId": oid, "reason": "asked for it"}).json()["detail"]
@@ -210,11 +210,11 @@ def test_whoever_deletes_the_account_isnt_charged_again(client, riya, google):
     def seen():
         with SessionLocal() as db: s = current_sub(db, "usr_riya"); return s.status, life(db, s).cancel_at_period_end, [r.split(":")[0] for r in unsettled(db, "usr_riya")]
     google.buy(days=20); verify(client, riya); assert look() == {"asked": 0, "failed": 0} and seen() == ("active", False, ["play"])
-    r = client.post("/me/delete", headers=riya, json={"confirm": client.get("/me", headers=riya).json()["handle"]}).json(); assert "Google Play plan" in r["waits"], r
+    r = client.post("/me/delete", headers=riya, json={"confirm": client.get("/me", headers=riya).json()["handle"]}).json(); assert "app store plan" in r["waits"], r
     google.down = True; assert look() == {"asked": 0, "failed": 1} and seen()[2] == ["play"]      # Google doesn't answer: the account isn't erased yet
     google.down = False; assert look()["asked"] == 1 and google.stopped == [TOK] and seen() == ("active", True, [])      # the paid time stays, and nothing holds the erasure any more
     assert look() == {"asked": 0, "failed": 0}      # once is enough
-    with SessionLocal() as db: assert "Google Play won't charge you again" in db.scalar(select(M.Notice.body).where(M.Notice.user_id == "usr_riya", M.Notice.kind == "subscription").order_by(M.Notice.at.desc()))
+    with SessionLocal() as db: assert "the app store won't charge you again" in db.scalar(select(M.Notice.body).where(M.Notice.user_id == "usr_riya", M.Notice.kind == "subscription").order_by(M.Notice.at.desc()))
     google.buys[TOK].update(state="active", auto=True); again(); assert google.stopped == [TOK, TOK]      # turned on again there while the account is still being deleted
 
 
@@ -227,8 +227,8 @@ def test_a_plan_paid_here_isnt_bought_there_as_well(client, riya, google):
 def test_the_store_rule_is_for_the_store_app_only(client, admin, riya, google):
     client.put("/admin/money/billing-rules", headers=admin, json={"enabled": True, "rules": {"subscription": "store"}, "reason": "store app rule"})
     assert client.get("/admin/money/billing-rules", headers=admin).json()["storeBillingBuilt"] is True
-    x = client.post("/money/subscribe", headers={**riya, "x-app-channel": "play"}, json={"planId": "plan_backstage"}); assert x.status_code == 409 and "Google Play" in x.json()["detail"]
-    x = client.post("/money/subscribe", headers=riya, json={"planId": "plan_backstage"}); assert "Google Play" not in x.text      # our own app file and the website pay directly
+    x = client.post("/money/subscribe", headers={**riya, "x-app-channel": "play"}, json={"planId": "plan_backstage"}); assert x.status_code == 409 and "app store" in x.json()["detail"]
+    x = client.post("/money/subscribe", headers=riya, json={"planId": "plan_backstage"}); assert "app store" not in x.text      # our own app file and the website pay directly
     cfg(client, admin, {"features": OFF_ALL}); x = client.post("/money/subscribe", headers=riya, json={"planId": "plan_backstage"}); assert x.status_code == 409 and "isn't available in the app yet" in x.json()["detail"]
 
 

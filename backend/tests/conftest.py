@@ -64,6 +64,14 @@ def client():
     from app import ato; ato.reset()   # ATO counters are process memory: one test's wrong passwords must not lock later sign-ins
     return TestClient(app)
 
+@pytest.fixture(autouse=True)
+def _money_out_on(request, monkeypatch):
+    """Payouts, paid Loops and Earn are OFF in the code since 27 Dec (config_resolver.MONEY_OFF; test_money_starts_off.py proves it with the real values).
+    The tests of those parts were written with them on, so every other module runs with them on, as before."""
+    if getattr(request.module, "REAL_MONEY_DEFAULTS", False): return
+    from app.config_resolver import BASE, MONEY_OFF
+    for k in MONEY_OFF: monkeypatch.setitem(BASE["features"], k, True)
+
 _ADS_MODULES: dict[str, bool] = {}
 
 @pytest.fixture(autouse=True)

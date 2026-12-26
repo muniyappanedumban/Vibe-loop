@@ -7,6 +7,7 @@ import { rupeeText } from '../lib/applyFee';
 import { t as $t } from '../lib/config';
 import { S, T } from '../theme/tokens';
 import { date } from '../lib/locale';
+import { MoneySends } from './MoneySends';
 
 const K = 'app.shop.Money.';
 type Line = { id: string; job: string; at: number; earned: number | null; comes: number; state: string; reference: string };
@@ -21,5 +22,5 @@ export function ShopDriverMoney() {
     <View style={{ flexDirection: 'row', gap: S.xs, marginBottom: S.sm }}>{([['week', $t(K + 'week', 'This week')], ['month', $t(K + 'month', 'This month')], ['year', $t(K + 'year', 'This year')]] as const).map(([k, name]) => <Chip key={k} label={name} active={k === kind} onPress={() => setKind(k)} />)}</View>
     {!d ? <LoadState loading={!err} err={err} onRetry={load} /> : <><Card style={{ marginBottom: S.sm }}>{([['clock', $t(K + 'coming', 'Coming'), d.coming], ['cash', $t(K + 'ready', 'Ready to be sent'), d.ready], ['check', $t(K + 'sent', 'Sent to your bank'), d.sent]] as const).map(([icon, name, v]) => <Row key={icon} icon={icon} title={name} right={<Text style={T.h3}>{rupeeText(v)}</Text>} />)}
         {d.cash ? <Row icon="undo" title={$t(K + 'cash_us', 'LoopVib cash you have')} sub={$t(K + 'cash_us_sub', 'From cash orders. Hand it over to LoopVib')} right={<Text style={T.h3}>{rupeeText(d.cash)}</Text>} /> : null}</Card>
-      <Card>{d.items.length ? [...d.items].reverse().slice(0, 200).map(l => <Row key={l.id} icon={l.state === 'Sent' ? 'check' : 'clock'} title={`${day(l.at)}, ${l.job}`} sub={word(l)} right={l.earned == null ? undefined : <Text style={T.body}>{rupeeText(l.earned)}</Text>} />) : <Text style={T.body}>{$t(K + 'none', 'No finished jobs in this time.')}</Text>}</Card></>}</Screen>;
+      <Card>{d.items.length ? [...d.items].reverse().slice(0, 200).map(l => <Row key={l.id} icon={l.state === 'Sent' ? 'check' : 'clock'} title={`${day(l.at)}, ${l.job}`} sub={word(l)} right={l.earned == null ? undefined : <Text style={T.body}>{rupeeText(l.earned)}</Text>} />) : <Text style={T.body}>{$t(K + 'none', 'No finished jobs in this time.')}</Text>}</Card><MoneySends path="/shop/driver/money" /></>}</Screen>;
 }

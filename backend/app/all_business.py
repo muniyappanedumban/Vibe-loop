@@ -28,7 +28,7 @@ router = APIRouter(tags=["business"]); P = T.TravelPlace; CLAIM, AWAY, HID, MINE
 LIMITS = {"bizListKm": 5, "bizListAsks": 5, "bizLists": 10, "bizListItems": 100}      # user_app.SETTINGS: the admin changes them
 KINDS = {k: (T.NEAR_NAMES[k], T.NEAR[k]) for k in ("food", "shops", "health", "money", "fuel")} | {"stays": ("Hotels and stays", T.KINDS["travelStays"]), **{k: (v[1], v[2]) for k, v in T.MORE.items() if k in ("rental", "charge", "fit", "pets")}, **T.BUSINESS}
 KINDS["farm"] = ("Farm produce and markets", ("marketplace",))     # next phase 56 farmerMap (OFF): markets from the open map data; shown only with the switch
-SOURCE = "OpenStreetMap contributors, ODbL"
+from .map_shapes import CREDIT as SOURCE      # noqa: E402
 WHY = {"closed": "It is closed for good", "home": "It is a private home", "wrong": "It was never there", "owner": "I own it and don't want it listed"}
 
 

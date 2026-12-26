@@ -40,7 +40,7 @@ export const isRtl = () => I18nManager.isRTL || (Platform.OS === 'web' && (globa
 /** The same for something already on the screen: a back arrow drawn before the language was known turns round with the page. */
 export const useRtl = () => useSyncExternalStore(hear, isRtl, isRtl);
 /** Icons that point somewhere and must flip in RTL. */
-export const DIRECTIONAL = new Set(['back', 'chevron', 'send', 'reply', 'forward']);
+export const DIRECTIONAL = new Set(['back', 'chevron', 'send', 'reply', 'forward', 'next']);
 /** For an icon that lib/rtl flips and the screen then turns up or down. */
 export const turn = (deg: string) => turnIn(deg, isRtl());
 /** Did this tap (nativeEvent.locationX on a full-width picture) ask for the one before? */

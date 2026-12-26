@@ -39,7 +39,7 @@ def test_a_post_shows_its_place(client, riya, on):
     assert d["exact"] and d["place"]["kind"] == "viewpoint" and d["about"] == {"text": "An old harbour quarter.", "url": "https://en.wikipedia.org/wiki/X", "of": "Testpur"}
     got = {p["key"]: [i["name"] for i in p["items"]] for p in d["parts"]}
     assert got == {"travelSights": ["Old Museum"], "travelStays": ["Sea Hotel"], "travelFood": ["Tea Corner"]}        # not the far one, not the place itself
-    assert "OpenStreetMap" in d["source"]
+    assert d["source"] == "Map data credits: loopvib.com/licences"
 
 
 def test_other_people_see_it_only_if_they_may_see_the_post(client, riya, on):

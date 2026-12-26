@@ -89,7 +89,7 @@ describe('site', () => {
     at('/about');
     for (const name of ['NXA Ride', 'NXA Ride Partner'])
       expect(screen.getAllByRole('heading', { name }).length).toBeGreaterThan(0);
-    const hrefs = screen.getAllByRole('link', { name: /on (Google Play|App Store)/ }).map(a => a.getAttribute('href'));
+    const hrefs = screen.getAllByRole('link', { name: /(Android|iPhone) app/ }).map(a => a.getAttribute('href'));
     expect(hrefs.every(h => /^https:\/\/(play\.google\.com|apps\.apple\.com)\//.test(h!))).toBe(true);
     expect(screen.getAllByText('support@dendo.store').length).toBeGreaterThan(0);
     expect(document.body.textContent).not.toMatch(/[Ff]ounder|M\.Tech|B\.Tech|Sri Krishna College/);      // owner, 13 Dec: no founder details on the site

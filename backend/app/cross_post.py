@@ -199,7 +199,7 @@ def _file(p: M.Post) -> tuple[str | None, str | None]:
     f = (p.media or [{}])[0] if p.media else {"url": p.media_url, "kind": p.media_kind}
     return (None, f["url"]) if f.get("url") and f.get("kind") == "video" else (f.get("url"), None)
 def _kind_ok(svc: str, p: M.Post) -> str | None:
-    pic, vid = _file(p); return "Only a video goes to YouTube" if svc == "youtube" and not vid else "Instagram needs a photo or a video" if svc == "instagram" and not (pic or vid) else None
+    pic, vid = _file(p); return "Only a video goes to the video site" if svc == "youtube" and not vid else "The photo app needs a photo or a video" if svc == "instagram" and not (pic or vid) else None
 
 @router.get("/posts/{pid}/cross")
 def status(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -346,7 +346,7 @@ def inbox(u: M.User = Depends(write_limit("react")), db: Session = Depends(get_d
         return out + [{**x, "app": l["svc"], "acc": l["acc"], "kind": "message"} for x in X.messages(l["svc"], l["cfg"], l["to"])]
     got, bad = ask_all(db, uid, links, read); gone = {(l["svc"], l["acc"]): set(l["hidden"]) for l in links} if hide else {}
     items = [{**x, **({"hidden": x["id"] in gone[(x["app"], x["acc"])]} if hide and x["kind"] == "comment" else {}), **({"account": l["name"]} if l["acc"] else {})} for l, o in got for x in o]
-    return {"items": sorted(items, key=lambda x: -x["at"])[:200], "notRead": bad, "apps": list(dict.fromkeys(l["svc"] for l in links)), "canHide": hide, "mentions": talk, "note": "Your Hush chats are not here. Telegram comments are answered in Telegram."}
+    return {"items": sorted(items, key=lambda x: -x["at"])[:200], "notRead": bad, "apps": list(dict.fromkeys(l["svc"] for l in links)), "canHide": hide, "mentions": talk, "note": "Your Hush chats are not here. Channel comments are answered in that app."}
 
 class DraftIn(BaseModel): text: str = Field(min_length=1, max_length=1000); by: str = Field("", max_length=80)
 
@@ -366,7 +366,7 @@ class ReplyIn(BaseModel): svc: Svc; acc: str = Field("", pattern=ACC); kind: Lit
 @router.post("/me/cross/inbox/reply")
 def answer(b: ReplyIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
     _need(db, u, b.svc, INBOX); _need_acc(db, u, b.acc); v = _link(db, u.id, b.svc, b.acc)
-    if b.svc == "telegram": raise HTTPException(409, "Answer this one in Telegram")
+    if b.svc == "telegram": raise HTTPException(409, "Answer this one in that app")
     if not v or not v.get("to") or v.get("ended"): raise HTTPException(409, f"Link {X.NAMES[b.svc]} first")
     c = _cfg(db, b.svc); tok, to = _open_link(v); secret = decrypt(c["secret"]); text = " ".join(b.text.split()); db.commit()
     if not text: raise HTTPException(422, "Write something first")

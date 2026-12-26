@@ -2,6 +2,8 @@
 // images: no map package, no key. Only places from the imported public list are pinned; never a person, never the phone's own position.
 import type { TravelItem } from './travel';
 
+/** The page of ours that names the makers of the free map data (their licence asks for it): one tap from the map's credit. */
+export const MAP_LICENCE = 'https://loopvib.com/licences';
 export type MapInfo = { tiles: { url: string; credit: string } | null; cities: { area: string; places: number; lat: number; lng: number }[]; layers: string[]; sendPlace: boolean; googleLink: boolean; googleMap: boolean; route?: boolean; lines?: boolean; cost?: boolean; go?: boolean; roadNotes?: boolean; local?: boolean; offline?: boolean; reviews?: boolean; tilt?: boolean; drive?: boolean; villages?: boolean; suggest?: SuggestKind[]; history?: boolean; picks?: boolean; near?: { key: string; name: string }[] ; more?: { key: string; name: string }[]; filter?: { wheels: number[]; fuel: string[]; plugs: string[] } | null; emergency?: boolean; home?: boolean; mapName?: string; streets?: boolean; forYou?: boolean; ask?: boolean; /** cities in 3D (travelCity3d); null = not for this person */ city3d?: import('./city3d').City3dInfo | null };
 export type At = { lat: number; lng: number };
 export type Tile = { z: number; x: number; y: number; left: number; top: number };

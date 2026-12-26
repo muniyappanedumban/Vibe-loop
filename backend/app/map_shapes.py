@@ -100,11 +100,15 @@ def map_tiles(db: Session) -> dict | None:
     r = db.get(__import__("app.models", fromlist=["KV"]).KV, ("settings", "mapTiles")); v = r.value if r is not None and isinstance(r.value, dict) else {}
     url = str(v.get("url") or "").strip()
     if v.get("on") is not True or not _TILE.match(url) or any(t not in url for t in ("{z}", "{x}", "{y}")): return None
-    return {"url": url, "credit": str(v.get("credit") or "")[:120], "name": _name(v)}
+    return {"url": url, "credit": shown_credit(str(v.get("credit") or "")[:120]), "name": _name(v)}
 
 MAP_NAME = "VibeMap"
+CREDIT = "Map data credits: loopvib.com/licences"      # owner 27 Dec: no other map's name on our screens. The licence (ODbL) still wants the makers named: they are, on that page of ours, one tap away
+def shown_credit(s: str) -> str:
+    """A credit line as people see it: one that names the free map data points to our licence page instead. Any other provider's line stays as its terms ask."""
+    return CREDIT if "openstreetmap" in s.lower() else s
 def _name(v: dict) -> str: return " ".join(str(v.get("name") or "").split())[:24] or MAP_NAME
 def map_name(db: Session) -> str:
     """The map's own name on every map in the app, the Admin Panel and the Ads website (owner 14 Dec 2026): settings / mapTiles / name, else VibeMap.
-    The map data's credit line is a licence duty: it stays one tap away behind the small "i" and has no switch."""
+    The way to the map data's credit is a licence duty: it stays one tap away behind the small "i" and has no switch."""
     r = db.get(__import__("app.models", fromlist=["KV"]).KV, ("settings", "mapTiles")); return _name(r.value if r is not None and isinstance(r.value, dict) else {})

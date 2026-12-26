@@ -89,6 +89,8 @@ export function Licences() {
       <p><a className="btn" href="/licences.txt">Read the whole list</a></p>
       <h2>Which licences</h2>
       <ul>{licences.kinds.map(([kind, parts]) => <li key={kind}>{kind}: {parts}</li>)}</ul>
+      <h2 id="map-data">Map data</h2>
+      <p>VibeMap is LoopVib's own map. It is drawn from free map data: <a href="https://www.openstreetmap.org/copyright" rel="noopener">© OpenStreetMap contributors</a>, under the Open Database Licence. PIN code places come from the open data of India Post.</p>
       <h2>Is a name missing or wrong?</h2>
       <p>Write to <SupportMail subject="Free software" /> and we put it right.</p>
     </Shell>

@@ -18,7 +18,7 @@ export function appFile(j: unknown): AppFile | null {
 
 function PlayButton() {
   const play = storeState(useSiteLook()).play;
-  return <p style={{ marginTop: 'var(--s-6)' }}><a className="btn btn--prism" href={play} rel="noopener" target="_blank">Get it on Google Play</a></p>;
+  return <p style={{ marginTop: 'var(--s-6)' }}><a className="btn btn--prism" href={play} rel="noopener" target="_blank">Get the Android app</a></p>;
 }
 
 /** Scan with a phone to open the store page (landingDownloadQr, OFF): drawn here from the store link, no outside service. */
@@ -32,7 +32,7 @@ function StoreQr() {
   if (look?.live?.landingDownloadQr !== true || !/^https:\/\//.test(play)) return null;
   const p = qrSvgPath(play);
   return <figure style={{ marginTop: 'var(--s-6)', display: 'inline-block', background: '#fff', padding: 12, borderRadius: 16 }}>
-    <svg role="img" aria-label="QR code to open LoopVib on Google Play" viewBox={p.box} shapeRendering="crispEdges" width={180} height={180}><path d={p.d} fill="#000" /></svg>
+    <svg role="img" aria-label="QR code to open LoopVib’s Android app page" viewBox={p.box} shapeRendering="crispEdges" width={180} height={180}><path d={p.d} fill="#000" /></svg>
     <figcaption style={{ color: '#141634', fontSize: 14, textAlign: 'center' }}>Scan with your phone</figcaption>
   </figure>;
 }
@@ -60,16 +60,16 @@ export function Download() {
         <div className="prose" style={{ marginTop: 'var(--s-6)' }}>
           <h2>How to install</h2>
           <ol>
-            <li>The easiest way: tap <strong>Get it on Google Play</strong> and install from there. Updates then come by themselves.</li>
+            <li>The easiest way: tap <strong>Get the Android app</strong> and install from there. Updates then come by themselves.</li>
             {app ? <><li>To use the file instead, tap <strong>Download the Android file</strong>.</li>
             <li>Open the file when the download is finished.</li>
             <li>Android may ask if your browser is allowed to install apps. Allow it for this one time, then go back and tap <strong>Install</strong>.</li>
             <li>Afterwards you can take that permission away again in the settings of your phone.</li></> : null}
           </ol>
           <h2>Updating</h2>
-          <p>{app ? 'Install the new file over the old app.' : 'Google Play updates LoopVib for you, or open it there and tap Update.'} Please don't delete the old app first: things kept only on your phone would be lost.</p>
+          <p>{app ? 'Install the new file over the old app.' : 'Your app store updates LoopVib for you, or open it there and tap Update.'} Please don't delete the old app first: things kept only on your phone would be lost.</p>
           <h2>Stay safe</h2>
-          <p>Download LoopVib only from Google Play or this website. If somebody sends you the file in a chat, don't install it. We never ask for a password or a sign-in code.</p>
+          <p>Download LoopVib only from your phone’s app store or this website. If somebody sends you the file in a chat, don't install it. We never ask for a password or a sign-in code.</p>
           {app ? <p>To check the file, compare its SHA-256: <code style={{ overflowWrap: 'anywhere' }}>{app.sha256}</code></p> : null}
           <p>A problem with the installation? Write to <SupportMail subject="Installing LoopVib" />. See also our <Link to="/privacy">privacy policy</Link>.</p>
         </div>

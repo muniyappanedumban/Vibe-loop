@@ -174,6 +174,11 @@ def staff_with(db: Session, *rights: str) -> list:
     want = set(rights); rows = db.scalars(select(M.User).where(M.User.role.in_(STAFF_ROLES), M.User.suspended.is_(False)).order_by(M.User.id).limit(500)).all()
     return [x for x in rows if x.role == "owner" or user_perms(db, x) & want]
 
+def _refused(u: M.User, need: str, request: Request) -> None:
+    """For the fraud page (staffCheck, OFF). Never in the way of the answer."""
+    try: from .risk_more import refused; refused(u.id, need, request.method)
+    except Exception: __import__("logging").getLogger("vibeloop.risk").exception("refused change not noted")
+
 def perm(key: str | None = None):
     """Dependency. key=None: any staff role. 'area': read on GET/HEAD else write. 'area.read'/'area.write': exact.
     'area.delete' / 'area.approve' / 'area.export': action-level (EM-19-024; implied by area.write unless the role limits it)."""
@@ -195,9 +200,9 @@ def perm(key: str | None = None):
         if key is None: log_private_read(db, u); return u
         need = key if "." in key else f"{key}.{'read' if request.method in ('GET', 'HEAD') else 'write'}"
         mine = user_perms(db, u)
-        if need not in mine: raise HTTPException(403, f"Requires permission: {need}")
+        if need not in mine: _refused(u, need, request); raise HTTPException(403, f"Requires permission: {need}")
         act = action_of(request) if need.endswith((".write", ".read")) else None
         if act and not (act == "export" and u.role == "auditor") and f"{need.split('.')[0]}.{act}" in ALL and f"{need.split('.')[0]}.{act}" not in mine:
-            raise HTTPException(403, f"Requires permission: {need.split('.')[0]}.{act}")
+            _refused(u, f"{need.split('.')[0]}.{act}", request); raise HTTPException(403, f"Requires permission: {need.split('.')[0]}.{act}")
         log_private_read(db, u); return u
     return dep
