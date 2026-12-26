@@ -25331,5 +25331,7 @@
   "app.engines.LiveWall.phone": "Your phone shows it first and asks before it is set. It rests when nobody looks and when the battery is low. To take it away, choose another wallpaper in the settings of your phone.",
   "app.engines.LiveWall.newer": "To let it move behind your home screen, this phone needs the newest app. You can save the sky as a picture now.",
   "app.engines.LiveWall.pic": "Only Android phones let an app move the wallpaper. Here you can save the sky as a picture and choose it in your settings.",
-  "app.handy.live.hand_first": "Take out codes, passwords, account numbers and addresses first. Until then this note does not go along."
+  "app.handy.live.hand_first": "Take out codes, passwords, account numbers and addresses first. Until then this note does not go along.",
+  "app.screens.Earn.ready_on": "ready on {x}",
+  "app.screens.pro.Pro.closes": "closes {x}"
 }
