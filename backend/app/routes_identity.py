@@ -263,7 +263,7 @@ def profile_json(u: M.User) -> dict:
     return {"id": u.id, "handle": u.handle, "name": u.name, "email": mask_email(u.email), "verified": bool(u.verified), "hue": u.hue, "social_bio": u.bio,
             **p, "handleChangedAt": u.handle_changed_at, "nextHandleChangeAt": nxt,
             "avatar_social": u.avatar_social, "avatar_chat": u.avatar_chat, "cover": u.cover, "state": u.state or "", "pronouns": u.pronouns or "",
-            "links": u.links or [], "last_seen_visible": u.last_seen_visible is not False, "last_seen_at": u.last_seen_at, "moodDrop": mood_drop(u)}
+            "links": u.links or [], "last_seen_visible": u.last_seen_visible is not False, "last_seen_at": u.last_seen_at, "moodDrop": mood_drop(u), "moving_face": __import__("app.moving_face", fromlist=["x"]).shown(db, u)}
 @router.get("/me/profile")
 def get_profile(u: M.User = Depends(current_user)): return profile_json(u)
 
@@ -274,6 +274,7 @@ class GhostAt(BaseModel):
         if self.start == self.end: raise ValueError("Choose two different hours")
         return self
 
+from .moving_face import MovingFace
 class ProfilePatch(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=60); social_bio: str | None = Field(default=None, max_length=300)
     chat_bio: str | None = Field(default=None, max_length=140); hidden: bool | None = None
@@ -286,6 +287,7 @@ class ProfilePatch(BaseModel):
     profile_video: str | None = Field(default=None, max_length=200)  # V7: own ≤30 s clip on the Glow profile
     state: str | None = Field(default=None, pattern=r"^[A-Za-z]{0,3}$"); pronouns: str | None = Field(default=None, max_length=30)
     links: list[str] | None = Field(default=None, max_length=3); last_seen_visible: bool | None = None
+    moving_face: MovingFace | None = None      # my drawn Glow photo moves on my profile (avatarMoods, OFF); null: it stands still
     tagline: str | None = Field(default=None, max_length=40)  # owner device test #330: Digital Creator / Content Writer / custom
 @router.patch("/me/profile")
 def patch_profile(b: ProfilePatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -316,7 +318,8 @@ def patch_profile(b: ProfilePatch, u: M.User = Depends(current_user), db: Sessio
     check_write(db, u, {**{f"profile.{k}": v for k, v in d.items() if k != "social_private"}, **({"profile.social_private": d["social_private"]} if d.get("social_private") is not None else {}),
                         **({"user.last_seen_visible": d["last_seen_visible"]} if d.get("last_seen_visible") is not None else {})})      # VibeControl
     from .routes_profile import apply_v4_profile
-    apply_v4_profile(db, u, d)
+    from .moving_face import put as moving
+    photo = u.avatar_social; apply_v4_profile(db, u, d); moving(db, u, d, photo)
     private = d.pop("social_private", None)   # null is no answer: it must not make anybody public
     u.profile = {**(u.profile or {}), **d}
     if private is not None:

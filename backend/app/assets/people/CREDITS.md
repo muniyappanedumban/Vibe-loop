@@ -10,4 +10,4 @@ They are drawn by us in Blender with `tools/people3d`; each person is one small 
 | Blender 4.5 | blender.org | GPL: a tool only, nothing of it is in the pictures |
 
 Hair, clothes, glasses, jewellery, headphones, turban, scarves, skin colours, eyes and light are our own work, written as code. The program code of MPFB (GPL) is not used and not copied.
-CC0 asks for no credit and allows commercial use. `assets.json` has one line for every picture; a test reads it.
+CC0 asks for no credit and allows commercial use. `-talk`, `-blink` and `-laugh` are the same person with another face, `-wear-` is the same person's other clothes (`tools/people3d/wears.json`), to lie over any of them. `assets.json` has one line for every picture; a test reads it.

@@ -204,6 +204,13 @@ def pic(x: dict) -> str:
     """The scene as a still picture (scripts/festival_pictures.py), beside the live engine's page. Not when staff gave the festival other colours: then the small drawing stands in."""
     i = x.get("like") or x["id"]; return f"live-engine/{MARK}/fest/{i}.webp" if i in PICS and x["look"] == book()["by"][i]["look"] else ""
 
+# the six things drawn in 3D (tools/people3d/things.py), by what a festival's own scene and small drawing already show. A festival without one of them, and a quiet day, has none.
+THINGS = {"pot": ("pot", "potboil", "pongal", "pongalpot", "panapot", "curdpot", "bonampot", "smokepots", "kalasha"), "lamp": ("diya", "lampstick", "lamprows", "riverlamps", "waterlamps", "ghatlamps", "fieldlamp", "earthlamps", "butterlamps", "palmlamps"),
+          "drum": ("dhol", "drums", "hundreddrums"), "kite": ("kite", "kites", "nightkites"), "star": ("starpaper", "firework"), "basket": ("basket", "marigold", "flowerstack", "pookalam", "flowerfans", "doorflowers", "garland")}
+def things(x: dict) -> list[str]:
+    from .live_page import FILES
+    seen = {x["scene"].removeprefix("page:"), x["art"]} if not x.get("calm") and x["kind"] != "remembrance" else set(); return [f"live-engine/{MARK}/a/t_{k}.webp" for k, words in THINGS.items() if seen & set(words) and f"a/t_{k}.webp" in FILES][:2]
+
 @functools.lru_cache(1)
 def _moon() -> set: return {(r["id"], r["date"]) for r in almanac()["rows"] if r.get("moon")}
 def why(x: dict, on: dt.date, r: dict | None) -> dict:
@@ -219,7 +226,7 @@ def payload(v: dict, hits: list[dict], st: str, d: dt.date, lang: str = "") -> d
     part = (x.get("parts") or {}).get(str(h["n"]))
     return {"id": x["id"], "name": _name(x, st), "kind": x["kind"], "colors": x["colors"], "look": x["look"], "theme": tokens(x["look"]), "fall": x.get("fall", ""), "art": x["art"], "pat": x["pat"],
             "scene": x["scene"], "frame": x["frame"], "icon": x.get("icon", ""), "type": x.get("type", ""), "greet": x["greet"]["en"], **({"own": own[1], "lang": own[0]} if own else {}), **({"part": part} if part else {}), "main": h["n"] == 0 and h.get("own", True), **({"local": True} if x.get("like") else {}),
-            "pic": pic(x), "why": why(x, h["on"], h["r"]), "also": [o["x"]["name"] for o in hits[1:4]], "startAt": ms(d), "endAt": ms(h["on"] + dt.timedelta(x.get("span", [0, 0])[1] + 1))}
+            "pic": pic(x), **({"things": t} if (t := things(x)) else {}), "why": why(x, h["on"], h["r"]), "also": [o["x"]["name"] for o in hits[1:4]], "startAt": ms(d), "endAt": ms(h["on"] + dt.timedelta(x.get("span", [0, 0])[1] + 1))}
 
 def _hand(c: dict) -> dict:
     """A theme staff made by hand: it goes before everything, in its own colours."""

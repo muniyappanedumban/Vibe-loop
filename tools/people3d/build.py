@@ -1,5 +1,5 @@
 """Builds one person from a parameter file and renders the wanted pictures. Run by Blender without a window:
-  blender -b --factory-startup -P build.py -- people/meera.json OUT [poses, comma separated] [--size 450x600] [--samples 96] [--blend]
+  blender -b --factory-startup -P build.py -- people/meera.json OUT [poses, comma separated] [--size 450x600] [--samples 96] [--blend] [--wear ID of wears.json]
 Face, hair, clothes, light and movement live apart: human.py, hair.py, wear.py, look.py, and the pose list here."""
 import datetime, hashlib, json, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -41,23 +41,33 @@ def checked(q, path, shown):
         if not r["ok"]: print("CHECK", q.p["id"], r["id"], r["value"], r["want"], "-", r["hint"])
 
 
+CLOTHES = ("tee", "kurta", "shirt", "hoodie", "blazer", "drape")
+
+
+def dressed(p, worn):
+    """The clothes of one set of wears.json; what sits on the head, the ears and the eyes stays their own."""
+    s = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "wears.json")))["sets"][worn]; return [*s[p["body"]], *(w for w in p.get("wear", []) if w["piece"] not in CLOTHES)]
+
+
 def main():
-    a = sys.argv[sys.argv.index("--") + 1:]; opt = {k: a[a.index(k) + 1] for k in ("--size", "--samples") if k in a}
-    p = json.load(open(a[0])); out = a[1]; poses = (dict.fromkeys(a[2].split(",")) if len(a) > 2 and not a[2].startswith("--") else [""]); w, h = map(int, opt.get("--size", "900x1200").split("x"))
+    a = sys.argv[sys.argv.index("--") + 1:]; opt = {k: a[a.index(k) + 1] for k in ("--size", "--samples", "--wear") if k in a}
+    p = json.load(open(a[0])); worn = opt.get("--wear")
+    if worn: p["wear"] = dressed(p, worn)
+    out = a[1]; poses = (dict.fromkeys(a[2].split(",")) if len(a) > 2 and not a[2].startswith("--") else [""]); w, h = map(int, opt.get("--size", "900x1200").split("x"))
     t0 = time.time(); base = H.Base(); np.random.seed(p.get("seed", 1)); S = look.scene(w, h, int(opt.get("--samples", 96)))
     q = Person(p, base); body = look.body(q); wear.dress(q, body); hair.grow(q, body); look.light(q); q.face = "--face" in a; q.shown = None
     print("built", round(time.time() - t0, 1))
     if "--blend" in a: look.rig(q, body, POSES); bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, p["id"] + ".blend"))
     for n in poses:
         n = n.strip("-"); kind = n.split(":")[0]; t0 = time.time(); q.expr = POSES.get(kind, {}); look.face(q, body, q.expr); hair.face(q, body); look.camera(q, ORBIT.get(kind, 0) * (-1 if q.turn[0] > 0 else 1))
-        f = os.path.join(out, p["id"] + ("-" + n if n else ""))
+        f = os.path.join(out, p["id"] + ("-" + n if n else "") + (f"-wear-{worn}" if worn else ""))
         if kind == "maps": look.maps(q, S, f)
         elif kind == "lamps": look.lamps(q, S, f)
         else: S.render.filepath = f + ".png"; bpy.ops.render.render(write_still=True)
         if kind == "" and q.shown is None: im = bpy.data.images.load(f + ".png"); px = np.zeros(w * h * 4, "f"); im.pixels.foreach_get(px); al = px.reshape(h, w, 4)[::-1, :, 3] > .1; q.shown = {"top": float(np.nonzero(al.any(1))[0][0] / h)}; bpy.data.images.remove(im)
         print("drew", n or "plain", round(time.time() - t0, 1))
 
-    checked(q, a[0], q.shown)
+    if not worn: checked(q, a[0], q.shown)      # other clothes don't change the face that was checked
 
 
 if __name__ == "__main__": main()

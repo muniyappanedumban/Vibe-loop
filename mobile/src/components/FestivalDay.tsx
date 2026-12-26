@@ -36,6 +36,10 @@ export function FestArt({ f, size = 44 }: { f: Pick<Festival, 'colors' | 'pat'>;
 export function FestPic({ pic, style }: { pic?: string; style?: any }) {
   const [bad, setBad] = useState(''); return pic && bad !== pic ? <Image source={{ uri: festPic(pic) }} style={style} resizeMode="cover" fadeDuration={0} onError={() => setBad(pic)} accessible={false} accessibilityIgnoresInvertColors /> : null;
 }
+/** A small thing of the festival drawn in 3D (a pot, a lamp, a drum, a kite, a star, a basket); children: what stands there without one. */
+export function FestThing({ f, n = 0, size, children = null }: { f: Pick<Festival, 'things'>; n?: number; size: number; children?: React.ReactNode }) {
+  const p = Array.isArray(f.things) ? f.things[n] : undefined, [bad, setBad] = useState(''); return typeof p === 'string' && bad !== p ? <Image source={{ uri: festPic(p) }} style={{ width: size, height: size }} resizeMode="contain" fadeDuration={0} onError={() => setBad(p)} accessible={false} accessibilityIgnoresInvertColors /> : <>{children}</>;
+}
 /** The scene, very light, behind a page: so light that every word stays readable (backend test: .10 at night, .08 by day). It drifts once when the page opens, then stands still. Not on weak phones, and not on pages about money or safety. */
 export function FestBack({ side, page }: { side: 'glow' | 'hush'; page?: string }) {
   const f = useFestival(), worn = f && wornFestival(side)?.id === f.id && !PLAIN.has((page ?? '').split('-')[0]) && !!f.pic && !lowEndNow(useConfig.getState().cfg), still = useStillFor('both.festival_theme_fall') || !f?.fall, [go] = useState(() => new Animated.Value(0));
@@ -46,6 +50,7 @@ export function FestBack({ side, page }: { side: 'glow' | 'hush'; page?: string 
 export function FestOpen({ words }: { words?: boolean }) {
   const f = wornFestival(), type = useLetters(words ? f?.type : undefined, f?.own ?? f?.greet ?? ''); if (!f?.pic) return null;
   return <View pointerEvents="none" style={StyleSheet.absoluteFill}><FestPic pic={f.pic} style={{ width: '100%', height: '100%' }} /><View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(8,8,20,0.5)' }]} />
+    {[0, 1].map(n => <View key={n} style={{ position: 'absolute', bottom: words ? 132 : 12, [n ? 'right' : 'left']: 20, opacity: words ? 1 : 0.55 }}><FestThing f={f} n={n} size={words ? 96 : 60} /></View>)}
     {words ? <Text style={{ position: 'absolute', left: 24, right: 24, bottom: 72, textAlign: 'center', color: '#fff', fontSize: 20, fontWeight: '700', ...type }}>{f.own ?? f.greet}</Text> : null}</View>;
 }
 /** While a list loads: the festival's small drawing above the usual sign, standing still (festivalMotion). Not with less motion, and not on pages about money or safety: there nothing of a festival is worn. */
@@ -73,7 +78,7 @@ export function FestivalDay({ side }: { side: 'glow' | 'hush' }) {
   const P = side === 'hush' ? CC : C, first = f.own ?? f.greet;
   return <View style={{ marginBottom: S.sm, zIndex: 1 }}>
     <Pressable onPress={() => goTo('FestivalDays')} accessibilityRole="button" accessibilityLabel={`${first}. ${f.name}`} accessibilityHint={$t(K + 'hint', 'Opens the coming festivals')} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: S.sm, paddingHorizontal: S.md, paddingVertical: 6, borderRadius: 14, backgroundColor: P.surface, borderWidth: Platform.OS === 'web' ? 1 : 0.5, borderColor: P.line }}>
-      <FestArt f={f} size={30} />
+      <FestThing f={f} size={36}><FestArt f={f} size={30} /></FestThing>
       <View style={{ flex: 1, minWidth: 0 }}><Text style={[T.body, { color: P.ink, fontWeight: '700' }, type]}>{first}</Text>{f.own || f.part || first !== f.name ? <Text style={[T.tiny, { color: P.inkSoft }]}>{f.part ? `${f.name} · ${f.part}` : f.name}</Text> : null}</View>
       <Icon name="chevron" size={16} color={P.inkSoft} />
     </Pressable>

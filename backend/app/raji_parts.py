@@ -52,7 +52,7 @@ def _part(db: Session, u: M.User, switches: tuple, screen: str, say: str, params
 def _person(db: Session, u: M.User, q: str, m) -> dict | None:
     """A ready-made film with a person, filled in: nothing is made or posted here."""
     from . import avatar_use as U, festival_looks as F
-    named = (m[1] or "").lower(); who = "mine" if re.search(r"\bavatar\b", q[m.start():m.end()], re.I) else next((i for i, x in U.library().items() if named and named in (i.lower(), x["name"].lower())), None)
+    named = (m[1] or "").lower(); who = "mine" if re.search(r"\bavatar\b", q[m.start():m.end()], re.I) else next((i for i, x in U.offered(db).items() if named and named in (i.lower(), x["name"].lower())), None)
     if named and not who: return None
     fest = None
     if _on(db, u, "festivalLooks"):

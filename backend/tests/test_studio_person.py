@@ -19,7 +19,9 @@ with wave.open(a[a.index("--output_file") + 1], "wb") as w: w.setnchannels(1); w
 
 @pytest.fixture
 def on(monkeypatch):
+    from app import rights as R
     from app.cache import cache
+    real = R.settings; monkeypatch.setattr(R, "settings", lambda db: {**real(db), "enforce": False})      # who a reviewer approved: test_avatar_use.py
     for k in ("avatarUse", "aiLabels", "studioTemplates", "avatarMoods", "myAvatar", "studioVoice"): monkeypatch.setitem(BASE["features"], k, True)
     cache.clear(); born(ME, 1995)
 
@@ -50,7 +52,7 @@ def test_the_mouth_follows_loudness_only():
     assert {p for p, _ in SP.mouths([], 6, 1, rest="laugh")} == {"laugh", "blink"}
 
 
-def test_a_person_is_never_blown_up_and_shapes_fall_without_a_jump(tmp_path):
+def test_a_person_is_never_blown_up_and_shapes_fall_without_a_jump(tmp_path, on):
     with SessionLocal() as db: pics = U.pictures(db, ME, WHO)
     t = SP.track(pics, layer(scale=2), 2160, 3840, 0, 1, None, str(tmp_path), 0, True); from PIL import Image
     with Image.open(tmp_path / "a0-plain.png") as im: assert im.height <= pics["plain"].height * SP.MOST_BIGGER and t["y"] == round(3840 - im.height + 38.4)

@@ -161,7 +161,7 @@ def pins(q, w, fn, low=-4.6, hold=.12):
 # ---------- the pieces ----------
 def tee(q, w, name):
     """T-shirt, sweater, sweatshirt, blouse: a neckline with a band."""
-    fn = neckline(q, w); lo = w.get("loose", .10); s = Shell(q, lambda v: .05 + lo * smooth(-1.3, -2.2, v[:, 2]) if False else .05 + lo * (1 - smooth(-2.3, -1.5, v[:, 2]))).cut(fn).tidy(); m = cloth(name, w); o = fall(q, name, s, m, pins(q, w, fn), stiff=w.get("stiff", 1))
+    fn = neckline(q, w); lo = w.get("loose", .10); s = Shell(q, lambda v: w.get("gap", .05) + lo * (1 - smooth(-2.3, -1.5, v[:, 2]))).cut(fn).tidy(); m = cloth(name, w); o = fall(q, name, s, m, pins(q, w, fn), stiff=w.get("stiff", 1))
     if w.get("band", .11): _band(q, name, s, w, m)
     return o
 
@@ -249,6 +249,22 @@ def hoodie(q, w, name):
         for j, z in enumerate(np.linspace(z0, z0 - w.get("cordLong", .95), 16)):
             x = sg * (.17 + .03 * math.sin(j * .5) + .05 * j / 16); h = tr.ray_cast(Vector((x, -6, z)), Vector((0, 1, 0)))[0]; y = (h[1] if h else r[0][1]) - .05; pts.append((x, min(y, r[0][1] - .06 if j < 3 else 9), z))
         tube(name + "cord", line(pts, 30, 3), .024, cm); tube(name + "tip", [pts[-1], np.array(pts[-1]) - [0, 0, .1]], .03, plain(name + "tip", "#C9C9CC", .25, 1))
+    return o
+
+
+def blazer(q, w, name):
+    """A work jacket over a shirt: open in a long V, a collar at the neck and a lapel on each side with the notch between them."""
+    cut = {"open": .05, "openTop": 9, "loose": .16, "gap": .15, "stiff": 2.2, **w, "buttons": False}; o = shirt(q, cut, name); v, f = _arr(o); tr = BVHTree.FromPolygons(v.tolist(), f); nz = J(q, "neck")[2]; op, tp = cut["open"], cut["openTop"]; low = nz - 3.3
+    def on(x, z, k): h = tr.ray_cast(Vector((x, -6, z)), Vector((0, 1, 0)))[0]; return None if h is None else np.array(h) - [0, k, 0]
+    m = o.data.materials[0]; wd = w.get("lapel", .72); shape = lambda t: wd * float(np.interp(t, [0, .10, .30, .75, 1], [.55, 1, .92, .40, .04]))
+    for sg in (1, -1):
+        rows = []
+        for t in np.linspace(0, 1, 34):
+            z = nz - .52 + (low - nz + .52) * t; e = op * (tp + (1 - tp) * float(np.clip((nz - .45 - z) / 3.4, 0, 1))); p = [on(sg * (e + .03 + u * shape(t)), z + u * .30 * (1 - t) ** 3, k) for u, k in ((0, .04), (.02, .11), (.5, .17), (.95, .15), (1, .05))]
+            if all(x is not None for x in p): rows.append(p)
+        if len(rows) > 6: sweep(name + "lapel", rows, m, closed=False, sub=1, thick=.035)
+    h = on(op + .12, low - .12, .06)
+    if h is not None: ballat(name + "b", h, (.06, .025, .06), plain(name + "button", w.get("button", "#14161C"), .3, 0, .4))
     return o
 
 
@@ -404,7 +420,7 @@ def _cowl(q, w, name, m, face, cz):
     o = sweep(name + "cowl", R, m, thick=.025); q.garments.append(o)
 
 
-PIECES = dict(tee=tee, kurta=kurta, shirt=shirt, hoodie=hoodie, drape=drape, glasses=glasses, earrings=earrings, dot=dot, nosepin=nosepin, chain=chain, headphones=headphones, turban=turban, cap=cap, scarf=scarf, hearing=hearing)
+PIECES = dict(tee=tee, kurta=kurta, shirt=shirt, hoodie=hoodie, blazer=blazer, drape=drape, glasses=glasses, earrings=earrings, dot=dot, nosepin=nosepin, chain=chain, headphones=headphones, turban=turban, cap=cap, scarf=scarf, hearing=hearing)
 
 
 def dress(q, body):

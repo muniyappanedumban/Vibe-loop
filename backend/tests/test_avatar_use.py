@@ -1,5 +1,5 @@
 """What is made with an avatar (avatarUse, OFF): who may be used where, the four kept pictures of one's own avatar, and that deleting reaches all of them. Only drawn shapes here, no photo and no real face."""
-import io, os
+import io, json, os
 import pytest
 from sqlalchemy import select
 from app import avatar_keys as MK, avatar_use as U, avatar_use_keys as K, models as M, my_avatar as A
@@ -10,7 +10,10 @@ from tests.test_v5 import set_features
 
 
 @pytest.fixture
-def on(client, admin): set_features(client, admin, avatarMoods=True, myAvatar=True, avatarUse=True, aiLabels=True, studioJobs=True, studioProjects=True, drafts=True, consentHistory=True); born(ME, 1995)
+def on(client, admin, monkeypatch):
+    from app import rights as R
+    real = R.settings; monkeypatch.setattr(R, "settings", lambda db: {**real(db), "enforce": False})      # who a reviewer approved has a test of its own
+    set_features(client, admin, avatarMoods=True, myAvatar=True, avatarUse=True, aiLabels=True, studioJobs=True, studioProjects=True, drafts=True, consentHistory=True); born(ME, 1995)
 
 
 def png(size=(600, 600), clear=True, hue=0):
@@ -69,9 +72,22 @@ def test_our_people_have_all_four_faces(client, riya, on):
     d = client.get("/me/avatar/people", headers=riya).json(); assert d["items"] and d["mine"] == {**d["mine"], "have": False, "allowed": False, "sets": {}} and d["most"] == 2
     for x in d["items"]:
         assert set(x["pics"]) == set(U.POSES) and 0.4 < x["ratio"] < 1.6 and x["alt"]
-        for url in x["pics"].values(): r = client.get(url); assert r.status_code == 200 and r.headers["content-type"] == "image/webp" and "immutable" in r.headers["cache-control"]
+        for url in x["pics"].values(): r = client.get(url); assert r.status_code == 200 and r.headers["content-type"] == "image/webp" and "max-age=86400" in r.headers["cache-control"]
     assert client.get("/avatar-film/zz/" + d["items"][0]["pics"]["plain"].split("/")[-1]).status_code == 404 and client.get(d["items"][0]["pics"]["plain"].rsplit("/", 1)[0] + "/..%2f..%2fmain.py").status_code == 404
     assert client.get("/me/avatar/people?place=moon", headers=riya).status_code == 422
+
+
+def test_everybody_of_the_avatar_maker_is_here_and_only_whom_a_reviewer_approved(client, riya, on, monkeypatch):
+    from app import rights as R
+    from app.user_app import AVATAR_PEOPLE
+    lib = U.library(); assert {x["asset"] for x in lib.values()} == set(AVATAR_PEOPLE) and len({x["name"] for x in lib.values()}) == 24 and lib["meera"]["asset"] == "longHair"
+    ids = lambda: [x["id"] for x in client.get("/me/avatar/people", headers=riya).json()["items"]]; assert len(ids()) == 24      # noqa: E731
+    monkeypatch.setattr(R, "settings", lambda db: {"enforce": True}); monkeypatch.setattr(R, "usable_ids", lambda db, k: {"turban"} if k == "avatar" else set()); assert ids() == ["gurbaaz"]
+    at = lambda n: client.get(f"/avatar-film/{U._served()[0]}/{n}.webp").status_code; assert (at("gurbaaz-talk"), at("meera"), at("meera-wear-silkRed")) == (200, 404, 404)      # noqa: E731
+    with SessionLocal() as db:
+        assert set(U.pictures(db, ME, "gurbaaz")) == {*U.POSES, "over"}
+        from app.studio_jobs import CantMake
+        with pytest.raises(CantMake): U.pictures(db, ME, "meera")
 
 
 def test_the_admin_decides_where_and_whom(client, admin, riya, on):
@@ -158,3 +174,15 @@ def test_gone_with_the_account():
     from app.erase_extra import BY_PERSON
     from app.export_kv import GIVEN
     assert K.NS in BY_PERSON and K.NS in GIVEN
+
+
+def test_our_people_have_festival_and_work_clothes(client, riya, on):
+    """The clothes of tools/people3d/wears.json lie over all four faces and leave the face free."""
+    from pathlib import Path
+    from PIL import Image
+    w = json.loads((Path(__file__).resolve().parents[2] / "tools/people3d/wears.json").read_text()); lib = U.library(); sets = {s: x["for"] for s, x in w["sets"].items()}
+    for i in w["who"]["festival"]:
+        x = next(v for v in lib.values() if i in (v["id"], v["asset"])); assert {s for s, k in sets.items() if i in w["who"][k]} == set(x["wears"]), i
+        for f in x["wears"].values():
+            with Image.open(f) as im: a = im.convert("RGBA").getchannel("A"); assert im.size == (512, 512) and a.crop((200, 180, 312, 280)).getextrema()[1] < 26 and a.crop((100, 440, 412, 512)).getextrema()[1] > 240, f
+    d = {x["id"]: x for x in client.get("/me/avatar/people", headers=riya).json()["items"]}; assert "silkRed" in d["meera"]["wears"] and client.get(d["meera"]["pics"]["plain"].replace("meera.webp", "meera-wear-silkRed.webp")).status_code == 200

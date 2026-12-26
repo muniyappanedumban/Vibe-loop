@@ -1,12 +1,14 @@
-"""Makes the finished files from the big renders: python3 pack.py engines RENDERS OUT REST | busts RENDERS OUT | bodies MADE OUT | listed FOLDER [VERSION] | sheet OUT.png COLUMNS files...
+"""Makes the finished files from the big renders: python3 pack.py engines RENDERS OUT REST | busts RENDERS OUT | bodies MADE OUT | faces RENDERS OUT | wears RENDERS OUT [PLAIN] | things RENDERS OUT | checked BODIES | listed FOLDER [VERSION] | sheet OUT.png COLUMNS files...
 Colours are shrunk with their see-through part taken into account, so no dark or light edge appears."""
 import json, os, sys
 import numpy as np
-from PIL import Image as I
+try: from PIL import Image as I
+except ImportError: I = None      # inside Blender: bodies() works without it, the skin stays a png
 
 # id in the app (backend/app/user_app.py) -> recipe
 BUSTS = dict(longHair="meera", cropHair="kabir", highBun="nila", plumEnds="zoya", bigCurls="arjun", blackGlasses="dev", headphones="tara", partedFringe="ishaan", roundGlasses="riya", turban="gurbaaz", headscarf="ayesha", moustache="raghav",
              **{k: k for k in ("sideBraid", "bangs", "backCap", "ponytail", "buzzCut", "pixie", "topKnot", "halfUp", "twoBuns", "hearingAid", "stole", "shortCoils")})
+NAMES = dict(sideBraid="Kavya", bangs="Mira", backCap="Rohan", ponytail="Diya", buzzCut="Aman", pixie="Isha", topKnot="Vikram", halfUp="Anika", twoBuns="Pari", hearingAid="Neel", stole="Kiran", shortCoils="Asha")      # the others are called what their recipe is called
 POSES = {"arjun": ["blink", "talk"], "ayesha": ["blink", "talk"], "dev": ["talk"], "gurbaaz": ["laugh"], "ishaan": ["blink", "talk"], "kabir": ["back", "blink", "laugh", "side", "talk"], "meera": ["back", "blink", "laugh", "side", "talk"], "nila": ["blink", "side", "talk"], "raghav": [], "riya": ["talk"], "tara": [], "zoya": []}
 SPARE = {"p_arjun-talk", "p_ishaan-blink", "p_ishaan-talk", "p_kabir-back", "p_kabir-talk", "p_nila-talk", "p_riya-talk"}      # wanted later: no engine asks for them yet
 
@@ -43,6 +45,33 @@ def engines(src, out, rest):
 def busts(src, out):
     os.makedirs(out, exist_ok=True)
     for i, who in BUSTS.items(): im = I.open(f"{src}/{who}.png").convert("RGBA"); put(small(im, (512, 512), box(im)), f"{out}/{i}.webp", 88, 39000)
+
+
+def faces(src, out):
+    """Talk, blink and laugh for films, clips and stickers (backend/app/avatar_use.py), cut like the plain picture that is there already, and people.json with who it is."""
+    for i, who in BUSTS.items():
+        b = box(I.open(f"{src}/{who}.png").convert("RGBA"))
+        for n in ("talk", "blink", "laugh"): put(small(I.open(f"{src}/{who}-{n}.png"), (512, 512), b), f"{out}/{i}-{n}.webp", 74, 26000)
+    here = os.path.dirname(os.path.abspath(__file__)); rows = [{"id": i, "person": who, "name": NAMES.get(who, who.capitalize()), "alt": json.load(open(f"{here}/people/{who}.json"))["says"]} for i, who in BUSTS.items()]
+    open(f"{out}/people.json", "w").write("[\n" + ",\n".join(" " + json.dumps(r) for r in rows) + "\n]\n")
+
+
+def things(src, out):
+    """The six festival things of things.py for the pages: 256 square, see-through."""
+    for f in sorted(x for x in os.listdir(src) if x.endswith(".png")): put(small(I.open(f"{src}/{f}"), (256, 256)), f"{out}/t_{f[:-4]}.webp", 82, 14000)
+
+
+def wears(src, out, plain=None):
+    """The clothes of wears.json (build.py --wear) as one see-through picture for each person, to lie over all four faces: only what changed, with a hole where a mouth, an eye or a jaw moves. SRC holds the plain pictures and the poses too, or PLAIN does."""
+    from PIL import ImageFilter as X
+    soft = lambda m, grow, blur: np.asarray(I.fromarray((m * 255).astype("u1")).filter(X.MaxFilter(grow)).filter(X.GaussianBlur(blur))).astype("f") / 255; plain = plain or src; ids = {w: i for i, w in BUSTS.items()}
+    far = lambda a, b: (np.abs(a[..., :3] * a[..., 3:] - b[..., :3] * b[..., 3:]).max(2) + np.abs(a[..., 3] - b[..., 3])); arr = lambda f: np.asarray(I.open(f).convert("RGBA")).astype("f") / 255; low = {}
+    for f in sorted(x for x in os.listdir(src) if "-wear-" in x and x.endswith(".png")):
+        who, wear = f[:-4].split("-wear-"); a, p = arr(f"{src}/{f}"), arr(f"{plain}/{who}.png"); moves = np.max([far(arr(f"{plain}/{who}-{n}.png"), p) for n in ("talk", "blink", "laugh")], 0)
+        same = np.asarray(I.fromarray(((far(a, p) > .06) * 255).astype("u1")).filter(X.MedianFilter(5))) > 0; face = np.asarray(I.fromarray(((moves > .05) * 255).astype("u1")).filter(X.MedianFilter(5))) > 0; thick = np.asarray(I.fromarray((same * 255).astype("u1")).filter(X.GaussianBlur(9))) > 110; same &= np.asarray(I.fromarray((thick * 255).astype("u1")).filter(X.MaxFilter(15))) > 0; k = soft(same, 7, 2) * (1 - soft(face, 9, 3));      # single hairs that fell otherwise are no clothes
+        poke = float(((p[..., 3] - a[..., 3]) > .5).mean())
+        a[..., 3] *= k; b = box(I.open(f"{plain}/{who}.png").convert("RGBA")); g = f"{out}/{ids[who]}-wear-{wear}.webp"; put(small(I.fromarray((a * 255).round().astype("u1"), "RGBA"), (512, 512), b), g, 80, 26000); low[g] = poke; print(os.path.basename(g), os.path.getsize(g), "old clothes seen beside the new:", round(poke * 100, 2), "%")
+    return low
 
 
 BONES = ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head"] + [b + "_" + q for q in "lr" for b in ["clavicle", "upperarm", "lowerarm", "hand", *[f"{f}_0{k}" for f in ("thumb", "index", "middle", "ring", "pinky") for k in (1, 2, 3)]]] + [b + "_" + q for q in "lr" for b in ("thigh", "calf", "foot", "ball")]      # the order of whole.py and body_fit.mjs
@@ -82,18 +111,29 @@ def bodies(src, out):
         S = []; blob = []
         for n in [x[2:] for x in z.files if x.startswith("s_")]:
             d = z["s_" + n][perm]; i = np.nonzero(np.abs(d).max(1) > .0035)[0]; m = float(np.abs(d).max()) or 1; S.append({"n": n, "c": len(i), "m": round(m, 5)}); blob += [i.astype("<u2"), np.round(d[i] / m * 127).astype("i1")]
-        im = io.BytesIO(); I.open(f"{src}/{info['id']}-skin.png").convert("RGB").save(im, "WEBP", quality=86, method=6)
+        im = io.BytesIO(open(f"{src}/{info['id']}-skin.png", "rb").read())
+        if I: x = I.open(im).convert("RGB"); im = io.BytesIO(); x.save(im, "WEBP", quality=86, method=6)
         rows = [np.round(P * 1800).astype("<i2"), top.astype("u1"), w8[:, :2].astype("u1"), np.clip(np.round(ao * 255), 0, 255).astype("u1"), F.astype("<u2"), np.round(z["uv"] * 65535).astype("<u2"), z["twin"].astype("<u2"), ex.astype("i1"), *blob]; assert np.abs(P).max() * 1800 < 32767
-        info |= {"v": 1, "n": len(P), "t": len(F), "parts": parts, "face": h0, "uvs": len(z["uv"]), "ex": len(ex), "shapes": S, "joint": (z["joint"] - mid).round(4).tolist(), "tail": (z["tail"] - mid).round(4).tolist(), "skin": len(im.getvalue())}; info["id"] = {w: i for i, w in BUSTS.items()}[info["id"]]; j = json.dumps(info, separators=(",", ":")).encode(); j += b" " * (-(8 + len(j)) % 4); out_ = io.BytesIO(); out_.write(b"LVB1" + struct.pack("<I", len(j)) + j)
+        info |= {"v": 1, "n": len(P), "t": len(F), "parts": parts, "face": h0, "uvs": len(z["uv"]), "ex": len(ex), "shapes": S, "joint": (z["joint"] - mid).round(4).tolist(), "tail": (z["tail"] - mid).round(4).tolist(), "skin": len(im.getvalue())}; info["id"] = {w: i for i, w in BUSTS.items()}.get(info["id"], info["id"]); j = json.dumps(info, separators=(",", ":")).encode(); j += b" " * (-(8 + len(j)) % 4); out_ = io.BytesIO(); out_.write(b"LVB1" + struct.pack("<I", len(j)) + j)
         for a in rows: b = a.tobytes(); out_.write(b + b"\0" * (-len(b) % 4))
         out_.write(im.getvalue()); raw = out_.getvalue(); g = gzip.compress(raw, 9, mtime=0); open(f"{out}/{info['id']}.bin", "wb").write(g); print(info["id"], len(P), len(F), len(raw), len(g), len(parts))
 
 
+def checked(folder, fit=None):
+    """checks/<person>-body.json for every body file of the app: its skin picture, its bones, and every movement (moves.py, needs node). Run it after bodies() and after a change of the movements."""
+    import datetime, hashlib, io, bodyfile, check, moves
+    here = os.path.dirname(os.path.abspath(__file__)); files = sorted(f for f in os.listdir(folder) if f.endswith(".bin")); got = moves.broken([f"{folder}/{f}" for f in files], fit or os.path.join(here, "../../backend/app/assets/eye", moves.FIT))
+    for f in files:
+        raw = open(f"{folder}/{f}", "rb").read(); d = bodyfile.read(f"{folder}/{f}"); m = got[d["id"]]; bad = sorted(k for k, w in m.items() if w); who = BUSTS.get(d["id"], d["id"])
+        rows = check.body(d, np.asarray(I.open(io.BytesIO(d["picture"])).convert("RGB")) / 255) + [{"id": "movements", "ok": not bad, "value": len(m) - len(bad), "want": f"all {len(m)}", "hint": "Look at " + "; ".join(f"{k}: {m[k][0]}" for k in bad[:3])}]
+        json.dump({"body": hashlib.sha256(raw).hexdigest(), "date": datetime.date.today().isoformat(), "rows": rows}, open(os.path.join(here, "checks", who + "-body.json"), "w"), indent=1); print(who, "good" if all(r["ok"] for r in rows) else [r for r in rows if not r["ok"]])
+
+
 def listed(folder, version="1"):
     """assets.json beside CREDITS.md: one line for every picture of a person. A picture that goes away keeps its line, with retired: true."""
-    f = os.path.join(folder, "assets.json"); old = {r["id"]: r for r in json.load(open(f))["assets"]} if os.path.exists(f) else {}; back = {a: b for a, b in BUSTS.items()}
-    here = [x.rsplit(".", 1)[0] for x in sorted(os.listdir(folder)) if x.endswith(".webp") and (x[:-5] in BUSTS or x[:2] in ("p_", "n_", "d_", "l_")) or x.endswith(".bin")]; whole = any(x.endswith(".bin") for x in os.listdir(folder))
-    for i in here: old[i] = {"id": i, "source": f"tools/people3d/people/{back.get(i) or i[2:].split('-')[0]}.json{' and whole.json, made' if whole else ', drawn'} by us in Blender from the MakeHuman base mesh{', skeleton, weights' if whole else ''} and shape files", "licence": "own work; base files CC0 1.0", "commercial": True, "credit": False, "version": version, "retired": False}
+    f = os.path.join(folder, "assets.json"); old = {r["id"]: r for r in json.load(open(f))["assets"]} if os.path.exists(f) else {}
+    here = [x.rsplit(".", 1)[0] for x in sorted(os.listdir(folder)) if x.endswith(".webp") and (x[:-5].split("-")[0] in BUSTS or x[:2] in ("p_", "n_", "d_", "l_")) or x.endswith(".bin")]; whole = any(x.endswith(".bin") for x in os.listdir(folder))
+    for i in here: old[i] = {"id": i, "source": f"tools/people3d/people/{BUSTS.get(i.split('-')[0]) or i[2:].split('-')[0]}.json{' and whole.json, made' if whole else ', drawn'} by us in Blender from the MakeHuman base mesh{', skeleton, weights' if whole else ''} and shape files", "licence": "own work; base files CC0 1.0", "commercial": True, "credit": False, "version": version, "retired": False}
     for i, r in old.items(): r["retired"] = i not in here
     open(f, "w").write('{"assets": [\n' + ",\n".join(" " + json.dumps(old[i]) for i in sorted(old)) + "\n]}\n")
 
@@ -104,4 +144,4 @@ def sheet(out, cols, *files):
     s.save(out)
 
 
-if __name__ == "__main__": {"engines": engines, "busts": busts, "bodies": bodies, "listed": listed, "sheet": sheet}[sys.argv[1]](*sys.argv[2:])
+if __name__ == "__main__": {"engines": engines, "busts": busts, "faces": faces, "checked": checked, "bodies": bodies, "things": things, "wears": wears, "listed": listed, "sheet": sheet}[sys.argv[1]](*sys.argv[2:])

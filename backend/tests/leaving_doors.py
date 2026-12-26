@@ -209,7 +209,7 @@ KEPT = {
     "the person's own: their avatar picture made for themselves, and their own Zap-count choice; neither names anybody else (tab vibeloop6)": [
         "POST /me/avatar-maker", "PUT /me/snap-score"],
     "avatars in use (tab vibeloop15): `who` is one of our own DRAWN people (a name from our picture set, no account) or the caller's own avatar; the answers are that list, a picture, a sticker, a film job or a template of the caller's own; no account of anybody else is read or named": [
-        "GET /me/avatar/people", "PUT /me/avatar/pictures", "POST /me/avatar-maker/person", "POST /me/avatar-stickers", "POST /me/avatar-stickers/preview", "POST /rji/studio/avatar",
+        "GET /me/avatar/people", "GET /avatar-film/{mark}/{name}", "PUT /me/avatar/pictures", "POST /me/avatar-maker/person", "POST /me/avatar-stickers", "POST /me/avatar-stickers/preview", "POST /rji/studio/avatar",
         "GET /studio/templates", "POST /studio/templates/{tid}/film", "POST /studio/projects/{did}/render"],
     "one search (R165, vibeloop9): people, authors and owners pass here()/away_sql and gone_for (_people, _authors_ok); the only name the checker sees is a travel place's name (_travel), which is a place, not a person": [
         "GET /search/all"],

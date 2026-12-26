@@ -31,3 +31,12 @@ def look(d):
     w = {x["piece"] for x in p.get("wear", [])}; row("dressed", w & {"tee", "kurta", "shirt", "hoodie"}, len(w), "a garment", "Give the person clothes"); row("described", len(p.get("says", "")) > 12, len(p.get("says", "")), "a sentence", "Write what can be seen in says")
     if d.get("frame"): x = d["frame"]; row("frame", x["top"] > .01, x["top"], "space above the head", "Move the camera back: shot.far")
     return R
+
+
+def body(d, img):
+    """The whole person: d as bodyfile.read() gives it, img the picture of the skin (rows x columns x 3, 0..1). One unit is 10 cm."""
+    R = []; row = lambda i, ok, value, want, hint: R.append({"id": i, "ok": bool(ok), "value": round(float(value), 4), "want": want, "hint": hint}); h, w = img.shape[:2]      # noqa: E731
+    burnt, empty, seam = (img.min(2) > .985).mean(), (img.max(2) < .008).mean(), np.abs(img[:, 0] - img[:, -1]).mean(); worst = max(burnt / .002, empty / .002, seam / .06); small = min(h, w) < 512
+    row("skinPicture", worst < 1 and not small, min(h, w) if small else worst, "512 points or more, without empty, burnt or hard places", "Draw it with 512 points" if small else "The two edges of the picture don't fit: look at around() in whole.py" if worst == seam / .06 else "A place of the picture is empty: look at painted() in whole.py" if worst == empty / .002 else "The skin is too light: choose a darker tone")
+    W, p, J, T = d["W"], d["p"], d["J"], d["T"]; g = T - J; t = np.clip(((p[:, None] - J) * g).sum(2) / np.maximum((g * g).sum(1), 1e-6), 0, 1); far = np.linalg.norm(p[:, None] - (J + t[..., None] * g), axis=2); off = np.abs(W.sum(1) - 1).max(); away = np.where(W > .25, far - far.min(1)[:, None], 0).max()
+    row("bones", off < .01 and away < 2.6 and (W >= 0).all(), away if off < .01 else off, "weights of 1 in all, at most 26 cm further than the nearest bone", "A point hangs on a bone far away: look at weights() in whole.py"); return R

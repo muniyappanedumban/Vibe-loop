@@ -56,6 +56,8 @@ changes `tools/people3d`; otherwise the check "source" says that the recipe is o
 
 - Containers: both the api and the worker have to see `/srv/rji-engines` (read-only is enough) and share the media folder. The base image also needs the system libraries that Blender asks for (`ldd blender`).
 - A normal processor is slow: expect minutes for one picture of 900 points (estimate; the test picture shows the real time). Work waits while less memory is free than the value on the card. "A graphics card" needs a card Blender knows.
-- It makes pictures (PNG) and Blender files. GLB, FBX, OBJ and films are not made yet: the scripts can't write them.
-- Contract: `rji-people3d --data DIR --person ID --as png,blend --poses plain,blink --move "" --side N --samples N --device cpu|gpu --threads N --out DIR` writes `progress.json {n, of}`,
+- It makes pictures (PNG), Blender files, and the whole person as GLB, GLTF (zip), FBX, OBJ (zip) and a short film (MP4, at most 6 seconds, 540 points wide). GLB, GLTF and FBX carry 52 bones, weights, 12 face shapes and the
+  skin picture; OBJ has no bones and no shapes, that format can't hold them. Clothes are plain colours there. Films need `ffmpeg` and movements need `node` on the server; without them the card doesn't offer them (run the setup again after installing one).
+- A movement belongs to a 3D file or a film. Its numbers come from `backend/app/assets/eye/body_fit.mjs`, which the setup copies. A film without a movement is one turn round the person.
+- Contract: `rji-people3d --data DIR --person ID --as png,blend,glb --poses plain,blink --move wave --side N --samples N --device cpu|gpu --threads N --out DIR` writes `progress.json {n, of}`,
   the files and `result.json {files, checks: [{key, ok, says, todo}], note}`; `DIR/list.json` holds `{kinds, poses, moves, people: [{id, sha256}]}`. It gets none of the server's settings or keys.

@@ -1,5 +1,5 @@
 """One of our people from head to toe, light enough to move on a phone. Run by Blender without a window:
-  blender -b --factory-startup -P whole.py -- people/meera.json OUT      (writes OUT/meera.npz and OUT/meera-skin.png; pack.py bodies makes the file for the app)
+  blender -b --factory-startup -P whole.py -- people/meera.json OUT      (writes OUT/meera.npz and OUT/meera-skin.png; pack.py bodies makes the file for the app; with --body it does that itself and checks it, for export.py)
 The face, hair and clothes come from the same recipe as the pictures; whole.json adds sleeves, trousers and shoes. Everybody is fully dressed. The skeleton and its weights are
 MakeHuman's (CC0). Axes in the file: x to the person's left, y up, z to the front, one unit is 10 cm, the ground is y = 0."""
 import json, math, os, sys
@@ -285,6 +285,9 @@ def main():
         if "at" in x["mat"] and x["mat"]["k"] != "hair": x["mat"]["at"] -= q.ground
     info = {"id": p["id"], "body": p["body"], "parts": [{"n": x["name"], "from": 0, "v": len(x["v"]), "t": len(x["f"]), **x["mat"]} for x in parts], "eyes": [[*T([c])[0].round(4).tolist(), round(r, 4)] for c, r in eyes], "iris": p["eyes"].get("colour", "#33200F"), "tall": round(float(T(q.flat[:N])[:, 1].max()), 3), "size": size}
     np.savez(os.path.join(out, p["id"] + ".npz"), info=json.dumps(info), p=T(np.concatenate([x["v"] for x in parts])), f=np.concatenate([x["f"] + o for x, o in zip(parts, np.cumsum([0] + [len(x["v"]) for x in parts]))]), w=np.concatenate([x["w"] for x in parts]), ao=np.concatenate([x["ao"] for x in parts]), ex=np.concatenate([x["ex"] for x in parts]), joint=T(joint), tail=T(tail), uv=hd["uv"], twin=hd["twin"], **{"s_" + k: R(np.concatenate(r)) for k, r in rows.items()})
+    if "--body" in a:      # a folder of its own: OUT/<id>.bin and OUT/checks.json
+        import bodyfile, check, pack
+        pack.bodies(out, out); d = bodyfile.read(os.path.join(out, {w_: i for i, w_ in pack.BUSTS.items()}.get(p["id"], p["id"]) + ".bin")); json.dump({"rows": check.body(d, img)}, open(os.path.join(out, "checks.json"), "w"))
     print("MADE", p["id"], {x["name"]: (len(x["v"]), len(x["f"])) for x in parts}, sum(len(x["v"]) for x in parts), sum(len(x["f"]) for x in parts))
 
 
