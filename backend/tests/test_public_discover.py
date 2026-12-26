@@ -165,8 +165,9 @@ def test_you_links_and_card_video(client, admin):
     assert 'data-v="/media/x.mp4"' in w and "vs-len" in w
 
 
-def test_a_drop_its_fans_pay_to_see_first_is_on_no_public_page(client, admin):
+def test_a_drop_its_fans_pay_to_see_first_is_on_no_public_page(client, admin, monkeypatch):
     """L1415: until the window ends it isn't readable without signing in, whichever way the switch stands. Afterwards it comes back by itself."""
+    monkeypatch.setenv("SITE_INDEX", "1")      # the site map names Drops only on the real site
     pid = seed(); put(client, admin, **{"publicSite.discover": True, "publicSite.embed": True, "sharePage": True}); word = "First for the fans of Riya"      # its own words: the tests before left others
     with SessionLocal() as db: who = db.get(M.User, "usr_riya").handle.lstrip("@"); db.get(M.Post, pid).text = word; db.commit()
     lists = ("/_site/watch", "/_site/trending", "/_site/c/Food", "/_site/flicks", f"/_site/@{who}", f"/_site/@{who}?tab=flicks", "/_site/search?q=fans+of+riya", "/_site/sitemap.xml")
