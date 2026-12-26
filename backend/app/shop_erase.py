@@ -37,6 +37,9 @@ def erase(db: Session, uid: str) -> None:
     from .models_food import SpecialDay as Day
     db.execute(update(Day).where(Day.store_id.in_(stores)).values(state="gone", name="", data={}, by_id=None), execution_options={"synchronize_session": False}); db.execute(update(Day).where(Day.by_id == uid).values(by_id=None), execution_options={"synchronize_session": False})      # special days of their stores, and who wrote one
     from .shop_brands import erase as brands; brands(db, uid)      # papers of a brand
+    from .shop_problems import erase as problems; problems(db, uid)      # staff's notes about their orders, lifts and visits
+    from .shop_price_many import erase as prices; prices(db, uid)      # the last change of all their prices
+    from .shop_agreements import erase as agreements; agreements(db, uid)      # what was not agreed goes; what was stays without the person
     from .shop_banners import erase as banners; banners(db, uid)      # their banners stop; the days and the price stay as a money record
 
 def copy(db: Session, uid: str) -> list[dict]:

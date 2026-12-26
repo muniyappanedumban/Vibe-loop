@@ -569,9 +569,10 @@ Object.assign(ADDON_SCREENS, { PostChoices });
 import { ShopFlash } from '../../engines/Room';      // a store's flash sale and its waiting room (shop_flash.py, fair_queue.py, OFF)
 Object.assign(ADDON_SCREENS, { ShopFlash });
 import { ShopPlans } from '../../shop/StorePlans';
+import { ShopStorePrices } from '../../shop/StorePrices';
 import { ShopStoreGrow, ShopStoreOneList } from '../../shop/StoreOwn';
 import { LunchWeek } from '../LunchWeek';      // own_raji.py, OFF
-Object.assign(ADDON_SCREENS, { LunchWeek, ShopStoreGrow, ShopStoreOneList });
+Object.assign(ADDON_SCREENS, { LunchWeek, ShopStorePrices, ShopStoreGrow, ShopStoreOneList });
 import { ShopStoreAlerts } from '../../shop/StoreAlerts';
 Object.assign(ADDON_SCREENS, { ShopPlans, ShopStoreAlerts });
 Object.assign(ADDON_SCREENS, { ShopStores, ShopStoreOpen, ShopStoreHome, ShopStoreOrders, ShopStoreOrder, ShopStoreProducts, ShopStoreProduct, ShopStoreAdd, ShopStoreStock, ShopStorePeople, ShopStoreSettings, ShopStoreKitchen, ShopStoreLogo, ShopStoreMoney, ShopStoreOffers, ShopStorePage, ShopStorePapers, ShopHelp });
@@ -607,6 +608,8 @@ import { ShopTrack } from '../../shop/ShopTrack';
 Object.assign(ADDON_SCREENS, { DriverCard, DriverDay, HelpNow, DriverJob, DriverJoin, DriverSafety, DriverWork, ShopDriverMoney, ShopParcel, ShopParcelNew, ShopParcels, ShopSend, ShopSendSetup, ShopTrack });
 import { ShopCase, ShopCases } from '../shop/Cases';      // a warning, money off or a stop in the shop, and "my side" (shop_cases.py); open also while the shop is off
 Object.assign(ADDON_SCREENS, { ShopCase, ShopCases });
+import { ShopAgreement, ShopAgreements } from '../shop/Agreements';      // agreements with stores, delivery people and partners (shop_agreements.py); reading and answering stay open while shopAgreements is off
+Object.assign(ADDON_SCREENS, { ShopAgreement, ShopAgreements });
 import { EventPlan } from '../../own/EventPlan';
 import { ShopGuides } from '../../shop/ShopGuides';
 import { ShopStoreManyPictures } from '../../shop/StoreManyPictures';

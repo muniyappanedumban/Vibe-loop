@@ -258,6 +258,8 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'AccountActivity', folder: '83-account-activity' },
   { name: 'AccountStanding', folder: '84-account-standing' },
   { name: 'ShopCases', folder: '84a-shop-warnings' },
+  { name: 'ShopStorePrices', folder: '84c-shop-store-prices' },
+  { name: 'ShopAgreements', folder: '84b-shop-agreements' },
   { name: 'MyData', folder: '85-download-my-data' },
   { name: 'DeleteAccount', folder: '86-delete-account' },
   // add-ons batch 1
