@@ -8,7 +8,7 @@ import { t as $t, useSwitch } from '../../../lib/config';
 import { describePicture } from '../../../lib/describePicture';
 import { useRemoved } from '../../../lib/flash';
 import { bakeFrag, PLAIN } from '../../../lib/glBake';
-import { doorOf, nightList, pieceOf, racers, roomThings, shorter, wallOf, type Kind, type OnWay, type Tag, type Way } from '../../../lib/live27/craftReal';
+import { doorOf, nightList, noDoor, pieceOf, racers, roomThings, shorter, wallOf, wallPath, type Kind, type OnWay, type Tag, type Way } from '../../../lib/live27/craftReal';
 import type { LiveKey } from '../../../lib/liveEngines';
 import { mediaUri } from '../../../lib/mediaUri';
 import { pickMedia } from '../../../lib/media';
@@ -47,20 +47,22 @@ type InAsk = Ask & { convId?: string };
 /** One request that waits for my yes. It goes out through the inbox's own address with the mark of what is shown here: the server checks everything again, as for the button. */
 function HoldYes({ navigation, route }: any) {
   const [l, setL] = useState<InAsk[] | null>(null), [err, setErr] = useState(''), [said, setSaid] = useState<Record<string, 'busy' | 'done' | 'failed'>>({}), [result, setResult] = useState(''); const want = route?.params?.id, sending = useRef(false);
-  const load = useCallback(() => { setErr(''); call<{ items: InAsk[] }>('GET', '/rji/inbox').then(r => setL(r.items.filter(x => x.kind === 'ask' && x.status === 'waiting' && x.where))).catch(e => setErr(words(e))); }, []);
-  useFocusEffect(load); const [at, setAt] = useState<string | null>(want ?? null); const it = l?.find(x => x.id === at) ?? l?.[0]; const inbox = () => navigation.navigate('RjiInbox');
+  const load = useCallback((keep?: unknown) => { if (keep !== true) setErr(''); call<{ items: InAsk[] }>('GET', '/rji/inbox').then(r => setL(r.items.filter(x => x.kind === 'ask' && x.status === 'waiting' && x.where))).catch(e => { if (keep !== true) setErr(words(e)); }); }, []);   // keep: the reason of a failed yes stays on the page
+  useFocusEffect(useCallback(() => { load(); }, [load])); const [at, setAt] = useState<string | null>(want ?? null); const it = at ? l?.find(x => x.id === at) : l?.[0]; const next1 = (id: string) => { setErr(''); setResult(''); setAt(id); }, inbox = () => navigation.navigate('RjiInbox');
   if (err && !l) return <Failed text={err} again={load} />; if (!l) return <ListLoading />;
-  if (!it) return <Empty text={$t(K + 'yes_none', 'Nothing waits for your yes now. When RAJI wants to do something for you, it asks here first.')} title={$t(K + 'yes_inbox', 'RAJI inbox')} go={inbox} />;
+  // another request never takes the place of the one under the finger by itself
+  if (!it && l.length) return <View style={{ gap: S.md }}><Text style={T.small} accessibilityLiveRegion="polite">{err || $t(K + 'yes_gone', 'This request does not wait any more.')}</Text><Btn title={$t(K + 'yes_next', 'The next one')} onPress={() => next1(l[0].id)} /><Btn kind="ghost" title={$t(K + 'yes_inbox', 'RAJI inbox')} onPress={inbox} /></View>;
+  if (!it) return <Empty text={(err ? err + ' ' : '') + $t(K + 'yes_none', 'Nothing waits for your yes now. When RAJI wants to do something for you, it asks here first.')} title={$t(K + 'yes_inbox', 'RAJI inbox')} go={inbox} />;
   const mark = `${it.id}|${it.fp ?? ''}`, state = said[mark] ?? '', time = left(it.endsAt, Date.now());
-  const yes = () => { if (sending.current || state === 'done') return; sending.current = true; setErr(''); setResult(''); setSaid(s => ({ ...s, [mark]: 'busy' }));
+  const yes = () => { if (sending.current || state === 'done') return; sending.current = true; setAt(it.id); setErr(''); setResult(''); setSaid(s => ({ ...s, [mark]: 'busy' }));
     call<{ status?: string; result?: string }>('POST', `/rji/inbox/${encodeURIComponent(it.id)}/send`, yesBody(it)).then(r => { setSaid(s => ({ ...s, [mark]: r?.status === 'failed' ? 'failed' : 'done' })); setResult(r?.result ?? ''); })
-      .catch(e => { setSaid(s => ({ ...s, [mark]: 'failed' })); setErr(words(e)); load(); }).finally(() => { sending.current = false; }); };
+      .catch(e => { setSaid(s => ({ ...s, [mark]: 'failed' })); setErr(words(e)); load(true); }).finally(() => { sending.current = false; }); };
   const next = l.find(x => x.id !== it.id && !said[`${x.id}|${x.fp ?? ''}`]);
   return <View style={{ gap: S.md }}>
     <LivePhoto key={mark} engine="holdYes" navigation={null} real={{ look: true, data: { id: it.id, mark: it.fp ?? '', title: (it.title ?? '').slice(0, 80), words: it.draft.slice(0, 1000), where: it.where!.slice(0, 200), cost: cost(it.costPaise), ends: time ? time.unit === 'h' ? sayWith($t(K + 'left_h', '{x} h left'), time.n) : sayWith($t(K + 'left_min', '{x} min left'), time.n) : '', state } }} onAct={(n, v) => { if (n === 'yes' && v === mark) yes(); }} />
     <Text style={T.h3}>{it.title ?? ''}</Text><Text style={T.body} selectable>“{it.draft}”</Text><AskFacts it={it} ink={C.ink} soft={C.inkSoft} />
     {err || result ? <Text style={T.small} accessibilityLiveRegion="polite">{err || result}</Text> : null}
-    {state === 'done' ? next ? <Btn title={$t(K + 'yes_next', 'The next one')} onPress={() => setAt(next.id)} /> : null : <Btn title={$t(K + 'yes_btn', 'Yes, do this')} disabled={state === 'busy'} onPress={yes} />}
+    {state === 'done' ? next ? <Btn title={$t(K + 'yes_next', 'The next one')} onPress={() => next1(next.id)} /> : null : <Btn title={$t(K + 'yes_btn', 'Yes, do this')} disabled={state === 'busy'} onPress={yes} />}
     <Btn kind="ghost" title={$t(K + 'yes_change', 'Change the words or say no')} onPress={inbox} />
   </View>;
 }
@@ -131,7 +133,8 @@ function DoorEye({ navigation, route }: any) {
   useFocusEffect(useCallback(() => { void load(); const t = setInterval(() => { if (AppState.currentState !== 'background') void load(); }, 20_000); return () => clearInterval(t); }, [load]));
   const pic = v?.side === 'mine' && v.step === 'here' ? v.picture : null; useEffect(() => { if (!pic) return; let on = true; small(mediaUri(pic)!, 200).then(x => { if (on) setFace(x); }).catch(() => {}); return () => { on = false; }; }, [pic]);
   if (err && !v) return <Failed text={err} again={load} />; if (v === undefined) return <ListLoading />; const d = v && v.side === 'mine' ? doorOf(v, now) : null;
-  if (!d) return <Empty text={v ? $t(K + 'door_wait', 'Your helper has not set out yet. When they are on the way, you see them here.') : $t(K + 'door_none', 'You have no helper booked now. Book one, and on the day you see them come here.')} title={v ? $t(K + 'door_visit', 'Open the visit') : $t(K + 'room_open', 'Home services')} go={() => (v ? navigation.navigate('HomeBooking', { id: v.id }) : navigation.navigate('HomeServices'))} />;
+  const why = !v ? '' : { wait: $t(K + 'door_wait', 'Your helper has not set out yet. When they are on the way, you see them here.'), working: $t(K + 'door_working', 'Your helper is with you and working now.'), finished: $t(K + 'door_finished', 'This visit is finished.'), asked: $t(K + 'door_asked', 'No helper has said yes to this visit yet.'), off: $t(K + 'door_off', 'This visit does not take place.') }[noDoor(v)];
+  if (!d) return <Empty text={v ? why : $t(K + 'door_none', 'You have no helper booked now. Book one, and on the day you see them come here.')} title={v ? $t(K + 'door_visit', 'Open the visit') : $t(K + 'room_open', 'Home services')} go={() => (v ? navigation.navigate('HomeBooking', { id: v.id }) : navigation.navigate('HomeServices'))} />;
   return <View style={{ gap: S.md }}><LivePhoto engine="doorEye" navigation={null} real={{ look: true, data: { ...d, name: d.name.slice(0, 60), ...(face && pic ? { photo: face } : {}) } }} />
     <Btn title={$t(K + 'door_visit', 'Open the visit')} onPress={() => navigation.navigate('HomeBooking', { id: v!.id })} /><Note>{$t(K + 'door_why', 'This is a drawing, not a camera. The time is what the helper said when setting out.')}</Note></View>;
 }
@@ -146,12 +149,13 @@ const HallSeat = noted('hallSeat', () => $t(K + 'seat_why', 'A drawn hall, not t
 type Choice = { words: string; postId: string };
 /** The choices under a post like a stopped film. The tap goes the same way as the buttons under the post (PostPaths.tsx). */
 function FilmChoices({ navigation, route }: any) {
-  const id = route?.params?.id as string | undefined, [p, setP] = useState<any>(null), [pic, setPic] = useState<string | null>(null), [err, setErr] = useState(''), counts = useSwitch('pathStats');
-  const load = useCallback(() => { if (!id) return; setErr(''); call<any>('GET', `/posts/${encodeURIComponent(id)}`).then(async x => { const m = x.media?.[0] ?? (x.mediaUrl ? { url: x.mediaUrl, kind: x.mediaKind } : null); if (m?.url && m.kind !== 'video' && !x.earlyAccess?.locked) await small(mediaUri(m.url)!, 540).then(setPic).catch(() => {}); setP(x); }).catch(e => setErr(words(e))); }, [id]); useEffect(load, [load]);
+  const id = route?.params?.id as string | undefined, [p, setP] = useState<any>(null), [pic, setPic] = useState<string | null>(null), [lost, setLost] = useState(false), [err, setErr] = useState(''), counts = useSwitch('pathStats');
+  const load = useCallback(() => { if (!id) return; setErr(''); call<any>('GET', `/posts/${encodeURIComponent(id)}`).then(async x => { const m = x.media?.[0] ?? (x.mediaUrl ? { url: x.mediaUrl, kind: x.mediaKind } : null); if (m?.url && m.kind !== 'video' && !x.earlyAccess?.locked) await small(mediaUri(m.url)!, 540).then(q => { setPic(q); setLost(false); }).catch(() => setLost(true)); setP(x); }).catch(e => setErr(words(e))); }, [id]); useEffect(load, [load]);
   if (!id) return <Empty text={$t(K + 'film_none', 'Open a post that asks what happens next. Its choices can be shown here like a film.')} title={$t(K + 'film_feed', 'Explore')} go={() => navigation.navigate('Main', { screen: 'Explore' })} />;
-  if (err) return <Failed text={err} again={load} />; if (!p) return <ListLoading />; const l: Choice[] = (Array.isArray(p.paths) ? p.paths : []).slice(0, 4); if (!l.length) return <Empty text={$t(K + 'film_gone', 'This post has no choices now.')} />;
+  if (err) return <Failed text={err} again={load} />; if (!p) return <ListLoading />; const l: Choice[] = Array.isArray(p.paths) ? p.paths : []; if (!l.length) return <Empty text={$t(K + 'film_gone', 'This post has no choices now.')} />;
   const go = (c: Choice) => { if (counts && online()) call('POST', `/posts/${encodeURIComponent(p.id)}/choices/pick`, { postId: c.postId }).catch(() => {}); navigation.push('PostDetail', { id: c.postId }); };
-  return <View style={{ gap: S.md }}><LivePhoto engine="filmChoices" navigation={null} real={{ look: true, data: { ask: String(p.text ?? '').slice(0, 140), choices: l.map(c => c.words.slice(0, 40)), ...(pic ? { photo: pic } : {}) } }} onAct={(n, v) => { if (n === 'way' && typeof v === 'number' && l[v]) go(l[v]); }} />
+  return <View style={{ gap: S.md }}><LivePhoto engine="filmChoices" navigation={null} real={{ look: true, data: { ask: String(p.text ?? '').slice(0, 140), choices: l.slice(0, 4).map(c => c.words.slice(0, 40)), ...(pic ? { photo: pic } : {}) } }} onAct={(n, v) => { if (n === 'way' && typeof v === 'number' && l[v]) go(l[v]); }} />
+    {lost ? <Note>{$t(K + 'film_lost', 'The photo of this post could not be opened. The street here is only a drawing.')}</Note> : null}{l.length > 4 ? <Note>{$t(K + 'film_more', 'The picture shows four of the choices. All of them are here.')}</Note> : null}
     <View>{l.map(c => <Row key={c.postId} icon="film" title={c.words} onPress={() => go(c)} />)}</View></View>;
 }
 /** From the choices under a post to the film look of the same choices. */
@@ -175,7 +179,7 @@ function PhotoWall({ navigation }: any) {
   const blocked = useSocial(s => s.blocked), [l, setL] = useState<{ id: string; say: string; pic: string }[] | null>(null), [err, setErr] = useState(''), [n, setN] = useState(0);
   useEffect(() => { let on = true; setErr(''); setL(null); (async () => { try {
     let next: string | null = null, all: any[] = []; const s = useSocial.getState(), gone = useRemoved.getState().map;
-    for (let i = 0; i < 4; i++) { const r: { items: any[]; next?: string | null } = await call('GET', `/feed/v2?mode=foryou${next ? `&cursor=${encodeURIComponent(next)}` : ''}`); if (!on) return; all = [...all, ...r.items]; next = r.next ?? null; if (!next || wallOf(all, x => x).length >= 16) break; }
+    for (let i = 0; i < 4; i++) { const r: { items: any[]; next?: string | null } = await call('GET', wallPath(next)); if (!on) return; all = [...all, ...r.items]; next = r.next ?? null; if (!next || wallOf(all, x => x).length >= 16) break; }
     const w = wallOf(feedList(all, [], gone, s.blocked ?? []), x => mediaUri(x)!), got: { id: string; say: string; pic: string }[] = [];
     for (let i = 0; i < w.length && on; i += 4) { const four = w.slice(i, i + 4), r = await Promise.allSettled(four.map(x => small(x.url, 200))); r.forEach((x, k) => { if (x.status === 'fulfilled') got.push({ id: four[k].id, say: four[k].say, pic: x.value }); }); }
     if (on) setL(got); } catch (e) { if (on) setErr(words(e)); } })(); return () => { on = false; }; }, [n, blocked?.length]);
