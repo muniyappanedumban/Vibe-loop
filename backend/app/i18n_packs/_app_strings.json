@@ -28817,5 +28817,12 @@
   "app.shop.sends.ask": "Ask about my money",
   "app.shop.sends.questions": "My questions",
   "app.shop.sends.waits": "Waits for an answer",
-  "app.shop.sends.answered": "Answered"
+  "app.shop.sends.answered": "Answered",
+  "app.chat.MsgMenu.info": "Message info",
+  "app.chat.MsgMenu.react": "React",
+  "app.chat.MsgMenu.back": "Back",
+  "app.chat.MsgMenu.delete": "Delete",
+  "app.chat.screens.Chats.ask_raji": "Ask RAJI",
+  "app.chat.screens.Chats.ask_raji_sealed": "Take this text out of the encrypted chat?",
+  "app.chat.screens.Chats.ask_raji_note": "RAJI is not part of this chat. If you ask, the text of this one message goes to our server, so RAJI can answer you. Nothing else from the chat goes with it."
 }

@@ -1,4 +1,4 @@
-"""Five feelings (features.fiveFeels, OFF): a like with a feeling. One row, one number; off, a new one is refused and a given one can still be taken back."""
+"""Five feelings (features.fiveFeels, ON since 27 Dec): a like with a feeling. One row, one number; off, a new one is refused and a given one can still be taken back."""
 from app.config_resolver import BASE
 from app.user_app import FEELS
 from tests.test_engines26_b3 import pick
@@ -6,6 +6,7 @@ from tests.test_engines26_b3 import pick
 def test_a_feeling_is_one_like_and_the_switch_decides(client, riya, monkeypatch):
     pid = next(p["id"] for p in client.get("/bootstrap", headers=riya).json()["social"]["posts"] if not p["mine"])
     tap = lambda key, on: client.post(f"/posts/{pid}/react", headers=riya, json={"key": key, "on": on})
+    monkeypatch.setitem(BASE["features"], "fiveFeels", False)
     tap("heart", False); before = sum(tap("heart", True).json()["reactions"].values())
     assert tap("f_calm", True).status_code == 403 and tap("f_angry", True).status_code == 400
     monkeypatch.setitem(BASE["features"], "fiveFeels", True)

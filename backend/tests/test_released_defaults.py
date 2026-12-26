@@ -4,6 +4,8 @@ from app.main import app  # noqa: F401  (every module's defaults loaded)
 from app import appearance_cfg as AP, config_resolver as CR, motion_cfg as MC
 from tests.test_r112_on_set import ON as R112
 
+REAL_MONEY_DEFAULTS = True      # conftest: the values as shipped
+
 RELEASED_ON = set("""
 adminNav20 adsPerson
 codeLogin smsCodeLogin emailCodeLogin passwordLogin discovery messaging
@@ -37,10 +39,12 @@ RELEASED_MOTIONS = set("""
 R184_RELEASED = {"chatLists", "downloadOwnOriginal", "downloadOthers", "postsDownloads", "postsSave", "playerSpeedChip", "playerAutoplay", "playerSoundOn", "chatPhotos", "chatVideos", "chatDocuments", "chatContacts"}   # downloadOwnOriginal, downloadOthers: two halves of what mediaDownloads (OFF) already allowed. reason: released surface; the switch only lets admin turn it off
 
 from app import money_pauses as MP  # noqa: E402
+# LOOK_ON: owner 27 Dec, the new look for everybody (app, web, website), the admin can switch each part off
 # hushNight: owner 19 Dec, the approved Hush look everywhere ("the real app still looks old"); admin can turn it off
 def test_released_features_stay_on_and_nothing_else_starts_on():
     on = {k for k, v in CR.BASE["features"].items() if v is True}
-    want = RELEASED_ON | NO_SWITCH_THEN | R112 | R184_RELEASED | {"hushNight"} | (
+    assert set(CR.MONEY_OFF) == {"payouts", "paidLoops", "earn"}      # released ON, but closed for everybody by the server's payment lock; since 27 Dec OFF, so taking the lock off opens nothing
+    want = (RELEASED_ON - set(CR.MONEY_OFF)) | set(CR.LOOK_ON) | NO_SWITCH_THEN | R112 | R184_RELEASED | {"hushNight"} | (
            {f"pay_{k}" for k in MP.KINDS})      # owner 17 Dec: each kind is ON under the main switch `payments`, and that is OFF
     assert CR.BASE["features"][MP.MAIN] is False
     assert sorted(want - on) == [], "people have this in the released app (or it is on the R112 list), so it stays ON"

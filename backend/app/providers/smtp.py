@@ -48,6 +48,11 @@ def connect(cfg: dict, timeout: float = 15):
         yield s
 
 
+def _count(ok: bool) -> None:
+    from ..integration_health import count
+    count("smtp", ok)
+
+
 def send_note(cfg: dict, *, to: str, subject: str, body: str, pdf: tuple[str, bytes] | None = None) -> dict:
     """A plain notice in fixed words: no link, no code."""
     if (to or "").lower().endswith(".invalid"): return {"ok": False, "message": "no address"}      # an account made by its number alone (auth_otp.NOMAIL): nothing is mailed
@@ -58,8 +63,9 @@ def send_note(cfg: dict, *, to: str, subject: str, body: str, pdf: tuple[str, by
     if pdf: m.add_attachment(pdf[1], maintype="application", subtype="pdf", filename=pdf[0])
     try:
         with connect(cfg) as s: s.send_message(m)
-        return {"ok": True, "message": "sent"}
+        _count(True); return {"ok": True, "message": "sent"}
     except Exception as e:
+        if not isinstance(e, smtplib.SMTPRecipientsRefused): _count(False)      # a wrong address of one person says nothing about the service
         return {"ok": False, "message": type(e).__name__}
 
 
@@ -74,6 +80,7 @@ def send_email_otp(cfg: dict, *, to: str, name: str, code: str, kind: str = "") 
                   "If you didn't ask for it, ignore this email — never share the code with anyone.\n\n— LoopVib")
     try:
         with connect(cfg) as s: s.send_message(m)
-        return {"ok": True, "message": "sent"}
+        _count(True); return {"ok": True, "message": "sent"}
     except Exception as e:
+        if not isinstance(e, smtplib.SMTPRecipientsRefused): _count(False)      # a wrong address of one person says nothing about the service
         return {"ok": False, "message": type(e).__name__}
