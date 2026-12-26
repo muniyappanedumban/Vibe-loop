@@ -3,6 +3,7 @@ Writes only into the pack's "draft" block: source=machine, reviewed=false, shown
 Never touches "strings" (reviewed). Resumable: saves after every batch; run again to go on. Stops if free memory falls under 30%.
   python3 backend/scripts/draft_lang.py ta [max_batches]"""
 import json, os, re, subprocess, sys, time, urllib.request
+from pathlib import Path
 
 LANG = {"ta": "Tamil", "hi": "Hindi", "te": "Telugu", "kn": "Kannada", "ml": "Malayalam", "bn": "Bengali", "mr": "Marathi", "gu": "Gujarati", "pa": "Punjabi"}
 HERE = os.path.join(os.path.dirname(__file__), "..", "app", "i18n_packs")
@@ -30,7 +31,7 @@ def ask(lang: str, items: dict[str, str]) -> dict[str, str]:
     return {k: v for k, v in out.items() if k in items and isinstance(v, str) and ok(items[k], v)}
 
 def main(lang: str, max_batches: int) -> None:
-    en = json.load(open(os.path.join(HERE, "_app_strings.json"))); path = os.path.join(HERE, f"{lang}.json"); pack = json.load(open(path))
+    en = json.loads(Path(HERE, "_app_strings.json").read_text(encoding="utf-8")); path = os.path.join(HERE, f"{lang}.json"); pack = json.loads(Path(path).read_text(encoding="utf-8"))
     draft = pack.setdefault("draft", {}); have = set(draft) | set(pack.get("strings") or {})
     todo = [k for k, v in en.items() if k not in have and isinstance(v, str) and v.strip() and not EMOJI.search(v)]
     print(f"{lang}: {len(todo)} to draft", flush=True); done = 0
@@ -42,7 +43,7 @@ def main(lang: str, max_batches: int) -> None:
         except Exception as e: print("batch failed:", str(e)[:120], flush=True); time.sleep(5); continue
         draft.update(got); done += len(got)
         pack["meta"].update({"source": "machine", "reviewed": False, "updatedAt": time.strftime("%Y-%m-%d")})
-        tmp = path + ".tmp"; open(tmp, "w").write(json.dumps(pack, ensure_ascii=False, indent=1) + "\n"); os.replace(tmp, path)
+        tmp = path + ".tmp"; Path(tmp).write_text(json.dumps(pack, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"); os.replace(tmp, path)
         print(f"{lang}: +{len(got)}/{len(keys)} (total new {done})", flush=True)
 
 if __name__ == "__main__":

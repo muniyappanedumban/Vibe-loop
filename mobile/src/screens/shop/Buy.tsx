@@ -124,7 +124,7 @@ export function ShopCheckout({ navigation }: any) {
       <View style={gap}><Costs costs={d.costs} total={d.total} gst={d.gstIncluded} split={d.gst} /></View>
       {noReturn.length ? <Card style={gap}><Text style={bold()}>{$t("app.screens.shop.Buy.can_t_be_sent_back", "Can’t be sent back")}</Text><Text style={[T.small, { marginVertical: 4 }]}>{noReturn.join(', ')}</Text><Text style={T.small}>{$t("app.screens.shop.Buy.damaged_wrong_missing_or_not_fresh_you_s", "Damaged, wrong, missing or not fresh: you still get your money back or a new one.")}</Text><ToggleRow label={$t("app.screens.shop.Buy.i_understand", "I understand")} value={ok} onChange={setOk} /></Card> : null}
       <Text style={[T.small, gap]}>{$t("app.screens.shop.Buy.you_can_cancel_free_until_the_shop_accep", "You can cancel free until the shop accepts. LoopVib never keeps your card number.")}</Text>
-      <Btn style={gap} title={busy ? $t('app.shop.placing', 'Placing the order…') : !chosen && open.length ? $t('app.shop.choose_pay', 'Choose how to pay') : chosen && chosen.id !== 'cash' && d ? $t('app.shop.pay_amount', 'Pay {p}').replace('{p}', inr(d.total)) : $t('app.shop.place', 'Place the order')} disabled={busy || !chosen || !!stop || !!bad || !marked || (noReturn.length > 0 && !ok)} onPress={place} /></> : null}
+      <Btn style={gap} title={busy ? $t('app.shop.placing', 'Placing the order…') : !chosen && open.length ? $t('app.shop.choose_pay', 'Choose how to pay') : chosen && chosen.id !== 'cash' ? $t('app.shop.pay_amount', 'Pay {p}').replace('{p}', inr(d.total)) : $t('app.shop.place', 'Place the order')} disabled={busy || !chosen || !!stop || !!bad || !marked || (noReturn.length > 0 && !ok)} onPress={place} /></> : null}
   </ShopPage>;
 }
 

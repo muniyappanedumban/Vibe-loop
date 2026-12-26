@@ -3,11 +3,9 @@ import pytest
 from sqlalchemy import select
 from app.config_resolver import BASE
 from app.db import SessionLocal
-from app import models as M
 from app.journal import JournalEntry as JE
 from tests.test_biz_api import setup, key, api
-from tests.test_business_more import shop  # noqa: F401
-from tests.test_hiring import verified_employer, _ads_manager  # noqa: F401
+from tests.test_hiring import _ads_manager  # noqa: F401  opens the Ads Manager for every test here
 pytestmark = pytest.mark.usefixtures("dated")
 
 

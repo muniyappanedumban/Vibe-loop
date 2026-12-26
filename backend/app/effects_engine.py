@@ -22,7 +22,8 @@ Routes
   GET  /business/ad-effects           the entrance and highlight effects an advertiser may choose      (404 while adEffects is OFF)
   GET|PUT /business/creatives/{id}/effects   the advertiser's choice for one creative (KV adEffects)   (404 while adEffects is OFF)
 The delivered ad (routes_advertisers ad slot) carries `effects` only while both switches are on for the viewer."""
-import copy, json, os
+import copy, json
+from pathlib import Path
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -38,7 +39,7 @@ BASE["features"].setdefault("adEffects", False); META["adEffects"] = ("glow", "v
 
 router = APIRouter()
 STAFF = perm("config")
-CAT: dict = json.load(open(os.path.join(os.path.dirname(__file__), "data", "effects.json")))
+CAT: dict = json.loads(Path(__file__).with_name("data").joinpath("effects.json").read_text(encoding="utf-8"))
 SPEEDS = [s for s, _ in CAT["presets"]["speed"]]; STRENGTHS = [s for s, _ in CAT["presets"]["strength"]]; FEELS = [s for s, _ in CAT["presets"]["feel"]]
 PRESETS = [f"{a}-{b}-{c}" for a in SPEEDS for b in STRENGTHS for c in FEELS]          # 18
 DEFAULT_PRESET = "base-mid-smooth"

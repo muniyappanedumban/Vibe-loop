@@ -35,7 +35,7 @@ def test_a_waiting_account_reaches_nothing_outside_the_list(client, open_, part)
             if hasattr(r, "original_router"): yield from walk(r.original_router.routes, pre + (getattr(getattr(r, "include_context", None), "prefix", "") or "")); continue
             for m in (getattr(r, "methods", None) or set()) - {"HEAD", "OPTIONS"}: yield m, pre + r.path
     import re, threading
-    from concurrent.futures import ThreadPoolExecutor
+    from concurrent.futures import ThreadPoolExecutor, wait
     from starlette.testclient import TestClient
     todo = [(m, p) for m, path in sorted(set(walk(app.routes))) if not (J.free(p := re.sub(r"\{[^}]+\}", "x", path)) or p.startswith(("/docs", "/openapi", "/redoc")))][part::PARTS]
     mine = threading.local(); made = []
@@ -46,13 +46,12 @@ def test_a_waiting_account_reaches_nothing_outside_the_list(client, open_, part)
         r = mine.c.request(m, p, headers=h, json=j)
         return (1, None if r.status_code == 401 or (r.status_code == 403 and r.headers.get("x-error-code") == "join_fee") else (m, p, r.status_code))
     ex = ThreadPoolExecutor(4); futs = [(mp, ex.submit(one, mp)) for mp in todo]; got = []; late = []      # 4 threads, under the DB pool (CI 50567787417 hung in waiter.acquire with 8)
-    import concurrent.futures as cf
-    cf.wait([f for _, f in futs], timeout=420)      # one shared wait, not 60 s per stuck future
+    wait([f for _, f in futs], timeout=420)      # one shared wait, not 60 s per stuck future
     for mp, f in futs:
         if not f.done() or f.cancelled() or f.exception(): late.append(mp); continue      # stuck or failed: asked again alone below, never skipped
         if (x := f.result()): got.append(x)
     ex.shutdown(wait=False, cancel_futures=True)
-    cf.wait([f for _, f in futs], timeout=120)      # every thread ends (or is cancelled) before the real client goes on: a thread left reading kv blocked the next DROP TABLE and every read behind it (CI 50960788781)
+    wait([f for _, f in futs], timeout=120)      # every thread ends (or is cancelled) before the real client goes on: a thread left reading kv blocked the next DROP TABLE and every read behind it (CI 50960788781)
     for c in made:
         try: c.__exit__(None, None, None) if getattr(c, "portal", None) else c.close()      # ends the client's portal thread and its open requests, not only the socket
         except Exception: pass

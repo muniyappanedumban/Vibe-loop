@@ -3,7 +3,6 @@ import time
 import pytest
 from app import models as M, seed, stepup
 from app.db import SessionLocal
-from tests.conftest import login
 from tests.test_admin_roles import as_role
 from tests.test_stepup import stale
 from tests.test_trust_safety import cfg

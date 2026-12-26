@@ -34,7 +34,7 @@ def test_every_key_the_code_asks_is_registered():
     from app import own_bills; assert {"ownBills", *own_bills.PARTS.values()} <= known      # own_bills.can asks only these
     assert (asks := set(re.findall(r'_on\(db, \w+, "(\w+)"\)', pathlib.Path("app/transactions.py").read_text(encoding="utf-8")))) and asks <= known, asks - known      # transactions asks only these
     from app import live_location, plan_now, rji_limits, trial_videos      # release 23: each asks one named switch; pay_notices asks these two
-    got = open("app/pay_notices.py"); assert {live_location.NAME, plan_now.SWITCH, rji_limits.SWITCH, trial_videos.NAME} | set(re.findall(r'_on\(db, "(\w+)"\)', got.read())) <= known
+    got = pathlib.Path("app/pay_notices.py").read_text(encoding="utf-8"); assert {live_location.NAME, plan_now.SWITCH, rji_limits.SWITCH, trial_videos.NAME} | set(re.findall(r'_on\(db, "(\w+)"\)', got)) <= known
     from app import rji_pictures as RP; assert {"rjiStudio", *RP.PARTS} <= known      # a picture asks only these
     from app import creator_income, income; text = open(creator_income.__file__).read()
     assert {v[1] for v in income.SOURCES.values()} - {"referralIncome", "creatorLevels", "creatorMilestones", "creatorSeasons"} <= known and set(re.findall(r'_(?:on|need)\(db, u, "(\w+)"\)', text)) == {"memberTerms", "memberGifts"} <= known      # each way to earn asks its own switch

@@ -12,10 +12,10 @@ Admin artwork slots (catalogue rows with upload=true):
   GET  /admin/motion/assets               all slots + current artwork   (perm config)
   PUT  /admin/motion/assets/{key} {mediaUrl|null, startAt?, endAt?, alt}   image already uploaded via /uploads; audited
 Images only (PNG/WebP/SVG/GIF) that passed the safety scan; no Lottie or executable content."""
-import json, os
+import json
+from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -24,7 +24,7 @@ from .perms import perm
 
 router = APIRouter()
 STAFF = perm("config")
-CATALOGUE: list[dict] = json.load(open(os.path.join(os.path.dirname(__file__), "data", "motion_catalogue.json")))
+CATALOGUE: list[dict] = json.loads(Path(__file__).with_name("data").joinpath("motion_catalogue.json").read_text(encoding="utf-8"))
 KEYS = {r["key"]: r for r in CATALOGUE}
 GAMES = "games"   # R124 item 6: games have their own area switch even before their keys are listed (never on a game loop's critical path)
 AREAS = sorted({r["area"] for r in CATALOGUE} | {GAMES})
@@ -34,7 +34,7 @@ IMAGE_MIMES = {"image/png", "image/webp", "image/gif", "image/jpeg"}   # no SVG:
 DEFAULT = {"master": True, "areas": {}, "places": {r["key"]: r["default"] for r in CATALOGUE},
            "reduced": {"social": False, "chat": False}, "userControl": {"social": False, "chat": False},
            "heavyLowEnd": False}      # R190 Skyline (preview "Heavy motion on low-end phones"): OFF = places marked heavy stay still on low-end phones
-_FX = json.load(open(os.path.join(os.path.dirname(__file__), "data", "effects.json")))   # effects engine (effects_engine.py): everything OFF, places = today's movement until a side is on
+_FX = json.loads(Path(__file__).with_name("data").joinpath("effects.json").read_text(encoding="utf-8"))   # effects engine (effects_engine.py): everything OFF, places = today's movement until a side is on
 DEFAULT["effects"] = {"sides": {k: False for k, _ in _FX["sides"]}, "groups": {}, "families": {}, "items": {}, "speed": 1, "strength": 1, "presets": {}, "places": _FX["places"], "ads": {}}
 
 def validate(v: dict) -> str | None:

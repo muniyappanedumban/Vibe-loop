@@ -2018,7 +2018,7 @@ from . import post_extras as _post_extras; app.include_router(_post_extras.route
 from . import map_notes as _map_notes; app.include_router(_map_notes.router)
 from . import map_marks as _map_marks; app.include_router(_map_marks.router)
 from . import comment_mood as _comment_mood; app.include_router(_comment_mood.router)
-import importlib as _il; _il.import_module(".teen_quiet", __package__)  # registers teenQuiet
+_il.import_module(".teen_quiet", __package__)  # registers teenQuiet
 from . import safety_more as _safety_more; app.include_router(_safety_more.router)  # proof on reports, safe-word SOS, fake-account facts (vibeloop3, OFF)
 from . import glow_more as _glow_more; app.include_router(_glow_more.router)  # street of the day, then and now, photo walk, drafts on two phones, local hero (vibeloop3, OFF)
 from . import studio_more as _studio_more; app.include_router(_studio_more.router)  # old photo fix, background blur, colour collage, brand kit, post template (vibeloop3, OFF)
