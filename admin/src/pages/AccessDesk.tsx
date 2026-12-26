@@ -1,5 +1,6 @@
 /* R136 items 1-2 and R132 screen 57: who may use which feature, why someone can or can't, and wallet credits (not cash; larger changes wait for a
    second finance person). Server: vibeloop2's access.py (features.access_v2) and wallet.py (features.wallet), both OFF. */
+import { PersonBox } from './PersonBox';
 import { ask as question } from '../Ask';
 import { useState } from 'react';
 import { KIT } from '../App';
@@ -44,7 +45,7 @@ export function AccessDesk() {
     <datalist id="access-features">{feats.map(x => <option key={x} value={x} />)}</datalist>
     <FeatureCard />
     <Card title="Can this person use it?">
-      <div className="row"><input aria-label="Person id" placeholder="Person id" value={ask.user} onChange={e => setAsk({ ...ask, user: e.target.value })} />
+      <div className="row"><PersonBox aria-label="Person id" placeholder="Name, @name or ID" value={ask.user} onChange={e => setAsk({ ...ask, user: e.target.value })} />
         <input aria-label="Feature to check" list="access-features" placeholder="Feature" value={ask.feature} onChange={e => setAsk({ ...ask, feature: e.target.value })} />
         {sel('App to check', ask.mode, MODES.slice(1), mode => setAsk({ ...ask, mode }))}<button className="btn sm" disabled={busy || !ask.user.trim() || !ask.feature.trim()} onClick={explain}>Check</button></div>
       {said ? <p role="status">{said}</p> : null}
@@ -74,7 +75,7 @@ export function AccessDesk() {
     <InviteAsks />
     <Card title="Wallet credits">
       <p className="muted small">Not cash: they can't be withdrawn or sent to anyone. Points are separate. Larger changes wait for a second finance person.</p>
-      <div className="row"><input aria-label="Whose credits" placeholder="Person id" value={c.uid} onChange={e => edit({ uid: e.target.value })} />{sel('Add or take', c.kind, [['credit', 'Add'], ['debit', 'Take away']], k => edit({ kind: k as Credit['kind'] }))}
+      <div className="row"><PersonBox aria-label="Whose credits" placeholder="Name, @name or ID" value={c.uid} onChange={e => edit({ uid: e.target.value })} />{sel('Add or take', c.kind, [['credit', 'Add'], ['debit', 'Take away']], k => edit({ kind: k as Credit['kind'] }))}
         <input aria-label="Credits" inputMode="numeric" placeholder="Credits" value={c.amount} onChange={e => edit({ amount: e.target.value })} /><input aria-label="Reason for credits" placeholder="Why" maxLength={300} value={c.reason} onChange={e => edit({ reason: e.target.value })} />
         <button className="btn sm" disabled={busy} onClick={credit}>Save</button></div>
     </Card>

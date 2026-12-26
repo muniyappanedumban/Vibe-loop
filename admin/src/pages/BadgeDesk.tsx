@@ -1,5 +1,6 @@
 /* Badge desk (vlq #348): switch badge types on/off and rename them; review requests (approve / reject / unable to
    review → refund); revoke an awarded badge with a reason. Payment never buys approval. API: /admin/badges/*. */
+import { PersonBox } from './PersonBox';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
@@ -42,7 +43,7 @@ export function BadgeDesk() {
       <Card title="Remove a badge">
         <div className="row">
           <select value={rv.type} onChange={e => setRv({ ...rv, type: e.target.value })} aria-label="Badge type">{Object.keys(types.data ?? {}).map(k => <option key={k} value={k}>{codeWord(k)}</option>)}</select>
-          <input placeholder="User id" value={rv.user} onChange={e => setRv({ ...rv, user: e.target.value })} aria-label="User id" />
+          <PersonBox placeholder="Name, @name or ID" value={rv.user} onChange={e => setRv({ ...rv, user: e.target.value })} aria-label="User id" />
           <input placeholder="Reason (min 5 characters)" value={rv.reason} onChange={e => setRv({ ...rv, reason: e.target.value })} aria-label="Reason" style={{ flex: '1 1 200px' }} />
           <button className="btn sm" disabled={!rv.user || rv.reason.trim().length < 5} onClick={() => act(`/admin/badges/${rv.type}/${rv.user}/revoke`, { reason: rv.reason }, 'Badge removed; the user was told and can appeal')}>Remove</button>
         </div>

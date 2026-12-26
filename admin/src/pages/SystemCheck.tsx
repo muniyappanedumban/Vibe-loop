@@ -1,4 +1,5 @@
 /* How well the app runs (crashes, failed requests, services that don't answer), and which switches one person has and why. */
+import { PersonBox } from './PersonBox';
 import { useState, type ReactNode } from 'react';
 import { KIT } from '../App';
 import { api, getUser, useApi } from '../api';
@@ -26,7 +27,7 @@ function Inspector() { const { Card } = KIT; const [f, setF] = useState({ uid: '
     try { setD(await api<Seen>(`/admin/features/inspect?${p}`)); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const rows = Object.entries(d?.features ?? {}).filter(([k]) => k.toLowerCase().includes(q.trim().toLowerCase())).sort(([a], [b]) => a.localeCompare(b));
   return <Card title="Which switches one person has, and why"><p className="note">Leave the id empty to see what somebody who isn’t signed in gets.</p>
-    <div className="row"><input aria-label="Person’s id" placeholder="Person’s id" maxLength={40} value={f.uid} onChange={e => set({ uid: e.target.value })} /><select aria-label="Device" value={f.platform} onChange={e => set({ platform: e.target.value })}><option value="">any device</option><option value="android">Android</option><option value="ios">iPhone</option><option value="web">web</option></select>
+    <div className="row"><PersonBox aria-label="Person’s id" placeholder="Name, @name or ID" maxLength={40} value={f.uid} onChange={e => set({ uid: e.target.value })} /><select aria-label="Device" value={f.platform} onChange={e => set({ platform: e.target.value })}><option value="">any device</option><option value="android">Android</option><option value="ios">iPhone</option><option value="web">web</option></select>
       <input aria-label="App version" placeholder="App version" maxLength={20} value={f.v} onChange={e => set({ v: e.target.value })} /><button className="btn sm" disabled={busy} onClick={look}>Look</button></div>{msg ? <p className="small" role="alert">{msg}</p> : null}
     {d ? <><input className="mt" aria-label="Find a switch" placeholder="Find a switch" value={q} onChange={e => setQ(e.target.value)} /><div style={{ overflow: 'auto', maxHeight: 480 }}><table className="tbl"><thead><tr><th>Switch</th><th>For this person</th><th>Decided by</th></tr></thead><tbody>{rows.map(([k, x]) => <tr key={k}><td><a href={`#/switchdesk?q=${encodeURIComponent(k)}`}>{k}</a></td><td>{x.value ? 'on' : 'off'}</td><td className="small">{x.decidedBy}</td></tr>)}</tbody></table></div></> : null}</Card>; }
 

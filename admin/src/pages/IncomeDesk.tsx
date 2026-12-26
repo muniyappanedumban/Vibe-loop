@@ -1,5 +1,6 @@
 /* Creators' income (owner 16 Dec, module 33): what is still missing, limits, budgets, amounts with versions, views that need a look, one person, the month and the report.
    Each part has its own right, so a person sees only their parts. Every change of an amount, a limit, a budget or a month waits for a second person with the same right. Data: routes_income.py. */
+import { PersonBox } from './PersonBox';
 import { useState, type ReactNode } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
@@ -80,7 +81,7 @@ function Looks() {
 function One({ adjust }: { adjust: boolean }) {
   const { Card } = KIT; const [id, setId] = useState(''), [p, setP] = useState<Person | null>(null), [err, setErr] = useState<string | null>(null); const [a, setA] = useState({ amount: '', minus: false, reason: '', ref: '' }); const n = hundredths(a.amount);
   const load = async () => { setErr(null); setP(null); try { setP(await api<Person>(`/admin/income/people/${encodeURIComponent(id.trim())}`)); } catch (e) { setErr((e as Error).message); } }; const s = useSend(load);
-  return <Card title="One person"><div className="row"><input aria-label="Person’s ID" placeholder="Person’s ID" value={id} onChange={e => { setId(e.target.value); setP(null); }} /><button className="btn sm" disabled={!id.trim()} onClick={load}>Look</button></div>{err ? <p className="small" role="alert">{err}</p> : null}
+  return <Card title="One person"><div className="row"><PersonBox aria-label="Person’s ID" placeholder="Name, @name or ID" value={id} onChange={e => { setId(e.target.value); setP(null); }} /><button className="btn sm" disabled={!id.trim()} onClick={load}>Look</button></div>{err ? <p className="small" role="alert">{err}</p> : null}
     {p ? <><h3>{p.handle}{p.onHold ? ' · payouts on hold' : ''}</h3>{[...p.sources, { key: 'total', name: 'All together', ...p.total }].map(x => <div key={x.key} className="frow"><div className="grow"><b>{x.name}</b><div className="small">Estimated {rupees(x.estimated)} · held {rupees(x.held)} · waiting {rupees(x.waiting)} · approved {rupees(x.approved)} · available {rupees(x.available)} · paid {rupees(x.paid)}</div></div></div>)}
       {p.views ? <p className="small">Views: {p.views.counted} of {p.views.all} counted.{p.views.leftOut.map(x => ` ${x.words}: ${x.count}.`)}</p> : null}<p className="small muted">Today {rupees(p.limits.today)} of {rupees(p.limits.dayMax)} · this month {rupees(p.limits.month)} of {rupees(p.limits.monthMax)}</p>
       {Object.entries(p.whyNot).filter(([, w]) => w).map(([k, w]) => <p key={k} className="small muted">{k}: {w}</p>)}

@@ -2,6 +2,7 @@
    role: the owner grants it per named person. Nobody acts on their own. Every decision carries the version read (seen): an edit made meanwhile
    gets 409 and the list reloads. Opening an ID picture needs a reason (audited, never in the URL) and a confirm-it's-you step; it downloads, never shows inline.
    Retention changes wait for a second person (202). */
+import { PersonBox } from './PersonBox';
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, ApiError, postDownload, useApi } from '../api';
@@ -21,7 +22,7 @@ const SEALS = [['realmark', 'RealMark'], ['maker', 'Maker'], ['inner_circle', 'I
 function TakeSeal() {
   const { Card } = KIT; const [v, setV] = useState({ id: '', seal: 'realmark', why: '' }); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   const take = async () => { setBusy(true); setMsg(''); try { await api(`/admin/trust/seals/${encodeURIComponent(v.id.trim())}/${v.seal}/revoke`, { method: 'POST', body: { reason: v.why.trim() } }); setV({ ...v, why: '' }); setMsg('Taken away. The person was told why.'); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
-  return <Card title="Take a seal away"><div className="row"><input aria-label="Id of the person with the seal" placeholder="Person id" maxLength={40} value={v.id} onChange={e => setV({ ...v, id: e.target.value })} />
+  return <Card title="Take a seal away"><div className="row"><PersonBox aria-label="Id of the person with the seal" placeholder="Name, @name or ID" maxLength={40} value={v.id} onChange={e => setV({ ...v, id: e.target.value })} />
     <select aria-label="Seal" value={v.seal} onChange={e => setV({ ...v, seal: e.target.value })}>{SEALS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
     <input aria-label="Why the seal is taken away" placeholder="Why (the person sees this)" maxLength={300} value={v.why} onChange={e => setV({ ...v, why: e.target.value })} /><button className="btn sm danger" disabled={busy || !v.id.trim() || v.why.trim().length < 10} onClick={take}>Take away</button></div>
     {msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
@@ -112,7 +113,7 @@ export function TrustDesk() {
     <TakeSeal />
     <Card title="Document centre">
       <p className="muted small">Masked values only (kind and last 4). Opening a picture needs a reason (10–300 characters) and confirming it's you; it is kept in the history and downloads as a file. An Aadhaar picture showing the full number: use "Unmasked Aadhaar" (refused and deleted now).</p>
-      <div className="row"><input aria-label="Person id" placeholder="Person id" value={user} onChange={e => setUser(e.target.value)} /><button className="btn sm" disabled={!user.trim()} onClick={() => findDocs()}>Show documents</button></div>
+      <div className="row"><PersonBox aria-label="Person id" placeholder="Name, @name or ID" value={user} onChange={e => setUser(e.target.value)} /><button className="btn sm" disabled={!user.trim()} onClick={() => findDocs()}>Show documents</button></div>
       {docs ? <table className="tbl stack"><thead><tr><th>Document</th><th>Status</th><th>Pictures</th><th>Decide</th></tr></thead><tbody>
         {docs.map(d => <tr key={`${d.id}:${d.seen}`}><td>{d.kind === 'teaching_paper' ? 'Teaching paper' : d.kind} {d.last4 ? <code>••{d.last4}</code> : null}{d.alsoOn ? <> <Pill tone="coral">{`also on ${d.alsoOn} accounts`}</Pill></> : null}{d.sameFile ? <> <Pill tone="coral">{`same file on ${d.sameFile} more account${d.sameFile > 1 ? 's' : ''}`}</Pill></> : null}</td>
           <td><Pill tone={d.status === 'accepted' ? 'mint' : d.status === 'refused' ? 'coral' : 'amber'}>{d.status}</Pill>{d.reason ? <span className="small muted"> {d.reason}</span> : null}</td>

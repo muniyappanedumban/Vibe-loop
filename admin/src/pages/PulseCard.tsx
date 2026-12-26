@@ -1,5 +1,6 @@
 // Pulse Score and Trust Horizon (features.pulseScore, features.trustHorizon; both OFF). The admin tunes the weights, the reach stages, the
 // new-account cap and the hold level; staff can look up one post, freeze or unfreeze it with a reason, and read one account's risk number.
+import { PersonBox } from './PersonBox';
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { SwitchHere } from '../TurnOn';
@@ -37,7 +38,7 @@ export default function PulseCard() {
       {post ? <span>score {post.score} · stage {post.stage}{post.newAccountCap ? ' · new-account cap' : ''}{post.heldByAccount ? ' · held by the account’s risk' : ''}{post.freeze ? ` · frozen by ${post.freeze.by}: ${post.freeze.reason}` : ''}</span> : null}</div>
     {post ? <div className="row" style={{ gap: 8 }}><input placeholder="reason (needed)" value={reason} onChange={e => setReason(e.target.value)} style={{ width: 280 }} aria-label="Reason" />
       <button type="button" className="btn sm" disabled={reason.trim().length < 5} onClick={() => run(async () => { await api(`/admin/pulse/posts/${encodeURIComponent(post.postId)}/freeze`, { method: 'POST', body: { frozen: !post.freeze, reason: reason.trim() } }); setReason(''); setPost(await api<PostInfo>(`/admin/pulse/posts/${encodeURIComponent(post.postId)}`)); })}>{post.freeze ? 'Unfreeze' : 'Freeze at the first stage'}</button></div> : null}
-    <div className="row" style={{ flexWrap: 'wrap', gap: 8, marginTop: 12 }}><b>Trust Horizon (security staff)</b> <input placeholder="user id" value={uid} onChange={e => setUid(e.target.value)} style={{ width: 180 }} aria-label="User id" />
+    <div className="row" style={{ flexWrap: 'wrap', gap: 8, marginTop: 12 }}><b>Trust Horizon (security staff)</b> <PersonBox placeholder="Name, @name or ID" value={uid} onChange={e => setUid(e.target.value)} style={{ width: 180 }} aria-label="User id" />
       <button type="button" className="btn sm ghost" disabled={!uid.trim()} onClick={() => run(async () => setH(await api<Horizon>(`/admin/trust-horizon/${encodeURIComponent(uid.trim())}`)))}>Read the risk number</button>
       {h ? <span>risk {h.risk} ({h.band}) · trust score {h.parts.trustScore} · {h.parts.openReports30d} open reports{h.holdsPosts ? ' · posts held at the first stage' : ''}</span> : null}</div>
     {h ? <p className="small muted">{h.note}</p> : null}

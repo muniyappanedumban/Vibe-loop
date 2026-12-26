@@ -1,6 +1,7 @@
 /* Lawful-request desk (lawful_requests.py, features.lawfulRequestDesk OFF): a court or police request for a person's account details is logged
    by a security admin, approved by a DIFFERENT security admin (step-up), then released as a fixed list of fields. The server itself requires the
    two people, so no client-side maker-checker is layered on. Never: message or call content, passwords, card data, live location (not held). */
+import { PersonBox } from './PersonBox';
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { SwitchHere } from '../TurnOn';
@@ -37,7 +38,7 @@ export function LawfulRequests() {
         <input aria-label="authority" placeholder="Authority (court or police station)" value={draft.authority} onChange={e => setDraft({ ...draft, authority: e.target.value })} />
         <input aria-label="reference" placeholder="Order or notice number" value={draft.reference} onChange={e => setDraft({ ...draft, reference: e.target.value })} />
         <input aria-label="basis" placeholder="Legal basis (section, date)" value={draft.basis} onChange={e => setDraft({ ...draft, basis: e.target.value })} />
-        <input aria-label="account id" placeholder="Account id" value={draft.uid} onChange={e => setDraft({ ...draft, uid: e.target.value })} />
+        <PersonBox aria-label="account id" placeholder="Name, @name or ID" value={draft.uid} onChange={e => setDraft({ ...draft, uid: e.target.value })} />
       </div>
       <textarea aria-label="reason" placeholder="Why, and where the paper copy is filed (10+ characters)" value={draft.reason} onChange={e => setDraft({ ...draft, reason: e.target.value })} />
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{Object.entries(meta?.releasable ?? {}).map(([k, d]) => <button key={k} title={d} className={'chip' + (draft.fields.includes(k) ? ' on' : '')} aria-pressed={draft.fields.includes(k)} onClick={() => setDraft({ ...draft, fields: draft.fields.includes(k) ? draft.fields.filter(x => x !== k) : [...draft.fields, k] })}>{codeWord(k)}</button>)}</div>

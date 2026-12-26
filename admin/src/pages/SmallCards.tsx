@@ -1,4 +1,5 @@
 /* Small staff cards whose server had no buttons: reported secret cheers, the colour of the day, the product on a post, group calls, wallet credits, whose number it is. */
+import { PersonBox } from './PersonBox';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, ApprovalPending, useApi } from '../api';
@@ -77,7 +78,7 @@ export function PersonGroups() {
     setP(await api<Groups>(path(p.userId), { method: 'PUT', body: { groups, was: p.groups, reason } })); setAdd(''); return 'Saved successfully.'; });
   const name = add.trim().toLowerCase().replace(/\s+/g, '-');
   return <Card title="Groups of one person"><p className="note">An access rule for a group counts for everyone in it. Put somebody in a profession’s group only after their papers were checked.</p>{said}
-    <div className="row" style={{ flexWrap: 'wrap' }}><input aria-label="Person id for groups" placeholder="Person id" maxLength={40} value={id} onChange={e => { setId(e.target.value); setP(null); }} />
+    <div className="row" style={{ flexWrap: 'wrap' }}><PersonBox aria-label="Person id for groups" placeholder="Name, @name or ID" maxLength={40} value={id} onChange={e => { setId(e.target.value); setP(null); }} />
       <button className="btn sm" disabled={busy || !id.trim()} onClick={() => run(async () => { setP(await api<Groups>(path(id.trim()))); })}>Show</button></div>
     {p ? <div className="mt"><b>{p.handle}</b>{p.groups.length ? null : <span className="small muted"> · in no group</span>}
       {p.groups.map(g => <div key={g} className="frow"><span className="grow">{g}</span><button className="btn sm ghost" disabled={busy} aria-label={`Take out of ${g}`} onClick={() => save(p.groups.filter(x => x !== g))}>Take out</button></div>)}
