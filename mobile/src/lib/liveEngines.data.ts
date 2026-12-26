@@ -2256,6 +2256,120 @@ export const LIVE = {
     "def": true
    }
   ]
+ },
+ "lanternSky": {
+  "id": "lantern",
+  "own": [
+   {
+    "s": "lanternDrift",
+    "c": "sp",
+    "t": "int",
+    "def": 100,
+    "min": 30,
+    "max": 200,
+    "by": 100
+   }
+  ]
+ },
+ "colourStorm": {
+  "id": "storm9",
+  "own": [
+   {
+    "s": "stormCloud",
+    "c": "sz",
+    "t": "int",
+    "def": 100,
+    "min": 60,
+    "max": 150,
+    "by": 100
+   }
+  ]
+ },
+ "kiteDuel": {
+  "id": "kite",
+  "own": [
+   {
+    "s": "kiteColour",
+    "c": "c",
+    "t": "enum",
+    "def": "Red",
+    "options": [
+     "Red",
+     "Green",
+     "Violet"
+    ]
+   }
+  ]
+ },
+ "candleBlow": {
+  "id": "candles",
+  "own": [
+   {
+    "s": "candleBreath",
+    "c": "s",
+    "t": "int",
+    "def": 100,
+    "min": 40,
+    "max": 200,
+    "by": 100
+   }
+  ]
+ },
+ "petStar": {
+  "id": "petstar",
+  "own": [
+   {
+    "s": "petKind",
+    "c": "kd",
+    "t": "enum",
+    "def": "Dog",
+    "options": [
+     "Dog",
+     "Cat",
+     "Bird",
+     "Rabbit",
+     "Other pet"
+    ]
+   },
+   {
+    "s": "petFilm",
+    "c": "fl",
+    "t": "enum",
+    "def": "The Last Biscuit",
+    "options": [
+     "The Last Biscuit",
+     "Star of the North",
+     "Sofa, Interrupted",
+     "Night Watch"
+    ]
+   }
+  ]
+ },
+ "storyLamp": {
+  "id": "lamp9",
+  "own": [
+   {
+    "s": "lampStory",
+    "c": "st",
+    "t": "enum",
+    "def": "The tiger and the boat",
+    "options": [
+     "The tiger and the boat",
+     "The moon thief"
+    ]
+   }
+  ]
+ },
+ "familyFrame": {
+  "id": "frame9",
+  "own": [
+   {
+    "s": "frameFades",
+    "c": "f",
+    "t": "bool",
+    "def": true
+   }
+  ]
  }
 } as const;
 export const CLIP = {"s": "liveClipSecs", "def": 5, "min": 2, "max": 10} as const;

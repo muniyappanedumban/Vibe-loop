@@ -119,4 +119,11 @@ export const LIVE_GROUPS: [string, EngineRow[]][] = [
     {"k": "endlessDive", "n": 0, "needs": [], "own": ["diveSpeed"]},
     {"k": "peakRibbon", "n": 0, "needs": ["autoHighlights"], "own": ["peakBest"]},
     {"k": "photoWall", "n": 0, "needs": [], "own": ["wallCurve", "wallTurn"]},
-    {"k": "festivalScene", "n": 0, "needs": ["festivalLooks"], "own": ["festivalDrawSpeed", "festivalNameOn"]}]]];
+    {"k": "festivalScene", "n": 0, "needs": ["festivalLooks"], "own": ["festivalDrawSpeed", "festivalNameOn"]},
+    {"k": "lanternSky", "n": 0, "needs": ["festivalLooks"], "own": ["lanternDrift"]},
+    {"k": "colourStorm", "n": 0, "needs": ["festivalLooks"], "own": ["stormCloud"]},
+    {"k": "kiteDuel", "n": 0, "needs": ["festivalLooks", "realtime"], "own": ["kiteColour"]},
+    {"k": "candleBlow", "n": 0, "needs": [], "own": ["candleBreath"]},
+    {"k": "petStar", "n": 0, "needs": [], "own": ["petKind", "petFilm"]},
+    {"k": "storyLamp", "n": 0, "needs": ["voiceNotes"], "own": ["lampStory"]},
+    {"k": "familyFrame", "n": 0, "needs": [], "own": ["frameFades"]}]]];

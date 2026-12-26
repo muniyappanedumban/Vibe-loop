@@ -6406,5 +6406,12 @@
   "jewelLight": {"name": "Jewel light", "line": "A stone to turn in the light, drawn from the stone, size and metal the shop wrote on the product."},
   "livingWindow": {"name": "Living shopfront", "line": "The page of a store gets a shop window with its own things in it. A tap picks one up."},
   "playableAd": {"name": "Playable ad", "line": "An approved ad can hold a small game with its own picture. It always says it is an ad. Only for known adults, no reward."},
-  "dropCurtain": {"name": "Drop curtain", "line": "A curtain in front of a flash sale or a planned live. It opens at the real start, with the true number left."}
+  "dropCurtain": {"name": "Drop curtain", "line": "A curtain in front of a flash sale or a planned live. It opens at the real start, with the true number left."},
+  "lanternSky": {"name": "Lantern sky", "line": "On a festival of lamps people let one light go with a short wish. Everybody sees how many there are today, never whose they are."},
+  "colourStorm": {"name": "Colour storm", "line": "On a festival of colours people throw colour at their own photo, or at the profile picture of a friend who allows it."},
+  "kiteDuel": {"name": "Kite duel", "line": "On a kite festival two people of a chat cross their strings, live. No score is kept and nothing can be won."},
+  "candleBlow": {"name": "Blow the candles", "line": "A birthday cake in the dark. Blow at the phone, or hold a finger. The sound only becomes a number on the phone, nothing is recorded."},
+  "petStar": {"name": "Pet star", "line": "A person's own pet as the star of four small films, from its page in Pet Corner or from a photo they choose."},
+  "storyLamp": {"name": "Story lamp", "line": "While a voice note plays, a lamp throws one of two shadow stories on the wall. It opens at the note, inside its chat only."},
+  "familyFrame": {"name": "Family frame", "line": "An old photo in a gold frame gets its colour back under a finger. A person may hang one for their family and take it down any time."}
 }

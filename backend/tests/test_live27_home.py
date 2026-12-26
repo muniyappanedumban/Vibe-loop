@@ -1,0 +1,120 @@
+"""Live engines: festivals, birthdays, the pet and the family (live27/home.py, live_home.py). Each part only with its switch, on a confirmed day, and never without the yes of whose picture it is."""
+import datetime as dt, re
+from pathlib import Path
+import pytest
+from app import cache as CA, family_people as FP, festival_looks as F, live_home as L, models as M, realtime as RT
+from app.config_resolver import BASE
+from app.db import SessionLocal
+from app.feature_registry import META
+from app.live27 import home as H
+from tests.conftest import login
+from tests.test_friend_engines import upload_png
+
+ROOT = Path(__file__).resolve().parents[2]; IDS = ("u1", "u2", "u3")
+
+
+@pytest.fixture()
+def on(client, monkeypatch):
+    """Every switch of this part on; day["scene"] is today's confirmed festival, None = no festival or a quiet day."""
+    for k in (*(e[0] for e in H.ENGINES), "festivalLooks", "festivalCalendar", "familyPeople", "realtime"): monkeypatch.setitem(BASE["features"], k, True)
+    monkeypatch.setattr("app.config.CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setattr("app.adult.is_known_adult", lambda u, *a: u.id != "u3"); CA.cache.clear(); day = {"scene": "page:diya", "id": "diwali"}
+    monkeypatch.setattr(F, "current", lambda db, u: {"name": "A day", **day} if day["scene"] else None)
+    def wipe():
+        with SessionLocal() as db: db.query(M.KV).filter(M.KV.ns.in_([L.SKY, L.STORM, L.FRAME, FP.NS])).delete(); db.query(M.Edge).filter(M.Edge.kind == "block", M.Edge.user_id.in_(IDS)).delete(); db.commit()
+        CA.cache.clear()
+    wipe(); yield day; wipe()
+
+
+@pytest.fixture()
+def who(client): return {i: login(client, f"{i}@demo.vibeloop.app") for i in IDS}
+
+
+def friends(*pairs):
+    with SessionLocal() as db:
+        for a, b in pairs:
+            for x, y in ((a, b), (b, a)):
+                if not db.get(M.Friend, (x, y)): db.add(M.Friend(user_id=x, friend_id=y))
+        db.commit()
+
+
+def block(a, b):
+    with SessionLocal() as db: db.add(M.Edge(user_id=a, target=b, kind="block")); db.commit()
+
+
+def test_all_start_off_and_the_lists_agree():
+    assert all(BASE["features"][e[0]] is False and e[0] in META for e in H.ENGINES); assert set(H.LAMPS) | set(H.COLOURS) | set(H.KITES) <= {f["scene"] for f in F.book()["festivals"]}
+    ts = (ROOT / "mobile/src/lib/live27/homeReal.ts").read_text("utf-8")
+    for name in ("COLOURS", "KITES"): assert tuple(re.findall(r"'([^']+)'", re.search(rf"export const {name} = \[(.*?)\]", ts)[1])) == getattr(H, name)
+
+
+def test_off_means_gone_but_taking_back_always_works(client, who):
+    h = who["u1"]
+    for p in ("lanterns", "storm", "frame"): assert client.get(f"/keepsakes/{p}", headers=h).status_code == 404 and client.get(f"/keepsakes/{p}").status_code in (401, 403)
+    assert client.post("/keepsakes/lanterns", headers=h, json={"w": "Peace"}).status_code == 404 and client.put("/keepsakes/storm", headers=h, json={"on": True}).status_code == 404 and client.put("/keepsakes/frame", headers=h, json={"mediaUrl": "/media/a.png"}).status_code == 404
+    assert client.delete("/keepsakes/lanterns", headers=h).status_code == 200 and client.put("/keepsakes/storm", headers=h, json={"on": False}).json() == {"mine": False} and client.delete("/keepsakes/frame", headers=h).status_code == 200
+
+
+def test_a_real_confirmed_day_opens_it_and_a_quiet_day_wins(client, monkeypatch):
+    [monkeypatch.setitem(BASE["features"], k, True) for k in ("festivalLooks", "festivalCalendar")]; monkeypatch.setattr("app.config.CONFIG_CACHE_TTL_SEC", 0); CA.cache.clear()
+    with SessionLocal() as db:
+        u = db.get(M.User, "u1"); d = F.today(); lamp = next(f for f in F.book()["festivals"] if f["scene"] in H.LAMPS and not f.get("states") and not f.get("day") and not f.get("calm")); calm = next(f for f in F.book()["festivals"] if f.get("calm") and not f.get("states") and not f.get("day"))
+        row = lambda f: {"id": f["id"], "date": d.isoformat(), "states": [], "by": "a", "at": 1, "source": "test"}      # noqa: E731
+        monkeypatch.setattr(F, "pack", lambda db: {"dates": []}); assert L.festival(db, u, (lamp["scene"],)) is None      # known, but nobody confirmed the date
+        monkeypatch.setattr(F, "pack", lambda db: {"dates": [row(lamp)]}); f = L.festival(db, u, (lamp["scene"],)); assert f and f["id"] == lamp["id"] or F.live({"dates": [row(lamp)]}, "", d)[0]["x"]["id"] != lamp["id"]
+        monkeypatch.setattr(F, "pack", lambda db: {"dates": [row(lamp), row(calm)]}); assert L.festival(db, u, H.LAMPS) is None
+        monkeypatch.setattr(F, "current", lambda db, u: {"id": "my-sale", "scene": "page:diya", "hand": True}); assert L.festival(db, u, H.LAMPS) is None      # a look made by hand is no festival
+
+
+def test_lantern_sky(client, on, who):
+    see = lambda i: client.get("/keepsakes/lanterns", headers=who[i]).json(); go = lambda i, w: client.post("/keepsakes/lanterns", headers=who[i], json={"w": w})      # noqa: E731
+    assert see("u1") == {"open": True, "festival": "A day", "n": 0, "wishes": [], "mine": None}
+    for bad in ("", "   ", "call 98765", "@riya", "a/b", "x" * 17): assert go("u1", bad).status_code == 422, bad
+    r = go("u1", " For   Amma "); assert r.status_code == 200 and r.json()["n"] == 1 and r.json()["mine"]["w"] == "For Amma" and r.json()["wishes"] == [] and go("u1", "Two").status_code == 409
+    o = see("u2"); assert o["n"] == 1 and o["wishes"] == ["For Amma"] and o["mine"] is None and "u1" not in str(o)      # a wish, no name
+    block("u1", "u2"); assert see("u2")["wishes"] == []
+    on["scene"] = None; assert see("u2")["open"] is False and go("u2", "Peace").status_code == 409; on["scene"] = "page:powder"; assert go("u2", "Peace").status_code == 409
+    assert client.delete("/keepsakes/lanterns", headers=who["u1"]).status_code == 200 and see("u1")["n"] == 0 and see("u1")["mine"] is None
+    with SessionLocal() as db:
+        today = dt.date.fromisoformat(L.day_of(M.now_ms()))
+        for n in (0, 1, 2): db.add(M.KV(ns=L.SKY, key=f"{today - dt.timedelta(days=n)}:u1", value={"w": "Old", "at": 1}))
+        db.commit(); assert L.sweep(db) == 1 and db.query(M.KV).filter(M.KV.ns == L.SKY).count() == 2
+
+
+def test_colour_only_on_a_picture_whose_owner_said_yes(client, on, who):
+    friends(("u1", "u2"), ("u1", "u3")); on.update(scene="page:powder", id="holi"); see = lambda i="u1": client.get("/keepsakes/storm", headers=who[i]).json()      # noqa: E731
+    with SessionLocal() as db: old = {i: db.get(M.User, i).avatar_social for i in IDS}; [setattr(db.get(M.User, i), "avatar_social", f"/media/{i}.png") for i in IDS]; db.commit()
+    try:
+        assert see() == {"may": True, "mine": False, "friends": []}; assert client.put("/keepsakes/storm", headers=who["u2"], json={"on": True}).json() == {"mine": True} and see("u2")["mine"]
+        assert [f["id"] for f in see()["friends"]] == ["u2"] and client.put("/keepsakes/storm", headers=who["u3"], json={"on": True}).status_code == 403 and see("u3") == {"may": False, "mine": False, "friends": []}
+        on["scene"] = "page:diya"; assert see()["friends"] == []; on["scene"] = "page:powder"
+        block("u2", "u1"); assert see()["friends"] == []
+        with SessionLocal() as db: db.query(M.Edge).filter(M.Edge.kind == "block", M.Edge.user_id == "u2").delete(); db.commit()
+        assert see()["friends"]; client.put("/keepsakes/storm", headers=who["u2"], json={"on": False}); assert see()["friends"] == []
+    finally:
+        with SessionLocal() as db: [setattr(db.get(M.User, i), "avatar_social", v) for i, v in old.items()]; db.commit()
+
+
+def test_kites(client, on, who, monkeypatch):
+    out = []; monkeypatch.setattr(RT.hub, "publish", lambda uids, e: out.append((uids, e))); on.update(scene="page:kites", id="uttarayan")
+    with SessionLocal() as db: db.merge(M.Conv(id="cv_kite", group=False, title="", members=["u1", "u2"], created_by="u1")); db.merge(M.Conv(id="cv_kites", group=True, title="g", members=["u1", "u2", "u3"], created_by="u1")); db.commit()
+    f = lambda uid="u1", **k: RT.handle(uid, {"type": "kite", "convId": "cv_kite", "x": 0.5, "y": 0.25, "w": 0.333, "n": 1, "c": 2, **k})      # noqa: E731
+    assert f() is None and out == [(["u2"], {"type": "kite", "convId": "cv_kite", "userId": "u1", "x": 0.5, "y": 0.25, "w": 0.33, "n": 1, "c": 2})] and RT.ephemeral(out[0][1]); out.clear()
+    for bad in ({"uid": "u3"}, {"convId": "cv_kites"}, {"convId": "no"}, {"x": 2}, {"w": None}, {"y": float("nan")}, {"n": 1.5}, {"n": 100}, {"c": True}): assert f(**bad)["type"] == "error", bad
+    block("u2", "u1"); assert f() is None and not out
+    on["scene"] = None; CA.cache.clear(); assert f()["type"] == "error"; on["scene"] = "page:kites"; CA.cache.clear(); monkeypatch.setitem(BASE["features"], "kiteDuel", False); assert f()["type"] == "error" and not out
+
+
+def test_a_photo_hangs_only_for_the_family(client, on, who, admin):
+    with SessionLocal() as db: db.add(M.KV(ns=FP.NS, key="u1", value={"at": 1})); db.add(M.KV(ns=FP.NS, key="u1:u2", value={"state": "yes", "rel": "partner", "share": [], "at": 1})); db.commit()
+    a, b = who["u1"], who["u2"]; url = upload_png(client, b); hang = lambda h, u, w="": client.put("/keepsakes/frame", headers=h, json={"mediaUrl": u, "words": w}); shows = lambda: next(m for m in client.get("/family", headers=a).json()["family"]["members"] if m["id"] == "u2")["shows"]      # noqa: E731
+    assert hang(a, url).status_code == 400 and hang(b, "/media/none.png").status_code == 400 and hang(b, "https://x.y/z.png").status_code == 422 and hang(b, url, "x" * 19).status_code == 422      # somebody else's, none, not ours, too long
+    assert hang(b, url, "Ooty").json()["mine"]["words"] == "Ooty" and shows() == {}      # hung, not shared yet
+    client.put("/family/share", headers=b, json={"share": ["photo"]}); s = shows()["photo"]; assert s["words"] == "Ooty" and client.get(s["url"]).status_code == 200 and client.get(url, headers=who["u3"]).status_code in (401, 403, 404)
+    bad = lambda h: client.post("/speakup", headers=h, json={"category": "harassment", "targetType": "famphoto", "targetId": "u2", "details": "not ok"}); assert bad(who["u3"]).status_code == 404 and bad(a).status_code == 200      # noqa: E731
+    two = upload_png(client, b); hang(b, two); assert shows()["photo"]["words"] == ""
+    with SessionLocal() as db: assert L._photo(db, url) is None      # the first one is gone
+    block("u1", "u2"); assert not [m for m in client.get("/family", headers=a).json()["family"]["members"] if m["id"] == "u2"]
+    with SessionLocal() as db: db.query(M.Edge).filter(M.Edge.kind == "block", M.Edge.user_id == "u1").delete(); db.commit()
+    BASE["features"]["familyFrame"] = False; assert shows() == {} and client.delete("/keepsakes/frame", headers=b).status_code == 200; BASE["features"]["familyFrame"] = True
+    assert shows() == {} and client.get("/keepsakes/frame", headers=b).json() == {"mine": None}
+    with SessionLocal() as db: assert L._photo(db, two) is None
