@@ -75,9 +75,9 @@ OPTIONS = [
     ("weekAura", "auraSparks", "sk", "Your week as a glow: sparks on the loudest day", "int", 26, "0 = none.", {"min": 0, "max": 60}, 1),
 ]
 IN_PLACE = ("voiceSculpture", "photoTunnel")      # they open inside a chat, under its lock, so they have no page of their own and RAJI has no way in
-try: from .live27 import PARTS, crowd as _c, shop as _s, road as _r, craft as _k, fest as _f
-except ImportError: from live27 import PARTS, crowd as _c, shop as _s, road as _r, craft as _k, fest as _f      # read alone, by a script
-_PARTS = dict(zip(PARTS, (_c, _s, _r, _k, _f))); FILE = {e[0]: f"g_{n}.js" for n, p in _PARTS.items() for e in p.ENGINES}      # which file draws it; the first 29 are in the common ones
+try: from .live27 import PARTS, crowd as _c, shop as _s, road as _r, craft as _k, fest as _f, move as _m
+except ImportError: from live27 import PARTS, crowd as _c, shop as _s, road as _r, craft as _k, fest as _f, move as _m      # read alone, by a script
+_PARTS = dict(zip(PARTS, (_c, _s, _r, _k, _f, _m))); FILE = {e[0]: f"g_{n}.js" for n, p in _PARTS.items() for e in p.ENGINES}      # which file draws it; the first 29 are in the common ones
 for _p in _PARTS.values(): ENGINES += _p.ENGINES; OPTIONS += _p.OPTIONS; IN_PLACE += tuple(_p.IN_PLACE)
 CLIP = ("liveClipSecs", "Live photos: length of a saved clip (seconds)", 5, 2, 10)      # one value for all of them
 NEW_KEYS = [e[0] for e in ENGINES]

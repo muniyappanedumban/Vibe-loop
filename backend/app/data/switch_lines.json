@@ -6354,5 +6354,6 @@
   "avatarPeople": {
     "name": "3D people",
     "line": "People can pick one of 24 ready 3D characters with a background colour as their Glow or Hush photo."
-  }
+  },
+  "avatarMove": {"name": "Moving 3D people", "line": "An invented 3D person walks, talks, works or dances, and says typed words with moving lips."}
 }

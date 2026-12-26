@@ -1,7 +1,7 @@
 {
  "id": "backCap",
  "age": 19,
- "says": "A cap worn backwards over dark curls and a loose cream T-shirt",
+ "says": "A red cap with a visor over dark curls and a loose cream T-shirt",
  "body": "male",
  "mix": [
   0.4,
@@ -103,8 +103,8 @@
   {
    "piece": "cap",
    "colour": "#C4452F",
-   "back": 1,
-   "up": 0.24
+   "back": 0,
+   "up": 0.32
   }
  ],
  "seed": 23

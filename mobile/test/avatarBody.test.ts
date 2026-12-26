@@ -1,0 +1,47 @@
+// People who move (features.avatarMove): every movement on every body, the lips from written words, and the lists of the page. The numbers: backend/app/assets/eye/body_fit.mjs.
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readdirSync, readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
+import * as P from '../src/lib/live27/move';
+const PEOPLE = readFileSync(new URL('../src/lib/avatarPeople.ts', import.meta.url), 'utf8').match(/PEOPLE = \[([^\]]+)\]/)![1]!.match(/\w+/g)!;
+const root = new URL('../../backend/app/', import.meta.url), F: any = await import(new URL('assets/eye/body_fit.mjs', root).href);
+const body = (id: string) => { const b = gunzipSync(readFileSync(new URL(`assets/live/p/${id}.bin`, root))); return F.prepare(F.readBody(b.buffer.slice(b.byteOffset, b.byteOffset + b.length))); };
+const len = (a: number[], b: number[]) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
+test('every offered person has a small file with a whole, dressed body', () => {
+  assert.deepEqual(readdirSync(new URL('assets/live/p/', root)).filter(f => f.endsWith('.bin')).map(f => f.slice(0, -4)).sort(), [...PEOPLE].sort());
+  for (const id of PEOPLE) { const raw = readFileSync(new URL(`assets/live/p/${id}.bin`, root)); assert.ok(raw.length < 340_000, `${id} ${raw.length}`); const B = body(id); assert.equal(B.id, id); assert.ok(B.n < 22_000 && B.t < 42_000 && B.tall > 12 && B.tall < 16.5, id);
+    const kinds = B.parts.map((p: any) => p.n.replace(/\d.*/, '')); for (const need of ['legs', 'shoe', 'arm', 'head']) assert.ok(kinds.includes(need), `${id} ${need}`); assert.ok(kinds.some((k: string) => ['tee', 'kurta', 'shirt', 'hoodie'].includes(k)), id);
+    assert.deepEqual(B.shapes.map((s: any) => s.n), ['open', 'round', 'wide', 'press', 'teeth', 'smile', 'sad', 'browsUp', 'browsDown', 'blinkL', 'blinkR', 'eyesWide']); for (const s of B.shapes) assert.ok(s.c > 20, `${id} ${s.n} moves nothing`);
+    for (let i = 0; i < B.f.length; i++) if (B.f[i] >= B.n) assert.fail(id); for (let i = 0; i < B.p.length; i++) if (!Number.isFinite(B.p[i])) assert.fail(id); }
+});
+test('no movement breaks a body: feet, hands, joints, speed and the way round', () => { for (const id of PEOPLE) { const B = body(id); for (const m of Object.keys(F.MOVES)) assert.deepEqual(F.check(B, m), [], `${id}: ${m}`); } });
+test('bones keep their length, also on the way from one movement to the next', () => {
+  const B = body('longHair'), pairs = [['thigh_l', 'calf_l'], ['calf_r', 'foot_r'], ['upperarm_l', 'lowerarm_l'], ['lowerarm_r', 'hand_r'], ['neck_01', 'head']].map(p => p.map(b => F.BONES.indexOf(b))), L = F.plan(['Stand', 'Sit', 'Run', 'Circle dance', 'Turn around'], { each: 2 }); let was: any = null;
+  for (let t = 0; t < L.secs + 1; t += 1 / 30) { const S = F.solve(B, F.atTime(L, t).pose); for (const [a, b] of pairs) assert.ok(Math.abs(len(S.X[a!], S.X[b!]) - len(B.J[a!], B.J[b!])) < 0.02); for (const x of S.X) assert.ok(x.every(Number.isFinite)); if (was) assert.ok(len(S.X[0], was.X[0]) < 2.2, `jump at ${t.toFixed(2)}`); was = S; }
+});
+test('a made plan is the same every time, in whole rounds, at most eight, and the dances follow the beat', () => {
+  const a = F.plan(['Wave', 'Nothing', 'Easy dance'], { each: 4, beat: 120 }); assert.deepEqual(a, F.plan(['Wave', 'Easy dance'], { each: 4, beat: 120 })); assert.equal(a.rows.length, 2); assert.ok(Math.abs(a.rows[1].s - 2) < 1e-9);
+  for (const r of a.rows) assert.ok(Math.abs(r.d / r.s - Math.round(r.d / r.s)) < 1e-9); assert.equal(F.plan(Array(12).fill('Nod')).rows.length, 8);
+});
+const lips = (t: string) => F.sounds(t)?.filter((q: any) => q.m !== 'rest').map((q: any) => q.m);
+test('lips from written words: Tamil, Hindi and English, letter by letter', () => {
+  assert.deepEqual(lips('mama'), ['press', 'open', 'press', 'open']); assert.equal(lips('five')[0], 'teeth'); assert.equal(lips('you').at(-1), 'round');
+  assert.deepEqual(lips('कमल').slice(0, 3), ['soft', 'press', 'soft']);            // no vowel sign: the unwritten a opens the mouth a little
+  assert.ok(lips('பெண்').includes('wide') && lips('பெண்')[0] === 'press');          // the short e
+  assert.ok(lips('வணக்கம்').at(-1) === 'press' && lips('नमस्ते').at(-1) === 'wide');  // a dead letter shuts the lips; a long e ends wide
+  assert.equal(F.sounds('سلام دوست'), null); assert.equal(F.sounds(''), null);       // another script: only the loudness of a voice moves the mouth
+});
+test('the mouth shuts in silence and at the end, never leaves 0 to 1, and a voice opens it', () => {
+  const s = F.sayTime('Hello, how are you today?'), m = F.mouthTrack('Hello, how are you today?', s); assert.ok(s > 1 && s < 4); assert.ok([...m].every(v => v >= 0 && v <= 1.0001)); assert.ok([...m.slice(-5)].every(v => v < 0.05)); assert.ok(Math.max(...m) > 0.5);
+  const lv = Float32Array.from({ length: 120 }, (_, i) => (i > 40 && i < 80 ? 1 : 0)), v = F.mouthTrack('', 2, lv), open = (t: number) => { const q = F.mouthAt(v, t); return q.open + q.wide; }; assert.ok(open(1) > 0.5 && open(0.2) < 0.05 && open(1.8) < 0.05);
+  let shut = 0; for (let t = 0; t < 60; t += 1 / 60) if (F.blinkAt(t, 0.37) > 0.5) shut++; assert.ok(shut > 30 && shut < 260);
+});
+test('the page shows only what the admin offers, and one movement always stays', () => {
+  const all = Object.keys(F.MOVES); assert.deepEqual(Object.values(P.GROUPS).flat().sort(), [...all].sort()); assert.deepEqual(P.SCENES, F.SCENES); for (const [g, l] of Object.entries(P.GROUPS)) for (const m of l) assert.equal(F.MOVES[m].g, g);
+  const server = readFileSync(new URL('user_app.py', root), 'utf8').match(/AVATAR_MOVES = \[([^\]]+)\]/)![1]!.match(/"([^"]+)"/g)!.map(s => s.slice(1, -1)); assert.deepEqual(server, all);
+  assert.deepEqual(P.groupsOf(['Walk', 'Nod']), [['Calm', ['Nod']], ['On the move', ['Walk']]]); assert.deepEqual(P.scenesOf(['Walk', 'Nod']), []); assert.deepEqual(P.firstMoves(['Walk', 'Nod']), ['Walk']); assert.deepEqual(P.firstMoves(all), ['Stand', 'Wave', 'Smile', 'Joined hands']); assert.deepEqual(P.firstMoves([]), []);
+  assert.deepEqual(P.without(['Nod'], 0), ['Nod']); assert.equal(P.withMove(Array(8).fill('Nod'), 'Run').length, 8); const words = readFileSync(new URL('../src/components/engines/live27/moveWords.ts', import.meta.url), 'utf8'); for (const m of all) assert.ok(words.includes(`'${m}'`) || words.includes(`${m}:`), m);
+});
+test('a recording becomes loudness on the phone; a silent one is refused; only four things reach the drawing page', () => {
+  const v = P.lipsOf(Array.from({ length: 50 }, (_, i) => (i % 10 < 5 ? -50 : -12)))!; assert.equal(v.length, 180); assert.ok(Math.max(...v) === 1 && Math.min(...v) === 0); assert.equal(P.lipsOf(Array(40).fill(-60)), null); assert.equal(P.lipsOf([-10]), null); assert.equal(P.lipsOf(Array.from({ length: 900 }, (_, i) => (i % 9 ? -12 : -55)))!.length, 1200);
+  assert.deepEqual(P.toPage({ who: 'bangs', moves: Array(9).fill('Nod'), line: '  a \n b ' }), { who: 'bangs', moves: Array(8).fill('Nod'), line: 'a b' });
+  const page = readFileSync(new URL('../src/components/engines/live27/move.tsx', import.meta.url), 'utf8'); assert.equal(page.match(/call</g)!.length, 1); assert.doesNotMatch(page, /'POST'|'PUT'|uploadMedia|asStorage|AsyncStorage/); assert.ok(page.includes('stillLow') && page.includes('.delete()'));      // it only asks what is offered; the recording is deleted with the page
+});

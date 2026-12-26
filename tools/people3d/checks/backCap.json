@@ -1,5 +1,5 @@
 {
- "recipe": "c1f2d5367167be00b77c7b726c3433eaaf4beaedf9f94a890086f4f782b6ff47",
+ "recipe": "2278b0dd115ebfddf5c769600a9d83976d33750ead999ab8215ab23a70b9b32f",
  "date": "2026-12-26",
  "rows": [
   {
@@ -110,7 +110,7 @@
   {
    "id": "described",
    "ok": true,
-   "value": 62.0,
+   "value": 64.0,
    "want": "a sentence",
    "hint": "Write what can be seen in says"
   },

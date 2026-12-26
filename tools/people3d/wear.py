@@ -213,10 +213,10 @@ def shirt(q, w, name):
     tr = BVHTree.FromPolygons(s.v.tolist(), s.f); hit = lambda x, z, k: (lambda h: None if h is None else np.array(h) - [0, k, 0])(tr.ray_cast(Vector((x, -6, z)), Vector((0, 1, 0)))[0]); bm = plain(name + "button", w.get("button", "#F1ECE0"), .3, w.get("buttonMetal", 0), .3)
     zt = p[0][2]
     if not op:
-        zs = np.linspace(zt + .02, -4.4, 40); rows = [[hit(a * .10, z, k) if hit(a * .10, z, k) is not None else np.array((a * .1, -1.5, z)) for z in zs] for a, k in ((-1, .03), (-.95, .065), (.95, .065), (1, .03))]; sweep(name + "placket", rows, m, closed=False, sub=1)
-        for z in np.arange(zt - .22, -4.3, -.52): h = hit(0, z, .085); h is not None and ballat(name + "b", h, (.036, .018, .036), bm)
+        zs = np.linspace(zt + .02, getattr(q, 'hem', -4.4) + .02, 40); rows = [[hit(a * .10, z, k) if hit(a * .10, z, k) is not None else np.array((a * .1, -1.5, z)) for z in zs] for a, k in ((-1, .03), (-.95, .065), (.95, .065), (1, .03))]; sweep(name + "placket", rows, m, closed=False, sub=1)
+        for z in np.arange(zt - .22, getattr(q, 'hem', -4.4) + .1, -.52): h = hit(0, z, .085); h is not None and ballat(name + "b", h, (.036, .018, .036), bm)
     elif w.get("buttons", True):
-        for z in np.arange(zt - .5, -4.3, -.62):
+        for z in np.arange(zt - .5, getattr(q, 'hem', -4.4) + .1, -.62):
             zz = np.clip((nz - .45 - z) / 3.4, 0, 1); x = op * (w.get("openTop", .55) + (1 - w.get("openTop", .55)) * zz) + .09 + w.get("shift", 0); h = hit(x, z, .06); h is not None and ballat(name + "b", h, (.045, .02, .045), bm)
     if w.get("seams"):                                                                                # denim jacket: yoke seam and chest pockets
         sm = plain(name + "seam", w["seams"], .8)

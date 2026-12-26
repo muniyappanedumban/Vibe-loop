@@ -23,8 +23,8 @@ import { VoiceWave } from '../components/engines/VoiceWave';
 import { VoiceSculpture } from '../components/engines/LiveReal';
 import { MoModal } from '../lib/motion';
 
-export function useVoiceRecorder(onDone: (file: { uri: string; durationSec: number; /** how loud it was (voiceLooks) */ wave?: string }) => void, onError: (m: string) => void, maxOverride?: number) {
-  const looks = useSwitch('voiceLooks'); const rec = useAudioRecorder(looks ? METERED : RecordingPresets.HIGH_QUALITY); const loud = useRef<number[]>([]); const [on, setOn] = useState(false); const noteMax = useLimit('voiceNoteMaxSec', 300); const maxSec = maxOverride ?? noteMax;   // L992 Namma Voice passes its own limit
+export function useVoiceRecorder(onDone: (file: { uri: string; durationSec: number; /** how loud it was (voiceLooks) */ wave?: string; /** loudness in decibels, one for every 60 ms (only when asked for) */ loud?: number[] }) => void, onError: (m: string) => void, maxOverride?: number, /** also hand over how loud it was: lips follow it (moving people) */ meter?: boolean) {
+  const looks = useSwitch('voiceLooks') || !!meter; const rec = useAudioRecorder(looks ? METERED : RecordingPresets.HIGH_QUALITY); const loud = useRef<number[]>([]); const [on, setOn] = useState(false); const noteMax = useLimit('voiceNoteMaxSec', 300); const maxSec = maxOverride ?? noteMax;   // L992 Namma Voice passes its own limit
   const covered = useCovered(); const now = useRef({ rec, covered, maxSec, onDone, onError }); now.current = { rec, covered, maxSec, onDone, onError };
   const held = useRef(false); const release = () => { if (held.current) { held.current = false; audio.endRecording(); } };
   useEffect(() => release, []);  // leaving the screen mid-recording gives the speaker back
@@ -34,11 +34,11 @@ export function useVoiceRecorder(onDone: (file: { uri: string; durationSec: numb
     begin: async () => { await audio.beginRecording(); held.current = true; try { const r = now.current.rec; loud.current = []; await r.prepareToRecordAsync(); r.record(); } catch (e) { release(); throw e; } },
     end: async () => { try { const r = now.current.rec; await r.stop(); return r.uri; } finally { release(); } },
     drop: uri => { try { new File(uri).delete(); } catch {} },
-    covered: () => gone.current || now.current.covered, now: Date.now, maxSec: () => now.current.maxSec, onState: setOn, onDone: f => { const wave = packWave(loud.current); now.current.onDone(wave ? { ...f, wave } : f); }, onError: m => now.current.onError(m),
+    covered: () => gone.current || now.current.covered, now: Date.now, maxSec: () => now.current.maxSec, onState: setOn, onDone: f => { const wave = packWave(loud.current); now.current.onDone({ ...f, ...(wave ? { wave } : {}), ...(meter ? { loud: loud.current } : {}) }); }, onError: m => now.current.onError(m),
   }));
   useEffect(() => { if (covered) stop(false); }, [covered, stop]);   // under the vault pad: stop and discard, never send
   useEffect(() => { if (!on) return; const t = setTimeout(() => stop(true), maxSec * 1000); return () => clearTimeout(t); }, [on, maxSec]);  // auto-stop at the admin limit
-  useEffect(() => { if (!on || !looks) return; const t = setInterval(() => { try { const m = now.current.rec.getStatus().metering; if (typeof m === 'number') loud.current.push(m); } catch {} }, 100); return () => clearInterval(t); }, [on, looks]);
+  useEffect(() => { if (!on || !looks) return; const t = setInterval(() => { try { const m = now.current.rec.getStatus().metering; if (typeof m === 'number') loud.current.push(m); } catch {} }, meter ? 60 : 100); return () => clearInterval(t); }, [on, looks]);
   return { on, start, stop };
 }
 const METERED = { ...RecordingPresets.HIGH_QUALITY, isMeteringEnabled: true };
