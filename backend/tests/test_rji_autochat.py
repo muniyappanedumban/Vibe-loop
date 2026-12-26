@@ -58,3 +58,20 @@ def test_the_admins_plan_limit_wins_over_the_persons_mode(client, riya, admin, o
 def test_only_my_own_one_to_one_chats(client, riya, on, no_model):
     on(); client.put("/rji/settings", headers=riya, json={"switches": {"autoReply": True, "messaging": True}})
     assert client.put("/rji/autochat/conv_not_mine", headers=riya, json={"on": True}).status_code == 404
+
+
+def test_the_list_says_names_and_stopping_always_works(client, riya, on, no_model):
+    """The page showed ids nobody can read, and a chat couldn't be taken off the list once the switch was off or the chat was gone."""
+    from app import models as M
+    from app.db import SessionLocal
+    from app.rji_auto import NS
+    from app.kvutil import kv_put
+    on(); cid, dev = _setup(client, riya); me = client.get("/me", headers=riya).json()["id"]; other = client.get("/me", headers=dev).json()
+    client.put(f"/rji/autochat/{cid}", headers=riya, json={"on": True})
+    assert client.get("/rji/autochat", headers=riya).json()["chats"] == [{"id": cid, "name": other["name"], "state": "open"}]
+    with SessionLocal() as db: c = db.get(M.Conv, cid); c.state = {**(c.state or {}), me: {**((c.state or {}).get(me) or {}), "locked": True}}; db.commit()
+    assert client.get("/rji/autochat", headers=riya).json()["chats"] == [{"id": cid, "name": None, "state": "hidden"}]      # a locked chat doesn't tell whose it is
+    with SessionLocal() as db: kv_put(db, NS, f"autochat:{me}", {"convIds": [cid, "conv_gone"]}); db.commit()
+    client.put("/rji/settings", headers=riya, json={"switches": {"autoReply": False}})
+    assert client.put(f"/rji/autochat/{cid}", headers=riya, json={"on": True}).status_code == 403
+    assert client.put("/rji/autochat/conv_gone", headers=riya, json={"on": False}).json()["convIds"] == [cid] and client.put(f"/rji/autochat/{cid}", headers=riya, json={"on": False}).json()["convIds"] == []

@@ -78,7 +78,7 @@ def extras(b: More, now: int) -> dict:
     out: dict = {}
     if b.priority is not None: out["priority"] = b.priority
     if b.deadline is not None:
-        out["deadline"] = parse_when(b.deadline, now) if b.deadline.strip() else None
+        out["deadline"] = parse_when(b.deadline, now, soft=True) if b.deadline.strip() else None
         if b.deadline.strip() and not out["deadline"]: raise HTTPException(422, "Say the deadline like 'on Friday at 6 pm' or 'tomorrow'")
     if b.untilDays is not None: out["until"] = now + b.untilDays * DAY if b.untilDays else None
     return out
@@ -91,7 +91,7 @@ class Change(More):
 def change(tid: str, b: Change, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not list_on(db, u): raise HTTPException(404, "Not available")
     from .rji_ai import gate
-    from .rji_auto import _held, parse_when
+    from .rji_auto import _held, when_of
     gate(db, u, "scheduling", count=False, switches=False); now = M.now_ms(); row, items = _held(db, f"tasks:{u.id}")
     t = next((x for x in items if x["id"] == tid and x.get("status") in OPEN), None)
     if not t: raise HTTPException(404, "This task is over or was removed")
@@ -99,9 +99,8 @@ def change(tid: str, b: Change, u: M.User = Depends(current_user), db: Session =
         if t["action"] == "remind" and not b.text.strip(): raise HTTPException(422, "Say what to remind you of")
         t["payload"] = {**(t.get("payload") or {}), "text": b.text.strip()}
     if b.when is not None:
-        due = parse_when(b.when, now)
-        if not due: raise HTTPException(422, "Say when, like 'at 6 pm', 'tomorrow' or 'in 2 hours'")
-        t["dueAt"], t["tries"], t["error"] = due, 0, None; t.pop("plannedAt", None)
+        m = when_of(db, "", b.when, now); t["dueAt"], t["tries"], t["error"] = m.due, 0, None; t.pop("plannedAt", None)
+        if m.trigger != "at" and b.trigger in (None, "at"): b.trigger = m.trigger      # "every day at 9" typed as the new time
     if b.trigger is not None: t["trigger"] = b.trigger
     t.update(extras(b, now))
     if b.hold is True: t["status"] = "held"

@@ -50,13 +50,15 @@ def talk_use(db: Session, u: M.User) -> int | None:
     gap = (now - int(v["last"] or 0)) // 1000; v["sec"] += gap if 0 < gap < 60 else 10; v["last"] = now; row.value = v
     return max(0, cap - v["sec"])
 
-EVERY = re.compile(r"\b(every ?day|daily|each day|roz|har din|dinamum)\b", re.I)
-def proposal(text: str, when: str | None) -> dict:
-    """What RAJI will save only after the person's yes: the words, the time it understood, and whether it repeats."""
-    from .rji_auto import parse_when
-    whole = f"{text} {when or ''}"; daily = bool(EVERY.search(whole)); at = (when or "").strip(); spoken = at if not at or re.match(r"(?:at|in|tomorrow|on)\b", at, re.I) else f"at {at}"
-    due = parse_when(spoken or whole, M.now_ms())
-    return {"do": "remind", "text": " ".join(EVERY.sub("", text).split()).strip(" ,.") or text, "when": spoken or None, "dueAt": due, "trigger": "daily" if daily and due else "at"}
+def proposal(text: str, when: str | None, m=None) -> dict:
+    """What RAJI will save only after the person's yes: the words, the time it understood (m: raji_said.Moment, when it was read before), and how it repeats."""
+    from . import raji_said as S
+    now = M.now_ms(); own = None
+    if not m:
+        try: own, m = S.moment(text, now), S.time_of(text, when, now)
+        except S.HourlyRepeat: pass
+    words = (S.trim(own.rest) if own else "") or text      # a time that stood in the words is on its own line of the card
+    return {"do": "remind", "text": words, "when": (when or "").strip() or (S.when_words(m.due, now, "en", m.trigger) if m else None), "dueAt": m.due if m else None, "trigger": m.trigger if m else "at"}
 
 
 # ---------------- marketing helper: only what was counted ----------------
