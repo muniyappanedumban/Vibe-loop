@@ -22,7 +22,7 @@ BASE["features"].setdefault("jobsDesk", False); META["jobsDesk"] = ("both", "vib
 router = APIRouter(tags=["job-control"]); STAFF = perm("config"); NS, KEY, GAP_MS = "jobctl", "all", 60_000
 
 SAFE, LAW, MONEY, COUNT = "It protects people.", "The law or a promise to people needs it.", "It keeps the money books right.", "Without it, data or files would be lost."
-KEPT = {"safe_raise": SAFE, "safe_tell": SAFE, "suspenddays": SAFE, "purge": LAW, "retention": LAW, "leavers": LAW, "adlocation": LAW, "mediascope": LAW, "alerts": SAFE, "dbwatch": SAFE,
+KEPT = {"safe_raise": SAFE, "safe_tell": SAFE, "suspenddays": SAFE, "purge": LAW, "retention": LAW, "leavers": LAW, "adlocation": LAW, "mediascope": LAW, "alerts": SAFE, "dbwatch": SAFE, "walkhome": SAFE, "deadletter": SAFE,
         "recon": MONEY, "payorders": MONEY, "shopmoney": MONEY, "subs": MONEY, "playcheck": MONEY, "addeliv": COUNT, "houseads": COUNT, "storage": COUNT, "members": COUNT}
 PAYS = {"subs", "autotopup", "shopmoney"}      # they may take or promise money at their own time only
 NAMES = {
@@ -34,7 +34,7 @@ NAMES = {
     "playcheck": ("Google Play plans", "Asks Google about renewals and returned money"),
     "moneybook": ("Bills in the books", "Reminds of bills that are due soon or late"), "creatorrewards": ("Creator rewards", "Works out levels, milestones and seasons"),
     "purge": ("Delete accounts", "Accounts whose last day has passed"), "safe_raise": ("Safe Arrival: late", "Notices that somebody did not arrive"), "safe_tell": ("Safe Arrival: tell", "Tells the people who watch over them"),
-    "schedule": ("Planned posts", "Posts go out at their time"), "risk": ("Fraud look", "Looks for accounts that behave oddly"), "subs": ("Plans", "Plans that renew or end"), "recon": ("Nightly money check", "Compares the money books with each other"),
+    "festivals": ("Festival days", "Greets people on the day, and tells staff of days nobody has checked"), "walkhome": ("Walk me home", "Notices a silent phone or a time that is over, and writes to the friends"), "schedule": ("Planned posts", "Posts go out at their time"), "risk": ("Fraud look", "Looks for accounts that behave oddly"), "subs": ("Plans", "Plans that renew or end"), "recon": ("Nightly money check", "Compares the money books with each other"),
     "alerts": ("Alerts to staff", "Tells staff when something is wrong"), "retention": ("Old data", "Deletes data after the days in the policy"), "softlaunch": ("Soft start", "Posts open to everybody on time"), "leadforms": ("Lead forms", "Looks after the answers to forms"),
     "adlinks": ("Links in ads", "Looks whether the pages of ads still open"), "deadletter": ("Try again", "Notifications and calls to other services that failed"), "hiring": ("Hiring", "Closes jobs past their last day"), "render": ("Videos", "Makes the videos people post"),
     "bizauto": ("Business messages", "Sends the Hush messages of a business's own rules"), "adsdaily": ("Yesterday's ads in Hush", "Sends a business yesterday's ad numbers at 9, if they chose it"), "dbwatch": ("Database watch", "Says so when the database does not answer"), "mediacost": ("Cost of media", "Counts how much is sent"), "leavers": ("Who left", "So a restored backup does not bring them back"), "storage": ("File store", "Copies and deletes files"),

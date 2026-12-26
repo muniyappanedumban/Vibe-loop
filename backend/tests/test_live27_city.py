@@ -26,7 +26,7 @@ class Way:
         self.c, self.h = client, {i: login(client, f"{i}@demo.vibeloop.app") for i in ("u1", "u2", "u3", "u5")}; self.skip, self.n, real = 0, 0, M.now_ms
         mp.setattr(M, "now_ms", lambda: real() + self.skip); W._clock.update(at=time.monotonic(), since=0)
     def __call__(self, m, p, who="u1", code=200, dev=None, **b): r = self.c.request(m, p, headers={**self.h[who], **({"x-device-id": dev} if dev else {})}, json=b or None); assert r.status_code == code, (p, r.status_code, r.text); return r.json()
-    def start(self, *to, minutes=30, **b): return self("post", "/me/walk-home", to=list(to or ("u2", "u3")), minutes=minutes, **AT, **b)
+    def start(self, *to, minutes=30, **b): self.go(0); return self("post", "/me/walk-home", to=list(to or ("u2", "u3")), minutes=minutes, **AT, **b)
     def beat(self, hold=True, **b): self.n += 1; return self("put", "/me/walk-home", hold=hold, n=self.n, **b)["walk"]
     def go(self, s):
         self.skip += int(s * 1000); W._clock["at"] = time.monotonic()
@@ -146,10 +146,12 @@ def test_time_is_over(w):
     for _ in range(11): w.go(60); w.beat()
     assert w.told("u1", "Five minutes") == 1 and w("post", "/me/walk-home/more")["walk"]["leftMs"] > 18 * 60_000
     for _ in range(18): w.go(60); w.beat()
-    w.go(65); assert w.told("u2", "the time is over") == 1; v = w.row(wid); assert v["how"] == "time" and "lat" not in v and w("put", "/me/walk-home", hold=True, n=999) == {"walk": None}
+    w.go(65); assert w.told("u2", "the time is over") == 1; v = w.beat(); assert v["told"] == "time" and v["leftMs"] > 59 * 60_000      # an alarm; the finger on the button does not answer it
+    c = w("get", f"/walk-home/{wid}", "u2"); assert c["told"] == "time" and c["place"] == AT and c["atAgo"] > 60_000; w.go(1800); assert w("get", f"/walk-home/{wid}", "u2")["place"] == AT      # the last place stays for an hour, with its age
+    w.go(1801); assert w.told("u2", "the walk has ended") == 1; v = w.row(wid); assert v["how"] == "time" and "lat" not in v and w("put", "/me/walk-home", hold=True, n=999) == {"walk": None}
     to, data, _ = w.letters()[-1]
     with SessionLocal() as db: assert SA.still_true(db, to, data)
-    c = w("get", f"/walk-home/{wid}", "u2"); assert not c["live"] and c["how"] == "time" and w("get", "/me/walk-home")["last"] == "time" and w.told("u1", "The walk has ended") == 1; w("post", "/me/walk-home", to=["u2"], minutes=15, code=200)
+    c = w("get", f"/walk-home/{wid}", "u2"); assert not c["live"] and c["how"] == "time" and w("get", "/me/walk-home")["last"] == "time" and w.told("u1", "The walk has ended") == 1 and "place" not in c; w("post", "/me/walk-home", to=["u2"], minutes=15, code=200)
 
 def test_switched_off_on_the_way(w, on):
     """A walk that runs is finished: the clock, the friends and a late yes go on. Only the place goes when places are closed."""
@@ -232,8 +234,8 @@ def test_2_letters_of_an_alarm_are_never_stopped(w, ph):
     r = w.start(); yes(w, r, "u2"); ph.fail = True; w.beat(); w.beat(False); w.go(16); w("post", "/me/walk-home/fine"); w("post", "/me/walk-home/stop", home=True); ph.fail = False; again()
     assert len(ph.to("u2", "let go")) == 1 and len(ph.to("u2", "I am home")) == 1 and not ph.to("u2", "I am fine")      # the alarm still goes; of what followed only the newest
 def test_2_the_lock_after_an_alarm(w, ph):
-    r = w.start(lock=True); yes(w, r); w.beat(); w.beat(False); assert w("post", "/me/walk-home/fine")["walk"]["needs"] is False      # before an alarm: no lock
-    w.beat(); w.beat(False); w.go(16); v = w.beat(); assert v["told"] == "letgo" and v["needs"] and not ph.to("u2", "holds the button")      # holding again changes nothing
+    r = w.start(lock=True); yes(w, r); w.beat(); w.beat(False); w("post", "/me/walk-home/fine", code=403); assert w("post", "/me/walk-home/fine", by="own")["walk"]["askMs"] is None and w("post", "/me/walk-home/fine")["walk"]["needs"] is False      # a question needs the lock, a word between does not
+    w.beat(); w.beat(False); w.go(31); v = w.beat(); assert v["told"] == "letgo" and v["needs"] and not ph.to("u2", "holds the button")      # holding again changes nothing
     w("post", "/me/walk-home/fine", code=403); w("post", "/me/walk-home/stop", code=403, home=True); assert w.mine()["told"] == "letgo"
     assert w("post", "/me/walk-home/fine", by="own")["walk"]["told"] is None and len(ph.to("u2", "I am fine")) == 1; w("post", "/me/walk-home/stop", code=403); assert w("post", "/me/walk-home/stop", by="own") == {"walk": None} and w.row(r["id"])["how"] == "stop"
 def test_2_the_second_pin_looks_the_same_and_asks_for_help(w, ph):
@@ -248,7 +250,7 @@ def test_2_the_phone_is_back_but_only_the_lock_answers(w, ph):
     r = w.start(lock=True); yes(w, r); w.beat(); w.go(91); assert len(ph.to("u2", "lost touch")) == 1; v = w.beat(); assert v["told"] is None and v["proof"] and v["askMs"] > 55_000 and len(ph.to("u2", "phone is back")) == 1
     w.go(30); assert w.beat()["askMs"]; w.go(31); assert len(ph.to("u2", "let go")) == 1
 def test_4_one_phone_owns_it(w):
-    r = w("post", "/me/walk-home", to=["u2"], minutes=30, dev="A", **AT); yes(w, r, "u2"); assert r["mine"] and w("get", "/me/walk-home", dev="B")["walk"]["mine"] is False
+    w.go(0); r = w("post", "/me/walk-home", to=["u2"], minutes=30, dev="A", **AT); yes(w, r, "u2"); assert r["mine"] and w("get", "/me/walk-home", dev="B")["walk"]["mine"] is False
     w("put", "/me/walk-home", dev="A", hold=True, n=1); w.go(60); assert w("put", "/me/walk-home", dev="B", hold=True, n=9)["walk"]["mine"] is False; w.go(31); assert w.told("u2", "lost touch") == 1      # the other phone keeps nobody quiet
     for q in ("fine", "more", "stop"): w("post", f"/me/walk-home/{q}", dev="B", code=409)
     assert w("post", "/me/walk-home/take", dev="B", lock=False)["walk"]["mine"]; w("post", "/me/walk-home/fine", dev="A", code=409); assert w("post", "/me/walk-home/stop", dev="B") == {"walk": None}
@@ -281,7 +283,7 @@ def test_a_walker_who_is_leaving_is_still_shown_while_it_runs(w, ph):
     r = w.start(); yes(w, r, "u2"); p = f"/walk-home/{r['id']}"
     with SessionLocal() as db: u = db.get(M.User, "u1"); old = u.settings; u.settings = {**(old or {}), "deleteAt": M.now_ms() + 86_400_000}; db.commit()
     try:
-        w.go(91); assert ph.to("u2", "lost touch") and w("get", p, "u2")["told"] == "lost" and [a["id"] for a in w("get", "/me/walk-home", "u2")["asks"]] == [r["id"]]; w.go(61 * 60); w("get", p, "u2", 404)
+        w.go(91); assert ph.to("u2", "lost touch") and w("get", p, "u2")["told"] == "lost" and [a["id"] for a in w("get", "/me/walk-home", "u2")["asks"]] == [r["id"]]; w.go(61 * 60); w.go(61 * 60); w("get", p, "u2", 404)
     finally:
         with SessionLocal() as db: db.get(M.User, "u1").settings = old; db.commit()
 def test_24_letters_only_after_the_commit(w, monkeypatch):
@@ -290,7 +292,59 @@ def test_24_letters_only_after_the_commit(w, monkeypatch):
         for o in out:
             if o[0] == "letters":
                 with SessionLocal() as db: seen.append(all(db.get(DeadLetter, i) is not None for i in o[1]))
-    monkeypatch.setattr(W, "_send", look); w.skip += 16 * 60_000; w("post", "/me/walk-home", to=["u2"], minutes=15); assert seen == [True]
+    monkeypatch.setattr(W, "_send", look); w.skip += 16 * 60_000; assert w.mine()["told"] == "time"; assert seen == [True]
+
+def test_the_time_is_over_is_an_alarm_like_the_others(w, ph):
+    r = w.start(minutes=15, lock=True); yes(w, r, "u2"); night("u2"); w.beat()
+    for _ in range(15): w.go(60); w.beat()
+    m = ph.to("u2", "time is over"); assert len(m) == 1 and LOUD(m[0]) and "last place" in m[0]["body"] and not LOUD(ph.to("u3", "time is over")[0]) and w.mine()["heard"]["sent"] == 1 and ph.to("u1", "The time is over")
+    w("post", "/me/walk-home/stop", code=403, home=True); w("post", "/me/walk-home", code=409, to=["u3"], minutes=15); assert w("post", "/me/walk-home/fine", by="own")["walk"]["told"] is None and LOUD(ph.to("u2", "I am fine")[0])
+    for _ in range(61): w.go(60); w.beat()
+    assert len(ph.to("u2", "time is over")) == 2      # fine, but still not home: told again
+def test_a_new_walk_does_not_make_the_end_quiet(w, ph):
+    r = w.start(minutes=15); yes(w, r, "u2"); w.skip += 16 * 60_000
+    with SessionLocal() as db: from app.kvutil import kv_put; kv_put(db, W.CLOCK, "at", {"at": M.now_ms()}); db.commit()
+    w("post", "/me/walk-home", code=409, to=["u3"], minutes=15); assert LOUD(ph.to("u2", "time is over")[0]) and w.mine()["id"] == r["id"]
+def test_the_lock_is_asked_before_any_alarm_too(w, ph):
+    r = w.start(lock=True); yes(w, r, "u2"); w("post", "/me/walk-home/stop", code=403); w("post", "/me/walk-home/stop", code=403, home=True); assert w.mine()["lock"] and not ph.to("u2", "ended")
+    v = w.beat(); v = w.beat(False); assert 25_000 < v["askMs"] <= 30_000; w("post", "/me/walk-home/fine", code=403); assert w("post", "/me/walk-home/stop", by="second", home=True) == {"walk": None}
+    m = ph.to("u2", "needs help"); assert len(m) == 1 and LOUD(m[0]) and not ph.to("u2", "I am home") and w("get", f"/walk-home/{r['id']}", "u2")["place"] == AT
+def test_a_quiet_call_that_comes_late(w, ph):
+    r = w("get", "/me/walk-home")["walk"]; r = w.start(minutes=15, lock=True); yes(w, r, "u2"); w("post", "/me/walk-home/take", dev="B", lock=True); w("post", "/me/walk-home/stop", code=409, by="own", id=r["id"])
+    w("post", "/me/walk-home/stop", by="second", id=r["id"]); assert len(ph.to("u2", "needs help")) == 1 and w.row(r["id"]).get("hidden") is None; w("post", "/me/walk-home/stop", by="second", id=r["id"]); assert len(ph.to("u2", "needs help")) == 1
+    w("post", "/me/walk-home/stop", by="own", dev="B"); w("post", "/me/walk-home/stop", by="second", id=r["id"]); assert len(ph.to("u2", "needs help")) == 1      # ended with the lock: over
+    r = w.start("u2", minutes=15, lock=True); yes(w, r, "u2"); w.go(16 * 60); w.go(61 * 60); assert w.row(r["id"])["how"] == "time"
+    for _ in range(2): assert w("post", "/me/walk-home/stop", by="second", id=r["id"]) == {"walk": None}
+    m = ph.to("u2", "needs help"); assert len(m) == 2 and LOUD(m[-1]) and w("get", f"/walk-home/{r['id']}", "u2")["told"] == "help"
+    n = w.start("u2", lock=True); assert w("post", "/me/walk-home/stop", by="second", id="u2:other")["walk"]["id"] == n["id"]      # somebody else's walk is not touched, nor a newer one
+def test_a_friend_whose_phone_we_can_not_wake(w, ph):
+    r = w.start(); p = f"/walk-home/{r['id']}"; yes(w, r, "u2"); assert w("get", p, "u2")["wake"] and {f["id"]: f["wake"] for f in w.mine()["friends"]} == {"u2": True, "u3": True}
+    assert w("post", p + "/answer", "u2", yes=True, rings=False)["wake"] is False and w.mine()["friends"][0]["wake"] is False; assert w("post", p + "/answer", "u2", yes=True)["wake"]
+    with SessionLocal() as db: db.execute(delete(M.PushToken).where(M.PushToken.user_id == "u3")); db.commit()
+    assert w("post", p + "/answer", "u3", yes=True)["wake"] is False
+    with SessionLocal() as db: assert "can not wake their phone" in db.scalars(select(M.Notice).where(M.Notice.user_id == "u1", M.Notice.title.contains("is with you")).order_by(M.Notice.at.desc(), M.Notice.id.desc())).first().body
+def test_the_place_has_the_time_it_was_found(w):
+    r = w.start(age=50_000); yes(w, r); p = f"/walk-home/{r['id']}"; assert 50_000 <= w("get", p, "u2")["atAgo"] < 60_000
+    w.beat(lat=13.09, lng=80.2, age=200_000); assert w("get", p, "u2")["place"] == AT; w.beat(lat=13.09, lng=80.2, age=10_000); c = w("get", p, "u2"); assert c["place"]["lat"] == 13.09 and c["atAgo"] >= 10_000
+    w.go(700); w.beat(lat=13.1, lng=80.2, age=W.AGE_MS + 1); assert w("get", p, "u2")["place"]["lat"] == 13.09      # too old to be a place
+def test_no_start_while_the_clock_stands_still(w):
+    w.go(0); assert w("get", "/me/walk-home")["clock"]; w.skip += 50_000; assert w("get", "/me/walk-home")["clock"] is False and "Call a friend" in w("post", "/me/walk-home", code=409, to=["u2"], minutes=30)["detail"] and not w.told("u2")
+def test_who_looks_is_not_who_writes(w, ph):
+    """u2 and u3 blocked each other: what u2's look sets off still reaches u3."""
+    r = w.start(); yes(w, r, "u2")
+    with SessionLocal() as db: db.add(M.Edge(user_id="u3", target="u2", kind="block")); db.commit()
+    w.beat(); w.skip += 95_000; w("get", f"/walk-home/{r['id']}", "u2"); assert len(ph.to("u3", "lost touch")) == 1 and len(ph.to("u2", "lost touch")) == 1
+def test_a_closed_walk_can_be_opened(w, ph):
+    r = w.start(); yes(w, r, "u2"); p = f"/walk-home/{r['id']}"
+    try:
+        with SessionLocal() as db: db.get(M.User, "u1").suspended = True; db.commit()
+        for _ in range(2): c = w("get", p, "u2"); assert c["live"] is False and c["how"] == "closed" and "13.08" not in str(c); w.go(5)
+        w("get", p, "u5", 404); assert LOUD(ph.to("u2", "has ended")[0])
+    finally:
+        with SessionLocal() as db: db.get(M.User, "u1").suspended = False; db.commit()
+def test_no_one_holds_the_alarm_jobs():
+    from app import job_control as JC
+    assert {"walkhome", "deadletter"} <= set(JC.KEPT)
 
 
 # ---------------------------------------------------------------- one window, street stage, fan river
