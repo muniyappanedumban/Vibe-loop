@@ -6452,5 +6452,6 @@
   "mapGoogleSearch": {"name": "Google: search for a place", "line": "Asked only when our own places have no answer. Shown as words with the Google Maps credit."},
   "mapGoogleAddress": {"name": "Google: name of an area", "line": "Asked only when our own post office list doesn't know the area."},
   "mapGooglePicture": {"name": "Google: small map picture", "line": "The small map on a post with a place."},
-  "supportKinds": {"name": "Help by kind of request", "line": "Tickets for orders, tables, rides and stores, each with its own times. People pick what it is about."}
+  "supportKinds": {"name": "Help by kind of request", "line": "Tickets for orders, tables, rides and stores, each with its own times. People pick what it is about."},
+  "bookingDesk": {"name": "All bookings in one list", "line": "Staff see orders, tables, visits, rides and parcels in one list with common words, a search, filters and the day's numbers."}
 }

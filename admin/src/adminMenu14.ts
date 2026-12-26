@@ -10,7 +10,7 @@ export const PARTS14 = ['01 Platform and people', '02 Creators and income', '03 
   '08 LoopVib and Hush', '09 Employees and institutions', '10 Family and personal accounts', '11 Money', '12 Coupons and special benefits', '13 Rules and safety', '14 Features on and off'] as const;
 const SUB: Record<string, number> = {
   Home: 1, 'Waiting for approval': 1, People: 1, Trust: 1, Reports: 1, System: 1, General: 1, 'Keys and security links': 1, 'Leads and feedback': 1, Help: 1, RAJI: 1,
-  'Store and creators': 2, Website: 5, 'Landing page': 5, 'Ads and review': 5, 'Reach and promotion': 5, Shop: 7, 'Business API': 7, Enterprise: 3, 'Map and places': 7, Zones: 7,
+  'Store and creators': 2, Website: 5, 'Landing page': 5, 'Ads and review': 5, 'Reach and promotion': 5, Shop: 7, 'Bookings, food and rides': 7, 'Business API': 7, Enterprise: 3, 'Map and places': 7, Zones: 7,
   'App settings': 8, 'Look and motion': 8, Glow: 8, Hush: 8, 'Messages to people': 8, 'Media and uploads': 8, 'Filters, stickers and emoji': 8, 'Studio and games': 8, 'Calls and live': 8, Languages: 8, 'Trends by region': 8,
   'Learning and internships': 9, 'Roles and access': 9, 'Work and support': 9,
   Pricing: 11, 'Plans and subscriptions': 11, Payments: 11, 'Payouts, refunds and disputes': 11, 'Tax and books': 11,

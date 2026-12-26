@@ -34,6 +34,7 @@ NOBODY = {"rajiTopicLines", "rajiTextVersions", "rajiFairTests", "trainTwoPeople
               # leadPriceRules: finance sets lead prices for the platform; one server-wide price list, no person (vibeloop5)
               # taglines: the public website lines (vibeloop7)
          
+          "bookingDesk",      # staff: every booking in one list (bookings_all.py)
           "dispatchPlus",      # staff: the dispatch desk is on or off as a whole; each driver's own switch is asked by name (shop_dispatch.py)      # staff: what RAJI sees coming, from totals (raji_ahead.py)
           "joinEditions",      # the fee of a creator or brand level (special_accounts.py): asked for the whole, the person through pay_edition_fee
           "rentalRecord",      # a rental's papers and return record: one rule for both sides of a booking (mobility.py)

@@ -126,6 +126,7 @@ const Wayfinder = lazy(() => import('./pages/Wayfinder').then(m => ({ default: m
 const LearnRouteDesk = lazy(() => import('./pages/LearnRouteDesk').then(m => ({ default: m.LearnRouteDesk })));
 const ExperimentLog = lazy(() => import('./pages/ExperimentLog').then(m => ({ default: m.ExperimentLog })));
 const ShopDelivery = lazy(() => import('./pages/ShopDelivery').then(m => ({ default: m.ShopDelivery })));
+const BookingsAll = lazy(() => import('./pages/BookingsAll').then(m => ({ default: m.BookingsAll })));
 const ShopDispatch = lazy(() => import('./pages/ShopDispatch').then(m => ({ default: m.ShopDispatch })));
 const EarlyAccess = lazy(() => import('./pages/EarlyAccess').then(m => ({ default: m.EarlyAccess })));
 const SmartFilters = lazy(() => import('./pages/SmartFilters').then(m => ({ default: m.SmartFilters })));
@@ -422,6 +423,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['explog', 'Experiment Log'],
   ['shopdelivery', 'Shop Delivery'],
   ['shopdispatch', 'Dispatch Desk'],
+  ['bookall', 'Bookings, food and rides'],
   ['shop', 'Shop'],
   ['earlyaccess', 'Early Access'],
   ['reach', 'Vibe Reach'],
@@ -506,6 +508,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   learnroute: 'content.read',
   explog: 'config.read',
   shopdelivery: 'config.read',
+  bookall: 'shop_stores.read|shop_help.read|shop_drivers.read|config.read|support.read',
   shop: 'config.read|shop_stores.read|shop_drivers.read|shop_money.read|shop_help.read',
   earlyaccess: 'config.read',
   reach: 'marketing.read',
@@ -3367,6 +3370,7 @@ const VIEWS: Record<Slug, ComponentType> = {  // one page per line (sorted): add
   explog: ExperimentLog,
   shopdelivery: ShopDelivery,
   shopdispatch: ShopDispatch,
+  bookall: BookingsAll,
   shop: () => <><ShopDesk /><ShopStarter /><LiftQueuePlaces /><HelperSkillsSeen /><TravelPhrases /><TripFactsTables /></>,
   earlyaccess: EarlyAccess,
   reach: ReachOverview,
