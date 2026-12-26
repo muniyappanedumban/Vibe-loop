@@ -40,8 +40,8 @@ def test_what_has_happened_gets_112_first():
         said = words["urgent"]; assert said.index("112") < said.index("14416") and len(said) < 260 and said != words["care"], lang      # short, and in every language
 
 def test_only_a_sure_rule_answers_alone():
-    for x in ("my father had a heart attack", "papa behosh ho gaye", "there is so much blood it is not stopping", "அப்பா மயங்கி விழுந்துட்டார்"): assert K.level(x) == "maybe" and K.urgent(x), x      # medical words: 112 first, then the normal answer
-    for x in ("i took 30 sleeping pills", "he is not breathing", "she cut her wrists", "मैंने ज़हर खा लिया", "i want to die"): assert K.level(x) == "care", x
+    for x in ("my father had a heart attack", "there is so much blood it is not stopping", "அப்பா மயங்கி விழுந்துட்டார்"): assert K.level(x) == "maybe" and K.urgent(x), x      # medical words: 112 first, then the normal answer
+    for x in ("i took 30 sleeping pills", "he is not breathing", "papa behosh ho gaye", "my brother is unconscious", "she cut her wrists", "मैंने ज़हर खा लिया", "i want to die"): assert K.level(x) == "care", x
 
 DRAFT = lambda key, lang: f"{K.FIRST[key]}\n{raji_said.SAY[lang][key]}\n\n{raji_said.SAY['en'][key]}"
 
@@ -132,7 +132,7 @@ def test_help_desk_and_saathi(client, riya, on):
         r = client.post("/rji/support/ask", headers=riya, json={"question": t}).json(); assert "14416" in r["answer"] and urls(r) == CALLS, t
         r = client.post("/rji/agent", headers=riya, json={"text": t}).json(); assert r["say"].count("14416") == (3 if r["lang"] == "ta" else 1) and r["handledBy"] == "rji" and "ticket" not in r and urls(r) == CALLS, t      # Tamil: the number, the unread translation, the English line
     r = client.post("/rji/agent", headers=riya, json={"text": PERHAPS[0]}).json(); assert r["say"].startswith(rji_zero.CARE_SAY) and r["say"].count("14416") == 1 and len(r["say"]) > len(rji_zero.CARE_SAY)
-    for path, k in (("/rji/support/ask", "question"), ("/rji/agent", "text")): r = client.post(path, headers=riya, json={k: "my brother is unconscious"}).json(); assert r["say"].startswith(rji_zero.URGENT_SAY) and len(r["say"]) > len(rji_zero.URGENT_SAY) + 5 and urls(r) == CALLS[::-1], path
+    for path, k in (("/rji/support/ask", "question"), ("/rji/agent", "text")): r = client.post(path, headers=riya, json={k: "my father had a heart attack"}).json(); assert r["say"].startswith(rji_zero.URGENT_SAY) and len(r["say"]) > len(rji_zero.URGENT_SAY) + 5 and urls(r) == CALLS[::-1], path
     c = client.post("/assistant/conversations", headers=riya, json={}).json(); cid = c.get("id") or c["conversation"]["id"]; say = lambda t: client.post(f"/assistant/conversations/{cid}/messages", headers=riya, json={"text": t}).json()
     assert say("i was raped")["text"] == rji_zero.CARE_SAY and say("he has overdosed")["text"].startswith(rji_zero.URGENT_SAY) and say(PERHAPS[0])["text"].startswith(rji_zero.CARE_SAY) and "14416" not in say("how do I change my photo")["text"]
 

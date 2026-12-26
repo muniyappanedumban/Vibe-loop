@@ -3,7 +3,7 @@ The word list is data/raji_care.json; the app carries the same list (mobile/src/
 
   level(text)   "care": the care answer alone. "maybe": it can also be said lightly ("this is the end for me"): the care answer first, then the normal one. None: nothing of the kind.
   urgent(text)  it has already happened, or somebody's life is at risk this minute (pills or poison taken, bleeding, no breath, unconscious, a try already made), the person or somebody else: 112 first and short, 14416 second.
-Which rules may answer alone ("care"): only the sure ones, that is "sure" and "done" in the list (a clear sentence about hurting oneself, violence, poison taken, a try made) and the older rji_zero.CARE.
+Which rules may answer alone ("care"): only the sure ones, that is "sure" and "done" in the list (a clear sentence about hurting oneself, violence, poison taken, a named person who is unconscious, a try made) and the older rji_zero.CARE.
 Which may not ("maybe": the care line first, RAJI's normal answer after it): "event" (medical words are also said in fun: "bhai aag laga di"), "maybe", "both" (two halves of a meaning) and the small sorter.
   told(db, key, lang)  a care text as people see it: a translation no named native reader said yes to stands between the number in plain digits and the English line.
   put_first(...) the doors that build their own answer use this.
