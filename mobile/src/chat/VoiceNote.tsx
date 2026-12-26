@@ -48,7 +48,7 @@ export function VoicePlayer({ uri, me, durationSec, msgId, wave, onAt }: { uri: 
   useEffect(() => { if (!looks || seen || !msgId || WAVES.has(msgId)) return; let live = true; call<{ wave: string | null }>('GET', `/messages/${msgId}/wave`).then(r => { WAVES.set(msgId, r.wave); if (live) setSeen(r.wave); }).catch(() => {}); return () => { live = false; }; }, [looks, msgId]);
   const levels = useMemo(() => readWave(seen), [seen]);
   const player = useAudioPlayer(uri, looks ? { updateInterval: 120 } : undefined); const st = useAudioPlayerStatus(player); const [rate, setRate] = useState(1); useOneSound(player);   // one sound app-wide, stops behind other screens
-  const covered = useCovered(); useEffect(() => { if (covered) try { player.pause(); } catch {} }, [covered]); useEffect(() => { if (covered) setShape(false); }, [covered]);
+  const covered = useCovered(); useEffect(() => { if (covered) try { player.pause(); } catch {} if (covered) setShape(false); }, [covered]);
   useEffect(() => { try { player.setPlaybackRate(rate); } catch {} }, [rate]);
   const fg = me ? '#fff' : CC.ink; const pct = st.duration ? (st.currentTime / st.duration) * 100 : 0; useEffect(() => { onAt?.(pct / 100); }, [pct]);
   const jump = (at: number) => { const all = st.duration || durationSec || 0; if (all) player.seekTo(at * all); };

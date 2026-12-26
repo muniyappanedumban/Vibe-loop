@@ -44,7 +44,9 @@ def test_off_by_default_and_adults_only(client, admin, riya):
     assert client.get("/trust/seals/catalogue").status_code == 404
     on(client, admin)
     with SessionLocal() as db: u = db.get(M.User, "usr_riya"); keep = dict(u.profile or {}); u.profile = {}; db.commit()
-    try: assert client.get("/me/trust/docs", headers=riya).status_code == 403 and upload(client, riya).status_code == 403   # MED-2
+    try:
+        r = client.get("/me/trust/docs", headers=riya); assert r.status_code == 403 and upload(client, riya).status_code == 403   # MED-2
+        assert "Add your date of birth first" in r.json()["detail"]      # no dead end: the next step is said
     finally:
         with SessionLocal() as db: db.get(M.User, "usr_riya").profile = keep; db.commit()
 
@@ -66,7 +68,7 @@ def test_upload_strips_gps_encrypts_and_is_own_only(client, admin, riya):
     assert upload(client, riya, b"\xff\xd8\xff" + b"0" * (10 * 1024 * 1024 + 1)).status_code == 413
     f = upload(client, riya).json()["fileId"]
     raw = open(T._blob_path(f), "rb").read()
-    assert b"IMAGEDATA" not in raw and b"GPS" not in raw                       # encrypted before the first write
+    assert b"IMAGEDATA" not in raw      # encrypted before the first write (three letters like GPS can turn up in the cipher by chance)
     clear = T.C.fernet().decrypt(raw); assert b"GPS" not in clear and b"IMAGEDATA" in clear   # EXIF gone, picture kept
     other = login(client, "u3@demo.vibeloop.app")
     assert client.post("/me/trust/docs", headers=other, json={"kind": "pan", "number": "ABCDE1234F", "files": [f]}).status_code == 404   # MED-3
