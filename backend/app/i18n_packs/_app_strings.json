@@ -28841,5 +28841,7 @@
   "app.shop.FoodFind.said": "The store marks its dishes. Dishes without a mark are left out.",
   "app.shop.FoodFind.mine": "What do you cook?",
   "app.shop.FoodFind.mine_note": "People find you by this. Choose up to {n}. Sell no food? Leave it empty.",
-  "app.shop.FoodFind.most": "At most {n}"
+  "app.shop.FoodFind.most": "At most {n}",
+  "app.components.PageGuard.title": "This page stopped working",
+  "app.components.PageGuard.safe": "Your data is safe, and the rest of the app still works."
 }
