@@ -240,6 +240,7 @@ table.strings input { min-width: 220px; } tr.missing td:last-child input { backg
 .chip.offc { background: #FFE6E9; color: #c21f33; padding: 5px 12px; }
 .banner.info { background: #EEE8FF; color: #4b2fc9; }
 .kpis.k5 { grid-template-columns: repeat(5, 1fr); }
+.kpis.k5.su { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 .cfgv { display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px; } .cfgv strong { font-size: 34px; font-weight: 800; background: var(--prism); -webkit-background-clip: text; background-clip: text; color: transparent; } .cfgv span { color: var(--inkSoft); }
 .minis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; } .minis > div { background: #F8F6FD; border-radius: var(--r1); padding: 12px 14px; display: flex; flex-direction: column; }
 .minis strong { font-size: 22px; font-weight: 800; } .minis span { font-size: 12px; color: var(--inkSoft); }

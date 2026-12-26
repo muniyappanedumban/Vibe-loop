@@ -57,12 +57,12 @@ function Start({ upis, slots, own, live, write, go }: P) {
     await api('/admin/money/settings', { method: 'PUT', body: shown ? { subscriptions: false } : { money: true, subscriptions: true } });
     if (!shown && !main.data?.main) await api('/admin/turn-on/payments', { method: 'PUT' });
     set.reload(); main.reload();
-  }, shown ? 'Plans are hidden in the app.' : 'Plans are shown in the app.');
+  }, shown ? 'Plans are hidden in the app.' : live?.serverLock ? 'Saved. People see the plans when the server lock is opened.' : 'Plans are shown in the app.');
   const steps: [string, string, boolean, ReactNode][] = [
     ['Add your UPI ID', dft ? `${dft.upiId}${upis.data!.items.length > 1 ? ` and ${upis.data!.items.length - 1} more` : ''}` : 'Upload your QR or type the ID.', !!dft, <button key="b" className="btn sm" onClick={() => go('upi')}>{dft ? 'Change' : 'Add'}</button>],
     ['Choose the ways to pay', own.on ? 'Your own UPI ID and QR are on.' : gate ? 'Your payment company is on.' : 'Nothing is on yet.', own.on || gate, <button key="b" className="btn sm" onClick={() => go('ways')}>{own.on || gate ? 'Change' : 'Choose'}</button>],
     ['Set your plan prices', sold ? `${sold} of 8 plans on sale.` : 'No plan is on sale yet.', sold > 0, <button key="b" className="btn sm" onClick={() => go('plans')}>{sold ? 'Change' : 'Set prices'}</button>],
-    ['Show the plans in the app', shown ? 'People can see them.' : 'Nobody sees a plan or a price now.', shown, <Toggle key="b" label="Show the plans in the app" on={shown} disabled={!write || a.busy || !set.data || !main.data} onClick={show} />],
+    ['Show the plans in the app', shown ? (live?.serverLock ? 'Ready. Hidden until the server lock below is opened.' : 'People can see them.') : 'Nobody sees a plan or a price now.', shown, <Toggle key="b" label="Show the plans in the app" on={shown} disabled={!write || a.busy || !set.data || !main.data} onClick={show} />],
     ['Payments open on the server', live?.serverLock ? 'Locked. Everything above can be prepared; nobody can pay until this lock is opened.' : 'Open.', !live?.serverLock, null],
   ];
   const left = steps.filter(x => !x[2]).length;
@@ -108,7 +108,7 @@ function UpiIds({ upis, own, write, go }: P) {
   return <div className="grid">
     <Card title="My UPI IDs" extra={may && open !== 'new' ? <button className="btn sm" onClick={() => { setOpen('new'); a.setMsg(''); }}>Add a UPI ID</button> : undefined}>
       <p className="small muted">People pay to the default one. They can choose another one that is on before they pay.</p>
-      {a.msg ? <p className="note" role="status">{a.msg} {gone ? <button className="btn sm ghost" onClick={() => void act(() => api<Upis>(U, { method: 'POST', body: { upiId: gone.upiId, payee: gone.payee, label: gone.label, makeDefault: gone.default } }), `${gone.upiId} is back.`)}>Undo</button> : null}</p> : null}
+      {a.msg ? <p className="note" role="status">{a.msg} {gone ? <button className="btn sm ghost" onClick={() => void act(() => api<Upis>(U, { method: 'POST', body: { upiId: gone.upiId, payee: gone.payee, label: gone.label, makeDefault: gone.default, on: gone.on } }), `${gone.upiId} is back.`)}>Undo</button> : null}</p> : null}
       {open === 'new' ? <section className="upi-new"><h4>Add a UPI ID</h4><UpiForm start={EMPTY} busy={a.busy} word="Save UPI ID" cancel={l.length ? () => setOpen(null) : undefined} save={f => void act(() => api<Upis>(U, { method: 'POST', body: f }), `${f.upiId} is saved.`)} /></section> : null}
       <ul className="upi-list">{l.map(x => <li key={x.id} className={x.on ? '' : 'off'}>{open === x.id ? <div className="grow"><UpiForm start={x} busy={a.busy} word="Save" cancel={() => setOpen(null)} save={f => void act(() => api<Upis>(`${U}/${x.id}`, { method: 'PUT', body: f }), 'Saved.')} /></div> : <>
         <Qr upi={x.upiId} payee={x.payee} />

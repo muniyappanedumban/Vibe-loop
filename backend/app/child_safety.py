@@ -10,9 +10,9 @@ The owner's rule: public launch stays blocked until child-safety safeguards are 
 No vendor key lives here: the scanner and any hash-matching vendor are Plugs (routes_integrations), set by the owner.
 """
 import re
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select, func
+from sqlalchemy import and_, case, func, literal, select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -79,9 +79,12 @@ def _case(db: Session, i: M.Incident) -> dict:
 
 
 @router.get("/admin/child-safety/cases")
-def cases(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    rows = db.scalars(select(M.Incident).where(M.Incident.kind.in_(KINDS)).order_by(M.Incident.at.desc()).limit(200)).all()
-    return {"items": [_case(db, i) for i in rows], "agencies": AGENCIES}
+def cases(offset: int = Query(0, ge=0), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """Not reported yet: first of all, the worst kind and the oldest on top. Then the reported ones, the newest first."""
+    I = M.Incident; todo = func.coalesce(M.KV.value["reports"].as_string(), "[]") == "[]"
+    q = select(I).outerjoin(M.KV, and_(M.KV.ns == "childsafety", M.KV.key == literal("case:") + I.id)).where(I.kind.in_(KINDS)); n = lambda *w: db.scalar(select(func.count()).select_from(q.where(*w).subquery())) or 0      # noqa: E731
+    rows = db.scalars(q.order_by(case((todo, 0), else_=1), case((todo, case((I.kind == "csam", 0), else_=1)), else_=0), case((todo, I.at), else_=-I.at), I.id).offset(offset).limit(200)).all()
+    return {"items": [_case(db, i) for i in rows], "agencies": AGENCIES, "total": n(), "notReported": n(todo)}
 
 
 def reported(db: Session, uids) -> set[str]:

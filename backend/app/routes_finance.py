@@ -37,6 +37,7 @@ def overview(months: int = Query(6, ge=1, le=24), top: int = Query(10, ge=1, le=
     """The database adds up: there can be millions of orders."""
     from .routes_advertisers import IST
     from . import journal as J, pay_orders as PO
+    from .ledger import NOT_OURS
     now = M.now_ms(); month_keys = []; d = dt.datetime.fromtimestamp(now / 1000, IST).replace(day=1)
     for _ in range(months): month_keys.insert(0, d.strftime("%Y-%m")); d = (d - dt.timedelta(days=1)).replace(day=1)
     o = _orders(db, month_keys); own = o.c.creator_id.is_(None)
@@ -44,8 +45,8 @@ def overview(months: int = Query(6, ge=1, le=24), top: int = Query(10, ge=1, le=
     by_month = {m: {"month": m, "gross": 0, "fees": 0, "refunded": 0, "orders": 0} for m in month_keys}
     for kind, provider, ours, month, n, amount, fee, back in db.execute(select(o.c.kind, o.c.provider, own, o.c.month, func.count(), func.sum(o.c.amount), func.sum(o.c.fee), func.sum(o.c.back))
                                                                         .group_by(o.c.kind, o.c.provider, own, o.c.month)):
-        amount, fee, back = int(amount), int(fee), int(back); gross += amount; fees += fee; refunded += back; count += n
-        if kind == "subscription" and ours: platform_plans += amount - back             # LoopVib's own plans are its revenue in full; creator-linked orders earn it the fee
+        amount, fee, back = int(amount), 0 if kind in NOT_OURS else int(fee), int(back); gross += amount; fees += fee; refunded += back; count += n
+        if ours and kind not in NOT_OURS: platform_plans += amount - back - fee          # LoopVib's own sales (plans, RAJI, services, joining fees) are its revenue in full, their fee stands in `fees` already; creator-linked orders earn it the fee
         rows = [by_kind.setdefault(KINDS.get(kind, kind), {"gross": 0, "fees": 0, "orders": 0, "refunded": 0})] + ([by_month[month_keys[month]]] if month is not None else [])
         for x in rows: x["gross"] += amount; x["fees"] += fee; x["orders"] += n; x["refunded"] += back
         p = by_provider.setdefault(provider, {"gross": 0, "orders": 0}); p["gross"] += amount; p["orders"] += n

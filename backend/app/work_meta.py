@@ -77,12 +77,13 @@ class Queue:
     own: bool = False      # the desk keeps priority, owner and due date itself: only counted here
 
 def _q(area: str, page: str, name: str, waiting, change: str = "write", own: bool = False) -> Queue: return Queue(name, page, f"{area}.read", f"{area}.{change}", waiting, own)
+from .support_desk import OPEN_STATES as TICKETS      # every state in which a ticket still needs somebody
 STATES = ("new", "looking", "planned", "fixed", "wont_fix")
 MOST = 5000
 # In the order of the first page: people's safety, people, businesses, money, the app itself.
 QUEUES: dict[str, Queue] = {
     "alerts": _q("moderation", "safetydesk", "Safety alerts", _kv("safety_alert", "status", "open")),
-    "reports": _q("moderation", "moderation", "Open reports", _t("models", "Report", status="open")),
+    "reports": _q("moderation", "moderation", "Open reports", _t("models", "Report", status=("open", "escalated"))),
     "incidents": _q("moderation", "incidents", "Active incidents", _t("models", "Incident", status=("open", "investigating"))),
     "breaches": _q("privacy", "breaches", "Data leaks to handle", _t("models", "Incident", kind="data_breach", status=("open", "investigating"))),
     "emergency": _q("users", "emergency", "Emergency details asked for", _t("emergency", "EmergencyRequest", status="pending")),
@@ -139,7 +140,7 @@ QUEUES: dict[str, Queue] = {
     "risk": _q("finance", "txmon", "Payments that look like fraud", _t("routes_risk", "RiskFlag", status="open")),
     "heldincome": _q("income_fraud", "creatorincome", "Views and rewards to look at", _held_income),
     "team": _q("staff_people", "team", "Leave and expenses of our team", _t("employees", "WorkRecord", kind=("leave", "expense"), state="open")),
-    "tickets": _q("support", "speakup", "Support tickets open", _t("models", "Ticket", status=("open", "reviewing")), own=True),
+    "tickets": _q("support", "speakup", "Support tickets open", _t("models", "Ticket", status=TICKETS), own=True),
     "ideas": _q("support", "ideas", "Ideas without an answer", _kv("idea", "status", "open")),
     "feedback": Queue("Feedback nobody looked at", "appfeedback", "analytics.read", "analytics.read", _notes),
     "faults": _q("ops", "health", "Faults in the app and the server", _faults),
@@ -163,10 +164,10 @@ def _may(db: Session, a: M.User, queue: str, change: bool) -> None:
 def home(db: Session, a: M.User) -> list[dict]:
     """UX 58, for the first page: every queue this person may open and how many wait in it, in the order of QUEUES, the shop's desks last."""
     from .shop_admin import waiting as shop
-    from .staff_security import report_in_zones, staff_zones
+    from .report_desk import seen_by
     mine = user_perms(db, a); qs = {k: q for k, q in QUEUES.items() if a.role == "owner" or q.look in mine}
     n = {k: q.waiting(db) for k, q in qs.items()}
-    if "reports" in n and (z := staff_zones(db, a)): n["reports"] = _c(M.Report, M.Report.status == "open", report_in_zones(z))      # as in their own list
+    if "reports" in n: n["reports"] = _c(M.Report, M.Report.status.in_(("open", "escalated")), *seen_by(db, a))      # as in their own list
     ask = {k: v for k, v in n.items() if not isinstance(v, int)}      # all in one question to the database
     if ask: n |= dict(zip(ask, db.execute(select(*(v.scalar_subquery() for v in ask.values()))).one(), strict=True))
     return [{"key": k, "name": q.name, "page": q.page, "n": n[k] or 0} for k, q in qs.items()] + shop(db, a)
@@ -178,7 +179,7 @@ def critical(db: Session, a: M.User) -> dict[str, int]:
     if may("moderation.read"):
         out |= {"incidentsSerious": db.scalar(_c(M.Incident, M.Incident.status.in_(("open", "investigating")), M.Incident.severity.in_(("high", "critical")))),
                 "alertsUrgent": db.scalar(_c(M.KV, M.KV.ns == "safety_alert", M.KV.value["status"].as_string() == "open", M.KV.value["urgent"].as_string() == "true"))}
-    if may("support.read"): out["ticketsUrgent"] = db.scalar(_c(M.Ticket, M.Ticket.status.in_(("open", "reviewing")), M.Ticket.priority == "urgent"))
+    if may("support.read"): out["ticketsUrgent"] = db.scalar(_c(M.Ticket, M.Ticket.status.in_(TICKETS), M.Ticket.priority == "urgent"))
     if may("privacy.read"):
         from .breaches import board_overdue
         from .routes_retention import DAY, policy

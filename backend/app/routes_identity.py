@@ -2,7 +2,7 @@
 import hashlib, hmac, os, re, secrets
 from datetime import datetime, timezone
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select, func, or_, and_, delete
 from sqlalchemy.orm import Session
@@ -471,9 +471,11 @@ from . import community_desk as _CMD  # noqa: E402  EM-02-020 Hood management (d
 router.include_router(_CMD.router)
 
 @router.get("/admin/towns")
-def admin_towns(limit: int = 100, offset: int = 0, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    out = []
-    towns = db.scalars(select(M.Town).order_by(M.Town.at, M.Town.id).offset(max(0, offset)).limit(max(1, min(limit, 100)))).all()
+def admin_towns(limit: int = 100, offset: int = 0, q: str = Query("", max_length=80), suspended: bool | None = None, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    out = []; s = select(M.Town)
+    if q := q.strip(): s = s.where(M.Town.name.icontains(q, autoescape=True) | (M.Town.id == q) | M.Town.owner_id.in_(select(M.User.id).where(M.User.handle.icontains(q.lstrip("@"), autoescape=True))))
+    if suspended is not None: s = s.where(M.Town.suspended.is_(suspended))
+    towns = db.scalars(s.order_by(M.Town.at, M.Town.id).offset(max(0, offset)).limit(max(1, min(limit, 100)))).all()
     ids = [t.id for t in towns]
     counts = dict(db.execute(select(M.TownMember.town_id, func.count()).where(M.TownMember.town_id.in_(ids)).group_by(M.TownMember.town_id)).all()) if ids else {}
     _people = db.scalars(select(M.User).where(M.User.id.in_({t.owner_id for t in towns}))).all() if towns else []      # held in a name: SQLAlchemy forgets rows nobody holds, and then asks for each one again
@@ -495,4 +497,4 @@ def chat_stats(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     c = lambda m, *w: db.scalar(select(func.count()).select_from(m).where(*w))
     reqs = sum(1 for (st,) in db.execute(select(M.Conv.state).execution_options(yield_per=1000)) if any((s or {}).get("request") for s in (st or {}).values()))
     return {"convs": c(M.Conv), "messages": c(M.ChatMsg), "requestsPending": c(M.FriendRequest, M.FriendRequest.status == "pending") + reqs,
-            "statuses24h": c(M.Status, M.Status.at > M.now_ms() - DAY), "towns": c(M.Town)}
+            "statuses24h": c(M.Status, M.Status.at > M.now_ms() - DAY), "towns": c(M.Town), "townsSuspended": c(M.Town, M.Town.suspended.is_(True))}

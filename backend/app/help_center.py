@@ -230,6 +230,9 @@ def put_cats(items: list[Cat], a: M.User = Depends(STAFF), db: Session = Depends
     db.merge(M.KV(ns="help", key="categories", value={"items": [c.model_dump() for c in items]}))
     audit(db, a.handle, "help.categories", ",".join(c.id for c in items)); db.commit(); return get_cats(a, db)
 
+@router.get("/admin/help/welcome")
+def get_welcome(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return _kv(db, "help", "welcome", {})
+
 @router.put("/admin/help/welcome")
 def put_welcome(b: dict[str, str], a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     if "en" not in b or any(len(v) > 300 or len(k) > 5 for k, v in b.items()): raise HTTPException(400, "{lang: text ≤ 300}; English required")

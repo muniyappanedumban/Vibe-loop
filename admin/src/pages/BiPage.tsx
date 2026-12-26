@@ -15,9 +15,9 @@ type Bi = { days: number; from: string; to: string; notes: string[];
   monetisation: { payingUsers: number; gross: number; arppu: number; conversion: number; byProduct: Record<string, { orders: number; gross: number; payers: number }> };
   funnel: { step: string; users: number; pct: number }[] };
 
-type Sig = { views: number; viewers: number; watchMs: number; avgWatchMs: number | null; completionRate: number | null; stayedRate?: number | null; stayedBefore?: number | null; top: { postId: string; views: number; avgWatchMs: number; completionRate: number; stayedRate?: number | null; text?: string }[] };
+type Sig = { views: number; viewers: number; watchMs: number; avgWatchMs: number | null; completionRate: number | null; stayedRate?: number | null; stayedBefore?: number | null; top: { postId: string; views: number; avgWatchMs: number | null; completionRate: number | null; stayedRate?: number | null; text?: string }[] };
 const n0 = (x: number) => x.toLocaleString('en-IN');
-const dur = (ms: number) => (ms >= 3_600_000 ? `${(ms / 3_600_000).toFixed(1)} h` : ms >= 60_000 ? `${Math.round(ms / 60_000)} min` : `${Math.round(ms / 1000)} s`);
+const dur = (ms: number | null) => (ms == null ? '–' : ms >= 3_600_000 ? `${(ms / 3_600_000).toFixed(1)} h` : ms >= 60_000 ? `${Math.round(ms / 60_000)} min` : `${Math.round(ms / 1000)} s`);
 const inr = (p: number) => '₹' + (p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 const STEP: Record<string, string> = { new: 'New accounts', returned: 'Came back another day', posted: 'Posted a Drop', paid: 'Paid (tip, store or plan)' };
 const PRODUCT: Record<string, string> = { tip: 'Props (tips)', product: 'Stash (store)', subscription: 'Plans' };
@@ -55,7 +55,7 @@ export function BiPage() {
             <Kpi label="Completion" value={sig.data.completionRate == null ? '–' : `${Math.round(sig.data.completionRate * 100)}%`} sub="videos watched to the end" />
             {sig.data.stayedRate != null ? <Kpi label="Stay past 3 seconds" value={`${Math.round(sig.data.stayedRate * 100)}%`} sub={sig.data.stayedBefore != null ? `${Math.round(sig.data.stayedBefore * 100)}% in the ${days} days before` : 'of all views'} /> : null}</div>
           {sig.data.top.length ? <table><thead><tr><th>Top Drops</th><th className="num">Views</th><th className="num">Avg watch</th><th className="num">Stayed 3 s</th><th className="num">Completed</th></tr></thead><tbody>
-            {sig.data.top.slice(0, 8).map(t => <tr key={t.postId}><td>{(t.text ?? t.postId).slice(0, 60)}</td><td className="num">{n0(t.views)}</td><td className="num">{dur(t.avgWatchMs)}</td><td className="num">{t.stayedRate == null ? '–' : `${Math.round(t.stayedRate * 100)}%`}</td><td className="num">{Math.round(t.completionRate * 100)}%</td></tr>)}</tbody></table> : null}
+            {sig.data.top.slice(0, 8).map(t => <tr key={t.postId}><td>{(t.text ?? t.postId).slice(0, 60)}</td><td className="num">{n0(t.views)}</td><td className="num">{dur(t.avgWatchMs)}</td><td className="num">{t.stayedRate == null ? '–' : `${Math.round(t.stayedRate * 100)}%`}</td><td className="num">{t.completionRate == null ? '–' : `${Math.round(t.completionRate * 100)}%`}</td></tr>)}</tbody></table> : null}
         </Card> : sig.error ? <p className="note">Views & watch time: {sig.error}</p> : null}
         <div className="grid g2">
           {d.shop ? <Card title="Shop orders" extra={<Fresh r={r} />}><div className="grid g4"><Kpi label="Orders" value={n0(d.shop.orders)} /><Kpi label="Buyers" value={n0(d.shop.buyers)} /><Kpi label="Paid orders" value={n0(d.shop.paidOrders)} /><Kpi label="Paid total" value={inr(d.shop.paidTotalPaise)} /></div><p className="note">Shop orders placed in these days, staff accounts left out.</p></Card> : null}

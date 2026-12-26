@@ -110,9 +110,12 @@ export const codeWord = (v: unknown): string => {
 /** What was done, in the history: "price.draft" → "Price draft". */
 export const actionWords = (a: string) => words(a).replace(/[A-Za-z]+/g, w => SHORT.has(w.toLowerCase()) ? w.toUpperCase() : w);
 const CAMEL = /\b[a-z]+(?:[A-Z][a-z]+)+\b/g, apart = (w: string) => w.replace(/[A-Z]/g, c => ' ' + c.toLowerCase());
+/** The switch names inside a sentence of the server: "downloadOthers is on but can't work" → "Download others is on but can't work". */
+export const namesInWords = (s: string): string => s.replace(CAMEL, w => named[w] ?? words(w));
 /** The detail of a history entry in words: "jobs.home_help {'slab': {'type': 'per_unit'}, 'active': False}" → "Jobs home help slab: type: per unit, active: no".
  *  Only codes and such a list of settings change. Sentences, ids, handles, addresses, file names and links stay as they are. */
 export const detailWords = (s: string): string => s
+  .replace(/^asked: [^:]*(?= on\b)/, namesInWords)      // “Turn on” pressed on a page: the switches by their names
   .replace(/\{['"][^]*\}/g, x => x.replace(/\bTrue\b|\btrue\b/g, 'yes').replace(/\bFalse\b|\bfalse\b/g, 'no').replace(/\bNone\b|\bnull\b/g, 'empty').replace(/[{}[\]'"]/g, '').replace(/[a-z]+(?:_[a-z]+)+/g, w => w.replace(/_/g, ' ')).replace(CAMEL, apart))
   .replace(/\[['"][^\]]*['"]\]/g, x => x.replace(/[[\]'"]/g, '')).replace(/(?<![\w./-])[a-z]+(?:[A-Z][a-z]+)+(?=: )/g, apart)
   .replace(/^([a-z_]+)=(?=[a-z_]+\.[a-z])/, '$1: ').replace(/(?<=[a-z]),(?=[a-z_]+\.[a-z])/g, ', ')

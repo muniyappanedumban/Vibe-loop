@@ -394,7 +394,7 @@ def ledger_check(db: Session) -> tuple[dict, list]:
     real, gross, fees, refunds = (int(x or 0) for x in db.execute(select(func.count(), func.sum(O.amount), func.sum(O.fee), func.sum(rf)).select_from(O).outerjoin(back, back.c.order_id == O.id)
                                                                   .where(~O.note.startswith("demo"), done, O.test_mode.is_(False), O.provider != "credits")).one())
     summary = {"orders": count, "paidOrders": real, "gross": gross, "fees": fees, "refunded": refunds, "more": len(rows) >= MOST,
-               "net": gross - refunds, "pendingRefunds": db.scalar(select(func.count()).select_from(R.Refund).where(R.Refund.status == "requested")) or 0,
+               "net": gross - refunds, "pendingRefunds": db.scalar(select(func.count()).select_from(R.Refund).join(O, O.id == R.Refund.order_id).where(R.Refund.status == "requested", O.test_mode.is_(False))) or 0,
                "issues": len(issues), "errors": sum(1 for i in issues if i["severity"] == "error"), "currency": "INR",
                "journalBalanced": tb["balanced"], "note": "Live-mode orders only in money totals; test-mode, labelled demo orders and orders paid with service credits are excluded." + (" There are more issues than these: the counts are minimums." if len(rows) >= MOST else "")}
     issues.sort(key=lambda i: ("error", "warn", "info").index(i["severity"]))      # a stored run keeps the first 2000

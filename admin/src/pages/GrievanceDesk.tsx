@@ -7,6 +7,7 @@ import { ReplyTemplates } from './ReplyTemplates';
 import { TransparencyCard } from './TransparencyCard';
 import { codeWord } from '../plainWords';
 import { SavedFilterBar } from './SavedFilterBar';
+import { todayIST } from '../financeHome';
 
 type Item = { id: string; code: string; category: string; priority: string; status: string; at: number; assignee: string | null;
   sla: { ackOverdue: boolean; resolveOverdue: boolean; resolveDueAt: number } };
@@ -19,7 +20,7 @@ export function GrievanceDesk() {
   const [mine, setMine] = useState(false); const [overdue, setOverdue] = useState(false); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState<string | null>(null);
   const me = useApi<{ handle: string }>('/me');
   const q = useApi<Item[]>(`/admin/speakup/queue?mine=${mine}&overdue=${overdue}`);
-  const [month, setMonth] = useState(new Date().toISOString().slice(0, 7)); const [months, setMonths] = useState(1);
+  const [month, setMonth] = useState(todayIST().slice(0, 7)); const [months, setMonths] = useState(1);
   const rep = useApi<Report>(`/admin/speakup/report?month=${month}&months=${months}`);
   const go = async (key: string, fn: () => Promise<unknown>, ok: string) => { if (busy) return; setBusy(key); try { await fn(); setMsg(ok); q.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(null); } };
   const keys = ['received', 'acknowledgedInTime', 'resolved', 'resolvedInTime', 'actioned', 'pending'];
