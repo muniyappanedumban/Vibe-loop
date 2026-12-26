@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { due, forPicture, heart, isMine, keyFor, lineOf, minsOf, minuteChoices, partOf, pickFriend, showOf, stateOf, BEAT_MS, AGAIN_MS, type Walk } from '../src/lib/live27/cityReal';
-const w = (x: Partial<Walk> = {}): Walk => ({ id: 'a:1', leftMs: 600_000, hold: true, n: 1, askMs: null, restMs: 0, told: null, heard: null, place: true, there: false, friends: [], ...x });
+import { ageOf, reached, remembered, sayAt, due, forPicture, heart, isMine, keyFor, lineOf, minsOf, minuteChoices, partOf, pickFriend, showOf, stateOf, BEAT_MS, AGAIN_MS, type Walk } from '../src/lib/live27/cityReal';
+const w = (x: Partial<Walk> = {}): Walk => ({ id: 'a:1', mine: true, clock: true, needs: false, proof: false, fine: false, leftMs: 600_000, hold: true, n: 1, askMs: null, restMs: 0, told: null, heard: null, place: true, there: false, friends: [], ...x });
 test('a line of the window: only figures, whole points, not too many', () => {
   assert.deepEqual(lineOf('000999'), [[0, 1]]); assert.equal(lineOf('0009990005')?.length ?? 0, 0);
   for (const x of ['', '12345', 'abcdef', 5, null, '0'.repeat(246)]) assert.equal(lineOf(x), null);
@@ -13,6 +13,14 @@ test('how the walk stands: the server decides, and without a connection the phon
   assert.equal(stateOf(w({ askMs: 5000 }), false, true), 'ask'); assert.equal(stateOf(w({ told: 'letgo', askMs: null }), false, true), 'told'); assert.equal(stateOf(w({ told: 'lost' }), true, true), 'lost');
   for (const x of [w(), w({ askMs: 5 }), w({ told: 'letgo' })]) assert.equal(stateOf(x, true, false), 'net');
 });
+test('our own clock is down: said before anything else that sounds as if somebody was reached', () => { for (const x of [w({ clock: false }), w({ clock: false, told: 'letgo' }), w({ clock: false, askMs: 5 })]) assert.equal(stateOf(x, true, true), 'down'); });
+test('what is known of an alarm: nobody, until a message was taken or somebody opened it', () => { assert.equal(reached(null), 0); assert.equal(reached({ asked: 3, sent: 0, opened: 0 }), 0); assert.equal(reached({ asked: 3, sent: 1, opened: 2 }), 2); });
+test('the countdown is read aloud at its start, at ten and at five seconds', () => {
+  let was: number | null = null; const said: number[] = []; for (let i = 15; i >= 0; i--) { if (sayAt(was, i)) said.push(i); was = i; } assert.deepEqual(said, [15, 10, 5]);
+  assert.equal(sayAt(12, 9), true); assert.equal(sayAt(9, 8), false); assert.equal(sayAt(1, 0), false);
+});
+test('a place has the age the server gave, not the clock of this phone', () => { assert.deepEqual(ageOf(40_000, 1000, 6000), { n: 45, min: false }); assert.deepEqual(ageOf(100_000, 0, 85_000), { n: 3, min: true }); });
+test('the walk this phone remembers', () => { assert.equal(remembered(JSON.stringify({ id: 'a:1', until: 10 }), 5), 'a:1'); assert.equal(remembered(JSON.stringify({ id: 'a:1', until: 10 }), 11), null); for (const x of [null, '', '{', '{"id":5}']) assert.equal(remembered(x, 1), null); });
 test('when the phone speaks: at once on a change, again soon after a failure', () => {
   const s = { now: 100_000, tried: 100_000 - 1000, ok: true, changed: false, busy: false };
   assert.equal(due(s), false); assert.equal(due({ ...s, changed: true }), true); assert.equal(due({ ...s, tried: s.now - BEAT_MS }), true); assert.equal(due({ ...s, ok: false, tried: s.now - AGAIN_MS }), true);
