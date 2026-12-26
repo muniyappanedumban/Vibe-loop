@@ -1,4 +1,4 @@
-"""Files an engine needs that are too big for our code (owner yes 26 Dec 2026): the free vision files (Apache 2.0, by Google) with which a phone knows hand signs and how a body stands.
+"""Files an engine needs that are too big for our code (owner yes 26 Dec 2026): the free vision files (Apache 2.0, by Google) with which a phone knows hand signs, how a body stands and what a bird, plant, insect or thing is.
 Staff press "Fetch" once. Every host of ours then takes them from the pinned addresses below, checks size and SHA-256, and serves them itself: a phone talks only to us, and no picture ever leaves it.
   GET /engine-packs                      which packs are here (the app offers a part only when its files are)
   GET /engine-packs/{pack}/{mark}/{name} one file; {mark} is the start of its fingerprint, so a phone may keep it for good
@@ -20,14 +20,19 @@ NS = "enginepack"
 log = logging.getLogger("vibeloop.packs")
 router = APIRouter(tags=["engine-packs"])
 _G, _T = "https://storage.googleapis.com/mediapipe-models/", "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/"
+_I = "https://raw.githubusercontent.com/google-coral/test_data/104342d2d3480b3e66203073dac24f4e2dbb4c41/"
 # pack: (name, what needs it, {file: (address, bytes, SHA-256)})
 PACKS: dict[str, tuple[str, tuple[str, ...], dict[str, tuple[str, int, str]]]] = {
-    "eye": ("The eye itself", ("handSigns", "poseCoach"), {
+    "eye": ("The eye itself", ("handSigns", "poseCoach", "knowIt"), {
         "vision.mjs": (_T + "vision_bundle.mjs", 168229, "841243fae6e875aabc14ee1578edb8ca3eb718aaa2914685dedb9ad198a5e43e"),
         "vision.js": (_T + "wasm/vision_wasm_internal.js", 345233, "67b4ad679449712b3711f2979a580f893980e05e6ccec74c89149094387ed8b4"),
         "vision.wasm": (_T + "wasm/vision_wasm_internal.wasm", 13793926, "19a52123f13011bc106556d5c40f5deda922e01220ebb9acca9b2c7292bd0122")}),
     "hands": ("Hand signs", ("handSigns",), {"hands.task": (_G + "gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task", 8373440, "97952348cf6a6a4915c2ea1496b4b37ebabc50cbbf80571435643c455f2b0482")}),
     "poses": ("How a body stands", ("poseCoach",), {"poses.task": (_G + "pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task", 5777746, "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a")}),
+    "things": ("Everyday things", ("knowIt",), {"things.tflite": (_G + "image_classifier/efficientnet_lite0/int8/1/efficientnet_lite0.tflite", 5434517, "bc2ffe19c1118de0c0c2a9088992da5589722656e0fba81421385300a4a34b16")}),
+    "birds": ("Birds", ("knowIt",), {"birds.tflite": (_I + "mobilenet_v2_1.0_224_inat_bird_quant.tflite", 3579500, "350fcd8cf1df1560060d464595dfed8b174b05792788052896004848d9ad04f9")}),
+    "plants": ("Plants and flowers", ("knowIt",), {"plants.tflite": (_I + "mobilenet_v2_1.0_224_inat_plant_quant.tflite", 5080439, "50edbcc050e602c0edad72c15bf6c0bcad4f0c4c287cc52408d090349839eed0")}),
+    "insects": ("Insects and butterflies", ("knowIt",), {"insects.tflite": (_I + "mobilenet_v2_1.0_224_inat_insect_quant.tflite", 3655867, "0ebaeb474dccf56b8b818b014f0d6a8e22b35a45b491a659f0b5405c9c838282")}),
 }
 MIME = {"mjs": "text/javascript", "js": "text/javascript", "wasm": "application/wasm"}
 _whole: set[str] = set()                    # files this process has seen whole; nothing in the folder changes afterwards
