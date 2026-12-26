@@ -7,6 +7,7 @@ import { api, useApi } from '../api';
 import { FilmSongs } from './FilmSongs';
 import { RightsRules, type Rules } from './RightsRules';
 import { codeWord } from '../plainWords';
+import { ReuseTerms } from './ListDesks';
 
 type Asset = { id: string; type: string; refId: string | null; title: string; rightsHolder: string; source: string; license: { name: string; version: string; url: string };
   permissions: Record<string, boolean>; status: string; reviewer: string | null; reason: string; createdBy: string; at: number };
@@ -75,6 +76,7 @@ export function RightsRegistry() {
           {f.source === 'own' || f.source === 'commissioned' ? <label className="small">Our statement that it is ours<textarea rows={3} maxLength={4000} value={f.ownershipDeclaration} onChange={e => put({ ownershipDeclaration: e.target.value })} /></label> : null}
           <fieldset><legend className="small">What may we do with it?</legend><div className="row wrap">{MAY.map(([k, w]) => <label key={k} className="row small"><input type="checkbox" checked={f.permissions[k]} onChange={e => put({ permissions: { ...f.permissions, [k]: e.target.checked } })} /> {w}</label>)}</div></fieldset>
           <div className="row mt"><button className="btn sm prism" disabled={!f.title.trim() || !f.rightsHolder.trim()}>File</button></div></form>
+      <ReuseTerms />
       </Card>
     </div>
   );

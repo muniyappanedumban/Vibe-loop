@@ -8,6 +8,7 @@ import { ShortIds, WalletFix } from './StaffTools';
 import { PersonGroups, WalletGiven, WhoseNumber } from './SmallCards';
 import { AccessRequests } from './AccessRequests';
 import { PointsCard } from './PointsCard';
+import { InviteAsks } from './ListDesks';
 import { istToMs } from '../schedules';
 import { EMPTY, MODELS, SUBJECTS, WHY, creditProblem, grantBody, hasUses, stateOf, timesWords, type Credit, type Grant } from '../accessGrants';
 import { type Fail, failOf, Off } from '../TurnOn';
@@ -72,6 +73,7 @@ export function AccessDesk() {
     <ShortIds />
     <AccessRequests />
     <PointsCard />
+    <InviteAsks />
     <Card title="Wallet credits">
       <p className="muted small">Not cash: they can't be withdrawn or sent to anyone. Points are separate. Larger changes wait for a second finance person.</p>
       <div className="row"><input aria-label="Whose credits" placeholder="Person id" value={c.uid} onChange={e => edit({ uid: e.target.value })} />{sel('Add or take', c.kind, [['credit', 'Add'], ['debit', 'Take away']], k => edit({ kind: k as Credit['kind'] }))}

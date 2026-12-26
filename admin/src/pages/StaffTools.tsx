@@ -6,6 +6,7 @@ import { sure } from '../Ask';
 import { Got, rupees, words } from './Figures';
 import { useRun, why, With } from './SmallCards';
 import { codeWord } from '../plainWords';
+import { NewShortId } from './CheckCards';
 
 const num = (x: number) => x.toLocaleString('en-IN');
 const Rows = ({ of }: { of: [string, string][] }) => <>{of.map(([k, v]) => <div key={k} className="frow"><span className="grow">{k}</span><b>{v}</b></div>)}</>;
@@ -101,7 +102,7 @@ function ShortIdCard() {
   const all = () => run(async () => { let n = 0; for (;;) { const r = await api<{ given: number; more: boolean }>('/admin/short-ids/backfill?batch=1000', { method: 'POST' }); n += r.given; if (!r.more || !r.given) return `${num(n)} people got an ID`; } });
   return <Card title="Short IDs">{said}<div className="row"><input aria-label="Short ID" placeholder="Short ID" maxLength={5} style={{ width: 120 }} value={id} onChange={e => setId(e.target.value)} />
     <button className="btn sm" disabled={busy || id.trim().length < 5} onClick={() => run(async () => { const u = await api<{ id: string; handle: string; name: string }>(`/admin/users/by-short-id/${encodeURIComponent(id.trim())}`); return `${u.handle} · ${u.name} · ${u.id}`; })}>Find the person</button>
-    <With perm="users.write"><button className="btn sm ghost" disabled={busy} onClick={all}>Give an ID to everybody without one</button></With></div></Card>;
+    <With perm="users.write"><button className="btn sm ghost" disabled={busy} onClick={all}>Give an ID to everybody without one</button></With></div><NewShortId /></Card>;
 }
 
 /* ---- Vitals page ---- */

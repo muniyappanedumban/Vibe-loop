@@ -4,6 +4,7 @@ import { KIT } from '../App';
 import { useApi } from '../api';
 import { Off, TurnOn } from '../TurnOn';
 import { OneSettingHistory, SettingsCompare } from './SettingsCompare';
+import { SwitchAgreement } from './CheckCards';
 
 type Row = { id: string; level: 'problem' | 'warning'; area: string; title: string; detail: string; where: string };
 type Health = { at: number; problems: number; warnings: number; items: Row[] };
@@ -19,6 +20,7 @@ export function SettingsHealth() {
           <tbody>{d.items.map(x => <tr key={x.id}><td><Pill tone={x.level === 'problem' ? 'red' : 'amber'}>{x.level === 'problem' ? 'Fix' : 'Know'}</Pill></td>
             <td><b>{x.title}</b><br /><small className="muted">{x.detail}</small></td><td>{x.area}</td><td>{x.where}</td></tr>)}</tbody></table>)}
     </Card>
+    <SwitchAgreement />
     <SettingsCompare />
     <OneSettingHistory />
   </>;

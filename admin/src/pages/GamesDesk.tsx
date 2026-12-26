@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, useSettingsChanged } from '../api';
 import { KIT } from '../App';
 import { ArcadeRules } from './ArcadeRules';
+import { GameQuestions, Missions } from './ListDesks';
 
 type Layer = Record<string, unknown>;
 type Game = { id: string; name: string; group: string; modes: string[]; min: number; max: number; minutes: number; rules: string[]; voice: boolean; judged: boolean; retired?: boolean; aliasOf?: string | null };
@@ -83,6 +84,8 @@ export function GamesDesk() {
         <p className="muted small">Difficulty needs the same reason; it is kept in the history, and people never see a level. A game being played takes it up the next time it is opened. Mode needs a reason above. Maintenance shows the game as under maintenance; read only lets running games be seen but not played.
           Each switch's full history (and put back) is on All switches.</p>
       </Card>
+      <GameQuestions />
+      <Missions />
     </div>
   );
 }

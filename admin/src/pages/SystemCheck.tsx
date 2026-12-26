@@ -5,6 +5,7 @@ import { api, getUser, useApi } from '../api';
 import { Off } from '../TurnOn';
 import { Allowed } from './Allowed';
 import { codeWord } from '../plainWords';
+import { BlinkFrames } from './CheckCards';
 
 type Day = { day: string; sessions?: number; crashed?: number; crashFreePct?: number | null; requests?: number; errors5xx?: number; availabilityPct?: number | null };
 type Q = { target: number; windowDays: number; crashFreePct?: number | null; availabilityPct?: number | null; meetsTarget: boolean | null; days: Day[]; note: string };
@@ -45,5 +46,5 @@ function Phones() { const { Card, Kpi } = KIT; const r = useApi<Devices>('/admin
     <p className="small">Get notifications: {Object.entries(d.pushDevices).map(([k, n]) => `${k} ${n.toLocaleString('en-IN')}`).join(', ')}.</p>
     <details><summary>New devices by day</summary><table className="tbl"><tbody>{[...d.newDevicesByDay].reverse().map(x => <tr key={x.day}><td>{x.day}</td><td>{x.count.toLocaleString('en-IN')}</td></tr>)}</tbody></table></details><p className="note">{d.note}</p></>}</Card>; }
 
-const CARDS: [string, () => ReactNode][] = [['analytics', Phones], ['ops', Crashes], ['ops', Answers], ['config', Inspector], ['security', OwnerOnly]];
+const CARDS: [string, () => ReactNode][] = [['analytics', Phones], ['ops', Crashes], ['ops', Answers], ['config', Inspector], ['moderation', BlinkFrames], ['security', OwnerOnly]];
 export const SystemCheck = () => <Allowed cards={CARDS} />;

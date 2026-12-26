@@ -8,6 +8,7 @@ import { api, ApiError, postDownload, useApi } from '../api';
 import { Off } from '../TurnOn';
 import { named, PaperHistory } from '../PaperHistory';
 import { TrustRules } from './TrustRules';
+import { CheckAgain } from './CheckCards';
 import { checkDecision, docDecision, keepProblem, viewProblem, type Check, type Doc } from '../trustDesk';
 import { codeWord } from '../plainWords';
 
@@ -25,7 +26,7 @@ function TakeSeal() {
     {msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
 }
 
-type Mark = { userId: string; handle: string; type: string; state: 'on' | 'soon' | 'ended' | 'taken'; from: number; until: number | null; paid: boolean; reason: string | null };
+type Mark = { userId: string; handle: string; type: string; state: 'on' | 'soon' | 'ended' | 'taken'; from: number; until: number | null; paid: boolean; reason: string | null; checkId?: string | null };
 const MARK = { on: ['On', 'mint'], soon: ['Ends soon', 'amber'], ended: ['Ended', 'gray'], taken: ['Taken away', 'coral'] } as const;
 const dayYear = (t: number) => new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' });
 function Marks() {
@@ -35,7 +36,7 @@ function Marks() {
     <p className="muted small">A payment is for the check and for more time. It never gives a mark by itself.</p>
     {r.error ? <Off r={r} /> : !r.data ? <p className="muted">Loading…</p> : !r.data.items.length ? <p className="muted">Nobody here.</p> : <table className="tbl stack"><thead><tr><th>Person</th><th>Mark</th><th>Now</th><th>From</th><th>Until</th><th>Paid</th></tr></thead><tbody>
       {r.data.items.map(x => <tr key={`${x.userId}:${x.type}`}><td data-l="Person"><b>{x.handle}</b><div className="small muted mono">{x.userId}</div></td><td data-l="Mark">{SEALS.find(([k]) => k === x.type)?.[1] ?? x.type}</td><td data-l="Now"><Pill tone={MARK[x.state][1]}>{MARK[x.state][0]}</Pill>{x.reason ? <div className="small muted">{x.reason}</div> : null}</td>
-        <td data-l="From">{dayYear(x.from)}</td><td data-l="Until">{x.until ? dayYear(x.until) : 'No end'}</td><td data-l="Paid">{x.paid ? 'Yes' : 'No'}</td></tr>)}</tbody></table>}
+        <td data-l="From">{dayYear(x.from)}</td><td data-l="Until">{x.until ? dayYear(x.until) : 'No end'}</td><td data-l="Paid">{x.paid ? 'Yes' : 'No'}{x.checkId && (x.state === 'on' || x.state === 'soon') ? <div><CheckAgain check={x.checkId} then={() => {}} /></div> : null}</td></tr>)}</tbody></table>}
     {r.data?.next ? <button className="btn sm ghost" onClick={() => setAfter(r.data!.next!)}>Next</button> : null}{after ? <button className="btn sm ghost" onClick={() => setAfter('')}>Back to the first</button> : null}</Card>;
 }
 

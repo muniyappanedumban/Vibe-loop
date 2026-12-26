@@ -6,6 +6,7 @@ import { KIT } from '../App';
 import { SwitchHere } from '../TurnOn';
 import { api, useApi } from '../api';
 import { codeWord } from '../plainWords';
+import { MatchMessages } from './CheckCards';
 
 type Match = { id?: string; sport: string; home: string; away: string; startAt: number; venue: string; state?: string };
 const SPORTS = ['cricket', 'football', 'kabaddi', 'hockey', 'badminton', 'tennis', 'chess', 'other'];
@@ -49,6 +50,7 @@ export function MatchVibesPage() {
         <button className="btn sm ghost" disabled={!ban.id || ban.user.trim().length < 3} onClick={keepOut}>Keep out</button>
       </div>
       {msg && <p className="note">{msg}</p>}
+      <MatchMessages matches={items} />
     </>}</Gate>
   </Card>;
 }

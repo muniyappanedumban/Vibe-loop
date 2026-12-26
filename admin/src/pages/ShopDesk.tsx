@@ -9,6 +9,7 @@ import { reasonOk } from '../simplePlaces';
 import { WhoForm } from './NewParts';
 import { deskOf } from '../exact';
 import LiftAsk from './LiftAsk';
+import { LiftAreas, LiftRides } from './ListDesks';
 import { Quiet } from '../TurnOn';
 import { named, PaperHistory } from '../PaperHistory';
 import { whoLine, type Row } from '../newParts';
@@ -178,7 +179,7 @@ export function ShopDesk() {
       {h.on ? null : <p className="small" role="status">The shop is off. Nobody sees it. Here you prepare the opening.</p>}
       <div className="row" role="tablist" aria-label="Shop" style={{ flexWrap: 'wrap' }}>{tabs.map(x => <button key={x.key} role="tab" aria-selected={x === t} className={'btn sm' + (x === t ? '' : ' ghost')} onClick={() => { setTab(x.key); setSub(''); }}>{x.name}</button>)}</div>
       {t.desks.length > 1 ? <div className="row" style={{ flexWrap: 'wrap' }}>{t.desks.map(d => <button key={d.key} aria-pressed={d === desk} className={'btn sm' + (d === desk ? '' : ' ghost')} onClick={() => setSub(d.key)}>{d.name}</button>)}</div> : null}
-      {desk?.key.startsWith('lift') ? <LiftAsk /> : null}
+      {desk?.key.startsWith('lift') ? <><LiftAsk /><LiftRides /><LiftAreas /></> : null}
       {t.key === 'today' ? <Hubs /> : null}
       {t.key === 'today' ? <ParcelRules /> : null}{t.key === 'today' ? <RuleDesk /> : null}
       {t.key === 'today' ? <Today h={h} go={k => { const to = tabs.find(x => x.desks.some(d => d.key === k)); if (to) { setTab(to.key); setSub(k); } }} /> : Own ? <Own /> : desk ? <DeskView key={desk.key + (deskOf(hash)?.[1] ?? '')} desk={desk} /> : null}

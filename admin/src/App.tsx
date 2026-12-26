@@ -221,6 +221,7 @@ const PhonesTriedPage = lazy(() => import('./pages/PhonesTried').then(m => ({ de
 const WordCardsPage = lazy(() => import('./pages/WordCards').then(m => ({ default: m.WordCardsPage })));
 const CampusCollegesPage = lazy(() => import('./pages/CampusColleges').then(m => ({ default: m.CampusCollegesPage })));
 const MatchVibesPage = lazy(() => import('./pages/MatchVibes').then(m => ({ default: m.MatchVibesPage })));
+const ReportShots = lazy(() => import('./pages/CheckCards').then(m => ({ default: m.ReportShots })));
 const MomentsSettingsPage = lazy(() => import('./pages/MomentsSettings').then(m => ({ default: m.MomentsSettingsPage })));
 const OnboardingArtPage = lazy(() => import('./pages/OnboardingArt').then(m => ({ default: m.OnboardingArtPage })));
 const GifReviewPage = lazy(() => import('./pages/GifReview').then(m => ({ default: m.GifReviewPage })));
@@ -952,7 +953,7 @@ function ReportedContent({ id }: { id: string }) {
   if (!d) return <small className="muted">Loading…</small>;
   return <div>{d.by && <small>By <b>{d.by.name}</b> <span className="mono">{d.by.handle}</span></small>}{d.removed && <Pill tone="gray">not visible now</Pill>}
     {d.text ? <blockquote className="sudetails">{d.text}</blockquote> : !d.media.length && <small className="muted">{d.state === 'gone' ? 'It isn’t there any more.' : 'No words or files to show.'}</small>}
-    {d.media.map((m, i) => <CaseFile key={m} url={`/admin/case-files/report/${id}/${m.replace(/^\/media\//, '')}`} label={`file ${i + 1}`} />)}</div>;
+    {d.media.map((m, i) => <CaseFile key={m} url={`/admin/case-files/report/${id}/${m.replace(/^\/media\//, '')}`} label={`file ${i + 1}`} />)}<Suspense fallback={null}><ReportShots id={id} /></Suspense></div>;
 }
 function Moderation() {
   const r = useApi<Report[]>('/admin/reports');

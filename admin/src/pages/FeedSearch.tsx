@@ -4,6 +4,7 @@
    the real search as you (/admin/search/*). */
 import { useEffect, useState } from 'react';
 import PulseCard from './PulseCard';
+import { TopicRules } from './ListDesks';
 import { KIT } from '../App';
 import { codeWord, keyInWords } from '../plainWords';
 import { WEIGHT, moved, wName } from '../rankWords';
@@ -100,6 +101,7 @@ export function FeedSearch() {
         </Card>
       </>}
       {tab === 'ranking' && module === 'glow' ? <PulseCard /> : null}
+      {tab === 'interests' ? <TopicRules /> : null}
     </div>
   );
 }

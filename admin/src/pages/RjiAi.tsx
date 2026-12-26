@@ -14,6 +14,8 @@ import RjiInsightsCard, { RjiLessonsCard } from './RjiInsightsCard';
 import PaidAiCard from './PaidAiCard';
 import RajiLabelCard from './RajiLabelCard';
 import RajiCrewCard from './RajiCrewCard';
+import { RajiFacts, RajiPlaces } from './RajiFactsCard';
+import { PetDiet } from './ListDesks';
 import LiftAsk from './LiftAsk';
 import RajiBusinessCard from './RajiBusinessCard';
 import { FamilyShieldCard, MessagePlansCard, ShopVisitsCard, WinBackCard } from './ShieldWinBackCards';
@@ -178,6 +180,8 @@ export function RjiAi() {
           <tr><td>Off for this person</td><td className="muted">{(person.admin.off ?? []).join(', ') || 'nothing'} (the Free plan's core cannot be taken from one person)</td></tr>
         </tbody></table></>}
     </Card>}
+    {tab === 'Overview' && <RajiFacts />}
+    {tab === 'Overview' && <RajiPlaces />}
     {tab === 'Overview' && <RajiLabelCard />}
     {tab === 'Overview' && <RajiCrewCard />}
     {tab === 'Models' && <PaidAiCard />}
@@ -381,6 +385,7 @@ export function RjiAi() {
     {tab === 'Insights' && <><RjiInsightsCard /><RjiLessonsCard /></>}
     {tab === 'Business' && <><RajiBusinessCard /><MessagePlansCard /><WinBackCard /><ShopVisitsCard /></>}
     {tab === 'Pets' && <PetCareCard />}
+    {tab === 'Pets' && <PetDiet />}
   </>;
 }
 
