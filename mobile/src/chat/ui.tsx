@@ -1,6 +1,7 @@
 import { vfs, vsp } from '../theme/tokens';
 import { NightBand, OnBand, useNight } from './night/NightKit';
 import { tellPress } from '../lib/tellPress';
+import { PAGE_COL } from '../lib/sheetRoom';
 import { clockTime, date } from '../lib/locale';
 import { Fx } from '../lib/motion';
 import { usePageMotion } from '../lib/pageMotion';
@@ -61,7 +62,7 @@ export function CScreen({ children, scroll = true, grow, bottom = 120, onRefresh
   const doRefresh = onRefresh ?? (online() ? () => Promise.all([require('./useChat').chat.refreshConvs(), pullScreen(key)]) : undefined);   // as Glow's Screen
   const pull = doRefresh ? async () => { setRefreshing(true); setPullErr(false); try { await doRefresh(); } catch { setPullErr(true); } finally { setRefreshing(false); } } : undefined;
   const side = useSideRoom(); const left = useLeftRoom();
-  const inner = <View ref={sh.inner} collapsable={false} style={[{ paddingTop: ins.top + 8, paddingLeft: vsp(18) + left, paddingRight: vsp(18) + side, paddingBottom: bottom }, grow && { flex: 1 }, skyG && { width: '100%', maxWidth: 720, alignSelf: 'center' }]/* readable width on tablets and the web, as Glow's Screen */}>{children}</View>;
+  const inner = <View ref={sh.inner} collapsable={false} style={[{ paddingTop: ins.top + 8, paddingLeft: vsp(18) + left, paddingRight: vsp(18) + side, paddingBottom: bottom }, grow && { flex: 1 }, PAGE_COL]/* readable width on tablets and the web, as Glow's Screen */}>{children}</View>;
   return <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: glass && ground === CC.bg ? glass.c.bg : ground }}>{glass && ground === CC.bg ? <SkyGlassGround glass={glass.glass!} base={glass.c.bg} /> : null}{scroll ? <ScrollHostCtx.Provider value={sh.host}><ScrollView ref={sh.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} onScroll={sh.onScroll} scrollEventThrottle={100} refreshControl={pull ? <RefreshControl refreshing={refreshing} onRefresh={pull} colors={moPull ? [CC.teal, CC.aqua] : [CC.teal]} tintColor={moPull ? CC.teal : undefined} /> : undefined}>{inner}</ScrollView><TopEdge show={sh.moved} color={ground} /><BackToTop show={sh.far} onPress={sh.toTop} tint={CC.teal} /></ScrollHostCtx.Provider> : inner}
     <StatusVeil top={ins.top} color={CC.bg} side="hush" />{/* L1793: scrolled content no longer runs under the phone clock and icons */}
     {pullErr ? <Text accessibilityRole="alert" style={{ position: 'absolute', top: ins.top + 4, alignSelf: 'center', color: inkOn(CC.coral), backgroundColor: CC.coral, borderRadius: 12, overflow: 'hidden', paddingHorizontal: vsp(12), paddingVertical: vsp(5), fontWeight: '700' }}>{$t("app.chat.ui.couldn_t_refresh_pull_to_try_again", "Couldn’t refresh. Pull to try again.")}</Text> : null}</KeyboardAvoidingView>;

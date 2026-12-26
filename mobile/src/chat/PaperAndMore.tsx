@@ -3,6 +3,7 @@ import { vfs, vsp } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { MoModal } from '../lib/motion';
+import { PAGE_COL } from '../lib/sheetRoom';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t as $t, useLimit, useSwitch } from '../lib/config';
 import { call } from '../lib/api';
@@ -55,9 +56,9 @@ export function PaperScan({ open, onClose, onSend }: { open: boolean; onClose: (
   const change = (l: Look) => job($t("app.chat.PaperAndMore.changing", "Changing the pages…"), async () => { setLook(l); const out: Page[] = []; for (const p of pages) out.push(p.look === l ? p : await scan(p.photo, l)); setPages(out); });
   const send = () => job($t("app.chat.PaperAndMore.making", "Making the PDF…"), async () => { const f = await call<any>('POST', '/paper/pdf', { pages: pages.map(p => p.url), photos: pages.map(p => p.photo), name: name.trim() }); await onSend(f); onClose(); });
   return <MoModal typed visible={open} animationType="slide" onRequestClose={busy ? () => {} : onClose} statusBarTranslucent><View style={{ flex: 1, backgroundColor: CC.bg, paddingTop: ins.top + 8 }}>
-    <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: vsp(16), gap: 10 }}><Text style={[ct.h1, { flex: 1 }]} accessibilityRole="header">{$t("app.chat.PaperAndMore.scan", "Scan a paper")}</Text>
+    <View style={{ ...PAGE_COL, flexDirection: 'row', alignItems: 'center', paddingHorizontal: vsp(16), gap: 10 }}><Text style={[ct.h1, { flex: 1 }]} accessibilityRole="header">{$t("app.chat.PaperAndMore.scan", "Scan a paper")}</Text>
       <Pressable onPress={onClose} disabled={!!busy} accessibilityRole="button" accessibilityLabel={$t("app.chat.PaperAndMore.close", "Close")} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="close" size={22} color={CC.ink} /></Pressable></View>
-    <ScrollView contentContainerStyle={{ padding: vsp(16), paddingBottom: ins.bottom + 30, gap: 12 }} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerStyle={{ ...PAGE_COL, padding: vsp(16), paddingBottom: ins.bottom + 30, gap: 12 }} keyboardShouldPersistTaps="handled">
       {!pages.length ? <CCard><Text style={ct.h3}>{$t("app.chat.PaperAndMore.scan_how", "Put the paper on a dark table and take a photo of all of it.")}</Text><Text style={[ct.small, { marginTop: 6 }]}>{$t("app.chat.PaperAndMore.scan_what", "We straighten it, clean it and make one PDF. You see every page before anything is sent.")}</Text></CCard> : <>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{pages.map((p, i) => <View key={p.url} style={{ width: '47%' }}>
           <Image source={{ uri: showUrl(p.view) ?? undefined }} resizeMode="contain" accessibilityLabel={`${$t("app.chat.PaperAndMore.page", "Page")} ${i + 1}`} style={{ width: '100%', aspectRatio: 0.72, borderRadius: 12, backgroundColor: '#fff', borderWidth: 1, borderColor: CC.line }} />

@@ -2,6 +2,7 @@
 // (TouchLayers: drag, two fingers to resize and turn, drop on the bin). The server draws the picture; it comes back as a photo and is shared as one.
 import { vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
+import { PAGE_COL } from '../lib/sheetRoom';
 import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -37,7 +38,7 @@ export function MoodByHand({ open, onDone }: { open: boolean; onDone: (p: Picked
     try { const { url } = await call<{ url: string }>('POST', '/media/mood-canvas', { top: GROUNDS[g][0], bottom: GROUNDS[g][1], strokes: toMarkup(strokes), layers }, 60000); close(await fetchCopy(url)); }
     catch (e: any) { setErr(e?.message || $t(K + 'failed', 'Your Mood could not be made. Try again.')); setBusy(false); } };
   return <MoModal typed visible animationType="slide" onRequestClose={() => close(null)}><View style={{ flex: 1, backgroundColor: C.bg }}>
-    <ScrollHostCtx.Provider value={host}><ScrollView scrollEnabled={!hold} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: S.lg, paddingTop: S.lg + ins.top }}>
+    <ScrollHostCtx.Provider value={host}><ScrollView scrollEnabled={!hold} keyboardShouldPersistTaps="handled" contentContainerStyle={{ ...PAGE_COL, padding: S.lg, paddingTop: S.lg + ins.top }}>
       <Text style={T.h2} accessibilityRole="header">{$t(K + 'title', 'Your Mood')}</Text>
       <View style={{ alignSelf: 'center', marginTop: S.md }}>
         <View style={{ width: box.w, height: box.h, borderRadius: 18, overflow: 'hidden' }}>

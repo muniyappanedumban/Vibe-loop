@@ -3,6 +3,7 @@
 // service can't run without Terms + Privacy — and says so plainly.
 import { vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
+import { PAGE_COL } from '../lib/sheetRoom';
 import { MoModal } from '../lib/motion';
 import React, { useEffect, useState } from 'react';
 import { Modal, View, Text, Pressable, ScrollView, Linking } from 'react-native';
@@ -34,7 +35,7 @@ export function ConsentGate() {
   return (
     <MoModal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={() => {}}>
       {sky?.glass ? <SkyGlassGround glass={sky.glass} base={sky.c.bg} /> : null}{/* conform check 13 Dec: the same ground as the sign-up step before it */}
-      <ScrollView style={{ flex: 1, backgroundColor: sky?.glass ? 'transparent' : C.bg }} contentContainerStyle={{ padding: S.lg, paddingTop: vsp(56) }}>
+      <ScrollView style={{ flex: 1, backgroundColor: sky?.glass ? 'transparent' : C.bg }} contentContainerStyle={{ ...PAGE_COL, padding: S.lg, paddingTop: vsp(56) }}>
         <Text style={T.h1}>{first ? 'Before you start' : 'We updated our terms'}</Text>
         <Text style={[T.small, { marginTop: 6, marginBottom: S.lg }]}>{first ? 'Please read and accept these to use LoopVib.' : 'Please read what changed and accept to keep using LoopVib.'} {$t("app.components.ConsentGate.we_keep_a_record_of_what_you_accepted_an", "We keep a record of what you accepted and when, and you can review it any time in Privacy → Consents.")}</Text>
         {need.map(d => (

@@ -8,11 +8,13 @@ import { DUR, SPRING } from '../theme/motionTokens';
 // instantly and nothing bounces, pulses or shimmers.
 import React, { useEffect, useRef, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Modal, ModalProps, AccessibilityInfo, Animated, Easing, Image, Pressable, PressableProps, Text, TextStyle, View, ViewStyle, StyleProp } from 'react-native';
+import { Modal, ModalProps, AccessibilityInfo, Animated, Easing, Image, Platform, Pressable, PressableProps, Text, TextStyle, useWindowDimensions, View, ViewStyle, StyleProp } from 'react-native';
 import { Icon, type IconName } from '../components/Icon';
 import { C } from '../theme/tokens';
 import { buzz, isPlain, isStill, onPlainChange } from './comfort';
 import { useKeyboardLift } from './useKeyboardLift';
+import { sheetRoom } from './sheetRoom';
+import { WEB_COL } from './webDesk';
 
 let reduce = false; let osReduce = false; const subs = new Set<(v: boolean) => void>();
 // EM-04 #360 motion token: an admin can switch app animations off (motion.enabled=false); the device's Reduce Motion
@@ -49,7 +51,8 @@ export function MoModal({ low, typed, ...p }: ModalProps & { children?: React.Re
   // owner 20 Dec: a sheet (slides up over the page, or stands there: `low`) keeps its last button above the phone's own buttons; the band under it wears the sheet's ground. So a sheet never adds that room itself.
   // 26 Dec: and every pop-up rises with the phone's keyboard (it lay over the password box and the button under it). A pop-up never does that itself.
   const sheet = over && (low === true || p.animationType === 'slide'); const up = useKeyboardLift((over || typed === true) && p.visible !== false, !rm); const room = up || (sheet ? ins.bottom : 0);
-  return <Modal {...p} animationType={rm ? 'none' : p.animationType ?? 'none'}>{over || typed ? <View style={{ flex: 1, paddingBottom: room }}>{p.children}{room > 0 ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: room, backgroundColor: over && !sheet ? 'rgba(0,0,0,.5)' : C.bg }} /> : null}</View> : p.children}</Modal>;
+  const at = sheetRoom(over ? p.children : null, useWindowDimensions().width, Platform.OS === 'web' ? WEB_COL : undefined);      // tablets and computers: a sheet keeps a readable width
+  return <Modal {...p} animationType={rm ? 'none' : p.animationType ?? 'none'}>{over || typed ? <View style={{ flex: 1, paddingBottom: room }}>{over ? at.kids : p.children}{room > 0 ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: room, backgroundColor: over && !sheet ? 'rgba(0,0,0,.5)' : at.ground ?? C.bg }}>{sheet && at.width ? <View style={{ flex: 1, width: at.width, alignSelf: 'center', backgroundColor: C.bg }} /> : null}</View> : null}</View> : p.children}</Modal>;
 }
 const ND = true;  // native driver for transform / opacity
 
