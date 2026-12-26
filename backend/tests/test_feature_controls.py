@@ -66,6 +66,7 @@ FINE = {"handySafe", "safeWord", "lookColourSafe", "staffBuild", "studioSafeZone
         "privateChatMode",   # what two people agreed stays in force with the switch OFF; OFF only means no new chat can be set so (vibeloop1 looked, 16 Dec)
         "siteReport",   # public-site report button (vibeloop9 21 Dec); OFF = no button on the website, in-app reporting stays on; no safety path closed
 
+        "warmClock", "doorClock",   # a food order's minutes and an order's times as a drawn clock; "clock" only contains "lock". No protection is switched off (LoopVib15 looked, 26 Dec)
         "abuseRadar",   # next phase #41: staff report map only; turning it off closes no safety path (vibeloop3 looked, 21 Dec)
         "privateGuard",   # vibeloop9 engine: a hint on the person's own phone before a card or ID number is sent; OFF = no hint, as before. No protection is switched off (vibeloop1 looked, 26 Dec)
         "walkUnlock",   # next phase #24: shop offers on arrival; "unlock" is not a lock or safety control (vibeloop3 looked, 21 Dec)
