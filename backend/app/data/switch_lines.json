@@ -6416,5 +6416,6 @@
   "walkHome": {"name": "Walk me home", "line": "Chosen friends stay with a person on the way. Whoever lets go of the button is asked first, then the friends are told."},
   "fanRiver": {"name": "Fan river", "line": "A person's real followers as lights in a river. A name is shown only for a follower who said yes to it."},
   "skillReel": {"name": "Skill film", "line": "Photos of your own work become a short opening like in a film, with your name and your craft. Nothing leaves the phone."},
-  "roomKey": {"name": "Room key", "line": "A stay the owner said yes to, shown as a key of glass over the real photo. It opens no real door, and says so."}
+  "roomKey": {"name": "Room key", "line": "A stay the owner said yes to, shown as a key of glass over the real photo. It opens no real door, and says so."},
+  "avatarWorkshop": {"name": "3D workshop", "line": "Staff can have invented 3D people drawn on our own server by a free program, one at a time. People see nothing of it."}
 }

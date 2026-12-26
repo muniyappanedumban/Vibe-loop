@@ -63,7 +63,7 @@ def value(db, u, k):
 def ready(db: Session, u: M.User) -> None:
     from .adult import need_adult
     from .realtime import feature
-    if not feature(db, u, K.KEY): raise HTTPException(404, "Not available")
+    if not feature(db, u, "myAvatar"): raise HTTPException(404, "Not available")
     need_adult(u, "Your own avatar is for people of 18 and over")
 
 
@@ -160,9 +160,11 @@ def export(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 def counts(a: M.User = Depends(perm("config.read")), db: Session = Depends(get_db)):
     """How many, and nothing about anyone."""
     from . import engine_packs as EP
-    by = {"photo": 0, "hand": 0}; total = 0
-    for (v,) in db.execute(select(M.KV.value["made"].as_string()).where(M.KV.ns == K.NS)): total += 1; by[v if v in by else "hand"] += 1
-    return {"total": total, "fromPhotos": by["photo"], "byHand": by["hand"], "files": all(EP.wanted(db, p) and EP.here(p) for p in ("eye", "face"))}
+    by = {"photo": 0, "hand": 0}; total = 0; words = {"good": 0, "fair": 0, "weak": 0}
+    for v, w in db.execute(select(M.KV.value["made"].as_string(), M.KV.value["quality"]["word"].as_string()).where(M.KV.ns == K.NS)):
+        total += 1; by[v if v in by else "hand"] += 1
+        if v == "photo" and w in words: words[w] += 1
+    return {"total": total, "fromPhotos": by["photo"], "byHand": by["hand"], "words": words if sum(words.values()) >= 10 and not any(0 < n < 3 for n in words.values()) else None, "files": all(EP.wanted(db, p) and EP.here(p) for p in ("eye", "face"))}
 
 
 _last = 0.0

@@ -38,6 +38,7 @@ NOBODY = {"rajiTopicLines", "rajiTextVersions", "rajiFairTests", "trainTwoPeople
           "joinEditions",      # the fee of a creator or brand level (special_accounts.py): asked for the whole, the person through pay_edition_fee
           "rentalRecord",      # a rental's papers and return record: one rule for both sides of a booking (mobility.py)
           "brandDesk",     # staff: one section for every brand (brand_desk.py)
+          "avatarWorkshop",   # staff: the 3D workshop has no person's screen (people3d.py)
           "quietAccount",  # staff: an account reads but does not post for some days; asked when a report is decided (suspend_days.py)
           "jobsDesk",      # staff: holding back or waking an automatic job (job_control.py)
           "rajiSources",      # the hourly round reads the admin's pages for everybody (raji_trust.read_pages); whether an answer shows its source is asked per person

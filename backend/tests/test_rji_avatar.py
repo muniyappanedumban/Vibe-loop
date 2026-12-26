@@ -106,7 +106,7 @@ def test_text_to_video_waits_until_an_engine_is_installed_then_renders(client, r
     with SessionLocal() as db:
         row = db.scalars(select(M.KV).where(M.KV.ns == "rji", M.KV.key.like("studio:%:" + j.json()["id"]))).one()
         rji_studio._work(db, row); v = dict(row.value)
-        assert v["status"] == "done" and v["out"].endswith(".mp4") and v["ai"] is True
+        assert v["status"] == "done" and v["workSec"] >= 0 and v["sec"] == 3 and v["out"].endswith(".mp4") and v["ai"] is True
         assert db.get(M.MediaFile, v["out"].split("/")[-1].split(".")[0]).scan_status == "pending"
     # switched off again: a queued job waits, it is never faked
     client.put("/admin/rji/studio", headers=admin, json={"textToVideo": False})
