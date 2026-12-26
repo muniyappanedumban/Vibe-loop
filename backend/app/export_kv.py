@@ -30,6 +30,7 @@ def _winner(v): return {**some("name", "location", "skills", "profession", "cons
 
 # namespace -> (where the person's id is, what is given). "{u}" is the whole key, "x:{u}" a fixed start, "{u}:*" and "*:{u}" a part; "=field" is value[field].
 GIVEN = {
+    "shoppayout": (["hold:driver:{u}", "fix:driver:{u}:*", "sent:driver:{u}:*"], some("on", "ref", "n", "why", "at", "state", "backAt")),      # their delivery money: what was sent, corrected or held
     "join": (["{u}"], some("state", "why", "kind", "place", "amount", "at", "openAt")),      # the joining fee: what was asked and how the account was opened
     "resume": (["{u}"], lambda v: {"stoppedAt": {k: x[0] for k, x in v.items()}}),      # where they stopped in long videos (seconds, by Drop)
     "servicepay": (["{u}:*", "*:{u}:*"], some("title", "amount", "at")),      # the price of a booked service

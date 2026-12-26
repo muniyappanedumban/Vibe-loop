@@ -30,6 +30,11 @@ def shop(client, riya, on):
         if x := db.get(M.KV, ("shop", "money")): db.delete(x)
         db.commit()
 
+def bank(db, uid, state="verified"):
+    """The person's payout details, as our staff checked them on the Payouts page."""
+    from app.payouts import CreatorKyc
+    db.merge(CreatorKyc(creator_id=uid, legal_name="Test", pan_enc="x", status=state)); db.flush()
+
 RULES = [{"kind": "sale_fee", "bps": 1000, "gstBps": 1800, "on": True}, {"kind": "delivery", "amount": 4000, "gstBps": 1800, "on": True}, {"kind": "buyer_fee", "amount": 500, "gstBps": 1800, "on": True}, {"kind": "packing", "amount": 1000, "on": True}]
 def order(db, shop, pay="upi", service="standard", own=False, offers=(), qty=2) -> tuple:
     """An order as shop_orders.make() keeps it."""
@@ -85,7 +90,9 @@ def test_a_store_is_paid_once_and_owes_after_later_money_back(shop):
     with SessionLocal() as db:
         o, p = order(db, shop); step(db, o, p, "packed", "delivered"); r = db.scalar(select(S.ShopSettlement).where(S.ShopSettlement.part_id == p.id))
         with pytest.raises(Exception, match="Nothing is ready"): SP.send(db, shop["id"], "UTR-1", "anu")
-        r.state = "ready"; db.flush(); assert SP.send(db, shop["id"], "UTR-1", "anu") == 19000 and r.state == "paid" and r.amount == 0 and "shop_payable" not in books(db, p.id, shop["id"])
+        r.state = "ready"; bank(db, shop["owner"], "pending")
+        with pytest.raises(Exception, match="isn't checked yet"): SP.send(db, shop["id"], "UTR-1", "anu")      # 27 Dec: no money is written down as sent to an account nobody checked
+        assert r.amount == 19000 and r.state == "ready"; bank(db, shop["owner"]); assert SP.send(db, shop["id"], "UTR-1", "anu") == 19000 and r.state == "paid" and r.amount == 0 and "shop_payable" not in books(db, p.id, shop["id"])
         SP.money_back(db, p.id, {"p1": 1}, "Spoilt", "problem-9", "u1"); assert r.state == "ready" and r.amount == -9000
         with pytest.raises(Exception, match="Nothing is ready"): SP.send(db, shop["id"], "UTR-2", "anu")
         db.rollback()
@@ -179,7 +186,7 @@ def test_money_comes_after_the_days_and_a_complaint_holds_one_order(shop, on):
         for o, p in (a, b): step(db, o, p, "packed", "delivered"); r = db.scalar(select(S.ShopSettlement).where(S.ShopSettlement.part_id == p.id)); r.at -= 2 * SP.DAY; rs.append(r)
         pr = S.ShopProblem(part_id=b[1].id, buyer_id=b[0].buyer_id, what="spoilt", want="money"); db.add(pr); db.flush(); SP.sweep(db); assert [r.state for r in rs] == ["waiting", "waiting"]      # its day hasn't come
         for r in rs: r.sums = {**r.sums, "comes": 1}
-        db.flush(); SP.sweep(db); assert [r.state for r in rs] == ["ready", "waiting"]; pr.state = "agreed"; SP.on_problem(db, *b, pr); SP.on_problem(db, *b, pr); db.flush(); SP.sweep(db); assert rs[1].state == "ready" and rs[1].amount == 0 and SP.send(db, shop["id"], N("UTR"), "anu") == 19000
+        db.flush(); SP.sweep(db); assert [r.state for r in rs] == ["ready", "waiting"]; pr.state = "agreed"; SP.on_problem(db, *b, pr); SP.on_problem(db, *b, pr); db.flush(); SP.sweep(db); assert rs[1].state == "ready" and rs[1].amount == 0 and not bank(db, shop["owner"]) and SP.send(db, shop["id"], N("UTR"), "anu") == 19000
         for r in rs: db.delete(r)
         db.commit()
 
@@ -264,8 +271,8 @@ def test_the_desk_says_what_is_written_down(client, admin, shop):
     with SessionLocal() as db:
         ps = []
         for _ in range(2): o, p = order(db, shop); step(db, o, p, "packed", "delivered"); db.scalar(select(S.ShopSettlement).where(S.ShopSettlement.part_id == p.id)).state = "ready"; ps.append(p.id)
-        pr = S.ShopProblem(part_id=ps[0], buyer_id=o.buyer_id, what="damaged", text="broken", want="money", state="open"); db.add(pr); db.commit()
-    v = client.get(f"/admin/shop/desks/to-stores/{shop['id']}", headers=admin).json(); assert [f[2]["paise"] for f in v["facts"]] == [19000, 19000] and "Waits for a complaint" in {r[5] for r in v["table"]["rows"]}
+        pr = S.ShopProblem(part_id=ps[0], buyer_id=o.buyer_id, what="damaged", text="broken", want="money", state="open"); db.add(pr); bank(db, shop["owner"]); db.commit()
+    v = client.get(f"/admin/shop/desks/to-stores/{shop['id']}", headers=admin).json(); assert [f[2]["paise"] for f in v["facts"] if isinstance(f[2], dict)] == [19000, 19000] and "Waits for a complaint" in {r[5] for r in v["table"]["rows"]}
     row = next(r for r in client.get("/admin/shop/desks/to-stores", headers=admin).json()["rows"] if r["id"] == shop["id"]); assert [c["paise"] for c in row["cells"][3:5]] == [19000, 19000]
     old = _act(client, admin, "to-stores", shop["id"], "sent", ref=N("UTR"), amount=38000); assert old.status_code == 409 and "190.00 now" in old.text
     with SessionLocal() as db:
@@ -318,6 +325,8 @@ def test_test_money_stays_a_test_in_the_books(shop):
         from app.models_shop_drivers import ShopJob as J
         js = []
         for test in (True, False): o, p = order(db, shop); db.get(M.Order, o.pay_order_id).test_mode = test; j = J(order_ref=p.id, work="stores", store_id=shop["id"], driver_id=u, state="delivered", pay_paise=500, over_at=1); db.add(j); db.flush(); js.append(j.id)
+        with pytest.raises(Exception, match="isn't checked yet"): SP.send_driver(db, u, N("UTR"), "anu")
+        kv_put(db, "money", "kyc", {"required": False}); assert SP.bank_ok(db, u); kv_put(db, "money", "kyc", {"required": True}); assert not SP.bank_ok(db, u); bank(db, u)      # the one way round that was there: finance, two people
         assert SP.send_driver(db, u, N("UTR"), "anu") == 1000 and [db.scalar(select(E.test_mode).where(E.idem == "shopjob:" + i)) for i in js] == [True, False]; db.rollback()
 
 
@@ -341,7 +350,7 @@ def test_a_delivery_person_is_paid_by_the_rule_and_hands_over_the_cash(client, a
     with SessionLocal() as db:
         s = db.get(S.ShopStore, shop["id"]); u = _fresh(db); o, p = order(db, shop, "cash"); SO._driver(db, o, p, s, "accepted", "packed"); j = db.scalar(select(J).where(J.order_ref == p.id)); assert (j.pay_paise, j.cash_paise) == (3000, o.total)
         j.driver_id, j.state, j.cash_taken, j.over_at = u, "delivered", j.cash_paise, 1; step(db, o, p, "packed", "delivered"); b = books(db, p.id, o.id); assert b["receivable"] == o.total == SP.cash_with(db, u)[u]
-        assert SP.send_driver(db, u, N("UTR"), "anu") == 3000 and SP.cash_with(db)[u] == o.total; db.commit(); total = o.total
+        bank(db, u); assert SP.send_driver(db, u, N("UTR"), "anu") == 3000 and SP.cash_with(db)[u] == o.total; db.commit(); total = o.total
     cash = lambda n, ref: client.post(f"/admin/shop/desks/to-drivers/{u}", headers=admin, json={"action": "cash", "reason": R, "values": {"amount": n, "ref": ref}}).status_code  # noqa: E731
     ref = N("slip"); assert cash(total + 1, ref) == 409 and cash(0, ref) == 409 and cash(1000, ref) == 200 and cash(1000, ref) == 409
     d = client.get(f"/admin/shop/desks/to-drivers/{u}", headers=admin).json(); assert d["facts"][1][2] == {"paise": total - 1000} and cash(total - 1000, N("slip")) == 200
