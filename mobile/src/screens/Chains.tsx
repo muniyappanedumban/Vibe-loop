@@ -4,6 +4,7 @@ import { useOneSound } from '../lib/oneSound';
 import { vfs } from '../theme/tokens';
 import { AllAnswers } from '../components/StoryMore';
 import { StoryLine } from '../components/StoryLine';
+import { ChainRing } from '../engines/ChainRing';
 import { useSwitch } from '../lib/config';
 import { t as $t } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
@@ -50,7 +51,7 @@ import { Mo } from '../lib/motionKit';
 export const BlinkChain = withParams(BlinkChainScreen, ['id'], 'Story chain');
 function BlinkChainScreen({ navigation, route }: any) {
   const ins = useSafeAreaInsets(); const [chain, setChain] = useState<{ rootId: string; open: boolean; frames: any[] } | null>(null); const [err, setErr] = useState('');
-  const [i, setI] = useState(0); const [ran, setRan] = useState(false); const [held, setHeld] = useState(false); const allOn = useSwitch('storyAddYours'); const [grid, setGrid] = useState(true);
+  const [i, setI] = useState(0); const [ran, setRan] = useState(false); const [pressed, setHeld] = useState(false); const allOn = useSwitch('storyAddYours'); const [grid, setGrid] = useState(true); const ring = useSwitch('chainFilm'), [paused, setPaused] = useState(false), held = pressed || (ring && paused);      // chainFilm (OFF): the chain as one film with a ring
   const read = () => { setErr(''); call<any>('GET', `/chains/${route?.params?.id}`).then(setChain).catch(e => setErr(e.message)); };
   useEffect(read, [route?.params?.id]);
   useEffect(() => { setRan(false); }, [i]);
@@ -73,8 +74,9 @@ function BlinkChainScreen({ navigation, route }: any) {
       </View>
       {isVideoUrl(f.mediaUrl) ? <KeptSpeaker style={{ position: 'absolute', right: 9, top: ins.top + 72 }} /> : null}
       <View style={st.center} pointerEvents="none"><Text style={st.text}>{f.text}</Text></View>
-      {chain.open ? <View style={[st.bottom, { bottom: ins.bottom + 24 }]}>
-        <Btn title={last ? 'Add your frame to the chain' : 'Add your frame'} icon="plus" onPress={() => navigation.navigate('NewPost', { mode: 'story', chainOf: chain.rootId })} />
+      {chain.open || ring ? <View style={[st.bottom, { bottom: ins.bottom + 24 }, ring ? { gap: S.md } : null]}>
+        {ring ? <ChainRing frames={chain.frames} at={i} playing={!paused} ended={last} onPlay={() => { if (last) { setPaused(false); if (i) setI(0); else setRan(false); } else setPaused(x => !x); }} onJump={n => { setPaused(false); setRan(false); setI(n); }} /> : null}
+        {chain.open ? <Btn title={last ? 'Add your frame to the chain' : 'Add your frame'} icon="plus" onPress={() => navigation.navigate('NewPost', { mode: 'story', chainOf: chain.rootId })} /> : null}
       </View> : null}
     </View>
   );

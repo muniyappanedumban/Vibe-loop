@@ -2,11 +2,7 @@
 import datetime as dt
 from app import festival_looks as F, state_holidays as H
 from app.geo_india import STATES
-from tests.test_festival_looks import _at, _clean, _on, _state as _was      # noqa: F401
-
-def _state(st):
-    from app.cache import cache
-    _was(st); cache.clear()      # the account is read again
+from tests.test_festival_looks import _at, _clean, _on, _state      # noqa: F401
 
 
 def test_the_lists_are_official_and_whole():

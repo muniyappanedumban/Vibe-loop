@@ -1,4 +1,5 @@
 // Earn → Costs and profit: what came in, what it cost, who supports me, and an estimate. Every number is the server's. OFF: features.creatorBooks.
+import { MoneyTop } from '../components/MoneyTop';
 import { sayWith } from '../lib/sayWith';
 import { ListLoading, EmptyNote } from '../components/ListStates';
 import { vsp } from '../theme/tokens';
@@ -53,12 +54,12 @@ function MonthView({ show }: { show: any }) {
       <Btn small kind="ghost" title={$t("app.screens.CreatorBooks.later", "Later")} disabled={m >= monthNow()} onPress={() => { setAsk(null); setM(monthBy(m, 1)); }} />
     </View>
     {wait ?? <>
-      <Card style={{ marginTop: S.md }}>
+      <MoneyTop who="creator books" label={$t("app.screens.CreatorBooks.left_over", "Left over")} amount={`${a!.net < 0 ? '−' : ''}${rupees(Math.abs(a!.net))}`} note={`${$t("app.screens.CreatorBooks.after_fee", "What you earned is after LoopVib’s fee and refunds. Fee this month:")} ${rupees(a!.fee)}`} parts={[{ name: $t("app.screens.CreatorBooks.you_earned", "You earned"), value: a!.revenue }, { name: $t("app.screens.CreatorBooks.your_costs", "Your costs"), value: a!.costs }]} style={{ marginTop: S.md }}><Card style={{ marginTop: S.md }}>
         {sum($t("app.screens.CreatorBooks.you_earned", "You earned"), a!.revenue)}
         {sum($t("app.screens.CreatorBooks.your_costs", "Your costs"), a!.costs)}
         {sum($t("app.screens.CreatorBooks.left_over", "Left over"), a!.net, true)}
         <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.CreatorBooks.after_fee", "What you earned is after LoopVib’s fee and refunds. Fee this month:")} {rupees(a!.fee)}</Text>
-      </Card>
+      </Card></MoneyTop>
       <Section title={$t("app.screens.CreatorBooks.costs_in_this_month", "Costs in this month")}>
         {a!.items.length ? a!.items.map(x => <Card key={x.at} style={{ marginBottom: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><View style={{ flex: 1 }}><Text style={T.body}>{rupees(x.amount)}</Text>{x.note ? <Text style={T.small}>{x.note}</Text> : null}</View>

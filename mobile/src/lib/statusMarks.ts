@@ -1,8 +1,8 @@
 /** Owner 15 Dec: three round message-status styles of our own (features.msgMarks, OFF).
  *  Admin turns the master on and each style on or off; each person picks one of the allowed styles or keeps the classic ticks. */
-export type MarkStyle = 'ticks' | 'rings' | 'face' | 'words';
-export const MARK_STYLES = ['rings', 'face', 'words'] as const;
-const FLAG: Record<(typeof MARK_STYLES)[number], string> = { rings: 'msgMarksRings', face: 'msgMarksFace', words: 'msgMarksWords' };
+export type MarkStyle = 'ticks' | 'rings' | 'face' | 'words' | 'loop';
+export const MARK_STYLES = ['rings', 'face', 'words', 'loop'] as const;
+const FLAG: Record<(typeof MARK_STYLES)[number], string> = { rings: 'msgMarksRings', face: 'msgMarksFace', words: 'msgMarksWords', loop: 'msgMarksLoop' };
 export function allowedMarks(f: Record<string, any> | undefined): MarkStyle[] {
   if (!f || f.msgMarks !== true) return [];
   return MARK_STYLES.filter(k => f[FLAG[k]] === true);
