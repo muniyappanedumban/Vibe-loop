@@ -18,6 +18,7 @@ import { AddYoursCard } from '../components/StoryMore';
 import { StoryLine } from '../components/StoryLine';
 import { HandSigns, useHandSigns, type HandAct } from '../engines/HandSigns';
 import { HandsFreeChip, QuizSays, quizWord, useHandsFree } from './MoreParts';
+import { LightStatusBar } from '../components/LightStatusBar';
 import { hideBars } from '../lib/videoBars';
 import { play, usePlayerCfg, usePlaying } from '../lib/playingNow';
 import { videosFor } from '../lib/playing';
@@ -914,6 +915,7 @@ export function Motion({ navigation }: any) {
       {pullErr ? <Text accessibilityRole="alert" style={{ position: 'absolute', top: ins.top + 80, alignSelf: 'center', color: readable(C.danger), backgroundColor: C.danger, borderRadius: 12, overflow: 'hidden', paddingHorizontal: S.md, paddingVertical: vsp(5), fontWeight: '700' }}>{$t("app.screens.Social.couldn_t_refresh_pull_to_try_again", "Couldn’t refresh. Pull to try again.")}</Text> : null}
       <OfflinePill style={{ position: 'absolute', top: ins.top + 50, left: 20 }} />
       {simple || clean ? null : <View style={{ position: 'absolute', top: ins.top + 50, right: 16 }}><SearchEntry navigation={navigation} from="flicks" dark /></View>}
+      <LightStatusBar />
       {clean ? null : <HandsFreeChip hf={hf} top={handsTop} />}
       {signsOn && focused ? <HandSigns top={signsTop} onAct={bySign} /> : null}
       {hint && !clean && reels.length > 1 ? <SwipeHint /> : null}
