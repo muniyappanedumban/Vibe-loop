@@ -570,10 +570,12 @@ def form_page(code: str, req: Request, db: Session = Depends(get_db)):
     from .realtime import feature
     from .lead_billing import apply_fee
     from .routes_leadforms import _by_code
-    if not re.fullmatch(r"[A-Za-z0-9_-]{8,40}", code) or feature(db, None, "leadForms") is not True: return not_found(req)
+    if not re.fullmatch(r"[A-Za-z0-9_-]{8,40}", code): return not_found(req)
     try: _, f = _by_code(db, code)
     except HTTPException: return not_found(req)
-    c = cfg(req); play = c["play"]; get = f'<p>{store_buttons(c)}</p>' if play or c["ios"] else ""; who = db.get(M.User, f.owner_id).name; to = f"open/LeadFormFill?code={code}"
+    who = db.get(M.User, f.owner_id)
+    if who is None or feature(db, who, "leadForms") is not True: return not_found(req)      # the switch as it stands for the business that asks
+    c = cfg(req); play = c["play"]; get = f'<p>{store_buttons(c)}</p>' if play or c["ios"] else ""; who = who.name; to = f"open/LeadFormFill?code={code}"
     fb = f";S.browser_fallback_url={quote(play, safe='')}" if play else ""
     url = f"intent://{to}#Intent;scheme=loopvib;package=app.vibeloop.mobile{fb};end" if "Android" in req.headers.get("user-agent", "") else f"loopvib://{to}"
     asks = ", ".join([{"pin": "PIN code"}.get(x, x.replace("_", " ").capitalize()) for x in f.spec.get("fields", [])] + [q["label"] for q in f.spec.get("questions", [])])

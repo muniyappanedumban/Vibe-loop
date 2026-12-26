@@ -313,7 +313,7 @@ KEPT = {
         "GET /addons/b4/mentorships/{mid}/notes", "POST /addons/b4/mentorships/{mid}/notes",
     ],
     "not a person: a brand's, form's, file's or event's name; a lead form of somebody gone is closed by no_sale": [
-        "GET /brands/{bid}", "GET /brands/{bid}/drops", "GET /f/{code}", "GET /glow/brand-drops", "GET /measure/px.gif", "POST /ads/app-events", "POST /f/{code}",
+        "GET /brands/{bid}", "GET /brands/{bid}/drops", "GET /f/{code}", "GET /_site/form/{code}", "GET /glow/brand-drops", "GET /measure/px.gif", "POST /ads/app-events", "POST /f/{code}",
         "POST /measure/conversions", "POST /transfers",
     ],
     "not a person: a place, plan, gift, tier, campaign, form, file, brand or Hood has that name; or one's own business": [

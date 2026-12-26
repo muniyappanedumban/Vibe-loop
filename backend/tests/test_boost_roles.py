@@ -285,6 +285,7 @@ def test_every_other_door_to_a_business_is_under_business():
         "onetap_requests.py:put_shop /me/onetap-shop",
         "onetap_requests.py:requests /onetap/requests",
         "onetap_requests.py:send /onetap/requests",
+        "public_site.py:form_page /form/{code}",      # read by vibeloop1, 26 Dec: a lead form's public page says what GET /f/{code} says, to anyone with the link; it changes nothing
         "public_site.py:invite /qr/{token}",      # reviewed (vibeloop1, 15 Dec): a static "open in the app" page; reads no business and no group, flagged by a shared helper name
         "rji_agent.py:do_it /rji/do",      # reviewed (vibeloop8): only plans a change to the person's own setting (settings_registry), writes nothing; flagged by a bare name
         # R192 RAJI (vibeloop10), reviewed: /rji/ads/* enforce a real business-role check via rji_content._ads_access (biz_access.role_in + GRANTS),
