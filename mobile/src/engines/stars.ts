@@ -1,0 +1,51 @@
+// The star map (features.starMap, OFF; owner yes 26 Dec 2026): hold the phone up and see the names of what is there: stars, figures, planets, the moon, the 27 nakshatras. No picture is taken, no network is used;
+// the phone's own compass and level sensors say where it points, and without them one moves the sky with a finger. The table is in starData.ts. Pure (test/engines26s.test.ts).
+import { moon, moonFace, planet, PLANETS, seen, sun, type Planet, type Seen } from './astro';
+import { FIGURES, NAKSHATRA_STARS, STAR_NAMES, STARS } from './starData';
+
+export type Star = { ra: number; de: number; m: number; c: number };
+export function decode(): Star[] { const out: Star[] = []; for (let i = 0; i < STARS.length; i += 9) out.push({ ra: parseInt(STARS.slice(i, i + 3), 36) / 100, de: parseInt(STARS.slice(i + 3, i + 6), 36) / 100 - 90, m: parseInt(STARS.slice(i + 6, i + 8), 36) / 10 - 1.5, c: +STARS[i + 8] }); return out; }
+export const TINT = ['#BFD4FF', '#EAF1FF', '#FFF8E8', '#FFE3B8', '#FFC79A'];
+/** What a figure is called in the world and in India. */
+export const FIGURE_NAME: Record<string, [string, string]> = { Ori: ['Orion', 'Kalapurusha'], Tau: ['Bull', 'Vrishabha'], Gem: ['Twins', 'Mithuna'], Aur: ['Charioteer', 'Sarathi'], CMa: ['Great Dog', 'Brihat Lubdhaka'], CMi: ['Little Dog', 'Laghu Lubdhaka'], Leo: ['Lion', 'Simha'], Vir: ['Maiden', 'Kanya'], Boo: ['Herdsman', 'Bhutapa'], CrB: ['Northern Crown', 'Uttara Mukuta'], Sco: ['Scorpion', 'Vrishchika'],
+  Sgr: ['Archer', 'Dhanu'], Lib: ['Scales', 'Tula'], Aql: ['Eagle', 'Garuda'], Cyg: ['Swan', 'Hamsa'], Lyr: ['Lyre', 'Veena'], Peg: ['Winged Horse', 'Mahashva'], And: ['Andromeda', 'Devayani'], Cas: ['Cassiopeia', 'Sharmishtha'], Per: ['Perseus', 'Yayati'], UMa: ['Great Bear', 'Saptarishi'], UMi: ['Little Bear', 'Laghu Saptarishi'], Cru: ['Southern Cross', 'Trishanku'], Cen: ['Centaur', 'Narashva'], Crv: ['Crow', 'Hasta'],
+  Ari: ['Ram', 'Mesha'], Cap: ['Sea Goat', 'Makara'], Aqr: ['Water Bearer', 'Kumbha'], Psc: ['Fishes', 'Meena'], Cnc: ['Crab', 'Karka'], Hya: ['Water Snake', 'Vasuki'], Del: ['Dolphin', 'Dhanishta'], Dra: ['Dragon', 'Kaliya'], Her: ['Hercules', 'Shauri'], Oph: ['Serpent Bearer', 'Bhujangadhara'], Lep: ['Hare', 'Shasha'], Cep: ['Cepheus', 'Vrishaparva'], Vel: ['Sails', 'Naukapata'], Car: ['Keel', 'Nauka'], Gru: ['Crane', 'Baka'],
+  PsA: ['Southern Fish', 'Dakshina Matsya'], Cet: ['Whale', 'Timingila'], Tri: ['Triangle', 'Trikona'], Eri: ['River', 'Vaitarani'], Pup: ['Stern', 'Naukaprishtha'] };
+export const PLANET_NAME: Record<Planet | 'sun' | 'moon', [string, string]> = { sun: ['Sun', 'Surya'], moon: ['Moon', 'Chandra'], mercury: ['Mercury', 'Budha'], venus: ['Venus', 'Shukra'], mars: ['Mars', 'Mangala'], jupiter: ['Jupiter', 'Guru'], saturn: ['Saturn', 'Shani'] };
+export const NAKSHATRAS = ['Ashwini', 'Bharani', 'Krittika', 'Rohini', 'Mrigashira', 'Ardra', 'Punarvasu', 'Pushya', 'Ashlesha', 'Magha', 'Purva Phalguni', 'Uttara Phalguni', 'Hasta', 'Chitra', 'Swati', 'Vishakha', 'Anuradha', 'Jyeshtha', 'Mula', 'Purva Ashadha', 'Uttara Ashadha', 'Shravana', 'Dhanishta', 'Shatabhisha', 'Purva Bhadrapada', 'Uttara Bhadrapada', 'Revati'];
+
+type V3 = [number, number, number]; const RAD = Math.PI / 180, dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], len = (a: V3) => Math.hypot(a[0], a[1], a[2]), unit = (a: V3): V3 => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+/** The phone's three sides written in east, north, up. */
+export type Hold = { x: V3; y: V3; z: V3 };
+/** From what the level sensor and the compass say (device axes: right, top, out of the glass). `level` points up when the phone lies still. Null when the two can't tell a direction. */
+export function holdOf(level: V3, compass: V3): Hold | null { const u = unit(level), e0 = cross(compass, u); if (len(level) < 0.2 || len(e0) < 4) return null; const e = unit(e0), n = cross(u, e); return { x: [e[0], n[0], u[0]], y: [e[1], n[1], u[1]], z: [e[2], n[2], u[2]] }; }
+/** When there is no compass: a direction and a height moved with the finger, the phone held straight. */
+export function holdAt(dir: number, up: number): Hold { const sd = Math.sin(dir * RAD), cd = Math.cos(dir * RAD), su = Math.sin(up * RAD), cu = Math.cos(up * RAD); return { x: [cd, -sd, 0], y: [-sd * su, -cd * su, cu], z: [-sd * cu, -cd * cu, -su] }; }
+/** Calms a shaking hand: a little of the new, most of the old; a quick turn is followed quickly. */
+export const calmed = (was: V3 | null, now: V3): V3 => { if (!was) return now; const far = len([now[0] - was[0], now[1] - was[1], now[2] - was[2]]) / (len(was) || 1), k = Math.min(0.7, 0.07 + far * 0.9); return [was[0] + (now[0] - was[0]) * k, was[1] + (now[1] - was[1]) * k, was[2] + (now[2] - was[2]) * k]; };
+export const looking = (h: Hold): Seen => { const b: V3 = [-h.z[0], -h.z[1], -h.z[2]]; return { up: Math.asin(Math.max(-1, Math.min(1, b[2]))) / RAD, dir: ((Math.atan2(b[0], b[1]) / RAD) + 360) % 360 }; };
+/** Where something stands on the glass (0,0 the middle, 1 = half the width), or null when it is behind. A soft lens: straight lines near the middle, nothing torn at the edges. */
+export function onGlass(v: Seen, h: Hold, wide = 62): { x: number; y: number } | null { const cu = Math.cos(v.up * RAD), w: V3 = [cu * Math.sin(v.dir * RAD), cu * Math.cos(v.dir * RAD), Math.sin(v.up * RAD)], z = -dot(w, h.z); if (z < 0.2) return null; const k = 1 / (Math.tan(wide / 4 * RAD) * 2) * 2 / (1 + z); return { x: dot(w, h.x) * k, y: -dot(w, h.y) * k }; }
+
+export type Thing = { kind: 'star' | 'planet' | 'sun' | 'moon'; id: string; at: Seen; m: number; c?: number; n?: number; name?: [string, string]; nak?: number };
+let table: Star[] | null = null;
+/** Everything that is over the horizon now (and a little under it), brightest first. */
+export function skyNow(ms: number, lat: number, lon: number, faint = 4.3): { things: Thing[]; lines: { fig: string; a: Seen; b: Seen }[]; dark: boolean; lit: number } {
+  table ??= decode(); const at: Seen[] = table.map(s => seen(s, ms, lat, lon)), s = sun(ms, lat, lon), things: Thing[] = []; const m = moon(ms, lat, lon), f = moonFace(ms);
+  things.push({ kind: 'sun', id: 'sun', at: s, m: -26, name: PLANET_NAME.sun }, { kind: 'moon', id: 'moon', at: m, m: -12, name: PLANET_NAME.moon }); const bright: Record<Planet, number> = { venus: -4, jupiter: -2.2, mercury: 0, mars: 0.7, saturn: 0.7 };
+  for (const p of PLANETS) { const q = planet(p, ms); if (q.away > 9) things.push({ kind: 'planet', id: p, at: seen(q, ms, lat, lon), m: bright[p], name: PLANET_NAME[p] }); }
+  table.forEach((q, n) => { if (q.m <= faint || STAR_NAMES[n]) things.push({ kind: 'star', id: 's' + n, at: at[n], m: q.m, c: q.c, n, name: STAR_NAMES[n], nak: NAKSHATRA_STARS.indexOf(n) >= 0 ? NAKSHATRA_STARS.indexOf(n) : undefined }); });
+  const lines = Object.entries(FIGURES).flatMap(([fig, l]) => Array.from({ length: l.length / 2 }, (_, i) => ({ fig, a: at[l[i * 2]], b: at[l[i * 2 + 1]] }))).filter(l => l.a.up > -4 && l.b.up > -4); return { things: things.filter(t => t.at.up > -2), lines, dark: s.up < -8, lit: f.lit };
+}
+export const figureAt = (fig: string, ms: number, lat: number, lon: number): Seen => { table ??= decode(); const l = [...new Set(FIGURES[fig])].map(i => seen(table![i], ms, lat, lon)); let e = 0, n = 0, u = 0; for (const v of l) { const c = Math.cos(v.up * RAD); e += c * Math.sin(v.dir * RAD); n += c * Math.cos(v.dir * RAD); u += Math.sin(v.up * RAD); } return { up: Math.atan2(u, Math.hypot(e, n)) / RAD, dir: ((Math.atan2(e, n) / RAD) + 360) % 360 }; };
+/** The thing nearest to where one tapped, or to the ring in the middle; nothing when the sky is empty there. */
+export function nearest(things: Thing[], h: Hold, x: number, y: number, within = 0.16, wide = 62): Thing | null { let best: Thing | null = null, d = within; for (const t of things) { const p = onGlass(t.at, h, wide); if (!p || (!t.name && t.kind === 'star')) continue; const g = Math.hypot(p.x - x, p.y - y) - (t.m < 1.5 ? 0.02 : 0); if (g < d) { d = g; best = t; } } return best; }
+/** Which way to turn to find something: right or left, and up or down, in whole tens of degrees. */
+export function wayTo(h: Hold, to: Seen): { side: number; high: number } { const l = looking(h), side = ((to.dir - l.dir + 540) % 360) - 180; return { side: Math.round(side), high: Math.round(to.up - l.up) }; }
+/** The best evening hours: which planets can be seen when it is dark, and until when. */
+export function tonight(ms: number, lat: number, lon: number): { planet: Planet; from: number; to: number; best: Seen }[] {
+  const out: { planet: Planet; from: number; to: number; best: Seen }[] = [], step = 900_000, t0 = Math.floor(ms / step) * step; for (const p of PLANETS) { let from = 0, to = 0, best: Seen = { up: 0, dir: 0 }; for (let t = t0; t < t0 + 16 * 3_600_000; t += step) { if (sun(t, lat, lon).up > (p === 'venus' ? -4 : -7)) { if (from) break; continue; } const v = seen(planet(p, t), t, lat, lon); if (v.up > 8) { if (!from) from = t; to = t; if (v.up > best.up) best = v; } else if (from) break; } if (from && to - from >= step) out.push({ planet: p, from, to, best }); } return out;
+}
+/** Nights with many shooting stars, every year the same: day and month of the best night, how many an hour under a dark sky. */
+export const SHOWERS: { id: string; month: number; day: number; hour: number; from: string }[] = [{ id: 'quadrantids', month: 1, day: 3, hour: 80, from: 'Boo' }, { id: 'lyrids', month: 4, day: 22, hour: 18, from: 'Lyr' }, { id: 'eta_aquariids', month: 5, day: 6, hour: 50, from: 'Aqr' }, { id: 'perseids', month: 8, day: 12, hour: 100, from: 'Per' }, { id: 'orionids', month: 10, day: 21, hour: 20, from: 'Ori' }, { id: 'leonids', month: 11, day: 17, hour: 15, from: 'Leo' }, { id: 'geminids', month: 12, day: 14, hour: 150, from: 'Gem' }];
+export function nextShower(ms: number): typeof SHOWERS[number] & { ms: number } { const y = new Date(ms).getFullYear(); return [...SHOWERS.map(s => ({ ...s, ms: new Date(y, s.month - 1, s.day, 23, 0).getTime() })), ...SHOWERS.map(s => ({ ...s, ms: new Date(y + 1, s.month - 1, s.day, 23, 0).getTime() }))].filter(s => s.ms > ms - 12 * 3_600_000).sort((a, b) => a.ms - b.ms)[0]; }
