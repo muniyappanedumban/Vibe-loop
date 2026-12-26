@@ -60,6 +60,7 @@ NOBODY = {"rajiTextVersions", "rajiFairTests", "trainTwoPeople", "affiliatePayou
           "statusPage",      # asked with no person (public website / landing)
           "openInApp",      # asked with no person (public website / landing): the shared-link pages
           "webLanguages",      # asked with no person: the Ads Manager website words in /web-properties
+          "landingRing",      # asked with no person (public website / landing)
           "landingCounter",      # asked with no person (public website / landing)
           "deadLinks",      # asked with no person (public website / landing)
           "linkStats",      # asked with no person (public website / landing)

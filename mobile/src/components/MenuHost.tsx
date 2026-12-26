@@ -70,20 +70,23 @@ export function TopMenu({ navigation, unread, IconBtn, max }: { navigation: Nav;
   const all = menus?.top ? pick(menus.top, module).slice(0, 4) : DEFAULT_TOP;   // at most 4 so the bar never overflows
   const side0 = pick(menus?.drawer, module);
   const askOn = useConfig(s => (s.cfg.features as any).rji === true && (s.cfg.features as any).rjiEverywhere === true);   // one Ask RAJI door; only the screen's name goes with the question
+  const allOn = useConfig(s => (s.cfg.features as any).allPages === true);   // the ring of every part and the search over all pages
   const ask = () => { setDrawer(false); const st = (navigation as any).getState?.(); const here = st?.routes?.[st.index ?? 0]?.name; (navigation as any).navigate('RjiSupport', { screen: typeof here === 'string' ? here : undefined }); };
   const go = (it: Item) => { setDrawer(false); if (it.url) { if (safeUrl(it.url, menus?.allowedDomains)) Linking.openURL(it.url).catch(() => {}); } else if (it.route) navigation.navigate(it.route); };
-  const wantsMore = side0.length > 0 || askOn;
+  const wantsMore = side0.length > 0 || askOn || allOn;
   const over = max !== undefined && all.length + (wantsMore ? 1 : 0) > max;
   const { row: top, rest } = over ? keepInRow(all, Math.max(0, max! - 1)) : { row: all, rest: [] as Item[] };
   const side = [...rest, ...side0];
   return (<>
     {top.map(it => <IconBtn key={it.key} name={(it.icon as any) ?? 'spark'} label={label(strings, 'top', it)} size={40} badge={it.route === 'Notifications' ? unread || undefined : undefined} onPress={() => go(it)} />)}
-    {side.length || askOn ? <IconBtn name="more" label={$t("app.components.MenuHost.menu", "Menu")} size={40} badge={rest.some(it => it.route === 'Notifications') ? unread || undefined : undefined} onPress={() => setDrawer(true)} /> : null}
+    {side.length || askOn || allOn ? <IconBtn name="more" label={$t("app.components.MenuHost.menu", "Menu")} size={40} badge={rest.some(it => it.route === 'Notifications') ? unread || undefined : undefined} onPress={() => setDrawer(true)} /> : null}
     <MoModal transparent visible={drawer} animationType="fade" onRequestClose={() => setDrawer(false)}>
       <Pressable {...HOLDS} onAccessibilityEscape={() => setDrawer(false)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.35)', flexDirection: 'row', justifyContent: 'flex-end' }} onPress={() => setDrawer(false)} accessibilityLabel={$t("app.components.MenuHost.close_menu", "Close menu")}>
         <Pressable {...HOLDS} style={{ width: '78%', maxWidth: 340, backgroundColor: C.surface, paddingTop: vsp(56), paddingHorizontal: S.lg }} onPress={() => {}} accessibilityViewIsModal>
           <Text style={[T.h3, { marginBottom: 8 }]} accessibilityRole="header">{$t("app.components.MenuHost.menu", "Menu")}</Text>
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: S.xl }}>{askOn ? <Pressable onPress={ask} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: vsp(12) }}>
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: S.xl }}>{allOn ? <Pressable onPress={() => { setDrawer(false); navigation.navigate('AllPages'); }} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: vsp(12) }}>
+            <Icon name="compass" size={20} color={C.violet} /><Text style={[T.body, { flexShrink: 1 }]}>{$t("app.engines.AllPages.title", "All of LoopVib")}</Text></Pressable> : null}
+          {askOn ? <Pressable onPress={ask} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: vsp(12) }}>
             <Icon name="spark" size={20} color={C.violet} /><Text style={[T.body, { flexShrink: 1 }]}>{$t("app.components.MenuHost.ask_rji", "Ask RAJI")}</Text></Pressable> : null}
           {side.map(it => <Pressable key={it.key} onPress={() => go(it)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: vsp(12) }}>
             <Icon name={(it.icon as any) ?? 'spark'} size={20} color={C.violet} /><Text style={[T.body, { flexShrink: 1 }]}><Lx s={label(strings, rest.includes(it) ? 'top' : 'drawer', it)} /></Text></Pressable>)}</ScrollView>

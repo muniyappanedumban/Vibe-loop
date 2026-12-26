@@ -31,9 +31,11 @@ def apply(cfg: dict, sched: list, zone: str, now: int | None = None) -> dict:
     from .feature_registry import PROTECTED   # e2ee and Speak Up follow the admin's own ON/OFF only, also against a stored schedule
     act = [s for s in live(sched, zone, now or M.now_ms()) if s["feature"] not in PROTECTED]
     if not act: return cfg
-    feats = dict(cfg.get("features") or {})
-    for s in act: feats[s["feature"]] = bool(s["on"])
-    return {**cfg, "features": feats, "scheduledFeatures": [{"feature": s["feature"], "on": s["on"], "until": s.get("endAt"), "key": s["key"]} for s in act]}
+    feats = dict(cfg.get("features") or {}); areas = dict(cfg.get("areas") or {})
+    for s in act:
+        if s["feature"].startswith("area:"): areas[s["feature"][5:]] = bool(s["on"])      # areas.py: a whole part of the app
+        else: feats[s["feature"]] = bool(s["on"])
+    return {**cfg, "features": feats, "areas": areas, "scheduledFeatures": [{"feature": s["feature"], "on": s["on"], "until": s.get("endAt"), "key": s["key"]} for s in act]}
 
 @router.get("/admin/feature-schedules")
 def get_items(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return items(db)
@@ -42,7 +44,8 @@ def get_items(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return
 def put_items(b: list = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     import re
     from .config_resolver import BASE
-    known = set(BASE.get("features", {}))
+    from .areas import ALWAYS, AREAS, SCHEDULE
+    known = set(BASE.get("features", {})) | {SCHEDULE + k for k in AREAS if k not in ALWAYS}
     if not isinstance(b, list) or len(b) > MAX_ITEMS: raise HTTPException(400, f"Up to {MAX_ITEMS} schedules")
     keys = set()
     for s in b:

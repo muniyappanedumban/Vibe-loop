@@ -27,6 +27,11 @@ IDEAS = [
 ]
 # Post once everywhere: one switch for each outside app, so the admin can stop one without the others.
 PLATFORMS = [("crossTelegram", "Telegram"), ("crossInstagram", "Instagram"), ("crossFacebook", "Facebook Page"), ("crossThreads", "Threads"), ("crossYoutube", "YouTube")]
-NEW_KEYS = [i[1] for i in IDEAS] + [k for k, _ in PLATFORMS]
-META_ROWS = {**{i[1]: (i[2], "vibeloop4", i[3], i[4]) for i in IDEAS}, **{k: ("glow", "vibeloop4", "high", ["crossPost"]) for k, _ in PLATFORMS}}
-LINES = {**{i[1]: {"name": i[5], "line": i[6]} for i in IDEAS}, **{k: {"name": f"Post to {n}", "line": f"The person may link their own {n} and send a post there too. Needs the app keys the admin enters."} for k, n in PLATFORMS}}
+# Sharing a link or words out of LoopVib (owner 26 Dec): with shareApps on, people see only the apps the admin switched on, not every app of the phone.
+SHARE = [("shareWhatsapp", "WhatsApp"), ("shareInstagram", "Instagram"), ("shareYoutube", "YouTube"),
+         ("shareSms", "SMS"), ("shareMail", "e-mail"), ("shareOther", "all other apps of the phone")]
+NEW_KEYS = [i[1] for i in IDEAS] + [k for k, _ in PLATFORMS] + ["shareApps"] + [k for k, _ in SHARE]
+META_ROWS = {**{i[1]: (i[2], "vibeloop4", i[3], i[4]) for i in IDEAS}, **{k: ("glow", "vibeloop4", "high", ["crossPost"]) for k, _ in PLATFORMS}, "shareApps": ("both", "vibeloop2", "normal", []), **{k: ("both", "vibeloop2", "normal", ["shareApps"]) for k, _ in SHARE}}
+LINES = {**{i[1]: {"name": i[5], "line": i[6]} for i in IDEAS}, **{k: {"name": f"Post to {n}", "line": f"The person may link their own {n} and send a post there too. Needs the app keys the admin enters."} for k, n in PLATFORMS},
+         "shareApps": {"name": "Choose the apps for sharing", "line": "Share shows our own short list: a chat in Hush, copy, and only the apps switched on here. Off: the phone shows its own list of every app."},
+         **{k: {"name": f"Share to {n}", "line": f"{n[0].upper() + n[1:]} is in the Share list. " + ("The words are copied first, because that app takes none from outside." if k in ("shareInstagram", "shareYoutube") else "The person sees the message and sends it there.")} for k, n in SHARE}}

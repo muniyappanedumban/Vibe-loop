@@ -641,3 +641,5 @@ html[data-off~="adsWeb"] [aria-labelledby="aweb"] { display: none; }
 .find-list a:hover, .find-list a:focus-visible { background: var(--surface-2); }
 .find-list b { color: var(--ink); }
 .find-list span { color: var(--ink-soft); font-size: 0.95rem; }
+/* New look (landingRing): the server says it is on, so the present first screen isn't shown for a moment before the new one stands there. */
+@media (scripting: enabled) { :root[data-ring] .hero[aria-labelledby='hero-title'] > * { visibility: hidden; } }

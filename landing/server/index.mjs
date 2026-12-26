@@ -282,6 +282,7 @@ export async function hiddenPages(cfg, now = Date.now()) {
       hidden.gone = (Array.isArray(p?.modulesOff) ? p.modulesOff : []).filter(x => typeof x === 'string' && Object.hasOwn(PRODUCTS, x));
       hidden.staff = (Array.isArray(l?.hidePages) ? l.hidePages : []).filter(x => typeof x === 'string' && HIDEABLE.includes(x));
       hidden.words = wordsOf(l);
+      hidden.ring = p?.ring === true && !hidden.gone.some(x => x === 'glow' || x === 'hush');      // features.landingRing; the page itself decides again (lib/siteLook.ts ringOn)
       hidden.pages = pagesOf(hidden); known = true;
       await remember(cfg);
     }
@@ -361,13 +362,14 @@ export const shortAddress = p => (Object.hasOwn(SHORT, p.toLowerCase()) ? SHORT[
 /** The file with what staff set in the admin: the products that are off, hidden pages, search words and questions. Made once for each change, not for each visitor; the file as built stays in fileCache. */
 const made = new Map();
 async function asStaffHaveIt(cfg, file, rel, hide) {
-  const key = JSON.stringify([file.etag, hide, hidden.gone, hidden.words]); const hit = made.get(rel); if (hit?.key === key) return hit.file;
+  const key = JSON.stringify([file.etag, hide, hidden.gone, hidden.words, hidden.ring]); const hit = made.get(rel); if (hit?.key === key) return hit.file;
   const was = file.body.toString('utf8'); let text = was;
   if (rel === '/sitemap.xml') text = sitemapAsked(sitemapWithout(was, hide), hidden.words);
   else if (rel === '/llms.txt') text = llmsWithout(was, hide);
   else if (rel === '/llms-full.txt') { const help = await loadFile(join(cfg.dist, 'help/index.html')); text = llmsWith(llmsWithout(was, hide), help ? builtQuestions(help.body.toString('utf8')) : [], hidden.words); }
   else {      // the page is built once with every product: say which are off, so the styles hide them before the script has run
     if (hidden.gone.length) text = text.replace(/<html([^>]*)>/, (_, a) => `<html${a} data-off="${hidden.gone.join(' ')}">`);
+    if (hidden.ring && (rel === '/' || rel === '/index.html')) text = text.replace(/<html([^>]*)>/, (_, a) => `<html${a} data-ring="soon">`);      // the new look: no flash of the present first screen
     text = dressed(text, rel, hidden.words);
   }
   const now = text === was ? file : packed(Buffer.from(text), file.type);
