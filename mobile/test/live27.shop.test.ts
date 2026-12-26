@@ -1,5 +1,5 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { albumOf, boxOf, cityOf, DISH_KINDS, doorFacts, drawnOf, duelRounds, fetched, fitting, isDish, minuteOf, othersShares, pantry, pictureList, placeIn, sameThing, spiceOf, tableShares, timed, warmFacts, warmNow } from '../src/lib/live27/shopReal';
+import { albumOf, boxOf, cityOf, clothSaid, curtainLive, curtainSale, isCloth, jewelOf, shineOf, DISH_KINDS, doorFacts, drawnOf, duelRounds, fetched, fitting, isDish, minuteOf, othersShares, pantry, pictureList, placeIn, sameThing, spiceOf, tableShares, timed, warmFacts, warmNow } from '../src/lib/live27/shopReal';
 const step = (state: any, at: number) => ({ state, at });
 test('pictures: each once, a missing one leaves its thing without', () => {
   const p = pictureList(['a', null, 'b', 'a', 'c'], 2); assert.deepEqual(p, { list: ['a', 'b'], at: [0, -1, 1, 0, -1] });
@@ -54,4 +54,16 @@ test('spice: only real levels, calm to fire', () => {
 test('what the page says is checked', () => {
   assert.deepEqual(boxOf('can:12,chips:4,<b>:1,x:0,tub:9999'), [{ k: 'can', n: 12 }, { k: 'chips', n: 4 }]); assert.deepEqual(boxOf(4), []); assert.equal(placeIn(2, 2), null); assert.equal(placeIn(1.5, 9), null); assert.equal(placeIn('1', 9), null); assert.equal(placeIn(0, 1), 0);
   assert.equal(minuteOf('07:30'), 450); assert.equal(minuteOf('25:00'), null); assert.equal(minuteOf('24:00'), 1439); assert.equal(minuteOf(null), null);
+});
+
+test('cloth and stone: only what the store wrote', () => {
+  const f = (o: object) => Object.entries(o).map(([name, value]) => ({ name, value: String(value) }));
+  assert.ok(isCloth({ kind: 'fashion.saris' }) && isCloth({ kind: 'craft', details: f({ Cloth: 'Cotton' }) })); assert.ok(!isCloth({ kind: 'fashion.shoes', details: f({ Cloth: 'Canvas' }) }) && !isCloth({ kind: 'grocery' }) && !isCloth({}));
+  assert.deepEqual(['Kanchipuram silk with zari', 'Pure Silk', 'Cotton silk', 'Velvet', 'Blue denim', 'Polyester', ''].map(shineOf), ['Brocade', 'Silk', 'Ikat', 'Velvet', 'Denim', '', '']); assert.equal(clothSaid(f({ Colour: 'Red', Cloth: ' Khadi ' })), 'Khadi');
+  assert.deepEqual(jewelOf(f({ Stone: 'Ruby', 'Stone size': '0.5 carat', Metal: 'White gold' })), { m: 1, stone: 'Ruby', size: '0.5 carat', metal: 'White gold', k: 'white' }); assert.equal(jewelOf(f({ Stone: 'Diamond', Metal: 'Gold 22K' }))!.k, 'gold');
+  for (const s of ['No stone', 'Another stone', 'Diamond and ruby', 'Glass like diamond', 'Imitation emerald', '']) assert.equal(jewelOf(f({ Stone: s })), null, s); assert.equal(jewelOf(f({ Colour: 'Ruby' })), null);
+});
+test('the curtain: the time and the numbers of the server, and a live that really began', () => {
+  const r = { open: true, from: 5000, until: 9000, left: 3, waiting: 2, price: 100 }; assert.deepEqual(curtainSale({ ...r, now: 10_400 }, 7000), { from: 5000, until: 9000, left: 3, wait: 2, skew: 3000 }); assert.equal(curtainSale({ ...r, open: false }, 0), null);
+  const a = [{ id: 'x', title: 'Talk', at: 50, reminders: 4 }]; assert.deepEqual(curtainLive('x', a, []), { name: 'Talk', from: 50, asked: 4, go: false }); assert.deepEqual(curtainLive('x', a, [{ id: 'x', title: 'Talk', at: 50 }]), { name: 'Talk', from: 50, asked: 0, go: true }); assert.equal(curtainLive('y', a, []), null);
 });

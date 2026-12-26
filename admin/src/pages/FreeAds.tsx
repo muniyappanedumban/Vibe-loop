@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { OutsideDrafts } from './OutsideParts';
 import { Off, SwitchHere } from '../TurnOn';
 import { useSave } from './OtherApps';
 
@@ -29,7 +30,7 @@ export function AdWords({ w }: { w?: AdWordsV | null }) {
   return rows.length ? <ul className="small">{rows.map(([k, t]) => <li key={k}><b>{k}:</b> {t}</li>)}</ul> : null;
 }
 
-export function FreeAds() { return <><Rules /><Who /><Gifts /><Links /><Lines /><Order /><Parts /><Outside /></>; }
+export function FreeAds() { return <><Rules /><Who /><Gifts /><Links /><Lines /><Order /><Parts /><Outside /><OutsideDrafts /></>; }
 
 type RulesV = { perMonth: number; running: number; days: number; viewsADay: number; renewals: number; formats: string[]; places: string[]; states: string[]; review: boolean; checked: boolean };
 type RulesPage = Page & { settings: RulesV; formats: string[]; places: string[]; states: { id: string; name: string }[]; numbers: Record<'running' | 'waiting' | 'ended' | 'drafts' | 'views' | 'taps', number> };

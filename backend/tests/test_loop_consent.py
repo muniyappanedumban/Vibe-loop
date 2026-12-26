@@ -23,7 +23,7 @@ def a_copy_has_nobody(S): new(S); join(S, "m1", "m2"); c = do(S, OWNER, lambda u
 def a_member_reacts_for_oneself(S): new(S); join(S, "m1", "m2"); assert isinstance(react(S, "m1"), dict) and isinstance(react(S, "m2", memberId="m2"), dict) and rows(S) == ["m1", "m2"] and react(S, "m1") == 409
 def nobody_reacts_for_another(S):
     new(S); join(S, "m1", "m2")
-    for who in (OWNER, "m1", "m3", "usr_admin" if False else "u4"):
+    for who in (OWNER, "m1", "m3", "u4"):
         for t in ("m1", "m2", "stranger", OWNER, ""):
             if who != t: assert react(S, who, memberId=t) == 403, (who, t)
     assert react(S, OWNER) == 403 and react(S, "m3") == 403 and rows(S) == []

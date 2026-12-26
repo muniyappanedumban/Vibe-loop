@@ -347,6 +347,9 @@ def comes(o: dict, q: str, W: int, H: int) -> str:
     if o.get("how") in ("left", "right") and q == "x":
         d = max(0.2, o["until"] - o["at"]); away = f"(0-w-{o['x']})" if o["how"] == "left" else f"(W-{o['x']})"
         return f"{o['x']}+{away}*min(1,pow(max(0,1-(t-{o['at']:.4f})/{min(0.45, d / 3):.3f}),3)+pow(max(0,1-({o['until']:.4f}-t)/{min(0.3, d / 3):.3f}),2))"
+    if o.get("how") == "wave" and q == "y": return f"{o['y']}+{H * 0.004:.2f}*sin(2*PI*(t-{o['at']:.4f})/4)"      # a person breathes a little
+    if o.get("how") == "fall":      # the picture is the same again after one film height, so it falls without a jump
+        return f"mod((t-{o['at']:.4f})*{H / 8:.2f},{H})-{H}" if q == "y" else f"{W * 0.012:.2f}*sin(2*PI*(t-{o['at']:.4f})/5)"
     if o.get("how") == "nudge-" + q: return f"{o[q]}+{min(W, H) * 0.008:.2f}*sin(2*PI*(t-{o['at']:.4f})*1.4)"
     return glide(o[q], o.get(q + "To", o[q]), o["at"], o["until"])
 
@@ -360,7 +363,7 @@ def shape_of(kind: str, w: int, to: str) -> str:
 
 # ---- the last pass ------------------------------------------------------------------------------------------------------------------------
 
-def last_args(base: str, out: str, p: Project, W: int, H: int, total: float, extra: list[dict], layers: list[dict], words: str | None, sounds: list[dict], mark: tuple[str, str] | None, enc: list[str], fps: int = FPS, sound: list[str] | None = None) -> list[str]:
+def last_args(base: str, out: str, p: Project, W: int, H: int, total: float, extra: list[dict], layers: list[dict], words: str | None, sounds: list[dict], mark: tuple[str, str] | None, enc: list[str], fps: int = FPS, sound: list[str] | None = None, label: dict | None = None) -> list[str]:
     inp, g, n, v = ["-protocol_whitelist", "file", "-f", "concat", "-safe", "1", "-i", base], [], 1, "[0:v]"
     for k, e in enumerate(extra):
         d = e["until"] - e["at"]; w = max(2, round(W * e["w"] / 2) * 2)
@@ -374,7 +377,10 @@ def last_args(base: str, out: str, p: Project, W: int, H: int, total: float, ext
         else: g.append(f"[{n}:v:0]fps={FPS},{size},setsar=1,format=yuva420p{key}{see}{here}[e{k}]")
         g += [f"{v}[e{k}]overlay=x='(W-w)*{x}':y='(H-h)*{y}':eof_action=pass:enable='between(t,{e['at']:.4f},{e['until'] - 0.001:.4f})'[ve{k}]"]; v = f"[ve{k}]"; n += 1
     for k, o in enumerate(layers):
-        inp += ["-protocol_whitelist", "file", "-i", o["path"]]; g.append(f"{v}[{n}:v]overlay=x='{comes(o, 'x', W, H)}':y='{comes(o, 'y', W, H)}':eval=frame:enable='between(t,{o['at']:.4f},{o['until'] - 0.001:.4f})'[vl{k}]"); v = f"[vl{k}]"; n += 1
+        row = o.get("row"); pic = f"[{n}:v]"      # row: many pictures with their times (a person who speaks), one picture otherwise
+        inp += ["-protocol_whitelist", "file", *(["-f", "concat", "-safe", "1"] if row else []), "-i", o["path"]]
+        if row: g.append(f"[{n}:v]fps={FPS},format=rgba,setpts=PTS-STARTPTS+{o['at']:.4f}/TB[lp{k}]"); pic = f"[lp{k}]"
+        g.append(f"{v}{pic}overlay=x='{comes(o, 'x', W, H)}':y='{comes(o, 'y', W, H)}':eval=frame:{'eof_action=pass:' if row else ''}enable='between(t,{o['at']:.4f},{o['until'] - 0.001:.4f})'[vl{k}]"); v = f"[vl{k}]"; n += 1
     if words:
         inp += ["-protocol_whitelist", "file", "-f", "concat", "-safe", "1", "-i", words]; g += [f"[{n}:v]fps={FPS},format=rgba[w]", f"{v}[w]overlay=x=0:y={round(H * (CAP_AT[p.captions.place] - (0.1 if p.captions.place == "bottom" and mark and "bottom" in mark[1] else 0)))}:eof_action=pass[vw]"]; v = "[vw]"; n += 1
     if p.progress:      # how far the film is, filling from left to right
@@ -382,6 +388,8 @@ def last_args(base: str, out: str, p: Project, W: int, H: int, total: float, ext
     if mark:
         from .wm_copy import AT
         inp += ["-protocol_whitelist", "file", "-i", mark[0]]; g.append(f"{v}[{n}:v]overlay={AT[mark[1]]}[vm]"); v = "[vm]"; n += 1
+    if label: inp += ["-protocol_whitelist", "file", "-i", label["path"]]; g.append(f"{v}[{n}:v]overlay={label['x']}:{label['y']}[vs]"); v = "[vs]"; n += 1      # the small word lies over everything, the whole film
+    from .cutroom import LOUDNORM
     a, low, plain = "[0:a]", [], []
     for k, s in enumerate(sounds):
         d = s["until"] - s["at"]; inp += [*(["-stream_loop", "-1"] if s["again"] else []), "-ss", f"{s['from']:.3f}", "-t", f"{d:.3f}", *SF.ONLY, "-i", s["path"]]
@@ -393,7 +401,7 @@ def last_args(base: str, out: str, p: Project, W: int, H: int, total: float, ext
         from .timeline_render import duck_filter
         g += [f"{a}asplit=2[said][key]", "".join(low) + f"amix=inputs={len(low)}:normalize=0[bed]", duck_filter("normal")]; a = "[said]"; plain = ["[ducked]", *plain]
     if plain: g.append(a + "".join(plain) + f"amix=inputs={1 + len(plain)}:duration=first:dropout_transition=0:normalize=0[mix]"); a = "[mix]"
-    g.append(f"{a}{'loudnorm=I=-14:TP=-1.5:LRA=11,' if p.even else 'alimiter=limit=0.95,'}aresample={ARATE},apad,atrim=duration={total:.4f}[ao]")
+    g.append(f"{a}{LOUDNORM + ',' if p.even else 'alimiter=limit=0.95,'}aresample={ARATE},apad,atrim=duration={total:.4f}[ao]")
     g.append(f"{v}{f'fps={fps},' if fps != FPS else ''}format=yuv420p[vo]")
     return [*inp, "-filter_complex", ";".join(g), "-map", "[vo]", "-map", "[ao]", "-map_metadata", "-1", "-t", f"{total:.4f}", *enc, *(sound or ["-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"]), out]
 
@@ -410,7 +418,7 @@ def encoder(b: str, test: bool, fmt: str = "mp4") -> list[str]:
     return [*threads, "-c:v", "mpeg4", "-q:v", "8" if test else "3"]
 
 
-def look_over(text: str, made: float | None, want: float, size: tuple[int, int], wanted: tuple[int, int], missed: int, says_sound: bool) -> list[dict]:
+def look_over(text: str, made: float | None, want: float, size: tuple[int, int], wanted: tuple[int, int], missed: int, says_sound: bool, person: bool = False) -> list[dict]:
     """What was really found in the finished file, in plain words. `ok` false means the person should look; a broken file never gets this far."""
     black = [(float(a), float(b)) for a, b in re.findall(r"black_start:([\d.]+) black_end:([\d.]+)", text)]; peak = re.search(r"max_volume: (-?[\d.]+) dB", text); mean = re.search(r"mean_volume: (-?[\d.]+|-inf) dB", text)
     quiet = not mean or mean.group(1) == "-inf" or float(mean.group(1)) < -60; off = abs((made or 0) - want)
@@ -418,12 +426,21 @@ def look_over(text: str, made: float | None, want: float, size: tuple[int, int],
             {"key": "size", "ok": size == wanted, "says": f"{size[0]} × {size[1]}"},
             {"key": "black", "ok": not black, "says": "No black parts" if not black else "Black at " + ", ".join(f"{int(a // 60)}:{int(a % 60):02d}" for a, _ in black[:5])},
             {"key": "sound", "ok": not quiet or not says_sound, "says": ("It has no sound" if quiet else "The sound is clear") if not peak or float(peak.group(1)) < -0.1 or quiet else "The sound is very loud in places"},
-            {"key": "words", "ok": not missed, "says": "All captions are on it" if not missed else f"{missed} captions could not be drawn"}]
+            {"key": "words", "ok": not missed, "says": "All captions are on it" if not missed else f"{missed} captions could not be drawn"},
+            *([{"key": "person", "ok": True, "says": "A drawn person is in it. The mouth follows how loud the voice is"}] if person else [])]
 
 
 def _num(x: dict, k: str, lo: float, hi: float, d: float) -> float:
     from .timeline_render import _num as n
     return n(x.get(k), lo, hi, d)
+
+
+def heard_by(p: Project, total: float) -> dict[str, list]:
+    """{id of a person in the film: the voices that move that mouth}: the one a voice names, else the first person who talks. The phone shows the same (lib/people.ts talks)."""
+    who = [i for i in items(p, "overlay") if isinstance(la := (i.model_extra or {}).get("layer"), dict) and la.get("kind") == "person" and i.at < total]; out: dict[str, list] = {i.id: [] for i in who}
+    first = next((i.id for i in who if i.model_extra["layer"].get("act") != "still"), None)
+    for i in items(p, "voice") if first else []: out[b if (b := str((i.model_extra or {}).get("by") or "")) in out else first].append(i)
+    return {i.id: [] if i.model_extra["layer"].get("act") == "still" else out[i.id] for i in who}
 
 
 def run(job: dict) -> dict:
@@ -445,8 +462,15 @@ def run(job: dict) -> dict:
         p = Project.model_validate(r.value["doc"])
         try: check_files(db, job["owner"], p, set(r.value.get("lib") or []))      # asked again: a file may have been deleted or refused since
         except HTTPException as e: raise CantMake(f"{e.detail}.")
+        from . import avatar_use as U
+        if not (owner := db.get(M.User, job["owner"])): raise CantMake("The account is gone.")
+        try: U.check(db, owner, p)      # asked again: an avatar may be deleted, or people switched off
+        except HTTPException as e: raise CantMake(f"{str(e.detail).rstrip('.')}.")
+        people = {i.id: U.pictures(db, job["owner"], la["who"], la.get("wear") or "") for i in items(p, "overlay") if isinstance(la := (i.model_extra or {}).get("layer"), dict) and la.get("kind") == "person"}
+        said, by_ai = U.labels(db, job["owner"], p)
         kinds = {m.id: m.kind for m in db.scalars(select(M.MediaFile).where(M.MediaFile.id.in_({x[7:].split(".")[0] for x in files(p)})))}
-    prm = job["params"]; held: dict[str, str] = {}; total = seconds(p); over = meets(p)
+    voiced = heard_by(p, total := seconds(p)); from . import studio_person as SP
+    prm = job["params"]; held: dict[str, str] = {}; over = meets(p)
     def path(url: str) -> str:
         if url not in held:
             x = path_of(url)
@@ -475,7 +499,7 @@ def run(job: dict) -> dict:
             short = min(SF.HEIGHT[prm["quality"]], max(480, best)) if not prm.get("test") else 360      # never blown up beyond what was filmed and called more
             W, H = canvas(p.shape, short); groups: list[list[int]] = [[0]]
             for i in range(1, len(p.clips)): groups[-1].append(i) if over[i - 1] else groups.append([i])
-            go = Run(job["id"], b, len(p.clips) + sum(len(g) > 1 for g in groups) + sum(c.follow is not None for c in p.clips) + 3); parts = []
+            go = Run(job["id"], b, len(p.clips) + sum(len(g) > 1 for g in groups) + sum(c.follow is not None for c in p.clips) + sum(map(len, voiced.values())) + 3); parts = []
             for i, c in enumerate(p.clips):
                 out = os.path.join(tmp, f"c{i}.mkv"); src = picture(c.url, os.path.join(tmp, f"p{i}.pam")) if c.kind == "photo" else path(c.url)
                 go.go(clip_args(c, src, out, W, H, p.fit, c.kind == "video" and seen(c.url)[1], follow(go, c, src, seen(c.url)[0], W, H, p.fit == "fill", tmp) if c.follow else None)); parts.append(out)
@@ -494,9 +518,23 @@ def run(job: dict) -> dict:
                 extra.append({"path": picture(x["src"], os.path.join(tmp, f"b{k}.pam")) if photo else path(x["src"]), "photo": photo, "at": i.at, "until": until, "from": _num(x, "from", 0, 7200, 0), "w": _num(x, "w", 0.1, 1, 1), "x": _num(x, "x", 0, 1, 0.5), "y": _num(x, "y", 0, 1, 0.5), "see": _num(x, "see", 0, 1, 1),
                               **{q: _num(x, q, 0, 1, 0.5) for q in ("xTo", "yTo") if x.get(q) is not None}, "key": x["key"] if re.fullmatch(r"#[0-9A-Fa-f]{6}", str(x.get("key") or "")) else None})
                 if x.get("mask") in ("round", "circle") and extra[-1]["w"] < 1: extra[-1]["mask"] = shape_of(x["mask"], max(2, round(W * extra[-1]["w"] / 2) * 2), os.path.join(tmp, f"m{k}.pam"))
-            for k, i in enumerate(items(p, "overlay")):
+            png = _reads_png(b); order = {"fall": 0, "person": 1}      # falling shapes lie lowest, then people, then words and stickers
+            for k, i in sorted(enumerate(items(p, "overlay")), key=lambda x: order.get(((x[1].model_extra or {}).get("layer") or {}).get("kind") if isinstance((x[1].model_extra or {}).get("layer"), dict) else "", 2)):
                 la = (i.model_extra or {}).get("layer"); until = min(i.until, total)
                 if not isinstance(la, dict) or until <= i.at: continue
+                if la.get("kind") == "fall":
+                    if (im := SP.fall_tile(la["what"], la["colours"], int(la.get("many") or 12), W, H)) is None: continue
+                    f = os.path.join(tmp, f"l{k}.pam"); _pam(im, f); layers.append({"path": f, "x": 0, "y": 0, "how": "fall", "at": i.at, "until": until}); continue
+                if la.get("kind") == "person":
+                    heard = [0.0] * (int((until - i.at) / SP.STEP) + 1)
+                    for v in voiced.get(i.id, []):
+                        x = v.model_extra or {}; a, z = v.at, min(v.until, total)
+                        if z <= a or not seen_sound(b, path(x["src"])): go.n += 1; continue
+                        raw = os.path.join(tmp, "voice.raw"); go.go(["-ss", f"{_num(x, 'from', 0, 7200, 0):.3f}", "-t", f"{z - a:.3f}", *SF.ONLY, "-i", path(x["src"]), "-vn", "-ac", "1", "-ar", str(SP.RATE), "-f", "s16le", raw])
+                        with open(raw, "rb") as q: got = SP.loud(q.read())
+                        for n, y in enumerate(got):
+                            if 0 <= (j := round((a - i.at) / SP.STEP) + n) < len(heard): heard[j] = max(heard[j], y)
+                    layers.append(SP.track(people[i.id], la, W, H, i.at, until, heard, tmp, k, png)); continue
                 if la.get("kind") == "chart":      # owner 21 Dec: charts in videos, only while features.studioCharts is on
                     if not charts_on() or (t := chart_pic(la, W, H)) is None: missed += 1; continue
                     f = os.path.join(tmp, f"l{k}.pam"); _pam(t[0], f); layers.append({"path": f, "x": t[1], "y": t[2], "how": t[3], "at": i.at, "until": until}); continue
@@ -515,11 +553,13 @@ def run(job: dict) -> dict:
                     if x.get("hidden") or until <= i.at or not seen_sound(b, path(x["src"])): continue
                     sounds.append({"path": path(x["src"]), "at": i.at, "until": until, "from": _num(x, "from", 0, 7200, 0), "gain": _num(x, "gain", -40, 6, {"music": -12, "sfx": -6}.get(t.kind, 0)), "duck": t.kind == "music" and x.get("duck", True) is not False,
                                    "again": t.kind == "music" and x.get("again") is True, "in": _num(x, "fadeIn", 0, 10, 0), "out": _num(x, "fadeOut", 0, 10, 0)})
-            words, lost = caption_track(p, W, H, total, tmp, png=_reads_png(b)); fmt = prm.get("format") or "mp4"; mid = secrets.token_hex(12); made = os.path.join(tmp, f"{mid}.{fmt}")
-            pam = SF._mark(b, pieces[0], job, tmp); go.ask()
-            go.go(last_args(base, made, p, W, H, total, extra, layers, words, sounds, (pam, job["watermark"].get("position") or "bottom_right") if pam else None, encoder(b, bool(prm.get("test")), fmt), prm.get("fps") or FPS, sound_as(fmt, prm.get("sound") or 192)))
+            words, lost = caption_track(p, W, H, total, tmp, png=png); fmt = prm.get("format") or "mp4"; mid = secrets.token_hex(12); made = os.path.join(tmp, f"{mid}.{fmt}")
+            pam = SF._mark(b, pieces[0], job, tmp); small = None
+            if said: im, x, y = SP.label_tile(said, W, H); small = {"path": os.path.join(tmp, "said.pam"), "x": x, "y": y}; _pam(im, small["path"])
+            go.ask()
+            go.go(last_args(base, made, p, W, H, total, extra, layers, words, sounds, (pam, job["watermark"].get("position") or "bottom_right") if pam else None, encoder(b, bool(prm.get("test")), fmt), prm.get("fps") or FPS, sound_as(fmt, prm.get("sound") or 192), small))
             text = go.go([*SF.ONLY, "-i", made, "-vf", "blackdetect=d=0.5:pix_th=0.08", "-af", "volumedetect", "-f", "null", "-"])      # reads every picture and every sound: a broken file fails here
-            checks = look_over(text, probe_duration(made) if FFPROBE else None, total, SF._size(b, made), (W, H), lost, says_sound=any(c.kind == "video" and c.sound > 0 and seen(c.url)[1] for c in p.clips) or bool(sounds))
+            checks = look_over(text, probe_duration(made) if FFPROBE else None, total, SF._size(b, made), (W, H), lost, says_sound=any(c.kind == "video" and c.sound > 0 and seen(c.url)[1] for c in p.clips) or bool(sounds), person=bool(people))
             if not checks[0]["ok"] and FFPROBE: raise RuntimeError(f"the length is wrong: {checks[0]['says']}")
             face = None
             if p.cover and not prm.get("test"):
@@ -532,8 +572,8 @@ def run(job: dict) -> dict:
             for x in held.values(): release(x)
     note = "Made in the best quality your videos have" if not prm.get("test") and short < SF.HEIGHT[prm["quality"]] else None
     if missed: note = (note + ". " if note else "") + f"{missed} stickers could not be drawn"
-    got = SF._keep(job, final, mid, fmt, "video/webm" if fmt == "webm" else SF.VIDEO[fmt][2], "video")
-    if shown: got["cover"] = SF._keep(job, shown, shown_id, "jpg", "image/jpeg", "image")["out"]
+    got = SF._keep(job, final, mid, fmt, "video/webm" if fmt == "webm" else SF.VIDEO[fmt][2], "video", (says := {*said, *([U.MADE] if by_ai and not said else [])}))
+    if shown: got["cover"] = SF._keep(job, shown, shown_id, "jpg", "image/jpeg", "image", says)["out"]
     return {**got, "checks": checks, "madeAt": f"{W}x{H}", **({"note": note} if note else {})}
 
 

@@ -6,6 +6,7 @@ kept as media. Switch: features.speechInput (off by default). Without whisper/ff
 and the app keeps the keyboard.
 """
 import json, os, secrets, subprocess
+import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -44,19 +45,23 @@ def clip_to_text(db: Session, u: M.User, url: str, lang: str = "auto", max_sec: 
     if m.duration_sec and m.duration_sec > max_sec: raise HTTPException(400, f"Keep it under {max_sec} seconds")
     from .ai_stop import spend; spend(db, u, "voice")      # L1560 cost cap
     from .ai_stop import WORDS, stopped
-    if why := WORDS if stopped(db) else None if FFMPEG and captions.capable() else "Voice typing isn't available on this server yet — please type instead.":
+    from . import own_places
+    here = own_places.hears(lang, captions.capable())
+    if why := WORDS if stopped(db) else None if FFMPEG and (captions.capable() or here) else "Voice typing isn't available on this server yet — please type instead.":
         _drop(db, m, None); raise HTTPException(503, why)      # what somebody said isn't kept because we couldn't read it
     db.commit()      # nothing is held while S3 and whisper work
     src = path_of(url); base = os.path.join(media_dir(), f"stt-{secrets.token_hex(6)}"); wav = base + ".wav"
     try:
         if not src: raise HTTPException(404, "Voice clip not found")
         subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-i", src, "-t", str(max_sec), "-vn", "-ac", "1", "-ar", "16000", "-f", "wav", wav], check=True, timeout=60, capture_output=True)
-        subprocess.run([captions.whisper_bin(), "-m", captions.whisper_model(), "-f", wav, "-oj", "-of", base, "-l", lang, "-t", str(captions.THREADS), "-np"],
-                       check=True, timeout=120, capture_output=True)
-        with open(base + ".json", encoding="utf-8") as fh: data = json.load(fh)
+        if here: data = own_places.listen(wav, lang)      # a language whisper doesn't know
+        else:
+            subprocess.run([captions.whisper_bin(), "-m", captions.whisper_model(), "-f", wav, "-oj", "-of", base, "-l", lang, "-t", str(captions.THREADS), "-np"],
+                           check=True, timeout=120, capture_output=True)
+            with open(base + ".json", encoding="utf-8") as fh: data = json.load(fh)
         segs = captions.parse_whisper_json(data); heard = ((data.get("result") or {}).get("language") or None) if isinstance(data.get("result"), dict) else None
     except subprocess.TimeoutExpired: raise HTTPException(503, "That took too long — please type instead.")
-    except subprocess.CalledProcessError: raise HTTPException(422, "Couldn't hear that clearly — try again or type.")
+    except (subprocess.CalledProcessError, ValueError, httpx.HTTPError): raise HTTPException(422, "Couldn't hear that clearly — try again or type.")
     finally:
         for f in (wav, base + ".json"):
             try: os.remove(f)

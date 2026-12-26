@@ -1,4 +1,5 @@
 // Resumable chunked uploads (admin maximum: limits.uploadMaxBytes > uploadMaxMB > 1 GB; R96) to POST /uploads → PUT chunk → complete. Survives app restarts via the outbox.
+import { isMine, noteMine, usedIn } from './mineMark';
 import { Platform } from 'react-native';
 import { call, useSession, ApiError, refreshAccess } from './api';
 import { within, putOnce } from './retryPolicy';
@@ -43,7 +44,7 @@ export async function fileSize(uri: string): Promise<number> {
 /** Thrown between chunks when the person paused this upload (curated #007); progress is kept on the server. */
 export class UploadPaused extends Error { constructor() { super('Paused'); } }
 export async function uploadResumable(f: UploadFile, st: UploadState, onState: (s: UploadState) => void, onProgress?: (p: number) => void, paused?: () => boolean) {
-  try { return await uploadOnce(f, st, onState, onProgress, paused); } finally { webBlobs.delete(f.uri); }  // free the cached Blob once this upload settles
+  try { const r = await uploadOnce(f, st, onState, onProgress, paused); if (r?.url && isMine(f.uri)) { noteMine(r.url); await call('POST', '/me/avatar/picture', { url: String(r.url).split('?')[0] }).catch(() => {}); } return r; } finally { webBlobs.delete(f.uri); }  // free the cached Blob once this upload settles
 }
 async function uploadOnce(f: UploadFile, st: UploadState, onState: (s: UploadState) => void, onProgress?: (p: number) => void, paused?: () => boolean): Promise<any> {
   const size = await fileSize(f.uri).catch(() => 0);
@@ -56,7 +57,7 @@ async function uploadOnce(f: UploadFile, st: UploadState, onState: (s: UploadSta
       create: async n => {
         const h = await readChunk(f, 0, Math.min(64, n)); const head = h instanceof Uint8Array ? h : new Uint8Array(await h.arrayBuffer());
         const real = realFile(f.name, head); if ('error' in real) throw new UploadError(415, real.error);
-        mine(); return call<any>('POST', '/uploads', { filename: real.name, size: n, mime: real.mime }, 30_000).catch((e: any) => {
+        mine(); return call<any>('POST', '/uploads', { filename: real.name, size: n, mime: real.mime, ...(usedIn(f.uri).length ? { usedIds: usedIn(f.uri) } : {}) }, 30_000).catch((e: any) => {
           if (e?.status === 507) throw new UploadError(503, 'The server is short of space right now — the upload will try again later');   // R96: retry later
           if (e?.status === 429 && n > 4_000_000_000) throw new UploadError(429, e?.message || 'You already have 2 unfinished uploads over 4 GB — finish or remove one first', e?.retryAfter);
           throw e; });

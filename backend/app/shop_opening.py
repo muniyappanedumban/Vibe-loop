@@ -160,7 +160,8 @@ def now_used() -> dict:
     import os, shutil
     u = shutil.disk_usage(os.environ.get("MEDIA_DIR") or "."); out = {"disk": round((u.total - u.free) * 100 / u.total), "memory": None}
     try:
-        m = {x.split(":")[0]: int(x.split()[1]) for x in open("/proc/meminfo")}; out["memory"] = round((m["MemTotal"] - m["MemAvailable"]) * 100 / m["MemTotal"])
+        with open("/proc/meminfo") as f: m = {x.split(":")[0]: int(x.split()[1]) for x in f}
+        out["memory"] = round((m["MemTotal"] - m["MemAvailable"]) * 100 / m["MemTotal"])
     except (OSError, KeyError, ValueError, IndexError): pass
     return out
 def warn_at(db: Session) -> dict: v = (_kv(db, OPENED).get("live_server") or {}).get("values") or {}; return {"disk": v.get("disk") or 90, "memory": v.get("memory")}

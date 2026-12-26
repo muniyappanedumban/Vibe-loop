@@ -41,7 +41,8 @@ def test_rules(client, riya, monkeypatch):
     assert ok(type="cut_video", src=mine, start=30, end=10).status_code == 400
     assert ok(type="cut_video", src=mine, start=10, end=90).status_code == 400                      # past the end
     assert ok(type="import", src=mine).status_code == 400                                           # rights must be said
-    assert ok(type="tts", text="").status_code == 400
+    assert ok(type="tts", text="Hello").status_code == 404                                          # its own switch is off
+    on(monkeypatch, "aiLabels", "studioVoice"); assert ok(type="tts", text="").status_code == 400
     r = ok(type="export", src=mine, quality="4k", format="mp4"); assert r.status_code == 200 and r.json()["status"] == "queued"
     assert ok(type="export", src=mine, quality="4k", format="mp4", side="hush").status_code == 403   # Hush tools are off by default
 

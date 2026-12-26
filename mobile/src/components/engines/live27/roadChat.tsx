@@ -18,7 +18,7 @@ import { LivePhoto } from '../LivePhoto';
 const K = 'app.components.engines.live27.road.';
 const useMe = (): Face => { const a = useSession(s => s.accounts.find(x => x.id === s.activeId)); return { name: a?.name ?? $t(K + 'd_you', 'You'), hue: (a as any)?.hue ?? 200, me: true }; };
 /** A dark page over the chat; it closes when the chat is covered by its lock. */
-function Over({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+export function Over({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   const covered = useCovered(); useEffect(() => { if (covered) onClose(); }, [covered]); if (covered) return null;
   return <MoModal visible transparent animationType="fade" onRequestClose={onClose}><View accessibilityViewIsModal style={{ flex: 1, justifyContent: 'center', padding: S.lg, gap: S.md, backgroundColor: 'rgba(4,4,9,.95)' }}><Text accessibilityRole="header" style={{ color: '#fff', fontWeight: '700', textAlign: 'center' }}>{title}</Text>{children}
     <Pressable accessibilityRole="button" onPress={onClose} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: '#fff', fontWeight: '700', textAlign: 'center' }}>{$t(K + 'close', 'Close')}</Text></Pressable></View></MoModal>;

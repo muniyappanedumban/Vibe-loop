@@ -2,7 +2,7 @@
 Reactions, reply, forward, copy, star, pin, edit and unsend-for-everyone already live in routes_chat."""
 import re
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 from .db import get_db
@@ -147,11 +147,8 @@ def answered(db: Session, m: M.ChatMsg) -> None:
         r.ref = {**r.ref, "status": "sent", "by": m.sender, "msg": m.id}
 
 
-# R164 L1208 Batch Drop (features.batchDrop, OFF): several files in one action. Each goes through the one send path (owner, size, type,
-# blocks, filters, switches); the words go with the first. Ownership of every file is checked before the first is sent; after that it stops
-# at the first refusal (a scan hold, a type or size rule): those before it stay sent, as if they had been sent one by one. Each file counts
-# against the message limit.
-_B2["features"].setdefault("batchDrop", False); _M2["batchDrop"] = ("hush", "vibeloop2", "normal", [])
+# R164 L1208 Batch Drop: the older address for several files in one action. One feature, one switch (S20.7, 26 Dec): features.chatMultiSend, and its
+# own way of sending (routes_chat.send_batch: all or nothing). "batchDrop" is only its second name now (feature_registry.ALIASES).
 BATCH_MAX = 10
 
 
@@ -160,22 +157,20 @@ class BatchIn(_BM):
 
 
 @router.post("/conv/{cid}/batch")
-def send_batch(cid: str, b: BatchIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    from .realtime import section_on; section_on(db, u, "batchDrop")
-    from .routes_chat import MsgIn, AttachIn, send_into
+def send_batch(cid: str, b: BatchIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .realtime import section_on; section_on(db, u, "chatMultiSend")
+    from .routes_chat import MsgIn, AttachIn, BatchIn as Many, send_batch as send_many
+    from .ratelimit import enforce_write
     from pydantic import ValidationError
     from fastapi import HTTPException as _HE
-    c = get_conv(db, cid, u)
-    try: items = [MsgIn(attachment=AttachIn(url=x), text=b.text.strip() if i == 0 else "") for i, x in enumerate(dict.fromkeys(b.urls))]
+    get_conv(db, cid, u)
+    try: items = [MsgIn(kind="file", attachment=AttachIn(url=x), text=b.text.strip() if i == 0 else "") for i, x in enumerate(dict.fromkeys(b.urls))]
     except ValidationError: raise _HE(400, "Each file must be an upload of yours (/media/…)")
-    for it in items:      # checked first, sent second: no half batch
+    for it in items:
         mf = db.get(M.MediaFile, it.attachment.url.split("/")[-1].split(".")[0])
         if not mf or mf.owner_id != u.id: raise _HE(400, "Upload the files first")
-    from .ratelimit import enforce_write
-    out = []
-    for it in items:
-        enforce_write("message", u.id, "", db, u); out.append(send_into(db, c, it, u))
-    return {"messages": out}
+    enforce_write("message", u.id, "", db, u)      # the first one; send_batch counts the others
+    return {"messages": send_many(cid, Many(items=items), req, u, db)["items"]}
 
 
 # R164 L1275 Plan Bubble (features.planBubble, OFF): turn a message I can read into a task or an event in my own planner, with a pointer back

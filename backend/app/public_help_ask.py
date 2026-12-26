@@ -115,6 +115,9 @@ def vote(b: VoteIn, db: Session = Depends(get_db)):
 def ask(q: str = Query(..., min_length=2, max_length=200), lang: str = Query("en", pattern="^(en|hi|ta|hinglish)$"), db: Session = Depends(get_db)):
     if not on(db): raise HTTPException(404, "Not found")
     from .help_center import _articles, _ctx, record_miss
+    from .raji_care import level, words as care
+    if (how := level(q)): said = care(db, q, "hi-Latn" if lang == "hinglish" else lang)[0]
     out = answer(q, _articles(db, _ctx(None, "web", None, "en" if lang == "hinglish" else lang, None, None, None)))
+    if how: return {**out, "answer": said if how == "care" or not out["answer"] else f"{said}\n\n{out['answer']}"}      # nothing of it is kept
     if out["answer"] is None: record_miss(db, q); db.commit()      # scrubbed and capped (vibeloop2 MED)
     return out

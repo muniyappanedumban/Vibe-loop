@@ -1,0 +1,25 @@
+// The eighty kinds of things of "Things in a photo" (server: see_files.THINGS), in the person's language. Kinds only: who somebody is is never looked for.
+import { t as $t } from './config';
+const NAMES: Record<string, () => string> = {
+  person: () => $t('app.lib.thingNames.person', 'Person'), bicycle: () => $t('app.lib.thingNames.bicycle', 'Bicycle'), car: () => $t('app.lib.thingNames.car', 'Car'), motorcycle: () => $t('app.lib.thingNames.motorcycle', 'Motorcycle'),
+  aeroplane: () => $t('app.lib.thingNames.aeroplane', 'Aeroplane'), bus: () => $t('app.lib.thingNames.bus', 'Bus'), train: () => $t('app.lib.thingNames.train', 'Train'), truck: () => $t('app.lib.thingNames.truck', 'Truck'),
+  boat: () => $t('app.lib.thingNames.boat', 'Boat'), traffic_light: () => $t('app.lib.thingNames.traffic_light', 'Traffic light'), fire_hydrant: () => $t('app.lib.thingNames.fire_hydrant', 'Fire hydrant'), stop_sign: () => $t('app.lib.thingNames.stop_sign', 'Stop sign'),
+  parking_meter: () => $t('app.lib.thingNames.parking_meter', 'Parking meter'), bench: () => $t('app.lib.thingNames.bench', 'Bench'), bird: () => $t('app.lib.thingNames.bird', 'Bird'), cat: () => $t('app.lib.thingNames.cat', 'Cat'),
+  dog: () => $t('app.lib.thingNames.dog', 'Dog'), horse: () => $t('app.lib.thingNames.horse', 'Horse'), sheep: () => $t('app.lib.thingNames.sheep', 'Sheep'), cow: () => $t('app.lib.thingNames.cow', 'Cow'),
+  elephant: () => $t('app.lib.thingNames.elephant', 'Elephant'), bear: () => $t('app.lib.thingNames.bear', 'Bear'), zebra: () => $t('app.lib.thingNames.zebra', 'Zebra'), giraffe: () => $t('app.lib.thingNames.giraffe', 'Giraffe'),
+  backpack: () => $t('app.lib.thingNames.backpack', 'Backpack'), umbrella: () => $t('app.lib.thingNames.umbrella', 'Umbrella'), handbag: () => $t('app.lib.thingNames.handbag', 'Handbag'), tie: () => $t('app.lib.thingNames.tie', 'Tie'),
+  suitcase: () => $t('app.lib.thingNames.suitcase', 'Suitcase'), flying_disc: () => $t('app.lib.thingNames.flying_disc', 'Flying disc'), skis: () => $t('app.lib.thingNames.skis', 'Skis'), snowboard: () => $t('app.lib.thingNames.snowboard', 'Snowboard'),
+  ball: () => $t('app.lib.thingNames.ball', 'Ball'), kite: () => $t('app.lib.thingNames.kite', 'Kite'), baseball_bat: () => $t('app.lib.thingNames.baseball_bat', 'Baseball bat'), baseball_glove: () => $t('app.lib.thingNames.baseball_glove', 'Baseball glove'),
+  skateboard: () => $t('app.lib.thingNames.skateboard', 'Skateboard'), surfboard: () => $t('app.lib.thingNames.surfboard', 'Surfboard'), tennis_racket: () => $t('app.lib.thingNames.tennis_racket', 'Tennis racket'), bottle: () => $t('app.lib.thingNames.bottle', 'Bottle'),
+  wine_glass: () => $t('app.lib.thingNames.wine_glass', 'Wine glass'), cup: () => $t('app.lib.thingNames.cup', 'Cup'), fork: () => $t('app.lib.thingNames.fork', 'Fork'), knife: () => $t('app.lib.thingNames.knife', 'Knife'),
+  spoon: () => $t('app.lib.thingNames.spoon', 'Spoon'), bowl: () => $t('app.lib.thingNames.bowl', 'Bowl'), banana: () => $t('app.lib.thingNames.banana', 'Banana'), apple: () => $t('app.lib.thingNames.apple', 'Apple'),
+  sandwich: () => $t('app.lib.thingNames.sandwich', 'Sandwich'), orange: () => $t('app.lib.thingNames.orange', 'Orange'), broccoli: () => $t('app.lib.thingNames.broccoli', 'Broccoli'), carrot: () => $t('app.lib.thingNames.carrot', 'Carrot'),
+  hot_dog: () => $t('app.lib.thingNames.hot_dog', 'Hot dog'), pizza: () => $t('app.lib.thingNames.pizza', 'Pizza'), doughnut: () => $t('app.lib.thingNames.doughnut', 'Doughnut'), cake: () => $t('app.lib.thingNames.cake', 'Cake'),
+  chair: () => $t('app.lib.thingNames.chair', 'Chair'), sofa: () => $t('app.lib.thingNames.sofa', 'Sofa'), plant: () => $t('app.lib.thingNames.plant', 'Plant in a pot'), bed: () => $t('app.lib.thingNames.bed', 'Bed'),
+  table: () => $t('app.lib.thingNames.table', 'Table'), toilet: () => $t('app.lib.thingNames.toilet', 'Toilet'), television: () => $t('app.lib.thingNames.television', 'Television'), laptop: () => $t('app.lib.thingNames.laptop', 'Laptop'),
+  mouse: () => $t('app.lib.thingNames.mouse', 'Computer mouse'), remote: () => $t('app.lib.thingNames.remote', 'Remote control'), keyboard: () => $t('app.lib.thingNames.keyboard', 'Keyboard'), phone: () => $t('app.lib.thingNames.phone', 'Phone'),
+  microwave: () => $t('app.lib.thingNames.microwave', 'Microwave'), oven: () => $t('app.lib.thingNames.oven', 'Oven'), toaster: () => $t('app.lib.thingNames.toaster', 'Toaster'), sink: () => $t('app.lib.thingNames.sink', 'Sink'),
+  fridge: () => $t('app.lib.thingNames.fridge', 'Fridge'), book: () => $t('app.lib.thingNames.book', 'Book'), clock: () => $t('app.lib.thingNames.clock', 'Clock'), vase: () => $t('app.lib.thingNames.vase', 'Vase'),
+  scissors: () => $t('app.lib.thingNames.scissors', 'Scissors'), teddy: () => $t('app.lib.thingNames.teddy', 'Teddy bear'), hair_dryer: () => $t('app.lib.thingNames.hair_dryer', 'Hair dryer'), toothbrush: () => $t('app.lib.thingNames.toothbrush', 'Toothbrush'),
+};
+export const thingName = (key: string): string => NAMES[key]?.() ?? key.replace(/_/g, ' ');

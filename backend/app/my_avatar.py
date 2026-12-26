@@ -5,10 +5,10 @@ What comes here is a recipe: whole steps from -8 to 8, colours made rough, and c
                              ("face" in consents.py) and their word that it is their own face; 409 when the row it began from is gone or newer
   POST   /me/avatar/used     it was used: the days it is kept start again
   POST   /me/avatar/picture  {url} a picture of it, just uploaded by its page: marks that file
-  DELETE /me/avatar          gone at once; works when the switch is off too, like the export
+  DELETE /me/avatar          gone at once, with the pictures kept of it (avatar_use.py); works when the switch is off too, like the export
   GET    /me/avatar/export   the same facts as a file
   GET    /admin/my-avatar    counts only: never a face, a recipe or a name
-Taking the agreement back deletes an avatar made from photos (consents.py calls withdrawn)."""
+Taking the agreement back deletes an avatar made from photos (consents.py calls withdrawn). Four drawn pictures of it are kept only after a second yes, for films and stickers (features.avatarUse, avatar_use.py); they go with it."""
 import json, pathlib, time
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
@@ -63,7 +63,7 @@ def value(db, u, k):
 def ready(db: Session, u: M.User) -> None:
     from .adult import need_adult
     from .realtime import feature
-    if not feature(db, u, K.KEY): raise HTTPException(404, "Not available")
+    if not feature(db, u, "myAvatar"): raise HTTPException(404, "Not available")
     need_adult(u, "Your own avatar is for people of 18 and over")
 
 
@@ -80,14 +80,15 @@ def rough(h: str) -> str:
     return "#" + "".join(f"{min(248, round(int(h[i:i + 2], 16) / 8) * 8):02X}" for i in (1, 3, 5))
 
 
-def one_at_a_time(db: Session, uid: str) -> None:
+def avatar_turn(db: Session, uid: str) -> None:
     """Keep, use, delete and taking the agreement back wait for each other, for this person only: a deleted avatar can't come back through a request that was under way."""
     db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"avatar:{uid}"})
 
 
-def withdrawn(db: Session, uid: str) -> bool:
-    """The person took the agreement back: the avatar that came from their photos goes. One made only by hand stays. The caller has the lock."""
-    return bool(db.execute(delete(M.KV).where(M.KV.ns == K.NS, M.KV.key == uid, M.KV.value["made"].as_string() == "photo")).rowcount)
+def withdrawn(db: Session, uid: str) -> list[str]:
+    """The person took the agreement back: the avatar that came from their photos goes, with its kept pictures. One made only by hand stays, and so do its pictures. The caller has the lock; after its commit it erases the files named here."""
+    from .avatar_use import forget
+    return forget(db, uid) if db.execute(delete(M.KV).where(M.KV.ns == K.NS, M.KV.key == uid, M.KV.value["made"].as_string() == "photo")).rowcount else []
 
 
 def offered(db: Session, u: M.User) -> dict:
@@ -104,7 +105,7 @@ def get_mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 @router.put("/me/avatar")
 def keep(b: AvatarIn, u: M.User = Depends(write_limit("pref")), db: Session = Depends(get_db)):
-    ready(db, u); one_at_a_time(db, u.id); old = mine(db, u.id); r = b.recipe.model_dump()
+    ready(db, u); avatar_turn(db, u.id); old = mine(db, u.id); r = b.recipe.model_dump()
     # an edit names the row it began from: one that is gone, or was changed elsewhere, is never written again
     if b.was != (old or {}).get("at"): raise HTTPException(409, "Your avatar was changed or deleted somewhere else. Here is how it is now.")
     made = "photo" if b.made == "photo" or (old or {}).get("made") == "photo" else "hand"      # what came from photos keeps saying so, whatever is changed by hand later
@@ -125,7 +126,7 @@ def keep(b: AvatarIn, u: M.User = Depends(write_limit("pref")), db: Session = De
 
 @router.post("/me/avatar/used")
 def used(u: M.User = Depends(write_limit("pref")), db: Session = Depends(get_db)):
-    ready(db, u); one_at_a_time(db, u.id); v = mine(db, u.id)
+    ready(db, u); avatar_turn(db, u.id); v = mine(db, u.id)
     if not v: raise HTTPException(404, "You have no avatar yet")
     db.execute(update(M.KV).where(M.KV.ns == K.NS, M.KV.key == u.id).values(value={**v, "used": M.now_ms()})); db.commit(); return {"ok": True}
 
@@ -138,27 +139,33 @@ def picture(b: PictureIn, u: M.User = Depends(write_limit("pref")), db: Session 
     """The page of the avatar has just uploaded a picture of it: that one file is marked, so a post with it says so (ai_label.py). Only a file of one's own."""
     ready(db, u); mid = b.url.split("/")[-1].split(".")[0]; m = db.get(M.MediaFile, mid)
     if not m or m.owner_id != u.id: raise HTTPException(404, "Not found")
-    kv_put(db, K.NS_PICTURE, mid, {"by": u.id, "at": M.now_ms()}); db.commit(); return {"ok": True}
+    from .avatar_use import AVATAR, mark, marks
+    mark(db, u.id, mid, AVATAR, *marks(db, [mid])); db.commit(); return {"ok": True}      # what the file already says stays
 
 
 @router.delete("/me/avatar")
 def remove(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    one_at_a_time(db, u.id); n = db.execute(delete(M.KV).where(M.KV.ns == K.NS, M.KV.key == u.id)).rowcount; db.commit(); return {"deleted": bool(n)}
+    from .avatar_use import _erase, forget
+    avatar_turn(db, u.id); n = db.execute(delete(M.KV).where(M.KV.ns == K.NS, M.KV.key == u.id)).rowcount; names = forget(db, u.id); db.commit(); _erase(db, names); return {"deleted": bool(n)}
 
 
 @router.get("/me/avatar/export")
 def export(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not (v := mine(db, u.id)): raise HTTPException(404, "You have no avatar yet")
-    return JSONResponse({"what": "Your own avatar: steps, colours and choices, and what was said about the photos it came from (light, angle, how many, whether they differed), if any. No photo is kept.", **v}, headers={"Content-Disposition": 'attachment; filename="my-avatar.json"', "Cache-Control": "private, no-store"})
+    from .avatar_use import kept
+    k = kept(db, u.id); pics = [{"clothes": w or "own", "pictures": 4, "at": s["at"]} for w, s in (k.get("sets") or {}).items()]
+    return JSONResponse({"what": "Your own avatar: steps, colours and choices, and what was said about the photos it came from (light, angle, how many, whether they differed), if any. No photo is kept. keptPictures: the drawn pictures of it that our server keeps for your films and stickers, after your yes; they are among your files.", **v, "keptPictures": pics, "keptPicturesYes": k.get("yes")}, headers={"Content-Disposition": 'attachment; filename="my-avatar.json"', "Cache-Control": "private, no-store"})
 
 
 @router.get("/admin/my-avatar")
 def counts(a: M.User = Depends(perm("config.read")), db: Session = Depends(get_db)):
     """How many, and nothing about anyone."""
     from . import engine_packs as EP
-    by = {"photo": 0, "hand": 0}; total = 0
-    for (v,) in db.execute(select(M.KV.value["made"].as_string()).where(M.KV.ns == K.NS)): total += 1; by[v if v in by else "hand"] += 1
-    return {"total": total, "fromPhotos": by["photo"], "byHand": by["hand"], "files": all(EP.wanted(db, p) and EP.here(p) for p in ("eye", "face"))}
+    by = {"photo": 0, "hand": 0}; total = 0; words = {"good": 0, "fair": 0, "weak": 0}
+    for v, w in db.execute(select(M.KV.value["made"].as_string(), M.KV.value["quality"]["word"].as_string()).where(M.KV.ns == K.NS)):
+        total += 1; by[v if v in by else "hand"] += 1
+        if v == "photo" and w in words: words[w] += 1
+    return {"total": total, "fromPhotos": by["photo"], "byHand": by["hand"], "words": words if sum(words.values()) >= 10 and not any(0 < n < 3 for n in words.values()) else None, "files": all(EP.wanted(db, p) and EP.here(p) for p in ("eye", "face"))}
 
 
 _last = 0.0
@@ -171,8 +178,11 @@ def sweep(db: Session) -> int:
 
 def tidy(db: Session, step: int = 500) -> int:
     """Goes through all of them by key, so none waits behind others. A row that was used in the meantime stays: its date is asked again where it is deleted."""
+    from .avatar_use import _erase, forget
     n = 0; now = M.now_ms(); last = ""
     while keys := db.scalars(select(M.KV.key).where(M.KV.ns == K.NS, M.KV.key > last, kv_ms("used") < now - 30 * DAY).order_by(M.KV.key).limit(step)).all():
-        for key in keys: n += db.execute(delete(M.KV).where(M.KV.ns == K.NS, M.KV.key == key, kv_ms("used") < now - int(value(db, db.get(M.User, key), "keepDays") or 365) * DAY)).rowcount
-        last = keys[-1]; db.commit()
+        for key in keys:
+            avatar_turn(db, key); gone = db.execute(delete(M.KV).where(M.KV.ns == K.NS, M.KV.key == key, kv_ms("used") < now - int(value(db, db.get(M.User, key), "keepDays") or 365) * DAY)).rowcount; names = forget(db, key) if gone else []
+            n += gone; db.commit(); _erase(db, names)      # one at a time: each lock is let go at once
+        last = keys[-1]
     return n

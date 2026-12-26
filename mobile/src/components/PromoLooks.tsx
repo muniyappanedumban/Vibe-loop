@@ -1,4 +1,5 @@
 // How an own promotion looks inside its card: story (timed pages), carousel (swipe), short video or Drift (tall), flash card.
+import { rowAt } from '../lib/rtl';
 import { vfs, vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
@@ -20,7 +21,7 @@ export function PromoLook({ look, frames, at, setAt, subs }: { /** lines for the
     {x.title ? <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: vfs(16) }}>{x.title}</Text> : null}{x.text ? <Text style={{ color: '#FFFFFF', fontSize: vfs(13), marginTop: 2 }}>{x.text}</Text> : null}</View> : null;
   const step = (d: number) => setAt(Math.max(0, Math.min(n - 1, at + d)));
   return <View onLayout={e => setW(e.nativeEvent.layout.width)} style={{ borderRadius: 14, overflow: 'hidden', marginTop: 10, height: h, backgroundColor: '#000000' }}>
-    {look === 'carousel' ? (w ? <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={e => setAt(Math.round(e.nativeEvent.contentOffset.x / w))}>
+    {look === 'carousel' ? (w ? <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={e => setAt(Math.round(rowAt(e.nativeEvent) / w))}>
       {frames.map((x, i) => <View key={x.url + i} style={{ width: w, height: h }}>{pic(x, i === at)}{words(x)}</View>)}</ScrollView> : null)
       : <>{pic(f, true)}{words(f)}</>}
     {look === 'story' ? <View style={{ position: 'absolute', top: f.kind === 'video' ? 80 : 0 /* the speaker stays free */, left: 0, right: 0, bottom: 0, flexDirection: 'row' }}>

@@ -16,7 +16,7 @@ export function startWebRows(): (() => void) | undefined {
   const back = make(-1), on = make(1);
   const hide = () => { row = null; back.style.display = on.style.display = 'none'; };
   const place = () => {
-    if (!row?.isConnected) return hide(); const r = row.getBoundingClientRect(), [l, m] = more(row.scrollLeft, row.clientWidth, row.scrollWidth); const from = Math.max(0, r.left), to = Math.min(w.innerWidth, r.right);
+    if (!row?.isConnected) return hide(); const r = row.getBoundingClientRect(), [l, m] = more(row.scrollLeft + (w.getComputedStyle(row).direction === 'rtl' ? row.scrollWidth - row.clientWidth : 0), row.clientWidth, row.scrollWidth); const from = Math.max(0, r.left), to = Math.min(w.innerWidth, r.right);
     if (!r.width || r.bottom < 0 || r.top > w.innerHeight) return hide(); const size = Math.round(Math.min(40, Math.max(28, r.height * 0.8))), top = Math.round(r.top + r.height / 2 - size / 2);
     for (const [b, show, left] of [[back, l, from + 6], [on, m, to - size - 6]] as const) { b.setAttribute('aria-label', b === on ? $t('app.web.row_more', 'Show more') : $t('app.web.row_back', 'Go back')); b.style.display = show ? 'flex' : 'none'; b.style.top = `${top}px`; b.style.left = `${Math.round(left)}px`; b.style.width = b.style.height = `${size}px`; }
   };

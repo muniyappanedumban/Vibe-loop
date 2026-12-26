@@ -6,6 +6,7 @@ from app.main import app
 
 PUBLIC = {
     "GET /engine-packs/{pack}/{mark}/{name}",      # engine_packs: free vision files, the same for everyone; only while staff want the pack (all OFF), the address holds the file's fingerprint
+    "GET /avatar-film/{mark}/{name}",      # the drawn pictures of our invented people, from a fixed list (avatar_use.py): nothing about a person
     "GET /eye", "GET /eye/{mark}/{name}",      # eye_page: our own camera page, the page of my own avatar (no camera) and their scripts, nothing about a person; "not found" until staff switch a pack on; its rules let it send nothing anywhere
     "GET /live-engine", "GET /live-engine/{mark}/{name:path}",      # live_page: our own drawing page and its fixed files (a dictionary, never a path on the disk), nothing about a person; its rules let it send nothing anywhere, the photo stays on the phone; the switches (all OFF) decide in the app who gets it
     "GET /cross/{svc}/back",      # cross_post (crossPost OFF): the other app sends the browser back here; works only with the one-time state saved at the start (10 min), which names the person
@@ -39,6 +40,7 @@ PUBLIC = {
     "GET /l/{code}",
     "GET /moments/config",      # Zaps/Sparks names and show-time limits only, the same for everyone (moments.public_config)
     "GET /badges/types", "GET /pricing", "GET /pricing/ranges",      # public price list and badge kinds: what anything costs is shown before sign-up (price book)
+    "GET /public/festival",      # the greeting, colour and drawing of a day kept in all India, for the website's home page; nothing about the visitor is read or kept; {"on": false} while festivalLooks or festivalSite is off (festival_more)
     "GET /public/taglines",      # owner 19 Dec: website/store taglines only, read-only, nothing about the visitor; {"on": false} while features.taglines is off (app_taglines)
     "POST /public/site/visit",      # website page opens: site name and path only, nothing about the visitor; counted only while features.siteVisits is on; per-IP limit (routes_site_visits)
     "GET /public/help/ask", "GET /public/help/ask/status", "POST /public/help/ask/vote",      # owner 4 Dec: the website help box, answers from published help only, nothing about the asker; 404 while off; per-IP limit (public_help_ask)

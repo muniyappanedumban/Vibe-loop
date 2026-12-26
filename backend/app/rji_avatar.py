@@ -9,7 +9,7 @@ binary and weights the owner put there. Suggested installs (server, CPU): OpenVo
 import os
 import subprocess
 
-NAMES = ("voiceClone", "lipSync", "textToVideo", "textToImage")      # textToImage: the admin's OFF switch only; no route makes a picture until an engine is installed and tested
+NAMES = ("voiceClone", "lipSync", "textToVideo", "textToImage", "people3d")      # people3d: the staff's 3D workshop, its own rules in people3d.py. textToImage: the admin's OFF switch only; no route makes a picture until an engine is installed and tested
 _TIMEOUT = 600          # a CPU render is slow; cap it so a stuck engine can't hold the loop forever
 
 

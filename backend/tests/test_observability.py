@@ -42,3 +42,14 @@ def test_the_same_fault_is_one_line():
     assert [(x["count"], x["message"], x["first"], x["last"]) for x in g] == [(2, "KeyError: 'usr_1a'", 1, 3), (1, "ValueError: no", 2, 2)]
     a, b = ('File "/app/x.py", line 5, in f', 'File "/app/y.py", line 5, in f'); assert len(O.grouped([e("Boom", 1, stack=a), e("Boom", 2, stack=b)])) == 2
     assert len(O.grouped([e("Boom", 1, stack=a), e("Boom", 2, stack=a.replace("5", "9"))])) == 1
+
+
+def test_hiding_addresses_stays_fast_on_a_long_text_without_one():
+    """A long run of letters used to be read again from every letter: 16,000 of them took seconds of the server's time."""
+    import time
+    from app.push import _scrub
+    t = time.perf_counter(); long = "a" * 60_000
+    assert long.startswith(_scrub(long)) and O.scrub(long, 60_000) == long and time.perf_counter() - t < 2
+    for said in ("write to first.last+tag@mail.example.co.in now", "a" * 64 + "@example.com"):
+        assert "@" not in _scrub(said) and "example" not in _scrub(said) and "@" not in O.scrub(said, 500)
+    assert _scrub("meet @riya at 5") == "meet @riya at 5"

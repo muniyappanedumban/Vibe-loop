@@ -185,11 +185,94 @@ def pay_answer(db: Session, u: M.User, q: str) -> dict | None:
     return out(say + ("" if shown(db, u, o.kind) else " This kind of payment isn't open right now."), "failed", o.id)
 
 
+# ---------------------------------------------------------------- something doesn't work (page 99: Find the fault, Technical help)
+# rajiFindFault  (OFF)  POST /raji/fault: three short questions with buttons, then ONE next step. Fixed table, nothing is guessed and nothing is stored.
+# rajiTechHelp   (OFF)  "the camera is not working" in RAJI's chat or voice: the steps for that part, and whether our own error page has the same fault from others today (error_desk.py:
+#                       a count for a part, never who).
+for _k, _need in (("rajiFindFault", ["rji"]), ("rajiTechHelp", ["rji", "rjiChat"])): BASE["features"].setdefault(_k, False); META[_k] = ("rji", "vibeloop15", "low", _need)
+# id: (name, the words people use, the first word of the server addresses it stands on (error_desk.module), steps)
+FAULTS = {"signin": ("Signing in", r"sign ?in|log ?in|login|sign ?up", ("auth",), ["Check that the number or e-mail is the one of this account.", "Ask for a new code and use only the newest one.", "Check that the phone's date and time are set by themselves."]),
+          "messages": ("Messages", r"messages?|chats?|hush", ("chats", "messages"), ["Check that you are online.", "Close the chat and open it again.", "If one person never answers, look whether one of you blocked the other."]),
+          "calls": ("Calls", r"calls?|calling", ("calls",), ["Allow the microphone and camera for LoopVib in the phone's settings.", "Try once with Wi-Fi off, on mobile data.", "Close other apps that use the microphone."]),
+          "camera": ("Camera and pictures", r"camera|photos?|pictures?", ("media", "uploads"), ["Allow the camera and photos for LoopVib in the phone's settings.", "Close other apps that use the camera.", "Look whether the phone has free space."]),
+          "upload": ("Posting", r"upload(?:ing)?|post(?:ing)?|story|stories|reels?", ("posts", "media", "uploads"), ["Check that you are online. Wi-Fi is better for a long video.", "Try a shorter video or a smaller photo.", "Look in your drafts: what you made is often still there."]),
+          "video": ("Videos and sound", r"videos?|sound|audio|play(?:ing)?", ("feed", "media"), ["Turn the sound up and look at the silent button of the phone.", "Choose a lower picture quality on a slow line.", "Close the app and open it again."]),
+          "notices": ("Notifications", r"notifications?|notices?|alerts?", ("notices", "push"), ["Allow notifications for LoopVib in the phone's settings.", "Look at the quiet hours in LoopVib's settings.", "Take LoopVib off the phone's battery saver list."]),
+          "app": ("The app itself", r"app|loopvib|screen|phone", (), ["Close the app and open it again.", "Install the newest version from your app store.", "Start the phone again."])}
+FAULT_ASK = [("part", "What doesn't work?", [(k, v[0]) for k, v in FAULTS.items()]), ("how", "What do you see?", [("closed", "It closes or stops"), ("nothing", "Nothing happens"), ("words", "It shows a message"), ("slow", "It is slow")]),
+             ("tried", "Did you close the app and open it again?", [("no", "Not yet"), ("yes", "Yes, still the same"), ("before", "It worked before the last update")])]
+BROKEN = re.compile(r"\b(?:not work(?:ing)?|does ?n[o']?t (?:work|open|load|play|send)|won'?t (?:open|load|play|send|work)|stopped working|crash(?:es|ed|ing)?|stuck|freez(?:es|ing)|frozen|too slow|very slow|keeps closing|nahi chal|kaam nahi|velai seiyala|work agala|work aagala|varala)\b|काम नहीं|नहीं चल|नहीं खुल|बंद हो जा|अटक|नहीं जा रह|नहीं आ रह|वर्क नहीं|வேலை செய்யமாட்|திறக்கவில்லை|திறக்கல|போகவில்லை|வரவில்லை|ஒர்க் ஆகல|நின்றுவிடு|வேலை செய்யவில்லை|வேலை செய்யல", re.I)
+INDIC = {"signin": r"लॉग ?इन|साइन ?इन|ओटीपी|உள்நுழை|லாகின்|சைன் ?இன்", "messages": r"मैसेज|संदेश|चैट|செய்தி|மெசேஜ்|சாட்", "calls": r"कॉल|அழைப்பு|கால்(?= )", "camera": r"कैमरा|कैमरे|फ़?ोटो|फोटो|तस्वीर|கேமரா|போட்டோ|புகைப்பட|படம்", "upload": r"अपलोड|पोस्ट|स्टोरी|रील|பதிவேற்ற|அப்லோட்|போஸ்ட்|பதிவு|ஸ்டோரி|ரீல்",
+         "video": r"वीडियो|विडियो|आवाज़?|साउंड|வீடியோ|காணொளி|சத்தம்|ஒலி|ஆடியோ", "notices": r"नोटिफ़?िकेशन|सूचना|அறிவிப்பு|நோட்டிஃ?பிகேஷன்", "app": r"ऐप|एप|फ़?ोन|स्क्रीन|ஆப்|செயலி|போன்|ஸ்கிரீன்"}
+WISH = re.compile(r"\b(?:write|draw|make|create|design|compose|draft|translate|suggest|imagine|(?:post|story|stories|poem|song|video|film|reel|caption|script|joke|essay|article|letter|picture|idea|ideas) (?:about|on|of|for)|likh\w*|bana(?:o|do|na|de|iye)|kavita|kahani|ezhuth\w*|ezhudh\w*|kathai|kavithai)\b|लिख|बनाओ|बना दो|बनाइए|कहानी|कविता|எழுது|எழுதி|கதை|கவிதை|உருவாக்கு", re.I)
+SITUATION = re.compile(r"\bstuck (?:at|in|on|between|with|behind)\b|\b(?:car|bike|plane|train|bus|market|stock|truck|flight) crash\w*|\bfrozen (?:food|lake|peas|fish|chicken|shoulder|river|dessert|yogh?urt)\b", re.I)      # not about the app
+NEAR_BY = 28      # letters between the part and the fault
+SEEN_FROM = 10      # the page of faults counts faults, not people: one person trying again and again must not look like everybody
+
+OURS = "{x}: our own page of faults counted this part {n} times since yesterday, so it may be on our side. Look at the status page, or try again later."
+def seen_by_others(db: Session, part: str) -> int:
+    """How often our own error page counted an open fault in this part today and yesterday, without the staff pages. It counts faults, not people. 0: nothing there, or it can't be read."""
+    from . import observability as O
+    from .error_desk import NS
+    mods = FAULTS[part][2]; days = {O._ist_day(M.now_ms()), O._ist_day(M.now_ms() - DAY)}
+    if not mods: return 0
+    return sum(int(n) for v in db.scalars(select(M.KV.value).where(M.KV.ns == NS, M.KV.value["module"].as_string().in_(mods))) if not v.get("solved") and not str(v.get("where") or "").lstrip("#").startswith("/admin") and v.get("source") in ("api", "job", "service") for d, n in (v.get("days") or {}).items() if d in days)
+
+def fault_step(db: Session, part: str, how: str, tried: str, lang: str = "en") -> dict:
+    from .raji_mind_words import tr
+    x = _fault_step(db, part, how, tried, lang); says = x.pop("_say", [x["say"]]); return {**x, "say": x["say"] if x["why"] == "ours" else " ".join(tr(lang, i) for i in says)}
+
+def _fault_step(db: Session, part: str, how: str, tried: str, lang: str) -> dict:
+    from .raji_mind_words import tr
+    """One next step. Others have it too: nothing to do for the person. Closing and opening again comes first when nobody tried it."""
+    name, _, _, steps = FAULTS[part]
+    if (n := seen_by_others(db, part)) >= SEEN_FROM: return {"say": tr(lang, OURS, x=tr(lang, name), n=n), "why": "ours", "open": "ServiceStatus"}
+    if tried == "no": return {"say": "Close the app fully and open it again. Most small faults go away with this. Come back here if it stays.", "why": "restart", "open": None}
+    if tried == "before": return {"say": "Look in your app store for a newer version first. If you have the newest one, tell our team: write which phone you have.", "why": "update", "open": "ContactSupport"}
+    if how == "words": return {"say": "Take a picture of the message and send it to our team. The words in it tell us what is wrong. Leave out codes and passwords.", "why": "message", "open": "ContactSupport"}
+    if how == "slow": return {"say": "Try once on another network, for example mobile data in place of Wi-Fi. If it is still slow, tell our team the time and the place.", "why": "slow", "open": None}
+    return {"say": "", "_say": [steps[0], steps[1] if how == "nothing" else steps[-1]], "why": "steps", "open": "ContactSupport" if how == "closed" else None}
+
+class FaultIn(BaseModel): part: str | None = Field(default=None, max_length=12); how: str | None = Field(default=None, max_length=12); tried: str | None = Field(default=None, max_length=12)
+
+@router.post("/raji/fault")
+def fault(b: FaultIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .realtime import feature
+    from .rji_ai import on_for
+    if not on_for(db, u) or feature(db, u, "rajiFindFault") is not True: raise HTTPException(404, "Not available")
+    from .raji_mind_words import mine, tr
+    got = b.model_dump(); g = mine(db, u)
+    for i, (key, ask, choices) in enumerate(FAULT_ASK, 1):
+        if got[key] is None: return {"ask": key, "n": i, "of": len(FAULT_ASK), "say": tr(g, ask), "choices": [{"id": c, "name": tr(g, n)} for c, n in choices]}
+        if got[key] not in dict(choices): raise HTTPException(422, "Pick one of the answers")
+    return {"done": True, "part": b.part, "partName": tr(g, FAULTS[b.part][0]), **fault_step(db, b.part, b.how, b.tried, g)}
+
+def broken_part(q: str) -> str | None:
+    """The part of the app a sentence says is broken, or None: a wish to write or make something, or a fault that is far from the part, is not that."""
+    if WISH.search(q) or SITUATION.search(q): return None
+    best = None
+    for k, v in FAULTS.items():
+        for m in re.finditer(rf"\b(?:{v[1]})\b|{INDIC[k]}", q, re.I):
+            for f in BROKEN.finditer(q):
+                far = max(f.start() - m.end(), m.start() - f.end(), 0)
+                if far <= NEAR_BY and not re.search(r"[.!?।]", q[min(m.end(), f.end()):max(m.start(), f.start())]) and (best is None or (k == "app", far) < best[0]): best = ((k == "app", far), k)      # the nearest one; "the app" only when nothing else is named
+    return best[1] if best else None
+
+def tech_answer(db: Session, u: M.User, q: str, lang: str | None = None) -> dict | None:
+    from .raji_mind_words import mine, tr
+    from .realtime import feature
+    if not BROKEN.search(q) or feature(db, u, "rajiTechHelp") is not True: return None
+    if not (part := broken_part(q)): return None
+    g = lang or mine(db, u, q); name = tr(g, FAULTS[part][0])
+    if (n := seen_by_others(db, part)) >= SEEN_FROM: return _say(tr(g, OURS, x=name, n=n), "ours") | {"open": "ServiceStatus"}
+    return _say(tr(g, "{x}. Try this, one after the other:", x=name) + "\n" + "\n".join(f"{i}. {tr(g, s)}" for i, s in enumerate(FAULTS[part][3], 1)) + "\n" + tr(g, "If it stays, our team helps you."), "steps", "help")
+
+
 def chat(db: Session, u: M.User, q: str) -> dict | None:
     """For RAJI's chat, voice and the RAJI 1.0 page: a secret first, then bills, payments and what is closed. None: not such a question, RAJI goes on as before."""
     from .raji_bills import bill_answer
     from .raji_ads import chat as ad_answer
-    return pay_answer(db, u, q) or bill_answer(db, u, q) or ad_answer(db, u, q) or why_answer(db, u, q)
+    return pay_answer(db, u, q) or bill_answer(db, u, q) or ad_answer(db, u, q) or why_answer(db, u, q) or tech_answer(db, u, q)
 
 
 # ---------------------------------------------------------------- the morning note for staff

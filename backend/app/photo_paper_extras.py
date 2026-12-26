@@ -37,13 +37,15 @@ def _mine(db: Session, u: M.User, url: str, kind: str) -> M.MediaFile:
     if m.kind != kind: raise HTTPException(400, "Choose a photo" if kind == "image" else "Choose a video")
     return m
 
-def _keep(db: Session, u: M.User, path: str, mid: str, ext: str, mime: str, kind: str, name: str | None = None, sec: float | None = None) -> M.MediaFile:
-    """A file made here, checked like any upload."""
+def _keep(db: Session, u: M.User, path: str, mid: str, ext: str, mime: str, kind: str, name: str | None = None, sec: float | None = None, of=()) -> M.MediaFile:
+    """A file made here, checked like any upload. of: what it was made from (an AI-made one stays that)."""
     from .render import media_dir
     from .routes_trust import on_new_media
     dest = os.path.join(media_dir(), f"{mid}.{ext}"); os.replace(path, dest)
     m = M.MediaFile(id=mid, owner_id=u.id, mime=mime, size=os.path.getsize(dest), kind=kind, public=False, name=name, duration_sec=sec)
-    db.add(m); on_new_media(db, m, dest, u); db.commit()
+    db.add(m); on_new_media(db, m, dest, u)
+    from .avatar_use import pass_on
+    pass_on(db, u.id, mid, *of); db.commit()
     from . import storage
     storage.commit(dest, f"{mid}.{ext}", mime); return m
 
@@ -103,7 +105,7 @@ def page(b: PageIn, u: M.User = Depends(write_limit("upload_init")), db: Session
     if img is None: raise HTTPException(422, "This photo can't be read")
     out, found = flat(img, b.look); mid = secrets.token_hex(12); tmp = os.path.join(render.media_dir(), f"scan-{mid}.jpg")
     if not cv2.imwrite(tmp, out, [cv2.IMWRITE_JPEG_QUALITY, 85]): raise HTTPException(422, "This photo can't be read")
-    _keep(db, u, tmp, mid, "jpg", "image/jpeg", "image", PAGE); url = f"/media/{mid}.jpg"
+    _keep(db, u, tmp, mid, "jpg", "image/jpeg", "image", PAGE, of=[b.url]); url = f"/media/{mid}.jpg"
     return {"url": url, "view": link(db, url, u.id), "found": found}
 
 class PdfIn(BaseModel):
@@ -130,7 +132,7 @@ def pdf(b: PdfIn, u: M.User = Depends(write_limit("upload_init")), db: Session =
         for i in imgs: i.close()
         for p in paths: render.release(p)
     name = (re.sub(r"[^\w .()-]", "", b.name).strip(" .") or "Scan") + ".pdf"
-    m = _keep(db, u, tmp, mid, "pdf", "application/pdf", "file", name); size = m.size
+    m = _keep(db, u, tmp, mid, "pdf", "application/pdf", "file", name, of=b.pages); size = m.size
     for x in {*b.pages, *b.photos}:
         f = db.get(M.MediaFile, x.split("/")[-1].split(".")[0])
         if f and f.owner_id == u.id and f.kind == "image": _gone(db, f)
@@ -164,8 +166,8 @@ def moving(b: MovingIn, u: M.User = Depends(write_limit("upload_init")), db: Ses
         try: render.run(film_cmd(c, tf, sec, b.sound))
         except Exception: raise HTTPException(422, "The moving part of this photo can't be read")
         shutil.copyfile(a, tp)
-        _keep(db, u, tf, mid + "f", "mp4", "video/mp4", "video", None, probe_duration(tf))
-        _keep(db, u, tp, mid, ext, mime, "image", name)
+        _keep(db, u, tf, mid + "f", "mp4", "video/mp4", "video", None, probe_duration(tf), of=[b.film])
+        _keep(db, u, tp, mid, ext, mime, "image", name, of=[b.photo, b.film])
     finally:
         for x in (a, c): x and render.release(x)
         for x in (tp, tf):

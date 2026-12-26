@@ -1,5 +1,5 @@
 import { StoreMore } from './MoreParts';
-import { HourDoor } from '../components/engines/live27/shop';
+import { HourDoor, WindowDoor } from '../components/engines/live27/shop';
 import { SmallPic } from '../components/SmallPic';
 // A store as people see it: what it sells, when it is open, how to reach it (server: GET /shop/stores/{id}, /shop/search?store=).
 import { StoreExtras } from './NextShop';
@@ -42,6 +42,7 @@ export function ShopStorePage({ navigation, route }: any) {
   return <View style={{ flex: 1 }}><Screen><Header title={v?.name ?? $t(K + 'store', 'Store')} sub={v ? [v.open ? v.until === '24:00' ? $t(K + 'p_midnight', 'Open until midnight') : v.until ? $t(K + 'p_open_until', 'Open until {t}').replace('{t}', v.until) : $t(K + 'p_open', 'Open') : v.until ? $t(K + 'p_opens', 'Closed, opens at {t}').replace('{t}', v.until) : $t(K + 'p_closed', 'Closed now'), v.town, v.km != null ? `${v.km} km` : ''].filter(Boolean).join(', ') : undefined} /><Wait v={v} err={s.err} load={s.load} />{v ? <>
     {v.banner ? <Image source={{ uri: showUrl(v.banner) ?? v.banner }} style={{ width: '100%', aspectRatio: 3, borderRadius: R.lg, backgroundColor: C.violetSoft, marginBottom: S.md }} accessible={false} /> : null}
     <View style={{ flexDirection: 'row', gap: S.md, alignItems: 'center' }}>{v.logo ? <Pic uri={v.logo} size={64} /> : null}<View style={[wrap, { flex: 1 }]}><Btn small icon="chat" title={$t(K + 'p_chat', 'Write to them')} disabled={busy} onPress={chat} /><Btn small kind="ghost" icon="user" title={$t(K + 'p_who', 'Posts and videos')} onPress={() => navigation.navigate('CreatorProfile', { id: v.chat })} /></View></View>
+    <WindowDoor store={id} some={items.length > 0} navigation={navigation} />
     {v.about ? <Text style={[T.body, { marginTop: S.md }]}>{v.about}</Text> : null}
     {book && v.open !== undefined ? <Card style={{ marginTop: S.md }}><Row icon="calendar" title={dine && /food|restaurant|cafe|bakery|kitchen/i.test(v.kind ?? '') ? $t(K + 'p_table', 'Book a table') : $t('app.shop.book', 'Book a visit')} onPress={() => navigation.navigate('ShopBook', { storeId: id })} /></Card> : null}
     {v.products > 6 || ask ? <TourSpot id={moduleOfStore(v.kind) === 'quickstore' ? 'quickstore.search' : 'food.search'}><View style={{ marginTop: S.md }}><Field label={$t(K + 'find_product', 'Find a product')} value={q} onChangeText={setQ} /></View></TourSpot> : null}

@@ -26,6 +26,7 @@ IMAGES = [  # (component, version/tag, license, where, note)
     ("Alpine Linux base", "3.x", "Various OSS (musl MIT, BusyBox GPL-2.0)", "all *-alpine images", "Unmodified OS packages."),
     ("MediaPipe Tasks Vision", "1.5.0 and its hand sign, body position and face shape models (Google)", "Apache-2.0", "backend/app/engine_packs.py", "Fetched by the server from pinned addresses only when staff ask for it; runs in the camera page on the phone."),
     ("MediaPipe canonical face model", "the neutral head of 468 points (Google)", "Apache-2.0", "backend/app/assets/eye/head.json", "Turned into our own number list; the start of every 3D head in My avatar. No person was measured for it here."),
+    ("Blender", "4.5 (not part of any image)", "GPL-3.0-or-later", "deploy/rji-engines/people3d_cli.py", "Only used when the owner puts it on the server for the 3D workshop: a separate program, started by itself; not linked, not handed out. Source: blender.org."),
 ]
 FILE = re.compile(r"^(licen[cs]e|copying|notice|unlicense)([-._ ].*)?$", re.I); CODE = (".js", ".cjs", ".mjs", ".ts", ".json", ".html")
 RIGHT = re.compile(r"^\W*(?:portions |parts )?(?:copyright\b|\(c\)|©).*", re.I)      # a line that says whose it is, not one of the terms ("copyright notice", "copyright holders", "copyright license")

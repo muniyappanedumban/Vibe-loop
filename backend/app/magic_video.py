@@ -66,6 +66,8 @@ def run(job: dict) -> dict:
     with SessionLocal() as db:
         mf = M.MediaFile(id=mid, owner_id=job["owner"], mime="video/mp4", size=n, kind="video", name=None, duration_sec=probe_duration(final), public=False); db.add(mf)
         from .routes_trust import on_new_media
-        on_new_media(db, mf, final, db.get(M.User, job["owner"])); db.commit()
+        on_new_media(db, mf, final, db.get(M.User, job["owner"]))
+        from .avatar_use import pass_on
+        pass_on(db, job["owner"], mid, job["src"]); db.commit()      # a film with one's own avatar, a made voice or a clip of RAJI goes on saying so, also when the word in the picture was painted over
     storage.commit(final, f"{mid}.mp4", "video/mp4")
     return {"out": f"/media/{mid}.mp4", "size": n}

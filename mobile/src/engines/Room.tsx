@@ -13,15 +13,16 @@ import { Head, Note, Page, Sure, useDo, useRead, wrap, wordsOf } from '../ideas/
 import { MissingParam } from '../components/RouteGuard';
 import { DUR } from '../theme/motionTokens';
 import { C, S, T, vfs } from '../theme/tokens';
+import { CurtainDoor } from '../components/engines/live27/shop';
 import { leftWords } from './Draw';
 import { roomSay, type Room } from './roomRules';
 
 const K = 'app.engines.Room.';
 /** On the product page. `onTurn`: the price changed for this person, so the page reads the product again. */
-export function RoomCard({ pid, onTurn }: { pid: string; onTurn: () => void }) {
-  const on = useSwitch('fairQueue'), flash = useSwitch('shopFlash'); return on && flash ? <Line key={pid} pid={pid} onTurn={onTurn} /> : null;
+export function RoomCard({ pid, onTurn, navigation }: { pid: string; onTurn: () => void; navigation?: any }) {
+  const on = useSwitch('fairQueue'), flash = useSwitch('shopFlash'); return on && flash ? <Line key={pid} pid={pid} onTurn={onTurn} navigation={navigation} /> : null;
 }
-function Line({ pid, onTurn }: { pid: string; onTurn: () => void }) {
+function Line({ pid, onTurn, navigation }: { pid: string; onTurn: () => void; navigation?: any }) {
   const p = `/shop/products/${encodeURIComponent(pid)}/room`, here = useIsFocused(), rm = useReduceMotion(); const { toast, show } = useToast(); const [r, setR] = useState<Room | null>(null), [busy, setBusy] = useState(false), [why, setWhy] = useState(false), [, tick] = useState(0); const was = useRef<string>(''), off = useRef(0);
   const take = useCallback((x: Room, at: number) => { off.current = x.now ? x.now - at : 0; setR(x); const s = x.open ? x.state : ''; if (was.current && was.current !== s && (s === 'turn' || was.current === 'turn')) { if (s === 'turn') buzz(); onTurn(); } was.current = s; }, [onTurn]);
   const look = useCallback(async () => { if (!online() || AppState.currentState !== 'active') return; try { const x = await call<Room>('GET', p); take(x, Date.now()); } catch { /* the page itself says when there is no network */ } }, [p, take]);
@@ -34,6 +35,7 @@ function Line({ pid, onTurn }: { pid: string; onTurn: () => void }) {
   const WORDS: Record<typeof s, string> = { soon: $t(K + 'soon_w', 'Whoever comes before the start has the same chance. Being first by a second changes nothing.'), join: r.started ? $t(K + 'join_late_w', 'A few people at a time can buy at {p}. Stand in line for your turn.').replace('{p}', inr(r.price)) : $t(K + 'join_w', '{n} people wait already. The order is mixed at the start, so everybody has the same chance.').replace('{n}', num(r.waiting)), early: $t(K + 'early_w', 'At the start the order is mixed for everybody. You can close the app: we tell you when it is your turn.'), line: $t(K + 'line_w', 'You can close the app. We tell you when it is your turn.'), mix: '', turn: $t(K + 'turn_w', 'The sale price is yours for {t}. Tap Buy now.').replace('{t}', left(r.turnUntil ?? now)), missed: $t(K + 'missed_w', 'You can stand in line once more, at its end.'), done: '', over: $t(K + 'over_w', 'All pieces at the sale price are gone.') };
   return <Card style={{ gap: S.sm, borderWidth: 2, borderColor: s === 'turn' ? C.violet : C.line }}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.md }}><Dots n={s === 'turn' ? 0 : r.ahead ?? r.waiting} mine={s === 'early' || s === 'line' || s === 'turn'} still={rm} /><View style={{ flex: 1, minWidth: 0 }}><Text accessibilityLiveRegion="polite" style={[T.h3, s === 'turn' && { color: C.violet, fontSize: vfs(19) }]}>{HEAD[s]}</Text>{WORDS[s] ? <Text style={T.small}>{WORDS[s]}</Text> : null}</View></View>
+    {navigation && s !== 'over' && s !== 'done' ? <View style={wrap}><CurtainDoor id={pid} navigation={navigation} /></View> : null}
     {s === 'join' || s === 'missed' ? <Btn title={s === 'missed' ? $t(K + 'again', 'Stand in line again') : $t(K + 'stand', 'Stand in line')} disabled={busy} onPress={() => act('POST')} /> : null}
     {s === 'early' || s === 'line' ? <Btn small kind="ghost" title={$t(K + 'leave', 'Leave the line')} disabled={busy} onPress={() => act('DELETE')} style={{ alignSelf: 'flex-start' }} /> : null}
     {r.code ? <Btn small kind="ghost" title={why ? $t(K + 'why_less', 'Close') : $t(K + 'why', 'Why this line is fair')} onPress={() => setWhy(!why)} style={{ alignSelf: 'flex-start' }} /> : null}

@@ -45,6 +45,7 @@ GIVEN = {
     "family": (["{u}", "{u}:*", "*:{u}"], some("state", "rel", "share", "at")),      # my family: the yes between two people, and what I share
     "ownbills": (["{u}"], some("office", "shared")),      # My bills: which ones the office pays, and which are on a Tab in a chat
     "studiomine": (["{u}"], some("off")),      # which parts of the studio they hid for themselves
+    "brand_kit": (["{u}"], some("colours", "font", "logo", "words")),      # Studio extras: their brand kit
     "studiobrand": (["{u}"], some("name", "logo", "colours")),      # Video studio: their own logo, name and colours
     "studiostyle": (["{u}"], lambda v: {"items": [{k: x for k, x in s.items() if k != "was"} for s in v.get("items") or []]}),      # their saved styles
     "studiohist": (["=owner"], lambda v: {"rows": [{k: x.get(k) for k in ("version", "at", "body")} for x in v.get("rows") or []]}),      # earlier versions of their films
@@ -79,7 +80,7 @@ GIVEN = {
     "bloodreq": (["=by"], lambda v: {**some("group", "units", "hospital", "when", "state", "at")(v), "phone": decrypt(v["phone"])}),
     "eldercare": (["{u}"], lambda v: {"tellLate": bool(v.get("tellLate")), "medicines": [{"name": decrypt(m["name"]), "times": m["times"]} for m in v.get("meds") or []]}), "elderhome": (["{u}"], some("at")),
     "storybook": (["{u}"], some("on", "start")), "storypage": (["{u}:*"], lambda v: {"question": v.get("q"), "text": decrypt(v["text"]) if v.get("text") else "", "audio": v.get("audio"), "at": v.get("at")}),
-    "shopwords": (["{u}"], some("on", "words")), "wabutton": (["{u}"], some("text", "last4")), "crossLink": (["{u}:*"], some("name", "at")),      # which other apps they linked: the name only, never a token
+    "shopwords": (["{u}"], some("on", "words")), "wabutton": (["{u}"], some("text", "last4")), "lead_list": (["=owner"], some("on", "sent")), "crossLink": (["{u}:*"], some("name", "at", "biz", "rivals")),      # which other apps they linked: the name only, never a token
     "famshield": (["{u}", "{u}:*"], some("warn", "tell", "otp", "links", "state", "at")),   # their choices, and whether their trusted person said yes
     "msgplan": (["{u}:*"], some("name", "text", "at", "state", "sentAt")), "msgplan_got": (["{u}"], lambda v: {"times": [x["at"] for x in v.get("items") or []]}), "bizmute": (["{u}:*"], some("until")),      # their business's message plans; when planned messages came; whom they muted
     "winback": (["got:{u}:*", "shop:{u}"], each("items", "percent", "days", "away", "state", "at", "until", "used", "sent")),   # offers they got; their own shop's offers
@@ -100,7 +101,7 @@ GIVEN = {
     "calmtime": (["{u}"], some("until")), "duofeed": (["{u}:*", "*:{u}"], some("on", "at")),      # quiet time from strangers; that they share a video feed (not with whom)
     "shareGroups": (["{u}"], each("items", "name")),   # the names of their saved groups, not who is in them
     "read_hours": (["{u}"], some("h")), "filterhide": (["{u}"], some("ids")), "vibeid": (["{u}"], some("show")), "vibeflow": (["{u}"], some("done", "at")), "echochain": (["*:{u}"], _own), "echoparent": (["=by"], some("parent")), "capsule_drop": (["*:{u}"], _own), "capsule_drop_of": (["{u}:*"], some("post")), "capsule_place": (["{u}:*"], some("placeId", "name", "opened")),
-    "rji": (["settings:{u}", "memory:{u}", "reminders:{u}", "sites:{u}"], _own),   # R192 RAJI: their own switches, memory and reminders (conversations: GET /rji/export)
+    "rji": (["settings:{u}", "memory:{u}", "reminders:{u}", "sites:{u}", "topiclines:{u}", "plans:{u}"], _own),   # R192 RAJI: their own switches, memory and reminders (conversations: GET /rji/export)
     "questci": (["{u}:*"], some("name", "at")),   # R167.11 the places one checked in at
     "questrun": (["{u}:*"], some("qid", "started", "done")),   # R167.11 the missions one started
     "hushbiz": (["{u}"], some("name", "category", "about", "hours", "settings")),
@@ -119,13 +120,15 @@ GIVEN = {
     "trialvid": (["=owner"], some("at", "until", "end", "how")),      # their trial videos
     "board": (["=by"], some("at")), "boardmark": (["=by"], some("at")),      # boards they opened and drew on: when only, the drawing is sealed and never readable here
     "modrules_read": (["{u}:*"], some("v", "at")), "modrules_me": (["{u}"], some("off")),      # which rules they read, sections they switched off
+    "fanname": (["{u}:*"], some("at")),      # to whom they may be named as a follower
+    "walkhome": (["{u}:*"], some("start", "until", "end", "how", "lat", "lng", "at", "goal")),      # walks home of the last day
     "liveloc": (["{u}:*"], some("until", "end", "lat", "lng", "at")),      # live location shares of the last day
     "notes": (["{u}"], _notes), "planner": (["{u}"], some("events", "tasks", "timers", "templates", "goal")),
     "flashcards": (["{u}"], each("cards", "front", "back", "subject", "box", "due", "at")), "study_reminder": (["{u}"], some("hour")), "hood_saved": (["{u}"], some("ids")),
     "pro_profile": (["{u}"], some("headline", "about", "skills", "experience", "education", "portfolio", "location", "workModes", "openToWork", "jobApplicationsOptIn", "visibility")),
     "brief_invites": (["{u}"], some("on")), "ad_picture_drafts": (["{u}"], some("items")), "ad_unmarked": (["{u}"], some("ids")), "maker_pack": (["{u}"], some("clean")), "clean_person": (["{u}"], some("rule")), "comment_rules": (["{u}"], some("mentionsFrom", "slowSec", "tagsFrom")), "enq_open": (["{u}"], some("on", "note")), "trust_profession": (["{u}"], some("id")), "learnRouteSaved": (["{u}"], _own), "learnRoutePlan": (["{u}"], _own), "entSsoLink": (["{u}"], some("at")), "access_pref": (["{u}"], _own),
     "vdub": (["=by"], some("lang", "status", "lines", "at")),   # R49/R125 dubbing: their speech as text and its translation (the .m4a is in their media)
-    "flamefreeze": (["{u}:*"], some("at")), "choir": (["*:{u}"], some("sec", "at")), "moment": (["{u}:*"], some("at", "late")), "deckin": (["{u}"], some("at")), "deck": (["{u}:*"], some("hi", "at")), "ghist": (["{u}"], some("g", "last")), "profile_layout": (["{u}"], some("layout")), "worth_ask": (["*:{u}"], some("yes", "at")), "contact_note": (["{u}:*"], some("nick", "note", "color", "at")), "loop_rules": (["=owner"], some("note", "anonymous", "textRequired", "at")), "ext_layout": (["{u}"], _own),
+    "flamefreeze": (["{u}:*"], some("at")), "choir": (["*:{u}"], some("sec", "at")), "moment": (["{u}:*"], some("at", "late")), "lantern": (["*:{u}"], some("w", "at")), "stormok": (["{u}"], some("at")), "famphoto": (["{u}"], some("words", "at")), "deckin": (["{u}"], some("at")), "deck": (["{u}:*"], some("hi", "at")), "ghist": (["{u}"], some("g", "last")), "profile_layout": (["{u}"], some("layout")), "worth_ask": (["*:{u}"], some("yes", "at")), "contact_note": (["{u}:*"], some("nick", "note", "color", "at")), "loop_rules": (["=owner"], some("note", "anonymous", "textRequired", "at")), "ext_layout": (["{u}"], _own),
     "r78prof": (["{u}"], _winner), "passkeys": (["{u}"], each("keys", "name", "at")), "usage_split": (["{u}:*"], _own),
     "intapp": (["{u}:*"], lambda v: {**some("status", "at", "consentAt", "profile")(v), **each("history", "status", "at")(v)}),
     "localtalent": (["*:{u}"], some("at")), "hoodrsvp": (["*:{u}"], some("a")), "helpVotes": (["*:{u}"], some("helpful")), "loopx": (["note:*:{u}"], some("text", "at")),
@@ -158,6 +161,8 @@ from . import engines26 as _E26
 GIVEN |= {k: (p, some(*f)) for k, (p, f) in _E26.GIVEN.items()}      # the engines of 26 Dec
 from .avatar_keys import GIVEN as _MA
 GIVEN |= {k: (p, some(*f)) for k, (p, f) in _MA.items()}      # their own avatar
+from .avatar_use_keys import GIVEN as _MU
+GIVEN |= {k: (p, some(*f)) for k, (p, f) in _MU.items()}
 BY_THEIR_POST = {"licence_price": some("pricePaise", "note", "days", "at"), "nammaVoice": some("lang", "durationSec")}     # L992: the Namma Voice language of their own audio Drops (key <post id>)
 
 LEFT = {

@@ -1,5 +1,6 @@
 // Add-on batch 14 (Hush) — Night Owl Mode · Group Roles · Shared Shopping List · Polls with Deadlines · Voice Note Notes · Chat Streak.
 // Chat-bound screens take route.params.convId. Everything talks to /addons/b14/*; the server enforces every rule and the addons.hush.* switches (403 when off).
+import { inkOn } from '../../lib/contrast';
 import { sayWith } from '../../lib/sayWith';
 import { many } from '../../lib/plural';
 import { ListLoading, EmptyNote } from '../../components/ListStates';
@@ -154,7 +155,7 @@ function HushShopListScreen({ route }: any) {
           <Pressable hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }} accessibilityRole="checkbox" accessibilityState={{ checked: i.bought }} aria-checked={i.bought} accessibilityLabel={`${i.name} bought`}
             onPress={() => quiet(act('PATCH', `/addons/b14/shop/${i.id}`, { bought: !i.bought }))}
             style={{ width: 28, height: 28, borderRadius: 8, borderWidth: 2, borderColor: C.violet, backgroundColor: i.bought ? C.violet : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-            <Ev motionKey="hush.r72_hush_messages_item_check_strike" kind="pop" trigger={i.bought}>{i.bought ? <Icon name="check" size={16} color="#fff" /> : <View />}</Ev>
+            <Ev motionKey="hush.r72_hush_messages_item_check_strike" kind="pop" trigger={i.bought}>{i.bought ? <Icon name="check" size={16} color={inkOn(C.violet)} /> : <View />}</Ev>
           </Pressable>
           <View style={{ flex: 1 }}>
             <Text style={[T.body, i.bought && { textDecorationLine: 'line-through' }]}>{i.name} · {i.qty}{i.unit ? ` ${i.unit}` : ''}</Text>
