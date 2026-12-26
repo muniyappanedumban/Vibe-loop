@@ -53,7 +53,7 @@ async def get_db():
     from starlette.concurrency import run_in_threadpool
     if (mine := place.get()) is not None and "give" not in mine: await take_place(mine)
     db = SessionLocal()
-    if mine is not None and mine.get("reads"): db.info["kv_once"] = mine.setdefault("kv", {})      # a page that only reads asks for a settings row once (kv_once.py)
+    if mine is not None and mine.get("reads"): db.info.update(kv_once=mine.setdefault("kv", {}), facts={})      # a page that only reads asks for a settings row once (kv_once.py)
     try: yield db
     finally:
         try:

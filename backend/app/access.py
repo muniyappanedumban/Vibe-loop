@@ -46,6 +46,10 @@ class AccessGrant(Base):
 
 
 def _subjects(db: Session, u: M.User) -> list[tuple[str, str]]:
+    from .kv_once import once
+    return once(db, ("subjects", u.id), lambda: _who(db, u))
+
+def _who(db: Session, u: M.User) -> list[tuple[str, str]]:
     from .perms import STAFF_ROLES
     out = [("user", u.id), ("account", u.id)]
     if u.role == "creator": out.append(("creator", u.id))

@@ -181,8 +181,10 @@ def on_renewal_paid(db: Session, o: M.Order) -> bool:
     return True
 
 def current_sub(db: Session, uid: str) -> M.Subscription | None:
-    return db.scalar(select(M.Subscription).where(M.Subscription.user_id == uid, M.Subscription.status.in_(("active", "past_due")))
-                     .order_by(M.Subscription.at.desc()))
+    from .kv_once import once
+    now = lambda: db.scalar(select(M.Subscription).where(M.Subscription.user_id == uid, M.Subscription.status.in_(("active", "past_due"))).order_by(M.Subscription.at.desc()))
+    s = once(db, ("sub", uid), now)      # a page asks this for each of its features
+    return s if s is None or s.status in ("active", "past_due") else now()      # it ended while this page was made (settle_time): asked again
 
 def held(db: Session, uid: str, wait: bool = False) -> M.Subscription | None:
     """The person's subscription, its row held and read again under the lock: what is written to it must never come from an old read (a payment may renew it meanwhile).
