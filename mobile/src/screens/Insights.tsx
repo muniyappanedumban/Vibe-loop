@@ -29,7 +29,7 @@ import { lexText } from '../lib/lexicon';
 import { ago } from '../lib/util';
 import { countWord } from '../lib/glowGaps';
 import { ActiveHoursCard } from './GlowCreator';
-import { num, date } from '../lib/locale';
+import { date, rupees } from '../lib/locale';
 import { count } from '../lib/plural';
 
 function useLoad<X>(path: string | null, deps: any[] = []) {
@@ -45,7 +45,7 @@ function useLoad<X>(path: string | null, deps: any[] = []) {
 }
 const Empty = ({ text }: { text: string }) => <Text style={[T.small, { marginTop: 24 }]}>{text}</Text>;
 const fmtMin = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`);
-const money = (minor: number, cur = 'INR') => `${cur === 'INR' ? '₹' : cur + ' '}${num(minor / 100, 2)}`;
+const money = (minor: number, cur = 'INR') => rupees(minor, cur === 'INR' ? '₹' : cur + ' ');
 const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 
 // ---------------------------------------------------------------- Wellbeing

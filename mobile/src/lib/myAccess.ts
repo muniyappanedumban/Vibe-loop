@@ -1,5 +1,5 @@
 // R136 app half: words for "My access" and the Wallet, to vibeloop2's fixed shapes (GET /me/access, GET /me/wallet). The server decides; this only says it.
-import { date, num } from './locale';
+import { date, rupees } from './locale';
 export type Mode = 'glow' | 'hush';
 export type Why = 'legal' | 'switch_off' | 'granted' | 'denied' | 'plan' | 'free' | 'pref_off' | 'not_entitled';
 export type AccessItem = { feature: string; allowed: boolean; layer: 1 | 2 | 3 | 4 | 5; why: Why; model?: 'free' | 'paid' | 'partial' | 'denied';
@@ -14,7 +14,7 @@ export const labelOf = (f: string) => LABELS[f] ?? f.replace(/_/g, ' ').replace(
 const day = (t: number) => date(new Date(t), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
 const PER = { month: 'month', quarter: 'quarter', year: 'year', once: 'one time' } as const;
 /** price.amount is paise (price_book). */
-export const priceWords = (p: AccessItem['price']) => (p && p.amount > 0 ? `${p.currency === 'INR' ? '₹' : p.currency + ' '}${num(p.amount / 100, 3)}${p.period ? ` / ${PER[p.period] ?? p.period}` : ''} incl. GST` : '');
+export const priceWords = (p: AccessItem['price']) => (p && p.amount > 0 ? `${rupees(p.amount, p.currency === 'INR' ? '₹' : p.currency + ' ')}${p.period ? ` / ${PER[p.period] ?? p.period}` : ''} incl. GST` : '');
 
 /** One line per feature. Never "yes" unless the server said allowed; never invents a price; never explains a block or an admin rule. */
 /** A gift with a number: how many are left, before they are gone. */

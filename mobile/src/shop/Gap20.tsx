@@ -1,5 +1,6 @@
 // Owner audit 20 Dec (vl5): weighed lines, best-before dates. Each behind its own switch, OFF: nothing shows while it is off.
 // Server: backend/app/shop_gap20.py.
+import { rupees } from '../lib/locale';
 import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Btn, Field } from '../components/UI';
@@ -10,7 +11,6 @@ import { t as $t, useSwitch } from '../lib/config';
 import { C, S, T } from '../theme/tokens';
 
 const K = 'app.shop.g20.';
-const rupees = (p: number) => `₹${(p / 100).toFixed(2)}`;
 
 /** The store's side, under a line of an order not yet packed: weigh a loose product. Less than ordered: the difference goes back. */
 export function LineWeigh({ sid, part, line, state }: { sid: string; part: string; line: string; state: string }) {

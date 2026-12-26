@@ -1,5 +1,6 @@
 /** vibeloop6 19 Dec evening (liftHourly, liftStops, liftForOther; all OFF): hour packages, extra stops and booking for someone,
  *  on the person's order while it is asking or booked. Prices come from the admin; nothing is charged here. */
+import { rupees as rs } from '../lib/locale';
 import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { LocationPicker } from '../components/LocationPicker';
@@ -10,7 +11,7 @@ import { wrap } from '../screens/shop/bits';
 import { S, T } from '../theme/tokens';
 
 type Pack = { service: string; hours: number; km: number; price: number };
-const e = encodeURIComponent; const rs = (p: number) => `₹${Math.round(p / 100)}`;
+const e = encodeURIComponent;
 
 export function RidesCard({ o, put, run }: { o: any; put: (o: any) => void; run: (f: () => Promise<void>) => void }) {
   const hourly = useSwitch('liftHourly'), stops = useSwitch('liftStops'), forOther = useSwitch('liftForOther');

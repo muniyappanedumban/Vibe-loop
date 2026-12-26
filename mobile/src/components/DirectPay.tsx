@@ -8,7 +8,7 @@ import { Btn, Card } from './UI';
 import { C, S, T } from '../theme/tokens';
 import { call } from '../lib/api';
 import { t as $t } from '../lib/config';
-import { num } from '../lib/locale';
+import { rupees } from '../lib/locale';
 
 export type Direct = { intent?: string; upiId?: string; payee?: string; accounts?: { id: string; upiId: string; name: string }[]; amount?: number; utr?: string | null };
 type Show = (m: string, k?: 'ok' | 'err') => void;
@@ -40,7 +40,7 @@ export function DirectPay({ orderId, d: given, onDone, show, said }: { orderId: 
   </Card>;
   return <Card>
     <Text style={[T.body, { fontWeight: '700' }]}>{$t(K + 'title', 'Pay with your UPI app')}</Text>
-    {d.amount ? <Text style={T.h1}>₹{num(d.amount / 100, 2)}</Text> : null}
+    {d.amount ? <Text style={T.h1}>{rupees(d.amount)}</Text> : null}
     {(d.accounts?.length ?? 0) > 1 && !given.utr ? <View accessibilityRole="radiogroup" style={{ marginVertical: S.sm }}><Text style={T.small}>{$t(K + 'choose', 'Pay to')}</Text>{d.accounts!.map(a => <Btn key={a.id} small kind={a.upiId === d.upiId ? 'ink' : 'ghost'} disabled={busy} title={a.name && a.name !== a.upiId ? `${a.name} · ${a.upiId}` : a.upiId} onPress={() => { if (a.upiId !== d.upiId) pick(a.id); }} style={{ marginTop: S.xs }} />)}</View> : null}
     <Text style={[T.small, { marginBottom: S.sm }]}>{$t(K + 'to', 'To {id}. Your UPI app asks for your PIN; we never do.').replace('{id}', d.upiId ?? '')}</Text>
     <Btn title={$t(K + 'open', 'Open my UPI app')} disabled={busy} onPress={() => { void Linking.openURL(d.intent!).catch(() => show($t(K + 'noapp', 'No UPI app opened. Scan the code with another phone'), 'err')); }} />

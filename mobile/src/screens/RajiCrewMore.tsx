@@ -1,5 +1,6 @@
 // RAJI crew, part 2 (owner 21 Dec, ideas 8-12; backend raji_crew2.py): skill chains, shared skills, schedule, reply drafts, price watch.
 // Five switches, all OFF. Each step waits for the person: a chain runs one skill per tap, a reply goes out only from Send.
+import { rupees as rs } from '../lib/locale';
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Btn, Chip, Field, LoadState, Row } from '../components/UI';
@@ -13,7 +14,7 @@ type Skill = { id: string; name: string; steps: { do: string; arg: string }[] };
 type Kit = { f: any; k: { accent: string; ink: string; soft: string }; busy: boolean; run: (p: Promise<unknown>) => void; show: (m: string) => void; mine: Skill[]; reload: () => void };
 const tr = (k: string, d: string) => $t(`app.screens.RajiCrew.${k}`, d);
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const rs = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+
 const H = ({ k, t }: { k: Kit['k']; t: string }) => <Text style={[T.tiny, { color: k.soft }]}>{t}</Text>;
 const said = (steps: any[]) => steps.map(r => r.do === 'research' ? (r.result?.items ?? []).map((x: any) => x.name).join(', ') : r.do === 'shop' ? (r.result ?? []).map((x: any) => x.brand || x.store).join(', ') : r.do === 'remind' ? r.result?.text : (r.result ?? r.note)).filter(Boolean).join(' · ');
 

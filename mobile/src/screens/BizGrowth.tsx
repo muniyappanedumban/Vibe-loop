@@ -1,5 +1,6 @@
 // Growth for a business on LoopVib only (backend/app/biz_growth.py; bizReferral, bizBuyers, bizAutomation; all OFF). Each part hides while
 // the server answers 404. Rewards are given by the owner by hand; messages go in Hush from the owner's account, never SMS or another app.
+import { rupees } from '../lib/locale';
 import React, { useEffect, useRef, useState } from 'react';
 import { Share, Text, View } from 'react-native';
 import { S, T } from '../theme/tokens';
@@ -52,7 +53,7 @@ export function BizGrowth() {
     {cust ? <><Text style={T.h3}>{$t(K + 'cust', 'Customers')}</Text>
       <Field label={$t(K + 'find', 'Find by name or tag')} value={q} onChangeText={type} maxLength={40} />
       {cust.length ? cust.map(c => <View key={c.id} style={{ gap: 2 }}>
-        <Text style={T.small}>@{c.handle} · {$t(K + 'orders', '{n} orders, {d} delivered').replace('{n}', String(c.orders)).replace('{d}', String(c.delivered))} · ₹{Math.round(c.spentPaise / 100)} · {showIsoDate(new Date(c.last).toISOString().slice(0, 10))}{c.tags.length ? ` · ${c.tags.join(', ')}` : ''}</Text>
+        <Text style={T.small}>@{c.handle} · {$t(K + 'orders', '{n} orders, {d} delivered').replace('{n}', String(c.orders)).replace('{d}', String(c.delivered))} · {rupees(c.spentPaise)} · {showIsoDate(new Date(c.last).toISOString().slice(0, 10))}{c.tags.length ? ` · ${c.tags.join(', ')}` : ''}</Text>
         {note && note.id === c.id ? (n => <><Field label={$t(K + 'note', 'Note')} value={n.note} onChangeText={v => setNote({ ...n, note: v })} maxLength={500} />
           <Field label={$t(K + 'tags', 'Tags, with commas')} value={n.tags} onChangeText={v => setNote({ ...n, tags: v })} maxLength={200} />
           <Btn small title={$t(K + 'save', 'Save')} onPress={() => call('PUT', `/org/buyers/${encodeURIComponent(c.id)}`, { note: n.note, tags: n.tags.split(',').map(s => s.trim()).filter(Boolean) }).then(() => { setNote(null); find(q.trim()); }, e => setMsg(said(e)))} /></>)(note)

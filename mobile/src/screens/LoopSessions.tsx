@@ -1,4 +1,5 @@
 // R155: sessions people plan together (SkillSwap first). Server: loop_sessions.py. Each module has its own switch with a Hush and a Glow side, all OFF.
+import { rupees } from '../lib/locale';
 import { useEditGuard } from '../lib/unsaved';
 import { useScreenKey } from '../lib/usePulled';
 import { ListLoading, EmptyNote } from '../components/ListStates';
@@ -222,7 +223,7 @@ export function LoopSession({ navigation, route }: any) {
       right={s.isHost && (s.status === 'live' || s.status === 'done') ? <Chip label={p.attended ? $t(K + 'came', 'Came') : $t(K + 'mark', 'Mark as here')} active={!!p.attended} onPress={() => run(() => post(`people/${p.user.id}/attended`, { attended: !p.attended }))} />
         : s.isHost && s.status === 'open' ? <Btn small kind="ghost" title={$t(K + 'remove', 'Remove')} disabled={busy} onPress={() => run(() => post(`people/${p.user.id}`, { action: 'remove' }))} /> : undefined} />)}</Card> : null}
     {s.products?.length ? <Card style={{ marginTop: S.md }}><Text style={[T.h3, { marginBottom: 8 }]}>{$t(K + 'products', 'Products')}</Text>{s.products.map(p => <Row key={p.id} icon="shop" title={p.title}
-      sub={[`₹${(p.price / 100).toLocaleString('en-IN')}`, p.stock == null ? '' : p.stock > 0 ? `${$t(K + 'stock', 'In stock')}: ${p.stock}` : $t(K + 'sold_out', 'Sold out')].filter(Boolean).join(' · ')} onPress={() => navigation.navigate('ProductView', { id: p.id })} />)}
+      sub={[rupees(p.price), p.stock == null ? '' : p.stock > 0 ? `${$t(K + 'stock', 'In stock')}: ${p.stock}` : $t(K + 'sold_out', 'Sold out')].filter(Boolean).join(' · ')} onPress={() => navigation.navigate('ProductView', { id: p.id })} />)}
       {s.isHost ? <><Text style={[T.small, { marginVertical: 8 }]}>{$t(K + 'orders', 'Orders')}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{s.products.map(p => <Chip key={p.id} label={p.title} active={orders === p.id} onPress={() => setOrders(orders === p.id ? null : p.id)} />)}</View>
         {s.products.filter(p => p.id === orders).map(p => <SellerOrders key={p.id} product={p} />)}</> : null}</Card> : null}
     {s.quizzes && (s.isHost || s.my === 'accepted') ? <QuizCard s={s} /> : null}
