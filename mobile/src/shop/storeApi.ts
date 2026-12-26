@@ -1,6 +1,6 @@
 // The store's own side: every address of the server in one place.
 import { call } from '../lib/api';
-import type { ComesBack, Supplier, SupplyOrder, CashLine, FeeMonth, Cooking, Ask, Item, ListRow, MoneyRow, MyStore, Person, PlanOffer, PlanUse, StoreAlerts, Role, Size, StockMove, StockRow, StoreKind, StoreOffer, StoreOrder, Today, ProductMore } from './storeTypes';
+import type { Hours, ComesBack, Supplier, SupplyOrder, CashLine, FeeMonth, Cooking, Ask, Item, ListRow, MoneyRow, MyStore, Person, PlanOffer, PlanUse, StoreAlerts, Role, Size, StockMove, StockRow, StoreKind, StoreOffer, StoreOrder, Today, ProductMore } from './storeTypes';
 
 const e = encodeURIComponent; const at = (id: string, p = '') => `/shop/stores/${e(id)}${p}`;
 const ask = (o: Record<string, string | null | undefined>) => { const q = Object.entries(o).filter(([, v]) => v).map(([k, v]) => `${k}=${e(v!)}`).join('&'); return q ? `?${q}` : ''; };
@@ -9,6 +9,8 @@ export type OneOrder = { key: string; source: string; sourceName: string; id: st
 export type HelpRow = { app?: string; title: string; sub: string; to: string; params: Record<string, unknown>; price?: number | null; picture?: string | null; url?: string };
 export type HelpAnswer = { say: string; rows: HelpRow[]; chips: { label: string; to: string; params: Record<string, unknown> }[]; from: string | null; person: boolean; heard?: string; speak?: { engine?: string; text?: string; lang?: string; rate?: number; url?: string } | null };
 export type StorePapersJson = { papers: { paper: string; name: string; how: 'needed' | 'optional'; state: 'missing' | 'looking' | 'again' | 'ended' | 'right'; until: number | null; why: string | null; doc: string | null; ask?: string | null; due?: number | null; photo?: boolean; number?: boolean; ends?: boolean; tries?: number; second?: boolean }[]; by: string; closed: boolean; ok: boolean };
+export type SpecialDay = { id: string; area?: string; name: string; from: string; to: string; closed: boolean; hours: string[][]; services: string[]; cutoffMin: number | null; most: number | null; offers: string[] | null; notice: string };
+export type StoreDays = { items: SpecialDay[]; staff: SpecialDay[]; names: { date: string; name: string }[]; services: { id: string; name: string }[] };
 export type ItemBody = Partial<Omit<Item, 'id' | 'storeId' | 'state' | 'variants' | 'stock'>> & { stock?: number | null; state?: 'draft' | 'live' | 'hidden' };
 export type SetupLine = { key: 'look' | 'hours' | 'area' | 'items' | 'payout'; done: boolean; waiting?: boolean; again?: boolean; to: string };
 export const keep = {
@@ -23,6 +25,11 @@ export const keep = {
   open: (id: string) => call<MyStore>('POST', at(id, '/open'), {}),
   close: (id: string) => call<MyStore>('POST', at(id, '/close'), {}),
   today: (id: string) => call<Today>('GET', at(id, '/today')),
+  days: (id: string) => call<StoreDays>('GET', at(id, '/days')),      // shopDays (OFF)
+  setDay: (id: string, b: Omit<SpecialDay, 'id' | 'area'> & { id?: string }) => call<StoreDays>('PUT', at(id, '/days'), b),
+  dropDay: (id: string, day: string) => call('DELETE', at(id, `/days/${e(day)}`)),
+  pickups: (id: string) => call<{ items: (StoreOrder & { ready: boolean; waiting: boolean })[]; ready: number; late: number; hours: Hours | null }>('GET', at(id, '/pickups')),      // shopPickupPlan (OFF)
+  setPickupHours: (id: string, hours: Hours | null) => call<{ hours: Hours | null }>('PUT', at(id, '/pickup-hours'), { hours }),
   setup: (id: string) => call<{ items: SetupLine[]; done: number; of: number }>('GET', at(id, '/setup')),      // shopSetupList (OFF)
   people: (id: string) => call<Person[]>('GET', at(id, '/staff')),
   setPerson: (id: string, who: string, role: Role) => call('PUT', at(id, `/staff/${e(who)}`), { role }),
