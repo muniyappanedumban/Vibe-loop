@@ -59,11 +59,12 @@ def _both(monkeypatch):
 
 
 def test_with_rights_records_only_approved_people_are_offered(client, riya, monkeypatch):
-    from app import rights
+    from app import live_page, rights
     _both(monkeypatch); see = lambda: [p["id"] for p in client.get("/me/avatar-maker/people", headers=riya).json()["people"]]
     monkeypatch.setattr(rights, "usable_ids", lambda db, kind: {"turban", "bangs"} if kind == "avatar" else set())
     monkeypatch.setattr(rights, "TYPES", ("sound", "avatar")); assert len(see()) == 24                     # the reviewers' rule is switched off
     monkeypatch.setattr(rights, "settings", lambda db: {"enforce": True}); assert see() == ["turban", "bangs"]
+    pic = lambda i: client.get(f"/avatar-people/{MARK}/{i}.webp"); assert pic("turban").status_code == 200 and pic("stole").status_code == 404 and client.get(f"/live-engine/{live_page.MARK}/p/stole.bin").status_code == 404 and client.get(f"/live-engine/{live_page.MARK}/p/turban.bin").status_code == 200      # not by address either
     assert client.post("/me/avatar-maker/person", headers=riya, json={"person": "stole"}).status_code == 400
     monkeypatch.setattr(rights, "TYPES", ("sound",)); assert len(see()) == 24                              # no records for people yet: nothing is held back
 
@@ -91,7 +92,7 @@ def test_a_person_becomes_my_own_picture_on_the_chosen_colour(client, riya, monk
     import io
     from PIL import Image
     _both(monkeypatch); got = client.get("/me/avatar-maker/people", headers=riya).json()["people"]; assert [p["id"] for p in got] == AVATAR_PEOPLE
-    pic = client.get(got[3]["image"]); assert pic.status_code == 200 and pic.content == PICTURES[got[3]["id"]] and "immutable" in pic.headers["cache-control"]
+    pic = client.get(got[3]["image"]); assert pic.status_code == 200 and pic.content == PICTURES[got[3]["id"]] and "max-age=86400" in pic.headers["cache-control"]
     assert client.get(f"/avatar-people/{MARK}/nobody.webp").status_code == 404 and client.get("/avatar-people/old/longHair.webp").status_code == 404
     r = client.post("/me/avatar-maker/person", headers=riya, json={"person": "turban", "bg": 1}); assert r.status_code == 200, r.text
     im = Image.open(io.BytesIO(client.get(r.json()["url"], headers=riya).content)); assert im.mode == "RGB" and im.size == (512, 512) and im.getpixel((2, 2)) == (0x0E, 0x7C, 0x86)

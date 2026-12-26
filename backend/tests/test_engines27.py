@@ -42,11 +42,13 @@ def test_the_page_is_locked_and_serves_only_its_own_files():
     js = JS; assert not re.search(r"https?://(?!www\.w3\.org)|XMLHttpRequest|WebSocket|sendBeacon|localStorage", js)
 
 
-def test_the_parts_stand_in_their_order_and_the_moving_people_get_their_numbers():
+def test_the_parts_stand_in_their_order_and_the_moving_people_get_their_numbers(monkeypatch):
     assert all(m.__name__.rsplit(".", 1)[-1] == n for n, m in E._PARTS.items()) and set(E._PARTS) == set(L.PARTS)
     r = web.get("/live-engine", params={"k": "avatarMove"}).text; assert r.index("fit.js") < r.index("g_move.js") and "fit.js" not in web.get("/live-engine", params={"k": "festivalScene"}).text
     fit = L.FILES["fit.js"].decode(); assert "export " not in fit and "return{BONES," in fit and "MOVES" in fit.rsplit("return{", 1)[1]
+    from app import avatar_maker; who = {"bangs"}; monkeypatch.setattr(avatar_maker, "approved", lambda db: who)
     b = web.get(f"/live-engine/{L.MARK}/p/bangs.bin"); assert b.status_code == 200 and b.headers["content-encoding"] == "gzip" and b.content[:4] == b"LVB1"      # opened by the browser itself
+    for bad in (f"{L.MARK}/p/turban.bin", f"{L.MARK}/p/nobody.bin", f"{L.MARK}/p/..%2fcore.js", f"{L.MARK}/p/..%2f..%2f..%2fconfig.bin", "old/p/bangs.bin"): assert web.get("/live-engine/" + bad).status_code == 404, bad      # one nobody approved, a name we don't have, a path
 
 
 def test_raji_opens_each_only_while_it_is_on():

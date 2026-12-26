@@ -68,12 +68,17 @@ PICTURES = {i: _file(i) for i in PEOPLE}
 MARK = hashlib.sha256(b"".join(hashlib.sha256(PICTURES[i]).digest() for i in PEOPLE)).hexdigest()[:12]
 
 
+def approved(db: Session) -> set[str]:
+    """The people whose rights record a reviewer approved and has not taken back; all of ours while the admin has switched that rule off."""
+    from . import rights
+    return set(PEOPLE) & rights.usable_ids(db, "avatar") if "avatar" in getattr(rights, "TYPES", ()) and rights.settings(db)["enforce"] else set(PEOPLE)
+
+
 def offered(db: Session, u: M.User) -> list[str]:
     """The people the admin offers, the chosen one first."""
-    from . import rights
     from .user_app import setting
     on, first = setting(db, "defaults.avatar.people", u), setting(db, "defaults.avatar.peopleFirst", u); ids = [i for i in PEOPLE if i in (on or [])]
-    if "avatar" in getattr(rights, "TYPES", ()) and rights.settings(db)["enforce"]: ok = rights.usable_ids(db, "avatar"); ids = [i for i in ids if i in ok]      # with rights records for people: only those a reviewer approved
+    ok = approved(db); ids = [i for i in ids if i in ok]
     return [i for i in ids if i == first] + [i for i in ids if i != first]
 
 
@@ -111,10 +116,10 @@ def moves(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 
 @router.get("/avatar-people/{mark}/{pid}.webp")
-def person_picture(mark: str, pid: str):
-    """The picture itself, see-through: like a font it says nothing about anybody, so it needs no sign-in."""
-    if mark != MARK or pid not in PICTURES: raise HTTPException(404, "Not available")
-    return Response(PICTURES[pid], media_type="image/webp", headers={"cache-control": "public, max-age=31536000, immutable", "x-content-type-options": "nosniff"})
+def person_picture(mark: str, pid: str, db: Session = Depends(get_db)):
+    """The picture itself, see-through: like a font it says nothing about anybody, so it needs no sign-in. The name is looked up in a list, never on the disk, and only an approved person is given; kept for a day, so one that is taken back goes."""
+    if mark != MARK or pid not in PICTURES or pid not in approved(db): raise HTTPException(404, "Not available")
+    return Response(PICTURES[pid], media_type="image/webp", headers={"cache-control": "public, max-age=86400", "x-content-type-options": "nosniff"})
 
 
 @router.post("/me/avatar-maker/person")
