@@ -10,7 +10,7 @@ import { Btn, Card, Chip } from '../components/UI';
 import { withVault } from '../components/VaultGate';
 import { chat } from '../chat/useChat';
 import { Note, Page, useDo, wrap } from '../ideas/kit';
-import { C, R, S, T, vfs } from '../theme/tokens';
+import { C, R, S, vfs } from '../theme/tokens';
 import { useChoice, useMost } from './choice';
 import { useKept } from './keep';
 import { SendTo } from './SendTo';
