@@ -551,6 +551,127 @@ export const LIVE = {
     "def": true
    }
   ]
+ },
+ "tripGlobe": {
+  "id": "globe",
+  "own": [
+   {
+    "s": "globeSway",
+    "c": "sp",
+    "t": "int",
+    "def": 40,
+    "min": 0,
+    "max": 150,
+    "by": 100
+   },
+   {
+    "s": "globeClose",
+    "c": "near",
+    "t": "bool",
+    "def": true
+   }
+  ]
+ },
+ "dreamPlace": {
+  "id": "dream",
+  "own": [
+   {
+    "s": "dreamHour",
+    "c": "hr",
+    "t": "int",
+    "def": 174,
+    "min": 50,
+    "max": 210,
+    "by": 10
+   }
+  ]
+ },
+ "goldenSeat": {
+  "id": "golden",
+  "own": [
+   {
+    "s": "goldenClouds",
+    "c": "sp",
+    "t": "int",
+    "def": 50,
+    "min": 0,
+    "max": 150,
+    "by": 100
+   }
+  ]
+ },
+ "balconyView": {
+  "id": "view",
+  "own": [
+   {
+    "s": "balconySide",
+    "c": "v",
+    "t": "enum",
+    "def": "Sea",
+    "options": [
+     "Sea",
+     "Hills",
+     "City"
+    ]
+   },
+   {
+    "s": "balconyFloor",
+    "c": "fl",
+    "t": "int",
+    "def": 12,
+    "min": 2,
+    "max": 30,
+    "by": 1
+   }
+  ]
+ },
+ "dronePreview": {
+  "id": "drone",
+  "own": [
+   {
+    "s": "droneSpeed",
+    "c": "sp",
+    "t": "int",
+    "def": 100,
+    "min": 50,
+    "max": 200,
+    "by": 100
+   },
+   {
+    "s": "droneLand",
+    "c": "pl",
+    "t": "enum",
+    "def": "Valley",
+    "options": [
+     "Valley",
+     "Coast",
+     "City"
+    ]
+   }
+  ]
+ },
+ "routeFilm": {
+  "id": "film2",
+  "own": [
+   {
+    "s": "filmStartHour",
+    "c": "hr",
+    "t": "int",
+    "def": 65,
+    "min": 50,
+    "max": 180,
+    "by": 10
+   },
+   {
+    "s": "filmDaySecs",
+    "c": "sec",
+    "t": "int",
+    "def": 36,
+    "min": 20,
+    "max": 80,
+    "by": 10
+   }
+  ]
  }
 } as const;
 export const CLIP = {"s": "liveClipSecs", "def": 5, "min": 2, "max": 10} as const;

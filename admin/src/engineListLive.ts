@@ -37,4 +37,10 @@ export const LIVE_GROUPS: [string, EngineRow[]][] = [
     {"k": "typedAlive", "n": 0, "needs": [], "own": ["alivePace"]},
     {"k": "bubbleStuff", "n": 0, "needs": [], "own": ["stuffWobble", "stuffByWords"]},
     {"k": "touchSync", "n": 0, "needs": ["realtime"], "own": ["touchSecs"]},
-    {"k": "litWindows", "n": 0, "needs": ["realtime"], "own": ["windowsRain"]}]]];
+    {"k": "litWindows", "n": 0, "needs": ["realtime"], "own": ["windowsRain"]},
+    {"k": "tripGlobe", "n": 0, "needs": ["travel", "travelTrips"], "own": ["globeSway", "globeClose"]},
+    {"k": "dreamPlace", "n": 0, "needs": [], "own": ["dreamHour"]},
+    {"k": "goldenSeat", "n": 0, "needs": ["travel", "travelMap", "travelStreets"], "own": ["goldenClouds"]},
+    {"k": "balconyView", "n": 0, "needs": [], "own": ["balconySide", "balconyFloor"]},
+    {"k": "dronePreview", "n": 0, "needs": [], "own": ["droneSpeed", "droneLand"]},
+    {"k": "routeFilm", "n": 0, "needs": ["travel", "travelTrips"], "own": ["filmStartHour", "filmDaySecs"]}]]];

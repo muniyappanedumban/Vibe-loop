@@ -6267,5 +6267,11 @@
   "typedAlive": {"name": "Typed alive", "line": "A line plays back the way it was typed: fast letters are light, slow ones are heavy. It becomes a picture or a clip."},
   "bubbleStuff": {"name": "Messages of glass and wood", "line": "The last messages of a chat made of glass, steel, velvet, neon, pearl or wood. A tap changes one. Only for looking."},
   "touchSync": {"name": "Touch together", "line": "Two people of a chat hold the same place on the glass at the same time until a light opens. Nothing of it is stored."},
-  "litWindows": {"name": "Lit windows", "line": "Friends who are online are lit windows of one house at night. It shows only what people let their friends see."}
+  "litWindows": {"name": "Lit windows", "line": "Friends who are online are lit windows of one house at night. It shows only what people let their friends see."},
+  "tripGlobe": {"name": "My trips on a globe", "line": "A person's own trips as lines of light on a turning planet. Only stops chosen from the list of places have a point."},
+  "dreamPlace": {"name": "A place by feeling", "line": "Move sea, snow, hills and night life, and a drawn land follows. Real places come only from the list of places."},
+  "goldenSeat": {"name": "The golden window seat", "line": "Two places, a day and an hour: which window gets the low sun. Counted for a straight way; the real way may bend."},
+  "balconyView": {"name": "A balcony at any hour", "line": "A drawn room with a drawn view of sea, hills or city, at any hour and floor. It says it is not a real room."},
+  "dronePreview": {"name": "Fly over a drawn land", "line": "Two thumbs fly over a drawn valley, coast or city. It is a game and shows no real place."},
+  "routeFilm": {"name": "Trip as a film", "line": "A planned trip as a flight, day by day, with the stops people wrote. The land is drawn and only follows the kind of stop."}
 }

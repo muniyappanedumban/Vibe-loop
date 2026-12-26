@@ -28,3 +28,34 @@ export function withSteps(tasks: { id?: string; text: string }[], steps: Step[],
 }
 /** "0.412,0.633,1" from the page: where my finger is, 0 to 1. */
 export function spotOf(v: unknown): { x: number; y: number; on: boolean } | null { const p = String(v).split(','); if (p.length !== 3) return null; const x = +p[0], y = +p[1]; return x >= 0 && x <= 1 && y >= 0 && y <= 1 ? { x, y, on: p[2] === '1' } : null; }
+
+/* ---- the trip ---- */
+type Spot = { name: string; lat: number; lng: number }; type TripIn = { title: string; starts?: string | null; days: { label: string; items: { title: string; place?: (Spot & { kind?: string }) | null }[] }[] };
+/** The trips that have at least one stop with a public place from the list. A stop somebody only wrote has no point and is left out: nothing is guessed. */
+export function globeOf(trips: TripIn[], day: (iso: string) => string): { title: string; when: string; stops: Spot[] }[] {
+  return trips.map(t => ({ title: t.title, when: t.starts ? day(t.starts) : '', stops: t.days.flatMap(d => d.items).flatMap(i => i.place && Number.isFinite(i.place.lat) && Number.isFinite(i.place.lng) ? [{ name: i.place.name, lat: i.place.lat, lng: i.place.lng }] : []).filter((s, i, a) => !i || s.name !== a[i - 1].name).slice(0, 20) })).filter(t => t.stops.length);
+}
+const LAND: Record<string, 'sea' | 'hills' | 'city'> = { beach: 'sea', ferry_terminal: 'sea', viewpoint: 'hills', peak: 'hills', museum: 'city', gallery: 'city', mall: 'city', marketplace: 'city', station: 'city', metro: 'city' };
+/** The days of a trip that have stops. The land only follows the kind of the first stop that says one. */
+export function filmOf(t: TripIn, day: (iso: string) => string): { title: string; days: { label: string; date: string; stops: string[]; land: string }[] } | null {
+  const days = t.days.map((d, i) => ({ label: d.label, date: t.starts ? day(new Date(Date.parse(t.starts + 'T00:00:00Z') + i * 86_400_000).toISOString().slice(0, 10)) : '', stops: d.items.map(x => x.title || x.place?.name || '').filter(Boolean).slice(0, 6), land: d.items.map(x => LAND[x.place?.kind ?? '']).find(Boolean) ?? '' })).filter(d => d.stops.length).slice(0, 14);
+  return days.length ? { title: t.title, days } : null;
+}
+type Sun = (ms: number, lat: number, lng: number) => { up: number; dir: number };
+const R0 = Math.PI / 180, turn = (d: number) => ((d + 180) % 360 + 360) % 360 - 180;
+/** The way the front points when going straight from a to b, in degrees from north. */
+export function heading(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number { const d = (b.lng - a.lng) * R0, p = a.lat * R0, q = b.lat * R0; return (Math.atan2(Math.sin(d) * Math.cos(q), Math.cos(p) * Math.sin(q) - Math.sin(p) * Math.cos(q) * Math.cos(d)) / R0 + 360) % 360; }
+/** Where the sun stands beside the window on a straight way: al = height, rl = degrees right of the front (below 0 = left), m = minute of the day in India. side: the window that gets the low sun for longer, '' = neither. */
+export function seatOf(a: Spot, b: Spot, start: number, mins: number, sun: Sun): { from: string; to: string; side: 'left' | 'right' | ''; path: { al: number; rl: number; m: number }[] } | null {
+  if (![a.lat, a.lng, b.lat, b.lng, start, mins].every(Number.isFinite) || mins < 10 || mins > 4320 || Math.abs(a.lat - b.lat) + Math.abs(a.lng - b.lng) < 0.05) return null; const n = 48, path: { al: number; rl: number; m: number }[] = []; let left = 0, right = 0;
+  for (let i = 0; i <= n; i++) { const f = i / n, here = { lat: a.lat + (b.lat - a.lat) * f, lng: a.lng + (b.lng - a.lng) * f }, ms = start + mins * 60_000 * f, s = sun(ms, here.lat, here.lng), rl = turn(s.dir - (i < n ? heading(here, b) : heading(a, b))); path.push({ al: s.up, rl, m: Math.round(ms / 60_000 + 330) % 1440 });
+    if (s.up > -1 && s.up < 14) { const g = Math.abs(Math.sin(rl * R0)); if (g > 0.3) { if (rl < 0) left += g; else right += g; } } }
+  return { from: a.name, to: b.name, side: left + right < 0.5 || left === right ? '' : left > right ? 'left' : 'right', path };
+}
+/** Date (YYYY-MM-DD), "HH:MM" in India's time and hours ("5" or "5:30") as numbers; null while something is missing. */
+export function wayTime(iso: string | null, at: string, long: string): { start: number; mins: number } | null {
+  const t = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(at.trim()), l = /^(\d{1,2})(?:[:.]([0-5]\d))?$/.exec(long.trim()); if (!iso || !t || !l) return null;
+  const start = Date.parse(`${iso}T${t[1].padStart(2, '0')}:${t[2]}:00+05:30`), mins = +l[1] * 60 + +(l[2] ?? 0); return Number.isFinite(start) && mins >= 10 && mins <= 4320 ? { start, mins } : null;
+}
+/** What to look for in the list of places for the strongest feeling. The list has beaches, sights and places to eat; it doesn't know snow or a party. */
+export const FEEL: Record<string, string> = { sea: 'beach', snow: 'sights', hills: 'sights', night: 'restaurant' };
