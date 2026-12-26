@@ -188,7 +188,7 @@ def family_site() -> dict:
 
 
 def store_buttons(c: dict) -> str:
-    return "".join(f'<a class="cta" href="{E(u)}" rel="noopener">{t}</a> ' for u, t in ((c["play"], "Get it on Google Play"), (c["ios"], "Download on the App Store")) if u)
+    return "".join(f'<a class="cta" href="{E(u)}" rel="noopener">{t}</a> ' for u, t in ((c["play"], "Get the Android app"), (c["ios"], "Get the iPhone app")) if u)
 
 
 def other_apps(c: dict) -> str:

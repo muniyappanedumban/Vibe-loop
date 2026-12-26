@@ -42,7 +42,7 @@ export function PeopleDesk() {
             <tbody>{[...d.series].reverse().map(x => <tr key={x.day}><td>{x.day}</td><td>{count(x.new)}</td><td>{count(x.active)}</td></tr>)}</tbody></table></div></Card>
       </> : null}
       {tab === 'phones' ? <>{tiles([['Android phones', d.phones.android], ['iPhones', d.phones.ios], ['Phone number checked', d.accounts.phoneChecked], ['Email checked', d.accounts.emailChecked]])}
-        <Card title="How phones are counted"><p className="note">{d.notes.phones}</p><p className="note"><b>Play Store and App Store installs:</b> {d.notCounted.storeInstalls}</p><p className="note"><b>Opened but never signed up:</b> {d.notCounted.firstOpens}</p></Card></> : null}
+        <Card title="How phones are counted"><p className="note">{d.notes.phones}</p><p className="note"><b>App store installs:</b> {d.notCounted.storeInstalls}</p><p className="note"><b>Opened but never signed up:</b> {d.notCounted.firstOpens}</p></Card></> : null}
       {tab === 'kinds' ? (d.kinds ? <>{tiles([['Personal', d.kinds.personal], ['Professional', d.kinds.professional], ['Organisation', d.kinds.organisation], ['Advertisers (Ads Manager)', d.kinds.advertisers], ['Enterprise companies', d.kinds.enterpriseCompanies],
           ['Accounts sharing an email', d.kinds.sharedEmailAccounts, 'more than one account'], ['Closing (asked to delete)', d.kinds.closing, 'still inside the waiting days'], ['Suspended', d.accounts.suspended]])}
         <Card title="Erased accounts"><p className="note">{d.notCounted.erased}</p></Card></> : <p className="muted">Kinds of account are counted for all of India. Choose "All of India" to see them.</p>) : null}

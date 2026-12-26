@@ -26,7 +26,8 @@ from .ratelimit import write_limit
 from .security import audit, current_user
 
 router = APIRouter(tags=["travel"])
-CREDIT, MADE = "© OpenStreetMap contributors", "Computer-made"
+from .map_shapes import CREDIT      # noqa: E402
+MADE = "Computer-made"
 CELL, FPS, W, H = 100, 12, 720, 1280      # squares of 1/100 degree; pictures a second the phone sends
 PART_MAX, WORDS_MAX, FRAME_MAX, OLD_SEC = 24, 12, 400_000, 3600
 DEFAULT = {"cities": [], "moving": False, "perDay": 3, "maxSec": 60}      # cities: names from the cut; none chosen = none open
@@ -200,7 +201,7 @@ def marks(d: str, size: tuple[int, int] = (W, H)) -> tuple[str, str]:
         im = Image.new("RGBA", (W, H)); g = ImageDraw.Draw(im); f = _font(size); w = g.textlength(text, font=f)
         x = (W - w) / 2 if name == "credit" else 28; g.rounded_rectangle((x - 12, y - 7, x + w + 12, y + size + 9), 12, fill=(10, 14, 30, 150)); g.text((x, y), text, font=f, fill="white")
         p = os.path.join(d, name + ".png"); im.save(p); return p
-    return card(MADE, 22, 34, "made"), card(f"Map data {CREDIT}. Cars and trains are not live.", 20, H - 70, "credit")
+    return card(MADE, 22, 34, "made"), card(f"{CREDIT}. Cars and trains are not live.", 20, H - 70, "credit")
 
 def join(d: str, count: int, words: list[tuple[str, float, float]], music: str | None, voice: str | None, size: tuple[int, int] | None = None) -> bytes:
     from .render import FFMPEG
@@ -215,7 +216,7 @@ def join(d: str, count: int, words: list[tuple[str, float, float]], music: str |
     if voice: cmd += ["-protocol_whitelist", "file", "-i", voice]; chain.append(f"[{n}:a]atrim=0:{sec:.2f},apad=whole_dur={sec:.2f}[av]"); tracks.append("[av]")
     if tracks: chain.append("".join(tracks) + f"amix=inputs={len(tracks)}:duration=longest:normalize=0[a]")
     cmd += ["-filter_complex", ";".join(chain), "-map", "[v]", *(["-map", "[a]", "-c:a", "aac", "-b:a", "128k"] if tracks else ["-an"]), "-t", f"{sec:.2f}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "25",
-            "-movflags", "+faststart", "-metadata", f"title=Made with LoopVib. {MADE}" + (f". Map data {CREDIT}" if size is None else ""), out]
+            "-movflags", "+faststart", "-metadata", f"title=Made with LoopVib. {MADE}" + (f". {CREDIT}" if size is None else ""), out]
     try: subprocess.run(cmd, check=True, timeout=240, capture_output=True)
     except (subprocess.SubprocessError, OSError): raise HTTPException(503, "The video couldn't be made just now. Please try again.")
     with open(out, "rb") as f: return f.read()

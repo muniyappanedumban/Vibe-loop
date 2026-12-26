@@ -49,7 +49,7 @@ def test_what_a_day_may_say(plan):
 def test_closed_today_and_away_again(plan):
     x = plan; r = mine(x, name="Family day", **{"from": str(d(0)), "to": str(d(0)), "closed": True, "notice": "We are away today"}); s = ok(x.c.get(f"/shop/stores/{x.sid}", headers=x.buyer))
     assert s["open"] is False and s["special"][0]["notice"] == "We are away today" and s["opensAt"] >= at(d(1), 0); ok(put(x, x.rice, 1)); assert x.c.post("/shop/orders", headers=x.buyer, json={"key": k(), "payWay": "cash", "mark": ""}).json()["detail"]["code"] == "closed"
-    rid = r["items"][0]["id"]; assert x.c.delete(f"/shop/stores/{x.sid}/days/{rid}", headers=x.buyer).status_code == 404
+    rid = r["items"][0]["id"]; no = x.c.delete(f"/shop/stores/{x.sid}/days/{rid}", headers=x.buyer); assert no.status_code == 404
     for _ in (0, 1): ok(x.c.delete(f"/shop/stores/{x.sid}/days/{rid}", headers=x.seller))
     assert ok(x.c.get(f"/shop/stores/{x.sid}", headers=x.buyer))["open"] is True
 

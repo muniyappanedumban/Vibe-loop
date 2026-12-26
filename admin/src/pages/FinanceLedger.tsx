@@ -45,7 +45,7 @@ export function FinanceLedger() {
           <button className="btn prism" disabled={busy} onClick={() => run(() => api(`/admin/finance/settlements/sync?days=${days}`, { method: 'POST' }), (r: any) => `Synced: ${r.booked?.length ?? 0} booked · ${r.duplicates?.length ?? r.duplicates ?? 0} already booked · ${r.skipped?.length ?? 0} skipped${r.errors?.length ? ` · ${r.errors.length} errors` : ''}`)}>Sync settlements</button>
           {msg ? <span className="small">{msg}</span> : null}
         </div>
-        <p className="muted small">Fetches settlement reports from Razorpay / Cashfree and books gross, MDR and GST-on-fees into the journal. Safe to re-run: each settlement books once.</p>
+        <p className="muted small">Fetches settlement reports from the payment companies and books gross, MDR and GST-on-fees into the journal. Safe to re-run: each settlement books once.</p>
       </Card>
       <SettlementList test={test} />
       <Card title="Deferred subscription revenue" extra={def.data ? <div className="row"><Fresh r={def} /><Toggle label="Defer subscription revenue" on={def.data.enabled} onClick={() => run(() => api('/admin/finance/deferred/settings', { method: 'PUT', body: { enabled: !def.data!.enabled } }), () => 'Saved successfully.')} /></div> : null}>

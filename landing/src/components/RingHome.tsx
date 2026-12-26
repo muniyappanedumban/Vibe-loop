@@ -28,7 +28,7 @@ export function RingHero({ look }: { look: SiteLook | null }) {
         <div className="btn-row">
           <CtaLink to="/signup" id="hero_get_started" variant="prism">Join the loop</CtaLink>
           <CtaLink to="/features" id="hero_explore" variant="ghost-night">See what's inside</CtaLink>
-          <a className="btn btn--ghost-night" href={storeState(look).play} rel="noopener" target="_blank">Get it on Google Play</a>
+          <a className="btn btn--ghost-night" href={storeState(look).play} rel="noopener" target="_blank">Get the Android app</a>
         </div>
       </div>
       <label className="rhero__slide"><span>Glow</span><input type="range" min={12} max={88} value={v} aria-label="Slide between Glow and Hush" aria-valuetext={v > 50 ? 'More Glow' : 'More Hush'} onChange={e => setV(+e.target.value)} /><span>Hush</span></label>
