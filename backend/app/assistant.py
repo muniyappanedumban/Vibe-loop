@@ -133,14 +133,18 @@ class MsgIn(BaseModel): text: str = Field(min_length=1, max_length=1000)
 
 @router.post("/assistant/conversations/{cid}/messages")
 def message(cid: str, b: MsgIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u); enforce_write("assistant", u.id, client_ip(req), db, u)
+    from . import raji_care
+    _on(db, u); how = raji_care.level(b.text)
+    if how == "care": return {"from": "saathi", "at": M.now_ms(), "automated": True, "label": LABEL["en"], "articles": [], "actions": [], "text": raji_care.words(db, b.text, None)[0], "intent": "care", "offerHandover": True}      # before every limit and switch; nothing is kept
+    enforce_write("assistant", u.id, client_ip(req), db, u)
     from .ai_stop import refuse, refuse_own   # R114 port: the AI emergency stop and the person's own AI switch
     refuse_own(u); refuse(db)
     r, v = _conv(db, u, cid); lang = v["lang"]; v.pop("last", None)   # a "this helped" only ever credits the latest suggestion
     text, had_secret = mask(b.text.strip())
     v["messages"].append({"from": "user", "text": text, "at": M.now_ms()})
     reply: dict = {"from": "saathi", "at": M.now_ms(), "automated": True, "label": LABEL[lang], "articles": [], "actions": []}
-    parts = [_t("secret", lang)] if had_secret else []
+    parts = [raji_care.words(db, text, lang)[0]] if how else []      # it may be said lightly: care first, then the normal answer
+    if had_secret: parts.append(_t("secret", lang))
     kind = intent(text); faq = faq_answer(db, text) if kind == "help" else None
     if faq:
         kind = "faq"; parts.append(str(faq.get("answer") or "")[:1000])

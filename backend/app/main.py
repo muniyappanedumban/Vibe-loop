@@ -1898,6 +1898,7 @@ from . import rji_label as _rji_label; app.include_router(_rji_label.router)  # 
 from . import rji_tools; app.include_router(rji_tools.router)
 from . import raji_crew; app.include_router(raji_crew.router)
 from . import raji_crew2; app.include_router(raji_crew2.router)
+from . import raji_topics, raji_plans, rji_texts; app.include_router(raji_topics.router); app.include_router(raji_plans.router); app.include_router(rji_texts.router)  # page 99 (26 Dec): finds the topic, plans step by step, fair questions and text versions; all OFF
 from . import studio_chapters; app.include_router(studio_chapters.router)
 from . import studio_angles; app.include_router(studio_angles.router)
 from . import version_pairs; app.include_router(version_pairs.router)  # owner 21 Dec: RAJI skills, skill maker, crew, LoopVib research; all OFF
