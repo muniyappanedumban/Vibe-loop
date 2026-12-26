@@ -99,7 +99,7 @@ export default function PeopleSimple({ navigation }: { navigation: any }) {
           <CRow icon="share" title={$t(K + 'invite', 'Invite a friend')} onPress={() => { setMore(false); Share.share({ message: $t(K + 'invite_text', 'Join me on LoopVib') }).catch(() => {}); }} />
           {vibeCircleOn(f) ? <CRow icon="friends" title={$t('app.screens.VibeCircle.title', 'My Circle')} onPress={go('VibeCircle')} /> : null}
           {f?.nearby === true ? <CRow icon="pin" title={$t(K + 'nearby', 'People nearby')} onPress={go('Orbit')} /> : null}
-          <CRow icon="shield" title={$t(K + 'blocked', 'Blocked people')} onPress={go('HushBlocked')} />
+          <CRow icon="shield" title={$t(K + 'blocked', 'Blocked people')} onPress={() => navigation.navigate('MutedAndBlocked', { module: 'hush' })} />
         </CCard>
         <FriendRows navigation={navigation} before={() => setMore(false)} /><LitWindows navigation={navigation} /><FriendCodeCard show={show} /><VibeLinkCard show={show} navigation={navigation} />
       </View> : null}

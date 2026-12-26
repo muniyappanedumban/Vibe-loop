@@ -8,20 +8,21 @@ import { S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, Row, Screen, Section, Segmented, useToast } from '../components/UI';
 import { call, useSession } from '../lib/api';
 import { useGet } from './CreatorBooks';
+import { PlannerDates } from './CreatorLearn';
 import { dateTime } from '../lib/locale';
 
 const useRun = () => { const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
   const run = async (f: () => Promise<unknown>, done?: string) => { if (busy) return; setBusy(true); try { await f(); if (done) show(done); } catch (e: any) { show(e?.message ?? 'That did not work', 'err'); } finally { setBusy(false); } };
   return { toast, busy, run }; };
-type Tab = 'series' | 'outlines' | 'reviews';
+type Tab = 'series' | 'dates' | 'outlines' | 'reviews';
 
 /** Starts again for another account. */
 export function CreatorPlan(p: any) { const me = useSession(s => s.activeId); return <Plan key={me} {...p} />; }
 function Plan({ navigation, route }: any) {
   const [tab, setTab] = useState<Tab>(route?.params?.tab ?? 'series'); const u = useRun();
   return <View style={{ flex: 1 }}><Screen><Header title={$t("app.screens.CreatorPlan.planning", "Planning")} sub={$t("app.screens.CreatorPlan.series_outlines_reviews", "Series, outlines and reviews")} />
-    <Segmented<Tab> value={tab} onChange={setTab} options={[{ key: 'series', label: $t("app.screens.CreatorPlan.series", "Series") }, { key: 'outlines', label: $t("app.screens.CreatorPlan.outlines", "Outlines") }, { key: 'reviews', label: $t("app.screens.CreatorPlan.reviews", "Reviews") }]} />
-    <View style={{ height: S.md }} />{tab === 'series' ? <SeriesList navigation={navigation} u={u} /> : tab === 'outlines' ? <Outlines u={u} /> : <Reviews navigation={navigation} u={u} />}</Screen>{u.toast}</View>;
+    <Segmented<Tab> value={tab} onChange={setTab} options={[{ key: 'series', label: $t("app.screens.CreatorPlan.series", "Series") }, { key: 'dates', label: $t("app.screens.CreatorPlan.dates", "Dates") }, { key: 'outlines', label: $t("app.screens.CreatorPlan.outlines", "Outlines") }, { key: 'reviews', label: $t("app.screens.CreatorPlan.reviews", "Reviews") }]} />
+    <View style={{ height: S.md }} />{tab === 'series' ? <SeriesList navigation={navigation} u={u} /> : tab === 'dates' ? <PlannerDates busy={u.busy} act={u.run} /> : tab === 'outlines' ? <Outlines u={u} /> : <Reviews navigation={navigation} u={u} />}</Screen>{u.toast}</View>;
 }
 
 type Episode = { title: string; note: string };

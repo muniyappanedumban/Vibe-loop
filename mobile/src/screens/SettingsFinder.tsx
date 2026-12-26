@@ -85,7 +85,7 @@ export const SETTINGS_INDEX: Entry[] = ([
   { id: 'hm-focus', t: 'Focus switch', d: 'Hush Me · mute Glow, keep Hush', route: 'ChatMain', tab: 'ChatMe', side: 'hush', reveal: ['ChatMe', 'focus'], words: 'mute quiet' },
   { id: 'sx-checkup', t: 'Privacy checkup', d: 'HushSpace · Vibe check', route: 'HushSettings', reveal: ['HushSettings', 'vibe-check'], words: 'review privacy' },
   { id: 'sx-lang', t: 'Hush language & help', d: 'HushSpace · More', route: 'HushSettings', reveal: ['HushSettings', 'more'], words: 'language region help about' },
-  { id: 'hblocked', t: 'Blocked people', d: 'People you blocked', route: 'HushBlocked' },
+  { id: 'hblocked', t: 'Blocked people', d: 'People you blocked', route: 'MutedAndBlocked', params: { module: 'hush' }, side: 'hush', words: 'block unblock mute hide restrict' },
 ] as (Omit<Entry, 'side'> & { side?: Side })[]).map(e => ({ ...e, side: e.side ?? ((e.route.startsWith('Hush') ? 'hush' : 'glow') as Side), syn: SYN[e.id] }));
 const INDEX = build(SETTINGS_INDEX);      // once, in memory
 
