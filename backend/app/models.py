@@ -106,6 +106,7 @@ class Payout(Base):
         self.amount_paise = int((Decimal(str(rupees)) * 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
     status: Mapped[str] = mapped_column(String(20), default="pending_review"); token_id: Mapped[str] = mapped_column(String(60))
     reviewed_by: Mapped[str | None] = mapped_column(String(60), nullable=True); at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
+    __table_args__ = (Index("ix_payouts_status_at", "status", "at"),)      # what waits for staff
 
 class Notice(Base):
     __tablename__ = "notices"
@@ -346,7 +347,7 @@ class FriendRequest(Base):
     __tablename__ = "friend_requests"
     id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: nid("fr"))
     from_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True); to_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
-    status: Mapped[str] = mapped_column(String(12), default="pending"); at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
+    status: Mapped[str] = mapped_column(String(12), default="pending"); at: Mapped[int] = mapped_column(BigInteger, default=now_ms, index=True)
 
 class Conv(Base):
     __tablename__ = "convs"
@@ -501,7 +502,8 @@ class Order(Base):
     status: Mapped[str] = mapped_column(String(12), default="created"); fee: Mapped[int] = mapped_column(Integer, default=0)
     note: Mapped[str] = mapped_column(String(200), default=""); at: Mapped[int] = mapped_column(BigInteger, default=now_ms, index=True)
     paid_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
-    __table_args__ = (Index("ix_orders_ref", "ref_id"),)      # the payments of one thing
+    __table_args__ = (Index("ix_orders_ref", "ref_id"),      # the payments of one thing
+                      Index("ix_orders_open_at", "at", postgresql_where=text("status IN ('created', 'creating', 'unknown')")))      # still open: asked by the sweep each minute
 
 class Subscription(Base):
     __tablename__ = "subscriptions"
@@ -660,7 +662,7 @@ class FollowRequest(Base):
     __tablename__ = "follow_requests"
     id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: nid("flr"))
     from_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True); to_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
-    status: Mapped[str] = mapped_column(String(10), default="pending"); at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
+    status: Mapped[str] = mapped_column(String(10), default="pending"); at: Mapped[int] = mapped_column(BigInteger, default=now_ms, index=True)
 
 # Membership lookups on JSON member lists: GIN index on members::jsonb so `members @> '["uid"]'` is an index scan (Postgres).
 from sqlalchemy import cast
