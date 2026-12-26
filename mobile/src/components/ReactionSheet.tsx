@@ -36,7 +36,7 @@ export function ReactionSheet({ kind, open, onClose, onPick, onPickToken }: { ki
       <Pressable accessibilityRole="button" style={s.backdrop} onPress={onClose} accessibilityLabel={$t("app.components.ReactionSheet.close_reactions", "Close reactions")} />
       <View style={s.sheet}>
         <View style={s.grab} />
-        {moodOn ? <View style={{ flexDirection: 'row', gap: 6, marginBottom: 8 }} accessibilityRole="tablist">{(['', 'mood', 'icon'] as const).map(k => <Pressable key={k || 'own'} onPress={() => setMoodTab(k)} accessibilityRole="tab" accessibilityState={{ selected: moodTab === k }} style={[s.chip, moodTab === k && s.chipOn]}>
+        {moodOn ? <View style={{ flexDirection: 'row', gap: 6, marginBottom: 8 }} accessibilityRole="tablist">{(['', 'mood', 'icon'] as const).map(k => <Pressable key={k || 'own'} hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }} onPress={() => setMoodTab(k)} accessibilityRole="tab" accessibilityState={{ selected: moodTab === k }} style={[s.chip, moodTab === k && s.chipOn]}>
           <Text style={{ fontWeight: '700', color: moodTab === k ? C.white : C.ink }}>{k ? pickTabName(k) : kind === 'vibe' ? 'VibeMoji' : 'BubbleMoji'}</Text></Pressable>)}</View> : null}
         {moodOn && moodTab ? <MoodPicker tab={moodTab} onPick={x => { onPickToken!(x); onClose(); }} /> : <>
         <Text style={s.title}>{kind === 'vibe' ? 'VibeMoji' : 'BubbleMoji'} · {list.length}</Text>

@@ -5,6 +5,7 @@ import { AccessibilityInfo, Animated, Pressable, StyleSheet, Text, View, useWind
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { t as $t } from '../../lib/config';
+import { topEdge } from '../../lib/topEdge';
 import { chance, ringPart } from '../../lib/crumbs';
 import { useEngineRun } from '../../lib/engineRun';
 import { vfs, vsp } from '../../theme/tokens';
@@ -46,6 +47,6 @@ export function HoldPeek({ cover, seed, open, draw, onClose }: { cover: string; 
         <View style={{ backgroundColor: 'rgba(20,8,30,.62)', borderRadius: 18, paddingHorizontal: vsp(18), paddingVertical: vsp(8), alignItems: 'center' }}><Text style={{ color: '#fff', fontSize: vfs(20), fontWeight: '800' }}>{hold ? $t(K + 'opening', 'Opening…') : $t(K + 'hold', 'Hold to peek')}</Text><Text style={{ color: '#fff' }}>{err ?? (left === null ? $t(K + 'counts', 'A view counts when you see it') : left === 1 ? $t(K + 'one_left', '1 view left') : $t(K + 'n_left', '{n} views left').replace('{n}', String(left)))}</Text></View></View></Animated.View>
     {seen && now ? <View pointerEvents="none" style={{ position: 'absolute', bottom: 48, alignSelf: 'center', width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Svg width={44} height={44} style={StyleSheet.absoluteFill}><Circle cx={22} cy={22} r={17} stroke="rgba(255,255,255,.35)" strokeWidth={5} fill="none" /><Circle cx={22} cy={22} r={17} stroke="#FFE04A" strokeWidth={5} fill="none" strokeLinecap="round" strokeDasharray={`${round * ringPart(now.showSec - used, now.showSec)} ${round}`} transform="rotate(-90 22 22)" /></Svg><Text style={{ color: '#fff', fontWeight: '800', fontSize: vfs(16) }}>{secs}</Text></View> : null}
     </Pressable>
-    <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={$t(K + 'close', 'Close')} hitSlop={12} style={{ position: 'absolute', top: 54, left: 18, width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,.4)', alignItems: 'center', justifyContent: 'center' }}><Icon name="close" size={20} color="#fff" /></Pressable>
+    <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={$t(K + 'close', 'Close')} hitSlop={12} style={{ position: 'absolute', top: topEdge(54), left: 18, width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,.4)', alignItems: 'center', justifyContent: 'center' }}><Icon name="close" size={20} color="#fff" /></Pressable>
   </View>;
 }
