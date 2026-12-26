@@ -39,7 +39,7 @@ function Voices({ post, dark }: { post: any; dark?: boolean }) {
   return <View style={{ gap: 6 }}><View style={[wrap, { alignItems: 'center' }]}><Chip icon="globe" label={cur ? langName(cur.lang) : $t(K + 'hear', 'Hear it in another language')} active={!!cur} onPress={() => setOpen(!open)} />{cur ? <Chip label={$t(K + 'original', 'Hear the original')} onPress={() => pick(null)} /> : null}</View>
     {cur ? <Text style={[T.small, ink]}>{$t(K + 'translated', 'Translated voice')}</Text> : null}{open ? <View style={wrap}>{d.items.map(x => <Chip key={x.lang} label={langName(x.lang)} active={x === cur} onPress={() => pick(x.url)} />)}</View> : null}</View>;
 }
-function AskShop({ post, navigation, dark }: { post: any; navigation: any; dark?: boolean }) {
+function AskShop({ post, navigation }: { post: any; navigation: any; dark?: boolean }) {
   const [open, setOpen] = useState(false); const [text, setText] = useState(''); const [item, setItem] = useState<string | null>(null); const [conv, setConv] = useState<string | null>(null); const { d } = useRead<{ items: { id: string; title: string }[]; canAsk: boolean; canOrder: boolean }>(open ? `/posts/${post.id}/buy` : null); const { run, busy, toast } = useDo();
   if (!open) return <Chip icon="chat" label={$t(K + 'ask_shop', 'Ask the shop')} onPress={() => setOpen(true)} />;
   return <Card style={{ gap: S.sm }}>{!d ? <Note>{$t(K + 'loading', 'Loading…')}</Note> : !d.canAsk ? <Note>{$t(K + 'cant_ask', 'This shop can’t be asked right now.')}</Note> : conv ? <><Note>{$t(K + 'asked', 'Your question is with the shop. The answer comes in Hush.')}</Note><Btn small kind="ghost" title={$t(K + 'open_chat', 'Open the chat')} onPress={() => navigation.navigate('ChatRoom', { id: conv })} /></>
