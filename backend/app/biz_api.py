@@ -23,6 +23,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
 from pydantic import BaseModel, Field
 from sqlalchemy import JSON, BigInteger, Boolean, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, Session, mapped_column
 from . import models as M, models_ads as A
 from .config_resolver import BASE
@@ -344,6 +345,22 @@ def _month_plan(db: Session, k: BizApiKey, adv) -> None:
         L._add(db, account="platform", creator_id=None, kind="bizapi", gross=n, commission=n, net=n, status="booked", idem=f"adspend:{key}", note=f"Business API plan {month}")
         journal.on_ad_spend(db, adv.id, n, key, "bizapi")
 
+def _charge(db: Session, adv, m: BizApiMessage, price: int) -> None:
+    """One message from the prepaid wallet, earned when spent like an ad: the platform's ledger and its journal (vl5 26 Dec: it never reached the books)."""
+    from . import journal, ledger as L
+    from .routes_advertisers import wallet, wallet_add
+    if wallet(db, adv.id) < price: raise HTTPException(402, "Add money to your wallet first")
+    if wallet_add(db, adv.id, "bizapi", -price, f"bizapi:{m.id}"):
+        L._add(db, account="platform", creator_id=None, kind="bizapi", gross=price, commission=price, net=price, status="booked", idem=f"adspend:bizapi:{m.id}", note=f"Business API message {m.id}")
+        journal.on_ad_spend(db, adv.id, price, f"bizapi:{m.id}", "bizapi")
+
+def day_costs(db: Session, adv_id: str, a: int, z: int) -> dict[str, int]:
+    """What the Business API took from this wallet between two moments: Indian day -> paise. For the business's own book (money_book.fill)."""
+    from .activity import today
+    E = A.AdWalletEntry; out: dict[str, int] = {}
+    for at, n in db.execute(select(E.at, E.amount).where(E.advertiser_id == adv_id, E.kind == "bizapi", E.at >= a, E.at < z)): out[today(at)] = out.get(today(at), 0) - n
+    return out
+
 def _last_from(db: Session, conv: M.Conv | None, uid: str) -> int | None:
     if not conv: return None
     return db.scalar(select(func.max(M.ChatMsg.at)).where(M.ChatMsg.conv_id == conv.id, M.ChatMsg.sender == uid, M.ChatMsg.deleted == False))  # noqa: E712
@@ -393,27 +410,28 @@ def send(b: SendIn, idempotency_key: str | None = Header(default=None, max_lengt
         text, tname = _fill(t.text, b.fields), t.name
     elif cfg(db)["rule24h"] and not k.test and not (wrote and M.now_ms() - wrote < DAY_MS):
         raise HTTPException(403, "outside_24h: use an approved template")
-    _month_plan(db, k, adv)
     price = _price(db, k)
-    if price:
-        from .routes_advertisers import wallet
-        if wallet(db, adv.id) < price: raise HTTPException(402, "Add money to your wallet first")
+    from .routes_advertisers import wallet
+    if price and wallet(db, adv.id) < price: raise HTTPException(402, "Add money to your wallet first")      # said before the message counts for the day
     _count(db, k)
-    from .routes_chat import MsgIn, open_dm, send_into
+    from .routes_chat import MsgIn, after_send, open_dm, send_into
     conv = conv or open_dm(db, owner, to)
-    msg = send_into(db, conv, MsgIn(text=text), owner, ref={"type": "bizapi", "org": adv.id})
-    m = BizApiMessage(org_id=adv.id, key_id=k.id, user_id=to.id, msg_id=getattr(msg, "id", None) if msg is not None else None, template=tname, idem=idempotency_key, test=k.test)
-    db.add(m); db.flush()
-    if price:
-        from .routes_advertisers import wallet_add
-        if wallet_add(db, adv.id, "bizapi", -price, f"bizapi:{m.id}") and not k.test:      # earned when spent, like an ad (vl5 26 Dec: it never reached the books)
-            from . import journal, ledger as L
-            L._add(db, account="platform", creator_id=None, kind="bizapi", gross=price, commission=price, net=price, status="booked", idem=f"adspend:bizapi:{m.id}", note=f"Business API message {m.id}")
-            journal.on_ad_spend(db, adv.id, price, f"bizapi:{m.id}", "bizapi")
+    try:      # the message, its charge and both books in one commit: never a message without its charge, nor a charge without its message
+        msg = send_into(db, conv, MsgIn(text=text), owner, ref={"type": "bizapi", "org": adv.id}, defer=True)
+        m = BizApiMessage(org_id=adv.id, key_id=k.id, user_id=to.id, msg_id=msg.id, template=tname, idem=idempotency_key, test=k.test)
+        db.add(m); db.flush()
+        if not k.test: db.get(A.Advertiser, adv.id, with_for_update={"key_share": True}, populate_existing=True)      # two messages at once can't both spend the last rupee; NO KEY: the row stored above already points at this business, a full lock would deadlock
+        _month_plan(db, k, adv)
+        if price: _charge(db, adv, m, price)
+    except IntegrityError:      # the same Idempotency-Key at the same moment: the other one is the message
+        db.rollback(); old = idempotency_key and db.scalar(select(BizApiMessage).where(BizApiMessage.org_id == k.org_id, BizApiMessage.idem == idempotency_key))
+        if not old: raise
+        return msg_view(db, old)
+    except Exception: db.rollback(); raise
     if _feat(db, None, "bizApiEvents") and not k.test:
         from .biz_webhooks import enqueue
         enqueue(db, adv.id, "message.sent", {"id": m.id, "to": to.id, "template": tname, "at": m.at})
-    db.commit(); return msg_view(db, m)
+    db.commit(); after_send(db, conv, msg, owner); return msg_view(db, m)
 
 @calls.get("/business-api/messages/{mid}")
 def status(mid: str, k: BizApiKey = Depends(api_key), db: Session = Depends(get_db)):
