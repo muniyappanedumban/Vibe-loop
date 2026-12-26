@@ -91,8 +91,8 @@ def _h(code: str) -> str:
 def make_link(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """A verify code for a QR: random, kept only as its HMAC, ends after a day. One at a time: a new one ends the last."""
     gate(db, u)
-    from .adult import is_known_adult
-    if not is_known_adult(u): raise HTTPException(403, "Verify links are for people with a confirmed age of 18 or more")
+    from .adult import need_adult
+    need_adult(u, "Verify links are for people aged 18 or more")
     from .kvutil import kv_lock
     ptr = kv_lock(db, LINK_OF, u.id)      # the pointer to the live code (as friend_codes): the old one goes by its key, no scan
     if (old := (ptr.value or {}).get("h")) and (r := db.get(M.KV, (LINK, old))): db.delete(r)
