@@ -38,7 +38,7 @@ def _span(day: str) -> tuple[int, int]:
 
 def figures(db: Session, day: str, book: bool = True) -> dict:
     """The day's money, from the orders, refunds and payouts themselves (live only; test-mode and demo orders apart, and those paid with service credits: the money came with the pack)."""
-    s, e = _span(day); O = M.Order; real = (O.test_mode.is_(False), O.provider != "credits", ~O.note.startswith("demo"))
+    s, e = _span(day); O = M.Order; real = (O.test_mode.is_(False), O.provider.not_in(("credits", "parts")), ~O.note.startswith("demo"))
     paid = {k: {"orders": int(n), "amount": int(a or 0), "fees": int(f or 0)} for k, n, a, f in db.execute(
         select(O.kind, func.count(), func.sum(O.amount), func.sum(O.fee)).where(O.status.in_(("paid", "refunded", "chargeback")), O.paid_at >= s, O.paid_at < e, *real).group_by(O.kind))}
     back = int(db.scalar(select(func.coalesce(func.sum(R.Refund.amount), 0)).join(O, O.id == R.Refund.order_id).where(R.Refund.status == "processed", R.Refund.processed_at >= s, R.Refund.processed_at < e, O.status != "voided", *real)) or 0)      # voided: money that was never a sale goes back to its payer (routes_money.owe_back)
@@ -52,7 +52,7 @@ def figures(db: Session, day: str, book: bool = True) -> dict:
 
 def exceptions(db: Session, day: str) -> list[dict]:
     """What finance must look at for that day before closing it. Each names the order or refund."""
-    s, e = _span(day); O = M.Order; out = []; real = (O.test_mode.is_(False), O.provider != "credits", ~O.note.startswith("demo"))      # as figures(): test-mode and demo orders apart
+    s, e = _span(day); O = M.Order; out = []; real = (O.test_mode.is_(False), O.provider.not_in(("credits", "parts")), ~O.note.startswith("demo"))      # as figures(): test-mode and demo orders apart
     for o in db.scalars(select(O).where(O.status.in_(("creating", "unknown")), O.at >= s, O.at < e, *real).limit(500)):
         out.append({"kind": "payment_unknown", "id": o.id, "detail": "The gateway never gave a clear answer. Use Recheck"})
     for o in db.scalars(select(O).where(O.status == "paid", O.paid_at.is_(None), O.at >= s, O.at < e, *real).limit(500)):

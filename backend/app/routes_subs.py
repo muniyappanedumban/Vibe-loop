@@ -166,6 +166,7 @@ def subs_loop(stop: threading.Event, every_sec: int | None = None):
             from .plan_pause import end_due; end_due(db)
             from .plan_terms import tell; tell(db)
             from .rule_changes import tick; tick(db)
+            from .pay_parts import tick as _parts; _parts(db)
             from .notice_words import remind
             if remind(db): db.commit()
         except Exception: log.exception("subscription advance failed"); db.rollback()

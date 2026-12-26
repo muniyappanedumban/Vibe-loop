@@ -55,7 +55,7 @@ def _rows(db: Session, u: M.User, span: tuple[int, int] | None = None, only: str
     from . import own_bills as OB, pay_words as W
     out = []; now = M.now_ms(); old = pending_ttl_ms(db); at = func.coalesce(M.Order.paid_at, M.Order.at); inside = lambda q, c: q.where(c >= span[0], c < span[1]) if span else q      # noqa: E731
     if only is None or only.startswith("ord_"):
-        q = inside(select(M.Order).where(M.Order.user_id == u.id), at)
+        q = inside(select(M.Order).where(M.Order.user_id == u.id, M.Order.provider != "parts"), at)      # paid in parts: each part is a payment of its own here
         if only: q = q.where(M.Order.id == only)
         os_ = db.scalars(q.order_by(at.desc(), M.Order.id.desc()).limit(MOST)).all()
         back = set(db.scalars(select(Refund.order_id).where(Refund.order_id.in_([o.id for o in os_] or [""]), Refund.status == "processed")))
@@ -64,7 +64,7 @@ def _rows(db: Session, u: M.User, span: tuple[int, int] | None = None, only: str
             state = ("refunded" if o.status == "refunded" and o.id not in back else "paid") if ok else ENDED.get(ph) or ("failed" if ph == "unpaid" and now - o.at > old else "waiting")      # "failed" reads "Not paid": never said of a payment that may have been taken
             out.append(_row(o.id, o.kind, name_of(o.kind), state, o.amount, o.currency, o.paid_at or o.at, o.test_mode, ok, phase=ph, way=o.provider))
     if only is None or only.startswith("back:"):
-        when = func.coalesce(Refund.processed_at, Refund.at); q = inside(select(Refund, M.Order).join(M.Order, M.Order.id == Refund.order_id).where(M.Order.user_id == u.id, Refund.status != "rejected"), when)
+        when = func.coalesce(Refund.processed_at, Refund.at); q = inside(select(Refund, M.Order).join(M.Order, M.Order.id == Refund.order_id).where(M.Order.user_id == u.id, M.Order.provider != "parts", Refund.status != "rejected"), when)
         if only: q = q.where(Refund.id == only[5:])
         got = db.execute(q.order_by(when.desc(), Refund.id.desc()).limit(MOST)).all()
         from .routes_recon import over

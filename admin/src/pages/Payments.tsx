@@ -12,6 +12,7 @@ import { PlacePrices } from './PlacePrices';
 import { PayReady } from './PayReady';
 import { PlanLengths, PlanMoves } from './PlanTerms';
 import { RuleChanges } from './RuleChanges';
+import { PayInParts } from './PayParts';
 import { PlayPay } from './PlayPay';
 import { PayConfig, PayProblems, SellerWays, UtrChecks } from './PayWays';
 
@@ -46,7 +47,7 @@ export function Payments({ at = 'start' }: { at?: Tab }) {
   return <div className="pays">
     <div className="tabs" role="tablist" aria-label="Payments">{TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}{k === 'check' && waiting ? ` (${waiting})` : ''}</button>)}</div>
     {!write ? <p className="note">You can look at this page. Only people with finance rights can change it.</p> : null}
-    {tab === 'start' ? <Start {...s} /> : tab === 'upi' ? <UpiIds {...s} /> : tab === 'ways' ? <Ways {...s} /> : tab === 'plans' ? <Plans {...s} /> : tab === 'all' ? <EveryKind write={write} /> : tab === 'places' ? <PlacePrices write={perms.includes('pricing.write')} /> : <div className="grid"><UtrChecks write={write} /><PayProblems write={write} /></div>}
+    {tab === 'start' ? <Start {...s} /> : tab === 'upi' ? <UpiIds {...s} /> : tab === 'ways' ? <><Ways {...s} /><PayInParts write={write} /></> : tab === 'plans' ? <Plans {...s} /> : tab === 'all' ? <EveryKind write={write} /> : tab === 'places' ? <PlacePrices write={perms.includes('pricing.write')} /> : <div className="grid"><UtrChecks write={write} /><PayProblems write={write} /></div>}
   </div>;
 }
 type P = { upis: Res<Upis>; modes: Res<Modes>; slots: Res<Slots>; ways: Res<Methods>; own: { on: boolean; reload: () => void }; live: Live | null; write: boolean; go: (t: Tab) => void };

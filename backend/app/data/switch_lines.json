@@ -6470,5 +6470,6 @@
   "shopSlotPlan": {"name": "Only free times to choose", "line": "At checkout people see only the times that still have a free place, and the next free time."},
   "shopSettle": {"name": "When money is sent", "line": "Set the days money goes to stores and delivery people, hold it with a reason, correct it, and answer their questions."},
   "planTransfer": {"name": "Hand a plan to another person", "line": "A person offers their paid plan to somebody, who says yes or no. The paid days go along. No money moves."},
-  "ruleChanges": {"name": "Plan price changes by day", "line": "Staff write new prices, see now and after, a second person says yes, and it counts from the day they chose. It can go back."}
+  "ruleChanges": {"name": "Plan price changes by day", "line": "Staff write new prices, see now and after, a second person says yes, and it counts from the day they chose. It can go back."},
+  "payParts": {"name": "Pay in parts", "line": "People pay a dear thing in parts and begin each one. It opens when all is paid. Staff set the numbers for each kind. No credit, no interest."}
 }

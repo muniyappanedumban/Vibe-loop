@@ -18,6 +18,7 @@ import { openRoute } from '../lib/guard';
 import { RajiSources } from '../components/RajiSources';
 import { RajiWait } from '../components/RajiWait';
 import { PlayPlans } from '../components/PlayPlans';
+import { PartsOffer } from '../components/PayParts';
 import type { Source } from '../lib/rajiTrust';
 import { ruleLine, askable, planWords, STARTERS } from '../lib/raji';
 import { recentWhy } from '../lib/push';
@@ -344,6 +345,7 @@ export function RjiPlans({ navigation }: any) {
         {planWords(t.features).map(w => <Text key={w} style={[T.small, { color: k.soft, marginTop: 4 }]}>{w}</Text>)}
         {shown && t.month && (!mine || p.needsPlan) ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>{t.trialDays ? <Btn title={$t('app.screens.RjiPlans.try_days', 'Try it {n} days').replace('{n}', String(t.trialDays))} kind="ghost" small onPress={() => trial(t.tier)} disabled={busy} /> : null}
           <Btn title={`${payTitle(rupees(t.month))} ${$t('app.screens.RjiPlans.a_month', 'a month')}`} small onPress={() => buy(t.tier, 'month')} disabled={busy} />{t.quarter ? <Btn title={`${payTitle(rupees(t.quarter))} ${$t('app.screens.RjiPlans.a_quarter', 'for 3 months')}`} kind="ghost" small onPress={() => buy(t.tier, 'quarter')} disabled={busy} /> : null}{t.year ? <Btn title={`${payTitle(rupees(t.year))} ${$t('app.screens.RjiPlans.a_year', 'a year')}`} kind="ghost" small onPress={() => buy(t.tier, 'year')} disabled={busy} /> : null}</View> : null}
+        {shown && t.year && (!mine || p.needsPlan) ? <PartsOffer kind="rji" amount={t.year} path="/rji/subscribe" body={{ tier: t.tier, period: 'year' }} show={show} /> : null}
       </Card>; })}
       {shown ? <Text style={[T.small, { color: k.soft }]}>{p.note}</Text> : null}
       {p.mine.paid && p.mine.paid.source !== 'admin' && (p.mine as { via?: string }).via !== 'play' ? <Btn title={$t('app.screens.RjiPlans.cancel', 'Cancel my plan at its end date')} kind="ghost" onPress={cancel} /> : null}

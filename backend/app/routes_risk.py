@@ -102,7 +102,7 @@ def _flag(db: Session, fid: str) -> RiskFlag | None:
 
 # ---------------- detectors ----------------
 def live_orders():
-    return and_(M.Order.status.in_(("paid", "refunded")), ~M.Order.note.startswith("demo"), M.Order.provider != "credits")      # service credits: that money came with the pack and was counted then
+    return and_(M.Order.status.in_(("paid", "refunded")), ~M.Order.note.startswith("demo"), M.Order.provider.not_in(("credits", "parts")))      # service credits: that money came with the pack and was counted then
 
 def d_velocity(db, cfg, now):
     out = []

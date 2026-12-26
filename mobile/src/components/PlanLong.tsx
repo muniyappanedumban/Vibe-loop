@@ -8,6 +8,7 @@ import { t as $t } from '../lib/config';
 import { inr } from '../lib/locale';
 import { payTitle, usePayShown } from '../lib/payShown';
 import { dayPrices, type Long } from '../lib/planLengths';
+import { PartsOffer } from './PayParts';
 import { checkout, PayLabel, PayMethods } from '../screens/Money2';
 
 const K = 'app.components.PlanLong.';
@@ -32,5 +33,6 @@ export function MyDayPlan({ plan, adult, part, price, saved, show }: { plan?: Da
     <PayLabel /><PayMethods kind="myday" />
     <View style={{ gap: S.sm }}>{list.map(x => <Btn key={x.long} disabled={busy} title={`${payTitle(inr(x.amount))} ${longFor(x.long)}`} kind={x.long === list[0].long ? undefined : 'ghost'} onPress={() => buy({ what: 'plan', period: x.long })} />)}
       {day ? <Btn kind="ghost" disabled={busy} title={`${payTitle(inr(day))} ${$t(K + 'for_today', 'for this part, one day')}`} onPress={() => buy({ what: 'part', part })} /> : null}
-      {list.length && plan?.trialDays && !plan.trialUsed ? <Btn kind="ghost" disabled={busy} title={$t(K + 'try', 'Try it free for {n} days').replace('{n}', String(plan.trialDays))} onPress={trial} /> : null}</View></Card>;
+      {list.length && plan?.trialDays && !plan.trialUsed ? <Btn kind="ghost" disabled={busy} title={$t(K + 'try', 'Try it free for {n} days').replace('{n}', String(plan.trialDays))} onPress={trial} /> : null}</View>
+    {list.length ? <PartsOffer kind="myday" amount={list[list.length - 1].amount} path="/myday/subscribe" body={{ what: 'plan', period: list[list.length - 1].long }} show={show} /> : null}</Card>;
 }

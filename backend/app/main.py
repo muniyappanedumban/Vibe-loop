@@ -1177,12 +1177,12 @@ def admin_overview(a: M.User = Depends(perm()), db: Session = Depends(get_db)):
     may = user_perms(db, a); money = "finance.read" in may      # sums of money only for staff who may see finance
     c = lambda m, *w: db.scalar(select(func.count()).select_from(m).where(*w))
     mine = seen_by(db, a); O = M.Order
-    sold, fees = db.execute(select(func.coalesce(func.sum(O.amount), 0), func.coalesce(func.sum(O.fee), 0)).where(O.status.in_(("paid", "refunded")), O.test_mode.is_(False), O.provider != "credits", ~O.note.startswith("demo"))).one() if money else (0, 0)
+    sold, fees = db.execute(select(func.coalesce(func.sum(O.amount), 0), func.coalesce(func.sum(O.fee), 0)).where(O.status.in_(("paid", "refunded")), O.test_mode.is_(False), O.provider != "credits", O.kind != "part", ~O.note.startswith("demo"))).one() if money else (0, 0)
     t = A.today()
     now = M.now_ms()
     def span(days: int, back: int = 0) -> dict:      # today, the last 7 and the last 30 India days, today counted; test payments left out. back: the same length just before, up to the same time of day
         first, last = A.day_add(t, 1 - days - back), A.day_add(t, -back); lo, hi = A.day_start_ms(first), now - back * 86_400_000 + (0 if back else 60_000); when = lambda col: (col >= lo, col < hi)      # noqa: E731
-        n, paise = db.execute(select(func.count(), func.coalesce(func.sum(O.amount), 0)).where(*when(O.paid_at), O.status.in_(("paid", "refunded")), O.test_mode.is_(False), O.provider != "credits")).one()
+        n, paise = db.execute(select(func.count(), func.coalesce(func.sum(O.amount), 0)).where(*when(O.paid_at), O.status.in_(("paid", "refunded")), O.test_mode.is_(False), O.provider != "credits", O.kind != "part")).one()
         return {"accounts": c(M.User, *when(M.User.created_at)), "active": A.distinct_between(db, first, last), "posts": c(M.Post, *when(M.Post.at)), "reactions": c(M.Reaction, *when(M.Reaction.at)), "reports": c(M.Report, *when(M.Report.at), *mine), "payments": n if money else None, "paidPaise": int(paise) if money else None, **(MN.of_time(db, lo, hi) if money else {})}
     return {"money": MN.now(db) if money else None, "offered": MN.offered(db, may), "periods": {k: {**span(n), "before": span(n, n)} for k, n in (("day", 1), ("week", 7), ("month", 30))}, "users": c(M.User), "creators": c(M.User, M.User.role == "creator"), "loops": c(M.Loop), "reactions": c(M.Reaction), "posts": c(M.Post),
             "openReports": c(M.Report, M.Report.status.in_(("open", "escalated")), *mine), "pendingPayouts": c(M.Payout, M.Payout.status == "pending_review") if money else None,
@@ -1459,13 +1459,14 @@ from . import demo_seed; app.include_router(demo_seed.router)  # staging demo da
 from . import pay_pages as _pay_pages; app.include_router(_pay_pages.router)  # PhonePe, Paytm, PayU: page, return and signed events
 from . import sandbox as _sandbox; app.include_router(_sandbox.router)  # staging/dev money sandbox (SANDBOX_MONEY; refused in prod)
 from .pay_orders import request_key as _pay_request_key, PayError as _PayError, pay_error_response as _pay_error_response
+from . import pay_parts as _parts; app.include_router(_parts.router); from .pay_parts import wanted as _in_parts      # payParts (OFF)
 app.add_exception_handler(_PayError, _pay_error_response)
 from . import boot_bundle as _bb; _bb.install(app)  # bootstrapBundle (OFF): first-paint reads ride along with /bootstrap
 from . import config_version_header as _cvh; _cvh.install(app)  # platform audit: open apps reload the config after an admin change
 class _SandboxBase:
     def __init__(self, app): self.app = app
     async def __call__(self, scope, receive, send):
-        if scope["type"] == "http": r = Request(scope); _sandbox.remember_base(r); _pay_request_key.set(r.headers.get("idempotency-key", ""))
+        if scope["type"] == "http": r = Request(scope); _sandbox.remember_base(r); _pay_request_key.set(r.headers.get("idempotency-key", "")); _in_parts.set(r.headers.get("x-pay-parts") == "1")
         await self.app(scope, receive, send)
 app.add_middleware(_SandboxBase)
 from . import payouts; app.include_router(payouts.router)  # creator KYC + provider payouts (RazorpayX / Cashfree Payouts)

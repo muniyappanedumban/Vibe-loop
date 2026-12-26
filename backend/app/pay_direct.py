@@ -65,7 +65,7 @@ def intent(db: Session, o: M.Order) -> dict:
 
 def start(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: str | None, amount: int, currency: str, note: str, on_created=None) -> dict | None:
     """Called by routes_money.create_order after its checks (pauses, rupees, amount, shown). None: go on with the gateway."""
-    if mode(db, u, kind) != "direct": return None
+    if mode(db, u, __import__("app.pay_parts", fromlist=["under"]).under(db, kind, ref_id)) != "direct": return None
     o = db.scalar(select(M.Order).where(M.Order.user_id == u.id, M.Order.kind == kind, M.Order.ref_id == ref_id, M.Order.amount == amount, M.Order.provider == PROVIDER, M.Order.status == "created").limit(1))
     if not o:      # one open order for the same thing: a second tap can't make two
         from .money_settled import may_begin
@@ -256,6 +256,7 @@ def void(db: Session, oid: str, who: str, why: str, u: M.User | None = None) -> 
     from . import pay_orders as PO
     o = db.get(M.Order, oid)
     if not o or (u is not None and o.user_id != u.id): raise HTTPException(404, "Payment not found")
+    if o.provider == "parts": raise HTTPException(409, {"code": "parts", "message": "This is paid in parts. End it on its own page: then what was paid goes back"})
     if o.status in PO.UNRESOLVED: raise HTTPException(409, {"code": "unsure", "message": "We are still waiting to hear about this payment. Try again in a minute"})
     if o.status != "created": raise HTTPException(409, {"code": "not_open", "message": "Only a payment that isn't paid can be cancelled"})
     if o.provider != PROVIDER and PO.may_ask(db, o):

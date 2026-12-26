@@ -43,6 +43,7 @@ import { useFiles } from '../components/useFiles';
 import { askedAmount, askedSay } from '../lib/paySay';
 import { RefundRule } from '../components/RefundRule';
 import { PlanBuy } from '../components/PlanBuy';
+import { PartsOffer } from '../components/PayParts';
 
 /** Money parts: the switch, the part's own flag, and (Z2) the kind of payment the admin has to have opened for this person. null = nothing is paid here (ads shown, own income). */
 export const useMoney = (flag: string | undefined, kind: PayKind | null) => useConfig(s => s.cfg.features.money === true && (!flag || s.cfg.features[flag] === true) && (kind === null || payShown(s.cfg, kind)));
@@ -53,9 +54,10 @@ type Plan = { of?: string; perMonth?: string; less?: number; module?: string; tr
 function Off({ what }: { what: string }) {   // R114 remark: the money switch's note
   return <Screen><Header title={what} /><Card style={{ alignItems: 'center', gap: 8, paddingVertical: vsp(30) }}><Icon name="lock" size={40} color={C.inkSoft} /><Text style={T.h3}>{$t("app.screens.Money2.not_switched_on", "Not switched on")}</Text><Text style={[T.small, { textAlign: 'center' }]}>{$t("app.screens.Money2.vibeloop_hasn_t_enabled", "LoopVib hasn't enabled")} {what} {$t("app.screens.Money2.in_your_region_yet", "in your region yet.")}</Text><Remark feature="money" /></Card></Screen>;
 }
-export async function checkout(path: string, body: any, show: (m: string, k?: 'ok' | 'err') => void) {
+/** head: 'X-Pay-Parts' when the person chose to pay in parts (components/PayParts.tsx). */
+export async function checkout(path: string, body: any, show: (m: string, k?: 'ok' | 'err') => void, head?: Record<string, string>) {
   try {
-    const r = await call<any>('POST', path, body);
+    const r = await call<any>('POST', path, body, undefined, undefined, false, head);
     if (r.payUrl) { show(r.testMode ? $t('app.Money2.opening_test_checkout', 'Opening TEST checkout…') : $t('app.Money2.opening_secure_checkout', 'Opening secure checkout…')); Linking.openURL(r.payUrl); if (r.orderId) openPaymentResult(r.orderId); } else if (r.orderId) openPaymentResult(r.orderId); else show(r.message ?? 'Order created', 'ok');
   } catch (e: any) { show(e.message, 'err'); }
 }
@@ -232,7 +234,7 @@ export function BackstagePass({ navigation, route }: any) {
           {(p.price as any).gstIncluded > 0 ? <Text style={{ color: 'rgba(255,255,255,.9)', fontSize: vfs(13) }}>{$t('app.screens.Money2.gst_inside', 'GST inside this price:')} ₹{((p.price as any).gstIncluded / 100).toFixed(2)} ({(p.price as any).gstPercent}%)</Text> : null}
           {p.perks.map(x => <Text key={x} style={{ color: 'rgba(255,255,255,.9)', fontWeight: '700', marginTop: 4 }}>• {x}</Text>)}
           <PlanHas p={p as any} />
-          {me?.subscription?.planId === p.id && me.subscription.renewsAt ? <Text style={{ color: '#fff', fontWeight: '700', marginTop: 10 }}>{$t('app.screens.Money2.yours_until', 'This is your plan, until {day}.').replace('{day}', date(me.subscription.renewsAt))}</Text> : <PlanBuy planId={p.id} price={p.price.display} onBuy={b => checkout('/money/subscribe', b, show)} />}
+          {me?.subscription?.planId === p.id && me.subscription.renewsAt ? <Text style={{ color: '#fff', fontWeight: '700', marginTop: 10 }}>{$t('app.screens.Money2.yours_until', 'This is your plan, until {day}.').replace('{day}', date(me.subscription.renewsAt))}</Text> : <><PlanBuy planId={p.id} price={p.price.display} onBuy={b => checkout('/money/subscribe', b, show)} /><PartsOffer kind="subscription" amount={p.price.amount} path="/money/subscribe" body={{ planId: p.id }} show={show} /></>}
           {me && !me.subscription ? <PlanTrial planId={p.id} days={p.trialDays ?? 0} onDone={() => navigation.navigate('Subscription')} onError={m => show(m, 'err')} /> : null}
         </LinearGradient></Mo>))}
       {!plans.length && !err && !loading ? <Text style={T.small}>{$t("app.screens.Money2.no_plans_yet", "No plans available yet.")}</Text> : null}

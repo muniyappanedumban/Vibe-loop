@@ -20,7 +20,7 @@ from . import models as M
 
 PRODUCTS = ("tip", "membership", "gift", "digital", "subscription", "campaign", "views", "ads", "level", "milestone", "referral", "any")
 SCOPES = ("global", "product", "creator", "campaign")
-NOT_OURS = ("ad_topup", "shop_wallet", "shop_order")      # no creator stands on these orders either, and they are still not our income: paid ahead for ads, or held for a person or a store
+NOT_OURS = ("ad_topup", "shop_wallet", "shop_order", "part")      # no creator stands on these orders either, and they are still not our income: paid ahead for ads, or held for a person or a store
 ORDER_PRODUCT = {"tip": "tip", "product": "digital", "coaching": "digital", "booking": "digital", "subscription": "subscription", "membership": "membership", "gift": "gift", "brief": "partnership", "shop": "digital", "ticket": "digital"}      # shop: a business's chat order paid through the gateway (R163)
 BRIEF_DEFAULTS = {"tip": 9000, "membership": 8500, "gift": 8000, "digital": 9000}  # creator share in basis points
 DAY = 86_400_000
@@ -174,6 +174,8 @@ def record_refund(db: Session, o: M.Order, refund_id: str, amount: int):
     sent = amount
     if o.kind in ("shop_wallet", "shop_order"):      # not our sale: held for a person or a store
         from .shop_pay import returned; return returned(db, o, refund_id, amount)
+    if o.kind == "part":      # held (pay_parts.py), not a sale
+        from .pay_parts import returned as _part_back; return _part_back(db, o, refund_id, amount)
     if o.kind == "ad_topup":   # no sale in this ledger: the money is in the business's ad wallet
         from .routes_advertisers import topup_returned; return topup_returned(db, o, refund_id, amount)
     gone = -int(db.scalar(select(func.coalesce(func.sum(LedgerEntry.gross), 0)).where(LedgerEntry.order_id == o.id, LedgerEntry.account == "platform", LedgerEntry.kind == "refund",

@@ -21,6 +21,7 @@ Chart of accounts (normal balance in brackets):
   gst_input_credit         [asset]     GST charged on gateway fees, claimable as input tax credit (LS-6)
   shop_wallet              [liability] what stores and delivery people keep for LoopVib's plans and fees (party = the person)
   shop_held                [liability] buyers' money for shop orders until the store delivers
+  parts_held               [liability] what people paid in parts, until the last part is there (pay_parts.py)
   shop_payable             [liability] what a store is to get for what it delivered (party = the store); below zero: it took our part in cash
   driver_payable           [liability] what a delivery person is to get: jobs from the moment they are delivered, and corrections (party = the person; shop_pay.earned, money_sending.py)
   shop_delivery_cost       [expense]   what delivery people get for shop orders
@@ -37,7 +38,7 @@ from . import models as M
 ACCOUNTS = {"gateway_clearing": "asset", "bank": "asset", "creator_payable": "liability", "advertiser_wallet": "liability",
             "revenue_commission": "revenue", "revenue_subscription": "revenue", "revenue_ads": "revenue", "adjustments_expense": "expense", "creator_rewards": "expense",
             "tax_payable": "liability", "tds_payable": "liability", "to_give_back": "liability", "deferred_revenue": "liability",
-            "gateway_fees": "expense", "gst_input_credit": "asset", "receivable": "asset", "shop_wallet": "liability", "shop_held": "liability", "shop_payable": "liability", "driver_payable": "liability", "shop_delivery_cost": "expense", "offer_funding": "expense"}      # receivable: debit notes not paid yet
+            "gateway_fees": "expense", "gst_input_credit": "asset", "receivable": "asset", "shop_wallet": "liability", "shop_held": "liability", "parts_held": "liability", "shop_payable": "liability", "driver_payable": "liability", "shop_delivery_cost": "expense", "offer_funding": "expense"}      # receivable: debit notes not paid yet
 PARTY_ACCOUNTS = {"creator_payable", "advertiser_wallet", "shop_wallet", "shop_payable", "driver_payable"}      # shop_wallet: the person; shop_payable: the store
 
 
@@ -102,6 +103,7 @@ REVENUE_FOR = {"subscription": "revenue_subscription"}
 
 def till(o: M.Order | None) -> str:
     """Where the money of a payment is: with the payment company until it settles. Paid to our own UPI ID (pay_direct) it is in our bank from the start: finance saw it there."""
+    if o is not None and o.provider == "parts": return "parts_held"      # paid in parts: the money came with the parts
     return "bank" if o is not None and o.provider == "upi_direct" else "gateway_clearing"
 
 def _tag(o: M.Order, memo: str) -> str:
