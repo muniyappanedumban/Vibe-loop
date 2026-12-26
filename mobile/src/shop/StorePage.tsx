@@ -22,6 +22,7 @@ import { showUrl } from '../lib/showUrl';
 import { twoLines } from '../lib/tall';
 import { C, R, S, T } from '../theme/tokens';
 import { ShopBanners } from './Banners';
+import { StoreGallery, StoreStars } from './StorePlace';
 import { keep } from './storeApi';
 import { DAYWORD } from './StoreOpen';
 import { Off, Pic, Wait, failed, useLoad, wrap, goTo } from './storeKit';
@@ -32,7 +33,7 @@ import type { Hours } from './storeTypes';
 
 const K = 'app.shop.store.';
 
-type Seen = { id: string; name: string; open: boolean; until: string | null; km: number | null; lat: number | null; lng: number | null; kind: string | null; logo: string | null; banner: string | null; about: string; address: string; town: string; hours: Hours; /** shopDays (OFF): the next two weeks */ special?: { date: string; name: string; closed: boolean; hours: string[][]; notice: string }[]; products: number; /** shopFoodFind (OFF) */ cuisines?: string[]; chat: string; ways: { id: string; name: string; note: string | null; open: boolean }[]; siteUrl?: string | null; appUrl?: string | null };
+type Seen = { id: string; name: string; open: boolean; until: string | null; km: number | null; lat: number | null; lng: number | null; kind: string | null; logo: string | null; banner: string | null; about: string; address: string; town: string; hours: Hours; /** shopDays (OFF): the next two weeks */ special?: { date: string; name: string; closed: boolean; hours: string[][]; notice: string }[]; products: number; /** shopFoodFind (OFF) */ cuisines?: string[]; /** shopStoreStars, shopGallery (OFF) */ stars?: { stars: number; count: number }; gallery?: string[]; chat: string; ways: { id: string; name: string; note: string | null; open: boolean }[]; siteUrl?: string | null; appUrl?: string | null };
 type Card1 = { id: string; name: string; price: number; was: number | null; picture: string | null; unit?: string; section?: string | null; veg?: 'veg' | 'egg' | 'nonveg' | null };
 export const storeLink = (id: string) => `loopvib://open/ShopStorePage?id=${encodeURIComponent(id)}`;
 
@@ -48,7 +49,9 @@ function ShopStorePagePage({ navigation, route }: any) {
     {v.banner ? <Image source={{ uri: showUrl(v.banner) ?? v.banner }} style={{ width: '100%', aspectRatio: 3, borderRadius: R.lg, backgroundColor: C.violetSoft, marginBottom: S.md }} accessible={false} /> : null}
     <View style={{ flexDirection: 'row', gap: S.md, alignItems: 'center' }}>{v.logo ? <Pic uri={v.logo} size={64} /> : null}<View style={[wrap, { flex: 1 }]}><Btn small icon="chat" title={$t(K + 'p_chat', 'Write to them')} disabled={busy} onPress={chat} /><Btn small kind="ghost" icon="user" title={$t(K + 'p_who', 'Posts and videos')} onPress={() => navigation.navigate('CreatorProfile', { id: v.chat })} /></View></View>
     <WindowDoor store={id} some={items.length > 0} navigation={navigation} />
+    <StoreStars stars={v.stars} />
     {v.about ? <Text style={[T.body, { marginTop: S.md }]}>{v.about}</Text> : null}
+    <StoreGallery items={v.gallery} name={v.name} />
     {book && v.open !== undefined ? <Card style={{ marginTop: S.md }}><Row icon="calendar" title={dine && /food|restaurant|cafe|bakery|kitchen/i.test(v.kind ?? '') ? $t(K + 'p_table', 'Book a table') : $t('app.shop.book', 'Book a visit')} onPress={() => navigation.navigate('ShopBook', { storeId: id })} /></Card> : null}
     {v.cuisines?.length ? <Text style={[T.small, { marginTop: S.sm }]}>{v.cuisines.join(', ')}</Text> : null}
     {finding && (veg || items.some(x => x.veg)) ? <View style={[wrap, { marginTop: S.md }]}>{vegs().map(([k, l]) => <Chip key={k} label={l} active={veg === k} onPress={() => setVeg(veg === k ? null : k)} />)}</View> : null}

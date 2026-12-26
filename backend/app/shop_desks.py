@@ -3,7 +3,7 @@ import re
 from fastapi import HTTPException
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session, aliased
-from . import models as M, models_shop as S, shop_admin as SA, shop_base as B, shop_checks as CK, shop_needs as N, shop_orders as OR, shop_trial as TS
+from . import models as M, models_shop as S, shop_admin as SA, shop_base as B, shop_checks as CK, shop_needs as N, shop_orders as OR, shop_place as PL, shop_trial as TS
 from .shop_more import own, set_own
 from .kvutil import kv_lock
 
@@ -37,8 +37,8 @@ def seller(db: Session, a: M.User, rid: str) -> dict | None:
     acts = {"waiting": [("yes", "Yes, open the store"), ("no", "No, send it back")], "open": [*([("seen", "Looked at it, all right")] if s.decided_at is None else []), block], "paused": [block], "blocked": [("free", "Open it again")], "refused": [("yes", "Yes, open the store")]}.get(s.state, []); ours = rid in own(db)
     from . import staff_fields as SF
     if s.state in ("open", "paused", "waiting"): acts = [*acts, ("notown", "It is not our own store") if ours else ("own", "This is a store of our own")]      # the bill comes from our company, no fee to ourselves
-    return {"title": s.name, "tags": [s.state, *(["our own store"] if ours else []), *(["a paper has ended"] if (s.settings or {}).get("paperEnded") else [])], "place": {"state": s.state_code, "district": s.district}, "facts": [["Kind", "", s.kind or "not set"], ["Address", "", f"{s.address}, {s.town} {s.pin}"], ["Products in the shop", "", n], ["Own page", "", s.site_url or "none"], ["Own app", "", s.app_url or "none"], ["Who checks this kind", "", {"raji": "RAJI", "person": "a person", "both": "RAJI, then a person"}[r["by"]]], ["Reason last time", "", s.reason], *CK.facts(db, s), *TS.facts(db, s), *SF.facts(db, a, s.owner_id, "store", s.id)],
-            "table": {"head": ["Paper", "", "How it stands", "Until"], "rows": [[p["name"], p["how"], SAYS[p["state"]], {"at": p["until"]} if p["until"] else ""] for p in r["papers"]]}, "actions": [*({"key": k, "name": x} for k, x in acts), *CK.paper_button(db, a, s), *TS.buttons(db, s)]}
+    return {"title": s.name, "tags": [s.state, *(["our own store"] if ours else []), *(["a paper has ended"] if (s.settings or {}).get("paperEnded") else [])], "place": {"state": s.state_code, "district": s.district}, "facts": [["Kind", "", s.kind or "not set"], ["Address", "", f"{s.address}, {s.town} {s.pin}"], ["Products in the shop", "", n], ["Own page", "", s.site_url or "none"], ["Own app", "", s.app_url or "none"], ["Who checks this kind", "", {"raji": "RAJI", "person": "a person", "both": "RAJI, then a person"}[r["by"]]], ["Reason last time", "", s.reason], *CK.facts(db, s), *TS.facts(db, s), *PL.facts(db, s), *SF.facts(db, a, s.owner_id, "store", s.id)], **({"pictures": pics} if (pics := PL.gallery(db, s)) else {}),
+            "table": {"head": ["Paper", "", "How it stands", "Until"], "rows": [[p["name"], p["how"], SAYS[p["state"]], {"at": p["until"]} if p["until"] else ""] for p in r["papers"]]}, "actions": [*({"key": k, "name": x} for k, x in acts), *CK.paper_button(db, a, s), *TS.buttons(db, s), *PL.buttons(db, s)]}
 @SA.save("sellers")
 def sellers_save(db: Session, a: M.User, v: dict) -> None: CK.save(db, v)
 @SA.act("sellers")
@@ -47,6 +47,7 @@ def seller_do(db: Session, a: M.User, rid: str, action: str, reason: str, values
     if a.id in B.people_of(db, s): raise HTTPException(403, "Somebody else must decide about this store")
     if action in ("own", "notown"): set_own(db, rid, action == "own"); return {"said": "It is a store of our own now" if action == "own" else "It is not a store of our own any more"}
     if action in ("trial", "trial_end"): return TS.act(db, s, action, values)
+    if action in PL.ACTS: return PL.act(db, s, action, reason, values)
     if action == "papers": return CK.ask_paper(db, a, s, reason, values)
     if action == "seen": s.decided_at = now; return {"said": "Kept"}
     if action in ("yes", "free"):

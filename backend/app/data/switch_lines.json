@@ -6518,5 +6518,10 @@
   "salesSplit": {"name": "Sales by place, plan and time", "line": "Staff see money by month, quarter or year, by place, slab and plan, with renewals ahead and plans that ended."},
   "bookingReports": {"name": "More shop reports", "line": "Staff see more reports of bookings, tables, stores, drivers, offers and payments, and can save them as files."},
   "phoneAllows": {"name": "What the phone lets us do", "line": "On the privacy page people see camera, microphone, notifications and place in one list, and can allow or change each."},
-  "bigOnWifi": {"name": "Big posts only on Wi-Fi", "line": "In the Outbox a person can choose that waiting posts with a big file go only on Wi-Fi. Messages go at once."}
+  "bigOnWifi": {"name": "Big posts only on Wi-Fi", "line": "In the Outbox a person can choose that waiting posts with a big file go only on Wi-Fi. Messages go at once."},
+  "shopDineKinds": {"name": "Restaurants and cafes", "line": "A store can open as a restaurant or a cafe with tables. It needs a food licence."},
+  "shopGallery": {"name": "Pictures of the store", "line": "A store shows more pictures of itself on its page. You choose how many, and staff can take them away."},
+  "shopStoreStars": {"name": "Stars of a store", "line": "People see the stars of a store on its page, made from the reviews of its products."},
+  "shopHomeBookings": {"name": "Bookings on the first page", "line": "A store sees on its first page which bookings wait, how many come today and which is next."},
+  "shopStoreArea": {"name": "Delivery area set by staff", "line": "Staff set the km and PIN codes for the quick orders of one store. The store sees it and cannot change it."}
 }

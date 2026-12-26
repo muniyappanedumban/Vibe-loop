@@ -27,6 +27,7 @@ import { OrderNumber, OrderTimes } from '../components/OrderTimes';
 import { timeNames } from './timeNames';
 import { StoreDriver } from './StoreDriver';
 import { DoorTiles, OpenTop, OrderLine, TodayOrders } from './StoreTop';
+import { HomeBookings, HomeStars } from './StorePlace';
 import { TrialRows } from './StoreTrial';
 import { PaperFiles, billOf } from './PaperFiles';
 
@@ -55,7 +56,8 @@ export function ShopStoreHome({ navigation, route }: any) {
       {look && working(store) && sees(store.role, 'orders') ? <TodayOrders id={id} navigation={navigation} show={show} onDone={t.load} /> : null}
       <Wait v={d} err={t.err} load={t.load} />
       {d ? <><View style={wrap}>{d.sold != null ? <Num big={inr(d.sold)} small={$t(K + 'sold_today', 'sold today')} onPress={go('ShopStoreMoney')} /> : null}{d.orders != null ? <Num big={n(d.orders)} small={d.orders === 1 ? $t(K + 'order_today', 'order today') : $t(K + 'orders_today', 'orders today')} onPress={go('ShopStoreOrders')} /> : null}
-        {d.toPack != null ? <Num big={n(d.toPack)} small={$t(K + 'to_pack', 'to pack')} onPress={go('ShopStoreOrders', { state: 'accepted' })} /> : null}{d.ready != null ? <Num big={n(d.ready)} small={$t(K + 'n_ready', 'ready')} onPress={go('ShopStoreOrders', { state: 'packed' })} /> : null}</View>
+        {d.toPack != null ? <Num big={n(d.toPack)} small={$t(K + 'to_pack', 'to pack')} onPress={go('ShopStoreOrders', { state: 'accepted' })} /> : null}{d.ready != null ? <Num big={n(d.ready)} small={$t(K + 'n_ready', 'ready')} onPress={go('ShopStoreOrders', { state: 'packed' })} /> : null}<HomeStars d={d} go={go('ShopStorePage')} /></View>
+        <HomeBookings d={d} go={() => navigation.navigate('ShopBookings', { side: 'store', storeId: id })} />
         {d.new || d.problems || d.cameBack || d.low?.length ? <Card style={{ marginTop: S.md }}>{d.new ? <Row icon="bell" title={d.new === 1 ? $t(K + 'one_new', '1 new order') : $t(K + 'n_new', '{n} new orders').replace('{n}', n(d.new))} sub={$t(K + 'answer_soon', 'Say yes or no soon')} onPress={go('ShopStoreOrders', { state: 'placed' })} /> : null}
           {d.problems ? <Row icon="flag" title={$t(K + 'n_problems', 'Problems reported: {n}').replace('{n}', n(d.problems))} onPress={go('ShopStoreOrders', { state: 'problem' })} /> : null}{d.cameBack ? <Row icon="undo" title={$t(K + 'n_back', 'Came back: {n}').replace('{n}', n(d.cameBack))} onPress={go('ShopStoreOrders', { state: 'came_back' })} /> : null}
           {d.low?.map(l => <Row key={l.productId + l.variantId} icon="layers" title={l.name} sub={l.left > 0 ? $t(K + 'left', '{n} left').replace('{n}', n(l.left)) : $t(K + 'none_left', 'None left')} onPress={go('ShopStoreStock', { low: true })} />)}</Card> : null}</> : null}

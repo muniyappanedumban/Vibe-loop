@@ -58,8 +58,9 @@ BASE["features"].setdefault("shopSetupReview", False); META.setdefault("shopSetu
 def setup_list(db: Session, s: S.ShopStore, u: M.User) -> list[dict]:
     """Each line from the store's own data. Delivery area only for a store with Quick; payout details only for the owner, whose own they are."""
     live = int(db.scalar(select(func.count()).select_from(I).where(I.store_id == s.id, I.state == "live")) or 0); every = int(db.scalar(select(func.count()).select_from(I).where(I.store_id == s.id)) or 0)
+    from .shop_zones import area
     out = [{"key": "look", "done": bool(s.name and (s.logo or s.banner)), "to": "ShopStoreSettings"}, {"key": "hours", "done": any(bool(v) for v in (s.hours or {}).values()), "to": "ShopStoreSettings"}]
-    if "quick" in (s.services or []): out.append({"key": "area", "done": s.self_delivery is not None and (s.quick_km is not None or bool((s.settings or {}).get("quickPins"))), "to": "ShopStoreSettings"})
+    if "quick" in (s.services or []): out.append({"key": "area", "done": s.self_delivery is not None and (s.quick_km is not None or bool((s.settings or {}).get("quickPins")) or area(db, s)["staff"]), "to": "ShopStoreSettings"})
     out.append({"key": "items", "done": live > 0, "waiting": every > live, "to": "ShopStoreProducts" if every else "ShopStoreAdd"})
     if s.owner_id == u.id:
         from .payouts import CreatorKyc
@@ -89,7 +90,9 @@ def today(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get
         T = S.ShopStock; w = (T.store_id == sid, T.low_at.isnot(None), T.on_hand - T.held <= T.low_at, I.state == "live")
         out["low"] = [{"productId": r.product_id, "variantId": r.variant_id or None, "name": t, "left": r.on_hand - r.held} for r, t in db.execute(select(T, M.Product.title).join(I, I.product_id == T.product_id).join(M.Product, M.Product.id == T.product_id).where(*w).order_by(T.on_hand - T.held, T.id).limit(5))]
     if has("products", "stock"): out["products"] = {k: v for k, v in db.execute(select(I.state, func.count()).where(I.store_id == sid).group_by(I.state))}
-    out["tools"] = [k for k in (*PARTS, "shopRaji", "shopLinks", "shopOffers", "shopBranches", "shopWallet", "shopCombos", "shopBulk") if B.on(db, u, k, s)]; return out
+    out["tools"] = [k for k in (*PARTS, "shopRaji", "shopLinks", "shopOffers", "shopBranches", "shopWallet", "shopCombos", "shopBulk") if B.on(db, u, k, s)]
+    from .shop_place import today as more
+    return {**out, **more(db, u, s, role)}
 
 
 # ---------------------------------------------------------------- photos
