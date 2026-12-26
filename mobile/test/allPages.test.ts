@@ -25,3 +25,14 @@ test('wired: behind its switch, no list of its own', () => {
   assert.match(src('App.tsx'), /AllPages: needs\('allPages', AllPages\)/); assert.match(src('src/components/MenuHost.tsx'), /\.allPages === true/);
   const p = src('src/engines/AllPages.tsx'); assert.match(p, /useMeSections\('social', navigation\)/); assert.match(p, /SETTINGS_INDEX/); assert.doesNotMatch(p, /AsyncStorage|call\(/);
 });
+test('the search names real pages, each once, and a closed page is never found', async () => {
+  const { PAGES, ALSO, openPages } = await import('../src/engines/pageWords.ts'), { SECTION_SWITCH, OPT_IN_ROUTES, SEEN_ROUTES, sectionOn } = await import('../src/lib/sectionSwitches.ts'), { NEEDS } = await import('../src/lib/settingsSearch.ts');
+  const real = new Set([...src('../admin/src/appScreens.ts').matchAll(/'(\w+)'/g)].map(m => m[1]!)), names = PAGES.map(p => p.route); assert.equal(new Set(names).size, names.length); assert.ok(names.length > 100);
+  for (const r of [...names, ...Object.keys(ALSO)]) assert.ok(real.has(r), r); for (const p of PAGES) assert.ok(p.t && p.d && p.t.length <= 40 && p.d.length <= 90, p.route);
+  // pages without a switch: the account, safety, law and the person's own tools; a new one here is a choice, not an accident
+  const free = names.filter(r => !SECTION_SWITCH[r] && !OPT_IN_ROUTES[r] && !SEEN_ROUTES[r] && !NEEDS[r] && !PAGES.find(p => p.route === r)!.needs).sort();
+  assert.deepEqual(free, ['AccountMode', 'AddPhone', 'BlinkArchive', 'Calendar', 'ChangeEmail', 'DeactivateAccount', 'DeviceApprovals', 'DeviceCode', 'FocusModes', 'MyCode', 'Nominee', 'PrivacyCheckup', 'PrivateChatSettings', 'RetentionView', 'SafetyCentre', 'ScreenProtection', 'SecurityCenter', 'ServiceStatus', 'Tasks', 'Timers', 'WhoFindsMe', 'Copyright'].sort());
+  const none = openPages({}, new Set()); assert.ok(none.every(p => !p.needs)); assert.ok(!none.some(p => p.route === 'Passkeys')); assert.ok(openPages({ passkeys: true }, new Set()).some(p => p.route === 'Passkeys'));
+  assert.ok(!openPages({ passkeys: true }, new Set(), { Passkeys: false }).some(p => p.route === 'Passkeys')); assert.ok(!openPages({ passkeys: true }, new Set(['Passkeys'])).some(p => p.route === 'Passkeys')); assert.equal(sectionOn('ShopGifts', {}), false);
+  const src2 = src('src/engines/AllPages.tsx'); assert.match(src2, /openPages\(features as any, known, screens\)/); assert.match(src2, /extraShown\(e, addons, features as any\)/);
+});
