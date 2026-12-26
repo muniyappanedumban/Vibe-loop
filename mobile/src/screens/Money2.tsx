@@ -1,3 +1,4 @@
+import { AlsoHere } from '../components/AlsoHere';
 import { MoneyTop, PrintBand, StateRing, useMoneyTop } from '../components/MoneyTop';
 import { stateOf } from '../lib/moneyRing';
 import { sayWith } from '../lib/sayWith';
@@ -144,6 +145,7 @@ export function Stash({ navigation }: any) {
       <Header title={tr('name.store', 'Shop')} sub={$t("app.screens.Money2.creator_drops_presets_zines_guides", "Creator drops: presets, zines, guides")} right={<Pressable hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }} onPress={() => setAdding(!adding)} accessibilityRole="button"><Text style={{ color: linkInk(), fontWeight: '700' }}>{adding ? 'Close' : '+ Sell'}</Text></Pressable>} />
       {adding ? <SellForm show={show} reload={load} onDone={() => setAdding(false)} /> : null}
       <Btn small kind="ghost" title={$t("app.screens.Money2.my_purchases", "My purchases")} icon="download" style={{ alignSelf: 'flex-start', marginBottom: 8 }} onPress={() => navigation.navigate('Purchases')} />
+      <AlsoHere routes={['VibeMarket']} navigation={navigation} />
       <PayLabel /><PayMethods />
       {err ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><Text style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.Money2.try_again", "Try again")} onPress={load} /></View> : null}
       {loading && !items.length ? <ListLoading style={{ marginTop: 24 }} /> : null}

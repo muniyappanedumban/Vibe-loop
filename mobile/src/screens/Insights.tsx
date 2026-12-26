@@ -1,3 +1,4 @@
+import { AlsoHere } from '../components/AlsoHere';
 import { MoneyTop } from '../components/MoneyTop';
 import { sayWith } from '../lib/sayWith';
 import { hueGround } from '../lib/contrast';
@@ -256,6 +257,7 @@ export function PrivacyDashboard({ navigation }: any) {
         {x.securityEvents.length ? <CollapsibleSection screen="PrivacyDashboard" id="recent-account-activity" index={4} title={$t("app.screens.Insights.recent_account_activity", "Recent account activity")}>
           <Card>{x.securityEvents.map((e: any, i: number) => <Row key={i} icon="shield" title={plainKind(e.kind, $t)} sub={`${e.detail} · ${ago(e.at)}`} />)}</Card>
         </CollapsibleSection> : null}
+        <AlsoHere routes={['PrivacyCheckup', 'DataUse', 'RetentionView']} navigation={navigation} />
         <CollapsibleSection screen="PrivacyDashboard" id="your-controls" index={5} title={$t("app.screens.Insights.your_controls", "Your controls")}>
           <Card>
             <Row icon="download" title={$t("app.screens.Insights.download_my_data", "Download my data")} onPress={() => navigation.navigate('MyData')} />

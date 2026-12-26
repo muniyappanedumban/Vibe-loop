@@ -1,4 +1,5 @@
 // Collab requests (EM-13-111): someone tagged you as a collaborator on their Drop. Your name shows on it only if you accept.
+import { AlsoHere } from '../components/AlsoHere';
 import { t as $t } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
@@ -27,6 +28,7 @@ export function CollabRequests({ navigation }: any) {
             <Btn small kind="ghost" title={$t("app.screens.CollabRequests.view", "View")} onPress={() => navigation.navigate('PostDetail', { id: r.postId })} />
           </View>
         </Card>)}
+      <AlsoHere routes={['CreatorTeam', 'ScriptTogether']} navigation={navigation} />
     </Screen>{toast}</View>
   );
 }
