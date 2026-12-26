@@ -24,7 +24,7 @@ PARTS = (
     (16, "Avatars", "Bones and face shapes", "In the BLEND file: sliders for the face and bones for head and arms.", W, T + "look.py", "program", "studioadmin"),
     (17, "Avatars", "Moving face", "Blinks, laughs and talks on the phone.", "avatarMoods", "mobile/src/lib/moods.ts", "built", "rjiai"),
     (18, "Avatars", "Lips that follow the voice", "Needs a program the owner puts on the server.", "rjiStudio", "backend/app/rji_avatar.py", "program", "rjiai"),
-    (19, "Avatars", "Walk, wave and dance", "Movements of the whole body.", "avatarMove", "backend/app/avatar_move.py", "built", "studioadmin"),
+    (19, "Avatars", "Walk, wave and dance", "Movements of the whole body.", "avatarMove", "backend/app/live27/move.py", "built", "studioadmin"),
     (20, "Avatars", "3D workshop", "Runs our 3D scripts on our server, one job at a time.", W, "backend/app/people3d.py", "program", "studioadmin"),
     (21, "Avatars", "3D files and short films", "PNG and BLEND today. GLB, GLTF, FBX, OBJ and MP4 are not ready yet.", W, "backend/app/people3d.py", "program", "studioadmin"),
     (22, "Avatars", "How near it is", "Says good, fair or weak, and what to do about it.", MV, "mobile/src/lib/myAvatar.ts", "built", "rjiai"),

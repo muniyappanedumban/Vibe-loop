@@ -121,6 +121,19 @@ def test_the_admin_chooses_which_movements_are_offered(client, riya, monkeypatch
     monkeypatch.setitem(BASE["features"], "avatarPeople", False); assert ask().status_code == 404
 
 
+
+def test_two_people_the_own_avatar_and_the_voice_are_the_admins_choice(client, riya, monkeypatch):
+    from app import user_app
+    from tests.test_friend_engines import born
+    _both(monkeypatch); monkeypatch.setitem(BASE["features"], "avatarMove", True); real = user_app.setting; mine = {}; ask = lambda: client.get("/me/avatar-maker/moves", headers=riya).json()
+    monkeypatch.setattr(user_app, "setting", lambda db, path, u=None: mine[path] if path in mine else real(db, path, u)); born("usr_riya", 1995)
+    got = ask(); assert got["two"] == user_app.AVATAR_DUO and got["own"] is False and got["sound"] is True, "the own avatar has a switch of its own"
+    for k in ("avatarMoods", "myAvatar"): monkeypatch.setitem(BASE["features"], k, True)
+    assert ask()["own"] is True; born("usr_riya", 2012); assert ask()["own"] is False, "grown-ups only"; born("usr_riya", 1995)
+    mine.update({"defaults.avatar.moveTwo": ["Clap together", "Hug"], "defaults.avatar.moveOwn": False, "defaults.avatar.moveSound": False}); got = ask(); assert (got["two"], got["own"], got["sound"]) == (["Clap together"], False, False)
+    mine["defaults.avatar.people"] = ["bangs"]; assert ask()["two"] == [], "two need two"
+    monkeypatch.setitem(BASE["features"], "avatarMaker", False); assert client.get("/me/avatar-maker/moves", headers=riya).status_code == 404
+
 def test_every_offered_person_has_a_whole_dressed_body():
     import gzip, json, pathlib, struct
     d = pathlib.Path(__file__).parents[1] / "app/assets/live/p"; assert {f.stem for f in d.glob("*.bin")} == set(AVATAR_PEOPLE)

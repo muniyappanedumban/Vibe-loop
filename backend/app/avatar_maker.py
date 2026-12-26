@@ -107,12 +107,14 @@ def people(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 @router.get("/me/avatar-maker/moves")
 def moves(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    """For the page of moving people (features.avatarMove): who and which movements the admin offers. What somebody makes with them never comes here."""
+    """For the page of moving people (features.avatarMove): who and which movements the admin offers, for one and for two, and whether the person's own avatar and voice may be used. What somebody makes with them never comes here."""
     from .realtime import feature
-    from .user_app import AVATAR_MOVES, setting
+    from .adult import is_known_adult
+    from .user_app import AVATAR_DUO, AVATAR_MOVES, setting
     if not feature(db, u, "avatarMove"): raise HTTPException(404, "Not available")
-    ids = _people(db, u); on = setting(db, "defaults.avatar.moves", u) or []
-    return {"people": [{"id": i, "image": f"/avatar-people/{MARK}/{i}.webp"} for i in ids], "moves": [m for m in AVATAR_MOVES if m in on]}
+    ids = _people(db, u); on = setting(db, "defaults.avatar.moves", u) or []; own = setting(db, "defaults.avatar.moveOwn", u) is True and feature(db, u, "myAvatar") and is_known_adult(u)      # the recipe itself: GET /me/avatar, with its own rules
+    return {"people": [{"id": i, "image": f"/avatar-people/{MARK}/{i}.webp"} for i in ids], "moves": [m for m in AVATAR_MOVES if m in on],
+            "two": [m for m in AVATAR_DUO if m in (setting(db, "defaults.avatar.moveTwo", u) or [])] if len(ids) > 1 else [], "own": own, "sound": setting(db, "defaults.avatar.moveSound", u) is True}
 
 
 @router.get("/avatar-people/{mark}/{pid}.webp")
