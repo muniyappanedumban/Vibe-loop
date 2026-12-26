@@ -4,6 +4,7 @@
 //   Companies (EM-11-017 directory) · CompanyPage (EM-15-005) · CompanyEnquiry (EM-17-107) · OrgEnquiries (inbox)
 //   LocalJobs (EM-11-012) · ProServices (EM-21-013 offerings) · BookService (EM-17-105 booking; the meetings list is MyMeetings in Jobs.tsx)
 // Every number and list comes from the API — no sample data. Adults only (the server enforces it; screens explain it).
+import { many } from '../../lib/plural';
 import { PromoSlot } from '../../components/PromoSlot';
 import { ReportFlag } from '../../components/ReportFlag';
 import { WorkFee } from '../../components/WorkFee';
@@ -44,20 +45,19 @@ export function ProHome({ navigation }: any) {
   const pages = usePages();
   const { data: h, err, load } = useLoad<any>('/pro/home'); const companies = useFeature('businessPages'), allBiz = useSwitch('businessList');
   if (err || !h) return <Screen><Header title="Vibe Work" /><LoadState loading={!err} err={err} onRetry={load} /></Screen>;
-  const s = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
   return <Screen>
     <Header title="Vibe Work" sub={h.adult ? `${h.mode === 'general' ? 'Personal' : h.mode === 'professional' ? 'Professional' : 'Organisation'} account` : 'Opens at 18'} />
     {h.nextSteps.length ? <Card style={{ marginBottom: 12 }}><Text style={T.h3}>Next steps</Text>
       {h.nextSteps.map((x: any) => <Row key={x.id} title={x.text} onPress={x.route ? () => navigation.navigate(ROUTE[x.route] ?? x.route) : undefined} />)}</Card> : null}
     {h.adult ? <>
       <Row icon="user" title="Professional profile" sub={!h.profile.exists ? 'Not created' : h.profile.verification === 'verified' ? 'Verified ✓' : h.profile.verification === 'pending' ? 'Verification under review' : 'Not verified'} onPress={() => navigation.navigate('ProProfile')} />
-      <Row icon="user" title="My applications" sub={s(h.hiring.candidate.applications, 'application')} onPress={() => navigation.navigate('MyApplications')} />
+      <Row icon="user" title="My applications" sub={many(h.hiring.candidate.applications, $t('app.screens.pro.Pro.n_applications_1', '{n} application'), $t('app.screens.pro.Pro.n_applications', '{n} applications'))} onPress={() => navigation.navigate('MyApplications')} />
       <Row icon="user" title="Meetings" sub={`${h.meetings.upcoming} upcoming · ${h.meetings.awaitingMyAnswer} need your answer`} onPress={() => navigation.navigate('MyMeetings')} />
       <Row icon="user" title="Find jobs" sub="All jobs, or near you" onPress={() => navigation.navigate('Jobs')} />
       <Row icon="user" title="Jobs near me" onPress={() => navigation.navigate('LocalJobs')} />
       {companies ? <Row icon="user" title="Companies" sub="Verified businesses by state" onPress={() => navigation.navigate('Companies')} /> : null}
       {allBiz ? <Row icon="shop" title={$t('app.biz.title', 'All businesses')} sub={$t('app.biz.sub', 'Shops, food, stays, health and more')} onPress={() => navigation.navigate('AllBusiness')} /> : null}
-      {h.hiring.employer.canPost ? <Row icon="user" title="Hiring" sub={s(h.hiring.employer.jobs, 'job')} onPress={() => navigation.navigate('EmployerJobs')} /> : null}
+      {h.hiring.employer.canPost ? <Row icon="user" title="Hiring" sub={many(h.hiring.employer.jobs, $t('app.screens.pro.Pro.n_jobs_1', '{n} job'), $t('app.screens.pro.Pro.n_jobs', '{n} jobs'))} onPress={() => navigation.navigate('EmployerJobs')} /> : null}
       <Row icon="users" title={$t('app.screens.Pro.invitations', 'Workspace invitations')} sub={$t('app.screens.Pro.invitations_sub', 'Join a business that asked you')} onPress={() => navigation.navigate('OrgInvites')} />
       <Row icon="user" title="My services" sub={`${h.services.active} active`} onPress={() => navigation.navigate('ProServices')} />
       {pages && h.organisation.orgId ? <Row icon="shop" title={$t('app.screens.BusinessPage.my_business', 'My business')} sub={$t('app.screens.BusinessPage.my_business_sub', 'Page, customers, team and ads in one place')} onPress={() => navigation.navigate('BusinessHome')} /> : null}
@@ -229,7 +229,7 @@ export function Companies({ navigation }: any) {
   const [state, setState] = useState(''); const [q, setQ] = useState(''); const [path, setPath] = useState('/companies');
   const { data, err, load } = useLoad<any>(path);
   const search = () => { const p = new URLSearchParams(); if (state.trim()) p.set('state', state.trim()); if (q.trim()) p.set('q', q.trim()); setPath(`/companies?${p}`); };
-  const row = (c: any) => <Row key={c.id} title={`${c.name} ✓`} sub={`${c.category ?? ''}${c.state ? ` · ${c.state}` : ''} · ${c.openJobs} open job${c.openJobs === 1 ? '' : 's'}`} onPress={() => navigation.navigate('CompanyPage', { id: c.id })} />;
+  const row = (c: any) => <Row key={c.id} title={`${c.name} ✓`} sub={`${c.category ?? ''}${c.state ? ` · ${c.state}` : ''} · ${many(c.openJobs, $t('app.screens.pro.Pro.n_open_jobs_1', '{n} open job'), $t('app.screens.pro.Pro.n_open_jobs', '{n} open jobs'))}`} onPress={() => navigation.navigate('CompanyPage', { id: c.id })} />;
   return <Screen>
     <Header title="Companies" sub="Verified businesses" />
     <Field placeholder="Search by name" value={q} onChangeText={setQ} onEndEditing={search} returnKeyType="search" />

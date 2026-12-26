@@ -8,3 +8,6 @@ const PLURAL = typeof Intl !== 'undefined' && typeof (Intl as any).PluralRules =
 export const plural = (n: number, one: string, other: string) => ((PLURAL ? PLURAL.select(n) : Math.abs(n) === 1 ? 'one' : 'other') === 'one' ? one : other);
 /** A whole number and its word: "1 photo", "3 photos", "1,20,000 photos" (Indian grouping). */
 export const count = (n: number, one: string, other: string) => `${num(n)} ${plural(n, one, other)}`;
+/** A whole sentence with its number in it, so each language can put the number where it belongs:
+ *  many(n, $t('…_1', '{n} replay left'), $t('…', '{n} replays left')). */
+export const many = (n: number, one: string, other: string) => plural(n, one, other).replace('{n}', num(n));

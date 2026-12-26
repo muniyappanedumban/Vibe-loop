@@ -1,4 +1,5 @@
 // Interactive Blink stickers: shown on a Blink in the viewer (answer once), and an editor for your own live Blinks.
+import { many } from '../lib/plural';
 import { Ev } from '../lib/motionEvent';
 import { linkInk } from '../lib/linkInk';
 import { t as $t, useConfig, useSwitch } from '../lib/config';
@@ -92,7 +93,7 @@ function StickerCard({ s, on, mine, onAnswer, onCounts }: { s: Sticker; /** the 
           ))}
         </View>
         {can ? <Btn small title={$t("app.components.BlinkStickers.send", "Send")} onPress={() => onAnswer({ value: val })} style={{ marginTop: 8 }} />
-          : <Text style={st.meta}>{s.average != null ? `Average ${s.average}%` : ''}{s.mine ? ` · you ${s.mine.value}%` : ''} · {s.responses} {$t("app.components.BlinkStickers.answer", "answer")}{s.responses === 1 ? '' : 's'}</Text>}
+          : <Text style={st.meta}>{[s.average != null ? $t('app.components.BlinkStickers.average', 'Average {n}%').replace('{n}', String(s.average)) : '', s.mine ? $t('app.components.BlinkStickers.you_said', 'you {n}%').replace('{n}', String(s.mine.value)) : '', many(s.responses, $t('app.components.BlinkStickers.n_answers_1', '{n} answer'), $t('app.components.BlinkStickers.n_answers', '{n} answers'))].filter(Boolean).join(' · ')}</Text>}
       </View>
     );
   }
@@ -103,7 +104,7 @@ function StickerCard({ s, on, mine, onAnswer, onCounts }: { s: Sticker; /** the 
         {can ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
           <TextInput value={text} onChangeText={setText} placeholder={$t("app.components.BlinkStickers.type_your_answer", "Type your answer")} maxLength={280} style={st.input} placeholderTextColor="#A6A2BC" />
           <Btn small title={$t("app.components.BlinkStickers.send", "Send")} disabled={!text.trim()} onPress={() => onAnswer({ text })} />
-        </View> : <Text style={st.meta}>{mine ? `${s.responses} answer${s.responses === 1 ? '' : 's'}` : 'Answer sent'}</Text>}
+        </View> : <Text style={st.meta}>{mine ? many(s.responses, $t('app.components.BlinkStickers.n_answers_1', '{n} answer'), $t('app.components.BlinkStickers.n_answers', '{n} answers')) : $t('app.components.BlinkStickers.answer_sent', 'Answer sent')}</Text>}
       </View>
     );
   }
@@ -113,7 +114,7 @@ function StickerCard({ s, on, mine, onAnswer, onCounts }: { s: Sticker; /** the 
       <View style={st.card}>
         <Text style={st.q}>{s.config.prompt}</Text>
         <Ev motionKey="glow.blink_countdown" kind="pop" trigger={left(s.config.endsAt)}><Text style={[T.h2, { textAlign: 'center' }]}>{left(s.config.endsAt)}</Text></Ev>
-        {can ? <Btn small kind="ghost" title={$t("app.components.BlinkStickers.remind_me", "Remind me")} onPress={() => onAnswer({})} /> : <Text style={st.meta}>{s.reminders ?? 0} {$t("app.components.BlinkStickers.reminder", "reminder")}{s.reminders === 1 ? '' : 's'}{s.answered ? ' · you\'re in' : ''}</Text>}
+        {can ? <Btn small kind="ghost" title={$t("app.components.BlinkStickers.remind_me", "Remind me")} onPress={() => onAnswer({})} /> : <Text style={st.meta}>{many(s.reminders ?? 0, $t('app.components.BlinkStickers.n_reminders_1', '{n} reminder'), $t('app.components.BlinkStickers.n_reminders', '{n} reminders'))}{s.answered ? ` · ${$t('app.components.BlinkStickers.you_in', 'you’re in')}` : ''}</Text>}
       </View>
     );
   }
@@ -156,7 +157,7 @@ function BlinkStickersEditScreen({ route }: any) {
       {err ? <LoadError msg={err} onRetry={online() ? load : undefined} style={{ marginVertical: S.md }} /> : null}
       {items.map(s => (
         <Card key={s.id} style={{ marginBottom: S.sm }}>
-          <Row title={`${kindName(s.kind)}: ${s.config.prompt ?? s.config.label ?? s.config.title ?? s.config.name ?? ''}`} sub={`${s.responses} response${s.responses === 1 ? '' : 's'}`} onPress={() => showResp(s.id)} />
+          <Row title={`${kindName(s.kind)}: ${s.config.prompt ?? s.config.label ?? s.config.title ?? s.config.name ?? ''}`} sub={many(s.responses, $t('app.components.BlinkStickers.n_responses_1', '{n} response'), $t('app.components.BlinkStickers.n_responses', '{n} responses'))} onPress={() => showResp(s.id)} />
           {(resp[s.id] ?? []).map((r, i) => <Text key={i} style={[T.small, { marginTop: 4 }]}>{r.handle}: {r.value.text ?? (r.value.option != null ? s.config.options?.[r.value.option] : r.value.value != null ? `${r.value.value}%` : '✓')} · {ago(r.at)}</Text>)}
         </Card>
       ))}

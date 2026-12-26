@@ -1,3 +1,4 @@
+import { many } from '../lib/plural';
 import { FirstLine } from '../components/Glyph';
 import { linkInk } from '../lib/linkInk';
 import { useVideoLook, useVideoFont } from '../lib/videoLook';
@@ -628,7 +629,7 @@ export function Home({ navigation }: any) {
   // The parts above the Drops. Today's look keeps its order; the eleven designs put some first and let the rest follow the first Drops, so nothing is missing.
   const home = isEleven(eleven) ? ELEVEN[eleven].home : null; const pal = { main: C.violet, ink: C.ink, line: C.line, surface: C.surface };
   const arranged = arrange(arrangeOn ? homeLayout : null);   // 26 Dec: Arrange Home (homeArrange OFF = today's order)
-  const helloSub = `${unread ? `${unread} new notification${unread === 1 ? '' : 's'} · ` : ''}${week ? `${compact(week.totals.views)} views on your posts this week` : 'Share a post, story or video today'}`;
+  const helloSub = `${unread ? `${many(unread, $t('app.screens.Social.n_notes_1', '{n} new notification'), $t('app.screens.Social.n_notes', '{n} new notifications'))} · ` : ''}${week ? $t('app.screens.Social.week_views', '{n} views on your posts this week').replace('{n}', compact(week.totals.views)) : $t('app.screens.Social.share_today', 'Share a post, story or video today')}`;
   const skyHere = useSkyIn('home');   // 26 Dec: the live sky behind the greeting (liveSky OFF = today's greeting)
   const bits: Record<HomePart, React.ReactNode> = {
     quick: <QuickTapBar navigation={navigation} />,

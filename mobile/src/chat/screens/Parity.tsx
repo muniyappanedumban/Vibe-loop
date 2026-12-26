@@ -1,3 +1,4 @@
+import { many } from '../../lib/plural';
 import { topEdge } from '../../lib/topEdge';
 import { mediaWords } from '../callWords';
 import { vfs, vsp, LOOK } from '../../theme/tokens';
@@ -584,7 +585,7 @@ function SnapOnce({ navigation, route }: any) {
       {failed ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: vsp(30) }}><Text style={{ color: '#fff', textAlign: 'center' }}>{$t("app.chat.screens.Parity.couldn_t_load_it_try_again_soon_the_link", "Couldn't load it. Try again soon: the link closes after about a minute.")}</Text><CBtn title={$t("app.chat.screens.Parity.try_again", "Try again")} onPress={() => { setFailed(false); setGo(x => x + 1); }} /></View> : null}
       <Ev motionKey="hush.expiry" kind="pop" when={ready && left <= 5} trigger={left} style={{ position: 'absolute', top: topEdge(56), ...(kind === 'video' ? { left: 20 } : { right: 20 }) /* the speaker button is top right */ }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(18) }} accessibilityLabel={`${left} seconds left`}>{left}</Text></Ev>
       {mark && ready && me ? <ViewerMark name={me} /> : null}
-      {typeof replaysLeft === 'number' ? <Text style={{ position: 'absolute', bottom: 40, alignSelf: 'center', color: 'rgba(255,255,255,.8)', fontSize: vfs(13) }}>{replaysLeft ? `${replaysLeft} replay${replaysLeft === 1 ? '' : 's'} left` : 'No replays left'}</Text> : null}
+      {typeof replaysLeft === 'number' ? <Text style={{ position: 'absolute', bottom: 40, alignSelf: 'center', color: 'rgba(255,255,255,.8)', fontSize: vfs(13) }}>{replaysLeft ? many(replaysLeft, $t('app.chat.screens.Parity.n_replays_1', '{n} replay left'), $t('app.chat.screens.Parity.n_replays', '{n} replays left')) : $t('app.chat.screens.Parity.no_replays', 'No replays left')}</Text> : null}
     </Pressable></Animated.View>
   );
 }

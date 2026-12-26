@@ -1,6 +1,6 @@
 // UX gap 38 (owner, 26 Dec): one place picks the word that goes with a number (lib/plural: plural and count), with Indian grouping.
-import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { plural, count } from '../src/lib/plural.ts';
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readdirSync, readFileSync } from 'node:fs';
+import { plural, count, many } from '../src/lib/plural.ts';
 
 test('plural gives the "one" word only for exactly one', () => {
   assert.equal(plural(1, 'photo', 'photos'), 'photo');
@@ -20,4 +20,15 @@ test('a phone whose engine has no Intl.PluralRules gets the same words', async (
     assert.equal(m.count(2, 'photo', 'photos'), '2 photos');
     assert.equal(m.plural(0, 'photo', 'photos'), 'photos');
   } finally { (Intl as any).PluralRules = keep; }
+});
+test('many puts the number where the sentence wants it', () => {
+  assert.equal(many(1, '{n} replay left', '{n} replays left'), '1 replay left');
+  assert.equal(many(120000, 'Left: {n} view', 'Left: {n} views'), 'Left: 1,20,000 views');
+});
+// lib/plainError.ts is the same file as on the web and imports nothing, so it keeps its own.
+test('no screen glues an "s" to a word', () => {
+  const bad: string[] = []; const root = new URL('../src/', import.meta.url).pathname;
+  for (const f of readdirSync(root, { recursive: true }) as string[]) if (/\.tsx?$/.test(f) && f !== 'lib/plainError.ts')
+    readFileSync(root + f, 'utf8').split('\n').forEach((l, i) => { if (/\? '' : '(s|es)'|\? 's' : ''|\? 'y' : 'ies'/.test(l)) bad.push(`${f}:${i + 1}`); });
+  assert.deepEqual(bad, []);
 });
