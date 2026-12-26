@@ -38,6 +38,7 @@ import { useSimple } from './src/lib/simple';
 import { useStore } from './src/store/useStore';
 import { useSession, loadToken, online, useGate, APP_VERSION } from './src/lib/api';
 import { ShareInbox } from './src/components/ShareInbox';
+import { ShareSheetHost } from './src/components/ShareSheet';   // only the admin's apps when sharing (shareApps, OFF)
 import { useConfig as useCfgGate, versionLt } from './src/lib/config';
 import { refresh } from './src/lib/sync';
 import { registerEngine } from './src/lib/rjiEngine';
@@ -464,6 +465,7 @@ export default function App() {
       <AppErrorBoundary>
       <NavigationContainer key={rootKey(uiLang, lookV)} initialState={lookState.current} ref={navRef} onReady={() => { onReady(); trackRoute(); }} onStateChange={trackRoute} documentTitle={{ enabled: false }} theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.bg } }}>
         <ShareInbox go={(r, p) => { if (navRef.isReady()) navRef.navigate(r, p); }} />
+        <ShareSheetHost go={(r, p) => { if (navRef.isReady()) (navRef as any).navigate(r, p); }} />
         {/* a row (RAJI may stand beside the page): the column is centred by the row. alignSelf 'center' centres up and down here and took the page's whole height away on a computer */}<HandyRoot go={p => { if (navRef.isReady()) (navRef as any).navigate(p); }}><View style={{ flex: 1, flexDirection: 'row', justifyContent: 'center' }}><View style={[{ flex: 1, minWidth: 0 }, col && { width: '100%', maxWidth: WEB_COL, paddingTop: vsp(12), overflow: 'hidden' }]}>
         <Stack.Navigator UNSTABLE_router={onePageBack as any} initialRouteName={initial} screenLayout={desk ? ({ children, route, navigation }: any) => (DESK_HOME.has(route.name) ? children : <DeskPage navigation={navigation} wide={route.name === 'ChatRoom' || /^Shop(Home|Search|Product|Compare)$/.test(route.name)}>{children}</DeskPage>) : undefined} screenOptions={{ headerShown: false, freezeOnBlur: true, contentStyle: { backgroundColor: C.bg }, animation: reduceMotion() ? 'none' : 'slide_from_right' }}>
           <Stack.Screen name="Onboarding" component={Onboarding} />
