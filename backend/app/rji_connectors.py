@@ -102,7 +102,7 @@ class CfgIn(BaseModel): service: str = Field(pattern="^(google|notion|github)$")
 @router.get("/admin/rji/connectors")
 def admin_get(db: Session = Depends(get_db), _=Depends(perm("config.read"))):
     c = _cfg(db); return {"services": [{"id": k, "name": s["name"], "clientId": (c.get(k) or {}).get("clientId", ""), "secretSet": bool((c.get(k) or {}).get("secret")),
-                                        "backUrl": _back_url(k)} for k, s in SERVICES.items()], "note": "Each service's app id and secret come from that service's developer page. The secret is kept encrypted and never shown again."}
+                                        "backUrl": _back_url(k)} for k, s in SERVICES.items()], "note": "Not in use yet: the app has no page for this and RAJI doesn't read linked accounts. An app id and secret kept here are encrypted and never shown again."}
 
 
 @router.put("/admin/rji/connectors")
