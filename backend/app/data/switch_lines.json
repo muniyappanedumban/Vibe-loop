@@ -6470,5 +6470,7 @@
   "shopDays": {"name": "Special days of a store", "line": "A store can set days when it is closed or has other hours, fewer places or other offers. Buyers see it before they order."},
   "shopPickupPlan": {"name": "Collect at the store", "line": "Stores set pickup hours and see what waits. People hear when it is ready and get a reminder."},
   "shopSlotPlan": {"name": "Only free times to choose", "line": "At checkout people see only the times that still have a free place, and the next free time."},
-  "shopSettle": {"name": "When money is sent", "line": "Set the days money goes to stores and delivery people, hold it with a reason, correct it, and answer their questions."}
+  "shopSettle": {"name": "When money is sent", "line": "Set the days money goes to stores and delivery people, hold it with a reason, correct it, and answer their questions."},
+  "salesSplit": {"name": "Sales by place, plan and time", "line": "Staff see money by month, quarter or year, by place, slab and plan, with renewals ahead and plans that ended."},
+  "bookingReports": {"name": "More shop reports", "line": "Staff see more reports of bookings, tables, stores, drivers, offers and payments, and can save them as files."}
 }

@@ -15,7 +15,7 @@ def sold(client, admin, monkeypatch):
     monkeypatch.setitem(BASE["features"], "salesSplit", True); made = []
     def put(db, r): db.add(r); db.flush(); made.append((type(r), r.id)); return r
     with SessionLocal() as db:
-        plan = put(db, M.Plan(id="pl_split", name="Split plan", price=9900, period="month")); us = [put(db, M.User(id=f"sp_{i}", handle=f"split{i}", name="S", state="TN" if i < 12 else "KL", city=" salem " if i < 11 else "Salem")) for i in range(15)]
+        plan = put(db, M.Plan(id="pl_split", name="Split plan", prices={"IN": 9900}, period="month")); us = [put(db, M.User(id=f"sp_{i}", handle=f"split{i}", email=f"split{i}@example.com", password_hash="x", name="S", state="TN" if i < 12 else "KL", city=" salem " if i < 11 else "Salem")) for i in range(15)]
         def o(i, u, day, **k): return put(db, M.Order(**{"id": f"sp_o{i}", "user_id": u.id, "kind": "tip", "ref_id": "x", "amount": 1000, "provider": "razorpay", "status": "paid", "test_mode": False, "paid_at": T(day), **k}))
         for i, u in enumerate(us): o(i, u, "2024-05-10", creator_id=us[0].id)
         o("late", us[0], "2024-05-31", paid_at=T("2024-05-31", 23)); o("jun", us[0], "2024-06-01", paid_at=T("2024-06-01", 0)); o("sub", us[1], "2025-01-05", kind="subscription", ref_id="pl_split", amount=9900, status="refunded")

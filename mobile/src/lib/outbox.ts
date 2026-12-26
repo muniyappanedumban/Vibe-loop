@@ -11,13 +11,14 @@ import { waitsForEarlier } from './outOrder';
 import { blinkChoice } from './blinkAudience';
 import { useConfig } from './config';
 import { staleUnsent } from './unsentRules';
+import { waitsWifi } from './bigOnWifi';
 import { uploadResumable, UploadFile, UploadState, UploadPaused, fileSize } from './uploads';
 
 export type OutKind = 'msg' | 'post' | 'spark';
 export type OutItem = { id: string; account: string; kind: OutKind; path: string; body: any; file?: UploadFile; fileField?: 'mediaUrl' | 'attachment'; up?: UploadState;
   status: 'queued' | 'sending' | 'failed' | 'paused'; error?: string; errorStatus?: number; tries?: number; nextAt?: number; progress?: number; at: number; label: string };
-type S = { items: OutItem[]; online: boolean };
-export const useOutbox = create<S>()(persist((): S => ({ items: [], online: true }), { name: 'vibeloop-outbox', storage: createJSONStorage(() => AsyncStorage), partialize: s => ({ items: s.items }) as any }));
+type S = { items: OutItem[]; online: boolean; wifiBig?: boolean; net?: string | null };
+export const useOutbox = create<S>()(persist((): S => ({ items: [], online: true }), { name: 'vibeloop-outbox', storage: createJSONStorage(() => AsyncStorage), partialize: s => ({ items: s.items, wifiBig: s.wifiBig }) as any }));
 const set = (fn: (s: S) => Partial<S>) => useOutbox.setState(fn as any);
 registerOutboxPurge(account => set(s => ({ items: s.items.filter(i => i.account !== account) })));
 // Unsent things of an account no longer on this phone (counted from when each was written), seen and sent by that account only, and are deleted when it doesn't come back.
@@ -32,6 +33,9 @@ export function enqueue(it: Omit<OutItem, 'status' | 'at' | 'account'>, owner?: 
   flush();
 }
 export const isNetworkError = (e: any) => e instanceof ApiError && e.status === 0;
+/** Is this big post waiting for Wi-Fi, because the person asked for it (features.bigOnWifi)? */
+export const heldForWifi = (it: OutItem): boolean => { const s = useOutbox.getState(); return waitsWifi(it, (useConfig.getState().cfg.features as any).bigOnWifi === true, s.wifiBig === true, s.net); };
+export const setWifiBig = (on: boolean) => { set(() => ({ wifiBig: on })); flush(); };
 let running = false, again = false; const listeners = new Set<(it: OutItem, result: any) => void>();
 export const onSent = (fn: (it: OutItem, result: any) => void) => { listeners.add(fn); return () => listeners.delete(fn); };
 
@@ -47,6 +51,7 @@ export async function flush() {
     for (const it of useOutbox.getState().items.filter(i => i.account === sess.activeId && i.status !== 'failed' && i.status !== 'paused' && !((i.nextAt ?? 0) > Date.now()))) {
       if (!stillMine(it)) break;
       if (waitsForEarlier(it, useOutbox.getState().items)) continue;   // a chat's words arrive in the order they were written
+      if (heldForWifi(it)) continue;   // stays in the list, goes by itself on Wi-Fi
       const no = blinkChoice(it.path, it.body, (useConfig.getState().cfg.features as any).blinkChoose === true); if (no) { patch(it.id, { status: 'failed', error: no, errorStatus: 422 }); continue; }   // kept, shown, never sent; its file isn't uploaded either
       const shut = outGate.no(it); if (shut === '') continue; if (shut) { patch(it.id, { status: 'failed', error: shut, errorStatus: 409 }); continue; }   // Retry asks again; it never goes as plain text
       patch(it.id, { status: 'sending', error: undefined });
@@ -84,6 +89,6 @@ export const retry = (id: string) => { patch(id, { status: 'queued', error: unde
 export const discard = (id: string) => set(s => ({ items: s.items.filter(x => x.id !== id) }));
 
 // Auto-flush on reconnect, foreground and every 10 s.
-NetInfo.addEventListener(st => { const on = !!st.isConnected && st.isInternetReachable !== false; set(() => ({ online: on })); if (on) flush(); });
+NetInfo.addEventListener(st => { const on = !!st.isConnected && st.isInternetReachable !== false; set(() => ({ online: on, net: st.type })); if (on) flush(); });
 AppState.addEventListener('change', s => { if (s === 'active') flush(); });
 setInterval(() => { if (AppState.currentState !== 'background' && useOutbox.getState().items.length) flush(); }, 10_000);   // paused in the background; 'active' flushes on resume (vibeloop8)

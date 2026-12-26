@@ -1,3 +1,4 @@
+import { PhoneAllows } from '../components/PhoneAllows';
 import { AlsoHere } from '../components/AlsoHere';
 import { MoneyTop } from '../components/MoneyTop';
 import { sayWith } from '../lib/sayWith';
@@ -240,6 +241,7 @@ export function PrivacyDashboard({ navigation }: any) {
   return (
     <Screen>
       <Header title={$t("app.screens.Insights.privacy_dashboard", "Privacy dashboard")} sub={$t("app.screens.Insights.what_we_hold_about_you_and_who_can_see_w", "What we hold about you, and who can see what")} />
+      <PhoneAllows />
       {d.err ? <LoadError msg={d.err} onRetry={d.reload} style={{ marginTop: 24 }} /> : !x ? <LoadState loading /> : (<>
         <Ev motionKey="hush.r72_hush_safety_privacy_checkup_progress_fill" kind="rise"><CollapsibleSection screen="PrivacyDashboard" id="your-data" index={0} title={$t("app.screens.Insights.your_data", "Your data")}>
           <Card><View style={st2.dataGrid}>{Object.entries(x.data).map(([k, v]) => <View key={k} style={st2.dataCell}><Text style={T.h3}>{String(v)}</Text><Text style={[T.tiny, { letterSpacing: 0 }]} numberOfLines={2}>{DATA_LABELS[k] ?? k}</Text></View>)}</View></Card>
