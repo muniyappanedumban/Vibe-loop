@@ -473,6 +473,394 @@ export const LIVE = {
     "by": 100
    }
   ]
+ },
+ "crowdLights": {
+  "id": "stadium",
+  "own": [
+   {
+    "s": "crowdColour",
+    "c": "c",
+    "t": "enum",
+    "def": "White",
+    "options": [
+     "White",
+     "Pink",
+     "Blue",
+     "Gold"
+    ]
+   },
+   {
+    "s": "crowdTwinkle",
+    "c": "tw",
+    "t": "int",
+    "def": 100,
+    "min": 0,
+    "max": 200,
+    "by": 100
+   }
+  ]
+ },
+ "groupSkyline": {
+  "id": "skyline",
+  "own": [
+   {
+    "s": "skylineHour",
+    "c": "hr",
+    "t": "int",
+    "def": 21,
+    "min": 17,
+    "max": 24,
+    "by": 1
+   },
+   {
+    "s": "skylineTurn",
+    "c": "sp",
+    "t": "int",
+    "def": 60,
+    "min": 0,
+    "max": 200,
+    "by": 100
+   },
+   {
+    "s": "skylineDays",
+    "c": "d",
+    "t": "enum",
+    "def": "30 days",
+    "options": [
+     "7 days",
+     "30 days",
+     "90 days"
+    ]
+   }
+  ]
+ },
+ "liveDial": {
+  "id": "radio",
+  "own": [
+   {
+    "s": "dialStatic",
+    "c": "st",
+    "t": "int",
+    "def": 100,
+    "min": 0,
+    "max": 140,
+    "by": 100
+   },
+   {
+    "s": "dialMost",
+    "c": "n",
+    "t": "int",
+    "def": 8,
+    "min": 2,
+    "max": 8,
+    "by": 1
+   }
+  ]
+ },
+ "liquidVote": {
+  "id": "liquid",
+  "own": [
+   {
+    "s": "liquidDrops",
+    "c": "r",
+    "t": "int",
+    "def": 5,
+    "min": 1,
+    "max": 12,
+    "by": 1
+   },
+   {
+    "s": "liquidWaves",
+    "c": "w",
+    "t": "int",
+    "def": 100,
+    "min": 0,
+    "max": 200,
+    "by": 100
+   }
+  ]
+ },
+ "crowdCharge": {
+  "id": "power",
+  "own": [
+   {
+    "s": "chargeGoal",
+    "c": "g",
+    "t": "int",
+    "def": 200,
+    "min": 20,
+    "max": 2000,
+    "by": 1
+   },
+   {
+    "s": "chargeBurst",
+    "c": "b",
+    "t": "int",
+    "def": 100,
+    "min": 30,
+    "max": 160,
+    "by": 100
+   }
+  ]
+ },
+ "roomRadar": {
+  "id": "radar",
+  "own": [
+   {
+    "s": "radarMost",
+    "c": "n",
+    "t": "int",
+    "def": 6,
+    "min": 2,
+    "max": 6,
+    "by": 1
+   },
+   {
+    "s": "radarWaves",
+    "c": "l",
+    "t": "int",
+    "def": 100,
+    "min": 40,
+    "max": 160,
+    "by": 100
+   }
+  ]
+ },
+ "blindPick": {
+  "id": "blind",
+  "own": [
+   {
+    "s": "curtainMost",
+    "c": "n",
+    "t": "int",
+    "def": 3,
+    "min": 2,
+    "max": 3,
+    "by": 1
+   },
+   {
+    "s": "curtainSpeed",
+    "c": "sp",
+    "t": "int",
+    "def": 100,
+    "min": 30,
+    "max": 200,
+    "by": 100
+   }
+  ]
+ },
+ "groupMosaic": {
+  "id": "mosaic",
+  "own": [
+   {
+    "s": "mosaicMatch",
+    "c": "m",
+    "t": "int",
+    "def": 72,
+    "min": 30,
+    "max": 100,
+    "by": 100
+   },
+   {
+    "s": "mosaicAcross",
+    "c": "g",
+    "t": "int",
+    "def": 30,
+    "min": 18,
+    "max": 36,
+    "by": 1
+   }
+  ]
+ },
+ "trendStorm": {
+  "id": "storm",
+  "own": [
+   {
+    "s": "stormWind",
+    "c": "w",
+    "t": "int",
+    "def": 100,
+    "min": 20,
+    "max": 200,
+    "by": 100
+   },
+   {
+    "s": "stormMost",
+    "c": "n",
+    "t": "int",
+    "def": 6,
+    "min": 3,
+    "max": 7,
+    "by": 1
+   }
+  ]
+ },
+ "mindFloor": {
+  "id": "minds",
+  "own": [
+   {
+    "s": "floorMost",
+    "c": "n",
+    "t": "int",
+    "def": 150,
+    "min": 20,
+    "max": 220,
+    "by": 1
+   },
+   {
+    "s": "floorSecs",
+    "c": "s",
+    "t": "int",
+    "def": 5,
+    "min": 3,
+    "max": 12,
+    "by": 1
+   }
+  ]
+ },
+ "contextLens": {
+  "id": "lens",
+  "own": [
+   {
+    "s": "lensRound",
+    "c": "r",
+    "t": "int",
+    "def": 66,
+    "min": 44,
+    "max": 90,
+    "by": 1
+   }
+  ]
+ },
+ "replyGalaxy": {
+  "id": "galaxy",
+  "own": [
+   {
+    "s": "galaxyMost",
+    "c": "n",
+    "t": "int",
+    "def": 90,
+    "min": 20,
+    "max": 160,
+    "by": 1
+   },
+   {
+    "s": "galaxyTilt",
+    "c": "t",
+    "t": "int",
+    "def": 42,
+    "min": 20,
+    "max": 100,
+    "by": 100
+   }
+  ]
+ },
+ "captionClash": {
+  "id": "clash",
+  "own": [
+   {
+    "s": "clashLights",
+    "c": "c",
+    "t": "int",
+    "def": 6,
+    "min": 1,
+    "max": 20,
+    "by": 1
+   }
+  ]
+ },
+ "thirdUmpire": {
+  "id": "umpire",
+  "own": [
+   {
+    "s": "umpireSpeed",
+    "c": "sp",
+    "t": "int",
+    "def": 100,
+    "min": 50,
+    "max": 160,
+    "by": 100
+   },
+   {
+    "s": "umpireScore",
+    "c": "sc",
+    "t": "bool",
+    "def": true
+   }
+  ]
+ },
+ "nextBall": {
+  "id": "nextball",
+  "own": [
+   {
+    "s": "nextBallSpeed",
+    "c": "sp",
+    "t": "int",
+    "def": 100,
+    "min": 50,
+    "max": 200,
+    "by": 100
+   },
+   {
+    "s": "nextBallStyle",
+    "c": "pr",
+    "t": "enum",
+    "def": "Normal",
+    "options": [
+     "Careful",
+     "Normal",
+     "Wild"
+    ]
+   }
+  ]
+ },
+ "dayInSixty": {
+  "id": "digest",
+  "own": [
+   {
+    "s": "sixtyBeat",
+    "c": "b",
+    "t": "int",
+    "def": 112,
+    "min": 80,
+    "max": 150,
+    "by": 1
+   },
+   {
+    "s": "sixtyMood",
+    "c": "m",
+    "t": "enum",
+    "def": "Bold",
+    "options": [
+     "Bold",
+     "Calm",
+     "Neon"
+    ]
+   }
+  ]
+ },
+ "hotSeat": {
+  "id": "hotseat",
+  "own": [
+   {
+    "s": "seatSecs",
+    "c": "s",
+    "t": "int",
+    "def": 60,
+    "min": 20,
+    "max": 120,
+    "by": 1
+   },
+   {
+    "s": "seatMost",
+    "c": "q",
+    "t": "int",
+    "def": 5,
+    "min": 3,
+    "max": 6,
+    "by": 1
+   }
+  ]
  }
 } as const;
 export const CLIP = {"s": "liveClipSecs", "def": 5, "min": 2, "max": 10} as const;

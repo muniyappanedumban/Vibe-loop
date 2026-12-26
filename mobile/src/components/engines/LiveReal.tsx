@@ -13,8 +13,8 @@ import { ListLoading } from '../ListStates';
 import { Btn, Row } from '../UI';
 import { LivePhoto } from './LivePhoto';
 const K = 'app.components.engines.LiveReal.';
-const Failed = ({ text, again }: { text: string; again: () => void }) => <View style={{ gap: S.sm }}><Text style={T.small} accessibilityLiveRegion="polite">{text}</Text><Btn kind="ghost" title={$t(K + 'retry', 'Try again')} onPress={again} /></View>;
-function useOnce<X>(path: string | null): { d: X | null; err: string; again: () => void } {
+export const Failed = ({ text, again }: { text: string; again: () => void }) => <View style={{ gap: S.sm }}><Text style={T.small} accessibilityLiveRegion="polite">{text}</Text><Btn kind="ghost" title={$t(K + 'retry', 'Try again')} onPress={again} /></View>;
+export function useOnce<X>(path: string | null): { d: X | null; err: string; again: () => void } {
   const [d, setD] = useState<X | null>(null), [err, setErr] = useState(''), [n, setN] = useState(0);
   useEffect(() => { if (!path) return; let on = true; setErr(''); call<X>('GET', path).then(x => { if (on) setD(x); }).catch(e => { if (on) setErr(e?.message ?? ''); }); return () => { on = false; }; }, [path, n]);
   return { d, err, again: () => setN(x => x + 1) };
@@ -42,8 +42,9 @@ export function LivingTicket({ navigation, route }: any) {
 /** The sound of a voice note as a shape that turns. `at`: where it is playing, 0 to 1; null = it isn't. */
 export function VoiceSculpture({ levels, sec, at }: { levels: number[]; sec: number; at: number | null }) { return <LivePhoto engine="voiceSculpture" navigation={null} real={{ data: { wave: levels, sec }, look: true }} at={at} />; }
 
-async function small(url: string): Promise<string> {
-  const from = picture(url, 130);
+/** A picture as text for the page: `side` is how wide it is needed. */
+export async function small(url: string, side = 130): Promise<string> {
+  const from = picture(url, side);
   if (Platform.OS === 'web') { const b = await (await fetch(from)).blob(); return new Promise((ok, no) => { const r = new (globalThis as any).FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(b); }); }
   const F: any = await import('expo-file-system/legacy'); const to = `${F.cacheDirectory}tunnel-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
   try { const r = await F.downloadAsync(from, to); if (r.status !== 200) throw new Error(); const kind = String(r.mimeType ?? r.headers?.['content-type'] ?? 'image/jpeg').split(';')[0]; return `data:${/^image\/(jpeg|png|webp)$/.test(kind) ? kind : 'image/jpeg'};base64,${await F.readAsStringAsync(to, { encoding: 'base64' })}`; }

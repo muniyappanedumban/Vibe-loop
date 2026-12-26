@@ -6260,5 +6260,22 @@
   "weekAura": {"name": "Your week as a glow", "line": "A person's last seven days as a glow: loud days burn, calm days breathe. Counted from their own messages and posts, for their eyes."},
   "livingTicket": {"name": "Shiny travel keepsake", "line": "A ticket saved in My tickets becomes a shiny card to tilt and tear. It says it is a keepsake, and the booking code is not on it."},
   "voiceSculpture": {"name": "Voice note as a shape", "line": "A voice note in a chat becomes a glowing shape that turns while it plays. For looking only."},
-  "photoTunnel": {"name": "Fly through a chat's photos", "line": "The newest photos of a chat, flown through month by month, inside the chat's own media page. For looking only."}
+  "photoTunnel": {"name": "Fly through a chat's photos", "line": "The newest photos of a chat, flown through month by month, inside the chat's own media page. For looking only."},
+  "crowdLights": {"name": "Your word in crowd lights", "line": "A drawn stadium crowd holds up its lights and writes a person's word. Tap to send a wave through it."},
+  "groupSkyline": {"name": "A group as a city skyline", "line": "In a group's info page: every member is a tower, taller with more messages on this phone. For looking only."},
+  "liveDial": {"name": "Radio dial for live", "line": "The lives that are on now as stations on a dial, with static between them. One tap goes in."},
+  "liquidVote": {"name": "Votes as liquid", "line": "A poll of a post, a local group or a live, shown as glass tanks that fill. The same poll and the same votes."},
+  "crowdCharge": {"name": "Charge the live together", "line": "In a live: every reaction charges one core, and a full core bursts into light. A tap sends an ordinary heart."},
+  "roomRadar": {"name": "Voice rooms on a radar", "line": "Voice rooms that are open now, as waves to wander between. A local group's own rooms only show on that group's page."},
+  "blindPick": {"name": "Pick a film without looking", "line": "In a chat's watch list: titles behind curtains with three hints. The votes are those of the list."},
+  "groupMosaic": {"name": "A group as one big picture", "line": "In a group's info page: the profile pictures its members show there become one picture to zoom into."},
+  "trendStorm": {"name": "Trends as weather", "line": "What people in one's state look at, as storms: the more people, the bigger the storm. A tap opens the posts."},
+  "mindFloor": {"name": "A debate on the floor", "line": "In a take duel: every take is a person on the floor, on the side they chose, with the best arguments above."},
+  "contextLens": {"name": "A lens for the facts of a post", "line": "On a post: slide a glass lens over it to see when, where and how it was made, as far as that is known."},
+  "replyGalaxy": {"name": "Comments as a galaxy", "line": "In the comments of a post: every reply is a star that circles the one it answers."},
+  "captionClash": {"name": "Two captions, one picture", "line": "A post with a picture and a poll of two answers: votes are light thrown at one of them. The same poll."},
+  "thirdUmpire": {"name": "Third umpire game", "line": "A game: say out or not out, then the drawn ball is tracked. No real match, no money, no points."},
+  "nextBall": {"name": "Next ball game", "line": "A game: call the next drawn ball and build a streak. No real match, no money, no points."},
+  "dayInSixty": {"name": "The day in sixty seconds", "line": "What waits today and what is looked at nearby, as moving words cut to a beat. For the person's own eyes."},
+  "hotSeat": {"name": "Hot seat for live questions", "line": "In a live: the questions people asked fly in from the dark, and the host catches the next one to answer."}
 }

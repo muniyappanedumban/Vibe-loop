@@ -1,10 +1,62 @@
-"""Live engines: the crowd and the talk. The same shapes as in engines27.py; drawn by assets/live/g_crowd.js."""
+"""Live engines: the crowd and the talk. The same shapes as in engines27.py; drawn by assets/live/g_crowd.js. Every count is one the app or the server already has; nothing here keeps anything."""
 # (key, id on the page, module, kind, needs, name, line)
 ENGINES = [
+    ("crowdLights", "stadium", "glow", "normal", [], "Your word in crowd lights", "A drawn stadium crowd holds up its lights and writes a person's word. Tap to send a wave through it."),
+    ("groupSkyline", "skyline", "hush", "normal", [], "A group as a city skyline", "In a group's info page: every member is a tower, taller with more messages on this phone. For looking only."),
+    ("liveDial", "radio", "glow", "normal", ["live"], "Radio dial for live", "The lives that are on now as stations on a dial, with static between them. One tap goes in."),
+    ("liquidVote", "liquid", "glow", "normal", ["polls"], "Votes as liquid", "A poll of a post, a local group or a live, shown as glass tanks that fill. The same poll and the same votes."),
+    ("crowdCharge", "power", "glow", "normal", ["live"], "Charge the live together", "In a live: every reaction charges one core, and a full core bursts into light. A tap sends an ordinary heart."),
+    ("roomRadar", "radar", "glow", "normal", ["live"], "Voice rooms on a radar", "Voice rooms that are open now, as waves to wander between. A local group's own rooms only show on that group's page."),
+    ("blindPick", "blind", "hush", "normal", [], "Pick a film without looking", "In a chat's watch list: titles behind curtains with three hints. The votes are those of the list."),
+    ("groupMosaic", "mosaic", "hush", "normal", [], "A group as one big picture", "In a group's info page: the profile pictures its members show there become one picture to zoom into."),
+    ("trendStorm", "storm", "glow", "normal", [], "Trends as weather", "What people in one's state look at, as storms: the more people, the bigger the storm. A tap opens the posts."),
+    ("mindFloor", "minds", "glow", "normal", [], "A debate on the floor", "In a take duel: every take is a person on the floor, on the side they chose, with the best arguments above."),
+    ("contextLens", "lens", "glow", "normal", [], "A lens for the facts of a post", "On a post: slide a glass lens over it to see when, where and how it was made, as far as that is known."),
+    ("replyGalaxy", "galaxy", "glow", "normal", [], "Comments as a galaxy", "In the comments of a post: every reply is a star that circles the one it answers."),
+    ("captionClash", "clash", "glow", "normal", ["polls"], "Two captions, one picture", "A post with a picture and a poll of two answers: votes are light thrown at one of them. The same poll."),
+    ("thirdUmpire", "umpire", "glow", "normal", [], "Third umpire game", "A game: say out or not out, then the drawn ball is tracked. No real match, no money, no points."),
+    ("nextBall", "nextball", "glow", "normal", [], "Next ball game", "A game: call the next drawn ball and build a streak. No real match, no money, no points."),
+    ("dayInSixty", "digest", "glow", "normal", [], "The day in sixty seconds", "What waits today and what is looked at nearby, as moving words cut to a beat. For the person's own eyes."),
+    ("hotSeat", "hotseat", "glow", "normal", ["live"], "Hot seat for live questions", "In a live: the questions people asked fly in from the dark, and the host catches the next one to answer."),
 ]
 # (engine, setting, control on the page, label, type, default, help, limits, steps in one)
+_MORE = "People can choose another."
 OPTIONS = [
+    ("crowdLights", "crowdColour", "c", "Your word in crowd lights: light", "enum", "White", _MORE, {"options": ["White", "Pink", "Blue", "Gold"]}, 0),
+    ("crowdLights", "crowdTwinkle", "tw", "Your word in crowd lights: twinkle (%)", "int", 100, "0 = steady lights.", {"min": 0, "max": 200}, 100),
+    ("groupSkyline", "skylineHour", "hr", "A group as a city skyline: hour of the day", "int", 21, "17 = before sunset, 24 = midnight.", {"min": 17, "max": 24}, 1),
+    ("groupSkyline", "skylineTurn", "sp", "A group as a city skyline: flight speed (%)", "int", 60, "0 = only by hand.", {"min": 0, "max": 200}, 100),
+    ("groupSkyline", "skylineDays", "d", "A group as a city skyline: messages of the last", "enum", "30 days", _MORE, {"options": ["7 days", "30 days", "90 days"]}, 0),
+    ("liveDial", "dialStatic", "st", "Radio dial for live: static between stations (%)", "int", 100, "0 = no static.", {"min": 0, "max": 140}, 100),
+    ("liveDial", "dialMost", "n", "Radio dial for live: most stations", "int", 8, "The first ones of the list of lives.", {"min": 2, "max": 8}, 1),
+    ("liquidVote", "liquidDrops", "r", "Votes as liquid: drops for one new vote", "int", 5, "Only the picture; a vote counts once.", {"min": 1, "max": 12}, 1),
+    ("liquidVote", "liquidWaves", "w", "Votes as liquid: waves (%)", "int", 100, "0 = still.", {"min": 0, "max": 200}, 100),
+    ("crowdCharge", "chargeGoal", "g", "Charge the live together: reactions for a full core", "int", 200, "Lower for small lives.", {"min": 20, "max": 2000}, 1),
+    ("crowdCharge", "chargeBurst", "b", "Charge the live together: size of the burst (%)", "int", 100, "", {"min": 30, "max": 160}, 100),
+    ("roomRadar", "radarMost", "n", "Voice rooms on a radar: most rooms", "int", 6, "", {"min": 2, "max": 6}, 1),
+    ("roomRadar", "radarWaves", "l", "Voice rooms on a radar: strength of the waves (%)", "int", 100, "", {"min": 40, "max": 160}, 100),
+    ("blindPick", "curtainMost", "n", "Pick a film without looking: curtains", "int", 3, "", {"min": 2, "max": 3}, 1),
+    ("blindPick", "curtainSpeed", "sp", "Pick a film without looking: curtain speed (%)", "int", 100, "", {"min": 30, "max": 200}, 100),
+    ("groupMosaic", "mosaicMatch", "m", "A group as one big picture: colour match (%)", "int", 72, "Higher = the big picture is clearer, the small ones less.", {"min": 30, "max": 100}, 100),
+    ("groupMosaic", "mosaicAcross", "g", "A group as one big picture: pictures across", "int", 30, "", {"min": 18, "max": 36}, 1),
+    ("trendStorm", "stormWind", "w", "Trends as weather: wind (%)", "int", 100, "", {"min": 20, "max": 200}, 100),
+    ("trendStorm", "stormMost", "n", "Trends as weather: most topics", "int", 6, "", {"min": 3, "max": 7}, 1),
+    ("mindFloor", "floorMost", "n", "A debate on the floor: most people drawn", "int", 150, "With more takes than this, the shares stay right.", {"min": 20, "max": 220}, 1),
+    ("mindFloor", "floorSecs", "s", "A debate on the floor: seconds for each argument", "int", 5, "", {"min": 3, "max": 12}, 1),
+    ("contextLens", "lensRound", "r", "A lens for the facts of a post: size", "int", 66, "", {"min": 44, "max": 90}, 1),
+    ("replyGalaxy", "galaxyMost", "n", "Comments as a galaxy: most stars", "int", 90, "Fewer is easier for old phones.", {"min": 20, "max": 160}, 1),
+    ("replyGalaxy", "galaxyTilt", "t", "Comments as a galaxy: tilt (%)", "int", 42, "100 = seen from above.", {"min": 20, "max": 100}, 100),
+    ("captionClash", "clashLights", "c", "Two captions, one picture: lights for one new vote", "int", 6, "Only the picture; a vote counts once.", {"min": 1, "max": 20}, 1),
+    ("thirdUmpire", "umpireSpeed", "sp", "Third umpire game: ball speed (%)", "int", 100, "", {"min": 50, "max": 160}, 100),
+    ("thirdUmpire", "umpireScore", "sc", "Third umpire game: keep the score", "bool", True, "Only on the screen; it is not saved.", {}, 0),
+    ("nextBall", "nextBallSpeed", "sp", "Next ball game: speed (%)", "int", 100, "", {"min": 50, "max": 200}, 100),
+    ("nextBall", "nextBallStyle", "pr", "Next ball game: batting", "enum", "Normal", "Careful = fewer sixes and wickets, Wild = more.", {"options": ["Careful", "Normal", "Wild"]}, 0),
+    ("dayInSixty", "sixtyBeat", "b", "The day in sixty seconds: beats a minute", "int", 112, "", {"min": 80, "max": 150}, 1),
+    ("dayInSixty", "sixtyMood", "m", "The day in sixty seconds: mood", "enum", "Bold", _MORE, {"options": ["Bold", "Calm", "Neon"]}, 0),
+    ("hotSeat", "seatSecs", "s", "Hot seat for live questions: seconds for an answer", "int", 60, "The ring only shows the time; nothing is cut off.", {"min": 20, "max": 120}, 1),
+    ("hotSeat", "seatMost", "q", "Hot seat for live questions: questions in the air", "int", 5, "", {"min": 3, "max": 6}, 1),
 ]
-IN_PLACE = ()      # they open inside another part of the app: no page of their own, no way in for RAJI
-WORDS = {
-}
+# they open inside another part of the app: no page of their own, no way in for RAJI
+IN_PLACE = ("groupSkyline", "liquidVote", "crowdCharge", "blindPick", "groupMosaic", "mindFloor", "contextLens", "replyGalaxy", "captionClash", "hotSeat")
+WORDS = {"crowdLights": ("crowd lights", "stadium lights"), "liveDial": ("live dial", "radio dial"), "roomRadar": ("room radar", "voice room radar"), "trendStorm": ("trend storm", "trend weather"),
+         "thirdUmpire": ("third umpire", "umpire game"), "nextBall": ("next ball", "next ball game"), "dayInSixty": ("day in sixty seconds", "sixty seconds")}
