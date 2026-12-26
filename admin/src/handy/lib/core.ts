@@ -94,7 +94,11 @@ export const rumourWait = (groups: number, minutes: number) => { const r = (grou
 
 // ---------------------------------------------------------------- RAJI
 /** A mixed-up question taken apart; one question stays as it is. */
-export const splitAsk = (x: string) => x.split(/\band\b(?=\s+(?:do|can|is|what|when|where|how|will|are)\b)|\?|\balso\b/i).map(y => y.trim().replace(/^[,.;]+|[,;]+$/g, '').trim()).filter(y => y.length > 2);
+const ASKS = 'do|does|did|can|could|is|are|was|what|when|where|how|will|why|who|which|should|remind|tell|show|find|give|book|order|call|write|send|make|check|translate|please', JOINT = new RegExp(`(\\?)|\\b(?:and also|and|also)\\b(?=\\s+(?:${ASKS})\\b)`, 'i'), BEGINS = new RegExp(`^(?:${ASKS})\\b`, 'i');
+/** Only what is asked is a part of its own; a sentence in between ("My shop opens at six.") stays with the question after it, or with the last one. */
+export const splitAsk = (x: string): string[] => { const p = x.split(JOINT), out: string[] = []; let held = '';
+  for (let i = 0; i < p.length; i += 2) { const y = (p[i] ?? '').trim().replace(/^[,.;]+|[,;]+$/g, '').trim(); if (y.length < 3) continue; if (p[i + 1] === '?' || BEGINS.test(y.split(/[.!]\s+/).pop()!)) { out.push(held ? `${held} ${y}` : y); held = ''; } else held = held ? `${held} ${y}` : y; }
+  if (held) { if (out.length) out[out.length - 1] += `. ${held}`; else out.push(held); } return out; };
 /** 0 to 1 from how many sources there are, how many agree and how old the newest is. */
 export const sureness = (sources: number, agree: number, days: number) => (sources ? ((Math.min(agree, sources) + 0.5) / (sources + 1)) * Math.exp(-days / 700) * (1 - 0.5 ** (sources + 0.3)) : 0);
 export const sureWord = (sources: number, p: number) => (!sources ? 'I do not know' : p > 0.6 ? 'Quite sure' : p > 0.35 ? 'Not very sure' : 'Only a guess');
@@ -122,8 +126,9 @@ const PRESSING: Record<string, number> = { RjiShield: 10, FamilyAlert: 10, RjiTa
 export const mayWait = (route: string, doing: string) => (PRESSING[route] ?? 9) < urgencyFor(doing);
 const NEED: Record<string, number> = { Free: 1, 'On a call': 8, Driving: 7, Asleep: 9, 'In a meeting': 8 };
 export const urgencyFor = (doing: string) => NEED[doing] ?? 5;
-const AGAINST: [string, string][] = [['vegetarian', 'chicken|mutton|fish|egg|meat|prawn|beef'], ['allergic to nuts', 'almond|cashew|badam|peanut|nut'], ['works on sunday', 'sunday'], ['does not drink', 'beer|wine|whisky']];
-export const clashes = (kept: string, said: string) => AGAINST.some(p => kept.toLowerCase().includes(p[0]) && !new RegExp('non.?' + p[0], 'i').test(kept) && new RegExp('\\b(' + p[1] + ')', 'i').test(said));
+const FREE = 'off|free|holiday|closed|trip|party|picnic|lunch|movie|outing';
+const AGAINST: [string, string][] = [['vegetarian', 'chicken|mutton|fish|eggs?\\b|meat\\b|prawn|beef'], ['allergic to nuts', 'almond|cashew|badam|peanut|nuts?\\b'], ['works on sunday', `(?:${FREE})\\b.*\\bsunday|sunday\\b.*\\b(?:${FREE})\\b`], ['does not drink', 'beer|wine|whisky']];
+export const clashes = (kept: string, said: string) => AGAINST.some(p => kept.toLowerCase().includes(p[0]) && !new RegExp('(non|not|never|no longer|isn.t)\\W*(a |an |always )?' + p[0], 'i').test(kept) && new RegExp('\\b(' + p[1] + ')', 'i').test(said));
 
 // ---------------------------------------------------------------- the day, the family
 export const breaksFor = (minutes: number) => Math.floor(minutes / 20);

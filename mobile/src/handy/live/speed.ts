@@ -39,7 +39,7 @@ quick.again = asked => (asked >= 2 || !net.on || !handyOn('fast-patient-retry') 
 
 /** On mobile data: the picture size with which the person's own data lasts to the last day. null: as always. */
 export function dietSize(all: string[]): string | null {
-  const d = useHandyStore.getState().diet; if (!d || !net.paid || !all.length || !handyOn('fast-data-diet')) return null; const days = daysLeft(d.until, Date.now()); return days ? rungFor(dietFor(d.mb, days, d.min), all) : null;
+  const d = useHandyStore.getState().diet; if (!d || !net.paid || !all.length || !handyOn('fast-data-diet')) return null; const days = daysLeft(d.until, Date.now()); return days ? rungFor(dietFor(d.mb, d.days ?? days, d.min), all) : null;
 }
 
 let turn = 0, busy = false;
