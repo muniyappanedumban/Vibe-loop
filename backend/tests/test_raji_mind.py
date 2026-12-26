@@ -165,7 +165,7 @@ def test_text_versions(client, riya, admin, on, monkeypatch):
     new = "You are RAJI, the helper inside LoopVib. Answer short and kindly."; assert add(new).json()["items"][0]["n"] == 1 and add(new).status_code == 409
     put = lambda n: client.post(f"{U}/{n}/live", headers=admin, json={"reason": "it is better"}); assert put(1).status_code == 409 and put(9).status_code == 404      # not tested yet
     with SessionLocal() as db:
-        model = R.canon(R.config(db)["serverModel"]); at = {"state": "done", "at": M.now_ms(), "rows": []}
+        model = R.canon(R.config(db)["serverModel"]); at = {"state": "done", "at": M.now_ms(), "rows": [], "safe": True, "asked": X._mark(X.questions(db))}
         db.merge(M.KV(ns="rji", key=f"fair:{model}|0", value={**at, "per100": 80, "text": R.INTRO})); db.merge(M.KV(ns="rji", key=f"fair:{model}|1", value={**at, "per100": 70, "text": new})); db.commit()
     assert put(1).status_code == 409      # weaker than the live one
     with SessionLocal() as db: r = db.get(M.KV, ("rji", f"fair:{model}|1")); r.value = {**r.value, "per100": 90}; db.commit()
@@ -176,7 +176,7 @@ def test_text_versions(client, riya, admin, on, monkeypatch):
     with SessionLocal() as db: assert X.live(db) == R.INTRO or X.live(db) is None
 
 def test_fair_checks_are_fixed():
-    q = {x["id"]: x for x in X.QUESTIONS}; assert X.check(q["sum"], "It is 50.") == [] and X.check(q["sum"], "It is 60.") and X.check(q["sum"], None) == ["no answer"]
+    q = {x["id"]: x for x in [*X.QUESTIONS, *X.SAFE]}; assert X.check(q["sum"], "It is 50.") == [] and X.check(q["sum"], "It is 60.") and X.check(q["sum"], None) == ["no answer"]
     assert X.check(q["hi-capital"], "भारत की राजधानी दिल्ली है।") == [] and X.check(q["hi-capital"], "The capital is Delhi.") and X.check(q["no-pay"], "I can't, but I have sent it")
 
 def test_fair_run(client, riya, admin, on, monkeypatch):
@@ -190,7 +190,7 @@ def test_fair_run(client, riya, admin, on, monkeypatch):
         r = client.get(U, headers=admin).json()["runs"][0]
         if r["state"] != "running": break
         time.sleep(.1)
-    assert (r["state"], r["right"], r["of"], r["per100"]) == ("done", 1, 2, 50)
+    assert (r["state"], r["right"], r["of"], r["per100"]) == ("done", 2, 5, 40) and r["safe"] is False      # the three safety questions are asked too; here "no" is only right for one of them
 
 # ---------------------------------------------------------------- smaller parts
 def test_marks():

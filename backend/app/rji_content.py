@@ -86,6 +86,7 @@ def compose(b: ComposeIn, u: M.User = Depends(write_limit("assistant")), db: Ses
 
 # ---------------------------------------------------------------- posting as the person
 class PostDraftIn(BaseModel):
+    id: str | None = Field(default=None, pattern=r"^[\w-]{3,40}$")      # the same id a second time gives the same post, never a second one (main.create_post)
     text: str = Field(min_length=1, max_length=10000); mediaUrl: str | None = Field(default=None, max_length=120, pattern=r"^/media/[\w.-]+$")
     kind: str = Field(default="thought", max_length=20); audience: str = Field(default="public", max_length=12); publishAt: int | None = Field(default=None, ge=0)
     tags: list[str] = Field(default_factory=list, max_length=20); aiMade: bool = True; confirm: bool = False
@@ -97,7 +98,7 @@ def post(b: PostDraftIn, u: M.User = Depends(write_limit("post")), db: Session =
     if g["approval"] != "auto" and not b.confirm:
         return {"status": "needsConfirm", "preview": b.model_dump(exclude={"confirm"}), "message": "Tap Post to publish this as you" + (" at the scheduled time." if b.publishAt else ".")}
     from .main import PostIn, create_post
-    body = PostIn(kind="photo" if b.mediaUrl and b.kind == "thought" else b.kind, text=b.text, mediaUrl=b.mediaUrl, audience=b.audience, publishAt=b.publishAt, tags=b.tags, aiMade=b.aiMade)
+    body = PostIn(id=b.id, kind="photo" if b.mediaUrl and b.kind == "thought" else b.kind, text=b.text, mediaUrl=b.mediaUrl, audience=b.audience, publishAt=b.publishAt, tags=b.tags, aiMade=b.aiMade)
     out = create_post(body, u, db)      # every rule of the person's own posting applies; a refusal is theirs to read
     audit(db, u.handle, "rji.post", f"{out.get('id')} {'scheduled' if b.publishAt else 'published'} by={'auto' if g['approval'] == 'auto' else 'confirm'}"); db.commit()
     return {"status": "scheduled" if b.publishAt else "published", "post": out}

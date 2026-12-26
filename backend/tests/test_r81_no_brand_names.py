@@ -26,6 +26,7 @@ ALLOWED = {                                     # file → why a provider must b
     "mobile/src/lib/linkSafety.ts": "lookalike-domain check: the real hosts it protects people from imitations of",
     "backend/app/web_views.py": "tells link-preview robots (by their user-agent) from people, to send them a small page; never shown",
     "backend/app/rji_zero.py": "RAJI 1.0 question patterns: words people type (matched against the question, never shown)",
+    "backend/app/data/raji_care.json": "sentences about danger in the words people type (matched, never shown)", "mobile/src/lib/rajiCareList.ts": "the same list in the app (matched, never shown)",
     "backend/app/data/raji_topics.json": "the word parts RAJI's topic sorter knows from what people type (numbers only, never shown)",
     "backend/app/ads_links.py": "link kinds of an ad (owner's ads text 26 Dec, part 8): the advertiser must see which kind of page the button opens; the words come from the server only",
     "backend/app/ai_spam.py": "spam/scam DETECTION patterns (chat-link hosts like t.me / wa.me), matched against comments, never shown to people",
@@ -35,6 +36,7 @@ ONLY = {                                        # file -> (the one word it may u
     "mobile/src/chat/screens/OldChats.tsx": IMPORT, "backend/app/raji_basics.py": IMPORT, "backend/app/user_app.py": IMPORT,
     "backend/app/i18n_packs/_app_strings.json": IMPORT, "backend/app/data/switch_lines.json": IMPORT, "backend/app/data/app_buttons.json": IMPORT,
     "backend/app/studio_smart.py": ("youtube", "a word people type to ask for a wide film (matched, never shown)"),
+    "backend/app/raji_topics.py": ("reels", "a word people type when something of theirs should go away (matched, never shown)"),
     "backend/app/raji_why.py": ("reels", "a word people type to say what doesn't work (matched, never shown)"),
     "backend/app/share_page.py": ("twitter", "twitter:* meta tags (web standard)"),
 }

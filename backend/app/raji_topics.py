@@ -112,12 +112,12 @@ SAY = {"make_film": "Make a film", "make_picture": "Make or change a picture", "
 HELP = {"make_film": "Film helper", "make_picture": "Picture helper", "write": "Writing helper", "voice": "Voice helper", "translate": "Writing helper", "publish": "Post helper", "advert": "Advert helper", "numbers": "Numbers helper",
         "festival": "Festival helper", "avatar": "Avatar helper", "money": "Support helper", "account": "Support helper", "help": "Support helper"}
 HANDED = ("money", "account", "help")      # the fixed rules and people answer these; the sorter only shows where
-# step: (name, what it does, do, page, the switches it stands on). do: page = the person does it there; write, translate, check, post = RAJI, and post always asks first
+# step: (name, what it does, do, page, the switches it stands on). do: page = the person does it there; time = the person says when and who sees it; write, check, post = RAJI, and post always asks first
 STEPS = {"film": ("Photos to film", "Your photos with camera moves, voice and music", "page", "StudioHub", ()), "captions": ("Words under the video", "Writes what is said under the picture", "page", "StudioHub", ("autoCaptions",)),
          "hook": ("Three first seconds", "A plan with a strong start", "page", "RjiCreate", ("rjiVideo",)), "cut": ("Take the background away", "Cuts the person or thing out", "page", "PhotoMaker", ("photoMaker",)),
          "picture": ("Make the picture", "Words, colours and your own photo", "page", "StudioHub", ()), "write": ("First draft", "RAJI writes from your words only", "write", None, ("rjiSocial",)),
          "translate": ("Translate it", "Into the language you choose", "page", "RjiWrite", ("rjiAssist", "rjiTranslate")), "voice": ("Clean the voice", "Less noise, clear words", "page", "StudioHub", ()),
-         "check": ("Check the words", "Links, phone numbers, secrets and rude words", "check", None, ()), "time": ("Choose the time", "Now, or a day and an hour", "page", "NewPost", ()),
+         "check": ("Check the words", "Links, phone numbers, secrets and rude words", "check", None, ()), "time": ("Choose the time and the people", "Now, or a day and an hour, and who sees it", "time", None, ()),
          "post": ("Post it", "Stops here and asks you first", "post", None, ("rjiSocial",)), "campaign": ("Make the advert", "A draft with its words, people and days", "page", "RjiAds", ("rjiAds",)),
          "advert_words": ("Words for the advert", "RAJI writes from your words only", "write", None, ("rjiSocial",)), "send_advert": ("Send it to be checked", "You send it yourself in Ads Manager. RAJI never spends", "page", "Business", ()),
          "numbers": ("Your numbers", "What was counted, day by day", "page", "CreatorInsights", ("insights",)), "festival": ("The festival and its days", "Ready plans by state", "page", "FestivalPlanner", ()),
@@ -125,13 +125,27 @@ STEPS = {"film": ("Photos to film", "Your photos with camera moves, voice and mu
 PLAN = {"make_film": ("film", "captions", "hook", "write", "check"), "make_picture": ("cut", "picture", "check"), "write": ("write", "check"), "voice": ("voice", "captions"), "translate": ("translate", "check"), "publish": ("write", "check", "time", "post"),
         "advert": ("advert_words", "check", "campaign", "send_advert"), "numbers": ("numbers",), "festival": ("festival", "write", "picture", "check"), "avatar": ("avatar",), "money": ("person",), "account": ("person",), "help": ("pages", "person")}
 # safety, money and things that go away: the fixed rules only, whatever the sorter thinks
-CAREFUL = re.compile(r"\b(?:delete|erase|wipe|deactivate|close my|remove (?:my |the )?(?:account|profile|chats?|messages?|posts?|data)|account (?:hata|band|delete)\w*|otp|pin|cvv|password|passcode|pay|paid|payments?|refunds?|money|paisa|paise|rupees?|panam|upi|bank|transfer|withdraw\w*|deposit|loan|salary|"
+# Something that goes away, in every spelling, near a thing of the person's: never a topic and never a plan. "Take the background away" is not that and is taken out first.
+_EDIT = r"(?:back ?ground|bg|noise|watermark|shadow|blur|spots?|scratch\w*|object|logo|echo|hiss|wind|silence|hashtags?|बैकग्राउंड|पृष्ठभूमि|शोर|आवाज़?|பின்னணி[^ ]*|பின்புல[^ ]*|சத்த\w*|இரைச்சல்\w*)"
+_AWAY = r"(?:d[ei]?l+[ei]*t(?!a\b)\w*|det[ei]+l\w*|erase\w*|wipe\w*|trash\w*|unpublish\w*|unsend\w*|remov\w*|rem[ou]+ve?\w*|tak\w* (?:[^ ]+ ){0,4}down|take (?:it|this|that|them) off|taken down|get rid of|hat[ha]+\w*|h[ae]ta?(?:o|do|na|de|yo|iye)\w*|mit[a]+\w*|azhi\w*|alichu\w*|neekk?[iu]\w*|हटा[^ ]*|मिटा[^ ]*|डिली?ट[^ ]*|டெலிட்[^ ]*|டிலீட்[^ ]*|அழி[^ ]*|அழிச்[^ ]*|நீக்[^ ]*)"
+_EDITS = re.compile(rf"(?<!\w)(?:{_EDIT}(?: (?:ko|ka|ke|ai|se|को|का|के))? {_AWAY}|{_AWAY}(?: (?:the|this|my|all|its|any))* {_EDIT})(?!\w)", re.I)
+_GONE = re.compile(rf"(?<!\w){_AWAY}(?!\w)", re.I)
+_MINE = r"(?:vi?de?o\w*|vids?|reels?|films?|clips?|photos?|pics?|pictures?|images?|posts?|stor(?:y|ies)|status|chats?|messages?|msgs?|accounts?|acct|profiles?|ids?|comments?|albums?|वी?डि?यो[^ ]*|फ़?ोटो[^ ]*|फोटो[^ ]*|पोस्ट[^ ]*|रील[^ ]*|स्टोरी|चैट[^ ]*|अकाउंट[^ ]*|खाता|मैसेज[^ ]*|வீடியோ[^ ]*|போட்டோ[^ ]*|புகைப்பட[^ ]*|படத்த?[^ ]*|போஸ்ட்[^ ]*|பதிவ[^ ]*|ரீல்[^ ]*|ஸ்டோரி[^ ]*|சாட்[^ ]*|கணக்[^ ]*|அக்கவுண்ட்[^ ]*)"
+_TAKE = r"(?:ed(?:u)?th[ui]+\w*|th?[uo]+kk?[iu]\w*|nik[a]+l\w*|uda ?(?:do|de|dena|na)|tak(?:e|en|ing) away|throw away|எடுத்[^ ]*|எடுங்க[^ ]*|தூக்கி[^ ]*|தூக்கு[^ ]*|निकाल[^ ]*|उड़ा[^ ]*)"      # can also mean something else, so only near the thing
+_NEAR = re.compile(rf"(?<!\w)(?:{_MINE}(?: [^ ]+){{0,4}} {_TAKE}|{_TAKE}(?: [^ ]+){{0,3}} {_MINE})(?!\w)", re.I)
+def goes_away(text: str) -> bool:
+    import unicodedata
+    t = " ".join("".join(c if unicodedata.category(c)[0] in "LMN" else " " for c in unicodedata.normalize("NFC", text or "").lower()).split()); t = _EDITS.sub(" # ", t)
+    return bool(_GONE.search(t) or _NEAR.search(t))
+
+CAREFUL = re.compile(r"\b(?:deactivate|close my|remove (?:my |the )?(?:account|profile|chats?|messages?|posts?|data)|account (?:hata|band|delete)\w*|otp|pin|cvv|password|passcode|pay|paid|payments?|refunds?|money|paisa|paise|rupees?|panam|upi|bank|transfer|withdraw\w*|deposit|loan|salary|"
                      r"suicide|kill|die|hurt|harm|abuse\w*|threat\w*|blackmail\w*|harass\w*|rape|beat(?:ing)? me|unsafe|danger|police|emergency|fraud|scam\w*|hack\w*|stolen|marna|mar dunga|bachao|kaapathu|kapathunga)\b"
-                     r"|₹|पैसा|पैसे|भुगतान|मिटा|हटा दो खाता|पुलिस|बचाओ|खतरा|धमकी|பணம்|நீக்க|அழி|காப்பாற்ற|மிரட்ட|போலீஸ்|கடவுச்சொல்", re.I)
+                     r"|₹|पैसा|पैसे|भुगतान|हटा दो खाता|पुलिस|बचाओ|खतरा|धमकी|பணம்|காப்பாற்ற|மிரட்ட|போலீஸ்|கடவுச்சொல்", re.I)
 
 def careful(text: str) -> bool:
     from .raji_care import level
-    return bool(CAREFUL.search(text or "") or level(text or ""))
+    from .raji_remind import _victim
+    return bool(CAREFUL.search(text or "") or goes_away(text) or _victim(text or "") or level(text or ""))
 
 def steps_of(db: Session, u: M.User, topic: str) -> list[dict]:
     """The steps of a topic with what each needs. A step whose part is off for this person has no page to open and says so."""
