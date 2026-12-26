@@ -9,7 +9,7 @@ import { api, useApi } from '../api';
 import { Off } from '../TurnOn';
 
 type Item = { id: string; section: string; title: string; controlledIn: 'admin' | 'server' | 'build'; editable: boolean; configured: boolean | null;
-  enabled?: boolean | null; mode?: string | null; updatedAt?: number | null; usedFor?: string; secrets?: Record<string, string>; gaps: string[]; lastDay?: string | null; person?: { handle: string; name: string } | null; required?: boolean; optional?: boolean; without?: string };
+  enabled?: boolean | null; mode?: string | null; updatedAt?: number | null; usedFor?: string; secrets?: Record<string, string | null>; gaps: string[]; lastDay?: string | null; person?: { handle: string; name: string } | null; required?: boolean; optional?: boolean; without?: string };
 type Inv = { env: string; sections: string[]; items: Item[]; summary: { total: number; configured: number; missing: number; gaps: number } };
 type Patch = Record<string, Record<string, string | boolean>>;
 

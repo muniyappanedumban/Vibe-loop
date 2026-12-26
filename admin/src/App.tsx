@@ -2284,7 +2284,7 @@ type ProductRow = { id: string; creatorId: string; creatorHandle?: string; title
 type OrderRow = { id: string; kind: string; amount: number; currency: string; provider: string; status: string; fee: number; testMode: boolean; at: number };
 type Income = { currency: string; paidOrders: number; pending: number; activeSubscriptions: number; adImpressions: number; note: string;
   totals: { fees: number; subs: number; own?: number; store: number; tips: number; ads: number; platform: number }; byDay: { day: string; fees: number; subs: number; own?: number; store: number; tips: number; orders: number }[] };
-type Plug = Record<string, string | boolean | null | undefined> & { configured: boolean; mode: string };
+type Plug = Record<string, string | boolean | null | undefined> & { configured: boolean; mode?: string };
 const MONEY_SWITCHES: [keyof MoneySettings, string, string][] = [
   ['subscriptions', 'Backstage Pass', 'Monthly plans fans subscribe to (subscriptions)'], ['store', 'Stash', 'Creator store for digital & physical goods'],
   ['tips', 'Props', 'Fans tip creators directly'], ['ads', 'Boosts', 'Sponsored cards in feeds, for the creator tiers that have them on'], ['platformFees', 'Platform fee', 'Take a % of Stash sales and Props when they are paid'],
