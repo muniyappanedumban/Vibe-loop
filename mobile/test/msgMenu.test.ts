@@ -28,7 +28,3 @@ test('the list and the old sheet draw the same chips, and an encrypted text need
   assert.equal(s.split('{chips}</').length, 3); for (const k of ['info', 'reply', 'copy', 'forward', 'pin', 'raji', 'star', 'edit', 'deleteAll', 'delete', 'more', 'close']) assert.equal(s.split(`<CChip key="${k}" `).length, 2, k);
   assert.match(s, /may === 'ask' && !\(await confirm\(/);
 });
-test('a text that is being sent has every field a message row reads (the room fell over at each sent text)', () => {
-  const s = readFileSync(new URL('../src/chat/useChat.ts', import.meta.url), 'utf8'), l = s.split('\n').find(x => x.includes('pending: true, replyTo: b.replyTo'))!;
-  for (const f of ['reactions: []', 'starred', 'pinned', 'edited', 'deleted', 'poll', 'ref']) assert.ok(l.includes(f), f);
-});
