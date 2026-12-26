@@ -19,7 +19,7 @@ import { C, S, T } from '../theme/tokens';
 const K = 'app.components.StudioPerson.'; const w = (k: string, en: string) => $t(K + k, en);
 const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: 8 } as const, gap = { marginBottom: S.md } as const;
 type Edit = (f: (x: E.Project) => E.Project, tag?: string) => void;
-const useStill = () => useStillFor('glow.filter_swipe') || batteryLow();
+const useStill = () => useStillFor('both.canvas_text_anim') || batteryLow();
 
 /** The people of this moment. The mouth shows that somebody speaks; in the film it follows how loud the voice is. */
 export function PeopleOver({ p, t, w: W, h: H }: { p: E.Project; t: number; w: number; h: number }) {

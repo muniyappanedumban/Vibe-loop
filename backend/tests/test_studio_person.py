@@ -114,6 +114,73 @@ def test_voices_and_sentences(piper):
     assert SV.quiet("One. Two three four five six.") == [{"at": 0, "until": 1.6, "text": "One."}, {"at": 1.6, "until": 3.5, "text": "Two three four five six."}]
 
 
+def test_the_phone_and_the_server_end_sentences_alike():
+    rows = json.load(open(os.path.join(os.path.dirname(__file__), "voice_sentences.json"), encoding="utf-8")); assert len(rows) >= 10
+    for x in rows: assert SV.cut(x["text"]) == x["out"], x["text"]
+
+
+def test_nobodys_text_keeps_the_voice_for_long(client, riya, on, piper, monkeypatch, tmp_path):
+    for t in ("a\n" * 750, "a\n" * 2500, "Good day to you. " * 290): assert sum(map(len, SV.goes([t]))) <= 45 and not SV.too_long([t]) and all(len(SV.aloud(g)) <= SV.MOST for g in SV.goes([t])[0]), t[:20]
+    assert SV.goes(["One. Two."]) == [[["One."], ["Two."]]] and sum(len(g) for g in SV.goes(["a\n" * 750])[0]) < 100, "no caption for each letter"
+    v = SV.voice_file([{"voice": "en", "text": "Good day to you. " * 60}], 0.3, str(tmp_path / "v.wav")); assert len(v["lines"]) >= 30 and all(a["until"] <= b["at"] + 0.011 for a, b in zip(v["lines"], v["lines"][1:])) and abs(v["lines"][-1]["until"] - v["sec"]) < 0.02
+    seen = []; first = [{"voice": "en", "text": "One two three four five six seven eight nine ten. " * 5}]
+    with pytest.raises(SJ.CantMake, match="too long for one clip"): SV.voice_file(first, 0.3, str(tmp_path / "w.wav"), lambda: seen.append(1), 4)
+    assert len(seen) == 2, "it stops as soon as the clip is full"
+    monkeypatch.setattr(SV, "TIME", 0)
+    with pytest.raises(SJ.CantMake, match="too long to read"): SV.voice_file(first, 0.3, str(tmp_path / "x.wav"))
+    monkeypatch.setattr(SV, "PIECES", 1); r = client.post("/studio/jobs", headers=riya, json={"type": "tts", "text": "One. Two.", "lang": "en"}); assert r.status_code == 400 and "too long" in r.json()["detail"]
+    with pytest.raises(SJ.CantMake): SV.voice_file(first, 0.3, str(tmp_path / "x.wav"))
+
+
+def test_a_film_never_waits_for_a_text(client, riya, on, piper, monkeypatch):
+    for k in ("text",): jid = client.post("/studio/jobs", headers=riya, json={"type": "tts", k: "Hello.", "lang": "en"}).json()["id"]
+    with SessionLocal() as db:
+        db.add(M.KV(ns=SJ.NS, key="sj_lane", value={"id": "sj_lane", "owner": ME, "type": "gif", "status": "queued", "at": M.now_ms(), "tries": 0, "params": {}})); db.commit()
+        done = []; monkeypatch.setattr(SJ, "_work", lambda j: done.append(j["type"]) or {"out": None, "size": 0}); assert SJ.run_once(db, 4, "films") == 1 and done == ["gif"]
+        from app import studio_desk as D
+        r = db.get(M.KV, (SJ.NS, jid)); r.value = {**r.value, "status": "running", "startedAt": M.now_ms()}; db.commit(); assert D.waits(db, "voice") == "full" and D.waits(db, "films") is None
+        r.value = {**r.value, "status": "queued"}; db.commit(); assert SJ.run_once(db, 1, "voice") == 1 and done == ["gif", "tts"]
+
+
+def test_a_waiting_text_is_asked_again_and_the_ai_rules_hold(client, riya, on, piper, monkeypatch):
+    from app import ai_stop
+    from app.cache import cache
+    go = lambda: client.post("/studio/jobs", headers=riya, json={"type": "tts", "text": "Hello.", "lang": "en"}); j = go().json()["id"]
+    monkeypatch.setitem(BASE["features"], "studioVoice", False); cache.clear(); run_once(); r = client.get(f"/studio/jobs/{j}", headers=riya).json(); assert r["status"] == "failed" and "switched off" in r["error"], r
+    monkeypatch.setitem(BASE["features"], "studioVoice", True); cache.clear(); j = go().json()["id"]; client.put("/me/ai", headers=riya, json={"on": False}); assert go().status_code == 403
+    run_once(); assert client.get(f"/studio/jobs/{j}", headers=riya).json()["status"] == "failed"; client.put("/me/ai", headers=riya, json={"on": True})
+    counted = []; monkeypatch.setattr(ai_stop, "spend", lambda db, u, tool: counted.append(tool)); assert go().status_code == 200 and counted == ["studio_voice"]
+    monkeypatch.setattr(ai_stop, "stopped", lambda db: True); assert go().status_code == 503 and counted == ["studio_voice"]
+
+
+def test_a_file_that_comes_after_the_stop_is_taken_away(client, riya, on, piper, monkeypatch):
+    from app.render import media_dir
+    j = client.post("/studio/jobs", headers=riya, json={"type": "tts", "text": "Hello.", "lang": "en"}).json()["id"]; real_, made = SJ._work, []
+    def late(job):
+        res = real_(job); made.append(res["out"])
+        with SessionLocal() as db: r = db.get(M.KV, (SJ.NS, j)); r.value = {**r.value, "status": "cancelled"}; db.commit()
+        return res
+    monkeypatch.setattr(SJ, "_work", late); assert run_once() == 0; mid = U.mid_of(made[0])
+    with SessionLocal() as db: assert db.get(M.MediaFile, mid) is None and U.marks(db, [mid]) == set() and db.get(M.KV, (SJ.NS, j)).value["status"] == "cancelled"
+    assert not os.path.exists(os.path.join(media_dir(), made[0][7:]))
+
+
+def test_no_transaction_stands_open_while_a_clip_is_made(client, riya, on, piper, monkeypatch, tmp_path):
+    seen = []
+    with SessionLocal() as db:
+        u = db.get(M.User, ME); monkeypatch.setattr(S, "_ffmpeg_person", lambda *a: seen.append(db.in_transaction()))
+        got = S._person(db, u, {"who": WHO, "wear": "", "script": "Hello my friend. How are you?", "lang": "en"}, {"maxSec": 60}, str(tmp_path / "o.mp4")); assert seen == [False] and got["words"] == ["Made voice"]
+
+
+def test_the_mark_follows_into_what_is_made_of_it(client, riya, on, piper, monkeypatch, tmp_path):
+    from app import magic_video as V, render
+    with SessionLocal() as db:
+        src = db.get(M.MediaFile, file()); U.mark(db, ME, src.id, U.AVATAR); db.commit(); p = tmp_path / "a.png"; p.write_bytes(b"x"); new, _ = render._new_media(db, ME, str(p), "image", "image/png", "png", src); db.commit(); assert U.marks(db, [new.id]) == {"Avatar"}
+        p.write_bytes(b"x"); other, _ = render._new_media(db, ME, str(p), "image", "image/png", "png", db.get(M.MediaFile, file())); db.commit(); assert U.marks(db, [other.id]) == set()
+    monkeypatch.setattr(V, "clean", lambda s, out, *a: open(out, "wb").write(b"film")); got = V.run({"type": "magic_clean", "src": f"/media/{src.id}.png", "owner": ME, "params": {"boxes": []}})
+    with SessionLocal() as db: assert U.marks(db, [U.mid_of(got["out"])]) == {"Avatar"}
+
+
 def test_no_voice_here_the_tool_is_not_offered(client, riya, on, monkeypatch):
     monkeypatch.delenv("PIPER_VOICES", raising=False); assert "tts" not in client.get("/studio/tools", headers=riya).json()["tools"]
     r = client.post("/studio/jobs", headers=riya, json={"type": "tts", "text": "Hello", "lang": "en"}); assert r.status_code == 400 and "Captions still work" in r.json()["detail"]

@@ -51,6 +51,20 @@ def test_off_means_not_there(client, admin, riya):
     assert BASE["features"]["avatarUse"] is False and BASE["features"]["studioVoice"] is False and META["avatarUse"][3] == ["aiLabels"] and META["studioVoice"][3] == ["studioJobs", "aiLabels"]
 
 
+def test_before_taking_away_one_hears_what_stops(client, riya, admin, on):
+    made(client, riya); from app import rji_studio as S
+    with SessionLocal() as db: db.add(M.KV(ns=S.NS, key=f"studio:{ME}:rs_q", value={"id": "rs_q", "owner": ME, "who": "mine", "script": "Hello from me", "status": "queued", "at": 1})); db.commit()
+    assert client.get("/me/avatar/pictures", headers=riya).json() == {"making": [{"kind": "clip", "title": "Hello from me"}]} and client.get("/me/avatar/pictures", headers=admin).json() == {"making": []}
+    assert client.delete("/me/avatar/pictures", headers=riya).json() == {"deleted": 1} and row()
+    with SessionLocal() as db: v = db.get(M.KV, (S.NS, f"studio:{ME}:rs_q")).value; assert v["status"] == "failed" and "pictures" in v["error"] and "deleted" not in v["error"]
+
+
+def test_sent_but_not_kept_goes_again(client, riya, admin, on):
+    ids = made(client, riya); b, new = body(); url = lambda l: {"files": [f"/media/{i}.png" for i in l]}; other = file(name="holiday.png")
+    assert client.post("/me/avatar/pictures/loose", headers=admin, json=url(new)).json() == {"deleted": 0} and len(there(new)) == 4
+    assert client.post("/me/avatar/pictures/loose", headers=riya, json=url([*new[:2], other, ids[0]])).json() == {"deleted": 2} and there([*new, other]) == [*new[2:], other] and len(there(ids)) == 4 and client.post("/me/avatar/pictures/loose", headers=riya, json={"files": []}).status_code == 422
+
+
 def test_our_people_have_all_four_faces(client, riya, on):
     d = client.get("/me/avatar/people", headers=riya).json(); assert d["items"] and d["mine"] == {**d["mine"], "have": False, "allowed": False, "sets": {}} and d["most"] == 2
     for x in d["items"]:

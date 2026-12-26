@@ -220,6 +220,7 @@ def sticker(b: StickerIn, u: M.User = Depends(write_limit("search")), db: Sessio
         if b.who == "mine": from .avatar_use import AVATAR, mark; mark(db, u.id, mid, AVATAR)
         db.commit()
         storage.commit(path, f"{mid}.png", "image/png")
+    else: db.commit()      # it was used again: the days it is kept start again
     return {"url": f"/media/{mid}.png"}
 
 

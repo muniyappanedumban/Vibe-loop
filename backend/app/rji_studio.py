@@ -69,6 +69,8 @@ def avatar(b: AvatarIn, u: M.User = Depends(write_limit("upload_init")), db: Ses
         if b.who == "mine":
             if b.wear not in (U.kept(db, u.id).get("sets") or {}): raise HTTPException(409, "First make the pictures of your avatar")
             U.in_use(db, u.id)
+        from .studio_voice import LONG, too_long
+        if too_long([b.script]): raise HTTPException(400, LONG)
     elif not b.photoUrl: raise HTTPException(400, "Choose a photo or a person")
     elif not b.likeness: raise HTTPException(400, "Confirm the photo is you or a character you made. RAJI does not animate other people.")
     mid = b.photoUrl.split("/")[-1].split(".")[0] if b.photoUrl else None; m = db.get(M.MediaFile, mid) if mid else None
@@ -204,7 +206,7 @@ def _person(db: Session, owner: M.User, j: dict, cfg: dict, out: str) -> dict:
     """Makes the clip with a drawn person at `out` -> {sec, voice, words}. What can't be mended by trying again is a CantMake with a plain sentence."""
     import tempfile, wave
     from . import avatar_use as U, studio_person as SP, studio_voice as SV
-    from .ai_stop import stopped
+    from .ai_stop import now_stopped
     from .render import path_of, release
     from .studio_jobs import CantMake
     try: U.need(db, owner, "clips", j["who"])
@@ -215,12 +217,12 @@ def _person(db: Session, owner: M.User, j: dict, cfg: dict, out: str) -> dict:
         if not photo: raise CantMake("The photo is gone.")
     db.commit()      # nothing is held while it is made
     def stop():
-        if stopped(db): raise RuntimeError("engine_waiting: stopped by staff")
+        if now_stopped(): raise RuntimeError("engine_waiting: stopped by staff")      # its own short look: asked through `db` a transaction would stand open while the clip is made
     try:
         with tempfile.TemporaryDirectory(prefix="voice-") as tmp:
             wav, heard = None, []
             if v := SV.for_lang(base(j["lang"])):
-                wav = os.path.join(tmp, "v.wav"); got = SV.voice_file([{"voice": v, "text": j["script"]}], (35 if gap is None else gap) / 100, wav, stop); lines, sec = got["lines"], got["sec"]
+                wav = os.path.join(tmp, "v.wav"); got = SV.voice_file([{"voice": v, "text": j["script"]}], (35 if gap is None else gap) / 100, wav, stop, int(cfg["maxSec"])); lines, sec = got["lines"], got["sec"]
                 with wave.open(wav) as w: heard = SP.loud(w.readframes(w.getnframes()), w.getframerate())
             else: lines = SV.quiet(j["script"]); sec = lines[-1]["until"]
             if sec > int(cfg["maxSec"]): raise CantMake("This text is too long for one clip")

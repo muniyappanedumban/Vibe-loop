@@ -98,15 +98,17 @@ def start_loops(stop):
     from .chat_due import due_loop; jobs.start("chatdue", due_loop, stop)   # planned chat messages: the rules are asked again at their time
     from .routes_onetap_orders import onetap_loop; jobs.start("onetap", onetap_loop, stop)  # old events, orders whose time is over
     from .routes_org import expiry_loop as orgverify_loop; jobs.start("orgverify", orgverify_loop, stop)
-    def _studio_loop(stop):
-        from .db import SessionLocal
-        from . import studio_jobs as SJ
-        while not stop.wait(5):
-            try:
-                with SessionLocal() as db: SJ.run_once(db)
-            except Exception: import logging; logging.getLogger("vibeloop.studio").exception("studio loop")
+    def _studio_loop(lane):
+        def loop(stop):
+            from .db import SessionLocal
+            from . import studio_jobs as SJ
+            while not stop.wait(5):
+                try:
+                    with SessionLocal() as db: SJ.run_once(db, 4 if lane == "films" else 1, lane)
+                except Exception: import logging; logging.getLogger("vibeloop.studio").exception("studio loop")
+        return loop
     from .studio_ffmpeg import install as _ffi; _ffi()     # R142: the FFmpeg engine when STUDIO_FFMPEG points at the binary
-    jobs.start("studiojobs", _studio_loop, stop, leader=False)
+    jobs.start("studiojobs", _studio_loop("films"), stop, leader=False); jobs.start("studiovoice", _studio_loop("voice"), stop, leader=False)      # words read aloud: a worker of their own
     def _adloc_loop(stop):
         from .db import SessionLocal
         from .ad_location import sweep

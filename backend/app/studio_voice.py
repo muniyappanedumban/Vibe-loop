@@ -7,6 +7,9 @@ from . import local_ai
 
 NO_VOICE = "There is no voice for this language here yet. Captions still work."
 MOST = 240      # letters in one sentence read in one go
+EACH, PIECES, TIME = 20, 60, 180      # up to 20 sentences are read one by one, so their times are exact; more are put together to about MOST letters, 60 goes at most, 180 seconds for all of it
+LONG = "This text takes too long to read aloud. Make it shorter or split it."
+SHORT = frozenset("rs dr mr mrs ms no nos st prof smt sri shri vs रु रू डॉ प्रो ரூ திரு திருமதி டாக்டர்".split())      # a full stop after these ends no sentence; the phone has the same list (lib/people.ts)
 
 
 def voices() -> list[dict]:
@@ -20,10 +23,24 @@ def path_of(voice: str) -> str | None: return os.path.join(os.environ["PIPER_VOI
 def for_lang(lang: str) -> str | None: return next((v["id"] for v in voices() if v["lang"] == lang), None)
 
 
-def cut(text: str) -> list[str]:
-    """Sentences, none longer than one go: first at the full stops of every script, then at commas, then between words."""
+def _ends(text: str) -> list[str]:
+    """Where a sentence ends. Not after "Rs.", "Dr." or one capital letter, and not before a small letter: a price or a name stays in one breath."""
     out = []
-    for s in re.split(r"(?<=[.!?।॥؟۔])\s+|\n+", text):
+    for line in re.split(r"\n+", text):
+        a = 0
+        for m in re.finditer(r"[.!?।॥؟۔]\s+", line):
+            if m[0][0] == ".":
+                w = re.split(r"\s", line[a:m.start()])[-1].lstrip("(\"'“‘")
+                if w.lower() in SHORT or re.fullmatch(r"[A-Z]", w) or re.match(r"[a-z]", line[m.end():]): continue
+            out.append(line[a:m.start() + 1]); a = m.end()
+        out.append(line[a:])
+    return out
+
+
+def cut(text: str) -> list[str]:
+    """Sentences, none longer than one go: first at the full stops of every script, then at commas, then between words. The same as the phone's (lib/people.ts sentences; both read tests/voice_sentences.json)."""
+    out = []
+    for s in _ends(text):
         s = " ".join(s.split())
         while len(s) > MOST:
             k = max(s.rfind(c, 40, MOST) for c in (", ", "; ", "، ")); k = k + 1 if k > 0 else s.rfind(" ", 1, MOST)
@@ -40,23 +57,52 @@ def quiet(text: str, at: float = 0.0) -> list[dict]:
     return out
 
 
-def voice_file(parts: list[dict], gap: float, out: str, stop=lambda: None) -> dict:
-    """parts: [{voice, text}] in order -> {sec, lines: [{at, until, text, turn}]}, and the sound as one wav at `out`. stop() is asked before each sentence and may raise."""
+def goes(texts: list[str]) -> list[list[list[str]]]:
+    """For each text what is read in one go, each a list of its captions. The voice starts anew for every go: many short sentences go together."""
+    per = [cut(t) for t in texts]
+    if sum(map(len, per)) <= EACH: return [[[s] for s in p] for p in per]
+    out = []
+    for p in per:
+        g: list[list[str]] = []
+        for s in p:
+            if g and len(aloud(g[-1])) + 2 + len(s) <= MOST:
+                if len(g[-1][-1]) + len(s) < 40: g[-1][-1] += " " + s      # no caption for a single letter
+                else: g[-1].append(s)
+            else: g.append([s])
+        out.append(g)
+    return out
+
+
+def aloud(g: list[str]) -> str: return " ".join(s if s[-1] in ".!?।॥؟۔,;" else s + "," for s in g[:-1]) + (" " if len(g) > 1 else "") + g[-1]
+def too_long(texts: list[str]) -> bool: return sum(map(len, goes(texts))) > PIECES
+
+
+def voice_file(parts: list[dict], gap: float, out: str, stop=lambda: None, most: float | None = None) -> dict:
+    """parts: [{voice, text}] in order -> {sec, lines: [{at, until, text, turn}]}, and the sound as one wav at `out`. stop() is asked before each go and may raise. most: seconds; longer is not read to its end. A text that takes too long is refused, so nobody else waits for it."""
+    import time
     import numpy as np
+    from .studio_jobs import CantMake
     exe, pieces, lines, rate, at = local_ai.piper_bin(), [], [], None, 0.0
     if not exe: raise RuntimeError(NO_VOICE)
+    todo = goes([p["text"] for p in parts]); end = time.monotonic() + TIME
+    if sum(map(len, todo)) > PIECES: raise CantMake(LONG)
     with tempfile.TemporaryDirectory(prefix="voice-") as tmp:
         for t, p in enumerate(parts):
             if not (model := path_of(p["voice"])): raise RuntimeError(NO_VOICE)
-            for s in cut(p["text"]):
-                stop(); f = os.path.join(tmp, "s.wav"); subprocess.run([exe, "--model", model, "--output_file", f], input=s, text=True, check=True, timeout=60, capture_output=True)
+            for g in todo[t]:
+                stop(); f = os.path.join(tmp, "s.wav"); left = end - time.monotonic()
+                if left <= 1: raise CantMake(LONG)
+                try: subprocess.run([exe, "--model", model, "--output_file", f], input=aloud(g), text=True, check=True, timeout=min(60, left), capture_output=True)
+                except subprocess.TimeoutExpired: raise CantMake(LONG) from None
                 with wave.open(f) as w:
                     if w.getsampwidth() != 2: raise RuntimeError("the voice gave another kind of sound")
                     x = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16)[::w.getnchannels()]; r = w.getframerate()
                 rate = rate or r
                 if r != rate: x = np.interp(np.arange(round(len(x) * rate / r)) * r / rate, np.arange(len(x)), x).astype(np.int16)      # two voices, one film
                 if pieces: q = np.zeros(round(gap * rate), dtype=np.int16); pieces.append(q); at += len(q) / rate
-                n = len(x) / rate; pieces.append(x); lines.append({"at": round(at, 2), "until": round(at + n, 2), "text": s, "turn": t}); at += n
+                n = len(x) / rate; pieces.append(x); all_ = sum(map(len, g))
+                for s in g: k = n * len(s) / all_; lines.append({"at": round(at, 2), "until": round(at + k, 2), "text": s, "turn": t}); at += k      # read together: each caption gets its share by its letters
+                if most and at > most: raise CantMake("This text is too long for one clip")
     if not lines: raise RuntimeError("no words")
     with wave.open(out, "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate)
@@ -67,16 +113,20 @@ def voice_file(parts: list[dict], gap: float, out: str, stop=lambda: None) -> di
 def speak(job: dict) -> dict:
     """The Studio job: reads it, keeps the sound as the person's own file, marked as a made voice."""
     from . import avatar_use as U, models as M, studio_ffmpeg as SF
-    from .ai_stop import stopped
+    from .ai_stop import OWN, now_stopped, own_off
     from .db import SessionLocal
     from .render import media_dir
     from .studio_jobs import CantMake, EngineWaiting
     p = job.get("params") or {}; parts = p.get("turns") or [{"voice": p.get("lang") or "", "text": p.get("text") or ""}]; fmt = p.get("format") or "wav"
     if not all(path_of(x["voice"]) for x in parts): raise CantMake(NO_VOICE)
     def stop():
-        with SessionLocal() as db:
-            if stopped(db): raise EngineWaiting()
-    with SessionLocal() as db: gap = U.value(db, db.get(M.User, job["owner"]), "voiceGap")
+        if now_stopped(): raise EngineWaiting()
+    with SessionLocal() as db:
+        from .realtime import feature
+        owner = db.get(M.User, job["owner"])
+        if owner is None or feature(db, owner, U.K.VOICE) is not True: raise CantMake("Words to voice is switched off just now.")      # asked again: it may have waited
+        if own_off(owner): raise CantMake(OWN + ".")
+        gap = U.value(db, owner, "voiceGap")
     mid = secrets.token_hex(12); enc, mime, ext = SF.AUDIO[fmt]
     with tempfile.TemporaryDirectory() as tmp:
         raw = made = os.path.join(tmp, "v.wav"); got = voice_file(parts, (35 if gap is None else gap) / 100, raw, stop)

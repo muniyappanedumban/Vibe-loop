@@ -29,16 +29,16 @@ export function AvatarShots({ mine, wear, onDone }: { mine: MineToo; wear: strin
   const hear = (m: FaceSays | null) => { if (m?.t === 'ready') up.current = m; if (!m || m.t === 'ready' || m.t === 'shot' || m.t === 'no') { const f = wait.current; wait.current = null; f?.(m); } };
   const next = (secs: number) => new Promise<FaceSays | null>(ok => { const t = setTimeout(() => { wait.current = null; ok(null); }, secs * 1000); wait.current = m => { clearTimeout(t); ok(m); }; });
   const make = async () => {
-    if (go) return; setGo(true); setNo(''); setStep(0); const who = scope(), on = () => live.current && same(who), made: string[] = [];
+    if (go) return; setGo(true); setNo(''); setStep(0); const who = scope(), on = () => live.current && same(who), made: string[] = [], sent: string[] = []; let done = false;
     try {
-      const x = await call<Offer>('GET', '/me/avatar'); if (!on()) return; if (!x.mine) throw new Error($t(K + 'none', 'Make your avatar first.')); setO(x); await rest(60);
+      const x = await call<Offer>('GET', '/me/avatar'); if (!on()) return; if (!x.mine) throw new Error($t(K + 'none', 'Make your avatar first.')); if (x.mine.made === 'photo' && !x.agreed) throw new Error($t(K + 'agree', 'First agree again on the page of your avatar that your photos may be looked at on your phone.')); setO(x); await rest(60);
       const r = cleanRecipe(x.mine.recipe), c = x.clothes.find(i => i.id === wear), tell = (m: any) => box.current?.tell(m); let head = solid;
       if (head) { const s = up.current ?? await next(12); head = s?.t === 'ready' && s.gl; if (head) { tell({ t: 'look', r, wear: c ? { main: c.main, trim: c.trim, neck: c.neck, ...(c.drape ? { drape: c.drape } : {}) } : null, level: levelOf(x.levels, x.mine.level) }); tell({ t: 'run', how: 'still' }); } }
       if (head) for (const p of POSES) { tell({ t: 'do', e: FACES[p] }); await rest(150); const a = next(12); tell({ t: 'shot', w: SIZE }); const m = await a; if (!on()) return; if (m?.t !== 'shot') { head = false; made.length = 0; break; } made.push(await asFile(m.d, p)); setStep(made.length); }
       if (!head) { setSolid(false); setStep(0); for (const p of POSES) { setFace(FACES[p]); await rest(120); if (!on()) return; made.push((await svgFile(svg.current, DOTS, DOTS, FILE)).uri); setStep(made.length); } }      // all four from one hand: never two of each kind
-      const files = {} as Record<Pose, string>; for (const [i, p] of POSES.entries()) { files[p] = (await uploadMedia(made[i], 'image/png', `${FILE}.png`)).url.split('?')[0]; if (!on()) return; setStep(5 + i); }
-      await call('PUT', '/me/avatar/pictures', { wear, files, was: x.mine.at, ok: true }); if (!on()) return; peopleChanged(); onDone?.();
-    } catch (e: any) { if (on()) setNo(e?.message || $t(K + 'fail', 'Not done. Try again.')); } finally { if (live.current) { setGo(false); } if (Platform.OS !== 'web') import('expo-file-system/legacy').then((F: any) => made.forEach(u => F.deleteAsync(u, { idempotent: true }).catch(() => {}))).catch(() => {}); }
+      const files = {} as Record<Pose, string>; for (const [i, p] of POSES.entries()) { files[p] = (await uploadMedia(made[i], 'image/png', `${FILE}.png`)).url.split('?')[0]; sent.push(files[p]); if (!on()) return; setStep(5 + i); }
+      await call('PUT', '/me/avatar/pictures', { wear, files, was: x.mine.at, ok: true }); done = true; if (!on()) return; peopleChanged(); onDone?.();
+    } catch (e: any) { if (on()) setNo(e?.message || $t(K + 'fail', 'Not done. Try again.')); } finally { if (sent.length && !done && same(who)) call('POST', '/me/avatar/pictures/loose', { files: sent }).catch(() => {}); if (live.current) { setGo(false); } if (Platform.OS !== 'web') import('expo-file-system/legacy').then((F: any) => made.forEach(u => F.deleteAsync(u, { idempotent: true }).catch(() => {}))).catch(() => {}); }
   };
   const c = o?.clothes.find(i => i.id === wear) ?? null;
   return <Card style={{ gap: S.sm }}>

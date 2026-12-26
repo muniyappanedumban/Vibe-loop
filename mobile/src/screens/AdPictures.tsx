@@ -11,7 +11,7 @@ import { call, online } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { sectionOn } from '../lib/sectionSwitches';
 import { useAdOptions } from '../ads/shopAd';
-import { madeFrom } from '../lib/mineMark';
+import { madeFrom, noteMine } from '../lib/mineMark';
 import { PersonPick } from '../components/PersonPick';
 import { pickMedia } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
@@ -29,7 +29,7 @@ import { AD_DESIGNS, AD_SIZES, EFFECTS, LOOKS, PHOTOS_MOST, PHOTO_LOOKS, SECONDS
 const K = 'app.screens.AdPictures.'; const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm } as const;
 /** One photo: the file that was added, and the picture made from it (cut out, or whole with a look). */
 type Pic = { url: string; uri: string; show?: string; look: string; whole: boolean; keep: Stroke[]; drop: Stroke[] };
-type Draft = AdWords & { id: string; text: string; design: string; colour: string; look: string; whole: boolean; sizes: AdSize[]; effect: string; sec: number; sound: string | null; photos: { url: string; show: string }[] };
+type Draft = AdWords & { id: string; text: string; design: string; colour: string; look: string; whole: boolean; sizes: AdSize[]; effect: string; sec: number; sound: string | null; photos: { url: string; show: string; /** the own avatar is in it */ avatar?: boolean }[] };
 type Found = { designs: { id: string; set: string; name: string }[]; sets: Record<string, any>; ads: { id: string; campaignId: string; title: string }[] };
 const EMPTY = { title: '', facts: '', price: '', unit: '', shop: '' }; const clean = (b64: string) => b64.replace(/\s/g, '').replace(/^data:image\/png;base64,/, '');
 
@@ -78,7 +78,7 @@ export function AdPictures({ navigation, route }: any) {
   const unmark = (payPaise?: number) => go('mark', async () => { try { const x = await call<{ clean: MakerStatus | null }>('POST', '/ads/pictures/unmark', { idem: adId.current, ...(payPaise ? { payPaise } : {}) }); setBare(true); setWmAsk(null); if (x.clean) setWm(w => w && { ...w, clean: x.clean }); } catch (e: any) { const p = askFrom(e?.status, e?.body); if (!p) throw e; setWmAsk(p); } });
   const keepDraft = () => go('draft', async () => { const d = { text, ...f, facts: words.facts, design, colour, look: pic?.look ?? '', whole: pic?.whole ?? false, sizes: [size], effect, sec, sound, photos: pics.map(p => p.url) }; await call('PUT', `/ads/pictures/drafts/${draft.current}`, d); show($t(K + 'draft_ok', 'Kept. You can go on later, here or on the website.')); });
   const open = (d: Draft) => go('photo', async () => { draft.current = d.id; setText(d.text); setF({ title: d.title, facts: d.facts.join(', '), price: d.price, unit: d.unit, shop: d.shop }); setRead(true); if (AD_DESIGNS.some(x => x.key === d.design)) setDesign(d.design as AdDesign); setColour(d.colour || 'sky'); if (d.sizes[0]) setSize(d.sizes[0]); if (EFFECTS.some(x => x[0] === d.effect)) setEffect(d.effect); setSec(d.sec); setSound(d.sound); fresh(); setDrafts([]);
-    const l: Pic[] = []; for (const p of d.photos) { const x: Pic = { url: p.url, uri: showUrl(p.show) ?? '', look: d.look || 'plain', whole: d.whole, keep: [], drop: [] }; l.push(await make(x).catch(() => ({ ...x, whole: true, look: 'plain' }))); } if (live.current) { setPics(l); setAt(0); } });
+    const l: Pic[] = []; for (const p of d.photos) { const x: Pic = { url: p.url, uri: showUrl(p.show) ?? '', look: d.look || 'plain', whole: d.whole, keep: [], drop: [] }; if (p.avatar && x.uri) noteMine(x.uri); l.push(await make(x).catch(() => ({ ...x, whole: true, look: 'plain' }))); } if (live.current) { setPics(l); setAt(0); } });
   const drop = (id: string) => go('draft', async () => { await call('DELETE', `/ads/pictures/drafts/${id}`); setDrafts(l => l.filter(d => d.id !== id)); });
   const search = () => go('find', async () => setFound(await call<Found>('GET', `/ads/pictures/find?q=${encodeURIComponent(q.trim())}`)));
   const asAd = () => go('ad', async () => { const png = await draw(main.current, size); let uri = `data:image/png;base64,${png}`; if (Platform.OS !== 'web') { const { File, Paths } = require('expo-file-system'); const x = new File(Paths.cache, `ad-${Date.now()}.png`); await x.write(png, { encoding: 'base64' }); uri = x.uri; } madeFrom(uri, ...pics.map(p => p.uri));

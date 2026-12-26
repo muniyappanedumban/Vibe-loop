@@ -37,10 +37,20 @@ export function talks(i: Item, people: Item[], voices: Item[], t: number): boole
 }
 
 const MOST = 240;
-/** Sentences, none longer than one go: the same rule as studio_voice.cut. */
+/** A full stop after these ends no sentence: the same list as studio_voice.SHORT. */
+const SHORT = new Set('rs dr mr mrs ms no nos st prof smt sri shri vs रु रू डॉ प्रो ரூ திரு திருமதி டாக்டர்'.split(' '));
+/** Where a sentence ends: not inside a price or a name, and not before a small letter (studio_voice._ends). */
+function ends(text: string): string[] {
+  const out: string[] = [];
+  for (const line of text.split(/\n+/)) { let a = 0; for (const m of line.matchAll(/[.!?।॥؟۔]\s+/g)) {
+    if (m[0][0] === '.') { const w = line.slice(a, m.index).split(/\s/).pop()!.replace(/^[("'“‘]+/, ''); if (SHORT.has(w.toLowerCase()) || /^[A-Z]$/.test(w) || /^[a-z]/.test(line.slice(m.index + m[0].length))) continue; }
+    out.push(line.slice(a, m.index + 1)); a = m.index + m[0].length; } out.push(line.slice(a)); }
+  return out;
+}
+/** Sentences, none longer than one go: the same rule as studio_voice.cut (both are tested with backend/tests/voice_sentences.json). */
 export function sentences(text: string): string[] {
   const out: string[] = [];
-  for (const raw of text.replace(/([.!?।॥؟۔])\s+/g, '$1\n').split(/\n+/)) {
+  for (const raw of ends(text)) {
     let s = raw.trim().split(/\s+/).join(' ');
     while (s.length > MOST) { const a = s.slice(0, MOST), c = Math.max(...[', ', '; ', '، '].map(x => { const k = a.lastIndexOf(x); return k >= 40 ? k : -1; })), k = c > 0 ? c + 1 : a.lastIndexOf(' ') > 0 ? a.lastIndexOf(' ') : MOST; out.push(s.slice(0, k).trim()); s = s.slice(k).trim(); }
     if (s) out.push(s);

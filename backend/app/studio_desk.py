@@ -40,14 +40,14 @@ def free_gb() -> float:
     except OSError: return 0.0
 
 
-def waits(db: Session) -> str | None:
+def waits(db: Session, lane: str | None = None) -> str | None:
     """Why no new film work starts now; None: it may. Asked by the queue each time (studio_jobs.run_once); what waits is never lost."""
     r = rules(db)
     if r["stopped"]: return "stopped"
     if r["cpuMost"] and busy() > r["cpuMost"]: return "processor"      # 0: not set yet
     if free_gb() < r["diskLeftGb"]: return "space"
-    n = db.scalar(select(func.count()).select_from(M.KV).where(*SJ._where("status", "running"))) or 0
-    return "full" if n >= r["atOnce"] else None
+    n = db.scalar(select(func.count()).select_from(M.KV).where(*SJ._where("status", "running"), *SJ._lane(lane))) or 0
+    return "full" if n >= (1 if lane == "voice" else r["atOnce"]) else None      # voices: one after the other, beside the films
 
 
 def engines(db: Session) -> list[dict]:

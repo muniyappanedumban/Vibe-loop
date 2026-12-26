@@ -1,0 +1,87 @@
+[
+ {
+  "text": "",
+  "out": []
+ },
+ {
+  "text": "\n \n",
+  "out": []
+ },
+ {
+  "text": "Pay Rs. 499. Dr. Rao says 3.5 kg. ok",
+  "out": [
+   "Pay Rs. 499.",
+   "Dr. Rao says 3.5 kg. ok"
+  ]
+ },
+ {
+  "text": "Hello my friend. How are you today?",
+  "out": [
+   "Hello my friend.",
+   "How are you today?"
+  ]
+ },
+ {
+  "text": "Mr. and Mrs. Nair came! wait... they left. Yes.",
+  "out": [
+   "Mr. and Mrs. Nair came!",
+   "wait... they left.",
+   "Yes."
+  ]
+ },
+ {
+  "text": "House No. 12, St. Mary Road (Dr. A. P. Rao). Come at 6 p.m. today",
+  "out": [
+   "House No. 12, St. Mary Road (Dr. A. P. Rao).",
+   "Come at 6 p.m. today"
+  ]
+ },
+ {
+  "text": "Only Rs. 1,499.50 a day.\nBook now",
+  "out": [
+   "Only Rs. 1,499.50 a day.",
+   "Book now"
+  ]
+ },
+ {
+  "text": "வணக்கம். இன்று ரூ. 499 மட்டும். திரு. குமார் வருகிறார்! சரியா?",
+  "out": [
+   "வணக்கம்.",
+   "இன்று ரூ. 499 மட்டும்.",
+   "திரு. குமார் வருகிறார்!",
+   "சரியா?"
+  ]
+ },
+ {
+  "text": "பொங்கல் வாழ்த்துக்கள்.\nடாக்டர். மீனா பேசுகிறார்.",
+  "out": [
+   "பொங்கல் வாழ்த்துக்கள்.",
+   "டாக்டர். மீனா பேசுகிறார்."
+  ]
+ },
+ {
+  "text": "नमस्ते। आज सिर्फ रु. 499 में। डॉ. राव कहते हैं। ठीक है?",
+  "out": [
+   "नमस्ते।",
+   "आज सिर्फ रु. 499 में।",
+   "डॉ. राव कहते हैं।",
+   "ठीक है?"
+  ]
+ },
+ {
+  "text": "यह अच्छा है. चलो॥ सब साथ",
+  "out": [
+   "यह अच्छा है.",
+   "चलो॥",
+   "सब साथ"
+  ]
+ },
+ {
+  "text": "آپ کیسے ہیں؟ میں ٹھیک ہوں۔ شکریہ",
+  "out": [
+   "آپ کیسے ہیں؟",
+   "میں ٹھیک ہوں۔",
+   "شکریہ"
+  ]
+ }
+]

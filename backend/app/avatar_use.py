@@ -19,7 +19,7 @@ from .security import current_user
 
 router = APIRouter(tags=["avatar"])
 POSES = ("plain", "talk", "blink", "laugh"); WORDS = "2026-12-26"      # the version of the question the person said yes to
-KEPT, MOST_BYTES = "my-avatar-kept.png", 1_572_864
+KEPT, SENT, MOST_BYTES = "my-avatar-kept.png", "my-avatar.png", 1_572_864
 AVATAR, VOICE = "Avatar", "Made voice"
 _A = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
 GONE = "Your avatar is not here any more. Choose somebody else or make it again."
@@ -250,21 +250,47 @@ def _erase(db: Session, names: list[str]) -> None:
     if names: storage.erase(names, db); db.commit()
 
 
-def forget(db: Session, uid: str) -> list[str]:
+def _waiting(db: Session, uid: str, lock: bool = False) -> list[tuple[M.KV, str, str]]:
+    """What is waiting or being made with the own avatar: [(row, film|clip, its name for the person)]."""
+    from .rji_studio import NS as CLIPS
+    from .studio_jobs import _where
+    from .studio_project import DOC
+    films = select(M.KV).where(*_where("owner", uid), M.KV.value["type"].as_string() == "project", M.KV.value["status"].as_string().in_(("queued", "running")))
+    clips = select(M.KV).where(M.KV.ns == CLIPS, M.KV.key.like(f"studio:{uid}:%".replace("_", r"\_"), escape="\\"), M.KV.value["who"].as_string() == "mine", M.KV.value["status"].as_string().in_(("queued", "running", "engine_waiting"))); out = []
+    for r in db.scalars(films.with_for_update() if lock else films):
+        doc = db.get(M.KV, (DOC, r.key)); d = (doc.value.get("doc") or {}) if doc else {}
+        if any(isinstance(i.get("layer"), dict) and i["layer"].get("kind") == "person" and i["layer"].get("who") == "mine" for t in d.get("tracks") or [] for i in t.get("items") or []): out.append((r, "film", str(d.get("title") or "")[:60]))
+    for r in db.scalars(clips.with_for_update() if lock else clips): out.append((r, "clip", " ".join(str(r.value.get("script") or "").split())[:40]))
+    return out
+
+
+def forget(db: Session, uid: str, why: str = "Your avatar was deleted") -> list[str]:
     """The avatar goes: its kept pictures go, and films and clips with it that are still waiting or being made stop. What is finished stays. The caller has the lock, commits, and then calls _erase with the names."""
     from .access_uses import settle
-    from .rji_studio import NS as CLIPS
-    from .studio_jobs import NS as JOBS, _where
-    from .studio_project import DOC
     now = M.now_ms()
-    for r in db.scalars(select(M.KV).where(*_where("owner", uid), M.KV.value["type"].as_string() == "project", M.KV.value["status"].as_string().in_(("queued", "running"))).with_for_update()):
-        doc = db.get(M.KV, (DOC, r.key)); rows = [i for t in ((doc.value.get("doc") or {}).get("tracks") or []) for i in t.get("items") or []] if doc else []
-        if any(isinstance(i.get("layer"), dict) and i["layer"].get("kind") == "person" and i["layer"].get("who") == "mine" for i in rows): r.value = {**r.value, "status": "cancelled", "doneAt": now, "progress": None}; settle(db, r)
-    for r in db.scalars(select(M.KV).where(M.KV.ns == CLIPS, M.KV.key.like(f"studio:{uid}:%".replace("_", r"\_"), escape="\\"), M.KV.value["who"].as_string() == "mine", M.KV.value["status"].as_string().in_(("queued", "running", "engine_waiting"))).with_for_update()):
-        r.value = {**r.value, "status": "failed", "error": "Your avatar was deleted", "doneAt": now}
+    for r, kind, _ in _waiting(db, uid, True):
+        if kind == "film": r.value = {**r.value, "status": "cancelled", "doneAt": now, "progress": None}; settle(db, r)
+        else: r.value = {**r.value, "status": "failed", "error": why, "doneAt": now}
     names = _drop(db, uid, _ids(kept(db, uid))); db.execute(delete(M.KV).where(M.KV.ns == K.NS, M.KV.key == uid)); db.flush(); return names
+
+
+@router.get("/me/avatar/pictures")
+def in_making(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Asked before the pictures are taken away: what would stop with them. Works with the switch off too, like taking them away."""
+    return {"making": [{"kind": k, "title": t} for _, k, t in _waiting(db, u.id)]}
 
 
 @router.delete("/me/avatar/pictures")
 def remove(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    A.one_at_a_time(db, u.id); n = len(kept(db, u.id).get("sets") or {}); names = forget(db, u.id); db.commit(); _erase(db, names); return {"deleted": n}
+    A.one_at_a_time(db, u.id); n = len(kept(db, u.id).get("sets") or {}); names = forget(db, u.id, "You took the pictures of your avatar away"); db.commit(); _erase(db, names); return {"deleted": n}
+
+
+class Loose(BaseModel):
+    model_config = {"extra": "forbid"}
+    files: list[str] = Field(min_length=1, max_length=4)
+@router.post("/me/avatar/pictures/loose")
+def loose(b: Loose, u: M.User = Depends(write_limit("pref")), db: Session = Depends(get_db)):
+    """The phone drew and sent the pictures, but they were not kept (a no, or another avatar meanwhile): the sent files go. Only this person's own fresh avatar files that nothing uses."""
+    A.one_at_a_time(db, u.id); ids = {mid_of(x) for x in b.files} - _ids(kept(db, u.id))
+    fresh = db.scalars(select(M.MediaFile.id).where(M.MediaFile.id.in_(ids), M.MediaFile.owner_id == u.id, M.MediaFile.name == SENT, M.MediaFile.kind == "image", M.MediaFile.at > M.now_ms() - 3_600_000)).all()
+    names = _drop(db, u.id, fresh); db.commit(); _erase(db, names); return {"deleted": len(names)}
