@@ -24,7 +24,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Pressable, Image, Linking, StyleSheet, Platform, AppState, Dimensions, useWindowDimensions } from 'react-native';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { AdEvent, AdSeen, onScreen, seenOf } from '../lib/adSeen';
-import { atEdge, backSoon, YOUNG_MS, type AdMore } from '../lib/adSlip';
+import { atEdge, backSoon, GLANCE, SLIP, YOUNG_MS, type AdMore } from '../lib/adSlip';
 import { handyNum, handyOn } from '../handy/store';
 import { VideoClip } from './VideoClip';
 import { KeptSpeaker } from './SpeakerBtn';
@@ -66,7 +66,7 @@ const abs = (u?: string) => (!u ? null : u.startsWith('/') ? useSession.getState
 let sent: Promise<unknown> = Promise.resolve(); const used = new WeakSet<Ad>();
 /** The video right before a full-screen ad: its creator may have a share of it (adShare). The server checks the video. */
 const after = new WeakMap<Ad, string>(); export const cameAfter = (ad: Ad, postId?: string) => { if (postId) after.set(ad, postId); };
-const event = (ad: Ad, type: AdEvent, more?: AdMore) => { used.add(ad); if (ad.campaignId) sent = sent.then(() => call('POST', `/ads/campaigns/${ad.campaignId}/event`, { type, session: SESSION, token: ad.token ?? '', ...more, ...(after.has(ad) ? { after: after.get(ad) } : {}) })).catch(() => {}); };
+const event = (ad: Ad, type: AdEvent, more?: AdMore, no?: (reason: string) => void) => { used.add(ad); if (ad.campaignId) sent = sent.then(() => call('POST', `/ads/campaigns/${ad.campaignId}/event`, { type, session: SESSION, token: ad.token ?? '', ...more, ...(after.has(ad) ? { after: after.get(ad) } : {}) })).then((r: any) => { if (r?.counted === false && r.reason) no?.(r.reason); }).catch(() => {}); };
 /** The ad's token lasts an hour on the server: one nobody has seen by then is fetched again. */
 const FRESH_MS = 50 * 60_000;
 
@@ -133,7 +133,7 @@ function useAdButton(ad: Ad | null, click: () => void) {
 /** Reports an ad only while it is on the screen. `page`: a full-screen ad, which its list says is showing; otherwise `box` is measured. */
 function useAdEvents(ad: Ad | null, page?: boolean) {
   const box = useRef<React.ComponentRef<typeof View>>(null); const focused = useIsFocused(); const { height } = useWindowDimensions(); const [on, setOn] = useState(false);
-  const seen = useRef(new AdSeen()); const send = (e: AdEvent[], more?: AdMore) => { if (ad) e.forEach(x => event(ad, x, more)); }; const open = useRef(focused); open.current = focused; const finger = useRef<number | null>(null);
+  const seen = useRef(new AdSeen()); const send = (e: AdEvent[], more?: AdMore) => { const s = seen.current; if (ad) e.forEach(x => event(ad, x, more, r => { if (r === GLANCE) s.notShown(); })); }; const open = useRef(focused); open.current = focused; const finger = useRef<number | null>(null);
   const now = useRef(send); now.current = send;
   useEffect(() => { seen.current = seenOf(ad); setOn(false); }, [ad]);
   useEffect(() => {
@@ -146,8 +146,9 @@ function useAdEvents(ad: Ad | null, page?: boolean) {
   // A tap right after the ad came up is told a little later, together with how soon the person was back; every other tap at once, as before.
   const click = () => {
     const n = Date.now(), e = seen.current.clicked(), age = seen.current.age(n); if (!ad || !e.includes('click') || age >= YOUNG_MS || !handyOn('ads-slip-of-the-finger')) return now.current(e);
-    if (e.length > 1) event(ad, 'impression'); const who = scope(), edge = atEdge(finger.current, Dimensions.get('window').width);
-    backSoon({ here: () => AppState.currentState === 'active' && open.current, onChange: f => { const s = AppState.addEventListener('change', f); return () => s.remove(); } }, ms => { if (same(who)) event(ad, 'click', { seenMs: age, edge, ...(ms === null ? {} : { stayMs: ms }) }); });
+    const s = seen.current, both = e.length > 1, held = both && handyOn('ads-paid-by-attention'); if (both && !held) event(ad, 'impression'); const who = scope(), edge = atEdge(finger.current, Dimensions.get('window').width);
+    backSoon({ here: () => AppState.currentState === 'active' && open.current, onChange: f => { const s = AppState.addEventListener('change', f); return () => s.remove(); } }, ms => { if (!same(who)) return; const more: AdMore = { seenMs: age, edge, ...(ms === null ? {} : { stayMs: ms }) };
+      if (held) event(ad, 'impression', { ...more, tap: true }, r => { if (r === SLIP) s.notShown(); }); event(ad, 'click', more, r => { if (r === SLIP) s.notMeant(); }); });
   };
   return { box, on, end: () => now.current(seen.current.end()), leave: () => now.current(seen.current.leave()), click, touch: (e: any) => { finger.current = e?.nativeEvent?.pageX ?? null; } };
 }

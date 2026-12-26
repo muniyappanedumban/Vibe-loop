@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { AdSeen, onScreen, seenOf } from '../src/lib/adSeen';
-import { atEdge, AWAY_MS, backSoon } from '../src/lib/adSlip';
+import { atEdge, AWAY_MS, backSoon, GLANCE, SLIP } from '../src/lib/adSlip';
 
 test('an ad counts as shown only when half of it is on the screen', () => {
   assert.equal(onScreen(900, 300, 800), false); assert.equal(onScreen(700, 300, 800), false); assert.equal(onScreen(650, 300, 800), true);
@@ -43,4 +43,9 @@ test('a slip of the finger: told when the person is back, or after five seconds'
   const run = (steps: [number, boolean][]) => new Promise<number | null>(done => { let t = 0, here = true, look = () => {}; backSoon({ here: () => here, onChange: f => { look = f; return () => {}; }, now: () => t }, done); for (const [at, h] of steps) { t = at; here = h; look(); } });
   assert.equal(await run([[100, false], [900, true]]), 900); assert.equal(await run([[100, false], [AWAY_MS + 1, false]]), null); assert.equal(await run([[AWAY_MS, true]]), null);      // never left: the tap was meant for this page
   assert.equal(await run([[100, false], [20_000, true]]), null); assert.equal(atEdge(5, 360), true); assert.equal(atEdge(180, 360), false); assert.equal(atEdge(null, 360), false);
+});
+test('not counted by the server: the showing is reported again when the ad stays, and a real tap after a slip counts', () => {
+  const a = new AdSeen(); a.look(true, 0, 1000); assert.deepEqual(a.look(true, 1000, 1000), ['impression']); a.notShown(); assert.deepEqual(a.look(true, 1500, 1000), []); assert.deepEqual(a.look(true, 2500, 1000), ['impression']); assert.deepEqual(a.look(true, 3500, 1000), ['view']); assert.equal(a.age(3500), 3500);
+  const b = new AdSeen(); b.look(true, 0, 1000); assert.deepEqual(b.clicked(), ['impression', 'click']); b.notShown(); b.notMeant(); assert.deepEqual(b.look(true, 500, 1000), []); assert.deepEqual(b.look(true, 1500, 1000), ['impression']); assert.deepEqual(b.clicked(), ['click']); assert.deepEqual(b.clicked(), []);
+  assert.deepEqual([GLANCE, SLIP], ['only scrolled past', 'a tap by mistake']);      // the server's words (backend/tests/test_handy_live.py)
 });

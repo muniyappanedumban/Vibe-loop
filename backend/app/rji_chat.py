@@ -400,7 +400,8 @@ def edit_memory(mid: str, b: MemoryIn, u: M.User = Depends(current_user), db: Se
     row = kv_lock(db, NS, f"memory:{u.id}", {"items": []}); items = [dict(x) for x in (row.value or {}).get("items") or []]
     it = next((x for x in items if x["id"] == mid), None)
     if not it: raise HTTPException(404, "Not in your memory")
-    if (it["text"], it["kind"]) == (text, b.kind): it["used"], it["usedAt"] = min(99, int(it.get("used") or 0) + 1), M.now_ms()      # the same words again: "keep it", so it lasts longer (Handy answers: Memory that fades)
+    from .handy import shown
+    if (it["text"], it["kind"]) == (text, b.kind) and shown(db, u, "raji-memory-that-fades"): it["used"], it["usedAt"] = min(99, int(it.get("used") or 0) + 1), M.now_ms()      # the same words again: "keep it", so it lasts longer (Handy answers: Memory that fades)
     else: it["text"], it["kind"], it["editedAt"] = text, b.kind, M.now_ms()
     row.value = {"items": items}; db.commit(); return {"items": memory_items(db, u)}
 
