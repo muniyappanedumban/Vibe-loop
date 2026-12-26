@@ -8,6 +8,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { C, R, T, S, SCALE as SPACE_SCALE, SIZE_SCALE, sp } from './tokens';
 import { isMode, inWindow, startMode, darkNow, inForce, applyChoice, startPair, densityFactor, type Density } from './appearanceRules';
 import { CC } from '../chat/theme';
+import { isDeep, tones } from './ownTones';
 
 export type AppearanceMode = 'light' | 'dark' | 'system' | 'schedule' | 'black' | 'glass';   // R90: 'black' = pure-black (AMOLED), only with features.amoledTheme
 export type Mod = 'social' | 'chat';
@@ -57,7 +58,9 @@ export const appearanceModes = () => ({ ...cur });
 /** null: never chosen, the admin's defaults apply. */
 export const appearanceChosen = () => (chosen.social || chosen.chat ? { ...cur } : null);
 let began: Record<Mod, boolean> | null = null;   // styles are made once, at start: a module keeps that look until the app restarts, also when the phone turns dark later
-export const isDark = (m: AppearanceMode | Mod = 'social') => { if (!ok(m)) return began ? began[m] : lookNow(m); return darkNow(m as any, Appearance.getColorScheme() === 'dark', m === 'schedule' && inDarkHours()); };
+const ownPal = (m: Mod) => mine[m === 'social' ? 'glow' : 'hush'];
+/** A person's own colours decide by their ground: the clock of the phone, the keyboard and the greys fit it. */
+export const isDark = (m: AppearanceMode | Mod = 'social') => { if (!ok(m)) { if (began) return began[m]; const p = ownPal(m); return p ? isDeep(p.bg) : lookNow(m); } return darkNow(m as any, Appearance.getColorScheme() === 'dark', m === 'schedule' && inDarkHours()); };
 export const keyboardLook = (m: Mod): 'light' | 'dark' | 'default' => kb === 'auto' ? (isDark(m) ? 'dark' : 'light') : kb;
 export const keyboardChoice = () => kb;
 export async function setKeyboardLook(v: KeyboardLook) { kb = v; await AsyncStorage.setItem(KB_KEY, v); }
@@ -75,8 +78,8 @@ export function applyAppearance(_m?: unknown) {
   if (isDark('social')) applyGlowDark(cur.social === 'black' || oldBlack);
   if (isDark('chat')) applyHushDark(cur.chat === 'black' || oldBlack);
   const g = mine.glow, h = mine.hush;   // personal colours win (already WCAG-checked by the server)
-  if (g) { Object.assign(C, { bg: g.bg, surface: g.surface, ink: g.ink, ink2: g.ink, violet: g.primary, pink: g.accent }); for (const k of ['h1', 'h2', 'h3', 'body'] as const) (T[k] as any).color = C.ink; }
-  if (h) Object.assign(CC, { bg: h.bg, surface: h.surface, ink: h.ink, ink2: h.ink, teal: h.primary, aqua: h.accent });
+  if (g) { const t = tones(g); Object.assign(C, { bg: g.bg, surface: g.surface, ink: g.ink, ink2: g.ink, violet: g.primary, pink: g.accent, inkSoft: t.inkSoft, line: t.line, track: t.track, violetSoft: t.soft, pinkSoft: t.accentSoft }); for (const k of ['h1', 'h2', 'h3', 'body'] as const) (T[k] as any).color = C.ink; for (const k of ['small', 'tiny'] as const) (T[k] as any).color = C.inkSoft; }
+  if (h) { const t = tones(h); Object.assign(CC, { bg: h.bg, surface: h.surface, ink: h.ink, ink2: h.ink, teal: h.primary, aqua: h.accent, inkSoft: t.inkSoft, line: t.line, track: t.track, tealSoft: t.soft, aquaSoft: t.accentSoft }); }
 }
 const H = /^#[0-9a-fA-F]{6}$/;
 function applyGlowDark(black: boolean) {
@@ -118,6 +121,12 @@ export async function syncMyColors(enabled?: boolean) {
 export const myColors = () => mine;
 async function reloadApp() { if (Platform.OS === 'web') { (globalThis as any).location?.reload(); return; } try { await require('../lib/resumeScreen').keepForLookChange(); } catch {} try { const U = require('expo-updates'); U.reloadAsync(); } catch { try { DevSettings.reload(); } catch {} } }
 export const restartToApply = reloadApp;
+
+/** Own colours the server has already kept (colours from a photo): for the next start, and put on at once. null takes them off again. */
+export async function wearColours(next: Partial<Record<'glow' | 'hush', Pal | null>>) {
+  mine = { ...mine }; for (const m of ['glow', 'hush'] as const) if (m in next) { const p = next[m]; if (p) mine[m] = p; else delete mine[m]; }
+  await AsyncStorage.setItem(MYC_KEY, JSON.stringify(mine)); applyNow();
+}
 
 /** Preview palettes (built-in light/dark), so a look can be seen before the app restarts. */
 export type PreviewPal = { bg: string; surface: string; ink: string; primary: string };

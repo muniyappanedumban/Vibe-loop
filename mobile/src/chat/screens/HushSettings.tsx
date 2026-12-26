@@ -327,7 +327,7 @@ export function HushNotifications() {
 
 // ---------------- chats ----------------
 export function HushChats({ navigation }: any) {
-  const [cleared, setCleared] = useState(0);
+  const [cleared, setCleared] = useState(0), photoCol = useSwitch('photoColours');
   const { st, err, patch, toast, show, reload } = useHush(); const fFade = useFeature('fadeChat'), quiet = useFeature('hideOffButtons'); const fExport = useFeature('chatExport');
   const smartAdmin = useConfig(x => (x.cfg.features as any).smartFolders === true); const smartUser = useChatPrefs(x => x.smartFolders);   // audit-A H11
   const scriptAdmin = useConfig(x => (x.cfg.features as any).indicTyping === true); const script = useChatPrefs(x => x.typingScript);   // R162 (OFF): typing help for more scripts
@@ -359,6 +359,7 @@ export function HushChats({ navigation }: any) {
         <Text style={[ct.small, { fontWeight: '700', color: CC.ink }]}>{$t("app.chat.screens.HushSettings.bubble_drip_default_theme", "Bubble drip (default theme)")}</Text>
         <Chips opts={Object.keys(BUBBLE_THEMES).map(k => [k, k[0].toUpperCase() + k.slice(1)] as [string, string])} value={s.bubbleTheme} onPick={v => patch({ bubbleTheme: v })} />
         <View style={{ flexDirection: 'row', gap: 6 }}>{Object.entries(BUBBLE_THEMES).map(([k, [a]]) => <View key={k} style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: a, opacity: k === s.bubbleTheme ? 1 : 0.3 }} />)}</View>
+        {photoCol ? <CRow icon="camera" title={$t('app.engines.Colours.title', 'Colours from a photo')} sub={s.bubbleTheme.startsWith('photo:') ? $t('app.engines.Colours.worn', 'Your bubbles wear the colours of your photo') : $t('app.engines.Colours.sub', 'Your own photo gives the colours')} onPress={() => navigation.navigate('PhotoColours')} /> : null}
         <Text style={[ct.small, { fontWeight: '700', color: CC.ink, marginTop: 12 }]}>{$t("app.chat.screens.HushSettings.text_size", "Text size")}</Text>
         <Chips opts={[['s', 'Small'], ['m', 'Normal'], ['l', 'Large'], ['xl', 'Huge']]} value={s.fontSize} onPick={v => patch({ fontSize: v })} />
         {smartAdmin ? <CRow icon="folder" title={$t("app.chat.screens.HushSettings.smart_folders", "Smart folders")} sub={$t("app.chat.screens.HushSettings.smart_folders_sub", "Unread, Muted, Family and Work folders fill themselves, on this phone")} right={<CToggle value={smartUser !== false} onChange={v => useChatPrefs.getState().setSmartFolders(v)} label={$t("app.chat.screens.HushSettings.smart_folders", "Smart folders")} />} /> : null}

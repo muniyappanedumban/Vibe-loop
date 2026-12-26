@@ -191,6 +191,7 @@ const HandyDesk = lazy(() => import('./pages/HandyDesk').then(m => ({ default: m
 const OtherApps = lazy(() => import('./pages/OtherApps').then(m => ({ default: m.OtherApps })));
 const MadeByPeople = lazy(() => import('./pages/MadeByPeople').then(m => ({ default: m.MadeByPeople })));
 const SmartRules = lazy(() => import('./pages/SmartRules').then(m => ({ default: m.SmartRules })));
+const SkyDesk = lazy(() => import('./pages/SkyDesk').then(m => ({ default: m.SkyDesk })));
 const IdeaBoard = lazy(() => import('./pages/IdeaBoard').then(m => ({ default: m.IdeaBoard })));
 const LegalDesk = lazy(() => import('./pages/LegalDesk').then(m => ({ default: m.LegalDesk })));
 const CompanyLegal = lazy(() => import('./pages/CompanyLegal').then(m => ({ default: m.CompanyLegal })));
@@ -279,8 +280,9 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['handydesk', 'Handy answers'],
   ['otherapps', 'Other apps and town help'],
   ['morecontrols', 'More controls'],
-  ['madebypeople', 'Street reports, walls, games, draws'],
+  ['madebypeople', 'What people make'],
   ['smartrules', 'What if, if-then, busy times'],
+  ['skydesk', 'Weather and warnings'],
   ['legaldesk', 'Business name & documents'],
   ['companylegal', 'Company & legal details'],
   ['revenue', 'Revenue'],
@@ -547,6 +549,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   morecontrols: 'config.read',
   madebypeople: 'moderation.read',
   smartrules: 'config.read',
+  skydesk: 'config.read',
   legaldesk: 'privacy.read',
   companylegal: 'config.read',
   revenue: 'finance.read',
@@ -3382,6 +3385,7 @@ const VIEWS: Record<Slug, ComponentType> = {  // one page per line (sorted): add
   morecontrols: MoreControls,
   madebypeople: MadeByPeople,
   smartrules: SmartRules,
+  skydesk: SkyDesk,
   legaldesk: LegalDesk,
   companylegal: CompanyLegal,
   features: Features,

@@ -48,7 +48,7 @@ import { useNavigation } from '@react-navigation/native';
 import { QuickTapEditor } from '../components/QuickTaps';
 import { TypingThemePick } from '../components/TypingThemePick';
 import { fontChoices, type FontId } from '../theme/fonts';
-import { LowBatteryCard } from '../components/LowBattery'; import { HomeWidgetCard } from '../components/HomeWidget';
+import { LowBatteryCard } from '../components/LowBattery'; import { LightSignalCard } from '../components/LightSignal'; import { PictureWordsCard } from '../engines/PictureWords'; import { HomeWidgetCard } from '../components/HomeWidget';
 import { isDark, fontPref, setFont, a11yPrefs, setA11y, appearanceMode, setAppearance, AppearanceMode, appearanceModes, previewPalette, keyboardChoice, setKeyboardLook, resetAppearance } from '../theme/appearance';
 import { HomeWallpaperPicker } from '../chat/Wallpaper';
 import { ComfortToggles } from '../components/ComfortToggles';
@@ -408,7 +408,7 @@ function SettingsHubFull({ navigation }: any) {
       <CollapsibleSection screen="SettingsHub" id="other-settings" index={6} title={$t("app.screens.Extras.other_settings", "Other settings pages")}><OtherSettings navigation={navigation} /></CollapsibleSection>
       <CollapsibleSection screen="SettingsHub" id="look" index={1} title={$t("app.screens.Extras.look_accessibility", "Look & accessibility")}>
       <AppearanceCard />
-      <LowBatteryCard />
+      <LowBatteryCard /><LightSignalCard /><PictureWordsCard />
       <HomeWidgetCard />
       <MotionCard />
       <SettingsSearchCard />
@@ -452,6 +452,10 @@ function SettingsHubFull({ navigation }: any) {
         {keep('Timers') ? <Row icon="clock" tint={C.pink} title="Timers" sub="Focus and study sessions, weekly summary" onPress={() => navigation.navigate('Timers')} /> : null}
         {keep('Notes') ? <Row icon="text" tint={C.tangerine} title="Notes" sub="Quick notes, saved links, private notes" onPress={() => navigation.navigate('Notes')} /> : null}
         {(feats as any)?.flashcards === true ? <Row icon="book" tint={C.violet} title={$t("app.screens.StudyCards.title", "Study cards")} sub={$t("app.screens.StudyCards.sub", "Only you see them")} onPress={() => navigation.navigate('StudyCards')} /> : null}
+        {(feats as any)?.deckShare === true && (feats as any)?.flashcards === true ? <Row icon="book" tint={C.pink} title={$t("app.screens.Extras.shared_cards", "Shared study cards")} sub={$t("app.screens.Extras.shared_cards_sub", "Learn with cards that others made")} onPress={() => navigation.navigate('StudyDecks')} /> : null}
+        {(feats as any)?.mathSteps === true ? <Row icon="graph" tint={C.violet} title={$t("app.screens.Extras.maths_steps", "Maths in steps")} sub={$t("app.screens.Extras.maths_steps_sub", "A sum, and why each step is right")} onPress={() => navigation.navigate('MathSteps')} /> : null}
+        {(feats as any)?.swaraTutor === true ? <Row icon="mic" tint={C.pink} title={$t("app.screens.Extras.swara_tutor", "Swara tutor")} sub={$t("app.screens.Extras.swara_tutor_sub", "Sing, and see if each note is right")} onPress={() => navigation.navigate('SwaraTutor')} /> : null}
+        {(feats as any)?.calmSounds === true ? <Row icon="music" tint={C.violet} title={$t("app.screens.Extras.calm_sounds", "Calm sounds")} sub={$t("app.screens.Extras.calm_sounds_sub", "Rain, sea or tanpura, to read or to sleep")} onPress={() => navigation.navigate('CalmSounds')} /> : null}
         {keep('PrivateChatSettings') ? <Row icon="lock" tint={C.pink} title={$t("app.screens.Extras.private_chats", "Private chats")} sub={$t("app.screens.Extras.pin_for_locked_chats_hide_them_no_previe", "PIN for locked chats, hide them, no previews")} onPress={() => navigation.navigate('PrivateChatSettings')} /> : null}
         {keep('CreatorInsights') ? <Row icon="chart" tint={C.pink} title={$t("app.screens.Extras.creator_insights", "Creator insights")} sub={$t("app.screens.Extras.views_engagement_followers_earnings", "Views, engagement, followers, earnings")} onPress={() => navigation.navigate('CreatorInsights')} /> : null}
         {keep('BlinkArchive') ? <Row icon="archive" tint={C.tangerine} title={$t("app.screens.Extras.blink_archive_highlights", "Blinkvault & glints")} sub={$t("app.screens.Extras.expired_blinks_profile_highlights_sticke", "Expired Blinks, profile glints, stickers")} onPress={() => navigation.navigate('BlinkArchive')} /> : null}

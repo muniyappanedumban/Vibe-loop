@@ -17,6 +17,7 @@ import { hideBars } from '../lib/videoBars';
 import { play, usePlayerCfg, usePlaying } from '../lib/playingNow';
 import { videosFor } from '../lib/playing';
 import { CatchMeUp, homeMosaic, Mosaic, OwnHello, StoryTiles } from '../components/OwnLook';
+import { SkyCard, useSkyIn } from '../engines/Sky';
 import { useOwn, useOwnLook, useOwnWord } from '../lib/own';
 import { WatchButtons } from '../components/WatchButtons';
 import { newFromPicks } from '../lib/ownLook';
@@ -187,6 +188,8 @@ import { CreditLine, PostMarks, SwipeCare } from '../handy/live/Glow';
 import { AnsweringTag } from '../components/SocialExtras';
 import { PathChoices } from '../components/PostPaths';
 import { DrawCard } from '../engines/Draw';
+import { WordsUnder } from '../engines/PictureWords';
+import { SignNote } from '../engines/EditedSigns';
 import { MadeGameCard } from '../engines/Games';
 import { flicksPath } from '../lib/chatExtras';
 import { num } from '../lib/locale';
@@ -349,6 +352,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
           {dlOn ? <SaveMedia postId={p.id} done={() => setMenu(false)} /> : null}
           {codeOn && !p.collab ? <Pressable onPress={() => { setMenu(false); navigation.navigate('LockPost', { id: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="lock" size={16} color={C.ink} /><Text style={s.niT}>{$t('app.screens.SocialMore.lock', "Secret code")}</Text></Pressable> : null}
           {require('../lib/config').useConfig.getState().cfg?.features?.loopPaths === true ? <Pressable onPress={() => { setMenu(false); navigation.navigate('PostChoices', { id: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="layers" size={16} color={C.ink} /><Text style={s.niT}>{$t('app.paths.title', 'What happens next')}</Text></Pressable> : null}
+          {require('../lib/config').useConfig.getState().cfg?.features?.pictureWords === true && (p.mediaUrl || p.media?.length) && (p as any).mediaKind !== 'video' ? <Pressable onPress={() => { setMenu(false); navigation.navigate('PictureWords', { id: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="text" size={16} color={C.ink} /><Text style={s.niT}>{$t('app.engines.PictureWords.title', 'Pictures in words')}</Text></Pressable> : null}
           {require('../lib/config').useConfig.getState().cfg?.features?.fairDraw === true ? <Pressable onPress={() => { setMenu(false); navigation.navigate('FairDraw', { id: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="gift" size={16} color={C.ink} /><Text style={s.niT}>{$t('app.engines.Draw.new', 'Give something away')}</Text></Pressable> : null}
           {require('../lib/config').useConfig.getState().cfg?.features?.commentLink === true ? <Pressable onPress={() => { setMenu(false); navigation.navigate('CommentLinks', { postId: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="comment" size={16} color={C.ink} /><Text style={s.niT}>{$t('app.screens.CommentLinks.menu', 'Send a link to who comments a word')}</Text></Pressable> : null}
           {plinkOn && (p as any).audience !== 'chosen' ? <Pressable onPress={() => { setMenu(false); navigation.navigate('PrivateLink', { id: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="link" size={16} color={C.ink} /><Text style={s.niT}>{$t('app.screens.Social.private_link', 'Private link · ends by itself')}</Text></Pressable> : null}
@@ -410,6 +414,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
           {p.canvas?.caption ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { justifyContent: 'center', paddingHorizontal: vsp(18) }]}><Text style={[s.canvasCap, { color: p.canvas.caption.color, marginTop: `${(p.canvas.caption.y - 0.5) * 60}%` as any }]}>{p.canvas.caption.text}</Text></View> : null}
         </Pressable>
       )}
+      <WordsUnder post={p} /><SignNote post={p} />
       {p.canvas?.audio ? <CanvasAudio url={p.canvas.audio.url} title={p.canvas.audio.title} /> : null}
       {(p as any).edit?.duetSync ? <DuetScore edit={(p as any).edit} /> : null}
       {inDetail ? mv.viewer : null}{inDetail ? nv.viewer : null}
@@ -621,10 +626,12 @@ export function Home({ navigation }: any) {
   // The parts above the Drops. Today's look keeps its order; the eleven designs put some first and let the rest follow the first Drops, so nothing is missing.
   const home = isEleven(eleven) ? ELEVEN[eleven].home : null; const pal = { main: C.violet, ink: C.ink, line: C.line, surface: C.surface };
   const arranged = arrange(arrangeOn ? homeLayout : null);   // 26 Dec: Arrange Home (homeArrange OFF = today's order)
+  const helloSub = `${unread ? `${unread} new notification${unread === 1 ? '' : 's'} · ` : ''}${week ? `${compact(week.totals.views)} views on your posts this week` : 'Share a post, story or video today'}`;
+  const skyHere = useSkyIn('home');   // 26 Dec: the live sky behind the greeting (liveSky OFF = today's greeting)
   const bits: Record<HomePart, React.ReactNode> = {
     quick: <QuickTapBar navigation={navigation} />,
-    hello: <View style={home?.box?.(pal)}><Text style={[s.hello, home?.hello, home && { fontFamily: home.hello.fontFamily ? headFont(eleven) : undefined }]} accessibilityRole="header">{greeting()}, {(me?.name ?? 'there').split(' ')[0]}</Text>
-      <Text style={[T.small, { marginBottom: home ? 0 : S.md }, home && { marginTop: 6, textAlign: home.hello.textAlign }, home?.light && { color: 'rgba(255,255,255,0.9)' }, (home?.hello.color === '#2A1657') && { color: '#2A1657' }]}>{unread ? `${unread} new notification${unread === 1 ? '' : 's'} · ` : ''}{week ? `${compact(week.totals.views)} views on your posts this week` : 'Share a post, story or video today'}</Text></View>,
+    hello: skyHere ? <SkyCard where="home" title={`${greeting()}, ${(me?.name ?? 'there').split(' ')[0]}`} sub={helloSub} /> : <View style={home?.box?.(pal)}><Text style={[s.hello, home?.hello, home && { fontFamily: home.hello.fontFamily ? headFont(eleven) : undefined }]} accessibilityRole="header">{greeting()}, {(me?.name ?? 'there').split(' ')[0]}</Text>
+      <Text style={[T.small, { marginBottom: home ? 0 : S.md }, home && { marginTop: 6, textAlign: home.hello.textAlign }, home?.light && { color: 'rgba(255,255,255,0.9)' }, (home?.hello.color === '#2A1657') && { color: '#2A1657' }]}>{helloSub}</Text></View>,
     stats: <>{feature('brandDrops') ? <BrandDropsRail navigation={navigation} /> : null}{week && !plain ? <Pressable onPress={() => navigation.navigate('CreatorInsights')} accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.open_creator_insights", "Open creator insights")}>
         <StatStrip style={{ marginBottom: S.md }} items={[{ label: 'Views · 7d', value: compact(week.totals.views) }, { label: 'New fans', value: `+${week.followers.new}` }, { label: 'Earned', value: `₹${num(Math.round(week.earnings?.net ?? 0))}`, money: true }]} />
       </Pressable> : null}</>,
@@ -643,7 +650,7 @@ export function Home({ navigation }: any) {
       </Pressable> : null}</>,
   };
   const picksOpen = feed === 'Circle'; const picksN = own && tabs.includes('Circle') ? newFromPicks(visible, st.following, since, Date.now()) : 0;
-  const ownTop = own ? <OwnHello hello={greeting()} name={(me?.name ?? 'there').split(' ')[0]} /> : null, catchMe = own && tabs.includes('Circle') ? <CatchMeUp n={picksN} open={picksOpen && tabs[0] !== 'Circle'} onPress={() => setFeed(picksOpen ? tabs[0] : 'Circle')} /> : null;
+  const ownTop = own ? skyHere ? <SkyCard where="home" title={`${greeting()}, ${(me?.name ?? 'there').split(' ')[0]}`} /> : <OwnHello hello={greeting()} name={(me?.name ?? 'there').split(' ')[0]} /> : null, catchMe = own && tabs.includes('Circle') ? <CatchMeUp n={picksN} open={picksOpen && tabs[0] !== 'Circle'} onPress={() => setFeed(picksOpen ? tabs[0] : 'Circle')} /> : null;
   const rest = <><Pressable hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }} onPress={() => navigation.navigate('GlowExtras')} accessibilityRole="button" style={{ marginTop: S.sm, alignSelf: 'flex-start' }}><Text style={{ color: C.violet, fontWeight: '700' }}><Lx s={$t("app.screens.Social.glow_extras_time_capsules_kudos", "Glowplus · time capsules, thanks →")} /></Text></Pressable>
       <OurApps /></>;
   // Release 22: stories, tabs, then posts. The greeting, shortcuts, numbers, Stream settings and Daily Spark follow the second post, so nothing is missing.

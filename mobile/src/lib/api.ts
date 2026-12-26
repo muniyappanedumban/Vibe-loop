@@ -156,7 +156,7 @@ async function send<T>(method: string, path: string, body?: any, timeoutMs = 120
   const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), timeoutMs); const t0 = Date.now();
   try {
     const r = await fetch(apiUrl + path, { method, signal: ctl.signal, headers: { ...(extra ?? {}), ...(process.env.EXPO_PUBLIC_STORE === 'play' ? { 'x-app-channel': 'play' } : {}), 'content-type': 'application/json', 'x-app-version': APP_VERSION, ...(Platform.OS !== 'web' || path.startsWith('/learn-route') ? { 'x-platform': Platform.OS } : {}) /* Learn Route opens for the app and the web apart, and asks which */, 'x-device-id': DEVICE_ID || (await loadDeviceId()), 'x-device-name': DEVICE_NAME, ...(stepUp ? { 'x-step-up': stepUp } : {}), ...(unlock ? { 'x-private-unlock': unlock } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
-    try { require('../components/SystemStates').reportLatency(Date.now() - t0); } catch {}
+    try { require('../components/SystemStates').reportLatency(Date.now() - t0); require('./lowSignal').noteAnswer(Date.now() - t0, true); } catch {}
     const data = await readBody(r, method);
     if (r.ok && renewsSession(method, path)) await keepRenewed({ has: id => useSession.getState().accounts.some(a => a.id === id), active: () => useSession.getState().activeId, set: secure.set, use: t => useSession.setState({ token: t }) }, callerId, data);
     if (gone()) throw changed();
@@ -199,7 +199,7 @@ async function send<T>(method: string, path: string, body?: any, timeoutMs = 120
     if (method === 'POST' && data?.payUrl === null && typeof data.orderId === 'string' && !path.startsWith('/me/')) { try { require('./payResult').openPaymentResult(data.orderId); } catch { /* not mounted yet */ } }
     return data as T;
   } catch (e: any) {
-    if (e instanceof ApiError) throw e; if (gone()) throw changed();
+    if (e instanceof ApiError) throw e; if (gone()) throw changed(); try { require('./lowSignal').noteAnswer(Date.now() - t0, false); } catch { /* never in the way of the answer */ }
     const w = method === 'GET' && e?.name !== 'AbortError' ? quick.again(asked) : null; if (w !== null) { clearTimeout(timer); await new Promise(f => setTimeout(f, w)); if (gone()) throw changed(); return send<T>(method, path, body, timeoutMs, stepUp, retried, extra, asked + 1); }
     throw new ApiError(0, e?.name === 'AbortError' ? 'Server did not respond' : "Can't reach LoopVib. Check your internet and try again.");
   } finally { clearTimeout(timer); }

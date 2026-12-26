@@ -12,11 +12,11 @@ pytestmark = pytest.mark.usefixtures("dated")
 
 @pytest.fixture
 def x(shop, monkeypatch):      # noqa: F811
-    for k in ("shopFlash", "fairQueue", "stockForecast"): monkeypatch.setitem(BASE["features"], k, True)
+    for k in ("shopFlash", "fairQueue", "stockForecast", "spinView"): monkeypatch.setitem(BASE["features"], k, True)
     yield shop
     with SessionLocal() as db:
         from sqlalchemy import delete
-        db.execute(delete(M.KV).where(M.KV.ns.in_((Q.NS, Q.IN, "shop_flash", "stockahead")))); db.commit()
+        db.execute(delete(M.KV).where(M.KV.ns.in_((Q.NS, Q.IN, "shop_flash", "stockahead", "spinview")))); db.commit()
 
 def sid(x):
     with SessionLocal() as db: return db.get(S.ShopItem, x.dal).store_id
@@ -56,3 +56,19 @@ def test_a_store_sees_what_runs_out_and_why(x):
         for d in range(1, 29): db.add(S.ShopStockMove(stock_id=t.id, key=f"test:{d}", kind="sold", qty=-6, at=M.now_ms() - d * B.DAY))
         db.commit()
     i = ok(x.c.get(at, headers=x.seller))["items"][0]; assert i["productId"] == x.rice and i["days"] == 4 and i["left"] == 30 and i["add"] == 84 and i["why"] == [{"k": "usual", "n": 6}]
+
+
+def test_a_product_turns_after_staff_have_looked(x, monkeypatch):
+    from app import near_base as NB
+    from app.cache import cache
+    from tests.test_v6 import upload_png
+    told = []; monkeypatch.setattr(NB, "tell", lambda uid, title, body, route, params=None: told.append((uid, title, route))); at = f"/shop/stores/{sid(x)}/products/{x.dal}/spin"; see = lambda: ok(x.c.get(f"/shop/products/{x.dal}/spin", headers=x.buyer))["pictures"]      # noqa: E731
+    l = [upload_png(x.c, x.seller) for _ in range(9)]; go = lambda p, h=None: x.c.put(at, headers=h or x.seller, json={"pictures": p}); assert ok(x.c.get(at, headers=x.seller))["state"] == "none" and see() == []      # noqa: E731
+    assert go(l[:7]).status_code == 422 and go(l[:7] + l[:1]).status_code == 400 and go(l[:8], x.buyer).status_code in (403, 404)
+    assert ok(go(l[:8]))["state"] == "wait" and see() == []; say = lambda **b: x.c.post(f"/admin/spins/{x.dal}", headers=x.admin, json=b)      # noqa: E731
+    q = ok(x.c.get("/admin/spins", headers=x.admin))["items"]; assert [i["id"] for i in q] == [x.dal] and q[0]["n"] == 8 and q[0]["product"] == "Dal"; assert ok(x.c.get("/admin/spins?q=rice", headers=x.admin))["items"] == []
+    assert say(ok=False).status_code == 400; ok(say(ok=True)); assert len(see()) == 8 and told[-1][2] == "SpinMake"; assert ok(go(l[:8]))["state"] == "open"      # the same photos again: the yes stays
+    assert ok(go(l[1:9]))["state"] == "wait" and see() == []; ok(say(ok=False, note="A phone number is on it")); assert ok(x.c.get(at, headers=x.seller))["note"] == "A phone number is on it"; assert ok(go(l[1:9]))["state"] == "off"
+    from app import user_app as UA
+    real = UA.setting; monkeypatch.setattr(UA, "setting", lambda db, p, u=None, *a: False if p == "defaults.engines.spinReview" else "business" if p == "defaults.engines.spinSellers" and u is False else real(db, p, u, *a)); assert ok(go(l[:8]))["state"] == "wait"      # after a no somebody looks, also without the review
+    ok(x.c.delete(at, headers=x.seller)); assert ok(go(l[:8]))["state"] == "open" and len(see()) == 8; monkeypatch.setitem(BASE["features"], "spinView", False); cache.clear(); assert x.c.get(f"/shop/products/{x.dal}/spin", headers=x.buyer).json() == {"pictures": []}; ok(x.c.delete(at, headers=x.seller))

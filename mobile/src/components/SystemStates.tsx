@@ -9,6 +9,7 @@ import { errCode } from '../lib/errCode';
 import { MotionArt } from './MotionArt';
 import { Icon, type IconName } from './Icon';
 import { useMotionArt } from '../lib/motion';
+import { useLightSignal, weakNow } from '../lib/lowSignal';
 import { C } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Linking, Platform } from 'react-native';
@@ -28,14 +29,14 @@ export function reportLatency(ms: number) {
 }
 
 export function SlowNetworkPill() {
-  const slow = useNetSpeed(s => s.slow);
+  const light = useLightSignal() && weakNow(), late = useNetSpeed(s => s.slow), slow = late || light;
   // Said for a few seconds each time the connection turns slow, then out of the way: it lies over the page's title (14 Dec, looked at on a slow line).
   const [said, setSaid] = useState(false); useEffect(() => { if (!slow) { setSaid(false); return; } const t = setTimeout(() => setSaid(true), 5000); return () => clearTimeout(t); }, [slow]);
   if (!slow || said) return null;
   return (
-    <View pointerEvents="none" accessibilityRole="alert" accessibilityLabel={$t("app.components.SystemStates.slow_connection_things_may_take_longer_t", "Slow connection. Things may take longer to load.")}
+    <View pointerEvents="none" accessibilityRole="alert" accessibilityLabel={light ? $t('app.components.SystemStates.light', 'Weak signal: small pictures, videos wait for a tap') : $t("app.components.SystemStates.slow_connection_things_may_take_longer_t", "Slow connection. Things may take longer to load.")}
       style={{ position: 'absolute', top: topEdge(54), alignSelf: 'center', backgroundColor: 'rgba(0,0,0,.72)', borderRadius: 999, paddingHorizontal: vsp(12), paddingVertical: vsp(6) }}>
-      <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }}>{$t("app.components.SystemStates.slow_connection_things_may_take_longer", "Slow connection · things may take longer")}</Text>
+      <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }}>{light ? $t('app.components.SystemStates.light', 'Weak signal: small pictures, videos wait for a tap') : $t("app.components.SystemStates.slow_connection_things_may_take_longer", "Slow connection · things may take longer")}</Text>
     </View>
   );
 }

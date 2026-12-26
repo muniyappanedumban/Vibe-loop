@@ -9,6 +9,7 @@ import { pathOf, SHAPE_TOOLS, TOOLS, type Stroke as LStroke, type Tool } from '.
 import { C, S, T } from '../theme/tokens';
 import { Btn, Chip } from './UI';
 import { useSkyline } from '../theme/skylineHooks';   // R190 Skyline tokens
+import { SnapBar, useSnap } from '../engines/Snap';
 import { COLORS, SIZES } from '../lib/layers';
 import { MAX_STROKES, svgD, type Stroke } from '../lib/drawPath';
 
@@ -23,13 +24,14 @@ export function DrawPad({ strokes, onChange }: { strokes: DrawStroke[]; onChange
   // R187 tools: only while drawLayers is ON (default OFF: the pen as today)
   const drawOn = useSwitch('drawLayers'); const [tool, setTool] = useState<Tool>('pen'); const [opacity, setOpacity] = useState(1);
   const pt = (e: any): [number, number] => [Math.max(0, Math.min(1, e.nativeEvent.locationX / (w || 1))), Math.max(0, Math.min(1, e.nativeEvent.locationY / (h || 1)))];
+  const snap = useSnap(), clean = snap.on && (!drawOn || tool === 'pen' || tool === 'marker' || tool === 'highlighter'); const now = useRef(strokes); now.current = strokes;      // rough shapes become clean ones (doodleSnap, OFF)
   const pan = useMemo(() => PanResponder.create({
     onStartShouldSetPanResponder: () => true, onMoveShouldSetPanResponder: () => true,
-    onPanResponderGrant: e => { if (strokes.length >= MAX_STROKES) return; cur.current = [pt(e)]; tick(x => x + 1); },
+    onPanResponderGrant: e => { snap.now(); if (now.current.length >= MAX_STROKES) return; cur.current = [pt(e)]; tick(x => x + 1); },
     onPanResponderMove: e => { if (!cur.current) return; cur.current.push(pt(e)); tick(x => x + 1); },
-    onPanResponderRelease: () => { const s = cur.current; cur.current = null; if (!s || s.length < 2) return; const shape = drawOn && (SHAPE_TOOLS as string[]).includes(tool); const pts = shape ? [s[0], s[s.length - 1]] : s; onChange([...strokes, { pts, color, width: 4 * size, ...(drawOn ? { tool, opacity } : {}) }]); },
+    onPanResponderRelease: () => { const s = cur.current; cur.current = null; if (!s || s.length < 2) return; const shape = drawOn && (SHAPE_TOOLS as string[]).includes(tool); const give = (pts: Stroke) => { cur.current = null; now.current = [...now.current, { pts, color, width: 4 * size, ...(drawOn ? { tool, opacity } : {}) }]; onChange(now.current); }; if (shape) return give([s[0], s[s.length - 1]]); if (!clean) return give(s); snap.go(s, 1.25, p => { cur.current = p; tick(x => x + 1); }, give); },
     onPanResponderTerminate: () => { cur.current = null; },
-  }), [w, h, strokes, color, size, drawOn, tool, opacity]);
+  }), [w, h, strokes, color, size, drawOn, tool, opacity, clean, snap.go, snap.now]);
   return <View style={{ marginTop: S.sm }}>
     <Text style={T.small}>{$t("app.components.DrawPad.hint", "Draw in the box. It lies over your whole picture.")} {strokes.length}/{MAX_STROKES}</Text>
     <View onLayout={e => setW(Math.min(e.nativeEvent.layout.width, 320))} style={{ width: '100%', alignItems: 'flex-start', marginTop: S.xs }}>
@@ -40,6 +42,7 @@ export function DrawPad({ strokes, onChange }: { strokes: DrawStroke[]; onChange
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>{COLORS.map((c, i) => <Pressable key={c} onPress={() => setColor(c)} accessibilityRole="button" accessibilityLabel={`${$t("app.lib.colourName.pen", "Pen colour")} ${i + 1}: ${colourName(c)}`} hitSlop={4} accessibilityState={{ selected: color === c }} style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: c, borderWidth: color === c ? 3 : 1, borderColor: color === c ? C.violet : C.line }} />)}</View>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>{SIZES.map(([n, s]) => <Chip key={n} label={n} active={size === s} onPress={() => setSize(s)} />)}</View>
     {drawOn ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>{TOOLS.map(k => <Chip key={k} label={TOOL_NAME[k]} active={tool === k} onPress={() => setTool(k)} />)}{OPACITY.map(([n, o]) => <Chip key={n} label={n} active={opacity === o} onPress={() => setOpacity(o)} />)}</View> : null}
+    <SnapBar snap={snap} onKeep={raw => { const l = now.current; if (l.length) onChange([...l.slice(0, -1), { ...l[l.length - 1], pts: raw }]); }} />
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>
       <Btn small kind="ghost" title={$t("app.components.DrawPad.undo", "Undo")} disabled={!strokes.length} onPress={() => onChange(strokes.slice(0, -1))} />
       <Btn small kind="ghost" title={$t("app.components.DrawPad.clear", "Clear")} disabled={!strokes.length} onPress={() => onChange([])} />

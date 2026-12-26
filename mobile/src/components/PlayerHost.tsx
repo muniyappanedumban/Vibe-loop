@@ -14,6 +14,7 @@ import { call, online } from '../lib/api';
 import { mediaUri } from '../lib/mediaUri';
 import { PostChapters } from './PostChapters';
 import { has, keepSpeed, useVideoMore, VideoExtras } from './VideoMore';
+import { useLightSignal } from '../lib/lowSignal';
 import { isVideoUrl } from '../lib/uploads';
 import { flash } from '../lib/flash';
 import { clipSource } from '../lib/showUrl';
@@ -61,7 +62,7 @@ let afterCall: (() => void) | null = null; onCallsOver(() => afterCall?.());    
 
 function Playing({ c, it }: { c: P.PlayerCfg; it: P.Item }) {
   const { q, open, playing, stop, prefs } = usePlaying(); const set = usePlaying.setState; const safe = useSafeAreaInsets();
-  const [picked, pick] = useQuality(); const [wifi, setWifi] = useState(true); const vm = useVideoMore(it.hush ? undefined : it.post); const low = useConfig(s => lowBatteryNow(s.cfg)) || (!!vm?.dataSaver && has(vm, 'vidDataSaver') && !wifi);      // vl5 vidDataSaver: smallest picture on mobile data
+  const [picked, pick] = useQuality(); const [wifi, setWifi] = useState(true); const vm = useVideoMore(it.hush ? undefined : it.post); const weak = useLightSignal(), low = useConfig(s => lowBatteryNow(s.cfg)) || weak || (!!vm?.dataSaver && has(vm, 'vidDataSaver') && !wifi);      // vl5 vidDataSaver: smallest picture on mobile data
   useEffect(() => NetInfo.addEventListener(n => setWifi(n.type !== 'cellular')), []);
   const { src: url, renditions } = useStream(it.uri, (q, all) => P.sizeFor(q, all, { maxHeight: c.limits.maxHeight, wifiHd: prefs.wifiHd, wifi, low }));
   const [t, setT] = useState(0); const [len, setLen] = useState(0); const [bad, setBad] = useState(false); const [speed, setSpeed] = useState(1); const [muted, setMuted] = useFlickMuted();   // one remembered sound choice for every player

@@ -233,6 +233,8 @@ def test_every_other_door_to_a_business_is_under_business():
         "biz_plan.py:decide /admin/message-plans/{owner}/{pid}/{what}", "biz_plan.py:desk /admin/message-plans", "biz_plan.py:drop /me/message-plans/{pid}", "biz_plan.py:one /me/message-plans/{pid}", "biz_plan.py:plans /me/message-plans", "biz_plan.py:set_rules /admin/message-plans", "biz_plan.py:step /me/message-plans/{pid}/{what}", "biz_plan.py:write /me/message-plans/{pid}",
         "ads_free.py:get_allowed /ads/allowed",      # free ads (vibeloop4, 26 Dec): role_in gives only the caller's own business or team; it answers what they may make, no numbers of the business
         # read by vibeloop1, 26 Dec: a flash sale's waiting room (fair_queue._own: store_of with the "products" role), what runs out soon (store_of with "stock"), resting parts (staff with "config")
+        # turning photos (spin_view._seller: store_of with the "products" role, then the product is this store's own)
+        "spin_view.py:store_look /shop/stores/{sid}/products/{pid}/spin", "spin_view.py:store_set /shop/stores/{sid}/products/{pid}/spin", "spin_view.py:store_drop /shop/stores/{sid}/products/{pid}/spin",
         "fair_queue.py:store_look /shop/stores/{sid}/products/{pid}/room", "fair_queue.py:store_set /shop/stores/{sid}/products/{pid}/room", "stock_ahead.py:look /shop/stores/{sid}/ahead",
         "step_down.py:by_hand /admin/step-down/level", "step_down.py:look /admin/step-down", "step_down.py:put /admin/step-down",
         "post_tools.py:put_wa /me/wa-button",      # WhatsApp button (vibeloop4, 26 Dec): only the person's own short link (links_more.make_short); reaches no business

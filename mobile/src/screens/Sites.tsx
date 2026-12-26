@@ -7,6 +7,7 @@ import { ScrollView, Text, TextInput, View, Share, Linking } from 'react-native'
 import { Header, Screen, Card, Btn, LoadState, useToast } from '../components/UI';
 import { call, online, ApiError } from '../lib/api';
 import { t as $t } from '../lib/config';
+import { usePhotoPair } from '../engines/photoPair';
 import { usePulled } from '../lib/usePulled';
 import { dateTime } from '../lib/locale';
 import { payTitle, usePayShown } from '../lib/payShown';
@@ -56,7 +57,7 @@ function Editor({ m, site, onDone, show }: { m: Mine; site: Partial<Site> & { ki
   const [f, setF] = useState<Record<string, string>>(site.fields ?? {});
   const [pages, setPages] = useState(site.pages?.length ? site.pages : [{ name: 'Home', blocks: [] as Block[] }]);
   const [links, setLinks] = useState(site.links ?? []); const [search, setSearch] = useState(!!site.search); const [busy, setBusy] = useState(false); const [notes, setNotes] = useState<string[]>([]);
-  const many = site.kind === 'business' || site.kind === 'portfolio';
+  const many = site.kind === 'business' || site.kind === 'portfolio', photo = usePhotoPair('sites');
   const ask = async (key: string, mode: 'tidy' | 'shorter' | 'formal') => {
     try { const r = await call<{ text: string }>('POST', '/me/sites/raji', { text: f[key] ?? '', ask: mode }); setF({ ...f, [key]: r.text }); show($t('app.screens.Sites.raji_done', 'RAJI suggested a change: keep it or edit it')); }
     catch (e: any) { show(e.message, 'err'); } };
@@ -70,7 +71,7 @@ function Editor({ m, site, onDone, show }: { m: Mine; site: Partial<Site> & { ki
   return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: S.md, gap: S.sm }}>
     <Text style={T.h2}>{kindNames()[site.kind]}</Text>
     <Field label={site.kind === 'business' ? $t(K + 'business_name', 'Business name') : $t(K + 'name', 'Name')} value={title} onChange={setTitle} />
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{m.looks.map(l => <Btn key={l} small kind={l === look ? undefined : 'ghost'} title={lookNames()[l] ?? l} onPress={() => setLook(l)} />)}</View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{m.looks.map(l => <Btn key={l} small kind={l === look ? undefined : 'ghost'} title={lookNames()[l] ?? l} onPress={() => setLook(l)} />)}{photo || look.startsWith('photo:') ? <Btn small icon="image" kind={look.startsWith('photo:') ? undefined : 'ghost'} title={$t('app.engines.Colours.mine', 'From my photo')} onPress={() => { if (photo) setLook(photo); }} /> : null}</View>
     {fieldsOf(site.kind).map(([k, label]) => <View key={k} style={{ gap: 4 }}>
       <Field label={label} value={f[k] ?? ''} onChange={v => setF({ ...f, [k]: v })} many={['summary', 'experience', 'education', 'about'].includes(k)} />
       {m.raji && (f[k] ?? '').length > 20 ? <View style={{ flexDirection: 'row', gap: 6 }}>

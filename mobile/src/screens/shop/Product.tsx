@@ -1,6 +1,7 @@
 import { GroupStart } from '../../shop/NextShop';
 import { toIsoDate } from '../../lib/whenField';
 import { BestBeforeLine } from '../../shop/Gap20';
+import { TurnRound } from '../../engines/Spin';      // photos from all sides that turn with the finger (spin_view.py, OFF)
 import { RoomCard } from '../../engines/Room';      // waiting room of a flash sale (fair_queue.py, OFF)
 import { RunsSmall } from '../../handy/live/Shop';
 import { ShopHeader as Header } from './bits';
@@ -43,7 +44,7 @@ export function ShopProduct({ route, navigation }: any) {
     : <><Btn style={{ flexGrow: 1 }} kind="ghost" title={$t("app.screens.shop.Product.add_to_cart", "Add to cart")} disabled={!buy || busy} onPress={() => add(false)} /><Btn style={{ flexGrow: 1 }} title={$t("app.screens.shop.Product.buy_now", "Buy now")} disabled={!buy || busy} onPress={() => add(true)} /></>}
     {d.orderWays.includes('store') && !shut ? <Btn style={{ flexGrow: 1 }} kind="ghost" title={$t('app.shop.way_store', 'Order in the shop’s chat')} disabled={busy} onPress={() => run(() => askShop(navigation, d.store.id, d.id))} /> : null}
     {went ? <Btn small kind="ghost" title={$t('app.shop.i_bought', 'I bought it: add to My orders')} disabled={busy} onPress={() => run(async () => { await shop.bought(d.id); setWent(false); show($t('app.shop.bought_ok', 'It is in My orders now')); })} /> : null}</View>;
-  const left = <View style={{ flex: wide ? 1 : undefined }}>{isVideo(big) ? <Pressable accessibilityRole="button" accessibilityLabel={$t('app.shop.see_video', 'See the video')} onPress={() => setSee({ currentKey: big!, items: [{ key: big!, kind: 'video', uri: mediaUri(big!) ?? big! }] })}><Pic uri={big} ratio={wide ? 1 : 1.25} /></Pressable> : <Pic uri={big} kind={d.kind} ratio={wide ? 1 : 1.25} name={d.name} />}
+  const left = <View style={{ flex: wide ? 1 : undefined }}>{isVideo(big) ? <Pressable accessibilityRole="button" accessibilityLabel={$t('app.shop.see_video', 'See the video')} onPress={() => setSee({ currentKey: big!, items: [{ key: big!, kind: 'video', uri: mediaUri(big!) ?? big! }] })}><Pic uri={big} ratio={wide ? 1 : 1.25} /></Pressable> : <TurnRound id={id} name={d.name} ratio={wide ? 1 : 1.25} at={pic}><Pic uri={big} kind={d.kind} ratio={wide ? 1 : 1.25} name={d.name} /></TurnRound>}
     {pics.length > 1 ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm, paddingVertical: S.sm }}>{pics.map((p, i) => <Pressable key={i} onPress={() => setPic(i)} accessibilityRole="button" accessibilityLabel={$t('app.shop.picture_n', 'Picture {n}').replace('{n}', String(i + 1))} accessibilityState={{ selected: i === pic }} style={{ borderRadius: 14, borderWidth: 2, borderColor: i === pic ? C.violet : 'transparent' }}><Pic uri={p} size={60} /></Pressable>)}</ScrollView> : null}</View>;
   const right = <View style={{ flex: wide ? 1 : undefined }}>
     <View style={gap}>{d.flash ? <FlashLine f={d.flash} /> : null}<Price price={price === null ? null : price + extra} was={was === null ? null : was + extra} big />{d.gst && price !== null ? <Text style={T.small}>{$t("app.screens.shop.Product.gst_is_included", "GST is included")}</Text> : null}</View>

@@ -19,7 +19,8 @@ import { onEvent, useRealtime } from '../lib/realtime';
 import { savePng } from '../lib/savePng';
 import { useChat } from './useChat';
 import { decrypt, encryptFor, type Enc } from './e2ee';
-import { addMark, boardSize, inkOn, isNight, keyNote, lastOf, makeMark, MAX_WORDS, newBoard, NIGHT, openMark, PAPER, PENS, rainbow, readKeyNote, sealMark, stays, WIDTHS, type Glow, type Mark, type Sealed } from './boardCore';
+import { SnapBar, useSnap } from '../engines/Snap';
+import { addMark, boardSize, inkOn, isNight, keyNote, lastOf, makeMark, MAX_WORDS, newBoard, NIGHT, openMark, PAPER, PENS, rainbow, RATIO, readKeyNote, sealMark, stays, WIDTHS, type Glow, type Mark, type Sealed } from './boardCore';
 import { useSwitch } from '../lib/config';
 import { useEngineRun } from '../lib/engineRun';
 import { useEngineValues } from '../lib/socialEngines';
@@ -106,12 +107,12 @@ export function BoardBody({ cid, rest = 380, onConfirm }: { cid: string; rest?: 
   const [pen, setPen] = useState(PENS[0]), [size, setSize] = useState(WIDTHS[0][1]), [words, setWords] = useState<string | null>(null), [saving, setSaving] = useState(false); const line = useRef<Pt[] | null>(null); const [, tick] = useState(0);
   const glow = useSwitch('drawGlow'), own = useEngineValues('drawGlow'), { still, save: slow } = useEngineRun('drawGlow'); const people = useChat(s => s.convs.find(c => c.id === cid)?.members); const [kind, setKind] = useState<PenKind>(own.drawPen as PenKind), [thick, setThick] = useState(own.drawThick), [turns, setTurns] = useState(own.drawMirrors), [fade, setFade] = useState(own.drawFade), [more, setMore] = useState(false);
   const g: Glow | undefined = glow ? { k: kind === 'plain' ? undefined : kind, m: turns, f: fade || undefined } : undefined, wide = glow ? thick / 220 : size;
-  const draws = !!b.key && !!b.d?.canDraw, st = useRef({ pen, size: wide, words, w, h, draws, add: b.add, me: b.me, g }); st.current = { pen, size: wide, words, w, h, draws, add: b.add, me: b.me, g };
+  const snap = useSnap(), draws = !!b.key && !!b.d?.canDraw, st = useRef({ pen, size: wide, words, w, h, draws, add: b.add, me: b.me, g, snap }); st.current = { pen, size: wide, words, w, h, draws, add: b.add, me: b.me, g, snap };
   const pan = useRef(PanResponder.create({
     onStartShouldSetPanResponder: () => st.current.draws, onMoveShouldSetPanResponder: () => st.current.draws, onPanResponderTerminationRequest: () => false,
-    onPanResponderGrant: e => { line.current = [spot(e)]; tick(x => x + 1); },
+    onPanResponderGrant: e => { st.current.snap.now(); line.current = [spot(e)]; tick(x => x + 1); },
     onPanResponderMove: e => { if (!line.current || st.current.words !== null) return; line.current.push(spot(e)); tick(x => x + 1); },
-    onPanResponderRelease: () => { const p = line.current, c = st.current; line.current = null; tick(x => x + 1); const m = p && makeMark(c.me, c.pen, c.size, p, c.words ?? undefined, c.g && { ...c.g, t: Date.now() }); if (m) { c.add(m); if (c.words !== null) setWords(null); } },
+    onPanResponderRelease: () => { const p = line.current, c = st.current; line.current = null; tick(x => x + 1); if (!p) return; const give = (q: Pt[]) => { line.current = null; tick(x => x + 1); const m = makeMark(c.me, c.pen, c.size, q, c.words ?? undefined, c.g && { ...c.g, t: Date.now() }); if (m) { c.add(m); if (c.words !== null) setWords(null); } }; if (c.words !== null) give(p); else c.snap.go(p, RATIO, q => { line.current = q; tick(x => x + 1); }, give); },
     onPanResponderTerminate: () => { line.current = null; tick(x => x + 1); },
   })).current;
   function spot(e: any): Pt { const c = st.current; return [Math.max(0, Math.min(1, e.nativeEvent.locationX / c.w)), Math.max(0, Math.min(1, e.nativeEvent.locationY / c.h))]; }
@@ -135,7 +136,7 @@ export function BoardBody({ cid, rest = 380, onConfirm }: { cid: string; rest?: 
           <SlideBar label={$t(K + 'thick', 'Thickness')} min={2} max={18} step={1} unit="" color={CC.teal} value={thick} onChange={setThick} />
           {more ? <><SlideBar label={$t(K + 'mirrors', 'Mirrors')} min={1} max={10} step={1} unit="" color={CC.teal} value={turns} onChange={setTurns} /><SlideBar label={$t(K + 'fades', 'Fades after')} min={0} max={20} step={1} unit=" s" color={CC.teal} value={fade} onChange={setFade} /><Text style={ct.small}>{fade ? $t(K + 'fades_why', 'Your lines fade for everybody. Words stay.') : $t(K + 'stays_why', 'Your lines stay until somebody takes them away.')}</Text></> : null}</> : null}
         <View style={row}>{(glow ? [] : WIDTHS).map(([n, s]) => <CChip key={n} label={n} active={size === s} onPress={() => setSize(s)} />)}<CChip label={$t(K + 'words', 'Words')} active={words !== null} onPress={() => setWords(words === null ? '' : null)} /></View>
-        {words !== null ? <View style={{ marginTop: S.sm }}><CInput value={words} onChangeText={setWords} maxLength={MAX_WORDS} placeholder={$t(K + 'write', 'Write here, then tap the board')} /></View> : null}</> : <Text style={[ct.small, { marginTop: S.sm }]}>{$t(K + 'look', 'You can look. Only people who can write in this chat can draw.')}</Text>}
+        {words !== null ? <View style={{ marginTop: S.sm }}><CInput value={words} onChangeText={setWords} maxLength={MAX_WORDS} placeholder={$t(K + 'write', 'Write here, then tap the board')} /></View> : <SnapBar snap={snap} as={CChip} onKeep={raw => { const was = lastOf(marks, b.me), m = was && makeMark(b.me, was.c, was.w, raw); if (m) void b.undo().then(() => b.add(m)); }} />}</> : <Text style={[ct.small, { marginTop: S.sm }]}>{$t(K + 'look', 'You can look. Only people who can write in this chat can draw.')}</Text>}
       <View style={row}>{draws ? <CBtn small kind="ghost" title={$t(K + 'undo', 'Undo')} disabled={busy || !lastOf(marks, b.me)} onPress={b.undo} /> : null}<CBtn small kind="ghost" title={$t(K + 'save', 'Save as a picture')} disabled={saving || !marks.length} onPress={save} />
         {d.mine ? <CBtn small kind="ghost" title={$t(K + 'clean', 'Clean the board')} disabled={busy || !marks.length} onPress={b.clean} /> : null}{d.canClose ? <CBtn small kind="ghost" title={$t(K + 'close', 'Close the board')} disabled={busy} onPress={b.close} /> : null}</View>
       <Text style={[ct.small, { marginTop: S.sm }]}>{$t(K + 'by', 'Opened by {a}. Encrypted: LoopVib never sees the drawing.').replace('{a}', d.mine ? $t(K + 'you', 'you') : d.by?.name || $t(K + 'somebody', 'Somebody'))}</Text></View>{toast}</View>;

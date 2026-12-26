@@ -24,6 +24,7 @@ import { Way, decodeLine, fitWay } from '../lib/tripRoute';
 import { addSeen, clearSeen, loadSeen } from '../lib/placeHistory';
 import { call } from '../lib/api';
 import { openLinkSafely } from '../lib/linkSafety';
+import { MistLayer, useMist } from '../engines/Mist';
 import { Side, TravelItem, far, mapLink, useTravelOn } from '../lib/travel';
 import { TravelOff } from '../components/TravelOff';
 import { activeFirst, startLayer } from '../lib/cityMap';
@@ -96,6 +97,7 @@ export function CityMap({ route, navigation }: any) {
   const [dir, setDir] = useState(false); const [way, setWay] = useState<At[]>([]);      // directions inside the map (travelRoute, OFF)
   useEffect(() => { setDir(false); }, [sel?.id]);
   const onWay = (x: Way | null) => { const pts = x ? decodeLine(x.line) : []; setWay(pts); const f = fitWay(pts, w, H); if (f) { setMid(f.mid); setZ(f.z); } };
+  const fogOn = useSwitch('exploreFog'), [fog, setFog] = useState(false), mist = useMist(fogOn && fog);      // squares that clear where one has been: on this phone only (engines/Mist.tsx, OFF)
   const toMe = async () => { const c = await myPlace(); if (c) { setMid(c); setZ(NEAR_ZOOM); } };
   const myPlace = async (): Promise<At | null> => { setLocating(true);
     try { const Location = require('expo-location'); const perm = await askPlace(Location);
@@ -148,6 +150,7 @@ export function CityMap({ route, navigation }: any) {
           <Chip label={$t('app.screens.CityMap.mark_hours', 'Save hours')} onPress={() => markNote.trim() && addMark('hours')} /></View> : null}
         <AskRajiBtn about={$t('app.screens.CityMap.raji', 'Help me with the map: places, marks and routes near me')} />
         {makerOn ? <Chip label={$t('app.screens.TripStory.make', 'Make trip story')} icon="play" onPress={() => navigation.navigate('TripStory')} /> : null}
+        {fogOn ? <Chip label={$t('app.engines.Mist.chip', 'My map in the mist')} icon="eye" active={fog && mist.k.on} onPress={() => (mist.k.on ? setFog(!fog) : navigation.navigate('MistMap', { side }))} /> : null}
         {rainOn ? <Chip label={$t('app.screens.CityMap.rain_roads', 'Rain and roads')} icon="pin" active={extra?.k === 'rain'} onPress={() => showExtra('rain')} /> : null}
         {layers.map(l => <Chip key={l} label={LAYER_NAMES[l] ?? l} icon={l === 'places' ? 'pin' : 'layers'} active={layer === l} onPress={() => { setLayer(l); setFlt({}); setSel(null); }} />)}
       </View> : null}
@@ -196,6 +199,7 @@ export function CityMap({ route, navigation }: any) {
         <View pointerEvents="box-none" style={{ position: 'absolute', left: pl.left, top: pl.top, width: pl.w, height: pl.h, transform: up ? [{ perspective: TILT.perspective }, { rotateX: `${TILT.deg}deg` }] : undefined }}>
         {tiles.map(t => { const u = src(t); return u ? <Image key={`${t.z}/${t.x}/${t.y}`} source={{ uri: u }} accessible={false} style={{ position: 'absolute', left: t.left, top: t.top, width: TILE + 0.5, height: TILE + 0.5 }} /> : null; })}
         <RouteLine pts={way} mid={mid} z={z} w={w} h={H} />
+        {fog && mist.k.on ? <MistLayer seen={mist.k.seen} mid={mid} z={z} w={pl.w} h={pl.h} me={mist.me} pulse={mist.fresh.at} /> : null}
         {pins.map(p => <Pressable key={p.i.id} onPress={() => pickPin(p.i)} accessibilityRole="button" accessibilityLabel={`${p.i.name}, ${word(p.i.kind)}`} hitSlop={8}
           style={{ position: 'absolute', left: p.left - 15, top: p.top - 30, width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: sel?.id === p.i.id ? C.pink : C.violet, borderWidth: 2, borderColor: '#fff', transform: up ? [{ rotateX: `-${TILT.deg}deg` }] : undefined }}>
           <Icon name="pin" size={15} color="#fff" /></Pressable>)}
