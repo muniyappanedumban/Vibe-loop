@@ -1,4 +1,4 @@
-"""The LoopVib letters: one file per script, open to all, and both switches start OFF."""
+"""The LoopVib letters: one file per script, open to all, and both switches are ON for everybody."""
 from app.config_resolver import BASE
 
 
