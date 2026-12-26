@@ -11,6 +11,7 @@ import { call } from '../lib/api';
 import { useNewest } from '../lib/newest';
 import { t as $t, useConfig } from '../lib/config';
 import { ago, bars, dayLabel, stars, waitingFirst, type Customer, type Numbers, type Review, type Totals } from '../lib/businessMore';
+import { RateRing } from '../components/RateRing';
 
 const K = 'app.screens.BusinessMore.';
 const useOn = (k: string) => useConfig(x => (x.cfg.features as any).loopvibBusiness === true && (x.cfg.features as any)[k] === true);
@@ -89,7 +90,7 @@ export function BusinessReviewBlock({ id }: { id: string }) {
     <Text style={T.h3}>{$t(K + 'reviews', 'Reviews')}{d.count ? `  ${stars(d.avg ?? 0)} ${d.avg} · ${d.count}` : ''}</Text>
     {d.items.slice(0, 5).map(r => <View key={r.id} style={{ marginTop: S.sm }}><Text style={T.small}>{stars(r.rating)}  {r.author?.name ?? ''}</Text>{r.text ? <Text style={T.body}>{r.text}</Text> : null}
       {r.reply ? <Text style={[T.small, { color: C.inkSoft, marginTop: 2 }]}>{$t(K + 'business_says', 'The business answered')}: {r.reply.text}</Text> : null}</View>)}
-    <View style={{ flexDirection: 'row', gap: 6, marginTop: S.sm }}>{[1, 2, 3, 4, 5].map(n => <Btn key={n} small kind={n <= rating ? 'prism' : 'ghost'} title={`${n} ★`} onPress={() => setRating(n)} />)}</View>
+    <RateRing value={rating} onPick={setRating}><View style={{ flexDirection: 'row', gap: 6, marginTop: S.sm }}>{[1, 2, 3, 4, 5].map(n => <Btn key={n} small kind={n <= rating ? 'prism' : 'ghost'} title={`${n} ★`} onPress={() => setRating(n)} />)}</View></RateRing>
     <Field label={$t(K + 'your_review', 'Your review (optional words)')} value={text} onChangeText={setText} multiline maxLength={1000} />
     <Btn small title={d.mine ? $t(K + 'change_review', 'Change my review') : $t(K + 'send_review', 'Send my review')} disabled={busy || !rating} onPress={send} style={{ alignSelf: 'flex-start' }} />
     {toast}

@@ -13,6 +13,7 @@ import { MomentArt } from '../components/MomentArt';
 import { sendReport, ReportState, reportWords } from '../lib/report';
 import { barcode, bestPick, cleanLink, Want } from '../lib/worthitRules';
 import { chosenOf, NO_BEST, Product, ratingLine, Reviews, shared, toItem, useCompare } from '../lib/worthitApp';
+import { RateRing } from '../components/RateRing';
 
 const SENT = 'Your review is posted', REDONE = 'Your review is changed', GONE = 'Deleted', BAD_LINK = 'Enter a full https link to the product page', BAD_CODE = 'That barcode doesn’t add up. Please check the digits';
 const words = (e: any) => e?.message || 'That did not work. Please try again.';
@@ -91,7 +92,7 @@ function ReviewPart({ id, me }: { id: string; me: string | null }) {
           </Card></Ev>
         ))}
         <Text style={[T.body, { marginTop: 8 }]}>{mine ? 'Write it again (replaces yours)' : 'Your review'}</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 }}>{[1, 2, 3, 4, 5].map(n => <Ev key={n} motionKey="both.moment_worthit_57" kind="pop" when={stars === n} trigger={stars}><Chip label={`${n}`} active={stars === n} onPress={() => { setLow(n < stars); setStars(n); }} /></Ev>)}{low && stars ? <MomentArt motionKey="both.moment_worthit_58" trigger={stars} size={28} /> : null}</View>
+        <RateRing value={stars} onPick={n => { setLow(n < stars); setStars(n); }}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 }}>{[1, 2, 3, 4, 5].map(n => <Ev key={n} motionKey="both.moment_worthit_57" kind="pop" when={stars === n} trigger={stars}><Chip label={`${n}`} active={stars === n} onPress={() => { setLow(n < stars); setStars(n); }} /></Ev>)}{low && stars ? <MomentArt motionKey="both.moment_worthit_58" trigger={stars} size={28} /> : null}</View></RateRing>
         {text.trim() ? <MomentArt motionKey="both.moment_worthit_59" size={28} /> : null}
         <Field label={$t("app.screens.WorthIt.what_you_found_optional", "What you found (optional)")} value={text} onChangeText={setText} maxLength={1000} multiline />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}><Toggle value={gifted} onChange={setGifted} label={$t("app.screens.WorthIt.i_got_it_for_free", "I got it for free")} /><Text style={[T.body, { flex: 1 }]}>{$t("app.screens.WorthIt.i_got_it_for_free", "I got it for free")}</Text></View>

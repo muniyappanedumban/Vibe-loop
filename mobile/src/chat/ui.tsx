@@ -1,7 +1,7 @@
 import { tileOf } from '../theme/loopRules';
 import { useHeldTip } from '../components/ButtonTips';
 import { vfs, vsp } from '../theme/tokens';
-import { NightBand, OnBand, useNight } from './night/NightKit';
+import { NightBand, OnBand, useNight } from './night/NightKit'; import { InPill, LoopHead } from './night/LoopHead';
 import { tellPress } from '../lib/tellPress';
 import { PAGE_COL } from '../lib/sheetRoom';
 import { clockTime, date } from '../lib/locale';
@@ -14,7 +14,7 @@ import { useStyles } from '../theme/useStyles';
 import { StatusVeil } from '../components/StatusVeil';
 import { useSkyline } from '../theme/skylineHooks';
 import { glassCard } from '../theme/skylineGlass';
-import { boxOf, mainOf, pickOf } from '../theme/skyline';
+import { boxOf, loopWorn, mainOf, pickOf } from '../theme/skyline';
 import { LoopSwitch } from '../components/LoopSwitch';
 import { SkyGlassGround } from '../components/SkyGlassGround';
 import { skyHue, noGreen } from '../theme/skylineTheme';
@@ -75,7 +75,7 @@ export function CScreen({ children, scroll = true, grow, bottom = 120, onRefresh
 // Module switch on its own row; the screen title shares the next row with the action icons, so nothing spills off 320dp phones.
 /** v7 Hush home header (every Hush tab): one calm floating card — Me · Glow⇄Hush · tab actions — then the big title. */
 type TopProps = { title: string; sub?: string; right?: React.ReactNode; onTitleLongPress?: () => void };
-export function CTop(p: TopProps) { const night = useNight(); const nav = useNavigation<any>(); return <>{night ? <NightBand title={p.title} sub={p.sub} right={<><View style={{ width: 176, flexShrink: 1, minWidth: 96 }}><DSwitch active="chat" dark /></View>{p.right}</>} logo onLongPress={p.onTitleLongPress} /> : <CTopClassic {...p} />}<ActingAsChip navigation={nav} side="hush" /></>; }      // UX gap 9: who you are, under every Hush tab's bar (actingAsChip, OFF)
+export function CTop(p: TopProps) { const night = useNight(); const nav = useNavigation<any>(); return <>{loopWorn() ? <LoopHead title={p.title} sub={p.sub} right={<><View style={{ width: 176, flexShrink: 1, minWidth: 96 }}><DSwitch active="chat" /></View>{p.right}</>} logo onLongPress={p.onTitleLongPress} /> : night ? <NightBand title={p.title} sub={p.sub} right={<><View style={{ width: 176, flexShrink: 1, minWidth: 96 }}><DSwitch active="chat" dark /></View>{p.right}</>} logo onLongPress={p.onTitleLongPress} /> : <CTopClassic {...p} />}<ActingAsChip navigation={nav} side="hush" /></>; }      // UX gap 9: who you are, under every Hush tab's bar (actingAsChip, OFF)
 function CTopClassic({ title, sub, right, onTitleLongPress }: TopProps) {
   const s = useStyles(makeS, 'chat.ui');      // R190: built from the live tokens (Skyline switch, no restart)
   const nav = useNavigation<any>(); const me = useSession(x => x.accounts.find(a => a.id === x.activeId));
@@ -97,9 +97,10 @@ function CTopClassic({ title, sub, right, onTitleLongPress }: TopProps) {
     </View>
   );
 }
-export function CHeader({ title, sub, right, mark, onBack }: { /** back to a view inside this page, not the page before it */ onBack?: () => void; title: string; sub?: string; right?: React.ReactNode; mark?: React.ReactNode }) {
+export function CHeader({ title, sub, right, mark, onBack, face }: { /** the top of one chat: with the face, a floating pill in the LoopVib look */ face?: React.ReactNode; /** back to a view inside this page, not the page before it */ onBack?: () => void; title: string; sub?: string; right?: React.ReactNode; mark?: React.ReactNode }) {
   const nav = useNavigation<any>(); const shown = useLexTitle(title); const rise = usePageMotion(); const sky = useSkyline('hush'); const night = useNight();
   // Approved C/D look (owner 19 Dec): the header is a band of sky with white words.
+  if (loopWorn()) return <LoopHead title={shown} sub={sub ? lexText(sub) : undefined} mark={mark} right={right} face={face} onBack={onBack || nav.canGoBack() ? (onBack ?? (() => nav.goBack())) : undefined} />;
   if (night) return <NightBand title={shown} sub={sub ? lexText(sub) : undefined} mark={mark} right={right} onBack={onBack || nav.canGoBack() ? (onBack ?? (() => nav.goBack())) : undefined} />;
   // R190 full rebuild (Hush): the kit's header shape. Round quiet back button, title left in the heading face, note under it.
   if (sky) return (
@@ -122,17 +123,17 @@ export function CHeader({ title, sub, right, mark, onBack }: { /** back to a vie
   );
 }
 export function CIconBtn({ name, onPress, label, badge, tint = CC.ink, size: size0 = 42 }: { name: ChatIconName; onPress?: () => void; label: string; badge?: number; tint?: string; size?: number }) {
-  const held = useHeldTip(label), size = useBtnSize(size0); const band = React.useContext(OnBand);
+  const held = useHeldTip(label), size = useBtnSize(size0); const band = React.useContext(OnBand), pill = React.useContext(InPill), loop = loopWorn(), glassC = useSkyline('hush')?.glass;
   const s = useStyles(makeS, 'chat.ui');      // R190: built from the live tokens (Skyline switch, no restart)
   return (
-    <Pressable onPress={onPress} onLongPress={held} accessibilityRole="button" accessibilityLabel={label} hitSlop={size < 44 ? (44 - size) / 2 : undefined} style={({ pressed }) => [{ width: size, height: size, borderRadius: ctl() ? Math.min(size / 2, ctl()!.r) : 14, backgroundColor: CC.surface, borderWidth: 1, borderColor: CC.line, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 }, band && { borderRadius: size / 2, backgroundColor: '#ffffff2e', borderColor: '#ffffff47' }]}>
+    <Pressable onPress={onPress} onLongPress={held} accessibilityRole="button" accessibilityLabel={label} hitSlop={size < 44 ? (44 - size) / 2 : undefined} style={({ pressed }) => [{ width: size, height: size, borderRadius: ctl() ? Math.min(size / 2, ctl()!.r) : 14, backgroundColor: CC.surface, borderWidth: 1, borderColor: CC.line, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 }, loop && { borderRadius: size / 2 }, loop && glassC && { backgroundColor: glassC.fill, borderColor: glassC.line }, loop && pill && { backgroundColor: 'transparent', borderColor: 'transparent' }, band && { borderRadius: size / 2, backgroundColor: '#ffffff2e', borderColor: '#ffffff47' }]}>
       <ChatIcon name={name} size={20} color={band ? '#fff' : tint} />
       {badge ? <View style={s.badge}><Text style={s.badgeT}>{badge}</Text></View> : null}
     </Pressable>
   );
 }
 /** The corner of a person's picture in this design. */
-export const faceR = (size: number) => size * (eleven()?.face ?? (eleven() ? 0.5 : 0.36));
+export const faceR = (size: number) => size * (loopWorn() ? 0.5 : eleven()?.face ?? (eleven() ? 0.5 : 0.36));
 export function CAvatar({ name, h = 180, size = 44, ring, online: on, uri }: { name: string; h?: number; size?: number; ring?: boolean; online?: boolean; uri?: string | null }) {
   const s = useStyles(makeS, 'chat.ui');      // R190: built from the live tokens (Skyline switch, no restart)
   const skyDot = useSkyline('hush')?.c.accent;   // no green under Skyline (vibeloop6 sweep): the online dot takes the Hush accent
