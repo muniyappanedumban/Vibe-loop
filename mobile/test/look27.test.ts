@@ -25,5 +25,5 @@ test('white words can be read on the sky of every hour', () => {
   for (let h = 0; h < 24; h += 0.5) for (const c of skyOf(h)) assert.ok(1.05 / (lum(c) + 0.05) >= 3, `${h} ${c}`); assert.deepEqual(skyOf(0), skyOf(23));
 });
 test('off means as before: the row, the cover and the card keep their old parts', () => {
-  assert.match(file('screens/Social.tsx'), /return arc \? <DayArc navigation=\{navigation\} row=\{row\} \/> : row;/); assert.match(file('components/ProfileHero.tsx'), /ground = paint \? plain : <PrintOr/); assert.match(file('engines/LoopPrint.tsx'), /useSwitch\('loopPrint'\)/); assert.match(file('components/ShareProfileCard.tsx'), /print \? <MyCardArt/);
+  assert.match(file('screens/Social.tsx'), /\{arc \? <DayArc navigation=\{navigation\} row=\{row\} \/> : row\}/); assert.match(file('components/ProfileHero.tsx'), /ground = paint \? plain : <PrintOr/); assert.match(file('engines/LoopPrint.tsx'), /useSwitch\('loopPrint'\)/); assert.match(file('components/ShareProfileCard.tsx'), /print \? <MyCardArt/);
 });

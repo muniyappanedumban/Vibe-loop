@@ -49,6 +49,8 @@ ENGINES = [
     ("loopLook", "core", "normal", ["skyline"], "New LoopVib colours", "The new colours and rounder corners on every screen, in light, dark and glass. The app starts again once when this is switched."),
     ("loopLetters", "core", "normal", ["skyline"], "New LoopVib letters", "The Anek letters, made for nine Indian scripts and English. Each phone fetches only the file for its own language (0.1 to 0.7 MB)."),
     ("hangout", "hush", "normal", ["groupCalls"], "Hangout: walk near to hear", "A group voice call as one floor: walk near somebody to hear them well, walk away and they get quiet. Every voice still reaches everyone."),
+    ("chainFilm", "glow", "normal", ["blinkChains"], "Chain film", "A story chain plays as one film: each friend is one piece of a ring, with pause, replay and a tap to a friend's part. Needs story chains."),
+    ("allPages", "core", "normal", [], "All of LoopVib", "One page from the menu: a ring with the open parts of the app, the pages of each, and a search over every page. Closed pages are not shown."),
     ("fiveFeels", "glow", "normal", [], "Five feelings", "A like as before; held a moment it offers Obsessed, Iconic, Crying, Calm and Unreal. The number of likes stays one number."),
     ("moodWheel", "glow", "normal", ["moodSearch"], "Mood wheel in search", "The moods of the search page as a ring to turn. It shows posts of that mood and who made them. Needs the switch Search by mood."),
     ("friendRings", "hush", "normal", [], "Friend rings", "A ring round each friend over the chat list closes when both wrote on the same day. Nothing is lost when it stays open."),

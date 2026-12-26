@@ -105,7 +105,7 @@ const mb = (b: number) => sizeText(b) || '0 KB';
 // ---------------- hub ----------------
 import { SettingsFinder, SettingsSearchToggle } from '../../screens/SettingsFinder';
 import { count } from '../../lib/plural';
-const MARK_NAME: Record<string, string> = { ticks: 'Ticks', rings: 'Rings', face: 'Their face', words: 'Words' };
+const MARK_NAME: Record<string, string> = { ticks: 'Ticks', rings: 'Rings', face: 'Their face', words: 'Words', loop: 'Loop' };
 export function HushSettings({ navigation, route }: any) {
   const simple = useSimple() && route?.params?.full !== true;   // Simple LoopVib: the same 8 groups as Glow; "All settings" opens this page in full
   const on = useFeature('hushSettings'); const sess = useSession(); const p = useChat(s => s.profile); const { st } = useHush();

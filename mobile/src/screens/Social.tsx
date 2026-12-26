@@ -18,6 +18,7 @@ import { AddYoursCard } from '../components/StoryMore';
 import { StoryLine } from '../components/StoryLine';
 import { HandSigns, useHandSigns, type HandAct } from '../engines/HandSigns';
 import { HandsFreeChip, QuizSays, quizWord, useHandsFree } from './MoreParts';
+import { LightStatusBar } from '../components/LightStatusBar';
 import { hideBars } from '../lib/videoBars';
 import { play, usePlayerCfg, usePlaying } from '../lib/playingNow';
 import { videosFor } from '../lib/playing';
@@ -199,6 +200,7 @@ import { WordsUnder } from '../engines/PictureWords';
 import { SignNote } from '../engines/EditedSigns';
 import { MadeGameCard } from '../engines/Games';
 import { DayArc } from '../engines/DayArc';
+import { HangDoor } from '../chat/HangDoor';
 import { FeelDial, FeelFace, FeelStrip, feelWays, isFeel } from '../engines/Feels';
 import { flicksPath } from '../lib/chatExtras';
 import { num } from '../lib/locale';
@@ -211,7 +213,7 @@ function OpenMapTag({ lat, lng, navigation }: { lat: number; lng: number; naviga
 }
 const tileSide = () => Math.round(Dimensions.get('window').width * 0.47);
 /** The day arc (dayArc, OFF) stands where the row stood; the row stays for days without stories and for more people than fit. */
-export function SparkRow({ navigation }: any) { const arc = useSwitch('dayArc'), row = <StoryRow navigation={navigation} />; return arc ? <DayArc navigation={navigation} row={row} /> : row; }
+export function SparkRow({ navigation }: any) { const arc = useSwitch('dayArc'), row = <StoryRow navigation={navigation} />; return <>{arc ? <DayArc navigation={navigation} row={row} /> : row}<HangDoor navigation={navigation} /></>; }
 function StoryRow({ navigation }: any) {
   const sp = useSocial(s => s.sparks); const seen = useSocial(s => s.seenSparks); const me = useStore(s => s.user);
   const al = avatarLook(design(), 66); const sq = al ? { borderRadius: al.radius } : null;   // the ring follows the picture's shape
@@ -916,6 +918,7 @@ export function Motion({ navigation }: any) {
       {pullErr ? <Text accessibilityRole="alert" style={{ position: 'absolute', top: ins.top + 80, alignSelf: 'center', color: readable(C.danger), backgroundColor: C.danger, borderRadius: 12, overflow: 'hidden', paddingHorizontal: S.md, paddingVertical: vsp(5), fontWeight: '700' }}>{$t("app.screens.Social.couldn_t_refresh_pull_to_try_again", "Couldn’t refresh. Pull to try again.")}</Text> : null}
       <OfflinePill style={{ position: 'absolute', top: ins.top + 50, left: 20 }} />
       {simple || clean ? null : <View style={{ position: 'absolute', top: ins.top + 50, right: 16 }}><SearchEntry navigation={navigation} from="flicks" dark /></View>}
+      <LightStatusBar />
       {clean ? null : <HandsFreeChip hf={hf} top={handsTop} />}
       {signsOn && focused ? <HandSigns top={signsTop} onAct={bySign} /> : null}
       {hint && !clean && reels.length > 1 ? <SwipeHint /> : null}

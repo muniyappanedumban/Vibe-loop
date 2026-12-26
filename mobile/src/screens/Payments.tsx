@@ -1,3 +1,4 @@
+import { PayCard, PayRing, useMoneyTop } from '../components/MoneyTop';
 import { vfs, vsp } from '../theme/tokens';
 import { linkInk } from '../lib/linkInk';
 import { sectionOn } from '../lib/sectionSwitches';
@@ -40,13 +41,13 @@ export { openPaymentResult } from '../lib/payResult';
 const ORDERS = '/me/orders?limit=50';
 export const Payments = moneyPage('payments', PaymentsBody);
 function PaymentsBody({ navigation }: any) {
-  const { go } = useMoneyTab(); const ml = useMoneyLook(); const sells = usePayShown('product'); const planKind = usePayShown('subscription'); const anyKind = usePayShown(PAY_KINDS); const plans = useConfig(s => s.cfg.features.money === true && s.cfg.features.subscriptions === true) && planKind;
+  const { go } = useMoneyTab(); const loop = useMoneyTop(); const ml = useMoneyLook(); const sells = usePayShown('product'); const planKind = usePayShown('subscription'); const anyKind = usePayShown(PAY_KINDS); const plans = useConfig(s => s.cfg.features.money === true && s.cfg.features.subscriptions === true) && planKind;
   const [d, setD] = useState<{ orders: Order[]; next?: number | null } | null>(null); const rows = d?.orders; const [err, setErr] = useState<string | null>(null);
   const load = useCallback(() => { setErr(null); if (!online()) { setErr($t('app.screens.Payments.offline', 'You’re offline. Connect and try again.')); return; }
     call<{ orders: Order[]; next?: number | null }>('GET', ORDERS).then(setD).catch(e => setErr(e.message)); }, []);
   usePulled(() => load());
   useEffect(() => { load(); }, [load]); const many = `${rows?.length ?? 0}${d?.next ? '+' : ''}`;
-  const row = (o: Order) => { const p = phaseOf(o); return <Row key={o.id} icon={p === 'paid' || p === 'part_back' ? 'check' : p === 'failed' || p === 'cancelled' ? 'close' : 'cash'} title={`${o.label} · ${inr(o.amount)}`}
+  const row = (o: Order) => { const p = phaseOf(o); if (loop) return <PayCard key={o.id} who={o.label} title={o.label} sub={`${payShort(p, $t)}${o.testMode ? `, ${$t('app.screens.Payments.test', 'test')}` : ''}, ${when(o.at)}`} amount={inr(o.amount)} onPress={() => navigation.navigate('PaymentResult', { orderId: o.id })} />; return <Row key={o.id} icon={p === 'paid' || p === 'part_back' ? 'check' : p === 'failed' || p === 'cancelled' ? 'close' : 'cash'} title={`${o.label} · ${inr(o.amount)}`}
     sub={`${payShort(p, $t)}${o.testMode ? ` · ${$t('app.screens.Payments.test', 'test')}` : ''} · ${when(o.at)}`} onPress={() => navigation.navigate('PaymentResult', { orderId: o.id })} />; };
   return (
     <Screen>
@@ -117,6 +118,7 @@ export function PaymentResult({ route, navigation }: any) {
       {toPay ? null : <Card style={{ alignItems: 'center', gap: 6, paddingVertical: vsp(24) }}>
         <View accessibilityLiveRegion="polite" style={{ alignItems: 'center', gap: 6 }}>
           {ph === 'checking' || (ph === 'unpaid' && watch) ? <RupeeSpinner motionKey="both.paying" /> : null}
+          <PayRing phase={ph} />
           {o.status === 'paid' ? <Stamp motionKey="both.payment_confirmed"><Text style={{ fontSize: vfs(34), color: TONE.paid }} accessibilityElementsHidden>₹<SkyGlyph name="check" off="✓" size={34} /></Text></Stamp> : null}
           <Shake motionKey="both.payment_failed" trigger={bad ? ph : null}>
           <Text style={[T.h2, { textAlign: 'center', color: skyOn && o.status === 'paid' ? C.money : TONE[o.status] }]} accessibilityRole="header">{title}</Text></Shake>

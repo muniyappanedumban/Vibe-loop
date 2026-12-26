@@ -1,5 +1,6 @@
 // LoopVib Business: the one way in (features.loopvibBusiness, OFF). GET /business/home lists the business parts that are on for this
 // person; each row opens the screen that already serves it. With the master off this screen and its entry do not exist for anyone.
+import { HubTiles } from '../components/HubTiles';
 import React, { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -26,7 +27,7 @@ export function BusinessHub() {
     {h ? <Card><ToggleRow label={$t(K + 'mine', 'Use Business on this account')} value={h.on} onChange={(v: boolean) => { setH({ ...h, on: v }); call('PUT', '/business/me', { on: v }).then(load).catch(e => { setH({ ...h, on: !v }); setErr(e?.message ?? $t('app.common.not_saved', 'Not saved')); }); }} />
       {h.note ? <Text style={[T.small, { color: C.inkSoft, marginTop: S.xs }]}>{h.note}</Text> : null}</Card> : null}
     {grouped(rows).map(([g, list]) => <Section key={g} title={g === 'shop' ? $t(K + 'g_shop', 'Shop') : g === 'customers' ? $t(K + 'g_customers', 'Customers') : $t(K + 'g_numbers', 'Reviews and numbers')}>
-      <Card>{list.map(p => <Row key={p.id} icon={partIcon(p.id)} title={p.name} sub={p.sub} onPress={() => navigation.navigate(p.open)} />)}</Card></Section>)}
+      <HubTiles doors={list.map(p => ({ key: p.id, icon: partIcon(p.id), title: p.name, sub: p.sub, open: () => navigation.navigate(p.open) }))}><Card>{list.map(p => <Row key={p.id} icon={partIcon(p.id)} title={p.name} sub={p.sub} onPress={() => navigation.navigate(p.open)} />)}</Card></HubTiles></Section>)}
     {h && h.on ? <Card>
       {pageOn ? <Row icon="plus" title={$t(K + 'setup', 'Open a business account')} sub={$t(K + 'setup_sub', 'Five small steps: name, page, hours, buttons, check.')} onPress={() => navigation.navigate('BusinessSetup')} /> : null}
       <Row icon="user" title={$t(K + 'mode', 'Personal or business')} sub={$t(K + 'mode_sub', 'Switch how this account is used.')} onPress={() => navigation.navigate('AccountMode')} />

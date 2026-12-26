@@ -1,6 +1,7 @@
 // R136 app half (owner approved R137; contract .coord/R136_CONTRACT_vibeloop4.md; shapes from vibeloop2).
 // My access: what applies to my own account in Glow and in Hush, with the price before any paid step. Wallet: LoopVib credits, never cash.
 // Both strictly OFF: features.access_v2 === true / features.wallet === true (the server also answers 404 while off).
+import { MoneyTop } from '../components/MoneyTop';
 import { TourSpot } from '../components/Tour';
 import { useMoneyLook } from '../lib/moneyLook';
 import { vfs } from '../theme/tokens';
@@ -59,12 +60,12 @@ function WalletBody() {
   if (!on) return <Screen><MoneyHead /><Text style={T.small}>{OFF_WORDS}</Text></Screen>;
   return <Screen><MoneyHead />
     {!w ? <LoadState loading={!err} err={err} onRetry={() => load()} /> : <>
-      <TourSpot id="wallet.balance"><Card style={{ marginBottom: S.sm, ...(ml?.total ?? {}) }}>
+      <TourSpot id="wallet.balance"><MoneyTop who="credits" label={$t("app.screens.MyAccess.available", "Available")} amount={`${w.available} ${$t("app.screens.MyAccess.credits", "credits")}`} note={[w.expired ? `${w.expired} ${$t("app.screens.MyAccess.expired", "expired")}` : '', NOT_CASH, w.eligible.length ? `${$t("app.screens.MyAccess.can_be_used_for", "Can be used for:")} ${w.eligible.join(', ')}` : ''].filter(Boolean).join('\n')} style={{ marginBottom: S.sm }}><Card style={{ marginBottom: S.sm, ...(ml?.total ?? {}) }}>
         <Text style={T.small}>{$t("app.screens.MyAccess.available", "Available")}</Text><Fx on={moCredits} kind="pop" trigger={w.available}><Text style={{ fontSize: vfs(28), fontWeight: '700', color: C.ink }}>{w.available} {$t("app.screens.MyAccess.credits", "credits")}</Text></Fx>
         {w.expired ? <Text style={T.small}>{w.expired} {$t("app.screens.MyAccess.expired", "expired")}</Text> : null}
         <Text style={[T.small, { marginTop: S.sm }]}>{NOT_CASH}</Text>
         {w.eligible.length ? <Text style={[T.small, { marginTop: S.xs }]}>{$t("app.screens.MyAccess.can_be_used_for", "Can be used for:")} {w.eligible.join(', ')}</Text> : null}
-      </Card></TourSpot>
+      </Card></MoneyTop></TourSpot>
       {!w.history.length ? <Text style={T.body}>{$t("app.screens.MyAccess.nothing_added_or_used_yet", "Nothing added or used yet.")}</Text>
         : <Card style={ml?.card}>{w.history.map(e => { const l = walletLine(e); return <Row key={e.id} icon={e.kind === 'credit' ? 'plus' : e.kind === 'expire' ? 'clock' : 'cash'} title={l.title} sub={l.sub} />; })}</Card>}
       {more ? <Btn kind="ghost" title={busy ? $t('app.loading', 'Loading…') : $t('app.wallet.older', 'Older')} disabled={busy} onPress={() => load(w.history[w.history.length - 1]?.at)} style={{ marginTop: S.sm }} /> : null}

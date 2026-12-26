@@ -3,7 +3,7 @@ import { toPaise } from '../shop/storeRules';
 
 export type Person = { id: string; name: string; handle: string };
 export type MoneyRow = { id: string; number: string; way: 'in' | 'out'; amount: number; category: string; day: string; paidBy: string; note: string; party: string; contact: string; photos: string[]; person: Person | null; department: string; state: 'ok' | 'waits' | 'due' | 'no' | 'void'; dueDay: string; late: boolean; repeat: string; by: string; mine: boolean; auto: boolean; why: string };
-export type BookInfo = { id: string; kind: 'person' | 'family' | 'business'; name: string; role: 'owner' | 'manager' | 'adds' | 'sees'; categories: { in: string[]; out: string[] }; departments: string[]; storeId: string | null };
+export type BookInfo = { id: string; kind: 'person' | 'family' | 'business'; name: string; role: 'owner' | 'manager' | 'adds' | 'sees'; categories: { in: string[]; out: string[] }; departments: string[]; storeId: string | null; apiCosts?: boolean };
 export type Limit = { id: string; span: 'day' | 'week' | 'month'; by: 'all' | 'category' | 'person' | 'department'; of: string; amount: number; name?: string; used?: number };
 export type Totals = { in: number; out: number; left: number; toPay: number; toGet: number; categories: { name: string; way: 'in' | 'out'; amount: number; count: number }[]; people: { id: string; name: string; way: 'in' | 'out'; amount: number }[]; departments: { name: string; way: 'in' | 'out'; amount: number }[] };
 export type BookPage = { book: BookInfo; from: string; to: string; totals: Totals; rows: MoneyRow[]; more: boolean; open: MoneyRow[]; waiting: MoneyRow[]; limits: Limit[]; can: { add: boolean; decide: boolean; bills: boolean } };
