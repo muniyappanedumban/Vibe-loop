@@ -75,6 +75,11 @@ export function steps(o: Pick<StoreOrder, 'state' | 'next' | 'service' | 'needs'
   const order: PartState[] = ['accepted', 'packed', 'picked_up', 'delivered', 'came_back', 'refused', 'cancelled'];
   return order.filter(t => o.next.includes(t)).map((to, i) => ({ to, label: L[to]!, kind: to === 'refused' || to === 'cancelled' ? 'no' : i === 0 ? 'main' : 'quiet', asks: to === 'packed' ? 'photo' : to === 'delivered' ? ((o.service === 'collect' ? o.needs?.collect : o.needs?.door) === false ? 'photo' : 'code') : ['refused', 'cancelled', 'came_back'].includes(to) ? 'why' : null }));
 }
+/** The ground of an open store's card: always the same for one kind, always light enough for dark letters. */
+const GROUNDS = ['#FFB21E', '#8FD3FF', '#C8F04A', '#FF8B5A', '#B99CFF', '#19C8B6'];
+export const groundOf = (kind: string): string => GROUNDS[[...kind].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 9973, 7) % GROUNDS.length];
+/** Heights of the bars of a price over time, 10 to 44. */
+export const barsOf = (p: number[]): number[] => { const lo = Math.min(...p), hi = Math.max(...p); return p.map(x => hi === lo ? 27 : Math.round(10 + ((x - lo) / (hi - lo)) * 34)); };
 /** Minutes left to answer; null = no end, 0 = over. */
 export const leftMin = (by: number | null, now = Date.now()): number | null => (by == null ? null : Math.max(0, Math.ceil((by - now) / 60000)));
 export const isoDay = (t = Date.now()): string => new Date(t + 5.5 * 3600_000).toISOString().slice(0, 10);      // the day in India

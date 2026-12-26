@@ -49,7 +49,7 @@ export function ShopAgreement({ route }: any) {
         <Text style={ink}>{daysText(d)}</Text><Text style={T.small}>{`${d.kindName}. ${$t('app.shop.agr.version', 'Version {n}').replace('{n}', String(d.version))}. ${d.where}`}</Text>
         {d.acceptedAt ? <Text style={T.small}>{$t('app.shop.agr.when', 'You said yes on {d}').replace('{d}', dateTime(d.acceptedAt))}</Text> : null}</Card>
       {d.words ? <Card style={{ marginBottom: S.md }}><Text selectable style={ink}>{d.words}</Text></Card> : null}
-      {d.file ? <Card style={{ gap: S.sm, marginBottom: S.md }}><Text style={head}>{$t('app.shop.agr.file', 'The paper')}</Text><View style={wrap}><Btn small kind={mustOpen && d.canAnswer ? 'primary' : 'ghost'} title={$t('app.shop.agr.open', 'Open the paper')} disabled={busy} onPress={open} /></View></Card> : null}
+      {d.file ? <Card style={{ gap: S.sm, marginBottom: S.md }}><Text style={head}>{$t('app.shop.agr.file', 'The paper')}</Text><View style={wrap}><Btn small kind={mustOpen && d.canAnswer ? undefined : 'ghost'} title={$t('app.shop.agr.open', 'Open the paper')} disabled={busy} onPress={open} /></View></Card> : null}
       {d.canAnswer && !refuse ? <Card style={{ gap: S.sm }}><Text style={ink}>{$t('app.shop.agr.ask', 'Read all of it first. Ask somebody you trust if a word is not clear. Nothing counts before your yes.')}</Text>
         {mustOpen ? <Text style={T.small}>{$t('app.shop.agr.open_first', 'Open the paper first, then you can say yes.')}</Text> : null}
         <View style={wrap}><Btn small title={$t('app.shop.agr.yes', 'I read it, yes')} disabled={busy || mustOpen} onPress={yes} /><Btn small kind="ghost" title={$t('app.shop.agr.no', 'No')} disabled={busy} onPress={() => setRefuse(true)} /></View></Card> : null}

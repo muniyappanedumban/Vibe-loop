@@ -34,6 +34,10 @@ export type Problem = { id: string; what: string; text: string; media: string[];
 export type ComesBack = { how: 'buyer_brings' | 'store_collects' | 'courier' | null; when: number | null; at: number; came: number | null; fine?: boolean; note?: string };
 export type Supplier = { id?: string; name: string; phone: string; note: string };
 export type SupplyOrder = { id: string; supplier: string; state: 'open' | 'received' | 'cancelled'; at: number; lines: { sku: string; qty: number; cost: number | null; came: number }[] };
+export type PriceLine = { productId: string; variantId: string; name: string; old: number; new: number };
+/** shopPriceMany (OFF): what a change of all prices would do, or did. */
+export type PricePlan = { done: boolean; n: number; seen?: string; items?: PriceLine[]; stay?: PriceLine[]; stays?: number };
+export type Prices = { days: number; items: { id: string; name: string; picture: string | null; price: number; was: number | null; low: number; changes: { at: number; price: number }[] }[]; undo: { at: number; percent: number; n: number } | null };
 export type StoreOrder = { /** shopCancelAsk (OFF) */ cancelAsk?: import('./types').CancelAsk | null; id: string; orderId: string; number: string; at: number; way: OrderWay; payWay: string; payState: string; state: PartState; stateAt: number; service: Service; answerBy: number | null; laterAt: number | null; total: number;
   buyer: { id: string; name: string } | null; town: string | null; lines: { id: string; productId: string; name: string; variant: string | null; picture: string | null; qty: number; price: number }[]; next: PartState[]; collectCash: number | null; cashBy?: 'store' | 'driver';
   address?: { name: string; text: string; pin: string; phone: string | null; lat: number | null; lng: number | null } | null; callOnArrival?: boolean; driver?: Coming | null; steps?: { state: PartState; at: number; why?: string | null }[]; photos?: { step: string; url: string; at: number }[]; problems?: Problem[]; times?: Times | null; needs?: Needs; handCode?: string | null; handStuck?: boolean };

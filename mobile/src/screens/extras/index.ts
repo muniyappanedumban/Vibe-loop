@@ -567,9 +567,10 @@ Object.assign(ADDON_SCREENS, { PostChoices });
 import { ShopFlash } from '../../engines/Room';      // a store's flash sale and its waiting room (shop_flash.py, fair_queue.py, OFF)
 Object.assign(ADDON_SCREENS, { ShopFlash });
 import { ShopPlans } from '../../shop/StorePlans';
+import { ShopStorePrices } from '../../shop/StorePrices';
 import { ShopStoreGrow, ShopStoreOneList } from '../../shop/StoreOwn';
 import { LunchWeek } from '../LunchWeek';      // own_raji.py, OFF
-Object.assign(ADDON_SCREENS, { LunchWeek, ShopStoreGrow, ShopStoreOneList });
+Object.assign(ADDON_SCREENS, { LunchWeek, ShopStorePrices, ShopStoreGrow, ShopStoreOneList });
 import { ShopStoreAlerts } from '../../shop/StoreAlerts';
 Object.assign(ADDON_SCREENS, { ShopPlans, ShopStoreAlerts });
 Object.assign(ADDON_SCREENS, { ShopStores, ShopStoreOpen, ShopStoreHome, ShopStoreOrders, ShopStoreOrder, ShopStoreProducts, ShopStoreProduct, ShopStoreAdd, ShopStoreStock, ShopStorePeople, ShopStoreSettings, ShopStoreKitchen, ShopStoreLogo, ShopStoreMoney, ShopStoreOffers, ShopStorePage, ShopStorePapers, ShopHelp });
