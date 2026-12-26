@@ -94,7 +94,7 @@ export function SearchAll({ navigation, route }: any) {
   useEffect(loadHome, [on]);
   const oneOff = useConfig(s => (s.cfg.features as any).searchRecentRemove === true);   // R72's remove-one switch, now here too
   const noneHelp = useConfig(s => (s.cfg.features as any).searchNoneHelp === true);   // UX lane 1: a search with no results offers other words
-  const dropOne = (r: string) => { setMine(removeRecent(account, mine, r)); call('DELETE', `/me/search-history?q=${encodeURIComponent(r)}&module=all`).catch(() => {}); };
+  const dropOne = (r: string) => { call('DELETE', `/me/search-history?q=${encodeURIComponent(r)}&module=all`).then(() => setMine(l => removeRecent(account, l, r))).catch(e => show(e.message, 'err')); };   // off the list only once it is really deleted
   const clearAll = () => { setMine([]); clearRecent(account);
     call('DELETE', '/me/search-history?module=all').then(() => show($t(K + 'cleared', 'Search history cleared'))).catch(e => show(e.message, 'err')); };
   const report = (r: { targetType: string; targetId: string }) => call('POST', '/speakup', { category: 'other', targetType: r.targetType, targetId: r.targetId, details: 'Reported from search' })
