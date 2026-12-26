@@ -661,6 +661,7 @@ def user_layer(db: Session, uid: str) -> dict | None:
 TOP_KEYS = {"wallet": dict, "entitlements": dict, "watermark": dict, "exports": dict, "downloads": dict, "studioTools": dict, "contentRules": dict, "remarks": dict, "designs": dict, "menus": dict, "motion": dict, "sections": dict, "buttons": dict, "navV2": dict, "modules": dict, "nav": dict, "screens": dict, "features": dict, "limits": dict, "fees": dict, "languages": dict, "banner": (dict, type(None)), "theme": dict, "moduleNames": dict, "rtc": dict, "defaults": dict, "access": dict, "security": dict, "privacy": dict, "safety": dict, "spam": dict, "addons": dict}
 TOP_KEYS["appearance"] = dict  # APPEAR-2
 TOP_KEYS["emojiKeyboard"] = dict
+TOP_KEYS["areas"] = dict; BASE["areas"] = {}  # areas.py: whole parts of the app, closed or open (step 67)
 TOP_KEYS["landingHelpAskSettings"] = dict
 
 def deep_merge(a, b):
@@ -1033,6 +1034,8 @@ def _resolve_now(db: Session, user: M.User | None = None, country: str | None = 
     from .screen_rules import keep as _keep_screens   # R160: account, safety and law screens stay reachable
     from .feature_registry import only_true   # a section or a screen whose value nobody can read is OFF
     cfg = {**cfg, "modules": only_true(cfg.get("modules"), BASE["modules"]), "screens": _keep_screens(only_true(cfg.get("screens"), BASE["screens"]))}
+    from .areas import close_pages
+    cfg = close_pages(cfg)
     cfg = addons_follow(cfg)      # extras follow their side
     from .first_release import overlay
     if not narrow: return nav_tabs(overlay(cfg))
@@ -1121,6 +1124,8 @@ def validate_layer(key: str, override, existing: dict) -> str | None:
     if err := _SAF.validate(override): return err
     from .screen_rules import validate as _scr
     if err := _scr(override): return err
+    from .areas import validate as _areas
+    if err := _areas(override, ((existing or {}).get("base") or {}).get("areas") if key != "base" else None): return err
     if err := _STJ.validate(override): return err
     if err := _ENT.validate(override): return err
     wv = override.get("wallet")
