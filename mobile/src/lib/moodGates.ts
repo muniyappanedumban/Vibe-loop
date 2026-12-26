@@ -4,6 +4,11 @@ import { useMemo } from 'react';
 import { Platform } from 'react-native';
 import { useConfig } from './config';
 import { cleanGates, type MoodGates } from './moodSet';
+import { setMoodBox } from './mojiText';
+
+// Text boxes show mood tokens as their normal emoji (never the code) only while the mood set is on (lib/moodBox through lib/mojiText).
+const boxSync = (s: { cfg: unknown }) => setMoodBox((s.cfg as any)?.features?.chatMoodSet === true);
+boxSync(useConfig.getState()); useConfig.subscribe(boxSync);
 
 export type MoodSide = 'hush' | 'glow';
 const sideOn = (g: MoodGates, side: MoodSide) => g.sides[side] && (Platform.OS !== 'web' || g.sides.web);
