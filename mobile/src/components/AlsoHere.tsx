@@ -4,10 +4,12 @@ import { t as $t, useConfig } from '../lib/config';
 import { extraShown } from '../lib/sectionSwitches';
 import { CCard, CRow } from '../chat/ui';
 import { Card, Row } from './UI';
+import type { IconName } from './Icon';
+import type { ChatIconName } from '../chat/ChatIcon';
 import { S } from '../theme/tokens';
 
 /** route -> plain name, icon in Glow, icon in Hush, the add-on switch or the feature switch it needs. */
-type Page = [name: () => string, icon: string, chat: string, flag?: string, needs?: string];
+type Page = [name: () => string, icon: IconName, chat: ChatIconName, flag?: string, needs?: string];
 export const PAGES: Record<string, Page> = {
   FocusModes: [() => $t('app.also.focus', 'Focus modes'), 'clock', 'clock'],
   HushNightOwl: [() => $t('app.also.night', 'Hold chat alerts at night'), 'clock', 'moon', 'hush.nightOwl'],
@@ -16,6 +18,8 @@ export const PAGES: Record<string, Page> = {
   DataUse: [() => $t('app.also.data_use', 'What uses your data'), 'layers', 'shield'],
   RetentionView: [() => $t('app.also.kept', 'How long things are kept'), 'clock', 'clock'],
   PrivacyCheckup: [() => $t('app.also.checkup', 'Privacy checkup'), 'shield', 'shield'],
+  FeatureTour: [() => $t('app.also.tour', 'A short look around'), 'compass', 'spark'],
+  Learn: [() => $t('app.also.lessons', 'Short lessons'), 'book', 'board'],
   SafetyCentre: [() => $t('app.also.safety', 'Safety centre'), 'shield', 'shield'],
   HiddenGems: [() => $t('app.also.gems', 'Local places worth knowing'), 'pin', 'pin', 'glow.hiddenGems'],
   WanderLists: [() => $t('app.also.routes', 'Routes through a city'), 'compass', 'pin', 'glow.wanderLists'],
@@ -39,6 +43,6 @@ export const alsoShown = (route: string, cfg: any): boolean => {
 };
 export function AlsoHere({ routes, navigation, hush }: { routes: string[]; navigation: any; hush?: boolean }) {
   const cfg = useConfig(s => s.cfg) as any; const on = routes.filter(r => alsoShown(r, cfg)); if (!on.length) return null;
-  return hush ? <CCard style={{ marginTop: S.md }}>{on.map(r => <CRow key={r} icon={PAGES[r][2] as any} title={PAGES[r][0]()} onPress={() => navigation.navigate(r)} />)}</CCard>
-    : <Card style={{ marginTop: S.md }}>{on.map(r => <Row key={r} icon={PAGES[r][1] as any} title={PAGES[r][0]()} onPress={() => navigation.navigate(r)} />)}</Card>;
+  return hush ? <CCard style={{ marginTop: S.md }}>{on.map(r => <CRow key={r} icon={PAGES[r][2]} title={PAGES[r][0]()} onPress={() => navigation.navigate(r)} />)}</CCard>
+    : <Card style={{ marginTop: S.md }}>{on.map(r => <Row key={r} icon={PAGES[r][1]} title={PAGES[r][0]()} onPress={() => navigation.navigate(r)} />)}</Card>;
 }

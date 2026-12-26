@@ -16,7 +16,7 @@ test('blocked people: every door opens the one page, on the Hush side', () => {
   assert.match(src('screens/SettingsFinder.tsx'), /id: 'hblocked'[^\n]*route: 'MutedAndBlocked', params: \{ module: 'hush' \}, side: 'hush'/);
 });
 test('saved: collections open Saved, also when a post is being added', () => {
-  assert.deepEqual(doors('SaveStack').filter(f => f !== 'screens/Social.tsx'), []);   // Social.tsx: another session is changing it
+  assert.deepEqual(doors('SaveStack'), []);
   assert.match(src('screens/Reads.tsx'), /navigate\('Saved', \{ add: d\.id \}\)/);
   assert.match(src('screens/MeSections.tsx'), /<SaveStack navigation=\{navigation\} route=\{route\} topSlot=\{tabs\} \/>/);
 });
@@ -75,6 +75,15 @@ test('one search: the page that searches everything while it is on, the older on
   for (const f of ['screens/Discover.tsx', 'screens/CreatorHub.tsx']) { assert.match(src(f), /find = useSearchRoute\(\)/); assert.match(src(f), /navigate\(find\)/); }
 });
 test('making: the Tools tile opens Studio, which leads to the creator tools', () => assert.match(src('screens/CreatorHub.tsx'), /on\('StudioHub'\) \? 'StudioHub' : 'CreateHub'/));
+test('the older doors: my numbers, notes and dates, search, help', async () => {
+  const { doorOf } = await import('../src/lib/oneDoor'); assert.equal(doorOf('Growth', { features: {}, screens: {} }), 'CreatorInsights'); assert.equal(doorOf('Trips', { features: {} }), 'Trips');
+  assert.equal(doorOf('Growth', { features: { insights: false }, screens: {} }), 'Growth'); assert.equal(doorOf('Growth', { features: {}, screens: { CreatorInsights: false } }), 'Growth');
+  const { recallDoor } = await import('../src/lib/oneDoor'); assert.deepEqual(recallDoor({}), ['Recall']); assert.deepEqual(recallDoor({ watchHistory: true, library: true }), ['Saved', { tab: 'watched' }]); assert.deepEqual(recallDoor({ watchHistory: true, library: false }), ['Recall']);
+  for (const f of ['screens/Extras.tsx', 'components/QuickTaps.tsx']) assert.match(src(f), /navigate\(\.\.\.recallDoor\(/); assert.match(src('screens/MeSections.tsx'), /tab === 'watched' \? 'watched' : 'stacks'/);
+  assert.equal(src('screens/MeSections.tsx').split('navigate(doorOf(').length - 1, 2); assert.match(src('screens/ProfileTools.tsx'), /navigate\(doorOf\(x\.route, cfg\)\)/);
+  const s = src('screens/Extras.tsx'); for (const r of ['Tasks', 'Calendar', 'Timers', 'Notes']) assert.ok(s.includes(`{!plansOn && keep('${r}')`), r); assert.match(s, /<MyPlansRow /);
+  assert.match(src('screens/Money.tsx'), /navigate\(searchRoute\(/); assert.match(src('screens/Hub.tsx'), /routes=\{\['SafetyCentre', 'FeatureTour', 'Learn'\]\}/);
+});
 test('old addresses keep working', () => {
   for (const r of ['HushBlocked', 'SaveStack', 'BlinkArchive', 'Capsules', 'IconKit']) { assert.ok(routes.includes(`name: '${r}'`), r); assert.match(app, new RegExp(`\\b${r}\\b`)); }
   for (const r of ['PostArchive', 'CreatorPlanner']) assert.match(src('screens/extras/index.ts') + app, new RegExp(`\\b${r}\\b`));

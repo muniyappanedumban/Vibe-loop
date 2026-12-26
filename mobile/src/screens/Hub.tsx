@@ -1,4 +1,5 @@
 import { sayWith } from '../lib/sayWith';
+import { AlsoHere } from '../components/AlsoHere';
 import { hueGround } from '../lib/contrast';
 import { linkInk } from '../lib/linkInk';
 import { vfs, vsp } from '../theme/tokens';
@@ -114,6 +115,7 @@ export function ContentHub({ navigation, route }: any) {
       {err ? <NotReady always feature="Content Hub" why={err} /> : null}
       <Card style={{ marginBottom: 12 }} onPress={() => navigation.navigate('ServiceStatus')}><Row icon="bolt" title={$t("app.screens.Hub.service_status", "Service status")} sub={$t("app.screens.Hub.is_something_down_right_now_check_here_f", "Is something down right now? Check here first")} /></Card>
       <TellUsRows navigation={navigation} app={module === 'hush' ? 'hush' : 'glow'} />
+      <View style={{ marginTop: -S.md, marginBottom: 12 }}><AlsoHere routes={['SafetyCentre', 'FeatureTour', 'Learn']} navigation={navigation} /></View>
       <Card style={{ marginBottom: 12, borderColor: C.danger }} onPress={() => navigation.navigate('PageView', { slug: 'sos-lane' })}>
         <Row icon="shield" tint={C.danger} title={$t("app.screens.Hub.sos_lane", "SOS Lane")} sub={$t("app.screens.Hub.in_danger_call_112_cyber_crime_1930_wome", "In danger? Call 112 · Cyber crime 1930 · Women helpline 181")} />
       </Card>

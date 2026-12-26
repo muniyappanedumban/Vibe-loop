@@ -29,7 +29,7 @@ def history(cursor: int | None = Query(None, ge=0), u: M.User = Depends(current_
     from .serial import posts_json
     PAGE, got, cur, more = 40, [], cursor, True
     for _ in range(5):          # a page is filled from up to 5 batches, so hidden Drops don't make it short (a fixed number of queries each)
-        q = select(PostView.post_id, func.max(PostView.last_at).label("t")).where(PostView.viewer_id == u.id).group_by(PostView.post_id)
+        q = select(PostView.post_id, func.max(PostView.last_at).label("t")).where(PostView.viewer_id == u.id, PostView.last_at > int((u.settings or {}).get("recallClearedAt") or 0)).group_by(PostView.post_id)      # cleared in Recall: gone here too, it is one list
         if cur: q = q.having(func.max(PostView.last_at) < cur)
         rows = db.execute(q.order_by(func.max(PostView.last_at).desc()).limit(PAGE)).all()
         more = len(rows) == PAGE
