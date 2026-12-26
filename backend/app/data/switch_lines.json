@@ -6219,5 +6219,6 @@
   "pictureWords": {"name": "Pictures in words", "line": "Says what is on a picture for people who use a screen reader. People can say it is wrong, the author can write their own."},
   "editedSigns": {"name": "May be edited", "line": "A picture with signs of an editing tool gets a quiet note. It is a hint, not a proof; the author can ask your staff."},
   "searchBestFirst": {"line": "A search shows the best match first, and a typing slip finds the word that was meant.", "name": "Search: Best match first"},
-  "searchCategories": {"line": "A search also shows the categories that fit: popular, trending, new, top rated and related, by counted numbers.", "name": "Search: Top categories"}
+  "searchCategories": {"line": "A search also shows the categories that fit: popular, trending, new, top rated and related, by counted numbers.", "name": "Search: Top categories"},
+  "securityMail": {"name": "Safety alerts by e-mail", "line": "New sign-ins and changes to sign-in also go by e-mail, to a confirmed address. Needs a mail server."}
 }

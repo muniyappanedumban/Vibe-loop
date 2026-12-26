@@ -106,7 +106,7 @@ META["liveReactionCounts"] = ("glow", "vibeloop9", "normal", [])      # L1606, r
 META["deviceRateLimit"] = ("core", "vibeloop9", "normal", [])      # L64, read in ratelimit.enforce_write
 # Admin-switch audit (tab vibeloop7, 5 Dec): keys the admin could switch without an owner, module or dependsOn. Defaults unchanged.
 # No dependsOn on purpose: a parent that is OFF would switch these OFF (sweep in resolve), which would change what people get today.
-META.update({k: ("core", "vibeloop9", "normal", []) for k in ("appLinks", "blueprint", "draftBridge", "emailOldAddress", "focusSwitch", "hopBack", "navV2",
+META.update({k: ("core", "vibeloop9", "normal", []) for k in ("appLinks", "blueprint", "draftBridge", "emailOldAddress", "securityMail", "focusSwitch", "hopBack", "navV2",
                                                               "noticeGrouping", "onboardingV2", "realtime", "rtlLayout", "settingsSearch")})
 META.update({k: ("glow", "vibeloop9", "normal", []) for k in ("blog", "hlsRenditions", "mediaDownloads", "news", "polls", "richReplies")})
 META["postsDownloads"] = ("glow", "vibeloop5", "normal", ["mediaDownloads"])
