@@ -8,17 +8,20 @@ import { KIT } from '../App';
 import { api } from '../api';
 import { istToMs, msToIst, scheduleProblem, type Sched } from '../schedules';
 import { codeWord } from '../plainWords';
+import { areaSchedule, type Area } from '../areas';
 
 type Reg = { key: string; default: boolean; sensitivity?: string };
 
 export function FeatureSchedules() {
   const { Card, Pill } = KIT;
   const [rows, setRows] = useState<Sched[] | null>(null); const [feats, setFeats] = useState<string[]>([]); const [zones, setZones] = useState<string[]>([]);
-  const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const [names, setNames] = useState<Record<string, string>>({}); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
     try {
       setRows(await api<Sched[]>('/admin/feature-schedules'));
-      setFeats((await api<Reg[]>('/admin/features/registry')).filter(r => !r.key.includes('.') && r.sensitivity !== 'protected').map(r => r.key).sort());   // protected ones can't be scheduled (server refuses)
+      const parts = (await api<{ items: Area[] }>('/admin/areas')).items.filter(a => !a.always);
+      setNames(Object.fromEntries(parts.map(a => [areaSchedule(a.id), `Part of the app: ${a.name}`])));
+      setFeats([...parts.map(a => areaSchedule(a.id)), ...(await api<Reg[]>('/admin/features/registry')).filter(r => !r.key.includes('.') && r.sensitivity !== 'protected').map(r => r.key).sort()]);   // protected ones can't be scheduled (server refuses)
       setZones(Object.keys(await api<Record<string, unknown>>('/admin/zones')).sort());
     } catch (e) { setMsg((e as Error).message); }
   }, []);
@@ -37,7 +40,7 @@ export function FeatureSchedules() {
       {rows.map((r, i) => { const live = r.startAt <= now && now < (r.endAt ?? Infinity);
         return <tr key={i}>
           <td><input aria-label={`Schedule ${i + 1} name`} value={r.key} maxLength={30} onChange={e => up(i, { key: e.target.value.toLowerCase() })} />{live ? <> <Pill tone="mint">live</Pill></> : null}</td>
-          <td><select aria-label={`Schedule ${i + 1} feature`} value={r.feature} onChange={e => up(i, { feature: e.target.value })}>{feats.map(f => <option key={f} value={f}>{codeWord(f)}</option>)}</select></td>
+          <td><select aria-label={`Schedule ${i + 1} feature`} value={r.feature} onChange={e => up(i, { feature: e.target.value })}>{feats.map(f => <option key={f} value={f}>{names[f] ?? codeWord(f)}</option>)}</select></td>
           <td><select aria-label={`Schedule ${i + 1} value`} value={r.on ? 'on' : 'off'} onChange={e => up(i, { on: e.target.value === 'on' })}><option value="on">ON</option><option value="off">OFF</option></select></td>
           <td><input aria-label={`Schedule ${i + 1} from`} type="datetime-local" value={msToIst(r.startAt)} onChange={e => up(i, { startAt: istToMs(e.target.value) ?? r.startAt })} /></td>
           <td><input aria-label={`Schedule ${i + 1} until`} type="datetime-local" value={msToIst(r.endAt)} onChange={e => up(i, { endAt: istToMs(e.target.value) })} /></td>

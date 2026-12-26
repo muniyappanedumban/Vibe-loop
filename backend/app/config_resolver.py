@@ -344,6 +344,7 @@ BASE["features"].setdefault("mapHours", False)  # vl9 21 Dec idea: VibeMap: temp
 BASE["features"].setdefault("mapCrowds", False)  # vl9 21 Dec idea: VibeMap: festival crowds, OFF
 BASE["features"].setdefault("landingStories", False)  # vl9 21 Dec idea: Website: creator stories, OFF
 BASE["features"].setdefault("landingLanguages", False)  # vl9 21 Dec idea: Website: language picker, OFF
+BASE["features"].setdefault("landingRing", False)  # owner 26 Dec: the website's new look, OFF
 BASE["features"].setdefault("landingCounter", False)  # vl9 21 Dec idea: Website: people count, OFF
 BASE["features"].setdefault("deadLinks", False)  # vl9 21 Dec idea: Dead-link notice, OFF
 BASE["features"].setdefault("linkStats", False)  # vl9 21 Dec idea: Short link opens, OFF
@@ -423,6 +424,7 @@ BASE["features"].update(dict.fromkeys(("adworks.newCampaigns", "adworks.walletTo
 BASE["features"]["adworks.planner"] = False      # L1044 / L926 Campaign Planner: a month calendar of the business's own campaigns (web Ads Manager), OFF
 BASE["features"]["shopGoodsFirst"] = False      # 26 Dec: the Shop opens with kinds, products near you and offers; my orders, shops and the rest come after, OFF
 BASE["features"]["adworks.simple"] = False      # 26 Dec: short first form, menu of five parts, the ad beside the form, lists instead of typed IDs (web Ads Manager), OFF
+BASE["features"]["adworks.ringLook"] = False      # 26 Dec: the owner's new look on the web Ads Manager and business pages (web/src/newlook.css), OFF
 BASE["features"]["adworks.brandSwitch"] = False      # L347 BrandSwitch: work on one brand at a time in the web Ads Manager, OFF
 BASE["features"].update({"adworks.appeals": False, "adworks.audienceReport": False, "adworks.abTests": False, "adworks.teamRoles": False, "adworks.testEvents": False})     # last of the owner's 18 advertiser portal screens (web/src/portal.tsx)
 for _k in ("adworks.trustcheck", "adworks.advertiserType", "adworks.studioCreatives", "adworks.trustedSeal", "adworks.looks", "adworks.autosave", "adworks.measure", "adworks.adLibrary", "adworks.adLibraryPublic", "adworks.linkRecheck"):
@@ -660,6 +662,7 @@ def user_layer(db: Session, uid: str) -> dict | None:
 TOP_KEYS = {"wallet": dict, "entitlements": dict, "watermark": dict, "exports": dict, "downloads": dict, "studioTools": dict, "contentRules": dict, "remarks": dict, "designs": dict, "menus": dict, "motion": dict, "sections": dict, "buttons": dict, "navV2": dict, "modules": dict, "nav": dict, "screens": dict, "features": dict, "limits": dict, "fees": dict, "languages": dict, "banner": (dict, type(None)), "theme": dict, "moduleNames": dict, "rtc": dict, "defaults": dict, "access": dict, "security": dict, "privacy": dict, "safety": dict, "spam": dict, "addons": dict}
 TOP_KEYS["appearance"] = dict  # APPEAR-2
 TOP_KEYS["emojiKeyboard"] = dict
+TOP_KEYS["areas"] = dict; BASE["areas"] = {}  # areas.py: whole parts of the app, closed or open (step 67)
 TOP_KEYS["landingHelpAskSettings"] = dict
 
 def deep_merge(a, b):
@@ -1032,6 +1035,8 @@ def _resolve_now(db: Session, user: M.User | None = None, country: str | None = 
     from .screen_rules import keep as _keep_screens   # R160: account, safety and law screens stay reachable
     from .feature_registry import only_true   # a section or a screen whose value nobody can read is OFF
     cfg = {**cfg, "modules": only_true(cfg.get("modules"), BASE["modules"]), "screens": _keep_screens(only_true(cfg.get("screens"), BASE["screens"]))}
+    from .areas import close_pages
+    cfg = close_pages(cfg)
     cfg = addons_follow(cfg)      # extras follow their side
     from .first_release import overlay
     if not narrow: return nav_tabs(overlay(cfg))
@@ -1120,6 +1125,8 @@ def validate_layer(key: str, override, existing: dict) -> str | None:
     if err := _SAF.validate(override): return err
     from .screen_rules import validate as _scr
     if err := _scr(override): return err
+    from .areas import validate as _areas
+    if err := _areas(override, ((existing or {}).get("base") or {}).get("areas") if key != "base" else None): return err
     if err := _STJ.validate(override): return err
     if err := _ENT.validate(override): return err
     wv = override.get("wallet")

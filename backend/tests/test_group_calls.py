@@ -127,3 +127,17 @@ def test_where_people_stand_goes_only_to_the_call_and_only_with_the_switch(clien
         assert told([20, 60.4]) == {"muted": True, "at": [20, 60]}
         for bad in ([20], [20, "x"], "20,60", [True, 5], [20, 1e9], [-1, 5], [float("inf"), 5], {"x": 1}): assert told(bad) == {"muted": True}, bad
         r.send_json({"type": "call.group.leave", "callId": cid}); w1.send_json({"type": "call.group.leave", "callId": cid}); recv_until(w1, "call.group.left")
+
+
+def test_open_calls_of_my_own_groups(client, riya, monkeypatch):
+    from app.config_resolver import BASE
+    a1, a3 = u(client, "u1"), u(client, "u3")                # u3 is not in cv_weekend
+    look = lambda h: client.get("/calls/group/open", headers=h)
+    assert look(a1).status_code == 404
+    monkeypatch.setitem(BASE["features"], "hangout", True)
+    with _ws(client, riya) as r:
+        r.send_json({"type": "call.group.start", "convId": "cv_weekend", "media": "audio"}); cid = recv_until(r, "call.group.state")["callId"]
+        got = look(a1).json()["calls"]; assert [c["callId"] for c in got] == [cid] and got[0]["title"] and [p["id"] for p in got[0]["participants"]] == ["usr_riya"]
+        assert look(riya).json()["calls"] == [] == look(a3).json()["calls"]      # already in it; not in the group
+        r.send_json({"type": "call.group.leave", "callId": cid}); recv_until(r, "call.group.left")
+    assert look(a1).json()["calls"] == []

@@ -555,6 +555,7 @@
     "name": "Products first in the Shop",
     "line": "The Shop opens with kinds, products near you and offers. Your own pages come after."
   },
+  "adworks.ringLook": {"name": "New look of the Ads Manager website", "line": "The Ads Manager and business pages on the web in the new colours and letters, in light, dark and glass. Off: they look as before."},
   "adworks.simple": {
     "name": "Simpler Ads Manager",
     "line": "A short first form, a menu of five parts, and the ad shown beside the form."
@@ -6219,6 +6220,9 @@
   "loopLook": {"name": "New LoopVib colours", "line": "The new colours and rounder corners on every screen, in light, dark and glass. The app starts again once when this is switched."},
   "loopLetters": {"name": "New LoopVib letters", "line": "The Anek letters, made for nine Indian scripts and English. Each phone fetches only the file for its own language (0.1 to 0.7 MB)."},
   "hangout": {"name": "Hangout: walk near to hear", "line": "A group voice call as one floor: walk near somebody to hear them well, walk away and they get quiet. Every voice still reaches everyone."},
+  "msgMarksLoop": {"name": "Status style: the loop", "line": "Half a ring when sent, the open ring of the logo when delivered; it closes round a small sun when seen."},
+  "chainFilm": {"name": "Chain film", "line": "A story chain plays as one film: each friend is one piece of a ring, with pause, replay and a tap to a friend's part. Needs story chains."},
+  "allPages": {"name": "All of LoopVib", "line": "One page from the menu: a ring with the open parts of the app, the pages of each, and a search over every page. Closed pages are not shown."},
   "fiveFeels": {"name": "Five feelings", "line": "A like as before; held a moment it offers Obsessed, Iconic, Crying, Calm and Unreal. The number of likes stays one number."},
   "moodWheel": {"name": "Mood wheel in search", "line": "The moods of the search page as a ring to turn. It shows posts of that mood and who made them. Needs the switch Search by mood."},
   "friendRings": {"name": "Friend rings", "line": "A ring round each friend over the chat list closes when both wrote on the same day. Nothing is lost when it stays open."},
@@ -6353,5 +6357,16 @@
   "rajiTechHelp": {"name": "RAJI technical help", "line": "For “the camera is not working”, RAJI gives the steps and says when the fault is on our side."},
   "rajiFairTests": {"name": "Fair questions for RAJI", "line": "Staff ask every installed free writer the same questions and compare the right answers and the time."},
   "rajiTextVersions": {"name": "Versions of RAJI's first lines", "line": "Staff change how RAJI introduces itself. Each version is tested before it goes live and can go back in one tap."},
-  "trainTwoPeople": {"name": "Second person for training", "line": "A trained version, or new first lines of RAJI, go live only after a second staff member says yes."}
+  "trainTwoPeople": {"name": "Second person for training", "line": "A trained version, or new first lines of RAJI, go live only after a second staff member says yes."},
+  "landingRing": {
+    "name": "Website: new look",
+    "line": "Home page with Glow beside Hush, a day ring, name patterns and five feelings; new colours and letters on every page"
+  },
+  "shareApps": {"name": "Choose the apps for sharing", "line": "Share shows our own short list: a chat in Hush, copy, and only the apps switched on here. Off: the phone shows its own list of every app."},
+  "shareWhatsapp": {"name": "Share to WhatsApp", "line": "WhatsApp is in the Share list. The person sees the message and sends it there."},
+  "shareInstagram": {"name": "Share to Instagram", "line": "Instagram is in the Share list. The words are copied first, because that app takes none from outside."},
+  "shareYoutube": {"name": "Share to YouTube", "line": "YouTube is in the Share list. The words are copied first, because that app takes none from outside."},
+  "shareSms": {"name": "Share to SMS", "line": "SMS is in the Share list. The person sees the message and sends it there."},
+  "shareMail": {"name": "Share to e-mail", "line": "E-mail is in the Share list. The person sees the message and sends it there."},
+  "shareOther": {"name": "Share to all other apps of the phone", "line": "All other apps of the phone is in the Share list. The person sees the message and sends it there."}
 }

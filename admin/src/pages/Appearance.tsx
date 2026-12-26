@@ -10,6 +10,8 @@ import { With } from './SmallCards';
 import { API_URL, api, useApi } from '../api';
 import { LABELS as L, SKY, previewGround, type SkyMod, type SkyMode } from '../skylineAdmin';
 import { codeWord } from '../plainWords';
+import { DesignCentre } from './DesignCentre';
+import { LookBuilder } from './AppDesigns';
 
 type Mode = 'light' | 'dark' | 'system' | 'schedule' | 'glass';
 type Preset = { id: string; name: string; kind: string; color?: string; colors?: string[]; image?: string; tint?: string; tintOpacity?: number };
@@ -40,7 +42,14 @@ function Wallpapers({ json, setJson }: { json: string; setJson: (t: string) => v
       <button className="btn sm" disabled={list.length >= 40 || name.trim().length < 2 || (kind === 'photo' && !photoOk)} onClick={add}>Add wallpaper</button></div></div>;
 }
 
+const building = () => new URLSearchParams(location.hash.split('?')[1] ?? '').get('part') === 'look';
 export function AppearancePage() {
+  const [build, setBuild] = useState(building);
+  useEffect(() => { const f = () => setBuild(building()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  return build ? <><p><a className="link" href="#/appearance">Back to Appearance</a></p><LookBuilder /></> : <AppearanceHome />;
+}
+
+function AppearanceHome() {
   const { Card } = KIT;
   const layers = useApi<{ layers: Record<string, any> }>('/admin/config/layers');
   const eff = useApi<{ appearance: Ap }>('/admin/config/preview');
@@ -74,6 +83,7 @@ export function AppearancePage() {
         <p className="muted small">India, a zone or a creator tier can have its own look in place of everyone's. A language can't change appearance.</p>
         {msg ? <p className="small">{msg}</p> : null}
       </Card>
+      <DesignCentre layer={layer} now={layers.data.layers[layer] ?? {}} reload={() => { layers.reload(); eff.reload(); }} />
       <Card title={`${L.design} design`}>
         <label><input type="checkbox" checked={sky === true} onChange={e => setSky(e.target.checked)} /> {L.design} for everyone in the group chosen above</label>
         <p className="muted small">Off by default. For one person or a group first, use Access grants (feature "skyline"); place rules and rollout work as for any switch.</p>

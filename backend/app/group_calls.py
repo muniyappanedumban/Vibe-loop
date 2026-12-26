@@ -224,6 +224,18 @@ def group_active(convId: str = Query(..., max_length=40), u: M.User = Depends(cu
     return {"call": _state(db, c, u.id) if c else None, "max": _max(db, u)}
 
 
+@router.get("/calls/group/open")
+def group_open(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Hangout (features.hangout, OFF): voice calls that are on now in my own groups with somebody else in them, newest first. The app leaves hidden chats out."""
+    from .conv_members import mine
+    from .realtime import feature
+    if feature(db, u, "groupCalls") is not True or feature(db, u, "hangout") is not True: raise HTTPException(404, "Not available")
+    rows = db.execute(select(GroupCall, M.Conv.title).join(M.Conv, M.Conv.id == GroupCall.conv_id).where(GroupCall.ended_at.is_(None), GroupCall.media == "audio", GroupCall.started_at >= now_ms() - 86_400_000,
+                      M.Conv.group.is_(True), mine(db, u)).order_by(GroupCall.started_at.desc()).limit(10)).all()
+    out = [{**st, "title": title or "Group"} for c, title in rows if (st := _state(db, c, u.id))["participants"] and u.id not in {p["id"] for p in st["participants"]}]
+    return {"calls": out[:3]}
+
+
 @router.get("/admin/calls/group")
 def admin_group_calls(staff: M.User = Depends(perm("ops.read")), db: Session = Depends(get_db)):
     """Totals only: no participants, no groups."""

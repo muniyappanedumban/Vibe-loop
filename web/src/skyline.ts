@@ -27,4 +27,5 @@ export function applySkyline(cfg: Cfg, root: { dataset: DOMStringMap } = documen
   const dev = typeof location !== 'undefined' && onDevSite(location.hash.slice(1) || '/', location.hostname);   // the developer website: the person's own look, when the admin allows it
   const m = (dev ? pickLook(cfg, savedLook()) : null) ?? skylineMode(cfg, own);
   if (m) root.dataset.skyline = m; else delete root.dataset.skyline;
+  if (m && cfg?.features?.['adworks.ringLook'] === true) root.dataset.newlook = 'on'; else delete root.dataset.newlook;      // the new look (newlook.css), OFF until the admin turns it on
 }
