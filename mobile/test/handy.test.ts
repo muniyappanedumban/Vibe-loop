@@ -1,6 +1,6 @@
 // Handy answers (owner's yes, 26 Dec): every answer with example, edge and strange inputs, and answers whose result is known from a book or by hand.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs';
-import { BOOK, SECTIONS, answer, first, handy, within } from '../src/handy/lib/index.ts'; import { faults } from '../src/handy/lib/check.ts'; import * as L from '../src/handy/lib/core.ts';
+import { BOOK, SECTIONS, answer, first, handy, within } from '../src/handy/lib/index.ts'; import { faults } from '../src/handy/lib/check.ts'; import * as L from '../src/handy/lib/core.ts'; import { typedNum } from '../src/handy/lib/base.ts';
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const ask = (id: string, v: Record<string, unknown> = {}) => { const x = handy(id); assert.ok(x, id); const o = answer(x!, { ...first(x!), ...v }); return [o.big, o.sub, (o.l ?? []).join('; ')].join(' | '); };
 
@@ -84,4 +84,10 @@ test('an answer read ahead is used once, never after a change, and only from lis
   E.fill({ '/status': 1 }, 'me'); E.put('/lift', 2, 'me'); E.put('/status', 9, 'me'); E.dropEarly(); assert.equal(E.wants('/lift', 'me'), false); assert.equal(E.take('/status', 'me').v, 1); E.put('/lift', 3, 'me', Date.now() - E.TTL_MS); assert.equal(E.wants('/lift', 'me'), false); E.clear();
   const s = read('../src/handy/live/speed.ts'), l = s.slice(s.indexOf('READS = new Set('), s.indexOf(']);')); for (const bad of ['/pay', 'wallet', 'upi', 'otp', 'conv', 'notif', '/feed', 'token', 'code']) assert.ok(!l.includes(bad), bad); assert.ok(!/:\w|\{|\?/.test(l), 'whole addresses only');
   const api = read('../src/lib/api.ts'); assert.match(api, /if \(method === 'GET'\) quick\.heard\(path\); else BB\.dropEarly\(\);/); assert.match(api, /method === 'GET' && e\?\.name !== 'AbortError' \? quick\.again\(asked\) : null/);
+});
+test('a number typed by hand: thousands, a comma as a point, and no number', () => {
+  assert.deepEqual(['1,000', '1,00,000', '12,34,567.5', '1,5', '2.50', '-3', '', ' ', 'abc', '1,2,3'].map(typedNum), [1000, 100000, 1234567.5, 1.5, 2.5, -3, null, null, null, null]);
+});
+test('switched off while the page is open: nothing loads for ever, and the answer is closed', () => {
+  const s = read('../src/handy/Hub.tsx'); assert.match(s, /!main \? <LoadState empty/); assert.match(s, /main && part && it\) return <One/); assert.match(s, /loading=\{main && !got && !at\}/);
 });
