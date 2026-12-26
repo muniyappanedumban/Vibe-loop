@@ -15,7 +15,7 @@ import xml.etree.ElementTree as ET
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 TIMES = ROOT / "scripts" / "ci_test_seconds.json"
-SECONDS_PER_TEST = 6.5      # worker seconds, setup included (CI run of 13 Dec 2026)
+SECONDS_PER_TEST = 3.4      # worker seconds, setup included (CI run of 26 Dec 2026, tables only emptied between tests)
 
 
 def files() -> list[str]: return sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "tests").rglob("test_*.py"))
