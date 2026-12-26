@@ -22,10 +22,10 @@ def test_off_by_default(client, riya, on):
 def test_capabilities_honest_status(client, riya, admin, on):
     on()
     # admin turns on a free ffmpeg feature and a model-needing one
-    client.put("/admin/rji/vision", headers=admin, json={"features": {"sceneDetect": True, "objectTags": True}})
+    client.put("/admin/rji/vision", headers=admin, json={"features": {"sceneDetect": True, "snapFilter": True}})
     items = {x["key"]: x for x in client.get("/rji/vision/capabilities", headers=riya).json()["items"]}
     assert items["sceneDetect"]["status"] == "ready"          # ffmpeg is here
-    assert items["objectTags"]["status"] == "waiting_model"      # no image model installed -> never faked
+    assert items["snapFilter"]["status"] == "waiting_model"      # no image model installed -> never faked
     assert items["upscale"]["status"] == "off"                # not enabled
     assert len(items) == 16
 
@@ -39,10 +39,10 @@ def test_admin_rejects_bad_keys(client, admin, on):
 def test_register_engine_makes_ready(client, admin, on, tmp_path):
     on()
     binf = tmp_path / "vbin"; mdl = tmp_path / "vmodel"; binf.write_text("#!/bin/sh\n"); mdl.write_text("w")
-    client.put("/admin/rji/vision", headers=admin, json={"features": {"objectTags": True},
+    client.put("/admin/rji/vision", headers=admin, json={"features": {"faceLight": True},
                "engines": {"vision-model": {"bin": str(binf), "model": str(mdl)}}})
     c = client.get("/admin/rji/vision", headers=admin).json()
-    assert c["catalogue"]["objectTags"]["status"] == "ready"     # engine present now
+    assert c["catalogue"]["faceLight"]["status"] == "ready"     # engine present now
     assert "quantum" not in c["devices"] and c["devices"] == ["cpu", "gpu", "phone"]
 
 
@@ -59,6 +59,29 @@ def test_ensure_guards_waiting(client, admin, on):
             assert e.status_code == 409 and "engine_waiting" in str(e.detail)
         # a ready ffmpeg feature passes ensure when enabled
         rji_vision.config  # noqa
+
+
+def test_four_rows_are_tools_that_are_here(client, riya, admin, on, monkeypatch):
+    """Enlarge, background, things and covers follow their own switches (and the file of "things"), not a program to register."""
+    from app import engine_packs as EP, render, rji_vision as V
+    from app.db import SessionLocal
+    on(); four = {"upscale": "enlargePhoto", "bgRemoval": "newBackground", "objectTags": "thingPlaces", "thumbnail": "mediaHelpers"}
+    client.put("/admin/rji/vision", headers=admin, json={"features": {k: True for k in four}})
+    for k in (*four.values(), "photoSticker"): monkeypatch.setitem(BASE["features"], k, False)
+    fetched = []; monkeypatch.setattr(EP, "begin", lambda p: fetched.append(p)); monkeypatch.setattr(render, "FFMPEG", "ffmpeg")
+    rows = lambda: client.get("/admin/rji/vision", headers=admin).json()["catalogue"]
+    mine = lambda: {x["key"]: x["status"] for x in client.get("/rji/vision/capabilities", headers=riya).json()["items"]}
+    got = rows(); assert all(got[k]["status"] == "off" and s in got[k]["waits"] and s in got[k]["switches"] and got[k]["where"] for k, s in four.items()) and mine()["upscale"] == "off"
+    for s in four.values(): monkeypatch.setitem(BASE["features"], s, True)
+    got = rows(); assert [got[k]["status"] for k in four] == ["ready", "ready", "waiting_model", "ready"] and "file" in got["objectTags"]["waits"] and got["upscale"]["waits"] == ""
+    monkeypatch.setattr(EP, "wanted", lambda db, p: True); monkeypatch.setattr(EP, "here", lambda p: True)
+    assert mine()["objectTags"] == rows()["objectTags"]["status"] == "ready" and not fetched      # only looked at, never fetched
+    monkeypatch.setitem(BASE["features"], "newBackground", False); assert mine()["bgRemoval"] == "off"
+    [monkeypatch.setitem(BASE["features"], k, True) for k in ("photoSticker", "stickerStudio")]; assert mine()["bgRemoval"] == "ready"      # either switch opens it
+    monkeypatch.setattr(render, "FFMPEG", None); assert mine()["thumbnail"] == "waiting_model"
+    client.put("/admin/rji/vision", headers=admin, json={"features": {"upscale": False}}); assert mine()["upscale"] == "off"      # staff still switch the row itself
+    with SessionLocal() as db: assert V.ensure(db, "bgRemoval")["needs"] == "tool"
+    assert client.get("/admin/rji/vision", headers=riya).status_code == 403
 
 
 def _pic(colour, size=(300, 200), half=None):

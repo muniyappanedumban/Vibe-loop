@@ -17,7 +17,7 @@ const whole = (s: string) => Number(s.replace(/\D/g, '') || 0);
 const Load = ({ q }: { q: { error: string | null; data: unknown } }) => q.data ? null : <p className="muted" role="status">Loading…</p>;
 
 export function MoreControls() {
-  return <><Points /><InviteAsks /><BrandCards /><AdCredit /><HouseAds /><PlaceStops /><Connections /><OwnComputer /><Meaning /><NightQuestions /><Steps /><SiteReports /><People /><TaxMonth /></>;
+  return <><Points /><InviteAsks /><BrandCards /><AdCredit /><HouseAds /><PlaceStops /><Connections /><OwnComputer /><Meaning /><AnswerSorter /><NightQuestions /><Steps /><SiteReports /><People /><TaxMonth /></>;
 }
 
 type Rules = { on: boolean; per100: number; cap: number; days: number; worth: number };
@@ -117,6 +117,15 @@ function Meaning() {
   const { Card, Pill } = KIT; const q = useApi<{ bin?: string; model?: string; ready: boolean }>('/admin/search/meaning'); const [f, setF] = useState<{ bin: string; model: string } | null>(null); const { busy, save, say } = useSave(() => { q.reload(); setF(null); }); const v = f ?? { bin: q.data?.bin ?? '', model: q.data?.model ?? '' };
   return <Card title="Search by meaning" extra={q.data ? <Pill tone={q.data.ready ? 'mint' : 'gray'}>{q.data.ready ? 'Ready' : 'Files are not on the server yet'}</Pill> : undefined}><p className="muted">Finds posts with other words but the same meaning. A free program on our own server does it.</p><SwitchHere k="meaningSearch" />{q.error ? <Off r={q} /> : <><div className="grid" style={{ gap: 8 }}><label>Program (path on the server)<input value={v.bin} maxLength={300} onChange={e => setF({ ...v, bin: e.target.value })} /></label><label>Its file (path on the server)<input value={v.model} maxLength={300} onChange={e => setF({ ...v, model: e.target.value })} /></label></div>
     {say}<button className="btn mt" disabled={busy || !f} onClick={() => void save('Change the files of the search.', () => api('/admin/search/meaning', { method: 'PUT', body: v }))}>Save</button></>}</Card>;
+}
+
+type Sorter = { sorterBin: string; sorterModel: string; sorterMost: number };
+function AnswerSorter() {
+  const { Card, Pill } = KIT; const q = useApi<Sorter & { sorterReady: boolean; sorterWaits: string }>('/admin/search/meaning'); const [f, setF] = useState<Sorter | null>(null); const { busy, save, say } = useSave(() => { q.reload(); setF(null); });
+  const v = f ?? { sorterBin: q.data?.sorterBin ?? '', sorterModel: q.data?.sorterModel ?? '', sorterMost: q.data?.sorterMost ?? 10 }; const fine = v.sorterMost >= 2 && v.sorterMost <= 30;
+  return <Card title="Second look at search answers" extra={q.data ? <Pill tone={q.data.sorterReady ? 'mint' : 'gray'}>{q.data.sorterReady ? 'Ready' : 'Waits for its files'}</Pill> : undefined}><p className="muted">After the search by meaning, a small free program (bge-reranker-v2-m3, Apache 2.0) reads the first posts once more and puts the best first. It needs 1 to 3 GB of memory and can make a search some seconds slower (estimates). When it is busy or fails, the order stays as it was.</p><SwitchHere k="answerSorter" />
+    {q.error ? <Off r={q} /> : !q.data ? <Load q={q} /> : <>{q.data.sorterWaits ? <p className="note">{q.data.sorterWaits}</p> : null}<div className="grid" style={{ gap: 8 }}><label>Program (path on the server)<input value={v.sorterBin} maxLength={300} onChange={e => setF({ ...v, sorterBin: e.target.value })} /></label><label>Folder of its files (path on the server)<input value={v.sorterModel} maxLength={300} onChange={e => setF({ ...v, sorterModel: e.target.value })} /></label><label>Posts it reads (2 to 30)<input inputMode="numeric" value={v.sorterMost} onChange={e => setF({ ...v, sorterMost: whole(e.target.value) })} /></label></div>
+      {say}<button className="btn mt" disabled={busy || !f || !fine} onClick={() => void save('Change the second look at search answers.', () => api('/admin/search/meaning', { method: 'PUT', body: v }))}>Save</button></>}</Card>;
 }
 
 function NightQuestions() {

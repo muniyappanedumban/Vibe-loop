@@ -22,15 +22,15 @@ router = APIRouter(tags=["rji"])
 NS = "rji"
 STAFF = perm("config")
 
-# needs: ffmpeg | whisper | text | audio-model | vision-model | client. The ready ones reuse code already in the app.
+# needs: tool (built elsewhere in LoopVib; TOOLS names the switches that open it) | ffmpeg | whisper | text | audio-model | vision-model | client. The ready ones reuse code already in the app.
 FEATURES = {
     "altText":        {"name": "Describe a picture",        "needs": "reader"},
-    "objectTags":     {"name": "Object & scene tags",       "needs": "vision-model"},
-    "bgRemoval":      {"name": "Background removal",         "needs": "vision-model"},
-    "upscale":        {"name": "Image upscaling",            "needs": "vision-model"},
+    "objectTags":     {"name": "Object & scene tags",       "needs": "tool"},
+    "bgRemoval":      {"name": "Background removal",         "needs": "tool"},
+    "upscale":        {"name": "Image upscaling",            "needs": "tool"},
     "snapFilter":     {"name": "Smart snap filter",          "needs": "vision-model"},
     "faceLight":      {"name": "Face-aware light",           "needs": "vision-model"},
-    "thumbnail":      {"name": "Thumbnail suggestion",       "needs": "vision-model"},
+    "thumbnail":      {"name": "Thumbnail suggestion",       "needs": "tool"},
     "storyboard":     {"name": "Storyboard from a script",   "needs": "text"},
     "aiMusic":        {"name": "AI background music",         "needs": "audio-model"},
     "sceneDetect":    {"name": "Scene detection",            "needs": "ffmpeg"},
@@ -41,6 +41,11 @@ FEATURES = {
     "panoramaView":   {"name": "360 panorama viewer",         "needs": "client"},
     "foodGuess":      {"name": "Food photo to dish name",     "needs": "vision-model"},
 }
+# feature: (its switches, one of them is enough; where people find it; the file it needs from engine_packs.py)
+TOOLS = {"upscale": (("enlargePhoto",), "Studio extras, Enlarge", None),
+         "bgRemoval": (("newBackground", "photoSticker"), "Studio extras, New background; stickers from own photos", None),
+         "objectTags": (("thingPlaces",), "Studio extras, Things in a photo", "places"),
+         "thumbnail": (("mediaHelpers",), "Covers for an own video", None)}
 MODEL_NEEDS = ("vision-model", "audio-model")
 DEFAULTS = {"features": {k: False for k in FEATURES}, "device": "cpu", "hfAccount": "", "engines": {}, "perDayAll": 200, "describePerDay": 30}
 DEVICES = ("cpu", "gpu", "phone")
@@ -66,9 +71,25 @@ def _ready(db: Session, cfg: dict, needs: str) -> bool:
     return bool(eng.get("bin") and eng.get("model") and os.path.exists(eng["bin"]) and os.path.exists(eng["model"]))
 
 
-def status_of(db: Session, cfg: dict, key: str) -> str:
+def _tool(db: Session, u: M.User | None, key: str) -> tuple[str, str]:
+    """(ready | off | waiting_model, what staff have to do). Only looks: no file is fetched by it."""
+    from . import engine_packs as EP
+    from .realtime import feature
+    sw, _where, pack = TOOLS[key]
+    on = {"upscale": lambda: feature(db, u, "enlargePhoto"), "bgRemoval": lambda: feature(db, u, "newBackground") is True or feature(db, u, "photoSticker"),
+          "objectTags": lambda: feature(db, u, "thingPlaces"), "thumbnail": lambda: feature(db, u, "mediaHelpers")}[key]() is True
+    if not on: return "off", "Its own switch is off: " + " or ".join(sw) + "."
+    if key == "thumbnail":
+        from .render import FFMPEG
+        if not FFMPEG: return "waiting_model", "The film program (ffmpeg) is not on this server."
+    if pack and not (EP.wanted(db, pack) and EP.here(pack)): return "waiting_model", f"Its file is not on this server yet: the pack \"{EP.PACKS[pack][0]}\" on the page of the engine files."
+    return "ready", ""
+
+
+def status_of(db: Session, cfg: dict, key: str, u: M.User | None = None) -> str:
     f = FEATURES[key]
     if not cfg["features"].get(key): return "off"
+    if key in TOOLS: return _tool(db, u, key)[0]
     return "ready" if _ready(db, cfg, f["needs"]) else "waiting_model"
 
 
@@ -78,6 +99,7 @@ def ensure(db: Session, key: str) -> dict:
     if feature(db, None, "rjiVision") is not True: raise HTTPException(404, "RAJI Vision is off")
     if key not in FEATURES: raise HTTPException(404, "Unknown vision feature")
     cfg = config(db); st = status_of(db, cfg, key)
+    if st == "off" and cfg["features"].get(key): raise HTTPException(409, f"engine_waiting: {FEATURES[key]['name']} isn't available yet")      # its own switch is off
     if st == "off": raise HTTPException(403, f"{FEATURES[key]['name']} is off in RAJI Vision settings")
     if st == "waiting_model": raise HTTPException(409, f"engine_waiting: {FEATURES[key]['name']} isn't available yet")
     return {"needs": FEATURES[key]["needs"], "cfg": cfg}
@@ -89,7 +111,7 @@ def capabilities(u: M.User = Depends(current_user), db: Session = Depends(get_db
     from .rji_ai import on_for
     if not on_for(db, u) or feature(db, u, "rjiVision") is not True: raise HTTPException(404, "Not available")
     cfg = config(db)
-    items = [{"key": k, "name": FEATURES[k]["name"], "needs": FEATURES[k]["needs"], "status": status_of(db, cfg, k)} for k in FEATURES]
+    items = [{"key": k, "name": FEATURES[k]["name"], "needs": FEATURES[k]["needs"], "status": status_of(db, cfg, k, u)} for k in FEATURES]
     return {"items": items, "note": "A tool marked Not yet is not available today. Nothing is faked."}
 
 
@@ -196,8 +218,8 @@ def admin_get(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     cfg = config(db)
     from .read_text import languages
     return {**cfg, "readsWords": languages(), "devices": list(DEVICES),
-            "catalogue": {k: {"name": v["name"], "needs": v["needs"], "status": status_of(db, cfg, k)} for k, v in FEATURES.items()},
-            "note": "Free: features on ffmpeg/Whisper/the local text model. 'waiting_model': register an owner-installed image/audio engine (bin+model path) to turn them on. No outside AI spend."}
+            "catalogue": {k: {"name": v["name"], "needs": v["needs"], "status": status_of(db, cfg, k), **({"where": TOOLS[k][1], "switches": list(TOOLS[k][0]), "waits": _tool(db, None, k)[1]} if k in TOOLS else {})} for k, v in FEATURES.items()},
+            "note": "Free: features on ffmpeg/Whisper/the local text model. Four rows are tools LoopVib already has: they open with their own switches. 'waiting_model': register an owner-installed image/audio engine (bin+model path) to turn them on. No outside AI spend."}
 
 
 @router.put("/admin/rji/vision")

@@ -6429,5 +6429,9 @@
   "beatRelay": {"name": "Beat relay", "line": "One round track goes from friend to friend in a chat. Each adds one part and passes it on."},
   "scratchDeck": {"name": "Scratch deck", "line": "A song you may use on a turning record. Hold it, push it, pull it back, and the sound follows your finger."},
   "bassRoom": {"name": "Bass room", "line": "Liquid metal jumps to the low notes of a beat or of a song you may use. Your finger is the magnet."},
-  "duetLine": {"name": "Duet line", "line": "A friend sings, and only the line of the notes goes into the chat. Follow it with your voice or a finger."}
+  "duetLine": {"name": "Duet line", "line": "A friend sings, and only the line of the notes goes into the chat. Follow it with your voice or a finger."},
+  "answerSorter": {
+    "name": "Second look at search answers",
+    "line": "Reads the first ten posts of a search once more and puts the best first. Needs its files on our own server. Off as shipped."
+  }
 }
