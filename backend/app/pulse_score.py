@@ -65,10 +65,18 @@ def frozen_ids(db: Session, ids: list[str]) -> set[str]:
 
 def horizon(db: Session, u: M.User, cfg: dict | None = None) -> dict:
     """Risk 0-100 for an account, from kept numbers only. For security staff; never for the person or the public."""
-    from .trust_score import score as trust
-    cfg = cfg or config(db); now = M.now_ms(); t = trust(db, u)
-    mine = select(M.Post.id).where(M.Post.author_id == u.id)
-    reports = db.scalar(select(func.count()).select_from(M.Report).where(M.Report.target.in_(mine), M.Report.status == "open", M.Report.at >= now - 30 * DAY)) or 0
+    return horizons(db, [u], cfg or config(db))[u.id]
+
+def horizons(db: Session, people: list[M.User], cfg: dict) -> dict[str, dict]:
+    """horizon() for many accounts, in a few questions however many they are."""
+    from .db import among
+    from .trust_score import scores
+    trust = scores(db, people); P = M.Post
+    open_ = dict(db.execute(select(P.author_id, func.count()).join(M.Report, M.Report.target == P.id).where(among(P.author_id, [u.id for u in people]),
+        M.Report.status == "open", M.Report.at >= M.now_ms() - 30 * DAY).group_by(P.author_id)).all())
+    return {u.id: _horizon(trust[u.id], open_.get(u.id, 0), cfg) for u in people}
+
+def _horizon(t: dict, reports: int, cfg: dict) -> dict:
     extra = min(int(cfg["reportCap"]), int(cfg["reportPoints"]) * reports); risk = max(0, min(100, 100 - t["score"] + extra))
     return {"risk": risk, "band": "high" if risk >= 67 else "watch" if risk >= 34 else "low", "parts": {"trustScore": t["score"], "trust": t["parts"], "openReports30d": reports, "reportPoints": extra},
             "holdsPosts": risk >= int(cfg["freezeRisk"])}
@@ -77,12 +85,10 @@ def _held_authors(db: Session, author_ids: set[str], cfg: dict, viewer: M.User |
     from .cache import cache
     from .realtime import feature
     if feature(db, viewer, "trustHorizon") is not True: return set()
-    out = set()
-    for uid in author_ids:
-        def one(uid=uid):
-            x = db.get(M.User, uid); return bool(x and horizon(db, x, cfg)["holdsPosts"])
-        if cache.get_or_set(f"pulse:held:{uid}", 600, one): out.add(uid)
-    return out
+    def work(ids):
+        from .db import among
+        h = horizons(db, list(db.scalars(select(M.User).where(among(M.User.id, ids)))), cfg); return {i: bool(i in h and h[i]["holdsPosts"]) for i in ids}
+    return {i for i, held in cache.many({i: f"pulse:held:{i}" for i in author_ids}, 600, work).items() if held}
 
 def apply(db: Session, viewer: M.User, scored: list, eng: dict, comp: dict, now: int) -> list:
     """For You / Trending: each (rankingScore, post) is multiplied by its stage's factor. Unchanged while features.pulseScore is off."""
