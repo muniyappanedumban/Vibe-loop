@@ -193,7 +193,7 @@ def store_slots(sid: str, way: Literal["", "quick", "standard", "courier", "coll
     """The next delivery slots of a store (shopSlots, OFF)."""
     s = db.get(S.ShopStore, sid)
     if not s or not (B.on(db, u, "shopSlots", s) or B.on(db, u, "shopIfMissing", s)): raise HTTPException(404, "Not available")
-    return {"slots": OR.slots(db, s, way=way) if B.on(db, u, "shopSlots", s) else [], "ifMissing": [k for k in OR.IF_MISSING if OR.miss_ok(db, u, s, k)]}
+    return {"slots": OR.slots(db, s, way=way, lead=OR._CK.lead(db, u, s)) if B.on(db, u, "shopSlots", s) else [], "ifMissing": [k for k in OR.IF_MISSING if OR.miss_ok(db, u, s, k)]}
 
 class OrderIn(BaseModel):
     key: str = Field(pattern=KEY); payWay: str = Field(max_length=12); mark: str = Field(max_length=64); noReturnOk: bool = False; laterAt: int | None = None; way: Literal["loopvib", "store"] = "loopvib"; ifMissing: Literal["similar", "call", "remove"] | None = None

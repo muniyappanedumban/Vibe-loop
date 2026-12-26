@@ -2,7 +2,7 @@
 from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
-from . import models as M, models_shop as S, shop_base as B, shop_days as SD, shop_money as MO, shop_view as V
+from . import models as M, models_shop as S, shop_base as B, shop_cook as CK, shop_days as SD, shop_money as MO, shop_view as V
 from . import shop_more as MR
 from . import shop_admin as _SA
 from .config_resolver import BASE as _BASE
@@ -66,6 +66,7 @@ def build(db: Session, u: M.User, lines: list[dict], ways: dict, addr: S.ShopAdd
             w["fee"] = (fee or {}).get("gross", 0) if w["id"] == "collect" else fee["gross"] if fee and not fee.get("notSet") else None
         if order_way == "loopvib" and may_sell(db, s): ws = [{**w, "open": False, "why": "The store can't take new orders now"} for w in ws]      # its plan ended, or it owes LoopVib. The reason is told to the store only
         pt["json"] |= {"ways": ws, "way": chosen, "cancelAfterYes": bool((s.settings or {}).get("cancelAfterYes"))}; pt["way"] = chosen      # the store's own rule, said before paying
+        CK.for_cart(L, s, pt)
         w = {**where, **{k: one[k] for k in ("store", "brand", "category") if one[k]}, "way": order_way, "service": chosen, "own": s.self_delivery, "busy": busy(db, s, rules)}; base = sum((l["price"] or 0) * l["qty"] for l in pt["lines"]); one["busy"] = w["busy"]
         if order_way == "loopvib" and chosen:
             pt["limits"] = MO.limits(rules, w, L.now); pt["json"]["limit"] = MO.outside(pt["limits"], base, one["metres"], chosen == "collect")

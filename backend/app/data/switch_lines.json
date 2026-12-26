@@ -6481,5 +6481,9 @@
   "shopContact": {"name": "Contact person of a store", "line": "A new store names who we may call. Staff see stores with the same details and can ask for a paper from the same page."},
   "storeJoinStop": {"name": "No new stores", "line": "Stops new stores everywhere, in chosen places or for some kinds. Stores that are open go on."},
   "priceJump": {"name": "Warning when a price jumps", "line": "A store is asked once more when a price moves a lot, and staff see it in a list. You set the percent."},
-  "storeTrial": {"name": "Test store", "line": "Staff let a store that is not open yet try test orders with people they name. No money and no real buyers."}
+  "storeTrial": {"name": "Test store", "line": "Staff let a store that is not open yet try test orders with people they name. No money and no real buyers."},
+  "shopDishTimes": {"name": "Time to make a dish", "line": "A store says how long each dish takes and how many it makes at once. Order times follow it."},
+  "shopBigOrders": {"name": "Notice for big orders", "line": "From a set number of pieces an order needs some hours of notice, so the kitchen can prepare."},
+  "shopCookSteps": {"name": "See your food being made", "line": "People see when the kitchen starts and when it is ready, and are told once if it runs late."},
+  "shopCookFirst": {"name": "Put an order first", "line": "The kitchen marks one order to be made before the others."}
 }
