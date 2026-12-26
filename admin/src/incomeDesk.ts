@@ -5,7 +5,7 @@ export const hundredths = (s: string): number | null => (/^\d{1,9}(\.\d{1,2})?$/
 /** An empty box is "no limit typed" (the part stays off); a wrong one can't be sent. */
 export const optional = (s: string): number | null | undefined => { if (!s.trim()) return null; const n = hundredths(s); return n ? n : undefined; };
 export const amountWords = (source: string, amount: number): string => (source === 'ads' ? `${amount / 100}% of the ad` : `${rupees(amount)} for 1,000`);
-export const WHO: [string, string][] = [['everyone', 'Everyone'], ['place', 'A state'], ['plan', 'A plan'], ['level', 'A level'], ['group', 'A group or special edition (kind:id)'], ['person', 'One person'], ['campaign', 'A campaign']];
+export const WHO: [string, string][] = [['everyone', 'Everyone'], ['place', 'A state'], ['plan', 'A plan'], ['level', 'A level'], ['group', 'A group or special edition'], ['person', 'One person'], ['campaign', 'A campaign']];
 export const KINDS: [string, string][] = [['any', 'Anything'], ['video', 'Videos'], ['short', 'Short videos'], ['long', 'Long videos'], ['premium', 'Paid videos'], ['post', 'Posts'], ['story', 'Stories'], ['live', 'Live'], ['watch', 'Minutes watched']];
 /** A day typed in the desk is a day in India. */
 export const dayMs = (d: string): number | null => (/^\d{4}-\d\d-\d\d$/.test(d) ? Date.parse(`${d}T00:00:00+05:30`) : null);
