@@ -795,6 +795,9 @@ def handle(uid: str, msg: dict) -> dict | None:
     """One client frame (runs in a worker thread with its own DB session)."""
     t = msg["type"]
     if t == "ping": return {"type": "pong", "at": M.now_ms()}
+    if t == "kite":
+        from .live_home import kite_room
+        if not kite_room(uid): return None
     db = SessionLocal()
     try:
         u = db.get(M.User, uid)
@@ -829,7 +832,7 @@ def handle(uid: str, msg: dict) -> dict | None:
             if any(isinstance(q, bool) or not isinstance(q, (int, float)) or not 0 <= q <= 1 for q in at): return err("rejected", "Not a place on the glass", t)
             more = {k: msg.get(k) for k in ("n", "c")} if t == "kite" else {}      # how often their own string was cut, and which colour they fly
             if any(isinstance(q, bool) or not isinstance(q, int) or not 0 <= q <= 99 for q in more.values()): return err("rejected", "Not a kite", t)
-            if ghost_now(u) or (((u.settings or {}).get("hush") or {}).get("typingVisible")) is False or PR.typing_off(db, u, c.id): return None
+            if ghost_now(u) or (((u.settings or {}).get("hush") or {}).get("typingVisible")) is False or PR.typing_off(db, u, c.id): return err("hidden", "You hide when you write here, so your kite is not seen", t) if t == "kite" else None      # only the sender is told, about their own choice
             other = next(m for m in c.members if m != uid)
             if other not in blocked_ids(db, uid): hub.publish([other], {"type": t, "convId": c.id, "userId": uid, "x": round(at[0], 3), "y": round(at[1], 3), **({"w": round(at[2], 2), **more} if t == "kite" else {"on": msg.get("on") is True})})
             return None

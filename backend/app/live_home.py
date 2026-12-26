@@ -6,7 +6,7 @@
                 PUT /keepsakes/storm {on}          say yes, or take it back (always)
   familyFrame   GET|PUT|DELETE /keepsakes/frame    the one photo I hang for my family. Only family_people shows it, and only while I share "photo" there
 KV "lantern" {day}:{uid} = {w, at, i, down?} (i = a random name of the wish for Speak Up, target "lantern" = "{day}:{i}"; down = staff took the words away) · "stormok" {uid} = {at} · "famphoto" {uid} = {url, at}. Each goes with its person (erase_extra.BY_PERSON); lights go after a day (sweep)."""
-import random, re, secrets
+import random, re, secrets, time
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, StrictBool
 from sqlalchemy import delete, func, select
@@ -14,23 +14,43 @@ from sqlalchemy.orm import Session
 from . import family_people as FP, models as M
 from .db import get_db
 from .engine_friends import _drop, _erase, _photo, day_of, need, people
-from .live27.home import COLOURS, KITES, LAMPS
 from .ratelimit import write_limit
 from .security import current_user
 
 router = APIRouter(prefix="/keepsakes", tags=["engines"]); SKY, STORM, FRAME = "lantern", "stormok", "famphoto"
 
 
-def festival(db: Session, u: M.User, scenes: tuple) -> dict | None:
-    """Today's festival of this person when it is one of these: confirmed by staff and no quiet day (festival_looks decides both). A look made by hand counts only when it is a festival we know."""
+def festival(db: Session, u: M.User, which: str) -> dict | None:
+    """The festival of today that is on this list ("lampDays", "colourDays", "kiteDays": App settings) and whose own day is confirmed where this person is. The look the app wears is never asked:
+    a theme made by hand, a planned look, a campaign named like a festival and the days around one open nothing. A quiet day wins, and so does what the person chose (no festivals, hidden, communities)."""
     from . import festival_looks as F
-    f = F.current(db, u); return f if f and f["scene"] in scenes and f["id"] in F.book()["by"] else None
+    from .realtime import feature
+    from .user_app import setting
+    if not feature(db, u, "festivalLooks"): return None
+    v, p, d, st = F.pack(db), F.mine(db, u.id), F.today(), (u.state or "").upper(); own, mode = [st, *([p["home"]] if p.get("home") else [])], p.get("mode", "region")
+    if v.get("stop") or p.get("noFestivals") or mode == "original" or F.quiet(v, own, d) == "quiet": return None
+    for i in setting(db, "defaults.social." + which, u) or ():
+        if i not in F.book()["by"] or i in (v.get("off") or ()): continue
+        x = F.row(v, i); s0 = x.get("states")
+        if x.get("calm") or not F.wants(p, x): continue
+        for s in [""] if mode == "india" else list(F.book()["langs"]) if mode == "one" and s0 and not any(F.hit(o, s0) for o in own if o) else own:
+            if (not s0 or F.hit(s, s0)) and any(on == d for on, _r in F.days(v, x, s, d.year)): return {"id": i, "name": x["name"]}
+    return None
+
+
+KITE_MOST, _FLOWN = 8, {}      # frames of a kite a person may send in one second (the app sends five at most)
+def kite_room(uid: str) -> bool:
+    """Is there room for one more frame now? Asked before anything is read. What is too much is dropped: the next one says the same and more."""
+    now = time.monotonic(); had = [t for t in _FLOWN.get(uid, ()) if now - t < 1]
+    if len(_FLOWN) > 5000: [_FLOWN.pop(k) for k in [k for k, q in _FLOWN.items() if not q or now - q[-1] >= 1]]
+    if len(had) >= KITE_MOST: _FLOWN[uid] = had; return False
+    _FLOWN[uid] = [*had, now]; return True
 
 
 def kite_day(db: Session, u: M.User) -> bool:
     """Asked for every move of a kite, so the answer is kept for half a minute."""
     from .cache import cache
-    return bool(cache.get_or_set(f"kiteday:{u.id}", 30, lambda: bool(festival(db, u, KITES))))
+    return bool(cache.get_or_set(f"kiteday:{u.id}", 30, lambda: bool(festival(db, u, "kiteDays"))))
 
 
 # ---------- the sky ----------
@@ -45,7 +65,7 @@ def _sky(db: Session, u: M.User) -> dict:
     """No name and no ID of a person leaves this function. Wishes of people who are blocked either way are not shown, nor the ones I reported."""
     from .cache import cache
     from .v2common import blocked_ids
-    day = day_of(M.now_ms()); own = db.get(M.KV, (SKY, f"{day}:{u.id}")); gone = {u.id, *blocked_ids(db, u.id)}; f = festival(db, u, LAMPS)
+    day = day_of(M.now_ms()); own = db.get(M.KV, (SKY, f"{day}:{u.id}")); gone = {u.id, *blocked_ids(db, u.id)}; f = festival(db, u, "lampDays")
     all_ = cache.get_or_set(f"lanterns:{day}", 15, lambda: _today(db, day)); told = set(db.scalars(select(M.Ticket.target_id).where(M.Ticket.reporter_id == u.id, M.Ticket.target_type == SKY, M.Ticket.target_id.startswith(f"{day}:", autoescape=True))))
     wishes = [{"i": t, "w": w} for i, w, t in all_["new"] if i not in gone and t not in told]; random.shuffle(wishes)
     return {"open": bool(f), "festival": f["name"] if f else None, "n": all_["n"], "wishes": wishes[:24], "mine": {"w": own.value.get("w") or "", "at": own.value.get("at"), "down": own.value.get("down") is True} if own else None}
@@ -68,7 +88,7 @@ def let_go(b: WishIn, u: M.User = Depends(write_limit("react")), db: Session = D
     from .kvutil import insert_once
     from .v2common import publishing_open
     need(db, u, "lanternSky"); publishing_open(db)
-    if not festival(db, u, LAMPS): raise HTTPException(409, "The sky opens on a festival of lamps")
+    if not festival(db, u, "lampDays"): raise HTTPException(409, "The sky opens on a festival of lamps")
     w = " ".join(b.w.split())
     if not w: raise HTTPException(422, "Write a short wish first")
     if any(c.isdigit() or c in "@/#" for c in w): raise HTTPException(422, "Only words, please: no numbers, names of accounts or links")
@@ -124,12 +144,12 @@ def storm(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .adult import is_known_adult
     from .realtime import feature
     from .v2common import blocked_ids, friends_of
-    need(db, u, "colourStorm"); grown = is_known_adult(u); out = []
-    if grown and festival(db, u, COLOURS):
+    need(db, u, "colourStorm"); grown = is_known_adult(u); out = []; open_ = festival(db, u, "colourDays") is not None
+    if grown and open_:
         fr = [i for i in friends_of(db, u.id) if i not in blocked_ids(db, u.id)]; yes = list(db.scalars(select(M.KV.key).where(M.KV.ns == STORM, M.KV.key.in_(fr or [""])).limit(200)))
         ok = {p.id for p in db.scalars(select(M.User).where(M.User.id.in_(yes or [""]))) if not p.suspended and is_known_adult(p) and feature(db, p, "colourStorm")}
         out = sorted((p for i, p in people(db, u, ok).items() if p.get("avatar")), key=lambda p: (p["name"] or "", p["id"]))[:40]
-    return {"may": grown, "mine": db.get(M.KV, (STORM, u.id)) is not None, "friends": out}
+    return {"open": open_, "may": grown, "mine": db.get(M.KV, (STORM, u.id)) is not None, "friends": out}
 
 
 class OnIn(BaseModel): on: StrictBool

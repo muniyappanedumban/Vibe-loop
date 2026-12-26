@@ -1,6 +1,6 @@
 // The home part of the live engines: its rules, and its page engines run as they are on a canvas that only remembers what was written on it.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import vm from 'node:vm';
-import { breath, COLOURS, fits, firstName, hung, kiteFrom, KITES, kiteOf, petKind, wishOf } from '../src/lib/live27/homeReal';
+import { breath, firstName, hung, kiteDue, kiteFest, kiteFrom, KITES, kiteOf, MIC_MOST, petKind, wishOf } from '../src/lib/live27/homeReal';
 const read = (n: string) => readFileSync(new URL(`../../backend/app/assets/live/${n}`, import.meta.url), 'utf8');
 function page(id: string, data: any, more: { still?: boolean; say?: Record<string, string>; o?: object; photo?: 'grey' | 'colour' } = {}) {
   const texts: string[] = [], pics: string[] = [], acts: [string, unknown][] = []; const canvas = (): any => { const x: any = new Proxy({ canvas: null, measureText: (s: string) => ({ width: s.length * 0.1 }), getTransform: () => ({ a: 1, b: 0, d: 1, e: 0, f: 0 }), fillText: (s: string) => texts.push(s), createLinearGradient: () => ({ addColorStop() {} }), createRadialGradient: () => ({ addColorStop() {} }), createImageData: (w: number, h: number) => ({ data: new Uint8Array(w * h * 4) }), getImageData: (_x: number, _y: number, w: number, h: number) => ({ data: Uint8Array.from({ length: w * h * 4 }, (_, i) => (more.photo === 'colour' && i % 4 === 0 ? 240 : 100)) }) } as any, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } }); const c: any = { width: 360, height: 480, getContext: (k: string) => (k === '2d' ? x : null) }; x.canvas = c; return c; };
@@ -29,9 +29,9 @@ test('lantern sky: a tap on a light with words names that wish; a wish taken dow
   const d = page('lantern', sky({ wishes: [], open: false, down: true })).draw(); assert.ok(!d.includes('Pull your light up') && !d.includes('The sky opens on a festival of lamps'));
   const s = readFileSync(new URL('../src/components/engines/live27/home.tsx', import.meta.url), 'utf8'); assert.match(s, /d\.wishes\.map\(q => <Chip/); assert.match(s, /'SpeakUp', \{ target: \{ type: 'lantern', id: seen\.i \} \}/);
 });
-test('colour storm: a throw colours the photo and comes to rest', () => { const p = page('storm9', null, { photo: 'colour', still: true }); p.tap(180, 200); assert.equal(p.S.busy(), true); assert.equal(p.v.say(), '1 throws of colour'); p.draw(); p.step(80); assert.equal(p.S.busy(), false); });
+test('colour storm: a throw colours the photo and comes to rest', () => { const p = page('storm9', null, { photo: 'colour', still: true }); p.tap(180, 200); assert.equal(p.S.busy(), true); assert.equal(p.v.say(), '1 throw of colour'); p.draw(); p.step(80); assert.equal(p.S.busy(), false); });
 test('kites: each phone counts its own string only, and says who is there', () => {
-  const p = page('kite', kite()); p.step(3); assert.ok(p.draw().includes('Practice kite')); assert.ok(p.acts.length && p.acts.every((a: any) => a[0] === 'kite' && kiteOf(a[1])));
+  const p = page('kite', kite()); p.step(3); assert.ok(p.draw().includes('Practice kite')); assert.ok(p.acts.length && p.acts.every((a: any) => kiteOf(a[1])));
   p.tell(kite({ x: 0.3, y: 0.4, w: 0.2, n: 5, c: 1 })); p.step(3); let t = p.draw(); assert.ok(t.includes('Zed') && !t.includes('Their string is cut'));      // an older count is no win
   p.tell(kite({ x: 0.3, y: 0.4, w: 0, n: 6, c: 1 })); p.step(1); assert.ok(p.draw().includes('Their string is cut')); p.step(100);
   p.tell(kite()); p.step(2); assert.ok(p.draw().includes('Practice kite'));
@@ -48,7 +48,7 @@ test('pet star: a swipe brings the next film and tells the app, a tap calls', ()
 });
 test('story lamp: the words follow the voice note', () => { const p = page('lamp9', { sec: 12 }, { still: true }); assert.ok(p.draw().includes('There was one boat…')); assert.equal(p.S.busy(), false); p.LV.at = 0.5; p.step(60); assert.ok(p.draw().includes('…and one tiger who could not swim.')); p.LV.at = 1; p.step(60); assert.ok(p.draw().includes('So they both looked at the moon.')); p.LV.at = null; p.step(); assert.ok(p.draw().includes('So they both looked at the moon.')); });
 test('family frame: a guess is called a guess, a tap brings all of it', () => {
-  const g = page('frame9', null, { photo: 'grey', still: true }); g.step(2); assert.ok(g.draw().includes('The colours are a guess')); g.tap(180, 200); g.step(40); assert.match(g.v.say(), /in colour/); assert.equal(g.S.busy(), false);
+  const g = page('frame9', null, { photo: 'grey', still: true }); g.step(2); assert.ok(g.draw().includes('The colours are a guess')); g.tap(180, 200); g.step(40); assert.match(g.v.say(), /In colour/); assert.equal(g.S.busy(), false);
   const c = page('frame9', null, { photo: 'colour' }); c.step(2); assert.ok(!c.draw().includes('The colours are a guess'));
 });
 test('words of people stay as they are; our own are translated', () => {
@@ -63,6 +63,31 @@ test('the rules', () => {
   assert.deepEqual(kiteOf('0.500,0.250,0.33,1,2'), { x: 0.5, y: 0.25, w: 0.33, n: 1, c: 2 }); for (const s of ['', '1,2', '2,0,0,0,0', '0,0,0,1.5,0', '0,0,0,0,3', '0,,0,0,0', 5, 'a,b,c,d,e']) assert.equal(kiteOf(s), null, String(s)); assert.equal(kiteFrom({ x: 0.1, y: 0.1, w: 'x', n: 0, c: 0 }), null); assert.equal(kiteFrom(null), null);
   assert.equal(breath(new Float32Array(100)), 0); assert.equal(breath(new Float32Array(100).fill(0.9)), 1); assert.ok(breath(new Float32Array(100).fill(0.04)) === 0); assert.equal(breath([]), 0); assert.equal(breath([NaN]), 0);
   assert.deepEqual(wishOf('  For   Amma '), { w: 'For Amma', wrong: '' }); assert.equal(wishOf(' ').wrong, 'empty'); assert.equal(wishOf('call 98').wrong, 'signs'); assert.equal(petKind('cat'), 'Cat'); assert.equal(petKind('fish'), 'Other pet'); assert.equal(firstName(' Asha Rao '), 'Asha'); assert.equal(firstName(undefined), '');
-  assert.equal(fits({ scene: 'page:powder' }, COLOURS), true); assert.equal(fits({ scene: 'page:diya' }, KITES), false); assert.equal(fits(null, KITES), false);
+  const day = (id: string, main = true) => ({ id, main }); assert.equal(kiteFest(day('uttarayan'), undefined), true); assert.equal(kiteFest(day('uttarayan', false), undefined), false); assert.equal(kiteFest(null, KITES), false); for (const id of ['childrens-day', 'independence-day', 'diwali']) assert.equal(kiteFest(day(id), undefined), false); assert.equal(kiteFest(day('independence-day'), ['independence-day']), true); assert.equal(kiteFest(day('uttarayan'), []), false);
   const m = (x: object) => ({ id: 'a', name: 'A', me: false, state: 'yes', shows: { photo: { url: '/m', words: 'Ooty' } }, ...x }); assert.deepEqual(hung([m({}), m({ me: true }), m({ state: 'asked' }), m({ shows: {} })]), [{ id: 'a', name: 'A', url: '/m', words: 'Ooty' }]); assert.deepEqual(hung(undefined), []);
 });
+test('a kite speaks on touch, now and then when it rests, and not at all to somebody who is away', () => {
+  const due = (o: object) => kiteDue({ there: true, touch: false, cut: false, since: 0, ...o }); assert.ok(due({ cut: true })); assert.ok(!due({ touch: true, since: 199 }) && due({ touch: true, since: 200 })); assert.ok(!due({ since: 1999 }) && due({ since: 2000 }));
+  const alone = { there: false, touch: true, cut: true, since: 60_000 }; assert.ok(!due({ ...alone, online: false })); assert.ok(due({ ...alone, online: true }) && due(alone)); assert.ok(!due({ ...alone, touch: false })); assert.ok(!due({ ...alone, online: true, since: 3999 }));
+  const p = page('kite', kite({ x: 0.5, y: 0.5, w: 0, n: 0, c: 0 })); p.step(1); p.acts.length = 0; p.step(100); assert.ok(p.acts.every((a: any) => a[0] === 'drift') && p.acts.length <= 5, 'five seconds at rest');
+  p.acts.length = 0; p.v.user(60, 150, 0); p.v.user(60, 150, 1); for (let i = 0; i < 20; i++) { p.v.user(60 + i * 2, 150, 1); p.step(); } const n = p.acts.filter((a: any) => a[0] === 'kite').length; assert.ok(n >= 3 && n <= 5, String(n));
+});
+test('less motion: the kites and the story lamp stand still by themselves', () => {
+  const p = page('kite', kite(), { still: true }); p.step(80); const at = () => p.acts[p.acts.length - 1][1]; const a = at(); p.step(200); assert.equal(at(), a); assert.equal(p.S.busy(), false);
+  const f = page('kite', kite({ x: 0.5, y: 0.4, w: 0, n: 0, c: 0 }), { still: true }); f.step(200); assert.equal(f.S.busy(), false, 'a friend being there moves nothing by itself');
+  p.v.user(60, 150, 0); p.v.user(60, 150, 1); p.step(20); assert.notEqual(at(), a);      // a finger still moves it
+  const l = page('lamp9', { sec: 12 }, { still: true }); l.LV.at = 0.1; l.step(); assert.equal(l.S.busy(), false); l.LV.at = 0.3; assert.equal(l.S.busy(), false); l.LV.at = 0.4; assert.equal(l.S.busy(), true); l.step(); assert.equal(l.S.busy(), false); assert.ok(l.draw().includes('…and one tiger who could not swim.'));
+  const js = read('g_home.js'), lamp = js.slice(js.indexOf("E('lamp9'"), js.indexOf('/* ---- 133')); assert.match(lamp, /draw\(x,t0\)\{const t=calm\(\)\?0:t0/); assert.equal(lamp.match(/NOW/g)?.length, 1); assert.match(js, /sp:calm\(\)\?0:/);
+});
+test('what a screen reader hears is in the language of the phone, one is one', () => {
+  const words = readFileSync(new URL('../src/components/engines/live27/homeWords.ts', import.meta.url), 'utf8'), say: Record<string, string> = {}; for (const m of words.slice(words.indexOf('drawn')).matchAll(/(?:'([^']+)'|\b([A-Z]\w+)): \$t\(/g)) say[m[1] ?? m[2]] = `«${m[1] ?? m[2]}»`;
+  const told = [page('lantern', sky({ mine: { w: 'Peace' } }), { say }), page('lantern', sky({ n: 1 }), { say }), page('lantern', sky({ n: 0 }), { say }), page('storm9', null, { say }), page('storm9', null, { say, photo: 'colour' }), page('kite', kite(), { say }), page('kite', kite({ x: 0.5, y: 0.5, w: 0, n: 0, c: 0 }), { say }), page('candles', null, { say }), page('petstar', null, { say }), page('petstar', null, { say, photo: 'colour', o: { w: 'Bo' } }), page('lamp9', { sec: 3 }, { say }), page('frame9', null, { say }), page('frame9', null, { say, photo: 'grey' })].map(p => p.v.say());
+  for (const s of told) { assert.match(s, /«/, s); assert.doesNotMatch(s.replace(/«[^»]*»/g, '').replace(/Bo|Peace/g, ''), /[A-Za-z]/, s); }
+  assert.equal(page('lantern', sky({ n: 1 })).v.say(), '1 light today'); assert.equal(page('lantern', sky()).v.say(), '3 lights today');
+});
+test('the microphone closes when the candles are out, and after half a minute at most', () => {
+  const s = readFileSync(new URL('../src/components/engines/live27/home.tsx', import.meta.url), 'utf8'), ear = readFileSync(new URL('../src/engines/useEar.ts', import.meta.url), 'utf8'); assert.equal(MIC_MOST, 30_000);
+  assert.match(s, /engine="candleBlow"[^\n]*n === 'done'\) setOut/); assert.match(s, /if \(out\) ear\.stop\(\); \}, \[out\]/); assert.match(s, /setTimeout\(ear\.stop, MIC_MOST\)/);
+  assert.match(ear, /if \(!here \|\| covered\) stop\(\)/); assert.match(ear, /s === 'background'\) stop\(\)/);      // leaving, a covered chat, the background
+});
+test('somebody who hides their writing is told that their kite is not seen', () => { const s = readFileSync(new URL('../src/components/engines/live27/homeChat.tsx', import.meta.url), 'utf8'); assert.match(s, /onEvent\('error', e => \{ if \(e\.ref === 'kite'/); assert.match(s, /no === 'hidden' \? \$t\(K \+ 'kite_hidden'/); assert.match(s, /shut: covered \|\| !!no/); });

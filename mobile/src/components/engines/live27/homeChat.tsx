@@ -3,8 +3,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import type { Conv } from '../../../chat/useChat';
 import { t as $t, useConfig, useSwitch } from '../../../lib/config';
-import { fits, kiteFrom, KITES, kiteOf, type Kite } from '../../../lib/live27/homeReal';
-import { onEvent, rtSend } from '../../../lib/realtime';
+import { kiteDue, kiteFest, kiteFrom, kiteOf, type Kite } from '../../../lib/live27/homeReal';
+import { onEvent, rtSend, useRealtime } from '../../../lib/realtime';
 import { festivalOf } from '../../../theme/festivalLook';
 import { C, S, T } from '../../../theme/tokens';
 import { Btn, Chip, Row } from '../../UI';
@@ -18,16 +18,19 @@ const HUES = ['Red', 'Green', 'Violet'];
 /** A page in the colours of the app on the dark cover; it scrolls on a small phone. */
 const Sheet = ({ children }: { children: React.ReactNode }) => { const h = useWindowDimensions().height; return <ScrollView style={{ maxHeight: h * 0.8, flexGrow: 0, backgroundColor: C.bg, borderRadius: 18 }} contentContainerStyle={{ padding: S.md, gap: S.md }}>{children}</ScrollView>; };
 /** Two known people, the switch, the live line and a kite festival today. */
-const useKites = (c: Conv) => { const on = useSwitch('kiteDuel'), live = useSwitch('realtime'), day = useConfig(s => fits(festivalOf(s.cfg), KITES)); return on && live && day && !c.group && !c.request && !c.self && !!c.members[0]?.id; };
-/** The friend's kite; without a word for three seconds it is gone. */
+const useKites = (c: Conv) => { const on = useSwitch('kiteDuel'), live = useSwitch('realtime'), day = useConfig(s => kiteFest(festivalOf(s.cfg), (s.cfg.defaults as any)?.social?.kiteDays)); return on && live && day && !c.group && !c.request && !c.self && !!c.members[0]?.id; };
+/** The friend's kite; without a word for seven seconds it is gone (it speaks every two). */
 const useTheirs = (cid: string, uid?: string) => {
-  const [k, setK] = useState<(Kite & { t: number }) | null>(null); useEffect(() => { setK(null); const off = onEvent('kite', e => { const q = e.convId === cid && e.userId === uid ? kiteFrom(e) : null; if (q) setK({ ...q, t: Date.now() }); }); const t = setInterval(() => setK(a => (a && Date.now() - a.t > 3000 ? null : a)), 1000); return () => { off(); clearInterval(t); }; }, [cid, uid]); return k;
+  const [k, setK] = useState<(Kite & { t: number }) | null>(null); useEffect(() => { setK(null); const off = onEvent('kite', e => { const q = e.convId === cid && e.userId === uid ? kiteFrom(e) : null; if (q) setK({ ...q, t: Date.now() }); }); const t = setInterval(() => setK(a => (a && Date.now() - a.t > 7000 ? null : a)), 1000); return () => { off(); clearInterval(t); }; }, [cid, uid]); return k;
 };
 function KitePage({ c, onClose }: { c: Conv; onClose: () => void }) {
   const p = c.members[0], there = useTheirs(c.id, p.id), covered = useCovered(), mine = useRef<Kite>({ x: 0.3, y: 0.4, w: 0, n: 0, c: 0 }); const [was, setWas] = useState(false), [col, setCol] = useState(-1), say = homeWords().drawn; useEffect(() => { if (there) setWas(true); }, [!!there]);      // eslint-disable-line react-hooks/exhaustive-deps
-  const tell = () => rtSend({ type: 'kite', convId: c.id, ...mine.current }); useEffect(() => { if (covered) return; tell(); const t = setInterval(tell, 1200); return () => clearInterval(t); }, [c.id, covered]);      // eslint-disable-line react-hooks/exhaustive-deps
-  return <Over title={$t(K + 'kites', 'Kite duel')} onClose={onClose}><LivePhoto bare engine="kiteDuel" navigation={null} real={{ data: { friend: { name: p.name }, there: there ? { x: there.x, y: there.y, w: there.w, n: there.n, c: there.c } : null, col }, look: true }} onAct={(n, v) => { const k = n === 'kite' ? kiteOf(v) : null; if (k && !covered) { mine.current = k; tell(); } }} />
-    <Text accessibilityLiveRegion="polite" style={{ color: '#fff', textAlign: 'center' }}>{(there ? $t(K + 'kite_there', '{name} is flying with you') : was ? $t(K + 'kite_left', '{name} let go. You fly on with a practice kite.') : $t(K + 'kite_wait', 'Waiting for {name}. They see it when this chat is open.')).replace('{name}', p.name)}</Text>
+  const online = useRealtime(s => s.presence[p.id]?.online), [no, setNo] = useState(''), last = useRef(0), now = useRef({ there: false, online, shut: false }); now.current = { there: !!there, online, shut: covered || !!no };
+  const tell = (how: { touch?: boolean; cut?: boolean; hello?: boolean } = {}) => { const n = now.current; if (n.shut || !(how.hello || kiteDue({ there: n.there, online: n.online, touch: !!how.touch, cut: !!how.cut, since: Date.now() - last.current }))) return; if (rtSend({ type: 'kite', convId: c.id, ...mine.current })) last.current = Date.now(); };
+  useEffect(() => { const off = onEvent('error', e => { if (e.ref === 'kite' && (e.code === 'hidden' || e.code === 'disabled')) setNo(e.code); }); return () => { off(); }; }, []);      // the server says why nobody sees my kite: then nothing more is sent
+  useEffect(() => { if (covered) return; tell({ hello: true }); const t = setInterval(() => tell(), 500); return () => clearInterval(t); }, [c.id, covered, !!there]);      // eslint-disable-line react-hooks/exhaustive-deps
+  return <Over title={$t(K + 'kites', 'Kite duel')} onClose={onClose}><LivePhoto bare engine="kiteDuel" navigation={null} real={{ data: { friend: { name: p.name }, there: there ? { x: there.x, y: there.y, w: there.w, n: there.n, c: there.c } : null, col }, look: true }} onAct={(n, v) => { const k = n === 'kite' || n === 'drift' ? kiteOf(v) : null; if (!k) return; const cut = k.n !== mine.current.n; mine.current = k; if (n === 'kite') tell({ touch: true, cut }); }} />
+    <Text accessibilityLiveRegion="polite" style={{ color: '#fff', textAlign: 'center' }}>{(no === 'hidden' ? $t(K + 'kite_hidden', '{name} can’t see your kite: you hide when you write in this chat, or you are in ghost mode. You can still practise here.') : no ? $t(K + 'kite_shut', 'Kites fly together only on the day of a kite festival. You can still practise here.') : there ? $t(K + 'kite_there', '{name} is flying with you') : was ? $t(K + 'kite_left', '{name} let go. You fly on with a practice kite.') : online === false ? $t(K + 'kite_away', '{name} is not here now. You fly with a practice kite.') : $t(K + 'kite_wait', 'Waiting for {name}. They see it when this chat is open.')).replace('{name}', p.name)}</Text>
     <View style={{ flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 6 }}>{HUES.map((x, i) => <Chip key={x} label={say[x]} active={col === i} onPress={() => setCol(i)} />)}</View></Over>;
 }
 /** In the settings of a chat. */

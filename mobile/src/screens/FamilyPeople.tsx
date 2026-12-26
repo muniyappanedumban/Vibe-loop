@@ -11,7 +11,7 @@ import { confirm } from '../lib/dialog';
 import { useGet } from '../lib/useGet';
 import { ReportFlag } from '../components/ReportFlag';
 import { rupees } from '../lib/earnTools';
-import { K, mayAsk, relName, shareable, shareName, toggled, type FamilyDoc, type Person } from '../lib/family';
+import { K, mayAsk, relName, shareable, shareName, shareOne, type FamilyDoc, type Person } from '../lib/family';
 import { bold, failed, gap, wrap } from './shop/bits';
 
 const e = encodeURIComponent;
@@ -30,7 +30,7 @@ export function FamilyPeople({ navigation }: any) {
       {open === m.id ? <View style={{ paddingBottom: S.md }}>{Object.entries(m.shows).map(([k, v]) => <Text key={k} style={T.body}>{shareName(k, $t)?.title}: {shows(k, v)}</Text>)}{m.shows.photo && frame ? <Btn small kind="ghost" title={$t(K + 'see_photo', 'See it in the frame')} onPress={() => navigation.navigate('Engines', { kind: 'familyFrame' })} /> : null}{m.shows.photo ? <ReportFlag type="famphoto" id={m.id} /> : null}{!m.me && m.state === 'yes' && !Object.keys(m.shows).length ? <Text style={T.small}>{$t(K + 'shares_none', 'Shares nothing with you.')}</Text> : null}
         {f.mine && !m.main ? <>{rels(m.rel, r => run(() => call('PUT', `/family/${e(m.id)}/rel`, { rel: r })))}<Btn small kind="ghost" title={$t(K + 'off', 'Take off')} disabled={busy} onPress={() => off(m, true)} /></> : null}</View> : null}</View>)}</Card> : <Text style={[T.body, { marginBottom: S.md }]}>{$t(K + 'empty', 'Nobody is in your family yet. Ask a friend; they say yes first.')}</Text>}
     {f && me && me.state === 'yes' ? <Card style={gap}><Text style={bold()}>{$t(K + 'i_share', 'What I share with my family')}</Text><Text style={[T.small, { marginBottom: S.sm }]}>{$t(K + 'i_share_sub', 'All of it is off until you turn it on. Your chats and calls are never shared.')}</Text>
-      {shareable(d, $t).filter(x => x.k !== 'photo' || frame || me.share.includes('photo')).map(x => <View key={x.k}><ToggleRow label={x.words.title} value={me.share.includes(x.k)} onChange={v => run(() => call('PUT', '/family/share', { share: toggled(me.share, x.k, v) }))} /><Text style={T.small}>{x.words.sub}</Text></View>)}</Card> : null}
+      {shareable(d, $t).filter(x => x.k !== 'photo' || frame || me.share.includes('photo')).map(x => <View key={x.k}><ToggleRow label={x.words.title} value={me.share.includes(x.k)} onChange={v => run(() => call('PUT', '/family/share', shareOne(x.k, v)))} /><Text style={T.small}>{x.words.sub}</Text></View>)}</Card> : null}
     {mayAsk(d) ? <Card style={gap}><Field label={$t(K + 'add', 'Ask a friend')} placeholder="@name" value={who} onChangeText={setWho} autoCapitalize="none" autoCorrect={false} maxLength={60} /><Text style={T.small}>{$t(K + 'they_are', 'They are my')}</Text>{rels(rel, setRel)}
       <Btn small title={$t(K + 'ask', 'Ask')} disabled={busy || who.trim().replace(/^@/, '').length < 2} onPress={() => run(async () => { const r = await call('PUT', '/family/asks', { handle: who.trim(), rel }); setWho(''); return r; }, $t(K + 'asked', 'Asked. They answer.'))} /></Card> : null}
     {f?.mine && money ? <Card style={{ ...gap, paddingVertical: vsp(4) }}><Row icon="user" title={$t(K + 'plan', 'Share places in my plan')} sub={$t(K + 'plan_sub', 'Only if your plan has places')} onPress={() => navigation.navigate('Subscription')} /></Card> : null}

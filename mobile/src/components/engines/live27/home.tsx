@@ -5,14 +5,13 @@ import { Text, View } from 'react-native';
 import { call } from '../../../lib/api';
 import { t as $t, useConfig, useSwitch } from '../../../lib/config';
 import { confirm } from '../../../lib/dialog';
-import { toggled, type FamilyDoc } from '../../../lib/family';
-import { breath, COLOURS, fits, firstName, hung, petKind, wishOf } from '../../../lib/live27/homeReal';
+import { shareOne, type FamilyDoc } from '../../../lib/family';
+import { breath, firstName, MIC_MOST, hung, petKind, wishOf } from '../../../lib/live27/homeReal';
 import { pickMedia } from '../../../lib/media';
 import { mediaUri } from '../../../lib/mediaUri';
 import { uploadMedia } from '../../../lib/uploads';
 import { useGet } from '../../../lib/useGet';
 import { canHear, cantHear, useEar } from '../../../engines/useEar';
-import { festivalOf } from '../../../theme/festivalLook';
 import { C, S, T } from '../../../theme/tokens';
 import { ListLoading } from '../../ListStates';
 import { Btn, Chip, Field, ToggleRow } from '../../UI';
@@ -56,15 +55,16 @@ function usePicture(url: string | null) {
 const NoPicture = ({ again }: { again: () => void }) => <Failed text={$t(K + 'no_picture', 'This picture could not be opened.')} again={again} />;
 
 /* ---- colour storm ---- */
-type Storm = { may: boolean; mine: boolean; friends: { id: string; name: string; avatar: string }[] };
+type Storm = { open: boolean; may: boolean; mine: boolean; friends: { id: string; name: string; avatar: string }[] };
 export function ColourStorm({ navigation }: any) {
-  const day = useConfig(s => fits(festivalOf(s.cfg), COLOURS)); const { d, setD, err, load } = useGet<Storm>('/keepsakes/storm'); const [id, setId] = useState(''), [said, setSaid] = useState(''); const who = d?.friends.find(f => f.id === id), pic = usePicture(who?.avatar ?? null);
+  const { d, setD, err, load } = useGet<Storm>('/keepsakes/storm'); const [id, setId] = useState(''), [said, setSaid] = useState(''); const who = d?.friends.find(f => f.id === id), pic = usePicture(who?.avatar ?? null);
   const allow = async (on: boolean) => { if (on && !(await confirm({ title: $t(K + 'allow_q', 'May friends throw colour at your profile picture?'), message: $t(K + 'allow_why', 'Friends who may see your profile picture can colour it on their phone, and use or post the result. You can take this back any time; what they saved already stays with them.'), ok: $t(K + 'allow_ok', 'Yes, they may') }))) return;
     try { const r = await call<{ mine: boolean }>('PUT', '/keepsakes/storm', { on }); setD(o => (o ? { ...o, mine: r.mine } : o)); setSaid(''); } catch (e) { setSaid(failed(e)); } };
   const mine = !d ? (err ? <Failed text={err} again={load} /> : null) : d.may || d.mine ? <View style={{ gap: 4 }}><ToggleRow label={$t(K + 'allow', 'Friends may colour my profile picture')} value={d.mine} onChange={allow} /><Say text={said} /></View> : null;
-  if (!day) return <View style={gap}><Text style={T.small}>{$t(K + 'storm_shut', 'The colours come out on a festival of colours, such as Holi. It opens here on that day.')}</Text>{mine}</View>;
+  if (!d) return mine ?? <ListLoading />;
+  if (!d.open) return <View style={gap}><Text style={T.small}>{$t(K + 'storm_shut', 'The colours come out on a festival of colours, such as Holi. It opens here on that day.')}</Text>{mine}</View>;
   return <View style={gap}>
-    {d?.friends.length ? <View style={{ gap: 6 }}><Text style={soft()}>{$t(K + 'whom', 'Whose picture?')}</Text><View style={wrap}><Chip label={$t(K + 'my_photo', 'A photo of mine')} active={!who} onPress={() => setId('')} />{d.friends.map(f => <Chip key={f.id} label={f.name} active={f.id === id} onPress={() => setId(f.id)} />)}</View></View> : null}
+    {d.friends.length ? <View style={{ gap: 6 }}><Text style={soft()}>{$t(K + 'whom', 'Whose picture?')}</Text><View style={wrap}><Chip label={$t(K + 'my_photo', 'A photo of mine')} active={!who} onPress={() => setId('')} />{d.friends.map(f => <Chip key={f.id} label={f.name} active={f.id === id} onPress={() => setId(f.id)} />)}</View></View> : null}
     {!who ? <LivePhoto key="own" engine="colourStorm" navigation={navigation} /> : pic.photo ? <LivePhoto key={who.id} engine="colourStorm" navigation={navigation} real={{ data: {}, photo: pic.photo }} /> : pic.bad ? <NoPicture again={pic.again} /> : <ListLoading />}
     {who ? <Text style={soft()}>{$t(K + 'allowed_by', '{name} allows this for their profile picture. Nothing is posted until you say so.').replace('{name}', who.name)}</Text> : null}
     {mine}</View>;
@@ -72,15 +72,17 @@ export function ColourStorm({ navigation }: any) {
 
 /* ---- candles: also opened inside a chat (homeChat.tsx) ---- */
 /** The microphone while it is on: every small piece becomes one number and is forgotten. */
-function Mic({ onLoud }: { onLoud: (v: number | null) => void }) {
+function Mic({ onLoud, out }: { onLoud: (v: number | null) => void; /** how often all candles went out */ out: number }) {
   const ear = useEar(1024, 1024, x => onLoud(Math.round(breath(x) * 10) / 10)); useEffect(() => { if (!ear.on) onLoud(null); }, [ear.on]);      // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!ear.on) return; const t = setTimeout(ear.stop, MIC_MOST); return () => clearTimeout(t); }, [ear.on]);      // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (out) ear.stop(); }, [out]);      // eslint-disable-line react-hooks/exhaustive-deps      the candles are out: nothing left to listen for. Leaving, the background and a covered chat close it too (useEar)
   return <View style={{ gap: 4 }}><Btn kind="ghost" icon="mic" title={ear.on ? $t(K + 'mic_off', 'Stop listening') : $t(K + 'mic_on', 'Blow at the phone')} onPress={() => (ear.on ? ear.stop() : void ear.start())} /><Say text={ear.said} /></View>;
 }
 export function Candles({ navigation, name, look }: { navigation: any; name?: string; look?: boolean }) {
-  const [loud, setLoud] = useState<number | null>(null); const hear = useCallback((v: number | null) => setLoud(v), []);
-  return <View style={gap}><LivePhoto engine="candleBlow" navigation={navigation} at={loud} real={{ data: {}, look, ...(name ? { start: { w: firstName(name) } } : {}) }} />
-    {canHear ? <Mic onLoud={hear} /> : <Text style={soft()}>{cantHear()} {$t(K + 'hold_too', 'Holding a finger on the cake works everywhere.')}</Text>}
-    <Text style={soft()}>{$t(K + 'mic_why', 'The microphone only tells how loud it is. Nothing is recorded, and nothing leaves this phone.')}</Text></View>;
+  const [loud, setLoud] = useState<number | null>(null), [out, setOut] = useState(0); const hear = useCallback((v: number | null) => setLoud(v), []);
+  return <View style={gap}><LivePhoto engine="candleBlow" navigation={navigation} at={loud} real={{ data: {}, look, ...(name ? { start: { w: firstName(name) } } : {}) }} onAct={n => { if (n === 'done') setOut(x => x + 1); }} />
+    {canHear ? <Mic onLoud={hear} out={out} /> : <Text style={soft()}>{cantHear()} {$t(K + 'hold_too', 'Holding a finger on the cake works everywhere.')}</Text>}
+    <Text style={soft()}>{$t(K + 'mic_why', 'The microphone only tells how loud it is. Nothing is recorded, and nothing leaves this phone. It closes when the candles are out, or after half a minute.')}</Text></View>;
 }
 const CandlePage = ({ navigation }: any) => <Candles navigation={navigation} />;
 
@@ -99,11 +101,11 @@ type Frame = { mine: { url: string | null; words: string; at: number } | null };
 export function FamilyFrame({ navigation }: any) {
   const fam = useSwitch('familyPeople'); const f = useGet<FamilyDoc>(fam ? '/family' : null), { d, setD, err, load } = useGet<Frame>('/keepsakes/frame'); const [id, setId] = useState(''), [words, setWords] = useState(''), [busy, setBusy] = useState(false), [said, setSaid] = useState('');
   const rows = hung(f.d?.family?.hold ? [] : f.d?.family?.members), who = rows.find(r => r.id === id), pic = usePicture(who?.url ?? null), me = f.d?.family?.members.find(m => m.me), may = !!me && me.state === 'yes' && !!f.d?.canShare.includes('photo'), sharing = !!me?.share.includes('photo');
-  const share = async (on: boolean) => { f.setD(await call<FamilyDoc>('PUT', '/family/share', { share: toggled(me!.share, 'photo', on) })); };
+  const share = async (on: boolean) => { f.setD(await call<FamilyDoc>('PUT', '/family/share', shareOne('photo', on))); };
   const run = async (fn: () => Promise<void>) => { if (busy) return; setBusy(true); setSaid(''); try { await fn(); } catch (e) { setSaid(failed(e)); } finally { setBusy(false); } };
   const hang = () => run(async () => { const p = await pickMedia('gallery', 'images'); if (!p) return; if (!(await confirm({ title: $t(K + 'hang_q', 'Hang this photo for your family?'), message: $t(K + 'hang_why', 'Only the people in your family here can see it. You can take it down any time, and then it is deleted.'), ok: $t(K + 'hang_ok', 'Hang it') }))) return;
-    const up = await uploadMedia(p.uri, p.mime ?? 'image/jpeg', p.name ?? 'family.jpg'); setD(await call<Frame>('PUT', '/keepsakes/frame', { mediaUrl: up.url, words: words.trim() })); if (!sharing) await share(true); setSaid($t(K + 'hangs', 'It hangs for your family now.')); });
-  const down = () => run(async () => { if (!(await confirm({ title: $t(K + 'down_q', 'Take your photo down?'), message: $t(K + 'down_why', 'Nobody in the family sees it any more, and it is deleted.'), ok: $t(K + 'down', 'Take it down'), destructive: true }))) return; await call('DELETE', '/keepsakes/frame'); if (sharing) await share(false).catch(() => {}); await load(); });
+    const up = await uploadMedia(p.uri, p.mime ?? 'image/jpeg', p.name ?? 'family.jpg'); setD(await call<Frame>('PUT', '/keepsakes/frame', { mediaUrl: up.url, words: words.trim() })); await share(true); setSaid($t(K + 'hangs', 'It hangs for your family now.')); });
+  const down = () => run(async () => { if (!(await confirm({ title: $t(K + 'down_q', 'Take your photo down?'), message: $t(K + 'down_why', 'Nobody in the family sees it any more, and it is deleted.'), ok: $t(K + 'down', 'Take it down'), destructive: true }))) return; await call('DELETE', '/keepsakes/frame'); if (fam) await share(false).catch(() => {}); await load(); });
   return <View style={gap}>
     {rows.length ? <View style={{ gap: 6 }}><Text style={soft()}>{$t(K + 'whose', 'Whose photo?')}</Text><View style={wrap}><Chip label={$t(K + 'my_photo', 'A photo of mine')} active={!who} onPress={() => setId('')} />{rows.map(r => <Chip key={r.id} label={r.name} active={r.id === id} onPress={() => setId(r.id)} />)}</View></View> : null}
     {!who ? <LivePhoto key="own" engine="familyFrame" navigation={navigation} /> : pic.photo ? <LivePhoto key={who.id} engine="familyFrame" navigation={navigation} real={{ data: {}, photo: pic.photo, look: true, start: { w: who.words } }} /> : pic.bad ? <NoPicture again={pic.again} /> : <ListLoading />}
