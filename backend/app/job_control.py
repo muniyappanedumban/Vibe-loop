@@ -28,6 +28,7 @@ PAYS = {"subs", "autotopup", "shopmoney"}      # they may take or promise money 
 NAMES = {
     "ideas26": ("Town, family and carts", "Closes old questions, carts and reports, and tells the family about a medicine not ticked"), "crosspost": ("Posts to other apps", "Sends a post to the person's own linked apps"),
     "keywords": ("Post keywords", "Finds keywords and ranking signals for new public posts"), "rajisched": ("RAJI crew schedule", "Runs RAJI crew jobs at their set times"),
+    "exports": ("Files made for staff", "Takes away the files staff had made, an hour later"),
     "accountlife": ("Account states", "Ends timed account states when their time is up"),
     "playcheck": ("Google Play plans", "Asks Google about renewals and returned money"),
     "moneybook": ("Bills in the books", "Reminds of bills that are due soon or late"), "creatorrewards": ("Creator rewards", "Works out levels, milestones and seasons"),
