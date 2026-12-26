@@ -77,6 +77,11 @@ def away_sql(col, uid: str):
                 col.not_in(_scheduled(uid)))     # vibeloop5: pending_deletion's scheduled part asked itself, so a row the list hook missed (raw SQL, old rows) is still hidden
 
 
+def gone_ids():
+    """SQL: the ids of people who are suspended or erased, for a NOT IN of any list (index ix_users_gone: keep the words of the condition the same as there)."""
+    return select(M.User.id).where((M.User.suspended == True) | M.User.settings["deletedAt"].as_string().is_not(None))  # noqa: E712
+
+
 def blocked_sql(col, uid: str):
     """routes_feed.blocked_ids() as a condition inside the query: blocked either way, a scheduled deletion (pending_deletion_ids' first part),
     a deactivated account (its second part); never uid. No platform-wide list in Python per request."""

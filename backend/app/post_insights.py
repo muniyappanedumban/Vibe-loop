@@ -45,9 +45,8 @@ def _limit(req: Request, u: M.User):
 
 def _people_ok(db: Session, author: M.User, col):
     """SQL: a counted person — not the author, not blocked either way, not leaving, not erased, not suspended."""
-    from .leaving import LIST
-    gone = select(M.User.id).where(or_(M.User.suspended.is_(True), M.User.settings["deletedAt"].as_string().is_not(None)))
-    return and_(col.is_not(None), col != author.id, __import__("app.leaving", fromlist=["blocked_sql"]).blocked_sql(col, author.id), col.notin_(gone),
+    from .leaving import LIST, blocked_sql, gone_ids
+    return and_(col.is_not(None), col != author.id, blocked_sql(col, author.id), col.notin_(gone_ids()),
                 col.notin_(select(M.KV.key).where(M.KV.ns == LIST)))
 
 

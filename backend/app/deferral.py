@@ -12,7 +12,7 @@ any already-earned part from revenue_subscription, and shrinks the schedule. Tur
 payments; existing schedules keep releasing."""
 import datetime as dt
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import String, Integer, BigInteger, Boolean, select, func, text
+from sqlalchemy import Index, String, Integer, BigInteger, Boolean, select, func, text
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base, get_db
 from . import models as M
@@ -27,6 +27,7 @@ LOCK = 7_310_115
 
 class DeferralSchedule(Base):
     __tablename__ = "deferral_schedules"
+    __table_args__ = (Index("ix_deferral_schedules_left", "last_at", postgresql_where=text("unreleased > 0")),)
     order_id: Mapped[str] = mapped_column(String(40), primary_key=True)
     amount: Mapped[int] = mapped_column(Integer)               # deferred at sale (paise, net of GST)
     unreleased: Mapped[int] = mapped_column(Integer)

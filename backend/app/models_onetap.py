@@ -1,6 +1,6 @@
 """Orders and rides asked for inside LoopVib. They are made, paid, cancelled and refunded by the other app; here is only what a person needs to find them again.
 Never here: address, phone, card, money movement, a driver's place. `text_enc` (what was ordered) is encrypted at rest and goes with the person."""
-from sqlalchemy import String, BigInteger, Integer, Text, ForeignKey, UniqueConstraint, Index
+from sqlalchemy import String, BigInteger, Integer, Text, ForeignKey, UniqueConstraint, Index, text
 from sqlalchemy.orm import Mapped, mapped_column
 from .models import Base, nid, now_ms
 
@@ -14,7 +14,7 @@ class OneTapOrder(Base):
     total_minor: Mapped[int | None] = mapped_column(Integer, nullable=True); currency: Mapped[str | None] = mapped_column(String(3), nullable=True)      # only as the other app answered
     text_enc: Mapped[str | None] = mapped_column(Text, nullable=True); at: Mapped[int] = mapped_column(BigInteger, default=now_ms); updated_at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
     purge_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
-    __table_args__ = (UniqueConstraint("user_id", "app", "client_key", name="uq_onetap_once"), Index("ix_onetap_user_at", "user_id", "at"), Index("ix_onetap_app_state", "app", "state"), Index("ix_onetap_remote", "app", "remote_ref"))
+    __table_args__ = (UniqueConstraint("user_id", "app", "client_key", name="uq_onetap_once"), Index("ix_onetap_user_at", "user_id", "at"), Index("ix_onetap_orders_purge_at", "purge_at", postgresql_where=text("purge_at IS NOT NULL")), Index("ix_onetap_app_state", "app", "state"), Index("ix_onetap_remote", "app", "remote_ref"))
 
 
 class OneTapEvent(Base):

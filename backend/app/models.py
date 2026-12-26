@@ -21,7 +21,9 @@ class User(Base):
     phone_enc: Mapped[str | None] = mapped_column(Text, nullable=True); phone_bidx: Mapped[str | None] = mapped_column(String(64), nullable=True)
     __table_args__ = (Index("uq_users_phone", "phone", unique=True, postgresql_where=text("phone IS NOT NULL")),
                       Index("uq_users_phone_bidx", "phone_bidx", unique=True, postgresql_where=text("phone_bidx IS NOT NULL")),
-                      Index("uq_users_short_id", "short_id", unique=True, postgresql_where=text("short_id IS NOT NULL")))
+                      Index("uq_users_short_id", "short_id", unique=True, postgresql_where=text("short_id IS NOT NULL")),
+                      Index("ix_users_gone", "id", postgresql_where=text("suspended OR CAST(settings ->> 'deletedAt' AS VARCHAR) IS NOT NULL")),      # leaving.gone_ids(): every list of posts leaves them out
+                      Index("ix_users_life_until", "id", postgresql_where=text("CAST((settings -> 'life') ->> 'until' AS VARCHAR) IS NOT NULL")))      # account_life: an account with an end date
     handle: Mapped[str] = mapped_column(String(60), unique=True, index=True)
     name: Mapped[str] = mapped_column(String(120))
     password_hash: Mapped[str] = mapped_column(String(300))
@@ -772,6 +774,7 @@ class Incident(Base):
     id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: nid("inc"))
     severity: Mapped[str] = mapped_column(String(10), default="medium", index=True)  # low | medium | high | critical
     kind: Mapped[str] = mapped_column(String(30), default="manual")
+    __table_args__ = (Index("ix_incidents_kind_status", "kind", "status"),)
     title: Mapped[str] = mapped_column(String(200)); detail: Mapped[str] = mapped_column(Text, default="")
     status: Mapped[str] = mapped_column(String(15), default="open", index=True)  # open | investigating | resolved
     user_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
@@ -857,7 +860,7 @@ class GameSession(Base):
     players: Mapped[list] = mapped_column(JSON, default=list); state: Mapped[dict] = mapped_column(JSON, default=dict)
     turn: Mapped[str | None] = mapped_column(String(40), nullable=True); version: Mapped[int] = mapped_column(Integer, default=0)
     status: Mapped[str] = mapped_column(String(12), default="open"); created_by: Mapped[str] = mapped_column(String(40))
-    at: Mapped[int] = mapped_column(BigInteger, default=now_ms); expires_at: Mapped[int] = mapped_column(BigInteger, index=True)
+    at: Mapped[int] = mapped_column(BigInteger, default=now_ms, index=True); expires_at: Mapped[int] = mapped_column(BigInteger, index=True)
 
 
 

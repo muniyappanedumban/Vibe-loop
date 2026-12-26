@@ -32,7 +32,7 @@ class LiftTrip(Base):
     line: Mapped[list] = _list(); km: Mapped[int] = mapped_column(Integer); leave_at: Mapped[int] = mapped_column(BigInteger); seats: Mapped[int] = mapped_column(Integer); free: Mapped[int] = mapped_column(Integer); per_km: Mapped[int] = mapped_column(BigInteger)
     parcels: Mapped[bool] = mapped_column(Boolean, default=False); women: Mapped[bool] = mapped_column(Boolean, default=False); state_code: Mapped[str | None] = mapped_column(String(4), nullable=True); district: Mapped[str | None] = mapped_column(String(90), nullable=True)
     lat0: Mapped[float] = mapped_column(Float); lat1: Mapped[float] = mapped_column(Float); lng0: Mapped[float] = mapped_column(Float); lng1: Mapped[float] = mapped_column(Float); at: Mapped[int] = _at()      # the box around the line, to find it
-    __table_args__ = (UniqueConstraint("driver_id", "key", name="uq_lift_trips_once"), CheckConstraint("free >= 0 AND free <= seats", name="ck_lift_trips_free"), Index("ix_lift_trips_open", "leave_at", postgresql_where=text("state = 'open'")))
+    __table_args__ = (UniqueConstraint("driver_id", "key", name="uq_lift_trips_once"), CheckConstraint("free >= 0 AND free <= seats", name="ck_lift_trips_free"), Index("ix_lift_trips_state_leave", "state", "leave_at"), Index("ix_lift_trips_open", "leave_at", postgresql_where=text("state = 'open'")))
 
 class LiftOrder(Base):
     """One lift or one parcel. `steps` is the history line of every change."""
