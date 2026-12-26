@@ -918,7 +918,7 @@ function Users() {
   const [bulkOn, setBulkOn] = useState<boolean | null>(null);      // UX 50: the list first, then what failed, Retry failed only
   const bulk = (suspended: boolean) => setBulkOn(suspended);
   const bulkSend = (suspended: boolean) => (ids: string[]) => api<{ done: string[]; failed: Record<string, string> }>('/admin/users/suspend', { method: 'POST', body: { ids, suspended, reason: why.trim() } });
-  const openId = hp('open'); const [all, setAll] = useState(false);
+  const may = useMay(); const openId = hp('open'); const [all, setAll] = useState(false);
   const hidden = all ? [] : PEOPLE_FILTERS.filter(([k]) => !PEOPLE_FIRST.includes(k) && !f[k]), shown = PEOPLE_FILTERS.filter(x => !hidden.includes(x));
   const normalCols = { order: Object.keys(USER_COLS), hidden: USER_COLS_HIDDEN };
   const [cols, setColsState] = useState(() => loadCols(localStorage, 'accounts', me?.id, normalCols));      // UX 54: each staff member's own columns
@@ -937,7 +937,7 @@ function Users() {
   return <>{openId && <MemberDrawer id={openId} row={r.data?.find(x => x.id === openId)} changed={r.reload} close={() => setHp('open', null)} />}
     {bulkOn !== null ? <BulkPanel verb={bulkOn ? 'Suspend' : 'Restore'} rows={picked.map(u => ({ id: u.id, label: `${u.name} (${u.handle})` }))} send={bulkSend(bulkOn)}
       onClose={changed => { setBulkOn(null); if (changed) { setSel([]); setWhy(''); r.reload(); toast('Saved successfully.'); } }} /> : null}<Card title={r.data ? `Accounts ${r.data.length ? `${from + 1} to ${from + r.data.length}` : ''}` : 'Accounts'} extra={<div className="row"><Fresh r={r} /><Search v={q} set={v => { setQ(v); setFrom(0); }} ph="Search name, handle, email" /></div>}>
-    <div className="row mb" style={{ flexWrap: 'wrap' }}>{shown.map(([k, name, opts]) => <label key={k} className="small">{name} <select value={f[k] ?? ''} onChange={e => filter(k, e.target.value)}><option value="">Any</option>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>)}
+    <div className="row mb" style={{ flexWrap: 'wrap' }}>{shown.map(([k, name, opts]) => <label key={k} className="small">{name} <select value={f[k] ?? ''} onChange={e => filter(k, e.target.value)}><option value="">Any</option>{opts.filter(([v]) => v !== 'reported' || may('moderation.read')).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>)}
       <label className="small">State <select value={f.state ?? ''} onChange={e => filter('state', e.target.value)}><option value="">All of India</option>{(geo.data ?? []).map(x => <option key={x.code} value={x.code}>{x.name}</option>)}</select></label>
       {hidden.length ? <button className="linkbtn" onClick={() => setAll(true)}>More filters</button> : null}
       {Object.values(f).some(Boolean) ? <button className="linkbtn" onClick={() => { setF({}); setFrom(0); }}>Clear filters</button> : null}
@@ -2762,7 +2762,7 @@ function Member360({ id }: { id: string }) {
   const r = useApi<Record<'money' | 'shop' | 'delivery' | 'safety', Part360>>('/admin/users/' + encodeURIComponent(id) + '/360');
   if (!r.data) return null;
   const name = { money: 'Money', shop: 'Shop', delivery: 'Delivery', safety: 'Safety' } as const;
-  const words: Record<string, string> = { payments: 'Payments made', paid: 'Money paid', payouts: 'Payouts', paidOut: 'Money paid out', orders: 'Orders', stores: 'Works at stores', jobs: 'Delivery jobs', delivered: 'Delivered', reportsMade: 'Reports they made', reportsAbout: 'Reports about them' };
+  const words: Record<string, string> = { payments: 'Payments made', paid: 'Money paid', payouts: 'Payouts', paidOut: 'Money paid out', orders: 'Orders', stores: 'Works at stores', jobs: 'Delivery jobs', delivered: 'Delivered', reportsMade: 'Reports they made', reportsAbout: 'Reports about them and what they posted', reportsOpen: 'Of these, still open' };
   const show = (f: string, v: unknown) => f === 'paid' || f === 'paidOut' ? paise(Number(v)) : Array.isArray(v) ? (v.length ? v.map(x => Object.values(x as object).join(' ')).join(', ') : 'None') : typeof v === 'number' ? n0(v) : String(v);      // the server counts money in paise
   return <>{(Object.keys(name) as (keyof typeof name)[]).map(k => <div key={k}><h6 className="dsec">{name[k]}</h6>
     {r.data![k].hidden ? <p className="note">Your role does not show this part.</p> : <div className="kv">{Object.entries(r.data![k]).flatMap(([f, v]) => [<span key={f + ":k"}>{words[f] ?? f}</span>, <b key={f + ":v"}>{show(f, v)}</b>])}</div>}</div>)}</>;
@@ -2786,7 +2786,8 @@ function MemberAccount({ m, row, changed }: { m: Member; row?: ApiUser; changed:
     <div className="kv"><span>Role</span><span><select aria-label="Role" value={m.role} disabled={busy || m.id === me?.id} onChange={e => void changeRole(e.target.value)}>{ROLES.filter(x => x !== 'Analyst').map(x => <option key={x} value={x.toLowerCase()}>{x}</option>)}<optgroup label="Staff (owner only)">{STAFF.filter(x => x !== 'owner' && x !== 'admin').map(x => <option key={x} value={x} disabled={x === 'custom'}>{cap(x.replace('_', ' '))}</option>)}</optgroup></select></span>
       <span>Two-step sign-in</span><span>{u.twoFactor ? 'On' : 'Off'}</span>
       {row ? <><span>Kind</span><span>{cap(row.kind ?? 'personal')}</span><span>Plan</span><span>{row.plan ?? 'Free'}</span><span>Phone</span><span>{phones || 'Not known'}{row.phoneChecked ? ', number checked' : ''}</span><span>Last sign-in</span><span>{row.lastSignInAt ? ago(row.lastSignInAt) : 'Not known'}</span></> : null}</div>
-    {m.id === me?.id ? <p className="note">This is your own account.</p> : <div className="row mt"><button disabled={busy} className={'btn sm ' + (m.suspended ? 'ghost' : 'danger')} onClick={() => void suspend()}>{m.suspended ? 'Restore' : 'Suspend'}</button></div>}</>;
+    {m.id === me?.id ? <p className="note">This is your own account.</p> : <div className="row mt"><button disabled={busy} className={'btn sm ' + (m.suspended ? 'ghost' : 'danger')} onClick={() => void suspend()}>{m.suspended ? 'Restore' : 'Suspend'}</button>
+      <a className="btn sm ghost" href={`#/accountlife?who=${encodeURIComponent(m.id)}`}>Limit some features</a>{may('trust_docs.read') ? <a className="btn sm ghost" href="#/trustdesk">Badge requests</a> : null}</div>}</>;
 }
 function MemberDrawer({ id, close, row, changed }: { id: string; close: () => void; row?: ApiUser; changed?: () => void }) {
   const r = useApi<Member>('/admin/users/' + encodeURIComponent(id));
