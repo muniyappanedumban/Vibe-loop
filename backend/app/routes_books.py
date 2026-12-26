@@ -114,9 +114,22 @@ def statement(db: Session, cid: str, month: str | None) -> dict:
             "note": "Opening/closing are earned-minus-withdrawn balances including amounts still in the hold window."}
 
 @router.get("/me/earnings/statement")
-def my_statement(month: str | None = Query(None, max_length=7), format: Literal["json", "csv"] = "json", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def my_statement(month: str | None = Query(None, max_length=7), format: Literal["json", "csv", "xlsx", "pdf"] = "json", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s = statement(db, u.id, month)
-    return as_csv(s["lines"], f"vibeloop-statement-{s['month']}") if format == "csv" else s
+    if format in ("xlsx", "pdf"): return _to_read(s, u, format)
+    return as_csv(s["lines"], f"loopvib-statement-{s['month']}") if format == "csv" else s
+
+EARNED = {"tip": "Props", "gift": "Gift", "membership": "Membership", "digital": "Shop item", "coaching": "Coaching", "booking": "Booking", "refund": "Given back to the buyer", "payout": "Paid out to you", "adjustment": "Corrected by our team"}
+
+def _to_read(s: dict, u: M.User, fmt: str) -> Response:
+    """The same month for a person's eyes: rupees, India days and words, instead of the raw rows of the CSV."""
+    from .money_book import as_file
+    from .money_next import _rs
+    from .pay_more import _when
+    ms = lambda x: int(dt.datetime.fromisoformat(x).timestamp() * 1000)      # noqa: E731
+    return as_file({"title": f"Earnings of {u.name or u.handle}, {s['month']}", "header": ["When (IST)", "What", "Sale (₹)", "Fee (₹)", "Tax (₹)", "You get (₹)", "State", "Payment"],
+                    "rows": [["", "At the start of the month", "", "", "", _rs(s["opening"]), "", ""], *([_when(ms(x["date"])), EARNED.get(x["kind"], x["kind"].replace("_", " ").capitalize()), _rs(x["gross"]), _rs(x["commission"]), _rs(x["tax"]), _rs(x["net"]), x["status"], x["orderId"] or x["payoutId"]] for x in s["lines"])],
+                    "total": ["Total", "At the end of the month", "", _rs(s["commission"]), "", _rs(s["closing"]), "", ""], "below": [s["note"]]}, f"loopvib-earnings-{s['month']}", fmt)
 
 @router.get("/admin/books/statements/{cid}")
 def creator_statement(cid: str, month: str | None = Query(None, max_length=7), format: Literal["json", "csv", "xlsx"] = "json", a: M.User = Depends(FIN), db: Session = Depends(get_db)):
@@ -133,7 +146,7 @@ def settlement(fromMs: int = Query(ge=0), toMs: int = Query(ge=0), provider: Lit
     if toMs <= fromMs: raise HTTPException(400, "toMs must be after fromMs")
     if toMs - fromMs > 370 * 86_400_000: raise HTTPException(400, "At most about a year per report")
     q = select(M.Order).where(M.Order.status.in_(("paid", "refunded")), M.Order.paid_at >= fromMs, M.Order.paid_at < toMs, M.Order.test_mode == False,  # noqa: E712
-                              ~M.Order.note.startswith("demo")).order_by(M.Order.paid_at)
+                              M.Order.provider != "credits", ~M.Order.note.startswith("demo")).order_by(M.Order.paid_at)
     if provider: q = q.where(M.Order.provider == provider)
     orders = db.scalars(q).all(); ids = [o.id for o in orders] or [""]
     led: dict[str, dict] = {}

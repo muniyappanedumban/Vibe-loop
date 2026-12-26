@@ -52,7 +52,7 @@ GET /business/campaigns/*/creatives|GET /business/campaigns/*/measurement|GET /b
 GET /business/campaigns/*/report|GET /business/campaigns/*/report.csv|GET /business/campaigns/*/placements|GET /business/campaigns/*/bid|PUT /business/campaigns/*/bid
 GET /business/creatives|POST /business/creatives/*/copy|PUT /business/creatives/*|POST /business/creatives/*/submit|DELETE /business/creatives/*|GET /business/packages|POST /business/promo
 GET /business/leads|PATCH /business/leads/*|GET /business/learn-route/listings|GET /business/ads/options|POST /business/ads/easy
-GET /business/billing|PUT /business/billing|POST /business/billing/recharge|GET /business/invoices|GET /business/invoices/*|GET /business/invoices/*/pdf|POST /business/wallet/topup|GET /business/wallet/auto-topup
+GET /business/billing|PUT /business/billing|GET /business/billing/statement|GET /business/billing/receipts/*/pdf|POST /business/billing/recharge|GET /business/invoices|GET /business/invoices/*|GET /business/invoices/*/pdf|POST /business/wallet/topup|GET /business/wallet/auto-topup
 GET /business/measure|GET /business/experiments|POST /business/experiments|POST /business/experiments/*/end|GET /business/webhook
 """.replace("\n", "|").split("|") if x}
 NS, LINK, STATE, SITE, TTL = "entSso", "entSsoLink", "entSsoState", "_site", 600

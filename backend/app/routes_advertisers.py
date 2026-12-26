@@ -12,7 +12,7 @@ import datetime as dt
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field, model_validator
-from sqlalchemy import select, func, and_
+from sqlalchemy import case, select, func, and_
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 from .db import get_db
@@ -1254,6 +1254,39 @@ def invoice(aid: str, month: str | None = Query(None, max_length=7), a: M.User =
             "topupsReturned": -sum(e.amount for e in rows if e.kind == "topup_back"),
             "refunds": sum(e.amount for e in rows if e.kind == "refund"), "closing": opening + sum(e.amount for e in rows),
             "note": "Prepaid wallet statement. Tax invoices (GST) are issued by finance from these figures."}
+
+MOVED = {"topup": "Money added", "auto_topup": "Money added automatically", "topup_back": "Money added that went back", "spend": "Ads", "refund": "Given back for ads", "promo": "Promo credit", "bizapi": "Business messages",
+         "adjust": "Corrected by our team", "gift_in": "Ad credit from another business", "gift_out": "Ad credit given to another business"}
+
+@router.get("/business/billing/statement")
+def my_statement(month: str | None = Query(None, max_length=7), fmt: Literal["json", "csv", "xlsx", "pdf"] = "json", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The business's own month of its ad wallet: what it began with, each day's movements by campaign, what is left (features.invoicePdf, OFF: 404). Adds up to the wallet, whatever kinds of movement there are."""
+    from . import money_pauses
+    from .realtime import feature
+    if feature(db, None, "invoicePdf") is not True: raise HTTPException(404, "Not available")
+    money_pauses.check(db, "receipts"); x = my_adv(db, u); start, end, label = month_range(month); E = A.AdWalletEntry
+    d = ((E.at + 19_800_000) // 86_400_000).label("d")      # a day in India
+    kind = case((E.idem.like("gift-in:%"), "gift_in"), (E.idem.like("gift-out:%"), "gift_out"), else_=E.kind).label("kind")      # a gift of ad credit is written as a correction (ads_plus.py)
+    found = db.execute(select(d, kind, E.campaign_id, func.sum(E.amount), func.bool_or(E.note == "test mode")).where(E.advertiser_id == x.id, E.at >= start, E.at < end).group_by(d, kind, E.campaign_id).order_by(d, kind, E.campaign_id)).all()
+    names = dict(db.execute(select(A.Campaign.id, A.Campaign.name).where(A.Campaign.id.in_({r[2] for r in found if r[2]} or {""}))).all())
+    opening = left = int(db.scalar(select(func.coalesce(func.sum(E.amount), 0)).where(E.advertiser_id == x.id, E.at < start)) or 0); rows = []
+    for n, kind, cid, amount, test in found:
+        left += int(amount); rows.append({"day": (dt.date(1970, 1, 1) + dt.timedelta(days=int(n))).isoformat(), "what": MOVED.get(kind, kind.replace("_", " ").capitalize()), "campaign": names.get(cid, "") if cid else "", "amount": int(amount), "left": left, "test": bool(test)})
+    came, went = sum(r["amount"] for r in rows if r["amount"] > 0), -sum(r["amount"] for r in rows if r["amount"] < 0)
+    if fmt == "json": return {"month": label, "currency": "INR", "opening": opening, "in": came, "out": went, "closing": left, "rows": rows}
+    from .money_book import as_file
+    rs = lambda p: f"{p / 100:.2f}"      # noqa: E731
+    return as_file({"title": f"Ad wallet of {x.business_name}, {label}", "header": ["Day", "What", "Campaign", "In (₹)", "Out (₹)", "Left (₹)"],
+                    "rows": [["", "At the start of the month", "", "", "", rs(opening)], *([r["day"], r["what"] + (" (test)" if r["test"] else ""), r["campaign"], rs(r["amount"]) if r["amount"] > 0 else "", rs(-r["amount"]) if r["amount"] < 0 else "", rs(r["left"])] for r in rows)],
+                    "total": ["Total", "", "", rs(came), rs(went), rs(left)], "below": ["This is a statement of your prepaid ad wallet, not a tax invoice. Your monthly invoices are under Invoices."]}, f"ad-wallet-{label}", fmt)
+
+@router.get("/business/billing/receipts/{oid}/pdf")
+def topup_receipt(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The receipt of money added to this business's own ad wallet, for whoever in the team may see its bills, not only the one who paid (features.invoicePdf, OFF: 404)."""
+    from .routes_my_orders import my_invoice_pdf
+    x = my_adv(db, u); o = db.get(M.Order, oid)
+    if not o or not db.scalar(select(A.AdWalletEntry.id).where(A.AdWalletEntry.advertiser_id == x.id, A.AdWalletEntry.order_id == oid, A.AdWalletEntry.kind.in_(("topup", "auto_topup"))).limit(1)): raise HTTPException(404, "Receipt not found")
+    return my_invoice_pdf(oid, db.get(M.User, o.user_id), db)
 
 
 @router.get("/admin/ads/auction/preview")

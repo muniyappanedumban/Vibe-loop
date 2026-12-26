@@ -217,8 +217,9 @@ def decide(gid: str, b: DecideIn, a: M.User = Depends(perm("finance.write")), db
         from .routes_ad_billing import spendable
         db.get(A.Advertiser, v["from"], with_for_update=True)
         if spendable(db, v["from"]) < v["amount"]: raise HTTPException(400, "The giver's balance is too low now")
-        db.add(A.AdWalletEntry(advertiser_id=v["from"], kind="adjust", amount=-v["amount"], idem=f"gift-out:{gid}", note=f"Gift to {v['to']}"))
-        db.add(A.AdWalletEntry(advertiser_id=v["to"], kind="adjust", amount=v["amount"], idem=f"gift-in:{gid}", note=f"Gift from {v['from']}"))
+        name = lambda i: (x.business_name if (x := db.get(A.Advertiser, i)) else i)[:150]      # noqa: E731  both read it in their ad wallet
+        db.add(A.AdWalletEntry(advertiser_id=v["from"], kind="adjust", amount=-v["amount"], idem=f"gift-out:{gid}", note=f"Gift to {name(v['to'])}"))
+        db.add(A.AdWalletEntry(advertiser_id=v["to"], kind="adjust", amount=v["amount"], idem=f"gift-in:{gid}", note=f"Gift from {name(v['from'])}"))
     v.update(status="given" if b.yes else "refused", decidedBy=a.handle, decidedAt=M.now_ms()); r.value = v
     audit(db, a.handle, "ads.gift.decide", f"{gid} {v['status']} {b.reason[:120]}"); db.commit()
     return {"id": gid, "status": v["status"]}

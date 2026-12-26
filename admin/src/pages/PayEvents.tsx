@@ -13,7 +13,8 @@ const NAME: Record<string, string> = { razorpay: 'Razorpay', cashfree: 'Cashfree
 export const RESULT: Record<string, string> = { received: 'Received', repeat: 'Sent again', later: 'Asked to send later', refused: 'Refused', failed: 'Failed here' };
 const when = (t: number | null) => t ? new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : 'none yet';
 /** Rupee files for a period: what the server calls it, and what people call it. */
-export const FILES: [string, string][] = [['refunds', 'Refunds'], ['disputes', 'Disputes'], ['journal', 'Every entry in the books'], ['trial-balance', 'Trial balance'], ['ad-wallet', 'Advertisers’ wallets'], ['service-credits', 'Service credits'], ['credits', 'Points']];
+export const FILES: [string, string][] = [['refunds', 'Refunds'], ['disputes', 'Disputes'], ['journal', 'Every entry in the books'], ['trial-balance', 'Trial balance'], ['ad-wallet', 'Advertisers’ wallets'], ['service-credits', 'Service credits'], ['credits', 'Points'],
+  ['payouts', 'Payouts to creators'], ['gstr3b', 'GSTR-3B summary'], ['tcs-tds', 'TCS and TDS of stores'], ['utr-checks', 'UTRs sent for our own UPI ID']];
 export const spanOf = (from: string, to: string) => ({ from: Date.parse(`${from}T00:00:00+05:30`), to: Date.parse(`${to}T00:00:00+05:30`) + 86_400_000 });
 
 export function PayEvents() {
@@ -43,13 +44,13 @@ export function MoneyFiles() {
 
 export function BankCheck() {
   const { Card } = KIT; const [raw, setRaw] = useState(''); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const p = bankRows(raw);
-  const [r, setR] = useState<{ agree: number; notAtBank: { ref: string; amount: number; day: string; memo: string }[]; notInBooks: { day: string; amount: number; text: string }[]; from: string; to: string } | null>(null);
+  const [r, setR] = useState<{ agree: number; notAtBank: { ref: string; amount: number; day: string; memo: string }[]; notInBooks: { day: string; amount: number; text: string }[]; from: string; to: string; utrSeen?: { orderId: string; utr: string; amount: number; state: string }[] } | null>(null);
   const go = async () => { setBusy(true); setMsg(''); try { setR(await api('/admin/money/bank-check', { method: 'POST', body: { rows: p.rows } })); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return <Card title="Compare with the bank"><p className="muted small">Paste only the payments that came in, one line each: date, text, amount in rupees. They are compared with the settlements in our books. The lines are not kept.</p>
     <label className="small">Lines from the bank’s file<textarea rows={5} style={{ width: '100%' }} value={raw} onChange={e => { setRaw(e.target.value); setR(null); }} placeholder="15/12/2026, NEFT settlement setl_123, 12,500.00" /></label>
     {raw.trim() ? <p className="small">{p.rows.length} payment(s) read{p.left ? `, ${p.left} line(s) left out because they have no date or no amount` : ''}.</p> : null}
     <button className="btn sm" disabled={busy || !p.rows.length} onClick={() => void go()}>Compare</button>{msg ? <p className="note" role="alert">{msg}</p> : null}
-    {r ? <><p><b>{r.agree} agree.</b> {r.from} to {r.to}</p>{r.notAtBank.length ? <><h4>In our books, not at the bank</h4><table className="tbl"><tbody>{r.notAtBank.map((x, i) => <tr key={i}><td>{x.day}</td><td>{x.memo} <span className="mono">{x.ref}</span></td><td className="num">{rupees(x.amount)}</td></tr>)}</tbody></table></> : null}
+    {r ? <><p><b>{r.agree} agree.</b> {r.from} to {r.to}</p>{r.utrSeen?.length ? <><h4>Payments to our own UPI ID that are in this file</h4><p className="small">Nothing is marked paid from here. Open <a href="#/paymethods?tab=check">Payments to check</a> and mark each one.</p><table className="tbl"><tbody>{r.utrSeen.map(x => <tr key={x.orderId}><td className="mono">{x.orderId}</td><td>UTR <span className="mono">{x.utr}</span>{x.state === 'refused' ? <div className="small">Not found before</div> : null}</td><td className="num">{rupees(x.amount)}</td></tr>)}</tbody></table></> : null}{r.notAtBank.length ? <><h4>In our books, not at the bank</h4><table className="tbl"><tbody>{r.notAtBank.map((x, i) => <tr key={i}><td>{x.day}</td><td>{x.memo} <span className="mono">{x.ref}</span></td><td className="num">{rupees(x.amount)}</td></tr>)}</tbody></table></> : null}
       {r.notInBooks.length ? <><h4>At the bank, not in our books</h4><table className="tbl"><tbody>{r.notInBooks.map((x, i) => <tr key={i}><td>{x.day}</td><td>{x.text}</td><td className="num">{rupees(x.amount)}</td></tr>)}</tbody></table></> : null}</> : null}</Card>;
 }
 
