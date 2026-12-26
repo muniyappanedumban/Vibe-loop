@@ -28737,5 +28737,7 @@
   "app.screens.Social.boost": "Boost",
   "app.screens.Studio.https": "https://",
   "app.also.tour": "A short look around",
-  "app.also.lessons": "Short lessons"
+  "app.also.lessons": "Short lessons",
+  "app.screens.ServiceStatus.no_problems": "No problems reported",
+  "app.screens.ServiceStatus.no_problem": "No problem reported"
 }
