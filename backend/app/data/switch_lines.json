@@ -80,7 +80,7 @@
     "line": "Drivers with good stars are asked a little sooner. The admin sets how many metres a star counts for; nearest first stays the rule."
   },
   "zoneMoves": {"name": "Look before moving places", "line": "On the Zones page staff see which places, how many accounts and which settings change before they save."},
-  "zoneParents": {"name": "Settings from the zone above", "line": "A zone also gets the settings of the zone it is part of. Its own settings always win."},
+  "zoneParents": {"name": "Settings from the zone above", "line": "A zone also gets the settings of the zone it is part of, never prices or payments. Its own settings always win."},
   "zoneHeat": {
     "name": "Zone heat",
     "line": "Staff see Lift and delivery counts by zone, and where asks go unmet. Small counts are hidden; nobody is shown."

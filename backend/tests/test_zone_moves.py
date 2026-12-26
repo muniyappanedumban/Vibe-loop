@@ -60,4 +60,8 @@ def test_settings_of_the_zones_above(client, admin, zones):
     with SessionLocal() as db: from app.routes_config import effective; u = db.get(M.User, uid); assert "zone:RSP" in str(effective(db, u, "features.polls"))
     zones["RSP"]["parent"] = "IN"; r = look(client, admin, zones); assert r["parents"] is True and any(p["from"] == p["to"] == "RSP" for p in r["pairs"])
 
+def test_money_is_never_handed_down():
+    ls = {"base": {"features": {"zoneParents": True}}, "zone:TN": {"features": {"polls": False, "money": True, "platformFees": True, "pay_plan": True, "payments": True}, "fees": {"platformFee": 5}, "wallet": {"x": 1}}, "zone:CBE": {"fees": {"platformFee": 2}}}
+    got = R.with_parents(ls, ZONES, "CBE")["zone:CBE"]; assert got == {"features": {"polls": False}, "fees": {"platformFee": 2}} and ls["zone:TN"]["fees"] == {"platformFee": 5}      # its own money stays its own
+
 def test_a_loop_ends(): assert R.parents({"A": {"parent": "B"}, "B": {"parent": "A"}}, "A") == ["B"] and R.with_parents({"base": {}}, ZONES, "RSP") == {"base": {}}

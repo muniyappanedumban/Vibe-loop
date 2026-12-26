@@ -741,11 +741,19 @@ def parents(zs: dict, zone: str) -> list[str]:
     out, k = [], (zs.get(zone) or {}).get("parent")
     while k and k in zs and k != zone and k not in out: out.append(k); k = zs[k].get("parent")
     return out
+def _no_money(layer: dict) -> dict:
+    """What a zone hands down. Never money: what somebody pays changes only with a price change a second person approved (vibeloop5, 27 Dec)."""
+    from .feature_registry import META
+    from .settings_guard import money_switches
+    shut = {"payments", *MONEY_FLAGS, *money_switches(), *(k for k, m in META.items() if m[2] == "money")}; out = {k: v for k, v in layer.items() if k not in ("fees", "wallet", "entitlements", "addons")}
+    if isinstance(out.get("features"), dict): out["features"] = {k: v for k, v in out["features"].items() if k not in shut and not k.startswith("pay_")}
+    return out
 def with_parents(ls: dict, zs: dict, zone: str) -> dict:
-    """zoneParents (OFF): the zone's layer with the layers of the zones above it underneath. Its own settings win. OFF, or nothing above has settings: the same layers."""
+    """zoneParents (OFF): the zone's layer with the layers of the zones above it underneath. Its own settings win; money is never handed down. OFF, or nothing above has settings: the same layers."""
     if not parents_on(ls) or not (up := [f"zone:{k}" for k in reversed(parents(zs, zone)) if ls.get(f"zone:{k}")]): return ls
     mine: dict = {}
-    for k in [*up, f"zone:{zone}"]: mine = deep_merge(mine, copy.deepcopy(_expand(ls.get(k) or {})))
+    for k in up: mine = deep_merge(mine, copy.deepcopy(_no_money(_expand(ls.get(k) or {}))))
+    mine = deep_merge(mine, copy.deepcopy(_expand(ls.get(f"zone:{zone}") or {})))
     return {**ls, f"zone:{zone}": mine}
 
 def slab_for(followers: int, ss: list) -> str:
