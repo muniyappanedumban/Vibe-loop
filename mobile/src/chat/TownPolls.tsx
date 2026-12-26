@@ -35,6 +35,9 @@ export function TownPollsCard({ tid, role, show }: { tid: string; role: string |
         {p.mine || data?.canManage || role === 'moderator' ? <Pressable hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }} accessibilityRole="button" onPress={() => act(call('DELETE', `/towns/${tid}/polls/${p.id}`))}><Text style={{ color: CC.inkSoft, fontWeight: '700' }}>{$t('app.chat.TownPolls.remove', 'Remove')}</Text></Pressable> : null}
       </View>
     </View>); };
+        <Pressable key={i} disabled={!can} accessibilityRole="button" accessibilityState={{ disabled: !can, selected: p.myVote === i }} onPress={() => act(call('POST', `/towns/${tid}/polls/${p.id}/vote`, { option: i }))}
+        {!p.closed && (p.mine || data?.canManage) ? <Pressable accessibilityRole="button" onPress={() => act(call('POST', `/towns/${tid}/polls/${p.id}/close`))}><Text style={{ color: CC.inkSoft, fontWeight: '700' }}>{$t('app.chat.TownPolls.close', 'Close poll')}</Text></Pressable> : null}
+        {p.mine || data?.canManage || role === 'moderator' ? <Pressable accessibilityRole="button" onPress={() => act(call('DELETE', `/towns/${tid}/polls/${p.id}`))}><Text style={{ color: CC.inkSoft, fontWeight: '700' }}>{$t('app.chat.TownPolls.remove', 'Remove')}</Text></Pressable> : null}
   return (
     <CCard style={{ marginBottom: S.md, gap: S.sm }}>
       <Text style={ct.h3}>{$t('app.chat.TownPolls.title', 'Polls')}</Text>

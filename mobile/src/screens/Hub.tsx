@@ -54,6 +54,7 @@ import { Icon, IconName } from '../components/Icon';
 import { ShortIdChip } from '../components/ShortIdChip';
 import { call, online, useSession } from '../lib/api'; import { ProfileNote } from '../components/ProfileNote'; import { SharedFriends } from '../components/FoundParts';
 import { MoreRows } from '../components/ShowMore';
+import { call, online, useSession } from '../lib/api'; import { ProfileNote } from '../components/ProfileNote'; import { MoreRows } from '../components/ShowMore';
 import { useConfig, useFeature } from '../lib/config';
 import { VoiceAsk } from './Saathi';
 import { readNext } from '../lib/learnNext';

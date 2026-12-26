@@ -75,6 +75,7 @@ export function MediaLibrary() {
     {msg || (busy && section !== 'downloads') ? <LoadState loading={!msg} err={msg || null} onRetry={() => setAgain(n => n + 1)} /> : null}
     <FlatList data={list} keyExtractor={m => m.id} numColumns={3} style={{ marginTop: S.md }} columnWrapperStyle={{ gap: S.xs }} contentContainerStyle={{ gap: S.xs, paddingBottom: S.xl }}
       ListFooterComponent={section === 'downloads' ? undefined : <MoreButton of={later} />}
+      ListFooterComponent={section === 'downloads' ? null : <MoreButton of={later} />}
       ListEmptyComponent={msg || (busy && section !== 'downloads') ? undefined : <Text style={T.small}>{$t("app.screens.MediaLibrary.empty", "Nothing here yet.")}</Text>}
       renderItem={({ item: m }) => <Pressable onPress={() => { if (!playOne(m, list)) setOpen(m); }} style={{ flex: 1 / 3, aspectRatio: 1, backgroundColor: C.line, borderRadius: 8, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}
         accessibilityRole="button" accessibilityLabel={m.name ?? kinds[m.kind as Kind] ?? m.kind}>
