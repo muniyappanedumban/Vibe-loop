@@ -337,3 +337,24 @@ def test_safety_alerts_also_go_by_mail_to_a_confirmed_address_when_switched_on(c
     happens("sign_in"); assert len(out) == 2                                                      # an ordinary sign-in is no alarm
     for _ in range(8): happens("new_device")
     assert len([m for m in out if m["subject"].endswith(SP.NEW_DEVICE[0])]) == push.SECURITY_PER_HOUR
+
+
+def test_a_safety_mail_that_fails_is_kept_and_tried_again_without_the_address(client, riya, monkeypatch):
+    from app import config, deadletter as DL
+    from app.config_resolver import BASE
+    from app.providers import smtp
+    from app.routes_security import event
+    monkeypatch.undo(); monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setattr(push, "_submit", lambda f, *a: f(*a)); monkeypatch.setitem(BASE["features"], "securityMail", True)
+    out, up = [], [False]; monkeypatch.setattr(smtp, "config", lambda db: {"host": "x"})
+    monkeypatch.setattr(smtp, "send_note", lambda c, **k: out.append(k) or ({"ok": True} if up[0] else {"ok": False, "message": f"450 {k['to']} later"}))
+    with SessionLocal() as db: u = db.get(M.User, "usr_riya"); u.email_verified = True; to = u.email; event(db, u, "new_device", "Pixel 9", "10.0.0.7"); db.commit()
+    def letter():
+        with SessionLocal() as db: return db.query(DL.DeadLetter).filter_by(source="mail").one()
+    def due():
+        with SessionLocal() as db: db.query(DL.DeadLetter).filter_by(source="mail").one().next_at = 0; db.commit(); DL.run_once(db)
+    d = letter(); assert d.status == "open" and to not in str(d.payload) + d.error and len(out) == 1
+    due(); assert (letter().status, letter().attempts, len(out)) == ("open", 1, 2)                  # still down: later again
+    up[0] = True; due(); assert letter().status == "done" and out[-1]["to"] == to and "When: " in out[-1]["body"]
+    due(); assert len(out) == 3                                                                      # sent once, not again
+    with SessionLocal() as db: x = db.query(DL.DeadLetter).filter_by(source="mail").one(); x.status = "open"; db.get(M.User, "usr_riya").email_verified = False; db.commit()
+    due(); assert letter().status == "dropped" and len(out) == 3                                     # nobody to tell any more
