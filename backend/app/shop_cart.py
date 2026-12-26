@@ -3,7 +3,7 @@ from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from . import models as M, models_shop as S, shop_base as B, shop_money as MO, shop_view as V
-from . import shop_more as MR
+from . import cancel_rules as CR, fee_more as FM, shop_more as MR
 from . import shop_admin as _SA
 from .config_resolver import BASE as _BASE
 from .feature_registry import META as _META
@@ -11,7 +11,7 @@ from .feature_registry import META as _META
 _SA.PARTS.setdefault("shopAddressReach", ("Delivers to this address?", "When a buyer saves or picks an address, each store in the cart says at once whether it delivers there.", "Extras"))      # vibeloop8 UX
 _BASE["features"].setdefault("shopAddressReach", False); _META.setdefault("shopAddressReach", ("core", "vibeloop8", "normal", [_SA.MASTER]))
 
-COSTS = {"packing": "Packing", "delivery": "Delivery", "courier": "Courier", "night": "Night", "festival": "Festival", "weather": "Weather", "demand": "Many orders"}
+COSTS = {"packing": "Packing", "delivery": "Delivery", "courier": "Courier", "night": "Night", "festival": "Festival", "weather": "Weather", "demand": "Many orders", "pickup": "Collecting at the store"}
 
 def address_json(a: S.ShopAddress) -> dict: return {"id": a.id, "label": a.label, **{"name": "", "phone": "", "text": "", **B.unseal(a.body)}, "pin": a.pin, "lat": a.lat, "lng": a.lng}
 def address_of(db: Session, u: M.User, aid: str | None) -> S.ShopAddress | None:
@@ -27,7 +27,7 @@ def lines_of(db: Session, u: M.User) -> list[dict]:
     ways = db.scalar(select(S.ShopCart.ways).where(S.ShopCart.user_id == u.id))
     return [{"id": l.id, "productId": l.product_id, "variantId": l.variant_id, "qty": l.qty, "seen": l.price_seen, "picks": MR.of_cart(ways, l.product_id, l.variant_id), "cake": MR.cake_of(ways, l.product_id, l.variant_id)} for l in db.scalars(select(S.ShopCartLine).where(S.ShopCartLine.user_id == u.id).order_by(S.ShopCartLine.at, S.ShopCartLine.id))]
 
-def build(db: Session, u: M.User, lines: list[dict], ways: dict, addr: S.ShopAddress | None, code: str | None, order_way: str = "loopvib", when: int | None = None) -> tuple[dict, dict | None, dict]:
+def build(db: Session, u: M.User, lines: list[dict], ways: dict, addr: S.ShopAddress | None, code: str | None, order_way: str = "loopvib", when: int | None = None, pay: str | None = None) -> tuple[dict, dict | None, dict]:
     """(what the buyer sees, the full quote or None while something is wrong, what is needed to make the order: store id -> {store, lines})."""
     from .shop_hubs import route
     lines = route(db, u, lines, addr)      # shopHubs: the nearest hub with the stock, else the main store
@@ -50,8 +50,8 @@ def build(db: Session, u: M.User, lines: list[dict], ways: dict, addr: S.ShopAdd
                                     "price": price or 0, "was": (w + more if (w := L.was(i, p, v, None if price is None else price - more)) else None) if i else None, "problem": why, "max": most, "priceWas": x.get("seen") if x.get("seen") is not None and x.get("seen") != price else None})
         if i: pt["store"] = s; pt["lines"].append({"item": i, "product": p, "variant": v, "name": MR.named(p.title, words), "qty": x["qty"], "price": price, "key": x.get("id") or f"{p.id}:{x['variantId']}"}); pt["json"]["noReturn"] += [p.title] if i.no_return else []
     from .code_desk import not_for
-    from .shop_pay import may_sell, sold
-    ask, rules = [], B.fee_rules(db); where = {"person": u.id, **({"pin": addr.pin, "city": addr.district, "state": addr.state_code} if addr else {})}
+    from .shop_pay import may_sell, sold, zone_at
+    ask, rules = [], B.fee_rules(db); where = {"person": u.id, **({"pin": addr.pin, "city": addr.district, "state": addr.state_code, **zone_at(db, addr.lat, addr.lng)} if addr else {})}; where |= FM.who(db, u, rules, pay)
     for sid, pt in parts.items():
         s = pt["store"]
         if not s: bad = True; continue
@@ -62,7 +62,8 @@ def build(db: Session, u: M.User, lines: list[dict], ways: dict, addr: S.ShopAdd
         for w in ws:
             kind = "courier" if w["id"] == "courier" else "delivery"
             fee = MO.line(rules, kind, {**where, **{k: one[k] for k in ("store", "brand", "category") if one[k]}, "product": [l["item"].product_id for l in pt["lines"]], "way": order_way, "service": w["id"], "own": s.self_delivery}, L.now, base=sum((l["price"] or 0) * l["qty"] for l in pt["lines"]), metres=one["metres"], grams=one["grams"]) if w["id"] != "collect" else None
-            w["fee"] = 0 if w["id"] == "collect" else fee["gross"] if fee and not fee.get("notSet") else None
+            if w["id"] == "collect" and FM.on(db): one["pickup"] = True; fee = MO.line(rules, "pickup", {**where, **{k: one[k] for k in ("store", "brand", "category") if one[k]}, "way": order_way, "service": "collect"}, L.now, gst=one["gst"], base=sum((l["price"] or 0) * l["qty"] for l in pt["lines"]), metres=one["metres"], grams=one["grams"])
+            w["fee"] = (fee or {}).get("gross", 0) if w["id"] == "collect" else fee["gross"] if fee and not fee.get("notSet") else None
         if order_way == "loopvib" and may_sell(db, s): ws = [{**w, "open": False, "why": "The store can't take new orders now"} for w in ws]      # its plan ended, or it owes LoopVib. The reason is told to the store only
         pt["json"] |= {"ways": ws, "way": chosen}; pt["way"] = chosen
         w = {**where, **{k: one[k] for k in ("store", "brand", "category") if one[k]}, "way": order_way, "service": chosen, "own": s.self_delivery, "busy": busy(db, s, rules)}; base = sum((l["price"] or 0) * l["qty"] for l in pt["lines"]); one["busy"] = w["busy"]
@@ -72,15 +73,15 @@ def build(db: Session, u: M.User, lines: list[dict], ways: dict, addr: S.ShopAdd
         if L.on("shopAddressReach") and addr is not None: pt["json"]["reach"] = reach_of(pt["json"])
         if not chosen or not next(w for w in ws if w["id"] == chosen)["open"]: bad = True
         ask.append({**one, "service": chosen})
-    if not sold(db, u, "shop_fee"): rules = [r for r in rules if r["kind"] != "buyer_fee"]      # our own fee is not seen and not taken while its payment is off
+    if not sold(db, u, "shop_fee"): rules = [r for r in rules if r["kind"] not in ("buyer_fee", "convenience")]      # our own fee is not seen and not taken while its payment is off
     offers = [o for o in B.offers(db) if L.on("shopOffers")] if not bad else []; gone_for_me = B.used_up(db, u.id, offers) | not_for(db, u.id, offers); offers = [o for o in offers if o["id"] not in gone_for_me]
-    q = MO.quote(ask, rules, where, L.now, offers, code) if ask and not bad else None; goods = sum(l["price"] * l["qty"] for p in parts.values() for l in p["json"]["lines"] if not l["problem"])
+    q = MO.quote(ask, rules, where, L.now, offers, code) if ask and not bad else None; CR.in_cart(db, u, {}, q, parts, where) if q and order_way == "loopvib" else None; goods = sum(l["price"] * l["qty"] for p in parts.values() for l in p["json"]["lines"] if not l["problem"])
     costs = [{"key": "goods", "name": "Products", "amount": q["goods"] if q else goods}]
     if q:
         if q["off"]: costs.append({"key": "offer", "name": "Offer", "amount": -q["off"]})
         for k, n in COSTS.items():
-            if sums := [l["gross"] for p in q["parts"] for l in p["extra"] if l["kind"] == k]: costs.append({"key": k, "name": n, "amount": sum(sums)})
-        if q["buyerFee"]: costs.append({"key": "fee", "name": "LoopVib fee", "amount": q["buyerFee"]["gross"], "tax": q["buyerFee"]["tax"], "bps": q["buyerFee"]["bps"]})
+            if ls := [l for p in q["parts"] for l in p["extra"] if l["kind"] == k]: costs.append({"key": k, "name": next((l["name"] for l in ls if l.get("name")), n), "amount": sum(l["gross"] for l in ls), **FM.stays(ls)})
+        for l in (q["buyerFee"].get("lines") or [q["buyerFee"]]) if q["buyerFee"] else []: costs.append({"key": "fee", "name": l.get("name") or ("Convenience fee" if l["kind"] == "convenience" else "LoopVib fee"), "amount": l["gross"], "tax": l["tax"], "bps": l["bps"], **({"kind": l["kind"]} if l["kind"] != "buyer_fee" else {}), **FM.stays([l])})
     js = {"parts": [p["json"] for p in parts.values()], "costs": costs, "total": q["total"] if q else goods, "mark": q["seen"] if q else "", "gstIncluded": True, "gst": {"before": q["total"] - q["tax"], "tax": q["tax"]} if q else None, "count": sum(x["qty"] for x in lines), "address": address_json(addr) if addr else None, "callOnArrival": False, "offer": code, "points": None, "ready": q is not None}
     return js, q, parts
 
@@ -101,8 +102,8 @@ def busy(db: Session, s: S.ShopStore, rules: list[dict]) -> int:
     wait = db.scalar(select(func.count()).select_from(D.ShopJob).where(D.ShopJob.state == "open", D.ShopJob.from_pin == s.pin)) or 0
     return wait // max(1, len(D.free_drivers(db, s.lat, s.lng, s.pin, "food" if s.kind == "food" else "stores")))
 
-def view(db: Session, u: M.User, c: S.ShopCart | None = None, order_way: str = "loopvib") -> tuple[dict, dict | None, dict, S.ShopAddress | None]:
-    c = c or cart_of(db, u); a = address_of(db, u, c.address_id); js, q, parts = build(db, u, lines_of(db, u), c.ways or {}, a, c.offer, order_way)
+def view(db: Session, u: M.User, c: S.ShopCart | None = None, order_way: str = "loopvib", pay: str | None = None) -> tuple[dict, dict | None, dict, S.ShopAddress | None]:
+    c = c or cart_of(db, u); a = address_of(db, u, c.address_id); js, q, parts = build(db, u, lines_of(db, u), c.ways or {}, a, c.offer, order_way, pay=pay)
     return {**js, "callOnArrival": c.call_on_arrival}, q, parts, a
 
 def adults_only(db: Session, i: S.ShopItem) -> bool:

@@ -327,7 +327,7 @@ def test_our_gst_shows_everywhere_or_nowhere(client, admin, shop, on):
     with SessionLocal() as db:
         me = shop["owner"]; a, b = (S.ShopFeeRule(kind=k, rule={"on": True, "amount": 1180, "scope": {}, **r}, from_at=1, by_id="t") for k, r in (("checking", {}), ("opening", {"gstBps": 500}))); db.add_all([a, b]); db.flush(); get = lambda: {r["id"]: r.get("gstBps") for r in fee_rules(db)}      # noqa: E731
         on.setattr(gst, "on", lambda db: False); assert get()[a.id] is None and get()[b.id] is None
-        on.setattr(gst, "on", lambda db: True); assert get()[a.id] == gst.settings(db)["rateBps"] and get()[b.id] == 500
+        on.setattr(gst, "on", lambda db: True); assert get()[a.id] == (gst.settings(db)["rateBps"] or 0) and get()[b.id] == 500
         was = gst.shop_booked(db, 0, M.now_ms() + 1); SP.put(db, me, "driver", "add", 5000, "order:gst-1"); SP.take(db, me, "driver", "fee", 1180, 180, "gst-fee-1", "A fee"); db.flush(); assert gst.shop_booked(db, 0, M.now_ms() + 1) - was == 180; db.rollback()
 
 def test_a_delivery_person_is_paid_by_the_rule_and_hands_over_the_cash(client, admin, shop, on):

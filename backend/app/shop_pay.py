@@ -74,8 +74,14 @@ def rules(db: Session) -> list[dict]:
     from .shop_base import fee_rules
     return fee_rules(db)
 
+def zone_at(db: Session, lat, lng) -> dict:
+    """{"zone": key} for a point inside a zone the admin drew, else {}. Read by every price, so a fee or an offer for a zone counts there."""
+    from .zone_heat import zone_of
+    z = zone_of(db, lat, lng) if db is not None else None; return {"zone": z} if z else {}
+
 def where_of(s: S.ShopStore | None, uid: str, plan: str | None = None) -> dict:
-    w = {"person": uid} | ({"store": s.id, "state": s.state_code, "city": s.district, "pin": s.pin, "category": s.kind, "brand": s.brand_id} if s else {}) | ({"plan": plan} if plan else {})
+    from sqlalchemy.orm import object_session
+    w = {"person": uid} | ({"store": s.id, "state": s.state_code, "city": s.district, "pin": s.pin, "category": s.kind, "brand": s.brand_id, **zone_at(object_session(s), s.lat, s.lng)} if s else {}) | ({"plan": plan} if plan else {})
     return {k: v for k, v in w.items() if v}
 
 def post(db: Session, kind: str, lines: list, idem: str, ref: str, memo: str = "", test: bool = False, by: str = "system") -> None:
@@ -86,7 +92,7 @@ def our_gst(db: Session, kind: str = "shop_fee") -> int:
     """The rate finance set for this kind (GST & invoices, Tax rules), else the one GST rate."""
     from . import gst, tax_rules
     if not gst.on(db): return 0
-    r = tax_rules.rate_for(db, kind); return int(gst.settings(db)["rateBps"] or 0) if r is None else r
+    return tax_rules.rate_for(db, kind) or 0
 
 
 # ---------------------------------------------------------------- wallets
@@ -437,10 +443,10 @@ def make_bills(db: Session, o: O, p: P) -> None:
     s = db.get(S.ShopStore, p.store_id); now = M.now_ms(); t = test_mode(db, o); first = not db.scalar(select(P.id).where(P.order_id == o.id, P.id != p.id, P.bill_no.is_not(None)).limit(1))
     fee = _fee(o) if first else None; b = buyer_gst.of(db, o.buyer_id)
     sellers = {s.id: _ours(db) if s.id in own(db) else {"name": s.name, "address": ", ".join(x for x in (s.address, s.town, s.pin) if x), "gstin": gst_no(db, s) if q.get("gst") else None, "state": _state2(s.state_code)}, "loopvib": _ours(db)}
-    part = {**q, "extra": [l for l in q["extra"]]}; whole = {"parts": [part], "buyerFee": {"kind": "buyer_fee", "gross": fee["amount"], "tax": fee.get("tax") or 0, "bps": fee.get("bps") or 0} if fee else None}
+    part = {**q, "extra": [l for l in q["extra"]]}; whole = {"parts": [part], "buyerFee": {"kind": "buyer_fee", "gross": fee["amount"], "tax": fee.get("tax") or 0, "bps": fee.get("bps") or 0, **({"lines": [{"kind": c.get("kind") or "buyer_fee", "name": c["name"], "gross": c["amount"], "tax": c.get("tax") or 0, "bps": c.get("bps") or 0} for c in fee["lines"]]} if fee.get("lines") else {})} if fee else None}
     if not sellers["loopvib"]["gstin"]:      # no GST number of our own yet: our lines carry no GST
-        whole["buyerFee"] = whole["buyerFee"] and {**whole["buyerFee"], "tax": 0, "bps": 0}; part["extra"] = [l if l["kind"] == "packing" or q["selfDelivery"] else {**l, "tax": 0, "bps": 0} for l in q["extra"]]
-    if not sellers[s.id]["gstin"]: part["items"] = [{**i, "tax": 0, "bps": 0} for i in q["items"]]; part["extra"] = [{**l, "tax": 0, "bps": 0} if l["kind"] == "packing" or q["selfDelivery"] else l for l in part["extra"]]
+        whole["buyerFee"] = whole["buyerFee"] and {**whole["buyerFee"], "tax": 0, "bps": 0, "lines": [{**l, "tax": 0, "bps": 0} for l in whole["buyerFee"].get("lines") or []]}; part["extra"] = [l if l["kind"] in MO.HOME or q["selfDelivery"] else {**l, "tax": 0, "bps": 0} for l in q["extra"]]
+    if not sellers[s.id]["gstin"]: part["items"] = [{**i, "tax": 0, "bps": 0} for i in q["items"]]; part["extra"] = [{**l, "tax": 0, "bps": 0} if l["kind"] in MO.HOME or q["selfDelivery"] else l for l in part["extra"]]
     n = _number(db, s, "inv", now); numbers = {s.id: n if sellers[s.id]["gstin"] else None, "loopvib": gst_series.assign(db, f"shop:{p.id}", "inv", now, t)}
     papers = PA.bills(whole, o.number, now, sellers, {"gstin": (b or {}).get("gstin"), "state": _state2((o.place or {}).get("state"))}, numbers, t)
     for d in papers: d["storeNo"] = n if d["who"] == s.id else None
@@ -495,14 +501,17 @@ def store_bill(sid: str, pid: str, format: Literal["json", "pdf", "xlsx", "png"]
 # ---------------------------------------------------------------- money to stores, and money back
 def _cash(o: O, p: P) -> str: return "store" if o.pay_way == "seller_upi" else "gateway" if o.pay_way != "cash" else "store" if p.service == "collect" or (p.quote or {}).get("selfDelivery") or (p.quote or {}).get("cashTo") == "store" else "driver"
 
-def _fee(o: O) -> dict | None: return next((c for c in o.costs or [] if c["key"] == "fee" and c["amount"]), None)
+def _fee(o: O) -> dict | None:
+    """What LoopVib takes from the buyer for this order: one line, or the sum of the fee and the convenience fee (lines)."""
+    ls = [c for c in o.costs or [] if c["key"] == "fee" and c["amount"]]
+    return None if not ls else ls[0] if len(ls) == 1 else {"key": "fee", "name": ls[0]["name"], "amount": sum(c["amount"] for c in ls), "tax": sum(c.get("tax") or 0 for c in ls), "bps": 0, "lines": ls}
 def _fee_at(db: Session, o: O, p: P) -> int:
     """Cash: our fee is paid at the first door (shop_orders.store_total)."""
     f = _fee(o); return f["amount"] if f and db.scalar(select(P.id).where(P.order_id == o.id).order_by(P.at, P.id).limit(1)) == p.id else 0
 
 def _booked(x: dict, q: dict, backs: list[dict], cash: str) -> dict:
     """The journal's lines of one delivered part. They add up to nothing, with and without money back."""
-    ours = bool(q["offer"] and q["offer"]["by"] == "loopvib"); gone = sum(b["gross"] for b in backs); carry = x["forCarrying"]; pays = x.get("storePays") or 0; carry_tax = sum(l["tax"] for l in q.get("storePays") or []) + MO.half_up(sum(l["tax"] for l in q["extra"] if l["kind"] != "packing") * (carry - pays), sum(l["gross"] for l in q["extra"] if l["kind"] != "packing") or 1) if carry else 0
+    ours = bool(q["offer"] and q["offer"]["by"] == "loopvib"); gone = sum(b["gross"] for b in backs); carry = x["forCarrying"]; pays = x.get("storePays") or 0; carry_tax = sum(l["tax"] for l in q.get("storePays") or []) + MO.half_up(sum(l["tax"] for l in q["extra"] if l["kind"] not in MO.HOME) * (carry - pays), sum(l["gross"] for l in q["extra"] if l["kind"] not in MO.HOME) or 1) if carry else 0
     paid = q["total"] - gone; gift = x["gift"] + (q["freeDelivery"] if ours else 0)
     lines = {"adjustments_expense": gift, OWED_TO: -x["toStore"], "revenue_commission": -(x["fee"] - x["feeTax"] + carry - carry_tax), "tax_payable": -(x["feeTax"] + carry_tax + x["tcs"] + x["tds"])}
     if cash != "store": lines[HELD if cash == "gateway" else "receivable"] = paid
@@ -581,7 +590,7 @@ def too_small(db: Session, n: int) -> str | None:
 def told(db: Session, r: S.ShopProblem) -> dict:
     """What both sides read after a yes or no: who decided, and how the money goes back. by hand: it was paid in cash, so the store gives it back itself."""
     x = next((x for x in ((db.get(M.KV, (BACK, r.part_id)) or M.KV(value={})).value or {}).get("refunds", []) if x["key"] == f"problem:{r.id}"), None) if r.state == "agreed" and r.want == "money" else None
-    return {"want": r.want, "byStaff": r.state in ("agreed", "refused") and any(l.startswith("LoopVib: ") for l in (r.answer or "").splitlines()), "back": {"amount": x["gross"] + x.get("buyerFee", 0), "byHand": x["state"] != "asked"} if x else None}
+    return {"want": r.want, "byStaff": r.state in ("agreed", "refused") and any(l.startswith("LoopVib: ") for l in (r.answer or "").splitlines()), "back": {"amount": x["gross"] + x.get("buyerFee", 0) - x.get("kept", 0), "byHand": x["state"] != "asked"} if x else None}
 
 SA.PARTS.setdefault("shopRefundSteps", ("Refund steps", "A buyer sees money going back step by step: asked, on the way, refunded, each with its day.", "Extras"))
 BASE["features"].setdefault("shopRefundSteps", False); META.setdefault("shopRefundSteps", ("core", "vibeloop8", "normal", [SA.MASTER]))
@@ -600,7 +609,7 @@ def refund_steps(db: Session, part_id: str) -> list[dict]:
     out = []
     for x in xs:
         r = rs.get(x.get("refundId") or ""); st = r.status if r else None; hand = x.get("state") == "by hand"
-        out.append({"amount": int(x.get("gross") or 0) + int(x.get("buyerFee") or 0), "asked": x.get("at"), "byHand": hand,
+        out.append({"amount": int(x.get("gross") or 0) + int(x.get("buyerFee") or 0) - int(x.get("kept") or 0), "asked": x.get("at"), "byHand": hand,
                     "sent": (sent.get(r.id) or (r.processed_at if st == "processed" else None)) if r and st in ("processing", "processed") else None,
                     "done": r.processed_at if st == "processed" else None, "stopped": st in ("failed", "rejected"), "stoppedAt": r.processed_at if st in ("failed", "rejected") else None})
     return out
@@ -613,9 +622,9 @@ def on_problem(db: Session, o: O, p: P, r: S.ShopProblem) -> None:
     if it and it["qty"] <= done.get(it["id"], 0): return
     money_back(db, p.id, {it["id"]: it["qty"] - done.get(it["id"], 0)} if it else None, {"damaged": "It came damaged", "wrong": "The wrong product came", "missing": "It didn't come", "spoilt": "It was spoilt"}.get(r.what, "The store agreed"), f"problem:{r.id}", "store", extras=it is None or len(p.quote["items"]) == 1)
 
-def money_back(db: Session, part_id: str, back: dict[str, int] | None, why: str, key: str, by: str, extras: bool = False, bank_took: bool = False) -> dict:
+def money_back(db: Session, part_id: str, back: dict[str, int] | None, why: str, key: str, by: str, extras: bool = False, bank_took: bool = False, person_left: bool = False) -> dict:
     """For a problem, a refusal or a cancelled part. back: {product id of the quote: pieces}, None = all that is left. extras: packing and delivery too (never came, or our or the store's fault).
-    Writes the credit notes, asks for the refund when it was paid in LoopVib, and lowers what the store gets. The same key again gives the same answer. The caller commits."""
+    Writes the credit notes, asks for the refund when it was paid in LoopVib, and lowers what the store gets. The same key again gives the same answer. person_left: the buyer cancelled it, so the rule kept on the order says what stays (cancel_rules.py). The caller commits."""
     p = db.scalar(select(P).where(P.id == part_id).with_for_update()); o = db.get(O, p.order_id) if p else None
     if not p or not (p.quote or {}).get("items"): raise HTTPException(404, "Not found")
     r = kv_lock(db, BACK, p.id); v = r.value or {}; done, refunds = dict(v.get("done") or {}), list(v.get("refunds") or [])
@@ -633,14 +642,23 @@ def money_back(db: Session, part_id: str, back: dict[str, int] | None, why: str,
         for d in [d for d in ds if d["kind"] == "bill"]:
             no = None
             if d["number"]: no = _number(db, s, "cn", now) if d["who"] == p.store_id else gst_series.assign(db, f"shopback:{p.id}:{len(refunds)}", "cn", now, d["test"])
-            c = PA.credit_note(d, {**x, "extra": x["extra"] + ([{"kind": "buyer_fee", "gross": fee, "tax": sum(c.get("tax") or 0 for c in o.costs if c["key"] == "fee"), "bps": 0}] if fee else [])}, now, no, why if len(why.strip()) >= 3 else "Money back", [y for y in ds if y["kind"] == "credit" and y["who"] == d["who"]])
+            c = PA.credit_note(d, {**x, "extra": x["extra"] + ([{"kind": c.get("kind") or "buyer_fee", "gross": c["amount"], "tax": c.get("tax") or 0, "bps": 0} for c in o.costs if c["key"] == "fee" and c["amount"]] if fee else [])}, now, no, why if len(why.strip()) >= 3 else "Money back", [y for y in ds if y["kind"] == "credit" and y["who"] == d["who"]])
             if c: ds.append(c)
         b.value = {"papers": ds}
-    if order_paid and x["gross"] + fee and not bank_took: x["refundId"] = start_refund(db, o.pay_order_id, x["gross"] + fee, f"{o.number}. {why}")
+    if person_left and order_paid and not bank_took:
+        from . import cancel_rules as CR
+        if n := CR.part_stays(o, p, x["gross"] + fee, bool(fee), now): x["kept"] = n; CR.book(db, o, p, n)
+    if order_paid and (send_ := x["gross"] + fee - x.get("kept", 0)) and not bank_took: x["refundId"] = start_refund(db, o.pay_order_id, send_, f"{o.number}. {why}")
     for k, n in back.items(): done[k] = done.get(k, 0) + n
     r.value = {"done": done, "refunds": [*refunds, x]}; db.flush()
     if p.state == "delivered": settle(db, o, p)
     return x
+
+def left_of(db: Session, o: O, p: P) -> tuple[int, bool]:
+    """(what would go back if this part ended now, was it the last one). The same sums as money_back."""
+    v = (db.get(M.KV, (BACK, p.id)) or M.KV(value={})).value or {}; done = v.get("done") or {}; back = {i["id"]: i["qty"] - done.get(i["id"], 0) for i in (p.quote or {}).get("items", []) if i["qty"] > done.get(i["id"], 0)}
+    more = not any(x["extra"] for x in v.get("refunds") or []); n = MO.refund(p.quote, back, done, more)["gross"] if back or more else 0
+    last = not db.scalar(select(P.id).where(P.order_id == o.id, P.id != p.id, P.state.not_in(("refused", "cancelled"))).limit(1)); return n + (sum(c["amount"] for c in o.costs or [] if c["key"] == "fee") if last else 0), last
 
 def on_move(db: Session, o: O, p: P, frm: str, to: str) -> None:
     """shop_orders.ON_MOVE, in the same transaction."""
@@ -653,7 +671,7 @@ def on_move(db: Session, o: O, p: P, frm: str, to: str) -> None:
         if fee and (cash == "gateway" or _fee_at(db, o, p)):
             t = fee.get("tax") or 0; post(db, "shop_buyer_fee", [(HELD, None, fee["amount"]) if cash == "gateway" else (OWED_TO, p.store_id, fee["amount"]) if cash == "store" else ("receivable", None, fee["amount"]), ("revenue_commission", None, t - fee["amount"]), ("tax_payable", None, -t)], f"shopfee:{o.id}", o.id, o.number, test_mode(db, o))
     elif to in ("refused", "cancelled") and (o.pay_state in ("paid", "back_part") or papers(db, p)):
-        money_back(db, p.id, None, (p.steps or [{}])[-1].get("why") or "The order was cancelled", f"move:{to}", "system", extras=True)
+        money_back(db, p.id, None, (p.steps or [{}])[-1].get("why") or "The order was cancelled", f"move:{to}", "system", extras=True, person_left=to == "cancelled" and frm != "placed" and (p.steps or [{}])[-1].get("who") == "B")
 
 @router.get("/shop/stores/{sid}/money")
 def store_money(sid: str, cursor: int | None = None, limit: int = Query(50, ge=1, le=100), u: M.User = Depends(current_user), db: Session = Depends(get_db)):

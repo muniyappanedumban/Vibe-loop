@@ -235,10 +235,10 @@ def document(oid: str, e: int = 0, t: str = Query("", max_length=80), db: Sessio
     if not kind or not u: raise HTTPException(404, "Not available")
     if kind == "invoicePdf": return my_invoice_pdf(oid, u, db)
     from . import gst, invoice_pdf
-    from .tax_rules import sac_for
-    s = gst.settings(db); taxable, tax = gst.split_inclusive(o.amount, s["rateBps"]) if gst.on(db) and s["rateBps"] else (o.amount, 0)
+    from .tax_rules import rate_for, sac_for
+    bps = rate_for(db, o.kind) if gst.on(db) else None; taxable, tax = gst.split_inclusive(o.amount, bps) if bps else (o.amount, 0)
     pdf = invoice_pdf.render_proforma({"id": f"PRO-{o.id.removeprefix('ord_').upper()}", "orderId": o.id, "label": label_of(db, o), "sac": sac_for(db, o.kind), "amount": o.amount, "taxable": taxable, "tax": tax,
-                                       "rateBps": s["rateBps"], "at": o.at, "until": o.at + link_ttl_ms(db, o.kind), "testMode": bool(o.test_mode)}, gst.seller_now(db), u.name or u.handle)
+                                       "rateBps": bps or 0, "at": o.at, "until": o.at + link_ttl_ms(db, o.kind), "testMode": bool(o.test_mode)}, gst.seller_now(db), u.name or u.handle)
     return Response(pdf, media_type="application/pdf", headers={"Content-Disposition": f'inline; filename="proforma-{o.id}.pdf"', "Cache-Control": "private, no-store"})
 
 

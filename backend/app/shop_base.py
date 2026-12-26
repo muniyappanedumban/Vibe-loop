@@ -150,8 +150,11 @@ def live_rows(db: Session, model, kind_at=("from_at", "until_at")) -> list:
 def fee_rules(db: Session) -> list[dict]:
     """The admin's rules as shop_money reads them. While our GST is off (no number, or the switch), no fee has GST in it: the bill says "No GST was taken", so the price, the books and the bill must agree."""
     from . import gst
-    has = gst.on(db); no = () if has else ("gstBps", "gstOnTop"); rate = {"gstBps": int(gst.settings(db)["rateBps"] or 0)} if has else {}      # a rule of ours that says no rate has our own one, as the books have
-    return [{**(rate if r.kind not in ("packing", "delivery", "courier", "driver_pay") else {}), **{k: v for k, v in r.rule.items() if k not in no}, "id": r.id, "kind": r.kind, "from": r.from_at, "until": r.until_at} for r in live_rows(db, S.ShopFeeRule)]
+    has = gst.on(db); no = () if has else ("gstBps", "gstOnTop"); rows = live_rows(db, S.ShopFeeRule)
+    from .tax_rules import fee_kind, rate_for
+    rate = {k: {"gstBps": rate_for(db, fee_kind(k)) or 0} for k in {r.kind for r in rows} - {"packing", "delivery", "courier", "driver_pay"}} if has else {}      # a rule of ours that says no rate has our own one, as the books have
+    from .fee_more import plain
+    return [{**rate.get(r.kind, {}), **{k: v for k, v in r.rule.items() if k not in no}, "id": r.id, "kind": r.kind, "from": r.from_at, "until": r.until_at} for r in plain(db, rows)]
 
 def per_person(rule: dict, code: str | None) -> int | None:
     """How often one person may use an offer. A code that says nothing: once. An offer without a code: no limit."""

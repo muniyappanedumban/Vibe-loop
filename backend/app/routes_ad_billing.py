@@ -167,7 +167,7 @@ def inv_json(i: AdInvoice, db: Session, full: bool = False) -> dict:
         d["seller"] = gst.seller_for(db, f"adinv:{i.advertiser_id}:{i.month}")      # R111: as when the invoice was made
         d["buyer"] = {"name": (adv.legal_name or adv.business_name) if adv else "", "address": adv.address if adv else "", "gstin": i.buyer_gstin}
         d["sac"] = "998365"  # SAC: sale of internet advertising space
-        d["lines"] = [{"description": f"Online advertising services, {i.month}", "taxable": i.taxable, "rateBps": int(s["rateBps"]) if i.tax_invoice else 0}]
+        d["lines"] = [{"description": f"Online advertising services, {i.month}", "taxable": i.taxable, "rateBps": snap.rate_bps if (snap := db.scalar(select(gst.TaxSnapshot).where(gst.TaxSnapshot.ref == f"adinv:{i.advertiser_id}:{i.month}"))) and i.tax_invoice else 0}]
     pu = db.get(M.KV, (PROMO_NS, f"adPromoUsed:{i.advertiser_id}:{i.month}"))
     if pu and (pu.value or {}).get("used"): d["promoDiscount"] = int(pu.value["used"])      # spend paid by promo credit: not billed, no GST (L1485)
     return d
@@ -274,7 +274,7 @@ def issue(db: Session, adv: A.Advertiser, month: str, by: str) -> AdInvoice | No
     fy = gst.fy_of(month_range(month)[0])
     taxable, cgst, sgst, igst, pos, taxed = abs(net), 0, 0, 0, bp.state_code or s["stateCode"], False
     if gst.on(db):
-        snap = gst.snapshot(db, "ad_spend", f"adinv:{adv.id}:{month}", net, adv.id, buyer_gstin=buyer_gstin or None, buyer_state=bp.state_code or None)
+        snap = gst.snapshot(db, "ad_spend", f"adinv:{adv.id}:{month}", net, adv.id, buyer_gstin=buyer_gstin or None, buyer_state=bp.state_code or None, category="ad_spend")
         if snap:
             taxable, cgst, sgst, igst, pos, taxed = abs(snap.taxable), abs(snap.cgst), abs(snap.sgst), abs(snap.igst), snap.place_of_supply, True
     for _ in range(3):  # numbering race with a parallel run → retry with the next number
@@ -323,13 +323,17 @@ class GstIn(BaseModel):
     enabled: bool
     gstin: str = Field(default="", max_length=15)
     stateCode: str = Field(default="33", pattern=r"^[0-9]{2}$")
-    rateBps: int = Field(default=1800, ge=0, le=4000)
+    rateBps: int | None = Field(default=None, ge=0, le=4000)      # left out: the stored one stays. Nobody ever set one: no GST line, and the page says so
     legalName: str = Field(default="LoopVib", max_length=160)
     gstLegalName: str | None = Field(default=None, min_length=2, max_length=160)   # owner R111b: the GST-registered seller name printed on invoices; left out = kept
     address: __import__("app.india_types", fromlist=["INAddress"]).INAddress = ""
 
 @router.get("/admin/gst/settings")
-def get_gst(a: M.User = Depends(FIN), db: Session = Depends(get_db)): return {**gst.settings(db), "on": gst.on(db)}
+def get_gst(a: M.User = Depends(FIN), db: Session = Depends(get_db)): return _gst_shown(db)
+
+def _gst_shown(db: Session) -> dict:
+    from .tax_rules import no_rate
+    return {**gst.settings(db), "on": gst.on(db), "noRate": no_rate(db)}      # noRate: kinds of payment sold without a GST line, because nobody set their rate
 
 @router.put("/admin/gst/settings")
 def put_gst(b: GstIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
@@ -337,7 +341,9 @@ def put_gst(b: GstIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     g = b.gstin.strip().upper()
     if b.enabled and not gst.valid_gstin(g): raise HTTPException(400, "Turning GST on needs a valid platform GSTIN")
     if g and g[:2] != b.stateCode: raise HTTPException(400, "GSTIN's first two digits must match the state code")
-    if (r := MC.gate(db, a, "tax", "gst.settings", b.model_dump(), 0, f"GST {'on' if b.enabled else 'off'} {g or '-'} {b.rateBps / 100:g}%")): return r
+    if "rateBps" not in b.model_fields_set: b.rateBps = gst.settings(db)["rateBps"]
+    rate = "no rate" if b.rateBps is None else f"{b.rateBps / 100:g}%"
+    if (r := MC.gate(db, a, "tax", "gst.settings", b.model_dump(), 0, f"GST {'on' if b.enabled else 'off'} {g or '-'} {rate}")): return r
     kv = db.get(M.KV, ("money", "gst")); cur = gst.settings(db)
     name = b.gstLegalName.strip() if b.gstLegalName else cur.get("gstLegalName") or gst.DEFAULTS["gstLegalName"]   # gstLegalName left out: the stored one stays
     val = {**b.model_dump(), "gstin": g, "gstLegalName": name}
@@ -346,7 +352,7 @@ def put_gst(b: GstIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     if kv: kv.value = val
     else: db.add(M.KV(ns="money", key="gst", value=val))
     audit(db, a.handle, "gst.settings", f"enabled={b.enabled} gstin={g or '-'} rate={b.rateBps} gstLegalName={name}"); db.commit()
-    return {**gst.settings(db), "on": gst.on(db)}
+    return _gst_shown(db)
 
 def _period(frm: str, to: str) -> tuple[int, int]:
     from .routes_advertisers import month_range

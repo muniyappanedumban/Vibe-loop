@@ -7,10 +7,10 @@
 import datetime as dt
 from fastapi import HTTPException
 from . import csv_safe
-from .shop_money import by_state
+from .shop_money import HOME, by_state
 
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
-NAMES = {"packing": "Packing", "delivery": "Delivery", "courier": "Courier", "buyer_fee": "LoopVib fee", "night": "Night", "festival": "Festival", "weather": "Weather", "demand": "Many orders"}
+NAMES = {"packing": "Packing", "delivery": "Delivery", "courier": "Courier", "buyer_fee": "LoopVib fee", "night": "Night", "festival": "Festival", "weather": "Weather", "demand": "Many orders", "pickup": "Collecting at the store", "convenience": "Convenience fee", "cancel_fee": "Cancellation fee"}
 FEES = {**NAMES, "first": "First payment", "checking": "Checking the papers", "opening": "Opening", "plan": "Plan", "self_delivery": "Own delivery", "sale_fee": "Fee on sales", "quick_cost": "Quick delivery, paid by the store", "extra_most": "Most for night, festival, weather and demand together", "limits": "Order limits", "late_renewal": "Late renewal", "post_fee": "Product in a post", "first_place": "Shown first", "banner": "Banner", "lift_person": "Lift: what a person pays LoopVib", "lift_driver": "Lift: what a driver pays after each order", "lift_open": "Lift: opening a vehicle, once", "driver_pay": "What a delivery person gets for one delivery"}
 
 def day_of(ms: int) -> str: return dt.datetime.fromtimestamp(ms / 1000, IST).strftime("%d %b %Y")
@@ -38,7 +38,7 @@ def _title(seller: dict, number: str | None, tax: int) -> str:
     if not seller.get("gstin"): return "Bill"
     return ("Tax invoice" if tax else "Bill of supply") if number else "Receipt with tax details"
 
-def _row(l: dict) -> dict: return {"id": l["kind"], "name": NAMES[l["kind"]], "hsn": "", "qty": 1, "full": l.get("full", l["gross"]), "off": l.get("full", l["gross"]) - l["gross"], "gross": l["gross"], "tax": l["tax"], "bps": l["bps"]}
+def _row(l: dict) -> dict: return {"id": l["kind"], "name": l.get("name") or NAMES[l["kind"]], "hsn": "", "qty": 1, "full": l.get("full", l["gross"]), "off": l.get("full", l["gross"]) - l["gross"], "gross": l["gross"], "tax": l["tax"], "bps": l["bps"]}
 
 def bills(q: dict, order: str, at: int, sellers: dict[str, dict], buyer: dict, numbers: dict[str, str] | None = None, test: bool = False) -> list[dict]:
     """sellers and numbers: by store, and "loopvib" for our own. Ask when the order is made; the answer is kept, so an old bill never changes."""
@@ -52,10 +52,10 @@ def bills(q: dict, order: str, at: int, sellers: dict[str, dict], buyer: dict, n
         rows = [{"id": i["id"], "name": i["name"], "hsn": i["hsn"], "qty": i["qty"], "full": i["full"], "off": i["full"] - i["pay"], "gross": i["pay"], "tax": i["tax"], "bps": i["bps"]} for i in p["items"]]
         for l in p["extra"]:
             if not l["gross"] and not l.get("full"): continue
-            if l["kind"] == "packing" or p["selfDelivery"]: rows.append(_row(l))
+            if l["kind"] in HOME or p["selfDelivery"]: rows.append(_row(l))
             else: ours.append({**_row(l), "id": f"{l['kind']}:{p['store']}"})
         add(p["store"], rows, n)
-    if q["buyerFee"] and q["buyerFee"]["gross"]: ours.append(_row(q["buyerFee"]))
+    if q["buyerFee"] and q["buyerFee"]["gross"]: ours += [_row(l) for l in q["buyerFee"].get("lines") or [q["buyerFee"]]]
     if ours: add("loopvib", ours, None)
     return out
 

@@ -6447,5 +6447,7 @@
   "scratchDeck": {"name": "Scratch deck", "line": "A song you may use on a turning record. Hold it, push it, pull it back, and the sound follows your finger."},
   "bassRoom": {"name": "Bass room", "line": "Liquid metal jumps to the low notes of a beat or of a song you may use. Your finger is the magnet."},
   "duetLine": {"name": "Duet line", "line": "A friend sings, and only the line of the notes goes into the chat. Follow it with your voice or a finger."},
-  "answerSorter": {"name": "Second look at search answers", "line": "Reads the first ten posts of a search once more and puts the best first. Needs its files on our own server. Off as shipped."}
+  "answerSorter": {"name": "Second look at search answers", "line": "Reads the first ten posts of a search once more and puts the best first. Needs its files on our own server. Off as shipped."},
+  "feeMore": {"name": "More kinds of fees", "line": "Fees by way of paying, account, minute, guest or piece, with a priority, an own name and fees that don't go together."},
+  "cancelRules": {"name": "Rules for cancelling", "line": "Free time, percent back and a late fee for each kind of order. The person reads it before the yes, and the order keeps it."}
 }

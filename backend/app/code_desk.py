@@ -58,13 +58,14 @@ def not_for(db: Session, uid: str, rows: list[dict]) -> set[str]:
 
 
 # ---------------------------------------------------------------- LoopVib's fee of a lift
-def lift_off(db: Session, u: M.User, service: str, state: str | None, district: str | None, fee: int, code: str | None = None, hold: bool = False) -> tuple[int, str | None]:
+def lift_off(db: Session, u: M.User, service: str, state: str | None, district: str | None, fee: int, code: str | None = None, hold: bool = False, at: tuple | None = None) -> tuple[int, str | None]:
     """(paise off our fee, the offer). A wrong code is an answer, never a silent full price. hold: the offer's row stays locked until the lift is saved, so the last use and the last rupee are given once."""
+    from .shop_pay import zone_at
     code = (code or "").strip().upper() or None
     if not B.on(db, u, "shopOffers"):
         if code: raise HTTPException(409, "This code doesn't work")
         return 0, None
-    where = {k: v for k, v in {"person": u.id, "service": service, "state": state, "city": district}.items() if v}
+    where = {k: v for k, v in {"person": u.id, "service": service, "state": state, "city": district, **zone_at(db, *(at or (None, None)))}.items() if v}
     rows = [o for o in B.offers(db, "lift") if (o["code"] == code if o["code"] else not code) and MO.fits(o["scope"], where)]
     if hold:
         for o in sorted(rows, key=lambda o: o["id"]): db.scalar(select(S.ShopOffer.id).where(S.ShopOffer.id == o["id"]).with_for_update())

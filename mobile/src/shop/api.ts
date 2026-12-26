@@ -23,7 +23,7 @@ export const shop = {
   bought: (productId: string) => call<Order>('POST', '/shop/orders/outside', { productId }),
   report: (id: string, b: { why: string; text: string }) => call('POST', `/shop/products/${e(id)}/report`, b),
   compare: (ids: string[]) => call<{ items: Product[]; rows: { name: string; values: (string | null)[] }[] }>('GET', `/shop/compare?ids=${ids.map(e).join(',')}`),
-  cart: () => call<Cart>('GET', '/shop/cart'),
+  cart: (pay?: string) => call<Cart>('GET', pay ? `/shop/cart?pay=${e(pay)}` : '/shop/cart'),      // pay: a fee may depend on the way of paying (feeMore, OFF)
   /** gap part 11 (priceHistory OFF): lowest/highest of the real prices in 90 days and my alert */
   alertOf: (id: string) => call<{ now: number; low: number; high: number; days: number; alert: number | null; alertOn: boolean }>('GET', `/shop/products/${id}/alert`),
   priceAlert: (id: string, below: number | null) => below === null ? call<{ ok: boolean }>('DELETE', `/shop/products/${id}/alert`) : call<{ ok: boolean }>('PUT', `/shop/products/${id}/alert`, { below }),
