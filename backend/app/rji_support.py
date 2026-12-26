@@ -150,6 +150,7 @@ def _ask(db: Session, u: M.User, q: str, lang_asked: str | None, module: str | N
             out["contacts"] = public_contacts(None, getattr(u, "state", None), db)["channels"]      # the checked ones only, like the Help page
     else: out["say"] = out["answer"]
     if voice and s["switches"].get("voiceReplies", True): out["speak"] = speech_for(db, u, out["say"][:1500], lang, float(s.get("speechRate") or 1.0))
+    db.commit()      # the use that gate() counted: without this a number a day never ran out
     return out
 
 @router.post("/rji/support/ask")
