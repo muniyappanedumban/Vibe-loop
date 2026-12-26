@@ -17,6 +17,7 @@ import { When } from '../MyPlans';
 import { cartStop, nextQty, openPay, PIN, reachWord, wayStop } from '../../shop/rules';
 import { shop, usePart, useShop } from '../../shop/api';
 import type { AddressReach, Cart, Line, Order, Pay } from '../../shop/types';
+import { ShopDoor } from '../../components/engines/live27/shop';
 import { MoreForLess, useWarm } from '../../components/WarmLook';
 import { AddressHelp, CarryHelp, ForgotSomething } from '../../handy/live/Shop';
 import { bold, Costs, failed, gap, head, keepCart, Pic, putLine, rupees, ShopPage, useLoad, useSoft, wrap } from './bits';
@@ -55,6 +56,7 @@ export function ShopCart({ navigation }: any) {
       <ForgotSomething parts={d.parts} busy={busy} navigation={navigation} onAdd={(id, variantId) => run(() => putLine(id, variantId, 1))} />
       {offers ? <Card style={gap}>{d.offer ? <Row icon="gift" title={$t('app.shop.offer_used', 'Offer {c}').replace('{c}', d.offer)} right={<Chip label={$t("app.screens.shop.Buy.take_off", "Take off")} onPress={() => run(() => shop.setCart({ offer: null }))} />} /> : <FieldRow><View style={{ flex: 1 }}><Field label={$t("app.screens.shop.Buy.offer_code_optional", "Offer code (optional)")} value={code} autoCapitalize="characters" maxLength={24} onChangeText={setCode} /></View><Btn small title={$t("app.screens.shop.Buy.use", "Use")} disabled={busy || !code.trim()} onPress={() => run(async () => { const c = await shop.setCart({ offer: code.trim() }); setCode(''); return c; })} /></FieldRow>}</Card> : null}
       {points && d.points && d.points.have > 0 ? <Card style={gap}><ToggleRow label={$t('app.shop.use_points', 'Use my {n} points').replace('{n}', String(d.points.have))} value={d.points.use} onChange={usePoints => run(() => shop.setCart({ usePoints }))} />{d.points.worth > 0 ? <Text style={T.small}>{$t('app.shop.points_worth', 'Worth {p} on this order').replace('{p}', inr(d.points.worth))}</Text> : null}</Card> : null}
+      <ShopDoor kind="cartBeat" navigation={navigation} />
       <View style={gap}><Costs costs={d.costs} total={d.total} gst={d.gstIncluded} split={d.gst} /></View>
       {stop ? <Text accessibilityLiveRegion="polite" style={{ color: C.danger, ...gap }}>{stopText(d)}</Text> : null}
       <Btn style={gap} title={$t("app.screens.shop.Buy.continue", "Continue")} disabled={busy || !!stop} onPress={() => navigation.navigate('ShopCheckout')} /></> : null}

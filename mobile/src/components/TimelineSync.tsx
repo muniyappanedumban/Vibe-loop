@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text } from 'react-native';
 import { Btn, Chip } from './UI';
+import { PeakRibbon } from './engines/live27/craft';
 import { LENSES } from './Lens';
 import { lookName } from './TrueLook';
 import { DubPanel } from './DubPanel';
@@ -101,6 +102,7 @@ export function TimelineSync({ id, h, setH, ask, onOpen, onTeaser }: { id: strin
     if (alive.current) setMsg($t("app.components.TimelineSync.still_looking", "This is taking long. Try again in a few minutes."));
   };
   useEffect(() => { if (ask && srv) { if (suggestOn) find(ask.kind); else setMsg($t("app.components.TimelineSync.pauses_off", "Finding pauses is turned off by LoopVib.")); } }, [ask?.n]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const markClip = (c: { at: number; until: number }) => { const a = addSuggested(latest.current, [], [c.at, c.until]); setH(a.h); setMsg(a.n ? $t("app.components.TimelineSync.clip_marked", "Marked on the timeline. Undo takes it out.") : $t("app.components.TimelineSync.clip_there", "Already marked.")); };
   if (!srv) return <View style={{ marginTop: S.md }}><Text style={T.small}>{msg || $t("app.components.TimelineSync.opening", "Opening the saved timeline…")}</Text>{msg ? <Btn small kind="ghost" title={$t("app.components.TimelineSync.try_again", "Try again")} disabled={busy} onPress={load} /> : null}</View>;
   return <View testID="timeline-sync" style={{ marginTop: S.md, gap: S.sm }}>
     {suggestOn ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
@@ -111,11 +113,11 @@ export function TimelineSync({ id, h, setH, ask, onOpen, onTeaser }: { id: strin
       <Btn small kind="ghost" title={$t("app.components.TimelineSync.find_scenes", "Find scene changes")} disabled={finding} onPress={() => find('scenes')} />
     </View> : null}
     {suggestOn && dubOn ? <DubPanel path={path} /> : null}
-    {storyOn && story ? <View style={{ gap: S.xs }}>
+    {storyOn && story ? <View style={{ gap: S.xs }}><PeakRibbon energy={story.energy} clips={story.clips} mark={markClip} />
       {story.energy.length ? <View accessibilityLabel={$t("app.components.TimelineSync.energy_label", "How lively each part of the video is")} style={{ flexDirection: 'row', alignItems: 'flex-end', height: 32, gap: 1 }}>
         {story.energy.filter((_, i) => i % Math.max(1, Math.ceil(story.energy.length / 60)) === 0).map((x, i) => <View key={i} style={{ flex: 1, height: Math.max(2, Math.round(x * 32)), backgroundColor: C.pink, borderRadius: 1 }} />)}
       </View> : null}
-      {story.clips.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{story.clips.map(c => <Chip key={c.at} label={`${$t("app.components.TimelineSync.clip", "Clip")} ${mmss(c.at)}–${mmss(c.until)}`} onPress={() => { const a = addSuggested(latest.current, [], [c.at, c.until]); setH(a.h); setMsg(a.n ? $t("app.components.TimelineSync.clip_marked", "Marked on the timeline. Undo takes it out.") : $t("app.components.TimelineSync.clip_there", "Already marked.")); }} />)}</View> : null}
+      {story.clips.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{story.clips.map(c => <Chip key={c.at} label={`${$t("app.components.TimelineSync.clip", "Clip")} ${mmss(c.at)}–${mmss(c.until)}`} onPress={() => markClip(c)} />)}</View> : null}
       {(() => { const tc = teaserOn && srv.base ? teaserClips(story.clips, srv.base) : null; if (!tc) return null;
         return teaser?.status === 'done' && teaser.url ? <Btn small title={$t("app.components.TimelineSync.post_teaser", "Post the teaser")} onPress={() => onTeaser?.(teaser.url!)} />
           : <Btn small kind="ghost" title={teaser && (teaser.status === 'queued' || teaser.status === 'running') ? $t("app.components.TimelineSync.making_teaser", "Making the teaser…") : $t("app.components.TimelineSync.make_teaser", "Make a teaser")} disabled={busy || teaser?.status === 'queued' || teaser?.status === 'running'} onPress={() => makeTeaser(tc)} />; })()}

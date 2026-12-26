@@ -17,6 +17,7 @@ import { Folded } from '../components/Folded';
 import { canComment, COMMENTS_OFF } from '../lib/postInteractions';
 // Small Gen-Z features: Comments (paged, like, delete), Love Trail, Save Stack collections, Mood Drop, Share sheet.
 import { lensOf } from '../lib/config';
+import { GalaxyDoor } from '../components/engines/live27/crowd';      // live engines, 26 Dec (each OFF)
 import React, { useEffect, useState } from 'react';
 import { MojiInline } from '../components/MojiText';
 import { MojiKeyButton, MojiKeyboard, useMojiField } from '../components/MojiKeyboard';
@@ -169,6 +170,7 @@ export function Comments({ route, navigation }: any) {
       <EchoPanel postId={pid} isAuthor={isAuthor} show={show} />
       <CommentHelp pid={pid} items={items} isAuthor={isAuthor} controls={ctlOn} off={commentsOff} navigation={navigation} show={show} onReply={t => { setEditing(null); setReplyTo(null); setTxt(t); }} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{([['top', 'Top'], ['new', 'Newest'], ['old', 'Oldest']] as const).map(([k, l]) => <Chip key={k} label={l} active={sort === k} onPress={() => { setSort(k); reload(k); }} />)}</View>
+      <GalaxyDoor items={items} />
       {pics.length ? <><PhotoPick media={pics} value={pic} onPick={setPic} />{pic ? <Text style={[T.small, { marginBottom: S.sm }]}>{$t("app.screens.Micro.about_photo", "Comments about photo {n}. What you write is about this photo.").replace('{n}', String(pic))}</Text> : null}</> : null}
       <Mo motionKey="glow.r72_glow_feed_comment_posted_slot" trigger={newestId}>{roots.map(c => tree(c, 0))}</Mo>
       {cursor ? <Btn small kind="ghost" title={$t("app.screens.Micro.load_more", "Load more")} onPress={() => load(true)} /> : null}

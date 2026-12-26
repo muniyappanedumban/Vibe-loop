@@ -35,12 +35,13 @@ window.LVin=async m=>{try{
   if(m.o&&typeof m.o==='object')for(const k in m.o)known(k,m.o[k]);
   if(typeof m.name==='string'){LV.name=m.name.slice(0,40);PP.me[0]=LV.name;}if(typeof m.handle==='string')LV.handle=m.handle.slice(0,40);
   if(['full','save','still'].includes(m.run)){LV.run=m.run;GLX.q=m.run==='full'?1:.7;size();}
-  if(typeof m.sound==='boolean'){SND.on=m.sound;SND.live=m.sound;}
+  if(typeof m.sound==='boolean'){SND.on=m.sound;SND.live=m.sound;if(!m.sound&&SND.a)SND.a.suspend();}
   if(typeof m.photo==='string'&&/^data:image\/(jpeg|png|webp);base64,/.test(m.photo)){Mine.set(await im(m.photo));LV.turn++;begin();out({cut:true});}
   if(m.at===null||typeof m.at==='number')LV.at=m.at===null?null:clamp(m.at);
   if(m.data&&typeof m.data==='object'&&REALLY[e.id]){const q=REALLY[e.id](m.data);if(!q)throw 0;if(Array.isArray(m.album))await album(m.album,true);const on=m.keep&&LV.data&&v;LV.data=q;if(!on){LV.turn++;begin();}out({cut:true});}
   else if(Array.isArray(m.album))await album(m.album);
   if(m.fix!==undefined&&Mine.photo){fix=m.fix==='keep'||m.fix==='drop'?m.fix:null;cut.style.display=fix?'block':'none';if(fix)showCut();else{LV.turn++;begin();}}
+  if(v&&LV.run==='still'&&(m.data||m.o||m.say))v.idle=-2;      // something new: a standing picture moves for a moment, until it shows it
   if(m.again)begin();if(m.shot&&v)out({shot:shot(),w:1080,h:1440});if(m.clip){const S0=v&&v.S;if(S0&&S0.len){S0.again();clip(S0.len(),30);}else clip(+m.clip||5);}
 }catch(q){out({err:m&&(m.photo||m.album)?'photo':'page'});}};
 if(!window.ReactNativeWebView)addEventListener('message',ev=>{if(ev.source!==window.parent||!S.from.includes(ev.origin))return;parent0=ev.origin;let m;try{m=JSON.parse(ev.data);}catch(q){return;}if(m&&m.hello){hello();return;}window.LVin(m);});
@@ -49,7 +50,8 @@ const hello=()=>out({ready:true,clips:!!MP4,gl:!!GLX.init()});
 cv.onpointerdown=ev=>{if(!v)return;cv.setPointerCapture(ev.pointerId);const p=at(ev);v.user(p[0],p[1],0);v.user(p[0],p[1],1);if(!seen){seen=true;out({used:true});}};cv.onpointermove=ev=>{if(v&&v.p.d&&v.p.real){const p=at(ev);v.user(p[0],p[1],1);}};cv.onpointerup=cv.onpointercancel=ev=>{if(v&&v.p.d){const p=at(ev);v.user(p[0],p[1],0);}};
 cv.onkeydown=ev=>{if(!v)return;const d={ArrowLeft:[-12,0],ArrowRight:[12,0],ArrowUp:[0,-12],ArrowDown:[0,12]}[ev.key];if(d){v.user(clamp(v.p.x+d[0],0,W),clamp(v.p.y+d[1],0,H),1);ev.preventDefault();}else if((ev.key==='Enter'||ev.key===' ')&&!ev.repeat){v.user(v.p.x,v.p.y,1);ev.preventDefault();}};cv.onkeyup=ev=>{if(v&&v.p.d)v.user(v.p.x,v.p.y,0);};
 /* ---- the clock: power saver draws every third time, frozen only while a finger is down ---- */
-let n=0;const tick=t=>{requestAnimationFrame(tick);if(document.hidden)return;const dt=min(.05,(t-last)/1000||.016);last=t;NOW+=dt;if(!v){if(e.need.every(q=>{const z=IMG[q];if(!z)load(q);return z&&(z.b||z.bad);})||NOW>8)begin();return;}acc+=dt;n++;if(fix)return;if(!rec&&LV.run==='save'&&n%3)return;if(!rec&&LV.run==='still'&&v.t>1.2&&!v.p.d&&v.idle>.4)return;const q=min(.1,acc);acc=0;
+/* a drawing may say it is still busy (a round, a curtain), or that it shows a clock: S.busy(), S.clock */
+let n=0,sec=-1;const tick=t=>{requestAnimationFrame(tick);if(document.hidden)return;const dt=min(.05,(t-last)/1000||.016);last=t;NOW+=dt;if(!v){if(e.need.every(q=>{const z=IMG[q];if(!z)load(q);return z&&(z.b||z.bad);})||NOW>8)begin();return;}acc+=dt;n++;if(fix)return;if(!rec&&LV.run==='save'&&n%3)return;if(!rec&&LV.run==='still'&&v.t>1.2&&!v.p.d&&v.idle>.4&&!(v.S.busy&&v.S.busy())){if(!v.S.clock||floor(NOW)===sec)return;sec=floor(NOW);}const q=min(.1,acc);acc=0;
   try{v.step(q);v.draw();err=0;}catch(z){if(err++===30)out({err:'page'});}if(n%45===0){const s=v.say();if(s!==said){said=s;cv.setAttribute('aria-label',S.name+'. '+s);}}};
 addEventListener('resize',size);size();document.fonts&&['600 20px Geist','italic 400 20px "Instrument Serif"','400 20px "Instrument Serif"','400 20px Anton','500 20px "Geist Mono"'].forEach(f=>document.fonts.load(f));
 setTimeout(hello,0);requestAnimationFrame(tick);

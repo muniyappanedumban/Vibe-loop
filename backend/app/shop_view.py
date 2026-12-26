@@ -158,7 +158,15 @@ class Look:
         return {"id": p.id, "name": p.title, "picture": (i.pictures or [p.preview_url or p.media_url])[0], "price": price, "flash": self.flash(i, p), "was": self.was(i, p, None, price), "store": {"id": s.id, "name": s.name, "checked": True, "ours": s.id in self.own, "stars": self.store_stars(s)}, "wait": self.wait(i, s), "storeOpen": (o := B.open_now(s, self.now))["open"], "opensAt": self.clock(o["opensAt"], True) if o["opensAt"] else None, "tell": p.id in self.told, "km": B.km(self.at.get("lat"), self.at.get("lng"), s.lat, s.lng),
                 "way": way, "reach": "Today" if quick else self.days(s) if way == "standard" else None, "stock": left, "stars": round(i.stars_sum / i.stars_n, 1) if i.stars_n and self.on("shopReviews") else None, "reviews": i.stars_n if self.on("shopReviews") else 0,
                 "url": i.source_host or None if way == "online" else None, "kind": i.kind_id, "wished": p.id in self.wished,
-                **({k: (self.more.get(p.id) or {}).get(k) for k in ("section", "veg")} if self.more and self.on("shopMenu", s) else {"section": None, "veg": None})}
+                **({k: (self.more.get(p.id) or {}).get(k) for k in ("section", "veg")} if self.more and self.on("shopMenu", s) else {"section": None, "veg": None}), **self.made(p.id, s)}
+    def made(self, pid: str, s: S.ShopStore) -> dict:
+        """hourMenu (OFF): the hours a dish is made in, so a clock can show it at its time. From what is loaded already."""
+        h = (self.more.get(pid) or {}).get("hours")
+        if not h or not self.on("shopMenu", s): return {}
+        if "hourMenu" not in self._may:
+            from .feature_center import may
+            self._may["hourMenu"] = may(self.db, self.u, "hourMenu")
+        return {"madeAt": {"from": h["from"], "to": h["to"]}} if self._may["hourMenu"] else {}
     def full(self, i: I, p: M.Product, s: S.ShopStore) -> dict:
         from .shop_more import seen
         c = {**self.card(i, p, s), **seen(self, i, s)}; combo = []

@@ -62,6 +62,7 @@ import { pictureLabel } from '../lib/pictureLabel';
 import { useBlinkShot } from '../lib/useBlinkShot';
 import { MotionArt } from '../components/MotionArt';
 import { lensOf } from '../lib/config';
+import { PostDoors } from '../components/engines/live27/crowd';      // live engines, 26 Dec (each OFF)
 import { tabAlias } from '../lib/tabs';
 import { WhatNext } from '../components/WhatNext';
 import { LoopsFirst, useHomeLook } from '../components/HomeLayoutCard';
@@ -451,6 +452,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
             </Pressable>); })}
           <QuizSays poll={(p as any).poll} mine={!!p.mine || p.by === 'me'} ink={C.ink} />
         </View>) : null}
+      {inDetail ? <PostDoors p={p} author={c?.name} vote={vote} /> : null}
       {pick ? (
         <View style={s.picker}>{offered(REACTIONS, hiddenMojis, [REACTIONS[0].id]).filter(r => quickPicks(useConfig.getState().cfg.defaults?.glow?.reactions).includes(r)).map(r => (
           <Pressable accessibilityRole="button" key={r.key} onPress={() => { st.react(p.id, r.key); setPick(false); }} style={[s.pickItem, mine === r.key && { backgroundColor: C.violetSoft }]} accessibilityLabel={r.label}>

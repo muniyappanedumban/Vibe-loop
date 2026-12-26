@@ -956,7 +956,8 @@ def _person_cached(db: Session, user, k: tuple, compute):
     full = (*k, cache.peek(WRITE_GEN), meta_cached(db, CONFIG_CACHE_TTL_SEC)["ver"], json.dumps(user_layer(db, user.id) if user else None, sort_keys=True, default=str), row, tuple(sorted(any_of(db, user.id, keys))) if keys else ())
     now = time.monotonic(); hit = _PERSON.get(full)
     if hit and hit[0] > now: return hit[1]
-    out = compute()
+    at = cache.cleared; out = compute()
+    if at != cache.cleared: return out      # everything was cleared meanwhile: this answer may still be the old one
     with _PERSON_LOCK:      # the oldest first: what is past its seconds goes. It used to stay until 20,000 were kept, 60 KB each: over 1 GB in every server process (26 Dec)
         while _PERSON and (len(_PERSON) >= _PERSON_MAX or next(iter(_PERSON.values()))[0] <= now): _PERSON.pop(next(iter(_PERSON)))
         _PERSON.pop(full, None); _PERSON[full] = (now + ttl, out)

@@ -33,6 +33,7 @@ import { RajiAsk } from './RajiAsk';
 import { RjiCreateEntry } from './RjiCreate';
 import { RjiLeadsCard } from './RjiLeads';
 import { AskFacts, AskUnsure, Receipts } from '../components/RajiYes';
+import { HoldDoor } from '../components/engines/live27/craft';
 import { yesBody } from '../lib/rajiYes';
 import { MoreFields, NO_MORE, TaskList, WaitFor, taskOften, taskState, type TaskExtra } from '../components/RajiTaskList';
 import { RajiLifeEntry } from './RajiLife';
@@ -437,7 +438,7 @@ export function RjiInbox({ navigation }: any) {
       <Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiInbox.need_yes', 'YOUR YES IS NEEDED')} · {when(it.at)}</Text>
       <Text style={[T.h3, { color: k.ink, marginTop: 4 }]}>{it.title ?? ''}</Text>
       {it.canEdit && it.status === 'waiting' ? <Field label={$t('app.screens.RjiInbox.words', 'The exact words (you can change them)')} value={edit[it.id] ?? it.draft} onChangeText={v => setEdit(e => ({ ...e, [it.id]: v }))} multiline /> : <Text style={[T.body, { color: k.ink, marginTop: 4 }]}>“{it.draft}”</Text>}
-      <AskFacts it={it} ink={k.ink} soft={k.soft} />{it.status === 'waiting' ? <UndoLine it={it} ink={k.ink} soft={k.soft} /> : null}
+      <AskFacts it={it} ink={k.ink} soft={k.soft} />{it.where ? <HoldDoor id={it.id} waiting={it.status === 'waiting'} /> : null}{it.status === 'waiting' ? <UndoLine it={it} ink={k.ink} soft={k.soft} /> : null}
       {it.status !== 'waiting' ? <AskUnsure it={it} soft={k.soft} done={() => act(it.id, 'DELETE', `/rji/inbox/${it.id}`, undefined, $t('app.components.RajiYes.put_away', 'Put away'))} /> : <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
         <Btn small title={$t('app.screens.RjiInbox.approve', 'Approve')} style={{ flex: 1 }} disabled={!!busy} onPress={() => yes(it)} />
         <Btn small kind="ghost" title={$t('app.screens.RjiInbox.no', 'No')} disabled={!!busy} onPress={() => drop(it)} /></View>}

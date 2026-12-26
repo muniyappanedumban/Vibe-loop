@@ -67,6 +67,12 @@ OPTIONS = [
     ("livingTicket", "ticketLook", "look", "Shiny travel keepsake: picture", "enum", "Dawn", "People can choose another.", {"options": ["Dawn", "Sunset", "City"]}, 0),
     ("voiceSculpture", "sculptTurn", "sp", "Voice note as a shape: how fast it turns (%)", "int", 60, "0 = only by hand.", {"min": 0, "max": 200}, 100),
     ("photoTunnel", "tunnelDrift", "sp", "Fly through a chat's photos: drift (%)", "int", 35, "0 = only by hand.", {"min": 0, "max": 100}, 100),
+    ("filmPoster", "posterFirst", "ly", "Film poster: first layout", "int", 1, "One to six. A tap brings the next one.", {"min": 1, "max": 6}, 1),
+    ("dollyZoom", "dollyPull", "pl", "World rushes in: how strong (%)", "int", 190, "People can change it.", {"min": 80, "max": 260}, 100),
+    ("sceneWords", "scenePerson", "fr", "A scene from one line: size of the person (%)", "int", 100, "People can change it.", {"min": 70, "max": 130}, 100),
+    ("sceneWords", "sceneRain", "wr", "A scene from one line: rain and mist (%)", "int", 100, "Only when the line speaks of them.", {"min": 30, "max": 140}, 100),
+    ("holoPass", "cardShine", "fo", "Shiny card: shine (%)", "int", 100, "0 = a plain card.", {"min": 0, "max": 160}, 100),
+    ("weekAura", "auraSparks", "sk", "Your week as a glow: sparks on the loudest day", "int", 26, "0 = none.", {"min": 0, "max": 60}, 1),
 ]
 IN_PLACE = ("voiceSculpture", "photoTunnel")      # they open inside a chat, under its lock, so they have no page of their own and RAJI has no way in
 try: from .live27 import PARTS, crowd as _c, shop as _s, road as _r, craft as _k

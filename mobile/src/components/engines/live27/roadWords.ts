@@ -4,9 +4,37 @@ import type { LiveWords } from './words';
 const K = 'app.components.engines.live27.road.';
 export const roadWords = (): LiveWords => ({
   /** the name of each admin value as a person sees it, by setting */
-  label: {},
+  label: {
+    cinemaPace: $t(K + 'pace', 'Pace'), cinemaBars: $t(K + 'bars', 'Film bars'), cinemaRain: $t(K + 'rain', 'Rain'), roundFollow: $t(K + 'follow', 'Turn to the speaker'), roundLamp: $t(K + 'lamp', 'Lamp'),
+    nightDinner: $t(K + 'min_dinner', 'Minutes for dinner'), nightFilm: $t(K + 'min_film', 'Minutes for the film'), nightRideHome: $t(K + 'min_ride', 'Minutes for the ride home'), alivePace: $t(K + 'pace', 'Pace'),
+    stuffWobble: $t(K + 'wobble', 'Wobble'), stuffByWords: $t(K + 'by_words', 'Chosen from the words'), touchSecs: $t(K + 'touch_secs', 'Tenths of a second'), windowsRain: $t(K + 'rain', 'Rain'),
+    globeSway: $t(K + 'sway', 'Sway'), globeClose: $t(K + 'close_by', 'Fly close to the trip'), dreamHour: $t(K + 'hour10', 'Hour, in tenths'), goldenClouds: $t(K + 'clouds', 'Speed of the clouds'), balconySide: $t(K + 'view', 'View'), balconyFloor: $t(K + 'floor', 'Floor'),
+    droneSpeed: $t(K + 'top_speed', 'Top speed'), droneLand: $t(K + 'land', 'Land'), filmStartHour: $t(K + 'hour10', 'Hour, in tenths'), filmDaySecs: $t(K + 'day_secs', 'Seconds a day, in tenths'),
+    rideMood: $t(K + 'mood', 'Mood'), rideLights: $t(K + 'fly_lights', 'Lights that fly by'), findShine: $t(K + 'shine', 'How fast it shines'), findSound: $t(K + 'sound', 'Sound'), fitsRoll: $t(K + 'roll', 'How fast it rolls in'), fitsSound: $t(K + 'sound', 'Sound'), rainMinutes: $t(K + 'dry_min', 'Minutes when it is dry'), rainNow: $t(K + 'rain_now', 'Rain now'), rainLeave: $t(K + 'leave_in', 'Leave in (minutes)'), brightGlow: $t(K + 'glow', 'Glow of the way'), brightWalk: $t(K + 'walks', 'A light walks along'), hudColour: $t(K + 'colour', 'Colour'), hudRoad: $t(K + 'road_pace', 'How fast the road moves'), togetherPace: $t(K + 'lights_pace', 'How fast the lights run'), togetherAll: $t(K + 'all_ways', 'Show all the ways'), waveRide: $t(K + 'vehicle', 'Vehicle'), waveHigh: $t(K + 'high', 'How high the sea goes'),
+  },
   /** a field a person types into, by its `what` */
-  typed: {},
+  typed: { alive: $t(K + 'type_here', 'Type a line, slow and fast') },
   /** what the page draws itself: its English and ours */
-  drawn: {},
+  drawn: {
+    You: $t(K + 'd_you', 'You'), '{name} is speaking': $t(K + 'd_speaking', '{name} is speaking'), 'You are speaking': $t(K + 'd_you_speak', 'You are speaking'), 'Nobody is speaking': $t(K + 'd_nobody', 'Nobody is speaking'),
+    Dinner: $t(K + 'dinner', 'Dinner'), Film: $t(K + 'film', 'Film'), 'Ride home': $t(K + 'ride', 'Ride home'), 'no time': $t(K + 'd_no_time', 'no time'), 'Your hours are in. Now the others': $t(K + 'd_others', 'Your hours are in. Now the others'), 'No time together yet': $t(K + 'd_no_common', 'No time together yet'),
+    'Free together so far: {a} to {b}': $t(K + 'd_so_far', 'Free together so far: {a} to {b}'), 'Everyone is free {a} to {b}': $t(K + 'd_everyone', 'Everyone is free {a} to {b}'), '{n} still to answer': $t(K + 'd_wait', '{n} still to answer'),
+    fast: $t(K + 'd_fast', 'fast'), 'slow and heavy': $t(K + 'd_slow', 'slow and heavy'), Steel: $t(K + 'd_steel', 'Steel'), Velvet: $t(K + 'd_velvet', 'Velvet'), Wood: $t(K + 'd_wood', 'Wood'), 'Tap a message to change it': $t(K + 'd_tap_msg', 'Tap a message to change it'),
+    Together: $t(K + 'd_together', 'Together'), 'is not here yet': $t(K + 'd_not_here', 'is not here yet'), 'touches the same place': $t(K + 'd_same_place', 'touches the same place'), 'is touching the glass': $t(K + 'd_touching', 'is touching the glass'), 'is here': $t(K + 'd_here', 'is here'),
+    'Move to the same place': $t(K + 'd_move', 'Move to the same place'), 'Hold the glass at the same place': $t(K + 'd_hold', 'Hold the glass at the same place'), '{name} is online': $t(K + 'd_online', '{name} is online'), 'Open the chat': $t(K + 'open_chat', 'Open the chat'),
+    '{n} friend is online': $t(K + 'd_one_online', '{n} friend is online'), '{n} friends are online': $t(K + 'd_n_online', '{n} friends are online'), 'No friend is online right now': $t(K + 'd_none_online', 'No friend is online right now'),
+    'about {n} km between the stops': $t(K + 'd_km', 'about {n} km between the stops'), Sea: $t(K + 'd_sea', 'Sea'), Snow: $t(K + 'd_snow', 'Snow'), Hills: $t(K + 'd_hills', 'Hills'), 'Night life': $t(K + 'd_nightlife', 'Night life'), Valley: $t(K + 'd_valley', 'Valley'), Coast: $t(K + 'd_coast', 'Coast'),
+    'It feels like this': $t(K + 'd_feels', 'It feels like this'), 'A drawn place, not a real one': $t(K + 'd_drawn_place', 'A drawn place, not a real one'), 'No low sun on this way': $t(K + 'd_no_sun', 'No low sun on this way'), 'The golden side': $t(K + 'd_golden', 'The golden side'), 'The quiet side': $t(K + 'd_quiet_side', 'The quiet side'),
+    'Left window': $t(K + 'd_left', 'Left window'), 'Right window': $t(K + 'd_right', 'Right window'), 'A drawn idea, not the view of a real room': $t(K + 'd_drawn_room', 'A drawn idea, not the view of a real room'), 'A drawn land': $t(K + 'd_drawn_land', 'A drawn land'), Move: $t(K + 'd_move_stick', 'Move'), 'Turn, rise': $t(K + 'd_turn', 'Turn, rise'),
+    Neon: $t(K + 'd_neon', 'Neon'), Gold: $t(K + 'd_gold', 'Gold'), Dry: $t(K + 'd_dry', 'Dry'), 'Light rain': $t(K + 'd_light_rain', 'Light rain'), 'Heavy rain': $t(K + 'd_heavy_rain', 'Heavy rain'),
+    'Water on the road': $t(K + 'd_road_water', 'Water on the road'), Ice: $t(K + 'd_ice', 'Ice'), Amber: $t(K + 'd_amber', 'Amber'), Green: $t(K + 'd_green', 'Green'), Auto: $t(K + 'd_auto', 'Auto'),
+    Bike: $t(K + 'd_bike', 'Bike'), Car: $t(K + 'd_car', 'Car'), min: $t(K + 'd_min_short', 'min'), km: $t(K + 'd_km_short', 'km'), 'There in about {n} min': $t(K + 'd_there_in', 'There in about {n} min'),
+    'About {n} km to go': $t(K + 'd_km_go', 'About {n} km to go'), 'You are close': $t(K + 'd_close', 'You are close'), '{name} is towards the': $t(K + 'd_towards', '{name} is towards the'), 'Look for the same three colours': $t(K + 'd_same_cols', 'Look for the same three colours'), 'Shine with the whole screen': $t(K + 'd_whole', 'Shine with the whole screen'),
+    'Small again': $t(K + 'd_small', 'Small again'), Bag: $t(K + 'd_bag', 'Bag'), Suitcase: $t(K + 'd_suitcase', 'Suitcase'), Parcel: $t(K + 'd_parcel', 'Parcel'), 'about {n} kg': $t(K + 'd_about_kg', 'about {n} kg'),
+    '{n} people': $t(K + 'd_people', '{n} people'), '{n} person': $t(K + 'd_person', '{n} person'), Empty: $t(K + 'd_empty', 'Empty'), 'Too much for one ride': $t(K + 'd_too_much', 'Too much for one ride'), 'about {n} min': $t(K + 'd_about_min', 'about {n} min'),
+    'instead of {n} min when it is dry and quiet': $t(K + 'd_instead', 'instead of {n} min when it is dry and quiet'), 'as on a dry, quiet road': $t(K + 'd_as_dry', 'as on a dry, quiet road'), now: $t(K + 'd_now', 'now'), 'busy hours are gold': $t(K + 'd_busy_gold', 'busy hours are gold'), 'Quickest from': $t(K + 'd_quickest', 'Quickest from'),
+    'Now is as quick as later': $t(K + 'd_now_quick', 'Now is as quick as later'), '{n} min': $t(K + 'd_min', '{n} min'), '{n} broken light is reported on this way': $t(K + 'd_one_dark', '{n} broken light is reported on this way'), '{n} broken lights are reported on this way': $t(K + 'd_n_dark', '{n} broken lights are reported on this way'), 'No broken light is reported on this way': $t(K + 'd_no_dark', 'No broken light is reported on this way'),
+    'Way {n}': $t(K + 'd_way', 'Way {n}'), Then: $t(K + 'd_then', 'Then'), 'follows your place': $t(K + 'd_follows', 'follows your place'), 'your place is not known': $t(K + 'd_unknown', 'your place is not known'), '{n}% of this drive is your way': $t(K + 'd_share', '{n}% of this drive is your way'),
+    'Look at this seat': $t(K + 'd_seat_look', 'Look at this seat'), 'up to {n}% more': $t(K + 'd_up_to', 'up to {n}% more'), 'The usual price': $t(K + 'd_usual', 'The usual price'), 'Lowest from': $t(K + 'd_lowest', 'Lowest from'), 'Now is the lowest': $t(K + 'd_now_low', 'Now is the lowest'),
+  },
 });
