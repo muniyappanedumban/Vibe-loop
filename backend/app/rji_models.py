@@ -57,8 +57,8 @@ def others(db: Session) -> list[dict]:
             {"id": "raji-sorter", "name": "RAJI request sorter 1.0", "job": "Finds the topic of a request", "licence": "LoopVib's own work", "source": "backend/app/data/raji_topics.json", "ready": bool(top), "waits": None if top else "Somebody of the staff puts a version live."},
             {"id": "multilingual-e5-small", "name": "Small meaning finder", "job": "Search by meaning", "licence": "MIT", "source": "huggingface.co/intfloat/multilingual-e5-small", "ready": MS.ready(m),
              "waits": None if MS.ready(m) else "The folder of the files and the Python that reads them, entered under Search. Until then the words decide the order."},
-            {"id": "bge-reranker-v2-m3", "name": "Small answer sorter", "job": "Puts search answers in order", "licence": "Apache-2.0", "source": "huggingface.co/BAAI/bge-reranker-v2-m3", "ready": False,
-             "waits": "Not connected: no part of LoopVib uses it. Our own order does this work, and this one would need its files and about 1 to 3 GB of memory (an estimate)."}]
+            {"id": "bge-reranker-v2-m3", "name": "Small answer sorter", "job": "Puts search answers in order", "licence": "Apache-2.0", "source": "huggingface.co/BAAI/bge-reranker-v2-m3", "ready": MS.sorter_ready(m),
+             "waits": MS.sorter_waits(m) and MS.sorter_waits(m) + " It needs about 1 to 3 GB of memory (an estimate). Until then our own order stays."}]
 
 def canon(model: str) -> str:
     """One name per model: Ollama's short name (qwen2.5:3b) is the -instruct model of the list (qwen2.5:3b-instruct), and "x" is "x:latest"."""

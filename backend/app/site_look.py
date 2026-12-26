@@ -37,7 +37,8 @@ class Banner(BaseModel):
 COPY_KEYS = ("home.heroTitle", "home.heroLead", "home.ecoTitle", "home.tourTitle", "home.glowTitle", "home.glowLead", "home.hushTitle", "home.hushLead",
              "home.loopsTitle", "home.loopsLead", "home.hoodsTitle", "home.hoodsLead", "home.rajiTitle", "home.rajiLead", "home.myDayTitle", "home.myDayLead", "home.whoTitle", "home.safetyTitle", "home.howTitle", "home.valuesTitle",
              "home.langTitle", "home.langLead", "features.title", "features.lead", "company.privacyTitle", "company.aboutTitle", "company.helpTitle",
-             "home.partsTitle", "home.travelTitle", "home.travelLead", "home.adsTitle", "home.adsLead", "home.faqTitle", "home.getTitle", "home.getLead", "home.joinTitle", "home.joinLead")
+             "home.partsTitle", "home.travelTitle", "home.travelLead", "home.adsTitle", "home.adsLead", "home.faqTitle", "home.getTitle", "home.getLead", "home.joinTitle", "home.joinLead",
+             "home.ringTitle", "home.ringLead", "home.printTitle", "home.printLead", "home.feelTitle", "home.feelLead")
 BRAND_KEYS = ("brand.maker", "brand.tagline")      # owner 17 Dec: the line beside the logo and the tagline; also on the Ads Manager website. "-" = not shown
 # landingLanguages / webLanguages (OFF): languages a native speaker checked ("languages.reviewed" = "ta,hi") and their words "<code>:<key>". No machine translation.
 LANGS = ("hi", "ta", "te", "kn", "ml", "bn", "mr", "gu", "pa", "or")

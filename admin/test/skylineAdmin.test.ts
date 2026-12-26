@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { LABELS, SKY, previewGround } from '../src/skylineAdmin.ts';
 
 test('the preview colours are the ones in the shared Skyline token file', () => {
@@ -14,11 +14,11 @@ test('glass previews paint the three glows at .35 over the navy base', () => {
   assert.equal((g.match(/radial-gradient/g) ?? []).length, 3); assert.match(g, /0\.35\)/); assert.ok(g.endsWith('#0A0C1E'));
   assert.equal(previewGround('hush', 'light'), SKY.hush.light.bg);
 });
-test('Theme Studio and the eleven designs are gone from the admin; an old link opens Appearance', () => {
+test('Theme Studio stays gone and an old link opens Appearance; the designs are only in the look builder there (owner, 26 Dec)', () => {
   const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
   assert.doesNotMatch(app, /ThemesPage|AppDesigns|\['themes', 'Theme Studio'\]/);
   assert.match(app, /h0 === 'themes' \? 'appearance' : h0/);
-  assert.equal(existsSync(new URL('../src/pages/AppDesigns.tsx', import.meta.url)), false);
+  assert.match(readFileSync(new URL('../src/pages/Appearance.tsx', import.meta.url), 'utf8'), /<LookBuilder \/>/);
 });
 test('visible names come from LABELS, so new names drop in by editing one object', () => {
   const page = readFileSync(new URL('../src/pages/Appearance.tsx', import.meta.url), 'utf8');

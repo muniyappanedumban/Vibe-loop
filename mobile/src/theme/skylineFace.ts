@@ -1,8 +1,14 @@
 // R190 conform (13 Dec): which Skyline face a text takes when it names none. No imports: tested as it is.
+// The LoopVib letters (features.loopLetters, OFF): two files, text and bold, for every text that would wear Skyline's.
+let anek = false;
+export const ANEK_WEB = "'LoopVib Anek', 'Plus Jakarta Sans', sans-serif";
+export const wearLetters = (on: boolean) => { anek = on; };
+export const lettersOn = () => anek;
 /** The family for a text that named none: Manrope from 800 up (the preview's headings), the bold face for 600 and 700, else the text face.
  *  On phones each face is its own file, so the weight is then set back to normal: the phone must not thicken a face that is already bold. */
 export function skyFaceFor(weight: unknown, os: string, haveBold = false): { fontFamily: string; fontWeight?: 'normal' } {
   const w = weight === 'bold' ? 700 : Number(weight) || 400;
+  if (anek) return os === 'web' ? { fontFamily: ANEK_WEB } : { fontFamily: w >= 600 ? 'Anek-Bold' : 'Anek', ...(w >= 600 ? { fontWeight: 'normal' as const } : {}) };
   if (os === 'web') return { fontFamily: w >= 800 ? "'Manrope', sans-serif" : "'Plus Jakarta Sans', sans-serif" };
   if (w >= 800) return { fontFamily: 'Manrope', fontWeight: 'normal' };
   return w >= 600 && haveBold ? { fontFamily: 'PlusJakartaSans-Bold', fontWeight: 'normal' } : { fontFamily: 'PlusJakartaSans' };

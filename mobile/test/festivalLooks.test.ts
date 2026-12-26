@@ -80,3 +80,15 @@ test('a day of a district is kept with its state and has no card, words or stick
   const p = src('src/screens/FestivalDays.tsx'); assert.ok(p.includes('states={[...new Set([d.state, m.home ?? \'\'])].filter(Boolean)}') && p.includes('put({ district: v, districtState: s })')); assert.ok(p.includes('{d.now.local ? null : <>') && p.includes('open === d.now.id && !d.now.local') && p.includes('writer && !d.now.local'));
   assert.ok(src('src/screens/SocialMore.tsx').includes('fest?.pic && !fest.local')); assert.ok(src('src/components/AppIconPicker.tsx').includes('fest.until ?? fest.endAt')); for (const k of ['left_lang', 'left_greeting']) assert.ok(src('src/components/FestivalMake.tsx').includes(k), k);
 });
+test('a festival notice has the drawing of its own day only, a mail is written but not sent, and a long talk comes part by part', () => {
+  const sys = src('src/screens/System.tsx'), days = src('src/screens/FestivalDays.tsx'), make = src('src/components/FestivalMake.tsx');
+  const pick = new Function('f', 'n', `return ${/festNotice = [^=]+(?:=>|: Festival \| null =>) (f && [^;]+);/.exec(sys)![1]}`), f = { startAt: 10, endAt: 20 };
+  assert.equal(pick(f, { kind: 'festival', at: 12 }), f); for (const n of [{ kind: 'festival', at: 5 }, { kind: 'festival', at: 20 }, { kind: 'like', at: 12 }]) assert.equal(pick(f, n), null); assert.equal(pick(null, { kind: 'festival', at: 12 }), null); assert.ok(sys.includes('<Beside art={festOf(n)}><Row icon={festOf(n) ? undefined'));
+  const mail = new Function('name', 'text', `return ${/mailOf = \(name: string, text: string\) => ([^;]+);/.exec(days)![1]}`); const m = mail('Pongal & Sankranti', 'Hello\nநன்றி?'); assert.ok(m.startsWith('mailto:?subject=Pongal%20%26%20Sankranti&body=Hello%0D%0A') && !/[\s?&]/.test(m.slice(m.indexOf('&body=') + 6))); assert.ok(days.includes('setNoMail(x.who + x.lang)'));
+  assert.ok(make.includes("template: 'personTalk'") && make.includes('slice(0, n - 1)') && make.includes("kind: 'long'")); assert.ok(days.includes('film={go.film}'));
+});
+test('letters of a festival: only for Latin words, only ones the app or the post carries', async () => {
+  const { latin, posterFont } = await import('../src/lib/festLetters'); assert.ok(latin('Happy Diwali!') && latin('Chapchâr Kût') && latin('Children’s Day') && !latin('தீபாவளி வாழ்த்துகள்') && !latin('Happy दिवाली') && !latin(''));
+  const may = [{ id: 'elegant' }, { id: 'retro' }]; assert.equal(posterFont('sora', 'Happy Diwali', may), 'retro'); assert.equal(posterFont('sora', 'दिवाली', may), undefined); assert.equal(posterFont('outfit', 'Happy Holi', may), undefined); assert.equal(posterFont('sora', 'Happy Diwali'), undefined); assert.equal(posterFont(undefined, 'x', may), undefined);
+  const known = new Set(['jakarta', 'outfit', 'manrope', 'sora']); for (const f of book) assert.ok(known.has(f.type), f.id);
+});

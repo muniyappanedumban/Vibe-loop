@@ -140,4 +140,4 @@ export const LIVE_GROUPS: [string, EngineRow[]][] = [
     {"k": "fanRiver", "n": 0, "needs": [], "own": ["fanLights"]},
     {"k": "skillReel", "n": 0, "needs": [], "own": ["reelSecs"]},
     {"k": "roomKey", "n": 0, "needs": ["travelRequests"], "own": ["keyHour"]},
-    {"k": "avatarMove", "n": 0, "needs": ["avatarPeople"], "own": ["movePlace", "moveNear", "moveCamera", "moveLight", "moveSpeed", "moveBeat", "moveEach", "moveHair"]}]]];
+    {"k": "avatarMove", "n": 0, "needs": ["avatarMaker", "avatarPeople"], "own": ["movePlace", "moveNear", "moveCamera", "moveLight", "moveSpeed", "moveBeat", "moveEach", "moveHair"]}]]];

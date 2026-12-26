@@ -150,6 +150,7 @@ import { peopleRows } from '../people';
 import { BackupNudge } from './ChatBackup'; import { OldChatRows } from './OldChats';
 import { AvatarStickers, GoToDate } from '../ChatExtras';
 import { MojiKeyButton, MojiKeyboard, MojiPreview, useMojiField } from '../../components/MojiKeyboard';
+import { FriendRings } from '../FriendRings';
 import { EffectBar, FxRain, FxText, hover, MOOD_REACT_MOJI, MoodBurst, MoodQuickBar, MoodQuote, MoodRow, SendFx, useFxAgain, useFxOpen, useHushed } from '../SendFx';      // LoopVib Chat effects engine (owner 26 Dec; chatMoodSet / chatSendFx / chatRoomMood, OFF)
 import { RoomMoodBadge, RoomMoodPicker, RoomMoodWall, useRoomBubble } from '../RoomThemePicker';
 import { isOpened } from '../../lib/sendFxRule';
@@ -305,6 +306,7 @@ export function ChatListClassic({ navigation }: any) {
         {st.error ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: S.sm }}><Text style={[ct.small, { color: CC.coral, flex: 1 }]}>{st.error}</Text><CBtn small title={$t("app.chat.screens.Chats.retry", "Retry")} onPress={() => chat.loadAll().catch((e: any) => useChat.setState({ error: e?.message ?? $t('app.chat.screens.Chats.couldn_t_load_chats', 'Couldn’t load chats') }))} /></View> : null}
         {archived.length || showArch ? <CCard onPress={() => setShowArch(!showArch)} style={{ marginBottom: S.sm, padding: S.md, flexDirection: 'row', alignItems: 'center', gap: 10 }}><ChatIcon name="folder" size={18} color={CC.teal} /><Ev motionKey="hush.archive" kind="pop" trigger={archived.length} style={{ flex: 1 }}><Text style={ct.h3}>{showArch ? '← Back to chats' : `Archived (${archived.length})`}</Text></Ev></CCard> : null}
         <CatchUpRow navigation={navigation} />
+        {f === 'all' && !showArch && !picked ? <FriendRings list={list} onOpen={c => navigation.navigate('ChatRoom', { id: c.id })} /> : null}
         {top ? <TalkFaces rows={top.faces} marked={prefs.unread} onOpen={c => navigation.navigate('ChatRoom', { id: c.id })} onHold={setMenu} onAdd={() => navigation.navigate('NewChat')} /> : null}
         <Mo motionKey="hush.r72_hush_chats_unread_filter_swap" trigger={f} style={skyList ? [look?.list, skyList] : look?.list}>{below.slice(0, drawn).map((c, i) => <Rise motionKey="hush.chats_list" key={c.id} index={i} style={look?.cell}><ConvRow c={c} first={i === 0} marked={prefs.unread.includes(c.id)} picked={pk ? pk.includes(c.id) : undefined} onPick={() => setPicked(p => toggle(stillThere(p, list.map(x => x.id)), c.id))} onLong={() => setMenu(c)} onPress={() => (splitOn && wide ? setSide(c.id) : navigation.navigate('ChatRoom', { id: c.id }))} />{i === 2 && !look?.cell && !showArch && f !== 'requests' ? <HushSponsoredRow place="hush_inbox" /> : null}</Rise>)}</Mo>
         {f === 'all' && !showArch ? <OldChatRows navigation={navigation} /> : null}

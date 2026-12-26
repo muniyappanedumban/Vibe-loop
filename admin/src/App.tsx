@@ -1,5 +1,6 @@
 import { noted } from './noted';
-import { FestivalToday } from './pages/FestivalToday';
+import { FestivalToday, useFestOff, type Today } from './pages/FestivalToday';
+import { dress, festStyle } from './festivalDress';
 import CountedViewsCard from './pages/CountedViewsCard';
 import { EmojiKeyboardAdmin } from './pages/EmojiKeyboardAdmin';      // the emoji keyboard's switch and packs, shown on the VibeMoji page (it had no place before)
 import SameVideosCard from './pages/SameVideosCard';
@@ -13,6 +14,7 @@ import { AskWindow, ask, sure, tell, typed } from './Ask';
 import { WhyDoor } from './WhyDoor';
 import { FormChanges } from './FormChanges';
 import { APP_SCREENS, ESSENTIAL_SCREENS } from './appScreens';
+import { Areas } from './pages/Areas';
 import { type ComponentType, Fragment, Suspense, lazy, createContext, useCallback, useContext, useEffect, useMemo, useState, useRef } from 'react';
 import { actionWords, codeWord, detailWords } from './plainWords';
 import { MADE_BY } from './madeBy';
@@ -1957,6 +1959,7 @@ function ScreensPage() {
   const [q, setQ] = useState('');
   return <Gate rs={e.rs}>{() => <>
     <LayerBar e={e} note="A screen that is off is hidden in the app. Its server routes close only through the feature switch it belongs to (Features page). Account, safety, law and money-owed screens are always on." />
+    <Areas e={e} />
     <ButtonSwitches e={e} />
     <Card title={`Screens · ${SCREEN_KEYS.length}`} extra={<div className="row"><Pill tone="red">{SCREEN_KEYS.filter(k => e.eff.screens[k] === false).length} off</Pill><Search v={q} set={setQ} ph="Filter screens…" /></div>}>
       {e.isLang && <div className="notready"><Icon name="key" size={16} /><span>A language can’t switch screens. Pick everyone, a zone or a creator tier above.</span></div>}
@@ -3606,11 +3609,12 @@ function Console() {
   useEffect(() => { applyAdminMotion((layers.data?.layers.base as any)?.motion); wireClickMoments(); }, [layers.data]);
   useEffect(() => { wireTableCards(); wirePressFeedback(); }, []);   // phone: tables become cards   // admin-panel-web motions (all OFF by default)
   useEffect(() => { document.querySelector('.side nav a.on')?.scrollIntoView({ block: 'nearest' }); }, [slug]);
+  const fest = useApi<Today>('/admin/festivals/today').data, festCss = dress(fest, slug, useFestOff());      // the festival's accent on the frame, OFF; never on money, security or danger
   const View = VIEWS[slug];
   const title = PAGES.find(p => p[0] === slug)![1];
   const badge: Partial<Record<Slug, number>> = { moderation: ov.data?.openReports, payouts: ov.data?.pendingPayouts ?? undefined, privacy: ov.data?.pendingPrivacy };
   return <RouteCtx.Provider value={route}><ToastCtx.Provider value={setToast}>
-    <div className={'app' + (navOpen ? ' navopen' : '') + (health.data?.ok ? (health.data.environment === 'live' ? ' env-live' : ' env-test') : '')}>
+    <div className={'app' + (navOpen ? ' navopen' : '') + (health.data?.ok ? (health.data.environment === 'live' ? ' env-live' : ' env-test') : '')} data-fest={festCss ? '' : undefined} style={festStyle(festCss)}>
       <a className="skip-link" href="#main-content" onClick={e => { e.preventDefault(); document.getElementById('main-content')?.focus(); }}>Skip to content</a>
       <div className="scrim" onClick={() => setNavOpen(false)} aria-hidden="true" />
       <aside className="side" aria-label="Admin navigation">

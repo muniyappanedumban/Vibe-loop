@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ageOf, reached, remembered, sayAt, due, forPicture, heart, isMine, keyFor, lineOf, minsOf, minuteChoices, partOf, pickFriend, showOf, stateOf, BEAT_MS, AGAIN_MS, type Walk } from '../src/lib/live27/cityReal';
-const w = (x: Partial<Walk> = {}): Walk => ({ id: 'a:1', mine: true, clock: true, needs: false, proof: false, fine: false, leftMs: 600_000, hold: true, n: 1, askMs: null, restMs: 0, told: null, heard: null, place: true, there: false, friends: [], ...x });
+import { ageOf, asksLock, asSaid, laterOf, laterWait, withAge, reached, remembered, sayAt, due, forPicture, heart, isMine, keyFor, lineOf, minsOf, minuteChoices, partOf, pickFriend, showOf, stateOf, BEAT_MS, AGAIN_MS, type Walk } from '../src/lib/live27/cityReal';
+const w = (x: Partial<Walk> = {}): Walk => ({ id: 'a:1', mine: true, clock: true, needs: false, lock: false, secs: 15, proof: false, fine: false, leftMs: 600_000, hold: true, n: 1, askMs: null, restMs: 0, told: null, heard: null, place: true, there: false, friends: [], ...x });
 test('a line of the window: only figures, whole points, not too many', () => {
   assert.deepEqual(lineOf('000999'), [[0, 1]]); assert.equal(lineOf('0009990005')?.length ?? 0, 0);
   for (const x of ['', '12345', 'abcdef', 5, null, '0'.repeat(246)]) assert.equal(lineOf(x), null);
@@ -39,3 +39,15 @@ test('a key only for my own agreed stay that is not over; a show without a place
   const r = { side: 'mine', kind: 'stay', state: 'yes', until: 10 }; assert.equal(keyFor(r, 5), true); for (const x of [{ side: 'shop' }, { kind: 'tour' }, { state: 'asked' }, { until: 4 }]) assert.equal(keyFor({ ...r, ...x }, 5), false);
   const s = showOf({ id: 'l', title: 'T', host: 'Bala', hood: 'Mylapore', lights: 3, mine: false }, true); assert.deepEqual([s.name, s.lights, s.over], ['Bala', 3, true]); assert.ok(!('lat' in s));
 });
+
+test('the lock: always to end a walk that began with it, and for "I am fine" while we ask or after an alarm', () => {
+  const x = w({ lock: true }); assert.equal(asksLock(x, true), true); assert.equal(asksLock(x, false), false); assert.equal(asksLock({ ...x, askMs: 9 }, false), true); assert.equal(asksLock({ ...x, needs: true }, false), true); assert.equal(asksLock(w({ lock: false }), true), false); assert.equal(asksLock(null, true), false);
+});
+test('said with the second PIN without a net: kept, shown as done, and only the server ends it', () => {
+  const l = { of: 'u1', id: 'u1:a', path: '/me/walk-home/stop', body: { by: 'second', id: 'u1:a' } }; assert.deepEqual(laterOf(JSON.stringify(l)), l); for (const x of [null, '', '{', '{"of":1}', '{"of":"a","id":"b","path":"c"}']) assert.equal(laterOf(x), null);
+  const d: any = { restSecs: 120, last: 'time', walk: w({ id: 'u1:a', told: 'letgo', askMs: 5 }) }; assert.equal(asSaid(d, l).walk, null); assert.equal(asSaid(d, l).last, null); assert.equal(asSaid({ ...d, walk: null }, l).last, null);
+  const f = asSaid(d, { ...l, path: '/me/walk-home/fine' }).walk!; assert.equal(f.told, null); assert.equal(f.askMs, null); assert.equal(f.fine, true); const n = { ...d, walk: w({ id: 'u1:b' }) }; assert.equal(asSaid(n, l), n);
+  assert.equal(laterWait(200), null); for (const s of [0, 500, 503]) assert.equal(laterWait(s), 5000); for (const s of [400, 401, 403, 404, 409, 422, 429]) assert.equal(laterWait(s), 60_000);
+});
+test('a place goes out with its age, and not at all after ten minutes', () => { assert.deepEqual(withAge({ lat: 1, lng: 2, t: 1000 }, 41_000), { lat: 1, lng: 2, age: 40_000 }); assert.deepEqual(withAge({ lat: 1, lng: 2, t: 9000 }, 1000), { lat: 1, lng: 2, age: 0 }); assert.deepEqual(withAge({ lat: 1, lng: 2, t: 0 }, 600_001), {}); assert.deepEqual(withAge(null, 5), {}); });
+test('the time is over: shown as an alarm', () => { assert.equal(stateOf(w({ told: 'time' }), true, true), 'told'); });

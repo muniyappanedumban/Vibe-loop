@@ -364,7 +364,9 @@ def friends(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_micro import flame_of
     from .profile_parts import words_for
     said = words_for(db, [r for r, _ in inc])
-    return {"friends": [{**user_json(x), "close": f.close, "bestie": f.bestie, "since": f.since, "flame": flame_of(f)} for f, x in rows if not hidden_from(u, x)],      # leaving: hidden from friends too; back if they cancel
+    from .realtime import feature
+    wrote = dict(db.execute(select(M.Friend.user_id, M.Friend.last_msg_day).where(M.Friend.friend_id == u.id)).all()) if feature(db, u, "friendRings") else None      # the day they last wrote to me: friend rings
+    return {"friends": [{**user_json(x), "close": f.close, "bestie": f.bestie, "since": f.since, "flame": flame_of(f), **({"wrote": [f.last_msg_day, wrote.get(x.id)]} if wrote is not None else {})} for f, x in rows if not hidden_from(u, x)],      # leaving: hidden from friends too; back if they cancel
             "incoming": [{"id": r.id, "from": user_json(x), "at": r.at, "text": said.get(r.id, "")} for r, x in inc if not gone_for(u, x)], "outgoing": [{"id": r.id, "to": user_json(x), "at": r.at} for r, x in out if not gone_for(u, x)]}
 
 class FriendReqIn(BaseModel): handle: str = Field(min_length=3, max_length=30); text: str | None = Field(default=None, max_length=200)

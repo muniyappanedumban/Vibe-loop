@@ -86,9 +86,10 @@ def public_list(db: Session = Depends(get_db)):
     """What the public may see: only websites that are switched on and have an address."""
     from .site_look import shown      # look: banner, links, search details; absent while staff set nothing
     from . import money_pauses
+    from .realtime import feature
     f = getattr(money_pauses, "shown", None); pay = [k for k in ("ad_topup",) if f and f(db, None, k)]      # words about paying: only once that kind is on for everybody (REST_23 Z2)
-    off = landing_off(db); gone = landing_modules_off(db); sky = landing_skyline(db); ent = landing_enterprise(db)
-    return [{"key": p["key"], "label": p["label"], "url": p["url"], **({"look": v} if (v := shown(db, p["key"])) else {}), **({"off": off} if p["key"] == "landing" and off else {}), **({"pay": pay} if p["key"] == "landing" and pay else {}), **({"modulesOff": gone} if p["key"] == "landing" and gone else {}), **({"skyline": True} if p["key"] == "landing" and sky else {}), **({"enterprise": True} if p["key"] == "landing" and ent else {})}
+    off = landing_off(db); gone = landing_modules_off(db); sky = landing_skyline(db); ring = feature(db, None, "landingRing") is True; ent = landing_enterprise(db)
+    return [{"key": p["key"], "label": p["label"], "url": p["url"], **({"look": v} if (v := shown(db, p["key"])) else {}), **({"off": off} if p["key"] == "landing" and off else {}), **({"pay": pay} if p["key"] == "landing" and pay else {}), **({"modulesOff": gone} if p["key"] == "landing" and gone else {}), **({"skyline": True} if p["key"] == "landing" and sky else {}), **({"ring": True} if p["key"] == "landing" and ring else {}), **({"enterprise": True} if p["key"] == "landing" and ent else {})}
             for p in state(db).values() if live(p)]
 
 

@@ -27,6 +27,18 @@ def test_switched_off_parts_are_named(client, monkeypatch):
     cache.clear()
 
 
+def test_the_new_look_is_off_by_default_and_only_on_the_website(client, monkeypatch):
+    """landingRing (owner 26 Dec): the website's server learns it here, and the page from /app-config; no other site wears it."""
+    assert BASE["features"]["landingRing"] is False
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); cache.clear()
+    monkeypatch.setattr(W, "state", lambda db: {k: {"key": k, "label": k, "url": f"https://{k}.vibeloop.example", "enabled": True} for k in ("landing", "web")})
+    assert all("ring" not in p for p in client.get("/web-properties").json())
+    monkeypatch.setitem(BASE["features"], "landingRing", True); cache.clear()
+    got = {p["key"]: p for p in client.get("/web-properties").json()}
+    assert got["landing"]["ring"] is True and "ring" not in got["web"] and client.get("/app-config").json()["features"]["landingRing"] is True
+    cache.clear()
+
+
 def test_landing_skyline_is_off_by_default_and_needs_both_switches(client, monkeypatch):
     """R190: the website wears Skyline only while skyline AND landingSkyline are ON; default OFF, registered with its dependency."""
     from app.db import SessionLocal

@@ -7,7 +7,7 @@ const web = Platform.OS === 'web';
 const RTCView: any = web ? null : (() => { try { return require('react-native-webrtc').RTCView; } catch { return null; } })();
 export const callVideoWorks = web || !!RTCView;
 
-function Element({ tag, stream, fit, mirror, onWait }: { tag: 'video' | 'audio'; stream: any; fit?: string; mirror?: boolean; onWait?: (waiting: boolean) => void }) {
+function Element({ tag, stream, fit, mirror, onWait, level = 1 }: { tag: 'video' | 'audio'; stream: any; /** loudness, 0 to 1 */ level?: number; fit?: string; mirror?: boolean; onWait?: (waiting: boolean) => void }) {
   const el = useRef<any>(null);
   useEffect(() => {
     const e = el.current; if (!e) return; e.muted = tag === 'video'; if (e.srcObject !== stream) e.srcObject = stream;
@@ -20,6 +20,7 @@ function Element({ tag, stream, fit, mirror, onWait }: { tag: 'video' | 'audio';
     play();
     return () => { gone = true; stop(); e.srcObject = null; onWait?.(false); };
   }, [stream]);
+  useEffect(() => { if (el.current && tag === 'audio') el.current.volume = Math.max(0, Math.min(1, level)); }, [level, stream]);
   return React.createElement(tag, { ref: el, autoPlay: true, playsInline: true, muted: tag === 'video', 'aria-hidden': true,
     style: tag === 'video' ? { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: fit, transform: mirror ? 'scaleX(-1)' : undefined } : { display: 'none' } });
 }
@@ -28,8 +29,8 @@ export function CallVideo({ stream, style, fit = 'cover', mirror }: { stream: an
   if (web) return <View style={style} pointerEvents="none"><Element tag="video" stream={stream} fit={fit} mirror={mirror} /></View>;
   return RTCView ? <RTCView streamURL={stream.toURL()} style={style} objectFit={fit} mirror={mirror} /> : null;
 }
-export function CallSound({ stream }: { stream: any }) {
+export function CallSound({ stream, level }: { stream: any; level?: number }) {
   const [wait, setWait] = useState(false); if (!web || !stream) return null;
-  return <><Element tag="audio" stream={stream} onWait={setWait} />{wait ? <View pointerEvents="none" style={{ position: 'absolute', top: 8, left: 8, right: 8, zIndex: 2, alignItems: 'center' }}>
+  return <><Element tag="audio" stream={stream} onWait={setWait} level={level} />{wait ? <View pointerEvents="none" style={{ position: 'absolute', top: 8, left: 8, right: 8, zIndex: 2, alignItems: 'center' }}>
     <Text accessibilityRole="alert" style={{ color: '#fff', backgroundColor: 'rgba(0,0,0,.7)', borderRadius: 10, paddingHorizontal: vsp(10), paddingVertical: vsp(6), overflow: 'hidden' }}>{$t("app.chat.CallMedia.tap_to_hear", "Tap anywhere to hear the call")}</Text></View> : null}</>;
 }

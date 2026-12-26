@@ -72,7 +72,7 @@ def test_our_people_have_all_four_faces(client, riya, on):
     d = client.get("/me/avatar/people", headers=riya).json(); assert d["items"] and d["mine"] == {**d["mine"], "have": False, "allowed": False, "sets": {}} and d["most"] == 2
     for x in d["items"]:
         assert set(x["pics"]) == set(U.POSES) and 0.4 < x["ratio"] < 1.6 and x["alt"]
-        for url in x["pics"].values(): r = client.get(url); assert r.status_code == 200 and r.headers["content-type"] == "image/webp" and "immutable" in r.headers["cache-control"]
+        for url in x["pics"].values(): r = client.get(url); assert r.status_code == 200 and r.headers["content-type"] == "image/webp" and "max-age=86400" in r.headers["cache-control"]
     assert client.get("/avatar-film/zz/" + d["items"][0]["pics"]["plain"].split("/")[-1]).status_code == 404 and client.get(d["items"][0]["pics"]["plain"].rsplit("/", 1)[0] + "/..%2f..%2fmain.py").status_code == 404
     assert client.get("/me/avatar/people?place=moon", headers=riya).status_code == 422
 
@@ -83,6 +83,7 @@ def test_everybody_of_the_avatar_maker_is_here_and_only_whom_a_reviewer_approved
     lib = U.library(); assert {x["asset"] for x in lib.values()} == set(AVATAR_PEOPLE) and len({x["name"] for x in lib.values()}) == 24 and lib["meera"]["asset"] == "longHair"
     ids = lambda: [x["id"] for x in client.get("/me/avatar/people", headers=riya).json()["items"]]; assert len(ids()) == 24      # noqa: E731
     monkeypatch.setattr(R, "settings", lambda db: {"enforce": True}); monkeypatch.setattr(R, "usable_ids", lambda db, k: {"turban"} if k == "avatar" else set()); assert ids() == ["gurbaaz"]
+    at = lambda n: client.get(f"/avatar-film/{U._served()[0]}/{n}.webp").status_code; assert (at("gurbaaz-talk"), at("meera"), at("meera-wear-silkRed")) == (200, 404, 404)      # noqa: E731
     with SessionLocal() as db:
         assert set(U.pictures(db, ME, "gurbaaz")) == {*U.POSES, "over"}
         from app.studio_jobs import CantMake

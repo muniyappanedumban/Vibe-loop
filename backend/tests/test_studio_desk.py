@@ -93,7 +93,7 @@ def test_time_is_what_the_work_took_not_what_it_waited(client, monkeypatch):
         time.sleep(.4)
         if j["id"] == "sj_3": raise SJ.CantMake("no")
         return {"out": "/media/x.mp4", "size": 1}
-    monkeypatch.setitem(SJ.ENGINE, "fn", one); monkeypatch.setitem(SJ.ENGINE, "name", "t"); monkeypatch.setattr(SD, "waits", lambda db: None)
+    monkeypatch.setitem(SJ.ENGINE, "fn", one); monkeypatch.setitem(SJ.ENGINE, "name", "t"); monkeypatch.setattr(SD, "waits", lambda *a: None)
     with SessionLocal() as db:
         db.add_all([M.KV(ns=SJ.NS, key=f"sj_{i}", value={"id": f"sj_{i}", "owner": "usr_riya", "type": "export", "status": "queued", "at": M.now_ms(), "tries": 0, "params": {}}) for i in range(4)]); db.commit(); SJ.run_once(db)
         s = [db.get(M.KV, (SJ.NS, f"sj_{i}")).value["workSec"] for i in range(4)]; assert all(.4 <= x < 1.5 for x in s), s; x, = SD.took(db, 0, M.now_ms() + 1); assert (x["n"], x["failed"]) == (4, 1) and abs(x["min"] - sum(s) / 60) < .06

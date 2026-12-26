@@ -256,7 +256,13 @@ def test_enlarge_asks_whose_picture_it_is(client, riya, on, monkeypatch):      #
 def test_a_background_from_the_real_festival_list(client, riya, on):      # joined with festival_looks.py
     on("newBackground"); assert client.get("/studio/photo-tools", headers=riya).json()["festivals"] == []; on("festivalCalendar", "festivalLooks"); f = client.get("/studio/photo-tools", headers=riya).json()["festivals"]; from app import festival_looks as FL
     assert len(f) > 50 and "martyrs-day" not in {x["id"] for x in f} and {x["id"] for x in f} <= set(FL.book()["by"]); one = next(x for x in f if x["id"] == "new-year"); r = client.post("/studio/new-back", headers=riya, json={"url": send(client, riya, subject()), "festival": "new-year"}); assert r.status_code == 200, r.text
-    top = np.asarray(pic(client, riya, r.json()["url"]))[:3].reshape(-1, 3).mean(0); want = [int(one["look"][0][i:i + 2], 16) for i in (1, 3, 5)]; assert np.abs(top - want).max() < 60
+    assert r.json()["scene"] is False; top = np.asarray(pic(client, riya, r.json()["url"]))[:3].reshape(-1, 3).mean(0); want = [int(one["look"][0][i:i + 2], 16) for i in (1, 3, 5)]; assert np.abs(top - want).max() < 60
+def test_the_scene_of_a_festival_stands_behind(client, riya, on, monkeypatch, tmp_path):
+    on("newBackground", "festivalCalendar", "festivalLooks"); f = client.get("/studio/photo-tools", headers=riya).json()["festivals"]; assert all(x["pic"] for x in f)      # each of them has its large picture
+    url = send(client, riya, subject()); go = lambda **k: client.post("/studio/new-back", headers=riya, json={"url": url, "festival": "diwali", **k}).json()      # noqa: E731
+    a, b = go(scene=True), go(); assert a["scene"] is True and b["scene"] is False; x, y = (np.asarray(pic(client, riya, q["url"])).astype(int) for q in (a, b)); assert x.shape == y.shape and np.abs(x[:80] - y[:80]).mean() > 5
+    big = PT.scene_back("diwali", 1080, 1440); assert big.shape == (1440, 1080, 3) and big.std() > 10
+    monkeypatch.setattr(PT, "SCENES", type(PT.SCENES)(tmp_path)); assert go(scene=True)["scene"] is False      # no file: its colours, and it says so
 @pytest.mark.parametrize("turn", range(1, 9))
 def test_a_small_copy_is_turned_the_same_way(tmp_path, turn):
     im = Image.new("RGB", (800, 600), (10, 10, 10)); d = ImageDraw.Draw(im); d.rectangle((0, 0, 200, 150), fill=(250, 0, 0)); d.rectangle((600, 0, 800, 150), fill=(0, 250, 0)); p = str(tmp_path / "a.jpg"); ex = Image.Exif(); ex[274] = turn; im.save(p, exif=ex, quality=95); a, b = ME.load(p), ME.load(p, 200)

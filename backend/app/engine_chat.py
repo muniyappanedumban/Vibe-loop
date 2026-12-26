@@ -336,7 +336,12 @@ def choir_give(cid: str, b: VoiceIn, u: M.User = Depends(write_limit("message"))
     from .kvutil import kv_put
     from .routes_chat import vault_media
     from .routes_uploads import media_for
-    c = _choir_chat(db, cid, u); _choir_open(db, c, u); _choir_send_ok(db, c, u)
+    c = _choir_chat(db, cid, u); _choir_open(db, c, u)
+
+    def given() -> bool:      # the very same recording again: the phone did not get the answer to its first try. It sings already, so that is the answer
+        return (db.scalar(select(M.KV.value).where(M.KV.ns == CHOIR, M.KV.key == f"{c.id}:{u.id}")) or {}).get("url") == b.mediaUrl
+    if given(): return choir(cid, u, db)
+    _choir_send_ok(db, c, u)
 
     def fit() -> M.MediaFile:
         mf = media_for(db, b.mediaUrl)
@@ -352,6 +357,7 @@ def choir_give(cid: str, b: VoiceIn, u: M.User = Depends(write_limit("message"))
     db.refresh(c, with_for_update=True)      # two phones at once: one after the other
     if u.id not in (c.members or []): raise HTTPException(404, "Conversation not found")
     if _choir_shut(db, c): raise HTTPException(409, SHUT)
+    if given(): return choir(cid, u, db)      # both tries at the same moment: the other one was first
     mf = fit(); rows = _choir_rows(db, c); old = next((r for i, r in rows if i == u.id), None); names = []
     if old is None and sum(i in c.members for i, _r in rows) >= _choir_most(db, u): raise HTTPException(409, "This choir is full")
     if old is not None: names = choir_drop(db, old); db.flush()

@@ -58,7 +58,7 @@ function ConnectionsFull({ navigation }: any) {
     : tab === 'invite' ? <Card><Text style={T.body}>{$t("app.screens.Connections.invite_how", "Share LoopVib with someone yourself. LoopVib never sends texts for you.")}</Text>
       <Btn title={$t("app.screens.Connections.invite", "Invite a friend")} style={{ marginTop: S.sm }} onPress={() => { Share.share({ message: $t("app.screens.Connections.invite_link_text", "Join me on LoopVib: {link}").replace('{link}', siteBase() + '/') }).catch(() => {}); }} /></Card>
     : tab === 'blocked' ? <Card><Text style={T.body}>{$t("app.screens.Connections.blocked_how", "People you blocked can't find or reach you.")}</Text>
-      <Btn kind="ghost" title={$t("app.screens.Connections.open_blocked", "Blocked accounts")} style={{ marginTop: S.sm }} onPress={() => navigation.navigate('HushBlocked')} /></Card>
+      <Btn kind="ghost" title={$t("app.screens.Connections.open_blocked", "Blocked accounts")} style={{ marginTop: S.sm }} onPress={() => navigation.navigate('MutedAndBlocked', { module: 'hush' })} /></Card>
     : <>{msg ? <Text style={[T.small, { marginBottom: S.sm }]}>{msg}</Text> : null}
       <LoadState loading={list === null} err={err} onRetry={load} offline={!online()} empty={list && !list.length ? $t("app.screens.Connections.empty", "Nobody here yet.") : null} {...nextStep({ route: 'SearchAll', params: { tab: 'people' }, title: $t('app.next.people', 'Find people') })} />
       {(list ?? []).map(row)}</>}

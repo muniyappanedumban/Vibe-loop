@@ -30,10 +30,11 @@ export function forPage(key: LiveKey, v: Record<string, unknown>): Record<string
 export const pageAddress = (server: string, key: LiveKey) => `${server.replace(/\/$/, '')}/live-engine?k=${key}`;
 /** One call into the page. The two line ends that JSON allows and a script does not are written out. */
 export const tell = (m: unknown) => `window.LVin&&window.LVin(${JSON.stringify(m).replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')});true;`;
-export type Said = { ready?: boolean; clips?: boolean; gl?: boolean; cut?: boolean; used?: boolean; shot?: string; clip?: string; w?: number; h?: number; sec?: number; err?: string; act?: string; val?: string | number | boolean };
+export type Said = { ready?: boolean; clips?: boolean; /** a clip can carry a voice */ sound?: boolean; /** the clip that begins now will be so many seconds */ film?: number; /** the voice is in the clip */ voice?: boolean; gl?: boolean; cut?: boolean; used?: boolean; shot?: string; clip?: string; w?: number; h?: number; sec?: number; err?: string; act?: string; val?: string | number | boolean };
 /** What the page answered. Only our own fields, only pictures and clips of the right kind. */
 export function heard(text: unknown): Said | null {
   if (typeof text !== 'string' || text.length > 60_000_000) return null; let m: any; try { m = JSON.parse(text); } catch { return null; } if (!m || typeof m !== 'object') return null;
   if (m.shot !== undefined && !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(m.shot)) return null; if (m.clip !== undefined && !/^data:video\/mp4[^,]{0,60};base64,[A-Za-z0-9+/=]+$/.test(m.clip)) return null;
+  if (m.film !== undefined && !(typeof m.film === 'number' && m.film > 0 && m.film <= 60)) return null;
   if (m.act !== undefined && (typeof m.act !== 'string' || m.act.length > 24 || !['string', 'number', 'boolean'].includes(typeof m.val) || (typeof m.val === 'string' && m.val.length > 200))) return null; return m;
 }

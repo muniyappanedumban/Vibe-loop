@@ -32,6 +32,7 @@ import { CollapsibleSection, SectionsToolbar } from '../components/Collapsible';
 import { Fx, useMotion } from '../lib/motion';
 import { useConfig, useLimit, useStrings } from '../lib/config';
 import { goTo, openLink } from '../lib/guard';
+import { vibeArchiveOn } from '../lib/vibeModules';
 import { switchModule } from '../components/ModuleSwitch';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MadeBy } from '../components/MadeBy';
@@ -383,6 +384,7 @@ function SettingsHubFull({ navigation }: any) {
   const growthOn = useConfig(x => visibleSections({ features: x.cfg.features as any, defaults: (x.cfg as any).defaults }, 'glow').length > 0);   // R62 (OFF)
   const vibePulseOn = useConfig(c => (c.cfg.features as any)?.vibePulse === true);   // R167-12, OFF
   const gamesHubOn = useConfig(x => x.cfg.features.chatGames === true);   // R51 (OFF)
+  const archOn = useConfig(x => vibeArchiveOn(x.cfg.features));   // OFF: the two archive rows as before; ON: one Archive that opens both
   const safeOn = useConfig(x => x.cfg.features.vibeSafe === true);   // OFF by default
   const liteOn = useConfig(x => vibeLiteOn(x.cfg.features)); useEffect(() => { if (liteOn) loadVibeLite(); else restoreIfOff(false); }, [liteOn]);   // switch off by LoopVib → the person's own settings come back   // OFF by default
   const feats = useConfig(c => c.cfg.features);
@@ -459,7 +461,8 @@ function SettingsHubFull({ navigation }: any) {
         {(feats as any)?.calmSounds === true ? <Row icon="music" tint={C.violet} title={$t("app.screens.Extras.calm_sounds", "Calm sounds")} sub={$t("app.screens.Extras.calm_sounds_sub", "Rain, sea or tanpura, to read or to sleep")} onPress={() => navigation.navigate('CalmSounds')} /> : null}
         {keep('PrivateChatSettings') ? <Row icon="lock" tint={C.pink} title={$t("app.screens.Extras.private_chats", "Private chats")} sub={$t("app.screens.Extras.pin_for_locked_chats_hide_them_no_previe", "PIN for locked chats, hide them, no previews")} onPress={() => navigation.navigate('PrivateChatSettings')} /> : null}
         {keep('CreatorInsights') ? <Row icon="chart" tint={C.pink} title={$t("app.screens.Extras.creator_insights", "Creator insights")} sub={$t("app.screens.Extras.views_engagement_followers_earnings", "Views, engagement, followers, earnings")} onPress={() => navigation.navigate('CreatorInsights')} /> : null}
-        {keep('BlinkArchive') ? <Row icon="archive" tint={C.tangerine} title={$t("app.screens.Extras.blink_archive_highlights", "Blinkvault & glints")} sub={$t("app.screens.Extras.expired_blinks_profile_highlights_sticke", "Expired Blinks, profile glints, stickers")} onPress={() => navigation.navigate('BlinkArchive')} /> : null}
+        {archOn ? <Row icon="archive" tint={C.tangerine} title={$t("app.screens.VibeArchive.title", "Archive")} sub={$t("app.screens.VibeArchive.sub", "Everything you keep, together")} onPress={() => navigation.navigate('VibeArchive')} /> : null}
+        {!archOn && keep('BlinkArchive') ? <Row icon="archive" tint={C.tangerine} title={$t("app.screens.Extras.blink_archive_highlights", "Blinkvault & glints")} sub={$t("app.screens.Extras.expired_blinks_profile_highlights_sticke", "Expired Blinks, profile glints, stickers")} onPress={() => navigation.navigate('BlinkArchive')} /> : null}
         {keep('Copyright') ? <Row icon="flag" tint={C.danger} title={$t("app.screens.Extras.copyright", "Copyright")} sub={$t("app.screens.Extras.file_a_notice_or_answer_one_about_your_p", "File a notice or answer one about your post")} onPress={() => navigation.navigate('Copyright')} /> : null}
       </Card>
       </CollapsibleSection>
@@ -474,7 +477,7 @@ function SettingsHubFull({ navigation }: any) {
         {keep('AdPreferences') ? <Row icon="shop" tint={C.violet} title={$t("app.screens.Extras.ad_preferences", "Ad preferences")} sub={$t("app.screens.Extras.personalised_ads_hide_report", "Personalised ads, hide & report")} onPress={() => navigation.navigate('AdPreferences')} /> : null}
         {(feats as any)?.inviteAttribution === true && keep('InviteLink') ? <Row icon="users" tint={C.violet} title={$t('app.screens.InviteLink.title', 'Invite friends')} sub={$t('app.screens.InviteLink.sub', 'Your own link and code')} onPress={() => navigation.navigate('InviteLink')} /> : null}
         <WhatsNewRow navigation={navigation} /><NewPartsRow navigation={navigation} /><DeletedRow navigation={navigation} /><LinksRow navigation={navigation} />
-        {keep('PostArchive') ? <Row icon="eye" tint={C.violet} title={$t('app.screens.PostArchive.archived_drops', 'Archived drops')} sub={$t("app.screens.Extras.drops_only_you_can_see", "Drops only you can see")} onPress={() => navigation.navigate('PostArchive')} /> : null}
+        {!archOn && keep('PostArchive') ? <Row icon="eye" tint={C.violet} title={$t('app.screens.PostArchive.archived_drops', 'Archived drops')} sub={$t("app.screens.Extras.drops_only_you_can_see", "Drops only you can see")} onPress={() => navigation.navigate('PostArchive')} /> : null}
         {keep('PrivacyCheckup') ? <Row icon="shield" tint={C.violet} title={$t("app.screens.Extras.privacy_safety_checkup", "Privacy & safety checkup")} sub={$t("app.screens.Extras.quick_checks_for_glow_and_hush_one_tap_t", "Quick checks for Glow and Hush, one tap to fix")} onPress={() => navigation.navigate('PrivacyCheckup')} /> : null}
         {keep('Recall') ? <Row icon="clock" tint={C.violet} title={$t("app.screens.Extras.recall", "Recall")} sub={$t("app.screens.Extras.drops_you_viewed_recently", "Drops you viewed recently")} onPress={() => navigation.navigate('Recall')} /> : null}
         <AssessmentsRow on={feats.assessments === true} navigation={navigation} />

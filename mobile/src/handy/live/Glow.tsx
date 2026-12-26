@@ -60,5 +60,5 @@ export function SwipeCare({ at, navigation }: { at: string | null; navigation: a
     const each = (q[q.length - 1] - q[0]) / (q.length - 1) / 1000; if (restless(Math.min(60, 60 / Math.max(0.2, each)), each) > 60) { told = n; seen.current = []; setAsk(true); } }, [at, on]);
   if (!on || !ask) return null; const done = (go?: () => void) => () => { setAsk(false); go?.(); };
   return <View pointerEvents="box-none" style={{ position: 'absolute', left: S.md, right: S.md, top: top + 60, zIndex: 4 }}><Strip dark id="video-swipe-speed-care" navigation={navigation} onClose={done()} big={$t(K + 'skim', 'You are only skimming')} sub={$t(K + 'skim_words', 'A good moment to stop, or to watch something you saved.')}
-    acts={[{ label: $t(K + 'saved', 'What I saved'), on: done(() => navigation.navigate('SaveStack')), main: true }, { label: $t(K + 'stop', 'Stop for now'), on: done(() => navigation.navigate('Main', { screen: tabAlias('Home') })) }]} /></View>;
+    acts={[{ label: $t(K + 'saved', 'What I saved'), on: done(() => navigation.navigate('Saved')), main: true }, { label: $t(K + 'stop', 'Stop for now'), on: done(() => navigation.navigate('Main', { screen: tabAlias('Home') })) }]} /></View>;
 }

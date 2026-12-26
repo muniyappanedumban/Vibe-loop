@@ -198,6 +198,8 @@ import { DrawCard } from '../engines/Draw';
 import { WordsUnder } from '../engines/PictureWords';
 import { SignNote } from '../engines/EditedSigns';
 import { MadeGameCard } from '../engines/Games';
+import { DayArc } from '../engines/DayArc';
+import { FeelDial, FeelFace, FeelStrip, feelWays, isFeel } from '../engines/Feels';
 import { flicksPath } from '../lib/chatExtras';
 import { num } from '../lib/locale';
 
@@ -208,7 +210,9 @@ function OpenMapTag({ lat, lng, navigation }: { lat: number; lng: number; naviga
   return <Pressable onPress={() => navigation.navigate('CityMap', { side: 'glow', lat, lng })} accessibilityRole="button" style={TAP44}><Tag label={$t("app.screens.Social.open_map", "OPEN MAP")} /></Pressable>;
 }
 const tileSide = () => Math.round(Dimensions.get('window').width * 0.47);
-export function SparkRow({ navigation }: any) {
+/** The day arc (dayArc, OFF) stands where the row stood; the row stays for days without stories and for more people than fit. */
+export function SparkRow({ navigation }: any) { const arc = useSwitch('dayArc'), row = <StoryRow navigation={navigation} />; return arc ? <DayArc navigation={navigation} row={row} /> : row; }
+function StoryRow({ navigation }: any) {
   const sp = useSocial(s => s.sparks); const seen = useSocial(s => s.seenSparks); const me = useStore(s => s.user);
   const al = avatarLook(design(), 66); const sq = al ? { borderRadius: al.radius } : null;   // the ring follows the picture's shape
   const simple = useSimple();   // Simple LoopVib: "Your story"
@@ -271,7 +275,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
   // vl1 20 Dec (first-scroll jank): a row listens only to its own post's react, save and follow, not the whole store, so one like no longer redraws every row
   const myR = useSocial(x => x.myReacts[p.id]); const isSaved = useSocial(x => x.saved.includes(p.id)); const fl = useSocial(x => followLabel(x, p.by));
   const st = React.useMemo(() => ({ ...useSocial.getState(), myReacts: { [p.id]: myR } as Record<string, any>, saved: isSaved ? [p.id] : [], following: fl === 'Following' ? [p.by] : [], requested: fl === 'Requested' ? [p.by] : [] }), [p.id, p.by, myR, isSaved, fl]);
-  const c = creator(p.by, p.authors); const mine = st.myReacts[p.id]; const [pick, setPick] = useState(false); const [cm, setCm] = useState(''); const mf = useMojiField(cm, setCm);
+  const c = creator(p.by, p.authors); const mine = st.myReacts[p.id]; const feels = useSwitch('fiveFeels'); const [pick, setPick] = useState(false); const [cm, setCm] = useState(''); const mf = useMojiField(cm, setCm);
   const mv = useMediaViewer('glow'); const nv = useViewer(); const nvOn = useViewerOn(); const slide = React.useRef(0); const playHere = active && !mv.isOpen && !nv.isOpen;
   const openAuthor = () => { if (p.by !== 'me') return navigation.navigate('CreatorProfile', { id: p.by }); const names: string[] = navigation.getState?.()?.routeNames ?? []; const a = tabAlias('Profile'); navigation.navigate('Main', { screen: names.length && !names.includes(a) ? 'Profile' : a }); };   // vl2 20 Dec: a renamed tab missing from the simple bar made the tap dead
   const lastTap = React.useRef(0); const openT = React.useRef<ReturnType<typeof setTimeout> | null>(null); useEffect(() => () => { if (openT.current) clearTimeout(openT.current); }, []); const [burst, setBurst] = useState(false); const [lib, setLib] = useState(false); const [hop, setHop] = useState<string | null>(null);
@@ -431,8 +435,8 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
       {inDetail ? <OnPost post={p} mine={p.by === 'me' || !!p.mine} navigation={navigation} /> : null}{/* ideas26 #5 and #6: other voices, ask the shop (OFF) */}
       {inDetail && !(p as any).canvas?.repostOf ? <WorthItLine postId={p.id} mine={p.by === 'me'} navigation={navigation} /> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', ...(lc ? { gap: tight ? S.sm : S.md, paddingHorizontal: S.md, paddingTop: S.sm, minHeight: LOOK.actionRow } : { gap: tight ? 9 : 14, paddingHorizontal: tight ? 12 : 14, paddingTop: S.md }) }}>
-        {canLike(p) ? <Pressable accessibilityRole="button" onPress={() => setPick(!pick)} onLongPress={() => setPick(true)} hitSlop={{ top: 10, bottom: 10, left: 5, right: 5 }} accessibilityLabel={$t("app.screens.Social.react", "React")} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, minWidth: 44, justifyContent: 'center' }}>
-          <Fx on={mine ? moLike : moUnlike} kind={mine ? 'pop' : 'drop'} changesOnly trigger={mine ?? ''}>{mine ? <VibeMoji id={reactionMoji(mine)} size={24} /> : <MarkOr id="VL_SOCIAL_LIKE" size={24} state={mine ? 'active' : undefined}><Icon name="heart" size={24} /></MarkOr>}</Fx>
+        {canLike(p) ? <Pressable accessibilityRole="button" onPress={() => feels ? (setPick(false), st.react(p.id, mine ?? 'heart')) : setPick(!pick)} onLongPress={() => setPick(true)} {...(feels ? feelWays(() => setPick(true), mine) : null)} hitSlop={{ top: 10, bottom: 10, left: 5, right: 5 }} accessibilityLabel={$t("app.screens.Social.react", "React")} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, minWidth: 44, justifyContent: 'center' }}>
+          <Fx on={mine ? moLike : moUnlike} kind={mine ? 'pop' : 'drop'} changesOnly trigger={mine ?? ''}>{mine ? isFeel(mine) ? <FeelFace k={mine} size={26} /> : <VibeMoji id={reactionMoji(mine)} size={24} /> : <MarkOr id="VL_SOCIAL_LIKE" size={24} state={mine ? 'active' : undefined}><Icon name="heart" size={24} /></MarkOr>}</Fx>
           <Text style={{ fontWeight: '700', fontSize: lc ? LOOK.count + 1 : undefined, color: C.ink }}>{bare ? '' : reactionText(p, compact)}</Text>
         </Pressable> : null}
         <Pressable accessibilityRole="button" onPress={() => online() ? navigation.navigate('Comments', { id: p.id }) : undefined} hitSlop={{ top: 10, bottom: 10, left: 5, right: 5 }} accessibilityLabel={`${$t("app.screens.Social.comments", "Comments")}${bare ? '' : `, ${p.comments.length}`}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, minWidth: 44, justifyContent: 'center' }}><MarkOr id="VL_SOCIAL_COMMENT" size={24}><Icon name="comment" size={24} /></MarkOr><Ev motionKey="glow.r72_glow_feed_comment_count_tick" kind="pop" trigger={p.comments.length}><Text style={{ fontWeight: '700', fontSize: lc ? LOOK.count + 1 : undefined, color: C.ink }}>{bare ? '' : p.comments.length}</Text></Ev></Pressable>
@@ -443,6 +447,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
       </View>
       <ReactionSheet kind="vibe" open={lib} onClose={() => setLib(false)} onPick={id => { st.react(p.id, `m${id}`); setPick(false); }} />
       {!hides('reactionsStrip') && reactionsShown(p) && Object.keys(p.reactions).some(k => k.startsWith('m') && p.reactions[k] > 0) ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, paddingHorizontal: vsp(14), paddingTop: S.sm }}>{Object.entries(p.reactions).filter(([k, n]) => k.startsWith('m') && n > 0).slice(0, 8).map(([k, n]) => <View key={k} style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: C.bg, borderRadius: R.pill, paddingRight: vsp(6) }}><VibeMoji id={Number(k.slice(1))} size={22} /><Text style={{ fontSize: vfs(11), fontWeight: '700', color: C.ink }}>{n}</Text></View>)}</View> : null}
+      {!hides('reactionsStrip') && reactionsShown(p) ? <FeelStrip of={p.reactions} /> : null}
       {(p as any).poll ? (
         <View style={{ marginHorizontal: 14, marginTop: 10, padding: vsp(10), borderRadius: 14, backgroundColor: C.bg }}>
           <Text style={{ fontWeight: '700', marginBottom: 6, color: C.ink }}>{(p as any).poll.q}</Text>
@@ -454,7 +459,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
           <QuizSays poll={(p as any).poll} mine={!!p.mine || p.by === 'me'} ink={C.ink} />
         </View>) : null}
       {inDetail ? <PostDoors p={p} author={c?.name} vote={vote} /> : null}
-      {pick ? (
+      {pick && feels ? <FeelDial mine={mine} count={k => (bare ? '' : oneCount(p, k))} onPick={k => { st.react(p.id, k); setPick(false); }} onMore={() => setLib(true)} /> : pick ? (
         <View style={s.picker}>{offered(REACTIONS, hiddenMojis, [REACTIONS[0].id]).filter(r => quickPicks(useConfig.getState().cfg.defaults?.glow?.reactions).includes(r)).map(r => (
           <Pressable accessibilityRole="button" key={r.key} onPress={() => { st.react(p.id, r.key); setPick(false); }} style={[s.pickItem, mine === r.key && { backgroundColor: C.violetSoft }]} accessibilityLabel={r.label}>
             <VibeMoji id={r.id} size={34} /><Text style={{ fontSize: vfs(9), fontWeight: '700', color: C.inkSoft }}>{bare ? '' : oneCount(p, r.key)}</Text>

@@ -107,7 +107,14 @@ def pack(db: Session) -> dict:
     for x in db.scalars(select(M.KV).where(M.KV.ns == "adFestival")):
         d, _, n = x.key.partition("|"); c = x.value or {}
         if (i := find(n)) and not any((i, d[:4], q) in have for q in c.get("states") or [""]): old.append({"id": i, "date": d, "states": c.get("states") or [], "by": c.get("by", ""), "at": c.get("at", 0), "source": c.get("source", "Ads planner")})
-    rows = [x for x in [*own, *old] if x["id"] in book()["by"]]; out = {**v, "dates": [x for x in rows if ready(x, x["id"])], "half": [x for x in rows if not ready(x, x["id"])]}; return {**out, "h": hashlib.sha256(json.dumps(out, sort_keys=True).encode()).hexdigest()[:16]}
+    rows = [x for x in [*own, *old] if x["id"] in book()["by"]]; out = {**v, "dates": [x for x in rows if ready(x, x["id"])], "half": [x for x in rows if not ready(x, x["id"])]}; out["looked"] = sorted(i for i in {q["id"] for q in [*([v["hand"]] if v.get("hand") else []), *(v.get("plans") or [])]} if i in book()["by"] and looked(db, v, i)); return {**out, "h": hashlib.sha256(json.dumps(out, sort_keys=True).encode()).hexdigest()[:16]}
+
+def looked(db: Session, v: dict, i: str) -> bool:
+    """Has a named person said of this look, as it is now, that it is fine (look_checks.seen)? A changed colour, effect or icon asks again."""
+    from .look_checks import SEEN, _look
+    s = db.scalar(select(M.KV.value).where(M.KV.ns == SEEN, M.KV.key == f"festival:{i}")); return bool(s) and s.get("ok") is True and all(s.get(k) == w for k, w in _look(row(v, i)).items())
+def need_look(db: Session, v: dict, i: str) -> None:
+    if not looked(db, v, i): raise HTTPException(409, f"First look at {book()['by'][i]['name']} as it is now, and say that it is fine")
 
 def row(v: dict, i: str) -> dict:
     x = book()["by"][i]; o = (v.get("over") or {}).get(i)
@@ -182,7 +189,7 @@ def _live(v: dict, st: str, d: dt.date) -> list[dict]:
         for y in {(d - dt.timedelta(a)).year, (d + dt.timedelta(b)).year}:
             for on, r in days(v, x, st, y):
                 if -b <= (n := (d - on).days) <= a: out.append({"x": x, "on": on, "n": n, "r": r, "sort": (n != 0, x["kind"] != "national", not own, order.get(x["id"], 999), CLASSES.index(x["cls"]), abs(n), x["id"])})
-    if (h := v.get("hand")) and h["date"] == d.isoformat() and (not (x := row(v, h["id"])).get("states") or hit(st, x["states"])) and not x.get("calm"):      # staff put it on for today, by name
+    if (h := v.get("hand")) and h["date"] == d.isoformat() and h["id"] in (v.get("looked") or ()) and (not (x := row(v, h["id"])).get("states") or hit(st, x["states"])) and not x.get("calm"):      # staff put it on for today, by name, and somebody looked at it as it is now
         out = [{"x": x, "on": d, "n": 0, "r": {"hand": True}, "own": own_day(v, x["id"], [st], d), "sort": (-1,)}, *(o for o in out if o["x"]["id"] != x["id"])]
     return sorted(out, key=lambda o: o["sort"])
 
@@ -218,7 +225,7 @@ def payload(v: dict, hits: list[dict], st: str, d: dt.date, lang: str = "") -> d
     h = hits[0]; x = h["x"]; own = next(((l, w) for l in langs(v, st, lang) if (w := shown_words(v, x, l))), None)
     part = (x.get("parts") or {}).get(str(h["n"]))
     return {"id": x["id"], "name": _name(x, st), "kind": x["kind"], "colors": x["colors"], "look": x["look"], "theme": tokens(x["look"]), "fall": x.get("fall", ""), "art": x["art"], "pat": x["pat"],
-            "scene": x["scene"], "frame": x["frame"], "icon": x.get("icon", ""), "greet": x["greet"]["en"], **({"own": own[1], "lang": own[0]} if own else {}), **({"part": part} if part else {}), "main": h["n"] == 0 and h.get("own", True), **({"local": True} if x.get("like") else {}),
+            "scene": x["scene"], "frame": x["frame"], "icon": x.get("icon", ""), "type": x.get("type", ""), "greet": x["greet"]["en"], **({"own": own[1], "lang": own[0]} if own else {}), **({"part": part} if part else {}), "main": h["n"] == 0 and h.get("own", True), **({"local": True} if x.get("like") else {}),
             "pic": pic(x), **({"things": t} if (t := things(x)) else {}), "why": why(x, h["on"], h["r"]), "also": [o["x"]["name"] for o in hits[1:4]], "startAt": ms(d), "endAt": ms(h["on"] + dt.timedelta(x.get("span", [0, 0])[1] + 1))}
 
 def _hand(c: dict) -> dict:
@@ -227,7 +234,7 @@ def _hand(c: dict) -> dict:
     s = (expand_theme_layer(c.get("theme") or {}) or {}).get("social") or {}; g = [x for x in (s.get("accent"), *(s.get("gradient") or [])) if isinstance(x, str) and HEX.match(x)] or ["#A8450A"]; i = find(str(c.get("name") or c["key"])); x = book()["by"].get(i or "", {})
     a, b = g[0], g[-1]; look = [_mix(a, "#0a0a14", .76), _mix(a, "#101020", .45), _mix(a, "#ffffff", .2), _mix(b, "#ffffff", .2), x["look"][4] if x else "#FFF0D6"]
     return {"id": i or c["key"], "name": c.get("name") or c["key"], "kind": x.get("kind", "festival"), "colors": colors(look), "look": look, "theme": tokens(look), "fall": "" if x.get("calm") else x.get("fall", ""), "art": x.get("art", "star"),
-            "pat": x.get("pat", [8, 3, 0]), "scene": x.get("scene", "page:diya"), "frame": x.get("frame", "line"), "icon": x.get("icon", ""), "greet": (x.get("greet") or {}).get("en") or c.get("name") or c["key"], "main": True, "also": [], "hand": True, "startAt": c["startAt"], "endAt": c["endAt"]}
+            "pat": x.get("pat", [8, 3, 0]), "scene": x.get("scene", "page:diya"), "frame": x.get("frame", "line"), "icon": x.get("icon", ""), "type": x.get("type", ""), "greet": (x.get("greet") or {}).get("en") or c.get("name") or c["key"], "main": True, "also": [], "hand": True, "startAt": c["startAt"], "endAt": c["endAt"]}
 
 def mine(db: Session, uid: str) -> dict: r = db.get(M.KV, (ME, uid)); return dict(r.value or {}) if r else {}
 
@@ -298,7 +305,7 @@ def ahead(v: dict, places: list[str], d: dt.date, n: int = 366, hide=()) -> list
             if x.get("states") and not hit(st, x["states"]): continue
             for y in (d.year, d.year + 1):
                 for on, _r in days(v, x, st, y):
-                    if d <= on + dt.timedelta(x.get("span", [0, 0])[1]) and on < end: out.setdefault((on, x["id"]), {"id": x["id"], "name": x["name"], "date": on.isoformat(), "kind": x["kind"], "why": why(x, on, _r), "pic": pic(x), "states": x.get("states", []), "colors": x["colors"], "look": x["look"], "calm": bool(x.get("calm")), "art": x["art"], "pat": x["pat"], **({"districts": x["districts"]} if x.get("districts") else {}), "hidden": x["id"] in hide})
+                    if d <= on + dt.timedelta(x.get("span", [0, 0])[1]) and on < end: out.setdefault((on, x["id"]), {"id": x["id"], "name": x["name"], "date": on.isoformat(), "kind": x["kind"], "why": why(x, on, _r), "pic": pic(x), "states": x.get("states", []), "colors": x["colors"], "look": x["look"], "calm": bool(x.get("calm")), "art": x["art"], "pat": x["pat"], "type": x.get("type", ""), **({"districts": x["districts"]} if x.get("districts") else {}), "hidden": x["id"] in hide})
     return [out[k] for k in sorted(out)]
 
 
@@ -315,9 +322,9 @@ class Mine(BaseModel):
 def my_festivals(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _need(db, u); v, p, st = pack(db), mine(db, u.id), (u.state or "").upper(); d = today()
     def scene(i): x = row(v, i); own = next((w for l in langs(v, st, p.get("lang") or "") if (w := shown_words(v, x, l))), None); return {"scene": x["scene"], "greet": x["greet"]["en"], **({"own": own} if own else {})}
-    from . import festival_more as X; from .realtime import feature
+    from . import festival_more as X; from .realtime import feature; from .state_holidays import closed
     here = [{"id": f"local:{r['k']}", "hidden": f"local:{r['k']}" in (p.get("hide") or ()), "local": True, "name": r["name"], "date": r["date"], "kind": "state", "states": [r["state"]], "colors": row(v, r["like"])["colors"], "pat": row(v, r["like"])["pat"], "greet": r["name"], "scene": row(v, r["like"])["scene"]} for r in X.chosen(v, p, st) if r["date"] >= d.isoformat()] if feature(db, u, "festivalDistricts") is True else []
-    return {"state": st, "now": current(db, u), "mine": {k: p[k] for k in Mine.model_fields if k in p}, "states": sorted(book()["langs"]), "communities": sorted({x["community"] for x in book()["festivals"] if x.get("community")}),
+    return {"state": st, "closed": closed(v, st), "now": current(db, u), "mine": {k: p[k] for k in Mine.model_fields if k in p}, "states": sorted(book()["langs"]), "communities": sorted({x["community"] for x in book()["festivals"] if x.get("community")}),
             "pics": f"live-engine/{MARK}/fest/", "names": [[x["id"], x["name"], x.get("states", []), x["id"] in PICS, bool(x.get("calm"))] for x in book()["festivals"] if x["scene"] != "none"], "items": sorted([*here, *({**x, **scene(x["id"])} for x in ahead(v, list(dict.fromkeys([st, *([p["home"]] if p.get("home") else [])])), d, hide=set(p.get("hide") or ()))[:80])], key=lambda x: x["date"])}
 
 @router.put("/me/festivals")
@@ -422,7 +429,7 @@ def clashes(v: dict, d: dt.date, n: int = 800) -> list[dict]:
         for q, w in got.items(): key = f"{x['id']}|{q.isoformat()}"; out.append({"key": key, "id": x["id"], "name": x["name"], "date": q.isoformat(), "with": [{"id": i, "name": book()["by"][i]["name"], "states": sorted(ss) if len(ss) < len(langs_) else []} for i, ss in w.items()], "to": ((v.get("clash") or {}).get(key) or {}).get("to", ""), "by": ((v.get("clash") or {}).get(key) or {}).get("by", "")})
     return sorted(out, key=lambda c: c["date"])
 
-def _all(v: dict) -> dict: return {k: v[k] for k in ("stop", "order", "off", "over", "dates", "fixed", "clash", "texts", "okay", "hand", "plans", "local") if k in v}
+def _all(v: dict) -> dict: return {k: v[k] for k in ("stop", "order", "off", "over", "dates", "fixed", "clash", "texts", "okay", "hand", "plans", "local", "hols") if k in v}
 
 def _save(db: Session, a: M.User, what, change) -> None:
     """Every change of staff goes through here: the version before is kept, the settings are read afresh, the audit log says who and what."""
@@ -443,6 +450,8 @@ def admin_all(year: int = Query(0, ge=0, le=2100), a: M.User = Depends(READ), db
         x = row(v, f["id"]); on = sorted({(z.isoformat(), tuple(r["states"]) if r else ()) for st in x.get("states") or ["", *{s for r in v["dates"] if r["id"] == x["id"] for s in r["states"]}] for z, r in days(v, x, st, y)})
         items.append({**{k: x[k] for k in ("id", "name", "kind", "cls", "colors", "look", "scene", "art", "pat", "frame", "greet")}, "states": x.get("states", []), "fixed": x.get("day", ""), "months": x.get("months", []), "span": x.get("span", [0, 0]), "fall": x.get("fall", ""), "icon": x.get("icon", ""), "calm": bool(x.get("calm")),
                       "districts": x.get("districts", []), "community": x.get("community", ""), "note": x.get("note", ""), "care": x.get("care", ""), "doubt": x.get("doubt", ""), "two": two(x["id"]), "sure": (v.get("fixed") or {}).get(x["id"]), "local": x.get("local", {}), "other": x.get("other", {}), "check": x.get("check", []), "on": f["id"] not in (v.get("off") or ()), "changed": f["id"] in (v.get("over") or {}), "days": [{"date": z, "states": list(s)} for z, s in on], "use": use.get(f["id"], {}), "problems": problems(v, x, d)})
+    seen = {r.key[9:]: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == "look_seen", M.KV.key.startswith("festival:")))}
+    for x in items: s = seen.get(x["id"]); x["seen"] = {"by": s["by"], "at": s["at"], "ok": s["ok"], "same": all(s.get(k) == x[k] for k in ("look", "fall", "icon"))} if s else None
     how = dict(db.execute(select(M.KV.value["mode"].as_string().label("how"), func.count()).where(M.KV.ns == ME).group_by("how")).all())
     return {"year": y, "stop": bool(v.get("stop")), "hand": h if (h := v.get("hand")) and h["date"] == d.isoformat() else None, "pics": f"live-engine/{MARK}/fest/", "order": v.get("order", []), "items": items, "ask": ask, "dates": v["dates"], "half": v["half"], "wait": [i for i in day0 if not two(i)], "doubted": [i for i in day0 if two(i)], "clash": clashes(v, d), "sources": al["sources"], "read": al["read"], "falls": FALLS, "langs": book()["langs"], "names": {x[0]: x[1] for x in STATES}, "okay": v.get("okay", {}),
             "icons": sorted({x["icon"] for x in book()["festivals"] if x.get("icon")}), "texts": [{"who": w, "lang": l, "text": _text(v, w, l)[0], "ok": _text(v, w, l)[1]} for w, t in book()["texts"].items() for l in t], "modes": {str(k or "region"): n for k, n in how.items()},
@@ -481,6 +490,7 @@ def admin_put(b: Put, a: M.User = Depends(WRITE), db: Session = Depends(get_db))
         if b.on: v["off"] = sorted((set(v.get("off") or ()) | {i for i, on in b.on.items() if not on}) - {i for i, on in b.on.items() if on})
         for l in [f"{i}|{l}" for i, o in over.items() if o is None for l in ((v.get("over") or {}).get(i) or {}).get("greet", {})]: v.get("okay", {}).pop(l, None)      # changed words go back too, and their approval with them
         for i, o in over.items(): v.setdefault("over", {}).pop(i, None) if o is None else v.setdefault("over", {}).__setitem__(i, {**v["over"].get(i, {}), **o})
+        if b.hand: need_look(db, v, b.hand)      # stopping, switching off and the quiet day never wait for this
     _save(db, a, "; ".join(x for x in ("all stopped" if b.stop else "running" if b.stop is False else "", f"{b.hand} put on for today" if b.hand else "taken off" if b.hand == "" else "", "order" if b.order is not None else "", ", ".join(f"{i} {'on' if on else 'off'}" for i, on in (b.on or {}).items()), "changed " + ", ".join(over) if over else "", ", ".join(f"{k}: {to or 'open again'}" for k, to in (b.clash or {}).items())) if x), change)
     return admin_all(0, a, db)
 

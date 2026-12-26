@@ -59,6 +59,15 @@ def test_only_a_recipe_comes_in(client, riya, on, bad):
     agree(client, riya); assert client.put("/me/avatar", headers=riya, json={**PHOTO, **bad}).status_code == 422 and row() is None
 
 
+def test_old_names_of_clothes_still_open(client, admin, riya, on):
+    from app import my_avatar as A, avatar_use as U
+    ids = {x["id"] for k in ("clothes", "grounds") for x in A.WEAR[k]}; assert set(A.WAS.values()) <= ids and not set(A.WAS) & ids
+    r = put(client, riya, {"recipe": RECIPE, "wear": {"clothes": "saffronWhiteGreen", "ground": "threecolours"}}); assert r.status_code == 200, r.text; assert row()["wear"] == {"clothes": "blueGold", "ground": "goldnight"}
+    with SessionLocal() as db: k = db.get(M.KV, (K.NS, ME)); k.value = {**k.value, "wear": {"clothes": "saffronWhiteGreen", "ground": "threecolours"}}; db.commit()      # as it was saved before
+    assert client.get("/me/avatar", headers=riya).json()["mine"]["wear"] == {"clothes": "blueGold", "ground": "goldnight"}
+    with SessionLocal() as db: db.merge(M.KV(ns=U.K.NS, key="x-old", value={"yes": 1, "sets": {"saffronWhiteGreen": {"plain": "p"}, "": {"plain": "q"}}})); db.flush(); assert U.kept(db, "x-old") == {"yes": 1, "sets": {"": {"plain": "q"}, "blueGold": {"plain": "p"}}}; db.rollback()
+
+
 def test_what_the_admin_offers(client, admin, riya, on):
     agree(client, riya); values(client, admin, photos=2, styles=["Clay"], levels=["light"], wear=False); got = client.get("/me/avatar", headers=riya).json()
     assert got["photos"] == 2 and got["styles"] == ["Clay"] and got["levels"] == ["light"] and got["clothes"] and not any(x["festival"] for x in got["clothes"] + got["grounds"])
@@ -181,7 +190,7 @@ def test_clothes_and_backgrounds():
 
 def test_said_plainly():
     line = json.loads((HERE / "app/data/switch_lines.json").read_text())[K.KEY]; assert 3 <= len(line["name"]) <= 40 and 10 <= len(line["line"]) <= 140 and not re.search(r"\b(ai|engine|model|exact)\b", line["name"] + " " + line["line"], re.I)
-    page = (HERE / "app/assets/eye/face.mjs").read_text() + (HERE / "app/assets/eye/face_fit.mjs").read_text(); assert not re.search(r"fetch\(|XMLHttpRequest|sendBeacon|localStorage|indexedDB|getUserMedia", page), "the page sends and keeps nothing"
+    page = (HERE / "app/assets/eye/face.mjs").read_text() + (HERE / "app/assets/eye/face_fit.mjs").read_text() + (HERE / "app/assets/eye/head_fit.mjs").read_text(); assert not re.search(r"fetch\(|XMLHttpRequest|sendBeacon|localStorage|indexedDB|getUserMedia", page), "the page sends and keeps nothing"
 
 
 def test_the_page(client):
@@ -218,3 +227,11 @@ def test_the_joined_scripts_can_be_read():
     from app import eye_page as Y
     if not (node := shutil.which("node")): pytest.skip("no node here")
     for n in ("eye.mjs", "face.mjs"): r = subprocess.run([node, "--input-type=module", "--check", "-"], input=Y.OWN[n][0], capture_output=True); assert r.returncode == 0, f"{n}: {r.stderr.decode()[:300]}"
+
+
+def test_build_and_height_are_steps_and_old_rows_open_unchanged(client, riya, on):
+    assert put(client, riya, {"recipe": RECIPE}).status_code == 200
+    with SessionLocal() as db: r = db.get(M.KV, (K.NS, ME)); r.value = {**r.value, "recipe": {k: v for k, v in r.value["recipe"].items() if k not in ("build", "height")}}; db.commit()
+    got = client.get("/me/avatar", headers=riya).json()["mine"]["recipe"]; assert got["hair"] == RECIPE["hair"] and not got.get("build") and not got.get("height")
+    assert put(client, riya, {"recipe": {**RECIPE, "build": -2, "height": 1}}).status_code == 200; got = row()["recipe"]; assert (got["build"], got["height"]) == (-2, 1)
+    for bad in ({"build": 3}, {"height": -3}, {"height": 1.5}, {"build": "2"}, {"weight": 1}): assert put(client, riya, {"recipe": {**RECIPE, **bad}}).status_code == 422, bad

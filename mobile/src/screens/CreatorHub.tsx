@@ -56,8 +56,8 @@ export default function CreatorHub({ navigation }: any) {
   const more: { icon: IconName; label: string; route: string }[] = ([
     { icon: 'loops', label: 'Loop Lab', route: 'Loops' }, { icon: 'library', label: 'Locker', route: 'Library' }, { icon: 'graph', label: 'Brain Map', route: 'Memory' },
     { icon: 'archive', label: 'Flop Files', route: 'Archive' }, { icon: 'wallet', label: 'Bag Check', route: 'Earnings' }, { icon: 'spark', label: 'Tools', route: 'CreateHub' },
-    { icon: 'live', label: 'Live Lane', route: 'Live' }, { icon: 'chart', label: 'Insights', route: 'Growth' }, { icon: 'smile', label: 'VibeMoji', route: 'Emoji' },
-    { icon: 'layers', label: 'IconKit', route: 'IconKit' }, { icon: 'book', label: 'Level Up', route: 'Learn' }, { icon: 'star', label: "What's In", route: 'Features' },
+    { icon: 'live', label: 'Live Lane', route: 'Live' }, { icon: 'chart', label: 'Insights', route: on('CreatorInsights') ? 'CreatorInsights' : 'Growth' }, { icon: 'smile', label: 'VibeMoji', route: 'Emoji' },
+    ...((feats as any).stickerStore === true ? [{ icon: 'layers', label: 'Sticker packs', route: 'StickerStore' }] : []), { icon: 'book', label: 'Level Up', route: 'Learn' }, { icon: 'star', label: "What's In", route: 'Features' },
   ] as { icon: IconName; label: string; route: string }[]).filter(m => on(m.route));
   return (
     <Screen>

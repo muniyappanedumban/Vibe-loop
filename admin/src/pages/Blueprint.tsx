@@ -27,7 +27,7 @@ function PhonePreview({ spec, platform }: { spec: string; platform: 'hush' | 'gl
   const label = (x: Block) => { const p = x.props ?? {}; const t = p.title ?? p.body ?? p.text ?? p.label ?? p.source ?? p.handle ?? p.topic ?? '';
     return typeof t === 'string' ? (t === p.source ? codeWord(t) : t.slice(0, 60)) : ''; };
   return (
-    <div aria-label="Phone preview" style={{ width: 240, minHeight: 420, border: '8px solid #222', borderRadius: 28, padding: 10, background: bg, overflow: 'hidden' }}>
+    <div aria-label="Phone preview" style={{ width: 240, minHeight: 420, border: '8px solid #222', borderRadius: 28, padding: 10, background: bg, color: '#111', overflow: 'hidden' }}>
       {typeof doc.title === 'string' && doc.title ? <div style={{ fontWeight: 700, marginBottom: 8 }}>{doc.title}</div> : null}
       {layout.blocks.map(x => (
         <div key={x.id} style={{ opacity: x.visible === false ? 0.35 : 1, border: '1px dashed #999', borderRadius: 8, padding: 6, marginBottom: 6, fontSize: 12 }}>

@@ -75,5 +75,6 @@ def test_the_parts_list_promises_nothing_that_is_missing():
     now = {x["n"]: x for x in listed()}; assert [p[0] for p in PARTS] == list(range(1, 26)) == sorted(now)
     for n, _g, name, says, sw, f, st, _page in PARTS:
         assert 3 <= len(name) <= 40 and len(says) <= 140 and not re.search(r"\b(engine|ai|model|algorithm)s?\b", f"{name} {says}", re.I) and st in ("built", "program", "later")
+        assert st == "later" or not f.startswith("backend/") or (ROOT / f).is_file(), f"{f} is named in the list and is not there"      # before the next line, which passes over a part whose file is missing
         if now[n]["now"] == "later": assert not now[n]["key"] or now[n]["key"] in BASE["features"]; continue
         assert now[n]["key"] == sw and ((ROOT / f).exists() or f.startswith("tools/people3d/")), f

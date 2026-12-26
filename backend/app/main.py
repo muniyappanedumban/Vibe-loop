@@ -226,6 +226,7 @@ from .flags_enforce import FeatureGateMiddleware
 from .signup_id import SignupIdMiddleware, router as signup_id_router; app.add_middleware(SignupIdMiddleware); app.include_router(signup_id_router)  # R193
 from .adult_posts import router as adult_posts_router; app.include_router(adult_posts_router)  # R193 (c)
 from .section_age import SectionAgeMiddleware; app.add_middleware(SectionAgeMiddleware)  # R193 section ages
+from .areas import AreasMiddleware, router as _areas_router; app.add_middleware(AreasMiddleware); app.include_router(_areas_router)  # step 67: a closed area is refused
 app.add_middleware(FeatureGateMiddleware)  # Switchboard v2: admin kill switches for newer modules
 from . import locks  # noqa: F401,E402  registers a session listener: at start, never in the middle of another thread's commit
 from . import notice_grouping  # noqa: F401,E402  Quiet Stack: collapse repeat notifications (features.noticeGrouping)
@@ -950,13 +951,13 @@ def delete_post(pid: str, u: M.User = Depends(current_user), db: Session = Depen
     p = db.get(M.Post, pid)
     if not p or p.author_id != u.id: raise HTTPException(404, "Not found")
     from .routes_archive import taken_away; taken_away(db, p); from .loop_battles import forget_post; forget_post(db, p.id); from .vibe_forge import drop_post as _forge_drop; _forge_drop(db, p.id); from .photo_tags import drop_post; drop_post(db, p.id); db.commit(); return {"ok": True}
-from .user_app import REACTIONS as STD_REACTIONS
+from .user_app import FEELS, REACTIONS as STD_REACTIONS
 VMOJI_RE = re.compile(r"^m([1-9]\d{0,2}|1000)$")  # any VibeMoji m1..m1000
 @app.post("/posts/{pid}/react")
 def react_post(pid: str, b: dict, u: M.User = Depends(current_user), db: Session = Depends(get_db), req: Request = None):
     from .ratelimit import enforce_write; enforce_write("react", u.id, client_ip(req) if req else "", db, u)   # counted; guardian consent unchanged (policy question raised separately)
     key = b.get("key")
-    if not isinstance(key, str) or not (key in STD_REACTIONS or VMOJI_RE.match(key)): raise HTTPException(400, "Invalid")
+    if not isinstance(key, str) or not (key in STD_REACTIONS or key in FEELS or VMOJI_RE.match(key)): raise HTTPException(400, "Invalid")
     p = viewable_post(db, pid, u)
     from .interactions import need; need(db, u, "glowLikes", p)   # R44 items 6–7
     want = b.get("on")      # newer apps say what they mean; without it a tap is the opposite of what is there, which takes the like away when another phone gave it
@@ -964,6 +965,9 @@ def react_post(pid: str, b: dict, u: M.User = Depends(current_user), db: Session
     if key in STD_REACTIONS and key != "heart" and want is not False and not (ex and ex.key == key):      # taking one back always works
         from .user_app import setting as _ua
         if key not in _ua(db, "defaults.glow.reactions", u): raise HTTPException(403, "This reaction is turned off")
+    if key in FEELS and want is not False and not (ex and ex.key == key):      # taking one back always works
+        from .realtime import feature; from .user_app import setting as _ua
+        if not feature(db, u, "fiveFeels") or key[2:] not in _ua(db, "defaults.engines.feelKinds", u): raise HTTPException(403, "This reaction is turned off")
     if want is False or (want is None and ex and ex.key == key):
         if ex and ex.key == key: db.delete(ex)
     elif ex:
@@ -2046,6 +2050,7 @@ from . import shop_gap20 as _shop_gap20; app.include_router(_shop_gap20.router) 
 
 from . import user360 as _user360; app.include_router(_user360.router)  # S20 one page per person for staff
 from . import state_season as _state_season; app.include_router(_state_season.router)  # festivals, state language, exam weeks per state (vibeloop6, next phase, OFF)
+from . import state_holidays as _state_holidays; app.include_router(_state_holidays.router)  # the days banks and state offices are closed, from the states' own lists (behind festivalLooks)
 from . import festival_more as _festival_more; app.include_router(_festival_more.router)  # what stands on them: greeting on the phone, staff reminder, planned looks, district days, RAJI, website (LoopVib15, all OFF); before the next, whose /admin/festivals/... it shares
 from . import festival_looks as _festival_looks; app.include_router(_festival_looks.router)  # festivals of every state dress the app by themselves (LoopVib15, OFF)
 from . import family_circle as _family_circle; app.include_router(_family_circle.router)  # family check-ins in a Hush group (vibeloop6, next phase, OFF)

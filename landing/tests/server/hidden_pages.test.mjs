@@ -88,3 +88,15 @@ test('the website starts again while the API is still away: the last known switc
     up = true; await hiddenPages(cfg, 9_000_000); assert.deepEqual(JSON.parse(await readFile(join(cfg.dataDir, 'last-switches.json'), 'utf8')), { staff: ['about'], off: ['signup'], gone: ['raji', 'status'] });
   } finally { globalThis.fetch = real; _resetHidden(); }
 });
+
+test('the new look: the first page says it is coming, only while it is on and Glow and Hush are open', async () => {
+  const { createApp } = await import('../../server/index.mjs'); const { mkdtemp, mkdir, writeFile } = await import('node:fs/promises'); const { tmpdir } = await import('node:os'); const { join } = await import('node:path');
+  const dist = await mkdtemp(join(tmpdir(), 'ring-')); await mkdir(join(dist, 'features')); for (const f of ['index.html', 'features/index.html']) await writeFile(join(dist, f), '<!doctype html><html lang="en"><head></head><body>x</body></html>');
+  const real = globalThis.fetch;
+  for (const [answer, want] of [[{ ring: true }, true], [{}, false], [{ ring: 'yes' }, false], [{ ring: true, modulesOff: ['hush'] }, false]]) {
+    _resetHidden(); globalThis.fetch = async (u, o) => (String(u).startsWith('http://api') ? new Response(JSON.stringify([{ key: 'landing', ...answer }]), { status: 200 }) : real(u, o));
+    const srv = createApp({ apiOrigin: 'http://api', dist, dataDir: dist, allowed: [] }); await new Promise(r => srv.listen(0, '127.0.0.1', r)); const base = `http://127.0.0.1:${srv.address().port}`;
+    try { assert.equal((await (await fetch(base + '/')).text()).includes('data-ring="soon"'), want); assert.ok(!(await (await fetch(base + '/features')).text()).includes('data-ring')); }
+    finally { srv.close(); globalThis.fetch = real; _resetHidden(); }
+  }
+});

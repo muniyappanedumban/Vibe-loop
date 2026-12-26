@@ -134,9 +134,15 @@ export function applySkyline(look: SiteLook | null, root: { dataset: Record<stri
   if (!root) return;
   if (look?.skyline) root.dataset.skyline = 'on'; else delete root.dataset.skyline;
 }
+/** Owner 26 Dec (features.landingRing, OFF): the new look, <html data-ring> (styles/ring.css). Its first screen shows Glow beside Hush, so with one of them switched off the present page stays. */
+export const ringOn = (look: SiteLook | null): boolean => look?.live?.landingRing === true && !sectionOff(look, 'glow') && !sectionOff(look, 'hush');
+function applyRing(look: SiteLook | null): void {
+  if (typeof document === 'undefined') return; if (!ringOn(look)) { delete document.documentElement.dataset.ring; return; }
+  document.documentElement.dataset.ring = 'on'; void import('../styles/ring.css');
+}
 export function useSiteLook(): SiteLook | null {
   const [look, setLook] = useState<SiteLook | null>(null); const [, setKnown] = useState(answered);
-  useEffect(() => { let live = true; load().then(l => { if (live) { applySkyline(l); setLook(l); setKnown(answered); } }); return () => { live = false; }; }, []);
+  useEffect(() => { let live = true; load().then(l => { if (live) { applySkyline(l); applyRing(l); setLook(l); setKnown(answered); } }); return () => { live = false; }; }, []);
   return look;
 }
 

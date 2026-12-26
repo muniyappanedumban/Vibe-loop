@@ -17,7 +17,7 @@ def _read(name: str) -> bytes:
     with open(os.path.join(_A, name), "rb") as f: return f.read()
 
 PAGE, FACE = _read("eye.html").decode(), _read("face.html").decode()
-_JOINED = {"eye.mjs": ("common.mjs", "eye.mjs"), "face.mjs": ("common.mjs", "face_fit.mjs", "face.mjs")}      # one script each, put together here
+_JOINED = {"eye.mjs": ("common.mjs", "eye.mjs"), "face.mjs": ("common.mjs", "face_fit.mjs", "head_fit.mjs", "face.mjs")}      # one script each, put together here
 OWN = {n: (b"\n".join(_read(p) for p in parts), "text/javascript") for n, parts in _JOINED.items()} | ({"india.bin": (_read("india.bin"), "application/octet-stream")} if os.path.exists(os.path.join(_A, "india.bin")) else {})
 HEAD = json.loads(_read("head.json"))      # the neutral head: nobody's face (where it is from: face_fit.mjs)
 MARK = {n: hashlib.sha256(b).hexdigest()[:12] for n, (b, _) in OWN.items()}

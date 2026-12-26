@@ -101,8 +101,9 @@ def bodies(src, out):
             if x["n"].startswith(("tee", "kurta", "shirt", "hoodie", "drape")): ix = [B_["thigh_l"], B_["thigh_r"]]; W[s, 0] += W[s][:, ix].sum(1) * .6; W[np.ix_(range(s.start, s.stop), ix)] *= .4      # a hem hangs from the hips, it is not pulled along by each leg
             if x["n"].startswith("dot"): P[s] += [0, 0, .022]      # clear of the skin at this fineness
             if x["k"] == "skin":
-                y = P[s]; k = np.zeros(len(y))
-                for e, sg in (("l", 1), ("r", -1)): S, E, H = (J[B_[b + e]] for b in ("upperarm_", "lowerarm_", "hand_")); a_, b_ = np.linalg.norm(E - S), np.linalg.norm(H - E); m = y[:, 0] * sg > 0; t_ = (y - S) @ (E - S) / a_ / a_; k = np.where(m, np.where(t_ < 1, t_, 1 + np.maximum((y - E) @ (H - E) / b_ / b_, 0)), k)
+                y = P[s].copy(); k = np.zeros(len(y)); mid_ = y.copy()
+                for e, sg in (("l", 1), ("r", -1)): S, E, H = (J[B_[b + e]] for b in ("upperarm_", "lowerarm_", "hand_")); a_, b_ = np.linalg.norm(E - S), np.linalg.norm(H - E); m = y[:, 0] * sg > 0; t_ = (y - S) @ (E - S) / a_ / a_; k = np.where(m, np.where(t_ < 1, t_, 1 + np.maximum((y - E) @ (H - E) / b_ / b_, 0)), k); near = np.where((t_ < 1)[:, None], S + t_[:, None] * (E - S), E + np.maximum((y - E) @ (H - E) / b_ / b_, 0)[:, None] * (H - E)); mid_ = np.where(m[:, None], near, mid_)
+                thin = .42 * np.clip((far + .01 - k) / .09, 0, 1); P[s] = y + (mid_ - y) * thin[:, None]      # what is left of the arm inside a sleeve is thinner, so a bent wrist does not come through the cuff
                 gone = k < far - (.16 if far > 1.7 else .03 if .65 < far < 1 else .13); f = np.concatenate(F); mine = (f[:, 0] >= s.start) & (f[:, 0] < s.stop); hide = np.zeros(len(P), bool); hide[s] = gone; drop = mine & hide[f].all(1); F = [f[~drop]]; x["t"] -= int(drop.sum())
         F = np.concatenate(F)
         for x in parts: del x["_"]

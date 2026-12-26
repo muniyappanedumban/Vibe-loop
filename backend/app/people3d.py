@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from . import models as M, studio_desk as SD, studio_jobs as SJ
 from .db import get_db
 from .kvutil import kv_lock, kv_ms
-from .perms import perm
+from .perms import perm, user_perms
 from .security import audit
 
 log = logging.getLogger("vibeloop.people3d"); router = APIRouter(tags=["people3d"]); READ, STAFF = perm("config.read"), perm("config")
@@ -128,7 +128,9 @@ def why_waiting(db: Session, test: bool = False) -> str | None:
 
 @router.get("/admin/people3d")
 def board(a: M.User = Depends(READ), db: Session = Depends(get_db)):
+    from .media_costs import _rates
     from .rji_gateway import free_ram_mb
+    money = "finance.read" in user_perms(db, a)      # the owner's own price of an hour is on the page of costs: only who may read that page sees it here
     c = _cfg(db); r = SD.rules(db); k = can(c); m = free_ram_mb(); n = size = 0
     for d, _, fs in os.walk(folder()):
         for f in fs:
@@ -136,7 +138,7 @@ def board(a: M.User = Depends(READ), db: Session = Depends(get_db)):
             except OSError: pass
     return {"on": on(db), "installed": k is not None, "registered": bool(_place(c)), "ready": ready(c, r["people3dDevice"]), "test": _place(c).get("test"), "rules": {x: v for x, v in r.items() if x.startswith(TYPE)}, "limits": {x: v for x, v in SD.LIMITS.items() if x.startswith(TYPE)}, "diskLeftGb": r["diskLeftGb"],
             "memoryGb": None if m is None else round(m / 1024, 1), "room": {"bytes": size, "files": n, "freeGb": SD.free_gb()}, "today": _today(db), "waits": why_waiting(db), "testWaits": why_waiting(db, True), "kinds": k["kinds"] if k else [], "poses": k["poses"] if k else [], "moves": k["moves"] if k else [],
-            "people": [{"id": i, "says": x["says"], "here": bool(k) and i in k["people"]} for i, x in sorted(shipped_people().items())], "jobs": [_out(x.value) for x in db.scalars(_rows(db).order_by(kv_ms("at").desc()).limit(30))], "took": SD.took(db, M.now_ms() - 30 * 86_400_000, M.now_ms())}
+            "people": [{"id": i, "says": x["says"], "here": bool(k) and i in k["people"]} for i, x in sorted(shipped_people().items())], "jobs": [_out(x.value) for x in db.scalars(_rows(db).order_by(kv_ms("at").desc()).limit(30))], "took": SD.took(db, M.now_ms() - 30 * 86_400_000, M.now_ms()), "money": money, "hourPaise": (_rates(db)["workPerHour"] or None) if money else None}
 
 
 class JobIn(BaseModel):

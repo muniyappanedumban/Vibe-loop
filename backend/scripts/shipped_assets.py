@@ -22,10 +22,11 @@ WAITS = dict(holder="Not written down yet", source="licensed", licence="unknown"
 FAMILIES = [
     ("own-stickers", "sticker", "Drawn stickers and icons", ["backend/app/assets/stickers/*.png"], dict(OURS, evidence=REGISTER)),
     ("own-guides", "image", "Drawn pictures of the shop guides", ["backend/app/assets/guides/*.png"], dict(OURS, evidence="mobile/scripts/guide-art.mjs")),
-    ("festival-pictures", "image", "Festival drawings", ["backend/app/assets/live/fest/*", "mobile/assets/festival/*"], dict(OURS, evidence="backend/app/assets/live/g_fest.js draws them")),
+    ("festival-pictures", "image", "Festival drawings", ["backend/app/assets/live/fest/*", "backend/app/assets/festback/*", "mobile/assets/festival/*"], dict(OURS, evidence="backend/app/assets/live/g_fest.js draws them")),
     ("festival-things", "image", "Six festival things drawn in 3D", [LIVE + "t_*"], dict(OURS, evidence="tools/people3d/things.py: plain shapes written as code, drawn by us in Blender")),
     ("live-things", "image", "Things and food on the live pages", [LIVE + "o_*", LIVE + "f_*"], dict(OURS, evidence="backend/scripts/shipped_assets.py: the same files, byte for byte (26 Dec 2026), as in the owner's package loopvib-engines, stage/a; its THIRD-PARTY.md says they were made for LoopVib")),
     ("live-places", "image", "Places on the live pages", [LIVE + "s_*", LIVE + "land.webp"], dict(OURS, evidence="backend/scripts/shipped_assets.py: the same files, byte for byte (26 Dec 2026), as in the owner's package loopvib-engines, stage/a; its THIRD-PARTY.md says they were made for LoopVib")),
+    ("site-backgrounds", "image", "Two backgrounds of the website's first page", ["landing/public/ring/b_*.webp"], dict(OURS, evidence="The same files, byte for byte (26 Dec 2026), as in the owner's package loopvib-engines 2, ui/public/a; its THIRD-PARTY.md lists what comes from others and says everything else was made for LoopVib")),
     ("neutral-head", "model3d", "Neutral head, the start of every 3D head", ["backend/app/assets/eye/head.json"], dict(holder="Google", source="open_license", licence="Apache-2.0", licenceUrl="https://www.apache.org/licenses/LICENSE-2.0", evidence="THIRD_PARTY_NOTICES: MediaPipe canonical face model")),
     ("own-avatar-wear", "image", "Clothes and backgrounds of My own avatar", ["backend/app/data/avatar_wear.json"], dict(OURS, evidence="backend/app/data/avatar_wear.json: numbers and colours, drawn by our own code")),
     ("app-icons", "image", "LoopVib logo and app icons", ["mobile/assets/icon*.png", "mobile/assets/android-icon*.png", "mobile/assets/favicon.png", "mobile/assets/splash-icon.png", "mobile/assets/notification-icon.png", "*/public/favicon.*", "*/public/apple-touch-icon.png", "landing/public/loopvib-*", "backend/app/static/*.png"], dict(OURS, evidence="scripts/brand/make_logo.py")),
@@ -114,15 +115,21 @@ def build(root: Path) -> dict:
     def registered(x):
         if not any(fnmatch.fnmatch(x, p) for p in re.findall(r"backend/app/assets/[\w./*-]+", art)): raise Stop(f"{x}: write it into {REGISTER} first")
 
+    book = root / "backend/app/assets/fonts/OFL.txt"; ofl = book.read_text(encoding="utf-8").splitlines() if book.is_file() and "SIL Open Font License" in book.read_text(encoding="utf-8") else []
     for x in [x for x in here if x.startswith("backend/app/assets/fonts/") and x.endswith((".ttf", ".otf"))]:
         n = names_of(root / x)
-        if "Open Font License" not in n.get(13, ""): raise Stop(f"{x}: the font does not name the SIL Open Font License. Write its licence down first")
+        told = next((l for l in ofl if f"({Path(x).stem.split('-')[0]}-*.ttf" in l), None)      # a font we cut smaller and gave our own name lost its licence line; the licence file beside it names its makers and the files
+        if "Open Font License" not in n.get(13, "") and not told: raise Stop(f"{x}: the font does not name the SIL Open Font License. Write its licence down first")
         if "/style-" in x or "/emoji" in x: registered(x)
-        out.append(row("font-" + Path(x).stem.lower(), "font", n.get(1) or Path(x).stem, [x], dict(OPEN, holder=n.get(0, "")[:160], licenceUrl=n.get(14) or OPEN["licenceUrl"], evidence=f"The name table inside {x}")))
+        out.append(row("font-" + Path(x).stem.lower(), "font", n.get(1) or Path(x).stem, [x], dict(OPEN, holder=(told or n.get(0, ""))[:160], licenceUrl=n.get(14) or OPEN["licenceUrl"], evidence="backend/app/assets/fonts/OFL.txt" if told else f"The name table inside {x}")))
     pictures = lambda rid: [x for x in here if x.startswith(LIVE) and re.fullmatch(rf"[pndl]_{re.escape(rid)}(-[a-z0-9-]+)?\.webp", x[len(LIVE):])]      # noqa: E731
     made = {p.stem for p in (root / MADE / "people").glob("*.json") if not p.name.startswith("w_")} if (root / MADE / "people").is_dir() else set(); ids = busts(root)
     for pid, rid in [*ids.items(), *((r, r) for r in sorted(made - set(ids.values())))]:
         files = [x for x in here if re.fullmatch(rf"{re.escape(PEOPLE + pid)}(-(talk|blink|laugh|wear-[A-Za-z0-9]+))?\.webp", x)] + (pictures(rid) if rid in made else [])
+        site, own = f"landing/public/ring/p_{rid}.webp", f"{LIVE}p_{rid}.webp"
+        if site in here and own in files:      # the website's first page shows the same person as the app, not an older 3D picture of the same name
+            if (root / site).read_bytes() != (root / own).read_bytes(): raise Stop(f"{site}: not our 3D person; copy {own} over it")
+            files.append(site)
         if not files: continue      # a recipe without a picture is not shipped
         if rid not in made: raise Stop(f"{pid}: its recipe {MADE}people/{rid}.json is missing")
         out.append(person(root, pid, rid, files, row))

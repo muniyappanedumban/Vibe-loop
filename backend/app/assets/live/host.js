@@ -1,5 +1,5 @@
 'use strict';
-/* Runs one engine on the whole page and talks with the app. In: LVin({...}) from the phone app, or a message from our own web app. Out: {ready|say|shot|clip|cut|err}.
+/* Runs one engine on the whole page and talks with the app. In: LVin({...}) from the phone app, or a message from our own web app. Out: {ready|say|shot|film|clip|cut|err}. film: how many seconds the clip will be, said when it begins.
    The page has no address to send anything to (its rules allow none): a picture goes back to the app that asked for it, nowhere else. */
 (()=>{
 const S=JSON.parse(document.getElementById('c').textContent),e=ENG.find(q=>q.id===S.k),cv=document.getElementById('v'),cut=document.getElementById('cut'),O=e?fresh(e):{};
@@ -10,15 +10,21 @@ const size=()=>{const w=innerWidth,h=innerHeight,k=min(w/W,h/H),d=min(devicePixe
 /* a touch that means something to the app (an answer, a choice): the app decides what it does */
 LV.act=(n,x)=>{if(!LV.shot)out({act:String(n).slice(0,24),val:typeof x==='number'||typeof x==='boolean'?x:String(x==null?'':x).slice(0,200)});};
 const begin=()=>{if(REAL.includes(e.id)&&!LV.data)return;LV.shot=false;v=new View(e,O,cv).start();v.idle=LV.own||LV.album||LV.data?0:9;};
+/* a drawing that is still waiting for something of its own has nothing to keep yet: S.ready() */
+const notYet=()=>{const q=v&&v.S;if(!q||!q.ready||q.ready())return false;out({err:'wait'});return true;};
 const at=ev=>{const r=cv.getBoundingClientRect();return[(ev.clientX-r.left)/r.width*W,(ev.clientY-r.top)/r.height*H];};
 /* ---- the picture as a file: drawn once more, larger, without buttons ---- */
 function shot(){const c=CV(1080,1440),k=[v.cv,v.x];try{LV.shot=true;v.cv=c.c;v.x=c.x;v.draw();}finally{v.cv=k[0];v.x=k[1];LV.shot=false;}v.draw();return c.c.toDataURL('image/jpeg',.92);}
 /* ---- a few seconds as a clip, only where the phone can write mp4 ---- */
 const MP4=['video/mp4;codecs=avc1.42E01E','video/mp4'].find(t=>{try{return typeof MediaRecorder!=='undefined'&&cv.captureStream&&MediaRecorder.isTypeSupported(t);}catch(q){return false;}})||'';
-function clip(sec,most=10){if(rec||!MP4)return;const B0=[];try{rec=new MediaRecorder(cv.captureStream(30),{mimeType:MP4,videoBitsPerSecond:6e6});}catch(q){rec=null;out({err:'clip'});return;}LV.shot=true;
+/* and with a recorded voice in it, where the phone can write both together. The recording is opened here, played into the film only (nobody hears it now) and let go of */
+const AC=window.AudioContext||window.webkitAudioContext,MP4S=MP4&&AC&&AC.prototype.createMediaStreamDestination?['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1.42E01E,opus'].find(t=>{try{return MediaRecorder.isTypeSupported(t);}catch(q){return false;}})||'':'';
+async function voice(u){if(!MP4S||typeof u!=='string'||u.length>8e6||!/^data:audio\/[\w.+-]+[^,]{0,60};base64,/.test(u))return null;let A=null;try{A=new AC();await Promise.race([A.resume(),new Promise(z=>setTimeout(z,1200))]);if(A.state!=='running')throw 0;const s=atob(u.slice(u.indexOf(',')+1)),b=new Uint8Array(s.length);for(let i=0;i<b.length;i++)b[i]=s.charCodeAt(i);return{A,b:await A.decodeAudioData(b.buffer),to:A.createMediaStreamDestination()};}catch(q){if(A)A.close();return null;}}
+function clip(sec,most=10,say=null){if(rec||!MP4){if(say)say.A.close();return;}const B0=[],end=()=>{rec=null;LV.shot=false;LV.film=false;LV.clock=null;if(say)say.A.close();};sec=clamp(sec,2,most);try{const s=cv.captureStream(30);if(say)s.addTrack(say.to.stream.getAudioTracks()[0]);rec=new MediaRecorder(s,{mimeType:say?MP4S:MP4,videoBitsPerSecond:6e6,...(say?{audioBitsPerSecond:128e3}:{})});}catch(q){end();out({err:'clip'});return;}LV.shot=true;LV.film=true;out({film:sec});
+  if(say){const q=v.S.voice(),t0=say.A.currentTime+.05;for(let t=q.at;t<sec;t+=max(.5,q.again)){const n=say.A.createBufferSource();n.buffer=say.b;n.connect(say.to);n.start(t0+t);}LV.clock=()=>max(0,say.A.currentTime-t0);}
   rec.ondataavailable=q=>{if(q.data&&q.data.size)B0.push(q.data);};
-  rec.onstop=()=>{rec=null;LV.shot=false;const f=new FileReader();f.onload=()=>out({clip:f.result,w:cv.width,h:cv.height,sec});f.onerror=()=>out({err:'clip'});f.readAsDataURL(new Blob(B0,{type:'video/mp4'}));};
-  rec.onerror=()=>{rec=null;LV.shot=false;out({err:'clip'});};rec.start();setTimeout(()=>{if(rec&&rec.state!=='inactive')rec.stop();},clamp(sec,2,most)*1000);}
+  rec.onstop=()=>{const heard=!!say;end();const f=new FileReader();f.onload=()=>out({clip:f.result,w:cv.width,h:cv.height,sec,voice:heard});f.onerror=()=>out({err:'clip'});f.readAsDataURL(new Blob(B0,{type:'video/mp4'}));};
+  rec.onerror=()=>{end();out({err:'clip'});};rec.start();setTimeout(()=>{if(rec&&rec.state!=='inactive')rec.stop();},sec*1000);}
 /* ---- the person helps with the cut: paint what belongs to them, or what does not ---- */
 const showCut=()=>{const x=cut.getContext('2d');cut.width=720;cut.height=960;x.drawImage(Mine.photo.c,0,0,720,960);x.fillStyle='rgba(10,12,30,.72)';x.fillRect(0,0,720,960);const b=img('p_me');if(b)x.drawImage(b,0,0,720,960);};
 const paint=ev=>{const[X,Y]=at(ev);Mine.dab(X,Y,fix==='keep');const x=cut.getContext('2d');x.fillStyle=fix==='keep'?'rgba(80,240,170,.45)':'rgba(255,80,110,.45)';x.beginPath();x.arc(X*2,Y*2,32,0,TAU);x.fill();};
@@ -42,10 +48,10 @@ window.LVin=async m=>{try{
   else if(Array.isArray(m.album))await album(m.album);
   if(m.fix!==undefined&&Mine.photo){fix=m.fix==='keep'||m.fix==='drop'?m.fix:null;cut.style.display=fix?'block':'none';if(fix)showCut();else{LV.turn++;begin();}}
   if(v&&LV.run==='still'&&(m.data||m.o||m.say))v.idle=-2;      // something new: a standing picture moves for a moment, until it shows it
-  if(m.again)begin();if(m.shot&&v)out({shot:shot(),w:1080,h:1440});if(m.clip){const S0=v&&v.S;if(S0&&S0.len){S0.again();clip(S0.len(),30);}else clip(+m.clip||5);}
+  if(m.again)begin();if(m.shot&&v&&!notYet())out({shot:shot(),w:1080,h:1440});if(m.clip&&!notYet()){const S0=v&&v.S,s=m.voice&&S0&&S0.voice&&S0.voice()?await voice(m.voice):null;if(S0&&S0.len){S0.again();clip(S0.len(),30,s);}else clip(+m.clip||5);}
 }catch(q){out({err:m&&(m.photo||m.album)?'photo':'page'});}};
 if(!window.ReactNativeWebView)addEventListener('message',ev=>{if(ev.source!==window.parent||!S.from.includes(ev.origin))return;parent0=ev.origin;let m;try{m=JSON.parse(ev.data);}catch(q){return;}if(m&&m.hello){hello();return;}window.LVin(m);});
-const hello=()=>out({ready:true,clips:!!MP4,gl:!!GLX.init()});
+const hello=()=>out({ready:true,clips:!!MP4,sound:!!MP4S,gl:!!GLX.init()});
 /* ---- touch and keys ---- */
 cv.onpointerdown=ev=>{if(!v)return;cv.setPointerCapture(ev.pointerId);const p=at(ev);v.user(p[0],p[1],0);v.user(p[0],p[1],1);if(!seen){seen=true;out({used:true});}};cv.onpointermove=ev=>{if(v&&v.p.d&&v.p.real){const p=at(ev);v.user(p[0],p[1],1);}};cv.onpointerup=cv.onpointercancel=ev=>{if(v&&v.p.d){const p=at(ev);v.user(p[0],p[1],0);}};
 cv.onkeydown=ev=>{if(!v)return;const d={ArrowLeft:[-12,0],ArrowRight:[12,0],ArrowUp:[0,-12],ArrowDown:[0,12]}[ev.key];if(d){v.user(clamp(v.p.x+d[0],0,W),clamp(v.p.y+d[1],0,H),1);ev.preventDefault();}else if((ev.key==='Enter'||ev.key===' ')&&!ev.repeat){v.user(v.p.x,v.p.y,1);ev.preventDefault();}};cv.onkeyup=ev=>{if(v&&v.p.d)v.user(v.p.x,v.p.y,0);};

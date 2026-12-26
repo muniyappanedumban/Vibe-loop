@@ -61,7 +61,7 @@ async function decryptAll(convId: string, ms: Msg[]) {
   useChat.setState(s => ({ msgs: { ...s.msgs, [convId]: (s.msgs[convId] ?? []).map(m => (out[m.id] !== undefined ? { ...m, ...words(out[m.id]), ...(unv[m.id] ? { unverified: true } : {}), ...(keyNote[m.id] ? { keyState: keyNote[m.id] } : {}) } : m)) } }));
 }
 
-export type CUser = { id: string; handle: string; name: string; hue: number; bio?: string; verified?: boolean; mood?: number | null; close?: boolean; bestie?: boolean; since?: number; avatar?: string | null; lastSeen?: number | null; flame?: number; moodDrop?: { moji: number; text?: string } | null };
+export type CUser = { id: string; handle: string; name: string; hue: number; bio?: string; verified?: boolean; mood?: number | null; close?: boolean; bestie?: boolean; since?: number; avatar?: string | null; lastSeen?: number | null; flame?: number; /** the last day I wrote to them, and they to me (friendRings) */ wrote?: [number | null, number | null]; moodDrop?: { moji: number; text?: string } | null };
 export type ChatPrivacy = { offered: boolean; chosen: number | null; inForce: boolean; since?: number | null; options: number[]; words?: string };   // R44 #4 (vibeloop2 4e811732)
 /** The chat list. A big group brings its first members and memberCount (R164, chat/groupMembers.ts); a server without the members table sends everybody. */
 const CONVS = `/conv?memberLimit=${MEMBER_PAGE}`;
