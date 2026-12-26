@@ -11,13 +11,14 @@ import { Icon } from '../../components/Icon';
 import { inDigits, inr, validINPhone, clockTime, dateTime } from '../../lib/locale';
 import { t as $t, useSwitch } from '../../lib/config';
 import { PhoneField } from '../../components/PhoneField';
+import { LocationPicker } from '../../components/LocationPicker';
 import { PaySheet } from '../../components/PaySheet';
 import { openPaymentResult } from '../../lib/payResult';
 import { SellerPay } from '../../components/DirectPay';
 import { When } from '../MyPlans';
 import { cancelWords, cartStop, nextQty, openPay, PIN, reachWord, wayStop } from '../../shop/rules';
 import { shop, usePart, useShop } from '../../shop/api';
-import type { AddressReach, Cart, Line, Order, Pay } from '../../shop/types';
+import type { Address, AddressReach, Cart, Line, Order, Pay } from '../../shop/types';
 import { ShopDoor } from '../../components/engines/live27/shop';
 import { MoreForLess, useWarm } from '../../components/WarmLook';
 import { AddressHelp, CarryHelp, ForgotSomething } from '../../handy/live/Shop';
@@ -75,17 +76,20 @@ function SavedForLater({ rev, busy, onMove, onOpen }: { rev: number; busy: boole
       right={<Chip label={$t('app.shop.move_cart', 'Move to cart')} onPress={busy || p.stock === 0 ? undefined : () => onMove(p.id)} />} />)}</Card></View>;
 }
 
-const NEW = { label: '', name: '', phone: '', text: '', pin: '' };
+const NEW: Omit<Address, 'id'> = { label: '', name: '', phone: '', text: '', pin: '' };
 function Addresses({ now, onPick, onErr }: { now: string | null; onPick: (id: string) => void; onErr: (m: string) => void }) {
   const { d, load, state } = useLoad(() => shop.addresses(), []); const reachOn = useSwitch('shopAddressReach'); const [reach, setReach] = useState<AddressReach[]>([]);      // shopAddressReach (OFF): each address says at once if the cart's stores deliver there
   useEffect(() => { if (reachOn && d) shop.reach().then(r => setReach(r.items)).catch(() => setReach([])); }, [reachOn, d]);
   const said = (id: string) => { const r = reach.find(x => x.id === id); return r ? reachWord(r.stores, $t) : null; }; const [f, setF] = useState<typeof NEW | null>(null); const [busy, setBusy] = useState(false);
+  const pinOn = useSwitch('pinMove'); const [pinAsk, setPinAsk] = useState(false);      // pinMove (OFF): the exact door on the map, for the driver
   const ok = !!f && f.name.trim().length > 1 && validINPhone(f.phone) && f.text.trim().length > 5 && PIN.test(f.pin);
   const run = async (fn: () => Promise<unknown>) => { if (busy) return; setBusy(true); try { await fn(); } catch (e) { onErr(failed(e)); } finally { setBusy(false); } };
   const save = () => run(async () => { if (!f) return; const a = await shop.addAddress({ ...f, label: f.label.trim() || $t('app.shop.home_label', 'Home'), name: f.name.trim(), text: f.text.trim(), phone: `+91${inDigits(f.phone)}` }); setF(null); await load(); onPick(a.id); });
   return <Card style={gap}>{state}{d?.map(a => <Row key={a.id} icon={a.id === now ? 'check' : 'pin'} title={a.label} sub={`${a.name}, ${a.text}, ${a.pin}${said(a.id) ? `\n${said(a.id)!.text}` : ''}`} onPress={() => onPick(a.id)} right={a.id === now ? <Text style={{ color: linkInk(), fontWeight: '700' }}>{$t("app.screens.shop.Buy.chosen", "Chosen")}</Text> : <Chip label={$t("app.screens.shop.Buy.remove", "Remove")} onPress={() => run(async () => { await shop.dropAddress(a.id); await load(); })} />} />)}
     {f ? <View style={gap}><Field label={$t("app.screens.shop.Buy.name_for_this_address", "Name for this address")} placeholder={$t("app.screens.shop.Buy.home_work", "Home, Work")} value={f.label} maxLength={30} onChangeText={label => setF({ ...f, label })} /><Field label={$t("app.screens.shop.Buy.who_receives_it", "Who receives it")} value={f.name} maxLength={80} autoComplete="name" onChangeText={name => setF({ ...f, name })} />
       <PhoneField value={f.phone} onChange={phone => setF({ ...f, phone })} /><Field label={$t("app.screens.shop.Buy.house_street_town", "House, street, town")} value={f.text} maxLength={300} multiline onChangeText={text => setF({ ...f, text })} /><AddressHelp text={f.text} /><Field label={$t("app.screens.shop.Buy.pin_code", "PIN code")} value={f.pin} maxLength={6} keyboardType="number-pad" onChangeText={x => setF({ ...f, pin: x.replace(/\D/g, '') })} />
+      {pinOn ? <Btn small kind="ghost" icon="pin" style={{ alignSelf: 'flex-start', marginBottom: S.sm }} title={f.lat != null ? $t("app.screens.shop.Buy.pin_set", "Pin is on the map. Change it") : $t("app.screens.shop.Buy.pin_put", "Put the pin on the map")} onPress={() => setPinAsk(true)} /> : null}
+      {pinAsk ? <LocationPicker visible exact current={f.lat != null && f.lng != null ? { place: f.text.trim().slice(0, 80) || f.label || f.name, lat: f.lat, lng: f.lng, approximate: false } : null} onClose={() => setPinAsk(false)} onPick={p => { setPinAsk(false); setF({ ...f, lat: p?.lat ?? null, lng: p?.lng ?? null }); }} /> : null}
       <Text style={[T.small, { marginBottom: S.md }]}>{$t("app.screens.shop.Buy.only_the_shops_and_drivers_of_your_order", "Only the shops and drivers of your order see this, and only while they need it.")}</Text>
       <View style={wrap}><Btn small title={$t("app.screens.shop.Buy.save", "Save")} disabled={!ok || busy} onPress={save} /><Btn small kind="ghost" title={$t("app.screens.shop.Buy.cancel", "Cancel")} onPress={() => setF(null)} /></View></View>
       : d ? <Btn small kind="ghost" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t("app.screens.shop.Buy.add_an_address", "Add an address")} onPress={() => setF(NEW)} /> : null}</Card>;
