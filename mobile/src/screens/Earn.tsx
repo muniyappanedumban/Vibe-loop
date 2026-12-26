@@ -182,7 +182,7 @@ function StatementView() {
     <View style={{ marginTop: S.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Btn small kind="ghost" title={$t('app.screens.Earn.prev', '‹ Prev')} onPress={() => setMonth(shiftMonth(month, -1))} />
-        <Text style={{ fontWeight: '800', color: C.ink, fontSize: vfs(16) }}>{monthName(month)}</Text>
+        <Text style={{ flexShrink: 1, textAlign: 'center', fontWeight: '800', color: C.ink, fontSize: vfs(16) }}>{monthName(month)}</Text>
         <Btn small kind="ghost" title={$t("app.screens.Earn.next", "Next ›")} disabled={month >= thisMonth()} onPress={() => setMonth(shiftMonth(month, 1))} />
       </View>
       {err ? <LoadError msg={err} onRetry={() => setN(n + 1)} style={{ marginTop: 8 }} /> : null}
