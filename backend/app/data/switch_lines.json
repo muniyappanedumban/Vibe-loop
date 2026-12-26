@@ -6487,5 +6487,6 @@
   "shopCookSteps": {"name": "See your food being made", "line": "People see when the kitchen starts and when it is ready, and are told once if it runs late."},
   "shopCookFirst": {"name": "Put an order first", "line": "The kitchen marks one order to be made before the others."},
   "shopGroupCart": {"name": "Order together from one store", "line": "In a chat everyone adds products of one store to one list. One person takes it into the cart and pays."},
-  "shopQuickCheckout": {"name": "Quick checkout", "line": "People who ordered before see address, delivery and payment as last time on one page with one button."}
+  "shopQuickCheckout": {"name": "Quick checkout", "line": "People who ordered before see address, delivery and payment as last time on one page with one button."},
+  "myBookings": {"name": "All my bookings", "line": "One page with everything a person booked: food, orders, tables, helpers, rides, parcels and trips, coming and earlier."}
 }
