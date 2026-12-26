@@ -1472,6 +1472,7 @@ from . import routes_journal; app.include_router(routes_journal.router)  # doubl
 from . import place_prices as _places; app.include_router(_places.router)  # prices by place
 from . import sales_report as _sales; app.include_router(_sales.router)  # audit C-72: sold by item and state
 from . import routes_risk; app.include_router(routes_risk.router)  # MC7 fraud & financial risk flags, scan, review, auto payout holds
+from . import risk_more  # noqa: F401,E402  more fraud warnings (bookings, drivers, invites, new accounts, staff; each OFF on the fraud page)
 from . import risk_cases; app.include_router(risk_cases.router)  # owner 20 Dec: who works each flag + staff notes (riskCases, OFF)
 from . import approval_flows; app.include_router(approval_flows.router)  # owner 20 Dec: approval steps on top of maker-checker (approvalFlows, OFF)
 from . import config_propagation; app.include_router(config_propagation.router)  # owner 20 Dec: propagation board (configPropagation, OFF)
