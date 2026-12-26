@@ -22,8 +22,10 @@ the rules below. Nothing found in one category ever shows in another.
 Under 18: the viewer sees no jobs, stays or ads; and an adult sees no under-18 person they aren't already connected to.
 India-only: every place-like result is from the Indian data the app holds; there is no foreign source.
 History: saved like /search/v2 unless private=1 or history is paused (search_ux). Report: each item carries what POST /speakup needs."""
+from contextvars import ContextVar
+from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, or_, select, text
+from sqlalchemy import case, func, or_, select, text
 from sqlalchemy.orm import Session
 from .config_resolver import BASE
 from .db import get_db
@@ -42,6 +44,7 @@ for _t, _k in TAB_SWITCH.items():
     BASE["features"].setdefault(_k, _t != "audio"); META[_k] = ("core", "vibeloop9", "normal", ["unifiedSearch"])
 BASE["features"].setdefault("searchPaging", False); META["searchPaging"] = ("core", "vibeloop9", "normal", ["unifiedSearch"])   # R187: page=N on one category, no repeats
 BASE["features"].setdefault("searchNoneHelp", False); META["searchNoneHelp"] = ("core", "vibeloop8", "normal", ["unifiedSearch"])   # UX lane 1: no results → fewer words, close names, popular now (app only; words the server already gives)
+BASE["features"].setdefault("searchBestFirst", False); META["searchBestFirst"] = ("core", "vibeloop10", "normal", ["unifiedSearch"])      # owner 26 Dec: best match first, and a typing slip finds what was meant
 router = APIRouter()
 CATS = ("people", "creators", "posts", "flicks", "blinks", "hashtags", "groups", "hoods", "places", "travel", "food", "stays", "events", "jobs", "ads",
         "businesses", "products", "services", "offers", "partnerships", "audio", "helpers", "orders")      # R169 s10: business search is part of this one search, not a second one
@@ -55,6 +58,14 @@ REPORT = {"people": "user", "creators": "user", "posts": "post", "flicks": "post
 def _on(db: Session, u: M.User, k: str) -> bool:
     from .realtime import feature
     return feature(db, u, k)
+
+
+SORT: ContextVar[str] = ContextVar("vl_search_sort", default="best")
+def _first(db: Session, u: M.User, col, q: str, *then) -> tuple:
+    """searchBestFirst (OFF: the order as before). Called exactly that, then beginning with it, then a word in it that begins with it; `then` decides between equals. sort=new: only `then`."""
+    if SORT.get() == "new" or not _on(db, u, "searchBestFirst"): return then
+    from .routes_search2 import esc
+    c, e = func.lower(col), esc(q); return (case((c == q, 0), (c.like(f"{e}%", escape="\\"), 1), (c.like(f"% {e}%", escape="\\"), 2), else_=3), *then)
 
 
 def _minor(u: M.User) -> bool:
@@ -120,7 +131,7 @@ def _groups(db, u, q, n):
     from .routes_search2 import esc
     from .leaving import Leaving
     rows = db.scalars(select(M.Conv).where(M.Conv.group == True, M.Conv.visibility == "public", func.lower(M.Conv.title).like(f"%{esc(q)}%", escape="\\"))  # noqa: E712
-                      .order_by(M.Conv.last_at.desc().nulls_last()).limit(n * 3)).all()
+                      .order_by(*_first(db, u, M.Conv.title, q, M.Conv.last_at.desc().nulls_last())).limit(n * 3)).all()
     banned = set(db.scalars(select(M.GroupBan.conv_id).where(M.GroupBan.user_id == u.id))) if rows else set()
     from .routes_groups import closed, settings
     lv = Leaving(db, u.id).load({settings(c)["owner"] for c in rows})
@@ -152,7 +163,7 @@ def _events(db, u, q, n):
     from .leaving import away_sql
     from .routes_search2 import esc
     rows = db.scalars(select(M.LiveEvent).where(func.lower(M.LiveEvent.title).like(f"%{esc(q)}%", escape="\\"), M.LiveEvent.status.in_(("live", "scheduled", "planned")),
-                                                 M.LiveEvent.audience == "public", away_sql(M.LiveEvent.author_id, u.id)).order_by(M.LiveEvent.id.desc()).limit(n)).all()
+                                                 M.LiveEvent.audience == "public", away_sql(M.LiveEvent.author_id, u.id)).order_by(*_first(db, u, M.LiveEvent.title, q, M.LiveEvent.id.desc())).limit(n)).all()
     ok = _authors_ok(db, u, {e.author_id for e in rows})
     return [{"id": e.id, "title": e.title, "status": e.status} for e in rows if e.author_id in ok]
 
@@ -163,7 +174,7 @@ def _jobs(db, u, q, n):
     from .routes_search2 import esc
     J = M.JobPost; like = f"%{esc(q)}%"
     rows = db.scalars(select(J).where(J.status == "open", or_(func.lower(J.title).like(like, escape="\\"), func.lower(J.place).like(like, escape="\\")),
-                                      away_sql(J.owner_id, u.id)).order_by(J.created_at.desc()).limit(n)).all()
+                                      away_sql(J.owner_id, u.id)).order_by(*_first(db, u, J.title, q, J.created_at.desc())).limit(n)).all()
     ok = _authors_ok(db, u, {j.owner_id for j in rows})
     return [{"id": j.id, "title": j.title, "place": j.place, "district": j.district} for j in rows if j.owner_id in ok]
 
@@ -183,7 +194,7 @@ def _businesses(db, u, q, n, category: str = ""):
     from .routes_search2 import esc
     like = f"%{esc(q)}%"; w = [A.status == "verified", or_(func.lower(A.business_name).like(like, escape="\\"), func.lower(A.category).like(like, escape="\\"))]
     if category: w.append(func.lower(A.category) == category.lower())
-    out = []; rows = db.scalars(select(A).where(*w).order_by(A.business_name).limit(n * 3)).all(); ok = _authors_ok(db, u, {a.owner_id for a in rows})
+    out = []; rows = db.scalars(select(A).where(*w).order_by(*_first(db, u, A.business_name, q, A.business_name)).limit(n * 3)).all(); ok = _authors_ok(db, u, {a.owner_id for a in rows})
     for a in rows:
         if a.owner_id in ok and (p := visible(db, a, u)): out.append({"id": a.id, "name": a.business_name, "category": a.category, **public_json(db, a, p, u, True)})
     return out[:n]
@@ -195,7 +206,7 @@ def _products(db, u, q, n):
     from .routes_search2 import esc
     like = f"%{esc(q)}%"; P = M.Product
     from .leaving import away_sql
-    rows = db.scalars(select(P).where(P.active == True, P.demo == False, away_sql(P.creator_id, u.id), or_(func.lower(P.title).like(like, escape="\\"), func.lower(P.desc).like(like, escape="\\"))).order_by(P.at.desc()).limit(n * 3)).all()  # noqa: E712
+    rows = db.scalars(select(P).where(P.active == True, P.demo == False, away_sql(P.creator_id, u.id), or_(func.lower(P.title).like(like, escape="\\"), func.lower(P.desc).like(like, escape="\\"))).order_by(*_first(db, u, P.title, q, P.at.desc())).limit(n * 3)).all()  # noqa: E712
     ok = _authors_ok(db, u, {p.creator_id for p in rows})
     return [{"id": p.id, "title": p.title, "price": p.price, "currency": p.currency, "kind": p.kind, "sellerId": p.creator_id} for p in rows if p.creator_id in ok][:n]
 
@@ -208,7 +219,7 @@ def _services(db, u, q, n):
     like = f"%{esc(q)}%"
     from .leaving import away_sql
     rows = db.scalars(select(LoopPost).where(LoopPost.module == "loopServices", LoopPost.side == "glow", LoopPost.status == "open", away_sql(LoopPost.owner_id, u.id),
-                                             or_(func.lower(LoopPost.title).like(like, escape="\\"), func.lower(LoopPost.about).like(like, escape="\\"))).order_by(LoopPost.at.desc()).limit(n * 3)).all()
+                                             or_(func.lower(LoopPost.title).like(like, escape="\\"), func.lower(LoopPost.about).like(like, escape="\\"))).order_by(*_first(db, u, LoopPost.title, q, LoopPost.at.desc())).limit(n * 3)).all()
     ok = _authors_ok(db, u, {p.owner_id for p in rows})
     return [{"id": p.id, "title": p.title, "kind": p.kind, "area": p.area} for p in rows if p.owner_id in ok][:n]
 
@@ -266,14 +277,14 @@ def finders():
 @router.get("/search/all")
 def search_all(q: str = Query(..., min_length=1, max_length=60), cats: str = Query("", max_length=300), limit: int = Query(5, ge=1, le=20), private: bool = False,
                businessCategory: str = Query("", max_length=40), page: int = Query(0, ge=0, le=9), tab: str = Query("", max_length=20),
-               author: str = Query("", max_length=40),
+               author: str = Query("", max_length=40), sort: Literal["best", "new"] = "best",
                u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Every category asked (or those in cats=a,b), up to `limit` each. A category that fails is named in "failed", the rest still come."""
     if not _on(db, u, "unifiedSearch"): raise HTTPException(404, "Not available")
     from .ratelimit import enforce_write
     enforce_write("search", u.id, "", db, u)
     from .routes_search2 import norm
-    qq = norm(q).lstrip("#@")
+    qq = norm(q).lstrip("#@"); began = __import__("time").perf_counter()
     if not qq: return {"q": q, "results": {}, "failed": []}
     short = len(qq) < MIN_LIKE      # one letter: only names and tags that start with it (their indexes); LIKE '%q%' would read the other tables whole
     if tab and tab != "all":
@@ -289,8 +300,8 @@ def search_all(q: str = Query(..., min_length=1, max_length=60), cats: str = Que
         if len(want) != 1: raise HTTPException(400, "Ask for one category to see more")
         enforce_write("search_page", u.id, "", db, u)      # a late page reads up to ten times the rows of the first
     out, failed, F, more = {}, [], finders(), {}
-    alts = _indic_alts(db, u, qq)
-    for c in ([c for c in want if c in ONE_LETTER] if short else want):
+    alts = _indic_alts(db, u, qq); SORT.set(sort)
+    def one(c: str, words: str, alts=()) -> None:
         sp = db.begin_nested()
         try:
             n = limit * (page + 1) + 1 if paging else limit      # OFF: exactly the query as before
@@ -298,7 +309,7 @@ def search_all(q: str = Query(..., min_length=1, max_length=60), cats: str = Que
                 if c == "businesses": return _businesses(db, u, text, n, businessCategory)
                 if author: return _posts(db, u, text, n, video=c == "flicks", audio=c == "audio", author=author)
                 return F[c](db, u, text, n)
-            items = find(qq)
+            items = find(words)
             if alts and c in INDIC_CATS and len(items) < n: items = _with_alts(items, (find(a) for a in alts), n)
             if c in POST_CATS and items:      # R193: adult-marked posts this viewer may not see (empty set while adultBlock is OFF)
                 from .adult_posts import hidden_for
@@ -309,12 +320,25 @@ def search_all(q: str = Query(..., min_length=1, max_length=60), cats: str = Que
         except Exception:
             sp.rollback(); failed.append(c)
             import logging; from .log_safe import one_line; logging.getLogger("vibeloop.search_all").exception("search category %s failed", one_line(c))
+    for c in ([c for c in want if c in ONE_LETTER] if short else want): one(c, qq, alts)
+    instead = None
+    if not page and not author and not any(out.values()) and _on(db, u, "searchBestFirst"):      # nothing at all: the nearest word that is known, and the answer says so
+        from .search_categories import nearest
+        if instead := nearest(db, u, qq):
+            for c in want: one(c, instead)
+    top = None
+    if not page and not author and _on(db, u, "searchCategories"):      # top categories that fit (search_categories, OFF)
+        from .search_categories import fits
+        sp = db.begin_nested()
+        try: top = fits(db, u, instead or qq, alts); sp.commit()
+        except Exception: sp.rollback(); failed.append("categories"); __import__("logging").getLogger("vibeloop.search_all").exception("the categories of a search failed")
     from . import search_ux
+    if not page and not author: search_ux.log_one(db, u, qq, "glow", sum(map(len, out.values())), any(str(x.get(k) or "").strip().lower().lstrip("#@") == qq for v in out.values() for x in v if isinstance(x, dict) for k in ("name", "title", "handle", "tag")), int((__import__("time").perf_counter() - began) * 1000), private)      # so what is trending counts this search too
     if not private and any(out.values()) and not search_ux.prefs(u)["historyPaused"]:
         from .routes_search2 import save_history
         save_history(db, u, qq, "glow")
     db.commit()
-    return {"q": qq, "results": out, "failed": failed, "marks": {c: MARK[c] for c in out if c in MARK}, "emptyMark": EMPTY, **({"page": page, "more": more} if paging else {})}
+    return {"q": qq, "results": out, "failed": failed, "marks": {c: MARK[c] for c in out if c in MARK}, "emptyMark": EMPTY, **({"page": page, "more": more} if paging else {}), **({"categories": top} if top else {}), **({"instead": instead} if instead and any(out.values()) else {})}
 
 
 MIN_LIKE, ONE_LETTER = 2, ("people", "creators", "hashtags")      # the shortest query every category is searched for, and what a shorter one finds

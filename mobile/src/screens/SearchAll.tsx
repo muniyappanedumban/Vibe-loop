@@ -17,6 +17,8 @@ import { searchLook } from '../lib/searchSkyline';
 import { Icon } from '../components/Icon';
 import { clearRecent, loadRecent, removeRecent, saveRecent } from '../lib/recentSearches';
 import { noResultHelp, withRecent } from '../lib/recentSearchList';
+import { FitCategories, TopCategories } from '../components/TopCategories';
+import { goes, type Cat, type Fits } from '../lib/topCategories';
 
 const K = 'app.screens.SearchAll.';
 const TITLES: Record<string, string> = {
@@ -24,7 +26,7 @@ const TITLES: Record<string, string> = {
   places: 'Places', travel: 'Travel', food: 'Food', stays: 'Stays', events: 'Events', jobs: 'Jobs', ads: 'Sponsored',
   businesses: 'Businesses', products: 'Products', services: 'Services', offers: 'Offers', partnerships: 'Creator partnerships', audio: 'Audio',
 };
-type Answer = { q: string; results: Record<string, any[]>; failed: string[]; marks?: Record<string, string>; emptyMark?: string; more?: Record<string, boolean> };
+type Answer = { q: string; results: Record<string, any[]>; failed: string[]; /** top categories that fit (searchCategories, OFF) */ categories?: Fits; /** nothing was called that: the results are for this word (searchBestFirst, OFF) */ instead?: string; marks?: Record<string, string>; emptyMark?: string; more?: Record<string, boolean> };
 type Extra = { items: any[]; page: number; more: boolean };
 const LAST_PAGE = 9;
 // R187 §2: the tabs; each shows only while its switch is on (the server refuses a tab that's off and leaves its kinds out of All)
@@ -63,11 +65,12 @@ export function SearchAll({ navigation, route }: any) {
   const remember = (text: string) => { if (priv || !text.trim()) return; const next = withRecent(mine, text); setMine(next); saveRecent(account, next); };
   // R187: "Show more" for one kind (features.searchPaging, OFF): the next page of that kind only; a result already shown is never shown again.
   const paging = useConfig(s => (s.cfg.features as any).searchPaging === true);
+  const bestOn = feats?.searchBestFirst === true; const [sort, setSort] = useState<'best' | 'new'>('best'); const bySort = bestOn && sort === 'new' ? '&sort=new' : '';
   const [extra, setExtra] = useState<Record<string, Extra>>({}); const [busy, setBusy] = useState('');
   const shownQ = useRef(''); useEffect(() => { setExtra({}); shownQ.current = d?.q ?? ''; }, [d]);
   const showMore = (c: string) => { if (!d || busy) return;
     const page = (extra[c]?.page ?? 0) + 1; if (page > LAST_PAGE) return; const asked = d.q; setBusy(c);
-    call<Answer>('GET', `/search/all?q=${encodeURIComponent(d.q)}&cats=${c}&limit=5&page=${page}${author ? `&author=${encodeURIComponent(author)}` : ''}${priv ? '&private=1' : ''}`)
+    call<Answer>('GET', `/search/all?q=${encodeURIComponent(d.instead ?? d.q)}&cats=${c}&limit=5&page=${page}${bySort}${author ? `&author=${encodeURIComponent(author)}` : ''}${priv ? '&private=1' : ''}`)
       // a late answer for an earlier search is dropped
       .then(x => shownQ.current === asked && setExtra(e => { const had = new Set([...(d.results[c] ?? []), ...(e[c]?.items ?? [])].map(i => i.id).filter(Boolean));
         const add = (x.results[c] ?? []).filter(i => !i.id || !had.has(i.id));
@@ -75,10 +78,10 @@ export function SearchAll({ navigation, route }: any) {
       .catch(err2 => show(err2.message, 'err')).finally(() => setBusy('')); };
   useEffect(() => {
     const k = q.trim(); if (!on || k.length < 1 || !online()) { setD(null); return; }
-    let live = true; const t = setTimeout(() => call<Answer>('GET', `/search/all?q=${encodeURIComponent(k)}&limit=5${tab !== 'all' ? `&tab=${tab}` : ''}${author ? `&author=${encodeURIComponent(author)}` : ''}${priv ? '&private=1' : ''}`)
+    let live = true; const t = setTimeout(() => call<Answer>('GET', `/search/all?q=${encodeURIComponent(k)}&limit=5${bySort}${tab !== 'all' ? `&tab=${tab}` : ''}${author ? `&author=${encodeURIComponent(author)}` : ''}${priv ? '&private=1' : ''}`)
       .then(x => { if (live) { setD(x); setErr(''); } }).catch(e => { if (live) setErr(e.message); }), 300);
     return () => { live = false; clearTimeout(t); };
-  }, [q, priv, on, tries, tab, author]);
+  }, [q, priv, on, tries, tab, author, bySort]);
   useEffect(() => {
     const k = q.trim(); if (!on || !k || priv || !online()) { setSugg([]); return; }
     let live = true; const t = setTimeout(() => call<{ kind: string; text: string }[]>('GET', `/search/suggest?q=${encodeURIComponent(k)}`)
@@ -99,6 +102,8 @@ export function SearchAll({ navigation, route }: any) {
   const sk = searchLook(useSkyline('glow'));   // R190 Skyline (choice 1); null while skyline is OFF = today's look
   if (!on) return <Screen><Header title={$t(K + 'title', 'Search')} /><Text style={T.small}>{$t(K + 'off', 'Not available yet.')}</Text></Screen>;
   const cats = d ? Object.keys(d.results).filter(c => d.results[c]?.length) : [];
+  /** A category opens the part it belongs to; posts and businesses are shown right here. */
+  const openCat = (c: Cat) => { const to = goes(c, q); if (!to) return; if ('name' in to) { remember(q); navigation.navigate(to.name, to.params); } else { setTab(tabs.some(x => x.key === to.tab) ? to.tab : 'all'); setQ(to.q); } };
   return (
     <View style={{ flex: 1 }}><Screen keep={place ?? undefined}>
       <SkyTop title={$t(K + 'title', 'Search')} />
@@ -119,10 +124,14 @@ export function SearchAll({ navigation, route }: any) {
       {!q.trim() && mine.length ? <Card style={sk ? sk.card : { marginBottom: S.md }}><Text style={sk ? sk.title : [T.h3, { marginBottom: 6 }]}>{$t(K + 'recent', 'Recent searches')}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{mine.map(r => oneOff ? <View key={'r' + r} style={{ flexDirection: 'row', alignItems: 'center' }}><Chip label={r} onPress={() => setQ(r)} /><IconBtn name="close" size={32} label={$t('app.screens.Connect.remove_recent', 'Remove {q} from recent searches').replace('{q}', r)} onPress={() => dropOne(r)} /></View> : <Chip key={'r' + r} label={r} onPress={() => setQ(r)} />)}</View>
         <Chip label={$t(K + 'clear', 'Clear history')} onPress={clearAll} /></Card> : null}
+      {!q.trim() ? <TopCategories open={openCat} look={sk} /> : null}
       {!q.trim() && trend.length ? <Card style={sk ? sk.card : { marginBottom: S.md }}><Text style={sk ? sk.title : [T.h3, { marginBottom: 6 }]}>{$t(K + 'trending', 'Trending')}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{trend.map(r => <Chip key={'t' + r.q} label={r.q} onPress={() => setQ(r.q)} />)}</View></Card> : null}
       {!q.trim() && !priv ? <PromoSlot placement="search" /> : null}
-      {d && !cats.length ? noneHelp ? <NoneHelp q={d.q} sugg={sugg} trend={trend} pick={setQ} sk={sk} /> : <Card><Text style={T.body}>{$t(K + 'none', 'Nothing found. Try other words.')}</Text></Card> : null}
+      {d?.instead && q.trim() ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginBottom: S.md }]}>{$t(K + 'instead', 'Nothing for “{q}”. Showing “{w}”.').replace('{q}', d.q).replace('{w}', d.instead)}</Text> : null}
+      {bestOn && q.trim() && cats.length ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}><Chip label={$t(K + 'sort_best', 'Best match')} active={sort === 'best'} onPress={() => setSort('best')} /><Chip label={$t(K + 'sort_new', 'Newest')} active={sort === 'new'} onPress={() => setSort('new')} /></View> : null}
+      {q.trim() && d && tab === 'all' && !author ? <FitCategories d={d.categories} open={openCat} look={sk} /> : null}
+      {d && !cats.length && !d.categories?.fits.length ? noneHelp ? <NoneHelp q={d.q} sugg={sugg} trend={trend} pick={setQ} sk={sk} /> : <Card><Text style={T.body}>{$t(K + 'none', 'Nothing found. Try other words.')}</Text></Card> : null}
       {cats.map(c => <Card key={c} style={sk ? sk.card : { marginBottom: S.md }}>
         <Text style={sk ? sk.title : [T.h3, { marginBottom: 6 }]}>{$t(K + c, TITLES[c] ?? c)}</Text>
         {[...d!.results[c], ...(extra[c]?.items ?? [])].filter(x => !(c === 'creators' && tab === 'all' && (d!.results.people ?? []).some((p: any) => p.id === x.id))).map((x, i) => { const l = label(c, x); const to = resultRoute(c, x, feats); return <Row key={`${c}${x.id ?? i}`} title={l.title} sub={l.sub}

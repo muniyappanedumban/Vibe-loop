@@ -6177,5 +6177,13 @@
   "weekRecap": {"name": "Week recap", "line": "Four moving cards about your own week: what you made, your people, your minutes together and your vibe."},
   "avatarMoods": {"name": "Avatar with moods", "line": "A drawn you with eight hairstyles that blinks, winks and laughs. It can become the profile photo."},
   "vibeDeck": {"name": "Vibe deck", "line": "Adults who joined swipe through people who like the same things. Both have to say hi before anybody is told."},
-  "audioRoomPlus": {"name": "Audio room look", "line": "Voice rooms as a stage: rings while somebody speaks, a raised hand to join, and taking turns."}
+  "audioRoomPlus": {"name": "Audio room look", "line": "Voice rooms as a stage: rings while somebody speaks, a raised hand to join, and taking turns."},
+  "searchBestFirst": {
+    "line": "A search shows the best match first, and a typing slip finds the word that was meant.",
+    "name": "Search: Best match first"
+  },
+  "searchCategories": {
+    "line": "A search also shows the categories that fit: popular, trending, new, top rated and related, by counted numbers.",
+    "name": "Search: Top categories"
+  }
 }

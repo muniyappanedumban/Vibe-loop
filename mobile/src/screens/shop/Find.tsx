@@ -116,7 +116,7 @@ function FoundList({ items, kind, navigation }: { items: Found['items']; kind: s
 }
 
 export function ShopSearch({ route, navigation }: any) {
-  const p = route?.params ?? {}; const [f, setF] = useState<Find>({ ...NOTHING, q: String(p.q ?? ''), kind: p.kind ?? null, ...(p.reach ? { reach: p.reach } : {}) }); const [open, setOpen] = useState(false);
+  const p = route?.params ?? {}; const [f, setF] = useState<Find>({ ...NOTHING, q: String(p.q ?? ''), kind: p.kind ?? null, ...(p.reach ? { reach: p.reach } : {}), ...(p.sort ? { sort: p.sort } : {}) }); const [open, setOpen] = useState(false);
   const [d, setD] = useState<Found | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const n = useRef(0); const cmp = usePart('compare'); const picked = useShop(s => s.compare);
   const load = async (more = false) => { const me = ++n.current; setErr(null); setBusy(true);
     try { const r = await shop.find(f, more ? d?.next : null); if (me === n.current) setD(more && d ? { ...r, items: [...d.items, ...r.items.filter(x => !d.items.some(y => y.id === x.id))] } : r); } catch (e) { if (me === n.current) setErr(failed(e)); } finally { if (me === n.current) setBusy(false); } };
