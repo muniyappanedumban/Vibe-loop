@@ -6354,5 +6354,17 @@
   "avatarPeople": {
     "name": "3D people",
     "line": "People can pick one of 24 ready 3D characters with a background colour as their Glow or Hush photo."
-  }
+  },
+  "cleanCut": {"name": "Finer cut-outs", "line": "Stickers and pictures without a background are cut finer, also at hair. Needs its file; without it, as before."},
+  "newBackground": {"name": "New background", "line": "The person in an own photo gets a new background: a colour, another own photo or the colours of a festival."},
+  "enlargePhoto": {"name": "Enlarge a photo", "line": "Makes an own photo twice as wide and high. No detail is made up, and the app says so."},
+  "thingPlaces": {"name": "Things in a photo", "line": "Shows what is in an own photo and where, from eighty kinds of things. Never who somebody is. Needs its file."},
+  "farBlur": {"name": "Blur by distance", "line": "Background blur grows with the distance, as with a big camera. Needs its file; without it, as before."},
+  "pictureCheck": {"name": "Picture check", "line": "Before posting: size, light, sharpness, shape, whose picture it is and what its file says. Hints only."},
+  "brandCheck": {"name": "Brand check", "line": "Looks whether the colours, the logo and the words of a person's brand kit are on their picture."},
+  "soundCheck": {"name": "Sound check", "line": "Says before posting whether a recording is too loud, too quiet or noisy. Hints only, nothing is kept."},
+  "openingGuess": {"name": "First three seconds", "line": "Before posting: an estimate of how strong the start of a video is, with the reasons. No promise of views."},
+  "voiceTurns": {"name": "Whose turn is it", "line": "Splits a talk into Voice 1 and Voice 2 by pauses and loudness. An estimate; it never says who somebody is."},
+  "noteFiner": {"name": "Finer voice notes", "line": "Takes more noise out of voice notes of up to 20 seconds. Needs its file; without it, the usual clean-up."},
+  "secondVoice": {"name": "Second reading voice", "line": "People can hear a text in another voice, in English and Hindi. Needs its program on the server."}
 }

@@ -38,11 +38,12 @@ def _on(db: Session, u: M.User, part: str | None = None):
 
 # ---- looking through a file (runs on the Studio queue) ------------------------------------------------------------------------------------
 
-def quiet_parts(db10: list[float], least: float = 0.8) -> tuple[list[list[float]], bool]:
+def quiet_parts(db10: list[float], least: float = 0.8, floor: float = 0.1) -> tuple[list[list[float]], bool]:
     """Loudness per tenth of a second → the quiet parts, measured against this file's own noise, so a noisy street isn't "never quiet" and a soft
-    voice isn't "always quiet". Second answer: is there no sound to speak of at all."""
+    voice isn't "always quiet". Second answer: is there no sound to speak of at all.
+    floor: the share of the time that is surely quiet; turns_of asks with less, so that a softer second voice is not taken for a pause."""
     if not db10: return [], True
-    s = sorted(db10); low, high = s[len(s) // 10], s[min(len(s) - 1, len(s) * 9 // 10)]
+    s = sorted(db10); low, high = s[int(len(s) * floor)], s[min(len(s) - 1, len(s) * 9 // 10)]
     if high < -50: return [], True
     if high - low < 8: return [], False      # one even noise: what is a pause can't be told, so none is claimed
     line = low + (high - low) * 0.3; out, at = [], None
@@ -314,6 +315,58 @@ def shorts_of(v: dict) -> list[dict]:
 @router.get("/studio/shorts")
 def shorts(url: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u, "shorts"); v = _found(db, u, _files(db, u, [url])).get(url); return {"ready": v is not None, "items": shorts_of(v) if v else []}
+
+
+# ---- before posting: how the film starts, and whose turn it is (page 99: E040, E048) ---------------------------------------------------------
+for _k in ("openingGuess", "voiceTurns"): BASE["features"].setdefault(_k, False); META[_k] = ("glow", "LoopVib15", "normal", ["studioSmart"])
+GREET = re.compile(r"^(hi+|hey+|hello+|hallo|namaste|namaskar\w*|vanakkam|salaam|good (morning|evening|afternoon)|welcome( back)?|வணக்கம்|नमस्ते|नमस्कार|నమస్కారం|നമസ്കാരം|ನಮಸ್ಕಾರ)(?!\w)", re.I)      # not \\b: a vowel sign at the end is no letter to it
+
+
+def _moves(v: dict) -> bool | None:
+    """Do the first pictures of the strip differ? None: they lie too far apart to tell."""
+    import cv2, numpy as np
+    s = v.get("strip") or {}; n, sec = int(s.get("n") or 0), float(v.get("sec") or 0)
+    if any(0 < x <= 3 for x in v.get("shots") or []): return True
+    if n < 2 or sec / n > 1.6: return None
+    p = cv2.imdecode(np.frombuffer(base64.b64decode(s["img"].split(",", 1)[1]), np.uint8), cv2.IMREAD_GRAYSCALE)
+    if p is None: return None
+    w = p.shape[1] // n; first = [p[:, i * w:(i + 1) * w].astype(np.float32) for i in range(min(n, math.ceil(3 * n / sec) + 1))]; return max(float(np.abs(a - b).mean()) for a, b in zip(first, first[1:])) >= 6
+
+
+def opening_of(v: dict) -> dict:
+    """The first three seconds of a film before it is posted, from what look_at found: [{key, ok, says}] and an estimate. What can't be told is left out, not guessed."""
+    rows: list[dict] = []; add = lambda key, ok, yes, no: rows.append({"key": key, "ok": bool(ok), "says": yes if ok else no})      # noqa: E731
+    sec = float(v.get("sec") or 0); wave = v.get("wave") or []
+    if (m := _moves(v)) is not None: add("moves", m, "The picture changes at once", "The picture hardly changes. Start with something that moves")
+    if v.get("silent") or not wave: add("sound", False, "", "It has no sound. Put words on the picture, or a sound")
+    else:
+        a = [x for i, x in enumerate(wave) if i * sec / len(wave) < 3]; mid = statistics.median(x for x in wave); late = next((i * sec / len(wave) for i, x in enumerate(wave) if x >= max(20, mid - 12)), sec)
+        add("sound", late <= 0.8, "The sound begins at once", f"The sound begins only after {min(late, 99):.1f} seconds"); add("loud", max(a) >= mid - 5, "The start is as loud as the rest", "The start is softer than the rest")
+    if words := v.get("words"):
+        add("words", words[0]["at"] <= 1.5, "The first word comes at once", f"The first word comes after {words[0]['at']:.0f} seconds"); add("point", not GREET.match(" ".join(w["w"] for w in words[:3])), "It begins with what it is about", "It begins with a greeting. Say first what people will see")
+    good = sum(r["ok"] for r in rows) / len(rows)
+    return {"estimate": "strong" if good >= 0.8 else "middle" if good >= 0.5 else "weak", "checks": rows, "says": "An estimate from your own film. It is no promise of views."}
+
+
+def _one(db: Session, u: M.User, key: str, url: str) -> dict | None:
+    from .realtime import feature
+    _on(db, u)
+    if feature(db, u, key) is not True: raise HTTPException(404, "Not available")
+    f = _files(db, u, [url]); return _found(db, u, f).get(url)
+
+
+@router.get("/studio/opening")
+def opening(url: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """ready false: ask POST /studio/look for this film first."""
+    v = _one(db, u, "openingGuess", url)
+    if v and not v.get("strip"): raise HTTPException(400, "Choose a video")
+    return {"ready": v is not None, **(opening_of(v) if v else {})}
+
+
+@router.get("/studio/turns")
+def turns(url: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .captions import turns_of
+    v = _one(db, u, "voiceTurns", url); return {"ready": v is not None, **(turns_of(v) if v else {})}
 
 
 # ---- my brand -----------------------------------------------------------------------------------------------------------------------------

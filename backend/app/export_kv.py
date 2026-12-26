@@ -45,6 +45,7 @@ GIVEN = {
     "family": (["{u}", "{u}:*", "*:{u}"], some("state", "rel", "share", "at")),      # my family: the yes between two people, and what I share
     "ownbills": (["{u}"], some("office", "shared")),      # My bills: which ones the office pays, and which are on a Tab in a chat
     "studiomine": (["{u}"], some("off")),      # which parts of the studio they hid for themselves
+    "brand_kit": (["{u}"], some("colours", "font", "logo", "words")),      # Studio extras: their brand kit
     "studiobrand": (["{u}"], some("name", "logo", "colours")),      # Video studio: their own logo, name and colours
     "studiostyle": (["{u}"], lambda v: {"items": [{k: x for k, x in s.items() if k != "was"} for s in v.get("items") or []]}),      # their saved styles
     "studiohist": (["=owner"], lambda v: {"rows": [{k: x.get(k) for k in ("version", "at", "body")} for x in v.get("rows") or []]}),      # earlier versions of their films
