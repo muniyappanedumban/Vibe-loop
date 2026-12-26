@@ -1,7 +1,7 @@
 // The live sky (features.liveSky, OFF; owner yes 26 Dec 2026): the real sky over the person's state behind the greeting: the sun where it stands, the moon with its true face, at night the stars that are up right now.
 // All of it comes from the time and the middle of the state, on the phone; the place of the person is never asked. Weather is only drawn when staff (or a free source the admin switched on) says so. Pure.
 import { crossings, lifted, moon, moonFace, seen, sun, SUN_EDGE } from './astro';
-import { decode, type Star } from './stars';
+import { decode, type Star } from './starsRules';
 
 /** The middle of each state, by its code: near enough for the light of the day (a degree is four minutes). */
 export const STATE_POINT: Record<string, [number, number]> = { JK: [33.8, 75.0], HP: [31.8, 77.3], PB: [31.0, 75.4], CH: [30.73, 76.78], UK: [30.1, 79.2], HR: [29.2, 76.3], DL: [28.65, 77.2], RJ: [26.6, 73.9], UP: [27.0, 80.8], BR: [25.7, 85.6], SK: [27.5, 88.5], AR: [28.0, 94.5], NL: [26.1, 94.4], MN: [24.7, 93.9], MZ: [23.3, 92.8], TR: [23.8, 91.6], ML: [25.5, 91.3], AS: [26.3, 92.8],

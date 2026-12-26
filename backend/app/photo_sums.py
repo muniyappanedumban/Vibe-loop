@@ -1,4 +1,4 @@
-"""Maths steps from a photo (features.mathSteps, OFF; owner yes 26 Dec 2026). The working out happens on the phone (mobile/src/engines/maths.ts). Here is only the reading of a problem from a page of a school book,
+"""Maths steps from a photo (features.mathSteps, OFF; owner yes 26 Dec 2026). The working out happens on the phone (mobile/src/engines/mathsRules.ts). Here is only the reading of a problem from a page of a school book,
 with the free reader on our own server (read_text.py): no model service, the photo is never stored, and what it says is not logged.
   POST /me/maths/photo (a photo) -> {lines: up to six problems as the phone's page writes them}"""
 import re, unicodedata

@@ -1,6 +1,6 @@
 // The reasons of a maths step in words (maths.ts says only which one it is). A child of class 5 should be able to read each of them.
 import { t as $t } from '../lib/config';
-import type { Fault, Why } from './maths';
+import type { Fault, Why } from './mathsRules';
 
 const K = 'app.engines.mathWords.';
 const WORDS: Record<string, () => string> = {

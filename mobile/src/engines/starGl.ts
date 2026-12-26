@@ -1,6 +1,6 @@
 // Draws the star map with the phone's graphics chip: the dome with the Milky Way, the figures, the stars, the planets, the moon with its true face. The stars never move in the table; only three
 // arrows (where east, north and up are) change with the time, so a frame costs almost nothing. The same soft lens as onGlass() in stars.ts, so that names stand where the stars are.
-import type { Hold, Star } from './stars';
+import type { Hold, Star } from './starsRules';
 
 const RAD = Math.PI / 180; type V3 = [number, number, number];
 /** East, north and up as seen from the stars: a direction in the table (a unit arrow) times these three gives the direction here and now. */

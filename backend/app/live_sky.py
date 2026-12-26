@@ -1,5 +1,5 @@
 """Live sky (features.liveSky, OFF; owner yes 26 Dec 2026): the real sky over a person's state behind the greeting. The sun, the moon and the stars are worked out on the phone from the time and
-the middle of the state (mobile/src/engines/sky.ts); no place of a person is read here, only the state in the profile. Works without any key: the weather is what our staff set for a state, for some hours.
+the middle of the state (mobile/src/engines/skyRules.ts); no place of a person is read here, only the state in the profile. Works without any key: the weather is what our staff set for a state, for some hours.
   GET /sky/now -> {state, name, weather, high, air, warnings[{id, kind, words, until}], at}
   Staff: GET /admin/sky · PUT /admin/sky/{state} {weather, high, air, hours, reason} · POST /admin/sky/warnings {states, kind, words, hours, reason} · DELETE /admin/sky/warnings/{id}?reason=
 A heat or bad-air warning comes by itself from the day's highest temperature and the air number (limits.heatFrom, limits.airFrom). `defaults.engines.skyWeather` off: only the sky of the clock, no weather.

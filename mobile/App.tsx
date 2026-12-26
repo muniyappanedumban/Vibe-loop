@@ -47,6 +47,8 @@ import { startComfortSync } from './src/lib/comfortSync';
 import { WellbeingNudge } from './src/components/WellbeingNudge';
 import { KindNudge } from './src/components/KindNudge';
 import { LowBatteryHost } from './src/components/LowBattery';
+import { LightSignalHost } from './src/components/LightSignal';
+import { PictureWordsHost } from './src/engines/PictureWords';
 import { BlockedPost } from './src/components/BlockedPost';
 import { useConfig, loadConfig, navItems, limit, feature, t as $t } from './src/lib/config';
 import { pickTab, restoredTab, rememberTab, startRecovery, bootOk, READY_MS } from './src/lib/recovery';
@@ -458,7 +460,7 @@ export default function App() {
       <AdsAboutHost />
       <WellbeingNudge />
       <PlayerHost />
-      <KindNudge /><LowBatteryHost /><HomeWidgetHost />
+      <KindNudge /><LowBatteryHost /><LightSignalHost /><PictureWordsHost /><HomeWidgetHost />
       <BlockedPost navigate={(r, p) => { try { (navRef as any).navigate(r, p); } catch {} }} />
       <AnnouncementHost />
       <LiveShareHost /><DriverPlaceHost /><HelpHost navRef={navRef} /><RingHost navRef={navRef} /><KeyHost />

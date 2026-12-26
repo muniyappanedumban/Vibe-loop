@@ -19,10 +19,10 @@ import { moon, moonDay, moonFace, planet, sun, sunSpot, starTime, type Planet, t
 import { useChoice } from './choice';
 import { useKept } from './keep';
 import { remind as remindMe } from './remind';
-import { pointOf } from './sky';
+import { pointOf } from './skyRules';
 import { FIGURES } from './starData';
 import { arrowOf, arrows, backOf, makeSky, type Body, type Frame, type Stage } from './starGl';
-import { calmed, decode, figureAt, FIGURE_NAME, holdAt, holdOf, looking, nearest, nextShower, onGlass, skyNow, tonight, wayTo, type Hold, type Thing } from './stars';
+import { calmed, decode, figureAt, FIGURE_NAME, holdAt, holdOf, looking, nearest, nextShower, onGlass, skyNow, tonight, wayTo, type Hold, type Thing } from './starsRules';
 import { bodyName, figureName, nakName, showerName, sideName } from './starWords';
 
 const K = 'app.engines.Stars.'; type V3 = [number, number, number];

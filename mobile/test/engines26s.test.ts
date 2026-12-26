@@ -27,8 +27,8 @@ test('a star stands where it should: the Pole star as high as the town lies nort
   near(seen({ ra: 37.95, de: 89.26 }, IST('2026-01-10T22:00:00'), 28.6, 77.2).up, 28.6, 0.9); const k = seen({ ra: 95.99, de: -52.7 }, IST('2026-01-20T22:35:00'), 13.08, 80.27); near(k.up, 24.2, 0.7); near(k.dir, 180, 4);
 });
 
-import { colours, contrast, drops, moonShape, pointOf, skyAt, STATE_POINT, WEATHERS } from '../src/engines/sky.ts';
-import { calmed, decode, FIGURE_NAME, figureAt, holdAt, holdOf, looking, NAKSHATRAS, nearest, nextShower, onGlass, skyNow, tonight, wayTo } from '../src/engines/stars.ts';
+import { colours, contrast, drops, moonShape, pointOf, skyAt, STATE_POINT, WEATHERS } from '../src/engines/skyRules.ts';
+import { calmed, decode, FIGURE_NAME, figureAt, holdAt, holdOf, looking, NAKSHATRAS, nearest, nextShower, onGlass, skyNow, tonight, wayTo } from '../src/engines/starsRules.ts';
 import { FIGURES, NAKSHATRA_STARS, STAR_NAMES } from '../src/engines/starData.ts';
 test('live sky: words can be read on it at every height of the sun, in every weather', () => {
   for (let up = -90; up <= 90; up += 0.5) for (const r of [true, false]) for (const w of [null, ...WEATHERS]) { const c = colours(up, r, w); assert.ok(contrast(c.ink, c.top) >= 4.5 && contrast(c.ink, c.mid) >= 4.5, `${up} ${w} ${c.top} ${c.mid}`); for (const x of [c.top, c.mid, c.low]) assert.match(x, /^#[0-9A-F]{6}$/); }

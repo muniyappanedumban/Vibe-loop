@@ -1,5 +1,6 @@
 // Six features people know from other apps (owner's yes, 16 Dec). Every switch is OFF and each person may switch each off. Server: social_more.py.
 // Here: videos for two friends, quiet time from strangers, posts behind a secret code, stickers from a photo, pictures on poll choices.
+import { DoodleMaker, useDoodleStickers } from '../engines/Doodle';
 import { vsp } from '../theme/tokens';
 import { t as $t, useSwitch } from '../lib/config';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -103,6 +104,7 @@ export function CodePosts({ uid, navigation, show }: { uid: string; navigation: 
 type Stick = { id: string; url: string; show: string };
 export function PhotoStickers({ onSend }: { onSend: (url: string) => void }) {
   const edge = useSwitch('cutoutBorder'); const own = useEngineValues('cutoutBorder'); const [rim, setRim] = useState(own.cutRim); const [sense, setSense] = useState(own.cutSense); const last = useRef<{ url: string; stick: string } | null>(null);
+  const doodles = useDoodleStickers(), [draw, setDraw] = useState(false);      // drawn by hand (engines/Doodle.tsx, OFF)
   const on = useSwitch('photoSticker'); const [items, setItems] = useState<Stick[]>([]); const [made, setMade] = useState<Stick | null>(null); const [busy, setBusy] = useState(false); const [said, setSaid] = useState<string | null>(null);
   useEffect(() => { if (!on || !online()) return; let live = true; const me = scope(); call<{ items: Stick[] }>('GET', '/me/photo-stickers').then(r => { if (live && same(me)) setItems(r.items); }).catch(() => {}); return () => { live = false; }; }, [on]);
   if (!on) return null;
@@ -117,7 +119,8 @@ export function PhotoStickers({ onSend }: { onSend: (url: string) => void }) {
     {items.length ? <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingBottom: vsp(10) }}>{items.filter(x => x.id !== made?.id).map(x => <View key={x.id} style={{ alignItems: 'center' }}>
       <Pressable accessibilityRole="button" accessibilityLabel={$t('app.screens.SocialMore.send_sticker', "Send this photo sticker")} onPress={() => onSend(x.url)}><Image source={{ uri: abs(x.show) }} style={{ width: 76, height: 76 }} resizeMode="contain" /></Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel={$t('app.screens.SocialMore.remove_sticker', "Remove this photo sticker")} hitSlop={8} onPress={() => drop(x)} style={{ padding: vsp(8) }}><Text style={T.small}>{$t('app.screens.SocialMore.remove', "Remove")}</Text></Pressable></View>)}</ScrollView> : null}
-    <Btn small kind="ghost" icon="image" title={busy ? $t('app.screens.SocialMore.cutting', "Cutting it out…") : $t('app.screens.SocialMore.from_photo', "Make one from a photo")} disabled={busy} onPress={make} />
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}><Btn small kind="ghost" icon="image" title={busy ? $t('app.screens.SocialMore.cutting', "Cutting it out…") : $t('app.screens.SocialMore.from_photo', "Make one from a photo")} disabled={busy} onPress={make} />{doodles ? <Btn small kind="ghost" icon="palette" title={$t('app.engines.Doodle.title', 'Draw a sticker')} disabled={busy} onPress={() => setDraw(true)} /> : null}</View>
+    {draw ? <DoodleMaker<Stick> onClose={() => setDraw(false)} onMade={s => { setDraw(false); setMade(s); setItems(x => [s, ...x.filter(y => y.id !== s.id)]); }} /> : null}
     {said ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, marginTop: S.sm }]}>{said}</Text> : null}
   </View>;
 }

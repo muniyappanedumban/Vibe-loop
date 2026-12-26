@@ -83,3 +83,9 @@ export function tidy(raw: Pt[], ratio = 1, how: Snap = 'middle'): Shape {
   }
   return give('smooth', smooth(real, n.smooth, true));
 }
+/** The line on its way to the shape, for a short moment of movement: t 0 = as it was drawn, 1 = the shape. A closed shape begins where the finger began and runs the same way round, so nothing twists. */
+export function onTheWay(raw: Pt[], clean: Pt[], ratio = 1, n = 48): (t: number) => Pt[] {
+  const tall = (p: Pt[]) => p.map(([x, y]) => [x, y * ratio] as Pt), a = evenly(tall(raw), n), c = evenly(tall(clean), n); let b = c;
+  if (far(clean[0], clean[clean.length - 1]) < 1e-9 && clean.length > 2) { const ring = c.slice(0, -1), m = ring.length; let best = Infinity; for (const q of [ring, [...ring].reverse()]) for (let s = 0; s < m; s++) { let sum = 0; for (let i = 0; i < m; i += 3) sum += far(a[i], q[(i + s) % m]); if (sum < best) { best = sum; b = Array.from({ length: n }, (_, i) => q[(i + s) % m]); } } }
+  return t => a.map((p, i) => [p[0] + (b[i][0] - p[0]) * t, (p[1] + (b[i][1] - p[1]) * t) / ratio] as Pt);
+}

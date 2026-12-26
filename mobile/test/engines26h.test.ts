@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { HEAR_RATE as R, loud, pieces, pitch, strengths } from '../src/engines/hear.ts';
-import { against, begin, follow, lesson, LESSONS, nameOf, RAGAS, report, saOf, sung, type Raga, type Sing } from '../src/engines/swara.ts';
+import { against, begin, follow, lesson, LESSONS, nameOf, RAGAS, report, saOf, sung, type Raga, type Sing } from '../src/engines/swaraRules.ts';
 import { seeded } from '../src/engines/core.ts';
 
 /** A voice: a hum with high notes and a little breath; `f` may move while it sings. */
@@ -34,7 +34,7 @@ test('Sa is found from a held note; the lesson can be heard first and is in tune
 
 // ---------------------------------------------------------------- sound alerts
 import { alike, ALERTS, Ear, HOP, learn, SIZE, type Alert, type Print } from '../src/engines/alerts.ts';
-import { render } from '../src/engines/calm.ts';
+import { render } from '../src/engines/calmRules.ts';
 import { RATE } from '../src/engines/core.ts';
 const quiet = (sec: number, seed = 5) => { const r = seeded(seed); return Float32Array.from({ length: Math.round(sec * R) }, () => (r() - 0.5) * 0.006); };
 const chain = (...p: Float32Array[]) => { const o = new Float32Array(p.reduce((a, x) => a + x.length, 0)); let at = 0; for (const x of p) { o.set(x, at); at += x.length; } return o; };

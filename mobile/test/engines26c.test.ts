@@ -45,7 +45,7 @@ test('clean shapes: strong changes more than light', () => {
 });
 
 // ---------------------------------------------------------------- calm sounds
-import { allowed, fade, LONG, MIXES, mixdown, nextLevel, render, sameMix, SOUNDS, timers } from '../src/engines/calm.ts';
+import { allowed, fade, LONG, MIXES, mixdown, nextLevel, render, sameMix, SOUNDS, timers } from '../src/engines/calmRules.ts';
 import { RATE, wavOf } from '../src/engines/core.ts';
 /** How often the line crosses zero in a second: high for crickets, low for the sea. */
 const crosses = (x: Float32Array) => { let n = 0; for (let i = 1; i < x.length; i++) if ((x[i] > 0) !== (x[i - 1] > 0)) n++; return n / (x.length / RATE) / 2; };

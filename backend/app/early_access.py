@@ -53,7 +53,7 @@ def lock(db: Session, d: dict, p: M.Post, me: M.User, w: dict | None = None) -> 
     price = price_at(db, me, "early:drop", settings(db)["pricePaise"]) if feature(db, me, "tips") is True else None      # paying is off: no buy button that only answers "Not enabled"
     if has_paid(db, me.id, p.id): d["earlyAccess"] = {"until": e["until"], "unlocked": True}; return d
     for k in ("text", "mediaUrl", "slides", "poll", "sound", "lens", "edit", "canvas"): d[k] = None
-    d["comments"], d["media"], d["view"] = [], [], {}      # media: the list of files (26 Dec: it stayed in the answer)
+    d.pop("pictures", None); d["comments"], d["media"], d["view"] = [], [], {}      # media: the list of files (26 Dec: it stayed in the answer)
     d["earlyAccess"] = {"until": e["until"], "locked": True, "pricePaise": price}
     return d
 

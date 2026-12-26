@@ -182,6 +182,8 @@ import { RepostOf } from '../components/PostR72';
 import { AnsweringTag } from '../components/SocialExtras';
 import { PathChoices } from '../components/PostPaths';
 import { DrawCard } from '../engines/Draw';
+import { WordsUnder } from '../engines/PictureWords';
+import { SignNote } from '../engines/EditedSigns';
 import { MadeGameCard } from '../engines/Games';
 import { flicksPath } from '../lib/chatExtras';
 
@@ -341,6 +343,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
           {dlOn ? <SaveMedia postId={p.id} done={() => setMenu(false)} /> : null}
           {codeOn && !p.collab ? <Pressable onPress={() => { setMenu(false); navigation.navigate('LockPost', { id: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="lock" size={16} color={C.ink} /><Text style={s.niT}>{$t('app.screens.SocialMore.lock', "Secret code")}</Text></Pressable> : null}
           {require('../lib/config').useConfig.getState().cfg?.features?.loopPaths === true ? <Pressable onPress={() => { setMenu(false); navigation.navigate('PostChoices', { id: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="layers" size={16} color={C.ink} /><Text style={s.niT}>{$t('app.paths.title', 'What happens next')}</Text></Pressable> : null}
+          {require('../lib/config').useConfig.getState().cfg?.features?.pictureWords === true && (p.mediaUrl || p.media?.length) && (p as any).mediaKind !== 'video' ? <Pressable onPress={() => { setMenu(false); navigation.navigate('PictureWords', { id: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="text" size={16} color={C.ink} /><Text style={s.niT}>{$t('app.engines.PictureWords.title', 'Pictures in words')}</Text></Pressable> : null}
           {require('../lib/config').useConfig.getState().cfg?.features?.fairDraw === true ? <Pressable onPress={() => { setMenu(false); navigation.navigate('FairDraw', { id: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="gift" size={16} color={C.ink} /><Text style={s.niT}>{$t('app.engines.Draw.new', 'Give something away')}</Text></Pressable> : null}
           {require('../lib/config').useConfig.getState().cfg?.features?.commentLink === true ? <Pressable onPress={() => { setMenu(false); navigation.navigate('CommentLinks', { postId: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="comment" size={16} color={C.ink} /><Text style={s.niT}>{$t('app.screens.CommentLinks.menu', 'Send a link to who comments a word')}</Text></Pressable> : null}
           {plinkOn && (p as any).audience !== 'chosen' ? <Pressable onPress={() => { setMenu(false); navigation.navigate('PrivateLink', { id: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="link" size={16} color={C.ink} /><Text style={s.niT}>{$t('app.screens.Social.private_link', 'Private link · ends by itself')}</Text></Pressable> : null}
@@ -402,6 +405,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
           {p.canvas?.caption ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { justifyContent: 'center', paddingHorizontal: vsp(18) }]}><Text style={[s.canvasCap, { color: p.canvas.caption.color, marginTop: `${(p.canvas.caption.y - 0.5) * 60}%` as any }]}>{p.canvas.caption.text}</Text></View> : null}
         </Pressable>
       )}
+      <WordsUnder post={p} /><SignNote post={p} />
       {p.canvas?.audio ? <CanvasAudio url={p.canvas.audio.url} title={p.canvas.audio.title} /> : null}
       {inDetail ? mv.viewer : null}{inDetail ? nv.viewer : null}
       {hides('sound') ? null : <SoundChip sound={(p as any).sound} navigation={navigation} />}

@@ -14,7 +14,7 @@ import { Icon } from '../components/Icon';
 import { C, S, T, vfs } from '../theme/tokens';
 import { useChoice } from './choice';
 import { useKept } from './keep';
-import { pointOf, skyAt, stateNear, WEATHERS, type Weather } from './sky';
+import { pointOf, skyAt, stateNear, WEATHERS, type Weather } from './skyRules';
 import { landOf, SkyArt } from './skyArt';
 
 const K = 'app.engines.Sky.';

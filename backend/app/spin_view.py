@@ -46,10 +46,9 @@ def _mine(db: Session, u: M.User, s, pid: str) -> dict:
 @router.get("/shop/products/{pid}/spin")
 def turn(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .shop_view import one
-    x = one(db, u, pid[:40]); v = N.get(db, NS, x[0].product_id) if x and B.on(db, u, KEY, x[2]) else {}
-    l = _shown(db, v) if v.get("state") == "open" else []
-    if not l: raise HTTPException(404, "Not available")
-    return {"pictures": l}
+    x = one(db, u, pid[:40])
+    if not x: raise HTTPException(404, "Not available")
+    v = N.get(db, NS, x[0].product_id) if B.on(db, u, KEY, x[2]) else {}; return {"pictures": _shown(db, v) if v.get("state") == "open" else []}
 
 
 class SpinIn(BaseModel): pictures: list[str] = Field(min_length=LEAST, max_length=TOP)

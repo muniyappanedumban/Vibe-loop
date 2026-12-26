@@ -14,7 +14,7 @@ import { DUR, EASE } from '../theme/motionTokens';
 import { C, S, T, vfs } from '../theme/tokens';
 import { useChoice, useMost } from './choice';
 import { useKept } from './keep';
-import { another, right, solve, type Solved } from './maths';
+import { another, right, solve, type Solved } from './mathsRules';
 import { faultWords, whyWords } from './mathWords';
 import { sendPhoto } from './sendPhoto';
 

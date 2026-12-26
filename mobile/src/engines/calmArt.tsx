@@ -1,7 +1,7 @@
 // Twelve small drawings for the calm sounds (26 Dec 2026), our own, in one hand: a soft shape and one light line. 48 × 48.
 import React from 'react';
 import Svg, { Circle, Ellipse, G, Path } from 'react-native-svg';
-import type { Calm } from './calm';
+import type { Calm } from './calmRules';
 
 /** Two colours for each sound: the glow of its tile. */
 export const CALM_INK: Record<Calm, [string, string]> = { rain: ['#3E6FB5', '#7FB2E5'], tin: ['#4B5F8C', '#9FB4DA'], sea: ['#0E7C8F', '#63C7CF'], river: ['#1E8573', '#76CDB4'], wind: ['#4C7A9B', '#B4D6E3'], night: ['#4338A0', '#9D92EE'], birds: ['#B8662B', '#F1B879'], bells: ['#B07A12', '#F3CD62'], tanpura: ['#9A4A33', '#E9A07E'], fire: ['#C2481F', '#FFB05C'], market: ['#A8396F', '#F19AC0'], train: ['#5A4A86', '#B9A5E6'] };

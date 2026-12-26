@@ -22,12 +22,12 @@ import { Head, line, Note, Page, useDo, wrap } from '../ideas/kit';
 import { DUR, EASE } from '../theme/motionTokens';
 import { C, S, T, vfs } from '../theme/tokens';
 import { moonFace } from './astro';
-import { allowed, fade, MIXES, mixdown, nextLevel, render, sameMix, SOUNDS, STEPS_UP, timers, type Calm, type Mix, type MixName } from './calm';
+import { allowed, fade, MIXES, mixdown, nextLevel, render, sameMix, SOUNDS, STEPS_UP, timers, type Calm, type Mix, type MixName } from './calmRules';
 import { CALM_INK, CalmArt } from './calmArt';
 import { useChoice, useMost } from './choice';
 import { wavOf } from './core';
 import { useKept } from './keep';
-import { moonShape } from './sky';
+import { moonShape } from './skyRules';
 
 const K = 'app.engines.Calm.', EVERY: string[] = [...SOUNDS]; const tick = () => new Promise<void>(r => setTimeout(r, 0));
 const nameOf = (k: Calm): string => ({ rain: $t(K + 'rain', 'Rain'), tin: $t(K + 'tin', 'Tin roof'), sea: $t(K + 'sea', 'Sea'), river: $t(K + 'river', 'River'), wind: $t(K + 'wind', 'Wind'), night: $t(K + 'night', 'Night'), birds: $t(K + 'birds', 'Birds'), bells: $t(K + 'bells', 'Bells'), tanpura: $t(K + 'tanpura', 'Tanpura'), fire: $t(K + 'fire', 'Fire'), market: $t(K + 'market', 'Market'), train: $t(K + 'train', 'Train') })[k];

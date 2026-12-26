@@ -18,7 +18,8 @@ import { svgD, type Pt } from '../lib/drawPath';
 import { onEvent, useRealtime } from '../lib/realtime';
 import { savePng } from '../lib/savePng';
 import { decrypt, encryptFor, type Enc } from './e2ee';
-import { addMark, boardSize, keyNote, lastOf, makeMark, MAX_WORDS, newBoard, openMark, PAPER, PENS, readKeyNote, sealMark, WIDTHS, type Mark, type Sealed } from './boardCore';
+import { SnapBar, useSnap } from '../engines/Snap';
+import { addMark, boardSize, keyNote, lastOf, makeMark, MAX_WORDS, newBoard, openMark, PAPER, PENS, RATIO, readKeyNote, sealMark, WIDTHS, type Mark, type Sealed } from './boardCore';
 
 const K = 'app.chat.Board.';
 export const useBoardOn = () => useConfig(x => (x.cfg.features as any).sharedBoard === true && (x.cfg.features as any).e2ee === true);
@@ -80,12 +81,12 @@ export function BoardBody({ cid, rest = 380, onConfirm }: { cid: string; rest?: 
   const check = useConfig(x => (x.cfg.features as any).e2eeDeviceCheck === true);
   const { toast, show } = useCToast(); const b = useBoard(cid, show); const win = useWindowDimensions(), { w, h } = boardSize(win.width, win.height, rest); const svg = useRef<any>(null);
   const [pen, setPen] = useState(PENS[0]), [size, setSize] = useState(WIDTHS[0][1]), [words, setWords] = useState<string | null>(null), [saving, setSaving] = useState(false); const line = useRef<Pt[] | null>(null); const [, tick] = useState(0);
-  const draws = !!b.key && !!b.d?.canDraw, st = useRef({ pen, size, words, w, h, draws, add: b.add, me: b.me }); st.current = { pen, size, words, w, h, draws, add: b.add, me: b.me };
+  const snap = useSnap(), draws = !!b.key && !!b.d?.canDraw, st = useRef({ pen, size, words, w, h, draws, add: b.add, me: b.me, snap }); st.current = { pen, size, words, w, h, draws, add: b.add, me: b.me, snap };
   const pan = useRef(PanResponder.create({
     onStartShouldSetPanResponder: () => st.current.draws, onMoveShouldSetPanResponder: () => st.current.draws, onPanResponderTerminationRequest: () => false,
-    onPanResponderGrant: e => { line.current = [spot(e)]; tick(x => x + 1); },
+    onPanResponderGrant: e => { st.current.snap.now(); line.current = [spot(e)]; tick(x => x + 1); },
     onPanResponderMove: e => { if (!line.current || st.current.words !== null) return; line.current.push(spot(e)); tick(x => x + 1); },
-    onPanResponderRelease: () => { const p = line.current, c = st.current; line.current = null; tick(x => x + 1); const m = p && makeMark(c.me, c.pen, c.size, p, c.words ?? undefined); if (m) { c.add(m); if (c.words !== null) setWords(null); } },
+    onPanResponderRelease: () => { const p = line.current, c = st.current; line.current = null; tick(x => x + 1); if (!p) return; const give = (q: Pt[]) => { line.current = null; tick(x => x + 1); const m = makeMark(c.me, c.pen, c.size, q, c.words ?? undefined); if (m) { c.add(m); if (c.words !== null) setWords(null); } }; if (c.words !== null) give(p); else c.snap.go(p, RATIO, q => { line.current = q; tick(x => x + 1); }, give); },
     onPanResponderTerminate: () => { line.current = null; tick(x => x + 1); },
   })).current;
   function spot(e: any): Pt { const c = st.current; return [Math.max(0, Math.min(1, e.nativeEvent.locationX / c.w)), Math.max(0, Math.min(1, e.nativeEvent.locationY / c.h))]; }
@@ -106,7 +107,7 @@ export function BoardBody({ cid, rest = 380, onConfirm }: { cid: string; rest?: 
     <View style={{ width: w }}>
       {draws ? <><View style={row}>{PENS.map((c, i) => <Pressable key={c} onPress={() => setPen(c)} accessibilityRole="button" accessibilityLabel={`${$t('app.lib.colourName.pen', 'Pen colour')} ${i + 1}: ${colourName(c)}`} accessibilityState={{ selected: pen === c }} hitSlop={6} style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: c, borderWidth: pen === c ? 3 : 1, borderColor: pen === c ? CC.teal : CC.inkSoft }} />)}</View>
         <View style={row}>{WIDTHS.map(([n, s]) => <CChip key={n} label={n} active={size === s} onPress={() => setSize(s)} />)}<CChip label={$t(K + 'words', 'Words')} active={words !== null} onPress={() => setWords(words === null ? '' : null)} /></View>
-        {words !== null ? <View style={{ marginTop: S.sm }}><CInput value={words} onChangeText={setWords} maxLength={MAX_WORDS} placeholder={$t(K + 'write', 'Write here, then tap the board')} /></View> : null}</> : <Text style={[ct.small, { marginTop: S.sm }]}>{$t(K + 'look', 'You can look. Only people who can write in this chat can draw.')}</Text>}
+        {words !== null ? <View style={{ marginTop: S.sm }}><CInput value={words} onChangeText={setWords} maxLength={MAX_WORDS} placeholder={$t(K + 'write', 'Write here, then tap the board')} /></View> : <SnapBar snap={snap} as={CChip} onKeep={raw => { const was = lastOf(marks, b.me), m = was && makeMark(b.me, was.c, was.w, raw); if (m) void b.undo().then(() => b.add(m)); }} />}</> : <Text style={[ct.small, { marginTop: S.sm }]}>{$t(K + 'look', 'You can look. Only people who can write in this chat can draw.')}</Text>}
       <View style={row}>{draws ? <CBtn small kind="ghost" title={$t(K + 'undo', 'Undo')} disabled={busy || !lastOf(marks, b.me)} onPress={b.undo} /> : null}<CBtn small kind="ghost" title={$t(K + 'save', 'Save as a picture')} disabled={saving || !marks.length} onPress={save} />
         {d.mine ? <CBtn small kind="ghost" title={$t(K + 'clean', 'Clean the board')} disabled={busy || !marks.length} onPress={b.clean} /> : null}{d.canClose ? <CBtn small kind="ghost" title={$t(K + 'close', 'Close the board')} disabled={busy} onPress={b.close} /> : null}</View>
       <Text style={[ct.small, { marginTop: S.sm }]}>{$t(K + 'by', 'Opened by {a}. Encrypted: LoopVib never sees the drawing.').replace('{a}', d.mine ? $t(K + 'you', 'you') : d.by?.name || $t(K + 'somebody', 'Somebody'))}</Text></View>{toast}</View>;

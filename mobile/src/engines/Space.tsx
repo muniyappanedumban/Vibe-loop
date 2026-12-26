@@ -20,7 +20,7 @@ import { useChoice, useMost } from './choice';
 import { useKept } from './keep';
 import { smallPhoto } from './photoReader';
 import { remind } from './remind';
-import { find, isShot, KINDS, leftovers, marksOf, namesIn, packMarks, readMarks, size, total, type Found, type Kind, type Loose, type Marks, type Shot } from './space';
+import { find, isShot, KINDS, leftovers, marksOf, namesIn, packMarks, readMarks, size, total, type Found, type Kind, type Loose, type Marks, type Shot } from './spaceRules';
 
 const K = 'app.engines.Space.', EVERY: string[] = [...KINDS], IOS = Platform.OS === 'ios';
 const INK: Record<Kind, [string, string]> = { same: ['#8B6CFF', '#6C46F2'], blurred: ['#46B7E8', '#1F8BC4'], dark: ['#5B5F7E', '#343752'], screenshots: ['#FFB648', '#F08C00'], videos: ['#FF7A93', '#E8456B'], leftovers: ['#3BD0A0', '#0F9D76'] };

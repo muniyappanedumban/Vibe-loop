@@ -5,8 +5,8 @@ import { Animated, Easing, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Defs, G, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { DUR, EASE } from '../theme/motionTokens';
-import { drops, moonShape, type Sky, type Weather } from './sky';
-import { TINT } from './stars';
+import { drops, moonShape, type Sky, type Weather } from './skyRules';
+import { TINT } from './starsRules';
 
 export type Land = 'hills' | 'coast' | 'desert' | 'fields' | 'city' | 'tea';
 const BY_STATE: Record<Land, string> = { hills: 'JK LA HP UK SK AR NL MN MZ TR ML', coast: 'KL GA TN PY AN LD OD AP KA MH GJ DH', desert: 'RJ', fields: 'UP BR PB HR MP CG JH TG WB', city: 'DL CH', tea: 'AS' };

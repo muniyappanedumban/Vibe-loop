@@ -24,8 +24,8 @@ export type View = { n: number; s: number; e: number; w: number };
 export type Box = { x: number; y: number; w: number; h: number };
 const merc = (lat: number) => Math.log(Math.tan(Math.PI / 4 + Math.max(-85, Math.min(85, lat)) * RAD / 2));
 /** The clear squares of a view as few boxes: neighbours in a row become one, and far out where a square would be a dot they are gathered into bigger ones. */
-export function clear(seen: Seen, v: View, width: number, height: number, least = 5): Box[] {
-  const px = (width / Math.max(1e-6, v.e - v.w)) * CELL, group = Math.max(1, 2 ** Math.ceil(Math.log2(Math.max(1, least / px)))), rows = new Map<number, Set<number>>(), top = merc(v.n), all = top - merc(v.s) || 1;
+export function clear(seen: Seen, v: View, width: number, height: number, least = 5, wide = 1): Box[] {      // `wide`: never finer than so many squares (a picture for others uses 8, about 17 km)
+  const px = (width / Math.max(1e-6, v.e - v.w)) * CELL, group = Math.max(wide, 2 ** Math.ceil(Math.log2(Math.max(1, least / px)))), rows = new Map<number, Set<number>>(), top = merc(v.n), all = top - merc(v.s) || 1;
   for (const k of Object.keys(seen)) { const [r, c] = k.split(':').map(x => Math.floor(parseInt(x, 36) / group)); const lat = r * group * CELL - 90, lon = c * group * CELL - 180, g = group * CELL; if (lat > v.n || lat + g < v.s || lon > v.e || lon + g < v.w) continue; (rows.get(r) ?? rows.set(r, new Set()).get(r)!).add(c); }
   const X = (lon: number) => (lon - v.w) / (v.e - v.w) * width, Y = (lat: number) => (top - merc(lat)) / all * height, out: Box[] = [];
   for (const [r, set] of [...rows].sort((a, b) => b[0] - a[0])) { const cs = [...set].sort((a, b) => a - b); let from = cs[0], to = cs[0]; const push = () => { const g = group * CELL, x = X(from * g - 180), y = Y((r + 1) * g - 90); out.push({ x, y, w: X((to + 1) * g - 180) - x, h: Y(r * g - 90) - y }); }; for (const c of cs.slice(1)) { if (c === to + 1) to = c; else { push(); from = to = c; } } push(); }
@@ -41,3 +41,13 @@ export const badges = (s: Sums) => BADGES.map(b => ({ ...b, have: Math.min(b.at,
 /** What the phone's own map says about a place → the state and the district, kept with the day they were first seen. */
 export function visit(p: Places, region: string | null | undefined, district: string | null | undefined, day: number): Places { const s = (region ?? '').trim().slice(0, 60), d = (district ?? '').trim().slice(0, 60); if (!s) return p; const states = p.states[s] !== undefined ? p.states : { ...p.states, [s]: day }, key = `${d}, ${s}`, districts = !d || p.districts[key] !== undefined ? p.districts : { ...p.districts, [key]: day }; return states === p.states && districts === p.districts ? p : { states, districts }; }
 export function readSeen(raw: unknown): Seen { const out: Seen = {}; if (raw && typeof raw === 'object') for (const [k, v] of Object.entries(raw as object)) if (/^[0-9a-z]{1,4}:[0-9a-z]{1,4}$/.test(k) && Number.isFinite(v)) out[k] = +(v as number); return out; }
+
+export const INDIA_VIEW: View = { n: 37.6, s: 6, w: 67.4, e: 98.2 };
+/** What a window of so many points shows of the map at this zoom (tiles of 256). */
+export function viewOf(mid: { lat: number; lng: number }, z: number, width: number, height: number): View { const n = 256 * 2 ** z, y = (Math.PI - merc(mid.lat)) / (2 * Math.PI) * n, back = (v: number) => (2 * Math.atan(Math.exp(Math.PI - v / n * 2 * Math.PI)) - Math.PI / 2) / RAD, d = width / 2 / n * 360; return { n: back(y - height / 2), s: back(y + height / 2), w: mid.lng - d, e: mid.lng + d }; }
+export type Kept = { on: boolean; seen: Seen; places: Places; got: Record<string, number> };
+export const NO_MAP: Kept = { on: false, seen: {}, places: { states: {}, districts: {} }, got: {} };
+const days = (x: unknown, most: number): Record<string, number> => { const o: Record<string, number> = {}; if (x && typeof x === 'object') for (const [k, v] of Object.entries(x as object).slice(0, most)) if (k.length <= 130 && Number.isFinite(v)) o[k] = +(v as number); return o; };
+export const readKept = (r: any): Kept => ({ on: r?.on === true, seen: readSeen(r?.seen), places: { states: days(r?.places?.states, 60), districts: days(r?.places?.districts, 1200) }, got: days(r?.got, 40) });
+/** A badge keeps the day it was earned, also when old squares are forgotten later. */
+export function earned(k: Kept, day: number): { kept: Kept; fresh: string[] } { const fresh = badges(sumsOf(k.seen, k.places)).filter(b => b.got && k.got[b.id] === undefined).map(b => b.id); return fresh.length ? { kept: { ...k, got: { ...k.got, ...Object.fromEntries(fresh.map(id => [id, day])) } }, fresh } : { kept: k, fresh }; }

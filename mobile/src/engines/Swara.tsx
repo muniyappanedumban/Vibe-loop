@@ -22,7 +22,7 @@ import { parseEngine, RATE, swaraToken, wavOf } from './core';
 import { loud, pitch } from './hear';
 import { useKept } from './keep';
 import { SendTo } from './SendTo';
-import { against, begin, follow, HOW, lesson, LESSONS, nameOf, RAGAS, RAGA_NAME, report, SA, saOf, sung, type How, type LessonId, type Raga, type School, type Sing } from './swara';
+import { against, begin, follow, HOW, lesson, LESSONS, nameOf, RAGAS, RAGA_NAME, report, SA, saOf, sung, type How, type LessonId, type Raga, type School, type Sing } from './swaraRules';
 import { canHear, cantHear, useEar } from './useEar';
 
 const K = 'app.engines.Swara.', EVERY = LESSONS.map(l => l.id as string), RAGA = Object.keys(RAGAS) as Raga[], SIZE = 1024, MS = 64, TALL = 288, STEP = TALL / 15;
