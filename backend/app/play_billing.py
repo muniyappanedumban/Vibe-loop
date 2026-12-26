@@ -19,7 +19,7 @@ routes_money.mark_paid, so plans, books, receipts and money reports are the ones
 KV: play_token <hash of the token> {user, item, state, until, auto, test, order (the last), orders, sub, tok (encrypted), next, at, acked} · play_acct <code> {user} · play_sub <plan id> {token}
     money/play {package, products {item: {product, base}}, testers, push {audience, email}} · integrations/googlePlay {serviceAccount (encrypted)}"""
 import base64, hashlib, json, logging, re, threading
-from urllib.parse import quote
+import urllib.parse
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -123,7 +123,7 @@ def _accounts(uid: str) -> list[str]:
     return [x[:40] for x in macs("play.account", uid.encode())]      # also the code from before a change of the server's key
 
 def link(db: Session, v: dict) -> str:
-    return f"https://play.google.com/store/account/subscriptions?sku={quote(str(v.get('product') or ''))}&package={quote(conf(db)['package'])}"
+    return f"https://play.google.com/store/account/subscriptions?sku={urllib.parse.quote(str(v.get('product') or ''))}&package={urllib.parse.quote(conf(db)['package'])}"
 
 def row(db: Session, s: M.Subscription | None) -> dict | None:
     """What Google last said about this LoopVib plan. None: it isn't paid through Google Play."""
