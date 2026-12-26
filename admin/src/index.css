@@ -839,6 +839,7 @@ html[data-compact="1"] .grid { gap: 12px; }
 .workline .linkbtn { padding: 5px 0; } .workline .late { color: var(--danger); font-weight: 600; } .workline select, .workline input { width: auto; padding: 3px 8px; font-size: 12px; }
 .critbox { border: 2px solid var(--danger); background: rgba(198,40,40,.07); color: var(--ink); border-radius: 14px; padding: 10px 16px; margin-bottom: 14px; }
 .critbox b { color: var(--danger); } .critbox ul { margin: 4px 0 0; padding-left: 18px; } .queues li.bad b { color: var(--danger); }
+.colrow { position: sticky; left: 0; display: flex; justify-content: flex-end; margin: 4px 0; }
 .colpick { position: relative; display: inline-block; } .colpick > summary { list-style: none; } .colpick > summary::-webkit-details-marker { display: none; }
 .colpick[open] > ul, .colpick[open] > .linkbtn { position: relative; } .colpick ul { list-style: none; margin: 6px 0; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface, #fff); display: grid; gap: 4px; min-width: 220px; }
 .colpick li { display: flex; gap: 6px; align-items: center; } .colpick li label { flex: 1; }

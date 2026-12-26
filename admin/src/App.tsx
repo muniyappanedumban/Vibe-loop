@@ -49,6 +49,7 @@ import { criticalLines, queueRows } from './dashQueues';
 import { numberHelp, pageOf } from './numberHelp';
 import { loadCols, saveCols, shownCols, type Cols } from './tableColumns';
 import { ColumnPicker } from './pages/ColumnPicker';
+import { tablesWithColumns } from './pages/AnyTable';
 import { roleChangeLines, type CanDo } from './staffScope';
 import { Campaigns } from './pages/Campaigns';
 import { PayoutRail, PayoutSend } from './pages/PayoutSend';
@@ -717,7 +718,7 @@ function Fresh({ at, reload, loading }: { at: number | null; reload: () => void;
   return <span className="fresh"><small className="muted" role="status">{loading ? 'Loading…' : freshText(at, now)}</small><button className="btn sm ghost" disabled={loading} onClick={reload} aria-label="Refresh these numbers">Refresh</button></span>;
 }
 function Card({ title, extra, children, className = '' }: { title?: string; extra?: ReactNode; children: ReactNode; className?: string }) {
-  return <section className={'card ' + className}>{title && <header className="card-h"><h3>{title}</h3>{extra}</header>}{children}</section>;
+  return <section className={'card ' + className}>{title && <header className="card-h"><h3>{title}</h3>{extra}</header>}{tablesWithColumns(children)}</section>;
 }
 /** UX 57: every number says what it counts: help= in place, else this page's line in numberHelp.ts. */
 function Kpi({ label, value, sub, tone, help }: { label: string; value: string; sub?: string; tone?: string; help?: string }) {
@@ -742,7 +743,7 @@ function Gate({ rs, children }: { rs: Res<unknown>[]; children: () => ReactNode 
   const err = rs.find(r => r.error);
   if (err) return <ApiErr msg={err.error!} off={err.off} retry={() => rs.forEach(r => r.reload())} />;
   if (rs.some(r => r.data === null)) return <p className="loading">Loading…</p>;
-  return <>{children()}</>;
+  return <>{tablesWithColumns(children())}</>;
 }
 const kvPut = (ns: string, key: string, value: unknown) => api(`/admin/kv/${ns}/${encodeURIComponent(key)}`, { method: 'PUT', body: value });
 const useKv = <T,>(ns: string) => useApi<KV<T>>(`/admin/kv/${ns}`);
@@ -935,7 +936,7 @@ function Users() {
       <button className="btn sm danger" disabled={why.trim().length < 5 || picked.length > 50} onClick={() => bulk(true)}>Suspend</button>
       <button className="btn sm ghost" disabled={why.trim().length < 5 || picked.length > 50} onClick={() => bulk(false)}>Restore</button>
       <button className="linkbtn" onClick={() => setSel([])}>Clear</button>{picked.length > 50 ? <small>At most 50 at once</small> : null}</div> : null}
-    <div style={{ overflowX: 'auto' }}><table><thead><tr><th />{shownCols(cols).map(k => <th key={k}>{USER_COLS[k]}</th>)}<th /></tr></thead><tbody>
+    <div style={{ overflowX: 'auto' }}><table data-columns="own"><thead><tr><th />{shownCols(cols).map(k => <th key={k}>{USER_COLS[k]}</th>)}<th /></tr></thead><tbody>
       {r.data.map(u => <tr key={u.id} className={u.suspended ? 'dim' : ''}>
         <td>{can(u) ? <input type="checkbox" aria-label={`Select ${u.handle}`} checked={sel.includes(u.id)} onChange={e => setSel(s => e.target.checked ? [...s, u.id] : s.filter(x => x !== u.id))} /> : null}</td>
         {shownCols(cols).map(k => <Fragment key={k}>{cell[k](u)}</Fragment>)}
