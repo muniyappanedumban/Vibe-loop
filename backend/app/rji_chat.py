@@ -57,6 +57,8 @@ from .engines27 import NAV as _LIVE  # noqa: E402
 NAV.update({k: v for k, v in _LIVE.items() if k not in NAV})      # the live engines (LoopVib15): each opens only while its switch is on
 from .avatar_keys import NAV as _MINE  # noqa: E402
 NAV.update(_MINE)
+from .avatar_use_keys import NAV as _WITH  # noqa: E402
+NAV.update(_WITH)
 MAKE_ME = re.compile(r"^(?:make|create|build)\s(?:me\s)?(?:my\s(?:own\s)?|an\s|a\s)?(?:3d\s)?avatar(?:\s(?:from|of)\s(?:my\s(?:own\s)?photos?|me))?$", re.I)      # "make my avatar" is the same page as "open my avatar"
 
 def take_me(text: str, on=None) -> dict | None:
