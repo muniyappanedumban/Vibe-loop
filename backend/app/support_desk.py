@@ -43,7 +43,8 @@ log = logging.getLogger(__name__)
 router = APIRouter()
 SUP = perm("support")
 REPORT_MAX = 20_000      # tickets one report reads, the newest first; the page and the file say when there were more
-SUPPORT_CATS = ("account", "login", "payment", "ads_billing", "technical", "privacy_help", "feature_request", "feedback")
+SUPPORT_CATS = ("account", "login", "payment", "ads_billing", "technical", "privacy_help", "feature_request", "feedback",
+                "booking", "table", "food", "takeaway", "delivery", "ride", "driver", "restaurant", "vendor", "refund_help", "subscription")      # the second line: support_kinds.py, only with its switch
 DAY = 86_400_000
 REOPEN_DAYS = 7
 ESCALATE_AFTER = 2 * DAY
@@ -113,6 +114,7 @@ def view(db: Session, t: M.Ticket, staff: bool = False) -> dict:
            "rating": rating(t), **({"campaign": m["campaign"]} if m.get("campaign") else {}), "mergedInto": m.get("mergedInto"), "related": m.get("related", []), "possibleDuplicateOf": m.get("possibleDuplicateOf"),
            "conversation": _thread(t, staff), "statusLabel": LABEL.get(t.status, t.status),
            "live": not m.get("mergedInto") and live(db, t, m.get("department"))}
+    out.update(__import__("app.support_kinds", fromlist=["x"]).extra(db, t, m, staff))      # what it is about, and for staff the short text (supportKinds)
     if staff:
         from .routes_speakup import sla
         from .grievance_desk import assignee
@@ -147,20 +149,22 @@ def _attachments(db: Session, u: M.User, urls: list[str]) -> list[str]:
 class NewIn(BaseModel):
     module: Literal["hush", "glow"]; category: Literal[SUPPORT_CATS]  # type: ignore[valid-type]
     subject: str = Field(min_length=4, max_length=120); details: str = Field(min_length=10, max_length=2000)
-    attachments: list[str] = Field(default_factory=list, max_length=10)
+    attachments: list[str] = Field(default_factory=list, max_length=10); about: dict | None = None      # {type, id}: support_kinds.About
 
 @router.post("/support/tickets")
 def create(b: NewIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_speakup import gate, new_code
     from .ratelimit import enforce_write, client_ip
     gate(db, u); enforce_write("report", u.id, client_ip(req))
+    from . import support_kinds as K
+    K.door(db, u, b.category); thing = K.check(db, u, K.About(**b.about) if b.about else None) if K.on(db, u) else None
     att = _attachments(db, u, b.attachments)
     now = M.now_ms()
     dup = None
     for t in db.scalars(select(M.Ticket).where(M.Ticket.reporter_id == u.id, M.Ticket.category == b.category, M.Ticket.status.in_(OPEN_STATES), M.Ticket.at >= now - 7 * DAY)):
         if similar(meta(db, t.id).get("subject", ""), b.subject): dup = t; break
     t = M.Ticket(code=new_code(db), reporter_id=u.id, category=b.category, target_type="none", target_id=None, details=b.details.strip(), evidence=att,
-                 priority="high" if b.category in ("payment", "ads_billing", "login") else "normal", status="open", at=now, updated_at=now,
+                 priority="high" if b.category in ("payment", "ads_billing", "login", "refund_help") else "normal", status="open", at=now, updated_at=now,
                  history=[{"at": now, "status": "open", "public": "We got it. Your ticket is in the queue."}])
     db.add(t); db.flush()
     text = f"{b.subject} {b.details}"
@@ -172,6 +176,8 @@ def create(b: NewIn, req: Request, u: M.User = Depends(current_user), db: Sessio
         elif x["high"] and t.priority == "normal": t.priority = "high"
     else: m = {"module": b.module, "subject": b.subject.strip(), "department": route(db, b.category, b.module, text)}
     if dup: m["possibleDuplicateOf"] = dup.code
+    if thing: m["about"] = thing
+    K.start(db, t, m)
     _save_meta(db, t.id, m)
     if t.priority != "urgent" and not m.get("personFirst"):      # RAJI's own first line (admin: RAJI, Super agent; off by default). No "by": it never counts as a staff answer, so the timers keep running
         try:
@@ -229,7 +235,7 @@ def escalate(tid: str, u: M.User = Depends(current_user), db: Session = Depends(
     if m.get("escalatedAt"): raise HTTPException(409, "Already escalated once")
     if M.now_ms() - t.at < ESCALATE_AFTER: raise HTTPException(409, "You can escalate if it's still unresolved after 48 hours")
     t.status, t.priority = "escalated", "high" if t.priority == "normal" else t.priority
-    m["escalatedAt"] = M.now_ms(); _save_meta(db, t.id, m)
+    m["escalatedAt"] = M.now_ms(); _save_meta(db, t.id, m); __import__("app.support_kinds", fromlist=["x"]).higher(db, t)
     _log(t, {"from": "user", "status": "escalated", "public": "Escalated to a senior member of the team."})
     audit(db, u.handle, "support.escalate", t.code); db.commit(); return view(db, t)
 
@@ -342,6 +348,7 @@ def staff_set(tid: str, b: SetIn, a: M.User = Depends(SUP), db: Session = Depend
         t.status = st; ch.append(f"status={st}")
         msg = {"actioned": "Resolved. If it isn't, reply or reopen within 7 days.", "closed": "Closed.", "waiting": "We need something from you — please reply."}.get(st)
         _log(t, {"by": a.handle, "status": st, **({"public": msg} if msg else {})})
+        if st == "escalated": __import__("app.support_kinds", fromlist=["x"]).higher(db, t)
         if msg: _notify(db, t, msg)
     if not ch: raise HTTPException(400, "Nothing to change")
     t.updated_at = M.now_ms(); audit(db, a.handle, "support.set", f"{t.code} {' '.join(ch)}"); db.commit(); return view(db, t, True)

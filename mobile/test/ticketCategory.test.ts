@@ -16,3 +16,10 @@ test('screen: OFF unless exactly true; a tap stops suggesting', () => {
   const s = __RFS(new URL('../src/screens/SupportTickets.tsx', import.meta.url), 'utf8');
   assert.match(s, /features\.ticketAutoCategory === true/); assert.match(s, /autoOn && !picked \? suggestCategory/); assert.match(s, /setCat\(k\); setPicked\(true\)/);
 });
+
+test('supportKinds: a topic shows only the things that fit it', async () => {
+  const { isSupport, thingsFor } = await import('../src/lib/ticketCategory');
+  const all = [{ type: 'order', id: 'a' }, { type: 'ride', id: 'b' }, { type: 'booking', id: 'c' }].map(x => ({ ...x, title: '', sub: '', state: '', at: 1 })) as any[];
+  if (thingsFor('food', all).map(x => x.id).join() !== 'a' || thingsFor('ride', all).map(x => x.id).join() !== 'b' || thingsFor('account', all).length) throw new Error('wrong things');
+  if (!isSupport('table') || !isSupport('login') || isSupport('scam')) throw new Error('wrong kind');
+});
