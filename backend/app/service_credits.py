@@ -217,6 +217,7 @@ def pay_with_credits(qid: str, u: M.User = Depends(current_user), db: Session = 
     from . import money_pauses; money_pauses.check_shown(db, u, "service")
     from .money_settled import may_begin; may_begin(db, u.id)   # a paid order is begun: same check as every other way to pay
     spend(db, u.id, q.total, f"quote:{q.id}", note=", ".join(f"{x['name']}×{x['qty']}" for x in q.lines)[:200])
+    # No money comes in with this order: it came with the pack. Every sum of money (finance pages, the day's close, a person's month) leaves out provider "credits"; tests/test_pay_words.py looks at each.
     o = M.Order(user_id=u.id, kind="service", ref_id=q.id, creator_id=None, amount=q.total, currency="INR", provider="credits",
                 test_mode=False, status="paid", paid_at=M.now_ms(), note="paid with service credits")
     db.add(o); db.flush(); q.order_id = o.id

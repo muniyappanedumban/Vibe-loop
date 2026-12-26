@@ -1153,7 +1153,7 @@ def admin_overview(a: M.User = Depends(perm()), db: Session = Depends(get_db)):
     now = M.now_ms()
     def span(days: int, back: int = 0) -> dict:      # today, the last 7 and the last 30 India days, today counted; test payments left out. back: the same length just before, up to the same time of day
         first, last = A.day_add(t, 1 - days - back), A.day_add(t, -back); lo, hi, O = A.day_start_ms(first), now - back * 86_400_000 + (0 if back else 60_000), M.Order; when = lambda col: (col >= lo, col < hi)      # noqa: E731
-        n, paise = db.execute(select(func.count(), func.coalesce(func.sum(O.amount), 0)).where(*when(O.paid_at), O.status.in_(("paid", "refunded")), O.test_mode.is_(False))).one()
+        n, paise = db.execute(select(func.count(), func.coalesce(func.sum(O.amount), 0)).where(*when(O.paid_at), O.status.in_(("paid", "refunded")), O.test_mode.is_(False), O.provider != "credits")).one()
         return {"accounts": c(M.User, *when(M.User.created_at)), "active": A.distinct_between(db, first, last), "posts": c(M.Post, *when(M.Post.at)), "reactions": c(M.Reaction, *when(M.Reaction.at)), "reports": c(M.Report, *when(M.Report.at)), "payments": n if money else None, "paidPaise": int(paise) if money else None, **(MN.of_time(db, lo, hi) if money else {})}
     return {"money": MN.now(db) if money else None, "periods": {k: {**span(n), "before": span(n, n)} for k, n in (("day", 1), ("week", 7), ("month", 30))}, "users": c(M.User), "creators": c(M.User, M.User.role == "creator"), "loops": c(M.Loop), "reactions": c(M.Reaction), "posts": c(M.Post),
             "openReports": c(M.Report, M.Report.status == "open"), "pendingPayouts": c(M.Payout, M.Payout.status == "pending_review") if money else None,

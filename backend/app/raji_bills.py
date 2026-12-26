@@ -70,7 +70,7 @@ def bill_answer(db: Session, u: M.User, q: str, today: dt.date | None = None) ->
     if got is None: return None
     full = len(got) >= MOST; got = [r for r in got if not r.get("test")]; name = words((total or send or show)[1]); mine = [r for r in got if not name or _hit(name, r)]; about = f" for {name}" if name else ""; at = f" {month[1]}" if month else ""
     if total:
-        money = [r for r in mine if r["amount"] is not None and r.get("currency", "INR") == "INR"]; back = sum(r["amount"] for r in money if r["id"].startswith("back:"))      # money that came back has its own line
+        money = [r for r in mine if r["amount"] is not None and not r.get("credits") and r.get("currency", "INR") == "INR"]; back = sum(r["amount"] for r in money if r["id"].startswith("back:"))      # money that came back has its own line
         paid = [r for r in money if r["state"] in ("paid", "refunded") and not r["id"].startswith("back:")]; most = "at least " if full else ""
         if not paid: return out(f"I see no payment{about}{at} in your list.", "Transactions", {"month": month[0]})
         return out(f"You paid {most}{rs(sum(r['amount'] for r in paid))}{about}{at}, in {len(paid)} payment{'s' if len(paid) != 1 else ''}." + (f" {rs(back)} came back." if back else ""), "Transactions", {"month": month[0]})

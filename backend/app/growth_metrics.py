@@ -45,7 +45,7 @@ def arpu(months: int = Query(6, ge=1, le=24), a: M.User = Depends(ANA), db: Sess
         first = dt.datetime(y, m, 1, tzinfo=IST); nxt = dt.datetime(y + (m == 12), m % 12 + 1, 1, tzinfo=IST)
         lo, hi = int(first.timestamp() * 1000), int(nxt.timestamp() * 1000)
         rev, fee = db.execute(select(func.coalesce(func.sum(M.Order.amount), 0), func.coalesce(func.sum(M.Order.fee), 0))
-                              .where(M.Order.status == "paid", M.Order.test_mode == False, M.Order.paid_at >= lo, M.Order.paid_at < hi)).one()  # noqa: E712
+                              .where(M.Order.status == "paid", M.Order.test_mode == False, M.Order.provider != "credits", M.Order.paid_at >= lo, M.Order.paid_at < hi)).one()  # noqa: E712
         active = db.scalar(select(func.count(func.distinct(A.user_id))).where(A.day >= _day(first), A.day < _day(nxt))) or 0
         out.append({"month": f"{y}-{m:02d}", "revenuePaise": int(rev), "platformFeePaise": int(fee), "activePeople": active,
                     "arpuPaise": round(rev / active) if active else None})

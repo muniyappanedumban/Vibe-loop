@@ -21,7 +21,7 @@ IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 @router.get("/admin/finance/sales")
 def sales(months: int = Query(3, ge=1, le=36), includeTest: bool = False, kind: str = Query("", max_length=20, pattern="^[a-z_]*$"), format: Literal["json", "csv", "xlsx", "pdf"] = "json", a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):
     n = dt.datetime.now(IST); y, m = divmod(n.year * 12 + n.month - months, 12); start = int(dt.datetime(y, m + 1, 1, tzinfo=IST).timestamp() * 1000); O = M.Order
-    w = and_(O.status.in_(("paid", "refunded", "chargeback")), O.paid_at >= start, O.currency == "INR", ~O.note.startswith("demo"), *((O.kind == kind,) if kind else ()), *(() if includeTest else (O.test_mode.is_(False),)))
+    sold = and_(O.status.in_(("paid", "refunded", "chargeback")), O.paid_at >= start, O.currency == "INR", ~O.note.startswith("demo"), *((O.kind == kind,) if kind else ()), *(() if includeTest else (O.test_mode.is_(False),))); w = and_(sold, O.provider != "credits")      # sold with service credits: a service sold, but no money, that came with the pack
     back = select(R.Refund.order_id.label("i"), func.sum(R.Refund.amount).label("n")).where(R.Refund.status == "processed", R.Refund.order_id.in_(select(O.id).where(w))).group_by(R.Refund.order_id).subquery()
     kept = select(L.LedgerEntry.order_id.label("i"), func.sum(L.LedgerEntry.net).label("n")).where(L.LedgerEntry.account == "platform", L.LedgerEntry.order_id.in_(select(O.id).where(w))).group_by(L.LedgerEntry.order_id).subquery()
     sums = (func.count(O.id), func.sum(O.amount), func.coalesce(func.sum(back.c.n), 0), func.coalesce(func.sum(kept.c.n), 0))
@@ -40,7 +40,7 @@ def sales(months: int = Query(3, ge=1, le=36), includeTest: bool = False, kind: 
         x = states.setdefault("Other" if fold else st, dict.fromkeys(r, 0))
         for k, v in r.items(): x[k] += v
     services = [{"code": c, "name": nm, "sold": int(k), "listed": int(v)} for c, nm, k, v in db.execute(select(OrderLine.code, func.max(OrderLine.name), func.sum(OrderLine.qty), func.sum(OrderLine.unit_price * OrderLine.qty))
-                .join(O, O.id == OrderLine.order_id).where(w).group_by(OrderLine.code).order_by(OrderLine.code))]      # before any discount
+                .join(O, O.id == OrderLine.order_id).where(sold).group_by(OrderLine.code).order_by(OrderLine.code))]      # before any discount
     audit(db, a.handle, "finance.sales.view" if format == "json" else "finance.export", f"sales of {months} months, {'test orders too' if includeTest else 'real orders only'}, {kind or 'every kind'}, as {format}"); db.commit()
     big = lambda xs: sorted(xs, key=lambda x: -x["collected"])
     out = {"unit": "paise", "from": start, "kind": kind, "kinds": [{"key": k, "name": v} for k, v in NAMES.items()], "includesTest": includeTest, "byKind": big(items), "byPlan": big(subs), "services": services, "byState": big([{"state": k, **v} for k, v in states.items()]),
@@ -70,7 +70,7 @@ def collected(months: int = Query(3, ge=1, le=36), includeTest: bool = False, a:
     from . import gst, money_pauses as MP, price_book as PB, tax_rules as T
     from .journal import JournalEntry as E, JournalLine as JL
     d = sales(months=months, includeTest=includeTest, kind="", format="json", a=a, db=db); got = {x["kind"]: x for x in d["byKind"]}; since = d["from"]; O = M.Order; S = gst.TaxSnapshot
-    real = () if includeTest else (O.test_mode.is_(False),); w = (O.paid_at >= since, O.currency == "INR", ~O.note.startswith("demo"), *real)
+    real = () if includeTest else (O.test_mode.is_(False),); w = (O.paid_at >= since, O.currency == "INR", O.provider != "credits", ~O.note.startswith("demo"), *real)
     tax = func.coalesce(func.sum(S.cgst + S.sgst + S.igst), 0)
     taxes = dict(db.execute(select(O.kind, tax).join(S, S.ref == "sale:" + O.id).where(*w).group_by(O.kind)).all())
     for k, n in db.execute(select(O.kind, tax).join(R.Refund, R.Refund.order_id == O.id).join(S, S.ref == "refund:" + R.Refund.id).where(*w).group_by(O.kind)): taxes[k] = taxes.get(k, 0) + n      # credit notes are negative
