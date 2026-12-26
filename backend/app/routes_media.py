@@ -4,7 +4,7 @@ files served from a dedicated directory with nosniff. Storage is local disk for 
 from typing import Any, Literal
 import hashlib, hmac, os, re, secrets, time
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Header, Query
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from sqlalchemy import func, or_, select
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -343,11 +343,22 @@ def _bucket_reply(name: str, small, part: str, mime: str, hdr: dict, private: bo
     return RedirectResponse(target, status_code=307, headers={"Cache-Control": f"public, max-age={age}" if age else "no-store", "X-Content-Type-Options": "nosniff"})
 
 
+def _unchanged(path: str, asked: str, hdr: dict):
+    """The caller kept this file and asks if it is still the same (If-None-Match): then a short "yes" (304), not the whole file again.
+    Asked only after every check about who may open it. The mark is the one FileResponse sends: time and size, so a rewritten file is a new one."""
+    if not asked or hdr["Cache-Control"] == "no-store": return None
+    try: st = os.stat(path)
+    except OSError: return None
+    mark = FileResponse(path, stat_result=st).headers["etag"]
+    if mark not in [x.strip().removeprefix("W/") for x in asked.split(",")]: return None
+    return Response(status_code=304, headers={**hdr, "ETag": mark})
+
+
 @router.get("/media/{name}")
 def serve(name: str, w: int | None = Query(default=None, ge=1, le=10000), exp: int | None = Query(default=None), sig: str | None = Query(default=None, max_length=64),
           v: str | None = Query(default=None, max_length=40), vsig: str | None = Query(default=None, max_length=64),
           gc: str | None = Query(default=None, max_length=40), gv: str | None = Query(default=None, max_length=40), gsig: str | None = Query(default=None, max_length=64),
-          authorization: str = Header(default=""), part: str = Header(default="", alias="Range"), db: Session = Depends(get_db)):
+          authorization: str = Header(default=""), part: str = Header(default="", alias="Range"), if_none_match: str = Header(default="", max_length=400), db: Session = Depends(get_db)):
     m, mid, ext, path, on_disk = _file(db, name)
     private, scanner = _access(db, m, name, authorization, exp, sig, v, vsig, gc, gv, gsig)
     hdr = _headers(m, mid, ext, private, scanner)
@@ -358,12 +369,16 @@ def serve(name: str, w: int | None = Query(default=None, ge=1, le=10000), exp: i
     if not storage.is_s3():   # local mode: exactly as before
         if small:
             from . import media_sizes
-            _count(_size(media_sizes.path(small))); return FileResponse(media_sizes.path(small), media_type=m.mime, headers=hdr)
+            path = media_sizes.path(small)
+        same = _unchanged(path, if_none_match, hdr)
+        if same: return same
         _count(_size(path)); return FileResponse(path, media_type=m.mime, headers=hdr)
     # ---- s3 mode: every check above has passed; the file is on disk (not copied yet / kept) or already in the bucket ----
     mime, view_once, signed = m.mime, m.view_once, signed_ok(m, name, exp, sig, db)
     via_api = scanner or bool(authorization) or m.scan_status != "clean" or (private and not signed)      # with a sign-in never a redirect: a player would carry it to the other host, and S3 refuses a signed link that comes with one
     def from_bucket(): return _bucket_reply(name, small, part, mime, hdr, private, via_api, view_once, signed, exp)
+    same = _unchanged(path, if_none_match, hdr) if on_disk and not small else None
+    if same: return same
     return DiskOrBucket(path, from_bucket, media_type=mime, headers=hdr) if on_disk and not small else from_bucket()
 
 class DiskOrBucket(FileResponse):

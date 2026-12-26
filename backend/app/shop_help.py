@@ -231,7 +231,6 @@ def answer(db: Session, u: M.User, b: AskIn) -> dict:
     if not r and b.side == "buyer" and B.on(db, u):      # words that a product has, a price, or "I need": shopping. Anything else goes to the help pages first
         f = find(db, u, t)
         if f and (f["exact"] or has(t, "find", "need", "buy", "want", "show", "chahiye", "venum", "चाहिए", "வேணும்") or wish(t)["max"]): r = f
-    else: f = None
     if not r:
         from .rji_lang import detect
         from .rji_support import answer_for

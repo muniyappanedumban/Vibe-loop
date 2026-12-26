@@ -151,7 +151,7 @@ def pulse_list(area: str | None = Query(None, max_length=60), cursor: int = Quer
     q = select(PulseNote).where(PulseNote.expires_at > now_ms(), PulseNote.hidden == False)  # noqa: E712
     if area: q = q.where(PulseNote.area_key == norm(area))
     bl = blocked_ids(db, u.id)
-    if True: q = q.where(__import__('app.leaving', fromlist=['away_sql']).away_sql(PulseNote.user_id, bl.uid))
+    q = q.where(__import__('app.leaving', fromlist=['away_sql']).away_sql(PulseNote.user_id, bl.uid))
     rows = db.scalars(q.order_by(PulseNote.at.desc()).offset(cursor).limit(30)).all()
     return {"items": [pulse_json(db, p, u) for p in rows], "nextCursor": cursor + 30 if len(rows) == 30 else None}
 

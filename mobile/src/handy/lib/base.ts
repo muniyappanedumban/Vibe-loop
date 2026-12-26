@@ -34,7 +34,14 @@ export const list = (s: unknown) => cut(s, /[,;\n]/);
 export const lines = (s: unknown) => cut(s, /[;|\n]/);
 export const nums = (s: unknown): number[] => (String(s).match(/-?\d+(?:\.\d+)?/g) || []).slice(0, 200).map(Number).map(x => clamp(x, -1e9, 1e9));
 export const words = (s: unknown): string[] => String(s).toLowerCase().match(/[\p{L}\p{M}\p{N}']+/gu) || [];
-export const pairs = (s: unknown): Pair[] => list(s).map((x): Pair => { const m = x.match(/^(.*?)\s*(-?\d+(?:\.\d+)?)$/); return m ? [m[1] || 'item', clamp(+m[2], -1e9, 1e9)] : [x, 0]; });
+/** 1,250 and 1,00,000 behind a name are one amount; the comma between two entries stays. */
+const joined = (s: unknown) => String(s).replace(/([^\d\s,;][ \t]*)(\d{1,3}(?:,\d{2,3})*,\d{3})(?!\d|,\d)/g, (_, a, b) => a + b.replace(/,/g, ''));
+export const pairs = (s: unknown): Pair[] => list(joined(s)).map((x): Pair => { const m = x.match(/^(.*?)[\s:=₹]*((?<![\p{L}\p{M}])-)?(?:-\s*)?(\d+(?:\.\d+)?)\s*(?:₹|%|°c?|\/-|w|watts?|min|mins|minutes?|h|hours?|days?|km|kg|g|times?)?$/iu); return m ? [m[1] || 'item', clamp(+((m[2] || '') + m[3]), -1e9, 1e9)] : [x, 0]; });
+/** One line with a name and then numbers: "Gym 1,200 1". */
+export const rowNums = (s: unknown) => nums(joined(s));
+export const rowName = (s: unknown) => String(s).replace(/[\d.,:₹\s]+$/, '').trim();
+/** Times from-to as people write them, in minutes: 9:00-17:00, 6-8 pm, 11-1 pm, 22-2. Over midnight the end is more than 1440. */
+export const spans = (s: unknown): [number, number][] => [...String(s).matchAll(/(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?\s*(?:-|–|to)\s*(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?/gi)].map(m => { const at = (h: string, q: string | undefined, k?: string) => clamp((k ? (+h % 12) + (/pm/i.test(k) ? 12 : 0) : +h) * 60 + +(q || 0), 0, 1440), b = at(m[4], m[5], m[6]); let a = at(m[1], m[2], m[3] ?? (+m[1] <= 12 ? m[6] : undefined)); if (!m[3] && m[6] && a > b) a = (a + 720) % 1440; return [a, b < a ? b + 1440 : b]; });
 export const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
 export const avg = (a: number[]) => (a.length ? sum(a) / a.length : 0);
 export const med = (a: number[]) => { if (!a.length) return 0; const b = [...a].sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };

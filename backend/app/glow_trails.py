@@ -61,7 +61,6 @@ def _complete(lim: dict, done: int, total: int) -> bool:
     if not total: return False
     return done >= total if lim["completeRule"] == "all" else done * 100 >= total * int(lim["percent"])
 
-_NOPE = object()
 def tj(db: Session, t: GlowTrail, me: M.User, full: bool = False, prog: dict | None = None) -> dict:
     o = db.get(M.User, t.owner_id); pr = prog.get(t.id) if prog is not None else db.get(GlowTrailProgress, (t.id, me.id))
     d = {"id": t.id, "kind": t.kind, "title": t.title, "about": t.about, "category": t.category, "visibility": t.visibility, "status": t.status,

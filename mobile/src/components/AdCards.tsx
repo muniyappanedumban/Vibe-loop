@@ -1,4 +1,5 @@
 // The cards of a carousel ad, and the time and place of an event ad.
+import { rowAt } from '../lib/rtl';
 import { vsp } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { Image, Linking, Pressable, ScrollView, Text, View } from 'react-native';
@@ -16,7 +17,7 @@ const W = 248, GAP = 10;
 export function AdCards({ cards, on, file, click, onEnd }: { cards: AdCard[]; on: boolean; file: (u: string) => string | null; click: () => void; onEnd: () => void }) {
   const [at, setAt] = useState(0); const first = cards.findIndex(c => c.video);
   return <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={W + GAP} decelerationRate="fast" scrollEventThrottle={64} style={{ flexGrow: 0 }}
-    contentContainerStyle={{ gap: GAP, paddingHorizontal: vsp(12) }} onScroll={e => setAt(cardAt(e.nativeEvent.contentOffset.x, W + GAP, cards.length))}>
+    contentContainerStyle={{ gap: GAP, paddingHorizontal: vsp(12) }} onScroll={e => setAt(cardAt(rowAt(e.nativeEvent), W + GAP, cards.length))}>
     {cards.map((c, i) => {
       const uri = file(c.url) ?? undefined; const name = c.title || `${$t("app.components.AdCards.card", "Card")} ${i + 1} / ${cards.length}`;
       const open = () => { if (c.link) { click(); Linking.openURL(c.link).catch(() => {}); } };
