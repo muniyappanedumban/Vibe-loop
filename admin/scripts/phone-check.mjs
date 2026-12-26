@@ -1,11 +1,11 @@
 // The panel on a phone: at 320, 360 and 390 px, light and dark, nothing is cut off, the page never scrolls sideways (a wide table scrolls inside its card) and every
 // button is at least 44 px to a finger. Then the same pages while the connection is broken (words and "Try again", and it works again after a press) and with nothing in them
 // yet (a line that says what will stand there). Only reads: every other request is stopped here. Only for a local copy.
-// API=... WEB=... SEED_PASSWORD=... [CHROME=1] node scripts/phone-check.mjs [page,page | all]      a page may name a tab: myupi?tab=plans
+// API=... WEB=... SEED_PASSWORD=... [CHROME=1] node scripts/phone-check.mjs [page,page | all]      a page may name a tab: myupi?tab=plans      PART=1 PARTS=4: a quarter of the pages
 import { chromium } from 'playwright'; import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 const A = process.env.API ?? 'http://127.0.0.1:8000', W = process.env.WEB ?? 'http://127.0.0.1:4173', pw = process.env.SEED_PASSWORD ?? '', ONLY = process.argv[2] ?? 'adsdesk,money,myupi';
 if (!/^http:\/\/(127\.0\.0\.1|localhost):/.test(A) || !/^http:\/\/(127\.0\.0\.1|localhost):/.test(W)) throw new Error('only on a local copy');
-const PAGES = ONLY === 'all' ? JSON.parse(readFileSync(new URL('../../backend/app/data/admin_pages.json', import.meta.url), 'utf8')).pages.map(p => p.key) : ONLY.split(',');
+const PAGES = ONLY === 'all' ? JSON.parse(readFileSync(new URL('../../backend/app/data/admin_pages.json', import.meta.url), 'utf8')).pages.map(p => p.key).filter((_, i) => i % +(process.env.PARTS ?? 1) === +(process.env.PART ?? 1) - 1) : ONLY.split(',');
 const WIDTHS = [320, 360, 390], MODES = (process.env.MODES ?? 'full,broken,empty').split(','), LOOKS = (process.env.LOOKS ?? 'light,dark').split(',');
 
 /** Runs inside the page: one short line per fault. */
