@@ -83,7 +83,7 @@ def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> di
     return {"id": p.id, "by": me_id(p.author_id, me), "kind": p.kind, "text": p.text, "hue": p.hue, "mood": p.mood, "interest": p.interest, "place": safe_place(p.place),
             **__import__("app.ai_label", fromlist=["json_of"]).json_of(db, p, me),
             "bg": p.bg, "slides": p.slides, "at": p.at, "shares": p.shares, "views": p.views, "mine": p.author_id == me.id,
-            "reactions": {**{k: counts.get(k, 0) for k in ["heart", "fire", "laugh", "touch", "clap", "boom"]}, **{k: n for k, n in counts.items() if k.startswith("m") and n >= 1}},
+            "reactions": {**{k: counts.get(k, 0) for k in ["heart", "fire", "laugh", "touch", "clap", "boom"]}, **{k: n for k, n in counts.items() if k.startswith(("m", "f_")) and n >= 1}},
             "comments": [{"by": me_id(c.by, me), "text": c.text, **({"mediaUrl": c.media_url} if c.media_url else {}), **({"moji": c.moji} if c.moji is not None else {})} for c in cms],  # Rich Replies show in previews
             "mediaUrl": p.media_url, "lens": p.lens, **position(p, me), "tags": p.tags or [], "collab": p.collab, "sound": p.sound, "audience": "public" if p.audience == "trial" and p.author_id != me.id else p.audience,      # nobody is told they are the trial
             "mediaKind": p.media_kind, "edit": edit_json(p.edit, (pre.get("duet") or {}).get((p.edit or {}).get("duetOf")), p.id not in (pre.get("autocap") or ()), p.lens, isinstance(p.edit, dict) and "recipe" in p.edit and _looks_on(db, me)), "canvas": p.canvas, "media": _media(db, p, me) or ([{"url": p.media_url, "kind": p.media_kind or "image"}] if p.media_url else []),
@@ -111,13 +111,13 @@ def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> di
     if p.collab and st != "accepted" and p.author_id != me.id: d["collab"] = None
     d["collabStatus"] = st if p.collab else None
     if p.author_id != me.id and p.author_id in pre.get("hide", ()):   # F14: no numbers leave the server; the app shows nothing in their place
-        d["reactions"] = {k: 0 for k in d["reactions"] if not k.startswith("m")}; d["reactionsHidden"] = True
+        d["reactions"] = {k: 0 for k in d["reactions"] if not k.startswith(("m", "f_"))}; d["reactionsHidden"] = True
     if p.author_id != me.id and (hm := pre.get("hidem", {}).get(p.author_id)):     # L1676: the author hid these numbers from everybody else
         for k in hm: d[k] = None
         if "commentCount" in hm: d["comments"] = []      # the inline preview would count them too
         d["metricsHidden"] = sorted(hm)
     if p.audience == "chosen" and p.author_id != me.id:      # numbers would tell that others were chosen too; commentCount counts only the comments this person sees
-        d["reactions"] = {k: 0 for k in d["reactions"] if not k.startswith("m")}; d["reactionsHidden"] = True; d["views"] = d["shares"] = None
+        d["reactions"] = {k: 0 for k in d["reactions"] if not k.startswith(("m", "f_"))}; d["reactionsHidden"] = True; d["views"] = d["shares"] = None
         d["metricsHidden"] = sorted({*d.get("metricsHidden", ()), "views", "shares"})
         if d["poll"]: d["poll"]["options"] = [{**o, "votes": int(i == d["poll"]["myVote"])} for i, o in enumerate(d["poll"]["options"])]
     # Who wrote it and the comments shown with it. /bootstrap's "creators" is only the first accounts with role "creator", so a post by
