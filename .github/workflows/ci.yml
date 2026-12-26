@@ -116,7 +116,7 @@ jobs:
         run: |
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
           get() { sudo timeout -k 10 150 apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 "$@"; }
-          for i in 1 2; do get update && get install -y ffmpeg && break; sudo dpkg --configure -a; done
+          for _ in 1 2; do get update && get install -y ffmpeg && break; sudo dpkg --configure -a; done
           ffmpeg -version | head -1
           # ffmpeg is in Ubuntu itself; the Microsoft list is not needed and sometimes answers 403
       - name: pytest (this shard's files)
