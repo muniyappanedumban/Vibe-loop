@@ -1,6 +1,7 @@
 /** Adworks web — API client. Uses the shared LoopVib identity (/auth/login, /auth/mfa/verify): no second credential system.
  *  The token lives in sessionStorage only (closing the tab signs out), never localStorage. The server authorises every call;
  *  nothing here decides prices, entitlements or whether a payment succeeded. */
+import { whyNoFile } from './fileSay';
 import { after401, makeRefresher, sendFresh, type RefreshDeps } from './tokenRefresh';
 import type { SavedVersion } from './creativeModel';
 import type { FreeOf, Say, Words } from './freeAdsModel';
@@ -113,7 +114,7 @@ export async function download(path: string, filename: string, stepUp?: string):
   if (!res.ok) {
     const data = await res.json().catch(() => null), need = needOf(res.status, data);
     if (need && !stepUp) return download(path, filename, await confirmed(need, began));
-    throw new ApiError(need?.message ?? (typeof data?.detail === 'string' ? data.detail : `Download failed (${res.status})`), res.status);
+    throw new ApiError(need?.message ?? whyNoFile(res.status, data?.detail), res.status);
   }
   saveBlob(await res.blob(), filename);
 }

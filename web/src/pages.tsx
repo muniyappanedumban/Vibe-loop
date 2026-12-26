@@ -31,6 +31,7 @@ import { DeliveryCard } from './delivery';
 import { AppealBox, AudienceReport, NotCharged } from './portal';
 import { Bundles, SameCampaign } from './same';
 import { movedText, movedWhy } from './portalModel';
+import { SaveFile, usePapers, WalletStatement } from './payments';
 import { useKept } from './kept';
 import { autosaveOn, draftKey, findDraft, keepDraft } from './draftModel';
 import { MOTION_KEY, applyMotion } from './motion/runtime';
@@ -987,7 +988,7 @@ export function Leads() {
 
 // ================= billing, wallet, invoices =================
 export function BillingPage({ adv, refresh }: { adv: Advertiser; refresh: () => void }) {
-  const b = useLoad(() => api<Billing>('/business/billing'), []);
+  const b = useLoad(() => api<Billing>('/business/billing'), []); const papers = usePapers();
   const [amt, setAmt] = useState(String((adv.policy?.minTopup ?? 50000) / 100));
   const top = useAction(); const save = useAction();
   const topupOn = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').then(c => pageOn(c?.features, 'adworks.walletTopup') && payShown(c, 'ad_topup')).catch(() => false), []).data === true;   // 12 Dec sweep
@@ -1047,10 +1048,11 @@ export function BillingPage({ adv, refresh }: { adv: Advertiser; refresh: () => 
       <h2>Wallet history</h2>
       {adv.walletHistory?.length ? (
         <div className="table-wrap"><table><thead><tr><th scope="col">When (IST)</th><th scope="col">Type</th><th scope="col">Amount</th><th scope="col">Note</th></tr></thead>
-          <tbody>{adv.walletHistory.map((e, i) => <tr key={i}><td className="nowrap">{when(e.at)}</td><td className="nowrap">{movedText(e.kind)}</td><td className={e.amount < 0 ? 'neg' : 'pos'}>{rupees(e.amount)}</td>
-            <td className="small">{e.campaignId ? <a href={`#/campaigns/${e.campaignId}`}>Campaign</a> : null}{movedWhy(e)}</td></tr>)}</tbody></table></div>
+          <tbody>{adv.walletHistory.map((e, i) => <tr key={i}><td className="nowrap">{when(e.at)}</td><td className="nowrap">{movedText(e)}</td><td className={e.amount < 0 ? 'neg' : 'pos'}>{rupees(e.amount)}</td>
+            <td className="small">{e.campaignId ? <a href={`#/campaigns/${e.campaignId}`}>Campaign</a> : null}{movedWhy(e)}{papers && e.orderId && (e.kind === 'topup' || e.kind === 'auto_topup') ? <> <SaveFile small path={`/business/billing/receipts/${encodeURIComponent(e.orderId)}/pdf`} name={`loopvib-receipt-${e.orderId}.pdf`}>Receipt</SaveFile></> : null}</td></tr>)}</tbody></table></div>
       ) : <Empty title="No wallet activity yet" />}
       <button className="btn btn--link" onClick={refresh}>Refresh balance</button>
+      <WalletStatement />
       <Refunds adv={adv} />
       <LeadCharges />
     </section>
@@ -1075,8 +1077,8 @@ function LeadCharges() {
  *  Hidden on servers without the endpoint. */
 const REASONS: [string, string][] = [['duplicate_charge', 'Charged twice'], ['accidental', 'Paid by mistake'], ['cancelled_service', 'Stopped advertising'], ['not_received', 'Money not added'], ['other', 'Something else']];
 function Refunds({ adv }: { adv: Advertiser }) {
-  const q = useLoad(() => api<unknown>('/me/refund-requests').then(r => (Array.isArray(r) ? r : (r as { requests?: unknown[] }).requests ?? []) as { id: string; ticket: string; orderId: string; orderAmount: number | null; reason: string; status: string; refund: { amount: number } | null; message?: string | null }[]).catch(e => { if (e instanceof ApiError && (e.status === 404 || e.status === 405)) return null; throw e; }), []);
-  const [order, setOrder] = useState(''); const [reason, setReason] = useState('duplicate_charge'); const [note, setNote] = useState(''); const a = useAction();
+  const q = useLoad(() => api<unknown>('/me/refund-requests').then(r => (Array.isArray(r) ? r : (r as { requests?: unknown[] }).requests ?? []) as { id: string; ticket: string; orderId: string; orderAmount: number | null; reason: string; status: string; refund: { id: string; amount: number } | null; message?: string | null }[]).catch(e => { if (e instanceof ApiError && (e.status === 404 || e.status === 405)) return null; throw e; }), []);
+  const [order, setOrder] = useState(''); const [reason, setReason] = useState('duplicate_charge'); const [note, setNote] = useState(''); const a = useAction(); const papers = usePapers();
   const [kept, sent] = useKept('refund', { order, reason, note }, d => { setOrder(d.order); setReason(d.reason); setNote(d.note); });
   if (q.data === null && !q.loading && !q.error) return null;  // older server
   const topups = (adv.walletHistory ?? []).filter(e => e.kind === 'topup' && e.orderId);
@@ -1091,65 +1093,37 @@ function Refunds({ adv }: { adv: Advertiser }) {
       <Field label="Details (optional)"><textarea value={note} onChange={e => setNote(e.target.value)} maxLength={1000} rows={2} /></Field>
       <FormError err={a.err} /><button className="btn" disabled={a.busy || !order}>{a.busy ? 'Sending…' : 'Request refund'}</button>
     </form>
-    <Gate q={q}>{rs => rs && rs.length ? <div className="table-wrap"><table><thead><tr><th scope="col">Ticket</th><th scope="col">Order</th><th scope="col">Reason</th><th scope="col">Progress</th><th scope="col">Refunded</th></tr></thead>
+    <Gate q={q}>{rs => rs && rs.length ? <div className="table-wrap"><table><thead><tr><th scope="col">Ticket</th><th scope="col">Order</th><th scope="col">Reason</th><th scope="col">Progress</th><th scope="col">Given back</th></tr></thead>
       <tbody>{rs.map(r => <tr key={r.id}><td>{r.ticket}</td><td className="small">{r.orderId.slice(0, 10)} · {rupees(r.orderAmount)}</td><td>{r.reason.replace(/_/g, ' ')}</td>
-        <td><ol className="timeline" aria-label={`Refund request ${r.ticket} progress`}>{refundSteps(r.status).map(st => <li key={st.key} className={`timeline__${st.state}`} aria-current={st.state === 'current' ? 'step' : undefined}>{st.label}</li>)}</ol>
-          {r.message && <p className="muted small">{r.message}</p>}</td><td>{r.refund ? rupees(r.refund.amount) : '—'}</td></tr>)}</tbody></table></div> : <Empty title="No refund requests" />}</Gate>
+        <td><ol className="timeline" aria-label={`Refund request ${r.ticket} progress`}>{refundSteps(r.status, r.refund ? rupees(r.refund.amount) : undefined).map(st => <li key={st.key} className={`timeline__${st.state}`} aria-current={st.state === 'current' ? 'step' : undefined}>{st.label}</li>)}</ol>
+          {r.message && <p className="muted small">{r.message}</p>}</td><td>{r.status === 'refunded' && r.refund ? <>{rupees(r.refund.amount)}{papers ? <> <SaveFile small path={`/me/refunds/${encodeURIComponent(r.refund.id)}/pdf`} name={`loopvib-refund-${r.ticket}.pdf`}>PDF</SaveFile></> : null}</> : '–'}</td></tr>)}</tbody></table></div> : <Empty title="No refund requests" />}</Gate>
   </div>);
 }
 
-/** Shown after returning from the provider. It never trusts the redirect: it re-reads the wallet from the server. */
-export function PaymentResult({ refresh, adv }: { refresh: () => void; adv: Advertiser }) {
-  const order = new URLSearchParams(location.hash.split('?')[1] ?? '').get('order') ?? (() => { try { return sessionStorage.getItem('vibeloop.adworks.pendingOrder'); } catch { return null; } })();
-  // Server-side order status (GET /me/orders/{id}, PR for vlq #249). Older servers answer 404 → fall back to the wallet entry.
-  const q = useLoad(() => order ? api<{ status: string; amount: number; canRetry: boolean; statusNote?: string | null }>(`/me/orders/${encodeURIComponent(order)}`).catch(() => null) : Promise.resolve(null), [order]);
-  const retry = useAction();
-  const credited = adv.walletHistory?.some(e => e.orderId === order && e.kind === 'topup');
-  const status = credited ? 'paid' : q.data?.status ?? 'pending';
-  const again = () => { refresh(); q.reload(); };
-  const reopen = () => retry.run(async () => {
-    const r = await api<{ payUrl: string }>(`/me/orders/${encodeURIComponent(order ?? '')}/retry`, { method: 'POST' });
-    const w = window.open(r.payUrl, '_blank'); if (w) w.opener = null; else window.location.assign(r.payUrl);
-  });
-  return (
-    <section data-mscreen="PaymentResult" className="page narrow">
-      <div className="card" role="status" aria-live="polite">
-        {status === 'paid' ? <><h1>Payment confirmed</h1><p>{rupees(adv.walletHistory?.find(e => e.orderId === order && e.kind === 'topup')?.amount ?? q.data?.amount)} {credited ? 'was added to your ad wallet.' : 'is confirmed; your wallet updates in a moment.'}</p>
-            {!credited && <button className="btn" onClick={again}>Refresh wallet</button>}</>
-          : status === 'failed' || status === 'expired' || status === 'cancelled' ? <><h1>Payment {status === 'failed' ? 'failed' : status}</h1><p>Nothing was charged for this attempt. If money left your account, your bank returns it automatically — or contact support with the reference below.</p>
-            <div className="row"><button className="btn btn--primary" onClick={() => go('/billing')}>Try again</button></div></>
-          : <><h1>{q.data?.statusNote && !q.data.canRetry ? 'We couldn’t confirm this payment yet' : 'Waiting for confirmation'}</h1><p>{q.data?.statusNote ?? 'We add funds only after the payment provider confirms it to our server. This usually takes a few seconds. If you closed the payment page you can reopen it — you won’t be charged twice.'}</p>
-            <div className="row"><button className="btn btn--primary" onClick={again}>Check again</button>
-              {q.data?.canRetry && <button className="btn" disabled={retry.busy} onClick={reopen}>Open payment again</button>}
-              <button className="btn" onClick={() => go('/billing')}>Back to billing</button></div><FormError err={retry.err} /></>}
-        {order && <p className="muted small">Order reference: <code>{order}</code>. Questions? <SupportMail subject={`Ad wallet payment ${order}`} /></p>}
-      </div>
-    </section>
-  );
-}
+export { PaymentResult } from './payments';
 
 export function Invoices() {
-  const q = useLoad(() => api<{ invoices: Invoice[] }>('/business/invoices'), []);
+  const q = useLoad(() => api<{ invoices: Invoice[] }>('/business/invoices'), []); const papers = usePapers();
   return (
     <section data-mscreen="Invoices" className="page">
       <h1>Invoices</h1>
       <p className="muted">Monthly invoices for ad spend (tax invoices when GST applies, credit notes for refunds).</p>
       <Gate q={q}>{r => r.invoices.length ? (
         <div className="table-wrap"><table><thead><tr><th scope="col">Number</th><th scope="col">Month</th><th scope="col">Type</th><th scope="col">Taxable</th><th scope="col">Tax</th><th scope="col">Total</th><th scope="col"><span className="sr">Details</span></th></tr></thead>
-          <tbody>{r.invoices.map(i => <InvoiceRow key={i.id} i={i} />)}</tbody></table></div>
+          <tbody>{r.invoices.map(i => <InvoiceRow key={i.id} i={i} papers={papers} />)}</tbody></table></div>
       ) : <Empty title="No invoices yet">Invoices are issued after a month with ad spend.</Empty>}</Gate>
     </section>
   );
 }
 
 /** R113: an invoice row opens in place to its tax summary (from the list) and its lines (the invoice's own GET, read once on first open). */
-function InvoiceRow({ i }: { i: Invoice }) {
+function InvoiceRow({ i, papers }: { i: Invoice; papers: boolean }) {
   const [open, setOpen] = useState(false); const [lines, setLines] = useState<Invoice['lines'] | null>(null); const a = useAction();
   const toggle = () => { setOpen(!open); if (!open && lines === null && !a.busy) a.run(async () => setLines((await api<Invoice>(`/business/invoices/${i.id}`)).lines ?? [])); };
   const more = `inv-more-${i.id}`;
   return (<>
     <tr><td><a href={`#/invoices/${i.id}`}>{i.number}</a></td><td>{i.month}</td><td>{i.kind.replace('_', ' ')}</td><td>{rupees(i.taxable)}</td><td>{rupees(i.tax)}</td><td>{rupees(i.gross)}</td>
-      <td><button type="button" className="btn btn--link btn--sm" aria-expanded={open} aria-controls={more} onClick={toggle}>{open ? 'Hide' : 'Details'}<span className="sr"> for {i.number}</span></button></td></tr>
+      <td><button type="button" className="btn btn--link btn--sm" aria-expanded={open} aria-controls={more} onClick={toggle}>{open ? 'Hide' : 'Details'}<span className="sr"> for {i.number}</span></button>{papers && <> <InvoicePdf i={i} small /></>}</td></tr>
     {open && <tr id={more} className="inv-more"><td colSpan={7}>
       <dl className="dl">
         <div><dt>Taxable</dt><dd>{rupees(i.taxable)}</dd></div>
@@ -1165,8 +1139,10 @@ function InvoiceRow({ i }: { i: Invoice }) {
   </>);
 }
 
+const InvoicePdf = ({ i, small }: { i: Invoice; small?: boolean }) => <SaveFile small={small} path={`/business/invoices/${encodeURIComponent(i.id)}/pdf`} name={`loopvib-invoice-${i.number}.pdf`}>{small ? 'PDF' : 'Download PDF'}<span className="sr"> of {i.number}</span></SaveFile>;
+
 export function InvoiceDetail({ id }: { id: string }) {
-  const q = useLoad(() => api<Invoice>(`/business/invoices/${id}`), [id]);
+  const q = useLoad(() => api<Invoice>(`/business/invoices/${id}`), [id]); const papers = usePapers();
   return (
     <Gate q={q}>{i => (
       <section data-mscreen="InvoiceDetail" className="page narrow">
@@ -1184,7 +1160,7 @@ export function InvoiceDetail({ id }: { id: string }) {
               {i.cgst > 0 && <tr><td>CGST</td><td>{rupees(i.cgst)}</td></tr>}{i.sgst > 0 && <tr><td>SGST</td><td>{rupees(i.sgst)}</td></tr>}{i.igst > 0 && <tr><td>IGST</td><td>{rupees(i.igst)}</td></tr>}
               <tr><th scope="row">Total</th><th>{rupees(i.gross)}</th></tr>
             </tfoot></table>
-          <button className="btn noprint" onClick={() => window.print()}>Print / save as PDF</button>
+          <div className="row noprint">{papers && <InvoicePdf i={i} />}<button className="btn" onClick={() => window.print()}>{papers ? 'Print' : 'Print / save as PDF'}</button></div>
         </article>
       </section>
     )}</Gate>
