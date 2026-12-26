@@ -28,7 +28,7 @@ SYNC = False  # tests: run sends inline
 CATEGORY = {"message": "messages", "mention": "social", "friend": "social", "ping": "messages", "town": "messages", "status": "messages",
             "call": "calls", "call_invite": "calls", "group_call": "calls",
             "reaction": "social", "comment": "social", "like": "social", "follow": "social", "follow_request": "social", "follow_accepted": "social",
-            "blink": "social", "post": "social", "live": "social",  # live: a scheduled live you asked to be reminded of has started
+            "blink": "social", "post": "social", "festival": "social", "live": "social",  # live: a scheduled live you asked to be reminded of has started
             "gift": "money", "earning": "money", "payment": "money", "subscription": "money", "business": "money", "tip": "money",
             "orbit": "location",
             "campaign": "social",  # ADMIN-7 marketing campaigns: off with the Social push switch
@@ -618,10 +618,10 @@ LABELS = {"comment": "Comments on your posts", "reaction": "Reactions", "mention
           "gift": "Gifts", "tip": "Tips", "payment": "Payments", "subscription": "Subscriptions", "earning": "Earnings", "orbit": "Live location shares",
           "reminder": "Reminders", "campaign": "News from LoopVib",
           "biz_update": "Updates from businesses you follow", "biz_reply": "Replies to your business enquiries", "biz_order": "Shop orders", "onetap_request": "One Tap requests", "store_order": "New orders of my store", "driver_job": "New delivery jobs",
-          "orders": "Orders, deliveries, lifts and bookings", "meeting": "Meetings", "hiring": "Jobs and applicants", "rji": "RAJI: reminders and questions"}
+          "orders": "Orders, deliveries, lifts and bookings", "meeting": "Meetings", "hiring": "Jobs and applicants", "rji": "RAJI: reminders and questions", "festival": "Festival greetings"}
 ESSENTIAL = {"copyright", "approval", "test", "call", "payment"}   # security, legal and money confirmations can't be turned off
 
-BIZ_SWITCH = {"biz_update": "bizNotifyUpdates", "biz_reply": "bizNotifyReply", "biz_order": "bizNotifyOrders", "onetap_request": "oneTap", "store_order": "shopRing", "driver_job": "shopRing", **dict.fromkeys(MORE, "pushMoreKinds"), "orders": ("shop", "lift")}
+BIZ_SWITCH = {"biz_update": "bizNotifyUpdates", "biz_reply": "bizNotifyReply", "biz_order": "bizNotifyOrders", "onetap_request": "oneTap", "store_order": "shopRing", "driver_job": "shopRing", "festival": "festivalNotice", **dict.fromkeys(MORE, "pushMoreKinds"), "orders": ("shop", "lift")}
 
 @router.get("/me/notification-types")
 def notification_types(u: M.User = Depends(current_user), db: Session = Depends(get_db)):

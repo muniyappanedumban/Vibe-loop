@@ -1051,7 +1051,7 @@ def _resolve_now(db: Session, user: M.User | None = None, country: str | None = 
                         m.get("modes") or {}, cfg.get("modules") or {}, client, FR.where_for(db, user, rolls, m.get("where")))
     if feats.get("festivalLooks") is True:      # today's festival and tomorrow's, beside the theme: its hash stays, so no app starts again
         from .festival_looks import for_config
-        cfg = {**cfg, "festival": for_config(db, m["fest"], user, camp)}
+        cfg = {**cfg, "festival": for_config(db, m["fest"], user, camp, lambda k: feats.get(k) is True)}
         if camp and not ((cfg["festival"]["now"] or {}).get("hand")): cfg = {**{k: x for k, x in cfg.items() if k != "themeCampaign"}, "theme": made(None)["theme"]}      # a quiet day, or the person's own choice: the theme made by hand is not worn either
     cfg = _AP.for_person(overlay({**cfg, "features": feats}))     # R190: Skyline and its glass mode only for people who have it
     from .feature_center import switchable   # R44/AD7: what people may switch off for themselves: the rules' userOff (and the old store, read as it)

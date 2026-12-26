@@ -6,6 +6,7 @@ import { api, useApi } from '../api';
 import { agreed, bySource, CLASS, KIND, LANG, MODE, month, signed, up, USED, waiting, type Fest, type Year } from '../festivalYear';
 import { SwitchHere } from '../TurnOn';
 import { Got } from './Figures';
+import { Checks, FestivalMore } from './FestivalMore';
 import { useRun, With } from './SmallCards';
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const FALL: Record<string, string> = { '': 'None', petals: 'Petals', rain: 'Rain', diyas: 'Lamps', confetti: 'Confetti', stars: 'Stars' };
@@ -32,6 +33,7 @@ function YearCard() {
         {!lines.length ? <tr><td colSpan={5} className="muted small">Nothing here.</td></tr> : null}</tbody></table></div>
       {f ? <One key={f.id} f={f} y={y} place={place} busy={busy || !can} run={run} put={put} /> : null}
       <Order y={y} busy={busy || !can} put={put} /><See y={y} names={names} /><Greets y={y} busy={busy || !can} run={run} /><Texts y={y} busy={busy || !can} run={run} />
+      <FestivalMore y={y} busy={busy || !can} place={place} />
       <h4>Earlier versions</h4>{y.past.length ? <table className="tbl"><tbody>{y.past.slice(0, 8).map(p => <tr key={p.v}><td className="small">{new Date(p.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</td><td className="small">{p.by}: {p.what}</td><td className="r"><button className="btn sm ghost" disabled={busy || !can} onClick={() => run(async () => { await api(`/admin/festivals/back/${p.v}`, { method: 'POST' }); return 'Back to how it was before that change.'; })}>Undo to before this</button></td></tr>)}</tbody></table> : <p className="small muted">No changes yet.</p>}
       {can ? null : <p className="small muted">You can read this; changing it needs another permission.</p>}</>; }}</Got></Card>;
 }
@@ -65,7 +67,7 @@ function One({ f, y, place, busy, run, put }: { f: Fest; y: Year; place: (s: str
   return <div style={{ borderTop: '1px solid var(--line, #ddd)', marginTop: 12, paddingTop: 12 }}><h4>{f.name}</h4><p className="small muted">{place(f.states)}{f.community ? ` · ${f.community}` : ''}{f.districts.length ? ` · ${f.districts.join(', ')}` : ''}{f.note ? ` · ${f.note}` : ''}</p>
     {f.care ? <p className="small"><b>Take care:</b> {f.care}</p> : null}{Object.keys(f.local).length ? <p className="small muted">Also called {Object.entries(f.local).map(([s, n]) => `${n} (${y.names[s] ?? s})`).join(', ')}</p> : null}
     <Look c={c.slice(0, 2)} words={f.greet[lang] ?? f.greet.en} sub={f.name} />
-    {f.problems.length ? <ul>{f.problems.map(p => <li key={p.what} className="small"><b>{p.what}.</b> {p.fix}.{p.stop ? ' It does not show until then.' : ''}</li>)}</ul> : <p className="small muted">Checked: day, colours, words and effect are fine.</p>}
+    {f.problems.length ? <ul>{f.problems.map(p => <li key={p.what} className="small"><b>{p.what}.</b> {p.fix}.{p.stop ? ' It does not show until then.' : ''}</li>)}</ul> : null}<Checks id={f.id} />
     <p className="small muted">{Object.entries(f.use).map(([k, n]) => `${n} ${USED[k] ?? k}`).join(' · ') || 'Not used yet'}</p>
     <div className="row">{['Deep', 'Middle', 'Main', 'Second', 'Light'].map((n, i) => <label key={n} className="small">{n} <input type="color" value={c[i]} disabled={busy} onChange={e => setC(c.map((x, j) => (j === i ? e.target.value.toUpperCase() : x)))} /></label>)}
       <label className="small">Effect <select value={fall} disabled={busy || f.calm} onChange={e => setFall(e.target.value)}>{y.falls.map(x => <option key={x} value={x}>{FALL[x] ?? x}</option>)}</select></label>

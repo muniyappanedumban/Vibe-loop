@@ -47,6 +47,17 @@ export function FestOpen({ words }: { words?: boolean }) {
   return <View pointerEvents="none" style={StyleSheet.absoluteFill}><FestPic pic={f.pic} style={{ width: '100%', height: '100%' }} /><View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(8,8,20,0.5)' }]} />
     {words ? <Text style={{ position: 'absolute', left: 24, right: 24, bottom: 72, textAlign: 'center', color: '#fff', fontSize: 20, fontWeight: '700' }}>{f.own ?? f.greet}</Text> : null}</View>;
 }
+/** While a list loads: the festival's small drawing above the usual sign, standing still (festivalMotion). Not with less motion, and not on pages about money or safety: there nothing of a festival is worn. */
+export function FestLoad({ children }: { children: React.ReactNode }) {
+  const f = useFestival(), still = useStillFor('both.festival_theme_fall'); return f?.move && !still && wornFestival()?.id === f.id && !quiet() ? <View><View style={{ alignItems: 'center', paddingVertical: S.sm }}><FestArt f={f} size={40} /></View>{children}</View> : <>{children}</>;
+}
+const RAJI_SEEN = 'vl.festival.raji';
+/** RAJI's own first line on the day: the greeting our team approved, once a day (festivalRaji; the person's own switch is on the festival page). */
+export function RajiFestLine() {
+  const f = useFestival(), [on, setOn] = useState(false), key = f?.raji ? fallKey(f) : '';
+  useEffect(() => { if (!key) { setOn(false); return; } let live = true; AsyncStorage.getItem(RAJI_SEEN).then(seen => { if (!live || seen === key) return; setOn(true); void AsyncStorage.setItem(RAJI_SEEN, key).catch(() => {}); }).catch(() => {}); return () => { live = false; }; }, [key]);
+  return f && on ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, marginBottom: S.md, padding: S.md, borderRadius: 16, backgroundColor: C.surface }}><FestArt f={f} size={30} /><View style={{ flex: 1, minWidth: 0 }}><Text style={[T.body, { fontWeight: '700' }]}>{f.own ?? f.greet}</Text>{f.own ? <Text style={T.small}>{f.greet}</Text> : null}</View></View> : null;
+}
 /** One soft fall, once a day, then gone. */
 function Fall({ f }: { f: Festival }) {
   const still = useStillFor('both.festival_theme_fall'), [on, setOn] = useState(false);

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { agreed, bySource, signed, waiting, inState, month, up, type Fest, type Year } from '../src/festivalYear.ts';
+import { agreed, bySource, istInput, onIst, signed, waiting, inState, month, up, type Fest, type Year } from '../src/festivalYear.ts';
 const f = (id: string, o: Partial<Fest> = {}): Fest => ({ id, name: id, kind: 'festival', cls: 'public', colors: [], look: [], care: '', local: {}, other: {}, pat: [], states: [], fixed: '', months: [], span: [0, 0], fall: '', icon: '', calm: false, districts: [], community: '', note: '', greet: { en: id }, check: [], on: true, changed: false, days: [], use: {}, problems: [], ...o });
 const y = { year: 2027, items: [f('republic', { fixed: '01-26', days: [{ date: '2027-01-26', states: [] }] }), f('pongal', { states: ['TN', 'PY'], months: [1] }), f('lohri', { states: ['PB'], months: [1] }), f('eid', { months: [3], days: [{ date: '2027-03-10', states: [] }, { date: '2027-03-11', states: ['KL'] }] })],
   ask: [{ id: 'pongal', date: '2027-01-15', src: 'news', states: [] }, { id: 'x', date: '2027-02-01', src: 'gov', states: [] }], sources: { news: { name: 'N', url: '' }, gov: { name: 'G', url: '', official: true } } } as unknown as Year;
@@ -16,3 +16,4 @@ test('days the lists differ on are never confirmed in one go, and greetings wait
   assert.equal(agreed([{ id: 'a', date: '1', src: 's', states: [], differ: [{ date: '2', src: 't', states: [] }] }, { id: 'b', date: '1', src: 's', states: [] }]).map(a => a.id).join(), 'b');
   const w = { ...y, okay: { 'b|hi': { by: 'x' } }, items: [f('a', { greet: { en: 'A', hi: 'अ' }, check: ['hi'] }), f('b', { greet: { en: 'B', hi: 'ब' }, check: ['hi'] }), f('c', { calm: true, greet: { en: 'C', hi: 'स' }, check: ['hi'] })] } as unknown as Year; assert.deepEqual(waiting(w, 'hi').map(q => q.id), ['a']);
 });
+test('a planned look is typed in India time on any computer', () => { assert.equal(istInput('2027-01-15T09:00'), Date.UTC(2027, 0, 15, 3, 30)); assert.match(onIst(Date.UTC(2027, 0, 15, 3, 30)), /15 Jan 2027.*9:00/); });

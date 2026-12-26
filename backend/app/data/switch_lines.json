@@ -6339,5 +6339,14 @@
   "searchFilters": {"line": "On the search page: only checked accounts, people I follow, this week, or my state.", "name": "Search: Filters"},
   "myAvatar": {"name": "My own avatar", "line": "A person's own drawn and 3D avatar from their own photo, worked out on their phone. The photo is not sent and not kept."},
   "festivalLooks": {"name": "Festival days and looks", "line": "Festivals of every Indian state change the colours, greeting and small art by themselves. Moving days wait for a named staff member."},
-  "festivalScene": {"name": "Festival scene", "line": "The festival of the day drawn stroke by stroke, with its greeting, your name and your photo if you like."}
+  "festivalScene": {"name": "Festival scene", "line": "The festival of the day drawn stroke by stroke, with its greeting, your name and your photo if you like."},
+  "festivalNotice": {"name": "Festival: greeting on the phone", "line": "One greeting on the festival's own day, by the person's state. Checked words only, never on a quiet day or in quiet hours."},
+  "festivalRemind": {"name": "Festival: remind staff", "line": "Staff get a notice when a festival day is near and nobody, or only one person, has checked it."},
+  "festivalPlans": {"name": "Festival: planned looks", "line": "Staff plan a festival look from one minute to another: for all, one state, one language or new people."},
+  "festivalDistricts": {"name": "Festival: days of a district", "line": "Staff add days of one district. People see them after they choose that district themselves."},
+  "festivalRaji": {"name": "Festival: RAJI's first line", "line": "On the festival's day RAJI opens with the checked greeting, once. Each person can switch it off."},
+  "festivalMaker": {"name": "Festival: words by RAJI", "line": "RAJI drafts a post, carousel, reel, subtitles or hashtags for a festival. Nothing is posted by itself."},
+  "festivalMotion": {"name": "Festival: page opening and loading", "line": "Pages open a little differently and lists load with the festival's small picture. Not with less motion."},
+  "festivalSite": {"name": "Festival: website", "line": "One line, one colour and a small picture on the website's home page on a festival day of all India."},
+  "festivalAdmin": {"name": "Festival: admin's first page", "line": "The admin's first page shows the festival of the day in one line."}
 }

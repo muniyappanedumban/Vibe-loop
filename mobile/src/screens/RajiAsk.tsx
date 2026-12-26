@@ -12,6 +12,7 @@ import { speakLang } from '../lib/speechLang';
 import { SpeakLang } from '../components/SpeakLang';
 import { inkOn } from '../lib/contrast';
 import { RajiSources } from '../components/RajiSources';
+import { RajiFestLine } from '../components/FestivalDay';
 import { RajiWait } from '../components/RajiWait';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, Chip, Row, Toggle, LoadState } from '../components/UI';
@@ -63,6 +64,7 @@ export function RajiAsk({ navigation, route }: any) {
   return (
     <Screen>
       <Header title={as.label} sub={isDefault(as, 'line') ? $t(K + 'sub', 'Your personal agent, 24/7') : as.line} />
+      {full ? null : <RajiFestLine />}
       {as.whatsNew.length ? <View style={{ marginBottom: 8 }} accessibilityLabel={$t(K + 'whats_new', 'What is new')}><Text style={T.small}>{$t(K + 'whats_new', 'What is new')}</Text>{as.whatsNew.map((w, i) => <Text key={i} style={T.small}>· {w}</Text>)}</View> : null}
       <LoadState loading={!st && !err} err={err} onRetry={load} />
       {st ? <>

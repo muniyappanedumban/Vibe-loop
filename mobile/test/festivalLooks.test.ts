@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { fallKey, festColors, festivalOf, mayDress, mayFall, pickFestival, whiteOn, type Festival } from '../src/theme/festivalLook';
+import { fallKey, festColors, festivalOf, mayDress, mayFall, pageMove, pickFestival, whiteOn, type Festival } from '../src/theme/festivalLook';
 import { allSkyColors, setFestival, skyColors } from '../src/theme/skyline';
 import { contrast } from '../src/lib/contrast';
 import { PLAIN } from '../src/lib/quietRules';
@@ -67,4 +67,12 @@ test('white words stand only where white can be read', () => {
 test('a payment sheet is never dressed, wherever it opens', () => {
   const p = src('src/components/PaySheet.tsx'); assert.ok(p.includes('held.current ??= holdPlain()') && p.includes('const onClose = () => { free(); shut(); };') && p.includes('useEffect(() => free, [])')); assert.match(src('src/theme/festivalWear.ts'), /holds > 0/);
   assert.match(src('src/theme/festivalWear.ts'), /if \(listening \|\| !\(next \|\| worn\)\) return;/);      // switched off: it goes away too
+});
+test('pages open the way of the festival, and not at all with less motion', () => {
+  assert.equal(pageMove(null, false), 'slide_from_right'); assert.equal(pageMove(fest(), false), 'slide_from_right'); assert.equal(pageMove(fest({ move: 'fade_from_bottom' }), false), 'fade_from_bottom'); assert.equal(pageMove(fest({ move: 'spin' }), false), 'slide_from_right'); assert.equal(pageMove(fest({ move: 'fade' }), true), 'none');
+  assert.ok(src('App.tsx').includes('animation: pageMove(wornFestival(), reduceMotion())')); assert.match(src('src/components/FestivalDay.tsx'), /f\?\.move && !still && wornFestival\(\)/);
+});
+test('the greeting of RAJI, the writer and the district are there only when they are on', () => {
+  const d = src('src/components/FestivalDay.tsx'), p = src('src/screens/FestivalDays.tsx'); assert.match(d, /f\?\.raji \? fallKey\(f\) : ''/); for (const x of ['RjiAi', 'RajiAsk']) assert.ok(src(`src/screens/${x}.tsx`).includes('<RajiFestLine />'), x);
+  for (const k of ['festivalMaker', 'festivalDistricts', 'festivalRaji']) assert.ok(p.includes(`useSwitch('${k}')`), k); assert.ok(!/rji\/posts|\/posts/.test(src('src/components/FestivalMake.tsx')));      // it writes, it never posts
 });
