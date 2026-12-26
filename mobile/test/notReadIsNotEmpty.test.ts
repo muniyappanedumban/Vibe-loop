@@ -72,6 +72,10 @@ test('no page says "nothing here" about a list it could not read', () => {
   const bad = files(join(root, 'src')).flatMap(f => { const s = readFileSync(f, 'utf8'); return [...falseEmpty(s), ...silentFalse(s)].map(x => `${relative(root, f)}:${x}`); });
   assert.deepEqual(bad, [], 'keep the list null, keep the error, and show LoadState with onRetry');
 });
+test('no page is white while it waits: its name, a way back and the turning sign stand there at once', () => {
+  const bad = files(join(root, 'src')).flatMap(f => [...readFileSync(f, 'utf8').matchAll(/(?:=== null|=== undefined|![\w.]+)\) return <(C?Screen)[^>]*>(?:\{null\})?<\/\1>;/g)].map(m => `${relative(root, f)} ${m[0].slice(0, 60)}`));
+  assert.deepEqual(bad, [], 'show <Header> and <LoadState loading />');
+});
 test('the check sees the fault, and lets a hidden section and a kept reason pass', () => {
   const page = (c: string, v: string) => `export function A() {\n const [rows, setRows] = useState<any[] | null>(null);\n call('GET', '/x').then(setRows).catch(${c});\n return <View>${v}</View>;\n}`;
   assert.equal(falseEmpty(page('() => setRows([])', '{rows && !rows.length ? <Text>None yet.</Text> : null}')).length, 1);

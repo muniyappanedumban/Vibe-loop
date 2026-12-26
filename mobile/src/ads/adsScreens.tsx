@@ -7,7 +7,7 @@ import React from 'react';
 import { Text } from 'react-native';
 import { T } from '../theme/tokens';
 import { t as $t } from '../lib/config';
-import { Btn, Header, Screen } from '../components/UI';
+import { Btn, Header, LoadState, Screen } from '../components/UI';
 import { Card } from '../components/CompactCard';
 import { useEffect, useState } from 'react';
 import { mayOpen, pageOn, shownPages } from './gates';
@@ -34,7 +34,7 @@ function Gated({ page, navigation, children }: { page: string; navigation: NavPr
     Promise.all([loadFeatures(), loadAccount()]).then(([f, a]) => { if (!live) return; const same = page in SAME_VIEWS && !(page in ADS_PAGES); setWhy((same ? samePages(f, () => true).includes(page) : pageOn(f, page)) ? 'role' : 'off'); setOk(same ? samePages(f, x => mayOpen(a.can, x)).includes(page) : shownPages(f, a.can).some(p => p.page === page)); })
       .catch(e => { if (live) { setWhy(noAccount(e?.message) ? 'account' : 'failed'); setOk(false); } });
     return () => { live = false; }; }, [page, n]);
-  if (ok === null) return <Screen>{null}</Screen>;
+  if (ok === null) return <Screen><Header title="Ads Manager" /><LoadState loading /></Screen>;
   return ok ? <>{children}</> : <Screen><Header title="Ads Manager" />{why === 'account' ? <CreateAccount open={() => navigation.navigate('Business')} /> : <Card><Text style={T.h3}>{why2(why)[0]}</Text><Text style={[T.small, { marginTop: 4 }]}>{why2(why)[1]}</Text>
     <Btn small title={why === 'failed' ? $t('app.ads.again', 'Try again') : $t('app.ads.go', 'Go to your ads')} style={{ marginTop: 10, alignSelf: 'flex-start' }} onPress={() => { if (why === 'failed') { setOk(null); setN(n + 1); } else navigation.navigate('Business'); }} /></Card>}</Screen>;
 }

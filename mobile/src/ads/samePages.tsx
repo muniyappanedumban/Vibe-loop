@@ -45,7 +45,7 @@ function Packages({ navigation }: Nav) {
   return <Frame title={$t(K + 'packages', 'Ready-made packages')} sub={$t(K + 'packages_sub', 'One price for a set number of days')} q={q}>{q.d?.items.length ? <>{q.d.items.map(p => <Card key={p.id} style={{ marginBottom: 8, borderColor: pick?.id === p.id ? C.violet : C.line }} onPress={() => setPick(p)}>
       <Row icon={pick?.id === p.id ? 'check' : 'layers'} title={`${p.name}, ${rupees(p.price)}`} sub={$t(K + 'for_days', 'Days: {n}').replace('{n}', String(p.days))} /></Card>)}
     {pick ? <><Text style={[T.h3, { marginTop: S.md, marginBottom: 8 }]}>{$t(K + 'which_post', 'Which post?')}</Text>{posts.length ? posts.map(p => <Card key={p.id} style={{ marginBottom: 6, borderColor: post === p.id ? C.violet : C.line }} onPress={() => setPost(p.id)}><Row icon={post === p.id ? 'check' : 'image'} title={(p.text || $t(K + 'photo', 'Photo post')).slice(0, 60)} /></Card>)
-      : <Text style={T.small}>{$t(K + 'no_posts', 'Post something on Glow first.')}</Text>}
+      : !mine.d ? <LoadState loading={!mine.err} err={mine.err} onRetry={mine.load} /> : <Text style={T.small}>{$t(K + 'no_posts', 'Post something on Glow first.')}</Text>}
       <Text style={[T.small, { marginVertical: S.sm }]}>{$t(K + 'package_note', 'It starts as a draft. Nothing is charged until our team said yes and it starts to show.')}</Text><Btn title={$t(K + 'make_draft', 'Make the draft')} disabled={q.busy || !post} onPress={make} /></> : null}</>
     : <None text={$t(K + 'no_packages', 'There are no packages now.')} />}</Frame>;
 }
@@ -55,7 +55,7 @@ function Tests() {
   const word = (t: Test) => { const r = result(t); return r.say === 'early' ? $t(K + 'early', 'Too early to say.') : r.say === 'none' ? $t(K + 'no_winner', 'No clear winner yet.') : $t(K + 'winner', '{x} is doing better ({n}% sure).').replace('{x}', called(r.id!)).replace('{n}', String(r.sure)); };
   const start = () => q.act(async () => { await call('POST', '/business/experiments', { name: name.trim(), campaignIds: ids, metric: 'click' }); setName(''); setIds([]); });
   return <Frame title={$t(K + 'tests', 'Compare campaigns')} sub={$t(K + 'tests_sub', 'Each person sees only one of them')} q={q}><Card style={gap}><Text style={T.h3}>{$t(K + 'new_test', 'Start a test')}</Text>
-      {open.length < 2 ? <Text style={T.small}>{$t(K + 'need_two', 'You need two approved campaigns to compare.')}</Text> : <><Field label={$t(K + 'test_name', 'Name')} value={name} onChangeText={setName} maxLength={80} />
+      {!cs.d ? <LoadState loading={!cs.err} err={cs.err} onRetry={cs.load} /> : open.length < 2 ? <Text style={T.small}>{$t(K + 'need_two', 'You need two approved campaigns to compare.')}</Text> : <><Field label={$t(K + 'test_name', 'Name')} value={name} onChangeText={setName} maxLength={80} />
         <Text style={[T.small, { marginBottom: 8 }]}>{$t(K + 'pick_two', 'Choose 2 to 4 campaigns')}</Text><View style={wrap}>{open.map(c => <Chip key={c.id} label={c.name} active={ids.includes(c.id)} onPress={() => setIds(x => x.includes(c.id) ? x.filter(i => i !== c.id) : x.length < 4 ? [...x, c.id] : x)} />)}</View>
         <Btn small title={$t(K + 'start', 'Start test')} disabled={q.busy || !canStart(name, ids)} style={{ alignSelf: 'flex-start', marginTop: S.md }} onPress={start} /></>}</Card>
     {q.d?.experiments.map(t => <Card key={t.id} style={gap}><Text style={T.h3}>{t.name}</Text><Text style={T.body}>{word(t)}</Text>
