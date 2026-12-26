@@ -12,7 +12,7 @@ from app.kvutil import kv_put
 from app.feature_registry import META
 from app.main import app
 from app.models_food import SpecialDay
-from tests.test_shop_orders import ALWAYS, buy, k, ok, put, shop      # noqa: F401  (fixture)
+from tests.test_shop_orders import ALWAYS, buy, ok, put, shop      # noqa: F401  (fixture)
 
 ROOT = "/shop/stores/{sid}"
 # Doors for buyers: no store's people needed. Path (after the store) -> why.
