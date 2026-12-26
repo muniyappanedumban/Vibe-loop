@@ -5,6 +5,7 @@ export { SWITCHED_OFF };
 import { CHANGED, keepTags, withWas } from './settingsTag';
 import { LAYERS, REGISTRY, asksRegistry, changesOf, needs, withReason, type Needs } from './saveDoor';
 import type { Change } from './settingsDiff';
+import { EXPORT_EVENT, inBackground, type ExportJob } from './exportJobs';
 import { shouldRefresh, singleFlight, mayRefresh, sameSignIn, refreshRefused } from './tokenRefresh';
 
 export const API_URL: string = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') || 'http://localhost:8787';
@@ -266,11 +267,23 @@ export async function uploadFile(file: File, onProgress?: (pct: number) => void)
   return api<Uploaded>(`/uploads/${start.uploadId}/complete`, { method: 'POST' });
 }
 
-/** Download an authenticated CSV (token in the header, never in the URL). */
-export async function downloadCsv(path: string, filename: string) {
-  const res = await fetch(API_URL + path, { headers: { Authorization: `Bearer ${getToken() ?? ''}` }, cache: 'no-store' });
-  if (!res.ok) { const d = (await res.json().catch(() => null))?.detail; throw new ApiError(typeof d === 'string' ? d : `Export failed (${res.status})`, res.status); }
-  const url = URL.createObjectURL(await res.blob()); const a = document.createElement('a'); a.href = url; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+const saveBlob = async (res: Response, filename: string) => { const url = URL.createObjectURL(await res.blob()); const a = document.createElement('a'); a.href = url; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); };
+/** Straight from the address (token in the header, never in the URL); asks "Confirm it's you" like api(). */
+async function straight(path: string, filename: string, stepUp?: string): Promise<void> {
+  const res = await fetch(API_URL + path, { headers: { Authorization: `Bearer ${getToken() ?? ''}`, ...(stepUp ? { 'X-Step-Up': stepUp } : {}) }, cache: 'no-store' });
+  if (res.ok) return saveBlob(res, filename);
+  const d = (await res.json().catch(() => null))?.detail;
+  if (res.status === 401 && d?.code === 'step_up_required' && !stepUp && stepUpHandler) { const { t } = await prove(d, getToken()); if (t) return straight(path, filename, t); }
+  throw new ApiError(typeof d === 'string' ? d : d?.message ?? `Export failed (${res.status})`, res.status);
+}
+/** Every admin file is made in the background (UX 52, pages/ExportTray.tsx), so a big one never holds the page. One that is ready within a few seconds is saved at once;
+ *  a slower one waits under "Files" at the bottom ('later'), and one that failed says why there, with "Try again". */
+export async function downloadCsv(path: string, filename: string): Promise<'saved' | 'later'> {
+  if (!path.startsWith('/admin/') || path.startsWith('/admin/exports/')) { await straight(path, filename); return 'saved'; }
+  return inBackground({
+    start: async () => (await api<{ id: string }>('/admin/exports', { method: 'POST', body: { path, name: filename } })).id, look: async id => (await api<ExportJob[]>('/admin/exports')).find(x => x.id === id),
+    save: id => straight(`/admin/exports/${id}/file`, filename), gone: id => api(`/admin/exports/${id}`, { method: 'DELETE' }).catch(() => null), straight: () => straight(path, filename),
+    show: () => { dispatchEvent(new Event(EXPORT_EVENT)); }, wait: ms => new Promise(r => setTimeout(r, ms)), now: Date.now });
 }
 
 /** POST JSON and save the binary answer (R123 ID files): token and reason in the request, never the URL; step-up asked like api(). */
@@ -283,5 +296,5 @@ export async function postDownload(path: string, body: unknown, filename: string
     if (res.status === 401 && d?.code === 'step_up_required' && !stepUp && stepUpHandler) { const { t } = await prove(d, getToken()); if (t) return postDownload(path, body, filename, t); }
     throw new ApiError(refusal(d, res.status), res.status);
   }
-  const url = URL.createObjectURL(await res.blob()); const a = document.createElement('a'); a.href = url; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  await saveBlob(res, filename);
 }
