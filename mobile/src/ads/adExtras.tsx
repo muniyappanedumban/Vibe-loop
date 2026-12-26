@@ -10,8 +10,8 @@ import { Btn, Chip, Field, LoadError, Row, Tag } from '../components/UI';
 import { Card } from '../components/CompactCard';
 import { moduleCall, online } from '../lib/api';
 import { useSwitch, t as $t } from '../lib/config';
-import { aboutOf, num } from '../lib/locale';
-import { asksFor, ASK_MAX, ASK_MIN, formatName, isFreeAd, kindOf, LANGUAGES, linkName, linkPreview, linkShape, mayRenew, placeName, readAllowed, readCaptions, readLinkCheck, readTags,
+import { num } from '../lib/locale';
+import { aboutOf, asksFor, ASK_MAX, ASK_MIN, formatName, isFreeAd, kindOf, LANGUAGES, linkName, linkPreview, linkShape, mayRenew, placeName, readAllowed, readCaptions, readLinkCheck, readTags,
   rulesOf, SAY_TONE, sayOf, tagProblem, ways, WORD_MAX, type Allowed, type FreeOf, type LinkCheck, type Say, type Way, type Words, type WordsForm } from './adWords';
 
 const K = 'app.ads.plain.';
