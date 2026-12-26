@@ -15,11 +15,11 @@ The claimed owner (the business behind an approved claim) writes; everybody with
   placeClaimSms  POST /business-list/{pid}/sms-code; POST /business-list/{pid}/sms-check {code}: a code to the phone number the map
                  lists for the place proves it is the business's, with no wait for staff. Sent only through auth_otp.deliver (the one SMS
                  path, its caps and its staging stop). With this OFF or SMS not set up, the photo check by staff (all_business.mine) is the way.
-Admin: POST /admin/places/{pid}/visited (marketing.write), DELETE /admin/places/{pid}/tips/{tid} (moderation)."""
+Admin: GET /admin/places/said?q= (moderation), POST and DELETE /admin/places/{pid}/visited (marketing.write), DELETE /admin/places/{pid}/tips/{tid} and /questions/{tid} (moderation)."""
 import secrets
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 from . import models as M
 from .db import get_db
@@ -55,6 +55,14 @@ def _owner(db: Session, u: M.User, pid: str, k: str):
     org = claimed(db, [pid]).get(pid)
     if not org or db.scalar(select(A.Advertiser.owner_id).where(A.Advertiser.id == org["id"])) != u.id: raise HTTPException(403, "Only the business that claimed this place")
     return p
+
+
+def _shown(db: Session, u: M.User, items: list) -> list:
+    """What people wrote about a place, without who left, is suspended, or has a block with the reader."""
+    from .leaving import gone_for
+    from .v2common import blocked_ids
+    who = {x.handle: x for x in db.scalars(select(M.User).where(M.User.handle.in_({i["by"] for i in items})))} if items else {}; no = blocked_ids(db, u.id) if items else set()
+    return [i for i in items if not gone_for(u, w := who.get(i["by"])) and w.id not in no]
 
 
 def _words(t: str) -> str:
@@ -127,7 +135,7 @@ def answer(pid: str, qid: str, b: TextIn, u: M.User = Depends(current_user), db:
 
 @router.get("/places/{pid}/questions")
 def questions(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _need(db, u, "placeQA"); return {"items": list(reversed(_kv(db, "qa:" + pid).get("items") or []))[:50]}
+    _need(db, u, "placeQA"); return {"items": _shown(db, u, list(reversed(_kv(db, "qa:" + pid).get("items") or [])))[:50]}
 
 
 class AccessIn(BaseModel): parking: bool = False; ramp: bool = False; lift: bool = False; toilet: bool = False; note: str = Field("", max_length=200)
@@ -214,7 +222,7 @@ def add_tip(pid: str, b: TextIn, u: M.User = Depends(current_user), db: Session 
 
 @router.get("/places/{pid}/tips")
 def tips(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _need(db, u, "placeTips"); return {"items": list(reversed(_kv(db, "tips:" + pid).get("items") or []))[:30]}
+    _need(db, u, "placeTips"); return {"items": _shown(db, u, list(reversed(_kv(db, "tips:" + pid).get("items") or [])))[:30]}
 
 
 @router.get("/town-pages/{district}")
@@ -228,9 +236,37 @@ def town(district: str, u: M.User = Depends(current_user), db: Session = Depends
     return {"district": district, "places": sum(kinds.values()), "byKind": kinds, "claimed": claims, "offers": len(offers(district, u, db)["items"]) if feature(db, u, "placeOffers") is True else None}
 
 
+@router.get("/admin/places/said")
+def said(q: str = Query("", max_length=60), a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
+    """Places with what people wrote about them, newest words first; with q, the places of that name (also without words), to mark a visit."""
+    from .travel import TravelPlace as P
+    t = q.strip().lower().replace("\\", "").replace("%", "").replace("_", r"\_")
+    if len(t) >= 2: ps = list(db.scalars(select(P).where(func.lower(P.name).like(t + "%")).order_by(P.name, P.id).limit(30)))
+    else:
+        keys = db.scalars(select(M.KV.key).where(M.KV.ns == NS, or_(M.KV.key.like("tips:%"), M.KV.key.like("qa:%")))).all(); ps = list(db.scalars(select(P).where(P.id.in_({k.split(":", 1)[1] for k in keys}))))
+    out = []
+    for p in ps:
+        words = [{"id": x["id"], "kind": k, "text": x.get("text") or x.get("q") or "", "answer": x.get("a"), "by": x["by"], "at": x["at"]} for k, ns in (("tips", "tips:"), ("questions", "qa:")) for x in (_kv(db, ns + p.id).get("items") or [])]
+        v = _kv(db, "visit:" + p.id); out.append({"id": p.id, "name": p.name, "area": p.area, "visited": {"by": v.get("by"), "at": v.get("at")} if v else None, "said": sorted(words, key=lambda x: -x["at"])[:50]})
+    if len(t) < 2: out = sorted((x for x in out if x["said"]), key=lambda x: -x["said"][0]["at"])[:50]
+    return {"items": out, "on": {k: feature(db, None, k) is True for k in ("placeTips", "placeQA", "placeBadges")}}
+
+
 @router.post("/admin/places/{pid}/visited")
 def visited(pid: str, a: M.User = Depends(perm("marketing.write")), db: Session = Depends(get_db)):
     _place(db, pid); kv_put(db, NS, "visit:" + pid, {"by": a.handle, "at": M.now_ms()}); audit(db, a.handle, "places.visited", pid); db.commit(); return {"visited": True}
+
+
+@router.delete("/admin/places/{pid}/visited")
+def not_visited(pid: str, a: M.User = Depends(perm("marketing.write")), db: Session = Depends(get_db)):
+    if r := db.get(M.KV, (NS, "visit:" + pid)): db.delete(r); audit(db, a.handle, "places.not_visited", pid); db.commit()
+    return {"visited": False}
+
+
+@router.delete("/admin/places/{pid}/questions/{tid}")
+def hide_question(pid: str, tid: str, a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
+    v = _kv(db, "qa:" + pid); kv_put(db, NS, "qa:" + pid, {"items": [x for x in (v.get("items") or []) if x["id"] != tid]})
+    audit(db, a.handle, "places.question.hide", f"{pid} {tid}"); db.commit(); return {"hidden": True}
 
 
 @router.delete("/admin/places/{pid}/tips/{tid}")

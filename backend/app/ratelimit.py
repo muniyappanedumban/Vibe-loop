@@ -125,6 +125,7 @@ WRITE_LIMITS = {
     "licence_price":  (30, 300, 3600),   # an author sets the price for reuse of a post
     "licence_ask":    (20, 200, 3600),   # asks to use a post, and answers
     "message":        (60, 600, 60),     # chat messages / town messages
+    "secret_got":     (60, 600, 60),     # a phone says which messages of a secret chat it has
     "shop":           (120, 1200, 60),   # the shop: cart, orders, a store's own changes
     "shop_many":      (10, 60, 600),     # a store adds up to 200 products in one call
     "gameRounds":     (60, 600, 3600),   # a question round inside a game (game_rounds.draw)

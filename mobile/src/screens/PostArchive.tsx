@@ -17,7 +17,7 @@ export function PostArchive({ navigation }: any) {
   const back = (id: string) => call('POST', `/posts/${id}/unarchive`).then(() => { setRows(r => (r ?? []).filter(x => x.id !== id)); show('Back on your profile'); }).catch(e => show(e.message, 'err'));
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title={$t("app.screens.PostArchive.archive", "Archive")} sub={$t("app.screens.PostArchive.drops_only_you_can_see", "Drops only you can see")} />
+      <Header title={$t('app.screens.PostArchive.archived_drops', 'Archived drops')} sub={$t("app.screens.PostArchive.drops_only_you_can_see", "Drops only you can see")} />
       <DeletedRow navigation={navigation} />
       {err ? <LoadError msg={err} onRetry={load} /> : !rows ? <SkeletonCard media={false} /> : !rows.length ? <LoadState empty={$t("app.screens.PostArchive.nothing_archived_use_archive_in_a_drop_s", "Nothing archived. Use “Archive” in a Drop's menu to hide it without deleting.")} /> :
         rows.map(p => <Card key={p.id} style={{ marginBottom: 8 }}>

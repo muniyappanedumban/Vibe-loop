@@ -101,7 +101,7 @@ def patch_store(sid: str, b: StorePatch, u: M.User = Depends(WRITE), db: Session
 
 READY = (("address", "Add the address"), ("pin", "Add the PIN code"), ("hours", "Add the opening hours"), ("services", "Choose how orders are brought"), ("order_ways", "Choose how people order"))
 class PauseIn(BaseModel): until: int | None = None
-BEFORE_OPEN: list = []      # vibeloop5: f(db, store) -> why it can't open yet (a fee or a plan), or None
+BEFORE_OPEN: list = []      # f(db, store) -> why it can't open yet, or None (shop_pay.may_sell: a plan or a fee, when the admin asks for one)
 @router.get("/shop/stores/{sid}/papers")
 def papers(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """What this store needs, what is optional, and how each paper stands. Added in the Trust vault (POST /me/trust/docs)."""
@@ -125,6 +125,9 @@ def _do(do: str, sid: str, b: PauseIn | None, u: M.User, db: Session) -> dict:
         if why := next((w for f in BEFORE_OPEN if (w := f(db, s))), None): raise HTTPException(409, why)
         G.must_see(db, u, "store", "open", G.kinds_of(s))
         s.state, s.sent_at, s.reason = "open" if r["ok"] and r["by"] == "raji" else "waiting", now, ""      # RAJI alone: open at once, a person looks at it afterwards
+        if s.state == "open":
+            from .shop_desks import ON_STORE
+            for f in ON_STORE: f(db, s, "yes")
     elif do == "pause":
         if s.state not in ("open", "paused"): raise HTTPException(409, "This store isn't open")
         if b and b.until:

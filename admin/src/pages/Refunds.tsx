@@ -19,7 +19,7 @@ type Draft = { n: number; orderId: string; amount: string; reason: string; /** t
 function NewRefund({ first, done }: { first: Draft; done: () => void }) {
   const { Card } = KIT; const { busy, run, said } = useRun(done); const [id, setId] = useState(first.orderId), [asked, setAsked] = useState(first.orderId), [amount, setAmount] = useState(first.amount), [reason, setReason] = useState(first.reason), [line, setLine] = useState('');
   const at = asked ? `/admin/money/orders/${encodeURIComponent(asked)}` : null; const b = useApi<Back>(at && `${at}/back`), lines = useApi<MediaLine[]>(at && `${at}/media-lines`);
-  const seen = asked && asked === id.trim() && b.data?.id === asked ? b.data : null, problem = seen ? amountProblem(amount, seen) : '', why = reason.trim().length >= 3, open = !!seen && seen.status === 'paid' && seen.left > 0, pick = open && paiseOf(amount) !== null && !lines.loading && !!lines.data?.length;
+  const seen = asked && asked === id.trim() && b.data?.id === asked ? b.data : null, problem = seen ? amountProblem(amount, seen) : '', why = reason.trim().length >= 3, open = !!seen && seen.left > 0, pick = open && paiseOf(amount) !== null && !lines.loading && !!lines.data?.length;
   const record = () => void run(async () => {
     const p = paiseOf(amount); if (!seen || p === undefined) return;
     const r = await api<Refund & { message: string; remaining: number }>('/admin/money/refunds', { method: 'POST', body: { orderId: seen.id, ...(p === null ? {} : { amount: p }), reason: reason.trim(), line: line || undefined, ...(first.again && seen.id === first.orderId ? { again: first.again } : {}) } });

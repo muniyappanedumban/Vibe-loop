@@ -76,10 +76,19 @@ export function PrivateRow({ c, show }: { c: Conv; show: Show }) {
   const put = (want: boolean) => { if (busy) return; setBusy(true); call('PUT', `/conv/${c.id}/private`, { on: want }).then(() => chat.refreshConvs()).then(() => show(want ? $t('app.chat.MoreChat.private_on', 'This chat is kept private') : $t('app.chat.MoreChat.private_off', 'Turned off'))).catch((e: any) => show(e.message, true)).finally(() => setBusy(false)); };
   return <CRow icon="shield" title={$t('app.chat.MoreChat.private', 'Keep this chat private')} sub={$t('app.chat.MoreChat.private_sub', 'No saving, forwarding or PDF from LoopVib, and RAJI stays out. Everyone here sees that it is on.')} right={<CToggle value={!!v} onChange={put} label={$t('app.chat.MoreChat.private', 'Keep this chat private')} />} />;
 }
+/** Secret chat (backend/app/secret_chat.py, lib/secretKeep.ts): keeping it private, and words leave our server once the other phone has them. */
+export function SecretRow({ c, show }: { c: Conv; show: Show }) {
+  const on = useSwitch('secretChat'); const v = c.secretMode; const [busy, setBusy] = useState(false); const name = $t('app.chat.MoreChat.secret', 'Secret chat');
+  if ((!on && !v) || c.group || c.request || (c as any).self) return null;
+  const put = async (want: boolean) => {
+    if (busy || (want && !(await confirm({ title: $t('app.chat.MoreChat.secret_ask', 'Start a secret chat?'), message: $t('app.chat.MoreChat.secret_what', 'New texts leave our server once the other phone has them. After that they are only on your two phones: a new phone or a browser won’t have them, and each phone keeps the newest 200. Photos and voice notes stay on the server until you delete them. RAJI stays out, and nothing can be forwarded or saved from LoopVib.'), ok: $t('app.chat.MoreChat.secret_start', 'Start') })))) return;
+    setBusy(true); call('PUT', `/conv/${c.id}/secret`, { on: want }).then(() => chat.refreshConvs()).then(() => show(want ? $t('app.chat.MoreChat.secret_on', 'Secret chat is on') : $t('app.chat.MoreChat.secret_off', 'Secret chat is off. New messages are kept as in every chat.'))).catch((e: any) => show(e.message, true)).finally(() => setBusy(false)); };
+  return <CRow icon="lock" title={name} sub={$t('app.chat.MoreChat.secret_sub', 'Texts leave our server once the other phone has them. You both see that it is on.')} right={<CToggle value={!!v} onChange={x => { void put(x); }} label={name} />} />;
+}
 export function PrivateNote({ c }: { c: Conv }) {
   if (!keptPrivate(c)) return null;
   return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: CC.tealSoft, borderRadius: 14, paddingHorizontal: vsp(12), paddingVertical: vsp(9), marginBottom: 10 }}><ChatIcon name="shield" size={17} color={CC.teal} />
-    <Text style={[ct.small, { flex: 1, color: CC.ink }]}>{$t('app.chat.MoreChat.private_note', 'This chat is kept private. LoopVib can’t stop someone from taking a photo of the screen.')}</Text></View>;
+    <Text style={[ct.small, { flex: 1, color: CC.ink }]}>{c.secretMode ? `${$t('app.chat.MoreChat.secret_note', 'Secret chat: texts are only on your two phones once they have arrived.')} ` : ''}{$t('app.chat.MoreChat.private_note', 'This chat is kept private. LoopVib can’t stop someone from taking a photo of the screen.')}</Text></View>;
 }
 
 // ---- a key for first messages ----

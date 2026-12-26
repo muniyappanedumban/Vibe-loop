@@ -218,9 +218,18 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
     return {"orderId": o.id, "status": o.status, "payUrl": o.pay_url, "sandbox": False, "testMode": o.test_mode, "feeQuote": q,
             "message": "Opens the payment page. Your order is confirmed only after the payment provider confirms it." + (" (test mode — no real money)" if o.test_mode else "")}
 
-def late(db: Session, o: M.Order):
-    from .pay_orders import alert
+AFTER = "money_after"      # KV, key = a cancelled order whose money came all the same: it is in the books as owed to the payer, and the Refunds page can give it back
+def late(db: Session, o: M.Order, ans: dict | None = None):
+    """ans: what the gateway itself said, or what a proven payment showed. Only then the money of a cancelled payment is written down; an event alone is no proof."""
+    from .pay_orders import alert, locked
     alert(db, o, f"a payment event arrived for an order that is {o.status}; check whether money was taken")
+    if o.status != "voided" or (ans or {}).get("state") != "paid" or (ans.get("paid") if ans.get("paid") is not None else o.amount) < o.amount: return
+    o = locked(db, o.id)
+    if db.get(M.KV, (AFTER, o.id)): return
+    from .journal import post, till
+    db.add(M.KV(ns=AFTER, key=o.id, value={"amount": o.amount, "at": M.now_ms()}))
+    post(db, "late_money", [(till(o), None, o.amount), ("to_give_back", None, -o.amount)], idem=f"late:{o.id}", ref=o.id, memo="paid after it was cancelled: to give back", currency=o.currency, test_mode=o.test_mode)
+    alert(db, o, "the money of this cancelled payment arrived: give it back on the Refunds page")
 
 REPEATED = ("tip", "gift", "ad_topup", "shop_wallet")   # kinds people rightly buy again, also with two pages open
 def same_thing(o: M.Order):
@@ -243,7 +252,7 @@ def mark_paid(db: Session, order_id: str | None, provider: str, paid: int | None
     o = locked(db, order_id) if order_id else None
     if not o or o.provider != provider: return o
     if o.status in FINAL:
-        if o.status != "paid": late(db, o)
+        if o.status != "paid": late(db, o, {"state": "paid", "paid": paid})
         return o
     from .pay_orders import alert
     if paid is not None and paid < o.amount:      # the gateway's paid amount, when known, must cover the order: less is never paid
@@ -405,7 +414,7 @@ def ask_first(db: Session, ref: str | None, provider: str, event_id: str) -> dic
     from . import pay_orders as PO
     if not ref or db.get(M.WebhookEvent, (provider, event_id)): return None
     o = db.get(M.Order, ref)
-    if not o or o.provider != provider or o.status in PO.FINAL: return None
+    if not o or o.provider != provider or (o.status in PO.FINAL and (o.status != "voided" or db.get(M.KV, (AFTER, o.id)))): return None
     return PO.ask(db, o, claimed_paid=True, free=True)
 
 RAZORPAY_MAX_AGE_SEC = 48 * 3600   # Razorpay retries for 24 h; anything older (or from the future) is a replay
@@ -424,7 +433,7 @@ def confirm_and_mark(db: Session, ref: str | None, provider: str, ans: dict | No
     o = db.get(M.Order, ref, populate_existing=True) if ref else None
     if not o or o.provider != provider: return o  # an order belongs to the gateway it was created with, for life
     if o.status in PO.FINAL:
-        if o.status != "paid": late(db, o)
+        if o.status != "paid": late(db, o, ans)
         return o
     ans = ans or PO.ask(db, o, claimed_paid=True)
     return PO.apply(db, o.id, ans, f"webhook:{provider}", claimed_paid=True)

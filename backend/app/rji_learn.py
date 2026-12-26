@@ -22,7 +22,7 @@ STAFF = perm("config")
 ROUTES = ("RjiAi", "RjiSettings", "RjiPlans", "RjiInbox", "RjiRules", "RjiTasks", "RjiIntegrations", "RjiShield", "RjiSupport", "RjiStudio", "RjiAds", "RjiWrite",
           "RjiCreate", "RjiOutreach", "RjiPhone", "RjiVision", "RjiTeam", "WinBack", "ShopVisits", "RjiSites",
           "Handy", "TownAsk", "NearNow", "CartHere", "AreaCuts", "BloodHelp", "ElderCare", "StoryBook", "SkillPairs", "CrossPost", "CrossInbox", "ShopWords", "PostTimes", "VoiceMode",
-          "KolamMaker", "BeatMaker", "GameMaker", "StreetIssues", "TownWall", "StarMap", "CalmSounds", "MathSteps", "SwaraTutor", "StudyDecks", "MakeSpace", "PhotoColours", "SoundAlert", "MistMap")
+          "KolamMaker", "BeatMaker", "GameMaker", "StreetIssues", "TownWall", "PoseCoach", "StarMap", "CalmSounds", "MathSteps", "SwaraTutor", "StudyDecks", "MakeSpace", "PhotoColours", "SoundAlert", "MistMap")
 # needs: a features.<key> that must be on for the lesson to show ("" = only the master)
 LESSONS = [
     {"id": "chat",     "title": "Ask RAJI anything",          "body": "Type or speak a question. RAJI answers from LoopVib's help pages and your own notes, and says so when it does not know.", "route": "RjiAi", "needs": "rjiChat"},
@@ -53,6 +53,7 @@ LESSONS = [
     {"id": "game", "title": "Your own small game", "body": "Choose catch, jump, tap fast or a quiz race, pick the figures and the place, and give it a name. Friends play it in the chat. Points are only for fun.", "route": "GameMaker", "needs": "gameMaker"},
     {"id": "street", "title": "A light is out in your street", "body": "Say what is wrong and where. People of your town say if they see it too, and when it is repaired. A ready message for the office is written for you; you send it.", "route": "StreetIssues", "needs": "streetIssues"},
     {"id": "wall", "title": "Draw with your whole town", "body": "Everybody puts a few coloured tiles on one wall each day. When its time is over, the picture stays in the gallery.", "route": "TownWall", "needs": "townWall"},
+    {"id": "pose", "title": "Move with the pose coach", "body": "Lean your phone on something and step back. It counts your squats and tells you when a yoga pose is right. The picture stays on your phone.", "route": "PoseCoach", "needs": "poseCoach"},
     {"id": "sky", "title": "The names of the stars", "body": "Hold your phone up in the dark. It shows which stars and planets are there, with their Indian names, and it works without internet.", "route": "StarMap", "needs": "starMap"},
     {"id": "calm", "title": "Sounds to sleep by", "body": "Mix rain, sea, night or tanpura. Choose a time, and the sound fades out by itself.", "route": "CalmSounds", "needs": "calmSounds"},
     {"id": "maths", "title": "A sum in steps", "body": "Type a sum or take a photo of it. You see each step and why it is right, and you can try it first.", "route": "MathSteps", "needs": "mathSteps"},

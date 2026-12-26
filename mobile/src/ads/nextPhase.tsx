@@ -30,12 +30,12 @@ export function CampaignNext({ cid }: { cid: string }) {
   const load = () => call<Next>('GET', `${path}/next`).then(x => { setD(x); setDist((x.districts ?? []).join(', ')); }).catch(() => setD(null));
   useEffect(() => { load(); }, [cid]);
   useEffect(() => { if (!d) return;
-    if (d.on.regionalAdPacks) call<{ packs: { id: string; name: string }[] }>('GET', '/ads/packs').then(x => setPacks(x.packs ?? [])).catch(() => {});
+    if (d.on.regionalAdPacks) call<{ items: { id: string; name: string }[] }>('GET', '/ads/packs').then(x => setPacks(x.items ?? [])).catch(() => {});
     if (d.on.footfallAds) call<any>('GET', `${path}/footfall`).then(setFoot).catch(() => {});
     if (d.on.webAds) call<any>('GET', `${path}/web`).then(x => setWeb(x.slots ?? [])).catch(() => {}); }, [!!d]);
   if (!d || !Object.values(d.on).some(Boolean)) return null;
   const save = async (patch: Partial<Next>) => { setBusy(true); setMsg(null);
-    const body = { keywords: (d as any).keywords ?? [], negatives: (d as any).negatives ?? [], holdoutPct: (d as any).holdoutPct ?? null, repeatOnly: !!(d as any).repeatOnly, pincodes: d.pincodes ?? [], matchMode: d.matchMode ?? null, salaryWeek: !!d.salaryWeek, shelfStore: d.shelfStore ?? null, stockProduct: d.stockProduct ?? null, rivals: d.rivals ?? [], weather: d.weather ?? null, pack: d.pack ?? null, districts: d.districts ?? [], guardPct: d.guardPct ?? null, festivalBoost: !!d.festivalBoost, webSlots: d.webSlots ?? [], ...patch };
+    const body = { keywords: (d as any).keywords ?? [], negatives: (d as any).negatives ?? [], holdoutPct: (d as any).holdoutPct ?? null, repeatOnly: !!(d as any).repeatOnly, pincodes: d.pincodes ?? [], matchMode: d.matchMode ?? null, salaryWeek: !!d.salaryWeek, shelfStore: d.shelfStore ?? null, stockProduct: d.stockProduct ?? null, rivals: d.rivals ?? [], weather: d.weather ?? null, pack: d.pack ?? null, districts: d.districts ?? [], guardPct: d.guardPct ?? null, stopCpc: (d as any).stopCpc ?? null, festivalBoost: !!d.festivalBoost, webSlots: d.webSlots ?? [], ...patch };
     try { const x = await call<Next>('PUT', `${path}/next`, body); setD(x); setMsg($t(K + 'saved', 'Saved.')); } catch (e) { setMsg(said(e)); } finally { setBusy(false); } };
   const pick = (k: keyof Next, v: any) => save({ [k]: (d as any)[k] === v ? null : v } as any);
   return <Card style={{ marginTop: S.md, gap: S.sm }}>

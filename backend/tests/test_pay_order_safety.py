@@ -213,7 +213,9 @@ def test_a_late_payment_never_reopens_a_closed_order(client, st):
     for f in (mark_paid, confirm_and_mark):
         with SessionLocal() as db: f(db, oid, "razorpay"); db.commit()
     assert get(oid).status == st
-    with SessionLocal() as db: assert db.query(M.Audit).filter(M.Audit.action == "order.unknown_alert", M.Audit.detail.startswith(oid)).count() == 1
+    with SessionLocal() as db: said = [x.detail for x in db.query(M.Audit).filter(M.Audit.action == "order.unknown_alert", M.Audit.detail.startswith(oid))]
+    # the proven payment (mark_paid) of a cancelled order is also written down as money to give back (routes_money.late), once
+    assert len([x for x in said if "a payment event arrived" in x]) == 1 and len([x for x in said if "give it back" in x]) == (st == "voided") and len(said) == 1 + (st == "voided")
 
 
 @pytest.mark.parametrize("st", ["failed", "expired", "cancelled"])

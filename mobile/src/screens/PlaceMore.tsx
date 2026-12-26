@@ -36,12 +36,12 @@ export function PlaceMore({ pid }: { pid: string }) {
     {acc ? <Text style={T.small}>{[acc.parking && $t(K + 'parking', 'Parking'), acc.ramp && $t(K + 'ramp', 'Ramp'), acc.lift && $t(K + 'lift', 'Lift'), acc.toilet && $t(K + 'toilet', 'Toilet')].filter(Boolean).join(' · ')}{acc.note ? ` · ${acc.note}` : ''}</Text> : null}
     {menu?.items.length ? <View><Text style={T.h3}>{$t(K + 'menu', 'Prices')}</Text>{menu.items.map((m, i) => <Text key={i} style={T.small}>{m.name} · {rs(m.price)}</Text>)}</View> : null}
     {qa ? <View style={{ gap: S.xs }}><Text style={T.h3}>{$t(K + 'qa', 'Questions')}</Text>
-      {qa.items.map(q => <View key={q.id}><Text style={T.small}>@{q.by}: {q.q}</Text>{q.a ? <Text style={T.small}>{$t(K + 'answer', 'Answer')}: {q.a}</Text>
+      {qa.items.map(q => <View key={q.id}><Text style={T.small}>{q.by}: {q.q}</Text>{q.a ? <Text style={T.small}>{$t(K + 'answer', 'Answer')}: {q.a}</Text>
         : <FieldRow><View style={{ flex: 1 }}><Field placeholder={$t(K + 'answer_it', 'Answer (the business that claimed it)')} value={ans[q.id] ?? ''} onChangeText={v => setAns({ ...ans, [q.id]: v })} /></View>
           <Btn small kind="ghost" title={$t(K + 'send', 'Send')} disabled={(ans[q.id] ?? '').trim().length < 3} onPress={() => void run(call('POST', `${p}/questions/${e(q.id)}/answer`, { text: ans[q.id].trim() }))} /></FieldRow>}</View>)}
       <Field label={$t(K + 'ask', 'Ask about this place')} value={ask} onChangeText={setAsk} maxLength={300} />
       <Btn small kind="ghost" title={$t(K + 'send', 'Send')} disabled={ask.trim().length < 3} onPress={() => void run(call('POST', `${p}/questions`, { text: ask.trim() }).then(() => setAsk('')))} /></View> : null}
-    {tips ? <View style={{ gap: S.xs }}><Text style={T.h3}>{$t(K + 'tips', 'Tips from people')}</Text>{tips.items.map(t => <Text key={t.id} style={T.small}>@{t.by}: {t.text}</Text>)}
+    {tips ? <View style={{ gap: S.xs }}><Text style={T.h3}>{$t(K + 'tips', 'Tips from people')}</Text>{tips.items.map(t => <Text key={t.id} style={T.small}>{t.by}: {t.text}</Text>)}
       <Field label={$t(K + 'tip', 'Leave a short tip')} value={tip} onChangeText={setTip} maxLength={200} />
       <Btn small kind="ghost" title={$t(K + 'send', 'Send')} disabled={tip.trim().length < 3} onPress={() => void run(call('POST', `${p}/tips`, { text: tip.trim() }).then(() => setTip('')))} /></View> : null}
     {badge?.claimed ? <OwnerEdit pid={pid} done={load} /> : null}

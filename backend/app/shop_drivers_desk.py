@@ -58,7 +58,9 @@ def do(db: Session, a: M.User, uid: str, action: str, reason: str, values: dict)
     if action in ("woman", "notwoman"):
         from . import lift
         lift.set_woman(db, a, uid, action == "woman"); return {"said": "Saved. They can be offered to women" if action == "woman" else "Taken back"}
-    if "_" not in action: D.decide(db, a, uid, action, reason); return {"said": {"open": "They may drive now", "refuse": "Sent back", "pause": "Paused. A running job is finished"}[action]}
+    if "_" not in action:
+        money = D.decide(db, a, uid, action, reason)
+        return {"said": {"open": "They may drive now", "refuse": "Sent back", "pause": "Paused. A running job is finished"}[action] + (f". {money}" if money else "")}
     d = db.get(SD, uid, with_for_update=True, populate_existing=True); how, work = action.split("_", 1); have = set(d.allowed or [])
     if a.id == uid: raise HTTPException(403, "Somebody else must decide this one")
     d.allowed = [w for w in WORKS if w in (have | {work} if how == "allow" else have - {work})]; d.version += 1; return {"said": "Saved"}

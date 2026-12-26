@@ -1,6 +1,6 @@
 /* Account states (owner 20 Dec; backend/app/account_life.py, switch accountLife OFF). Find people by state and reason, open one to see their
    history and move them, or move many at once: preview first, then confirm. Serious moves wait for a second staff member. */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { Off } from '../TurnOn';
@@ -15,7 +15,7 @@ type Row = { id: string; handle: string | null; from: string | null; ok: boolean
 const MOST = 100;      // the server takes 100 accounts at a time
 const day = (t: number | null) => (t ? new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' }) : '');
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
-const ms = (d: string) => (d ? new Date(d + 'T00:00:00').getTime() : undefined);
+const ms = (d: string) => (d ? new Date(d + 'T00:00:00+05:30').getTime() : undefined);
 
 export function AccountLife() {
   const { Card, Pill } = KIT;
@@ -24,11 +24,12 @@ export function AccountLife() {
   const [pick, setPick] = useState<string[]>([]); const [one, setOne] = useState<(One & { id: string }) | null>(null);
   const [to, setTo] = useState(''); const [why, setWhy] = useState(''); const [until, setUntil] = useState(''); const [review, setReview] = useState(''); const [feats, setFeats] = useState('');
   const [rows, setRows] = useState<Row[] | null>(null); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const open = async (id: string) => { setMsg(null); try { setOne({ ...(await api<One>(`/admin/users/${id}/life`)), id }); } catch (e) { setMsg((e as Error).message); } };
+  const who = new URLSearchParams(location.hash.split('?')[1] ?? '').get('who'), ready = !!q.data; useEffect(() => { if (who && ready) void open(who); }, [who, ready]);      // from the person's own page
   if (q.error) return <Card title="Account states"><Off r={q} /></Card>;
   if (!q.data) return <p className="muted" role="status">Loading…</p>;
   const S = q.data.states; const name = (k: string | null) => (k ? S[k] ?? k : '');
   const body = () => ({ to, reason: why.trim(), until: ms(until), review: ms(review), features: feats.split(/[\s,]+/).filter(Boolean) });
-  const open = async (id: string) => { setMsg(null); try { setOne({ ...(await api<One>(`/admin/users/${id}/life`)), id }); } catch (e) { setMsg((e as Error).message); } };
   const done = (r: { approvalRequired?: boolean; done?: string[]; failed?: Record<string, string> }) =>
     setMsg(r.approvalRequired ? 'Sent for approval: a second staff member must approve it.' : `Changed ${r.done?.length ?? 0}.${r.failed && Object.keys(r.failed).length ? ` Not changed: ${Object.entries(r.failed).map(([k, v]) => `${k} (${v})`).join(', ')}` : ''}`);
   const moveOne = async () => { if (!one) return; setBusy(true); setMsg(null);

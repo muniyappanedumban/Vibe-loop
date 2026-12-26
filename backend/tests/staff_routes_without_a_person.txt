@@ -400,3 +400,4 @@
 /admin/sky/{state}
 /admin/spins/{pid}
 /admin/engine-packs/{pack}
+/admin/places/{pid}/questions/{tid}

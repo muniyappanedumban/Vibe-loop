@@ -89,7 +89,7 @@ def balances_at(db: Session, end: int, include_test: bool) -> dict:
     prepaid = sum(-v for v in wallets.values() if v < 0)          # credit balance = we owe ad time
     receivable = sum(v for v in wallets.values() if v > 0)        # debit balance = agency owes us (credit line)
     subs = -b["deferred_revenue"]  # LS-5: real liability from the journal
-    return {"inClearing": b["gateway_clearing"], "bank": b["bank"], "gstInputCredit": b["gst_input_credit"], "creatorPayable": -b["creator_payable"], "taxPayable": -b["tax_payable"], "tdsPayable": -b["tds_payable"],
+    return {"inClearing": b["gateway_clearing"], "bank": b["bank"], "gstInputCredit": b["gst_input_credit"], "creatorPayable": -b["creator_payable"], "taxPayable": -b["tax_payable"], "tdsPayable": -b["tds_payable"], "toGiveBack": -b["to_give_back"],
             "deferred": {"adWallets": prepaid, "subscriptions": subs, "total": prepaid + subs, "subscriptionsNote": "deferred_revenue balance (released daily over each paid period)"},
             "receivable": receivable}
 

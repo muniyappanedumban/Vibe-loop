@@ -112,6 +112,10 @@ def daily_checks(a: M.User = Depends(perm("finance.read")), db: Session = Depend
     al = db.get(M.KV, ("utr_alerts", "v")); row("statement_alerts_24h", sum(1 for x in ((al.value or {}).get("items", []) if al else []) if x.get("at", 0) > now - DAY), "UTR statement alerts")
     row("unexpected_status_moves_24h", len(PO.odd_moves(db, now - DAY, 5000)), "Order history")
     row("payment_tickets_over_2_days", left("pay_problem", "open", 2), "Problems with payments")
+    from .routes_money import AFTER
+    from .models_recon import Refund
+    gone = select(Refund.order_id).join(M.Order, M.Order.id == Refund.order_id).where(Refund.status == "processed").group_by(Refund.order_id, M.Order.amount).having(func.sum(Refund.amount) >= M.Order.amount)
+    row("money_after_cancel", db.scalar(select(func.count()).select_from(M.KV).where(M.KV.ns == AFTER, M.KV.key.not_in(gone))), "Refunds: paid after the payment was cancelled, to give back")
     row("settlements_not_booked", db.scalar(select(func.count()).select_from(M.KV).where(M.KV.ns == "settle_wait")), "Ledger → payouts of the payment companies")
     from .pay_more import coming
     late = coming(db)["late"] or 0; row("bank_payouts_late", 1 if late >= 100 else 0, "Finance Centre → Money on its way to the bank", f"₹{late / 100:,.2f}" if late >= 100 else "")

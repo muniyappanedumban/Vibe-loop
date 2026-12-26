@@ -1,7 +1,7 @@
 // RAJI (owner GO 12 Dec): the assistant's chat, settings and plans screens. Skyline tokens when features.skyline is on; today's look otherwise.
 // Everything is OFF until features.rji is on, and each engine has its own switch; the server answers 404 then and the screen says so.
 // Replies are labelled automated. Nothing here sends, publishes or pays: actions are drafts the person approves.
-import { rupees as amount } from '../lib/locale';
+import { rupees as amount, date, dateTime } from '../lib/locale';
 import { vfs, vsp } from '../theme/tokens';
 import { plainState, plainKind } from '../lib/plainState';
 import { CHero } from '../ads/cLook';
@@ -319,7 +319,7 @@ export function RjiPlans({ navigation }: any) {
   const buy = (tier: string, period: 'month' | 'year') => { setBusy(true); call<any>('POST', '/rji/subscribe', { tier, period }).then(o => { if (o?.payUrl) { Linking.openURL(o.payUrl).catch(() => show($t('app.screens.RjiAi.payment_page_not_opened', 'The payment page didn’t open. Please try again.'))); if (o.orderId) openPaymentResult(o.orderId); } else show($t('app.screens.RjiAi.payment_page_not_yet', 'Paying isn’t open yet.')); }).catch(e => setErr(e?.message ?? $t('app.screens.RjiAi.fb10', 'Not available'))).finally(() => setBusy(false)); };
   const cancel = () => call<any>('POST', '/rji/cancel').then(r => { show(r.message); return load(); }).catch(e => setErr(e?.message));
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.RjiAi.rji_ai_plans", "RAJI plans")} sub={p ? `${p.mine.name}${p.mine.paid ? ` · ${$t('app.screens.RjiPlans.until', 'until {day}').replace('{day}', new Date(p.mine.paid.endsAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }))}` : ''}` : ''} />
+    <Header title={$t("app.screens.RjiAi.rji_ai_plans", "RAJI plans")} sub={p ? `${p.mine.name}${p.mine.paid ? ` · ${$t('app.screens.RjiPlans.until', 'until {day}').replace('{day}', date(p.mine.paid.endsAt, { day: 'numeric', month: 'short', year: 'numeric' }))}` : ''}` : ''} />
     <LoadState loading={!p && !err} err={err} onRetry={() => { setErr(null); load(); }} />
     {p ? <>
       <PlayPlans kind="rji" changed={load} />
@@ -348,7 +348,7 @@ const ruleThen = (x: 'reply' | 'remind' | 'notify') => x === 'reply' ? $t('app.s
 const ruleDid = (x: RuleRun['did']) => x === 'sent' ? $t('app.screens.RjiRules.d_sent', 'Sent') : x === 'draft' ? $t('app.screens.RjiRules.d_draft', 'Waiting in your inbox') : x === 'reminder' ? $t('app.screens.RjiRules.d_reminder', 'Reminder set') : x === 'notice' ? $t('app.screens.RjiRules.d_notice', 'Told you') : $t('app.screens.RjiRules.d_full', 'Not set: your plan’s reminders are full or switched off');
 type Task = { id: string; action: string; trigger: string; dueAt: number; status: string; payload: { text?: string }; result?: string | null; error?: string | null };
 type Integration = { id: string; name: string; status: 'connected' | 'off' | 'unavailable'; features: string[]; permissions: string[]; error?: string | null; canDisconnect: boolean };
-const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = (ms: number) => dateTime(ms, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 // Small read-only cards: each asks its own route and shows nothing when the part is off (404) or fails.
 type Brief = { line: string; inboxWaiting: number; tasksDueToday: number; tasksOverdue: number; shieldFlags: number };

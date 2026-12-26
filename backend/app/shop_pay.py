@@ -251,18 +251,50 @@ def take_plan(pid: str, b: TakeIn, u: M.User = Depends(write_limit("shop")), db:
     r = create_order(db, u, kind="shop_fee", ref_id=use.id, creator_id=None, amount=c["total"], currency="INR", provider=None, description=f"LoopVib shop: {pl.name}", on_created=lambda o: setattr(use, "pay_order_id", o.id))
     return {"use": use_json(use, pl), "payUrl": r["payUrl"], "orderId": r["orderId"], "testMode": r["testMode"]}
 
+def _paid(db: Session, uid: str, side: str, store_id: str | None) -> list[tuple]:
+    """This store's or driver's plans, the newest first, each with what was paid for it. Kept for this change."""
+    return [(x, kv_lock(db, PAID, x.id)) for x in db.scalars(select(U).join(PL, PL.id == U.plan_id).where(U.owner_id == uid, PL.side == side, *([U.store_id == store_id] if store_id else []), U.state.in_(("trial", "live", "grace", "ended"))).order_by(U.from_at.desc()).with_for_update(of=U))]
+
+def opened(db: Session, uid: str, side: str, store_id: str | None) -> None:
+    """Staff said yes: the opening is used. A later no, after a new address for example, gives nothing back."""
+    for _, r in _paid(db, uid, side, store_id):
+        if not (r.value or {}).get("opened"): r.value = {**(r.value or {}), "opened": M.now_ms()}
+
+def _back(db: Session, uid: str, side: str, store_id: str | None, by: str, why: str) -> tuple[int, int]:
+    """(goes back, of it to be sent by hand). By hand: it was paid from a wallet that is closed now, and a closed wallet takes nothing."""
+    rows = _paid(db, uid, side, store_id); total = hand = 0; ls = wallet(db, uid, side); shut = bool(ls and ls[-1]["kind"] == "leave")
+    if any((r.value or {}).get("opened") for _, r in rows): return 0, 0
+    for use, r in rows:      # a plan that was renewed while we were still looking could never be used either
+        v = dict(r.value or {})
+        if not v.get("lines") or v.get("back") or not v.get("total"): continue
+        use.state = "stopped"; n = v["total"]
+        if v["how"] != "wallet":
+            from .models_recon import Refund
+            n = db.get(Refund, rid).amount if (rid := start_refund(db, use.pay_order_id, n, why)) else 0      # 0: staff sent it back already
+        elif shut: hand += n; audit(db, "system:shop", "shop.opening.byhand", f"{use.id} {side} {n}")
+        else:
+            for l in v["lines"]:
+                if l["gross"]: give_back(db, uid, side, f"{use.id}:{l['kind']}", l["gross"], f"back:{use.id}:{l['kind']}", why, by)
+            db.add(M.Notice(user_id=uid, kind="account", title="Your money is back", body=f"₹{PA.rupees(n)} is in your wallet again", route="ShopPlans", params={"side": side}))
+        total += n; r.value = {**v, "back": v["total"], "backAt": M.now_ms(), "why": why[:300], **({"byHand": True} if v["how"] == "wallet" and shut else {})}
+    db.flush(); return total, hand
+
 def opening_back(db: Session, uid: str, side: str, store_id: str | None, by: str, why: str) -> int:
-    """Staff said no to the store or driver: the whole sum goes back, plan and opening amounts. Safe to call twice. Returns what goes back."""
-    use = db.scalar(select(U).join(PL, PL.id == U.plan_id).where(U.owner_id == uid, PL.side == side, *([U.store_id == store_id] if store_id else []), U.state.in_(("trial", "live", "grace", "ended"))).order_by(U.from_at.desc()).limit(1).with_for_update(of=U))
-    if not use: return 0
-    r = kv_lock(db, PAID, use.id); v = dict(r.value or {})
-    if not v.get("lines") or v.get("back") or not v.get("backIfNo"): return 0
-    use.state = "stopped"; n = v["total"]
-    if v["how"] == "wallet":
-        for l in v["lines"]:
-            if l["gross"]: give_back(db, uid, side, f"{use.id}:{l['kind']}", l["gross"], f"back:{use.id}:{l['kind']}", why, by)
-    else: start_refund(db, use.pay_order_id, n, why)
-    r.value = {**v, "back": n, "backAt": M.now_ms(), "why": why[:300]}; db.flush(); return n
+    """Staff said no to the store or driver before it ever opened: the whole sum goes back, plan and opening amounts. Safe to call twice. Returns what goes back."""
+    return _back(db, uid, side, store_id, by, why)[0]
+
+def _answer(db: Session, uid: str, side: str, store_id: str | None, yes: bool | None, why: str) -> str:
+    """The staff's yes or no about the opening. Returns what they should know about the money, or nothing."""
+    if yes: opened(db, uid, side, store_id)
+    if yes is not False: return ""
+    n, hand = _back(db, uid, side, store_id, "staff", why or "Not accepted")
+    return (f"₹{PA.rupees(n)} goes back to them" + (f". Their wallet is closed: send ₹{PA.rupees(hand)} by hand" if hand else "")) if n else ""
+def on_store(db: Session, s: S.ShopStore, action: str) -> str:
+    """For shop_desks.ON_STORE: the plans page says "If we say no, it comes back to you"."""
+    return _answer(db, s.owner_id, "store", s.id, {"yes": True, "no": False}.get(action), s.reason)
+def on_driver(db: Session, d, action: str) -> str:
+    """For shop_drivers.ON_DRIVER."""
+    return _answer(db, d.user_id, "driver", None, {"open": True, "refuse": False}.get(action), d.reason)
 
 
 # ---------------------------------------------------------------- the wallet's addresses
@@ -346,7 +378,7 @@ def start_refund(db: Session, order_id: str | None, amount: int, why: str) -> st
 
 def wallet_refund(db: Session, o: M.Order | None, r, live: bool, ask: bool = False) -> None:
     """Staff send a top-up back: the money leaves the wallet when it is asked for, and returns when the refund fails. From a closed wallet only what staff have not sent yet."""
-    if not o or o.kind != "shop_wallet": return
+    if not o or o.kind != "shop_wallet" or o.status == "voided": return      # voided: that money never reached the wallet
     side = (o.note or "store:").split(":", 1)[0]; ls = wallet(db, o.user_id, side); mine = f"returned:{r.id}"
     if ask: lock(db, f"{side}:{o.user_id}"); ls = wallet(db, o.user_id, side)
     if ls and ls[-1]["kind"] == "leave":
@@ -850,13 +882,17 @@ def ready() -> None:
         from . import shop_orders as SO
         if on_move not in SO.ON_MOVE: SO.ON_MOVE.append(on_move)
         SO.PAY.update(upi=pay_order, cards=pay_order)
-        from .routes_shop_store import ON_PROBLEM
+        from .routes_shop_store import BEFORE_OPEN, ON_PROBLEM
         if on_problem not in ON_PROBLEM: ON_PROBLEM.append(on_problem)
+        if may_sell not in BEFORE_OPEN: BEFORE_OPEN.append(may_sell)      # a plan or a fee first, when the admin asks for one
+        from .shop_desks import ON_STORE
+        if on_store not in ON_STORE: ON_STORE.append(on_store)
     except ImportError: pass
     try:
         from . import shop_drivers as D
         if may_work not in D.MAY_WORK: D.MAY_WORK.append(may_work)
         if on_job not in D.ON_STEP: D.ON_STEP.append(on_job)
+        if on_driver not in D.ON_DRIVER: D.ON_DRIVER.append(on_driver)
     except ImportError: pass
 
 def loop(stop) -> None:

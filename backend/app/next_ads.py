@@ -131,6 +131,7 @@ def put_own(cid: str, b: OwnIn, u: M.User = Depends(current_user), db: Session =
     for k in ("keywords", "negatives"): v[k] = sorted({w.strip().lower()[:40] for w in getattr(b, k) if len(w.strip()) >= 2}) or None
     v["districts"] = sorted({d.strip()[:90] for d in b.districts if d.strip()}) or None
     v = {k: x for k, x in v.items() if x is not None}
+    if "stopCpc" not in b.model_fields_set and (most := own(db, cid).get("stopCpc")): v["stopCpc"] = most      # a phone that doesn't know this limit must not take it away
     v = {**{k: x for k, x in own(db, cid).items() if k in ("targetCpr", "optFactor", "optLog")}, **v}      # marketing_plus keeps its own keys
     kv_put(db, OWN, cid, v); audit(db, u.handle, "ads.next.own", f"{cid} {sorted(v)}"); db.commit()
     return get_own(cid, u, db)
