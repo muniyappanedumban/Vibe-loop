@@ -1182,10 +1182,14 @@ def admin_overview(a: M.User = Depends(perm()), db: Session = Depends(get_db)):
 def admin_users(q: str = Query("", max_length=100), limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("users")), db: Session = Depends(get_db),
                 state: str = Query("", max_length=10), status: str = Query("", max_length=12), kind: str = Query("", max_length=14), phone: str = Query("", max_length=8), paid: bool | None = None, plan: str = Query("", max_length=40), group: str = Query("", max_length=60), checked: bool | None = None, verified: bool | None = None, newest: bool = False, more: bool = False):
     from . import people_list as PL
+    if status == "reported":
+        from .perms import user_perms
+        if a.role != "owner" and "moderation.read" not in user_perms(db, a): raise HTTPException(403, "Your role does not show reports")
     s = PL.narrow(select(M.User), state, status, kind, phone, paid, plan, group, checked, verified).order_by(*((M.User.created_at.desc(), M.User.id.desc()) if newest else (M.User.created_at, M.User.id))).offset(offset).limit(page(limit))
     if q: s = s.where(__import__("app.pii", fromlist=["admin_match"]).admin_match(db, a, q, f"%{q}%"))   # R113: email exact once encrypted
     from .staff_security import staff_zones
     if (z := staff_zones(db, a)): s = s.where(M.User.state.in_(z))
+    if status == "reported" and a.role != "owner": s = s.where(M.User.id != a.id)      # nobody learns here that they were reported themselves
     from .staff_security import hide_email
     rows = db.scalars(s).all(); x = PL.extras(db, rows) if more else {}
     return hide_email(db, a, [{**user_admin_json(u), **x.get(u.id, {})} for u in rows])

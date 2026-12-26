@@ -1,13 +1,13 @@
 """Filters and extra columns of the admin People list (owner 14 Dec). Read by GET /admin/users; same permission and zone rules as that list.
 The extra columns are read in one query each for the rows on the page, never one query per person."""
 from fastapi import HTTPException
-from sqlalchemy import exists, func, select
+from sqlalchemy import exists, func, or_, select
 from sqlalchemy.orm import Session
 from . import models as M
 from .india_states import codes
 
 DAY = 86_400_000
-STATUS = ("active", "suspended", "closing", "quiet30", "never")
+STATUS = ("active", "suspended", "closing", "quiet30", "never", "reported")
 KINDS = ("personal", "professional", "organisation")
 PHONES = ("android", "ios", "none")
 U = M.User
@@ -21,6 +21,7 @@ def narrow(s, state: str = "", status: str = "", kind: str = "", phone: str = ""
     if state: s = s.where(U.state.in_(codes(state)))
     if status == "active": s = s.where(U.suspended.is_(False), U.last_seen_at >= now - 30 * DAY)
     elif status == "suspended": s = s.where(U.suspended.is_(True))
+    elif status == "reported": s = s.where(reported())
     elif status == "closing": s = s.where(U.settings["deleteAt"].as_string().is_not(None))
     elif status == "quiet30": s = s.where(U.last_seen_at < now - 30 * DAY)
     elif status == "never": s = s.where(U.last_seen_at.is_(None))
@@ -37,6 +38,12 @@ def narrow(s, state: str = "", status: str = "", kind: str = "", phone: str = ""
     if verified is not None: s = s.where(U.verified.is_(verified))
     if checked is not None: s = s.where(U.phone_verified.is_(checked))
     return s
+
+
+def reported():
+    """A report on the person, or on a post, a short video or a comment of theirs, still waits for a decision."""
+    R = M.Report; open_ = select(R.target).where(R.status.in_(("open", "escalated")))
+    return or_(U.id.in_(open_), ("user:" + U.id).in_(open_), *(U.id.in_(select(who).where(m.id.in_(open_))) for m, who in ((M.Post, M.Post.author_id), (M.Spark, M.Spark.author_id), (M.Comment, M.Comment.by))))
 
 
 MEMBERS: dict = {}      # kind of group -> fn(id, or None for all) -> select(user ids). The owner of a kind (people_groups.py) adds it, so the list can show its people
