@@ -10,6 +10,7 @@ import { HushSponsoredRow } from '../../components/Sponsored';
 import { View, Text, Pressable, ActivityIndicator } from 'react-native';
 import { CC } from '../theme';
 import { ChatIcon } from '../ChatIcon';
+import { MoodRow } from '../SendFx';
 import { CScreen, CTop, CHeader, CIconBtn, CCard, CBtn, CChip, CInput, CToggleRow, useCToast, ct, when } from '../ui';
 import { call } from '../../lib/api';
 import { MoreRows } from '../../components/ShowMore';
@@ -32,14 +33,14 @@ function Off() { return <CScreen><CTop title={$t("app.chat.screens.Channels.chan
 
 function Row({ c, onPress, right }: { c: Channel; onPress: () => void; right?: React.ReactNode }) {
   return (
-    <CCard onPress={onPress} style={{ marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+    <MoodRow><CCard onPress={onPress} style={{ marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: CC.teal, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="speaker" color={inkOn(CC.teal)} /></View>
       <View style={{ flex: 1 }}>
         <Text style={ct.h3} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{c.name}{c.public ? '' : ' · private'}</Text>
         <Text style={ct.small} numberOfLines={2}>{c.owner?.handle} · {count(c.subscribers, $t("app.chat.screens.Channels.subscriber", "subscriber"), $t("app.chat.screens.Channels.subscriber_other", "subscribers"))}{c.lastPostAt ? ` · ${when(c.lastPostAt)}` : ''}{c.muted ? ' · muted' : ''}</Text>
       </View>
       {right}
-    </CCard>
+    </CCard></MoodRow>
   );
 }
 
