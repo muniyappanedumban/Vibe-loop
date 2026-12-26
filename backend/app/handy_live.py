@@ -13,6 +13,7 @@ Each part here asks handy.having() first: with the switches off nothing is read 
 KV: buzzwait/<person> {kinds: {kind: how many}, since, sent}: what waits for the evening list, and the day the last one went out. Numbers of kinds only: no name, no words."""
 import re
 from datetime import datetime, timedelta, timezone
+from urllib.parse import parse_qs, urlparse
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
@@ -92,28 +93,38 @@ def with_friend(user_id: str, u: M.User = Depends(current_user), db: Session = D
     from .leaving import blocked_between, gone_for
     N.need(db, u, H.MAIN); f = db.get(M.User, user_id[:40])
     if f is None or f.id == u.id or gone_for(u, f) or blocked_between(db, u.id, f.id): raise HTTPException(404, "Not available")
-    h = H.having(db, u, *H.SHARED) if db.get(M.Friend, (u.id, f.id)) else {}; ok = [i for i in H.mine(db, f.id)["ok"] if i in h] if h else []
+    h = H.having(db, u, *H.SHARED) if db.get(M.Friend, (u.id, f.id)) else {}; theirs = H.having(db, f, *h) if h else {}; ok = [i for i in H.mine(db, f.id)["ok"] if i in theirs]      # a yes counts only while they have the answer themselves: hidden or switched off = nothing is told
     return {"ok": ok, "wakes": wakes(f.settings, M.now_ms()) if "chat-let-them-sleep" in ok else None}
 
 
 def brake(db: Session, u: M.User, m: M.ChatMsg) -> bool:
     """A message that goes round quickly has to slow down: so many chats an hour for one person, and an eighth of that when it was passed on many times already. Counted from
     this person's own copies of the last hour. True = the brake is on, so the copy is counted too. The words are compared, never kept or read by anybody."""
+    same = lambda r: {k: v for k, v in r.items() if k != "silent"} if isinstance(r, dict) else {}      # noqa: E731  a shared post, mood or profile stands here: without it two cards look like one message
     n = H.having(db, u, "group-rumour-brake").get("group-rumour-brake")
     if not n: return False
     now, most = M.now_ms(), max(1, n // 8) if ((m.meta or {}).get("fwd") or 0) >= 5 else n; att = (m.attachment or {}).get("url"); said = {m.text or "", f"Poll: {(m.poll or {}).get('q')}"}
-    q = [x for x in db.scalars(select(M.ChatMsg).where(M.ChatMsg.sender == u.id, M.ChatMsg.meta.is_not(None), M.ChatMsg.at > now - N.HOUR).order_by(M.ChatMsg.at).limit(1000)) if (x.meta or {}).get("fwd") and x.text in said and (x.attachment or {}).get("url") == att]
+    q = [x for x in db.scalars(select(M.ChatMsg).where(M.ChatMsg.sender == u.id, M.ChatMsg.meta.is_not(None), M.ChatMsg.at > now - N.HOUR).order_by(M.ChatMsg.at).limit(1000)) if (x.meta or {}).get("fwd") and x.text in said and (x.attachment or {}).get("url") == att and same(x.ref) == same(m.ref)]
     if len(q) >= most: wait = max(1, -(-(q[-most].at + N.HOUR - now) // 60_000)); raise HTTPException(429, f"This message goes round very quickly. Is it true? You can pass it on again in {wait} minute{'' if wait == 1 else 's'}.")
     return True
 
 
 def first_payment(db: Session, u: M.User, v: dict) -> dict:
-    """For the one who shall pay, with "Slow-down hold": did they close an older request of this person in this chat, and how many minutes a hurried first payment waits."""
+    """For the one who shall pay, with "Slow-down hold": did they themselves pay this person in this chat before, and how many minutes a hurried first payment waits.
+    Only the payer's own steps count (they opened the payment, or said they paid), and only from before that same wait: "settled" is the word of the one who asks for the money."""
     if u.id != v["to"] or v["status"] != "open": return {}
     n = H.having(db, u, "safe-slow-down-hold").get("safe-slow-down-hold")
     if not n: return {}
     ids = [r["upiRequest"]["id"] for r in db.scalars(select(M.ChatMsg.ref).where(M.ChatMsg.conv_id == v["conv"], M.ChatMsg.sender == v["from"], M.ChatMsg.ref.is_not(None)).order_by(M.ChatMsg.at.desc()).limit(300)) if isinstance(r, dict) and isinstance(r.get("upiRequest"), dict)]
-    return {"known": any((x.value or {}).get("status") == "settled" for x in db.scalars(select(M.KV).where(M.KV.ns == "upireq", M.KV.key.in_(ids)))) if ids else False, "wait": n}
+    own = [w for x in (db.scalars(select(M.KV).where(M.KV.ns == "upireq", M.KV.key.in_(ids))) if ids else ()) if (y := x.value or {}).get("to") == u.id and y.get("status") != "cancelled" and (y.get("at") or 0) < v["at"] and (w := y.get("opened") or y.get("markedPaid"))]
+    return {"known": any(w <= M.now_ms() - n * 60_000 for w in own), "wait": n}
+
+def opened(db: Session, u: M.User, rid: str) -> None:
+    """The payer opened the payment of this request: kept with it, and only while "Slow-down hold" is on for them. It never says paid."""
+    if not H.having(db, u, "safe-slow-down-hold"): return
+    r = kv_lock(db, "upireq", rid)
+    if r is not None and r.value and not r.value.get("opened"): r.value = {**r.value, "opened": M.now_ms()}
+    db.commit()
 
 
 # ---------------------------------------------------------------- notices
@@ -123,10 +134,11 @@ def evening(db: Session, u: M.User, kind: str, module: str | None = None) -> boo
     """The buzz budget: when today's buzzes are used up, likes and other news wait for one list in the evening. Messages, mentions in a chat, orders, calls, money and safety always come at once.
     True = it is written down and does not go out now (it stands in the list of notices as always)."""
     from .push import CATEGORY, UNLIMITED, WENT_OUT
+    from .session_end import live
     if CATEGORY.get(kind) != "social" or kind in ("digest", "campaign", *DIRECT) or module == "chat": return False
     n = H.having(db, u, "set-buzz-budget").get("set-buzz-budget")
     if not n: return False
-    now = M.now_ms(); day0 = (now + 19_800_000) // N.DAY * N.DAY - 19_800_000; phones = max(1, db.scalar(select(func.count()).select_from(M.PushToken).where(M.PushToken.user_id == u.id, M.PushToken.provider == "expo")) or 0)
+    now = M.now_ms(); day0 = (now + 19_800_000) // N.DAY * N.DAY - 19_800_000; phones = max(1, sum(t.provider == "expo" for t in live(db, u)))      # phones still signed in: an old one gives no more buzzes
     sent = db.scalar(select(func.count()).select_from(M.PushSend).where(M.PushSend.user_id == u.id, M.PushSend.at >= day0, M.PushSend.status.in_(WENT_OUT), or_(M.PushSend.kind.in_([k for k, c in CATEGORY.items() if c not in UNLIMITED]), M.PushSend.kind.startswith("c:")))) or 0
     if sent < n * phones: return False
     r = kv_lock(db, WAIT, u.id, {}); v = dict(r.value or {}); kinds = dict(v.get("kinds") or {}); kinds[kind] = kinds.get(kind, 0) + 1; r.value = {**v, "kinds": kinds, "since": v.get("since") or now}; db.commit(); return True
@@ -197,6 +209,12 @@ def seat(db: Session, seen_today: int, campaigns: list) -> list:
     return [c for c in small if not is_house(db, c)] or campaigns
 
 _PRODUCT = re.compile(r"/products?/([\w-]{3,40})")
+def _named(url: str) -> set[str]:
+    """The products an address leads to: /shop/products/ID, or ?s=ShopProduct&id=ID as the app writes it."""
+    try: q = parse_qs(urlparse(url).query)
+    except ValueError: q = {}
+    return set(_PRODUCT.findall(url)) | (set(q.get("id") or []) if (q.get("s") or [""])[0] in ("ShopProduct", "ProductView") else set())
+
 
 def bought(db: Session, u: M.User, now: int) -> set[str]:
     """What this person bought lately, from the shop and from creators. Empty while the rule is off."""
@@ -211,5 +229,7 @@ def has_it(db: Session, c, mine: set[str]) -> bool:
     if not mine: return False
     p = db.get(M.Post, c.post_id) if c.post_id else None; ids = set((p.canvas or {}).get("products") or []) if p and isinstance(p.canvas, dict) else set()
     from .routes_ad_creatives import AdCreative as C
-    for url in [str((c.creative or {}).get("url") or ""), *db.scalars(select(C.url).where(C.campaign_id == c.id, C.status == "approved"))]: ids |= set(_PRODUCT.findall(url or ""))
-    return bool(ids & mine)
+    ids |= _named(str((c.creative or {}).get("url") or "")); made = db.execute(select(C.url, C.lead_form).where(C.campaign_id == c.id, C.status == "approved")).all()
+    for url, _ in made: ids |= _named(url or "")
+    sets = [set(f["productIds"]) for _, f in made if isinstance(f, dict) and f.get("productIds")]      # an ad for one product, or a collection: only when they have everything in it
+    return bool(ids & mine) or bool(sets) and all(x <= mine for x in sets)

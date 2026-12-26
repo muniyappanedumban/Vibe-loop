@@ -104,6 +104,7 @@ def link(rid: str, u: M.User = Depends(current_user), db: Session = Depends(get_
     if v["status"] != "open": raise HTTPException(409, f"This request is {v['status']}")
     payee = db.get(M.User, v["from"]); vpa = _vpa(payee) if payee else None
     if not vpa: raise HTTPException(409, "They removed their UPI ID")
+    from .handy_live import opened; opened(db, u, rid)      # Slow-down hold (OFF)
     q = {"pa": vpa, "pn": (payee.name or payee.handle or "")[:40], "am": f"{v['amount'] / 100:.2f}", "cu": "INR", "tn": (v["note"] or "LoopVib")[:80]}
     return {"url": "upi://pay?" + urlencode(q, quote_via=quote), "amount": v["amount"], "status": v["status"]}
 

@@ -88,6 +88,8 @@ def test_a_friend_is_asleep_only_if_they_said_so(client, riya, admin, on, monkey
         assert client.get("/handy/with/u1", headers=riya).json() == {"ok": [], "wakes": None}      # they have not said yes
         assert client.put("/handy/chat-let-them-sleep/mine", headers=u(client, "u1"), json={"ok": True}).status_code == 200
         monkeypatch.setattr(L.M, "now_ms", lambda: now); r = client.get("/handy/with/u1", headers=riya).json(); assert r["ok"] == ["chat-let-them-sleep"] and r["wakes"] > now
+        assert client.put("/handy/chat-let-them-sleep/mine", headers=u(client, "u1"), json={"off": True}).status_code == 200 and client.get("/handy/with/u1", headers=riya).json() == {"ok": [], "wakes": None}      # they hid it: the old yes is asleep too
+        assert client.put("/handy/chat-let-them-sleep/mine", headers=u(client, "u1"), json={"off": False}).status_code == 200 and client.get("/handy/with/u1", headers=riya).json()["ok"] == ["chat-let-them-sleep"]
         assert client.get("/handy/with/usr_riya", headers=riya).status_code == 404 and client.get("/handy/with/nobody", headers=riya).status_code == 404
         monkeypatch.undo()
     finally:
@@ -160,13 +162,16 @@ def test_a_small_shop_that_can_not_win_leaves_the_place_to_the_others(client, mo
     with SessionLocal() as db: assert RA.campaign_for_slot(db, db.get(M.User, RIYA), place) is None
     assert [q for q in asked if q] == [["s"], ["s", "b"]]
 
-def test_no_ad_for_what_was_bought(client, admin, on, rows):
+def test_no_ad_for_what_was_bought(client, admin, on, rows, monkeypatch):
     from types import SimpleNamespace as NS
     now = M.now_ms(); rows(M.Order(user_id=RIYA, kind="product", ref_id="prod_handy", amount=100, provider="test", status="paid", at=now - 3 * DAY), M.Order(user_id=RIYA, kind="product", ref_id="prod_open", amount=100, provider="test", status="created", at=now)); pid, = rows(post("u2", canvas={"products": ["prod_handy"]}))
     with SessionLocal() as db:
         me = db.get(M.User, RIYA); assert L.bought(db, me, now) == set()
         put(client, admin, "ads-already-bought-it"); mine = L.bought(db, me, now); assert "prod_handy" in mine and "prod_open" not in mine and "prod_handy" not in L.bought(db, me, now + 40 * DAY)
         ad = lambda **kw: NS(**{"id": "cmp_x", "post_id": None, "creative": {}, **kw}); assert L.has_it(db, ad(post_id=pid), mine) and L.has_it(db, ad(creative={"url": "https://loopvib.com/shop/products/prod_handy?x=1"}), mine) and not L.has_it(db, ad(creative={"url": "https://loopvib.com/shop"}), mine) and not L.has_it(db, ad(post_id=pid), set())
+        for url, yes in (("https://loopvib.com/?s=ShopProduct&id=prod_handy", True), ("https://loopvib.com/?ref=x&id=prod_handy&s=ProductView", True), ("https://loopvib.com/?s=Profile&id=prod_handy", False), ("https://[bad", False)): assert L.has_it(db, ad(creative={"url": url}), mine) is yes, url
+        from app.routes_ad_creatives import AdCreative as C
+        monkeypatch.setattr(db, "execute", lambda q: NS(all=lambda: made)) if (made := [("", {"productIds": ["prod_handy", "prod_other"]})]) else None; assert C and L.has_it(db, ad(), mine) is False and L.has_it(db, ad(), mine | {"prod_other"}) is True      # a collection: only when they have all of it
 
 def test_real_numbers_for_every_staff_answer_that_can(client, riya, admin, on, monkeypatch):
     real = lambda i: client.get(f"/admin/handy/{i}/real", headers=admin).status_code      # noqa: E731
@@ -223,6 +228,9 @@ def test_a_message_that_races_around_slows_down(client, riya, admin, on):
     other = client.post("/conv/cv_u1/messages", headers=riya, json={"text": "something else"}).json()["id"]; assert client.post(f"/messages/{other}/forward", headers=riya, json={"convId": "cv_u1"}).status_code == 200      # only this one is slowed down
     with SessionLocal() as db:
         me = db.get(M.User, RIYA); m = db.get(M.ChatMsg, other); assert L.brake(db, me, m) is True; m.meta = {"fwd": 5}
+        card = lambda i: {"type": "post", "id": i}; db.add_all([M.ChatMsg(id=M.nid("m"), conv_id="cv_u1", sender=RIYA, kind="post", text="", ref=card(f"p{i}"), meta={"fwd": 1}, at=M.now_ms()) for i in range(6)]); db.flush(); new = M.ChatMsg(text="", ref=card("p_new"), meta={"fwd": 5})      # six different shared posts
+        assert L.brake(db, me, new) is True; new.ref = {**card("p1"), "silent": True}
+        with pytest.raises(Exception): L.brake(db, me, new)      # noqa: B017  the same post again
         with pytest.raises(Exception) as e: L.brake(db, me, m)      # passed on many times already: an eighth of the number
         assert e.value.status_code == 429; db.rollback()
 
@@ -247,4 +255,6 @@ def test_a_first_hurried_payment_waits_and_a_known_person_does_not(client, riya,
     see = lambda rid, who: {k: v for k, v in client.get(f"/upi-requests/{rid}", headers=who).json().items() if k in ("known", "wait")}
     assert see(a, admin) == {}      # off
     put(client, admin, "safe-slow-down-hold", num=20); assert see(a, admin) == {"known": False, "wait": 20} and see(a, riya) == {}      # only the one who pays is told
-    assert client.post(f"/upi-requests/{a}/status", json={"status": "settled"}, headers=riya).status_code == 200; assert see(a, admin) == {}; b = ask(); assert see(b, admin) == {"known": True, "wait": 20}
+    assert client.post(f"/upi-requests/{a}/status", json={"status": "settled"}, headers=riya).status_code == 200; assert see(a, admin) == {}; b = ask(); assert see(b, admin) == {"known": False, "wait": 20}      # "settled" is only the asker's word
+    assert client.get(f"/upi-requests/{b}/link", headers=admin).status_code == 200; c = ask(); assert see(b, admin)["known"] is False and see(c, admin)["known"] is False      # opened a moment ago: a small request first does not end the wait
+    real = M.now_ms; monkeypatch.setattr(L.M, "now_ms", lambda: real() + 21 * 60_000); assert see(c, admin) == {"known": True, "wait": 20} and see(b, admin)["known"] is False
