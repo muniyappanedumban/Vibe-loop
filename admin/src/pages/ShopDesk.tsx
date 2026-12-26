@@ -7,6 +7,7 @@ import { api, API_URL, ApprovalPending, downloadCsv, postDownload, uploadFile, u
 import { ask as askWhy } from '../Ask';
 import { reasonOk } from '../simplePlaces';
 import { WhoForm } from './NewParts';
+import { everyId } from '../bulkPick';
 import { deskOf } from '../exact';
 import LiftAsk from './LiftAsk';
 import { LiftAreas, LiftRides } from './ListDesks';
@@ -17,6 +18,8 @@ import { codeWord } from '../plainWords';
 import { barAt, cellText, changes, filledIn, indiaDay, isVideo, marks, nextRule, NOT_SET, rowTime, ruleWord, tabPairs, tabsOf, typedOf, type Cell, type Desk, type Field, type DeskPage, type Home, type Part } from '../shopDesk';
 import { WorkLine, useUrgentFirst } from './WorkMeta';
 import { SavedFilterBar } from './SavedFilterBar';
+import { Many, Pick, PickAll, useChosen } from './BulkBar';
+import { DeskBulk } from './DeskBulk';
 
 type State = { code: string; name: string }; type District = { id: string; name: string };
 /** One change: ask why, send, say what happened. */
@@ -96,7 +99,7 @@ function DeskView({ desk }: { desk: Desk }) {
   useEffect(() => { const t = setTimeout(() => { setSent(q.trim()); setAfter([]); }, 350); return () => clearTimeout(t); }, [q]);
   const states = useApi<State[]>('/geo/states'); const path = `/admin/shop/desks/${desk.key}`; const last = after[after.length - 1] ?? '';
   const r = useApi<DeskPage>(`${path}?q=${encodeURIComponent(sent)}&state=${state}&tab=${encodeURIComponent(tab)}&after=${encodeURIComponent(last)}`);
-  const queue = `shop-${desk.key}`, first = useUrgentFirst(r.data?.work ? queue : '');
+  const queue = `shop-${desk.key}`, first = useUrgentFirst(r.data?.work ? queue : ''); const pick = useChosen((r.data?.rows ?? []).filter(x => x.id !== 'new').map(x => x.id), r.data?.many === true, r.data?.next || after.length ? () => everyId(async a => { const x = await api<DeskPage>(`${path}?q=${encodeURIComponent(sent)}&state=${state}&tab=${encodeURIComponent(tab)}&limit=100&after=${encodeURIComponent(a)}`); return { ids: (x.rows ?? []).filter(y => y.id !== 'new').map(y => y.id), next: x.next }; }) : undefined, `${sent}|${state}|${tab}`);
   return <><Gate rs={[r]}>{() => { const d = r.data!; const ranged = !!d.tabs && tabPairs(d.tabs).some(([k]) => k === 'week');
     const dates = (a: string, b: string) => { setDays([a, b]); if (a && b && a <= b) { setTab(`${a}:${b}`); setAfter([]); } };
     return <>
@@ -108,8 +111,9 @@ function DeskView({ desk }: { desk: Desk }) {
       {d.note ? <p className="muted">{d.note}</p> : null}
       <SavedFilterBar table={queue} f={{ state: [state, setState], tab: [d.tabs?.length && tab === tabPairs(d.tabs)[0][0] ? '' : tab, v => { setTab(v); setDays(['', '']); }] }} then={() => setAfter([])} />
       {d.calendar ? <Calendar d={d} tab={tab} setTab={t => { setTab(t); setAfter([]); }} open={setOpen} /> : null}
-      {d.rows?.length ? <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr>{d.head.map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>{first(d.rows, x => !!d.work && x.id).map(x => <tr key={x.id} className={open === x.id ? 'sel' : ''}>{x.cells.map((c, i) => <td key={i}>{i === 0 && d.opens ? <button className="btn sm ghost" onClick={() => setOpen(x.id)}><Show c={c} /></button> : <Show c={c} />}{i === 0 && d.work ? <WorkLine q={queue} id={x.id} at={rowTime(x.cells)} label={cellText(c)} /> : null}</td>)}</tr>)}</tbody></table></div>
+      {d.rows?.length ? <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr><PickAll p={pick} />{d.head.map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>{first(d.rows, x => !!d.work && x.id).map(x => <tr key={x.id} className={open === x.id ? 'sel' : ''}><Pick p={pick} id={x.id} name={cellText(x.cells[0])} free={x.id === 'new'} />{x.cells.map((c, i) => <td key={i}>{i === 0 && d.opens ? <button className="btn sm ghost" onClick={() => setOpen(x.id)}><Show c={c} /></button> : <Show c={c} />}{i === 0 && d.work ? <WorkLine q={queue} id={x.id} at={rowTime(x.cells)} label={cellText(c)} /> : null}</td>)}</tr>)}</tbody></table></div>
         : <p className="muted">{sent || state ? 'Nothing found.' : 'Nothing here yet.'}</p>}
+      <DeskBulk desk={desk.key} p={pick} done={r.reload} />
       {d.rows?.length ? <div className="row mt"><button className="btn sm ghost" onClick={() => { setBad(''); void downloadCsv(`/admin/shop/files/${desk.key}.csv?q=${encodeURIComponent(sent)}&state=${state}&tab=${encodeURIComponent(tab)}`, `shop-${desk.key}.csv`).catch(e => setBad((e as Error).message)); }}>Save as CSV</button>{bad ? <span className="small" role="status">{bad}</span> : null}</div> : null}
       {after.length || d.next ? <div className="row mt"><button className="btn sm ghost" disabled={!after.length} onClick={() => setAfter(after.slice(0, -1))}>Back</button><button className="btn sm ghost" disabled={!d.next} onClick={() => setAfter([...after, d.next!])}>Next</button></div> : null}
     </Card> : null}
@@ -119,14 +123,18 @@ function DeskView({ desk }: { desk: Desk }) {
 
 type Place = { key: string; name: string; own: Record<string, boolean>; now: Record<string, boolean> };
 function Places() {
-  const { Card, Gate, Search } = KIT; const [q, setQ] = useState(''); const [sent, setSent] = useState(''); const s = useSave();
+  const { Card, Gate, Search } = KIT; const [q, setQ] = useState(''); const [sent, setSent] = useState(''); const [svc, setSvc] = useState(''); const s = useSave();
   useEffect(() => { const t = setTimeout(() => setSent(q.trim()), 350); return () => clearTimeout(t); }, [q]);
   const r = useApi<{ services: { key: string; name: string; on: boolean }[]; places: Place[]; canChange: boolean }>(`/admin/shop/places?q=${encodeURIComponent(sent)}`);
   return <Card title="Services in each place"><p className="muted">The closest rule wins: the city, then its state, then all India. Press one to change it: open, closed, as around it.</p><Said msg={s.msg} />
     <div className="mb"><Search v={q} set={setQ} ph="State, district or city" /></div>
     <Gate rs={[r]}>{() => { const d = r.data!; const off = d.services.filter(x => !x.on); return <>
-      {d.places.length ? <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr><th>Place</th>{d.services.map(x => <th key={x.key}>{x.name}</th>)}</tr></thead><tbody>{d.places.map(p => <tr key={p.key}><td><b>{p.name}</b></td>{d.services.map(x => { const own = p.own[x.key]; const now = !!p.now[x.key]; const next = nextRule(own); const word = ruleWord(own, now);
-        return <td key={x.key}><button className={now ? 'btn sm' : 'btn sm ghost'} aria-label={`${x.name} in ${p.name}: ${word}`} title={word} disabled={s.busy || !d.canChange} onClick={() => s.save(`${x.name} in ${p.name}: ${next === null ? 'as around it' : next ? 'open' : 'closed'}.`, reason => api(`/admin/shop/places/${encodeURIComponent(p.key)}`, { method: 'PUT', body: { values: { [x.key]: next }, reason } }), r.reload)}>{now ? 'Open' : 'Closed'}</button>{own === undefined ? null : <><br /><span className="muted small">own rule</span></>}</td>; })}</tr>)}</tbody></table></div> : <p className="muted">No such place.</p>}
+      {d.places.length ? <Many ids={d.places.map(p => p.key)} may={d.canChange} name={id => d.places.find(p => p.key === id)?.name ?? id} done={r.reload}
+        acts={([[true, 'Open'], [false, 'Close'], [null, 'As around it']] as const).map(([v, n]) => { const x = d.services.find(y => y.key === svc) ?? d.services[0]; const own = (id: string) => d.places.find(p => p.key === id)?.own[x.key] ?? null; const put = (id: string, value: boolean | null, reason: string) => api(`/admin/shop/places/${encodeURIComponent(id)}`, { method: 'PUT', body: { values: { [x.key]: value }, reason } });
+          return { key: String(v), name: `${n}: ${x.name}`, no: (id: string) => own(id) === v ? 'Already so' : null, each: (id: string, why: string) => put(id, v, why), undo: (id: string, why: string) => put(id, own(id), why) }; })}>{pk => <div style={{ overflowX: 'auto' }}>
+        {pk.on ? <label className="small">For the chosen places: <select value={svc || d.services[0]?.key} onChange={e => setSvc(e.target.value)}>{d.services.map(x => <option key={x.key} value={x.key}>{x.name}</option>)}</select></label> : null}
+        <table className="tbl"><thead><tr><PickAll p={pk} /><th>Place</th>{d.services.map(x => <th key={x.key}>{x.name}</th>)}</tr></thead><tbody>{d.places.map(p => <tr key={p.key}><Pick p={pk} id={p.key} name={p.name} /><td><b>{p.name}</b></td>{d.services.map(x => { const own = p.own[x.key]; const now = !!p.now[x.key]; const next = nextRule(own); const word = ruleWord(own, now);
+        return <td key={x.key}><button className={now ? 'btn sm' : 'btn sm ghost'} aria-label={`${x.name} in ${p.name}: ${word}`} title={word} disabled={s.busy || !d.canChange} onClick={() => s.save(`${x.name} in ${p.name}: ${next === null ? 'as around it' : next ? 'open' : 'closed'}.`, reason => api(`/admin/shop/places/${encodeURIComponent(p.key)}`, { method: 'PUT', body: { values: { [x.key]: next }, reason } }), r.reload)}>{now ? 'Open' : 'Closed'}</button>{own === undefined ? null : <><br /><span className="muted small">own rule</span></>}</td>; })}</tr>)}</tbody></table></div>}</Many> : <p className="muted">No such place.</p>}
       {off.length ? <p className="note">Also switched off for everyone: {off.map(x => x.name).join(', ')}. See Switches.</p> : null}</>; }}</Gate></Card>;
 }
 

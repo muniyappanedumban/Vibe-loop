@@ -15,6 +15,10 @@
     "name": "Backup keys kept safe",
     "line": "On System health the owner notes the day they checked that each key is also kept outside the server. Never the key itself."
   },
+  "adminBulk": {
+    "name": "Change many rows at once",
+    "line": "Lists in the admin get boxes to choose some or all rows, and one bar to change, switch or remove them together."
+  },
   "integrationHealth": {
     "name": "Provider health and key age",
     "line": "The keys page shows when each provider last worked or failed, and when a key is due to be changed. Dates only, never key values."
