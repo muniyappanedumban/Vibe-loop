@@ -41,6 +41,7 @@ ENGINES = [
     ("handWrite", "both", "normal", [], "Write by hand", "Write one letter at a time with a finger and it becomes text, in seven Indian scripts and English. All on the phone."),
     ("nearbyMesh", "hush", "normal", [], "Nearby chat without internet", "Phones in the same Wi-Fi or hotspot chat without internet. Two codes join them, messages hop on. Nothing is kept."),
     ("liveWallpaper", "both", "normal", [], "Live wallpaper", "The home screen follows the time of day: the sky, an own photo or an own video. Moves on Android; a picture to save elsewhere."),
+    ("buttonTips", "both", "normal", [], "Names of buttons", "A button with only a picture says its name: when the mouse rests on it, or when it is held on a phone. Buttons also answer the mouse."),
     ("knowIt", "both", "normal", [], "Know it", "Point the camera at a bird, a plant, an insect or a thing and read its name. It can be wrong. The picture stays on the phone."),
 ]
 NEW_KEYS = [e[0] for e in ENGINES]

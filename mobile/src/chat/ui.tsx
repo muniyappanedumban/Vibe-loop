@@ -1,3 +1,4 @@
+import { useHeldTip } from '../components/ButtonTips';
 import { vfs, vsp } from '../theme/tokens';
 import { NightBand, OnBand, useNight } from './night/NightKit';
 import { tellPress } from '../lib/tellPress';
@@ -117,10 +118,10 @@ export function CHeader({ title, sub, right, mark, onBack }: { /** back to a vie
   );
 }
 export function CIconBtn({ name, onPress, label, badge, tint = CC.ink, size: size0 = 42 }: { name: ChatIconName; onPress?: () => void; label: string; badge?: number; tint?: string; size?: number }) {
-  const size = useBtnSize(size0); const band = React.useContext(OnBand);
+  const held = useHeldTip(label), size = useBtnSize(size0); const band = React.useContext(OnBand);
   const s = useStyles(makeS, 'chat.ui');      // R190: built from the live tokens (Skyline switch, no restart)
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={size < 44 ? (44 - size) / 2 : undefined} style={({ pressed }) => [{ width: size, height: size, borderRadius: ctl() ? Math.min(size / 2, ctl()!.r) : 14, backgroundColor: CC.surface, borderWidth: 1, borderColor: CC.line, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 }, band && { borderRadius: size / 2, backgroundColor: '#ffffff2e', borderColor: '#ffffff47' }]}>
+    <Pressable onPress={onPress} onLongPress={held} accessibilityRole="button" accessibilityLabel={label} hitSlop={size < 44 ? (44 - size) / 2 : undefined} style={({ pressed }) => [{ width: size, height: size, borderRadius: ctl() ? Math.min(size / 2, ctl()!.r) : 14, backgroundColor: CC.surface, borderWidth: 1, borderColor: CC.line, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 }, band && { borderRadius: size / 2, backgroundColor: '#ffffff2e', borderColor: '#ffffff47' }]}>
       <ChatIcon name={name} size={20} color={band ? '#fff' : tint} />
       {badge ? <View style={s.badge}><Text style={s.badgeT}>{badge}</Text></View> : null}
     </Pressable>
@@ -178,20 +179,21 @@ export function CBtn({ title, onPress, icon, kind = 'aqua', disabled, small, sty
     </PressScale>
   );
 }
+const PRESSED = { opacity: 0.7 };
 export function CChip({ label, active, onPress, icon, count }: { label: string; active?: boolean; onPress?: () => void; icon?: ChatIconName; count?: number }) {
   const s = useStyles(makeS, 'chat.ui');      // R190: built from the live tokens (Skyline switch, no restart)
   const k = ctl(); const onC = k?.onInk ? CC.ink : inkOn(CC.teal); const sky = useSkyline('hush');
   const lc = useFeature('lookCompact');      // 19 Dec compact look: small pill tabs (lookCompact OFF = today)
   // R190 full rebuild (Hush): quiet filled pills; the chosen one takes the accent.
   if (sky) return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} style={[s.chip, lc && { height: tall(32, 1.4), paddingHorizontal: vsp(12), borderRadius: 16 }, { borderWidth: 0, paddingHorizontal: lc ? vsp(12) : sky.space.l, backgroundColor: active ? sky.c.accent : sky.c.surface2 }]}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} style={({ pressed }) => [s.chip, lc && { height: tall(32, 1.4), paddingHorizontal: vsp(12), borderRadius: 16 }, { borderWidth: 0, paddingHorizontal: lc ? vsp(12) : sky.space.l, backgroundColor: active ? sky.c.accent : sky.c.surface2 }, pressed && PRESSED]}>
       {icon ? <ChatIcon name={icon} size={14} color={active ? sky.c.onAccent : sky.c.inkSoft} /> : null}
       <Text maxFontSizeMultiplier={1.4} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[sky.type.label, { flexShrink: 1, fontWeight: active ? '700' : '600', color: active ? sky.c.onAccent : sky.c.ink, fontFamily: sky.font.body }]}><Lx s={label} /></Text>
       {count ? <View style={[s.cnt, { backgroundColor: active ? sky.c.onAccent : sky.c.accent }]}><Text maxFontSizeMultiplier={1.4} style={{ color: active ? sky.c.accent : sky.c.onAccent, fontSize: vfs(10), fontWeight: '700' }}>{count}</Text></View> : null}
     </Pressable>
   );
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} style={[s.chip, k?.chip, active && (k?.on ?? { backgroundColor: CC.teal, borderColor: CC.teal })]}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} style={({ pressed }) => [s.chip, k?.chip, active && (k?.on ?? { backgroundColor: CC.teal, borderColor: CC.teal }), pressed && PRESSED]}>
       {icon ? <ChatIcon name={icon} size={14} color={active ? onC : CC.teal} fill={active ? 'rgba(255,255,255,.25)' : undefined} /> : null}
       <Text maxFontSizeMultiplier={1.4} style={{ flexShrink: 1, fontWeight: active ? '700' : '500', fontSize: vfs(14), color: active ? onC : CC.ink }}><Lx s={label} /></Text>
       {count ? <View style={[s.cnt, active && { backgroundColor: CC.teal }]}><Text maxFontSizeMultiplier={1.4} style={{ color: inkOn(active ? CC.teal : CC.coral), fontSize: vfs(10), fontWeight: '700' }}>{count}</Text></View> : null}

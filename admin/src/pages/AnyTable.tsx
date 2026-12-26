@@ -1,5 +1,5 @@
 /* UX 54: "Columns" over every table with five or more named columns: hide, show and move them. Kept on this browser for each staff member, page and table. */
-import { cloneElement, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, cloneElement, createElement, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { getUser } from '../api';
 import { loadCols, saveCols, type Cols } from '../tableColumns';
 import { arrange, placesOf, withColumns, type El, type Head } from '../tableView';
@@ -35,6 +35,9 @@ function AnyTable({ table, heads, names }: { table: El; heads: Head[] | null; na
     {cut ? <small role="note">{keys.length.toLocaleString('en-IN')} rows are shown. Long lists stop at a round number, so there may be more that are not here.</small> : null}</>;
 }
 /** What a card or a gate shows, with the chooser on its tables. */
-export const tablesWithColumns = (n: ReactNode): ReactNode => withColumns(n, (table, heads, key) => <AnyTable key={key} table={table} heads={heads} names={sortNames(table)} />);
+export const tablesWithColumns = (n: ReactNode): ReactNode => {
+  const out = withColumns(n, (table, heads, key) => <AnyTable key={key} table={table} heads={heads} names={sortNames(table)} />);
+  return out !== n && Array.isArray(out) ? createElement(Fragment, null, ...out) : out;      // a card's own children keep their places: no keys to ask for
+};
 /** The same for a table that no card or gate sees, because a component of its own returns it. */
 export const Columns = ({ children }: { children: ReactNode }) => <>{tablesWithColumns(children)}</>;

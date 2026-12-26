@@ -28,11 +28,11 @@ def waiting(db: Session, c: M.Capsule) -> bool:
 
 
 def _gate(db: Session, u: M.User | None) -> None:
-    from .adult import is_known_adult
+    from .adult import need_adult
     from .feature_center import may
     from .location_gate import allowed
     if u is None or not (may(db, u, "vibeCapsule") and may(db, u, KEY)): raise HTTPException(404, "Not available")
-    if not is_known_adult(u): raise HTTPException(403, "Place capsules are for people with a confirmed age of 18 or more")
+    need_adult(u, "Place capsules are for people aged 18 or more")
     if not allowed(db, u): raise HTTPException(404, "Not available")
 
 

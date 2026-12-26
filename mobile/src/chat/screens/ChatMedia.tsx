@@ -9,7 +9,9 @@ import React, { useEffect, useState } from 'react';
 import { withVault } from '../../components/VaultGate';
 import { Skeleton } from '../../lib/motion';
 import { View, Text, Pressable, Linking, ActivityIndicator } from 'react-native';
-import { useFeature } from '../../lib/config';
+import { useFeature, useSwitch } from '../../lib/config';
+import { PhotoTunnel } from '../../components/engines/LiveReal';
+import { photosOf } from '../../lib/liveReal';
 import { Ev } from '../../lib/motionEvent';
 import { CScreen, CHeader, CCard, CRow, CSegmented, CInput, ct, when } from '../ui';
 import { useCatalogOn, itemId } from '../../lib/catalog10k';
@@ -29,7 +31,7 @@ function ChatMediaScreen({ route, navigation }: any) {
   const id: string = route?.params?.id; const title: string = route?.params?.title ?? $t('app.chat.screens.ChatMedia.chat', 'Chat');
   const inside = route?.params?.inside as Kind | undefined;      // shown inside a person's page (HushPerson): that page has the title and the tabs
   const [picked, setKind] = useState<Kind>('media'); const kind = inside ?? picked; const [items, setItems] = useState<any[]>([]); const [next, setNext] = useState<number | null>(null);
-  const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null); const { open, viewer } = useMediaViewer();
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null); const { open, viewer } = useMediaViewer(); const tunnelOn = useSwitch('photoTunnel'), [fly, setFly] = useState(false); useEffect(() => setFly(false), [kind, id]); const shots = tunnelOn && kind === 'media' ? photosOf(items).map(p => ({ ...p, url: absUrl(p.url) })) : [];
   const load = (before?: number | null) => { setBusy(true); setErr(null);
     chat.convMedia(id, kind, before).then(r => { setItems(x => (before ? [...x, ...r.items] : r.items)); setNext(r.next); }).catch(e => setErr(e.message ?? $t('app.chat.screens.ChatMedia.could_not_load', 'Could not load'))).finally(() => setBusy(false)); };
   usePulled(() => load(null));
@@ -44,7 +46,8 @@ function ChatMediaScreen({ route, navigation }: any) {
       <Ev motionKey="hush.r72_hush_media_private_media_grid_segment" kind="slide" trigger={kind}><CSegmented options={[{ key: 'media', label: 'Media' }, { key: 'files', label: 'Files' }, { key: 'links', label: 'Links' }]} value={kind} onChange={setKind} style={{ marginBottom: 14 }} /></Ev></>}
       {err ? <Again text={err} onPress={() => load(items.length ? next : null)} /> : null}
       {findOn && kind !== 'media' ? <CInput placeholder={kind === 'files' ? 'Find a file by name' : 'Find a link'} value={q} onChangeText={setQ} accessibilityLabel={kind === 'files' ? 'Find a file by name' : 'Find a link'} /> : null}
-      {kind === 'media' ? (
+      {shots.length >= 4 ? <Pressable onPress={() => setFly(x => !x)} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: CC.teal, fontWeight: '700' }}>{fly ? $t('app.chat.screens.ChatMedia.grid', 'Back to the grid') : $t('app.chat.screens.ChatMedia.fly', 'Fly through these photos')}</Text></Pressable> : null}
+      {fly && shots.length >= 4 ? <PhotoTunnel photos={shots} /> : kind === 'media' ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
           {items.map(x => { const a = x.attachment ?? {}; const vid = a.kind === 'video' || String(a.mime ?? '').startsWith('video/'); return (
             <Pressable key={x.id} onPress={() => open({ uri: absUrl(a.url), kind: vid ? 'video' : 'image', caption: x.caption || undefined })} onLongPress={x.from === 'me' && x.kind !== 'snap' && repostOn ? () => repostToGlow(navigation, a.url, vid ? 'video' : 'image') : undefined} accessibilityRole="button" accessibilityLabel={`${vid ? 'Video' : 'Photo'} from ${when(x.at)}`} style={{ width: '32.5%', aspectRatio: 1, borderRadius: 10, overflow: 'hidden', backgroundColor: '#0B1F24' }}>

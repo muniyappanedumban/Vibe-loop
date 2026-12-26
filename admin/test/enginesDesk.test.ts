@@ -4,9 +4,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ENGINES, KEYS, asText, engineLog, finds, fromText, lineFor, ownerOnly, ruleFor, ruleTeens, runNow, teens, whoPick, whyNot, withKept, withMany, withRun, withoutOwn } from '../src/enginesDesk.ts';
 const of = (k: string) => ENGINES.find(e => e.k === k)!;
-test('the 36 engines are there once, and the server knows each switch and value', () => {
-  assert.equal(KEYS.length, 36); assert.equal(new Set(KEYS).size, 36); const py = readFileSync(new URL('../../backend/app/social_engines.py', import.meta.url), 'utf8');
-  for (const e of ENGINES) { assert.ok(py.includes(`"${e.k}", "${e.group}"`), e.k); for (const s of e.own) assert.ok(py.includes(`("${e.k}", "${s}"`), s); }
+test('the 36 engines and the live photos are there once, and the server knows each switch and value', () => {
+  assert.equal(ENGINES.filter(e => e.group !== 'Live photos').length, 36); assert.equal(new Set(KEYS).size, KEYS.length); assert.ok(KEYS.includes('rackFocus') && KEYS.includes('signGlass')); const py = readFileSync(new URL('../../backend/app/social_engines.py', import.meta.url), 'utf8');
+  const live = readFileSync(new URL('../../backend/app/engines27.py', import.meta.url), 'utf8'); for (const e of ENGINES.filter(x => x.group === 'Live photos')) { assert.ok(live.includes(`("${e.k}", "`), e.k); for (const s of e.own) assert.ok(live.includes(`("${e.k}", "${s}"`), s); }
+  for (const e of ENGINES.filter(x => x.group !== 'Live photos')) { assert.ok(py.includes(`"${e.k}", "${e.group}"`), e.k); for (const s of e.own) assert.ok(py.includes(`("${e.k}", "${s}"`), s); }
 });
 test('who can use it: four choices, and what was limited by hand is never called everyone', () => {
   assert.equal(whoPick({}, false), 'all'); assert.equal(whoPick({ minAge: 18, userOff: true }, false), 'all'); assert.equal(whoPick({ cities: ['chennai'] }, false), 'hand'); assert.equal(whoPick({}, true), 'owner');

@@ -86,7 +86,7 @@ VIBES = (("early", 4, 9), ("day", 9, 17), ("evening", 17, 22))
 
 
 @router.get("/me/week-recap")
-def recap(tz: int = Query(330, ge=-720, le=840), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def recap(tz: int = Query(330, ge=-720, le=840), days_too: bool = Query(False, alias="days"), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """My last seven days, for my eyes only: what I made, whom I wrote with most, the minutes of our calls, and when I am here most."""
     from .v2common import friends_of
     from .vibe_pulse import making
@@ -99,11 +99,12 @@ def recap(tz: int = Query(330, ge=-720, le=840), u: M.User = Depends(current_use
     hours: dict[int, int] = {int(h): n for h, n in db.execute(select(slot, func.count()).where(C.sender == u.id, C.conv_id.in_(chats or {""}), C.at >= since, C.at <= now, C.deleted == False).group_by("hour_slot"))}  # noqa: E712
     P = M.Post; slot = func.floor((P.at + tz * 60_000) / HOUR).label("hour_slot")
     for h, n in db.execute(select(slot, func.count()).where(P.author_id == u.id, P.at >= since, P.at <= now).group_by("hour_slot")): hours[int(h)] = hours.get(int(h), 0) + 3 * n
-    parts, days = {}, {}
+    parts, days = {}, {}; last = (now + tz * 60_000) // DAY
     for h, n in hours.items():
         k = next((v for v, a, b in VIBES if a <= h % 24 < b), "night"); parts[k] = parts.get(k, 0) + n; d = (h // 24 + 3) % 7; days[d] = days.get(d, 0) + n      # 1 Jan 1970 was a Thursday; 0 = Monday
     return {"made": made["drops"] + made["blinks"], "people": [{**named[i], "part": round(min(said[i][:2]) / first, 2)} for i in top], "minutes": int(round(ms / 60_000)),
-            "messages": sum(x[0] for x in said.values()), "vibe": max(parts, key=lambda k: (parts[k], k)) if parts else None, "peak": max(days, key=lambda k: (days[k], -k)) if days else None}
+            "messages": sum(x[0] for x in said.values()), "vibe": max(parts, key=lambda k: (parts[k], k)) if parts else None, "peak": max(days, key=lambda k: (days[k], -k)) if days else None,
+            **({"week": [{"d": int((x + 3) % 7), "n": sum(hours.get(int(x * 24 + h), 0) for h in range(24))} for x in range(last - 6, last + 1)]} if days_too else {})}      # weekAura: each day, today last
 
 
 # ---------- daily moment ----------

@@ -399,7 +399,7 @@ def refund_cost(days: int = Query(90, ge=1, le=366), a: M.User = Depends(READ), 
     _on(db, a, "refundCost")
     from .models_recon import Refund as R
     rows = db.execute(select(R.reason, M.Order.kind, func.count(), func.coalesce(func.sum(R.amount), 0)).join(M.Order, M.Order.id == R.order_id)
-                      .where(R.at >= M.now_ms() - days * DAY, R.status.in_(("processed", "done", "refunded"))).group_by(R.reason, M.Order.kind)).all()
+                      .where(R.at >= M.now_ms() - days * DAY, R.status.in_(("processed", "done", "refunded")), M.Order.status != "voided").group_by(R.reason, M.Order.kind)).all()
     return {"items": sorted(({"reason": r or "", "kind": k, "count": n, "amount": int(s)} for r, k, n, s in rows), key=lambda x: -x["amount"])}
 
 # 33: one finance health number from open work

@@ -64,6 +64,7 @@ def test_week_recap(client, admin, riya):
     t = now - 2 * DAY; at = (t // DAY) * DAY + 13 * HOUR; lines("cv_u1", 12, 6, at)      # 13:00 UTC, 18:30 in India
     with SessionLocal() as db: db.add_all([M.Call(caller_id="usr_riya", callee_id="u1", media="audio", status="ended", started_at=now - DAY, answered_at=now - DAY, ended_at=now - DAY + 42 * 60_000), M.Call(caller_id="u2", callee_id="usr_riya", media="audio", status="ended", started_at=now - DAY, answered_at=now - DAY, ended_at=now - DAY + HOUR)]); db.commit()
     w = see(); assert w["messages"] == 12 and w["minutes"] == 42 and [(p["id"], p["part"]) for p in w["people"]] == [("u1", 1.0)] and w["vibe"] == "evening" and w["peak"] == dt.datetime.fromtimestamp(at / 1000, dt.timezone.utc).weekday()      # a call with somebody who isn't a friend isn't counted
+    week = client.get("/me/week-recap?tz=330&days=true", headers=riya).json()["week"]; assert len(week) == 7 and "week" not in w and max(week, key=lambda x: x["n"])["d"] == w["peak"]      # weekAura
     assert see(-360)["vibe"] == "early" and client.get("/me/week-recap?tz=9000", headers=riya).status_code == 422
 
 

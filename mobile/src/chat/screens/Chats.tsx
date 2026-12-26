@@ -150,7 +150,7 @@ import { peopleRows } from '../people';
 import { BackupNudge } from './ChatBackup'; import { OldChatRows } from './OldChats';
 import { AvatarStickers, GoToDate } from '../ChatExtras';
 import { MojiKeyButton, MojiKeyboard, MojiPreview, useMojiField } from '../../components/MojiKeyboard';
-import { EffectBar, FxRain, FxText, hover, MOOD_REACT_MOJI, MoodBurst, MoodQuickBar, MoodQuote, SendFx, useFxAgain, useFxOpen, useHushed } from '../SendFx';      // LoopVib Chat effects engine (owner 26 Dec; chatMoodSet / chatSendFx / chatRoomMood, OFF)
+import { EffectBar, FxRain, FxText, hover, MOOD_REACT_MOJI, MoodBurst, MoodQuickBar, MoodQuote, MoodRow, SendFx, useFxAgain, useFxOpen, useHushed } from '../SendFx';      // LoopVib Chat effects engine (owner 26 Dec; chatMoodSet / chatSendFx / chatRoomMood, OFF)
 import { RoomMoodBadge, RoomMoodPicker, RoomMoodWall, useRoomBubble } from '../RoomThemePicker';
 import { isOpened } from '../../lib/sendFxRule';
 import { MoodLine } from '../MoodText';
@@ -361,8 +361,8 @@ export function ConvRow({ c, first, onPress: open, marked, onLong: hold, picked,
       </View>
     </>);
   return (
-    <Ev motionKey="hush.r72_hush_chats_chat_moved_to_top" kind="slide" trigger={c.last?.at}>{sky ? <PressScale accessibilityRole="button" accessibilityLabel={c.title} onPress={onPress} onLongPress={onLong} delayLongPress={450} dim={moDim} scaleTo={0.99} accessibilityHint={picked !== undefined ? (picked ? $t('app.chat.screens.Chats.selected_tap_to_unselect', 'Selected. Tap to unselect') : $t('app.chat.screens.Chats.tap_to_select', 'Tap to select')) : onLong ? 'Hold for more choices' : undefined}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: lc ? LOOK.rowGap + 4 : sky.space.md, minHeight: lc ? LOOK.listRow + 4 : 64, paddingVertical: lc ? vsp(LOOK.rowGap) : sky.space.md, borderTopWidth: first ? 0 : StyleSheet.hairlineWidth, borderTopColor: sky.c.line }}>{body}</PressScale> : <CCard onPress={onPress} onLongPress={onLong} dim={moDim} hint={picked !== undefined ? (picked ? $t('app.chat.screens.Chats.selected_tap_to_unselect', 'Selected. Tap to unselect') : $t('app.chat.screens.Chats.tap_to_select', 'Tap to select')) : onLong ? 'Hold for more choices' : undefined} style={{ marginBottom: S.sm, padding: vsp(10), flexDirection: 'row', alignItems: 'center', gap: S.md, ...look?.card }}>{body}</CCard>}</Ev>
+    <MoodRow><Ev motionKey="hush.r72_hush_chats_chat_moved_to_top" kind="slide" trigger={c.last?.at}>{sky ? <PressScale accessibilityRole="button" accessibilityLabel={c.title} onPress={onPress} onLongPress={onLong} delayLongPress={450} dim={moDim} scaleTo={0.99} accessibilityHint={picked !== undefined ? (picked ? $t('app.chat.screens.Chats.selected_tap_to_unselect', 'Selected. Tap to unselect') : $t('app.chat.screens.Chats.tap_to_select', 'Tap to select')) : onLong ? 'Hold for more choices' : undefined}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: lc ? LOOK.rowGap + 4 : sky.space.md, minHeight: lc ? LOOK.listRow + 4 : 64, paddingVertical: lc ? vsp(LOOK.rowGap) : sky.space.md, borderTopWidth: first ? 0 : StyleSheet.hairlineWidth, borderTopColor: sky.c.line }}>{body}</PressScale> : <CCard onPress={onPress} onLongPress={onLong} dim={moDim} hint={picked !== undefined ? (picked ? $t('app.chat.screens.Chats.selected_tap_to_unselect', 'Selected. Tap to unselect') : $t('app.chat.screens.Chats.tap_to_select', 'Tap to select')) : onLong ? 'Hold for more choices' : undefined} style={{ marginBottom: S.sm, padding: vsp(10), flexDirection: 'row', alignItems: 'center', gap: S.md, ...look?.card }}>{body}</CCard>}</Ev></MoodRow>
   );
 }
 

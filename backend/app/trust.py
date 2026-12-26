@@ -108,8 +108,8 @@ def _on(db: Session, u: M.User | None, key: str = "trust") -> None:
     if not feature(db, u, "trust") or not part(): raise HTTPException(404, "Trust & Seals is turned off")
 
 def _adult(u: M.User) -> None:
-    from .adult import is_known_adult
-    if not is_known_adult(u): raise HTTPException(403, "Trust & Seals is for people with a confirmed age of 18 or more")
+    from .adult import need_adult
+    need_adult(u, "Trust & Seals is for people aged 18 or more")      # without a date of birth it says where to add one
 
 def priced(db: Session, item: str) -> bool:
     """Has a live price-book row: such an item may never be Needed (a paid plan is never mandatory)."""

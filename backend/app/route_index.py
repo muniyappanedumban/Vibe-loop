@@ -19,7 +19,7 @@ def addresses(route, before: str = ""):
     inner = getattr(route, "original_router", None)
     if inner is not None:
         for r in inner.routes: yield from addresses(r, before + route.include_context.prefix)
-    else: yield before + route.path if isinstance(route, Route) else None
+    else: yield before + route.path_format if isinstance(route, Route) else None
 
 
 def _words(route) -> set | None:

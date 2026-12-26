@@ -14,6 +14,8 @@ import { offered } from '../lib/faceLens';
 import { useLens30 } from '../lib/lensList';
 import { sectionOn } from '../lib/sectionSwitches';
 import { HandyRow } from '../handy/Row';
+import { LIVE } from '../lib/liveEngines.data';
+const sectionFlag = (f: Record<string, unknown> | undefined, k: string) => f?.[k] === true;
 
 type Tool = { title: string; sub: string; icon: any; route?: string; params?: any; chat?: boolean; /** shown without opening anything: a hint, or the admin's remark */ note?: boolean };
 
@@ -25,7 +27,7 @@ export function StudioHub({ navigation }: any) {
   const fromLink = useFeature('makerFromLink'); const designOn = useFeature('designMaker'); const storyOn = useFeature('storyMaker'); const photoOn = useFeature('photoMaker'); const styleOn = useFeature('myStyle'); const adpicOn = useFeature('adPictures'); const sitesOn = useFeature('sites');
   const lightOn = useConfig(x => (x.cfg.features as any).photoLight === true), splitOn = useConfig(x => (x.cfg.features as any).swipeSplit === true);
   const films = useConfig(c => (c.cfg.features as any).studioProjects === true); const ready = useConfig(c => (c.cfg.features as any).studioTemplates === true);
-  const library = useConfig(c => sectionOn('MediaLibrary', c.cfg.features as any)); const tints = useConfig(c => Platform.OS !== 'web' && sectionOn('FaceTints', c.cfg.features as any) && offered(c.cfg.features).length > 0); const lenses = useLens30().length > 0 && Platform.OS !== 'web'; const booth = useSwitch('photoBooth'), collage = useSwitch('autoCollage'), mirror = useSwitch('mirrorLens'), bounce = useSwitch('bounceClip');
+  const library = useConfig(c => sectionOn('MediaLibrary', c.cfg.features as any)); const tints = useConfig(c => Platform.OS !== 'web' && sectionOn('FaceTints', c.cfg.features as any) && offered(c.cfg.features).length > 0); const lenses = useLens30().length > 0 && Platform.OS !== 'web'; const booth = useSwitch('photoBooth'), collage = useSwitch('autoCollage'), mirror = useSwitch('mirrorLens'), bounce = useSwitch('bounceClip'); const livePics = useConfig(c => Object.keys(LIVE).some(k => sectionFlag(c.cfg.features as any, k)));
   const groups: [string, Tool[]][] = [
     // HGV2-15 Create hub: one place to start anything. Each entry opens the screen that already makes it (no second
     // composer). Admin switches hide a module's entry.
@@ -48,6 +50,7 @@ export function StudioHub({ navigation }: any) {
               { title: $t('app.screens.Engines.booth', 'Photo booth'), sub: $t('app.screens.Engines.booth_sub', 'A strip of photos with your words on it'), icon: 'camera', route: booth ? 'Engines' : undefined, params: { kind: 'photoBooth' } },
               { title: $t('app.screens.Engines.collage', 'Collage'), sub: $t('app.screens.Engines.collage_sub', 'Your photos laid out by themselves'), icon: 'layers', route: collage ? 'Engines' : undefined, params: { kind: 'autoCollage' } },
               { title: $t('app.screens.Engines.mirror', 'Mirror lens'), sub: $t('app.screens.Engines.mirror_sub', 'A photo folded into a turning pattern'), icon: 'image', route: mirror ? 'Engines' : undefined, params: { kind: 'mirrorLens' } },
+              { title: $t('app.screens.StudioHub.live_pics', 'Live photos'), sub: $t('app.screens.StudioHub.live_pics_sub', 'Move the light, the focus or the place in your photo'), icon: 'image', route: livePics ? 'Engines' : undefined },
               { title: $t('app.screens.StudioFx.bounce', 'Bounce clip'), sub: $t('app.screens.StudioHub.bounce_sub', 'A short clip that plays forward and back, with a trail'), icon: 'film', route: bounce ? 'StudioFx' : undefined, params: { op: 'boomerang' } },
               { title: 'Studio effects', sub: 'Audiogram, image to motion, freeze frame, lower third, counter', icon: 'film', route: 'StudioFx' },
               { title: 'Studio tools', sub: 'Save in another quality or format, cut a video or a sound', icon: 'film', route: tools ? 'StudioTools' : undefined },

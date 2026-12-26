@@ -39,7 +39,7 @@ def test_the_admin_list_has_every_lens_of_the_phone():
 def test_how_an_engine_runs_and_the_admin_list():
     have = {s["path"]: s for s in UA.SETTINGS}
     for k in ("enginesSave", "enginesStill"):
-        r = have["defaults.social." + k]; assert r["type"] == "multi" and r["default"] == [] and r["options"] == S.MOVING and r["enforced"] and BASE["defaults"]["social"][k] == [], k
+        r = have["defaults.social." + k]; assert r["type"] == "multi" and r["default"] == [] and r["options"] == S.MAY_RUN and r["enforced"] and BASE["defaults"]["social"][k] == [], k
     assert set(S.CALM) < set(S.NEW_KEYS) and set(S.CALM) | set(S.MOVING) == set(S.NEW_KEYS)
     ts = (ROOT / "mobile/src/lib/socialEngines.data.ts").read_text(); assert json.loads(re.search(r"ENGINE_KEYS = (\[.*?\]) as const;", ts).group(1)) == S.NEW_KEYS
     adm = (ROOT / "admin/src/engineList.ts").read_text(); rows = {}; group = None

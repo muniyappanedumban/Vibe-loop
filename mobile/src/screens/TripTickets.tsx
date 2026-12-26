@@ -3,7 +3,7 @@
 import { arrows } from '../lib/rtlRules';
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
-import { t as $t } from '../lib/config';
+import { t as $t, useSwitch } from '../lib/config';
 import { S, T } from '../theme/tokens';
 import { Btn, Card, Choices, Field, Header, LoadState, Row, Screen, useToast } from '../components/UI';
 import { call } from '../lib/api';
@@ -20,7 +20,8 @@ const ICON: Record<Mode, any> = { flight: 'send', bus: 'compass', train: 'compas
 const day = (ms: number) => date(ms);
 const rs = (p: number) => inr(p);
 
-export function TripTickets({ route }: any) {
+export function TripTickets({ route, navigation }: any) {
+  const shine = useSwitch('livingTicket');
   const side = route?.params?.side === 'hush' ? 'hush' : 'glow'; const { d, err, load, setD: set } = useGet<View_>(`/travel/tickets?side=${side}`); const { toast, show } = useToast();
   const [mode, setMode] = useState<Mode>('train'); const [frm, setFrm] = useState(''); const [to, setTo] = useState(''); const [when, setWhen] = useState(''); const [ref, setRef] = useState(''); const [seat, setSeat] = useState(''); const [busy, setBusy] = useState(false);
   const run = (f: () => Promise<View_>) => { if (busy) return; setBusy(true); f().then(v => set(v)).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
@@ -38,6 +39,7 @@ export function TripTickets({ route }: any) {
       {pnrOn && x.mode === 'train' && pnrOf(x) ? <Btn small kind="ghost" icon="compass" title={w('live', 'Live status')} onPress={() => live(pnrOf(x)!)} /> : null}
       {x.refund === 'none' ? <Btn small kind="ghost" title={w('cancelled', 'Cancelled: track the refund')} onPress={() => refund(x, 'waiting')} /> : null}
       {x.refund === 'waiting' || x.refund === 'asked' ? <Btn small kind="ghost" icon="check" title={w('got', 'Refund came')} onPress={() => refund(x, 'got')} /> : null}
+      {shine ? <Btn small kind="ghost" icon="star" title={w('shine', 'Shiny keepsake')} onPress={() => navigation.navigate('Engines', { kind: 'livingTicket', ticket: x.id, side })} /> : null}
       <Btn small kind="ghost" icon="trash" title={w('remove', 'Remove')} onPress={() => drop(x)} /></View></View>;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={w('title', 'My tickets')} sub={w('sub', 'Tickets and stays you booked anywhere, in one place. Only you see them.')} />

@@ -138,3 +138,8 @@ test('a letter effect never takes an Indian letter apart, and an Urdu word stays
   assert.deepEqual(lettersOf('شکریہ'), ['شکریہ']); assert.ok(fromRight('شکریہ') && !fromRight('நன்றி'));
   assert.deepEqual(lettersOf('ok👍🏽🇮🇳👨‍👩‍👧'), ['o', 'k', '👍🏽', '🇮🇳', '👨‍👩‍👧']); assert.deepEqual(lettersOf('é'.normalize('NFD')), ['é'.normalize('NFD')]);
 });
+test('the rows of the chat list and of Channels take the hover of the mood set, on the web only', async () => {
+  const { readFileSync } = await import('node:fs'); const r = (f: string) => readFileSync(new URL(`../src/chat/${f}`, import.meta.url), 'utf8');
+  assert.match(r('SendFx.tsx'), /return WEB && on \? <View \{\.\.\.hover\('row'\)\}>/);
+  for (const f of ['screens/Chats.tsx', 'screens/Channels.tsx']) assert.match(r(f), /<MoodRow>[\s\S]*<\/MoodRow>/, f);
+});
