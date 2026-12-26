@@ -7,6 +7,7 @@ import { KIT } from '../App';
 import { api, useApi, API_URL } from '../api';
 import { Off } from '../TurnOn';
 import { AdRefund } from './AdRefund';
+import { CreditLine } from './CreditLine';
 import { sure } from '../Ask';
 import { AdWords, type AdWordsV } from './FreeAds';
 import { FestivalDates } from './FestivalDates';
@@ -20,7 +21,7 @@ import { ReachStop } from './ReachStop';
 import { Calm } from '../calmView';
 import { codeWord } from '../plainWords';
 
-type Adv = { id: string; businessName: string; legalName: string; email: string; category: string; website: string; taxId: string; status: string; reviewNote: string; wallet: number; at: number };
+type Adv = { id: string; businessName: string; legalName: string; email: string; category: string; website: string; taxId: string; status: string; reviewNote: string; wallet: number; creditLimit?: number; creditTermsDays?: number; at: number };
 type Cmp = { id: string; name: string; advertiser: string; objective: string; status: string; budget?: number; spent?: number; impressions: number; clicks: number; ctr: number | null; placements: string[]; targeting: Record<string, unknown>; creative: Record<string, string>; startAt: number; endAt: number; reviewNote: string; label?: string;
   seen?: string | null; post?: { text: string; media: string[] } | null; assignee?: string | null; firstApproval?: string | null };
 type Cr = { id: string; campaign: string; advertiser: string; format: string; title: string; body: string; cta: string; url: string; media: { mediaId: string; url: string; /** a link that opens a file nobody approved yet */ view?: string; kind: string; headline?: string | null }[]; status?: string; targeting: Record<string, unknown>; words?: AdWordsV | null };
@@ -145,7 +146,7 @@ export function AdsDesk() {
                     {a.status !== 'verified' ? <button className="btn sm prism" disabled={busy === a.id} onClick={() => run(a.id, () => api(`/admin/advertisers/${a.id}/verify`, { method: 'POST', body: { status: 'verified', note: note[a.id] ?? '' } }), 'Verified', advs.reload)}>Verify</button> : null}
                     {a.status === 'pending' ? <button className="btn sm ghost" disabled={busy === a.id || needNote(a.id)} onClick={() => run(a.id, () => api(`/admin/advertisers/${a.id}/verify`, { method: 'POST', body: { status: 'rejected', note: note[a.id] } }), 'Rejected', advs.reload)}>Reject</button> : null}
                     {a.status === 'verified' ? <button className="btn sm ghost" disabled={busy === a.id || needNote(a.id)} onClick={() => run(a.id, () => api(`/admin/advertisers/${a.id}/verify`, { method: 'POST', body: { status: 'suspended', note: note[a.id] } }), 'Suspended (live campaigns paused)', advs.reload)}>Suspend</button> : null}
-                  </div></td>
+                  </div>{a.status === 'verified' && a.creditLimit !== undefined ? <CreditLine a={a} done={advs.reload} /> : null}</td>
                 </tr>))}</tbody></table>)}
         </>)}
       </Card>

@@ -1135,7 +1135,9 @@ def list_advertisers(status: str | None = None, type: str | None = Query(default
         q = q.where(A.Advertiser.owner_id.in_(pro) if type == "professional" else A.Advertiser.owner_id.not_in(pro))
     from .staff_security import may_see
     cut = {} if may_see(db, a, "finance.write", "adreview.write", "users.write") else dict.fromkeys(("email", "phone", "address", "taxId", "representative"))
-    return [{**adv_json(x, db), **cut} for x in db.scalars(q)]
+    from .routes_ad_billing import AdBilling as B      # the credit line finance gave a business (Ads desk, Businesses)
+    rows = db.scalars(q).all(); line = {b.advertiser_id: {"creditLimit": b.credit_limit, "creditTermsDays": b.credit_terms_days} for b in db.scalars(select(B).where(B.advertiser_id.in_([x.id for x in rows] or [""])))}
+    return [{**adv_json(x, db), "creditLimit": 0, "creditTermsDays": 0, **line.get(x.id, {}), **cut} for x in rows]
 
 class VerifyIn(BaseModel):
     status: Literal["verified", "rejected", "suspended", "pending"]

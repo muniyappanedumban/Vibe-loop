@@ -28,13 +28,17 @@ function LiveChecks() {
   return r.data ? <p className="small">Automatic checks of live orders are {r.data.on ? 'on' : 'off'}. <button className="btn sm ghost" disabled={busy} onClick={flip}>{r.data.on ? 'Turn off' : 'Turn on'}</button> <span className="muted">Only the owner can change this.</span> {msg ? <span role="status">{msg}</span> : null}</p> : null;
 }
 function OrderActions({ o, done }: { o: Order; done: () => void }) {
-  const [closing, setClosing] = useState(false); const [note, setNote] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
+  const [closing, setClosing] = useState<'' | 'close' | 'void'>(''); const [note, setNote] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
   const go = async (path: string, body?: unknown) => { setBusy(true); setMsg(''); try { await api(`/admin/money/orders/${encodeURIComponent(o.id)}/${path}`, { method: 'POST', body }); done(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   if (!OPEN.includes(o.status)) return null;
   return <><div className="row"><button className="btn sm ghost" disabled={busy} onClick={() => go('recheck')}>Check again</button>
-    {['creating', 'unknown'].includes(o.status) && !closing ? <button className="btn sm ghost" onClick={() => setClosing(true)}>No payment</button> : null}</div>
-    {closing ? <div className="row"><input aria-label="What the provider's dashboard shows" placeholder="What the provider's dashboard shows" maxLength={200} value={note} onChange={e => setNote(e.target.value)} />
-      <button className="btn sm danger" disabled={busy || note.trim().length < 10} onClick={() => go('close-unknown', { note: note.trim() })}>Close the order</button><button className="btn sm ghost" onClick={() => setClosing(false)}>Cancel</button></div> : null}
+    {['creating', 'unknown'].includes(o.status) && !closing ? <button className="btn sm ghost" onClick={() => { setNote(''); setClosing('close'); }}>No payment</button> : null}
+    {o.status === 'created' && !closing ? <button className="btn sm ghost" onClick={() => { setNote(''); setClosing('void'); }}>Cancel this payment</button> : null}</div>
+    {closing === 'void' ? <div className="row"><input aria-label="Why it is cancelled" placeholder="Why it is cancelled (kept in the history)" maxLength={200} value={note} onChange={e => setNote(e.target.value)} />
+      <button className="btn sm danger" disabled={busy || note.trim().length < 3} onClick={() => go('void', { why: note.trim() })}>Cancel the payment</button><button className="btn sm ghost" onClick={() => setClosing('')}>Keep it</button>
+      <p className="muted small">Nobody can pay it after that. If money still comes in for it, finance gets an alert and gives it back.</p></div> : null}
+    {closing === 'close' ? <div className="row"><input aria-label="What the provider's dashboard shows" placeholder="What the provider's dashboard shows" maxLength={200} value={note} onChange={e => setNote(e.target.value)} />
+      <button className="btn sm danger" disabled={busy || note.trim().length < 10} onClick={() => go('close-unknown', { note: note.trim() })}>Close the order</button><button className="btn sm ghost" onClick={() => setClosing('')}>Cancel</button></div> : null}
     {msg ? <div className="small" role="status">{msg}</div> : null}</>;
 }
 
