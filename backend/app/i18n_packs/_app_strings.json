@@ -28912,5 +28912,8 @@
   "app.rate.label": "Your rating, one to five",
   "app.poll.vote_for": "Vote for {a}",
   "app.screens.extras.B9.awake": "awake",
-  "app.screens.extras.B9.asleep": "asleep"
+  "app.screens.extras.B9.asleep": "asleep",
+  "app.chat.LiveLocation.who_sees": "Who sees it",
+  "app.chat.LiveLocation.stop_all": "Stop all",
+  "app.chat.LiveLocation.a_chat": "A chat"
 }
