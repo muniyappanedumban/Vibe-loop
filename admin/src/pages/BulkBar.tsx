@@ -40,6 +40,6 @@ export function BulkBar({ p, name, acts, done, children }: { p: Picked; name: (i
 }
 
 /** The same around any table, also deep inside a page: <Many ids name acts done>{p => <table>…</table>}</Many>. While the switch is off only the table is there. */
-export function Many({ ids, may, children, ...bar }: { ids: string[]; may?: boolean; name: (id: string) => string; acts: BulkAct[]; done: () => void; children: (p: Picked) => React.ReactNode }) {
-  const p = useChosen(ids, may); return <>{children(p)}<BulkBar p={p} {...bar} /></>;
+export function Many({ ids, may, children, extra, ...bar }: { ids: string[]; may?: boolean; /** a box beside the buttons, for example how much */ extra?: React.ReactNode; name: (id: string) => string; acts: BulkAct[]; done: () => void; children: (p: Picked) => React.ReactNode }) {
+  const p = useChosen(ids, may); return <>{children(p)}<BulkBar p={p} {...bar}>{p.ids.length ? extra : null}</BulkBar></>;
 }

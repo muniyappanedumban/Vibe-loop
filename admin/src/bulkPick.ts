@@ -12,3 +12,8 @@ export async function everyId(page: (after: string) => Promise<{ ids: string[]; 
 }
 /** A switch that is never part of "all": money, payouts, what protects people, and Walk me home. They are switched one by one, with their second person. */
 export const alone = (key: string, reg: RegRow[] | null | undefined): boolean => { const s = reg?.find(r => r.key === key)?.sensitivity; return key === 'walkHome' || key === 'payouts' || !reg || (!!s && s !== 'normal'); };
+/** "10" or "-5" and "TN, KL" as one rule for many prices; null while it is not whole or not allowed (0 changes nothing). No states: all India. */
+export function pctRule(pct: string, states: string): { pct: number; states: string[] } | null {
+  const n = Number(pct.trim()); if (!/^[+-]?\d{1,3}$/.test(pct.trim()) || n === 0 || n < -90 || n > 200) return null;
+  const st = [...new Set(states.split(',').map(x => x.trim().toUpperCase()).filter(Boolean))]; return st.every(x => /^[A-Z]{2}$/.test(x)) ? { pct: n, states: st } : null;
+}

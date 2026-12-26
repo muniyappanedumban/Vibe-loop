@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { alone, everyId, flipAll, flipOne, still } from '../src/bulkPick.ts';
+import { alone, everyId, flipAll, flipOne, pctRule, still } from '../src/bulkPick.ts';
 import { deskMany } from '../src/deskBulk.ts';
 test('choosing: some, all, none, and never a row that has gone', () => {
   assert.deepEqual(still(['a', 'x'], ['a', 'b']), ['a']); assert.deepEqual(flipOne(['a'], 'b'), ['a', 'b']); assert.deepEqual(flipOne(['a', 'b'], 'a'), ['b']);
@@ -18,4 +18,8 @@ test('desks: every thing one of the rows can do, with how many; no paper and no 
 test('all that match: page after page, never twice, never more than the most', async () => {
   const pages: Record<string, { ids: string[]; next?: string }> = { '': { ids: ['a', 'b'], next: 'b' }, b: { ids: ['b', 'c'], next: 'c' }, c: { ids: ['d'], next: 'c' } };
   assert.deepEqual(await everyId(async a => pages[a]), { ids: ['a', 'b', 'c', 'd'], cut: false }); assert.deepEqual(await everyId(async a => pages[a], 2), { ids: ['a', 'b'], cut: true });
+});
+test('one per cent rule for many prices: wrong ones never go out', () => {
+  assert.deepEqual(pctRule('10', ''), { pct: 10, states: [] }); assert.deepEqual(pctRule('-5', 'tn, KL,tn'), { pct: -5, states: ['TN', 'KL'] });
+  for (const [p, s] of [['', ''], ['0', ''], ['1.5', ''], ['201', ''], ['-91', ''], ['ten', ''], ['10', 'Tamil Nadu']]) assert.equal(pctRule(p, s), null, `${p} ${s}`);
 });
