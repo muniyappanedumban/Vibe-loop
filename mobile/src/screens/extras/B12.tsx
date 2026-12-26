@@ -72,7 +72,6 @@ export function FitCheck({ navigation }: any) {
     {f.caption ? <Text style={T.body}>{f.caption}</Text> : null}
     <Text style={T.small}>{f.ratings ? CATS.map(c => `${c.label} ${f.averages[c.k]}`).join(' · ') + ` · ${count(f.ratings, $t("app.screens.extras.B12.rating_one", "rating"), $t("app.screens.extras.B12.rating_other", "ratings"))}` : 'No ratings yet'}</Text>
   </Card>;
-    <Text style={T.small}>{f.ratings ? CATS.map(c => `${c.label} ${f.averages[c.k]}`).join(' · ') + ` · ${f.ratings} rating${f.ratings === 1 ? '' : 's'}` : 'No ratings yet'}</Text>
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B12.fit_check", "Fit Check")} sub={$t("app.screens.extras.B12.show_today_s_outfit_people_rate_style_co", "Show today's outfit — people rate style, colour and vibe")} />
     <Card>
