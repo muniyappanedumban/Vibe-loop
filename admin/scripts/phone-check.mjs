@@ -10,6 +10,7 @@ const WIDTHS = [320, 360, 390], MODES = (process.env.MODES ?? 'full,broken,empty
 
 /** Runs inside the page: one short line per fault. */
 function look(mode) {
+  const PICTURE = '.phone, .pcard, .tabbar, .pgprev';      // the app shown as a picture: its small letters are the point
   const out = new Set(), W = innerWidth, root = document.querySelector('.content') ?? document.body;
   const text = el => (el.innerText || el.getAttribute('aria-label') || el.getAttribute('placeholder') || '').trim().replace(/\s+/g, ' ').slice(0, 40);
   const name = el => { const c = typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : ''; const t = text(el); return `${el.tagName.toLowerCase()}${c}${t ? ` "${t}"` : ''}`; };
@@ -22,7 +23,7 @@ function look(mode) {
   const behind = el => { const over = []; for (let p = el; p; p = p.parentElement) { const s = getComputedStyle(p); if (s.backgroundImage !== 'none') return null; const c = rgb(s.backgroundColor); if (!c) return null; const a = c[3] ?? 1; if (a > 0) { over.push([c, a]); if (a >= 1) break; } } let out = [255, 255, 255]; for (const [c, a] of over.reverse()) out = out.map((v, i) => v * (1 - a) + c[i] * a); return out; };
   const contrast = (el, cs) => { const c = rgb(cs.color), b = behind(el); if (!c || !b) return 99; const a = c[3] ?? 1, f = [0, 1, 2].map(i => b[i] * (1 - a) + c[i] * a), [x, y] = [light(f), light(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
   for (const el of root.querySelectorAll('*')) {
-    if (el.closest('svg') && el.tagName !== 'svg') continue; if (!shown(el)) continue;
+    if (el.closest('svg') && el.tagName !== 'svg') continue; if (!shown(el) || el.closest(PICTURE)) continue;
     const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue; const cs = getComputedStyle(el);
     const box = scroller(el); if (!box && (r.right > Math.min(W, right) + 1 || r.left < -1)) out.add(`${name(el)} sticks out (to ${Math.round(r.right)} of ${W})`);
     const own = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
@@ -31,8 +32,9 @@ function look(mode) {
     if (own && !el.closest(':disabled, [aria-disabled=true]')) { let fade = 1; for (let p = el; p && p !== root; p = p.parentElement) fade *= +getComputedStyle(p).opacity; const k = contrast(el, cs), need = parseFloat(cs.fontSize) >= 24 || (parseFloat(cs.fontSize) >= 18.6 && +cs.fontWeight >= 700) ? 3 : 4.5; if (k < need - 0.05 && fade > 0.95) out.add(`${name(el)} is hard to read: contrast ${k.toFixed(1)}, needs ${need}`); }
     if (own && parseFloat(cs.fontSize) < 10.5) out.add(`${name(el)} is only ${cs.fontSize} high`);
     if (el.matches('input:not([type=hidden], [type=checkbox], [type=radio], [type=range], [type=color], [type=file]), select') && el.clientWidth < 44) out.add(`${name(el)} field is only ${el.clientWidth}px wide`);
-    if (el.matches('select') && el.selectedOptions[0]) { const c = document.createElement('canvas').getContext('2d'); c.font = cs.font; if (c.measureText(el.selectedOptions[0].text).width > el.clientWidth - parseFloat(cs.paddingLeft) - 4) out.add(`select "${el.selectedOptions[0].text.slice(0, 40)}" chosen words cut off`); }
-    if (el.matches('input[type=text], input:not([type]), input[inputmode], input[type=number]') && el.value && el.scrollWidth > el.clientWidth + 2) out.add(`input value cut off: ${name(el)}`);
+    // A long text scrolls inside its field and a long choice opens in the phone's own list: a fault only where the field could be wider.
+    if (el.matches('select') && el.selectedOptions[0] && r.width < W * 0.75) { const c = document.createElement('canvas').getContext('2d'); c.font = cs.font; if (c.measureText(el.selectedOptions[0].text).width > el.clientWidth - parseFloat(cs.paddingLeft) - 4) out.add(`select "${el.selectedOptions[0].text.slice(0, 40)}" chosen words cut off`); }
+    if (el.matches('input[type=text], input:not([type]), input[inputmode], input[type=number]') && el.value && el.scrollWidth > el.clientWidth + 2 && (r.width < W * 0.4 || /number|date|month|time/.test(el.type) || /numeric|decimal/.test(el.inputMode))) out.add(`input value cut off: ${name(el)}`);
   }
   for (const el of root.querySelectorAll('button, a.btn, label.btn, select, summary, input:not([type=hidden], [type=range])')) {
     if (!shown(el) || el.closest('.tgw em')) continue; el.scrollIntoView({ block: 'center', inline: 'center' }); const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue;
@@ -45,7 +47,7 @@ function look(mode) {
   for (const t of root.querySelectorAll('table')) if (shown(t) && t.tHead && !t.classList.contains('norows') && ![...t.tBodies].some(b => b.rows.length)) out.add(`table "${text(t)}" has a heading and no line below it`);
   const words = root.innerText.trim(); if (words.length < 40) out.add('almost empty page'); if (/Loading…/.test(words)) out.add('still says Loading…');
   if (/\b(undefined|NaN|null|Infinity|\[object)\b/.test(words)) out.add('shows a computer word: ' + /.{0,30}\b(undefined|NaN|null|Infinity|\[object)\b.{0,20}/.exec(words)[0]);
-  if (mode === 'broken') { const again = [...root.querySelectorAll('button')].filter(b => /try again/i.test(b.innerText)); if (!again.length) out.add('no "Try again"'); }
+  if (mode === 'broken') { const again = [...root.querySelectorAll('button')].filter(b => shown(b) && /try again/i.test(b.innerText)); if (!again.length) out.add('no "Try again"'); }
   return [...out];
 }
 const KEPT = process.env.SIGNED_IN ?? '', kept = KEPT && existsSync(KEPT) ? JSON.parse(readFileSync(KEPT, 'utf8')) : null;      // SIGNED_IN=file: one sign-in for many runs, so the server's limit on sign-ins is not reached
@@ -79,7 +81,7 @@ for (const lookName of LOOKS) for (const mode of MODES) await Promise.all([0, 1]
       if (process.env.WORDS && lookName === LOOKS[0]) seen[on] = await p.locator('.content').innerText();
     }
     if (mode === 'broken') {      // the connection is back: one press and the page is there
-      cut = false; const again = p.locator('.content button', { hasText: /try again/i }); const n = await again.count(); if (n) { await again.first().click(); await p.waitForTimeout(200); await settle(); const left = await p.locator('.content').innerText(); if (/can’t be reached|could not be loaded/i.test(left)) add(`one press on "Try again" does not bring the whole page back: ${/.{0,60}(can’t be reached|could not be loaded)/i.exec(left)[0].replace(/\s+/g, ' ')}`); }
+      cut = false; const again = p.locator('.content button:visible', { hasText: /try again/i }); const n = await again.count(); if (n && !(await again.first().click({ timeout: 5000 }).then(() => true, () => false))) add('"Try again" cannot be pressed: something lies over it'); else if (n) { await p.waitForTimeout(200); await settle(); const left = await p.locator('.content').innerText(); if (/can’t be reached|could not be loaded/i.test(left)) add(`one press on "Try again" does not bring the whole page back: ${/.{0,60}(can’t be reached|could not be loaded)/i.exec(left)[0].replace(/\s+/g, ' ')}`); }
     }
   }
   await p.unrouteAll({ behavior: 'ignoreErrors' }); await c.close();
@@ -87,5 +89,5 @@ for (const lookName of LOOKS) for (const mode of MODES) await Promise.all([0, 1]
 await b.close();
 for (const [k, v] of Object.entries(seen)) console.log(`\n===== ${k}\n${v.replace(/\n+/g, '\n')}`);
 const by = new Map(); for (const [f, where] of faults) { const [, w, rest] = /^(\d+)px (.*)$/s.exec(f) ?? [null, '', f]; const k = rest; const x = by.get(k) ?? { w: new Set(), at: new Set() }; if (w) x.w.add(w); for (const o of where) x.at.add(o); by.set(k, x); }
-for (const [f, x] of [...by].sort((a, b) => b[1].at.size - a[1].at.size)) console.log(`FAULT ${f}${x.w.size ? ` at ${[...x.w].sort().join(', ')} px` : ''} — ${[...x.at].slice(0, 3).join('; ')}${x.at.size > 3 ? ` and ${x.at.size - 3} more` : ''}`);
+for (const [f, x] of [...by].sort((a, b) => b[1].at.size - a[1].at.size)) console.log(`FAULT ${f}${x.w.size ? ` at ${[...x.w].sort().join(', ')} px` : ''} — ${[...x.at].slice(0, 40).join('; ')}${x.at.size > 40 ? ` and ${x.at.size - 40} more` : ''}`);
 console.log(`\n${PAGES.length} pages at ${WIDTHS.join(', ')} px, ${LOOKS.join(' and ')}, ${MODES.join(', ')}: ${by.size} faults in ${Math.round((Date.now() - started) / 1000)} s`); process.exit(by.size ? 1 : 0);
