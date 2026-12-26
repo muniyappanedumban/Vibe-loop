@@ -266,6 +266,8 @@ from .engines26 import NEW_KEYS as _E26  # noqa: E402
 USER_OFF |= set(_E26)      # owner 26 Dec: every new engine can be switched off by the person too
 from .social_engines import NEW_KEYS as _SE  # noqa: E402
 USER_OFF |= set(_SE)      # owner 26 Dec: and every social engine
+from .engines27 import NEW_KEYS as _E27  # noqa: E402
+USER_OFF |= set(_E27)      # the live engines too
 USER_OFF |= {"webDesk", "qrPairCode", "msgMarks"}   # owner 15 Dec (web, "OK all"): each person may switch off the computer layout and the 6-digit step for themselves
 
 

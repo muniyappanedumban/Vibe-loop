@@ -1058,3 +1058,4 @@ from .ideas26 import META_ROWS as _I26; META.update({k: v for k, v in _I26.items
 from .social_engines import META_ROWS as _SE; META.update({k: v for k, v in _SE.items() if k not in META})   # owner 26 Dec: 36 engines, 30 lenses, 30 filters, all OFF
 from .engines26 import META_ROWS as _E26; META.update({k: v for k, v in _E26.items() if k not in META})   # owner yes 26 Dec: new engines, all OFF
 from .handy_keys import META_ROWS as _HM; META.update({k: v for k, v in _HM.items() if k not in META})   # Handy answers, owner yes 26 Dec: 25 switches, all OFF
+from .engines27 import META_ROWS as _E27; META.update({k: v for k, v in _E27.items() if k not in META})   # owner 26 Dec: the live engines, all OFF
