@@ -24,7 +24,7 @@ for _k in ("travel", "travelAbout", "travelSights", "travelStays", "travelFood",
 PARTS = {"travelAbout": "About the place", "travelSights": "Sights", "travelStays": "Hotels and stays", "travelFood": "Food", "travelWays": "Getting there",
          "travelHelp": "Hospital, fuel and more", "travelList": "Travel list", "travelTrips": "Trips", "travelGuide": "Area guide", "travelAlerts": "Travel alerts", "travelPlan": "Day plans", "travelStreet": "Street view", "view360": "360° photos and videos",
          "travelMap": "City view (map)", "travelMetro": "Metro and rail on the map", "travelBus": "Buses on the map", "travelFlights": "Airports on the map",
-         "travelSendPlace": "Send a place in a chat", "travelGoogleLink": "Open in Google Maps (link)",
+         "travelSendPlace": "Send a place in a chat", "travelGoogleLink": "Open in another map (link)",
          "travelNearMe": "Near me: food, shops, fuel, cash, health and views around the person or the middle of the map (owner 13 Dec; open map data only)",
          "travelReviews": "Stars and a short review on a place, by LoopVib customers only (owner 13 Dec; none are copied from anywhere, so every place starts empty)",
          "travelRoadAlerts": "Road alerts on the map: speed cameras, speed breakers, toll gates, check posts and animal crossings from open map data (owner 13 Dec; only where the data has them, no live traffic)",
@@ -279,7 +279,7 @@ def details(db: Session, u: M.User, label: str, at: tuple[float, float] | None, 
     if p and p.about and may(db, u, "travelAbout", side): about = {"text": p.about, "url": p.about_url}
     elif p and may(db, u, "travelAbout", side) and (a := db.scalar(select(TravelPlace).where(TravelPlace.area == p.area, TravelPlace.kind == "area").limit(1))) and a.about: about = {"text": a.about, "url": a.about_url, "of": a.name}
     return {"place": {**_json(p), "area": p.area} if p else {"name": label, "area": ""}, "exact": bool(p), "about": about, "parts": parts, "canSave": may(db, u, "travelList", side), "street": bool(p) and may(db, u, "travelStreet", side),
-            "source": "OpenStreetMap contributors"}
+            "source": __import__("app.map_shapes", fromlist=["x"]).CREDIT}
 
 
 @router.get("/travel/post/{pid}")

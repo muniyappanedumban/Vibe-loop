@@ -91,6 +91,7 @@ def start_loops(stop):
     from .pay_orders import loop as payorders_loop; jobs.start("payorders", payorders_loop, stop)  # orders whose gateway answer was lost, and expired links
     from .media_scope import scope_loop; jobs.start("mediascope", scope_loop, stop)  # piece two backstop: only widening can wait for it (10 min)
     from .ads_delivery import flush_loop as _addeliv; jobs.start("addeliv", _addeliv, stop, leader=False, everywhere=True)
+    from .integration_health import flush_loop as _outside; jobs.start("outside", _outside, stop, leader=False, everywhere=True)   # calls to outside services, each process its own counts; also takes over the retry numbers
     from .house_ads import flush_loop as _houseads; jobs.start("houseads", _houseads, stop, leader=False, everywhere=True)   # scale: house-ad impressions, each process its own counts
     from .feed_scale import pool_loop as _fypool; jobs.start("feedpool", _fypool, stop)   # scale: For You candidate pool (features.feedPrecompute; idle while OFF)   # each process writes its own counts, so the API processes too
     from .rji_zero import loop as raji_links_loop; jobs.start("rajilinks", raji_links_loop, stop)   # RAJI product cards: store links asked a few times a day (only while the admin's linkCheck is on)
@@ -1472,6 +1473,8 @@ from . import routes_journal; app.include_router(routes_journal.router)  # doubl
 from . import place_prices as _places; app.include_router(_places.router)  # prices by place
 from . import sales_report as _sales; app.include_router(_sales.router)  # audit C-72: sold by item and state
 from . import routes_risk; app.include_router(routes_risk.router)  # MC7 fraud & financial risk flags, scan, review, auto payout holds
+from . import settings_centre as _setc; app.include_router(_setc.router)  # the 24 kinds of settings, each with its one place (settingsCentre, OFF)
+from . import risk_more  # noqa: F401,E402  more fraud warnings (bookings, drivers, invites, new accounts, staff; each OFF on the fraud page)
 from . import risk_cases; app.include_router(risk_cases.router)  # owner 20 Dec: who works each flag + staff notes (riskCases, OFF)
 from . import approval_flows; app.include_router(approval_flows.router)  # owner 20 Dec: approval steps on top of maker-checker (approvalFlows, OFF)
 from . import config_propagation; app.include_router(config_propagation.router)  # owner 20 Dec: propagation board (configPropagation, OFF)
@@ -1949,7 +1952,7 @@ from . import meaning_search as _msr; app.include_router(_msr.router)  # meaning
 from . import raji_bills as _rbl; app.include_router(_rbl.router)  # RAJI bill due dates from the person's own paid list (rajiBillDue, OFF)
 from . import rji_connectors as _rcon; app.include_router(_rcon.router)  # RAJI outside connectors, OAuth (features.rajiConnectors, OFF)
 from . import comms_calendar as _comms_cal; app.include_router(_comms_cal.router)  # what goes out to many people, by day (owner audit 20 Dec), features.commsCalendar OFF
-from . import shop_pay as _shop_pay; app.include_router(_shop_pay.router); _shop_pay.ready()  # the shop's money: wallets, plans, bills, money to stores, reports (features.shop, OFF)
+from . import shop_pay as _shop_pay; app.include_router(_shop_pay.router); app.include_router(_shop_pay.money_sending.router); _shop_pay.ready()  # the shop's money: wallets, plans, bills, money to stores, reports (features.shop, OFF)
 from . import shop_gift as _shop_gift; app.include_router(_shop_gift.router); _shop_gift.ready()  # gift cards (shopGifts, OFF)
 from . import shop_hubs as _shop_hubs; app.include_router(_shop_hubs.router)  # quick-delivery hubs (shopHubs, OFF)
 from . import shop_supply as _shop_supply; app.include_router(_shop_supply.router)  # suppliers, stock orders, return pickup (shopSuppliers, shopReturnPickup, OFF)

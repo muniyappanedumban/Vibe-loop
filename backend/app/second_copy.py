@@ -1,5 +1,6 @@
 """Backups in a second place (ENT-10): the admin's side. The copying itself is scripts/ops/second-copy.sh, run by the backup job on the server.
   GET /admin/vitals/second-copy   ops.read: on, days, the place, the last copy and the last test of bringing one back
+  GET, PUT /admin/vitals/backup-keys   backupKeyCheck, OFF: the owner says, with the day, that each key is kept outside the server too. Never the key itself
   PUT /admin/vitals/second-copy   the owner only {on, days, place, region, mostGb, price, reason}: it may cost money at the place. OFF at the start; switching off keeps the copies that are there
 The place can be typed here (owner 16 Dec: everything under admin control); BACKUP_SECOND_URI on the server comes first. The key that locks a copy is set on the server only: a copy must not be
 openable by whoever reads the database. mostGb: no copy is sent that would take the place above it. price: what the place asks, typed by staff; the monthly cost is worked out from it and is only "about". Copies go after at most 45 days: after_restore knows who was erased for 60."""
@@ -66,3 +67,38 @@ def write(b: In, a: M.User = Depends(perm("ops.write")), db: Session = Depends(g
     new = {k: v for k in ("place", "region", "mostGb", "price") if (v := getattr(b, k)) is not None}
     r.value = {**{k: old[k] for k in ("place", "region", "mostGb", "price") if k in old}, **new, "on": b.on, "days": b.days, "by": a.handle, "at": old.get("at") if b.on and old.get("on") is True else now}
     audit(db, a.handle, "ops.second_copy", f"{'on' if b.on else 'off'}, {b.days} days{''.join(f", {k} {v or 'none'}" for k, v in new.items() if v != old.get(k))} · {b.reason.strip()}"); db.commit(); return state(db)
+
+
+# ---------------------------------------------------------------- where the keys are kept (27 Dec, vibeloop7)
+from .feature_registry import META      # noqa: E402
+from .config_resolver import BASE      # noqa: E402
+from .realtime import feature      # noqa: E402
+BASE["features"].setdefault("backupKeyCheck", False); META["backupKeyCheck"] = ("admin", "vibeloop7", "normal", [])
+KEPT, AGAIN = "keysKept", 180      # the owner looks again after this many days
+KEY_KINDS = {"data": "The key that opens locked data in the database", "server": "The settings file of the server", "copy": "The key that opens the backups in the second place"}
+
+def kept(db: Session) -> dict:
+    """What the owner said, with its day. Never a key, a place or a free text: nobody can type a key here by mistake."""
+    v = _kv(db, KEPT).get("seen") or {}; now = M.now_ms(); out = []
+    for k, name in KEY_KINDS.items():
+        x = v.get(k) or {}; days = (now - x["at"]) // 86_400_000 if x.get("at") else None
+        out.append({"key": k, "name": name, "at": x.get("at"), "by": x.get("by"), "due": days is None or days >= AGAIN})
+    return {"items": out, "againDays": AGAIN}
+
+@router.get("/admin/vitals/backup-keys")
+def keys_kept(a: M.User = Depends(perm("ops.read")), db: Session = Depends(get_db)):
+    if feature(db, a, "backupKeyCheck") is not True: raise HTTPException(404, "Not found")
+    return kept(db)
+
+class KeptIn(BaseModel):
+    key: str = Field(pattern="^(data|server|copy)$"); kept: bool
+
+@router.put("/admin/vitals/backup-keys")
+def say_kept(b: KeptIn, a: M.User = Depends(perm("ops.write")), db: Session = Depends(get_db)):
+    if feature(db, a, "backupKeyCheck") is not True: raise HTTPException(404, "Not found")
+    if a.role != "owner": raise HTTPException(403, "Only the owner can say this")
+    from .kvutil import kv_lock
+    r = kv_lock(db, NS, KEPT, {}); seen = dict((r.value or {}).get("seen") or {})
+    if b.kept: seen[b.key] = {"at": M.now_ms(), "by": a.handle}
+    else: seen.pop(b.key, None)
+    r.value = {"seen": seen}; audit(db, a.handle, "ops.backup_keys", f"{b.key}: {'kept outside the server' if b.kept else 'taken back'}"); db.commit(); return kept(db)

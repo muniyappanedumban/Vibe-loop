@@ -313,7 +313,7 @@ export default function Home() {
             <div className="btn-row">
               <CtaLink to="/signup" id="hero_get_started" variant="prism">Join the loop</CtaLink>
               <CtaLink to="/features" id="hero_explore" variant="ghost-night">See what's inside</CtaLink>
-              <a className="btn btn--ghost-night" href={storeState(look).play} rel="noopener" target="_blank">Get it on Google Play</a>
+              <a className="btn btn--ghost-night" href={storeState(look).play} rel="noopener" target="_blank">Get the Android app</a>
             </div>
           </div>
           <div>

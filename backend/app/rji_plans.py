@@ -207,7 +207,7 @@ def cancel(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s = current(db, u.id)
     if not s or s.source == "admin": raise HTTPException(404, "No RAJI plan to cancel")
     from .play_billing import rji_view
-    if rji_view(db, u.id, s): raise HTTPException(409, "This plan is paid through Google Play. Stop it in Google Play, under Payments and subscriptions.")
+    if rji_view(db, u.id, s): raise HTTPException(409, "This plan is paid through the app store. Stop it in the app store, under Payments and subscriptions.")
     for later in db.scalars(select(RjiSub).where(RjiSub.user_id == u.id, RjiSub.status == "active", RjiSub.source == "paid", RjiSub.ends_at > M.now_ms())): later.status = "cancelled"
     s.status = "cancelled"; audit(db, u.handle, "rji.plan.cancel", s.id); db.commit()
     return {"cancelled": True, "keepsUntil": s.ends_at, "message": "Your plan is not charged again. It ends on the end date shown."}

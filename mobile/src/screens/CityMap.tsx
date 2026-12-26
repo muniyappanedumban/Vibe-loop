@@ -26,10 +26,11 @@ import { Way, decodeLine, fitWay } from '../lib/tripRoute';
 import { addSeen, clearSeen, loadSeen } from '../lib/placeHistory';
 import { call } from '../lib/api';
 import { openLinkSafely } from '../lib/linkSafety';
+import { linkKey } from '../lib/linkKey';
 import { MistLayer, useMist } from '../engines/Mist';
 import { Side, TravelItem, far, mapLink, useTravelOn } from '../lib/travel';
 import { TravelOff } from '../components/TravelOff';
-import { activeFirst, startLayer } from '../lib/cityMap';
+import { MAP_LICENCE, activeFirst, startLayer } from '../lib/cityMap';
 import { CREDIT_MS, FUEL_NAMES, KM_STEPS, MORE_ICON, MapFilter, PLUG_NAMES, filterFor, filterOn, filterParts, filterQuery, mapName, moreLines, wheelName } from '../lib/cityMap';
 import { At, INDIA, LAYER_NAMES, MapInfo, TILT, plane, NEAR_ICON, NEAR_ZOOM, nearLayer, SavedMap, Seen, TILE, Village, VILLAGE_ZOOM, findable, villageLine, holderOf, packMb, pan, pinsIn, savedPlacesNear, tileUrl, tilesFor, zoomBy } from '../lib/cityMap';
 import { localTile, removeCity, saveCity, savedMaps } from '../lib/offlineMap';
@@ -223,7 +224,7 @@ export function CityMap({ route, navigation }: any) {
           <Text maxFontSizeMultiplier={1.3} style={{ flexShrink: 1, fontSize: vfs(12), fontWeight: '700', color: C.ink, backgroundColor: C.surface + "E6", paddingHorizontal: vsp(6), paddingVertical: vsp(2), borderRadius: 6, overflow: 'hidden' }}>{mapName(info)}</Text>
           {credit ? <Pressable onPress={() => setCreditOpen(!creditOpen)} accessibilityRole="button" accessibilityLabel={$t("app.screens.CityMap.credit", "Map data credit")} accessibilityState={{ expanded: creditOpen }} hitSlop={12}
             style={{ width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface + "E6", borderWidth: 1, borderColor: C.line }}><Text style={{ fontSize: vfs(12), fontWeight: '700', color: C.ink }}>i</Text></Pressable> : null}
-          {credit && creditOpen ? <Text numberOfLines={2} style={{ flexShrink: 1, fontSize: vfs(10), color: C.ink, backgroundColor: C.surface + "E6", paddingHorizontal: vsp(4), paddingVertical: vsp(2), borderRadius: 4, overflow: 'hidden' }}>{credit}</Text> : null}
+          {credit && creditOpen ? <Text numberOfLines={2} accessibilityRole="link" onPress={() => openLinkSafely(MAP_LICENCE)} {...linkKey(() => openLinkSafely(MAP_LICENCE))} style={{ flexShrink: 1, fontSize: vfs(10), color: C.ink, backgroundColor: C.surface + "E6", paddingHorizontal: vsp(4), paddingVertical: vsp(2), borderRadius: 4, overflow: 'hidden' }}>{credit}</Text> : null}
         </View>
         {off ? <View style={{ position: 'absolute', left: 10, top: 10, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.surface, borderRadius: 14, paddingHorizontal: vsp(10), height: 28, borderWidth: 1, borderColor: C.line }}><Icon name="download" size={14} color={C.ink} /><Text style={{ color: C.ink, fontSize: vfs(12), fontWeight: '700' }}>{$t("app.screens.CityMap.offline", "Offline")}</Text></View> : null}
       </View>}
@@ -251,7 +252,7 @@ export function CityMap({ route, navigation }: any) {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}>
           {info.route && !off ? <Btn small kind="ink" icon="compass" title={dir ? $t("app.screens.CityMap.dir_close", "Close directions") : $t("app.components.MapRoute.title", "Directions")} onPress={() => setDir(!dir)} /> : null}
           {(isGoal ? !info.route || off : info.go && !info.route) ? <Btn small kind="ink" icon="compass" title={$t('app.screens.WaysToGo.own_map', "Directions in your map app")} onPress={() => openMapApp(sel)} /> : null}
-          {info.googleLink ? <Btn small kind="ink" icon="compass" title={$t("app.screens.CityMap.google", "Open in Google Maps")} onPress={() => openLinkSafely(mapLink(sel.lat, sel.lng))} /> : null}
+          {info.googleLink ? <Btn small kind="ink" icon="compass" title={$t("app.screens.CityMap.google", "Open in another map")} onPress={() => openLinkSafely(mapLink(sel.lat, sel.lng))} /> : null}
           {info.sendPlace && !isGoal ? <Btn small kind="ink" icon="send" title={$t("app.screens.CityMap.send", "Send in Hush")} onPress={() => navigation.navigate('ShareToChat', { type: 'place', id: sel.id, title: sel.name, lat: sel.lat, lng: sel.lng })} /> : null}
           {canSave && !isGoal ? <Btn small kind="ghost" icon="bookmark" disabled={busy} title={$t("app.screens.CityMap.save", "Save")} onPress={() => save(sel)} /> : null}
         </View>

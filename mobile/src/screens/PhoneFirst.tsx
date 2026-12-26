@@ -10,6 +10,7 @@ import { liveSheet } from '../theme/liveSheet';
 import { View, Text, TextInput, Pressable, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, useWindowDimensions } from 'react-native';
 import { CodeEntry } from '../components/CodeEntry';
 import { LinearGradient } from 'expo-linear-gradient';
+import { mainOf } from '../theme/skyline';
 import { C, R, S } from '../theme/tokens';
 import { useSkyline } from '../theme/skylineHooks';
 import { SkyGlassGround } from '../components/SkyGlassGround';
@@ -134,7 +135,7 @@ export default function PhoneFirst({ navigation }: { navigation: any }) {
         </View> : null}
         <DoorTop at={step === 'done' ? 1 : Math.min(0.95, (at + 0.3) / steps.length)} />
         <Fx on={titleM} kind="rise" trigger={step}><View style={{ gap: S.xs }}>
-          {step === 'done' ? <LinearGradient colors={c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={st.tick}><Icon name="check" size={28} color="#fff" /></LinearGradient> : null}
+          {step === 'done' ? <LinearGradient colors={mainOf(c as any).grad as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={st.tick}><Icon name="check" size={28} color="#fff" /></LinearGradient> : null}
           <Text style={[st.h1, { color: c.ink }]} accessibilityRole="header">{T1[step]}</Text>
           {HINT[step] ? <Text style={[st.sub, { color: c.inkSoft }]}>{HINT[step]}</Text> : null}
         </View></Fx>
@@ -155,7 +156,7 @@ export default function PhoneFirst({ navigation }: { navigation: any }) {
         <Pressable onPress={go} disabled={busy || !ready} onPressIn={() => setDown(true)} onPressOut={() => setDown(false)} onHoverIn={() => setHover('cta')} onHoverOut={() => setHover(null)} accessibilityRole="button" accessibilityState={{ disabled: busy || !ready }}
           style={{ marginTop: S.sm, opacity: busy ? 0.7 : 1, transform: [{ scale: press && down ? 0.97 : hover === 'cta' && ready ? 1.02 : 1 }] }}>
           {/* vibeloop9 phone check: a switched-off button is a flat quiet pill (not a dimmed gradient), and the label uses the colour made for the gradient */}
-          {ready || busy ? <LinearGradient colors={c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={st.cta}><Text style={[st.ctaT, { color: (c as any).onAccent ?? '#fff' }]}>{busy ? (step === 'phone' ? $t('app.screens.NewSignIn.sending', 'Sending…') : $t('app.screens.PhoneFirst.wait', 'One moment…')) : cta}</Text></LinearGradient>
+          {ready || busy ? <LinearGradient colors={mainOf(c as any).grad as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={st.cta}><Text style={[st.ctaT, { color: mainOf(c as any).ink }]}>{busy ? (step === 'phone' ? $t('app.screens.NewSignIn.sending', 'Sending…') : $t('app.screens.PhoneFirst.wait', 'One moment…')) : cta}</Text></LinearGradient>
             : <View style={[st.cta, { backgroundColor: c.surface2, borderWidth: 1, borderColor: c.line }]}><Text style={[st.ctaT, { color: c.inkSoft }]}>{cta}</Text></View>}</Pressable>
         {step === 'done' && me.current?.older ? <Text style={[st.small, { color: c.inkSoft, marginTop: 10, textAlign: 'center' }]}>{$t('app.screens.PhoneFirst.older', 'This number had an older LoopVib account. If it was yours, ask Support to get it back.')}</Text> : null}
         {step === 'done' && me.current?.addEmail ? <Pressable onPress={() => navigation.reset({ index: 1, routes: [{ name: 'Main' }, { name: 'ChangeEmail' }] })} accessibilityRole="button" style={st.link}>

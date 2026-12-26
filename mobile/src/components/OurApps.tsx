@@ -23,7 +23,7 @@ import { useConfig, useSwitch } from '../lib/config';
 import { onLeave, same, scope } from '../lib/accountScope';
 
 const PLATFORM = Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web';
-const CTA: Record<string, string> = { play_store: 'Get it on Google Play', app_store: 'Download on the App Store', link: 'Open link' };
+const CTA: Record<string, string> = { play_store: 'Get the Android app', app_store: 'Get the iPhone app', link: 'Open link' };
 type Item = { id: string; name: string; tagline: string; iconUrl: string | null; link: { platform: string; url: string; kind: string; appUrl: string | null; package?: string } };
 type Family = { enabled: boolean; title?: string; subtitle?: string; placement?: 'home' | 'top' | 'both'; style?: 'cards' | 'icons';
   top?: { icon: string; imageUrl: string | null; label: string }; showTagline?: boolean; openLabel?: string | null; items: Item[] };

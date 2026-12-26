@@ -3,6 +3,7 @@
    POST /admin/settings-registry/rollback/{version} · GET /admin/settings-registry/{id}/choices (counts only, small groups folded).
    R185: search across sections; free/paid access and a rollout % per setting; preview for a place (GET {id}/preview) or one person (GET {id}/people/{uid}/preview, logged). */
 import { PersonBox } from './PersonBox';
+import { SettingsCentre } from './SettingsCentre';
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
@@ -55,6 +56,7 @@ export function SettingsRegistry() {
   };
 
   return <>
+    <SettingsCentre />
     <Card title="All user settings">
       <p className="note">Every setting people see in the app: whether it is shown, what it starts as, and whether people may change it. You can only take away here, never add. A privacy, safety or money setting waits for a second person. Saved {d.version} times.</p>
       <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>

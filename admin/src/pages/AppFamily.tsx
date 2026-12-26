@@ -15,7 +15,7 @@ type App = { name: string; tagline?: string; iconUrl?: string; enabled: boolean;
   where?: { scope: 'global' | 'regions'; states: string[]; cities: string[] }; updateMessage?: string; product?: { langs?: string[]; screenshots?: string[]; [k: string]: unknown } | null };
 type Section = { enabled: boolean; title: string; subtitle: string; placement?: 'home' | 'top' | 'both'; style?: 'cards' | 'icons'; topIcon?: string; topImageUrl?: string; topLabel?: string; showTagline?: boolean; openLabel?: string };
 type View = { live: { section: Section; apps: Record<string, App> }; pending: any[]; history: any[]; taps: Record<string, number>; secondPerson: boolean; canSwitchSecondPerson: boolean; confirmOff: string; me: string };
-const KIND: Record<string, string> = { play_store: 'Google Play', app_store: 'App Store', link: 'Web link', none: '—' };
+const KIND: Record<string, string> = { play_store: 'Android app page', app_store: 'iPhone app page', link: 'Web link', none: '—' };
 const when = (t?: number) => (t ? new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
 const blank = (): App => ({ name: '', tagline: '', iconUrl: '', enabled: false, order: 10, android: { url: '', enabled: true }, ios: { url: '', enabled: true }, web: { url: '', enabled: false }, where: { scope: 'global', states: [], cities: [] } });
 
@@ -66,7 +66,7 @@ function Editor({ id, app, onDone }: { id: string; app: App; onDone: () => void 
         <label>Update message<input value={a.updateMessage ?? ''} onChange={e => setA({ ...a, updateMessage: e.target.value })} /></label>}
     </div>
     {!a.selfApp ? <div className="row mt" style={{ gap: 8, alignItems: "center" }}><Toggle label="Show this app" on={a.enabled} onClick={() => setA({ ...a, enabled: !a.enabled })} /><span className="small">Show this app to users</span></div> : null}
-    <table className="mt"><thead><tr><th>Platform</th><th>Link (Play Store, App Store, or any https link)</th>{!a.selfApp ? <th>Open the installed app (optional)</th> : null}<th>On</th>{a.selfApp ? <><th>Latest version</th><th>Minimum version</th></> : null}<th>Detected</th></tr></thead><tbody>
+    <table className="mt"><thead><tr><th>Platform</th><th>Link (app store page or any https link)</th>{!a.selfApp ? <th>Open the installed app (optional)</th> : null}<th>On</th>{a.selfApp ? <><th>Latest version</th><th>Minimum version</th></> : null}<th>Detected</th></tr></thead><tbody>
       {(['android', 'ios', 'web'] as const).map(p => <tr key={p}>
         <td><b>{p === 'android' ? 'Android' : p === 'ios' ? 'iPhone' : 'Web'}</b></td>
         <td><input style={{ width: '100%' }} value={a[p].url} onChange={e => link(p, 'url', e.target.value.trim())} placeholder="https://…" /></td>
@@ -128,7 +128,7 @@ export function AppFamily() {
         <label>Top-corner icon<select value={cur().topIcon ?? 'library'} onChange={e => patch({ topIcon: e.target.value })}>{['library', 'spark', 'home', 'plus', 'loops', 'film', 'bell', 'user'].map(i => <option key={i} value={i}>{codeWord(i)}</option>)}</select></label>
         <LogoField label="Top-corner image (replaces the icon)" value={cur().topImageUrl} onChange={u => patch({ topImageUrl: u })} />
         <label>Top-corner label (screen readers)<input value={cur().topLabel ?? ''} onChange={e => patch({ topLabel: e.target.value })} /></label>
-        <label>Button text (blank = "Get it on Google Play" / "Download on the App Store")<input value={cur().openLabel ?? ''} onChange={e => patch({ openLabel: e.target.value })} /></label>
+        <label>Button text (blank = "Get the Android app" / "Get the iPhone app")<input value={cur().openLabel ?? ''} onChange={e => patch({ openLabel: e.target.value })} /></label>
       </div>
       <div className="row mt" style={{ gap: 8, alignItems: 'center' }}>
         <label className="row" style={{ gap: 6 }}><input type="checkbox" checked={cur().showTagline !== false} onChange={e => patch({ showTagline: e.target.checked })} /> Show taglines</label>

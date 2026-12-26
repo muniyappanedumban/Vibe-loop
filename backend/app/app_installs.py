@@ -34,8 +34,8 @@ def validate(objective: str, creative: dict):
     import re
     links = {k: creative.get(k) for k in STORES if creative.get(k)}
     for k, v in links.items():
-        if not re.match(STORES[k], str(v)): raise HTTPException(400, f"{k} must be a Play Store / App Store link")
-    if objective == "app_installs" and not links: raise HTTPException(400, "Add the link to your app on Google Play, the App Store or both")
+        if not re.match(STORES[k], str(v)): raise HTTPException(400, f"{k} must be a link to the app's page in the phone's app store")
+    if objective == "app_installs" and not links: raise HTTPException(400, "Add the link to your app's store page for Android, iPhone or both")
 
 def fraud(db: Session, adv_id: str, ev: dict, user: M.User | None, cid: str | None, how: str, click_at: int | None, at: int) -> str | None:
     """Reason to reject an install / first-open event, or None."""

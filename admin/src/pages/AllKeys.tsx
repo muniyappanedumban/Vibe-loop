@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { Off } from '../TurnOn';
+import { OutsideHealth } from './OutsideHealth';
 
 type Item = { id: string; section: string; title: string; controlledIn: 'admin' | 'server' | 'build'; editable: boolean; configured: boolean | null;
   enabled?: boolean | null; mode?: string | null; updatedAt?: number | null; usedFor?: string; secrets?: Record<string, string | null>; gaps: string[]; lastDay?: string | null; person?: { handle: string; name: string } | null; required?: boolean; optional?: boolean; without?: string };
@@ -108,6 +109,7 @@ export function AllKeys() {
               </tr>)}</tbody></table></div>;
         })}
       </Card>
+      <OutsideHealth titles={Object.fromEntries((d?.items ?? []).map(i => [i.id, i.title]))} />
       <Card title="Import key files">
         <p className="muted small">Pick files from your keys folder (e.g. msg91.txt, razorpay-test.txt, expo-access-token.txt). They are read in this browser only; you see a masked preview and nothing is saved until you press Save. Server <code>.env</code> files and signing keys (<code>.p8</code>, keystores) are refused on purpose. Empty fields never overwrite saved ones.</p>
         <input type="file" multiple accept=".txt,.csv,.env,.p8" onChange={e => read(e.target.files)} />
