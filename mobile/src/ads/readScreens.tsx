@@ -68,7 +68,7 @@ function CampaignActions({ campaign, can, hold, onChanged }: { hold?: boolean; c
       <Text style={T.body}>{ACTION_WORDS[ask].confirm}</Text>
       <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm }}>
         <Btn small title={ACTION_WORDS[ask].button} disabled={busy} onPress={() => go(ask)} />
-        <Btn small kind="ghost" title="Keep it as it is" disabled={busy} onPress={() => { setAsk(null); setErr(null); }} />
+        <Btn small kind="ghost" title={$t("app.ads.readScreens.keep_it_as_it_is", "Keep it as it is")} disabled={busy} onPress={() => { setAsk(null); setErr(null); }} />
       </View>
     </> : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
       {acts.map(a => <Btn key={a} small kind={a === 'cancel' ? 'danger' : 'ghost'} title={ACTION_WORDS[a].button} onPress={() => { setErr(null); setAsk(a); }} />)}
@@ -97,20 +97,20 @@ function BudgetChange({ campaign, can, owner, onChanged }: { campaign: Campaign;
     finally { setBusy(false); }
   };
   return <Card>
-    <Text style={T.h3}>Budget</Text>
+    <Text style={T.h3}>{$t("app.ads.readScreens.budget", "Budget")}</Text>
     <Fx on={moBudget} kind="slide" trigger={campaign.budget} changesOnly><Text style={T.small}>{rupees(campaign.budget)} · spent {rupees(campaign.spent)}{owner ? '' : ' · you can lower it; only the owner can raise it'}</Text></Fx>
-    {!open ? <Btn small kind="ghost" title="Change budget" onPress={() => { setOpen(true); setMsg(null); }} /> : ask ? <>
-      <Text style={[T.body, { marginTop: S.sm }]}>{ask.raise ? 'Raise' : 'Lower'} the budget from {rupees(campaign.budget)} to {rupees(ask.paise)}?{ask.raise ? ' More can be spent from your wallet.' : ''}</Text>
+    {!open ? <Btn small kind="ghost" title={$t("app.ads.readScreens.change_budget", "Change budget")} onPress={() => { setOpen(true); setMsg(null); }} /> : ask ? <>
+      <Text style={[T.body, { marginTop: S.sm }]}>{(ask.raise ? $t("app.ads.readScreens.raise_budget", "Raise the budget from {from} to {to}? More can be spent from your wallet.") : $t("app.ads.readScreens.lower_budget", "Lower the budget from {from} to {to}?")).replace('{from}', () => rupees(campaign.budget)).replace('{to}', () => rupees(ask.paise))}</Text>
       <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm }}>
         <Btn small title={ask.raise ? 'Raise budget' : 'Lower budget'} disabled={busy} onPress={send} />
-        <Btn small kind="ghost" title="Keep it as it is" disabled={busy} onPress={() => setAsk(null)} />
+        <Btn small kind="ghost" title={$t("app.ads.readScreens.keep_it_as_it_is", "Keep it as it is")} disabled={busy} onPress={() => setAsk(null)} />
       </View>
     </> : <>
-      <TextInput value={text} onChangeText={setText} keyboardType="decimal-pad" placeholder="New budget in ₹" accessibilityLabel="New budget in rupees" maxLength={12} style={[T.body, { paddingVertical: S.sm }]} />
-      <TextInput value={why} onChangeText={setWhy} placeholder="Why (shown in your notices)" accessibilityLabel="Reason for the change" maxLength={300} style={[T.body, { paddingVertical: S.sm }]} />
+      <TextInput value={text} onChangeText={setText} keyboardType="decimal-pad" placeholder={$t("app.ads.readScreens.new_budget_in", "New budget in ₹")} accessibilityLabel={$t("app.ads.readScreens.new_budget_in_rupees", "New budget in rupees")} maxLength={12} style={[T.body, { paddingVertical: S.sm }]} />
+      <TextInput value={why} onChangeText={setWhy} placeholder={$t("app.ads.readScreens.why_shown_in_your_notices", "Why (shown in your notices)")} accessibilityLabel={$t("app.ads.readScreens.reason_for_the_change", "Reason for the change")} maxLength={300} style={[T.body, { paddingVertical: S.sm }]} />
       <View style={{ flexDirection: 'row', gap: S.sm }}>
-        <Btn small title="Next" onPress={check} />
-        <Btn small kind="ghost" title="Close" onPress={() => { setOpen(false); setMsg(null); }} />
+        <Btn small title={$t("app.ads.readScreens.next", "Next")} onPress={check} />
+        <Btn small kind="ghost" title={$t("app.ads.readScreens.close", "Close")} onPress={() => { setOpen(false); setMsg(null); }} />
       </View>
     </>}
     {msg ? <Text style={[T.small, { marginTop: S.xs }]} accessibilityLiveRegion="polite">{msg}</Text> : null}
@@ -138,26 +138,26 @@ export function CampaignDetail({ campaign, onBack }: { campaign: Campaign; onBac
     <CampaignActions campaign={now} can={acct.data?.can} hold={hold} onChanged={setNow} />
     {budgetOn(feats.data) && acct.data ? <BudgetChange campaign={now} can={acct.data.can} owner={org.data ? canSetStage(org.data) : false} onChanged={setNow} /> : null}
     {c.data ? <Card>
-      <Row label="Goal" value={statusLabel(c.data.objective)} />
-      <Row label="Budget" value={rupees(c.data.budget)} />
-      {c.data.dailyCap ? <Row label="A day at most" value={rupees(c.data.dailyCap)} /> : null}
-      <Row label="Spent" value={rupees(c.data.spent)} />
-      <Row label="Runs" value={`${dayText(c.data.startAt)} to ${dayText(c.data.endAt)}`} />
+      <Row label={$t("app.ads.readScreens.goal", "Goal")} value={statusLabel(c.data.objective)} />
+      <Row label={$t("app.ads.readScreens.budget", "Budget")} value={rupees(c.data.budget)} />
+      {c.data.dailyCap ? <Row label={$t("app.ads.readScreens.a_day_at_most", "A day at most")} value={rupees(c.data.dailyCap)} /> : null}
+      <Row label={$t("app.ads.readScreens.spent", "Spent")} value={rupees(c.data.spent)} />
+      <Row label={$t("app.ads.readScreens.runs", "Runs")} value={`${dayText(c.data.startAt)} to ${dayText(c.data.endAt)}`} />
       {c.data.reviewNote ? <Text style={[T.small, { marginTop: S.xs }]}>{c.data.reviewNote}</Text> : null}
     </Card> : null}
     {r.data ? <Card>
       <Text style={T.tiny}>{r.data.label.toUpperCase()}</Text>
       <Text style={T.h2}>{r.data.measured ? countOrDash(r.data.count) : '—'}</Text>
-      {r.data.costPer != null ? <Text style={T.small}>{rupees(r.data.costPer)} each</Text> : null}
-      {r.data.valuePaise && r.data.returnOnSpend != null ? <Text style={T.small}>Return on ad spend {r.data.returnOnSpend}× · {rupees(r.data.valuePaise)} in results you reported</Text> : null}
+      {r.data.costPer != null ? <Text style={T.small}>{$t("app.ads.readScreens.n_each", "{amount} each").replace('{amount}', () => rupees(r.data!.costPer!))}</Text> : null}
+      {r.data.valuePaise && r.data.returnOnSpend != null ? <Text style={T.small}>{$t("app.ads.readScreens.return_on_spend", "Return on ad spend {n}× · {amount} in results you reported").replace('{n}', () => String(r.data!.returnOnSpend)).replace('{amount}', () => rupees(r.data!.valuePaise!))}</Text> : null}
       {r.data.note ? <Text style={T.small}>{r.data.note}</Text> : null}
     </Card> : null}
     {rep.data && tot ? <Card>
-      <Row label="Impressions" value={countOrDash(rep.data.impressions)} />
-      <Row label="Clicks" value={countOrDash(rep.data.clicks)} />
-      <Row label="Click rate" value={ctrText(rep.data.impressions, rep.data.clicks)} />
-      <Row label="Reach" value={countOrDash(rep.data.reach) + fw(reachWord(now.status, shut))} />
-      {rep.data.refunded ? <Row label="Refunded" value={rupees(rep.data.refunded)} /> : null}
+      <Row label={$t("app.ads.readScreens.impressions", "Impressions")} value={countOrDash(rep.data.impressions)} />
+      <Row label={$t("app.ads.readScreens.clicks", "Clicks")} value={countOrDash(rep.data.clicks)} />
+      <Row label={$t("app.ads.readScreens.click_rate", "Click rate")} value={ctrText(rep.data.impressions, rep.data.clicks)} />
+      <Row label={$t("app.ads.readScreens.reach", "Reach")} value={countOrDash(rep.data.reach) + fw(reachWord(now.status, shut))} />
+      {rep.data.refunded ? <Row label={$t("app.ads.readScreens.refunded", "Refunded")} value={rupees(rep.data.refunded)} /> : null}
       {rep.data.metricsNote ? <Text style={T.small}>{rep.data.metricsNote}</Text> : null}
       {(rep.data.byDay ?? []).slice(-14).reverse().map(d => <Row key={d.day} label={d.day + fw(dayWord(d.day, shut))} value={`${num(d.impressions)} seen · ${d.clicks} clicks · ${rupees(d.spend)}`} />)}
     </Card> : null}
@@ -178,7 +178,7 @@ function LeadsView({ onBack }: { onBack: () => void }) {
     finally { setBusy(false); }
   };
   return <Screen>
-    <Fx on={moLead && !!q.data?.leads.length} kind="pop" trigger={q.data?.leads.length}><Header title="Leads" sub={q.data ? `Kept for ${q.data.retentionDays} days` : undefined} onBack={onBack} /></Fx>
+    <Fx on={moLead && !!q.data?.leads.length} kind="pop" trigger={q.data?.leads.length}><Header title={$t("app.ads.readScreens.leads", "Leads")} sub={q.data ? `Kept for ${q.data.retentionDays} days` : undefined} onBack={onBack} /></Fx>
     <OutreachLeads />
     <Wait q={q} />
     {q.data && !q.data.leads.length ? <Note text="No leads yet." /> : null}
@@ -186,10 +186,10 @@ function LeadsView({ onBack }: { onBack: () => void }) {
       <Text style={T.body}>{leadLine(l.fields)}</Text>
       <Text style={T.small}>{dayText(l.at)} · {STAGE_LABEL[stageOf({ stage: stages[l.id] ?? l.stage })]}</Text>
       {owner && l.stage !== undefined ? (ask?.id === l.id ? <View style={{ marginTop: S.xs }}>
-        <Text style={T.small}>Mark this lead as {STAGE_LABEL[stageOf({ stage: ask.stage })]}?</Text>
+        <Text style={T.small}>{$t("app.ads.readScreens.mark_lead", "Mark this lead as {stage}?").replace('{stage}', () => STAGE_LABEL[stageOf({ stage: ask.stage })])}</Text>
         <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.xs }}>
-          <Btn small title="Yes, change it" disabled={busy} onPress={() => save(l.id, ask.stage)} />
-          <Btn small kind="ghost" title="No" disabled={busy} onPress={() => setAsk(null)} />
+          <Btn small title={$t("app.ads.readScreens.yes_change_it", "Yes, change it")} disabled={busy} onPress={() => save(l.id, ask.stage)} />
+          <Btn small kind="ghost" title={$t("app.ads.readScreens.no", "No")} disabled={busy} onPress={() => setAsk(null)} />
         </View>
       </View> : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginTop: S.xs }}>
         {STAGES.filter(st => st !== stageOf({ stage: stages[l.id] ?? l.stage })).map(st => <Btn key={st} small kind="ghost" title={STAGE_LABEL[st]} onPress={() => setAsk({ id: l.id, stage: st })} />)}
@@ -209,12 +209,12 @@ function InvoiceView({ iid, onBack }: { iid: string; onBack: () => void }) {
     <Wait q={q} />
     {i ? <Card>
       {i.seller ? <Text style={T.small}>{i.seller.legalName} · GSTIN {i.seller.gstin}</Text> : null}
-      {i.buyer ? <Text style={T.small}>To {i.buyer.name}{i.buyer.gstin ? ` · GSTIN ${i.buyer.gstin}` : ''}</Text> : null}
-      {i.placeOfSupply ? <Text style={T.small}>Place of supply {i.placeOfSupply}{i.sac ? ` · SAC ${i.sac}` : ''}</Text> : null}
+      {i.buyer ? <Text style={T.small}>{$t("app.ads.readScreens.to_buyer", "To {name}").replace('{name}', () => i.buyer!.name)}{i.buyer.gstin ? ` · GSTIN ${i.buyer.gstin}` : ''}</Text> : null}
+      {i.placeOfSupply ? <Text style={T.small}>{$t("app.ads.readScreens.place_of_supply", "Place of supply {place}").replace('{place}', () => i.placeOfSupply!)}{i.sac ? ` · SAC ${i.sac}` : ''}</Text> : null}
       {(i.lines ?? []).map((ln, k) => <Row key={k} label={`${ln.description} ${rateText(ln.rateBps)}`} value={rupees(ln.taxable)} />)}
-      <Row label="Taxable" value={rupees(i.taxable)} />
+      <Row label={$t("app.ads.readScreens.taxable", "Taxable")} value={rupees(i.taxable)} />
       {taxRows(i).map(t => <Row key={t.label} label={t.label} value={rupees(t.amount)} />)}
-      <Row label="Total" value={rupees(i.gross)} />
+      <Row label={$t("app.ads.readScreens.total", "Total")} value={rupees(i.gross)} />
     </Card> : null}
   </Screen>;
 }
@@ -223,7 +223,7 @@ function InvoicesView({ onBack }: { onBack: () => void }) {
   const q = useLoad<Invoice[]>(loadInvoices); const [open, setOpen] = useState<string | null>(null);
   if (open) return <InvoiceView iid={open} onBack={() => setOpen(null)} />;
   return <Screen>
-    <Header title="Invoices" onBack={onBack} />
+    <Header title={$t("app.ads.readScreens.invoices", "Invoices")} onBack={onBack} />
     <Wait q={q} />
     {q.data && !q.data.length ? <Note text="No invoices yet." /> : null}
     {q.data?.map(i => <Pressable key={i.id} onPress={() => setOpen(i.id)} accessibilityRole="button" accessibilityLabel={`Invoice ${i.number}, ${rupees(i.gross)}`}>
@@ -237,11 +237,11 @@ export function ReportsView({ onBack }: { onBack: () => void }) {
   const pick = open ? q.data?.find(c => c.id === open) : null;
   if (pick) return <CampaignDetail campaign={pick} onBack={() => setOpen(null)} />;
   return <Screen>
-    <Header title="Reports" sub="Pick a campaign to see its numbers" onBack={onBack} />
+    <Header title={$t("app.ads.readScreens.reports", "Reports")} sub={$t("app.ads.readScreens.pick_a_campaign_to_see_its_numbers", "Pick a campaign to see its numbers")} onBack={onBack} />
     <Wait q={q} />
     {q.data && !q.data.length ? <LoadState empty="No campaigns yet." {...nextStep({ route: 'BusinessCampaignNew', title: $t('app.next.ad', 'Make an ad') })} /> : null}
     {q.data?.map(c => <Pressable key={c.id} onPress={() => setOpen(c.id)} accessibilityRole="button" accessibilityLabel={`${c.name}, report`}>
-      <Card><Text style={T.h3}>{c.name}</Text><Text style={T.small}>{countOrDash(c.impressions)} seen · {countOrDash(c.clicks)} clicks · {rupees(c.spent)}</Text></Card>
+      <Card><Text style={T.h3}>{c.name}</Text><Text style={T.small}>{$t("app.ads.readScreens.seen_clicks", "{seen} seen · {clicks} clicks").replace('{seen}', () => countOrDash(c.impressions)).replace('{clicks}', () => countOrDash(c.clicks))} · {rupees(c.spent)}</Text></Card>
     </Pressable>)}
   </Screen>;
 }
@@ -254,12 +254,12 @@ export function CreativesView({ onBack }: { onBack: () => void }) {
     .catch((e: unknown) => setErr(e instanceof ApiError ? e.message : 'Could not load. Check your connection.')); }, []);
   useEffect(() => { more(null); }, [more]);
   return <Screen>
-    <Header title="Creatives" onBack={onBack} />
+    <Header title={$t("app.ads.readScreens.creatives", "Creatives")} onBack={onBack} />
     <AdPicture />
     {err ? <Note text={err} retry={() => more(rows.length ? next : null)} /> : !done ? <LoadState loading /> : null}
     {done && !rows.length ? <LoadState empty="No creatives yet." {...nextStep({ route: 'BusinessCampaignNew', title: $t('app.next.ad', 'Make an ad') })} /> : null}
     {rows.map(c => <Card key={c.id}><Text style={T.h3}>{c.headline || c.title || c.format || c.kind || c.id}</Text><Text style={T.small}>{statusText(c.status)} · {dayText(c.at)}</Text></Card>)}
-    {next ? <Btn small kind="ghost" title="Show more" onPress={() => more(next)} /> : null}
+    {next ? <Btn small kind="ghost" title={$t("app.ads.readScreens.show_more", "Show more")} onPress={() => more(next)} /> : null}
   </Screen>;
 }
 
@@ -267,16 +267,16 @@ export function CreativesView({ onBack }: { onBack: () => void }) {
 function BillingView({ onBack }: { onBack: () => void }) {
   const q = useLoad<Billing>(loadBilling); const b = q.data;
   return <Screen>
-    <Header title="Billing summary" onBack={onBack} />
+    <Header title={$t("app.ads.readScreens.billing_summary", "Billing summary")} onBack={onBack} />
     <Wait q={q} />
     {b ? <Card>
-      <Row label="Wallet" value={rupees(b.wallet)} />
-      <Row label="Can spend now" value={rupees(b.spendable)} />
-      {b.setAside != null ? <><Row label="Set aside for your campaigns" value={rupees(b.setAside)} /><Row label="Free for a new campaign" value={rupees(b.freeForNew ?? 0)} /></> : null}
-      {b.spentThisMonth != null ? <Row label="Spent this month" value={rupees(b.spentThisMonth)} /> : null}
-      {b.spendLimitMonth ? <Row label="Month limit" value={rupees(b.spendLimitMonth)} /> : null}
-      {b.limitLeft != null && b.spendLimitMonth ? <Row label="Left this month" value={rupees(b.limitLeft)} /> : null}
-      {b.creditLimit ? <Row label="Credit" value={rupees(b.creditLimit)} /> : null}
+      <Row label={$t("app.ads.readScreens.wallet", "Wallet")} value={rupees(b.wallet)} />
+      <Row label={$t("app.ads.readScreens.can_spend_now", "Can spend now")} value={rupees(b.spendable)} />
+      {b.setAside != null ? <><Row label={$t("app.ads.readScreens.set_aside_for_your_campaigns", "Set aside for your campaigns")} value={rupees(b.setAside)} /><Row label={$t("app.ads.readScreens.free_for_a_new_campaign", "Free for a new campaign")} value={rupees(b.freeForNew ?? 0)} /></> : null}
+      {b.spentThisMonth != null ? <Row label={$t("app.ads.readScreens.spent_this_month", "Spent this month")} value={rupees(b.spentThisMonth)} /> : null}
+      {b.spendLimitMonth ? <Row label={$t("app.ads.readScreens.month_limit", "Month limit")} value={rupees(b.spendLimitMonth)} /> : null}
+      {b.limitLeft != null && b.spendLimitMonth ? <Row label={$t("app.ads.readScreens.left_this_month", "Left this month")} value={rupees(b.limitLeft)} /> : null}
+      {b.creditLimit ? <Row label={$t("app.ads.readScreens.credit", "Credit")} value={rupees(b.creditLimit)} /> : null}
       <Text style={T.small}>{b.gstOn ? (b.gstin ? `GST invoices to GSTIN ${b.gstin}` : 'GST is added to invoices') : 'GST is not added'}</Text>
     </Card> : null}
   </Screen>;
@@ -289,17 +289,17 @@ export function AdLibraryView({ onBack }: { onBack: () => void }) {
     .catch((e: unknown) => setErr(e instanceof ApiError ? e.message : 'Could not load. Check your connection.')); }, [find]);
   useEffect(() => { go(null); }, []);      // eslint-disable-line react-hooks/exhaustive-deps
   return <Screen>
-    <Header title="Ad library" sub={got?.note} onBack={onBack} />
-    <TextInput value={find} onChangeText={setFind} onSubmitEditing={() => go(null)} placeholder="Find a business" accessibilityLabel="Find a business" maxLength={80} returnKeyType="search" style={[T.body, { paddingVertical: S.sm }]} />
+    <Header title={$t("app.ads.readScreens.ad_library", "Ad library")} sub={got?.note} onBack={onBack} />
+    <TextInput value={find} onChangeText={setFind} onSubmitEditing={() => go(null)} placeholder={$t("app.ads.readScreens.find_a_business", "Find a business")} accessibilityLabel={$t("app.ads.readScreens.find_a_business", "Find a business")} maxLength={80} returnKeyType="search" style={[T.body, { paddingVertical: S.sm }]} />
     {err ? <Note text={err} retry={() => go(null)} /> : !got ? <LoadState loading /> : null}
     {got && !got.ads.length ? <Note text="No ads found." /> : null}
     {got?.ads.map(a => <Card key={a.campaignId}>
       <Text style={T.h3}>{a.sponsor}{a.verified ? ' · verified' : ''}</Text>
-      <Text style={T.small}>{a.running ? 'Running' : 'Ended'} · {dayText(a.startAt)} to {dayText(a.endAt)}</Text>
+      <Text style={T.small}>{a.running ? $t("app.ads.readScreens.running", "Running") : $t("app.ads.readScreens.ended", "Ended")} · {$t("app.ads.readScreens.from_to", "{from} to {to}").replace('{from}', () => dayText(a.startAt)).replace('{to}', () => dayText(a.endAt))}</Text>
       {a.creatives.slice(0, 1).map((c, k) => <Text key={k} style={T.body}>{c.headline || c.title || c.body || ''}</Text>)}
       <Text style={T.small}>{[a.impressionsRange && `${a.impressionsRange} seen`, a.spendRange && `${a.spendRange} spent`].filter(Boolean).join(' · ')}</Text>
     </Card>)}
-    {got?.next ? <Btn small kind="ghost" title="Show more" onPress={() => go(got.next)} /> : null}
+    {got?.next ? <Btn small kind="ghost" title={$t("app.ads.readScreens.show_more", "Show more")} onPress={() => go(got.next)} /> : null}
   </Screen>;
 }
 
@@ -308,13 +308,13 @@ export function AiView({ onBack }: { onBack: () => void }) {
   const list = useLoad<Campaign[]>(loadCampaigns); const [open, setOpen] = useState<string | null>(null);
   const tips = useLoad<{ enabled: boolean; items: Suggestion[] } | null>(() => (open ? loadSuggestions(open) : Promise.resolve(null)), [open]);
   if (open) return <Screen>
-    <Header title="RAJI insights" sub={list.data?.find(c => c.id === open)?.name} onBack={() => setOpen(null)} />
+    <Header title={$t("app.ads.readScreens.raji_insights", "RAJI insights")} sub={list.data?.find(c => c.id === open)?.name} onBack={() => setOpen(null)} />
     <Wait q={tips} />
     {tips.data && (!tips.data.enabled || !tips.data.items.length) ? <Note text="No suggestions for this campaign right now." /> : null}
     {tips.data?.items.map((t, k) => <Card key={k}><Text style={T.h3}>{t.title}</Text><Text style={T.small}>{t.explain}</Text></Card>)}
   </Screen>;
   return <Screen>
-    <Header title="RAJI insights" sub="Pick a campaign" onBack={onBack} />
+    <Header title={$t("app.ads.readScreens.raji_insights", "RAJI insights")} sub={$t("app.ads.readScreens.pick_a_campaign", "Pick a campaign")} onBack={onBack} />
     <Wait q={list} />
     {list.data?.map(c => <Pressable key={c.id} onPress={() => setOpen(c.id)} accessibilityRole="button" accessibilityLabel={`${c.name}, insights`}><Card><Text style={T.h3}>{c.name}</Text></Card></Pressable>)}
   </Screen>;
@@ -332,7 +332,7 @@ export function LearnView({ onBack }: { onBack: () => void }) {
   </Screen>;
   const items = [...(a.data?.items ?? []), ...(b.data?.items ?? [])];
   return <Screen>
-    <Header title="Learn" onBack={onBack} />
+    <Header title={$t("app.ads.readScreens.learn", "Learn")} onBack={onBack} />
     {a.err && b.err ? <Note text={a.err} retry={() => { a.run(); b.run(); }} /> : !a.data && !b.data ? <LoadState loading /> : null}
     {a.data && b.data && !items.length ? <Note text="No guides yet." /> : null}
     {items.map(g => <Pressable key={g.slug} onPress={() => setOpen(g.slug)} accessibilityRole="button" accessibilityLabel={g.title}><Card><Text style={T.h3}>{g.title}</Text>{g.summary ? <Text style={T.small}>{g.summary}</Text> : null}</Card></Pressable>)}
@@ -350,13 +350,13 @@ export function NoticesView({ onBack }: { onBack: () => void }) {
   const open = (n: BizNotice) => { if (n.read) return; setRows(x => x.map(y => (y.id === n.id ? { ...y, read: true } : y)));
     markNoticeRead(n.id).catch(() => setRows(x => x.map(y => (y.id === n.id ? { ...y, read: false } : y)))); };   // a failed mark shows it unread again
   return <Screen>
-    <Header title="Notifications" onBack={onBack} />
+    <Header title={$t("app.ads.readScreens.notifications", "Notifications")} onBack={onBack} />
     {err ? <Note text={err} retry={() => more(rows.length ? next : null)} /> : !done ? <LoadState loading /> : null}
     {done && !rows.length ? <Note text="No notifications yet." /> : null}
     {rows.map(n => <Pressable key={n.id} onPress={() => open(n)} accessibilityRole="button" accessibilityLabel={`${n.read ? '' : 'Unread. '}${n.title}`}>
       <Card><Text style={[T.h3, { opacity: n.read ? 0.7 : 1 }]}>{n.title}</Text>{n.body ? <Text style={T.small}>{n.body}</Text> : null}<Text style={T.small}>{dayText(n.at)}</Text></Card>
     </Pressable>)}
-    {next != null ? <Btn small kind="ghost" title="Show more" onPress={() => more(next)} /> : null}
+    {next != null ? <Btn small kind="ghost" title={$t("app.ads.readScreens.show_more", "Show more")} onPress={() => more(next)} /> : null}
   </Screen>;
 }
 

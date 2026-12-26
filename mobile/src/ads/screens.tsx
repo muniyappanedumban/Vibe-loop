@@ -118,7 +118,7 @@ export function CampaignsScreen() {
           <SpendBar sky={sky} spent={c.spent} budget={c.budget} />
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
             <Text style={[sky.type.small, { color: sky.c.ink }]}>{isFreeAd(c as any) ? $t('app.ads.plain.free_short', 'Free ad, no money taken') : `${rupees(c.spent)} of ${rupees(c.budget)}`}</Text>
-            {c.impressions != null ? <Text style={[sky.type.small, { color: sky.c.inkSoft }]}>{num(c.impressions)} seen</Text> : null}
+            {c.impressions != null ? <Text style={[sky.type.small, { color: sky.c.inkSoft }]}>{$t("app.ads.screens.n_seen", "{n} seen").replace('{n}', () => num(c.impressions!))}</Text> : null}
           </View>
           {c.reviewNote ? <Text style={[sky.type.small, { color: sky.c.inkSoft, marginTop: 4 }]}>{c.reviewNote}</Text> : null}
         </Card>
@@ -151,13 +151,13 @@ export function BillingScreen() {
   if (sky) return (
     <Screen>
       <Header title={$t('app.ads.screens.billing', 'Billing')} back={false} />
-      {account.data ? <Hero sky={sky} label="Available" value={rupees(account.data.wallet)} sub={$t('app.ads.screens.prepaid', 'Prepaid. It pays for ads only.')} /> : null}
+      {account.data ? <Hero sky={sky} label={$t("app.ads.screens.available", "Available")} value={rupees(account.data.wallet)} sub={$t('app.ads.screens.prepaid', 'Prepaid. It pays for ads only.')} /> : null}
       {account.err ? <Notice text={account.err} /> : null}
       {invoices.err ? <Notice text={invoices.err} /> : null}
       {invoices.data && invoices.data.length === 0 ? <Notice text={$t('app.ads.screens.no_invoices', 'No invoices yet. They appear after your first payment.')} /> : null}
       {invoices.data?.length ? <Card>{invoices.data.map((i, n) => (
         <View key={i.id} style={{ flexDirection: 'row', alignItems: 'center', gap: sky.space.md, paddingVertical: vsp(10), borderTopWidth: n ? 1 : 0, borderTopColor: sky.c.line }}>
-          <View style={{ flex: 1 }}><Text style={[sky.type.label, { color: sky.c.ink, fontWeight: '700' }]} numberOfLines={1}>Invoice {i.number}</Text>
+          <View style={{ flex: 1 }}><Text style={[sky.type.label, { color: sky.c.ink, fontWeight: '700' }]} numberOfLines={1}>{$t("app.ads.screens.invoice_n", "Invoice {n}").replace('{n}', () => String(i.number))}</Text>
             <Text style={[sky.type.small, { color: sky.c.inkSoft }]}>{i.month} · GST included</Text></View>
           <Text style={[sky.type.label, { color: sky.c.ink, fontWeight: '700' }]}>{rupees(i.gross)}</Text>
         </View>))}</Card> : null}
@@ -166,7 +166,7 @@ export function BillingScreen() {
   return (
     <Screen>
       <Header title={$t('app.ads.screens.billing', 'Billing')} back={false} />
-      {account.data ? <Card><Text style={T.tiny}>{$t('app.ads.screens.wallet', 'Wallet balance').toUpperCase()}</Text><Text style={T.h2}>{rupees(account.data.wallet)}</Text><Text style={T.small}>Prepaid. It pays for ads only.</Text></Card> : null}
+      {account.data ? <Card><Text style={T.tiny}>{$t('app.ads.screens.wallet', 'Wallet balance').toUpperCase()}</Text><Text style={T.h2}>{rupees(account.data.wallet)}</Text><Text style={T.small}>{$t("app.ads.screens.prepaid_it_pays_for_ads_only", "Prepaid. It pays for ads only.")}</Text></Card> : null}
       {account.err ? <Notice text={account.err} /> : null}
       {invoices.err ? <Notice text={invoices.err} /> : null}
       {invoices.data && invoices.data.length === 0 ? <Notice text={$t('app.ads.screens.no_invoices', 'No invoices yet. They appear after your first payment.')} /> : null}

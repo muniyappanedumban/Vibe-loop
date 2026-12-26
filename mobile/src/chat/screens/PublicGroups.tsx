@@ -26,7 +26,7 @@ export function PublicGroups({ navigation, route }: any) {
   return <View style={{ flex: 1 }}><CScreen>
     <CHeader title={$t("app.chat.screens.PublicGroups.public_group_chats", "Public group chats")} sub={`Group chats anyone can find. Not the same as a ${LABEL_HOOD}.`} />
     <CInput label={$t("app.chat.screens.PublicGroups.search", "Search")} value={q} onChangeText={setQ} placeholder={$t("app.chat.screens.PublicGroups.name_or_what_it_s_about", "Name or what it's about")} maxLength={60} />
-    {near ? <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}><View style={{ width: 90 }}><CInput label={$t("app.chat.screens.PublicGroups.state", "State")} value={st} onChangeText={setSt} placeholder="TN" maxLength={2} /></View><View style={{ flex: 1 }}><CInput label={$t("app.chat.screens.PublicGroups.city", "City")} value={city} onChangeText={setCity} maxLength={40} /></View></View> : null}
+    {near ? <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}><View style={{ width: 90 }}><CInput label={$t("app.chat.screens.PublicGroups.state", "State")} value={st} onChangeText={setSt} placeholder={$t("app.chat.screens.PublicGroups.tn", "TN")} maxLength={2} /></View><View style={{ flex: 1 }}><CInput label={$t("app.chat.screens.PublicGroups.city", "City")} value={city} onChangeText={setCity} maxLength={40} /></View></View> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
       <CChip label={$t("app.chat.screens.PublicGroups.all", "All")} active={!cat} onPress={() => setCat(null)} />{CATEGORIES.map(c => <CChip key={c} label={catLabel(c)} active={cat === c} onPress={() => setCat(c)} />)}
     </View>
