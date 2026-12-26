@@ -208,11 +208,14 @@ def trip_jobs(tid: str, u: M.User = Depends(current_user), db: Session = Depends
     from .lift import HOLE, _hide_about, along, metres
     from .models_lift import LiftTrip
     from .models_shop_drivers import ShopJob as J
+    from .shop_drivers import apart
     t = db.get(LiftTrip, tid)
     if not t or t.driver_id != u.id or t.state != "open" or not t.parcels: raise HTTPException(404, "Not found")
     if not (B.on(db, u, "shop") and B.on(db, u, "multiStop", None) and SA_open(db, t)): raise HTTPException(404, "Not available")
     near = B.settings(db)["multiStopM"]; e = near / 85_000; out = []
-    for j in db.scalars(select(J).where(J.state == "open", J.driver_id.is_(None), J.own_only.is_(False), J.work.in_(("stores", "food")), J.from_lat.between(t.lat0 - e, t.lat1 + e), J.from_lng.between(t.lng0 - e, t.lng1 + e)).order_by(J.at, J.id).limit(200)):
+    js = list(db.scalars(select(J).where(J.state == "open", J.driver_id.is_(None), J.own_only.is_(False), J.work.in_(("stores", "food")), J.from_lat.between(t.lat0 - e, t.lat1 + e), J.from_lng.between(t.lng0 - e, t.lng1 + e)).order_by(J.at, J.id).limit(200))); shut = {y for _, y in apart(db, [u.id], [x for j in js for x in (j.buyer_id, j.sender_id)])}
+    for j in js:
+        if u.id in (j.buyer_id, j.sender_id) or shut & {j.buyer_id, j.sender_id}: continue      # as in the usual list: one blocked the other, or it is their own order
         if j.to_lat is None or j.from_lat is None or (a := along(t.line, j.from_lat, j.from_lng, near)) is None: continue      # a store is a public place: exact
         # The customer's door is not. A driver can lay one trip after another beside it, so only the middle of its moved circle is ever compared (as in lift._open), and 2 km more still fit: nobody on the way is lost
         c = _hide_about(f"door:{j.buyer_id or ''}", [j.to_lat, j.to_lng]); z = along(t.line, *c, near + 2000)

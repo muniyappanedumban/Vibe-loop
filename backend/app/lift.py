@@ -216,10 +216,10 @@ def _place_name(s: str) -> str:
     from .geo_india import STATES
     ps = [x for x in s.split(",") if x.strip()]; ps = [y for x in (ps[1:] or ps) if (y := " ".join(w for w in x.split() if not re.search(r"\d", w))) and y.lower() != "india"]; big = {x[1].lower() for x in STATES}
     return next((x for x in reversed(ps) if x.lower() not in big), None) or (ps[-1] if ps else "A place on the map")
-def area_names(db: Session, ts: list[T]) -> dict[str, tuple[str, str]]:
-    """Where each drop starts and ends, for people it isn't settled with: the nearest post office of the square kilometre and its district, never the building. Two questions for the whole list."""
+def area_names(db: Session, ts: list[T] | list[O]) -> dict[str, tuple[str, str]]:
+    """Where each drop or each order starts and ends, for people it isn't settled with: the nearest post office of the square kilometre and its district, never the building. Two questions for the whole list."""
     from .geo_india import GeoDistrict, nearest_offices
-    sq = lambda a, b: (round(a, 2), round(b, 2)); ends = {t.id: (sq(t.from_lat, t.from_lng), sq(t.to_lat, t.to_lng)) for t in ts}; at = nearest_offices(db, [p for e in ends.values() for p in e])  # noqa: E731
+    sq = lambda a, b: (round(a, 2), round(b, 2)) if a is not None and b is not None else None; ends = {t.id: (sq(t.from_lat, t.from_lng), sq(t.to_lat, t.to_lng)) for t in ts}; at = nearest_offices(db, [p for e in ends.values() for p in e if p])  # noqa: E731
     ds = dict(db.execute(select(GeoDistrict.id, GeoDistrict.name).where(GeoDistrict.id.in_({t.district for t in ts if t.district and ends[t.id][0] not in at}))).all()) if ts else {}
     return {t.id: (at.get(ends[t.id][0]) or ds.get(t.district) or _place_name(t.from_name), at.get(ends[t.id][1]) or _place_name(t.to_name)) for t in ts}
 def on_the_way(db: Session, u: M.User, a: "Pt", b: "Pt", service: str, seats: int, at: int, women: bool, place: tuple, kg: int = 0) -> list[tuple[T, V, int]]:
@@ -262,6 +262,7 @@ def driver_card(db: Session, uid: str | None, v: V | None, full: bool, stars: di
     d, full = db.get(M.User, uid) if uid and not gone else None, full and not gone
     if not v: return None
     return {"name": _first(d), "avatar": d.avatar_social if d else None, **((stars if stars is not None else stars_of(db, {uid} if uid else set())).get(uid) or {"stars": None, "of": 0}), "vehicle": {"kind": v.kind, "name": v.name, "colour": v.colour, "seats": v.seats, **({"plate": C.decrypt(v.plate_enc) if v.plate_enc else None} if full else {})}, **({"id": uid} if full and d else {})}
+def _settled(o: O) -> bool: return any(s["to"] == "booked" for s in o.steps or [])      # both said yes at some time: only then the driver reads the person's own words for the places
 def order_json(db: Session, o: O, me: M.User) -> dict:
     """The same order for both sides; each sees only what is theirs."""
     person = o.person_id == me.id; both = o.state in L.HOLDS[1:] or o.state in ("done", "not_there") and o.driver_id is not None; v = db.get(V, o.vehicle_id) if o.vehicle_id else None; now = M.now_ms()
@@ -270,6 +271,7 @@ def order_json(db: Session, o: O, me: M.User) -> dict:
     d = {"id": o.id, "number": o.number, "side": "person" if person else "driver", "service": o.service, "state": o.state, "at": o.at, "seats": o.seats, "from": {"name": o.from_name, "lat": o.from_lat if map_ok else None, "lng": o.from_lng if map_ok else None, "text": x.get("from", "")}, "to": {"name": o.to_name, "lat": o.to_lat if map_ok else None, "lng": o.to_lng if map_ok else None, "text": x.get("to", "")}, "km": o.km, "far": o.far, "laterAt": o.later_at, "until": o.until_at,
          "price": o.price, "offer": o.offer, "tripId": o.trip_id, "women": o.women, "parcel": o.parcel or None, "why": o.why or None, "steps": [{"to": s["to"], "at": s["at"], "who": s["who"]} for s in o.steps or []], "live": LE.shown(o.live) if o.state in ("booked", "here", "riding") and o.begin_at < now + HOUR else None,
          "canCancel": o.state in ("asking", "paying", "booked", "here")}
+    if not person and not _settled(o): (d["from"]["name"], d["to"]["name"]) = area_names(db, [o])[o.id]; d["from"] |= (_rough(d["from"]["lat"], d["from"]["lng"]) or {}); d["to"] |= (_rough(d["to"]["lat"], d["to"]["lng"]) or {})
     if person:
         d |= {"fee": o.fee, "feeGst": o.fee_gst, "driver": driver_card(db, o.driver_id, v, both, gone=_left(db, me, o, o.driver_id)) if o.driver_id else None, "code": C.decrypt(o.code_enc) if o.code_enc and o.state in ("booked", "here") else None, "endCode": C.decrypt(o.end_code_enc) if o.end_code_enc and o.state in ("booked", "here", "riding") else None}
         if o.state == "asking":
@@ -306,7 +308,7 @@ def move(db: Session, o: O, to: str, who: str, by: str = "", why: str = "") -> O
     if old == "asking": db.execute(update(A).where(A.order_id == o.id, A.state.in_(("rang", "yes")), A.driver_id != (o.driver_id or "")).values(state="gone")); ring.stop(db, o.id)
     a, b = SAY.get(to, (None, None)); line = f"{o.number}: {o.from_name} to {o.to_name}" + (f". {why.strip()}" if why.strip() else "")
     if a and who != "P": tell(db, o.person_id, a, line, o.id)
-    if b and who != "D" and o.driver_id: tell(db, o.driver_id, b, line, o.id, "LiftWork")
+    if b and who != "D" and o.driver_id: tell(db, o.driver_id, b, line if _settled(o) else line.replace(f"{o.from_name} to {o.to_name}", " to ".join(area_names(db, [o])[o.id]), 1), o.id, "LiftWork")
     db.flush()
     for f in ON_STEP: f(db, o, old)
     return o
@@ -413,7 +415,8 @@ def ask(b: OrderIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
           offer=b.offer, women=b.women, parcel=b.parcel or {}, until_at=min(begin, now + rule(db, "liftPlanAskH", place=p) * HOUR) if later else now + rule(db, "liftAskMin", place=p) * MIN, state_code=place[0], district=place[1], steps=[{"to": "asking", "at": now, "who": "P", "by": u.id, "keep": LT.keep(db, u, b.service, place, mins, after)}]); db.add(o)
     try: db.flush()
     except IntegrityError: db.rollback(); return order_json(db, db.scalar(select(O).where(O.person_id == u.id, O.key == b.key)), u)      # the same tap twice
-    for x, v in who: db.add(A(order_id=o.id, driver_id=x.id, vehicle_id=v.id)); tell(db, x.id, "New parcel on your way" if b.service == "parcel" else "New lift request", f"{o.from_name} to {o.to_name}, {km} km", o.id, "LiftWork")
+    area = " to ".join(area_names(db, [o])[o.id])      # who is only asked reads the area, never the building
+    for x, v in who: db.add(A(order_id=o.id, driver_id=x.id, vehicle_id=v.id)); tell(db, x.id, "New parcel on your way" if b.service == "parcel" else "New lift request", f"{area}, {km} km", o.id, "LiftWork")
     db.flush(); ring.start(db, o.id, [x.id for x, _ in who], "lift", "LiftWork", {"id": o.id}, rule(db, "liftAnswerSec", place=p))
     for f in ON_STEP: f(db, o, "")
     out = order_json(db, o, u); db.commit(); return out
@@ -475,12 +478,12 @@ def _rough(a: float | None, b: float | None) -> dict | None: return None if a is
 @router.get("/lift/work")
 def work(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Requests that wait for this driver's answer, the soonest end first, and what is running. The door and the person's account are not in it."""
-    rows = db.execute(select(O, A, V).join(A, A.order_id == O.id).join(V, V.id == A.vehicle_id).where(A.driver_id == u.id, A.state.in_(("rang", "yes")), O.state == "asking", O.until_at > M.now_ms()).order_by(O.until_at).limit(50)).all(); out = []
+    rows = db.execute(select(O, A, V).join(A, A.order_id == O.id).join(V, V.id == A.vehicle_id).where(A.driver_id == u.id, A.state.in_(("rang", "yes")), O.state == "asking", O.until_at > M.now_ms()).order_by(O.until_at).limit(50)).all(); out = []; names = area_names(db, [o for o, _, _ in rows])
     for o, a, v in rows if on(db, u) else []:
         lim = limits(db, o.service, o.state_code, o.district)
         if not lim or not o.person_id or _hidden(db, u, db.get(M.User, o.person_id)): continue      # blocked, leaving or stopped since it rang: it is just gone
         n = o.seats if o.service == "way" else 1; t = db.get(T, o.trip_id) if o.trip_id else None; per = (t.per_km if t else v.per_km) or lim["least"]
-        out.append({"id": o.id, "answer": a.state, "service": o.service, "from": o.from_name, "to": o.to_name, "fromAt": _rough(o.from_lat, o.from_lng), "toAt": _rough(o.to_lat, o.to_lng), "km": o.km, "far": o.far, "seats": o.seats, "laterAt": o.later_at, "until": o.until_at, "offer": o.offer, "price": a.price, "suggest": fare(lim, min(max(per, lim["least"]), lim["most"]), o.km, n), "least": fare(lim, lim["least"], o.km, n), "most": fare(lim, lim["most"], o.km, n),
+        out.append({"id": o.id, "answer": a.state, "service": o.service, "from": names[o.id][0], "to": names[o.id][1], "fromAt": _rough(o.from_lat, o.from_lng), "toAt": _rough(o.to_lat, o.to_lng), "km": o.km, "far": o.far, "seats": o.seats, "laterAt": o.later_at, "until": o.until_at, "offer": o.offer, "price": a.price, "suggest": fare(lim, min(max(per, lim["least"]), lim["most"]), o.km, n), "least": fare(lim, lim["least"], o.km, n), "most": fare(lim, lim["most"], o.km, n),
                     "parcel": {k: v2 for k, v2 in (o.parcel or {}).items() if k in ("size", "kg", "what")} or None, "women": o.women, "person": {"name": _first(db.get(M.User, o.person_id) if o.person_id else None)}, "tripId": o.trip_id})
     from .map_shapes import map_tiles
     return {"map": map_tiles(db), "asked": out, "running": [order_json(db, o, u) for o in db.scalars(select(O).where(O.driver_id == u.id, O.state.in_(L.HOLDS[1:])).order_by(O.begin_at).limit(50))]}
