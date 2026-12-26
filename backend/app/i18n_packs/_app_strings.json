@@ -28824,5 +28824,22 @@
   "app.chat.MsgMenu.delete": "Delete",
   "app.chat.screens.Chats.ask_raji": "Ask RAJI",
   "app.chat.screens.Chats.ask_raji_sealed": "Take this text out of the encrypted chat?",
-  "app.chat.screens.Chats.ask_raji_note": "RAJI is not part of this chat. If you ask, the text of this one message goes to our server, so RAJI can answer you. Nothing else from the chat goes with it."
+  "app.chat.screens.Chats.ask_raji_note": "RAJI is not part of this chat. If you ask, the text of this one message goes to our server, so RAJI can answer you. Nothing else from the chat goes with it.",
+  "app.shop.FoodFind.title": "Food near me",
+  "app.shop.FoodFind.sub": "By cuisine, veg, open now",
+  "app.shop.FoodFind.collect_near": "Collect near me",
+  "app.shop.FoodFind.collect_sub": "Order here, fetch it yourself",
+  "app.shop.FoodFind.mark": "Food mark",
+  "app.shop.FoodFind.cuisine": "Cuisine",
+  "app.shop.FoodFind.ask": "A place or a dish",
+  "app.shop.FoodFind.food_only": "Only food",
+  "app.shop.FoodFind.none": "Nothing fits this near. Look further away or choose less.",
+  "app.shop.FoodFind.collect_now": "You can collect now",
+  "app.shop.FoodFind.open": "Open now",
+  "app.shop.FoodFind.collect": "I collect it",
+  "app.shop.FoodFind.table": "Takes bookings",
+  "app.shop.FoodFind.said": "The store marks its dishes. Dishes without a mark are left out.",
+  "app.shop.FoodFind.mine": "What do you cook?",
+  "app.shop.FoodFind.mine_note": "People find you by this. Choose up to {n}. Sell no food? Leave it empty.",
+  "app.shop.FoodFind.most": "At most {n}"
 }
