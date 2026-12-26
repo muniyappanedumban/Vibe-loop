@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppState, Platform, Text, View, useWindowDimensions } from 'react-native';
 import { useSession } from '../../lib/api';
 import { t as $t, useConfig } from '../../lib/config';
+import { confirm } from '../../lib/dialog';
 import { useEngineRun } from '../../lib/engineRun';
 import { bakeFrag, PLAIN } from '../../lib/glBake';
 import { ALBUM, BLANK, clipSecs, forPage, heard, LiveKey, MAY_PHOTO, NO_CUT, Own, ownOf, pageAddress, startValues, tell, TYPED, WORDS_ONLY } from '../../lib/liveEngines';
