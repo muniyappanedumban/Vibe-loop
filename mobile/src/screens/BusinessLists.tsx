@@ -20,7 +20,7 @@ const Call = ({ phone }: { phone: string }) => phone ? <Btn small kind="ghost" t
 
 function useList<R extends { id?: string }>(on: boolean, path: string) {
   const { toast, show } = useToast(); const [rows, setRows] = useState<R[] | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [open, setOpen] = useState<R | null>(null); const [sure, setSure] = useState(false); const [q, setQ] = useState('');
-  const load = useCallback(() => { if (on) call<{ items: R[] }>('GET', path).then(r => { setRows(r.items); setErr(null); }).catch(e => setErr(failed(e))); }, [on, path]);
+  const load = useCallback(() => { setErr(null); if (on) call<{ items: R[] }>('GET', path).then(r => { setRows(r.items); setErr(null); }).catch(e => setErr(failed(e))); }, [on, path]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
   const run = async (f: () => Promise<{ items: R[] }>, said: string) => { if (busy) return; setBusy(true); try { setRows((await f()).items); setOpen(null); setSure(false); show(said); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
   return { toast, rows, err, busy, load, open, q, setQ, sure, set: (p: Partial<R>) => setOpen(o => o && { ...o, ...p }), edit: (r: R | null) => { setSure(false); setOpen(r); },
@@ -72,7 +72,7 @@ export function BusinessPlaces() {
         <Text style={[T.small, gap]}>{$t(K + 'kept_sub', 'For your own count. It does not change the stock in your shop.')}</Text>
         {r.stock.map((l, i) => <View key={i} style={{ paddingBottom: S.sm, marginBottom: S.sm, borderBottomWidth: 1, borderBottomColor: C.line }}>
           <Field label={$t(K + 'thing', 'Thing')} value={l.name} onChangeText={name => line(i, { name })} maxLength={60} />
-          <View style={{ flexDirection: 'row', gap: S.sm }}><View style={{ flex: 1 }}><Field label={$t(K + 'qty', 'How many')} value={l.qty ? String(l.qty) : ''} onChangeText={v => line(i, { qty: whole(v) })} keyboardType="number-pad" maxLength={8} /></View>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: S.sm }}><View style={{ flex: 1 }}><Field label={$t(K + 'qty', 'How many')} value={l.qty ? String(l.qty) : ''} onChangeText={v => line(i, { qty: whole(v) })} keyboardType="number-pad" maxLength={8} /></View>
             <View style={{ flex: 1 }}><Field label={$t(K + 'unit', 'Unit')} placeholder="kg" value={l.unit} onChangeText={unit => line(i, { unit })} maxLength={12} autoCapitalize="none" /></View>
             <View style={{ flex: 1 }}><Field label={$t(K + 'low', 'Low at')} value={l.low ? String(l.low) : ''} onChangeText={v => line(i, { low: whole(v) })} keyboardType="number-pad" maxLength={8} /></View></View>
           <Btn small kind="ghost" title={$t(K + 'remove_line', 'Remove this line')} onPress={() => x.set({ stock: r.stock.filter((_, j) => j !== i) })} style={{ alignSelf: 'flex-start' }} /></View>)}

@@ -5,8 +5,9 @@ import { KIT } from '../App';
 import { useState } from 'react';
 import { sure } from '../Ask';
 import { api, useApi } from '../api';
+import { Off } from '../TurnOn';
 import { AppQuality } from './AppQuality';
-import { ErrorDesk } from './ErrorDesk';
+import { ErrorDesk, HealthBoard } from './ErrorDesk';
 
 type Probe = { ok: boolean | null; ms?: number; error?: string; status?: string };
 type Sender = Probe & { plug: string | null; sent: number; failed: number };
@@ -73,7 +74,7 @@ export function VitalsPage() {
   if (!v) return <Card title="Vitals"><p className="muted">Measuring…</p></Card>;
   const pct = v.media.totalBytes ? Math.round((v.media.usedBytes ?? 0) / v.media.totalBytes * 100) : null;
   return <>
-    {cs.data ? <Card title="Response cache"><p className="small">Hit rate {cs.data.hitRate == null ? '—' : `${(cs.data.hitRate * 100).toFixed(1)}%`} · {cs.data.hits.toLocaleString('en-IN')} hits · {cs.data.misses.toLocaleString('en-IN')} misses · {cs.data.errors} errors <span className="muted">(since this server started)</span></p></Card> : null}
+    {cs.data ? <Card title="Answers kept ready"><p className="small">Ready at once: {cs.data.hitRate == null ? '—' : `${(cs.data.hitRate * 100).toFixed(1)}%`} · {cs.data.hits.toLocaleString('en-IN')} times ready · {cs.data.misses.toLocaleString('en-IN')} times fetched again · {cs.data.errors} errors <span className="muted">(since this server started)</span></p></Card> : null}
     <p className="note">Measured {new Date(v.at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })} on the server ({v.env}) in {v.probeMs} ms. <button className="btn sm ghost" onClick={r.reload}>Refresh</button></p>
     <div className="grid g3">
       {svc('LoopVib API', { ok: v.api.ok }, [['Version', v.api.version], ['Process uptime', dur(v.api.uptimeSec)]])}
@@ -100,6 +101,7 @@ export function VitalsPage() {
     <AppQuality />
     <WhoIsTold />
     <ErrorDesk />
+    <HealthBoard />
     {o.data && <Card title={`Recent errors (${o.data.errors.length})`}>
       {!o.data.errors.length ? <p className="muted">No errors recorded.</p> : <table><thead><tr><th>When</th><th>Where</th><th>Message</th></tr></thead><tbody>
         {o.data.errors.slice(0, 30).map((e, i) => <tr key={i}><td className="small">{new Date(e.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</td>
@@ -123,7 +125,7 @@ type Seen = { ok: boolean; at: number; age: number; name: string | null; bytes: 
 function SecondCopy() {
   const { Card, Pill } = KIT; const r = useApi<{ on: boolean; days: number; last: Seen; drill: Seen; problem: string | null; placeFixed: boolean; place: string; region: string; mostGb: number | null; price: number | null; needGb: number | null; monthly: number | null; monthlyMost: number | null }>('/admin/vitals/second-copy'); const me = useApi<{ role: string }>('/admin/me/permissions');
   const [x, setX] = useState<Partial<Record<'place' | 'region' | 'mostGb' | 'price', string>>>({}); const [days, setDays] = useState(''); const [why, setWhy] = useState(''); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const d = r.data;
-  if (!d) return r.error ? <Card title="Backups in a second place"><p className="note">{r.error}</p></Card> : null;
+  if (!d) return r.error ? <Card title="Backups in a second place"><Off r={r} /></Card> : null;
   const n = Number(days || d.days); const ok = !busy && why.trim().length >= 5 && n >= 7 && n <= 45; const when = (t: number) => new Date(t * 1000).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
   const save = async (on: boolean) => { setBusy(true); setMsg(''); try { await api('/admin/vitals/second-copy', { method: 'PUT', body: { on, days: n, reason: why.trim(), ...(x.place != null ? { place: x.place } : {}), ...(x.region != null ? { region: x.region } : {}), ...(x.mostGb != null ? { mostGb: Number(x.mostGb) || 0 } : {}), ...(x.price ? { price: Number(x.price) } : {}) } }); setX({}); setWhy(''); setDays(''); setMsg('Saved successfully.'); r.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return <Card title="Backups in a second place" extra={<Pill tone={!d.on ? 'gray' : d.problem ? 'red' : 'mint'}>{!d.on ? 'Off' : d.problem ? 'Look at this' : 'On'}</Pill>}>
@@ -137,7 +139,7 @@ function SecondCopy() {
         <label>Region<input placeholder="ap-south-2" maxLength={20} value={x.region ?? d.region} onChange={e => setX({ ...x, region: e.target.value.trim() })} /></label></>}
         <label>Most storage, GB (0: no limit)<input type="number" min={0} max={10000} value={x.mostGb ?? String(d.mostGb ?? '')} onChange={e => setX({ ...x, mostGb: e.target.value })} /></label>
         <label>Price of a GB for a month, ₹<input type="number" min={0} max={1000} step="0.01" value={x.price ?? String(d.price ?? '')} onChange={e => setX({ ...x, price: e.target.value })} /></label></div>
-      <div className="row"><label>Keep copies for <input className="narrow" type="number" min={7} max={45} aria-label="days to keep copies" value={days || d.days} onChange={e => setDays(e.target.value)} /> days</label>
+      <div className="row"><label className="inline">Keep copies for <input className="narrow" type="number" min={7} max={45} aria-label="days to keep copies" value={days || d.days} onChange={e => setDays(e.target.value)} /> days</label>
       <input aria-label="why" placeholder="Why" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} /></div>
       <div className="row mt"><button className="btn" disabled={!ok} onClick={() => void save(d.on)}>Save</button>
         <button className={`btn${d.on ? ' danger' : ' prism'}`} disabled={!ok} onClick={() => void save(!d.on)}>{d.on ? 'Switch off' : 'Switch on'}</button></div></> : <p className="small muted">Only the owner can change this.</p>}

@@ -29,12 +29,12 @@ def _on(db: Session, u: M.User):
 def counts(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
     from .v2common import friends_of
+    from .follow_lists import number
     n = lambda q: int(db.scalar(q) or 0)  # noqa: E731
     return {"friends": len(friends_of(db, u.id)),
             "requests": n(select(func.count()).select_from(M.FriendRequest).where(M.FriendRequest.to_id == u.id, M.FriendRequest.status == "pending")),
             "sent": n(select(func.count()).select_from(M.FriendRequest).where(M.FriendRequest.from_id == u.id, M.FriendRequest.status == "pending")),
-            "followers": n(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.target == u.id)),
-            "following": n(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.user_id == u.id)),
+            "followers": number(db, u.id, "followers", u.id), "following": number(db, u.id, "following", u.id),
             "followRequests": n(select(func.count()).select_from(M.FollowRequest).where(M.FollowRequest.to_id == u.id, M.FollowRequest.status == "pending")),
             "blocked": n(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "block", M.Edge.user_id == u.id))}
 

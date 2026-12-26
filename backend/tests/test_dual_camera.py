@@ -24,3 +24,16 @@ def test_dual(client, riya, admin):
     for lay, kept in (("side", "side"), ("stack", "stack"), ("corner", True)): assert side(lay).json()["canvas"]["dual"] == kept
     for lay in ("x", None, ["side"], 1): assert side(lay).status_code == 400, lay
     set_features(client, admin, dualFrame=False)
+
+
+def test_two_way_look(client, riya, admin):
+    """The social engines, 26 Dec: the small picture's shape and size and how often the two swap (features.twoWayPhoto, OFF)."""
+    post("dual_way", "image", "image"); set_features(client, admin, dualCamera=True)
+    ask = lambda **look: client.put("/posts/dual_way/dual", headers=riya, json={"layout": "corner", "look": look})
+    assert "dualLook" not in ask(shape="heart").json()["canvas"]                 # OFF: the look is not kept, the pair is
+    set_features(client, admin, dualCamera=True, twoWayPhoto=True)
+    try:
+        assert ask(shape="heart", size=30, every=0).json()["canvas"]["dualLook"] == {"shape": "heart", "size": 30, "every": 0}
+        for bad in ({"shape": "star"}, {"size": 80}, {"every": -1}, {"size": "30"}, {"more": 1}): assert ask(**bad).status_code == 400, bad
+        assert "dualLook" not in client.put("/posts/dual_way/dual", headers=riya, json={"layout": "corner"}).json()["canvas"]      # sent again without one: the admin's own values
+    finally: set_features(client, admin, dualCamera=False, twoWayPhoto=False)

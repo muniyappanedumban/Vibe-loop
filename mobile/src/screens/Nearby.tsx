@@ -67,7 +67,8 @@ export function Nearby({ navigation }: any) {
           <MomentArt motionKey={radiusArt(radius, moved)} trigger={radius} />
         </View>)}
       {err && refused ? <MomentArt motionKey="both.moment_adsloc_51" /> : null}
-      {err ? <Text style={[T.small, { color: C.danger, marginTop: S.md }]}>{err}</Text> : null}
+      {err ? <Text style={[T.small, { color: C.danger, marginTop: S.md }]} accessibilityLiveRegion="polite">{err}</Text> : null}
+      {err && pos && !busy ? <Btn small kind="ghost" icon="undo" title={$t("app.components.UI.try_again", "Try again")} onPress={() => load(pos, radius)} style={{ alignSelf: 'flex-start', marginTop: S.sm }} /> : null}
       {busy && !items ? <ListLoading style={{ marginTop: S.xl }} /> : null}
       {items && !items.length && !busy ? <Text style={[T.small, { textAlign: 'center', marginTop: S.xl }]}>{$t("app.screens.Nearby.no_public_posts_tagged_within", "No public posts tagged within")} {radius} {$t("app.screens.Nearby.km_yet_try_a_wider_radius", "km yet. Try a wider radius.")}</Text> : null}
       {items?.map(p => (

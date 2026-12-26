@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
-from . import models as M, models_shop as S, shop_base as B, shop_cart as C, shop_links as L, shop_orders as OR, shop_view as V
+from . import models as M, models_shop as S, shop_base as B, shop_cart as C, shop_desks as SD, shop_links as L, shop_orders as OR, shop_view as V
 from .db import get_db
 from .ratelimit import write_limit
 from .security import current_user
@@ -38,20 +38,28 @@ def kinds_json(db: Session) -> list[dict]:
 def offers_json(db: Session, u: M.User, L: V.Look) -> list[dict]:
     if not L.on("shopOffers"): return []
     from .code_desk import not_for
-    rows = [o for o in B.offers(db) if o["left"] is None or o["left"] > 0]; live = {o["id"] for o in rows} - B.used_up(db, u.id, rows) - not_for(db, u.id, rows); out = []
+    rows = [o for o in B.offers(db) if o["left"] is None or o["left"] > 0]; gone = B.used_up(db, u.id, rows); shut = not_for(db, u.id, rows); out = []
+    from .walk_unlock import locked, on as _walk_on      # next phase #24: an arrive offer is listed shut, with "come to the store" (switch ON only)
+    wait = (locked(db, u.id, [o for o in rows if o["id"] not in gone]) - not_for(db, u.id, [{**o, "arrive": None} for o in rows])) if _walk_on(db, u) else set()
+    live = ({o["id"] for o in rows} - gone - shut) | wait
     for o in db.scalars(select(S.ShopOffer).where(S.ShopOffer.id.in_(live)).order_by(S.ShopOffer.at.desc()).limit(50)):
         s = db.get(ST, o.store_id) if o.store_id else None
         if s and (s.state != "open" or B.seller_gone(db, u, s)): continue
-        out.append({"id": o.id, "code": o.code, "name": o.name, "text": o.text, "until": o.until_at, "store": {"id": s.id, "name": s.name} if s else None})
+        out.append({"id": o.id, "code": o.code, "name": o.name, "text": o.text, "until": o.until_at, "store": {"id": s.id, "name": s.name} if s else None, **({"arrive": True, "lat": s.lat, "lng": s.lng} if o.id in wait and s else {})})
     return out
+
+def _by(sort: str, db: Session) -> tuple:
+    """best: what the admin set under What buyers see first (starts at most sold)."""
+    if sort == "best": sort = SD.shown(db)["sort"]
+    return {"cheap": (M.Product.price == 0, M.Product.price), "dear": (M.Product.price.desc(),), "new": (I.at.desc(),), "stars": ((I.stars_n == 0), (I.stars_sum * 100 / func.greatest(I.stars_n, 1)).desc())}.get(sort, (I.sold.desc(), I.at.desc()))
 
 @router.get("/shop/home")
 def home(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     B.need(db, u); L, a = _look(db, u); q = V.base().where(*V.visible(u)); near = []
     if a and a.lat is not None: near = db.execute(q.where(ST.lat.between(a.lat - .1, a.lat + .1), ST.lng.between(a.lng - .1, a.lng + .1)).order_by(I.sold.desc(), I.at.desc()).limit(12)).all()
     elif a and a.district: near = db.execute(q.where(ST.district == a.district).order_by(I.sold.desc(), I.at.desc()).limit(12)).all()
-    picks = db.execute(q.order_by(I.sold.desc(), I.at.desc()).limit(24)).all(); on_way = select(func.count(func.distinct(O.id))).join(P, P.order_id == O.id).where(O.buyer_id == u.id, O.way != "outside", O.pay_state.not_in(("waiting", "failed")), P.state.not_in(S.OVER))
-    return {"address": C.address_json(a) if a else None, "kinds": kinds_json(db), "near": _cards(db, L, near), "picks": _cards(db, L, picks), "offers": offers_json(db, u, L),
+    by = _by("best", db); picks = db.execute(q.order_by(*by, I.product_id).limit(24)).all(); on_way = select(func.count(func.distinct(O.id))).join(P, P.order_id == O.id).where(O.buyer_id == u.id, O.way != "outside", O.pay_state.not_in(("waiting", "failed")), P.state.not_in(S.OVER))
+    return {"address": C.address_json(a) if a else None, "kinds": kinds_json(db), "near": _cards(db, L, near), "picks": _cards(db, L, picks), **({"chosen": _cards(db, L, V.many(db, u, SD.shown(db)["ids"]))} if B.on(db, u, "shopPicks") else {}), "offers": offers_json(db, u, L),
             "counts": {"cart": db.scalar(select(func.coalesce(func.sum(S.ShopCartLine.qty), 0)).where(S.ShopCartLine.user_id == u.id)), "coming": db.scalar(on_way), "shops": db.scalar(select(func.count(func.distinct(P.store_id))).join(O, O.id == P.order_id).where(O.buyer_id == u.id, O.way != "outside"))}}
 
 @router.get("/shop/kinds")
@@ -73,7 +81,7 @@ def search(q: str = Query("", max_length=80), kind: str = Query("", max_length=6
     d = None
     if a and a.lat is not None and (km or reach == "today"): d = km or 10; w += [ST.lat.between(a.lat - d / 111, a.lat + d / 111), ST.lng.between(a.lng - d / 95, a.lng + d / 95)]
     if reach in ("tomorrow", "week"): w.append(ST.settings["days"].as_integer() <= (1 if reach == "tomorrow" else 7))
-    by = {"cheap": (M.Product.price == 0, M.Product.price), "dear": (M.Product.price.desc(),), "new": (I.at.desc(),), "stars": ((I.stars_n == 0), (I.stars_sum * 100 / func.greatest(I.stars_n, 1)).desc())}.get(sort, (I.sold.desc(), I.at.desc()))
+    by = _by(sort, db)
     rows = [tuple(r) for r in db.execute(V.base().where(*w).order_by(*by, I.product_id).offset(off).limit(limit + 1))]; cards = _cards(db, L, rows[:limit]); total, shops = db.execute(select(func.count(), func.count(func.distinct(I.store_id))).select_from(I).join(M.Product, M.Product.id == I.product_id).join(ST, ST.id == I.store_id).join(M.User, M.User.id == ST.owner_id).where(*w)).one()
     if reach == "today": cards = [c for c in cards if c["way"] == "quick"]      # only what is really true right now
     return {"items": cards, "total": total, "shops": shops, "next": str(off + limit) if len(rows) > limit and off + limit < 3000 else None}
@@ -171,7 +179,7 @@ def checkout(b: CheckIn, u: M.User = Depends(WRITE), db: Session = Depends(get_d
     if any(p["json"].get("limit") for p in parts.values()): raise OR._reply("limit", "This order is outside the limits of the shop. Please look again", js)
     if not any(w["id"] == b.payWay and w["open"] for w in OR.pay_ways(db, u, [p["store"] for p in parts.values()], q["total"])): raise HTTPException(409, {"code": "pay_closed", "message": "This way to pay isn't open", "cart": js})
     for k in list(db.scalars(select(S.ShopHold.key).where(S.ShopHold.user_id == u.id, S.ShopHold.state == "held", ~select(O.id).where(O.buyer_id == u.id, O.pay_state == "waiting").exists()).distinct())): K.free(db, k)      # an older pay page of the same cart
-    key = "pay-" + secrets.token_hex(12); want = [x for p in parts.values() for l in p["lines"] for x in V.Look(db, u).parts_of(l["item"], l["qty"], l["variant"].id if l["variant"] else "")]
+    key = "pay-" + secrets.token_hex(12); look = V.Look(db, u); want = [x for p in parts.values() for l in p["lines"] for x in look.parts_of(l["item"], l["qty"], l["variant"].id if l["variant"] else "")]
     until = K.hold(db, u, K.key_of(u.id, key), want, B.setting(db, "holdMin")); db.commit(); return {"key": key, "until": until, "cart": js}
 
 @router.get("/shop/stores/{sid}/slots")
@@ -200,6 +208,14 @@ class AddressIn(BaseModel):
     label: str = Field("Home", min_length=1, max_length=30); name: str = Field(min_length=1, max_length=80); phone: str = Field(pattern=r"^\+?[0-9 ]{10,15}$"); text: str = Field(min_length=5, max_length=300); pin: str = Field(pattern=r"^[1-9][0-9]{5}$"); lat: float | None = Field(None, ge=-90, le=90); lng: float | None = Field(None, ge=-180, le=180)
 @router.get("/shop/addresses")
 def addresses(u: M.User = Depends(current_user), db: Session = Depends(get_db)): return [C.address_json(a) for a in db.scalars(select(S.ShopAddress).where(S.ShopAddress.user_id == u.id).order_by(S.ShopAddress.at.desc()))]
+@router.get("/shop/addresses/reach")
+def address_reach(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """shopAddressReach (OFF): for each saved address, whether the stores in the cart deliver there, from the stores' own area and the admin's limits. Nothing is saved."""
+    if not B.on(db, u, "shopAddressReach"): raise HTTPException(404, "Not available")
+    c = C.cart_of(db, u); ls = C.lines_of(db, u); out = []
+    for a in db.scalars(select(S.ShopAddress).where(S.ShopAddress.user_id == u.id).order_by(S.ShopAddress.at.desc()).limit(20)) if ls else []:
+        js = C.build(db, u, ls, c.ways or {}, a, c.offer)[0]; out.append({"id": a.id, "stores": [{"id": p["store"]["id"], "name": p["store"]["name"], "reach": p.get("reach")} for p in js["parts"]]})
+    db.rollback(); return {"items": out}
 @router.post("/shop/addresses")
 def add_address(b: AddressIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     B.need(db, u)
@@ -270,6 +286,11 @@ class WhyIn(BaseModel): why: str = Field("", max_length=300)
 @router.post("/shop/orders/{oid}/parts/{pid}/cancel")
 def cancel(oid: str, pid: str, b: WhyIn | None = None, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     o, p = _part(db, u, oid, pid); OR.move(db, p.id, "cancelled", u.id, "B", b.why if b else ""); out = OR.order_json(db, o, u); db.commit(); return out
+
+@router.post("/shop/orders/{oid}/parts/{pid}/cancel-ask")
+def ask_cancel(oid: str, pid: str, b: WhyIn | None = None, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    """shopCancelAsk (OFF): after the store said yes, the buyer asks it to cancel. The order says so until the store answers."""
+    o, p = _part(db, u, oid, pid); OR.ask_cancel(db, o, p.id, u, b.why if b else ""); out = OR.order_json(db, o, u); db.commit(); return out
 
 class ProblemIn(BaseModel): what: Literal["damaged", "wrong", "missing", "spoilt", "other", "unwanted", "size"]; text: str = Field("", max_length=1000); media: list[str] = Field(default_factory=list, max_length=6); want: Literal["money", "new"]; lineId: str | None = Field(None, max_length=40)
 @router.post("/shop/orders/{oid}/parts/{pid}/problem")

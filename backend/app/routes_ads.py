@@ -14,7 +14,8 @@ from .routes_money import feature_on
 router = APIRouter()
 from .perms import perm
 STAFF = perm("marketing")  # promos/Boosts are marketing; finance keeps read via marketing.read
-PLACES = ("feed", "explore", "settings")  # never in Hush, calls or Vault. "settings" (the end of Control Room) has our own ads only: nobody can buy it
+SITE_PLACES = ("site_watch", "site_trending", "site_categories", "site_communities")   # one switch per website page: an ad shows on a page only when its own box is ticked
+PLACES = ("feed", "explore", "settings") + SITE_PLACES  # never in Hush, calls or Vault. "settings" (the end of Control Room) and "site" (the public video website, vl9 21 Dec) have our own ads only: nobody can buy them
 DEFAULT_SLABS = {"starter": {"enabled": False, "places": [], "frequency": 8}, "rising": {"enabled": True, "places": ["feed"], "frequency": 8},
                  "pro": {"enabled": False, "places": [], "frequency": 8}}
 
@@ -22,16 +23,18 @@ def ad_slabs(db: Session) -> dict:
     r = db.get(M.KV, ("ads", "slabs")); return r.value if r else DEFAULT_SLABS
 
 @router.get("/ads/slot")
-def slot(place: Literal["feed", "explore", "search", "settings", "flicks", "blinks", "chat_list", "hush_inbox", "hush_moods", "hush_channels", "hush_directory"], lat: float | None = Query(None, ge=-90, le=90), lng: float | None = Query(None, ge=-180, le=180),
-         form: Literal["mobile", "tablet", "computer"] | None = None, near: str | None = Query(None, max_length=40),
+def slot(place: Literal["feed", "explore", "search", "settings", "flicks", "blinks", "video_pre", "video_post", "chat_list", "hush_inbox", "hush_moods", "hush_channels", "hush_directory"], lat: float | None = Query(None, ge=-90, le=90), lng: float | None = Query(None, ge=-180, le=180),
+         form: Literal["mobile", "tablet", "computer"] | None = None, near: str | None = Query(None, max_length=40), q: str | None = Query(None, max_length=80),
          u: M.User = Depends(current_user), db: Session = Depends(get_db), x_app_version: str = Header(default="")):
     if near and (np := db.get(M.Post, near)) is not None and np.audience == "public" and not np.hidden: db.info["slot_topic"] = (np.interest or "").lower() or None      # the post just before: "never next to" topics (ads_reach)
+    db.info["slot_query"] = (q or "").strip().lower()[:80] or None if place == "search" else None      # adKeywords: this request only, never stored; organic results never see it
     db.info["ad_form"] = form      # the kind of device, for this request only (ad_people)
     db.info["app_version"] = x_app_version[:20] or None   # R114 port: app-version targeting (ad_targeting)
     if place == "chat_list": return {"ad": None, "slab": None}  # older app builds still ask: they never get one (new builds ask hush_inbox)
     from .promo_settings import live
     if not live(db): return {"ad": None, "slab": None}  # Promotion Centre kill switch / master off
-    if not feature_on(db, u, "ads"): raise HTTPException(403, "Not enabled")
+    from . import ads_free as FREE, ads_order as ORDER
+    if (free_only := not feature_on(db, u, "ads")) and not FREE.serving(db, u): raise HTTPException(403, "Not enabled")      # paid ads are closed: only free ones, where they are open
     from .routes_advertisers import campaign_for_slot
     from .ads_auction import personalized
     # coarse ~1 km, used for this request only, never stored; and only for a person who agreed to personalised ads (an adult with consent on
@@ -46,8 +49,16 @@ def slot(place: Literal["feed", "explore", "search", "settings", "flicks", "blin
             from .ad_location import for_ads as kept_point
             at = kept_point(db, u)
     # Hush: paid campaigns only, and only while the admin has that placement open (campaign_for_slot checks hush_on + known adult)
-    if place != "settings" and (c := campaign_for_slot(db, u, place, at)): return c  # paid business campaigns first (own frequency/pacing rules)
-    if place.startswith("hush_"): return {"ad": None, "slab": None}  # Hush: no house ads
+    split = ORDER.on(db) and place != "settings" and not place.startswith("hush_")      # adsOrder: our small own ads may stand between the campaigns
+    if place != "settings" and (c := campaign_for_slot(db, u, place, at, free_only, True if split else None)): return c  # paid business campaigns first (own frequency/pacing rules)
+    if place.startswith("hush_") or free_only: return {"ad": None, "slab": None}  # Hush: no house ads
+    small = _small(db, u, place)
+    if small["ad"] or not split: return small
+    if c := campaign_for_slot(db, u, place, at, free_only, False): return c
+    return {**small, "ad": ORDER.own_ad(db)}
+
+def _small(db: Session, u: M.User, place: str) -> dict:
+    """Our small own ads, by the person's slab."""
     slab = R.slab_for(R.followers(db, u.id), R.slabs(db)); rule = ad_slabs(db).get(slab) or {}
     if not rule.get("enabled") or place not in rule.get("places", []): return {"ad": None, "slab": slab}
     ads = [a for a in db.scalars(select(M.Ad).where(M.Ad.active == True)) if place in (a.places or [])]  # noqa: E712

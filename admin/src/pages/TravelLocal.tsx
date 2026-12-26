@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { sure as areYouSure } from '../Ask';
 import { KIT } from '../App';
+import { Quiet } from '../TurnOn';
 import { api, useApi } from '../api';
 
 type Fact = { id: string; group: string; title: string; text: string; town: string; low: number | null; high: number | null; unit: string; opens: string | null; closes: string | null; gate: boolean; months: number[]; url: string; source: string; lat: number | null; lng: number | null; live: boolean; checked: number | null; old: boolean };
@@ -23,7 +24,7 @@ export function TravelLocal() {
   const act = (x: Fact, what: 'checked' | 'hide' | 'remove', ok: string) => run(async () => keep(await api<Area>('/admin/travel/local/do', { method: 'POST', body: { ...where, id: x.id, do: what } })), ok);
   const save = async (live: boolean) => { if (await run(async () => keep(await api<Area>('/admin/travel/local', { method: 'PUT', body: { ...where, id: f.id, live, fact: { group: f.group, title: f.title, text: f.text, town: f.town, low: num(f.low), high: num(f.high), unit: f.unit, opens: f.opens || null, closes: f.closes || null, gate: f.gate, months: f.months.split(/[ ,]+/).filter(Boolean).map(Number), url: f.url, source: f.source, lat: num(f.lat), lng: num(f.lng) } } })), live ? 'Saved and shown' : 'Draft saved')) setF(EMPTY); };
   const edit = (x: Fact) => setF({ id: x.id, group: x.group, title: x.title, text: x.text, town: x.town, low: x.low == null ? '' : String(x.low), high: x.high == null ? '' : String(x.high), unit: x.unit, opens: x.opens ?? '', closes: x.closes ?? '', gate: x.gate, months: x.months.join(', '), url: x.url, source: x.source, lat: x.lat == null ? '' : String(x.lat), lng: x.lng == null ? '' : String(x.lng) });
-  if (!r.data) return null; const d = r.data;
+  if (!r.data) return <Quiet r={r} title="Local guide" />; const d = r.data;
   const box = (k: 'title' | 'town' | 'low' | 'high' | 'unit' | 'opens' | 'closes' | 'months' | 'url' | 'source' | 'lat' | 'lng', name: string, type = 'text', max = 80) => <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}><span>{name}</span><input type={type} maxLength={max} value={f[k]} disabled={busy} onChange={e => setF({ ...f, [k]: e.target.value })} /></label>;
   const ready = !!q && f.title.trim().length > 1 && f.url.startsWith('https://') && f.source.trim().length > 1;
   return <>
@@ -57,7 +58,7 @@ type Road = { id: string; name: string; lat: number; lng: number; at: number; co
 function Roads() {
   const { Card, Pill } = KIT; const r = useApi<{ items: Road[] }>('/admin/travel/road'); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   const act = async (x: Road, what: 'confirm' | 'remove') => { setBusy(true); try { await api(`/admin/travel/road/${x.id}`, { method: 'PUT', body: { do: what } }); setMsg(what === 'confirm' ? `${x.name}: shown` : `${x.name}: removed`); } catch (e) { setMsg(e instanceof Error ? e.message : 'That did not work'); } r.reload(); setBusy(false); };
-  if (!r.data) return null;
+  if (!r.data) return <Quiet r={r} title="Road reports" />;
   return <Card title="Road reports" extra={<Pill tone={r.data.items.length ? 'mint' : 'gray'}>{r.data.items.length}</Pill>}>
     {msg && <p className="note" role="status">{msg}</p>}<p className="note">People see a report when two persons say the same, or when you confirm it. It goes by itself after some hours. The sender is not named.</p>
     {r.data.items.length ? <table><thead><tr><th>What</th><th>When</th><th>Where</th><th></th></tr></thead><tbody>{r.data.items.map(x => <tr key={x.id}><td><b>{x.name}</b> {x.confirmed ? <Pill tone="mint">confirmed</Pill> : null}</td><td>{new Date(x.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</td>

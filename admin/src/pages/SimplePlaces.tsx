@@ -2,14 +2,17 @@
 import { noted } from '../noted';
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
+import { nameSwitches, switchName } from '../plainWords';
 import { api, useApi } from '../api';
+import { Off } from '../TurnOn';
 import { PLACES, changed, choose, ownChanged, ownProblem, placesOf, preview, reasonOk, type Place, type PlaceItem } from '../simplePlaces';
 
 export function SimplePlaces() {
   const { Card, Pill } = KIT; const q = useApi<{ items: PlaceItem[] }>('/admin/simple/places');
   const [now, setNow] = useState<Record<string, Place> | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => { if (q.data) setNow(placesOf(q.data.items)); }, [q.data]);
-  if (q.error) return <Card title="Simple app: Home and Tools"><p className="muted">{q.error}</p></Card>;
+  const fc = useApi<{ items: { id: string; name?: string }[] }>('/admin/features/center'); if (fc.data) nameSwitches(fc.data.items);
+  if (q.error) return <Card title="Simple app: Home and Tools"><Off r={q} /></Card>;
   if (!q.data || !now) return <Card title="Simple app: Home and Tools"><p className="muted">Loading…</p></Card>;
   const items = q.data.items; const was = placesOf(items); const diff = changed(was, now); const see = preview(items, now);
   const save = async () => {
@@ -28,7 +31,7 @@ export function SimplePlaces() {
       <table><thead><tr><th>Item</th><th>Its switch</th><th>Place</th></tr></thead><tbody>
         {items.map(i => <tr key={i.id}>
           <td><b>{i.name}</b>{now[i.id] !== was[i.id] ? <> <Pill tone="amber">Changed</Pill></> : null}</td>
-          <td>{i.needs ? <>{i.needs}: {i.on ? 'on' : 'off'}</> : 'No switch'}</td>
+          <td>{i.needs ? <><span>{switchName(i.needs)}</span> <Pill tone={i.on ? 'mint' : 'gray'}>{i.on ? 'on' : 'off'}</Pill></> : 'Always on'}</td>
           <td><select aria-label={`Place of ${i.name}`} value={now[i.id]} disabled={busy} onChange={e => setNow(choose(now, i.id, e.target.value as Place))}>
             {PLACES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></td></tr>)}</tbody></table>
       <div className="row" style={{ gap: 8, marginTop: 12 }}>

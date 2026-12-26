@@ -69,20 +69,22 @@ def _hold(db: Session, d: dict, by: str):
 
 ENDED = "disputeHoldEnded"   # KV per dispute: a person and a second one ended its hold. Written and read under the creator's lock.
 
+def _open(db: Session, but: str | None = None) -> list[dict]:
+    """The disputes still open, read fresh. The database picks them out: a payout run asks this for every creator, and the closed ones only grow."""
+    return [v for v in db.scalars(select(M.KV.value).where(M.KV.ns == NS, M.KV.value["status"].as_string() == "open")) if v["id"] != but]
+
 def holding(db: Session, cid: str, but: str | None = None) -> list[dict]:
     """The open disputes about this creator's sales whose hold was not ended by hand, oldest first."""
-    ended = set(db.scalars(select(M.KV.key).where(M.KV.ns == ENDED)))
-    rows = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS).execution_options(populate_existing=True)) if r.value.get("status") == "open" and r.value["id"] != but and r.value["id"] not in ended]
+    rows = _open(db, but); ended = set(db.scalars(select(M.KV.key).where(M.KV.ns == ENDED, M.KV.key.in_([d["id"] for d in rows])))) if rows else set(); rows = [d for d in rows if d["id"] not in ended]
     return sorted((d for d in rows if _creator(db, d) == cid), key=lambda d: (d["at"], d["id"]))
 
 def open_for(db: Session, cid: str, but: str | None = None) -> dict | None:
     """The oldest dispute still open about this creator's sales, whether or not its hold was ended. For showing; what holds is holding()."""
-    rows = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS).execution_options(populate_existing=True)) if r.value.get("status") == "open" and r.value["id"] != but]
-    return min((d for d in rows if _creator(db, d) == cid), key=lambda d: d["at"], default=None)
+    return min((d for d in _open(db, but) if _creator(db, d) == cid), key=lambda d: d["at"], default=None)
 
 def open_orders(db: Session) -> list[str]:
     """Payments with a dispute still open: their shop money waits (shop_pay.ready_rows)."""
-    db.flush(); return [r.value["orderId"] for r in db.scalars(select(M.KV).where(M.KV.ns == NS).execution_options(populate_existing=True)) if r.value.get("status") == "open" and r.value.get("orderId")]
+    db.flush(); return [d["orderId"] for d in _open(db) if d.get("orderId")]
 
 def _release(db: Session, d: dict):
     """Ends the hold a dispute put on, unless another dispute about the same creator is open (then it goes on under that one's name)."""
@@ -138,6 +140,10 @@ def resolve(db: Session, d: dict, outcome: str, by: str, note: str = "", lines: 
             from .shop_pay import fee_returned; fee_returned(db, o)
         if o.kind in ("join_fee", "join_second", "edition_fee") and back + d["amount"] >= o.amount:
             from .join_fee import money_gone; money_gone(db, o)
+        if o.kind == "ticket" and back + d["amount"] >= o.amount:
+            from .live_tickets import on_ticket_back; on_ticket_back(db, o)
+        if o.kind == "brief" and back + d["amount"] >= o.amount:
+            from .marketplace import on_money_back as _brief_back; _brief_back(db, o)
         if o.kind == "rji" and back + d["amount"] >= o.amount:
             from .rji_plans import on_money_back; on_money_back(db, o)
         if o.kind == "subscription" and back + d["amount"] >= o.amount:   # all of it went back: the plan ends, as after a refund

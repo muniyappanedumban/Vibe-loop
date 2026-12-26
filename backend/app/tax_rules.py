@@ -5,6 +5,8 @@ until finance enters them (maker-checker, like the GST settings). Invoice number
   GET /admin/finance/tax-rules   (finance)
   PUT /admin/finance/tax-rules   (finance, maker-checker "tax") {sac: {category: code}, tdsBps, tcsBps, promoCredit, caReference, reason}
 
+payout {bps, noPanBps, fromPaise, whole, section}: tax held back on creators' payouts (payout_tax.py, switch payoutTax); a rate needs the CA's reference.
+
 Read by: receipts and invoice PDFs (SAC of the category when set). TDS/TCS: what is taken off a shop's money
 (shop_pay.tax_rates), only with the switch on."""
 from typing import Literal
@@ -18,8 +20,10 @@ from .security import audit
 
 router = APIRouter()
 FIN = perm("finance")
-CATEGORIES = ("shop", "subscription", "membership", "product", "tip", "gift", "coaching", "service", "ticket", "ad_spend", "rji", "myday")
-DEFAULTS = {"sac": {}, "tdsBps": None, "tcsBps": None, "promoCredit": "discount", "caReference": ""}
+from .money_pauses import KINDS  # noqa: E402
+from .payout_tax import PayoutRule, says  # noqa: E402
+CATEGORIES = (*(k for k in KINDS if k not in ("ad_topup", "shop_wallet")), "ad_spend")      # every kind of payment; money put into a wallet is taxed when it is spent
+DEFAULTS = {"sac": {}, "rateBps": {}, "tdsBps": None, "tcsBps": None, "promoCredit": "discount", "caReference": "", "payout": {}}
 
 
 def on(db: Session) -> bool:
@@ -31,41 +35,65 @@ def get(db: Session) -> dict:
     r = db.get(M.KV, ("money", "tax_rules")); return {**DEFAULTS, **((r.value if r else None) or {})}
 
 
+def rate_for(db: Session, category: str | None) -> int | None:
+    """The GST rate finance set for this kind (basis points), or None: then the one rate of the GST settings counts. Confirm each with the CA."""
+    from . import money_next
+    if (x := money_next.scheduled_rate(db, category)) is not None: return x     # dated change already in force (taxSchedule, OFF)
+    if not category or not on(db): return None
+    v = (get(db).get("rateBps") or {}).get(category); return int(v) if v is not None else None
+
+
+def names() -> dict:
+    from .money_pauses import NAMES
+    return {**{k: NAMES[k] for k in CATEGORIES if k in NAMES}, "ad_spend": "Ads"}
+
+
 def sac_for(db: Session, category: str) -> str | None:
     """The SAC finance set for this category, or None (switch off or not set): never a guessed code."""
     return (get(db)["sac"].get(category) or None) if on(db) else None
 
 
+def shown(db: Session) -> dict:
+    from .realtime import feature
+    return {**get(db), "categories": list(CATEGORIES), "names": names(), "payoutOn": feature(db, None, "payoutTax") is True}
+
+
 class RulesIn(BaseModel):
     sac: dict[str, str] = Field(default_factory=dict)
+    rateBps: dict[str, int] | None = None      # left out: the rates stay as they are. GST rate per kind; a kind not here uses the GST settings' rate
     tdsBps: int | None = Field(default=None, ge=0, le=3000)
     tcsBps: int | None = Field(default=None, ge=0, le=3000)
     promoCredit: Literal["discount", "expense"] = "discount"      # promo credit: a discount on the invoice, or a marketing expense
     caReference: str = Field(default="", max_length=200)
+    payout: PayoutRule | None = None      # left out: stays as it is
     reason: str = Field(min_length=5, max_length=300)
 
 
 @router.get("/admin/finance/tax-rules")
 def read(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     if not on(db): raise HTTPException(404, "Not available")
-    return {**get(db), "categories": list(CATEGORIES)}
+    return shown(db)
 
 
 @router.put("/admin/finance/tax-rules")
 def write(b: RulesIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     if not on(db): raise HTTPException(404, "Not available")
     import re
-    bad = [k for k in b.sac if k not in CATEGORIES]
+    bad = [k for k in [*b.sac, *(b.rateBps or {})] if k not in CATEGORIES]
+    if any(v not in (0, 500, 1200, 1800, 2800, 4000) for v in (b.rateBps or {}).values()): raise HTTPException(400, "A GST rate is 0, 5, 12, 18, 28 or 40 per cent")
     if bad: raise HTTPException(400, f"Unknown categories: {', '.join(sorted(bad))}")
     if any(v and not re.fullmatch(r"99\d{4}", v) for v in b.sac.values()): raise HTTPException(400, "A SAC for services is 6 digits starting with 99")
     from . import makerchecker as MC
     val = b.model_dump(exclude={"reason"}); val["sac"] = {k: v for k, v in b.sac.items() if v}
-    if (r := MC.gate(db, a, "tax", "tax.rules", b.model_dump(), 0, f"Tax rules: TDS {b.tdsBps}, TCS {b.tcsBps}, promo {b.promoCredit}")): return r
+    if b.rateBps is None: val["rateBps"] = get(db).get("rateBps") or {}
+    if b.payout is None: val["payout"] = get(db).get("payout") or {}
+    elif b.payout.bps is not None and not b.caReference.strip(): raise HTTPException(400, "Write the CA's reference first: a rate for tax on payouts comes from them")
+    if (r := MC.gate(db, a, "tax", "tax.rules", b.model_dump(), 0, f"Tax rules: TDS {b.tdsBps}, TCS {b.tcsBps}, promo {b.promoCredit}" + (", tax on payouts " + says(b.payout) if b.payout else ""))): return r
     kv = db.get(M.KV, ("money", "tax_rules"))
     if kv: kv.value = val
     else: db.add(M.KV(ns="money", key="tax_rules", value=val))
     audit(db, a.handle, "tax.rules", f"{val} · {b.reason}"[:300]); db.commit()
-    return {**get(db), "categories": list(CATEGORIES)}
+    return shown(db)
 
 
 def _register():

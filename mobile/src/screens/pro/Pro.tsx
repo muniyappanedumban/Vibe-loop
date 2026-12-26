@@ -4,6 +4,9 @@
 //   Companies (EM-11-017 directory) · CompanyPage (EM-15-005) · CompanyEnquiry (EM-17-107) · OrgEnquiries (inbox)
 //   LocalJobs (EM-11-012) · ProServices (EM-21-013 offerings) · BookService (EM-17-105 booking; the meetings list is MyMeetings in Jobs.tsx)
 // Every number and list comes from the API — no sample data. Adults only (the server enforces it; screens explain it).
+import { sayWith } from '../../lib/sayWith';
+import { plainState } from '../../lib/plainState';
+import { many } from '../../lib/plural';
 import { PromoSlot } from '../../components/PromoSlot';
 import { ReportFlag } from '../../components/ReportFlag';
 import { WorkFee } from '../../components/WorkFee';
@@ -14,19 +17,22 @@ import { T } from '../../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Tag, Row, Section, ToggleRow, LoadError, LoadState, Segmented, useToast } from '../../components/UI';
 import { Fx, SkeletonCard, useMotion } from '../../lib/motion';
 import { call } from '../../lib/api';
+import { useNewest } from '../../lib/newest';
+import { MoreRows } from '../../components/ShowMore';
 import { t as $t, useConfig } from '../../lib/config';
 import { uploadMedia } from '../../lib/uploads';
 import { CompanyUpdates } from '../BusinessBuzz';
 import { testName } from '../Assessments';
 import { CompanyPageCard, usePages } from '../BusinessPage';
 import { useFeature, useSwitch } from '../../lib/config';
+import { num as fmtNum, dateTime, date } from '../../lib/locale';
 
-const inr = (paise: number) => paise ? `₹${(paise / 100).toLocaleString('en-IN')}` : 'Free';
-const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const inr = (paise: number) => paise ? `₹${fmtNum(paise / 100, 3)}` : 'Free';
+const when = (ms: number) => dateTime(new Date(ms), { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const ROUTE: Record<string, string> = { Meetings: 'MyMeetings', HiringNewJob: 'PostJob' };   // server nextSteps → app routes
 function useLoad<T>(path: string | null, deps: any[] = []) {
-  const [data, setData] = useState<T | null>(null); const [err, setErr] = useState<string | null>(null); const [status, setStatus] = useState<number | null>(null);
-  const load = () => { if (!path) return; setErr(null); setStatus(null); call<T>('GET', path).then(setData).catch(e => { setErr(e.message); setStatus(typeof e?.status === 'number' ? e.status : null); }); };
+  const [data, setData] = useState<T | null>(null); const [err, setErr] = useState<string | null>(null); const [status, setStatus] = useState<number | null>(null); const ask = useNewest();
+  const load = () => { if (!path) return; setErr(null); setStatus(null); ask(call<T>('GET', path), setData, e => { setErr(e.message); setStatus(typeof e?.status === 'number' ? e.status : null); }); };
   useEffect(load, [path, ...deps]);
   return { data, err, status, load, setData };
 }
@@ -41,20 +47,19 @@ export function ProHome({ navigation }: any) {
   const pages = usePages();
   const { data: h, err, load } = useLoad<any>('/pro/home'); const companies = useFeature('businessPages'), allBiz = useSwitch('businessList');
   if (err || !h) return <Screen><Header title="Vibe Work" /><LoadState loading={!err} err={err} onRetry={load} /></Screen>;
-  const s = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
   return <Screen>
     <Header title="Vibe Work" sub={h.adult ? `${h.mode === 'general' ? 'Personal' : h.mode === 'professional' ? 'Professional' : 'Organisation'} account` : 'Opens at 18'} />
     {h.nextSteps.length ? <Card style={{ marginBottom: 12 }}><Text style={T.h3}>Next steps</Text>
       {h.nextSteps.map((x: any) => <Row key={x.id} title={x.text} onPress={x.route ? () => navigation.navigate(ROUTE[x.route] ?? x.route) : undefined} />)}</Card> : null}
     {h.adult ? <>
       <Row icon="user" title="Professional profile" sub={!h.profile.exists ? 'Not created' : h.profile.verification === 'verified' ? 'Verified ✓' : h.profile.verification === 'pending' ? 'Verification under review' : 'Not verified'} onPress={() => navigation.navigate('ProProfile')} />
-      <Row icon="user" title="My applications" sub={s(h.hiring.candidate.applications, 'application')} onPress={() => navigation.navigate('MyApplications')} />
+      <Row icon="user" title="My applications" sub={many(h.hiring.candidate.applications, $t('app.screens.pro.Pro.n_applications_1', '{n} application'), $t('app.screens.pro.Pro.n_applications', '{n} applications'))} onPress={() => navigation.navigate('MyApplications')} />
       <Row icon="user" title="Meetings" sub={`${h.meetings.upcoming} upcoming · ${h.meetings.awaitingMyAnswer} need your answer`} onPress={() => navigation.navigate('MyMeetings')} />
       <Row icon="user" title="Find jobs" sub="All jobs, or near you" onPress={() => navigation.navigate('Jobs')} />
       <Row icon="user" title="Jobs near me" onPress={() => navigation.navigate('LocalJobs')} />
       {companies ? <Row icon="user" title="Companies" sub="Verified businesses by state" onPress={() => navigation.navigate('Companies')} /> : null}
       {allBiz ? <Row icon="shop" title={$t('app.biz.title', 'All businesses')} sub={$t('app.biz.sub', 'Shops, food, stays, health and more')} onPress={() => navigation.navigate('AllBusiness')} /> : null}
-      {h.hiring.employer.canPost ? <Row icon="user" title="Hiring" sub={s(h.hiring.employer.jobs, 'job')} onPress={() => navigation.navigate('EmployerJobs')} /> : null}
+      {h.hiring.employer.canPost ? <Row icon="user" title="Hiring" sub={many(h.hiring.employer.jobs, $t('app.screens.pro.Pro.n_jobs_1', '{n} job'), $t('app.screens.pro.Pro.n_jobs', '{n} jobs'))} onPress={() => navigation.navigate('EmployerJobs')} /> : null}
       <Row icon="users" title={$t('app.screens.Pro.invitations', 'Workspace invitations')} sub={$t('app.screens.Pro.invitations_sub', 'Join a business that asked you')} onPress={() => navigation.navigate('OrgInvites')} />
       <Row icon="user" title="My services" sub={`${h.services.active} active`} onPress={() => navigation.navigate('ProServices')} />
       {pages && h.organisation.orgId ? <Row icon="shop" title={$t('app.screens.BusinessPage.my_business', 'My business')} sub={$t('app.screens.BusinessPage.my_business_sub', 'Page, customers, team and ads in one place')} onPress={() => navigation.navigate('BusinessHome')} /> : null}
@@ -119,11 +124,13 @@ export function ProVerify({ route }: any) {
 
 /** EM-17-099 business registration: business account → legal identity → verification */
 export function BusinessRegister({ navigation }: any) {
-  const { toast, show } = useToast(); const [step, setStep] = useState<0 | 1>(0); const [busy, setBusy] = useState(false);
+  const { toast, show } = useToast(); const [step, setStep] = useState<0 | 1 | null>(null); const [no, setNo] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [b, setB] = useState({ businessName: '', email: '', category: 'other' }); const [l, setL] = useState({ legalName: '', address: '', gstin: '', cin: '', udyam: '' });
-  useEffect(() => { call<any>('GET', '/org').then(o => { const g = o.legal ?? {}; setL({ legalName: g.legalName ?? '', address: g.address ?? '', gstin: g.gstin ?? '', cin: g.cin ?? '', udyam: g.udyam ?? '' }); setStep(1); }).catch(() => {}); }, []);
+  const read = () => { setNo(null); call<any>('GET', '/org').then(o => { const g = o.legal ?? {}; setL({ legalName: g.legalName ?? '', address: g.address ?? '', gstin: g.gstin ?? '', cin: g.cin ?? '', udyam: g.udyam ?? '' }); setStep(1); }).catch(e => { if (e?.status === 404) setStep(0); else setNo(e?.message ?? $t('app.ux6.load_failed', "Couldn't load this. Try again.")); }); };      // only 404 means: no business yet. Anything else must not offer an empty legal form to save
+  useEffect(read, []);
   const go = (p: Promise<any>, next: () => void) => { setBusy(true); p.then(next).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
   const clean = (o: any) => Object.fromEntries(Object.entries(o).map(([k, v]: any) => [k, typeof v === 'string' && !v.trim() ? null : typeof v === 'string' ? v.trim().toUpperCase() === v.trim() ? v.trim() : v.trim() : v]));
+  if (step === null) return <Screen><Header title="Register your business" /><LoadState loading={!no} err={no} onRetry={read} /></Screen>;
   return <Screen>
     <Header title="Register your business" sub={step === 0 ? 'Step 1 of 2 · business account' : 'Step 2 of 2 · legal identity'} />
     {step === 0 ? <>
@@ -153,7 +160,7 @@ export function EmployerJobs({ navigation }: any) {
     {data ? <Text style={[T.small, { marginBottom: 8 }]}>{data.openJobs} open · {Object.entries(data.totals ?? {}).map(([k, v]) => `${k} ${v}`).join(' · ')}{data.medianFirstResponseHours != null ? ` · first reply in ~${data.medianFirstResponseHours} h` : ''}</Text> : err ? <LoadError msg={err} onRetry={load} /> : null}
     {jobs.err ? <LoadError msg={jobs.err} onRetry={jobs.load} /> : !jobs.data ? <SkeletonCard media={false} /> : !jobs.data.items.length ? <Text style={T.small}>No jobs yet. Jobs are reviewed before they go live.</Text> :
       jobs.data.items.map((j: any) => <Card key={j.id} style={{ marginBottom: 8 }} onPress={() => navigation.navigate('Applicants', { id: j.id })}>
-        <Text style={T.h3}>{j.title}</Text><Fx on={moLive && j.status === 'open'} kind="stamp" trigger={j.status}><Text style={T.small}>{j.status.replace('_', ' ')} · closes {when(j.deadlineAt)}</Text></Fx></Card>)}
+        <Text style={T.h3}>{j.title}</Text><Fx on={moLive && j.status === 'open'} kind="stamp" trigger={j.status}><Text style={T.small}>{plainState(j.status, $t)} · {sayWith($t('app.screens.pro.Pro.closes', 'closes {x}'), when(j.deadlineAt))}</Text></Fx></Card>)}
   </Screen>;
 }
 
@@ -195,7 +202,7 @@ export function Applicants({ route, navigation }: any) {
     {err ? <LoadError msg={err} onRetry={load} /> : !data ? <SkeletonCard media={false} /> : !data.items.length ? <Text style={T.small}>No applications yet.</Text> :
       data.items.map((a: any) => <Card key={a.id} style={{ marginBottom: 8 }}>
         <Text style={T.h3}>{a.applicant?.name} <Text style={T.small}>{a.applicant?.handle}</Text></Text>
-        <Text style={T.small}>{a.applicant?.profile?.headline ?? ''} · {a.status}</Text>
+        <Text style={T.small}>{a.applicant?.profile?.headline ?? ''} · {plainState(a.status, $t)}</Text>
         {a.coverNote ? <Text style={[T.body, { marginTop: 4 }]}>{a.coverNote}</Text> : null}
         {a.tests?.length ? <Text style={[T.small, { marginTop: 4 }]}>{`${$t("app.screens.Meetings.tests", "Automatic tests, not a verification:")} ${a.tests.map((x: any) => `${testName(x)} ${x.score}%`).join(' · ')}`}</Text> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{(NEXT[a.status] ?? []).map(s => <Btn key={s} small kind={s === 'rejected' ? 'ghost' : 'prism'} title={s} onPress={() => move(a.id, s)} />)}
@@ -224,12 +231,13 @@ export function Companies({ navigation }: any) {
   const [state, setState] = useState(''); const [q, setQ] = useState(''); const [path, setPath] = useState('/companies');
   const { data, err, load } = useLoad<any>(path);
   const search = () => { const p = new URLSearchParams(); if (state.trim()) p.set('state', state.trim()); if (q.trim()) p.set('q', q.trim()); setPath(`/companies?${p}`); };
+  const row = (c: any) => <Row key={c.id} title={`${c.name} ✓`} sub={`${c.category ?? ''}${c.state ? ` · ${c.state}` : ''} · ${many(c.openJobs, $t('app.screens.pro.Pro.n_open_jobs_1', '{n} open job'), $t('app.screens.pro.Pro.n_open_jobs', '{n} open jobs'))}`} onPress={() => navigation.navigate('CompanyPage', { id: c.id })} />;
   return <Screen>
     <Header title="Companies" sub="Verified businesses" />
     <Field placeholder="Search by name" value={q} onChangeText={setQ} onEndEditing={search} returnKeyType="search" />
     <Field placeholder="State (e.g. TN or Tamil Nadu)" value={state} onChangeText={setState} onEndEditing={search} />
     {err ? <LoadError msg={err} onRetry={load} /> : !data ? <SkeletonCard media={false} /> : !data.items.length ? <Text style={T.small}>No verified companies match.</Text> :
-      data.items.map((c: any) => <Row key={c.id} title={`${c.name} ✓`} sub={`${c.category ?? ''}${c.state ? ` · ${c.state}` : ''} · ${c.openJobs} open job${c.openJobs === 1 ? '' : 's'}`} onPress={() => navigation.navigate('CompanyPage', { id: c.id })} />)}
+      <>{data.items.map(row)}<MoreRows path={path} first={data} row={row} /></>}
   </Screen>;
 }
 
@@ -270,6 +278,7 @@ export function CompanyEnquiry({ route, navigation }: any) {
     <ToggleRow label="Share my email so they can reply directly" value={share} onChange={setShare} />
     <Text style={T.small}>Otherwise they reply through LoopVib. Enquiries are kept for 90 days.</Text>
     <Btn title={busy ? 'Sending…' : 'Send'} disabled={busy || subject.trim().length < 3 || message.trim().length < 10} onPress={send} style={{ marginTop: 8 }} />
+    {past.err && past.status !== 404 ? <LoadError msg={past.err} onRetry={past.load} style={{ marginTop: 12 }} /> : null}
     {past.data?.items?.length ? <Section title={$t("app.screens.pro.Pro.your_questions", "Your questions")}>{past.data.items.map((e: any) => <Card key={e.id} style={{ marginBottom: 8 }}>
       <Text style={T.h3}>{e.subject}</Text><Text style={T.small}>{when(e.at)}</Text><Text style={[T.body, { marginTop: 4 }]}>{e.message}</Text>
       <Text style={[T.body, { marginTop: 8 }]}>{e.reply ? `${name}: ${e.reply}` : $t("app.screens.pro.Pro.no_answer_yet", "No answer yet")}</Text></Card>)}</Section> : null}
@@ -340,7 +349,7 @@ export function BookService({ route, navigation }: any) {
         {s.canBook === false ? <Text style={T.small}>{$t('app.screens.pro.Pro.pay_later', 'This one can’t be booked yet: paying isn’t open.')}</Text> : s.pricePaise ? <Text style={T.small}>{$t('app.screens.pro.Pro.pay_after', 'You pay only after they say yes to the time.')}</Text> : null}
         {s.description ? <Text style={[T.body, { marginTop: 4 }]}>{s.description}</Text> : null}<ReportFlag type="service" id={`${String(handle).replace(/^@/, '')}:${s.id}`} /></Card>)}
     {sid ? <>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 6 }}>{days.map(d => <Chip key={d} label={new Date(Date.now() + d * 86_400_000).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric' })} active={day === d} onPress={() => setDay(d)} />)}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 6 }}>{days.map(d => <Chip key={d} label={date(new Date(Date.now() + d * 86_400_000), { weekday: 'short', day: 'numeric' })} active={day === d} onPress={() => setDay(d)} />)}</View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{slots.map(h => <Chip key={h} label={`${h > 12 ? h - 12 : h}:00 ${h >= 12 ? 'PM' : 'AM'}`} active={slot === h} onPress={() => setSlot(h)} />)}</View>
       <Field label="Note (optional)" value={note} onChangeText={setNote} maxLength={500} multiline />
       <Btn title={busy ? 'Requesting…' : 'Request booking'} disabled={busy || slot == null} onPress={book} style={{ marginTop: 8 }} />

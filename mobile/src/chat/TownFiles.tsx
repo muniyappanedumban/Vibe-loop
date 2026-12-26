@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Linking } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { CCard, CBtn, ct, when } from './ui';
+import { LoadState } from '../components/UI';
 import { ChatIcon } from './ChatIcon';
 import { CC } from './theme';
 import { call, useSession } from '../lib/api';
@@ -17,10 +18,10 @@ export function TownFilesCard({ tid, role, show }: { tid: string; role: string |
   const { open: openMedia, viewer } = useMediaViewer();
   const on = useConfig(x => (x.cfg.features as any).townFiles === true);
   const maxMb = useLimit('townFileMaxMb', 25);
-  const [items, setItems] = useState<TownFile[]>([]); const [next, setNext] = useState<number | null>(null); const [any, setAny] = useState(false); const [busy, setBusy] = useState(false);
+  const [items, setItems] = useState<TownFile[]>([]); const [got, setGot] = useState(false), [err, setErr] = useState<string | null>(null); const [next, setNext] = useState<number | null>(null); const [any, setAny] = useState(false); const [busy, setBusy] = useState(false);
   const load = (before?: number) => call<any>('GET', `/towns/${tid}/files${before ? `?before=${before}` : ''}`)
-    .then(r => { setItems(h => (before ? [...h, ...r.items.filter((x: TownFile) => !h.some(y => y.id === x.id))] : r.items)); setNext(r.next); setAny(r.canRemoveAny); }).catch(e => show(e.message, true));
-  useEffect(() => { if (on && role) load(); }, [on, tid, role]);
+    .then(r => { setItems(h => (before ? [...h, ...r.items.filter((x: TownFile) => !h.some(y => y.id === x.id))] : r.items)); setNext(r.next); setAny(r.canRemoveAny); setGot(true); setErr(null); }).catch(e => (before ? show(e.message, true) : setErr(e.message)));
+  useEffect(() => { setItems([]); setNext(null); setGot(false); setErr(null); if (on && role) load(); }, [on, tid, role]);
   if (!on || !role) return null;
   const share = async () => {
     const r = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true }); const a = r.assets?.[0]; if (r.canceled || !a) return;
@@ -34,14 +35,14 @@ export function TownFilesCard({ tid, role, show }: { tid: string; role: string |
   return (<>
     <CCard style={{ marginBottom: S.md, gap: S.sm }}>
       <Text style={ct.h3}>{$t('app.chat.TownFiles.title', 'Files')}</Text>
-      {!items.length ? <Text style={ct.small}>{$t('app.chat.TownFiles.empty', 'No files shared yet.')}</Text> : null}
+      {err || !got ? <LoadState loading={!err} err={err} onRetry={() => { setErr(null); load(); }} /> : !items.length ? <Text style={ct.small}>{$t('app.chat.TownFiles.empty', 'No files shared yet.')}</Text> : null}
       {items.map(f => (
         <View key={f.id} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}>
           <Pressable style={{ flex: 1 }} accessibilityRole="button" accessibilityLabel={$t('app.chat.TownFiles.open', 'Open {name}').replace('{name}', f.name)} onPress={() => open(f)}>
             <Text style={{ fontWeight: '700', color: CC.ink }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{f.name}</Text>
             <Text style={ct.small}>{`${fileSizeLabel(f.size || 0)} · ${f.by?.name ?? ''} · ${when(f.at)}`}</Text>
           </Pressable>
-          {canRemoveFile(f, any) ? <Pressable accessibilityRole="button" accessibilityLabel={$t('app.chat.TownFiles.remove', 'Remove file')} hitSlop={8} onPress={() => call('DELETE', `/towns/${tid}/files/${f.id}`).then(() => setItems(h => h.filter(x => x.id !== f.id))).catch(e => show(e.message, true))}><ChatIcon name="close" size={14} color={CC.inkSoft} /></Pressable> : null}
+          {canRemoveFile(f, any) ? <Pressable accessibilityRole="button" accessibilityLabel={$t('app.chat.TownFiles.remove', 'Remove file')} hitSlop={{ top: 14, bottom: 14, left: 4, right: 4 }} onPress={() => call('DELETE', `/towns/${tid}/files/${f.id}`).then(() => setItems(h => h.filter(x => x.id !== f.id))).catch(e => show(e.message, true))}><ChatIcon name="close" size={14} color={CC.inkSoft} /></Pressable> : null}
         </View>))}
       {next ? <CBtn small kind="ghost" title={$t('app.chat.TownMedia.more', 'Show more')} onPress={() => load(next)} /> : null}
       <CBtn small disabled={busy} title={$t('app.chat.TownFiles.share', 'Share a file')} onPress={share} />

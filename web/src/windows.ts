@@ -16,7 +16,7 @@ export function winTiles(r: WinReport): { label: string; value: string; note?: s
     { label: 'Frequency', value: r.frequency == null ? '—' : r.frequency.toFixed(1) },
     { label: 'Clicks', value: n(r.clicks) },
     { label: 'Video views', value: n(r.videoViews) },
-    { label: 'CPM', value: inr(r.cpm) },
-    { label: 'CPC', value: inr(r.cpc) },
+    { label: 'Cost of 1,000 views', value: inr(r.cpm) },
+    { label: 'Cost of one click', value: inr(r.cpc) },
   ];
 }

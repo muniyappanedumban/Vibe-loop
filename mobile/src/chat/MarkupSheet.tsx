@@ -5,6 +5,7 @@ import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, Image, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MoModal } from '../lib/motion';
+import { PAGE_COL, PAGE_MAX } from '../lib/sheetRoom';
 import { CanvasArt } from '../components/CanvasArt';
 import { t as $t, useFeature } from '../lib/config';
 import { BinSpot, TouchBar, TouchLayers } from '../components/TouchLayers';
@@ -44,7 +45,7 @@ export function MarkupSheet({ photo, onDone, draw = true, magic = false }: { pho
   const [bin, setBin] = useState<boolean | null>(null); const [hold, setHold] = useState(false); const [ratio, setRatio] = useState(1); const win = useWindowDimensions();
   const host = useMemo(() => ({ reveal: () => {}, hold: setHold }), []); const fit = useState<{ current: (l: EdLayer) => EdLayer }>(() => ({ current: l => l }))[0];
   React.useEffect(() => { if (!photo || !handOn) return; let live = true; Image.getSize(photo.uri, (w, h) => { if (live && w && h) setRatio(w / h); }, () => {}); return () => { live = false; }; }, [photo?.uri, handOn]);
-  const box = frame(ratio, win.width - 2 * S.lg); const hands = toLayers(hand);
+  const box = frame(ratio, Math.min(win.width, PAGE_MAX) - 2 * S.lg); const hands = toLayers(hand);
   const addHand = (l: Partial<Layer>) => { if (hand.length >= MAX_DROP) return; const n = { id: `h${Date.now()}`, x: 0.5, y: 0.5, scale: l.kind === 'art' ? 2 : 1, ...l } as unknown as Layer; setHand(h => [...h, n]); setHAt(hand.length); setHEdit(l.kind === 'text'); };
   const ins = useSafeAreaInsets(); const [strokes, setStrokes] = useState<DrawStroke[]>([]); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
   if (!photo) return null;
@@ -61,8 +62,8 @@ export function MarkupSheet({ photo, onDone, draw = true, magic = false }: { pho
       close(await fetchCopy(url));
     } catch (e: any) { setErr(e?.message || $t('app.chat.MarkupSheet.failed', 'The drawing could not be added. Try again.')); setBusy(false); }
   };
-  return <MoModal visible animationType="slide" onRequestClose={() => close(null)}><View style={{ flex: 1, backgroundColor: C.bg }}>
-    <ScrollHostCtx.Provider value={host}><ScrollView scrollEnabled={!hold} style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ padding: S.lg, paddingTop: S.xl + ins.top }}>
+  return <MoModal typed visible animationType="slide" onRequestClose={() => close(null)}><View style={{ flex: 1, backgroundColor: C.bg }}>
+    <ScrollHostCtx.Provider value={host}><ScrollView keyboardShouldPersistTaps="handled" scrollEnabled={!hold} style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ ...PAGE_COL, padding: S.lg, paddingTop: S.xl + ins.top }}>
       <Text style={T.h2}>{magic ? $t('app.chat.MarkupSheet.title_edit', 'Edit the photo') : $t('app.chat.MarkupSheet.title', 'Draw on the photo')}</Text>
       {tools ? <PhotoEdit edit={edit} tools={tools} use="chat" onError={setErr} /> : handOn ? <View style={{ marginTop: S.md, alignSelf: 'center' }}>
         <View style={{ width: box.w, height: box.h, borderRadius: 12, overflow: 'hidden', backgroundColor: C.night }}>
@@ -81,7 +82,7 @@ export function MarkupSheet({ photo, onDone, draw = true, magic = false }: { pho
     <View style={{ backgroundColor: C.bg, paddingHorizontal: S.lg, paddingTop: S.sm, paddingBottom: S.md + ins.bottom }}>
       {ask ? <Text style={[T.body, { marginTop: S.sm }]}>{ask.text}</Text> : null}
       {err ? <Text style={[T.small, { color: C.danger, marginTop: S.sm }]}>{err}</Text> : null}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.md }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: S.md }}>
         {busy ? <ActivityIndicator /> : <Btn title={ask ? $t('app.components.MagicEdit.pay', 'Pay and continue') : words || edit.changed || hands.length ? $t('app.chat.MarkupSheet.send_edited', 'Send edited photo') : strokes.length ? $t('app.chat.MarkupSheet.send_drawn', 'Send with drawing') : $t('app.chat.MarkupSheet.send_plain', 'Send as is')} onPress={() => send(ask?.pay ?? 0)} />}
         <Btn kind="ghost" title={$t('app.chat.MarkupSheet.cancel', 'Cancel')} disabled={busy} onPress={() => close(null)} />
       </View>

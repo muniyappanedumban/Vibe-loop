@@ -574,7 +574,7 @@ def a_later_try_asks_whether_it_is_still_true(S):
 def the_last_place_is_given_once(S):
     from app.addons import routes_addons_b13 as b13
     people(S); now = M.now_ms(); add(S, b13.B13Need(id="nd", user_id=A, cause="c", title="t", place="p", starts_at=now + 9_000_000, slots=1), b13.B13Signup(id="s1", need_id="nd", user_id=B), b13.B13Signup(id="s2", need_id="nd", user_id=X))
-    ok = lambda i, yes_=True: run(S, A, lambda u, db: b13.signup_decide(i, b13.DecideIn(confirm=yes_), u, db), b13) if True else None
+    ok = lambda i, yes_=True: run(S, A, lambda u, db: b13.signup_decide(i, b13.DecideIn(confirm=yes_), u, db), b13)
     with told(S): 
         assert ok("s1")
         with pytest.raises(AssertionError): ok("s2")      # 409

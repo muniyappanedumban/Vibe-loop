@@ -2,12 +2,13 @@
    person (config_resolver.scope_keys); turning it off again needs the owner's right and is written in the log (settings_guard.py). */
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
+import { sure } from '../Ask';
 import { api } from '../api';
 import { was } from '../settingsTag';
 import { cityKey, pickOf, withPick, type Pick3, type SafeLayer } from '../parentSwitch';
 
 export function ParentSwitch() {
-  const { Card, sure } = KIT as any; const [ls, setLs] = useState<Record<string, SafeLayer> | null>(null); const [zones, setZones] = useState<Record<string, { name: string }>>({}); const [city, setCity] = useState(''); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const { Card } = KIT as any; const [ls, setLs] = useState<Record<string, SafeLayer> | null>(null); const [zones, setZones] = useState<Record<string, { name: string }>>({}); const [city, setCity] = useState(''); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const load = useCallback(async () => { try { setLs((await api<{ layers: Record<string, SafeLayer> }>('/admin/config/layers')).layers); } catch (e) { setMsg((e as Error).message); } }, []);
   useEffect(() => { void load(); api<Record<string, { name: string }>>('/admin/zones').then(setZones, () => {}); }, [load]);
   const set = async (key: string, label: string, c: Pick3) => {

@@ -6,6 +6,7 @@ import { api, useApi, uploadFile, downloadCsv } from '../api';
 import type { PromoFull } from '../promoEdit';
 import { NEW_LOOKS, NAMES, GOALS, frameAt, shopAt, toggle, wordsAt, type Extra, type Seg, type ShopPlace } from '../promoRules';
 import { ask } from '../Ask';
+import { codeWord } from '../plainWords';
 
 type Opts = { newPlaces?: string[]; productList?: { id: string; name: string }[]; places?: Record<string, boolean>; products?: Record<string, boolean>; looks?: Record<string, boolean>; shopPlaces?: ShopPlace[] };
 const OLD_PLACES = ['home', 'explore', 'feed', 'flicks', 'blinks', 'web'], DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -49,7 +50,7 @@ export function PromoRules({ p, x, set, busy, run }: { p: PromoFull; x: Extra; s
       {hasVideo ? <textarea aria-label="Subtitles in this language" placeholder="0:03 Subtitles" rows={2} maxLength={6000} value={w?.subs ?? ''} onChange={e => set(wordsAt(x, wl, { subs: e.target.value }))} /> : null}
       {w?.title.trim() ? box('Checked: show it', w.on === true, () => set(wordsAt(x, wl, { on: !w.on }))) : null}</div>
     {['story', 'carousel'].includes(x.format) ? <div className="mt"><b className="small">Frames (2 to 10)</b>{frames.map((f, i) => <div key={f.url + i} className="row wrap mt">
-      <span className="small">{i + 1}. {f.kind}</span>
+      <span className="small">{i + 1}. {codeWord(f.kind)}</span>
       <input aria-label={`Frame ${i + 1} title`} placeholder="Title" maxLength={80} value={f.title ?? ''} onChange={e => set(frameAt(x, i, { title: e.target.value }))} />
       <input aria-label={`Frame ${i + 1} button`} placeholder="Button text" maxLength={30} value={f.ctaLabel ?? ''} onChange={e => set(frameAt(x, i, { ctaLabel: e.target.value }))} />
       <input aria-label={`Frame ${i + 1} link`} placeholder="https:// or loopvib://open/" maxLength={300} value={f.ctaUrl ?? ''} onChange={e => set(frameAt(x, i, { ctaUrl: e.target.value || null }))} />
@@ -59,7 +60,7 @@ export function PromoRules({ p, x, set, busy, run }: { p: PromoFull; x: Extra; s
       {frames.length < 10 ? <label className="small">Add a picture or video <input type="file" accept="image/*,video/*" disabled={busy} onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void add(f); }} /></label> : null}</div> : null}
     <div className="row wrap mt"><b className="small">Places</b>{[...OLD_PLACES, ...(o.newPlaces ?? [])].map(k => box(n(k) + (OLD_PLACES.includes(k) ? o.places?.[k] === false ? ' (switched off)' : '' : off(o.places, k)), x.surfaces.includes(k), () => { const { slot, moving, ...rest } = st; set(slot ? { ...x, surfaces: [k], style: rest } : { ...x, surfaces: toggle(x.surfaces, k) }); }))}</div>
     {shop}
-    {x.surfaces.includes('landing') ? <div className="row wrap mt"><b className="small">Website pages</b>{([['home', 'Front page'], ['hush', 'Hush'], ['glow', 'Glow'], ['raji', 'RAJI'], ['features', 'Features'], ['products', 'Our other apps'], ['creators', 'Creators'], ['business', 'Business'], ['advertisers', 'Advertisers'], ['about', 'About']] as const).map(([k, l]) => box(l, (st.pages?.length ? st.pages : ['home']).includes(k), () => set({ ...x, style: { ...st, pages: toggle(st.pages?.length ? st.pages : ['home'], k) } })))}</div> : null}
+    {x.surfaces.includes('landing') ? <div className="row wrap mt"><b className="small">Website pages</b>{([['home', 'Front page'], ['hush', 'Hush'], ['glow', 'Glow'], ['raji', 'RAJI'], ['features', 'Features'], ['products', 'Our other apps'], ['creators', 'Creators'], ['business', 'Business'], ['advertisers', 'Advertisers'], ['about', 'About'], ['local', 'Made in Dharmapuri (monthly local story)']] as const).map(([k, l]) => box(l, (st.pages?.length ? st.pages : ['home']).includes(k), () => set({ ...x, style: { ...st, pages: toggle(st.pages?.length ? st.pages : ['home'], k) } })))}</div> : null}
     <div className="row wrap mt"><b className="small">Phone</b>{([['android', 'Android'], ['ios', 'iPhone'], ['web', 'Web']] as const).map(([k, l]) => box(l, (seg.platforms ?? []).includes(k), () => sg({ platforms: toggle(seg.platforms ?? [], k) })))}
       <b className="small">Language</b>{LANGS.map(([k, l]) => box(l, (seg.langs ?? []).includes(k), () => sg({ langs: toggle(seg.langs ?? [], k) })))}</div>
     <div className="row wrap mt"><b className="small">Screen</b>{([['phone', 'Phone'], ['tablet', 'Tablet'], ['desktop', 'Computer']] as const).map(([k, l]) => box(l, (seg.devices ?? []).includes(k), () => sg({ devices: toggle(seg.devices ?? [], k) })))}

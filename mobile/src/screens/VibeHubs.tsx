@@ -5,9 +5,11 @@ import { Text, View } from 'react-native';
 import { call, online } from '../lib/api';
 import { same, scope } from '../lib/accountScope';
 import { t as $t, useConfig } from '../lib/config';
+import { nextStep } from '../lib/nextStep';
 import { vibeBridgeOn, vibeCircleOn, vibeSphereOn } from '../lib/vibeModules';
 import { Btn, Header, LoadState, Row, Screen, Toggle, useToast } from '../components/UI';
 import { chat, useChat } from '../chat/useChat';
+import { PartEnd } from '../chat/PartEnd';
 import { dateTime } from '../lib/locale';
 import { S, T } from '../theme/tokens';
 
@@ -32,7 +34,7 @@ export function VibeSphere({ navigation }: any) {
       {d.friends ? <Row icon="pin" title={$t("app.screens.VibeSphere.friends", "Friends on the map")} sub={n ? $t("app.screens.VibeSphere.sharing", "{n} sharing their place with you now").replace('{n}', String(n)) : $t("app.screens.VibeSphere.nobody", "Nobody is sharing their place with you now")} onPress={() => navigation.navigate('Orbit')} /> : null}
       {d.hoods ? <><Head>{$t("app.screens.VibeSphere.hoods", "Your Hoods")}</Head>
         {d.hoods.length ? d.hoods.map(h => <Row key={h.id} icon="users" title={h.name} sub={$t("app.screens.VibeSphere.hood_line", "Members: {m}. New posts today: {p}").replace('{m}', String(h.members)).replace('{p}', String(h.postsToday))} onPress={() => navigation.navigate('TownRoom', { id: h.id })} />)
-          : <Text style={T.small}>{$t("app.screens.VibeSphere.no_hoods", "You haven't joined a Hood yet.")}</Text>}</> : null}
+          : <LoadState empty={$t("app.screens.VibeSphere.no_hoods", "You haven't joined a Hood yet.")} {...nextStep({ route: 'Towns', title: $t('app.next.hoods', 'Find a Hood') })} />}</> : null}
       {d.places.active ? <><Head>{$t("app.screens.VibeSphere.places", "Active places")}</Head>
         {d.places.active.length ? d.places.active.map(p => <Row key={p.place} icon="compass" title={p.place} sub={$t("app.screens.VibeSphere.people", "{n} people posted Blinks in the last day").replace('{n}', String(p.people))} onPress={() => navigation.navigate('PlaceBlinks', { name: p.place })} />)
           : <Text style={T.small}>{$t("app.screens.VibeSphere.quiet", "No place is busy enough to show today.")}</Text>}</> : null}
@@ -57,7 +59,7 @@ export function VibeCircle({ navigation }: any) {
       <Btn small style={{ marginTop: S.md, alignSelf: 'flex-start' }} icon="chat" title={$t("app.screens.VibeCircle.chat", "Start a group chat with my Circle")} disabled={busy || !d.members.length} onPress={open} />
       <Head>{$t("app.screens.VibeCircle.friends", "Your friends")}</Head>
       {friends.length ? [...friends].sort((a, b) => Number(inIt.has(b.id)) - Number(inIt.has(a.id)) || a.name.localeCompare(b.name)).map(f => <Row key={f.id} icon="user" title={f.name} sub={f.handle} right={<Toggle label={$t("app.screens.VibeCircle.in", "{name} is in my Circle").replace('{name}', f.name)} value={inIt.has(f.id)} onChange={v => { void put(f.id, v); }} />} />)
-        : <Text style={T.small}>{$t("app.screens.VibeCircle.none", "Add friends first, then choose who is in your Circle.")}</Text>}
+        : <PartEnd part="friends" none={<Text style={T.small}>{$t("app.screens.VibeCircle.none", "Add friends first, then choose who is in your Circle.")}</Text>} />}
     </> : null}
   </Screen>{toast}</View>;
 }

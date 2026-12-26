@@ -9,6 +9,7 @@ import { feature, t as $t } from './config';
 import { landing, tapped } from './pushOpen';
 import { makeChannels } from './pushChannels';
 import { mayTry, permitted, type Try } from './pushTry';
+import { offInSettings } from './permission';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 /** The address this phone gets its notifications at: kept on the phone only, to tell whose a tapped one is (restacked from 05777c3c for vibeloop5; server 05fce019 sends data.for). */
@@ -16,7 +17,7 @@ const OWN = 'vibeloop.pushToken';
 export const ownToken = (): Promise<string | null> => AsyncStorage.getItem(OWN).catch(() => null);
 
 export type PushState = { ok: boolean; message: string };
-Notifications.setNotificationHandler({ handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: true } as any) });
+Notifications.setNotificationHandler({ handleNotification: async n => { let later = false; try { later = require('../handy/live/later').waitsForCall(n?.request?.content?.data); } catch { /* then it comes as always */ } return { shouldShowBanner: !later, shouldShowList: true, shouldPlaySound: !later, shouldSetBadge: true } as any; } });      // later: RAJI waits for the end of a call (Handy answers, OFF)
 /** The phone's own question can be asked once, so it never comes out of the blue: first our words say why (Get started, or once when the app is opened again later). */
 const ASKED = 'vibeloop.pushAsked';
 export const pushAnswered = (): void => { AsyncStorage.setItem(ASKED, '1').catch(() => {}); };
@@ -35,12 +36,18 @@ async function mayAsk(): Promise<boolean> {
   return confirm({ title: $t('app.lib.push.why_title', 'Get told when it matters?'), message: $t('app.lib.push.why', 'Messages and calls from people you know, replies to your Drops, and sign-in alerts. You choose each type in Settings.'), ok: $t('app.lib.push.allow', 'Allow notifications'), cancel: $t('app.lib.comfortSync.not_now', 'Not now') });
 }
 /** By itself, without anybody asking for it: only when the phone already allows it. */
+/** The button on a settings page: asks now. A phone that no longer asks shows the way to its own settings instead. */
+export async function allowPush(): Promise<PushState> {
+  pushAnswered(); const r = await registerPush();
+  if (!r.ok && Platform.OS !== 'web' && feature('push') && !(await Notifications.getPermissionsAsync().catch(() => ({ granted: true }))).granted) await offInSettings('push');
+  return r;
+}
 export async function registerPushQuietly(): Promise<void> { try { if (Platform.OS !== 'web' && (await Notifications.getPermissionsAsync()).granted) await registerPush(); } catch {} }
 export async function registerPush(): Promise<PushState> {
   if (!feature('push')) return { ok: false, message: 'Push is switched off by LoopVib' };
   if (Platform.OS === 'web') return { ok: false, message: 'Push works in the mobile app' };
   try {
-    const channels = Platform.OS === 'android' ? await makeChannels((id, c) => Notifications.setNotificationChannelAsync(id, c as any), { HIGH: Notifications.AndroidImportance.HIGH, DEFAULT: Notifications.AndroidImportance.DEFAULT }) : [];
+    const channels = Platform.OS === 'android' ? await makeChannels((id, c) => Notifications.setNotificationChannelAsync(id, c as any), { HIGH: Notifications.AndroidImportance.HIGH, DEFAULT: Notifications.AndroidImportance.DEFAULT, LOW: Notifications.AndroidImportance.LOW }, feature('handy') === true) : [];
     if (!await permitted(Notifications)) return { ok: false, message: 'Notifications are off for LoopVib in system settings' };
     let token: string | null = null; let provider = 'expo';
     try { token = (await Notifications.getExpoPushTokenAsync()).data; } catch { try { token = (await Notifications.getDevicePushTokenAsync()).data as string; provider = 'fcm'; } catch {} }
@@ -80,7 +87,7 @@ export function startPushAuto(nav: { navigate: (r: string, p?: any) => void; isR
     say: m => { notify(m); }, wait: ms => new Promise(res => setTimeout(res, ms)) });
   const { actionCall, ACTIONS, CHAT_CATEGORY } = require('./pushActions');
   if (feature('notifyLook')) (Notifications as any).setNotificationCategoryAsync?.(CHAT_CATEGORY, ACTIONS)?.catch?.(() => {});
-  const open = (resp: any) => { keepWhy(resp?.notification?.request?.content?.data);
+  const open = (resp: any) => { keepWhy(resp?.notification?.request?.content?.data); require('../handy/store').noticeOpened(String(resp?.notification?.request?.content?.data?.why ?? '').split(':')[2]);
     const job = actionCall(resp?.actionIdentifier, resp?.notification?.request?.content?.data, resp?.userText);
     if (job) { call('POST', job.path, job.body).catch(() => notify('Couldn’t send from the notification. Open the chat and try again.')); return; }
     tap(resp?.notification?.request?.identifier, resp?.notification?.request?.content?.data ?? {}); };

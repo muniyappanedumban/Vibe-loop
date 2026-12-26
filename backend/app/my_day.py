@@ -48,9 +48,12 @@ PARTS = {
     # the owner's 37 parts, 16 Dec: all kept on the phone like the rest
     "rings": ("myDayRings", ["myDayHabits"]), "garden": ("myDayGarden", ["myDayVibe"]), "routines": ("myDayRoutines", []), "friend": ("myDayFriend", []), "jars": ("myDayJars", []),
     "timer": ("myDayTimer", []), "head": ("myDayHead", ["rji"]), "energy": ("myDayEnergy", ["rji"]), "brief": ("myDayBrief", ["rji"]),
+    # ideas, 21 Dec: on the phone like the rest
+    "gratitude": ("myDayGratitude", []), "study": ("myDayStudy", []), "budget": ("myDayBudget", []), "weekend": ("myDayWeekend", []), "commute": ("myDayCommute", []), "times": ("myDayTimes", []),
 }
 ADULT_PARTS = frozenset({"calories"})         # owner: calorie numbers for adults only
 AGES = (13, 16, 18)
+BASE["features"].setdefault("myDayMonthPdf", False); META["myDayMonthPdf"] = ("core", "vibeloop10", "low", ["myDayActivityView"])   # month as a PDF, made on the phone (expo-print, next app build)
 BASE["features"].setdefault("myDay", False); META["myDay"] = ("core", "vibeloop-myday", "medium", [])
 for _id, (_sw, _needs) in PARTS.items():
     BASE["features"].setdefault(_sw, False); META[_sw] = ("core", "vibeloop-myday", "medium", ["myDay", *_needs])
@@ -131,8 +134,9 @@ def used_today(db: Session, uid: str, part: str) -> int:
     r = db.get(M.KV, (USE, f"{uid}:{today_ist()}")); return int(((r.value if r else None) or {}).get(part) or 0)
 
 def part_state(db: Session, u: M.User, part: str, cfg: dict, mine: dict | None) -> dict:
+    from .place_prices import price_at
     c = cfg["parts"][part]; is_on = on(db, u, part)
-    out = {"on": is_on, "access": c["access"], "freeUses": c["freeUses"], "price": c["price"], "usesLeft": None, "allowed": False, "why": None}
+    out = {"on": is_on, "access": c["access"], "freeUses": c["freeUses"], "price": price_at(db, u, f"myday:part:{part}", c["price"]), "usesLeft": None, "allowed": False, "why": None}
     if not is_on: out["why"] = "off"; return out
     if not old_enough(u, c["minAge"]): out["why"] = "age"; return out
     if c["access"] == "free" or (mine and mine["source"] == "staff"): out["allowed"] = True; return out
@@ -149,7 +153,7 @@ def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u)
     from .adult import is_known_adult
     cfg = config(db); m = plan_of(db, u); e = _ent(db, u.id)
-    return {"parts": {p: part_state(db, u, p, cfg, m) for p in PARTS}, "plan": {**cfg["plan"], "mine": m, "trialUsed": bool(e.get("trial"))},
+    return {"parts": {p: part_state(db, u, p, cfg, m) for p in PARTS}, "plan": {**_plan_here(db, u, cfg["plan"]), "mine": m, "trialUsed": bool(e.get("trial"))},
             "adult": is_known_adult(u), "pinHome": cfg["pinHome"], "tradition": cfg["tradition"], "notDoctor": cfg["notDoctor"], "ads": ADS,
             "healthData": "on this phone only", "renewsItself": False}
 
@@ -164,7 +168,7 @@ def use(part: str, u: M.User = Depends(current_user), db: Session = Depends(get_
     if st["usesLeft"] is None: return {"allowed": True, "usesLeft": None}   # free, plan, day pass or staff: nothing is counted
     r = kv_lock(db, USE, f"{u.id}:{today_ist()}"); v = dict(r.value or {}); n = int(v.get(part) or 0)
     if n >= cfg["parts"][part]["freeUses"]:
-        raise HTTPException(402, {"message": "Today's free uses are used up", "price": cfg["parts"][part]["price"], "plan": cfg["plan"]["on"]})
+        raise HTTPException(402, {"message": "Today's free uses are used up", "price": st["price"], "plan": cfg["plan"]["on"]})
     v[part] = n + 1; r.value = v; db.commit()
     return {"allowed": True, "usesLeft": cfg["parts"][part]["freeUses"] - n - 1}
 
@@ -191,18 +195,25 @@ def plan_price(p: dict, period: str) -> int:
     amount = int(p[period] or 0)
     return amount - amount * int(p["discountPct"]) // 100 if period == "year" else amount
 
+def _plan_here(db: Session, u: M.User, p: dict) -> dict:
+    """The plan with the prices of where this person lives. A yearly price for a place has the discount in it already."""
+    from .place_prices import price_at
+    base = plan_price(p, "year"); year = price_at(db, u, "myday:plan:year", base); m = price_at(db, u, "myday:plan:month", p["month"])
+    return {**p, "month": m} if year == base else {**p, "month": m, "year": year, "discountPct": 0}
+
 @router.post("/myday/subscribe")
 def subscribe(b: SubscribeIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u)
     from .adult import need_adult; need_adult(u, "Paid services are for adults (18+)")
+    from .place_prices import price_at
     cfg = config(db)
     if b.what == "plan":
         if not cfg["plan"]["on"]: raise HTTPException(404, "The My Day plan is not offered right now")
-        amount = plan_price(cfg["plan"], b.period); ref = f"plan:{b.period}"; words = f"My Day plan ({b.period})"
+        amount = price_at(db, u, f"myday:plan:{b.period}", plan_price(cfg["plan"], b.period)); ref = f"plan:{b.period}"; words = f"My Day plan ({b.period})"
     else:
         if b.part not in PARTS or cfg["parts"][b.part]["access"] != "paid": raise HTTPException(404, "Not available")
         need(db, u, b.part)
-        amount = int(cfg["parts"][b.part]["price"] or 0); ref = f"part:{b.part}"; words = f"My Day: {b.part}, one day"
+        amount = price_at(db, u, f"myday:part:{b.part}", int(cfg["parts"][b.part]["price"] or 0)); ref = f"part:{b.part}"; words = f"My Day: {b.part}, one day"
     if amount <= 0: raise HTTPException(409, "This has no price yet")
     from .routes_money import create_order, gate
     gate(db, u, "subscriptions")

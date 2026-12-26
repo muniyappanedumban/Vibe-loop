@@ -7,6 +7,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { C, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, ToggleRow, Chip, useToast, LoadError } from '../components/UI';
 import { call, usePrivateUnlock } from '../lib/api';
+import { dateTime } from '../lib/locale';
 
 export function PrivateUnlock({ navigation }: any) {
   const [pin, setPin] = useState(''); const [rec, setRec] = useState(''); const [useRec, setUseRec] = useState(false); const [busy, setBusy] = useState(false); const { toast, show } = useToast();
@@ -39,7 +40,7 @@ type Cfg = { enabled: boolean; timeoutMin: number; hideEntry: boolean; privateNo
 export function PrivateChatSettings() {
   const [d, setD] = useState<Cfg | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
   const [pin, setPin] = useState(''); const [cur, setCur] = useState(''); const [code, setCode] = useState<string | null>(null);
-  const load = useCallback(() => { call<Cfg>('GET', '/me/private').then(setD).catch(e => setErr(e.message)); }, []);
+  const load = useCallback(() => { call<Cfg>('GET', '/me/private').then(r => { setD(r); setErr(null); }).catch(e => setErr(e.message)); }, []);
   useFocusEffect(load);
   const put = async (b: any) => { try { const r = await call<any>('PUT', '/me/private', b); setD(r); if (r.recoveryCode) setCode(r.recoveryCode); setPin(''); setCur(''); } catch (e: any) { show(e.message, 'err'); } };
   return (
@@ -64,7 +65,7 @@ export function PrivateChatSettings() {
             </View>
             <Btn small kind="ghost" title="Lock now" onPress={async () => { await call('POST', '/me/private/lock'); usePrivateUnlock.setState({ token: null, until: 0 }); show('Locked'); }} style={{ marginTop: 10 }} />
           </Card>) : null}
-          {d.audit.length ? <Card style={{ marginTop: 12 }}><Text style={T.h3}>Recent activity</Text>{d.audit.slice().reverse().map((a, i) => <Text key={i} style={T.small}>{new Date(a.at).toLocaleString('en-IN')} · {a.action.replace('_', ' ')}</Text>)}</Card> : null}
+          {d.audit.length ? <Card style={{ marginTop: 12 }}><Text style={T.h3}>Recent activity</Text>{d.audit.slice().reverse().map((a, i) => <Text key={i} style={T.small}>{dateTime(new Date(a.at), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} · {a.action.replace('_', ' ')}</Text>)}</Card> : null}
         </>)}
       </Screen>
       {toast}

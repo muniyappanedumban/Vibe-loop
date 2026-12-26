@@ -15,7 +15,7 @@ import { PaySheet, PayOrder } from '../components/PaySheet';
 type Pack = { id: string; title: string; art: string[]; owned: boolean; price: number | null; priceCode: string | null; available: boolean };
 
 export function StickerStore() {
-  const { show } = useToast(); const shown = usePayShown('service');
+  const { toast, show } = useToast(); const shown = usePayShown('service');
   const [packs, setPacks] = useState<Pack[] | null>(null); const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null); const [pay, setPay] = useState<PayOrder | null>(null);
   const load = () => { setErr(null); return call<{ items: Pack[] }>('GET', '/sticker-packs').then(r => setPacks(r.items)).catch(e => setErr(e.message)); };
@@ -28,7 +28,7 @@ export function StickerStore() {
       else { const r = await call<any>('POST', `/pricing/quotes/${q.id}/confirm`, {}); setPay({ ...r, amount: q.total }); }
     } catch (e: any) { show(e.message, 'err'); } finally { setBusy(null); } };
   return (
-    <Screen>
+    <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.StickerStore.title", "Sticker packs")} sub={$t("app.screens.StickerStore.sub", "Packs you buy stay yours, even after they leave the store.")} />
       {!packs ? <LoadState loading={!err} err={err} onRetry={load} /> : null}
       {packs && !packs.some(p => shown || p.owned) ? <Card><Text style={T.small}>{$t("app.screens.StickerStore.empty", "No sticker packs yet. Check back soon.")}</Text></Card> : null}
@@ -43,6 +43,6 @@ export function StickerStore() {
             : <Text style={T.small}>{$t("app.screens.StickerStore.not_for_sale", "Not on sale right now.")}</Text>}
         </Card>))}
       <PaySheet order={pay} title={$t("app.screens.StickerStore.pay_title", "Sticker pack")} onClose={() => { setPay(null); load(); }} />
-    </Screen>
+    </Screen>{toast}</View>
   );
 }

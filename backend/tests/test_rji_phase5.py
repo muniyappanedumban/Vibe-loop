@@ -22,7 +22,18 @@ def test_support_answers_or_opens_a_real_ticket(client, riya, admin, on):
     assert t.status_code == 200, t.text and t.json()["status"] == "open" and "[asked RAJI first]" in t.json()["details"]
     assert client.put("/admin/rji/support", headers=admin, json={"autoTicket": False}).status_code == 200
     assert client.post("/rji/support/ticket", headers=riya, json={"module": "glow", "category": "payment", "subject": "Refund again", "details": "Paid twice for the same plan."}).status_code == 403
-    assert "contacts" in client.post("/rji/support/ask", headers=riya, json={"question": "zzqx plorf wibble"}).json()
+    client.put("/admin/support/contacts", headers=admin, json={"general": {"email": "help@example.in", "verified": True}, "privacy": {"email": "notyet@example.in"}})
+    try: assert client.post("/rji/support/ask", headers=riya, json={"question": "zzqx plorf wibble"}).json()["contacts"] == {"general": {"email": "help@example.in"}}      # only the checked ones, like the Help page
+    finally: client.put("/admin/support/contacts", headers=admin, json={})
+
+def test_a_person_can_always_be_reached_also_when_todays_questions_are_used_up(client, riya, admin, on):
+    assert client.put("/admin/rji/entitlements", headers=admin, json={"support": {"free": 1}}).status_code == 200      # a number a day, when the admin wants one
+    ask = lambda: client.post("/rji/support/ask", headers=riya, json={"question": "zzqx plorf wibble"})  # noqa: E731
+    assert ask().status_code == 200 and ask().status_code == 429
+    for n in range(2):
+        t = client.post("/rji/support/ticket", headers=riya, json={"subject": f"Nothing opens {n}", "details": "The page stays white since this morning."}); assert t.status_code == 200, t.text
+        assert t.json()["ticket"] and client.get(f"/support/tickets/{t.json()['id']}", headers=riya).json()["subject"] == f"Nothing opens {n}"      # the app opens it from here
+    assert int(client.get("/rji/status", headers=riya).json()["features"]["support"]["used"]) == 1
 
 def test_studio_avatar_needs_own_photo_and_likeness_and_is_labelled(client, riya, admin, on):
     cap = client.get("/rji/studio/capabilities", headers=riya).json(); assert cap["clipsPerMonth"] == 2 and cap["lipSync"] is False and "AI-made label" in " ".join(cap["limits"])
@@ -65,3 +76,13 @@ def test_missed_call_gets_an_rji_reply_in_chat_when_the_person_allows(client, ri
     miss(); got = [m for m in msgs() if "Riya is filming" in (m.get("text") or "")]
     assert len(got) == 1 and "RAJI" in got[0]["text"]
     miss(); assert len([m for m in msgs() if "Riya is filming" in (m.get("text") or "")]) == 1                             # once per half hour
+
+def test_every_use_that_is_counted_is_also_saved(client, riya, admin, on):
+    """A number a day set by the admin never ran out where the answer was given without saving the count."""
+    client.put("/rji/settings", headers=riya, json={"switches": {"phone": True, "microphone": True, "voiceReplies": True}})
+    assert client.put("/admin/rji/entitlements", headers=admin, json={f: {"free": 50} for f in ("chat", "video", "phone", "shield", "voice")}).status_code == 200      # only a number is counted
+    used = lambda f: int(client.get("/rji/status", headers=riya).json()["features"][f]["used"])  # noqa: E731
+    for fid, path, body in (("chat", "/rji/compose", {"kind": "caption", "idea": "my new bike in the rain"}), ("video", "/rji/video/plan", {"idea": "my new bike in the rain"}),
+                            ("phone", "/rji/phone/intent", {"text": "set alarm 6 am tomorrow"}), ("shield", "/rji/shield/check", {"text": "share your OTP now"}), ("voice", "/rji/voice/say", {"text": "hello"})):
+        was = used(fid); r = client.post(path, headers=riya, json=body); assert r.status_code == 200, (path, r.text)
+        assert used(fid) == was + 1, path

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi, ApprovalPending } from '../api';
+import { Off } from '../TurnOn';
 import { ask } from '../Ask';
 import { reasonOk, rupees, type EntCompany } from '../enterpriseDesk';
 import { KIND_NAMES, brandsOf, partWords, billing, bodyOf, buildModel, chargeName, dayMs, kindsFor, modelWords, state, unitName, type EntPrice, type Kind, type StepRow } from '../enterprisePrices';
@@ -85,7 +86,7 @@ function Quote({ companies, charges }: { companies: EntCompany[]; charges: strin
 export function Prices({ say }: { say: Say }) {
   const { Card, Pill } = KIT; const q = useApi<{ items: EntPrice[]; charges: string[]; applied: string[] }>('/admin/ent/prices'); const co = useApi<{ items: EntCompany[] }>('/admin/ent/companies?q=');
   const [adding, setAdding] = useState(false); const [busy, setBusy] = useState<string | null>(null);
-  if (q.error) return <Card title="Agreed prices"><p className="muted">Agreed prices are switched off on the server (switch "entSlabs"), or your account is not finance staff. ({q.error})</p></Card>;
+  if (q.error) return <Card title="Agreed prices"><Off r={q} title="Agreed prices" /></Card>;
   if (!q.data) return <Card title="Agreed prices"><p className="muted">Loading…</p></Card>;
   const companies = co.data?.items ?? []; const name = (id: string | null) => id ? companies.find(c => c.id === id)?.name ?? id : 'Every company'; const now = Date.now();
   const change = async (p: EntPrice, what: 'on' | 'off' | 'remove') => {

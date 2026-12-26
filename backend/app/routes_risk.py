@@ -100,7 +100,7 @@ def _flag(db: Session, fid: str) -> RiskFlag | None:
 
 # ---------------- detectors ----------------
 def live_orders():
-    return and_(M.Order.status.in_(("paid", "refunded")), ~M.Order.note.startswith("demo"))
+    return and_(M.Order.status.in_(("paid", "refunded")), ~M.Order.note.startswith("demo"), M.Order.provider != "credits")      # service credits: that money came with the pack and was counted then
 
 def d_velocity(db, cfg, now):
     out = []
@@ -116,7 +116,7 @@ def d_refunds(db, cfg, now):
     from . import models_recon as R
     out = []
     rows = db.execute(select(M.Order.user_id, func.count()).join(R.Refund, R.Refund.order_id == M.Order.id)
-                      .where(R.Refund.status.in_(("processed", "processing", "requested")), R.Refund.at >= now - 30 * DAY).group_by(M.Order.user_id)).all()
+                      .where(R.Refund.status.in_(("processed", "processing", "requested")), R.Refund.at >= now - 30 * DAY, M.Order.status != "voided").group_by(M.Order.user_id)).all()
     for uid, n in rows:
         if n >= cfg["repeatRefunds30d"]: out.append(flag(db, "repeat_refunds", "medium", "user", uid, {"refunds30d": n}, cfg))
     sales = dict(db.execute(select(M.Order.creator_id, func.count()).where(live_orders(), M.Order.creator_id.is_not(None), M.Order.paid_at >= now - 30 * DAY).group_by(M.Order.creator_id)).all())

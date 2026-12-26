@@ -2,6 +2,7 @@ import { OffNote } from '../components/OffNote';
 // Spark Boost (#97): pay to show your own public Drop or Blink to more people, always disclosed as "Boosted".
 // Paid from your LoopVib Business ad wallet; adults only; capped by the admin settings. My Boosts shows paid reach and
 // organic reach separately so nobody confuses the two.
+import { statusText } from '../ads/adExtras';
 import { t as $t } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
@@ -10,12 +11,15 @@ import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Row, Chip, Field, StatStrip, Tag, LoadError, useToast } from '../components/UI';
 import { SkeletonCard, FadeInUp } from '../lib/motion';
 import { call, online } from '../lib/api';
+import { useNewest } from '../lib/newest';
 import { boostCount, boostViews } from '../lib/boostRules';
 import { SandboxBadge } from './Business';
 import { Mo } from '../lib/motionKit';
+import { date, rupees } from '../lib/locale';
+import { count } from '../lib/plural';
 
-const inr = (p?: number) => `₹${((p ?? 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
-const day = (t?: number) => (t ? new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '—');
+const inr = (p?: number) => rupees(p ?? 0);
+const day = (t?: number) => (t ? date(new Date(t), { day: 'numeric', month: 'short' }) : '—');
 
 /** The disclosure shown on every boosted Drop / Blink. */
 export const BoostedTag = ({ label }: { label?: string }) => <Tag label={(label || 'Boosted').toUpperCase()} color={C.white} bg={C.night} />;
@@ -26,11 +30,11 @@ export function BoostCreate({ navigation, route }: any) {
   const targetKind: 'post' | 'blink' = route?.params?.targetKind ?? 'post'; const targetId: string = route?.params?.targetId; const preview: string = route?.params?.title ?? '';
   const { toast, show } = useToast(); const [budget, setBudget] = useState('200'); const [days, setDays] = useState(3); const [mult, setMult] = useState(1.25);
   const [q, setQ] = useState<any>(null); const [err, setErr] = useState<{ status?: number; msg: string } | null>(null); const [busy, setBusy] = useState(false);
-  const paise = Math.round(Number(budget || 0) * 100);
+  const paise = Math.round(Number(budget || 0) * 100); const ask = useNewest();      // the price of the amount typed last, never of the one before it
   useEffect(() => {
     if (!online()) { setErr({ msg: 'Sign in to boost your posts.' }); return; }
-    if (paise < 100) { setQ(null); return; }
-    const t = setTimeout(() => call<any>('GET', `/boosts/quote?budget=${paise}`).then(r => { setQ(r); setErr(null); if (r?.maxMultiplier) setMult(m => m <= r.maxMultiplier ? m : Math.max(MULTS[0], ...MULTS.filter(x => x <= r.maxMultiplier))); }).catch(e => setErr({ status: e.status, msg: e.message })), 250);
+    if (paise < 100) { ask(Promise.resolve(null), setQ); return; }
+    const t = setTimeout(() => ask(call<any>('GET', `/boosts/quote?budget=${paise}`), r => { setQ(r); setErr(null); if (r?.maxMultiplier) setMult(m => m <= r.maxMultiplier ? m : Math.max(MULTS[0], ...MULTS.filter(x => x <= r.maxMultiplier))); }, e => setErr({ status: e.status, msg: e.message })), 250);
     return () => clearTimeout(t);
   }, [paise]);
   const buy = async () => {
@@ -46,9 +50,9 @@ export function BoostCreate({ navigation, route }: any) {
       {preview ? <Card><Text style={T.small}>“{preview.slice(0, 140)}”</Text></Card> : null}
       {q && !q.enabled ? <OffNote text={$t("app.screens.Boost.spark_boost_is_switched_off_right_now", "Spark Boost is switched off right now.")} />
         : q && !q.canBuy ? <Card style={{ marginTop: S.md }}><Text style={T.small}>{$t("app.screens.Boost.boosts_are_for_adults_18", "Boosts are for adults (18+).")}</Text></Card> : (<>
-        <Field label={`Budget (₹${q ? `, minimum ₹${(q.minBudget / 100).toLocaleString('en-IN')}` : ''})`} value={budget} onChangeText={v => setBudget(v.replace(/[^0-9]/g, ''))} keyboardType="number-pad" />
+        <Field label={`Budget (₹${q ? `, minimum ${rupees(q.minBudget)}` : ''})`} value={budget} onChangeText={v => setBudget(v.replace(/[^0-9]/g, ''))} keyboardType="number-pad" />
         <Text style={[T.tiny, { marginBottom: 8 }]}>{$t("app.screens.Boost.days", "DAYS")}</Text>
-        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: S.md }}>{[1, 3, 7, 14, 30].filter(d => !q || d <= q.maxDays).map(d => <Chip key={d} label={`${d} day${d > 1 ? 's' : ''}`} active={days === d} onPress={() => setDays(d)} />)}</View>
+        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: S.md }}>{[1, 3, 7, 14, 30].filter(d => !q || d <= q.maxDays).map(d => <Chip key={d} label={`${count(d, $t("app.screens.Boost.day_one", "day"), $t("app.screens.Boost.day_other", "days"))}`} active={days === d} onPress={() => setDays(d)} />)}</View>
         <Text style={[T.tiny, { marginBottom: 8 }]}>{$t("app.screens.Boost.how_much_extra_reach", "HOW MUCH EXTRA REACH")}</Text>
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: S.md }}>{mults.map(m => <Chip key={m} label={`${m}×`} active={mult === m} onPress={() => setMult(m)} />)}</View>
         {q ? <StatStrip items={[{ label: 'Estimated extra views', value: String(q.estimatedImpressions) }, { label: 'Per 1,000', value: inr(q.pricePerImpression * 1000), money: true }, { label: 'Total', value: inr(paise), money: true }]} /> : <SkeletonCard media={false} />}
@@ -76,7 +80,7 @@ export function Boosts({ navigation }: any) {
       {err ? <LoadError msg={err} onRetry={load} /> : !d ? <SkeletonCard media={false} /> : !d.length ? <Card><Text style={T.small}>{$t("app.screens.Boost.no_boosts_yet_open_on_one_of_your_public", "No boosts yet. Open ••• on one of your public Drops → Boost this.")}</Text></Card> :
         d.map((b, i) => (
           <FadeInUp key={b.id} index={i}><Card style={{ marginBottom: 10 }} onPress={() => navigation.navigate('BoostDetail', { id: b.id })}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Mo motionKey="glow.r72_glow_extras_boost_rocket_trail" trigger={b.status}><BoostedTag /></Mo><Text style={[T.h3, { flex: 1 }]}>{b.targetKind === 'blink' ? 'Story' : 'Post'} · {b.kind === 'awarded' ? 'awarded' : inr(b.budget)}</Text><Tag label={b.status.toUpperCase()} color={b.status === 'active' ? C.money : C.inkSoft} bg={b.status === 'active' ? C.moneySoft : C.track} /></View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Mo motionKey="glow.r72_glow_extras_boost_rocket_trail" trigger={b.status}><BoostedTag /></Mo><Text style={[T.h3, { flex: 1 }]}>{b.targetKind === 'blink' ? 'Story' : 'Post'} · {b.kind === 'awarded' ? 'awarded' : inr(b.budget)}</Text><Tag label={statusText(b.status).toUpperCase()} color={b.status === 'active' ? C.money : C.inkSoft} bg={b.status === 'active' ? C.moneySoft : C.track} /></View>
             <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Boost.paid_reach", "Paid reach")} {boostCount(b.paid?.reach)} · organic reach {boostCount(b.organic?.reach)} · {day(b.startsAt)} – {day(b.endsAt)}</Text>
           </Card></FadeInUp>))}
     </Screen>
@@ -93,7 +97,7 @@ export function BoostDetail({ route }: any) {
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.Boost.boost", "Boost")} sub={b ? `${b.targetKind === 'blink' ? 'Story' : 'Post'} · ${day(b.startsAt)} – ${day(b.endsAt)}` : ''} />
       {err ? <LoadError msg={err} onRetry={load} /> : !b ? <SkeletonCard media={false} /> : (<>
-        <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}><BoostedTag /><Tag label={b.status.toUpperCase()} color={b.status === 'active' ? C.money : C.inkSoft} bg={b.status === 'active' ? C.moneySoft : C.track} /></View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: S.md }}><BoostedTag /><Tag label={statusText(b.status).toUpperCase()} color={b.status === 'active' ? C.money : C.inkSoft} bg={b.status === 'active' ? C.moneySoft : C.track} /></View>
         <Text style={[T.tiny, { marginBottom: 6 }]}>{$t("app.screens.Boost.paid_because_of_the_boost", "PAID (BECAUSE OF THE BOOST)")}</Text>
         <StatStrip items={[{ label: 'Boosted views', value: boostViews(b.paid?.impressions) }, { label: 'People reached', value: boostCount(b.paid?.reach) }, { label: b.kind === 'awarded' ? 'Awarded' : 'Spent', value: b.kind === 'awarded' ? `${b.maxImpressions ?? 0} views` : `${inr(b.spent)} of ${inr(b.budget)}`, money: b.kind !== 'awarded' }]} />
         <Text style={[T.tiny, { marginTop: S.md, marginBottom: 6 }]}>{$t("app.screens.Boost.organic_would_have_seen_it_anyway", "ORGANIC (WOULD HAVE SEEN IT ANYWAY)")}</Text>

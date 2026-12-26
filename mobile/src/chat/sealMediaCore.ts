@@ -4,11 +4,16 @@
 import nacl from 'tweetnacl';
 
 export const MAGIC = new TextEncoder().encode('VLENC1\n');      // routes_uploads.SEALED_MAGIC
-export type SealedFile = { url: string; key: string; mime: string; name: string; size: number; w?: number; h?: number; dur?: number };
+export type SealedFile = { url: string; key: string; mime: string; name: string; size: number; w?: number; h?: number; dur?: number; /** how a voice note sounds (lib/voiceWave.ts); read with readWave only */ wave?: string };
 export type SealedMedia = { vlm: 1; text: string; files: SealedFile[] };
 const TAG = '\u0001vlm:';
 
 export const SEALABLE = ['image/jpeg', 'image/png', 'video/mp4', 'video/quicktime'];
+/** Voice notes and papers of the usual kinds (26 Dec 2026). No web page, program or packed file: those are never opened from an encrypted message. */
+export const SEALABLE_NOTES = ['audio/m4a', 'audio/mp4', 'audio/x-m4a', 'audio/aac', 'audio/mpeg'];
+export const SEALABLE_PAPERS = ['application/pdf', 'text/plain', 'application/msword', 'application/vnd.ms-excel', 'application/vnd.ms-powerpoint',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'];
+export const maySeal = (mime: string) => SEALABLE.includes(mime) || SEALABLE_NOTES.includes(mime) || SEALABLE_PAPERS.includes(mime);
 export const packMedia = (text: string, files: SealedFile[]): string => TAG + JSON.stringify({ vlm: 1, text, files } satisfies SealedMedia);
 /** null: an ordinary message. A broken or foreign payload is null too: never half shown. */
 export function parseMedia(plain?: string | null): SealedMedia | null {
@@ -17,7 +22,7 @@ export function parseMedia(plain?: string | null): SealedMedia | null {
     const j = JSON.parse(plain.slice(TAG.length));
     if (j?.vlm !== 1 || typeof j.text !== 'string' || !Array.isArray(j.files) || !j.files.length || j.files.length > 10) return null;
     const ok = j.files.every((f: any) => typeof f?.url === 'string' && /^\/media\/[\w-]+\.vlenc$/.test(f.url) && typeof f.key === 'string' && f.key.length === 44
-      && typeof f.mime === 'string' && /^(image|video)\//.test(f.mime) && typeof f.name === 'string');
+      && typeof f.mime === 'string' && (/^(image|video)\//.test(f.mime) || SEALABLE_NOTES.includes(f.mime) || SEALABLE_PAPERS.includes(f.mime)) && typeof f.name === 'string');
     return ok ? j as SealedMedia : null;
   } catch { return null; }
 }

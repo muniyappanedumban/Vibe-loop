@@ -101,9 +101,12 @@ def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> di
     if a := (pre.get("answers") or {}).get(p.id): d["answering"] = a      # the comment this video answers (commentVideoAnswer, OFF)
     if p.id in (pre.get("sponsored") or {}): d["sponsored"], d["sponsoredBy"] = True, pre["sponsored"][p.id]      # handed in for a brand: always said, whatever the post's own words say
     if a := (pre.get("paths") or {}).get(p.id): d["paths"] = a      # what the viewer can choose next (loopPaths, OFF)
-    from .media_scope import viewer_links      # piece two: files of a post not for everybody open only by this viewer's link (and the rule again at serve)
-    urls = {p.media_url, *((x or {}).get("url") for x in (p.media or []) if isinstance(x, dict))}
-    d["view"] = {u: s for u in urls if isinstance(u, str) and (s := viewer_links(db, u, me.id)) != u}
+    if a := (pre.get("draws") or {}).get(p.id): d["draw"] = a      # something given away under the post (fairDraw, OFF)
+    if a := (pre.get("pictures") or {}).get(p.id): d["pictures"] = a      # by media id: what is measured in a photo, what its file says
+    if x := (pre.get("extras") or {}).get(p.id):
+        from .post_extras import shown as _pxs; d.update(_pxs(db, me, p, x))
+    from .media_scope import post_urls, views      # piece two: files of a post not for everybody open only by this viewer's link (and the rule again at serve)
+    d["view"] = views(db, post_urls(p), me.id)
     st = (pre.get("collab") or {}).get(p.id, "accepted")
     if p.collab and st != "accepted" and p.author_id != me.id: d["collab"] = None
     d["collabStatus"] = st if p.collab else None
@@ -123,6 +126,7 @@ def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> di
     d["authors"] = {i: pre["authors"][i] for i in ids if i != me.id and i in pre["authors"]}
     from .interactions import allowed      # R44 items 6–7: one rule for the app; the server refuses the same
     d["likesOff"], d["commentsOff"] = not allowed(db, me, "glowLikes", p), not allowed(db, me, "glowComments", p)
+    from .version_pairs import shown; d = shown(db, d, p, me)      # versionPairs (OFF): side B's title or cover while a pair runs
     from .early_access import lock      # L1415: a Drop in early access is a locked card for those who haven't paid (earlyAccess, OFF)
     return lock(db, d, p, me)
 
@@ -243,6 +247,9 @@ def preload_posts(db: Session, posts: list, me: M.User | None = None, known: tup
     from .social_extras import answers; out["answers"] = answers(db, ids, out["away"])
     from .brand_campaigns import sponsored; out["sponsored"] = sponsored(db, ids)
     from .loop_paths import choices; out["paths"] = choices(db, ids, me)
+    from .fair_draw import cards; out["draws"] = cards(db, ids, me)
+    from .picture_words import cards as _pics; out["pictures"] = _pics(db, posts, me)      # words for photos without a description, and "may be edited" (pictureWords, editedSigns, OFF)
+    from .post_extras import extras as _px; out["extras"] = _px(db, ids)      # captions in more languages, before/after, festival frame (all OFF)
     out["reacts"] = _reacts(db, ids)
     out["hide"], out["hidem"] = _author_flags(db, posts)
     out["comments"], out["ccount"] = _inline_comments(db, ids, me)
@@ -250,8 +257,8 @@ def preload_posts(db: Session, posts: list, me: M.User | None = None, known: tup
     out["duet"] = _duets(db, posts)
     out["autocap"] = _autocaps(db, posts)
     if me is not None:
-        from .media_scope import held
-        out["held"] = held(db, [x for p in posts for x in (p.media_url, *((m or {}).get("url") for m in (p.media or []) if isinstance(m, dict)))])
+        from .media_scope import held, post_urls
+        out["held"] = held(db, [x for p in posts for x in post_urls(p)])
     uids = {p.author_id for p in posts} | {c.by for cs in out["comments"].values() for c in cs}
     out["away"].load(uids)
     if me is not None:
@@ -282,7 +289,13 @@ def _refused(u: M.User) -> bool:
 
 def user_admin_json(u: M.User) -> dict:
     return {"shortId": __import__("app.v2common", fromlist=["x"]).short_shown(u), "id": u.id, "email": __import__("app.v2common", fromlist=["x"]).real_email(u.email), "handle": u.handle, "name": u.name, "role": u.role, "suspended": _refused(u), "deactivated": u.suspended and not _refused(u), "mfaRequired": u.mfa_required, "twoFactor": bool(u.totp_secret), "createdAt": u.created_at,
-            "avatar": u.avatar_social or u.avatar_chat, "lastSeenAt": u.last_seen_at}
+            "avatar": u.avatar_social or u.avatar_chat, "lastSeenAt": u.last_seen_at, "tag": person_tag(u)}
+
+
+def person_tag(u: M.User) -> str:
+    """UX 56: what a staff page may change on a person (role, suspension, required second step); a change made from an older copy is refused."""
+    from .edit_tag import tag
+    return tag([u.role, bool(u.suspended), bool(u.mfa_required)])
 
 
 def post_label(p, n: int = 80) -> str:

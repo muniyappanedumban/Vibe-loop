@@ -1,6 +1,7 @@
 // The approved C look of Ads Manager (owner 19 Dec, "DESIGN APPROVED"): a gradient money header, a warm step rail,
 // a budget dial and a floating dock. Only looks: every number comes from the server and every button opens a page that was already there.
 import { vfs, vsp, LOOK } from '../theme/tokens';
+import { readOn } from '../lib/contrast';
 import { useFeature } from '../lib/config';
 import React from 'react';
 import { View, Text, Pressable } from 'react-native';
@@ -11,6 +12,7 @@ import { Icon } from '../components/Icon';
 import { useSkyline } from '../theme/skylineHooks';
 import { OwnBar } from '../navigation/SkylineTabBar';
 import { TourSpot } from '../components/Tour';
+import { num } from '../lib/locale';
 
 export const WARM = ['#ff6a4d', '#ff8a4d', '#ffb21e'] as const;
 const HERO = ['#1a1470', '#2f6bff', '#ff6a4d'] as const;
@@ -19,10 +21,10 @@ const HERO = ['#1a1470', '#2f6bff', '#ff6a4d'] as const;
 export function CHero({ label, value, sub, kpis = [] }: { label: string; value: string; sub?: string; kpis?: { label: string; value: string }[] }) {
   if (useFeature('lookCompact')) return <View style={{ backgroundColor: C.surface, borderRadius: LOOK.cardRadius, borderWidth: LOOK.border, borderColor: C.line, padding: LOOK.cardPad, marginBottom: 12 }}>
     <Text style={[T.small, { color: C.inkSoft }]}>{label}</Text>
-    <Text accessibilityRole="header" style={{ color: '#2F6BFF', fontSize: vfs(26), fontWeight: '800', letterSpacing: -0.5 }} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
-    {sub ? <Text style={{ color: '#6A4DFF', fontWeight: '700', fontSize: vfs(12), marginTop: 2 }}>{sub}</Text> : null}
+    <Text accessibilityRole="header" style={{ color: readOn('#2F6BFF', C.surface), fontSize: vfs(26), fontWeight: '800', letterSpacing: -0.5 }} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+    {sub ? <Text style={{ color: readOn('#6A4DFF', C.surface), fontWeight: '700', fontSize: vfs(12), marginTop: 2 }}>{sub}</Text> : null}
     {kpis.length ? <View style={{ flexDirection: 'row', gap: LOOK.rowGap, marginTop: LOOK.rowGap }}>{kpis.slice(0, 3).map(k =>
-      <View key={k.label} style={{ flex: 1, backgroundColor: LOOK.page, borderRadius: 12, padding: 8 }}>
+      <View key={k.label} style={{ flex: 1, backgroundColor: C.bg, borderRadius: 12, padding: 8 }}>
         <Text style={[T.tiny, { color: C.inkSoft }]} numberOfLines={1} adjustsFontSizeToFit>{k.label}</Text><Text style={{ color: C.ink, fontSize: vfs(15), fontWeight: '800' }} numberOfLines={1} adjustsFontSizeToFit>{k.value}</Text></View>)}</View> : null}
   </View>;      // 19 Dec compact look (lookCompact OFF = the warm hero below)
   return <View style={{ marginBottom: kpis.length ? 8 : 16 }}>
@@ -55,7 +57,7 @@ export function BudgetDial({ rupees, max, step = 50, min = 0, onChange, under }:
         <Circle cx={125} cy={125} r={R} fill="none" stroke={C.line} strokeWidth={22} />
         <Circle cx={125} cy={125} r={R} fill="none" stroke="url(#dial)" strokeWidth={22} strokeLinecap="round" strokeDasharray={`${L * part} ${L}`} transform="rotate(-90 125 125)" /></Svg>
       <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }} accessibilityLiveRegion="polite">
-        <Text style={{ color: C.ink, fontSize: vfs(30), fontWeight: '800', letterSpacing: -1 }}>₹{rupees.toLocaleString('en-IN')}</Text>
+        <Text style={{ color: C.ink, fontSize: vfs(30), fontWeight: '800', letterSpacing: -1 }}>₹{num(rupees, 3)}</Text>
         {under ? <Text style={[T.small, { color: C.inkSoft }]}>{under}</Text> : null}</View>
     </View>
     <View style={{ flexDirection: 'row', gap: 12 }}>{btn(-step, 'minus', `Less, by ₹${step}`)}{btn(step, 'plus', `More, by ₹${step}`)}</View>

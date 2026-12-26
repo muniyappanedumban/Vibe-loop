@@ -9,9 +9,12 @@ import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Row, Section, ToggleRow, Field, LoadError, useToast } from '../components/UI';
 import { SkeletonCard } from '../lib/motion';
 import { call, online } from '../lib/api';
+import { useNewest } from '../lib/newest';
 import { MyAlgorithmRow } from './MyAlgorithm';
+import { KeepSearches } from '../components/FoundParts';
 import { FeedDiscovery } from '../components/FeedDiscovery';
 import { StoryPeople } from '../components/StoryPeople';
+import { date } from '../lib/locale';
 
 type Pref = { id: number; kind: 'interested' | 'ni' | 'hide' | 'mute'; targetType: string; target: string; scope?: string; reason?: string; until?: number | null; user?: { name: string; handle: string } };
 type Prefs = { items: Pref[]; blocked: { user: { name: string } }[]; restricted: { user: { name: string } }[]; durations: string[] };
@@ -26,12 +29,11 @@ export function FeedPrefs({ navigation }: any) {
   const { toast, show } = useToast(); const [err, setErr] = useState<string | null>(null);
   const [dial, setDial] = useState<Dial | null>(null); const [mine, setMine] = useState<string[]>([]); const [catalog, setCatalog] = useState<string[]>([]);
   const [prefs, setPrefs] = useState<Prefs | null>(null); const [mod, setMod] = useState<'glow' | 'hush'>('glow'); const [kw, setKw] = useState(''); const [dur, setDur] = useState('30d'); const [pz, setPz] = useState<{ activity: boolean; crossModule: boolean } | null>(null); const [hist, setHist] = useState<any[]>([]);
-  const load = () => {
+  const ask = useNewest(); const load = () => {
     if (!online()) { setErr('Sign in to change your Stream preferences.'); return; }
     setErr(null);
-    Promise.all([call<Dial>('GET', '/me/feed-dial'), call<any>('GET', '/me/interests'), call<Prefs>('GET', `/me/content-prefs?module=${mod}`), call<any[]>('GET', `/me/search-history?module=${mod}`).catch(() => [])])
-      .then(([d, i, h, s]) => { setDial(d); setMine(i.interests ?? i ?? []); setCatalog(names(i.catalog ?? i.available ?? [])); setPrefs(h); call<any>('GET', '/me/personalization').then(setPz).catch(() => {}); setHist(s); })
-      .catch(e => setErr(e.message));
+    ask(Promise.all([call<Dial>('GET', '/me/feed-dial'), call<any>('GET', '/me/interests'), call<Prefs>('GET', `/me/content-prefs?module=${mod}`), call<any[]>('GET', `/me/search-history?module=${mod}`).catch(() => [])]),
+      ([d, i, h, s]) => { setDial(d); setMine(i.interests ?? i ?? []); setCatalog(names(i.catalog ?? i.available ?? [])); setPrefs(h); call<any>('GET', '/me/personalization').then(setPz).catch(() => {}); setHist(s); }, e => setErr(e.message));
   };
   useEffect(load, [mod]);
   const no = (e: any) => show(e.message, 'err');
@@ -67,7 +69,7 @@ export function FeedPrefs({ navigation }: any) {
         {(['ni', 'hide', 'mute', 'interested'] as const).map(k => { const xs = prefs.items.filter(p => p.kind === k); return (
           <Section key={k} title={`${KIND[k]} (${xs.length})`} action={xs.length ? 'Reset' : undefined} onAction={() => reset(k)}><Card>
             {!xs.length ? <Text style={T.small}>{k === 'ni' ? 'Use “Not interested” on any post to see less like it.' : k === 'mute' ? 'Nothing muted.' : k === 'hide' ? 'Nothing hidden.' : 'Nothing marked.'}</Text> :
-              xs.map(p => <Row key={p.id} icon="eye" title={what(p)} sub={[p.scope && p.scope !== 'all' ? p.scope : '', p.reason?.replace(/_/g, ' ') ?? '', p.until ? `until ${new Date(p.until).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}` : ''].filter(Boolean).join(' · ')} right={<Btn small kind="ghost" title={$t("app.screens.FeedPrefs.undo", "Undo")} onPress={() => undo(p)} />} />)}
+              xs.map(p => <Row key={p.id} icon="eye" title={what(p)} sub={[p.scope && p.scope !== 'all' ? p.scope : '', p.reason?.replace(/_/g, ' ') ?? '', p.until ? `until ${date(new Date(p.until), { day: 'numeric', month: 'numeric', year: 'numeric' })}` : ''].filter(Boolean).join(' · ')} right={<Btn small kind="ghost" title={$t("app.screens.FeedPrefs.undo", "Undo")} onPress={() => undo(p)} />} />)}
             {k === 'mute' ? <View style={{ marginTop: 8 }}><Field value={kw} onChangeText={setKw} placeholder={$t("app.screens.FeedPrefs.mute_a_word_or_phrase", "Mute a word or phrase")} maxLength={60} />
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 6 }}>{(prefs.durations ?? ['24h', '7d', '30d', 'forever']).map(d => <Chip key={d} label={d === 'forever' ? 'Until I unmute' : d} active={dur === d} onPress={() => setDur(d)} />)}</View>
               <Btn small title={$t("app.screens.FeedPrefs.mute", "Mute")} disabled={!kw.trim()} onPress={muteWord} /></View> : null}
@@ -83,6 +85,7 @@ export function FeedPrefs({ navigation }: any) {
           <ToggleRow label={$t("app.screens.FeedPrefs.let_hush_and_glow_share_interests", "Let Hush and Glow share interests")} value={pz.crossModule} onChange={v => savePz({ ...pz, crossModule: v })} />
         </Card></Section> : null}
         <Section title={$t("app.screens.FeedPrefs.search_history", "Search history")}><Card>
+          <KeepSearches fail={no} />
           <Text style={T.small}>{hist.length ? `${hist.length} recent searches are kept to suggest results.` : 'No search history.'}</Text>
           {hist.length ? <Btn small kind="ghost" title={$t("app.screens.FeedPrefs.clear_search_history", "Clear search history")} style={{ marginTop: 8 }} onPress={clearHist} /> : null}
         </Card></Section>

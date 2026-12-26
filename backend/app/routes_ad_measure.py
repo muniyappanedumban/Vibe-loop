@@ -168,7 +168,8 @@ def tried(db: Session, adv_id: str, ev: dict, source: str) -> dict:
 
 def record(db: Session, adv_id: str, ev: dict, source: str, user: M.User | None = None) -> dict:
     if source != "app" and str(ev.get("eventId") or "").startswith(TEST) and tests_on(db): return tried(db, adv_id, ev, source)
-    if ev.get("event") not in EVENTS: return {"eventId": ev.get("eventId"), "status": "rejected", "reason": "unknown event"}
+    from .marketing_plus import custom_event
+    if ev.get("event") not in EVENTS and not custom_event(db, adv_id, ev): return {"eventId": ev.get("eventId"), "status": "rejected", "reason": "unknown event"}
     eid = str(ev.get("eventId") or "")[:80]
     if not eid: return {"eventId": None, "status": "rejected", "reason": "eventId required"}
     if source != "app" and eid.startswith("app:"): return {"eventId": eid, "status": "rejected", "reason": "event ids can't start with app:"}   # else "duplicate" would answer who bought

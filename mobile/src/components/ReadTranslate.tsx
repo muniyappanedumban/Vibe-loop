@@ -1,10 +1,11 @@
 // Read aloud + translate, both on our own server (Piper / LibreTranslate; nothing goes to an outside company).
 // Buttons show only when the switch is on AND the server says the engine is installed (GET /speech/capabilities).
 import { useOneSound } from '../lib/oneSound';
+import { linkInk } from '../lib/linkInk';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { useAudioPlayer } from 'expo-audio';
-import { C, T } from '../theme/tokens';
+import { T } from '../theme/tokens';
 import { call, useSession } from '../lib/api';
 import { useConfig, useShownLang } from '../lib/config';
 
@@ -28,7 +29,7 @@ export function ReadAloud({ text, lang = 'en' }: { text: string; lang?: string }
   const go = () => { if (url && Date.now() < ends) { try { player.seekTo(0); player.play(); } catch {} return; } setBusy(true); setErr(null);
     call<{ url: string }>('POST', '/speech/say', { text: text.slice(0, 1500), lang: v }).then(r => setUrl(r.url)).catch(e => setErr(e.message)).finally(() => setBusy(false)); };
   return <Pressable onPress={go} disabled={busy} accessibilityRole="button" accessibilityLabel="Read aloud" hitSlop={8} style={{ marginTop: 4 }}>
-    <Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{busy ? 'Preparing…' : 'Read aloud'}</Text>{err ? <Text style={T.tiny}>{err}</Text> : null}</Pressable>;
+    <Text style={[T.small, { color: linkInk(), fontWeight: '700' }]}>{busy ? 'Preparing…' : 'Read aloud'}</Text>{err ? <Text style={T.tiny}>{err}</Text> : null}</Pressable>;
 }
 
 export function Translate({ text }: { text: string }) {
@@ -38,6 +39,6 @@ export function Translate({ text }: { text: string }) {
   const go = () => { if (out) return setOut(null); setBusy(true); setErr(null);
     call<{ text: string; source: string }>('POST', '/translate', { text: text.slice(0, 5000), target }).then(r => setOut(r.source === target ? text : r.text)).catch(e => setErr(e.message)).finally(() => setBusy(false)); };
   return <View style={{ marginTop: 4 }}>
-    <Pressable onPress={go} disabled={busy} accessibilityRole="button" hitSlop={8}><Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{busy ? 'Translating…' : out ? 'Show original' : 'See translation'}</Text></Pressable>
+    <Pressable onPress={go} disabled={busy} accessibilityRole="button" hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }}><Text style={[T.small, { color: linkInk(), fontWeight: '700' }]}>{busy ? 'Translating…' : out ? 'Show original' : 'See translation'}</Text></Pressable>
     {out ? <Text style={[T.body, { marginTop: 4 }]}>{out}<Text style={T.tiny}>{'\n'}Machine translation</Text></Text> : null}{err ? <Text style={T.tiny}>{err}</Text> : null}</View>;
 }

@@ -6,18 +6,20 @@ rajiParts     (OFF; needs rji + raji01)  a sentence to RAJI opens the right part
 rajiOwnTasks  (OFF; needs rji + rjiScheduling)  POST /rji/tasks/read {text}: a task in the person's own words comes back as When / Then / And, so they see what
               RAJI understood BEFORE it starts. Reading stores nothing. Starting it uses the routes that own it: POST /rji/tasks or PUT /rji/rules, with
               their limits and their approval rules. Money is never in a task."""
+import datetime as dt
 import re
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
-from . import models as M
+from . import models as M, raji_said
 from .config_resolver import BASE
 from .db import get_db
 from .feature_registry import META
+from .rji_lang import detect
 from .security import current_user
 
 router = APIRouter(tags=["raji-parts"])
-for _k, _need in {"rajiParts": ["rji", "raji01"], "rajiOwnTasks": ["rji", "rjiScheduling"]}.items(): BASE["features"].setdefault(_k, False); META[_k] = ("rji", "vibeloop10", "low", _need)
+for _k, _need in {"rajiEverywhere": ["rji", "raji01"], "rajiParts": ["rji", "raji01"], "rajiOwnTasks": ["rji", "rjiScheduling"], "rajiHeatCheck": ["rji"]}.items(): BASE["features"].setdefault(_k, False); META[_k] = ("rji", "vibeloop10", "low", _need)
 
 _AMT = r"(?:₹|rs\.?|inr)?\s?(\d[\d,]{0,11})(?:\s?(?:rupees|/-))?"
 JAR_IN = re.compile(r"\b(?:put|add|save|saved|keep|kept|note|move)\s+(?:aside\s+)?" + _AMT + r"\s+(?:aside\s+)?(?:in|into|to|for|towards)\s+(?:the |my |our )?(.{2,40}?)(?:\s+(?:savings? )?jar)\W*$", re.I)
@@ -67,7 +69,6 @@ def part_answer(db: Session, u: M.User, q: str) -> dict | None:
 
 # ---------------------------------------------------------------- a task in the person's own words
 DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
-PART_OF_DAY = {"morning": "08:00", "afternoon": "14:00", "evening": "19:00", "night": "21:00"}
 MONEY = re.compile(r"\b(?:pay|send|transfer|refund|withdraw|buy|order|book|recharge)\b.{0,30}(?:₹|\brs\b|\brupees\b|\bmoney\b|\bupi\b)|\b(?:pay|transfer|refund|withdraw)\b", re.I)
 EVENT = re.compile(r"^(?:when(?:ever)?|if) (?:some ?(?:one|body)|any ?(?:one|body)|a (?:person|customer|follower)|people|i get|there is|a new)? ?(?:a |an |any )?(?:new )?(comment|message|text|write|dm|lead|enquir|inquir|fill)\w*\b", re.I)
 CUT = re.compile(r",|\bthen\b", re.I)      # the first comma or "then" parts what happens from what to do; two small steps, so a long text is never slow
@@ -76,23 +77,21 @@ AWAY = re.compile(r"\b(?:while|when|if) i(?:'m| am) (?:away|busy|asleep|sleeping
 SAY = re.compile(r"^(?:reply|answer|say|tell (?:them|him|her)|write back)\b(?: to (?:them|him|her|it))?(?: with| saying| that)?\s*[:,]?\s*(.*)$", re.I | re.S)
 REMIND = re.compile(r"\bremind me\b(?:.{0,10}?\bin (\d{1,3})\s?(min|minutes?|hours?|h)\b)?(?:\s+to\s+(.+))?", re.I)
 
-def _time(text: str) -> str | None:
-    """'08:00' from 'at 8 in the morning', '6.30 pm', 'every evening'. None: no time was said."""
-    low = text.lower(); part = next((p for p in PART_OF_DAY if re.search(rf"\b{p}s?\b", low)), None)
-    m = re.search(r"\b(?:at|by)\s+(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?", low) or re.search(r"\b(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)", low)
-    if not m: return PART_OF_DAY.get(part or "")
-    h, mi, ap = int(m[1]), int(m[2] or 0), (m[3] or "")[:1]
-    if h > 23 or mi > 59: return None
-    if (ap == "p" or (not ap and part in ("afternoon", "evening", "night"))) and h < 12: h += 12
-    if ap == "a" and h == 12: h = 0
-    return f"{h:02d}:{mi:02d}"
-
-def _clock(t: str) -> str: h, m = map(int, t.split(":")); return f"{h % 12 or 12}{f':{m:02d}' if m else ''} {'am' if h < 12 else 'pm'}"
+def _card(t: str, m: raji_said.Moment, now: int) -> tuple[str, str]:
+    """(the time as POST /rji/tasks takes it, the same in any language; the time as the card shows it)"""
+    n, at = divmod(m.due - now, 60_000); hm = f"{m.hour % 12 or 12}{f':{m.minute:02d}' if m.minute else ''} {'am' if m.hour < 12 else 'pm'}"; clock = f"at {m.hour:02d}:{m.minute:02d}"
+    date = dt.datetime.fromtimestamp(m.due / 1000, raji_said.IST); name = DAYS[date.weekday()]
+    if m.trigger == "at" and not at and (n < 1000 or not n % 60):      # "in 2 hours" counts from the tap on Start
+        n, unit = (n // 1440, "day") if not n % 1440 else (n // 60, "hour") if not n % 60 else (n, "minute"); when = f"in {n} {unit}{'s' * (n != 1)}"; said = when.capitalize()
+    elif m.trigger != "at": when, said = (clock, f"Every day at {hm}") if m.trigger == "daily" else (f"on {name} {clock}", f"Every {name.title()} at {hm}")
+    else: when = date.strftime("on %d-%m-%Y ") + clock; said = (f"On {name.title()}" if m.day is None or 1 < m.day < 7 or name in t.lower() else ("Today", "Tomorrow")[m.day] if m.day < 2 else date.strftime("On %d-%m-%Y")) + f" at {hm}"
+    return when, said if (lang := detect(t)) == "en" else raji_said.when_words(m.due, now, lang, m.trigger)
 
 def read_task(text: str) -> dict:
     """{ok, when, then, also, start: {method, path, body}} or {ok: False, say}. Pure: no database, nothing stored."""
     t = " ".join(text.split()).strip(" .")
-    if MONEY.search(t): return {"ok": False, "say": "I never pay, send money or buy anything by myself. I can remind you, so you do it yourself."}
+    now = M.now_ms(); w = None if EVENT.match(t) else raji_said.wish(t, now)      # "remind me to pay the rent" only reminds
+    if MONEY.search(t) and not w: return {"ok": False, "say": "I never pay, send money or buy anything by myself. I can remind you, so you do it yourself."}
     if (m := EVENT.match(t)) and (c := CUT.search(t, m.end())) and t[c.end():].strip():
         kind = {"c": "comment", "l": "lead", "e": "lead", "i": "lead", "f": "lead"}.get(m[1][0].lower(), "dm"); about, do = t[m.end():c.start()], t[c.end():].strip()
         kws = [(a or b).strip(" .?!").lower() for a, b in WORDS.findall(about)]; kws = [k for x in kws for k in re.split(r" (?:or|and) |/", x) if k][:20]; away = bool(AWAY.search(about))
@@ -105,18 +104,13 @@ def read_task(text: str) -> dict:
         elif SAY.match(do): return {"ok": False, "say": "Replies to leads are set on the Leads page. Here I can tell you, or remind you."}
         else: then = "Tell me"
         return {"ok": True, "when": what, "then": then, "also": "Nothing is sent before you say yes." if rule["then"] == "reply" else "Only you see it.", "start": {"method": "PUT", "path": "/rji/rules", "body": rule}}
-    low = t.lower(); day = next((d for d in DAYS if re.search(rf"\b{d}s?\b", low)), None); daily = bool(re.search(r"\b(?:every ?day|daily|every (?:morning|afternoon|evening|night)|each (?:day|morning|evening|night))\b", low)); weekly = bool(day and re.search(rf"\b(?:every|each)\s+{day}\b|\b{day}s\b|\bweekly\b", low))
-    soon = re.search(r"\bin (\d{1,3}) ?(min|minutes?|hours?|hrs?|days?)\b", low); clock = _time(t); tomorrow = "tomorrow" in low
-    if not (daily or day or soon or clock or tomorrow): return {"ok": False, "say": "Tell me when: every morning at 8, on Friday at 6 pm, tomorrow, or “when someone comments …, tell me”."}
-    if soon: n, unit = soon[1], "minutes" if soon[2].startswith("min") else "hours" if soon[2].startswith("h") else "days"; when, said, trigger = f"in {n} {unit}", f"In {n} {unit if n != '1' else unit[:-1]}", "at"
-    else:
-        clock = clock or "09:00"; trigger = "daily" if daily else "weekly" if weekly else "at"
-        when = (f"on {day} " if day and not daily else "tomorrow " if tomorrow and not daily else "") + f"at {clock}"
-        said = ("Every day" if daily else f"Every {day.title()}" if weekly else f"On {day.title()}" if day else "Tomorrow" if tomorrow else "Today, or tomorrow if the time has passed") + f" at {_clock(clock)}"
-    what = re.sub(r"\b(?:every ?day|daily|(?:every|each|this|on|in the|at)\s+(?:day|morning|afternoon|evening|night|" + "|".join(DAYS) + r")s?|tomorrow|today)\b|\b(?:at|by)\s+\d{1,2}(?:[:.]\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)?|\b\d{1,2}(?:[:.]\d{2})?\s*(?:am|pm)\b|\bin \d{1,3} ?(?:min|minutes?|hours?|hrs?|days?)\b", " ", t, flags=re.I)
+    try: m = w.when if w else raji_said.moment(t, now, soft=True)
+    except raji_said.HourlyRepeat: m = None; w = raji_said.Wish("", None, True)
+    if not m: return {"ok": False, "say": raji_said.say("hourly", detect(t)) if w and w.hourly else "Tell me when: every morning at 8, on Friday at 6 pm, tomorrow, or “when someone comments …, tell me”."}
+    low = t.lower(); when, said = _card(t, m, now); trigger = m.trigger; what = w.text if w else raji_said.trim(m.rest)
     summary = bool(re.search(r"\b(?:tell|show|give|read)\b.{0,12}\b(?:what (?:is )?new|what i missed|summary|my notifications)\b", low))
     what = re.sub(r"^(?:please |raji |and |then |remind me (?:to |about |of )?|tell me (?:to )?)+", "", " ".join(what.split()).strip(" ,.:"), flags=re.I).strip(" ,.:")
-    if not summary and not what: return {"ok": False, "say": "What should I remind you of?"}
+    if not summary and not what: return {"ok": False, "say": raji_said.say("what", detect(t))}
     if summary: return {"ok": True, "when": said, "then": "Tell me what is new and what waits for me", "also": "Only you see it.", "start": {"method": "POST", "path": "/rji/tasks", "body": {"action": "summary", "when": when, "text": "", "trigger": trigger}}}
     return {"ok": True, "when": said, "then": f"Remind me: {what[:300]}", "also": "Only you see it.", "start": {"method": "POST", "path": "/rji/tasks", "body": {"action": "remind", "when": when, "text": what[:300], "trigger": trigger}}}
 

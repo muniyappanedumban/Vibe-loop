@@ -7,8 +7,8 @@ import { Empty, ErrorBox, Loading, useLoad } from './ui';
 import { learnSections, paragraphs, type Home } from './learnModel';
 
 const CTX = 'module=glow&platform=web';
-export function Learn({ slug }: { slug?: string }) {
-  if (slug) return <Article slug={slug} />;
+export const Learn = ({ slug }: { slug?: string }) => (slug ? <Article slug={slug} /> : <Guides />);
+function Guides() {
   const q = useLoad(() => api<Home>(`/support/help/home?${CTX}`), []);
   const secs = learnSections(q.data);
   return (

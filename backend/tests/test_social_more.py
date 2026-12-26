@@ -68,6 +68,21 @@ def test_photo_sticker(client, riya, sw):
     sw("photoSticker", False); got = client.delete(f"/me/photo-stickers/{r.json()['id']}", headers=riya); assert got.status_code == 200
     with SessionLocal() as db: assert r.json()["id"] not in db.get(M.KV, ("photostick", "usr_riya")).value["ids"]
 
+def test_photo_sticker_border(client, riya, sw):
+    """The social engines, 26 Dec: a white border and how close it is cut (features.cutoutBorder, OFF)."""
+    import cv2, numpy as np
+    url = upload(client, riya, photo())
+    def make(**k):
+        r = client.post("/media/photo-sticker", headers=riya, json={"url": url, **k}); assert r.status_code == 200, r.text
+        im = cv2.imdecode(np.frombuffer(client.get(r.json()["show"]).content, np.uint8), cv2.IMREAD_UNCHANGED); assert client.delete(f"/me/photo-stickers/{r.json()['id']}", headers=riya).status_code == 200; return im
+    white = lambda im: float(((im[..., :3].min(2) > 245) & (im[..., 3] > 200)).mean()); solid = lambda im: float((im[..., 3] > 127).sum())
+    sw("cutoutBorder", False); plain = make(rim=10); sw("cutoutBorder", True)
+    try:
+        rim = make(rim=10); assert white(rim) > white(plain) + 0.02 and solid(rim) > solid(plain)      # OFF: the border is not made
+        assert solid(make(rim=0, sense=58)) < solid(make(rim=0, sense=18)) < solid(make(rim=0, sense=4))
+        assert client.post("/media/photo-sticker", headers=riya, json={"url": url, "rim": 11}).status_code == 422
+    finally: sw("cutoutBorder", False)
+
 def video(by, aud="public"):
     with SessionLocal() as db: p = M.Post(id=f"pst_sm{next(N)}", author_id=by, kind="motion", text="v", hue=1, media_url="/media/none.mp4", media_kind="video", audience=aud, at=M.now_ms()); db.add(p); db.commit(); return p.id
 

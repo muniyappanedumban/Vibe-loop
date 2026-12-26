@@ -1,6 +1,7 @@
 // RAJI in the approved C look (owner 19 Dec): a gradient header with the breathing orb, and three questions to start with.
 // Only a look: a tap sends the question through the chat RAJI already has; nothing is counted or sent by this part.
 import { vfs, vsp } from '../theme/tokens';
+import { linkInk } from '../lib/linkInk';
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -23,8 +24,8 @@ export function RajiHero({ title, sub, onAsk }: { title: string; sub: string; on
   if (useFeature('lookCompact')) return <View style={{ marginBottom: vsp(8) }}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: vsp(12), padding: vsp(12), borderRadius: 20, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line }}>
       <RajiOrb size={48} /><View style={{ flex: 1 }}><Text accessibilityRole="header" style={{ color: C.ink, fontSize: vfs(17), fontWeight: '800' }}>{title}</Text><Text style={{ color: C.inkSoft, fontSize: vfs(13), marginTop: 2 }}>{sub}</Text></View></View>
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: vsp(8), marginTop: vsp(8) }}>{asks.map(q => <Pressable key={q} accessibilityRole="button" onPress={() => onAsk(q)}
-      style={{ height: 36, paddingHorizontal: vsp(14), borderRadius: 18, justifyContent: 'center', backgroundColor: C.surface, borderWidth: 1, borderColor: C.line }}><Text style={{ color: C.violet, fontSize: vfs(13), fontWeight: '700' }}>{q}</Text></Pressable>)}</View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: vsp(8), marginTop: vsp(8) }}>{asks.map(q => <Pressable hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }} key={q} accessibilityRole="button" onPress={() => onAsk(q)}
+      style={{ height: 36, paddingHorizontal: vsp(14), borderRadius: 18, justifyContent: 'center', backgroundColor: C.surface, borderWidth: 1, borderColor: C.line }}><Text style={{ color: linkInk(), fontSize: vfs(13), fontWeight: '700' }}>{q}</Text></Pressable>)}</View>
   </View>;
   return <View style={{ marginBottom: 10 }}>
     <LinearGradient colors={HERO as any} locations={[0, 0.6, 1]} start={{ x: 0, y: 1 }} end={{ x: 1, y: 0 }} style={{ borderRadius: 30, padding: vsp(14), flexDirection: 'row', alignItems: 'center', gap: 12 }}>

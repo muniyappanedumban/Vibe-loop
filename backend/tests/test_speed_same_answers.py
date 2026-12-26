@@ -30,14 +30,17 @@ def test_every_address_finds_the_same_route():
     from app.main import app
     import app.route_index as RI
     words = [(r, RI._words(r)) for r in app.router.routes]
+    known = set().union(*(w for _, w in words if w)); known |= {(one, "") for one, _ in known}
     assert sum(w is not None for _, w in words) > 100      # the index does something
     paths = {(re.sub(r"\{[^}]*\}", "x1", p), m) for p, ms in _flat(app.router.routes, []) if p for m in ms}
-    paths |= {("/nothing/here", "GET"), ("/", "GET"), ("//feed", "GET"), ("/feed/", "GET"), ("/feed", "DELETE"), ("/@someone", "GET")}
+    paths |= {("/nothing/here", "GET"), ("/", "GET"), ("//feed", "GET"), ("/feed/", "GET"), ("/feed", "DELETE"), ("/@someone", "GET"), ("/me", "GET"), ("/me/", "GET"), ("/me/no-such-page", "GET"), ("/admin/users/", "GET"), ("", "GET")}
     assert len(paths) > 1000
     for p, m in sorted(paths):
-        seg = p.split("/", 2)[1] if p.startswith("/") else ""
-        few = NS(routes=[r for r, w in words if w is None or seg in w])
+        few = NS(routes=RI.few(words, RI.place(p, known)))
         assert _first_match(app.router, p, m) == _first_match(few, p, m), (p, m)
+    assert len(RI.few(words, RI.place("/me/access", known))) < 20 < len([1 for _, w in words if w and any(one == "me" for one, _ in w)])      # one look for a page, not hundreds
+    # A stranger's made-up addresses share one answer each: the lists don't grow with what is asked.
+    assert {RI.place(f"/{x}/y", known) for x in ("wp-admin", "zzz", ".env")} == {("", "")} and len({RI.place(f"/me/zz{x}", known) for x in range(9)}) == 1
 
 
 def test_wrong_method_and_unknown_address_answer_as_before(client):
@@ -124,12 +127,14 @@ def test_the_first_posts_are_the_same_when_only_those_are_asked_for():
 def test_the_shared_settings_are_never_changed_and_a_copy_is_the_callers_own(client, riya):
     with SessionLocal() as db:
         u = db.get(M.User, "usr_riya"); R.resolve(db, u)
-        kept = {k: json.dumps(v[1], sort_keys=True) for k, v in cache.parsed.items()}; assert kept
+        assert cache.parsed
         a = R.resolve(db, u); a["features"]["e2ee"] = "spoilt"; a["languages"]["strings"]["x"] = "spoilt"; a["nav"].clear()
         b = R.resolve(db, u); assert b["features"]["e2ee"] != "spoilt" and "x" not in b["languages"]["strings"] and b["nav"]
         f = R.features_of(db, u); assert f == b["features"]; f.clear(); assert R.features_of(db, u)
     for p in ("/app-config", "/bootstrap", "/feed/v2", "/feed", "/conv"): assert client.get(p, headers=riya).status_code == 200
-    assert all(json.dumps(v[1], sort_keys=True) == kept[k] for k, v in cache.parsed.items() if k in kept)
+    # Each shared object still says exactly what its stored text says. Comparing with the text kept above failed on a slow run: the entry had
+    # ended meanwhile and was stored anew, which is allowed; changing a shared object is not.
+    assert cache.parsed and all(v[1] == json.loads(v[0]) for v in cache.parsed.values())
 
 
 def test_a_new_text_is_read_at_once():

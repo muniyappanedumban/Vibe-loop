@@ -1,15 +1,16 @@
 // Owner audit 20 Dec (vl5): weighed lines, best-before dates. Each behind its own switch, OFF: nothing shows while it is off.
 // Server: backend/app/shop_gap20.py.
+import { rupees } from '../lib/locale';
 import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Btn, Field } from '../components/UI';
+import { FieldRow } from '../components/FieldRow';
 import { call } from '../lib/api';
 import { showIsoDate, toIsoDate } from '../lib/whenField';
 import { t as $t, useSwitch } from '../lib/config';
 import { C, S, T } from '../theme/tokens';
 
 const K = 'app.shop.g20.';
-const rupees = (p: number) => `₹${(p / 100).toFixed(2)}`;
 
 /** The store's side, under a line of an order not yet packed: weigh a loose product. Less than ordered: the difference goes back. */
 export function LineWeigh({ sid, part, line, state }: { sid: string; part: string; line: string; state: string }) {
@@ -19,10 +20,10 @@ export function LineWeigh({ sid, part, line, state }: { sid: string; part: strin
   const send = () => call<{ grams: number; ordered: number; back: number }>('POST', `/shop/stores/${sid}/parts/${part}/lines/${line}/weighed`, { grams: Number(g) })
     .then(r => setMsg(r.back ? $t(K + 'back', 'Weighed {g} g of {o} g: {m} goes back to the buyer').replace('{g}', String(r.grams)).replace('{o}', String(r.ordered)).replace('{m}', rupees(r.back))
       : $t(K + 'same', 'Weighed {g} g: the price stays').replace('{g}', String(r.grams)))).catch(e => setMsg(e?.message ?? null));
-  return <View style={{ flexDirection: 'row', gap: S.sm, alignItems: 'flex-end', marginTop: 4 }}>
+  return <FieldRow style={{ gap: S.sm, marginTop: 4 }}>
     <View style={{ flex: 1 }}><Field label={$t(K + 'grams', 'Weighed, grams')} value={g} onChangeText={setG} keyboardType="number-pad" maxLength={8} /></View>
     <Btn small kind="ghost" title={$t(K + 'weigh', 'Save weight')} disabled={!(Number(g) > 0)} onPress={send} />
-  </View>;
+  </FieldRow>;
 }
 
 /** The store's product page: the best-before date. */

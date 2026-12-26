@@ -1,7 +1,8 @@
 // Owner 15 Dec ("OK all"): small additions to Glow. Each reads its own switch (=== true, so an older server means off). Server: social_extras.py.
 import { vfs, vsp } from '../theme/tokens';
+import { SmallPic } from './SmallPic';
 import React, { useEffect, useState } from 'react';
-import { Image, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { t as $t, useSwitch } from '../lib/config';
 import { call } from '../lib/api';
@@ -62,7 +63,7 @@ export function ArrangePosts({ show }: { show: (m: string, k?: any) => void }) {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: S.sm }}>{items.map((p, i) => { const pic = p.mediaKind === 'video' ? posterOf(p) : mediaUri(p.mediaUrl);
         return <Pressable key={p.id} onPress={() => tap(p.id)} accessibilityRole="button" accessibilityState={{ selected: from === p.id }} accessibilityLabel={`${i + 1}: ${p.text || p.kind}`}
           style={{ width: '31.5%', aspectRatio: 1, borderRadius: 12, overflow: 'hidden', backgroundColor: C.violetSoft, borderWidth: from === p.id ? 3 : 1, borderColor: from === p.id ? C.violet : C.line }}>
-          {pic ? <Image source={{ uri: pic }} style={{ width: '100%', height: '100%' }} /> : <Text style={[T.small, { padding: vsp(6), color: C.ink }]} numberOfLines={5}>{p.text}</Text>}</Pressable>; })}</View>}
+          {pic ? <SmallPic uri={pic} side={110} style={{ width: '100%', height: '100%' }} /> : <Text style={[T.small, { padding: vsp(6), color: C.ink }]} numberOfLines={5}>{p.text}</Text>}</Pressable>; })}</View>}
     <Btn small kind="ghost" title={$t("app.components.SocialExtras.newest_first", "Back to newest first")} disabled={busy || !items?.length} onPress={() => { setFrom(null); save(items ?? [], []); }} />
   </Card>;
 }

@@ -118,3 +118,8 @@ test('staff website settings reach the site through the proxy (GET /web-properti
     assert.deepEqual(seen, ['GET /web-properties']);
   } finally { app.close(); up.close(); await rm(dir, { recursive: true, force: true }); }
 });
+test('security researchers find where to write, and the date has not passed', async () => {
+  const r = await fetch(base + '/.well-known/security.txt'); const t = await r.text();
+  assert.equal(r.status, 200); assert.match(r.headers.get('content-type'), /text\/plain/); assert.match(t, /^Contact: https:\/\/loopvib\.com\/contact$/m);
+  assert.ok(new Date(/^Expires: (.+)$/m.exec(t)[1]) > new Date());
+});

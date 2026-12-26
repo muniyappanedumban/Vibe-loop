@@ -21,14 +21,14 @@ ROLE_LABELS = {"super_admin": "Platform Admin", "support": "Support Agent", "sup
 LEGACY = {"admin": "super_admin"}  # pre-matrix role name keeps working with super_admin grants
 
 AREAS = {
-    "users": "Members: look up / suspend accounts", "moderation": "Reports, appeals, scan queue, add-on moderation",
+    "users": "Members: look up / suspend accounts", "moderation": "Reports, appeals, safety checks and extra features",
     "content": "Pages, blog, announcements", "support": "Reviews, Speak Up, help desk", "finance": "Payouts, refunds, reconciliation, store, plans",
     "marketing": "Promos, Boosts (sponsored cards), campaigns",
     "config": "Switches, app settings, zones, languages, integrations", "security": "Sessions, 2FA, abuse, E2EE",
     "privacy": "Privacy requests, retention", "ops": "Realtime, calls, push, uploads, health", "audit": "Paper trail",
     "analytics": "Dashboards and stats", "roles": "See the role matrix", "rights": "Media rights registry, licences, upload rights review",
-    "languages": "Translations and language packs", "pricing": "Price book: draft prices and slabs (publish needs pricing.approve)",
-    "refunds": "Refund requests (process needs refunds.approve)", "payouts": "Creator payouts (release needs payouts.approve)", "adreview": "Review ad campaigns and creatives (approve / reject / remove)",
+    "languages": "Translations and language packs", "pricing": "Prices: prepare a new price (publishing is a separate right)",
+    "refunds": "Refund requests (to decide on one, a person also needs the right to approve refunds)", "payouts": "Creator payouts (to send one, a person also needs the right to approve payouts)", "adreview": "Review ad campaigns and creatives (approve / reject / remove)",
     "papers_final": "Papers: the final yes (a store, a driver, a vehicle, a check, payout details). Whoever only checks papers does not have it",
     "shop_stores": "Shop: stores, products, links, orders and offers", "shop_drivers": "Shop: delivery people and their papers",
     "shop_money": "Shop: fees, plans, wallets and money to stores", "shop_help": "Shop: tickets, warnings and help",
@@ -37,7 +37,7 @@ AREAS = {
     "income_review": "Creators' income: look at one person's earnings", "income_adjust": "Creators' income: a change by hand, with a reason", "income_approve": "Creators' income: close and approve a month",
     "income_fraud": "Creators' income: views that need a look, hold and free", "income_reports": "Creators' income: reports and what we owe",
     "joining": "Joining and fees: who waits, a place to check, opening or closing one account, what each kind of account gets (amounts need Pricing, rules need Finance)",
-    "trust_docs": "Trust & Seals: open ID documents (with a reason) and decide checks. In no default role: the owner grants it per named person (R123)",
+    "trust_docs": "Trust & Seals: open ID documents (with a reason) and decide checks. The owner gives this to one named person at a time",
 }
 READ_ONLY = {"audit", "analytics", "roles"}
 PERMISSIONS = [f"{a}.{x}" for a in AREAS for x in (("read",) if a in READ_ONLY else ("read", "write"))]
@@ -150,6 +150,8 @@ def action_of(request: Request) -> str | None:
 
 MONEY_AREAS = {"finance", "pricing", "refunds", "payouts", "shop_money", "joining"}
 
+ROUTINE = ("/admin/money/methods", "/admin/money/plans", "/admin/money/plan-slots", "/admin/money/settings", "/admin/money/pay-modes", "/admin/finance/burn-rate", "/admin/costs/")      # settings only: no refund, payout, key, UPI ID or "paid" mark
+
 def money_step_up(db: Session, u, request: Request):
     """Same rule as stepup.require_step_up("payment"): off unless security.stepUp; a sign-in < 5 min old or a valid
     X-Step-Up token for scope "payment" passes; otherwise 401 step_up_required."""
@@ -157,13 +159,20 @@ def money_step_up(db: Session, u, request: Request):
     if not stepup._on(db): return
     if stepup.fresh(request.headers.get("authorization", "")): return
     tok = request.headers.get("x-step-up", "")
-    if tok and stepup._token_ok(tok, u, "payment"): return
+    from .route_path import route_path
+    if tok and stepup._token_ok(tok, u, "payment", routine=route_path(request.scope).startswith(ROUTINE)): return      # owner 26 Dec: ordinary settings ask once in 30 minutes, everything that moves money still in 5
     raise HTTPException(401, {"code": "step_up_required", "scope": "payment", "methods": stepup.methods(db, u), "message": "Confirm it's you to continue"})
 
 def may_suspend(db: Session, u) -> None:
     if u.role != "owner" and "users.suspend" not in user_perms(db, u): raise HTTPException(403, "Requires permission: users.suspend")
 
 def is_staff(u) -> bool: return bool(u) and u.role in STAFF_ROLES
+
+def staff_with(db: Session, *rights: str) -> list:
+    """Who of the staff is told: the owner, and whoever holds one of these rights, also through a role of their own. The one place for this question: a list of role names left the shop's own roles out."""
+    from sqlalchemy import select
+    want = set(rights); rows = db.scalars(select(M.User).where(M.User.role.in_(STAFF_ROLES), M.User.suspended.is_(False)).order_by(M.User.id).limit(500)).all()
+    return [x for x in rows if x.role == "owner" or user_perms(db, x) & want]
 
 def perm(key: str | None = None):
     """Dependency. key=None: any staff role. 'area': read on GET/HEAD else write. 'area.read'/'area.write': exact.

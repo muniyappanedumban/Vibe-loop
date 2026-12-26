@@ -6,7 +6,9 @@ import { Btn, Card, Header, LoadState, Row, Screen, ToggleRow, useToast } from '
 import { C, S, T } from '../theme/tokens';
 import { call } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
+import { nextStep } from '../lib/nextStep';
 import { trialDay } from '../lib/trialVideos';
+import { num as fmtNum } from '../lib/locale';
 
 type Trial = { id: string; text: string; state: 'running' | 'over' | 'shared' | 'ended'; at: number; until: number; views: number; likes: number; followers: number; compared: 'better' | 'same' | 'lower' | null };
 const K = 'app.screens.TrialVideos.';
@@ -30,10 +32,10 @@ export function TrialVideos() {
     try { await call('POST', `/posts/${t.id}/trial/${what}`); load(); show(what === 'share' ? $t(K + 'shared_now', 'Shared with everyone') : $t(K + 'ended_now', 'Ended. Only you can see it now.')); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
   const state = (t: Trial) => { if (t.state === 'shared') return $t(K + 's_shared', 'Shared with everyone'); if (t.state === 'ended') return $t(K + 's_ended', 'Ended'); if (t.state === 'over') return $t(K + 's_over', 'Time is over. Share it, or end it.'); const d = trialDay(t.at, t.until, Date.now()); return $t(K + 's_day', 'Day {n} of {all}').replace('{n}', String(d.n)).replace('{all}', String(d.all)); };
-  const num = (n: number, w: string) => <View style={{ flex: 1, alignItems: 'center' }}><Text style={T.h3}>{n.toLocaleString('en-IN')}</Text><Text style={[T.small, { color: C.inkSoft, textAlign: 'center' }]}>{w}</Text></View>;
+  const num = (n: number, w: string) => <View style={{ flex: 1, alignItems: 'center' }}><Text style={T.h3}>{fmtNum(n, 3)}</Text><Text style={[T.small, { color: C.inkSoft, textAlign: 'center' }]}>{w}</Text></View>;
   return <View style={{ flex: 1 }}><Screen onRefresh={async () => load()}>
     <Header title={$t(K + 'title', 'My trials')} sub={$t(K + 'sub', 'Only you can see this')} />
-    {!list ? <LoadState loading={!err} err={err} onRetry={load} /> : !list.length ? <Text style={[T.small, { color: C.inkSoft }]}>{$t(K + 'empty', 'No trials yet. When you post a video, choose "Try on new people first".')}</Text> : null}
+    {!list ? <LoadState loading={!err} err={err} onRetry={load} /> : !list.length ? <LoadState empty={$t(K + 'empty', 'No trials yet. When you post a video, choose "Try on new people first".')} {...nextStep({ route: 'NewPost', params: { mode: 'post' }, title: $t('app.next.post', 'Make a post') })} /> : null}
     {list?.map(t => <Card key={t.id}>
       <Text style={T.h3} numberOfLines={2}>{t.text || $t(K + 'untitled', 'Video')}</Text><Text style={[T.small, { color: C.inkSoft, marginBottom: S.sm }]}>{state(t)}</Text>
       <View style={{ flexDirection: 'row', marginBottom: S.sm }}>{num(t.views, $t(K + 'views', 'views'))}{num(t.likes, $t(K + 'likes', 'likes'))}{num(t.followers, $t(K + 'followers', 'new followers in this time'))}</View>

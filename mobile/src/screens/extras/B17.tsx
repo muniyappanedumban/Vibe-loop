@@ -1,3 +1,4 @@
+import { sayWith } from '../../lib/sayWith';
 import { vsp } from '../../theme/tokens';
 import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { noGreen } from '../../theme/skylineTheme';
@@ -20,6 +21,8 @@ import { C, S, T } from '../../theme/tokens';
 import { ago } from '../../lib/util';
 import { parseWhen } from '../../lib/whenField';
 import { askAgainIn, callLine, helpLine, helpLost, isOld, stillOut, words } from '../../lib/helpCall';
+import { dateTime, date, num } from '../../lib/locale';
+import { count } from '../../lib/plural';
 
 type U = { id: string; name: string; handle: string } | null;
 
@@ -34,7 +37,7 @@ const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
   ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.extras.B17.try_again", "Try again")} onPress={retry} style={{ marginTop: 10 }} /></Card>
   : <ListLoading style={{ marginTop: 30 }} />;
 const Empty = ({ text }: { text: string }) => <Text style={[T.small, { marginTop: S.md }]}>{text}</Text>;
-const when = (t: number) => new Date(t).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = (t: number) => dateTime(new Date(t), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 // "2026-11-20 18:30" (or "2026-11-20") → epoch ms; NaN when malformed
 function useAct(reload: () => void, show: (m: string, k?: 'ok' | 'err') => void) {
   const [busy, setBusy] = useState(false);
@@ -48,7 +51,7 @@ words($t);
 type Check = { id: string; asker: U; target: U; answer: 'ok' | 'not_now' | 'need_help' | null; note: string; answeredAt: number | null; at: number; mine: boolean; forMe: boolean; alerted: number; sent?: number | null; nobodyTold?: boolean };
 type Silent = { friends: U[]; helpers: U[]; incoming: Check[]; sent: Check[]; alerts: Check[]; leftToday: number; maxHelpers: number };
 const ANS: Record<string, { label: string; color: string }> = { ok: { label: 'I’m ok', color: C.money }, not_now: { label: 'Not now', color: '#C9A400' }, need_help: { label: 'Need help', color: '#E5484D' } };
-export function SilentCheck() {
+export function SilentCheck({ navigation }: any) {
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<Silent>('/addons/b17/silent'); const { busy, act } = useAct(reload, show);
   const [note, setNote] = useState<Record<string, string>>({}); const [editHelpers, setEditHelpers] = useState<string[] | null>(null);
   // A call for help is asked about again as long as the page is open: how far it was sent changes; a failed question changes nothing.
@@ -64,6 +67,9 @@ export function SilentCheck() {
       {d.alerts.length ? <Section title={$t("app.screens.extras.B17.someone_needs_you", "Someone needs you")}>{d.alerts.map(a => <Card key={a.id} style={{ marginBottom: S.sm, borderColor: '#E5484D', borderWidth: 1 }}>
         <Text style={T.h3}>{a.target?.name ?? 'A friend'} {$t("app.screens.extras.B17.asked_for_help", "asked for help")}</Text>
         <Text style={[T.small, { marginTop: 4 }]}>{a.note ? `“${a.note}” · ` : ''}{a.answeredAt ? ago(a.answeredAt) : ''}</Text>
+        {a.target ? <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginTop: S.sm }}>
+          <Btn small icon="mic" title={$t('app.screens.extras.B17.call_them', 'Call')} onPress={() => navigation.navigate('Call', { peer: a.target, media: 'audio' })} />
+          {a.asker?.id === a.target.id ? <Btn small kind="ghost" title={$t('app.screens.LoopLive.im_coming', 'I’m coming')} disabled={busy} onPress={() => act('POST', `/safe-circle/${a.id}/answer`, { status: 'coming' }, $t('app.screens.extras.B17.told_them', 'They know you are coming'))} /> : null}</View> : null}
       </Card>)}</Section> : null}
       <Section title={$t("app.screens.extras.B17.checks_for_you", "Checks for you")}>
         {!d.incoming.length ? <Card><Empty text="No one has checked on you lately." /></Card> : d.incoming.map(c => <Card key={c.id} style={{ marginBottom: S.sm }}>
@@ -170,12 +176,12 @@ function GroupAnniversaryScreen({ route }: any) {
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ alignItems: 'center', backgroundColor: C.violetSoft }}>
         {d.isToday ? <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}><Icon name="gift" size={56} color={C.violet} /><Ev motionKey="hush.r72_squad_moods_hoods_anniversary_candle" kind="wobble"><Candle /></Ev></View> : <Icon name="calendar" size={56} color={C.violet} />}
-        <Text style={T.h2}>{d.isToday ? `${d.title} turns ${d.years} today!` : d.years ? `${d.years} year${d.years === 1 ? '' : 's'} together` : `${d.days} day${d.days === 1 ? '' : 's'} together`}</Text>
-        <Text style={T.small}>{$t("app.screens.extras.B17.started", "Started")} {new Date(d.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}</Text>
+        <Text style={T.h2}>{d.isToday ? `${d.title} turns ${d.years} today!` : d.years ? `${count(d.years, $t("app.screens.extras.B17.year_one", "year"), $t("app.screens.extras.B17.year_other", "years"))} together` : `${count(d.days, $t("app.screens.extras.B17.day_one", "day"), $t("app.screens.extras.B17.day_other", "days"))} together`}</Text>
+        <Text style={T.small}>{$t("app.screens.extras.B17.started", "Started")} {date(new Date(d.createdAt), { day: 'numeric', month: 'long', year: 'numeric' })}</Text>
         {!d.isToday ? <View style={{ marginTop: 8 }}><Tag label={d.inDays === 1 ? 'TOMORROW' : `${d.nextYears}${d.nextYears === 1 ? 'ST' : d.nextYears === 2 ? 'ND' : d.nextYears === 3 ? 'RD' : 'TH'} IN ${d.inDays} DAYS`} /></View> : null}
       </Card>
       <Section title={$t("app.screens.extras.B17.by_the_numbers", "By the numbers")}><Card>
-        <Row icon="chat" title={`${d.stats.messages.toLocaleString('en-IN')} messages`} sub={`${d.stats.messagesLastYear.toLocaleString('en-IN')} in the last 12 months`} />
+        <Row icon="chat" title={`${num(d.stats.messages)} messages`} sub={`${num(d.stats.messagesLastYear)} in the last 12 months`} />
         <Row icon="users" title={`${d.stats.members} members`} />
         {d.stats.topSenders.length ? <View style={{ marginTop: 8 }}>
           <Text style={T.tiny}>{$t("app.screens.extras.B17.most_talkative", "MOST TALKATIVE")}</Text>
@@ -221,7 +227,7 @@ function PollOfPlansScreen({ route }: any) {
     {!d ? <Wait err={err} retry={reload} /> : d.map(p => <Ev key={p.id} motionKey="hush.r72_squad_moods_hoods_plan_winner_rise" kind="rise"><Card style={{ marginTop: S.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={[T.h3, { flex: 1 }]}>{p.title}</Text>
         {p.closed ? <Tag label={$t("app.screens.extras.B17.locked_in", "LOCKED IN")} color={noGreen("#0D795C")} /> : <Tag label={`${p.responded} REPLIED`} />}</View>
-      <Text style={[T.small, { marginTop: 2 }]}>{p.place ? `${p.place} · ` : ''}{$t("app.screens.extras.B17.by", "by")} {p.createdBy?.name ?? 'someone'} · {ago(p.at)}</Text>
+      <Text style={[T.small, { marginTop: 2 }]}>{p.place ? `${p.place} · ` : ''}{sayWith($t('app.screens.extras.B17.by', "by {x}"), p.createdBy?.name ?? 'someone')} · {ago(p.at)}</Text>
       <OnMap place={p.place} side="hush" />
       {p.slots.map(s => { const final = p.finalSlot === s.i; const best = !p.closed && p.best === s.i; const mine = p.myTicks.includes(s.i);
         return <Pressable key={s.i} disabled={p.closed || busy} onPress={() => tick(p, s.i)} accessibilityRole="checkbox" accessibilityState={{ checked: mine }} aria-checked={mine}

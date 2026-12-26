@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { skyName, SKY_NAMES, LEXICON, TERMS } from '../src/lib/lexicon';
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
 // R190 names (owner 12 Dec): plain English while Skyline is ON; display only.
 test('whole labels map to plain English', () => {
   assert.equal(skyName('Hub'), 'Home'); assert.equal(skyName('Drift'), 'Find'); assert.equal(skyName('You'), 'Me');
@@ -50,11 +53,20 @@ test('no coined Lexicon name is left under Skyline: unlisted ones fall back to t
 test('notes under titles: the Lexicon words go back to plain ones', async () => {
   const { skyName, lexText } = await import('../src/lib/lexicon.ts');
   assert.equal(skyName(lexText('2 Followers · Explore more')), '2 Followers · Find more');
-  assert.match(readFileSync('src/components/UI.tsx', 'utf8'), /skyWords\(skyText\(/);
+  assert.match(__RFS('src/components/UI.tsx', 'utf8'), /skyWords\(skyText\(/);
 });
 
 test('owner 13 Dec, the one word list: Story, Video, Post, Local group, Group; never LoopVib or "the loop"', () => {
   assert.equal(skyName('Hood'), 'Local group'); assert.equal(skyName('Start a Hood'), 'Start a Local group'); assert.equal(skyName('Squads'), 'Friends'); assert.equal(skyName('Squad only'), 'Friends only'); assert.equal(skyName('Clips'), 'Videos');
   assert.equal(skyName('Welcome to LoopVib'), 'Welcome to LoopVib'); assert.equal(skyName('Join the loop'), 'Join the loop'); assert.equal(skyName('Stay in the loop'), 'Stay in the loop');
   assert.equal(skyName('Loop'), 'Post'); assert.equal(skyName('Loop Battles'), 'Loop Battles');   // Loop and Clip change as a whole label only: inside a sentence they are also feature names
+});
+
+// 26 Dec, on the owner's phone: Tools said "Follow requests · Safehold", "Scheduled · Saved · Lovetrail", "Control Room"; Insights opened "Pulse Board", Question of the day "Daily Spark".
+test('a list that joins several names says them as the pages do, and never a made-up word', async () => {
+  const { skyTitle, lexName } = await import('../src/lib/lexicon.ts'); const { readFileSync } = await import('node:fs');
+  const says = (l: string) => skyTitle(lexName(l), l);
+  assert.deepEqual(['Privacy & Safety', 'Love Trail', 'Control Room', 'Hush Control Room', 'Pulse Board', 'Daily Spark', 'Star Box', 'Ring Log', 'Asset Locker', 'Level Up'].map(says),
+    ['Privacy & Safety', 'My Reactions', 'Settings', 'Hush Settings', 'Insights', 'Question of the Day', 'Starred Messages', 'Call History', 'My Files', 'Learn']);
+  for (const f of ['screens/MeSections.tsx', 'chat/screens/Me.tsx']) assert.doesNotMatch(readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'), /lexName\(r\.label\)|lexName\(sec\./, f);
 });

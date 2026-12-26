@@ -8,6 +8,7 @@ import { Screen, Header, Btn, Field, Row, Segmented, LoadState, useToast } from 
 import { Card, Text } from './rjiKit';
 import { C, S, T } from '../theme/tokens';
 import { call } from '../lib/api';
+import { useNewest } from '../lib/newest';
 import { t as $t, useConfig } from '../lib/config';
 import { ago, bars, dayLabel, stars, waitingFirst, type Customer, type Numbers, type Review, type Totals } from '../lib/businessMore';
 
@@ -15,8 +16,8 @@ const K = 'app.screens.BusinessMore.';
 const useOn = (k: string) => useConfig(x => (x.cfg.features as any).loopvibBusiness === true && (x.cfg.features as any)[k] === true);
 const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><Text style={T.small}>{$t(K + 'off', "This isn't available right now.")}</Text></Screen>;
 function useLoad<X>(on: boolean, path: string) {
-  const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
-  const load = useCallback(() => { if (!on) return; setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e?.message ?? 'Not loaded')); }, [on, path]);
+  const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null); const ask = useNewest();
+  const load = useCallback(() => { if (!on) return; setErr(null); ask(call<X>('GET', path), setD, e => setErr(e?.message ?? 'Not loaded')); }, [on, path]);
   useEffect(load, [load]); return { d, err, load };
 }
 

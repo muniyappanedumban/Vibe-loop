@@ -141,7 +141,7 @@ def admit(cid: str, b: WhoIn, u: M.User = Depends(current_user), db: Session = D
         if full(db, c, r.value): raise HTTPException(409, "This party is full")
         st = _set(db, r, waiting=wait, guests=[*(r.value.get("guests") or []), b.userId])
         _tell(db, c, st, {"type": "party.admitted", "convId": c.id, "userId": b.userId, "state": shown(st)})
-    else: st = _set(db, r, waiting=wait)
+    else: _set(db, r, waiting=wait)
     return {"ok": True}
 
 @router.post("/conv/{cid}/party/remove")
@@ -195,6 +195,17 @@ def control(cid: str, b: LockIn, u: M.User = Depends(current_user), db: Session 
     """The host lets everyone play and pause (on), or only the host (off)."""
     need(db, u, "partyHost"); c, r = _host(db, u, cid)
     st = _set(db, r, open=b.on); _tell(db, c, st, {"type": "party.sync", "convId": c.id, "state": shown(st)}); return {"ok": True}
+
+class BreakIn(BaseModel):
+    minutes: int = Field(ge=0, le=15)
+
+@router.post("/conv/{cid}/party/break")
+def take_break(cid: str, b: BreakIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """vl6 preview idea 23 (partyBreak, OFF): the host pauses for a break; 0 ends it. Everyone gets breakUntil in the party state."""
+    if not on(db, u, "partyBreak"): raise HTTPException(404, "Not found")
+    c, r = _host(db, u, cid)
+    st = _set(db, r, breakUntil=M.now_ms() + b.minutes * 60_000 if b.minutes else 0, **({"playing": False, "pos": shown(r.value).get("pos", 0.0)} if b.minutes else {}))
+    _tell(db, c, st, {"type": "party.sync", "convId": c.id, "state": shown(st)}); return {"ok": True, "breakUntil": st["breakUntil"]}
 
 def say(db: Session, u: M.User, c: M.Conv, st: dict, msg: dict) -> tuple[list[str], dict] | str:
     """Words in the party: who gets them and the frame, or why not. Nothing is stored."""
@@ -286,3 +297,114 @@ def put_limits(b: LimitsIn, a: M.User = Depends(perm("config.write")), db: Sessi
     if not diff: db.rollback(); return {"limits": now}
     r.value = new; audit(db, a.handle, "party.limits", f"({b.reason}): " + "; ".join(f"{k}: {now[k]} → {new[k]}" for k in diff)); db.commit(); cache.delete(CACHE_KEY)
     return {"limits": new}
+
+
+# NP 60 Party sing-along (features.partyKaraoke, next_phase.py, OFF; admin + per person + per state through the Feature Center).
+# The host types or pastes the words (optional [mm:ss] at a line's start); they live only in today's party and go with it. No song catalogue,
+# nothing fetched. Everyone in the party gets the lines and which one is now, from the party's own video position.
+import re as _re
+_TS = _re.compile(r"^\s*\[(\d{1,2}):(\d{2})(?:\.(\d{1,2}))?\]\s*")
+
+class LyricsIn(BaseModel):
+    title: str = Field("", max_length=80)
+    text: str = Field(..., min_length=1, max_length=12000)
+
+def lyric_lines(text: str) -> list[dict]:
+    out = []
+    for raw in text.splitlines()[:300]:
+        m = _TS.match(raw); t = None
+        if m: t = int(m[1]) * 60 + int(m[2]) + (int(m[3]) / (10 ** len(m[3])) if m[3] else 0); raw = raw[m.end():]
+        w = raw.strip()[:120]
+        if w: out.append({"t": t, "words": w})
+    return out
+
+def now_line(lines: list[dict], pos: float) -> int | None:
+    i = None
+    for n, x in enumerate(lines):
+        if x["t"] is not None and x["t"] <= pos: i = n
+    return i
+
+@router.put("/conv/{cid}/party/lyrics")
+def set_lyrics(cid: str, b: LyricsIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    need(db, u, "partyKaraoke"); c, r = _host(db, u, cid)
+    lines = lyric_lines(b.text)
+    if not lines: raise HTTPException(400, "Add some words")
+    st = _set(db, r, sing={"title": b.title.strip(), "lines": lines})
+    _tell(db, c, st, {"type": "party.sing", "convId": c.id}); return {"ok": True, "lines": len(lines)}
+
+@router.delete("/conv/{cid}/party/lyrics")
+def clear_lyrics(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    need(db, u, "partyKaraoke"); c, r = _host(db, u, cid)
+    st = _set(db, r, sing=None); _tell(db, c, st, {"type": "party.sing", "convId": c.id}); return {"ok": True}
+
+@router.get("/conv/{cid}/party/lyrics")
+def get_lyrics(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    need(db, u, "partyKaraoke")
+    c = db.get(M.Conv, str(cid)[:40]); r = live(db, cid)
+    if not c or not r or not may_see(db, u, c): raise HTTPException(404, "No watch-party in this chat")
+    sing = r.value.get("sing")
+    if not sing: return {"title": "", "lines": [], "now": None}
+    return {**sing, "now": now_line(sing["lines"], shown(r.value).get("pos", 0.0))}
+
+
+# ---------- idea 22 (owner yes 21 Dec): RAJI quiz host. In a party, RAJI makes a quiz from the video's captions ----------
+# No model and no spend: each question is a caption line with one word taken out, and the choices are that word plus three
+# other words from the same captions. Gated by partyJoin and the host's RAJI (rji, the person's own switch); nothing new to switch.
+import random as _rnd
+_WORD = _re.compile(r"[^\W\d_]{4,}", _re.U)
+
+
+def quiz_from(caps: list[dict], count: int = 5, seed: int | None = None) -> list[dict]:
+    """Pure, for tests. Questions only from lines with a long enough word; fewer when the captions are short."""
+    rnd = _rnd.Random(seed); lines = [c.get("text", "") for c in caps if len(_WORD.findall(c.get("text", ""))) >= 2]
+    pool = list(dict.fromkeys(w for t in lines for w in _WORD.findall(t)))
+    out = []
+    for t in rnd.sample(lines, min(count, len(lines))):
+        ans = max(_WORD.findall(t), key=len); others = [w for w in pool if w.lower() != ans.lower()]
+        if len(others) < 3: continue
+        opts = rnd.sample(others, 3) + [ans]; rnd.shuffle(opts)
+        out.append({"q": t.replace(ans, "____", 1)[:200], "options": opts, "right": opts.index(ans)})
+    return out
+
+
+class QuizIn(BaseModel): postId: str = Field(min_length=3, max_length=40); count: int = Field(5, ge=1, le=10)
+class AnswerIn(BaseModel): q: int = Field(ge=0, le=9); option: int = Field(ge=0, le=3)
+
+
+def _quiz_on(db: Session, u: M.User) -> None:
+    from .rji_ai import on_for
+    need(db, u, "partyJoin")
+    if not on_for(db, u): raise HTTPException(404, "RAJI is off")
+
+
+@router.post("/conv/{cid}/party/quiz")
+def make_quiz(cid: str, b: QuizIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _quiz_on(db, u); c, r = _host(db, u, cid)
+    from .captions import _video_post
+    caps = (_video_post(db, b.postId, u).edit or {}).get("captions") or []
+    qs = quiz_from(caps, b.count)
+    if not qs: raise HTTPException(422, "This video has too few captions for a quiz. Add captions first.")
+    st = _set(db, r, quiz={"post": b.postId, "qs": qs, "answers": {}})
+    _tell(db, c, st, {"type": "party.quiz", "convId": c.id, "questions": [{"q": x["q"], "options": x["options"]} for x in qs]})
+    return {"questions": len(qs), "by": "RAJI"}
+
+
+@router.post("/conv/{cid}/party/quiz/answer")
+def answer_quiz(cid: str, b: AnswerIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    need(db, u, "partyJoin"); c = db.get(M.Conv, str(cid)[:40]); r = live(db, cid)
+    if not c or not r or u.id not in members(db, c, r.value): raise HTTPException(404, "No watch-party in this chat")
+    qz = r.value.get("quiz") or {}
+    if b.q >= len(qz.get("qs") or []): raise HTTPException(404, "No such question")
+    mine = dict((qz.get("answers") or {}).get(u.id) or {})
+    if str(b.q) in mine: raise HTTPException(409, "You already answered")
+    mine[str(b.q)] = b.option; qz = {**qz, "answers": {**(qz.get("answers") or {}), u.id: mine}}; _set(db, r, quiz=qz)
+    return {"right": qz["qs"][b.q]["right"] == b.option}
+
+
+@router.get("/conv/{cid}/party/quiz/scores")
+def quiz_scores(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    need(db, u, "partyJoin"); c = db.get(M.Conv, str(cid)[:40]); r = live(db, cid)
+    if not c or not r or u.id not in members(db, c, r.value): raise HTTPException(404, "No watch-party in this chat")
+    qz = r.value.get("quiz") or {}; qs = qz.get("qs") or []
+    pts = {uid: sum(1 for k, v in a.items() if int(k) < len(qs) and qs[int(k)]["right"] == v) for uid, a in (qz.get("answers") or {}).items()}
+    return {"questions": len(qs), "scores": sorted(({"userId": k, "points": v} for k, v in pts.items()), key=lambda x: -x["points"])}

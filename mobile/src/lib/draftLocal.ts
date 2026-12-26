@@ -12,3 +12,14 @@ export function worthOffering(d: LocalDraft | null | undefined, now: number): d 
   return !!(String(b.text ?? '').trim() || String(b.pollQ ?? '').trim() || (d.media ?? []).length);
 }
 
+
+// ---- UX gap 16 (features.formResume, OFF): long set-up forms (store, business) keep what was typed on this phone ----
+/** One copy per ACCOUNT and form, like the composer's. Pure. */
+export const FORM_KEY = (form: string, account: string | null | undefined) => `vl.form.${String(account ?? 'anon').replace(/[^\w.-]/g, '_')}.${form}`;
+export const FORM_KEEP_MS = 30 * 24 * 3600_000;      // a month: older copies are dropped, not offered
+export const FORMS = ['storeOpen', 'businessSetup'] as const;      // every form that keeps a copy (an account leaving the phone takes them all)
+export type FormCopy<T> = { value: T; at: number };
+/** Whether a kept form is worth putting back: it parses, has a value, and is recent. Pure. */
+export function formWorth<T>(d: FormCopy<T> | null | undefined, now: number): d is FormCopy<T> {
+  return !!d && typeof d.at === 'number' && now - d.at <= FORM_KEEP_MS && d.value != null && typeof d.value === 'object';
+}

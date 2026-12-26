@@ -3,6 +3,7 @@ easy as giving it). Append-only history: every accept/withdraw is a new row.
   GET  /legal/versions                    public: current version of each document
   GET  /me/consents                       my current state per document + which need re-consent (version changed)
   POST /me/consents                       {document, version, accepted} — version must be the current one
+  GET  /me/consents/history               features.consentHistory (OFF): every accept and withdraw of mine, newest first, with dates
   GET  /admin/privacy/consents?userId=    privacy perm: a user's full history
   GET  /admin/privacy/consents/stats      privacy perm: accepted count per document/version
   PUT  /admin/legal/versions              privacy perm, audited: publish new versions (users are asked again)
@@ -17,8 +18,11 @@ from .db import Base, get_db
 from . import models as M
 from .security import audit, current_user_any
 from .perms import perm
+from .config_resolver import BASE
+from .feature_registry import META
 
 router = APIRouter()
+BASE["features"].setdefault("consentHistory", False); META["consentHistory"] = ("core", "vibeloop8", "normal", [])      # 26 Dec UX gap 13: every version I accepted, not only the latest
 PRIV = perm("privacy")
 DOCS = ("terms", "privacy", "marketing", "voice")
 REQUIRED = ("terms", "privacy")
@@ -68,6 +72,15 @@ def my_consents(u: M.User = Depends(current_user_any), db: Session = Depends(get
     from .voice_consent import switch_on
     if not switch_on(db, u): s.pop("voice", None)
     return {"documents": s, "needsConsent": [d for d, x in s.items() if x["needsConsent"]]}
+
+@router.get("/me/consents/history")
+def my_history(u: M.User = Depends(current_user_any), db: Session = Depends(get_db)):
+    from .realtime import feature
+    if not feature(db, u, "consentHistory"): raise HTTPException(404, "Not available")
+    from .voice_consent import switch_on
+    voice = switch_on(db, u)
+    rows = db.scalars(select(ConsentRecord).where(ConsentRecord.user_id == u.id).order_by(ConsentRecord.id.desc()).limit(500)).all()
+    return {"items": [{"document": r.document, "version": r.version, "accepted": r.accepted, "at": r.at} for r in rows if voice or r.document != "voice"]}
 
 class ConsentIn(BaseModel):
     document: str = Field(pattern="^(" + "|".join(DOCS) + ")$"); version: str = Field(min_length=1, max_length=20); accepted: bool

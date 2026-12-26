@@ -7,6 +7,7 @@ import { api } from '../api';
 import { ZoneMap } from './ZoneMap';
 import { ZoneHeat } from './ZoneHeat';
 import { PLACE, code, stateZone, zoneWarnings, type Zone, type Zones as List } from '../zones';
+import { codeWord } from '../plainWords';
 
 type Past = { at: number; by: string; zones: Record<string, Zone> };
 const LEVELS = ['region', 'zone', 'city', 'town', 'local_area'];
@@ -44,7 +45,7 @@ export function Zones() {
           <button className="btn sm ghost" disabled={!i} aria-label={`Move ${k} up`} onClick={() => up(i)}>Up</button>
           <a className="link small" href={'#/navigation?layer=zone:' + k}>Settings</a>
           <button className="btn sm danger" aria-label={`Remove ${k}`} onClick={() => setZs(zs.filter((_, j) => j !== i))}>Remove</button></div>
-        {(['states', 'districts', 'pins'] as const).map(f => <label key={f} className="small" style={{ display: 'block' }}>{{ states: 'States (codes)', districts: 'Districts (TN:salem)', pins: 'PIN codes' }[f]}
+        {(['states', 'districts', 'pins'] as const).map(f => <label key={f} className="small">{{ states: 'States (short codes, for example TN)', districts: 'Districts (for example TN:salem)', pins: 'PIN codes' }[f]}
           <input key={JSON.stringify(z[f] ?? [])} defaultValue={(z[f] ?? []).join(', ')} onBlur={e => { const v = list(e.target.value); const n = f === 'states' ? v.map(x => x.toUpperCase()) : v; if (n.join() !== (z[f] ?? []).join()) set(i, { [f]: n }); }} /></label>)}
       </div>)}
       <form className="row mt" onSubmit={e => { e.preventDefault(); const k = nk.trim().toUpperCase(); if (/^[A-Z0-9_-]{1,30}$/.test(k) && !zs.some(x => x[0] === k)) { setZs([[k, { name: k, countries: [] }], ...zs]); setNk(''); } else setMsg('A new zone needs its own short name: letters, digits, - or _'); }}>
@@ -55,7 +56,7 @@ export function Zones() {
       <Card title="States by zone"><p className="muted small">The zone each state gets. Pick a state to move it. A dashed border means no zone lists it.</p>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(9, minmax(0, 1fr))', gap: 3 }}>{Object.entries(PLACE).map(([s, [r, c]]) => { const z = stateZone(zs, s); return <button key={s} type="button" aria-pressed={at === s} aria-label={`${names[s] ?? s}: ${z.key}`} title={`${names[s] ?? s}: ${z.key}`} onClick={() => setAt(at === s ? null : s)}
           style={{ gridRow: r + 1, gridColumn: c, background: hue(z.key), color: '#1a1a2e', border: at === s ? '2px solid #1a1a2e' : z.listed ? '1px solid transparent' : '1px dashed #555', borderRadius: 6, padding: '6px 0', fontSize: 11, overflow: 'hidden' }}><b>{s}</b><br /><small>{z.key.slice(0, 6)}</small></button>; })}</div>
-        {at ? <label className="small">{names[at] ?? at} belongs to <select value={stateZone(zs, at).listed ? stateZone(zs, at).key : ''} onChange={e => move(at, e.target.value)}><option value="">no zone</option>{zs.map(([k]) => <option key={k} value={k}>{k}</option>)}</select></label> : null}</Card>
+        {at ? <label className="small">{names[at] ?? at} belongs to <select value={stateZone(zs, at).listed ? stateZone(zs, at).key : ''} onChange={e => move(at, e.target.value)}><option value="">no zone</option>{zs.map(([k]) => <option key={k} value={k}>{codeWord(k)}</option>)}</select></label> : null}</Card>
       <Card title="Overlaps and gaps">{warn.length ? <ul className="small">{warn.map(w => <li key={w}>{w}</li>)}</ul> : <p className="muted">None found.</p>}</Card>
       <Card title="Earlier versions">{past.length ? past.map(p => <div key={p.at} className="row small"><span className="grow">Until {when(p.at)}, changed by {p.by}: {Object.keys(p.zones).length} zones</span>
         <button className="btn sm ghost" onClick={() => { setZs(Object.entries(p.zones)); setMsg('Loaded. Check it, then save.'); }}>Use this</button></div>) : <p className="muted">No earlier versions yet.</p>}</Card>

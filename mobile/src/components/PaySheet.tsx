@@ -14,6 +14,7 @@ import QRCode from 'react-native-qrcode-svg';
 import { C, S, T } from '../theme/tokens';
 import { Btn } from './UI';
 import { Ev } from '../lib/motionEvent';
+import { inr } from '../lib/locale';
 
 export type PayOrder = { payUrl?: string; orderId?: string; testMode?: boolean; amount?: number };
 
@@ -27,16 +28,16 @@ export function PaySheet({ order, title, amount, onClose }: { order: PayOrder | 
       <Fx on={moOpen} kind="rise" trigger={order.payUrl}><View style={s.sheet}>
         <View style={s.grab} />
         <Text style={T.h3}>{title}</Text>
-        {paise ? <Text style={s.amount}>₹{(paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</Text> : null}
+        {paise ? <Text style={s.amount}>{inr(paise)}</Text> : null}
         {order.testMode ? <Text style={[T.small, { color: C.warn }]}>{$t("app.components.PaySheet.test_mode_no_real_money_moves", "Test mode — no real money moves.")}</Text> : null}
         <Text style={[T.tiny, { marginTop: S.md }]}>{$t("app.components.PaySheet.step_1_pay", "STEP 1 · PAY")}</Text>
-        <Ev motionKey="glow.pay_with_upi" kind="pop"><Fx on={moUpi} kind="nudge" loop={false}><Btn title={payTitle(paise ? `₹${(paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : '').trim()} icon="cash" onPress={() => { Linking.openURL(order.payUrl!).catch(() => {}); toResult(); }} style={{ marginTop: 6 }} /></Fx></Ev>
+        <Ev motionKey="glow.pay_with_upi" kind="pop"><Fx on={moUpi} kind="nudge" loop={false}><Btn title={payTitle(paise ? inr(paise) : '').trim()} icon="cash" onPress={() => { Linking.openURL(order.payUrl!).catch(() => {}); toResult(); }} style={{ marginTop: 6 }} /></Fx></Ev>
         <Text style={[T.small, { marginTop: 6 }]}>{$t("app.components.PaySheet.opens_the_secure_checkout_pick_any_upi_a", "Opens the secure checkout: pick any UPI app, or a card or netbanking.")}</Text>
         <Text style={[T.tiny, { marginTop: S.md }]}>{$t("app.components.PaySheet.or_open_the_payment_page_on_another_phon", "OR OPEN THE PAYMENT PAGE ON ANOTHER PHONE")}</Text>
         <Text style={T.small}>{$t("app.components.PaySheet.scan_with_that_phone_s_camera_a_upi_app_", "Scan with that phone's camera. A UPI app's scanner can't read this code.")}</Text>
         <View style={s.qr} accessible accessibilityLabel={$t("app.components.PaySheet.code_that_opens_the_payment_page_on_anot", "Code that opens the payment page on another phone")}><QRCode value={order.payUrl} size={150} color="#0B1F24" backgroundColor="#fff" /></View>
         <Text style={[T.tiny, { marginTop: S.md }]}>{$t("app.components.PaySheet.step_2_done", "STEP 2 · DONE")}</Text>
-        <Text style={T.small}>{$t("app.components.PaySheet.we_unlock_it_as_soon_as_the_payment_prov", "We unlock it as soon as the payment provider confirms — usually within a minute. You can close this.")}</Text>
+        <Text style={T.small}>{$t('app.components.PaySheet.opens_itself', 'It opens by itself as soon as the bank confirms the payment, usually within a minute. You can close this.')}</Text>
         {order.orderId ? <Btn kind="ghost" title={$t("app.components.PaySheet.see", "I paid on the other phone")} onPress={toResult} style={{ marginTop: S.md }} /> : null}
         <Btn title={$t("app.components.PaySheet.close", "Close")} kind="ink" onPress={onClose} style={{ marginTop: S.md }} />
       </View></Fx>

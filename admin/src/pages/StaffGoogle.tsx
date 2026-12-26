@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi, loginStaffGoogle } from '../api';
+import { TurnOn } from '../TurnOn';
 import { ask } from '../Ask';
 
 type Gsi = { accounts: { id: { initialize: (o: { client_id: string; callback: (r: { credential: string }) => void }) => void; renderButton: (el: HTMLElement, o: Record<string, unknown>) => void } } };
@@ -38,7 +39,7 @@ export function StaffGoogleCard({ say }: { say: (m: string) => void }) {
     setBusy(true); try { await api('/admin/staff-google', { method: 'PUT', body: { allowed: list, reason: reason.trim() } }); say('Saved successfully.'); setText(null); q.reload(); } catch (e) { say(`Not saved: ${(e as Error).message}`); } finally { setBusy(false); } };
   return <Card title="Staff sign-in with Google" extra={<Pill tone={d.on ? 'mint' : 'gray'}>{d.on ? 'On' : 'Off'}</Pill>}>
     <p className="muted">Staff on this list can sign in to the admin panel with their Google account. The second step is still asked every time, and an account without one is refused. No account is ever made this way.</p>
-    {!d.on ? <p className="note">It is switched off. Turn on “Staff sign-in with Google” in Switch desk to use it. The list can be kept ready now.</p> : null}
+    {!d.on ? <TurnOn k="staffGoogleSignIn" title="Staff sign-in with Google" then={q.reload} /> : null}
     {d.on && !d.googleReady ? <p className="note">“Sign in with Google” has no client ID yet. Add it under Plugs first.</p> : null}
     <label className="lbl" htmlFor="sg-list">Allowed addresses, one on each line</label>
     <textarea id="sg-list" rows={5} style={{ width: '100%', maxWidth: 520 }} value={shown} onChange={e => setText(e.target.value)} placeholder="name@yourcompany.in" />

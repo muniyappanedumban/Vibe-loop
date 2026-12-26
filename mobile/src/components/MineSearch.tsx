@@ -8,6 +8,7 @@ import { isGone } from '../lib/gone';
 import { findMine, Mine, ofEvents, ofNotes, ofSaved, ofTasks } from '../lib/mineSearch';
 import { useSocial } from '../store/useSocial';
 import { Card, Row, Section } from './UI';
+import { dateTime } from '../lib/locale';
 
 const ICON = { note: 'text', event: 'calendar', task: 'check', saved: 'bookmark' } as const;
 const SOURCES: [string, (x: any[]) => Mine[]][] = [['/me/notes', ofNotes], ['/me/planner/events', ofEvents], ['/me/planner/tasks', ofTasks]];
@@ -27,7 +28,7 @@ export function MineSearch({ q, navigation }: { q: string; navigation: any }) {
   if (!want || (!hits.length && !missed)) return null;
   const name = { note: $t("app.components.MineSearch.note", "Note"), event: $t("app.components.MineSearch.event", "Plan"), task: $t("app.components.MineSearch.task", "Task"), saved: $t("app.components.MineSearch.saved", "Saved Drop") };
   return <Section title={$t("app.components.MineSearch.yours", "Yours")}>
-    {hits.map(m => { const k = m.kind + m.id; const when = m.at ? new Date(m.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+    {hits.map(m => { const k = m.kind + m.id; const when = m.at ? dateTime(new Date(m.at), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
       return <React.Fragment key={k}>
         <Row icon={ICON[m.kind]} title={m.title} sub={[name[m.kind], when].filter(Boolean).join(' · ')} onPress={() => (m.kind === 'saved' ? navigation.navigate('PostDetail', { id: m.id }) : setOpen(o => (o === k ? null : k)))} />
         {open === k ? <Card style={{ marginBottom: 8 }}><Text selectable style={T.body}>{m.text || m.title}</Text></Card> : null}

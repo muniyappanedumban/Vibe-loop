@@ -1,4 +1,5 @@
-import { vfs, vsp } from '../theme/tokens';
+import { sayWith } from '../lib/sayWith';
+import { vsp } from '../theme/tokens';
 import { ListLoading, EmptyNote } from '../components/ListStates';
 import { niceDay } from '../lib/niceDay';
 import { ModuleLinks } from './LoopPosts';
@@ -6,6 +7,8 @@ import { noGreen, skyTint } from '../theme/skylineTheme';
 import { Ev } from '../lib/motionEvent';
 import { RemindButton, ShareTabs } from './LoopChat';
 import { t as $t } from '../lib/config';
+import { dateTime, rupees } from '../lib/locale';
+import { count } from '../lib/plural';
 import { usePulled } from '../lib/usePulled';
 import { CollapsibleSection } from '../components/Collapsible';
 import { QuestsCard } from '../components/QuestsCard';
@@ -21,7 +24,9 @@ import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../theme/tokens';
 import { Icon } from '../components/Icon';
 import { Screen, Header, Card, Row, Section, Btn, Field, Chip, useToast, Tag } from '../components/UI';
+import { FieldRow } from '../components/FieldRow';
 import { call, useSession } from '../lib/api';
+import { MoreRows } from '../components/ShowMore';
 import { useConfig } from '../lib/config';
 import { ago } from '../lib/util';
 import { lost, reach, said, title, warn, words, type Action } from '../lib/safeArrival';
@@ -29,6 +34,8 @@ import { ADDON_ENTRIES } from './extras/index';
 import { extraShown } from '../lib/sectionSwitches';
 import { Mo } from '../lib/motionKit';
 import { VibeSyncCard } from '../components/VibeSyncCard';
+import { useChat } from '../chat/useChat';
+import { WorkHelp } from '../handy/live/Group';
 
 type U = { id: string; name: string; handle: string } | null;
 function useLoad<X>(path: string | null): [X | null, string | null, () => void] {
@@ -43,8 +50,8 @@ const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
   : <ListLoading style={{ marginTop: 30 }} />;
 const addon = (path: string) => { const a = (useConfig.getState().cfg as any).addons; const [m, k] = path.split('.'); return a?.[m]?.[k] !== false; };
 const extra = (e: { route: string; flag?: string }) => { const c = useConfig.getState().cfg as any; return extraShown(e, c.addons, c.features); };
-const money = (minor: number, cur: string) => `${cur === 'INR' ? '₹' : cur + ' '}${(minor / 100).toFixed(2)}`;
-const when = (t: number) => new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const money = (minor: number, cur: string) => rupees(minor, cur === 'INR' ? '₹' : cur + ' ');
+const when = (t: number) => dateTime(new Date(t), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 // ---------------- hubs ----------------
 export function GlowExtras({ navigation }: any) {
@@ -82,8 +89,11 @@ export function DailySpark() {
   const [txt, setTxt] = useState(''); const [busy, setBusy] = useState(false); const [edit, setEdit] = useState(false);
   const send = async () => { setBusy(true); try { await call('POST', '/addons/spark', { text: txt.trim() }); setTxt(''); setEdit(false); reload(); show('Answer posted'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const cheer = (a: Ans) => call('POST', `/addons/spark/${a.id}/cheer`).then(reload).catch(e => show(e.message, 'err'));
+  const others = (r: any): Ans[] => (r?.answers ?? []).filter((a: Ans) => !a.mine);
+  const row = (a: Ans) => <Row key={a.id} icon="user" title={a.user?.name ?? 'Someone'} sub={a.text}
+    right={<Pressable onPress={() => cheer(a)} accessibilityRole="button" accessibilityLabel={$t("app.screens.Addons.cheer", "Cheer")}><Tag label={`${a.cheered ? '★' : '☆'} ${a.cheers}`} color={a.cheered ? C.violet : C.inkSoft} bg={a.cheered ? C.violetSoft : C.track} /></Pressable>} />;
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.Addons.daily_spark", "Daily Spark")} sub={d ? `${d.total} answer${d.total === 1 ? '' : 's'} today` : 'Today’s question'} />
+    <Header title={$t("app.screens.Addons.daily_spark", "Daily Spark")} sub={d ? `${count(d.total, $t("app.screens.Addons.answer_one", "answer"), $t("app.screens.Addons.answer_other", "answers"))} today` : 'Today’s question'} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Mo motionKey="glow.r72_glow_extras_spark_of_day_glint"><Card style={{ backgroundColor: C.violetSoft }}><Text style={T.tiny}>{$t("app.screens.Addons.today", "TODAY ·")} {niceDay(d.day)}</Text><Text style={[T.h2, { marginTop: 6 }]}>{d.question}</Text></Card></Mo>
       {!d.answered || edit ? <Card style={{ marginTop: S.md }}>
@@ -91,9 +101,8 @@ export function DailySpark() {
         <Btn title={busy ? 'Posting…' : d.answered ? 'Save' : 'Post answer'} disabled={busy || !txt.trim()} onPress={send} />
       </Card> : <Card style={{ marginTop: S.md }}><Row icon="check" tint={noGreen("#0D795C")} title={$t("app.screens.Addons.you_answered", "You answered")} sub={d.mine?.text} right={<Btn small kind="ghost" title={$t("app.screens.Addons.edit", "Edit")} onPress={() => { setTxt(d.mine?.text ?? ''); setEdit(true); }} />} /></Card>}
       {d.answered ? <Section title={$t("app.screens.Addons.everyone_s_answers", "Everyone’s answers")}><Card>
-        {d.answers.filter(a => !a.mine).map(a => <Row key={a.id} icon="user" title={a.user?.name ?? 'Someone'} sub={a.text}
-          right={<Pressable onPress={() => cheer(a)} accessibilityRole="button" accessibilityLabel={$t("app.screens.Addons.cheer", "Cheer")}><Tag label={`${a.cheered ? '★' : '☆'} ${a.cheers}`} color={a.cheered ? C.violet : C.inkSoft} bg={a.cheered ? C.violetSoft : C.track} /></Pressable>} />)}
-        {d.answers.filter(a => !a.mine).length === 0 ? <Text style={T.small}>{$t("app.screens.Addons.you_re_first_today_check_back_later", "You’re first today — check back later.")}</Text> : null}
+        {others(d).map(row)}<MoreRows path="/addons/spark" first={d} read={others} row={row} />
+        {!others(d).length && !(d as any).nextCursor ? <Text style={T.small}>{$t("app.screens.Addons.you_re_first_today_check_back_later", "You’re first today — check back later.")}</Text> : null}
       </Card></Section> : null}
     </>}
   </Screen>{toast}</View>;
@@ -155,7 +164,8 @@ export function Kudos() {
 // ---------------- Hush · Pacts ----------------
 type PItem = { id: string; text: string; done: boolean; by: string | null };
 type Pct = { id: string; title: string; dueAt: number | null; items: PItem[]; done: number; total: number; createdBy: U };
-function PactsScreen({ route }: any) {
+function PactsScreen({ route, navigation }: any) {
+  const people = useChat(s => s.convs.find(x => x.id === route?.params?.convId)?.members); const myId = useSession(x => x.activeId) ?? ''; const names = React.useMemo(() => ({ ...Object.fromEntries((people ?? []).map(m => [m.id, m.name.split(' ')[0]])), [myId]: $t('app.chat.CallPeople.you', 'You') }), [people, myId]);
   const cid = route?.params?.convId; const { toast, show } = useToast(); const [d, err, reload] = useLoad<Pct[]>(cid ? `/addons/convs/${cid}/pacts` : null);
   const [title, setTitle] = useState(''); const [items, setItems] = useState(''); const [adds, setAdds] = useState<Record<string, string>>({});
   const act = (p: Pct, body: any) => call('PATCH', `/addons/pacts/${p.id}`, body).then(reload).catch(e => show(e.message, 'err'));
@@ -167,15 +177,16 @@ function PactsScreen({ route }: any) {
       <Field label={$t("app.screens.Addons.items_one_per_line", "Items (one per line)")} value={items} onChangeText={setItems} multiline placeholder={'Book train\nPack sunscreen'} />
       <Btn title={$t("app.screens.Addons.create_pact", "Create Pact")} icon="check" disabled={!title.trim()} onPress={make} />
     </Card>
+    {d && (people?.length ?? 0) > 1 ? <WorkHelp items={d.flatMap(p => p.items)} names={names} navigation={navigation} /> : null}
     {!d ? <Wait err={err} retry={reload} /> : d.map(p => <Ev key={p.id} motionKey="hush.r72_hush_extras_pact_signed_seal" kind="stamp"><Card style={{ marginTop: S.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={[T.h3, { flex: 1 }]}>{p.title}</Text><Tag label={`${p.done}/${p.total}`} color={p.done === p.total && p.total ? C.money : C.violet} /></View>
       {p.items.map(i => <Pressable key={i.id} {...HOLDS} onPress={() => act(p, { toggle: i.id })} accessibilityRole="checkbox" accessibilityState={{ checked: i.done }} aria-checked={i.done} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: vsp(8) }}>
-        <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: i.done ? C.money : C.line, backgroundColor: i.done ? C.money : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{i.done ? <Text style={{ color: '#fff', fontWeight: '700' }}>✓</Text> : null}</View>
+        <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: i.done ? C.money : C.line, backgroundColor: i.done ? C.money : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{i.done ? <Icon name="check" size={14} color="#fff" /> : null}</View>
         <Text style={[T.body, { flex: 1, textDecorationLine: i.done ? 'line-through' : 'none', color: i.done ? C.inkSoft : C.ink }]}>{i.text}</Text>
-        <Pressable accessibilityRole="button" onPress={() => act(p, { remove: i.id })} accessibilityLabel={$t("app.screens.Addons.remove_item", "Remove item")}><Text style={{ color: C.inkSoft, fontSize: vfs(18) }}>×</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => act(p, { remove: i.id })} accessibilityLabel={$t("app.screens.Addons.remove_item", "Remove item")} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="close" size={18} color={C.inkSoft} /></Pressable>
       </Pressable>)}
-      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}><View style={{ flex: 1 }}><Field value={adds[p.id] ?? ''} onChangeText={t => setAdds({ ...adds, [p.id]: t })} placeholder={$t("app.screens.Addons.add_an_item", "Add an item")} /></View>
-        <Btn small title={$t("app.screens.Addons.add", "Add")} disabled={!(adds[p.id] ?? '').trim()} onPress={() => { act(p, { add: adds[p.id] }); setAdds({ ...adds, [p.id]: '' }); }} style={{ marginBottom: 12 }} /></View>
+      <FieldRow><View style={{ flex: 1 }}><Field value={adds[p.id] ?? ''} onChangeText={t => setAdds({ ...adds, [p.id]: t })} placeholder={$t("app.screens.Addons.add_an_item", "Add an item")} /></View>
+        <Btn small title={$t("app.screens.Addons.add", "Add")} disabled={!(adds[p.id] ?? '').trim()} onPress={() => { act(p, { add: adds[p.id] }); setAdds({ ...adds, [p.id]: '' }); }} /></FieldRow>
     </Card></Ev>)}
     {d && !d.length ? <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.Addons.no_pacts_in_this_chat_yet", "No Pacts in this chat yet.")}</Text> : null}
   </Screen>{toast}</View>;
@@ -202,7 +213,7 @@ function HushTabScreen({ route }: any) {
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : d.tabs.map(t => <Card key={t.id} style={{ marginTop: S.md }}>
       <View style={{ flexDirection: 'row' }}><Text style={[T.h3, { flex: 1 }]}>{t.title}</Text><Text style={T.h3}>{money(t.amount, t.currency)}</Text></View>
-      <Text style={T.small}>{$t("app.screens.Addons.paid_by", "Paid by")} {t.paidBy?.name} · {ago(t.at)}</Text>
+      <Text style={T.small}>{sayWith($t('app.screens.Addons.paid_by', "Paid by {x}"), t.paidBy?.name)} · {ago(t.at)}</Text>
       {t.split.map(s => <Row key={s.user?.id} icon={s.settled ? 'check' : 'clock'} tint={s.settled ? C.money : C.tangerine} title={s.user?.name ?? '—'} sub={money(s.share, t.currency)}
         right={!s.settled ? <Btn small kind="ghost" title={$t("app.screens.Addons.settled", "Settled")} onPress={() => settle(t, s.user?.id)} /> : <Tag label={$t("app.screens.Addons.settled_2", "SETTLED")} color={noGreen('#0D795C')} bg={C.mintSoft} />} />)}
       {t.mine && t.split.some(s => !s.settled) ? <RemindButton tabId={t.id} show={show} /> : null}
@@ -219,7 +230,7 @@ type SA = { id: string; note: string; dueAt: number; status: string; user: U; wa
 export function SafeArrival() {
   const moHome = useMotion('hush.safe_arrival'); const [home, setHome] = useState(0);
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<{ mine: SA | null; watching: SA[] }>('/addons/safe-arrival');
-  const [fr] = useLoad<{ friends: { id: string; name: string; handle: string }[] }>('/friends');
+  const [fr, frErr, frLoad] = useLoad<{ friends: { id: string; name: string; handle: string }[] }>('/friends');
   const [mins, setMins] = useState(30); const [w, setW] = useState<string[]>([]); const [note, setNote] = useState('');
   const [choose, setChoose] = useState(false); const [busy, setBusy] = useState(false); const going = useRef(false);
   // Whether someone can be reached changes without us: asked again while the page is open.
@@ -241,7 +252,7 @@ export function SafeArrival() {
       {warning ? <Text accessibilityRole="alert" style={[T.body, { color: C.danger, marginTop: 6, fontWeight: '700' }]}>{warning}</Text> : null}
       {d.mine.clockOk === false ? <Text accessibilityRole="alert" style={[T.body, { color: C.danger, marginTop: 6, fontWeight: '700' }]}>{$t("app.screens.Addons.safe_clock", "Alerts may be late right now. Tell someone yourself when you expect to arrive.")}</Text> : null}
       {warning ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}><Btn small title={$t("app.screens.Addons.safe_choose", "Choose someone else")} onPress={() => { setW([]); setChoose(true); }} />{d.mine.status === 'alerted' || reach(d.mine) === 'nobody' ? <Btn small kind="danger" title={$t("app.screens.Addons.call_112", "Call 112")} onPress={() => { Linking.openURL('tel:112').catch(() => show($t("app.screens.Addons.dial_112", "Dial 112 on your phone"), 'err')); }} /> : null}</View> : null}
-      <Text style={[T.h2, { marginTop: 4 }]}>{$t("app.screens.Addons.check_in_by", "Check in by")} {when(d.mine.dueAt)}</Text>
+      <Text style={[T.h2, { marginTop: 4 }]}>{sayWith($t('app.screens.Addons.check_in_by', "Check in by {x}"), when(d.mine.dueAt))}</Text>
       <Text style={T.small}>{d.mine.note || 'No note'} · watching: {d.mine.watchers.map(x => x?.name).join(', ')}</Text>
       <Btn title={$t("app.screens.Addons.i_ve_arrived_safely", "I’ve arrived safely")} icon="check" style={{ marginTop: S.md }} disabled={busy} onPress={() => act('arrived')} />
       {home ? <Fx on={moHome} kind="slide" trigger={home} style={{ alignSelf: 'center', marginTop: 8 }}><View accessible accessibilityLabel={$t("app.screens.Addons.arrived_home", "Arrived home")}><Icon name="home" size={30} color={C.violet} /></View></Fx> : null}
@@ -252,7 +263,7 @@ export function SafeArrival() {
       <Field label={$t("app.screens.Addons.note_optional", "Note (optional)")} value={note} onChangeText={setNote} maxLength={120} placeholder={$t("app.screens.Addons.cab_from_airport_ka_01_1234", "Cab from airport · KA-01-1234")} />
       <Text style={T.tiny}>{$t("app.screens.Addons.who_should_know_up_to_5", "WHO SHOULD KNOW (UP TO 5)")}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 }}>{(fr?.friends ?? []).map(f => <Chip key={f.id} label={f.name} active={w.includes(f.id)} onPress={() => setW(w.includes(f.id) ? w.filter(x => x !== f.id) : w.length < 5 ? [...w, f.id] : w)} />)}</View>
-      {fr && !fr.friends.length ? <Text style={T.small}>{$t("app.screens.Addons.add_friends_in_squad_first", "Add friends in Squad first.")}</Text> : null}
+      {!fr ? <Wait err={frErr} retry={frLoad} /> : !fr.friends.length ? <Text style={T.small}>{$t("app.screens.Addons.add_friends_in_squad_first", "Add friends in Squad first.")}</Text> : null}
       <Btn title={$t("app.screens.Addons.start_safe_arrival", "Start Safe Arrival")} icon="clock" disabled={!w.length || busy} onPress={start} />
       {choose ? <Btn small kind="ghost" title={$t("app.screens.Addons.back", "Back")} onPress={() => setChoose(false)} style={{ marginTop: 8 }} /> : null}
       {choose ? <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Addons.safe_runs_on", "The one that is running goes on until the new one has started.")}</Text> : null}

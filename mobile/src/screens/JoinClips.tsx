@@ -8,7 +8,7 @@ import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, useToast } from '../components/UI';
 import { call, online } from '../lib/api';
 import { postOnce } from '../lib/postOnce';
-import { useConfig, useFeature } from '../lib/config';
+import { useConfig, useFeature, useSwitch } from '../lib/config';
 import { pickMany } from '../lib/media';
 import { AudioPlayer, mediaUri } from '../components/AudioPlayer';
 import { TrimBar } from '../components/TrimBar';
@@ -18,12 +18,16 @@ import { reordered } from '../lib/touchLayers';
 import { LevelBar } from '../components/LevelBar';
 import { VideoClip } from '../components/VideoClip';
 import { LEVELS, mixBody, type Levels } from '../lib/mixLevels';
-import { cutToBeats } from '../lib/beatCuts';
+import { beatsFor, cutToBeats, tempoBeats, type Every } from '../lib/beatCuts';
+import { SlideBar } from '../components/SlideBar';
+import { useEngineValues } from '../lib/socialEngines';
 import { uploadMedia } from '../lib/uploads';
 import { Ev } from '../lib/motionEvent';
 import { StudioProjects } from '../components/StudioProjects';
 import { fitSlots, slotsOf } from '../lib/socialMore';
 import type { Clip, Edit } from '../lib/studioProject';
+
+const BEAT_CUTS = ['punch', 'whip', 'flash', 'split'] as const; type Between = 'none' | 'fade' | 'black' | 'slide' | 'wipe' | (typeof BEAT_CUTS)[number]; const isBeatCut = (k: string) => (BEAT_CUTS as readonly string[]).includes(k);
 
 export function JoinClips({ navigation, route }: any) {
   const slots = useMemo(() => slotsOf(route?.params?.slots), [route?.params?.slots]);      // "Use as template" with the cuts of a video (flicksCuts, OFF)
@@ -32,20 +36,23 @@ export function JoinClips({ navigation, route }: any) {
   // #299 music mix (admin switch cutroomMix): pick a cleared library sound; music ducks under your voice, mix is loudness-normalised.
   const mixOn = useFeature('cutroomMix'); const [sounds, setSounds] = useState<{ id: string; title: string; artist: string; url: string; durationSec?: number }[] | null>(null); const [music, setMusic] = useState<{ id: string; title: string } | null>(null);
   const [levels, setLevels] = useState<Levels>(LEVELS); const [hear, setHear] = useState<string | null>(null); const song = sounds?.find(x => x.id === (music?.id ?? hear));   // RA2
+  // ONE LIST 579 (admin switch cutroomLooks)
+  const looksOn = useFeature('cutroomLooks'); const [between, setBetween] = useState<Between>('none'); const [shape, setShape] = useState<'9:16' | '1:1' | '16:9'>('9:16');
   // ONE LIST 952: each clip ends on a beat of the chosen music. Undo is offered until the clips are changed again.
   const latest = useRef(clips); latest.current = clips; const [cut, setCut] = useState<{ now: Clip[]; was: Clip[] } | null>(null); const [listening, setListening] = useState(false);
   const chosen = useRef(music?.id); chosen.current = music?.id;
-  const toBeat = async (id: string) => {
+  // beatCuts (OFF): four quick cuts, on every beat, every second one or each half; without music the beat is a tempo
+  const drum = useSwitch('beatCuts'); const own = useEngineValues('beatCuts'); const [every, setEvery] = useState<Every>(own.beatEvery as Every); const [bpm, setBpm] = useState(own.beatBpm);
+  const toBeat = async (id: string | null, style: Between = between, on: Every = every, from: Clip[] = latest.current) => {
     setListening(true);
     try {
-      const r = await call<{ beats: number[] }>('GET', `/studio/beats?soundId=${encodeURIComponent(id)}`); if (chosen.current !== id) return;   // the music was removed or changed meanwhile
-      const was = latest.current, now = cutToBeats(was, speed, r.beats);
+      const r = id ? await call<{ beats: number[] }>('GET', `/studio/beats?soundId=${encodeURIComponent(id)}`) : { beats: tempoBeats(bpm, 180) }; if (id && chosen.current !== id) return;   // the music was removed or changed meanwhile
+      const was = from, now = cutToBeats(was, speed, drum ? beatsFor(r.beats, on) : r.beats, drum && isBeatCut(style) ? 0.2 : 0);
       if (!now.some((c, i) => c !== was[i])) return show(r.beats.length ? 'Your clips are already on the beat, or too short to move' : 'No clear beat in this music'); setClips(now); setCut({ now, was }); show('Clips now change on the beat');
     } catch (e: any) { show(e.message, 'err'); } finally { setListening(false); }
   };
-  // ONE LIST 579 (admin switch cutroomLooks)
-  const looksOn = useFeature('cutroomLooks'); const [between, setBetween] = useState<'none' | 'fade' | 'black' | 'slide' | 'wipe'>('none'); const [shape, setShape] = useState<'9:16' | '1:1' | '16:9'>('9:16');
-  const loadSounds = () => call<any>('GET', '/sounds').then(r => setSounds(r.items)).catch(e => show(e.message, 'err'));
+  const pick = (v: Between) => { setBetween(v); if (drum && cut?.now === clips) toBeat(music?.id ?? null, v, every, cut.was); };      // another cut lasts longer or shorter: the clips are cut again
+  const [soundsIn, setSoundsIn] = useState(false); const loadSounds = () => { setSoundsIn(true); call<any>('GET', '/sounds').then(r => setSounds(r.items)).catch(e => show(e.message, 'err')).finally(() => setSoundsIn(false)); };
   const { useVoiceRecorder } = require('../chat/VoiceNote'); const rec = useVoiceRecorder((f: { uri: string }) => setVo({ uri: f.uri }), (m: string) => show(m, 'err'));
   const [out, setOut] = useState<{ mediaUrl: string; view?: string; durationSec?: number } | null>(null); const [caption, setCaption] = useState(''); const [note, setNote] = useState('');
   const add = async () => {
@@ -78,13 +85,17 @@ export function JoinClips({ navigation, route }: any) {
     setPhase('working'); setNote('Uploading clips…');
     try {
       const ups: Clip[] = [];
-      for (const c of clips) ups.push(c.url ? c : { ...c, url: (await uploadMedia(c.uri, c.mime, c.name)).url });
+      // Each clip that arrived is kept: after a lost connection only the rest goes up again.
+      const todo = clips.filter(c => !c.url).length; let n = 0;
+      for (const c of clips) { if (c.url) { ups.push(c); continue; } n++;
+        const say = (p: number) => here.current && setNote($t('app.screens.JoinClips.sending', 'Uploading clip {i} of {n} · {p}%').replace('{i}', String(n)).replace('{n}', String(todo)).replace('{p}', String(Math.round(p * 100)))); say(0);
+        const url = (await uploadMedia(c.uri, c.mime, c.name, say)).url; ups.push({ ...c, url }); if (here.current) setClips(now => now.map(x => (x.uri === c.uri && !x.url ? { ...x, url } : x))); }
       setClips(ups);
       let audio: any = undefined;
       if (vo) { const url = vo.url ?? (await uploadMedia(vo.uri, 'audio/mp4', 'voiceover.m4a')).url; setVo({ ...vo, url }); audio = { mediaUrl: url, volume: 1, keepOriginal: keepOrig }; }
       setNote('Joining on the server…');
       const mix = mixOn ? mixBody(levels, keepOrig, music?.id ?? null, audio?.mediaUrl ?? null) : null;
-      const j = await call<any>('POST', '/cutroom/jobs', { speed, ...(looksOn ? { transition: between, shape } : {}), ...(mix ? mix : audio ? { audio } : {}), clips: ups.map(c => ({ mediaUrl: c.url, start: Number(c.start) || 0, ...(Number(c.end) > 0 ? { end: Number(c.end) } : {}) })) });
+      const j = await call<any>('POST', '/cutroom/jobs', { speed, ...(looksOn ? { transition: between, shape } : drum && between !== 'none' ? { transition: between } : {}), ...(mix ? mix : audio ? { audio } : {}), clips: ups.map(c => ({ mediaUrl: c.url, start: Number(c.start) || 0, ...(Number(c.end) > 0 ? { end: Number(c.end) } : {}) })) });
       await follow(String(j.id));
     } catch (e: any) { show(e.message, 'err'); setPhase('pick'); }
   };
@@ -110,7 +121,7 @@ export function JoinClips({ navigation, route }: any) {
         <DragList on={touch && phase !== 'working'} keys={clips.map((c, i) => `${c.uri || c.url}:${i}`)} onMove={(a, b) => setClips(x => reordered(x, a, b))}>{clips.map((c, i) => <Card key={i} style={{ marginBottom: 8 }}>
           <Text style={T.h3}>{$t("app.screens.JoinClips.clip", "Clip")} {i + 1}{c.dur ? ` · ${c.dur} s` : ''}</Text>
           {touch && c.dur ? <TrimBar duration={c.dur} start={Number(c.start) || 0} end={Number(c.end) > 0 ? Math.min(Number(c.end), c.dur) : c.dur} maxLen={c.dur} onChange={(a, b) => setClips(x => x.map((y, k) => (k === i ? { ...y, start: String(a), end: String(b) } : y)))} /> : null}
-          <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Field label={$t("app.screens.JoinClips.from_s", "From (sec)")} value={c.start} onChangeText={v => setClips(x => x.map((y, k) => (k === i ? { ...y, start: v.replace(/[^0-9.]/g, '') } : y)))} keyboardType="decimal-pad" /></View>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}><View style={{ flex: 1 }}><Field label={$t("app.screens.JoinClips.from_s", "From (sec)")} value={c.start} onChangeText={v => setClips(x => x.map((y, k) => (k === i ? { ...y, start: v.replace(/[^0-9.]/g, '') } : y)))} keyboardType="decimal-pad" /></View>
             <View style={{ flex: 1 }}><Field label={$t("app.screens.JoinClips.to_s", "To (sec)")} value={c.end} onChangeText={v => setClips(x => x.map((y, k) => (k === i ? { ...y, end: v.replace(/[^0-9.]/g, '') } : y)))} keyboardType="decimal-pad" /></View></View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Btn small kind="ghost" title={$t("app.screens.JoinClips.up", "Up")} onPress={() => move(i, -1)} /><Btn small kind="ghost" title={$t("app.screens.JoinClips.down", "Down")} onPress={() => move(i, 1)} /><Btn small kind="ghost" title={$t("app.screens.JoinClips.remove", "Remove")} onPress={() => setClips(x => x.filter((_, k) => k !== i))} /></View>
         </Card>)}</DragList>
@@ -118,14 +129,24 @@ export function JoinClips({ navigation, route }: any) {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: S.md }}>{[0.5, 1, 1.5, 2].map(v => <Chip key={v} label={`${v}×`} active={speed === v} onPress={() => setSpeed(v)} />)}</View>
         {looksOn ? <Card style={{ marginBottom: S.md }}>
           <Text style={[T.h3, { marginBottom: 6 }]}>{$t("app.screens.JoinClips.between_clips", "Between clips")}</Text>
-          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: S.md }}>{([['none', $t("app.screens.JoinClips.cut", "Cut")], ['fade', $t("app.screens.JoinClips.fade", "Fade")], ['black', $t("app.screens.JoinClips.through_black", "Through black")], ['slide', $t("app.screens.JoinClips.slide", "Slide")], ['wipe', $t("app.screens.JoinClips.wipe", "Wipe")]] as const).map(([v, l]) => <Chip key={v} label={l} active={between === v} onPress={() => setBetween(v)} />)}</View>
+          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: S.md }}>{([['none', $t("app.screens.JoinClips.cut", "Cut")], ['fade', $t("app.screens.JoinClips.fade", "Fade")], ['black', $t("app.screens.JoinClips.through_black", "Through black")], ['slide', $t("app.screens.JoinClips.slide", "Slide")], ['wipe', $t("app.screens.JoinClips.wipe", "Wipe")]] as const).map(([v, l]) => <Chip key={v} label={l} active={between === v} onPress={() => pick(v)} />)}</View>
           <Text style={[T.h3, { marginBottom: 6 }]}>{$t("app.screens.JoinClips.shape", "Shape of the video")}</Text>
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{([['9:16', $t("app.screens.JoinClips.tall", "Tall 9:16")], ['1:1', $t("app.screens.JoinClips.square", "Square 1:1")], ['16:9', $t("app.screens.JoinClips.wide", "Wide 16:9")]] as const).map(([v, l]) => <Chip key={v} label={l} active={shape === v} onPress={() => setShape(v)} />)}</View>
+        </Card> : null}
+        {drum ? <Card style={{ marginBottom: S.md }}>
+          <Text style={T.h3}>{$t("app.screens.JoinClips.beat_cuts", "Beat cuts")}</Text>
+          <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.JoinClips.beat_cuts_sub", "The next clip comes exactly on the drum.")}</Text>
+          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{([['punch', $t("app.screens.JoinClips.punch", "Punch")], ['whip', $t("app.screens.JoinClips.whip", "Whip")], ['flash', $t("app.screens.JoinClips.flash", "Flash")], ['split', $t("app.screens.JoinClips.split", "Split")]] as const).map(([v, l]) => <Chip key={v} label={l} active={between === v} onPress={() => pick(between === v ? 'none' : v)} />)}</View>
+          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>{([['beat', $t("app.screens.JoinClips.every_beat", "Every beat")], ['two', $t("app.screens.JoinClips.every_two", "Every 2 beats")], ['half', $t("app.screens.JoinClips.every_half", "Half beats")]] as const).map(([v, l]) => <Chip key={v} label={l} active={every === v} onPress={() => { setEvery(v); if (cut?.now === clips) toBeat(music?.id ?? null, between, v, cut.was); }} />)}</View>
+          {music ? null : <SlideBar label={$t("app.screens.JoinClips.tempo", "Tempo")} value={bpm} min={70} max={180} step={1} unit=" BPM" onChange={setBpm} />}
+          {clips.length > 1 ? <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
+            <Btn small icon="music" title={listening ? $t("app.screens.JoinClips.finding_the_beat", "Finding the beat…") : $t("app.screens.JoinClips.cut_to_the_beat", "Cut to the beat")} disabled={listening || phase === 'working'} onPress={() => { const style = between === 'none' ? own.beatStyle as Between : between; setBetween(style); toBeat(music?.id ?? null, style, every, cut?.now === clips ? cut.was : clips); }} />
+            {cut && cut.now === clips ? <Btn small kind="ghost" title={$t("app.screens.JoinClips.undo_cuts", "Undo cuts")} disabled={phase === 'working'} onPress={() => { setClips(cut.was); setCut(null); }} /> : null}</View> : null}
         </Card> : null}
         <Card style={{ marginBottom: S.md }}>
           <Text style={T.h3}>{$t("app.screens.JoinClips.voice_over_optional", "Voice-over (optional)")}</Text>
           <Text style={[T.small, { marginBottom: 6 }]}>{vo ? 'Recorded — it plays over the joined video.' : 'Record your voice to lay over the video.'}</Text>
-          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <Btn small kind="ghost" icon="music" title={rec.on ? 'Stop recording' : vo ? 'Record again' : 'Record voice-over'} onPress={() => (rec.on ? rec.stop(true) : rec.start())} />
             {vo ? <Chip label={keepOrig ? 'Keep clip sound' : 'Voice only'} active={keepOrig} onPress={() => setKeepOrig(!keepOrig)} /> : null}
             {vo ? <Btn small kind="ghost" title={$t("app.screens.JoinClips.remove", "Remove")} onPress={() => setVo(null)} /> : null}
@@ -134,11 +155,11 @@ export function JoinClips({ navigation, route }: any) {
         {mixOn ? <Card style={{ marginBottom: S.md }}>
           <Text style={T.h3}>{$t("app.screens.JoinClips.music_optional", "Music (optional)")}</Text>
           <Text style={[T.small, { marginBottom: 6 }]}>{music ? `${music.title} — it softens while you speak.` : 'Only sounds cleared for use are listed.'}</Text>
-          {music ? <Btn small kind="ghost" title={$t("app.screens.JoinClips.remove_music", "Remove music")} onPress={() => { setMusic(null); setHear(null); }} /> : !sounds ? <Btn small kind="ghost" icon="music" title={$t("app.screens.JoinClips.choose_music", "Choose music")} onPress={loadSounds} /> :
-            <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{sounds.slice(0, 20).map(x => <Chip key={x.id} label={x.title} active={hear === x.id} onPress={() => setHear(x.id)} />)}{!sounds.length ? <Text style={T.small}>{$t("app.screens.JoinClips.no_sounds_yet", "No sounds yet.")}</Text> : null}</View>}
+          {music ? <Btn small kind="ghost" title={$t("app.screens.JoinClips.remove_music", "Remove music")} onPress={() => { setMusic(null); setHear(null); }} /> : !sounds ? <Btn small kind="ghost" icon="music" title={soundsIn ? $t('app.components.UI.loading', 'Loading') : $t("app.screens.JoinClips.choose_music", "Choose music")} disabled={soundsIn} onPress={loadSounds} /> :
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>{sounds.slice(0, 20).map(x => <Chip key={x.id} label={x.title} active={hear === x.id} onPress={() => setHear(x.id)} />)}{!sounds.length ? <Text style={T.small}>{$t("app.screens.JoinClips.no_sounds_yet", "No sounds yet.")}</Text> : null}</View>}
           {song ? <View style={{ marginTop: 10 }}><AudioPlayer key={song.id} url={song.url} title={song.title} sub={song.artist} durationSec={song.durationSec} /></View> : null}
           {song && !music ? <Btn small title={$t("app.screens.JoinClips.use_this_music", "Use this music")} onPress={() => setMusic({ id: song.id, title: song.title })} /> : null}
-          {(music && clips.length > 1) || cut?.now === clips ? <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginVertical: 6 }}>
+          {!drum && ((music && clips.length > 1) || cut?.now === clips) ? <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginVertical: 6 }}>
             {music && clips.length > 1 ? <Btn small kind="ghost" icon="music" title={listening ? $t("app.screens.JoinClips.finding_the_beat", "Finding the beat…") : $t("app.screens.JoinClips.cut_to_the_beat", "Cut to the beat")} disabled={listening || phase === 'working'} onPress={() => toBeat(music.id)} /> : null}
             {cut && cut.now === clips ? <Btn small kind="ghost" title={$t("app.screens.JoinClips.undo_cuts", "Undo cuts")} disabled={phase === 'working'} onPress={() => { setClips(cut.was); setCut(null); }} /> : null}
           </View> : null}

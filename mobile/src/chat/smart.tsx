@@ -1,5 +1,6 @@
 // Hush "smart messages": rich text, special cards carried as text tokens (so every client & old build can show them),
 // slash commands, smart replies, quick replies, and local chat prefs (archive / mark unread).
+import { dateTime } from '../lib/locale';
 import { vfs } from '../theme/tokens';
 import { linkKey } from '../lib/linkKey';
 import { t as $t } from '../lib/config';
@@ -16,12 +17,17 @@ import { CC } from './theme';
 import { ChatIcon } from './ChatIcon';
 import { areaName } from '../lib/smallRules';
 import { MojiInline } from '../components/MojiText';
+import { parseEngine, type EngineCard } from '../engines/core';
+import { EngineCardView } from '../engines/Touch';
+import { BigMoods, useBigMoods } from './MoodText';
 
 // ---------- rich text: *bold* _italic_ ~strike~ `code` ||spoiler|| @mention ----------
 export function RichText({ text, me, onMention, scale = 1 }: { text: string; me: boolean; onMention?: (h: string) => void; scale?: number }) {
   const [shown, setShown] = useState<Record<string, boolean>>({});   // by place AND words: an edited message hides its new ones again
-  const parts = text.split(/((?:loopvib|vibeloop):\/\/open\/CallLinkOpen\?t=[A-Za-z0-9_-]{8,64}|https?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]]|\*[^*\n]+\*|_[^_\n]+_|~[^~\n]+~|`[^`\n]+`|\|\|[^|\n]+\|\||@[a-z0-9._]{3,20})/gi).filter(Boolean);
+  const parts = text.split(/(:(?:i_)?[a-z]+-[a-z]+-[a-z]+:|(?:loopvib|vibeloop):\/\/open\/CallLinkOpen\?t=[A-Za-z0-9_-]{8,64}|https?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]]|\*[^*\n]+\*|_[^_\n]+_|~[^~\n]+~|`[^`\n]+`|\|\|[^|\n]+\|\||@[a-z0-9._]{3,20})/gi).filter(Boolean);
   const base = { fontSize: vfs(15) * scale, fontWeight: '500' as const, color: me ? '#fff' : CC.ink, lineHeight: 21 * scale };
+  const big = useBigMoods(text, 'hush');      // chatMoodSet (OFF): 1 to 3 emoji alone show big and moving
+  if (big) return <BigMoods text={text} color={base.color} />;
   return (
     <Text style={base}>{parts.map((p, i) => {
       if (/^(?:loopvib|vibeloop):\/\/open\/CallLinkOpen/i.test(p)) return <Text key={i} {...linkKey(() => openLink(p))} onPress={() => openLink(p)} accessibilityRole="link" style={{ fontWeight: '700', color: me ? '#fff' : CC.teal, textDecorationLine: 'underline' }}>{$t('app.chat.smart.open_call_link', 'Open the call link')}</Text>;
@@ -32,19 +38,19 @@ export function RichText({ text, me, onMention, scale = 1 }: { text: string; me:
       if (/^`[^`]+`$/.test(p)) return <Text key={i} style={{ fontFamily: 'monospace', backgroundColor: me ? 'rgba(255,255,255,.18)' : CC.tealSoft }}>{p.slice(1, -1)}</Text>;
       if (/^\|\|[^|]+\|\|$/.test(p)) return shown[i + p] ? <Text key={i}>{p.slice(2, -2)}</Text> : <Text key={i} accessibilityRole="button" onPress={() => setShown(s => ({ ...s, [i + p]: true }))} style={{ fontSize: vfs(13) * scale, backgroundColor: me ? '#fff' : CC.ink, color: me ? '#0B1F24' : CC.surface }}>{` ${$t("app.chat.smart.hidden_words", "Hidden words")} `}</Text>;   // the words aren't there until they're asked for: nothing can read them out or copy them
       if (/^@[a-z0-9._]{3,20}$/i.test(p)) return <Text key={i} accessibilityRole="link" {...linkKey(() => onMention?.(p))} onPress={() => onMention?.(p)} style={{ fontWeight: '700', color: me ? '#fff' : CC.teal, textDecorationLine: 'underline' }}>{p}</Text>;
-      return <Text key={i}><MojiInline s={p} size={Math.round(19 * scale)} /></Text>;
+      return <Text key={i}><MojiInline s={p} size={Math.round(19 * scale)} side="hush" /></Text>;
     })}</Text>
   );
 }
 
 // ---------- token cards ----------
-export type Token = { t: 'mystery'; text: string } | { t: 'timer'; at: number; label: string } | { t: 'place'; lat: number; lng: number; name: string } | { t: 'id'; handle: string; name: string };
+export type Token = { t: 'mystery'; text: string } | { t: 'timer'; at: number; label: string } | { t: 'place'; lat: number; lng: number; name: string } | { t: 'id'; handle: string; name: string } | EngineCard;
 export function parseToken(text: string): Token | null {
   let m = /^\[\[mystery:([\s\S]{1,500})\]\]$/.exec(text); if (m) return { t: 'mystery', text: m[1] };
   m = /^\[\[timer:(\d{10,14})\|([^\]]{0,60})\]\]$/.exec(text); if (m) return { t: 'timer', at: Number(m[1]), label: m[2] };
   m = /^\[\[place:(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)\|([^\]]{0,80})\]\]$/.exec(text); if (m) return { t: 'place', lat: Number(m[1]), lng: Number(m[2]), name: m[3] };
   m = /^\[\[id:(@[a-z0-9._]{3,20})\|([^\]]{0,40})\]\]$/i.exec(text); if (m) return { t: 'id', handle: m[1], name: m[2] };
-  return null;
+  return parseEngine(text);      // touch, bouncing stickers, a beat, a kolam, a game (engines26)
 }
 export const tok = {
   mystery: (text: string) => `[[mystery:${text}]]`, timer: (at: number, label: string) => `[[timer:${at}|${label.replace(/[\]|]/g, '')}]]`,
@@ -60,14 +66,15 @@ function Countdown({ at }: { at: number }) {
   const d = Math.max(0, at - now); const h = Math.floor(d / 3600000), m = Math.floor((d % 3600000) / 60000), s = Math.floor((d % 60000) / 1000);
   return <Text style={{ fontSize: vfs(26), fontWeight: '700', fontVariant: ['tabular-nums'], color: CC.ink }}>{d ? `${h}h ${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s` : "It's time!"}</Text>;
 }
-export function TokenCard({ tk, me, onOpenId }: { tk: Token; me: boolean; onOpenId?: (h: string) => void }) {
+export function TokenCard({ tk, me, onOpenId, fresh, convId }: { tk: Token; me: boolean; onOpenId?: (h: string) => void; /** it came a moment ago: it may move by itself once */ fresh?: boolean; convId?: string }) {
   const [open, setOpen] = useState(false); const fg = me ? '#fff' : CC.ink; const soft = me ? 'rgba(255,255,255,.8)' : CC.inkSoft;
+  if (tk.t === 'touch' || tk.t === 'bounce' || tk.t === 'beat' || tk.t === 'kolam' || tk.t === 'game' || tk.t === 'deck' || tk.t === 'swara') return <EngineCardView tk={tk} me={me} fresh={fresh} convId={convId} />;
   if (tk.t === 'mystery') return (
     <Pressable onPress={() => setOpen(true)} style={{ minWidth: 200 }} accessibilityRole="button" accessibilityLabel={$t("app.chat.smart.reveal_mystery_drop", "Reveal Mystery Drop")}>
       <Text style={{ fontWeight: '700', color: fg }}>{$t("app.chat.smart.mystery_drop", "Mystery Drop")}</Text>
       <Ev motionKey="hush.mystery_drop" kind="pop" trigger={open}><Text style={{ color: open ? fg : soft, marginTop: 4, fontSize: vfs(15) }}>{open ? tk.text : 'Tap to reveal'}</Text></Ev>
     </Pressable>);
-  if (tk.t === 'timer') return <View style={{ minWidth: 200 }}><Text style={{ fontWeight: '700', color: fg }}>{$t("app.chat.smart.together_timer", "Together Timer ·")} {tk.label}</Text><Ev motionKey="hush.together_timer" kind="pop"><View style={{ marginTop: 4 }}><Text style={{ color: fg }}><Countdown at={tk.at} /></Text></View></Ev><Text style={{ color: soft, fontSize: vfs(11) }}>{new Date(tk.at).toLocaleString('en-IN')}</Text></View>;
+  if (tk.t === 'timer') return <View style={{ minWidth: 200 }}><Text style={{ fontWeight: '700', color: fg }}>{$t("app.chat.smart.together_timer", "Together Timer ·")} {tk.label}</Text><Ev motionKey="hush.together_timer" kind="pop"><View style={{ marginTop: 4 }}><Text style={{ color: fg }}><Countdown at={tk.at} /></Text></View></Ev><Text style={{ color: soft, fontSize: vfs(11) }}>{dateTime(tk.at, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</Text></View>;
   if (tk.t === 'place') return (<>
     <Pressable onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${tk.lat},${tk.lng}`)} style={{ minWidth: 200, flexDirection: 'row', gap: 10, alignItems: 'center' }} accessibilityRole="link">
       <Ev motionKey="hush.location_message" kind="pop"><View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: me ? 'rgba(255,255,255,.18)' : CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="globe" size={20} color={me ? '#fff' : CC.teal} /></View></Ev>

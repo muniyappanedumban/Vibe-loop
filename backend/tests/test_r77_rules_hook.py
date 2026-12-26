@@ -1,5 +1,5 @@
 """R77: a game in game_rules.RULES is judged move by move (illegal → 400, server-made state, signed result); with no rules package nothing changes."""
-import types
+import json, types
 from app import config, chat_games as G
 from app.config_resolver import BASE
 from app.db import SessionLocal
@@ -67,8 +67,8 @@ def test_chess_against_the_computer(client, riya, monkeypatch):
 
 
 def test_the_thinking_time_never_reaches_the_app(client, riya):
-    t = client.get("/app-config", headers=riya).text
-    assert not any(k in t for k in ("chessComputerMs", "timeBudgetMs", "strength", "difficulty"))
+    j = client.get("/app-config", headers=riya).json(); j["motion"].pop("effects", None)      # the effects engine's own "strength" is how far a movement goes (motion.effects)
+    t = json.dumps(j); assert not any(k in t for k in ("chessComputerMs", "timeBudgetMs", "strength", "difficulty"))
 
 
 def test_a_second_start_resumes_the_open_computer_game(client, riya, monkeypatch):

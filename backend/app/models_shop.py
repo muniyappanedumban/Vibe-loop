@@ -169,6 +169,7 @@ class ShopProof(Base):
 
 class ShopProblem(Base):
     __tablename__ = "shop_problems"
+    __table_args__ = (Index("ix_shop_problems_state", "state"),)
     id: Mapped[str] = _id("spb"); part_id: Mapped[str] = mapped_column(ForeignKey("shop_order_parts.id"), index=True); line_id: Mapped[str | None] = mapped_column(String(40), nullable=True); buyer_id: Mapped[str] = _user()
     what: Mapped[str] = mapped_column(String(10)); text: Mapped[str] = _words(1000); media: Mapped[list] = _list(); want: Mapped[str] = mapped_column(String(6)); state: Mapped[str] = mapped_column(String(14), default="open")
     ticket_id: Mapped[str | None] = mapped_column(String(40), nullable=True); answer: Mapped[str] = _words(1000); at: Mapped[int] = _at()
@@ -261,7 +262,7 @@ class ShopPrint(Base):
     paper: Mapped[str] = _words(20); binding: Mapped[str | None] = mapped_column(String(20), nullable=True); cover: Mapped[bool] = mapped_column(Boolean, default=False); note: Mapped[str] = _words(300)
     code: Mapped[str | None] = mapped_column(Text, nullable=True); state: Mapped[str] = mapped_column(String(10), default="asked"); state_at: Mapped[int] = _at(); why: Mapped[str | None] = mapped_column(String(300), nullable=True)
     ticket_hash: Mapped[str | None] = mapped_column(String(80), nullable=True); ticket_until: Mapped[int | None] = _when(); opened: Mapped[int] = mapped_column(Integer, default=0); data: Mapped[dict] = _dict(); gone_at: Mapped[int | None] = _when(); at: Mapped[int] = _at()
-    __table_args__ = (UniqueConstraint("user_id", "key", name="uq_shop_print_once"),)
+    __table_args__ = (UniqueConstraint("user_id", "key", name="uq_shop_print_once"), Index("ix_shop_prints_kept_at", "at", postgresql_where=text("gone_at IS NULL")))
 
 class ShopTell(Base):
     """"Tell me when it is back": one row per person and thing. It goes when the notification is sent, or after the admin's days. product_id '' = the store itself."""

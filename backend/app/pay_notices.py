@@ -25,7 +25,7 @@ def tell(db: Session, o: M.Order, what: str, amount: int | None = None, key: str
         from .transactions import say; say(db, o, what, key)      # the line in Hush (billHush OFF)
     if o.test_mode or (o.note or "").startswith("demo"): return
     if what == "over" and _on(db, "payNotDone"):
-        db.add(M.Notice(user_id=o.user_id, kind="payment", **({"title": "Your ad wallet top-up didn't go through", "body": "Nothing was added. You can try again from Billing in Ads Manager.", "route": "Business"} if o.kind == "ad_topup" else {"title": WORDS["over"][0], "body": "Nothing was bought. You can try again from Payments.", "route": "Payments"})))
+        db.add(M.Notice(user_id=o.user_id, kind="payment", **({"title": "Your ad wallet top-up didn't go through", "body": "Nothing was added. You can try again from Billing in Ads Manager.", "route": "Business"} if o.kind == "ad_topup" else {"title": WORDS["over"][0], "body": "Nothing was bought. Open it to see why and to try again.", "route": "PaymentResult", "params": {"orderId": o.id}})))
     if what in WORDS and _on(db, "payMail"): db.merge(M.KV(ns=NS, key=(key or f"{o.id}:{what}")[:80], value={"user": o.user_id, "what": what, "amount": amount or o.amount, "currency": o.currency, "order": o.id, "kind": o.kind, "tries": 0, "at": M.now_ms()}))
 
 def mail_later(db: Session, u: M.User, title: str, body: str) -> None:

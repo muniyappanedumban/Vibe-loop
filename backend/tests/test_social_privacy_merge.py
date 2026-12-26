@@ -17,6 +17,10 @@ def me(**privacy): return M.User(id="u", handle="@u", email="u", name="u", role=
 def put(u, **body): return main.put_social(dict(body), u, DB())["privacy"]
 
 
+@pytest.fixture(autouse=True)
+def no_activity(monkeypatch): monkeypatch.setattr("app.routes_security.changed", lambda *a, **k: None)      # "My activity" asks the database; this file is only about what is kept
+
+
 @pytest.mark.parametrize("on", [True, False])
 def test_saving_from_the_app_keeps_the_search_engine_choice(on):
     u = me(searchEngines=on, hideLikes=False); assert put(u, privacy=APP) == {**CHOSEN, "searchEngines": on} and u.social["keep"] == 1

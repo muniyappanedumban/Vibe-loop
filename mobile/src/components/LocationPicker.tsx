@@ -4,13 +4,13 @@
 // server — search/preview go through /places/*. Without a key the server falls back to places already used on LoopVib
 // and previews 404, so MapPreview shows a plain location card instead of a map.
 import { useNavigation } from '@react-navigation/native';
+import { linkInk } from '../lib/linkInk';
 import { useVibeMapEverywhere } from './OnMap';
 import { t as $t } from '../lib/config';
 import { askPlace } from '../lib/placePerm';
 import { MoModal } from '../lib/motion';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, Modal, Image, ActivityIndicator, ScrollView, Linking, Platform } from 'react-native';
+import { View, Text, Pressable, Modal, Image, ActivityIndicator, ScrollView, Linking } from 'react-native';
 import * as Location from 'expo-location';
 import { C, R, S, T } from '../theme/tokens';
 import { Btn, Field, Tag } from './UI';
@@ -54,7 +54,7 @@ export function LocationPicker({ visible, onClose, onPick, current }: { visible:
   const [q, setQ] = useState(''); const [hits, setHits] = useState<Hit[]>([]); const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(''); const [area, setArea] = useState<{ lat: number; lng: number } | null>(null);
   const [sel, setSel] = useState<PickedPlace | null>(current ?? null); const [off, setOff] = useState(false); const [unnamed, setUnnamed] = useState(false);   // "use my area" found the spot but no name: the typed name belongs to that spot
-  const seq = useRef(0); const insets = useSafeAreaInsets();
+  const seq = useRef(0);
   useEffect(() => { if (visible) { setSel(current ?? null); setNote(''); setUnnamed(false); } }, [visible]);
 
   useEffect(() => {   // debounced search (server: Google when the key is set, else places used on public posts)
@@ -90,7 +90,7 @@ export function LocationPicker({ visible, onClose, onPick, current }: { visible:
   return (
     <MoModal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: 'rgba(14,24,56,0.35)', justifyContent: 'flex-end' }}>
-        <View style={{ backgroundColor: C.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: '92%', paddingBottom: Math.max(Platform.OS === 'ios' ? 28 : 16, insets.bottom + 12) }}>
+        <View style={{ backgroundColor: C.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: '92%', paddingBottom: S.md }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', padding: S.lg, paddingBottom: S.sm }}>
             <Text style={[T.h2, { flex: 1 }]}>{$t("app.components.LocationPicker.add_location", "Add location")}</Text>
             <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={$t("app.components.LocationPicker.close", "Close")} hitSlop={12}><Text style={[T.h3, { color: C.violet }]}>{$t("app.components.LocationPicker.close", "Close")}</Text></Pressable>
@@ -113,7 +113,7 @@ export function LocationPicker({ visible, onClose, onPick, current }: { visible:
               </Pressable>))}
             {typed.length >= 2 && !hits.some(h => h.name.toLowerCase() === typed.toLowerCase()) ? (
               <Pressable onPress={() => setSel({ place: typed.slice(0, 80), lat: unnamed && area ? area.lat : null, lng: unnamed && area ? area.lng : null, approximate: true })} accessibilityRole="button" style={{ padding: S.md }}>
-                <Text style={[T.body, { color: C.violet }]}>{$t("app.components.LocationPicker.use", "Use “")}{typed.slice(0, 80)}” as the place name</Text>
+                <Text style={[T.body, { color: linkInk() }]}>{$t("app.components.LocationPicker.use", "Use “")}{typed.slice(0, 80)}” as the place name</Text>
               </Pressable>) : null}
             {sel ? <View style={{ gap: S.sm, marginTop: S.sm }}>
               <MapPreview lat={sel.lat} lng={sel.lng} name={sel.place} />

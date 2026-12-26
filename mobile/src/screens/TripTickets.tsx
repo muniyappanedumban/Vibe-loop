@@ -1,24 +1,27 @@
 // My tickets (owner 19 Dec; travelTickets, OFF): every ticket and stay booked anywhere in one list, the next journey first, and refunds of
 // cancelled ones. The person types what the ticket says; nothing is booked here and no ID number is asked.
+import { arrows } from '../lib/rtlRules';
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
-import { t as $t } from '../lib/config';
+import { t as $t, useSwitch } from '../lib/config';
 import { S, T } from '../theme/tokens';
 import { Btn, Card, Choices, Field, Header, LoadState, Row, Screen, useToast } from '../components/UI';
 import { call } from '../lib/api';
 import { useGet } from '../lib/useGet';
 import { toIsoDate } from '../lib/whenField';
 import { useTravelOn } from '../lib/travel';
+import { date, inr } from '../lib/locale';
 
 type Mode = 'flight' | 'bus' | 'train' | 'hotel' | 'other'; type Refund = 'none' | 'asked' | 'waiting' | 'got' | 'refused';
 type Tix = { id: string; mode: Mode; title: string; frm: string; to: string; start: number; end: number | null; ref: string; seat: string; notes: string; refund: Refund; refund_paise: number; refund_by: number | null };
 type View_ = { ahead: Tix[]; past: Tix[]; refunds: Tix[]; refund_waiting_paise: number; late: string[]; people: { name: string; age: number | null; relation: string }[] };
 const K = 'app.screens.TripTickets.'; const w = (k: string, d: string) => $t(K + k, d);
 const ICON: Record<Mode, any> = { flight: 'send', bus: 'compass', train: 'compass', hotel: 'home', other: 'bookmark' };
-const day = (ms: number) => new Date(ms).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-const rs = (p: number) => `₹${(p / 100).toLocaleString('en-IN')}`;
+const day = (ms: number) => date(ms);
+const rs = (p: number) => inr(p);
 
-export function TripTickets({ route }: any) {
+export function TripTickets({ route, navigation }: any) {
+  const shine = useSwitch('livingTicket');
   const side = route?.params?.side === 'hush' ? 'hush' : 'glow'; const { d, err, load, setD: set } = useGet<View_>(`/travel/tickets?side=${side}`); const { toast, show } = useToast();
   const [mode, setMode] = useState<Mode>('train'); const [frm, setFrm] = useState(''); const [to, setTo] = useState(''); const [when, setWhen] = useState(''); const [ref, setRef] = useState(''); const [seat, setSeat] = useState(''); const [busy, setBusy] = useState(false);
   const run = (f: () => Promise<View_>) => { if (busy) return; setBusy(true); f().then(v => set(v)).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
@@ -31,11 +34,12 @@ export function TripTickets({ route }: any) {
   const refund = (x: Tix, r: Refund) => run(() => call<View_>('PUT', `/travel/tickets/${x.id}?side=${side}`, { ...x, refund: r }));
   const drop = (x: Tix) => run(() => call<View_>('DELETE', `/travel/tickets/${x.id}?side=${side}`));
   const line = (x: Tix) => <View key={x.id} style={{ marginBottom: S.sm }}>
-    <Row icon={ICON[x.mode]} title={[x.frm, x.to].filter(Boolean).join(' → ') || x.title || w('m_' + x.mode, x.mode)} sub={[day(x.start), x.ref, x.seat].filter(Boolean).join(' · ')} />
+    <Row icon={ICON[x.mode]} title={arrows([x.frm, x.to].filter(Boolean).join(' → ')) || x.title || w('m_' + x.mode, x.mode)} sub={[day(x.start), x.ref, x.seat].filter(Boolean).join(' · ')} />
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
       {pnrOn && x.mode === 'train' && pnrOf(x) ? <Btn small kind="ghost" icon="compass" title={w('live', 'Live status')} onPress={() => live(pnrOf(x)!)} /> : null}
       {x.refund === 'none' ? <Btn small kind="ghost" title={w('cancelled', 'Cancelled: track the refund')} onPress={() => refund(x, 'waiting')} /> : null}
       {x.refund === 'waiting' || x.refund === 'asked' ? <Btn small kind="ghost" icon="check" title={w('got', 'Refund came')} onPress={() => refund(x, 'got')} /> : null}
+      {shine ? <Btn small kind="ghost" icon="star" title={w('shine', 'Shiny keepsake')} onPress={() => navigation.navigate('Engines', { kind: 'livingTicket', ticket: x.id, side })} /> : null}
       <Btn small kind="ghost" icon="trash" title={w('remove', 'Remove')} onPress={() => drop(x)} /></View></View>;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={w('title', 'My tickets')} sub={w('sub', 'Tickets and stays you booked anywhere, in one place. Only you see them.')} />

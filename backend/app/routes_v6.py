@@ -65,17 +65,17 @@ def get_keys(uid: str, u: M.User = Depends(current_user), db: Session = Depends(
 @router.get("/admin/e2ee")
 def admin_e2ee(a: M.User = Depends(perm("security")), db: Session = Depends(get_db)):
     users = db.scalar(select(func.count(func.distinct(M.DeviceKey.user_id)))) or 0
-    keyed = set(db.scalars(select(M.DeviceKey.user_id).distinct()))
     if db.bind.dialect.name == "postgresql":      # scale: counted in SQL, never every 1:1 chat and every keyed id in Python
         from sqlalchemy import text
         convs = db.scalar(text("SELECT count(*) FROM convs c WHERE c.\"group\" = false AND jsonb_array_length(c.members::jsonb) = 2 AND NOT EXISTS "
                                "(SELECT 1 FROM jsonb_array_elements_text(c.members::jsonb) m(uid) WHERE NOT EXISTS (SELECT 1 FROM device_keys k WHERE k.user_id = m.uid))")) or 0
-    else: convs = sum(1 for c in db.scalars(select(M.Conv).where(M.Conv.group == False)) if len(c.members) == 2 and set(c.members) <= keyed)  # noqa: E712
+    else: keyed = set(db.scalars(select(M.DeviceKey.user_id).distinct())); convs = sum(1 for c in db.scalars(select(M.Conv).where(M.Conv.group == False)) if len(c.members) == 2 and set(c.members) <= keyed)  # noqa: E712
     return {"usersWithKeys": users, "devices": db.scalar(select(func.count()).select_from(M.DeviceKey)) or 0, "e2eeConvs": convs,
             "encryptedMessages": db.scalar(select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.enc.is_not(None))) or 0,
-            "note": "Staff (and the database) see only ciphertext for encrypted messages (not for a whole chat): no text, no search, no moderation of content. Metadata — who talked to whom, when, sizes — is still visible. "
-                    "A chat is only encrypted while every phone and browser of both people has a key; e2eeConvs counts all where both have at least one. Scope today: NaCl box per message to each device key, no forward secrecy yet; Signal-style double ratchet is the future path. "
-                    "A legacy device key that is replaced is audited (e2ee.key_replaced) but chat partners are not told; Sealed (/e2ee, key-change warnings) is the real E2EE."}
+            "note": "Staff cannot read, search or check encrypted messages. Who wrote to whom, when, and how large a message was can still be seen. "
+                    "A chat is only encrypted while every phone and browser of both people has a key; the number above counts chats where both have at least one. "
+                    "Not there yet: if somebody steals a phone's key, older messages encrypted with it can be read. "
+                    "When an old key is replaced it is written in the action log, but the other person is not told; sealed chats do tell them."}
 
 # ---------- Blink (spark) viewers + replies ----------
 def live_spark(db: Session, sid: str, u: M.User) -> M.Spark:

@@ -17,6 +17,7 @@ fixed label. JWT_SECRET then signs sign-ins only, so rotating it after a leak br
   subkey("ads.convdedupe")   the key that makes an app conversion count once
   subkey("search.day")       the day's pseudonym of a searcher (search_ux; quality numbers count people, never name them)
   subkey("promo.visitor")    the day's pseudonym of a promo link's visitor (promo_links; the address is never stored)
+  subkey("play.account")     the code Google Play is told instead of a person's ID (play_billing)
   subkey("two-step-pin")     the two-step PIN is hashed over this MAC, checked with verify_rotating
 
 Rotating HMAC_ROOT_KEY (R162): set the new one as HMAC_ROOT_KEY and the old one as HMAC_ROOT_KEY_PREVIOUS. What is checked by recomputing a stored

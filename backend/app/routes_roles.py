@@ -1,5 +1,5 @@
 """Role Matrix API: staff see their own grants; owner edits the role -> permission map (persisted in staff_roles)."""
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from . import models as M
@@ -18,7 +18,9 @@ def owner_only(u: M.User = Depends(perm())) -> M.User:
 
 @router.get("/admin/me/permissions")
 def my_perms(u: M.User = Depends(perm()), db: Session = Depends(get_db)):
+    from .realtime import feature
     return {"role": u.role, "perms": sorted(user_perms(db, u)), "granular": granular_on(db, u),
+            "tools": {"savedFilters": feature(db, u, "adminSavedFilters") is True},      # helpers of the admin itself: every list asks here, not one by one
             "closed": [k for k, v in (("ads", first_release.no_ads()), ("payments", first_release.no_payments())) if v]}      # held by the server itself; the pages say so
 
 @router.get("/admin/roles")
@@ -29,6 +31,19 @@ def matrix(u: M.User = Depends(perm("roles.read")), db: Session = Depends(get_db
             "matrix": {r: sorted(role_perms(db, r)) for r in EDITABLE_ROLES},
             "custom": {r: {"by": x.updated_by, "at": x.updated_at} for r, x in rows.items()},
             "editable": u.role == "owner", "granular": granular_on(db, u)}
+
+@router.get("/admin/staff/{uid}/can-do")
+def can_do(uid: str, role: str | None = Query(None, max_length=40), u: M.User = Depends(perm("roles.read")), db: Session = Depends(get_db)):
+    """UX 48: what one person may do in the admin now (a custom role and emergency access counted), and with `role` what that role would give and take."""
+    t = db.get(M.User, uid)
+    if not t: raise HTTPException(404, "Not found")
+    now = user_perms(db, t)
+    out = {"userId": t.id, "handle": t.handle, "role": t.role, "perms": sorted(now), "granular": granular_on(db, t), "areas": AREAS}
+    if role is not None:
+        if role not in EDITABLE_ROLES + ("owner", "creator", "editor", "viewer", "fan"): raise HTTPException(400, "Unknown role")
+        new = role_perms(db, role)
+        out["ifRole"] = {"role": role, "perms": sorted(new), "gain": sorted(new - now), "lose": sorted(now - new)}
+    return out
 
 class RolePerms(BaseModel): perms: list[str] = Field(max_length=len(GRANTABLE))
 

@@ -1,9 +1,10 @@
 import asyncio, weakref
 from contextvars import ContextVar
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.exc import TimeoutError as PoolTimeout
 from sqlalchemy.orm import sessionmaker, DeclarativeBase
 from .config import (DATABASE_URL, DATABASE_READ_URL, PGBOUNCER, POOL_SIZE, MAX_OVERFLOW, POOL_RECYCLE, POOL_TIMEOUT, STATEMENT_TIMEOUT_MS)
+from .kv_once import Db, watch
 from .readable import dumps, guard
 
 def make_engine(url: str):
@@ -20,13 +21,20 @@ def make_engine(url: str):
         # jit off: the visibility rules look costly to the planner, so it compiled each search for over a second to run it in 3 ms
         args["options"] = "-c jit=off" + (f" -c statement_timeout={STATEMENT_TIMEOUT_MS}" if STATEMENT_TIMEOUT_MS > 0 else "")
     # hide_parameters: an error of the database never repeats the values of its query (phone numbers, texts) in a log
-    return guard(create_engine(url, hide_parameters=True, json_serializer=dumps, pool_pre_ping=True, pool_size=POOL_SIZE, max_overflow=MAX_OVERFLOW, pool_recycle=POOL_RECYCLE,
-                         pool_timeout=POOL_TIMEOUT, connect_args=args))
+    made = create_engine(url, hide_parameters=True, json_serializer=dumps, pool_pre_ping=True, pool_size=POOL_SIZE, max_overflow=MAX_OVERFLOW, pool_recycle=POOL_RECYCLE,
+                         pool_timeout=POOL_TIMEOUT, connect_args=args)
+    event.listen(made, "handle_error", _full); return guard(made)
+
+FULL = ("too many clients", "remaining connection slots", "too many connections")
+def _full(ctx):
+    """The database itself takes no more connections (many servers at once, or an old and a new one side by side during an update): the same "busy, try again"
+    (503) as a full pool. It was an error page (500) for each of them (load run, 26 Dec)."""
+    if ctx.connection is None and any(x in str(ctx.original_exception) for x in FULL): raise PoolTimeout("the database takes no more connections") from ctx.original_exception
 
 engine = make_engine(DATABASE_URL)
 # Read replica: opt-in via DATABASE_READ_URL; otherwise the same engine as writes.
 read_engine = make_engine(DATABASE_READ_URL) if DATABASE_READ_URL else engine
-SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+SessionLocal = sessionmaker(bind=engine, class_=Db, autoflush=False, expire_on_commit=False)
 ReadSessionLocal = sessionmaker(bind=read_engine, autoflush=False, expire_on_commit=False) if read_engine is not engine else SessionLocal
 class Base(DeclarativeBase): pass
 # A request keeps its connection between its steps, and each step needs one of the worker's 40 threads. With more requests than connections the threads all
@@ -35,6 +43,7 @@ class Base(DeclarativeBase): pass
 PLACES = max(2, POOL_SIZE + MAX_OVERFLOW - 2)
 place: ContextVar[dict | None] = ContextVar("vl_db_place", default=None)      # set for each web request (db_held.FreeDb); None elsewhere: no turn is taken
 _turns: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()      # one for each event loop
+watch(engine, place)
 
 async def take_place(mine: dict) -> None:
     loop = asyncio.get_running_loop(); turns = _turns.get(loop)
@@ -51,6 +60,7 @@ async def get_db():
     from starlette.concurrency import run_in_threadpool
     if (mine := place.get()) is not None and "give" not in mine: await take_place(mine)
     db = SessionLocal()
+    if mine is not None and mine.get("reads"): db.info.update(kv_once=mine.setdefault("kv", {}), facts={})      # a page that only reads asks for a settings row once (kv_once.py)
     try: yield db
     finally:
         try:

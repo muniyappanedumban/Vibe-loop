@@ -11,7 +11,7 @@ import { View, Text, Pressable, StyleSheet, FlatList, ScrollView, TextInput } fr
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Rect, Path, Circle } from 'react-native-svg';
 import { C, PRISM, R, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Section, Row, Toggle, NotReady, useToast, Field, Bar } from '../components/UI';
+import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Section, Row, Toggle, NotReady, useToast, Field, Bar, LoadState } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { VibeMoji } from '../components/VibeMoji';
 import { VIBEMOJI, VIBEMOJI_CATEGORIES, REACTIONS } from '../lib/vibemoji';
@@ -63,7 +63,7 @@ export function Features({ navigation, route }: any) {
               <Icon name="chevron" size={16} color={C.inkSoft} />
             </Pressable>))}</Mo> : null}
         </Card>); })}
-      {!groups.length ? <Text style={[T.small, { textAlign: 'left', marginTop: 20 }]}>{$t("app.screens.Catalog.nothing_found", "Nothing found.")}</Text> : null}
+      {!groups.length ? <LoadState empty={$t("app.screens.Catalog.nothing_found", "Nothing found.")} /> : null}
     </Screen>
   );
 }

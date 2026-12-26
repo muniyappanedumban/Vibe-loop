@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { Off } from '../TurnOn';
 import { ask } from '../Ask';
 import { reasonOk } from '../simplePlaces';
 
@@ -29,7 +30,7 @@ export function FilmSongs() {
   return <Card title="Indian film songs" extra={d ? <Pill tone={d.on ? 'green' : 'gray'}>{d.on ? 'Switched on' : 'Switched off'}</Pill> : null}>
     <p className="muted">A song is offered only with an approved licence between its two dates, and stops by itself on the end date. Turn the whole part on or off on the Features page (Indian film songs). A video already made with a song keeps its sound: take it down from the post if the company asks.</p>
     {msg ? <p role="status" className="small">{msg}</p> : null}
-    {q.error ? <p className="muted">{q.error}</p> : !d ? <p className="muted">Loading…</p> : <>
+    {q.error ? <Off r={q} /> : !d ? <p className="muted">Loading…</p> : <>
       {!d.batches.length ? <p className="muted">No licences yet.</p> : <table><thead><tr><th>Music company</th><th>Dates</th><th>Where</th><th>Songs</th><th>State</th><th /></tr></thead><tbody>
         {d.batches.map(b => <tr key={b.id}><td><b>{b.company}</b><div className="small muted">{b.paper}</div></td><td>{day(b.startsAt)} to {day(b.expiresAt)}</td>
           <td>{b.states.length ? b.states.join(', ') : 'All of India'}<div className="small muted">{b.platforms.length ? PLACES.filter(([k]) => b.platforms.includes(k)).map(([, l]) => l).join(', ') : 'App and website'}</div></td>

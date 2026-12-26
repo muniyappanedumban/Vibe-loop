@@ -33,12 +33,13 @@ def allowed(db: Session, p: M.Post) -> bool:
     return account_default(db.get(M.User, p.author_id))
 
 
-def showable(db: Session, p: M.Post | None, viewer: M.User) -> bool:
-    """The original may be shown inside a repost to this viewer right now."""
+def showable(db: Session, p: M.Post | None, viewer: M.User, by: str | None = None) -> bool:
+    """The original may be shown inside a repost to this viewer right now. by: whose repost; our official account shows it on the author's own yes to it (credit_repost)."""
+    from .credit_repost import said_yes
     from .private_account import is_private
     from .leaving import blocked_between, gone_for
     from .routes_feed import can_see
-    if not p or p.hidden or p.publish_at or p.audience != "public" or not allowed(db, p): return False
+    if not p or p.hidden or p.publish_at or p.audience != "public" or not (allowed(db, p) or (by is not None and said_yes(db, p, by))): return False
     a = db.get(M.User, p.author_id)
     if not a or gone_for(viewer, a) or is_private(a): return False      # a minor's public Drop may be reposted, always credited (owner, 5 Dec)
     if a.id != viewer.id and blocked_between(db, viewer.id, a.id): return False
@@ -73,7 +74,7 @@ def repost(pid: str, b: RepostIn, u: M.User = Depends(write_limit("post")), db: 
     from .v2common import publishing_open; publishing_open(db)
     _on(db, u)
     from .routes_feed import viewable_post
-    o = viewable_post(db, pid[:40], u)
+    o = through = viewable_post(db, pid[:40], u)
     root = (o.canvas or {}).get("repostOf") if isinstance(o.canvas, dict) else None
     if root: o = viewable_post(db, str(root), u)
     if o.author_id == u.id: raise HTTPException(400, "That's your own Drop")
@@ -82,7 +83,7 @@ def repost(pid: str, b: RepostIn, u: M.User = Depends(write_limit("post")), db: 
     from .serial import post_json
     pin = PostIn(kind="thought", text=b.text.strip(), interest=o.interest or "Life", audience="public"); pin._content = True
     out = create_post(pin, u, db)
-    p = db.get(M.Post, out["id"]); p.canvas = {**(p.canvas or {}), "repostOf": o.id}
+    p = db.get(M.Post, out["id"]); p.canvas = {**(p.canvas or {}), "repostOf": o.id, **__import__("app.handy_live", fromlist=["via"]).via(db, u, through, o)}
     db.commit(); return post_json(db, p, u)
 
 
@@ -93,7 +94,7 @@ def repost_of(pid: str, u: M.User = Depends(current_user), db: Session = Depends
     from .serial import post_json
     r = viewable_post(db, pid[:40], u); oid = (r.canvas or {}).get("repostOf") if isinstance(r.canvas, dict) else None
     o = db.get(M.Post, str(oid)) if oid else None
-    if not showable(db, o, u): raise HTTPException(404, "The original Drop isn't available")
+    if not showable(db, o, u, r.author_id): raise HTTPException(404, "The original Drop isn't available")
     a = db.get(M.User, o.author_id)
     return {"post": post_json(db, o, u), "author": {"id": a.id, "handle": a.handle, "name": a.name}}
 

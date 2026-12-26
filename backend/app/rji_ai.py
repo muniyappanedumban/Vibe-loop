@@ -82,7 +82,7 @@ GUARD = {"chat": ("chat", "documents"), "voice": ("voice",), "autoReply": ("auto
          "memory": ("memory",), "ads": ("ads", "adSpend"), "social": ("autoPost", "comments"), "background": ("automations",),
          "avatarVideo": ("avatarVideo",), "voiceClone": ("voiceClone",), "autoAnswer": ("autoAnswer",), "support": ("support",), "shield": ("shield",)}
 ACTS = ("medium", "high")           # risks that "pause all" stops
-DEFAULT_SETTINGS = {"switches": {k: (k in ("chat", "voice", "voiceReplies", "scheduling", "memory", "notifications", "support", "video", "shield", "accountChecks", "web", "pictures")) for k in USER_SWITCHES},
+DEFAULT_SETTINGS = {"switches": {k: (k in ("chat", "voice", "voiceReplies", "scheduling", "memory", "notifications", "support", "video", "shield", "accountChecks", "web", "pictures", "externalApps", "sms")) for k in USER_SWITCHES},      # externalApps and sms count only while "phone" is on, and that is off
                     "approval": "approve", "paused": False, "lang": "en-IN", "voice": "", "model": "auto", "awayText": "",
                     "autoDetect": True, "saveVoiceTranscripts": False, "speechRate": 1.0, "elderMode": False, "wakeWord": False, "callVoice": False, "voice247": False, "memoryDays": 0}      # R192 voice: the other side's language may override lang per conversation; voice turns are kept only with consent
 NS = "rji"
@@ -118,6 +118,8 @@ def settings_of(db: Session, u: M.User) -> dict:
 
 def _day() -> str: return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d")
 
+BASE["features"].setdefault("rajiInviteBonus", False); META["rajiInviteBonus"] = ("core", "vibeloop10", "normal", ["rji", "inviteAttribution"])
+
 def usage(db: Session, uid: str) -> dict:
     r = db.get(M.KV, (NS, f"use:{uid}:{_day()}")); return dict((r.value if r else None) or {})
 
@@ -129,12 +131,24 @@ def count_use(db: Session, uid: str, fid: str, n: int = 1) -> int:
 class Denied(HTTPException): pass
 
 def value_for(db: Session, u: M.User, fid: str) -> tuple[str, object]:
-    """(tier, the value this person has for the feature): entitlement of the tier, then the admin's per-person limit or off."""
+    """(tier, the value this person has for the feature): entitlement of the tier, then the admin's per-person limit or off.
+    A number set for this person wins, also where the plan has a word (no number a day); what the plan has "off" stays off."""
     from .rji_plans import tier_of
     tier = tier_of(db, u); v = entitlements(db)[fid][tier]; a = user_admin(db, u.id)
     if fid in (a.get("off") or []): v = "off"
-    elif isinstance(v, int) and isinstance((a.get("limits") or {}).get(fid), int): v = min(v, a["limits"][fid])
+    elif v != "off" and isinstance((a.get("limits") or {}).get(fid), int): return tier, a["limits"][fid]      # exactly this many: no bonus on top
+    if isinstance(v, int) and not isinstance(v, bool) and v > 0: v += invite_bonus(db, u)
     return tier, v
+
+
+def invite_bonus(db: Session, u: M.User) -> int:
+    """RAJI allowance for bringing friends (owner via vibeloop4, 21 Dec; features.rajiInviteBonus OFF). Extra uses a day for each real
+    friend counted by the existing invite system (invite_links.real_friends: verified, active, other phones, monthly cap). Amounts are
+    admin settings: limits.rajiBonusPerFriend (default 2) and limits.rajiBonusMost (default 10). Never money."""
+    from .realtime import feature
+    if feature(db, u, "rajiInviteBonus") is not True: return 0
+    from .invite_links import _limit, real_friends
+    return min(real_friends(db, u.id) * _limit(db, "rajiBonusPerFriend", 2), _limit(db, "rajiBonusMost", 10))
 
 def on_for(db: Session, u: M.User | None) -> bool:
     """The master switch, resolved for this person (layers, holds, rollouts)."""
@@ -160,14 +174,14 @@ def gate(db: Session, u: M.User, fid: str, *, risk: str | None = None, confirm: 
     name, engine, base_risk, _ = CATALOGUE[fid]; risk = risk or base_risk
     from .realtime import feature
     if not on_for(db, u) or feature(db, u, engine) is not True: raise HTTPException(404, "Not available")                       # 5 admin
-    from .ai_stop import refuse, refuse_own
+    from .ai_stop import refuse, refuse_own, switch_off
     refuse_own(u); refuse(db)                                                                                                        # 8 policy
     a = user_admin(db, u.id)
     if a.get("suspended"): raise HTTPException(403, f"{NAME} is suspended for this account")                                       # 2
     s = settings_of(db, u)
-    for sw, ids in GUARD.items():      # switches=False: editing one's own rules and lists is allowed with the switch off; acting is not
-        if switches and fid in ids and not s["switches"].get(sw, True): raise HTTPException(403, f"{name} is off in your {NAME} settings")       # 4 own switch
-    if switches and risk in ACTS and s["paused"]: raise HTTPException(403, f"Your {NAME} automations are paused")                  # 4 pause all (reads with switches=False still answer)
+    off = [sw for sw, ids in GUARD.items() if fid in ids and not s["switches"].get(sw, True)] if switches else []      # switches=False: editing one's own rules and lists is allowed with the switch off; acting is not
+    if off: every = ",".join(off); raise switch_off(every, f"{name} is off in your {NAME} settings")                                               # 4 own switch (every one that stops it, so one yes is enough)
+    if switches and risk in ACTS and s["paused"]: raise HTTPException(403, f"Your {NAME} automations are paused. Start them again in {NAME} settings.")                  # 4 pause all (reads with switches=False still answer)
     tier, v = value_for(db, u, fid)                                                                                                 # 3 tier
     if tier == "free":
         from .rji_plans import free_open

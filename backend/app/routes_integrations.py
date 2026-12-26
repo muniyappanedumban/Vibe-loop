@@ -53,6 +53,9 @@ DEFAULTS = {"razorpay": {"mode": "test", "keyId": ""}, "cashfree": {"mode": "tes
 # R154: one key per kind of travel partner. Stored and switched here; nothing calls them until the owner signs with a partner and that part ships.
 PARTNERS = {"stays": "Hotels and stays", "trains": "Trains", "buses": "Buses", "flights": "Flights", "cabs": "Cabs", "foodOrders": "Food", "weather": "Weather"}
 for _k in PARTNERS: SPEC[_k] = (["mode", "partner", "apiUrl", "enabled"], ["apiKey", "apiSecret"], ["apiKey"]); DEFAULTS[_k] = {"mode": "test", "partner": "", "apiUrl": "", "enabled": False}
+# Outside ad services (ads_outside.py, 26 Dec): keys only; nothing about a person goes there.
+for _k, _v in {"googleAnalytics": (["measurementId"], ["apiSecret"], ["measurementId", "apiSecret"]), "googleAds": (["customerId", "clientId", "apiVersion"], ["developerToken", "clientSecret", "refreshToken"], ["customerId", "clientId", "developerToken", "clientSecret", "refreshToken"]),
+               "metaAds": (["pixelId", "testEventCode", "apiVersion"], ["accessToken"], ["pixelId", "accessToken"])}.items(): SPEC[_k] = _v; DEFAULTS[_k] = dict.fromkeys(_v[0], "")
 # Owner 20 Dec (travel_status.py): the Trains key now drives live PNR status (apiUrl with {pnr}) and fares; the key goes in keyHeader.
 SPEC["trains"] = (SPEC["trains"][0] + ["faresUrl", "keyHeader", "keyPrefix"], *SPEC["trains"][1:]); DEFAULTS["trains"] = {**DEFAULTS["trains"], "faresUrl": "", "keyHeader": "Authorization", "keyPrefix": ""}
 
@@ -219,7 +222,8 @@ def test_integration(name: str, a: M.User = Depends(STAFF), db: Session = Depend
     cfg = get_config(db, name)
     if not cfg: return {"ok": False, "configured": False, "message": "Not configured — add the keys and save first"}
     from .providers import razorpayx, cashfree_payouts
-    res = {"razorpayx": razorpayx.test, "cashfreePayouts": cashfree_payouts.test, "razorpay": razorpay.test, "cashfree": cashfree.test, "msg91": msg91.test, "maps": test_maps, "turn": test_turn, "expo": test_expo, "smtp": test_smtp, "ai": test_ai, "payu": payu.test, "phonepe": phonepe.test, "paytm": paytm.test, "jioTrueConnect": test_stored_only("Jio TrueConnect"), "scanner": test_scanner, **{k: test_stored_only(t) for k, t in PARTNERS.items()}, "foodOrders": test_onetap("food"), "cabs": test_onetap("ride")}.get(name, lambda c: {"ok": True, "message": "Saved. This one has no test call; it is tried when the feature is used."})(cfg)
+    from . import ads_outside as OUT
+    res = {**{k: lambda c, k=k: OUT.check(db, k, c) for k in OUT.SERVICES}, "razorpayx": razorpayx.test, "cashfreePayouts": cashfree_payouts.test, "razorpay": razorpay.test, "cashfree": cashfree.test, "msg91": msg91.test, "maps": test_maps, "turn": test_turn, "expo": test_expo, "smtp": test_smtp, "ai": test_ai, "payu": payu.test, "phonepe": phonepe.test, "paytm": paytm.test, "jioTrueConnect": test_stored_only("Jio TrueConnect"), "scanner": test_scanner, **{k: test_stored_only(t) for k, t in PARTNERS.items()}, "foodOrders": test_onetap("food"), "cabs": test_onetap("ride")}.get(name, lambda c: {"ok": True, "message": "Saved. This one has no test call; it is tried when the feature is used."})(cfg)
     from .pay_live import note_test; note_test(db, name, cfg, res["ok"])
     from .integration_health import note as health_note; health_note(db, name, bool(res["ok"]))      # AUDIT20: times and a count only
     audit(db, a.handle, "integrations.test", f"{name} ok={res['ok']}"); db.commit()

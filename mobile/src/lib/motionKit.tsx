@@ -1,4 +1,6 @@
+import { num } from './locale';
 import { vfs, vsp } from '../theme/tokens';
+import { linkInk } from './linkInk';
 import { t as $t } from './config';
 import { noGreen } from '../theme/skylineTheme';
 import { DUR } from '../theme/motionTokens';
@@ -15,7 +17,7 @@ const ND = true; // useNativeDriver for transform/opacity
 type Base = { motionKey: string; children?: React.ReactNode; style?: StyleProp<ViewStyle> };
 
 /** Fade up in order (search results, grid tiles, explore mosaic). */
-export function Rise({ motionKey, index = 0, children, style }: Base & { index?: number }) {
+function RiseToday({ motionKey, index = 0, children, style }: Base & { index?: number }) {
   const on = useMotion(motionKey); const v = useRef(new Animated.Value(on ? 0 : 1)).current;
   useEffect(() => { if (on) Animated.timing(v, { toValue: 1, duration: DUR.base, delay: Math.min(index, 12) * 45, easing: Easing.out(Easing.cubic), useNativeDriver: ND }).start(); }, [on]);  // eslint-disable-line react-hooks/exhaustive-deps
   if (!on) return <View style={style}>{children}</View>;
@@ -23,14 +25,14 @@ export function Rise({ motionKey, index = 0, children, style }: Base & { index?:
 }
 
 /** Scale pop whenever `trigger` changes (chips picked, cart badge count, pinned pin, tick morph). */
-export function Pop({ motionKey, trigger, children, style }: Base & { trigger?: unknown }) {
+function PopToday({ motionKey, trigger, children, style }: Base & { trigger?: unknown }) {
   const on = useMotion(motionKey); const v = useRef(new Animated.Value(1)).current; const first = useRef(true);
   useEffect(() => { if (first.current) { first.current = false; return; } if (on) Animated.sequence([Animated.timing(v, { toValue: 1.18, duration: DUR.flick, useNativeDriver: ND }), Animated.spring(v, { toValue: 1, friction: 4, useNativeDriver: ND })]).start(); }, [trigger]);  // eslint-disable-line react-hooks/exhaustive-deps
   return <Animated.View style={[style, on ? { transform: [{ scale: v }] } : null]}>{children}</Animated.View>;
 }
 
 /** Drop in from above (map pin, item into bag, pin on a pinned post). */
-export function Drop({ motionKey, children, style }: Base) {
+function DropToday({ motionKey, children, style }: Base) {
   const on = useMotion(motionKey); const v = useRef(new Animated.Value(on ? 0 : 1)).current;
   useEffect(() => { if (on) Animated.spring(v, { toValue: 1, friction: 5, tension: 80, useNativeDriver: ND }).start(); }, [on]);  // eslint-disable-line react-hooks/exhaustive-deps
   if (!on) return <View style={style}>{children}</View>;
@@ -38,14 +40,14 @@ export function Drop({ motionKey, children, style }: Base) {
 }
 
 /** Status shake — payment failed. Runs once per `trigger`. */
-export function Shake({ motionKey, trigger, children, style }: Base & { trigger?: unknown }) {
+function ShakeToday({ motionKey, trigger, children, style }: Base & { trigger?: unknown }) {
   const on = useMotion(motionKey); const v = useRef(new Animated.Value(0)).current;
   useEffect(() => { if (on && trigger) Animated.sequence([-8, 8, -6, 6, -3, 0].map(x => Animated.timing(v, { toValue: x, duration: DUR.tick, useNativeDriver: ND }))).start(); }, [trigger]);  // eslint-disable-line react-hooks/exhaustive-deps
   return <Animated.View style={[style, on ? { transform: [{ translateX: v }] } : null]}>{children}</Animated.View>;
 }
 
 /** Status stamp — ₹ tick on payment confirmed (scales down into place once). */
-export function Stamp({ motionKey, children, style }: Base) {
+function StampToday({ motionKey, children, style }: Base) {
   const on = useMotion(motionKey); const v = useRef(new Animated.Value(on ? 0 : 1)).current;
   useEffect(() => { if (on) Animated.spring(v, { toValue: 1, friction: 6, tension: 120, useNativeDriver: ND }).start(); }, [on]);  // eslint-disable-line react-hooks/exhaustive-deps
   if (!on) return <View style={style}>{children}</View>;
@@ -53,7 +55,7 @@ export function Stamp({ motionKey, children, style }: Base) {
 }
 
 /** Card flip in (Creator Passport, earnings coin). */
-export function FlipIn({ motionKey, children, style }: Base) {
+function FlipInToday({ motionKey, children, style }: Base) {
   const on = useMotion(motionKey); const v = useRef(new Animated.Value(on ? 0 : 1)).current;
   useEffect(() => { if (on) Animated.timing(v, { toValue: 1, duration: DUR.emphasis, easing: Easing.out(Easing.back(1.2)), useNativeDriver: ND }).start(); }, [on]);  // eslint-disable-line react-hooks/exhaustive-deps
   if (!on) return <View style={style}>{children}</View>;
@@ -61,21 +63,21 @@ export function FlipIn({ motionKey, children, style }: Base) {
 }
 
 /** Shine / glint — verified badge, subscription badge, trending flame flicker (gentle opacity loop, a few times). */
-export function Shine({ motionKey, children, style, loops = 3 }: Base & { loops?: number }) {
+function ShineToday({ motionKey, children, style, loops = 3 }: Base & { loops?: number }) {
   const on = useMotion(motionKey); const v = useRef(new Animated.Value(1)).current;
   useEffect(() => { if (!on) return; const a = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 0.55, duration: DUR.settle, useNativeDriver: ND }), Animated.timing(v, { toValue: 1, duration: DUR.settle, useNativeDriver: ND })]), { iterations: loops }); a.start(); return () => a.stop(); }, [on]);  // eslint-disable-line react-hooks/exhaustive-deps
   return <Animated.View style={[style, on ? { opacity: v } : null]}>{children}</Animated.View>;
 }
 
 /** Swing (price tag) — a small pendulum once on mount. */
-export function Swing({ motionKey, children, style }: Base) {
+function SwingToday({ motionKey, children, style }: Base) {
   const on = useMotion(motionKey); const v = useRef(new Animated.Value(0)).current;
   useEffect(() => { if (on) Animated.sequence([10, -7, 4, -2, 0].map(x => Animated.timing(v, { toValue: x, duration: DUR.micro, useNativeDriver: ND }))).start(); }, [on]);  // eslint-disable-line react-hooks/exhaustive-deps
   return <Animated.View style={[style, on ? { transform: [{ rotate: v.interpolate({ inputRange: [-10, 10], outputRange: ['-10deg', '10deg'] }) }] } : null]}>{children}</Animated.View>;
 }
 
 /** Sheet rises (checkout open) / paper prints down (receipt). */
-export function Slide({ motionKey, from = 'bottom', children, style }: Base & { from?: 'bottom' | 'top' }) {
+function SlideToday({ motionKey, from = 'bottom', children, style }: Base & { from?: 'bottom' | 'top' }) {
   const on = useMotion(motionKey); const v = useRef(new Animated.Value(on ? 0 : 1)).current;
   useEffect(() => { if (on) Animated.timing(v, { toValue: 1, duration: DUR.settle, easing: Easing.out(Easing.cubic), useNativeDriver: ND }).start(); }, [on]);  // eslint-disable-line react-hooks/exhaustive-deps
   if (!on) return <View style={style}>{children}</View>;
@@ -108,7 +110,7 @@ export function RipplePress({ motionKey, onPress, children, style, size = 72 }: 
 }
 
 /** Count-up number (stats, credits balance) — static number when off. */
-export function CountText({ motionKey, value, format = (n: number) => Math.round(n).toLocaleString('en-IN'), style, fit }: { motionKey: string; value: number; format?: (n: number) => string; style?: StyleProp<TextStyle>; fit?: boolean }) {
+export function CountText({ motionKey, value, format = (n: number) => num(Math.round(n)), style, fit }: { motionKey: string; value: number; format?: (n: number) => string; style?: StyleProp<TextStyle>; fit?: boolean }) {
   const on = useMotion(motionKey); const v = useRef(new Animated.Value(on ? 0 : value)).current; const [shown, setShown] = React.useState(on ? 0 : value);
   useEffect(() => { if (!on) { setShown(value); return; } const id = v.addListener(({ value: x }) => setShown(x)); Animated.timing(v, { toValue: value, duration: DUR.calm, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(); return () => v.removeListener(id); }, [on, value]);  // eslint-disable-line react-hooks/exhaustive-deps
   return <Text style={style} {...(fit ? { numberOfLines: 1, adjustsFontSizeToFit: true } : null)} accessibilityLabel={format(value)}>{format(shown)}</Text>;
@@ -122,7 +124,7 @@ export function RupeeSpinner({ motionKey, size = 44 }: { motionKey: string; size
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel={$t("app.lib.motionKit.paying", "Paying")}>
       <Animated.View style={{ position: 'absolute', width: size, height: size, borderRadius: size / 2, borderWidth: 3, borderColor: C.line, borderTopColor: C.violet,
         transform: on ? [{ rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] : [] }} />
-      <Text style={{ fontWeight: '800', fontSize: size * 0.38, color: C.violet }}>₹</Text>
+      <Text style={{ fontWeight: '800', fontSize: size * 0.38, color: linkInk() }}>₹</Text>
     </View>
   );
 }
@@ -141,12 +143,34 @@ export function PriceChange({ motionKey, oldText, newText, style }: { motionKey:
 }
 
 /** Slow settle (cover photo): a gentle 1.08 → 1 zoom on open — the "parallax" place without a scroll listener. Default OFF in the plan. */
-export function Settle({ motionKey, children, style }: Base) {
+function SettleToday({ motionKey, children, style }: Base) {
   const on = useMotion(motionKey); const v = useRef(new Animated.Value(on ? 0 : 1)).current;
   useEffect(() => { if (on) Animated.timing(v, { toValue: 1, duration: DUR.story, easing: Easing.out(Easing.quad), useNativeDriver: ND }).start(); }, [on]);  // eslint-disable-line react-hooks/exhaustive-deps
   if (!on) return <View style={style}>{children}</View>;
   return <Animated.View style={[style, { transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1.08, 1] }) }] }]}>{children}</Animated.View>;
 }
+
+// ---------------- Effects engine (owner yes 26 Dec) ----------------
+// Admin can set, per motion place, which effect and preset plays there (config motion.effects.places; effectsEngine and the place's side ON).
+// Nothing set, or anything off = today's movement below, unchanged. The effect follows the same rules (lib/effectsKit.tsx useEffectFor).
+import { EffectPlay, useEffectFor } from './effectsKit';
+type Keyed = Base & { trigger?: unknown; index?: number };
+function withEffect<P extends Keyed>(Today: (p: P) => React.ReactElement | null, onChange: boolean) {
+  return function Effected(p: P) {
+    const play = useEffectFor(p.motionKey);
+    return play ? <EffectPlay play={play} trigger={p.trigger} changesOnly={onChange} delay={Math.min(p.index ?? 0, 12) * 45} style={p.style}>{p.children}</EffectPlay> : <Today {...p} />;
+  };
+}
+export const Rise = withEffect(RiseToday, false);
+export const Pop = withEffect(PopToday, true);
+export const Drop = withEffect(DropToday, false);
+export const Shake = withEffect(ShakeToday, true);
+export const Stamp = withEffect(StampToday, false);
+export const FlipIn = withEffect(FlipInToday, false);
+export const Shine = withEffect(ShineToday, false);
+export const Swing = withEffect(SwingToday, false);
+export const Slide = withEffect(SlideToday, false);
+export const Settle = withEffect(SettleToday, false);
 
 // ---------------- R72 (owner-confirmed 300 app motions, vibeloop4) ----------------
 // One wrapper for every R72 place: Mo with a literal R72 catalogue key and an optional trigger. The key's effect and trigger come from lib/r72Kinds
@@ -154,7 +178,12 @@ export function Settle({ motionKey, children, style }: Base) {
 // OFF (the default for every R72 key), Reduce Motion or an unknown key → children render still (same element type, no remount).
 import { Fx } from './motion';
 import { R72 } from './r72Kinds';
-export function Mo({ motionKey, trigger, now = false, children, style }: Base & { trigger?: unknown; /** it is mounted BY the tap or the typing: the first one plays too */ now?: boolean }) {
+type MoProps = Base & { trigger?: unknown; /** it is mounted BY the tap or the typing: the first one plays too */ now?: boolean };
+export function Mo(p: MoProps) {
+  const play = useEffectFor(p.motionKey); const r = R72[p.motionKey];      // effects engine: the admin's effect for this place, else today's
+  return play ? <EffectPlay play={play} trigger={p.trigger} changesOnly={!(p.now || !r || r[1] === 'appear')} style={p.style}>{p.children}</EffectPlay> : <MoToday {...p} />;
+}
+function MoToday({ motionKey, trigger, now = false, children, style }: MoProps) {
   const on = useMotion(motionKey); const r = R72[motionKey]; const appear = now || !r || r[1] === 'appear';
   return <Fx on={on && !!r} kind={r ? r[0] : 'rise'} trigger={trigger} changesOnly={!appear} loop={false} style={style}>{children}</Fx>;
 }

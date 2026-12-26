@@ -9,16 +9,18 @@ import { ChatIcon } from './ChatIcon';
 import { useShown } from './vault';
 import { withVault } from '../components/VaultGate';
 import { useChat, Conv, Msg } from './useChat';
+import { PartEnd } from './PartEnd';
 import { call } from '../lib/api';
 import { useConfig, t as $t } from '../lib/config';
 import { Ev } from '../lib/motionEvent';
 import { When } from '../screens/MyPlans';
+import { dateTime } from '../lib/locale';
 
 type Plan = { type: 'callPlan'; media: 'audio' | 'video'; startsAt: number; title: string; remindMin: number; status: 'planned' | 'cancelled'; repeat?: 'weekly' };
 const MIN = 60_000; export const JOIN_BEFORE = 5 * MIN; export const JOIN_FOR = 60 * MIN;
 /** When Join works: from five minutes before to an hour after, and only for a plan that was not cancelled. */
 export function joinOpen(p: { status: string; startsAt: number }, now: number): boolean { return p.status === 'planned' && p.startsAt - JOIN_BEFORE <= now && now < p.startsAt + JOIN_FOR; }
-export function whenWords(at: number): string { return new Date(at).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); }
+export function whenWords(at: number): string { return dateTime(at, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); }
 const useOn = () => useConfig(s => (s.cfg.features as any)?.callSchedule === true && (s.cfg.features as any)?.calls !== false);
 
 export function CallPlanCard({ msg, me }: { msg: Msg; me: boolean }) {
@@ -55,11 +57,11 @@ function DayTime({ at, setAt }: { at: number | undefined; setAt: (v: number | un
   const times = HALF.filter(([h, m]) => on(day ?? 0, h, m) > Date.now() + MIN);
   return <>
     <Text style={{ color: CC.inkSoft }}>{$t('app.chat.CallPlan.day', 'Day')}</Text>
-    <View style={row}>{[0, 1, 2, 3].filter(n => HALF.some(([h, m]) => on(n, h, m) > Date.now() + MIN)).map(n => <CChip key={n} active={n === day} label={n === 0 ? $t('app.chat.CallPlan.today', 'Today') : new Date(Date.now() + n * DAY).toLocaleDateString([], { weekday: 'short', day: 'numeric' })}
+    <View style={row}>{[0, 1, 2, 3].filter(n => HALF.some(([h, m]) => on(n, h, m) > Date.now() + MIN)).map(n => <CChip key={n} active={n === day} label={n === 0 ? $t('app.chat.CallPlan.today', 'Today') : new Date(Date.now() + n * DAY).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric' })}
       onPress={() => { const same = on(n, d.getHours(), d.getMinutes()); const first = HALF.find(([h, m]) => on(n, h, m) > Date.now() + MIN)!; setAt(same > Date.now() + MIN ? same : on(n, first[0], first[1])); }} />)}
       <CChip label={$t('app.chat.CallPlan.more_days', 'More')} onPress={() => setOther(true)} /></View>
     <Text style={{ color: CC.inkSoft }}>{$t('app.chat.CallPlan.time', 'Time')}</Text>
-    <View style={row}>{times.map(([h, m]) => <CChip key={h} active={d.getHours() === h && d.getMinutes() === m} label={new Date(on(0, h, m)).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} onPress={() => setAt(on(day ?? 0, h, m))} />)}
+    <View style={row}>{times.map(([h, m]) => <CChip key={h} active={d.getHours() === h && d.getMinutes() === m} label={new Date(on(0, h, m)).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })} onPress={() => setAt(on(day ?? 0, h, m))} />)}
       <CChip label={$t('app.chat.CallPlan.other', 'Other')} onPress={() => setOther(true)} /></View></>;
 }
 
@@ -87,7 +89,8 @@ function CallPlanNewScreen({ navigation, route }: any) {
       <CCard style={{ gap: 10, marginBottom: 12 }}>
         <Text style={{ fontWeight: '700', color: CC.ink }}>{c ? (c.group ? c.title : c.members[0]?.name) : $t('app.chat.CallPlan.pick', 'Choose a chat')}</Text>
         {c ? (route?.params?.convId ? null : <CBtn small kind="ghost" title={$t('app.chat.CallPlan.change', 'Choose another chat')} onPress={() => setCid(null)} />)
-          : convs.filter(x => shown(x.id)).slice(0, 40).map(x => <CRow key={x.id} icon={x.group ? 'friends' : 'chats'} title={x.group ? x.title : (x.members[0]?.name ?? '')} onPress={() => setCid(x.id)} />)}
+          : convs.length ? convs.filter(x => shown(x.id)).slice(0, 40).map(x => <CRow key={x.id} icon={x.group ? 'friends' : 'chats'} title={x.group ? x.title : (x.members[0]?.name ?? '')} onPress={() => setCid(x.id)} />)
+          : <PartEnd part="convs" none={<Text style={{ color: CC.inkSoft }}>{$t('app.chat.screens.Chats.no_chats_here_yet', 'No chats here yet')}</Text>} />}
       </CCard>
       {c ? <CCard style={{ gap: 10 }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><CChip icon="phone" label={$t('app.chat.CallPlan.voice', 'Voice call')} active={media === 'audio'} onPress={() => setMedia('audio')} /><CChip icon="video" label={$t('app.chat.CallPlan.video', 'Video call')} active={media === 'video'} onPress={() => setMedia('video')} /></View>

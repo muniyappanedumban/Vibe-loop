@@ -12,7 +12,8 @@ def _of(w: SA.Where):
          .join(M.Product, M.Product.id == M.Review.target_id).outerjoin(ShopReviewMore, ShopReviewMore.review_id == M.Review.id).where(M.Review.type == "product"))
     f = w.sql(ShopStore.state_code, ShopStore.district); return q if f is None else q.where(f)
 
-def _reported(): return select(M.Report.id).where(M.Report.target == func.concat("review:", M.Review.id), M.Report.status == "open").exists()
+def _reported():      # the open reports on reviews, read once: asked again for each review, 30,000 reviews ran into the time limit (vibeloop2, 26 Dec)
+    return M.Review.id.in_(select(func.substr(M.Report.target, 8)).where(M.Report.status == "open", M.Report.target.startswith("review:", autoescape=True)))
 def _kind(m) -> str: return ", ".join([KINDS.get(m.kind, m.kind) if m else "Short", *(["photo or video"] if m and m.media else [])])
 def _state(r) -> str: return {"visible": "Shown", "hidden": "Taken down"}.get(r.status, "Waiting")
 

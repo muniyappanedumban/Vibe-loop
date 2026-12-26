@@ -10,8 +10,10 @@ import { t as $t } from '../lib/config';
 import { confirm } from '../lib/dialog';
 import { rupees } from '../lib/billPreview';
 import { audienceWords, canStart, few, result, siteCode, testable, toFix, type Pack, type Site, type Test } from '../lib/adSame';
-import { statusLabel, statusOf } from './model';
+import { sayText } from './adExtras';
+import { sayOf } from './adWords';
 import type { Campaign } from './api';
+import { num } from '../lib/locale';
 
 const call = moduleCall('ads'); const K = 'app.ads.same.'; const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: 8 } as const;
 const said = (e: unknown) => e instanceof ApiError ? e.message : $t(K + 'net', 'That didn’t go through. Check your connection and try again.');
@@ -44,7 +46,7 @@ function Packages({ navigation }: Nav) {
   return <Frame title={$t(K + 'packages', 'Ready-made packages')} sub={$t(K + 'packages_sub', 'One price for a set number of days')} q={q}>{q.d?.items.length ? <>{q.d.items.map(p => <Card key={p.id} style={{ marginBottom: 8, borderColor: pick?.id === p.id ? C.violet : C.line }} onPress={() => setPick(p)}>
       <Row icon={pick?.id === p.id ? 'check' : 'layers'} title={`${p.name}, ${rupees(p.price)}`} sub={$t(K + 'for_days', 'Days: {n}').replace('{n}', String(p.days))} /></Card>)}
     {pick ? <><Text style={[T.h3, { marginTop: S.md, marginBottom: 8 }]}>{$t(K + 'which_post', 'Which post?')}</Text>{posts.length ? posts.map(p => <Card key={p.id} style={{ marginBottom: 6, borderColor: post === p.id ? C.violet : C.line }} onPress={() => setPost(p.id)}><Row icon={post === p.id ? 'check' : 'image'} title={(p.text || $t(K + 'photo', 'Photo post')).slice(0, 60)} /></Card>)
-      : <Text style={T.small}>{$t(K + 'no_posts', 'Post something on Glow first.')}</Text>}
+      : !mine.d ? <LoadState loading={!mine.err} err={mine.err} onRetry={mine.load} /> : <Text style={T.small}>{$t(K + 'no_posts', 'Post something on Glow first.')}</Text>}
       <Text style={[T.small, { marginVertical: S.sm }]}>{$t(K + 'package_note', 'It starts as a draft. Nothing is charged until our team said yes and it starts to show.')}</Text><Btn title={$t(K + 'make_draft', 'Make the draft')} disabled={q.busy || !post} onPress={make} /></> : null}</>
     : <None text={$t(K + 'no_packages', 'There are no packages now.')} />}</Frame>;
 }
@@ -54,16 +56,16 @@ function Tests() {
   const word = (t: Test) => { const r = result(t); return r.say === 'early' ? $t(K + 'early', 'Too early to say.') : r.say === 'none' ? $t(K + 'no_winner', 'No clear winner yet.') : $t(K + 'winner', '{x} is doing better ({n}% sure).').replace('{x}', called(r.id!)).replace('{n}', String(r.sure)); };
   const start = () => q.act(async () => { await call('POST', '/business/experiments', { name: name.trim(), campaignIds: ids, metric: 'click' }); setName(''); setIds([]); });
   return <Frame title={$t(K + 'tests', 'Compare campaigns')} sub={$t(K + 'tests_sub', 'Each person sees only one of them')} q={q}><Card style={gap}><Text style={T.h3}>{$t(K + 'new_test', 'Start a test')}</Text>
-      {open.length < 2 ? <Text style={T.small}>{$t(K + 'need_two', 'You need two approved campaigns to compare.')}</Text> : <><Field label={$t(K + 'test_name', 'Name')} value={name} onChangeText={setName} maxLength={80} />
+      {!cs.d ? <LoadState loading={!cs.err} err={cs.err} onRetry={cs.load} /> : open.length < 2 ? <Text style={T.small}>{$t(K + 'need_two', 'You need two approved campaigns to compare.')}</Text> : <><Field label={$t(K + 'test_name', 'Name')} value={name} onChangeText={setName} maxLength={80} />
         <Text style={[T.small, { marginBottom: 8 }]}>{$t(K + 'pick_two', 'Choose 2 to 4 campaigns')}</Text><View style={wrap}>{open.map(c => <Chip key={c.id} label={c.name} active={ids.includes(c.id)} onPress={() => setIds(x => x.includes(c.id) ? x.filter(i => i !== c.id) : x.length < 4 ? [...x, c.id] : x)} />)}</View>
         <Btn small title={$t(K + 'start', 'Start test')} disabled={q.busy || !canStart(name, ids)} style={{ alignSelf: 'flex-start', marginTop: S.md }} onPress={start} /></>}</Card>
     {q.d?.experiments.map(t => <Card key={t.id} style={gap}><Text style={T.h3}>{t.name}</Text><Text style={T.body}>{word(t)}</Text>
-      {t.arms.map(a => <Text key={a.campaignId} style={[T.small, { marginTop: 4 }]}>{called(a.campaignId)}: {few(a) ? $t(K + 'few', 'fewer than 50 people so far') : $t(K + 'arm', '{n} people, {p}% tapped').replace('{n}', a.reach!.toLocaleString('en-IN')).replace('{p}', (a.rate * 100).toFixed(1))}</Text>)}
+      {t.arms.map(a => <Text key={a.campaignId} style={[T.small, { marginTop: 4 }]}>{called(a.campaignId)}: {few(a) ? $t(K + 'few', 'fewer than 50 people so far') : $t(K + 'arm', '{n} people, {p}% tapped').replace('{n}', num(a.reach!, 3)).replace('{p}', (a.rate * 100).toFixed(1))}</Text>)}
       {t.status === 'running' ? <Btn small kind="ghost" title={$t(K + 'end', 'End test')} disabled={q.busy} style={{ alignSelf: 'flex-start', marginTop: S.sm }} onPress={async () => { if (await confirm({ title: $t(K + 'end_ask', 'End this test?'), message: $t(K + 'end_why', 'It can’t be started again.'), ok: $t(K + 'end', 'End test'), cancel: $t(K + 'keep', 'Keep') })) void q.act(() => call('POST', `/business/experiments/${encodeURIComponent(t.id)}/end`)); }} /> : <Text style={T.small}>{$t(K + 'ended', 'Ended')}</Text>}</Card>)}</Frame>;
 }
 type Funnel = { impressions: number | null; storeVisits: number | null; installs: number | null; firstOpens: number | null };
 function InstallRow({ c }: { c: Campaign }) {
-  const q = useGet<{ spent: number; appInstalls?: Funnel }>(`/business/campaigns/${encodeURIComponent(c.id)}/report`), f = q.d?.appInstalls, n = (x?: number | null) => x == null ? '—' : x.toLocaleString('en-IN');
+  const q = useGet<{ spent: number; appInstalls?: Funnel }>(`/business/campaigns/${encodeURIComponent(c.id)}/report`), f = q.d?.appInstalls, n = (x?: number | null) => x == null ? '—' : num(x, 3);
   return <Card style={gap}><Text style={T.h3}>{c.name}</Text>{!q.d ? <LoadState loading={!q.err} err={q.err} onRetry={q.load} /> : [[$t(K + 'seen', 'Shown'), n(f?.impressions)], [$t(K + 'store', 'Store visits'), n(f?.storeVisits)], [$t(K + 'installs_n', 'Installs'), n(f?.installs)], [$t(K + 'opens', 'First opens'), n(f?.firstOpens)], [$t(K + 'spent', 'Spent'), rupees(q.d.spent)]]
     .map(([a, b]) => <View key={a} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: vsp(3) }}><Text style={T.small}>{a}</Text><Text style={T.body}>{b}</Text></View>)}</Card>;
 }
@@ -94,7 +96,7 @@ function SiteCheck() {
 function Policy({ navigation }: Nav) {
   const q = useGet<Campaign[]>('/business/campaigns'), bad = toFix(q.d ?? []);
   return <Frame title={$t(K + 'policy', 'Ad rules and what to fix')} q={q}><Card style={gap}><Text style={T.h3}>{$t(K + 'not_ok', 'What isn’t allowed')}</Text>{[$t(K + 'p1', 'Nudity and sexual content are never allowed.'), $t(K + 'p2', 'Betting, gambling and online money games are never allowed.'), $t(K + 'p3', 'Ads for alcohol, dating and risky finance are shown to adults only, and our team decides on each one.')].map(x => <Text key={x} style={[T.body, { marginTop: 4 }]}>{x}</Text>)}</Card>
-    {bad.length ? bad.map(c => <Card key={c.id} style={gap} onPress={() => navigation.navigate('BusinessCampaign', { id: c.id })}><Row icon="flag" title={c.name} sub={`${statusLabel(statusOf(c)).replace(/^./, x => x.toUpperCase())}. ${c.reviewNote || $t(K + 'no_reason', 'Open it to see why.')}`} /></Card>) : <None text={$t(K + 'nothing_to_fix', 'No campaign needs a change.')} />}</Frame>;
+    {bad.length ? bad.map(c => <Card key={c.id} style={gap} onPress={() => navigation.navigate('BusinessCampaign', { id: c.id })}><Row icon="flag" title={c.name} sub={`${sayText(sayOf(c as any))}. ${c.reviewNote || $t(K + 'no_reason', 'Open it to see why.')}`} /></Card>) : <None text={$t(K + 'nothing_to_fix', 'No campaign needs a change.')} />}</Frame>;
 }
 function Archived({ navigation }: Nav) {
   const q = useGet<Campaign[]>('/business/campaigns/archived');

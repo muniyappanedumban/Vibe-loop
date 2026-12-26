@@ -41,9 +41,9 @@ def person_billing(uid: str, before: str | None = Query(None, max_length=80, pat
         ends = {x.sub_id: x.cancel_at_period_end for x in db.scalars(select(SubLifecycle).where(SubLifecycle.sub_id.in_([s.id for s in subs] or [""])))}
         mem = db.execute(select(E.Membership, E.MembershipTier.name, M.User.handle).outerjoin(E.MembershipTier, E.MembershipTier.id == E.Membership.tier_id)
                          .outerjoin(M.User, M.User.id == E.Membership.creator_id).where(E.Membership.member_id == uid).order_by(E.Membership.at.desc()).limit(PAGE)).all()
-        sums = db.execute(select(M.Order.currency, func.sum(M.Order.amount), func.count()).where(M.Order.user_id == uid, M.Order.status.in_(("paid", "refunded")), M.Order.test_mode == False).group_by(M.Order.currency)).all()  # noqa: E712
+        sums = db.execute(select(M.Order.currency, func.sum(M.Order.amount), func.count()).where(M.Order.user_id == uid, M.Order.status.in_(("paid", "refunded")), M.Order.test_mode == False, M.Order.provider != "credits").group_by(M.Order.currency)).all()  # noqa: E712
         back = dict(db.execute(select(M.Order.currency, func.sum(R.Refund.amount)).join(M.Order, M.Order.id == R.Refund.order_id)
-                               .where(M.Order.user_id == uid, R.Refund.status == "processed", M.Order.test_mode == False).group_by(M.Order.currency)).all())  # noqa: E712
+                               .where(M.Order.user_id == uid, R.Refund.status == "processed", M.Order.status != "voided", M.Order.test_mode == False, M.Order.provider != "credits").group_by(M.Order.currency)).all())  # noqa: E712
         out |= {"user": {"id": u.id, "handle": u.handle, "name": u.name}, "walletBalance": balance(db, uid),
                 "totals": [{"currency": c, "paid": int(s or 0), "orders": int(n), "refunded": int(back.get(c) or 0)} for c, s, n in sums],      # real payments only
                 "subscriptions": [{"id": s.id, "plan": plans.get(s.plan_id, s.plan_id), "status": s.status, "renewsAt": s.renews_at, "cancelAtPeriodEnd": bool(ends.get(s.id)), "at": s.at} for s in subs],

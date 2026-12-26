@@ -1,4 +1,5 @@
 // What the calls of 15 Dec add to a 1:1 call page (preview screens 2, 4, 8, 28-30). Each part has its own switch, OFF (lib/callParts).
+import { sayWith } from '../lib/sayWith';
 import { Aurora, NIGHT, useNight } from './night/NightKit';
 import { vfs, vsp } from '../theme/tokens';
 import { useReduceMotion } from '../lib/motion';
@@ -78,8 +79,8 @@ export function QuickWords({ who, words = quickWords(), onDone, onChat }: { who:
 }
 /** Screen 2: Message and Remind me, above Answer and Decline. */
 export function QuickReply({ who, callId, open, setOpen, onDone, onChat }: { who: Who; callId: string; open: any; setOpen: (v: any) => void; onDone: () => void; onChat: ToChat }) {
-  const chip = (icon: ChatIconName, label: string, k: string) => <Pressable accessibilityRole="button" accessibilityState={{ expanded: open === k }} onPress={() => setOpen(open === k ? false : k)} style={[st.chip, open === k && { backgroundColor: '#fff' }]}><ChatIcon name={icon} size={18} color={open === k ? '#1F5CFF' : '#fff'} /><Text style={{ color: open === k ? '#1F5CFF' : '#fff', fontWeight: '700' }}>{label}</Text></Pressable>;
-  const later = (min: 10 | 30 | 60) => { call('POST', `/calls/${callId}/remind`, { min }).then(() => flash(`${$t('app.chat.CallParts.reminder_set', 'We will remind you in')} ${min} min`)).catch(said).finally(onDone); };
+  const chip = (icon: ChatIconName, label: string, k: string) => <Pressable accessibilityRole="button" accessibilityState={{ expanded: open === k }} onPress={() => setOpen(open === k ? false : k)} style={[st.chip, open === k && { backgroundColor: '#fff' }]}><ChatIcon name={icon} size={18} color={open === k ? '#1F5CFF' : '#fff'} /><Text style={{ flexShrink: 1, color: open === k ? '#1F5CFF' : '#fff', fontWeight: '700' }}>{label}</Text></Pressable>;
+  const later = (min: 10 | 30 | 60) => { call('POST', `/calls/${callId}/remind`, { min }).then(() => flash(sayWith($t('app.chat.CallParts.reminder_set', 'We will remind you in {x}'), `${min} min`))).catch(said).finally(onDone); };
   return <View style={{ alignSelf: 'stretch', gap: 12, paddingHorizontal: vsp(8) }}>
     {open === 'say' ? <QuickWords who={who} onDone={onDone} onChat={onChat} /> : null}
     {open === 'remind' ? <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}>{([10, 30, 60] as const).map(m => <Pressable key={m} accessibilityRole="button" onPress={() => later(m)} style={st.chip}><Text style={{ color: '#fff', fontWeight: '700' }}>{m === 60 ? $t('app.chat.CallParts.hour', '1 hour') : `${m} min`}</Text></Pressable>)}</View> : null}
@@ -104,12 +105,12 @@ export function DragBox({ w, h, label, children, onTap, y = 70 }: { w: number; h
 export const MINI_W = 168, MINI_H = 124;
 /** Screen 30: the call in a small window over any page. */
 export function MiniCall({ name, hue, clock, muted, live, picture, onMute, onEnd, onFull }: { name: string; hue?: number; clock: string; muted: boolean; live: boolean; picture: React.ReactNode; onMute: () => void; onEnd: () => void; onFull: () => void }) {
-  return <DragBox w={MINI_W} h={MINI_H} y={116} onTap={onFull} label={`${$t('app.chat.CallParts.call_with', 'Call with')} ${name}`}>
+  return <DragBox w={MINI_W} h={MINI_H} y={116} onTap={onFull} label={sayWith($t('app.chat.CallParts.call_with', 'Call with {x}'), name)}>
     <View style={st.mini}>{picture}
-      <Pressable accessibilityRole="button" accessibilityLabel={`${$t('app.chat.CallParts.open_call', 'Open the call with')} ${name}`} onPress={() => { if (Date.now() - lastDrag > 300) onFull(); }} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={sayWith($t('app.chat.CallParts.open_call', 'Open the call with {x}'), name)} onPress={() => { if (Date.now() - lastDrag > 300) onFull(); }} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 }}>
         {picture ? null : <CAvatar name={name} h={hue ?? 190} size={34} />}<Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={st.miniT}>{name}</Text><Text style={st.miniS}>{clock}</Text></Pressable>
       <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 14, paddingBottom: vsp(8) }}>
-        {live ? <Pressable accessibilityRole="button" accessibilityLabel={muted ? $t('app.chat.CallParts.unmute', 'Unmute') : $t('app.chat.CallParts.mute', 'Mute')} accessibilityState={{ selected: muted }} hitSlop={6} onPress={onMute} style={[st.miniB, muted && { backgroundColor: '#fff' }]}><ChatIcon name="mute" size={18} color={muted ? '#122A83' : '#fff'} /></Pressable> : null}
+        {live ? <Pressable accessibilityRole="button" accessibilityLabel={muted ? $t('app.chat.CallParts.unmute', 'Unmute') : $t('app.chat.CallParts.mute', 'Mute')} accessibilityState={{ selected: muted }} hitSlop={6} onPress={onMute} style={[st.miniB, muted && { backgroundColor: '#fff' }]}><ChatIcon name={muted ? 'micOff' : 'mic'} size={18} color={muted ? '#122A83' : '#fff'} /></Pressable> : null}
         <Pressable accessibilityRole="button" accessibilityLabel={$t('app.chat.CallParts.end', 'End call')} hitSlop={6} onPress={onEnd} style={[st.miniB, { backgroundColor: '#D91F3A' }]}><ChatIcon name="close" size={18} color="#fff" /></Pressable></View></View></DragBox>;
 }
 
@@ -117,7 +118,7 @@ const st = liveSheet(() => StyleSheet.create({
   big: { minHeight: 52, borderRadius: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: vsp(16) }, bigT: { fontSize: vfs(16), fontWeight: '800', flexShrink: 1 },
   name: { color: '#fff', fontSize: vfs(26), fontWeight: '800' }, sub: { color: 'rgba(255,255,255,.88)', fontSize: vfs(16), fontWeight: '600' },
   chip: { minHeight: 44, flexDirection: 'row', gap: 7, alignItems: 'center', paddingHorizontal: vsp(16), borderRadius: 22, backgroundColor: 'rgba(255,255,255,.2)' },
-  word: { minHeight: 48, justifyContent: 'center', paddingHorizontal: vsp(16), borderRadius: 16, backgroundColor: 'rgba(255,255,255,.2)' }, wordT: { color: '#fff', fontSize: vfs(15), fontWeight: '600' },
+  word: { minHeight: 48, justifyContent: 'center', paddingVertical: 0, paddingHorizontal: vsp(16), borderRadius: 16, backgroundColor: 'rgba(255,255,255,.2)' }, wordT: { color: '#fff', fontSize: vfs(15), fontWeight: '600' },
   mini: { flex: 1, borderRadius: 22, overflow: 'hidden', backgroundColor: '#1B3DAE', borderWidth: 1, borderColor: 'rgba(255,255,255,.35)' }, miniT: { color: '#fff', fontWeight: '800', maxWidth: MINI_W - 24, textShadowColor: 'rgba(0,0,0,.6)', textShadowRadius: 3 },
   miniS: { color: '#fff', fontSize: vfs(12), fontWeight: '600', textShadowColor: 'rgba(0,0,0,.6)', textShadowRadius: 3 }, miniB: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.25)' },
 }));

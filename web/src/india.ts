@@ -23,6 +23,8 @@ export function gstinCheckOk(g: string): boolean {
   for (let i = 0; i < 14; i++) { const p = A.indexOf(g[i]) * (i % 2 ? 2 : 1); sum += Math.floor(p / 36) + (p % 36); }
   return A[(36 - (sum % 36)) % 36] === g[14];
 }
+/** A date of birth the way it is said, to be confirmed before it is saved for good: 1998-04-12 is 12 April 1998. */
+export const birthText = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 export type IndianAddress = { line: string; city: string; state: string; pin: string };
 /** One address string for the server's single field: "line, city, State PIN" (only the parts filled in). */
 export const joinAddress = (a: IndianAddress) => [a.line.trim(), a.city.trim(), [a.state, a.pin.trim()].filter(Boolean).join(' ')].filter(Boolean).join(', ');

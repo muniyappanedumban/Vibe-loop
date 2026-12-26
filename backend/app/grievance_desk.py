@@ -34,7 +34,10 @@ def assign(tid: str, b: AssignIn, a: M.User = Depends(SUP), db: Session = Depend
         h = b.handle if b.handle.startswith("@") else "@" + b.handle
         u = db.scalar(select(M.User).where(M.User.handle == h))
         if not u or (u.role not in STAFF_ROLES and u.role != "owner"): raise HTTPException(400, "Assign to a staff member")
-    t.history = [*(t.history or []), {"at": M.now_ms(), "assignedBy": a.handle, "assign": h}]; t.updated_at = M.now_ms()  # no "by": assigning is not an acknowledgement
+    was = assignee(t); t.history = [*(t.history or []), {"at": M.now_ms(), "assignedBy": a.handle, "assign": h}]; t.updated_at = M.now_ms()  # no "by": assigning is not an acknowledgement
+    if h and h != was:
+        from .support_desk import tell_helper
+        tell_helper(db, t, "A ticket was given to you", but=a.handle)
     audit(db, a.handle, "speakup.assign", f"{t.code} → {h or 'nobody'}"); db.commit()
     return {"id": t.id, "code": t.code, "assignee": h}
 

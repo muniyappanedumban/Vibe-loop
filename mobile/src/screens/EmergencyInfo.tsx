@@ -13,6 +13,7 @@ import { useAppLock } from '../lib/appLock';
 import { askPerson } from '../lib/askPerson';
 import { thisPhone } from '../lib/thisPhone';
 import { BLOOD, CALL_112, NOTICE, infoProblem, isInfo, openingLine, type Contact, type EmergencyInfo as Info, type Opening } from '../lib/emergencyInfo';
+import { dateTime } from '../lib/locale';
 
 const NOTICE_VERSION = '2026-12-03';
 const blank: Contact = { name: '', relation: '', phone: '' };
@@ -29,7 +30,7 @@ function Openings({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
     <Text style={T.h3} accessibilityRole="header">{$t("app.screens.EmergencyInfo.who_opened_this", "Who opened this")}</Text>
     {!items ? <Btn small kind="ghost" title={$t("app.screens.EmergencyInfo.show_the_list", "Show the list")} disabled={busy} onPress={open} style={{ marginTop: S.sm, alignSelf: 'flex-start' }} />
       : !items.length ? <Text style={[T.small, { marginTop: S.xs }]}>{$t("app.screens.EmergencyInfo.nobody_has_opened_it", "Nobody has opened it.")}</Text>
-      : items.map(o => <View key={o.id} style={{ marginTop: S.sm }}><Text style={{ fontWeight: '700', color: C.ink }}>{new Date(o.at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</Text><Text style={T.small}>{openingLine(o)}</Text></View>)}
+      : items.map(o => <View key={o.id} style={{ marginTop: S.sm }}><Text style={{ fontWeight: '700', color: C.ink }}>{dateTime(new Date(o.at), { dateStyle: 'medium', timeStyle: 'short' })}</Text><Text style={T.small}>{openingLine(o)}</Text></View>)}
   </Card>;
 }
 
@@ -50,28 +51,28 @@ export function EmergencyInfo() {
   const remove = async () => { if (!sure) return setSure(true); if (busy) return; setBusy(true);
     try { await call('DELETE', '/me/emergency-info'); fill(null); setSure(false); show('Deleted. Nothing is kept.'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   // Turned off by LoopVib: nothing can be added, but what someone saved can always be deleted.
-  if (!on) return <Screen><Header title="Emergency info" />{info === undefined ? <LoadState loading={!err} err={err} onRetry={load} /> : info ? <><Text style={T.body}>This is turned off now. What you saved is still kept, encrypted. You can delete it.</Text>
+  if (!on) return <Screen><Header title={$t("app.screens.EmergencyInfo.emergency_info", "Emergency info")} />{info === undefined ? <LoadState loading={!err} err={err} onRetry={load} /> : info ? <><Text style={T.body}>{$t("app.screens.EmergencyInfo.this_is_turned_off_now_what_you_saved_is", "This is turned off now. What you saved is still kept, encrypted. You can delete it.")}</Text>
     <Btn title={sure ? 'Tap again to delete it for good' : 'Delete my emergency info'} disabled={busy} onPress={remove} style={{ marginTop: S.sm }} /></> : <NotReady always feature={"Emergency info is turned off."} why="LoopVib turned this off for now." />}<Openings show={show} />{toast}</Screen>;
   const setC = (i: number, k: keyof Contact, v: string) => setContacts(l => l.map((c, j) => (j === i ? { ...c, [k]: v } : c)));
-  return <Screen><Header title="Emergency info" sub="Optional · only for a real emergency" />
+  return <Screen><Header title={$t("app.screens.EmergencyInfo.emergency_info", "Emergency info")} sub={$t("app.screens.EmergencyInfo.optional_only_for_a_real_emergency", "Optional · only for a real emergency")} />
     <Card style={{ marginBottom: S.sm, borderColor: C.danger }}><Text style={{ fontWeight: '700', color: C.danger }} accessibilityRole="alert">{CALL_112}</Text></Card>
     {info === undefined ? <LoadState loading={!err} err={err} onRetry={load} /> : <>
       <Card style={{ marginBottom: S.sm }}><Text style={T.small}>{NOTICE}</Text>
         {!info ? <View style={{ marginTop: S.sm }}><Chip label={agreed ? 'I agree' : 'Tap to agree'} icon="check" active={agreed} onPress={() => setAgreed(a => !a)} /></View> : null}</Card>
       <Card style={{ marginBottom: S.sm }}>
-        <Text style={T.h3}>Emergency contacts (up to 2)</Text>
+        <Text style={T.h3}>{$t("app.screens.EmergencyInfo.emergency_contacts_up_to_2", "Emergency contacts (up to 2)")}</Text>
         {contacts.map((c, i) => <View key={i} style={{ marginTop: S.sm }}>
           <Field label={`Contact ${i + 1} name`} value={c.name} onChangeText={v => setC(i, 'name', v)} maxLength={60} />
-          <Field label="Relation (for example father, friend)" value={c.relation} onChangeText={v => setC(i, 'relation', v)} maxLength={30} />
-          <PhoneField label="Mobile number" value={c.phone} onChange={v => setC(i, 'phone', v)} />
+          <Field label={$t("app.screens.EmergencyInfo.relation_for_example_father_friend", "Relation (for example father, friend)")} value={c.relation} onChangeText={v => setC(i, 'relation', v)} maxLength={30} />
+          <PhoneField label={$t("app.screens.EmergencyInfo.mobile_number", "Mobile number")} value={c.phone} onChange={v => setC(i, 'phone', v)} />
         </View>)}
-        {contacts.length < 2 ? <Btn small kind="ghost" title="Add a second contact" onPress={() => setContacts(l => [...l, blank])} style={{ marginTop: S.sm }} /> : null}
+        {contacts.length < 2 ? <Btn small kind="ghost" title={$t("app.screens.EmergencyInfo.add_a_second_contact", "Add a second contact")} onPress={() => setContacts(l => [...l, blank])} style={{ marginTop: S.sm }} /> : null}
       </Card>
       <Card style={{ marginBottom: S.sm }}>
-        <Text style={T.h3}>Blood group (optional)</Text>
+        <Text style={T.h3}>{$t("app.screens.EmergencyInfo.blood_group_optional", "Blood group (optional)")}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginTop: S.xs }}>{BLOOD.map(b => <Chip key={b} label={b} active={blood === b} onPress={() => setBlood(x => (x === b ? null : b))} />)}</View>
-        <Field label="Medical notes (optional, for example allergies)" value={notes} onChangeText={setNotes} maxLength={300} multiline />
-        <Field label="City (optional)" value={city} onChangeText={setCity} maxLength={60} />
+        <Field label={$t("app.screens.EmergencyInfo.medical_notes_optional_for_example_aller", "Medical notes (optional, for example allergies)")} value={notes} onChangeText={setNotes} maxLength={300} multiline />
+        <Field label={$t("app.screens.EmergencyInfo.city_optional", "City (optional)")} value={city} onChangeText={setCity} maxLength={60} />
       </Card>
       <Btn title={busy ? 'Saving…' : 'Save'} disabled={busy} onPress={save} />
       {info ? <Btn kind="ghost" title={sure ? 'Tap again to delete it for good' : 'Delete my emergency info'} disabled={busy} onPress={remove} style={{ marginTop: S.sm }} /> : null}

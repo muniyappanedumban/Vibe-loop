@@ -63,6 +63,24 @@ def test_nobody_pays_twice(client, admin, riya):
     r = client.post("/money/subscribe", json={"planId": "plan_ads"}, headers=riya); assert r.status_code == 409 and "already" in r.json()["detail"]
     with SessionLocal() as db: assert db.query(M.Order).filter_by(user_id=uid, kind="subscription").count() == 0 and AP.covered(db, db.get(M.User, uid), "plan_big") is None
 
+def test_a_payment_that_waits_is_told_in_the_payment_pages_words(client, admin, riya):
+    from app import pay_direct as D, pay_words as W
+    plan(); set_features(client, admin, adsManagerPlan=True, businessPlans=True); biz(client, admin, riya); uid = client.get("/me", headers=riya).json()["id"]; n = [0]; own = dict(provider=D.PROVIDER, provider_ref=None, pay_url=None)
+    def begun(status="created", age=0, utr=None, **k):
+        n[0] += 1; oid = f"ord_adswait{n[0]}"
+        with SessionLocal() as db:
+            db.query(M.Order).filter(M.Order.id.like("ord_adswait%")).delete(synchronize_session=False)
+            db.add(M.Order(**{**dict(id=oid, user_id=uid, kind="subscription", ref_id="plan_ads", amount=10000, currency="INR", status=status, provider="razorpay", provider_ref=f"pl_{oid}", pay_url="https://pay.test/x", test_mode=False, at=M.now_ms() - age, note=""), **k}))
+            if utr: db.merge(M.KV(ns=D.NS, key=oid, value={"utr": "123456789012", "uid": uid, "amount": 10000, "state": utr, "at": M.now_ms()}))
+            db.commit()
+        return look(client, riya)["waiting"]
+    w = begun(); assert (w["phase"], w["payUrl"], w["amount"], w["canCancel"]) == ("unpaid", "https://pay.test/x", 10000, True)
+    for w, phase in ((begun(**own), "unpaid"), (begun(utr="waiting", **own), "utr"), (begun(utr="refused", **own), "utr_refused"), (begun("unknown"), "checking"), (begun("unknown", age=9 * DAY), "unsure")):
+        assert (w["phase"], w["title"], w["payUrl"]) == (phase, W.WORDS[phase][0], None) and "{" not in w["say"] and w["canCancel"] == (phase in ("unpaid", "utr_refused")), w      # nothing to open again, and the plan isn't offered a second time meanwhile
+    begun(**own); oid = f"ord_adswait{n[0]}"; assert client.post(f"/me/orders/{oid}/cancel", headers=riya, json={}).status_code == 200 and look(client, riya)["waiting"] is None and [p["id"] for p in look(client, riya)["plans"]] == ["plan_ads"]      # cancelled: the plans can be chosen again
+    assert begun(age=9 * DAY) is None and begun("failed") is None and begun("paid") is None      # a page that closed isn't in the way of a new payment
+    seen = client.get("/me/orders?kind=subscription", headers=riya).json()["orders"]; assert [o["id"] for o in seen if o["id"].startswith("ord_adswait")] == [f"ord_adswait{n[0]}"] and {o["kind"] for o in seen} == {"subscription"}
+
 def test_running_ads_stop_safely_when_the_plan_ends(client, admin, riya):
     plan(); set_features(client, admin, adsManagerPlan=True, businessPlans=True); biz(client, admin, riya); uid = client.get("/me", headers=riya).json()["id"]; sub(uid)
     with SessionLocal() as db:

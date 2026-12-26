@@ -1,25 +1,27 @@
 // Message plans and the week of a business (features.bizMessagePlan, bizWeek; both OFF), and the customer's own list of businesses that may write (always reachable).
 // Nothing goes out from a phone: a second person says yes, then the server sends to people who agreed, at their own quiet times not at all.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { linkInk } from '../lib/linkInk';
 import { Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { C, S, T } from '../theme/tokens';
+import { S, T } from '../theme/tokens';
 import { Btn, Chip, Field, Header, LoadState, Row, Screen, ToggleRow, useToast } from '../components/UI';
 import { Card } from '../components/CompactCard';
 import { call } from '../lib/api';
 import { t as $t, useSwitch } from '../lib/config';
 import { When } from './Lift';
 import { dayKeys, newId, nextHalf, waitsWord, type Item, type Plan, type Plans, type Week } from '../lib/businessPlans';
+import { dateTime, date } from '../lib/locale';
 
 const K = 'app.screens.BusinessPlans.';
 const wrap = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: S.sm }; const gap = { marginBottom: S.md };
 const failed = (e: any) => e?.message ?? $t(K + 'failed', 'Not done. Try again.');
-const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
-const day = (ms: number) => new Date(ms).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', day: 'numeric', month: 'short' });
+const when = (ms: number) => dateTime(new Date(ms), { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const day = (ms: number) => date(new Date(ms), { weekday: 'long', day: 'numeric', month: 'short' });
 
 function useThing<D>(on: boolean, path: string) {
   const { toast, show } = useToast(); const [d, setD] = useState<D | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const last = useRef(path); last.current = path;
-  const load = useCallback(() => { if (on) call<D>('GET', path).then(x => { if (last.current === path) { setD(x); setErr(null); } }).catch(e => { if (last.current === path) setErr(failed(e)); }); }, [on, path]);
+  const load = useCallback(() => { setErr(null); if (on) call<D>('GET', path).then(x => { if (last.current === path) { setD(x); setErr(null); } }).catch(e => { if (last.current === path) setErr(failed(e)); }); }, [on, path]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
   const act = async (f: () => Promise<void>) => { if (busy) return; setBusy(true); try { await f(); } catch (e) { show(failed(e), 'err'); load(); } finally { setBusy(false); } };
   return { toast, show, d, setD, err, busy, load, act };
@@ -97,7 +99,7 @@ export function BusinessWeek({ navigation }: any) {
   return <Page title={title} sub={$t(K + 'week_sub', 'Posts, ads, messages and banners')} toast={x.toast}>
     {!d ? <LoadState loading={!x.err} err={x.err ?? undefined} onRetry={x.load} /> : <>
       <View style={[wrap, gap, { alignItems: 'center' }]}><Btn small kind="ghost" title={$t(K + 'before', 'Week before')} onPress={() => setFrom(d.from - 1)} /><Btn small kind="ghost" title={$t(K + 'after', 'Next week')} onPress={() => setFrom(d.until)} /></View>
-      {days.map(g => <Card key={g.at} style={gap}><Text style={T.h3} accessibilityRole="header">{day(g.at)}</Text>{g.festivals.map(f => <Text key={f.name} style={[T.small, { color: C.violet }]}>{f.name}</Text>)}
+      {days.map(g => <Card key={g.at} style={gap}><Text style={T.h3} accessibilityRole="header">{day(g.at)}</Text>{g.festivals.map(f => <Text key={f.name} style={[T.small, { color: linkInk() }]}>{f.name}</Text>)}
         {g.items.length ? g.items.map(i => <Row key={i.kind + i.id} title={i.title || KIND(i.kind)} sub={[KIND(i.kind), stateWord(i.state), waitsWord(i.waits, { you: $t(K + 'n_you', 'you decide'), second: $t(K + 'n_second', 'a second person says yes'), staff: $t(K + 'n_staff', 'LoopVib says yes') })].filter(Boolean).join(' · ')} onPress={() => navigation.navigate(i.route, i.params)} />)
           : <Text style={T.small}>{$t(K + 'free', 'Nothing planned')}</Text>}</Card>)}</>}
   </Page>;

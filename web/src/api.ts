@@ -1,7 +1,13 @@
 /** Adworks web — API client. Uses the shared LoopVib identity (/auth/login, /auth/mfa/verify): no second credential system.
  *  The token lives in sessionStorage only (closing the tab signs out), never localStorage. The server authorises every call;
  *  nothing here decides prices, entitlements or whether a payment succeeded. */
+import { refusal } from './plainError';
+import { whyNoFile } from './fileSay';
+import { ask as askOwn } from './ask';
+import { mayOffer, offerSwitch } from './rajiSwitch';
 import { after401, makeRefresher, sendFresh, type RefreshDeps } from './tokenRefresh';
+import type { SavedVersion } from './creativeModel';
+import type { FreeOf, Say, Words } from './freeAdsModel';
 export const API_URL: string = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') || 'http://localhost:8787';
 export const WEB_APP_URL: string = (import.meta.env.VITE_WEB_APP_URL as string | undefined) || '/app/';
 const KEY = 'vibeloop.adworks.token';
@@ -55,7 +61,14 @@ async function confirmed(n: StepUpNeed, began: string | null): Promise<string> {
   return t;
 }
 
-export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown; onHeaders?: (h: Headers) => void } = {}, stepUp?: string, retried = false): Promise<T> {
+/** What is switched on is asked by many parts of one page: they share one answer for half a minute (per sign-in). A failed one is asked again. */
+const CONFIG = '/app-config'; let config: { tok: string | null; at: number; p: Promise<unknown> } | null = null;
+export function api<T = unknown>(path: string, opts: { method?: string; body?: unknown; onHeaders?: (h: Headers) => void; offered?: boolean } = {}, stepUp?: string, retried = false): Promise<T> {
+  if (path !== CONFIG || opts.method || opts.onHeaders || stepUp || retried) return ask1<T>(path, opts, stepUp, retried);
+  const tok = getToken(); if (config && config.tok === tok && Date.now() - config.at < 30_000) return config.p as Promise<T>;
+  const p = ask1<T>(path); const mine = { tok, at: Date.now(), p }; config = mine; p.catch(() => { if (config === mine) config = null; }); return p;
+}
+async function ask1<T = unknown>(path: string, opts: { method?: string; body?: unknown; onHeaders?: (h: Headers) => void; offered?: boolean } = {}, stepUp?: string, retried = false): Promise<T> {
   const headers: Record<string, string> = {};
   const tok = getToken();
   if (tok) headers.Authorization = `Bearer ${tok}`;
@@ -78,10 +91,10 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
       return api<T>(path, opts, await confirmed(need, tok), retried);
     }
     const d = (data as { detail?: unknown } | null)?.detail;
-    const msg = typeof d === 'string' ? d
-      : Array.isArray(d) ? d.map((x: { msg?: string }) => x.msg ?? JSON.stringify(x)).join('; ')
-      : d && typeof d === 'object' && 'message' in d ? String((d as { message: unknown }).message)
-      : `Request failed (${res.status})`;
+    const msg = refusal(res.status, d);
+    const sw = res.headers.get('x-raji-switch');      // the person's own RAJI switch is off: offered in one press, then this goes on
+    if (!opts.offered && mayOffer(opts.method ?? 'GET', path, res.status, sw)
+      && await offerSwitch(sw, msg, askOwn, (p, body) => api(p, { method: 'PUT', body })) && (getToken() === tok || refresh.rotated.get(tok ?? '') === getToken())) return api<T>(path, { ...opts, offered: true }, stepUp, retried);
     const wrong = (data as { code?: string } | null)?.code === 'step_up_wrong';   // a wrong password in the sheet isn't a sign-out; an expired token is
     if (res.status === 401 && !wrong) {      // refresh once and send again, or sign out once (a late answer to an earlier sign-in ends nobody else's)
       const code = (d && typeof d === 'object' ? (d as { code?: unknown }).code : undefined);
@@ -104,7 +117,7 @@ export async function download(path: string, filename: string, stepUp?: string):
   if (!res.ok) {
     const data = await res.json().catch(() => null), need = needOf(res.status, data);
     if (need && !stepUp) return download(path, filename, await confirmed(need, began));
-    throw new ApiError(need?.message ?? (typeof data?.detail === 'string' ? data.detail : `Download failed (${res.status})`), res.status);
+    throw new ApiError(need?.message ?? whyNoFile(res.status, data?.detail), res.status);
   }
   saveBlob(await res.blob(), filename);
 }
@@ -121,9 +134,10 @@ export interface Advertiser { id: string; advertiserType?: 'normal' | 'professio
   policy?: { minBudget: number; minTopup: number; cpmRate: number; placements: string[]; /** goals the admin switched off for new campaigns */ goalsOff?: string[]; radius?: { enabled?: boolean; minKm?: number; maxKm?: number; map?: { url: string; credit?: string } | null } } }
 export interface Campaign { id: string; name: string; type: string; objective: string; postId: string | null; creative: Record<string, unknown>; pricing: string;
   budget: number; dailyCap: number | null; startAt: number; endAt: number; targeting: Record<string, unknown>; placements: string[]; status: string;
-  reviewNote: string | null; spent: number; remaining: number; impressions: number | null; clicks: number | null; /** null: too few people to show */ ctr: number | null; cpmRate: number | null; at: number; /** shop_ads.state_of, while adsHold is on */ state?: { key: string; label: string; by?: string; until?: number; nextAt?: number; reason?: string; heldMs?: number } }
+  reviewNote: string | null; spent: number; remaining: number; impressions: number | null; clicks: number | null; /** null: too few people to show */ ctr: number | null; cpmRate: number | null; at: number; /** shop_ads.state_of, while adsHold is on */ state?: { key: string; label: string; by?: string; until?: number; nextAt?: number; reason?: string; heldMs?: number };
+  /** the state in one plain word (shop_ads.say) */ say?: Say; /** "Free ad" or "Gift from LoopVib" */ label?: string; free?: FreeOf }
 export interface Report extends Campaign { reach: number | null; reachNote: string; refunded: number; metricsNote: string; invalid?: { total: number | null; byReason: Record<string, number> }; byDay: { day: string; impressions: number; clicks: number; spend: number }[] }
-export interface Creative { id: string; campaignId?: string; format: string; title: string; body: string; cta: string; url: string; status: string; reviewNote?: string | null; media?: { url?: string; view?: string }[]; leadForm?: unknown }
+export interface Creative extends Words { id: string; campaignId?: string; format: string; title: string; body: string; cta: string; url: string; status: string; reviewNote?: string | null; media?: SavedVersion['media']; leadForm?: SavedVersion['leadForm']; style?: string | null; event?: SavedVersion['event']; group?: { id: string } | null; job?: { id: string } | null; shop?: SavedVersion['shop']; service?: { id: string } | null; /** the dates of this one version (ads_dates) */ showFrom?: number | null; showUntil?: number | null }
 export interface Invoice { id: string; number: string; kind: string; month: string; fy: string; gross: number; taxable: number; cgst: number; sgst: number; igst: number; tax: number;
   taxInvoice: boolean; buyerGstin: string; placeOfSupply: string; dueAt: number | null; at: number;
   seller?: { legalName: string; gstin: string; stateCode: string; address: string }; buyer?: { name: string; address: string; gstin: string }; sac?: string;
@@ -137,9 +151,12 @@ export const FORMATS = ['image', 'video', 'carousel', 'blink', 'flick', 'click_t
 export const TEXT_STYLES = ['classic', 'bold', 'spotlight', 'minimal', 'announcement', 'offer', 'hiring', 'event'] as const;
 export const CTAS = ['Learn more', 'Shop now', 'Sign up', 'Book now', 'Contact us', 'Message us', 'Download', 'Get offer', 'Apply now', 'Watch more', 'Join group', 'Order now', 'Install', 'See the job'] as const;
 export { GOALS } from './goals';  // R90: the goals list lives in goals.ts (same as the server's ads_goals.OBJECTIVES)
-export const PLACEMENTS = ['feed', 'explore', 'flicks', 'blinks'] as const;  // Glow
+export const PLACEMENTS = ['feed', 'explore', 'flicks', 'blinks', 'search', 'video_pre', 'video_post'] as const;
+export const PLACE_LABEL: Record<string, string> = { feed: 'Home feed', explore: 'Explore', flicks: 'Between short videos', blinks: 'Between stories', search: 'Search results', video_pre: 'Before a video (skippable)', video_post: 'After a video' };  // Glow
 // Owner decision 28 Nov: Hush placements exist behind separate admin switches (default OFF); never in threads, calls or Vault.
 export const HUSH_PLACEMENTS = [['hush_inbox', 'Chat list row'], ['hush_moods', 'Between Moods'], ['hush_channels', 'Channels discovery'], ['hush_directory', 'Business directory']] as const;
+/** Places in words, for a line that names them. */
+export const placeNames = (ps: string[]) => ps.map(p => PLACE_LABEL[p] ?? HUSH_PLACEMENTS.find(h => h[0] === p)?.[1] ?? p).join(', ');
 
 // ---------- formatting: INR from integer paise, dates in IST ----------
 const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { KIT } from '../App';
 import { PrivacyDue } from './CareCards';
 import { api, useApi } from '../api';
+import { codeWord } from '../plainWords';
 /** Counts by kind as words: "messages 12, drafts 3". */
 const plain = (v: unknown): string => v && typeof v === 'object' && !Array.isArray(v) ? (Object.entries(v as Record<string, unknown>).map(([k, n]) => `${k} ${typeof n === 'object' ? JSON.stringify(n) : String(n)}`).join(', ') || 'nothing') : String(v ?? 'nothing');
 
@@ -35,7 +36,7 @@ export function Retention() {
         {msg ? <p className="small">{msg}</p> : null}
         {!pol.data ? <p className="muted">{pol.error ?? 'Loading…'}</p> : (
           <table><tbody>{([...Object.keys(LABEL), ...Object.keys(pol.data.modules ?? {})] as DayKey[]).map(k => { const mod = pol.data!.modules?.[k];
-            return <tr key={k}><td>{mod?.label ?? LABEL[k]}{mod ? <div className="muted small">{mod.module} · {mod.live ? 'applies now' : 'takes effect when this module ships'}</div> : null}</td>
+            return <tr key={k}><td>{mod?.label ?? LABEL[k]}{mod ? <div className="muted small">{codeWord(mod.module)} · {mod.live ? 'applies now' : 'takes effect when this module ships'}</div> : null}</td>
               <td><input type="number" min={0} max={3650} value={edit[k] ?? (pol.data![k] ?? 0)} onChange={e => setEdit({ ...edit, [k]: Number(e.target.value) })} aria-label={mod?.label ?? LABEL[k]} /></td></tr>; })}</tbody></table>)}
         <div className="row mt"><button className="btn sm prism" disabled={!Object.keys(edit).length} onClick={save}>Save</button>
           <button className="btn sm ghost" onClick={() => run(true)}>Dry run</button><button className="btn sm ghost" onClick={() => run(false)}>Purge now</button></div>

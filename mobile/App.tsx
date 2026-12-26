@@ -1,5 +1,7 @@
 import { DialogHost } from './src/components/Dialog';
+import { noteOpened, loadOpened } from './src/lib/recentOpened';
 import { LeaveDialog } from './src/components/LeaveDialog';
+import { onePageBack } from './src/lib/onePageBack';
 import { tabAlias, canonicalTab, isTab } from './src/lib/tabs';
 import { useSkyline } from './src/theme/skylineHooks';
 import { LaunchSplash, splashFor, ModuleSplash } from './src/components/LaunchSplash';
@@ -13,7 +15,7 @@ import { useRealtime } from './src/lib/realtime';
 import { Platform, View, AppState, useWindowDimensions, Text, Pressable, Image, Linking, Animated } from 'react-native';
 import { openIncoming } from './src/lib/links';
 import { HomeWidgetHost } from './src/components/HomeWidget';
-import { RajiSide } from './src/components/RajiSide';
+import { RajiDot, RajiSide } from './src/components/RajiSide';
 import { allowedWebTarget, allowedWebTab, webParams, startScreen } from './src/lib/webTarget';
 import { StatusBar } from 'expo-status-bar';
 import { isDark } from './src/theme/appearance';
@@ -45,6 +47,9 @@ import { startComfortSync } from './src/lib/comfortSync';
 import { WellbeingNudge } from './src/components/WellbeingNudge';
 import { KindNudge } from './src/components/KindNudge';
 import { LowBatteryHost } from './src/components/LowBattery';
+import { ButtonTipHost } from './src/components/ButtonTips';
+import { LightSignalHost } from './src/components/LightSignal';
+import { PictureWordsHost, PictureWords } from './src/engines/PictureWords';
 import { BlockedPost } from './src/components/BlockedPost';
 import { useConfig, loadConfig, navItems, limit, feature, t as $t } from './src/lib/config';
 import { pickTab, restoredTab, rememberTab, startRecovery, bootOk, READY_MS } from './src/lib/recovery';
@@ -56,8 +61,10 @@ import { startFocusRing } from './src/lib/focusRing';
 import { ConsentGate } from './src/components/ConsentGate';
 import { AdsAboutHost } from './src/components/AdsAbout';   // small-shop ads, OFF
 import { LocationConsentHost } from './src/components/LocationConsentHost';   // R144, strict OFF
-import { AnnouncementHost } from './src/components/AnnouncementHost';
+import { AnnouncementHost, PastAnnouncements } from './src/components/AnnouncementHost';
+import { SendFeedback } from './src/components/FeedbackPrompt';
 import { InAppHost } from './src/components/InAppHost';
+import { LinkSheetHost } from './src/components/LinkSheet';
 import { LiveShareHost } from './src/chat/LiveLocation';   // live location in a chat (liveLocation OFF): the bar while one shares
 import { DriverPlaceHost } from './src/shop/DriverScreens';
 import { HelpHost } from './src/screens/HelpNow';
@@ -108,7 +115,7 @@ import { landOn } from './src/lib/sides';
 import { pageFor } from './src/lib/pushOpen';
 import { ADDON_SCREENS } from './src/screens/extras/index';
 import { MenuHost } from './src/components/MenuHost';
-import { AppErrorBoundary, openStore, SlowNetworkPill, UpdateNote } from './src/components/SystemStates';
+import { AppErrorBoundary, openStore, SlowNetworkPill, UpdateNote, MaintenanceSoon } from './src/components/SystemStates';
 import { StepUpHost } from './src/components/StepUpHost';
 import { AskQuality } from './src/components/AskQuality';
 import { Downloads } from './src/screens/Downloads';
@@ -118,7 +125,7 @@ import { PlayerHost } from './src/components/PlayerHost';   // the media player 
 import { MakeTab } from './src/screens/MakeStart';
 import { Home, Motion, Sparks } from './src/screens/Social';
 import { NewPost } from './src/screens/Studio';
-import { FlashHost } from './src/components/FlashHost';
+import { FlashHost } from './src/components/FlashHost'; import { flash } from './src/lib/flash';
 import { Search } from './src/screens/Connect';
 import { PostDetail, Scheduled, EditPost } from './src/screens/PostMedia';
 import { LifeReel } from './src/screens/LifeReel';
@@ -134,6 +141,7 @@ import { LearnRouteHome, LearnRouteList, LearnRouteDetail } from './src/learn/Le
 import { HushCatchUp } from './src/chat/screens/HushCatchUp';
 import { startImportantDigest } from './src/chat/importantDigest';
 import { startMyDayReminders } from './src/lib/myDayReminders';
+import { startMomentBell } from './src/lib/momentBell';
 import { startStyleWeekly } from './src/lib/styleWeekly';
 import { PostQr } from './src/screens/PostQr';
 import { InviteLink } from './src/screens/InviteLink';
@@ -166,6 +174,10 @@ import { TravelPlace, TravelList, TravelSettings } from './src/screens/Travel';
 import { Trips, Trip } from './src/screens/Trips';
 import { TravelGuide } from './src/screens/TravelGuide';
 import { CityMap } from './src/screens/CityMap';
+import { TripStory } from './src/screens/TripStory';
+import { TrustedContacts } from './src/screens/TrustedContacts';
+import { GlowNearby } from './src/screens/GlowNearby';
+import { StudioExtras } from './src/screens/StudioExtras';
 import { Spotlight } from './src/screens/Spotlight';
 import { VibeId } from './src/screens/VibeId';
 import { Constellation } from './src/screens/Constellation';
@@ -180,16 +192,49 @@ import { MakeCamera } from './src/screens/MakeCamera';
 import { ForgeTeam } from './src/screens/ForgeTeam';
 import { CreatorTeam } from './src/screens/CreatorTeam';
 import { ScriptTogether } from './src/screens/ScriptTogether';   // L1257 (scriptTogether, OFF)   // L1557 (creatorTeams, OFF)
-import { StickerStore } from './src/screens/StickerStore';   // L199 (stickerStore, OFF)
+import { StickerStore } from './src/screens/StickerStore';
+import { Sites } from './src/screens/Sites';
+import { MyLinks } from './src/screens/MyLinks';   // links: card look, read later, short links, stats, dead links (each OFF)
+import { WebExtras } from './src/components/WebExtras';   // web: keys, desktop notices, text size (each OFF)   // LoopVib Sites (sites, OFF)   // L199 (stickerStore, OFF)
+import { HandyRoot } from './src/handy/live/Root'; import { pageOpened } from './src/handy/live/speed';
+import { HandyHome, HandyAnswer } from './src/handy/Hub';   // Handy answers (owner 26 Dec; every one OFF, backend/app/handy.py)
+import { TownAsk, NearNow, CartHere, AreaCuts, BloodHelp } from './src/ideas/Town';   // 21 new features (owner 26 Dec; each OFF, backend/app/ideas26.py)
+import { ElderCare, StoryBook, SkillPairs, CapsulePair } from './src/ideas/Family';
+import { KolamMaker } from './src/engines/Kolam';   // new engines (owner 26 Dec; each OFF, backend/app/engines26.py)
+import { BeatMaker } from './src/engines/Beat';
+import { FairDraw } from './src/engines/Draw';
+import { GameMaker } from './src/engines/Games';
+import { StreetIssues } from './src/engines/Street';
+import { TownWall } from './src/engines/Wall';
+import { CalmSounds } from './src/engines/Calm';
+import { MathSteps } from './src/engines/Maths';
+import { SwaraTutor } from './src/engines/Swara';
+import { SoundAlert } from './src/engines/SoundAlert';
+import { StudyDecks } from './src/engines/Decks';
+import { StarMap } from './src/engines/Stars';
+import { PoseCoach } from './src/engines/Pose';
+import { KnowIt } from './src/engines/Know';
+import { HandWrite } from './src/engines/Write';
+import { NearChat } from './src/engines/Near';
+import { LiveWall } from './src/engines/LiveWall';
+import { MakeSpace } from './src/engines/Space';
+import { PhotoColours } from './src/engines/Colours';
+import { SpinMake } from './src/engines/Spin';
+import { MistMap } from './src/engines/Mist';
+import { EditedSigns } from './src/engines/EditedSigns';
+import { CrossPost, CrossInbox, CreditAsks, ShopWords, WaButton, PostTimes } from './src/ideas/Post';
+import { GroupPlan } from './src/ideas/GroupPlan';
+import { VoiceMode } from './src/ideas/VoiceMode';
 import { DropSeries } from './src/screens/DropSeries';   // L850 (dropSeries, OFF)
 import { GreenScreen } from './src/screens/GreenScreen';
 import { SlowMagic } from './src/screens/SlowMagic';
 import { FaceTints } from './src/screens/FaceTints';
+import { Engines } from './src/screens/Engines';
 import { PlaceBlinks } from './src/screens/PlaceBlinks';
 import { VibeControl } from './src/screens/VibeControl';
 import { VibePulse } from './src/screens/VibePulse';
 import { ContentHub, PageView, Blog, SpeakUp, CreatorProfile, ProductView } from './src/screens/Hub';
-import './src/lib/outbox';
+import './src/lib/outbox'; import { startSentPosts } from './src/lib/postSent';
 import { leftAt, reopenLast } from './src/lib/resumeScreen';
 import { ChatMe, ChangeHandle, ChatSecurity, LanguageRegion, BubbleMojiGallery, Accounts } from './src/chat/screens/Me';
 import * as Hush from './src/chat/screens/HushSettings';
@@ -214,9 +259,10 @@ let webBack = false, webKey = '';
 if (Platform.OS === 'web' && typeof window !== 'undefined') window.addEventListener('popstate', () => { if (navRef.isReady() && navRef.canGoBack()) { webBack = true; navRef.goBack(); } });
 const webStep = () => { if (Platform.OS !== 'web' || typeof window === 'undefined') return; const k = JSON.stringify(navRef.getCurrentRoute()?.key ?? '');
   if (k === webKey) return; const first = !webKey; webKey = k; if (webBack) { webBack = false; return; } if (!first) window.history.pushState(window.history.state, ''); };
-const trackRoute = () => { webStep(); const r = navRef.getCurrentRoute(); leftAt(r?.name ?? null); useRoute.setState({ name: canonicalTab(r?.name ?? null), module: useSession.getState().module === 'chat' ? 'chat' : 'social' }); };
+const trackRoute = () => { webStep(); const r = navRef.getCurrentRoute(); pageOpened(r?.name); if ((useConfig.getState().cfg.features as any).recentOpened === true && useSession.getState().activeId && r?.name && !isTab(SOCIAL_TABS, tabAlias(r.name)) && !isTab(CHAT_TABS, tabAlias(r.name))) noteOpened(r.name, r.params as any); leftAt(r?.name ?? null); useRoute.setState({ name: canonicalTab(r?.name ?? null), module: useSession.getState().module === 'chat' ? 'chat' : 'social' }); };
 setNavigator((route, params) => { try { const r = tabAlias(route); if (isTab(SOCIAL_TABS, r)) (navRef as any).navigate('Main', { screen: r, params }); else if (isTab(CHAT_TABS, r)) { const page = pageFor(r, navItems(useConfig.getState().cfg, 'chat').map(i => i.key)); if (page) (navRef as any).navigate(page, params); else (navRef as any).navigate('ChatMain', { screen: r, params }); } else (navRef as any).navigate(route, params); } catch {} });
 useSession.subscribe(s => useRoute.setState({ module: s.module === 'chat' ? 'chat' : 'social' }));
+{ let was: string | null | undefined = useSession.getState().activeId; loadOpened(was ?? ''); useSession.subscribe(s => { if (s.activeId !== was) { was = s.activeId; loadOpened(s.activeId ?? ''); } }); }   // 26 Dec: Recently opened, per account
 
 // V2 §0.2 tab keys (Today/Spaces/Me, Inbox/Rooms/Work/VaultTab/HushMe) appear only when the server sends them (features.navV2).
 /** vl9 13 Dec: under Skyline the bar follows the Skyline mode (dark and glass draw a dark ground), else the appearance. */
@@ -236,12 +282,15 @@ const STACK: Record<string, React.ComponentType<any>> = {
   LearnRouteHome, LearnRouteList, LearnRouteDetail,      // R186 Learn Route (learnRoute + learnRouteMobile, OFF; the server decides)
   AdsMore: adsScreens.AdsMore, AdsCreatives: adsScreens.AdsCreatives, AdsReports: adsScreens.AdsReports, AdsLibrary: adsScreens.AdsLibrary, AdsAi: adsScreens.AdsAi, AdsLearn: adsScreens.AdsLearn, AdsNotifications: adsScreens.AdsNotifications,
   HushSettings: needs('hushSettings', Hush.HushSettings), HushProfile: needs('hushSettings', Hush.HushProfile), HushPrivacy: needs('hushSettings', Hush.HushPrivacy), HushBlocked: needs('hushSettings', Hush.HushBlocked), HushNotifications: needs('hushSettings', Hush.HushNotifications), HushChats: needs('hushSettings', Hush.HushChats), HushArchive: needs('hushSettings', Hush.HushArchive), HushCalls: needs('hushSettings', Hush.HushCalls), HushSecurity: needs('hushSettings', Hush.HushSecurity), HushStorage: needs('hushSettings', Hush.HushStorage), HushAbout: needs('hushSettings', Hush.HushAbout), HushVault, BlinkChain, WatchParty, Personas, Drafts,
+  KolamMaker: needs('kolamMaker', KolamMaker), BeatMaker: needs('beatMaker', BeatMaker), FairDraw: needs('fairDraw', FairDraw), GameMaker: needs('gameMaker', GameMaker), StreetIssues: needs('streetIssues', StreetIssues), TownWall: needs('townWall', TownWall), KnowIt: needs('knowIt', KnowIt), HandWrite: needs('handWrite', HandWrite), NearChat: needs('nearbyMesh', NearChat), LiveWall: needs('liveWallpaper', LiveWall), PoseCoach: needs('poseCoach', PoseCoach), CalmSounds: needs('calmSounds', CalmSounds), MathSteps: needs('mathSteps', MathSteps), SwaraTutor: needs('swaraTutor', SwaraTutor), SoundAlert: needs('soundAlert', SoundAlert), StudyDecks: needs('deckShare', StudyDecks), StarMap: needs('starMap', StarMap), MakeSpace: needs('spaceSaver', MakeSpace), PhotoColours: needs('photoColours', PhotoColours), SpinMake: needs('spinView', SpinMake), MistMap: needs('exploreFog', MistMap), EditedSigns: needs('editedSigns', EditedSigns), PictureWords: needs('pictureWords', PictureWords), Handy: needs('handy', HandyHome), HandyAnswer: needs('handy', HandyAnswer),   // Handy answers: all of them, and one
+  TownAsk: needs('askTown', TownAsk), NearNow: needs('nearNow', NearNow), CartHere: needs('cartHere', CartHere), AreaCuts: needs('areaCuts', AreaCuts), BloodHelp: needs('bloodHelp', BloodHelp), GroupPlan: needs('chatPlan', GroupPlan), ElderCare: needs('elderCare', ElderCare), StoryBook: needs('storyBook', StoryBook), SkillPairs: needs('skillPairs', SkillPairs), CapsulePair: needs('capsulePair', CapsulePair), CrossPost: needs('crossPost', CrossPost), CrossInbox: needs('crossInbox', CrossInbox), CreditAsks: needs('creditRepost', CreditAsks), ShopWords: needs('shopWords', ShopWords), WaButton: needs('waTaps', WaButton), PostTimes: needs('bestTime', PostTimes), VoiceMode: needs('voiceMode', VoiceMode),   // owner 26 Dec: 21 new features (each OFF)
   ProfessionDocs: needs('professionPlans', ProfessionDocs),   // audit #37 (professionPlans + trust, OFF)
   PublishPreview: needs('publishRules', PublishPreview),   // R187 s18: per-destination preview (publishRules, OFF)
+  PastAnnouncements: needs('pastAnnouncements', PastAnnouncements), SendFeedback: needs('feedbackAnytime', SendFeedback),   // 26 Dec UX gaps 10 and 12 (both OFF)
   InviteLink: needs('inviteAttribution', InviteLink), PostQr: needs('postQr', PostQr), SendToDevices: needs('deviceHandoff', SendToDevices), QrPairApprove: needs('qrPair', QrPairApprove),   // owner 12 Dec (d): a post's QR and link (postQr, OFF)
   AccountHub: needs('newAuthUI', AccountHub), SecurityCenter, TwoFactor, Devices, AccountActivity, DeleteAccount, MyData, AccountStanding, IdCheck, JoinFee, GlowExtras, HushExtras, DailySpark, Capsules, Kudos, Pacts, HushTab, SafeArrival, ...ADDON_SCREENS,
   Notifications, Settings, Sparks, NewPost, Search, PostDetail, Scheduled, EditPost, LifeReel, Badges, PayoutDetails, AdPreferences, Business, BusinessCampaignNew, BusinessCampaign, BusinessBilling, BusinessLeads, BoostCreate, Boosts, BoostDetail, GuardianConsent, Nominee, Emoji, Growth, Trust, SettingsHub,
-  CreatorTeam: needs('creatorTeams', CreatorTeam), ScriptTogether: needs('scriptTogether', ScriptTogether), DropSeries: needs('dropSeries', DropSeries), StickerStore: needs('stickerStore', StickerStore), Downloads, MediaLibrary, LeadFormFill: needs('leadForms', LeadFormFill), GroupInvites, TravelPlace, TravelList, TravelSettings, CityMap: needs('travelMap', CityMap), Trips, Trip, TravelGuide, FaceTints: needs('faceLenses', FaceTints), Spotlight, Connections, VibeId, Constellation, VibeTrace, VibeCapsules, EchoChain, VibeArchive, VibeFlow, VibeStage, ForgeTeam, MakeCamera, GreenScreen, SlowMagic, PlaceBlinks, VibeControl: needs('vibeControl', VibeControl), VibePulse,
+  TripStory: needs('routeStory', TripStory), TrustedContacts: needs('trustedContacts', TrustedContacts), GlowNearby: needs('glowNearby', GlowNearby), StudioExtras: needs('studioExtras', StudioExtras), VouchAsk: needs('trustedContacts', TrustedContacts), CreatorTeam: needs('creatorTeams', CreatorTeam), ScriptTogether: needs('scriptTogether', ScriptTogether), DropSeries: needs('dropSeries', DropSeries), StickerStore: needs('stickerStore', StickerStore), Sites: needs('sites', Sites), MyLinks: needs('readLater|shortLinks|linkCardStyle|deadLinks|rjiLinkCheck', MyLinks), Downloads, MediaLibrary, LeadFormFill: needs('leadForms', LeadFormFill), GroupInvites, TravelPlace, TravelList, TravelSettings, CityMap: needs('travelMap', CityMap), Trips, Trip, TravelGuide, FaceTints: needs('faceLenses', FaceTints), Engines, Spotlight, Connections, VibeId, Constellation, VibeTrace, VibeCapsules, EchoChain, VibeArchive, VibeFlow, VibeStage, ForgeTeam, MakeCamera, GreenScreen, SlowMagic, PlaceBlinks, VibeControl: needs('vibeControl', VibeControl), VibePulse,
   FocusModes, Tasks, Notes, Calendar, Timers, PrivateUnlock, PrivateChatSettings,  // CAT10K M025/M036/M037/M028
   TrialVideos, Wellbeing, BlinkArchive, Highlights, CreatorInsights, PrivacyDashboard, Copyright, CopyrightReport, Nearby, Orbit, BlinkStickersEdit,
   // Creator Studio & classic screens — restored; each can be switched off in Admin → Screen Switches.
@@ -283,9 +332,10 @@ function GateOverlay() {
   );
 }
 export const STACK_SCREENS = Object.keys(STACK);
-startParity(navRef as any);
+startParity(navRef as any); startSentPosts(navRef as any);
 import('./src/lib/telemetry').then(m => m.startTelemetry()).catch(() => {});   // #381 aggregate telemetry: version, crash-free, module switches
 startGroupCalls(navRef as any);
+import { bootMark } from './src/lib/bootMarks';
 import('./src/lib/push').then(m => m.startPushAuto(navRef as any)).catch(() => {});   // push: auto re-register + tap-to-open
 // RAJI all day (rjiVoice247 + the person's voice247, both OFF): start or stop the "Hello RAJI" listener once signed in; quiet on failure.
 setTimeout(() => { Promise.all([import('./src/lib/rjiAlways'), import('./src/screens/RjiAi')]).then(([a, r]) => a.syncAlways(r.alwaysText(navRef as any))).catch(() => {}); }, 15_000);
@@ -345,6 +395,7 @@ const GlowSide = sideGate('social', SocialTabs), HushSide = sideGate('chat', Cha
 const qs = () => (Platform.OS === 'web' && typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null);
 
 export default function App() {
+  bootMark('appRender');
   const desk = useDesk();   // owner 15 Dec: on a wide browser pages opened on top keep the left rail (webDesk, OFF)
   const col = webCol(Platform.OS, useWindowDimensions().width, desk);   // owner 20 Dec: wide browser without the rail, one centred column for header, page and tab bar
   const [ready, setReady] = useState(false); const [splashDone, setSplashDone] = useState(false);
@@ -354,6 +405,7 @@ export default function App() {
   useEffect(() => startImportantDigest(), []);   // 034 (features.importantDigest, OFF)
   useEffect(() => startStyleWeekly(), []);   // My Style once a week (features.myStyle, OFF)
   useEffect(() => startMyDayReminders(), []);   // My Day (features.myDayReminders, OFF)
+  useEffect(() => startMomentBell(), []);   // the daily moment (features.dailyMoment, OFF)
   useEffect(() => startFocusRing(), []);   // 045 (features.focusRing, OFF)
   useEffect(() => startComfortSync(), []);   // P19 (features.comfortSync, OFF)
   useEffect(() => {
@@ -367,6 +419,7 @@ export default function App() {
     startWellbeingNudges();   // R4 reminders the person set themselves
     registerEngine();      // RAJI on the phone: only says the engine is there, nothing is opened or downloaded
     startUsageReporter();  // wellbeing minutes (admin switch: features.wellbeing)
+    import('./src/lib/safeWord').then(m => m.sendAlarm()).catch(() => {});      // an alarm that still waits for a connection
     const sub = AppState.addEventListener('change', s => { if (s === 'active') { loadConfig(); refresh(); } });
     // After sign-in, token restore or an account switch, fetch the signed-in config at once (the profile's language,
     // per-person switches): otherwise the pre-login config stays until the next refresh or a reload.
@@ -384,13 +437,15 @@ export default function App() {
   const target = rawTarget ? (allowedWebTab(tabAlias(rawTarget)) ?? rawTarget) : rawTarget;   // a config alias may only lead to another tab
   const chatRoot = landOn(modules, module === 'chat' ? 'chat' : 'social') === 'chat' && mode === 'online';
   const root = chatRoot ? 'ChatMain' : 'Main';
-  const initial = startScreen(target, mode, root);
+  const keyGone = Platform.OS === 'web' && mode === 'online' && !useSession.getState().token;      // a browser tab opened again
+  const initial = startScreen(target, mode, root, keyGone);
   const onReady = () => {
     // §18 deep links: a link that opened the app, and links tapped while it runs, go through the server's resolver.
     // vl9 13 Dec: vibeloop://open/Chats from the Glow side opened Home; a tab name goes through its tab stack (Main / ChatMain).
     const go = (route: string, params?: any) => { try { const r = tabAlias(route); if (isTab(SOCIAL_TABS, r)) (navRef as any).navigate('Main', { screen: r, params }); else if (isTab(CHAT_TABS, r)) (navRef as any).navigate('ChatMain', { screen: r, params }); else (navRef as any).navigate(route, params); } catch {} };
     Linking.getInitialURL().catch(() => null).then(u => { void reopenLast(() => !u && !target && initial === root && navRef.getRootState()?.routes.length === 1, go); openIncoming(u, go); }).catch(() => {});
     linkSub.current?.remove(); linkSub.current = Linking.addEventListener('url', e => { openIncoming(e.url, go); });
+    if (keyGone) flash($t('app.web.tab_closed', 'Please sign in again. This browser forgets you when its tab is closed.'), 'err', () => {}, $t('app.web.ok', 'OK'));
     if (!target || initial === 'Onboarding' || initial === 'SignIn') return;
     if (Object.keys(SOCIAL_TABS).includes(target)) navRef.navigate('Main', { screen: target });
     else if (Object.keys(CHAT_TABS).includes(target)) {
@@ -407,10 +462,10 @@ export default function App() {
       <QuickHide goHome={() => { try { if (navRef.isReady()) (navRef as any).navigate(chatRoot ? 'ChatMain' : 'Main'); } catch {} }}>
       <AppStatusBar mod={chatRoot ? "chat" : "social"} />
       <AppErrorBoundary>
-      <NavigationContainer key={rootKey(uiLang, lookV)} initialState={lookState.current} ref={navRef} onReady={() => { onReady(); trackRoute(); }} onStateChange={trackRoute} theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.bg } }}>
+      <NavigationContainer key={rootKey(uiLang, lookV)} initialState={lookState.current} ref={navRef} onReady={() => { onReady(); trackRoute(); }} onStateChange={trackRoute} documentTitle={{ enabled: false }} theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.bg } }}>
         <ShareInbox go={(r, p) => { if (navRef.isReady()) navRef.navigate(r, p); }} />
-        <View style={{ flex: 1, flexDirection: 'row' }}><View style={[{ flex: 1, minWidth: 0 }, col && { width: '100%', maxWidth: WEB_COL, alignSelf: 'center', paddingTop: vsp(12), overflow: 'hidden' }]}>
-        <Stack.Navigator initialRouteName={initial} screenLayout={desk ? ({ children, route, navigation }: any) => (DESK_HOME.has(route.name) ? children : <DeskPage navigation={navigation} wide={route.name === 'ChatRoom' || /^Shop(Home|Search|Product|Compare)$/.test(route.name)}>{children}</DeskPage>) : undefined} screenOptions={{ headerShown: false, freezeOnBlur: true, contentStyle: { backgroundColor: C.bg }, animation: reduceMotion() ? 'none' : 'slide_from_right' }}>
+        {/* a row (RAJI may stand beside the page): the column is centred by the row. alignSelf 'center' centres up and down here and took the page's whole height away on a computer */}<HandyRoot go={p => { if (navRef.isReady()) (navRef as any).navigate(p); }}><View style={{ flex: 1, flexDirection: 'row', justifyContent: 'center' }}><View style={[{ flex: 1, minWidth: 0 }, col && { width: '100%', maxWidth: WEB_COL, paddingTop: vsp(12), overflow: 'hidden' }]}>
+        <Stack.Navigator UNSTABLE_router={onePageBack as any} initialRouteName={initial} screenLayout={desk ? ({ children, route, navigation }: any) => (DESK_HOME.has(route.name) ? children : <DeskPage navigation={navigation} wide={route.name === 'ChatRoom' || /^Shop(Home|Search|Product|Compare)$/.test(route.name)}>{children}</DeskPage>) : undefined} screenOptions={{ headerShown: false, freezeOnBlur: true, contentStyle: { backgroundColor: C.bg }, animation: reduceMotion() ? 'none' : 'slide_from_right' }}>
           <Stack.Screen name="Onboarding" component={Onboarding} />
           <Stack.Screen name="SignIn" component={SignIn} />
           <Stack.Screen name="AccountRecovery" component={AccountRecovery} />
@@ -419,8 +474,10 @@ export default function App() {
           <Stack.Screen name="ChatMain" component={HushSide} options={{ animation: 'none', contentStyle: { backgroundColor: CC.bg } }} />
           {Object.entries(GATED).map(([k, Comp]) => <Stack.Screen key={k} name={k} component={Comp} />)}
         </Stack.Navigator>
-        </View><RajiSide navRef={navRef} /></View>
+        </View><RajiSide navRef={navRef} /></View></HandyRoot>
+        <RajiDot navRef={navRef} />
       </NavigationContainer>
+      <WebExtras />
       <TourNow />
       </AppErrorBoundary>
       <ConsentGate />
@@ -428,11 +485,12 @@ export default function App() {
       <AdsAboutHost />
       <WellbeingNudge />
       <PlayerHost />
-      <KindNudge /><LowBatteryHost /><HomeWidgetHost />
+      <KindNudge /><LowBatteryHost /><LightSignalHost /><PictureWordsHost /><HomeWidgetHost /><ButtonTipHost />
       <BlockedPost navigate={(r, p) => { try { (navRef as any).navigate(r, p); } catch {} }} />
       <AnnouncementHost />
       <LiveShareHost /><DriverPlaceHost /><HelpHost navRef={navRef} /><RingHost navRef={navRef} /><KeyHost />
       <InAppHost />
+      <LinkSheetHost />
       <FlashHost />
       <LeaveDialog />
       <DialogHost hush={chatRoot} />
@@ -442,6 +500,7 @@ export default function App() {
       <MenuHost navigate={r0 => { try { const r = tabAlias(r0); (navRef as any).navigate(...(isTab(SOCIAL_TABS, r) ? ['Main', { screen: r }] : isTab(CHAT_TABS, r) ? ['ChatMain', { screen: r }] : [r])); } catch {} }} />
       <SlowNetworkPill />
       <UpdateNote />
+      <MaintenanceSoon navigate={r => { try { (navRef as any).navigate(r); } catch {} }} />
       <PartyWindow />
       <CallHost nav={navRef} />
       <GateOverlay />

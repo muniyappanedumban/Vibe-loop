@@ -1,6 +1,9 @@
 // R187 §27: the search screens' buttons are big enough to touch, have names, scale with the font size, and a long Indic label can't break a chip.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-const r = (p: string) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
+const r = (p: string) => __RFS(new URL('../' + p, import.meta.url), 'utf8');
 const ui = r('src/components/UI.tsx');
 const chip = ui.slice(ui.indexOf('export function Chip('), ui.indexOf('export function Tag('));
 

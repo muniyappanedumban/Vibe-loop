@@ -12,6 +12,7 @@ import { call } from '../lib/api';
 import { useConfig, t as $t } from '../lib/config';
 import { useSkyline } from '../theme/skylineHooks';
 import { fillScript, filledOf, mayOpen, type Box } from '../lib/rajiSites';
+import { clockTime, dateTime } from '../lib/locale';
 
 const K = 'app.screens.RjiSites.';
 type Site = { host: string; name: string; read: boolean; fill: boolean };
@@ -48,7 +49,7 @@ function SiteWindow({ go, onClose, onFilled }: { go: Going; onClose: () => void;
   const sky = useSkyline('glow'); const web = useRef<any>(null); const typed = useRef(false); const [n, setN] = useState<number | null>(null); const [away, setAway] = useState<string | null>(null); const [bad, setBad] = useState(false);
   const { WebView } = require('react-native-webview');
   const ink = sky?.c.ink ?? C.ink;
-  return <MoModal visible animationType="slide" onRequestClose={onClose}><SafeAreaView style={{ flex: 1, backgroundColor: sky?.c.bg ?? C.bg }}>
+  return <MoModal visible typed animationType="slide" onRequestClose={onClose}><SafeAreaView style={{ flex: 1, backgroundColor: sky?.c.bg ?? C.bg }}>
     <View style={{ padding: vsp(12), gap: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={[T.h3, { color: ink, flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{go.host}</Text>
         <Btn small kind={n === null ? 'danger' : 'ghost'} title={n === null ? $t(K + 'stop', 'Stop now') : $t(K + 'close', 'Close')} onPress={onClose} /></View>
@@ -100,7 +101,7 @@ export function RjiSites({ route }: any) {
       {h.mine && h.sites.length ? <Card>
         <Text style={[T.small, { color: soft }]}>{$t(K + 'which', 'Websites RAJI may open')}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6, marginBottom: 10 }}>{h.sites.map(s => <Chip key={s.host} label={s.name} active={url.includes(`//${s.host}`)} color={accent} onPress={() => site(s)} />)}</View>
-        <Field label={$t(K + 'page', 'Page address')} value={url} onChangeText={setUrl} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder="https://" />
+        <Field label={$t(K + 'page', 'Page address')} value={url} onChangeText={setUrl} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder={$t("app.screens.RjiSites.https", "https://")} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 }}><Chip label={$t(K + 'read', 'Read the page')} active={want === 'read'} color={accent} onPress={() => { setWant('read'); clear(); }} />
           <Chip label={$t(K + 'fill', 'Fill a form')} active={want === 'fill'} color={accent} onPress={() => { setWant('fill'); clear(); }} /></View>
         {want === 'read' ? <Field label={$t(K + 'ask', 'What do you want to know? (optional)')} value={ask} onChangeText={setAsk} maxLength={200} /> : null}
@@ -122,10 +123,10 @@ export function RjiSites({ route }: any) {
         <Btn title={$t(K + 'check', 'Check what RAJI will fill')} disabled={busy || !Object.keys(filled(vals)).length} onPress={yes} /><View style={{ height: 8 }} /><Btn kind="danger" title={$t(K + 'stop', 'Stop now')} onPress={() => stop(got.task.id)} /></Card> : null}
       {got && agreed ? <Card><Text style={[T.h3, { color: ink }]}>{$t(K + 'sure', 'RAJI fills this on {h}').replace('{h}', got.task.host)}</Text>
         {Object.entries(agreed).map(([k, x]) => <View key={k} style={{ marginTop: 8 }}><Text style={[T.small, { color: soft }]}>{label(k)}</Text><Text style={[T.body, { color: ink }]}>{x}</Text></View>)}
-        <Text style={[T.small, { color: soft, marginVertical: 10 }]}>{got.task.until ? $t(K + 'until', 'Your yes counts once, until {t}.').replace('{t}', new Date(got.task.until).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })) : ''}</Text>
+        <Text style={[T.small, { color: soft, marginVertical: 10 }]}>{got.task.until ? $t(K + 'until', 'Your yes counts once, until {t}.').replace('{t}', clockTime(new Date(got.task.until))) : ''}</Text>
         <Btn title={$t(K + 'yes', 'Yes, fill these boxes')} disabled={busy} onPress={fill} /><View style={{ height: 8 }} /><Btn kind="danger" title={$t(K + 'stop', 'Stop now')} onPress={() => stop(got.task.id)} /></Card> : null}
       {h.tasks.length ? <Card><Text style={[T.h3, { color: ink }]}>{$t(K + 'before', 'What RAJI did')}</Text>
-        {h.tasks.slice(0, 10).map(t => <View key={t.id} style={{ marginTop: 12 }}><Row title={t.title ?? t.host} sub={`${t.host} · ${new Date(t.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}`}
+        {h.tasks.slice(0, 10).map(t => <View key={t.id} style={{ marginTop: 12 }}><Row title={t.title ?? t.host} sub={`${t.host} · ${dateTime(new Date(t.at), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}`}
           right={['reading', 'ready', 'yes', 'handed'].includes(t.state) ? <Chip label={$t(K + 'stop', 'Stop now')} color={accent} onPress={() => stop(t.id)} /> : <Tag label={t.state === 'done' ? $t(K + 'st_done', 'Finished') : t.state === 'stopped' ? $t(K + 'st_stopped', 'Stopped') : $t(K + 'st_failed', 'Did not work')} color={soft} bg={surface} />} />
           {t.steps.filter(s => !['done', 'stopped', 'failed'].includes(s.what)).map((s, i) => <Text key={i} style={[T.small, { color: soft }]}>{stepWords(s)}</Text>)}
           {t.why ? <Text style={[T.small, { color: ink }]}>{t.why}</Text> : null}</View>)}

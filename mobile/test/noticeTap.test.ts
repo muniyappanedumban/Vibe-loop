@@ -2,7 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { landing, routeFor } from '../src/lib/pushOpen.ts';
-const src = (f: string) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
+const src = (f: string) => __RFS(new URL('../' + f, import.meta.url), 'utf8');
 test('a Hush tab opens on the Hush side whoever sent the notice; a profile with an id is that person', () => {
   const names = ['Main', 'ChatMain', 'CreatorProfile', 'Notifications'];
   assert.deepEqual(landing('Towns', names), { tab: 'chat', screen: 'Towns' });
@@ -11,7 +14,7 @@ test('a Hush tab opens on the Hush side whoever sent the notice; a profile with 
 });
 test('every page a server notice names is a page of the app', () => {
   const app = src('App.tsx') + readdirSync(new URL('../src/screens/extras/', import.meta.url)).map(f => src('src/screens/extras/' + f)).join('') +   /* the add-on pages */ src('src/components/ModuleSwitch.tsx'); const dir = new URL('../../backend/app/', import.meta.url); const bad: string[] = [];
-  for (const f of readdirSync(dir).filter(x => x.endsWith('.py'))) for (const line of readFileSync(new URL(f, dir), 'utf8').split('\n')) {
+  for (const f of readdirSync(dir).filter(x => x.endsWith('.py'))) for (const line of __RFS(new URL(f, dir), 'utf8').split('\n')) {
     if (!/Notice\(|notice\(|notify\(|activity\(|queue\(/.test(line)) continue;
     for (const m of line.matchAll(/(?:\broute=|"route": )"([A-Z]\w+)"/g)) if (!new RegExp(`\\b${routeFor(m[1])}\\b`).test(app)) bad.push(`${f}: ${m[1]}`);
   }

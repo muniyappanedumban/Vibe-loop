@@ -5,8 +5,9 @@ import { usePulled } from '../lib/usePulled';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
-import { Btn, Card, Chip, Header, Screen, useToast } from '../components/UI';
+import { Btn, Card, Chip, Header, LoadState, Screen, useToast } from '../components/UI';
 import { call } from '../lib/api';
+import { count } from '../lib/plural';
 
 type Side = { postId: string; userId: string; handle: string; title: string; votes: number };
 type Battle = { id: string; status: 'asked' | 'live' | 'ended'; endsAt: number | null; a: Side; b: Side; myVote: 'a' | 'b' | null; canVote: boolean; asked?: boolean };
@@ -15,7 +16,7 @@ const left = (t: number) => { const m = Math.max(0, Math.ceil((t - Date.now()) /
 
 export function LoopBattles({ navigation, route }: any) {
   const theirs: string | undefined = route?.params?.theirPostId; const [d, setD] = useState<Data | null>(null); const [busy, setBusy] = useState(false); const { toast, show } = useToast();
-  const load = useCallback(() => call<Data>('GET', '/loop-battles').then(setD).catch(e => { setD({ mine: [], live: [], myDrops: [] }); show(e.message, 'err'); }), []);
+  const [bad, setBad] = useState<string | null>(null); const load = useCallback(() => { setBad(null); return call<Data>('GET', '/loop-battles').then(setD).catch(e => setBad(e.message)); }, []);
   usePulled(() => load());
   useEffect(() => { load(); }, [load]);
   const run = async (f: () => Promise<unknown>, said: string) => { if (busy) return; setBusy(true); try { await f(); show(said); await load(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
@@ -23,7 +24,7 @@ export function LoopBattles({ navigation, route }: any) {
     const all = b.a.votes + b.b.votes;
     return <Card key={b.id} style={{ marginBottom: S.md }}>
       {(['a', 'b'] as const).map(k => <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-        <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: C.ink }} onPress={() => navigation.navigate('PostDetail', { id: b[k].postId })}>{b[k].title || b[k].handle}</Text><Text style={T.small}>{b[k].handle}{b.status === 'asked' ? '' : ` · ${b[k].votes} ${b[k].votes === 1 ? 'vote' : 'votes'}${all ? ` (${Math.round((100 * b[k].votes) / all)}%)` : ''}`}</Text></View>
+        <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: C.ink }} onPress={() => navigation.navigate('PostDetail', { id: b[k].postId })}>{b[k].title || b[k].handle}</Text><Text style={T.small}>{b[k].handle}{b.status === 'asked' ? '' : ` · ${count(b[k].votes, $t("app.screens.LoopBattles.vote_one", "vote"), $t("app.screens.LoopBattles.vote_other", "votes"))}${all ? ` (${Math.round((100 * b[k].votes) / all)}%)` : ''}`}</Text></View>
         {b.canVote ? <Btn small title={$t("app.screens.LoopBattles.vote", "Vote")} disabled={busy} onPress={() => run(() => call('POST', `/loop-battles/${b.id}/vote`, { choice: k }), 'Vote counted')} /> : b.myVote === k ? <Text style={T.small}>{$t("app.screens.LoopBattles.your_vote", "Your vote")}</Text> : null}
       </View>)}
       <Text style={T.small}>{b.status === 'ended' ? $t("app.screens.LoopBattles.ended", "Ended") : b.status === 'asked' ? (b.asked ? $t("app.screens.LoopBattles.they_ask", "They're asking you. It starts only if you say yes.") : $t("app.screens.LoopBattles.waiting", "Waiting for their answer")) : left(b.endsAt!)}</Text>
@@ -39,6 +40,7 @@ export function LoopBattles({ navigation, route }: any) {
         : <Text style={T.small}>{$t("app.screens.LoopBattles.none_yet", "Link one of your public Drops to a released Loop first.")}</Text>}</Card> : null}
     {d?.mine.length ? <><Text style={[T.h3, { marginBottom: 8 }]}>{$t("app.screens.LoopBattles.yours", "Yours")}</Text>{d.mine.map(b => card(b, true))}</> : null}
     <Text style={[T.h3, { marginBottom: 8 }]}>{$t("app.screens.LoopBattles.live_now", "Live now")}</Text>
-    {d?.live.length ? d.live.map(b => card(b, false)) : <Text style={T.small}>{d ? $t("app.screens.LoopBattles.nothing", "No battles right now.") : $t("app.screens.LoopBattles.loading", "Loading…")}</Text>}
+    {bad || !d ? <LoadState loading={!bad} err={bad} onRetry={load} /> : null}
+    {d?.live.length ? d.live.map(b => card(b, false)) : d && !bad ? <Text style={T.small}>{$t("app.screens.LoopBattles.nothing", "No battles right now.")}</Text> : null}
   </Screen>{toast}</View>;
 }

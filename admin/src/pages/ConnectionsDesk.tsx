@@ -10,7 +10,7 @@ type Desk = { days: number; friendRequests: Record<string, number>; followReques
 export function ConnectionsDesk() {
   const { Card, ApiErr } = KIT; const [days, setDays] = useState(1);
   const d = useApi<Desk>(`/admin/connections?days=${days}`);
-  if (d.error) return <ApiErr msg={d.error} retry={d.reload} />;
+  if (d.error) return <ApiErr msg={d.error} off={d.off} retry={d.reload} />;
   if (!d.data) return <p>Loading…</p>;
   const row = (o: Record<string, number>) => ['pending', 'accepted', 'declined', 'cancelled'].map(k => <td key={k}>{o[k] ?? 0}</td>);
   return <>

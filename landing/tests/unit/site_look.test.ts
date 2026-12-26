@@ -1,4 +1,5 @@
-import { pageHidden, readLook, safeLink, say, sectionOff, shownFeatures, siteOpen, withText } from '../../src/lib/siteLook';
+import { HOME_PARTS, homeParts, pageHidden, pageWords, questionsFor, readLook, safeLink, say, sectionOff, shownFeatures, siteOpen, withText } from '../../src/lib/siteLook';
+import { HELP_FAQ_TEXT, HOME_FAQ_TEXT } from '../../src/content/faqText';
 const EQ = (a: unknown, b: unknown) => expect(a).toEqual(b);
 
 const D = [{ key: 'landing', look: { banner: { text: ' New  offer ', link: '/help', until: 100 }, header: [{ text: 'Docs', link: 'https://example.in/a' }, { text: 'Bad', link: 'javascript:alert(1)' }], footer: [], note: 'n', title: 't', description: '', hideFromSearch: true } }];
@@ -54,4 +55,27 @@ test('the line beside the logo and the tagline: as built, staff words, or not sh
   const { brandLine } = await import('../../src/lib/siteLook'); const l = (v: string) => readLook([{ key: 'landing', look: { texts: { 'brand.maker': v } } }], 'landing', 1);
   EQ(brandLine(null, 'brand.maker'), 'A product of DENDO'); EQ(brandLine(l(''), 'brand.maker'), 'A product of DENDO'); EQ(brandLine(l('Made by us'), 'brand.maker'), 'Made by us'); EQ(brandLine(l('-'), 'brand.maker'), '');
   EQ(brandLine(null, 'brand.tagline').length > 0, true);
+});
+
+describe('S9.41, S9.43, S9.46: parts of the home page, questions and search words from the admin', () => {
+  const look = (l: Record<string, unknown>, more = {}) => readLook([{ key: 'landing', look: l, ...more }], 'landing', 1);
+  it('as built while staff set nothing; staff\'s order and hidden parts otherwise; unknown names are no parts', () => {
+    EQ(homeParts(null), HOME_PARTS); EQ(homeParts(look({})), HOME_PARTS); EQ(homeParts(look({ homeOrder: ['hero', 7], homeHide: ['menu'] })), HOME_PARTS);
+    const l = look({ homeOrder: ['faq', 'inside', 'main', 'who', 'safety', 'ads', 'learn', 'offers', 'how', 'values', 'lang', 'get', 'join'], homeHide: ['who', 'values'] });
+    EQ(homeParts(l), ['faq', 'inside', 'main', 'safety', 'travel', 'ads', 'learn', 'offers', 'how', 'lang', 'get', 'join']);      // travel is newer than this order: it stands behind the part it was built behind
+    EQ(homeParts(look({}, { off: ['faq'] })).includes('faq'), false);
+  });
+  it('questions: staff\'s words and own questions, without the hidden ones; a link stays inside safe addresses', () => {
+    const built = [{ id: 'what', q: 'What is it?', a: 'An app.' }, { id: 'ride', q: 'A ride?', a: 'NXA Ride.' }];
+    const l = look({ hideFaq: ['ride'], faqWords: { what: { q: '', a: 'Two sides.' } }, questions: [{ q: 'Free?', a: 'Yes.', link: 'javascript:alert(1)', page: 'home' }, { q: 'Bill?', a: 'In Hush.', link: '/help', linkText: '', page: 'help' }, { q: 'Half' }] });
+    EQ(questionsFor(l, 'home', built), [{ id: 'what', q: 'What is it?', a: 'Two sides.' }, { q: 'Free?', a: 'Yes.' }]);
+    EQ(questionsFor(l, 'help', []), [{ q: 'Bill?', a: 'In Hush.', link: { to: '/help', label: 'Read more' } }]); EQ(questionsFor(null, 'home', built), built);
+  });
+  it('every built-in question has its own short name, which staff use', () => {
+    const ids = [...HOME_FAQ_TEXT, ...HELP_FAQ_TEXT].map(x => x.id); EQ(new Set(ids).size, ids.length); for (const id of ids) expect(id).toMatch(/^[a-z0-9][a-z0-9-]{1,40}$/);
+  });
+  it('search words belong to one page', () => {
+    const l = look({ title: 'Home', pages: { '/features/hush': { title: 'Hush', description: '', hide: false }, '/press': { hide: true }, '/x': {} } });
+    EQ(pageWords(l, '/'), { title: 'Home', description: '', hide: false }); EQ(pageWords(l, '/features/hush')?.title, 'Hush'); EQ(pageWords(l, '/press')?.hide, true); EQ(pageWords(l, '/x'), null); EQ(pageWords(null, '/'), null);
+  });
 });

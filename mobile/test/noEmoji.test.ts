@@ -4,11 +4,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
 const ROOT = new URL('../src/', import.meta.url).pathname;
 const EMOJI = /\p{Extended_Pictographic}|\p{Regional_Indicator}/gu;   // flags are made of two regional letters
-const base: Record<string, number> = JSON.parse(readFileSync(new URL('./noEmojiBaseline.json', import.meta.url), 'utf8'));
+const base: Record<string, number> = JSON.parse(__RFS(new URL('./noEmojiBaseline.json', import.meta.url), 'utf8'));
+// data/standardEmoji.json stands in the baseline with its full number: it IS the list of standard emoji a person can choose in a chat (owner, 26 Dec: chat mood set, OFF), not a picture used by a screen.
 const walk = (d: string): string[] => readdirSync(d).flatMap(f => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : /\.(tsx?|json)$/.test(f) ? [p] : []; });
-const counts = Object.fromEntries(walk(ROOT).map(p => [p.slice(ROOT.length), (readFileSync(p, 'utf8').match(EMOJI) ?? []).length]).filter(([, n]) => n));
+const counts = Object.fromEntries(walk(ROOT).map(p => [p.slice(ROOT.length), (__RFS(p, 'utf8').match(EMOJI) ?? []).length]).filter(([, n]) => n));
 test('no file gains an emoji, and no new file has one', () => {
   const worse = Object.entries(counts).filter(([f, n]) => n > (base[f] ?? 0)).map(([f, n]) => `${f}: ${n} (allowed ${base[f] ?? 0})`);
   assert.deepEqual(worse, []);

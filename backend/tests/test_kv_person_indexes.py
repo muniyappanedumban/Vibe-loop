@@ -56,7 +56,8 @@ def test_keys_that_start_with_an_id(client):
     from sqlalchemy import text
     q = str(select(M.KV).where(M.KV.ns == "r78grant", M.KV.key.startswith("usr_riya:", autoescape=True)).compile(dialect=engine.dialect, compile_kwargs={"literal_binds": True})).replace("%%", "%")
     with engine.connect() as c:
-        c.exec_driver_sql("SET LOCAL enable_seqscan = off"); p = "\n".join(r[0] for r in c.execute(text("EXPLAIN " + q.replace(":", "\\:"))))
+        c.exec_driver_sql("SET LOCAL enable_seqscan = off"); c.exec_driver_sql("ALTER TABLE kv DROP CONSTRAINT kv_pkey")      # as below: hidden, and rolled back
+        p = "\n".join(r[0] for r in c.execute(text("EXPLAIN " + q.replace(":", "\\:")))); c.rollback()
     assert "usr_riya:" in p and "~>=~" in p, p
 
 

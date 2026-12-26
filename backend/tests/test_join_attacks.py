@@ -21,8 +21,12 @@ def together(*fs):
     ts = [threading.Thread(target=run, args=x) for x in enumerate(fs)]; [t.start() for t in ts]; [t.join(60) for t in ts]; return out
 
 
+PARTS = 12      # one walk took over 900 s on CI (run 50978…, shard 3), a quarter still 3 to 5 min (26 Dec); each part walks every 12th address
+
+
 @pytest.mark.timeout(900)   # every address with every method, twice
-def test_a_waiting_account_reaches_nothing_outside_the_list(client, open_):
+@pytest.mark.parametrize("part", range(PARTS))
+def test_a_waiting_account_reaches_nothing_outside_the_list(client, open_, part):
     """Every address that asks for a sign-in, with every method: uploads, chats, posts, payments, settings."""
     from app.main import app
     uid, h = person(client); bad = []; n = 0
@@ -31,9 +35,9 @@ def test_a_waiting_account_reaches_nothing_outside_the_list(client, open_):
             if hasattr(r, "original_router"): yield from walk(r.original_router.routes, pre + (getattr(getattr(r, "include_context", None), "prefix", "") or "")); continue
             for m in (getattr(r, "methods", None) or set()) - {"HEAD", "OPTIONS"}: yield m, pre + r.path
     import re, threading
-    from concurrent.futures import ThreadPoolExecutor
+    from concurrent.futures import ThreadPoolExecutor, wait
     from starlette.testclient import TestClient
-    todo = [(m, p) for m, path in sorted(set(walk(app.routes))) if not (J.free(p := re.sub(r"\{[^}]+\}", "x", path)) or p.startswith(("/docs", "/openapi", "/redoc")))]
+    todo = [(m, p) for m, path in sorted(set(walk(app.routes))) if not (J.free(p := re.sub(r"\{[^}]+\}", "x", path)) or p.startswith(("/docs", "/openapi", "/redoc")))][part::PARTS]
     mine = threading.local(); made = []
     def one(mp):      # every route, both calls, in 8 threads (CI timed out at 900 s walking them one by one)
         if not hasattr(mine, "c"): mine.c = TestClient(client.app, raise_server_exceptions=False); made.append(mine.c)
@@ -42,21 +46,25 @@ def test_a_waiting_account_reaches_nothing_outside_the_list(client, open_):
         r = mine.c.request(m, p, headers=h, json=j)
         return (1, None if r.status_code == 401 or (r.status_code == 403 and r.headers.get("x-error-code") == "join_fee") else (m, p, r.status_code))
     ex = ThreadPoolExecutor(4); futs = [(mp, ex.submit(one, mp)) for mp in todo]; got = []; late = []      # 4 threads, under the DB pool (CI 50567787417 hung in waiter.acquire with 8)
+    wait([f for _, f in futs], timeout=420)      # one shared wait, not 60 s per stuck future
     for mp, f in futs:
-        try: x = f.result(timeout=60)
-        except Exception: late.append(mp); continue      # stuck or failed: asked again alone below, never skipped
-        if x: got.append(x)
+        if not f.done() or f.cancelled() or f.exception(): late.append(mp); continue      # stuck or failed: asked again alone below, never skipped
+        if (x := f.result()): got.append(x)
     ex.shutdown(wait=False, cancel_futures=True)
+    wait([f for _, f in futs], timeout=120)      # every thread ends (or is cancelled) before the real client goes on: a thread left reading kv blocked the next DROP TABLE and every read behind it (CI 50960788781)
     for c in made:
-        try: c.close()
+        try: c.__exit__(None, None, None) if getattr(c, "portal", None) else c.close()      # ends the client's portal thread and its open requests, not only the socket
         except Exception: pass
+    made.clear()
+    from tests.conftest import _end_other_backends
+    _end_other_backends()      # a thread that still holds a connection (and its kv read lock) is ended here, before the real client's requests and the next DROP TABLE kv
     for m, p in late:      # the same two calls, alone, with the real client
         if client.request(m, p, json=None if m == "GET" else {}).status_code == 401: got.append((1, (m, p, 0)))
     def again(m, p):      # a thread's answer that was not 401/join_fee (e.g. two threads seeding one table at once) is asked again alone, with the real client
         r = client.request(m, p, headers=h, json=None if m == "GET" else {})
         return None if r.status_code == 401 or (r.status_code == 403 and r.headers.get("x-error-code") == "join_fee") else (m, p, r.status_code)
     n = len(got); bad = [x for b in sorted(b for _, b in got if b) if (x := again(*b[:2]))]
-    assert n > 900, n
+    assert n > 900 // PARTS, n
     assert not bad, (len(bad), bad[:40])
     assert state(client, h)[0] == "wait" and orders(uid) == 0
 

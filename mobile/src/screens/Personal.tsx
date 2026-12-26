@@ -1,20 +1,25 @@
 // CAT10K personal tools: Focus modes (M025), Tasks (M036) and Notes (M037).
 // Server: /me/focus*, /me/planner/tasks*, /me/notes*. Each is switched by the admin catalogue (catalog.off in /app-config);
 // the server refuses switched-off actions (403), so the screens only show what is on.
+import { sayWith } from '../lib/sayWith';
 import { ListLoading, EmptyNote } from '../components/ListStates';
+import { plainKind } from '../lib/plainState';
 import React, { useCallback, useState } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, T } from '../theme/tokens';
 import { t as $t } from '../lib/config';
-import { Screen, Header, Card, Row, Btn, Field, Chip, ToggleRow, useToast, LoadError } from '../components/UI';
+import { Screen, Header, Card, Row, Btn, Field, Chip, Tag, ToggleRow, useToast, LoadError } from '../components/UI';
 import { call, useSession } from '../lib/api';
+import { useNewest } from '../lib/newest';
 import { itemId, useCatalogOn } from '../lib/catalog10k';
+import { downloadFile } from '../lib/downloadPdf';
 import { toIsoDate } from '../lib/whenField';
+import { dateTime, date as fmtDate } from '../lib/locale';
 
 function useLoad<X>(path: string): [X | null, string | null, () => void] {
-  const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
-  const load = useCallback(() => { setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path]);
+  const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null); const ask = useNewest();
+  const load = useCallback(() => { setErr(null); ask(call<X>('GET', path), setD, e => setErr(e.message)); }, [path]);
   useFocusEffect(load);
   return [d, err, load];
 }
@@ -28,7 +33,7 @@ function SleepTimes({ s, save }: { s: { on: boolean; from: number; to: number } 
   const from = s?.from ?? 22, to = s?.to ?? 7; const put = (x: object) => save({ on: true, from, to, tzOffsetMin: -new Date().getTimezoneOffset(), ...x });
   return <View style={{ gap: 8, marginTop: 4 }}>
     <ToggleRow label={$t('app.screens.Personal.sleep_nightly', 'Every night, {a} to {b}').replace('{a}', hourWords(from)).replace('{b}', hourWords(to))} value={!!s?.on} onChange={v => put({ on: v })} />
-    {s?.on ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{[20, 21, 22, 23, 0].map(h => <Chip key={h} label={`${$t('app.screens.Personal.sleep_from', 'From')} ${hourWords(h)}`} active={from === h} onPress={() => put({ from: h })} />)}{[5, 6, 7, 8].map(h => <Chip key={h} label={`${$t('app.screens.Personal.sleep_to', 'To')} ${hourWords(h)}`} active={to === h} onPress={() => put({ to: h })} />)}</View> : null}
+    {s?.on ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{[20, 21, 22, 23, 0].map(h => <Chip key={h} label={sayWith($t('app.screens.Personal.sleep_from', 'From {x}'), hourWords(h))} active={from === h} onPress={() => put({ from: h })} />)}{[5, 6, 7, 8].map(h => <Chip key={h} label={sayWith($t('app.screens.Personal.sleep_to', 'To {x}'), hourWords(h))} active={to === h} onPress={() => put({ to: h })} />)}</View> : null}
   </View>;
 }
 
@@ -43,7 +48,7 @@ export function FocusModes() {
         {!d ? (err ? <LoadError msg={err} onRetry={reload} /> : <ListLoading />) : (<>
           <Card>
             <Text style={T.h3}>{d.current ? `${MODES.find(m => m[0] === d.current)?.[1]} is on` : 'No focus mode on'}</Text>
-            {d.until ? <Text style={T.small}>Until {new Date(d.until).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</Text> : null}
+            {d.until ? <Text style={T.small}>Until {dateTime(new Date(d.until), { hour: '2-digit', minute: '2-digit' })}</Text> : null}
             {d.current ? <Btn small kind="ghost" title="Turn off" onPress={() => run(() => call('POST', '/me/focus/activate', { mode: null }), 'Focus off')} style={{ marginTop: 10 }} /> : null}
           </Card>
           {on ? MODES.map(([k, label]) => {
@@ -89,7 +94,7 @@ export function Tasks() {
         {!d ? (err ? <LoadError msg={err} onRetry={reload} /> : <ListLoading />) : !d.items.length ? <EmptyNote icon="check" text="No tasks yet." /> : (
           <Card style={{ marginTop: 12 }}>{d.items.map(t => (
             <Row key={t.id} icon={t.done ? 'check' : 'clock'} title={t.title} tint={t.priority === 'high' ? C.danger : C.violet}
-              sub={[t.due ? `Due ${new Date(t.due).toLocaleDateString('en-IN')}` : null, t.checklist.length ? `${t.checklist.filter(c => c.done).length}/${t.checklist.length} done` : null, t.owner ? 'Shared with you' : null].filter(Boolean).join(' · ') || undefined}
+              sub={[t.due ? `Due ${fmtDate(new Date(t.due), { day: 'numeric', month: 'short', year: 'numeric' })}` : null, t.checklist.length ? `${t.checklist.filter(c => c.done).length}/${t.checklist.length} done` : null, t.owner ? 'Shared with you' : null].filter(Boolean).join(' · ') || undefined}
               onPress={() => toggle(t)} />))}</Card>)}
       </Screen>
       {toast}
@@ -133,7 +138,8 @@ type Ev = { id: string; owner?: string; kind: string; title: string; at: number;
 export function Calendar() {
   const [d, err, reload] = useLoad<{ items: Ev[] }>('/me/planner/events'); const { toast, show } = useToast();
   const [title, setTitle] = useState(''); const [date, setDate] = useState(''); const [time, setTime] = useState('10:00'); const [kind, setKind] = useState<'event' | 'birthday' | 'anniversary'>('event');
-  const bdayOn = useCatalogOn(itemId(35, 3, 1), 'hush'), annOn = useCatalogOn(itemId(35, 4, 1), 'hush'), alertOn = useCatalogOn(itemId(35, 9, 1), 'hush');
+  const bdayOn = useCatalogOn(itemId(35, 3, 1), 'hush'), annOn = useCatalogOn(itemId(35, 4, 1), 'hush'), alertOn = useCatalogOn(itemId(35, 9, 1), 'hush'), outOn = useCatalogOn(itemId(35, 10, 1), 'hush'); const [sure, setSure] = useState('');
+  const file = () => downloadFile('/me/planner/events.ics', 'loopvib-events.ics').then(m => show(m)).catch(e => show(e.message, 'err'));      // the server had it, no screen did (26 Dec)
   const add = async () => {
     const at = new Date(`${toIsoDate(date) ?? ''}T${time || '00:00'}:00`).getTime();
     if (!isFinite(at)) { show('Write the date as DD-MM-YYYY, for example 25-12-2026', 'err'); return; }
@@ -161,10 +167,11 @@ export function Calendar() {
           <Card style={{ marginTop: 12 }}>{d.items.map(e => (
             <View key={e.id}>
               <Row icon={e.kind === 'event' ? 'clock' : 'spark'} title={e.title}
-                sub={[new Date(e.at).toLocaleString('en-IN', e.kind === 'event' ? { dateStyle: 'medium', timeStyle: 'short' } : { day: 'numeric', month: 'long' }), e.kind !== 'event' ? 'every year' : null, e.location, e.countdownMs ? `in ${Math.ceil(e.countdownMs / 86400000)} days` : null, e.owner ? `invited · ${e.myRsvp ?? 'no answer yet'}` : null].filter(Boolean).join(' · ')}
-                onPress={e.owner ? undefined : () => del(e)} />
+                sub={[dateTime(new Date(e.at), e.kind === 'event' ? { dateStyle: 'medium', timeStyle: 'short' } : { day: 'numeric', month: 'long' }), e.kind !== 'event' ? 'every year' : null, e.location, e.countdownMs ? `in ${Math.ceil(e.countdownMs / 86400000)} days` : null, e.owner ? `invited · ${e.myRsvp ?? 'no answer yet'}` : null].filter(Boolean).join(' · ')}
+                right={sure === e.id ? <Tag label={$t("app.screens.Personal.tap_again_remove", "Tap again to remove")} /> : undefined} onPress={e.owner ? undefined : () => { if (sure === e.id) { setSure(''); del(e); } else setSure(e.id); }} />
               {e.owner ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>{['yes', 'maybe', 'no'].map(a => <Chip key={a} label={a} active={e.myRsvp === a} onPress={() => rsvp(e, a)} />)}</View> : null}
-            </View>))}<Text style={[T.small, { marginTop: 6 }]}>Tap your own event to remove it.</Text></Card>)}
+            </View>))}<Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Personal.tap_to_remove", "Tap your own event twice to remove it.")}</Text>
+            {outOn ? <Btn small kind="ghost" title={$t("app.screens.Personal.other_calendar", "Put them in my phone's calendar")} onPress={file} style={{ marginTop: 8 }} /> : null}</Card>)}
       </Screen>
       {toast}
     </View>
@@ -205,7 +212,7 @@ export function Timers() {
           <Text style={T.h3}>Daily goal</Text>
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>{[0, 30, 60, 120].map(m => <Chip key={m} label={m ? `${m} min` : 'None'} active={(h.goal?.dailyMin ?? 0) === m} onPress={() => setGoal(m)} />)}</View>
         </Card> : null}
-        {!h ? (err ? <LoadError msg={err} onRetry={reload} /> : null) : h.items.length ? <Card style={{ marginTop: 12 }}>{h.items.slice(0, 10).map(s => <Row key={s.id} icon="clock" title={`${s.kind} · ${s.minutes} min`} sub={new Date(s.startedAt).toLocaleString('en-IN')} />)}</Card> : null}
+        {!h ? (err ? <LoadError msg={err} onRetry={reload} /> : null) : h.items.length ? <Card style={{ marginTop: 12 }}>{h.items.slice(0, 10).map(s => <Row key={s.id} icon="clock" title={`${plainKind(s.kind, $t)} · ${s.minutes} min`} sub={dateTime(new Date(s.startedAt), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} />)}</Card> : null}
       </Screen>
       {toast}
     </View>

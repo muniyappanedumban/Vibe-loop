@@ -1,3 +1,4 @@
+import { sayWith } from '../../lib/sayWith';
 import { svgFace } from '../../theme/skylineFonts';
 import { skyTint } from '../../theme/skylineTheme';
 import { OffNote } from '../../components/OffNote';
@@ -24,6 +25,7 @@ import { DUR } from '../../theme/motionTokens';
 import { useMatch } from '../../lib/useMatch';
 import { matchLine } from '../../lib/phoneGames';
 import { delivery, play, matchNew, record, ballNo, overs, OVERS, WICKETS, type Ball, type Shot, type Match } from '../../lib/games16/cricket';
+import { plural } from '../../lib/plural';
 
 const BOUNCE: Record<Ball['length'], number> = { full: 0.86, good: 0.72, short: 0.55 };
 const LINE_X: Record<Ball['line'], number> = { leg: -0.09, middle: 0, off: 0.07, wide: 0.17 };
@@ -71,7 +73,7 @@ export function GameCricket({ route, navigation }: any = {}) {
   const batAngle = phase === 'ball' && tapped.current != null ? -40 + Math.min(1, (t - tapped.current) / 120) * 140 : phase === 'shot' && shot && shot.quality !== 'miss' ? 100 : -40;
   const inn = m.inn[m.batting]; const target = m.batting === 1 ? m.inn[0].runs + 1 : null;
   const word = !shot ? (m.batting === 1 ? `${names[1]} needs ${target! - inn.runs} from ${OVERS * 6 - inn.balls} balls` : 'Tap Bowl, then tap the field as the ball reaches the bat.')
-    : shot.out ? (shot.how === 'caught' ? 'Edged and caught behind!' : shot.how === 'lbw' ? 'Plumb in front: LBW!' : 'Bowled him!') : shot.kind === 'six' ? 'SIX!' : shot.kind === 'four' ? 'FOUR!' : shot.kind === 'dot' ? 'Left alone. Dot ball.' : `${shot.runs} run${shot.runs === 1 ? '' : 's'}`;
+    : shot.out ? (shot.how === 'caught' ? 'Edged and caught behind!' : shot.how === 'lbw' ? 'Plumb in front: LBW!' : 'Bowled him!') : shot.kind === 'six' ? 'SIX!' : shot.kind === 'four' ? 'FOUR!' : shot.kind === 'dot' ? 'Left alone. Dot ball.' : `${shot.runs} ${plural(shot.runs, $t("app.screens.games16.Cricket.run_one", "run"), $t("app.screens.games16.Cricket.run_other", "runs"))}`;
   const fly = phase === 'shot' && shot && !shot.out && shot.runs >= 4 && !rm ? Math.min(1, t / DUR.longer) : 0;
   return <Screen><View testID="game-cricket">
     {!matchId && navigation ? <FindPlayer game="cricket" navigation={navigation} /> : null}
@@ -81,7 +83,7 @@ export function GameCricket({ route, navigation }: any = {}) {
     {matchId ? <Text style={[T.small, { marginBottom: S.sm }]} accessibilityLiveRegion="polite">{match.msg ?? matchLine(match.g, myTurn, myId, other)}</Text> : null}
     {matchId && match.msg ? <Btn small kind="ghost" title={$t("app.screens.games16.match.try_again", "Try again")} onPress={match.load} /> : null}
     <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}>{names.map((n, i) => { const I = m.inn[i]; return <View key={i} style={{ flex: 1, padding: S.sm, borderRadius: 14, borderWidth: m.batting === i && !m.over ? 2 : 1, borderColor: m.batting === i && !m.over ? '#3E63DD' : C.line, backgroundColor: m.batting === i && !m.over ? skyTint('#E8EEFD') : C.surface }}>
-      <Text accessibilityLabel={m.batting === i && !m.over ? `${n}, batting` : n} numberOfLines={1} style={{ fontWeight: '700', color: C.ink }}>{n}{m.batting === i && !m.over ? <> <Icon name="play" size={13} color="#3E63DD" /></> : null}</Text><Text style={{ fontWeight: '800', fontSize: 18, color: C.ink }}>{I.runs}/{I.wkts}</Text><Text style={T.small}>{overs(I.balls)} {$t("app.screens.games16.Cricket.of", "of")} {OVERS} {$t("app.screens.games16.Cricket.overs", "overs")}</Text></View>; })}</View>
+      <Text accessibilityLabel={m.batting === i && !m.over ? `${n}, batting` : n} numberOfLines={1} style={{ fontWeight: '700', color: C.ink }}>{n}{m.batting === i && !m.over ? <> <Icon name="play" size={13} color="#3E63DD" /></> : null}</Text><Text style={{ fontWeight: '800', fontSize: 18, color: C.ink }}>{I.runs}/{I.wkts}</Text><Text style={T.small}>{sayWith($t('app.screens.games16.Cricket.of_x', "{y} of {x} overs"), OVERS, overs(I.balls))}</Text></View>; })}</View>
     <Pressable testID="game-cricket-field" accessibilityRole="button" accessibilityLabel={phase === 'ball' ? 'Swing' : 'Bowl'} onPress={phase === 'ball' ? swing : bowl} style={{ alignSelf: 'center', borderRadius: 18, overflow: 'hidden' }}>
       <Svg width={W} height={H}>
         <Defs><LinearGradient id="ck-sky" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#0F1C4D" /><Stop offset="1" stopColor="#2B4C9B" /></LinearGradient>

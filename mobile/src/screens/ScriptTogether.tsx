@@ -6,7 +6,7 @@ import { Pressable, Text, View } from 'react-native';
 import { call, online } from '../lib/api';
 import { t as $t } from '../lib/config';
 import { onEvent } from '../lib/realtime';
-import { Btn, Card, Field, Header, Screen } from '../components/UI';
+import { Btn, Card, Field, Header, LoadState, Screen } from '../components/UI';
 import { C, S, T } from '../theme/tokens';
 
 type Head = { owner: string; id: string; title: string; version: number; at: number };
@@ -16,7 +16,7 @@ export function ScriptTogether() {
   const [list, setList] = useState<{ mine: Head[]; shared: Head[] } | null>(null); const [open, setOpen] = useState<Full | null>(null);
   const [text, setText] = useState(''); const [title, setTitle] = useState(''); const [clash, setClash] = useState<{ text: string; version: number } | null>(null);
   const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
-  const load = () => { if (online()) call<any>('GET', '/scripts').then(setList).catch(() => setList({ mine: [], shared: [] })); };
+  const [bad, setBad] = useState<string | null>(null); const load = () => { setBad(null); if (online()) call<any>('GET', '/scripts').then(setList).catch((e: any) => setBad(e?.message || $t('app.ux6.load_failed', "Couldn't load this. Try again."))); };
   useEffect(load, []);
   const show = (h: Head) => call<Full>('GET', `/scripts/${h.owner}/${h.id}`).then(f => { setOpen(f); setText(f.text); setClash(null); setMsg(null); }).catch(() => setMsg($t('app.screens.ScriptTogether.gone', 'That script isn’t available.')));
   useEffect(() => { const off = onEvent('script', (e: any) => { if (open && e.owner === open.owner && e.id === open.id && e.version > open.version && text === open.text) show(open); }); return () => { off(); }; }, [open, text]);
@@ -44,7 +44,7 @@ export function ScriptTogether() {
     </Card>
   </Screen>;
 
-  const row = (h: Head) => <Pressable key={h.owner + h.id} accessibilityRole="button" onPress={() => show(h)} style={{ paddingVertical: S.sm }}>
+  const row = (h: Head) => <Pressable hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }} key={h.owner + h.id} accessibilityRole="button" onPress={() => show(h)} style={{ paddingVertical: S.sm }}>
     <Text style={T.body}>{h.title}</Text></Pressable>;
   return <Screen>
     <Header title={$t('app.screens.ScriptTogether.title', 'Script Together')} sub={$t('app.screens.ScriptTogether.sub', 'Write video scripts with your creator team.')} />
@@ -52,7 +52,7 @@ export function ScriptTogether() {
       <Field label={$t('app.screens.ScriptTogether.new', 'New script title')} value={title} onChangeText={setTitle} />
       <Btn small title={$t('app.screens.ScriptTogether.create', 'Create')} disabled={busy || !title.trim()} onPress={create} />
     </Card>
-    <Card><Text style={T.h3}>{$t('app.screens.ScriptTogether.mine', 'My scripts')}</Text>{list && !list.mine.length ? <Text style={T.small}>{$t('app.screens.ScriptTogether.none', 'None yet. Write a title above and tap Create.')}</Text> : list?.mine.map(row)}</Card>
+    <Card><Text style={T.h3}>{$t('app.screens.ScriptTogether.mine', 'My scripts')}</Text>{bad || !list ? <LoadState loading={!bad} err={bad} onRetry={load} offline={!online()} /> : null}{list && !list.mine.length && !bad ? <Text style={T.small}>{$t('app.screens.ScriptTogether.none', 'None yet. Write a title above and tap Create.')}</Text> : list?.mine.map(row)}</Card>
     {list?.shared.length ? <Card><Text style={T.h3}>{$t('app.screens.ScriptTogether.shared', 'Scripts I help write')}</Text>{list.shared.map(row)}</Card> : null}
     {msg ? <Text style={T.small}>{msg}</Text> : null}
   </Screen>;

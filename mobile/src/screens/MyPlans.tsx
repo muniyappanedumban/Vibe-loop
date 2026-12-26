@@ -11,6 +11,7 @@ import { dateText, inOrder, isMine, tabOf, tagsOf, timeText, whenOf } from '../l
 import { Answers, ExportNotes, Folders, People, ShareWith, type Folder } from './planShare';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Segmented, useToast } from '../components/UI';
 import { Mo } from '../lib/motionKit';
+import { dateTime, date as fmtDate } from '../lib/locale';
 
 type Note = { id: string; owner?: string; title?: string | null; body?: string | null; url?: string | null; tags?: string[]; pinned?: boolean; private?: boolean; remindAt?: number | null; folder?: string | null; shared?: string[] };
 type Plan = { id: string; owner?: string; title: string; at: number; yearly?: boolean; location?: string | null; guests?: string[]; rsvp?: Record<string, string>; myRsvp?: string | null };
@@ -67,22 +68,22 @@ export function MyPlans({ route }: any) {
           {n.private ? <Text style={T.small}>{$t("app.screens.MyPlans.private_hint", "Private. Open it to read.")}</Text> : n.body ? <Text selectable style={T.body} numberOfLines={6}>{n.body}</Text> : null}
           {n.url && !n.private ? <Text selectable style={T.small}>{n.url}</Text> : null}
           {n.tags?.length ? <Text style={T.small}>{n.tags.map(x => `#${x}`).join(' ')}</Text> : null}
-          {isMine(n, me) ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}><Btn small kind="ghost" title={$t("app.screens.MyPlans.open", "Open")} onPress={() => setEdit(n)} />
+          {isMine(n, me) ? <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: S.sm }}><Btn small kind="ghost" title={$t("app.screens.MyPlans.open", "Open")} onPress={() => setEdit(n)} />
             <Btn small kind="ghost" disabled={busy} title={n.pinned ? $t("app.screens.MyPlans.unpin", "Unpin") : $t("app.screens.MyPlans.pin", "Pin")} onPress={() => run('PATCH', `/me/notes/${me}/${n.id}`, { pinned: !n.pinned })} />{n.private ? null : <ShareWith shared={n.shared ?? []} path={`/me/notes/${me}/${n.id}`} run={run} busy={busy} />}{remove(n.id, () => run('DELETE', `/me/notes/${n.id}`))}</View>
             : <View style={{ gap: S.sm }}><View style={{ flexDirection: 'row' }}><Btn small kind="ghost" title={$t("app.screens.MyPlans.open", "Open")} onPress={() => setEdit(n)} /></View>{theirs(n, '/me/notes')}</View>}
         </Card>)}</Mo> : null}
         {tab === 'notes' && !edit && items.some((n: Note) => isMine(n, me)) ? <ExportNotes show={show} /> : null}
         {tab === 'plans' ? inOrder(items as Plan[], Date.now()).map(e => <Card key={e.id} style={{ marginBottom: S.sm, gap: S.sm }}>
-          <Text style={T.h3}>{e.title}</Text><Text style={T.small}>{[new Date(e.at).toLocaleString('en-IN', { day: 'numeric', month: 'long', ...(e.yearly ? {} : { year: 'numeric' }), hour: 'numeric', minute: '2-digit' }), e.yearly ? $t("app.screens.MyPlans.yearly", "every year") : '', e.location].filter(Boolean).join(' · ')}</Text>
+          <Text style={T.h3}>{e.title}</Text><Text style={T.small}>{[dateTime(new Date(e.at), { day: 'numeric', month: 'long', ...(e.yearly ? {} : { year: 'numeric' }), hour: 'numeric', minute: '2-digit' }), e.yearly ? $t("app.screens.MyPlans.yearly", "every year") : '', e.location].filter(Boolean).join(' · ')}</Text>
           <OnMap place={e.location} />
           <Answers plan={e} mine={isMine(e, me)} run={run} busy={busy} />
           {isMine(e, me) ? remove(e.id, () => run('DELETE', `/me/planner/events/${e.id}`)) : theirs(e, '/me/planner')}
         </Card>) : null}
         {tab === 'tasks' ? items.map((t: Task) => <Card key={t.id} style={{ marginBottom: S.sm, gap: S.sm }}>
           <Text style={[T.h3, t.done && { textDecorationLine: 'line-through' }]}>{t.title}</Text>
-          {t.due ? <Text style={T.small}>{new Date(t.due).toLocaleDateString('en-IN', { day: 'numeric', month: 'long' })}</Text> : null}
+          {t.due ? <Text style={T.small}>{fmtDate(new Date(t.due), { day: 'numeric', month: 'long' })}</Text> : null}
           {t.remindAt && !t.done ? <Text style={T.small}>{$t("app.screens.MyPlans.reminder", "Reminder")}: {said(t.remindAt)}</Text> : null}
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}><Btn small kind={t.done ? 'ghost' : 'lime'} disabled={busy} title={t.done ? $t("app.screens.MyPlans.not_done", "Not done") : $t("app.screens.MyPlans.done", "Done")} onPress={() => run('PATCH', `/me/planner/tasks/${t.owner ?? me}/${t.id}`, { done: !t.done })} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: S.sm }}><Btn small kind={t.done ? 'ghost' : 'lime'} disabled={busy} title={t.done ? $t("app.screens.MyPlans.not_done", "Not done") : $t("app.screens.MyPlans.done", "Done")} onPress={() => run('PATCH', `/me/planner/tasks/${t.owner ?? me}/${t.id}`, { done: !t.done })} />
             {isMine(t, me) ? <ShareWith shared={t.shared ?? []} path={`/me/planner/tasks/${me}/${t.id}`} run={run} busy={busy} /> : null}{isMine(t, me) ? remove(t.id, () => run('DELETE', `/me/planner/tasks/${t.id}`)) : theirs(t, '/me/planner')}</View>
         </Card>) : null}
       </>}
@@ -90,7 +91,7 @@ export function MyPlans({ route }: any) {
   );
 }
 
-export const said = (at: number) => new Date(at).toLocaleString('en-IN', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
+export const said = (at: number) => dateTime(new Date(at), { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
 
 /** What others want to share: nothing stands in the lists before the person said yes. An older server has no invitations: then nothing is shown. */
 function Invites({ base, show, changed }: { base: string; show: (m: string, k?: any) => void; changed: () => void }) {

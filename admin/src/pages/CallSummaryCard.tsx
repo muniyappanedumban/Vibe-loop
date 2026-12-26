@@ -3,11 +3,12 @@ import { noted } from '../noted';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { Off } from '../TurnOn';
 import { WAYS, sumProblem, type SumRules } from '../callSwitches';
 
 export function CallSummaryCard() {
   const { Card } = KIT; const r = useApi<{ rules: SumRules }>('/admin/calls/summary'); const [t, setT] = useState<Partial<SumRules>>({}); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
-  const was = r.data?.rules; if (!was) return r.error ? <Card title="Call summaries"><p className="note">{r.error}</p></Card> : null;
+  const was = r.data?.rules; if (!was) return r.error ? <Card title="Call summaries"><Off r={r} /></Card> : null;
   const now = { ...was, ...t }; const bad = sumProblem(now); const same = JSON.stringify(now) === JSON.stringify(was);
   const way = (k: string, on: boolean) => setT({ ...t, ways: WAYS.map(([x]) => x).filter(x => (x === k ? on : now.ways.includes(x))) });
   const save = async () => { const reason = await noted('Why change call summaries? (5 letters or more)'); if (reason === null) return; setBusy(true); setMsg(null);

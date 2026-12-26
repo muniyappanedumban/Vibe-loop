@@ -1,4 +1,6 @@
+import { sayWith } from '../lib/sayWith';
 import { vfs, vsp } from '../theme/tokens';
+import { linkInk } from '../lib/linkInk';
 import { skyHero, noGreen, onSpark, sparkOnHero } from '../theme/skylineTheme';
 import { Ev } from '../lib/motionEvent';
 import { EmptyArt } from '../components/EmptyArt';
@@ -26,6 +28,8 @@ import { Header } from '../components/UI';
 import { call, online } from '../lib/api';
 import { scope, same } from '../lib/accountScope';
 import { glowUnread } from '../lib/counts';
+import { CreatorHubCards } from './CreatorHubCards';   // creatorHubCards (OFF): week, failed posts, brand work due, money
+import { HandyRow } from '../handy/Row';
 
 /** Creator Studio dashboard (the original LoopVib command centre). Every tile respects admin Screen Switches. */
 export default function CreatorHub({ navigation }: any) {
@@ -61,7 +65,7 @@ export default function CreatorHub({ navigation }: any) {
       {banner && typeof banner !== 'string' && banner.suggestLang !== lang ? (
         <Card style={{ marginBottom: 14, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.violetSoft, borderColor: C.violetSoft }}>
           <Icon name="globe" color={C.violet} /><Text style={[T.body, { flex: 1 }]}>{banner.text}</Text>
-          {banner.suggestLang && online() && langPacksOn(useConfig.getState().cfg.features as any) ? <Pressable onPress={() => call('PATCH', '/me/profile', { lang: banner.suggestLang }).then(loadConfig)} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.CreatorHub.switch", "Switch")}</Text></Pressable> : null}
+          {banner.suggestLang && online() && langPacksOn(useConfig.getState().cfg.features as any) ? <Pressable hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }} onPress={() => call('PATCH', '/me/profile', { lang: banner.suggestLang }).then(loadConfig)} accessibilityRole="button"><Text style={{ color: linkInk(), fontWeight: '700' }}>{$t("app.screens.CreatorHub.switch", "Switch")}</Text></Pressable> : null}
         </Card>) : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Avatar name={st.user.name} hue={280} size={46} ring />
@@ -95,7 +99,7 @@ export default function CreatorHub({ navigation }: any) {
             </View>
             <View style={{ marginTop: 16 }}>
               <Bar pct={((b?.total ?? 0) / Math.max(1, hero.members.length)) * 100} color={sparkOnHero(C.lime)} bg="rgba(255,255,255,0.12)" />
-              <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: vfs(12), fontWeight: '700', marginTop: 6 }}>{b?.total ?? 0} {$t("app.screens.CreatorHub.of", "of")} {hero.members.length} {$t("app.screens.CreatorHub.members_reacted_target", "members reacted · target")} {hero.minScore}</Text>
+              <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: vfs(12), fontWeight: '700', marginTop: 6 }}>{sayWith($t('app.screens.CreatorHub.of_x', "{y} of {x} members reacted · target"), hero.members.length, b?.total ?? 0)} {hero.minScore}</Text>
             </View>
           </LinearGradient>
         </Pressable>
@@ -118,6 +122,8 @@ export default function CreatorHub({ navigation }: any) {
             <Icon name={m.icon} size={18} color={C.violet} /><Text style={{ fontWeight: '700', fontSize: vfs(11), color: C.ink, marginTop: 4 }}><Lx s={m.label} /></Text>
           </Pressable>))}
       </View>
+
+      <CreatorHubCards navigation={navigation} />
 
       {ready.length || st.notices.some(n => n.kind === 'approval' && !n.read) ? <Section title={$t("app.screens.CreatorHub.on_your_plate", "On your plate")} action={`${ready.length + st.notices.filter(n => n.kind === 'approval' && !n.read).length} items`}>
         {ready.map(l => (
@@ -169,6 +175,7 @@ export default function CreatorHub({ navigation }: any) {
           <View style={{ flex: 1 }}><Text style={T.small}>{$t("app.screens.CreatorHub.available_balance", "Available balance")}</Text><Ev motionKey="glow.r132_creators_dash_earn_count" kind="rise"><Text style={[T.h1, { marginTop: 2 }]}>{money(bal!)}</Text></Ev></View>
         </Card>
       </Section> : null}
+      <HandyRow sec="creator" ids={['what-my-work-costs', 'good-partner', 'when-do-i-reach-it', 'contract-red-pen']} navigation={navigation} />
     </Screen>
   );
 }

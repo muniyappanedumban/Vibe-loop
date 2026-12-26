@@ -43,7 +43,18 @@ export async function bakeFrag(uri: string, width: number, height: number, frag:
   } finally { try { await GLView.destroyContextAsync(gl); } catch {} }
 }
 
-const PLAIN = 'precision highp float; varying vec2 uv; uniform sampler2D t; void main(){ gl_FragColor=vec4(texture2D(t,uv).rgb,1.0); }';
+/** A picture painted off the screen (go returns false = stopped half-way: then null). Used by the small filter and lens pictures and the finished lens photo. */
+export async function offScreen(w: number, h: number, go: (gl: any) => Promise<boolean> | boolean, compress = 0.92): Promise<{ uri: string; w: number; h: number } | null> {
+  if (Platform.OS === 'web') { const cv: any = (globalThis as any).document.createElement('canvas'); cv.width = w; cv.height = h; const gl = cv.getContext('webgl', { preserveDrawingBuffer: true }); if (!gl) return null;
+    try { return (await go(gl)) ? { uri: cv.toDataURL('image/jpeg', compress), w, h } : null; } finally { gl.getExtension('WEBGL_lose_context')?.loseContext(); } }
+  const { GLView } = require('expo-gl'); const gl: any = await GLView.createContextAsync();
+  try { const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); const out = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, out); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, out, 0); if (!(await go(gl))) return null; gl.endFrameEXP?.();
+    const s = await GLView.takeSnapshotAsync(gl, { framebuffer: fb, rect: { x: 0, y: 0, width: w, height: h }, format: 'jpeg', compress }); return { uri: s.uri, w, h };
+  } finally { try { await GLView.destroyContextAsync(gl); } catch {} }
+}
+
+export const PLAIN = 'precision highp float; varying vec2 uv; uniform sampler2D t; void main(){ gl_FragColor=vec4(texture2D(t,uv).rgb,1.0); }';
 export type Pixels = { d: Uint8Array | Uint8ClampedArray; w: number; h: number };
 /** GL gives the bottom row first; everything else here counts from the top. */
 export function topFirst(d: Uint8Array, w: number, h: number): Uint8Array { const o = new Uint8Array(d.length), n = w * 4; for (let y = 0; y < h; y++) o.set(d.subarray((h - 1 - y) * n, (h - y) * n), y * n); return o; }

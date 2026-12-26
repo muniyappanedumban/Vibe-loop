@@ -7,10 +7,11 @@ import { Btn, Card, Chip, Row, useToast } from './UI';
 import { call } from '../lib/api';
 import { At } from '../lib/cityMap';
 import { far } from '../lib/travel';
+import { dateTime } from '../lib/locale';
 
 const K = 'app.components.RoadReports.';
 type Report = { id: string; kind: string; name: string; lat: number; lng: number; km: number; at: number; until: number; sure: boolean; staff: boolean };
-const time = (n: number) => new Date(n).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+const time = (n: number) => dateTime(new Date(n), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 export function RoadReports({ side, at, onGo }: { side: string; at: At; onGo: (a: At) => void }) {
   const [d, setD] = useState<{ items: Report[]; kinds: { key: string; name: string }[] } | null>(null); const [add, setAdd] = useState(false); const [kind, setKind] = useState(''); const [busy, setBusy] = useState(false); const { toast, show } = useToast();
   const key = `${at.lat.toFixed(1)},${at.lng.toFixed(1)}`;

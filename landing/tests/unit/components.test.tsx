@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { AppRoutes } from '../../src/App';
 import routes from '../../src/content/routes.json';
 import { FEATURES } from '../../src/content/features';
+import licences from '../../src/content/licences.json';
 
 const at = (path: string) => render(<MemoryRouter initialEntries={[path]}><AppRoutes /></MemoryRouter>);
 
@@ -33,7 +34,7 @@ describe('site', () => {
       expect(hrefs.filter(h => /admin/i.test(h))).toEqual([]);
       unmount();
     }
-  });
+  }, 30000);   // every page, one after another
 
   it('mobile menu opens, traps focus, and closes with Escape returning focus', async () => {
     const user = userEvent.setup();
@@ -107,6 +108,12 @@ describe('site', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Shipping and delivery' })).toBeInTheDocument();
     expect(d.container.querySelector('main')!.textContent).toMatch(/does not ship physical goods/);
     expect(d.container.querySelector('main a[href="/refund"]')).not.toBeNull();
+  });
+
+  it('free software: the page leads to the list and says how many parts it holds', () => {
+    const { container } = at('/licences');
+    expect(screen.getByRole('link', { name: 'Read the whole list' })).toHaveAttribute('href', '/licences.txt');
+    expect(container.querySelector('main')!.textContent).toContain(`all ${licences.parts} parts`);
   });
 
   it('footer links every policy page a payment gateway checks for; contact shows the business name and email only', () => {

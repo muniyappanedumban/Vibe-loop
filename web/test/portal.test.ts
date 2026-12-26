@@ -33,7 +33,8 @@ test('the app installs page reads the server\'s own field (appInstalls) and neve
 test('policy centre, refunds and refused events', () => {
   assert.deepEqual(needsWork([{ status: 'rejected' }, { status: 'active' }, { status: 'changes' }]).length, 2);
   assert.equal(movedWhy({ kind: 'spend', campaignId: 'c', note: 'lead x1' }), ''); assert.equal(movedWhy({ kind: 'refund', campaignId: 'c', note: 'Invalid traffic' }), ': Invalid traffic'); assert.equal(movedWhy({ kind: 'topup' }), '—');
-  assert.equal(movedText('refund'), 'Refund'); assert.equal(movedText('toString'), 'toString');
+  assert.equal(movedText({ kind: 'refund' }), 'Refund'); assert.equal(movedText({ kind: 'toString' }), 'toString');
+  assert.equal(movedText({ kind: 'adjust', note: 'Invoice corrected' }), 'Corrected by our team'); assert.equal(movedText({ kind: 'adjust', note: 'Gift from Hari Sweets' }), 'Gift of ad credit');
   assert.deepEqual(refusedRows({ total: null, byReason: {} }), []); assert.deepEqual(refusedRows(undefined), []);
   assert.deepEqual(refusedRows({ total: 130, byReason: { duplicate: 50, toString: 80 } }), [['Other', 80], ['Counted already', 50]]);
   const p = read('../src/pages.tsx'); assert.ok(p.includes('<NotCharged invalid={c.invalid} />') && p.includes('<Fresh of={c} reload={q.reload} />')); assert.match(read('../src/App.tsx'), /'policy' && appeals/);

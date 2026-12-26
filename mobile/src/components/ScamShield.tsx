@@ -3,13 +3,14 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 import { create } from 'zustand';
 import { CBtn, CCard, ct } from '../chat/ui';
-import { Btn, Card, Field, Header, Row, Screen, ToggleRow } from './UI';
+import { Btn, Card, Field, Header, LoadState, Row, Screen, ToggleRow } from './UI';
 import { S, T } from '../theme/tokens';
 import { call, useSession } from '../lib/api';
 import { block } from '../lib/blocked';
 import { blockAndReport } from '../lib/blockReport';
 import { t as $t, useSwitch } from '../lib/config';
 import { scamKind, type ScamKind } from '../lib/scamCheck';
+import { dateTime } from '../lib/locale';
 
 const K = 'app.components.ScamShield.';
 type Who = { id: string; name: string; handle: string };
@@ -19,10 +20,12 @@ export const useFamilyOn = () => { const a = useSwitch('rji'), b = useSwitch('rj
 const useMine = create<{ me: string | null; d: Mine | null; known: string[] }>(() => ({ me: null, d: null, known: [] }));
 const keep = (d: Mine) => useMine.setState({ me: useSession.getState().activeId, d });
 const load = () => { const me = useSession.getState().activeId; return call<Mine>('GET', '/family-shield').then(d => { if (useSession.getState().activeId === me) keep(d); }); };
+/** no: why it could not be read; read: ask again. */
 function useFamily(on: boolean) {
+  const [no, setNo] = useState(''); const read = useCallback(() => { setNo(''); load().catch(e => setNo(wordsOf(e))); }, []);
   const me = useSession(s => s.activeId); const st = useMine(); const ok = on && st.me === me;
-  useEffect(() => { if (on && useMine.getState().me !== me) { useMine.setState({ me: null, d: null, known: [] }); load().catch(() => {}); } }, [on, me]);
-  return { d: ok ? st.d : null, known: st.known };
+  useEffect(() => { if (on && useMine.getState().me !== me) { useMine.setState({ me: null, d: null, known: [] }); read(); } }, [on, me, read]);
+  return { d: ok ? st.d : null, known: st.known, no, read };
 }
 const wordsOf = (e: any) => e?.message ?? $t(K + 'failed', 'Not done. Try again.');
 const why = (k: ScamKind): string => ({
@@ -37,7 +40,7 @@ const named = (k: string): string => ({ police: $t(K + 'kind_police', 'Pretendin
 type Msg = { id: string; from: string; text?: string; plain?: string; enc?: unknown; deleted?: boolean };
 /** Above the typing box of a 1:1 chat: the newest of their last few messages that looks like a scam. */
 export function ScamWarn({ msgs, peer, onShow }: { msgs: Msg[]; peer?: string; onShow: (words: string, bad?: boolean) => void }) {
-  const on = useFamilyOn() && !!peer; const { d, known } = useFamily(on); const [busy, setBusy] = useState(false);
+  const more = useSwitch('shieldMore'); const on = useFamilyOn() && !!peer; const { d, known } = useFamily(on); const [busy, setBusy] = useState(false);
   if (!on || !d?.warn) return null;
   let hit: { id: string; kind: ScamKind } | null = null;
   for (const m of msgs.slice(-12).reverse()) { if (m.from === 'me' || m.deleted || known.includes(m.id)) continue; const kind = scamKind(m.enc ? m.plain : m.text, d); if (kind) { hit = { id: m.id, kind }; break; } }
@@ -46,11 +49,13 @@ export function ScamWarn({ msgs, peer, onShow }: { msgs: Msg[]; peer?: string; o
   const run = (f: () => Promise<void>) => { if (busy) return; setBusy(true); f().catch(e => onShow(wordsOf(e), true)).finally(() => setBusy(false)); };
   const tellable = d.tell && d.trusted?.state === 'yes';
   return <View key={id} accessibilityRole="alert"><CCard style={{ marginBottom: S.sm, gap: S.sm }}>
-    <Text style={ct.h3}>{$t(K + 'looks', 'This looks like a scam')}</Text><Text style={ct.small}>{why(kind)}</Text>
+    <Text style={ct.h3}>{more ? $t(K + 'stop_looks', 'Stop. This looks like a scam.') : $t(K + 'looks', 'This looks like a scam')}</Text><Text style={ct.small}>{why(kind)}</Text>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
       <CBtn small kind="coral" title={$t(K + 'block', 'Block and report')} disabled={busy} onPress={() => run(async () => { const r = await blockAndReport({ account: () => useSession.getState().activeId, block: () => block(peer!, true), report: () => call('POST', '/reports', { target: peer, reason: 'Scam' }) }); onShow(r.words, !r.ok); if (r.ok) fine(); })} />
-      {tellable ? <CBtn small kind="ghost" title={$t(K + 'tell', 'Tell {name}').replace('{name}', d.trusted!.name)} disabled={busy} onPress={() => run(async () => { await call('POST', '/family-shield/tell', { kind }); onShow($t(K + 'told', '{name} knows you may need them').replace('{name}', d.trusted!.name)); })} /> : null}
-      <CBtn small kind="ghost" title={$t(K + 'know', 'I know this person')} disabled={busy} onPress={fine} /></View></CCard></View>;
+      {tellable ? <CBtn small kind="ghost" title={(more ? $t(K + 'ask_trust', 'Ask {name}, who you trust') : $t(K + 'tell', 'Tell {name}')).replace('{name}', d.trusted!.name)} disabled={busy} onPress={() => run(async () => { await call('POST', '/family-shield/tell', { kind }); onShow($t(K + 'told', '{name} knows you may need them').replace('{name}', d.trusted!.name)); })} /> : null}
+      <CBtn small kind="ghost" title={$t(K + 'know', 'I know this person')} disabled={busy} onPress={fine} />
+      {more ? <CBtn small kind="ghost" icon="phone" title={$t(K + 'lost', 'Lost money? Call {n}').replace('{n}', d.helpLine)} onPress={() => { Linking.openURL(`tel:${d.helpLine}`).catch(() => {}); }} /> : null}</View>
+    {more ? <Text style={ct.small}>{$t(K + 'on_phone', 'Checked on this phone. The message was not sent to LoopVib.')}</Text> : null}</CCard></View>;
 }
 
 /** On the RAJI Shield screen: the person's own control, and the people who asked them. */
@@ -81,12 +86,12 @@ export function FamilyControls() {
 
 /** What the trusted person opens from the notification. There is no message to see, and no way to ask for it. */
 export function FamilyAlert({ route, navigation }: any) {
-  const on = useFamilyOn(); const { d } = useFamily(on); const p = route?.params ?? {}; const dial = useCallback((n: string) => { Linking.openURL(`tel:${n}`).catch(() => {}); }, []);
+  const on = useFamilyOn(); const { d, no, read } = useFamily(on); const p = route?.params ?? {}; const dial = useCallback((n: string) => { Linking.openURL(`tel:${n}`).catch(() => {}); }, []);
   const who = d?.asks.find(a => a.id === p.id && a.state === 'yes'); const at = Number(p.at);
-  if (!on || !who) return <Screen><Header title={$t(K + 'alert', 'Scam Shield')} /><Text style={T.small}>{!on || d ? $t(K + 'gone', 'This isn’t available any more.') : $t(K + 'loading', 'Loading…')}</Text></Screen>;
+  if (!on || !who) return <Screen><Header title={$t(K + 'alert', 'Scam Shield')} />{!on || d ? <Text style={T.small}>{$t(K + 'gone', 'This isn’t available any more.')}</Text> : <LoadState loading={!no} err={no || null} onRetry={read} />}</Screen>;
   return <Screen><Header title={$t(K + 'may_need', '{name} may need you').replace('{name}', who.name)} sub={$t(K + 'pressed', 'Sent because {name} pressed the button').replace('{name}', who.name)} />
     <Card style={{ marginBottom: S.md }}><Row icon="shield" title={$t(K + 'kind_other', 'A suspicious message')} sub={named(String(p.kind))} />
-      {at > 0 ? <Row icon="clock" title={$t(K + 'when', 'When')} sub={new Date(at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} /> : null}</Card>
+      {at > 0 ? <Row icon="clock" title={$t(K + 'when', 'When')} sub={dateTime(new Date(at), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} /> : null}</Card>
     <Text style={[T.small, { marginBottom: S.md }]}>{$t(K + 'cant_read', 'You can’t read the message. You only see this warning.')}</Text>
     <View style={{ gap: S.sm }}><Btn title={$t(K + 'call', 'Call {name}').replace('{name}', who.name)} onPress={() => navigation.navigate('Call', { peer: who, media: 'audio' })} />
       <Btn kind="ghost" title={$t(K + 'report_line', 'Report to {n}').replace('{n}', d!.helpLine)} onPress={() => dial(d!.helpLine)} /></View></Screen>;

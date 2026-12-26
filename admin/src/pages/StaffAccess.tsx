@@ -4,7 +4,9 @@
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
-import { EMPTY, scopeBody, type Scope, type Tri } from '../staffScope';
+import { StaffSignIns } from './StaffSignIns';
+import { EMPTY, byArea, roleChangeLines, scopeBody, type CanDo, type Scope, type Tri } from '../staffScope';
+import { STAFF } from '../api';
 import { istToMs, msToIst } from '../schedules';
 import { ReencryptCard } from './ReencryptCard';
 import { BreakGlassCard } from './BreakGlassCard';
@@ -50,7 +52,27 @@ export function StaffAccess() {
       <div className="row"><input aria-label="Reason" placeholder="Why (goes in the audit log)" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} />
         <button className="btn sm" disabled={busy} onClick={save}>Save</button></div>
     </Card> : null}
+    {who ? <CanDoCard key={who.id} id={who.id} /> : null}
+    <StaffSignIns />
     <ReencryptCard />
     <BreakGlassCard />
   </div>;
+}
+
+/** UX 48: what this staff member may do now, and what another role would change, before anybody changes it. */
+function CanDoCard({ id }: { id: string }) {
+  const { Card, Pill } = KIT; const [d, setD] = useState<CanDo | null>(null); const [role, setRole] = useState(''); const [err, setErr] = useState('');
+  useEffect(() => { setErr(''); api<CanDo>(`/admin/staff/${encodeURIComponent(id)}/can-do${role ? `?role=${encodeURIComponent(role)}` : ''}`).then(setD, e => setErr((e as Error).message)); }, [id, role]);
+  if (err) return <Card title="What they can do"><p className="muted small" role="status">{err}</p></Card>;
+  if (!d) return <Card title="What they can do"><p className="muted small" role="status">Loading…</p></Card>;
+  const rows = byArea(d.perms, d.areas);
+  return <Card title={`What ${d.handle} can do`} extra={<Pill tone="gray">{d.role.replace(/_/g, ' ')}</Pill>}>
+    {!d.granular && d.role !== 'owner' ? <p className="small" role="note">Staff roles are switched off, so only the owner can use the admin now.</p> : null}
+    {d.role === 'owner' ? <p className="small">The owner may do everything.</p> : !rows.length ? <p className="muted small">Nothing in the admin.</p> :
+      <table className="tbl"><thead><tr><th>Area</th><th>May</th></tr></thead><tbody>{rows.map(r => <tr key={r.area}><td>{r.label}</td><td>{r.can.join(', ')}</td></tr>)}</tbody></table>}
+    <p className="small muted">The access limits above (modules, zones, read-only and so on) narrow this further.</p>
+    <label className="small">Preview another role <select aria-label="Preview another role" value={role} onChange={e => setRole(e.target.value)}><option value="">(none)</option>
+      {STAFF.filter(r => !['owner', 'admin', 'custom'].includes(r)).map(r => <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>)}</select></label>
+    {d.ifRole ? <p className="small" role="status" style={{ whiteSpace: 'pre-line' }}>{roleChangeLines(d.ifRole.gain, d.ifRole.lose, d.areas)} Nothing is changed here: the owner changes roles under People.</p> : null}
+  </Card>;
 }

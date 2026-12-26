@@ -83,6 +83,8 @@ def test_a_website_promotion_shows_only_on_its_own_pages(client, admin, monkeypa
         hush = live(client, admin, rev, body(pages=["hush"]))["id"]; assert get("&page=hush") == hush and get("&page=raji") is None and get() != hush
         home = live(client, admin, rev, body())["id"]; assert get() == home and get("&page=hush") == hush and get("&page=glow") is None
         biz = live(client, admin, rev, body(pages=["business", "about"]))["id"]; assert get("&page=business") == biz == get("&page=about") and get("&page=creators") is None and get() == home
+        loc = live(client, admin, rev, body(pages=["local"]))["id"]; assert get("&page=local") is None      # idea 12: madeInDharmapuri is off
+        monkeypatch.setitem(BASE["features"], "madeInDharmapuri", True); assert get("&page=local") == loc and get() == home
     finally: client.put("/admin/promotions/settings", json={"places": {"landing": False}}, headers=admin)
 
 

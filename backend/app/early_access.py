@@ -32,6 +32,11 @@ def windows(db: Session) -> dict:
     r = db.get(M.KV, ("early", "posts")); now = M.now_ms()
     return {k: v for k, v in ((r.value if r else None) or {}).items() if (v or {}).get("until", 0) > now}
 
+def not_early(db: Session) -> tuple:
+    """For every list that can be read without signing in (public pages, embeds, the site map, search on the site): a Drop inside its paid window isn't there yet.
+    Whichever way the switch stands now: somebody may have paid for it while it was on."""
+    ids = list(windows(db)); return (M.Post.id.not_in(ids),) if ids else ()
+
 def has_paid(db: Session, uid: str, pid: str) -> bool:
     return db.scalar(select(M.Order.id).where(M.Order.user_id == uid, M.Order.kind == "early", M.Order.ref_id == pid, M.Order.status == "paid").limit(1)) is not None
 
@@ -44,10 +49,11 @@ def lock(db: Session, d: dict, p: M.Post, me: M.User, w: dict | None = None) -> 
         d["earlyAccess"] = {"mine": True, "until": e["until"] if e else None, "maxHours": settings(db)["maxHours"], "priced": bool(settings(db)["pricePaise"])}; return d
     if not e: return d
     from .realtime import feature
-    price = settings(db)["pricePaise"] if feature(db, me, "tips") is True else None      # paying is off: no buy button that only answers "Not enabled"
+    from .place_prices import price_at
+    price = price_at(db, me, "early:drop", settings(db)["pricePaise"]) if feature(db, me, "tips") is True else None      # paying is off: no buy button that only answers "Not enabled"
     if has_paid(db, me.id, p.id): d["earlyAccess"] = {"until": e["until"], "unlocked": True}; return d
-    for k in ("text", "mediaUrl", "slides", "poll", "sound", "lens", "edit"): d[k] = None
-    d["comments"], d["view"] = [], {}
+    for k in ("text", "mediaUrl", "slides", "poll", "sound", "lens", "edit", "canvas"): d[k] = None
+    d.pop("pictures", None); d["comments"], d["media"], d["view"] = [], [], {}      # media: the list of files (26 Dec: it stayed in the answer)
     d["earlyAccess"] = {"until": e["until"], "locked": True, "pricePaise": price}
     return d
 
@@ -89,7 +95,8 @@ def buy(pid: str, b: BuyIn, u: M.User = Depends(current_user), db: Session = Dep
     if not p or not e: raise HTTPException(404, "This Drop isn't in early access")
     if p.author_id == u.id: raise HTTPException(400, "It's your own Drop")
     if has_paid(db, u.id, pid): raise HTTPException(409, "You already have it")
-    price = settings(db)["pricePaise"]
+    from .place_prices import price_at
+    price = price_at(db, u, "early:drop", settings(db)["pricePaise"])
     if not price: raise HTTPException(409, "Early access has no price yet")
     from .routes_creator_money import paused
     if paused(db, p.author_id): raise HTTPException(409, "This creator has paused paid features")

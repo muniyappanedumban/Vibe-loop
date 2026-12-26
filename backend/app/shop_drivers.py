@@ -53,6 +53,7 @@ BEFORE_PICK: list = []      # f(db, job, code) before the packet leaves the stor
 BEFORE_DROP: list = []      # f(db, job, driver) before "delivered": raises when a needed proof is missing (shop_parcel_more)
 MORE: list = []      # f(job) -> dict for the driver whose job it is: order number, times, whether a code is asked
 ON_STEP: list = [_part]  # f(db, job, old), in the same transaction: the order part follows its job
+ON_DRIVER: list = []     # f(db, driver, action), in the same transaction: open, refuse, pause. Returns what staff should know, or nothing (shop_pay.on_driver: money back after a no)
 
 
 # ---------------------------------------------------------------- the gates
@@ -382,12 +383,25 @@ def late(jid: str, b: LateIn, u: M.User = Depends(write_limit("shop_driver")), d
     j.due_at = M.now_ms() + b.minutes * MIN; j.steps = [*j.steps, {"to": "late", "at": M.now_ms(), "by": "driver", "why": b.why}]
     _tell(db, j.buyer_id, "Running late", f"{WHY[b.why]}. New time: {datetime.fromtimestamp(j.due_at / 1000, IST):%H:%M}", j.order_ref); db.commit(); return job_view(j, True)
 
-class NobodyIn(BaseModel): do: Literal["ring", "neighbour", "back"]
+# vibeloop8 UX (shopFailReasons, OFF): why it couldn't be delivered. Nobody at home keeps its rings and waiting; the other reasons take it back at once. Store and buyer read the reason.
+BASE["features"].setdefault("shopFailReasons", False); META.setdefault("shopFailReasons", ("glow", "vibeloop8", "normal", ["shopDrivers"]))
+FAIL = {"nobody": "Nobody was at home", "address": "The address could not be found", "refused": "The buyer did not take it", "unsafe": "It was not safe to deliver", "other": "Something else"}
+def fail_words(h: dict | None) -> str | None:
+    """The reason as both sides read it, with the driver's few words when they gave some."""
+    f = (h or {}).get("fail") or {}; return ". ".join(x for x in (FAIL.get(f.get("why") or ""), f.get("note") or "") if x) or None
+
+class NobodyIn(BaseModel): do: Literal["ring", "neighbour", "back"]; why: Literal["nobody", "address", "refused", "unsafe", "other"] | None = None; note: str = Field("", max_length=200)
 @router.post("/shop-jobs/{jid}/nobody")
 def nobody(jid: str, b: NobodyIn, u: M.User = Depends(write_limit("shop_driver")), db: Session = Depends(get_db)):
     """Nobody at home: tell the buyer again, ask about a neighbour, and only then, after the waiting time, back to the store."""
     j = _job(db, jid, u); c = cfg(db); h = dict(j.home or {}); now = M.now_ms()
     if j.state != "at_door": raise HTTPException(409, "You are not at the door yet")
+    if b.do == "back" and b.why and b.why != "nobody":      # shopFailReasons: the address, a refusal, danger or something else; no waiting
+        from .realtime import feature
+        if feature(db, u, "shopFailReasons") is not True: raise HTTPException(404, "Not available")
+        if b.why == "other" and len(b.note.strip()) < 3: raise HTTPException(422, "Say in a few words what happened")
+        h["fail"] = {"why": b.why, "note": " ".join(b.note.split())[:200], "at": now}; j.home = h
+        _step(db, j, "going_back", "driver"); _tell(db, j.buyer_id, "Your order goes back to the store", fail_words(h) or "", j.order_ref); db.commit(); return job_view(j, True)
     if b.do == "ring":
         if now - h.get("rangAt", 0) < 30_000: raise HTTPException(409, "Wait a moment before you ring again")
         h |= {"rings": h.get("rings", 0) + 1, "rangAt": now, "waitUntil": h.get("waitUntil") or now + c["waitMinutes"] * MIN}
@@ -397,6 +411,7 @@ def nobody(jid: str, b: NobodyIn, u: M.User = Depends(write_limit("shop_driver")
         if h.get("neighbour") is None: h["neighbour"] = "asked"; _tell(db, j.buyer_id, "Leave it with a neighbour?", "Your driver asks. Answer yes or no.", j.order_ref)
     else:
         if h.get("rings", 0) < c["rings"] or now < h.get("waitUntil", now + 1): raise HTTPException(409, f"First ring {c['rings']} times and wait {c['waitMinutes']} minutes")
+        if b.why == "nobody": h["fail"] = {"why": "nobody", "note": "", "at": now}
         _step(db, j, "going_back", "driver"); _tell(db, j.buyer_id, "Your order goes back to the store", "Nobody was at home", j.order_ref)
     j.home = h; db.commit(); return job_view(j, True)
 
@@ -445,14 +460,20 @@ def need_help(b: HelpIn, u: M.User = Depends(write_limit("shop_driver")), db: Se
     """Also with a paused account or an ended plan, and with the switch closed since: whoever is a driver can always ask."""
     if not _mine(db, u, True): raise HTTPException(404, "Not found")      # locked: two taps come one after the other
     j = db.get(ShopJob, b.jobId) if b.jobId else None; j = j if j and j.driver_id == u.id else None
-    for x in db.scalars(select(M.KV).where(M.KV.ns == "driverhelp", M.KV.key.startswith(f"{u.id}:", autoescape=True))):      # the same call for help again: one row, one notice to each
+    calls = db.scalars(select(M.KV).where(M.KV.ns == "driverhelp", M.KV.key.startswith(f"{u.id}:", autoescape=True))).all(); hour = sum(M.now_ms() - x.value["at"] < 3_600_000 for x in calls)
+    for x in calls:      # the same call for help again: one row, one notice to each
         if not x.value.get("done") and x.value["kind"] == b.kind and x.value.get("job") == (j.id if j else None) and M.now_ms() - x.value["at"] < 120_000:
             if (n := b.note.strip()) and n != x.value.get("note"): x.value = {**x.value, "note": n}
             db.commit(); return {"id": x.key}
     key = f"{u.id}:{secrets.token_hex(6)}"; db.add(M.KV(ns="driverhelp", key=key, value={"kind": b.kind, "note": b.note.strip(), "job": j.id if j else None, "at": M.now_ms(), "done": None}))
-    for s in db.scalars(select(M.User).where(M.User.role.in_(("owner", "super_admin", "admin", "ops_admin", "support", "support_manager")), M.User.suspended.is_(False)).limit(50)):
-        db.add(M.Notice(user_id=s.id, kind="safety", title="A driver needs help", body="Accident" if b.kind == "accident" else "Something feels wrong", route="Notifications"))
-    audit(db, u.handle, f"shop.driver.help.{b.kind}", key); db.commit(); return {"id": key}
+    from .perms import staff_with
+    staff = [x.id for x in staff_with(db, "shop_drivers.write", "support.write")]
+    for i in staff:
+        db.add(M.Notice(user_id=i, kind="safety", title="A driver needs help", body="Accident" if b.kind == "accident" else "Something feels wrong", route="Notifications"))
+    audit(db, u.handle, f"shop.driver.help.{b.kind}", key); db.commit()
+    from .help_now import LOUD_PER_HOUR, tell_staff
+    tell_staff(staff, "A driver needs help", "Open Shop, Drivers, in the admin", hour < LOUD_PER_HOUR)      # the sixth in an hour is an ordinary push; the notice always comes
+    return {"id": key}
 
 
 # ---------------------------------------------------------------- the buyer
@@ -510,8 +531,8 @@ def stop_work(db: Session, d: ShopDriver) -> None:
     for j in db.scalars(select(ShopJob).where(ShopJob.driver_id == d.user_id, ShopJob.state == "taken").with_for_update().execution_options(populate_existing=True)): _step(db, j, "open", "staff")
     db.flush()
 
-def decide(db: Session, a: M.User, uid: str, action: str, reason: str) -> ShopDriver:
-    """A person's decision, always, with a reason. The final yes needs every paper accepted in the papers desk first. The caller commits."""
+def decide(db: Session, a: M.User, uid: str, action: str, reason: str) -> str:
+    """A person's decision, always, with a reason. The final yes needs every paper accepted in the papers desk first. Returns what staff should know about the money, or nothing. The caller commits."""
     d = db.get(ShopDriver, uid, with_for_update=True, populate_existing=True)
     if not d: raise HTTPException(404, "Not found")
     if a.id == uid: raise HTTPException(403, "Somebody else must decide this one")
@@ -528,7 +549,8 @@ def decide(db: Session, a: M.User, uid: str, action: str, reason: str) -> ShopDr
     PL.add(db, a, "driver", "final", uid, {"open": "yes", "refuse": "no", "pause": "paused"}[action], ref=uid, kind="driver", reason=d.reason, remark=reason)
     if d.state != "open" and d.on_since is not None: _off(db, d)
     title = {"open": "You can drive with LoopVib", "refuse": "Not accepted yet", "pause": "Your work is paused"}[action]
-    db.add(M.Notice(user_id=uid, kind="account", title=title, body=d.reason or "Go online when you want to work.", route="DriverWork")); return d
+    db.add(M.Notice(user_id=uid, kind="account", title=title, body=d.reason or "Go online when you want to work.", route="DriverWork"))
+    return ". ".join(x for f in ON_DRIVER if (x := f(db, d, action)))
 
 
 # ---------------------------------------------------------------- the clock

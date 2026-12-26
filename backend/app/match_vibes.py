@@ -113,13 +113,14 @@ def _sweep(db: Session, rows: list[dict], now: int) -> None:
 
 def _json(m: dict) -> dict:
     a, b = window(m)
-    return {**{k: m.get(k) for k in ("id", "sport", "home", "away", "startAt", "venue")}, "opensAt": a, "closesAt": b, "state": state(m), "noBetting": NO_BETTING}
+    return {**{k: m.get(k) for k in ("id", "sport", "home", "away", "startAt", "venue")}, "states": m.get("states") or [], "opensAt": a, "closesAt": b, "state": state(m), "noBetting": NO_BETTING}
 
 
 # ---- staff
 class MatchIn(BaseModel):
     id: str | None = Field(default=None, max_length=24); sport: str = Field(max_length=20)
     home: str = Field(min_length=2, max_length=60); away: str = Field(min_length=2, max_length=60); startAt: int = Field(gt=0); venue: str = Field(default="", max_length=80)
+    states: list[str] = Field(default_factory=list, max_length=6)       # next phase 49 (matchRooms, OFF): the teams' states, e.g. ["TN"] for a Chennai side
 class MatchesIn(BaseModel): items: list[MatchIn] = Field(max_length=300)
 
 @router.get("/admin/match-vibes")
@@ -135,7 +136,7 @@ def admin_save(b: MatchesIn, staff: M.User = Depends(perm("content.write")), db:
         if x.sport not in SPORTS: raise HTTPException(400, f"Sport is one of {', '.join(SPORTS)}")
         if x.home.strip().lower() == x.away.strip().lower(): raise HTTPException(400, "Two different teams")
         mid = x.id if x.id and db.get(M.KV, (MATCH, x.id)) else "mt_" + secrets.token_hex(5); keep.add(mid)
-        db.merge(M.KV(ns=MATCH, key=mid, value={"sport": x.sport, "home": x.home.strip(), "away": x.away.strip(), "startAt": x.startAt, "venue": x.venue.strip()}))
+        db.merge(M.KV(ns=MATCH, key=mid, value={"sport": x.sport, "home": x.home.strip(), "away": x.away.strip(), "startAt": x.startAt, "venue": x.venue.strip(), "states": sorted({t.strip().upper()[:4] for t in x.states if t.strip()})}))
     for r in db.scalars(select(M.KV).where(M.KV.ns == MATCH)).all():
         if r.key not in keep:          # a match taken off the list goes with its room
             for ns in (SIDE, MSG, BAN, REACTED): db.query(M.KV).filter(M.KV.ns == ns, M.KV.key.startswith(f"{r.key}:", autoescape=True)).delete(synchronize_session=False)
@@ -153,6 +154,16 @@ def admin_ban(mid: str, b: BanIn, staff: M.User = Depends(perm("content.write"))
     elif (r := db.get(M.KV, (BAN, k))): db.delete(r)
     audit(db, staff.handle, "match_vibes.ban" if b.on else "match_vibes.unban", k); db.commit(); return {"ok": True}
 
+@router.get("/admin/match-vibes/{mid}/messages")
+def admin_messages(mid: str, staff: M.User = Depends(perm("content.read")), db: Session = Depends(get_db)):
+    """The room as its fans read it now, newest first, with who wrote each line: without it staff could not take one message out or keep somebody out."""
+    from .kvutil import kv_ms
+    m = _match(db, mid); of = lambda ns: M.KV.key.startswith(f"{m['id']}:", autoescape=True) & (M.KV.ns == ns)      # noqa: E731
+    rows = db.scalars(select(M.KV).where(of(MSG)).order_by(kv_ms("at").desc()).limit(100)).all(); out = {k.partition(":")[2] for k in db.scalars(select(M.KV.key).where(of(BAN)))}
+    who = dict(db.execute(select(M.User.id, M.User.handle).where(M.User.id.in_({r.value.get("by") or "" for r in rows} or {""}))).all())
+    return {"items": [{"id": r.key.partition(":")[2], "by": r.value.get("by"), "handle": who.get(r.value.get("by")), "text": r.value.get("text"), "at": r.value.get("at"), "keptOut": r.value.get("by") in out} for r in rows]}
+
+
 @router.delete("/admin/match-vibes/{mid}/messages/{msg}")
 def admin_remove(mid: str, msg: str, staff: M.User = Depends(perm("content.write")), db: Session = Depends(get_db)):
     r = db.get(M.KV, (MSG, f"{mid[:24]}:{msg[:20]}"))
@@ -167,7 +178,10 @@ def matches(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     rows = [{"id": r.key, **r.value} for r in db.scalars(select(M.KV).where(M.KV.ns == MATCH)).all() if isinstance(r.value, dict)]
     _sweep(db, rows, now)
     out = [_json(m) for m in rows if state(m, now) == "open" or (state(m, now) == "soon" and window(m)[0] - now <= SOON)]
-    return {"items": sorted(out, key=lambda m: m["startAt"])[:50], "noBetting": NO_BETTING}
+    from .realtime import feature
+    st = (u.state or "").upper() if feature(db, u, "matchRooms") is True else ""      # next phase 49: my state's teams first, marked
+    for m in out: m["myState"] = bool(st and st in m["states"])
+    return {"items": sorted(out, key=lambda m: (not m["myState"], m["startAt"]))[:50], "noBetting": NO_BETTING}
 
 
 @router.get("/matches/{mid}/room")

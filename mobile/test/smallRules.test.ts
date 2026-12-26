@@ -2,7 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { oneTimer, oneVoice, followBackId, areaName, keepTyped } from '../src/lib/smallRules';
-const src = (f: string) => readFileSync(`src/${f}`, 'utf8');
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
+const src = (f: string) => __RFS(`src/${f}`, 'utf8');
 test('a second message stays its full time (row 691)', t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const later = oneTimer(); const gone: string[] = [];
@@ -19,6 +22,12 @@ test('one clip in the feed has sound at a time (row 564)', () => {
   v.silence(); assert.ok(v.muted(a) && v.muted(b));
   v.set(a, true); leave(); assert.ok(v.muted(a), 'a clip that left the screen is quiet');
   assert.match(src('components/VideoClip.tsx'), /voice\.muted\(me\)/);
+});
+test('vidFeedSound: the next feed card follows the last sound tap', () => {
+  const v = oneVoice(); const a = Symbol('a'), b = Symbol('b');
+  assert.equal(v.wants(), false); v.set(a, true); assert.equal(v.wants(), true);
+  v.take(b); assert.ok(v.muted(a) && !v.muted(b));
+  v.set(b, false); assert.equal(v.wants(), false); assert.ok(v.muted(b));
 });
 test('follow back is offered for a new follower only (row 569)', () => {
   const n = { kind: 'follow', params: { id: 'u2' } };

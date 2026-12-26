@@ -11,6 +11,10 @@ from sqlalchemy.orm import Session
 from . import models as M
 from .config_resolver import BASE
 from .feature_registry import META
+from fastapi import APIRouter, Depends, HTTPException
+from .db import get_db
+from .security import current_user
+router = APIRouter(tags=["raji"])
 
 BASE["features"].setdefault("rajiBills", False); META["rajiBills"] = ("rji", "vibeloop3", "low", ["rji"])
 LIST = "transactions"      # the switch of that list (vibeloop9); its own part registers it
@@ -66,7 +70,7 @@ def bill_answer(db: Session, u: M.User, q: str, today: dt.date | None = None) ->
     if got is None: return None
     full = len(got) >= MOST; got = [r for r in got if not r.get("test")]; name = words((total or send or show)[1]); mine = [r for r in got if not name or _hit(name, r)]; about = f" for {name}" if name else ""; at = f" {month[1]}" if month else ""
     if total:
-        money = [r for r in mine if r["amount"] is not None and r.get("currency", "INR") == "INR"]; back = sum(r["amount"] for r in money if r["id"].startswith("back:"))      # money that came back has its own line
+        money = [r for r in mine if r["amount"] is not None and not r.get("credits") and r.get("currency", "INR") == "INR"]; back = sum(r["amount"] for r in money if r["id"].startswith("back:"))      # money that came back has its own line
         paid = [r for r in money if r["state"] in ("paid", "refunded") and not r["id"].startswith("back:")]; most = "at least " if full else ""
         if not paid: return out(f"I see no payment{about}{at} in your list.", "Transactions", {"month": month[0]})
         return out(f"You paid {most}{rs(sum(r['amount'] for r in paid))}{about}{at}, in {len(paid)} payment{'s' if len(paid) != 1 else ''}." + (f" {rs(back)} came back." if back else ""), "Transactions", {"month": month[0]})
@@ -78,3 +82,34 @@ def bill_answer(db: Session, u: M.User, q: str, today: dt.date | None = None) ->
         return out(f"Here is the bill: {line}. Pick the chat and tap Send. I don't send it myself.", "BillSend", {"id": b["id"], "q": send[2].strip()[:40]})
     if len(bills) > 1 and (name or month): return out(f"I found {len(bills)} bills{about}{at}. The newest: {line}.", "Transactions", {"q": name, **({"month": month[0]} if month else {})})
     return out(f"Your {'newest ' if len(bills) > 1 else ''}bill{about}: {line}.", "Transaction", {"id": b["id"]})
+
+
+
+# ---- bill due dates (owner's yes 21 Dec, idea "bill due radar"; switch rajiBillDue OFF): from the person's own paid list only, no other app. ----
+BASE["features"].setdefault("rajiBillDue", False); META["rajiBillDue"] = ("rji", "vibeloop10", "normal", ["rji", "rajiBills"])
+
+def due_soon(rs_: list[dict], now: int, days: int = 30) -> list[dict]:
+    """A payee paid in 2+ different months, on about the same day: its next date is guessed one month after the last payment. Said as a guess."""
+    by: dict[str, list[int]] = {}
+    for r in rs_:
+        if r.get("state") not in ("paid", "done", "success") or r.get("test"): continue
+        k = " ".join(re.findall(r"[a-z]+", (r.get("what") or "").lower())[:4])
+        if k: by.setdefault(k, []).append(int(r["at"]))
+    out = []
+    for k, ats in by.items():
+        ats.sort(); months = {dt.datetime.fromtimestamp(a / 1000, dt.timezone(dt.timedelta(hours=5, minutes=30))).strftime("%Y-%m") for a in ats}
+        if len(months) < 2: continue
+        gaps = [b - a for a, b in zip(ats, ats[1:]) if b - a > 20 * 86_400_000]
+        if not gaps or any(not 25 * 86_400_000 <= g <= 35 * 86_400_000 for g in gaps[-2:]): continue
+        nxt = ats[-1] + round(sum(gaps[-2:]) / len(gaps[-2:]))
+        if now - 3 * 86_400_000 <= nxt <= now + days * 86_400_000: out.append({"what": k, "about": nxt, "last": ats[-1], "times": len(ats)})
+    return sorted(out, key=lambda x: x["about"])
+
+@router.get("/raji/bills/due")
+def bills_due(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .realtime import feature
+    from .rji_ai import on_for
+    if not on_for(db, u) or feature(db, u, "rajiBillDue") is not True: raise HTTPException(404, "Not available")
+    rs_ = rows(db, u, None)
+    if rs_ is None: raise HTTPException(404, "Not available")
+    return {"due": due_soon(rs_, M.now_ms()), "note": "A guess from what you paid before. Check the real bill."}

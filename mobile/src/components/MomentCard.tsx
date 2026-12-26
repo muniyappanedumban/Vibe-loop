@@ -27,7 +27,7 @@ export function MomentCard({ p }: { p: any }) {
     <Card style={{ marginBottom: S.lg }}>
       <Text style={T.h3}>{$t("app.components.MomentCard.title", "Share a moment")}</Text>
       <Text style={T.small}>{mine ? $t("app.components.MomentCard.sub_mine", "The link opens this Drop at the time you choose. Add an end time to share an excerpt.") : $t("app.components.MomentCard.sub", "The link opens this Drop at the time you choose.")}</Text>
-      <View style={{ flexDirection: 'row', gap: S.sm, marginVertical: S.sm }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: S.sm, marginVertical: S.sm }}>
         <View style={{ flex: 1 }}><Field label={$t("app.components.MomentCard.from", "From")} value={from} onChangeText={setFrom} placeholder="0:15" maxLength={8} /></View>
         {mine ? <View style={{ flex: 1 }}><Field label={$t("app.components.MomentCard.to", "To (optional)")} value={to} onChangeText={setTo} placeholder="0:30" maxLength={8} /></View> : null}
       </View>

@@ -3,7 +3,10 @@
 import { useState, type ReactNode } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { Off, SwitchHere } from '../TurnOn';
 import { KINDS, WHO, amountWords, dayMs, hundredths, indiaMonth, missing, optional, rupees } from '../incomeDesk';
+import { WorkLine, useUrgentFirst } from './WorkMeta';
+import { dueFromDay } from '../workMeta';
 
 type Rules = { dayMax: number | null; monthMax: number | null; first: 'ads' | 'views'; pay: 'views' | 'minutes'; countedTo?: string; sources: { key: string; name: string; switch: string }[] };
 type Budget = { name: string; title: string; source: string; total: number; spent: number; from: number | null; to: number | null };
@@ -24,7 +27,7 @@ function useSend(after: () => void) {
 }
 const Say = ({ msg }: { msg: string | null }) => (msg ? <p className="small" role="status">{msg}</p> : null);
 function Part<T>({ q, title, children }: { q: { data: T | null; error: string | null; reload: () => void }; title: string; children: (d: T) => ReactNode }) {
-  const { Card } = KIT; return <Card title={title}>{q.error ? <><p className="small" role="alert">{q.error}</p><button className="btn sm" onClick={q.reload}>Try again</button></> : !q.data ? <p className="muted small" role="status">Loading…</p> : children(q.data)}</Card>;
+  const { Card } = KIT; return <Card title={title}>{q.error ? <><Off r={q} /><button className="btn sm" onClick={q.reload}>Try again</button></> : !q.data ? <p className="muted small" role="status">Loading…</p> : children(q.data)}</Card>;
 }
 const Text = ({ label, value, set, width, ...p }: { label: string; value: string; set: (s: string) => void; width?: number } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'width'>) => <label><span className="small">{label}</span><input {...p} style={width ? { width } : undefined} value={value} onChange={e => set(e.target.value)} /></label>;
 const Pick = ({ label, value, set, options }: { label: string; value: string; set: (s: string) => void; options: [string, string][] }) => <label><span className="small">{label}</span><select value={value} onChange={e => set(e.target.value)}>{options.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>;
@@ -33,7 +36,7 @@ function Limits({ rules, rates, budgets }: { rules: { data: Rules | null; error:
   const { Pill } = KIT; const s = useSend(rules.reload); const [f, setF] = useState<{ day: string; month: string; first: string; pay: string } | null>(null); const [reason, setReason] = useState('');
   return <Part q={rules} title="Limits and what counts">{r => {
     const v = f ?? { day: r.dayMax ? String(r.dayMax / 100) : '', month: r.monthMax ? String(r.monthMax / 100) : '', first: r.first, pay: r.pay }; const d = optional(v.day), m = optional(v.month); const gaps = rates ? missing(r, rates, budgets) : []; const bad = d === undefined || m === undefined || (d && m ? d > m : false);
-    return <>{gaps.length ? <ul className="small" role="note">{gaps.map(x => <li key={x}>{x}</li>)}</ul> : null}<p className="small muted">Each way to earn also has its own switch: {r.sources.map(x => `${x.name} (${x.switch})`).join(', ')}. Views are counted up to {r.countedTo ?? 'no day yet'}.</p>
+    return <>{gaps.length ? <ul className="small" role="note">{gaps.map(x => <li key={x}>{x}</li>)}</ul> : null}<p className="small muted">Views are counted up to {r.countedTo ?? 'no day yet'}. Each way to earn has its own switch:</p><SwitchHere k={r.sources.map(x => x.switch)} />
       <div className="grid2"><Text label="Most for one person in a day, rupees" inputMode="decimal" value={v.day} set={day => setF({ ...v, day })} /><Text label="Most for one person in a month, rupees" inputMode="decimal" value={v.month} set={month => setF({ ...v, month })} />
         <Pick label="Pay by" value={v.pay} set={pay => setF({ ...v, pay })} options={[['views', 'Views'], ['minutes', 'Minutes watched']]} /><Pick label="A view with an ad after it earns" value={v.first} set={first => setF({ ...v, first })} options={[['ads', 'As a share of the ad'], ['views', 'As a view']]} /></div>
       <Text label="Reason (kept in the history)" value={reason} set={setReason} />{bad ? <p className="small" role="alert">Type amounts like 250 or 250.50; a day can’t be more than a month.</p> : null}
@@ -66,7 +69,8 @@ function Rates({ q, sources }: { q: { data: { items: Rate[] } | null; error: str
 
 function Looks() {
   const [state, setState] = useState('held'), [after, setAfter] = useState(0); const q = useApi<{ items: Ev[]; next: number | null }>(`/admin/income/events?state=${state}&after=${after}`); const s = useSend(q.reload); const [open, setOpen] = useState<string | null>(null), [why, setWhy] = useState(''); const key = (x: Ev) => `${x.person}:${x.source}:${x.day}:${x.ref}:${x.kind}:${x.words}`;
-  return <Part q={q} title="Views and rewards">{r => <><Pick label="Show" value={state} set={x => { setState(x); setAfter(0); }} options={[['held', 'Waiting for a look'], ['est', 'Estimated'], ['waiting', 'Month closed'], ['booked', 'In the books'], ['out', 'Left out']]} />{!r.items.length ? <p className="small muted">Nothing here.</p> : r.items.map(x => <div key={key(x)} className="frow"><div className="grow"><b>{x.handle ?? x.person}</b> · {x.day} · {x.units} {x.source === 'views' ? (x.kind === 'watch' ? 'minutes' : 'views') : x.source} · {rupees(x.amount)}<div className="small muted">{x.ref}{x.words ? ` · ${x.words}` : ''}</div>
+  const first = useUrgentFirst('heldincome'), work = (x: Ev) => key(x).slice(0, 120);      // the server keeps ids of up to 120 signs
+  return <Part q={q} title="Views and rewards">{r => <><Pick label="Show" value={state} set={x => { setState(x); setAfter(0); }} options={[['held', 'Waiting for a look'], ['est', 'Estimated'], ['waiting', 'Month closed'], ['booked', 'In the books'], ['out', 'Left out']]} />{!r.items.length ? <p className="small muted">Nothing here.</p> : first(r.items, x => state === 'held' && work(x)).map(x => <div key={key(x)} className="frow"><div className="grow"><b>{x.handle ?? x.person}</b> · {x.day} · {x.units} {x.source === 'views' ? (x.kind === 'watch' ? 'minutes' : 'views') : x.source} · {rupees(x.amount)}<div className="small muted">{x.ref}{x.words ? ` · ${x.words}` : ''}</div>{state === 'held' ? <WorkLine q="heldincome" id={work(x)} at={dueFromDay(x.day)} label={`${x.handle ?? x.person} on ${x.day}`} /> : null}
       {open === key(x) ? <div className="row"><input aria-label="Reason" placeholder="Reason" value={why} onChange={e => setWhy(e.target.value)} />{state === 'held' ? <>{[true, false].map(real => <button key={String(real)} className="btn sm" disabled={s.busy || why.trim().length < 5} onClick={async () => { if (await s.send('/admin/income/free', 'POST', { person: x.person, ref: x.ref, day: x.day, real, reason: why })) setOpen(null); }}>{real ? 'It is real' : 'Not real'}</button>)}</> : <button className="btn sm" disabled={s.busy || why.trim().length < 5} onClick={async () => { if (await s.send('/admin/income/hold', 'POST', { person: x.person, ref: x.ref, reason: why })) setOpen(null); }}>Hold it</button>}<button className="btn sm" onClick={() => setOpen(null)}>Back</button></div> : null}</div>
       {['held', 'est', 'waiting'].includes(state) && open !== key(x) ? <button className="btn sm" onClick={() => { setOpen(key(x)); setWhy(''); }}>{state === 'held' ? 'Decide' : 'Hold'}</button> : null}</div>)}
     <div className="row">{after ? <button className="btn sm" onClick={() => setAfter(Math.max(0, after - 100))}>Before</button> : null}{r.next ? <button className="btn sm" onClick={() => setAfter(r.next!)}>More</button> : null}</div><Say msg={s.msg} /></>}</Part>;

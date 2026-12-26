@@ -2,10 +2,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Share, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { Btn, Card, Chip, Field } from '../components/UI';
+import { Btn, Card, Chip, Field, LoadError } from '../components/UI';
 import { call, useSession } from '../lib/api';
 import { t as $t, useFeature } from '../lib/config';
 import { S, T } from '../theme/tokens';
+import { dateTime } from '../lib/locale';
 
 type Link = { token: string; url: string; until: number; opens: number; password: boolean; live: boolean };
 const K = 'app.shop.TrackLinks.';
@@ -14,9 +15,10 @@ const HOURS = [2, 12, 24, 72];
 
 export function TrackLinks({ ref_, show, ride }: { ref_: string; show: (m: string, k?: any) => void; ride?: boolean }) {
   const on = useFeature('trackLinks'); const base = ride ? `/lift/rides/${encodeURIComponent(ref_)}/links` : `/shop-jobs/of/${encodeURIComponent(ref_)}/links`;
-  const [rows, setRows] = useState<Link[] | null>(null), [help, setHelp] = useState<string | null>(null), [hours, setHours] = useState(24), [pw, setPw] = useState(''), [qr, setQr] = useState<string | null>(null), [busy, setBusy] = useState(false);
-  const load = useCallback(() => { call<{ links: Link[]; help: string | null }>('GET', base).then(v => { setRows(v.links); setHelp(v.help); }).catch(() => setRows([])); }, [base]);
+  const [rows, setRows] = useState<Link[] | null>(null), [help, setHelp] = useState<string | null>(null), [hours, setHours] = useState(24), [pw, setPw] = useState(''), [qr, setQr] = useState<string | null>(null), [busy, setBusy] = useState(false), [no, setNo] = useState<string | null>(null);
+  const load = useCallback(() => { setNo(null); call<{ links: Link[]; help: string | null }>('GET', base).then(v => { setRows(v.links); setHelp(v.help); }).catch(e => setNo(e?.message ?? $t('app.ux6.load_failed', "Couldn't load this. Try again."))); }, [base]);
   useEffect(() => { if (on) load(); }, [on, load]);
+  if (on && no && rows === null) return <LoadError msg={`${$t(K + 'title', 'Your share links')}: ${no}`} onRetry={load} style={{ marginBottom: S.sm }} />;      // a link may still be open: never an empty list instead
   if (!on || rows === null) return null;
   const act = async (f: () => Promise<any>) => { if (busy) return; setBusy(true); try { await f(); load(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const QRCode = qr ? require('react-native-qrcode-svg').default : null;
@@ -27,7 +29,7 @@ export function TrackLinks({ ref_, show, ride }: { ref_: string; show: (m: strin
     <Field label={$t(K + 'pw', 'Password (optional, 4 or more)')} value={pw} onChangeText={setPw} secureTextEntry />
     <Btn small title={$t(K + 'make', 'Make a share link')} disabled={busy} onPress={() => act(async () => { const v = await call<Link>('POST', base, { hours, password: pw }); setPw(''); await Clipboard.setStringAsync(fullLink(v.url)); show($t(K + 'copied', 'Link copied')); })} />
     {rows.map(l => <View key={l.token} style={{ marginTop: S.sm }}>
-      <Text style={T.body}>{l.live ? $t(K + 'live', 'Open until {t}').replace('{t}', new Date(l.until).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })) : $t(K + 'ended', 'Ended')}{l.password ? ' · ' + $t(K + 'locked', 'with password') : ''}</Text>
+      <Text style={T.body}>{l.live ? $t(K + 'live', 'Open until {t}').replace('{t}', dateTime(new Date(l.until), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })) : $t(K + 'ended', 'Ended')}{l.password ? ' · ' + $t(K + 'locked', 'with password') : ''}</Text>
       <Text style={T.small}>{$t(K + 'opens', 'Opened {n} times').replace('{n}', String(l.opens))}</Text>
       {l.live ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginTop: 4 }}>
         <Btn small kind="ghost" title={$t(K + 'copy', 'Copy')} onPress={() => Clipboard.setStringAsync(fullLink(l.url)).then(() => show($t(K + 'copied', 'Link copied')))} />

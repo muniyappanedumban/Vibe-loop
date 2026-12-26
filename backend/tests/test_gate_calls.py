@@ -114,6 +114,9 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     P("/admin/announcements", {"title": "Gate", "body": "gate calls", "audience": "staff"})
     U(f"/admin/announcements/{P('/admin/announcements/gated', {'title': 'Gate', 'body': 'gate calls'})['id']}/rules", {"active": True})
     U("/admin/ads", [{"title": "Gate", "url": "https://a.example/x", "sponsor": "Gate"}])
+    from app import journal as J; import datetime as _dt; monkeypatch.setitem(_B["features"], "taxHanded", True); _c.clear()
+    with SessionLocal() as db: J.post(db, "platform_sale", [("gateway_clearing", None, 11800), ("revenue_subscription", None, -10000), ("tax_payable", None, -1800)], idem="gate:sale"); db.commit()
+    P("/admin/finance/tax-handed", {"kind": "gst", "amount": 1800, "day": str(_dt.datetime.now(_dt.timezone(_dt.timedelta(hours=5, minutes=30))).date()), "reference": "GATE0001", "reason": "gate calls"})
     promo = P("/admin/promos", {"title": "Gate", "placement": ["feed"], "target": {"global": True}})["id"]; ok(client.patch(f"/admin/promos/{promo}", json={"title": "Gate 2"}, headers=admin))
     brand = P("/admin/brands", {"name": "Gate brand", "ownership": "own"})["id"]; drop = P(f"/admin/brands/{brand}/drops", {"title": "Gate drop"})["id"]; U(f"/admin/brands/{brand}/drops/{drop}", {"title": "Gate drop 2"})
     assert client.post("/admin/money/coupons", headers=admin, json={"code": "GATE1", "percent": 5, "startAt": now_ms(), "endAt": now_ms() + 86_400_000, "reason": "gate calls"}).status_code == 202   # always a second person
@@ -169,6 +172,11 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     assert client.put("/admin/ads/policy", headers=admin, json={"budgetSecondPersonAbove": 100}).status_code == 200
     assert client.put(f"/business/campaigns/{cp['id']}/budget", headers=riya, json={"budget": 400000, "reason": "gate calls"}).status_code == 202
     assert client.put("/admin/affiliate/settings", headers=admin, json={"percent": 7, "windowDays": 10, "linksPerDay": 20}).status_code == 202      # affiliate commission: always a second person
+    assert client.put("/admin/affiliate/payout/settings", headers=admin, json={"categories": {"k1": 8}}).status_code == 202      # affiliate payout rates (vl5): always a second person
+    for k in ("payConfigGuard", "payStrictApprovals"): monkeypatch.setitem(BASE["features"], k, True)
+    cache.clear()
+    assert client.put("/admin/money/pay-config", headers=admin, json={"upiId": "gate@bank", "reason": "gate calls"}).status_code == 202      # business UPI/bank details (vl5)
+    assert client.post("/admin/journal/je_gate/reverse", headers=admin, json={"reason": "gate calls"}).status_code == 202      # journal reversal while payStrictApprovals is on (vl5)
     from app.enterprise_models import EntCompany      # a company's spending limit (a second person while approvals are on) and its price (always)
     for k in ("enterprise", "entSlabs"): monkeypatch.setitem(BASE["features"], k, True)
     cache.clear()
@@ -204,6 +212,11 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     with monkeypatch.context() as mp:      # a permanent suspension (account_life): always a second person
         mp.setitem(BASE["features"], "accountLife", True); cache.clear()
         assert client.post("/admin/users/u4/life", headers=admin, json={"to": "suspended_perm", "reason": "gate calls"}).status_code == 202
+    with monkeypatch.context() as mp:      # one ad as a gift (ads_free): always a second person
+        for k in ("adsManager", "adsGift"): mp.setitem(BASE["features"], k, True)
+        cache.clear()
+        with SessionLocal() as db: who = db.get(_Mo.User, "u3").handle
+        q = client.post("/admin/ads/gift", headers=admin, json={"to": who, "days": 7, "viewsADay": 1000, "places": ["feed"], "useWithinDays": 30, "reason": "gate calls"}); assert q.status_code == 202, q.text
     cache.clear()
     assert TARGETS - set(asked) == set()
 

@@ -197,7 +197,8 @@ def my_earnings(u: M.User = Depends(current_user), db: Session = Depends(get_db)
     b = L.balances(db, u.id); db.commit()
     from .routes_money import settings
     s = settings(db)
-    return {**b, "minPayout": s["minPayout"], "holdDays": s.get("holdDays", 7), "canRequestPayout": b["available"] >= s["minPayout"] and not b["onHold"]}
+    return {**b, "minPayout": s["minPayout"], "holdDays": s.get("holdDays", 7), "canRequestPayout": b["available"] >= s["minPayout"] and not b["onHold"],
+            "payoutTax": __import__("app.payout_tax", fromlist=["rule"]).rule(db) is not None}      # tax is held back from payouts: the app shows how much before they sign
 
 @router.get("/me/earnings/ledger")
 def my_ledger(before: int | None = None, kind: str | None = None, limit: int = Query(30, ge=1, le=100), u: M.User = Depends(current_user), db: Session = Depends(get_db)):

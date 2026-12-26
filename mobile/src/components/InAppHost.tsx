@@ -44,8 +44,8 @@ export function InAppHost() {
   const fg = m.colors?.fg ?? '#FFFFFF'; const bg = m.colors?.bg ?? '#1B2F86';
   const body = (<>
     <View style={{ flex: 1 }}>{m.title ? <Text style={{ color: fg, fontWeight: '800', fontSize: vfs(15) }}>{m.title}</Text> : null}<Text style={{ color: fg, marginTop: m.title ? 2 : 0, lineHeight: 19 }}>{m.text}</Text>
-      {m.cta ? <Pressable onPress={() => close('click')} accessibilityRole="link"><Text style={{ color: fg, fontWeight: '800', marginTop: 6, textDecorationLine: 'underline' }}>{m.cta.label}</Text></Pressable> : null}</View>
-    {m.dismissible !== false ? <Pressable onPress={() => close('dismiss')} accessibilityRole="button" accessibilityLabel={$t("app.components.InAppHost.dismiss", "Dismiss")} hitSlop={10}><Icon name="close" size={18} color={fg} /></Pressable> : null}
+      {m.cta ? <Pressable hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }} onPress={() => close('click')} accessibilityRole="link"><Text style={{ color: fg, fontWeight: '800', marginTop: 6, textDecorationLine: 'underline' }}>{m.cta.label}</Text></Pressable> : null}</View>
+    {m.dismissible !== false ? <Pressable onPress={() => close('dismiss')} accessibilityRole="button" accessibilityLabel={$t("app.components.InAppHost.dismiss", "Dismiss")} hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }}><Icon name="close" size={18} color={fg} /></Pressable> : null}
   </>);
   if (m.kind === 'popup' || m.kind === 'fullscreen') return (
     <MoModal visible transparent={m.kind === 'popup'} animationType="fade" onRequestClose={() => close('dismiss')}>

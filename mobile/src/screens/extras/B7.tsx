@@ -19,6 +19,8 @@ import { ago, DAY } from '../../lib/util';
 import { useConfig } from '../../lib/config';
 import { useTravelOn } from '../../lib/travel';
 import { Trip, TripDays } from '../Trips';
+import { date } from '../../lib/locale';
+import { count } from '../../lib/plural';
 
 export type AddonEntry = { route: string; title: string; sub: string; icon: string; module: 'glow' | 'hush'; flag: string; needsConv?: boolean };
 type U = { id: string; name: string; handle: string } | null;
@@ -36,7 +38,7 @@ const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
 const Empty = ({ text }: { text: string }) => <Card><Text style={T.small}>{text}</Text></Card>;
 const isOn = (k: string) => (useConfig.getState().cfg as any)?.addons?.hush?.[k] !== false;
 const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><Empty text={`${title} is switched off right now.`} /></Screen>;
-const day = (t: number) => new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+const day = (t: number) => date(new Date(t), { day: 'numeric', month: 'short' });
 function useAct(reload: () => void) {
   const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
   const run = async (m: string, p: string, body?: any, ok?: string) => {
@@ -72,7 +74,7 @@ export const ChoreRotation = withVault('ChoreRotation', ChoreRotationScreen);
 // ---------------- Watch Queue ----------------
 type W = { id: string; title: string; kind: string; addedBy: U; votes: number; voted: boolean; watched: boolean; avg: number | null; ratings: number; myRating: number | null; mine: boolean };
 const Stars = ({ v, onPick }: { v: number | null; onPick: (n: number) => void }) => <View style={{ flexDirection: 'row', gap: 2 }}>
-  {[1, 2, 3, 4, 5].map(n => <Pressable key={n} onPress={() => onPick(n)} accessibilityRole="button" accessibilityLabel={`${n} stars`} hitSlop={4}><Text style={{ fontSize: vfs(20), color: (v ?? 0) >= n ? C.violet : C.inkSoft }}><SkyGlyph name="star" off={(v ?? 0) >= n ? '★' : '☆'} size={20} tone={(v ?? 0) >= n ? 'accent' : 'dim'} /></Text></Pressable>)}</View>;
+  {[1, 2, 3, 4, 5].map(n => <Pressable key={n} onPress={() => onPick(n)} accessibilityRole="button" accessibilityLabel={`${n} stars`} hitSlop={{ top: 9, bottom: 9, left: 4, right: 4 }}><Text style={{ fontSize: vfs(20), color: (v ?? 0) >= n ? C.violet : C.inkSoft }}><SkyGlyph name="star" off={(v ?? 0) >= n ? '★' : '☆'} size={20} tone={(v ?? 0) >= n ? 'accent' : 'dim'} /></Text></Pressable>)}</View>;
 function WatchQueueScreen({ route }: any) {
   const skyOn = useConfig(c => (c.cfg.features as any).skyline === true);   // R190: no glyphs under Skyline
   const cid = route?.params?.convId; const [d, err, reload] = useLoad<{ queue: W[]; watched: W[] }>(cid ? `/addons/b7/convs/${cid}/watch` : null);
@@ -95,7 +97,7 @@ function WatchQueueScreen({ route }: any) {
         {rate === w.id ? <Stars v={null} onPick={n => { setRate(null); run('POST', `/addons/b7/watch/${w.id}/rate`, { stars: n }, 'Rated — moved to Watched'); }} /> : null}
       </View></Ev>)}</Card>}</CollapsibleSection>
       <CollapsibleSection screen="WatchQueue" id="watched" index={1} title={$t("app.screens.extras.B7.watched", "Watched")}>{!d.watched.length ? <Empty text="Nothing watched yet." /> : <Card>{d.watched.map(w => <View key={w.id}>
-        <Row icon="star" title={w.title} sub={`${w.avg ?? '—'}${skyOn ? ' stars' : '★'} average · ${w.ratings} rating${w.ratings === 1 ? '' : 's'}`} right={<Stars v={w.myRating} onPick={n => run('POST', `/addons/b7/watch/${w.id}/rate`, { stars: n }, 'Rating saved')} />} />
+        <Row icon="star" title={w.title} sub={`${w.avg ?? '—'}${skyOn ? ' stars' : '★'} average · ${count(w.ratings, $t("app.screens.extras.B7.rating_one", "rating"), $t("app.screens.extras.B7.rating_other", "ratings"))}`} right={<Stars v={w.myRating} onPick={n => run('POST', `/addons/b7/watch/${w.id}/rate`, { stars: n }, 'Rating saved')} />} />
       </View>)}</Card>}</CollapsibleSection>
     </>}
   </Screen>{toast}</View>;
@@ -153,7 +155,7 @@ function LendLogScreen({ route }: any) {
         {x.iLent ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           <Btn small kind="ghost" title={x.returned ? 'Not returned' : 'Got it back'} icon="check" disabled={busy} onPress={() => run('POST', `/addons/b7/lends/${x.id}/returned`, undefined, 'Updated')} />
           {!x.returned ? <Btn small kind="ghost" title={$t("app.screens.extras.B7.remind", "Remind")} icon="bell" disabled={busy} onPress={() => run('POST', `/addons/b7/lends/${x.id}/remind`, undefined, 'Reminder sent')} /> : null}
-          <Btn small kind="ghost" title="" icon="trash" disabled={busy} onPress={() => run('DELETE', `/addons/b7/lends/${x.id}`, undefined, 'Deleted')} />
+          <Btn small kind="ghost" title={$t("app.screens.extras.B7.delete", "Delete")} icon="trash" iconOnly disabled={busy} onPress={() => run('DELETE', `/addons/b7/lends/${x.id}`, undefined, 'Deleted')} />
         </View> : null}
       </View>)}</Card>}</CollapsibleSection>
     </>}
@@ -164,7 +166,7 @@ export const LendLog = withVault('LendLog', LendLogScreen);
 // ---------------- Habit Buddies ----------------
 type Habit = { id: string; title: string; status: string; buddy: U; invitedMe: boolean; meToday: boolean; buddyToday: boolean; streak: number; bothDays: number; week: { day: string; me: boolean; buddy: boolean }[] };
 export function HabitBuddies() {
-  const [d, err, reload] = useLoad<Habit[]>('/addons/b7/habits'); const [fr] = useLoad<{ friends: { id: string; name: string }[] }>('/friends');
+  const [d, err, reload] = useLoad<Habit[]>('/addons/b7/habits'); const [fr, frErr, frLoad] = useLoad<{ friends: { id: string; name: string }[] }>('/friends');
   const { toast, run, busy } = useAct(reload); const [title, setTitle] = useState(''); const [buddy, setBuddy] = useState<string | null>(null);
   if (!isOn('habitBuddies')) return <Off title={$t("app.screens.extras.B7.habit_buddies", "Habit Buddies")} />;
   const add = async () => { if (await run('POST', '/addons/b7/habits', { title: title.trim(), buddy }, 'Invite sent')) setTitle(''); };
@@ -172,7 +174,7 @@ export function HabitBuddies() {
     <Header title={$t("app.screens.extras.B7.habit_buddies", "Habit Buddies")} sub={$t("app.screens.extras.B7.a_streak_only_counts_when_you_both_show_", "A flame only counts when you both show up")} />
     <Card><Field label={$t("app.screens.extras.B7.habit", "Habit")} value={title} onChangeText={setTitle} maxLength={80} placeholder={$t("app.screens.extras.B7.read_20_pages", "Read 20 pages")} />
       <Text style={[T.tiny, { marginBottom: 6 }]}>{$t("app.screens.extras.B7.buddy_from_your_squad", "BUDDY (FROM YOUR SQUAD)")}</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{!fr ? <ListLoading /> : !fr.friends.length ? <Text style={T.small}>{$t("app.screens.extras.B7.add_friends_first", "Add friends first.")}</Text> : fr.friends.map(f => <Chip key={f.id} label={f.name} active={buddy === f.id} onPress={() => setBuddy(f.id)} />)}</View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{!fr ? <Wait err={frErr} retry={frLoad} /> : !fr.friends.length ? <Text style={T.small}>{$t("app.screens.extras.B7.add_friends_first", "Add friends first.")}</Text> : fr.friends.map(f => <Chip key={f.id} label={f.name} active={buddy === f.id} onPress={() => setBuddy(f.id)} />)}</View>
       <Btn title={$t("app.screens.extras.B7.invite_buddy", "Invite buddy")} icon="users" disabled={busy || !title.trim() || !buddy} onPress={add} /></Card>
     <CollapsibleSection screen="HabitBuddies" id="shared-habits" index={0} title={$t("app.screens.extras.B7.shared_habits", "Shared habits")}>{!d ? <Wait err={err} retry={reload} /> : !d.length ? <Empty text="No shared habits yet." /> : d.map(h => <Card key={h.id} style={{ marginBottom: S.sm }}>
       <Row icon="flame" title={h.title} sub={`with ${h.buddy?.name ?? '—'}${h.status === 'pending' ? (h.invitedMe ? ' · invited you' : ' · waiting for them') : ''}`} right={<Tag label={`Chain ${h.streak}`} />} />
@@ -200,7 +202,7 @@ function TripPlannerScreen({ route }: any) {
       <Field label={$t("app.screens.extras.B7.days", "Days")} value={n} onChangeText={setN} keyboardType="number-pad" maxLength={2} />
       <Btn title={$t("app.screens.extras.B7.create_trip", "Create trip")} icon="compass" disabled={busy || !title.trim() || !cid} onPress={make} /></Card>
     <CollapsibleSection screen="TripPlanner" id="trips" index={0} title={$t("app.screens.extras.B7.trips", "Trips")}>{!d ? <Wait err={err} retry={reload} /> : !d.length ? <Empty text="No trips planned in this chat yet." /> : d.map(t => <Ev key={t.id} motionKey="hush.r72_squad_moods_hoods_day_route_draw" kind="rise"><Card style={{ marginBottom: S.sm }}>
-      <Row icon="compass" title={t.title} sub={`${t.days.length} days · ${t.stops} stops · by ${t.createdBy?.name ?? '—'}`} onPress={() => setOpen(open === t.id ? null : t.id)} />
+      <Row icon="compass" title={t.title} sub={`${count(t.days.length, $t("app.screens.extras.B7.day_one", "day"), $t("app.screens.extras.B7.day_other", "days"))} · ${count(t.stops, $t("app.screens.extras.B7.stop_one", "stop"), $t("app.screens.extras.B7.stop_other", "stops"))} · by ${t.createdBy?.name ?? '—'}`} onPress={() => setOpen(open === t.id ? null : t.id)} />
       {open === t.id ? <TripDays t={t} plus={plus} busy={busy} onPlan={a => run('POST', `/travel/trips/${t.id}/plan`, { area: a }, 'Days planned')} patch={(b, ok) => run('PATCH', `/addons/b7/trips/${t.id}`, b, ok)} remove={t.mine ? () => run('DELETE', `/addons/b7/trips/${t.id}`, undefined, 'Trip deleted') : undefined} /> : null}
     </Card></Ev>)}</CollapsibleSection>
   </Screen>{toast}</View>;

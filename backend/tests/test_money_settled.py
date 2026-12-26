@@ -91,7 +91,7 @@ def test_every_place_that_begins_something_asks():
             if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)): continue
             calls = [n.func for n in ast.walk(fn) if isinstance(n, ast.Call)]; name = lambda c: c.attr if isinstance(c, ast.Attribute) else getattr(c, "id", "")
             if made & {name(c) for c in calls if not (isinstance(c, ast.Attribute) and c.value.__class__ is ast.Call)}: got.add((f.name, fn.name, any(name(c) == "may_begin" for c in calls)))
-    free = {("demo_seed.py", "_paid"), ("demo_seed.py", "seed"), ("seed.py", "run"), ("routes_money.py", "mark_paid")}   # demo data; mark_paid finishes what was begun
+    free = {("demo_seed.py", "_paid"), ("demo_seed.py", "seed"), ("seed.py", "run"), ("routes_money.py", "mark_paid"), ("play_billing.py", "_book")}   # demo data; mark_paid and _book finish what was begun (play_billing.start asks)
     bad = {g[:2] for g in got if not g[2]} - free; assert not bad, bad
 
 def test_a_moments_holder_is_let_pass(client):

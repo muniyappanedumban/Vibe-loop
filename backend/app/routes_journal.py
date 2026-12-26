@@ -56,6 +56,9 @@ class ReverseIn(BaseModel): reason: str = Field(min_length=5, max_length=200)
 def reverse(eid: str, b: ReverseIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     """Book-level correction only: posts the mirror entry. Sub-ledger statuses are not changed — use the business action
     (refund, payout failed, adjustment) when the money movement itself changes."""
+    from . import makerchecker as MC
+    from .realtime import feature
+    if feature(db, None, "payStrictApprovals") is True and (g := MC.gate(db, a, "policy", "journal.reverse", {"eid": eid, "reason": b.reason, "by": a.handle}, 0, f"Reverse journal entry {eid}: {b.reason}"[:300], always=True)): return g
     try: e = J.reverse(db, eid, a.handle, b.reason)
     except LookupError: raise HTTPException(404, "Entry not found")  # noqa: B904
     except ValueError as x: raise HTTPException(409, str(x))  # noqa: B904
@@ -71,9 +74,9 @@ def backfill(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     for o in db.scalars(select(M.Order).where(M.Order.status.in_(("paid", "refunded")))):
         cre = db.scalar(select(L.LedgerEntry).where(L.LedgerEntry.idem == f"order:{o.id}:creator"))
         plat = db.scalar(select(L.LedgerEntry).where(L.LedgerEntry.idem == f"order:{o.id}:platform"))
-        if cre: n["sales"] += bool(J.post(db, "sale", [("gateway_clearing", None, o.amount), ("creator_payable", o.creator_id, -cre.net), ("revenue_commission", None, -(o.amount - cre.net))],
+        if cre: n["sales"] += bool(J.post(db, "sale", [(J.till(o), None, o.amount), ("creator_payable", o.creator_id, -cre.net), ("revenue_commission", None, -(o.amount - cre.net))],
                                            idem=f"sale:{o.id}", ref=o.id, memo="backfill", currency=o.currency, test_mode=o.test_mode))
-        elif plat: n["sales"] += bool(J.post(db, "platform_sale", [("gateway_clearing", None, o.amount), (J.REVENUE_FOR.get(L.ORDER_PRODUCT.get(o.kind, o.kind), "revenue_commission"), None, -o.amount)],
+        elif plat: n["sales"] += bool(J.post(db, "platform_sale", [(J.till(o), None, o.amount), (J.REVENUE_FOR.get(L.ORDER_PRODUCT.get(o.kind, o.kind), "revenue_commission"), None, -o.amount)],
                                               idem=f"sale:{o.id}", ref=o.id, memo="backfill", currency=o.currency, test_mode=o.test_mode))
     for r in db.scalars(select(L.LedgerEntry).where(L.LedgerEntry.kind == "refund", L.LedgerEntry.account == "platform")):
         rid = (r.idem or "").split(":")[1] if r.idem.startswith("refund:") else None
@@ -81,16 +84,17 @@ def backfill(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
         if not rid or not o: continue
         cpart = db.scalar(select(L.LedgerEntry.net).where(L.LedgerEntry.idem == f"refund:{rid}:creator")) or 0
         amt = -r.gross
-        n["refunds"] += bool(J.post(db, "refund", [("gateway_clearing", None, -amt), (J.REVENUE_FOR.get(L.ORDER_PRODUCT.get(o.kind, o.kind), "revenue_commission"), None, amt + int(cpart))]
+        n["refunds"] += bool(J.post(db, "refund", [(J.till(o), None, -amt), (J.REVENUE_FOR.get(L.ORDER_PRODUCT.get(o.kind, o.kind), "revenue_commission"), None, amt + int(cpart))]
                                     + ([("creator_payable", o.creator_id, -int(cpart))] if cpart else []), idem=f"refund:{rid}", ref=rid, memo="backfill", test_mode=o.test_mode))
     for e in db.scalars(select(L.LedgerEntry).where(L.LedgerEntry.kind == "adjustment")):
         n["adjustments"] += bool(J.post(db, "adjustment", [("adjustments_expense", None, e.net), ("creator_payable", e.creator_id, -e.net)], idem=e.idem, ref=e.creator_id or "", memo="backfill"))
+    from .payout_tax import held
     for e in db.scalars(select(L.LedgerEntry).where(L.LedgerEntry.kind == "payout", L.LedgerEntry.status == "paid")):
-        n["payouts"] += bool(J.post(db, "payout", [("creator_payable", e.creator_id, -e.net), ("bank", None, e.net)], idem=f"payout:{e.payout_id}", ref=e.payout_id or "", memo="backfill"))
+        n["payouts"] += bool(J.post(db, "payout", [("creator_payable", e.creator_id, -e.net), ("bank", None, e.net + (t := held(db, e.payout_id or ""))), ("tds_payable", None, -t)], idem=f"payout:{e.payout_id}", ref=e.payout_id or "", memo="backfill"))
     try:
         from . import models_ads as A
         for w in db.scalars(select(A.AdWalletEntry)):
-            if w.kind == "topup": n["adTopups"] += bool(J.post(db, "ad_topup", [("gateway_clearing", None, w.amount), ("advertiser_wallet", w.advertiser_id, -w.amount)], idem=f"adtopup:{w.order_id}", ref=w.order_id or "", memo="backfill"))
+            if w.kind == "topup": n["adTopups"] += bool(J.post(db, "ad_topup", [(J.till(db.get(M.Order, w.order_id) if w.order_id else None), None, w.amount), ("advertiser_wallet", w.advertiser_id, -w.amount)], idem=f"adtopup:{w.order_id}", ref=w.order_id or "", memo="backfill"))
             elif w.kind == "spend": n["adSpend"] += bool(J.post(db, "ad_spend", [("advertiser_wallet", w.advertiser_id, -w.amount), ("revenue_ads", None, w.amount)], idem=w.idem if w.idem.startswith("lead:") else "adspend:" + ("ev:" + w.idem.split(":", 1)[1] if w.idem.startswith("spend:") else w.idem), ref=w.campaign_id or "", memo="backfill"))
             elif w.kind == "refund": n["adRefunds"] += bool(J.post(db, "ad_refund", [("revenue_ads", None, w.amount), ("advertiser_wallet", w.advertiser_id, -w.amount)], idem=f"adrefund:{w.idem}" if w.idem.startswith("refund:") else w.idem, ref=w.campaign_id or "", memo="backfill"))
     except ImportError:
@@ -126,9 +130,23 @@ def income(months: int = Query(12, ge=1, le=36), includeTest: bool = False, a: M
         inc = -int(amt or 0); totals[acct] += inc; by_kind[kind] = by_kind.get(kind, 0) + inc
         if k in by_month: by_month[k][acct] += inc; by_month[k]["total"] += inc
     # audited, but at most once an hour per person and query (vibeloop2): a reload doesn't flood the log
-    detail = f"months={months} includeTest={includeTest}"
+    detail = f"{months} months, {'test entries too' if includeTest else 'real entries only'}"
     last = db.scalar(_sel(M.Audit.at).where(M.Audit.actor == a.handle, M.Audit.action == "finance.income.view", M.Audit.detail == detail).order_by(M.Audit.at.desc()).limit(1))
     if not last or M.now_ms() - last > 3_600_000: audit(db, a.handle, "finance.income.view", detail); db.commit()
     return {"currency": "INR", "unit": "paise", "streams": [{"key": s, "label": STREAMS[s], "total": totals[s]} for s in STREAMS],
             "total": sum(totals.values()), "byEntryKind": by_kind, "byMonth": list(by_month.values()), "includesTest": includeTest, "window": f"last {months} months (IST), from {first}",
             "source": "journal (double-entry books): revenue accounts only; creator payables and advertiser wallets are not income"}
+
+
+from . import makerchecker as _MC  # noqa: E402
+from .config_resolver import BASE as _B  # noqa: E402
+from .feature_registry import META as _META  # noqa: E402
+_B["features"].setdefault("payStrictApprovals", False); _META.setdefault("payStrictApprovals", ("money", "vibeloop5", "money", []))      # owner spec §14: manual journals by two people
+
+_MC.LOOK["journal.reverse"] = "Journal: is this the entry to reverse, and does the reason say what was wrong?"
+
+@_MC.register("journal.reverse")
+def _reverse_approved(db: Session, p: dict, approver: M.User) -> dict:
+    e = J.reverse(db, p["eid"], p.get("by") or approver.handle, p["reason"])
+    if e is None: raise HTTPException(409, "Entry was already reversed")
+    audit(db, approver.handle, "journal.reverse", f"{p['eid']} -> {e.id} {p['reason']} (approved)"); db.commit(); return {"id": e.id}

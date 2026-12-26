@@ -9,7 +9,7 @@ import React, { useMemo, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, TextInput, ScrollView } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, PRISM, R, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Thumb, Avatar, Section, Row, IconBtn, NotReady, useToast, Field } from '../components/UI';
+import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Thumb, Avatar, Section, Row, IconBtn, NotReady, useToast, Field, LoadState } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { VibeMoji } from '../components/VibeMoji';
 import { VIBEMOJI } from '../lib/vibemoji';
@@ -55,7 +55,7 @@ export function Live({ navigation }: any) {
 function ScheduledLives({ navigation }: any) {
   const [list, setList] = useState<any[] | null>(null); const [title, setTitle] = useState(''); const [hours, setHours] = useState('2'); const [busy, setBusy] = useState(false);
   const { toast, show } = useToast();
-  const load = () => call<any[]>('GET', '/live/scheduled').then(setList).catch(e => { setList([]); show(e.message, 'err'); });
+  const [bad, setBad] = useState<string | null>(null); const load = () => { setBad(null); return call<any[]>('GET', '/live/scheduled').then(setList).catch(e => setBad(e.message)); };
   usePulled(load);
   React.useEffect(() => { load(); }, []);
   const add = () => { const at = Date.now() + Math.round(Number(hours) * 3_600_000); if (busy) return;
@@ -72,12 +72,12 @@ function ScheduledLives({ navigation }: any) {
     </Card>
     {(list ?? []).map(v => <Card key={v.id} style={{ marginBottom: 10, padding: vsp(12) }}>
       <Text style={T.h3}>{v.title}</Text><Ev motionKey="glow.go_live_countdown" kind="pop" trigger={startsIn(v.at, Date.now())}><Text style={T.small}>{v.host?.name ?? ''} {startsIn(v.at, Date.now())} · {v.reminders} {$t("app.screens.LiveLane.reminded", "reminded")}</Text></Ev>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
         {v.mine ? <>{canStart(v.at, Date.now()) ? <Btn small title={$t("app.screens.LiveLane.go_live_2", "Go live")} icon="bolt" onPress={() => start(v)} /> : null}<Btn small kind="ghost" title={$t("app.screens.LiveLane.cancel", "Cancel")} onPress={() => cancel(v)} /></>
           : <Mo motionKey="glow.r72_glow_live_live_reminder_bell" trigger={!!v.remindMe}><Btn small title={v.remindMe ? 'Reminded' : 'Remind me'} kind={v.remindMe ? 'lime' : 'ghost'} icon="bell" onPress={() => remind(v)} /></Mo>}
       </View>
     </Card>)}
-    {list && !list.length ? <Text style={T.small}>{$t("app.screens.LiveLane.no_upcoming_lives_yet", "No upcoming lives yet.")}</Text> : null}
+    {bad || !list?.length ? <LoadState loading={!list && !bad} err={bad} onRetry={load} empty={$t("app.screens.LiveLane.no_upcoming_lives_yet", "No upcoming lives yet.")} /> : null}
     {toast}
   </Section>;
 }

@@ -7,7 +7,7 @@ from .models import now_ms, nid
 
 class GroupCall(Base):
     __tablename__ = "group_calls"
-    __table_args__ = (Index("ix_group_calls_conv_ended", "conv_id", "ended_at"),)
+    __table_args__ = (Index("ix_group_calls_conv_ended", "conv_id", "ended_at"), Index("ix_group_calls_started_at", "started_at"))
     id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: nid("gcall"))
     conv_id: Mapped[str] = mapped_column(ForeignKey("convs.id", ondelete="CASCADE"))
     started_by: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))

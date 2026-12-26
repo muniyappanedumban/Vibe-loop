@@ -2,6 +2,7 @@
 // handing the file to an outside app. Native controls (play, seek, fullscreen, volume), playback speed,
 // loading, error and retry. Only one instance is open at a time because the caller mounts it on demand.
 import { useOneSound } from '../lib/oneSound';
+import { startsMuted } from '../lib/sound';
 import { vsp } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { liveSheet } from '../theme/liveSheet';
@@ -26,7 +27,7 @@ export default function InAppVideo({ uri, title, onClose }: { uri: string; title
   const [loading, setLoading] = useState(true);
   const [speed, setSpeed] = useState(1);
   const sw = usePlayerSwitches();      // R184 item 3: presentation switches (app-enforced)
-  const player = useVideoPlayer(clipSource(uri), p => { p.loop = false; p.playbackRate = 1; p.muted = !sw.soundOnDefault; }); useOneSound(player);   // one sound app-wide, stops behind other screens
+  const player = useVideoPlayer(clipSource(uri), p => { p.loop = false; p.playbackRate = 1; p.muted = startsMuted(sw.soundOnDefault); }); useOneSound(player);   // one sound app-wide, stops behind other screens
   useEffect(() => {
     setFailed(false); setLoading(true);
     let sub: any;
@@ -45,7 +46,7 @@ export default function InAppVideo({ uri, title, onClose }: { uri: string; title
     <MoModal visible animationType="fade" presentationStyle="fullScreen" onRequestClose={onClose} supportedOrientations={['portrait', 'landscape']}>
       <View style={st.wrap}>
         <View style={[st.top, { paddingTop: ins.top + S.sm, paddingLeft: ins.left + S.lg, paddingRight: ins.right + S.lg }]/* Close stays clear of the clock and the notch */}>
-          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={$t('app.components.InAppVideo.close', 'Close video')} style={st.btn}>
+          <Pressable hitSlop={{ top: 5, bottom: 5, left: 4, right: 4 }} onPress={onClose} accessibilityRole="button" accessibilityLabel={$t('app.components.InAppVideo.close', 'Close video')} style={st.btn}>
             <Text style={st.btnT}>{$t('app.components.InAppVideo.close_short', 'Close')}</Text>
           </Pressable>
           {title ? <Text numberOfLines={1} style={st.title}>{title}</Text> : <View style={{ flex: 1 }} />}
@@ -54,7 +55,7 @@ export default function InAppVideo({ uri, title, onClose }: { uri: string; title
         {failed ? (
           <View style={st.center}>
             <Text style={st.msg} accessibilityRole="alert">{$t('app.components.InAppVideo.failed', 'This video could not play. Check your connection and try again.')}</Text>
-            <Pressable onPress={retry} accessibilityRole="button" style={st.btn}><Text style={st.btnT}>{$t('app.components.InAppVideo.retry', 'Try again')}</Text></Pressable>
+            <Pressable hitSlop={{ top: 5, bottom: 5, left: 12, right: 12 }} onPress={retry} accessibilityRole="button" style={st.btn}><Text style={st.btnT}>{$t('app.components.InAppVideo.retry', 'Try again')}</Text></Pressable>
           </View>
         ) : (
           <View style={{ flex: 1 }}>
@@ -65,7 +66,7 @@ export default function InAppVideo({ uri, title, onClose }: { uri: string; title
         )}
         {sw.speedChip ? <View style={[st.speeds, { paddingBottom: ins.bottom + S.lg }]} accessibilityRole="radiogroup">
           {SPEEDS.map(v => (
-            <Pressable key={v} onPress={() => pick(v)} accessibilityRole="radio" accessibilityState={{ selected: speed === v }} accessibilityLabel={`${v}x`} style={[st.chip, speed === v && st.chipOn]}>
+            <Pressable hitSlop={{ top: 7, bottom: 7, left: 4, right: 4 }} key={v} onPress={() => pick(v)} accessibilityRole="radio" accessibilityState={{ selected: speed === v }} accessibilityLabel={`${v}x`} style={[st.chip, speed === v && st.chipOn]}>
               <Text style={[st.chipT, speed === v && st.chipTOn]}>{v}x</Text>
             </Pressable>
           ))}

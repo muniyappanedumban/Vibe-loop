@@ -1,0 +1,612 @@
+{
+ "home": [
+  {
+   "id": "what",
+   "q": "What is LoopVib?",
+   "a": "LoopVib is a social app with a public side and a private side. Glow is for posts and discovery, Hush is for private chats and calls, and videos, stories, local groups and Moods cover short video, disappearing moments, communities and status updates."
+  },
+  {
+   "id": "makers",
+   "q": "Who makes LoopVib?",
+   "a": "A small team in Dharmapuri, Tamil Nadu."
+  },
+  {
+   "id": "creators",
+   "q": "Is LoopVib for creators?",
+   "a": "Yes. Drafts lets you test a draft with a small group before publishing, and creator profiles support collaborations, vouches and insights."
+  },
+  {
+   "id": "business",
+   "q": "Can businesses use LoopVib?",
+   "a": "Yes — share what you do in Glow, build a local group for your community and work with creators."
+  },
+  {
+   "id": "hush",
+   "q": "How does Hush work?",
+   "a": "Hush is LoopVib's private messaging space: one-to-one and group chats, message requests, voice notes, files, and voice and video calls. It has its own tab bar, so private conversations stay apart from Glow."
+  },
+  {
+   "id": "places",
+   "q": "What are Glow, Videos and Local groups?",
+   "a": "Glow is where you post and discover. Videos is for short video and for testing drafts with a small group. Local groups are communities with topic rooms and moderators."
+  },
+  {
+   "id": "privacy",
+   "q": "How do privacy controls work?",
+   "a": "You can make your profile private, choose who can message you, hide your last-seen, turn off read receipts, use Facets, block and report, download your data and delete your account."
+  },
+  {
+   "id": "mobile",
+   "q": "Is LoopVib available on mobile?",
+   "a": "LoopVib is built for Android and iPhone. Our other apps, NXA Ride and NXA Ride Partner, are on Google Play and the App Store."
+  },
+  {
+   "id": "sign-in",
+   "q": "How do I sign in to LoopVib?",
+   "a": "Enter your phone number or email and we send you a one-time code — no password needed. You can also sign in with your @ID, and approve a new device from one you already use."
+  },
+  {
+   "id": "words",
+   "q": "What words does LoopVib use?",
+   "a": "Plain ones: posts, stories, videos, followers, messages and local groups. Glow is the public side and Hush is the private side."
+  },
+  {
+   "id": "support",
+   "q": "How can I contact support?",
+   "a": "Email support@dendo.store or use the contact page. If you're in danger, call 112."
+  }
+ ],
+ "help": [
+  {
+   "id": "delete-account",
+   "q": "How do I delete my account?",
+   "a": "In the app, open your account settings and choose Delete account. You're signed out and your account is hidden at once, and there's a waiting time and a review before it's erased, in case you change your mind."
+  },
+  {
+   "id": "download-data",
+   "q": "How do I download my data?",
+   "a": "In the app, open your account settings and choose Download my data."
+  },
+  {
+   "id": "report",
+   "q": "How do I report someone?",
+   "a": "Open their profile, post or chat, tap the menu and choose Report. You can block them from the same menu."
+  },
+  {
+   "id": "private-profile",
+   "q": "How do I keep my profile private?",
+   "a": "Turn on private profile in your privacy settings. Only followers you approve will see your posts."
+  },
+  {
+   "id": "stories-moods",
+   "q": "Who can see my stories and Moods?",
+   "a": "Stories go to everyone or your close circle — your choice — and disappear after a set time. Moods are shown to your group for 24 hours."
+  },
+  {
+   "id": "ride",
+   "q": "How do I book a ride?",
+   "a": "Use NXA Ride for cabs, autos, bikes, EVs and parcels. It is on Google Play and the App Store."
+  }
+ ],
+ "texts": {
+  "company.aboutTitle": "LoopVib is crafted in Dharmapuri.",
+  "company.helpTitle": "How can we help?",
+  "company.privacyTitle": "You decide who sees you, and how LoopVib fits into your day.",
+  "features.lead": "Share in Glow, talk in Hush, make things in Create, watch videos, and gather in local groups — with privacy and wellbeing tools built into every part.",
+  "features.title": "Everything you can do on LoopVib.",
+  "home.adsLead": "Ads Manager is where a business advertises on LoopVib. Create a campaign, choose who should see it and follow the rules everyone can read.",
+  "home.adsTitle": "Reach the right town, not the whole country.",
+  "home.ecoTitle": "One loop. Every side of you.",
+  "home.faqTitle": "Still curious?",
+  "home.getLead": "One account opens Glow and Hush, in Light, Dark or Glass.",
+  "home.getTitle": "LoopVib for Android and iPhone.",
+  "home.glowLead": "Glow is the public side of LoopVib. Post photos, short videos, thoughts and polls, then open Find to discover creators, tags and local groups you'd never have stumbled on.",
+  "home.glowTitle": "Be seen — on your terms.",
+  "home.heroLead": "LoopVib puts both sides of your social life in one app: Glow, where you show up for everyone, and Hush, where you talk to the few who matter. Short videos, stories and local groups fill in the rest — built India-first.",
+  "home.heroTitle": "Post loud. Talk quiet. Stay in the loop.",
+  "home.hoodsLead": "Start a local group for your club, your city or your obsession. Talk in topic rooms, pin notices to the board, and set house rules everyone accepts before joining.",
+  "home.hoodsTitle": "Your crowd, with house rules.",
+  "home.howTitle": "From hello to your first loop.",
+  "home.hushLead": "Hush has its own space and its own tab bar. Chat one-to-one or in groups, send voice notes and files, and call friends — without your followers in the room.",
+  "home.hushTitle": "The quiet side, for the people who matter.",
+  "home.joinLead": "One app for both sides of your social life. Come say hello.",
+  "home.joinTitle": "Your loop is waiting.",
+  "home.langLead": "LoopVib is in English. Posts you make offline send themselves when you're back online.",
+  "home.langTitle": "Made for India, in English.",
+  "home.loopsLead": "Drafts lets you share a draft with a small, private group, see their reactions and a score, then release it when it's ready. The video feed is where short videos live.",
+  "home.loopsTitle": "Try it small before you go big.",
+  "home.myDayLead": "Walks, food, water, habits and reminders together. It is not on for everyone yet.",
+  "home.myDayTitle": "Move, eat, rest. One calm page.",
+  "home.partsTitle": "What you can do with LoopVib.",
+  "home.rajiLead": "Ask by typing or speaking. RAJI sets reminders, helps you write, translates and finds the right page. It is not on for everyone yet.",
+  "home.rajiTitle": "Your personal agent, 24/7.",
+  "home.safetyTitle": "Your rules, built in — not bolted on.",
+  "home.tourTitle": "Real screens from LoopVib.",
+  "home.travelLead": "Pick a place in India and LoopVib shows the practical facts: an area guide, real places, and a day plan ordered by distance.",
+  "home.travelTitle": "Plan the trip where your people already are.",
+  "home.valuesTitle": "Promises we design around.",
+  "home.whoTitle": "For makers, local businesses and brands."
+ },
+ "pages": [
+  {
+   "path": "/features",
+   "title": "Features — LoopVib",
+   "description": "Everything you can do on LoopVib: Glow, Hush, stories, videos, local groups, Moods, Create, Vault, voice replies, feed settings, Facets and wellbeing tools."
+  },
+  {
+   "path": "/features/glow",
+   "title": "Glow — posts, short videos and discovery | LoopVib",
+   "description": "Glow is the public side of LoopVib: share photos, short videos, thoughts and polls, find creators and tags, and choose who sees what."
+  },
+  {
+   "path": "/features/hush",
+   "title": "Hush — private chats and calls on LoopVib",
+   "description": "How Hush works: private one-to-one and group chats, message requests, voice notes, files, and voice and video calls, with your own rules for who can write to you."
+  },
+  {
+   "path": "/features/blinks",
+   "title": "Stories — moments that disappear | LoopVib",
+   "description": "Stories are short-lived photo, video and text moments in LoopVib, shared with everyone or just your close circle."
+  },
+  {
+   "path": "/features/loops",
+   "title": "Videos — short video and test-before-you-post | LoopVib",
+   "description": "Short videos, and drafts you can test with a small group before you publish."
+  },
+  {
+   "path": "/features/raji",
+   "title": "RAJI — your personal agent, 24/7 | LoopVib",
+   "description": "RAJI is the assistant inside LoopVib: reminders, writing help, translation and answers, by typing or speaking. Not on for everyone yet."
+  },
+  {
+   "path": "/features/my-day",
+   "title": "My Day — walks, food, habits and reminders | LoopVib",
+   "description": "My Day keeps your walks, food, habits and reminders on one page. Your notes stay on your phone. Not on for everyone yet."
+  },
+  {
+   "path": "/features/travel",
+   "title": "Travel guide | LoopVib",
+   "description": "Plan a trip inside LoopVib: an area guide, real places, official links and day plans by distance, for places in India."
+  },
+  {
+   "path": "/features/hoods",
+   "title": "Local groups — communities | LoopVib",
+   "description": "Local groups are LoopVib communities with topic rooms, a notice board, roles and house rules."
+  },
+  {
+   "path": "/features/moods",
+   "title": "Moods — what you're up to, for your group | LoopVib",
+   "description": "Moods are short status updates — a photo, video, text or mood — for your group that disappear after 24 hours."
+  },
+  {
+   "path": "/features/vibe-studio",
+   "title": "Create — the LoopVib creation studio",
+   "description": "Create is the LoopVib creation studio: camera, Vibe Lenses, Cinema Looks for video, Festcraft posters, captions and drafts."
+  },
+  {
+   "path": "/features/festcraft",
+   "title": "Festcraft — festival posters and invitations | LoopVib",
+   "description": "Festcraft turns your photo into a Diwali, Holi, Pongal, Onam, Ugadi, Eid, wedding or birthday poster or invitation in LoopVib."
+  },
+  {
+   "path": "/features/vault",
+   "title": "Vault — your private keep | LoopVib",
+   "description": "Hideaway: a PIN-locked space inside Hush for private chats, with its own 6-digit PIN and a decoy PIN."
+  },
+  {
+   "path": "/features/echo",
+   "title": "Voice replies — voice reactions | LoopVib",
+   "description": "Voice replies lets you react to a post with a voice clip of up to 10 seconds."
+  },
+  {
+   "path": "/features/feed-dial",
+   "title": "Feed settings — tune your feed | LoopVib",
+   "description": "Feed settings lets you nudge what your Glow feed shows you."
+  },
+  {
+   "path": "/features/personas",
+   "title": "Facets — the right face for each audience | LoopVib",
+   "description": "Facets let you show a public face, an inner-circle face and a work face from one account."
+  },
+  {
+   "path": "/features/wellbeing",
+   "title": "Wellbeing — your time, your rules | LoopVib",
+   "description": "Daily limits, take-a-break reminders, bedtime and quiet mode in LoopVib."
+  },
+  {
+   "path": "/features/shop",
+   "title": "VIBE STORE — shops near you, inside LoopVib",
+   "description": "VIBE STORE is the Shop in LoopVib: products, food and shops near you, one cart for several stores, and an order you can follow. Not on for everyone yet."
+  },
+  {
+   "path": "/features/home-services",
+   "title": "Home services — help, cooks and guides | LoopVib",
+   "description": "Find somebody who helps in the house, cooks in your kitchen, or shows you a city, a temple or nature."
+  },
+  {
+   "path": "/features/lift",
+   "title": "Lift — share a bike, auto or car ride | LoopVib",
+   "description": "Lift brings together people who drive somewhere and people who need to get there. How it works, who can drive and how to stay safe. Not on for everyone yet."
+  },
+  {
+   "path": "/features/vibe-map",
+   "title": "VibeMap — a map of India inside LoopVib",
+   "description": "VibeMap shows public places in India inside LoopVib and can keep a city on your phone for when there is no internet. Not on for everyone yet."
+  },
+  {
+   "path": "/features/watch-together",
+   "title": "Watch together | LoopVib",
+   "description": "Start a party in a chat and watch the same video at the same time. Write and reply beside the video, or start a voice call while it plays."
+  },
+  {
+   "path": "/features/games",
+   "title": "Games | LoopVib",
+   "description": "Play board games and small games of our own inside LoopVib, with a friend in a chat or by yourself."
+  },
+  {
+   "path": "/features/shared-board",
+   "title": "Shared board | LoopVib",
+   "description": "People of a chat, a call or a class draw and write on one board at the same time. Good for a maths problem, a seating plan or a quick idea."
+  },
+  {
+   "path": "/features/colleges",
+   "title": "Colleges | LoopVib",
+   "description": "A college, a school or a training place can ask for its own page and look after its members in one place. Every member says yes before joining."
+  },
+  {
+   "path": "/features/pets",
+   "title": "Pet Corner | LoopVib",
+   "description": "Keep walks, vaccines, grooming and tablets in one list, get a reminder when something is due, and ask family or friends to help with the care."
+  },
+  {
+   "path": "/features/circuit-mode",
+   "title": "Circuit Mode | LoopVib",
+   "description": "Give somebody you don't know a one-time code and talk in a private chat that ends at the time you set. You don't have to share your number or your @ID."
+  },
+  {
+   "path": "/features/scam-shield",
+   "title": "Family Scam Shield | LoopVib",
+   "description": "Your phone warns you about messages that look like a scam. With one tap you can tell a person you trust that you need a second look."
+  },
+  {
+   "path": "/features/elder-mode",
+   "title": "Elder Mode | LoopVib",
+   "description": "Call, Messages, Photos and Help in large letters on one page. Nothing else is in the way."
+  },
+  {
+   "path": "/features/passport",
+   "title": "LoopVib Passport | LoopVib",
+   "description": "One passport with pages for your profile, your store, and your rides with parcels. Choose one of three designs, in light, dark or glass."
+  },
+  {
+   "path": "/features/bills",
+   "title": "Transactions and bills | LoopVib",
+   "description": "What you paid, what came back and what is still waiting, on one page."
+  },
+  {
+   "path": "/features/creator-campaigns",
+   "title": "Creator campaigns | LoopVib",
+   "description": "A brand writes down what it needs and invites creators. Both sides agree before work starts, and rate each other when it is done."
+  },
+  {
+   "path": "/features/business-api",
+   "title": "Business Messaging API | LoopVib",
+   "description": "Checked businesses get keys so that their own systems can write to customers in Hush: an order on its way, an appointment, an answer to a question."
+  },
+  {
+   "path": "/products",
+   "title": "Our other apps — NXA Ride rides and parcels | LoopVib",
+   "description": "Other apps from the team behind LoopVib: NXA Ride for cabs, autos, bikes, EVs and parcels, and NXA Ride Partner for drivers."
+  },
+  {
+   "path": "/products/nxa-ride",
+   "title": "NXA Ride — cabs, autos, bikes, EVs and parcels | LoopVib",
+   "description": "NXA Ride: book cabs, autos, bikes and EV rides or send parcels, with upfront fares, OTP-verified starts, live tracking and in-app SOS."
+  },
+  {
+   "path": "/products/nxa-ride-partner",
+   "title": "NXA Ride Partner — the app for drivers | LoopVib",
+   "description": "Drive with NXA: flexible hours, instant ride requests, built-in navigation, in-app chat, transparent earnings and fast bank payouts."
+  },
+  {
+   "path": "/creators",
+   "title": "LoopVib for creators — test, make and share",
+   "description": "Test a draft with a small group, make photos and videos, work with other creators and see how your posts do. Questions and answers for creators."
+  },
+  {
+   "path": "/business",
+   "title": "LoopVib for business — reach local customers",
+   "description": "How a shop, studio or brand uses LoopVib: posts in Glow, a local group for regulars, work with creators and adverts for one town."
+  },
+  {
+   "path": "/advertisers",
+   "title": "LoopVib Ads Manager — advertise in your town",
+   "description": "Make and follow adverts on LoopVib: choose a goal, a place and an audience. Every campaign is looked at by staff, and there are no ads in private chats."
+  },
+  {
+   "path": "/safety",
+   "title": "Safety and privacy on LoopVib — your controls",
+   "description": "How LoopVib keeps you safe: who can see and write to you, blocking and reporting, two-step sign-in, your data, and the numbers to call in danger."
+  },
+  {
+   "path": "/download",
+   "title": "Download LoopVib for Android",
+   "description": "Get the LoopVib app for Android phones: how to install the file safely, and how to check it is ours."
+  },
+  {
+   "path": "/delete-account",
+   "title": "Delete your account — LoopVib",
+   "description": "How to delete your LoopVib account and data, in the app or by email without the app, and what can be kept."
+  },
+  {
+   "path": "/child-safety",
+   "title": "Child safety standards — LoopVib",
+   "description": "LoopVib's standards against child sexual abuse and exploitation, how to report it and who to contact."
+  },
+  {
+   "path": "/licences",
+   "title": "Free software in LoopVib",
+   "description": "The free software the LoopVib app and website are made with: every part, who wrote it and its licence."
+  },
+  {
+   "path": "/about",
+   "title": "About LoopVib",
+   "description": "LoopVib is crafted in Dharmapuri, Tamil Nadu. Our mission, our story and our other apps."
+  },
+  {
+   "path": "/help",
+   "title": "Help — LoopVib",
+   "description": "Answers to common questions about LoopVib and how to reach us."
+  },
+  {
+   "path": "/contact",
+   "title": "Contact — LoopVib",
+   "description": "Contact the LoopVib team by email or the contact form."
+  },
+  {
+   "path": "/compare",
+   "title": "What makes LoopVib different",
+   "description": "How LoopVib works differently: chats and posts in one app, your own feed choices, made for India, visible safety and your data kept yours."
+  },
+  {
+   "path": "/press",
+   "title": "LoopVib press kit",
+   "description": "The LoopVib logo, a short description of LoopVib and how to reach the team for press."
+  },
+  {
+   "path": "/status",
+   "title": "LoopVib status",
+   "description": "Check from your browser whether the LoopVib service is working right now."
+  },
+  {
+   "path": "/accessibility",
+   "title": "Accessibility on LoopVib",
+   "description": "Plain Mode, text size, read aloud, captions, voice search and calmer motion: how LoopVib works for everyone."
+  },
+  {
+   "path": "/stories",
+   "title": "Creator stories — LoopVib",
+   "description": "Creators on LoopVib, in their own words: short stories about what they make and share."
+  },
+  {
+   "path": "/enterprise",
+   "title": "LoopVib for Enterprise",
+   "description": "One panel for a company with many brands and branches that runs ads on LoopVib: people with set roles, spending limits and the same ad rules."
+  },
+  {
+   "path": "/partners",
+   "title": "Partner with LoopVib",
+   "description": "Colleges, shops, groups and NGOs: work with LoopVib on pages, events and community drives."
+  },
+  {
+   "path": "/privacy",
+   "title": "Privacy policy — LoopVib",
+   "description": "LoopVib privacy policy: what we collect, how we use it, who can see what, and your rights."
+  },
+  {
+   "path": "/terms",
+   "title": "Terms of service — LoopVib",
+   "description": "The terms of service of LoopVib: who may use it, what you may post, payments, and how an account ends."
+  },
+  {
+   "path": "/cookies",
+   "title": "Cookie policy — LoopVib",
+   "description": "LoopVib cookie policy: this website sets no cookies and loads no third-party trackers."
+  },
+  {
+   "path": "/refund",
+   "title": "Refund and cancellation policy — LoopVib",
+   "description": "How to cancel a paid LoopVib feature, when a payment is refunded and how refunds are paid back."
+  },
+  {
+   "path": "/shipping",
+   "title": "Shipping and delivery — LoopVib",
+   "description": "LoopVib sells only digital features: nothing is shipped, and paid features are switched on in your account after payment."
+  },
+  {
+   "path": "/in",
+   "title": "LoopVib in every state of India",
+   "description": "LoopVib is made in Dharmapuri, Tamil Nadu, for people all over India. Find Glow, Hush and local groups in your state."
+  },
+  {
+   "path": "/in/andhra-pradesh",
+   "title": "LoopVib in Andhra Pradesh",
+   "description": "Glow, Hush and local groups for people in Andhra Pradesh. LoopVib is a social app made in India."
+  },
+  {
+   "path": "/in/arunachal-pradesh",
+   "title": "LoopVib in Arunachal Pradesh",
+   "description": "Glow, Hush and local groups for people in Arunachal Pradesh. LoopVib is a social app made in India."
+  },
+  {
+   "path": "/in/assam",
+   "title": "LoopVib in Assam",
+   "description": "Glow, Hush and local groups for people in Assam. LoopVib is a social app made in India."
+  },
+  {
+   "path": "/in/bihar",
+   "title": "LoopVib in Bihar",
+   "description": "Glow, Hush and local groups for people in Bihar. LoopVib is a social app made in India."
+  },
+  {
+   "path": "/in/chhattisgarh",
+   "title": "LoopVib in Chhattisgarh",
+   "description": "Glow, Hush and local groups for people in Chhattisgarh. LoopVib is a social app made in India."
+  },
+  {
+   "path": "/in/goa",
+   "title": "LoopVib in Goa",
+   "description": "Glow, Hush and local groups for people in Goa. LoopVib is a social app made in India."
+  },
+  {
+   "path": "/in/gujarat",
+   "title": "LoopVib in Gujarat",
+   "description": "Glow, Hush and local groups for people in Gujarat. LoopVib is a social app made in India."
+  },
+  {
+   "path": "/in/haryana",
+   "title": "LoopVib in Haryana",
+   "description": "Glow, Hush and local groups for people in Haryana. LoopVib is a social app made in India."
+  },
+  {
+   "path": "/in/himachal-pradesh",
+   "title": "LoopVib in Himachal Pradesh",
+   "description": "Glow, Hush and local groups for people in Himachal Pradesh. LoopVib is a social app made in India."
+  },
+  {
+   "path": "/in/jharkhand",
+   "title": "LoopVib in Jharkhand",
+   "description": "Glow, Hush and local groups for people in Jharkhand. LoopVib is a social app made in India."
+  },
+  {
+   "path": "/in/karnataka",
+   "title": "LoopVib in Karnataka",
+   "description": "Glow, Hush and local groups for people in Karnataka. LoopVib is a social app made in India."
+  },
+  {
+   "path": "/in/kerala",
+   "title": "LoopVib in Kerala",
+   "description": "Glow, Hush and local groups for people in Kerala. LoopVib is a social app made in India."
+  },
+  {
+   "path": "/in/madhya-pradesh",
+   "title": "LoopVib in Madhya Pradesh",
+   "description": "Glow, Hush and local groups for people in Madhya Pradesh. LoopVib is a social app made in India."
+  },
+  {
+   "path": "/in/maharashtra",
+   "title": "LoopVib in Maharashtra",
+   "description": "Glow, Hush and local groups for people in Maharashtra. LoopVib is a social app made in India."
+  },
+  {
+   "path": "/in/manipur",
+   "title": "LoopVib in Manipur",
+   "description": "Glow, Hush and local groups for people in Manipur. LoopVib is a social app made in India."
+  },
+  {
+   "path": "/in/meghalaya",
+   "title": "LoopVib in Meghalaya",
+   "description": "Glow, Hush and local groups for people in Meghalaya. LoopVib is a social app made in India."
+  },
+  {
+   "path": "/in/mizoram",
+   "title": "LoopVib in Mizoram",
+   "description": "Glow, Hush and local groups for people in Mizoram. LoopVib is a social app made in India."
+  },
+  {
+   "path": "/in/nagaland",
+   "title": "LoopVib in Nagaland",
+   "description": "Glow, Hush and local groups for people in Nagaland. LoopVib is a social app made in India."
+  },
+  {
+   "path": "/in/odisha",
+   "title": "LoopVib in Odisha",
+   "description": "Glow, Hush and local groups for people in Odisha. LoopVib is a social app made in India."
+  },
+  {
+   "path": "/in/punjab",
+   "title": "LoopVib in Punjab",
+   "description": "Glow, Hush and local groups for people in Punjab. LoopVib is a social app made in India."
+  },
+  {
+   "path": "/in/rajasthan",
+   "title": "LoopVib in Rajasthan",
+   "description": "Glow, Hush and local groups for people in Rajasthan. LoopVib is a social app made in India."
+  },
+  {
+   "path": "/in/sikkim",
+   "title": "LoopVib in Sikkim",
+   "description": "Glow, Hush and local groups for people in Sikkim. LoopVib is a social app made in India."
+  },
+  {
+   "path": "/in/tamil-nadu",
+   "title": "LoopVib in Tamil Nadu",
+   "description": "Glow, Hush and local groups for people in Tamil Nadu. LoopVib is a social app made in India."
+  },
+  {
+   "path": "/in/telangana",
+   "title": "LoopVib in Telangana",
+   "description": "Glow, Hush and local groups for people in Telangana. LoopVib is a social app made in India."
+  },
+  {
+   "path": "/in/tripura",
+   "title": "LoopVib in Tripura",
+   "description": "Glow, Hush and local groups for people in Tripura. LoopVib is a social app made in India."
+  },
+  {
+   "path": "/in/uttar-pradesh",
+   "title": "LoopVib in Uttar Pradesh",
+   "description": "Glow, Hush and local groups for people in Uttar Pradesh. LoopVib is a social app made in India."
+  },
+  {
+   "path": "/in/uttarakhand",
+   "title": "LoopVib in Uttarakhand",
+   "description": "Glow, Hush and local groups for people in Uttarakhand. LoopVib is a social app made in India."
+  },
+  {
+   "path": "/in/west-bengal",
+   "title": "LoopVib in West Bengal",
+   "description": "Glow, Hush and local groups for people in West Bengal. LoopVib is a social app made in India."
+  },
+  {
+   "path": "/in/andaman-and-nicobar-islands",
+   "title": "LoopVib in Andaman & Nicobar Islands",
+   "description": "Glow, Hush and local groups for people in Andaman & Nicobar Islands. LoopVib is a social app made in India."
+  },
+  {
+   "path": "/in/chandigarh",
+   "title": "LoopVib in Chandigarh",
+   "description": "Glow, Hush and local groups for people in Chandigarh. LoopVib is a social app made in India."
+  },
+  {
+   "path": "/in/dadra-and-nagar-haveli-and-daman-and-diu",
+   "title": "LoopVib in Dadra & Nagar Haveli and Daman & Diu",
+   "description": "Glow, Hush and local groups for people in Dadra & Nagar Haveli and Daman & Diu. LoopVib is a social app made in India."
+  },
+  {
+   "path": "/in/delhi",
+   "title": "LoopVib in Delhi",
+   "description": "Glow, Hush and local groups for people in Delhi. LoopVib is a social app made in India."
+  },
+  {
+   "path": "/in/jammu-and-kashmir",
+   "title": "LoopVib in Jammu & Kashmir",
+   "description": "Glow, Hush and local groups for people in Jammu & Kashmir. LoopVib is a social app made in India."
+  },
+  {
+   "path": "/in/ladakh",
+   "title": "LoopVib in Ladakh",
+   "description": "Glow, Hush and local groups for people in Ladakh. LoopVib is a social app made in India."
+  },
+  {
+   "path": "/in/lakshadweep",
+   "title": "LoopVib in Lakshadweep",
+   "description": "Glow, Hush and local groups for people in Lakshadweep. LoopVib is a social app made in India."
+  },
+  {
+   "path": "/in/puducherry",
+   "title": "LoopVib in Puducherry",
+   "description": "Glow, Hush and local groups for people in Puducherry. LoopVib is a social app made in India."
+  }
+ ]
+}

@@ -5,9 +5,10 @@
 import { Appearance, Platform, DevSettings } from 'react-native';
 import { cleanFont, fontStyle, type FontId } from './fonts';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { C, T } from './tokens';
-import { isMode, inWindow, startMode, darkNow, inForce, applyChoice, startPair } from './appearanceRules';
+import { C, R, T, S, SCALE as SPACE_SCALE, SIZE_SCALE, sp } from './tokens';
+import { isMode, inWindow, startMode, darkNow, inForce, applyChoice, startPair, densityFactor, type Density } from './appearanceRules';
 import { CC } from '../chat/theme';
+import { isDeep, tones } from './ownTones';
 
 export type AppearanceMode = 'light' | 'dark' | 'system' | 'schedule' | 'black' | 'glass';   // R90: 'black' = pure-black (AMOLED), only with features.amoledTheme
 export type Mod = 'social' | 'chat';
@@ -23,11 +24,25 @@ let kb: KeyboardLook = 'auto';
 type Pal = { bg: string; surface: string; ink: string; primary: string; accent: string };
 let mine: { glow?: Pal; hush?: Pal } = {};
 let sched = { from: '19:00', to: '07:00' };
-export function inDarkHours(d = new Date()) { return inWindow(d.getHours() * 60 + d.getMinutes(), sched.from, sched.to); }
+import { sunTimes } from './sunTimes';
+export { sunTimes };
+/** "Dark at dusk" (Handy answers, OFF): the person's own town. While it is there the light look turns dark from sunset to sunrise in this town. */
+const DUSK_KEY = 'vl.appearance.dusk'; let dusk: { name: string; lat: number; lon: number } | null = null;
+export const duskAt = () => dusk;
+export async function setDusk(v: typeof dusk) { dusk = v; await (v ? AsyncStorage.setItem(DUSK_KEY, JSON.stringify(v)) : AsyncStorage.removeItem(DUSK_KEY)).catch(() => {}); }
+const lookNow = (m: Mod) => darkNow(cur[m] as any, Appearance.getColorScheme() === 'dark', cur[m] === 'schedule' && inDarkHours()) || (!!dusk && cur[m] === 'light' && inDarkHours());
+/** The sun went down or came up since the look was put on, or the choice changed: dressed again, the open page stays. Nothing happens when it already fits. */
+export function redressForDusk() { if (began && (['social', 'chat'] as Mod[]).some(m => (cur[m] === 'light' || cur[m] === 'schedule') && began![m] !== lookNow(m))) applyNow(); }
+export function inDarkHours(d = new Date()) {
+  const sun = dusk ? sunTimes(d, dusk.lat, dusk.lon) : sched.from === 'sunset' ? sunTimes(d) : null;   // owner 21 Dec ideas: auto look by sunset; staff set schedule.from 'sunset' (to 'sunrise')
+  return inWindow(d.getHours() * 60 + d.getMinutes(), sun ? sun.set : sched.from, sun ? sun.rise : sched.to);
+}
+
 
 export async function loadAppearance(): Promise<Record<Mod, AppearanceMode>> {
   try {
-    const [legacy, so, ch, defs, k, sc, myc, amo] = await Promise.all([KEY, KEYS.social, KEYS.chat, DEF_KEY, KB_KEY, SCH_KEY, MYC_KEY, AMO_KEY].map(x => AsyncStorage.getItem(x)));
+    const [legacy, so, ch, defs, k, sc, myc, amo, du] = await Promise.all([KEY, KEYS.social, KEYS.chat, DEF_KEY, KB_KEY, SCH_KEY, MYC_KEY, AMO_KEY, DUSK_KEY].map(x => AsyncStorage.getItem(x)));
+    try { const v = JSON.parse(du || 'null'); dusk = v && Number.isFinite(v.lat) && Number.isFinite(v.lon) ? { name: String(v.name), lat: v.lat, lon: v.lon } : null; } catch { dusk = null; }
     try { mine = JSON.parse(myc || '{}') || {}; } catch {}
     let may: Partial<Record<Mod, any>> = {};
     if (sc) { try { const v = JSON.parse(sc); may = v?.modes ?? {}; oldBlack = amo === '1' && v?.amoledAllowed === true; if (v?.from && v?.to) sched = { from: v.from, to: v.to }; if (v?.split === false) split = false; } catch {} }
@@ -43,7 +58,9 @@ export const appearanceModes = () => ({ ...cur });
 /** null: never chosen, the admin's defaults apply. */
 export const appearanceChosen = () => (chosen.social || chosen.chat ? { ...cur } : null);
 let began: Record<Mod, boolean> | null = null;   // styles are made once, at start: a module keeps that look until the app restarts, also when the phone turns dark later
-export const isDark = (m: AppearanceMode | Mod = 'social') => { if (!ok(m) && began) return began[m]; const v = ok(m) ? m : cur[m as Mod]; return darkNow(v as any, Appearance.getColorScheme() === 'dark', v === 'schedule' && inDarkHours()); };
+const ownPal = (m: Mod) => mine[m === 'social' ? 'glow' : 'hush'];
+/** A person's own colours decide by their ground: the clock of the phone, the keyboard and the greys fit it. */
+export const isDark = (m: AppearanceMode | Mod = 'social') => { if (!ok(m)) { if (began) return began[m]; const p = ownPal(m); return p ? isDeep(p.bg) : lookNow(m); } return darkNow(m as any, Appearance.getColorScheme() === 'dark', m === 'schedule' && inDarkHours()); };
 export const keyboardLook = (m: Mod): 'light' | 'dark' | 'default' => kb === 'auto' ? (isDark(m) ? 'dark' : 'light') : kb;
 export const keyboardChoice = () => kb;
 export async function setKeyboardLook(v: KeyboardLook) { kb = v; await AsyncStorage.setItem(KB_KEY, v); }
@@ -61,8 +78,8 @@ export function applyAppearance(_m?: unknown) {
   if (isDark('social')) applyGlowDark(cur.social === 'black' || oldBlack);
   if (isDark('chat')) applyHushDark(cur.chat === 'black' || oldBlack);
   const g = mine.glow, h = mine.hush;   // personal colours win (already WCAG-checked by the server)
-  if (g) { Object.assign(C, { bg: g.bg, surface: g.surface, ink: g.ink, ink2: g.ink, violet: g.primary, pink: g.accent }); for (const k of ['h1', 'h2', 'h3', 'body'] as const) (T[k] as any).color = C.ink; }
-  if (h) Object.assign(CC, { bg: h.bg, surface: h.surface, ink: h.ink, ink2: h.ink, teal: h.primary, aqua: h.accent });
+  if (g) { const t = tones(g); Object.assign(C, { bg: g.bg, surface: g.surface, ink: g.ink, ink2: g.ink, violet: g.primary, pink: g.accent, inkSoft: t.inkSoft, line: t.line, track: t.track, violetSoft: t.soft, pinkSoft: t.accentSoft }); for (const k of ['h1', 'h2', 'h3', 'body'] as const) (T[k] as any).color = C.ink; for (const k of ['small', 'tiny'] as const) (T[k] as any).color = C.inkSoft; }
+  if (h) { const t = tones(h); Object.assign(CC, { bg: h.bg, surface: h.surface, ink: h.ink, ink2: h.ink, teal: h.primary, aqua: h.accent, inkSoft: t.inkSoft, line: t.line, track: t.track, tealSoft: t.soft, aquaSoft: t.accentSoft }); }
 }
 const H = /^#[0-9a-fA-F]{6}$/;
 function applyGlowDark(black: boolean) {
@@ -105,6 +122,12 @@ export const myColors = () => mine;
 async function reloadApp() { if (Platform.OS === 'web') { (globalThis as any).location?.reload(); return; } try { await require('../lib/resumeScreen').keepForLookChange(); } catch {} try { const U = require('expo-updates'); U.reloadAsync(); } catch { try { DevSettings.reload(); } catch {} } }
 export const restartToApply = reloadApp;
 
+/** Own colours the server has already kept (colours from a photo): for the next start, and put on at once. null takes them off again. */
+export async function wearColours(next: Partial<Record<'glow' | 'hush', Pal | null>>) {
+  mine = { ...mine }; for (const m of ['glow', 'hush'] as const) if (m in next) { const p = next[m]; if (p) mine[m] = p; else delete mine[m]; }
+  await AsyncStorage.setItem(MYC_KEY, JSON.stringify(mine)); applyNow();
+}
+
 /** Preview palettes (built-in light/dark), so a look can be seen before the app restarts. */
 export type PreviewPal = { bg: string; surface: string; ink: string; primary: string };
 export function previewPalette(mod: Mod, mode: AppearanceMode): PreviewPal {
@@ -141,22 +164,34 @@ function applyNow() {
 // modules load (index.ts), saved on the device, changing one reloads the app once. System font scaling still applies
 // on top (React Native Text honours the OS setting); this is an extra in-app step for people who want bigger text.
 export type TextSize = 's' | 'm' | 'l' | 'xl';
-export type A11y = { text: TextSize; contrast: boolean };
+export type A11y = { text: TextSize; contrast: boolean; icons?: 'thin' | 'regular' | 'bold'; corners?: 'round' | 'square'; colours?: 'normal' | 'safe'; reading?: boolean; density?: Density };   // density: UX lane 1 (lookDensity, OFF)   // owner 21 Dec looks: icon weight, corner style, colour-safe (each its own switch, OFF)
 const A11Y_KEY = 'vl.a11y';
 let a11y: A11y = { text: 'm', contrast: false };
 const SCALE: Record<TextSize, number> = { s: 0.9, m: 1, l: 1.15, xl: 1.3 };
 
 export async function loadA11y(): Promise<A11y> {
-  try { const v = JSON.parse((await AsyncStorage.getItem(A11Y_KEY)) || 'null'); if (v && SCALE[v.text as TextSize]) a11y = { text: v.text, contrast: !!v.contrast }; } catch {}
+  try { const v = JSON.parse((await AsyncStorage.getItem(A11Y_KEY)) || 'null'); if (v && SCALE[v.text as TextSize]) a11y = { text: v.text, contrast: !!v.contrast, icons: v.icons, corners: v.corners, colours: v.colours, reading: v.reading === true, ...(v.density === 'compact' ? { density: 'compact' as const } : {}) }; } catch {}
+  try { densityAllowed = densitySaved = (await AsyncStorage.getItem(DENSITY_KEY)) === '1'; } catch {}
   return a11y;
 }
 export const a11yPrefs = () => a11y;
+// UX lane 1 density: spacing is drawn when the screens load, so the admin's switch (as last seen) and the choice count from the next start.
+const DENSITY_KEY = 'vl.density.allowed'; let densityAllowed = false, densitySaved: boolean | null = null; const SPACE0 = { s: SPACE_SCALE.space, v: SIZE_SCALE.space };
+export function allowDensity(on: boolean) { if (densitySaved === on) return; densitySaved = on; AsyncStorage.setItem(DENSITY_KEY, on ? '1' : '0').catch(() => {}); }
+function wearDensity(d: Density | undefined) {
+  const f = densityFactor(d, densityAllowed); SPACE_SCALE.space = SPACE0.s * f; SIZE_SCALE.space = SPACE0.v * f;   // from the saved base: applying twice never shrinks twice
+  Object.assign(S, { xs: sp(5), sm: sp(10), md: sp(15), lg: sp(20), xl: sp(30), xxl: sp(40) });
+}
 export const appTextScale = () => SCALE[a11y.text] ?? 1;
 
 export function applyA11y(a: A11y = a11y) {
-  const f = SCALE[a.text] ?? 1;
+  const f = SCALE[a.text] ?? 1; wearDensity(a.density);
   (globalThis as any).__fz = f === 1 ? undefined : (n: number, limit: number) => (n <= limit ? Math.round(n * f) : n);   // sizes written inline (scripts/babel-text-size.js)
   if (f !== 1) for (const k of Object.keys(T) as (keyof typeof T)[]) { const t = T[k] as any; t.fontSize = Math.round(t.fontSize * f); if (t.lineHeight) t.lineHeight = Math.round(t.lineHeight * f); }
+  (globalThis as any).__iconStroke = a.icons === 'thin' ? 1.4 : a.icons === 'bold' ? 2.6 : undefined;
+  if (a.corners === 'square') Object.assign(R, { sm: 4, md: 6, lg: 8 });
+  if (a.reading) { const b = T.body as any; b.lineHeight = Math.round((b.lineHeight || b.fontSize * 1.4) * 1.25); b.letterSpacing = 0.2; }   // reading look: roomier lines for long text
+  if (a.colours === 'safe') Object.assign(C, { violet: '#0072B2', pink: '#56B4E9', tangerine: '#E69F00', danger: '#D55E00' });      // Okabe-Ito: told apart by most colour-blind people
   if (a.contrast) {
     const dark = isDark();
     // Stronger text and borders: secondary text becomes near-primary, lines become visible, brand text darkens/lightens.
@@ -178,7 +213,7 @@ export function allowFont(on: boolean) { if (fontOff === !on) return; fontOff = 
 export async function setFont(next: FontId) { if (next === font) return; font = next; fontOff = false; wearFont(); await keepFont(); await restartToApply(); }
 
 export async function setA11y(next: A11y, restart = true) {
-  if (next.text === a11y.text && next.contrast === a11y.contrast) return; a11y = next;
+  if (next.text === a11y.text && next.contrast === a11y.contrast && next.icons === a11y.icons && next.corners === a11y.corners && next.colours === a11y.colours && !!next.reading === !!a11y.reading && next.density === a11y.density) return; a11y = next;
   await AsyncStorage.setItem(A11Y_KEY, JSON.stringify(next)); if (!restart) return;
   if (Platform.OS === 'web') { (globalThis as any).location?.reload(); return; }
   try { await require('../lib/resumeScreen').keepForLookChange(); } catch {} try { const U = require('expo-updates'); await U.reloadAsync(); } catch { try { DevSettings.reload(); } catch {} }

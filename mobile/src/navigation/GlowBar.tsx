@@ -43,7 +43,7 @@ export function SimpleGlowBar({ state, navigation, rail }: { state: any; navigat
     <View style={st.bar} accessibilityRole="tablist">
       {SIMPLE_GLOW.map(t => { const on = t.key === cur.key; return (
         <Pressable key={t.key} accessibilityRole="tab" accessibilityLabel={t.label} accessibilityState={{ selected: on }} onPress={() => go(t)} style={st.item}>
-          <Icon name={t.icon as IconName} size={22} color={on ? C.violet : C.inkSoft} />{on ? <View style={{ width: 14, height: 3, borderRadius: 2, marginTop: 3, backgroundColor: C.violet }} /> : null}</Pressable>); })}
+          <Icon name={t.icon as IconName} size={22} color={on ? C.violet : C.inkSoft} />{on ? <View style={{ position: 'absolute', bottom: 3, width: 14, height: 3, borderRadius: 2, backgroundColor: C.violet }} /> : null}</Pressable>); })}
     </View>
   );
 }
@@ -64,7 +64,7 @@ export function GlowBar({ state, navigation }: { state: any; navigation: any }) 
         return (
           <Pressable key={t.key} accessibilityRole="tab" accessibilityLabel={t.label} accessibilityState={{ selected: on }}
             onPress={() => open(t)} style={st.item}>
-            <Icon name={SKY_ICON[t.key]} size={22} color={on ? C.violet : C.inkSoft} />{on ? <View style={{ width: 14, height: 3, borderRadius: 2, marginTop: 3, backgroundColor: C.violet }} /> : null}
+            <Icon name={SKY_ICON[t.key]} size={22} color={on ? C.violet : C.inkSoft} />{on ? <View style={{ position: 'absolute', bottom: 3, width: 14, height: 3, borderRadius: 2, backgroundColor: C.violet }} /> : null}
           </Pressable>
         );
       })}

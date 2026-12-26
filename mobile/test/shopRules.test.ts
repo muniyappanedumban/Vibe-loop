@@ -24,3 +24,11 @@ test('asking staff, the way it was paid, a video among the pictures', () => {
   assert.equal(payWord('cash', t), 'Cash when it comes'); assert.equal(payWord('something', t), 'Online');
   assert.equal(isVideo('/media/a.mp4'), true); assert.equal(isVideo('/media/a.jpg'), false); assert.equal(isVideo(null), false);
 });
+test('refund steps follow the server: asked, on the way, refunded; cash has one step; a stopped one ends the line', async () => {
+  const { refundLine } = await import('../src/shop/rules.ts'); const t = (_k: string, en: string) => en;
+  const base = { asked: 1, byHand: false, sent: null, done: null, stopped: false, stoppedAt: null };
+  assert.deepEqual(refundLine(base, t).map(s => [s.word, s.at, s.on]), [['Asked', 1, true], ['On the way', null, false], ['Refunded', null, false]]);
+  assert.deepEqual(refundLine({ ...base, sent: 2, done: 3 }, t).map(s => s.at), [1, 2, 3]);
+  assert.deepEqual(refundLine({ ...base, done: 3 }, t).map(s => s.on), [true, true, true]);      // sent day unknown: the step is done, without a day
+  assert.equal(refundLine({ ...base, byHand: true }, t).length, 2); assert.equal(refundLine({ ...base, stopped: true, stoppedAt: 4 }, t)[1].bad, true);
+});

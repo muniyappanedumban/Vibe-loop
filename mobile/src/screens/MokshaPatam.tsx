@@ -1,6 +1,8 @@
 // R75 showcase: Moksha Patam, the traditional Indian snakes-and-ladders, drawn in code (react-native-svg): a painted board, our own
 // snake "Naga" and ladders, a lotus at 100, player tokens with the real person's name and initial, a rolling die, hop-by-hop moves and a
 // win celebration. Reduce Motion: moves and the die change at once. Same rules and switch as before (game_snakeladder, OFF by default).
+import { sayWith } from '../lib/sayWith';
+import { readOn } from '../lib/contrast';
 import { svgFace } from '../theme/skylineFonts';
 import { skyTint } from '../theme/skylineTheme';
 import { t as $t } from '../lib/config';
@@ -24,7 +26,7 @@ import { useReduceMotion, Celebrate, Fx, useMotion } from '../lib/motion';
 import { DUR, EASE } from '../theme/motionTokens';
 
 const SAFFRON = '#F4A62A', CREAM = '#FFF3DC', TERRA = '#C8553D', LEAF = '#2F8F5B', INDIGO = '#2B2D6E';
-const TOKEN = ['#3E63DD', '#E5484D', '#30A46C', '#B05CE0'];
+const TOKEN = ['#3E63DD', '#E5484D', '#30A46C', '#B05CE0'].map(c => readOn(c, '#FFFFFF'));   // dark enough for the white letter on it
 const PIPS: Record<number, [number, number][]> = { 1: [[1, 1]], 2: [[0, 0], [2, 2]], 3: [[0, 0], [1, 1], [2, 2]], 4: [[0, 0], [2, 0], [0, 2], [2, 2]], 5: [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]], 6: [[0, 0], [2, 0], [0, 1], [2, 1], [0, 2], [2, 2]] };
 
 export function Die({ n, spin }: { n: number; spin: Animated.Value }) {
@@ -95,7 +97,7 @@ export function GameSnakes({ route, navigation }: any = {}) {
     <View testID="game-snakeladder-players" style={{ flexDirection: 'row', gap: S.sm, marginVertical: S.sm }}>
       {names.map((n, i) => <View key={i} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, padding: S.sm, borderRadius: 14, backgroundColor: s.turn === i && s.winner == null ? skyTint('#FFF3DC') : C.surface, borderWidth: s.turn === i ? 2 : 1, borderColor: s.turn === i ? SAFFRON : C.line }}>
         <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: TOKEN[i], alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontWeight: '800' }}>{n.slice(0, 1).toUpperCase()}</Text></View>
-        <View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={{ fontWeight: '700', color: C.ink }}>{n}</Text><Text style={T.small}>{$t("app.screens.MokshaPatam.on", "on")} {shown[i] || 'start'}</Text></View></View>)}
+        <View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={{ fontWeight: '700', color: C.ink }}>{n}</Text><Text style={T.small}>{sayWith($t('app.screens.MokshaPatam.on', "on {x}"), shown[i] || 'start')}</Text></View></View>)}
     </View>
     <View testID="game-snakeladder-board" style={{ alignSelf: 'center', borderRadius: 16, overflow: 'hidden', borderWidth: 3, borderColor: INDIGO }}>
       <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>

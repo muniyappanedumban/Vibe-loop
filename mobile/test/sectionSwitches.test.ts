@@ -55,3 +55,10 @@ test('Extras: an entry without a switch is listed, a switched-off add-on or sect
   assert.equal(extraShown({ route: 'Kudos', flag: 'glow.kudos' }, { glow: { kudos: false } }, {}), false);
   assert.equal(extraShown({ route: 'CreatorTools', flag: 'glow.creatorTools' }, {}, { creatorTools: false }), false);
 });
+test('no row of More in Glow or More in Hush leads to a page that says it is switched off', () => {      // found on the phone, 26 Dec
+  const rows = ['LocalBuzz', 'AskOrShare', 'SafeSearch', 'RegionalHoods', 'MoveChats', 'FileTransfer', 'ChatBackup', 'ProfileOptions']; const src = __RFS('src/screens/extras/index.ts', 'utf8') + __RFS('src/screens/Addons.tsx', 'utf8');
+  for (const route of rows) { const flag = new RegExp(`route: '${route}'[^}]*flag: '([\\w.]+)'`).exec(src)?.[1]; assert.equal(extraShown({ route, flag }, { glow: {}, hush: {} }, {}), false, route); }
+  const shown = (route: string, f: Record<string, boolean>) => extraShown({ route }, {}, f);
+  assert.equal(shown('AskOrShare', { linkPosts: true, questionPosts: false }), true, 'one of the two kinds is enough'); assert.equal(shown('LocalBuzz', { businessBuzz: true }), true); assert.equal(shown('ProfileOptions', { hideMetrics: true }), true);
+  const page = __RFS('src/screens/AskOrShare.tsx', 'utf8'); assert.match(page, /both \|\| qOn === lOn \? asked : qOn \? 'question' : 'link'/); assert.match(page, /\{both \? <View/);
+});

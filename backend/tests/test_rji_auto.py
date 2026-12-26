@@ -224,3 +224,19 @@ def test_a_rule_can_remind_or_tell_instead_of_replying_and_shows_what_it_did(cli
     say("price?"); _drain()
     assert client.get("/rji/rules", headers=riya).json()["runs"][0]["did"] == "notice"
     with SessionLocal() as db: assert db.scalar(select(M.Notice.id).where(M.Notice.user_id == _uid(client, riya), M.Notice.body == "A price question came"))
+
+
+def test_a_refund_request_wakes_the_shop_owners_ticket_rule(client, riya, on, monkeypatch):
+    on()
+    assert client.put("/rji/rules", headers=riya, json={"kind": "ticket", "then": "notify"}).status_code == 422      # rajiTicketRules OFF
+    from app import realtime, rji_auto as A, models as M
+    from app.db import SessionLocal
+    real = realtime.feature; monkeypatch.setattr(realtime, "feature", lambda db, u, k, *a, **kw: True if k == "rajiTicketRules" else real(db, u, k, *a, **kw))
+    assert client.put("/rji/rules", headers=riya, json={"kind": "ticket", "then": "reply"}).status_code == 422
+    assert client.put("/rji/rules", headers=riya, json={"kind": "ticket", "then": "notify"}).status_code == 200
+    with SessionLocal() as db:
+        me = db.get(M.User, client.get("/me", headers=riya).json()["id"]); buyer = db.scalar(select(M.User).where(M.User.id != me.id)) or me
+        o = M.Order(user_id=buyer.id, kind="product", ref_id="p1", creator_id=me.id, amount=100, status="paid", provider="test"); db.add(o); db.flush()
+        A.on_ticket(db, o, "SU-T1"); A.on_ticket(db, o, "SU-T1"); db.commit()      # twice in an hour is one notice
+        n = db.scalars(select(M.Notice).where(M.Notice.user_id == me.id, M.Notice.title == "RAJI: your rule matched")).all()
+        assert len(n) == 1 and "refund request" in n[0].body

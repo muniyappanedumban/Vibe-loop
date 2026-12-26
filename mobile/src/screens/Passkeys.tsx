@@ -5,7 +5,7 @@ import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Text } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../theme/tokens';
-import { Btn, Card, Field, Header, Row, Screen, Section, useToast } from '../components/UI';
+import { Btn, Card, Field, Header, Row, Screen, Section, useToast, LoadState } from '../components/UI';
 import { call, useSession } from '../lib/api';
 import { ago } from '../lib/util';
 import { addPasskey, passkeysHere, type Passkey } from '../lib/passkeys';
@@ -29,7 +29,7 @@ function Page() {
       {err ? <Card><Text style={T.body} accessibilityRole="alert">{err}</Text><Btn small kind="ghost" title={$t("app.screens.Passkeys.again", "Try again")} onPress={load} style={{ marginTop: 10 }} /></Card>
         : !items ? <ListLoading style={{ marginTop: 30 }} />
         : <Card>
-          {!items.length ? <Text style={T.body}>{$t("app.screens.Passkeys.none", "You have no passkeys.")}</Text> : null}
+          {!items.length ? <LoadState empty={$t("app.screens.Passkeys.none", "You have no passkeys.")} /> : null}
           {items.map(k => <React.Fragment key={k.id}>
             <Row icon="lock" title={k.name} sub={k.lastUsedAt ? `Last used ${ago(k.lastUsedAt)}` : `Added ${ago(k.at)}`}
               right={ask === k.id ? undefined : <Btn small kind="ghost" title={$t("app.screens.Passkeys.remove", "Remove")} onPress={() => setAsk(k.id)} />} />

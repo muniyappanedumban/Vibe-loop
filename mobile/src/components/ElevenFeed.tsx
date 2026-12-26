@@ -1,6 +1,8 @@
 // Glow's first page in the eleven designs (theme/eleven.ts). Each one lays the same Drops out in its own way; what they do is the same everywhere:
 // a tap opens the Drop, and liking, comments and saving work in place. A Drop with a poll, a shop, a song or a paid label keeps the full card.
+import { turn, along, rowAt } from '../lib/rtl';
 import { vfs, vsp } from '../theme/tokens';
+import { linkInk } from '../lib/linkInk';
 import React from 'react';
 import { PanResponder, Pressable, ScrollView, Text, View, type TextStyle, type ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -15,6 +17,7 @@ import { lensOf, t as $t } from '../lib/config';
 import { FadeInUp, Fx, useMotion } from '../lib/motion';
 import { compact, creator, useSocial, type Post } from '../store/useSocial';
 import { mediaUri } from '../lib/mediaUri';
+import { posterOf } from '../lib/uploads';
 import { Avatar } from './UI';
 import { EditedMedia } from './EditedMedia';
 import { Icon } from './Icon';
@@ -38,7 +41,7 @@ function Pic({ p, h, play = false, radius = 0, words }: { p: Post; h: number; pl
   if (!hasPicture(p)) { const bg = p.bg ?? C.violet; return <View style={{ height: h, borderRadius: radius, backgroundColor: bg, padding: h > 200 ? S.xl : S.md, justifyContent: 'center' }}>
     <Text style={[{ color: /^#[0-9a-f]{6}$/i.test(bg) ? inkOn(bg) : '#fff', fontSize: h > 300 ? 28 : h > 170 ? 19 : 15, fontWeight: '600' }, words]} numberOfLines={h > 200 ? 8 : 5}>{p.text}</Text></View>; }
   return <View style={{ height: h, borderRadius: radius, overflow: 'hidden' }}>
-    {isVideo(p) ? <VideoClip uri={uri!} edit={p.edit} lens={lensOf(p)} city={p.place} h={h} active={play} /> : crop ? <EditedMedia uri={uri!} edit={crop} height={h} /> : <Media uri={uri} hue={p.hue} lens={lensOf(p)} city={p.place?.split(',').pop()?.trim()} h={h} />}
+    {isVideo(p) ? <VideoClip uri={uri!} poster={posterOf(p)} keepPlace edit={p.edit} lens={lensOf(p)} city={p.place} h={h} active={play} localSound={play} ctlTop={radius * 2 >= h ? h / 2 - 18 : n > 1 ? 46 : 14} /> : crop ? <EditedMedia uri={uri!} edit={crop} height={h} /> : <Media uri={uri} hue={p.hue} lens={lensOf(p)} city={p.place?.split(',').pop()?.trim()} h={h} />}
     {n > 1 ? <View style={{ position: 'absolute', top: 10, right: 10, backgroundColor: 'rgba(5,8,26,0.7)', borderRadius: R.pill, paddingHorizontal: vsp(8), paddingVertical: vsp(3) }}><Text style={{ color: '#fff', fontSize: vfs(12), fontWeight: '700' }}>{`1/${n}`}</Text></View> : null}
     {isVideo(p) && !play ? <View pointerEvents="none" style={{ position: 'absolute', top: 10, left: 10 }}><Icon name="play" size={18} color="#fff" /></View> : null}
   </View>;
@@ -108,12 +111,12 @@ const Raga = ({ b, w, c, big, show }: One) => { const p = b.posts[0]; const pw =
   React.useEffect(() => { if (b.step === 1) see(0); }, [ids.join()]);
   if (b.step === 0) return <View style={{ marginBottom: S.xl, marginRight: -EDGE }}><Tap p={p} nav={c.nav}><Pic p={p} h={w * 0.82} play={c.play} words={big} /><LinearGradient pointerEvents="none" colors={['rgba(28,12,24,0)', 'rgba(28,12,24,0.9)']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: vsp(70), padding: S.lg }}>{hasPicture(p) ? <Text style={[{ color: '#F8E9E4', fontSize: vfs(27), lineHeight: 31 }, big]} numberOfLines={3}>{p.text}</Text> : null}</LinearGradient></Tap>
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', borderBottomWidth: 1, borderColor: '#C08A3A', paddingRight: EDGE }}><Who p={p} nav={c.nav} face={false} /><Acts p={p} nav={c.nav} size={19} /></View></View>;
-  return <ScrollView horizontal showsHorizontalScrollIndicator={false} scrollEventThrottle={200} onScroll={e => see(e.nativeEvent.contentOffset.x)} style={{ marginRight: -EDGE, marginBottom: S.xl }} contentContainerStyle={{ gap: 12, paddingRight: EDGE }}>
+  return <ScrollView horizontal showsHorizontalScrollIndicator={false} scrollEventThrottle={200} onScroll={e => see(rowAt(e.nativeEvent))} style={{ marginRight: -EDGE, marginBottom: S.xl }} contentContainerStyle={{ gap: 12, paddingRight: EDGE }}>
     {b.posts.map(q => <View key={q.id} style={{ width: pw }}><Tap p={q} nav={c.nav}><Pic p={q} h={198} words={big} /><Text style={[{ color: C.ink, fontSize: vfs(17), marginTop: 8 }, big]} numberOfLines={1}>{who(q).name}</Text></Tap><View style={{ marginLeft: -10 }}><Acts p={q} nav={c.nav} size={17} save={false} /></View></View>)}</ScrollView>; };
 // 8 In the Loop: a deck. Swipe or press to turn it; the last one leads back to the first.
 const Loop = ({ b, w, c, big, show }: One) => { const [at, setAt] = React.useState(0); const n = b.posts.length; const i = at % n; const p = b.posts[i]; const turn = (by: number) => setAt(x => (x + by + n) % n); const go = React.useRef(turn); go.current = turn;
   React.useEffect(() => { show([p.id]); }, [p.id]);
-  const pan = React.useRef(PanResponder.create({ onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 18 && Math.abs(g.dx) > Math.abs(g.dy) * 1.6, onPanResponderRelease: (_, g) => { if (Math.abs(g.dx) > 40) go.current(g.dx < 0 ? 1 : -1); } })).current; const h = w * 1.18;
+  const pan = React.useRef(PanResponder.create({ onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 18 && Math.abs(g.dx) > Math.abs(g.dy) * 1.6, onPanResponderRelease: (_, g) => { if (Math.abs(g.dx) > 40) go.current(along(g.dx) < 0 ? 1 : -1); } })).current; const h = w * 1.18;
   const knob = (by: number, l: string) => <Pressable onPress={() => turn(by)} disabled={n < 2} accessibilityRole="button" accessibilityLabel={l} style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: C.violet, alignItems: 'center', justifyContent: 'center', opacity: n < 2 ? 0.4 : 1 }}><View style={{ transform: [{ scaleX: by }] }}><Icon name="chevron" size={22} color={inkOn(C.violet)} /></View></Pressable>;
   return <View style={{ marginBottom: 36 }} {...pan.panHandlers}>
     {[2, 1].map(k => (n > k ? <View key={k} pointerEvents="none" style={{ position: 'absolute', top: 0, left: k * 16, right: k * 16, height: h + 18, borderRadius: 44, transform: [{ translateY: k * 12 }], backgroundColor: k === 1 ? C.violet : C.pink, opacity: k === 1 ? 0.55 : 0.35 }} /> : null))}
@@ -130,9 +133,9 @@ function Acts1({ p }: { p: Post }) { const react = useSocial(s => s.react); cons
 // 10 Boardroom: a tight list; a row opens into the full Drop where it stands.
 const Board = ({ b, c }: One) => { const p = b.posts[0]; const [wide, setWide] = React.useState(false); const m = who(p); return <View style={{ borderBottomWidth: 1, borderColor: C.line }}>
   <Pressable onPress={() => setWide(!wide)} accessibilityRole="button" accessibilityState={{ expanded: wide }} accessibilityLabel={`${m.name}: ${p.text ?? ''}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 68, paddingVertical: vsp(8) }}>
-    <Avatar name={m.name} hue={m.hue} size={34} /><View style={{ flex: 1 }}><View style={{ flexDirection: 'row', gap: 8 }}><Text style={{ color: C.ink, fontWeight: '700', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{m.name}</Text><Text style={T.small}>{ago(p.at)}</Text>{(p as any).boosted ? <Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{(p as any).boostLabel ?? $t("app.components.ElevenFeed.boosted", "Boosted")}</Text> : null}</View><Text style={{ color: C.ink, fontSize: vfs(14) }} numberOfLines={wide ? 1 : 2}>{p.text}</Text>
+    <Avatar name={m.name} hue={m.hue} size={34} /><View style={{ flex: 1 }}><View style={{ flexDirection: 'row', gap: 8 }}><Text style={{ color: C.ink, fontWeight: '700', flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{m.name}</Text><Text style={T.small}>{ago(p.at)}</Text>{(p as any).boosted ? <Text style={[T.small, { color: linkInk(), fontWeight: '700' }]}>{(p as any).boostLabel ?? $t("app.components.ElevenFeed.boosted", "Boosted")}</Text> : null}</View><Text style={{ color: C.ink, fontSize: vfs(14) }} numberOfLines={wide ? 1 : 2}>{p.text}</Text>
       <Text style={[T.small, { fontSize: vfs(12) }]}>{reactionText(p, compact)} {$t("app.components.ElevenFeed.likes", "likes")}, {p.comments.length} {$t("app.components.ElevenFeed.comments_n", "comments")}</Text></View>
-    {!wide && hasPicture(p) ? <View style={{ width: 52 }}><Pic p={p} h={52} radius={4} /></View> : null}<View style={{ transform: [{ rotate: wide ? '90deg' : '0deg' }] }}><Icon name="chevron" size={16} color={C.inkSoft} /></View></Pressable>
+    {!wide && hasPicture(p) ? <View style={{ width: 52 }}><Pic p={p} h={52} radius={4} /></View> : null}<View style={{ transform: [{ rotate: turn(wide ? '90deg' : '0deg') }] }}><Icon name="chevron" size={16} color={C.inkSoft} /></View></Pressable>
   {wide ? c.full(p) : null}</View>; };
 // 11 Atrium: a soft card; the maker stands at the edge of the picture.
 const Atrium = ({ b, w, c }: One) => { const p = b.posts[0]; const m = who(p); return <View style={{ marginBottom: S.xl, borderRadius: 24, backgroundColor: C.surface, shadowColor: '#1D2F3D', shadowOpacity: 0.1, shadowRadius: 22, shadowOffset: { width: 0, height: 8 }, elevation: 3 }}>

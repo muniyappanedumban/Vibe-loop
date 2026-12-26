@@ -102,9 +102,10 @@ def agent_voice(b: VoiceIn, req: Request, u: M.User = Depends(write_limit("rji_v
     if feature(db, u, "rjiSuperAgent") is not True: raise HTTPException(404, "Not available")
     from .rji_ai import settings_of
     from .rji_voice import config as vcfg, speech_for
+    from .ai_stop import switch_off
     from .speech import clip_to_text
     s = settings_of(db, u)
-    if not s["switches"].get("microphone", True): raise HTTPException(403, "Microphone access is off in your RAJI settings")
+    if not s["switches"].get("microphone", True): raise switch_off("microphone", "Microphone access is off in your RAJI settings")
     text, heard = clip_to_text(db, u, b.url, "auto", vcfg(db)["maxClipSec"])
     if not text: return {"heard": "", "handledBy": "rji", "kind": "answer", "say": "I did not catch that. Please try again or type."}
     out = _route(db, req, u, text[:500], None, b.module, heard)
@@ -235,7 +236,6 @@ def ev_put(b: EvIn, db: Session = Depends(get_db), staff=Depends(perm("config"))
 # RAJI only PLANS. It names the one setting from the settings list (settings_registry), says what it is now and what it would become, and hands the app
 # the owning route to call after the person confirms, plus the body that undoes it. RAJI never writes a setting itself, so every existing check stays.
 # No model: fixed commands. A command must START with an action word, so words inside a pasted message or page cannot start anything.
-import re as _re
 BASE["features"].setdefault("rjiDoIt", False)
 META["rjiDoIt"] = ("rji", "vibeloop10", "high", ["rji", "rjiEverywhere"])
 _START = _re.compile(r"^(please\s+)?(turn|switch|make|set|enable|disable|stop|start|allow|block|show|hide|lock|unlock|pause|resume|silence|use|hold|don'?t|do not)\b", _re.I)

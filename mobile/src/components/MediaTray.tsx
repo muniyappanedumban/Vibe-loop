@@ -2,6 +2,7 @@
 // progress, retry on failure, replace and remove, plus an add tile (Gallery · Photo · Record). Used by Make (Drops,
 // Blinks, Flicks), Moods, chat, comments and Edit profile so every surface picks media the same way.
 import { vfs, vsp } from '../theme/tokens';
+import { readOn } from '../lib/contrast';
 import { t as $t, useFeature } from '../lib/config';
 import { slotAfterDrag } from '../lib/touchLayers';
 import { liveSheet } from '../theme/liveSheet';
@@ -14,6 +15,7 @@ import { CC } from '../chat/theme';
 import { Icon, IconName } from './Icon';
 import { pickMany, PickOpts, useMediaTray, toApiEdit, rotatedAr, isNoEdit } from '../lib/media';
 import { EditedMedia } from './EditedMedia';
+import { putArt } from '../lib/artTray';
 import { MediaEditor } from './MediaEditor';
 import { MagicEdit } from './MagicEdit';
 import type { Use } from '../lib/textFonts';
@@ -51,7 +53,7 @@ export function MediaTray({ tray, allow = 'all', maxVideoSec, tone = 'glow', onE
   };
   const opt = (icon: IconName, label: string, onPress: () => void) => (
     <Pressable key={label} onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={[st.opt, { borderColor: k.line, backgroundColor: k.surface }]}>
-      <Icon name={icon} size={18} color={k.brand} /><Text style={[st.optT, { color: k.ink }]}>{label}</Text>
+      <Icon name={icon} size={18} color={k.brand} /><Text style={[st.optT, { flexShrink: 1, color: k.ink }]}>{label}</Text>
     </Pressable>);
   return (
     <View>
@@ -67,19 +69,19 @@ export function MediaTray({ tray, allow = 'all', maxVideoSec, tone = 'glow', onE
               {it.file.kind === 'video' && it.file.durationSec ? <Text style={st.dur}>{fmtDur(it.file.durationSec)}</Text> : null}
               {it.status === 'uploading' ? <View style={st.progWrap}><View style={[st.prog, { width: `${Math.round(it.progress * 100)}%`, backgroundColor: k.brand }]} /></View> : null}
               {it.status === 'done' ? <View style={[st.ok, { backgroundColor: C.money }]}><Icon name="check" size={12} color="#fff" stroke={2.6} /></View> : null}
-              {it.status === 'failed' ? <Pressable disabled={tray.locked} onPress={() => tray.retry(it.id).catch(() => {})} accessibilityRole="button" accessibilityLabel={`Retry upload ${i + 1}`} style={st.failed}>
+              {it.status === 'failed' ? <Pressable hitSlop={{ top: 5, bottom: 5, left: 12, right: 12 }} disabled={tray.locked} onPress={() => tray.retry(it.id).catch(() => {})} accessibilityRole="button" accessibilityLabel={`Retry upload ${i + 1}`} style={st.failed}>
                 <Icon name="undo" size={18} color="#fff" /><Text style={st.failedT}>{$t("app.components.MediaTray.retry", "Retry")}</Text></Pressable> : null}
             </Pressable>
             <View style={st.row}>
-              <Pressable onPress={() => tray.move(it.id, -1)} disabled={tray.locked || i === 0} accessibilityRole="button" accessibilityLabel={`Move item ${i + 1} earlier`} hitSlop={6} style={st.arrow}><Text style={[st.mini, { color: i === 0 ? k.line : k.muted }]}>‹</Text></Pressable>
+              <Pressable onPress={() => tray.move(it.id, -1)} disabled={tray.locked || i === 0} accessibilityRole="button" accessibilityLabel={`Move item ${i + 1} earlier`} hitSlop={6} style={st.arrow}><Icon name="back" size={16} color={i === 0 ? k.line : k.muted} /></Pressable>
               <Pressable onPress={() => tray.remove(it.id)} disabled={tray.locked || it.status === 'uploading'} accessibilityRole="button" accessibilityLabel={`Remove item ${i + 1}`} hitSlop={6} style={st.arrow}><Icon name="close" size={14} color={k.muted} /></Pressable>
-              <Pressable onPress={() => tray.move(it.id, 1)} disabled={tray.locked || i === tray.items.length - 1} accessibilityRole="button" accessibilityLabel={`Move item ${i + 1} later`} hitSlop={6} style={st.arrow}><Text style={[st.mini, { color: i === tray.items.length - 1 ? k.line : k.muted }]}>›</Text></Pressable>
+              <Pressable onPress={() => tray.move(it.id, 1)} disabled={tray.locked || i === tray.items.length - 1} accessibilityRole="button" accessibilityLabel={`Move item ${i + 1} later`} hitSlop={6} style={st.arrow}><Icon name="chevron" size={16} color={i === tray.items.length - 1 ? k.line : k.muted} /></Pressable>
             </View>
           </View>))}
         {!tray.full ? (
           <Pressable disabled={tray.locked} onPress={() => (camera ? setMenu(m => !m) : run('gallery'))} accessibilityRole="button" accessibilityLabel={$t("app.components.MediaTray.add_photos_or_videos", "Add photos or videos")} style={[st.add, { width: size, height: size, borderColor: k.brand, backgroundColor: k.soft }]}>
             <Icon name="plus" size={24} color={k.brand} stroke={2.4} />
-            <Text style={[st.addT, { color: k.brand }]}>{tray.items.length ? `${tray.items.length}/${tray.max}` : 'Add'}</Text>
+            <Text style={[st.addT, { color: readOn(k.brand, k.soft) }]}>{tray.items.length ? `${tray.items.length}/${tray.max}` : 'Add'}</Text>
           </Pressable>) : null}
       </ScrollView>
       {menu && !tray.locked ? (
@@ -89,7 +91,7 @@ export function MediaTray({ tray, allow = 'all', maxVideoSec, tone = 'glow', onE
           {allow !== 'images' ? opt('film', 'Record', () => run('camera', 'videos')) : null}
         </View>) : null}
       {editable ? <MediaEditor visible={!!editId && !tray.locked} items={tray.items} startId={editId ?? undefined} onClose={() => setEditId(null)} tone={tone} allowedFilters={allowedFilters}
-        onSave={tray.setEdit} onSaveAll={tray.editAll} onReplace={id => run('gallery', undefined, id)} onBaked={async (id, f) => { let size = 0; try { const F: any = await import('expo-file-system/legacy'); size = (await F.getInfoAsync(f.uri))?.size ?? 0; } catch {} if (!tray.replace(id, { uri: f.uri, name: `look-${Date.now()}.jpg`, mime: 'image/jpeg', size, kind: 'image', width: f.w, height: f.h })) onError?.('Your media is being posted, so it was not changed'); }} onRemove={tray.remove} key={editId ?? 'none'} /> : null}
+        onSave={tray.setEdit} onSaveAll={tray.editAll} onReplace={id => run('gallery', undefined, id)} onBaked={(id, f) => putArt(tray, id, f, m => onError?.(m))} onRemove={tray.remove} key={editId ?? 'none'} /> : null}
       {magic && tray.items.length ? <MagicEdit tray={tray} use={magic} onError={m => onError?.(m)} onSwap={onSwap} /> : null}
       {tray.items.some(x => x.status === 'failed') ? <Text style={[st.hint, { color: k.bad }]}>{$t("app.components.MediaTray.some_uploads_failed_tap_retry_on_the_ite", "Some uploads failed — tap Retry on the item, or remove it.")}</Text>
         : tray.items.length ? <Text style={[st.hint, { color: k.muted }]}>{editable ? 'Tap to edit size, crop & filter' : 'Tap to replace'}{tray.items.length > 1 ? ' · ‹ › to reorder' : ''}</Text> : null}

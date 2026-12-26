@@ -21,16 +21,16 @@ test('a card that is not out yet has no store button; a card shows only the link
   assert.deepEqual(storeLinks({ id: 'a', name: 'A', line: '' }), []);
 });
 test('the screen sits behind its switch, has no floating button and writes no answer itself', () => {
-  const scr = readFileSync(new URL('../src/screens/RajiAsk.tsx', import.meta.url), 'utf8');
+  const scr = __RFS(new URL('../src/screens/RajiAsk.tsx', import.meta.url), 'utf8');
   assert.match(scr, /'\/raji\/ask'/); assert.match(scr, /'\/raji\/status'/); assert.match(scr, /'\/raji\/me'/);
   assert.doesNotMatch(scr, /founder|position: 'absolute'|scrollToEnd/);   // no fixed fact is written in the app; no floating button; never scrolls by itself
-  assert.match(readFileSync(new URL('../src/lib/sectionSwitches.ts', import.meta.url), 'utf8'), /RajiAsk: 'raji01'/);
+  assert.match(__RFS(new URL('../src/lib/sectionSwitches.ts', import.meta.url), 'utf8'), /RajiAsk: 'raji01'/);
 });
 
 test('place answers: the place is asked for only on a tap, sent with that one question, and named as map data', () => {
   assert.equal(noteUnder(A({ kind: 'places', source: 'LoopVib map data' })), 'RAJI 1.0 · LoopVib map data'); assert.equal(noteUnder(A({ kind: 'trip' })), 'RAJI 1.0 · your own amounts, not prices');
   assert.equal(kmText(0.3), '300 m'); assert.equal(kmText(1.24), '1.2 km'); assert.equal(kmText(undefined), '');
-  const scr = readFileSync(new URL('../src/screens/RajiAsk.tsx', import.meta.url), 'utf8');
+  const scr = __RFS(new URL('../src/screens/RajiAsk.tsx', import.meta.url), 'utf8');
   assert.equal(scr.split('expo-location').length - 1, 1); assert.ok(scr.indexOf('expo-location') > scr.indexOf('const withPlace'));
   assert.doesNotMatch(scr, /useEffect\([^)]*withPlace|Background|watchPosition|AsyncStorage/); assert.match(scr, /onPress=\{\(\) => withPlace\(t\.q\)\}/);
 });
@@ -39,6 +39,9 @@ test('place answers: the place is asked for only on a tap, sent with that one qu
 import { ruleLine } from '../src/lib/raji.ts';
 import { shownInTools } from '../src/lib/simplePlaces.ts';
 import { readFileSync as rf217 } from 'node:fs';
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
 test('the main chat asks the fixed rules first; pass goes on to the chat', () => {
   assert.equal(ruleLine({ kind: 'pass' }, 'hi'), null); assert.equal(ruleLine(null, 'hi'), null);
   assert.deepEqual(ruleLine({ kind: 'refused', say: 'No.', label: 'RAJI 0.1' }, 'x'), { text: 'No.', label: 'RAJI 0.1', actions: [] });
@@ -70,7 +73,7 @@ test('a place from the search says only what is known', () => {
 
 test('people never read about AI models: plans and prices only (owner, 15 Dec)', async () => {
   const { readFileSync, readdirSync } = await import('node:fs'); const dir = new URL('../src/screens/', import.meta.url);
-  for (const f of readdirSync(dir).filter(f => /^(Rji|Raji).*\.tsx$/.test(f))) for (const line of readFileSync(new URL(f, dir), 'utf8').split('\n'))
+  for (const f of readdirSync(dir).filter(f => /^(Rji|Raji).*\.tsx$/.test(f))) for (const line of __RFS(new URL(f, dir), 'utf8').split('\n'))
     assert.ok(!/(basic|advanced|AI|language|server|own|the|a|no) model\b/i.test(line.replace(/\/\/.*|\/\*.*?\*\//g, '')), `${f}: ${line.trim().slice(0, 120)}`);
 });
 

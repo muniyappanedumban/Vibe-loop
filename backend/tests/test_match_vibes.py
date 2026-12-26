@@ -122,3 +122,13 @@ def test_betting_in_indian_scripts():
         assert betting(t), t
     for t in ("आज मैच शानदार था", "வாழ்த்துக்கள் அணி", "అద్భుతమైన ఆట"):
         assert not betting(t), t
+
+
+def test_my_state_teams_first(client, kit, admin, on, monkeypatch):
+    """Next phase 49 (matchRooms, OFF): a match carries its teams' states; with the switch on, my state's matches come first and are marked."""
+    ids, h = kit; mid = _add(client, admin, 50 * 60_000, home="Kochi", away="Delhi", states=["kl", "DL"])
+    with SessionLocal() as db: db.get(M.User, ids[MEM]).state = "KL"; db.commit()
+    rows = client.get("/matches", headers=h[MEM]).json()["items"]; me = [m for m in rows if m["id"] == mid][0]
+    assert me["states"] == ["DL", "KL"] and me["myState"] is False
+    monkeypatch.setitem(BASE["features"], "matchRooms", True); from app.cache import cache; cache.clear()
+    rows = client.get("/matches", headers=h[MEM]).json()["items"]; assert rows[0]["id"] == mid and rows[0]["myState"] is True

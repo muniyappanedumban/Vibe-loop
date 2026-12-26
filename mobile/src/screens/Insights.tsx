@@ -1,5 +1,10 @@
+import { sayWith } from '../lib/sayWith';
+import { hueGround } from '../lib/contrast';
+import { topEdge } from '../lib/topEdge';
 import { vfs, vsp } from '../theme/tokens';
+import { plainKind } from '../lib/plainState';
 import { useSwitch, useConfig } from '../lib/config';
+import { goTo } from '../lib/guard';
 import { liveSheet } from '../theme/liveSheet';
 import { sectionOn } from '../lib/sectionSwitches';
 import { MoModal } from '../lib/motion';
@@ -14,22 +19,27 @@ import { TrialsRow } from './TrialVideos';
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, Image } from 'react-native';
 import { mediaUri } from '../lib/mediaUri';
+import { isVideoUrl } from '../lib/uploads';
+import { VideoClip } from '../components/VideoClip';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../theme/tokens';
 import { Mo } from '../lib/motionKit';
-import { Screen, Header, Card, Btn, Field, Row, Toggle, Chip, Bar, Section, Tag, useToast, LoadState } from '../components/UI';
+import { Screen, Header, Card, Btn, Field, Row, Toggle, Chip, Bar, Section, Tag, useToast, LoadError, LoadState } from '../components/UI';
 import { call, online } from '../lib/api';
+import { useNewest } from '../lib/newest';
 import { lexText } from '../lib/lexicon';
 import { ago } from '../lib/util';
 import { countWord } from '../lib/glowGaps';
 import { ActiveHoursCard } from './GlowCreator';
+import { date, rupees } from '../lib/locale';
+import { count } from '../lib/plural';
 
 function useLoad<X>(path: string | null, deps: any[] = []) {
-  const [data, setData] = useState<X | null>(null); const [err, setErr] = useState('');
+  const [data, setData] = useState<X | null>(null); const [err, setErr] = useState(''); const ask = useNewest();
   const load = useCallback(() => {
     if (!path) return;
     if (!online()) { setErr('Sign in to use this.'); return; }
-    call<X>('GET', path).then(d => { setData(d); setErr(''); }).catch(e => setErr(e.message));
+    ask(call<X>('GET', path), d => { setData(d); setErr(''); }, e => setErr(e.message));
   }, [path, ...deps]);
   usePulled(load);
   useFocusEffect(load);
@@ -37,7 +47,7 @@ function useLoad<X>(path: string | null, deps: any[] = []) {
 }
 const Empty = ({ text }: { text: string }) => <Text style={[T.small, { marginTop: 24 }]}>{text}</Text>;
 const fmtMin = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`);
-const money = (minor: number, cur = 'INR') => `${cur === 'INR' ? '₹' : cur + ' '}${(minor / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+const money = (minor: number, cur = 'INR') => rupees(minor, cur === 'INR' ? '₹' : cur + ' ');
 const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 
 // ---------------------------------------------------------------- Wellbeing
@@ -88,11 +98,11 @@ export function Wellbeing() {
           const active = b.v ? p.bedtime?.startMin === b.v.startMin && p.bedtime?.endMin === b.v.endMin : !p.bedtime;
           return <Chip key={b.label} label={b.label} active={active} onPress={() => save(b.v ? { bedtime: b.v } : { clearBedtime: true })} />;
         })}</View>
-        {p.bedtime ? <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Insights.quiet_from", "Quiet from")} {hhmm(p.bedtime.startMin)} {$t("app.screens.Insights.to", "to")} {hhmm(p.bedtime.endMin)}{s.bedtimeNow ? ' · on now' : ''}</Text> : null}
+        {p.bedtime ? <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Insights.quiet_from", "Quiet from")} {sayWith($t('app.screens.Insights.to', "{y} to {x}"), hhmm(p.bedtime.endMin), hhmm(p.bedtime.startMin))}{s.bedtimeNow ? ' · on now' : ''}</Text> : null}
       </CollapsibleSection>
       <Card style={{ marginTop: S.md }}>
         <Row title={$t("app.screens.Insights.quiet_mode", "Quiet mode")} sub={$t("app.screens.Insights.hold_notifications_until_you_turn_this_o", "Hold notifications until you turn this off")} right={<Toggle label={$t("app.screens.Insights.quiet_mode", "Quiet mode")} value={!!p.quietMode} onChange={v => save({ quietMode: v })} />} />
-        <Row title={$t("app.screens.Insights.daily_digest", "Daily digest")} sub={$t("app.screens.Insights.one_summary_a_day_instead_of_every_ping", "One summary a day instead of every ping")} right={<Toggle label={$t("app.screens.Insights.daily_digest", "Daily digest")} value={p.digest === 'daily'} onChange={v => save({ digest: v ? 'daily' : 'off' })} />} />
+        <Row title={$t("app.screens.Insights.daily_digest", "Daily digest")} sub={$t("app.screens.Insights.one_summary_a_day_instead_of_every_notif", "One summary a day instead of every notification")} right={<Toggle label={$t("app.screens.Insights.daily_digest", "Daily digest")} value={p.digest === 'daily'} onChange={v => save({ digest: v ? 'daily' : 'off' })} />} />
       </Card>
       {toast}
     </Screen>
@@ -130,7 +140,7 @@ export function BlinkArchive({ navigation }: any) {
         {items.map((b, bi) => (
           <React.Fragment key={b.id}>{monthsOn && (bi === 0 || monthOf(items[bi - 1].at) !== monthOf(b.at)) ? <Mo motionKey="glow.r72_blinks_stories_archive_calendar_flip" now style={{ width: '100%', marginTop: bi ? 8 : 0 }}><Text accessibilityRole="header" style={T.tiny}>{monthOf(b.at).toUpperCase()}</Text></Mo> : null}
           <Pressable onPress={() => toggle(b.id)} onLongPress={() => { if (sectionOn('BlinkStickersEdit', useConfig.getState().cfg.features as any)) navigation.navigate('BlinkStickersEdit', { id: b.id }); }} accessibilityRole="button" accessibilityLabel={`Story: ${b.text}`}
-            style={[st2.tile, { backgroundColor: `hsl(${b.hue}, 70%, 60%)` }, picked.includes(b.id) && { borderColor: C.ink, borderWidth: 3 }]}>
+            style={[st2.tile, { backgroundColor: hueGround(b.hue) }, picked.includes(b.id) && { borderColor: C.ink, borderWidth: 3 }]}>
             <Text style={st2.tileText} numberOfLines={4}>{b.text}</Text>
             <Text style={st2.tileMeta}>{b.expired ? 'expired' : 'live'} · {ago(b.at)}{b.close ? ' · close' : ''}</Text>
           </Pressable></React.Fragment>
@@ -154,15 +164,15 @@ export function Highlights({ navigation, route }: any) {
   return (
     <Screen>
       <Header title={$t("app.screens.Insights.highlights", "Glints")} sub={mine ? 'Collections of your stories shown on your profile' : 'Pinned stories'} right={mine ? <Btn small title={$t("app.screens.Insights.new", "New")} icon="plus" onPress={() => navigation.navigate('BlinkArchive')} /> : undefined} />
-      {h.err ? <Empty text={h.err} /> : null}
+      {h.err ? <LoadError msg={h.err} onRetry={h.reload} /> : !h.data ? <LoadState loading /> : null}
       {(h.data ?? []).map((x: any) => (
         <Card key={x.id} style={{ marginBottom: S.md }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Pressable disabled={!viewOn || !x.items.length} onPress={() => setWatch(x)} accessibilityRole={viewOn ? 'button' : undefined} accessibilityLabel={viewOn ? $t("app.screens.Insights.open_highlight", "Open {t}").replace('{t}', x.title) : undefined}><Mo motionKey="glow.r72_blinks_stories_add_to_highlight_pulse" trigger={x.count}><View style={[st2.cover, { backgroundColor: `hsl(${x.hue}, 70%, 60%)` }]}><Text style={st2.coverText} numberOfLines={2}>{x.cover?.text ?? x.title}</Text></View></Mo></Pressable>
-            <View style={{ flex: 1 }}><Text style={T.h3}>{x.title}</Text><Text style={T.small}>{x.count} {$t("app.screens.Insights.blink", "Blink")}{x.count === 1 ? '' : 's'}</Text></View>
+            <Pressable disabled={!viewOn || !x.items.length} onPress={() => setWatch(x)} accessibilityRole={viewOn ? 'button' : undefined} accessibilityLabel={viewOn ? $t("app.screens.Insights.open_highlight", "Open {t}").replace('{t}', x.title) : undefined}><Mo motionKey="glow.r72_blinks_stories_add_to_highlight_pulse" trigger={x.count}><View style={[st2.cover, { backgroundColor: hueGround(x.hue) }]}><Text style={st2.coverText} numberOfLines={2}>{x.cover?.text ?? x.title}</Text></View></Mo></Pressable>
+            <View style={{ flex: 1 }}><Text style={T.h3}>{x.title}</Text><Text style={T.small}>{count(x.count, $t("app.screens.Insights.blink_one", "Blink"), $t("app.screens.Insights.blink_other", "Blinks"))}</Text></View>
           </View>
           <View style={{ flexDirection: 'row', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
-            {x.items.slice(0, 8).map((b: any) => <View key={b.id} style={[st2.mini, { backgroundColor: `hsl(${b.hue}, 70%, 60%)` }]}><Text style={st2.miniText} numberOfLines={3}>{b.text}</Text></View>)}
+            {x.items.slice(0, 8).map((b: any) => <View key={b.id} style={[st2.mini, { backgroundColor: hueGround(b.hue) }]}><Text style={st2.miniText} numberOfLines={3}>{b.text}</Text></View>)}
           </View>
           {mine ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
             <Btn small kind="ghost" title={$t("app.screens.Insights.move_up", "Move up")} onPress={() => move(x.id, x.position - 1)} />
@@ -190,7 +200,7 @@ export function CreatorInsights() {
       <Header title={$t("app.screens.Insights.creator_insights", "Creator insights")} sub={$t("app.screens.Insights.how_your_glow_posts_are_doing", "How your Glow posts are doing")} />
       <TrialsRow />
       <View style={st2.chips}>{WINDOWS.map(w => <Chip key={w} label={`${w} days`} active={days === w} onPress={() => setDays(w)} />)}</View>
-      {a.err ? <Empty text={a.err} /> : !d ? <Empty text="Loading…" /> : (<>
+      {a.err ? <LoadError msg={a.err} onRetry={a.reload} style={{ marginTop: 24 }} /> : !d ? <LoadState loading /> : (<>
         <Card style={{ marginTop: S.md }}>
           <View style={st2.stats}>{stat('Posts', d.totals.posts)}{stat('Views', d.totals.views)}{d.totals.reach != null ? stat('Reach', d.totals.reach) : stat('Reactions', d.totals.reactions)}</View>
           <View style={st2.stats}>{d.totals.reach != null ? stat('Reactions', d.totals.reactions) : null}{stat('Comments', d.totals.comments)}{stat('Shares', d.totals.shares)}{stat('Saves', d.totals.saves)}</View>
@@ -203,12 +213,12 @@ export function CreatorInsights() {
         <CollapsibleSection screen="CreatorInsights" id="earnings" index={1} title={$t("app.screens.Insights.earnings", "Earnings")}>
           <Card>
             <Text style={T.h3}>{money(d.earnings.net, d.earnings.currency)} {$t("app.screens.Insights.net", "net")}</Text>
-            <Text style={T.small}>{money(d.earnings.gross)} {$t("app.screens.Insights.gross", "gross ·")} {money(d.earnings.fees)} {$t("app.screens.Insights.fees", "fees ·")} {d.earnings.orders} {$t("app.screens.Insights.paid_order", "paid order")}{d.earnings.orders === 1 ? '' : 's'}</Text>
+            <Text style={T.small}>{money(d.earnings.gross)} {$t("app.screens.Insights.gross", "gross ·")} {money(d.earnings.fees)} {$t("app.screens.Insights.fees", "fees ·")} {count(d.earnings.orders, $t("app.screens.Insights.paid_order_one", "paid order"), $t("app.screens.Insights.paid_order_other", "paid orders"))}</Text>
           </Card>
         </CollapsibleSection>
         <CollapsibleSection screen="CreatorInsights" id="top-posts" index={2} title={$t("app.screens.Insights.top_posts", "Top posts")}>
           {reachOn && d.topPosts.length ? <ReachBars posts={d.topPosts} /> : null}
-          {d.topPosts.length ? <Mo motionKey="glow.r72_profile_creator_top_post_rank_shift">{d.topPosts.map((p: any) => <Row key={p.id} icon={p.kind === 'motion' ? 'film' : p.kind === 'thought' ? 'text' : 'image'} title={p.text || '(no caption)'} sub={`${countWord(p.views, $t("app.glowGaps.view", "view"), $t("app.glowGaps.views", "views"))}${p.reach != null ? ` · ${p.reach} reached` : ''} · ${p.engagement} engagements · ${ago(p.at)}`} />)}</Mo> : <Empty text="No posts in this window." />}
+          {d.topPosts.length ? <Mo motionKey="glow.r72_profile_creator_top_post_rank_shift">{d.topPosts.map((p: any) => <Row key={p.id} onPress={() => goTo('PostDetail', { id: p.id })} icon={p.kind === 'motion' ? 'film' : p.kind === 'thought' ? 'text' : 'image'} title={p.text || '(no caption)'} sub={`${countWord(p.views, $t("app.glowGaps.view", "view"), $t("app.glowGaps.views", "views"))}${p.reach != null ? ` · ${p.reach} reached` : ''} · ${p.engagement} engagements · ${ago(p.at)}`} />)}</Mo> : <Empty text="No posts in this window." />}
         </CollapsibleSection>
         <ActiveHoursCard />
         <Text style={[T.small, { marginTop: S.md }]}>{d.note}</Text>
@@ -224,7 +234,7 @@ export function PrivacyDashboard({ navigation }: any) {
   return (
     <Screen>
       <Header title={$t("app.screens.Insights.privacy_dashboard", "Privacy dashboard")} sub={$t("app.screens.Insights.what_we_hold_about_you_and_who_can_see_w", "What we hold about you, and who can see what")} />
-      {d.err ? <Empty text={d.err} /> : !x ? <Empty text="Loading…" /> : (<>
+      {d.err ? <LoadError msg={d.err} onRetry={d.reload} style={{ marginTop: 24 }} /> : !x ? <LoadState loading /> : (<>
         <Ev motionKey="hush.r72_hush_safety_privacy_checkup_progress_fill" kind="rise"><CollapsibleSection screen="PrivacyDashboard" id="your-data" index={0} title={$t("app.screens.Insights.your_data", "Your data")}>
           <Card><View style={st2.dataGrid}>{Object.entries(x.data).map(([k, v]) => <View key={k} style={st2.dataCell}><Text style={T.h3}>{String(v)}</Text><Text style={[T.tiny, { letterSpacing: 0 }]} numberOfLines={2}>{DATA_LABELS[k] ?? k}</Text></View>)}</View></Card>
         </CollapsibleSection></Ev>
@@ -238,10 +248,10 @@ export function PrivacyDashboard({ navigation }: any) {
           <Btn kind="ghost" title={$t("app.screens.Insights.manage_devices", "Manage devices")} onPress={() => navigation.navigate('Devices')} style={{ marginTop: 8 }} />
         </CollapsibleSection>
         {x.blinkViews.length ? <CollapsibleSection screen="PrivacyDashboard" id="who-saw-your-blinks-last-days" index={3} title={$t("app.screens.Insights.who_saw_your_blinks_last_7_days", "Who saw your Blinks (last 7 days)")}>
-          <Card>{x.blinkViews.map((b: any) => <Row key={b.id} icon="eye" title={b.text || 'Story'} sub={`${b.viewers} viewer${b.viewers === 1 ? '' : 's'} · ${ago(b.at)}`} />)}</Card>
+          <Card>{x.blinkViews.map((b: any) => <Row key={b.id} icon="eye" title={b.text || 'Story'} sub={`${count(b.viewers, $t("app.screens.Insights.viewer_one", "viewer"), $t("app.screens.Insights.viewer_other", "viewers"))} · ${ago(b.at)}`} />)}</Card>
         </CollapsibleSection> : null}
         {x.securityEvents.length ? <CollapsibleSection screen="PrivacyDashboard" id="recent-account-activity" index={4} title={$t("app.screens.Insights.recent_account_activity", "Recent account activity")}>
-          <Card>{x.securityEvents.map((e: any, i: number) => <Row key={i} icon="shield" title={e.kind} sub={`${e.detail} · ${ago(e.at)}`} />)}</Card>
+          <Card>{x.securityEvents.map((e: any, i: number) => <Row key={i} icon="shield" title={plainKind(e.kind, $t)} sub={`${e.detail} · ${ago(e.at)}`} />)}</Card>
         </CollapsibleSection> : null}
         <CollapsibleSection screen="PrivacyDashboard" id="your-controls" index={5} title={$t("app.screens.Insights.your_controls", "Your controls")}>
           <Card>
@@ -270,12 +280,12 @@ export function Copyright({ navigation }: any) {
   return (
     <Screen>
       <Header title={$t("app.screens.Insights.copyright", "Copyright")} sub={$t("app.screens.Insights.notices_you_filed_and_notices_about_your", "Notices you filed and notices about your posts")} right={<Btn small title={$t("app.screens.Insights.report", "Report")} icon="flag" onPress={() => navigation.navigate('CopyrightReport')} />} />
-      {d.err ? <Empty text={d.err} /> : !x ? <Empty text="Loading…" /> : (<>
+      {d.err ? <LoadError msg={d.err} onRetry={d.reload} style={{ marginTop: 24 }} /> : !x ? <LoadState loading /> : (<>
         <CollapsibleSection screen="Copyright" id="about-your-posts" index={0} title={$t("app.screens.Insights.about_your_posts", "About your posts")}>
           {x.againstMe.length ? x.againstMe.map((n: any) => (
             <Card key={n.id} style={{ marginBottom: S.sm }}>
               <Mo motionKey="both.r72_shared_claim_status_steps" trigger={n.status}><Text style={T.h3}>{STATUS[n.status] ?? n.status}</Text></Mo>
-              <Text style={T.small}>{$t("app.screens.Insights.claim_by", "Claim by")} {n.claimantName} · {ago(n.at)}</Text>
+              <Text style={T.small}>{sayWith($t('app.screens.Insights.claim_by', "Claim by {x}"), n.claimantName)} · {ago(n.at)}</Text>
               <Text style={[T.body, { marginTop: 6 }]} numberOfLines={3}>{n.work}</Text>
               {n.decisionNote ? <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Insights.note", "Note:")} {n.decisionNote}</Text> : null}
               {n.status === 'taken_down' ? <Btn small kind="ghost" title={$t("app.screens.Insights.send_a_counter_notice", "Send a counter-notice")} onPress={() => setCounterFor(n.id)} style={{ marginTop: 8 }} /> : null}
@@ -332,7 +342,7 @@ const st2 = liveSheet(() => StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   tile: { width: '31%', aspectRatio: 9 / 14, borderRadius: 16, padding: vsp(8), justifyContent: 'space-between', borderWidth: 3, borderColor: 'transparent' },
   tileText: { color: '#fff', fontWeight: '700', fontSize: vfs(13) },
-  tileMeta: { color: 'rgba(255,255,255,.85)', fontWeight: '700', fontSize: vfs(10) },
+  tileMeta: { color: '#fff', fontWeight: '700', fontSize: vfs(10) },
   cover: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', padding: vsp(6) },
   coverText: { color: '#fff', fontWeight: '700', fontSize: vfs(10), textAlign: 'center' },
   mini: { width: 48, height: 72, borderRadius: 10, padding: vsp(4) },
@@ -344,7 +354,7 @@ const st2 = liveSheet(() => StyleSheet.create({
 }));
 
 // ---- R72 slice 3 parts (each OFF until the admin turns its switch on) ----
-const monthOf = (at: number) => new Date(at).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+const monthOf = (at: number) => date(new Date(at), { month: 'long', year: 'numeric' });
 /** insightsReachBars: each top post's reach (or views when reach is not counted) as a bar. */
 function ReachBars({ posts }: { posts: any[] }) {
   const val = (p: any) => Number(p.reach ?? p.views ?? 0); const max = Math.max(1, ...posts.map(val));
@@ -356,19 +366,20 @@ function ReachBars({ posts }: { posts: any[] }) {
     </View>)}
   </Card></Mo>;
 }
-/** highlightsViewer: a highlight's Blinks full screen, one after another (tap = next, 5 s each). */
+/** highlightsViewer: a highlight's Blinks full screen, one after another (tap = next; a picture stays 5 s, a video plays to its end). */
 function HighlightPlayer({ h, onClose }: { h: any; onClose: () => void }) {
   const [i, setI] = useState(0); const b = h.items[i];
-  useEffect(() => { const t = setTimeout(() => (i + 1 < h.items.length ? setI(i + 1) : onClose()), 5000); return () => clearTimeout(t); }, [i]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const film = isVideoUrl(b?.mediaUrl); const next = () => (i + 1 < h.items.length ? setI(i + 1) : onClose());
+  useEffect(() => { if (film) return; const t = setTimeout(next, 5000); return () => clearTimeout(t); }, [i]);   // eslint-disable-line react-hooks/exhaustive-deps
   if (!b) return null;
   return <MoModal visible transparent={false} animationType="fade" onRequestClose={onClose}>
-    <Pressable style={{ flex: 1, backgroundColor: `hsl(${b.hue}, 70%, 45%)`, padding: vsp(24), justifyContent: 'center' }} onPress={() => (i + 1 < h.items.length ? setI(i + 1) : onClose())} accessibilityRole="button" accessibilityLabel={$t("app.screens.Insights.next_blink", "Next Blink")}>
+    <Pressable style={{ flex: 1, backgroundColor: hueGround(b.hue), padding: vsp(24), justifyContent: 'center' }} onPress={next} accessibilityRole="button" accessibilityLabel={$t("app.screens.Insights.next_blink", "Next Blink")}>
       <Mo motionKey="glow.r72_blinks_stories_highlight_cover_morph" now trigger={i} key={i}>
-        {b.mediaUrl ? <Image source={{ uri: mediaUri(b.mediaUrl)! }} style={{ width: '100%', height: 360, borderRadius: 16 }} resizeMode="cover" /> : null}
+        {film ? <View style={{ height: 360, borderRadius: 16, overflow: 'hidden' }}><VideoClip uri={mediaUri(b.mediaUrl)!} h={360} once sound onEnd={next} onError={next} /></View> : b.mediaUrl ? <Image source={{ uri: mediaUri(b.mediaUrl)! }} style={{ width: '100%', height: 360, borderRadius: 16 }} resizeMode="cover" /> : null}
         <Text style={{ color: '#fff', fontSize: vfs(22), fontWeight: '800', marginTop: 12 }}>{b.text}</Text>
       </Mo>
-      <Text style={{ position: 'absolute', top: 50, left: 24, color: '#fff', fontWeight: '700' }}>{h.title} · {i + 1}/{h.items.length}</Text>
+      <Text style={{ position: 'absolute', top: topEdge(50), left: 24, color: '#fff', fontWeight: '700' }}>{h.title} · {i + 1}/{h.items.length}</Text>
     </Pressable>
-    <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={$t("app.screens.Insights.close", "Close")} style={{ position: 'absolute', top: 44, right: 20, padding: vsp(8) }}><Text style={{ color: '#fff', fontWeight: '800' }}>{$t("app.screens.Insights.close", "Close")}</Text></Pressable>
+    <Pressable hitSlop={{ top: 5, bottom: 5, left: 12, right: 12 }} onPress={onClose} accessibilityRole="button" accessibilityLabel={$t("app.screens.Insights.close", "Close")} style={{ position: 'absolute', top: topEdge(44), right: 20, padding: vsp(8) }}><Text style={{ color: '#fff', fontWeight: '800' }}>{$t("app.screens.Insights.close", "Close")}</Text></Pressable>
   </MoModal>;
 }

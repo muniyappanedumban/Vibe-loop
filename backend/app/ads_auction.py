@@ -20,7 +20,7 @@ from . import models as M
 HUSH_PLACEMENTS = ("hush_inbox", "hush_moods", "hush_channels", "hush_directory")   # owner R26 (1 Dec; rows 418/793 cancelled): Hush ads,
 # each open only when the admin puts it in the ads policy's placements (OFF by default). Never inside a chat, a call, Vault, payments, SOS,
 # security or support screens. NO_ADS (first release) still closes every slot (promo_settings.live).
-PLACEMENTS = ("feed", "explore", "flicks", "blinks", "search") + HUSH_PLACEMENTS   # R191: "search" serves only once the admin adds it to the ad policy
+PLACEMENTS = ("feed", "explore", "flicks", "blinks", "search", "video_pre", "video_post") + HUSH_PLACEMENTS   # R191: "search" serves only once the admin adds it to the ad policy; vl9 21 Dec: "video_pre" (a short ad before a long video, skippable) the same, OFF
 BID_TYPES = ("cpm", "cpc", "cpv", "cpl", "cpi", "cpd", "cpa", "cpe", "day", "dur")   # cpl/cpi/cpd: R135 §8 pay per outcome (ad_outcomes)
 # vl5 audit #44 (features.adsMoreBids, OFF): cpa = per accepted conversion (any event, ad_outcomes "action"); cpe = per engagement
 # (the first click or view of a person in an India day); day = a flat price per India day it serves; dur = a flat price for the
@@ -165,7 +165,8 @@ def run(db: Session, u: M.User, candidates: list, cfg: dict, now: int, outcome: 
         p_ctr, p_view = rates(db, c.id, cfg)
         e = ecpm(b, p_ctr, p_view, cfg.get("outcomeRate", AUCTION_DEFAULTS["outcomeRate"]), c, int(cfg.get("flatDailyImpressions") or AUCTION_DEFAULTS["flatDailyImpressions"])); qs = quality(db, c, u, p_ctr, cfg)
         if e < floor: out[c.id] = "belowFloor"; continue
-        entries.append({"campaign": c, "bid": b, "ecpm": e, "qs": qs, "rank": e * qs, "pCtr": p_ctr, "pView": p_view, "floor": floor})
+        from .next_ads import boost as _fest   # 44 festivalBooster: 1.0 unless switched on, opted in and a checked festival day
+        entries.append({"campaign": c, "bid": b, "ecpm": e, "qs": qs, "rank": e * qs * _fest(db, u, c, now), "pCtr": p_ctr, "pView": p_view, "floor": floor})
     if not entries: return None
     entries.sort(key=lambda x: (-x["rank"], x["campaign"].at))
     out.update({x["campaign"].id: "outranked" if i else "won" for i, x in enumerate(entries)})

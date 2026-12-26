@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { Off } from '../TurnOn';
+import { codeWord } from '../plainWords';
 
 type Shift = { staff: string; day: string; start: string; end: string; role: string };
 type Roster = { shifts: Shift[]; note: string; by?: string };
@@ -19,7 +21,7 @@ export function OpsDesk() {
   const [why, setWhy] = useState(''); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   useEffect(() => { if (r.data) { setShifts(r.data.shifts); setNote(r.data.note); } }, [r.data]);
   useEffect(() => { if (s.data) setLim({ shop: s.data.shop, lift: s.data.lift }); }, [s.data]);
-  if (r.error) return <Card title="Ops desk"><p className="muted">{r.error}</p></Card>;
+  if (r.error) return <Card title="Ops desk"><Off r={r} /></Card>;
   const save = async (path: string, body: object, done: () => void) => { if (why.trim().length < 5) { setMsg('Write a reason of at least 5 characters first.'); return; }
     setBusy(true); setMsg(null); try { await api(path, { method: 'PUT', body: { ...body, reason: why.trim() } }); setMsg('Saved successfully.'); done(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const set = (i: number, k: keyof Shift, v: string) => setShifts(shifts.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
@@ -27,7 +29,7 @@ export function OpsDesk() {
   return <div className="grid">
     <Card title={`On duty now${d.data ? ` · ${d.data.now}` : ''}`}>
       {d.data && !d.data.onDuty.length ? <p className="muted small">Nobody is on shift right now.</p> : null}
-      {d.data?.onDuty.map((x, i) => <p key={i} className="small"><b>{x.handle ?? x.staff}</b> · {x.role} · {x.start} to {x.end}</p>)}
+      {d.data?.onDuty.map((x, i) => <p key={i} className="small"><b>{x.handle ?? x.staff}</b> · {codeWord(x.role)} · {x.start} to {x.end}</p>)}
       {d.data?.note ? <p className="small">Hand-over: {d.data.note}</p> : null}
     </Card>
     <Card title="Reason for any change (kept in the audit log)"><input aria-label="Reason" value={why} maxLength={300} onChange={e => setWhy(e.target.value)} />{msg ? <p className="muted small" role="status">{msg}</p> : null}</Card>

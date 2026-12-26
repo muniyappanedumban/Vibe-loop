@@ -10,6 +10,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import * as Battery from 'expo-battery';
 import { call } from './api';
 import { whyNot } from './rjiRoom';
+import { tooHot } from './heat';
 
 export type PhoneModel = { name: string; url: string; sizeMb: number; sha256: string; minRamGb: number; wifiOnly: boolean; system: string; maxTokens: number; note: string };
 export type Engine = { load(path: string): Promise<void>; complete(system: string, turns: { from: 'user' | 'rji'; text: string }[], maxTokens: number): Promise<string>; unload(): Promise<void> };
@@ -64,7 +65,7 @@ export async function remove(): Promise<void> {
 const FALLBACK_SYSTEM = 'You are RAJI, the assistant inside LoopVib. Answer briefly in the language the person writes in. You cannot send, post, pay or change anything. Never ask for passwords, OTPs or card numbers.';
 /** One answer from the model on the phone, or null when it is not there. Nothing is sent anywhere. */
 export async function answer(turns: { from: 'user' | 'rji'; text: string }[], m?: PhoneModel | null): Promise<string | null> {
-  const s = await saved(); if (!engine || !s) return null;
+  const s = await saved(); if (!engine || !s || tooHot()) return null;      // a hot phone: the server answers instead
   const f = fileFor(s); if (!f.exists) return null;
   try {
     if (loadedSha !== s.sha256) { await engine.load(f.uri); loadedSha = s.sha256; }

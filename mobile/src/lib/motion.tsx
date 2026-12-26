@@ -8,17 +8,21 @@ import { DUR, SPRING } from '../theme/motionTokens';
 // instantly and nothing bounces, pulses or shimmers.
 import React, { useEffect, useRef, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Modal, ModalProps, AccessibilityInfo, Animated, Easing, Image, Pressable, PressableProps, Text, TextStyle, View, ViewStyle, StyleProp } from 'react-native';
+import { Modal, ModalProps, AccessibilityInfo, Animated, Easing, Image, Platform, Pressable, PressableProps, Text, TextStyle, useWindowDimensions, View, ViewStyle, StyleProp } from 'react-native';
 import { Icon, type IconName } from '../components/Icon';
 import { C } from '../theme/tokens';
-import { buzz, isPlain, onPlainChange } from './comfort';
+import { buzz, isPlain, isStill, onPlainChange } from './comfort';
+import { useKeyboardLift } from './useKeyboardLift';
+import { sheetRoom } from './sheetRoom';
+import { WEB_COL } from './webDesk';
 
 let reduce = false; let osReduce = false; const subs = new Set<(v: boolean) => void>();
 // EM-04 #360 motion token: an admin can switch app animations off (motion.enabled=false); the device's Reduce Motion
 // setting still always wins. Theme tokens are applied before the app loads, so reading them once here is enough.
 const adminOff = () => { try { return require('../theme/applyTheme').TOKENS.social?.motion?.enabled === false; } catch { return false; } };
 // Curated #048: the person's plain mode stops animations too.
-const recount = () => { const v = osReduce || adminOff() || isPlain(); if (v === reduce) return; reduce = v; subs.forEach(f => f(v)); };
+const recount = () => { const v = osReduce || adminOff() || isPlain() || isStill();   // isStill: the person's Less motion (Appearance)
+   if (v === reduce) return; reduce = v; subs.forEach(f => f(v)); };
 recount(); onPlainChange(recount);
 AccessibilityInfo.isReduceMotionEnabled?.().then(v => { osReduce = !!v; recount(); }).catch(() => {});
 AccessibilityInfo.addEventListener?.('reduceMotionChanged', (v: boolean) => { osReduce = !!v; recount(); });
@@ -42,11 +46,13 @@ function usePhoneStill() {
   return v;
 }
 /** A page over the page: there at once when motion is off. */
-export function MoModal(p: ModalProps & { children?: React.ReactNode }) {
-  const rm = useReduceMotion(); const ins = useSafeAreaInsets();
-  // owner 20 Dec: a sheet (slides up over the page) keeps its last button above the phone's own buttons; the band under it wears the sheet's ground
-  const sheet = p.transparent === true && p.animationType === 'slide' && ins.bottom > 0;
-  return <Modal {...p} animationType={rm ? 'none' : p.animationType ?? 'none'}>{sheet ? <View style={{ flex: 1, paddingBottom: ins.bottom }}>{p.children}<View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: ins.bottom, backgroundColor: C.bg }} /></View> : p.children}</Modal>;
+export function MoModal({ low, typed, ...p }: ModalProps & { children?: React.ReactNode; /** a sheet that fades in at the bottom instead of sliding up */ low?: boolean; /** a whole page over the page with a box to type in */ typed?: boolean }) {
+  const rm = useReduceMotion(); const ins = useSafeAreaInsets(); const over = p.transparent === true;
+  // owner 20 Dec: a sheet (slides up over the page, or stands there: `low`) keeps its last button above the phone's own buttons; the band under it wears the sheet's ground. So a sheet never adds that room itself.
+  // 26 Dec: and every pop-up rises with the phone's keyboard (it lay over the password box and the button under it). A pop-up never does that itself.
+  const sheet = over && (low === true || p.animationType === 'slide'); const up = useKeyboardLift((over || typed === true) && p.visible !== false, !rm); const room = up || (sheet ? ins.bottom : 0);
+  const at = sheetRoom(over ? p.children : null, useWindowDimensions().width, Platform.OS === 'web' ? WEB_COL : undefined);      // tablets and computers: a sheet keeps a readable width
+  return <Modal {...p} animationType={rm ? 'none' : p.animationType ?? 'none'}>{over || typed ? <View style={{ flex: 1, paddingBottom: room }}>{over ? at.kids : p.children}{room > 0 ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: room, backgroundColor: over && !sheet ? 'rgba(0,0,0,.5)' : at.ground ?? C.bg }}>{sheet && at.width ? <View style={{ flex: 1, width: at.width, alignSelf: 'center', backgroundColor: C.bg }} /> : null}</View> : null}</View> : p.children}</Modal>;
 }
 const ND = true;  // native driver for transform / opacity
 

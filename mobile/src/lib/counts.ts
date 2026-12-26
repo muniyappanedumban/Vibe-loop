@@ -13,12 +13,13 @@ export const hushUnread = <C extends CountConv>(convs: readonly C[], vault: Vaul
 export const hushUnreadChats = (convs: readonly CountConv[], vault: VaultIds): number =>
   vault ? convs.filter(c => countable(c, vault) && c.unread > 0).length : 0;
 
-export type Pulse = { chat?: number; detail?: { messages?: number; requests?: number; notices?: number } } | null | undefined;
+export type Pulse = { chat?: number; detail?: { messages?: number; /** of these, in Glow's own inbox */ glow?: number; requests?: number; notices?: number } } | null | undefined;
 /** The Hush number on the module switch and the chat bubble. Messages are counted on the phone, because only the phone knows the vault. Until the
- *  chats are loaded the server's message count is used only when the vault is known to be empty. */
-export function hushBadge<C extends CountConv>(o: { convs: readonly C[]; loaded: boolean; vault: VaultIds; pulse: Pulse; only?: (c: C) => boolean }): number {
+ *  chats are loaded the server's message count is used only when the vault is known to be empty; `glowApart`: without the messages of Glow's inbox, which has its own number
+ *  (Hush said "1 new" after every start, and nothing was new there). */
+export function hushBadge<C extends CountConv>(o: { convs: readonly C[]; loaded: boolean; vault: VaultIds; pulse: Pulse; only?: (c: C) => boolean; glowApart?: boolean }): number {
   const d = o.pulse?.detail ?? {}; const rest = (d.requests ?? 0) + (d.notices ?? 0);
-  return rest + (o.loaded ? hushUnread(o.convs, o.vault, o.only) : o.vault && !o.vault.length ? d.messages ?? 0 : 0);
+  return rest + (o.loaded ? hushUnread(o.convs, o.vault, o.only) : o.vault && !o.vault.length ? Math.max(0, (d.messages ?? 0) - (o.glowApart ? d.glow ?? 0 : 0)) : 0);
 }
 
 export type CountNotice = { read?: boolean; module?: string; params?: unknown };

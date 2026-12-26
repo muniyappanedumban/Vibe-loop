@@ -146,10 +146,11 @@ def _ask(db: Session, u: M.User, q: str, lang_asked: str | None, module: str | N
         out["say"] = ("This needs a person from our team. I have prepared a ticket; send it and they answer in the app." if out["escalate"] else
                       "I did not find this in the help pages. I can open a support ticket for our team." if cfg["autoTicket"] else "I did not find this in the help pages. Here are the contact lines.")
         if not cfg["autoTicket"]:
-            from .support_help import contacts
-            out["contacts"] = contacts(db, getattr(u, "state", None))
+            from .support_help import public_contacts
+            out["contacts"] = public_contacts(None, getattr(u, "state", None), db)["channels"]      # the checked ones only, like the Help page
     else: out["say"] = out["answer"]
     if voice and s["switches"].get("voiceReplies", True): out["speak"] = speech_for(db, u, out["say"][:1500], lang, float(s.get("speechRate") or 1.0))
+    db.commit()      # the use that gate() counted: without this a number a day never ran out
     return out
 
 @router.post("/rji/support/ask")
@@ -162,9 +163,10 @@ class VoiceIn(BaseModel): url: str = Field(max_length=300); module: Literal["glo
 def voice(b: VoiceIn, u: M.User = Depends(write_limit("rji_voice")), db: Session = Depends(get_db)):
     from .rji_ai import settings_of
     from .rji_voice import config as vcfg
+    from .ai_stop import switch_off
     from .speech import clip_to_text
     s = settings_of(db, u)
-    if not s["switches"].get("microphone", True): raise HTTPException(403, "Microphone access is off in your RAJI settings")
+    if not s["switches"].get("microphone", True): raise switch_off("microphone", "Microphone access is off in your RAJI settings")
     text, heard = clip_to_text(db, u, b.url, "auto", vcfg(db)["maxClipSec"])
     if not text: return {"heard": "", "answer": None, "say": "I did not catch that. Please try again or type."}
     return {"heard": text[:500], **_ask(db, u, text, None, b.module, True, heard)}
@@ -178,7 +180,7 @@ def ticket(b: TicketIn, req: Request, u: M.User = Depends(current_user), db: Ses
     from .rji_ai import gate
     from .support_desk import NewIn, create
     if not config(db)["autoTicket"]: raise HTTPException(403, "Tickets through RAJI are off; use the contact lines")
-    gate(db, u, "support", risk="low")
+    gate(db, u, "support", risk="low", count=False)      # reaching a person never costs one of RAJI's answers, and a used-up day doesn't stop it
     t = create(NewIn(module=b.module, category=b.category, subject=b.subject, details=f"[asked RAJI first] {b.details}"[:2000]), req, u, db)
     audit(db, u.handle, "rji.support.ticket", t.get("ticket") or t.get("id") or ""); db.commit(); return t
 
@@ -191,8 +193,9 @@ def account(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from . import rji_plans
     from .rji_lang import inr
     g = gate(db, u, "support", risk="low", count=False, switches=False)
+    from .ai_stop import switch_off
     from .rji_ai import settings_of
-    if settings_of(db, u)["switches"].get("accountChecks", True) is False: raise HTTPException(403, "Account checks are off in your RAJI settings")
+    if settings_of(db, u)["switches"].get("accountChecks", True) is False: raise switch_off("accountChecks", "Account checks are off in your RAJI settings")
     sources = []
     acc = {"handle": u.handle, "name": u.name, "status": "suspended" if getattr(u, "suspended", False) else "active", "joinedAt": u.created_at}
     sources.append("your account")

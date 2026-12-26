@@ -20,8 +20,11 @@ MORE = {"ne": ("Nepali", "नेपाली", "ne-IN"), "mai": ("Maithili", "�
 WRITE = {**LANGS, **MORE}
 HINGLISH = {"hai", "hain", "nahi", "nahin", "kya", "kaise", "kaisa", "kyu", "kyun", "aap", "aapka", "mujhe", "mera", "meri", "hum", "tum", "karo", "karna", "kar", "raha", "rahi",
             "tha", "thi", "bhai", "acha", "accha", "theek", "thik", "haan", "ji", "kal", "aaj", "abhi", "bata", "batao", "chahiye", "matlab", "yaar", "bahut", "bohot", "sab", "kuch",
-            "kab", "kahan", "kaun", "wala", "wali", "lekin", "aur", "toh", "bhi", "mein", "se", "ko", "ke", "ki", "ka", "par", "liye", "dena", "lena", "paisa", "paise", "rupaye"}
-MARATHI = {"आहे", "आहेत", "नाही", "मी", "तुम्ही", "आणि", "काय", "कसे", "माझा", "माझी", "तू", "होते", "झाले", "पाहिजे", "करा", "मला"}
+            "kab", "kahan", "kaun", "wala", "wali", "lekin", "aur", "toh", "bhi", "mein", "se", "ko", "ke", "ki", "ka", "par", "liye", "dena", "lena", "paisa", "paise", "rupaye",
+            "subah", "shaam", "raat", "dopahar", "baje", "ghante", "baad", "pehle", "yaad", "dila", "dilana", "dilao", "rakhna", "rakho", "karwa", "karwana", "mujhko", "dedo", "dijiye", "kijiye", "batana",
+            "dikhao", "dikha", "kholo", "agar", "phir", "jaldi", "zaroor", "kitna", "kitne", "kitni", "yeh", "woh", "unko", "usko", "isko", "hoga", "hogi", "kyunki", "parso", "hamara", "tumhara", "apna", "apni", "rehne"}
+MARATHI = {"आहे", "आहेत", "नाही", "मी", "तुम्ही", "आणि", "काय", "कसे", "माझा", "माझी", "तू", "होते", "झाले", "पाहिजे", "करा", "मला", "माझे", "माझ्या", "तुमचा", "तुमची", "तुमचे", "आम्ही", "आपण", "उद्या", "सकाळी", "दुपारी", "संध्याकाळी",
+           "वाजता", "आठवण", "दररोज", "करून", "करायची", "करायचे", "करायचं", "कधी", "कुठे", "कसा", "कशी", "कसं", "नको", "सांग", "सांगा", "दाखव", "दाखवा", "लक्षात", "ठेव", "ठेवा", "झाला", "झाली", "होता", "होती", "म्हणजे", "मध्ये", "नंतर", "तासात", "तासाने", "तासांनी", "मिनिटांनी"}
 NUM_WORDS = {"hi": ("लाख", "करोड़"), "mr": ("लाख", "कोटी"), "gu": ("લાખ", "કરોડ"), "bn": ("লাখ", "কোটি"), "ta": ("லட்சம்", "கோடி"), "te": ("లక్ష", "కోటి"), "kn": ("ಲಕ್ಷ", "ಕೋಟಿ"),
              "ml": ("ലക്ഷം", "കോടി"), "pa": ("ਲੱਖ", "ਕਰੋੜ"), "or": ("ଲକ୍ଷ", "କୋଟି"), "en": ("lakh", "crore")}
 DISCLOSURE = {"en": "Hello, I am RAJI, an AI assistant speaking for {name}. {name} can take over at any time.", "hi": "नमस्ते, मैं RAJI हूँ, {name} के लिए बोलने वाला एक AI सहायक। {name} कभी भी बातचीत संभाल सकते हैं।",
@@ -48,12 +51,20 @@ def detect(text: str | None, fallback: str = "en") -> str:
     t = text or ""
     k = script_lang(t)
     if k == "hi": return "mr" if sum(w in MARATHI for w in t.split()) >= 1 else "hi"
+    if k == "bn" and ("ৰ" in t or "ৱ" in t): return "as"      # the two letters only Assamese has
     if k in LANGS: return k
     if k == "latin":
         words = WORD.findall(t.lower())
         if words and sum(w in HINGLISH for w in words) / len(words) >= 0.25 and len(words) >= 2: return "hi-Latn"
         return "en" if len(words) >= 1 else base(fallback)
     return fallback if fallback in LANGS or fallback == "hi-Latn" else "en"
+
+SAME_LETTERS = ({"hi", "mr"}, {"bn", "as"})
+def voice_lang(text: str, lang: str) -> str:
+    """The language a text is really written in, for the voice that reads it: a Tamil voice can't read an English answer. Languages that share their letters keep the one that was asked for."""
+    d = detect(text, lang); b = base(lang)
+    if d == b or lang in ("en", "hi-Latn") and d in ("en", "hi-Latn") or any({d, b} <= g for g in SAME_LETTERS): return lang
+    return d
 
 def device_tag(code: str) -> str: return LANGS[base(code)][2]
 

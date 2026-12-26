@@ -36,6 +36,20 @@ def test_few_people(client, riya, admin, camp):
     assert client.get("/business/campaigns/nf_c/report.csv", headers=riya).status_code == 200
     assert get("/admin/campaigns/nf_c/report", admin)["reach"] == 7 and next(c for c in get("/admin/ad-campaigns", admin) if c["id"] == "nf_c")["clicks"] == 5
 
+def test_the_marketing_tools_keep_the_same_rule(client, riya, camp, monkeypatch):
+    """Funnel, times seen, places, health, visits to the shop, target cost and the account's totals: with few people none of them says what they did."""
+    for k in ("mkFunnel", "mkFatigue", "mkAutoPlaces", "mkOptimise", "mkMetrics", "mkAttribution", "adHealth", "footfallAds"): monkeypatch.setitem(R.BASE["features"], k, True)
+    seen(7, "20260301"); seen(5, "20260301", "click"); cache.clear()
+    def get(p):
+        r = client.get(p, headers=riya); assert r.status_code == 200, (p, r.text); return r.json()
+    c = "/business/campaigns/nf_c/"
+    assert [s["people"] for s in get(c + "funnel")["steps"]][:2] == [7, 5] and get(c + "footfall")["clicked"] == 5 and get("/business/ads/metrics")["clicks"] == 5      # OFF: as before
+    camp()
+    assert [s["people"] for s in get(c + "funnel")["steps"]] == [None] * 5 and all(x["people"] is x["tapRate"] is None for x in get(c + "fatigue")["byTimesSeen"])
+    assert get(c + "footfall")["clicked"] is get(c + "health")["clicks"] is get(c + "optimise")["results"] is get(c + "auto-places")["places"][0]["impressions"] is None
+    m = get("/business/ads/metrics"); assert m["clicks"] is m["impressions"] is m["ctr"] is m["cpc"] is None
+    seen(68, "20260302"); assert get(c + "funnel")["steps"][0]["people"] == 60 and get("/business/ads/metrics")["impressions"] == 75
+
 def test_a_hidden_day_is_not_in_the_total(client, riya, camp):
     camp(); seen(7, "20260301"); seen(68, "20260302"); seen(9, "20260302", "click")
     r = client.get("/business/campaigns/nf_c/report", headers=riya).json()

@@ -24,7 +24,7 @@ export function RegionalTrends() {
     <ol>{xs.map(x => <li key={x.key}>{x.key.startsWith('snd') ? x.key : `#${x.key}`} {x.pinned ? <Pill tone="green">pinned</Pill> : <span className="small muted">· {x.viewers} people</span>}</li>)}</ol>;
   return (
     <div className="grid">
-      <Card title="Region" extra={<div className="row">{[6, 24, 168].map(h => <button key={h} className={'btn sm ' + (hours === h ? 'prism' : 'ghost')} onClick={() => setHours(h)}>{h === 168 ? '7d' : `${h}h`}</button>)}</div>}>
+      <Card title="Region" extra={<div className="row">{[6, 24, 168].map(h => <button key={h} className={'btn sm ' + (hours === h ? 'prism' : 'ghost')} aria-pressed={hours === h} onClick={() => setHours(h)}>{h === 168 ? '7d' : `${h}h`}</button>)}</div>}>
         <div className="row"><input placeholder="State (TN)" value={state} onChange={e => setState(e.target.value)} /></div>
         {r.data ? <p className="small muted">{r.data.viewers} people viewed posts in this window · items need ≥{r.data.minViewers} people</p> : <p className="muted">{r.error ?? 'Loading…'}</p>}
       </Card>

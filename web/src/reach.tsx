@@ -4,8 +4,8 @@
 import { FormCounts, LeadMore, LeadStep, LeadTools, OpenTasks, type LeadExtras } from './leadTools';
 import { formName } from './optional';
 import { useState } from 'react';
-import { api, ApiError, download, fromIstInput, rupees, toIstInput, when, type Advertiser } from './api';
-import { Empty, Field, FormError, Gate, useAction, useLoad } from './ui';
+import { api, API_URL, ApiError, download, fromIstInput, rupees, toIstInput, when, type Advertiser } from './api';
+import { CopyButton, Empty, Field, FormError, Gate, useAction, useLoad } from './ui';
 import { go } from './router';
 
 import { formState } from './formState';
@@ -162,11 +162,11 @@ function FormInbox({ id }: { id: string }) {
   return (
     <div data-mscreen="FormInbox" className="card">
       <div className="row"><h2 style={{ margin: 0 }}>Responses</h2><label className="small check-line"><input type="checkbox" checked={due} onChange={e => setDue(e.target.checked)} /> Follow-ups due</label>{more.data?.tags.length ? <select aria-label="Tag" value={tag} onChange={e => setTag(e.target.value)}><option value="">All tags</option>{more.data.tags.map(t => <option key={t} value={t}>{t}</option>)}</select> : null}<span className="grow" />
-        <button className="btn" disabled={a.busy} onClick={() => a.run(async () => { const p = await api<{ link: string }>(`/lead-forms/${id}/placements`, { method: 'POST', body: { kind: 'web' } }); setLink(p.link); })}>Get web link</button>
+        <button className="btn" disabled={a.busy} onClick={() => a.run(async () => { const [p] = await api<{ code: string; url: string | null }[]>(`/lead-forms/${id}/placements`, { method: 'POST', body: [{ kind: 'web' }] }); setLink(p.url ?? `${API_URL}/_site/form/${p.code}`); })}>Get web link</button>
         <button className="btn" disabled={a.busy} onClick={() => a.run(() => download(`/lead-forms/${id}/export.csv`, `lead-form-${id}.csv`))}>Export CSV</button>
         {(['xlsx', 'pdf'] as const).map(x => <button key={x} className="btn" disabled={a.busy} onClick={() => a.run(() => download(`/lead-forms/${id}/export.${x}`, `lead-form-${id}.${x}`))}>{x === 'xlsx' ? 'Excel' : 'PDF'}</button>)}
         <button className="btn btn--link" disabled={a.busy} onClick={async () => { if (await ask('Close this form? People can no longer answer.', 'Close form')) a.run(async () => { await api(`/lead-forms/${id}/close`, { method: 'POST' }); }); }}>Close form</button></div>
-      {link && <p className="small">Share this link: <code>{link}</code> (works without the app)</p>}
+      {link && <p className="small">Share this link: <code>{link}</code> <CopyButton text={link} label="Copy link" /> It says what you ask and why. People answer in the LoopVib app.</p>}
       <FormError err={a.err} />
       <FormCounts id={id} seen={q.data?.length ?? 0} />
       <Gate q={q}>{rs => rs.length ? <div className="table-wrap"><table><thead><tr><th scope="col">Received (IST)</th><th scope="col">Answers</th><th scope="col">Status</th><th scope="col">Follow up (IST)</th><th scope="col">Charged</th></tr></thead>

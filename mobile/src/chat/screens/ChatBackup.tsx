@@ -1,3 +1,4 @@
+import { sayWith } from '../../lib/sayWith';
 import { vfs, vsp } from '../../theme/tokens';
 import { t as $t } from '../../lib/config';
 import { date, dateTime } from '../../lib/locale';
@@ -11,6 +12,7 @@ import { CScreen, CHeader, CCard, CBtn, CInput, CNotReady, useCToast } from '../
 import { CC } from '../theme';
 import { BringChatRow } from './OldChats';
 import { useChat, chat, Conv } from '../useChat';
+import { usePart } from '../PartEnd';
 import { useFeature } from '../../lib/config';
 import { Ev } from '../../lib/motionEvent';
 import { collect, lock, unlock, Backup, handName, MIN_PASS } from '../backup';
@@ -31,7 +33,7 @@ export async function backupDue(): Promise<boolean> {
 
 /** Automatic daily backup on this phone (features.chatAutoBackup, OFF). Restore = open one of these files with the saved passphrase. */
 function AutoCard({ convs, p1, p2, onOpen, show }: { convs: Conv[]; p1: string; p2: string; onOpen: (uri: string) => void; show: (t: string, bad?: boolean) => void }) {
-  const on = useFeature('chatAutoBackup'); const msgs = useChat(s => s.msgs); const ready = useChat(s => s.ready);
+  const on = useFeature('chatAutoBackup'); const msgs = useChat(s => s.msgs); const ready = useChat(s => s.parts.convs === true);
   const [p, setP] = useState<AutoPrefs | null>(null); const [files, setFiles] = useState(listAuto()); const [busy, setBusy] = useState(false);
   useEffect(() => { if (on) loadPrefs().then(setP); }, [on]);
   if (!on || !p || Platform.OS === 'web') return null;
@@ -61,7 +63,7 @@ function AutoCard({ convs, p1, p2, onOpen, show }: { convs: Conv[]; p1: string; 
 }
 
 export function ChatBackup({ navigation }: any) {
-  const on = useFeature('chatBackup'); const ready = useChat(s => s.ready); const loadErr = useChat(s => s.error);
+  const on = useFeature('chatBackup'); const read = usePart('convs'), ready = read.got, loadErr = read.no;      // the whole list from the server: the copy on this phone may miss chats
   useEffect(() => { if (on) chat.ensure(); }, [on]);   // opened straight from Settings, before Hush: without its chats this page saved an empty file
   const all = useChat(s => s.convs); const vault = useVaultView(); const convs = all.filter(c => shownChat(vault, c.id) || (vault.ready && opens(vault, c.id))); const { toast, show } = useCToast();
   const hasPin = useVault(s => !!s.saved?.pin); const vaultText = backupVaultText(vault, hasPin);
@@ -119,6 +121,7 @@ export function ChatBackup({ navigation }: any) {
           <CInput label={$t("app.chat.screens.ChatBackup.passphrase_again", "Passphrase again")} value={p2} onChangeText={setP2} secureTextEntry autoCapitalize="none" />
           <Text style={{ color: CC.inkSoft, fontSize: vfs(12), marginBottom: 8 }}>{$t("app.chat.screens.ChatBackup.if_you_forget_the_passphrase_nobody_can_", "If you forget the passphrase, nobody can open the file — not even LoopVib.")}</Text>
           <Ev motionKey="hush.backup_progress" kind="pop" when={!!busy && busy !== 'Unlocking…'} trigger={busy?.replace(/\d+/g, '')}><CBtn title={busy ?? (ready ? 'Make backup and choose where to save' : loadErr ?? $t('app.chat.screens.ChatBackup.loading_your_chats', 'Loading your chats…'))} disabled={!!busy || !ready || (vault.on && !vault.ready)} onPress={make} /></Ev>
+          {loadErr ? <CBtn small kind="ghost" title={$t('app.components.UI.try_again', 'Try again')} onPress={read.again} style={{ marginTop: 8 }} /> : null}
         </CCard>
         <CCard>
           <Text style={{ color: CC.ink, fontWeight: '700', marginBottom: 6 }}>{$t("app.chat.screens.ChatBackup.open_a_backup", "Open a backup")}</Text>
@@ -135,7 +138,7 @@ export function ChatBackup({ navigation }: any) {
           {m.from !== 'me' ? <Text style={{ color: CC.inkSoft, fontSize: vfs(11) }}>{m.from}</Text> : null}
           <Text style={{ color: CC.ink }}>{m.text}</Text><Text style={{ color: CC.inkSoft, fontSize: vfs(10) }}>{dateTime(m.at)}</Text></View>)}
       </> : <>
-        <Text style={{ color: CC.inkSoft, marginBottom: 8 }}>{$t("app.chat.screens.ChatBackup.backup_from", "Backup from")} {dateTime(opened.madeAt)} · read only</Text>
+        <Text style={{ color: CC.inkSoft, marginBottom: 8 }}>{sayWith($t('app.chat.screens.ChatBackup.backup_from', "Backup from {x}"), dateTime(opened.madeAt))} · read only</Text>
         {opened.convs.map(c => <CCard key={c.id} style={{ marginBottom: 6 }} onPress={() => setView(c.id)}><Text style={{ color: CC.ink, fontWeight: '700' }}>{c.title}</Text><Text style={{ color: CC.inkSoft }}>{c.messages.length} {c.messages.length === 1 ? $t("app.chat.screens.ChatBackup.message", "message") : $t("app.chat.screens.ChatBackup.messages", "messages")}</Text></CCard>)}
         <CBtn kind="ghost" title={$t("app.chat.screens.ChatBackup.close_backup", "Close backup")} onPress={() => setOpened(null)} />
       </>}
@@ -148,7 +151,7 @@ export function ChatBackup({ navigation }: any) {
 export function BackupNudge({ navigation }: { navigation: any }) {
   const on = useFeature('chatBackup'); const [due, setDue] = useState(false);
   useEffect(() => { if (on) backupDue().then(setDue).catch(() => {}); }, [on]);
-  const autoOn = useFeature('chatAutoBackup'); const ready = useChat(s => s.ready); const vault = useVaultView();   // the vault's hidden chats stay out, as in the manual backup
+  const autoOn = useFeature('chatAutoBackup'); const ready = useChat(s => s.parts.convs === true); const vault = useVaultView();   // the vault's hidden chats stay out, as in the manual backup
   useEffect(() => { if (on && autoOn && ready && Platform.OS !== 'web') runAuto(useChat.getState().convs.filter(c => shownChat(vault, c.id)), useChat.getState().msgs).catch(() => {}); }, [on, autoOn, ready]);   // daily, when Hush opens
   if (!on || !due) return null;
   return <CCard style={{ marginBottom: 8 }} onPress={() => navigation.navigate('ChatBackup')}><Text style={{ color: CC.ink, fontWeight: '700' }}>{$t("app.chat.screens.ChatBackup.time_to_back_up_your_chats", "Time to back up your chats")}</Text><Text style={{ color: CC.inkSoft }}>{$t("app.chat.screens.ChatBackup.you_asked_for_a_reminder_tap_to_make_a_n", "You asked for a reminder. Tap to make a new backup.")}</Text></CCard>;

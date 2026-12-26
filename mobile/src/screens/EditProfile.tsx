@@ -1,4 +1,5 @@
 import { vfs, vsp } from '../theme/tokens';
+import { readOn } from '../lib/contrast';
 import { MomentArt } from '../components/MomentArt';
 import { hushShown } from '../lib/sides';
 import { EditMore, LineCard } from './ProfileParts';
@@ -25,7 +26,8 @@ import { View, Text, Pressable, Image, StyleSheet, KeyboardAvoidingView } from '
 import { pickMedia } from '../lib/media';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, Row, Toggle, Chip, Avatar, useToast } from '../components/UI';
-import { call, online, useSession } from '../lib/api';
+import { FieldRow } from '../components/FieldRow';
+import { call, keepName, online, useSession } from '../lib/api';
 import { useChat, chat } from '../chat/useChat';
 import { useStore } from '../store/useStore';
 import { uploadMedia } from '../lib/uploads';
@@ -86,7 +88,7 @@ export function EditProfile({ navigation, route }: any) {
   const save = async () => {
     if (!p) return show('Your profile hasn’t loaded yet. Nothing was changed.', 'err');   // else empty fields would be saved over it
     setBusy(true);
-    try { const links = String(f.links || '').split(/\s+/).filter(Boolean).slice(0, linksMost); const r = await call<any>('PATCH', '/me/profile', { ...f, links }); base.current = '';   /* what came back is the new starting point: nothing is unsaved */ useChat.setState({ profile: r }); setSaved(n => n + 1); show('Profile saved'); markClean(); setTimeout(() => navigation.goBack(), 600); }
+    try { const links = String(f.links || '').split(/\s+/).filter(Boolean).slice(0, linksMost); const r = await call<any>('PATCH', '/me/profile', { ...f, links }); base.current = '';   /* what came back is the new starting point: nothing is unsaved */ useChat.setState({ profile: r }); keepName(r); setSaved(n => n + 1); show('Profile saved'); markClean(); setTimeout(() => navigation.goBack(), 600); }
     catch (e: any) { revealFor(e.message); show(e.message, 'err'); } finally { setBusy(false); }
   };
   // A refused field may sit in a closed section: open the section the error is about, so the person sees what to fix.
@@ -97,11 +99,11 @@ export function EditProfile({ navigation, route }: any) {
     // The keyboard pushes the fixed Save bar up instead of covering the fields (Android draws edge-to-edge, as in Chats).
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.EditProfile.edit_profile", "Edit profile")} sub={sky ? undefined : which === 'chat' ? 'Your Hush face' : 'Your Glow face'}
-        right={sky ? <Pressable onPress={save} disabled={busy} accessibilityRole="button" accessibilityLabel={$t("app.screens.EditProfile.save", "Save")} hitSlop={10}>
-          <Text style={{ color: sky.c.accent, fontSize: vfs(15), fontWeight: '700', opacity: busy ? 0.5 : 1 }}>{busy ? $t("app.screens.EditProfile.saving", "Saving…") : saved ? $t("app.screens.EditProfile.saved", "Saved") : $t("app.screens.EditProfile.save", "Save")}</Text></Pressable> : undefined} />
+        right={sky ? <Pressable onPress={save} disabled={busy} accessibilityRole="button" accessibilityLabel={$t("app.screens.EditProfile.save", "Save")} hitSlop={14}>
+          <Text style={{ color: readOn(sky.c.accent, sky.c.surface2), fontSize: vfs(15), fontWeight: '700', opacity: busy ? 0.5 : 1 }}>{busy ? $t("app.screens.EditProfile.saving", "Saving…") : saved ? $t("app.screens.EditProfile.saved", "Saved") : $t("app.screens.EditProfile.save", "Save")}</Text></Pressable> : undefined} />
       {sky ? <Pressable onPress={() => pick(which === 'chat' ? 'avatar_chat' : 'avatar_social')} accessibilityRole="button" accessibilityLabel={$t("app.screens.EditProfile.change_photo", "Change photo")}
         style={{ alignSelf: 'center', marginVertical: 12 }}>
-        <Avatar name={f.name || me.name} hue={280} size={86} radius={30} uri={(which === 'chat' ? f.avatar_chat : f.avatar_social) ?? (p as any)?.[which === 'chat' ? 'avatar_chat' : 'avatar_social'] ?? undefined} />
+        <Avatar name={f.name || me.name} hue={280} size={86} radius={30} uri={((k: 'avatar_chat' | 'avatar_social') => (k in f ? f[k] : (p as any)?.[k]) ?? undefined)(which === 'chat' ? 'avatar_chat' : 'avatar_social')} />
         <LinearGradient colors={sky.c.gradient as unknown as [string, string]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
           style={{ position: 'absolute', right: -4, bottom: -4, width: 30, height: 30, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}><Icon name="camera" size={15} color={sky.c.onAccent} /></LinearGradient>
       </Pressable> : null}
@@ -118,6 +120,9 @@ export function EditProfile({ navigation, route }: any) {
             <Text style={[T.small, { marginTop: 4, fontWeight: '700' }]}>{m === 'social' ? 'Glow photo' : 'Hush photo'}</Text>
           </Pressable>))}
       </View>
+      {f.avatar_social || f.avatar_chat ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
+        {f.avatar_social ? <Btn small kind="ghost" icon="trash" title={$t('app.screens.EditProfile.remove_glow_photo', 'Remove Glow photo')} onPress={() => setF((x: any) => ({ ...x, avatar_social: null }))} /> : null}
+        {f.avatar_chat ? <Btn small kind="ghost" icon="trash" title={$t('app.screens.EditProfile.remove_hush_photo', 'Remove Hush photo')} onPress={() => setF((x: any) => ({ ...x, avatar_chat: null }))} /> : null}</View> : null}
       <AvatarMaker onUse={(field, url) => { setF((x: any) => ({ ...x, [field]: url })); show('Avatar ready — tap Save'); }} />
       {hushShown() ? <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.EditProfile.two_faces_friends_in_hush_see_your_hush_", "Two Faces: friends in Hush see your Hush photo & bio; everyone in Glow sees the Glow ones.")}</Text> : null}
       <Card style={{ marginTop: 12 }}>
@@ -141,9 +146,9 @@ export function EditProfile({ navigation, route }: any) {
       </CollapsibleSection>
       <CollapsibleSection screen="EditProfile" id="bios" index={3} title={$t("app.screens.EditProfile.bios", "Bios")}>
       <Card>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}><View style={{ flex: 1 }}><Field {...fs} label={$t("app.screens.EditProfile.glow_bio_optional", "Glow bio (optional)")} value={toBox(f.social_bio ?? '')} onChangeText={v => setF({ ...f, social_bio: fromBox(v) })} onSelectionChange={gBio.onSelectionChange} multiline maxLength={160} /></View><MojiKeyButton f={gBio} /></View>
+        <FieldRow style={{ gap: 6 }}><View style={{ flex: 1 }}><Field {...fs} label={$t("app.screens.EditProfile.glow_bio_optional", "Glow bio (optional)")} value={toBox(f.social_bio ?? '')} onChangeText={v => setF({ ...f, social_bio: fromBox(v) })} onSelectionChange={gBio.onSelectionChange} multiline maxLength={160} /></View><MojiKeyButton f={gBio} /></FieldRow>
         {f.social_bio ? <SuggestBar text={f.social_bio} kind="vibe" f={gBio} /> : null}<MojiKeyboard f={gBio} />
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}><View style={{ flex: 1 }}><Field {...fs} label={$t("app.screens.EditProfile.hush_bio_optional", "Hush bio (optional)")} value={toBox(f.chat_bio ?? '')} onChangeText={v => setF({ ...f, chat_bio: fromBox(v) })} onSelectionChange={hBio.onSelectionChange} maxLength={140} /></View><MojiKeyButton f={hBio} /></View>
+        <FieldRow style={{ gap: 6 }}><View style={{ flex: 1 }}><Field {...fs} label={$t("app.screens.EditProfile.hush_bio_optional", "Hush bio (optional)")} value={toBox(f.chat_bio ?? '')} onChangeText={v => setF({ ...f, chat_bio: fromBox(v) })} onSelectionChange={hBio.onSelectionChange} maxLength={140} /></View><MojiKeyButton f={hBio} /></FieldRow>
         {f.chat_bio ? <SuggestBar text={f.chat_bio} kind="bubble" f={hBio} /> : null}<MojiKeyboard f={hBio} hush />
       </Card>
       </CollapsibleSection>

@@ -56,7 +56,10 @@ def test_the_dashboard_counts_by_day_week_and_month(client, admin, riya, db):
     from app import activity as A
     A.reset_memo(); A.touch(db, me); t0 = A.day_start_ms(A.today()); o = lambda i, at, test: M.Order(id=f"ord_per_{i}", user_id=me, kind="tip", ref_id="x", amount=700, currency="INR", status="paid", provider="razorpay", provider_ref=f"per_{i}", pay_url="", test_mode=test, at=at, paid_at=at, note="")      # noqa: E731
     rows = [o("a", now, False), o("b", now, True), o("c", t0 - 3 * N.DAY, False), o("d", t0 - 20 * N.DAY, False), o("e", t0 - 40 * N.DAY, False)]; db.add_all(rows); db.commit()
-    try: is_ = get(); assert [is_[k]["payments"] - was[k]["payments"] for k in ("day", "week", "month")] == [1, 2, 3] and is_["week"]["paidPaise"] - was["week"]["paidPaise"] == 1400 and is_["day"]["accounts"] <= is_["week"]["accounts"] <= is_["month"]["accounts"] and is_["day"]["active"] >= 1
+    try:
+        is_ = get(); assert [is_[k]["payments"] - was[k]["payments"] for k in ("day", "week", "month")] == [1, 2, 3] and is_["week"]["paidPaise"] - was["week"]["paidPaise"] == 1400 and is_["day"]["accounts"] <= is_["week"]["accounts"] <= is_["month"]["accounts"] and is_["day"]["active"] >= 1
+        # beside each number stands the same length of time just before, up to this time of day
+        b = {k: is_[k]["before"]["payments"] - was[k]["before"]["payments"] for k in ("day", "week", "month")}; assert b == {"day": 0, "week": 0, "month": 1} and "before" not in is_["day"]["before"]
     finally:
         for r in rows: db.delete(r)
         db.commit()

@@ -1,4 +1,6 @@
+import { sayWith } from '../../lib/sayWith';
 import { vsp } from '../../theme/tokens';
+import { plainState } from '../../lib/plainState';
 import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { niceDay } from '../../lib/niceDay';
 import { t as $t } from '../../lib/config';
@@ -14,16 +16,19 @@ import * as ImagePicker from 'expo-image-picker';
 import { C, S, T } from '../../theme/tokens';
 import { Screen, Header, Card, Row, Section, Btn, Field, Chip, Tag, Bar, useToast } from '../../components/UI';
 import { call, useSession } from '../../lib/api';
+import { useNewest } from '../../lib/newest';
 import { uploadMedia } from '../../lib/uploads';
 import { ago } from '../../lib/util';
 import { Mo } from '../../lib/motionKit';
+import { date } from '../../lib/locale';
+import { count } from '../../lib/plural';
 
 type U = { id: string; name: string; handle: string } | null;
 type Show = (m: string, k?: 'ok' | 'err') => void;
 
 function useLoad<X>(path: string | null): [X | null, string | null, () => void] {
-  const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
-  const load = useCallback(() => { if (!path) return; setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path]);
+  const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null); const ask = useNewest();
+  const load = useCallback(() => { if (!path) return; setErr(null); ask(call<X>('GET', path), setD, e => setErr(e.message)); }, [path]);
   usePulled(load);
   useFocusEffect(load);
   return [d, err, load];
@@ -76,7 +81,7 @@ export function PlaylistPins() {
     <CollapsibleSection screen="PlaylistPins" id="pins" index={0} title={tab === 'top' ? 'Most saved in the last 7 days' : tab === 'saved' ? 'Your pin list' : 'Fresh pins'}>
       {!pins ? <Wait err={err} retry={reload} /> : <Mo motionKey="glow.r72_glow_extras_playlist_track_slide" trigger={pins.length}><Card>
         {pins.map(p => <Row key={p.id} icon="music" title={`${p.title}${p.artist ? ' · ' + p.artist : ''}`}
-          sub={`${p.mood} · ${nameOf(p.user)}${p.mine ? ' (you)' : ''} · ${p.weekSaves ?? p.saves} save${(p.weekSaves ?? p.saves) === 1 ? '' : 's'}${p.note ? ' · ' + p.note : ''}`}
+          sub={`${p.mood} · ${nameOf(p.user)}${p.mine ? ' (you)' : ''} · ${count(p.weekSaves ?? p.saves, $t("app.screens.extras.B11.save_one", "save"), $t("app.screens.extras.B11.save_other", "saves"))}${p.note ? ' · ' + p.note : ''}`}
           onPress={() => open(p.url, show)}
           right={<ReportFlag id={`pin:${p.id}`} mine={p.mine}>{p.mine ? <Act label={$t("app.screens.extras.B11.remove", "Remove")} color={C.inkSoft} bg={C.track} onPress={() => !busy && run(() => call('DELETE', `/addons/b11/pins/${p.id}`), 'Removed')} />
             : <Act label={p.saved ? 'Saved' : 'Save'} a11y={p.saved ? 'Remove from saved' : 'Save pin'} onPress={() => !busy && run(() => call('POST', `/addons/b11/pins/${p.id}/save`), p.saved ? 'Removed from your list' : 'Saved to your list')} />}</ReportFlag>} />)}
@@ -102,7 +107,7 @@ export function TwoTruthsGame({ navigation }: any) {
       <Btn title={busy ? 'Posting…' : 'Post game'} disabled={busy || !ok} onPress={() => run(() => call('POST', '/addons/b11/truths', { statements: st.map(s => s.trim()), lie }).then(() => { setSt(['', '', '']); setLie(null); }), 'Game posted')} />
     </Card>
     <CollapsibleSection screen="TwoTruthsGame" id="from-you-and-people-you-follow" index={0} title={$t("app.screens.extras.B11.from_you_and_people_you_follow", "From you and people you follow")}>{!d ? <Wait err={err} retry={reload} /> : <Card>
-      {d.map(g => <Row key={g.id} icon="bulb" title={`${nameOf(g.author)}${g.mineGame ? ' (you)' : ''}`} sub={`${g.statements[0]} · ${g.guesses} guess${g.guesses === 1 ? '' : 'es'} · ${g.revealed ? 'revealed' : g.myGuess !== null ? 'you guessed' : 'open'}`}
+      {d.map(g => <Row key={g.id} icon="bulb" title={`${nameOf(g.author)}${g.mineGame ? ' (you)' : ''}`} sub={`${g.statements[0]} · ${count(g.guesses, $t("app.screens.extras.B11.guess_one", "guess"), $t("app.screens.extras.B11.guess_other", "guesses"))} · ${g.revealed ? 'revealed' : g.myGuess !== null ? 'you guessed' : 'open'}`}
         onPress={() => navigation.navigate('TwoTruthsRound', { id: g.id })} right={<Tag label={g.revealed ? 'REVEALED' : 'OPEN'} color={g.revealed ? C.inkSoft : C.violet} bg={g.revealed ? C.track : C.violetSoft} />} />)}
       {!d.length ? <Empty text="No games yet — post one, or follow people to see theirs." /> : null}
     </Card>}</CollapsibleSection>
@@ -113,10 +118,10 @@ export function TwoTruthsRound({ route, navigation }: any) {
   const { toast, show } = useToast(); const [g, err, reload] = useLoad<Game>(id ? `/addons/b11/truths/${id}` : null); const { busy, run } = useAct(show, reload);
   if (!id) return <Screen><Header title={$t("app.screens.extras.B11.two_truths", "Two-Truths")} /><Card><Empty text="Open a game from the list." /></Card></Screen>;
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.extras.B11.spot_the_lie", "Spot the lie")} sub={g ? `${nameOf(g.author)} · ${g.guesses} guess${g.guesses === 1 ? '' : 'es'}${g.revealed ? '' : ` · reveals at ${g.revealAt}`}` : ''} />
+    <Header title={$t("app.screens.extras.B11.spot_the_lie", "Spot the lie")} sub={g ? `${nameOf(g.author)} · ${count(g.guesses, $t("app.screens.extras.B11.guess_one", "guess"), $t("app.screens.extras.B11.guess_other", "guesses"))}${g.revealed ? '' : ` · reveals at ${g.revealAt}`}` : ''} />
     {!g ? <Wait err={err} retry={reload} /> : <>
       {g.revealed && g.gotIt !== null ? <Card style={{ backgroundColor: g.gotIt ? C.moneySoft : C.pinkSoft }}><Text style={T.h2}>{g.gotIt ? 'You spotted it!' : 'You got fooled'}</Text>
-        <Text style={T.small}>{g.fooled} {$t("app.screens.extras.B11.of", "of")} {g.guesses} {$t("app.screens.extras.B11.people_were_fooled", "people were fooled.")}</Text></Card> : null}
+        <Text style={T.small}>{sayWith($t('app.screens.extras.B11.of_x', "{y} of {x} people were fooled."), g.guesses, g.fooled)}</Text></Card> : null}
       {g.statements.map((s, i) => {
         const isLie = g.lie === i; const n = g.counts?.[i] ?? 0;
         return <Card key={i} style={{ marginTop: S.md, borderWidth: 2, borderColor: g.myGuess === i ? C.violet : 'transparent' }}
@@ -140,7 +145,7 @@ type Item = { id: string; text: string; done: boolean; doneAt: number | null; ph
 type Board = { user: U; items: Item[]; done: number; max?: number; friend?: boolean };
 function ItemCard({ i, busy, run, onPerson, onDone }: { i: Item; busy: boolean; run: (fn: () => Promise<any>, ok?: string) => void; onPerson?: () => void; onDone?: () => void }) {
   return <Card style={{ marginBottom: S.md }}>
-    <Pressable disabled={!onPerson} onPress={onPerson} accessibilityRole={onPerson ? 'link' : undefined}><Text style={T.tiny}>{i.mine ? 'YOUR BOARD' : nameOf(i.user).toUpperCase()}{i.done ? ' · DONE' : ''}</Text></Pressable>
+    <Pressable hitSlop={{ top: 14, bottom: 14, left: 12, right: 12 }} disabled={!onPerson} onPress={onPerson} accessibilityRole={onPerson ? 'link' : undefined}><Text style={T.tiny}>{i.mine ? 'YOUR BOARD' : nameOf(i.user).toUpperCase()}{i.done ? ' · DONE' : ''}</Text></Pressable>
     <Text style={[T.body, { marginTop: 4, textDecorationLine: i.done ? 'line-through' : 'none' }]}>{i.text}</Text>
     {i.photoUrl ? <Image source={src(i.photoUrl)} style={{ width: '100%', height: 160, borderRadius: 10, marginTop: 8 }} accessibilityLabel={`Proof: ${i.text}`} /> : null}
     <Text style={[T.small, { marginTop: 6 }]}>{i.meToo} {$t("app.screens.extras.B11.me_too", "me too")}{i.meTooBy?.length ? ` · ${i.meTooBy.map(nameOf).join(', ')}` : ''}{i.doneAt ? ` · done ${ago(i.doneAt)}` : ''}</Text>
@@ -211,7 +216,7 @@ type Tb = { prompt: Prompt | null; entries: TbEntry[]; mine: TbEntry | null; min
 const PostThumb = ({ p }: { p: PostB }) => <View style={{ marginTop: 8, padding: vsp(10), borderRadius: 10, backgroundColor: C.bg }}>
   {p.mediaUrl && p.mediaKind !== 'video' ? <Image source={src(p.mediaUrl)} style={{ width: '100%', height: 150, borderRadius: 8, marginBottom: 6 }} accessibilityLabel={$t("app.screens.extras.B11.original_post", "Original post")} /> : null}
   <Text style={T.small} numberOfLines={3}>{p.text || (p.mediaKind === 'video' ? '(video post)' : '(media post)')}</Text>
-  <Text style={T.tiny}>{$t("app.screens.extras.B11.originally_posted", "Originally posted")} {new Date(p.at).toLocaleDateString('en-IN')}</Text>
+  <Text style={T.tiny}>{$t("app.screens.extras.B11.originally_posted", "Originally posted")} {date(new Date(p.at), { day: 'numeric', month: 'short', year: 'numeric' })}</Text>
 </View>;
 export function ThrowbackThursday() {
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<Tb>('/addons/b11/throwback');
@@ -221,13 +226,13 @@ export function ThrowbackThursday() {
     <Header title={$t("app.screens.extras.B11.throwback_thursday", "Throwback Thursday")} sub={$t("app.screens.extras.B11.a_weekly_prompt_bring_back_one_of_your_o", "A weekly prompt — bring back one of your old posts")} />
     {!d ? <Wait err={err} retry={reload} /> : !d.prompt ? <Card><Empty text="This week's throwback hasn't been unlocked yet — check back on Thursday." /></Card> : <>
       <Card style={{ backgroundColor: C.violetSoft }}>
-        <Text style={T.tiny}>{$t("app.screens.extras.B11.this_week", "THIS WEEK ·")} {d.prompt.week} · CLOSES {new Date(d.prompt.closesAt).toLocaleDateString('en-IN')}</Text>
+        <Text style={T.tiny}>{$t("app.screens.extras.B11.this_week", "THIS WEEK ·")} {d.prompt.week} · CLOSES {date(new Date(d.prompt.closesAt), { day: 'numeric', month: 'short', year: 'numeric' })}</Text>
         <Text style={[T.h2, { marginTop: 4 }]}>{d.prompt.text}</Text>
       </Card>
       <CollapsibleSection screen="ThrowbackThursday" id="your-throwback" index={0} title={d.mine ? 'Change your throwback' : 'Your throwback'}><Card>
         <Text style={T.small}>{$t("app.screens.extras.B11.pick_one_of_your_posts_at_least", "Pick one of your posts at least")} {d.minAgeDays} {$t("app.screens.extras.B11.days_old", "days old.")}</Text>
         {!posts ? <Wait err={perr} retry={preload} /> : !posts.length ? <Empty text="You don't have a post that's old enough yet." /> : posts.slice(0, 20).map(p =>
-          <Row key={p.id} icon={p.mediaUrl ? 'image' : 'text'} title={(p.text || '(media post)').slice(0, 60)} sub={new Date(p.at).toLocaleDateString('en-IN')} onPress={() => setPick(p.id)}
+          <Row key={p.id} icon={p.mediaUrl ? 'image' : 'text'} title={(p.text || '(media post)').slice(0, 60)} sub={date(new Date(p.at), { day: 'numeric', month: 'short', year: 'numeric' })} onPress={() => setPick(p.id)}
             right={pick === p.id ? <Tag label={$t("app.screens.extras.B11.picked", "PICKED")} /> : undefined} />)}
         <Field label={$t("app.screens.extras.B11.caption", "Caption")} value={cap} onChangeText={setCap} maxLength={200} placeholder={$t("app.screens.extras.B11.where_it_all_began", "Where it all began…")} />
         <Btn icon="undo" title={busy ? 'Posting…' : d.mine ? 'Replace my throwback' : 'Post throwback'} disabled={busy || !pick || cap.trim().length < 2}
@@ -243,7 +248,7 @@ export function ThrowbackThursday() {
         {!d.entries.length ? <Card><Empty text="No throwbacks yet — be the first." /></Card> : null}
       </CollapsibleSection>
     </>}
-    {d?.past.length ? <CollapsibleSection screen="ThrowbackThursday" id="past-prompts" index={2} title={$t("app.screens.extras.B11.past_prompts", "Past prompts")}><Card>{d.past.map(p => <Row key={p.id} icon="archive" title={p.text} sub={`${p.week} · ${p.entries} throwback${p.entries === 1 ? '' : 's'}`} />)}</Card></CollapsibleSection> : null}
+    {d?.past.length ? <CollapsibleSection screen="ThrowbackThursday" id="past-prompts" index={2} title={$t("app.screens.extras.B11.past_prompts", "Past prompts")}><Card>{d.past.map(p => <Row key={p.id} icon="archive" title={p.text} sub={`${p.week} · ${count(p.entries, $t("app.screens.extras.B11.throwback_one", "throwback"), $t("app.screens.extras.B11.throwback_other", "throwbacks"))}`} />)}</Card></CollapsibleSection> : null}
   </Screen>{toast}</View>;
 }
 
@@ -301,7 +306,7 @@ export function ShoutoutSwap() {
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B11.shoutout_swap", "Shoutout Swap")} sub={$t("app.screens.extras.B11.trade_shoutouts_with_creators_your_size", "Trade shoutouts with creators your size")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
-      <Card><Row icon="chart" title={`${d.followers} Fan${d.followers === 1 ? "" : "s"}`} sub={`You can swap with creators who have ${d.range[0]}–${d.range[1]} Fans`} /></Card>
+      <Card><Row icon="chart" title={count(d.followers, $t("app.screens.extras.B11.fan_one", "Fan"), $t("app.screens.extras.B11.fan_other", "Fans"))} sub={`You can swap with creators who have ${d.range[0]}–${d.range[1]} Fans`} /></Card>
       {d.incoming.length ? <CollapsibleSection screen="ShoutoutSwap" id="asking-you" index={0} title={$t("app.screens.extras.B11.asking_you", "Asking you")}><Card>{d.incoming.map(s => <Row key={s.id} icon="bell" title={`${nameOf(s.other)} · ${s.otherFollowers} Fans`} sub={s.note || ago(s.at)}
         right={<View style={{ flexDirection: 'row', gap: 6 }}><Act label={$t("app.screens.extras.B11.accept", "Accept")} onPress={() => act(s, 'accept', 'Accepted')} /><Act label={$t("app.screens.extras.B11.decline", "Decline")} color={C.inkSoft} bg={C.track} onPress={() => act(s, 'decline', 'Declined')} /><ReportFlag id={`shoutout:${s.id}`} /></View>} />)}</Card></CollapsibleSection> : null}
       {d.active.length ? <CollapsibleSection screen="ShoutoutSwap" id="in-progress" index={1} title={$t("app.screens.extras.B11.in_progress", "In progress")}><Mo motionKey="glow.r72_glow_extras_shoutout_swap_cards" trigger={d.active.filter(s => s.iMarkedDone).length}><Card>{d.active.map(s => <Row key={s.id} icon="star" title={nameOf(s.other)}
@@ -316,6 +321,6 @@ export function ShoutoutSwap() {
         right={open_.has(x.user?.id) ? <Tag label={$t("app.screens.extras.B11.open", "OPEN")} color={C.inkSoft} bg={C.track} /> : <Act label={$t("app.screens.extras.B11.ask", "Ask")} a11y={`Ask ${nameOf(x.user)} for a shoutout swap`} onPress={() => !busy && x.user && run(() => call('POST', '/addons/b11/shoutouts', { to: x.user!.id, note: note.trim() }), 'Request sent')} />} />)}
       {!m.length ? <Empty text="No creators in your range right now." /> : null}
     </Card>}</CollapsibleSection>
-    {d?.history.length ? <CollapsibleSection screen="ShoutoutSwap" id="history" index={4} title={$t("app.screens.extras.B11.history", "History")}><Card>{d.history.map(s => <Row key={s.id} icon="archive" title={nameOf(s.other)} sub={`${s.status} · ${ago(s.updatedAt)}`} />)}</Card></CollapsibleSection> : null}
+    {d?.history.length ? <CollapsibleSection screen="ShoutoutSwap" id="history" index={4} title={$t("app.screens.extras.B11.history", "History")}><Card>{d.history.map(s => <Row key={s.id} icon="archive" title={nameOf(s.other)} sub={`${plainState(s.status, $t)} · ${ago(s.updatedAt)}`} />)}</Card></CollapsibleSection> : null}
   </Screen>{toast}</View>;
 }

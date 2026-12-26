@@ -197,8 +197,24 @@ def comment(lid: str, b: CommentIn, u: M.User = Depends(write_limit("comment")),
     assert_not_restricted(u)
     low = b.text.lower()
     if u.id != v.author_id and any(w in low for w in _mod(db, v.id).get("words", [])): raise HTTPException(400, "This comment uses a word the host has filtered")
+    if (wait := int(_mod(db, v.id).get("slow") or 0)) and not _can_moderate(db, v, u):      # features.liveHearts (OFF): the host slowed the comments down
+        last = db.scalar(select(LiveComment.at).where(LiveComment.live_id == v.id, LiveComment.user_id == u.id).order_by(LiveComment.at.desc()).limit(1))
+        if last and (more := wait * 1000 - (now_ms() - last)) > 0: raise HTTPException(429, f"Slow mode: write again in {-(-more // 1000)} s")
     c = LiveComment(live_id=v.id, user_id=u.id, text=b.text.strip()); db.add(c); db.commit()
     return {"id": c.id, "text": c.text, "by": u.handle, "at": c.at, "mine": True}
+
+_PUSHY = __import__("re").compile(r"https?://|www\.|\b(?:buy|get|free|cheap)\s+(?:\w+\s+)?(?:views|likes|followers|subs(?:cribers)?|coins)\b|\bfollow\s+(?:me|back|4\s*follow|for\s*follow)\b|\b(?:dm|message)\s+me\s+(?:for|to)\b", 2)
+
+def _spam(db: Session, lid: str, rows: list, after: int) -> set:
+    """Comments that push something, and the same words again and again from one person (counted over the last five minutes too)."""
+    out, seen = set(), {}
+    if rows and after:
+        for uid, text in db.execute(select(LiveComment.user_id, LiveComment.text).where(LiveComment.live_id == lid, LiveComment.at <= after, LiveComment.at > after - 300_000, LiveComment.user_id.in_({c.user_id for c, _ in rows}))):
+            k = (uid, " ".join(text.lower().split())); seen[k] = seen.get(k, 0) + 1
+    for c, _ in rows:
+        words = " ".join(c.text.lower().split()); k = (c.user_id, words); seen[k] = seen.get(k, 0) + 1
+        if _PUSHY.search(words) or seen[k] > 2: out.add(c.id)
+    return out
 
 @router.get("/live/{lid}/comments")
 def comments(lid: str, after: int = Query(0, ge=0), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -207,7 +223,8 @@ def comments(lid: str, after: int = Query(0, ge=0), u: M.User = Depends(current_
                       .where(LiveComment.live_id == v.id, LiveComment.at > after).order_by(LiveComment.at).limit(200)).all()
     from .leaving import Leaving
     from .v2common import blocked_between
-    away = Leaving(db, but=u.id).load(c.user_id for c, _ in rows)
+    away = Leaving(db, but=u.id).load(c.user_id for c, _ in rows); spam = _spam(db, v.id, rows, after) if _mod(db, v.id).get("clean") else set()      # who wrote it still sees it
+    rows = [(c, h) for c, h in rows if c.id not in spam or c.user_id == u.id]
     return [{"id": c.id, "text": c.text, "by": h, "at": c.at, "mine": c.user_id == u.id} for c, h in rows if c.user_id not in away and not blocked_between(db, u.id, c.user_id)]
 
 def _finish(db: Session, v: M.LiveEvent, status: str) -> None:
@@ -275,19 +292,23 @@ def _look_first(db: Session, hosts: dict[str, M.User]) -> dict[str, list[str]]:
 REACTIONS = ("heart", "fire", "laugh", "clap", "wow")
 REACT_LIMIT, REACT_WINDOW = 20, 10
 
-class ReactIn(BaseModel): key: Literal[REACTIONS]  # type: ignore[valid-type]
+class ReactIn(BaseModel):
+    key: Literal[REACTIONS]  # type: ignore[valid-type]
+    n: int = Field(default=1, ge=1, le=20)      # features.liveHearts (OFF): fast taps are sent together, at most every two seconds
 
 @router.post("/live/{lid}/reactions")
 def react(lid: str, b: ReactIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .ratelimit import limiter, _deny
+    from .realtime import feature
     from sqlalchemy.dialects.postgresql import insert
     v = _get(db, lid)
     if v.status != "live": raise HTTPException(410, "This live has ended")
     _may_watch(db, v, u)
-    if (r := limiter.hit(f"live:react:{lid}:{u.id}", REACT_LIMIT, REACT_WINDOW)): _deny(r)
+    n = b.n if b.n > 1 and feature(db, u, "liveHearts") else 1
+    if (r := limiter.hit(f"live:react{'s' if n > 1 else ''}:{lid}:{u.id}", 6 if n > 1 else REACT_LIMIT, REACT_WINDOW)): _deny(r)
     db.execute(insert(M.KV).values(ns="live_react", key=lid, value={}).on_conflict_do_nothing())
     row = db.execute(select(M.KV).where(M.KV.ns == "live_react", M.KV.key == lid).with_for_update()).scalar_one()
-    totals = dict(row.value or {}); totals[b.key] = int(totals.get(b.key, 0)) + 1; row.value = totals; db.commit()
+    totals = dict(row.value or {}); totals[b.key] = int(totals.get(b.key, 0)) + n; row.value = totals; db.commit()
     return {"totals": {k: int(totals.get(k, 0)) for k in REACTIONS}}
 
 @router.get("/live/{lid}/reactions")
@@ -482,7 +503,7 @@ def _mod_out(db: Session, m: dict) -> dict:
     ids = set(m.get("removed", [])) | set(m.get("guests", [])) | set(m.get("mods", []))
     people = {x.id: x.handle for x in db.scalars(select(M.User).where(M.User.id.in_(ids or {""})))}
     return {"removed": [people[i] for i in m.get("removed", []) if i in people], "guests": [people[i] for i in m.get("guests", []) if i in people],
-            "mods": [people[i] for i in m.get("mods", []) if i in people], "words": m.get("words", [])}
+            "mods": [people[i] for i in m.get("mods", []) if i in people], "words": m.get("words", []), "slow": int(m.get("slow") or 0), "clean": bool(m.get("clean"))}
 
 class HandleIn(BaseModel): handle: str = Field(min_length=2, max_length=40)
 
@@ -535,6 +556,15 @@ def set_filter(lid: str, b: WordsIn, u: M.User = Depends(current_user), db: Sess
     _host_live(db, lid, u, mods_ok=True)
     words = sorted({w.strip().lower() for w in b.words if 2 <= len(w.strip()) <= 40})
     row = _state(db, "live_mod", lid); m = dict(row.value or {}); m["words"] = words; row.value = m; db.commit(); return _mod_out(db, m)
+
+class CalmIn(BaseModel): slow: int = Field(ge=0, le=10); clean: bool = False
+
+@router.put("/live/{lid}/calm")
+def set_calm(lid: str, b: CalmIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The host or a moderator: seconds between two comments of one person (0 = no wait), and hiding pushy ones (features.liveHearts, OFF). Switching both off always works."""
+    from .realtime import feature
+    if (b.slow or b.clean) and not feature(db, u, "liveHearts"): raise HTTPException(404, "Not available")
+    _host_live(db, lid, u, mods_ok=True); row = _state(db, "live_mod", lid); m = {**(row.value or {}), "slow": b.slow, "clean": b.clean}; row.value = m; db.commit(); return _mod_out(db, m)
 
 @router.get("/live/{lid}/shield")
 def shield(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

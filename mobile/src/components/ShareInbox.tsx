@@ -5,6 +5,8 @@
 import React, { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { useConfig } from '../lib/config';
+import { count, plural } from '../lib/plural';
+import { t as $t } from '../lib/config';
 
 export function ShareInbox({ go }: { go: (route: string, params: any) => void }) {
   const on = useConfig(c => (c.cfg.features as any)?.shareReceive === true);
@@ -18,7 +20,7 @@ function Receiver({ on, go }: { on: boolean; go: (route: string, params: any) =>
     if (on) {
       const words = [shareIntent?.text, shareIntent?.webUrl].filter(Boolean).join(' ').trim();
       const files = (shareIntent?.files ?? []).length;
-      go('NewPost', { text: (words || (files ? `${files} file${files === 1 ? '' : 's'} shared from another app: pick ${files === 1 ? 'it' : 'them'} below.` : '')).slice(0, 200) });
+      go('NewPost', { text: (words || (files ? `${count(files, $t("app.components.ShareInbox.file_one", "file"), $t("app.components.ShareInbox.file_other", "files"))} shared from another app: pick ${plural(files, $t("app.components.ShareInbox.it_one", "it"), $t("app.components.ShareInbox.it_other", "them"))} below.` : '')).slice(0, 200) });
     }
     resetShareIntent();
   }, [hasShareIntent]);   // eslint-disable-line react-hooks/exhaustive-deps

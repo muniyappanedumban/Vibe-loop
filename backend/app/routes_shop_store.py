@@ -101,7 +101,7 @@ def patch_store(sid: str, b: StorePatch, u: M.User = Depends(WRITE), db: Session
 
 READY = (("address", "Add the address"), ("pin", "Add the PIN code"), ("hours", "Add the opening hours"), ("services", "Choose how orders are brought"), ("order_ways", "Choose how people order"))
 class PauseIn(BaseModel): until: int | None = None
-BEFORE_OPEN: list = []      # vibeloop5: f(db, store) -> why it can't open yet (a fee or a plan), or None
+BEFORE_OPEN: list = []      # f(db, store) -> why it can't open yet, or None (shop_pay.may_sell: a plan or a fee, when the admin asks for one)
 @router.get("/shop/stores/{sid}/papers")
 def papers(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """What this store needs, what is optional, and how each paper stands. Added in the Trust vault (POST /me/trust/docs)."""
@@ -125,6 +125,9 @@ def _do(do: str, sid: str, b: PauseIn | None, u: M.User, db: Session) -> dict:
         if why := next((w for f in BEFORE_OPEN if (w := f(db, s))), None): raise HTTPException(409, why)
         G.must_see(db, u, "store", "open", G.kinds_of(s))
         s.state, s.sent_at, s.reason = "open" if r["ok"] and r["by"] == "raji" else "waiting", now, ""      # RAJI alone: open at once, a person looks at it afterwards
+        if s.state == "open":
+            from .shop_desks import ON_STORE
+            for f in ON_STORE: f(db, s, "yes")
     elif do == "pause":
         if s.state not in ("open", "paused"): raise HTTPException(409, "This store isn't open")
         if b and b.until:
@@ -195,6 +198,9 @@ def _jsons(db: Session, rows) -> list[dict]:
     for v in db.scalars(select(S.ShopVariant).where(S.ShopVariant.product_id.in_(ids)).order_by(S.ShopVariant.pos)) if ids else (): vs.setdefault(v.product_id, []).append(v)
     return [product_json(db, i, p, stock, vs.get(p.id, [])) for i, p in rows]
 
+def find_words(db: Session, s: S.ShopStore, i: S.ShopItem, p: M.Product) -> str:
+    k = db.get(S.ShopKind, i.kind_id) if i.kind_id else None; return " ".join(x for x in (p.title, i.brand, k.name if k else "", i.sku, i.barcode, s.name) if x).lower()[:600]
+
 def _fill(db: Session, u: M.User, s: S.ShopStore, i: S.ShopItem, p: M.Product, b: ProductIn, new: bool) -> bool:
     """Writes the fields; True when staff have to look at it (again): name, pictures, kind or link. Price, stock and the rest are the store's own."""
     d = b.model_dump(exclude_unset=True, by_alias=True); look = new; old = p.price
@@ -228,7 +234,7 @@ def _fill(db: Session, u: M.User, s: S.ShopStore, i: S.ShopItem, p: M.Product, b
     if any(x.age18 for x in db.scalars(select(I).where(I.product_id.in_([c["productId"] for c in i.combo or []])))): i.age18 = True      # one thing for adults inside makes the whole set for adults
     if i.was is not None and p.price and i.was < p.price: raise HTTPException(422, "The price is above the printed price (MRP)")
     if (new or p.price != old) and p.price: db.add(S.ShopPrice(product_id=p.id, variant_id="", price=p.price))
-    k = db.get(S.ShopKind, i.kind_id) if i.kind_id else None; i.find = " ".join(x for x in (p.title, i.brand, k.name if k else "", i.sku, i.barcode, s.name) if x).lower()[:600]; i.updated_at = M.now_ms(); return look
+    i.find = find_words(db, s, i, p); i.updated_at = M.now_ms(); return look
 
 GONE = "The store's page is gone"      # vibeloop3's daily look writes it and takes it away
 def _state(db: Session, s: S.ShopStore, i: S.ShopItem, p: M.Product, want: str | None, look: bool) -> None:
@@ -328,6 +334,30 @@ def change_stock(db: Session, s: S.ShopStore, b: StockIn, by: str) -> dict:
     db.flush(); return {"productId": r.product_id, "variantId": r.variant_id or None, "onHand": r.on_hand, "held": r.held, "free": r.on_hand - r.held, "damaged": r.damaged, "lowAt": r.low_at}
 @router.post("/shop/stores/{sid}/stock")
 def post_stock(sid: str, b: StockIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)): out = change_stock(db, B.store_of(db, u, sid, "stock"), b, u.id); db.commit(); return out
+# vibeloop8 UX (shopQuickStock, OFF): sold out or back, with one tap in the list of products. Off: the shelf count goes to what is being bought now, and the count before is kept;
+# back: that count again. One that wasn't counted, or was sold out by orders, needs a number: nothing is guessed.
+from . import shop_admin as _SA  # noqa: E402
+from .config_resolver import BASE as _BASE  # noqa: E402
+from .feature_registry import META as _META  # noqa: E402
+_SA.PARTS.setdefault("shopQuickStock", ("Sold out with one tap", "In the list of products a store marks one sold out or back in stock with one tap; the count before is kept.", "Who sells"))
+_BASE["features"].setdefault("shopQuickStock", False); _META.setdefault("shopQuickStock", ("core", "vibeloop8", "normal", [_SA.MASTER]))
+class InStockIn(BaseModel): on: bool; qty: int | None = Field(None, ge=1, le=1_000_000); key: str = Field(pattern=KEY)
+@router.put("/shop/stores/{sid}/products/{pid}/in-stock")
+def in_stock(sid: str, pid: str, b: InStockIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    from .kvutil import kv_lock
+    s = B.store_of(db, u, sid, "stock")
+    if not B.on(db, u, "shopQuickStock", s): raise HTTPException(404, "Not available")
+    i, p = _own(db, s, pid, False); vs = [v.id for v in db.scalars(select(S.ShopVariant).where(S.ShopVariant.product_id == pid, S.ShopVariant.active.is_(True)).order_by(S.ShopVariant.id))] or [""]
+    rs = K.rows(db, [(pid, v) for v in vs]); r = kv_lock(db, "shop_instock", pid, {}); kept = dict(r.value or {})
+    if not b.on:
+        if not kept: r.value = {v or "_": K.free_of(rs.get((pid, v))) for v in vs}      # None: it wasn't counted
+        for v in vs: x = rs.get((pid, v)); K.add(db, s, pid, v, x.held if x else 0, "fixed", f"{b.key}:{v or '_'}", u.id, "Sold out")
+    else:
+        if any(not kept.get(v or "_") for v in vs) and not b.qty: raise HTTPException(422, "How many do you have?")
+        for v in vs: x = rs.get((pid, v)); K.add(db, s, pid, v, (x.held if x else 0) + (kept.get(v or "_") or b.qty), "fixed", f"{b.key}:{v or '_'}", u.id, "Back in stock")
+        r.value = {}
+    db.flush(); out = _jsons(db, [(i, p)])[0]; db.commit(); return out
+
 @router.get("/shop/stores/{sid}/stock/{pid}")
 def stock_lines(sid: str, pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s = B.store_of(db, u, sid, "stock"); T = S.ShopStockMove
@@ -350,6 +380,7 @@ def part_json(db: Session, o: O, p: P, s: S.ShopStore, me: M.User, full: bool = 
     who = None if gone_for(me, b) else {"id": b.id, "name": b.name} if not off else {"id": b.id, "name": b.name.split(" ")[0]}; calls = s.self_delivery or o.call_on_arrival or p.service == "courier"; pl = o.place or {}
     out = {"id": p.id, "orderId": o.id, "number": o.number, "at": p.at, "way": o.way, "payWay": o.pay_way, "payState": o.pay_state, "state": p.state, "stateAt": p.state_at, "service": p.service, "answerBy": p.answer_by, "laterAt": o.later_at, "total": p.total or 0, "buyer": who, "town": pl.get("town") or None if p.service != "collect" else None,
            "lines": [{"id": l.id, "productId": l.product_id, "name": l.name, "variant": l.variant or None, "picture": l.picture, "qty": l.qty, "price": l.price, "combo": l.combo} for l in ls], "next": next_of(o, p, s), "collectCash": OR.store_total(o, p, OR.parts_of(db, o)[0].id == p.id) if o.pay_way == "cash" and not off else None, "missing": dict((p.quote or {}).get("missing") or {}), "ifMissing": (p.quote or {}).get("ifMissing"), "cashBy": "store" if p.service in ("collect", "courier") or s.self_delivery or o.way == "store" else "driver"}      # who brings it takes the cash
+    if B.on(db, me, "shopCancelAsk", s) and (v := OR.asked(db, p.id)): out["cancelAsk"] = OR.ask_json(v)
     if full:
         from .shop_order_times import for_store
         out |= for_store(db, me, o, p, s)
@@ -378,6 +409,12 @@ def _part(db: Session, s: S.ShopStore, pid: str, lock: bool = False) -> tuple[P,
 def one_order(sid: str, pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s = B.store_of(db, u, sid, ("orders", "help")); p, o = _part(db, s, pid); return part_json(db, o, p, s, u, True)
 
+class CancelAnswerIn(BaseModel): yes: bool; why: str = Field("", max_length=300)
+@router.post("/shop/stores/{sid}/cancel-ask/{pid}")
+def answer_cancel(sid: str, pid: str, b: CancelAnswerIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    """shopCancelAsk (OFF): the store says yes (the part is cancelled and the money goes back) or no (with why)."""
+    s = B.store_of(db, u, sid, "orders"); p, o = _part(db, s, pid, True); OR.answer_cancel(db, s, o, p, u, b.yes, b.why); out = part_json(db, o, p, s, u, True); db.commit(); return out
+
 STEP = {"accept": "accepted", "refuse": "refused", "packed": "packed", "picked_up": "picked_up", "delivered": "delivered", "came_back": "came_back", "cancel": "cancelled"}
 class StepIn(BaseModel): why: str = Field("", max_length=300); code: str | None = Field(None, pattern=r"^\d{4,6}$"); media: list[str] = Field(default_factory=list, max_length=6); key: str = Field("", max_length=60)
 @router.post("/shop/stores/{sid}/orders/{pid}/{step}")
@@ -385,6 +422,7 @@ def step(sid: str, pid: str, step: Literal["accept", "refuse", "packed", "picked
     s = B.store_of(db, u, sid, "orders"); p, o = _part(db, s, pid, True); to = STEP[step]
     if p.state == to: return part_json(db, o, p, s, u, True)      # the same tap again
     if to not in next_of(o, p, s) and to != "cancelled": raise HTTPException(409, "This can't be done now. Open the order again to see what can")
+    if to == "packed" and (v := OR.asked(db, p.id)) and v["state"] == "asked": raise HTTPException(409, "The buyer asked to cancel. Say yes or no first")
     if to == "packed" and not b.media: raise HTTPException(422, "Add a photo of the packed order")
     if to == "packed":
         from .shop_quick import waiting

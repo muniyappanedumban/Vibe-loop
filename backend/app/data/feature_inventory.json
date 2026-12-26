@@ -600,7 +600,7 @@
     "screen": "MentorMatch"
   },
   "addons.glow.hiddenGems": {
-    "name": "Hidden Gems",
+    "name": "Hidden gems from people",
     "purpose": "Recommend and upvote local places",
     "category": "social",
     "place": "Explore",
@@ -747,7 +747,7 @@
     "screen": "HabitBuddies"
   },
   "addons.hush.tripPlanner": {
-    "name": "Trip Planner",
+    "name": "Trip planner in chats",
     "purpose": "Day-by-day itinerary in chats",
     "category": "utility",
     "place": "Groups",
@@ -957,7 +957,7 @@
     "screen": "DailyDoodlePrompt"
   },
   "addons.glow.creatorMilestones": {
-    "name": "Creator Milestones",
+    "name": "Follower milestone cards",
     "purpose": "100 / 1k / 10k follower cards fans congratulate",
     "category": "social",
     "place": "Creator Studio",
@@ -999,7 +999,7 @@
     "screen": "HushNightOwl"
   },
   "addons.hush.groupRoles": {
-    "name": "Group Roles",
+    "name": "Group role labels",
     "purpose": "Admin-given role labels in group chats",
     "category": "social",
     "place": "Groups",
@@ -1540,6 +1540,20 @@
     "place": "Ads",
     "status": "development"
   },
+  "shopGoodsFirst": {
+    "name": "Products first in the Shop",
+    "purpose": "The Shop opens with kinds, products near you and offers; my orders, shops and the rest come after",
+    "category": "future",
+    "place": "Shop",
+    "status": "development"
+  },
+  "adworks.simple": {
+    "name": "Simpler Ads Manager",
+    "purpose": "Short first form, a menu of five parts, the ad shown beside the form, and lists of your own items and posts instead of typed IDs",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
   "adworks.brandSwitch": {
     "name": "Brand switch",
     "purpose": "Work on one of a business's brands at a time",
@@ -1931,7 +1945,7 @@
     "place": "Messages"
   },
   "chatCopy": {
-    "name": "Copy text",
+    "name": "Copy a message",
     "purpose": "Copy a message",
     "category": "core",
     "place": "Messages"
@@ -2795,7 +2809,7 @@
     "place": "Safety and account"
   },
   "languagePacks": {
-    "name": "Other languages",
+    "name": "App in other languages",
     "purpose": "Translated app, after a native speaker checked it",
     "category": "core",
     "place": "Settings"
@@ -3570,6 +3584,12 @@
     "category": "core",
     "place": "Notifications"
   },
+  "pushMoreKinds": {
+    "name": "Push for meetings, jobs and RAJI",
+    "purpose": "Meeting invites, job applications and RAJI's reminders also reach the phone, without names or words. Off: they stay in the app only",
+    "category": "core",
+    "place": "Notifications"
+  },
   "qrTokens": {
     "name": "QR invites",
     "purpose": "QR codes that end and have one purpose",
@@ -3651,7 +3671,7 @@
     "place": "Settings"
   },
   "reviews": {
-    "name": "Reviews",
+    "name": "Reviews: main switch",
     "purpose": "Master switch for reviews",
     "category": "core",
     "place": "Business"
@@ -3861,7 +3881,7 @@
     "place": "Extensions"
   },
   "sfMultilingual": {
-    "name": "Other languages",
+    "name": "Overlays in other languages",
     "purpose": "Overlays in other languages",
     "category": "utility",
     "place": "Extensions"
@@ -4529,7 +4549,7 @@
     "screen": "PostQr"
   },
   "copyText": {
-    "name": "Copy text",
+    "name": "Copy a caption or a comment",
     "purpose": "Long-press a caption or comment to copy its text",
     "category": "utility",
     "place": "Feed posts, comments"
@@ -5042,5 +5062,562 @@
     "status": "development"
   },
   "designSizes": {"name": "Design sizes", "purpose": "One design as post, story, square or cover", "category": "utility", "place": "Design", "status": "development"},
-  "myButtons": {"name": "My buttons", "purpose": "Each person hides buttons they never use; must-haves stay", "category": "utility", "place": "Settings", "status": "development"}
+  "myButtons": {"name": "My buttons", "purpose": "Each person hides buttons they never use; must-haves stay", "category": "utility", "place": "Settings", "status": "development"},
+ "askTown": {
+  "name": "Ask my town",
+  "purpose": "Ask a question and people of the same town who joined answer it. No place is sent, only the town name.",
+  "category": "future",
+  "place": "Hush",
+  "status": "development"
+ },
+ "voiceMode": {
+  "name": "Voice mode",
+  "purpose": "Speak to post, search, call or message. RAJI reads the screen aloud and always asks before it does something.",
+  "category": "future",
+  "place": "LoopVib",
+  "status": "development"
+ },
+ "nearNow": {
+  "name": "Right now nearby",
+  "purpose": "Public posts of the last hours in the person's own town, grouped by place name. Never a home, and gone after a day.",
+  "category": "future",
+  "place": "Glow",
+  "status": "development"
+ },
+ "chatPlan": {
+  "name": "Plan in one chat",
+  "purpose": "A group calls RAJI and gets one plan with route, costs and tasks. Nothing counts as agreed until everybody says yes.",
+  "category": "future",
+  "place": "Hush",
+  "status": "development"
+ },
+ "dubTracks": {
+  "name": "Hear it in my language",
+  "purpose": "A checked translated voice beside the original sound of a video, always labelled. The original is one tap away.",
+  "category": "future",
+  "place": "Glow",
+  "status": "development"
+ },
+ "videoBuy": {
+  "name": "Buy from the video",
+  "purpose": "Products of a video under it, and a question to the shop in Hush while it plays. Ordering stays hidden until payments are on.",
+  "category": "future",
+  "place": "Glow",
+  "status": "development"
+ },
+ "elderCare": {
+  "name": "Medicine and home check",
+  "purpose": "Medicine reminders, I took it, and I reached home, in Elder Mode. The person picks who is told. No medical advice.",
+  "category": "future",
+  "place": "LoopVib",
+  "status": "development"
+ },
+ "shieldMore": {
+  "name": "Scam help buttons",
+  "purpose": "A clearer scam warning with block, ask someone I trust, I know this person, and the helpline number.",
+  "category": "future",
+  "place": "Hush",
+  "status": "development"
+ },
+ "skillPairs": {
+  "name": "Skill swap pairs",
+  "purpose": "Shows only people who teach what I want and want what I teach. Adults only.",
+  "category": "future",
+  "place": "Glow",
+  "status": "development"
+ },
+ "capsulePair": {
+  "name": "Memory capsule for two",
+  "purpose": "Two friends close a memory and open it together, on its date, with both on the page.",
+  "category": "future",
+  "place": "Glow",
+  "status": "development"
+ },
+ "crossPost": {
+  "name": "Post once everywhere",
+  "purpose": "A post also goes to the person's own Instagram, Facebook Page, Threads, YouTube or Telegram, chosen each time.",
+  "category": "future",
+  "place": "Glow",
+  "status": "development"
+ },
+ "crossInbox": {
+  "name": "One inbox for all apps",
+  "purpose": "Comments and messages of the linked apps on one page. RAJI drafts, the person presses Send. Hush chats stay apart.",
+  "category": "future",
+  "place": "Hush",
+  "status": "development"
+ },
+ "captionCheck": {
+  "name": "Captions in six languages",
+  "purpose": "A caption in more languages shows only after the author checked that language.",
+  "category": "future",
+  "place": "Glow",
+  "status": "development"
+ },
+ "bestTime": {
+  "name": "Best time to post",
+  "purpose": "The hours when a whole town or language is most active, as counts only. With too few people it says so.",
+  "category": "future",
+  "place": "Glow",
+  "status": "development"
+ },
+ "shopWords": {
+  "name": "Comment opens a chat",
+  "purpose": "A shop's own word list. A comment with one of the words opens one Hush chat with the shop's answer.",
+  "category": "future",
+  "place": "Glow",
+  "status": "development"
+ },
+ "creditRepost": {
+  "name": "Repost with credit",
+  "purpose": "Our official accounts ask first, then repost with the author's name. The author can take the yes back at any time.",
+  "category": "future",
+  "place": "Glow",
+  "status": "development"
+ },
+ "waTaps": {
+  "name": "WhatsApp button with counts",
+  "purpose": "A person's own WhatsApp button that counts taps. Only taps are counted, never who or what was written.",
+  "category": "future",
+  "place": "LoopVib",
+  "status": "development"
+ },
+ "cartHere": {
+  "name": "My cart is here",
+  "purpose": "A moving seller shows the street they are in while they keep it on. The seller never sees where buyers are.",
+  "category": "future",
+  "place": "LoopVib",
+  "status": "development"
+ },
+ "areaCuts": {
+  "name": "Is it only my house?",
+  "purpose": "Power, water or network gone: how many in the same area say so. Only numbers, never which home.",
+  "category": "future",
+  "place": "Hush",
+  "status": "development"
+ },
+ "bloodHelp": {
+  "name": "Blood help nearby",
+  "purpose": "People who joined are asked when a named checker has phoned and approved a request. Never money, and numbers stay hidden until a yes.",
+  "category": "future",
+  "place": "Hush",
+  "status": "development"
+ },
+ "storyBook": {
+  "name": "Grandparents' story book",
+  "purpose": "One question a week, the answer in their own voice, only for the family they pick, kept as a book.",
+  "category": "future",
+  "place": "Hush",
+  "status": "development"
+ },
+ "crossTelegram": {
+  "name": "Post to Telegram",
+  "purpose": "The person may link their own Telegram and send a post there too. Needs the app keys the admin enters.",
+  "category": "future",
+  "place": "Glow",
+  "status": "development"
+ },
+ "crossInstagram": {
+  "name": "Post to Instagram",
+  "purpose": "The person may link their own Instagram and send a post there too. Needs the app keys the admin enters.",
+  "category": "future",
+  "place": "Glow",
+  "status": "development"
+ },
+ "crossFacebook": {
+  "name": "Post to Facebook Page",
+  "purpose": "The person may link their own Facebook Page and send a post there too. Needs the app keys the admin enters.",
+  "category": "future",
+  "place": "Glow",
+  "status": "development"
+ },
+ "crossThreads": {
+  "name": "Post to Threads",
+  "purpose": "The person may link their own Threads and send a post there too. Needs the app keys the admin enters.",
+  "category": "future",
+  "place": "Glow",
+  "status": "development"
+ },
+ "crossYoutube": {
+  "name": "Post to YouTube",
+  "purpose": "The person may link their own YouTube and send a post there too. Needs the app keys the admin enters.",
+  "category": "future",
+  "place": "Glow",
+  "status": "development"
+ },
+ "adsFree": {
+  "name": "Free ads",
+  "purpose": "An ad without paying. Staff set how many, how long, where and how often. Checked like any ad; it never touches money.",
+  "category": "future",
+  "place": "Ads",
+  "status": "development"
+ },
+ "adsGift": {
+  "name": "Give a free ad",
+  "purpose": "Staff give one business or person an ad without a charge. A second staff person says yes. Shown as a gift, never as income.",
+  "category": "future",
+  "place": "Ads",
+  "status": "development"
+ },
+ "adsByAccount": {
+  "name": "Who may make ads",
+  "purpose": "One table: nine kinds of account, and for each one free ads yes or no, paid ads yes or no, and its own limits.",
+  "category": "future",
+  "place": "Ads",
+  "status": "development"
+ },
+ "adsTagline": {
+  "name": "Tagline, offer and hashtags",
+  "purpose": "Extra words on every ad: a tagline, an offer line, a brand name and up to five hashtags. All of them can stay empty.",
+  "category": "future",
+  "place": "Ads",
+  "status": "development"
+ },
+ "adsAccess": {
+  "name": "Ads for everybody",
+  "purpose": "What the picture shows, for people who can't see it, lines under an ad video, and the same words in more languages.",
+  "category": "future",
+  "place": "Ads",
+  "status": "development"
+ },
+ "adsLinkKinds": {
+  "name": "Links of ads",
+  "purpose": "An ad may have a link, and none needs one. Staff tick which kinds are open. The page is shown before the ad is sent.",
+  "category": "future",
+  "place": "Ads",
+  "status": "development"
+ },
+ "adsMoreButtons": {
+  "name": "More buttons on ads",
+  "purpose": "Visit website, Explore now, View profile, Register now, Watch now, Follow us and Join now.",
+  "category": "future",
+  "place": "Ads",
+  "status": "development"
+ },
+ "adsOrder": {
+  "name": "Which ad comes first",
+  "purpose": "When several ads fit, staff choose the order: ads we give, paid, free, our own small ones. A free one never pushes a paid one out by itself.",
+  "category": "future",
+  "place": "Ads",
+  "status": "development"
+ },
+ "adsHelpAsk": {
+  "name": "Help about one ad",
+  "purpose": "On an ad's page: the numbers look wrong, money problem, look at my ad again, refund. Opens a help ticket with that ad attached.",
+  "category": "future",
+  "place": "Ads",
+  "status": "development"
+ },
+ "adsTaglineIdeas": {
+  "name": "Ready taglines",
+  "purpose": "A list of short lines that staff write in six groups. People pick one for an ad and change it as they like.",
+  "category": "future",
+  "place": "Ads",
+  "status": "development"
+ },
+ "adsOutside": {
+  "name": "Outside ad services",
+  "purpose": "A place for the keys of Google Analytics, Google Ads and Meta, with a check and an error list. Nothing about people is sent.",
+  "category": "future",
+  "place": "Ads",
+  "status": "development"
+ },
+ "adsVersionDates": {
+  "name": "Dates for one version of an ad",
+  "purpose": "The festival picture from Friday to Sunday, the usual one before and after. The ad goes on and its versions change by themselves.",
+  "category": "future",
+  "place": "Ads",
+  "status": "development"
+ },
+ "adsMoreDays": {
+  "name": "Staff give an ad more days",
+  "purpose": "People who check ads can let one run up to 90 days longer, with a reason the business reads. No money moves.",
+  "category": "future",
+  "place": "Ads",
+  "status": "development"
+ },
+ "privateGuard": {
+  "name": "Private number check",
+  "purpose": "Before a message, comment or post goes, the phone spots a card, Aadhaar or PAN number or a one-time code and offers to hide it. Nothing is sent to us to check.",
+  "category": "future",
+  "place": "LoopVib",
+  "status": "development"
+ },
+ "touchMessages": {
+  "name": "Touch messages",
+  "purpose": "A heartbeat, a knock, a hug, rain or a wave. The other person sees it move, and on Android feels it when they tap, if their vibration is on. Both need the newest app.",
+  "category": "future",
+  "place": "Hush",
+  "status": "development"
+ },
+ "stickerBounce": {
+  "name": "Bouncing stickers",
+  "purpose": "Stickers that fall, bounce and pile up inside the chat bubble. A tap throws them up again, to the side the phone leans. Both need the newest app.",
+  "category": "future",
+  "place": "Hush",
+  "status": "development"
+ },
+ "kolamMaker": {
+  "name": "Kolam maker",
+  "purpose": "Draws a new dot kolam each time, in one line, or the one that belongs to a name. To post, save or send in a chat, where it draws itself. Made on the phone.",
+  "category": "future",
+  "place": "LoopVib",
+  "status": "development"
+ },
+ "beatMaker": {
+  "name": "Beat maker",
+  "purpose": "Taps on a grid make an original loop of drum, tabla, shaker and flute. A friend can play it in the chat, change it and send it back. Made on the phone.",
+  "category": "future",
+  "place": "LoopVib",
+  "status": "development"
+ },
+ "fairDraw": {
+  "name": "Free draws under a post",
+  "purpose": "A creator gives something away. Entering is always free, and anybody can check on their own phone that nobody chose the winner. Adults only. Open it state by state.",
+  "category": "future",
+  "place": "Glow",
+  "status": "development"
+ },
+ "fairQueue": {
+  "name": "Waiting room for flash sales",
+  "purpose": "Everybody who comes before the sale starts has the same chance, and a few people at a time get their turn to buy at the sale price.",
+  "category": "future",
+  "place": "Shop",
+  "status": "development"
+ },
+ "stockForecast": {
+  "name": "Stock forecast",
+  "purpose": "Tells a store which products will run out, on which day and why, from its own sales, its closed days and the festivals of its state.",
+  "category": "future",
+  "place": "Shop",
+  "status": "development"
+ },
+ "pathStats": {
+  "name": "Which way people choose",
+  "purpose": "The creator of a choose-what-happens-next story sees its map and how many people took each way. Only numbers, never who.",
+  "category": "future",
+  "place": "Glow",
+  "status": "development"
+ },
+ "streetIssues": {
+  "name": "Street problems",
+  "purpose": "A broken street light, a hole in the road, rubbish or a leak, with a photo. People of the town say they see it too, and later that it is repaired. The app writes a message for the office in charge.",
+  "category": "future",
+  "place": "LoopVib",
+  "status": "development"
+ },
+ "townWall": {
+  "name": "Town wall",
+  "purpose": "One picture that a whole town makes together: everybody puts a few coloured tiles on it each day. You start a wall, choose its size and its last day, and can wipe a corner.",
+  "category": "future",
+  "place": "Glow",
+  "status": "development"
+ },
+ "gameMaker": {
+  "name": "Game maker",
+  "purpose": "People make a small game without code: catch, jump, tap fast or a quiz race, with drawn figures or their own photos, and share it in a chat or on Glow.",
+  "category": "future",
+  "place": "LoopVib",
+  "status": "development"
+ },
+ "stepDown": {
+  "name": "Rest heavy parts under strain",
+  "purpose": "When the servers are busy, heavy parts rest in the order you set and come back when it is calm. Chats, calls and payments never rest.",
+  "category": "future",
+  "place": "Admin",
+  "status": "development"
+ },
+ "whatIf": {
+  "name": "What would this switch do?",
+  "purpose": "Before you turn a switch on, it shows about how many people would get it, in which states, and how much work it brings. It only reads.",
+  "category": "future",
+  "place": "Admin",
+  "status": "development"
+ },
+ "ifThen": {
+  "name": "Rules in plain words",
+  "purpose": "Write a rule without code: when something happens too often, tell these staff, put it on the risk desk or hold the payouts. Every rule is tested on the last 30 days first.",
+  "category": "future",
+  "place": "Admin",
+  "status": "development"
+ },
+ "handy": {"name": "Handy answers", "purpose": "240 small answers for every part of LoopVib. The main switch: while it is off, nobody sees any of them.", "category": "future", "place": "LoopVib", "status": "development"},
+ "handyFeed": {"name": "Handy answers: Glow feed", "purpose": "The ten answers for Glow home, Find and comments. Each one also has its own on and off on the page Handy answers.", "category": "future", "place": "Glow", "status": "development"},
+ "handyVideo": {"name": "Handy answers: Stories and videos", "purpose": "The ten answers for Stories, Videos and series. Each one also has its own on and off on the page Handy answers.", "category": "future", "place": "Glow", "status": "development"},
+ "handyMake": {"name": "Handy answers: Create", "purpose": "The ten answers for the camera and the photo, video and design makers. Each one also has its own on and off on the page Handy answers.", "category": "future", "place": "Glow", "status": "development"},
+ "handyChat": {"name": "Handy answers: Hush chat", "purpose": "The ten answers for one-to-one chats. Everything is worked out on the phone; no message is read by us. Each one also has its own on and off on the page Handy answers.", "category": "future", "place": "Hush", "status": "development"},
+ "handyCall": {"name": "Handy answers: Calls", "purpose": "The ten answers for voice, video and group calls. Each one also has its own on and off on the page Handy answers.", "category": "future", "place": "Hush", "status": "development"},
+ "handyGroup": {"name": "Handy answers: Groups and communities", "purpose": "The ten answers for Hush groups, local groups and events. Worked out on the phone. Each one also has its own on and off on the page Handy answers.", "category": "future", "place": "Hush", "status": "development"},
+ "handyRaji": {"name": "Handy answers: RAJI", "purpose": "The ten answers for RAJI in chat, by voice and inside every page. Each one also has its own on and off on the page Handy answers.", "category": "future", "place": "LoopVib", "status": "development"},
+ "handyDay": {"name": "Handy answers: My Day", "purpose": "The ten answers for My Day. What a person writes stays on the phone. Each one also has its own on and off on the page Handy answers.", "category": "future", "place": "LoopVib", "status": "development"},
+ "handyFamily": {"name": "Handy answers: Family and elders", "purpose": "The ten answers for My family, Elder Mode and family groups. Each one also has its own on and off on the page Handy answers.", "category": "future", "place": "Hush", "status": "development"},
+ "handyShop": {"name": "Handy answers: Shop and stores", "purpose": "The ten answers for the Shop, VIBE STORE and store pages. Each one also has its own on and off on the page Handy answers.", "category": "future", "place": "Glow", "status": "development"},
+ "handyMove": {"name": "Handy answers: Delivery and Lift", "purpose": "The ten answers for drivers, parcels and Lift. Each one also has its own on and off on the page Handy answers.", "category": "future", "place": "Glow", "status": "development"},
+ "handyTrip": {"name": "Handy answers: Travel and VibeMap", "purpose": "The ten answers for trips, VibeMap and the local guide. Each one also has its own on and off on the page Handy answers.", "category": "future", "place": "VibeMap", "status": "development"},
+ "handyWork": {"name": "Handy answers: Jobs, learning, colleges", "purpose": "The ten answers for Jobs, Learn and colleges. Each one also has its own on and off on the page Handy answers.", "category": "future", "place": "Glow", "status": "development"},
+ "handyPlay": {"name": "Handy answers: Games and watching", "purpose": "The ten answers for chat games, competitions and Party. Each one also has its own on and off on the page Handy answers.", "category": "future", "place": "LoopVib", "status": "development"},
+ "handyCreator": {"name": "Handy answers: Creators", "purpose": "The ten answers for Creator Studio, earnings and brand work. Each one also has its own on and off on the page Handy answers.", "category": "future", "place": "Glow", "status": "development"},
+ "handyBiz": {"name": "Handy answers: Business and leads", "purpose": "The ten answers for business pages, leads and bookings. Each one also has its own on and off on the page Handy answers.", "category": "future", "place": "Glow", "status": "development"},
+ "handyAds": {"name": "Handy answers: Ads Manager", "purpose": "The ten answers for Ads Manager in the app and on the website. Ads stay on Glow only. Each one also has its own on and off on the page Handy answers.", "category": "future", "place": "Glow", "status": "development"},
+ "handyPay": {"name": "Handy answers: Payments and money", "purpose": "The ten answers for payments, plans, bills and My money. They only calculate; no money moves. Each one also has its own on and off on the page Handy answers.", "category": "future", "place": "LoopVib", "status": "development"},
+ "handySafe": {"name": "Handy answers: Safety and privacy", "purpose": "The ten answers for the Safety centre, sign-in and reports. Each one also has its own on and off on the page Handy answers.", "category": "future", "place": "LoopVib", "status": "development"},
+ "handySet": {"name": "Handy answers: Notices, settings, languages", "purpose": "The ten answers for notifications, the Control Room and languages. Each one also has its own on and off on the page Handy answers.", "category": "future", "place": "LoopVib", "status": "development"},
+ "handyWeb": {"name": "Handy answers: Web app and websites", "purpose": "The ten answers for the web app, the public website and LoopVib Sites. Each one also has its own on and off on the page Handy answers.", "category": "future", "place": "LoopVib", "status": "development"},
+ "handyAdmin": {"name": "Handy answers: Admin and staff", "purpose": "The ten answers for the admin panel. Only staff see these. Each one also has its own on and off on the page Handy answers.", "category": "future", "place": "LoopVib", "status": "development"},
+ "handyFast": {"name": "Handy answers: Speed, offline, quality", "purpose": "The ten answers for how quick and smooth every page is. Each one also has its own on and off on the page Handy answers.", "category": "future", "place": "LoopVib", "status": "development"},
+ "handyHome": {"name": "Handy answers: Home, services, pets", "purpose": "The ten answers for Home services, the home part of My Day and Pet Corner. Each one also has its own on and off on the page Handy answers.", "category": "future", "place": "LoopVib", "status": "development"},
+ "doodleSnap": {
+  "name": "Clean shapes and doodle stickers",
+  "purpose": "A circle or square drawn by hand becomes a clean one when the pen comes down again, and a doodle becomes a sticker for photos and chats. Worked out on the phone.",
+  "category": "future",
+  "place": "Me",
+  "status": "development"
+ },
+ "photoColours": {
+  "name": "Colours from a photo",
+  "purpose": "Pick a photo and its colours become your look: the app, chats, bubbles, profile, own page or ad. The words always stay readable. The photo never leaves the phone.",
+  "category": "future",
+  "place": "Me",
+  "status": "development"
+ },
+ "spinView": {
+  "name": "Turn it round",
+  "purpose": "A store takes 8 to 36 photos around a product, and the buyer turns it with a finger or by moving the phone. You decide which stores may and look at the photos first.",
+  "category": "future",
+  "place": "Shop",
+  "status": "development"
+ },
+ "liveSky": {
+  "name": "The sky as it is now",
+  "purpose": "The sun, moon, stars and rain of this hour and this place behind Home, My Day, trips and chats. Reckoned on the phone, and heat, rain or bad air come from your sky desk.",
+  "category": "future",
+  "place": "Me",
+  "status": "development"
+ },
+ "exploreFog": {
+  "name": "My map in the mist",
+  "purpose": "The city map lies in mist and clears where the person has walked, with badges for streets and towns. The path stays on the phone and nobody else sees it.",
+  "category": "future",
+  "place": "Me",
+  "status": "development"
+ },
+ "starMap": {
+  "name": "Star map",
+  "purpose": "Hold the phone up and see the names of the stars, planets and star pictures there, with their Indian names. Works without internet. The place stays on the phone.",
+  "category": "future",
+  "place": "Me",
+  "status": "development"
+ },
+ "spaceSaver": {
+  "name": "Make space on the phone",
+  "purpose": "Finds the same photo twice, blurred and dark photos, old screenshots and big videos, and the person chooses what goes. Nothing is deleted by itself and nothing is sent.",
+  "category": "future",
+  "place": "Me",
+  "status": "development"
+ },
+ "calmSounds": {
+  "name": "Calm sounds",
+  "purpose": "Rain, sea, night, tanpura and more, mixed by the person and made on the phone, with a timer that fades out. No sound files and no internet.",
+  "category": "future",
+  "place": "Me",
+  "status": "development"
+ },
+ "mathSteps": {
+  "name": "Maths in steps",
+  "purpose": "Type a sum or take a photo of it, and see every step with the reason. The person can try each step first. The answer is reckoned, never guessed.",
+  "category": "future",
+  "place": "Me",
+  "status": "development"
+ },
+ "swaraTutor": {
+  "name": "Swara tutor",
+  "purpose": "Sing Sa Re Ga Ma and see on the phone whether each note is right, with lessons in eight ragas. The voice is not kept and not sent.",
+  "category": "future",
+  "place": "Me",
+  "status": "development"
+ },
+ "deckShare": {
+  "name": "Shared study cards",
+  "purpose": "A set of study cards goes to a friend or, after your staff looked at it, to everybody. You choose whether only checked teachers may share with everybody.",
+  "category": "future",
+  "place": "Extras → Study",
+  "status": "development"
+ },
+ "soundAlert": {
+  "name": "Sound alerts for people hard of hearing",
+  "purpose": "While its page is open, the phone listens for a smoke alarm, a crying baby, a door bell or a horn and shows and shakes it. Nothing is recorded or sent. It is no safety device.",
+  "category": "future",
+  "place": "Me",
+  "status": "development"
+ },
+ "handWrite": {
+  "name": "Write by hand",
+  "purpose": "Write one letter at a time with a finger and it becomes text, in seven Indian scripts and English. All on the phone.",
+  "category": "future",
+  "place": "Me",
+  "status": "development"
+ },
+ "nearbyMesh": {
+  "name": "Nearby chat without internet",
+  "purpose": "Phones in the same Wi-Fi or hotspot chat without internet. Two codes join them, messages hop on. Nothing is kept.",
+  "category": "future",
+  "place": "Me",
+  "status": "development"
+ },
+ "liveWallpaper": {
+  "name": "Live wallpaper",
+  "purpose": "The home screen follows the time of day: the sky, an own photo or an own video. Moves on Android; a picture to save elsewhere.",
+  "category": "future",
+  "place": "Me",
+  "status": "development"
+ },
+ "buttonTips": {
+  "name": "Names of buttons",
+  "purpose": "A button with only a picture says its name: when the mouse rests on it, or when it is held on a phone. Buttons also answer the mouse.",
+  "category": "future",
+  "place": "Everywhere",
+  "status": "development"
+ },
+ "knowIt": {
+  "name": "Know it",
+  "purpose": "Point the camera at a bird, a plant, an insect or a thing and read its name. It can be wrong. The picture stays on the phone.",
+  "category": "future",
+  "place": "Me",
+  "status": "development"
+ },
+ "poseCoach": {
+  "name": "Pose coach",
+  "purpose": "Counts squats and push-ups and says whether a yoga pose is right. The picture stays on the phone and is not kept.",
+  "category": "future",
+  "place": "Me",
+  "status": "development"
+ },
+ "handSigns": {
+  "name": "Hand signs in Videos",
+  "purpose": "A hand moved up brings the next video, an open palm stops it, a thumb up likes it. The picture stays on the phone.",
+  "category": "future",
+  "place": "Glow",
+  "status": "development"
+ },
+ "lowSignal": {
+  "name": "Light mode on a weak signal",
+  "purpose": "On a weak network pictures come small, videos wait for a tap and uploads go in small pieces. It goes back by itself, and the person can always have it or never.",
+  "category": "future",
+  "place": "Extras",
+  "status": "development"
+ },
+ "pictureWords": {
+  "name": "Pictures in words",
+  "purpose": "A picture without a description says what is on it, in the person's language, for people who use a screen reader. People can say it is wrong, and the author can write their own.",
+  "category": "future",
+  "place": "Glow",
+  "status": "development"
+ },
+ "editedSigns": {
+  "name": "May be edited",
+  "purpose": "A picture that carries signs of an editing or picture-making tool gets a quiet note under the post. It is a hint, not a proof; the author can ask your staff to look.",
+  "category": "future",
+  "place": "Glow",
+  "status": "development"
+ }
 }

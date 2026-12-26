@@ -1,3 +1,4 @@
+import { useSwitch } from '../lib/config';
 // The 3D city inside VibeMap (screens/CityMap) and inside the map video maker (components/MapVideo). Server switch travelCity3d, OFF.
 // Drawn on this phone from our own cut of the open map. Old phones, a low battery (the person's choice) and a phone that can't draw it get the flat map.
 import { vfs, vsp } from '../theme/tokens';
@@ -11,6 +12,7 @@ import { call } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { isLowEnd } from '../lib/deviceClass';
 import { lowBatteryNow } from '../lib/lowBattery';
+import { useReduceMotion } from '../lib/motion';
 import type { At } from '../lib/cityMap';
 import type { TravelItem } from '../lib/travel';
 import { BROWSER, CAM0, Cam, City, City3dData, Light, LIGHTS, LookPrefs, PHONE, build, built, degrees, dragCam, metres, nearer, nearestRun, onScreen } from '../lib/city3d';
@@ -62,23 +64,27 @@ export function City3dView({ side, at, look, setLook, name, moving, height, plac
   const rest = () => { held0.current = false; onMove(degrees(midR.current, [camR.current.x, camR.current.y])); };
   const hands = useMemo(() => PanResponder.create({ onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) + Math.abs(g.dy) > 6, onPanResponderTerminationRequest: () => false, onPanResponderGrant: () => { from.current = camR.current; held0.current = true; setPins([]); },
     onPanResponderMove: (_, g) => setCam(dragCam(from.current, g.dx, g.dy, height, tr.current)), onPanResponderRelease: rest, onPanResponderTerminate: rest }), []);
+  /* mapFlyThrough (vl9 22 Dec, OFF): one slow circle round the middle, 20 s; any touch stops it */
+  const flyOn = useSwitch('mapFlyThrough'); const [flying, setFlying] = useState(false);
+  useEffect(() => { if (!flying) return; const t0 = Date.now(), c0 = camR.current; const id = setInterval(() => { const k = (Date.now() - t0) / 20000; if (k >= 1 || held0.current) { setFlying(false); return; } setCam({ ...c0, turn: c0.turn + k * Math.PI * 2 }); }, 50); return () => clearInterval(id); }, [flying]);
   const still = useMemo(() => ({ cam, light, pick }), [cam, light, pick]); const last = useRef(0);
   const onView = (m: Float32Array, w: number, h: number) => { const t = Date.now(); if (held0.current || !w || t - last.current < 250) return; last.current = t; const out = places.map(p => { const v = metres(midR.current, p); const s = onScreen(m, [v[0], v[1], 14], w, h); return s && Math.hypot(v[0] - cam.x, v[1] - cam.y) < 700 ? { p, ...s } : null; }).filter((x): x is NonNullable<typeof x> => !!x).slice(0, 14);
     setPins(o => (o.length === out.length && o.every((x, i) => x.p.id === out[i].p.id && Math.abs(x.left - out[i].left) < 1 && Math.abs(x.top - out[i].top) < 1) ? o : out)); };
   useEffect(() => { last.current = 0; setCam(c => ({ ...c })); }, [places]);
   const nearest = (k: 'metro' | 'road') => { const e = town.city ? nearestRun(town.city.runs, k, cam.x, cam.y) : null; if (!e) { setNote(k === 'metro' ? $t('app.components.City3dView.no_metro', 'No metro line above the ground near here in the open map.') : $t('app.components.City3dView.no_road', 'No main road near here in the open map.')); return; } setNote(''); setCam(c => ({ ...c, x: e[0], y: e[1], far: Math.min(c.far, 420) })); onMove(degrees(town.at, [e[0], e[1]])); };
   const round = (on: boolean) => ({ minWidth: 44, height: 44, borderRadius: 22, paddingHorizontal: vsp(8), alignItems: 'center' as const, justifyContent: 'center' as const, backgroundColor: on ? C.violet : C.surface, borderWidth: 1, borderColor: C.line });
-  const put = (p: Partial<LookPrefs>) => { const n = { ...look, ...p }; setLook(n); saveLook(n); }; const cars = moving && look.moving;
+  const put = (p: Partial<LookPrefs>) => { const n = { ...look, ...p }; setLook(n); saveLook(n); }; const calm = useReduceMotion(), cars = moving && look.moving && !calm;      // Less motion: the cars and trains stand still
   return <View>
     {!town.city || dead ? <Waiting part={town.part} height={height} err={dead ? $t('app.components.City3dView.cant', 'This phone can’t draw the 3D map. The flat map works here.') : town.err} onFlat={onFlat} />
       : <CityPicture city={town.city} still={still} play={false} moving={cars} height={height} onView={onView} onFail={() => setDead(true)} handlers={hands.panHandlers}>
         {pins.map(x => <Pressable key={x.p.id} onPress={() => onPlace(x.p)} accessibilityRole="button" accessibilityLabel={x.p.name} hitSlop={8} style={{ position: 'absolute', left: x.left - 14, top: x.top - 28, width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: C.violet, borderWidth: 2, borderColor: '#fff' }}><Icon name="pin" size={14} color="#fff" /></Pressable>)}
         <View style={{ position: 'absolute', right: 10, top: 10, gap: 8 }}>
           {([['plus', 0.75, $t('app.components.City3dView.nearer', 'Nearer')], ['minus', 1.33, $t('app.components.City3dView.further', 'Further away')]] as const).map(([n, k, l]) => <Pressable key={n} accessibilityRole="button" accessibilityLabel={l} onPress={() => setCam(c => nearer(c, k))} style={round(false)}>{n === 'plus' ? <Icon name="plus" size={20} color={C.ink} /> : <View style={{ width: 14, height: 2, borderRadius: 1, backgroundColor: C.ink }} />}</Pressable>)}
+          {flyOn ? <Pressable accessibilityRole="button" accessibilityLabel={$t('app.components.City3dView.fly', 'Fly around')} accessibilityState={{ selected: flying }} onPress={() => setFlying(!flying)} style={round(flying)}><Text style={{ fontWeight: '800', color: flying ? '#fff' : C.ink }}>{$t('app.components.City3dView.fly_short', 'Fly')}</Text></Pressable> : null}
           <Pressable accessibilityRole="button" accessibilityState={{ selected: turning }} onPress={() => setTurning(!turning)} style={round(turning)}><Text style={{ fontWeight: '800', fontSize: vfs(13), color: turning ? '#fff' : C.ink }}>{$t('app.components.City3dView.turn', 'Turn')}</Text></Pressable>
           <Pressable accessibilityRole="button" onPress={onFlat} style={round(false)}><Text style={{ fontWeight: '800', fontSize: vfs(13), color: C.ink }}>{$t('app.components.City3dView.flat', 'Flat')}</Text></Pressable></View>
         <View pointerEvents="box-none" style={{ position: 'absolute', left: 6, bottom: 4, right: 6, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Text maxFontSizeMultiplier={1.3} style={{ fontSize: vfs(12), fontWeight: '700', color: C.ink, backgroundColor: C.surface + 'E6', paddingHorizontal: vsp(6), paddingVertical: vsp(2), borderRadius: 6, overflow: 'hidden' }}>{mapName}</Text>
+          <Text maxFontSizeMultiplier={1.3} style={{ flexShrink: 1, fontSize: vfs(12), fontWeight: '700', color: C.ink, backgroundColor: C.surface + 'E6', paddingHorizontal: vsp(6), paddingVertical: vsp(2), borderRadius: 6, overflow: 'hidden' }}>{mapName}</Text>
           <Pressable onPress={() => setCredit(!credit)} accessibilityRole="button" accessibilityLabel={$t('app.components.City3dView.credit', 'Map data credit')} accessibilityState={{ expanded: credit }} hitSlop={12} style={{ width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface + 'E6', borderWidth: 1, borderColor: C.line }}><Text style={{ fontSize: vfs(12), fontWeight: '700', color: C.ink }}>i</Text></Pressable>
           {credit ? <Text numberOfLines={3} style={{ flexShrink: 1, fontSize: vfs(10), color: C.ink, backgroundColor: C.surface + 'E6', paddingHorizontal: vsp(4), paddingVertical: vsp(2), borderRadius: 4, overflow: 'hidden' }}>{`${town.data?.credit ?? ''}. ${$t('app.components.City3dView.honest', 'Heights the map doesn’t give are guessed. Trees, cars and trains are for looks, not live.')}`}</Text> : null}</View>
         {town.kept ? <Text style={{ position: 'absolute', left: 10, top: 10, fontSize: vfs(12), fontWeight: '700', color: C.ink, backgroundColor: C.surface, paddingHorizontal: vsp(10), paddingVertical: vsp(5), borderRadius: 14, overflow: 'hidden' }}>{$t('app.components.City3dView.offline', 'Offline')}</Text> : null}
@@ -92,7 +98,7 @@ export function City3dView({ side, at, look, setLook, name, moving, height, plac
     {onVideo && town.city && !dead ? <Btn small kind="ink" icon="play" style={{ alignSelf: 'flex-start', marginTop: S.sm }} title={$t('app.components.City3dView.video', 'Make a map video')} onPress={() => onVideo(degrees(town.at, [cam.x, cam.y]))} /> : null}
     {mine ? <Card style={{ marginTop: S.md }}><Text style={T.h3}>{$t('app.components.City3dView.how', 'How the 3D map looks')}</Text>
       <ToggleRow label={$t('app.components.City3dView.p_build', '3D buildings')} value={look.buildings} onChange={v => put({ buildings: v })} />
-      {moving ? <ToggleRow label={$t('app.components.City3dView.p_move', 'Moving cars and trains (for looks, not live)')} value={look.moving} onChange={v => put({ moving: v })} /> : null}
+      {moving && !calm ? <ToggleRow label={$t('app.components.City3dView.p_move', 'Moving cars and trains (for looks, not live)')} value={look.moving} onChange={v => put({ moving: v })} /> : null}
       <ToggleRow label={$t('app.components.City3dView.p_tree', 'Trees')} value={look.trees} onChange={v => put({ trees: v })} />
       <ToggleRow label={$t('app.components.City3dView.p_low', 'Use the flat map on low battery')} value={look.flatLow} onChange={v => put({ flatLow: v })} />
       <Text style={[T.small, { marginTop: 6 }]}>{$t('app.components.City3dView.private', 'These choices stay on this phone. Your own place is never put on the 3D map.')}</Text>

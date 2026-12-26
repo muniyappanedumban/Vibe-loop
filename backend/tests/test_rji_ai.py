@@ -65,11 +65,12 @@ def test_free_lifetime_chat_reminders_memory_and_the_labels(client, riya, on, no
 
 
 def test_the_persons_own_switches_pause_and_stop_all(client, riya, on, no_model):
-    on()
+    on("rjiSocial")
     s = client.put("/rji/settings", headers=riya, json={"switches": {"chat": False}, "approval": "auto", "lang": "ta-IN"}).json()
     assert s["switches"]["chat"] is False and s["approval"] == "auto" and s["lang"] == "ta-IN"
     r = client.post("/rji/chat", headers=riya, json={"text": "hi"})
     assert r.status_code == 403 and "off in your RAJI settings" in r.json()["detail"]
+    assert r.headers["X-Raji-Switch"] == "chat"                                                         # the app offers this one switch in one tap, then goes on
     assert client.put("/rji/settings", headers=riya, json={"switches": {"nothing": True}}).status_code == 422
     client.put("/rji/settings", headers=riya, json={"switches": {"chat": True}})
     client.put("/rji/settings", headers=riya, json={"switches": {"background": True}})
@@ -78,8 +79,11 @@ def test_the_persons_own_switches_pause_and_stop_all(client, riya, on, no_model)
     from app.rji_ai import gate
     with SessionLocal() as db:
         u = db.get(M.User, "usr_riya")
+        with pytest.raises(Exception) as e: gate(db, u, "comments")                                   # two switches of the person stop comments: both are named, one yes is enough
+        assert e.value.status_code == 403 and e.value.headers["X-Raji-Switch"] == "autoComments,social"
         with pytest.raises(Exception) as e: gate(db, u, "automations")                                # medium risk: paused
-        assert "paused" in str(e.value.detail)
+        assert "paused" in str(e.value.detail) and "RAJI settings" in str(e.value.detail)              # says where to start them again
+        assert "X-Raji-Switch" not in (e.value.headers or {})                                         # a pause is not a switch: nothing to offer
     r = client.post("/rji/stop", headers=riya).json()
     assert r["stopped"] and r["paused"]
     s = client.get("/rji/settings", headers=riya).json()
@@ -91,14 +95,25 @@ def test_the_persons_own_switches_pause_and_stop_all(client, riya, on, no_model)
 def test_the_ai_emergency_stop_and_the_persons_ai_switch_stop_rji(client, riya, admin, on, no_model):
     on()
     client.put("/me/ai", headers=riya, json={"on": False})
-    assert client.post("/rji/chat", headers=riya, json={"text": "hi"}).status_code == 403
+    r = client.post("/rji/chat", headers=riya, json={"text": "hi"})
+    assert r.status_code == 403 and r.headers["X-Raji-Switch"] == "all"                                # the person's one switch for all of it
     client.put("/me/ai", headers=riya, json={"on": True})
     with SessionLocal() as db:
         db.merge(M.KV(ns="kill", key="ai_generation", value={"on": True})); db.commit()
-    try: assert client.post("/rji/chat", headers=riya, json={"text": "hi"}).status_code == 503
+    try:
+        r = client.post("/rji/chat", headers=riya, json={"text": "hi"})
+        assert r.status_code == 503 and "X-Raji-Switch" not in r.headers                              # the admin's stop: the person can't turn that on
     finally:
         with SessionLocal() as db: db.query(M.KV).filter(M.KV.ns == "kill", M.KV.key == "ai_generation").delete(); db.commit()
     assert client.post("/rji/chat", headers=riya, json={"text": "hi"}).status_code == 200
+
+
+def test_an_answer_names_only_switches_the_person_has():
+    """The app turns on what the answer names (X-Raji-Switch): a name the settings page doesn't have would be a button that does nothing."""
+    import pathlib, re
+    from app.rji_ai import GUARD, USER_SWITCHES
+    named = {n for f in (pathlib.Path(__file__).parents[1] / "app").glob("*.py") for n in re.findall(r'switch_off\("([^"]+)"', f.read_text(encoding="utf-8"))}
+    assert {"all", "chat", "microphone", "pictures", "sites"} <= named and named - {"all"} <= set(USER_SWITCHES) and set(GUARD) <= set(USER_SWITCHES)
 
 
 def test_daily_limit_and_admin_per_person_limit(client, riya, admin, on, no_model):
@@ -375,3 +390,27 @@ def test_the_chat_does_sums_and_says_what_it_can_do_without_a_model(client, riya
     r = say("What is 18% GST on 2500?"); assert r["intent"] == "sum" and r["text"] == "18% on ₹2,500 is ₹450. With it, the total is ₹2,950."
     assert say("What can you do for me?")["intent"] == "about"
     r = say("my otp is 482913"); assert "482913" not in r["text"] and "I hid what you typed" in r["text"]
+
+
+def test_a_persons_own_limit_wins_over_the_plan(client, riya, admin, on, no_model):
+    """A number for one person was ignored when the plan had a word (no number a day). It also wins over the plan's number; only "off" in the plan stays off."""
+    from app.db import SessionLocal
+    from app.rji_ai import value_for
+    from app import models as M
+    on(); plan = lambda v: client.put("/admin/rji/entitlements", headers=admin, json={"chat": {"free": v}}).status_code  # noqa: E731
+    def value(fid):
+        with SessionLocal() as db: return value_for(db, db.get(M.User, "usr_riya"), fid)[1]
+    assert client.put("/admin/rji/users/usr_riya", headers=admin, json={"limits": {"chat": 1, "autoSend": 3, "voiceClone": 5}}).status_code == 200
+    assert plan("advanced") == 200 and value("chat") == 1
+    assert client.post("/rji/chat", headers=riya, json={"text": "a"}).status_code == 200 and client.post("/rji/chat", headers=riya, json={"text": "b"}).status_code == 429
+    client.put("/admin/rji/users/usr_riya", headers=admin, json={"limits": {"chat": 60}}); assert plan(40) == 200 and value("chat") == 60
+    client.put("/admin/rji/entitlements", headers=admin, json={"voiceClone": {"free": "off"}}); client.put("/admin/rji/users/usr_riya", headers=admin, json={"limits": {"voiceClone": 5}}); assert value("voiceClone") == "off"
+
+
+def test_a_limit_for_one_person_does_not_open_sending_everywhere(client, riya, admin, on):
+    """The plan's "basic" for sending by itself means: only in the chats this person picked. A number a day changes how often, not where."""
+    from app.db import SessionLocal
+    from app.rji_auto import may_self_send
+    from app import models as M
+    on(); client.put("/admin/rji/entitlements", headers=admin, json={"autoSend": {"free": "basic"}}); client.put("/admin/rji/users/usr_riya", headers=admin, json={"limits": {"autoSend": 9}})
+    with SessionLocal() as db: assert may_self_send(db, db.get(M.User, "usr_riya"), "auto", "not_picked") is False

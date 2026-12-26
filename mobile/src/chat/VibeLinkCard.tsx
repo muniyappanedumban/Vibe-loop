@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Share, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { CBtn, CCard, CChip, CInput, CRow, CToggleRow, ct } from './ui';
+import { FieldRow } from '../components/FieldRow';
 import { chat, useChat } from './useChat';
 import { useShown } from './vault';
 import { call, online } from '../lib/api';
@@ -38,9 +39,9 @@ export function VibeLinkCard({ show, navigation }: { show: (m: string, err?: boo
         <CBtn small kind="ghost" icon="share" title={$t("app.chat.VibeLink.share", "Share")} onPress={() => { Share.share({ message: $t("app.chat.VibeLink.share_text", "Chat with me on LoopVib Hush with this one-time code: {code}").replace('{code}', code) }).catch(() => {}); }} />
         <CBtn small kind="coral" title={$t("app.chat.VibeLink.take_back", "Take it back")} disabled={busy} onPress={back} /></View></> : null}
     <View style={{ flexDirection: 'row' }}><CBtn small title={code ? $t("app.chat.VibeLink.again", "Make a new code") : $t("app.chat.VibeLink.make", "Make a code")} disabled={busy} onPress={make} /></View>
-    <View style={{ flexDirection: 'row', gap: S.sm }}>
+    <FieldRow>
       <View style={{ flex: 1 }}><CInput label={$t("app.chat.VibeLink.enter", "Got a code?")} placeholder="ABCDE-FGH23" value={typed} onChangeText={setTyped} autoCapitalize="characters" autoCorrect={false} maxLength={14} /></View>
-      <CBtn title={$t("app.chat.VibeLink.use", "Open chat")} disabled={busy || !linkCodeReady(typed)} onPress={use} /></View>
+      <CBtn title={$t("app.chat.VibeLink.use", "Open chat")} disabled={busy || !linkCodeReady(typed)} onPress={use} /></FieldRow>
     {open.map(c => <CRow key={c.id} title={c.title} sub={$t("app.chat.VibeLink.ends", "Ends {when}").replace('{when}', dateTime(c.link!.until))} right={<CBtn small kind="coral" title={$t("app.chat.VibeLink.end", "End now")} disabled={busy} onPress={() => end(c.id)} />} />)}
   </CCard>;
 }

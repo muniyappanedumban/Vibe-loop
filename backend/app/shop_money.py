@@ -166,12 +166,15 @@ def offer_off(o: dict, goods: int, where: dict, at: int) -> int:
 
 def check_offer(r: dict, own: bool) -> dict:
     """What an offer gives, or 422. own: a store's own offer, so it is about its own products only."""
-    if bad := set(r) - {"amount", "bps", "most", "leastOrder", "freeDelivery", "scope", "perPerson", "budget", "groups", "firstOnly", "for"}: raise HTTPException(422, f"Unknown: {sorted(bad)[0][:40]}")
+    if bad := set(r) - {"amount", "bps", "most", "leastOrder", "freeDelivery", "scope", "perPerson", "budget", "groups", "firstOnly", "for", "arrive", "arriveM"}: raise HTTPException(422, f"Unknown: {sorted(bad)[0][:40]}")
     for k, most in (("amount", MOST), ("bps", 10_000), ("most", MOST), ("leastOrder", MOST)):
         if r.get(k) is not None: whole(r[k], k, 1, most)
     if r.get("perPerson") is not None: whole(r["perPerson"], "Uses for one person", 1, 1000)
     if r.get("budget") is not None: whole(r["budget"], "Budget", 1, MOST * 100)
     if r.get("for") not in (None, "shop", "lift") or (own and r.get("for") == "lift") or (r.get("for") == "lift" and r.get("freeDelivery") is True): raise HTTPException(422, "An offer is for the shop, or for LoopVib's fee of a lift")
+    if r.get("arrive") is not None or r.get("arriveM") is not None:      # next phase #24 walk-and-unlock (walk_unlock.py): a store's own offer only
+        if not own or r.get("arrive") is not True: raise HTTPException(422, "Only a store's own offer can open on arrival")
+        if r.get("arriveM") is not None: whole(r["arriveM"], "Metres from the store", 50, 500)
     if r.get("groups") is not None:
         from . import people_groups as G
         if not isinstance(r["groups"], list) or not 0 < len(r["groups"]) <= 20 or not all(isinstance(k, str) and G.narrow(k) for k in r["groups"]): raise HTTPException(422, "Choose the groups from the list, like plan:plus or list:friends")

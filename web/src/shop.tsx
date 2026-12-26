@@ -1,5 +1,6 @@
 // Small-shop ads (owner 14 Dec): the one-page easy ad, and the hold card on a campaign. Both show only while GET /business/ads/options says so.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { sameTry } from './sameTry';
 import { api, fromIstInput, rupees, toIstInput, uploadMedia, when, type Advertiser, type Campaign } from './api';
 import { readAsDataUrl } from './creativeTools';
 import { AreaMap } from './areaMap';
@@ -11,10 +12,15 @@ import { shownRange } from './quote';
 import { go } from './router';
 import { ReachPanel, takeOffer } from './adTools';
 import { easyReach } from './adToolsModel';
+import { FreeFacts, WayPick, useAllowed } from './freeAds';
+import { firstWay, rulesOf } from './freeAdsModel';
 import { easyBody, heldFor, holdMode, fromRaji, shows, span, DEVICES, type Area, type People, type RajiForm, type Times, type AdState, type Easy, type Options, type Part } from './shopModel';
-import { Field, FormError, Loading, useAction, useLoad } from './ui';
+import { RajiLines } from './rajiLines';
+import { ErrorBox, Field, FormError, Loading, notThere, useAction, useLoad } from './ui';
 
 export const loadOptions = () => api<Options>('/business/ads/options').catch(() => null);
+/** For a whole page: "switched off" and "could not be read" are two different things. */
+export const readOptions = () => api<Options>('/business/ads/options').catch(notThere);
 /** Shown only while the part is open here: a button or link to it. */
 export function Open({ part, children }: { part: Part; children: React.ReactNode }) {
   const o = useLoad(loadOptions, []); return shows(o.data, part) ? <>{children}</> : null;
@@ -42,15 +48,26 @@ export function TimesPick({ o, t, set }: { o: Options; t: Times; set: (t: Times)
 
 const ABOUT: [string, string][] = [['retail', 'Shop or products'], ['food', 'Food'], ['beauty', 'Beauty or clothes'], ['education', 'Education'], ['fitness', 'Fitness'], ['travel', 'Travel'], ['entertainment', 'Entertainment'], ['tech', 'Phones and computers'], ['services', 'Services'], ['local', 'Local event or news'], ['jobs', 'A job'], ['property', 'A house, land or rent'], ['loans', 'A loan or credit'], ['other', 'Something else']];
 
+/** What the ad is about. A kind the admin has closed isn't offered; one that was chosen before says so. */
+function AboutField({ o, now, hint, set, need }: { o: Options; now: string; hint: string; set: (k: string) => void; need?: boolean }) {
+  const shut = o.about?.closed ?? [], open = ABOUT.filter(([k]) => !shut.includes(k));
+  return <Field label={`What is this ad about?${need ? ' *' : ''}`} hint={hint}><select value={now} required={need} onChange={e => set(e.target.value)}><option value="">Choose one</option>{open.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+    {now && !open.some(x => x[0] === now) ? <option value={now}>{(ABOUT.find(x => x[0] === now)?.[1] ?? now) + (shut.includes(now) ? ' (closed at the moment)' : '')}</option> : null}</select></Field>;
+}
+/** On the first step, while the admin asks it of every ad: it must not sit in a part that is folded or skipped. */
+export function AboutFirst({ now, set }: { now: string; set: (k: string) => void }) {
+  const q = useLoad(loadOptions, []);
+  return q.data?.about?.ask ? <AboutField o={q.data} now={now} need hint="Every ad needs this. Ads for jobs, property and loans go to everyone: they can't choose an age or a gender." set={set} /> : null;
+}
+
 /** Who it is for: age, women or men, devices and small areas, each only while LoopVib has it on. */
 export function PeoplePick({ o, p, set, bg, place }: { o: Options; p: People; set: (p: People) => void; bg?: MapBg | null; /** a circle or map area is chosen already */ place: boolean }) {
-  const s = (k: Part) => shows(o, k), limited = o.noAgeGender.includes(p.category);
+  const s = (k: Part) => shows(o, k), limited = o.noAgeGender.includes(p.category), ask = o.about?.ask === true;
   if (!s('age') && !s('gender') && !s('device') && !s('smallZones')) return null;
   const ages = Array.from({ length: 48 }, (_, i) => i + 18);
   return <div data-mscreen="PeoplePick">
     {s('age') || s('gender') ? <>
-      <Field label="What is this ad about?" hint="Needed when you choose an age or a gender. Ads for jobs, property and loans can't choose them."><select value={p.category} onChange={e => set({ ...p, category: e.target.value })}>
-        <option value="">Choose one</option>{ABOUT.map(([k, n]) => <option key={k} value={k}>{n}</option>)}{p.category && !ABOUT.some(x => x[0] === p.category) ? <option value={p.category}>{p.category}</option> : null}</select></Field>
+      {ask ? null : <AboutField o={o} now={p.category} hint="Needed when you choose an age or a gender. Ads for jobs, property and loans can't choose them." set={category => set({ ...p, category })} />}
       {limited ? null : <div className="grid2">
         {s('age') ? <><Field label="Age from"><select value={p.min} onChange={e => set({ ...p, min: +e.target.value, max: Math.max(p.max, +e.target.value) })}>{ages.map(a => <option key={a}>{a}</option>)}</select></Field>
           <Field label="Age up to"><select value={p.max} onChange={e => set({ ...p, max: +e.target.value, min: Math.min(p.min, +e.target.value) })}>{ages.map(a => <option key={a} value={a}>{a === 65 ? '65 and over' : a}</option>)}</select></Field></> : null}
@@ -73,28 +90,32 @@ function AreasPick({ areas, max, set, bg }: { areas: Area[]; max: number; set: (
 const BLANK: Easy = { line: '', photo: null, how: 'circle', circle: null, pins: '', budget: '', days: '7' };
 
 export function EasyAd({ adv }: { adv: Advertiser }) {
-  const o = useLoad(loadOptions, []);
+  const o = useLoad(readOptions, []);
+  if (o.error) return <ErrorBox error={o.error} retry={o.reload} />;      // not read is not the same as turned off
   if (o.loading) return <Loading rows={4} />;
   return shows(o.data, 'easy') ? <EasyForm adv={adv} o={o.data!} /> : <section className="page narrow" data-mscreen="EasyAd"><h1>This page is turned off</h1><p><a className="btn" href="#/campaigns/new">Make a campaign</a></p></section>;
 }
 
 function EasyForm({ adv, o }: { adv: Advertiser; o: Options }) {
   const circles = o.radius.enabled; const [from] = useState(takeOffer); const [d, setD] = useState<Easy>({ ...BLANK, ...(from ? { line: from.line, photo: from.photo } : {}), how: circles ? 'circle' : 'pins', budget: String(o.minBudget / 100) });
-  const [made, setMade] = useState<{ campaign: Campaign; quote: Quote } | null>(null); const [seen, setSeen] = useState(from?.seen ?? ''); const a = useAction(); const up = useAction();
+  const [made, setMade] = useState<{ campaign: Campaign; quote: Quote | null } | null>(null); const [seen, setSeen] = useState(from?.seen ?? ''); const a = useAction(); const up = useAction();
   const set = <K extends keyof Easy>(k: K, v: Easy[K]) => setD(p => ({ ...p, [k]: v }));
   const brands = useLoad(() => adv.needsBrand ? api<{ id: string; name: string; status: string }[]>('/business/brands').then(r => r.filter(b => b.status === 'active')) : Promise.resolve([]), []);
   const pick = (f?: File) => { if (f) void up.run(async () => { const u = await uploadMedia(f); if (u.kind !== 'image') throw new Error('Choose a photo'); setSeen(await readAsDataUrl(f)); set('photo', u.url); }); };
-  const save = () => a.run(async () => { const b = easyBody(d, o, adv.needsBrand === true); if ('problem' in b) throw new Error(b.problem); setMade(await api('/business/ads/easy', { method: 'POST', body: b.body })); scrollTo(0, 0); });
-  const b = easyBody(d, o, adv.needsBrand === true), ready = easyReach('body' in b ? b.body : null);
+  const allowed = useAllowed().data, [way, setWay] = useState<string | null>(null), now = way ?? firstWay(allowed), giftId = now.startsWith('gift:') ? now.slice(5) : '', rules = now === 'paid' ? null : rulesOf(allowed, giftId), free = rules ? { days: rules.days, giftId } : null;
+  const again = useRef(sameTry()).current; const save = () => a.run(async () => { const b = easyBody(d, o, adv.needsBrand === true, free); if ('problem' in b) throw new Error(b.problem); setMade(await api('/business/ads/easy', { method: 'POST', body: again(b.body) })); scrollTo(0, 0); });
+  const b = easyBody(d, o, adv.needsBrand === true, free), ready = free ? null : easyReach('body' in b ? b.body : null);
   if (made) return <Ready adv={adv} made={made} photo={d.photo ? seen : null} />;
   return (
     <section className="page narrow" data-mscreen="EasyAd">
       <div className="page__head"><h1>Easy ad</h1><a className="btn btn--link" href="#/campaigns/new">More choices</a></div>
       {shows(o, 'raji') ? <AskRaji fill={f => setD(p => fromRaji(p, f))} /> : null}
       <form onSubmit={e => { e.preventDefault(); void save(); }}>
+        <WayPick a={allowed} now={now} pick={id => { setWay(id); const m = id === 'paid' ? 90 : rulesOf(allowed, id.startsWith('gift:') ? id.slice(5) : '')?.days ?? 90; if (Number(d.days) > m) set('days', String(m)); }} />
         <div className="card"><h2>1. Your ad</h2>
           {adv.needsBrand ? <Field label="Brand"><select value={d.brandId ?? ''} onChange={e => set('brandId', e.target.value)}><option value="">Choose a brand</option>{(brands.data ?? []).map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></Field> : null}
           <Field label="One line about what you offer" hint={`${d.line.length}/80`}><input value={d.line} maxLength={80} onChange={e => set('line', e.target.value)} placeholder="Fresh idli and dosa, open from 6 am" /></Field>
+          <RajiLines about={d.line} kind="headline" pick={line => set('line', line)} />
           {d.photo ? <div className="row"><img src={seen} alt="Your ad photo" style={{ width: 140, height: 140, objectFit: 'cover', borderRadius: 12 }} /><button type="button" className="btn btn--link" onClick={() => set('photo', null)}>Remove photo</button></div>
             : <Field label="Photo (you can skip this)"><input type="file" accept="image/jpeg,image/png,image/webp" disabled={up.busy} onChange={e => { pick(e.target.files?.[0]); e.target.value = ''; }} /></Field>}
           <Field label="Your website (you can skip this)" hint={d.photo ? 'Without it, the button opens a chat with you.' : undefined}><input type="url" inputMode="url" maxLength={300} value={d.url ?? ''} onChange={e => set('url', e.target.value)} placeholder="https://" /></Field>
@@ -106,14 +127,14 @@ function EasyForm({ adv, o }: { adv: Advertiser; o: Options }) {
             <p className="muted small">Seen by adults whose PIN code is in this circle, and by adults nearby who allow ads to use their area.</p></>
             : <Field label="PIN codes" hint={`Up to ${o.maxPins}, with a space or comma between them`}><textarea rows={2} inputMode="numeric" value={d.pins} onChange={e => set('pins', e.target.value)} placeholder="600001 600002" /></Field>}</div>
         {shows(o, 'slots') && o.slots.length ? <div className="card"><h2>3. When</h2><SlotPick o={o} ids={d.slots ?? []} set={ids => set('slots', ids)} />{shows(o, 'slotPrices') ? <p className="muted small">The price is for 1,000 times shown.</p> : null}</div> : null}
-        <div className="card"><h2>{shows(o, 'slots') && o.slots.length ? 4 : 3}. How much and how long</h2>
-          <div className="grid2"><Field label="Total budget (₹)" hint={`From ${rupees(o.minBudget)}`}><input inputMode="decimal" value={d.budget} onChange={e => set('budget', e.target.value)} /></Field>
-            <Field label="Days"><input type="number" min={1} max={90} value={d.days} onChange={e => set('days', e.target.value)} /></Field></div>
-          <p className="muted small">{shows(o, 'slotPrices') && d.slots?.length ? 'The price for 1,000 times shown is beside the time you chose.' : `${rupees(o.cpm)} for 1,000 times shown.`} You pay only for what is shown.</p></div>
-        <ReachPanel body={ready} />
+        <div className="card"><h2>{shows(o, 'slots') && o.slots.length ? 4 : 3}. {free ? 'How long' : 'How much and how long'}</h2>
+          <div className="grid2">{free ? null : <Field label="Total budget (₹)" hint={`From ${rupees(o.minBudget)}`}><input inputMode="decimal" value={d.budget} onChange={e => set('budget', e.target.value)} /></Field>}
+            <Field label="Days" hint={free ? `At most ${free.days}` : undefined}><input type="number" min={1} max={free?.days ?? 90} value={d.days} onChange={e => set('days', e.target.value)} /></Field></div>
+          {free ? <FreeFacts r={rules} /> : <p className="muted small">{shows(o, 'slotPrices') && d.slots?.length ? 'The price for 1,000 times shown is beside the time you chose.' : `${rupees(o.cpm)} for 1,000 times shown.`} You pay only for what is shown.</p>}</div>
+        {free ? null : <ReachPanel body={ready} />}
         <FormError err={a.err} />
-        <button className="btn btn--primary" disabled={a.busy || up.busy}>{a.busy ? 'Saving…' : 'See the price'}</button>
-        <p className="muted small">Nothing is charged now.</p>
+        <button className="btn btn--primary" disabled={a.busy || up.busy}>{a.busy ? 'Saving…' : free ? 'See my ad' : 'See the price'}</button>
+        <p className="muted small">{free ? 'Nothing is sent yet.' : 'Nothing is charged now.'}</p>
       </form>
     </section>);
 }
@@ -128,21 +149,21 @@ function AskRaji({ fill }: { fill: (f: RajiForm) => void }) {
     {why ? <div role="status"><ul>{why.map((w, i) => <li key={i} className="small">{w.text}</li>)}</ul><p className="muted small">Nothing is saved or sent. Check the form below and change what you like.</p></div> : null}</div>;
 }
 
-function Ready({ adv, made, photo }: { adv: Advertiser; made: { campaign: Campaign; quote: Quote }; photo: string | null }) {
+function Ready({ adv, made, photo }: { adv: Advertiser; made: { campaign: Campaign; quote: Quote | null }; photo: string | null }) {
   const a = useAction(); const { campaign: c, quote: q } = made; const ok = adv.status === 'verified';
   return (
     <section className="page narrow" data-mscreen="EasyAdReady">
       <h1>Your ad is saved</h1>
       <div className="card">{photo ? <img src={photo} alt="" style={{ width: '100%', maxHeight: 260, objectFit: 'cover', borderRadius: 12 }} /> : null}
         <p className="muted small">Sponsored · {adv.businessName}</p><h2>{c.name}</h2>
-        <dl className="dl">{q.lines.map((l, i) => l.amount == null ? null : <div key={i}><dt>{l.label}</dt><dd>{rupees(l.amount)}</dd></div>)}
+        {q ? <><dl className="dl">{q.lines.map((l, i) => l.amount == null ? null : <div key={i}><dt>{l.label}</dt><dd>{rupees(l.amount)}</dd></div>)}
           {shownRange(q) ? <div><dt>Times shown (estimate)</dt><dd>{shownRange(q)}</dd></div> : null}</dl>
-        {q.problems.map((p, i) => <p key={i} className="form-err">{p}</p>)}
+        {q.problems.map((p, i) => <p key={i} className="form-err">{p}</p>)}</> : <p><b>{c.label ?? 'Free ad'}</b>: you pay nothing.</p>}
         <p className="muted small">LoopVib checks every ad first. The days start when it is approved.</p></div>
       {ok ? null : <div className="notice">Your business is waiting to be verified. You can send this ad after that.</div>}
       <FormError err={a.err} />
       <div className="row">{ok ? <button className="btn btn--primary" disabled={a.busy} onClick={() => void a.run(async () => { await api(`/business/campaigns/${c.id}/submit`, { method: 'POST' }); go(`/campaigns/${c.id}`); })}>{a.busy ? 'Sending…' : 'Send for checking'}</button> : null}
-        <a className="btn" href={`#/campaigns/${c.id}`}>Keep as draft</a>{a.err ? <a className="btn" href="#/billing">Add money</a> : null}</div>
+        <a className="btn" href={`#/campaigns/${c.id}`}>Keep as draft</a>{a.err && q ? <a className="btn" href="#/billing">Add money</a> : null}</div>
     </section>);
 }
 

@@ -16,6 +16,7 @@ import { tel } from '../lib/emergency';
 import { openMapApp } from '../lib/openMapApp';
 import { here } from '../shop/driveNow';
 import { C, S, T } from '../theme/tokens';
+import { clockTime } from '../lib/locale';
 
 const K = 'app.HelpNow.', gap = { marginBottom: S.sm }, HOLD = 3000;
 type Who = 'trusted' | 'near' | 'team';
@@ -27,7 +28,7 @@ const useMine = create<{ of: string | null; d: Mine | null }>(() => ({ of: null,
 const me = () => useSession.getState().activeId;
 const keep = (d: Mine, of = me()) => { if (of && of === me()) useMine.setState({ of, d }); };
 const load = async () => { const of = me(); if (of) keep(await call<Mine>('GET', '/me/help-now'), of); };
-const time = (t: number) => new Date(t).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+const time = (t: number) => clockTime(new Date(t));
 /** Help is asked first, also without a place: the place follows when the phone has found it. */
 export async function startHelp(kind: 'danger' | 'breakdown') {
   if (kind === 'breakdown') { const at = await here(true); keep(await call<Mine>('POST', '/me/help-now/start', { kind, ...(at ?? {}) })); return; }
@@ -78,7 +79,7 @@ function HelpTold({ id }: { id: string }) {
   return <Screen><Header title={d.name} sub={d.kind === 'breakdown' ? $t(K + 'their_bike', 'The bike broke down') : $t(K + 'in_danger', 'Asked for help')} />
     <Card style={gap}>{d.place && d.map && d.exact ? <Map at={d.place} you={null} bg={d.map} letter={d.name.charAt(0).toUpperCase()} tall /> : null}
       <Text style={[T.body, { marginTop: S.sm }]}>{!d.place ? $t(K + 'no_place', 'We do not know where they are.') : d.exact ? $t(K + 'seen', 'They were here at {t}.').replace('{t}', time(d.at ?? Date.now())) : $t(K + 'area', 'About one kilometre around this place. You see the exact place when you say you are coming.')}</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>{!d.coming ? <Btn small title={$t(K + 'come', 'I am coming')} disabled={busy} onPress={come} /> : <Text style={T.h3}>{$t(K + 'you_come', 'They know you are coming')}</Text>}{d.place ? <Btn small kind="ghost" icon="compass" title={$t(K + 'way', 'Show me the way')} onPress={() => openMapApp({ ...d.place!, name: d.name })} /> : null}</View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>{!d.coming ? <Btn small title={$t(K + 'come', 'I am coming')} disabled={busy} onPress={come} /> : <Text style={T.h3}>{$t(K + 'you_come', 'They know you are coming')}</Text>}{d.place ? <Btn small kind="ghost" icon="compass" title={$t(K + 'way', 'Show me the way')} onPress={() => openMapApp({ ...d.place!, name: d.name })} /> : null}</View>
       {d.others ? <Text style={[T.small, { marginTop: S.xs }]}>{$t(K + 'others', '{n} more on the way').replace('{n}', String(d.others))}</Text> : null}</Card>
     {d.kind === 'danger' ? <><Btn kind="danger" icon="shield" title={$t(K + 'call112_them', 'Call 112 for them')} onPress={() => { Linking.openURL(tel('112')).catch(() => show($t(K + 'no_call', "This device can't place a call. Dial 112 from a phone."), 'err')); }} /><Text style={[T.small, { marginTop: 6 }]}>{$t(K + 'safe_first', 'Keep yourself safe first.')}</Text></> : null}{toast}</Screen>;
 }

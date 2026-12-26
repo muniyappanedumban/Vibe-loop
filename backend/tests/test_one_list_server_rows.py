@@ -102,16 +102,32 @@ def test_row551_the_legacy_chat_slot_never_serves_and_the_switch_closes_glow_ads
     assert r.status_code == 403 or r.json()["ad"] is None
 
 
-def test_row1520_passwords_are_pbkdf2_sha256_with_310000_rounds_and_a_salt(monkeypatch):
+def test_row1520_passwords_are_pbkdf2_sha256_with_600000_rounds_and_a_salt(monkeypatch):
     import base64, hashlib
     from app import security
     from app.security import hash_password, verify_password
     monkeypatch.setattr(security, "hashlib", hashlib)      # conftest makes it cheap for the other tests
     a, b = hash_password("Correct-horse-9"), hash_password("Correct-horse-9")
     assert a.startswith("pbkdf2$") and a != b                                    # salted: never the same twice
-    _, s, d = a.split("$"); salt = base64.b64decode(s)
-    assert len(salt) == 16 and base64.b64decode(d) == hashlib.pbkdf2_hmac("sha256", b"Correct-horse-9", salt, 310_000)
+    _, n, s, d = a.split("$"); salt = base64.b64decode(s)
+    assert n == "600000" and len(salt) == 16 and base64.b64decode(d) == hashlib.pbkdf2_hmac("sha256", b"Correct-horse-9", salt, 600_000)
     assert verify_password("Correct-horse-9", a) and not verify_password("wrong", a)
+    old = "pbkdf2$" + s + "$" + base64.b64encode(hashlib.pbkdf2_hmac("sha256", b"Correct-horse-9", salt, 310_000)).decode()
+    assert security.old_hash(old) and verify_password("Correct-horse-9", old) and not verify_password("wrong", old)      # accounts made before 26 Dec 2026
+    assert not security.old_hash(a) and not verify_password("Correct-horse-9", a.replace("$600000$", "$1$"))
+
+
+def test_an_older_password_hash_is_made_stronger_at_sign_in(client):
+    import base64, hashlib
+    from sqlalchemy import select
+    from app import models as M, security
+    from app.db import SessionLocal
+    salt = b"0123456789abcdef"; dk = security.hashlib.pbkdf2_hmac("sha256", b"Older-pass-77", salt, 310_000)
+    old = "pbkdf2$" + base64.b64encode(salt).decode() + "$" + base64.b64encode(dk).decode()
+    with SessionLocal() as db: uid = db.scalar(select(M.User.id).where(M.User.email == "riya@vibeloop.app")); db.get(M.User, uid).password_hash = old; db.commit()
+    for word, code in (("Wrong-pass-77", 401), ("Older-pass-77", 200), ("Older-pass-77", 200)):
+        assert client.post("/auth/login", json={"email": "riya@vibeloop.app", "password": word}).status_code == code
+        with SessionLocal() as db: assert security.old_hash(db.get(M.User, uid).password_hash) is (code == 401)
 
 
 def test_row1481_every_state_and_ut_has_its_gst_code():

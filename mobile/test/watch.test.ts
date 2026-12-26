@@ -57,7 +57,7 @@ test('a paid placement keeps its label, and views are counted for what is on scr
 test('it never stays above another screen', () => assert.match(home, /addListener\?\.\('blur', \(\) => setWatch\(null\)\)/));
 test('pulling down on the first one closes; its buttons say where the ends are', () => {
   assert.match(view, /if \(l\.s\.vertical\.hasDown === false\) l\.close\(\); else l\.s\.vertical\.down\(\);/);
-  assert.match(view, /label="Previous post" t="↑" off=\{s\.vertical\.hasDown === false\}/); assert.match(view, /label="Next post" t="↓" off=\{s\.vertical\.hasUp === false\}/);
+  assert.match(view, /label="Previous post" t="up" off=\{s\.vertical\.hasDown === false\}/); assert.match(view, /label="Next post" t="down" off=\{s\.vertical\.hasUp === false\}/);
 });
 test('hiding a card tells the stream, Undo too', () => assert.match(home, /if \(gone\) \{ goneOnce\.current = true; onHide\?\.\(p, String\(gone\.reason\)\); \} else if \(goneOnce\.current\) \{ goneOnce\.current = false; onHide\?\.\(p, null\); \}/));
 
@@ -70,7 +70,7 @@ test('both use the same list rules as Home: deletes, blocks, hidden cards, label
   assert.match(hook, /watchList\(feedList\(o\.list, posts, removed, blocked\), hidden,/); assert.match(hook, /\(p as any\)\.boosted \? \(p as any\)\.boostLabel \?\? 'Boosted'/); assert.match(hook, /addListener\?\.\('blur', \(\) => setAt\(null\)\)/);
 });
 test('the Drop page: this Drop, then the existing Flicks feed; asked for only once opened; a Drop that is not public opens alone', () => {
-  assert.equal((hook.match(/call<any>\(/g) ?? []).length, 1); assert.match(hook, /\/feed\/v2\?mode=foryou&kind=video/); assert.match(read('../src/screens/Social.tsx'), /flicksPath\(fmodeRef\.current, cursor\)/); assert.match(read('../src/lib/chatExtras.ts'), /\/feed\/v2\?mode=\$\{mode\}&kind=video/);
+  assert.equal((hook.match(/call<any>\(/g) ?? []).length, 1); assert.match(hook, /\/feed\/v2\?mode=foryou&kind=video/); assert.match(read('../src/screens/Social.tsx'), /const k = fmodeRef\.current,[\s\S]{0,300}flicksPath\(k, cursor\)/); assert.match(read('../src/lib/chatExtras.ts'), /\/feed\/v2\?mode=\$\{mode\}&kind=video/);
   assert.match(hook, /const alone = !p \|\| p\.scheduled \|\| p\.audience !== 'public'/); assert.match(hook, /more: !alone && /); assert.match(hook, /alone \? \[p\] : \[p, \.\.\.f\.items\.filter\(q => q\.id !== p\.id\)\]/);
   assert.equal((hook.match(/g === gen\.current/g) ?? []).length, 2); assert.doesNotMatch(hook, /useEffect\([^\n]*load\(/);   // a late page belongs to the Drop it was asked for
 });

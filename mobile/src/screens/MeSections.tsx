@@ -13,7 +13,7 @@ import { useConfig, useStrings } from '../lib/config';
 import { sectionOn } from '../lib/sectionSwitches';
 import { withGo } from '../lib/meGo';
 import { rowShown, reachableRoutes } from '../lib/meGate';
-import { lexName } from '../lib/lexicon';
+import { shownName } from '../lib/lexicon';
 import { switchModule } from '../components/ModuleSwitch';
 import { CollapsibleSection } from '../components/Collapsible';
 import { SaveStack } from './Micro';
@@ -37,17 +37,37 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
     { route: 'Jobs', label: 'Jobs', sub: 'Openings and your applications', icon: 'archive' },
     { route: 'HomeServices', label: 'Home services', sub: 'Helpers, cooks and guides, book by the hour', icon: 'home', needs: 'shopHome' },
     { route: 'TravelGuide', label: 'Travel guide', sub: 'Stays, food, sights and local guides', icon: 'search', needs: 'travelGuide' },
-    { route: 'ShopOrders', label: 'Orders', sub: 'Follow, bills, money back', icon: 'archive', needs: 'shop' }] },
+    { route: 'ShopOrders', label: 'Orders', sub: 'Follow, bills, money back', icon: 'archive', needs: 'shop' },
+    { route: 'TownAsk', label: 'Ask my town', sub: 'People who live here answer', icon: 'comment', needs: 'askTown' },
+    { route: 'NearNow', label: 'Right now nearby', sub: 'What your town posts now', icon: 'live', needs: 'nearNow' },
+    { route: 'CartHere', label: 'Carts near me', sub: 'Sellers who are out now', icon: 'pin', needs: 'cartHere' },
+    { route: 'AreaCuts', label: 'Is it only my house?', sub: 'Power, water and network in your area', icon: 'bolt', needs: 'areaCuts' },
+    { route: 'StreetIssues', label: 'Street problems', sub: 'A light is out, a road is broken: tell your town', icon: 'flag', needs: 'streetIssues' },
+    { route: 'TownWall', label: 'Town wall', sub: 'One big picture that your whole town makes', icon: 'palette', needs: 'townWall' }] },
   { key: 'content', label: 'Content', icon: 'bookmark', module: 'social', rows: [
     { route: 'Connections', label: 'Connections', sub: 'Friends, follows and invitations', icon: 'users', needs: 'connectionsCenter' },   // R172
     { route: 'Scheduled', label: 'Scheduled', sub: 'Posts set to go live later', icon: 'clock' },
     { route: 'Saved', label: 'Saved', sub: 'Stacks and quick-saved posts', icon: 'bookmark' },
     { route: 'LoveTrail', label: 'Love Trail', sub: 'Everything you reacted to', icon: 'heart' },
+    { route: 'KolamMaker', label: 'Kolam', sub: 'A new one each time, or the one of your name', icon: 'star', needs: 'kolamMaker' },
+    { route: 'BeatMaker', label: 'Beat maker', sub: 'Tap squares, make a loop, send it to a friend', icon: 'music', needs: 'beatMaker' },
+    { route: 'GameMaker', label: 'Game maker', sub: 'Your own small game in one minute', icon: 'trophy', needs: 'gameMaker' },
+    { route: 'LiveWall', label: 'Live wallpaper', sub: 'Your home screen follows the time of day', icon: 'image', needs: 'liveWallpaper' },
+    { route: 'HandWrite', label: 'Write by hand', sub: 'Your finger writes, it becomes text', icon: 'text', needs: 'handWrite' },
+    { route: 'KnowIt', label: 'Know it', sub: 'Point at a bird, a plant or a thing and read its name', icon: 'search', needs: 'knowIt' },
+    { route: 'PoseCoach', label: 'Pose coach', sub: 'Counts squats and looks at your yoga pose', icon: 'motion', needs: 'poseCoach' },
+    { route: 'StarMap', label: 'Star map', sub: 'Hold the phone up: these stars are there now', icon: 'star', needs: 'starMap' },
+    { route: 'CalmSounds', label: 'Calm sounds', sub: 'Rain, sea or tanpura, to read or to sleep', icon: 'music', needs: 'calmSounds' },
+    { route: 'StoryBook', label: 'Story book', sub: 'One question a week, in your own voice', icon: 'book', needs: 'storyBook' },
+    { route: 'CapsulePair', label: 'Capsule for two', sub: 'Close a memory with a friend', icon: 'gift', needs: 'capsulePair' },
+    { route: 'SkillPairs', label: 'Skill swap pairs', sub: 'Teach one thing, learn another', icon: 'bulb', needs: 'skillPairs' },
     { route: 'YourActivity', label: 'Your activity', sub: 'Your likes and comments, and take back many at once', icon: 'clock', needs: 'yourActivity' },
     { route: 'PrivateLink', label: 'Open a private link', sub: 'A Drop someone shared with you', icon: 'link', needs: 'privateShareLinks' },
+    { route: 'MyLinks', label: 'My links', sub: 'Read later, short links, is a link safe', icon: 'link', needs: 'readLater|shortLinks|linkCardStyle|deadLinks|rjiLinkCheck' },
     { route: 'TravelHome', label: 'Travel', sub: 'Map, petrol, hospitals, rental and more', icon: 'compass', needs: 'travelHome' },
     { route: 'TravelList', label: 'Travel list', sub: 'Places you want to see', icon: 'pin', needs: 'travelList' },
     { route: 'CityMap', label: 'City view', sub: 'Public places on a map', icon: 'layers', needs: 'travelMap' },
+    { route: 'MistMap', label: 'My map in the mist', sub: 'It clears where you have walked', icon: 'compass', needs: 'exploreFog' },
     { route: 'Trips', label: 'Trips', sub: 'Days, stops and friends', icon: 'compass', needs: 'travelTrips' },
     { route: 'TravelGuide', label: 'Area guide', sub: 'Stays, food, sights and help', icon: 'search', needs: 'travelGuide' },
     { route: 'ShopCorner', label: 'My shop corner', sub: 'Your product and your picks from other shops', icon: 'gift', needs: 'shopCreators' },
@@ -72,8 +92,13 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
     { route: 'BusinessHub', label: 'Business', sub: 'Everything for your shop or service', icon: 'shop', needs: 'loopvibBusiness' },
     { route: 'GlowBusiness', label: 'Glow Business', sub: 'Your public business settings, community and plans', icon: 'shop', needs: 'glowBusiness' },
     { route: 'CreatorHub', label: 'Creator Studio', sub: 'Drafts, Video Editor, What Works & more', icon: 'wand' },
+    { route: 'CrossPost', label: 'My other apps', sub: 'Post once, share everywhere', icon: 'globe', needs: 'crossPost' },
+    { route: 'PostTimes', label: 'Best time to post', sub: 'When your town is here', icon: 'clock', needs: 'bestTime' },
+    { route: 'ShopWords', label: 'Comment opens a chat', sub: 'Your shop answers one word', icon: 'comment', needs: 'shopWords' },
+    { route: 'WaButton', label: 'My chat button', sub: 'Your link, with counts', icon: 'link', needs: 'waTaps' },
+    { route: 'CreditAsks', label: 'Repost with your name', sub: 'Our accounts ask you first', icon: 'star', needs: 'creditRepost' },
     { route: 'RjiAi', label: 'RAJI', sub: 'Your assistant: chat, voice, replies and help', icon: 'spark', needs: 'rji' },   // R192: the hub had no way in (vibeloop9 device check, 13 Dec)
-    { route: 'LiveCamera', label: 'Lensbox', sub: 'Live camera with tints', icon: 'camera', needs: 'liveCamera' }] },
+    { route: 'TrustedContacts', label: 'Trusted contacts', sub: 'Friends who can confirm it is you', icon: 'shield', needs: 'trustedContacts' }, { route: 'GlowNearby', label: 'Glow nearby', sub: 'Street of the day, then and now, photo walk', icon: 'compass', needs: 'glowNearby' }, { route: 'StudioExtras', label: 'Studio extras', sub: 'Old photo fix, background blur, collage, brand kit', icon: 'wand', needs: 'studioExtras' }, { route: 'LiveCamera', label: 'Lensbox', sub: 'Live camera with tints', icon: 'camera', needs: 'liveCamera' }] },
   { key: 'money', label: 'Money', icon: 'cash', module: 'social', rows: [{ route: 'CashFlow', label: 'Cash Flow', sub: 'Shop · Backstage Pass · Props', icon: 'cash', needs: 'money' }] },
   { key: 'insights', label: 'Insights', icon: 'chart', module: 'social', rows: [{ route: 'Growth', label: 'Insights', sub: 'Views, reactions & shares on your posts', icon: 'chart' }] },
   { key: 'privacy', label: 'Privacy & safety', icon: 'shield', module: 'social', rows: [
@@ -83,17 +108,24 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
   { key: 'help', label: 'Help', icon: 'bulb', module: 'social', rows: [
     { route: 'ContentHub', label: 'Help & Support', sub: 'Help Hub, House Rules, Privacy Promise, SOS Lane', icon: 'bulb' },
     { route: 'Learn', label: 'Level Up', sub: 'Short lessons', icon: 'book' },
+    { route: 'Handy', label: 'Handy answers', sub: 'Small answers for shop, travel, money and more', icon: 'bulb', needs: 'handy' },
     { route: 'Features', label: "What's In", sub: 'Every feature and its status (staff / testing)', icon: 'star', needs: 'trendcheck' }] },
-  { key: 'settings', label: 'Settings', icon: 'gear', module: 'social', rows: [{ route: 'SettingsHub', label: 'Control Room', icon: 'gear' }] },
+  { key: 'settings', label: 'Settings', icon: 'gear', module: 'social', rows: [{ route: 'SettingsHub', label: 'Control Room', sub: 'Account, privacy, notifications and more', icon: 'gear' },
+    { route: 'PhotoColours', label: 'Colours from a photo', sub: 'Your photo gives the app its colours', icon: 'palette', needs: 'photoColours' },
+    { route: 'MakeSpace', label: 'Make space', sub: 'Same photo twice, blurred photos, big videos', icon: 'trash', needs: 'spaceSaver' },
+    { route: 'SoundAlert', label: 'Sound alerts', sub: 'See and feel a door bell or an alarm', icon: 'bell', needs: 'soundAlert' }] },
   // Hush Me
   { key: 'hush-chats', label: 'Chats & storage', icon: 'chat', module: 'chat', rows: [
     { route: 'BizApiPeople', label: 'Businesses that can message me', sub: 'Allow or stop each one', icon: 'users', needs: 'bizApiPeople' },
     { route: 'HushBusiness', label: 'Hush Business', sub: 'Your private business card, offers and groups', icon: 'users', needs: 'hushBusiness' },
+    { route: 'NearChat', label: 'Nearby chat', sub: 'With people next to you, without internet', icon: 'live', needs: 'nearbyMesh' },
     { route: 'BizInbox', label: 'Team inbox', sub: 'Answer customers together', icon: 'chat', needs: 'bizInbox' },
     { route: 'BizChatTools', label: 'Business chat tools', sub: 'Greeting, away, replies, labels, broadcasts', icon: 'chat', needs: 'bizGreeting|bizAway|bizReplies|bizLabels|bizStats|bizBroadcast|bizCatalog|bizBooking' },
     { route: 'BizOrders', label: 'Orders and bookings', sub: 'With businesses you chat with, and from your customers', icon: 'shop', needs: 'bizCatalog|bizBooking' },
     { route: 'Starred', label: 'Star Box', sub: 'Starred messages', icon: 'star' }, { route: 'Outbox', label: 'Outbox', sub: 'Messages waiting to send', icon: 'send' },
-    { route: 'CallLog', label: 'Ring Log', sub: 'Your calls', icon: 'clock', needs: 'calls' }] },
+    { route: 'MyLinks', label: 'My links', sub: 'Read later, short links, is a link safe', icon: 'link', needs: 'readLater|shortLinks|linkCardStyle|deadLinks|rjiLinkCheck' },
+    { route: 'CallLog', label: 'Ring Log', sub: 'Your calls', icon: 'clock', needs: 'calls' },
+    { route: 'MakeSpace', label: 'Make space', sub: 'Same photo twice, blurred photos, big videos', icon: 'trash', needs: 'spaceSaver' }] },
   { key: 'hush-privacy', label: 'Privacy & security', icon: 'shield', module: 'chat', rows: [
     { route: 'TravelSettings', label: 'Places and travel', sub: 'What you see about places, in Glow and in Hush', icon: 'compass' },
     { route: 'ChatSecurity', label: 'Lockdown', sub: 'Lock, devices, encryption', icon: 'lock' }, { route: 'ChangeHandle', label: 'New @ID', icon: 'user' }] },
@@ -101,6 +133,14 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
     { route: 'LiveCamera', label: 'Lensbox', sub: 'Camera, tints and Quick Looks', icon: 'camera', needs: 'liveCamera' }, { route: 'BubbleMojiGallery', label: 'BubbleMoji', icon: 'smile', needs: 'bubbleMojiGallery' }, { route: 'CreatorTeam', label: 'Creator team', icon: 'users', needs: 'creatorTeams' }, { route: 'ScriptTogether', label: 'Script Together', icon: 'text', needs: 'scriptTogether' }, { route: 'DropSeries', label: 'My series', icon: 'book', needs: 'dropSeries' }, { route: 'StickerStore', label: 'Sticker packs', icon: 'smile', needs: 'stickerStore' }] },
   { key: 'hush-help', label: 'Help', icon: 'bulb', module: 'chat', rows: [
     { route: 'RjiAi', label: 'RAJI', sub: 'Your assistant: chat, voice, replies and help', icon: 'spark', needs: 'rji' },
+    { route: 'Handy', label: 'Handy answers', sub: 'Small answers for calls, family, home and more', icon: 'bulb', needs: 'handy' },
+    { route: 'BloodHelp', label: 'Blood help', sub: 'Ask for blood, or give', icon: 'heart', needs: 'bloodHelp' },
+    { route: 'ElderCare', label: 'Medicine and home', sub: 'Reminders, and I reached home', icon: 'clock', needs: 'elderCare' },
+    { route: 'VoiceMode', label: 'Voice mode', sub: 'Use LoopVib without typing', icon: 'mic', needs: 'voiceMode' },
+    { route: 'MathSteps', label: 'Maths in steps', sub: 'A sum, and why each step is right', icon: 'graph', needs: 'mathSteps' },
+    { route: 'StudyDecks', label: 'Shared study cards', sub: 'Learn with cards that others made', icon: 'book', needs: 'deckShare' },
+    { route: 'SwaraTutor', label: 'Swara tutor', sub: 'Sing, and see if each note is right', icon: 'mic', needs: 'swaraTutor' },
+    { route: 'SoundAlert', label: 'Sound alerts', sub: 'See and feel a door bell or an alarm', icon: 'bell', needs: 'soundAlert' },
     { route: 'ContentHub', label: 'Help & Support', icon: 'bulb' }, { route: 'SpeakUp', label: 'Speak Up', sub: 'Report a problem', icon: 'flag' }] },
   { key: 'hush-settings', label: 'Settings', icon: 'gear', module: 'chat', rows: [
     { route: 'HushSettings', label: 'Hush Control Room', icon: 'gear', needs: 'hushSettings' }, { route: 'LanguageRegion', label: 'Region & Lingo', icon: 'globe' }, { route: 'HushExtras', label: 'Hush Extras', icon: 'spark' },
@@ -114,7 +154,8 @@ export function useMeSections(module: 'social' | 'chat', navigation: any): MeSec
   const list: MeSectionDef[] = withGo(DEFAULT_SECTIONS.find(x => x.key === 'go')!, Array.isArray(cfg.menus?.meSections) && cfg.menus.meSections.length ? cfg.menus.meSections : DEFAULT_SECTIONS);
   const rowOk = (r: MeRow) => rowShown(r, feats, screens, names) && sectionOn(r.route, feats);
   return list.filter(s => s.module === module && s.enabled !== false).sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
-    .map(s => ({ ...s, label: strings[`me.section.${s.key}`] ?? s.label, rows: s.rows.filter(rowOk) })).filter(s => s.rows.length);
+    .map(s => { const rows = s.rows.filter(rowOk); return { ...s, rows, label: strings[`me.section.${s.key}`] ?? (rows.length === 1 ? rows[0].label : s.label) }; })   // one row left ("Jobs"): the card opens that page, so it says its name, not "Shop, travel and work"
+    .filter(s => s.rows.length);
 }
 
 /** The section cards on Glow Me / Hush Me. A one-row section opens its screen directly. */
@@ -123,7 +164,7 @@ export function MeSectionCards({ module, navigation, title, skip }: { module: 's
   if (!secs.length) return null;  // no rows on: no cards and no empty section header
   const cards = <View style={{ marginTop: S.lg, gap: 8 }}>
     {secs.map(sec => <Card key={sec.key} style={{ paddingVertical: vsp(4) }}>
-      <Row icon={sec.icon} title={sec.label} sub={sec.rows.length === 1 ? (sec.rows[0].sub ?? lexName(sec.rows[0].label)) : sec.rows.map(r => lexName(r.label)).join(' · ')} tint={C.violet}
+      <Row icon={sec.icon} title={sec.label} sub={sec.rows.length === 1 ? (sec.rows[0].sub ?? shownName(sec.rows[0].label)) : sec.rows.map(r => shownName(r.label)).join(' · ')} tint={C.violet}
         onPress={() => sec.rows.length === 1 ? navigation.navigate(sec.rows[0].route) : navigation.navigate('MeSection', { module, key: sec.key })} />
     </Card>)}
   </View>;
@@ -137,7 +178,7 @@ export function MeSection({ navigation, route }: any) {
   const module = (route?.params?.module ?? 'social') as 'social' | 'chat'; const key = route?.params?.key as string;
   const sec = useMeSections(module, navigation).find(s => s.key === key);
   return <Screen><Header title={sec?.label ?? 'Me'} />
-    {sec ? <Card>{sec.rows.map(r => <Row key={r.route + r.label} icon={r.icon} title={lexName(r.label)} sub={r.sub} onPress={() => navigation.navigate(r.route)} />)}</Card>
+    {sec ? <Card>{sec.rows.map(r => <Row key={r.route + r.label} icon={r.icon} title={shownName(r.label)} sub={r.sub} onPress={() => navigation.navigate(r.route)} />)}</Card>
       : <Text style={T.small}>{$t("app.screens.MeSections.this_section_isn_t_available", "This section isn't available.")}</Text>}
   </Screen>;
 }

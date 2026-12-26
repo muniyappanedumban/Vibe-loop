@@ -1,4 +1,5 @@
 // D-Switch (tap) + Swipe Worlds (swipe the track) + Dual Pulse (separate badges) + Chat Bubble (floating shortcut).
+import { along } from '../lib/rtl';
 import { vfs, vsp } from '../theme/tokens';
 import { ROUTE_ALIAS } from '../lib/pushOpen';
 import { landing, pageFor } from '../lib/pushOpen';
@@ -7,7 +8,8 @@ import { flash } from '../lib/flash';
 import { liveSheet } from '../theme/liveSheet';
 import { navItems, t as $t } from '../lib/config';
 import { useSkyline } from '../theme/skylineHooks';
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { useBubbleUp } from '../lib/rajiSide';
 import { View, Text, Pressable, PanResponder, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { getFocusedRouteNameFromRoute, useNavigation, useNavigationState } from '@react-navigation/native';
@@ -36,7 +38,8 @@ const CHAT_STACK = new Set(['ChatRoom', 'ChatMedia', 'NewChat', 'ChatSearch', 'S
 export { ROUTE_ALIAS };   // old notice routes → current screen names
 const TAB_NAMES = new Set(['Chats', 'Friends', 'Vibes', 'Towns', 'ChatMe', 'Home', 'Explore', 'Create', 'Motion', 'Profile']);
 /** A tap on a notice in a list: the same landing as a tap on the phone's own notification, so a Hush tab (Towns, Friends…) opens on the Hush side whoever sent it. */
-export function openNotice(nav: any, n: { route?: string | null; params?: any; module?: string | null }) {
+export function openNotice(nav: any, n: { route?: string | null; params?: any; module?: string | null; kind?: string }) {
+  require('../handy/store').noticeOpened(n.kind);      // Handy answers (OFF): which kinds are opened at all, on this phone only
   if (!n.route) { if (n.module === 'chat') switchModule(nav, 'chat'); return; }
   let root = nav; try { while (root?.getParent?.()) root = root.getParent(); } catch {}
   const to = landing(n.route, root?.getState?.()?.routeNames ?? [], n.params); const p = n.params ?? undefined;
@@ -63,7 +66,7 @@ export const hopBackTarget = (m: 'social' | 'chat') => lastSpot[m];
 export function usePulse() {
   const socialUnread = useStore(s => glowUnread(s.notices as any));
   const vault = useVaultForCounts(); const glowOn = useConfig(s => (s.cfg.features as any)?.glowMessages === true); const glowChats = useInboxUnread('glow');   // a Glow chat counts on Glow, never on Hush
-  const chatPulse = useChat(s => hushBadge({ convs: s.convs, loaded: s.ready, vault, pulse: s.pulse, only: c => inInbox(c, 'hush', glowOn) })); const focus = useChat(s => s.profile?.focus_social_muted);
+  const chatPulse = useChat(s => hushBadge({ convs: s.convs, loaded: s.ready, vault, pulse: s.pulse, only: c => inInbox(c, 'hush', glowOn), glowApart: glowOn })); const focus = useChat(s => s.profile?.focus_social_muted);
   return { social: focus ? 0 : socialUnread + glowChats, chat: chatPulse };
 }
 
@@ -75,7 +78,7 @@ function TwoSides({ dark, active }: { dark?: boolean; active?: 'social' | 'chat'
   const goRef = useRef(go); goRef.current = go;
   const pan = useRef(PanResponder.create({
     onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 8,
-    onPanResponderRelease: (_, g) => { if (g.dx > 24) goRef.current('chat'); else if (g.dx < -24) goRef.current('social'); },
+    onPanResponderRelease: (_, g) => { if (along(g.dx) > 24) goRef.current('chat'); else if (along(g.dx) < -24) goRef.current('social'); },
   })).current;
   const [sheet, setSheet] = useState(false);   // round D: hold the switch for every side
   const [wide, setWide] = useState(true);   // in a narrow bar (more buttons beside it) the words stay and the small icon goes; the switch never lies over its neighbours
@@ -103,6 +106,7 @@ const BUBBLE_FREE = new Set(['Home', 'Today', 'Profile', 'Me']);
 export function ChatBubble({ start }: { start?: string }) {
   const nav = useNavigation<any>(); const p = usePulse(); const mode = useSession(s => s.mode); const skH = useSkyline('hush');
   const tab = useNavigationState(x => { const r: any = x?.routes?.[x.index ?? 0]; return r ? getFocusedRouteNameFromRoute(r) : undefined; }) ?? start;
+  const up = mode === 'online' && tab !== 'Create' && !BUBBLE_FREE.has(tab ?? 'Home'); useEffect(() => { useBubbleUp.setState({ up }); return () => useBubbleUp.setState({ up: false }); }, [up]);
   if (mode !== 'online' || tab === 'Create') return null;   // on Create it lay over Publish and over the message that says why a post can't go
   if (BUBBLE_FREE.has(tab ?? 'Home')) return null;   // home has the Glow/Hush switch and the profile its own chat button, so it no longer lies over a post or a card
   return (

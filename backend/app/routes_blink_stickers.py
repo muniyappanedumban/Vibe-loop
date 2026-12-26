@@ -1,4 +1,4 @@
-"""Interactive Blink stickers: quiz, emoji slider, question box, countdown, link.
+"""Interactive Blink stickers: quiz, emoji slider, question box, countdown, link, and a poll of two answers (features.pollLive, OFF).
 
 The Blink author adds up to 3 stickers to a live Blink. Viewers who can see the Blink (same rule as viewers/replies:
 live, not blocked, close-friends only when the Blink is close) answer once. Results are aggregated; individual question
@@ -43,12 +43,13 @@ class StickerAnswer(Base):
 
 
 class StickerIn(BaseModel):
-    kind: Literal["quiz", "slider", "question", "countdown", "link", "mention", "music"]
+    kind: Literal["quiz", "slider", "question", "countdown", "link", "mention", "music", "poll"]
     prompt: str = Field(default="", max_length=120)
-    options: list[str] = Field(default_factory=list, max_length=4)  # quiz
+    options: list[str] = Field(default_factory=list, max_length=4)  # quiz, and the two answers of a poll
     correct: int | None = Field(default=None, ge=0, le=3)  # quiz
     emoji: str = Field(default="😍", max_length=8)  # slider
     endsAt: int | None = None  # countdown (ms)
+    tint: Literal["Coral", "Lagoon", "Violet"] | None = None  # countdown with digits that flip (features.flipCountdown, OFF)
     url: str | None = Field(default=None, max_length=300, pattern=r"^https://")  # link
     label: str = Field(default="", max_length=40)  # link
     handle: str | None = Field(default=None, max_length=40)  # mention (EM-13-065)
@@ -60,6 +61,10 @@ def validate(b: StickerIn, db: Session | None = None) -> dict:
         if not b.prompt.strip() or not 2 <= len(opts) <= 4: raise HTTPException(400, "A quiz needs a question and 2–4 options")
         if b.correct is None or b.correct >= len(opts): raise HTTPException(400, "Pick the correct option")
         return {"prompt": b.prompt.strip(), "options": opts, "correct": b.correct}
+    if b.kind == "poll":
+        opts = [o.strip()[:40] for o in b.options if o.strip()]
+        if not b.prompt.strip() or len(opts) != 2 or opts[0].casefold() == opts[1].casefold(): raise HTTPException(400, "A poll needs a question and two different answers")
+        return {"prompt": b.prompt.strip(), "options": opts}
     if b.kind == "slider":
         if not b.prompt.strip(): raise HTTPException(400, "A slider needs a question")
         return {"prompt": b.prompt.strip(), "emoji": b.emoji}
@@ -67,23 +72,28 @@ def validate(b: StickerIn, db: Session | None = None) -> dict:
         return {"prompt": b.prompt.strip() or "Ask me anything"}
     if b.kind == "countdown":
         if not b.endsAt or b.endsAt <= M.now_ms(): raise HTTPException(400, "A countdown needs a future end time")
-        return {"prompt": b.prompt.strip() or "Countdown", "endsAt": b.endsAt}
+        return {"prompt": b.prompt.strip() or "Countdown", "endsAt": b.endsAt, **({"tint": b.tint} if b.tint else {})}
     if not b.url: raise HTTPException(400, "A link sticker needs an https:// URL")
     if db is not None:      # L962 Link Spark: the same approved-link rule as link Drops (no IP, no localhost, not on the staff blocklist)
         from .routes_post_kinds import clean_link; clean_link(db, b.url)
     return {"url": b.url, "label": b.label.strip() or "Open link"}
 
 
+def _always(db: Session, u: M.User) -> bool:
+    """Whether the result of a poll is shown from the start (the setting of features.pollLive), not only to who voted."""
+    from .user_app import setting
+    return setting(db, "defaults.social.pollShow", u) == "always"
+
 def sticker_json(db: Session, s: BlinkSticker, u: M.User, owner: bool) -> dict:
     cfg = {k: v for k, v in (s.config or {}).items() if k != "_mod"}; mine = db.get(StickerAnswer, (s.id, u.id))
     answers = db.scalars(select(StickerAnswer.value).where(StickerAnswer.sticker_id == s.id)).all()
     out = {"id": s.id, "kind": s.kind, "answered": bool(mine), "mine": mine.value if mine else None, "responses": len(answers)}
-    if s.kind == "quiz":
+    if s.kind in ("quiz", "poll"):
         if not (mine or owner): cfg.pop("correct", None)
         counts = [0] * len(cfg["options"])
         for v in answers:
             if 0 <= v.get("option", -1) < len(counts): counts[v["option"]] += 1
-        out["counts"] = counts if (mine or owner) else None
+        out["counts"] = counts if (mine or owner or (s.kind == "poll" and _always(db, u))) else None
     elif s.kind == "slider":
         vals = [v["value"] for v in answers if isinstance(v.get("value"), int)]
         out["average"] = round(sum(vals) / len(vals)) if vals and (mine or owner) else None
@@ -102,6 +112,7 @@ def add_sticker(sid: str, b: StickerIn, u: M.User = Depends(current_user), db: S
     mx = setting(db, "limits.blinkStickersMax", u); mx = MAX_PER_BLINK if mx is None else int(mx)   # R96
     if (db.scalar(select(func.count()).select_from(BlinkSticker).where(BlinkSticker.spark_id == s.id)) or 0) >= mx:
         raise HTTPException(409, f"At most {mx} stickers per Blink")
+    if b.kind == "poll" and not __import__("app.realtime", fromlist=["x"]).feature(db, u, "pollLive"): raise HTTPException(403, "Polls on a story aren't available right now")
     if b.kind == "mention":  # EM-13-065: @mention someone on a Blink; they're told (notification rules apply)
         from .v2common import find_by_handle, blocked_between
         t = find_by_handle(db, (b.handle or "").lstrip("@"))
@@ -145,7 +156,7 @@ def answer(stid: str, b: AnswerIn, u: M.User = Depends(current_user), db: Sessio
     if s.author_id == u.id: raise HTTPException(400, "You can't answer your own sticker")
     if mod_status(st) != "active": raise HTTPException(404, "Sticker not found")
     if db.get(StickerAnswer, (st.id, u.id)): raise HTTPException(409, "Already answered")
-    if st.kind == "quiz":
+    if st.kind in ("quiz", "poll"):
         if b.option is None or b.option >= len(st.config["options"]): raise HTTPException(400, "Pick an option")
         v = {"option": b.option}
     elif st.kind == "slider":
@@ -161,6 +172,20 @@ def answer(stid: str, b: AnswerIn, u: M.User = Depends(current_user), db: Sessio
         db.add(M.Notice(user_id=s.author_id, kind="blink", title="New answer on your story", body=(v.get("text") or "")[:120], route="BlinkStickersEdit", params={"id": s.id}))
     db.commit()
     return sticker_json(db, st, u, False)
+
+@router.get("/sparks/{sid}/poll")
+def poll_now(sid: str, sticker: str | None = Query(None, max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The two counts of a story's poll, for the bar that moves while friends vote (features.pollLive, OFF). Numbers only, and only for who may see the story and its result.
+    `sticker` = a poll put on as a sticker; without it, the poll the story was made with."""
+    from .realtime import feature
+    if not feature(db, u, "pollLive"): raise HTTPException(404, "Not available")
+    s = live_spark(db, sid, u)
+    if not sticker: n = [int(s.poll.get("va") or 0), int(s.poll.get("vb") or 0)] if s.poll else None
+    else:
+        st = db.get(BlinkSticker, sticker); own = s.author_id == u.id
+        n = sticker_json(db, st, u, own)["counts"] if st and st.spark_id == s.id and st.kind == "poll" and mod_status(st) in (("active", "hidden") if own else ("active",)) else None
+    if not n: raise HTTPException(404, "No poll")
+    return {"va": n[0], "vb": n[1]}
 
 @router.get("/stickers/{stid}/responses")
 def responses(stid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -187,7 +212,7 @@ def admin_json(db: Session, st: BlinkSticker, sp: M.Spark | None, author: M.User
             "author": {"id": author.id, "handle": author.handle, "name": author.name} if author else None}
 
 @router.get("/admin/stickers")
-def admin_list(kind: Literal["quiz", "slider", "question", "countdown", "link", "mention", "music"] | None = None,
+def admin_list(kind: Literal["quiz", "slider", "question", "countdown", "link", "mention", "music", "poll"] | None = None,
                status: Literal["active", "hidden", "removed"] | None = None, reported: bool = False,
                limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0), a: M.User = Depends(MOD), db: Session = Depends(get_db)):
     """Newest first. status/reported are applied in Python on top of the kind filter (sticker volume is small: 3 per Blink)."""

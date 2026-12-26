@@ -28,7 +28,7 @@ def for_client(db: Session, zone: str | None, teen: bool) -> list[dict]:
     return sorted(out, key=lambda p: (p.get("sort", 0), p["id"]))
 
 def validate(items) -> list[dict]:
-    from .v2common import LENS_KEYS
+    from .filter_catalog import known
     if not isinstance(items, list): raise HTTPException(400, "Body is a list of presets")
     if len(items) > MAX: raise HTTPException(400, f"At most {MAX} presets")
     seen, out = set(), []
@@ -41,7 +41,7 @@ def validate(items) -> list[dict]:
         if pid in seen: raise HTTPException(400, f"{pid}: duplicate id")
         seen.add(pid)
         if p.get("kind", "filter") not in ("filter", "effect"): raise HTTPException(400, f"{pid}: kind is filter or effect")
-        if p.get("lens") not in LENS_KEYS: raise HTTPException(400, f"{pid}: unknown lens")
+        if not isinstance(p.get("lens"), str) or not known(p["lens"]): raise HTTPException(400, f"{pid}: unknown lens")
         name = p.get("name")
         if not isinstance(name, str) or not 1 <= len(name.strip()) <= 40: raise HTTPException(400, f"{pid}: name is 1–40 characters")
         i18n = p.get("i18n") or {}

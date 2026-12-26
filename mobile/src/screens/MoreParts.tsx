@@ -9,7 +9,11 @@ import { call, online, useSession } from '../lib/api';
 import { same, scope } from '../lib/accountScope';
 import { pickMedia } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
-import { findSeen, handsFreeChoices, quizMark, type OpenedLink, type QuizPoll, type Seen, type SeenTab } from '../lib/moreParts';
+import { findSeen, handsFreeChoices, quizMark, type OpenedLink, type QuizPoll, type Seen, type SeenTab, unseenCount, newestAt } from '../lib/moreParts';
+import { markWhatsNewSeen, whatsNewSeen } from '../lib/firstTime';
+import { NewPill } from '../components/Tip';
+import { StatusPanel } from '../components/SystemStates';
+import { date as fmtDate } from '../lib/locale';
 import { forgetLink, forgetLinks, openedLinks } from '../lib/linksOpened';
 import { openLinkSafely } from '../lib/linkSafety';
 import { when } from '../chat/ui';
@@ -108,7 +112,7 @@ export function HandsFreeChip({ hf, top }: { hf: ReturnType<typeof useHandsFree>
   const left = hf.until ? Math.max(1, Math.ceil((hf.until - Date.now()) / 60_000)) : 0; const word = (m: number) => $t('app.screens.MoreParts.minutes', '{n} min').replace('{n}', String(m));
   const pill = { minHeight: 44, borderRadius: R.pill, paddingHorizontal: S.md, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(0,0,0,0.55)' } as const; const ink = { color: '#fff', fontWeight: '700', fontSize: vfs(13) } as const;
   return <View pointerEvents="box-none" style={{ position: 'absolute', top, left: 16, alignItems: 'flex-start', gap: 6 }}>
-    <Pressable accessibilityRole="button" accessibilityState={{ expanded: open, selected: !!left }} accessibilityLabel={left ? $t('app.screens.MoreParts.hands_on', 'Videos go on by themselves, {n} minutes left. Tap to stop.').replace('{n}', String(left)) : $t('app.screens.MoreParts.hands', 'Hands-free: the next video starts by itself')} onPress={() => (left ? hf.stop() : setOpen(!open))} style={pill}><Icon name={left ? 'pause' : 'play'} size={16} color="#fff" /><Text style={ink}>{left ? word(left) : $t('app.screens.MoreParts.hands_free', 'Hands-free')}</Text></Pressable>
+    <Pressable accessibilityRole="button" accessibilityState={{ expanded: open, selected: !!left }} accessibilityLabel={left ? $t('app.screens.MoreParts.hands_on', 'Videos go on by themselves, {n} minutes left. Tap to stop.').replace('{n}', String(left)) : $t('app.screens.MoreParts.hands', 'Hands-free: the next video starts by itself')} onPress={() => (left ? hf.stop() : setOpen(!open))} style={pill}><Icon name={left ? 'pause' : 'play'} size={16} color="#fff" /><Text style={[ink, { flexShrink: 1 }]}>{left ? word(left) : $t('app.screens.MoreParts.hands_free', 'Hands-free')}</Text></Pressable>
     {open && !left ? <View style={{ backgroundColor: 'rgba(0,0,0,0.75)', borderRadius: R.md, padding: S.xs }}><Text style={[ink, { padding: S.sm, fontWeight: '600' }]}>{$t('app.screens.MoreParts.stop_after', 'Stop after')}</Text>{handsFreeChoices(most).map(m => <Pressable key={m} accessibilityRole="button" onPress={() => { hf.start(m); setOpen(false); }} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: S.md }}><Text style={ink}>{word(m)}</Text></Pressable>)}</View> : null}</View>;
 }
 
@@ -121,7 +125,7 @@ export function SeenList({ id, list, dark, show }: { id: string; list: Seen[]; d
   const hide = async (x: Seen) => { const was = hid.includes(x.user.id); if (!was && !(await confirm({ title: $t('app.screens.MoreParts.hide_ask', 'Hide your stories from {name}?').replace('{name}', x.user.name), message: $t('app.screens.MoreParts.hide_why', 'From now on, and the ones that are out. They are not told.'), ok: $t('app.screens.MoreParts.hide', 'Hide') }))) return;
     call(was ? 'DELETE' : 'PUT', `/me/story-hidden/${x.user.id}`).then(() => { setHid(h => (was ? h.filter(i => i !== x.user.id) : [...h, x.user.id])); show(was ? $t('app.screens.MoreParts.shown', 'They see your new stories again') : $t('app.screens.MoreParts.hidden', 'Hidden')); }).catch(e => show(e.message, 'err')); };
   const got = findSeen(list, q, tab, last.current);
-  return <View style={{ flexShrink: 1 }}><TextInput value={q} onChangeText={setQ} maxLength={60} placeholder={$t('app.screens.MoreParts.find_person', 'Find a person')} placeholderTextColor={dark ? 'rgba(255,255,255,.75)' : C.inkSoft} accessibilityLabel={$t('app.screens.MoreParts.find_person', 'Find a person')} style={{ minHeight: 44, borderRadius: 22, borderWidth: 1.5, borderColor: dark ? 'rgba(255,255,255,.6)' : C.line, color: ink, paddingHorizontal: vsp(16) }} />
+  return <View style={{ flexShrink: 1 }}><TextInput value={q} onChangeText={setQ} maxLength={60} placeholder={$t('app.screens.MoreParts.find_person', 'Find a person')} placeholderTextColor={dark ? 'rgba(255,255,255,.75)' : C.inkSoft} accessibilityLabel={$t('app.screens.MoreParts.find_person', 'Find a person')} style={{ minHeight: 44, paddingVertical: 0, borderRadius: 22, borderWidth: 1.5, borderColor: dark ? 'rgba(255,255,255,.6)' : C.line, color: ink, paddingHorizontal: vsp(16) }} />
     <View style={[wrapRow, { marginVertical: S.sm }]}>{([['all', $t('app.screens.MoreParts.everyone', 'Everyone')], ['new', $t('app.screens.MoreParts.new', 'New')], ['replied', $t('app.screens.MoreParts.answered', 'Answered')]] as [SeenTab, string][]).map(([k, l]) => <Pressable key={k} onPress={() => setTab(k)} accessibilityRole="button" accessibilityState={{ selected: tab === k }} hitSlop={6} style={{ minHeight: 34, justifyContent: 'center', borderRadius: R.pill, paddingHorizontal: S.md, borderWidth: 1.5, borderColor: tab === k ? ink : 'transparent', backgroundColor: dark ? 'rgba(255,255,255,.16)' : C.violetSoft }}><Text style={{ color: ink, fontWeight: '700', fontSize: vfs(13) }}>{l}</Text></Pressable>)}</View>
     <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled">{got.map(x => <View key={x.user.id} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, minHeight: 44 }}><View style={{ flex: 1 }}><Text style={{ color: ink, fontWeight: '700' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{x.user.name}</Text><Text style={{ color: ink, opacity: 0.8, fontSize: vfs(12) }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{[when((x.viewedAt ?? x.at)!), x.replied ? $t('app.screens.MoreParts.answered', 'Answered') : ''].filter(Boolean).join(' · ')}</Text></View>
       {x.moji ? <BubbleMoji id={x.moji} size={26} /> : null}<Pressable onPress={() => hide(x)} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: S.sm }}><Text style={{ color: ink, fontWeight: '700', fontSize: vfs(13) }}>{hid.includes(x.user.id) ? $t('app.screens.MoreParts.show_again', 'Show again') : $t('app.screens.MoreParts.hide', 'Hide')}</Text></Pressable></View>)}
@@ -161,6 +165,38 @@ type Part = { id: string; name: string; line: string; on: boolean; canSwitchOff:
 /** Where a part is used, so a person can go straight there. */
 const GO: Record<string, string> = { allChatFiles: 'AllFiles', postAlerts: 'PostAlerts', deletedPosts: 'DeletedPosts', firstMsgKey: 'HushPrivacy', duoFeed: 'DuoFeed', linksOpened: 'LinksOpened', myDayRings: 'MyDayHabits', myDayGarden: 'MyDayVibe', myDayRoutines: 'MyDayRoutines', myDayFriend: 'MyDayFriend', myDayJars: 'MyDayJars', jarTogether: 'MyDayJars', myDayTimer: 'MyDayTimer', myDayHead: 'MyDayHead', myDayEnergy: 'MyDayEnergy', myDayBrief: 'MyDayBrief', rajiParts: 'RajiAsk', rajiOwnTasks: 'RjiTasks', photoLight: 'PhotoLight', videoColour: 'StudioTools', proCamera: 'MakeCamera', swipeSplit: 'SwipeSplit', moodSplit: 'StudioTools', fileChange: 'StudioTools', birthdayNumber: 'PhotoMaker', sideBySide: 'DesignMaker', reads: 'Reads', boardParts: 'SaveStack', knownAboutMe: 'KnownAboutMe', commentLink: 'CommentLinks' };
 export function NewPartsRow({ navigation }: any) { const on = useSwitch('newParts'); return on ? <Row icon="spark" tint={C.violet} title={$t('app.screens.MoreParts.new_parts', 'New features')} sub={$t('app.screens.MoreParts.new_parts_row', 'Switch each one on or off for yourself')} onPress={() => navigation.navigate('NewParts')} /> : null; }
+// ---- UX lane 1 What's new (whatsNew, OFF): the changes staff picked from their announcements, newest first (GET /whats-new).
+type Change = { id: string; title: string; body: string; at: number };
+/** The row in Settings; NEW while there is a change this person hasn't opened yet. */
+export function WhatsNewRow({ navigation }: any) {
+  const on = useSwitch('whatsNew'); const who = useSession(s => s.activeId); const [fresh, setFresh] = useState(0);
+  useEffect(() => { if (!on || !online()) return; let live = true; Promise.all([call<{ items: Change[] }>('GET', '/whats-new?limit=20'), whatsNewSeen(who)]).then(([r, seen]) => { if (live) setFresh(unseenCount(r.items ?? [], seen)); }).catch(() => {}); return () => { live = false; }; }, [on, who]);
+  return on ? <Row icon="spark" tint={C.violet} title={$t('app.screens.MoreParts.whats_new', "What's new")} sub={$t('app.screens.MoreParts.whats_new_row', 'Recent changes in the app')} right={fresh ? <NewPill /> : undefined} onPress={() => { setFresh(0); navigation.navigate('WhatsNew'); }} /> : null;
+}
+export function WhatsNew() {
+  const on = useSwitch('whatsNew'); const who = useSession(s => s.activeId); const title = $t('app.screens.MoreParts.whats_new', "What's new");
+  const [items, setItems] = useState<Change[] | null>(null); const [err, setErr] = useState<string | null>(null); const [seen, setSeen] = useState<number | null>(null);
+  const load = useCallback(() => { if (!on || !online()) return; const me = scope(); setErr(null);
+    Promise.all([call<{ items: Change[] }>('GET', '/whats-new?limit=30'), whatsNewSeen(who)]).then(([r, s0]) => { if (!same(me)) return; const l = r.items ?? []; setSeen(x => x ?? s0); setItems(l); markWhatsNewSeen(who, newestAt(l)); })
+      .catch(e => { if (same(me)) setErr(e?.message ?? $t('app.screens.MoreParts.not_loaded', "That didn't load. Try again.")); }); }, [on, who]);
+  useEffect(load, [load]);
+  if (!on) return <Off title={title} />;
+  return <Screen onRefresh={online() ? async () => load() : undefined}><Header title={title} sub={$t('app.screens.MoreParts.whats_new_sub', 'Recent changes, newest first')} />
+    <LoadState loading={!items && !err && online()} err={err} onRetry={load} offline={!online()} empty={items && !items.length ? $t('app.screens.MoreParts.whats_new_empty', 'Nothing new right now. Check back soon.') : null} />
+    {(items ?? []).map(x => <Card key={x.id} style={{ marginBottom: S.sm }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text accessibilityRole="header" style={[T.h3, { flex: 1 }]}>{x.title}</Text>{seen != null && x.at > seen ? <NewPill /> : null}</View>
+      <Text style={[T.small, { marginTop: 2 }]}>{fmtDate(x.at)}</Text>
+      <Text style={[T.body, { marginTop: 8 }]}>{x.body}</Text>
+    </Card>)}
+  </Screen>;
+}
+/** UX lane 1 (linkGone, OFF): a link opened something that was removed, or isn't for this person. */
+export function LinkGone({ navigation, route }: any) {
+  const on = useSwitch('linkGone'); const st = Number(route?.params?.status) || 404;
+  if (!on) return <Off title={$t('app.screens.MoreParts.link', 'Link')} />;
+  return <Screen><Header title={$t('app.screens.MoreParts.link', 'Link')} /><Card><StatusPanel status={st === 403 || st === 410 ? st : 404} /></Card>
+    <Btn kind="ghost" title={$t('app.screens.MoreParts.go_home', 'Go to the home page')} onPress={() => { try { navigation.navigate('Main'); } catch { navigation.goBack?.(); } }} /></Screen>;
+}
 export function NewParts({ navigation }: any) {
   const on = useSwitch('newParts'); const { toast, show } = useToast(); const [items, setItems] = useState<Part[] | null>(null); const [err, setErr] = useState<string | null>(null); const title = $t('app.screens.MoreParts.new_parts', 'New features');
   const load = useCallback(() => { if (!on || !online()) return; const me = scope(); setErr(null); call<any>('GET', '/me/new-parts').then(r => { if (same(me)) setItems(r.items); }).catch(e => { if (same(me)) setErr(e.message); }); }, [on]); useEffect(load, [load]);

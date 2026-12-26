@@ -1,7 +1,8 @@
 // RAJI Outreach (features.rjiOutreach, OFF). Drafts for businesses on LoopVib with a gap on their page; nothing is sent without a tap.
 import { t as $t } from '../lib/config';
+import { plainState } from '../lib/plainState';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Screen, Header, Btn, Field, Row, Section, ToggleRow, useToast } from '../components/UI';
+import { Screen, Header, Btn, Field, LoadState, Row, Section, ToggleRow, useToast } from '../components/UI';
 import { Card, Text } from './rjiKit';
 import { C, T } from '../theme/tokens';
 import { useSkyline } from '../theme/skylineHooks';
@@ -17,9 +18,11 @@ export function RjiOutreach({ navigation }: any) {
   const sky = useSkyline('glow'); const ink = sky?.c.ink ?? C.ink, soft = sky?.c.inkSoft ?? C.inkSoft;      // Skyline light / dark / glass text colours
   const on = useConfig(x => (x.cfg.features as any).rjiOutreach === true); const { toast, show } = useToast();
   const [d, setD] = useState<Mine | null>(null); const [offer, setOffer] = useState(''); const [edit, setEdit] = useState<{ id: string; text: string } | null>(null); const [busy, setBusy] = useState(false); const [leads, setLeads] = useState<Lead[]>([]);
-  const load = useCallback(() => { call<{ items: Lead[] }>('GET', '/rji/outreach/leads').then(r => setLeads(r.items)).catch(() => setLeads([])); return call<Mine>('GET', '/rji/outreach').then(r => { setD(r); setOffer(r.me.offer); }).catch(() => setD(null)); }, []);
+  const [no, setNo] = useState<string | null>(null), [read, setRead] = useState(false);
+  const load = useCallback(() => { setNo(null); call<{ items: Lead[] }>('GET', '/rji/outreach/leads').then(r => setLeads(r.items)).catch(() => setLeads([])); return call<Mine>('GET', '/rji/outreach').then(r => { setD(r); setOffer(r.me.offer); }).catch(e => { setD(null); if (e?.status !== 404 && e?.status !== 403) setNo(e?.message ?? $t('app.ux6.load_failed', "Couldn't load this. Try again.")); }).finally(() => setRead(true)); }, []);
   useEffect(() => { if (on) load(); }, [on, load]);
   const title = $t('app.screens.RjiOutreach.title', 'Outreach');
+  if (on && !d && (no || !read)) return <Screen><Header title={title} /><LoadState loading={!no} err={no} onRetry={() => { void load(); }} /></Screen>;
   if (!on || !d) return <Screen><Header title={title} /><Text style={[T.small, { color: soft }]}>{$t('app.screens.RjiOutreach.off', 'Outreach is not available right now.')}</Text></Screen>;
   const fail = (e: any) => show(e?.message ?? $t('app.screens.RjiOutreach.not_done', 'Not done'));
   const run = (p: Promise<any>) => { setBusy(true); return p.then(load).catch(fail).finally(() => setBusy(false)); };
@@ -54,7 +57,7 @@ export function RjiOutreach({ navigation }: any) {
       <Row icon="link" title={`${l.name} · ${l.handle}`} sub={stage(l.stage)} onPress={l.convId ? () => navigation.navigate('ChatRoom', { id: l.convId }) : undefined} />
       {l.canFollowUp ? <Btn small kind="ghost" title={$t('app.screens.RjiOutreach.follow', 'Write one follow-up draft')} disabled={busy} onPress={() => run(call('POST', `/rji/outreach/items/${l.id}/followup`, {}))} /> : null}
     </Card>)}</Section> : null}
-    {rest.length ? <Section title={$t('app.screens.RjiOutreach.done', 'Earlier')}><Card>{rest.slice(0, 30).map(i => <Row key={i.id} icon="link" title={`${i.name} · ${i.status}`} sub={i.why ?? i.handle} />)}</Card></Section> : null}
+    {rest.length ? <Section title={$t('app.screens.RjiOutreach.done', 'Earlier')}><Card>{rest.slice(0, 30).map(i => <Row key={i.id} icon="link" title={`${i.name} · ${plainState(i.status, $t)}`} sub={i.why ?? i.handle} />)}</Card></Section> : null}
     {d.myBusiness ? <Section title={d.myBusiness.name}><Card>
       <ToggleRow label={$t('app.screens.RjiOutreach.accept', 'Accept business offers for my business')} value={d.myBusiness.accepts} onChange={v => run(call('POST', '/rji/outreach/accept', { on: v }))} />
       <Text style={[T.small, { color: soft }]}>{$t('app.screens.RjiOutreach.accept_note', 'Off unless you switch it on. Off stops every offer and follow-up.')}</Text></Card></Section> : null}

@@ -1,4 +1,5 @@
 // P18 "Edit history" and P02 "Forwarded" in Hush. The server leaves the fields out while its switches (features.editHistory, features.forwardLabel) are OFF.
+import { sayWith } from '../lib/sayWith';
 import { vsp } from '../theme/tokens';
 import { t as $t, useConfig } from '../lib/config';
 import React, { useEffect, useState } from 'react';
@@ -9,8 +10,9 @@ import { CBtn, ct } from './ui';
 import { CC } from './theme';
 import { shortWords } from './shortWords';
 import type { Msg } from './useChat';
+import { dateTime } from '../lib/locale';
 type Answer = { versions: { text: string; at: number }[]; current: string };
-const when = (at: number) => new Date(at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = (at: number) => dateTime(new Date(at), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 /** The texts a message had before, newest first. Closes with the message: an unsent one shows nothing. */
 export function EditHistory({ m, copy, onClose }: { m: Msg; /** may texts be copied (admin's chatCopy) */ copy: boolean; onClose: () => void }) {
   const [a, setA] = useState<Answer | null>(null); const [err, setErr] = useState(false); const [again, setAgain] = useState(0);
@@ -23,7 +25,7 @@ export function EditHistory({ m, copy, onClose }: { m: Msg; /** may texts be cop
       : !a ? <Text style={ct.small}>{$t("app.chat.EditHistory.loading", "Loading…")}</Text>
       : m.deleted || !a.versions.length ? <Text style={ct.small}>{$t("app.chat.EditHistory.none", "No earlier texts.")}</Text>
       : <ScrollView style={{ maxHeight: 260 }}>{[...a.versions].reverse().map((v, i) => <View key={`${v.at}-${i}`} style={{ marginTop: 8 }}>
-          <Text style={ct.small}>{$t("app.chat.EditHistory.until", "Until")} {when(v.at)}</Text><Text selectable={copy} style={{ color: CC.ink, lineHeight: 21 }}>{shortWords(v.text)}</Text></View>)}</ScrollView>}
+          <Text style={ct.small}>{sayWith($t('app.chat.EditHistory.until', "Until {x}"), when(v.at))}</Text><Text selectable={copy} style={{ color: CC.ink, lineHeight: 21 }}>{shortWords(v.text)}</Text></View>)}</ScrollView>}
     <CBtn small kind="ghost" title={$t("app.chat.EditHistory.close", "Close")} onPress={onClose} />
   </>;
 }

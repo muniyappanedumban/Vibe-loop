@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Text } from 'react-native';
 import { call } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
-import { Screen, Header, Card, Chip, Row } from '../components/UI';
+import { Screen, Header, Card, Chip, LoadState, Row } from '../components/UI';
 import { T } from '../theme/tokens';
 import { useSkyline } from '../theme/skylineHooks';
 import { searchLook } from '../lib/searchSkyline';
@@ -28,7 +28,7 @@ export function TopicPage({ navigation, route }: any) {
   return (
     <Screen>
       <Header title={`#${tag}`} />
-      {err ? <Text style={T.small}>{err}</Text> : null}
+      {err ? <LoadState err={err} onRetry={() => load(null)} /> : null}
       {!busy && !err && !items.length ? <Card style={sk ? sk.card : undefined}><Text style={T.body}>{$t(K + 'none', 'No posts with this tag yet.')}</Text></Card> : null}
       {items.map(x => <Row key={x.id} title={String(x.text ?? '').slice(0, 80) || $t(K + 'post', 'Post')} sub={x.author?.handle ?? x.handle}
         onPress={() => navigation.navigate('PostDetail', { id: x.id })} />)}

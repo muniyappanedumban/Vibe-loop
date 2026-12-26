@@ -40,7 +40,7 @@ export function QueueLines({ navigation }: any) {
   const { d, setD, load, run, busy, toast, show, wait, turn } = useLive<{ items: Line[]; next: string | null; mayOpen: boolean }>(path);
   const more = async () => { const n = turn.current; if (!d?.next || busy) return; try { const r = await call<{ items: Line[]; next: string | null }>('GET', `${path}${find ? '&' : '?'}before=${encodeURIComponent(d.next)}`); if (n === turn.current) setD({ ...d, items: [...d.items, ...r.items], next: r.next }); } catch (e: any) { show(e.message, 'err'); } };
   return <View style={{ flex: 1 }}><Screen onRefresh={load}>
-    <Header title="QueueLive" sub={$t(K + 'queue_sub', 'Take a number and wait where you like')} />
+    <Header title={$t("app.screens.LoopLive.queuelive", "QueueLive")} sub={$t(K + 'queue_sub', 'Take a number and wait where you like')} />
     <Field value={q} onChangeText={setQ} onSubmitEditing={() => setFind(q.trim())} returnKeyType="search" maxLength={60} placeholder={$t(K + 'search', 'Search by name or area')} />
     {!d ? wait : <>
       {!d.items.length ? <Text style={T.small}>{$t(K + 'no_lines', 'No lines are open right now.')}</Text> : <Card>{d.items.map(x => <Row key={x.id} icon="clock" title={x.title} sub={[x.area, x.isOwner ? $t(K + 'yours', 'Your line') : '', x.open ? '' : $t(K + 'closed', 'Closed')].filter(Boolean).join(' · ')} onPress={() => navigation.navigate('QueueLine', { id: x.id })} />)}</Card>}
@@ -52,7 +52,7 @@ export function QueueLines({ navigation }: any) {
 export function QueueLine({ navigation, route }: any) {
   const id = String(route?.params?.id ?? ''); const url = `/queues/${encodeURIComponent(id)}`; const { d, load, run, busy, toast, wait } = useLive<Queue>(url); const [edit, setEdit] = useState(false);
   useEffect(() => { const off = onEvent('loop.queue', (e: any) => { if (e?.id === id) load(); }); return () => { off(); }; }, [id, load]);
-  if (!d) return <Screen><Header title="QueueLive" />{wait}</Screen>;
+  if (!d) return <Screen><Header title={$t("app.screens.LoopLive.queuelive", "QueueLive")} />{wait}</Screen>;
   const leave = async () => { if (await confirm({ title: $t(K + 'leave_q', 'Leave this line?'), message: $t(K + 'leave_m', 'You lose your number.'), ok: $t(K + 'leave', 'Leave'), cancel: $t(K + 'stay', 'Stay'), destructive: true })) run(() => call('DELETE', `${url}/ticket`)); };
   const next = (missed: boolean) => run(() => call('POST', `${url}/next`, { missed }));
   return <View style={{ flex: 1 }}><Screen onRefresh={load}>
@@ -82,7 +82,7 @@ export function SafeCircle({ navigation }: any) {
   const says = (s: string | null) => s === 'coming' ? $t(K + 'coming', 'Coming') : s === 'here' ? $t(K + 'here', 'With you') : $t(K + 'no_answer', 'No answer yet');
   const ask = async () => { if (await confirm({ title: $t(K + 'ask_q', 'Ask your helpers for help?'), message: d!.helpers.map(h => h.name).join(', '), ok: $t(K + 'ask', 'Ask for help'), cancel: $t(K + 'cancel', 'Cancel'), destructive: true })) run(async () => { try { await call('POST', '/safe-circle', { note: note.trim() }); setFailed(false); setNote(''); } catch (e) { setFailed(true); throw e; } }); };
   return <View style={{ flex: 1 }}><Screen onRefresh={load}>
-    <Header title="SafeCircle" sub={$t(K + 'safe_sub', 'Ask the friends you chose for help')} />
+    <Header title={$t("app.screens.LoopLive.safecircle", "SafeCircle")} sub={$t(K + 'safe_sub', 'Ask the friends you chose for help')} />
     <Card style={{ borderColor: C.danger }}><Text style={T.body}>{$t(K + 'not_emergency', 'LoopVib is not an emergency service and can’t promise that help comes. If you’re in danger, call 112.')}</Text>
       <Btn small kind="danger" title={$t(K + 'call112', 'Call 112')} onPress={() => { Linking.openURL('tel:112').catch(() => {}); }} style={{ marginTop: 10 }} /></Card>
     {failed ? <Card style={{ marginTop: S.md, borderColor: C.danger }}><Text style={T.h3} accessibilityRole="alert">{$t(K + 'not_sent', 'Not sent. Call 112 or try again.')}</Text></Card> : null}

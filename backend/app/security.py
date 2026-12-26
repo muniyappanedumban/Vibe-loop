@@ -1,19 +1,26 @@
 import hashlib, hmac, os, time, base64, jwt
+from contextvars import ContextVar
+from urllib.parse import unquote
 from fastapi import Depends, HTTPException, Header
 from sqlalchemy.orm import Session
 from .config import JWT_SECRET, APPROVAL_SECRET, ACCESS_TTL_MIN, APPROVAL_TTL_SEC, JWT_LEEWAY_SEC
 from .db import get_db
 from . import models as M
 
+ROUNDS, OLD_ROUNDS = 600_000, 310_000      # 26 Dec 2026: OWASP's number for PBKDF2-SHA256. "pbkdf2$<rounds>$salt$hash"; three parts = an older hash of 310,000 rounds
 def hash_password(pw: str) -> str:
-    salt = os.urandom(16); dk = hashlib.pbkdf2_hmac("sha256", pw.encode(), salt, 310_000)
-    return "pbkdf2$" + base64.b64encode(salt).decode() + "$" + base64.b64encode(dk).decode()
+    salt = os.urandom(16); dk = hashlib.pbkdf2_hmac("sha256", pw.encode(), salt, ROUNDS)
+    return f"pbkdf2${ROUNDS}$" + base64.b64encode(salt).decode() + "$" + base64.b64encode(dk).decode()
+def old_hash(h: str) -> bool: return h.startswith("pbkdf2$") and h.count("$") == 2      # made again at the next sign-in with the password
 def verify_password(pw: str, h: str) -> bool:
     try:
-        _, s, d = h.split("$"); dk = hashlib.pbkdf2_hmac("sha256", pw.encode(), base64.b64decode(s), 310_000)
+        s, d = h.split("$")[-2:]; old = old_hash(h)
+        if not old and h.split("$")[:-2] != ["pbkdf2", str(ROUNDS)]: return False
+        dk = hashlib.pbkdf2_hmac("sha256", pw.encode(), base64.b64decode(s), OLD_ROUNDS if old else ROUNDS)
+        if old: hashlib.pbkdf2_hmac("sha256", pw.encode(), base64.b64decode(s), ROUNDS - OLD_ROUNDS)      # the same time for both, or it would show who has an older account
         return hmac.compare_digest(dk, base64.b64decode(d))
     except Exception: return False
-NO_PASSWORD = "pbkdf2$" + base64.b64encode(bytes(16)).decode() + "$" + base64.b64encode(bytes(32)).decode()      # nothing matches it: checked where there is no password, so the answer takes as long
+NO_PASSWORD = f"pbkdf2${ROUNDS}$" + base64.b64encode(bytes(16)).decode() + "$" + base64.b64encode(bytes(32)).decode()      # nothing matches it: checked where there is no password, so the answer takes as long
 from .seed_password import RETIRED      # passwords that stood in the repository (hashes): nobody may choose one
 def retired(pw: str) -> bool: return hashlib.sha256(pw.encode()).hexdigest() in RETIRED
 RETIRED_SIGN_IN = "This password was published, so it no longer works for any account. Sign in with a code instead. No code arrives? Ask the LoopVib team for a new password; the team sets its own on the server (app.set_password)."
@@ -149,5 +156,12 @@ def consume_approval(db: Session, user: M.User, signed: str, action: str, payloa
     tok.used_at = M.now_ms()
     return tok
 
+WHY: ContextVar[str] = ContextVar("vl_admin_why", default="")      # why a member of staff makes the change being answered (header X-Reason, set in middleware.py)
+def why_of(raw: str) -> str:
+    """X-Reason arrives percent-encoded (a header holds no Hindi or Tamil): one plain line of at most 300 characters."""
+    return " ".join("".join(c if c.isprintable() else " " for c in unquote(raw)).split())[:300]
 def audit(db: Session, actor: str, action: str, detail: str = ""):
-    db.add(M.Audit(actor=actor, action=action, detail=detail))
+    """The typed reason stands at the end of the line. A line that is only an id stays exact, because it is looked up by that id: there the reason is a line of its own."""
+    why = WHY.get(); why = "" if why and why in detail else why
+    db.add(M.Audit(actor=actor, action=action, detail=f"{detail} · Why: {why}" if why and " " in detail else detail))
+    if why and " " not in detail: db.add(M.Audit(actor=actor, action="admin.reason", detail=f"{action} {detail}: {why}".replace(" :", ":")))

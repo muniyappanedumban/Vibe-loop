@@ -2,6 +2,7 @@
  *  EtaPill sits on the map ("Arriving in N min"); DriverBar is the small driver card with a round chat button and a slot for
  *  vibeloop10's Share ride. Nothing new is fetched: both read the order the page already has. */
 import React from 'react';
+import { linkInk } from '../lib/linkInk';
 import { Pressable, Text, View } from 'react-native';
 import { Avatar } from '../components/UI';
 import { Icon } from '../components/Icon';
@@ -17,7 +18,7 @@ export function EtaPill({ o }: { o: Order }) {
   const m = etaMin(o); if (m == null) return null;
   const words = o.state === 'riding' ? $t('app.lift.eta_end', 'There in {n} min') : $t('app.lift.eta_here', 'Arriving in {n} min');
   return <View accessibilityLiveRegion="polite" style={{ alignSelf: 'center', marginBottom: -18, zIndex: 2, backgroundColor: C.surface, borderRadius: 16, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14, paddingVertical: 6, shadowColor: '#2F6BFF', shadowOpacity: LOOK.shadowOpacity, shadowRadius: 8, shadowOffset: { width: 0, height: 2 } }}>
-    <Text style={[T.small, { color: C.violet, fontWeight: '700', textAlign: 'center' }]}>{words.replace('{n}', String(m))}</Text></View>;
+    <Text style={[T.small, { color: linkInk(), fontWeight: '700', textAlign: 'center' }]}>{words.replace('{n}', String(m))}</Text></View>;
 }
 export function DriverBar({ o, onChat, share }: { o: Order; onChat?: () => void; share?: React.ReactNode }) {
   const d = o.driver; if (!d) return null; const v = d.vehicle;

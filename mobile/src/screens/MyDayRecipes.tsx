@@ -31,7 +31,7 @@ function Recipes({ act, busy }: { act: Act; busy: boolean }) {
       <View style={wrap}>{TIMES.map(m => <Chip key={m} label={$t(K + 'within', 'Within {n} minutes').replace('{n}', String(m))} active={max === m} onPress={() => setMax(max === m ? null : m)} />)}</View>
       {g.d.regions.length ? <View style={wrap}>{g.d.regions.map(r => <Chip key={r} label={r} active={region === r} onPress={() => setRegion(region === r ? null : r)} />)}</View> : null}</Card>
     {g.d.items.length ? <Card>{g.d.items.map(r => <Row key={r.slug} icon="book" title={r.title} sub={[(DIET[r.diet] ?? (() => r.diet))(), mins(r.minutes), r.region].filter(Boolean).join(' · ')} onPress={() => setOpen(r.slug)} />)}</Card>
-      : <LoadState empty={diet || region || max ? $t(K + 'none_match', 'No recipe matches. Take a filter off.') : $t(K + 'none', 'No recipes yet. Each one is checked by a named person before it is shown.')} />}
+      : <LoadState empty={diet || region || max ? $t(K + 'none_match', 'No recipe matches. Take a filter off.') : $t(K + 'none', 'No recipes yet. Each one is checked by a named person before it is shown.')} action={diet || region || max ? $t('app.next.no_filters', 'Take the filters off') : undefined} onAction={() => { setDiet(null); setRegion(null); setMax(null); }} />}
   </>;
 }
 

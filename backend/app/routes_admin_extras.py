@@ -37,7 +37,7 @@ def audit_csv(q: str = Query("", max_length=100), since: int | None = None, limi
     if q: s = s.where(or_(M.Audit.actor.ilike(f"%{q}%"), M.Audit.action.ilike(f"%{q}%"), M.Audit.detail.ilike(f"%{q}%")))
     rows = [[x.id, x.at, x.actor, x.action, x.detail] for x in db.scalars(s)]
     audit(db, a.handle, "audit.export", f"{len(rows)} rows q={q[:40]}"); db.commit()  # exporting the log is itself logged
-    return _csv(rows, ["id", "at_ms", "actor", "action", "detail"], "vibeloop-audit.csv")
+    return _csv(rows, ["id", "at_ms", "actor", "action", "detail"], "loopvib-audit.csv")
 
 
 @router.get("/admin/roles.csv")
@@ -45,7 +45,7 @@ def roles_csv(a: M.User = Depends(perm("audit.read")), db: Session = Depends(get
     from .perms import EDITABLE_ROLES, role_perms
     rows = [[role, p] for role in sorted(EDITABLE_ROLES) for p in sorted(role_perms(db, role))]  # live matrix (edits included)
     audit(db, a.handle, "roles.export", f"{len(rows)} grants"); db.commit()
-    return _csv(rows, ["role", "permission"], "vibeloop-role-permissions.csv")
+    return _csv(rows, ["role", "permission"], "loopvib-role-permissions.csv")
 
 
 class WarnIn(BaseModel): reason: str = Field(min_length=5, max_length=300)

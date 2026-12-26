@@ -1,7 +1,10 @@
 // R114 port: the moving drawings (lib/momentArt + components/MomentArt), OFF behind features.momentArt.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { finalFrame, framesOf, layerXml, sceneOf } from '../src/lib/momentArt';
-const at = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
+const at = (p: string) => __RFS(new URL(p, import.meta.url), 'utf8');
 const KEYS = new Set(JSON.parse(at('../src/lib/motionCatalogue.json')).map((r: any) => r.key));
 const comp = at('../src/components/MomentArt.tsx');
 
@@ -37,7 +40,7 @@ test('every wired key is in the catalogue and has a drawing', () => {
 test('app motion places marked "not applicable": real keys, one reason each, and none of them is used in the app', async () => {
   const { MOTION_NOT_APPLICABLE } = await import('../src/lib/motionNotApplicable.ts'); const { readdirSync } = await import('node:fs');
   const src = new URL('../src/', import.meta.url); const all = MOTION_NOT_APPLICABLE.flatMap(x => x.keys);
-  const text = (readdirSync(src, { recursive: true }) as string[]).filter(f => f.endsWith('.tsx')).map(f => readFileSync(new URL(f, src), 'utf8')).join('\n');
+  const text = (readdirSync(src, { recursive: true }) as string[]).filter(f => f.endsWith('.tsx')).map(f => __RFS(new URL(f, src), 'utf8')).join('\n');
   assert.equal(new Set(all).size, all.length); for (const x of MOTION_NOT_APPLICABLE) assert.ok(x.why.length > 20 && x.keys.length);
   for (const k of all) { assert.ok(KEYS.has(k), k); assert.ok(!text.includes(`'${k}'`) && !text.includes(`"${k}"`), k); }
 });

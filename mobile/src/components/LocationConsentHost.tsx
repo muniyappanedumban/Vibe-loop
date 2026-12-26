@@ -1,5 +1,6 @@
 // R144 (shapes vibeloop2 abf0c7cd8): at sign-in and at an account switch, ask once with OUR words before the phone's prompt.
 // Nothing is read or sent without a yes. Strict OFF: features.location_consent === true (server 404 while off).
+import { t as $t } from '../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { askPlace } from '../lib/placePerm';
 import { Text, View } from 'react-native';
@@ -53,16 +54,16 @@ export function LocationConsentHost() {
     if ((choice === 'approx' || choice === 'precise') && mine()) { const r = await askPlace(require('expo-location')).catch(() => null); if (r?.granted) send(who, choice, 'login').catch(() => {}); }
   };
   if (!ask || papers) return null;
-  return <MoModal transparent animationType="fade" visible onRequestClose={() => decide('later')}>
+  return <MoModal low transparent animationType="fade" visible onRequestClose={() => decide('later')}>
     <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.45)', justifyContent: 'flex-end' }}>
       <View style={{ backgroundColor: C.surface, padding: S.lg, borderTopLeftRadius: 20, borderTopRightRadius: 20 }} accessibilityViewIsModal>
-        <Text style={T.h3} accessibilityRole="header">Use your location?</Text>
+        <Text style={T.h3} accessibilityRole="header">{$t("app.components.LocationConsentHost.use_your_location", "Use your location?")}</Text>
         <Text style={[T.body, { marginVertical: S.sm }]}>{locationNotice(precise)}</Text>
         {err ? <Text style={[T.small, { color: C.danger, marginBottom: S.sm }]} accessibilityLiveRegion="assertive">{err}</Text> : null}
-        <Btn title="Approximate (about 1 km)" disabled={busy} onPress={() => decide('approx')} />
-        {precise ? <Btn kind="ghost" title="Precise" disabled={busy} onPress={() => decide('precise')} style={{ marginTop: S.sm }} /> : null}
-        <Btn kind="ghost" title="Don’t use my location" disabled={busy} onPress={() => decide('none')} style={{ marginTop: S.sm }} />
-        <Btn kind="ghost" title="Not now" disabled={busy} onPress={() => decide('later')} style={{ marginTop: S.sm }} />
+        <Btn title={$t("app.components.LocationConsentHost.approximate_about_1_km", "Approximate (about 1 km)")} disabled={busy} onPress={() => decide('approx')} />
+        {precise ? <Btn kind="ghost" title={$t("app.components.LocationConsentHost.precise", "Precise")} disabled={busy} onPress={() => decide('precise')} style={{ marginTop: S.sm }} /> : null}
+        <Btn kind="ghost" title={$t("app.components.LocationConsentHost.don_t_use_my_location", "Don’t use my location")} disabled={busy} onPress={() => decide('none')} style={{ marginTop: S.sm }} />
+        <Btn kind="ghost" title={$t("app.components.LocationConsentHost.not_now", "Not now")} disabled={busy} onPress={() => decide('later')} style={{ marginTop: S.sm }} />
       </View>
     </View>
   </MoModal>;
@@ -78,7 +79,7 @@ export function LocationChoiceCard() {
     try { await call('PUT', '/me/location-consent', { choice: c, noticeVersion: NOTICE_VERSION }); if (useSession.getState().activeId !== who) return; setNow(c); if (c !== 'none') await askPlace(require('expo-location')).catch(() => null); }
     catch (e: any) { setErr(e?.message || 'Not changed. Try again.'); } finally { setBusy(false); } };
   const opts: [Choice, string][] = [['none', 'Off'], ...(on ? [['approx', 'Approximate'] as [Choice, string]] : []), ...(on && precise ? [['precise', 'Precise'] as [Choice, string]] : [])];
-  return <Card style={{ marginBottom: S.sm }}><Text style={T.h3}>My location</Text><Text style={T.small}>{locationNotice(precise)}</Text>
+  return <Card style={{ marginBottom: S.sm }}><Text style={T.h3}>{$t("app.components.LocationConsentHost.my_location", "My location")}</Text><Text style={T.small}>{locationNotice(precise)}</Text>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginTop: S.sm }}>{opts.map(([c, l]) => <Chip key={c} label={l} active={now === c || (c === 'none' && now === null)} onPress={() => pick(c)} />)}</View>
     {err ? <Text style={[T.small, { color: C.danger }]} accessibilityLiveRegion="assertive">{err}</Text> : null}</Card>;
 }

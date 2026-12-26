@@ -5,6 +5,8 @@ import copy
 from .config import IS_PROD as _IS_PROD  # ENT-02: staff MFA is required by default in production
 from fastapi import HTTPException
 from .v2common import LENS_KEYS
+from .social_engines import SETTINGS as _SOCIAL
+from .engines27 import SETTINGS as _LIVE
 
 FEED_TABS = ["forYou", "circle", "trending", "fresh", "mood", "interests"]
 LEGACY_TABS = {"following": "circle", "nearby": "trending"}  # names saved by older admin builds
@@ -22,6 +24,13 @@ def _s(path, module, label, type, default, enforced=False, help="", **kw):
 SETTINGS = [
     # ---------------- Glow ----------------
     _s("defaults.glow.privateProfile", "glow", "New profiles are private", "bool", False, help="Default for new accounts; users can change it."),
+    _s("defaults.travel.routeModes", "glow", "Trip story maker: ways of travelling", "multi", ["car", "bike", "train", "bus", "flight", "walk", "boat", "metro", "cycle", "auto"], True, "features.routeStory: each way can be switched off here.", options=["car", "bike", "train", "bus", "flight", "walk", "boat", "metro", "cycle", "auto"]),
+    _s("defaults.travel.routeCards", "glow", "Trip story maker: story cards", "multi", ["board", "days", "photos", "ticket", "stamps", "totals", "crew", "notes", "rain", "hideHome", "pace", "night", "summit", "tolls", "tunnels", "weather", "abroad", "tides", "states", "checkpost", "steps", "bends", "clips", "stopBell"], True, "features.routeStory: station board, day strip, photo strip, ticket cover, stamps, totals, who came, own notes, rain and roads, hide home, pace, night look; with tripFacts also height, tolls, tunnels, weather, time abroad, tides, states, checkposts, steps, bends, clips, stop bell. Each can be switched off.", options=["board", "days", "photos", "ticket", "stamps", "totals", "crew", "notes", "rain", "hideHome", "pace", "night", "summit", "tolls", "tunnels", "weather", "abroad", "tides", "states", "checkpost", "steps", "bends", "clips", "stopBell"]),
+    _s("defaults.map.markKinds", "glow", "People's map marks: kinds", "multi", ["ramp", "litStreet", "shade", "toiletClean", "water"], True, "features.peopleMarks: ramps, lit streets, shade walks, clean toilets, drinking water.", options=["ramp", "litStreet", "shade", "toiletClean", "water"]),
+    _s("limits.teenQuietFrom", "hush", "Teen quiet hours: from (hour, India time)", "int", 22, True, "features.teenQuiet: no 1:1 messages to under-18s from non-mutual followers at night.", min=0, max=23),
+    _s("limits.teenQuietTo", "hush", "Teen quiet hours: until (hour, India time)", "int", 6, True, "features.teenQuiet", min=0, max=23),
+    _s("limits.routeStoryStops", "glow", "Trip story maker: most stops", "int", 20, True, "features.routeStory (owner 21 Dec).", min=2, max=30),
+    _s("limits.routeStoryVideos", "glow", "Trip story video: most a day", "int", 3, True, "features.routeStoryVideo (owner 21 Dec).", min=0, max=20),
     _s("defaults.glow.whoCanComment", "glow", "Default: who can comment", "enum", "everyone", options=["everyone", "followers", "nobody"]),
     _s("limits.blinkHours", "glow", "Blink (story) max duration (hours)", "enum", 24, True, "Longest timer a Blink may use.", options=[1, 6, 12, 24]),
     _s("limits.contactLooksDay", "global", "Find people by number: searches a day per person", "int", 5, True, "features.contactMatch. Low on purpose: it stops somebody trying out numbers.", min=1, max=50),
@@ -144,7 +153,7 @@ SETTINGS = [
     _s("defaults.hush.typing", "hush", "Default: typing indicators on", "bool", True),
     _s("defaults.hush.fadeTimer", "hush", "Default fade timer", "enum", "off", options=["off", "1h", "24h", "7d"]),
     _s("limits.autoEditMinutes", "glow", "Automatic edits: minutes of video a month (free)", "int", 0, True, "R49. 0 = none without a plan.", min=0, max=6000),
-    _s("limits.autoEditMinutesPlus", "glow", "Automatic edits: minutes of video a month (plan with auto_edits)", "int", 120, True, min=0, max=60000),
+    _s("limits.autoEditMinutesPlus", "glow", "Automatic edits: minutes of video a month (plans that include them)", "int", 120, True, min=0, max=60000),
     _s("limits.fadeMinSec", "hush", "Chat privacy mode: shortest removal time (s)", "int", 3600, True, "Options are 1 h / 24 h / 7 d; only those inside min…max are offered (R44).", min=3600, max=604800),
     _s("limits.fadeMaxSec", "hush", "Chat privacy mode: longest removal time (s)", "int", 604800, True, min=3600, max=604800),
     _s("defaults.hush.screenshotProtection", "hush", "Screenshot protection offered in Hush chats", "bool", False, True,
@@ -282,18 +291,37 @@ SETTINGS = [
     _s("access.forceUpdate", "global", "Force update", "bool", False, True),
     _s("access.latestAppVersion", "global", "Latest app version (optional update)", "version", "0.0.0", False, "Apps older than this see a dismissible 'update available' note (EM-17-146). Use Minimum + Force update for required updates."),
     _s("access.updateMessage", "global", "Optional update message", "str", "A new version of LoopVib is available.", maxLen=160),
+    _s("limits.askTownDay", "hush", "Ask my town: questions one person can ask in a day", "int", 3, True, min=1, max=50),
+    _s("limits.askTownTell", "hush", "Ask my town: most people told about one question", "int", 20, True, min=1, max=200),
+    _s("limits.askTownTellDay", "hush", "Ask my town: most questions one person is told about in a day", "int", 3, True, min=1, max=50),
+    _s("limits.askTownHours", "hush", "Ask my town: hours a question stays open", "int", 24, True, min=1, max=168),
+    _s("limits.nearNowHours", "glow", "Right now nearby: posts of the last hours", "int", 3, True, min=1, max=24),
+    _s("limits.cartMinutes", "global", "My cart is here: longest time it stays on (minutes)", "int", 480, True, min=15, max=720),
+    _s("limits.cutHours", "hush", "Is it only my house: hours a report counts", "int", 8, True, min=1, max=48),
+    _s("limits.cutsShowFrom", "hush", "Is it only my house: show the number from how many homes on", "int", 3, True, min=2, max=50),
+    _s("limits.cutsBackFrom", "hush", "Is it only my house: how many must say it is back", "int", 3, True, min=1, max=50),
+    _s("limits.bloodGapDays", "hush", "Blood help: days since the last time before a person is asked again", "int", 120, True, min=56, max=365),
+    _s("limits.elderLateMinutes", "hush", "Medicine check: minutes before the family is told", "int", 45, True, min=10, max=240),
+    _s("limits.bestTimeLeast", "glow", "Best time to post: fewest people in an hour before it is shown", "int", 30, True, min=10, max=1000),
+    _s("limits.crossPostsDay", "glow", "Post once everywhere: posts a day for each app", "int", 2, True, min=1, max=20),
     _s("limits.wordLinksPerDay", "global", "Links by message one creator can send in a day (comment a word)", "int", 200, True, min=0, max=10000),
     _s("limits.commentVideoMaxSec", "global", "Longest video reply in comments (seconds)", "int", 30, False, min=5, max=120),
     _s("limits.autoHideReports", "global", "Auto-hide a post after N reports (0 = off)", "int", 5, True, min=0, max=1000),
 ]
+SETTINGS += [_s(p, m, label, kind, d, True, h, **more) for p, m, label, kind, d, h, more in _SOCIAL + _LIVE]      # the social engines (owner 26 Dec): each engine's own values
 # R96 (owner: everything admin-controlled) — vibeloop5's lane; defaults equal the old constants, bounds keep them sane
 SETTINGS += [
     _s("limits.supportReopenDays", "global", "Days a closed support ticket can be reopened", "int", 7, True, "R96: was REOPEN_DAYS", min=1, max=60),
     _s("limits.inviteFriends", "global", "Invite rewards: friends needed for the gift", "int", 3, True, "features.inviteRewards. A ring around the profile photo, never money.", min=1, max=50),
+    _s("limits.invitePointsPer", "global", "Invite points: points per friend who really joined", "int", 10, True, "features.invitePoints (idea 9). Points only, never cash.", min=1, max=1000),
+    _s("limits.invitePointsAdCredit", "global", "Invite points: points for one ad credit", "int", 50, True, "features.invitePoints. The admin gives the credit by hand.", min=1, max=100000),
+    _s("limits.invitePointsPartyExtra", "global", "Invite points: points for one Party extra", "int", 30, True, "features.invitePoints. The admin gives the extra by hand.", min=1, max=100000),
     _s("limits.inviteActiveDays", "global", "Invite rewards: days a friend must use LoopVib before they count", "int", 7, True, "Their account must be at least this many days old too.", min=3, max=60),
     _s("limits.friendRequestsDay", "hush", "Friend requests a day per person", "int", 20, True, "features.findRequest: one request with a few words. It stops one person asking everybody.", min=1, max=200),
     _s("limits.profileLinks", "global", "Links on a profile, most", "int", 3, True, "Links a person already has stay until they save them again.", min=0, max=3),
     _s("limits.inviteMonth", "global", "Invite rewards: most friends that count per person a month", "int", 10, True, "Against fake accounts.", min=1, max=100),
+    _s("limits.rajiBonusPerFriend", "global", "RAJI: extra uses a day for each real friend invited", "int", 2, True, "Switch rajiInviteBonus. Never money.", min=1, max=50),
+    _s("limits.rajiBonusMost", "global", "RAJI: most extra uses a day from invites", "int", 10, True, "Cap for rajiInviteBonus.", min=1, max=500),
     _s("limits.waImportMb", "hush", "Old chat import: largest file (MB)", "int", 1024, True, "features.waImport. The file is read on the person's phone and never sent here.", min=5, max=1024),
     _s("limits.waImportMedia", "hush", "Old chat import: allow photos, videos and voice messages", "bool", True, True, "OFF = only the words."),
     _s("limits.bizBroadcastsPerDay", "global", "Broadcasts a business may send a day", "int", 2, True, "R163: against spam", min=1, max=10),
@@ -317,6 +345,8 @@ for _n in range(2, 19):  # add-on batches contribute their own switches
     except ModuleNotFoundError: pass
 from .addons.addon_settings_sessions import SETTINGS as _SES  # noqa: E402  R155
 SETTINGS += _SES
+from .engines26 import CHOICES as _E26C, LIMITS as _E26L
+SETTINGS += [_s(p, m, w, "int", d, True, min=lo, max=hi) for p, m, w, d, lo, hi in _E26L] + [_s(p, m, w, t, d, True, **({"options": o} if o else {})) for p, m, w, t, d, o in _E26C]      # the engines of 26 Dec
 # R50 Smart Filters, per mode (vibeloop5): a collection shows in Hush / Glow only where that mode has it on (all OFF by default).
 def _rate_settings():
     """R96 write-rate table (vibeloop2): every write bucket's per-person and per-IP limit is an admin key, kept inside a security floor/ceiling."""

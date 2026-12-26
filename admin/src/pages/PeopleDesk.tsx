@@ -4,6 +4,7 @@ import { districtText } from '../adZoneForm';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { useApi, loadError } from '../api';
+import { Off } from '../TurnOn';
 import { TileCredit, TileLayer, useMapTiles } from './MapTiles';
 import { bubble, H, INDIA, STATE_AT, toXY, W } from '../mapShapes';
 import { RANGES, rangeOf, indiaDay, count, NOT_COUNTED_NAMES, rupees, profitOf, SITE_NAMES, daysIn, type Overview, type Visits, type Parts } from '../peopleDesk';
@@ -23,7 +24,7 @@ export function PeopleDesk() {
   const geo = useApi<{ code: string; name: string }[]>('/geo/states'); const stateName = (k: string) => geo.data?.find(x => x.code === k)?.name ?? k;
   const tiles = (rows: [string, number | null | undefined, string?][]) => <div className="kpis">{rows.map(([l, v, s]) => <Kpi key={l} label={l} value={count(v)} sub={s} />)}</div>;
   return <div className="grid" style={{ gap: 14 }}>
-    <div className="row" role="tablist" aria-label="People and money">{TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={'btn sm' + (tab === k ? '' : ' ghost')} onClick={() => setTab(k)}>{l}</button>)}</div>
+    <div className="row" role="tablist" aria-label="People and money">{TABS.filter(([k]) => !res.off || k === tab || ['overview', 'parts', 'web', 'profit'].includes(k)).map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={'btn sm' + (tab === k ? '' : ' ghost')} onClick={() => setTab(k)}>{l}</button>)}</div>
     {tab !== 'more' && tab !== 'later' && tab !== 'profit' ? <div className="row" style={{ flexWrap: 'wrap' }}>
       <label className="small">Days <select value={kind} onChange={e => setKind(e.target.value)}>{RANGES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
       {kind === 'custom' ? <><label className="small">From <input type="date" max={today} value={a} onChange={e => setA(e.target.value)} /></label><label className="small">To <input type="date" max={today} value={b} onChange={e => setB(e.target.value)} /></label></> : null}
@@ -31,7 +32,7 @@ export function PeopleDesk() {
       <span className="muted small">{r.first === r.last ? r.first : `${r.first} to ${r.last}`}{state && tab !== 'web' ? ` · ${state}` : ''}</span>
     </div> : null}
     {badDates ? <p className="small" role="alert">Choose a first and a last day, not after today and at most a year apart. Showing the last 30 days until then.</p> : null}
-    {tab === 'web' ? <WebVisits first={r.first} last={r.last} /> : tab === 'parts' ? <PartsTab r={r} state={state} /> : tab === 'profit' ? <Profit /> : res.error ? <p className="errbox" role="alert">{loadError(new Error(res.error))}</p> : !d ? <p className="muted">Loading…</p> : d.tooSmall ? <p className="note" role="status">Fewer than {d.floor} accounts here, so no numbers are shown for it by itself. They are counted under Other in Places and in the all-India numbers.</p> : <>
+    {tab === 'web' ? <WebVisits first={r.first} last={r.last} /> : tab === 'parts' ? <PartsTab r={r} state={state} /> : tab === 'profit' ? <Profit /> : res.error ? <Off r={res} title="People desk" /> : !d ? <p className="muted">Loading…</p> : d.tooSmall ? <p className="note" role="status">Fewer than {d.floor} accounts here, so no numbers are shown for it by itself. They are counted under Other in Places and in the all-India numbers.</p> : <>
       {tab === 'overview' ? <>
         {tiles([['All accounts', d.accounts.all], ['New today', d.accounts.newToday], ['New in 7 days', d.accounts.new7], ['New in 30 days', d.accounts.new30], ['New in the chosen days', d.accounts.newInRange],
           ['Using the app now', d.active.now, 'last 5 minutes'], ['Active today', d.active.today], ['Active in 7 days', d.active.last7], ['Active in 30 days', d.active.last30], ['Active in the chosen days', d.active.inRange],
@@ -75,7 +76,7 @@ function PlacesMap({ by }: { by: Record<string, number> }) {
 
 function WebVisits({ first, last }: { first: string; last: string }) {
   const { Card, Kpi } = KIT; const v = useApi<Visits>(`/admin/site/visits?first=${first}&last=${last}`); const d = v.data;
-  if (v.error) return <p className="errbox" role="alert">{loadError(new Error(v.error))}{/switched off/.test(loadError(new Error(v.error))) ? ' The switch is "Website visit counter".' : ''}</p>;
+  if (v.error) return <Off r={v} title="Website visit counter" />;
   if (!d) return <p className="muted">Loading…</p>;
   return <>
     <div className="kpis"><Kpi label="Landing website: pages opened" value={count(d.total.landing)} /><Kpi label="Ads Manager website: pages opened" value={count(d.total.ads)} /></div>
@@ -102,7 +103,7 @@ function Profit() {
 function PartsTab({ r, state }: { r: { first: string; last: string }; state: string }) {
   const { Card } = KIT; const long = daysIn(r) > 31;
   const v = useApi<Parts>(long ? '/admin/people/parts' : `/admin/people/parts?first=${r.first}&last=${r.last}${state ? `&state=${encodeURIComponent(state)}` : ''}`); const d = v.data;
-  if (v.error) return <p className="errbox" role="alert">{loadError(new Error(v.error))}</p>;
+  if (v.error) return <Off r={v} />;
   if (!d) return <p className="muted">Loading…</p>;
   if (d.tooSmall) return <p className="note" role="status">Fewer than {d.floor} accounts here, so no numbers are shown for it by itself.</p>;
   return <Card title="People who used each part">{long ? <p className="small" role="status">This table covers 31 days at most, so it shows the last 30 days.</p> : null}

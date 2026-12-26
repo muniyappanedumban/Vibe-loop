@@ -121,19 +121,19 @@ OWN_PUSH = {"new_device", "mfa_failed", "password_guessing"}
 QUIET = {"password_wrong": "one wrong password is an everyday slip; many of them are password_guessing, which tells the person",
     "device_renamed": "a name the person gave their own device; nothing about access changes", "sign_out": "a sign-out on that phone, told later: the person just did it, and only their own code can say it", "sign_in": "new devices have their own push", "session_revoked": "the person just did it on a device they hold", "sessions_revoked": "by the person; by staff is pushed", "email_change_failed": "the start was pushed",
          "step_up": "normal use", "step_up_failed": "normal use; 2-step failures have their own alert", "deletion_cancelled": "the person just did it", "appeal_sent": "the person just did it", "appeal_decided": "notify() pushes it",
-         "restricted": "shown in Account standing", "account_mode": "not a security change", "account_deactivated": "the person just did it; its push tokens are removed", "account_reactivated": "a sign-in, which has its own alert", "device_approved": "the request was pushed", "device_denied": "the request was pushed"}
+         "restricted": "shown in Account standing", "account_mode": "not a security change", "profile_change": "the person just did it; it stands in My activity", "settings_change": "the person just did it; it stands in My activity", "account_deactivated": "the person just did it; its push tokens are removed", "account_reactivated": "a sign-in, which has its own alert", "device_approved": "the request was pushed", "device_denied": "the request was pushed"}
 
 
 def kinds_in_code():
     import ast, pathlib
     out, odd = set(), set()
     for p in pathlib.Path(M.__file__).parent.rglob("*.py"):
-        if p.name in ("rights.py", "routes_subs.py", "plan_extras.py", "hood_plus.py", "routes_recon.py", "plan_now.py", "plan_pause.py", "film_songs.py"): continue      # their event()/_event() is another table (hood_plus: a town's event; routes_recon: a payment session's history; plan_now, plan_pause: a subscription's; film_songs: a song's rights)
+        if p.name in ("rights.py", "routes_subs.py", "plan_extras.py", "hood_plus.py", "routes_recon.py", "plan_now.py", "plan_pause.py", "film_songs.py", "play_billing.py"): continue      # their event()/_event() is another table (hood_plus: a town's event; routes_recon: a payment session's history; plan_now, plan_pause, play_billing: a subscription's; film_songs: a song's rights)
         for n in ast.walk(ast.parse(p.read_text())):
             if isinstance(n, ast.Call) and len(n.args) >= 3 and (n.func.id if isinstance(n.func, ast.Name) else "") in ("event", "sec_event", "_event"):
                 vals = [x.value for x in ast.walk(n.args[2]) if isinstance(x, ast.Constant) and isinstance(x.value, str)]
                 if vals: out |= set(vals)
-                elif p.name not in ("routes_recovery.py", "routes_trust.py", "routes_password.py"): odd.add(p.name)      # thin wrappers passing their own argument on
+                elif p.name not in ("routes_recovery.py", "routes_trust.py", "routes_password.py", "routes_security.py"): odd.add(p.name)      # thin wrappers passing their own argument on
     return out, odd
 
 
@@ -313,3 +313,48 @@ def test_unit_there_is_one_place_that_sends(tmp_path):
     at = senders(pathlib.Path(M.__file__).parent); assert at == {("push.py", "_ask_expo"), ("push.py", "_farewell"), ("routes_integrations.py", "test_expo")}, at
     for code in ("def f():\n httpx.post(EXPO_URL)", "def f():\n httpx.post(push.EXPO_URL)", "async def f():\n await c.post(url=push.EXPO_URL)", "def f():\n httpx.post('https://exp.host/--/api/v2/push/send')"):
         p = tmp_path / "x.py"; p.write_text(code); assert senders(None, [p]) == {("x.py", "f")}, code
+
+
+def test_safety_alerts_also_go_by_mail_to_a_confirmed_address_when_switched_on(client, riya, monkeypatch):
+    """A new sign-in and a change to how the account is protected: one mail each, five an hour at most, no device, code or address in it. OFF, or an address nobody confirmed: none."""
+    from app import config, security_push as SP
+    from app.config_resolver import BASE
+    from app.providers import smtp
+    from app.routes_security import event
+    monkeypatch.undo()      # the real hourly limit
+    assert BASE["features"]["securityMail"] is False
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setattr(push, "_submit", lambda f, *a: f(*a))
+    out = []; monkeypatch.setattr(smtp, "config", lambda db: {"host": "x"}); monkeypatch.setattr(smtp, "send_note", lambda c, **k: out.append(k) or {"ok": True})
+    def happens(kind, ok=True):
+        with SessionLocal() as db:
+            u = db.get(M.User, "usr_riya"); u.email_verified = ok; event(db, u, kind, "Pixel 9 of Meera", "10.0.0.7"); db.commit(); return u.email
+    happens("new_device"); happens("2fa_off"); assert out == []                                   # the switch is off
+    monkeypatch.setitem(BASE["features"], "securityMail", True)
+    happens("new_device", ok=False); assert out == []                                             # not a confirmed address
+    to = happens("new_device"); happens("2fa_off")
+    assert [m["to"] for m in out] == [to, to] and out[0]["subject"] == "LoopVib: " + SP.NEW_DEVICE[0] and "Two-factor sign-in was turned off" in out[1]["body"]
+    assert not any(w in m["body"] for m in out for w in ("Pixel", "Meera", "10.0.0", to))
+    happens("sign_in"); assert len(out) == 2                                                      # an ordinary sign-in is no alarm
+    for _ in range(8): happens("new_device")
+    assert len([m for m in out if m["subject"].endswith(SP.NEW_DEVICE[0])]) == push.SECURITY_PER_HOUR
+
+
+def test_a_safety_mail_that_fails_is_kept_and_tried_again_without_the_address(client, riya, monkeypatch):
+    from app import config, deadletter as DL
+    from app.config_resolver import BASE
+    from app.providers import smtp
+    from app.routes_security import event
+    monkeypatch.undo(); monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setattr(push, "_submit", lambda f, *a: f(*a)); monkeypatch.setitem(BASE["features"], "securityMail", True)
+    out, up = [], [False]; monkeypatch.setattr(smtp, "config", lambda db: {"host": "x"})
+    monkeypatch.setattr(smtp, "send_note", lambda c, **k: out.append(k) or ({"ok": True} if up[0] else {"ok": False, "message": f"450 {k['to']} later"}))
+    with SessionLocal() as db: u = db.get(M.User, "usr_riya"); u.email_verified = True; to = u.email; event(db, u, "new_device", "Pixel 9", "10.0.0.7"); db.commit()
+    def letter():
+        with SessionLocal() as db: return db.query(DL.DeadLetter).filter_by(source="mail").one()
+    def due():
+        with SessionLocal() as db: db.query(DL.DeadLetter).filter_by(source="mail").one().next_at = 0; db.commit(); DL.run_once(db)
+    d = letter(); assert d.status == "open" and to not in str(d.payload) + d.error and len(out) == 1
+    due(); assert (letter().status, letter().attempts, len(out)) == ("open", 1, 2)                  # still down: later again
+    up[0] = True; due(); assert letter().status == "done" and out[-1]["to"] == to and "When: " in out[-1]["body"]
+    due(); assert len(out) == 3                                                                      # sent once, not again
+    with SessionLocal() as db: x = db.query(DL.DeadLetter).filter_by(source="mail").one(); x.status = "open"; db.get(M.User, "usr_riya").email_verified = False; db.commit()
+    due(); assert letter().status == "dropped" and len(out) == 3                                     # nobody to tell any more

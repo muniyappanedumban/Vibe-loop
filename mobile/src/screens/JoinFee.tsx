@@ -2,6 +2,8 @@
 // The server decides everything: lib/api opens this page at a 403 join_fee, and it leaves only when GET /me/join says the account is open.
 // Coming back from the payment page proves nothing, so the page asks the server again. Help, my data, deleting the account and leaving work
 // before paying too; the server keeps the list of what stays free.
+import { FirstLine } from '../components/Glyph';
+import { linkInk } from '../lib/linkInk';
 import { vfs, vsp } from '../theme/tokens';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, AppState, Linking, Pressable, Text, View } from 'react-native';
@@ -19,8 +21,10 @@ import { call, useGate, useSession } from '../lib/api';
 import { signOut } from '../lib/sync';
 import { t as $t, useConfig } from '../lib/config';
 import { PayMethods } from './Money2';
+import { DirectFor } from '../components/DirectPay';
 import { inr, joinStep, placeReady, textsDone, timeLeft, type Join, type JoinStep, type JoinText } from '../lib/joinFee';
 import { joinMine, keepJoinMine, readJoin } from '../lib/joinMine';
+import { paySay, payTitle, phaseOf } from '../lib/paySay';
 const K = 'app.screens.JoinFee.';
 
 const CHECK_MS = 5000, CHECKS = 24;      // every 5 seconds, 2 minutes at most; after that when the person comes back or taps
@@ -40,7 +44,7 @@ function Line({ name, value, strong }: { name: string; value: string; strong?: b
   return <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: vsp(6) }}><Text style={[T.body, { flexShrink: 1 }]}>{name}</Text><Text style={[T.body, { fontWeight: strong ? '800' : '600', textAlign: 'right', flexShrink: 1 }]}>{value}</Text></View>;
 }
 function Point({ words }: { words: string }) {
-  return <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', paddingVertical: vsp(5) }}><Icon name="check" size={18} color={C.violet} /><Text style={[T.body, { flex: 1 }]}>{words}</Text></View>;
+  return <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', paddingVertical: vsp(5) }}><FirstLine of={T.body.fontSize}><Icon name="check" size={18} color={C.violet} /></FirstLine><Text style={[T.body, { flex: 1 }]}>{words}</Text></View>;
 }
 
 export function JoinFee({ navigation }: any) {
@@ -96,6 +100,7 @@ export function JoinFee({ navigation }: any) {
   const help = (subject: string) => navigation.navigate('ContactSupport', { subject });
 
   if (!j || !step || step === 'home' || step === 'stopped') return <Screen><Header title={$t(K + 'title', 'Join LoopVib')} back={false} /><LoadState loading={!err} err={err} onRetry={load} /></Screen>;
+  const ph = phaseOf({ status: j.pay?.status === 'created' || j.pay?.status === 'unknown' ? 'pending' : j.pay?.status, phase: j.pay?.phase, canRetry: !!j.pay?.payUrl }), say = paySay({ id: j.pay?.orderId ?? '', amount, phase: ph }, $t, inr);      // the words of the payment page, here too
   const second = j.kind === 'second', name = second ? $t(K + 'fee_second', 'Verification for another account') : $t(K + 'fee_join', 'Verification amount');
   const at = ['birth', 'id', 'parent', 'place', 'check'].includes(step) ? 1 : 2;
 
@@ -158,7 +163,7 @@ export function JoinFee({ navigation }: any) {
         return <View key={key(t)} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
           <Pressable disabled={t.accepted} onPress={() => setTicked(x => ({ ...x, [key(t)]: !x[key(t)] }))} accessibilityRole="checkbox" accessibilityState={{ checked: on, disabled: t.accepted }} aria-checked={on} accessibilityLabel={`${$t(K + 'agree', 'I have read and agree to')}: ${t.title}`} style={{ width: 44, minHeight: 48, justifyContent: 'center' }}>
             <View style={{ width: 24, height: 24, borderRadius: 7, borderWidth: 2, borderColor: on ? C.violet : C.inkSoft, backgroundColor: on ? C.violet : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{on ? <Icon name="check" size={16} color={C.surface} /> : null}</View></Pressable>
-          <Pressable onPress={() => { void openText(t); }} accessibilityRole="link" style={{ flex: 1, minHeight: 48, justifyContent: 'center' }}><Text style={T.body}>{$t(K + 'agree', 'I have read and agree to')} <Text style={{ color: C.violet, fontWeight: '700' }}>{t.title}</Text></Text></Pressable></View>; })}</View> : null}
+          <Pressable onPress={() => { void openText(t); }} accessibilityRole="link" style={{ flex: 1, minHeight: 48, justifyContent: 'center' }}><Text style={T.body}>{$t(K + 'agree', 'I have read and agree to')} <Text style={{ color: linkInk(), fontWeight: '700' }}>{t.title}</Text></Text></Pressable></View>; })}</View> : null}
       <View style={{ marginTop: S.md }}><PayMethods /></View>
       <Btn title={`${$t(K + 'pay', 'Pay')} ${inr(amount)}`} disabled={busy || !textsDone(j.texts, ticked)} onPress={pay} style={{ marginTop: S.md }} />
       {!textsDone(j.texts, ticked) ? <Text style={[T.small, { marginTop: 6 }]}>{$t(K + 'tick_first', 'Tick the texts above first.')}</Text> : null}
@@ -166,18 +171,20 @@ export function JoinFee({ navigation }: any) {
 
     {step === 'waiting' ? <><Card style={{ alignItems: 'center', gap: 10, paddingVertical: vsp(24) }}>
         <RupeeSpinner motionKey="both.paying" />
-        <View accessibilityLiveRegion="polite" style={{ alignItems: 'center', gap: 6 }}><Text style={[T.h2, { textAlign: 'center' }]}>{$t(K + 'waiting', 'Waiting for the bank')}</Text>
-          <Text style={[T.body, { textAlign: 'center' }]}>{$t(K + 'waiting_sub', 'We open your account only when the payment company has told our server.')}</Text></View>
+        <View accessibilityLiveRegion="polite" style={{ alignItems: 'center', gap: 6 }}><Text style={[T.h2, { textAlign: 'center' }]}>{payTitle(ph, $t)}</Text>
+          <Text style={[T.body, { textAlign: 'center' }]}>{say}</Text></View>
         {j.pay?.testMode ? <Text style={[T.small, { color: C.warn }]}>{$t(K + 'test', 'Test mode. No real money moves.')}</Text> : null}
-        {left ? <Text style={[T.body, { fontWeight: '700', fontVariant: ['tabular-nums'], textAlign: 'center' }]}>{left === '0:00' ? $t(K + 'time_over', 'The payment page is closed. If you paid, we still find it or it comes back to you.') : `${$t(K + 'time_left', 'The payment page stays open for')} ${left}`}</Text> : null}
+        {left && ph !== 'late' ? <Text style={[T.body, { fontWeight: '700', fontVariant: ['tabular-nums'], textAlign: 'center' }]}>{left === '0:00' ? $t(K + 'time_over', 'The payment page is closed. If you paid, we still find it or it comes back to you.') : `${$t(K + 'time_left', 'The payment page stays open for')} ${left}`}</Text> : null}
       </Card>
-      <Card style={{ marginTop: S.md }}><Point words={$t(K + 'can_close', 'You can close the app. Nothing is lost.')} /><Point words={$t(K + 'not_twice', 'You can’t be charged twice for this.')} /></Card>
+      <Card style={{ marginTop: S.md }}><Point words={$t(K + 'opens', 'Your account opens by itself as soon as the payment is confirmed.')} /><Point words={$t(K + 'can_close', 'You can close the app. Nothing is lost.')} /><Point words={$t(K + 'not_twice', 'You can’t be charged twice for this.')} /></Card>
+      {j.pay && !j.pay.payUrl && (ph === 'unpaid' || ph === 'utr_refused' || !j.pay.phase) ? <DirectFor key={ph} orderId={j.pay.orderId} said onDone={() => { void load(); }} show={show} /> : null}
       {j.pay?.payUrl && left !== '0:00' ? <Btn title={$t(K + 'page_again', 'Open the payment page again')} onPress={() => { void openPage(j.pay!.payUrl); }} style={{ marginTop: S.md }} /> : null}
+      {ph === 'late' ? <Btn title={$t(K + 'again', 'Try again')} onPress={() => setAgain(true)} style={{ marginTop: S.md }} /> : null}
       <Btn kind="ghost" title={$t(K + 'look_again', 'Check again')} disabled={busy} onPress={() => run(async () => { tries.current = 0; await load(); })} style={{ marginTop: S.sm }} /></> : null}
 
     {step === 'failed' ? <><Shake motionKey="both.payment_failed" trigger={j.pay?.orderId}><Card style={{ gap: 6 }}>
-        <View accessibilityLiveRegion="polite"><Text style={T.h2}>{j.pay?.status === 'expired' ? $t(K + 'expired', 'The payment page ran out of time') : $t(K + 'failed', 'The payment didn’t go through')}</Text>
-          <Text style={[T.body, { marginTop: 6 }]}>{$t(K + 'failed_sub', 'Nothing was taken. If your bank shows it anyway, it comes back by itself and we tell you.')}</Text></View></Card></Shake>
+        <View accessibilityLiveRegion="polite"><Text style={T.h2}>{payTitle(ph, $t)}</Text>
+          <Text style={[T.body, { marginTop: 6 }]}>{say}</Text></View></Card></Shake>
       <Btn title={$t(K + 'again', 'Try again')} onPress={() => setAgain(true)} style={{ marginTop: S.md }} /></> : null}
 
     <Section title={$t(K + 'help', 'Need something first?')}><Card>

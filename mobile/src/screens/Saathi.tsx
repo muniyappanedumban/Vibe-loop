@@ -31,7 +31,7 @@ export function Saathi({ navigation, route }: any) {
     start().then(cid => call<SaathiReply>('POST', `/assistant/conversations/${cid}/messages`, { text: t })).then(r => setLines(l => [...l, { from: 'saathi', text: r.text, articles: r.articles, actions: r.actions, offerHandover: r.offerHandover }]))
       .catch(e => { setLines(l => l.map((x, i) => i === at ? { ...x, notSent: true } : x)); setErr(e?.message ?? 'Not sent. Please try again.'); }).finally(() => setBusy(false)); };
   const handover = () => cid && call<any>('POST', `/assistant/conversations/${cid}/handover`, { consent: true }).then(r => setTicket(r.ticket)).catch(e => setErr(e?.message ?? 'Not passed on. Please try again.'));
-  const feedback = (helpful: boolean) => cid && call('POST', `/assistant/conversations/${cid}/feedback`, { helpful, note: '' }).then(() => show('Thanks')).catch(() => {});
+  const feedback = (helpful: boolean) => cid && call('POST', `/assistant/conversations/${cid}/feedback`, { helpful, note: '' }).then(() => show('Thanks')).catch(e => setErr(e?.message ?? 'Not sent. Please try again.'));
   // A new language starts a fresh conversation (the server answers in the conversation's language).
   const pickLang = (k: string) => { if (k === lang) return; setLang(k); setCid(null); setTicket(null); setSure(false); setLines(l => l.slice(0, 1)); };
   const forget = () => cid && call('DELETE', `/assistant/conversations/${cid}`).then(() => navigation.goBack()).catch(e => setErr(e?.message ?? 'Not deleted.'));

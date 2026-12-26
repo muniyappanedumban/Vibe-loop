@@ -3,6 +3,7 @@ import { noted } from '../noted';
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { Off } from '../TurnOn';
 import { reasonOk } from '../simplePlaces';
 import { FIELDS, SWITCHES, loud, rangeChanges, rangeError, type Range } from '../clearSound';
 
@@ -21,10 +22,10 @@ export function ClearSound() {
   return <Card title="Clear sound and picture">
     <p className="muted">What people can use in calls, while editing and while watching. To limit a row to plans, places or people, open it on the Features page.</p>
     {msg ? <p role="status" className="small">{msg}</p> : null}
-    {sw.error ? <p className="muted">{sw.error}</p> : !sw.data ? <p className="muted">Loading…</p> : <table className="tbl"><tbody>{SWITCHES.map(([k, l, d]) => <tr key={k}><td><b>{l}</b><br /><span className="muted small">{d}{k !== 'clearSound' && on(k) && !main ? ' Waiting for the main switch.' : ''}</span></td>
+    {sw.error ? <Off r={sw} /> : !sw.data ? <p className="muted">Loading…</p> : <table className="tbl"><tbody>{SWITCHES.map(([k, l, d]) => <tr key={k}><td><b>{l}</b><br /><span className="muted small">{d}{k !== 'clearSound' && on(k) && !main ? ' Waiting for the main switch.' : ''}</span></td>
       <td><button className={on(k) ? 'btn' : 'btn ghost'} role="switch" aria-checked={on(k)} aria-label={l} disabled={busy} onClick={() => save(`Turn ${on(k) ? 'off' : 'on'}: ${l}.`, reason => api(`/admin/features/center/${k}/switch`, { method: 'PUT', body: { on: !on(k), reason } }), sw.reload)}>{on(k) ? 'On' : 'Off'}</button></td></tr>)}</tbody></table>}
     <h4>Range</h4>
-    {q.error ? <p className="muted">{q.error}</p> : !now || !was ? <p className="muted">Loading…</p> : <>
+    {q.error ? <Off r={q} /> : !now || !was ? <p className="muted">Loading…</p> : <>
       <table className="tbl"><tbody>{FIELDS.map(([k, l, lo, hi, step]) => <tr key={k}><td><label htmlFor={`cs-${k}`}>{l}</label></td><td><input id={`cs-${k}`} type="number" min={lo} max={hi} step={step} value={Number.isNaN(now[k]) ? '' : now[k]} disabled={busy} onChange={e => setNow({ ...now, [k]: e.target.value === '' ? NaN : Number(e.target.value) })} /></td></tr>)}</tbody></table>
       <p className="muted small">100% is the normal sound. 200% is twice the signal, the highest a phone can play without spoiling the voice.</p>
       {bad ? <p role="alert">{bad}</p> : loud(now) ? <p role="alert">Above 150% close to the ear can harm hearing. People see a warning.</p> : null}

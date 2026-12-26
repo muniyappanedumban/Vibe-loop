@@ -50,13 +50,15 @@ def talk_use(db: Session, u: M.User) -> int | None:
     gap = (now - int(v["last"] or 0)) // 1000; v["sec"] += gap if 0 < gap < 60 else 10; v["last"] = now; row.value = v
     return max(0, cap - v["sec"])
 
-EVERY = re.compile(r"\b(every ?day|daily|each day|roz|har din|dinamum)\b", re.I)
-def proposal(text: str, when: str | None) -> dict:
-    """What RAJI will save only after the person's yes: the words, the time it understood, and whether it repeats."""
-    from .rji_auto import parse_when
-    whole = f"{text} {when or ''}"; daily = bool(EVERY.search(whole)); at = (when or "").strip(); spoken = at if not at or re.match(r"(?:at|in|tomorrow|on)\b", at, re.I) else f"at {at}"
-    due = parse_when(spoken or whole, M.now_ms())
-    return {"do": "remind", "text": " ".join(EVERY.sub("", text).split()).strip(" ,.") or text, "when": spoken or None, "dueAt": due, "trigger": "daily" if daily and due else "at"}
+def proposal(text: str, when: str | None, m=None) -> dict:
+    """What RAJI will save only after the person's yes: the words, the time it understood (m: raji_said.Moment, when it was read before), and how it repeats."""
+    from . import raji_said as S
+    now = M.now_ms(); own = None
+    if not m:
+        try: own, m = S.moment(text, now), S.time_of(text, when, now)
+        except S.HourlyRepeat: pass
+    words = (S.trim(own.rest) if own else "") or text      # a time that stood in the words is on its own line of the card
+    return {"do": "remind", "text": words, "when": (when or "").strip() or (S.when_words(m.due, now, "en", m.trigger) if m else None), "dueAt": m.due if m else None, "trigger": m.trigger if m else "at"}
 
 
 # ---------------- marketing helper: only what was counted ----------------
@@ -90,7 +92,34 @@ def ideas(db: Session, uid: str, now: int, n: int) -> list[dict]:
         said = list(db.execute(select(M.Comment.by, M.Comment.text).where(M.Comment.post_id.in_([p.id for p in posts]), M.Comment.by != uid, M.Comment.held.is_(False), M.Comment.at >= since).limit(2000)))
         who = {k: {by for by, t in said if re.search(rx, t or "", re.I)} for k, rx in TOPICS.items()}; k = max(who, key=lambda x: len(who[x]))
         if len(who[k]) >= 3: out.append({"id": f"asked:{k}", "kind": "asked", "title": f"{len(who[k])} people asked about {k}", "text": "Add the answer to your page, so RAJI can offer it as a reply.", "topic": k, "proof": {"people": len(who[k])}})
+    out += more_ideas(db, uid, now, posts)
     return out[:n]
+
+
+def more_ideas(db: Session, uid: str, now: int, posts: list) -> list[dict]:
+    """Owner 21 Dec (keyword algorithm): three more ideas, each only from what LoopVib itself counted. Never a guess about other apps.
+    findable  a recent public post scored low by the keyword engine (content_keywords; only while it has scored the post)
+    topic     the main topic of the posts that got the most views, from the same engine
+    drop      views of the last 7 days fell by 40% or more against the 7 days before (both weeks need 100+ views)"""
+    out = []; from .content_keywords import NS as KWNS
+    kws = {k: (v or {}).get("kw") for k, v in db.execute(select(M.KV.key, M.KV.value).where(M.KV.ns == KWNS, M.KV.key.in_([p.id for p in posts]))).all()} if posts else {}
+    low = [p for p in posts if ((p.canvas or {}).get("signals") or {}).get("keyword", 1) < 0.5]
+    if low:
+        p = low[0]; out.append({"id": f"findable:{p.id}", "kind": "findable", "title": "Help people find a post", "text": f"“{(p.text or '').strip()[:40]}” is hard to find in search. Open it and tap How people find this.", "open": {"screen": "PostDetail", "id": p.id}})
+    by_topic: dict = {}
+    for p in posts:
+        t = (kws.get(p.id) or {}).get("primary")
+        if t: by_topic[t] = by_topic.get(t, 0) + int(p.views or 0)
+    if len(by_topic) >= 2:
+        t = max(by_topic, key=by_topic.get)
+        if by_topic[t] >= 100: out.append({"id": f"topic:{t}", "kind": "topic", "title": f"People watch your posts about {t}", "text": f"{by_topic[t]} views in 30 days. Another post about {t} may do well too."})
+    from sqlalchemy import func
+    from .models_signals import PostView as PV
+    d = lambda k: dt.datetime.fromtimestamp((now - k * DAY) / 1000, dt.timezone.utc).strftime("%Y-%m-%d")  # noqa: E731
+    q = lambda lo, hi: int(db.scalar(select(func.count()).select_from(PV).join(M.Post, M.Post.id == PV.post_id).where(M.Post.author_id == uid, PV.day >= lo, PV.day < hi)) or 0)  # noqa: E731
+    a, b = q(d(7), d(-1)), q(d(14), d(7))
+    if a >= 100 and b >= 100 and a <= 0.6 * b: out.append({"id": f"drop:{now // DAY}", "kind": "drop", "title": "Fewer views this week", "text": f"{a} views this week against {b} the week before. Posting at your usual times and answering comments often helps."})
+    return out
 
 @router.get("/raji/marketing")
 def marketing(u: M.User = Depends(current_user), db: Session = Depends(get_db)):

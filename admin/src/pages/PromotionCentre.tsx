@@ -17,7 +17,9 @@ import { may, type Make } from '../makeSend';
 import { PromoSeen, PromoSummary } from './PromoRules';
 import { NAMES } from '../promoRules';
 import { reachLine } from '../reachLine';
+import { AckPeople } from './AckPeople';
 import type { PromoFull } from '../promoEdit';
+import { codeWord } from '../plainWords';
 
 type Settings = { enabled: boolean; killedAt: number | null; nonSkippable: boolean; maxNonSkipSec: number; nonSkipDailyCap: number; eventCap?: number;
   formats: Record<string, boolean>; promoFormats: string[]; adFormats: string[];
@@ -65,7 +67,7 @@ export function PromotionCentre() {
     <div className="grid">
       <Card title="Promotion Centre" extra={<div className="row wrap">
         {([...steps.map(([k, l]) => [k, l]), ['promotions', 'Promotions'], ['brands', 'Brands'], ['rules', 'Announcement rules'], ['settings', 'Settings']] as [Tab, string][]).map(([k, l]) =>
-          <button key={k} className={'btn sm ' + (tab === k ? 'prism' : 'ghost')} onClick={() => { setTab(k); setMsg(null); }}>{l}</button>)}
+          <button key={k} className={'btn sm ' + (tab === k ? 'prism' : 'ghost')} aria-pressed={tab === k} onClick={() => { setTab(k); setMsg(null); }}>{l}</button>)}
       </div>}>
         <p className="note">{m ? 'Everything LoopVib itself shows or sends. Never in private chats or private groups. Paid business ads stay in Ads Desk.' : 'Our own promotions and in-app messages. Never shown in Hush (in-app messages there are non-commercial only). Paid business ads stay in Ads Desk.'}</p>
         {msg && <div className="note" role="status">{msg}</div>}
@@ -162,10 +164,10 @@ function PromotionsTab({ go }: { go: Go }) {
         <select value={f.brandId} onChange={e => setF({ ...f, brandId: e.target.value, klass: brands.data?.find(b => b.id === e.target.value)?.ownership === 'own' ? 'official' : 'external' })}>
           <option value="">Brand…</option>{brands.data?.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
         <select value={f.klass} onChange={e => setF({ ...f, klass: e.target.value })}>
-          {(own ? ['essential', 'official', 'internal'] : ['external', 'commercial']).map(k => <option key={k}>{k}</option>)}</select>
+          {(own ? ['essential', 'official', 'internal'] : ['external', 'commercial']).map(k => <option key={k} value={k}>{codeWord(k)}</option>)}</select>
         <select value={f.channel} onChange={e => setF({ ...f, channel: e.target.value, format: e.target.value === 'card' ? 'card' : 'toast_top' })}><option value="card">Card</option><option value="inapp">In-app message</option></select>
         <select value={f.format} onChange={e => setF({ ...f, format: e.target.value })}>
-          {(f.channel === 'card' ? ['image', 'video', 'banner', 'card', 'text', 'fullscreen'] : ['toast_top', 'toast_bottom', 'banner', 'card', 'popup', 'fullscreen']).map(x => <option key={x}>{x}</option>)}</select>
+          {(f.channel === 'card' ? ['image', 'video', 'banner', 'card', 'text', 'fullscreen'] : ['toast_top', 'toast_bottom', 'banner', 'card', 'popup', 'fullscreen']).map(x => <option key={x} value={x}>{codeWord(x)}</option>)}</select>
         <input placeholder="Title" value={f.title} onChange={e => setF({ ...f, title: e.target.value })} />
         <input placeholder="Text" value={f.text} onChange={e => setF({ ...f, text: e.target.value })} />
         {f.channel === 'card' && f.format !== 'text' ? <label className="small">Picture or video <input key={f.media ? 'has' : 'none'} type="file" accept="image/*,video/*" onChange={e => { const x = e.target.files?.[0]; if (x) void go(async () => { const u = await uploadFile(x); setF(v => ({ ...v, media: { url: u.url, kind: x.type.startsWith('video/') ? 'video' : 'image' } })); }, 'Uploaded'); }} />{f.media ? ` ${f.media.kind} added` : ''}</label> : null}
@@ -228,6 +230,6 @@ function RulesTab() {
         {r.data!.map(x => <tr key={x.id}><td>{x.title}<div className="muted small">by {x.createdBy}</div></td>
           <td><Pill tone={x.rules.priority === 'security' ? 'red' : 'gray'}>{x.rules.priority}</Pill></td>
           <td>{x.rules.active ? 'active' : 'off'} · v{x.rules.version}{x.rules.requireAck && ' · ack required'}{String(x.rules.once) === 'quarter' ? ' · every 3 months' : String(x.rules.once) === 'always' ? ' · every time' : x.rules.once ? ' · once' : ''}</td>
-          <td>{Object.entries(x.acks).map(([a, n]) => `${a}: ${n.accounts}/${n.devices}`).join(' · ') || '—'}</td></tr>)}
+          <td>{Object.entries(x.acks).map(([a, n]) => `${a}: ${n.accounts}/${n.devices}`).join(' · ') || '—'}{Object.keys(x.acks).length ? <div><AckPeople aid={x.id} title={x.title} acks={x.acks} /></div> : null}</td></tr>)}
       </tbody></table>}</Gate></Card></>;
 }

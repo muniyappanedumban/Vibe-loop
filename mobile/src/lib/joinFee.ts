@@ -1,6 +1,7 @@
 // Joining fee (owner 17 Dec, REST_23 Z; contract .coord/JOIN_API.md; server join_fee.py). The server alone says whether an account is
 // open: nothing here decides that something is paid, and there is no list here of what stays free while an account waits.
-export type JoinPay = { orderId: string; status: 'created' | 'unknown' | 'failed' | 'expired' | 'paid' | 'refunded'; payUrl: string; at: number; testMode?: boolean; /** when this payment page closes */ until?: number | null };
+import { rupees } from './locale';
+export type JoinPay = { orderId: string; status: 'created' | 'unknown' | 'failed' | 'expired' | 'paid' | 'refunded'; payUrl: string; at: number; testMode?: boolean; /** what became of it so far (paySay.ts) */ phase?: string; /** when this payment page closes */ until?: number | null };
 export type JoinText = { slug: string; title: string; version: number; accepted: boolean };
 export type Join = { state: 'open' | 'wait' | 'stopped'; why?: string | null; kind: 'join' | 'second'; need: null | 'birthDate' | 'idProof' | 'place' | 'parentConsent' | 'placeCheck'; /** what need 'place' asks for */ placeFields?: ('state' | 'district' | 'city' | 'pin')[];
   fee: null | { amount: number; gst: number | null; gstPercent: number | null; currency: string; place: string | null; canSayPlace: boolean };
@@ -26,7 +27,7 @@ export function timeLeft(until: number | null | undefined, now: number): string 
 }
 /** The fields of the place step: what has to be filled in, and whether it is. Without a list the state is enough. */
 export const placeReady = (need: readonly string[] | undefined, v: { state: string | null; district: string; city: string; pin: string }) => (need?.length ? need : ['state']).every(f => (f === 'pin' ? /^\d{6}$/.test(v.pin) : f === 'state' ? !!v.state : ((v as any)[f] ?? '').trim().length > 1));
-export const inr = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
+export const inr = (p: number) => rupees(p);
 /** Every text has to be ticked or already accepted before the pay button works. */
 export const textsDone = (texts: JoinText[] | undefined, ticked: Record<string, boolean>) => (texts ?? []).every(t => t.accepted || ticked[`${t.slug}@${t.version}`]);
 /** Asked for after sign-up only where one of the two switches is on; elsewhere the server's 403 join_fee opens the step. */

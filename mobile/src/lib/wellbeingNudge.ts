@@ -7,10 +7,12 @@ import { call, onForgetAccount, useSession } from './api';
 import { onEnter, onLeave, same, scope } from './accountScope';
 import { t, useConfig } from './config';
 import { breakDue, keepBreakTimer, shownMap } from './wellbeingRules';
+import { handyNum, handyOn } from '../handy/store';
 
 const KEY = 'vibeloop-wellbeing-limit-shown'; const on = () => !!useSession.getState().token && (useConfig.getState().cfg.features as any).wellbeing === true;
-export const useWellbeingNudge = create<{ text: string | null; clear: () => void }>(set => ({ text: null, clear: () => set({ text: null }) }));
-let from: number | null = null, away: number | null = null, every = 0, started = false;
+/** eyes: "Rest your eyes" (Handy answers, OFF), 20 seconds of looking far away. The person's own break reminder goes first. */
+export const useWellbeingNudge = create<{ text: string | null; eyes: boolean; clear: () => void }>(set => ({ text: null, eyes: false, clear: () => set({ text: null, eyes: false }) }));
+let from: number | null = null, away: number | null = null, every = 0, started = false, rested = 0;
 const front = () => AppState.currentState === 'active';
 
 export async function refresh() {
@@ -30,8 +32,9 @@ export function startWellbeingNudges() {
     if (from == null || (away != null && !keepBreakTimer(Date.now() - away))) from = Date.now(); away = null; refresh();
   });
   setInterval(() => { if (front()) refresh(); }, 5 * 60_000);
-  setInterval(() => { if (front() && on() && from != null && breakDue(Date.now() - from, every)) { from = Date.now(); useWellbeingNudge.setState({ text: t('wellbeing.break', 'You’ve been here {n} minutes. Time for a short break?').replace('{n}', String(every)) }); } }, 30_000);
+  setInterval(() => { if (front() && on() && from != null && breakDue(Date.now() - from, every)) { from = Date.now(); useWellbeingNudge.setState({ text: t('wellbeing.break', 'You’ve been here {n} minutes. Time for a short break?').replace('{n}', String(every)) }); rested = from; }
+    else if (front() && useSession.getState().token && from != null && handyOn('day-rest-your-eyes') && breakDue(Date.now() - Math.max(from, rested), handyNum('day-rest-your-eyes', 20)) && !useWellbeingNudge.getState().text) { rested = Date.now(); useWellbeingNudge.setState({ eyes: true }); } }, 30_000);
 }
-onLeave(() => { every = 0; from = front() ? Date.now() : null; useWellbeingNudge.setState({ text: null }); });
+onLeave(() => { every = 0; from = front() ? Date.now() : null; useWellbeingNudge.setState({ text: null, eyes: false }); });
 onEnter(() => { refresh(); });
 onForgetAccount(id => { AsyncStorage.getItem(KEY).then(r => { const m = shownMap(r); delete m[id]; return AsyncStorage.setItem(KEY, JSON.stringify(m)); }).catch(() => {}); });

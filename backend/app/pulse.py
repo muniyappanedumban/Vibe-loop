@@ -104,16 +104,17 @@ def overview(days: int = Query(7, ge=1, le=90), a: M.User = Depends(ANA), db: Se
                "postsByKind": dict(db.execute(select(M.Post.kind, func.count()).where(M.Post.at >= since).group_by(M.Post.kind)).all()),
                "blinks": db.scalar(select(func.count()).select_from(M.Spark).where(M.Spark.at >= since)) or 0}
     lat = [d_ - at for at, d_ in db.execute(select(M.ChatMsg.at, func.min(M.MessageReceipt.delivered_at)).join(M.MessageReceipt, M.MessageReceipt.message_id == M.ChatMsg.id)
-                                         .where(M.ChatMsg.at >= since, M.MessageReceipt.delivered_at.isnot(None)).group_by(M.ChatMsg.id, M.ChatMsg.at).limit(20000)).all() if d_ and d_ >= at]
-    sent = db.scalar(select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.at >= since, M.ChatMsg.at <= M.now_ms())) or 0
-    messaging = {"sent": sent, "deliveredShare": round(len(lat) / sent, 4) if sent else None, "deliveryMsP50": _pct(lat, .5), "deliveryMsP95": _pct(lat, .95)}
+                                         .where(M.ChatMsg.at >= since, M.MessageReceipt.delivered_at.isnot(None)).group_by(M.ChatMsg.id, M.ChatMsg.at).order_by(M.ChatMsg.at.desc()).limit(20000)).all() if d_ and d_ >= at]
+    span = (M.ChatMsg.at >= since, M.ChatMsg.at <= now); sent = db.scalar(select(func.count()).select_from(M.ChatMsg).where(*span)) or 0
+    there = db.scalar(select(func.count(func.distinct(M.ChatMsg.id))).join(M.MessageReceipt, M.MessageReceipt.message_id == M.ChatMsg.id).where(*span, M.MessageReceipt.delivered_at.isnot(None))) or 0
+    messaging = {"sent": sent, "deliveredShare": round(there / sent, 4) if sent else None, "deliveryMsP50": _pct(lat, .5), "deliveryMsP95": _pct(lat, .95)}
     calls_rows = db.execute(select(M.Call.status, M.Call.started_at, M.Call.answered_at).where(M.Call.started_at >= since)).all()
     ans = [x.answered_at - x.started_at for x in calls_rows if x.answered_at]
     calls = {"started": len(calls_rows), "answeredShare": round(len(ans) / len(calls_rows), 4) if calls_rows else None, "answerMsP50": _pct(ans, .5)}
-    tickets = db.scalars(select(M.Ticket).where(M.Ticket.at >= since).limit(20000)).all()
+    tickets = db.scalars(select(M.Ticket).where(M.Ticket.at >= since).order_by(M.Ticket.at.desc()).limit(20000)).all()
     fr = [next((h["at"] for h in (t_.history or [])[1:] if h.get("by")), None) for t_ in tickets]
     res = [next((h["at"] for h in (t_.history or []) if h.get("status") in ("actioned", "closed")), None) for t_ in tickets]
-    support = {"opened": len(tickets), "firstResponseMsP50": _pct([f - t_.at for f, t_ in zip(fr, tickets) if f], .5),
+    support = {"opened": db.scalar(select(func.count()).select_from(M.Ticket).where(M.Ticket.at >= since)) or 0, "firstResponseMsP50": _pct([f - t_.at for f, t_ in zip(fr, tickets) if f], .5),
                "resolutionMsP50": _pct([r - t_.at for r, t_ in zip(res, tickets) if r], .5)}
     ps = dict(db.execute(select(M.PushSend.status, func.count()).where(M.PushSend.at >= since).group_by(M.PushSend.status)).all())
     ps["sent"] = ps.get("sent", 0) + ps.get("delivered", 0)      # push.WENT_OUT
@@ -136,7 +137,7 @@ def overview(days: int = Query(7, ge=1, le=90), a: M.User = Depends(ANA), db: Se
            "playbackStartMsAvg": round(ev.get("startupMsTotal", 0) / plays) if plays else None, "rebuffersPerPlay": round(ev.get("rebuffers", 0) / plays, 3) if plays else None}
     return {"days": days, "people": people, "modules": modules, "content": content, "messaging": messaging, "calls": calls, "support": support, "push": push,
             "money": {"subscriptionRevenueByDay": dict(sorted(rev.items())), "serviceRevenueByDay": dict(sorted(srev.items())), "serviceOrders": len(svc)}, "storage": storage, "database": {"probeMs": probe, "connections": conns}, "app": app,
-            "notes": {"privacy": f"Counts only; groups under {K_MIN} people are folded.", "notMeasuredHere": "Host CPU/memory/disk and AI costs come from CloudWatch / the AI provider when configured."}}
+            "notes": {"privacy": f"Counts only; groups under {K_MIN} people are folded.", "notMeasuredHere": "How busy the server is and what the AI costs are not measured here."}}
 
 
 

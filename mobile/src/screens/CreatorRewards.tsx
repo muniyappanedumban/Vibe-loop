@@ -1,16 +1,17 @@
 // Level rewards, milestones and season campaigns (REST_23 section V; backend creator_rewards.py). Switches creatorLevels, creatorMilestones, creatorSeasons, all OFF; each person's own on/off at the top.
+import { sayWith } from '../lib/sayWith';
 import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Btn, Card, Header, LoadError, Screen, ToggleRow, useToast } from '../components/UI';
 import { SkeletonCard } from '../lib/motion';
 import { call } from '../lib/api';
 import { t as $t, useSwitch } from '../lib/config';
-import { date, inr } from '../lib/locale';
+import { date, inr, num } from '../lib/locale';
 import { usePulled } from '../lib/usePulled';
 import { levelName, nextLevel, nothing, percent, type Aim, type Rewards } from '../lib/creatorRewards';
 import { C, S, T } from '../theme/tokens';
 
-const n = (x: number) => x.toLocaleString('en-IN');
+const n = (x: number) => num(x, 3);
 const unit = (w: string) => w === 'watch' ? $t('app.screens.CreatorRewards.minutes', 'minutes watched') : $t('app.screens.CreatorRewards.views', 'checked views');
 function Bar({ have, goal, what }: { have: number; goal: number; what: string }) {
   const p = percent(have, goal);
@@ -34,7 +35,7 @@ export function CreatorRewards() {
       {nothing(d) ? <Text style={T.small}>{$t('app.screens.CreatorRewards.none', 'Nothing is open right now.')}</Text> : null}
       {l?.items.length ? <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{$t('app.screens.CreatorRewards.level', 'Your level')}: {levelName(l) ?? $t('app.screens.CreatorRewards.no_level', 'none yet')}</Text>
         <Text style={T.small}>{$t('app.screens.CreatorRewards.level_note', 'Counted again every month from the month before.')}</Text>
-        {next ? <View style={{ marginTop: S.sm }}><Text style={T.body}>{$t('app.screens.CreatorRewards.next', 'This month, for')} {next.name}</Text><Amount paise={next.paise} />{next.views ? <Bar have={l.month.views} goal={next.views} what="views" /> : null}{next.watch ? <Bar have={l.month.watch} goal={next.watch} what="watch" /> : null}</View> : null}</Card> : null}
+        {next ? <View style={{ marginTop: S.sm }}><Text style={T.body}>{sayWith($t('app.screens.CreatorRewards.next', 'This month, for {x}'), next.name)}</Text><Amount paise={next.paise} />{next.views ? <Bar have={l.month.views} goal={next.views} what="views" /> : null}{next.watch ? <Bar have={l.month.watch} goal={next.watch} what="watch" /> : null}</View> : null}</Card> : null}
       {d.seasons?.map(s => <Card key={s.id} style={{ marginBottom: S.md }}><Text style={T.h3}>{s.name}</Text><Text style={T.small}>{date(Date.parse(s.from))} – {date(Date.parse(s.to))}</Text><Amount paise={s.paise} />{s.rules ? <Text style={[T.body, { marginTop: 6 }]}>{s.rules}</Text> : null}
         {s.joined ? <Goal x={s} /> : <Text style={[T.small, { marginTop: 6 }]}>{n(s.goal)} {unit(s.what)}</Text>}
         {s.done ? null : <Btn small kind={s.joined ? 'ghost' : undefined} style={{ marginTop: S.sm }} disabled={busy || !d.on} title={s.joined ? $t('app.screens.CreatorRewards.leave', 'Leave') : $t('app.screens.CreatorRewards.join', 'Join')} onPress={() => act(call('POST', `/me/creator-rewards/seasons/${s.id}/${s.joined ? 'leave' : 'join'}`, {}))} />}</Card>)}

@@ -29,7 +29,7 @@ def msgs():
 def test_off_by_default_then_own_switch_then_draft_and_tap(client, admin, riya, on):
     f, code = setup(client, admin, riya)
     assert client.get("/rji/leads", headers=riya).status_code == 404          # admin switch off
-    on(); assert client.get("/rji/leads", headers=riya).json()["me"]["on"] is False
+    on(); r0 = client.get("/rji/leads", headers=riya).json(); assert r0["me"]["on"] is False and r0["spend"]["leads"] == 0 and r0["spend"]["spentPaise"] == 0
     answer(client, code, "rl_old", "Old Lead"); assert run() == 0             # own switch off: nothing
     client.put("/rji/leads", headers=riya, json={"on": True, "text": "We reply within an hour."})
     assert run() == 0                                                          # the answer from before the switch is left alone

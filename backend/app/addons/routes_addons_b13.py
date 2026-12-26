@@ -115,8 +115,11 @@ def answer_json(db: Session, a: B13Answer, me: M.User, best_id: str | None) -> d
     return {"id": a.id, "text": a.text, "at": a.at, "user": who(db, a.user_id), "mine": a.user_id == me.id,
             "upvotes": len(up), "upvoted": me.id in up, "best": a.id == best_id}
 
-def question_json(db: Session, q: B13Question, me: M.User, full: bool = False, hide: set[str] | None = None) -> dict:
-    n = db.scalar(select(func.count()).select_from(B13Answer).where(B13Answer.question_id == q.id)) or 0
+def answer_counts(db: Session, rows: list) -> dict[str, int]:
+    return dict(db.execute(select(B13Answer.question_id, func.count()).where(B13Answer.question_id.in_([q.id for q in rows])).group_by(B13Answer.question_id)).all())
+
+def question_json(db: Session, q: B13Question, me: M.User, full: bool = False, hide: set[str] | None = None, count: int | None = None) -> dict:
+    n = count if count is not None else db.scalar(select(func.count()).select_from(B13Answer).where(B13Answer.question_id == q.id)) or 0
     out = {"id": q.id, "title": q.title, "body": q.body, "tags": q.tags or [], "at": q.at, "user": who(db, q.user_id), "mine": q.user_id == me.id,
            "answers": n, "solved": q.best_answer_id is not None}
     if full:
@@ -156,7 +159,8 @@ def q_list(tag: str | None = Query(None, max_length=24), q: str | None = Query(N
     for x in db.scalars(select(B13Question).order_by(B13Question.at.desc()).limit(300)):
         if x.user_id in hide: continue
         for tg in x.tags or []: tags[tg] = tags.get(tg, 0) + 1
-    return {"questions": [question_json(db, x, u) for x in rows[:60]], "tags": [k for k, _ in sorted(tags.items(), key=lambda kv: -kv[1])[:20]],
+    n = answer_counts(db, rows[:60])
+    return {"questions": [question_json(db, x, u, count=n.get(x.id, 0)) for x in rows[:60]], "tags": [k for k, _ in sorted(tags.items(), key=lambda kv: -kv[1])[:20]],
             "myPoints": points_for(db, u, u.id)}
 
 class QuestionIn(BaseModel):
@@ -246,7 +250,10 @@ def a_delete(aid: str, u: M.User = Depends(current_user), db: Session = Depends(
 
 @router.get("/admin/addons/b13/questions")
 def admin_q_list(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    return [question_json(db, q, a) for q in db.scalars(select(B13Question).order_by(B13Question.at.desc()).limit(100))]
+    rows = list(db.scalars(select(B13Question).order_by(B13Question.at.desc()).limit(100)))
+    from ..v2common import people
+    _people = people(db, (q.user_id for q in rows)); n = answer_counts(db, rows)
+    return [question_json(db, q, a, count=n.get(q.id, 0)) for q in rows]
 @router.delete("/admin/addons/b13/questions/{qid}")
 def admin_q_delete(qid: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     if q := db.get(B13Question, qid): db.delete(q)
@@ -295,12 +302,12 @@ class GuideIn(BaseModel):
 def build_stops(db: Session, u: M.User, stops: list[StopIn]) -> list[dict]:
     cap = int(on(db, u, "addons.glow.wanderListMaxStops"))
     if len(stops) > cap: raise HTTPException(400, f"A list can hold up to {cap} stops")
-    out = []
+    out = []; shut = blocked_ids(db, u.id)
     for i, s in enumerate(stops):
         if s.gemId:
             if not on(db, u, "addons.glow.hiddenGems"): raise HTTPException(400, "Hidden Gems is turned off — add this stop as free text")
             g = db.get(gem_model(), s.gemId)
-            if not g or g.user_id in blocked_ids(db, u.id): raise HTTPException(400, f"Stop {i + 1}: that Hidden Gem no longer exists")
+            if not g or g.user_id in shut: raise HTTPException(400, f"Stop {i + 1}: that Hidden Gem no longer exists")
             out.append({"gemId": g.id, "name": g.name, "area": g.area, "note": s.note.strip()})
         else:
             if len(s.name.strip()) < 2: raise HTTPException(400, f"Stop {i + 1} needs a place name")

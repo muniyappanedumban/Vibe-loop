@@ -6,9 +6,10 @@ import { t as $t, useConfig } from '../lib/config';
 import { call, online } from '../lib/api';
 import { Card, Row } from './UI';
 import { S, T } from '../theme/tokens';
+import { clockTime } from '../lib/locale';
 
 type Item = { id: string; title: string; module: string; startsAt: number; match: 'same' | null };
-const at = (ms: number) => new Date(ms).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+const at = (ms: number) => clockTime(new Date(ms));
 
 export function VibeSyncCard({ navigation }: { navigation: any }) {
   const on = useConfig(c => (c.cfg.features as any)?.vibeSync === true); const [items, setItems] = useState<Item[]>([]);

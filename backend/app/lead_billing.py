@@ -62,6 +62,10 @@ def price(db: Session) -> int | None:
 def billing_on(db: Session) -> bool:
     b = settings(db)["billing"]; return bool(b["enabled"] and not b["leadsFree"] and price(db))
 
+def _p(db: Session, f) -> int | None:
+    """This form's lead price: lead_price rules when leadPriceRules is on, else price(db)."""
+    from . import lead_price; return lead_price.price_for(db, f)
+
 def when(db: Session) -> str: return settings(db)["billing"]["chargeWhen"]
 
 def apply_fee(db: Session, f) -> int:
@@ -147,7 +151,7 @@ def go_live(db: Session, f) -> int:
     from .routes_advertisers import wallet_add, wallet
     from .enterprise_budgets import room
     from . import journal, models_ads as A
-    amt = f.target_count * price(db)
+    amt = f.target_count * _p(db, f)
     from .enterprise_budgets import alone, lock_company
     if (aid := db.scalar(select(A.Advertiser.id).where(A.Advertiser.owner_id == f.owner_id))): lock_company(db, aid)      # before the wallet, as everywhere
     a = db.scalar(select(A.Advertiser).where(A.Advertiser.owner_id == f.owner_id).with_for_update())
@@ -155,7 +159,7 @@ def go_live(db: Session, f) -> int:
     alone(db, db.get(M.User, f.owner_id), a.id, amt, f.id)
     if wallet_add(db, a.id, "spend", -amt, idem=f"leaddep:{f.id}", note=f"lead deposit {f.id}"[:200]) is None: return 0
     journal.post(db, "lead_deposit", [("advertiser_wallet", a.id, amt), ("deferred_revenue", None, -amt)], idem=f"leaddep:{f.id}", ref=f.id, memo="lead deposit")
-    db.add(M.KV(ns=DEP, key=f.id, value={"adv": a.id, "amount": amt, "used": 0, "draws": {}, "closed": False})); db.flush()
+    db.add(M.KV(ns=DEP, key=f.id, value={"adv": a.id, "amount": amt, "used": 0, "draws": {}, "closed": False, "at": M.now_ms()})); db.flush()
     return amt
 
 def _left(d: dict | None) -> int: return 0 if not d or d.get("closed") else d["amount"] - d["used"]
@@ -187,12 +191,12 @@ def precheck(db: Session, f) -> None:
     from .routes_leadforms import LeadResponse
     n = db.scalar(select(func.count()).select_from(LeadResponse).where(LeadResponse.form_id == f.id)) or 0
     if n >= settings(db)["maxResponsesPerForm"]: raise HTTPException(409, "This form isn't accepting responses right now")
-    if billing_on(db) and when(db) != "after" and _left(_dep(db, f.id)[1]) >= price(db): return   # the deposit pays
+    if billing_on(db) and when(db) != "after" and _left(_dep(db, f.id)[1]) >= _p(db, f): return   # the deposit pays
     if billing_on(db) and when(db) == "before": raise HTTPException(409, "This form isn't accepting responses right now")
     if billing_on(db):
         from .routes_advertisers import wallet
         a = _advertiser(db, f.owner_id)
-        if not a or a.status != "verified" or wallet(db, a.id) < price(db): raise HTTPException(409, "This form isn't accepting responses right now")
+        if not a or a.status != "verified" or wallet(db, a.id) < _p(db, f): raise HTTPException(409, "This form isn't accepting responses right now")
 
 def charge(db: Session, f, resp) -> int:
     """One charge per valid response (idempotent). Returns paise charged (0 when billing is off)."""
@@ -200,7 +204,7 @@ def charge(db: Session, f, resp) -> int:
     from .routes_advertisers import wallet_add, wallet
     from .enterprise_budgets import room
     from . import journal, models_ads as A
-    amt = price(db)
+    amt = _p(db, f)
     if when(db) != "after":
         r, d = _dep(db, f.id, lock=True)
         if _left(d) >= amt:

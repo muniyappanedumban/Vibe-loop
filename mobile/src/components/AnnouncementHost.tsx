@@ -3,13 +3,16 @@
 // requireAck items stay until "I understand"; others can be dismissed. Never shown over calls, sign-in or payments
 // (they wait), except "security" items which may show anywhere except during an active call.
 // Older servers (404) → nothing. The server applies audience, ZoneLock, once-per-account/device and the kill switch.
+import { arrows } from '../lib/rtlRules';
+import { topEdge } from '../lib/topEdge';
 import { vfs, vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import { MoModal } from '../lib/motion';
 import React, { useEffect, useRef, useState } from 'react';
 import { Modal, View, Text, Pressable, Linking, ScrollView, Image } from 'react-native';
 import { C, S, T } from '../theme/tokens';
-import { Btn } from './UI';
+import { Btn, Screen, Header, Card, LoadState } from './UI';
+import { dateTime } from '../lib/locale';
 import { Icon } from './Icon';
 import { call, online, useSession } from '../lib/api';
 import { useOutbox } from '../lib/outbox';
@@ -53,11 +56,11 @@ export function AnnouncementHost() {
   const t = TONE[a.priority] ?? TONE.official;
   const media = a.media ? (a.media.startsWith('/') ? useSession.getState().apiUrl + a.media : a.media) : null;
   if (a.display === 'banner' && !a.requireAck) return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 12, top: 56 }}>
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 12, top: topEdge(56) }}>
       <View accessibilityRole="alert" style={{ backgroundColor: t.bg, borderRadius: 16, padding: vsp(12), flexDirection: 'row', gap: 10, alignItems: 'flex-start', shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 10 }}>
         <View style={{ flex: 1 }}><Text style={{ fontSize: vfs(10), fontWeight: '800', color: t.fg, letterSpacing: 0.8 }}>{t.label}</Text><Text style={[T.h3, { color: '#111' }]}>{a.title}</Text><Text style={{ color: '#333', marginTop: 2 }} numberOfLines={3}>{a.body}</Text>
-          {a.cta ? <Pressable onPress={() => send('cta')} accessibilityRole="link"><Text style={{ color: t.fg, fontWeight: '700', marginTop: 6 }}>{a.cta.label} →</Text></Pressable> : null}</View>
-        <Pressable onPress={() => send('dismiss')} accessibilityRole="button" accessibilityLabel={$t("app.components.AnnouncementHost.dismiss", "Dismiss")} hitSlop={10}><Icon name="close" size={18} color="#333" /></Pressable>
+          {a.cta ? <Pressable hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }} onPress={() => send('cta')} accessibilityRole="link"><Text style={{ color: t.fg, fontWeight: '700', marginTop: 6 }}>{arrows(`${a.cta.label} →`)}</Text></Pressable> : null}</View>
+        <Pressable onPress={() => send('dismiss')} accessibilityRole="button" accessibilityLabel={$t("app.components.AnnouncementHost.dismiss", "Dismiss")} hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }}><Icon name="close" size={18} color="#333" /></Pressable>
       </View>
     </View>);
   return (
@@ -76,5 +79,37 @@ export function AnnouncementHost() {
         </View>
       </View>
     </MoModal>
+  );
+}
+
+/** UX gap 10 (features.pastAnnouncements, OFF; the server says 404 then): the messages from LoopVib this person saw before, and the ones
+ *  meant for them now, newest first. Reached from Settings and Help. Read-only: opening one here records nothing. */
+type Past = { id: string; version: number; title: string; body: string; priority: Ann['priority']; media?: string | null; cta?: Ann['cta']; at: number; expired: boolean;
+  seen: { version: number; action: 'ack' | 'dismiss' | 'cta'; at: number; older: boolean } | null };
+export function PastAnnouncements() {
+  const [items, setItems] = useState<Past[] | null>(null); const [err, setErr] = useState<string | null>(null); const [open, setOpen] = useState<string | null>(null);
+  const load = () => { setErr(null); call<{ items: Past[] }>('GET', '/announcements/past').then(r => setItems(r.items ?? [])).catch(e => setErr(e?.message ?? 'Could not load')); };
+  useEffect(load, []);
+  const said = (p: Past) => !p.seen ? $t('app.components.AnnouncementHost.past_new', 'Not read yet')
+    : (p.seen.action === 'ack' ? $t('app.components.AnnouncementHost.past_ack', 'You said you understand') : p.seen.action === 'cta' ? $t('app.components.AnnouncementHost.past_cta', 'You opened it') : $t('app.components.AnnouncementHost.past_closed', 'You closed it'))
+      + ' · ' + dateTime(p.seen.at) + (p.seen.older ? ' · ' + $t('app.components.AnnouncementHost.past_changed', 'changed since') : '');
+  return (
+    <Screen onRefresh={online() ? async () => load() : undefined}>
+      <Header title={$t('app.components.AnnouncementHost.past_title', 'Messages from LoopVib')} sub={$t('app.components.AnnouncementHost.past_sub', 'What we told you before')} />
+      {!items ? <LoadState loading={!err} err={err} onRetry={load} offline={!online()} />
+        : !items.length ? <LoadState empty={$t('app.components.AnnouncementHost.past_none', 'No messages from LoopVib yet.')} />
+        : items.map(p => { const t = TONE[p.priority] ?? TONE.official; const on = open === p.id; return (
+          <Card holds key={p.id} style={{ marginBottom: 10 }} onPress={() => setOpen(on ? null : p.id)}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <View style={{ backgroundColor: t.bg, borderRadius: 8, paddingHorizontal: vsp(8), paddingVertical: vsp(3) }}><Text style={{ fontSize: vfs(10), fontWeight: '800', color: t.fg, letterSpacing: 0.8 }}>{t.label}</Text></View>
+              {p.expired ? <Text style={[T.tiny, { color: C.inkSoft }]}>{$t('app.components.AnnouncementHost.past_ended', 'Ended')}</Text> : null}
+              <View style={{ flex: 1 }} /><Icon name="chevron" size={14} color={C.inkSoft} />
+            </View>
+            <Text style={[T.h3, { marginTop: 6 }]} accessibilityRole="header">{p.title}</Text>
+            <Text style={[T.body, { marginTop: 4 }]} numberOfLines={on ? undefined : 2}>{p.body}</Text>
+            {on && p.cta && !p.expired ? <Pressable onPress={() => openLink(p.cta!.deepLink || p.cta!.url)} accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: t.fg, fontWeight: '700' }}>{arrows(`${p.cta.label} →`)}</Text></Pressable> : null}
+            <Text style={[T.small, { marginTop: 6, color: C.inkSoft }]}>{said(p)}</Text>
+          </Card>); })}
+    </Screen>
   );
 }

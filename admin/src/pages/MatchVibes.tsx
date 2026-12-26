@@ -3,7 +3,10 @@
    POST /admin/match-vibes/{id}/ban keeps one person out of one room. */
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
+import { SwitchHere } from '../TurnOn';
 import { api, useApi } from '../api';
+import { codeWord } from '../plainWords';
+import { MatchMessages } from './CheckCards';
 
 type Match = { id?: string; sport: string; home: string; away: string; startAt: number; venue: string; state?: string };
 const SPORTS = ['cricket', 'football', 'kabaddi', 'hockey', 'badminton', 'tennis', 'chess', 'other'];
@@ -24,11 +27,11 @@ export function MatchVibesPage() {
   const keepOut = async () => {
     try { await api(`/admin/match-vibes/${ban.id}/ban`, { method: 'POST', body: { userId: ban.user.trim(), on: true } }); setMsg('Kept out of that room'); } catch (e: any) { setMsg(e?.message ?? 'Not saved'); }
   };
-  return <Card title="Match Vibes" extra={<span className="muted small">No betting, odds or fantasy points. Fans see rooms while the switch matchVibes is on</span>}>
+  return <Card title="Match Vibes"><p className="muted small">Fan rooms for matches. No betting, odds or fantasy points.</p> <SwitchHere k={'matchVibes'} />
     <Gate rs={[r]}>{() => <>
       <table><thead><tr><th>Sport</th><th>Home</th><th>Away</th><th>Start</th><th>Venue</th><th>Room</th><th /></tr></thead><tbody>
         {items.map((m, i) => <tr key={m.id ?? `new${i}`}>
-          <td><select aria-label="Sport" value={m.sport} onChange={e => set(i, 'sport', e.target.value)}>{SPORTS.map(s => <option key={s} value={s}>{s}</option>)}</select></td>
+          <td><select aria-label="Sport" value={m.sport} onChange={e => set(i, 'sport', e.target.value)}>{SPORTS.map(s => <option key={s} value={s}>{codeWord(s)}</option>)}</select></td>
           <td><input aria-label="Home team" value={m.home} maxLength={60} onChange={e => set(i, 'home', e.target.value)} /></td>
           <td><input aria-label="Away team" value={m.away} maxLength={60} onChange={e => set(i, 'away', e.target.value)} /></td>
           <td><input aria-label="Start time" type="datetime-local" value={m.startAt ? local(m.startAt) : ''} onChange={e => set(i, 'startAt', new Date(e.target.value).getTime() || 0)} /></td>
@@ -47,6 +50,7 @@ export function MatchVibesPage() {
         <button className="btn sm ghost" disabled={!ban.id || ban.user.trim().length < 3} onClick={keepOut}>Keep out</button>
       </div>
       {msg && <p className="note">{msg}</p>}
+      <MatchMessages matches={items} />
     </>}</Gate>
   </Card>;
 }

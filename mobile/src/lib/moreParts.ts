@@ -27,3 +27,7 @@ export const quizBody = (options: string[], right: string | null, why: string): 
 export type QuizPoll = { quiz?: boolean; right?: number; why?: string; myVote: number | null };
 /** Of one choice: right, the wrong one I took, or nothing to say. */
 export const quizMark = (p: QuizPoll, i: number): 'right' | 'wrong' | null => (!p.quiz || p.right === undefined ? null : i === p.right ? 'right' : i === p.myVote ? 'wrong' : null);
+
+/** UX lane 1 What's new (whatsNew, OFF): how many of the listed changes came after the newest one this person already saw. Pure. */
+export const unseenCount = (items: readonly { at: number }[], seenAt: number): number => items.filter(x => typeof x.at === 'number' && x.at > (seenAt || 0)).length;
+export const newestAt = (items: readonly { at: number }[]): number => items.reduce((m, x) => (typeof x.at === 'number' && x.at > m ? x.at : m), 0);

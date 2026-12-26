@@ -12,9 +12,10 @@ import { openLink } from '../lib/guard';
 import { S, T } from '../theme/tokens';
 import { SIZES, STATE, grams, isCourier, missing, newKey, weight, type Ask, type Carry, type Parcel, type Size, type Spot, type Way } from './parcels';
 import { aboutDays } from './send';
+import { dateTime } from '../lib/locale';
 
 const K = 'app.shop.Parcel.', gap = { marginBottom: S.sm }, line = { flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm } as const;
-const when = (t: number) => new Date(t).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+const when = (t: number) => dateTime(new Date(t), { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 const EMPTY: Spot = { name: '', phone: '', address: '', pin: '' };
 const NEED: Record<string, string> = { from: 'From: name, phone, address and PIN code.', to: 'To: name, phone, address and PIN code.', weight: 'Weight: for example 800 g or 2 kg.', what: 'Write what is inside.' };
 

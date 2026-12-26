@@ -1,6 +1,7 @@
 /* V4 A picture of our own for one VibeMoji. Its number stays the same, so reactions already given keep working. */
 import { useState } from 'react';
 import { API_URL, api, uploadFile, useApi } from '../api';
+import { Off, SwitchHere } from '../TurnOn';
 
 const PATH = '/admin/vibemoji/pictures';
 export function VibeMojiPicture({ id }: { id: number }) {
@@ -11,8 +12,8 @@ export function VibeMojiPicture({ id }: { id: number }) {
     catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return <div className="mt">
     <b>Own picture</b>
-    <p className="muted small">PNG, WebP, GIF or JPEG, at most 300 KB, square. People see it only while features.vibemojiPictures is on.</p>
-    {all.error ? <p className="small" role="alert">{all.error}</p> : null}
+    <p className="muted small">PNG, WebP, GIF or JPEG, at most 300 KB, square.</p> <SwitchHere k={'vibemojiPictures'} />
+    {all.error ? <Off r={all} /> : null}
     {now ? <img src={API_URL + now} alt={`Picture of VibeMoji ${id}`} width={96} height={96} /> : null}
     <div className="row" style={{ flexWrap: 'wrap', gap: 10 }}>
       <label className="small">Picture <input type="file" accept="image/png,image/webp,image/gif,image/jpeg" onChange={e => setFile(e.target.files?.[0] ?? null)} /></label>

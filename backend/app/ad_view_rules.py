@@ -40,7 +40,8 @@ DAY_MS = 86_400_000
 
 def on(db: Session) -> bool:
     from .config_resolver import resolve
-    return resolve(db, None)["features"].get(NAME) is True
+    from .turn_on import is_on
+    return is_on(resolve(db, None), NAME)
 
 def settings(db: Session) -> dict:
     r = db.get(M.KV, (NS, "all")); v = r.value if r and isinstance(r.value, dict) else {}

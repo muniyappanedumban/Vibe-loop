@@ -40,7 +40,7 @@ function Inner({ children, inline }: { inline?: boolean; children: React.ReactNo
   useEffect(() => { if (id && staysOpen(set) && !useLock.getState().unlocked && useLock.getState().of === id) useLock.setState({ unlocked: true }); }, [id, set, st.of]);   // switching the lock on doesn't lock the person out of the screen they are on
   if (inline && state !== 'open') return <CBtn small kind="ghost" icon="lock" disabled={state === 'wait'} title={$t("app.components.HushLock.unlock_hush_to_see_your_chats", "Unlock Hush to see your chats")} onPress={() => { unlock().catch(() => {}); }} />;
   if (state === 'wait') return <View style={{ flex: 1, backgroundColor: CC.bg, justifyContent: 'center' }}><ActivityIndicator color={CC.teal} /></View>;
-  return state === 'ask' ? <LockGate title="Hush" onOpen={() => useLock.setState({ unlocked: true })} /> : <>{children}</>;
+  return state === 'ask' ? <LockGate title={$t("app.components.HushLock.hush", "Hush")} onOpen={() => useLock.setState({ unlocked: true })} /> : <>{children}</>;
 }
 /** A list of chats inside a Glow page: a button stands in its place until Hush is unlocked. */
 export const HushLockInline = ({ children }: { children: React.ReactNode }) => <Inner inline>{children}</Inner>;

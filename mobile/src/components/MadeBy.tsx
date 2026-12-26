@@ -20,8 +20,8 @@ export function MadeBy({ dark, style, align = 'center' }: { dark?: boolean; styl
       <Text style={{ color: c, fontSize: vfs(12), fontWeight: '600' }}>{MADE_BY.product}</Text>
       {footer() === 'minimal' || footer() === 'none' ? null : <Text style={{ color: c, fontSize: vfs(11), fontWeight: '500' }}>{MADE_BY.crafted}</Text>}
       {footer() === 'links' ? <View style={{ flexDirection: 'row', gap: 12, marginTop: 4 }}>
-        <Pressable onPress={() => openLegal('terms')} accessibilityRole="link"><Text style={{ color: c, fontSize: vfs(11), fontWeight: '700' }}>{$t("app.components.MadeBy.terms", "Terms")}</Text></Pressable>
-        <Pressable onPress={() => openLegal('privacy')} accessibilityRole="link"><Text style={{ color: c, fontSize: vfs(11), fontWeight: '700' }}>{$t("app.components.MadeBy.privacy", "Privacy")}</Text></Pressable>
+        <Pressable hitSlop={{ top: 14, bottom: 14, left: 4, right: 4 }} onPress={() => openLegal('terms')} accessibilityRole="link"><Text style={{ color: c, fontSize: vfs(11), fontWeight: '700' }}>{$t("app.components.MadeBy.terms", "Terms")}</Text></Pressable>
+        <Pressable hitSlop={{ top: 14, bottom: 14, left: 4, right: 4 }} onPress={() => openLegal('privacy')} accessibilityRole="link"><Text style={{ color: c, fontSize: vfs(11), fontWeight: '700' }}>{$t("app.components.MadeBy.privacy", "Privacy")}</Text></Pressable>
       </View> : null}
     </View>
   );

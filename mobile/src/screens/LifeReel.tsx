@@ -1,3 +1,5 @@
+import { rowAt } from '../lib/rtl';
+import { sayWith } from '../lib/sayWith';
 import { vfs, vsp } from '../theme/tokens';
 import { hushShown } from '../lib/sides';
 import { noGreen } from '../theme/skylineTheme';
@@ -12,24 +14,27 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet, useWindowDimensions, Animated, Easing, Platform, Linking } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, S, T, VIVID } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Row, Toggle, Segmented, Avatar, useToast } from '../components/UI';
+import { Screen, Header, Card, Btn, LoadError, Row, Toggle, Segmented, Avatar, useToast } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { CountUp, FadeInUp, useStillFor, SkeletonCard } from '../lib/motion';
 import { Ev } from '../lib/motionEvent';
 import { call, online, useSession } from '../lib/api';
+import { useNewest } from '../lib/newest';
 import { mayGoPlain } from '../chat/sealGate';
 import { useChat, chat } from '../chat/useChat';
+import { PartEnd } from '../chat/PartEnd';
 import { useFeature } from '../lib/config';
 import { useShown } from '../chat/vault';
 import { HushLockInline } from '../components/HushLock';
 import { Mo } from '../lib/motionKit';
+import { num } from '../lib/locale';
 
 type Period = 'all' | 'year' | 'month';
 type Reel = any;
 const SECTIONS: [string, string][] = [['glow', 'Glow numbers'], ['moods', 'Moods'], ['places', 'Places'], ['friends', 'Friends'], ['hush', 'Hush counts'], ['creator', 'Creator'], ['bucket', 'Bucket list']];
 const PERIOD_LABEL: Record<Period, string> = { all: 'All time', year: 'This year', month: 'This month' };
 const monthName = (m: string) => { const [y, mo] = m.split('-').map(Number); return new Date(y, mo - 1, 1).toLocaleDateString('en-IN', { month: 'short' }); };
-const fmt = (n: number) => Math.round(n).toLocaleString('en-IN');
+const fmt = (n: number) => num(Math.round(n));
 
 function Bars({ data }: { data: { month: string; drops: number }[] }) {
   const rm = useStillFor('glow.life_reel_bars'); const v = useRef(new Animated.Value(rm ? 1 : 0)).current; const max = Math.max(1, ...data.map(d => d.drops));
@@ -84,12 +89,12 @@ function Story({ d, hush }: { d: Reel; hush: boolean }) {
     <Text style={st.kicker}>{$t("app.screens.LifeReel.your_people", "YOUR PEOPLE")}</Text>
     <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}><CountUp value={f.new ?? 0} format={fmt} style={st.huge} /><Text style={st.sub}>{$t("app.screens.LifeReel.new_friends", "new friends")}</Text></View>
     <View style={{ flexDirection: 'row', marginTop: 12 }}>{(f.newest ?? []).map((x: any, k: number) => <View key={x.handle} style={{ marginLeft: k ? -12 : 0, borderRadius: 24, borderWidth: 2, borderColor: '#fff' }}><Avatar name={x.name} hue={x.hue} size={44} /></View>)}</View>
-    {f.bestFlame ? <Text style={[st.sub, { marginTop: 12 }]}>Best flame: {f.bestFlame} {$t("app.screens.LifeReel.days", "days")}</Text> : null}
+    {f.bestFlame ? <Text style={[st.sub, { marginTop: 12 }]}>{$t("app.screens.LifeReel.best_flame", "Best flame:")} {f.bestFlame} {$t("app.screens.LifeReel.days", "days")}</Text> : null}
   </> });
   const bk = (d as any).bucket;
   if (bk && bk.total) cards.push({ key: 'bucket', colors: [noGreen('#2FB67C'), '#1E4C80'], body: <>
     <Text style={st.kicker}>{$t("app.screens.LifeReel.bucket_list", "BUCKET LIST")}</Text>
-    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}><CountUp value={bk.done ?? 0} format={fmt} style={st.huge} /><Text style={st.sub}>{$t("app.screens.LifeReel.of", "of")} {fmt(bk.total)} {$t("app.screens.LifeReel.dreams_done", "dreams done")}</Text></View>
+    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}><CountUp value={bk.done ?? 0} format={fmt} style={st.huge} /><Text style={[st.sub, { flexShrink: 1 }]}>{sayWith($t('app.screens.LifeReel.of_dreams_done', "of {x} dreams done"), fmt(bk.total))}</Text></View>
     {(bk.recentDone ?? []).slice(0, 3).map((x: any) => <Text key={x.text + x.at} style={[st.sub, { marginTop: 8 }]} numberOfLines={1}><SkyGlyph name="check" off="✓" size={13} /> {x.text}</Text>)}
   </> });
   if (hush && h.messagesSent != null) cards.push({ key: 'hush', colors: ['#173B66', '#0B1F24'], body: <>
@@ -100,7 +105,7 @@ function Story({ d, hush }: { d: Reel; hush: boolean }) {
   </> });
   return (
     <View style={{ alignItems: 'center' }}>
-      <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} focusable accessibilityLabel={$t("app.screens.LifeReel.lifereel_cards_swipe_or_use_arrow_keys", "Yearbook cards, swipe or use arrow keys")} {...({ tabIndex: 0 } as any)} style={{ width: w }} onScroll={e => setI(Math.round(e.nativeEvent.contentOffset.x / w))} scrollEventThrottle={32}>
+      <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} focusable accessibilityLabel={$t("app.screens.LifeReel.lifereel_cards_swipe_or_use_arrow_keys", "Yearbook cards, swipe or use arrow keys")} {...({ tabIndex: 0 } as any)} style={{ width: w }} onScroll={e => setI(Math.round(rowAt(e.nativeEvent) / w))} scrollEventThrottle={32}>
         {cards.map(c => (
           <LinearGradient key={c.key} colors={c.colors as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[st.card, { width: w }]}>
             <FadeInUp key={`${c.key}-${i === cards.indexOf(c)}`}>{c.body}</FadeInUp>
@@ -108,7 +113,7 @@ function Story({ d, hush }: { d: Reel; hush: boolean }) {
           </LinearGradient>))}
       </ScrollView>
       <View style={{ flexDirection: 'row', gap: 6, marginTop: 10 }}>{cards.map((c, k) => <View key={c.key} style={{ width: k === i ? 18 : 6, height: 6, borderRadius: 3, backgroundColor: k === i ? C.lime : C.line }} />)}</View>
-      <Ev motionKey="glow.lifereel_chapters" kind="pop" trigger={i}><Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.LifeReel.swipe", "Swipe ·")} {i + 1} {$t("app.screens.LifeReel.of", "of")} {cards.length}</Text></Ev>
+      <Ev motionKey="glow.lifereel_chapters" kind="pop" trigger={i}><Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.LifeReel.swipe", "Swipe ·")} {sayWith($t('app.screens.LifeReel.of', "{y} of {x}"), cards.length, i + 1)}</Text></Ev>
     </View>
   );
 }
@@ -120,8 +125,9 @@ export function LifeReel({ navigation, route }: any) {
   const [hush, setHush] = useState(false); const [sheet, setSheet] = useState(false); const [pick, setPick] = useState<string[]>(['glow', 'moods', 'places', 'friends']);
   const [aud, setAud] = useState<'friends' | 'link'>('friends'); const [shared, setShared] = useState<{ id: string; url: string } | null>(null); const [busy, setBusy] = useState(false);
   const convs = useChat(s => s.convs); const shown = useShown();
-  useEffect(() => { if (!online()) return; setD(null); setErr(null);
-    call<any>('GET', sharedId ? `/lifereel/${sharedId}` : `/me/lifereel?period=${period}`).then(r => { setD(r); if (sharedId) setHush((r.sections ?? []).includes('hush')); }).catch(e => setErr(e.status === 403 ? 'LifeReel is switched off right now.' : e.message)); }, [period, sharedId]);
+  const ask = useNewest(); const read = () => { if (!online()) return; setD(null); setErr(null);
+    ask(call<any>('GET', sharedId ? `/lifereel/${sharedId}` : `/me/lifereel?period=${period}`), r => { setD(r); if (sharedId) setHush((r.sections ?? []).includes('hush')); }, e => setErr(e.status === 403 ? 'LifeReel is switched off right now.' : e.message)); };
+  useEffect(read, [period, sharedId]);
   useEffect(() => { if (sheet && !convs.length) chat.ensure?.(); }, [sheet]);
   const sections = useMemo(() => pick.filter(s => s !== 'hush' || hush), [pick, hush]);
   const share = async () => { setBusy(true); try { const r = await call<any>('POST', '/me/lifereel/share', { period, sections: hush ? Array.from(new Set([...sections, 'hush'])) : sections, audience: aud }); setShared(r); show(aud === 'link' ? 'Link ready' : 'Shared with your friends'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
@@ -132,7 +138,7 @@ export function LifeReel({ navigation, route }: any) {
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.LifeReel.lifereel", "Yearbook")} sub={sharedId ? `${d?.you?.name ?? 'A friend'}'s story` : 'Your LoopVib story, in cards'} />
       {!sharedId ? <Mo motionKey="glow.r72_loops_lifereel_year_scrubber_tick" trigger={period} style={{ marginBottom: S.md }}><Segmented options={[{ key: 'all', label: 'All time' }, { key: 'year', label: 'This year' }, { key: 'month', label: 'This month' }]} value={period} onChange={setPeriod} /></Mo> : null}
-      {err ? <Card><Text style={T.small}>{err}</Text></Card> : !d ? <SkeletonCard /> : <Ev motionKey="glow.lifereel_intro" kind="rise"><Story d={d} hush={hush} /></Ev>}
+      {err ? <LoadError msg={err} onRetry={read} /> : !d ? <SkeletonCard /> : <Ev motionKey="glow.lifereel_intro" kind="rise"><Story d={d} hush={hush} /></Ev>}
       {d && !sharedId ? (<>
         <Card style={{ marginTop: S.lg }}>
           {!hushShown() ? null : <Row icon="lock" title={$t("app.screens.LifeReel.include_hush_counts", "Include Hush counts")} sub={$t("app.screens.LifeReel.messages_calls_and_minutes_never_content", "Messages, calls and minutes — never content. Off unless you turn it on.")} right={<Toggle value={hush} onChange={setHush} label={$t("app.screens.LifeReel.include_hush_counts", "Include Hush counts")} />} />}
@@ -155,7 +161,7 @@ export function LifeReel({ navigation, route }: any) {
             <Text style={[T.tiny, { marginTop: 12, marginBottom: 4 }]}>{$t("app.screens.LifeReel.send_to_a_friend", "SEND TO A FRIEND")}</Text>
             <HushLockInline>
             {convs.filter(c => shown(c.id) && !c.request).slice(0, 8).map(c => <Row key={c.id} icon="chat" title={c.title} onPress={() => send(c.id)} right={<Icon name="send" size={16} color={C.violet} />} />)}
-            {!convs.length ? <Text style={T.small}>{$t("app.screens.LifeReel.open_hush_once_to_load_your_chats", "Open Hush once to load your chats.")}</Text> : null}
+            {!convs.length ? <PartEnd part="convs" none={<Text style={T.small}>{$t('app.chat.screens.Chats.no_chats_here_yet', 'No chats here yet')}</Text>} /> : null}
             </HushLockInline>
           </>) : null}
         </Card> : null}

@@ -50,8 +50,8 @@ def media_kit(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     for p in ps:
         k = p.media_kind or p.kind; s = by.setdefault(k, [0, 0]); s[0] += 1; s[1] += p.views or 0
     top = sorted(ps, key=lambda p: (-(p.views or 0), -rc.get(p.id, 0), p.id))[:3]
-    from .public_site import _visible_user
-    site = __import__("os").environ.get("PUBLIC_SITE_URL", "").rstrip("/")
+    from .public_site import _visible_user, site_base
+    site = site_base()
     return {"name": u.name, "handle": u.handle, "followers": followers, "drops30": len(ps), "views30": views, "avgViews": round(views / len(ps)) if ps else 0,
             "reactions30": sum(rc.values()), "formats": sorted(({"format": k, "drops": n, "avgViews": round(v / n)} for k, (n, v) in by.items()), key=lambda x: -x["avgViews"]),
             "top": [{"id": p.id, "kind": p.kind, "text": (p.text or "")[:80], "views": p.views or 0, "reactions": rc.get(p.id, 0)} for p in top],

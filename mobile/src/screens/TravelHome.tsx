@@ -14,7 +14,9 @@ import { PlaceFind } from '../components/PlaceFind';
 import { Found } from '../lib/placeFind';
 import { call } from '../lib/api';
 import { Side, useTravelOn } from '../lib/travel';
+import { TravelOff } from '../components/TravelOff';
 import { Crumb, HOME_ICON, HomeInfo, VILLAGE_ZOOM, Village, browseUrl, crumbLine, findable, homeTarget, villageLine } from '../lib/cityMap';
+import { HandyRow } from '../handy/Row';
 
 const K = 'app.screens.TravelHome.';
 type Browse = { level: 'states' | 'districts' | 'towns'; items: any[] };
@@ -29,7 +31,7 @@ export function TravelHome({ route, navigation }: any) {
   useEffect(() => { if (!crumb) { setList(null); return; } let live = true; setList(null);
     call<Browse>('GET', browseUrl(side, crumb)).then(r => { if (live) setList(r); }).catch(e => { if (live) { show(e?.message ?? $t('app.screens.TravelHome.fb2', 'Could not load'), 'err'); setCrumb(null); } });
     return () => { live = false; }; }, [crumb]);
-  if (!open) return <Screen><Header title={$t(K + 'title', "Travel")} /><Text style={T.small}>{$t(K + 'off', "Travel isn't available right now.")}</Text></Screen>;
+  if (!open) return <TravelOff of="travelHome" side={side} title={$t(K + 'title', "Travel")} words={$t(K + 'off', "Travel isn't available right now.")} />;
   const mapOn = !!info?.buttons.some(b => b.key === 'map');
   const toMap = (lat: number, lng: number) => navigation.navigate('CityMap', { side, lat, lng, zoom: VILLAGE_ZOOM });
   const cities = info && findable(q) ? info.cities.filter(c => c.area.toLowerCase().startsWith(q.trim().toLowerCase())).slice(0, 5) : [];
@@ -71,5 +73,6 @@ export function TravelHome({ route, navigation }: any) {
         {list?.level === 'towns' ? <Text style={[T.small, { marginTop: 6, color: C.inkSoft }]}>{$t(K + 'source', "Towns and villages come from India Post's open list. Small hamlets may be missing.")}</Text> : null}
       </View> : null}
     </> : null}
+    <HandyRow sec="trip" ids={['shady-seat', 'last-bus-alarm', 'comfort-stops', 'rain-plan']} navigation={navigation} />
   </Screen>{toast}</View>;
 }

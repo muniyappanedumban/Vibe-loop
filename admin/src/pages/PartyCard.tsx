@@ -3,6 +3,7 @@ import { noted } from '../noted';
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { Off } from '../TurnOn';
 import { reasonOk } from '../simplePlaces';
 
 type Limits = { maxPeople: number; maxParties: number };
@@ -37,10 +38,10 @@ export function PartyCard() {
   return <Card title="Party: watch together">
     <p className="muted">People watch one video at the same moment. To limit a row to plans, places or one person, open it on the Features page.</p>
     {msg ? <p role="status" className="small">{msg}</p> : null}
-    {sw.error ? <p className="muted">{sw.error}</p> : !sw.data ? <p className="muted">Loading…</p> : <table className="tbl"><tbody>{SWITCHES.map(([k, l, d], i) => <tr key={k}><td><b>{l}</b><br /><span className="muted small">{d}{on(k) && i > 0 && i < 9 && !on('watchParty') ? ' Waiting for the main switch.' : ''}</span></td>
+    {sw.error ? <Off r={sw} /> : !sw.data ? <p className="muted">Loading…</p> : <table className="tbl"><tbody>{SWITCHES.map(([k, l, d], i) => <tr key={k}><td><b>{l}</b><br /><span className="muted small">{d}{on(k) && i > 0 && i < 9 && !on('watchParty') ? ' Waiting for the main switch.' : ''}</span></td>
       <td><button className={on(k) ? 'btn' : 'btn ghost'} role="switch" aria-checked={on(k)} aria-label={l} disabled={busy} onClick={() => save(`Turn ${on(k) ? 'off' : 'on'}: ${l}.`, reason => api(`/admin/features/center/${k}/switch`, { method: 'PUT', body: { on: !on(k), reason } }), sw.reload)}>{on(k) ? 'On' : 'Off'}</button></td></tr>)}</tbody></table>}
     <h4>Limits</h4>
-    {q.error ? <p className="muted">{q.error}</p> : !now || !was ? <p className="muted">Loading…</p> : <>
+    {q.error ? <Off r={q} /> : !now || !was ? <p className="muted">Loading…</p> : <>
       <table className="tbl"><tbody>{ROWS.map(([k, l, a, b]) => <tr key={k}><td><label htmlFor={`pt-${k}`}>{l}</label></td><td><input id={`pt-${k}`} type="number" min={a} max={b} value={Number.isNaN(now[k]) ? '' : now[k]} disabled={busy} onChange={e => setNow({ ...now, [k]: e.target.value === '' ? NaN : Number(e.target.value) })} /></td></tr>)}</tbody></table>
       {bad ? <p role="alert">{bad[1]}: a whole number from {bad[2]} to {bad[3]}.</p> : null}
       <div className="row" style={{ gap: 8, marginTop: 12 }}>

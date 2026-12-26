@@ -2,7 +2,7 @@
 // freeze-frame with reaction zoom, lower-third title and animated counter. The server renders a real MP4 from your own
 // uploads; nothing is faked on the phone. Exports never upscale: higher sizes are offered only when your file has them.
 import { Ev } from '../lib/motionEvent';
-import { t as $t } from '../lib/config';
+import { t as $t, useSwitch } from '../lib/config';
 import { WAITING, waitJob } from '../lib/jobWait';
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Text } from 'react-native';
@@ -14,6 +14,8 @@ import { pickMedia } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
 import { useConfig } from '../lib/config';
 import { MotionLibrary } from '../components/MotionLibrary';
+import { SlideBar } from '../components/SlideBar';
+import { useEngineValues } from '../lib/socialEngines';
 
 type Op = 'audiogram' | 'motion' | 'freeze' | 'lowerthird' | 'counter' | 'boomerang' | 'frame' | 'preset';
 const OPS: [Op, string, string][] = [['audiogram', 'Audiogram', 'Waveform video from a voice note or song'], ['motion', 'Image to motion', 'Slow zoom, pan or parallax on a photo'],
@@ -22,10 +24,12 @@ const OPS: [Op, string, string][] = [['audiogram', 'Audiogram', 'Waveform video 
 /** Another account starts with a fresh page. */
 export function StudioFx(p: any) { const me = useSession(s => s.activeId); return <Effects key={me ?? ''} {...p} />; }
 
-function Effects({ navigation }: any) {
-  const { toast, show } = useToast(); const [op, setOp] = useState<Op>('motion');
+function Effects({ navigation, route }: any) {
+  const given: string | undefined = route?.params?.mediaUrl;      // a finished RAJI Studio clip, edited before posting
+  const { toast, show } = useToast(); const [op, setOp] = useState<Op>(given ? 'lowerthird' : route?.params?.op === 'boomerang' ? 'boomerang' : 'motion');
+  const bounce = useSwitch('bounceClip'); const own = useEngineValues('bounceClip'); const [ms, setMs] = useState(own.bounceMs); const [ghost, setGhost] = useState(own.bounceGhost); const [way, setWay] = useState<'both' | 'forward'>('both');      // the social engines, 26 Dec
   const lib = useConfig(c => (c.cfg.features as any).motionLibrary === true); const [preset, setPreset] = useState(''); const [photo, setPhoto] = useState(false);   // R132 screen 23
-  const [src, setSrc] = useState<{ url: string; name: string } | null>(null); const [img, setImg] = useState<{ url: string } | null>(null);
+  const [src, setSrc] = useState<{ url: string; name: string } | null>(given ? { url: given, name: 'RAJI clip' } : null); const [img, setImg] = useState<{ url: string } | null>(null);
   const [effect, setEffect] = useState<'zoom' | 'pan' | 'parallax'>('zoom'); const [secs, setSecs] = useState('6'); const [at, setAt] = useState('1'); const [zoom, setZoom] = useState(true);
   const [title, setTitle] = useState(''); const [sub, setSub] = useState(''); const [from, setFrom] = useState('0'); const [to, setTo] = useState('1000'); const [label, setLabel] = useState('');
   const [heights, setHeights] = useState<number[]>([720]); const [height, setHeight] = useState(720);
@@ -52,6 +56,7 @@ function Effects({ navigation }: any) {
     if (op === 'freeze') return { op, videoUrl: src!.url, at: Number(at) || 0, hold: 2, zoom, ...h };
     if (op === 'lowerthird') return { op, videoUrl: src!.url, title: title.trim(), subtitle: sub.trim(), seconds: 4, ...h };
     if (op === 'frame') return { op, imageUrl: src!.url, style, ...(style === 'split2' && img ? { imageUrl2: img.url } : {}) };
+    if (op === 'boomerang' && bounce) return { op, videoUrl: src!.url, start: Number(at) || 0, seconds: ms / 1000, times: way === 'both' ? 3 : 4, ghost, way, ...h };
     if (op === 'boomerang') return { op, videoUrl: src!.url, start: Number(at) || 0, seconds: Math.min(6, Math.max(1, Number(secs) || 2)), times: 3, ...h };
     return { op, videoUrl: src!.url, from_n: Math.round(Number(from) || 0), to_n: Math.round(Number(to) || 0), label: label.trim(), seconds: 3, ...h };
   };
@@ -90,7 +95,9 @@ function Effects({ navigation }: any) {
         <MotionLibrary value={preset} onPick={setPreset} /></> : null}
       {op === 'frame' ? <><View style={{ flexDirection: 'row', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>{(['polaroid', 'film', 'border', 'split2'] as const).map(k => <Chip key={k} label={k === 'split2' ? 'Side by side' : k} active={style === k} onPress={() => setStyle(k)} />)}</View>
         {style === 'split2' ? <Btn small kind="ghost" title={img ? 'Change second photo' : 'Pick the second photo'} onPress={pickCover} style={{ marginTop: 6 }} /> : null}</> : null}
-      {op === 'boomerang' ? <><Field value={at} onChangeText={setAt} placeholder={$t("app.screens.StudioFx.start_at_second", "Start at second")} keyboardType="decimal-pad" maxLength={5} /><Field value={secs} onChangeText={setSecs} placeholder={$t("app.screens.StudioFx.length_1_6_s", "Length (1–6 s)")} keyboardType="number-pad" maxLength={1} /></> : null}
+      {op === 'boomerang' && bounce ? <><Field value={at} onChangeText={setAt} placeholder={$t("app.screens.StudioFx.start_at_second", "Start at second")} keyboardType="decimal-pad" maxLength={5} />
+        <SlideBar label={$t('app.screens.StudioFx.length', 'Length')} min={0.4} max={3} step={0.1} unit=" s" value={ms / 1000} onChange={v => setMs(Math.round(v * 1000))} /><SlideBar label={$t('app.screens.StudioFx.trail', 'Trail')} min={0} max={8} step={1} unit="" value={ghost} onChange={setGhost} />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Chip label={$t('app.screens.StudioFx.both_ways', 'Forward and back')} active={way === 'both'} onPress={() => setWay('both')} /><Chip label={$t('app.screens.StudioFx.forward', 'Forward only')} active={way === 'forward'} onPress={() => setWay('forward')} /></View></> : op === 'boomerang' ? <><Field value={at} onChangeText={setAt} placeholder={$t("app.screens.StudioFx.start_at_second", "Start at second")} keyboardType="decimal-pad" maxLength={5} /><Field value={secs} onChangeText={setSecs} placeholder={$t("app.screens.StudioFx.length_1_6_s", "Length (1–6 s)")} keyboardType="number-pad" maxLength={1} /></> : null}
       {op === 'freeze' ? <><Field value={at} onChangeText={setAt} placeholder={$t("app.screens.StudioFx.freeze_at_second", "Freeze at second")} keyboardType="decimal-pad" maxLength={5} />
         <Chip label={zoom ? 'Reaction zoom on' : 'Reaction zoom off'} active={zoom} onPress={() => setZoom(!zoom)} /></> : null}
       {op === 'lowerthird' ? <><Field value={title} onChangeText={setTitle} placeholder={$t("app.screens.StudioFx.name_or_title", "Name or title")} maxLength={40} /><Field value={sub} onChangeText={setSub} placeholder={$t("app.screens.StudioFx.second_line_optional", "Second line (optional)")} maxLength={50} /></> : null}

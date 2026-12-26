@@ -1,6 +1,8 @@
+import { turn } from '../lib/rtl';
 import { WarmHeader } from '../components/WarmLook';
 // Trips (R154 step 2, off): days and stops, alone or with friends who said yes. The chat's Trip Planner (extras/B7) draws its trips with the same TripDays.
 // Places come from the list, costs and dates from people. Nothing reads the phone's location.
+import { useUnsavedGuard } from '../lib/unsaved';
 import { t as $t } from '../lib/config';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
@@ -11,10 +13,12 @@ import { openDoor, type Way } from '../own/door';
 import { useDoor } from '../own/useDoor';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Section, useToast } from '../components/UI';
 import { Icon } from '../components/Icon';
+import { TravelMore } from '../components/TravelMore';
 import { call } from '../lib/api';
 import { downloadPdf } from '../lib/downloadPdf';
 import { Side, mapLink, routeLink, tripCost, tripDay, useTravelOn } from '../lib/travel';
 import { showIsoDate, toIsoDate } from '../lib/whenField';
+import { num } from '../lib/locale';
 
 export type Stop = { id: string; time: string; title: string; note: string; cost?: number | null; done?: boolean; /** a ride or food: opens our own app (ownTrip) */ way?: Way | null; place?: { id: string; name: string; kind: string; lat: number; lng: number } | null };
 export type Trip = { id: string; mine: boolean; title: string; starts?: string | null; createdBy: { id: string; name: string; handle: string } | null; days: { id: string; label: string; items: Stop[] }[]; stops: number };
@@ -22,7 +26,7 @@ type Person = { id: string; name: string; state: string };
 type Own = Trip & { plus: boolean; people: Person[] };
 type Found = { id: string; name: string; area: string };
 type Form = { dayId: string; id?: string; time: string; title: string; note: string; cost: string; way?: Way | null; place?: Found };
-const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`;
+const rupees = (n: number) => `₹${num(n, 3)}`;
 
 /** The days of a trip. patch changes it and answers whether that worked. plus: dates, places and costs are on. fixed: only to look at and take away. */
 export function TripDays({ t, plus, people = 1, busy, patch, remove, fixed, side = 'hush', onPlan }: { side?: Side; onPlan?: (area: string) => void; t: Trip; plus: boolean; people?: number; busy: boolean; patch: (body: object, ok?: string) => Promise<boolean>; remove?: () => void; fixed?: boolean }) {
@@ -71,7 +75,7 @@ export function TripDays({ t, plus, people = 1, busy, patch, remove, fixed, side
     </View>
     {sure && remove ? <View style={{ marginTop: S.md }}><Text style={T.body}>{$t("app.screens.Trips.delete_for_everybody", "Delete this trip? It is gone for everybody on it.")}</Text><View style={{ flexDirection: 'row', gap: 8, marginTop: S.sm }}><Btn small kind="danger" title={$t("app.screens.Trips.yes_delete_it", "Yes, delete it")} disabled={busy} onPress={remove} /><Btn small kind="ghost" title={$t("app.screens.Trips.keep_it", "Keep it")} onPress={() => setSure(false)} /></View></View> : null}</>;
 }
-const Arrow = ({ up, on }: { up?: boolean; on: () => void }) => <Pressable onPress={on} accessibilityRole="button" accessibilityLabel={up ? $t("app.screens.extras.B7.move_up", "Move up") : $t("app.screens.extras.B7.move_down", "Move down")} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><View style={{ transform: [{ rotate: up ? '-90deg' : '90deg' }] }}><Icon name="chevron" size={18} color={C.inkSoft} /></View></Pressable>;
+const Arrow = ({ up, on }: { up?: boolean; on: () => void }) => <Pressable onPress={on} accessibilityRole="button" accessibilityLabel={up ? $t("app.screens.extras.B7.move_up", "Move up") : $t("app.screens.extras.B7.move_down", "Move down")} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><View style={{ transform: [{ rotate: turn(up ? '-90deg' : '90deg') }] }}><Icon name="chevron" size={18} color={C.inkSoft} /></View></Pressable>;
 
 type Line = { id: string; title: string; starts: string | null; days: number; stops: number; mine: boolean; by: string | null };
 type List = { items: Line[]; asked: Line[]; open: boolean; maxDays: number };
@@ -87,6 +91,7 @@ function TripTop({ title, sub }: { title: string; sub?: string }) { return <Warm
 export function Trips({ navigation, route }: any) {
   const add: { id: string; name: string } | undefined = route?.params?.add; const [d, err, load] = useGet<List>('/travel/trips'); const { toast, show } = useToast();
   const [title, setTitle] = useState(''); const [n, setN] = useState('2'); const [from, setFrom] = useState(''); const [busy, setBusy] = useState(false); const iso = toIsoDate(from.trim());
+  useUnsavedGuard(navigation, !!title.trim() || !!from.trim());   // a half-typed new trip asks before the page closes
   const go = (id: string) => navigation.navigate('Trip', { id, add }); const tix = useTravelOn('travelTickets', 'glow') && !add;
   const run = (f: () => Promise<unknown>) => { if (busy) return; setBusy(true); f().catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
   const make = () => run(async () => { const t = await call<Own>('POST', '/travel/trips', { title: title.trim(), days: Math.min(d!.maxDays, Math.max(1, parseInt(n, 10) || 1)), starts: iso }); setTitle(''); setFrom(''); go(t.id); });
@@ -98,6 +103,7 @@ export function Trips({ navigation, route }: any) {
     {d?.asked.map(x => <Card key={x.id} style={{ marginBottom: 10 }}><Text style={T.h3}>{x.by} {$t("app.screens.Trips.asks_you_to_join", "asks you to join")} {x.title}</Text><Text style={T.small}>{sub({ ...x, by: null })}</Text>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: S.sm }}>{d.open ? <Btn small title={$t("app.screens.Trips.join", "Join")} disabled={busy} onPress={() => say(x.id, true)} /> : null}<Btn small kind="ghost" title={$t("app.screens.Trips.no_thanks", "No thanks")} disabled={busy} onPress={() => say(x.id, false)} /></View></Card>)}
     {tix ? <Card style={{ marginBottom: 10 }}><Row icon="bookmark" title={$t("app.screens.Trips.my_tickets", "My tickets")} sub={$t("app.screens.Trips.my_tickets_sub", "Tickets, stays and refunds in one place")} onPress={() => navigation.navigate('TripTickets')} /></Card> : null}
+    {!add ? <TravelMore /> : null}
     {d?.items.length ? <Card>{d.items.map(x => <Row key={x.id} icon="compass" title={x.title} sub={sub(x)} onPress={() => go(x.id)} />)}</Card> : null}
     {d?.open ? <Section title={$t("app.screens.Trips.new_trip", "New trip")}><Card><Field label={$t("app.screens.extras.B7.trip_name", "Trip name")} value={title} onChangeText={setTitle} maxLength={80} placeholder={$t("app.screens.extras.B7.hampi_weekend", "Hampi weekend")} />
       <Field label={$t("app.screens.Trips.first_day_optional", "First day (optional)")} value={from} onChangeText={setFrom} maxLength={10} placeholder="30-01-2027" />
@@ -126,7 +132,7 @@ export function Trip({ navigation, route }: any) {
       <Section title={$t("app.screens.Trips.friends", "Friends")}><Card>
         {t.people.map(p => <Row key={p.id} icon="user" title={p.name} sub={p.state === 'in' ? undefined : $t("app.screens.Trips.asked", "Asked")} right={t.mine ? <Btn small kind="ghost" title={$t("app.screens.Trips.take_out", "Take out")} disabled={busy} onPress={() => go(p.id, false)} /> : undefined} />)}
         {!t.people.length ? <Text style={T.small}>{$t("app.screens.Trips.nobody_else_is_on_this_trip", "Nobody else is on this trip.")}</Text> : null}
-        {t.mine && t.plus ? (friends ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: S.sm }}>{friends.filter(f => !t.people.some(p => p.id === f.id)).map(f => <Chip key={f.id} label={f.name} onPress={() => run(async () => setT(await call<Own>('POST', `/travel/trips/${id}/people`, { userId: f.id })), `${f.name} is asked`)} />)}
+        {t.mine && t.plus ? (friends ? <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: S.sm }}>{friends.filter(f => !t.people.some(p => p.id === f.id)).map(f => <Chip key={f.id} label={f.name} onPress={() => run(async () => setT(await call<Own>('POST', `/travel/trips/${id}/people`, { userId: f.id })), `${f.name} is asked`)} />)}
           {!friends.some(f => !t.people.some(p => p.id === f.id)) ? <Text style={T.small}>{$t("app.screens.Trips.no_more_friends_to_ask", "No more friends to ask.")}</Text> : null}</View>
           : <Btn small kind="ghost" icon="plus" title={$t("app.screens.Trips.ask_a_friend", "Ask a friend")} onPress={() => run(async () => setFriends((await call<{ friends: { id: string; name: string }[] }>('GET', '/friends')).friends))} style={{ marginTop: S.sm }} />) : null}
         {me ? <Btn small kind="danger" title={$t("app.screens.Trips.leave_this_trip", "Leave this trip")} disabled={busy} onPress={() => run(async () => { await call('DELETE', `/travel/trips/${id}/people/${(await call<{ id: string }>('GET', '/me')).id}`); navigation.goBack(); })} style={{ marginTop: S.sm }} /> : null}

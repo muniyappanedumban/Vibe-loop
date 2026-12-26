@@ -51,7 +51,7 @@ function CarouselBlock({ source, title, navigation }: { source: string; title?: 
   return (
     <View style={{ marginBottom: 10 }}>
       {title ? <Text style={[T.h3, { marginBottom: 6 }]}>{title}</Text> : null}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>{items.map(i => <Pressable key={i.id} onPress={i.go} accessibilityRole="button" style={{ paddingHorizontal: vsp(14), paddingVertical: vsp(10), borderRadius: 14, backgroundColor: C.surface, marginRight: 8 }}><Text style={T.small}>{i.label}</Text></Pressable>)}</ScrollView>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false}>{items.map(i => <Pressable hitSlop={{ top: 3, bottom: 3, left: 4, right: 4 }} key={i.id} onPress={i.go} accessibilityRole="button" style={{ paddingHorizontal: vsp(14), paddingVertical: vsp(10), borderRadius: 14, backgroundColor: C.surface, marginRight: 8 }}><Text style={T.small}>{i.label}</Text></Pressable>)}</ScrollView>
     </View>
   );
 }
@@ -124,7 +124,7 @@ function ChoiceB({ options, max }: { options: any[]; max: number }) {
   const opts = (options ?? []).slice(0, max);
   const [a, setA] = useState(0);
   return <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>{opts.map((o: any, i: number) =>
-    <Pressable key={i} accessibilityRole="button" accessibilityState={{ selected: a === i }} onPress={() => setA(i)} style={{ paddingHorizontal: vsp(14), paddingVertical: vsp(8), borderRadius: 999, marginRight: 6, backgroundColor: a === i ? C.violet : C.surface }}>
+    <Pressable hitSlop={{ top: 5, bottom: 5, left: 4, right: 4 }} key={i} accessibilityRole="button" accessibilityState={{ selected: a === i }} onPress={() => setA(i)} style={{ paddingHorizontal: vsp(14), paddingVertical: vsp(8), borderRadius: 999, marginRight: 6, backgroundColor: a === i ? C.violet : C.surface }}>
       <Text style={[T.small, { color: a === i ? '#fff' : C.ink }]}>{typeof o === 'string' ? o : o.label}</Text></Pressable>)}</ScrollView>;
 }
 function DialogB({ p, navigation }: any) {

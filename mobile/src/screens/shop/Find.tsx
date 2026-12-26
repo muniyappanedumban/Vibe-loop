@@ -6,6 +6,7 @@ import * as Location from 'expo-location';
 import { Pressable, Text, View } from 'react-native';
 import { C, S, T } from '../../theme/tokens';
 import { Btn, Chip, Field, Header, LoadState, Row, ToggleRow, useToast } from '../../components/UI';
+import { FieldRow } from '../../components/FieldRow';
 import { Card } from '../../components/CompactCard';      // the compact look when lookCompact is on; the same card when off
 import { Icon } from '../../components/Icon';
 import { PlacesMap } from '../../components/PlacesMap';
@@ -16,12 +17,13 @@ import { placeNow } from '../../lib/placeNow';
 import { t as $t, useSwitch } from '../../lib/config';
 import { filtersOn, kmText, NOTHING, spanText, spots, type Find, type Sort } from '../../shop/rules';
 import { shop, useShop, usePart } from '../../shop/api';
-import type { Found, Kind, LiveNow, Store } from '../../shop/types';
+import type { Found, Home as ShopHomeData, Kind, LiveNow, Store } from '../../shop/types';
 import { bold, CartButton, failed, gap, head, iconOf, Products, ShopPage, toStore, useLoad, useSoft, wrap } from './bits';
 import { ShopOpening } from '../../shop/ShopOpening';
 import { BannerPlace, OpeningBanner, ShopBanners, useShopBanners } from '../../shop/Banners';
 import { cut } from '../../shop/bannerRules';
 import { WarmHeader, WarmTiles, useWarm } from '../../components/WarmLook';
+import { HandyRow } from '../../handy/Row';
 
 function KindTile({ k, onPress }: { k: Pick<Kind, 'id' | 'name' | 'icon'>; onPress: () => void }) {
   const soft = useSoft();
@@ -30,17 +32,39 @@ function KindTile({ k, onPress }: { k: Pick<Kind, 'id' | 'name' | 'icon'>; onPre
     <Text numberOfLines={2} style={{ color: C.ink, fontSize: vfs(12), fontWeight: '600', textAlign: 'center' }}>{k.name}</Text></Pressable>;
 }
 function SearchBox({ value, onChange, onGo }: { value: string; onChange: (t: string) => void; onGo: () => void }) {
-  return <View style={{ flexDirection: 'row', gap: S.sm, alignItems: 'center' }}><View style={{ flex: 1 }}><Field placeholder={$t("app.screens.shop.Find.search_products_shops_food", "Search products, shops, food")} value={value} onChangeText={onChange} onSubmitEditing={onGo} returnKeyType="search" maxLength={80} /></View>
-    <View style={{ marginBottom: S.md }}><SpeakToSearch onWords={onChange} /></View></View>;
+  return <FieldRow><View style={{ flex: 1 }}><Field placeholder={$t("app.screens.shop.Find.search_products_shops_food", "Search products, shops, food")} value={value} onChangeText={onChange} onSubmitEditing={onGo} returnKeyType="search" maxLength={80} /></View>
+    <SpeakToSearch onWords={onChange} /></FieldRow>;
 }
 
 export function ShopHome({ navigation }: any) {
   const { d, load, state } = useLoad(() => shop.home(), []); const [q, setQ] = useState('');
   const mine = useShop(s => s.mine); const near = usePart('near'), offers = usePart('offers'), wishes = usePart('wishes'), points = usePart('rewards'), rajiPart = usePart('raji'), rajiOn = useSwitch('rji'), repeat = useSwitch('shopRepeat'), print = useSwitch('shopPrint'), book = useSwitch('shopBookings'), brands = useSwitch('shopBrands'), parcel = useSwitch('shopParcels'); const raji = rajiPart && rajiOn;
-  const quick = useSwitch('quickStore'); const picture = useSwitch('shopPicture');      // one full screen a day: the admin's own picture, or a store's banner, never both
+  const gifts = useSwitch('shopGifts'); const quick = useSwitch('quickStore'); const picture = useSwitch('shopPicture');      // one full screen a day: the admin's own picture, or a store's banner, never both
   useEffect(() => { if (d) useShop.setState({ cart: d.counts.cart }); }, [d]);
   const go = () => navigation.navigate('ShopSearch', { q: q.trim() }); const simple = mine?.simple !== false; const warm = useWarm();
   const count = (n: number) => (n > 0 ? num(n) : undefined);
+  const goodsFirst = useSwitch('shopGoodsFirst');      // 26 Dec: food, offers and products first, the person's own pages after them
+  const own = (d: ShopHomeData) => <Card style={{ paddingVertical: vsp(4) }}>
+        <TourSpot id="shop.orders"><Row icon="archive" title={$t("app.screens.shop.Find.my_orders", "My orders")} sub={d.counts.coming > 0 ? $t('app.shop.coming_n', '{n} on the way').replace('{n}', num(d.counts.coming)) : undefined} onPress={() => navigation.navigate('ShopOrders')} /></TourSpot>
+        <Row icon="shop" title={$t("app.screens.shop.Find.my_shops", "My shops")} sub={count(d.counts.shops)} onPress={() => navigation.navigate('ShopMine')} />
+        {wishes ? <Row icon="heart" title={$t("app.screens.shop.Find.my_wishes", "My wishes")} onPress={() => navigation.navigate('ShopWishes')} /> : null}
+        {repeat ? <Row icon="clock" title={$t('app.shop.repeats', 'Comes again')} onPress={() => navigation.navigate('ShopRepeats')} /> : null}
+        {points ? <Row icon="gift" title={$t("app.screens.shop.Find.my_points", "My points")} onPress={() => navigation.navigate('ShopPoints')} /> : null}
+        {gifts ? <Row icon="gift" title={$t('app.shop.gifts.title', 'Gift cards')} sub={$t('app.shop.gifts.row', 'Your balance, buy one or send one')} onPress={() => navigation.navigate('ShopGifts')} /> : null}
+        {print ? <Row icon="book" title={$t('app.shop.print', 'Print and Xerox')} onPress={() => navigation.navigate('ShopPrint')} /> : null}
+        {parcel ? <Row icon="layers" title={$t('app.shop.Parcel.list', 'Parcels')} onPress={() => navigation.navigate('ShopParcels')} /> : null}
+        {book ? <Row icon="calendar" title={$t('app.shop.book', 'Book a visit')} onPress={() => navigation.navigate('ShopBook')} /> : null}
+        {brands ? <Row icon="star" title={$t('app.shop.brands', 'Brands')} sub={$t('app.shop.brands_sub', 'Opens their own page')} onPress={() => navigation.navigate('ShopBrandList')} /> : null}
+        {raji ? <Row icon="spark" title={$t("app.screens.shop.Find.ask_raji", "Ask RAJI")} sub={$t("app.screens.shop.Find.find_compare_and_order_with_help", "Find, compare and order with help")} onPress={() => navigation.navigate('RjiAi')} /> : null}
+      </Card>;
+  const goods = (d: ShopHomeData) => <>
+      {warm ? null : !simple && d.kinds.length ? <View style={[wrap, gap]}>{d.kinds.slice(0, 7).map(k => <KindTile key={k.id} k={k} onPress={() => navigation.navigate('ShopSearch', { kind: k.id, name: k.name })} />)}<KindTile k={{ id: 'all', name: $t('app.shop.all', 'All'), icon: 'all' }} onPress={() => navigation.navigate('ShopKinds')} /></View>
+        : <Card style={{ ...gap, paddingVertical: vsp(4) }}><Row icon="library" title={$t("app.screens.shop.Find.all_kinds_of_products", "All kinds of products")} onPress={() => navigation.navigate('ShopKinds')} /></Card>}
+      {near && d.near.length ? <><View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: S.lg, marginBottom: S.sm }}><Text style={[head(), { marginTop: 0, marginBottom: 0, flexShrink: 1 }]}>{$t("app.screens.shop.Find.near_you", "Near you")}</Text><Chip label={$t("app.screens.shop.Find.shops_near_me", "Shops near me")} onPress={() => navigation.navigate('ShopNear')} /></View><Products items={d.near} navigation={navigation} row={simple ? 1 : 2} /></> : null}
+      {offers && d.offers.length ? <><Text style={head()}>{$t("app.screens.shop.Find.offers_near_you", "Offers near you")}</Text><Card style={{ paddingVertical: vsp(4) }}>{d.offers.slice(0, 3).map(o => <Row key={o.id} icon="gift" title={o.name} sub={o.text} onPress={() => navigation.navigate('ShopOffers')} />)}</Card></> : null}
+      {d.chosen?.length ? <><Text style={head()}>{$t("app.screens.shop.Find.chosen_by_our_team", "Chosen by our team")}</Text><Products items={simple ? d.chosen.slice(0, 4) : d.chosen} navigation={navigation} row={2} /></> : null}
+      {d.picks.length && (!simple || !(near && d.near.length)) ? <><Text style={head()}>{$t("app.screens.shop.Find.new_in_the_shop", "New in the shop")}</Text><Products items={simple ? d.picks.slice(0, 4) : d.picks} navigation={navigation} row={2} /></> : null}
+  </>;
   return <ShopPage bar wide onRefresh={load}>
     <ShopOpening coming={d?.counts.coming} />
     {warm ? <WarmHeader kind="shop" label={$t('app.shop.vibe', 'VIBE STORE')} title={$t('app.warm.shop_title', 'Everything you need, near you')} sub={d?.address ? $t('app.shop.deliver_to', 'Deliver to {a}').replace('{a}', `${d.address.label}, ${d.address.pin}`) : $t('app.shop.vibe_1', 'What you see is what you pay.')} right={<CartButton navigation={navigation} />}>
@@ -53,25 +77,10 @@ export function ShopHome({ navigation }: any) {
     {d ? <>
       {quick ? <Card style={{ paddingVertical: vsp(4), marginBottom: S.md }}><Row icon="clock" title={$t('app.shop.quick_t', 'Quick store')} sub={$t('app.shop.quick_s', 'Daily things and groceries from stores near you')} onPress={() => navigation.navigate('ShopSearch', { reach: 'today', name: $t('app.shop.quick_t', 'Quick store') })} /></Card> : null}
       {warm && d.kinds.length ? <WarmTiles items={[...d.kinds.slice(0, 5).map(k => ({ key: k.id, name: k.name, icon: iconOf(k.icon), onPress: () => navigation.navigate('ShopSearch', { kind: k.id, name: k.name }) })), { key: 'all', name: $t('app.shop.all', 'All'), icon: iconOf('all'), onPress: () => navigation.navigate('ShopKinds') }]} /> : null}
-      <Card style={{ paddingVertical: vsp(4) }}>
-        <TourSpot id="shop.orders"><Row icon="archive" title={$t("app.screens.shop.Find.my_orders", "My orders")} sub={d.counts.coming > 0 ? $t('app.shop.coming_n', '{n} on the way').replace('{n}', num(d.counts.coming)) : undefined} onPress={() => navigation.navigate('ShopOrders')} /></TourSpot>
-        <Row icon="shop" title={$t("app.screens.shop.Find.my_shops", "My shops")} sub={count(d.counts.shops)} onPress={() => navigation.navigate('ShopMine')} />
-        {wishes ? <Row icon="heart" title={$t("app.screens.shop.Find.my_wishes", "My wishes")} onPress={() => navigation.navigate('ShopWishes')} /> : null}
-        {repeat ? <Row icon="clock" title={$t('app.shop.repeats', 'Comes again')} onPress={() => navigation.navigate('ShopRepeats')} /> : null}
-        {points ? <Row icon="gift" title={$t("app.screens.shop.Find.my_points", "My points")} onPress={() => navigation.navigate('ShopPoints')} /> : null}
-        {print ? <Row icon="book" title={$t('app.shop.print', 'Print and Xerox')} onPress={() => navigation.navigate('ShopPrint')} /> : null}
-        {parcel ? <Row icon="layers" title={$t('app.shop.Parcel.list', 'Parcels')} onPress={() => navigation.navigate('ShopParcels')} /> : null}
-        {book ? <Row icon="calendar" title={$t('app.shop.book', 'Book a visit')} onPress={() => navigation.navigate('ShopBook')} /> : null}
-        {brands ? <Row icon="star" title={$t('app.shop.brands', 'Brands')} sub={$t('app.shop.brands_sub', 'Opens their own page')} onPress={() => navigation.navigate('ShopBrandList')} /> : null}
-        {raji ? <Row icon="spark" title={$t("app.screens.shop.Find.ask_raji", "Ask RAJI")} sub={$t("app.screens.shop.Find.find_compare_and_order_with_help", "Find, compare and order with help")} onPress={() => navigation.navigate('RjiAi')} /> : null}
-      </Card>
-      {warm ? null : !simple && d.kinds.length ? <View style={[wrap, gap]}>{d.kinds.slice(0, 7).map(k => <KindTile key={k.id} k={k} onPress={() => navigation.navigate('ShopSearch', { kind: k.id, name: k.name })} />)}<KindTile k={{ id: 'all', name: $t('app.shop.all', 'All'), icon: 'all' }} onPress={() => navigation.navigate('ShopKinds')} /></View>
-        : <Card style={{ ...gap, paddingVertical: vsp(4) }}><Row icon="library" title={$t("app.screens.shop.Find.all_kinds_of_products", "All kinds of products")} onPress={() => navigation.navigate('ShopKinds')} /></Card>}
-      {near && d.near.length ? <><View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: S.lg, marginBottom: S.sm }}><Text style={[head(), { marginTop: 0, marginBottom: 0, flexShrink: 1 }]}>{$t("app.screens.shop.Find.near_you", "Near you")}</Text><Chip label={$t("app.screens.shop.Find.shops_near_me", "Shops near me")} onPress={() => navigation.navigate('ShopNear')} /></View><Products items={d.near} navigation={navigation} row={simple ? 1 : 2} /></> : null}
-      {offers && d.offers.length ? <><Text style={head()}>{$t("app.screens.shop.Find.offers_near_you", "Offers near you")}</Text><Card style={{ paddingVertical: vsp(4) }}>{d.offers.slice(0, 3).map(o => <Row key={o.id} icon="gift" title={o.name} sub={o.text} onPress={() => navigation.navigate('ShopOffers')} />)}</Card></> : null}
-      {d.picks.length && (!simple || !(near && d.near.length)) ? <><Text style={head()}>{$t("app.screens.shop.Find.new_in_the_shop", "New in the shop")}</Text><Products items={simple ? d.picks.slice(0, 4) : d.picks} navigation={navigation} row={2} /></> : null}
+      {goodsFirst ? <>{d.counts.coming > 0 ? <Card style={{ paddingVertical: vsp(4) }}><Row icon="archive" title={$t("app.screens.shop.Find.my_orders", "My orders")} sub={$t('app.shop.coming_n', '{n} on the way').replace('{n}', num(d.counts.coming))} onPress={() => navigation.navigate('ShopOrders')} /></Card> : null}{goods(d)}<View style={gap}>{own(d)}</View></> : <>{own(d)}{goods(d)}</>}
       <Card style={{ marginTop: S.lg, paddingVertical: vsp(4) }}><Row icon="gear" title={$t("app.screens.shop.Find.what_i_want_to_see", "What I want to see")} sub={$t("app.screens.shop.Find.add_or_remove_parts_of_the_shop", "Add or remove parts of the shop")} onPress={() => navigation.navigate('ShopSettings')} /><Row icon="bulb" title={$t("app.screens.shop.Find.help_with_an_order", "Help with an order")} onPress={() => navigation.navigate('ShopOrders', { help: true })} /></Card>
     <ShopBanners page="side" pin={d.address?.pin} /><ShopBanners page="foot" pin={d.address?.pin} /></> : null}
+    <HandyRow sec="shop" ids={['which-pack-is-cheaper', 'bargain-table', 'evening-price', 'honest-discount']} navigation={navigation} />
   </ShopPage>;
 }
 
@@ -93,7 +102,7 @@ function Filters({ f, set, total, onDone }: { f: Find; set: (f: Find) => void; t
   const price = f.min === null && f.max === 500 ? 'low' : f.min === 500 && f.max === 1000 ? 'mid' : f.min === 1000 && f.max === null ? 'high' : null; const rupee = (s: string) => { const n = s.replace(/\D/g, '').slice(0, 7); return n ? Number(n) : null; };
   return <Card style={{ marginBottom: S.md }}>
     <Pick1 title={$t('app.shop.f_price', 'Price')} value={price} all={[['low', $t('app.shop.f_low', 'Below ₹500')], ['mid', $t('app.shop.f_mid', '₹500 to ₹1,000')], ['high', $t('app.shop.f_high', 'Above ₹1,000')]]} onPick={k => set({ ...f, min: k === 'mid' ? 500 : k === 'high' ? 1000 : null, max: k === 'low' ? 500 : k === 'mid' ? 1000 : null })} />
-    <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.md }}><View style={{ flex: 1 }}><Field label={$t("app.screens.shop.Find.from", "From ₹")} keyboardType="number-pad" value={f.min === null ? '' : String(f.min)} onChangeText={x => set({ ...f, min: rupee(x) })} /></View><View style={{ flex: 1 }}><Field label={$t("app.screens.shop.Find.to", "To ₹")} keyboardType="number-pad" value={f.max === null ? '' : String(f.max)} onChangeText={x => set({ ...f, max: rupee(x) })} /></View></View>
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: S.sm, marginTop: S.md }}><View style={{ flex: 1 }}><Field label={$t("app.screens.shop.Find.from", "From ₹")} keyboardType="number-pad" value={f.min === null ? '' : String(f.min)} onChangeText={x => set({ ...f, min: rupee(x) })} /></View><View style={{ flex: 1 }}><Field label={$t("app.screens.shop.Find.to", "To ₹")} keyboardType="number-pad" value={f.max === null ? '' : String(f.max)} onChangeText={x => set({ ...f, max: rupee(x) })} /></View></View>
     <Pick1 title={$t('app.shop.f_reach', 'Reaches me')} value={f.reach} all={[['today', $t('app.shop.f_today', 'Today')], ['tomorrow', $t('app.shop.f_tomorrow', 'Tomorrow')], ['week', $t('app.shop.f_week', 'This week')]]} onPick={reach => set({ ...f, reach })} />
     <Pick1 title={$t('app.shop.f_shop', 'Shop')} value={f.shop} all={[['small', $t('app.shop.f_small', 'Small shops')], ['brand', $t('app.shop.f_brands', 'Brands')], ['creator', $t('app.shop.f_creators', 'Creators')]]} onPick={s => set({ ...f, shop: s })} />
     <Pick1 title={$t('app.shop.f_far', 'How far')} value={f.km === null ? null : String(f.km)} all={[['1', '1 km'], ['3', '3 km'], ['10', '10 km']]} onPick={k => set({ ...f, km: k ? Number(k) : null })} />
@@ -111,7 +120,7 @@ function FoundList({ items, kind, navigation }: { items: Found['items']; kind: s
 }
 
 export function ShopSearch({ route, navigation }: any) {
-  const p = route?.params ?? {}; const [f, setF] = useState<Find>({ ...NOTHING, q: String(p.q ?? ''), kind: p.kind ?? null, ...(p.reach ? { reach: p.reach } : {}) }); const [open, setOpen] = useState(false);
+  const p = route?.params ?? {}; const [f, setF] = useState<Find>({ ...NOTHING, q: String(p.q ?? ''), kind: p.kind ?? null, ...(p.reach ? { reach: p.reach } : {}), ...(p.sort ? { sort: p.sort } : {}) }); const [open, setOpen] = useState(false);
   const [d, setD] = useState<Found | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const n = useRef(0); const cmp = usePart('compare'); const picked = useShop(s => s.compare);
   const load = async (more = false) => { const me = ++n.current; setErr(null); setBusy(true);
     try { const r = await shop.find(f, more ? d?.next : null); if (me === n.current) setD(more && d ? { ...r, items: [...d.items, ...r.items.filter(x => !d.items.some(y => y.id === x.id))] } : r); } catch (e) { if (me === n.current) setErr(failed(e)); } finally { if (me === n.current) setBusy(false); } };
@@ -123,7 +132,7 @@ export function ShopSearch({ route, navigation }: any) {
     <View style={[wrap, { marginBottom: S.md }]}><Chip icon="gear" label={on ? $t('app.shop.filters_n', 'Filters ({n})').replace('{n}', String(on)) : $t('app.shop.filters', 'Filters')} active={open} onPress={() => setOpen(v => !v)} />{sorts().map(s => <Chip key={s.key} label={s.label} active={f.sort === s.key} onPress={() => setF(x => ({ ...x, sort: s.key }))} />)}</View>
     {open ? <Filters f={f} set={setF} total={d?.total ?? null} onDone={() => setOpen(false)} /> : null}
     {f.q.trim() ? <ShopBanners page="search" kind={f.kind} q={f.q.trim()} /> : f.kind ? <ShopBanners page="kind" kind={f.kind} /> : null}
-    {err ? <LoadState err={err} onRetry={() => load()} /> : !d ? <LoadState loading /> : !d.items.length ? <LoadState empty={on ? $t('app.shop.none_filters', 'Nothing fits. Try fewer filters.') : $t('app.shop.none', 'Nothing found. Try other words.')} /> : <FoundList items={d.items} kind={f.kind} navigation={navigation} />}{d && !d.next ? <ShopBanners page="foot" /> : null}
+    {err ? <LoadState err={err} onRetry={() => load()} /> : !d ? <LoadState loading /> : !d.items.length ? <LoadState empty={on ? $t('app.shop.none_filters', 'Nothing fits. Try fewer filters.') : $t('app.shop.none', 'Nothing found. Try other words.')} action={on ? $t('app.next.no_filters', 'Take the filters off') : undefined} onAction={() => setF(x => ({ ...NOTHING, q: x.q, kind: x.kind, sort: x.sort }))} /> : <FoundList items={d.items} kind={f.kind} navigation={navigation} />}{d && !d.next ? <ShopBanners page="foot" /> : null}
     {busy && d ? <Text style={[T.small, gap]}>{$t("app.screens.shop.Find.loading", "Loading…")}</Text> : null}
     {cmp && picked.length > 1 ? <Btn style={gap} kind="ink" title={$t('app.shop.compare_n', 'Compare {n}').replace('{n}', String(picked.length))} onPress={() => navigation.navigate('ShopCompare')} /> : null}
   </ShopPage>;

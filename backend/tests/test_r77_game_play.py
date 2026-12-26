@@ -45,7 +45,7 @@ def test_match_then_ticks_and_snapshot(client, riya, monkeypatch):
         import json as _j
         r = client.put(f"/games/{g['id']}/snapshot", headers={**host, "content-type": "application/json"}, content=_j.dumps({"version": v, "state": bad}))
         assert r.status_code in (400, 422), bad
-    third = login(client, "u3@demo.vibeloop.app") if True else None
+    third = login(client, "u3@demo.vibeloop.app")
     assert client.get(f"/games/{g['id']}", headers=third).status_code == 404                                                     # not a player
     with SessionLocal() as db: db.query(M.GameSession).filter(M.GameSession.id == g["id"]).delete(); db.commit()
 

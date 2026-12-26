@@ -12,12 +12,14 @@ from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
 from .config_resolver import BASE
+from .feature_registry import META
 from .security import current_user
 
 router = APIRouter()
 BASE["features"].setdefault("creatorAnalytics", False)
 BASE["features"].setdefault("comparePosts", False)      # two of your own posts side by side (owner 16 Dec): the app puts two /insights answers next to each other, nothing new is counted
 BASE["features"].setdefault("audienceGrowth", False)
+BASE["features"].setdefault("openingResults", False); META["openingResults"] = ("glow", "vibeloop1", "normal", ["creatorAnalytics"])      # how the first 3 seconds of one's own post did, with one next step (owner 26 Dec)
 WINDOWS = [("15m", 15), ("30m", 30), ("1h", 60), ("3h", 180), ("6h", 360), ("12h", 720), ("24h", 1440), ("48h", 2880), ("7d", 10080), ("30d", 43200)]
 K = 5
 FEW = "fewer than 5"
@@ -43,9 +45,8 @@ def _limit(req: Request, u: M.User):
 
 def _people_ok(db: Session, author: M.User, col):
     """SQL: a counted person — not the author, not blocked either way, not leaving, not erased, not suspended."""
-    from .leaving import LIST
-    gone = select(M.User.id).where(or_(M.User.suspended.is_(True), M.User.settings["deletedAt"].as_string().is_not(None)))
-    return and_(col.is_not(None), col != author.id, __import__("app.leaving", fromlist=["blocked_sql"]).blocked_sql(col, author.id), col.notin_(gone),
+    from .leaving import LIST, blocked_sql, gone_ids
+    return and_(col.is_not(None), col != author.id, blocked_sql(col, author.id), col.notin_(gone_ids()),
                 col.notin_(select(M.KV.key).where(M.KV.ns == LIST)))
 
 
@@ -92,7 +93,38 @@ def insights(pid: str, req: Request, u: M.User = Depends(current_user), db: Sess
     a = u if p.author_id == u.id else db.get(M.User, p.author_id)
     if not a: raise HTTPException(404, "Post not found")
     from .cache import cache
-    return cache.get_or_set(f"insights:{p.id}", 600, lambda: _insights(db, a, p))    # always the creator's own view, whoever reads it
+    from .realtime import feature
+    got = cache.get_or_set(f"insights:{p.id}", 600, lambda: _insights(db, a, p))    # always the creator's own view, whoever reads it
+    return {**got, "opening": cache.get_or_set(f"opening:{p.id}", 600, lambda: _opening(db, a, p))} if feature(db, a, "openingResults") else got
+
+
+ENOUGH = 50      # a share is said from this many people on, in steps of 5
+
+def _five(n: int, of: int) -> int: return int(round(100 * n / of / 5)) * 5
+
+def _watched(db: Session, u: M.User, pids) -> dict[str, tuple[int, int, int]]:
+    """{post: (people, stayed past 3 seconds, saw the end)}; each person once, however many days they came back."""
+    from .models_signals import PostView as V
+    from .ranking import STAY_MS
+    per = select(V.post_id.label("p"), V.viewer_id.label("v"), func.max(V.watch_ms).label("ms"), func.bool_or(V.completed).label("end")).where(V.post_id.in_(pids), _people_ok(db, u, V.viewer_id)).group_by(V.post_id, V.viewer_id).subquery()
+    return {p: (n, s, e) for p, n, s, e in db.execute(select(per.c.p, func.count(), func.count().filter(or_(per.c.ms >= STAY_MS, per.c.end)), func.count().filter(per.c.end)).group_by(per.c.p)).all()}
+
+def _opening(db: Session, u: M.User, p: M.Post) -> dict:
+    """How the start of this post did, against the creator's own last posts of the same kind, and ONE thing to try next. `next` is a word the app turns into a sentence:
+    first_picture  most leave in the first 3 seconds          after_start  they stay at first and leave before the end
+    words          who sees it stays, but few people see it   ask          many watch, few do anything                          good  none of these"""
+    from .ranking import is_video
+    video = is_video(p); own = [x for x in db.scalars(select(M.Post).where(M.Post.author_id == u.id, M.Post.id != p.id, M.Post.hidden.is_(False), M.Post.publish_at.is_(None)).order_by(M.Post.at.desc()).limit(40)) if is_video(x) == video and bool(x.media_url) == bool(p.media_url)][:10]
+    got = _watched(db, u, [p.id, *[x.id for x in own]]); n, stay, end = got.pop(p.id, (0, 0, 0))
+    if n < ENOUGH: return {"people": k(n), "need": ENOUGH}
+    out = {"people": k(n), "stayed": _five(stay, n), **({"finished": _five(end, n)} if video else {})}
+    rest = sum(x[0] for x in got.values())
+    if rest >= ENOUGH: out["usual"] = {"stayed": _five(sum(x[1] for x in got.values()), rest), **({"finished": _five(sum(x[2] for x in got.values()), rest)} if video else {})}
+    each = sorted(x[0] for x in got.values()); usual_people = each[len(each) // 2] if len(each) >= 3 else None
+    did = (db.scalar(select(func.count(func.distinct(M.PostReaction.user_id))).where(M.PostReaction.post_id == p.id, _people_ok(db, u, M.PostReaction.user_id))) or 0) + (db.scalar(select(func.count(func.distinct(M.Comment.by))).where(M.Comment.post_id == p.id, M.Comment.held == False, _people_ok(db, u, M.Comment.by))) or 0)  # noqa: E712
+    out["next"] = ("first_picture" if out["stayed"] < 50 or ("usual" in out and out["stayed"] <= out["usual"]["stayed"] - 15) else "after_start" if video and out["finished"] < 25
+                   else "words" if usual_people and n * 2 < usual_people else "ask" if did * 50 < n else "good")
+    return out
 
 
 def _quality(people: int, eng: int, saves: int, fav: int) -> str | None:

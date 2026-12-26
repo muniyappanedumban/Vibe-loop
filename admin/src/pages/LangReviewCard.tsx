@@ -2,20 +2,21 @@
 // the English, corrects it if needed and approves it. An approved string is served to everyone; an unapproved draft only while langDrafts is on.
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
+import { SwitchHere } from '../TurnOn';
 import { api } from '../api';
 
 type Item = { key: string; english: string | null; draft: string };
 type Queue = { lang: string; reviewer: { id: string; handle: string } | null; youMayApprove: boolean; total: number; left: number; items: Item[]; note: string };
 
 export default function LangReviewCard({ lang }: { lang: string }) {
-  const { Card, Pill } = KIT;
+  const { Card } = KIT;
   const [q, setQ] = useState<Queue | null>(null); const [edit, setEdit] = useState<Record<string, string>>({}); const [who, setWho] = useState(''); const [msg, setMsg] = useState('');
   const load = useCallback(async () => { if (lang === 'en') { setQ(null); return; } try { setQ(await api<Queue>(`/admin/i18n/${lang}/review?limit=25`)); } catch { setQ(null); } }, [lang]);
   useEffect(() => { setEdit({}); setMsg(''); load(); }, [load]);
   if (!q || lang === 'en') return null;
   const approve = async (it: Item) => { try { await api(`/admin/i18n/${lang}/review`, { method: 'POST', body: { key: it.key, text: (edit[it.key] ?? it.draft).trim() } }); setMsg(`Approved ${it.key}`); await load(); } catch (e) { setMsg((e as Error).message); } };
   const assign = async (userId: string | null) => { try { await api(`/admin/i18n/${lang}/reviewer`, { method: 'PUT', body: { userId } }); setWho(''); setMsg('Saved successfully.'); await load(); } catch (e) { setMsg((e as Error).message); } };
-  return <Card title={`Native review · ${lang}`} extra={<Pill tone="gray">switch: langReview</Pill>}>
+  return <Card title={`Native review · ${lang}`}> <SwitchHere k={'langReview'} />
     <p className="small">{q.total - q.left} of {q.total} machine drafts approved. Reviewer: {q.reviewer ? <b>{q.reviewer.handle}</b> : 'nobody yet'}.{' '}
       <input placeholder="staff user id" value={who} onChange={e => setWho(e.target.value)} style={{ width: 160 }} aria-label="Reviewer user id" />{' '}
       <button type="button" className="btn sm ghost" disabled={!who.trim()} onClick={() => assign(who.trim())}>Name the reviewer</button>{' '}

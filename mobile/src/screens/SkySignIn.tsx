@@ -1,6 +1,7 @@
 // R190 Skyline sign-in (features.skyline, OFF): the look of the approved preview, light / dark / glass. Only the look lives here:
 // NewSignIn keeps the one sign-in logic (requestOtp, verifyOtp, routing) and hands this view its state.
 // Glass draws the shared SkyGlassGround (drifting under both.signin_floats). Motion comes from the motion catalogue (both.signin_*), so the admin's motion switches and the phone's reduce-motion stop it.
+import { sayWith } from '../lib/sayWith';
 import { vfs, vsp } from '../theme/tokens';
 import { BrandMark } from '../components/BrandMark';
 import React, { useRef, useState } from 'react';
@@ -18,7 +19,7 @@ import { Icon, IconName } from '../components/Icon';
 
 type Sky = NonNullable<ReturnType<typeof useSkyline>>;
 type P = { sky: Sky; step: 'id' | 'code'; ident: string; setIdent: (v: string) => void; code: string; onCode: (v: string) => void;
-  busy: boolean; send: () => void; verify: () => void; back: () => void; create: () => void; note: string | null; toast: React.ReactNode;
+  busy: boolean; send: () => void; verify: () => void; back: () => void; create: () => void; note: string | null; toast: React.ReactNode; /** "New code in 12s"; null: a new code may be asked for now */ wait: string | null;
   /** where the code went, as the server masks it */ sentTo?: string; /** shown only when no SMS/email provider is connected */ demoCode?: string | null; demoSms?: boolean };
 
 export default function SkySignIn(p: P) {
@@ -47,13 +48,13 @@ export default function SkySignIn(p: P) {
         </LinearGradient>
         <Fx on={title} kind="rise"><View>
           <Text style={[type.display, { color: c.ink, fontSize: vfs(30), lineHeight: 38, fontWeight: '900', marginTop: space.sm }]}>{p.step === 'id' ? $t('app.screens.SkySignIn.your_number', 'Your number') : $t('app.screens.SkySignIn.enter_code', 'Enter the code')}</Text>
-          <Text style={[type.body, { color: c.inkSoft, marginTop: 4 }]}>{p.step === 'id' ? $t('app.screens.SkySignIn.we_send', 'We send a 6-digit code.') : `${$t('app.screens.SkySignIn.sent_to', 'We sent a 6-digit code to')} ${p.sentTo ?? p.ident}`}</Text>
+          <Text style={[type.body, { color: c.inkSoft, marginTop: 4 }]}>{p.step === 'id' ? $t('app.screens.SkySignIn.we_send', 'We send a 6-digit code.') : sayWith($t('app.screens.SkySignIn.sent_to', 'We sent a 6-digit code to {x}'), p.sentTo ?? p.ident)}</Text>
         </View></Fx>
         </>}
         <Fx on={fields} kind="rise"><View style={[panel, { padding: space.l, gap: space.md }]}>
           {p.step === 'id' ? (<>
             <Text style={[type.label, { color: c.inkSoft }]}>{$t('app.screens.SkySignIn.id_label', 'Phone number or email')}</Text>
-            <View {...hv('input')}><TextInput value={p.ident} onChangeText={p.setIdent} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} autoCapitalize="none"
+            <View {...hv('input')}><TextInput value={p.ident} onChangeText={p.setIdent} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} autoCapitalize="none" autoCorrect={false} autoComplete="username" returnKeyType="send" onSubmitEditing={p.send}
               placeholder="98765 43210 or you@mail.com" placeholderTextColor={c.inkSoft} accessibilityLabel={$t('app.screens.SkySignIn.id_label', 'Phone number or email')}
               keyboardAppearance={p.sky.mode === 'light' ? 'light' : 'dark'} style={[st.input, ring, { borderRadius: radius.input + 4, color: c.ink, backgroundColor: c.surface2 }]} /></View>
           </>) : (<>
@@ -71,12 +72,13 @@ export default function SkySignIn(p: P) {
                 </View>); })}
             </CodeEntry>
           </>)}
-          <Pressable onPress={p.step === 'id' ? p.send : p.verify} disabled={p.busy || (p.step === 'code' && p.code.length !== 6)} onPressIn={() => setDown(true)} onPressOut={() => setDown(false)} {...hv('cta')}
+          <Pressable onPress={p.step === 'id' ? p.send : p.verify} disabled={p.busy || (p.step === 'code' ? p.code.length !== 6 : !!p.wait)} onPressIn={() => setDown(true)} onPressOut={() => setDown(false)} {...hv('cta')}
             accessibilityRole="button" style={{ transform: [{ scale: press && down ? 0.97 : hover === 'cta' ? 1.02 : 1 }, { translateY: hover === 'cta' && !down ? -2 : 0 }], opacity: p.busy ? 0.7 : 1 }}>
             <Fx on={shine} kind="shimmer" loop><LinearGradient colors={c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[st.cta, { borderRadius: radius.pill }, glass ? null : shadow.cta]}>
-              <Text style={[type.h3, { color: (c as any).onAccent ?? '#fff' }]}>{p.busy ? '…' : p.step === 'id' ? $t('app.screens.SkySignIn.send', 'Send code') : $t('app.screens.SkySignIn.verify', 'Verify')}</Text>
+              <Text style={[type.h3, { color: (c as any).onAccent ?? '#fff' }]}>{p.busy ? (p.step === 'id' ? $t('app.screens.NewSignIn.sending', 'Sending…') : $t('app.screens.NewSignIn.checking', 'Checking…')) : p.step === 'id' ? p.wait ?? $t('app.screens.SkySignIn.send', 'Send code') : $t('app.screens.SkySignIn.verify', 'Verify')}</Text>
             </LinearGradient></Fx>
           </Pressable>
+          {p.step === 'code' ? <Pressable onPress={p.send} disabled={p.busy || !!p.wait} accessibilityRole="button" accessibilityState={{ disabled: p.busy || !!p.wait }} style={st.link}><Text style={[type.label, { color: p.wait ? c.inkSoft : c.accent }]}>{p.wait ?? $t('app.screens.NewSignIn.again', 'Send a new code')}</Text></Pressable> : null}
           {p.step === 'code' ? <Pressable onPress={p.back} accessibilityRole="button" style={st.link} {...hv('back')}><Text style={[type.label, { color: c.accent, textDecorationLine: hover === 'back' ? 'underline' : 'none' }]}>{$t('app.screens.SkySignIn.other', 'Use a different number or email')}</Text></Pressable> : null}
         </View></Fx>
         {p.step === 'id' && !cine ? <Pressable onPress={p.create} accessibilityRole="button" style={[st.link, { opacity: hover === 'create' ? 0.8 : 1 }]} {...hv('create')}><Text style={[type.bodySm, { color: c.inkSoft }]}>{$t('app.screens.SkySignIn.new', 'New to LoopVib?')} <Text style={{ color: c.accent, fontWeight: '800' }}>{$t('app.screens.SkySignIn.create', 'Create an account')}</Text></Text></Pressable> : null}

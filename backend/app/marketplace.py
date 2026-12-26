@@ -32,6 +32,9 @@ from .perms import perm
 router = APIRouter()
 from .config_resolver import BASE
 BASE["features"].setdefault("partnerships", False)    # new offers and new applications; what was agreed goes on to its end with the switch off
+BASE["features"].setdefault("briefProgress", False)    # UX gap 25: the business sees a ready check before a brief goes live, who hasn't answered, delivery progress, a removed brief's reason
+from .feature_registry import META as _META
+_META["briefProgress"] = ("glow", "vibeloop8", "normal", ["partnerships"])
 def _on(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .realtime import feature
     if not feature(db, u, "partnerships"): raise HTTPException(404, "Not available")
@@ -70,9 +73,34 @@ def bj(b: Brief, db: Session, viewer: M.User | None = None) -> dict:
     adv = db.get(A.Advertiser, b.advertiser_id)
     d = {"id": b.id, "title": b.title, "body": b.body, "deliverable": b.deliverable, "fee": b.fee, "slots": b.slots, "taken": taken, "deadline": b.deadline,
          "status": b.status, "business": adv.business_name if adv else None, "disclosure": "#ad or #paidpartnership on the post", "at": b.at}
-    if viewer and viewer.id == b.owner_id: d["mine"] = True
+    if viewer and viewer.id == b.owner_id:
+        d["mine"] = True
+        if _progress_on(db, viewer): d.update(owner_view(db, b, viewer))
     from . import brand_campaigns as X
     return {**d, **X.brief_more(db, b, viewer)} if viewer and X.on(db, viewer) else d
+
+def _progress_on(db: Session, u: M.User) -> bool:
+    from .realtime import feature
+    return feature(db, u, "briefProgress") is True
+
+def ready_checks(db: Session, b: Brief, u: M.User) -> list[dict]:
+    """What has to be right before a draft brief goes live, each {key, ok}: the last day is still ahead, the business is verified, its Glow Business
+    settings allow creator partnerships, and it has room for one more open brief. Opening asks the same while the switch is on."""
+    from .glow_business import allows
+    from . import brand_campaigns as X
+    adv = db.get(A.Advertiser, b.advertiser_id); most = X.settings(db)["maxOpen"] if X.on(db, u) else MAX_OPEN
+    n = db.scalar(select(func.count()).select_from(Brief).where(Brief.owner_id == b.owner_id, Brief.status == "open")) or 0
+    return [{"key": "deadline", "ok": b.deadline > M.now_ms()}, {"key": "verified", "ok": bool(adv and adv.status == "verified")},
+            {"key": "allowed", "ok": bool(adv and allows(db, adv.id, "creatorPartnerships"))}, {"key": "room", "ok": n < most, "most": most}]
+
+def owner_view(db: Session, b: Brief, u: M.User) -> dict:
+    """For the business that wrote the brief: how many applications are in each state (all of them, also past the first cards), the ready check
+    of a draft, and the reason staff gave when they removed it."""
+    by = dict(db.execute(select(Application.status, func.count()).where(Application.brief_id == b.id).group_by(Application.status)).all())
+    out: dict = {"progress": {k: int(by.get(k, 0)) for k in ("invited", "applied", "accepted", "delivered", "fix", "verified", "paid", "rejected", "withdrawn")}}
+    if b.status == "draft": out["ready"] = ready_checks(db, b, u)
+    if b.status == "removed" and b.note: out["why"] = b.note
+    return out
 
 def aj(x: Application, db: Session, viewer: M.User | None = None) -> dict:
     from . import brand_campaigns as X
@@ -254,6 +282,12 @@ def on_paid(db: Session, o: M.Order):
     if x and x.status == "verified":
         _set(x, "paid"); _notice(db, x.creator_id, "Payment received for your partnership", f"₹{o.amount / 100:g} (before our commission)")
 
+def on_money_back(db: Session, o: M.Order):
+    """The whole payment went back (refund or lost dispute): the work is checked but not paid, so the business can pay again and the creator isn't shown as paid."""
+    x = db.get(Application, o.ref_id, with_for_update=True)
+    if x and x.status == "paid" and x.order_id == o.id:
+        _set(x, "verified"); _notice(db, x.creator_id, "The payment for your partnership was given back", "Your work stays marked as checked. It isn't paid now.")
+
 
 # generic brief actions last, so /briefs/{id}/apply isn't swallowed by /briefs/{id}/{action}
 @router.post("/briefs/{bid}/{action}")
@@ -264,6 +298,9 @@ def brief_action(bid: str, action: Literal["open", "close", "cancel"], u: M.User
         _on(u, db)
         if b.status != "draft": raise HTTPException(409, f"Can't open a {b.status} brief")
         if (db.scalar(select(func.count()).select_from(Brief).where(Brief.owner_id == u.id, Brief.status == "open")) or 0) >= (most := X.settings(db)["maxOpen"] if X.on(db, u) else MAX_OPEN): raise HTTPException(409, f"At most {most} open briefs")
+        if _progress_on(db, u) and (bad := next((c["key"] for c in ready_checks(db, b, u) if not c["ok"]), None)):
+            raise HTTPException(409, {"deadline": "The last day has passed. Make a new offer with a later day", "verified": "Verify your business first",
+                                      "allowed": "Creator partnerships are turned off in your Glow Business settings", "room": "You have as many open offers as allowed. Close one first"}[bad])
         b.status = "review" if X.on(db, u) and X.settings(db)["review"] else "open"
     elif action == "close":
         if b.status != "open": raise HTTPException(409, "Only open briefs close")

@@ -1,3 +1,7 @@
+import { arrows } from '../lib/rtlRules';
+import { FirstLine } from './Glyph';
+import { linkInk } from '../lib/linkInk';
+import { topEdge } from '../lib/topEdge';
 import { vfs, vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import { errCode } from '../lib/errCode';
@@ -7,6 +11,7 @@ import { errCode } from '../lib/errCode';
 import { MotionArt } from './MotionArt';
 import { Icon, type IconName } from './Icon';
 import { useMotionArt } from '../lib/motion';
+import { useLightSignal, weakNow } from '../lib/lowSignal';
 import { C } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Linking, Platform } from 'react-native';
@@ -14,6 +19,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { useConfig, versionLt } from '../lib/config';
 import { APP_VERSION } from '../lib/api';
+import { quiet, useRoute } from '../lib/guard';
+import { dateTime } from '../lib/locale';
+import { nextPlanned, soonKey } from '../lib/plannedWork';
 
 /** lib/api reports each request's duration here; a rolling median over 8 requests > 4 s = slow. */
 export const useNetSpeed = create<{ samples: number[]; slow: boolean }>(() => ({ samples: [], slow: false }));
@@ -23,14 +31,14 @@ export function reportLatency(ms: number) {
 }
 
 export function SlowNetworkPill() {
-  const slow = useNetSpeed(s => s.slow);
+  const light = useLightSignal() && weakNow(), late = useNetSpeed(s => s.slow), slow = late || light;
   // Said for a few seconds each time the connection turns slow, then out of the way: it lies over the page's title (14 Dec, looked at on a slow line).
   const [said, setSaid] = useState(false); useEffect(() => { if (!slow) { setSaid(false); return; } const t = setTimeout(() => setSaid(true), 5000); return () => clearTimeout(t); }, [slow]);
   if (!slow || said) return null;
   return (
-    <View pointerEvents="none" accessibilityRole="alert" accessibilityLabel={$t("app.components.SystemStates.slow_connection_things_may_take_longer_t", "Slow connection. Things may take longer to load.")}
-      style={{ position: 'absolute', top: 54, alignSelf: 'center', backgroundColor: 'rgba(0,0,0,.72)', borderRadius: 999, paddingHorizontal: vsp(12), paddingVertical: vsp(6) }}>
-      <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }}>{$t("app.components.SystemStates.slow_connection_things_may_take_longer", "Slow connection · things may take longer")}</Text>
+    <View pointerEvents="none" accessibilityRole="alert" accessibilityLabel={light ? $t('app.components.SystemStates.light', 'Weak signal: small pictures, videos wait for a tap') : $t("app.components.SystemStates.slow_connection_things_may_take_longer_t", "Slow connection. Things may take longer to load.")}
+      style={{ position: 'absolute', top: topEdge(54), alignSelf: 'center', backgroundColor: 'rgba(0,0,0,.72)', borderRadius: 999, paddingHorizontal: vsp(12), paddingVertical: vsp(6) }}>
+      <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }}>{light ? $t('app.components.SystemStates.light', 'Weak signal: small pictures, videos wait for a tap') : $t("app.components.SystemStates.slow_connection_things_may_take_longer", "Slow connection · things may take longer")}</Text>
     </View>
   );
 }
@@ -63,8 +71,37 @@ export function UpdateNote() {
   return (
     <View style={{ position: 'absolute', left: 12, right: 12, bottom: 96, backgroundColor: '#16245A', borderRadius: 16, padding: vsp(14), flexDirection: 'row', alignItems: 'center', gap: 10 }} accessibilityRole="alert">
       <Text style={{ color: '#fff', flex: 1, fontWeight: '600' }}>{d.message || (d.required ? 'Please update LoopVib to keep using it.' : 'A new version of LoopVib is available.')} ({d.latest})</Text>
-      <Pressable onPress={() => Linking.openURL(url).catch(() => {})} accessibilityRole="button"><Text style={{ color: '#6FA8FF', fontWeight: '800' }}>{$t("app.components.SystemStates.update", "Update")}</Text></Pressable>
-      {d.required ? null : <Pressable onPress={dismiss} accessibilityRole="button" accessibilityLabel={$t("app.components.SystemStates.not_now", "Not now")} hitSlop={10}><Text style={{ color: 'rgba(255,255,255,.7)', fontWeight: '700' }}>{$t("app.components.SystemStates.later", "Later")}</Text></Pressable>}
+      <Pressable hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }} onPress={() => Linking.openURL(url).catch(() => {})} accessibilityRole="button"><Text style={{ color: '#6FA8FF', fontWeight: '800' }}>{$t("app.components.SystemStates.update", "Update")}</Text></Pressable>
+      {d.required ? null : <Pressable onPress={dismiss} accessibilityRole="button" accessibilityLabel={$t("app.components.SystemStates.not_now", "Not now")} hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }}><Text style={{ color: 'rgba(255,255,255,.7)', fontWeight: '700' }}>{$t("app.components.SystemStates.later", "Later")}</Text></Pressable>}
+    </View>
+  );
+}
+
+/** UX gap 10 (features.maintenanceHeadsUp, OFF): a soft note before planned work, from the start time staff gave a status notice (GET /status/public).
+ *  It can be closed (per notice), opens Service status, and stays out of calls, sign-in and payments. The full-screen block stays for the work itself. */
+export function MaintenanceSoon({ navigate }: { navigate: (route: string) => void }) {
+  const on = useConfig(s => (s.cfg.features as any)?.maintenanceHeadsUp === true); useRoute(x => x.name);      // drawn again on each page: never over a call, sign-in or payment
+  const [list, setList] = useState<any[] | null>(null); const [closed, setClosed] = useState<string | null>(null); const [tick, setTick] = useState(0);
+  useEffect(() => { AsyncStorage.getItem('vibeloop.maintSoonClosed').then(setClosed).catch(() => {}); }, []);
+  useEffect(() => {
+    if (!on) return; let live = true; const { call } = require('../lib/api');
+    const get = () => call('GET', '/status/public', undefined, 8000).then((r: any) => { if (live) setList(r?.notices ?? []); }).catch(() => {});
+    get(); const t = setInterval(() => { get(); setTick(x => x + 1); }, 600_000); return () => { live = false; clearInterval(t); };
+  }, [on]);
+  const n = on ? nextPlanned(list, Date.now(), closed) : null; void tick;      // tick: asked again every 10 minutes, and the clock moves on
+  if (!n || quiet()) return null;
+  const close = () => { const k = soonKey(n); setClosed(k); AsyncStorage.setItem('vibeloop.maintSoonClosed', k).catch(() => {}); };
+  const when = dateTime(n.startsAt) + (n.until ? ` – ${dateTime(n.until, { hour: '2-digit', minute: '2-digit' })}` : '');
+  return (
+    <View accessibilityRole="alert" style={{ position: 'absolute', left: 12, right: 12, bottom: 160, backgroundColor: C.surface, borderRadius: 16, borderWidth: 1, borderColor: C.line, padding: vsp(12), flexDirection: 'row', gap: 10, alignItems: 'flex-start', shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 10, elevation: 4 }}>
+      <FirstLine of={14}><Icon name="clock" size={18} color={C.violet} /></FirstLine>
+      <View style={{ flex: 1 }}>
+        <Text style={{ color: C.ink, fontWeight: '800' }}>{$t('app.components.SystemStates.planned_work', 'Planned work')} · {when}</Text>
+        <Text style={{ color: C.ink, marginTop: 2 }} numberOfLines={3}>{n.title}{n.body ? ` — ${n.body}` : ''}</Text>
+        <Text style={{ color: C.inkSoft, marginTop: 2, fontSize: vfs(12) }}>{$t('app.components.SystemStates.planned_pause', 'LoopVib may pause for a while then. Your data is safe.')}</Text>
+        <Pressable onPress={() => navigate('ServiceStatus')} accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}><Text style={{ color: linkInk(), fontWeight: '800' }}>{arrows(`${$t('app.components.SystemStates.planned_details', 'Service status')} →`)}</Text></Pressable>
+      </View>
+      <Pressable onPress={close} accessibilityRole="button" accessibilityLabel={$t('app.components.SystemStates.planned_close', 'Close this note')} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="close" size={18} color={C.inkSoft} /></Pressable>
     </View>
   );
 }
@@ -108,7 +145,7 @@ export function StatusPanel({ status, message, onRetry, empty }: { status?: numb
         : <View accessible={false} style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}><Icon name={ICON[kind]} size={32} color={C.violet} /></View>}
       <Text style={{ fontSize: vfs(18), fontWeight: '800', textAlign: 'center', color: C.ink }}>{title}</Text>
       <Text style={{ textAlign: 'center', color: C.inkSoft, marginTop: 6 }}>{body}</Text>
-      {onRetry && (kind === 'offline' || kind === 'error') ? <Pressable onPress={onRetry} accessibilityRole="button" style={{ marginTop: 14 }}><Text style={{ color: C.violet, fontWeight: '800' }}>{$t("app.components.SystemStates.try_again", "Try again")}</Text></Pressable> : null}
+      {onRetry && (kind === 'offline' || kind === 'error') ? <Pressable hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }} onPress={onRetry} accessibilityRole="button" style={{ marginTop: 14 }}><Text style={{ color: linkInk(), fontWeight: '800' }}>{$t("app.components.SystemStates.try_again", "Try again")}</Text></Pressable> : null}
     </View>
   );
 }

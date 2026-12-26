@@ -4,7 +4,7 @@ import inspect
 import re
 
 FORBIDDEN = re.compile(r"\.(price|price_paise|amount_paise|refund_paise)\s*=(?!=)|\brefund\(|\bmark_paid\(|\.status\s*=\s*[\"'](active|live|approved|paid|refunded)[\"']|M\.(Ad|AdCampaign|Payment|Payout|Refund)\b[^\n]*\.delete")
-OWN_DELETE = re.compile(r"(user_id|owner_id|owner|uid)\s*==|\.user_id\s*!=|\bu\.id\b|\b_(one|mine|own)\(db, u,")      # _one(db, u, …) reads under the asker's own key (rji_pictures)
+OWN_DELETE = re.compile(r"(user_id|owner_id|owner|uid)\s*==|\.user_id\s*!=|\bu\.id\b|\b(_one|_mine|_own|drop_reminder)\(db, u,")      # _one(db, u, …) reads under the asker's own key (rji_pictures)
 
 
 def _raji_routes():

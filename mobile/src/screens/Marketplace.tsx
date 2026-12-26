@@ -1,27 +1,29 @@
 // Paid partnerships between a business and creators: offer, apply, accept, hand in, check, pay (server: marketplace.py). The notices lead here.
-import { t as $t, useConfig } from '../lib/config';
+import { t as $t, useConfig, useSwitch } from '../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
-import { S, T } from '../theme/tokens';
-import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Section, Segmented, Tag, useToast } from '../components/UI';
+import { C, R, S, T } from '../theme/tokens';
+import { Icon } from '../components/Icon';
+import { Bar, Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Section, Segmented, Tag, useToast } from '../components/UI';
 import { call } from '../lib/api';
 import { confirm } from '../lib/dialog';
 import { parseWhen } from '../lib/whenField';
-import { dealSays, saysItIsPaid, stepsNow, type Agreement, type DealStatus, type Offer, type Step } from '../lib/deals';
+import { briefSteps, dealSays, readyToOpen, saysItIsPaid, stepsNow, type Agreement, type BriefProgress, type DealStatus, type Offer, type ReadyCheck, type Step } from '../lib/deals';
 import { CampaignFields, CampaignFind, CampaignPeople, DealParts, EMPTY_REACH, InviteBox, InviteSwitch, type Reach } from '../components/CampaignParts';
 import { paiseOf, rupees } from '../lib/earnTools';
 import { checkout, useMoney } from './Money2';
+import { date } from '../lib/locale';
 
 export type Deal = { id: string; briefId: string; creator: { id: string; handle: string | null; name?: string | null }; pitch: string; status: DealStatus; postId: string | null; note: string; invited?: boolean; offer?: Offer | null; agreement?: Agreement | null; can?: string[] };
-export type Brief = { id: string; title: string; body: string; deliverable: string; fee: number; slots: number; taken: number; deadline: number; status: string; business: string | null; mine?: boolean; applications?: Deal[]; myApplication?: Deal | null; can?: string[]; reviewNote?: string | null };
+export type Brief = { id: string; title: string; body: string; deliverable: string; fee: number; slots: number; taken: number; deadline: number; status: string; business: string | null; mine?: boolean; applications?: Deal[]; myApplication?: Deal | null; can?: string[]; reviewNote?: string | null; /** briefProgress (OFF): the business's own view */ progress?: BriefProgress; ready?: ReadyCheck[]; why?: string };
 type Work = Deal & { brief: Brief | null };
-const day = (ms: number) => new Date(ms).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+const day = (ms: number) => date(new Date(ms), { day: 'numeric', month: 'short', year: 'numeric' });
 const DO: Record<Step, string> = { withdraw: 'Pull out', deliver: 'Hand in my post', accept: 'Accept', reject: 'Not this time', verify: 'Work is right', request_fix: 'Ask for a change', pay: 'Pay' };
 const EMPTY = { title: '', body: '', fee: '', slots: '1', until: '' };
 
 export function Marketplace({ navigation, route }: any) {
   const { toast, show } = useToast(); const money = useMoney(undefined, 'brief'); const on = useConfig(x => x.cfg.features.adsManager === true && x.cfg.features.partnerships === true); const alive = useRef(true);
-  const more = useConfig(x => x.cfg.features.brandCampaigns === true) && on; const [reach, setReach] = useState<Reach>(EMPTY_REACH);   // creator campaigns: search, invite, offers, agreement, rating
+  const more = useConfig(x => x.cfg.features.brandCampaigns === true) && on; const prog = useSwitch('briefProgress'); const [reach, setReach] = useState<Reach>(EMPTY_REACH);   // creator campaigns: search, invite, offers, agreement, rating
   const [tab, setTab] = useState<'find' | 'work' | 'offers'>(route?.params?.tab ?? (on ? 'find' : 'work')); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<Brief[] | null>(null); const [work, setWork] = useState<Work[]>([]); const [mine, setMine] = useState<Brief[]>([]); const [posts, setPosts] = useState<any[] | null>(null);
   const [at, setAt] = useState<{ id: string; what: 'apply' | 'deliver' | 'request_fix' } | null>(null); const [text, setText] = useState(''); const [f, setF] = useState(EMPTY); const [kind, setKind] = useState('post');
@@ -38,7 +40,9 @@ export function Marketplace({ navigation, route }: any) {
   const help = <Btn small kind="ghost" title={$t("app.screens.Marketplace.there_is_a_problem", "There is a problem")} onPress={() => navigation.navigate('ContactSupport', { module: 'glow' })} />;
   const deal = (x: Deal, b: Brief | null, side: 'creator' | 'business') => <View key={x.id} style={{ marginTop: S.sm }}>
     <Tag label={$t(`app.screens.Marketplace.${side}_${x.status}`, dealSays(x.status, side))} />{side === 'business' ? <Text style={[T.small, { marginTop: S.xs }]}>{x.creator.name ? `${x.creator.name} · ` : ''}{x.creator.handle}{x.pitch ? ` · ${x.pitch}` : ''}</Text> : null}
-    {x.note ? <Text style={[T.small, { marginTop: S.xs }]}>{x.note}</Text> : null}
+    {prog && x.status === 'fix' && x.note ? <View style={{ marginTop: S.sm, padding: S.sm, borderRadius: R.sm, backgroundColor: C.violetSoft }} accessible accessibilityLabel={`${side === 'creator' ? $t("app.screens.Marketplace.what_to_change", "What to change") : $t("app.screens.Marketplace.you_asked", "You asked for")}: ${x.note}`}>
+      <Text style={[T.small, { fontWeight: '700', color: C.ink }]}>{side === 'creator' ? $t("app.screens.Marketplace.what_to_change", "What to change") : $t("app.screens.Marketplace.you_asked", "You asked for")}</Text><Text style={T.body}>{x.note}</Text></View>
+      : x.note ? <Text style={[T.small, { marginTop: S.xs }]}>{x.note}</Text> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>
       {x.postId ? <Btn small kind="ghost" title={$t("app.screens.Marketplace.see_the_post", "See the post")} onPress={() => navigation.navigate('PostDetail', { id: x.postId })} /> : null}
       {stepsNow(x, side).filter(s => s !== 'pay' || money).map(s => <Btn key={s} small kind={s === 'withdraw' || s === 'reject' || s === 'request_fix' ? 'ghost' : 'prism'} title={$t(`app.screens.Marketplace.do_${s}`, DO[s])} disabled={busy} onPress={() => step(x, s, b)} />)}
@@ -67,8 +71,8 @@ export function Marketplace({ navigation, route }: any) {
       {!open.some(b => !b.mine) ? <Text style={T.small}>{$t("app.screens.Marketplace.no_open_offers_right_now", "No open offers right now.")}</Text> : null}</> : null}
     {tab === 'work' ? <>{more ? <InviteSwitch say={show} /> : null}{work.map(w => <Card key={w.id} style={{ marginBottom: S.sm }}><Text style={T.h3}>{w.brief?.title ?? 'Offer'}</Text>{w.brief ? <Text style={T.small}>{facts(w.brief)}</Text> : null}{deal(w, w.brief, 'creator')}</Card>)}
       {!work.length ? <Text style={T.small}>{$t("app.screens.Marketplace.you_haven_t_applied_for_anything", "You haven’t applied for anything.")}</Text> : null}</> : null}
-    {tab === 'offers' ? <>{mine.map(b => <Card key={b.id} style={{ marginBottom: S.sm }}><Text style={T.h3}>{b.title}</Text><Text style={T.small}>{facts(b)} · {b.status === 'review' ? $t('app.campaign.in_review', 'Our team is looking at it') : b.status}</Text>{b.reviewNote ? <Text style={[T.small, { marginTop: S.xs }]}>{b.reviewNote}</Text> : null}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>{(b.can ? b.can.includes('open') : b.status === 'draft') ? <Btn small title={$t("app.screens.Marketplace.open_it", "Open it")} disabled={busy} onPress={() => turn(b, 'open')} /> : null}{(b.can ? b.can.includes('close') : b.status === 'open') ? <Btn small kind="ghost" title={$t("app.screens.Marketplace.no_more_applications", "No more applications")} disabled={busy} onPress={() => turn(b, 'close')} /> : null}
+    {tab === 'offers' ? <>{mine.map(b => <Card key={b.id} style={{ marginBottom: S.sm }}><Text style={T.h3}>{b.title}</Text><Text style={T.small}>{facts(b)} · {b.status === 'review' ? $t('app.campaign.in_review', 'Our team is looking at it') : b.status}</Text>{b.reviewNote ? <Text style={[T.small, { marginTop: S.xs }]}>{b.reviewNote}</Text> : null}{prog ? <BriefView b={b} /> : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>{(b.can ? b.can.includes('open') : b.status === 'draft') ? <Btn small title={$t("app.screens.Marketplace.open_it", "Open it")} disabled={busy || (prog && !readyToOpen(b.ready))} onPress={() => turn(b, 'open')} /> : null}{(b.can ? b.can.includes('close') : b.status === 'open') ? <Btn small kind="ghost" title={$t("app.screens.Marketplace.no_more_applications", "No more applications")} disabled={busy} onPress={() => turn(b, 'close')} /> : null}
         {(b.can ? b.can.includes('cancel') : ['draft', 'open', 'closed'].includes(b.status)) ? <Btn small kind="ghost" title={$t("app.screens.Marketplace.cancel_offer", "Cancel offer")} disabled={busy} onPress={() => turn(b, 'cancel')} /> : null}</View>
       {b.can?.includes('invite') ? <InviteBox id={b.id} busy={busy} run={run} /> : null}
       {more ? <CampaignPeople id={b.id} first={b.applications ?? []} draw={x => deal(x, b, 'business')} say={show} /> : (b.applications ?? []).map(x => deal(x, b, 'business'))}</Card>)}
@@ -78,4 +82,20 @@ export function Marketplace({ navigation, route }: any) {
         <Field label={$t("app.screens.Marketplace.fee_for_each_creator_in_rupees", "Fee for each creator, in rupees")} value={f.fee} onChangeText={fee => setF({ ...f, fee })} keyboardType="decimal-pad" maxLength={9} /><Field label={$t("app.screens.Marketplace.how_many_creators", "How many creators")} value={f.slots} onChangeText={slots => setF({ ...f, slots })} keyboardType="number-pad" maxLength={3} />
         <Field label={$t("app.screens.Marketplace.last_day", "Last day")} value={f.until} onChangeText={until => setF({ ...f, until })} placeholder="24-12-2026" maxLength={16} />{more ? <CampaignFields value={reach} onChange={setReach} /> : null}<Btn title={busy ? $t("app.screens.Marketplace.saving", "Saving…") : $t("app.screens.Marketplace.save_the_offer", "Save the offer")} disabled={busy} onPress={create} /></Section>}</> : null}
   </Screen>{toast}</View>;
+}
+
+/** briefProgress (OFF): before a draft goes live, what must be right; once live, who hasn't answered and how far the work is; a removed brief's reason. */
+function BriefView({ b }: { b: Brief }) {
+  const READY: Record<ReadyCheck['key'], string> = { deadline: $t("app.screens.Marketplace.ready_deadline", "The last day is still ahead"), verified: $t("app.screens.Marketplace.ready_verified", "Your business is verified"),
+    allowed: $t("app.screens.Marketplace.ready_allowed", "Creator partnerships are on in your business settings"), room: $t("app.screens.Marketplace.ready_room", "You can have one more open offer") };
+  if (b.why) return <Text style={[T.small, { marginTop: S.xs, color: C.danger }]}>{$t("app.screens.Marketplace.removed_why", "Removed by LoopVib: {why}").replace('{why}', b.why)}</Text>;
+  if (b.ready) return <View style={{ marginTop: S.sm }} accessibilityLiveRegion="polite"><Text style={[T.small, { fontWeight: '700', color: C.ink }]}>{readyToOpen(b.ready) ? $t("app.screens.Marketplace.ready_yes", "Ready to go live") : $t("app.screens.Marketplace.ready_no", "Before it can go live")}</Text>
+    {b.ready.map(c => <View key={c.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name={c.ok ? 'check' : 'close'} size={14} color={c.ok ? C.inkSoft : C.danger} /><Text style={[T.small, { flex: 1, color: c.ok ? C.inkSoft : C.danger }]}>{READY[c.key] ?? c.key}</Text></View>)}</View>;
+  const p = briefSteps(b.progress); if (!b.progress) return null;
+  return <View style={{ marginTop: S.sm, gap: 2 }}>
+    {p.notAnswered ? <Text style={T.small}>{$t("app.screens.Marketplace.not_answered", "{n} invited creators haven't answered").replace('{n}', String(p.notAnswered))}</Text> : null}
+    {p.waitingForYou ? <Text style={[T.small, { color: C.ink, fontWeight: '700' }]}>{$t("app.screens.Marketplace.waiting_you", "{n} creators wait for your answer").replace('{n}', String(p.waitingForYou))}</Text> : null}
+    {p.taken ? <><Text style={T.small}>{$t("app.screens.Marketplace.handed_in_n", "Handed in: {a} of {b}").replace('{a}', String(p.handedIn)).replace('{b}', String(p.taken))}{p.toCheck ? ` · ${$t("app.screens.Marketplace.to_check_n", "{n} to check").replace('{n}', String(p.toCheck))}` : ''}{p.sentBack ? ` · ${$t("app.screens.Marketplace.sent_back_n", "{n} sent back for a change").replace('{n}', String(p.sentBack))}` : ''}{p.paid ? ` · ${$t("app.screens.Marketplace.paid_n", "{n} paid").replace('{n}', String(p.paid))}` : ''}</Text>
+      <Bar pct={(p.handedIn / p.taken) * 100} color={C.violet} /></> : null}
+  </View>;
 }

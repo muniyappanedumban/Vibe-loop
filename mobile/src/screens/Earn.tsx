@@ -1,3 +1,5 @@
+import { plainState } from '../lib/plainState';
+import { sayWith } from '../lib/sayWith';
 import { vfs, vsp } from '../theme/tokens';
 import { ListLoading, EmptyNote } from '../components/ListStates';
 import { useSwitch } from '../lib/config';
@@ -11,7 +13,7 @@ import { usePulled } from '../lib/usePulled';
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, ActivityIndicator, ScrollView } from 'react-native';
 import { C, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Row, Section, Segmented, StatStrip, useToast } from '../components/UI';
+import { Screen, Header, Card, Btn, Chip, LoadError, Row, Section, Segmented, StatStrip, useToast } from '../components/UI';
 import { call, useSession } from '../lib/api';
 import { ago } from '../lib/util';
 import { useMoney } from './Money2';
@@ -19,10 +21,13 @@ import { useSkyline } from '../theme/skylineHooks';
 import { SkylinePills } from '../components/SkylinePills';
 import { useAdsEntry } from '../ads/section';
 import { IncomeSources, useIncome } from '../components/IncomeSources';
+import { MonthButtons, monthName } from '../components/MonthFiles';
 import { skyHero } from '../theme/skylineTheme';
 // R190 Skyline ON: the cash-out card takes the Skyline hero colour (white text keeps 4.5:1); OFF ('' back) = the dark card as before.
 const skyFill = () => skyHero(['', ''])[0] || null;
 import type { IconName } from '../components/Icon';
+import { date, rupees } from '../lib/locale';
+import { count } from '../lib/plural';
 
 type Balances = { currency: string; available: number; pending: number; held: number; payoutRequested: number; paid: number; gross: number; commission: number;
   byKind: Record<string, number>; onHold: boolean; minPayout: number; holdDays: number; canRequestPayout: boolean };
@@ -30,7 +35,7 @@ type Entry = { id: string; kind: string; orderId: string | null; gross: number; 
 type Status = { status: string; features: Record<string, boolean>; note: string; requireApproval: boolean; checks: Record<string, boolean>; explain: string };
 type Statement = { month: string; opening: number; closing: number; gross: number; commission: number; totalsByKind: Record<string, number>; lines: any[]; note: string };
 
-export const paise = (n: number) => '₹' + (n / 100).toLocaleString('en-IN', { minimumFractionDigits: n % 100 ? 2 : 0, maximumFractionDigits: 2 });
+export const paise = (n: number) => rupees(n);
 const KIND_LABEL: Record<string, string> = { tip: 'Props', membership: 'Memberships', gift: 'Gifts', digital: 'Shop', subscription: 'Backstage Pass', campaign: 'Campaigns', refund: 'Refunds', adjustment: 'Adjustments', payout: 'Payouts' };
 const KIND_ICON: Record<string, IconName> = { tip: 'spark', membership: 'user', gift: 'gift', digital: 'download', subscription: 'star', campaign: 'chart', refund: 'undo', adjustment: 'gear', payout: 'send' };
 const STATUS_TONE: Record<string, string> = { pending: C.inkSoft, available: C.money, held: C.warn, paid: C.violet, requested: C.violet, reversed: C.danger };
@@ -89,17 +94,17 @@ function Overview({ bal, st, navigation, reload, show }: { bal: Balances; st: St
   return (
     <View style={{ marginTop: S.md }}>
       <Card dark style={skyFill() ? { backgroundColor: skyFill()!, borderWidth: 0 } : undefined}>
-        <Text style={{ color: 'rgba(255,255,255,.8)', fontWeight: '700' }}>{$t("app.screens.Earn.available_to_cash_out", "Available to cash out")}</Text>
+        <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>{$t("app.screens.Earn.available_to_cash_out", "Available to cash out")}</Text>
         <Text style={{ color: '#fff', fontWeight: '800', fontSize: vfs(38), letterSpacing: -1.2 }} accessibilityLabel={`Available ${paise(bal.available)}`}>{paise(bal.available)}</Text>
-        <Text style={{ color: 'rgba(255,255,255,.8)', marginTop: 4 }}>{$t("app.screens.Earn.lifetime_gross", "Lifetime gross")} {paise(bal.gross)} · platform fees {paise(bal.commission)}</Text>
+        <Text style={{ color: '#FFFFFF', marginTop: 4 }}>{$t("app.screens.Earn.lifetime_gross", "Lifetime gross")} {paise(bal.gross)} · platform fees {paise(bal.commission)}</Text>
         {bal.onHold ? <Text style={{ color: '#FFD27A', fontWeight: '700', marginTop: 8 }}>{$t("app.screens.Earn.payouts_are_on_hold_for_your_account_con", "Payouts are on hold for your account — contact support.")}</Text> : null}
       </Card>
       <StatStrip wrap style={{ marginTop: S.md }} items={[
         { label: 'Pending', value: paise(bal.pending), money: true }, { label: 'Held', value: paise(bal.held), money: true },
         { label: 'Requested', value: paise(bal.payoutRequested), money: true }, { label: 'Paid out', value: paise(bal.paid), money: true }]} />
-      <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.Earn.new_earnings_stay_pending_for", "New earnings stay pending for")} {bal.holdDays} {$t("app.screens.Earn.days_refund_window_then_become_available", "days (refund window), then become available. Minimum cash-out")} {paise(bal.minPayout)}.</Text>
+      <Text style={[T.small, { marginTop: 8 }]}>{sayWith($t('app.screens.Earn.new_earnings_stay_pending_for_x', "New earnings stay pending for {x} days (refund window), then become available. Minimum cash-out"), bal.holdDays)} {paise(bal.minPayout)}.</Text>
       {countOn && nextAt ? <Mo motionKey="glow.r72_profile_creator_payout_day_countdown" style={{ marginTop: 8 }}><Card><Text style={T.h3}>{(() => { const d = Math.max(1, Math.ceil((nextAt.at - Date.now()) / 86400000)); return (d === 1 ? $t("app.screens.Earn.available_in_1_day", "{amt} becomes available tomorrow") : $t("app.screens.Earn.available_in_n_days", "{amt} becomes available in {n} days")).replace('{amt}', paise(nextAt.net)).replace('{n}', String(d)); })()}</Text>
-        <Text style={T.small}>{new Date(nextAt.at).toLocaleDateString('en-IN')}</Text></Card></Mo> : null}
+        <Text style={T.small}>{date(new Date(nextAt.at), { day: 'numeric', month: 'numeric', year: 'numeric' })}</Text></Card></Mo> : null}
       <Btn title={bal.canRequestPayout ? 'Request payout' : `Cash-out opens at ${paise(bal.minPayout)}`} icon="cash" kind="ink" disabled={!bal.canRequestPayout}
         style={{ marginTop: S.md }} onPress={() => navigation.navigate('Payout')} />
       <Row icon="user" title={$t("app.screens.Earn.memberships", "Memberships")} sub={$t("app.screens.Earn.your_tiers_and_members", "Your tiers and members")} onPress={() => navigation.navigate('Memberships', { tab: 'tiers' })} />
@@ -149,13 +154,13 @@ function Activity() {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingBottom: vsp(8) }}>
         {['', 'tip', 'gift', 'membership', 'digital', 'refund', 'payout', 'adjustment'].map(k => <Chip key={k || 'all'} label={k ? KIND_LABEL[k] : 'All'} active={kind === k} onPress={() => setKind(k)} />)}
       </ScrollView>
-      {err ? <Text style={{ color: C.danger }}>{err}</Text> : null}
+      {err ? <LoadError msg={err} onRetry={() => load(items.length ? next : null)} /> : null}
       {items.map(e => (
         <Card key={e.id} style={{ marginBottom: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <View style={{ flex: 1 }}>
               <Text style={{ fontWeight: '700', color: C.ink }}>{KIND_LABEL[e.kind] ?? e.kind}</Text>
-              <Text style={T.small}>{ago(e.at)} · <Text style={{ color: STATUS_TONE[e.status] ?? C.inkSoft, fontWeight: '700' }}>{e.status}</Text>{e.status === 'pending' && e.availableAt ? ` · available ${new Date(e.availableAt).toLocaleDateString('en-IN')}` : ''}</Text>
+              <Text style={T.small}>{ago(e.at)} · <Text style={{ color: STATUS_TONE[e.status] ?? C.inkSoft, fontWeight: '700' }}>{plainState(e.status, $t)}</Text>{e.status === 'pending' && e.availableAt ? ` · ${sayWith($t('app.screens.Earn.ready_on', 'ready on {x}'), date(new Date(e.availableAt)))}` : ''}</Text>
               {e.gross ? <Text style={T.small}>{$t("app.screens.Earn.gross", "Gross")} {paise(e.gross)} · fee {paise(e.commission)}{e.tax ? ` · tax ${paise(e.tax)}` : ''}</Text> : null}
               {e.note ? <Text style={T.small} numberOfLines={2}>{e.note}</Text> : null}
             </View>
@@ -171,28 +176,29 @@ function Activity() {
 
 function StatementView() {
   const [month, setMonth] = useState(thisMonth()); const [s, setS] = useState<Statement | null>(null);
-  const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null); const [n, setN] = useState(0); const { toast, show } = useToast(); const papers = useSwitch('invoicePdf');
   useEffect(() => {
-    let live = true; setBusy(true); setErr(null);
-    call<Statement>('GET', `/me/earnings/statement?month=${month}`).then(r => live && setS(r)).catch(e => live && setErr(e?.message ?? 'Could not load the statement')).finally(() => live && setBusy(false));
+    let live = true; setBusy(true); setErr(null); setS(null);      // never last month's numbers under this month's name
+    call<Statement>('GET', `/me/earnings/statement?month=${month}`).then(r => live && setS(r)).catch(e => live && setErr(e?.message ?? $t('app.screens.Earn.no_statement', 'Could not load the statement'))).finally(() => live && setBusy(false));
     return () => { live = false; };
-  }, [month]);
+  }, [month, n]);
   return (
     <View style={{ marginTop: S.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Btn small kind="ghost" title="‹ Prev" onPress={() => setMonth(shiftMonth(month, -1))} />
-        <Text style={{ fontWeight: '800', color: C.ink, fontSize: vfs(16) }}>{month}</Text>
+        <Btn small kind="ghost" title={$t('app.screens.Earn.prev', '‹ Prev')} onPress={() => setMonth(shiftMonth(month, -1))} />
+        <Text style={{ flexShrink: 1, textAlign: 'center', fontWeight: '800', color: C.ink, fontSize: vfs(16) }}>{monthName(month)}</Text>
         <Btn small kind="ghost" title={$t("app.screens.Earn.next", "Next ›")} disabled={month >= thisMonth()} onPress={() => setMonth(shiftMonth(month, 1))} />
       </View>
-      {err ? <Text style={{ color: C.danger, marginTop: 8 }}>{err}</Text> : null}
+      {err ? <LoadError msg={err} onRetry={() => setN(n + 1)} style={{ marginTop: 8 }} /> : null}
       {busy && !s ? <ListLoading style={{ marginTop: 20 }} /> : null}
       {s ? (<>
         <StatStrip style={{ marginTop: S.md }} items={[{ label: 'Opening', value: paise(s.opening), money: true }, { label: 'Gross', value: paise(s.gross), money: true },
           { label: 'Fees', value: paise(s.commission), money: true }, { label: 'Closing', value: paise(s.closing), money: true }]} />
         <Card style={{ marginTop: S.md }}>{Object.keys(s.totalsByKind).length ? Object.entries(s.totalsByKind).map(([k, v]) => <Row key={k} icon={KIND_ICON[k] ?? 'cash'} title={KIND_LABEL[k] ?? k} right={<Text style={{ fontWeight: '700', color: C.ink }}>{paise(v)}</Text>} />)
           : <Text style={T.small}>{$t("app.screens.Earn.no_activity_this_month", "No activity this month.")}</Text>}</Card>
-        <Text style={[T.small, { marginTop: 8 }]}>{s.lines.length} {$t("app.screens.Earn.line", "line")}{s.lines.length === 1 ? '' : 's'} · {s.note}</Text>
-      </>) : null}
+        <Text style={[T.small, { marginTop: 8 }]}>{count(s.lines.length, $t("app.screens.Earn.line", "line"), $t("app.screens.Earn.line_other", "lines"))} · {s.note}</Text>
+        {papers ? <MonthButtons key={month} month={month} path={(m, end) => `/me/earnings/statement?month=${m}&format=${end}`} name="loopvib-earnings" show={show} /> : null}
+      </>) : null}{toast}
     </View>
   );
 }
@@ -230,7 +236,7 @@ function LoopMetrics() {
       <StatStrip wrap items={[{ label: 'Testing', value: String(m.loops.testing) }, { label: 'Finished', value: String(m.loops.finished) }, { label: 'Released', value: String(m.loops.released) }, { label: 'Release rate', value: pct(m.conversionRate) }]} />
       <Card style={{ marginTop: 8 }}>
         <Row icon="users" title={$t("app.screens.Earn.paying_supporters", "Paying supporters")} sub={$t("app.screens.Earn.people_who_have_paid_you_at_least_once", "People who have paid you at least once")} right={<Text style={{ fontWeight: '700', color: C.ink }}>{m.verifiedRelationships}</Text>} />
-        <Row icon="cash" title={$t("app.screens.Earn.cost_per_paying_supporter", "Cost per paying supporter")} sub={m.costLogged ? 'From the costs you logged' : 'Log your costs to see this'} right={<Text style={{ fontWeight: '700', color: C.ink }}>{m.costPerVerifiedRelationship == null ? '—' : `₹${(m.costPerVerifiedRelationship / 100).toLocaleString('en-IN')}`}</Text>} />
+        <Row icon="cash" title={$t("app.screens.Earn.cost_per_paying_supporter", "Cost per paying supporter")} sub={m.costLogged ? 'From the costs you logged' : 'Log your costs to see this'} right={<Text style={{ fontWeight: '700', color: C.ink }}>{m.costPerVerifiedRelationship == null ? '—' : rupees(m.costPerVerifiedRelationship)}</Text>} />
         <Text style={[T.small, { marginTop: 6 }]}>“—” means not enough data yet. Nothing here is estimated.</Text>
       </Card>
     </Section>

@@ -1,6 +1,9 @@
 // R90: AMOLED (pure black) appearance. OFF by default: the choice shows only with features.amoledTheme === true.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-const rd = (p: string) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
+const rd = (p: string) => __RFS(new URL('../' + p, import.meta.url), 'utf8');
 test('black mode is a dark mode with a true-black background', () => {
   const s = rd('src/theme/appearance.ts');
   const r = rd('src/theme/appearanceRules.ts'); assert.match(r, /mode === 'dark' \|\| mode === 'black' \|\|/);   // R114 port: per-module modes (CHANGED_EXPECTATIONS)

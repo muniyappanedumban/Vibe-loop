@@ -1,5 +1,10 @@
+import { GroupStart } from '../../shop/NextShop';
+import { linkInk } from '../../lib/linkInk';
 import { toIsoDate } from '../../lib/whenField';
 import { BestBeforeLine } from '../../shop/Gap20';
+import { TurnRound } from '../../engines/Spin';      // photos from all sides that turn with the finger (spin_view.py, OFF)
+import { RoomCard } from '../../engines/Room';      // waiting room of a flash sale (fair_queue.py, OFF)
+import { RunsSmall } from '../../handy/live/Shop';
 import { ShopHeader as Header } from './bits';
 // The shop: one product, its reviews, writing one, and two to four products next to each other (features.shop, OFF).
 import { vfs, vsp } from '../../theme/tokens';
@@ -15,6 +20,7 @@ import { openLinkSafely } from '../../lib/linkSafety';
 import { pickMedia } from '../../lib/media';
 import { uploadMedia } from '../../lib/uploads';
 import { t as $t, useSwitch } from '../../lib/config';
+import { nextStep } from '../../lib/nextStep';
 import { canBuy, isVideo, kmText, notNow, pickCompare, starsText } from '../../shop/rules';
 import { shop, useShop, usePart } from '../../shop/api';
 import type { Product, Review, Reviews } from '../../shop/types';
@@ -40,12 +46,13 @@ export function ShopProduct({ route, navigation }: any) {
     : <><Btn style={{ flexGrow: 1 }} kind="ghost" title={$t("app.screens.shop.Product.add_to_cart", "Add to cart")} disabled={!buy || busy} onPress={() => add(false)} /><Btn style={{ flexGrow: 1 }} title={$t("app.screens.shop.Product.buy_now", "Buy now")} disabled={!buy || busy} onPress={() => add(true)} /></>}
     {d.orderWays.includes('store') && !shut ? <Btn style={{ flexGrow: 1 }} kind="ghost" title={$t('app.shop.way_store', 'Order in the shop’s chat')} disabled={busy} onPress={() => run(() => askShop(navigation, d.store.id, d.id))} /> : null}
     {went ? <Btn small kind="ghost" title={$t('app.shop.i_bought', 'I bought it: add to My orders')} disabled={busy} onPress={() => run(async () => { await shop.bought(d.id); setWent(false); show($t('app.shop.bought_ok', 'It is in My orders now')); })} /> : null}</View>;
-  const left = <View style={{ flex: wide ? 1 : undefined }}>{isVideo(big) ? <Pressable accessibilityRole="button" accessibilityLabel={$t('app.shop.see_video', 'See the video')} onPress={() => setSee({ currentKey: big!, items: [{ key: big!, kind: 'video', uri: mediaUri(big!) ?? big! }] })}><Pic uri={big} ratio={wide ? 1 : 1.25} /></Pressable> : <Pic uri={big} kind={d.kind} ratio={wide ? 1 : 1.25} name={d.name} />}
+  const left = <View style={{ flex: wide ? 1 : undefined }}>{isVideo(big) ? <Pressable accessibilityRole="button" accessibilityLabel={$t('app.shop.see_video', 'See the video')} onPress={() => setSee({ currentKey: big!, items: [{ key: big!, kind: 'video', uri: mediaUri(big!) ?? big! }] })}><Pic uri={big} ratio={wide ? 1 : 1.25} /></Pressable> : <TurnRound id={id} name={d.name} ratio={wide ? 1 : 1.25} at={pic}><Pic uri={big} kind={d.kind} ratio={wide ? 1 : 1.25} name={d.name} /></TurnRound>}
     {pics.length > 1 ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm, paddingVertical: S.sm }}>{pics.map((p, i) => <Pressable key={i} onPress={() => setPic(i)} accessibilityRole="button" accessibilityLabel={$t('app.shop.picture_n', 'Picture {n}').replace('{n}', String(i + 1))} accessibilityState={{ selected: i === pic }} style={{ borderRadius: 14, borderWidth: 2, borderColor: i === pic ? C.violet : 'transparent' }}><Pic uri={p} size={60} /></Pressable>)}</ScrollView> : null}</View>;
   const right = <View style={{ flex: wide ? 1 : undefined }}>
     <View style={gap}>{d.flash ? <FlashLine f={d.flash} /> : null}<Price price={price === null ? null : price + extra} was={was === null ? null : was + extra} big />{d.gst && price !== null ? <Text style={T.small}>{$t("app.screens.shop.Product.gst_is_included", "GST is included")}</Text> : null}</View>
     {d.variants.length ? <View style={[wrap, gap]}>{d.variants.map(x => <Chip key={x.id} label={x.stock === 0 ? `${x.name} (${$t('app.shop.sold_out', 'Sold out')})` : x.name} active={x.id === v?.id} onPress={() => setV(x.id)} />)}</View> : null}
-    <BestBeforeLine pid={d.id} />
+    <RoomCard pid={d.id} onTurn={load} />
+    <RunsSmall d={d} navigation={navigation} /><BestBeforeLine pid={d.id} />
     {cakeOn ? <View style={gap}><Text style={bold()}>{$t('app.shop.cake', 'Your cake')}</Text><Field label={$t('app.shop.cake_write', 'Written on the cake')} value={cake.write} onChangeText={w => setCake(c => ({ ...c, write: w }))} maxLength={40} /><ToggleRow label={$t('app.shop.cake_eggless', 'Eggless')} value={cake.eggless} onChange={(e: boolean) => setCake(c => ({ ...c, eggless: e }))} />{cakeDays ? <Field label={$t('app.shop.cake_day', 'For which day (DD-MM-YYYY)')} value={cake.day} onChangeText={day => setCake(c => ({ ...c, day }))} maxLength={10} /> : null}</View> : null}
     {picksOf.length ? <View style={gap}><Text style={bold()}>{$t('app.shop.choices', 'How would you like it?')}</Text><View style={[wrap, gap]}>{picksOf.map(c => <Chip key={c.id} label={c.price ? `${c.name} +${rupees(c.price)}` : c.name} active={picks.includes(c.id)} onPress={() => setPicks(x => (x.includes(c.id) ? x.filter(y => y !== c.id) : [...x, c.id]))} />)}</View></View> : null}
     {d.pieces || d.hours ? <View style={[wrap, gap]}>{d.pieces ? <Tag label={$t('app.shop.pieces', 'Special edition: {n} made').replace('{n}', num(d.pieces))} /> : null}{d.hours ? <Tag label={$t('app.shop.made', 'Made from {h}').replace('{h}', d.hours)} /> : null}</View> : null}
@@ -54,7 +61,7 @@ export function ShopProduct({ route, navigation }: any) {
     {d.way === 'online' ? <Text style={[T.small, gap]}>{$t("app.screens.shop.Product.you_buy_on_the_other_store_s_own_page_pa", "You buy on the other store’s own page. Payment, delivery and returns are with them.")}</Text> : null}
     <Card style={{ ...gap, paddingVertical: vsp(4) }}>
       {d.way !== 'online' ? <Row icon="archive" title={stock === null ? $t('app.shop.in_stock', 'In stock') : stock > 0 ? $t('app.shop.in_stock_n', 'In stock: {n}').replace('{n}', num(stock)) : $t('app.shop.sold_out', 'Sold out')} sub={wayText(d)} /> : null}
-      {d.way === 'online' ? null : d.ways.map(w => <Row key={w.id} icon={w.id === 'collect' ? 'shop' : w.id === 'quick' ? 'bolt' : 'send'} title={w.name} sub={w.open ? w.note ?? undefined : w.why ?? $t('app.shop.way_shut', 'Not possible now')} right={<Text style={{ color: w.open ? C.violet : C.inkSoft, fontWeight: '700' }}>{!w.open ? '' : w.fee === null ? '' : w.fee === 0 ? $t('app.shop.free', 'Free') : rupees(w.fee)}</Text>} />)}
+      {d.way === 'online' ? null : d.ways.map(w => <Row key={w.id} icon={w.id === 'collect' ? 'shop' : w.id === 'quick' ? 'bolt' : 'send'} title={w.name} sub={w.open ? w.note ?? undefined : w.why ?? $t('app.shop.way_shut', 'Not possible now')} right={<Text style={{ color: w.open ? linkInk() : C.inkSoft, fontWeight: '700' }}>{!w.open ? '' : w.fee === null ? '' : w.fee === 0 ? $t('app.shop.free', 'Free') : rupees(w.fee)}</Text>} />)}
       {rated ? <Row icon="star" title={starsText(d.stars, d.reviews, $t)} sub={$t("app.screens.shop.Product.only_people_who_received_it_can_rate_it", "Only people who received it can rate it")} onPress={() => navigation.navigate('ShopReviews', { id: d.id, name: d.name })} /> : null}
       <Row icon="shop" title={d.store.name} sub={[d.store.ours ? $t('app.shop.ours', 'Our own shop') : d.store.checked ? $t('app.shop.checked', 'Checked shop') : '', d.km === null ? '' : kmText(d.km), d.store.stars ? `★ ${d.store.stars.stars} (${d.store.stars.count})` : ''].filter(Boolean).join(', ') || undefined} onPress={toStore(navigation, d.store.id)} />
     </Card>
@@ -75,7 +82,7 @@ export function ShopProduct({ route, navigation }: any) {
     <ShownBy productId={d.id} navigation={navigation} />
     {tell ? <Card style={gap}><Text style={bold()}>{$t("app.screens.shop.Product.what_is_wrong", "What is wrong?")}</Text><View style={[wrap, gap]}>{WHY().map(([k, l]) => <Chip key={k} label={l} active={why === k} onPress={() => setWhy(k)} />)}</View><View style={gap}><Field label={$t("app.screens.shop.Product.tell_us_more_optional", "Tell us more (optional)")} value={text} onChangeText={setText} multiline maxLength={500} /></View><Btn title={$t("app.screens.shop.Product.send", "Send")} disabled={!why || busy} onPress={report} /></Card> : null}
   </View>;
-  return <ShopPage wide={wide} onRefresh={load} toast={toast}><Header title={d.name} sub={d.store.name} right={<CartButton navigation={navigation} />} /><View style={wide ? { flexDirection: 'row', gap: S.xl, alignItems: 'flex-start' } : undefined}>{left}{right}</View><PriceAlert id={d.id} /><MediaViewer source={see} onClose={() => setSee(null)} /></ShopPage>;
+  return <ShopPage wide={wide} onRefresh={load} toast={toast}><Header title={d.name} sub={d.store.name} right={<CartButton navigation={navigation} />} /><View style={wide ? { flexDirection: 'row', gap: S.xl, alignItems: 'flex-start' } : undefined}>{left}{right}</View><PriceAlert id={d.id} /><GroupStart store={d.store.id} product={d.id} show={show} /><MediaViewer source={see} onClose={() => setSee(null)} /></ShopPage>;
 }
 
 /** Gap part 11 (features.priceHistory, OFF): the lowest and highest real price of 90 days, and an alert told once. The line itself is in Others (shop.prices). */
@@ -152,7 +159,7 @@ export function ShopCompare({ navigation }: any) {
   const drop = (id: string) => useShop.setState({ compare: ids.filter(x => x !== id) });
   const add = async (id: string) => { if (busy) return; setBusy(true); try { await putLine(id, null, 1); show($t('app.shop.added', 'Added to the cart')); } catch (e) { if (needsSize(e)) navigation.push('ShopProduct', { id }); else show(failed(e), 'err'); } finally { setBusy(false); } };
   const col = { width: 150 };
-  if (!on || ids.length < 2) return <ShopPage><Header title={$t("app.screens.shop.Product.compare", "Compare")} /><LoadState empty={on ? $t('app.shop.compare_two', 'Pick two products first: open one and tap Compare.') : $t('app.shop.part_off', 'This part is turned off.')} /></ShopPage>;
+  if (!on || ids.length < 2) return <ShopPage><Header title={$t("app.screens.shop.Product.compare", "Compare")} /><LoadState empty={on ? $t('app.shop.compare_two', 'Pick two products first: open one and tap Compare.') : $t('app.shop.part_off', 'This part is turned off.')} {...(on ? nextStep({ route: 'ShopHome', title: $t('app.next.shop', 'Look in the shop') }) : {})} /></ShopPage>;
   return <ShopPage wide onRefresh={load} toast={toast}><Header title={$t('app.shop.compare_n', 'Compare {n}').replace('{n}', String(ids.length))} right={<CartButton navigation={navigation} />} />{state}
     {d ? <ScrollView horizontal showsHorizontalScrollIndicator={false}><Card><View style={{ flexDirection: 'row', gap: S.md }}>{d.items.map(p => <View key={p.id} style={[col, { gap: 6 }]}><Pressable onPress={() => navigation.push('ShopProduct', { id: p.id })} accessibilityRole="button" accessibilityLabel={p.name}><Pic uri={p.picture} kind={p.kind} size={150} /><Text numberOfLines={2} style={[bold(), { marginTop: 6 }]}>{p.name}</Text></Pressable><Price price={p.price} was={p.was} /><Text style={T.small}>{p.store.name}</Text>
       {canBuy(p) ? <Btn small title={$t("app.screens.shop.Product.add_to_cart", "Add to cart")} disabled={busy} onPress={() => add(p.id)} /> : null}<Chip label={$t("app.screens.shop.Product.take_out", "Take out")} onPress={() => drop(p.id)} /></View>)}</View>

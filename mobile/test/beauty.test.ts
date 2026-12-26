@@ -4,5 +4,6 @@ test('three looks, each with a shader that samples the photo', () => { assert.de
 test('bake size keeps the shape and caps the long side', () => { assert.deepEqual(bakeSize(4000, 3000), { w: MAX_SIDE, h: 1536 }); assert.deepEqual(bakeSize(1080, 1350), { w: 1080, h: 1350 }); assert.deepEqual(bakeSize(0, 5), { w: 0, h: 0 }); });
 test('editor shows the looks only behind features.beautyFilters, for photos, and the tray swaps the baked file in', () => {
   const e = readFileSync(new URL('../src/components/MediaEditor.tsx', import.meta.url), 'utf8'); assert.match(e, /beautyFilters === true\) && !!onBaked/); assert.match(e, /it\?\.file\.kind === 'image'/);
-  assert.match(readFileSync(new URL('../src/components/MediaTray.tsx', import.meta.url), 'utf8'), /onBaked=\{async \(id, f\) =>/);
+  assert.match(readFileSync(new URL('../src/components/MediaTray.tsx', import.meta.url), 'utf8'), /onBaked=\{\(id, f\) => putArt\(tray, id, f,/);
+  assert.match(readFileSync(new URL('../src/lib/artTray.ts', import.meta.url), 'utf8'), /tray\.replace\(id, await madeFile\(f\)\)/);
 });

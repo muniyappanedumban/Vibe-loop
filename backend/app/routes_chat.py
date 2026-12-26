@@ -23,7 +23,8 @@ router = APIRouter()
 from .config_resolver import BASE as _BASE  # noqa: E402
 from .feature_registry import META as _META  # noqa: E402
 _BASE["features"].setdefault("priorityCircle", False); _META["priorityCircle"] = ("hush", "vibeloop2", "normal", [])   # R164 L1282 (OFF)
-CARD_SWITCH = {"mystery": "mysteryDrop", "timer": "togetherTimer", "place": "placeDrop"}   # chat cards ([[kind:…]]) and the admin switch that closes each (L1792)
+CARD_SWITCH = {"mystery": "mysteryDrop", "timer": "togetherTimer", "place": "placeDrop", "touch": "touchMessages", "bounce": "stickerBounce", "beat": "beatMaker", "kolam": "kolamMaker", "game": "gameMaker", "deck": "deckShare", "swara": "swaraTutor"}   # chat cards ([[kind:…]]) and the admin switch that closes each (L1792; the last seven: engines26)
+CARD_KIND = re.compile(r"^\[\[(" + "|".join(CARD_SWITCH) + "):")
 FOLDERS = ("friends", "family", "work", "groups")
 FADES = (None, 3600, 86400, 604800)
 
@@ -36,6 +37,7 @@ def me_id(uid: str, me: M.User) -> str: return "me" if uid == me.id else uid
 
 # ---------- conversations ----------
 from .conv_members import mine, shown, table_on
+from .chat_moods import HIDE as _HIDE_FX  # noqa: E402  chatSendFx: the effects that keep the words hidden (never in a list line or a notice)
 
 def get_conv(db: Session, cid: str, u: M.User) -> M.Conv:
     c = db.get(M.Conv, cid)
@@ -131,7 +133,7 @@ def meta_json(db: Session, m: M.ChatMsg, me: M.User, flags: tuple[bool, bool] | 
     fwd_on, edit_on = flags if flags is not None else _meta_flags(db, me)
     x = m.meta or {}; n = x.get("fwd") or 0
     from .social_extras import kept_json
-    return {**kept_json(m, me.id), **({"forwarded": n > 0, "forwardedMany": n >= 5} if fwd_on else {}), **({"editCount": len(x.get("hist") or [])} if edit_on else {}), **({"automatic": True} if x.get("auto") not in (None, "order", "delivery") else {}), **({"wordLink": x["word"]} if isinstance(x.get("word"), dict) else {}), **({"selfie": True} if x.get("selfie") else {}), **({"round": True} if x.get("round") else {}), **({"noForward": True} if x.get("noFwd") else {})}      # R163: a business's away or greeting reply
+    return {**kept_json(m, me.id), **({"forwarded": n > 0, "forwardedMany": n >= 5} if fwd_on else {}), **({"editCount": len(x.get("hist") or [])} if edit_on else {}), **({"automatic": True} if x.get("auto") not in (None, "order", "delivery") else {}), **({"wordLink": x["word"]} if isinstance(x.get("word"), dict) else {}), **({"selfie": True} if x.get("selfie") else {}), **({"round": True} if x.get("round") else {}), **({"noForward": True} if x.get("noFwd") else {}), **({"effect": x["fx"]} if x.get("fx") else {})}      # chatSendFx: the send effect (chat_moods). R163: a business's away or greeting reply
 
 
 def _meta_flags(db: Session, me: M.User) -> tuple[bool, bool]:
@@ -174,7 +176,7 @@ def msg_json(db: Session, m: M.ChatMsg, me: M.User, status: str | None = None, d
             from .receipts import statuses
             status = statuses(db, [m], me, c).get(m.id)
     return {"id": m.id, "convId": m.conv_id, "from": me_id(m.sender, me), "kind": m.kind, "text": text, "replyTo": rep,
-            "reactions": [{"moji": r["moji"], "by": me_id(r["by"], me) if (r["by"] == me.id or not r.get("priv")) else "someone"} for r in (m.reactions or [])], "starred": me.id in (m.starred_by or []), "starLabel": (((me.settings or {}).get("starLabels") or {}).get(m.id)) if me.id in (m.starred_by or []) else None,
+            "reactions": [{"moji": r["moji"], **({"tok": r["tok"]} if r.get("tok") else {}), "by": me_id(r["by"], me) if (r["by"] == me.id or not r.get("priv")) else "someone"} for r in (m.reactions or [])], "starred": me.id in (m.starred_by or []), "starLabel": (((me.settings or {}).get("starLabels") or {}).get(m.id)) if me.id in (m.starred_by or []) else None,
             "pinned": m.pinned, "edited": m.edited, **meta_json(db, m, me, flags), "deleted": m.deleted, "at": shown_at(m), "expiresAt": m.expires_at, "sendAt": shown_send_at(m), **({"notSent": True} if not_sent(m) else {}),
             "poll": poll, "ref": None if m.deleted else ref_for(db, m, me, drops), "silent": isinstance(m.ref, dict) and m.ref.get("silent") is True, "opened": opened, "attachment": att,
             "enc": None if m.deleted else m.enc, "status": (status or None) if mine else None,
@@ -220,6 +222,7 @@ def conv_json(db: Session, c: M.Conv, me: M.User, pre: dict | None = None) -> di
         if last.at < since(db, c, me.id): last = None      # groupHistory: from before this member joined
     if last: lt = {"text": "" if last.deleted or last.kind in ("viewonce", "snap") or last.enc else (last.text or (last.poll or {}).get("q", "")), "at": last.at, "from": me_id(last.sender, me), **({"kind": "system"} if last.kind == "system" else {})}   # "Priya joined" is not something she wrote
     if last and not lt["text"]: lt["what"] = last_kind(last)      # no words to show: the list names what it is, never what is in it
+    if last and isinstance(last.meta, dict) and last.meta.get("fx") in _HIDE_FX and not last.deleted: lt["effect"] = last.meta["fx"]      # chatSendFx: a hidden one, the list says "Hidden message" (chat_moods.HIDE)
     if lt and st.get("locked"):
         from .private_chats import shut
         if shut(db, me, c): lt["text"] = ""      # locked with the PIN: its words need the unlock here too
@@ -228,11 +231,11 @@ def conv_json(db: Session, c: M.Conv, me: M.User, pre: dict | None = None) -> di
     from .trust import add_seals      # R123: a list's seals come with prefetch_convs, in one lookup
     seals_on = (lambda ms: add_seals(db, ms, "hush")) if pre is None else (lambda ms: [{**m, "seals": pre["seals"][m["id"]]} if m["id"] in pre["seals"] else m for m in ms])
     e2ee = (not c.group and c.id not in pre["shared"] and pair_ready(c.members, pre["keys"])) if pre is not None else conv_e2ee(db, c)
-    return {"id": c.id, "title": title, "group": c.group, "members": seals_on([user_json(x) for x in others]), "folder": st.get("folder"), **({"moodBubbles": mb} if (mb := __import__("app.mood_bubble", fromlist=["moods_of"]).moods_of(db, c, me)) else {}), "wallpaper": st.get("wallpaper"), "wallpaperUrl": _wall_url(st.get("wallpaper")),
+    return {"id": c.id, "title": title, "group": c.group, "members": seals_on([user_json(x) for x in others]), "folder": st.get("folder"), **({"moodBubbles": mb} if (mb := __import__("app.mood_bubble", fromlist=["moods_of"]).moods_of(db, c, me)) else {}), "wallpaper": st.get("wallpaper"), "wallpaperUrl": _wall_url(st.get("wallpaper")), **__import__("app.chat_moods", fromlist=["room_mood"]).room_mood(db, st, me),
             "muted": is_muted(st), "mutedUntil": st.get("mutedUntil") if is_muted(st) and not st.get("muted") else None, "pinned": bool(st.get("pinned")), "locked": bool(st.get("locked")), "theme": st.get("theme"),
             "module": getattr(c, "module", None) or "hush", "fadeSec": c.fade_sec, "privacy": __import__("app.chat_privacy", fromlist=["status"]).status(db, c, me), "request": bool(st.get("request")), "awaitingAccept": any((s or {}).get("request") for k, s in (c.state or {}).items() if k != me.id),
             **({"self": True} if not c.group and c.pair_key == pair_key(me.id, me.id) else {}),      # "Message yourself": nobody to call or to encrypt to
-            "unread": unread, **({"openedUnread": op["n"]} if c.group and isinstance(op := st.get("opened"), dict) and M.now_ms() - op["at"] < 60_000 else {}), "last": lt, "e2ee": e2ee, "archived": bool(st.get("archived")), **__import__("app.more_chat", fromlist=["private_json"]).private_json(c, me.id), "parent": room_parent(db, c, me, pre),
+            "unread": unread, **({"openedUnread": op["n"]} if c.group and isinstance(op := st.get("opened"), dict) and M.now_ms() - op["at"] < 60_000 else {}), "last": lt, "e2ee": e2ee, "archived": bool(st.get("archived")), **__import__("app.more_chat", fromlist=["private_json"]).private_json(c, me.id), **__import__("app.secret_chat", fromlist=["secret_json"]).secret_json(c, me.id), **__import__("app.engine_chat", fromlist=["vanish_json"]).vanish_json(c, me.id), "parent": room_parent(db, c, me, pre),
             **({"memberCount": len(c.members or [])} if c.group and db.info.get("vl_member_cap") else {}),
             **_group_limits(db, c, me), **({"kind": k} if c.group and (k := ((c.state or {}).get("_g") or {}).get("kind")) and __import__("app.group_kinds", fromlist=["on"]).on(db, me) else {}), **(__import__("app.shop_chat", fromlist=["facts"]).facts(c, me.id) if c.group and str(c.id).startswith("cvs_") else {}),      # the chat of a shop order
             **({"link": {"until": lk.get("until", 0), "files": bool(lk.get("files")), "mine": lk.get("by") == me.id}} if not c.group and isinstance(lk := (c.state or {}).get("_link"), dict) else {})}      # R167.13 VibeLink
@@ -412,7 +415,7 @@ def reset_chat_looks(u: M.User = Depends(current_user), db: Session = Depends(ge
     n = 0
     for c in db.scalars(select(M.Conv).where(mine(db, u)).limit(5000)).all():   # vibeloop2 LOW-4: bounded
         st = (c.state or {}).get(u.id) or {}
-        if st.get("wallpaper") or st.get("theme"): set_state(c, u.id, wallpaper=None, theme=None); n += 1
+        if st.get("wallpaper") or st.get("theme") or st.get("roomMood"): set_state(c, u.id, wallpaper=None, theme=None, **({"roomMood": None} if st.get("roomMood") else {})); n += 1      # roomMood: chat_moods
     db.commit(); return {"reset": n}
 
 @router.patch("/conv/{cid}")
@@ -475,7 +478,6 @@ def get_messages(cid: str, limit: int = Query(100, ge=1), before: int | None = N
     hidden = list(((c.state or {}).get(u.id) or {}).get("hidden") or [])  # V7: "Delete for me"
     if hidden: q = q.where(M.ChatMsg.id.notin_(hidden))   # before the limit: a short page must mean "nothing older"
     msgs = list(reversed(db.scalars(q.order_by(M.ChatMsg.at.desc(), M.ChatMsg.id.desc()).limit(limit)).all()))
-    from .secret_chat import delivered; delivered(db, c, u, msgs, peek)      # secret chat: handed to the phone, gone from the server
     from .realtime import feature, publish
     rr = feature(db, u, "readReceipts")
     newly = {}
@@ -585,11 +587,14 @@ def fade_at(c: M.Conv, base: int, exp: int | None, db: Session | None = None, u:
     fade = (base + sec * 1000) if sec else None
     return min(x for x in (exp, fade) if x) if (exp or fade) else None
 
-STICKER_RE = re.compile(r"\[\[(v|b):\d{1,4}\]\]|\[\[s:\d\.\d\.[^\]]+\]\]"); CARD_RE = re.compile(r"\[\[(mystery|timer|place|id):[\s\S]*\]\]")
+STICKER_RE = re.compile(r"\[\[(v|b):\d{1,4}\]\]|\[\[s:\d\.\d\.[^\]]+\]\]"); CARD_RE = re.compile(r"\[\[(mystery|timer|place|id|touch|bounce|beat|kolam|game|deck|swara):[\s\S]*\]\]")
+CARD_SAYS = {"touch": "Sent you a touch message", "bounce": "Sent bouncing stickers", "beat": "Sent a beat", "kolam": "Sent a kolam", "game": "Sent you a game", "deck": "Sent you study cards", "swara": "Sent you a singing lesson"}
 def notice_words(text: str | None) -> str:
     """What a notice may say about a message: never a sticker's code, a Mystery Drop's secret or a place's coordinates."""
     t = (text or "").strip()
-    return "Sent a sticker" if STICKER_RE.fullmatch(t) else "Sent a card" if CARD_RE.fullmatch(t) else (text or "New message")[:80]
+    from .chat_moods import plain as _mood_names      # ":joy-mango-dots:" reads "Sunny"
+    card = CARD_RE.fullmatch(t)
+    return "Sent a sticker" if STICKER_RE.fullmatch(t) else CARD_SAYS.get(card[1], "Sent a card") if card else _mood_names(text or "New message")[:80]
 
 def priority(db: Session, to: str, frm: str) -> bool:
     """R164 L1282 Priority Circle (features.priorityCircle, OFF): my priority contacts (notifRules.priority) also reach me through a muted chat. Still friends and not blocked, asked now."""
@@ -613,6 +618,7 @@ def announce(db: Session, c: M.Conv, u: M.User, m: M.ChatMsg, urgent: bool = Fal
             if t != u.id and not quiet and (not is_muted(my_state(c, t)) or priority(db, t, u.id)):
                 body = {"viewonce": "View-once message", "snap": "Sent you a Quick Look", "voice": "Voice note"}.get(kind) or ("Sent a file" if kind == "file" and not text else notice_words(text))
                 if enc: body = "New message"  # E2EE: never put content in notices / pushes
+                elif isinstance(m.meta, dict) and m.meta.get("fx") in _HIDE_FX: body = "Hidden message"      # chatSendFx hide group: hidden until opened, so never in a notice
                 chat_notice(db, t, "message", f"{'Urgent · ' if urgent else ''}New message from {u.name}", body, "ChatRoom", {"id": c.id, **({"urgent": True} if urgent else {})})
     if c.group and not quiet:
         from . import group_notices; group_notices.track(db, u, m)
@@ -626,7 +632,7 @@ def announce(db: Session, c: M.Conv, u: M.User, m: M.ChatMsg, urgent: bool = Fal
             away = Away(db, u).among({t.id for t in hit}) if hit else set()
             for t in hit:
                 told.add(t.id)
-                if t.id not in away and not quiet and (not is_muted(my_state(c, t.id)) or priority(db, t.id, u.id)): chat_notice(db, t.id, "mention", f"{u.name} mentioned you in {c.title}", notice_words(text), "ChatRoom", {"id": c.id})
+                if t.id not in away and not quiet and (not is_muted(my_state(c, t.id)) or priority(db, t.id, u.id)): chat_notice(db, t.id, "mention", f"{u.name} mentioned you in {c.title}", "Hidden message" if isinstance(m.meta, dict) and m.meta.get("fx") in _HIDE_FX else notice_words(text), "ChatRoom", {"id": c.id})
         if not quiet:
             from .social_extras import everyone; everyone(db, c, u, m, told)      # @everyone (groupEveryone, OFF)
 
@@ -680,6 +686,7 @@ class MsgIn(BaseModel):
     showSec: int | None = Field(default=None, ge=1, le=3600); replay: Literal["once", "one", "many"] | None = None   # Moments (#335)
     look: SnapLook | None = None   # R150: what is drawn over a Zap when it is opened
     thread: bool = False; topic: str | None = Field(default=None, max_length=24)   # R164 group threads / topics (group_threads)
+    effect: str | None = Field(default=None, max_length=20)   # chatSendFx (OFF): one of the 37 send effects, checked by chat_moods.check_effect
 @router.post("/conv/{cid}/messages")
 def send(cid: str, b: MsgIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
     return send_into(db, get_conv(db, cid, u), b, u)
@@ -698,9 +705,10 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
     _mx = int(_setting(db, "limits.messageTextMax", u) or 4000)   # R96: admins may lower it (4000 = the model's ceiling)
     if b.text and len(b.text) > _mx: raise HTTPException(422, f"A message is at most {_mx} characters")
     from .realtime import feature as _feature
-    if b.text and (card := CARD_SWITCH.get((re.match(r"^\[\[(mystery|timer|place):", b.text) or [None, ""])[1])) and not _feature(db, u, card) and not (card == "placeDrop" and _place_from_map(db, u)): raise HTTPException(403, "This card is turned off")      # L1792: the admin's switch, on the server too
+    if b.text and (card := CARD_SWITCH.get((CARD_KIND.match(b.text) or [None, ""])[1])) and not _feature(db, u, card) and not (card == "placeDrop" and _place_from_map(db, u)): raise HTTPException(403, "This card is turned off")      # L1792: the admin's switch, on the server too
     from .review_account import NO, marked
     if b.kind == "contact" and marked(db, u.id): raise HTTPException(403, NO)
+    from .teen_quiet import check as _teen_quiet; _teen_quiet(db, c, u)   # owner 21 Dec: teen quiet hours (teenQuiet OFF)
     if b.id and (ex := db.get(M.ChatMsg, b.id)):  # v4 idempotent re-send from the offline outbox
         if ex.sender != u.id or ex.conv_id != c.id: raise HTTPException(409, "Message id exists")
         return msg_json(db, ex, u)
@@ -852,7 +860,13 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
     if ref and "ref" not in extra_kw: extra_kw["ref"] = ref
     if b.thread or b.topic:
         from .group_threads import on_send; extra_kw.update(on_send(db, c, u, b.replyTo, b.thread, b.topic))
+    if b.effect is not None:      # chatSendFx: refused out loud (EFFECT_NOT_PERMITTED), never dropped
+        from .chat_moods import check_effect
+        if kind != "text" or b.viewOnce: raise HTTPException(400, {"code": "EFFECT_NOT_PERMITTED", "message": "Effects go on written messages"})
+        extra_kw["meta"] = {**(extra_kw.get("meta") or {}), "fx": check_effect(db, c, u, b.effect, bool(enc or b.sealed))}
     if dry: return None
+    if b.effect is not None:
+        from .chat_moods import effect_gap; effect_gap(u)
     m = add_message(db, c, u, kind, text, reply_to=b.replyTo, poll=poll, send_at=hold(b.sendAt) if b.sendAt else None, attachment=att, **extra, **extra_kw)
     from .franking import stamp; stamp(db, u, m)      # L1531: the server binds a sealed message's proof commitment (switch OFF: dropped)
     from .routes_chat2 import answered; answered(db, m)      # R164 Drop Request: a file sent as the answer marks the request sent
@@ -1016,14 +1030,17 @@ def delete_msg(mid: str, u: M.User = Depends(current_user), db: Session = Depend
     if M.now_ms() - m.at > (w := ua_setting(db, "limits.undoWindowMin", u)) * 60_000: raise HTTPException(409, f"Undo window ({w} min) has passed")
     pics = poll_atts(m.poll); m.deleted, m.text, m.poll, m.ref, m.enc, m.meta = True, "", None, None, None, None; take_back(db, m.conv_id, [m.attachment, *pics]); db.commit(); publish_msg(db, db.get(M.Conv, m.conv_id), m, "message.updated"); return msg_json(db, m, u)
 
-class ReactIn(BaseModel): moji: int = Field(ge=0, le=10000)
+class ReactIn(BaseModel):
+    moji: int = Field(ge=0, le=10000)
+    tok: str | None = Field(default=None, max_length=60)      # chatMoodSet: a mood emoji (":joy-mango-dots:"); moji stays for older apps
 @router.post("/messages/{mid}/react")
 def react(mid: str, b: ReactIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     m, c = get_msg(db, mid, u); _may_touch(db, c, u)
+    from .chat_moods import check_reaction_token; tok = check_reaction_token(db, u, b.tok)
     db.refresh(m, with_for_update=True)          # one at a time per message: two people's reactions at once are both kept
     if m.deleted: raise HTTPException(409, "Message was unsent")
     rs = [r for r in (m.reactions or []) if r["by"] != u.id]
-    if not any(r["by"] == u.id and r["moji"] == b.moji for r in (m.reactions or [])): rs.append({"moji": b.moji, "by": u.id, **({"priv": True} if (((u.settings or {}).get("hush") or {}).get("privateReactions")) else {})})
+    if not any(r["by"] == u.id and r["moji"] == b.moji and r.get("tok") == tok for r in (m.reactions or [])): rs.append({"moji": b.moji, **({"tok": tok} if tok else {}), "by": u.id, **({"priv": True} if (((u.settings or {}).get("hush") or {}).get("privateReactions")) else {})})
     m.reactions = rs; db.commit(); publish_msg(db, db.get(M.Conv, m.conv_id), m, "message.updated"); return msg_json(db, m, u)
 
 @router.post("/messages/{mid}/star")
@@ -1090,13 +1107,13 @@ def forward(mid: str, b: ForwardIn, u: M.User = Depends(current_user), db: Sessi
     from .more_chat import refuse_private; refuse_private(_, "forwarded")      # "keep this chat private": their own messages too, what they answer is in them
     c = get_conv(db, b.convId, u); check_can_send(db, c, u)
     from .routes_trust import check_message; check_message(db, u, c, m.text or "")     # sweep 3: a forward passes the target chat's filters
-    from . import group_tools; group_tools.check_send(db, c, u, m.text or "", False)
+    from . import group_tools, handy_live; group_tools.check_send(db, c, u, m.text or "", False); slow = handy_live.brake(db, u, m)      # rumour brake (OFF)
     if m.kind == "poll": n = add_message(db, c, u, "text", f"Poll: {m.poll['q']}")
     else:
         n = add_message(db, c, u, m.kind, m.text, ref={k: v for k, v in m.ref.items() if k != "silent"} or None if isinstance(m.ref, dict) else m.ref, attachment=m.attachment)      # "silent" was the first sender's choice
         if m.attachment and (url := m.attachment.get("url", "")).startswith("/media/"): grant_media(db, url.split("/")[-1].split(".")[0], c.id)
     from .realtime import feature
-    if feature(db, u, "forwardLabel"): n.meta = {"fwd": min(5, ((m.meta or {}).get("fwd") or 0) + 1)}      # a count only, never whose it was or from which chat
+    if slow or feature(db, u, "forwardLabel"): n.meta = {"fwd": min(5, ((m.meta or {}).get("fwd") or 0) + 1)}      # a count only, never whose it was or from which chat
     db.commit(); publish_msg(db, c, n); return msg_json(db, n, u)
 
 @router.get("/messages/{mid}/edits")

@@ -13,6 +13,8 @@ and people's preferences, so content staff can't make or silence them; security 
 App (signed in):
   GET  /announcements/pending?trigger=&deviceId=
   POST /announcements/{id}/ack {version, deviceId, action: ack|dismiss|cta}   idempotent per (id, version, account, device)
+  GET  /announcements/past                 features.pastAnnouncements (OFF): the ones this person saw (any version), and the ones meant for them now,
+                                          newest first; a version they answered says when and how. Never another person's, never a kill-switched one they didn't see
 
 Rules: triggers (launch|login|switch|home), priority (security > essential > official), requireAck, display (modal|banner),
 once (account|device|always|quarter: again every 3 months, as the IT Rules ask for the reminder of the rules since 20 Feb 2026), segment (countries/states/districts/pins/includeTeens), strictZone, expiresAt, active.
@@ -31,8 +33,11 @@ from .db import Base, get_db
 from . import models as M
 from .security import audit, current_user
 from .perms import perm, user_perms
+from .config_resolver import BASE
+from .feature_registry import META
 
 router = APIRouter()
+BASE["features"].setdefault("pastAnnouncements", False); META["pastAnnouncements"] = ("core", "vibeloop8", "normal", [])      # 26 Dec UX gap 10: past messages from LoopVib, in Settings and Help
 STAFF = perm()  # any staff role; the permission that applies depends on the announcement's priority (see _need)
 PRIO = {"security": 0, "essential": 1, "official": 2}
 TRIGGERS = ("launch", "login", "switch", "home")
@@ -152,6 +157,25 @@ def acks(aid: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
                       .where(AnnouncementAck.announcement_id == aid).group_by(AnnouncementAck.version, AnnouncementAck.action)).all()
     return [{"version": v, "action": act, "accounts": accts, "devices": devs} for v, act, accts, devs in rows]
 
+@router.get("/admin/announcements/{aid}/acks/people")
+def ack_people(aid: str, version: int | None = Query(None, ge=1), action: str | None = Query(None, pattern="^(ack|dismiss|cta)$"),
+               a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """UX 61: who acknowledged one version (the current one unless asked), newest first, at most 500. Names, so it also needs users.read;
+    staff limited to some states see only people there. Audited."""
+    _need(db, a, "content.read", "security.read"); _need(db, a, "users.read")
+    r = db.get(AnnouncementRule, aid)
+    if not r: raise HTTPException(404, "No announcement rules with this id")
+    from .staff_security import staff_zones
+    ver, first = version or r.version, func.min(AnnouncementAck.at)
+    q = (select(M.User.handle, AnnouncementAck.action, first, func.count(func.distinct(AnnouncementAck.device_id))).join(M.User, M.User.id == AnnouncementAck.user_id)
+         .where(AnnouncementAck.announcement_id == aid, AnnouncementAck.version == ver).group_by(M.User.id, M.User.handle, AnnouncementAck.action).order_by(first.desc()).limit(500))
+    if action: q = q.where(AnnouncementAck.action == action)
+    if (z := staff_zones(db, a)): q = q.where(M.User.state.in_(z))
+    rows = db.execute(q).all()
+    audit(db, a.handle, "announcement.ack_people", f"{aid} v{ver} {action or 'all'} {len(rows)}"); db.commit()
+    return {"announcementId": aid, "version": ver, "current": r.version, "more": len(rows) == 500,
+            "people": [{"handle": h, "action": act, "at": at, "devices": n} for h, act, at, n in rows]}
+
 def _matches(r: AnnouncementRule, u: M.User) -> bool:
     """Audience check. A listed country/state must match when we know the person's; when we don't know it they are
     still included unless the rule is strict."""
@@ -202,6 +226,36 @@ def pending(trigger: str = Query(..., pattern="^(launch|login|switch|home)$"), d
                     "requireAck": r.require_ack, "display": r.display, "once": r.once, "expiresAt": r.expires_at})
     return sorted(out, key=lambda x: PRIO[x["priority"]])
 
+PAST_MAX = 50
+
+@router.get("/announcements/past")
+def past(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """What LoopVib told this person: every announcement they answered (seen, closed or opened), and the ones meant for them now. Newest first."""
+    from .realtime import feature
+    if not feature(db, u, "pastAnnouncements"): raise HTTPException(404, "Not available")
+    now = M.now_ms(); mine: dict = {}
+    for aid, ver, act, at in db.execute(select(AnnouncementAck.announcement_id, AnnouncementAck.version, AnnouncementAck.action, AnnouncementAck.at)
+                                        .where(AnnouncementAck.user_id == u.id).order_by(AnnouncementAck.at.desc()).limit(500)).all():
+        mine.setdefault(aid, {"version": ver, "action": act, "at": at})      # the newest answer of each
+    live_ok = None
+    rows = db.execute(select(AnnouncementRule, M.Announcement).join(M.Announcement, M.Announcement.id == AnnouncementRule.announcement_id)
+                      .where((AnnouncementRule.announcement_id.in_(list(mine))) | (AnnouncementRule.active == True)).order_by(AnnouncementRule.at.desc()).limit(500)).all()  # noqa: E712
+    out = []
+    for r, an in rows:
+        seen = mine.get(r.announcement_id)
+        if not seen:
+            if not _eligible(r, u, now): continue
+            if r.priority != "security":      # not seen yet and promotions are stopped: not shown here either
+                if live_ok is None:
+                    from .promo_settings import live
+                    live_ok = bool(live(db))
+                if not live_ok: continue
+        out.append({"id": an.id, "version": r.version, "title": an.title, "body": an.body, "priority": r.priority, "media": r.media, "cta": r.cta,
+                    "at": r.at, "expired": bool(r.expires_at and r.expires_at <= now) or not r.active,
+                    "seen": {"version": seen["version"], "action": seen["action"], "at": seen["at"], "older": seen["version"] < r.version} if seen else None})
+    out.sort(key=lambda x: max(x["at"], (x["seen"] or {}).get("at") or 0), reverse=True)
+    return {"items": out[:PAST_MAX]}
+
 class AckIn(BaseModel):
     version: int = Field(ge=1); deviceId: str = Field(min_length=8, max_length=64); action: str = Field(pattern="^(ack|dismiss|cta)$")
 
@@ -224,6 +278,56 @@ def ack(aid: str, b: AckIn, req: Request, u: M.User = Depends(current_user), db:
     try: db.commit()
     except IntegrityError: db.rollback()  # already recorded
     return {"ok": True, "counted": True}
+
+
+
+# ---------------------------------------------------------------- What's new (UX lane 1, vibeloop8; switch whatsNew, OFF)
+# One screen in the app lists recent changes. Nothing new is written by staff: they pick Megaphone announcements (the same rows, made
+# with the content permission) to also show there. The list of picked ids is one kv row; a deleted announcement simply drops out.
+#   PUT /admin/announcements/{aid}/whats-new {on}   staff (content): list it on What's new, or take it off
+#   GET /admin/announcements/whats-new              staff: the ids listed now, newest first
+#   GET /whats-new?limit=                           signed in: the listed announcements whose audience reaches this person
+from .config_resolver import BASE as _BASE  # noqa: E402
+from .feature_registry import META as _META  # noqa: E402
+_BASE["features"].setdefault("whatsNew", False); _META["whatsNew"] = ("both", "vibeloop8", "normal", [])
+WN_NS, WN_KEY, WN_MAX = "whats_new", "list", 100
+
+def _wn_ids(db: Session) -> list[str]:
+    r = db.get(M.KV, (WN_NS, WN_KEY)); v = (r.value or {}) if r else {}
+    return [str(x) for x in (v.get("ids") or []) if isinstance(x, str)][:WN_MAX]
+
+class WhatsNewIn(BaseModel): on: bool
+
+@router.put("/admin/announcements/{aid}/whats-new")
+def whats_new_pick(aid: str, b: WhatsNewIn, a: M.User = Depends(perm("content")), db: Session = Depends(get_db)):
+    an = db.get(M.Announcement, aid)
+    if not an: raise HTTPException(404, "Announcement not found")
+    from .kvutil import kv_lock
+    r = kv_lock(db, WN_NS, WN_KEY, {"ids": []}); ids = [x for x in (r.value or {}).get("ids") or [] if x != aid]
+    r.value = {"ids": ([aid] + ids if b.on else ids)[:WN_MAX]}
+    audit(db, a.handle, "announcement.whats_new", f"{aid} {'on' if b.on else 'off'}"); db.commit()
+    return {"id": aid, "on": b.on}
+
+@router.get("/admin/announcements/whats-new")
+def whats_new_ids(a: M.User = Depends(perm("content")), db: Session = Depends(get_db)):
+    return {"ids": _wn_ids(db)}
+
+@router.get("/whats-new")
+def whats_new(limit: int = Query(20, ge=1, le=50), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .realtime import feature
+    if not feature(db, u, "whatsNew"): raise HTTPException(404, "Not available")
+    ids = _wn_ids(db)
+    if not ids: return {"items": []}
+    rows = {x.id: x for x in db.scalars(select(M.Announcement).where(M.Announcement.id.in_(ids)))}
+    from .main import announcement_audience
+    from .perms import STAFF_ROLES
+    staff = u.role in STAFF_ROLES; reach: dict[str, bool] = {}
+    def reaches(aud: str) -> bool:      # one small query per audience kind, not per announcement
+        if staff: return True
+        if aud not in reach: reach[aud] = aud in ("all", "creators", "fans") and db.scalar(select(M.User.id).where(M.User.id == u.id, announcement_audience(aud))) is not None
+        return reach[aud]
+    out = [{"id": x.id, "title": x.title, "body": x.body, "at": x.at} for i in ids if (x := rows.get(i)) and reaches(x.audience or "all")]
+    return {"items": sorted(out, key=lambda x: -x["at"])[:limit]}
 
 
 def _register():

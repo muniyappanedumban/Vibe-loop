@@ -68,3 +68,58 @@ def test_store_links_only_official_and_only_on_landing(client, admin):
     assert put(client, admin, "pages", stores=ok).status_code == 422
     r = put(client, admin, "landing", stores=ok); assert r.status_code == 200, r.text
     assert client.get("/admin/site-look", headers=admin).json()["landing"]["stores"] == ok
+
+
+def test_reviewed_language_words(client, admin, monkeypatch):
+    """UX gap 35 (landingLanguages / webLanguages, OFF): staff type a native speaker's words; the websites get them only while the switch is on."""
+    from app.config_resolver import BASE
+    from app.cache import cache
+    cur = client.get("/admin/site-look", headers=admin).json()
+    land = {"texts": {"languages.reviewed": "ta", "ta:home.heroTitle": "ஒரு ஆப், இரண்டு பக்கம்", "home.heroTitle": "Two sides"}}
+    r = put(client, admin, "landing", was=cur["landing"], **land); assert r.status_code == 200, r.text
+    for bad in ({"languages.reviewed": "ta,xx"}, {"fr:home.heroTitle": "x"}, {"ta:home.nope": "x"}, {"ta:web.signOut": "x"}):
+        assert put(client, admin, "landing", was=r.json(), texts=bad).status_code == 422, bad      # only listed codes and keys; web words belong to the Ads Manager
+    ads = put(client, admin, "adsPortal", was=cur["adsPortal"], texts={"languages.reviewed": "hi", "hi:web.nav.campaigns": "कैंपेन", "hi:brand.maker": "LoopVib का"}); assert ads.status_code == 200, ads.text
+    assert put(client, admin, "adsPortal", was=ads.json(), texts={"web.signOut": "Leave"}).status_code == 422      # English stays as built
+    assert put(client, admin, "adsPortal", was=ads.json(), texts={"hi:home.heroTitle": "x"}).status_code == 422      # landing words stay on the landing
+    from app.site_look import shown
+    from app.db import SessionLocal
+    with SessionLocal() as db:
+        cache.clear(); assert shown(db, "landing")["texts"] == {"home.heroTitle": "Two sides"} and shown(db, "adsPortal") is None      # OFF: English only, as today
+        monkeypatch.setitem(BASE["features"], "landingLanguages", True); monkeypatch.setitem(BASE["features"], "webLanguages", True); cache.clear()
+        assert shown(db, "landing")["texts"]["ta:home.heroTitle"] == "ஒரு ஆப், இரண்டு பக்கம்" and shown(db, "adsPortal")["texts"]["hi:web.nav.campaigns"] == "कैंपेन"
+    cache.clear(); assert put(client, admin, "landing", was=r.json()).status_code == 200 and put(client, admin, "adsPortal", was=ads.json()).status_code == 200
+
+
+def test_creator_stories_keep_their_lines_and_show_only_with_their_switch(client, admin, monkeypatch):
+    """landingStories (OFF): one story on a line. They could not be saved before (26 Dec)."""
+    from app import web_properties as W
+    from app.cache import cache
+    from app.config_resolver import BASE
+    monkeypatch.setattr(W, "state", lambda db: {"landing": {"key": "landing", "label": "Website", "url": "https://vibeloop.example", "enabled": True}})
+    typed = "Riya |  I post my drawings  here.\n\n | \nArjun | My shop | since 2019"; clean = "Riya | I post my drawings here.\nArjun | My shop / since 2019"
+    r = put(client, admin, "landing", texts={"stories": typed}); assert r.status_code == 200, r.text; assert r.json()["texts"] == {"stories": clean}
+    site = lambda: next(p for p in client.get("/web-properties").json() if p["key"] == "landing")      # noqa: E731
+    cache.clear(); assert not ((site().get("look") or {}).get("texts") or {}).get("stories") and "stories" in site()["modulesOff"]      # typed in, but nobody sees them yet
+    monkeypatch.setitem(BASE["features"], "landingStories", True); cache.clear(); assert site()["look"]["texts"]["stories"] == clean and "stories" not in (site().get("modulesOff") or [])
+    for bad in ("Only words", "Riya | ", "Riya | <b>x</b>", "Riya | " + "x" * 800, "\n".join(f"P{i} | hello" for i in range(31))): assert put(client, admin, "landing", was=r.json(), texts={"stories": bad}).status_code == 422, bad[:20]
+    assert put(client, admin, "pages", texts={"stories": clean}).status_code == 422; assert put(client, admin, "landing", was=r.json()).status_code == 200
+
+
+def test_home_parts_questions_and_page_words(client, admin, riya):
+    """S9.41, S9.43, S9.46 (26 Dec): the parts of the landing home page, its questions and each page's words in search results; the landing website only."""
+    was = client.get("/admin/site-look", headers=admin).json()["landing"]
+    new = {"homeHide": ["travel"], "homeOrder": ["faq", "inside"], "hideFaq": ["ride", "ride"], "faqWords": {"what": {"q": "", "a": "  Two sides,\n one app. "}, "hush": {"q": "", "a": ""}},
+           "questions": [{"q": "Is it free?", "a": "Yes.", "link": "/help", "linkText": "More", "page": "home"}], "pages": {"/features/hush": {"title": "Hush & calls", "description": "", "hide": False}, "/press": {"title": "", "description": "", "hide": True}, "/help": {"title": "", "description": "", "hide": False}},
+           "texts": {"home.faqTitle": "Ask us"}}
+    assert put(client, riya, "landing", was=was, **new).status_code == 403
+    r = put(client, admin, "landing", was=was, **new); assert r.status_code == 200, r.text
+    got = client.get("/admin/site-look", headers=admin).json()["landing"]
+    assert got["homeHide"] == ["travel"] and got["homeOrder"] == ["faq", "inside"] and got["hideFaq"] == ["ride"] and got["faqWords"] == {"what": {"q": "", "a": "Two sides, one app."}} and got["questions"] == new["questions"]
+    assert set(got["pages"]) == {"/features/hush", "/press"} and got["pages"]["/press"]["hide"] is True and got["texts"] == {"home.faqTitle": "Ask us"}
+    for bad in ({"homeHide": ["hero"]}, {"homeOrder": ["faq", "faq"]}, {"faqWords": {"What is": {"q": "x"}}}, {"questions": [{"q": "Hi?", "a": "<b>x</b>"}]}, {"questions": [{"q": "Hi?", "a": ""}]}, {"questions": [{"q": "Hi there", "a": "Yes.", "link": "javascript:alert(1)"}]},
+                {"questions": [{"q": "Free?", "a": "Yes."}, {"q": "FREE?", "a": "No."}]}, {"pages": {"features": {"title": "x"}}}, {"pages": {"/": {"title": "x"}}}, {"pages": {"/../admin": {"title": "x"}}}, {"pages": {"/press": {"title": "y" * 71}}}):
+        assert put(client, admin, "landing", was=got, **bad).status_code == 422, bad
+    for only in ({"homeHide": ["travel"]}, {"hideFaq": ["ride"]}, {"questions": new["questions"]}, {"pages": {"/press": {"hide": True}}}): assert put(client, admin, "pages", **only).status_code == 422, only      # not for the other websites
+    assert "homeHide: [] → ['travel']" in client.get("/admin/audit", headers=admin).text
+    assert put(client, admin, "landing", was=got).status_code == 200 and client.get("/admin/site-look", headers=admin).json()["landing"] == EMPTY

@@ -60,10 +60,10 @@ def _waiting(db: Session, mine: set[str], owner: bool) -> list[dict]:
     if may("finance.read") or may("config.read") or may("audit.read"):
         for act, n in db.execute(select(MC.ApprovalRequest.action, func.count()).where(MC.ApprovalRequest.status == "pending").group_by(MC.ApprovalRequest.action)).all():
             rows.append({"kind": f"second approval: {act}", "count": int(n), "page": "#/approvals"})
-    if may("adreview.read"): rows.append({"kind": "ads waiting for review", "count": int(db.scalar(select(func.count()).select_from(A.Campaign).where(A.Campaign.status == "pending")) or 0), "page": "#/adreview"})
+    if may("adreview.read"): rows.append({"kind": "ads waiting for review", "count": int(db.scalar(select(func.count()).select_from(A.Campaign).where(A.Campaign.status == "pending")) or 0), "page": "#/adsdesk"})
     if may("users.read") or may("security.read"): rows.append({"kind": "staff access requests", "count": int(db.scalar(select(func.count()).select_from(AccessRequest).where(AccessRequest.status == "pending")) or 0), "page": "#/accessdesk"})
     if may("privacy.read"): rows.append({"kind": "privacy requests", "count": int(db.scalar(select(func.count()).select_from(M.PrivacyRequest).where(M.PrivacyRequest.status == "pending")) or 0), "page": "#/privacy"})
-    if may("moderation.read"): rows.append({"kind": "open reports", "count": int(db.scalar(select(func.count()).select_from(M.Report).where(M.Report.status == "open")) or 0), "page": "#/reports"})
+    if may("moderation.read"): rows.append({"kind": "open reports", "count": int(db.scalar(select(func.count()).select_from(M.Report).where(M.Report.status.in_(("open", "escalated")))) or 0), "page": "#/moderation"})
     return rows
 
 @router.get("/admin/governance/waiting")

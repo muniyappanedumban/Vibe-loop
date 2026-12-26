@@ -14,7 +14,7 @@ import { ChangeNow } from '../components/ChangeNow';
 import { PaySaved } from '../components/PaySaved';
 import { PlanSeats } from '../components/PlanSeats';
 import { PlanPause } from '../components/PlanPause';
-import { canCancel, appOf, canResume, cancelWords, changeWords, day, every, historyWords, isSub, isTrial, offer, others, says, thisMonth, type Plan, type Sub } from '../lib/myPlan';
+import { canCancel, appOf, canResume, cancelWords, changeWords, day, every, fill, historyWords, isSub, isTrial, offer, others, says, thisMonth, usedWords, type Plan, type Sub, type Use } from '../lib/myPlan';
 
 /** R67: payments and receipts are the tabs beside this one (MoneyTabs), never a second list here. */
 export const MyPlan = moneyPage('plan', PlanBody);
@@ -23,6 +23,9 @@ function PlanBody({ navigation }: any) {
   const [sub, setSub] = useState<Sub | null | undefined>(undefined); const [history, setHistory] = useState<{ kind: string; at: number }[]>([]); const [plans, setPlans] = useState<Plan[]>([]);
   const [err, setErr] = useState<string | null>(null); const [ask, setAsk] = useState<'cancel' | Plan | null>(null); const [busy, setBusy] = useState(false);
   const sumOn = useConfig(x => (x.cfg.features as any).callSummaryShare === true); const [sums, setSums] = useState<number | null>(null);
+  const useOn = useConfig(x => (x.cfg.features as any).planUsage === true); const [use, setUse] = useState<{ items: Use[]; lose: Record<string, string[]> } | null>(null);      // planUsage (OFF): server plan_now.usage
+  const loadUse = () => { if (useOn && online()) call<{ items: Use[]; lose: Record<string, string[]> }>('GET', '/me/plan-usage').then(r => alive.current && setUse(r)).catch(() => {}); };
+  useEffect(loadUse, [useOn]);
   useEffect(() => { if (sumOn && online()) call<{ items: { at: number }[] }>('GET', '/me/call-summaries').then(r => alive.current && setSums(thisMonth(r.items.map(x => x.at), Date.now()))).catch(() => {}); }, [sumOn]);
   const load = async () => {
     if (!online()) { setErr('Sign in and connect to see your plan.'); return; }
@@ -30,6 +33,7 @@ function PlanBody({ navigation }: any) {
     try { const r = await call<any>('GET', '/me/subscription'); if (!alive.current) return; if (r.subscription !== null && !isSub(r.subscription)) throw new Error('Your plan couldn’t be read. Try again.'); setSub(r.subscription); setHistory(Array.isArray(r.history) ? r.history : []); }
     catch (e: any) { if (alive.current) setErr(e.message); return; }
     if (money) call<Plan[]>('GET', '/money/plans').then(p => alive.current && setPlans(Array.isArray(p) ? p : [])).catch(() => {});
+    loadUse();
   };
   usePulled(load);
   useEffect(() => { alive.current = true; load(); return () => { alive.current = false; }; }, []);
@@ -69,11 +73,15 @@ function PlanBody({ navigation }: any) {
         <PlanSeats />
         <PlanPause changed={load} />
         {rest.length ? <Section title={$t("app.screens.MyPlan.change_my_plan", "Change my plan")}>{rest.map(p => <Card key={p.id} style={{ marginBottom: 8 }}><Text style={T.h3}>{p.name}</Text><Text style={T.small}>{p.price!.display} {every(p.period)}</Text>
-          {ask !== null && ask !== 'cancel' && ask.id === p.id ? <><Text style={[T.body, { marginVertical: 8 }]}>{changeWords(p, s)}</Text><ChangeNow planId={p.id} busy={busy} pay={(path, body) => checkout(path, body, show)} /><View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}><Btn small title={busy ? $t('app.MyPlan.saving', 'Saving…') : $t('app.MyPlan.choose_it', 'Choose it')} disabled={busy} onPress={() => act('change', { planId: p.id }, () => `${p.name} from your next payment.`)} /><Btn small kind="ghost" title={$t("app.screens.MyPlan.back", "Back")} disabled={busy} onPress={() => setAsk(null)} /></View></>
+          {ask !== null && ask !== 'cancel' && ask.id === p.id ? <><Text style={[T.body, { marginVertical: 8 }]}>{changeWords(p, s)}</Text>{useOn && use?.lose[p.id]?.length ? <View accessible style={{ borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: S.sm, marginBottom: 8 }}><Text style={[T.body, { fontWeight: '700' }]}>{$t('app.plan.you_lose', 'With this plan you no longer have')}</Text>{use.lose[p.id].map(x => <Text key={x} style={[T.small, { marginTop: 2 }]}>• {x}</Text>)}</View> : null}<ChangeNow planId={p.id} busy={busy} pay={(path, body) => checkout(path, body, show)} /><View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}><Btn small title={busy ? $t('app.MyPlan.saving', 'Saving…') : $t('app.MyPlan.choose_it', 'Choose it')} disabled={busy} onPress={() => act('change', { planId: p.id }, () => `${p.name} from your next payment.`)} /><Btn small kind="ghost" title={$t("app.screens.MyPlan.back", "Back")} disabled={busy} onPress={() => setAsk(null)} /></View></>
             : <Btn small kind="ghost" title={$t("app.screens.MyPlan.choose", "Choose")} disabled={busy} style={{ marginTop: 8 }} onPress={() => setAsk(p)} />}</Card>)}</Section> : null}
         {history.some(h => historyWords(h.kind)) ? <Section title={$t("app.screens.MyPlan.what_happened", "What happened")}>{history.filter(h => historyWords(h.kind)).map((h, i) => <Text key={i} style={[T.small, { marginBottom: 4 }]}>{day(h.at)}: {historyWords(h.kind)}</Text>)}</Section> : null}
       </>)}
-      {!err && sums !== null ? <Section title={$t('app.screens.MyPlan.used_month', 'Used this month')}><Text style={T.body}>{`${$t('app.chat.CallSummary.title', 'Call summaries')}: ${sums}`}</Text></Section> : null}
+      {!err && (sums !== null || (useOn && use?.items.length)) ? <Section title={$t('app.screens.MyPlan.used_month', 'Used this month')}>{sums !== null ? <Text style={T.body}>{`${$t('app.chat.CallSummary.title', 'Call summaries')}: ${sums}`}</Text> : null}
+        {useOn ? use?.items.map(x => <View key={x.key} style={{ marginTop: S.sm }} accessible accessibilityLabel={`${x.key === 'storage' ? $t('app.plan.use_storage', 'Storage') : $t('app.plan.use_edits', 'Automatic edits')}, ${usedWords(x, $t)}`}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}><Text style={T.body}>{x.key === 'storage' ? $t('app.plan.use_storage', 'Storage') : $t('app.plan.use_edits', 'Automatic edits')}</Text><Text style={[T.body, { fontWeight: '700' }]}>{usedWords(x, $t)}</Text></View>
+          <View style={{ height: 8, borderRadius: 4, backgroundColor: C.line, marginTop: 4, overflow: 'hidden' }}><View style={{ height: 8, width: `${Math.round(fill(x) * 100)}%`, backgroundColor: fill(x) >= 0.9 ? C.danger : C.violet }} /></View>
+          {!x.month ? <Text style={[T.small, { marginTop: 2 }]}>{$t('app.plan.use_all', 'All you keep, not only this month')}</Text> : null}</View>) : null}</Section> : null}
     </Screen>{toast}</View>
   );
 }

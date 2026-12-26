@@ -1,5 +1,8 @@
 // The media player everywhere (lib/playingNow holds the queue; owner approved 15 Dec): the whole page, and the small bar while other pages are used.
 // One expo-video player for both, so the sound never breaks between them. Sound choices are SoundControls', captions and sizes are lib/stream's.
+import { claimSound, releaseSound } from '../lib/soundOwner';
+import { useFlickMuted } from '../lib/sound';
+import { SpeakerBtn } from './SpeakerBtn';
 import { vfs, vsp } from '../theme/tokens';
 import React, { useEffect, useRef, useState } from 'react';
 import { AppState, Linking, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -7,6 +10,12 @@ import NetInfo from '@react-native-community/netinfo';
 import { useVideoPlayer, VideoAirPlayButton, VideoView } from 'expo-video';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t as $t, useConfig } from '../lib/config';
+import { call, online } from '../lib/api';
+import { mediaUri } from '../lib/mediaUri';
+import { PostChapters } from './PostChapters';
+import { has, keepSpeed, useVideoMore, VideoExtras } from './VideoMore';
+import { useLightSignal } from '../lib/lowSignal';
+import { isVideoUrl } from '../lib/uploads';
 import { flash } from '../lib/flash';
 import { clipSource } from '../lib/showUrl';
 import { holdQuiet, inCall, onCallsOver, openRoute, useRoute } from '../lib/guard';
@@ -53,10 +62,10 @@ let afterCall: (() => void) | null = null; onCallsOver(() => afterCall?.());    
 
 function Playing({ c, it }: { c: P.PlayerCfg; it: P.Item }) {
   const { q, open, playing, stop, prefs } = usePlaying(); const set = usePlaying.setState; const safe = useSafeAreaInsets();
-  const [picked, pick] = useQuality(); const [wifi, setWifi] = useState(true); const low = useConfig(s => lowBatteryNow(s.cfg));
+  const [picked, pick] = useQuality(); const [wifi, setWifi] = useState(true); const vm = useVideoMore(it.hush ? undefined : it.post); const weak = useLightSignal(), low = useConfig(s => lowBatteryNow(s.cfg)) || weak || (!!vm?.dataSaver && has(vm, 'vidDataSaver') && !wifi);      // vl5 vidDataSaver: smallest picture on mobile data
   useEffect(() => NetInfo.addEventListener(n => setWifi(n.type !== 'cellular')), []);
   const { src: url, renditions } = useStream(it.uri, (q, all) => P.sizeFor(q, all, { maxHeight: c.limits.maxHeight, wifiHd: prefs.wifiHd, wifi, low }));
-  const [t, setT] = useState(0); const [len, setLen] = useState(0); const [bad, setBad] = useState(false); const [speed, setSpeed] = useState(1); const [muted, setMuted] = useState(false);
+  const [t, setT] = useState(0); const [len, setLen] = useState(0); const [bad, setBad] = useState(false); const [speed, setSpeed] = useState(1); const [muted, setMuted] = useFlickMuted();   // one remembered sound choice for every player
   const [sheet, setSheet] = useState<null | 'sound' | 'more' | 'save' | 'tv'>(null); const [tint, setTint] = useState<P.TintKey>('none'); const [locked, setLocked] = useState(false); const [shade, setShade] = useState(0); const [bars, setBars] = useState(true); const [fill, setFill] = useState(false);
   const view = useRef<any>(null); const at = useRef({ key: it.key, t: 0, len: 0 });
   const bg = c.background && prefs.background && !it.hush, pip = c.window && prefs.window && it.kind === 'video' && !it.hush; const [vol, setVol] = useState(1); const [callVol, setCallVol] = useState<number | null>(null);
@@ -80,11 +89,15 @@ function Playing({ c, it }: { c: P.PlayerCfg; it: P.Item }) {
   }, [player]);
   useEffect(() => { try { player.staysActiveInBackground = bg; player.showNowPlayingNotification = bg; } catch {} }, [player, bg]);
   useEffect(() => { try { player.muted = muted; player.playbackRate = speed; } catch {} }, [player, muted, speed]);
+  useEffect(() => { if (vm?.speed && has(vm, 'vidSpeedMemo')) setSpeed(vm.speed); }, [vm]);      // vl5 vidSpeedMemo
+  useEffect(() => { if (!muted || !has(vm, 'vidMuteCaps')) return; const h = setTimeout(() => { try { if (!player.subtitleTrack && player.availableSubtitleTracks?.length) player.subtitleTrack = player.availableSubtitleTracks[0]; } catch {} }, 800); return () => clearTimeout(h); }, [player, muted, vm, len]);      // vl5 vidMuteCaps
   useEffect(() => {
     if (playing && !P.mayPlay(c, prefs, inCall())) { set({ playing: false }); return; }
     try { player.audioMixingMode = inCall() ? 'mixWithOthers' : 'auto'; if (playing) player.play(); else player.pause(); } catch {}
     if (!playing) keepNow();
   }, [player, playing]);
+  // one sound at a time (lib/oneSound): heard here = the other players pause; another one is heard = this one pauses. Its own rule for the background stays: it may go on there.
+  useEffect(() => { if (!playing || muted) return; const me = { stop: () => set({ playing: false }) }; claimSound(me); return () => releaseSound(me); }, [playing, muted, it.key]);
   // a call starts: pause, or go on quietly beside it when the admin and the person chose that
   const route = useRoute(s => s.name);
   useEffect(() => { if (!inCall()) return; if (!P.mayPlay(c, prefs, true)) set({ playing: false }); else try { player.audioMixingMode = 'mixWithOthers'; } catch {} }, [route]);
@@ -139,8 +152,8 @@ function Playing({ c, it }: { c: P.PlayerCfg; it: P.Item }) {
             <Round big name={playing ? 'pause' : 'play'} label={playing ? L.pause : L.play} onPress={() => set({ playing: !playing })} />
             <Round text="+10" label={$t(K + 'fwd10', 'Forward 10 seconds')} onPress={() => seek(at.current.t + 10)} /><Round name="chevron" label={$t(K + 'next', 'Next')} disabled={!P.hasNext(q)} onPress={fwd} /></View>}
         <View style={[st.foot, { paddingBottom: safe.bottom + S.sm }]}><View style={{ height: 48 }}><SeekBar key={it.key} player={player} t={t} trim={null} paused={!playing} onPaused={p => set({ playing: !p })} onSeek={x => { at.current.t = x; setT(x); }} bottom={0} /></View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }}>
-            <Pill label={muted ? $t(K + 'sound_on', 'Sound on') : $t(K + 'mute', 'Mute')} on={muted} onPress={() => setMuted(!muted)} /><Pill label={$t(K + 'sound', 'Sound')} onPress={() => setSheet('sound')} />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm, alignItems: 'center' }}>
+            <SpeakerBtn bar muted={muted} onPress={() => setMuted(!muted)} /><Pill label={$t(K + 'sound', 'Sound')} onPress={() => setSheet('sound')} />
             <Pill label={`${speed}×`} say={$t(K + 'speed', 'Speed')} onPress={() => setSheet('more')} />
             {it.post && saves ? <Pill label={$t(K + 'save', 'Save')} onPress={() => setSheet('save')} /> : null}
             {it.kind === 'video' ? <Pill label={fill ? $t(K + 'fit', 'Whole picture') : $t(K + 'fill', 'Fill the screen')} onPress={() => setFill(!fill)} /> : null}
@@ -151,11 +164,14 @@ function Playing({ c, it }: { c: P.PlayerCfg; it: P.Item }) {
       {tv ? <TvRemote device={tv} onBack={() => set({ open: false })} onNext={P.hasNext(q) ? fwd : undefined} /> : null}
       {sheet ? <Sheet title={sheet === 'tv' ? $t(K + 'tv', 'Play on a TV') : sheet === 'save' ? $t(K + 'save', 'Save') : sheet === 'sound' ? $t(K + 'sound', 'Sound') : $t(K + 'more', 'More')} onClose={() => setSheet(null)}>{sheet === 'tv' ? <TvList done={() => setSheet(null)} /> : sheet === 'save' && it.post ? <><SaveMedia postId={it.post} done={() => setSheet(null)} /><Text style={T.small}>{$t(K + 'save_note', 'What you can save depends on the person who posted it and on your plan.')}</Text></> : sheet === 'sound' ? <SoundPart vol={vol} onVol={v => { setVol(v); setMuted(false); }} /> : <>
         {talking ? <><Title t={$t(K + 'call_level', 'Video sound during this call')} /><Chips list={P.CALL_LEVELS.map(x => [String(x), `${x * 100}%`])} at={String(callVol ?? 0.4)} onPick={v => setCallVol(Number(v))} /></> : null}
-        <Title t={$t(K + 'speed', 'Speed')} /><Chips list={SPEEDS.map(x => [String(x), `${x}×`])} at={String(speed)} onPick={v => setSpeed(Number(v))} />
+        <Title t={$t(K + 'speed', 'Speed')} /><Chips list={SPEEDS.map(x => [String(x), `${x}×`])} at={String(speed)} onPick={v => { setSpeed(Number(v)); keepSpeed(vm, Number(v)); }} />
         {renditions.length ? <><Title t={$t(K + 'picture', 'Picture')} /><Chips list={['auto', ...P.sizes(renditions, c.limits.maxHeight)].map(x => [x, x === 'auto' ? $t(K + 'auto', 'Auto') : parseInt(x, 10) >= 720 ? `${x} HD` : x])} at={picked} onPick={pick} /></> : null}
         {it.kind === 'video' ? <><Title t={$t(K + 'tint', 'Colour of the picture')} /><Chips list={[['none', $t(K + 'tint_none', 'As it is')], ['warm', $t(K + 'tint_warm', 'Warm')], ['cool', $t(K + 'tint_cool', 'Cool')], ['rest', $t(K + 'tint_rest', 'Easy on the eyes')]]} at={tint} onPick={v => setTint(v as P.TintKey)} /></> : null}
         <Tracks player={player} />
         <Title t={$t(K + 'stop_after', 'Stop playing after')} /><Chips list={[['off', $t(K + 'off', 'Off')], ...P.STOPS.map(m => [String(m), `${m} ${$t(K + 'min', 'min')}`] as [string, string]), ['end', $t(K + 'this_one', 'This one')]]} at={stop === 'end' ? 'end' : stop ? '' : 'off'} onPick={v => set({ stop: v === 'off' ? null : v === 'end' ? 'end' : { at: Date.now() + Number(v) * 60_000 } })} />
+        {it.post && !it.hush && it.kind === 'video' ? <PostChapters id={it.post} mine={false} video onJump={x => { seek(x); setSheet(null); }} /> : null}{/* vl2's chapters (studioChapters OFF): tap to jump */}
+        {it.post ? <VideoExtras m={vm} post={it.post} at={t} pick={x => { keepNow(); play(x, [x]); setSheet(null); }} /> : null}
+        <MoreLike post={it.hush ? undefined : it.post} pick={x => { keepNow(); play(x, [x]); setSheet(null); }} />
         {c.next && prefs.next && up.length ? <><Title t={$t(K + 'up_next', 'Next')} />{up.map((x, i) => <Pressable key={x.key} accessibilityRole="button" onPress={() => { keepNow(); set({ q: { ...q, at: q.at + 1 + i }, playing: true }); setSheet(null); }} style={{ minHeight: 44, justifyContent: 'center' }}><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={T.body}>{x.title}</Text></Pressable>)}</> : null}
         <Btn small kind="ghost" title={$t(K + 'settings', 'Player settings')} onPress={() => { setSheet(null); set({ open: false }); openRoute('PlayerSettings'); }} /></>}</Sheet> : null}
     </View>
@@ -197,3 +213,13 @@ const st = liveSheet(() => StyleSheet.create({
   foot: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: vsp(12), paddingTop: vsp(6), gap: 8, backgroundColor: 'rgba(0,0,0,0.55)' },
   pill: { minHeight: 44, paddingHorizontal: vsp(14), borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.16)', justifyContent: 'center' }, txt: { color: '#fff', fontWeight: '700', fontSize: vfs(14) },
 }));
+
+/** Owner 21 Dec ("like YouTube"): the watch page's "More like this", from the existing G17 list (features.relatedPosts, OFF); videos only, never Hush. */
+function MoreLike({ post, pick }: { post?: string; pick: (x: { key: string; uri: string; title: string; kind: 'video'; post: string }) => void }) {
+  const on = useConfig(s => (s.cfg.features as any).relatedPosts === true); const [items, setItems] = useState<any[]>([]);
+  useEffect(() => { setItems([]); if (!on || !post || !online()) return; let live = true;
+    call<{ items: any[] }>('GET', `/posts/${encodeURIComponent(post)}/related?limit=9`).then(r => { if (live) setItems((r.items ?? []).filter(p => p.mediaUrl && (p.mediaKind === 'video' || isVideoUrl(p.mediaUrl)))); }).catch(() => {});
+    return () => { live = false; }; }, [on, post]);
+  if (!items.length) return null;
+  return <><Title t={$t(K + 'more_like', 'More like this')} />{items.map(p => <Pressable key={p.id} accessibilityRole="button" onPress={() => pick({ key: `post:${p.id}`, uri: mediaUri(p.mediaUrl)!, title: p.text || '', kind: 'video', post: p.id })} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: '#fff' }} numberOfLines={1} adjustsFontSizeToFit>{p.text || $t(K + 'video', 'Video')}</Text></Pressable>)}</>;
+}

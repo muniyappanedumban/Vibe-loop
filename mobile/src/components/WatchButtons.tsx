@@ -9,7 +9,7 @@ import { R, S } from '../theme/tokens';
 import { usePassOn } from './PostR72';
 import { VibeMoji } from './VibeMoji';
 
-export type WatchBtn = { i: string | null; moji?: any; n: string; on: () => void; l: string };
+export type WatchBtn = { i: string | null; moji?: any; n: string; on: () => void; /** its own name, the same in every language */ l: string; /** what a person sees or hears */ a?: string };
 const count = (n: string) => /\d/.test(n) && n !== '0' ? ` ${n}` : '';
 function Pill({ text, label, onPress, children, disabled, on }: { text: string; label: string; onPress: () => void; children?: React.ReactNode; disabled?: boolean; on?: boolean }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled, selected: !!on }} disabled={disabled} onPress={onPress}
@@ -20,7 +20,7 @@ function Pill({ text, label, onPress, children, disabled, on }: { text: string; 
 export function WatchButtons({ p, list, saved, active, navigation, children }: { p: Post; list: WatchBtn[]; saved: boolean; /** in view: only then is the server asked */ active: boolean; navigation: any; children?: React.ReactNode }) {
   const word = useOwnWord(); const pass = usePassOn(p, navigation, active); const K = 'app.components.WatchButtons.';
   const cheer = word('cheer', $t(K + 'cheers', 'Cheers')), passOn = word('passOn', $t('app.components.PostR72.repost', 'Repost'));
-  const name = (b: WatchBtn) => b.l === 'React' ? cheer : b.l === 'Comments' ? $t(K + 'reply', 'Reply') : b.l === 'Share' ? $t(K + 'share', 'Share') : b.l === 'Save' ? (saved ? $t(K + 'kept', 'Kept') : $t(K + 'keep', 'Keep')) : b.l === 'Reel2Talk' ? $t(K + 'talk', 'Send in a chat') : b.l;
+  const name = (b: WatchBtn) => b.l === 'React' ? cheer : b.l === 'Comments' ? $t(K + 'reply', 'Reply') : b.l === 'Share' ? $t(K + 'share', 'Share') : b.l === 'Save' ? (saved ? $t(K + 'kept', 'Kept') : $t(K + 'keep', 'Keep')) : b.l === 'Reel2Talk' ? $t(K + 'talk', 'Send in a chat') : b.a ?? b.l;
   const at = list.findIndex(b => b.l === 'Share');
   const pill = (b: WatchBtn) => <Pill key={b.l} text={name(b) + (b.l === 'Save' ? '' : count(b.n))} label={name(b)} onPress={b.on} on={b.l === 'Save' ? saved : false}>{b.moji ? <VibeMoji id={b.moji} size={22} /> : null}</Pill>;
   return <View style={{ marginTop: S.md }}>

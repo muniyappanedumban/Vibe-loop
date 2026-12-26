@@ -71,4 +71,4 @@ class ShopJob(Base):
     steps: Mapped[list] = mapped_column(JSON, default=list)              # [{to, at, by}]: the history line of every change
     at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
     over_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
-    __table_args__ = (Index("ix_shop_jobs_open", "work", "at", postgresql_where=text("state = 'open'")), Index("ix_shop_jobs_driver_over", "driver_id", "over_at"))
+    __table_args__ = (Index("ix_shop_jobs_open", "work", "at", postgresql_where=text("state = 'open'")), Index("ix_shop_jobs_driver_over", "driver_id", "over_at"), Index("ix_shop_jobs_state_pin", "state", "from_pin"))

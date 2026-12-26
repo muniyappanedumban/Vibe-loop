@@ -31,19 +31,20 @@ import { useChatLists } from '../chatLists';
 import { useChatPrefs } from '../smart';
 import { shortWords } from '../shortWords';
 import { behindLock } from '../starRules';
-import { chat, Conv, Msg, useChat } from '../useChat';
+import { chat, Conv, Msg, useChat, useChatParts } from '../useChat';
 import { useShown, useVault } from '../vault';
 import { ConvRow, SignInNeeded } from './Chats';
 import { NightTop, useNight } from '../night/NightKit';
 import { HushRaji } from '../night/HushRaji';
 import { ElderOffer } from '../ElderMode';
+import { SeasonCard } from '../NextParts';
 
 const K = 'app.chat.screens.ChatListSimple.';
 const PAGE = 30;
 
 export default function ChatListSimple({ navigation, side = 'hush', pushed }: { navigation: any; side?: Side; /** opened as its own page (Elder Mode): a back button, not the side switch */ pushed?: boolean }) {
   const night = useNight();
-  const st = useChat(); const shown = useShown(); const marked = useChatPrefs(s => s.unread); const lists = useChatLists(s => s.lists);
+  const st = useChatParts('convs', 'error', 'ready'); const shown = useShown(); const marked = useChatPrefs(s => s.unread); const lists = useChatLists(s => s.lists);
   const glowOn = useConfig(s => (s.cfg.features as any)?.glowMessages === true); const vaultOn = useFeature('hiddenVault'); const lockOn = useFeature('chatLock');
   const sky = useSkyline('hush'); const { toast, show } = useCToast();
   const [q, setQ] = useState(''); const [f, setF] = useState<Filter>('all'); const [view, setView] = useState<'chats' | 'requests' | 'archived'>('chats');
@@ -84,7 +85,7 @@ export default function ChatListSimple({ navigation, side = 'hush', pushed }: { 
   const back = view !== 'chats' ? () => { setView('chats'); setQ(''); } : undefined;
   const asksName = own ? word('hellos', $t(K + 'requests', 'Message requests')) : $t(K + 'requests', 'Message requests');
   const title = view === 'requests' ? asksName : view === 'archived' ? $t(K + 'archived', 'Archived') : side === 'glow' ? $t(K + 'messages', 'Messages') : own ? word('talks', 'Chats') : $t(K + 'chats', 'Chats');
-  const tools = <View style={{ flexDirection: 'row', gap: S.sm }}>
+  const tools = <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}>
     <CIconBtn size={44} name="more" label={$t(K + 'more', 'More')} onPress={() => setMore(!more)} />
     <TourSpot id="hush.new"><CIconBtn size={44} name="plus" label={$t(K + 'new_chat', 'New chat')} onPress={write} /></TourSpot></View>;
   const card = sky ? { backgroundColor: sky.glass ? sky.glass.fill : sky.c.surface, borderRadius: sky.radius.card, borderWidth: sky.glass ? 1 : 0, borderColor: sky.glass ? sky.glass.line : sky.c.line, paddingHorizontal: sky.space.l, paddingVertical: sky.space.xs, overflow: 'hidden' as const } : undefined;
@@ -103,7 +104,7 @@ export default function ChatListSimple({ navigation, side = 'hush', pushed }: { 
               onOpen={id => navigation.navigate('ChatRoom', { id })} />
           : <CTop title={title} sub={wrote ? (wrote === 1 ? $t('app.components.OwnLook.one_wrote', '1 person wrote') : $t('app.components.OwnLook.n_wrote', '{n} people wrote').replace('{n}', String(wrote))) : undefined} right={tools} onTitleLongPress={vaultOn ? () => navigation.navigate('HushVault') : undefined} />}
         {side === 'hush' && !back ? <HushRaji navigation={navigation} /> : null}
-        {side === 'hush' && !back ? <><ElderOffer navigation={navigation} /><BackupNudge navigation={navigation} /></> : null}
+        {side === 'hush' && !back ? <><ElderOffer navigation={navigation} /><SeasonCard /><BackupNudge navigation={navigation} /></> : null}
         {view !== 'requests' ? <CInput value={q} onChangeText={setQ} placeholder={$t(K + 'search', 'Search')} accessibilityLabel={$t(K + 'search_label', 'Search people and messages')} style={sky ? { borderRadius: sky.radius.pill } : undefined} /> : null}
         {!back && !q ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginVertical: S.md }}>
           {([['all', $t(K + 'all', 'All')], ['unread', $t(K + 'unread', 'Unread')], ['groups', $t(K + 'groups', 'Groups')]] as const).map(([k, l]) => <CChip key={k} label={l} active={f === k} onPress={() => setF(k)} />)}

@@ -1,0 +1,2 @@
+// Countdown: the six digits (features.flipCountdown, OFF). Hours, minutes and seconds; days, hours and minutes from one day on. Pure (test/storyParts.test.ts).
+export function flipDigits(ms: number): { digits: string; days: boolean } { const q = Math.max(0, Math.floor(ms / 1000)), days = q >= 86400; const d = [Math.min(99, Math.floor(q / 86400)), Math.floor(q / 3600) % 24, Math.floor(q / 60) % 60, q % 60]; return { digits: (days ? d.slice(0, 3) : d.slice(1)).map(v => String(v).padStart(2, '0')).join(''), days }; }

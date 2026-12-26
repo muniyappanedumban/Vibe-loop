@@ -3,7 +3,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { simpleOn, SIMPLE_GLOW, SIMPLE_HUSH, SIMPLE_CREATE, simpleTabFor, showFloatingChat } from '../src/lib/simpleMode.ts';
-const src = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
+const src = (p: string) => __RFS(new URL(`../${p}`, import.meta.url), 'utf8');
 
 test('off by default; on for everyone; More tools gives one person the full app back', () => {
   assert.equal(simpleOn({}, {}), false); assert.equal(simpleOn(undefined, undefined), false); assert.equal(simpleOn({ simpleMode: 'yes' }, {}), false);
@@ -58,21 +61,21 @@ test('owner 13 Dec: "Story" is the one word; "Today" is no longer a name for it 
 });
 
 test('glass: the chosen tab, the other side of the switch and the Home header stay readable', () => {
-  const bar = readFileSync(new URL('../src/navigation/SkylineTabBar.tsx', import.meta.url), 'utf8');
+  const bar = __RFS(new URL('../src/navigation/SkylineTabBar.tsx', import.meta.url), 'utf8');
   assert.match(bar, /st\.pill, t\.focused \? \{ backgroundColor: glass \? c\.accent/); assert.match(bar, /glass \? c\.onAccent/);
   assert.doesNotMatch(bar.split("t.centre ? (")[1].split(") : (")[0], /<Text/);   // no word under +
-  const sw = readFileSync(new URL('../src/components/ModuleSwitch.tsx', import.meta.url), 'utf8');
+  const sw = __RFS(new URL('../src/components/ModuleSwitch.tsx', import.meta.url), 'utf8');
   assert.match(sw, /skG\?\.glass \? skG\.c\.ink : \(skG \?\? skH\)!\.c\.inkSoft/);   // owner 19 Dec: icons only, the off side stays readable
-  const home = readFileSync(new URL('../src/screens/Social.tsx', import.meta.url), 'utf8');
+  const home = __RFS(new URL('../src/screens/Social.tsx', import.meta.url), 'utf8');
   assert.match(home, /skyHome\?\.glass \? \{ backgroundColor: skyHome\.glass\.fill/);
   assert.match(home, /paddingTop: S\.sm, paddingBottom: vsp\(2\) \}\} style=\{\{ marginHorizontal: -20, marginTop: -S\.sm \}\}/);
 });
 
 test('glass: the Hush header card is frosted and the strip behind the clock fades out', () => {
-  const ui = readFileSync(new URL('../src/chat/ui.tsx', import.meta.url), 'utf8');
+  const ui = __RFS(new URL('../src/chat/ui.tsx', import.meta.url), 'utf8');
   assert.match(ui, /s\.topCard[^\n]*skyT\?\.glass \? \{ backgroundColor: skyT\.glass\.fill/);
-  const veil = readFileSync(new URL('../src/components/StatusVeil.tsx', import.meta.url), 'utf8');
+  const veil = __RFS(new URL('../src/components/StatusVeil.tsx', import.meta.url), 'utf8');
   assert.match(veil, /if \(!sky\?\.glass\) return <View/); assert.match(veil, /bg \+ '00'/);
-  for (const f of ['../src/components/UI.tsx', '../src/chat/ui.tsx']) assert.match(readFileSync(new URL(f, import.meta.url), 'utf8'), /<StatusVeil top=\{ins\.top\}/);
+  for (const f of ['../src/components/UI.tsx', '../src/chat/ui.tsx']) assert.match(__RFS(new URL(f, import.meta.url), 'utf8'), /<StatusVeil top=\{ins\.top\}/);
 });
 test('Messages on Glow loads the chats itself: Hush may never have been open', () => { assert.match(src('src/chat/screens/ChatListSimple.tsx'), /export function GlowMessages[\s\S]{0,400}chat\.refreshConvs\(\)[\s\S]{0,60}chat\.ensure\(\)/); });

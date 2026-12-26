@@ -4,9 +4,9 @@ import { api, rupees, uploadMedia } from './api';
 import { awayText, canPlan, dateText, noReach, offerLine, offerProblem, offerTitle, offerWords, peopleText, postTime, stepTitle, stepWords, tapsText, testText, type Festival, type Offer, type Reach, type Versions } from './adToolsModel';
 import { readAsDataUrl } from './creativeTools';
 import { go } from './router';
-import { loadOptions } from './shop';
+import { loadOptions, readOptions } from './shop';
 import { shows } from './shopModel';
-import { Field, FormError, Gate, Loading, useAction, useLoad } from './ui';
+import { ErrorBox, Field, FormError, Gate, Loading, useAction, useLoad } from './ui';
 
 const Closed = ({ title }: { title: string }) => <section className="page narrow"><h1>{title}</h1><p className="muted">This page is turned off.</p></section>;
 /** What the offer maker hands to the easy ad: kept in memory only, used once. */
@@ -21,10 +21,10 @@ function PhotoPick({ photo, set }: { photo: Photo | null; set: (p: Photo | null)
 }
 
 export function OfferMaker() {
-  const o = useLoad(loadOptions, []); const [f, setF] = useState<Offer>({ what: '', price: '', until: '' }), [photo, setPhoto] = useState<Photo | null>(null), [tried, setTried] = useState(false), [posted, setPosted] = useState<string | null>(null); const a = useAction();
-  if (o.loading) return <Loading rows={4} />; if (!shows(o.data, 'offer')) return <Closed title="Make an offer" />;
+  const o = useLoad(readOptions, []); const [f, setF] = useState<Offer>({ what: '', price: '', until: '' }), [photo, setPhoto] = useState<Photo | null>(null), [tried, setTried] = useState(false), [posted, setPosted] = useState<string | null>(null); const a = useAction();
+  if (o.loading) return <Loading rows={4} />; if (o.error) return <section className="page narrow"><h1>Make an offer</h1><ErrorBox error={o.error} retry={o.reload} /></section>; if (!shows(o.data, 'offer')) return <Closed title="Make an offer" />;
   const no = offerProblem(f, !!photo), set = (x: Partial<Offer>) => { setF({ ...f, ...x }); setPosted(null); };
-  const post = () => { setTried(true); if (!no) void a.run(async () => { const p = await api<{ id: string }>('/posts', { method: 'POST', body: { kind: 'photo', text: offerLine(f), mediaUrl: photo!.url, audience: 'public' } }); setPosted(p.id); await api(`/posts/${p.id}/canvas`, { method: 'PUT', body: { stickers: offerWords(f) } }); }); };
+  const post = () => { setTried(true); if (!no) void a.run(async () => { let id = posted; if (!id) { id = (await api<{ id: string }>('/posts', { method: 'POST', body: { kind: 'photo', text: offerLine(f), mediaUrl: photo!.url, audience: 'public' } })).id; setPosted(id); } /* trying again adds the words; it never posts twice */ await api(`/posts/${id}/canvas`, { method: 'PUT', body: { stickers: offerWords(f) } }); }); };
   const ad = () => { setTried(true); if (!no) { handed = { line: offerLine(f), photo: photo!.url, seen: photo!.seen }; go('/easy'); } };
   return <section className="page narrow" data-mscreen="OfferMaker"><h1>Make an offer</h1><p className="muted">A photo and a price become a poster, a post and an ad.</p>
     {photo ? <div className="card" style={{ position: 'relative', padding: 0, overflow: 'hidden' }}><img src={photo.seen} alt="Your offer" style={{ width: '100%', maxHeight: 420, objectFit: 'cover', display: 'block' }} />
@@ -35,14 +35,14 @@ export function OfferMaker() {
       <Field label="Until (you can skip this)" hint="Write the date, not “today”: the post is still there tomorrow."><input value={f.until} maxLength={24} placeholder="20 December, 6 pm" onChange={e => set({ until: e.target.value })} /></Field>
       <p className="muted small">Use your own photo and a price you will honour. The post stays up after the offer ends until you delete it.</p>
       {tried && no ? <p className="form-err" role="alert">{no}</p> : null}<FormError err={a.err} />
-      <div className="row"><button className="btn btn--primary" disabled={a.busy || !!posted} onClick={post}>{a.busy ? 'Posting…' : posted ? 'Posted' : 'Post on Glow'}</button>{shows(o.data, 'easy') ? <button className="btn" disabled={a.busy} onClick={ad}>Make an ad</button> : null}</div>
+      <div className="row"><button className="btn btn--primary" disabled={a.busy || (!!posted && !a.err)} onClick={post}>{a.busy ? 'Posting…' : posted ? (a.err ? 'Try again' : 'Posted') : 'Post on Glow'}</button>{shows(o.data, 'easy') ? <button className="btn" disabled={a.busy} onClick={ad}>Make an ad</button> : null}</div>
       {posted && !a.err ? <p role="status">It is on Glow now. Stories are made in the app.</p> : null}</div></section>;
 }
 
 export function FestivalPlanner() {
-  const o = useLoad(loadOptions, []), geo = useLoad(() => api<{ code: string; name: string }[]>('/geo/states').catch(() => []), []); const [state, setState] = useState(''), [open, setOpen] = useState<string | null>(null); const on = shows(o.data, 'festival');
+  const o = useLoad(readOptions, []), geo = useLoad(() => api<{ code: string; name: string }[]>('/geo/states').catch(() => []), []); const [state, setState] = useState(''), [open, setOpen] = useState<string | null>(null); const on = shows(o.data, 'festival');
   const q = useLoad(() => on ? api<{ items: Festival[] }>(`/business/festivals?state=${encodeURIComponent(state)}`) : Promise.resolve({ items: [] as Festival[] }), [state, on]);
-  if (o.loading) return <Loading rows={4} />; if (!on) return <Closed title="Festival planner" />;
+  if (o.loading) return <Loading rows={4} />; if (o.error) return <section className="page narrow"><h1>Festival planner</h1><ErrorBox error={o.error} retry={o.reload} /></section>; if (!on) return <Closed title="Festival planner" />;
   return <section className="page narrow" data-mscreen="FestivalPlanner"><h1>Festival planner</h1><p className="muted">Ready plans for Indian festivals. Our team checks each date before it appears here. Dates that follow the moon can still move by a day.</p>
     <Field label="State"><select value={state} onChange={e => { setState(e.target.value); setOpen(null); }}><option value="">All of India</option>{(geo.data ?? []).map(s => <option key={s.code} value={s.code}>{s.name}</option>)}</select></Field>
     <Gate q={q}>{d => d.items.length ? <>{d.items.map(f => <article key={f.id} className="card"><div className="row"><div style={{ flex: 1 }}><h2 style={{ margin: 0 }}>{f.name}</h2><p className="muted small">{dateText(f.date)} · {awayText(f.daysAway)}</p></div>

@@ -28,7 +28,7 @@ from .stepup import require_step_up as _stepup   # EM-19-031: re-confirm identit
 SCOPE_NS, BG_NS = "staff_scope", "breakglass"
 BG_MAX_MIN = 60
 # The part after /admin/, whole: "feed" must not cover "feedback". Hush has no ads, business promotion or creator money, so those are Glow's. Both sides: promotions (they show in Hush too), competitions (chat games), worthit, reach (the emergency stop).
-HUSH_AREAS = set("chat chats chat-stats conv conversations calls e2ee hush channels towns moods orbit".split())
+HUSH_AREAS = set("chat chats chat-stats chat-moods conv conversations calls e2ee hush channels towns moods orbit".split())
 GLOW_AREAS = set("""posts feed flicks blinks sparks glow sounds ranking trends scheduled-posts post-links live ads ad-campaigns advertisers boosts creators earn monetization
  lead-forms leads store colorday moments cheers asks""".split())
 
@@ -81,6 +81,7 @@ def outside_zones(db: Session, zones: list[str], uid: str) -> bool:
 
 # A record in the path -> whose it is. Order matters: the first that fits.
 RECORDS = (("/admin/bills/", "oid", lambda: (M.Order, "user_id")),      # a bill sent again: the buyer
+           ("/admin/home/skills/", "sid", lambda: (__import__("app.models_shop", fromlist=["ShopStore"]).ShopStore, "owner_id")),      # a helper's skills (more_parts.py): the helper
            ("/admin/team/records/", "rid", lambda: (__import__("app.employees", fromlist=["WorkRecord"]).WorkRecord, "by_id")),      # leave and expenses: who asked
            ("/admin/team/", "eid", lambda: (__import__("app.employees", fromlist=["Employee"]).Employee, "user_id")),
            ("/admin/payouts/", "pid", lambda: (M.Payout, "creator_id")), ("/admin/posts/", "pid", lambda: (M.Post, "author_id")), ("/admin/kyc/", "cid", lambda: (M.User, "id")),
@@ -94,6 +95,7 @@ RECORDS = (("/admin/bills/", "oid", lambda: (M.Order, "user_id")),      # a bill
            ("/admin/shop-vehicles/", "vid", lambda: (__import__("app.shop_vehicles", fromlist=["ShopVehicle"]).ShopVehicle, "owner_id")),      # the shop's owner
            ("/admin/hood-sponsors/", "aid", lambda: (__import__("app.models_ads", fromlist=["Advertiser"]).Advertiser, "owner_id")),      # the business that asks
            ("/admin/message-plans/", "owner", lambda: (M.User, "id")),      # the business's owner
+           ("/admin/draws/", "pid", lambda: (M.Post, "author_id")),      # a draw under a post (fair_draw.py): the writer of the post
            ("/admin/chains/", "sid", lambda: (M.Spark, "author_id")),      # the writer of the story
            ("/admin/magic-edit/people/", "handle", lambda: (M.User, "id")),      # named by @ID
            ("/admin/ent/requests/", "rid", lambda: (__import__("app.enterprise_models", fromlist=["EntRequest"]).EntRequest, "user_id")),
@@ -168,6 +170,9 @@ def _record_owners(db: Session, p, body: dict, path: str) -> set:
     """Records kept in KV or tickets that name a person: safety alerts, ideas, cheer reports, business updates, Speak Up and support tickets."""
     out: set = set()
     if path.startswith("/admin/safety/alerts/") and p.get("aid") and (al := db.get(M.KV, ("safety_alert", str(p["aid"])[:40]))): out.add((al.value or {}).get("uid"))
+    if path.startswith("/admin/blood/requests/") and p.get("i") and (r := db.get(M.KV, (__import__("app.town_needs", fromlist=["R"]).R, str(p["i"])[:40]))): out.add((r.value or {}).get("by"))      # who asks for blood
+    for start, ns in (("/admin/street/issues/", "street"), ("/admin/made-games/", "madegame")):      # a problem in a street, a small game somebody made: who sent it
+        if path.startswith(start) and p.get("i") and (r := db.get(M.KV, (ns, str(p["i"])[:40]))): out.add((r.value or {}).get("by"))
     if path.startswith("/admin/win-back/"): out.add(p.get("shop"))      # the shop whose offer is decided
     if path.startswith("/admin/finance/debit-notes/") and p.get("nid") and (r := db.get(M.KV, ("debitnote", str(p["nid"])[:60]))):
         from .models_ads import Advertiser
@@ -269,7 +274,7 @@ LISTS = {"Payout": "creator_id", "PayoutHold": "creator_id", "CreatorKyc": "crea
          "TrustDoc": "user_id", "TrustCheck": "user_id", "Advertiser": "owner_id"}
 # What somebody with a state limit may read (GET). Everything else is refused, so a new page can't leak by being forgotten (vibeloop3, 3 Dec).
 # Pages about ONE person or record (RECORDS, {uid}) are open too: people_named asks whose it is.
-PEOPLE_PAGES = """users reports reports/{} search exact payouts payouts/send-screen kyc appeals privacy privacy/consents privacy/queue speakup speakup/queue support/queue money/orders money/orders.csv money/refunds
+PEOPLE_PAGES = """users reports reports-count reports/{} search exact payouts payouts/send-screen kyc appeals privacy privacy/consents privacy/queue speakup speakup/queue support/queue money/orders money/orders.csv money/refunds
  money/refund-requests ledger subscriptions trust/queue trust/docs otp identity incidents"""      # narrowed: LISTS, or the route itself
 SETTINGS_PAGES = """overview me/permissions permission-groups custom-roles roles zones zones/history slabs languages pages pages/{} user-app/schema kv/{} config/layers config/tree theme/campaigns theme/presets designs/looks
  features/registry features/modes features/switch/{} feature-schedules academy/lessons academy/lessons/{} ads/brand-safety ads/policy ads/fee-places-check ads/slabs app-family assistant/faq assistant/settings badges/types boosts/settings

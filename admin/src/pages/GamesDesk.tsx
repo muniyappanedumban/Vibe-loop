@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, useSettingsChanged } from '../api';
 import { KIT } from '../App';
 import { ArcadeRules } from './ArcadeRules';
+import { GameQuestions, Missions } from './ListDesks';
 
 type Layer = Record<string, unknown>;
 type Game = { id: string; name: string; group: string; modes: string[]; min: number; max: number; minutes: number; rules: string[]; voice: boolean; judged: boolean; retired?: boolean; aliasOf?: string | null };
@@ -46,8 +47,8 @@ export function GamesDesk() {
   return (
     <div className="grid">
       <Card title="Games in chats" extra={<Pill tone={master ? 'mint' : 'amber'}>{master ? 'ON' : 'OFF'}</Pill>}>
-        <p className="muted">The master is above every game: with it off, no game can be started, joined, played or read. A game shows to a person only
-          while the master and its own switch are on and they haven't turned it off for themselves. All {games.filter(g => !g.aliasOf).length} games start OFF.</p>
+        <p className="muted">The first switch is for all games: with it off, nobody can start or play any. A game shows to a person only
+          while that switch and its own switch are on and they haven't turned it off for themselves. All {games.filter(g => !g.aliasOf).length} games start OFF.</p>
         <div className="row">
           <Toggle on={master} disabled={busy} label="Games master" onClick={() => setFeat('chatGames', !master)} />
           <button className="btn sm ghost" disabled={busy} onClick={() => run(() => api('/admin/config/base', { method: 'PUT', body: { ...base, features: { ...feats, ...Object.fromEntries(games.map(g => [`game_${g.id}`, !allOn])) } } }), allOn ? 'All games OFF' : 'All games ON')}>
@@ -83,6 +84,8 @@ export function GamesDesk() {
         <p className="muted small">Difficulty needs the same reason; it is kept in the history, and people never see a level. A game being played takes it up the next time it is opened. Mode needs a reason above. Maintenance shows the game as under maintenance; read only lets running games be seen but not played.
           Each switch's full history (and put back) is on All switches.</p>
       </Card>
+      <GameQuestions />
+      <Missions />
     </div>
   );
 }

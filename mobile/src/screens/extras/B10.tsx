@@ -1,6 +1,7 @@
 import { vsp } from '../../theme/tokens';
 import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { t as $t } from '../../lib/config';
+import { nextStep } from '../../lib/nextStep';
 import { Mo } from '../../lib/motionKit';
 import { usePulled } from '../../lib/usePulled';
 import { ReportFlag } from '../../components/ReportFlag';
@@ -16,6 +17,8 @@ import { call } from '../../lib/api';
 import { ago } from '../../lib/util';
 import { parseWhen } from '../../lib/whenField';
 import { Ev } from '../../lib/motionEvent';
+import { dateTime } from '../../lib/locale';
+import { count } from '../../lib/plural';
 
 type U = { id: string; name: string; handle: string } | null;
 
@@ -35,7 +38,7 @@ function useAct(show: (m: string, k?: 'ok' | 'err') => void, after: () => void) 
   const run = async (fn: () => Promise<any>, ok?: string) => { setBusy(true); try { await fn(); after(); if (ok) show(ok); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   return { busy, run };
 }
-const when = (t: number) => new Date(t).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = (t: number) => dateTime(new Date(t), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const nm = (x: U) => x?.name ?? 'Someone';
 const SmallTag = ({ label, onPress, on }: { label: string; onPress: () => void; on?: boolean }) =>
   <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}><Tag label={label} color={on ? C.violet : C.inkSoft} bg={on ? C.violetSoft : C.track} /></Pressable>;
@@ -46,7 +49,7 @@ const SUN_TIMES = ['05:30', '06:00', '06:15', '06:30', '07:00', '07:30'];
 export function SunriseNotes() {
   const { toast, show } = useToast();
   const [d, err, reload] = useLoad<{ scheduled: Sun[]; live: Sun[]; faded: Sun[]; maxPending: number }>('/addons/b10/sunrise');
-  const [f, , reloadF] = useLoad<Sun[]>('/addons/b10/sunrise/following');
+  const [f, fErr, reloadF] = useLoad<Sun[]>('/addons/b10/sunrise/following');
   const { busy, run } = useAct(show, () => { reload(); reloadF(); });
   const [txt, setTxt] = useState(''); const [time, setTime] = useState('06:00');
   const valid = /^0[4-8]:[0-5]\d$/.test(time);
@@ -70,7 +73,7 @@ export function SunriseNotes() {
       {d.faded.length ? <CollapsibleSection screen="SunriseNotes" id="faded" index={1} title={$t("app.screens.extras.B10.faded", "Faded")}><Card>{d.faded.map(n => <Row key={n.id} icon="archive" title={n.text} sub={when(n.showAt)} />)}</Card></CollapsibleSection> : null}
     </>}
     <CollapsibleSection screen="SunriseNotes" id="this-morning-from-people-you-follow" index={2} title={$t("app.screens.extras.B10.this_morning_from_people_you_follow", "This morning from people you follow")}><Card>
-      {!f ? <ListLoading /> : f.length ? f.map(n => <Row key={n.id} icon="spark" title={n.text} sub={`${nm(n.user ?? null)} · ${ago(n.showAt)}`} />) : <Empty text="No sunrise notes from people you follow right now." />}
+      {!f ? <Wait err={fErr} retry={reloadF} /> : f.length ? f.map(n => <Row key={n.id} icon="spark" title={n.text} sub={`${nm(n.user ?? null)} · ${ago(n.showAt)}`} />) : <Empty text="No sunrise notes from people you follow right now." />}
     </Card></CollapsibleSection>
   </Screen>{toast}</View>;
 }
@@ -143,12 +146,12 @@ export function NeighbourNod() {
           {d.area ? <Btn kind="ghost" title={$t("app.screens.extras.B10.leave_area", "Leave area")} disabled={busy} onPress={() => run(() => call('DELETE', '/addons/b10/nod/area'), 'Left area')} /> : null}
         </View>
       </Card>
-      {d.waiting ? <Card style={{ marginTop: S.md, backgroundColor: C.violetSoft }}><Text style={T.body}>{d.waiting} {$t("app.screens.extras.B10.neighbour", "neighbour")}{d.waiting === 1 ? ' has' : 's have'} {$t("app.screens.extras.B10.nodded_at_you_nod_back_if_it_s_them_you_", "nodded at you. Nod back — if it's them, you'll both see it.")}</Text></Card> : null}
+      {d.waiting ? <Card style={{ marginTop: S.md, backgroundColor: C.violetSoft }}><Text style={T.body}>{count(d.waiting, $t("app.screens.extras.B10.neighbour_has_one", "neighbour has"), $t("app.screens.extras.B10.neighbour_has_other", "neighbours have"))} {$t("app.screens.extras.B10.nodded_at_you_nod_back_if_it_s_them_you_", "nodded at you. Nod back — if it's them, you'll both see it.")}</Text></Card> : null}
       <CollapsibleSection screen="NeighbourNod" id="mutual-nods" index={0} title={$t("app.screens.extras.B10.mutual_nods", "Mutual nods")}><Card>
         {d.matches.map(m => <Row key={m.user?.id ?? m.at} icon="smile" title={nm(m.user)} sub={`${m.user?.handle ?? ''} · nodded ${ago(m.at)}`} />)}
         {!d.matches.length ? <Empty text="No mutual nods yet." /> : null}
       </Card></CollapsibleSection>
-      <CollapsibleSection screen="NeighbourNod" id="neighbours" index={1} title={`Neighbours · ${d.nodsLeft} nod${d.nodsLeft === 1 ? '' : 's'} left today`}><Card>
+      <CollapsibleSection screen="NeighbourNod" id="neighbours" index={1} title={`Neighbours · ${count(d.nodsLeft, $t("app.screens.extras.B10.nod_one", "nod"), $t("app.screens.extras.B10.nod_other", "nods"))} left today`}><Card>
         {d.neighbours.map(n => <Row key={n.user?.id} icon="users" title={nm(n.user)} sub={n.nodded ? 'You nodded — they don\'t know it\'s you' : (n.user?.handle ?? '')}
           right={n.nodded ? <SmallTag label={$t("app.screens.extras.B10.take_back", "Take back")} onPress={() => !busy && n.user && run(() => call('DELETE', `/addons/b10/nod/${n.user!.id}`), 'Nod taken back')} />
             : <SmallTag on label={$t("app.screens.extras.B10.nod", "Nod")} onPress={() => !busy && n.user && run(() => call('POST', `/addons/b10/nod/${n.user!.id}`), 'Nod sent')} />} />)}
@@ -164,7 +167,7 @@ type Board = { creator: U; pinned: Poll[]; answered: Poll[] };
 function PollCard({ p, busy, run, nav }: { p: Poll; busy: boolean; run: (fn: () => Promise<any>, ok?: string) => void; nav?: (id: string) => void }) {
   const [note, setNote] = useState('');
   return <Card style={{ marginBottom: S.md }}>
-    <Pressable accessibilityRole="button" disabled={!nav || !p.creator} onPress={() => nav && p.creator && nav(p.creator.id)}><Text style={T.tiny}>{nm(p.creator).toUpperCase()}{p.mine ? ' · YOU' : ''}</Text></Pressable>
+    <Pressable hitSlop={{ top: 14, bottom: 14, left: 12, right: 12 }} accessibilityRole="button" disabled={!nav || !p.creator} onPress={() => nav && p.creator && nav(p.creator.id)}><Text style={T.tiny}>{nm(p.creator).toUpperCase()}{p.mine ? ' · YOU' : ''}</Text></Pressable>
     <Text style={[T.h3, { marginTop: 4 }]}>{p.question}</Text>
     {p.options.map((o, i) => <View key={i} style={{ marginTop: 8 }}>
       <Text style={T.small}>{o} · {p.tally[i]}{p.myVote === i ? ' · your vote' : ''}</Text><Mo motionKey="glow.r72_glow_extras_poll_board_results_grow" trigger={p.total}><Bar pct={p.total ? Math.round(100 * p.tally[i] / p.total) : 0} /></Mo>
@@ -244,7 +247,7 @@ export function ComplimentCards({ navigation }: any) {
         <Text style={T.tiny}>{$t("app.screens.extras.B10.to_a_friend", "TO A FRIEND")}</Text>
         {!fr ? (frErr ? <Btn small kind="ghost" title={$t("app.screens.extras.B10.reload_friends", "Reload friends")} onPress={reloadFr} /> : <ListLoading />)
           : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 }}>{fr.map(f => <Chip key={f.id} label={f.name} active={to === f.id} onPress={() => setTo(f.id)} />)}
-            {!fr.length ? <Empty text="Add friends first — cards go to friends only." /> : null}</View>}
+            {!fr.length ? <Empty text="Add friends first — cards go to friends only." {...nextStep({ route: 'Friends', title: $t('app.next.friends', 'Find friends') })} /> : null}</View>}
         <Text style={T.tiny}>{$t("app.screens.extras.B10.card_design", "CARD DESIGN")}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 }}>{d.templates.map(t => <Chip key={t.key} label={t.label.split(' — ')[0]} active={tpl === t.key} onPress={() => setTpl(t.key)} />)}</View>
         <Text style={T.small}>{d.templates.find(t => t.key === tpl)?.label}</Text>

@@ -28,6 +28,7 @@ def mark(db: Session, u: M.User, conv_id: str, up_to: str, kind: str) -> int:
         from .routes_chat import set_state, my_state
         newer = db.scalar(select(func.min(M.ChatMsg.at)).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.sender != u.id, M.ChatMsg.at > m.at, M.ChatMsg.at <= now, M.ChatMsg.deleted == False))  # noqa: E712
         set_state(c, u.id, lastRead=max(now if newer is None else newer - 1, my_state(c, u.id).get("lastRead", 0)))     # what came after it stays unread
+        from . import engine_chat as EC; EC.read(db, u, c, m.at, now)      # vanishLook: read, so its time starts
     from . import privacy_rules as PR  # CAT10K M026: read receipts off in chosen chats
     record_read = kind == "read" and receipts_on(u) and not PR.receipts_off(db, u, c.id)
     # only messages that still miss something: not the whole chat at every read
@@ -37,6 +38,7 @@ def mark(db: Session, u: M.User, conv_id: str, up_to: str, kind: str) -> int:
     save(db, u.id, [x.id for x in rows], now, now if record_read else None)
     senders = {x.sender: x.id for x in rows}
     db.commit()
+    if db.info.get("vl_vanish"): EC.tell(db)
     if kind == "read" and not record_read: kind = "delivered"
     for s, mid in senders.items():
         publish([s], {"type": "receipt", "convId": c.id, "messageId": mid, "userId": u.id, "kind": kind, "at": now})

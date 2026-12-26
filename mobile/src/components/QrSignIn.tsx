@@ -6,6 +6,7 @@ import { Text, TextInput, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import { C, S, T } from '../theme/tokens';
 import { t as $t } from '../lib/config';
+import { refusedByServer } from '../lib/retryId';
 import { enterQrCode, pollQrPair, startQrPair } from '../lib/sync';
 import { Btn, Card } from './UI';
 
@@ -26,7 +27,7 @@ export function QrSignIn({ onIn, title }: { onIn: (r: any) => void; title?: stri
       if (Date.now() > ask.until) return to('expired');
       try { const r: any = await pollQrPair(ask.requestId, ask.secret); if (!on) return;
         if (r.user || r.mfaTicket) { on = false; clearInterval(t); onIn(r); } else if (r.status && r.status !== 'pending') to(r.status);
-      } catch (e: any) { if (on) { setErr(e.message); to('error'); } }
+      } catch (e: any) { if (on && refusedByServer(e)) { setErr(e.message); to('error'); } }      // no internet for a moment: ask again in 3 seconds, until the code runs out
     }, 3000);
     return () => { on = false; clearInterval(t); };
   }, [ask?.requestId, ask?.state]);
@@ -51,13 +52,14 @@ function QrCodeStep({ requestId, secret, onDone, onGone }: { requestId: string; 
   const go = async () => {
     setBusy(true); setMsg(null);
     try { onDone(await enterQrCode(requestId, secret, c)); }
-    catch (e: any) { if (/not found|expired|again/i.test(e.message || '')) { onGone(); } else { setMsg(e.message); setC(''); } }
+    catch (e: any) { if (!refusedByServer(e)) setMsg(e.message);      // no internet: the numbers stay, and "try again" is not "expired"
+      else if (/not found|expired|again/i.test(e.message || '')) onGone(); else { setMsg(e.message); setC(''); } }
     finally { setBusy(false); }
   };
   return (<View style={{ alignSelf: 'stretch', marginTop: 8 }}>
     <TextInput value={c} onChangeText={t => setC(t.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" maxLength={6} autoFocus
       accessibilityLabel={$t("app.screens.SignIn.qr_code_label", "Code from your phone")} placeholder="••••••" placeholderTextColor={C.inkSoft}
-      style={{ height: 56, borderRadius: 16, borderWidth: 1.5, borderColor: C.line, backgroundColor: C.surface, color: C.ink, fontSize: vfs(24), letterSpacing: 10, textAlign: 'center' }} />
+      style={{ height: 56, paddingVertical: 0, borderRadius: 16, borderWidth: 1.5, borderColor: C.line, backgroundColor: C.surface, color: C.ink, fontSize: vfs(24), letterSpacing: 10, textAlign: 'center' }} />
     {msg ? <Text style={[T.small, { marginTop: 6, color: C.danger }]}>{msg}</Text> : null}
     <Btn style={{ marginTop: 8 }} title={busy ? $t("app.screens.SignIn.qr_checking", "Checking…") : $t("app.screens.SignIn.qr_sign_in", "Sign in")} disabled={busy || c.length !== 6} onPress={go} />
   </View>);

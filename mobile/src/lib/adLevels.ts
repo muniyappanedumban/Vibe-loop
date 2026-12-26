@@ -42,5 +42,5 @@ export function lookProblem(k: Look, kinds: string[], places: string[], title: s
   return k === 'banner_ad' && (title.trim().length > 40 || body.trim().length > 90) ? 'A banner is short: a headline up to 40 letters and text up to 90.' : null;
 }
 const CTAS = ['Learn more', 'Shop now', 'Sign up', 'Book now', 'Contact us', 'Download', 'Get offer', 'Apply now', 'Watch more', 'Order now'];
-export const lookCreative = (k: Look, ad: { title: string; body: string; cta: string; url: string }, urls: string[]) => ({ format: k, title: ad.title.trim(), body: ad.body.trim(), media: urls.map(u => ({ mediaId: /\/media\/([\w-]+)/.exec(u)?.[1] ?? '' })),
-  cta: k === 'click_to_chat' ? 'Message us' : CTAS.find(c => c.toLowerCase() === ad.cta.trim().toLowerCase()) ?? 'Learn more', ...(ad.url && k !== 'click_to_chat' ? { url: ad.url } : {}) });
+export const lookCreative = (k: Look, ad: { title: string; body: string; cta: string; url: string }, urls: string[], /** the more buttons LoopVib opened (adsMoreButtons) */ more: string[] = []) => ({ format: k, title: ad.title.trim(), body: ad.body.trim(), media: urls.map(u => ({ mediaId: /\/media\/([\w-]+)/.exec(u)?.[1] ?? '' })),
+  cta: k === 'click_to_chat' ? 'Message us' : [...CTAS, ...more].find(c => c.toLowerCase() === ad.cta.trim().toLowerCase()) ?? 'Learn more', ...(ad.url && k !== 'click_to_chat' ? { url: ad.url } : {}) });

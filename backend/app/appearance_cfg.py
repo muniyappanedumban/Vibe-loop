@@ -72,7 +72,8 @@ def validate(override: dict) -> str | None:
     am = a.get("amoled", {})
     if set(am) - {"enabled"} or any(not isinstance(v, bool) for v in am.values()): return "appearance.amoled has enabled (true/false)"
     sc = a.get("schedule", {})
-    if set(sc) - {"from", "to"} or any(not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", str(v)) for v in sc.values()): return "appearance.schedule has from/to as HH:MM"
+    sun = sc.get("from") == "sunset" and sc.get("to") == "sunrise"   # owner 21 Dec ideas: dark from sunset to sunrise (the phone works out the times)
+    if set(sc) - {"from", "to"} or (not sun and any(not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", str(v)) for v in sc.values())): return "appearance.schedule has from/to as HH:MM, or sunset/sunrise"
     if sc.get("from") and sc.get("from") == sc.get("to"): return "appearance.schedule from and to must differ"
     modes = a.get("modes", {})
     if set(modes) - {"social", "chat"}: return "appearance.modes has social and chat"
@@ -113,6 +114,8 @@ def wallpaper_ok(cfg: dict, value: str | None, owner_media: bool) -> str | None:
     if kind in ("personal", "video"):
         if not kinds.get("personal", True): return "Personal photo wallpapers are turned off"
         return None if MEDIA.match(arg) and owner_media else "Use a video you uploaded" if kind == "video" else "Use a photo you uploaded"
+    if kind == "sky":      # the living theme (social_engines.py): only its three lands, only while its switch is on
+        return None if arg in ("Hills", "Sea", "City") and (cfg.get("features") or {}).get("skyTheme") is True else "That background is turned off"
     return "wallpaper is none | preset:<id> | color:#RRGGBB | personal:/media/…"
 
 

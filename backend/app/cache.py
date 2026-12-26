@@ -16,7 +16,7 @@ class Cache:
         self.url, self.r = url, None
         self.local: dict[str, tuple[float, str]] = {}; self.lock = threading.Lock()
         self.parsed: dict[str, tuple[str, object]] = {}      # shared(): the stored text and what it says
-        self.hits = self.misses = self.errors = 0
+        self.hits = self.misses = self.errors = 0; self.cleared = 0      # how often clear() ran: an answer worked out before a clear is never kept after it
 
     @property
     def name(self) -> str: return "redis" if self.url else "memory"
@@ -53,11 +53,25 @@ class Cache:
             if raw is not None: self.hits += 1; return json.loads(raw)
         except Exception as e:
             self.errors += 1; log.warning("cache get failed (%s) — computing", type(e).__name__); return compute()
-        self.misses += 1
+        self.misses += 1; at = self.cleared
         val = compute()
-        try: self._set(key, json.dumps(val, separators=(",", ":")), ttl)
+        try:
+            if at == self.cleared: self._set(key, json.dumps(val, separators=(",", ":")), ttl)
         except Exception as e: self.errors += 1; log.warning("cache set failed (%s)", type(e).__name__)
         return json.loads(json.dumps(val))  # same copy semantics as a hit
+
+    def many(self, keys: dict, ttl: float, compute) -> dict:
+        """get_or_set for a whole list: `keys` is {id: cache key}, compute(ids not kept) gives {id: value}. One Redis read for all of them, not one each."""
+        raw: dict = {}
+        try:
+            if self.url and keys: raw = {i: v.decode() for i, v in zip(keys, self._redis().mget([PREFIX + k for k in keys.values()])) if v is not None}
+            else: raw = {i: v for i, k in keys.items() if (v := self._get(k)) is not None}
+        except Exception as e: self.errors += 1; log.warning("cache get failed (%s) — computing", type(e).__name__)
+        self.hits += len(raw); out = {i: json.loads(v) for i, v in raw.items()}
+        if left := [i for i in keys if i not in out]:
+            self.misses += len(left); new = compute(left)
+            for i in left: out[i] = new[i]; self.put(keys[i], new[i], ttl)
+        return out
 
     def shared(self, key: str):
         """Like peek, but the SAME parsed object for every caller while the stored text is the same: read it, never change it. The text
@@ -75,7 +89,9 @@ class Cache:
         if ttl <= 0: return compute()
         val = self.shared(key)
         if val is not None: return val
-        self.misses += 1; val = json.loads(json.dumps(compute())); self.put(key, val, ttl); return val
+        self.misses += 1; at = self.cleared; val = json.loads(json.dumps(compute()))
+        if at == self.cleared: self.put(key, val, ttl)
+        return val
 
     def peek(self, key: str):
         """The cached value or None (a cache error counts as a miss)."""
@@ -107,7 +123,8 @@ class Cache:
 
     def clear(self):
         """Local entries only (tests / dev). Redis entries expire by TTL."""
-        with self.lock: self.local.clear()
+        with self.lock: self.cleared += 1; self.local.clear()
+        from .config_resolver import _PERSON; _PERSON.clear()     # the per-person config cache follows a full clear
 
     def ping(self) -> bool:
         if not self.url: return True

@@ -61,8 +61,15 @@ def test_every_push_screen_has_its_add_on():
     assert not missing and {*C.SCREENS.values(), *C.CHATS, *C.PUBLIC} <= F.ids()
 
 # names that sound like safety, looked at one by one: each may be closed by a rule
-FINE = {"rajiScreen",      # vibeloop10, 17 Dec: showing RAJI one's own screen; OFF = the button isn't there and nothing can be shown. No protection is switched off
+FINE = {"handySafe", "safeWord", "lookColourSafe", "staffBuild", "studioSafeZone", "rajiScreen", "rivalBlock", "leadConsent",   # vibeloop4 21 Dec: ad ordering between businesses, not a safety block
+             # vibeloop10, 17 Dec: showing RAJI one's own screen; OFF = the button isn't there and nothing can be shown. No protection is switched off
         "privateChatMode",   # what two people agreed stays in force with the switch OFF; OFF only means no new chat can be set so (vibeloop1 looked, 16 Dec)
+        "siteReport",   # public-site report button (vibeloop9 21 Dec); OFF = no button on the website, in-app reporting stays on; no safety path closed
+
+        "abuseRadar",   # next phase #41: staff report map only; turning it off closes no safety path (vibeloop3 looked, 21 Dec)
+        "privateGuard",   # vibeloop9 engine: a hint on the person's own phone before a card or ID number is sent; OFF = no hint, as before. No protection is switched off (vibeloop1 looked, 26 Dec)
+        "walkUnlock",   # next phase #24: shop offers on arrival; "unlock" is not a lock or safety control (vibeloop3 looked, 21 Dec)
+        "electionSafe",   # next phase #54: calms political ads; off = ads as today, no safety path closed (vibeloop3 looked, 21 Dec)
         "deletedPosts",   # a list to put one's own deleted post back; OFF, a deleted post stays hidden and what was promised to go for good still goes (vibeloop5, 16 Dec)
         "replyPrivately",   # answers a group message in a chat of two; off = no such button, nothing becomes less private
         "travelEmergency",   # a new page of help numbers and nearby hospitals; OFF, it still says to call 112. No protection is switched off
@@ -70,13 +77,14 @@ FINE = {"rajiScreen",      # vibeloop10, 17 Dec: showing RAJI one's own screen; 
         "magicErase",   # takes things out of a photo, not data
         "webSealOpenApp", "forgotPassword",   # vl5 audit #31: OFF = no self-service reset, as before (support resets); no protection is switched off
         "supportAgeRules",   # vl5: auto-handling of old support tickets; OFF = staff handle them by hand, as before
+        "consentHistory",   # vibeloop8 UX lane 2: the Consents page also lists past versions with dates; OFF = only the latest shows, as before. No consent is changed
         "atoAdminUnlock",   # vibeloop10, 13 Dec: a staff-only tool ("lock" only). Off = a paused account opens by itself after 15 minutes, as before; no protection is switched off
         "sealedSender",   # vibeloop7 L1514: an extra privacy layer on top of sealed chats; OFF only means the server sees the sender again, as today
         "landingLogin", "privateShareLinks", "adultBlock",   # adultBlock: R193 18+ filter, admin-set (vibeloop8 at the fold)
           # vibeloop8 at the fold, 12 Dec: the website's sign-in button (admin-only, like the sign-in methods); a share-by-link feature ("priv" only; off = links refused)
         "passwordLogin", "codeLogin", "smsCodeLogin", "emailCodeLogin",   # sign-in method switches are admin-only by design (vibeloop1): the word scan sees "login"/"password"
         "greenScreen", "sealedViewOnce",   # bg vibeloop9, 6 Dec: a video effect ("screen" only); view-once in an encrypted chat (off = the option is refused)
-        "addons.glow.timeLockPolls", "adworks.audienceReport", "adsDayReports", "adworks.trustedSeal", "callScreenShare", "resumeScreen", "sealsGlow", "sealsHush", "supportReportFile", "transparencyReport", "trustVault", "vibeSafe"}      # vibeSafe: the scam-help page (EM-14-019, OFF), information only
+        "addons.glow.timeLockPolls", "adworks.audienceReport", "adsDayReports", "adworks.trustedSeal", "callScreenShare", "reportFiles", "resumeScreen", "sealsGlow", "sealsHush", "supportReportFile", "transparencyReport", "trustVault", "vibeSafe"}      # vibeSafe: the scam-help page (EM-14-019, OFF), information only
 
 def test_what_sounds_like_safety_is_essential_or_was_looked_at():
     word = re.compile(r"safe|secur|priv|protect|lock|report|vault|consent|duress|emerg|abuse|scam|spam|appeal|moderat|staff|erase|delet|login|session|password|parent|seal|screen|block", re.I)

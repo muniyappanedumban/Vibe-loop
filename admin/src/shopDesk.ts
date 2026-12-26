@@ -2,10 +2,12 @@
 export type Cell = string | number | boolean | null | { paise: number } | { at: number } | { unset: true } | { person: string; name: string };
 export type Field = { key: string; name: string; note?: string; kind: 'switch' | 'paise' | 'number' | 'text' | 'choice' | 'date' | 'time' | 'paper'; value: string | number | boolean | null; locked?: boolean; choices?: [string, string][] };
 export type Desk = { key: string; name: string; group: string };
-export type DeskPage = { key: string; name: string; canChange: boolean; opens: boolean; byPlace?: boolean; head?: string[]; rows?: { id: string; cells: Cell[] }[]; settings?: Field[]; next?: string | null; note?: string; from?: number; until?: number; calendar?: Lane[]; tabs?: ([string, string] | { key: string; name: string })[] };
+export type DeskPage = { key: string; name: string; canChange: boolean; opens: boolean; /** the open list holds what waits for staff */ work?: boolean; byPlace?: boolean; head?: string[]; rows?: { id: string; cells: Cell[] }[]; settings?: Field[]; next?: string | null; note?: string; from?: number; until?: number; calendar?: Lane[]; tabs?: ([string, string] | { key: string; name: string })[] };
 export type Lane = { place: string; area: string; lane: number; bars: { id: string; name: string; from: number; until: number; waits?: boolean }[] };
 export type Home = { on: boolean; desks: Desk[]; tiles: { name: string; value: Cell; note?: string; desk?: string }[]; switches: boolean; places: boolean; roles: boolean };
 export type Part = { key: string; name: string; line: string; group: string; on: boolean };
+/** Since when a row waits: the last time in it. */
+export const rowTime = (cells: Cell[]): number | undefined => cells.reduce<number | undefined>((t, c) => (c && typeof c === 'object' && 'at' in c ? c.at : t), undefined);
 export const NOT_SET = 'Not set';
 
 const rupees = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;

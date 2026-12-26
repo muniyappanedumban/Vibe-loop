@@ -48,7 +48,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .prose h3 { font-size: 1.15rem; margin-top: var(--s-5); }
 .prose ul, .prose ol { padding-left: 1.25rem; }      /* numbered steps sat outside the text column on phones (vibeloop3, 1 Dec screenshots) */
 .prose li + li { margin-top: var(--s-2); }
-.prose a { color: var(--accent); text-underline-offset: 3px; }
+.prose a:not(:where(.btn)) { color: var(--accent); text-underline-offset: 3px; }      /* a button in a text page keeps its own words' colour */
 
 /* ---------- buttons ---------- */
 .btn {
@@ -76,6 +76,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .link-arrow:hover { text-decoration: underline; text-underline-offset: 4px; }
 .link-arrow svg { transition: transform var(--dur-2) var(--ease); }
 .link-arrow:hover svg { transform: translateX(3px); }
+@media (max-width: 640px), (pointer: coarse) { .link-arrow, .btn--sm { min-height: 44px; } }      /* room for a thumb (tests/e2e/sizes.mjs) */
 
 /* ---------- header ---------- */
 .announce { background: var(--ink); color: var(--bg); font-size: var(--fs-label); }
@@ -90,9 +91,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .site-header[data-scrolled="true"] { border-bottom-color: var(--line); }
 .site-header__bar { display: flex; align-items: center; gap: var(--s-4); height: var(--header-h); }
 .brand { display: inline-flex; align-items: center; gap: 0.6rem; text-decoration: none; border-radius: 10px; }
-.brand img { width: 34px; height: 34px; border-radius: 10px; }
+.brand img { width: 36px; height: 36px; flex: none; }
 .brand__name { font-weight: 800; font-size: 1.2rem; letter-spacing: -0.03em; line-height: 1; }
-.brand__name b { font-weight: inherit; color: var(--accent); }
+.brand__name b { font-weight: inherit; background: linear-gradient(135deg,#2F6BFF,#7C5CFF); -webkit-background-clip: text; background-clip: text; color: transparent; }
+:root[data-theme="dark"] .brand__name b, :root[data-theme="glass"] .brand__name b { background-image: linear-gradient(135deg,#7FA4FF,#A993FF); }
 .brand__maker { display: block; margin-top: 3px; font-size: 0.72rem; line-height: 1.2; color: var(--ink-soft); white-space: nowrap; }
 .banners { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: var(--s-4); list-style: none; margin: 0; padding: 0; }
 .banners__one { display: flex; flex-direction: column; gap: var(--s-2); }
@@ -127,7 +129,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .crumbs { font-size: var(--fs-label); color: var(--ink-soft); padding-top: var(--s-5); }
 .crumbs ol { display: flex; flex-wrap: wrap; gap: var(--s-2); list-style: none; }
 .crumbs li + li::before { content: "/"; margin-right: var(--s-2); opacity: 0.5; }
-.crumbs a { text-decoration: none; }
+.crumbs a { text-decoration: none; display: inline-block; padding-block: 6px; margin-block: -6px; }      /* 28 high for a finger; it was 16 */
 .crumbs a:hover { text-decoration: underline; }
 
 /* ---------- hero ---------- */
@@ -265,6 +267,8 @@ a.card:focus-visible { box-shadow: var(--ring); border-radius: var(--r-lg); }
 .field .hint { font-size: var(--fs-label); color: var(--ink-soft); }
 .input, .select, .textarea { width: 100%; min-height: 48px; padding: 0.7rem 0.9rem; border-radius: var(--r-sm); border: 1px solid var(--line-strong); background: var(--bg-elev); color: var(--ink); transition: border-color var(--dur-1), box-shadow var(--dur-1); }
 .textarea { min-height: 140px; resize: vertical; }
+/* Safari draws a list field its own way, 24px high; ours has the same height everywhere and its own small arrow. */
+.select { -webkit-appearance: none; appearance: none; padding-right: 2.4rem; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-size: 6px 6px; background-position: right 20px center, right 14px center; background-repeat: no-repeat; }
 .input:hover, .select:hover, .textarea:hover { border-color: var(--ink-soft); }
 .input:focus-visible, .select:focus-visible, .textarea:focus-visible { border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 30%, transparent); border-radius: var(--r-sm); }
 .input[aria-invalid="true"], .select[aria-invalid="true"], .textarea[aria-invalid="true"] { border-color: var(--c-error); }
@@ -307,7 +311,7 @@ a.card:focus-visible { box-shadow: var(--ring); border-radius: var(--r-lg); }
 .store-btn { display: inline-grid; line-height: 1.1; padding: 0.5rem 0.95rem; border-radius: 12px; background: var(--ink); color: var(--bg); text-decoration: none; min-height: 44px; align-content: center; transition: transform var(--dur-1), box-shadow var(--dur-2); }
 .store-btn:hover { box-shadow: var(--shadow-md); transform: translateY(-1px); }
 .store-btn:focus-visible { box-shadow: var(--ring); border-radius: 12px; }
-.store-btn__small { font-size: 0.68rem; opacity: 0.8; }
+.store-btn__small { font-size: 0.72rem; opacity: 0.8; }
 .store-btn__big { font-weight: 800; font-size: 0.95rem; }
 .org-dl { display: grid; gap: var(--s-3); }
 @media (min-width: 720px) { .org-dl { grid-template-columns: repeat(2, 1fr); } }
@@ -519,9 +523,10 @@ a.card .card__more { color: var(--accent); }
 /* ---------- themed tour, map graphic, store row, extra motion (13 Dec) ---------- */
 .ttour__bar { display: flex; flex-wrap: wrap; gap: var(--s-3); justify-content: center; margin-bottom: var(--s-6); }
 .seg { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); }
-.seg__btn { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: transparent; color: var(--ink-soft); font: inherit; font-weight: 700; cursor: pointer; transition: background var(--dur-2) var(--ease), color var(--dur-2) var(--ease), transform var(--dur-2) var(--ease); }
+.seg__btn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: transparent; color: var(--ink-soft); font: inherit; font-weight: 700; cursor: pointer; transition: background var(--dur-2) var(--ease), color var(--dur-2) var(--ease), transform var(--dur-2) var(--ease); }
 .seg__btn:hover { color: var(--ink); transform: translateY(-1px); }
 .seg__btn[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+@media (max-width: 400px) { .seg__btn { padding: 0 10px; gap: 6px; } }      /* one row also with two-figure numbers: the page jumped when the numbers came */
 .seg__btn:focus-visible { outline: none; box-shadow: var(--ring); }
 .seg__n { font-size: 0.72rem; }
 .seg__dot { width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgb(127 127 127 / 0.5); }
@@ -623,3 +628,16 @@ html[data-off~="adsWeb"] [aria-labelledby="aweb"] { display: none; }
 /* Taglines on the website (19 Dec): shown only when the admin's taglines switch is on */
 .site-tagline { display: flex; align-items: center; gap: .6rem; margin: .75rem 0 0; font-weight: 700; letter-spacing: .01em; color: var(--sun, #ffb21e); }
 .site-tagline__marks { display: inline-flex; gap: .35rem; color: currentColor; }
+
+.watch-strip__chips { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 8px; margin-top: var(--s-4); }
+.watch-strip__chips a { flex: none; padding: 8px 16px; border-radius: 999px; background: var(--surface-2); color: var(--ink); text-decoration: none; font-weight: 600; white-space: nowrap; }
+.watch-strip__chips a:first-child { background: #1B2A7A; color: #fff; }
+
+/* ---------- search (landingSearch, OFF) ---------- */
+.find-box { max-width: 640px; margin-top: var(--s-4); }
+.find-said { min-height: 1.6em; margin-top: var(--s-3); color: var(--ink-soft); }
+.find-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-3); max-width: 760px; }
+.find-list a { display: grid; gap: 4px; padding: var(--s-4); border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: inherit; text-decoration: none; }
+.find-list a:hover, .find-list a:focus-visible { background: var(--surface-2); }
+.find-list b { color: var(--ink); }
+.find-list span { color: var(--ink-soft); font-size: 0.95rem; }

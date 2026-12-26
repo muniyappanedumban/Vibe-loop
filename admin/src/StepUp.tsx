@@ -2,6 +2,7 @@
    it's them. Methods come from the server: password, totp, email/sms code (POST /me/step-up/code). */
 import { useEffect, useRef, useState } from 'react';
 import { api, setStepUpHandler, type StepUpNeed } from './api';
+import { Dialog } from './Dialog';
 
 type Pending = StepUpNeed & { resolve: (t: string | null) => void };
 const LABEL: Record<string, string> = { password: 'Password', totp: 'Authenticator code', email_code: 'Code by email', sms_code: 'Code by SMS' };
@@ -32,9 +33,8 @@ export function StepUpSheet() {
     try { const r = await api<{ stepUpToken: string }>('/me/step-up', { method: 'POST', body }); done(r.stepUpToken); }
     catch (e) { if (mine()) setErr((e as Error).message); } finally { if (mine()) setBusy(false); } };
   return (
-    <div className="modal-back" role="dialog" aria-modal="true" aria-labelledby="stepup-h" onKeyDown={e => e.key === 'Escape' && done(null)}
-      style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'grid', placeItems: 'center', zIndex: 1000 }}>
-      <section className="card" style={{ width: 380, maxWidth: '92vw' }}>
+    <Dialog backClassName="modal-back" labelledBy="stepup-h" onClose={() => { if (!busy) done(null); }} closeOnBack={false}
+      backStyle={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'grid', placeItems: 'center', zIndex: 1000 }} className="card" style={{ width: 380, maxWidth: '92vw' }}>
         <header className="card-h"><h3 id="stepup-h">Confirm it’s you</h3></header>
         <p className="note">{p.message ?? 'This action needs a fresh confirmation.'} <span className="muted small">({p.scope.replace(/_/g, ' ')})</span></p>
         {p.methods.length > 1 && <div className="row wrap">{p.methods.map(m =>
@@ -49,7 +49,6 @@ export function StepUpSheet() {
           <button className="btn ghost" disabled={busy} onClick={() => done(null)}>Cancel</button>
           {isCode && sent && <button className="btn sm ghost" disabled={busy} onClick={send}>Resend</button>}
         </div>
-      </section>
-    </div>
+    </Dialog>
   );
 }

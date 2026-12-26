@@ -8,6 +8,7 @@ import { call, useSession } from '../lib/api';
 import { onEvent } from '../lib/realtime';
 import { liveSheet } from '../theme/liveSheet';
 import { canOnPhone } from '../lib/phoneTranscript';
+import { deafOf, type Deaf } from '../lib/speechLang';
 import { addHeard, callReads, lineOf, listens, onlyCaptions, view, type Heard, type RajiCallState, type Summary } from '../lib/rajiCall';
 
 export function RajiCallLayer({ callId, live, muted = false, name = '', top = 124, right = 12 }: { callId: string | null; live: boolean; muted?: boolean; name?: string; top?: number; right?: number }) {
@@ -42,27 +43,27 @@ export function RajiCallLayer({ callId, live, muted = false, name = '', top = 12
     {v === 'on' ? <View accessibilityRole="alert" style={st.sign}><Text style={st.signText}>{capsOnly ? $t('app.raji.call.cap_sign', 'Captions are on. Both of you said yes. Nothing is kept.') : $t('app.raji.call.sign', 'RAJI is on this call. Both of you said yes. No sound is kept.')}</Text>
       {no.includes(me) ? <Text style={st.note}>{$t('app.raji.call.cant_me', "This phone can't read speech during a call, so your words aren't shown.")}</Text> : quiet ? <Text style={st.note}>{$t('app.raji.call.quiet', "No words from you yet. Some phones can't read speech during a call.")}</Text> : null}
       {no.some(x => x !== me) ? <Text style={st.note}>{$t('app.raji.call.cant_they', "{name}: their phone can't read speech during a call, so no captions of them.").replace('{name}', who)}</Text> : null}
-      <Pressable accessibilityRole="button" onPress={() => run(call('POST', `/rji/call/${callId}/stop`))} style={st.stop}><Text style={st.stopText}>{capsOnly ? $t('app.raji.call.cap_stop', 'Stop captions') : $t('app.raji.call.stop', 'Stop RAJI')}</Text></Pressable></View> : null}
+      <Pressable hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }} accessibilityRole="button" onPress={() => run(call('POST', `/rji/call/${callId}/stop`))} style={st.stop}><Text style={st.stopText}>{capsOnly ? $t('app.raji.call.cap_stop', 'Stop captions') : $t('app.raji.call.stop', 'Stop RAJI')}</Text></Pressable></View> : null}
     {v === 'on' && heard.length ? <View style={st.caps}>{heard.map((h, i) => <Text key={i} style={st.cap}>{lineOf(h)}</Text>)}</View> : null}
-    {v === 'on' && s.parts.includes('summary') ? <Pressable accessibilityRole="button" onPress={() => call<Summary>('POST', `/rji/call/${callId}/summary`).then(setSum).catch(e => setErr(e?.message ?? ''))} style={st.chip}><Text style={st.chipText}>{$t('app.raji.call.summary', 'Make the summary')}</Text></Pressable> : null}
-    {v === 'ask' && cap ? <Pressable accessibilityRole="button" onPress={() => run(call('POST', `/rji/call/${callId}/ask`, { parts: ['captions'], canHear: can }))} style={st.chip}><Text style={st.chipText}>{$t('app.raji.call.cap_ask', 'Ask for captions')}</Text></Pressable> : null}
-    {v === 'ask' && raji ? <Pressable accessibilityRole="button" onPress={() => run(call('POST', `/rji/call/${callId}/ask`, { parts, canHear: can }))} style={st.chip}><Text style={st.chipText}>{$t('app.raji.call.ask', 'Ask to add RAJI')}</Text></Pressable> : null}
+    {v === 'on' && s.parts.includes('summary') ? <Pressable hitSlop={{ top: 6, bottom: 6, left: 12, right: 12 }} accessibilityRole="button" onPress={() => call<Summary>('POST', `/rji/call/${callId}/summary`).then(setSum).catch(e => setErr(e?.message ?? ''))} style={st.chip}><Text style={st.chipText}>{$t('app.raji.call.summary', 'Make the summary')}</Text></Pressable> : null}
+    {v === 'ask' && cap ? <Pressable hitSlop={{ top: 6, bottom: 6, left: 12, right: 12 }} accessibilityRole="button" onPress={() => run(call('POST', `/rji/call/${callId}/ask`, { parts: ['captions'], canHear: can }))} style={st.chip}><Text style={st.chipText}>{$t('app.raji.call.cap_ask', 'Ask for captions')}</Text></Pressable> : null}
+    {v === 'ask' && raji ? <Pressable hitSlop={{ top: 6, bottom: 6, left: 12, right: 12 }} accessibilityRole="button" onPress={() => run(call('POST', `/rji/call/${callId}/ask`, { parts, canHear: can }))} style={st.chip}><Text style={st.chipText}>{$t('app.raji.call.ask', 'Ask to add RAJI')}</Text></Pressable> : null}
     {v === 'waiting' ? <View style={st.chip}><Text style={st.chipText}>{$t('app.raji.call.waiting', 'Waiting for their yes…')}</Text></View> : null}
     {v === 'question' ? <View style={st.sign}><Text style={st.signText}>{capsOnly ? $t('app.raji.call.cap_question', '{name} asks for captions. What each of you says is shown to the other as words. Nothing is kept.').replace('{name}', who) : $t('app.raji.call.question', 'They want RAJI on this call to help with {parts}. RAJI joins only if you say yes too.').replace('{parts}', s.parts.map(p => p === 'captions' ? $t('app.raji.call.p_captions', 'captions') : p === 'translate' ? $t('app.raji.call.p_translate', 'translation') : $t('app.raji.call.p_summary', 'a summary')).join(' + ') || $t('app.raji.call.p_none', 'the call'))}</Text>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
-        <Pressable accessibilityRole="button" onPress={() => run(call('POST', `/rji/call/${callId}/answer`, { yes: true, canHear: can }))} style={st.chip}><Text style={st.chipText}>{$t('app.raji.call.yes', 'Yes')}</Text></Pressable>
-        <Pressable accessibilityRole="button" onPress={() => run(call('POST', `/rji/call/${callId}/answer`, { yes: false }))} style={st.chip}><Text style={st.chipText}>{$t('app.raji.call.no', 'No')}</Text></Pressable></View></View> : null}
+        <Pressable hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }} accessibilityRole="button" onPress={() => run(call('POST', `/rji/call/${callId}/answer`, { yes: true, canHear: can }))} style={st.chip}><Text style={st.chipText}>{$t('app.raji.call.yes', 'Yes')}</Text></Pressable>
+        <Pressable hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }} accessibilityRole="button" onPress={() => run(call('POST', `/rji/call/${callId}/answer`, { yes: false }))} style={st.chip}><Text style={st.chipText}>{$t('app.raji.call.no', 'No')}</Text></Pressable></View></View> : null}
     {sum ? <View style={st.sign}>{sum.points.length || sum.todos.length ? <>
       {sum.points.map((p, i) => <Text key={'p' + i} style={st.signText}>• {p}</Text>)}
       {sum.todos.map((t, i) => <Text key={'t' + i} style={st.signText}>☐ {t.text}</Text>)}</> : <Text style={st.signText}>{$t('app.raji.call.nosum', 'Not enough was said for a summary.')}</Text>}
-      <Pressable accessibilityRole="button" onPress={() => setSum(null)}><Text style={st.stopText}>{$t('app.raji.call.close', 'Close')}</Text></Pressable></View> : null}
+      <Pressable hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }} accessibilityRole="button" onPress={() => setSum(null)}><Text style={st.stopText}>{$t('app.raji.call.close', 'Close')}</Text></Pressable></View> : null}
     {err ? <Text style={st.cap}>{err}</Text> : null}
   </View>);
 }
 
 /** My own speech to words, on this phone only (requiresOnDeviceRecognition). Off on the web and when the phone can't. */
-export function useHearMe(go: boolean, lang: string, send: (t: string) => void, part?: (t: string) => void) {      // part: the words so far, while the person is still speaking
-  const cb = useRef(send); cb.current = send; const pb = useRef(part); pb.current = part; const live = !!part;
+export function useHearMe(go: boolean, lang: string, send: (t: string) => void, part?: (t: string) => void, deaf?: (why: Deaf) => void) {      // part: the words so far, while the person is still speaking; deaf: the phone can't hear and has stopped (lib/hearHelp)
+  const cb = useRef(send); cb.current = send; const pb = useRef(part); pb.current = part; const db = useRef(deaf); db.current = deaf; const live = !!part;
   useEffect(() => {
     if (!go || Platform.OS === 'web') return;
     let S: any; let stopped = false; let again: any = null; const subs: any[] = [];
@@ -71,7 +72,7 @@ export function useHearMe(go: boolean, lang: string, send: (t: string) => void, 
     const start = () => { if (!stopped) try { S.start({ lang, interimResults: live, continuous: true, requiresOnDeviceRecognition: true, addsPunctuation: true, ...(live ? { iosVoiceProcessingEnabled: true } : {}) }); } catch {} };
     subs.push(S.addListener('result', (e: any) => { const t = String(e?.results?.[0]?.transcript ?? '').trim(); if (e?.isFinal && t) cb.current(t); else if (t) pb.current?.(t); }));
     subs.push(S.addListener('end', () => { if (!stopped) again = setTimeout(start, 600); }));
-    subs.push(S.addListener('error', (e: any) => { if (e?.error === 'not-allowed' || e?.error === 'language-not-supported') stopped = true; }));
+    subs.push(S.addListener('error', (e: any) => { const why = deafOf(e?.error); if (why && !stopped) { stopped = true; db.current?.(why); } }));
     start();
     return () => { stopped = true; if (again) clearTimeout(again); subs.forEach(x => { try { x.remove(); } catch {} }); try { S.abort(); } catch {} };
   }, [go, lang, live]);

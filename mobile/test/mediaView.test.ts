@@ -2,7 +2,10 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { clearViews, isNarrow, noteViews, plays, viewOf, _size } from '../src/lib/mediaView.ts';
-const src = (f: string) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
+const src = (f: string) => __RFS(new URL('../src/' + f, import.meta.url), 'utf8');
 const link = (p: string, exp: number, sig = 'x') => `${p}?v=u&exp=${exp}&vsig=${sig}`;
 const T = 1_800_000_000; beforeEach(() => clearViews());
 test('view maps at any depth, and <key>View beside <key>', () => {
@@ -25,6 +28,7 @@ test('wired: every answer of call() for the account that asked, and every player
   assert.match(src('lib/api.ts'), /if \(r\.ok\) try \{ noteViews\(data, callerId\); \}/);
   for (const f of ['lib/mediaUri.ts', 'chat/media.tsx', 'components/AudioPlayer.tsx', 'components/ProfileHero.tsx']) assert.match(src(f), /=> showUrl\(u\)/, f);
   for (const f of ['components/UI.tsx', 'chat/ui.tsx']) assert.match(src(f), /picture\(require\('\.\.\/lib\/showUrl'\)\.showUrl\(uri\), size\)/, f);
-  for (const f of ['components/VideoClip.tsx', 'components/EditedMedia.tsx', 'components/ProfileHero.tsx', 'components/Blueprint.tsx', 'components/Look360.tsx', 'chat/media.tsx', 'screens/Chains.tsx', 'screens/Premieres.tsx']) assert.doesNotMatch(src(f), /useVideoPlayer\((?!clipSource\()/, f);
+  for (const f of ['components/VideoClip.tsx', 'components/EditedMedia.tsx', 'components/ProfileHero.tsx', 'components/Blueprint.tsx', 'components/Look360.tsx', 'chat/media.tsx', 'screens/Chains.tsx', 'screens/Premieres.tsx']) assert.doesNotMatch(src(f), /useVideoPlayer\((?!clipSource\(|source, )/, f);
+  assert.match(src('components/VideoClip.tsx'), /const source = React\.useMemo\(\(\) => clipSource\(uri\), \[uri\]\)/);      // once for each video: a renewed sign-in doesn't load it again
 });
 test('what is saved or sent is never the address to show', () => assert.doesNotMatch(src('screens/Studio.tsx') + src('screens/PostMedia.tsx'), /mediaUrl: mediaUri\(|[{,] ?url: mediaUri\(/));

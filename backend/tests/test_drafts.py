@@ -13,6 +13,11 @@ def test_draft_sync_and_conflict(client, riya):
     other = login(client, "u1@demo.vibeloop.app")
     assert client.put("/me/drafts/dr_test1", headers=other, json={"body": {}}).status_code == 404
     gone = client.delete("/me/drafts/dr_test1", headers=other); assert gone.status_code == 404
+    save = lambda t, v, **c: client.put("/me/drafts/dr_test1", headers=riya, json={"body": {"text": "", "lens": "warm"}, "baseVersion": v, "textChange": {"at": 0, "cut": 0, "put": "", "was": 0, **c}})      # only the change travels (Handy answers)
+    r = save("", 3, at=5, cut=4, put="🙂 holds", was=9); assert r.status_code == 200 and r.json()["version"] == 4 and r.json()["body"] == {"text": "mine 🙂 holds", "lens": "warm"} and r.json()["title"] == "mine 🙂 holds"
+    assert save("", 4, at=7, cut=5, put="wins", was=12).json()["body"]["text"] == "mine 🙂 wins"      # an emoji is one sign, as on the phone
+    assert save("", 5, at=0, cut=0, put="x", was=99).status_code == 422 and save("", 5, at=9, cut=9, put="x", was=11).status_code == 422 and save("", 4, was=11).status_code == 409 and save("", 6, was=11).status_code == 422      # another text here: the phone sends all of it
+    assert client.put("/me/drafts/dr_new9", headers=riya, json={"body": {"text": ""}, "textChange": {"at": 0, "cut": 0, "put": "x", "was": 0}}).status_code == 422
     gone = client.delete("/me/drafts/dr_test1", headers=riya); assert gone.json()["ok"]
 
 def test_draft_limits_and_switch(client, riya, admin):
@@ -66,3 +71,11 @@ def test_a_draft_can_be_named_and_copied(client, riya, admin, monkeypatch):
     assert client.patch("/me/drafts/dr_name1", headers=riya, json={"name": ""}).json()["title"] == "changed"
     assert client.patch("/me/drafts/dr_name1", headers=admin, json={"name": "x"}).status_code == 404 and client.post("/me/drafts/dr_name1/copy", headers=admin).status_code == 404
     for i in ("dr_name1", c["id"]): client.delete(f"/me/drafts/{i}", headers=riya)
+
+
+def test_one_draft_is_opened_by_itself_and_only_by_its_owner(client, riya, admin):
+    client.put("/me/drafts/dr_solo", headers=riya, json={"body": {"text": "mine"}})
+    one = client.get("/me/drafts/dr_solo", headers=riya); assert one.status_code == 200 and one.json()["body"]["text"] == "mine" and one.json()["version"] == 1
+    assert client.get("/me/drafts/dr_none", headers=riya).status_code == 404 and client.get("/me/drafts/dr_solo", headers=login(client, "u1@demo.vibeloop.app")).status_code == 404
+    set_features(client, admin, drafts=False)
+    assert client.get("/me/drafts/dr_solo", headers=riya).status_code == 403

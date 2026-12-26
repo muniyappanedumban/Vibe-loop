@@ -1,3 +1,5 @@
+import { sayWith } from '../../lib/sayWith';
+import { rupees } from '../../lib/locale';
 import { offsetMinutes, offsetText } from '../../lib/utcOffset';
 import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { SessionsLink } from '../LoopSessions';
@@ -16,6 +18,7 @@ import { Screen, Header, Card, Row, Section, Btn, Field, Chip, useToast, Tag, Ba
 import { call, useSession } from '../../lib/api';
 import { ago } from '../../lib/util';
 import { useConfig } from '../../lib/config';
+import { count } from '../../lib/plural';
 
 export type AddonEntry = { route: string; title: string; sub: string; icon: string; module: 'glow' | 'hush'; flag: string; needsConv?: boolean };
 type U = { id: string; name: string; handle: string } | null;
@@ -33,7 +36,7 @@ const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
 const Empty = ({ text }: { text: string }) => <Card><Text style={T.small}>{text}</Text></Card>;
 const isOn = (k: string) => (useConfig.getState().cfg as any)?.addons?.hush?.[k] !== false;
 const Off = ({ name }: { name: string }) => <Screen><Header title={name} /><Empty text={`${name} is switched off right now.`} /></Screen>;
-const money = (minor: number, cur: string) => `${cur === 'INR' ? '₹' : cur + ' '}${(minor / 100).toFixed(2)}`;
+const money = (minor: number, cur: string) => rupees(minor, cur === 'INR' ? '₹' : cur + ' ');
 const cid = (route: any): string | null => route?.params?.convId ?? null;
 function useAct(show: (m: string, k?: 'ok' | 'err') => void) {
   const [busy, setBusy] = useState(false);
@@ -102,13 +105,13 @@ function TimeZoneBoardScreen({ route }: any) {
     {!d ? <Wait err={err} retry={reload} /> : <>
       <CollapsibleSection screen="TimeZoneBoard" id="right-now" index={0} title={$t("app.screens.extras.B9.right_now", "Right now")}>{!d.people.length ? <Empty text="Nobody has shared a city yet — be first." /> : <Card>{d.people.map(p =>
         <Ev key={p.user?.id} motionKey="hush.r72_hush_extras_zone_clock_hands" kind="pop"><Row icon="globe" title={`${p.user?.name ?? '—'} · ${p.city}`} sub={`${fmtOff(p.offsetMin)} · awake ${p.wake}:00–${p.sleep}:00`} right={<Text style={T.h2}>{hhmm(p.localMinute)}</Text>} /></Ev>)}</Card>}
-        {d.missing ? <Text style={[T.tiny, { marginTop: 6 }]}>{d.missing} {$t("app.screens.extras.B9.member", "member")}{d.missing > 1 ? 's' : ''} {$t("app.screens.extras.B9.haven_t_shared_yet", "haven't shared yet")}</Text> : null}</CollapsibleSection>
+        {d.missing ? <Text style={[T.tiny, { marginTop: 6 }]}>{count(d.missing, $t("app.screens.extras.B9.member_one", "member"), $t("app.screens.extras.B9.member_other", "members"))} {$t("app.screens.extras.B9.haven_t_shared_yet", "haven't shared yet")}</Text> : null}</CollapsibleSection>
       <CollapsibleSection screen="TimeZoneBoard" id="good-overlap-your-time" index={1} title={$t("app.screens.extras.B9.good_overlap_your_time", "Good overlap (your time)")}>{!d.people.length ? null : !d.overlapUtcHours.length ? <Empty text="No hour suits everyone — try shifting wake/sleep hours." /> :
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{d.overlapUtcHours.map(h => <Tag key={h} label={hhmm((((h * 60 + myOff) % 1440) + 1440) % 1440)} />)}</View>}</CollapsibleSection>
       <Card style={{ marginTop: S.md }}>
         <Field label={$t("app.screens.extras.B9.your_city", "Your city")} value={city} onChangeText={setCity} maxLength={60} placeholder={$t("app.screens.extras.B9.e_g_pune", "e.g. Pune")} />
         <Field label={$t("app.screens.extras.B9.utc_difference", "Time difference from UTC (India is +5:30)")} value={off} onChangeText={setOff} keyboardType="numbers-and-punctuation" />
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
           <View style={{ flex: 1 }}><Field label={$t("app.screens.extras.B9.wake_hour", "Wake hour")} value={wake} onChangeText={setWake} keyboardType="number-pad" /></View>
           <View style={{ flex: 1 }}><Field label={$t("app.screens.extras.B9.sleep_hour", "Sleep hour")} value={sleep} onChangeText={setSleep} keyboardType="number-pad" /></View></View>
         <Btn title={$t("app.screens.extras.B9.share_my_time", "Share my time")} disabled={busy || !city.trim() || offMin === null} onPress={save} />
@@ -201,7 +204,7 @@ function SharedBudgetScreen({ route, navigation }: any) {
     <Header title={$t("app.screens.extras.B9.shared_budget", "Shared Budget")} sub={$t("app.screens.extras.B9.plan_together_nothing_is_charged", "Plan together — nothing is charged")} />
     {!list ? <Wait err={err} retry={reload} /> : <>
       {!list.length ? <Empty text="No budgets in this chat yet." /> : list.map(b => <Ev key={b.id} motionKey="hush.r72_squad_moods_hoods_budget_split_bars" kind="rise"><Card style={{ marginBottom: S.md }}>
-        <Text style={T.h2}>{b.title}</Text><Text style={T.tiny}>{money(b.totalSpent, b.currency)} {$t("app.screens.extras.B9.of", "of")} {money(b.totalLimit, b.currency)} · by {b.createdBy?.name}</Text>
+        <Text style={T.h2}>{b.title}</Text><Text style={T.tiny}>{sayWith($t('app.screens.extras.B9.of', "{y} of {x}"), money(b.totalLimit, b.currency), money(b.totalSpent, b.currency))} · by {b.createdBy?.name}</Text>
         {b.categories.map(k => <View key={k.id} style={{ marginTop: 10 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={[T.body, { flexShrink: 1 }]}>{k.name}</Text>
             <Text style={[T.small, k.remaining < 0 ? { color: C.pink } : null]}>{k.remaining < 0 ? 'over by ' + money(-k.remaining, b.currency) : money(k.remaining, b.currency) + ' left'}</Text></View>
@@ -237,7 +240,7 @@ function VoteToPinScreen({ route }: any) {
     <Header title={$t("app.screens.extras.B9.vote_to_pin", "Vote to Pin")} sub={$t("app.screens.extras.B9.half_the_chat_says_yes_it_s_pinned", "Half the chat says yes → it's pinned")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <CollapsibleSection screen="VoteToPin" id="pinned-note" index={0} title={$t("app.screens.extras.B9.pinned_note", "Pinned note")}>{d.pinned ? <Card style={{ backgroundColor: C.violetSoft }}><Text style={T.body}>{d.pinned.text}</Text>
-        <Text style={[T.tiny, { marginTop: 4 }]}>{$t("app.screens.extras.B9.by", "by")} {d.pinned.by?.name} · pinned {ago(d.pinned.pinnedAt || d.pinned.at)}</Text>
+        <Text style={[T.tiny, { marginTop: 4 }]}>{sayWith($t('app.screens.extras.B9.by', "by {x}"), d.pinned.by?.name)} · pinned {ago(d.pinned.pinnedAt || d.pinned.at)}</Text>
         <Btn small kind="ghost" title={$t("app.screens.extras.B9.unpin", "Unpin")} onPress={() => drop(d.pinned!)} disabled={busy} style={{ marginTop: 8 }} /></Card> : <Empty text="Nothing pinned yet." />}</CollapsibleSection>
       <Card style={{ marginTop: S.md }}><Field label={$t("app.screens.extras.B9.propose_a_note_to_pin", "Propose a note to pin")} value={txt} onChangeText={setTxt} multiline maxLength={300} />
         <Btn title={$t("app.screens.extras.B9.propose", "Propose")} icon="pin" disabled={busy || !txt.trim()} onPress={propose} /></Card>

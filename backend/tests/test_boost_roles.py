@@ -174,6 +174,7 @@ SHOP_DOORS = ["home_more.py:requests /home/requests", "home_more.py:answer /home
     # read by vibeloop9, 16 Dec: shop_book._mine (the booking's own customer, or its store's people); a parcel is its sender's own (the key begins with their id), and a store's number in it goes through shop_base.store_of
     "shop_book.py:calendar /shop/bookings/{bid}/calendar.ics", "shop_parcels.py:book /shop/parcels", "shop_parcels.py:see /shop/parcels/ways", "shop_parcels.py:sent /shop/parcels/{pid}/sent",
     # read by vibeloop7, 16 Dec: ad pictures of the store's own products; _store asks shop_base.store_of with the "products" role, then the switches
+    "shop_hygiene.py:appeal /shop/stores/{sid}/hygiene/{cid}/appeal", "shop_hygiene.py:mine /shop/stores/{sid}/hygiene", "shop_hygiene.py:photo /shop/stores/{sid}/hygiene/{cid}/photos/{slot}", "shop_hygiene.py:send /shop/stores/{sid}/hygiene/{cid}/send",
     "shop_many_pictures.py:make /shop/stores/{sid}/many-pictures", "shop_many_pictures.py:may /shop/stores/{sid}/many-pictures",
     # read by vibeloop1, 16 Dec: each asks shop_base.store_of first (the store's own people, the same 404 for everybody else)
     # read by vibeloop9, 16 Dec: both start with _store, which is shop_base.store_of with the "products" role; only products of that store are taken
@@ -203,9 +204,18 @@ SHOP_DOORS = ["home_more.py:requests /home/requests", "home_more.py:answer /home
     "shop_store_tools.py:kitchen /shop/stores/{sid}/kitchen", "shop_store_tools.py:look /shop/stores/{sid}/photos/look", "shop_store_tools.py:names /shop/stores/{sid}/names",
     "shop_store_tools.py:read_it /shop/stores/{sid}/products/read", "shop_store_tools.py:read_list /shop/stores/{sid}/list/read", "shop_store_tools.py:sort_photos /shop/stores/{sid}/photos/sort",
     "shop_store_tools.py:today /shop/stores/{sid}/today",
+    # vibeloop5, 21 Dec: counter QR; "mine" = the asker's own store, else the store must be the asker's (owner_id check), switch counterQr OFF
+    "money_next.py:counter_qr /shop/stores/{sid}/counter-qr",
+    # vibeloop5, 22 Dec: biz_money.py, shop_base.store_of with the accounts/orders role first, then a shop part switch
+    "biz_money.py:closing /shop/stores/{sid}/closing", "biz_money.py:gst_month /shop/stores/{sid}/gst-month", "biz_money.py:khata_remind /shop/stores/{sid}/khata/{buyer}/remind", "biz_money.py:morning /shop/stores/{sid}/morning",
     # read by vibeloop6, 16 Dec: shop_base.store_of with the "orders" role first, then the order must be that store's
     "shop_order_times.py:new_code /shop/stores/{sid}/hand-code/{pid}",
     # read by vibeloop4, 17 Dec: shop_base.store_of with the "accounts" role first
+    # read by vibeloop8, 21 Dec (more_parts.py): each asks shop_base.store_of with the "products" or "orders" role first; try_list lets a buyer see only their own asks
+    "more_parts.py:live_hour_put /shop/stores/{sid}/live-hour", "more_parts.py:maker_put /shop/stores/{sid}/maker", "more_parts.py:story_put /shop/stores/{sid}/story",
+    "more_parts.py:try_answer /shop/stores/{sid}/try/{tid}/answer", "more_parts.py:try_list /shop/stores/{sid}/try",
+    # read by vibeloop8, 21 Dec (shop_growth.py): _need asks shop_base.store_of with the "products" or "accounts" role first, then the switches
+    "shop_growth.py:feed /shop/stores/{sid}/feed", "shop_growth.py:funnel /shop/stores/{sid}/funnel", "shop_growth.py:sales /shop/stores/{sid}/sales",
     "shop_quick.py:missing /shop/stores/{sid}/orders/{pid}/lines/{lid}/missing", "shop_fee_papers.py:months /shop/stores/{sid}/fee-papers", "shop_fee_papers.py:one /shop/stores/{sid}/fee-papers/{month}",
 ]
 
@@ -221,15 +231,29 @@ def test_every_other_door_to_a_business_is_under_business():
     assert seen == sorted([*SHOP_DOORS,
         # message plans (vibeloop3): _seat asks the role for campaigns.write at each call; the admin ones ask the staff right
         "biz_plan.py:decide /admin/message-plans/{owner}/{pid}/{what}", "biz_plan.py:desk /admin/message-plans", "biz_plan.py:drop /me/message-plans/{pid}", "biz_plan.py:one /me/message-plans/{pid}", "biz_plan.py:plans /me/message-plans", "biz_plan.py:set_rules /admin/message-plans", "biz_plan.py:step /me/message-plans/{pid}/{what}", "biz_plan.py:write /me/message-plans/{pid}",
+        "ads_free.py:get_allowed /ads/allowed",      # free ads (vibeloop4, 26 Dec): role_in gives only the caller's own business or team; it answers what they may make, no numbers of the business
+        # read by vibeloop1, 26 Dec: a flash sale's waiting room (fair_queue._own: store_of with the "products" role), what runs out soon (store_of with "stock"), resting parts (staff with "config")
+        # turning photos (spin_view._seller: store_of with the "products" role, then the product is this store's own)
+        "spin_view.py:store_look /shop/stores/{sid}/products/{pid}/spin", "spin_view.py:store_set /shop/stores/{sid}/products/{pid}/spin", "spin_view.py:store_drop /shop/stores/{sid}/products/{pid}/spin",
+        "fair_queue.py:store_look /shop/stores/{sid}/products/{pid}/room", "fair_queue.py:store_set /shop/stores/{sid}/products/{pid}/room", "stock_ahead.py:look /shop/stores/{sid}/ahead",
+        "step_down.py:by_hand /admin/step-down/level", "step_down.py:look /admin/step-down", "step_down.py:put /admin/step-down",
+        "post_tools.py:put_wa /me/wa-button",      # WhatsApp button (vibeloop4, 26 Dec): only the person's own short link (links_more.make_short); reaches no business
         "enterprise_campaigns.py:check /ent/campaigns/check",      # Enterprise (vibeloop4): WRITE asks the company role campaigns.write; it only checks, writes nothing
         "shop_flash.py:get_flash /shop/stores/{sid}/products/{pid}/flash", "shop_flash.py:set_flash /shop/stores/{sid}/products/{pid}/flash",      # flash sale (vibeloop6): store_of / _may_sell ask the store's own role, _own the product
+        "rji_zero.py:ask /raji/ask",      # RAJI 1.0 (vibeloop6, 26 Dec): "why was my ad refused" (raji_ads.why_refused) asks the role for campaigns.read and reads only the person's own business
         "raji_hush.py:hush_find /rji/hush/find",      # RAJI in Hush (vibeloop10): reaches businesses only through search_all finders, each with its own rule
         "shop_loyalty.py:opt_in /shop/stores/{sid}/loyalty",      # loyalty (vibeloop10): store_of with the manager right; spend reads only an open opted-in store      # RAJI in Hush (vibeloop10): reaches businesses only through search_all finders, each with its own rule
+        "routes_shop_store.py:answer_cancel /shop/stores/{sid}/cancel-ask/{pid}", "routes_shop_store.py:in_stock /shop/stores/{sid}/products/{pid}/in-stock", "shop_store_tools.py:setup /shop/stores/{sid}/setup",      # shop UX lane 3 (vibeloop8): store_of asks the store's own role (orders, stock, manager) and _own the product; nothing reaches another business
         "marketplace.py:create /briefs",
         "routes_leadforms.py:export_csv /lead-forms/{fid}/export.csv",
         "routes_leadforms.py:export_file /lead-forms/{fid}/export.{fmt}",
         "shop_supply.py:cancel /shop/stores/{sid}/supply-orders/{poid}/cancel", "shop_supply.py:order /shop/stores/{sid}/supply-orders", "shop_supply.py:pickup /shop/stores/{sid}/orders/{pid}/problem/{rid}/pickup", "shop_supply.py:receive /shop/stores/{sid}/supply-orders/{poid}/receive", "shop_supply.py:received /shop/stores/{sid}/orders/{pid}/problem/{rid}/received", "shop_supply.py:set_suppliers /shop/stores/{sid}/suppliers", "shop_supply.py:supply /shop/stores/{sid}/supply", "spark_boost.py:buy /boosts",
         "spark_boost.py:mine /boosts",
+        # public video website (vl9, 21 Dec): each page shows one ad from the ad engine (next_ads.web_serve / house ads), never business data, and asks no role
+        "public_discover.py:communities /communities", "public_discover.py:flicks /flicks", "public_discover.py:trending /trending", "public_discover.py:watch /watch",
+        "site_extras.py:calm /calm", "site_extras.py:festival /festival/{name}", "site_extras.py:playlist /l/{cid}",      # vl9 website ideas: the same public shelves (public_discover._show), public posts only; no business is reached
+        "public_site.py:profile /@{handle}", "public_site.py:search /search",
+        "public_site.py:open_app /open/{kind}/{ref}",      # the way into the app (vibeloop8, 26 Dec): an app link and the store buttons, nothing about the post or person
         "spark_boost.py:one /boosts/{bid}",
         # release 23, read (vibeloop4): the public page of one post, and RAJI's marketing ideas and words from the caller's own posts and orders; no business role is involved
         "public_site.py:post /p/{pid}",
@@ -261,6 +285,7 @@ def test_every_other_door_to_a_business_is_under_business():
         "onetap_requests.py:put_shop /me/onetap-shop",
         "onetap_requests.py:requests /onetap/requests",
         "onetap_requests.py:send /onetap/requests",
+        "public_site.py:form_page /form/{code}",      # read by vibeloop1, 26 Dec: a lead form's public page says what GET /f/{code} says, to anyone with the link; it changes nothing
         "public_site.py:invite /qr/{token}",      # reviewed (vibeloop1, 15 Dec): a static "open in the app" page; reads no business and no group, flagged by a shared helper name
         "rji_agent.py:do_it /rji/do",      # reviewed (vibeloop8): only plans a change to the person's own setting (settings_registry), writes nothing; flagged by a bare name
         # R192 RAJI (vibeloop10), reviewed: /rji/ads/* enforce a real business-role check via rji_content._ads_access (biz_access.role_in + GRANTS),
@@ -276,6 +301,7 @@ def test_every_other_door_to_a_business_is_under_business():
         "app_installs.py:store /ads/campaigns/{cid}/store",
         # Tue 12:00 cut, read by vibeloop8: company sign-in. The setup and connecting ask enterprise.company() for the role; start and finish name a company by its email domain and open only enterprise_sso.OPEN.
         "enterprise_sso.py:connect /ent/sso/link", "enterprise_sso.py:finish /auth/company/finish", "enterprise_sso.py:put_sso /ent/sso", "enterprise_sso.py:start /auth/company/start",
+        "next_shop.py:counter_bill /shop/stores/{sid}/bill-counters/{cid}/bill", "next_shop.py:counters /shop/stores/{sid}/bill-counters", "next_shop.py:starter_mine /shop/stores/{sid}/starter-list",
         "notes.py:answer_invite /me/notes/invites/{owner}/{nid}",
         "notif_rules.py:put_item /me/notif-rules/item",
         "notif_rules.py:put_rules /me/notif-rules",

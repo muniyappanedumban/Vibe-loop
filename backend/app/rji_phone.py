@@ -8,8 +8,8 @@ What is real here, and what is not:
     alarm API, so RAJI offers its own reminder), open an app (deep link), start a call (tel:), compose a message (sms:),
     pay by UPI (upi://pay with payee and amount pre-filled; the UPI app the person picks asks THEIR PIN or biometric).
   * RAJI never pays by itself, never sees a PIN, has no wallet (no real money without the owner). Amounts above the admin cap are refused.
-  * Languages: English, Hindi (Devanagari and Hinglish), plus number words; other Indian languages work through the model's
-    understanding when a model is on, else the English/Hindi rules. Said honestly in capabilities.
+  * Languages: alarms and the emergency number in English and the 12 Indian languages of rji_lang (raji_said reads the time); opening
+    apps, calls and messages by rule in English and Hindi (Devanagari and Hinglish). Said honestly in capabilities.
   POST /rji/phone/intent {text}  → the parsed intent and the URL(s) to open, confirmRequired always true; nothing is executed server-side.
   GET  /rji/phone/capabilities   · admin GET/PUT /admin/rji/phone {wakeWords, actions{alarm,openApp,call,message,upiPay}, upiMaxRupees, apps}
 """
@@ -18,15 +18,17 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from . import models as M
+from . import models as M, raji_said
 from .config_resolver import BASE
 from .db import get_db
 from .feature_registry import META
 from .kvutil import kv_lock
 from .perms import perm
+from .rji_lang import detect
 from .security import audit, current_user
 
 BASE["features"].setdefault("rjiCallVoice", False); META["rjiCallVoice"] = ("core", "vibeloop-rji", "high", ["rji", "rjiPhone", "rjiVoice", "calls"])   # owner 13 Dec: RAJI speaking inside a live call, built OFF; needs a media server the owner approves
+BASE["features"].setdefault("rajiPayLang", False); META["rajiPayLang"] = ("core", "vibeloop10", "high", ["rji", "rjiPhone"])   # idea 2 (owner 21 Dec): UPI pay said in Tamil, Telugu, Kannada, Malayalam, Bengali, Marathi, Gujarati
 BASE["features"].setdefault("rjiWakeWord", False); META["rjiWakeWord"] = ("core", "vibeloop-rji", "medium", ["rji", "rjiPhone", "rjiVoice"])   # audit row 13: on-phone "Hello RAJI" listener, OFF
 router = APIRouter(tags=["rji"])
 NS = "rji"
@@ -51,8 +53,9 @@ def strip_wake(text: str, cfg: dict | None = None) -> tuple[str, bool]:
 NUM = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12,
        "ek": 1, "do": 2, "teen": 3, "char": 4, "paanch": 5, "panch": 5, "chhe": 6, "che": 6, "saat": 7, "aath": 8, "nau": 9, "das": 10, "gyarah": 11, "baarah": 12,
        "एक": 1, "दो": 2, "तीन": 3, "चार": 4, "पांच": 5, "पाँच": 5, "छह": 6, "सात": 7, "आठ": 8, "नौ": 9, "दस": 10, "ग्यारह": 11, "बारह": 12}
-SOS = re.compile(r"\b(sos|emergency|bachao|bachaao|save me|i am in danger|i'm in danger|call (?:the )?police|police ko (?:call|bulao)|call (?:an? )?ambulance|ambulance bulao)\b|बचाओ|आपातकाल|पुलिस को", re.I)
-ALARM = re.compile(r"\b(alarm|alaram|अलार्म|wake me|utha|uthana|जगा)", re.I)
+SOS = re.compile(r"\b(sos|emergency|bachao|bachaao|save me|i am in danger|i'm in danger|call (?:the )?police|police ko (?:call|bulao)|call (?:an? )?ambulance|ambulance bulao)\b|बचाओ|आपातकाल|पुलिस को|वाचवा|காப்பாற்று|காப்பாத்து|కాపాడండి|రక్షించండి|ಕಾಪಾಡಿ|രക്ഷിക്കൂ|വേഗം പോലീസ്|বাঁচাও|বচাওক|બચાવો|ਬਚਾਓ|ବଞ୍ଚାଅ|بچاؤ", re.I)
+SAVES = re.compile(r"\bemergency (?:funds?|loans?|leave|lights?|exits?)\b|\b(?:paisa|paise|rupaye|pani|paani|bijli|time|samay|battery|data|petrol|diesel|tax)\s(?:bachao|bachaao)\b|(?:पैसे|पैसा|रुपये|पानी|पाणी|समय|टाइम|वेळ|बिजली|वीज|बैटरी|डेटा|पेट्रोल|टैक्स|টাকা|পয়সা|জল|পানি|সময়|বিদ্যুৎ|পইচা|পানী|સમય|પૈસા|પાણી|વીજળી|ਪੈਸੇ|ਪਾਣੀ|ਸਮਾਂ|ਬਿਜਲੀ|ପଇସା|ପାଣି|ସମୟ|پیسے|پانی|وقت|بجلی)\s(?:बचाओ|वाचवा|বাঁচাও|বচাওক|બચાવો|ਬਚਾਓ|ବଞ୍ଚାଅ|بچاؤ)", re.I)      # "paise bachao": the same word, and nobody is in danger
+ALARM = re.compile(r"\b(?:alarm|alaram|wake me|utha|uthana)\b|अलार्म", re.I)      # what raji_said.alarm doesn't read: "alarm 7"
 TIME = re.compile(r"\b(\d{1,2}|" + "|".join(NUM) + r")(?:[:.](\d{2}))?\s?(am|pm|a\.m\.|p\.m\.|baje|बजे|o'?clock)?\b(?:\s?(?:ko|को|at|in the)?\s?(morning|subah|सुबह|evening|shaam|शाम|night|raat|रात|afternoon|dopahar|दोपहर))?", re.I)
 TOMORROW = re.compile(r"\b(tomorrow|kal|कल)\b", re.I)
 OPEN = re.compile(r"\b(?:open|launch|start|kholo|खोलो|खोल|chalu karo|चालू करो)\s(?:the\s)?([a-z][a-z ]{1,24}?)(?:\s(?:app|application|एप|ऐप))?$", re.I)
@@ -62,6 +65,20 @@ MSG = re.compile(r"\b(?:message|msg|text|sms)\s(?:to\s)?([a-z][a-z .']{1,40}?|\+
 PAY = re.compile(r"\b(?:pay|send|transfer|bhejo|भेजो|de do|दे दो|pay karo)\s(?:rs\.?|₹|rupees?|rupaye|रुपये)?\s?(\d[\d,]{0,12}(?:\.\d{1,2})?)\s?(?:rs\.?|₹|rupees?|rupaye|रुपये)?\s(?:to|ko|को)\s([a-z0-9._@-]{2,60}(?:@[a-z]{2,20})?|[a-z][a-z .']{1,40}?)(?:\s(?:by|via|se|से|using|through|on)\s([a-z ]{2,20}))?$", re.I)
 PAY_HI = re.compile(r"^([a-z][a-z .']{1,40}?|[a-z0-9._-]{1,60}@[a-z]{2,20})\s(?:ko|को)\s(?:₹|rs\.?)?\s?(\d[\d,]{0,12})\s?(?:rupaye|rupees|₹|रुपये)?\s(?:bhejo|bhej do|de do|pay karo|भेजो|दे दो)$", re.I)
 BAD_SCHEMES = ("javascript", "data", "file", "content", "intent", "vbscript")   # intent: can start any Android component; the alarm intent is built by the server, not stored
+# idea 2 (owner yes 21 Dec, features.rajiPayLang OFF): "pay" said in the person's own language. RAJI only fills the UPI link;
+# the person's own UPI app asks their PIN. Pattern: <name or UPI id> [ku/ki/ke/ge/nu/ne/la] <amount> [rupees] <send-verb>.
+PAY_VERBS = {"ta": ("anuppu", "anuppunga", "அனுப்பு", "அனுப்புங்க"), "te": ("pampu", "pampandi", "పంపు", "పంపండి"),
+             "kn": ("kalisu", "kalsu", "ಕಳುಹಿಸು", "ಕಳಿಸು"), "ml": ("ayakku", "ayakkoo", "അയക്കൂ", "അയക്കു"),
+             "bn": ("pathao", "পাঠাও"), "mr": ("pathav", "pathva", "पाठव", "पाठवा"), "gu": ("moklo", "mokli do", "મોકલો")}
+PAY_SAY = {"ta": "{app} திறந்து {to}க்கு ₹{amt} அனுப்பவா? PIN உங்கள் UPI app-ல் மட்டும்; RAJI தானாக பணம் அனுப்பாது.",
+           "te": "{to}కి ₹{amt} పంపడానికి {app} తెరవనా? PIN మీ UPI app లోనే; RAJI స్వయంగా చెల్లించదు.",
+           "kn": "{to}ಗೆ ₹{amt} ಕಳುಹಿಸಲು {app} ತೆರೆಯಲೇ? PIN ನಿಮ್ಮ UPI app ನಲ್ಲಿ ಮಾತ್ರ; RAJI ತಾನಾಗಿ ಪಾವತಿಸುವುದಿಲ್ಲ.",
+           "ml": "{to}ന് ₹{amt} അയക്കാൻ {app} തുറക്കട്ടെ? PIN നിങ്ങളുടെ UPI app-ൽ മാത്രം; RAJI സ്വയം പണം അയക്കില്ല.",
+           "bn": "{to}-কে ₹{amt} পাঠাতে {app} খুলব? PIN শুধু আপনার UPI app-এ; RAJI নিজে টাকা পাঠায় না।",
+           "mr": "{to} ला ₹{amt} पाठवण्यासाठी {app} उघडू? PIN फक्त तुमच्या UPI app मध्ये; RAJI स्वतः पैसे पाठवत नाही.",
+           "gu": "{to} ને ₹{amt} મોકલવા {app} ખોલું? PIN ફક્ત તમારી UPI app માં; RAJI જાતે પૈસા મોકલતું નથી."}
+_VERB_LANG = {v: k for k, vs in PAY_VERBS.items() for v in vs}
+PAY_IN = re.compile(r"^([a-z][a-z .']{1,40}?|[a-z0-9._-]{1,60}@[a-z]{2,20})\s(?:(?:ku|kku|ki|ke|ge|ke|nu|ne|la|ला|ને|কে|க்கு|కి|ಗೆ|ന്)\s)?(?:₹|rs\.?)?\s?(\d[\d,]{0,12})\s?(?:rupaye|rupees?|roopai|rupai|₹)?\s(" + "|".join(sorted(map(re.escape, _VERB_LANG), key=len, reverse=True)) + r")$", re.I)
 UPI_ID = re.compile(r"^[a-z0-9._-]{2,50}@[a-z]{2,20}$", re.I)
 
 def _hour(m) -> tuple[int, int] | None:
@@ -73,32 +90,44 @@ def _hour(m) -> tuple[int, int] | None:
     elif (ap == "am" or part in ("morning", "subah", "सुबह")) and h == 12: h = 0
     return (h % 24, min(mins, 59))
 
-def parse(text: str, cfg: dict) -> dict | None:
+def danger(t: str) -> bool:
+    """Somebody calls for help, in any of the languages."""
+    return bool(SOS.search(t) and not SAVES.search(t))
+
+def _alarm(t: str) -> tuple[int, int, bool] | None:
+    """(hour, minute, tomorrow) of an alarm: raji_said reads it in every language; "alarm 7", a bare number, stays with the older rule."""
+    if (got := raji_said.alarm(t, M.now_ms())) is not None: return got or None
+    m = next((m for m in TIME.finditer(t) if m[1].isdigit() or m[3] or m[4]), None) if ALARM.search(t) else None      # "how do I set an alarm": "do" is 2 in Hindi, only with "baje"
+    return (*hm, bool(TOMORROW.search(t))) if m and (hm := _hour(m)) else None
+
+def parse(text: str, cfg: dict, langs: bool = False) -> dict | None:
     """The device intent in a sentence, or None. Each has `kind`, `say` (what RAJI confirms), `android` / `ios` URLs (None when the platform has none)."""
     t = " ".join(text.split())[:300].rstrip(".!?").rstrip(); a = cfg["actions"]      # one space between words and a length cap: every pattern below then runs in linear time (CodeQL py/polynomial-redos)
-    if a.get("sos", True) and SOS.search(t):                         # first, before anything else: the dialler opens with the emergency number; the person presses call
+    lang = detect(t)
+    if a.get("sos", True) and danger(t):                         # first, before anything else: the dialler opens with the emergency number; the person presses call
         n = str(cfg.get("emergencyNumber") or "112")
-        return {"kind": "sos", "number": n, "say": f"Call {n} now? Your phone's dialler opens; you press call. RAJI cannot call for you or send your location.",
+        return {"kind": "sos", "number": n, "say": f"Call {n} now? Your phone's dialler opens; you press call. RAJI cannot call for you or send your location." if lang in ("en", "hi-Latn") else raji_said.say("sos", lang).replace("112", n),
                 "android": f"tel:{n}", "ios": f"tel:{n}", "route": "EmergencyInfo"}
-    if a.get("alarm") and ALARM.search(t) and (m := TIME.search(t)) and (hm := _hour(m)):
-        h, mi = hm; tomorrow = bool(TOMORROW.search(t)); when = f"{h % 12 or 12}:{mi:02d} {'am' if h < 12 else 'pm'}" + (" tomorrow" if tomorrow else "")
-        return {"kind": "alarm", "hour": h, "minute": mi, "tomorrow": tomorrow, "say": f"Set an alarm for {when}?",
-                "android": f"intent:#Intent;action=android.intent.action.SET_ALARM;i.android.intent.extra.alarm.HOUR={h};i.android.intent.extra.alarm.MINUTES={mi};B.android.intent.extra.alarm.SKIP_UI=false;S.android.intent.extra.alarm.MESSAGE=RAJI%20AI;end",
-                "ios": None, "iosNote": "iPhone does not let apps set alarms. I can set a RAJI reminder at that time instead.", "fallback": {"reminder": f"Alarm {when}", "when": f"{'tomorrow ' if tomorrow else ''}at {h % 12 or 12}{':' + f'{mi:02d}' if mi else ''} {'am' if h < 12 else 'pm'}"}}
+    if a.get("alarm") and (hm := _alarm(t)):
+        h, mi, tomorrow = hm; when = f"{h % 12 or 12}:{mi:02d} {'am' if h < 12 else 'pm'}"; when = when + (" tomorrow" if tomorrow else "") if lang == "en" else (raji_said.DAY_WORDS[lang][1] + ", " if tomorrow else "") + when
+        return {"kind": "alarm", "hour": h, "minute": mi, "tomorrow": tomorrow, "say": raji_said.say("alarm", lang, when=when),
+                "android": f"intent:#Intent;action=android.intent.action.SET_ALARM;i.android.intent.extra.alarm.HOUR={h};i.android.intent.extra.alarm.MINUTES={mi};B.android.intent.extra.alarm.SKIP_UI=false;S.android.intent.extra.alarm.MESSAGE=RAJI;end",
+                "ios": None, "iosNote": "iPhone does not let apps set alarms. I can set a RAJI reminder at that time instead.", "fallback": {"reminder": f"Alarm {h % 12 or 12}:{mi:02d} {'am' if h < 12 else 'pm'}{' tomorrow' if tomorrow else ''}", "when": f"{'tomorrow ' if tomorrow else ''}at {h % 12 or 12}{':' + f'{mi:02d}' if mi else ''} {'am' if h < 12 else 'pm'}"}}
     if a.get("openApp") and ((m := OPEN.search(t)) or (m := OPEN_HI.match(t))):
         name = m.group(1).strip().lower(); url = cfg["apps"].get(name)
         if url: return {"kind": "openApp", "app": name, "say": f"Open {name.title()}?", "android": url, "ios": url}
         return {"kind": "openApp", "app": name, "say": f"I do not have a link for “{name}”. Ask the admin to add it, or open it from your home screen.", "android": None, "ios": None}
-    if a.get("upiPay") and ((m := PAY.search(t)) or (m := PAY_HI.match(t))):
+    if a.get("upiPay") and ((m := PAY.search(t)) or (m := PAY_HI.match(t)) or (langs and (m := PAY_IN.match(t)))):
+        lang = _VERB_LANG.get(m.group(3).lower()) if m.re is PAY_IN else None
         if m.re is PAY: amount, to, via = m.group(1), m.group(2).strip(), (m.group(3) or "").strip().lower()
         else: to, amount, via = m.group(1).strip(), m.group(2), ""
         rupees = float(amount.replace(",", ""))
         if rupees <= 0 or rupees > float(cfg["upiMaxRupees"]): return {"kind": "upiPay", "refused": True, "say": f"RAJI opens UPI payments only up to ₹{int(cfg['upiMaxRupees'])}. For more, pay directly in your UPI app.", "android": None, "ios": None}
         pa = to if UPI_ID.match(to) else None
-        q = f"pa={pa}&pn={to}&am={rupees:.2f}&cu=INR&tn=RAJI%20AI" if pa else None
+        q = f"pa={pa}&pn={to}&am={rupees:.2f}&cu=INR&tn=RAJI" if pa else None
         url = (cfg["apps"].get(via) or "upi://pay").split("?")[0] + ("?" + q if q else "")
-        say = (f"Open {via.title() if via else 'your UPI app'} to pay ₹{rupees:g} to {to}? You will enter your UPI PIN there; RAJI never pays on its own."
-               if pa else f"“{to}” is not a UPI id. Say the UPI id (name@bank) or pick the contact in your UPI app; I will open it with ₹{rupees:g} ready.")
+        say = (PAY_SAY[lang].format(app="UPI app", to=to, amt=f"{rupees:g}") if pa and lang else f"Open {via.title() if via else 'your UPI app'} to pay ₹{rupees:g} to {to}? You will enter your UPI PIN there; RAJI never pays on its own."
+               if pa else f"“{to}” is not a UPI id. Say the UPI id (name@bank) or pick the contact in your UPI app and type ₹{rupees:g} there.")
         return {"kind": "upiPay", "to": to, "upiId": pa, "rupees": rupees, "via": via or None, "say": say, "android": url if pa else (cfg["apps"].get(via) or "upi://pay"), "ios": url if pa else (cfg["apps"].get(via) or "upi://pay"), "pinInApp": True}
     if a.get("message") and (m := MSG.search(t)):
         to, body = m.group(1).strip(), m.group(2).strip(); num = re.sub(r"[\s-]", "", to) if re.match(r"^\+?\d", to) else None
@@ -108,6 +137,14 @@ def parse(text: str, cfg: dict) -> dict | None:
         to = (m.group(1) or m.group(2) or "").strip(); num = re.sub(r"[\s-]", "", to) if re.match(r"^\+?\d", to) else None
         return {"kind": "call", "to": to, "say": f"Call {to}? Your phone's dialler opens; you press call.", "android": f"tel:{num}" if num else "vibeloop://contacts?q=" + _q(to), "ios": f"tel:{num}" if num else "vibeloop://contacts?q=" + _q(to)}
     return None
+
+OWN = {"openApp": ("externalApps", "Opening other apps"), "message": ("sms", "Writing text messages")}      # the person's own smaller switches under "phone"
+def own(s: dict, it: dict | None) -> dict | None:
+    """The same action, or a refusal that names the person's own switch for it (the app offers to turn it on)."""
+    from .ai_stop import switch_off
+    sw, name = OWN.get((it or {}).get("kind"), (None, None))
+    if sw and not s["switches"].get(sw, True): raise switch_off(sw, f"{name} is off in your RAJI settings")
+    return it
 
 def _q(s: str) -> str:
     from urllib.parse import quote
@@ -136,15 +173,19 @@ def capabilities(u: M.User = Depends(current_user), db: Session = Depends(get_db
             "callVoice": _call_voice(db, u, s),
             "limits": ["Wake word works only while the RAJI screen is open and the mic is on; no always-on listening.",
                        "Every action opens on your screen for your tap; nothing runs by itself.", "UPI: your UPI app asks your PIN; RAJI never pays, never sees the PIN, has no wallet.",
-                       "iPhone does not let apps set alarms: RAJI sets a reminder instead.", "English and Hindi/Hinglish by rules; other Indian languages may not be understood yet."]}
+                       "iPhone does not let apps set alarms: RAJI sets a reminder instead.", "Alarms are understood in English and 12 Indian languages; opening apps, calls and messages in English and Hindi."]}
 
 @router.post("/rji/phone/intent")
 def intent(b: IntentIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .ai_stop import switch_off
     from .rji_ai import gate, settings_of
     g = gate(db, u, "phone", risk="medium"); s = settings_of(db, u)
-    if not s["switches"].get("phone"): raise HTTPException(403, "Phone actions are off in your RAJI settings")
-    cfg = config(db); text, woke = strip_wake(b.text, cfg); it = parse(text, cfg)
+    if not s["switches"].get("phone"): raise switch_off("phone", "Phone actions are off in your RAJI settings")
+    cfg = config(db); text, woke = strip_wake(b.text, cfg)
+    from .realtime import feature as _ft
+    it = own(s, parse(text, cfg, langs=_ft(db, u, "rajiPayLang")))
     if not it: return {"intent": None, "woke": woke, "say": "I did not find a phone action in that. Try: “set alarm 6 am tomorrow”, “open Maps”, “call Amma”, “pay 200 to name@upi”."}
+    db.commit()      # the use gate() counted is saved only when the answer is there
     return {"intent": it, "woke": woke, "confirmRequired": True, "tier": g["tier"]}
 
 class CfgIn(BaseModel):

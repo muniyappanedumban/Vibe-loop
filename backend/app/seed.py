@@ -16,7 +16,10 @@ def run(reset=False):
         raise RuntimeError(f"Refusing to add demo accounts: {why}. Set SEED_DEMO_ON_SERVER=yes only if that is really wanted")
     if DEMO_PASSWORD and (p := SP.problem(DEMO_PASSWORD)): raise RuntimeError(f"SEED_PASSWORD: {p}")
     if reset: Base.metadata.drop_all(engine)
-    Base.metadata.create_all(engine)
+    Base.metadata.create_all(engine); fill()
+
+def fill():
+    """The demo rows, into tables that are there already (the tests empty the tables between two tests instead of making all of them anew)."""
     db = SessionLocal()
     if db.get(M.User, "usr_riya"): db.close(); print("already seeded"); return   # close: an open read would hold its locks for the life of the process
     t = int(time.time() * 1000); shared = hash_password(DEMO_PASSWORD) if DEMO_PASSWORD else None

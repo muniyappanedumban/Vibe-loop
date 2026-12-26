@@ -110,7 +110,12 @@ def _mine(db: Session, u: M.User) -> dict:
 
 @router.get("/rji/leads")
 def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u); return _mine(db, u)
+    _on(db, u); out = _mine(db, u)
+    try:   # read only, from vibeloop5's lead prices (owner 21 Dec): what leads cost this person in 30 days; no names or answers
+        from .lead_price import spend_summary; sp = spend_summary(db, u.id, days=30)
+        out = {**out, "spend": {**sp, "say": f"Last {sp['days']} days: {sp['leads']} leads, ₹{sp['spentPaise'] / 100:,.2f} spent, ₹{sp['refundedPaise'] / 100:,.2f} given back."}}
+    except Exception: out = {**out, "spend": None}
+    return out
 
 @router.put("/rji/leads")
 def put_mine(b: MeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -124,7 +129,7 @@ class CfgIn(BaseModel): perDay: int = Field(ge=1, le=500)
 @router.get("/admin/rji/leads")
 def admin_get(a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
     return {"settings": cfg(db), "on": __import__("app.realtime", fromlist=["feature"]).feature(db, a, "rjiLeads") is True,
-            "people": len([1 for k in db.scalars(select(M.KV.key).where(M.KV.ns == NS, M.KV.key.like("leads:%"))) if me_of(db, k.split(":", 1)[1])["on"]])}
+            "people": sum(1 for v in db.scalars(select(M.KV.value).where(M.KV.ns == NS, M.KV.key.like("leads:%"))) if (v or {}).get("on"))}
 
 @router.put("/admin/rji/leads")
 def admin_put(b: CfgIn, a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):

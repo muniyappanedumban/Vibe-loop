@@ -4,6 +4,7 @@
 // It runs when Hush opens and a day has passed; there is no background job (no new package).
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Conv, Msg } from './useChat';
+import { count } from '../lib/plural';
 
 export type AutoPrefs = { on: boolean; wifiOnly: boolean; media: boolean; lastAt: number; lastNote?: string };
 export const AUTO_KEY = 'vl.chatBackup.auto';
@@ -63,6 +64,6 @@ export async function runAuto(convs: Conv[], msgs: Record<string, Msg[]>, force 
     }
   }
   for (const n of toPrune(d.list().map((x: any) => x.name))) { try { new File(d, n).delete(); } catch {} }
-  await savePrefs({ ...p, lastAt: now, lastNote: `${data.convs.length} ${data.convs.length === 1 ? 'chat' : 'chats'}${data.missed ? `, ${data.missed} not read in full` : ''}${p.media ? ` · ${copied} new media` : ''}` });
+  await savePrefs({ ...p, lastAt: now, lastNote: `${count(data.convs.length, 'chat', 'chats')}${data.missed ? `, ${data.missed} not read in full` : ''}${p.media ? ` · ${copied} new media` : ''}` });
   return 'made';
 }

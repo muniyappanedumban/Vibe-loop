@@ -24,6 +24,7 @@ WITHOUT = {
     "weather": "No weather is shown.", "foodOrders": "One Tap asks LoopVib shops, or opens the other app.", "cabs": "Opens the cab app.",
     **dict.fromkeys(("stays", "trains", "buses", "flights"), "People see stations, stops, airports and lines on the map, and about how long a trip takes. No live times and no booking."),
     "travelBooking": "Booking stays closed; people see how to book on the official sites.",
+    **dict.fromkeys(("googleAnalytics", "googleAds", "metaAds"), "Nothing changes. LoopVib counts its own ads and visits itself."),
 }
 
 router = APIRouter()
@@ -48,6 +49,8 @@ PLUGS = {
     "googleSignIn": ("messaging", "Sign in with Google", "Optional way to sign in"),
     "ai": ("ai", "AI provider", "Assistant / chatbot features"),
 }
+PLUGS |= {"googleAnalytics": ("ads", "Google Analytics", "Only the key check so far; nothing about people is sent"), "googleAds": ("ads", "Google Ads", "Only the key check so far; nothing about people is sent"),
+          "metaAds": ("ads", "Meta ads (Facebook and Instagram)", "Only the key check so far; nothing about people is sent")}
 from .routes_integrations import PARTNERS
 PLUGS |= {k: ("travel", f"{t} (travel partner)", "Stored only — not called yet") for k, t in PARTNERS.items()}
 SERVER = [  # (env, section, title, required in prod)
@@ -61,7 +64,7 @@ BUILD = [  # (id, section, title, note)
     ("apple-api-key", "build", "App Store Connect API key (.p8)", "iOS release (#42) — needs the Apple Developer account"),
     ("eas-token", "build", "Expo / EAS access token", "CI builds; kept in the build system"),
 ]
-SECTIONS = ["payments", "payouts", "messaging", "push", "maps", "travel", "calls", "safety", "ai", "storage", "server", "build"]
+SECTIONS = ["payments", "payouts", "messaging", "push", "maps", "travel", "calls", "safety", "ai", "ads", "storage", "server", "build"]
 
 
 def _gaps(name: str, view: dict) -> list[str]:

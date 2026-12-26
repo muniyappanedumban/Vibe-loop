@@ -32,4 +32,5 @@ test('only post and profile app links are resolved, and never with a query', () 
 test('a party link only fills in the code', () => {
   assert.deepEqual(parseIncoming('loopvib://open/PartyJoin?code=YEYV4GR&convId=x'), { kind: 'open', target: { route: 'PartyJoin', params: { code: 'YEYV4GR' } } });
   assert.equal(parseIncoming('loopvib://open/PartyJoin?code=1O'), null);
+  assert.deepEqual(parseIncoming('loopvib://open/LeadFormFill?code=Ab_-12345678&x=1'), { kind: 'open', target: { route: 'LeadFormFill', params: { code: 'Ab_-12345678' } } }); assert.equal(parseIncoming('loopvib://open/LeadFormFill?code=a/b'), null);
 });

@@ -12,10 +12,14 @@ import { Fx, useMotion } from '../lib/motion';
 import { closed, lookOf, type AdsPlan as P } from '../lib/adsPlan';
 import { C, S, T } from '../theme/tokens';
 import { usePayShown } from '../lib/payShown';
+import { openPaymentResult } from '../lib/payResult';
+import { paySay, payTitle, phaseOf } from '../lib/paySay';
+import { inr } from '../lib/locale';
 import { checkout } from './Money2';
+import { date } from '../lib/locale';
 
 const K = 'app.screens.AdsPlan.';
-const dayOf = (at: number) => new Date(at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+const dayOf = (at: number) => date(new Date(at), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
 
 /** Asked only while the switch is on, and again when the app comes back from the payment page. */
 export function useAdsPlan() {
@@ -51,6 +55,7 @@ function Page({ a, navigation, next, wasClosed = true }: { a: ReturnType<typeof 
   const head = <Header title={$t(K + 'title', 'Ads Manager plan')} sub={$t(K + 'one', 'One plan for the app and the website')} />;
   if (!on) return <Screen>{head}<Card><Text style={T.body}>{$t(K + 'off', 'No plan is needed right now. All your tools are open.')}</Text></Card></Screen>;
   if (!p) return <Screen>{head}<LoadState loading={!err} err={err} onRetry={load} /></Screen>;
+  const w = p.waiting, ph = w?.phase && w.phase !== 'unpaid' ? phaseOf(w) : null;
   const gives = [$t(K + 'g1', 'Make and change campaigns'), $t(K + 'g2', 'Pictures, test ads and measuring'), $t(K + 'g3', 'Use the same sign-in on the website')];
   return <View style={{ flex: 1 }}><Screen>{head}
     {look === 'open' || look === 'done' ? <>
@@ -63,9 +68,10 @@ function Page({ a, navigation, next, wasClosed = true }: { a: ReturnType<typeof 
       {pay ? <Text style={[T.small, { marginTop: S.md }]}>{$t(K + 'apart', 'This pays for the tools only. The money for your ads stays in your ad wallet.')}</Text> : null}
       {p.pausedAds ? <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'paused', 'Paused ads: {n}').replace('{n}', String(p.pausedAds))}</Text> : null}
       {look === 'team' ? <Card style={{ marginTop: S.md }}><Text style={T.body}>{$t(K + 'team', 'The owner of this business takes the plan. Then it is open for the whole team.')}</Text></Card> : null}
-      {look === 'waiting' ? <Card style={{ marginTop: S.md }}><Text style={T.h3}>{$t(K + 'waiting', 'Your payment isn’t finished')}</Text>
-        <Text style={T.small}>{$t(K + 'waiting_sub', 'If you have paid, it opens by itself when the bank confirms it. You never pay twice.')}</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.md }}><Btn small title={$t(K + 'goon', 'Go on with the payment')} onPress={() => { void Linking.openURL(p.waiting!.payUrl!); }} /><Btn small kind="ghost" title={$t(K + 'look', 'Look again')} onPress={load} /></View></Card> : null}
+      {look === 'waiting' && w ? <Card style={{ marginTop: S.md }}><Text style={T.h3}>{ph ? payTitle(ph, $t) : $t(K + 'waiting', 'Your payment isn’t finished')}</Text>
+        <Text style={T.small}>{ph ? paySay({ id: w.orderId, amount: w.amount ?? 0, phase: ph }, $t, inr) : $t(K + 'waiting_sub', 'If you have paid, it opens by itself when the bank confirms it. You never pay twice.')}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.md }}><Btn small title={w.payUrl ? $t(K + 'goon', 'Go on with the payment') : $t(K + 'see', 'Open this payment')} onPress={() => { if (w.payUrl) void Linking.openURL(w.payUrl); else openPaymentResult(w.orderId); }} />{w.payUrl ? <Btn small kind="ghost" title={$t(K + 'see_it', 'See this payment')} onPress={() => openPaymentResult(w.orderId)} /> : null}<Btn small kind="ghost" title={$t(K + 'look', 'Look again')} onPress={load} /></View>
+        {w.canCancel ? <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'want_other', 'Want another plan? Open this payment and cancel it first.')}</Text> : null}</Card> : null}
       {look === 'ask' && !pay ? <Card style={{ marginTop: S.md }}><Text style={T.body}>{$t(K + 'nothing', 'There is nothing to choose here right now. Your campaigns stay as they are.')}</Text></Card> : null}
       {look === 'ask' && pay ? <>
         {p.replaces ? <Card style={{ marginTop: S.md }}><Text style={[T.body, { color: C.ink }]}>{$t(K + 'replaces', 'You can have one plan at a time. This one takes the place of {x}.').replace('{x}', p.replaces)}</Text></Card> : null}

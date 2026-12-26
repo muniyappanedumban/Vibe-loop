@@ -11,6 +11,8 @@ def create_link(cfg: dict, *, order_id: str, amount: int, currency: str, descrip
     if back: body |= {"callback_url": back, "callback_method": "get"}      # our own page afterwards: it asks the gateway at once
     if methods:  # ADMIN-4: limit the hosted checkout to the enabled methods
         body["options"] = {"checkout": {"method": {k: "1" if methods.get(k) else "0" for k in ("upi", "card", "netbanking", "wallet")}}}
+        if methods.get("card") and (off := [t for t, v in (methods.get("cardTypes") or {}).items() if not v]):      # only debit, or only credit
+            body["options"]["checkout"]["config"] = {"display": {"hide": [{"method": "card", "types": off}]}}
     if email: body["customer"] = {"email": email, **({"name": name} if name else {})}
     j = call_create("Razorpay", lambda: httpx.post(f"{BASE}/payment_links", json=body, auth=(cfg["keyId"], cfg["keySecret"]), timeout=TIMEOUT))
     return made("Razorpay", j.get("id"), j.get("short_url"))

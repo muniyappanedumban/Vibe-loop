@@ -8,7 +8,7 @@ import hashlib, json
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M, models_ads as A, ad_hold as HOLD, ad_seen as SEEN, makerchecker as MC
@@ -28,6 +28,9 @@ VIEWS = ("pending", "active", "approved", "paused", "changes", "rejected", "held
 def notes(db: Session, cid: str) -> dict:
     r = db.get(M.KV, (NS, cid), populate_existing=True); return dict(r.value) if r and isinstance(r.value, dict) else {}
 def _save(db: Session, key: str, v: dict) -> None: db.flush(); kv_put(db, NS, key, v)
+def sent_at(db: Session, action: str, ids: list[str]) -> dict[str, int]:
+    """When each of these was last sent for review ("campaign.submit", "creative.submit"): the age of the work, not of the draft. An ad nobody sent itself (a house ad) isn't here."""
+    return dict(db.execute(select(M.Audit.detail, func.max(M.Audit.at)).where(M.Audit.action == action, M.Audit.detail.in_(ids)).group_by(M.Audit.detail)).all()) if ids else {}
 def limit(db: Session) -> int | None:
     """From which budget two people approve. None: off. Set to something unreadable: from the first paisa."""
     r = db.get(M.KV, (NS, SET), populate_existing=True)
@@ -81,7 +84,7 @@ def approve(db: Session, c: A.Campaign, a: M.User, shown: str | None, note: str)
     forget(db, c, "first", "editedBy"); return False
 
 @router.get("/admin/ad-review/meta")
-def meta(a: M.User = Depends(REVIEW), db: Session = Depends(get_db)): return {"reasonCodes": CODES, "views": VIEWS, "secondApprovalAbove": limit(db)}
+def meta(a: M.User = Depends(REVIEW), db: Session = Depends(get_db)): return {"reasonCodes": CODES, "views": VIEWS, "secondApprovalAbove": limit(db), "moreDays": __import__("app.ads_dates", fromlist=["x"]).more_on(db)}
 
 class SettingsIn(BaseModel): secondApprovalAbove: int | None = Field(ge=100, le=10_000_000_000)
 @router.put("/admin/ad-review/settings")
@@ -112,9 +115,10 @@ def queue(view: Literal[VIEWS] = Query("pending"), a: M.User = Depends(REVIEW), 
     advs = dict(db.execute(select(A.Advertiser.id, A.Advertiser.business_name).where(A.Advertiser.id.in_({c.advertiser_id for c in rows}))).all())
     who = dict(db.execute(select(M.User.id, M.User.handle).where(M.User.id.in_({x for n in kept.values() for x in (n.get("assignee"), (n.get("first") or {}).get("by")) if x}))).all())
     posts = {p.id: p for p in db.scalars(select(M.Post).where(M.Post.id.in_({c.post_id for c in rows if c.post_id})))}; out = []
+    sent = sent_at(db, "campaign.submit", [c.id for c in rows if c.status == "pending"])
     for c in rows:
         n = kept.get(c.id) or {}; f = n.get("first") or {}; p = posts.get(c.post_id); s = seen(db, c) if c.status == "pending" else None
-        out.append({**cmp_json(c, True), "advertiser": advs.get(c.advertiser_id, ""), "seen": s, "post": {"text": p.text, "media": files(p)} if p else None, "assignee": who.get(n.get("assignee")),
+        out.append({**cmp_json(c, True), "advertiser": advs.get(c.advertiser_id, ""), "seen": s, "sentAt": sent.get(c.id), "post": {"text": p.text, "media": files(p)} if p else None, "assignee": who.get(n.get("assignee")),
                     "hold": n.get("hold") if c.status == "paused" else None, "firstApproval": who.get(f.get("by")) if s and f.get("seen") == s else None})
     return out
 

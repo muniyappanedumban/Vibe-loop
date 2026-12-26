@@ -71,7 +71,7 @@ class LeadResponse(Base):
     dispute: Mapped[str | None] = mapped_column(Text, nullable=True)  # why the business disputed the lead: staff see this
     purge_at: Mapped[int] = mapped_column(BigInteger)
     at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
-    __table_args__ = (UniqueConstraint("form_id", "dedupe_key", name="uq_lead_responses_form_dedupe"), Index("ix_lead_responses_form_at", "form_id", "at"),
+    __table_args__ = (UniqueConstraint("form_id", "dedupe_key", name="uq_lead_responses_form_dedupe"), Index("ix_lead_responses_form_at", "form_id", "at"), Index("ix_lead_responses_purge_at", "purge_at"),
                       Index("ix_lead_responses_disputed", "at", "id", postgresql_where=text("status = 'disputed'")))
 
 
@@ -184,7 +184,8 @@ def add_placement(fid: str, b: list[PlaceIn], u: M.User = Depends(current_user),
     for p in b:
         x = LeadPlacement(form_id=f.id, kind=p.kind, ref_id=p.refId, code=secrets.token_urlsafe(9)); db.add(x); out.append(x)
     db.flush(); audit(db, u.handle, "leadform.place", f"{f.id} {len(out)}"); db.commit()
-    return [{"id": x.id, "kind": x.kind, "refId": x.ref_id, "code": x.code, "link": f"/f/{x.code}"} for x in out]
+    from .public_site import site_base
+    base = site_base(); return [{"id": x.id, "kind": x.kind, "refId": x.ref_id, "code": x.code, "link": f"/f/{x.code}", "url": f"{base}/form/{x.code}" if base else None} for x in out]
 
 def _by_code(db: Session, code: str) -> tuple[LeadPlacement, LeadForm]:
     x = db.scalar(select(LeadPlacement).where(LeadPlacement.code == code, LeadPlacement.active == True))  # noqa: E712
@@ -265,8 +266,10 @@ def submit(code: str, b: AnswerIn, req: Request, authorization: str = Header(def
         return {"submitted": True, "duplicate": True, "thankYou": f.spec.get("thankYou")}
     LB.charge(db, f, resp)                    # pay per valid lead (idempotent; off by default)
     LB.notify(db, f, resp)                    # Glow + Hush notices and push, no answers in the text
+    from .lead_plus import on_new; on_new(db, f, resp, u)      # leadPlus (OFF): next team member, consented Hush welcome
     joined = LB.do_join(db, f, u, b.join)     # consented join, admin cap
     db.commit()
+    from .lead_plus import welcome; welcome(db, f, resp, u)      # leadPlus (OFF): consented Hush welcome, after the lead is safe
     owner = db.get(M.User, f.owner_id)
     return {"submitted": True, "id": resp.id, "thankYou": f.spec.get("thankYou"),
             "receipt": {"recipient": owner.name if owner else "", "purpose": f.purpose, "shared": sorted(ans), "keptForDays": f.retention_days,
@@ -409,6 +412,7 @@ def export_csv(fid: str, req: Request, u: M.User = Depends(current_user), db: Se
         # spreadsheet formula injection guard
         w.writerow([dt.datetime.fromtimestamp(r.at / 1000, ist).strftime("%Y-%m-%d %H:%M"), places.get(r.placement_id, ""), r.status, "yes" if r.marketing_opt_in else "no",
                     *row(str(a.get(c, "")) for c in cols)]); n += 1
+    from .lead_plus import count_export; count_export(db, u, f.id, n, "csv")      # leadPlus (OFF): daily limit + log
     audit(db, u.handle, "leadform.export", f"{f.id} {n}"); db.commit()
     return Response(buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="{f.id}.csv"'})
 
@@ -499,6 +503,7 @@ def export_file(fid: str, fmt: Literal["xlsx", "pdf"], req: Request, u: M.User =
     from . import lead_billing as LB
     _on(db, u); f = _export_form(db, fid, u, req)
     header, rows = _export_table(db, f, u)
+    from .lead_plus import count_export; count_export(db, u, f.id, len(rows), fmt)
     data, mime = LB.export_bytes(fmt, f"{f.name} · leads", header, rows)
     audit(db, u.handle, "leadform.export", f"{f.id} {len(rows)} {fmt}"); db.commit()
     return Response(data, media_type=mime, headers={"Content-Disposition": f'attachment; filename="{f.id}.{fmt}"'})

@@ -59,7 +59,7 @@ export const shadow: ViewStyle = Platform.select({ web: { boxShadow: '0 10px 28p
 
 /** The code to say to the driver, one big tile for each digit. */
 export function CodeTiles({ code }: { code: string }) {
-  return <View accessible accessibilityLabel={`${$t('app.lift.code', 'Code')} ${code.split('').join(' ')}`} style={{ flexDirection: 'row', gap: 10, justifyContent: 'center' }}>{code.split('').map((d, i) => <View key={i} style={{ width: 56, height: 64, borderRadius: 18, backgroundColor: C.track, alignItems: 'center', justifyContent: 'center' }}><Text style={serif(32)}>{d}</Text></View>)}</View>;
+  return <View accessible accessibilityLabel={`${$t('app.lift.code_word', 'Code')} ${code.split('').join(' ')}`} style={{ flexDirection: 'row', gap: 10, justifyContent: 'center' }}>{code.split('').map((d, i) => <View key={i} style={{ width: 56, height: 64, borderRadius: 18, backgroundColor: C.track, alignItems: 'center', justifyContent: 'center' }}><Text style={serif(32)}>{d}</Text></View>)}</View>;
 }
 
 /** The coral-to-violet bar of a trip that is on its way; the vehicle glides along it. */
@@ -76,7 +76,7 @@ export function GoButton({ title, onPress, disabled, icon, driver }: { title: st
   const [a, b] = driver ? [SKY.violet, SKY.blue] : [SKY.coral, SKY.sun];
   return <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityState={{ disabled: !!disabled }} style={({ pressed }) => [{ height: 56, borderRadius: 20, overflow: 'hidden', opacity: disabled ? 0.5 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
     <Svg width="100%" height={56} style={{ position: 'absolute' }}><Defs><LinearGradient id={`go${driver ? 'd' : ''}`} x1="0" x2="1" y1="0" y2="1"><Stop offset="0" stopColor={a} /><Stop offset="1" stopColor={b} /></LinearGradient></Defs><Rect width="100%" height={56} fill={`url(#go${driver ? 'd' : ''})`} /></Svg>
-    <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }}>{icon ? <Icon name={icon} color="#fff" /> : null}<Text style={{ color: '#fff', fontWeight: '800', fontSize: vfs(16) }}>{title}</Text></View></Pressable>;
+    <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }}>{icon ? <Icon name={icon} color="#fff" /> : null}<Text style={{ flexShrink: 1, color: '#fff', fontWeight: '800', fontSize: vfs(16) }}>{title}</Text></View></Pressable>;
 }
 
 export type DockTab = 'ride' | 'give' | 'trips' | 'choice';

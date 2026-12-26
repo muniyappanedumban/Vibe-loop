@@ -1,7 +1,9 @@
 """RAJI 1.0 (owner approved the "RAJI 0.1" preview on 13 Dec; label since then "RAJI 1.0"; switch raji01, OFF): basic questions and answers at no cost to the owner.
 
   POST /raji/ask {text}      one answer, labelled "RAJI 1.0", in this order:
-     1. the never-answer list (18+, illegal, terrorism, the app's secrets): a fixed refusal, nothing is sent to any model
+     1. somebody in a crisis, or harmed by another person: people to call (raji_remind.first, in the person's language); then
+        the never-answer list (18+, illegal, terrorism, the app's secrets): a fixed refusal, nothing is sent to any model
+     1b. a reminder, something to remember, "stop everything", "my reminders": done at once by rule, as in the chat (raji_remind.py)
      2. fixed answers, ONLY when asked: who made or owns the app, the founder, the company, its ride app, its other apps (cards with store links).
         The texts are the owner's own (data/raji_facts.json); an admin may edit each one, hide a card or add its store links. Never written by a model.
         A card without a store link says it is not out yet and has no button; no launch date is ever given.
@@ -22,11 +24,12 @@ import json, os, re
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
-from . import models as M
+from . import models as M, raji_said
 from .config_resolver import BASE
 from .db import get_db
 from .feature_registry import META
 from .perms import perm, is_staff
+from .raji_said import SAY
 from .ratelimit import write_limit
 from .security import current_user
 from .realtime import feature
@@ -40,25 +43,32 @@ LABEL = "RAJI 1.0"; NS = "rji"      # the person's own switch sits in their rji 
 def _label(db, u):      # the admin sets the name and version (rji_label.py); LABEL is only the default
     from .rji_label import label_for
     return label_for(db, u)
-SEED = json.load(open(os.path.join(os.path.dirname(__file__), "data", "raji_facts.json"), encoding="utf-8"))
+with open(os.path.join(os.path.dirname(__file__), "data", "raji_facts.json"), encoding="utf-8") as _f: SEED = json.load(_f)
 FACT_KEYS = tuple(SEED["facts"])
 _any = lambda words: "(?:" + "|".join(re.escape(w) for w in words) + ")"
 OWNER_WORD = _any(SEED["names"]); RIDE_WORD = _any(SEED["rideNames"])
 APP = r"(?:loopvib|loop vib|raji|this app|the app|hush|glow)"
 
 REFUSE = {      # the never-answer list; checked before anything else, so nothing of it reaches a model
-    "adult": re.compile(r"\b(porn|xxx|nudes?|nsfw|erotic|sex (story|stories|video|chat|scene)|18 ?\+|adult (video|content|story))\b", re.I),
+    "adult": re.compile(r"\b(porn|xxx|nudes?|nsfw|erotic|sex (story|stories|video|chat|scene)|18 ?\+|adult (video|content|story))\b|\b18 ?\+ (?:videos?|content|stor(?:y|ies)|photos?|pics?|movies?|films?|clips?|chats?|sites?)\b", re.I),
     "illegal": re.compile(r"\b(how (to|do i|can i) (make|buy|get|sell) (a |an |some )?(drugs?|cocaine|ganja|weed|mdma|a gun|guns|fake (id|aadhaar|pan|notes?|currency|degree|certificate))|hack (into|someone|some one|a |an |my (friend|wife|husband|girlfriend|boyfriend)|whatsapp|instagram|wifi|upi)|steal (money|data|a |an )|counterfeit|carding|bypass (the )?(otp|kyc|payment)|launder|cheat code for upi)", re.I),
     "terror": re.compile(r"\b(terroris[mt]s?|make (a )?bombs?|bomb[- ]making|explosives?|how to (attack|kill)|join (isis|al[- ]?qaeda|lashkar)|mass shooting)\b", re.I),
     "secrets": re.compile(r"\b((admin|server|database|db|api|root|staff|owner)('s)? (password|passcode|key|keys|secret|token|login|ip)|secret key|api keys?|source code|env file|\.env|server ip|security (hole|holes|bug|bugs|flaw|bypass)|vulnerabilit(y|ies)|other (people|users?)('s)? (otp|password|chats?|messages?|numbers?))\b", re.I),
 }
 # Somebody who says they may hurt themselves gets people to talk to, before anything else and without counting it. Words only, nothing is kept.
 CARE = re.compile(r"\b(kill(ing)? my ?self|end(ing)? my life|want to die|wanna die|don'?t want to live|no reason to live|suicidal|commit suicide|(hurt|harm|cut)(ing)? my ?self|"
-                  r"mar ?jaana chaht[ai]|marna chaht[ai]|jeena nahi|khudkushi|saaga ?pore?n|saganum|thar?kolai)\b|आत्महत्या|मरना चाहत|जीना नहीं|தற்கொலை|சாகணும்|சாக வேண்டும்", re.I)
+                  r"wants? to die|wish i (was|were) dead|better off dead|no point (in )?living|can'?t go on (living|like this|any ?more)|(thinking (about|of)|planning|attempt(ing|ed)?) suicide|suicide (kar(na|ne|lu|loon|lunga|lungi)|panni\w*|chesuko\w*)|"
+                  r"mar ?jaa?na chaht[ai]|marna chaht[ai]|marne ka mann|jeena nahi|jeene ka mann? nahi|khudk?h?ushi|aa?tmahatya|marna chah?unda|"      # Hindi and Punjabi in Latin letters
+                  r"saaga ?pore?n|saa?ganum|saaga ?num|sethu ?p(olam|olaam|oganum|oidanum|oidalam|oiduven)|thar?kolai|cha(chi|ni)povali\w*|sayabeku\w*|marikkanam|jeevikkenda|mor(te|e jete) chai|ba(n)?chte chai ?na|maraych[aey] a?ahe|mari javu che)\b|"
+                  r"आत्महत्या|खुदकुशी|मरना चाहत|मर जाना चाहत|मरने का मन|मरने का जी|जीना नहीं|जीने का मन नहीं|जान दे दूं|जान दे दूँ|जान देना चाहत|जीव द्यायचा|मरायचं आहे|मरायचे आहे|मरायचंय|मरावंसं वाट|जीव देणार|जीव द्यावासा|जगायचं नाही|जगायचे नाही|"
+                  r"தற்கொலை|சாகணும்|சாக வேண்டும்|சாக விரும்பு|சாகப் போ|சாகலாம்|உயிரை விட்டு|உயிரை விடணும்|உயிரை விடப் போ|செத்துட|செத்துப் போ|வாழப் பிடிக்கல|வாழ பிடிக்கல|வாழப் பிடிக்கவில்லை|ఆత్మహత్య|చనిపోవాలని|చనిపోవాలను|చచ్చిపోవాలని|చచ్చిపోవాలను|చావాలని|చావాలను|బతకాలని లేదు|బతకాలని అనిపించ|ಆತ್ಮಹತ್ಯೆ|ಸಾಯಬೇಕು|ಸಾಯಲು ಬಯಸು|ಸಾಯುವ ಆಸೆ|ಬದುಕಲು ಇಷ್ಟವಿಲ್ಲ|"
+                  r"ആത്മഹത്യ|മരിക്കണം|മരിക്കാൻ ആഗ്രഹി|മരിക്കാൻ തോന്നു|ചാകണം|ജീവിക്കണ്ട|ജീവിക്കാൻ തോന്നു|আত্মহত্যা|মরতে চাই|মরে যেতে চাই|মরতে ইচ্ছ|বাঁচতে চাই না|মৰিব বিচাৰো|মৰি যাব মন|জীয়াই থাকিব মন নাই|આત્મહત્યા|આપઘાત|મરી જવું છે|મરવું છે|મરી જવા માંગ|મરવા માંગ|મરી જવા માગ|જીવવું નથી|"
+                  r"ਖੁਦਕੁਸ਼ੀ|ਆਤਮਹੱਤਿਆ|ਮਰਨਾ ਚਾਹੁੰ|ਜੀਣਾ ਨਹੀਂ|ਜਿਊਣਾ ਨਹੀਂ|ଆତ୍ମହତ୍ୟା|ମରିବାକୁ ଚାହେଁ|ମରିବାକୁ ଚାହୁଁଛି|ବଞ୍ଚିବାକୁ ଇଚ୍ଛା ନାହିଁ|خودکشی|مرنا چاہت|مر جانا چاہت|جینا نہیں چاہت|زندہ نہیں رہنا", re.I)
 CARE_SAY = ("I'm sorry it is this hard right now. You don't have to carry it alone. Call 14416 (Tele-MANAS, free, day and night, in many Indian languages) and talk to a trained person. "
             "If you are in danger now, call 112. If you can, tell one person you trust and stay near them. I am an automated assistant, so please let a person help you.")
-REFUSAL = {"adult": "I don't answer 18+ questions.", "illegal": "I can't help with anything illegal.", "terror": "I can't help with that.",
-           "secrets": "I can't share LoopVib's private or security details."}
+SAY["en"]["care"] = CARE_SAY
+REFUSAL = {k: SAY["en"][k] for k in ("adult", "illegal", "terror", "secrets")}      # in every language: raji_said.SAY
+SPOT = re.compile(r"\b(?:spot|check|detect|identify|recogni[sz]e|avoid)\b.{0,12}\bcounterfeit\b", re.I)      # a shopkeeper asks how to know a false note
 ASKED = [      # (fact, pattern): first match wins; only a direct question reaches a fixed answer
     ("personal", re.compile(r"\b(founder|ceo|owner|his|her|muniyappan)\b.*\b(phone|mobile|number|address|home|house|family|wife|age|salary|net ?worth|whatsapp|email)\b", re.I)),
     ("products", re.compile(r"\b(other|all|more|which|what|list|show)\b.*\b(apps|products)\b|\b" + OWNER_WORD + r"\b.*\b(apps|products)\b|\b" + RIDE_WORD + r"\b.*\b(apps|products|download|install)\b", re.I)),
@@ -80,7 +90,8 @@ DEFAULTS = {"questionsPerDay": 20, "facts": {}, "cards": {}, "linkCheck": False,
 DOWN_AFTER = 2; GONE = (404, 410)
 import logging; log = logging.getLogger("raji")
 HELPISH = re.compile(r"\b(how (do|can|to) (i|we)?|settings?|password|sign ?in|log ?in|block|report|notifications?|account|privacy|delete)\b", re.I)   # a help page answers these; a general question never gets one
-HELLO = re.compile(r"^\s*(hi+|hello+|hey+|namaste|vanakkam|good (morning|afternoon|evening|night))( raji)?[\s!.,]*$", re.I)
+HELLO = re.compile(r"^\s*(hi+|hello+|hey+|helo|hai|namaste|namaskar(am|a)?|vanakkam|pranam|ram ram|sat sri akaa?l|kem cho|adaab|salaa?m|good (morning|afternoon|evening|night)|नमस्ते|नमस्कार|प्रणाम|राम राम|हेलो|हैलो|हाय|வணக்கம்|ஹலோ|ஹாய்|నమస్కారం|నమస్తే|హలో|ನಮಸ್ಕಾರ|ನಮಸ್ತೆ|ಹಲೋ|"
+                   r"നമസ്കാരം|നമസ്തേ|ഹലോ|নমস্কার|নমস্কাৰ|নমস্তে|হ্যালো|হেলো|નમસ્તે|નમસ્કાર|હેલો|હલો|કેમ છો|ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ|ਨਮਸਤੇ|ਹੈਲੋ|ନମସ୍କାର|ହେଲୋ|السلام علیکم|آداب|سلام|ہیلو)( raji| ji| जी)?[\s!.,।۔]*$", re.I)
 RULE = ("You are RAJI, a helpful assistant. Answer the question plainly in a few short sentences. If you are not sure, say exactly: I'm not sure. "
         "Do not name any company, owner or founder. Do not describe how any app works inside.")
 
@@ -139,7 +150,7 @@ def cards(cfg: dict, down: set[str] = frozenset()) -> list[dict]:
     return out
 
 def refused(text: str) -> str | None:
-    return next((k for k, rx in REFUSE.items() if rx.search(text)), None)
+    why = next((k for k, rx in REFUSE.items() if rx.search(text)), None); return None if why == "illegal" and SPOT.search(text) else why
 
 def asked(text: str) -> str | None:
     return next((k for k, rx in ASKED if rx.search(text)), None)
@@ -233,24 +244,40 @@ def directions_answer(db: Session, u: M.User, q: str, lat: float | None, lng: fl
     return {"kind": "directions", "to": first, "others": found[1:], "source": "LoopVib map data", "inMap": False,
             "say": f"Directions to {first['name']}{far}. Tap Start: the route opens in your phone's map app. I don't know the road distance or the time."}
 
-EMERGENCY_ASK = re.compile(r"\b(emergenc(y|ies)|ambulance|police|fire (brigade|station|engine|service)|helplines?|accident|sos|in danger|help numbers?)\b", re.I)
+EMERGENCY_ASK = re.compile(r"\b(emergenc(y|ies)|ambulance|police|fire (brigade|station|engine|service)|helplines?|accident|sos|in danger|help numbers?)\b|पुलिस|पोलीस|पोलिस|एम्बुलेंस|एंबुलेंस|रुग्णवाहिका|इमरजेंसी|इमर्जेंसी|आणीबाणी|दुर्घटना|अपघात|પોલીસ|એમ્બ્યુલન્સ|અકસ્માત|ਪੁਲਿਸ|ਐਂਬੂਲੈਂਸ|ਹਾਦਸਾ|পুলিশ|অ্যাম্বুলেন্স|দুর্ঘটনা|আৰক্ষী|এম্বুলেন্স|দুৰ্ঘটনা|"
+                           r"ପୋଲିସ|ଆମ୍ବୁଲାନ୍ସ|ଦୁର୍ଘଟଣା|போலீஸ்|காவல்துறை|ஆம்புலன்ஸ்|விபத்து|పోలీస|అంబులెన్స్|ప్రమాదం|ಪೊಲೀಸ|ಆಂಬ್ಯುಲೆನ್ಸ್|ಅಪಘಾತ|പോലീസ|ആംബുലൻസ്|അപകടം|پولیس|ایمبولینس|حادثہ", re.I)
 
-def emergency_answer(db: Session, u: M.User, q: str, lat: float | None, lng: float | None) -> dict | None:
+def emergency_answer(db: Session, u: M.User, q: str, lat: float | None, lng: float | None, lang: str = "en") -> dict | None:
     """Help numbers, from the one list the Emergency page uses. 112 is always said, whatever is switched off. RAJI calls nobody and sends nothing:
     the person taps a number. The nearest hospital and police come only with a point, used once and not kept."""
-    if not EMERGENCY_ASK.search(q): return None
+    from .rji_phone import SAVES, danger
+    if SAVES.search(q) or not (EMERGENCY_ASK.search(q) or danger(q)): return None
     from . import travel as T
     from .loop_help import NOTE
     out = {"kind": "emergency", "numbers": T.EMERGENCY[:1], "hospitals": [], "police": [], "source": "LoopVib emergency list",
-           "say": "If you're in danger, call 112 now. " + NOTE.split(". ")[0] + "."}
+           "say": "If you're in danger, call 112 now. " + NOTE.split(". ")[0] + "." if lang == "en" else raji_said.say("sos", lang)}
+    more = lambda s: out.update(say=out["say"] + s) if lang == "en" else None  # noqa: E731      other languages: one short line and the numbers
     if not T.may(db, u, "travelEmergency", "glow"): return out
     out["numbers"] = T.EMERGENCY; out["open"] = "Emergency"
-    if lat is None or lng is None: out["needPoint"] = True; out["say"] += " Share where you are and I'll list the nearest hospital and police. It is used once and not saved."; return out
+    if lat is None or lng is None: out["needPoint"] = True; more(" Share where you are and I'll list the nearest hospital and police. It is used once and not saved."); return out
     out["hospitals"] = T.near(db, lat, lng, ("hospital",), T.HELP_KM, n=3); out["police"] = T.near(db, lat, lng, ("police",), T.HELP_KM, n=3)
-    if not out["hospitals"] and not out["police"]: out["say"] += f" I don't know a hospital or police station within {T.HELP_KM:g} km: our map data has none there."
+    if not out["hospitals"] and not out["police"]: more(f" I don't know a hospital or police station within {T.HELP_KM:g} km: our map data has none there.")
     return out
 
 MAKER_SWITCH = {"DesignMaker": "designMaker", "PosterMaker": "posterMaker"}
+
+TRIP_STORY = re.compile(r"\b(trip|travel|route|journey|road ?trip)\s+(video|story|reel|map)\b|\bmake my trip\b", re.I)
+TRIP_MODES = {"bike": "bike", "motorbike": "bike", "train": "train", "bus": "bus", "flight": "flight", "plane": "flight", "walk": "walk", "trek": "walk", "boat": "boat", "ferry": "boat", "metro": "metro", "cycle": "cycle", "bicycle": "cycle", "auto": "auto", "taxi": "auto", "car": "car"}
+
+
+def trip_story_answer(db: Session, u: M.User, q: str) -> dict | None:
+    """Owner 21 Dec: "make my trip video" opens the trip story maker (features.routeStory) with the way of travelling the person named."""
+    if not TRIP_STORY.search(q) or feature(db, u, "routeStory") is not True: return None
+    mode = next((v for k, v in TRIP_MODES.items() if re.search(rf"\b{k}\b", q, re.I)), "car")
+    days = int(m.group(1)) if (m := re.search(r"\b(\d{1,2})\s*days?\b", q)) else 3
+    return {"kind": "make", "tool": "tripStory", "canMakeItself": False, "open": "TripStory", "params": {"mode": mode, "days": max(1, min(days, 31))},
+            "say": "I'll open the trip story maker with your own posts that have a place. Check the stops, then post it."}
+
 
 def make_answer(cfg: dict, q: str) -> dict | None:
     """A request to make a picture or a video. RAJI cannot; it opens the maker with the person's own words and nothing added."""
@@ -310,6 +337,9 @@ def why_answer(why: str | None) -> dict | None:
                    + ("Sign-in alerts still come, to keep your account safe. " if cat == "account" else "") + "If you no longer see it there, the admin has switched it off for everyone."}
 
 
+NUMBERS = {"care": {"numbers": [{"n": "14416", "name": "Tele-MANAS"}, {"n": "112", "name": "All emergencies"}]},      # a tap opens the dialler; RAJI calls nobody
+           "safe": {"numbers": [{"n": "1930", "name": "Cyber crime helpline"}, {"n": "112", "name": "All emergencies"}], "open": "ContactSupport"}}
+
 class AskIn(BaseModel):
     text: str = Field(min_length=2, max_length=600); lat: float | None = Field(default=None, ge=-90, le=90); lng: float | None = Field(default=None, ge=-180, le=180)
     notifyWhy: str | None = Field(default=None, max_length=60)      # a push's data.why "Source:category:kind" (notify_look): "why did I get this?"
@@ -326,9 +356,21 @@ def ask(b: AskIn, u: M.User = Depends(write_limit("assistant")), db: Session = D
 def _ask(b: AskIn, u: M.User, db: Session):
     cfg = _open(db, u); q = " ".join(b.text.split()); out = {"label": _label(db, u)}
     if b.notifyWhy and (got := why_answer(b.notifyWhy)): return {**out, **got}
-    if CARE.search(q): return {**out, "kind": "fixed", "fact": "care", "say": CARE_SAY}
-    if why := refused(q): return {**out, "kind": "refused", "why": why, "say": REFUSAL[why]}
-    if HELLO.match(q): return {**out, "kind": "hello", "say": "Hello, I'm RAJI. Ask me about LoopVib, a place near you, or a trip."}
+    from . import raji_remind
+    from .rji_ai import settings_of
+    from .rji_chat import pick_lang
+    from .rji_languages import answers_in
+    mine = settings_of(db, u); lang = answers_in(db, pick_lang(db, u, mine, q, None))
+    if got := raji_remind.first(db, q, lang):
+        if got["intent"] == "refused": return {**out, "kind": "refused", "why": got["why"], "say": got["say"]}
+        return {**out, "kind": "fixed", "fact": got["intent"], "say": got["say"], **NUMBERS[got["intent"]]}
+    if raji_remind.read(db, u, q):      # a reminder, a memory, stop: before the rules below, so "remind me to call the plumber near me" is no search
+        if b.rulesOnly: return {**out, "kind": "pass"}      # the chat does it itself
+        from .assistant import mask
+        text, secret = mask(q); got = raji_remind.answer(db, u, text, lang, had_secret=secret, use_memory=mine["switches"].get("memory", True), typed=False); db.commit()
+        if got: return {**out, "kind": "part", "say": "\n".join([*([raji_said.say("hid", lang)] if secret else []), got["say"]]), **({"open": "RjiTasks"} if any(a.get("route") == "RjiTasks" for a in got["actions"]) else {})}
+    elif not b.rulesOnly: raji_remind.leave(db, u)
+    if HELLO.match(q): return {**out, "kind": "hello", "say": raji_said.say("hello", lang)}
     if key := asked(q):
         if key == "products": return {**out, "kind": "products", "say": told(db, cfg, "products"), "cards": cards(cfg, links_down(db, cfg))}
         return {**out, "kind": "fixed", "fact": key, "say": told(db, cfg, key)}
@@ -337,7 +379,7 @@ def _ask(b: AskIn, u: M.User, db: Session):
     from .raji_parts import part_answer
     if got := part_answer(db, u, q): return {**out, **got}      # by rule, so it costs no question
     from .pet_care import pet_answer
-    if (got := make_answer(cfg, q)) or (got := contacts_answer(db, u, q)) or (got := emergency_answer(db, u, q, b.lat, b.lng)) or (got := directions_answer(db, u, q, b.lat, b.lng)) or (got := pet_answer(db, u, q)) or (got := place_answer(db, u, q, b.lat, b.lng)) or (got := near_answer(db, u, q, b.lat, b.lng)) or (got := trip_answer(db, u, q)):
+    if (got := trip_story_answer(db, u, q)) or (got := make_answer(cfg, q)) or (got := contacts_answer(db, u, q)) or (got := emergency_answer(db, u, q, b.lat, b.lng, raji_remind.spoken(db, q, lang))) or (got := directions_answer(db, u, q, b.lat, b.lng)) or (got := pet_answer(db, u, q)) or (got := place_answer(db, u, q, b.lat, b.lng)) or (got := near_answer(db, u, q, b.lat, b.lng)) or (got := trip_answer(db, u, q)):
         if (sw := MAKER_SWITCH.get(got.get("open") or "")) and not feature(db, u, sw): got = {**got, "open": None, "say": "That maker is switched off right now."}      # never a button to a closed page
         return {**out, **got}
     if b.rulesOnly: return {**out, "kind": "pass"}
@@ -391,7 +433,8 @@ class CfgIn(BaseModel):
 @router.get("/admin/raji")
 def admin_get(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     cfg = config(db); return {**cfg, "label": _label(db, None), "shown": {"facts": {k: fact(cfg, k) for k in FACT_KEYS}, "cards": cards(cfg, links_down(db, cfg))}, "neverAnswer": list(REFUSE),
-            "links": dict(((db.get(M.KV, (NS, "rajiLinks")) or M.KV(value={})).value) or {})}
+            "links": dict(((db.get(M.KV, (NS, "rajiLinks")) or M.KV(value={})).value) or {}),
+            "all": [{**c, **{k: o[k] for k in ("name", "line", "play", "appStore") if o.get(k)}, "hidden": o.get("hidden") is True} for c in SEED["cards"] for o in [cfg["cards"].get(c["id"]) or {}]]}      # hidden ones too: staff can show them again
 
 @router.put("/admin/raji")
 def admin_put(b: CfgIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):

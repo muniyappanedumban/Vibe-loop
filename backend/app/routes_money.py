@@ -5,7 +5,7 @@ from sqlalchemy.exc import IntegrityError
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Body, Request, Header, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select, func, text
+from sqlalchemy import case, select, func, text
 from sqlalchemy.orm import Session
 from .leaving import gone_for
 from .db import get_db
@@ -68,13 +68,14 @@ def inr(amount: int, currency: str = "INR") -> dict:
 
 def plan_json(db, p: M.Plan, country: str, u: M.User | None = None, mt: dict | None = None) -> dict:
     from .plan_extras import meta, area_price
-    from .routes_subs import plan_features
+    from .plan_slots import names
+    from .routes_subs import FEATURE_KEYS, plan_features
     from . import gst
     pr = price_for(db, p.prices or {}, country); mt = mt if mt is not None else meta(db, p.id)
     if u is not None: pr = area_price(db, u, p.id, pr, mt)
     g = gst.settings(db) if gst.on(db) else None
     return {"id": p.id, "name": p.name, "perks": p.perks or [], "period": p.period, "price": pr, "demo": p.demo, **mt,
-            "autoRenew": False, "features": plan_features(db, p.id),
+            "autoRenew": False, "features": (fs := plan_features(db, p.id)), "included": names(fs), "locked": names(k for k in FEATURE_KEYS if k not in fs),
             "gst": {"included": True, "rateBps": g.get("rateBps") or g.get("rate")} if g else None}       # R54: shown before purchase
 
 def order_json(o: M.Order, staff: bool = False) -> dict:
@@ -141,6 +142,10 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
     money_pauses.check_currency(db, currency)  # India only: every new order is INR, integer paise (owner row 557)
     if type(amount) is not int or amount <= 0: raise HTTPException(400, "Amount must be whole paise above zero")      # not a bool either (vibeloop5)
     from . import billing_rules; billing_rules.check(db, kind)        # R30: an item type the admin sent to store billing never goes direct
+    from . import money_next; money_next.check_pause_day(db, u, kind); money_next.check_self(db, u, amount)   # vl5 next phase: pause days, own freeze/limit (all OFF)
+    from . import pay_direct      # owner 21 Dec: the admin may send this kind to the company's own UPI ID (payDirectUpi, OFF): no gateway then
+    if pay_direct.mode(db, u, kind) == "direct":
+        money_pauses.check_shown(db, u, kind); return pay_direct.start(db, u, kind=kind, ref_id=ref_id, creator_id=creator_id, amount=amount, currency=currency, note=note, on_created=on_created)
     from .providers.adapters import ADAPTERS
     if provider and provider not in ADAPTERS: raise HTTPException(400, "Unknown payment gateway")   # a name no gateway has is refused, never swapped (test_pay_order_safety)
     # Old apps still send a provider: it is used only if the admin has it switched on; otherwise the server picks (vibeloop2 M1)
@@ -213,9 +218,20 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
     return {"orderId": o.id, "status": o.status, "payUrl": o.pay_url, "sandbox": False, "testMode": o.test_mode, "feeQuote": q,
             "message": "Opens the payment page. Your order is confirmed only after the payment provider confirms it." + (" (test mode — no real money)" if o.test_mode else "")}
 
-def late(db: Session, o: M.Order):
-    from .pay_orders import alert
+AFTER = "money_after"      # KV, key = a cancelled order whose money came all the same: it is in the books as owed to the payer, and the Refunds page can give it back
+def late(db: Session, o: M.Order, ans: dict | None = None):
+    """ans: what the gateway itself said, or what a proven payment showed. Only then the money of a cancelled payment is written down; an event alone is no proof."""
+    from .pay_orders import alert, locked
     alert(db, o, f"a payment event arrived for an order that is {o.status}; check whether money was taken")
+    if o.status != "voided" or (ans or {}).get("state") != "paid" or (ans.get("paid") if ans.get("paid") is not None else o.amount) < o.amount: return
+    if owe_back(db, locked(db, o.id), o.amount, "paid after it was cancelled: to give back"): alert(db, o, "the money of this cancelled payment arrived: give it back on the Refunds page")
+
+def owe_back(db: Session, o: M.Order, amount: int, memo: str) -> bool:
+    """Money came for a cancelled order: it stands in the books as owed to the payer, once. The caller holds the order."""
+    if db.get(M.KV, (AFTER, o.id)): return False
+    from .journal import post, till
+    db.add(M.KV(ns=AFTER, key=o.id, value={"amount": amount, "at": M.now_ms()}))
+    post(db, "late_money", [(till(o), None, amount), ("to_give_back", None, -amount)], idem=f"late:{o.id}", ref=o.id, memo=memo, currency=o.currency, test_mode=o.test_mode); db.flush(); return True
 
 REPEATED = ("tip", "gift", "ad_topup", "shop_wallet")   # kinds people rightly buy again, also with two pages open
 def same_thing(o: M.Order):
@@ -238,7 +254,7 @@ def mark_paid(db: Session, order_id: str | None, provider: str, paid: int | None
     o = locked(db, order_id) if order_id else None
     if not o or o.provider != provider: return o
     if o.status in FINAL:
-        if o.status != "paid": late(db, o)
+        if o.status != "paid": late(db, o, {"state": "paid", "paid": paid})
         return o
     from .pay_orders import alert
     if paid is not None and paid < o.amount:      # the gateway's paid amount, when known, must cover the order: less is never paid
@@ -270,7 +286,7 @@ def mark_paid(db: Session, order_id: str | None, provider: str, paid: int | None
         p.stock = max(0, p.stock - 1)
     from .routes_advertisers import on_topup_paid
     if on_topup_paid(db, o):  # prepaid ad wallet: revenue is booked when spent, not at top-up
-        audit(db, f"webhook:{provider}", "order.paid", f"{o.id} {o.amount} ad wallet"); return o
+        o.fee = 0; audit(db, f"webhook:{provider}", "order.paid", f"{o.id} {o.amount} ad wallet"); return o
     if o.kind in ("shop_wallet", "shop_order", "shop_fee", "shop_banner", "lift_fee"):
         from .shop_pay import on_paid as _shop_paid
         if _shop_paid(db, o): o.fee = 0; audit(db, f"webhook:{provider}", "order.paid", f"{o.id} {o.amount} {o.kind}"); return o      # held, not earned
@@ -338,6 +354,7 @@ def subscribe(b: SubscribeIn, req: Request, u: M.User = Depends(current_user), d
     if paused(db, u.id): raise HTTPException(409, "Your plan is paused. Start it again in My plan first")
     from .ads_plan import covered
     if why := covered(db, u, p.id): raise HTTPException(409, why)
+    from .play_billing import stop_double; stop_double(db, u.id, "subscription")
     pr = price_for(db, p.prices or {}, country_of(u))
     if not pr: raise HTTPException(400, "This plan has no price for your country")
     from .plan_extras import area_price; pr = area_price(db, u, p.id, pr)       # R54: offered here? the same offer price as the list
@@ -399,7 +416,7 @@ def ask_first(db: Session, ref: str | None, provider: str, event_id: str) -> dic
     from . import pay_orders as PO
     if not ref or db.get(M.WebhookEvent, (provider, event_id)): return None
     o = db.get(M.Order, ref)
-    if not o or o.provider != provider or o.status in PO.FINAL: return None
+    if not o or o.provider != provider or (o.status in PO.FINAL and (o.status != "voided" or db.get(M.KV, (AFTER, o.id)))): return None
     return PO.ask(db, o, claimed_paid=True, free=True)
 
 RAZORPAY_MAX_AGE_SEC = 48 * 3600   # Razorpay retries for 24 h; anything older (or from the future) is a replay
@@ -418,7 +435,7 @@ def confirm_and_mark(db: Session, ref: str | None, provider: str, ans: dict | No
     o = db.get(M.Order, ref, populate_existing=True) if ref else None
     if not o or o.provider != provider: return o  # an order belongs to the gateway it was created with, for life
     if o.status in PO.FINAL:
-        if o.status != "paid": late(db, o)
+        if o.status != "paid": late(db, o, ans)
         return o
     ans = ans or PO.ask(db, o, claimed_paid=True)
     return PO.apply(db, o.id, ans, f"webhook:{provider}", claimed_paid=True)
@@ -605,7 +622,7 @@ def put_plans(items: list[PlanIn] = Body(...), a: M.User = Depends(STAFF), db: S
         if o and o["period"] != it.period and db.scalar(select(M.Order.id).where(M.Order.kind == "subscription", M.Order.ref_id == it.id).limit(1)):
             raise HTTPException(409, f"{it.name}: people have ordered this plan, so its length stays. Add a new plan instead")
     if (why := plan_price_changes(items, seen["plans"])):
-        if (g := MC.gate(db, a, "policy", "plans.set", {"items": [it.model_dump() for it in items], "seen": seen}, 0, "; ".join(why)[:300], always=True)): return g
+        if (g := MC.gate(db, a, "policy", "plans.set", {"items": [it.model_dump() for it in items], "seen": seen}, 0, "; ".join(why)[:300], always=a.role != "owner")): return g      # owner 26 Dec: the owner saves at once; everybody else, and the owner while maker-checker is on, needs a second person
     for it in items:
         p = db.get(M.Plan, it.id) if it.id else None
         if not p: p = M.Plan(id=it.id or M.nid("plan")); db.add(p)
@@ -647,16 +664,20 @@ def income(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     """Real paid orders only (verified webhooks). Demo data is never counted."""
     import datetime as dt
     day = ((func.coalesce(M.Order.paid_at, M.Order.at) + 19_800_000) // 86_400_000).label("day")      # India's day; added up by the database: there can be millions of orders
-    o = select(M.Order.kind, M.Order.amount, M.Order.fee, day).where(M.Order.status == "paid", ~M.Order.note.startswith("demo")).subquery()  # v5: labelled demo orders never count
+    from .ledger import NOT_OURS
+    live = (M.Order.test_mode.is_(False), M.Order.provider != "credits", ~M.Order.note.startswith("demo"))      # v5: labelled demo orders never count, nor test payments, nor what was paid from credits
+    what = case((M.Order.creator_id.is_not(None) | M.Order.kind.in_(("subscription", "ad_topup")), M.Order.kind), (M.Order.kind.in_(NOT_OURS), "held"), else_="own").label("kind")      # own: what LoopVib sells itself besides its plans
+    o = select(what, M.Order.amount, M.Order.fee, day).where(M.Order.status == "paid", *live).subquery()
     by_day: dict[int, dict] = {}; sums: dict[str, int] = {}; fees = count = 0
     for n, kind, orders, amount, fee in db.execute(select(o.c.day, o.c.kind, func.count(), func.sum(o.c.amount), func.sum(o.c.fee)).group_by(o.c.day, o.c.kind).order_by(o.c.day)):
-        x = by_day.setdefault(int(n), {"day": (dt.date(1970, 1, 1) + dt.timedelta(days=int(n))).isoformat(), "fees": 0, "subs": 0, "store": 0, "tips": 0, "adTopups": 0, "orders": 0})
-        x["fees"] += int(fee); x["orders"] += orders; fees += int(fee); count += orders; sums[kind] = sums.get(kind, 0) + int(amount)
-        x[{"subscription": "subs", "product": "store", "tip": "tips", "ad_topup": "adTopups"}.get(kind, "store")] += int(amount)
-    tot = {"fees": fees, "subs": sums.get("subscription", 0), "store": sums.get("product", 0), "tips": sums.get("tip", 0), "ads": ad_revenue(db)}
-    tot["platform"] = tot["fees"] + tot["subs"] + tot["ads"]
+        x = by_day.setdefault(int(n), {"day": (dt.date(1970, 1, 1) + dt.timedelta(days=int(n))).isoformat(), "fees": 0, "subs": 0, "own": 0, "store": 0, "tips": 0, "adTopups": 0, "held": 0, "orders": 0})
+        amount, fee = int(amount), 0 if kind in ("ad_topup", "held", "own") else int(fee)      # a fee is what we keep of somebody else's sale; our own sale is ours in full
+        x["fees"] += fee; x["orders"] += orders; fees += fee; count += orders; sums[kind] = sums.get(kind, 0) + amount
+        x[{"subscription": "subs", "own": "own", "held": "held", "tip": "tips", "ad_topup": "adTopups"}.get(kind, "store")] += amount
+    tot = {"fees": fees, "subs": sums.get("subscription", 0), "own": sums.get("own", 0), "store": sums.get("product", 0), "tips": sums.get("tip", 0), "ads": ad_revenue(db)}
+    tot["platform"] = tot["fees"] + tot["subs"] + tot["own"] + tot["ads"]
     return {"currency": "INR", "paidOrders": count, "totals": tot, "byDay": list(by_day.values()),
-            "pending": db.scalar(select(func.count()).select_from(M.Order).where(M.Order.status.in_(("created", "creating", "unknown")))) or 0,
+            "pending": db.scalar(select(func.count()).select_from(M.Order).where(M.Order.status.in_(("created", "creating", "unknown")), *live)) or 0,
             "activeSubscriptions": db.scalar(select(func.count()).select_from(M.Subscription).where(M.Subscription.status == "active")) or 0,
             "adImpressions": db.scalar(select(func.coalesce(func.sum(M.Ad.impressions), 0))) or 0,
             "note": "Counts only orders confirmed by a signature-verified provider webhook. Ads = campaign spend recognised in the ledger (prepaid top-ups are not income until spent)."}

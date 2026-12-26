@@ -5,7 +5,7 @@ import { useNavigation } from '@react-navigation/native';
 import { Btn, Card, Chip, Row, Section, Tag, useToast } from '../components/UI';
 import { t as $t, useSwitch } from '../lib/config';
 import { confirm } from '../lib/dialog';
-import { inr } from '../lib/locale';
+import { inr, clockTime } from '../lib/locale';
 import { C, S, T } from '../theme/tokens';
 import { keep, type OneOrder } from './storeApi';
 import { Frame, Num, Off, Wait, failed, goTo, hasPage, useLoad, useStore, wrap } from './storeKit';
@@ -24,7 +24,7 @@ export function ShopStoreOneList({ navigation, route }: any) {
     {v.today.length ? <View style={[wrap, { marginBottom: S.md }]}>{v.today.map(x => <Num key={x.source} big={inr(x.total)} small={$t(K + 'ol_today', '{app} today, {n} orders').replace('{app}', x.name).replace('{n}', String(x.orders))} />)}</View> : null}
     {src.length > 1 ? <View style={[wrap, { marginBottom: S.md }]}><Chip label={`${$t(K + 'ol_all', 'All')} ${all.length}`} active={from === 'all'} onPress={() => setFrom('all')} />{src.map(([k, n]) => <Chip key={k} label={`${n} ${all.filter(x => x.source === k).length}`} active={from === k} onPress={() => setFrom(k)} />)}</View> : null}
     {!rows.length ? <Card><Text style={T.body}>{$t(K + 'ol_none', 'No order is running now.')}</Text></Card> : rows.map(x => <Card key={x.key} style={{ marginBottom: S.sm }}><View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.sm, alignItems: 'center' }}><Text style={[T.h3, { flex: 1 }]}>{`${x.sourceName} ${x.number}`}</Text><Tag label={STATE(x.state)} color={x.state === 'new' ? C.danger : undefined} /></View>
-      <Text style={[T.body, { marginTop: 4 }]}>{x.title}</Text><Text style={T.small}>{[x.total != null ? inr(x.total) : '', x.state === 'new' && x.answerBy ? $t(K + 'ol_by', 'answer until {t}').replace('{t}', new Date(x.answerBy).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })) : ''].filter(Boolean).join(', ')}</Text>
+      <Text style={[T.body, { marginTop: 4 }]}>{x.title}</Text><Text style={T.small}>{[x.total != null ? inr(x.total) : '', x.state === 'new' && x.answerBy ? $t(K + 'ol_by', 'answer until {t}').replace('{t}', clockTime(new Date(x.answerBy))) : ''].filter(Boolean).join(', ')}</Text>
       <View style={[wrap, { marginTop: S.md }]}>{x.source === 'loopvib' ? <Btn small title={$t(K + 'ml_order', 'Open the order')} onPress={() => navigation.navigate('ShopStoreOrder', { id, part: x.id })} /> : x.next.map(s => <Btn key={s} small kind={s === 'refuse' ? 'ghost' : undefined} title={DO(s)} disabled={busy} onPress={() => step(x, s)} />)}</View></Card>)}
     {shop && cook ? <Section title={$t(K + 'busy', 'Too much to do?')}><Card><Text style={T.small}>{$t(K + 'ol_busy', 'Adds time to new quick orders in LoopVib. Other apps are set in their own app.')}</Text><View style={{ alignItems: 'flex-start', marginTop: S.sm }}><Btn small kind="ghost" title={$t(K + 'ol_15', 'Add 15 minutes')} disabled={busy} onPress={() => run(async () => { await keep.busy(id, 15); show($t(K + 'ol_15ok', '15 minutes added.')); })} /></View></Card></Section> : null}</> : null}</Frame>{toast}</View>;
 }
@@ -36,7 +36,7 @@ export function ShopStoreGrow({ route }: any) {
   if (!on) return <Off title={title} />;
   return <Frame id={id} page="ShopStoreGrow" store={store} title={title} sub={store?.name}><Wait v={v} err={l.err} load={l.load} />{v ? <>
     <View style={[wrap, { marginBottom: S.md }]}><Num big={String(v.seen)} small={$t(K + 'gr_seen', 'looks at your videos in 30 days')} /><Num big={String(v.videos)} small={$t(K + 'gr_videos', 'videos')} /></View>
-    <Card><Text style={T.h3}>RAJI</Text><Text style={[T.body, { marginTop: 4 }]}>{v.postAt ? $t(K + 'gr_best', 'Most people look at {h}:00. Post your next video at {t}.').replace('{h}', String(v.best)).replace('{t}', v.postAt) : $t(K + 'gr_few', 'With {n} looks or more I can tell you the best hour.').replace('{n}', String(v.least))}</Text>
+    <Card><Text style={T.h3}>{$t("app.shop.StoreOwn.raji", "RAJI")}</Text><Text style={[T.body, { marginTop: 4 }]}>{v.postAt ? $t(K + 'gr_best', 'Most people look at {h}:00. Post your next video at {t}.').replace('{h}', String(v.best)).replace('{t}', v.postAt) : $t(K + 'gr_few', 'With {n} looks or more I can tell you the best hour.').replace('{n}', String(v.least))}</Text>
       {story && hasPage(nav, 'StoryMaker') ? <View style={{ alignItems: 'flex-start', marginTop: S.md }}><Btn small icon="film" title={$t(K + 'gr_make', 'Make a video')} onPress={() => goTo(nav, 'StoryMaker')} /></View> : null}</Card>
     <Section title={$t(K + 'gr_tools', 'Quick tools')}><Card>{pics && hasPage(nav, 'AdPictures') ? <Row icon="image" title={$t(K + 'gr_pic', 'A clean picture of a dish')} sub={$t(K + 'gr_pic_sub', 'From your own photo')} onPress={() => goTo(nav, 'AdPictures')} /> : null}
       {offers ? <Row icon="gift" title={$t(K + 'gr_offer', 'An offer for quiet hours')} sub={$t(K + 'gr_offer_sub', 'You choose the amount')} onPress={() => goTo(nav, 'ShopStoreOffers', { id })} /> : null}

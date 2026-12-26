@@ -1,5 +1,6 @@
 // Add-on batch 16 (Hush) — Recipe Swap Chat · Workout Log Pair · Packing Kits · Mood Weather · Question of the Night · Lost & Found Board.
 // Every screen lives inside a chat (route.params.convId), talks to /addons/b16/* and respects addons.hush.* switches (server returns 403 when off).
+import { sayWith } from '../../lib/sayWith';
 import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { vsp } from '../../theme/tokens';
 import { SkyGlyph } from '../../components/SkyGlyph';
@@ -12,18 +13,21 @@ import { withVault } from '../../components/VaultGate';
 import { View, Text, ActivityIndicator, Pressable } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Screen, Header, Card, Btn, Field, Chip, Tag, Bar, useToast } from '../../components/UI';
+import { FieldRow } from '../../components/FieldRow';
 import { call } from '../../lib/api';
+import { useNewest } from '../../lib/newest';
 import { C, S, T } from '../../theme/tokens';
 import { Icon } from '../../components/Icon';
 import { SkyIcon } from '../../components/SkyIcon';
 import { ago } from '../../lib/util';
+import { count } from '../../lib/plural';
 
 type U = { id: string; name: string; handle: string } | null;
 const GREEN = C.money;
 
 function useLoad<X>(path: string | null): [X | null, string | null, () => void] {
-  const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
-  const load = useCallback(() => { if (!path) { setErr('Open this from a chat'); return; } setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path]);
+  const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null); const ask = useNewest();
+  const load = useCallback(() => { if (!path) { setErr('Open this from a chat'); return; } setErr(null); ask(call<X>('GET', path), setD, e => setErr(e.message)); }, [path]);
   usePulled(load);
   useFocusEffect(load);
   return [d, err, load];
@@ -35,7 +39,7 @@ const Empty = ({ text }: { text: string }) => <Text style={[T.small, { marginTop
 function useAct(reload: () => void, show: (m: string, k?: 'ok' | 'err') => void) {
   const [busy, setBusy] = useState(false);
   const act = (method: string, path: string, body?: any, ok?: string) => { setBusy(true);
-    return call(method, path, body).then(r => { reload(); if (ok) show(ok); return r; }).catch(e => { show(e.message, 'err'); throw e; }).finally(() => setBusy(false)); };
+    return call(method, path, body).then(r => { reload(); if (ok) show(ok); return r; }).catch(e => { show(e.message, 'err'); e.told = true; throw e; }).finally(() => setBusy(false)); };
   return { busy, act: (m: string, p: string, b?: any, ok?: string) => act(m, p, b, ok).catch(() => undefined) };
 }
 const lines = (s: string) => s.split('\n').map(x => x.trim()).filter(Boolean);
@@ -91,7 +95,7 @@ function RecipeSwapScreen({ route }: any) {
       <Field label={$t("app.screens.extras.B16.recipe_name", "Recipe name")} value={title} onChangeText={setTitle} maxLength={80} placeholder={$t("app.screens.extras.B16.grandma_s_rasam", "Grandma's rasam")} />
       <Field label={$t("app.screens.extras.B16.ingredients_one_per_line", "Ingredients (one per line)")} value={ing} onChangeText={setIng} multiline placeholder={'Tamarind\nTomato\nPepper'} />
       <Field label={$t("app.screens.extras.B16.steps_one_per_line", "Steps (one per line)")} value={steps} onChangeText={setSteps} multiline placeholder={'Boil tamarind water\nAdd tomatoes'} />
-      <View style={{ flexDirection: 'row', gap: 8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
         <View style={{ flex: 1 }}><Field label={$t("app.screens.extras.B16.minutes", "Minutes")} value={mins} onChangeText={t => setMins(t.replace(/\D/g, '').slice(0, 4))} keyboardType="number-pad" placeholder="25" /></View>
         <View style={{ flex: 1 }}><Field label={$t("app.screens.extras.B16.serves", "Serves")} value={serv} onChangeText={t => setServ(t.replace(/\D/g, '').slice(0, 2))} keyboardType="number-pad" /></View>
       </View>
@@ -116,7 +120,7 @@ function WorkoutPairScreen({ route }: any) {
   const col = (s: Side, you: boolean, max: number) => <Card style={{ flex: 1, backgroundColor: you ? C.violetSoft : undefined }}>
     <Text style={T.tiny}>{you ? 'YOU' : (s.user?.name ?? 'Friend').toUpperCase()}</Text>
     <Text style={[T.h2, { marginTop: 4 }]}>{s.minutes} {$t("app.screens.extras.B16.min", "min")}</Text>
-    <Text style={T.small}>{s.sessions} {$t("app.screens.extras.B16.session", "session")}{s.sessions === 1 ? '' : 's'}</Text>
+    <Text style={T.small}>{count(s.sessions, $t("app.screens.extras.B16.session", "session"), $t("app.screens.extras.B16.session_other", "sessions"))}</Text>
     <View style={{ flexDirection: 'row', gap: 3, alignItems: 'flex-end', height: 48, marginTop: 8 }}>
       {s.perDay.map((m, i) => <View key={i} style={{ flex: 1, alignItems: 'center' }}>
         <View style={{ width: '100%', height: Math.max(2, Math.round(40 * m / (max || 1))), borderRadius: 3, backgroundColor: m ? (you ? C.violet : C.pink) : C.line }} /></View>)}
@@ -170,19 +174,19 @@ function PackingKitsScreen({ route }: any) {
     <Text style={T.h3}>{$t("app.screens.extras.B16.lists_in_this_chat", "Lists in this chat")}</Text>
     {!lists ? <Wait err={err} retry={reload} /> : lists.map(p => <Card key={p.id} style={{ marginTop: S.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={[T.h3, { flex: 1 }]}>{p.title}</Text><Tag label={`${p.done}/${p.total}`} color={p.done === p.total && p.total ? GREEN : C.violet} /></View>
-      <Text style={[T.small, { marginTop: 2 }]}>{$t("app.screens.extras.B16.by", "by")} {p.createdBy?.name ?? 'Member'} · {ago(p.at)}</Text>
+      <Text style={[T.small, { marginTop: 2 }]}>{sayWith($t('app.screens.extras.B16.by', "by {x}"), p.createdBy?.name ?? 'Member')} · {ago(p.at)}</Text>
       <Bar pct={p.total ? (100 * p.done) / p.total : 0} color={p.done === p.total && p.total ? GREEN : C.violet} />
       {p.items.map(i => <Pressable key={i.id} {...HOLDS} disabled={busy} accessibilityRole="checkbox" accessibilityState={{ checked: i.done }} aria-checked={i.done}
         onPress={() => act('PATCH', `/addons/b16/packing/${p.id}`, { toggle: i.id })} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: vsp(8) }}>
         <Ev motionKey="hush.r72_hush_extras_pack_item_tick" kind="pop" trigger={i.done} style={{ flex: 1 }}><Text style={[T.body, { textDecorationLine: i.done ? 'line-through' : 'none', color: i.done ? C.inkSoft : C.ink }]}>{i.done ? <SkyGlyph name="check" off="✓" /> : '☐'} {i.text}</Text></Ev>
         {i.done && i.byUser ? <Text style={T.tiny}>{i.byUser.name}</Text> : null}
-        <Pressable accessibilityRole="button" hitSlop={8} accessibilityLabel={`Remove ${i.text}`} disabled={busy} onPress={() => act('PATCH', `/addons/b16/packing/${p.id}`, { remove: i.id })}><Text style={[T.small, { marginLeft: 10 }]}>✕</Text></Pressable>
+        <Pressable accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 4, right: 4 }} accessibilityLabel={`Remove ${i.text}`} disabled={busy} onPress={() => act('PATCH', `/addons/b16/packing/${p.id}`, { remove: i.id })}><View style={{ marginLeft: 10 }}><Icon name="close" size={16} color={C.inkSoft} /></View></Pressable>
       </Pressable>)}
-      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
+      <FieldRow>
         <View style={{ flex: 1 }}><Field value={adds[p.id] ?? ''} onChangeText={t => setAdds({ ...adds, [p.id]: t })} maxLength={100} placeholder={$t("app.screens.extras.B16.add_an_item", "Add an item")} /></View>
-        <Btn small title={$t("app.screens.extras.B16.add", "Add")} disabled={busy || !(adds[p.id] ?? '').trim()} style={{ marginBottom: 12 }}
+        <Btn small title={$t("app.screens.extras.B16.add", "Add")} disabled={busy || !(adds[p.id] ?? '').trim()}
           onPress={() => act('PATCH', `/addons/b16/packing/${p.id}`, { add: (adds[p.id] ?? '').trim() }).then(r => { if (r) setAdds({ ...adds, [p.id]: '' }); })} />
-      </View>
+      </FieldRow>
       {p.mine ? <Btn small kind="ghost" title={$t("app.screens.extras.B16.delete_list", "Delete list")} disabled={busy} onPress={() => act('DELETE', `/addons/b16/packing/${p.id}`, undefined, 'Deleted')} /> : null}
     </Card>)}
     {lists && !lists.length ? <Empty text="No packing lists here yet. Unpack one of your kits below." /> : null}
@@ -225,7 +229,7 @@ function MoodWeatherScreen({ route, navigation }: any) {
         <Text style={T.tiny}>{$t("app.screens.extras.B16.group_forecast", "GROUP FORECAST")}</Text>
         {d.forecast ? <SkyIcon sky={d.forecast} size={64} /> : null}
         <Text style={T.h2}>{d.forecastLabel ?? 'No reports yet'}</Text>
-        <Text style={T.small}>{d.reported} {$t("app.screens.extras.B16.of", "of")} {d.members} {$t("app.screens.extras.B16.reported_today", "reported today")}</Text>
+        <Text style={T.small}>{sayWith($t('app.screens.extras.B16.of_x', "{y} of {x} reported today"), d.members, d.reported)}</Text>
       </Card>
       <Card style={{ marginTop: S.md }}>
         <Text style={T.h3}>{d.mine ? 'Your weather today — tap to change' : 'Set your weather'}</Text>
@@ -271,8 +275,8 @@ function NightQuestionScreen({ route }: any) {
     {!d ? <Wait err={err} retry={reload} /> : <>
       {!d.open || !t ? <Card style={{ alignItems: 'center' }}>
         <Icon name="clock" size={44} color={C.violet} />
-        <Text style={[T.h3, { marginTop: 6, textAlign: 'center' }]}>{$t("app.screens.extras.B16.tonight_s_question_opens_at", "Tonight’s question opens at")} {String(d.opensAt).padStart(2, '0')}:00</Text>
-        <Text style={[T.small, { textAlign: 'center', marginTop: 4 }]}>{$t("app.screens.extras.B16.come_back_this_evening_it_stays_open_unt", "Come back this evening — it stays open until")} {String(d.closesAt).padStart(2, '0')}:00.</Text>
+        <Text style={[T.h3, { marginTop: 6, textAlign: 'center' }]}>{sayWith($t('app.screens.extras.B16.tonight_s_question_opens_at', "Tonight’s question opens at {x}"), `${String(d.opensAt).padStart(2, '0')}:00`)}</Text>
+        <Text style={[T.small, { textAlign: 'center', marginTop: 4 }]}>{sayWith($t('app.screens.extras.B16.come_back_this_evening_it_stays_open_unt', "Come back this evening — it stays open until {x}"), `${String(d.closesAt).padStart(2, '0')}:00`)}.</Text>
       </Card> : <Card style={{ backgroundColor: C.violetSoft }}>
         <Text style={T.tiny}>{$t("app.screens.extras.B16.tonight", "TONIGHT ·")} {t.night}</Text>
         <Text style={[T.h2, { marginTop: 6 }]}>{t.question}</Text>

@@ -8,4 +8,6 @@ export function lastAsk(lines: ChatLine[]): number {
   return -1;
 }
 export const savedPair = (lines: ChatLine[]): boolean => { const i = lastAsk(lines); return i >= 0 && lines.length === i + 2 && lines[i + 1].from === 'rji' && !['rules', 'phone'].includes(lines[i + 1].source ?? ''); };
+/** How long the person has waited, as the words to show: a longer wait says so and never looks frozen. */
+export const waitStep = (sec: number): 'writing' | 'still' | 'slow' => sec < 4 ? 'writing' : sec < 12 ? 'still' : 'slow';
 export const tempTurns = (lines: ChatLine[]) => lines.slice(-12).map(l => ({ from: l.from, text: l.text.slice(0, 4000) }));

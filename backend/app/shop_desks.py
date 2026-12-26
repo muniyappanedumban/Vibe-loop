@@ -1,8 +1,8 @@
 """Desks of the shop's base in the admin (shop_admin.py checks rights, places, reasons and writes the history): products, kinds, orders, numbers."""
 import re
 from fastapi import HTTPException
-from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy import and_, func, or_, select
+from sqlalchemy.orm import Session, aliased
 from . import models as M, models_shop as S, shop_admin as SA, shop_base as B, shop_needs as N, shop_orders as OR
 from .shop_more import own, set_own
 from .kvutil import kv_lock
@@ -52,13 +52,13 @@ def seller_do(db: Session, a: M.User, rid: str, action: str, reason: str, values
         r = N.look(db, s, [s.kind])
         if not r["ok"]: raise HTTPException(409, "This kind isn't open yet" if r["closed"] else "Not yet: " + ", ".join(f"{p['name']} is {SAYS[p['state']]}" for p in r["papers"] if not N.fine(p)))
         from .routes_shop_store import BEFORE_OPEN
-        if action == "yes" and (why := next((w for f in BEFORE_OPEN if (w := f(db, s))), None)): raise HTTPException(409, why)
+        if action == "yes" and (why := next((w for f in BEFORE_OPEN if (w := f(db, s))), None)): raise HTTPException(409, f"Not yet. The store still has to do this: {why}")
     s.state = {"yes": "open", "no": "refused", "block": "blocked", "free": "open"}[action]; s.reason = "" if action in ("yes", "free") else reason[:300]; s.decided_at = now
-    for f in ON_STORE: f(db, s, action)
+    money = "".join(f". {x}" for f in ON_STORE if (x := f(db, s, action)))
     from .paper_log import add
     add(db, a, "store", "final", s.owner_id, {"yes": "yes", "no": "no", "block": "blocked", "free": "open again"}[action], ref=rid, kind=s.kind or "", reason=s.reason, remark=reason)
-    B.tell(db, s.owner_id, {"yes": "Your store is open", "no": "Your store was not accepted", "block": "Your store is closed for now", "free": "Your store is open again"}[action], s.name + (f": {reason}" if s.reason else ""), "ShopStoreHome", s.id); return {"said": {"yes": "The store is open", "no": "Sent back", "block": "Closed for now: no new orders, the open ones finish", "free": "Open again"}[action]}
-ON_STORE: list = []      # f(db, store, action): yes, no, block, free (vibeloop5: money back after a no)
+    B.tell(db, s.owner_id, {"yes": "Your store is open", "no": "Your store was not accepted", "block": "Your store is closed for now", "free": "Your store is open again"}[action], s.name + (f": {reason}" if s.reason else ""), "ShopStoreHome", s.id); return {"said": {"yes": "The store is open", "no": "Sent back", "block": "Closed for now: no new orders, the open ones finish", "free": "Open again"}[action] + money}
+ON_STORE: list = []      # f(db, store, action): yes, no, block, free. Returns what staff should know, or nothing (shop_pay.on_store: money back after a no)
 
 @SA.tile
 def stores_waiting(db: Session, a: M.User, w: SA.Where) -> dict:
@@ -66,25 +66,74 @@ def stores_waiting(db: Session, a: M.User, w: SA.Where) -> dict:
 
 
 # ---------------------------------------------------------------- products
+_J = aliased(I); _Q = aliased(M.Product)
+def _same(i, p) -> tuple:
+    """Another product of the same store in the shop with the same barcode, or the same name, brand, size and price. The same thing in another store is no copy: every store sells its own."""
+    low = lambda c: func.lower(func.trim(c))  # noqa: E731
+    return (_J.store_id == i.store_id, _J.product_id != i.product_id, _J.state == "live", or_(and_(_J.barcode != "", _J.barcode == i.barcode), and_(low(_Q.title) == low(p.title), low(_J.brand) == low(i.brand), low(_J.unit) == low(i.unit), _Q.price == p.price)))
+def _twin(): return select(_J.product_id).join(_Q, _Q.id == _J.product_id).where(*_same(I, M.Product)).exists()
+def _told(): return select(M.Report.id).where(M.Report.target == func.concat("product:", I.product_id), M.Report.status.in_(("open", "escalated"))).exists()
+def _twins(db: Session, i: S.ShopItem) -> list[str]:
+    """The names of its copies, for the page of one product."""
+    return list(db.scalars(select(_Q.title).select_from(_J).join(_Q, _Q.id == _J.product_id).join(I, I.product_id == i.product_id).join(M.Product, M.Product.id == I.product_id).where(*_same(I, M.Product)).order_by(_J.at).limit(20))) if i.state == "live" else []
 @SA.desk("products", "Products", area="shop_stores")
 def products(db: Session, a: M.User, q: SA.Ask) -> dict:
     tab = q.tab or "waiting"; off = _off(q); w = _place(q, [I.state == tab, *(I.find.contains(x, autoescape=True) for x in q.q.lower().split()[:6])])
-    rows = db.execute(select(I, M.Product, ST).join(M.Product, M.Product.id == I.product_id).join(ST, ST.id == I.store_id).where(*w).order_by(I.updated_at if tab == "waiting" else I.updated_at.desc(), I.product_id).offset(off).limit(q.limit + 1)).all()
-    return {"tabs": [{"key": k, "name": n} for k, n in (("waiting", "To check"), ("live", "In the shop"), ("blocked", "Blocked"), ("refused", "Refused"))], "head": ["Product", "Store", "Price", "Link to", "Sent"],
+    if tab in ("twice", "told"): w[0] = I.state == "live" if tab == "twice" else I.state.in_(("live", "hidden", "waiting")); w.append(_twin() if tab == "twice" else _told())
+    rows = db.execute(select(I, M.Product, ST).join(M.Product, M.Product.id == I.product_id).join(ST, ST.id == I.store_id).where(*w).order_by(*((I.store_id, func.lower(M.Product.title)) if tab == "twice" else ()), I.updated_at if tab == "waiting" else I.updated_at.desc(), I.product_id).offset(off).limit(q.limit + 1)).all()
+    return {"tabs": [{"key": k, "name": n} for k, n in (("waiting", "To check"), ("live", "In the shop"), ("told", "Reported"), ("twice", "Same product twice"), ("blocked", "Blocked"), ("refused", "Refused"))], "head": ["Product", "Store", "Price", "Link to", "Sent"],
             "rows": [{"id": i.product_id, "cells": [p.title, s.name, _rs(p.price or None), i.source_host or "", {"at": i.updated_at}], "on": i.state == "live"} for i, p, s in rows[:q.limit]], "next": _page(rows, q, off)}
 
 @SA.one("products")
 def product(db: Session, a: M.User, rid: str) -> dict | None:
     i = db.get(I, rid); p = db.get(M.Product, rid) if i else None; s = db.get(ST, i.store_id) if i else None; k = db.get(S.ShopKind, i.kind_id) if i and i.kind_id else None
     if not i: return None
-    acts = {"waiting": [("yes", "Yes, show it in the shop"), ("no", "No, send it back")], "live": [("block", "Block it")], "hidden": [("block", "Block it")], "refused": [("yes", "Yes, show it in the shop"), ("block", "Block it")], "blocked": [("free", "Let the store change it again")], "draft": []}[i.state]
+    acts = {"waiting": [("yes", "Yes, show it in the shop"), ("no", "No, send it back")], "live": [("block", "Block it")], "hidden": [("block", "Block it")], "refused": [("yes", "Yes, show it in the shop"), ("block", "Block it")], "blocked": [("free", "Let the store change it again")], "draft": []}[i.state]; acts = [{"key": x, "name": n} for x, n in acts]
+    same = _twins(db, i); told = [f"{r.reason}" for r in db.scalars(select(M.Report).where(M.Report.target == f"product:{rid}", M.Report.status.in_(("open", "escalated"))).order_by(M.Report.at.desc()).limit(20))]
+    if same: acts.append({"key": "copy", "name": "It is a copy: hide it"})
+    if i.state in ("live", "hidden", "waiting"): acts.append({"key": "words", "name": "Correct the words or take out a picture", "fields": [{"key": "name", "name": "Name", "kind": "text", "value": p.title, "must": True}, {"key": "about", "name": "Words", "note": "Empty: as they are", "kind": "text", "value": p.desc if len(p.desc) <= 500 else ""},
+        *([{"key": "kind", "name": "Kind", "kind": "choice", "value": i.kind_id or "", "choices": [[x.id, x.name] for x in _kinds(db) if x.active]}]), *([{"key": "out", "name": "Take out a picture", "kind": "choice", "value": "", "choices": [[str(n + 1), f"Picture {n + 1}"] for n in range(len(i.pictures))]}] if len(i.pictures or []) > 1 else [])]})
+    if i.state == "live" and SA.where_of(db, a).all: acts.append({"key": "first", "name": "Show it under Chosen by our team"} if rid not in shown(db)["ids"] else {"key": "unfirst", "name": "Take it out of Chosen by our team"})
     return {"title": p.title, "tags": [i.state, *(["18+"] if i.age18 else []), *(["No return"] if i.no_return else [])], "place": {"state": s.state_code, "district": s.district}, "pictures": i.pictures, "facts": [["Store", "", s.name], ["Kind", "", k.name if k else "not set"], ["Price", "GST inside" if i.gst_included else "GST comes on top", _rs(p.price or None)], ["Printed price (MRP)", "", _rs(i.was)],
-            ["GST", "", "not set" if i.gst_bps is None else f"{i.gst_bps / 100:g}%"], ["Words", "", p.desc[:1000]], ["Opens another page", "", i.url or "no"], ["Reason last time", "", i.reason or ""]], "actions": [{"key": x, "name": n} for x, n in acts]}
+            ["GST", "", "not set" if i.gst_bps is None else f"{i.gst_bps / 100:g}%"], ["Words", "", p.desc[:1000]], ["Opens another page", "", i.url or "no"], ["Reason last time", "", i.reason or ""], *([["Open reports", "Decide them under Reports", f"{len(told)}: " + "; ".join(told)[:600]]] if told else []), *([["The same product in this store", "", ", ".join(same)[:400]]] if same else [])], "actions": acts}
+
+def _words(db: Session, s: S.ShopStore, i: S.ShopItem, p: M.Product, v: dict) -> list[str]:
+    """What our staff put right in a store's product. Never the price, the stock or a paper; no new picture, only one less."""
+    if set(v) - {"name", "about", "kind", "out"}: raise HTTPException(422, "Unknown field")
+    did = []; name, about = str(v.get("name") or "").strip(), str(v.get("about") or "").strip(); kid = v.get("kind")
+    if name and name != p.title:
+        if not 2 <= len(name) <= 120: raise HTTPException(422, "A name of 2 to 120 letters")
+        p.title = name; did.append("the name")
+    if about and about != p.desc.strip():
+        if len(about) > 4000: raise HTTPException(422, "At most 4000 letters")
+        p.desc = about; did.append("the words")
+    if kid and kid != i.kind_id:
+        k = db.get(S.ShopKind, str(kid)[:60])
+        if not k or not k.active: raise HTTPException(422, "Choose a kind from the list")
+        i.kind_id = k.id; did.append("the kind")
+    if v.get("out"):
+        n = str(v["out"])
+        if not n.isdigit() or not 1 <= int(n) <= len(i.pictures or []) or len(i.pictures) < 2: raise HTTPException(422, "Choose a picture. One has to stay")
+        i.pictures = [x for m, x in enumerate(i.pictures, 1) if m != int(n)]; p.preview_url = i.pictures[0]; did.append("a picture")
+    if not did: raise HTTPException(422, "Nothing was changed")
+    db.flush()
+    if i.state == "live" and (why := N.stop(db, s, i.kind_id)): raise HTTPException(409, f"Not saved. The store has to do this first: {why}")
+    if i.state == "live" and not N.brand_ok(db, s, i, p.title): raise HTTPException(409, "Not saved. The brand check comes first")
+    from .routes_shop_store import find_words
+    i.find = find_words(db, s, i, p); i.updated_at = M.now_ms(); return did
 
 @SA.act("products")
 def product_do(db: Session, a: M.User, rid: str, action: str, reason: str, values: dict) -> dict:
     i = db.get(I, rid, with_for_update=True, populate_existing=True); p = db.get(M.Product, rid); s = db.get(ST, i.store_id)
     if a.id in B.people_of(db, s, "products"): raise HTTPException(403, "Somebody else must decide about this store")      # nobody checks their own products
+    if action in ("first", "unfirst"): return choose(db, a, rid, action == "first")
+    if action in ("copy", "words"):
+        if action == "copy":
+            if not _twins(db, i): raise HTTPException(409, "There is no second one in the shop any more")
+            i.state, p.active, i.updated_at = "hidden", False, M.now_ms(); say, more, back = "One of two same products was hidden", "The other one stays in the shop", "Hidden. The other one stays, and the store may show this one again"
+        else: did = _words(db, s, i, p, values); say, more, back = "Our team corrected your product", ", ".join(did), "Saved: " + ", ".join(did)
+        for uid in B.people_of(db, s, "products"): B.tell(db, uid, say, f"{p.title}: {more}. {reason}", "ShopStoreProducts", s.id)
+        return {"said": back}
     if action == "yes" and (why := N.stop(db, s, i.kind_id)): raise HTTPException(409, f"Not yet. The store has to do this first: {why}")
     if action == "yes" and not N.brand_ok(db, s, i, p.title): raise HTTPException(409, "Not yet. The brand check comes first")
     to = {"yes": "live", "no": "refused", "block": "blocked", "free": "draft"}[action]
@@ -96,6 +145,52 @@ def product_do(db: Session, a: M.User, rid: str, action: str, reason: str, value
 @SA.tile
 def waiting(db: Session, a: M.User, w: SA.Where) -> dict:
     f = w.sql(ST.state_code, ST.district); n = db.scalar(select(func.count()).select_from(I).join(ST, ST.id == I.store_id).where(I.state == "waiting", *([f] if f is not None else []))); return {"name": "Products to check", "value": n, "note": "", "desk": "products"}
+
+
+def find(db: Session, a: M.User, q: str) -> list[dict]:
+    """Stores and products for the search of the whole panel: what this person may open on the Shop page, in their places only."""
+    if len(q.strip()) < 2 or not SA._may(db, a, "shop_stores"): return []
+    w = SA.where_of(db, a); f = w.sql(ST.state_code, ST.district); near = [f] if f is not None else []; opened = SA.live(db); out = []
+    if SA._shown(db, SA.DESKS["sellers"], opened):
+        out += [{"desk": "sellers", "id": s.id, "title": s.name, "sub": f"Store, {s.town or 'no place yet'}", "state": s.state} for s in db.scalars(select(ST).where(ST.state != "draft", or_(ST.name.icontains(q.strip(), autoescape=True), ST.id == q.strip()), *near).order_by(ST.name, ST.id).limit(10))]
+    if SA._shown(db, SA.DESKS["products"], opened):
+        out += [{"desk": "products", "id": i.product_id, "title": p.title, "sub": f"Product of {s.name}", "state": i.state} for i, p, s in db.execute(select(I, M.Product, ST).join(M.Product, M.Product.id == I.product_id).join(ST, ST.id == I.store_id)
+                .where(I.state != "draft", or_(and_(*(I.find.contains(x, autoescape=True) for x in q.lower().split()[:6])), I.product_id == q.strip()), *near).order_by(I.sold.desc(), I.product_id).limit(10))]
+    return out
+
+
+# ---------------------------------------------------------------- what buyers see first
+SORTS = [["sold", "Most sold"], ["stars", "Best stars"], ["new", "Newest"]]
+def shown(db: Session) -> dict:
+    r = db.get(M.KV, ("shop", "shown")); v = r.value if r and isinstance(r.value, dict) else {}
+    return {"ids": [x for x in v.get("ids") or [] if isinstance(x, str)][:24], "sort": v.get("sort") if v.get("sort") in ("stars", "new") else "sold"}
+def choose(db: Session, a: M.User, pid: str, yes: bool, to: int | None = None) -> dict:
+    """Into the list, out of it, or to another place in it. Nobody pays for this: paid places are the banners, marked Sponsored."""
+    if not SA.where_of(db, a).all: raise HTTPException(403, "This list is about all of India, and your access covers some places only")
+    r = kv_lock(db, "shop", "shown"); ids = [x for x in (r.value or {}).get("ids") or [] if x != pid]
+    if yes:
+        if to is None and len(ids) >= 24: raise HTTPException(409, "24 products are the most. Take one out first")
+        ids.insert(len(ids) if to is None else max(0, to), pid)
+    r.value = {**(r.value or {}), "ids": ids}; return {"said": "It is in the list" if yes else "Taken out of the list"}
+@SA.desk("chosen", "What buyers see first", area="shop_stores", group="Products", by_place=False)
+def chosen(db: Session, a: M.User, q: SA.Ask) -> dict:
+    v = shown(db); got = {i.product_id: (i, p, s) for i, p, s in db.execute(select(I, M.Product, ST).join(M.Product, M.Product.id == I.product_id).join(ST, ST.id == I.store_id).where(I.product_id.in_(v["ids"])))} if v["ids"] else {}
+    rows = [(n, *got[x]) for n, x in enumerate(v["ids"], 1) if x in got and q.q.lower() in f"{got[x][1].title} {got[x][2].name}".lower()]
+    return {"note": "Chosen by our team, in this order, on the first page of the shop. To add one: open it under Products. Nobody pays for it. " + ("" if SA.live(db, "shopPicks") else "Buyers don't see it yet: the switch Chosen by our team is off."),
+            "head": ["Place", "Product", "Store", "Buyers see it"], "rows": [{"id": i.product_id, "cells": [n, p.title, s.name, i.state == "live" and p.active and s.state in ("open", "paused")], "on": i.state == "live"} for n, i, p, s in rows], "next": None,
+            "settings": [{"key": "sort", "name": "How lists are sorted when the buyer chose nothing", "note": "Also the first page", "kind": "choice", "value": v["sort"], "choices": SORTS}]}
+@SA.save("chosen")
+def chosen_save(db: Session, a: M.User, v: dict) -> None:
+    if v.get("sort") not in [k for k, _ in SORTS]: raise HTTPException(422, "Choose one from the list")
+    r = kv_lock(db, "shop", "shown"); r.value = {**(r.value or {}), "sort": v["sort"]}
+@SA.one("chosen")
+def chosen_one(db: Session, a: M.User, rid: str) -> dict | None:
+    ids = shown(db)["ids"]; p = db.get(M.Product, rid) if rid in ids else None
+    if not p: return None
+    n = ids.index(rid); return {"title": p.title, "place": {}, "facts": [["Place in the list", "", n + 1]], "actions": [*([{"key": "up", "name": "One up"}] if n else []), *([{"key": "down", "name": "One down"}] if n < len(ids) - 1 else []), {"key": "out", "name": "Take it out"}]}
+@SA.act("chosen")
+def chosen_do(db: Session, a: M.User, rid: str, action: str, reason: str, v: dict) -> dict:
+    n = shown(db)["ids"].index(rid); return choose(db, a, rid, False) if action == "out" else {**choose(db, a, rid, True, n + (1 if action == "down" else -1)), "said": "Moved"}
 
 
 # ---------------------------------------------------------------- the tree of kinds

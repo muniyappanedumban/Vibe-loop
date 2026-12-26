@@ -3,9 +3,11 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { ApprovalPending, api, useApi, useSettingsChanged } from '../api';
+import { Off } from '../TurnOn';
 import { ask } from '../Ask';
 import { pageWords, rupee, seenBy, toPaise, WAY, type Cash, type PayKind } from '../joinModel';
 import { LinePicker, type MediaLine } from './MoneyReview';
+import { WorkLine, useUrgentFirst } from './WorkMeta';
 
 type Req = { id: string; ticket: string; orderId: string; orderAmount: number | null; orderKind: string | null; reason: string; note?: string; status: string; message?: string | null; waiting?: boolean; at: number; refund: { amount: number; status: string } | null };
 type Pause = { what: string; paused: boolean; by?: string; at?: number; reason?: string };
@@ -31,13 +33,13 @@ function Decide({ x, done }: { x: Req; done: (msg: string) => void }) {
 }
 
 export function RefundRequests({ changed }: { changed: () => void }) {
-  const { Card, Gate, Pill } = KIT; const [status, setStatus] = useState('open'); const [open, setOpen] = useState(''); const [msg, setMsg] = useState('');
+  const { Card, Gate, Pill } = KIT; const first = useUrgentFirst('refundasks'); const [status, setStatus] = useState('open'); const [open, setOpen] = useState(''); const [msg, setMsg] = useState('');
   const r = useApi<Req[]>(`/admin/money/refund-requests?status=${status}`);
   return <Card title="Refund requests" extra={<select aria-label="Which requests" value={status} onChange={e => { setStatus(e.target.value); setOpen(''); }}><option value="open">Waiting</option><option value="actioned">Approved</option><option value="closed">Refused</option><option value="all">All</option></select>}>
     {msg ? <p className="small" role="status">{msg}</p> : null}
-    <Gate rs={[r]}>{() => r.data!.length ? <>{r.data!.map(x => <div key={x.id} className="mt">
+    <Gate rs={[r]}>{() => r.data!.length ? <>{first(r.data!, x => x.status === 'requested' && x.id).map(x => <div key={x.id} className="mt">
       <div className="row"><b>{x.ticket}</b><span>{words(x.reason)}</span><span className="muted small">{x.orderAmount === null ? 'order not found' : rs(x.orderAmount)} · {words(x.orderKind ?? '')} · {when(x.at)}</span><Pill tone={x.status === 'failed' ? 'coral' : x.status === 'refunded' ? 'mint' : 'amber'}>{x.waiting ? 'waiting for a second person' : x.status === 'approved' ? 'approved, not paid back yet' : x.status}</Pill>
-        {x.status === 'requested' ? <button className="btn sm ghost" aria-expanded={open === x.id} onClick={() => setOpen(open === x.id ? '' : x.id)}>{open === x.id ? 'Close' : 'Decide'}</button> : null}</div>
+        {x.status === 'requested' ? <button className="btn sm ghost" aria-expanded={open === x.id} onClick={() => setOpen(open === x.id ? '' : x.id)}>{open === x.id ? 'Close' : 'Decide'}</button> : null}</div>{x.status === 'requested' ? <WorkLine q="refundasks" id={x.id} at={x.at} label={x.ticket} /> : null}
       {open === x.id ? <Decide x={x} done={m => { setMsg(m); setOpen(''); r.reload(); changed(); }} /> : null}</div>)}</> : <p className="empty">{status === 'open' ? 'Nobody is waiting for a refund decision.' : 'None.'}</p>}</Gate>
   </Card>;
 }
@@ -58,11 +60,11 @@ export function MoneyPauses({ more = false }: { /** the times, the ways to pay a
   const flip = async (key: string, on: boolean, name: string) => { if (!base) return; const reason = await why(on ? `Hide “${name}” from everybody? Receipts, refunds and what people already paid for stay. Why?` : `Show “${name}” to everybody? Why?`); if (reason) await run(() => api(`/admin/config/base?why=${encodeURIComponent(reason)}`, { method: 'PUT', body: { ...base, features: { ...(base.features ?? {}), [key]: !on } } }), `${name}: ${on ? 'hidden' : 'shown'}`); };
   if (!more) return <Card title="What people can pay for" extra={d ? <Pill tone={d.main ? 'mint' : 'gray'}>{d.main ? 'payments on' : 'payments off'}</Pill> : null}>
     <p className="small muted">Off: no price, no button and no page for it anywhere. Receipts, refunds and what somebody already paid for stay.</p>{msg ? <p className="small" role="status">{msg}</p> : null}
-    {kinds.error ? <p className="small muted">{kinds.error}</p> : !d ? <p className="muted">Loading…</p> : <><div className="frow"><div className="grow"><b>All payments</b><div className="small muted">Off: nothing below can be paid.</div></div><Toggle label="All payments" on={d.main} disabled={busy || !base} onClick={() => void flip('payments', d.main, 'All payments')} /></div>
+    {kinds.error ? <Off r={kinds} /> : !d ? <p className="muted">Loading…</p> : <><div className="frow"><div className="grow"><b>All payments</b><div className="small muted">Off: nothing below can be paid.</div></div><Toggle label="All payments" on={d.main} disabled={busy || !base} onClick={() => void flip('payments', d.main, 'All payments')} /></div>
       {d.kinds.map(k => <div key={k.kind} className="frow"><div className="grow"><b>{k.name}</b>{k.amount === false || k.paused || k.some && !k.on ? <div className="small muted">{[k.paused && 'stopped for a problem', k.some && !k.on && 'open for some people or places', k.amount === false && 'no amount yet: free'].filter(Boolean).join(' · ')}</div> : null}</div><Toggle label={k.name} on={k.on} disabled={busy || !base} onClick={() => void flip(k.switch, k.on, k.name)} /></div>)}</>}</Card>;
   return <Card title="Times, ways to pay and stops" extra={d ? <Pill tone={d.main ? 'mint' : 'gray'}>{d.main ? 'payments on' : 'payments off'}</Pill> : null}>
     {msg ? <p className="small" role="status">{msg}</p> : null}
-    {kinds.error ? <p className="small muted">{kinds.error}</p> : !d ? <p className="muted">Loading…</p> : <><table className="tbl stack"><thead><tr><th>Kind</th><th>Who sees it</th><th>Ways open now</th><th>Page stays open</th><th /></tr></thead><tbody>{d.kinds.map(k => <tr key={k.kind}><td><b>{k.name}</b>{k.amount === false ? <div className="small muted">No amount yet</div> : null}</td>
+    {kinds.error ? <Off r={kinds} /> : !d ? <p className="muted">Loading…</p> : <><table className="tbl stack"><thead><tr><th>Kind</th><th>Who sees it</th><th>Ways open now</th><th>Page stays open</th><th /></tr></thead><tbody>{d.kinds.map(k => <tr key={k.kind}><td><b>{k.name}</b>{k.amount === false ? <div className="small muted">No amount yet</div> : null}</td>
         <td className="small">{seenBy(d.main, k)}{k.people != null ? <div className="muted">{k.people.toLocaleString('en-IN')} people</div> : null}</td>
         <td className="small">{k.ways ? [...k.ways.map(w => WAY[w] ?? w), ...(d.cash?.some(c => c.what === (k as { cash?: string }).cash && c.on && c.most > 0) ? ['Cash'] : [])].join(', ') || <b>None: nobody can pay</b> : '–'}</td><td className="small">{pageWords(k.page)}</td>
         <td><button className="btn sm ghost" aria-expanded={open === k.kind} onClick={() => setOpen(open === k.kind ? '' : k.kind)}>{open === k.kind ? 'Close' : 'Change'}</button></td></tr>)}</tbody></table>

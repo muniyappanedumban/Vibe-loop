@@ -11,7 +11,8 @@ test('a profile carries its person, and only a profile does', () => {
   assert.deepEqual(searchParams('home', { id: 'u1' }), { tab: 'all' });
 });
 test('the screen starts from the route and sends the author on every ask', () => {
-  assert.match(s, /useState\(String\(route\?\.params\?\.tab \?\? 'all'\)\)/); assert.match(s, /useState\(String\(route\?\.params\?\.author \?\? ''\)\)/);
+  assert.match(s, /const place = route\?\.params\?\.tab \|\| route\?\.params\?\.author \? null : 'SearchAll'; const kv = useKept\(place, \{ q: '', tab: String\(route\?\.params\?\.tab \?\? 'all'\) \}\);/);   // the kept tab never wins over the one the link asked for
+  assert.match(s, /useState\(String\(route\?\.params\?\.author \?\? ''\)\)/);
   assert.equal((s.match(/\$\{author \? `&author=\$\{encodeURIComponent\(author\)\}` : ''\}/g) ?? []).length, 2);
-  assert.match(s, /onPress=\{\(\) => setAuthor\(''\)\}/); assert.match(s, /\[q, priv, on, tries, tab, author\]/);
+  assert.match(s, /onPress=\{\(\) => setAuthor\(''\)\}/); assert.match(s, /\[q, priv, on, tries, tab, author, bySort\]/);
 });

@@ -18,6 +18,10 @@ def on(db: Session | None) -> bool:
 
 def reach(n: int) -> int | None: return None if n < SG.FLOOR else n // SG.STEP * SG.STEP
 
+def few(db: Session, n: int) -> int | None:
+    """A count of people anywhere else in the ads tools: the same rule as in the report. None where too few."""
+    return reach(n) if on(db) else n
+
 def campaigns(db: Session, ids: list[str]) -> dict[str, dict]:
     """{campaign: reach, reachNote, impressions, clicks, ctr, views, completions, completionRate, byDay}; None where too few. Three queries for any number of campaigns."""
     E = A.AdEvent; seen = (E.campaign_id.in_(ids), E.kind == "impression"); heads = func.count(func.distinct(E.user_id)); out = {}

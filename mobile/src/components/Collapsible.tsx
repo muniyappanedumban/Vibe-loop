@@ -1,3 +1,4 @@
+import { turn } from '../lib/rtl';
 import { vsp } from '../theme/tokens';
 import { LAYOUT_MS } from '../theme/motionTokens';
 // One shared section format for long screens in Glow, Hush and chats (owner 30 Nov). Grown from Blueprint's ExpandB.
@@ -47,7 +48,7 @@ export function CollapsibleSection({ screen, id, index, title: given, own, summa
         hitSlop={4} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', paddingHorizontal: vsp(4), paddingVertical: vsp(10), gap: 8 }}>
         {ruleIcon ? <Icon name={ruleIcon} size={20} color={soft} /> : null}<Text style={[T.h3, { flex: 1, color: ink }]} numberOfLines={2}>{title}</Text><RulesButton k={`${screen}.${id}`} color={soft} />
         {summary != null ? <Text style={[T.small, { color: soft }]} numberOfLines={1}>{summary}</Text> : null}
-        <View style={{ transform: [{ rotate: chevronTurn(open) }] }}><Icon name="chevron" size={18} color={soft} /></View>
+        <View style={{ transform: [{ rotate: turn(chevronTurn(open)) }] }}><Icon name="chevron" size={18} color={soft} /></View>
       </Pressable>}
       {open ? <View>{kids}</View> : null}
     </View>

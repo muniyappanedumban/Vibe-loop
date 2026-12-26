@@ -1,3 +1,4 @@
+import { sayWith } from '../../lib/sayWith';
 import { withParams } from '../../components/RouteGuard';
 import { vfs, vsp } from '../../theme/tokens';
 import { isSimple } from '../../lib/simple';
@@ -25,13 +26,15 @@ import { isDark } from '../../theme/appearance';
 import { R, S } from '../../theme/tokens';
 import { CC } from '../theme';
 import { VideoClip } from '../../components/VideoClip';
+import { StoryLine } from '../../components/StoryLine';
 import { ChatIcon, ChatIconName } from '../ChatIcon';
 import { BubbleMoji } from '../BubbleMojiView';
 import { CHAT_REACTIONS } from '../bubblemoji';
 import { absUrl, useMediaViewer } from '../media';
 import { dmWith, mayGoPlain, sealBy } from '../sealGate';
-import { chat, normStatus, Status, useChat } from '../useChat';
+import { chat, normStatus, Status, useChat, useChatParts } from '../useChat';
 import { CAvatar, CBtn, CCard, CHeader, CIconBtn, CInput, CScreen, CToggle, ct, useCToast, when } from '../ui';
+import { FieldRow } from '../../components/FieldRow';
 import { MoodShareButton, MoodInsightsCard } from '../MoodExtras';
 import { VoicePlayer } from '../VoiceNote';
 import { MoodReplies } from '../MoodReplies';
@@ -46,11 +49,10 @@ const hoursText = (n: number) => n === 1 ? $t("app.chat.screens.Mood.1_hour", "1
 const STAGE = '#0B1214';
 
 function Sheet({ open, onClose, children }: { open: boolean; onClose: () => void; children: React.ReactNode }) {
-  const ins = useSafeAreaInsets();
   return <MoModal visible={open} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
     <View style={{ flex: 1, justifyContent: 'flex-end' }}>
       <Pressable style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(5,15,20,.55)' }} onPress={onClose} accessibilityRole="button" accessibilityLabel={$t("app.chat.screens.Mood.close", "Close")} />
-      <View accessibilityViewIsModal style={{ backgroundColor: CC.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: vsp(18), paddingBottom: ins.bottom + 18, gap: S.md, maxHeight: '80%', width: '100%', maxWidth: 560, alignSelf: 'center' }}>{children}</View>
+      <View accessibilityViewIsModal style={{ backgroundColor: CC.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: vsp(18), gap: S.md, maxHeight: '80%', width: '100%', maxWidth: 560, alignSelf: 'center' }}>{children}</View>
     </View></MoModal>;
 }
 /** Red, readable on both themes. */
@@ -59,7 +61,7 @@ export function RedBtn({ title, icon, onPress, disabled }: { title: string; icon
   const sky = useSkyline('hush');   // R190 full rebuild: Skyline danger pill
   return <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ disabled: !!disabled }}
     style={({ pressed }) => ({ minHeight: sky ? 50 : 52, borderRadius: sky ? sky.radius.pill : 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: vsp(16), backgroundColor: dark ? '#3A1C1A' : '#FDEAE7', opacity: disabled ? 0.5 : pressed ? 0.75 : 1 })}>
-    {icon ? <ChatIcon name={icon} size={19} color={fg} fill="transparent" /> : null}<Text maxFontSizeMultiplier={1.4} style={{ color: fg, fontWeight: '700', fontSize: vfs(16) }}>{title}</Text></Pressable>;
+    {icon ? <ChatIcon name={icon} size={19} color={fg} fill="transparent" /> : null}<Text maxFontSizeMultiplier={1.4} style={{ flexShrink: 1, color: fg, fontWeight: '700', fontSize: vfs(16) }}>{title}</Text></Pressable>;
 }
 function Note({ icon, title, text, btn, onPress }: { icon: ChatIconName; title: string; text: string; btn: string; onPress: () => void }) {
   return <View style={{ flex: 1, minHeight: 360, alignItems: 'center', justifyContent: 'center', gap: S.sm, paddingHorizontal: vsp(24) }}><ChatIcon name={icon} size={34} color={CC.inkSoft} fill="transparent" />
@@ -67,7 +69,7 @@ function Note({ icon, title, text, btn, onPress }: { icon: ChatIconName; title: 
 }
 
 function StatusViewInner({ navigation, route }: any) {
-  const id: string | undefined = route?.params?.id; const ins = useSafeAreaInsets(); const focused = useIsFocused(); const st = useChat(); const { toast, show } = useCToast();
+  const id: string | undefined = route?.params?.id; const ins = useSafeAreaInsets(); const focused = useIsFocused(); const st = useChatParts('statuses'); const { toast, show } = useCToast();
   const moRep = useMotion('hush.report_sent'); const [reported, setReported] = useState(0); const circleOn = useFeature('moodCircle'); const repliesOn = useFeature('moodReplies');
   // The list has it, or it is asked for by itself (a link, Glow, an older one). The answer also has a fresh link to the file.
   const [got, setGot] = useState<Status | null>(null); const [gone, setGone] = useState<'ended' | 'net' | null>(null);
@@ -78,19 +80,17 @@ function StatusViewInner({ navigation, route }: any) {
   const kind = !v ? 'none' : !v.media ? 'words' : (v.media.kind as string) === 'audio' || /^audio\//.test(v.media.mime ?? '') ? 'audio' : v.media.kind;
   const same = v ? together(st.statuses, v) : []; const at = v ? same.findIndex(x => x.id === v.id) : 0;
 
-  const [pct, setPct] = useState(0); const [held, setHeld] = useState(false); const [ready, setReady] = useState(false); const [bad, setBad0] = useState(false); const [why, setWhy] = useState<Fault>('net'); const [tries, setTries] = useState(0);
+  const [ran, setRan] = useState(false); const [fromStart, setFromStart] = useState(0); const [held, setHeld] = useState(false); const [ready, setReady] = useState(false); const [bad, setBad0] = useState(false); const [why, setWhy] = useState<Fault>('net'); const [tries, setTries] = useState(0);
   const hp = useHushPrefs(x => x.prefs); const heartOn = useConfig((x: any) => gestureOn(x.cfg.features.chatDoubleTap, true)) && hp.doubleTap !== false;
   const tapAt = useRef(0); const tapWait = useRef<ReturnType<typeof setTimeout> | null>(null); useEffect(() => () => { if (tapWait.current) clearTimeout(tapWait.current); }, []);
   const [sheet, setSheet] = useState<'views' | 'delete' | 'more' | null>(null); const [r, setR] = useState(''); const [reacted, setReacted] = useState<number | null>(null); const [h, setH] = useState(0);
   const [views, setViews] = useState<{ count: number; hidden?: boolean; reactions: number; items: any[] } | null>(null); const [awake, setAwake] = useState(true); const pic = useMediaViewer(); const w = useRef(1);
   useEffect(() => { const s = AppState.addEventListener('change', x => setAwake(x === 'active')); return () => s.remove(); }, []);
-  useEffect(() => { setPct(0); setReady(false); setBad(false); setReacted(null); setR(''); setViews(null); }, [id]);
+  useEffect(() => { setRan(false); setReady(false); setBad(false); setReacted(null); setR(''); setViews(null); }, [id]);
   const finder = useSwitch('storyFinder'); const known = v?.id; const loadViews = () => call<any>('GET', `/status/${known}/viewers`).then(setViews).catch(() => {});
   useEffect(() => { if (!known || !online()) return; if (mine) loadViews(); else call('POST', `/status/${known}/view`).catch(() => {}); }, [known, mine]);
   const plays = !!v && gone !== 'ended' && focused && awake && !held && !sheet && !r && !bad && !pic.isOpen && (kind === 'words' || (kind === 'image' && ready));
-  useEffect(() => { if (!plays) return; const t = setInterval(() => setPct(x => Math.min(1, x + 0.1 / 6)), 100); return () => clearInterval(t); }, [plays, id]);
-  const go = (d: 1 | -1) => { const n = v && step(st.statuses, v, d); if (n) navigation.setParams({ id: n.id }); else if (d === 1 && !mine) navigation.goBack(); else setPct(d === 1 ? 1 : 0); };
-  useEffect(() => { if (pct >= 1 && (!mine || (v && step(st.statuses, v, 1)))) go(1); }, [pct >= 1]);      // my own last one stays open: its buttons are what I came for
+  const go = (d: 1 | -1) => { const n = v && step(st.statuses, v, d); if (n) navigation.setParams({ id: n.id }); else if (d === 1 && !mine) navigation.goBack(); else { setRan(d === 1); if (d !== 1) setFromStart(x => x + 1); } };      // my own last one stays open: its buttons are what I came for
   const setBad = (b: boolean) => { setBad0(b); setWhy('net'); if (b && v?.media?.url) whyNot(absUrl(v.media.url)).then(setWhy); };   // 404/403 are not a network problem
   const again = () => { setBad(false); setReady(false); setTries(x => x + 1); fresh(); };
 
@@ -122,7 +122,7 @@ function StatusViewInner({ navigation, route }: any) {
   const d = dayOf(v.at, Date.now()); const time = dateTime(v.at, { hour: '2-digit', minute: '2-digit', hour12: false });
   const day = d === 'today' ? $t("app.chat.screens.Mood.today", "Today") : d === 'yesterday' ? $t("app.chat.screens.Mood.yesterday", "Yesterday") : date(v.at, { day: 'numeric', month: 'short' });
   const sub = [`${day}, ${time}`, v.city, mine ? audienceName(v.audience) : null].filter(Boolean).join(' · ');
-  const l = left(v.expiresAt, Date.now()); const ends = l ? `${$t("app.chat.screens.Mood.ends_in", "Ends in")} ${l.unit === 'hours' ? hoursText(l.n) : `${l.n} ${$t("app.chat.screens.Mood.min", "min")}`}` : '';
+  const l = left(v.expiresAt, Date.now()); const ends = l ? sayWith($t('app.chat.screens.Mood.ends_in', "Ends in {x}"), l.unit === 'hours' ? hoursText(l.n) : `${l.n} ${$t("app.chat.screens.Mood.min", "min")}`) : '';
   const seen = !views ? $t("app.chat.screens.Mood.views", "Views") : views.hidden && !views.count ? $t("app.chat.screens.Mood.views_are_off", "Views are off") : !views.count ? $t("app.chat.screens.Mood.no_views_yet", "No views yet") : views.count === 1 ? $t("app.chat.screens.Mood.1_view", "1 view") : `${views.count} ${$t("app.chat.screens.Mood.views_many", "views")}`;
   // CALLS_15DEC #22: double tap the middle for a heart (the chats' own switch: features.chatDoubleTap and the person's Hush setting); it never replaces a reaction already chosen
   const pressOne = (x: number, w: number) => { if (x < w * 0.28) go(-1); else if (x > w * 0.72) go(1); else if (kind === 'image' && ready) pic.open({ uri: v.media!.url, kind: 'image', caption: v.text || undefined }); };
@@ -135,14 +135,14 @@ function StatusViewInner({ navigation, route }: any) {
     <View style={{ flex: 1, backgroundColor: CC.bg }}><KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, paddingTop: ins.top + 8, paddingBottom: ins.bottom + 16, paddingHorizontal: vsp(16), gap: S.md, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
         <View style={{ flexDirection: 'row', gap: 4 }} accessible accessibilityLabel={`${at + 1} / ${same.length}`}>{same.map((x, i) => <View key={x.id} style={{ flex: 1, height: 3, borderRadius: 2, backgroundColor: CC.line, overflow: 'hidden' }}>
-          <View style={{ height: 3, backgroundColor: CC.ink, width: `${(i < at ? 1 : i > at ? 0 : kind === 'video' || kind === 'audio' ? 1 : pct) * 100}%` }} /></View>)}</View>
+          {i > at ? null : i < at ? <View style={{ height: 3, backgroundColor: CC.ink }} /> : <StoryLine id={`${id}:${fromStart}`} runs={plays} part={() => 0.1 / 6} onEnd={() => go(1)} full={ran || kind === 'video' || kind === 'audio'} style={{ height: 3, backgroundColor: CC.ink }} />}</View>)}</View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <CIconBtn size={44} name="back" label={$t("app.chat.screens.Mood.back", "Back")} onPress={back} /><CAvatar name={by.name} h={by.hue ?? 190} uri={by.avatar} size={44} />
           <View style={{ flex: 1 }}><Text style={[ct.h3, { color: CC.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} accessibilityRole="header">{by.name}</Text><Text style={[ct.small, { color: CC.inkSoft }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{sub}</Text></View>
           {mine ? <CIconBtn size={44} name="gear" label={$t("app.chat.screens.Mood.mood_settings", "Mood settings")} onPress={() => navigation.navigate('MoodSettings')} /> : <CIconBtn size={44} name="more" label={$t("app.chat.screens.Mood.more", "More")} onPress={() => setSheet('more')} />}
         </View>
         <View onLayout={e => { setH(e.nativeEvent.layout.height); w.current = e.nativeEvent.layout.width; }} style={{ flex: 1, minHeight: 300, borderRadius: R.lg, overflow: 'hidden', backgroundColor: dark ? STAGE : v.bg ?? CC.teal }}>
-          {kind === 'video' ? (h && !bad ? <VideoClip key={`${v.id}${tries}`} uri={absUrl(v.media!.url)} h={h} fit="contain" muted={false} seek player={{ hush: true, style: { top: 12 } }} active={focused && !sheet} onReady={() => setReady(true)} onError={() => setBad(true)} /> : null)
+          {kind === 'video' ? (h && !bad ? <VideoClip key={`${v.id}${tries}`} uri={absUrl(v.media!.url)} h={h} fit="contain" sound seek ctlTop={12} player={{ hush: true, style: { top: 12 } }} active={focused && !sheet} onReady={() => setReady(true)} onError={() => setBad(true)} /> : null)
             : <Pressable onPress={e => press(e.nativeEvent.locationX, w.current)} onLongPress={() => setHeld(true)} onPressOut={() => setHeld(false)} delayLongPress={200} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
                 accessibilityRole="imagebutton" accessibilityLabel={kind === 'image' ? $t("app.chat.screens.Mood.photo_mood", "Photo Mood") : v.text || $t("app.chat.screens.Mood.mood", "Mood")} accessibilityHint={$t("app.chat.screens.Mood.hold_to_pause", "Hold to pause")}
                 accessibilityActions={[{ name: 'increment', label: $t("app.chat.screens.Mood.next_mood", "Next Mood") }, { name: 'decrement', label: $t("app.chat.screens.Mood.previous_mood", "Previous Mood") }]} onAccessibilityAction={e => go(e.nativeEvent.actionName === 'increment' ? 1 : -1)}>
@@ -165,7 +165,7 @@ function StatusViewInner({ navigation, route }: any) {
         {mine ? <RedBtn icon="trash" title={$t("app.chat.screens.Mood.delete_mood", "Delete Mood")} disabled={deleting} onPress={() => setSheet('delete')} /> : <>
           {v.canReact !== false ? <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>{CHAT_REACTIONS.map(m => <Pressable key={m} accessibilityRole="button" accessibilityLabel={`${$t("app.chat.screens.Mood.react", "React")} ${m}`} accessibilityState={{ selected: reacted === m }} onPress={() => react(m)}
             style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: reacted === m ? CC.tealSoft : 'transparent' }}><BubbleMoji id={m} size={34} /></Pressable>)}</View> : null}
-          {v.canReply !== false ? <Mo motionKey="glow.r72_blinks_stories_reply_to_blink_sent" trigger={replied}><View style={{ flexDirection: 'row', gap: S.sm }}><View style={{ flex: 1 }}><CInput placeholder={$t("app.chat.screens.Mood.reply_privately", "Reply privately")} value={r} onChangeText={setR} maxLength={1000} /></View><CBtn title={$t("app.chat.screens.Mood.send", "Send")} disabled={!r.trim() || sending} onPress={reply} /></View></Mo> : null}</>}
+          {v.canReply !== false ? <Mo motionKey="glow.r72_blinks_stories_reply_to_blink_sent" trigger={replied}><FieldRow><View style={{ flex: 1 }}><CInput placeholder={$t("app.chat.screens.Mood.reply_privately", "Reply privately")} value={r} onChangeText={setR} maxLength={1000} /></View><CBtn title={$t("app.chat.screens.Mood.send", "Send")} disabled={!r.trim() || sending} onPress={reply} /></FieldRow></Mo> : null}</>}
       </ScrollView></KeyboardAvoidingView>
 
       <Sheet open={sheet === 'delete'} onClose={() => { if (!busy.current) { setSheet(null); setFailed(false); } }}>

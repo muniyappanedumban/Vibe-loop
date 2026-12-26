@@ -76,6 +76,12 @@ PARTS: dict[str, tuple[str, str, str]] = {
     "shopReturns": ("Returns without a fault", "Changed my mind or wrong size: within the product's return days, never for a product without return.", "Ways to buy"),
     "shopHubs": ("Quick-delivery hubs", "A branch marked as a hub keeps its own stock for quick orders; stock moves between hubs.", "Who sells"),
     "shopSuppliers": ("Suppliers and stock orders", "A store keeps its suppliers, orders stock from them and counts what came in.", "Who sells"),
+    "kiranaCatalogue": ("Starter list for small shops", "A small shop ticks items from the admin's list and adds its own prices.", "Who sells"),
+    "groupBuy": ("Group buy", "Neighbours gather for one product until the store's count is reached; each then buys in their own order.", "Ways to buy"),
+    "shopCounter": ("Shop counter in Hush", "A customer opens a chat with a store; the store sends a bill of its own products to put in the cart.", "Ways to buy"),
+    "multiStop": ("One trip, many stops", "A Lift driver's own trip that takes parcels sees shop deliveries on its way.", "Delivery"),
+    "homeTrust": ("Helper record", "Customers see a helper's finished visits and real stars before booking.", "Who sells"),
+    "shopHero": ("Trusted nearby", "A badge for helpers with the admin's lowest finished visits and stars.", "Who sells"),
     "shopReturnPickup": ("Return pickup and restock", "After the store agrees to a return: how the product comes back, and back on the shelf when it is fine.", "Ways to buy"),
     "shopGifts": ("Gift cards", "Buy shop credit for yourself or send it to someone. It pays shop orders.", "Ways to buy"),
     "parcelProof": ("Parcel proof", "A pick-up code, photos at pick-up and at the door, and who took it.", "Ways to deliver"),
@@ -93,6 +99,7 @@ PARTS: dict[str, tuple[str, str, str]] = {
     "shopCombos": ("Combos", "Several products at one price.", "Ways to buy"),
     "shopBulk": ("Large orders", "A lower price for many pieces.", "Ways to buy"),
     "shopVoice": ("Order by voice", "Say what you need.", "Ways to buy"),
+    "shopPicks": ("Chosen by our team", "Products our team chose, in their own row on the first page of the shop. Nobody pays for it.", "Ways to buy"),
     "shopCompare": ("Compare", "Two or three products side by side.", "Ways to buy"),
     "shopNear": ("Shops near me", "Shops near the person, on a list and on the map.", "Ways to buy"),
     "shopVideos": ("Products in videos and posts", "People choose whether they see products in videos and posts.", "Ways to buy"),
@@ -204,6 +211,10 @@ class Desk:
     one: Callable | None = None; act: Callable | None = None; save: Callable | None = None; also: str | None = None
 
 DESKS: dict[str, Desk] = {}; TILES: list[Callable] = []
+# Desks where rows wait for our staff, and the tabs that show them ("" = the tab it opens with). Priority, owner and due date can be kept there (work_meta.py).
+WORK = {"sellers": ("", "waiting", "look"), "products": ("", "waiting"), "drivers": ("", "waiting"), "lift-vehicles": ("", "waiting"), "home-helpers": ("", "prices"), "listings": ("",), "brands": ("",),
+        "banner-waiting": ("", "today", "yesterday", "older"), "hygiene": ("", "sent", "appeal", "late"), "reviews": ("", "waiting", "reported"), "false-reviews": ("",), "warnings": ("", "open"),
+        "help-now": ("",), "driver-help": ("",), "late-parcels": ("", "way")}
 
 def desk(key: str, name: str, *, area: str, group: str | None = None, part: str = MASTER, by_place: bool = True, busy: Callable | None = None, also: str | None = None):
     """also: a second right the desk needs (papers); without it the desk isn't in the list. by_place=False: the rows have no place, so only staff for all of India open it. busy(db): still shown while the shop is off."""
@@ -246,6 +257,13 @@ def home(a: M.User = Depends(perm()), db: Session = Depends(get_db)):
             "where": {"states": w.states, "districts": w.districts}}
 
 
+def waiting(db: Session, a: M.User) -> list[dict]:
+    """For the admin's first page (work_meta.home): how many wait at each desk this person may open. The same numbers as on the shop's own first page."""
+    if not live(db): return []
+    w = where_of(db, a); tiles = [t for f in TILES if (t := f(db, a, w)) and t.get("desk") in WORK and _may(db, a, (d := DESKS[t["desk"]]).area) and (d.by_place or w.all) and _shown(db, d, True)]
+    return [{"key": f"shop-{t['desk']}", "name": f"Shop: {t['name']}", "page": "shop", "n": int(t["value"] or 0)} for t in tiles]
+
+
 # perm() at the door of each: staff only, whatever a desk does later; the right of the desk's own area is asked inside (_staff)
 @router.get("/admin/shop/desks/{key}")
 def read(key: str, request: Request, q: str = Query("", max_length=80), state: str = Query("", max_length=4), district: str = Query("", max_length=90), tab: str = Query("", max_length=30),
@@ -253,7 +271,7 @@ def read(key: str, request: Request, q: str = Query("", max_length=80), state: s
     if key not in DESKS: raise HTTPException(404, "Not found")
     a = _staff(db, request, u, DESKS[key].area, False); d, w = _find(db, key, a)
     if (state or district) and not (w.covers(state or district.split(":")[0], district or None) or (not district and any(x.startswith(state + ":") for x in w.districts))): raise HTTPException(403, "Your access doesn't cover this place")
-    return {"key": key, "name": d.name, "canChange": _may(db, a, d.area, True), "opens": d.one is not None, "byPlace": d.by_place, **d.read(db, a, Ask(w, q.strip(), state, district, tab, after, limit))}
+    return {"key": key, "name": d.name, "canChange": _may(db, a, d.area, True), "opens": d.one is not None, "byPlace": d.by_place, "work": tab in WORK.get(key, ()), **d.read(db, a, Ask(w, q.strip(), state, district, tab, after, limit))}
 
 
 def _row(db: Session, d: Desk, w: Where, a: M.User, rid: str) -> dict:

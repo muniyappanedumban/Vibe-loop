@@ -2,12 +2,13 @@
 import { cardLines } from './cardLines';
 import type { Look, Op } from './designKinds';
 import { CARD_W } from './recipeCard';
+import { dateTime } from './locale';
 
 export type Way = 'chat' | 'pdf' | 'docx' | 'png' | 'link';
 export type CallSummary = { id: string; convId: string; title: string; group: boolean; media: 'audio' | 'video'; at: number; secs: number; people: string[]; points: string[]; todos: { who: string | null; text: string }[];
   ways: Way[]; somebodySaidNo: boolean; keptUntil: number; linkDays: number; link: { until: number; mine: boolean } | null };
 export type Words = { said: string; todo: string; note: string };
-export const day = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+export const day = (t: number) => dateTime(new Date(t), { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 export const todoLine = (t: { who: string | null; text: string }) => (t.who ? `${t.who}: ${t.text}` : t.text);
 const MOST = 3900;      // a chat message holds 4000
 

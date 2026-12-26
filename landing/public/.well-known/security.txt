@@ -1,0 +1,5 @@
+# Found a security problem in LoopVib? Tell us here. Please do not share it publicly first.
+Contact: https://loopvib.com/contact
+Expires: 2027-12-01T00:00:00.000Z
+Preferred-Languages: en, ta, hi
+Canonical: https://loopvib.com/.well-known/security.txt

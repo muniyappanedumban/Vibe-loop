@@ -8,8 +8,10 @@ import { Card } from '../components/CompactCard';
 import { ApiError, moduleCall } from '../lib/api';
 import { t as $t, useConfig, useSwitch } from '../lib/config';
 import { rupees } from '../lib/billPreview';
-import { downloadFile } from '../lib/downloadPdf';
+import { useFiles } from '../components/useFiles';
+import { adProblems, type AdProblem } from '../lib/adProblems';
 import { ageRows, bodyOf, canCopy, canEdit, changesOf, copyBody, deliveryRows, editOf, editProblem, lastAppeal, refused, type AdCamp, type Appeal, type Delivery, type Earned, type Seen, type Step } from '../lib/adMore';
+import { num, dateTime } from '../lib/locale';
 
 const call = moduleCall('ads'); const K = 'app.ads.more.'; const path = (id: string) => `/business/campaigns/${encodeURIComponent(id)}`;
 const said = (e: unknown) => e instanceof ApiError ? e.message : $t(K + 'net', 'That didn’t go through. Check your connection and try again.');
@@ -37,7 +39,7 @@ function Why({ id }: { id: string }) {
 function Who({ c }: { c: AdCamp }) {
   const q = useGet<Seen>(`${path(c.id)}/audience`), d = q.d, no = refused(c);
   const why: Record<string, string> = { token: $t(K + 'r_token', 'No valid view'), inactive: $t(K + 'r_inactive', 'Campaign wasn’t running'), session_cap: $t(K + 'r_cap', 'Shown too often in one visit'), no_impression: $t(K + 'r_seen', 'Ad wasn’t seen first') };
-  return <Part title={$t(K + 'who', 'Who saw your ad')}>{!d ? <Wait q={q} /> : <><Line a={$t(K + 'people', 'People')} b={typeof d.reach === 'number' ? d.reach.toLocaleString('en-IN') : d.reach} />
+  return <Part title={$t(K + 'who', 'Who saw your ad')}>{!d ? <Wait q={q} /> : <><Line a={$t(K + 'people', 'People')} b={typeof d.reach === 'number' ? num(d.reach, 3) : d.reach} />
     {ageRows(d).map(([k, v]) => <Line key={k} a={$t(K + 'age', 'Age {x}').replace('{x}', k)} b={v} />)}<Text style={T.small}>{d.note}</Text></>}
     {no.length ? <View style={{ marginTop: S.sm }}><Text style={T.h3}>{$t(K + 'free', 'Not counted or charged')}</Text>{no.map(([k, v]) => <Line key={k} a={why[k] ?? $t(K + 'r_other', 'Other')} b={v} />)}</View> : null}</Part>;
 }
@@ -57,7 +59,7 @@ function History({ id }: { id: string }) {
   const name: Record<string, string> = { name: $t(K + 'f_name', 'name'), objective: $t(K + 'f_goal', 'goal'), pricing: $t(K + 'f_price', 'kind of price'), budget: $t(K + 'f_budget', 'budget'), dailyCap: $t(K + 'f_daily', 'most in a day'), startAt: $t(K + 'f_start', 'start'), endAt: $t(K + 'f_end', 'end'), targeting: $t(K + 'f_people', 'people and places'), placements: $t(K + 'f_where', 'where it shows'), creative: $t(K + 'f_ad', 'the ad') };
   return <Part title={$t(K + 'history', 'What changed')}>{!q.d ? <Wait q={q} /> : !q.d.length ? <Text style={T.small}>{$t(K + 'no_history', 'Nothing has changed yet.')}</Text> : changesOf(q.d).slice(0, 20).map((v, i) => <View key={i} style={{ paddingVertical: vsp(6) }}>
     <Text style={T.body}>{v.action.replace(/_/g, ' ').replace(/^./, x => x.toUpperCase())}{v.changed?.length ? `: ${v.changed.map(k => name[k] ?? k).join(', ')}` : ''}</Text>
-    <Text style={T.small}>{v.by}, {new Date(v.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}{v.note ? `. ${v.note}` : ''}</Text></View>)}</Part>;
+    <Text style={T.small}>{v.by}, {dateTime(new Date(v.at), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}{v.note ? `. ${v.note}` : ''}</Text></View>)}</Part>;
 }
 function EditPart({ c, done, close }: { c: AdCamp; done: () => void; close: () => void }) {
   const [e, setE] = useState(() => editOf(c)), [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null); const no = editProblem(e);
@@ -75,8 +77,7 @@ function EditPart({ c, done, close }: { c: AdCamp; done: () => void; close: () =
 
 export function CampaignMore({ c, navigation, onChanged }: { c: AdCamp; navigation: any; onChanged: () => void }) {
   const on = useSwitch('adsSamePages'), sales = useSwitch('adsEarnings'), why = useSwitch('adsDelivery'), who = useSwitch('adworks.audienceReport'), appeals = useSwitch('adworks.appeals');
-  const [open, setOpen] = useState(c.status === 'rejected'), [edit, setEdit] = useState(false), [busy, setBusy] = useState(false), [msg, setMsg] = useState<string | null>(null);
-  if (!on) return null;
+  const [open, setOpen] = useState(c.status === 'rejected'), [edit, setEdit] = useState(false), [busy, setBusy] = useState(false), [msg, setMsg] = useState<string | null>(null); const files = useFiles(setMsg);
   const run = async (f: () => Promise<string | null>) => { setBusy(true); setMsg(null); try { setMsg(await f()); } catch (e) { setMsg(e instanceof Error ? e.message : said(e)); } finally { setBusy(false); } };
   const copy = () => run(async () => {      // the ads of the first one come along; one that can't is said, the copy itself stays
     const now = await call<AdCamp>('POST', '/business/campaigns', copyBody(c, Date.now())); let left = 0;
@@ -84,20 +85,39 @@ export function CampaignMore({ c, navigation, onChanged }: { c: AdCamp; navigati
     for (const a of ads) await call('POST', `/business/creatives/${encodeURIComponent(a.id)}/copy`, { campaignId: now.id }).catch(() => { left++; });
     navigation.push('BusinessCampaign', { id: now.id, ...(left ? { note: $t(K + 'copied_part', '{n} of the ads could not be copied. Add them again.').replace('{n}', String(left)) } : {}) }); return null; });
   const ran = !['draft', 'pending', 'changes', 'rejected'].includes(c.status);
-  return <View style={{ marginTop: S.md }}>
+  const problems = <AdProblems c={c} navigation={navigation} copy={on && canCopy(c) && !busy ? copy : undefined} again={onChanged} />;      // adProblemCards (OFF): also while the More part is off
+  if (!on) return problems;
+  return <View style={{ marginTop: S.md }}>{problems}
     <Card><Row icon="chart" title={$t(K + 'more', 'More about this campaign')} sub={open ? undefined : !ran ? $t(K + 'more_sub_new', 'Change it, copy it, see what changed') : $t(K + 'more_sub', 'Sales, who saw it, history, copy and the report')} onPress={() => setOpen(!open)} /></Card>
     {!open ? null : <>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.md }}>
         {canEdit(c) && !edit ? <Btn small title={$t(K + 'edit', 'Change it')} icon="text" disabled={busy} onPress={() => setEdit(true)} /> : null}
         {canCopy(c) ? <Btn small kind="ghost" title={$t(K + 'copy', 'Make a copy')} icon="copy" disabled={busy} onPress={copy} /> : null}
-        {ran ? <Btn small kind="ghost" title={$t(K + 'report', 'Save the report')} icon="download" disabled={busy} onPress={() => run(() => downloadFile(`${path(c.id)}/report.csv`, `campaign-${c.id}-report.csv`))} /> : null}
-      </View>
+        {ran ? <Btn small kind="ghost" title={$t(K + 'report', 'Save the report')} icon="download" disabled={busy || files.busy} onPress={() => { setMsg(null); void files.get(`${path(c.id)}/report.csv`, `campaign-${c.id}-report.csv`); }} /> : null}
+      </View>{files.note}
       {msg ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: S.sm }]}>{msg}</Text> : null}
       {edit && canEdit(c) ? <EditPart c={c} close={() => setEdit(false)} done={() => { setEdit(false); onChanged(); }} /> : null}
       {appeals && c.status === 'rejected' ? <AppealPart id={c.id} /> : null}
       {ran && sales ? <Sales id={c.id} /> : null}{ran && why ? <Why id={c.id} /> : null}{ran && who ? <Who c={c} /> : null}
       <History id={c.id} /></>}
   </View>;
+}
+
+/** adProblemCards (OFF): budget used up, not enough money in the ad wallet, numbers held back: each with what to do next. Only from the campaign's own state. */
+function AdProblems({ c, navigation, copy, again }: { c: AdCamp; navigation: any; copy?: () => void; again: () => void }) {
+  const on = useSwitch('adProblemCards'); if (!on) return null;
+  const list = adProblems(c as any); if (!list.length) return null;
+  const SAY: Record<AdProblem, [string, string]> = {
+    budget: [$t("app.ads.problems.budget", "The budget is used up"), $t("app.ads.problems.budget_next", "It stops showing. Make a copy with a new budget to keep going.")],
+    money: [$t("app.ads.problems.money", "Not enough money in the ad wallet"), $t("app.ads.problems.money_next", "It is on hold. Add money, then run it again.")],
+    numbers: [$t("app.ads.problems.numbers", "Numbers aren't shown yet"), $t("app.ads.problems.numbers_next", "They show once enough people have seen it. Check again later.")] };
+  return <View style={{ marginBottom: S.md, gap: S.sm }}>{list.map(k => <Card key={k} style={{ borderLeftWidth: 4, borderLeftColor: k === 'numbers' ? C.inkSoft : C.danger }}>
+    <Text style={T.h3} accessibilityRole="header">{SAY[k][0]}</Text><Text style={[T.small, { marginTop: 2 }]}>{SAY[k][1]}</Text>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>
+      {k === 'budget' && copy ? <Btn small title={$t("app.ads.problems.copy", "Make a copy")} icon="copy" onPress={copy} /> : null}
+      {k === 'money' ? <Btn small title={$t("app.ads.problems.add_money", "Add money")} icon="wallet" onPress={() => navigation.navigate('BusinessBilling')} /> : null}
+      {k === 'numbers' ? <Btn small kind="ghost" title={$t("app.ads.problems.check_again", "Check again")} onPress={again} /> : null}
+    </View></Card>)}</View>;
 }
 
 /** In the ad form: saved audiences to choose from, and saving the people chosen now. As on the website it carries the interests and the adults-only switch. */

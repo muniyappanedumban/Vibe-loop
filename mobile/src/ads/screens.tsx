@@ -10,16 +10,20 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { SkylinePills } from '../components/SkylinePills';
 import { ApiError } from '../lib/api';
 import { Advertiser, Campaign, Invoice, loadAccount, loadCampaigns, loadInvoices } from './api';
-import { Tone, rupees, statusLabel, statusOf, summarize, toneOf } from './model';
+import { Tone, rupees, statusOf, summarize, toneOf } from './model';
+import { KindTag, SayTag, statusText } from './adExtras';
+import { isFreeAd } from './adWords';
 import { CampaignDetail } from './readScreens';
 import { Fx, useMotion } from '../lib/motion';
+import { t as $t } from '../lib/config';
+import { num } from '../lib/locale';
 
 const TONE_COLOR: Record<Tone, string> = { ok: C.violet, warn: C.pink, bad: C.pink, muted: C.inkSoft };
 const TONE_BG: Record<Tone, string> = { ok: C.violetSoft, warn: C.pinkSoft, bad: C.pinkSoft, muted: C.track };
 
 function StatusTag({ status }: { status: string }) {
   const t = toneOf(status);
-  return <Tag label={statusLabel(status).toUpperCase()} color={TONE_COLOR[t]} bg={TONE_BG[t]} />;
+  return <Tag label={statusText(status).toUpperCase()} color={TONE_COLOR[t]} bg={TONE_BG[t]} />;   // ads 26 Dec G10: one plain word on every list
 }
 
 function useLoad<T>(fn: () => Promise<T>) {
@@ -64,29 +68,30 @@ export function DashboardScreen() {
   const sky = useSkyline('glow'); const moKpi = useMotion('glow.ads_manager_kpis'); const moWallet = useMotion('glow.wallet_top_up');
   if (sky) return (
     <Screen>
-      <Header title="Ads Manager" sub={account.data?.businessName} back={false} />
+      <Header title={$t('app.ads.screens.title', 'Ads Manager')} sub={account.data?.businessName} back={false} />
       {account.err ? <Notice text={account.err} /> : null}
-      {account.data ? <Fx on={moWallet} kind="pop" trigger={account.data.wallet} changesOnly><Hero sky={sky} label="Wallet balance" value={rupees(account.data.wallet)} sub="Prepaid. It pays for ads only." /></Fx> : null}
+      {account.data ? <Fx on={moWallet} kind="pop" trigger={account.data.wallet} changesOnly><Hero sky={sky} label={$t('app.ads.screens.wallet', 'Wallet balance')} value={rupees(account.data.wallet)} sub={$t('app.ads.screens.prepaid', 'Prepaid. It pays for ads only.')} /></Fx> : null}
       {campaigns.err ? <Notice text={campaigns.err} /> : null}
       {s ? <Fx on={moKpi} kind="rise" trigger={s.spent}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: sky.space.md }}>
-        <Kpi sky={sky} label="Running" value={String(s.active)} sub={`of ${s.total} campaigns`} />
-        <Kpi sky={sky} label="Needs a look" value={String(s.needsAttention)} sub="in review or to change" />
-        <Kpi sky={sky} label="Spent" value={rupees(s.spent)} sub={`${rupees(s.remaining)} left in budgets`} />
-        <Kpi sky={sky} label="Turned down" value={String(s.rejected)} sub="see each note" />
+        <Kpi sky={sky} label={$t('app.ads.screens.running', 'Running')} value={String(s.active)} sub={$t('app.ads.screens.of_n', 'of {n} campaigns').replace('{n}', String(s.total))} />
+        <Kpi sky={sky} label={$t('app.ads.screens.look', 'Needs a look')} value={String(s.needsAttention)} sub={$t('app.ads.screens.look_sub', 'in review or to change')} />
+        <Kpi sky={sky} label={$t('app.ads.screens.spent', 'Spent')} value={rupees(s.spent)} sub={$t('app.ads.screens.left', '{a} left in budgets').replace('{a}', rupees(s.remaining))} />
+        <Kpi sky={sky} label={$t('app.ads.screens.down', 'Turned down')} value={String(s.rejected)} sub={$t('app.ads.screens.down_sub', 'see each note')} />
       </View></Fx> : null}
+      {s && s.total === 0 ? <Notice text={$t('app.ads.screens.dash_empty', 'No campaigns yet. Your numbers show here once your first campaign is sent.')} /> : null}
     </Screen>
   );
   return (
     <Screen>
-      <Header title="Ads Manager" sub={account.data?.businessName} back={false} />
+      <Header title={$t('app.ads.screens.title', 'Ads Manager')} sub={account.data?.businessName} back={false} />
       {account.err ? <Notice text={account.err} /> : null}
-      {account.data ? <Card><Text style={T.tiny}>WALLET</Text><Text style={T.h2}>{rupees(account.data.wallet)}</Text></Card> : null}
+      {account.data ? <Card><Text style={T.tiny}>{$t('app.ads.screens.wallet', 'Wallet balance').toUpperCase()}</Text><Text style={T.h2}>{rupees(account.data.wallet)}</Text></Card> : null}
       {campaigns.err ? <Notice text={campaigns.err} /> : null}
-      {s ? <View style={{ gap: S.sm }}>
-        <Card><Text style={T.tiny}>RUNNING</Text><Text style={T.h2}>{s.active}</Text><Text style={T.small}>of {s.total} campaigns</Text></Card>
-        <Card><Text style={T.tiny}>NEEDS A LOOK</Text><Text style={T.h2}>{s.needsAttention}</Text><Text style={T.small}>waiting for review or changes</Text></Card>
-        <Card><Text style={T.tiny}>SPENT</Text><Text style={T.h2}>{rupees(s.spent)}</Text><Text style={T.small}>{rupees(s.remaining)} left in budgets</Text></Card>
+      {s ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
+        {([[$t('app.ads.screens.running', 'Running'), String(s.active), $t('app.ads.screens.of_n', 'of {n} campaigns').replace('{n}', String(s.total))], [$t('app.ads.screens.look', 'Needs a look'), String(s.needsAttention), $t('app.ads.screens.look_sub', 'in review or to change')], [$t('app.ads.screens.spent', 'Spent'), rupees(s.spent), $t('app.ads.screens.left', '{a} left in budgets').replace('{a}', rupees(s.remaining))], [$t('app.ads.screens.down', 'Turned down'), String(s.rejected), $t('app.ads.screens.down_sub', 'see each note')]] as const).map(([a, b, c]) =>
+          <Card key={a} style={{ flexBasis: '47%', flexGrow: 1 }}><Text style={T.tiny}>{a.toUpperCase()}</Text><Text style={T.h2}>{b}</Text><Text style={T.small}>{c}</Text></Card>)}
       </View> : null}
+      {s && s.total === 0 ? <Notice text={$t('app.ads.screens.dash_empty', 'No campaigns yet. Your numbers show here once your first campaign is sent.')} /> : null}
     </Screen>
   );
 }
@@ -99,21 +104,21 @@ export function CampaignsScreen() {
   if (pick) return <CampaignDetail campaign={pick} onBack={() => setOpen(null)} />;
   if (sky) { const rows = campaigns.data ?? []; return (
     <Screen>
-      <Header title="Campaigns" back={false} />
+      <Header title={$t('app.ads.screens.campaigns', 'Campaigns')} back={false} />
       {campaigns.err ? <Notice text={campaigns.err} /> : null}
       {rows.length ? <SkylinePills sky={sky} value={f} onChange={setF} options={FILTERS.map(([k, l]) => ({ key: k, label: `${l} ${rows.filter(c => inFilter(k, c.status)).length}` }))} /> : null}
-      {campaigns.data && rows.length === 0 ? <Notice text="No campaigns yet. Start one in the web Ads Manager." /> : null}
+      {campaigns.data && rows.length === 0 ? <Notice text={$t('app.ads.screens.none', 'No campaigns yet. Start one in the web Ads Manager. It shows here once it is sent for review.')} /> : null}
       {rows.filter(c => inFilter(f, c.status)).map(c => (
         <Card key={c.id} onPress={() => setOpen(c.id)}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: sky.space.md }}>
             <Text style={[sky.type.label, { color: sky.c.ink, flex: 1, fontWeight: '700', fontSize: vfs(16) }]} numberOfLines={1}>{c.name}</Text>
-            <StatusTag status={statusOf(c)} />
+            <KindTag c={c as any} />{(c as any).say ? <SayTag c={c as any} upper /> : <StatusTag status={statusOf(c)} />}
           </View>
           <Text style={[sky.type.small, { color: sky.c.inkSoft, marginTop: 2 }]} numberOfLines={1}>{c.objective}</Text>
           <SpendBar sky={sky} spent={c.spent} budget={c.budget} />
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
-            <Text style={[sky.type.small, { color: sky.c.ink }]}>{rupees(c.spent)} of {rupees(c.budget)}</Text>
-            {c.impressions != null ? <Text style={[sky.type.small, { color: sky.c.inkSoft }]}>{c.impressions.toLocaleString('en-IN')} seen</Text> : null}
+            <Text style={[sky.type.small, { color: sky.c.ink }]}>{isFreeAd(c as any) ? $t('app.ads.plain.free_short', 'Free ad, no money taken') : `${rupees(c.spent)} of ${rupees(c.budget)}`}</Text>
+            {c.impressions != null ? <Text style={[sky.type.small, { color: sky.c.inkSoft }]}>{num(c.impressions)} seen</Text> : null}
           </View>
           {c.reviewNote ? <Text style={[sky.type.small, { color: sky.c.inkSoft, marginTop: 4 }]}>{c.reviewNote}</Text> : null}
         </Card>
@@ -122,16 +127,16 @@ export function CampaignsScreen() {
   ); }
   return (
     <Screen>
-      <Header title="Campaigns" back={false} />
+      <Header title={$t('app.ads.screens.campaigns', 'Campaigns')} back={false} />
       {campaigns.err ? <Notice text={campaigns.err} /> : null}
-      {campaigns.data && campaigns.data.length === 0 ? <Notice text="No campaigns yet. Start one in the web Ads Manager." /> : null}
+      {campaigns.data && campaigns.data.length === 0 ? <Notice text={$t('app.ads.screens.none', 'No campaigns yet. Start one in the web Ads Manager. It shows here once it is sent for review.')} /> : null}
       {campaigns.data?.map(c => (
         <Pressable key={c.id} onPress={() => setOpen(c.id)} accessibilityRole="button" accessibilityLabel={`${c.name}, open`}><Card>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Text style={[T.h3, { flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{c.name}</Text>
-            <StatusTag status={statusOf(c)} />
+            <KindTag c={c as any} />{(c as any).say ? <SayTag c={c as any} upper /> : <StatusTag status={statusOf(c)} />}
           </View>
-          <Text style={T.small}>Budget {rupees(c.budget)} · Spent {rupees(c.spent)}</Text>
+          <Text style={T.small}>{isFreeAd(c as any) ? $t('app.ads.plain.free_short', 'Free ad, no money taken') : `Budget ${rupees(c.budget)} · Spent ${rupees(c.spent)}`}</Text>
           {c.reviewNote ? <Text style={T.small}>{c.reviewNote}</Text> : null}
         </Card></Pressable>
       ))}
@@ -145,11 +150,11 @@ export function BillingScreen() {
   const sky = useSkyline('glow');
   if (sky) return (
     <Screen>
-      <Header title="Billing" back={false} />
-      {account.data ? <Hero sky={sky} label="Available" value={rupees(account.data.wallet)} sub="Prepaid. It pays for ads only." /> : null}
+      <Header title={$t('app.ads.screens.billing', 'Billing')} back={false} />
+      {account.data ? <Hero sky={sky} label="Available" value={rupees(account.data.wallet)} sub={$t('app.ads.screens.prepaid', 'Prepaid. It pays for ads only.')} /> : null}
       {account.err ? <Notice text={account.err} /> : null}
       {invoices.err ? <Notice text={invoices.err} /> : null}
-      {invoices.data && invoices.data.length === 0 ? <Notice text="No invoices yet." /> : null}
+      {invoices.data && invoices.data.length === 0 ? <Notice text={$t('app.ads.screens.no_invoices', 'No invoices yet. They appear after your first payment.')} /> : null}
       {invoices.data?.length ? <Card>{invoices.data.map((i, n) => (
         <View key={i.id} style={{ flexDirection: 'row', alignItems: 'center', gap: sky.space.md, paddingVertical: vsp(10), borderTopWidth: n ? 1 : 0, borderTopColor: sky.c.line }}>
           <View style={{ flex: 1 }}><Text style={[sky.type.label, { color: sky.c.ink, fontWeight: '700' }]} numberOfLines={1}>Invoice {i.number}</Text>
@@ -160,11 +165,11 @@ export function BillingScreen() {
   );
   return (
     <Screen>
-      <Header title="Billing" back={false} />
-      {account.data ? <Card><Text style={T.tiny}>WALLET</Text><Text style={T.h2}>{rupees(account.data.wallet)}</Text><Text style={T.small}>Prepaid. It pays for ads only.</Text></Card> : null}
+      <Header title={$t('app.ads.screens.billing', 'Billing')} back={false} />
+      {account.data ? <Card><Text style={T.tiny}>{$t('app.ads.screens.wallet', 'Wallet balance').toUpperCase()}</Text><Text style={T.h2}>{rupees(account.data.wallet)}</Text><Text style={T.small}>Prepaid. It pays for ads only.</Text></Card> : null}
       {account.err ? <Notice text={account.err} /> : null}
       {invoices.err ? <Notice text={invoices.err} /> : null}
-      {invoices.data && invoices.data.length === 0 ? <Notice text="No invoices yet." /> : null}
+      {invoices.data && invoices.data.length === 0 ? <Notice text={$t('app.ads.screens.no_invoices', 'No invoices yet. They appear after your first payment.')} /> : null}
       {invoices.data?.map(i => (
         <Card key={i.id}>
           <Text style={T.h3}>{i.number}</Text>

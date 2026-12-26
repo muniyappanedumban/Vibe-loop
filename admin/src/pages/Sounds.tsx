@@ -65,7 +65,7 @@ export function SoundsPage() {
           </tr>)}
         </tbody></table>}
       </Gate>
-      <p className="note">Hidden sounds stop appearing in the app's sound library and can't be added to new posts; posts that already use them keep playing. Every change is in the audit log.</p>
+      <p className="note">Hidden sounds stop appearing in the app's sound library and can't be added to new posts; posts that already use them keep playing. Every change is kept in the history.</p>
     </Card>
   </>;
 }

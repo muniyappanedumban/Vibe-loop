@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fits, footer, ideasOn, problem, said, switchedOff, type Ideas } from '../src/rajiLinesModel.ts';
+import { WEB_HOOKS } from '../src/configHooks.ts';
+const src = (p: string) => readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');
+const got: Ideas = { lines: ['Hot chai for every evening', 'x'.repeat(60)], left: 4, source: 'model', note: 'Ideas by RAJI.' };
+test('hidden unless the ideas and RAJI for ads are both exactly on', () => { for (const f of [null, {}, { adsTaglineIdeas: true }, { rjiAds: true }, { adsTaglineIdeas: 'yes', rjiAds: true }]) assert.equal(ideasOn(f as any), false); assert.equal(ideasOn({ adsTaglineIdeas: true, rjiAds: true }), true); assert.ok(WEB_HOOKS.some(([k]) => k === 'adsTaglineIdeas')); });
+test('it starts with what the form says, and the person can change it, also to nothing', () => { assert.equal(said(null, ' Tea shop '), 'Tea shop'); assert.equal(said('Coffee', 'Tea shop'), 'Coffee'); assert.equal(said('', 'Tea shop'), ''); assert.ok(problem('')); assert.ok(problem('x'.repeat(401))); assert.equal(problem('Tea shop in Salem'), null); });
+test('only lines that fit the field are offered, and it says when none does', () => { assert.deepEqual(fits(got, 40), ['Hot chai for every evening']); assert.equal(fits(got, 80).length, 2); assert.match(footer(got, 1), /Ideas by RAJI\. 4 left today\./); assert.match(footer({ ...got, left: null }, 0), /too long/); assert.equal(footer({ ...got, lines: [], left: null, note: 'Type your own.' }, 0), 'Type your own.'); });
+test('it only asks for ideas: no other address, and no button that sends the form it stands in', () => { const p = src('rajiLines.tsx'); assert.deepEqual([...new Set(p.match(/'\/[a-z-]+(?:\/[a-z]+)*'/g))].sort(), ["'/ads/taglines/ideas'", "'/app-config'", "'/rji/settings'"]); assert.equal((p.match(/<button /g) ?? []).length, (p.match(/<button type="button"/g) ?? []).length); });
+test('their own RAJI switch is off: one press turns it on and writes the ideas', () => { assert.equal(switchedOff('Advertising assistant is off in your RAJI settings'), true); assert.equal(switchedOff('Not available'), false); assert.equal(switchedOff(null), false); assert.match(src('rajiLines.tsx'), /switches: \{ ads: true \} \} \}\)\)\) await write\(\)/); });

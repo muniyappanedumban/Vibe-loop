@@ -4,6 +4,7 @@
 - GET  /groups/discover?q=&category=&cursor=                           public groups only (no member list, no message): title, purpose,
                                                                          category, size; never a group whose owner is gone or leaving, nor one
                                                                          you're banned from, nor one with somebody blocked either way inside
+- GET  /towns/{tid}/groups                                             the groups of one community (features.communityGroups, OFF)
 - POST /groups/{cid}/join                                               public: in at once, or a join request when the group asks approval
 - PUT  /conv/{cid}/bans/{uid} {reason}   DELETE /conv/{cid}/bans/{uid}   owner/admin: removed and kept out (no re-add, no request, no join)
 - GET  /conv/{cid}/bans                                                 owner/admin
@@ -20,6 +21,8 @@ from .security import current_user
 
 router = APIRouter()
 BASE["features"].setdefault("publicGroups", False)
+BASE["features"].setdefault("communityGroups", False)   # 26 Dec: the groups of one community on its page, OFF
+BASE["features"].setdefault("groupsNearMe", False)   # 21 Dec (vibeloop8): a public group may name its state and city; discover filters by them, OFF
 CATEGORIES = ("friends", "study", "work", "neighbourhood", "hobbies", "sports", "music", "faith", "parents", "health", "local_business", "other")
 
 
@@ -33,6 +36,15 @@ def banned(db: Session, cid: str, uid: str) -> bool: return db.get(M.GroupBan, (
 
 class VisIn(BaseModel):
     visibility: Literal["private", "public"]; category: Literal[CATEGORIES] | None = None  # type: ignore[valid-type]
+    state: str | None = Field(None, pattern=r"^[A-Za-z]{2}$"); city: str | None = Field(None, min_length=2, max_length=40)
+
+
+def _near_on(db: Session, u: M.User) -> bool:
+    from .realtime import feature
+    return feature(db, u, "groupsNearMe") is True
+
+
+def _city(x: str | None) -> str | None: return " ".join(x.split()).lower() if x and x.strip() else None
 
 
 @router.put("/conv/{cid}/visibility")
@@ -43,21 +55,17 @@ def set_visibility(cid: str, b: VisIn, u: M.User = Depends(current_user), db: Se
         _on(db, u)
         if (c.state or {}).get("_g", {}).get("parent"): raise HTTPException(400, "A room can't be public; its group can")
     c.visibility, c.category = b.visibility, (b.category if b.visibility == "public" else None)
+    if (b.state or b.city) and b.visibility == "public":
+        if not _near_on(db, u): raise HTTPException(403, "Groups near me aren't available right now")
+        st = {k: dict(v) for k, v in (c.state or {}).items()}; st.setdefault("_g", {})["place"] = {"state": (b.state or "").upper() or None, "city": _city(b.city)}; c.state = st
     changed(db, c, u, f"{u.name} made the group {'public' if b.visibility == 'public' else 'private'}")
     return out(db, c, u)
 
 
-@router.get("/groups/discover")
-def discover(q: str = Query("", max_length=60), category: Literal[CATEGORIES] | None = None, before: int | None = Query(None, ge=0),  # type: ignore[valid-type]
-             limit: int = Query(30, ge=1, le=50), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u)
+def cards(db: Session, u: M.User, convs: list, limit: int) -> list[dict]:
+    """What somebody may see of a group from outside: never who is in it, never a message, and nothing where a blocked or leaving person is inside."""
     from .routes_groups import settings
-    s = select(M.Conv).where(M.Conv.group == True, M.Conv.visibility == "public", M.Conv.id.not_in(select(M.GroupBan.conv_id).where(M.GroupBan.user_id == u.id)))  # noqa: E712
-    if category: s = s.where(M.Conv.category == category)
-    if q.strip(): s = s.where(func.lower(M.Conv.title).like(f"%{q.strip().lower()}%"))
-    if before is not None: s = s.where(M.Conv.at < before)
     out = []
-    convs = list(db.scalars(s.order_by(M.Conv.at.desc()).limit(limit * 2)))
     from .leaving import Leaving, Blocked
     people = {settings(c)["owner"] for c in convs} | {m for c in convs for m in c.members}
     lv, blocked = Leaving(db).load(people), Blocked(db, u.id).load(people)
@@ -66,9 +74,47 @@ def discover(q: str = Query("", max_length=60), category: Literal[CATEGORIES] | 
         g = settings(c)
         if g.get("closedAt") or away(g["owner"]) or any(away(m) for m in c.members): continue
         out.append({"id": c.id, "title": c.title, "purpose": g.get("purpose", ""), "category": c.category, "size": len(c.members),
-                    "member": u.id in c.members, "approval": bool(g.get("approval")), "at": c.at})
+                    "member": u.id in c.members, "approval": bool(g.get("approval")), "at": c.at, "place": ((c.state or {}).get("_g") or {}).get("place")})
         if len(out) >= limit: break
+    return out
+
+
+@router.get("/groups/discover")
+def discover(q: str = Query("", max_length=60), state: str | None = Query(None, pattern=r"^[A-Za-z]{2}$"), city: str | None = Query(None, max_length=40), category: Literal[CATEGORIES] | None = None, before: int | None = Query(None, ge=0),  # type: ignore[valid-type]
+             limit: int = Query(30, ge=1, le=50), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u)
+    s = select(M.Conv).where(M.Conv.group == True, M.Conv.visibility == "public", M.Conv.id.not_in(select(M.GroupBan.conv_id).where(M.GroupBan.user_id == u.id)))  # noqa: E712
+    if category: s = s.where(M.Conv.category == category)
+    if q.strip(): s = s.where(func.lower(M.Conv.title).like(f"%{q.strip().lower()}%"))
+    if before is not None: s = s.where(M.Conv.at < before)
+    if state or city:
+        if not _near_on(db, u): raise HTTPException(403, "Groups near me aren't available right now")
+        if state: s = s.where(M.Conv.state["_g"]["place"]["state"].as_string() == state.upper())
+        if _city(city): s = s.where(M.Conv.state["_g"]["place"]["city"].as_string() == _city(city))
+    out = cards(db, u, list(db.scalars(s.order_by(M.Conv.at.desc()).limit(limit * 2))), limit)
     return {"items": out, "next": out[-1]["at"] if len(out) == limit else None}
+
+
+@router.get("/towns/{tid}/groups")
+def town_groups(tid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """features.communityGroups (OFF): the groups of one community, linked by PUT /conv/{cid}/community. Seen: those the person is in, and public
+    ones while public groups are on. A private group is never named to anybody outside it. canAdd: groups this person runs, for whoever runs the community."""
+    from .realtime import feature
+    if feature(db, u, "communityGroups") is not True: raise HTTPException(404, "Not available")
+    from .models_conv_members import ConvMember
+    from .routes_chat import get_town
+    from .routes_groups import G, parent_of, role
+    t, mem = get_town(db, tid, u); link = M.Conv.state[G]["townId"].as_string()
+    mine = [c for c in db.scalars(select(M.Conv).join(ConvMember, ConvMember.conv_id == M.Conv.id).where(ConvMember.user_id == u.id, M.Conv.group.is_(True)).order_by(M.Conv.at.desc()).limit(500)) if u.id in c.members]
+    of = lambda c: ((c.state or {}).get(G) or {}).get("townId")   # noqa: E731
+    inside = [c for c in mine if of(c) == tid]; public = []
+    if feature(db, u, "publicGroups") is True:
+        public = list(db.scalars(select(M.Conv).where(M.Conv.group.is_(True), M.Conv.visibility == "public", link == tid, M.Conv.id.not_in([c.id for c in inside]),
+                                                      M.Conv.id.not_in(select(M.GroupBan.conv_id).where(M.GroupBan.user_id == u.id))).order_by(M.Conv.at.desc()).limit(100)))
+    runs = t.owner_id == u.id or (mem and mem.role in ("owner", "admin")); boss = lambda c: role(c, u.id) in ("owner", "admin")   # noqa: E731
+    return {"items": [{"id": c.id, "title": c.title, "size": len(c.members), "member": True, "canRemove": boss(c)} for c in inside]
+            + [{k: x[k] for k in ("id", "title", "purpose", "size", "member", "approval")} for x in cards(db, u, public, 50)],
+            "canAdd": [{"id": c.id, "title": c.title} for c in mine if boss(c) and not of(c) and not parent_of(c)][:50] if runs else []}
 
 
 @router.post("/groups/{cid}/join")

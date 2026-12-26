@@ -64,7 +64,7 @@ def whose(db: Session, kind: str, x) -> str | None:
     if kind == "user": return x.id
     if kind in IN_KV: return (x.value or {}).get("by")
     if kind == "sticker": return (s.author_id if (s := db.get(M.Spark, x.spark_id)) else None)
-    return next((v for c in ("author_id", "owner_id", "user_id", "by") if (v := getattr(x, c, None))), None)
+    return next((v for c in ("author_id", "owner_id", "user_id", "by", "creator_id") if (v := getattr(x, c, None))), None)
 
 def content(db: Session, target: str) -> dict:
     """For staff, when they open a report: the words, the files and whose it is."""
@@ -145,7 +145,12 @@ def tell(db: Session, uid: str | None, title: str, body: str, route: str = "Acco
 def taken_down(db: Session, uid: str | None, post: bool):
     tell(db, uid, "Something you shared was taken down", "It goes against the House Rules. " + ("If you think that's a mistake, ask us to look again." if post else "If you think that's a mistake, write to us in Speak Up."), "AccountStanding" if post else "SpeakUp")
 
-NAMES = {"comment": "Comment", "spark": "Blink", "status": "Mood", "sticker": "Blink sticker", "review": "Review", "job": "Job", "idea": "Idea", "biz_update": "Business update"}
+NAMES = {"comment": "Comment", "spark": "Blink", "status": "Mood", "sticker": "Blink sticker", "review": "Review", "job": "Job", "idea": "Idea", "biz_update": "Business update", "product": "Product"}
+def product_off(db: Session, p: M.Product) -> None:
+    """Out of every list. In the shop it is blocked too: only hidden, the store's next change brought it back."""
+    from .models_shop import ShopItem
+    p.active = False
+    if i := db.get(ShopItem, p.id, with_for_update=True, populate_existing=True): i.state, i.reason = "blocked", "Taken out after a report"
 def remove(db: Session, a: M.User, kind: str, x, target: str, quiet: bool = False) -> tuple[bool, str]:
     """(was something done, what staff are told). quiet: the person isn't told. Caller commits."""
     if x is None: return False, "It was gone already."
@@ -168,6 +173,7 @@ def remove(db: Session, a: M.User, kind: str, x, target: str, quiet: bool = Fals
             elif kind == "spark": x.include_ids, x.expires_at = [], M.now_ms()      # out of the tray, chains and highlights; its author still has it
             elif kind == "review": x.status = "hidden"
             elif kind == "job": x.status = "removed"
+            elif kind == "product": product_off(db, x)      # never deleted: orders, bills and reviews name it
             elif kind == "idea": x.value = {**x.value, "status": "hidden"}
             else:      # a Mood, a sticker, a business update
                 if kind == "status": B.close_file(db, x); __import__("app.mood_archive", fromlist=["forget"]).forget(db, x.id)      # kept by its owner: an appeal that succeeds puts that back too
@@ -204,6 +210,23 @@ def report_order():
     live = M.Report.status.in_(("open", "escalated"))
     return (case((live, 0), else_=1), case((live, M.Report.at), else_=-M.Report.at), M.Report.id)
 
+def payout_order():
+    """Payouts to decide first, then those approved or on their way, who has waited longest on top; then the newest of the rest."""
+    s, t = M.Payout.status, M.Payout.at; ask, go = s == "pending_review", s.in_(("approved", "processing"))
+    return (case((ask, 0), (go, 1), else_=2), case((or_(ask, go), t), else_=-t), M.Payout.id)
+
+def privacy_order():
+    """The same for requests about a person's data: to do, then with a day set, then done."""
+    s, t = M.PrivacyRequest.status, M.PrivacyRequest.at; ask, dated = s == "pending", s == "scheduled"
+    return (case((ask, 0), (dated, 1), else_=2), case((or_(ask, dated), t), else_=-t), M.PrivacyRequest.id)
+
+def seen_by(db: Session, a: M.User) -> list:
+    """The reports this staff member may see, in the list and in every count: only their states, and none about themselves (who reported them stays unknown to them)."""
+    from .report_target import of_person
+    from .staff_security import report_in_zones, staff_zones
+    out = [report_in_zones(z)] if (z := staff_zones(db, a)) else []
+    return out if a.role == "owner" else [*out, *(M.Report.target.not_in(q) for q in of_person(a.id))]
+
 def waiting(db: Session) -> list[dict]:
     """For alert_sink, every minute: two counts. "open" = nobody has touched it."""
     now = M.now_ms(); n = lambda *w: db.scalar(select(func.count()).select_from(M.Ticket).where(M.Ticket.status == "open", *w)) or 0      # noqa: E731
@@ -215,7 +238,7 @@ def waiting(db: Session) -> list[dict]:
 
 def tell_staff(db: Session, alerts: list[dict]):
     """Also without a webhook: who decides gets a notice, once a day for each kind while it lasts. Caller commits."""
-    from .perms import user_perms, STAFF_ROLES
+    from .perms import staff_with
     from sqlalchemy.dialects.postgresql import insert as pg_insert
     if db.get_bind().dialect.name == "postgresql":      # two runs at once (the alerts job on two servers, or a request beside it): one row, taken in turn, never two inserts
         db.execute(pg_insert(M.KV).values(ns="ops", key="reports_told", value={}).on_conflict_do_nothing())
@@ -224,9 +247,7 @@ def tell_staff(db: Session, alerts: list[dict]):
         from .removed_content import sweep; sweep(db); told["swept"] = now; db.merge(M.KV(ns="ops", key="reports_told", value=dict(told)))
     due = [a for a in alerts if a["key"].startswith("reports_") and a["firing"] and (told.get(a["key"]) or 0) < now - 24 * HOUR]
     if not due: return
-    staff = db.scalars(select(M.User).where(M.User.role.in_({"owner", *STAFF_ROLES}), M.User.suspended == False).order_by(M.User.id).limit(500)).all()      # noqa: E712
-    for u in staff:
-        if u.role == "owner" or user_perms(db, u) & {"moderation.write", "support.write"}:
-            for a in due: db.add(M.Notice(user_id=u.id, kind="system", title=a["title"], body=a["detail"] + ". Open the admin console.", route="Notifications"))
+    for u in staff_with(db, "moderation.write", "support.write"):
+        for a in due: db.add(M.Notice(user_id=u.id, kind="system", title=a["title"], body=a["detail"] + ". Open the admin console.", route="Notifications"))
     for a in due: told[a["key"]] = now
     db.merge(M.KV(ns="ops", key="reports_told", value=told))

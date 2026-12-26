@@ -114,10 +114,13 @@ def desk(q: str = "", status: str = "", limit: int = 100, a: M.User = Depends(ST
     return out
 
 
+def _skip_key(now: int) -> str: return f"skip:{(now + 19_800_000) // 86_400_000}"      # "today" is India's day, as on the page
+
+
 def skipped(db: Session, why: str) -> None:
     try:
         if not on(db): return
-        row = kv_lock(db, NS, f"skip:{M.now_ms() // 86_400_000}", default={}); row.value = {**(row.value or {}), why: int((row.value or {}).get(why) or 0) + 1}; db.commit()
+        row = kv_lock(db, NS, _skip_key(M.now_ms()), default={}); row.value = {**(row.value or {}), why: int((row.value or {}).get(why) or 0) + 1}; db.commit()
     except Exception: db.rollback()
 
 
@@ -148,7 +151,7 @@ def rates(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     h = out["hour"]; alert = ""
     if h["failed"] >= ALERT_FAILS: alert = f"{h['failed']} SMS failed in the last hour. Check the MSG91 report and the DLT template."
     elif h["sent"] >= ALERT_MIN_SENT and (h["deliveredPct"] or 0) < ALERT_RATE: alert = f"Only {h['deliveredPct']}% of SMS delivered in the last hour. Check the MSG91 report and the DLT template."
-    day = (db.get(M.KV, (NS, f"skip:{now // 86_400_000}")) or M.KV(value={})).value or {}
+    day = (db.get(M.KV, (NS, _skip_key(now))) or M.KV(value={})).value or {}
     out["notSentToday"] = {"signupsShut": int(day.get("signups_shut") or 0), "held": int(day.get("held") or 0)}; out["signupsOpen"] = signups_open(db)
     if out["notSentToday"]["signupsShut"] and not alert: alert = f"{out['notSentToday']['signupsShut']} codes were not sent today because sign-ups are shut. New numbers get no SMS until sign-ups open."
     out["alert"] = alert

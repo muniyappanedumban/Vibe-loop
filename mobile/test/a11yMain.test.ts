@@ -3,8 +3,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
 
-const rd = (f: string) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+const rd = (f: string) => __RFS(new URL('../' + f, import.meta.url), 'utf8');
 const body = (s: string, name: string) => { const a = s.indexOf(`export function ${name}(`); assert.ok(a > 0, name); const b = s.indexOf('\nexport function', a + 10); return s.slice(a, b > 0 ? b : undefined); };
 export const unnamed = (src: string) => {
   const out: number[] = [];

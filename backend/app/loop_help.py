@@ -65,15 +65,23 @@ def ask(b: HelpIn, u: M.User = Depends(current_user), db: Session = Depends(get_
     old = running(db, u.id)
     if old and old.answered_at > M.now_ms() - AGAIN: return show(db, u)
     hs = helpers_of(db, u.id)
+    if old:      # whom the safe word told stays told (safety_more.sos)
+        from .trusted_contacts import trusted_of
+        keep = trusted_of(db, u); hs = list(dict.fromkeys([*hs, *(i for i in old.alerted or [] if i in keep)]))
     if not hs: raise HTTPException(409, "You haven't chosen anybody to ask yet. If you're in danger, call 112.")
-    c = Check(asker_id=u.id, target_id=u.id, answer="need_help", note=b.note.strip() or (old.note if old else ""), answered_at=M.now_ms(), alerted=hs); db.add(c); db.flush()
+    call_out(db, u, hs, b.note.strip()); return show(db, u)
+
+def call_out(db: Session, u: M.User, hs: list[str], note: str = "", words: tuple[str, str] | None = None) -> Check:
+    """One call to these people: past quiet hours, tried again for an hour. The caller holds the person's row. An older call ends in this one, and who is on the way already stays so."""
+    old = running(db, u.id)
+    c = Check(asker_id=u.id, target_id=u.id, answer="need_help", note=note or (old.note if old else ""), answered_at=M.now_ms(), alerted=hs); db.add(c); db.flush()
     said = {x.user_id: x.status for x in db.scalars(select(HelpAnswer).where(HelpAnswer.check_id == old.id))} if old else {}      # who is on the way already stays so
     for h in hs: db.add(HelpAnswer(check_id=c.id, user_id=h, status=said.get(h, "asked")))
     if old: old.answer = "ok"
-    letters, held = call_for_help(db, u, c); db.commit()
+    letters, held = call_for_help(db, u, c, words); db.commit()
     from . import deadletter, push as P
     from .safe_arrival import later_aside
-    P._submit(deadletter.now, letters); later_aside(db, held); return show(db, u)
+    P._submit(deadletter.now, letters); later_aside(db, held); return c
 
 class AnswerIn(BaseModel): status: str = Field(pattern="^(coming|here)$")
 

@@ -19,6 +19,10 @@ from .config_resolver import BASE
 from .security import current_user
 
 BASE["features"].setdefault("vibeLite", False)   # OFF until an admin turns it on (the app reads features.vibeLite)
+from .feature_registry import META  # noqa: E402
+# UX lane 1 (vibeloop8): a link to something removed opens a "This isn't available" page instead of nothing (the app reads features.linkGone;
+# /links/resolve already answers 404 for it, and "Not one of our links" for a link that is not ours, which the app keeps ignoring)
+BASE["features"].setdefault("linkGone", False); META["linkGone"] = ("both", "vibeloop8", "normal", [])
 router = APIRouter(tags=["me-links"])
 AUTOPLAY = ("always", "wifi", "never")
 ID = re.compile(r"^[A-Za-z0-9_-]{1,40}$"); HANDLE = re.compile(r"^@?[A-Za-z0-9._]{1,40}$")

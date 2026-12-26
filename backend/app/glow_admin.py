@@ -34,7 +34,7 @@ def _on(db: Session, u: M.User | None, k: str):
 
 # ---------- Ranking simulator ----------
 class SimIn(BaseModel):
-    weights: dict[str, float] = Field(max_length=20); users: int = Field(default=20, ge=1, le=50)
+    weights: dict[str, float] = Field(max_length=40); users: int = Field(default=20, ge=1, le=50)
 
 def top_for(db: Session, u: M.User, cfg: dict) -> list[str]:
     """The first TOP of For You for this person under cfg: the same signals and caps as /feed/v2, without boosts, learned weights or logging."""
@@ -43,7 +43,7 @@ def top_for(db: Session, u: M.User, cfg: dict) -> list[str]:
     ctx = RK.user_context(db, u, cfg); t0 = M.now_ms()
     cands = db.scalars(_base(db, u).where(M.Post.at > t0 - cfg["windowDays"] * 86_400_000).order_by(M.Post.at.desc(), M.Post.id).limit(int(cfg["candidateLimit"]))).all()
     cands = _visible(db, u, cands, ctx); ids = [p.id for p in cands]
-    eng = RK.engagement_counts(db, ids, cfg); comp = RK.completion_rates(db, ids)
+    eng = RK.engagement_counts(db, ids, cfg, cands); comp = RK.completion_rates(db, ids)
     cands = [p for p in cands if p.author_id == u.id or eng[p.id]["reports"] < cfg["safetyReportThreshold"]]
     RK.attach_states(db, cands, ctx)
     scored = sorted(((RK.score(RK.features(p, ctx, eng, comp, t0, cfg), cfg, ctx), p) for p in cands), key=lambda x: (-x[0], -x[1].at, x[1].id))

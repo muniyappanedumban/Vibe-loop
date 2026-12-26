@@ -6,6 +6,7 @@ from datetime import datetime
 import re
 from . import models as M, models_shop as S, shop_base as B
 
+TOO_FAR = "Your address is too far for Quick"      # one sentence: shop_cart.reach_of knows the address, not the hour, is the reason
 PINS = 50; B.NUMBERS.update({"quickMostKm": (30, 1, 100, "Quick: the widest area of a store, in km")})
 def check(v: dict) -> None:
     p, h = v.get("quickPins"), v.get("quickHours")
@@ -15,7 +16,7 @@ def why_not(db: Session, s: S.ShopStore, at: dict, at_ms: int | None = None) -> 
     """None: Quick reaches this address now."""
     own = s.settings or {}; far = B.km(at.get("lat"), at.get("lng"), s.lat, s.lng); pin = str(at.get("pin") or ""); listed = bool(pin) and pin in (own.get("quickPins") or [])
     if far is None and not listed: return "Add your address first"
-    if far is not None and far > B.rule(db, "quickMostKm", store=s) or not listed and far > (s.quick_km or 3): return "Your address is too far for Quick"
+    if far is not None and far > B.rule(db, "quickMostKm", store=s) or not listed and far > (s.quick_km or 3): return TOO_FAR
     if len(h := own.get("quickHours") or []) == 2:
         t = datetime.fromtimestamp((at_ms or M.now_ms()) / 1000, B.IST); n = t.hour * 60 + t.minute; a, b = B._minute(h[0]), B._minute(h[1])
         if not (a <= n < b if a < b else n >= a or n < b): return f"Quick is open from {h[0]} to {h[1]}"

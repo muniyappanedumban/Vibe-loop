@@ -1,3 +1,4 @@
+import { arrows } from './rtlRules';
 import { rememberWords } from './buttons';
 import { lensWith } from './recipe';
 // Server-driven app config: nav bars, modules, screens, features, limits and UI language come from GET /app-config.
@@ -67,7 +68,7 @@ export const langNeedsReview = (l: string) => { const m = (useConfig.getState().
 
 type S = { cfg: AppConfig; loadedAt: number | null; error: string | null };
 export const useConfig = create<S>()(persist((): S => ({ cfg: DEFAULT_CONFIG, loadedAt: null, error: null }), { name: 'vibeloop-config', storage: createJSONStorage(() => AsyncStorage) }));
-useConfig.subscribe(s => { setSides(s.cfg.modules); setPayShown(s.cfg); });   // Glow or Hush switched off by the admin: rows and tiles of that side go too
+useConfig.subscribe(s => { require('./rtl').webDir(shownLang(s.cfg), (s.cfg.features as any)?.rtlLayout === true); setSides(s.cfg.modules); setPayShown(s.cfg); });   // Glow or Hush switched off by the admin: rows and tiles of that side go too
 export function loadConfig(): Promise<void> { return require('./sharedGet').sharedGet('app-config', loadConfigNow, 0); }   // 0: share only while in flight, so a foreground or admin-change reload always fetches   // launch + sign-in hydration asked twice at once: one fetch
 async function loadConfigNow() {
   try { const lang = useConfig.getState().cfg.resolvedFor.lang;
@@ -77,7 +78,7 @@ async function loadConfigNow() {
     // An ended token gets the signed-out settings with no error (this address answers everyone): renew first; if that can't be done now, keep what we have.
     if (signedIn) { const A = require('./api'), { tokenOver } = require('./tokenAge'); const tk = () => A.useSession.getState().token;
       if (tokenOver(tk(), Date.now()) && !(await A.refreshAccess().catch(() => null)) && tk()) return; }      // a new token was given: go on, even if this phone's clock says it is over too
-    const cfg = await call<AppConfig>('GET', signedIn ? '/app-config' : `/app-config?lang=${lang}`); useConfig.setState({ cfg: { ...DEFAULT_CONFIG, ...cfg }, loadedAt: Date.now(), error: null }); { const set = require('./showUrl').setMediaCdn; if (signedIn && (cfg.features as any)?.mediaCdn) call<{ base?: string }>('GET', '/media-cdn').then(x => set(x.base)).catch(() => set('')); else set(''); } /* 20 Dec CDN (OFF) */ require('./rtl').syncRtl(shownLang({ ...DEFAULT_CONFIG, ...cfg }), (cfg.features as any)?.rtlLayout === true).catch(() => {}); require('../theme/appearance').syncAppearanceDefaults(cfg.appearance, (cfg.features as any)?.amoledTheme === true).catch(() => {}); require('../theme/appearance').syncMyColors(cfg.appearance?.colorStudio?.enabled).catch(() => {}); await syncTheme(cfg.theme, (cfg.features as any)?.skyline === true); /* R190: a changed Skyline switch reloads once */ require('../theme/skylineTheme').syncSkyline((cfg.features as any)?.skyline === true).catch(() => {}); }
+    const cfg = await call<AppConfig>('GET', signedIn ? '/app-config' : `/app-config?lang=${lang}`); useConfig.setState({ cfg: { ...DEFAULT_CONFIG, ...cfg }, loadedAt: Date.now(), error: null }); { const set = require('./showUrl').setMediaCdn; if (signedIn && (cfg.features as any)?.mediaCdn) call<{ base?: string }>('GET', '/media-cdn').then(x => set(x.base)).catch(() => set('')); else set(''); } /* 20 Dec CDN (OFF) */ require('./rtl').syncRtl(shownLang({ ...DEFAULT_CONFIG, ...cfg }), (cfg.features as any)?.rtlLayout === true).catch(() => {}); require('../theme/appearance').syncAppearanceDefaults(cfg.appearance, (cfg.features as any)?.amoledTheme === true).catch(() => {}); require('../theme/appearance').syncMyColors(cfg.appearance?.colorStudio?.enabled === true || (cfg.features as any)?.photoColours === true).catch(() => {}); await syncTheme(cfg.theme, (cfg.features as any)?.skyline === true); /* R190: a changed Skyline switch reloads once */ require('../theme/skylineTheme').syncSkyline((cfg.features as any)?.skyline === true).catch(() => {}); }
   catch (e: any) { useConfig.setState({ error: e.message }); }
 }
 /** R100 (owner, 2 Dec): English only until a native reviewer signs off each language. Packs apply only with features.languagePacks === true
@@ -99,8 +100,8 @@ const said = (cfg: AppConfig, key: string, fallback: string): string => { const 
   const id = p === undefined || shownLang(cfg) === 'en' ? p ?? fallback : null; if (id === null) { const q = skyPacked(p!, cfg.languages.strings); if (cfg.buttons) rememberWords(q, fallback); return q; }
   let v = plainSaid.get(id); if (v === undefined) { v = skyCopy(id); if (plainSaid.size < 8000) plainSaid.set(id, v); } if (cfg.buttons) rememberWords(v, fallback); return v; };   // buttons on/off go by the English words
 const plainSaid = new Map<string, string>();      // the texts of the app are fixed, so each is worked out once
-export const t = (key: string, fallback: string) => said(useConfig.getState().cfg, key, fallback);
-export const useT = () => { const cfg = useConfig(s => s.cfg); return (key: string, fallback: string) => said(cfg, key, fallback); };
+export const t = (key: string, fallback: string) => arrows(said(useConfig.getState().cfg, key, fallback));
+export const useT = () => { const cfg = useConfig(s => s.cfg); return (key: string, fallback: string) => arrows(said(cfg, key, fallback)); };
 /** A text that came from the server (an error, a help article): the same plain names as the app's own texts. */
 export const plain = (s: string): string => (useConfig.getState().cfg.features?.skyline === true ? skyCopy(s) : s);
 /** Feature flag: ON only when the config says exactly true; a key it doesn't send reads OFF (admin audit, 5 Dec). Before the first
@@ -108,6 +109,8 @@ export const plain = (s: string): string => (useConfig.getState().cfg.features?.
  *  backend/tests/test_app_feature_keys.py, which also proves every key read here by name is sent). */
 const flagOn = (s: Pick<S, 'cfg'>, key: string) => s.cfg.features[key] === true;
 export const useFeature = (key: string) => useConfig(s => flagOn(s, key));
+/** 'a|b': on when any of them is. */
+export const useAnyFeature = (keys: string) => useConfig(s => keys.split('|').some(k => flagOn(s, k)));
 export const feature = (key: string) => flagOn(useConfig.getState(), key);
 export const useScreenOn = (key: string) => useConfig(s => s.cfg.screens[key] !== false);
 // Explore (Drift) is the discover section: its admin switch hides the tab (sectionSwitches covers stack routes).

@@ -37,6 +37,47 @@ jobs:
           lint "$PWD/backend/app" > "$RUNNER_TEMP/head.json"
           python .github/quality/new_lint.py "$RUNNER_TEMP/base.json" "$RUNNER_TEMP/head.json"
 
+  frontends:
+    name: No new lint problems in the app, the panel and the websites
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      # The same rules on both sides (.github/quality/oxlint.json): real faults only. React's advice on speed is off, or every change to an old screen would fail.
+      - name: Compare with the code before this change
+        env: { BEFORE: "${{ github.event.pull_request.base.sha || github.event.before }}" }
+        run: |
+          git cat-file -e "${BEFORE:-none}^{commit}" 2>/dev/null || BEFORE=$(git rev-parse HEAD^)
+          code=(mobile/src mobile/App.tsx mobile/modules web/src admin/src landing/src)
+          mkdir "$RUNNER_TEMP/base" && git archive "$BEFORE" "${code[@]}" | tar x -C "$RUNNER_TEMP/base"
+          lint() { (cd "$1" && npx --yes oxlint@1.95.0 -c "$GITHUB_WORKSPACE/.github/quality/oxlint.json" --format json "${code[@]}") || true; }      # an unreadable answer fails below
+          lint "$RUNNER_TEMP/base" > "$RUNNER_TEMP/base.json"
+          lint "$PWD" > "$RUNNER_TEMP/head.json"
+          python3 .github/quality/new_lint.py "$RUNNER_TEMP/base.json" "$RUNNER_TEMP/head.json"
+
+  # Built but never connected: a file no page opens, a list of the server nothing fills. Single unused names are only told.
+  # And the owner's rule for words: no other company's name, and no word borrowed from another app, in what people read.
+  unused:
+    name: Nothing new is left unconnected, no borrowed names
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - name: Compare with the code before this change
+        env: { BEFORE: "${{ github.event.pull_request.base.sha || github.event.before }}" }
+        run: |
+          git cat-file -e "${BEFORE:-none}^{commit}" 2>/dev/null || BEFORE=$(git rev-parse HEAD^)
+          mkdir "$RUNNER_TEMP/base" && git archive "$BEFORE" mobile admin web landing backend | tar x -C "$RUNNER_TEMP/base"
+          echo "BEFORE=$BEFORE" >> "$GITHUB_ENV"
+          python3 .github/quality/dead_code.py "$RUNNER_TEMP/base" .
+      - name: No other company's name in what people read
+        if: ${{ !cancelled() }}
+        run: python3 scripts/check_brands.py --new "$BEFORE"
+
   files:
     name: Repository files
     runs-on: ubuntu-latest

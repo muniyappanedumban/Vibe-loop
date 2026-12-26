@@ -33,10 +33,14 @@ def _put(db: Session, uid: str, kind: str, amount: int, key: str, why: str, ref:
 
 def on_paid(db: Session, o: M.Order, rest: str) -> None:
     """From shop_pay.on_paid only (the verified payment). The card goes to the receiver; the buyer sees the order."""
+    from .journal import till
     from .shop_pay import post
     to, _, key = rest.partition(":"); to = to if db.get(M.User, to) else o.user_id
-    post(db, "shop_wallet", [("gateway_clearing", None, o.amount), ("shop_wallet", to, -o.amount)], f"shopgift:{o.id}", o.id, "a gift card", o.test_mode)
-    _put(db, to, "gift_in", o.amount, f"order:{o.id}", "Gift card" + (" (test payment)" if o.test_mode else "") + ("" if to == o.user_id else " from a friend"), o.id)
+    post(db, "shop_wallet", [(till(o), None, o.amount), ("shop_wallet", to, -o.amount)], f"shopgift:{o.id}", o.id, "a gift card", o.test_mode)
+    new = _put(db, to, "gift_in", o.amount, f"order:{o.id}", "Gift card" + (" (test payment)" if o.test_mode else "") + ("" if to == o.user_id else " from a friend"), o.id)
+    by = db.get(M.User, o.user_id)
+    if new and to != o.user_id and by:      # the person it was sent to hears of it once, and the notice opens their gift balance
+        B.tell(db, to, "A gift card for you", f"@{by.handle} sent you ₹{o.amount // 100:,}{' (test payment)' if o.test_mode else ''}. It pays a whole shop order.", "ShopGifts", o.id)
 
 def spend(db: Session, u: M.User, order: S.ShopOrder) -> dict:
     """shop_orders.PAY["gift"]: pays the whole order from the gift balance, at once."""

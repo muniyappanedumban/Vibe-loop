@@ -27,8 +27,13 @@ def _mid(url) -> str | None:
     return url[7:].split("?")[0].split(".")[0] or None
 
 
-def _post_files(p: M.Post) -> set[str]:
-    return {m for m in [_mid(p.media_url), *(_mid((x or {}).get("url")) for x in (p.media or []) if isinstance(x, dict))] if m}
+def post_urls(p: M.Post) -> set[str]:
+    """Every file a post shows: its pictures and videos and, since 26 Dec, the cover picture of each video (it is a frame of that video, so it opens for the same people)."""
+    items = [x for x in (p.media or []) if isinstance(x, dict)]; edit = p.edit if isinstance(p.edit, dict) else {}
+    return {u for u in [p.media_url, edit.get("poster"), *(x.get(k) for x in items for k in ("url", "poster"))] if isinstance(u, str) and u}
+
+
+def _post_files(p: M.Post) -> set[str]: return {m for m in map(_mid, post_urls(p)) if m}
 
 
 def _owner_open(u: M.User | None) -> bool:
@@ -107,7 +112,7 @@ def recompute(db: Session, mids) -> None:
         f.scope = EVERYONE if EVERYONE in auds or _used_elsewhere(db, mid) else AUDIENCE
 
 
-POST_KEYS = ("audience", "hidden", "publish_at", "media", "media_url", "author_id")      # never a counter: views, shares, comments don't rewrite rows
+POST_KEYS = ("audience", "hidden", "publish_at", "media", "media_url", "edit", "author_id")      # never a counter: views, shares, comments don't rewrite rows
 SPARK_KEYS = ("close", "include_ids", "hide_from", "media_url", "expires_at", "author_id")
 def _changed(o, keys) -> bool:
     st = inspect(o).attrs; return any(k in st and st[k].history.has_changes() for k in keys)
@@ -156,6 +161,11 @@ def viewer_links(db: Session, url, viewer_id: str | None):
     name = url[7:].split("?")[0]; now = int(time.time()); exp = (now // VIEW_TTL_SEC + 1) * VIEW_TTL_SEC      # the same link within a window (a phone's cache keeps it)
     if exp - now < VIEW_TTL_SEC // 4: exp += VIEW_TTL_SEC      # at least a quarter window, at most 1.25
     return f"/media/{name}?v={viewer_id}&exp={exp}&vsig={_sig(name, viewer_id, exp)}"
+
+
+def views(db: Session, urls, viewer_id: str | None) -> dict:
+    """The `view` map of an answer: {address: this viewer's link}, only for the files that need one."""
+    return {u: x for u in urls if isinstance(u, str) and (x := viewer_links(db, u, viewer_id)) != u}
 
 
 def signed_viewer(name: str, viewer: str | None, exp: int | None, vsig: str | None) -> str | None:

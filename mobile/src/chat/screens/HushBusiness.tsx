@@ -8,6 +8,7 @@ import { call } from '../../lib/api';
 import { confirm } from '../../lib/dialog';
 import { t as $t, useConfig } from '../../lib/config';
 import { useChat } from '../useChat';
+import { PartEnd } from '../PartEnd';
 import { useShown } from '../vault';
 import { useInboxOn } from './BizInbox';
 
@@ -50,7 +51,7 @@ export function HushBusiness({ navigation }: any) {
       <CBtn small title={$t('app.chat.HushBusiness.send', 'Send offer')} disabled={busy || !offer.trim()} onPress={send} /></CCard> : null}
     {c.settings.privateGroups === 'on' ? <CCard><Text style={ct.h3}>{$t('app.chat.HushBusiness.circle', 'New Professional Circle')}</Text>
       <CInput label={$t('app.chat.HushBusiness.circle_name', 'Name')} value={circle} maxLength={80} onChangeText={setCircle} />
-      {people.length ? people.map(p => <CToggleRow key={p.id} label={p.name} value={who.includes(p.id)} onChange={v => setWho(w => (v ? [...w, p.id] : w.filter(x => x !== p.id)))} />) : <Text style={ct.small}>{$t('app.chat.HushBusiness.no_people', 'Chat with someone first, then add them here.')}</Text>}
+      {people.length ? people.map(p => <CToggleRow key={p.id} label={p.name} value={who.includes(p.id)} onChange={v => setWho(w => (v ? [...w, p.id] : w.filter(x => x !== p.id)))} />) : <PartEnd part="convs" none={<Text style={ct.small}>{$t('app.chat.HushBusiness.no_people', 'Chat with someone first, then add them here.')}</Text>} />}
       <CBtn small title={$t('app.chat.HushBusiness.make', 'Make the group')} disabled={busy || !circle.trim() || !who.length} onPress={() => run(async () => { const r = await call<{ id: string }>('POST', '/me/hush-business/circles', { title: circle.trim(), members: who }); setCircle(''); setWho([]); navigation.navigate('ChatRoom', { id: r.id }); return $t('app.chat.HushBusiness.made', 'Group made'); })} /></CCard> : null}
   </CScreen>{toast}</View>;
 }

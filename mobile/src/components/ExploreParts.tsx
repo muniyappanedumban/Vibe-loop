@@ -5,6 +5,7 @@
 // (exploreTranslate, also needs features.translation) and, on your own Drop, its reach after publish (exploreOwnStats).
 // exploreSuggestions: people to follow, from GET /onboarding/suggestions; "Not now" hides one on this phone, Shuffle reorders.
 import { vsp } from '../theme/tokens';
+import { linkInk } from '../lib/linkInk';
 import { t as $t, useSwitch } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
 import React, { useEffect, useState } from 'react';
@@ -21,6 +22,7 @@ import { Media } from './Lens';
 import { VibeMoji } from './VibeMoji';
 import { Translate } from './ReadTranslate';
 import { mediaUri } from '../lib/mediaUri';
+import { pictureOf } from '../lib/uploads';
 import { useSocial, creator, followLabel, type Post } from '../store/useSocial';
 import { canLike } from '../lib/postInteractions';
 import { lensOf } from '../lib/config';
@@ -45,7 +47,7 @@ export function TileExtras({ p }: { p: Post }) {
         <Text style={[T.small, { color: C.ink }]} numberOfLines={open ? undefined : 2}>{text}</Text>
         {long && !open ? <Mo motionKey="glow.r72_glow_feed_long_caption_fade_mask" style={s.fadeWrap}>
           <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,0)', C.bg]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.fade} />
-          <Pressable onPress={() => setOpen(true)} accessibilityRole="button" hitSlop={6} style={{ backgroundColor: C.bg, paddingLeft: vsp(2) }}><Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{$t("app.components.ExploreParts.more", "more")}</Text></Pressable>
+          <Pressable onPress={() => setOpen(true)} accessibilityRole="button" hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }} style={{ backgroundColor: C.bg, paddingLeft: vsp(2) }}><Text style={[T.small, { color: linkInk(), fontWeight: '700' }]}>{$t("app.components.ExploreParts.more", "more")}</Text></Pressable>
         </Mo> : null}
       </View> : null}
     </View>
@@ -74,7 +76,7 @@ export function ExplorePeek({ p, onClose, navigation }: { p: Post | null; onClos
       <Pressable style={s.backdrop} onPress={onClose} accessibilityRole="button" accessibilityLabel={$t("app.components.ExploreParts.close", "Close")} />
       <View style={s.sheet}>
         <ScrollView contentContainerStyle={{ padding: S.md, gap: S.sm }}>
-          <Media uri={mediaUri(p.mediaUrl)} hue={p.hue} lens={lensOf(p)} h={320} radius={14} />
+          <Media uri={pictureOf(p)} hue={p.hue} lens={lensOf(p)} h={320} radius={14} />
           <Text style={[T.small, { fontWeight: '700', color: C.ink }]}>{c.handle}{p.collab ? ` × ${p.collab}` : ''}</Text>
           {p.text ? <Text style={[T.body]}>{p.text}</Text> : null}
           {trOn && p.text ? <Mo motionKey="glow.r72_glow_feed_caption_translate_flip" trigger={flips}><View onTouchEnd={() => setFlips(n => n + 1)}><Translate text={p.text} /></View></Mo> : null}
@@ -86,7 +88,7 @@ export function ExplorePeek({ p, onClose, navigation }: { p: Post | null; onClos
             <Text style={T.tiny}>{$t("app.components.ExploreParts.save_to_stack", "SAVE TO A STACK")}</Text>
             {cols.length ? <View style={[s.row, { flexWrap: 'wrap', marginTop: 4 }]}>{cols.map(x => <Btn key={x.id} small kind="ghost" title={x.name} onPress={() => save(x.id, x.name)} />)}</View>
               : <Text style={T.small}>{$t("app.components.ExploreParts.no_stacks", "No stacks yet. Make one in Save Stack.")}</Text>}
-            {savedTo ? <Mo motionKey="glow.r72_glow_feed_saved_to_collection_fly" now trigger={saveN}><Text style={[T.small, { color: C.violet, fontWeight: '700', marginTop: 4 }]}>{$t("app.components.ExploreParts.saved_to", "Saved to {name}").replace('{name}', savedTo)}</Text></Mo> : null}
+            {savedTo ? <Mo motionKey="glow.r72_glow_feed_saved_to_collection_fly" now trigger={saveN}><Text style={[T.small, { color: linkInk(), fontWeight: '700', marginTop: 4 }]}>{$t("app.components.ExploreParts.saved_to", "Saved to {name}").replace('{name}', savedTo)}</Text></Mo> : null}
             {saveErr ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{saveErr}</Text> : null}
           </View> : null}
           {statsOn && p.mine && reach && reach.length ? <Mo motionKey="glow.r72_glow_feed_post_insights_spark" now style={s.alt}>
@@ -121,7 +123,7 @@ export function ExploreSuggestions({ navigation }: { navigation: any }) {
     <View style={{ marginBottom: S.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
         <Text style={[T.tiny, { flex: 1 }]}>{$t("app.components.ExploreParts.people_to_follow", "PEOPLE YOU MIGHT LIKE")}</Text>
-        <Pressable onPress={shuffle} accessibilityRole="button" hitSlop={8}><Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{$t("app.components.ExploreParts.shuffle", "Shuffle")}</Text></Pressable>
+        <Pressable onPress={shuffle} accessibilityRole="button" hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }}><Text style={[T.small, { color: linkInk(), fontWeight: '700' }]}>{$t("app.components.ExploreParts.shuffle", "Shuffle")}</Text></Pressable>
       </View>
       <Mo motionKey="glow.r72_glow_feed_follow_suggestions_shuffle" trigger={shuffles}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
@@ -132,7 +134,7 @@ export function ExploreSuggestions({ navigation }: { navigation: any }) {
               <Text style={T.tiny} numberOfLines={1}>{x.reason}</Text>
             </Pressable>
             <Btn small title={followLabel(so, x.user.id)} onPress={() => so.follow(x.user.id)} />
-            <Pressable onPress={() => hide(x.user.id)} accessibilityRole="button" hitSlop={6}><Text style={T.tiny}>{$t("app.components.ExploreParts.not_now", "Not now")}</Text></Pressable>
+            <Pressable onPress={() => hide(x.user.id)} accessibilityRole="button" hitSlop={{ top: 10, bottom: 10, left: 12, right: 12 }}><Text style={T.tiny}>{$t("app.components.ExploreParts.not_now", "Not now")}</Text></Pressable>
           </View>)}
         </ScrollView>
       </Mo>

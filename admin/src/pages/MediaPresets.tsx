@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { codeWord } from '../plainWords';
 
 type Preset = { id: string; kind: string; lens: string; name: string; i18n: Record<string, string>; params: Record<string, number>; zones?: string[]; teen: boolean; sort: number; enabled: boolean };
 
@@ -22,7 +23,7 @@ export function MediaPresets() {
         {!cur.data ? <p className="muted">{cur.error ?? 'Loading…'}</p> : !cur.data.items.length ? <p className="muted">No presets yet — the app uses its built-in tints.</p> : (
           <table><thead><tr><th>Preset</th><th>Tint</th><th>Light</th><th>Zones</th><th>Teens</th><th>Status</th></tr></thead>
             <tbody>{cur.data.items.map(p => (
-              <tr key={p.id}><td><b>{p.name}</b><div className="small muted"><code>{p.id}</code> · {p.kind}</div></td><td>{p.lens}</td><td>{p.params.light ?? 0}</td>
+              <tr key={p.id}><td><b>{p.name}</b><div className="small muted"><code>{p.id}</code> · {codeWord(p.kind)}</div></td><td>{p.lens}</td><td>{p.params.light ?? 0}</td>
                 <td className="small">{p.zones?.join(', ') || 'all'}</td><td>{p.teen ? 'yes' : 'hidden'}</td><td><Pill tone={p.enabled ? 'green' : 'red'}>{p.enabled ? 'on' : 'off'}</Pill></td></tr>))}</tbody></table>)}
       </Card>
       <Card title="Edit (code form)">

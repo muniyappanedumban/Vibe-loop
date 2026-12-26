@@ -34,7 +34,7 @@ def history(cursor: int | None = Query(None, ge=0), u: M.User = Depends(current_
         rows = db.execute(q.order_by(func.max(PostView.last_at).desc()).limit(PAGE)).all()
         more = len(rows) == PAGE
         if rows: cur = rows[-1][1]
-        got += [(pid, t) for pid, t in rows if pid in _visible(db, u, [r[0] for r in rows])]
+        ok = _visible(db, u, [r[0] for r in rows]); got += [(pid, t) for pid, t in rows if pid in ok]
         if len(got) >= PAGE or not more: break
     got = got[:PAGE]; by = _posts(db, [pid for pid, _ in got])
     ps = [(by[pid], t) for pid, t in got if pid in by]

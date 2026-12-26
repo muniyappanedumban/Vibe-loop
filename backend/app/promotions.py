@@ -502,7 +502,7 @@ def mirror(place: str = Query("web", pattern="^(web|landing|webapp|adsmgr|signin
     from .realtime import feature
     from .promo_settings import live, settings as promo_settings
     if feature(db, None, "campaignMirror") is not True: raise HTTPException(404, "Not found")
-    if not live(db): return {"item": None}
+    if not live(db) or (page == "local" and feature(db, None, "madeInDharmapuri") is not True): return {"item": None}      # idea 12 has its own switch
     s = promo_settings(db); now = M.now_ms(); ok = []; _bc: dict = {}
     from .brand_cross import may_run
     if not _PP.place_on(s, place): return {"item": None}

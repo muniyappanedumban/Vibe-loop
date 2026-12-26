@@ -60,8 +60,8 @@ def test_the_morning_note_adds_up_and_names_nobody(client, riya, admin, on):
         n = W.note(db, now); x = {l["id"]: l for l in n["lines"]}; num = lambda d, i: d["from"][i]["n"]
         got = lambda d: next((f["paise"] for f in d["in"]["from"] if f["what"] == "subscription"), 0); assert got(x) - got(before) == 49900      # the test payment isn't money
         assert num(x["failed"], 0) - num(before["failed"], 0) == 3 and num(x["failed"], 1) - num(before["failed"], 1) == 1 and num(x["waiting"], 0) - num(before["waiting"], 0) == 1
-        assert uid not in str(n) and "o_w1" not in str(n) and all(l["from"] for l in n["lines"] if l["id"] in ("in", "failed", "waiting", "ending")); db.rollback()
-    assert [l["id"] for l in client.get("/admin/rji/morning", headers=admin).json()["lines"] if l["id"] != "joining"] == ["in", "failed", "waiting", "odd", "ending"]
+        assert uid not in str(n) and "o_w1" not in str(n) and all(l["from"] for l in n["lines"] if l["id"] in ("in", "failed", "waiting", "ending", "checks")) and "UPI reference" in x["checks"]["say"]; db.rollback()
+    assert [l["id"] for l in client.get("/admin/rji/morning", headers=admin).json()["lines"] if l["id"] != "joining"] == ["in", "failed", "waiting", "odd", "ending", "checks"]
 
 def test_an_account_that_waits_is_told_the_facts_only(client, riya, on, monkeypatch):
     on(rajiWhy=True); say = lambda **j: (monkeypatch.setattr(W, "_join", lambda db, u: {"state": "wait", "amount": 12345, "need": None, "payment": None, **j}), _why(client, riya, feature="uhd_download").json())[1]
@@ -89,6 +89,9 @@ def test_the_answer_is_what_the_server_recorded(client, riya, on, q, rows, why):
         for o in db.query(M.Order).filter(M.Order.user_id == u.id): o.status = "voided"      # what the demo person bought before; rolled back below
         db.flush(); _orders(db, u.id, *rows); before = db.query(M.Order).count(); tickets = db.query(M.Ticket).count()
         r = W.pay_answer(db, u, q); assert r and r["why"] == why, r
+        if why in ("paid", "waiting", "failed"):      # RAJI says the payment page's own words, and calls nothing a success that isn't paid
+            from app import pay_words as P
+            o = db.get(M.Order, r["params"]["orderId"]); assert P.of(db, o)["say"] in r["say"] and ("success" in r["say"].lower()) == (why == "paid"), r
         assert not db.new and db.query(M.Order).count() == before and db.query(M.Ticket).count() == tickets and "razorpay" not in str(r).lower(); db.rollback()
 
 def test_a_secret_is_refused_and_not_repeated(client, riya, on):

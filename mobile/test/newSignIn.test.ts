@@ -9,7 +9,7 @@ const src = (p: string) => readFileSync(new URL(`../src/${p}`, import.meta.url),
 test('SignIn shows the new screen only while newAuthUI is ON, and keeps the old screen otherwise', () => {
   const s = src('screens/SignIn.tsx');
   assert.match(s, /features as any\)\?\.newAuthUI === true/);
-  assert.match(s, /on && !props\.route\?\.params\?\.add && props\.route\?\.params\?\.tab !== 'up' \? <NewSignIn navigation=\{props\.navigation\} \/> : <SignInLegacy \{\.\.\.props\} \/>/);
+  assert.match(s, /on && !prm\?\.add && prm\?\.tab !== 'up' \? 'new' : 'all'/); assert.match(s, /form === 'new' \? <NewSignIn navigation=\{props\.navigation\} \/> : <SignInLegacy \{\.\.\.props\} \/>/); assert.match(s, /onTouchStart=\{hold\} onPointerDown=\{hold\}/);
 });
 
 test('the new sign-in reuses today\'s OTP calls and nothing new on the server', () => {
@@ -31,7 +31,7 @@ test('no emoji or © in the new screen', () => {
 });
 
 test('adding an account (route.params.add) stays on the legacy screen', () => {
-  assert.match(src('screens/SignIn.tsx'), /on && !props\.route\?\.params\?\.add && props\.route\?\.params\?\.tab !== 'up' \? <NewSignIn/);
+  assert.match(src('screens/SignIn.tsx'), /on && !prm\?\.add && prm\?\.tab !== 'up' \? 'new' : 'all'/);
 });
 
 test('Create an account opens the full sign-up (tab up) and the new screen links to it', () => {

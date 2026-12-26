@@ -23,3 +23,17 @@ export function plainPath(path: string): string {
   const [head, ...rest] = path.split(/\s*›\s*|\./); const g = GROUP[head] ?? GROUP[head.charAt(0).toLowerCase() + head.slice(1)];
   return g && rest.length ? `${g}: ${rest.map(words).join(', ')}` : [head, ...rest].map(words).join(', ');
 }
+
+import { careful, highImpact } from './noted';
+/** UX 45: which unsaved changes are risky (money, keys, rights; they need a reason) and which switches are high impact (their word is typed).
+ *  `sens` gives a feature's sensitivity from the server registry. */
+export function riskyChanges(a: unknown, b: unknown, sens: (key: string) => string | undefined): { risky: string[]; high: string[] } {
+  const risky: string[] = [], high: string[] = [];
+  for (const c of diff(a, b)) {
+    const [head, key] = c.path.split(/\s*›\s*/);
+    const hi = head === 'features' && !!key && highImpact(sens(key));
+    if (hi) high.push(key);
+    if (hi || careful(c.path)) risky.push(c.path);
+  }
+  return { risky, high };
+}

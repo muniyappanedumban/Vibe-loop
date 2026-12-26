@@ -1,5 +1,6 @@
 // Creator tools, part 2 (backend/app/routes_creator_tools.py, switch creatorTools, OFF): series and outlines, reviews between creators,
 // a soft launch of one's own Drop, and asking somebody to take theirs down.
+import { sayWith } from '../lib/sayWith';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -7,6 +8,7 @@ import { S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, Row, Screen, Section, Segmented, useToast } from '../components/UI';
 import { call, useSession } from '../lib/api';
 import { useGet } from './CreatorBooks';
+import { dateTime } from '../lib/locale';
 
 const useRun = () => { const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
   const run = async (f: () => Promise<unknown>, done?: string) => { if (busy) return; setBusy(true); try { await f(); if (done) show(done); } catch (e: any) { show(e?.message ?? 'That did not work', 'err'); } finally { setBusy(false); } };
@@ -77,7 +79,7 @@ export function DropTools({ route }: any) {
   return <View style={{ flex: 1 }}><Screen><Header title={$t("app.screens.CreatorPlan.drop_tools", "Drop tools")} />{wait ?? <>
     <Section title={$t("app.screens.CreatorPlan.ask_for_a_review", "Ask for a review")}><Card><Field label={$t("app.screens.CreatorPlan.username", "Username")} autoCapitalize="none" value={who} onChangeText={setWho} maxLength={40} placeholder="@name" /><Field label={$t("app.screens.CreatorPlan.what_should_they_look_at", "What should they look at?")} value={note} onChangeText={setNote} maxLength={500} multiline />
       <Btn small title={$t("app.screens.CreatorPlan.ask", "Ask")} disabled={busy || who.trim().replace('@', '').length < 2} onPress={() => run(async () => { await call('POST', `/posts/${id}/review-request`, { reviewer: who.trim(), note: note.trim() }); setWho(''); setNote(''); }, 'Asked')} /></Card></Section>
-    <Section title={$t("app.screens.CreatorPlan.close_friends_first", "Close friends first")}><Card>{soft ? <><Text style={T.body}>Only your close circle sees it until {new Date(soft).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}.</Text><Btn small kind="ghost" title={$t("app.screens.CreatorPlan.open_to_everyone_now", "Open to everyone now")} disabled={busy} onPress={() => run(async () => { await call('DELETE', `/posts/${id}/soft-launch`); setSoft(null); }, 'Everyone can see it')} style={{ marginTop: S.sm }} /></>
+    <Section title={$t("app.screens.CreatorPlan.close_friends_first", "Close friends first")}><Card>{soft ? <><Text style={T.body}>{sayWith($t('app.screens.CreatorPlan.only_your_close_circle_sees_it_until', "Only your close circle sees it until {x}"), dateTime(new Date(soft), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }))}.</Text><Btn small kind="ghost" title={$t("app.screens.CreatorPlan.open_to_everyone_now", "Open to everyone now")} disabled={busy} onPress={() => run(async () => { await call('DELETE', `/posts/${id}/soft-launch`); setSoft(null); }, 'Everyone can see it')} style={{ marginTop: S.sm }} /></>
       : <><Text style={T.small}>{$t("app.screens.CreatorPlan.soft_launch_text", "Only your close circle sees the Drop at first. Then it opens to everyone by itself.")}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}>{[1, 6, 24].map(h => <Chip key={h} label={h === 1 ? 'For 1 hour' : `For ${h} hours`} onPress={() => start(h)} />)}</View></>}</Card></Section>
     <Section title={$t("app.screens.CreatorPlan.a_test", "A test")}><Card><Text style={T.small}>{$t("app.screens.CreatorPlan.mark_text", "A test Drop isn’t counted when we check what you can earn.")}</Text>
       <Btn small kind="ghost" title={a!.experimental ? 'It is no test' : 'Mark as a test'} disabled={busy} onPress={() => run(async () => { await call('PUT', `/posts/${id}/experimental`, { on: !a!.experimental }); load(); })} style={{ marginTop: S.sm }} /></Card></Section></>}

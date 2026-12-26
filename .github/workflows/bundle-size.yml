@@ -1,32 +1,46 @@
-# Bundle size (R185 performance audit): one Android JS bundle export, its size printed and kept as an artifact.
-# Read-only measurement: nothing is built for a store, nothing is deployed. Runs on demand and on pushes to the release branches.
+# Bundle size (R185 performance audit): the Android JS bundle is exported, its size compared with the code before this change and kept as an artifact.
+# Only warns, above 3 % growth. Nothing is built for a store, nothing is deployed. Runs where the app is worked on: the pull request into main, and each release.
 name: Bundle size
 
 on:
   workflow_dispatch:
   push:
-    branches: [develop]
+    branches: [main, develop]
+    paths: ["mobile/**", ".github/workflows/bundle-size.yml"]
+  pull_request:
+    branches: [main]
+    paths: ["mobile/**", ".github/workflows/bundle-size.yml"]
+
+concurrency:
+  group: bundle-size-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
   bundle:
+    name: Size of the app's code
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults: { run: { working-directory: mobile } }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm, cache-dependency-path: mobile/package-lock.json }
       - run: npm ci
-      - name: Export the Android bundle
-        run: npx expo export --platform android --output-dir "$RUNNER_TEMP/bundle"
-      - name: Print the bundle size
+      - name: Measure now and before this change
+        env: { BEFORE: "${{ github.event.pull_request.base.sha || github.event.before }}" }
         run: |
-          total=$(find "$RUNNER_TEMP/bundle" -type f \( -name '*.hbc' -o -name '*.js' \) -exec stat -c %s {} + | awk '{s+=$1} END {print s+0}')
-          echo "Android JS bundle bytes: $total"
-          echo "Android JS bundle bytes: $total" >> "$GITHUB_STEP_SUMMARY"
-          find "$RUNNER_TEMP/bundle" -type f \( -name '*.hbc' -o -name '*.js' \) -exec stat -c '%s %n' {} + | sort -rn | head -5 >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+          size() { npx expo export --platform android --output-dir "$1" >&2 && find "$1" -type f \( -name '*.hbc' -o -name '*.js' \) -exec stat -c %s {} + | awk '{s+=$1} END {print s+0}'; }
+          now=$(size "$RUNNER_TEMP/bundle")
+          echo "Android JS bundle bytes: $now" | tee -a "$GITHUB_STEP_SUMMARY"
+          git cat-file -e "${BEFORE:-none}^{commit}" 2>/dev/null || BEFORE=$(git rev-parse HEAD^)
+          if git checkout -q "$BEFORE" -- . && before=$(size "$RUNNER_TEMP/before") && [ "$before" -gt 0 ]; then
+            awk -v a="$before" -v b="$now" 'BEGIN { p = (b - a) * 100 / a; printf "Before this change: %d bytes (%+.1f %%)\n", a, p; if (p > 3) print "::warning::The code of the app grew by more than 3 %: look at what was added." }' | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::The code before this change could not be measured."
+          fi
+      - uses: actions/upload-artifact@v7
         with: { name: bundle-android, path: "${{ runner.temp }}/bundle", retention-days: 14, if-no-files-found: warn }

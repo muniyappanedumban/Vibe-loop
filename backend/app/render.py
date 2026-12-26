@@ -114,17 +114,23 @@ def rotate_filter(e: dict) -> str:
     except (TypeError, ValueError): r = 0
     return ROTATE[r] + "," if r in ROTATE else ""
 
-def build_duet_cmd(left: str, right: str, out: str, layout: str, audio_l: bool, audio_r: bool) -> list[str]:
+def build_duet_cmd(left: str, right: str, out: str, layout: str, audio_l: bool, audio_r: bool, late: int = 0) -> list[str]:
     """Duet (EM-13-052): original + new clip side by side (or stacked), each scaled to the same height/width, length of
-    the new clip; both audio tracks mixed when present."""
+    the new clip; both audio tracks mixed when present. "stage" (features.duetPlus, OFF): both in one tall picture, theirs on the left, yours on the right, with a soft
+    seam. late: this many thousandths of a second are cut from the start of the one that begins too late (above 0: yours, below 0: theirs)."""
     h = 640 if layout == "side" else 360
     if layout == "side":
         v = f"[0:v]scale=-2:{h},setsar=1[a];[1:v]scale=-2:{h},setsar=1[b];[a][b]hstack=inputs=2,scale='trunc(iw/2)*2':'trunc(ih/2)*2'[v]"
+    elif layout == "stage":      # 60% of the width each; the 20% they share fades from one into the other
+        half = "scale=432:1280:force_original_aspect_ratio=increase,crop=432:1280,setsar=1,fps=30"
+        v = (f"[0:v]{half},pad=720:1280:0:0[a];[1:v]{half}[b0];color=black:s=432x1280:r=30,format=gray,geq=lum='255*clip(X/144,0,1)',trim=end_frame=1,loop=-1:1:0,setpts=N/30/TB[m];"
+             "[b0][m]alphamerge=shortest=1[b];[a][b]overlay=288:0:shortest=1,format=yuv420p[v]")
     else:
         v = f"[0:v]scale={h}:-2,setsar=1[a];[1:v]scale={h}:-2,setsar=1[b];[a][b]vstack=inputs=2,scale='trunc(iw/2)*2':'trunc(ih/2)*2'[v]"
     tracks = [f"[{i}:a]" for i, ok in ((0, audio_l), (1, audio_r)) if ok]
     fc = v + (f";{''.join(tracks)}amix=inputs={len(tracks)}:duration=shortest[aout]" if len(tracks) > 1 else "")
-    cmd = [FFMPEG, "-y", "-v", "error", "-i", left, "-i", right, "-filter_complex", fc, "-map", "[v]"]
+    cut = lambda ms: ["-ss", f"{ms / 1000:.3f}"] if ms > 0 else []
+    cmd = [FFMPEG, "-y", "-v", "error", *cut(-late), "-i", left, *cut(late), "-i", right, "-filter_complex", fc, "-map", "[v]"]
     if len(tracks) > 1: cmd += ["-map", "[aout]", "-c:a", "aac", "-b:a", "128k"]
     elif tracks: cmd += ["-map", tracks[0][1:-1], "-c:a", "aac", "-b:a", "128k"]
     else: cmd += ["-an"]
@@ -172,6 +178,22 @@ def build_speed_cmd(src: str, out: str, parts: list[tuple[float, float, float]],
     fc += labels + (f"concat=n={n}:v=1:a=1[v][a]" if audio else f"concat=n={n}:v=1:a=0[v]")
     maps = ["-map", "[v]", "-map", "[a]", "-c:a", "aac", "-b:a", "128k"] if audio else ["-map", "[v]", "-an"]
     return [FFMPEG, "-y", "-v", "error", "-i", src, "-filter_complex", fc, *maps, "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out]
+
+CURVE_STEPS = 24
+
+def curve_speed(c: dict, u: float) -> float:
+    """The speed at place u (0 to 1) of a clip with a drawn curve (features.speedCurve, OFF): fast outside, slow round `at`, as wide as `w`. Same as lib/speedCurve.ts."""
+    d = abs(u * 100 - c["at"]) / c["w"]; k = max(0.0, min(1.0, (d - 1.6) / (0.55 - 1.6))); k = k * k * (3 - 2 * k)
+    return max(0.05, min(4.0, (c["fast"] + (c["slow"] - c["fast"]) * k) / 100))
+
+def curve_parts(length: float, c: dict) -> list[tuple[float, float, float]]:
+    """The whole clip in steps of one speed each; steps of nearly the same speed become one."""
+    n = max(4, min(CURVE_STEPS, int(length / 0.12))); out: list[tuple[float, float, float]] = []
+    for i in range(n):
+        s, e, k = length * i / n, length * (i + 1) / n, curve_speed(c, (i + 0.5) / n)
+        if out and abs(out[-1][2] - k) < 0.03: out[-1] = (out[-1][0], e, out[-1][2])
+        else: out.append((s, e, k))
+    return out
 
 RAMP_STEPS = 4
 
@@ -421,7 +443,6 @@ def _process(db: Session, job_row: M.KV) -> str:
     if not _inputs_allowed(db, job, duet, p.author_id): return finish("failed", "This video can't be used. Upload it again")
     db.commit(); src_path = path_of(job["src"])      # with S3 the file is fetched first
     if not src_path: return finish("failed", "Source video file is missing")
-    src_mf = db.get(M.MediaFile, job["src"].split("/")[-1].split(".")[0])
     tmp_vid = os.path.join(media_dir(), f"render-{secrets.token_hex(6)}.mp4"); tmp_jpg = tmp_vid[:-4] + ".jpg"
     edit = _edit_of(db, p)
     held, wish = voice_effects.waiting(p), (p.edit or {}).get("goLive")
@@ -442,7 +463,16 @@ def _process(db: Session, job_row: M.KV) -> str:
             db.commit(); other_path = path_of(duet.get("other") or "")
             if not other_path: raise RuntimeError("The original video of this duet is missing")
             if duet.get("layout") == "stitch": go(build_stitch_cmd(other_path, src_path, tmp_vid, int(duet.get("secs") or 5), has_audio(other_path), has_audio(src_path)))
-            else: go(build_duet_cmd(other_path, src_path, tmp_vid, duet.get("layout", "side"), has_audio(other_path), has_audio(src_path)))
+            else:
+                late = 0
+                if duet.get("score"):      # features.duetPlus (OFF): how well the two move together, and the start put right when the author asked for it
+                    from .duet_sync import of
+                    sync = of(other_path, src_path)
+                    if sync:
+                        late = sync["late"] if duet.get("fix") and abs(sync["late"]) >= 100 else 0; again()
+                        if p is None: raise RuntimeError("The post was deleted")
+                        p.edit = {**(p.edit or {}), "duetSync": {"score": sync["fixed"] if late else sync["score"], "late": 0 if late else sync["late"]}}; db.commit()
+                go(build_duet_cmd(other_path, src_path, tmp_vid, duet.get("layout", "side"), has_audio(other_path), has_audio(src_path), late))
         else: _render_edits(db, p, src_path, tmp_vid, edit, tl, tl_report, go)
         go(poster_cmd(tmp_vid, tmp_jpg, 0.3 if duet else cover_at(p.edit or {})))
     except RenderCancelled:

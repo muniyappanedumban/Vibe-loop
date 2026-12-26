@@ -14,6 +14,7 @@ import { GAMES, gamesOn, gridPlay, gridWinner, hunch, memoryDeck, isPair, QUIZ, 
 import { Mo } from '../lib/motionKit';
 import nacl from 'tweetnacl';
 import '../lib/installRandom';
+import { count } from '../lib/plural';
 
 const useOn = () => useConfig(x => gamesOn(x.cfg.features));
 const Off = () => <Screen><Header title={$t("app.screens.Games.games", "Games")} /><OffNote text={$t("app.screens.Games.games_are_turned_off", "Games are turned off.")} /></Screen>;
@@ -66,7 +67,7 @@ export function GameMemory() {
     if (o.length === 2) { setMoves(m => m + 1); if (isPair(deck, o[0], o[1])) { setFound(f => [...f, ...o]); setOpen([]); } else { stop(); flip.current = setTimeout(() => { flip.current = null; setOpen([]); }, 700); } }
   };
   const won = found.length === deck.length;
-  return <Screen><View testID="game-memory"><Header title={$t("app.screens.Games.pair_up", "Pair Up")} sub={won ? `All pairs in ${moves} ${moves === 1 ? 'move' : 'moves'}` : `${found.length / 2} of ${deck.length / 2} pairs · ${moves} ${moves === 1 ? 'move' : 'moves'}`} />
+  return <Screen><View testID="game-memory"><Header title={$t("app.screens.Games.pair_up", "Pair Up")} sub={won ? `All pairs in ${count(moves, $t("app.screens.Games.move_one", "move"), $t("app.screens.Games.move_other", "moves"))}` : `${found.length / 2} of ${deck.length / 2} pairs · ${count(moves, $t("app.screens.Games.move_one", "move"), $t("app.screens.Games.move_other", "moves"))}`} />
     <View testID="game-memory-board" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, width: 296, alignSelf: 'center', marginVertical: 16 }}>
       {deck.map((f, i) => { const shown = open.includes(i) || found.includes(i); return <Pressable key={i} testID={`game-memory-card-${i}`} accessibilityRole="button" accessibilityLabel={shown ? f : 'Hidden card'} onPress={() => tap(i)} style={[cell, { width: 66, height: 66, backgroundColor: shown ? C.surface : C.violet }]}>
         <Ev motionKey="glow.r72_glow_extras_memory_card_flip" kind="pop" when={shown} trigger={shown}><Ev motionKey="glow.r72_glow_extras_memory_pair_match" kind="pop" when={found.includes(i)} trigger={found.includes(i)}>{shown ? <Icon name={f as IconName} size={30} color={CARD[f]} /> : null}</Ev></Ev></Pressable>; })}

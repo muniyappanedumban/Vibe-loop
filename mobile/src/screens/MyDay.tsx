@@ -3,17 +3,21 @@
 import { vsp } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { Share, Text, View } from 'react-native';
+import { notify } from '../lib/dialog';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Header, LoadState, Row, Screen, Segmented, useToast } from '../components/UI';
 import { BirthDateCard } from '../components/BirthDateCard';
 import { MyDayPart, NotRead, type MyDayInfo } from '../components/MyDayPart';
 import type { IconName } from '../components/Icon';
+import { dayWords, LiveSkyCard } from '../engines/Sky';
 import { t as $t, useSwitch } from '../lib/config';
 import { useSession } from '../lib/api';
 import { reachableRoutes } from '../lib/meGate';
 import { useGet } from '../lib/useGet';
 import { dayOf, daysUpTo, deleteMyDay, onMyDay, readMyDay, useMyDay, type MyDayEntry } from '../lib/myDayStore';
 import { km, minutesOf, stepMetres, totals } from '../lib/myDayMove';
+import { num } from '../lib/locale';
+import { HandyRow } from '../handy/Row';
 
 const K = 'app.screens.MyDay.'; const gap = { marginBottom: S.md } as const;
 /** Part id, its screen, picture and words; in the order of the page. A part whose screen isn't in this app version has no row. */
@@ -38,13 +42,19 @@ const PARTS: [string, string, IconName, () => string, () => string][] = [
   ['timer', 'MyDayTimer', 'clock', () => $t(K + 'p_timer', 'Focus timer'), () => $t(K + 'd_timer', 'Quiet for 10 to 50 minutes')],
   ['friend', 'MyDayFriend', 'heart', () => $t(K + 'p_friend', 'Little friend'), () => $t(K + 'd_friend', 'Grows when you care for yourself')],
   ['jars', 'MyDayJars', 'wallet', () => $t(K + 'p_jars', 'Savings jars'), () => $t(K + 'd_jars', 'Note what you put aside')],
+  ['gratitude', 'MyDayGratitude', 'heart', () => $t(K + 'p_gratitude', 'Three good things'), () => $t(K + 'd_gratitude', 'A small note each night')],
+  ['study', 'MyDayStudy', 'book', () => $t(K + 'p_study', 'Study planner'), () => $t(K + 'd_study', 'Topics a day until the exam')],
+  ['budget', 'MyDayBudget', 'wallet', () => $t(K + 'p_budget', 'Spend limit'), () => $t(K + 'd_budget', 'What is left for today')],
+  ['weekend', 'MyDayWeekend', 'calendar', () => $t(K + 'p_weekend', 'Weekend planner'), () => $t(K + 'd_weekend', 'Saturday and Sunday plans')],
+  ['commute', 'MyDayCommute', 'clock', () => $t(K + 'p_commute', 'Leave-by time'), () => $t(K + 'd_commute', 'When to start to reach on time')],
+  ['times', 'MyDayTimes', 'clock', () => $t(K + 'p_times', 'Day times'), () => $t(K + 'd_times', 'Sunrise, sunset, prayer times, Rahu kalam')],
   ['brief', 'MyDayBrief', 'bell', () => $t(K + 'p_brief', 'Morning brief'), () => $t(K + 'd_brief', 'RAJI reads out your day')],
   ['head', 'MyDayHead', 'bulb', () => $t(K + 'p_head', 'Empty my head'), () => $t(K + 'd_head', 'Say everything, RAJI sorts it')],
   ['energy', 'MyDayEnergy', 'bolt', () => $t(K + 'p_energy', 'Plan by energy'), () => $t(K + 'd_energy', 'Hard work when you are strong')],
   ['raji', 'MyDayRaji', 'spark', () => $t(K + 'p_raji', 'Ask RAJI'), () => $t(K + 'd_raji', 'Plan the day together')],
 ];
 const Num = ({ v, l }: { v: string; l: string }) => <View accessible style={{ flexGrow: 1, minWidth: 92 }}><Text style={T.h2}>{v}</Text><Text style={T.small}>{l}</Text></View>;
-const n = (x: number) => x.toLocaleString('en-IN');
+const n = (x: number) => num(x, 3);
 
 export function MyDay({ navigation }: any) {
   const on = useSwitch('myDay'); const g = useGet<MyDayInfo>(on ? '/me/myday' : null); const today = dayOf(), d = useMyDay(today); const { toast, show } = useToast(); const [all, setAll] = useState(false); const [ask, setAsk] = useState(false);
@@ -53,6 +63,7 @@ export function MyDay({ navigation }: any) {
   const nums = [may('move') && [n(t.steps), $t(K + 'steps', 'steps')], (may('move') || may('workouts') || may('yoga') || may('activities')) && [n(t.minutes), $t(K + 'minutes', 'minutes moved')], may('food') && [n(t.water), $t(K + 'glasses', 'glasses of water')]].filter(Boolean) as [string, string][];
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t(K + 'title', 'My Day')} sub={$t(K + 'sub', 'Your health notes stay on this phone')} />
+    <LiveSkyCard where="myday" title={dayWords()} />
     {!on ? <LoadState empty={$t(K + 'off', 'This isn’t available right now.')} /> : g.err && !g.d ? <LoadState err={g.err} onRetry={g.load} /> : !g.d ? <LoadState loading /> : !parts.length ? <><LoadState empty={$t(K + 'none', 'No part of My Day is open for you yet.')} />{Object.values(g.d.parts).some(p => p.on && p.why === 'age') ? <BirthDateCard show={show} saved={g.load} /> : null}</> : <>
       {nums.length ? <Card style={gap}><Text style={T.h3}>{$t(K + 'today', 'Today')}</Text>{d.failed ? <NotRead /> : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.md, marginTop: S.sm }}>{nums.map(([v, l]) => <Num key={l} v={v} l={l} />)}</View>}</Card> : null}
       <Card style={[gap, { paddingVertical: vsp(4) }]}>{(all ? parts : parts.slice(0, 6)).map(([id, to, icon, title, sub]) => <Row key={id} icon={icon} title={title()} sub={sub()} onPress={() => navigation.navigate(to)} />)}</Card>
@@ -62,6 +73,7 @@ export function MyDay({ navigation }: any) {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}><Btn small kind="danger" title={$t(K + 'delete_yes', 'Delete it')} onPress={() => deleteMyDay().then(() => { setAsk(false); show($t(K + 'deleted', 'Deleted')); }).catch(() => show($t(K + 'not_deleted', 'This phone couldn’t delete it. Try again.'), 'err'))} /><Btn small kind="ghost" title={$t(K + 'keep', 'Keep it')} onPress={() => setAsk(false)} /></View></>
           : <Btn small kind="ghost" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t(K + 'delete', 'Delete my health data')} onPress={() => setAsk(true)} />}</Card>
       <Text style={T.small}>{g.d.notDoctor}</Text></>}
+    <HandyRow sec="day" ids={['what-first', 'gap-filler', 'last-coffee', 'worry-box']} navigation={navigation} />
   </Screen>{toast}</View>;
 }
 
@@ -81,6 +93,7 @@ function useDays(last: string, count: number) {
 const SPAN = { day: 1, week: 7, month: 30 } as const;
 export const MyDayActivity = () => <MyDayPart part="activityView" title={$t(K + 'p_view', 'My activity')}>{() => <View_ />}</MyDayPart>;
 function View_() {
+  const pdfOn = useSwitch('myDayMonthPdf');
   const [span, setSpan] = useState<keyof typeof SPAN>('week'); const today = dayOf(), s = useDays(today, SPAN[span]);
   const t = totals(s.days ?? []), dates = daysUpTo(today, SPAN[span]), bars = (s.days ?? []).map(minutesOf), top = Math.max(30, ...bars);
   const rows: [string, string, boolean][] = [
@@ -94,6 +107,17 @@ function View_() {
         {bars.map((b, i) => <View key={dates[i]} style={{ flex: 1, alignItems: 'center' }}><View style={{ width: '100%', height: Math.max(3, b / top * 84), borderRadius: 4, backgroundColor: b ? C.violet : C.line }} />{span === 'week' ? <Text style={T.small}>{+dates[i].slice(8)}</Text> : null}</View>)}</View> : null}
       {some.map(([l, v]) => <View key={l} accessible style={{ flexDirection: 'row', minHeight: 40, alignItems: 'center', gap: 8 }}><Text style={[T.body, { flex: 1 }]}>{l.charAt(0).toUpperCase() + l.slice(1)}</Text><Text style={T.h3}>{v}</Text></View>)}
       <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'estimate', 'Distance from steps is an estimate. Steps during a walk are also in the step count.')}</Text>
+      {pdfOn ? <Btn small kind="ghost" style={{ marginTop: S.md, alignSelf: 'flex-start' }} icon="download" title={$t(K + 'pdf', 'Save as PDF')} onPress={() => monthPdf($t(K + 'title', 'My Day'), `${dates[0]} – ${today}`, some.map(([l, v]) => [l, v]))} /> : null}
       <Btn small kind="ghost" style={{ marginTop: S.md, alignSelf: 'flex-start' }} icon="send" title={$t(K + 'send', 'Send as text')} onPress={() => { Share.share({ message: [$t(K + 'title', 'My Day'), `${dates[0]} – ${today}`, ...some.map(([l, v]) => `${l}: ${v}`)].join('\n') }).catch(() => {}); }} />
     </Card>}</>;
+}
+
+/** Month as a PDF (myDayMonthPdf, OFF; owner's yes 21 Dec). Made on the phone by the system print page, which can save a PDF; nothing goes to the server.
+ *  Works from the next app build (expo-print); before that the button says so. */
+function monthPdf(title: string, span: string, rows: [string, string][]) {
+  const esc = (x: string) => x.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+  const html = `<html><body style="font-family:sans-serif;padding:24px"><h1>${esc(title)}</h1><p>${esc(span)}</p><table style="width:100%;border-collapse:collapse">${rows.map(([l, v]) => `<tr><td style="padding:8px;border-bottom:1px solid #ddd">${esc(l)}</td><td style="padding:8px;border-bottom:1px solid #ddd;text-align:right"><b>${esc(v)}</b></td></tr>`).join('')}</table><p style="color:#666;font-size:12px">${esc($t(K + 'estimate_pdf', 'Distances are estimates. Only you have this file.'))}</p></body></html>`;
+  let P: any = null; try { P = require('expo-print'); } catch { P = null; }
+  if (!P?.printAsync) { notify($t(K + 'pdf', 'Save as PDF'), $t(K + 'pdf_later', 'This works after the next app update.')); return; }
+  P.printAsync({ html }).catch(() => {});
 }

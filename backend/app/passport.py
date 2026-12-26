@@ -22,22 +22,21 @@ NOTE = "Profile card. Not an identity document or official verification."
 
 def card_link(db: Session, u: M.User) -> str | None:
     """The public profile's address, only when others can open it."""
-    from .config_resolver import resolve
-    from .public_site import _visible_user
-    site = ((resolve(db, u).get("links") or {}).get("site") or "").rstrip("/"); return f"{site}/@{u.handle.lstrip('@')}" if site and _visible_user(u) else None
+    from .public_site import _visible_user, site_base
+    site = site_base(); return f"{site}/@{u.handle.lstrip('@')}" if site and _visible_user(u) else None
 
 def card(db: Session, u: M.User, variant: str) -> dict:
     from .realtime import feature
     from .trust import add_seals
     if feature(db, u, "creatorPassport") is not True: raise HTTPException(404, "Not available")
     p = u.profile or {}
-    n = lambda *w: db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", *w)) or 0  # noqa: E731
+    from .follow_lists import number
     d = {"id": u.id, "variant": variant, "title": TITLE[variant], "name": u.name, "handle": u.handle, "memberSince": u.created_at, "note": NOTE, "bio": "",
          "link": card_link(db, u)}
     if variant != "hush":
         d["bio"] = (u.bio or "")[:160]; d["tagline"] = (p.get("tagline") or "")[:80]
         from .profile_parts import shown_numbers
-        if shown_numbers(u): d["glow"] = {"followers": n(M.Edge.target == u.id), "following": n(M.Edge.user_id == u.id),
+        if shown_numbers(u): d["glow"] = {"followers": number(db, u.id, "followers", u.id), "following": number(db, u.id, "following", u.id),
                      "posts": db.scalar(select(func.count()).select_from(M.Post).where(M.Post.author_id == u.id, M.Post.hidden.is_(False), M.Post.publish_at.is_(None), M.Post.audience.not_in(("quiet", "chosen", "trial")))) or 0}
     if variant != "glow": d["chatBio"] = (p.get("chat_bio") or "")[:120]
     return add_seals(db, [d], "hush" if variant == "hush" else "glow")[0]

@@ -33,7 +33,7 @@ test('after letting go, old reports are ignored until the player is near or 1 s'
 // Read from the source: these screens can't be rendered in node.
 const clip = read('../src/components/VideoClip.tsx'), bar = read('../src/components/SeekBar.tsx');
 test('a clip without seek is as today: no bar, speaker at 64 and quality at 108', () => {
-  assert.match(clip, /seek = false/); assert.match(clip, /\{seek && !once \? <SeekBar /); assert.match(clip, /snd: \{ position: 'absolute', right: 14, top: 64,/); assert.match(clip, /top: ctlTop == null \? 108 : ctlTop \+ 44/); assert.match(clip, /ctlTop == null \? null : \{ top: ctlTop \}/);
+  assert.match(clip, /seek = false/); assert.match(clip, /\{seek && !once \? <SeekBar /); assert.match(clip, /snd: \{ position: 'absolute', right: 14, top: 64,/); assert.match(clip, /top: ctlTop == null \? 108 : ctlTop \+ 44/); assert.match(clip, /\{ top: \(ctlTop \?\? \(low \? 14 : 64\)\) - 4 \}/);
 });
 test('paused goes through the one playing value, and telemetry does not see it', () => {
   assert.match(clip, /const wants = autoPlay && active && fg; const playing = wants && !paused && !flick\?\.paused;/);

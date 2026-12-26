@@ -1,5 +1,6 @@
 // Creator-studio money screens (Go-Live Gate, Bag Check, Cashout) — restored; shown only when admin keeps their screens ON.
 import { vfs, vsp } from '../theme/tokens';
+import { plainState, plainKind } from '../lib/plainState';
 import { noGreen } from '../theme/skylineTheme';
 import { liveSheet } from '../theme/liveSheet';
 import { useSkyline } from '../theme/skylineHooks';   // R190: no green under Skyline
@@ -20,11 +21,13 @@ import { useSocial, compact } from '../store/useSocial';
 import { VibeMoji } from '../components/VibeMoji';
 import { ago, money, DAY } from '../lib/util';
 import { online, call, useSession } from '../lib/api';
+import { SyncEmpty } from '../components/SyncEmpty';
 import { mayCashOut, mayPublish } from '../lib/askPerson';
 import { thisPhone } from '../lib/thisPhone';
 import { switchModule } from '../components/ModuleSwitch';
 import { RELEASE_AS, RELEASE_SAYS, releasedAs } from '../lib/release';
 import { publishOnline, payoutOnline } from '../lib/sync';
+import { heldLines, isKnown, listed, type Held } from '../lib/payoutTax';
 
 /** Hold-to-sign: the explicit human approval step that mints a one-time token. */
 function SignButton({ title, onSigned, disabled }: { title: string; onSigned: () => void; disabled?: boolean }) {
@@ -35,7 +38,7 @@ function SignButton({ title, onSigned, disabled }: { title: string; onSigned: ()
     <Pressable disabled={disabled} delayLongPress={900} onPressIn={() => setHolding(true)} onPressOut={() => setHolding(false)} onLongPress={() => { setHolding(false); onSigned(); }} accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ disabled: !!disabled }} style={{ opacity: disabled && !skyOn ? 0.4 : 1 }}>
       <LinearGradient colors={off ? [C.violetSoft, C.violetSoft] : holding ? ([C.money, C.money]) : (PRISM as any)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.sign}>
         <Icon name="fingerprint" color={ink} size={22} />
-        <Text style={{ color: ink, fontWeight: '700', fontSize: vfs(15) }}>{holding ? 'Keep holding…' : title}</Text>
+        <Text style={{ flexShrink: 1, color: ink, fontWeight: '700', fontSize: vfs(15) }}>{holding ? 'Keep holding…' : title}</Text>
       </LinearGradient>
     </Pressable>
   );
@@ -50,7 +53,7 @@ export function ReleaseGate({ navigation, route }: any) {
   const { toast, show } = useToast(); const loopsOn = useFeature('loops');
   const bioPublish = useSwitch('publishBiometric');
   if (!loopsOn) return <Screen><Header title={$t("app.screens.Payouts.release_gate", "Release gate")} /><NotReady always feature={$t("app.screens.Payouts.release_gate", "Release gate")} why={$t("app.screens.Payouts.loops_off", "Loops are turned off right now.")} /></Screen>;   // features.loops (ON, admin)
-  if (!l) return null;
+  if (!l) return <Screen><Header title={$t("app.screens.Payouts.release_gate", "Release gate")} /><SyncEmpty empty={$t("app.screens.Loops.loop_not_found", "Loop not found")} /></Screen>;      // never a blank page
   const sc = loopScore(l); const passes = sc !== null && sc >= l.minScore;
   const synth = l.drafts.some(d => d.synthetic);
   const allChecked = checks.rights && checks.music && checks.consent && (!synth || checks.synthetic);
@@ -126,16 +129,16 @@ export function Earnings({ navigation }: any) {
         <Card>{Object.entries(by).map(([k, v]) => <Row key={k} icon={k === 'tip' ? 'star' : k === 'product' ? 'download' : k === 'ticket' ? 'calendar' : k === 'membership' ? 'user' : 'loops'} title={k.replace('_', ' ').replace(/^./, c => c.toUpperCase())} right={<Text style={{ fontWeight: '700', color: C.ink }}>{money(v)}</Text>} />)}</Card>
       </Section>
       <Section title={$t("app.screens.Payouts.transactions", "Transactions")}>
-        {st.txns.map(t => <Row key={t.id} icon="cash" tint={C.money} title={`${t.from} · ${t.kind.replace('_', ' ')}`} sub={`${ago(t.at)} · fee ${money(t.fee)}`} right={<Text style={{ fontWeight: '700', color: C.money }}>+{money(t.gross - t.fee)}</Text>} />)}
+        {st.txns.map(t => <Row key={t.id} icon="cash" tint={C.money} title={`${t.from} · ${plainKind(t.kind, $t)}`} sub={`${ago(t.at)} · fee ${money(t.fee)}`} right={<Text style={{ fontWeight: '700', color: C.money }}>+{money(t.gross - t.fee)}</Text>} />)}
       </Section>
       <Section title={$t("app.screens.Payouts.payout_requests", "Payout requests")}>
-        {st.payouts.length ? st.payouts.map(p => p.status === 'paid' ? <Slide key={p.id} motionKey="both.payout_sent"><Row icon="send" title={`${money(p.amount)} → bank`} sub={`paid · ${ago(p.at)}`} /></Slide> : <Row key={p.id} icon="send" title={money(p.amount)} sub={`${p.status.replace('_', ' ')} · ${ago(p.at)}`} />) : <Text style={T.small}>{$t("app.screens.Payouts.no_payouts_yet", "No payouts yet.")}</Text>}
+        {st.payouts.length ? st.payouts.map(p => { const t = listed($t, p), note = t ? ` · ${t.note}` : ''; return p.status === 'paid' ? <Slide key={p.id} motionKey="both.payout_sent"><Row icon="send" title={`${t?.sent ?? money(p.amount)} → bank`} sub={`${plainState('paid', $t)} · ${ago(p.at)}${note}`} /></Slide> : <Row key={p.id} icon="send" title={money(p.amount)} sub={`${plainState(p.status, $t)} · ${ago(p.at)}${note}`} />; }) : <Text style={T.small}>{$t("app.screens.Payouts.no_payouts_yet", "No payouts yet.")}</Text>}
       </Section>
     </Screen>
   );
 }
 
-type ServerBal = { available: number; minPayout: number; onHold: boolean; canRequestPayout: boolean };   // paise
+type ServerBal = { available: number; minPayout: number; onHold: boolean; canRequestPayout: boolean; payoutTax?: boolean };   // paise
 export function Payout({ navigation }: any) {
   const st = useStore(); const live = online();
   const sky = useSkyline('glow');   // Skyline: the dark-mode red reads on navy; OFF = C.danger
@@ -151,6 +154,12 @@ export function Payout({ navigation }: any) {
   useEffect(() => { if (amt === '' && bal > 0) setAmt(String(Math.floor(bal))); }, [bal]);
   const { toast, show } = useToast();
   const n = Number(amt) || 0;
+  // Tax held back (payoutTax, OFF): the server's answer for this very amount, asked for once the typing stops.
+  const [held, setHeld] = useState<Held | null>(null); const [heldErr, setHeldErr] = useState('');
+  useEffect(() => { setHeldErr(''); if (!live || !srv?.payoutTax || n <= 0) return; let on = true;
+    const t = setTimeout(() => call<Held>('GET', `/me/payouts/tax?amount=${n}`).then(h => on && setHeld(h)).catch(e => on && setHeldErr(e?.message || $t('app.payoutTax.failed', "We couldn't work out the tax."))), 400);
+    return () => { on = false; clearTimeout(t); }; }, [live, srv?.payoutTax, n, tick]);
+  const taxKnown = isKnown(srv?.payoutTax, held, n), told = held && taxKnown ? heldLines($t, held) : null;
   return (
     <View style={{ flex: 1 }}>
       <Screen>
@@ -165,14 +174,20 @@ export function Payout({ navigation }: any) {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>{[500, 1000].map(v => <Chip key={v} label={money(v)} onPress={() => setAmt(String(v))} />)}<Chip label={$t("app.screens.Payouts.max", "Max")} onPress={() => setAmt(String(Math.floor(bal)))} /></View>
         </Card>
         <View style={{ marginTop: S.lg }}><Field label={$t("app.screens.Payouts.custom_amount", "Custom amount")} keyboardType="numeric" value={amt} onChangeText={setAmt} /></View>
+        {srv?.payoutTax && n > 0 ? <Card style={{ marginBottom: S.md }}>
+          {heldErr ? <View style={{ alignItems: 'flex-start', gap: 8 }}><Text style={[T.small, { color: sky ? sky.c.danger : C.danger }]} accessibilityRole="alert">{heldErr}</Text><Chip label={$t('app.payoutTax.again', 'Try again')} onPress={() => setTick(t => t + 1)} /></View>
+            : !taxKnown ? <Text style={T.small}>{$t('app.payoutTax.wait', 'Working out the tax…')}</Text>
+            : told ? <><Row icon="shield" title={$t('app.payoutTax.held', 'Tax held back (TDS)')} right={<Text style={{ fontWeight: '700', color: C.ink }}>{told.held}</Text>} />
+              <Row icon="send" title={$t('app.payoutTax.get', 'You get')} right={<Text style={{ fontWeight: '700', color: C.ink }}>{told.get}</Text>} /><Text style={T.small}>{told.why}</Text></> : null}
+        </Card> : null}
         <Card>
           <Row icon="shield" title={$t("app.screens.Payouts.review", "Review")} sub={$t("app.screens.Payouts.admins_approve_payouts_before_release", "Admins approve payouts before release")} />
         </Card>
         <View style={{ marginTop: S.xl }}>
-          <SignButton title={$t("app.screens.Payouts.hold_to_sign_request", "Hold to sign request")} disabled={n <= 0 || (live && (!srv || !srv.canRequestPayout || n > bal || n < minPayout))} onSigned={async () => {
+          <SignButton title={$t("app.screens.Payouts.hold_to_sign_request", "Hold to sign request")} disabled={n <= 0 || !taxKnown || !!heldErr || (live && (!srv || !srv.canRequestPayout || n > bal || n < minPayout))} onSigned={async () => {
             const who = useSession.getState().activeId; const may = await mayCashOut(thisPhone, st.settings.biometric !== false); if (!may.ok) return show(may.say!, 'err');
             if (useSession.getState().activeId !== who) return show('The account was changed. Nothing was sent.', 'err');
-            if (online()) { try { await payoutOnline(n); show('Payout requested · pending admin review'); setTimeout(() => navigation.navigate('Earnings'), 900); } catch (e: any) { show(e.message, 'err'); } return; }
+            if (online()) { try { await payoutOnline(n, held?.on ? held.tax : undefined); show('Payout requested · pending admin review'); setTimeout(() => navigation.navigate('Earnings'), 900); } catch (e: any) { show(e.message, 'err'); setTick(t => t + 1); } return; }
             show('You’re signed out. Sign in to cash out.', 'err');
           }} />
         </View>

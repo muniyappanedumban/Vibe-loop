@@ -1,0 +1,10 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { PARTS, dropped, paiseOf, partsOn, people, placeLine, scoreWord, wentOn } from '../src/adDoingModel.ts';
+test('a part is asked for only while its own switch is exactly on', () => { assert.deepEqual(partsOn(null), []); assert.deepEqual(partsOn({ adHealth: 'true', mkFunnel: 1 }), []); assert.deepEqual(partsOn({ mkFunnel: true, adsManager: true }).map(p => p[0]), ['funnel']); });
+test('too few people is said, not shown as 0', () => { assert.equal(people(null), 'fewer than 50'); assert.equal(people(1250), '1,250'); const s = [{ step: 'a', people: 200 }, { step: 'b', people: 50 }, { step: 'c', people: null }, { step: 'd', people: 60 }]; assert.deepEqual(s.map((_, i) => wentOn(s, i)), [undefined, '25% went on', undefined, undefined]); });
+test('places, target and score', () => { const p = (placement: string, impressions: number | null, ctr: number | null) => ({ placement, impressions, clicks: 1, ctr });
+  assert.equal(placeLine(p('feed', null, null)), 'not enough views yet'); assert.equal(placeLine(p('feed', 1200, 0.5)), '1,200 views, 0.5% tapped'); assert.deepEqual(dropped({ places: [p('feed', 300, 2), p('explore', 300, 0.1)], keep: ['feed'], note: '' }), ['explore']);
+  assert.deepEqual(['', '0.5', 'x', '12.5'].map(paiseOf), [null, null, null, 1250]); assert.deepEqual([90, 60, 10].map(scoreWord), ['Good', 'Can be better', 'Needs your help']); });
+test('every part has a real address and a real switch on the server', () => { const py = ['marketing_plus', 'ads_plus', 'next_ads'].map(f => readFileSync(new URL(`../../backend/app/${f}.py`, import.meta.url), 'utf8')).join('\n'); for (const [, sw, path] of PARTS) { assert.ok(py.includes(`/business/campaigns/{cid}/${path}"`), path); assert.ok(py.includes(`"${sw}"`), sw); } });

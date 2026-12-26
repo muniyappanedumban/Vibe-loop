@@ -282,6 +282,14 @@ def _stop(db: Session, b: B, why: str) -> None:
     if p and p.status not in ("stopped", "archived"): p.status, p.reason, p.updated_at = "stopped", why[:300], M.now_ms()
     b.state, b.reason = "stopped", why[:300]
 
+def banner_money_back(db: Session, o: M.Order) -> None:
+    """routes_recon.finalize, after a full refund of a banner's order (vl5 26 Dec: staff could give the money back while the banner kept its place)."""
+    b = db.scalar(select(B).where(B.pay_order_id == o.id).with_for_update())
+    if not b or b.pay_state in ("back_all",): return
+    b.pay_state = "back_all"
+    if b.state in ("waiting", "approved"): _stop(db, b, "The money was given back")
+    db.flush()
+
 @router.post("/shop/stores/{sid}/banners/{bid}/stop")
 def stop(sid: str, bid: str, u: M.User = Depends(write_limit("shop_case")), db: Session = Depends(get_db)):
     """The store stops it. Money for the days that are left: only the share the admin set; not set, nothing."""

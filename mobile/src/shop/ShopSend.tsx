@@ -13,10 +13,11 @@ import { openMapApp } from '../lib/openMapApp';
 import { C, S, T } from '../theme/tokens';
 import { far } from './driver';
 import { aboutDays, choices, clean, fits, proofs, stops, type Counter, type Found, type Send } from './send';
+import { date, dateTime } from '../lib/locale';
 
 const K = 'app.shop.Send.';
-const day = (t: number) => new Date(t).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
-const dayTime = (t: number) => new Date(t).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+const day = (t: number) => date(new Date(t), { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
+const dayTime = (t: number) => dateTime(new Date(t), { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 const gap = { marginBottom: S.sm }, line = { flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm } as const;
 
 export function ShopSend({ route }: any) {
@@ -71,7 +72,7 @@ function Slip({ d, url, busy, show, send }: { d: Send; url: string; busy: boolea
 export function ShopSendSetup({ route }: any) {
   const id: string = route?.params?.id ?? '', base = `/shop/stores/${encodeURIComponent(id)}`; type Days = { most: number; items: { id: string; name: string; own: boolean; town: [number, number]; state: [number, number]; india: [number, number] }[] };
   const [d, setD] = useState<Days | null>(null), [near, setNear] = useState<{ items: Counter[]; why?: string } | null>(null), [err, setErr] = useState<string | null>(null), [edit, setEdit] = useState<{ id: string; v: Record<string, string> } | null>(null), [busy, setBusy] = useState(false); const { toast, show } = useToast();
-  const load = useCallback(() => { setErr(null); call<Days>('GET', `${base}/send-days`).then(setD).catch(e => setErr(e?.message ?? 'Try again')); call<{ items: Counter[]; why?: string }>('GET', `${base}/counters`).then(setNear).catch(() => setNear({ items: [] })); }, [base]); useEffect(load, [load]);
+  const load = useCallback(() => { setErr(null); call<Days>('GET', `${base}/send-days`).then(setD).catch(e => setErr(e?.message ?? 'Try again')); call<{ items: Counter[]; why?: string }>('GET', `${base}/counters`).then(setNear).catch((e: any) => setNear({ items: [], why: e?.message ?? 'Try again' })); }, [base]); useEffect(load, [load]);
   const title = $t(K + 'setup', 'Courier and post'); if (!d) return <Screen><Header title={title} /><LoadState loading={!err} err={err} onRetry={load} /></Screen>;
   const FAR: ['town' | 'state' | 'india', string][] = [['town', $t(K + 'town', 'Same town')], ['state', $t(K + 'state', 'Same state')], ['india', $t(K + 'india', 'All India')]];
   const put = async (b: object) => { if (busy) return; setBusy(true); try { setD(await call<Days>('PUT', `${base}/send-days`, b)); setEdit(null); show($t(K + 'saved', 'Saved')); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };

@@ -34,7 +34,7 @@ from .ratelimit import write_limit
 from .security import audit, current_user
 
 NAME = "bizApi"
-PARTS = {"bizApiTemplates": "message templates", "bizApiEvents": "webhook events for messages", "bizApiSandbox": "test keys", "bizApiPeople": "customer controls and the Business label"}
+PARTS = {"bizApiTemplates": "message templates", "bizApiEvents": "webhook events for messages", "bizApiSandbox": "test keys", "bizApiPeople": "customer controls and the Business label", "bizApiMonthPlan": "the monthly plan is taken from the wallet"}
 BASE["features"].setdefault(NAME, False); META[NAME] = ("business", "vibeloop4", "normal", [MASTER])
 for _k in PARTS: BASE["features"].setdefault(_k, False); META[_k] = ("business", "vibeloop4", "normal", [NAME])
 router = APIRouter(tags=["business-api"])
@@ -327,6 +327,23 @@ def _price(db: Session, k: BizApiKey) -> int:
     from .first_release import no_payments
     return 0 if k.test or no_payments() or c["priceModel"] not in ("message", "both") else int(c["msgPaise"] or 0)
 
+def _month_plan(db: Session, k: BizApiKey, adv) -> None:
+    """The monthly plan (priceModel monthly/both, monthPaise): taken once a month from the prepaid wallet with the first real message
+    of that month (vl5 26 Dec: the price could be set but nothing collected it). Not enough in the wallet: 402, nothing is sent."""
+    c = cfg(db)
+    from .first_release import no_payments
+    n = int(c["monthPaise"] or 0)
+    if k.test or no_payments() or not _feat(db, None, "bizApiMonthPlan") or c["priceModel"] not in ("monthly", "both") or n <= 0: return      # switch OFF: nothing is taken
+    import datetime as _dt
+    month = _dt.datetime.now(_dt.timezone(_dt.timedelta(hours=5, minutes=30))).strftime("%Y-%m"); key = f"bizapi:month:{adv.id}:{month}"
+    if db.scalar(select(A.AdWalletEntry.id).where(A.AdWalletEntry.idem == key)): return
+    from .routes_advertisers import wallet, wallet_add
+    if wallet(db, adv.id) < n: raise HTTPException(402, "Add money to your wallet first: the monthly Business API plan is due")
+    if wallet_add(db, adv.id, "bizapi", -n, key, note=f"Business API plan {month}"):
+        from . import journal, ledger as L
+        L._add(db, account="platform", creator_id=None, kind="bizapi", gross=n, commission=n, net=n, status="booked", idem=f"adspend:{key}", note=f"Business API plan {month}")
+        journal.on_ad_spend(db, adv.id, n, key, "bizapi")
+
 def _last_from(db: Session, conv: M.Conv | None, uid: str) -> int | None:
     if not conv: return None
     return db.scalar(select(func.max(M.ChatMsg.at)).where(M.ChatMsg.conv_id == conv.id, M.ChatMsg.sender == uid, M.ChatMsg.deleted == False))  # noqa: E712
@@ -376,6 +393,7 @@ def send(b: SendIn, idempotency_key: str | None = Header(default=None, max_lengt
         text, tname = _fill(t.text, b.fields), t.name
     elif cfg(db)["rule24h"] and not k.test and not (wrote and M.now_ms() - wrote < DAY_MS):
         raise HTTPException(403, "outside_24h: use an approved template")
+    _month_plan(db, k, adv)
     price = _price(db, k)
     if price:
         from .routes_advertisers import wallet
@@ -388,7 +406,10 @@ def send(b: SendIn, idempotency_key: str | None = Header(default=None, max_lengt
     db.add(m); db.flush()
     if price:
         from .routes_advertisers import wallet_add
-        wallet_add(db, adv.id, "bizapi", -price, f"bizapi:{m.id}")
+        if wallet_add(db, adv.id, "bizapi", -price, f"bizapi:{m.id}") and not k.test:      # earned when spent, like an ad (vl5 26 Dec: it never reached the books)
+            from . import journal, ledger as L
+            L._add(db, account="platform", creator_id=None, kind="bizapi", gross=price, commission=price, net=price, status="booked", idem=f"adspend:bizapi:{m.id}", note=f"Business API message {m.id}")
+            journal.on_ad_spend(db, adv.id, price, f"bizapi:{m.id}", "bizapi")
     if _feat(db, None, "bizApiEvents") and not k.test:
         from .biz_webhooks import enqueue
         enqueue(db, adv.id, "message.sent", {"id": m.id, "to": to.id, "template": tname, "at": m.at})

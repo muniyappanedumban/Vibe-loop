@@ -24,3 +24,8 @@ export function applyChoice(cur: Record<Mod, Mode>, change: Partial<Record<Mod, 
 }
 /** On start, with split off: one mode for both, Glow's (also when the admin's own defaults differ). */
 export const startPair = (cur: Record<Mod, Mode>, split: boolean): Record<Mod, Mode> => (split || cur.chat === cur.social ? cur : { social: cur.social, chat: cur.social });
+/** UX lane 1 density (features.lookDensity, OFF): Comfortable is today's spacing; Compact tightens padding, margins and gaps.
+ *  Only while the admin's switch was on when the settings last came; otherwise every screen keeps today's spacing. */
+export type Density = 'comfortable' | 'compact';
+export const DENSITY_COMPACT = 0.85;
+export const densityFactor = (d: unknown, allowed: boolean): number => (allowed && d === 'compact' ? DENSITY_COMPACT : 1);

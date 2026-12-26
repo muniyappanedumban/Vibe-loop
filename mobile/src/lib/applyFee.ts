@@ -1,6 +1,7 @@
 // Lead-form applicant fee on the form screen (server: lead_billing POST /f/{code}/fee; refund on turn-down or close).
+import { inr } from './locale';
 export type MyFee = { paid: boolean; refund: { status: string; amount: number } | null };
-export const rupeeText = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+export const rupeeText = (paise: number) => inr(paise);
 export const payLabel = (paise: number) => `Pay ${rupeeText(paise)}`;
 /** What the footer button does: pay first while a fee is set and not paid, otherwise send. */
 export const footerMode = (fee: number | null | undefined, mine: MyFee | undefined): 'pay' | 'send' => (fee && !mine?.paid ? 'pay' : 'send');

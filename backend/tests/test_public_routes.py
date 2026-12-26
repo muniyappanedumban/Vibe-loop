@@ -5,6 +5,11 @@ the public site, help, geo lookups, public config and the media/HLS readers (the
 from app.main import app
 
 PUBLIC = {
+    "GET /engine-packs/{pack}/{mark}/{name}",      # engine_packs: free vision files, the same for everyone; only while staff want the pack (all OFF), the address holds the file's fingerprint
+    "GET /eye", "GET /eye/{mark}/{name}",      # eye_page: our own camera page and its script, nothing about a person; "not found" until staff switch a pack on; its rules let it send nothing anywhere
+    "GET /live-engine", "GET /live-engine/{mark}/{name:path}",      # live_page: our own drawing page and its fixed files (a dictionary, never a path on the disk), nothing about a person; its rules let it send nothing anywhere, the photo stays on the phone; the switches (all OFF) decide in the app who gets it
+    "GET /cross/{svc}/back",      # cross_post (crossPost OFF): the other app sends the browser back here; works only with the one-time state saved at the start (10 min), which names the person
+    "GET /rji/connect/{svc}/back",      # rji_connectors (rajiConnectors OFF): the outside service sends the browser back here; works only with the one-time state saved at start (10 min), which names the person
     "GET /shop/print-file/{pid}",      # shop_print (shopPrint OFF): the store's browser opens one file to print; a ticket given to the signed-in store, hash compared, two minutes, works once
     "GET /sealed-sender/key",      # L1514 sealed sender (sealedSender OFF): the server's public verify key, the same for everyone; nothing private in it
     "POST /sealed-sender/deliver/{uid}",      # L1514: no sign-in BY DESIGN (the server must not learn the sender); needs the recipient's access key (hash compared), IP rate limit, the same 401 for every failure, inbox capped
@@ -44,6 +49,7 @@ PUBLIC = {
     "GET /public/legal",      # R111a: the registered business name the legal pages show, the same for everyone (legal_settings)
     "GET /legal/company",      # Company & legal details: published by law (IT Rules 2021 / DPDP): business name, grievance officer name, email, postal address, support email, court city, refund policy; never the registered address, CIN, nodal contact or a private phone (legal_settings.public_company, test_company_legal)
     "GET /motion/assets",      # admin artwork for motion slots: the same for everyone, no personal data (motion_cfg)
+    "GET /effects/defs",      # effects engine (effectsEngine OFF): how an effect of our own list looks (names, times, colours), at most 60 at once, the same for everyone; needed before a sign-in on the sign-in screens and link pages
     "POST /auth/session/end",      # a sign-out told later: proven by its own end code, never a bearer (session_end)
     "GET /auth/google/config",      # what a sign-in screen needs to show the Google button: on/off and the public client id, the same for everyone (google_signin)
     "GET /auth/company/config", "POST /auth/company/start", "POST /auth/company/finish",      # company sign-in (entSso, OFF): before a sign-in there is nobody; start and finish share the login limit
@@ -76,17 +82,25 @@ PUBLIC = {
     "GET /_site/hush",
     "GET /_site/legal/{slug}",
     "GET /_site/llms.txt",
+    "GET /_site/form/{code}",      # the web link of a lead form: the same words as the open GET /f/{code}, and a button into the app
     "GET /_site/manifest.webmanifest",
     "GET /_site/og.png",
+    "GET /_site/open/{kind}/{ref}",      # the way from a page on the web into the app (openInApp, OFF): says nothing about the post or person
     "GET /_site/p/{pid}",
     "GET /_site/qr/{token}",      # where an invite link lands: one button that opens the app, the same page for every well-formed code (R164)
+    "GET /_site/pricing",      # the plans on sale; 404 while plans are off in admin
     "GET /_site/robots.txt",
     "GET /_site/safety",
     "GET /_site/search",
+    "GET /_site/videos",      # Glow on the web: goes to /watch
+    "GET /_site/flicks",      # short videos one per screen (publicSite.discover, OFF)
+    "GET /_site/l/{cid}", "GET /_site/festival/{name}", "GET /_site/calm", "POST /_site/report/{pid}",      # website ideas (site_extras, each OFF)
+    "GET /_site/s/{slug}", "GET /_site/s/{slug}/file/{fmt}", "POST /_site/s/{slug}/form", "GET /go/{code}", "GET /public/member-count",      # LoopVib Sites (+ website people count, landingCounter OFF): a published site; a paid file by its signed 24-hour link (sites, OFF)
     "GET /_site/sitemap.xml",
     "GET /_site/trending",
     "GET /_site/watch",
-    "GET /_site/player.js",
+    "GET /_site/sitemap-pages.xml", "GET /_site/player.js", "GET /_site/site.js",      # the public pages' two script files, the same for everyone
+    "POST /_site/ad", "POST /ads/web/event",      # website ads: a seen or tapped ad, with the token the ad came with; once for a visitor and hour, never charged
     "GET /_site/p/{pid}/captions.vtt",      # only what /p/{pid} already shows; OFF = not found
     "GET /_site/transparency",      # published half-year numbers only (small counts are hidden); OFF = not found
     "GET /app-config",
@@ -111,6 +125,8 @@ PUBLIC = {
     "GET /hls/{mid}/{name}",
     "GET /legal/versions",
     "GET /measure/px.gif",
+    "GET /ads/web/{slot}", "POST /ads/web/{slot}/{cid}/event",      # website ads (next_ads.py, webAds + per slot, OFF): an ad, and its counted view or tap
+    "GET /landing/{cid}", "GET /seo/business-sitemap.xml", "GET /seo/llms.txt", "GET /seo/business/{oid}.json",      # marketing_plus.py (mkLanding, mkSeo, OFF)
     "GET /media/hls/{mid}",
     "GET /media/{name}",
     "GET /metrics",
@@ -167,6 +183,7 @@ PUBLIC = {
     "POST /webhooks/paytm",
     "POST /webhooks/payu",
     "POST /webhooks/phonepe",
+    "POST /webhooks/play",
     "POST /webhooks/razorpay",
     "POST /webhooks/razorpayx",
     "POST /hooks/msg91/dlr",      # MSG91's delivery reports (smsTrack, OFF): no sign-in, checked against the admin's token, refused without one; matches only by MSG91's request id

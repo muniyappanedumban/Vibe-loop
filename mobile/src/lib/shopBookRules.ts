@@ -1,9 +1,10 @@
+import { dateTime } from './locale';
 /** Bookings at a store (test/shopBook.test.ts; server: backend/app/shop_book.py). Days and times are India's, whatever the phone's own clock zone is. */
 const DAY = 86_400_000, IST = 19_800_000;
 export const dayOf = (ms: number) => new Date(ms + IST).toISOString().slice(0, 10);
 /** The days a person can choose: today and the days after, without the store's closed ones. */
 export const daysFrom = (now: number, ahead: number, closed: string[]): string[] => Array.from({ length: Math.min(ahead, 180) + 1 }, (_, i) => dayOf(now + i * DAY)).filter(d => !closed.includes(d));
-const say = (ms: number, o: Intl.DateTimeFormatOptions) => new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', ...o });
+const say = (ms: number, o: Intl.DateTimeFormatOptions) => dateTime(new Date(ms), { timeZone: 'Asia/Kolkata', ...o });
 export const timeOf = (ms: number) => say(ms, { hour: 'numeric', minute: '2-digit' });
 export const dayShort = (d: string) => say(Date.parse(`${d}T06:30:00Z`), { weekday: 'short', day: 'numeric', month: 'short' });
 export const whenOf = (ms: number) => `${dayShort(dayOf(ms))}, ${timeOf(ms)}`;

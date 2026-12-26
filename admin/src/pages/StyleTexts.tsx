@@ -1,6 +1,7 @@
 /* My Style: which parts of the page show, and your staff's words by season, kind of place and state. GET/PUT /admin/style. The switch and the free and paid rules are on the same page. */
 import { useState } from 'react';
 import { KIT } from '../App';
+import { Quiet } from '../TurnOn';
 import { api, useApi } from '../api';
 
 type Row = Record<string, string>; type Group = Record<string, Row>;
@@ -10,7 +11,7 @@ const LABEL: Row = { name: 'Name', wear: 'Clothes', shoes: 'Shoes', carry: 'Carr
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export function StyleTexts() {
   const { Card, Toggle } = KIT; const r = useApi<View>('/admin/style'); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const [pick, setPick] = useState('seasons.hot'); const [draft, setDraft] = useState<Row | null>(null); const [st, setSt] = useState('IN'); const [mon, setMon] = useState<string | null>(null); const [loc, setLoc] = useState<Row | null>(null);
-  if (!r.data) return null; const v = r.data, [g, k] = pick.split('.') as ['seasons' | 'places', string]; const row = draft ?? v[g][k]; const local = v.local[st] ?? { men: '', women: '' }; const [own, months] = [mon ?? v.months[st] ?? v.months.IN, v.months[st] !== undefined];
+  if (!r.data) return <Quiet r={r} title="My Style: parts and words" />; const v = r.data, [g, k] = pick.split('.') as ['seasons' | 'places', string]; const row = draft ?? v[g][k]; const local = v.local[st] ?? { men: '', women: '' }; const [own, months] = [mon ?? v.months[st] ?? v.months.IN, v.months[st] !== undefined];
   const save = async (body: object) => { setBusy(true); setMsg(''); try { await api('/admin/style', { method: 'PUT', body }); setMsg('Saved successfully.'); setDraft(null); setLoc(null); setMon(null); r.reload(); } catch (e) { setMsg(e instanceof Error ? e.message : 'That did not work'); } setBusy(false); };
   return <Card title="My Style: parts and words">
     {msg && <p className="note" role="status">{msg}</p>}

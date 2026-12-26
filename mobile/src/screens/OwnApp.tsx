@@ -1,6 +1,7 @@
 // Our own apps (features.ownApps, OFF; each app has its own on/off in admin's App Family): every app is its own page, opened with its id. Without an id: all of them, to choose.
 // The app opens, or its page in the right store. Orders and rides stand in the list that is there already (OneTap) and in My orders.
 import { vsp } from '../theme/tokens';
+import { linkInk } from '../lib/linkInk';
 import React, { useState } from 'react';
 import QRCode from 'react-native-qrcode-svg';
 import * as Clipboard from 'expo-clipboard';
@@ -32,7 +33,7 @@ export const ownApi = {
 
 function Logo({ a, size = 52 }: { a: OwnApp; size?: number }) {
   const soft = useSoft(); const u = a.iconUrl ? mediaUri(a.iconUrl) ?? a.iconUrl : null;
-  return <View style={{ width: size, height: size, borderRadius: size * 0.27, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: u ? C.night : soft }}>{u ? <Image source={{ uri: u }} style={{ width: size, height: size }} accessibilityIgnoresInvertColors /> : <Text style={{ color: C.violet, fontWeight: '800', fontSize: size * 0.42 }}>{a.name[0]}</Text>}</View>;
+  return <View style={{ width: size, height: size, borderRadius: size * 0.27, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: u ? C.night : soft }}>{u ? <Image source={{ uri: u }} style={{ width: size, height: size }} accessibilityIgnoresInvertColors /> : <Text style={{ color: linkInk(), fontWeight: '800', fontSize: size * 0.42 }}>{a.name[0]}</Text>}</View>;
 }
 /** A computer can't install a phone app: one code for each phone. */
 function Codes({ a }: { a: OwnApp }) {
@@ -43,7 +44,7 @@ function Codes({ a }: { a: OwnApp }) {
 function AddLink({ a, busy, run, done }: { a: OwnApp; busy: boolean; run: (fn: () => Promise<unknown>) => void; done: () => void }) {
   const [open, setOpen] = useState(false); const [url, setUrl] = useState('');
   return <Card style={{ ...gap, paddingVertical: open ? S.md : 4 }}><Row icon="link" title={$t('app.own.add_link', 'Follow an order here')} sub={$t('app.own.add_link_sub', 'Add the share link from {a}').replace('{a}', a.name)} onPress={() => setOpen(v => !v)} />
-    {open ? <><Field placeholder="https://" value={url} onChangeText={setUrl} autoCapitalize="none" autoCorrect={false} keyboardType="url" maxLength={400} /><Btn small title={$t('app.own.add', 'Add to My orders')} disabled={busy || !/^https:\/\/\S{4,}$/.test(url.trim())} onPress={() => run(async () => { await ownApi.link(a.id, url.trim()); setUrl(''); setOpen(false); done(); })} /></> : null}</Card>;
+    {open ? <><Field placeholder={$t("app.screens.OwnApp.https", "https://")} value={url} onChangeText={setUrl} autoCapitalize="none" autoCorrect={false} keyboardType="url" maxLength={400} /><Btn small title={$t('app.own.add', 'Add to My orders')} disabled={busy || !/^https:\/\/\S{4,}$/.test(url.trim())} onPress={() => run(async () => { await ownApi.link(a.id, url.trim()); setUrl(''); setOpen(false); done(); })} /></> : null}</Card>;
 }
 
 export const CODE: Record<string, string> = { dendo: 'food', nxaride: 'ride' };      // own_apps.CODE: what the list of orders and rides calls them; a later app stands there with its own id

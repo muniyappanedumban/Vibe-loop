@@ -4,6 +4,7 @@ import { usePulled } from '../../lib/usePulled';
 import React, { useEffect, useState } from 'react';
 import { View, Text, ScrollView } from 'react-native';
 import { CScreen, CHeader, CCard, CBtn, CChip, CInput, useCToast, ct } from '../ui';
+import { LoadState } from '../../components/UI';
 import { call } from '../../lib/api';
 import { useFeature } from '../../lib/config';
 
@@ -12,7 +13,7 @@ export function RegionalHoods({ navigation, route }: any) {
   const [states, setStates] = useState<{ code: string; name: string }[]>([]); const [st, setSt] = useState<string | null>(null);
   const [district, setDistrict] = useState(''); const [rows, setRows] = useState<any[] | null>(null);
   const tagTown = route?.params?.townId as string | undefined;   // opened from a Hood's settings → tag mode
-  useEffect(() => { call<any[]>('GET', '/geo/states').then(setStates).catch(() => {}); }, []);
+  const [noStates, setNoStates] = useState<string | null>(null); const readStates = () => { setNoStates(null); call<any[]>('GET', '/geo/states').then(setStates).catch(e => setNoStates(e.message)); }; useEffect(readStates, []);
   const load = (code?: string | null) => { if (tagTown) return; const q = new URLSearchParams(); if (code) q.set('state', code); if (district.trim()) q.set('district', district.trim());
     call<any>('GET', `/towns/regional?${q}`).then(r => { setSt(r.state); setRows(r.towns); }).catch(e => show(e.message, true)); };
   usePulled(() => { if (on) load(); });
@@ -22,6 +23,7 @@ export function RegionalHoods({ navigation, route }: any) {
   return (
     <CScreen>
       <CHeader title={tagTown ? 'Set local group region' : 'Local groups near you'} />
+      {!states.length ? <LoadState loading={!noStates} err={noStates} onRetry={readStates} /> : null}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 8 }}>
         <View style={{ flexDirection: 'row', gap: 6 }}>{states.map(s => <CChip key={s.code} label={s.name} active={st === s.code} onPress={() => { setSt(s.code); load(s.code); }} />)}</View>
       </ScrollView>

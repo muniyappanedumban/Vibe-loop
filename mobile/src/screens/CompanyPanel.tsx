@@ -10,12 +10,13 @@ import { call, online } from '../lib/api';
 import { confirm } from '../lib/dialog';
 import { rupees } from '../lib/billPreview';
 import { actions, askable, canAsk, changes, level, meters, onlyOnYes, order, pagesOf, tabsOf, used, type Answer, type Ask, type AskInfo, type Bud, type Tab } from '../lib/company';
+import { date } from '../lib/locale';
 
 type Me = { company: { name: string; status: string }; scope: unknown; can: string[]; sections: string[] };
 type Part = { id: string; name: string; status: string; budget: number; spent: number };
 type Camp = { id: string; name: string; status: string; budget: number; parts: number | Part[] };
 type Items<X> = { items: X[]; next?: string | null };
-const day = (ms: number) => new Date(ms).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
+const day = (ms: number) => date(new Date(ms), { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
 const STATUS: Record<string, () => string> = { draft: () => $t("app.screens.CompanyPanel.draft", "Draft"), waiting: () => $t("app.screens.CompanyPanel.waiting", "Waiting for approval"), sent: () => $t("app.screens.CompanyPanel.sent", "Sent for review"), stopped: () => $t("app.screens.CompanyPanel.stopped", "Stopped"),
   approved: () => $t("app.screens.CompanyPanel.approved", "Approved"), refused: () => $t("app.screens.CompanyPanel.refused", "Refused"), void: () => $t("app.screens.CompanyPanel.void", "No longer valid"), open: () => $t("app.screens.CompanyPanel.open", "Open"), closed: () => $t("app.screens.CompanyPanel.closed", "Closed"),
   pending: () => $t("app.screens.CompanyPanel.review", "In review"), paused: () => $t("app.screens.CompanyPanel.paused", "Paused"), active: () => $t("app.screens.CompanyPanel.active", "Running"), cancelled: () => $t("app.screens.CompanyPanel.cancelled", "Cancelled"), rejected: () => $t("app.screens.CompanyPanel.rejected", "Not approved"), completed: () => $t("app.screens.CompanyPanel.completed", "Finished"), changes: () => $t("app.screens.CompanyPanel.changes", "Needs a change") };

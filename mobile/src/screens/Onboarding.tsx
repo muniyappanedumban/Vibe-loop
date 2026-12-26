@@ -1,3 +1,4 @@
+import { rowAt, pageX } from '../lib/rtl';
 import { vfs, vsp } from '../theme/tokens';
 import { LightStatusBar } from '../components/LightStatusBar';
 import { noGreen } from '../theme/skylineTheme';
@@ -11,7 +12,6 @@ import { DUR } from '../theme/motionTokens';
 import { useStillFor } from '../lib/motion';
 import { MotionArt } from '../components/MotionArt';
 import React, { useEffect, useRef, useState } from 'react';
-import { LENSES } from '../components/Lens';
 import { MadeBy, MADE_BY } from '../components/MadeBy';
 import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Animated, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -49,8 +49,8 @@ export function Splash() {
 }
 
 const SLIDES = [
-  { key: 'glow', tag: 'GLOW', title: 'Share your world.', accent: 'Let it glow.', body: `Posts, stories and videos with ${LENSES.length} tints, auto-edit and music — for your circle or the whole city.`,
-    points: [['image', 'Photos & 1-minute videos'], ['spark', 'Tints, captions & auto edit'], ['users', 'Follow creators, collab & vouch']] },
+  { key: 'glow', tag: 'GLOW', title: 'Share your world.', accent: 'Let it glow.', body: 'Posts, stories and videos with filters, auto-edit and music, for your circle or the whole city.',
+    points: [['image', 'Photos & 1-minute videos'], ['spark', 'Filters, captions & auto edit'], ['users', 'Follow creators, collab & vouch']] },
   { key: 'hush', tag: 'HUSH', title: 'Talk freely.', accent: 'Keep it hush.', body: 'Chats, voice notes, calls, Moods and local groups — all under one @ID.',
     points: [['chat', 'Live chat with blue ticks & typing'], ['mic', 'Voice & face calls, voice notes'], ['shield', 'Chat locks & privacy controls']] },
   { key: 'india', tag: 'LOOPVIB', title: 'One app.', accent: 'Two vibes.', body: 'Switch between Glow and Hush with one tap. Built with care in India.',
@@ -77,7 +77,7 @@ function Art({ k, on }: { k: string; on: boolean }) {
     <View style={[s.collage, { alignItems: 'center', justifyContent: 'center' }]}>
       <Ev motionKey="both.intro_orbit" kind="spin" when={on}><Logo size={96} /></Ev>
       <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(30), letterSpacing: -1, marginTop: 16 }}>{$t("app.screens.Onboarding.vibeloop", "loopvib")}</Text>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14, paddingHorizontal: vsp(14), paddingVertical: vsp(8), borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' }}>
+      <View style={{ flexDirection: 'row', direction: 'ltr', alignItems: 'center', gap: 8, marginTop: 14, paddingHorizontal: vsp(14), paddingVertical: vsp(8), borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' }}>
         <Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '700' }}>{$t("app.screens.Onboarding.made_in", "Made in")}</Text><Text style={{ color: C.lime, fontWeight: '700', letterSpacing: 1 }}>{$t("app.screens.Onboarding.india", "INDIA")}</Text>
       </View>
       <Text style={{ color: 'rgba(255,255,255,0.55)', fontWeight: '600', fontSize: vfs(12), marginTop: 10 }}>{MADE_BY.crafted}</Text>
@@ -96,7 +96,7 @@ function OnboardingInner({ navigation }: any) {
   const rm = useStillFor('both.onboarding_splash');      // every hook before the first return: the splash ends after 1.6 s and the next render must call the same hooks
   const [pageH, setPageH] = useState(0); const sky = useSkyline('glow');   // R190 full rebuild: the preview's intro (heading face, left edge, no green)
   if (loading) return <Splash />;
-  const go = (n: number) => { ref.current?.scrollTo({ x: n * width, animated: !rm }); setI(n); };
+  const go = (n: number) => { ref.current?.scrollTo({ x: pageX(n, width, SLIDES.length), animated: !rm }); setI(n); };
   const last = i === SLIDES.length - 1; const lay = authLayout(design()); const bright = authLook(design()).accent ?? C.lime; const mid = lay.center ? { textAlign: 'center' as const } : null;   // R106b: the design's own slide layout
   return (
     <View style={{ flex: 1, overflow: 'hidden', backgroundColor: C.night }}>
@@ -108,7 +108,7 @@ function OnboardingInner({ navigation }: any) {
         <View style={{ flex: 1 }} />
         {!last ? <Pressable onPress={() => navigation.navigate('SignIn')} accessibilityRole="button" style={{ minWidth: 44, minHeight: 44, alignItems: 'flex-end', justifyContent: 'center' }}><Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '700' }}>{$t("app.screens.Onboarding.skip", "Skip")}</Text></Pressable> : null}
       </View>
-      <ScrollView ref={ref} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={e => setI(Math.round(e.nativeEvent.contentOffset.x / width))} onLayout={e => setPageH(e.nativeEvent.layout.height)} style={{ flex: 1 }}>
+      <ScrollView ref={ref} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={e => setI(Math.round(rowAt(e.nativeEvent) / width))} onLayout={e => setPageH(e.nativeEvent.layout.height)} style={{ flex: 1 }}>
         {SLIDES.map((sl, n) => { const art = <Ev motionKey="both.intro_tiles_fan" kind="pop" when={n === i && sl.key === 'glow'}><Ev motionKey="both.intro_bubbles" kind="pop" when={n === i && sl.key === 'hush'}><Art k={sl.key} on={n === i} /></Ev></Ev>; return (
           <ScrollView key={sl.key} style={[{ width }, pageH ? { height: pageH } : null]} contentContainerStyle={{ paddingHorizontal: Math.max(22, (width - 720) / 2), paddingBottom: vsp(20) }}>{/* a fixed page height so the text scrolls on small screens (web too); a centred column of at most 720 on tablets: side padding, which web honours */}
             <MotionArt slot="admin.onboarding_slides" motionKey="admin.onboarding_slides" kind="slide" style={{ width: '100%', height: 180, marginBottom: 8 }} />

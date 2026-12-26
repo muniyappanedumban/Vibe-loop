@@ -9,9 +9,10 @@ import { t as $t, useConfig, useSwitch } from '../lib/config';
 import { C, S, T } from '../theme/tokens';
 import { TrackLinks } from './TrackLinks';
 import { BUYER, WHY, WISH, far, wishLines, type Track, type Wishes } from './driver';
+import { clockTime } from '../lib/locale';
 
 const K = 'app.shop.Track.';
-const time = (t: number) => new Date(t).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+const time = (t: number) => clockTime(new Date(t));
 const EMPTY: Wishes = { leave: false, noBell: false, call: false, noBag: false, landmark: '' };
 export function ShopTrack({ route }: any) {
   const openBox = useSwitch('shopOpenBox');

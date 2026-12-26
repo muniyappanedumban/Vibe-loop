@@ -109,7 +109,10 @@ def collections(u: M.User = Depends(current_user), db: Session = Depends(get_db)
     own = list(db.scalars(select(M.Collection).where(M.Collection.owner_id == u.id).order_by(M.Collection.at)))
     x = db.get(M.KV, ("col_shared", u.id)); shared_ids = ((x.value or {}) if x else {}).get("cols") or []
     shared = [c for c in (db.get(M.Collection, i) for i in shared_ids) if c and can_edit(db, c, u)]
-    return [col_json(c, db, u) for c in own + shared]
+    if not _tools(db, u): return [col_json(c, db, u) for c in own + shared]
+    pos = {x: i for i, x in enumerate(_order(db, u))}; rows = sorted(own + shared, key=lambda c: pos.get(c.id, len(pos)))   # stable: unlisted ones keep today's order, after
+    priv = _privates(db, [c.id for c in rows])
+    return [{**col_json(c, db, u), "private": c.id in priv} for c in rows]
 
 class MemberIn(BaseModel): userId: str = Field(min_length=1, max_length=40)
 
@@ -120,6 +123,7 @@ def add_member(cid: str, b: MemberIn, u: M.User = Depends(current_user), db: Ses
     from .v2common import are_friends, blocked_between
     t = db.get(M.User, b.userId)
     if gone_for(u, t) or t.id == u.id or blocked_between(db, u.id, t.id) or not are_friends(db, u.id, t.id): raise HTTPException(400, "You can share collections with friends")
+    if _tools(db, u) and _private(db, cid): raise HTTPException(409, "This collection is private. Make it shared first")   # UX lane 1 (stackTools)
     mem = members_of(db, cid)
     if len(mem) >= 20: raise HTTPException(409, "A collection can be shared with up to 20 friends")
     from .v2common import chat_notice
@@ -159,6 +163,81 @@ def remove_item(cid: str, pid: str, u: M.User = Depends(current_user), db: Sessi
     c = db.get(M.Collection, cid)
     if not c or not can_edit(db, c, u): raise HTTPException(404, "Collection not found")
     c.items = [x for x in (c.items or []) if x != pid]; db.commit(); return col_json(c, db, u)
+
+# ---------- UX lane 1 (vibeloop8): rename, reorder, move between collections, private or shared (switch stackTools, OFF) ----------
+# Kept where the data already is: the name on the collection row; the person's order in kv col_order/<user id>; private in kv col_meta/<collection id>.
+from .config_resolver import BASE as _BASE  # noqa: E402
+from .feature_registry import META as _META  # noqa: E402
+_BASE["features"].setdefault("stackTools", False); _META["stackTools"] = ("glow", "vibeloop8", "normal", [])
+
+def _tools(db: Session, u: M.User) -> bool:
+    from .realtime import feature
+    return feature(db, u, "stackTools")
+def _need_tools(db: Session, u: M.User):
+    if not _tools(db, u): raise HTTPException(404, "Not available")
+def _order(db: Session, u: M.User) -> list[str]:
+    x = db.get(M.KV, ("col_order", u.id)); return [i for i in ((x.value or {}) if x else {}).get("ids") or [] if isinstance(i, str)]
+def _private(db: Session, cid: str) -> bool:
+    x = db.get(M.KV, ("col_meta", cid)); return bool(((x.value or {}) if x else {}).get("private"))
+def _privates(db: Session, cids: list[str]) -> set[str]:
+    if not cids: return set()
+    return {k.key for k in db.scalars(select(M.KV).where(M.KV.ns == "col_meta", M.KV.key.in_(cids))) if (k.value or {}).get("private")}
+
+class ColEdit(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=40); private: bool | None = None
+
+@router.patch("/collections/{cid}")
+def edit_collection(cid: str, b: ColEdit, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Only its owner. Private takes every friend off it (they are not told, as when the owner removes one)."""
+    _need_tools(db, u); c = db.get(M.Collection, cid)
+    if not c or c.owner_id != u.id: raise HTTPException(404, "Collection not found")
+    if b.name is not None:
+        name = " ".join(b.name.split())
+        if not name: raise HTTPException(422, "Give the collection a name")
+        c.name = name
+    if b.private is not None:
+        from .kvutil import kv_put
+        kv_put(db, "col_meta", cid, {"private": b.private})
+        if b.private and members_of(db, cid): _set_members(db, cid, [])
+    db.commit(); return {**col_json(c, db, u), "private": _private(db, cid)}
+
+class OrderIn(BaseModel): order: list[str] = Field(max_length=MAX_COLLECTIONS + 200)
+
+@router.patch("/collections")
+def order_collections(b: OrderIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The person's own order of the collections they see (their own and those shared with them). Unknown ids are left out."""
+    _need_tools(db, u)
+    from .kvutil import kv_put
+    seen = {c.id for c in db.scalars(select(M.Collection).where(M.Collection.owner_id == u.id))}
+    x = db.get(M.KV, ("col_shared", u.id)); seen |= set(((x.value or {}) if x else {}).get("cols") or [])
+    ids = list(dict.fromkeys(i for i in b.order if i in seen)); kv_put(db, "col_order", u.id, {"ids": ids}); db.commit()
+    return {"order": ids}
+
+@router.get("/collections/{cid}/posts")
+def collection_posts(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """What is in it, as the person may see it (the same rule as the list), newest saved first."""
+    _need_tools(db, u); c = db.get(M.Collection, cid)
+    if not c or not can_edit(db, c, u): raise HTTPException(404, "Collection not found")
+    from .routes_ranking import _visible
+    ids = col_json(c, db, u)["items"]
+    rows = {p.id: p for p in db.scalars(select(M.Post).where(M.Post.id.in_(ids or [""]), M.Post.hidden == False))}  # noqa: E712
+    ok = {p.id for p in _visible(db, u, list(rows.values()))}
+    return {"id": c.id, "posts": posts_json(db, [rows[i] for i in ids if i in ok][:200], u)}
+
+class MoveIn(BaseModel): to: str = Field(min_length=1, max_length=40)
+
+@router.post("/collections/{cid}/items/{pid}/move")
+def move_item(cid: str, pid: str, b: MoveIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Out of one collection and into another, both ones this person may change. Already there: it only leaves the first."""
+    _need_tools(db, u); a, t = db.get(M.Collection, cid), db.get(M.Collection, b.to)
+    if not a or not can_edit(db, a, u) or not t or not can_edit(db, t, u): raise HTTPException(404, "Collection not found")
+    if cid == b.to: raise HTTPException(422, "Pick another collection")
+    if pid not in (a.items or []): raise HTTPException(404, "This post is not in the collection")
+    from .routes_feed import viewable_post
+    viewable_post(db, pid, u)
+    if pid not in (t.items or []): t.items = [pid, *(t.items or [])][:500]
+    a.items = [x for x in (a.items or []) if x != pid]; db.commit()
+    return {"from": col_json(a, db, u), "to": col_json(t, db, u)}
 
 # ---------- Love Trail ----------
 @router.get("/me/likes")

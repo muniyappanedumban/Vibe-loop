@@ -4,12 +4,14 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text } from 'react-native';
 import { Btn, Chip } from './UI';
 import { LENSES } from './Lens';
+import { lookName } from './TrueLook';
 import { DubPanel } from './DubPanel';
 import { teaserClips } from '../lib/teaser';
 import { quotesOf, type Quote } from '../lib/quotes';
 import { T, S, C } from '../theme/tokens';
 import { call } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
+import { flash } from '../lib/flash';
 import { hNew, fromServer, toServer, addSuggested, type Hist, type SrvTrack } from '../lib/timeline';
 
 export type Ask = { kind: 'silence' | 'scenes' | 'auto' | 'look' | 'story'; n: number };
@@ -58,7 +60,11 @@ export function TimelineSync({ id, h, setH, ask, onOpen, onTeaser }: { id: strin
   const dirty = !!srv && saved !== h.now;
   // leaving with unsaved changes keeps them: the server holds the last 20 versions, so nothing older is lost either
   const left = useRef<(() => void) | null>(null);
-  left.current = dirty && !newer && !busy ? () => { call('PUT', `${path}/timeline`, { version: srv!.version, tracks: toServer(h.now, srv!.tracks) }).catch(() => {}); } : null;
+  left.current = dirty && !newer && !busy ? () => { const body = { version: srv!.version, tracks: toServer(h.now, srv!.tracks) };
+    const put = (again: boolean): void => { call('PUT', `${path}/timeline`, body).then(() => { if (again) flash($t('app.components.TimelineSync.saved', 'Saved')); }, (e: any) => { if (e?.status === 404) return;      // said wherever the person is by then; one tap tries again
+      if (e?.status === 409) flash($t('app.components.TimelineSync.left_newer', 'This video was also edited on another phone, so your last changes were not saved.'), 'err');
+      else flash($t('app.components.TimelineSync.left_not_saved', 'Your changes to the video were not saved.'), 'err', () => put(true), $t('app.components.UI.try_again', 'Try again')); }); };
+    put(false); } : null;
   useEffect(() => () => left.current?.(), []);
   // while the video is being made: how far it is, until it is done or the screen closes
   const making = busyState(srv?.render);
@@ -117,7 +123,7 @@ export function TimelineSync({ id, h, setH, ask, onOpen, onTeaser }: { id: strin
         : <Text style={T.small}>{$t("app.components.TimelineSync.no_quotes", "No quotes yet: add captions to this video first.")}</Text>) : null}
       {story.chapters.map(c => <Text key={c.n} style={T.small}>{`${$t("app.components.TimelineSync.part", "Part")} ${c.n}  ${mmss(c.at)}–${mmss(c.until)}`}</Text>)}
     </View> : null}
-    {lookOn && looks?.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{looks.map(l => <Chip key={l.lens} label={`${LENSES.find(x => x.key === l.lens)!.name} · ${WHY()[l.why]}`} onPress={() => run(async () => { await call('PATCH', path, { lens: l.lens }); if (alive.current) { setLooks(null); setMsg($t("app.components.TimelineSync.look_set", "Look changed. Suggest again to pick another.")); } })} />)}</View> : null}
+    {lookOn && looks?.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{looks.map(l => <Chip key={l.lens} label={`${lookName(l.lens, LENSES.find(x => x.key === l.lens)!.name)} · ${WHY()[l.why]}`} onPress={() => run(async () => { await call('PATCH', path, { lens: l.lens }); if (alive.current) { setLooks(null); setMsg($t("app.components.TimelineSync.look_set", "Look changed. Suggest again to pick another.")); } })} />)}</View> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
       <Btn small kind="ghost" title={$t("app.components.TimelineSync.save", "Save")} disabled={busy || !dirty} onPress={() => run(async () => { await save(); })} />
       <Btn small title={making ? $t("app.components.TimelineSync.making", "Making the video…") : $t("app.components.TimelineSync.put_on_video", "Put on the video")} disabled={busy || making || (!dirty && srv.shown === srv.version)} onPress={put} />

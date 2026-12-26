@@ -4,6 +4,7 @@ import { usePeriod } from '../period';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { downloadCsv, useApi } from '../api';
+import { Off, TurnOn } from '../TurnOn';
 import { MONEY_PAGES, rupees, todayIST, type Statements } from '../financeHome';
 
 export function MoneyPages() {
@@ -23,7 +24,7 @@ export function FinanceStatements() {
   const t = test ? '&includeTest=true' : '';
   const p = useApi<Statements['pnl']>(`/admin/journal/profit-and-loss?from=${from}&to=${to}${t}`);
   const b = useApi<Statements['bs']>(`/admin/journal/balance-sheet?asOf=${asOf}${t}`);
-  if (p.error?.includes('Not found') || b.error?.includes('Not found')) return <Card title="Profit and loss, and balance sheet"><p className="muted small">Off. Turn on “Profit and loss, and balance sheet” in Switches.</p></Card>;
+  if (p.off || b.off) return <Card title="Profit and loss, and balance sheet"><TurnOn k={(p.off ?? b.off)!} title="Profit and loss, and balance sheet" then={() => { p.reload(); b.reload(); }} /></Card>;
   const csv = async (path: string, name: string) => { setMsg(null); try { await downloadCsv(`${path}&format=${name.split('.').pop()}${t}`, name); } catch (e) { setMsg((e as Error).message); } };
   const rows = (xs: { label: string; amount: number }[]) => xs.map(x => <tr key={x.label}><td>{x.label}</td><td className="r num">{rupees(x.amount)}</td></tr>);
   return <Card title="Profit and loss, and balance sheet (from the books)">
@@ -36,7 +37,7 @@ export function FinanceStatements() {
       <button className="btn sm" onClick={() => void csv(`/admin/journal/profit-and-loss?from=${from}&to=${to}`, `profit-and-loss-${from}-to-${to}.csv`)}>Download CSV</button>
       <button className="btn sm" onClick={() => void csv(`/admin/journal/profit-and-loss?from=${from}&to=${to}`, `profit-and-loss-${from}-to-${to}.xlsx`)}>Excel</button>
       <button className="btn sm" onClick={() => void csv(`/admin/journal/profit-and-loss?from=${from}&to=${to}`, `profit-and-loss-${from}-to-${to}.pdf`)}>PDF</button></div>
-    {p.error ? <p className="note">{p.error}</p> : !p.data ? <p className="loading">Loading…</p> : <table><tbody>
+    {p.error ? <Off r={p} /> : !p.data ? <p className="loading">Loading…</p> : <table><tbody>
       <tr><th colSpan={2}>Income</th></tr>{rows(p.data.income)}<tr><td><b>Total income</b></td><td className="r num"><b>{rupees(p.data.totalIncome)}</b></td></tr>
       <tr><th colSpan={2}>Costs</th></tr>{rows(p.data.costs)}<tr><td><b>Total costs</b></td><td className="r num"><b>{rupees(p.data.totalCosts)}</b></td></tr>
       <tr><td><b>Profit</b></td><td className="r num"><b>{rupees(p.data.profit)}</b></td></tr></tbody></table>}
@@ -45,7 +46,7 @@ export function FinanceStatements() {
       <button className="btn sm" onClick={() => void csv(`/admin/journal/balance-sheet?asOf=${asOf}`, `balance-sheet-${asOf}.csv`)}>Download CSV</button>
       <button className="btn sm" onClick={() => void csv(`/admin/journal/balance-sheet?asOf=${asOf}`, `balance-sheet-${asOf}.xlsx`)}>Excel</button>
       <button className="btn sm" onClick={() => void csv(`/admin/journal/balance-sheet?asOf=${asOf}`, `balance-sheet-${asOf}.pdf`)}>PDF</button></div>
-    {b.error ? <p className="note">{b.error}</p> : !b.data ? <p className="loading">Loading…</p> : <table><tbody>
+    {b.error ? <Off r={b} /> : !b.data ? <p className="loading">Loading…</p> : <table><tbody>
       <tr><th colSpan={2}>What we have</th></tr>{rows(b.data.assets)}<tr><td><b>Total</b></td><td className="r num"><b>{rupees(b.data.totalAssets)}</b></td></tr>
       <tr><th colSpan={2}>What we owe</th></tr>{rows(b.data.liabilities)}<tr><td><b>Total</b></td><td className="r num"><b>{rupees(b.data.totalLiabilities)}</b></td></tr>
       <tr><td><b>Profit kept so far</b></td><td className="r num"><b>{rupees(b.data.profitKept)}</b></td></tr>
@@ -57,7 +58,7 @@ type Repeat = { month: number; year: number; parts: { key: string; label: string
 /** GET /admin/finance/repeating (statements.py, switch financeRepeating OFF). */
 export function FinanceRepeating() {
   const { Card } = KIT; const d = useApi<Repeat>('/admin/finance/repeating'); const title = 'Income that comes back every month';
-  if (d.error) return <Card title={title}><p className="muted small">{d.error.includes('Not found') ? `Off. Turn on “${title}” in Switches.` : d.error}</p></Card>;
+  if (d.error) return <Card title={title}>{d.off ? <TurnOn k={d.off} title={title} then={d.reload} /> : <Off r={d} />}</Card>;
   if (!d.data) return <Card title={title}><p className="loading">Loading…</p></Card>;
   return <Card title={title}><p><b>{rupees(d.data.month)}</b> in 30 days, {rupees(d.data.year)} in a year if nothing changes.</p>
     <p className="muted small">Only plans that were really paid for and run today, as paid (tax inside). Longer plans are brought to 30 days. Free and given plans and test money are left out.</p>

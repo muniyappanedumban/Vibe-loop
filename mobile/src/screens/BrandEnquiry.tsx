@@ -1,3 +1,5 @@
+import { plainState } from '../lib/plainState';
+import { sayWith } from '../lib/sayWith';
 import { t as $t } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import { keepTyped } from '../lib/smallRules';
@@ -7,7 +9,7 @@ import { date } from '../lib/locale';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Linking } from 'react-native';
 import { T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Field, ToggleRow, Chip, LoadError, useToast } from '../components/UI';
+import { Screen, Header, Card, Btn, Field, ToggleRow, Chip, LoadError, useToast, LoadState } from '../components/UI';
 import { SkeletonCard } from '../lib/motion';
 import { call, online } from '../lib/api';
 import { useSwitch } from '../lib/config';
@@ -68,10 +70,10 @@ export function BrandEnquiries({ navigation }: any) {
       </Card>
       {card || quotes ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>{card ? <Chip label={$t('app.screens.BrandDeals.my_card', 'My rate card')} onPress={() => navigation.navigate('RateCard')} /> : null}
         {quotes ? <Chip label={$t('app.screens.BrandDeals.title', 'Quotations')} onPress={() => navigation.navigate('BrandDeals')} /> : null}</View> : null}
-      {err ? <LoadError msg={err} onRetry={load} /> : !rows ? <SkeletonCard media={false} /> : !rows.length ? <Text style={T.small}>{$t("app.screens.BrandEnquiry.no_enquiries_yet", "No enquiries yet.")}</Text> :
+      {err ? <LoadError msg={err} onRetry={load} /> : !rows ? <SkeletonCard media={false} /> : !rows.length ? <LoadState empty={$t("app.screens.BrandEnquiry.no_enquiries_yet", "No enquiries yet.")} /> :
         rows.map(r => <Card key={r.id} style={{ marginBottom: 8 }}>
           <Text style={T.h3}>{r.brand} · {r.budgetLabel ?? BUDGET[r.budget] ?? r.budget}</Text>
-          <Text style={T.small}>{$t("app.screens.BrandEnquiry.from", "from")} {r.from.name} (@{String(r.from.handle).replace(/^@/, '')}) · {date(r.at)} · {r.status}</Text>
+          <Text style={T.small}>{sayWith($t('app.screens.BrandEnquiry.from', "from {x}"), r.from.name)} (@{String(r.from.handle).replace(/^@/, '')}) · {date(r.at)} · {plainState(r.status, $t)}</Text>
           <Text style={[T.body, { marginVertical: 6 }]}>{r.message}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             <Btn small title={$t("app.screens.BrandEnquiry.reply_by_email", "Reply by email")} onPress={() => { Linking.openURL(`mailto:${r.email}?subject=${encodeURIComponent('Re: ' + r.brand)}`); mark(r.id, 'replied'); }} />

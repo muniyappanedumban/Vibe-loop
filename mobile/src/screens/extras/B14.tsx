@@ -1,8 +1,11 @@
 // Add-on batch 14 (Hush) — Night Owl Mode · Group Roles · Shared Shopping List · Polls with Deadlines · Voice Note Notes · Chat Streak.
 // Chat-bound screens take route.params.convId. Everything talks to /addons/b14/*; the server enforces every rule and the addons.hush.* switches (403 when off).
+import { sayWith } from '../../lib/sayWith';
+import { many } from '../../lib/plural';
 import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { vsp } from '../../theme/tokens';
-import { t as $t } from '../../lib/config';
+import { t as $t, useSwitch } from '../../lib/config';
+import { FlameCard } from '../../components/engines/FlameCard';
 import { usePulled } from '../../lib/usePulled';
 import React, { useCallback, useState } from 'react';
 import { withVault } from '../../components/VaultGate';
@@ -15,6 +18,7 @@ import { Ev } from '../../lib/motionEvent';
 import { C, S, T } from '../../theme/tokens';
 import { ago } from '../../lib/util';
 import { useShown } from '../../chat/vault';
+import { dateTime } from '../../lib/locale';
 
 type U = { id: string; name: string; handle: string } | null;
 
@@ -30,12 +34,12 @@ const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
   : <ListLoading style={{ marginTop: 30 }} />;
 const Empty = ({ text }: { text: string }) => <Text style={[T.small, { marginTop: S.md }]}>{text}</Text>;
 const useAct = (reload: () => void, show: (m: string, k?: 'ok' | 'err') => void) =>
-  (method: string, path: string, body?: any, ok?: string) => call(method, path, body).then(r => { reload(); if (ok) show(ok); return r; }).catch(e => { show(e.message, 'err'); throw e; });
+  (method: string, path: string, body?: any, ok?: string) => call(method, path, body).then(r => { reload(); if (ok) show(ok); return r; }).catch(e => { show(e.message, 'err'); e.told = true; throw e; });
 const quiet = (p: Promise<any>) => p.catch(() => undefined);
 const pad = (n: number) => String(n).padStart(2, '0');
 const hhmm = (m: number) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 const parseHM = (s: string) => { const m = s.trim().match(/^(\d{1,2}):(\d{2})$/); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : NaN; };
-const clock = (t: number) => new Date(t).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const clock = (t: number) => dateTime(new Date(t), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const left = (t: number) => { const d = t - Date.now(); if (d <= 0) return 'closing…'; const h = Math.floor(d / 3600_000); return h >= 48 ? `${Math.floor(h / 24)} days left` : h >= 1 ? `${h} h left` : `${Math.max(1, Math.round(d / 60_000))} min left`; };
 const tzNow = () => -new Date().getTimezoneOffset();
 
@@ -61,10 +65,10 @@ export function HushNightOwl({ navigation }: any) {
           {d.active ? <Tag label={`${d.held} HELD`} color={C.ink} bg={C.lime} /> : null}
         </View>
         {d.set ? <Text style={[T.small, { marginTop: 6, color: d.active ? '#ddd' : C.inkSoft }]}>
-          {hhmm(d.startMin!)} – {hhmm(d.endMin!)}{d.active && d.windowEnd ? ` · digest at ${new Date(d.windowEnd).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}` : ''}</Text> : null}
+          {hhmm(d.startMin!)} – {hhmm(d.endMin!)}{d.active && d.windowEnd ? ` · digest at ${dateTime(new Date(d.windowEnd), { hour: '2-digit', minute: '2-digit' })}` : ''}</Text> : null}
       </Card></Ev>
       <Card style={{ marginTop: S.md }}>
-        <View style={{ flexDirection: 'row', gap: S.md }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: S.md }}>
           <View style={{ flex: 1 }}><Field label={$t("app.screens.extras.B14.quiet_from", "Quiet from")} value={from} onChangeText={setFrom} placeholder="23:00" autoCapitalize="none" keyboardType="numbers-and-punctuation" maxLength={5} /></View>
           <View style={{ flex: 1 }}><Field label={$t("app.screens.extras.B14.until", "Until")} value={to} onChangeText={setTo} placeholder="07:00" autoCapitalize="none" keyboardType="numbers-and-punctuation" maxLength={5} /></View>
         </View>
@@ -77,7 +81,7 @@ export function HushNightOwl({ navigation }: any) {
       </Card>
       <Text style={[T.h3, { marginTop: S.lg }]}>{$t("app.screens.extras.B14.last_digest", "Last digest")}</Text>
       {!dg ? <Empty text="No digest yet — held alerts are summed up here after your window ends." /> : <Card style={{ marginTop: S.sm }}>
-        <Text style={T.body}>{dg.held} {$t("app.screens.extras.B14.alert", "alert")}{dg.held === 1 ? '' : 's'} {$t("app.screens.extras.B14.held", "held ·")} {dg.messages} {$t("app.screens.extras.B14.message", "message")}{dg.messages === 1 ? '' : 's'}</Text>
+        <Text style={T.body}>{many(dg.held, $t('app.screens.extras.B14.n_held_1', '{n} alert held'), $t('app.screens.extras.B14.n_held', '{n} alerts held'))} · {many(dg.messages, $t('app.screens.extras.B14.n_messages_1', '{n} message'), $t('app.screens.extras.B14.n_messages', '{n} messages'))}</Text>
         <Text style={T.small}>{clock(dg.since)} → {clock(dg.until)}</Text>
         {dg.convs.filter(c => shown(c.convId)).map(c => <Pressable key={c.convId} onPress={() => navigation?.navigate?.('ChatRoom', { id: c.convId })} accessibilityRole="button"
           style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: vsp(8), borderTopWidth: 1, borderTopColor: C.line, marginTop: 8 }}>
@@ -134,7 +138,7 @@ function HushShopListScreen({ route }: any) {
     <Header title={$t("app.screens.extras.B14.shared_shopping_list", "Shared Shopping List")} sub={$t("app.screens.extras.B14.one_list_for_the_whole_chat_tick_it_when", "One list for the whole chat — tick it when you buy it")} />
     <Card>
       <Field label={$t("app.screens.extras.B14.item", "Item")} value={name} onChangeText={setName} maxLength={60} placeholder={$t("app.screens.extras.B14.milk", "Milk")} />
-      <View style={{ flexDirection: 'row', gap: S.md }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: S.md }}>
         <View style={{ flex: 1 }}><Field label={$t("app.screens.extras.B14.qty", "Qty")} value={qty} onChangeText={t => setQty(t.replace(/\D/g, '').slice(0, 3))} keyboardType="number-pad" placeholder="1" /></View>
         <View style={{ flex: 1 }}><Field label={$t("app.screens.extras.B14.unit_optional", "Unit (optional)")} value={unit} onChangeText={setUnit} maxLength={12} placeholder={$t("app.screens.extras.B14.l_kg_packs", "L / kg / packs")} /></View>
       </View>
@@ -147,7 +151,7 @@ function HushShopListScreen({ route }: any) {
       </View>
       {d.items.map(i => <Card key={i.id} style={{ marginTop: S.sm, opacity: i.bought ? 0.6 : 1 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: i.bought }} aria-checked={i.bought} accessibilityLabel={`${i.name} bought`}
+          <Pressable hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }} accessibilityRole="checkbox" accessibilityState={{ checked: i.bought }} aria-checked={i.bought} accessibilityLabel={`${i.name} bought`}
             onPress={() => quiet(act('PATCH', `/addons/b14/shop/${i.id}`, { bought: !i.bought }))}
             style={{ width: 28, height: 28, borderRadius: 8, borderWidth: 2, borderColor: C.violet, backgroundColor: i.bought ? C.violet : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
             <Ev motionKey="hush.r72_hush_messages_item_check_strike" kind="pop" trigger={i.bought}>{i.bought ? <Icon name="check" size={16} color="#fff" /> : <View />}</Ev>
@@ -157,10 +161,10 @@ function HushShopListScreen({ route }: any) {
             <Text style={T.tiny}>{i.bought ? `Bought by ${i.boughtBy?.name ?? 'someone'}${i.boughtAt ? ` · ${ago(i.boughtAt)}` : ''}` : `Added by ${i.addedBy?.name ?? 'someone'}`}</Text>
           </View>
           {!i.bought ? <>
-            <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.extras.B14.less", "Less")} onPress={() => i.qty > 1 && quiet(act('PATCH', `/addons/b14/shop/${i.id}`, { qty: i.qty - 1 }))} style={{ padding: vsp(6) }}><Text style={T.h3}>−</Text></Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.extras.B14.more", "More")} onPress={() => i.qty < 999 && quiet(act('PATCH', `/addons/b14/shop/${i.id}`, { qty: i.qty + 1 }))} style={{ padding: vsp(6) }}><Icon name="plus" size={16} color={C.ink} /></Pressable>
+            <Pressable hitSlop={{ top: 5, bottom: 5, left: 4, right: 4 }} accessibilityRole="button" accessibilityLabel={$t("app.screens.extras.B14.less", "Less")} onPress={() => i.qty > 1 && quiet(act('PATCH', `/addons/b14/shop/${i.id}`, { qty: i.qty - 1 }))} style={{ padding: vsp(6) }}><Text style={T.h3}>−</Text></Pressable>
+            <Pressable hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }} accessibilityRole="button" accessibilityLabel={$t("app.screens.extras.B14.more", "More")} onPress={() => i.qty < 999 && quiet(act('PATCH', `/addons/b14/shop/${i.id}`, { qty: i.qty + 1 }))} style={{ padding: vsp(6) }}><Icon name="plus" size={16} color={C.ink} /></Pressable>
           </> : null}
-          {i.mine ? <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.extras.B14.remove_item", "Remove item")} onPress={() => quiet(act('DELETE', `/addons/b14/shop/${i.id}`, undefined, 'Removed'))} style={{ padding: vsp(6) }}><Icon name="trash" size={16} color={C.inkSoft} /></Pressable> : null}
+          {i.mine ? <Pressable hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }} accessibilityRole="button" accessibilityLabel={$t("app.screens.extras.B14.remove_item", "Remove item")} onPress={() => quiet(act('DELETE', `/addons/b14/shop/${i.id}`, undefined, 'Removed'))} style={{ padding: vsp(6) }}><Icon name="trash" size={16} color={C.inkSoft} /></Pressable> : null}
         </View>
       </Card>)}
       {!d.items.length ? <Empty text="The list is empty. Add the first thing you need." /> : null}
@@ -196,7 +200,7 @@ function HushDeadlinePollsScreen({ route }: any) {
         <Text style={[T.h3, { flex: 1 }]}>{p.question}</Text>
         <Ev motionKey="hush.r72_hush_messages_deadline_bar_drain" kind="rise" when={!p.closed} trigger={p.closed ? 'closed' : left(p.closesAt)}><Tag label={p.closed ? 'CLOSED' : left(p.closesAt).toUpperCase()} color={p.closed ? C.inkSoft : C.violet} /></Ev>
       </View>
-      <Text style={[T.small, { marginTop: 2 }]}>{$t("app.screens.extras.B14.by", "by")} {p.createdBy?.name ?? 'someone'} · {p.voters} {$t("app.screens.extras.B14.voted", "voted ·")} {p.closed ? 'closed' : 'closes'} {clock(p.closed && p.result ? p.result.closedAt : p.closesAt)}</Text>
+      <Text style={[T.small, { marginTop: 2 }]}>{sayWith($t('app.screens.extras.B14.by', "by {x}"), p.createdBy?.name ?? 'someone')} · {p.voters} {$t("app.screens.extras.B14.voted", "voted ·")} {p.closed ? 'closed' : 'closes'} {clock(p.closed && p.result ? p.result.closedAt : p.closesAt)}</Text>
       {p.options.map(o => { const pct = p.voters ? Math.round(100 * o.votes / p.voters) : 0; const won = p.closed && p.result?.winners.includes(o.i);
         return <Pressable key={o.i} disabled={p.closed} onPress={() => quiet(act('POST', `/addons/b14/polls/${p.id}/vote`, { option: o.i }))} accessibilityRole="button" style={{ marginTop: 10 }}>
           <View style={{ flexDirection: 'row', marginBottom: 4 }}>
@@ -246,22 +250,24 @@ function HushVoiceNoteNotesScreen({ route }: any) {
 export const HushVoiceNoteNotes = withVault('HushVoiceNoteNotes', HushVoiceNoteNotesScreen);
 
 // ---------------- Chat Streak ----------------
-type Streak = { convId: string; with: U; current: number; best: number; bestEnd: string | null; todayDone: boolean; iSentToday: boolean; theySentToday: boolean; atRisk: boolean; days: { day: string; state: 'both' | 'me' | 'them' | 'none' }[] };
+type Streak = { convId: string; with: U; current: number; best: number; bestEnd: string | null; todayDone: boolean; iSentToday: boolean; theySentToday: boolean; atRisk: boolean; days: { day: string; state: 'both' | 'me' | 'them' | 'none' | 'frozen' }[]; frozen?: boolean; endsAt?: number; freeze?: { day: string | null; keeps: number; left: number; most: number } };
 type StreakRow = { convId: string; with: U; current: number; best: number; todayDone: boolean; atRisk: boolean };
-const DOT: Record<string, string> = { both: C.violet, me: '#A99BFF', them: '#A99BFF', none: C.line };
+const DOT: Record<string, string> = { both: C.violet, me: '#A99BFF', them: '#A99BFF', frozen: '#7FC8EA', none: C.line };
 function HushChatStreakScreen({ route, navigation }: any) {
   const cid = route?.params?.convId; const tz = tzNow();
   const [d, err, reload] = useLoad<Streak>(cid ? `/addons/b14/convs/${cid}/streak?tz=${tz}` : null);
   const [all, allErr, reloadAll] = useLoad<StreakRow[]>(`/addons/b14/streaks?tz=${tz}`, false);
+  const flame = useSwitch('flamePage'); const [busy, setBusy] = useState(false), [no, setNo] = useState<string | null>(null);
+  const freeze = async () => { if (busy) return; setBusy(true); setNo(null); try { await call('POST', `/conv/${cid}/flame/freeze?tz=${tz}`); reload(); reloadAll(); } catch (e: any) { setNo(e?.message ?? null); } finally { setBusy(false); } };
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B14.chat_streak", "Chatflame")} sub={$t("app.screens.extras.B14.days_in_a_row_you_both_sent_at_least_one", "Days in a row you both sent at least one message")} />
     {cid ? (!d ? <Wait err={err} retry={reload} /> : <>
-      <Card style={{ alignItems: 'center', backgroundColor: d.atRisk ? C.pinkSoft : C.violetSoft }}>
+      {flame && d.freeze ? <><FlameCard d={d} busy={busy} onFreeze={freeze} onWrite={() => navigation.navigate('ChatRoom', { id: cid })} />{no ? <Text style={[T.small, { color: C.danger, marginTop: 6 }]} accessibilityLiveRegion="polite">{no}</Text> : null}</> : <Card style={{ alignItems: 'center', backgroundColor: d.atRisk ? C.pinkSoft : C.violetSoft }}>
         <Icon name="flame" size={40} color={d.current ? C.violet : C.inkSoft} />
         <Text style={T.h1}>{d.current}</Text>
-        <Text style={T.small}>{$t("app.screens.extras.B14.day_streak_with", "day flame with")} {d.with?.name ?? 'them'} · best {d.best}</Text>
+        <Text style={T.small}>{sayWith($t('app.screens.extras.B14.day_streak_with', "day flame with {x}"), d.with?.name ?? 'them')} · best {d.best}</Text>
         <View style={{ marginTop: 8 }}><Tag label={d.todayDone ? 'TODAY COUNTED' : d.atRisk ? (d.iSentToday ? `WAITING ON ${(d.with?.name ?? 'THEM').toUpperCase()}` : 'SEND A MESSAGE TODAY') : 'START ONE TODAY'} color={d.todayDone ? C.money : C.violet} /></View>
-      </Card>
+      </Card>}
       <Text style={[T.h3, { marginTop: S.lg }]}>{$t("app.screens.extras.B14.last_14_days", "Last 14 days")}</Text>
       <Card style={{ marginTop: S.sm }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
@@ -269,7 +275,7 @@ function HushChatStreakScreen({ route, navigation }: any) {
             <Ev motionKey="hush.r72_squad_moods_hoods_streak_day_dot" kind="rise" when={i === d.days.length - 1} trigger={x.state}><View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: DOT[x.state], borderWidth: x.state === 'me' || x.state === 'them' ? 2 : 0, borderColor: C.violet }} /></Ev>
             <Text style={T.tiny}>{x.day.slice(8)}</Text></View>)}
         </View>
-        <Text style={[T.tiny, { marginTop: 8 }]}>{$t("app.screens.extras.B14.filled_you_both_wrote_ring_only_one_of_y", "Filled: you both wrote · ring: only one of you")}</Text>
+        <Text style={[T.tiny, { marginTop: 8 }]}>{$t("app.screens.extras.B14.filled_you_both_wrote_ring_only_one_of_y", "Filled: you both wrote · ring: only one of you")}{flame ? ` · ${$t("app.screens.extras.B14.blue_frozen", "blue: a freeze pass")}` : ''}</Text>
       </Card>
     </>) : null}
     <Text style={[T.h3, { marginTop: S.lg }]}>{$t("app.screens.extras.B14.all_your_streaks", "All your flames")}</Text>

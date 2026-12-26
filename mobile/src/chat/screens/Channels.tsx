@@ -5,16 +5,19 @@ import { usePulled } from '../../lib/usePulled';
 import { ListSkeleton, Fx, useMotion } from '../../lib/motion';
 // Hush broadcast channels (vlq #75): one-to-many updates. Owner posts; subscribers read, react and can mute.
 // API: /channels (discover/create), /channels/mine, /channels/{id}(/subscribe|/mute|/posts|/posts/{pid}/react). Switch: features.broadcastChannels.
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { HushSponsoredRow } from '../../components/Sponsored';
 import { View, Text, Pressable, ActivityIndicator } from 'react-native';
 import { CC } from '../theme';
 import { ChatIcon } from '../ChatIcon';
+import { MoodRow } from '../SendFx';
 import { CScreen, CTop, CHeader, CIconBtn, CCard, CBtn, CChip, CInput, CToggleRow, useCToast, ct, when } from '../ui';
 import { call } from '../../lib/api';
+import { MoreRows } from '../../components/ShowMore';
 import { useConfig, useFeature } from '../../lib/config';
 import { VLEmoji } from '../../components/VLEmoji';
 import { ChannelThread, ThreadsToggle } from '../ChannelThread';
+import { count } from '../../lib/plural';
 
 type Channel = { id: string; name: string; about: string; public: boolean; subscribers: number; posts: number; lastPostAt: number | null;
   owner: { id: string; handle: string; name: string } | null; mine: boolean; subscribed: boolean; muted: boolean; suspended: boolean };
@@ -30,26 +33,27 @@ function Off() { return <CScreen><CTop title={$t("app.chat.screens.Channels.chan
 
 function Row({ c, onPress, right }: { c: Channel; onPress: () => void; right?: React.ReactNode }) {
   return (
-    <CCard onPress={onPress} style={{ marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+    <MoodRow><CCard onPress={onPress} style={{ marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: CC.teal, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="speaker" color={inkOn(CC.teal)} /></View>
       <View style={{ flex: 1 }}>
         <Text style={ct.h3} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{c.name}{c.public ? '' : ' · private'}</Text>
-        <Text style={ct.small} numberOfLines={1}>{c.owner?.handle} · {c.subscribers} {$t("app.chat.screens.Channels.subscriber", "subscriber")}{c.subscribers === 1 ? '' : 's'}{c.lastPostAt ? ` · ${when(c.lastPostAt)}` : ''}{c.muted ? ' · muted' : ''}</Text>
+        <Text style={ct.small} numberOfLines={2}>{c.owner?.handle} · {count(c.subscribers, $t("app.chat.screens.Channels.subscriber", "subscriber"), $t("app.chat.screens.Channels.subscriber_other", "subscribers"))}{c.lastPostAt ? ` · ${when(c.lastPostAt)}` : ''}{c.muted ? ' · muted' : ''}</Text>
       </View>
       {right}
-    </CCard>
+    </CCard></MoodRow>
   );
 }
 
 export function Channels({ navigation }: any) {
   const on = useFeature('broadcastChannels');
   const [mine, setMine] = useState<{ owned: Channel[]; subscribed: Channel[] } | null>(null);
-  const [found, setFound] = useState<Channel[]>([]); const [q, setQ] = useState(''); const [err, setErr] = useState<string | null>(null);
+  const [d, setD] = useState<{ path: string; r: any } | null>(null); const others = (r: any): Channel[] => (r?.items ?? []).filter((c: Channel) => !c.subscribed); const found = others(d?.r); const [q, setQ] = useState(''); const [err, setErr] = useState<string | null>(null);
   const [creating, setCreating] = useState(false); const [name, setName] = useState(''); const [about, setAbout] = useState(''); const [pub, setPub] = useState(true);
-  const { toast, show } = useCToast(); const moCh = useMotion('hush.channels');
+  const { toast, show } = useCToast(); const moCh = useMotion('hush.channels'); const turn = useRef(0);      // two words typed fast: the later answer counts
   const load = useCallback(async () => {
-    try { const [m, d] = await Promise.all([call<any>('GET', '/channels/mine'), call<any>('GET', `/channels${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`)]); setMine(m); setFound(d.items); setErr(null); }
-    catch (e: any) { setErr(e?.message ?? $t('app.chat.screens.Channels.could_not_load_channels', 'Could not load channels')); }
+    const path = `/channels${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`; const n = ++turn.current;
+    try { const [m, r] = await Promise.all([call<any>('GET', '/channels/mine'), call<any>('GET', path)]); if (n !== turn.current) return; setMine(m); setD({ path, r }); setErr(null); }
+    catch (e: any) { if (n === turn.current) setErr(e?.message ?? $t('app.chat.screens.Channels.could_not_load_channels', 'Could not load channels')); }
   }, [q]);
   useEffect(() => { if (on) { const t = setTimeout(load, 300); return () => clearTimeout(t); } }, [load, on]);
   useEffect(() => navigation.addListener?.('focus', () => on && load()), [navigation, load, on]);
@@ -58,6 +62,8 @@ export function Channels({ navigation }: any) {
     try { const c = await call<Channel>('POST', '/channels', { name: name.trim(), about: about.trim(), public: pub }); setCreating(false); setName(''); setAbout(''); show(`Created ${c.name}`); navigation.navigate('Channel', { id: c.id }); }
     catch (e: any) { show(e?.message ?? $t('app.chat.screens.Channels.could_not_create', 'Could not create'), true); }
   };
+  const row = (c: Channel) => <Row key={c.id} c={c} onPress={() => navigation.navigate('Channel', { id: c.id })}
+    right={<CBtn small title={$t("app.chat.screens.Channels.subscribe", "Subscribe")} onPress={async () => { try { await call('POST', `/channels/${c.id}/subscribe`); show(`Subscribed to ${c.name}`); load(); } catch (e: any) { show(e?.message ?? $t('app.chat.screens.Channels.failed', 'Failed'), true); } }} />} />;
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CTop title={$t("app.chat.screens.Channels.channels", "Channels")} right={<CIconBtn name="plus" label={$t("app.chat.screens.Channels.start_a_channel", "Start a channel")} onPress={() => setCreating(!creating)} />} />
@@ -70,16 +76,15 @@ export function Channels({ navigation }: any) {
           <CBtn title={$t("app.chat.screens.Channels.create_channel", "Create channel")} disabled={name.trim().length < 3} onPress={create} style={{ marginTop: 8 }} />
         </CCard>
       ) : null}
-      {err ? <Text style={{ color: '#C2334A', marginBottom: 8 }}>{err}</Text> : null}
+      {err ? <View style={{ marginBottom: 8, gap: 6, alignItems: 'flex-start' }}><Text style={{ color: '#C2334A' }} accessibilityLiveRegion="polite">{err}</Text><CBtn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={load} /></View> : null}
       {!mine && !err ? <ListSkeleton rows={3} label={$t("app.chat.screens.Channels.loading_channels", "Loading channels")} /> : null}
       {mine?.owned.length ? <><Text style={[ct.tiny, { marginBottom: 8 }]}>{$t("app.chat.screens.Channels.your_channels", "YOUR CHANNELS")}</Text>{mine.owned.map(c => <Row key={c.id} c={c} onPress={() => navigation.navigate('Channel', { id: c.id })} />)}</> : null}
       {mine?.subscribed.length ? <><Text style={[ct.tiny, { marginVertical: 8 }]}>{$t("app.chat.screens.Channels.subscribed", "SUBSCRIBED")}</Text><Fx on={moCh} kind="rise" changesOnly trigger={mine.subscribed.length}>{mine.subscribed.map(c => <Row key={c.id} c={c} onPress={() => navigation.navigate('Channel', { id: c.id })} />)}</Fx></> : null}
       <Text style={[ct.tiny, { marginVertical: 8 }]}>{$t("app.chat.screens.Channels.discover", "Discover")}</Text>
       <CInput placeholder={$t("app.chat.screens.Channels.search_channels", "Search channels")} value={q} onChangeText={setQ} />
       <HushSponsoredRow place="hush_channels" />
-      {found.filter(c => !c.subscribed).map(c => <Row key={c.id} c={c} onPress={() => navigation.navigate('Channel', { id: c.id })}
-        right={<CBtn small title={$t("app.chat.screens.Channels.subscribe", "Subscribe")} onPress={async () => { try { await call('POST', `/channels/${c.id}/subscribe`); show(`Subscribed to ${c.name}`); load(); } catch (e: any) { show(e?.message ?? $t('app.chat.screens.Channels.failed', 'Failed'), true); } }} />} />)}
-      {mine && !found.filter(c => !c.subscribed).length ? <Text style={ct.small}>{q.trim() ? 'No channels match.' : 'Nothing new to discover yet.'}</Text> : null}
+      {found.map(row)}{d ? <MoreRows path={d.path} first={d.r} read={others} row={row} button={CBtn} /> : null}
+      {mine && !found.length && !d?.r.nextCursor ? <Text style={ct.small}>{q.trim() ? 'No channels match.' : 'Nothing new to discover yet.'}</Text> : null}
     </CScreen>{toast}</View>
   );
 }
@@ -111,8 +116,8 @@ export function Channel({ navigation, route }: any) {
   };
   return (
     <View style={{ flex: 1 }}><CScreen>
-      <CHeader title={c?.name ?? $t('app.chat.screens.Channels.channel', 'Channel')} sub={c ? `${c.owner?.handle ?? ''} · ${c.subscribers} subscriber${c.subscribers === 1 ? '' : 's'}${c.public ? '' : ' · private'}` : undefined} />
-      {err ? <Text style={{ color: '#C2334A' }}>{err}</Text> : null}
+      <CHeader title={c?.name ?? $t('app.chat.screens.Channels.channel', 'Channel')} sub={c ? `${c.owner?.handle ?? ''} · ${count(c.subscribers, $t("app.chat.screens.Channels.subscriber", "subscriber"), $t("app.chat.screens.Channels.subscriber_other", "subscribers"))}${c.public ? '' : ' · private'}` : undefined} />
+      {err ? <View style={{ gap: 6, alignItems: 'flex-start' }}><Text style={{ color: '#C2334A' }} accessibilityLiveRegion="polite">{err}</Text><CBtn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={load} /></View> : null}
       {!c && !err ? <ActivityIndicator color={CC.teal} /> : null}
       {c ? <>
         {c.about ? <Text style={[ct.small, { marginBottom: 10 }]}>{c.about}</Text> : null}
@@ -140,13 +145,13 @@ export function Channel({ navigation, route }: any) {
                 <VLEmoji id={`VL_REACT_${k.toUpperCase()}`} size={22} color={CC.ink} tint={CC.tealSoft} edge={CC.teal} label={REACT_LABEL[k]()} state={p.myReaction === k ? 'active' : 'inactive'} onPress={() => react(p, k)} />
                 {p.reactions[k] ? <Text style={ct.small}>{p.reactions[k]}</Text> : null}</View>)
               : EMOJI.map(([k, e]) => <CChip key={k} label={`${e} ${p.reactions[k] ?? ''}`.trim()} active={p.myReaction === k} onPress={() => react(p, k)} />)}
-              {c.mine ? <Pressable onPress={() => act(() => call('DELETE', `/channels/${id}/posts/${p.id}`), 'Deleted')} accessibilityRole="button" accessibilityLabel={$t("app.chat.screens.Channels.delete_update", "Delete update")} style={{ padding: vsp(6) }}><ChatIcon name="close" size={16} color={CC.inkSoft} /></Pressable> : null}
+              {c.mine ? <Pressable hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }} onPress={() => act(() => call('DELETE', `/channels/${id}/posts/${p.id}`), 'Deleted')} accessibilityRole="button" accessibilityLabel={$t("app.chat.screens.Channels.delete_update", "Delete update")} style={{ padding: vsp(6) }}><ChatIcon name="close" size={16} color={CC.inkSoft} /></Pressable> : null}
             </View>
             <ChannelThread cid={id} pid={p.id} owner={!!c.mine} />
           </CCard>
         ))}
         {c && !posts.length && (c.public || c.subscribed || c.mine) ? <Text style={ct.small}>{$t("app.chat.screens.Channels.no_updates_yet", "No updates yet.")}</Text> : null}
-        {next ? <CBtn small kind="ghost" title={$t("app.chat.screens.Channels.older_updates", "Older updates")} onPress={async () => { const r = await call<any>('GET', `/channels/${id}/posts?before=${next}`); setPosts(xs => [...xs, ...r.items]); setNext(r.next); }} /> : null}
+        {next ? <CBtn small kind="ghost" title={$t("app.chat.screens.Channels.older_updates", "Older updates")} onPress={async () => { try { const r = await call<any>('GET', `/channels/${id}/posts?before=${next}`); setPosts(xs => [...xs, ...r.items]); setNext(r.next); } catch (e: any) { show(e?.message || $t("app.ux6.load_failed", "Couldn't load this. Try again."), true); } }} /> : null}
       </> : null}
     </CScreen>{toast}</View>
   );

@@ -66,8 +66,13 @@ def spend(db: Session, u: M.User, tool: str):
         if most and limiter.hit(key, int(most), left):
             raise HTTPException(429, "You've used today's AI tools. They're back after midnight", headers={"Retry-After": str(left)})
 
+def switch_off(sw: str, words: str) -> HTTPException:
+    """The person's own switch is what stops this: the answer names it, so the app offers it in one tap and then goes on (mobile/src/lib/rajiSwitch.ts). "all" = PUT /me/ai;
+    two that stop the same thing come together, with a comma."""
+    return HTTPException(403, words, headers={"X-Raji-Switch": sw})
+
 def refuse_own(u: M.User):
-    if own_off(u): raise HTTPException(403, OWN)
+    if own_off(u): raise switch_off("all", OWN)
 
 def hold(ns: str, key: str):
     from .db import SessionLocal

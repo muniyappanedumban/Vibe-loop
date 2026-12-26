@@ -9,7 +9,8 @@ NS, LIST, TELL_AGAIN = "purge_wait", "leaving", 30 * 86_400_000
 DEACT_KEY = "_deactivatedAt"   # routes_deactivate.KEY (a server-owned settings key), named here so the registry scan can read it
 DEACT = "deactivated"      # self-deactivated accounts, beside users like LIST: hidden lists read this, never a scan of users
 WORDS = {"payment": "a payment that isn't finished", "payout": "a payout that isn't finished", "refund": "a refund that isn't finished",
-         "refund_request": "a refund request that isn't answered", "dispute": "a dispute about a payment", "session": "a paid session that hasn't taken place (hold it, or cancel it so the money goes back)"}
+         "refund_request": "a refund request that isn't answered", "dispute": "a dispute about a payment", "session": "a paid session that hasn't taken place (hold it, or cancel it so the money goes back)",
+         "play": "a Google Play plan that still renews (we are stopping it, so you aren't charged again)"}
 
 def leaving(u: M.User | None) -> bool:
     s = (u.settings if u else None) or {}; at = s.get("deleteAt")
@@ -77,6 +78,11 @@ def away_sql(col, uid: str):
                 col.not_in(_scheduled(uid)))     # vibeloop5: pending_deletion's scheduled part asked itself, so a row the list hook missed (raw SQL, old rows) is still hidden
 
 
+def gone_ids():
+    """SQL: the ids of people who are suspended or erased, for a NOT IN of any list (index ix_users_gone: keep the words of the condition the same as there)."""
+    return select(M.User.id).where((M.User.suspended == True) | M.User.settings["deletedAt"].as_string().is_not(None))  # noqa: E712
+
+
 def blocked_sql(col, uid: str):
     """routes_feed.blocked_ids() as a condition inside the query: blocked either way, a scheduled deletion (pending_deletion_ids' first part),
     a deactivated account (its second part); never uid. No platform-wide list in Python per request."""
@@ -113,10 +119,12 @@ class Away:
     __bool__ = __len__ = __iter__ = __or__ = __ror__ = __and__ = __rand__ = __sub__ = __rsub__ = _no
 
 
-def pre(lazy, rows, attr: str = "user_id") -> list:
+def pre(lazy, rows, attr: str = "user_id", people: bool = False) -> list:
     """rows as a list, with lazy (Away/Blocked/Leaving/HiddenAuthors/Pending) loaded for their `attr` ids in one query first: a loop that then asks
-    `row.attr in lazy` costs no query per row. A plain set is left alone."""
+    `row.attr in lazy` costs no query per row. A plain set is left alone. people=True: their accounts are fetched in one question too and stay with lazy,
+    so a line that names its person (db.get) finds them there."""
     rows = list(rows)
+    if people and _db_of(lazy) is not None and rows: from .v2common import people as fetch; lazy.held = fetch(lazy.db, [getattr(r, attr) for r in rows])
     if hasattr(lazy, "load"): lazy.load(getattr(r, attr) for r in rows)
     from .v2common import pending
     pending(_db_of(lazy)).load(getattr(r, attr) for r in rows) if _db_of(lazy) is not None else None   # can_see asks pending() about the same people

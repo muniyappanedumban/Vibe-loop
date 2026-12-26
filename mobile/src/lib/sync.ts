@@ -150,9 +150,10 @@ export async function publishOnline(loopId: string, visibility: string, rights: 
   const r = await must<any>('POST', `/loops/${loopId}/publish`, { visibility, approvalToken: token, rights });
   replaceLoop(r.loop); useStore.setState(s => ({ published: [r.publish, ...s.published] })); return r.publish;
 }
-export async function payoutOnline(amount: number) {
+/** tax: paise held back that the person saw before signing (lib/payoutTax.ts); the server says no when it is another amount by now. */
+export async function payoutOnline(amount: number, tax?: number) {
   const { token } = await must<any>('POST', '/approvals', { action: 'payout', payload: `${amount}` });
-  const p = await must<any>('POST', '/payouts', { amount, approvalToken: token }); useStore.setState(s => ({ payouts: [p, ...s.payouts] })); return p;
+  const p = await must<any>('POST', '/payouts', { amount, approvalToken: token, ...(tax === undefined ? {} : { tax }) }); useStore.setState(s => ({ payouts: [p, ...s.payouts] })); return p;
 }
 
 /** Glow screens call this so the feed / pings / Blinks re-pull from the server when focused (at most every 15 s). */

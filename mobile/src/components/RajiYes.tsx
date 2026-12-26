@@ -1,4 +1,5 @@
 // One clear yes, with a receipt (RAJI page sample 3): where it goes, what it costs and when the request ends, then the receipts. Drawn inside the RAJI inbox, no page of its own.
+import { sayWith } from '../lib/sayWith';
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Btn, Chip, Row } from './UI';
@@ -12,7 +13,7 @@ import { cost, left, type Ask, type Receipt } from '../lib/rajiYes';
 export function AskFacts({ it, ink, soft }: { it: Ask; ink: string; soft: string }) {
   const l = left(it.endsAt, Date.now()); if (!it.where) return null;
   const rows: [string, string][] = [[$t('app.components.RajiYes.where', 'Where'), it.where], [$t('app.components.RajiYes.cost', 'Cost'), cost(it.costPaise)],
-    ...(l ? [[$t('app.components.RajiYes.ends', 'This request ends'), l.unit === 'h' ? `${$t('app.components.RajiYes.in', 'in')} ${l.n} ${$t('app.components.RajiYes.hours', 'h')}` : `${$t('app.components.RajiYes.in', 'in')} ${l.n} ${$t('app.components.RajiYes.minutes', 'min')}`] as [string, string]] : [])];
+    ...(l ? [[$t('app.components.RajiYes.ends', 'This request ends'), l.unit === 'h' ? sayWith($t('app.components.RajiYes.in_hours', 'in {x} h'), l.n) : sayWith($t('app.components.RajiYes.in_min', 'in {x} min'), l.n)] as [string, string]] : [])];
   return <View style={{ marginTop: S.sm, gap: 4 }}>{rows.map(([a, b]) => <View key={a} accessible style={{ flexDirection: 'row', gap: 8 }}><Text style={[T.small, { color: soft, width: 110 }]}>{a}</Text><Text style={[T.small, { color: ink, flex: 1 }]}>{b}</Text></View>)}</View>;
 }
 

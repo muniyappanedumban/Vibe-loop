@@ -2,7 +2,7 @@
 export type Part = 'easy' | 'hold' | 'slots' | 'slotPrices' | 'age' | 'gender' | 'device' | 'readLang' | 'smallZones' | 'circle' | 'raji' | 'parts' | 'formatPage' | 'groups' | 'festival' | 'offer' | 'reach' | 'versions';
 export type Slot = { id: string; name: string; from: string; to: string; cpm: number | null };
 export type Options = { on: Record<Part, boolean>; slots: Slot[]; minBudget: number; cpm: number; radius: { enabled: boolean; minKm: number; maxKm: number };
-  minSlotMinutes: number; maxZones: number; maxPins: number; holdsPerDay: number; minPeople: number; noAgeGender: string[]; /** the looks open to this business, by the admin's switches */ looks?: string[]; /** how many pages a story ad may have */ storyPages?: number };
+  minSlotMinutes: number; maxZones: number; maxPins: number; holdsPerDay: number; minPeople: number; noAgeGender: string[]; /** what an ad may be about, by the admin: kinds that are closed now, and whether every ad has to say it */ about?: { closed: string[]; ask: boolean }; /** the looks open to this business, by the admin's switches */ looks?: string[]; /** how many pages a story ad may have */ storyPages?: number };
 export type AdState = { key: string; label: string; by?: string; until?: number; nextAt?: number; reason?: string; heldMs?: number };
 export type Circle = { lat: number; lng: number; km: number; label: string } | null;
 export type Easy = { line: string; photo: string | null; how: 'circle' | 'pins'; circle: Circle; pins: string; budget: string; days: string; url?: string; brandId?: string; slots?: string[] };
@@ -17,7 +17,8 @@ export const pinsOf = (text: string) => [...new Set(text.split(/[\s,;]+/).filter
 const rs = (p: number) => `₹${(p / 100).toLocaleString('en-IN')}`;
 
 /** The body for POST /business/ads/easy, or the first thing that is missing, in words. */
-export function easyBody(d: Easy, o: Options, needsBrand = false): { body: Record<string, unknown> } | { problem: string } {
+/** free: the rules of the free ad or the gift that was chosen; then there is no budget and the days have their own limit. */
+export function easyBody(d: Easy, o: Options, needsBrand = false, free: { days: number; giftId: string } | null = null): { body: Record<string, unknown> } | { problem: string } {
   const line = d.line.trim(), pins = pinsOf(d.pins), budget = Math.round(Number(d.budget.replace(/[₹,\s]/g, '')) * 100), days = Number(d.days);
   if (line.length < 3) return { problem: 'Write one line about what you offer' };
   if (!d.photo && line.length < 10) return { problem: 'Write at least 10 letters, or add a photo' };
@@ -27,10 +28,10 @@ export function easyBody(d: Easy, o: Options, needsBrand = false): { body: Recor
   if (d.how === 'pins' && !pins.length) return { problem: 'Add at least one PIN code' };
   if (d.how === 'pins' && pins.some(p => !/^[1-9]\d{5}$/.test(p))) return { problem: 'A PIN code has 6 digits' };
   if (d.how === 'pins' && pins.length > o.maxPins) return { problem: `At most ${o.maxPins} PIN codes` };
-  if (!Number.isFinite(budget) || budget < o.minBudget) return { problem: `The smallest budget is ${rs(o.minBudget)}` };
-  if (!Number.isInteger(days) || days < 1 || days > 90) return { problem: 'Choose 1 to 90 days' };
+  if (!free && (!Number.isFinite(budget) || budget < o.minBudget)) return { problem: `The smallest budget is ${rs(o.minBudget)}` };
+  const most = free?.days ?? 90; if (!Number.isInteger(days) || days < 1 || days > most) return { problem: most === 1 ? 'This ad runs for 1 day' : `Choose 1 to ${most} days` };
   const c = d.circle;
-  return { body: { line, ...(d.photo ? { photo: d.photo } : {}), place: d.how === 'pins' ? { pins } : { lat: c!.lat, lng: c!.lng, km: c!.km, label: c!.label.slice(0, 80) }, budget, days, ...(d.slots?.length ? { slots: d.slots } : {}), ...(url ? { url } : {}), ...(d.brandId ? { brandId: d.brandId } : {}) } };
+  return { body: { line, ...(d.photo ? { photo: d.photo } : {}), place: d.how === 'pins' ? { pins } : { lat: c!.lat, lng: c!.lng, km: c!.km, label: c!.label.slice(0, 80) }, ...(free ? { free: true, ...(free.giftId ? { giftId: free.giftId } : {}) } : { budget }), days, ...(d.slots?.length ? { slots: d.slots } : {}), ...(url ? { url } : {}), ...(d.brandId ? { brandId: d.brandId } : {}) } };
 }
 
 export const noTimes: Times = { ids: [], own: [], days: [] };

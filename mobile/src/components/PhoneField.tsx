@@ -24,7 +24,7 @@ export function PhoneField({ value, onChange, label = 'Mobile number', autoFocus
         </View>
         <TextInput value={pretty(value)} onChangeText={t => onChange(digitsOf(t).slice(0, 10))} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" autoFocus={autoFocus}
           placeholder="98765 43210" placeholderTextColor={sky ? sky.c.inkSoft : C.inkSoft} maxLength={11} accessibilityLabel={label}
-          style={{ flex: 1, minWidth: 0, minHeight: 50, borderRadius: sky ? sky.radius.input : 16, paddingHorizontal: vsp(14), ...box, borderWidth: 1, fontSize: vfs(16), letterSpacing: 1 }} />
+          style={{ flex: 1, minWidth: 0, minHeight: 50, paddingVertical: 0, borderRadius: sky ? sky.radius.input : 16, paddingHorizontal: vsp(14), ...box, borderWidth: 1, fontSize: vfs(16), letterSpacing: 1 }} />
       </View>
       {bad ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[T.small, { color: C.danger, marginTop: 4 }]}>{$t("app.components.PhoneField.indian_mobile_numbers_are_10_digits_star", "Indian mobile numbers are 10 digits starting with 6, 7, 8 or 9")}</Text> : null}
     </View>

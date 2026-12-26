@@ -1,5 +1,6 @@
 // Used by lifts, parcels and the shop, on the person's, the driver's and the store's pages: when it happens, and the order's number to copy. Nothing is drawn while the part is off (times is null).
 import { vsp } from '../theme/tokens';
+import { linkInk } from '../lib/linkInk';
 import React, { useState } from 'react';
 import { Pressable, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
@@ -20,5 +21,5 @@ export function OrderNumber({ number, style }: { number: string; style?: StylePr
   const [said, setSaid] = useState(false);
   const copy = async () => { try { await Clipboard.setStringAsync(number); setSaid(true); setTimeout(() => setSaid(false), 2000); } catch { /* the number stays readable */ } };
   return <Pressable accessibilityRole="button" accessibilityLabel={$t('app.times.copy_number', 'Copy the order number {n}').replace('{n}', number.split('').join(' '))} accessibilityLiveRegion="polite" onPress={copy} style={[{ minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: S.md }, style]}>
-    <Text selectable style={[T.body, { fontWeight: '700', letterSpacing: 1 }]}>{number}</Text><Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{said ? $t('app.times.copied', 'Copied') : $t('app.times.copy', 'Copy')}</Text></Pressable>;
+    <Text selectable style={[T.body, { fontWeight: '700', letterSpacing: 1 }]}>{number}</Text><Text style={[T.small, { color: linkInk(), fontWeight: '700' }]}>{said ? $t('app.times.copied', 'Copied') : $t('app.times.copy', 'Copy')}</Text></Pressable>;
 }

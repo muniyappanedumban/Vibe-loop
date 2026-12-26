@@ -18,7 +18,7 @@ Move = Literal["on", "reduced", "off"]
 
 
 class Motion(BaseModel): social: Move = "on"; chat: Move = "on"
-class Choices(BaseModel): text: Literal["s", "m", "l", "xl"] = "m"; contrast: bool = False; plain: bool = False; buzz: Literal["off", "light", "strong"] = "off"; motion: Motion = Motion()
+class Choices(BaseModel): text: Literal["s", "m", "l", "xl"] = "m"; contrast: bool = False; plain: bool = False; buzz: Literal["off", "light", "strong"] = "off"; motion: Motion = Motion(); still: bool | None = None      # still: pictures that move wait for a tap
 class SaveIn(BaseModel): choices: Choices; turnOn: bool = False
 
 
@@ -28,7 +28,7 @@ def need(db: Session, u: M.User):
 
 
 def saved(u: M.User) -> dict | None:
-    try: return Choices.model_validate((u.settings or {}).get("_comfort")).model_dump()
+    try: return Choices.model_validate((u.settings or {}).get("_comfort")).model_dump(exclude_none=True)
     except ValueError: return None      # nothing kept, or not readable
 
 
@@ -42,7 +42,7 @@ def put_mine(b: SaveIn, u: M.User = Depends(current_user), db: Session = Depends
     need(db, u)
     from .private_account import fresh_settings; fresh_settings(db, u)
     if not b.turnOn and "_comfort" not in (u.settings or {}): db.rollback(); return {"saved": None}
-    u.settings = {**(u.settings or {}), "_comfort": b.choices.model_dump()}; db.commit(); return {"saved": saved(u)}
+    u.settings = {**(u.settings or {}), "_comfort": b.choices.model_dump(exclude_none=True)}; db.commit(); return {"saved": saved(u)}
 
 
 @router.delete("/me/comfort")

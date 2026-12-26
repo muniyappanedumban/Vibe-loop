@@ -2,7 +2,7 @@
 Read-only; requires the analytics.read permission (owner always)."""
 from typing import Literal
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import select, func, text
+from sqlalchemy import exists, func, or_, select, text
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -21,7 +21,7 @@ def active(days: int = Query(30, ge=1, le=365), a: M.User = Depends(READ), db: S
     dau = A.distinct_between(db, t, t); wau = A.distinct_between(db, A.day_add(t, -6), t); mau = A.distinct_between(db, A.day_add(t, -29), t)
     return {"today": t, "dau": dau, "wau": wau, "mau": mau, "stickiness": round(dau / mau, 3) if mau else 0.0,
             "series": A.series(db, days, t),
-            "note": "An account counts as active on a UTC day when it made at least one signed-in request. No content is recorded."}
+            "note": "An account counts as active on an India day when it made at least one signed-in request. No content is recorded."}
 
 
 @router.get("/admin/analytics/retention")
@@ -45,5 +45,6 @@ def funnel(days: int = Query(30, ge=1, le=180), a: M.User = Depends(READ), db: S
     new = select(A.ActiveDay.user_id, func.count().label("n")).group_by(A.ActiveDay.user_id).having(func.min(A.ActiveDay.day) >= start).subquery()      # stays in the database: Postgres takes at most 65,535 ids in a list
     ids = select(new.c.user_id); count = lambda col: db.scalar(select(func.count(func.distinct(col))).where(col.in_(ids))) or 0      # noqa: E731
     total, returned = db.execute(select(func.count(), func.count().filter(new.c.n > 1)).select_from(new)).one()
-    steps = [("new", total), ("returned", returned), ("posted", count(M.Post.author_id) if total else 0), ("messaged", count(M.Message.sender) if total else 0)]
+    wrote = or_(exists().where(M.ChatMsg.sender == new.c.user_id, M.ChatMsg.kind != "system", M.ChatMsg.at <= M.now_ms()), exists().where(M.Message.sender == new.c.user_id))      # Hush first; `messages` is the small chat of before, where nearly nobody writes
+    steps = [("new", total), ("returned", returned), ("posted", count(M.Post.author_id) if total else 0), ("messaged", (db.scalar(select(func.count()).select_from(new).where(wrote)) or 0) if total else 0)]
     return {"days": days, "steps": [{"step": s, "users": x, "pct": round(100 * x / total, 1) if total else 0.0} for s, x in steps]}

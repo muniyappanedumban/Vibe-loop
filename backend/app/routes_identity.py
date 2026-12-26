@@ -2,7 +2,7 @@
 import hashlib, hmac, os, re, secrets
 from datetime import datetime, timezone
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select, func, or_, and_, delete
 from sqlalchemy.orm import Session
@@ -291,6 +291,7 @@ class ProfilePatch(BaseModel):
 def patch_profile(b: ProfilePatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .private_account import fresh; fresh(db, u)
     d = b.model_dump(exclude_unset=True)
+    before = {**(u.profile or {}), "name": u.name, "social_bio": u.bio, "last_seen_visible": getattr(u, "last_seen_visible", None)}      # My activity: what really changed
     if b.ghost_at is not None:      # taking one's own hours back always works
         from .realtime import feature
         if not feature(db, u, "ghostSchedule"): raise HTTPException(403, "Not enabled")
@@ -321,6 +322,7 @@ def patch_profile(b: ProfilePatch, u: M.User = Depends(current_user), db: Sessio
     if private is not None:
         from .private_account import set_private
         set_private(u, private)
+    from .routes_security import changed; changed(db, u, "profile_change", [k for k, v in b.model_dump(exclude_unset=True).items() if k != "ghost_at" and before.get(k) != (v.strip() if isinstance(v, str) else v)])      # My activity (activityChanges, OFF)
     db.commit(); out, uid, now = profile_json(u), u.id, ghost_now(u)
     if now != hid or "ghost_at" in d:      # friends see it at once, not at the next connection
         from .realtime import hub
@@ -439,8 +441,9 @@ def pulse(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
                                                                         M.Notice.kind.not_in(("message", "mention"))))   # the chat itself already counts these
     reqs = db.scalar(select(func.count()).select_from(M.FriendRequest).where(M.FriendRequest.to_id == u.id, M.FriendRequest.status == "pending"))
     convs = [c for c in my_convs(db, u) if not any(my_state(c, u.id).get(k) for k in ("muted", "archived", "request"))]
-    msgs = sum(prefetch_convs(db, convs, u)["unread"].values())   # one query for all chats
-    return {"social": social, "chat": msgs + reqs + chat_n, "detail": {"messages": msgs, "requests": reqs, "notices": chat_n}}
+    un = prefetch_convs(db, convs, u)["unread"]; msgs = sum(un.values())   # one query for all chats
+    glow = sum(un.get(c.id, 0) for c in convs if c.module == "glow")   # of these, in Glow's own inbox: until the chats are loaded the app takes them off the Hush number
+    return {"social": social, "chat": msgs + reqs + chat_n, "detail": {"messages": msgs, "glow": glow, "requests": reqs, "notices": chat_n}}
 
 # ---------- admin additions (owner) ----------
 from .perms import perm
@@ -468,9 +471,11 @@ from . import community_desk as _CMD  # noqa: E402  EM-02-020 Hood management (d
 router.include_router(_CMD.router)
 
 @router.get("/admin/towns")
-def admin_towns(limit: int = 100, offset: int = 0, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    out = []
-    towns = db.scalars(select(M.Town).order_by(M.Town.at, M.Town.id).offset(max(0, offset)).limit(max(1, min(limit, 100)))).all()
+def admin_towns(limit: int = 100, offset: int = 0, q: str = Query("", max_length=80), suspended: bool | None = None, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    out = []; s = select(M.Town)
+    if q := q.strip(): s = s.where(M.Town.name.icontains(q, autoescape=True) | (M.Town.id == q) | M.Town.owner_id.in_(select(M.User.id).where(M.User.handle.icontains(q.lstrip("@"), autoescape=True))))
+    if suspended is not None: s = s.where(M.Town.suspended.is_(suspended))
+    towns = db.scalars(s.order_by(M.Town.at, M.Town.id).offset(max(0, offset)).limit(max(1, min(limit, 100)))).all()
     ids = [t.id for t in towns]
     counts = dict(db.execute(select(M.TownMember.town_id, func.count()).where(M.TownMember.town_id.in_(ids)).group_by(M.TownMember.town_id)).all()) if ids else {}
     _people = db.scalars(select(M.User).where(M.User.id.in_({t.owner_id for t in towns}))).all() if towns else []      # held in a name: SQLAlchemy forgets rows nobody holds, and then asks for each one again
@@ -492,4 +497,4 @@ def chat_stats(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     c = lambda m, *w: db.scalar(select(func.count()).select_from(m).where(*w))
     reqs = sum(1 for (st,) in db.execute(select(M.Conv.state).execution_options(yield_per=1000)) if any((s or {}).get("request") for s in (st or {}).values()))
     return {"convs": c(M.Conv), "messages": c(M.ChatMsg), "requestsPending": c(M.FriendRequest, M.FriendRequest.status == "pending") + reqs,
-            "statuses24h": c(M.Status, M.Status.at > M.now_ms() - DAY), "towns": c(M.Town)}
+            "statuses24h": c(M.Status, M.Status.at > M.now_ms() - DAY), "towns": c(M.Town), "townsSuspended": c(M.Town, M.Town.suspended.is_(True))}

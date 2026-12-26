@@ -6,6 +6,7 @@ import { mayOpen } from '../src/roleMenu.ts';
 test('the layouts are the app’s own files, letter for letter', () => {
   for (const f of ['adPicture', 'designKinds', 'photoLooks', 'cardLines']) { const a = new URL(`../../mobile/src/lib/${f}.ts`, import.meta.url);
     assert.ok(existsSync(a), f); assert.equal(readFileSync(new URL(`../src/adpic/${f}.ts`, import.meta.url), 'utf8'), readFileSync(a, 'utf8'), `${f}.ts differs: copy it from mobile/src/lib`); }
+  for (const f of ['engines/palette', 'lib/contrast']) assert.equal(readFileSync(new URL(`../src/${f}.ts`, import.meta.url), 'utf8'), readFileSync(new URL(`../../mobile/src/${f}.ts`, import.meta.url), 'utf8'), `${f}.ts differs: copy it from mobile/src`);
 });
 test('words are written as words, and a missing photo leaves no empty picture', () => {
   const s = svgOf([{ t: 'rect', x: 0, y: 0, w: 10, h: 10, fill: '#fff' }, { t: 'text', x: 1, y: 2, size: 3, fill: '#000', text: '<b>"Idli" & co' }, { t: 'photo', x: 0, y: 0, w: 5, h: 5 }], 10, 10);

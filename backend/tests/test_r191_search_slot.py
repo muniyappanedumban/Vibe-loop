@@ -11,5 +11,7 @@ def test_search_slot(client, admin, riya):
     v = login(client, "u5@demo.vibeloop.app")
     assert client.get("/ads/slot?place=search", headers=v).json()["ad"] is None      # feed-only campaign
     with SessionLocal() as db: db.get(A.Campaign, cp["id"]).placements = ["search"]; db.commit()
+    assert client.get("/ads/slot?place=search", headers=v).json()["ad"] is None      # the place is closed until staff open it
+    assert client.put("/admin/ads/policy", json={"placements": ["feed", "search"]}, headers=admin).status_code == 200
     assert client.get("/ads/slot?place=search", headers=v).json()["ad"] is not None
     assert client.get("/ads/slot?place=nowhere", headers=v).status_code == 422

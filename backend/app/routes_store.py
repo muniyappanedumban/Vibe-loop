@@ -28,6 +28,14 @@ def owns(db: Session, u: M.User | None, p: M.Product) -> bool:
     if db.get(M.StoreClaim, (u.id, p.id)): return True
     return db.scalar(select(M.Order.id).where(M.Order.user_id == u.id, M.Order.kind == "product", M.Order.ref_id == p.id, M.Order.status == "paid").limit(1)) is not None
 
+def owned(db: Session, u: M.User, ps: list[M.Product]) -> set[str]:
+    """owns() for a page of products: the same rules, each asked once for all of them."""
+    R, O, ids = PF.ProductRevocation, M.Order, [p.id for p in ps]
+    gone = set(db.scalars(select(R.product_id).where(R.user_id == u.id, R.product_id.in_(ids))))
+    got = set(db.scalars(select(M.StoreClaim.product_id).where(M.StoreClaim.user_id == u.id, M.StoreClaim.product_id.in_(ids)))) \
+        | set(db.scalars(select(O.ref_id).where(O.user_id == u.id, O.kind == "product", O.ref_id.in_(ids), O.status == "paid")))
+    return {p.id for p in ps if p.creator_id == u.id} | (got - gone)
+
 def file_link(p: M.Product, url: str | None = None) -> str | None:
     url = url or p.media_url
     if not url: return None
@@ -35,8 +43,8 @@ def file_link(p: M.Product, url: str | None = None) -> str | None:
     from .config import STORE_LINK_TTL_SEC
     return signed_attachment({"url": url}, STORE_LINK_TTL_SEC)["url"]      # a refund or a block ends it within this time
 
-def product_json(p: M.Product, db: Session | None = None, u: M.User | None = None, owner_view: bool = False) -> dict:
-    mine = owner_view or (db is not None and owns(db, u, p))
+def product_json(p: M.Product, db: Session | None = None, u: M.User | None = None, owner_view: bool = False, mine: bool | None = None) -> dict:
+    if mine is None: mine = owner_view or (db is not None and owns(db, u, p))      # a list has asked for all of its lines: owned()
     return {"id": p.id, "creatorId": p.creator_id, "title": p.title, "desc": p.desc, "price": inr(p.price, p.currency),
             "mediaUrl": file_link(p) if mine else None, "previewUrl": p.preview_url, "rightsDeclared": p.rights_declared_at is not None, "locked": bool(p.media_url) and not mine, "owned": mine,
             "kind": p.kind, "stock": p.stock, "active": p.active, "demo": p.demo}
@@ -47,8 +55,9 @@ def list_store(creator: str | None = Query(default=None, max_length=40), limit: 
     gate(db, u, "store")
     from .leaving import LIST   # leaving creators are left out inside the query, not from a list of everybody leaving
     q = select(M.Product).where(M.Product.creator_id.not_in(select(M.KV.key).where(M.KV.ns == LIST, M.KV.key != u.id)), M.Product.active == True).order_by(M.Product.at.desc(), M.Product.id).offset(offset).limit(min(limit, 100))  # noqa: E712
-    if creator: q = q.where(M.Product.creator_id == creator)
-    return [product_json(p, db, u) for p in db.scalars(q)]
+    if creator: q = q.where(M.Product.creator_id == (u.id if creator == "me" else creator))
+    ps = list(db.scalars(q)); have = owned(db, u, ps)
+    return [product_json(p, db, u, mine=p.id in have) for p in ps]
 
 class ProductIn(BaseModel):
     title: str = Field(min_length=1, max_length=120); desc: str = Field(default="", max_length=2000); price: int = Field(ge=0, le=10_000_000)
@@ -210,9 +219,11 @@ STAFF = perm("finance")
 def admin_store(limit: int = Query(100, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     prods = db.scalars(select(M.Product).order_by(M.Product.at.desc(), M.Product.id).offset(offset).limit(min(limit, 100))).all()
     users = {u.id: u.handle for u in db.scalars(select(M.User).where(M.User.id.in_({p.creator_id for p in prods})))} if prods else {}
+    from .models_shop import ShopItem
+    theirs = set(db.scalars(select(ShopItem.product_id).where(ShopItem.product_id.in_([p.id for p in prods])))) if prods else set()      # a store's: decided on the Shop page
     from .staff_security import may_see
     cut = {} if may_see(db, a, "finance.write", "content.write") else {"mediaUrl": None}      # a link that opens the paid file
-    return {"products": [{**product_json(p, owner_view=True), **cut, "creatorHandle": users.get(p.creator_id)} for p in prods],
+    return {"products": [{**product_json(p, owner_view=True), **cut, "creatorHandle": users.get(p.creator_id), "inShop": p.id in theirs} for p in prods],
             "orders": [order_json(o, staff=True) for o in db.scalars(select(M.Order).where(M.Order.kind == "product").order_by(M.Order.at.desc()).limit(100))]}
 
 class AdminProductPatch(BaseModel): active: bool
@@ -220,4 +231,6 @@ class AdminProductPatch(BaseModel): active: bool
 def admin_patch_product(pid: str, b: AdminProductPatch, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     p = db.get(M.Product, pid)
     if not p: raise HTTPException(404, "Product not found")
+    from .models_shop import ShopItem
+    if db.get(ShopItem, pid): raise HTTPException(409, "This product belongs to a store. Decide about it on the Shop page, under Products")      # its checks and its reason are kept there
     p.active = b.active; audit(db, a.handle, "store.moderate", f"{pid} active={b.active}"); db.commit(); return product_json(p, owner_view=True)

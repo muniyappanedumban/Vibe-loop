@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { t as $t } from '../lib/config';
 import { call } from '../lib/api';
-import { Btn, Card, Header, Screen, useToast } from '../components/UI';
+import { Btn, Card, Header, LoadError, Screen, useToast } from '../components/UI';
 import { S, T } from '../theme/tokens';
 
 type Ask = { device: string; city: string | null; ip: string; at: number; expiresAt: number };
@@ -12,7 +12,8 @@ type Ask = { device: string; city: string | null; ip: string; at: number; expire
 export function QrPairApprove({ navigation, route }: any) {
   const id = String(route?.params?.id ?? ''); const n = String(route?.params?.n ?? '');
   const { show, toast } = useToast(); const [ask, setAsk] = useState<Ask | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [code, setCode] = useState<string | null>(null);
-  useEffect(() => { call<Ask>('POST', `/me/qr-pair/${encodeURIComponent(id)}/look`, { n }).then(setAsk).catch(e => setErr(e.message)); }, [id, n]);
+  const look = () => { setErr(null); call<Ask>('POST', `/me/qr-pair/${encodeURIComponent(id)}/look`, { n }).then(setAsk).catch(e => setErr(e.message)); };
+  useEffect(look, [id, n]);
   const decide = async (approve: boolean) => {
     setBusy(true);
     try { const r = await call<{ code?: string }>('POST', `/me/qr-pair/${encodeURIComponent(id)}`, { n, approve }); if (approve && r?.code) { setCode(r.code); return; } show(approve ? $t('app.screens.QrPairApprove.done', 'Approved. The computer is signing in.') : $t('app.screens.QrPairApprove.denied', 'Denied')); setTimeout(() => navigation.goBack(), 900); }
@@ -27,7 +28,7 @@ export function QrPairApprove({ navigation, route }: any) {
           <Text accessibilityLabel={code.split('').join(' ')} style={[T.h1, { letterSpacing: 8, marginVertical: S.md }]}>{code.slice(0, 3) + ' ' + code.slice(3)}</Text>
           <Text style={[T.small, { textAlign: 'center' }]}>{$t('app.screens.QrPairApprove.code_note', 'It works once, for 2 minutes. Only type it on loopvib.in. Nobody from LoopVib will ask you for it.')}</Text>
           <Btn kind="ghost" style={{ marginTop: S.md }} title={$t('app.screens.QrPairApprove.close', 'Close')} onPress={() => navigation.goBack()} />
-        </Card>) : err ? <Card><Text style={T.body}>{err}</Text></Card> : !ask ? <Text style={T.small}>{$t('app.screens.QrPairApprove.checking', 'Checking the code…')}</Text> : (
+        </Card>) : err ? <LoadError msg={err} onRetry={look} /> : !ask ? <Text style={T.small}>{$t('app.screens.QrPairApprove.checking', 'Checking the code…')}</Text> : (
         <Card>
           <Text style={T.h3}>{ask.device}</Text>
           <Text style={[T.small, { marginTop: 4 }]}>{[ask.city, ask.ip].filter(Boolean).join(' · ')}</Text>

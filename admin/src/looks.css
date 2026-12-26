@@ -137,7 +137,6 @@
 :root[data-adminlook] .pill.green, :root[data-adminlook] .pill.mint { background: var(--surface2); color: var(--accentInk); }
 :root[data-adminlook] .muted, :root[data-adminlook] .small.muted, :root[data-adminlook] .me small, :root[data-adminlook] .navh { color: var(--accentInk); }
 :root[data-adminlook] .navfilter { border: 1px solid var(--line, var(--line)); }
-:root[data-adminlook] .navsec button[aria-expanded="true"] { color: var(--accentInk); }
 :root[data-adminlook] .catgroup td { background: var(--surface2); }
 :root[data-adminlook] .tourbox { border: 1px solid var(--line, var(--line)); }
 :root[data-adminlook] .easytop__card { border: 1px solid var(--line, var(--line)); }

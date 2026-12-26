@@ -25,6 +25,6 @@ def test_note_everyone_close_and_hide(client, riya, admin):
     assert client.put("/me/profile-note/pref", headers=other, json={"show": False}).json()["show"] is False
     assert client.get(f"/users/{rid}/profile-note", headers=other).json()["note"] is None
     client.put("/me/profile-note/pref", headers=other, json={"show": True})
-    assert client.delete("/me/profile-note", headers=riya).status_code == 200
+    gone = client.delete("/me/profile-note", headers=riya); assert gone.status_code == 200
     assert client.get(f"/users/{rid}/profile-note", headers=riya).json()["note"] is None
     set_features(client, admin, profileNotes=False)

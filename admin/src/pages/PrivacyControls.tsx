@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, useSettingsChanged } from '../api';
 import { was } from '../settingsTag';
 import { KIT } from '../App';
+import { codeWord } from '../plainWords';
 
 type Layer = Record<string, unknown>;
 type Hist = { version: number; action: string; by: string; at: number; before: Layer | null; after: Layer | null };
@@ -21,12 +22,12 @@ function set(o: Layer, path: string, v: unknown): Layer {
 }
 /** The switches on this page: [path in the base layer, label]. Same paths the server reads (screen_protect.py, chat_privacy.py). */
 export const SWITCHES: [string, string][] = [
-  ['features.screenProtection', 'Screenshot protection: master'],
-  ['defaults.hush.screenshotProtection', 'Screenshot protection: Hush'],
-  ['defaults.glow.screenshotProtection', 'Screenshot protection: Glow'],
-  ['features.chatPrivacyMode', 'Chat privacy mode: master'],
-  ['features.fadeChat', 'Chat privacy mode: Hush'],
-  ['features.glowFadeChat', 'Chat privacy mode: Glow'],
+  ['features.screenProtection', 'Screenshot protection: whole app'],
+  ['defaults.hush.screenshotProtection', 'Screenshot protection: in Hush'],
+  ['defaults.glow.screenshotProtection', 'Screenshot protection: in Glow'],
+  ['features.chatPrivacyMode', 'Disappearing chats: whole app'],
+  ['features.fadeChat', 'Disappearing chats: in Hush'],
+  ['features.glowFadeChat', 'Disappearing chats: in Glow'],
 ];
 
 export function PrivacyControls() {
@@ -61,13 +62,13 @@ export function PrivacyControls() {
   return (
     <div className="grid">
       <Card title="Screenshot protection and chat privacy mode">
-        <p className="muted">The master switch is above the Hush and Glow switches: with the master off, neither mode offers it. A person can turn it on
+        <p className="muted">With the whole-app switch off, neither Hush nor Glow offers it. A person can turn it on
           for themselves (or a chat) only where it is offered here. Screenshot protection can't stop a photo of a screen taken with another phone;
           the app says so.</p>
         <table className="tbl"><tbody>{SWITCHES.map(([p, label]) => {
           const on = value(p) === true;
-          return <tr key={p}><td>{label}</td><td className="mono small">{p}</td>
-            <td>{masterOff(p) && !p.includes('master') ? <Pill tone="gray">master is off</Pill> : null}</td>
+          return <tr key={p}><td>{label}</td>
+            <td>{masterOff(p) && !p.includes('master') ? <Pill tone="gray">whole-app switch is off</Pill> : null}</td>
             <td><Toggle on={on} disabled={busy} onClick={() => save(set(base, p, !on), `${label}: ${on ? "OFF" : "ON"}`)} label={label} /></td></tr>;
         })}</tbody></table>
         {msg ? <p className="muted">{msg}</p> : null}
@@ -84,7 +85,7 @@ export function PrivacyControls() {
       <Card title={`Chats under a hold · ${holds ? holds.length : '…'}`}>
         {holds == null ? <p className="muted">Holds can't be read with your role.</p> : holds.length === 0 ? <p className="muted">No chat is held.</p> : (
           <table className="tbl"><thead><tr><th>Chat</th><th>Kind</th><th>Why</th><th>By</th><th>Since (IST)</th></tr></thead>
-            <tbody>{holds.map(h => <tr key={h.cid}><td className="mono">{h.cid}</td><td>{h.kind}</td><td>{h.reason}</td><td>{h.by}</td><td>{h.at ? when(h.at) : ''}</td></tr>)}</tbody></table>)}
+            <tbody>{holds.map(h => <tr key={h.cid}><td className="mono">{h.cid}</td><td>{codeWord(h.kind)}</td><td>{h.reason}</td><td>{h.by}</td><td>{h.at ? when(h.at) : ''}</td></tr>)}</tbody></table>)}
         <p className="muted small">A hold is placed or lifted from the chat's case (privacy permission), with a reason, and kept in the history.</p>
       </Card>
       <Card title="Changes to these settings">

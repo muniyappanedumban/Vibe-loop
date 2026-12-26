@@ -1,4 +1,5 @@
 // Create: save this post's look under a campaign's name, and use it again with one tap (features.creatorTools, OFF).
+import { sayWith } from '../lib/sayWith';
 import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { S, T } from '../theme/tokens';
@@ -24,7 +25,7 @@ export function StyleLocks({ now, onUse, say }: { now: Lock; onUse: (l: Lock) =>
     } catch (e: any) { if (same(at)) say(e.message, true); return false; } finally { setBusy(false); }
   };
   const save = async () => { const n = name.trim(); const ok = await change(l => { const no = lockProblem(l, n); if (!no) return { ...l, [n]: now };
-      say(no === 'name' ? $t("app.components.StyleLocks.name_rule", "Use 2 to 40 letters or numbers for the name") : `${$t("app.components.StyleLocks.full", "Remove one first. The most you can keep is")} ${MAX_LOCKS}`, true); return null; }, $t("app.components.StyleLocks.saved", "Style saved"));
+      say(no === 'name' ? $t("app.components.StyleLocks.name_rule", "Use 2 to 40 letters or numbers for the name") : sayWith($t('app.components.StyleLocks.full', "Remove one first. The most you can keep is {x}"), MAX_LOCKS), true); return null; }, $t("app.components.StyleLocks.saved", "Style saved"));
     if (ok) { setName(''); setPicked(n); } };
   const remove = async (n: string) => { if (await change(l => { const { [n]: _gone, ...rest } = l; return rest; }, $t("app.components.StyleLocks.removed", "Style removed"))) setPicked(null); };
   return (

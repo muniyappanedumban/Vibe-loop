@@ -1,3 +1,4 @@
+import { date } from './locale';
 // R123/R132 Trust & Seals, the person's side (server contract: .coord/R123_DESIGN_vibeloop8.md §12, trust.py). Pure: forms, words, what may be sent.
 // An Aadhaar number is never read, kept or sent: last 4 digits only, and only the masked picture.
 export type Doc = { id: string; kind: string; last4: string | null; status: string; reason: string | null; reuploadDue: number | null; validUntil: number | null; at: number };
@@ -58,7 +59,12 @@ export function docBody(d: Draft) {
 }
 const DOC_WORDS: Record<string, string> = { added: 'Saved. Not used for anything yet', in_review: 'Being checked', accepted: 'Accepted', old: 'Counts until the new one is checked', refused: 'Not accepted', reupload: 'Please upload it again', expired: 'Out of date', withdrawn: 'Withdrawn' };
 const CHECK_WORDS: Record<string, string> = { in_review: 'Being checked by a person on our team', approved: 'Approved', refused: 'Not approved', unable: 'We couldn’t check it', withdrawn: 'You withdrew it' };
-const day = (t: number) => new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+const day = (t: number) => date(new Date(t), { day: 'numeric', month: 'short', year: 'numeric' });
 export const docLine = (d: Doc) => [DOC_WORDS[d.status] ?? d.status, d.status === 'reupload' && d.reuploadDue ? `by ${day(d.reuploadDue)}` : '', d.reason ?? ''].filter(Boolean).join(' · ');
 export const checkLine = (c: Check) => [CHECK_WORDS[c.status] ?? c.status, c.reason ?? ''].filter(Boolean).join(' · ');
 export const usable = (d: Doc) => ['added', 'in_review', 'accepted'].includes(d.status);
+/** trustHistory (OFF): every check that was decided or withdrawn, newest decision first, and whether it can be sent again (not approved, or not possible to check). */
+export const decided = (cs: Check[]) => cs.filter(c => c.status !== 'in_review').map(c => ({ ...c, again: c.status === 'refused' || c.status === 'unable' }))
+  .sort((a, b) => (b.decidedAt ?? b.at) - (a.decidedAt ?? a.at));
+/** The documents of a check sent again: only those that can still be used, at most six. */
+export const againDocs = (want: unknown, docs: Doc[]): string[] => (Array.isArray(want) ? docs.filter(d => usable(d) && want.includes(d.id)).map(d => d.id).slice(0, 6) : []);

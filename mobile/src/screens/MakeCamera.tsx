@@ -3,6 +3,7 @@
    limits.shortVideoMaxSec). What you take goes back to Make (route param `captured`), into the same media tray as the Gallery.
    The looks carousel is tab vibeloop5's ONE filter catalog (features.filterCatalog): drawn live with LensOverlay, the pick goes back as `lens`.
    Reduce Motion: no animation here. Needs a development build (expo-camera). */
+import { topEdge } from '../lib/topEdge';
 import { vfs } from '../theme/tokens';
 import { Ev } from '../lib/motionEvent';
 import React, { useEffect, useRef, useState } from 'react';
@@ -15,6 +16,8 @@ import { Icon } from '../components/Icon';
 import { LightStatusBar } from '../components/LightStatusBar';
 import { LooksCarousel } from '../components/LooksCarousel';
 import { LensOverlay } from '../components/Lens';
+import { LookPicker, SwipeLooks } from '../components/LookPicker';
+import { useTrueLooks } from '../components/TrueLook';
 import { ScriptOnScreen } from '../components/ScriptOnScreen';
 import { ProButton, ProView, useProView } from '../components/ProView';
 import { S, T } from '../theme/tokens';
@@ -34,7 +37,7 @@ export function MakeCamera({ navigation }: any) {
   const [facing, setFacing] = useState<'front' | 'back'>(modesOn && prefs.front ? 'front' : 'back'); const [flash, setFlash] = useState<'off' | 'on'>('off');
   const [zoom, setZoom] = useState<number>(0); const [timer, setTimer] = useState<number>(0); const [aspect, setAspect] = useState<Aspect>('9:16');
   const [mode, setMode] = useState<'photo' | 'video'>('photo'); const [secs, setSecs] = useState<number>(15);
-  const [look, setLook] = useState<string | null>(null); const [peek, setPeek] = useState(false); const [count, setCount] = useState(0); const [recording, setRecording] = useState(false); const [err, setErr] = useState<string | null>(null);
+  const trueOn = useTrueLooks(); const [look, setLook] = useState<string | null>(null); const [peek, setPeek] = useState(false); const [count, setCount] = useState(0); const [recording, setRecording] = useState(false); const [err, setErr] = useState<string | null>(null);
   const pro = useProView({ camera: ref, photo: mode === 'photo', recording, focused });      // features.proCamera
   const tick = useRef<any>(null); const started = useRef(0);
   const stopCount = () => { clearInterval(tick.current); tick.current = null; setCount(0); };
@@ -78,19 +81,20 @@ export function MakeCamera({ navigation }: any) {
     <LightStatusBar />
     <Cam.CameraView ref={ref} style={StyleSheet.absoluteFill} facing={facing} flash={flash} enableTorch={mode === 'video' && flash === 'on'} zoom={zoom} mode={mode === 'video' ? 'video' : 'picture'} active={focused} {...pro.camera} />
     {look && !peek ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><LensOverlay lens={look} /></View> : null}
+    {trueOn && !recording ? <View style={StyleSheet.absoluteFill}><SwipeLooks kind={mode} value={look ?? 'none'} onPick={k => setLook(k === 'none' ? null : k)}><View style={{ width: '100%', height: '100%' }} /></SwipeLooks></View> : null}
     {look && !recording ? <Pressable accessibilityRole="button" accessibilityLabel={$t('app.screens.MakeCamera.compare', 'Hold to see without the look')} onPressIn={() => setPeek(true)} onPressOut={() => setPeek(false)}
       style={{ position: 'absolute', right: 16, top: '45%', minWidth: 44, minHeight: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' }}><Icon name="eye" size={22} color="#fff" /></Pressable> : null}
     <ProView pro={pro} box={g} />
     {/* what the crop keeps: shaded bars outside the chosen shape */}
     <View pointerEvents="none" style={[bar, { left: 0, right: 0, top: 0, height: g.y }]} /><View pointerEvents="none" style={[bar, { left: 0, right: 0, top: g.y + g.h, bottom: 0 }]} />
     <View pointerEvents="none" style={[bar, { left: 0, top: g.y, width: g.x, height: g.h }]} /><View pointerEvents="none" style={[bar, { right: 0, top: g.y, width: g.x, height: g.h }]} />
-    <View style={{ position: 'absolute', top: 50, left: 16, right: 16, flexDirection: modesOn && !prefs.toolsLeft ? 'row-reverse' : 'row', alignItems: 'center', gap: S.sm }}>
+    <View style={{ position: 'absolute', top: topEdge(50), left: 16, right: 16, flexDirection: modesOn && !prefs.toolsLeft ? 'row-reverse' : 'row', alignItems: 'center', gap: S.sm }}>
       <Pressable onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel={$t("app.screens.MakeCamera.close", "Close camera")} hitSlop={10}><Icon name="close" size={26} color="#fff" /></Pressable>
       <View style={{ flex: 1 }} /><ProButton pro={pro} />
       <Pressable onPress={() => setFlash(f => (f === 'off' ? 'on' : 'off'))} accessibilityRole="switch" accessibilityState={{ checked: flash === 'on' }} accessibilityLabel={$t("app.screens.MakeCamera.flash", "Flash")} hitSlop={10}><Icon name="bolt" size={24} color={flash === 'on' ? '#FFD54A' : '#fff'} /></Pressable>
-      <Pressable onPress={() => setTimer(t => TIMERS[(TIMERS.indexOf(t as any) + 1) % TIMERS.length])} accessibilityRole="button" accessibilityLabel={$t("app.screens.MakeCamera.timer", "Timer") + (timer ? ` ${timer}s` : '')} hitSlop={10}>
+      <Pressable onPress={() => setTimer(t => TIMERS[(TIMERS.indexOf(t as any) + 1) % TIMERS.length])} accessibilityRole="button" accessibilityLabel={$t("app.screens.MakeCamera.timer", "Timer") + (timer ? ` ${timer}s` : '')} hitSlop={{ top: 10, bottom: 10, left: 12, right: 12 }}>
         <Text style={{ color: '#fff', fontWeight: '800' }}>{timer ? `${timer}s` : $t("app.screens.MakeCamera.timer", "Timer")}</Text></Pressable>
-      <Pressable onPress={() => setZoom(z => ZOOMS[(ZOOMS.indexOf(z as any) + 1) % ZOOMS.length])} accessibilityRole="button" accessibilityLabel={$t("app.screens.MakeCamera.zoom", "Zoom")} hitSlop={10}>
+      <Pressable onPress={() => setZoom(z => ZOOMS[(ZOOMS.indexOf(z as any) + 1) % ZOOMS.length])} accessibilityRole="button" accessibilityLabel={$t("app.screens.MakeCamera.zoom", "Zoom")} hitSlop={{ top: 10, bottom: 10, left: 12, right: 12 }}>
         <Text style={{ color: '#fff', fontWeight: '800' }}>{`${1 + zoom * 4}x`}</Text></Pressable>
       <Pressable onPress={() => setFacing(f => (f === 'back' ? 'front' : 'back'))} accessibilityRole="button" accessibilityLabel={$t("app.screens.MakeCamera.flip", "Switch camera")} hitSlop={10}><Icon name="redo" size={24} color="#fff" /></Pressable>
     </View>
@@ -100,7 +104,7 @@ export function MakeCamera({ navigation }: any) {
       {err ? <Text accessibilityRole="alert" style={{ color: '#fff', backgroundColor: 'rgba(200,0,0,0.7)', paddingHorizontal: S.sm, paddingVertical: S.xs, borderRadius: 8 }}>{err}</Text> : null}
       <View style={{ flexDirection: 'row', gap: S.sm, alignItems: 'center' }}><Text style={{ color: '#fff', fontSize: vfs(12) }}>{$t("app.screens.MakeCamera.guide", "Guide")}</Text>{(Object.keys(ASPECTS) as Aspect[]).map(a => <Chip key={a} label={a} active={aspect === a} onPress={() => setAspect(a)} />)}</View>
       {mode === 'video' ? <View style={{ flexDirection: 'row', gap: S.sm }}>{VIDEO_SECS.filter(s => s <= max || s === VIDEO_SECS[0]).map(s => <Chip key={s} label={`${s}s`} active={secs === s} onPress={() => setSecs(s)} />)}</View> : null}
-      {!recording ? <LooksCarousel kind={mode} value={look} onPick={setLook} /> : null}
+      {recording ? null : trueOn ? <LookPicker dark kind={mode} value={look ?? 'none'} onPick={k => setLook(k === 'none' ? null : k)} /> : <LooksCarousel kind={mode} value={look} onPick={setLook} />}
       <Pressable onPress={press} accessibilityRole="button" accessibilityLabel={recording ? $t("app.screens.MakeCamera.stop", "Stop recording") : mode === 'photo' ? $t("app.screens.MakeCamera.take", "Take photo") : $t("app.screens.MakeCamera.record", "Record video")}
         style={{ width: 78, height: 78, borderRadius: 39, borderWidth: 5, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
         <Ev motionKey="glow.camera_shutter" kind="pop" trigger={recording}><View style={{ width: recording ? 28 : 60, height: recording ? 28 : 60, borderRadius: recording ? 6 : 30, backgroundColor: mode === 'video' ? '#E5484D' : '#fff' }} /></Ev>

@@ -1,3 +1,5 @@
+import { plainState } from '../lib/plainState';
+import { sayWith } from '../lib/sayWith';
 import { t as $t } from '../lib/config';
 import { dateTime } from '../lib/locale';
 // PRD-173/174 + Drop expiry (backend: vibeloop3 #473, backend/app/loop_release.py). Owner-only; each piece renders
@@ -17,7 +19,7 @@ export function ReleaseNotes({ loopId }: { loopId: string }) {
   if (!d) return null;
   return <Section title={$t("app.components.LoopRelease.release_notes", "Release notes")}><Card>
     {d.notes.length ? d.notes.map((n, i) => <Text key={i} style={[T.body, { marginBottom: 6 }]}>• {n}</Text>) : <Text style={T.small}>{$t("app.components.LoopRelease.no_reactions_yet_nothing_to_summarise", "No reactions yet — nothing to summarise.")}</Text>}
-    {d.source ? <Text style={T.tiny}>{$t("app.components.LoopRelease.from", "From")} {d.source}.</Text> : null}
+    {d.source ? <Text style={T.tiny}>{sayWith($t('app.components.LoopRelease.from', "From {x}"), d.source)}.</Text> : null}
   </Card></Section>;
 }
 
@@ -31,7 +33,7 @@ export function FromYourLoop({ postId }: { postId: string }) {
     {loops.slice(0, 12).map(l => <Chip key={l.id} label={l.title} onPress={() => call('PUT', `/loops/${l.id}/public-post`, { postId }).then(load).catch(e => setErr(e.message))} />)}</View>
     <Text style={[T.tiny, { marginTop: 6 }]}>{$t("app.components.LoopRelease.link_this_drop_to_the_private_loop_where", "Link this Drop to the private Loop where you tested it — only you see what it learned.")}</Text>{err ? <Text style={T.small}>{err}</Text> : null}</Section> : null;
   return <Section title={$t("app.components.LoopRelease.from_your_loop", "From your Loop")}><Card>
-    <Text style={T.h3}>{d.loop.title}</Text><Text style={T.small}>{d.loop.status}{d.loop.failReason ? ` · ${d.loop.failReason}` : ''}</Text>
+    <Text style={T.h3}>{d.loop.title}</Text><Text style={T.small}>{plainState(d.loop.status, $t)}{d.loop.failReason ? ` · ${d.loop.failReason}` : ''}</Text>
     {[...(d.releaseNotes ?? []), ...(d.loop.notes ?? []).map((n: string) => `Note: ${n}`)].slice(0, 8).map((n: string, i: number) => <Text key={i} style={[T.body, { marginTop: 6 }]}>• {n}</Text>)}
     <Text style={[T.tiny, { marginTop: 6 }]}>{$t("app.components.LoopRelease.only_you_can_see_this", "Only you can see this.")}</Text>
   </Card></Section>;

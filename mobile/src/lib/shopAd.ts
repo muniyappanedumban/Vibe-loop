@@ -1,8 +1,9 @@
 // Small-shop ads (contract v1, .coord/ADS_TARGETING_14DEC.md): the pure half. Every choice shows only while GET /business/ads/options says it is on.
 // Times are India time whatever the phone is set to: the server decides by the same clock.
+import { num } from './locale';
 export type Slot = { id: string; name: string; from: string; to: string; cpm: number | null };
 export type AdOptions = { on: Partial<Record<'easy' | 'hold' | 'slots' | 'slotPrices' | 'age' | 'gender' | 'device' | 'readLang' | 'smallZones' | 'raji' | 'circle' | 'parts' | 'formatPage' | 'groups' | 'festival' | 'offer' | 'reach' | 'versions', boolean>>; /** the looks open to this business */ looks?: string[]; /** how many pages a story ad may have */ storyPages?: number; slots: Slot[]; minBudget: number; cpm: number;
-  radius: { enabled: boolean; minKm: number; maxKm: number }; minSlotMinutes: number; maxZones: number; maxPins: number; holdsPerDay: number; minPeople: number; noAgeGender: string[] };
+  radius: { enabled: boolean; minKm: number; maxKm: number }; minSlotMinutes: number; maxZones: number; maxPins: number; holdsPerDay: number; minPeople: number; noAgeGender: string[]; /** what an ad may be about, by the admin: kinds closed now, and whether every ad has to say it */ about?: { closed: string[]; ask: boolean } };
 export type AdState = { key: 'running' | 'waiting' | 'held' | 'held_until' | 'stopped' | 'review' | 'changes' | 'draft' | 'ended'; label: string; by?: string; until?: number; nextAt?: number; reason?: string; heldMs?: number };
 
 const DAY = 86_400_000, IST = 19_800_000;
@@ -43,23 +44,25 @@ export type Easy = { line: string; url: string; /** chosen where the company kee
 /** What RAJI understood goes in the form; what it didn't stays as it was. It never chooses the place and never saves or sends. */
 export type RajiFill = { form: { line?: string; budget?: number; days?: number; slots?: string[] }; why: { field: string; text: string }[] };
 export const fromRaji = (e: Easy, f: RajiFill['form']): Easy => ({ ...e, ...(f.line ? { line: f.line } : {}), ...(f.budget ? { budget: String(Math.round(f.budget / 100)) } : {}), ...(f.days ? { days: String(f.days) } : {}), ...(f.slots ? { slots: f.slots } : {}) });
+/** A free ad or a gift from LoopVib (ads_free.py) in the easy form: no budget, and its own number of days. */
+export type EasyFree = { days: number; giftId: string };
 /** Why a step can't go on yet, or null. Steps: 0 what, 1 where, 2 how much. */
-export function easyProblem(step: number, e: Easy, o: AdOptions): string | null {
+export function easyProblem(step: number, e: Easy, o: AdOptions, free: EasyFree | null = null): string | null {
   if (step === 0) {
     const n = e.line.trim().length, u = e.url.trim(); if (n < 3) return 'Write one line about what you sell.'; if (n < 10 && !e.hasPhoto) return 'Write at least 10 letters, or add a photo.';
     if (u && !/^https:\/\/\S+\.\S+$/.test(u)) return 'A website address starts with https://'; return e.needsBrand && !e.brandId ? 'Choose the brand this ad is for.' : null;
   }
   if (step === 1) { if (!e.byPins) return e.at ? null : 'Choose where your shop is.'; const p = pins(e.pins, o.maxPins); return p.problem ?? (p.list.length ? null : 'Type at least one PIN code.'); }
   if (step === 2) {
-    const min = o.minBudget / 100, b = Number(e.budget), d = Number(e.days);
-    if (!/^\d+$/.test(e.budget) || b < min) return `The smallest budget is ₹${min.toLocaleString('en-IN')}.`;
-    return /^\d+$/.test(e.days) && d >= 1 && d <= 90 ? null : 'Choose 1 to 90 days.';
+    const min = o.minBudget / 100, b = Number(e.budget), d = Number(e.days), most = free?.days ?? 90;
+    if (!free && (!/^\d+$/.test(e.budget) || b < min)) return `The smallest budget is ₹${num(min, 3)}.`;
+    return /^\d+$/.test(e.days) && d >= 1 && d <= most ? null : most === 1 ? 'This ad runs for 1 day.' : `Choose 1 to ${most} days.`;
   }
   return null;
 }
 /** What POST /business/ads/easy takes. All slots chosen is the same as none: all day. */
-export const easyBody = (e: Easy, o: AdOptions, photo?: string) => ({ line: e.line.trim(), ...(photo ? { photo } : {}), ...(e.url.trim() ? { url: e.url.trim() } : {}), ...(e.needsBrand && e.brandId ? { brandId: e.brandId } : {}), place: e.byPins ? { pins: pins(e.pins, o.maxPins).list } : { lat: e.at!.lat, lng: e.at!.lng, km: e.km, label: e.at!.label.slice(0, 80) },
-  budget: Number(e.budget) * 100, days: Number(e.days), ...(o.on.slots && e.slots.length && e.slots.length < o.slots.length ? { slots: e.slots } : {}) });
+export const easyBody = (e: Easy, o: AdOptions, photo?: string, free: EasyFree | null = null) => ({ line: e.line.trim(), ...(photo ? { photo } : {}), ...(e.url.trim() ? { url: e.url.trim() } : {}), ...(e.needsBrand && e.brandId ? { brandId: e.brandId } : {}), place: e.byPins ? { pins: pins(e.pins, o.maxPins).list } : { lat: e.at!.lat, lng: e.at!.lng, km: e.km, label: e.at!.label.slice(0, 80) },
+  ...(free ? { free: true, ...(free.giftId ? { giftId: free.giftId } : {}) } : { budget: Number(e.budget) * 100 }), days: Number(e.days), ...(o.on.slots && e.slots.length && e.slots.length < o.slots.length ? { slots: e.slots } : {}) });
 
 /** The languages a person can say they read for ads, as the server takes them. */
 export const AD_LANGS = ['en', 'hi', 'ta', 'te', 'kn', 'ml', 'mr', 'bn', 'gu', 'pa', 'or', 'as', 'ur'];
@@ -88,6 +91,8 @@ const minutes = (c: string) => Number(c.slice(0, 2)) * 60 + Number(c.slice(3));
 export const mayNarrow = (w: Who, o: AdOptions) => !w.kind || !o.noAgeGender.includes(w.kind);
 export function whoProblem(w: Who, o: AdOptions, /** the ad's button opens a chat or a form */ asks = false): string | null {
   const g = !!o.on.gender && !!w.gender && mayNarrow(w, o);
+  if (w.kind && o.about?.closed.includes(w.kind)) return 'LoopVib doesn’t take this kind of ad at the moment.';
+  if (!w.kind && o.about?.ask) return 'Say what this ad is about.';
   if (!w.kind && (g || (o.on.age && w.ages))) return 'Say what this ad is about. An ad that chooses an age, or women or men, needs it.';
   if (g && asks) return 'An ad for women or men can’t open a chat or a form: you would learn what that person told us. Choose Everyone, or another goal.';
   const a = o.on.age && mayNarrow(w, o) ? ageOf(w) : null; if (a && !(Number.isInteger(a[0]) && Number.isInteger(a[1]) && a[0] >= 18 && a[1] <= 65 && a[0] <= a[1])) return 'Ages go from 18 to 65. 65 means 65 and over.';
@@ -97,8 +102,8 @@ export function whoProblem(w: Who, o: AdOptions, /** the ad's button opens a cha
 /** The new keys of a campaign's targeting; a part that is off sends nothing. */
 export function whoBody(w: Who, o: AdOptions): Record<string, unknown> {
   const a = ageOf(w), open = mayNarrow(w, o), f = clock(w.ownFrom), t = clock(w.ownTo), own = f && t ? [{ from: f, to: t }] : [], ids = w.slots.length < o.slots.length || own.length ? w.slots : [], days = w.days.length < 7 ? WEEK.filter(d => w.days.includes(d)) : [];
-  return { ...(w.kind && (o.on.age || o.on.gender) ? { category: w.kind } : {}), ...(o.on.age && open && a ? { age: { min: a[0], max: a[1] } } : {}), ...(o.on.gender && open && w.gender ? { gender: w.gender } : {}), ...(o.on.device && w.devices.length ? { devices: w.devices } : {}), ...(o.on.readLang && w.langs.length ? { langs: w.langs } : {}),
+  return { ...(w.kind && (o.on.age || o.on.gender || o.about?.ask) ? { category: w.kind } : {}), ...(o.on.age && open && a ? { age: { min: a[0], max: a[1] } } : {}), ...(o.on.gender && open && w.gender ? { gender: w.gender } : {}), ...(o.on.device && w.devices.length ? { devices: w.devices } : {}), ...(o.on.readLang && w.langs.length ? { langs: w.langs } : {}),
     ...(o.on.smallZones && w.areas.length ? { areas: w.areas } : {}),
     ...(o.on.slots && (ids.length || own.length || days.length) ? { slots: { ...(ids.length ? { ids } : {}), ...(own.length ? { own } : {}), ...(days.length ? { days } : {}) } } : {}) };
 }
-export const anyWho = (o?: AdOptions | null) => !!o && !!(o.on.age || o.on.gender || o.on.device || o.on.readLang || o.on.slots || o.on.smallZones);
+export const anyWho = (o?: AdOptions | null) => !!o && !!(o.about?.ask || o.on.age || o.on.gender || o.on.device || o.on.readLang || o.on.slots || o.on.smallZones);

@@ -6,7 +6,7 @@ Entries are immutable: there is no update path; a correction is a reversal entry
 the journal is the book of record, and nightly reconciliation checks the two agree.
 
 Chart of accounts (normal balance in brackets):
-  gateway_clearing         [asset]     money collected by Razorpay/Cashfree, not yet settled to our bank
+  gateway_clearing         [asset]     money collected by a payment company, not yet settled to our bank (money paid to our own UPI ID is in `bank` at once: till())
   bank                     [asset]     our bank account (settlements in, creator payouts out)
   creator_payable          [liability] owed to creators (party = creator id)
   advertiser_wallet        [liability] prepaid ad balances (party = advertiser id) — not revenue until spent
@@ -15,6 +15,8 @@ Chart of accounts (normal balance in brackets):
   revenue_ads              [revenue]   recognised ad spend
   deferred_revenue         [liability] subscription revenue paid for but not yet earned (LS-5; released daily)
   tax_payable              [liability] GST collected on platform supplies, owed to the government (LS-3; only when GST is on)
+  tds_payable              [liability] income tax held back from creators' payouts, owed to the government (payout_tax.py; only with a rule)
+  to_give_back             [liability] money that came for a payment that was already cancelled, until it is given back (routes_money.late)
   gateway_fees             [expense]   payment gateway charges (MDR) deducted from settlements (LS-6)
   gst_input_credit         [asset]     GST charged on gateway fees, claimable as input tax credit (LS-6)
   shop_wallet              [liability] what stores and delivery people keep for LoopVib's plans and fees (party = the person)
@@ -24,15 +26,15 @@ Chart of accounts (normal balance in brackets):
   adjustments_expense      [expense]   goodwill credits and corrections paid to creators
 Signed amounts below: debit = positive, credit = negative."""
 from collections import defaultdict
-from sqlalchemy import String, Integer, BigInteger, ForeignKey, Index, select, func
-from sqlalchemy.orm import Mapped, mapped_column, Session
+from sqlalchemy import String, Integer, BigInteger, ForeignKey, Index, and_, or_, select, func
+from sqlalchemy.orm import Mapped, aliased, mapped_column, Session
 from sqlalchemy.exc import IntegrityError
 from .db import Base
 from . import models as M
 
 ACCOUNTS = {"gateway_clearing": "asset", "bank": "asset", "creator_payable": "liability", "advertiser_wallet": "liability",
             "revenue_commission": "revenue", "revenue_subscription": "revenue", "revenue_ads": "revenue", "adjustments_expense": "expense", "creator_rewards": "expense",
-            "tax_payable": "liability", "deferred_revenue": "liability",
+            "tax_payable": "liability", "tds_payable": "liability", "to_give_back": "liability", "deferred_revenue": "liability",
             "gateway_fees": "expense", "gst_input_credit": "asset", "receivable": "asset", "shop_wallet": "liability", "shop_held": "liability", "shop_payable": "liability", "shop_delivery_cost": "expense"}      # receivable: debit notes not paid yet
 PARTY_ACCOUNTS = {"creator_payable", "advertiser_wallet", "shop_wallet", "shop_payable"}      # shop_wallet: the person; shop_payable: the store
 
@@ -96,33 +98,37 @@ def reverse(db: Session, entry_id: str, by: str, memo: str) -> JournalEntry | No
 # ---------------- event postings (called from the sub-ledger writers) ----------------
 REVENUE_FOR = {"subscription": "revenue_subscription"}
 
+def till(o: M.Order | None) -> str:
+    """Where the money of a payment is: with the payment company until it settles. Paid to our own UPI ID (pay_direct) it is in our bank from the start: finance saw it there."""
+    return "bank" if o is not None and o.provider == "upi_direct" else "gateway_clearing"
+
 def _tag(o: M.Order, memo: str) -> str:
     """Sandbox (staging simulator) money is labelled in the memo as well as flagged test_mode."""
     return f"[sandbox] {memo}" if (o.provider_ref or "").startswith("sbx_") else memo
 
-def _gst(db: Session, source: str, ref: str, gross: int, party_id: str | None, test_mode: bool) -> int:
+def _gst(db: Session, source: str, ref: str, gross: int, party_id: str | None, test_mode: bool, category: str | None = None) -> int:
     """LS-3: snapshot GST on a platform supply (GST-inclusive gross) and return the tax to move out of revenue. 0 when off."""
     from . import gst
     if not gross or not gst.on(db): return 0
     s = gst.settings(db); u = db.get(M.User, party_id) if party_id else None
     from . import buyer_gst
     if (b := buyer_gst.of(db, party_id)): db.merge(M.KV(ns=buyer_gst.DOC, key=ref[:80], value=b))      # printed on this document for good
-    return gst.total_tax(gst.snapshot(db, source, ref, gross, party_id, buyer_gstin=b["gstin"] if b else None, buyer_state=gst.state_of_user(u, s["stateCode"]), test_mode=test_mode))
+    return gst.total_tax(gst.snapshot(db, source, ref, gross, party_id, buyer_gstin=b["gstin"] if b else None, buyer_state=gst.state_of_user(u, s["stateCode"]), test_mode=test_mode, category=category))
 
 def on_creator_sale(db: Session, o: M.Order, product: str, creator_share: int, commission: int, parts: dict[str, int] | None = None):
-    tax = _gst(db, "commission", f"sale:{o.id}", commission, o.creator_id, o.test_mode)  # our fee is a supply to the creator
+    tax = _gst(db, "commission", f"sale:{o.id}", commission, o.creator_id, o.test_mode, o.kind)  # our fee is a supply to the creator
     payable = [("creator_payable", p, -v) for p, v in parts.items()] if parts else [("creator_payable", o.creator_id, -creator_share)]  # PRD-165 split
-    post(db, "sale", [("gateway_clearing", None, o.amount), *payable, ("revenue_commission", None, -(commission - tax)),
+    post(db, "sale", [(till(o), None, o.amount), *payable, ("revenue_commission", None, -(commission - tax)),
                       ("tax_payable", None, -tax)],
          idem=f"sale:{o.id}", ref=o.id, memo=_tag(o, f"{product} by {o.user_id}"), currency=o.currency, test_mode=o.test_mode)
 
 def on_platform_sale(db: Session, o: M.Order, product: str):
-    tax = _gst(db, "subscription" if product == "subscription" else "platform", f"sale:{o.id}", o.amount, o.user_id, o.test_mode)
+    tax = _gst(db, "subscription" if product == "subscription" else "platform", f"sale:{o.id}", o.amount, o.user_id, o.test_mode, o.kind)
     acct = REVENUE_FOR.get(product, "revenue_commission")
     if product == "subscription" and not db.scalar(select(JournalEntry.id).where(JournalEntry.idem == f"sale:{o.id}")):
         from . import deferral
         if deferral.schedule(db, o, o.amount - tax): acct = "deferred_revenue"  # LS-5: earned over the paid period
-    post(db, "platform_sale", [("gateway_clearing", None, o.amount), (acct, None, -(o.amount - tax)), ("tax_payable", None, -tax)],
+    post(db, "platform_sale", [(till(o), None, o.amount), (acct, None, -(o.amount - tax)), ("tax_payable", None, -tax)],
          idem=f"sale:{o.id}", ref=o.id, memo=_tag(o, product), currency=o.currency, test_mode=o.test_mode)
 
 def on_refund(db: Session, o: M.Order, refund_id: str, amount: int, creator_part: int, platform_part: int, product: str, parts: dict[str, int] | None = None):
@@ -137,7 +143,7 @@ def on_refund(db: Session, o: M.Order, refund_id: str, amount: int, creator_part
     if product == "subscription" and not db.scalar(select(JournalEntry.id).where(JournalEntry.idem == f"refund:{refund_id}")):
         from . import deferral
         from_def, rev_back = deferral.on_refund(db, o, rev_back)  # unearned part comes out of deferred revenue first
-    lines = [("gateway_clearing", None, -amount), (rev_acct, None, rev_back), ("deferred_revenue", None, from_def), ("tax_payable", None, tax_back)]
+    lines = [(till(o), None, -amount), (rev_acct, None, rev_back), ("deferred_revenue", None, from_def), ("tax_payable", None, tax_back)]
     if parts: lines += [("creator_payable", p, v) for p, v in parts.items()]  # PRD-165: each collaborator gives back their share
     elif creator_part: lines.append(("creator_payable", o.creator_id, creator_part))
     post(db, "refund", lines, idem=f"refund:{refund_id}", ref=refund_id, memo=_tag(o, f"order {o.id}"), currency=o.currency, test_mode=o.test_mode)
@@ -149,11 +155,13 @@ def on_payout(db: Session, payout_id: str, creator_id: str, amount: int, paid: b
     """paid=True: money left our bank. paid=False after a paid payout bounced: it comes back."""
     sbx = (reference or "").startswith("SBX-")  # sandbox payouts never touch the real bank account
     memo = f"[sandbox] {reference}" if sbx else (reference or "")
-    if paid: post(db, "payout", [("creator_payable", creator_id, amount), ("bank", None, -amount)], idem=f"payout:{payout_id}", ref=payout_id, memo=memo, test_mode=sbx)
-    else: post(db, "payout_return", [("bank", None, amount), ("creator_payable", creator_id, -amount)], idem=f"payout_return:{payout_id}", ref=payout_id, memo=memo, test_mode=sbx)
+    from .payout_tax import held
+    t = held(db, payout_id); lines = [("creator_payable", creator_id, amount), ("bank", None, t - amount), ("tds_payable", None, -t)]      # t: tax held back, owed to the government and not to them
+    if paid: post(db, "payout", lines, idem=f"payout:{payout_id}", ref=payout_id, memo=memo, test_mode=sbx)
+    else: post(db, "payout_return", [(a, p, -n) for a, p, n in lines], idem=f"payout_return:{payout_id}", ref=payout_id, memo=memo, test_mode=sbx)
 
 def on_ad_topup(db: Session, o: M.Order):
-    post(db, "ad_topup", [("gateway_clearing", None, o.amount), ("advertiser_wallet", o.ref_id, -o.amount)], idem=f"adtopup:{o.id}", ref=o.id, memo=_tag(o, "ad wallet top-up"), test_mode=o.test_mode)
+    post(db, "ad_topup", [(till(o), None, o.amount), ("advertiser_wallet", o.ref_id, -o.amount)], idem=f"adtopup:{o.id}", ref=o.id, memo=_tag(o, "ad wallet top-up"), test_mode=o.test_mode)
 
 def on_ad_spend(db: Session, advertiser_id: str, amount: int, key: str, campaign_id: str):
     post(db, "ad_spend", [("advertiser_wallet", advertiser_id, amount), ("revenue_ads", None, -amount)], idem=f"adspend:{key}", ref=campaign_id)
@@ -174,6 +182,10 @@ def on_ad_refund(db: Session, advertiser_id: str, amount: int, key: str, campaig
 
 
 # ---------------- reports ----------------
+def not_handed_over():
+    """For sums of the GST a month collected: without tax that was paid to the government (payout_tax.py, kind tax_paid) and without the reversal of such an entry."""
+    P = aliased(JournalEntry); return and_(JournalEntry.kind != "tax_paid", or_(JournalEntry.reverses_id.is_(None), JournalEntry.reverses_id.not_in(select(P.id).where(P.kind == "tax_paid"))))
+
 def balances(db: Session, include_test: bool = False, party: bool = False) -> dict:
     q = select(JournalLine.account, *( [JournalLine.party_id] if party else []), func.sum(JournalLine.amount)).join(JournalEntry, JournalEntry.id == JournalLine.entry_id)
     if not include_test: q = q.where(JournalEntry.test_mode == False)  # noqa: E712

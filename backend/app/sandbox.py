@@ -66,7 +66,8 @@ def checkout(oid: str, t: str = "", db: Session = Depends(get_db)):
     o = _order(db, oid, t)
     amt = f"₹{o.amount / 100:,.2f}"
     if o.status != "created":
-        return PAGE.format(title="Already " + html.escape(o.status), amount=amt, body="You can go back to the LoopVib app.", actions="")
+        from .pay_words import of
+        w = of(db, o); done = o.status == "paid"; return PAGE.format(title="Already paid" if done else html.escape(w["title"]), amount=amt, body=("" if done else html.escape(w["say"]) + " ") + "You can go back to the LoopVib app.", actions="")
     oid, t = html.escape(str(oid), quote=True), html.escape(str(t or ""), quote=True)   # CodeQL reflective XSS: both come from the URL
     actions = (f'<form method=post action="/sandbox/pay/{oid}?t={t}"><input type=hidden name=result value=paid><button class=pay>Pay {amt} (test)</button></form>'
                f'<form method=post action="/sandbox/pay/{oid}?t={t}"><input type=hidden name=result value=failed><button class=fail>Simulate a failed payment</button></form>')

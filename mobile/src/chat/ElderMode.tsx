@@ -19,11 +19,14 @@ import ChatListSimple from './screens/ChatListSimple';
 import { ChatIcon, type ChatIconName } from './ChatIcon';
 import { CC } from './theme';
 import { CAvatar, CBtn, CCard, CHeader, CInput, CRow, CScreen, CToggleRow, ct, useCToast, when } from './ui';
+import { FieldRow } from '../components/FieldRow';
 import { chat, useChat } from './useChat';
+import { PartEnd } from './PartEnd';
 import { useShown, useVaultForCounts } from './vault';
+import { date } from '../lib/locale';
 
 const SHIELD: string = ['Family', 'Shield'].join('');      // Family Scam Shield's own page (vibeloop8); the row is there only when the page is
-const day = () => new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
+const day = () => date(Date.now(), { weekday: 'long', day: 'numeric', month: 'long' });
 const ring = (n: string) => Linking.openURL(`tel:${n}`).catch(() => {});
 // the 20 s refresh runs only while this page is in front (it kept the realme busy from under other pages, 21 Dec)
 const useBack = () => { const here = useIsFocused(); useEffect(() => { if (!here) return; if (useChat.getState().ready) chat.refreshConvs().catch(() => {}); else chat.ensure(); const t = setInterval(() => chat.refreshConvs().catch(() => {}), 20000); return () => clearInterval(t); }, [here]); };
@@ -36,7 +39,7 @@ function Big({ icon, word, sub, onPress }: { icon?: ChatIconName; word: string; 
 const Grid = ({ children }: { children: React.ReactNode }) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 14, marginBottom: 14 }}>{children}</View>;
 
 export function ElderHome({ navigation }: any) {
-  useBack(); const vaultIds = useVaultForCounts(); const d = useElder(s => s.d); const convs = useChat(s => s.convs), shown = useShown(); const raji = useSwitch('rji'); const callsOn = useConfig(s => (s.cfg.features as any)?.calls !== false);
+  useBack(); const careOn = useSwitch('elderCare'); const vaultIds = useVaultForCounts(); const d = useElder(s => s.d); const convs = useChat(s => s.convs), shown = useShown(); const raji = useSwitch('rji'); const callsOn = useConfig(s => (s.cfg.features as any)?.calls !== false);
   const name = useSession(s => s.accounts.find(a => a.id === s.activeId)?.name ?? ''); const [last, setLast] = useState<any>(null);
   useEffect(() => { if (callsOn && online()) call<any[]>('GET', callsPath('all')).then(r => setLast(r.find(x => x.peer) ?? null)).catch(() => {}); }, [callsOn]);
   const n = hushUnreadChats(convs, vaultIds); const part = partOfDay(new Date().getHours());
@@ -48,6 +51,7 @@ export function ElderHome({ navigation }: any) {
       <Big icon="camera" word={$t('app.chat.ElderMode.photos', 'Photos')} onPress={() => go('photos')} /><Big icon="shield" word={$t('app.chat.ElderMode.help', 'Help')} onPress={() => go('help')} /></Grid>
     {callsOn && last && shown(d?.people.find(p => p.id === last.peer.id)?.convId ?? convs.find(c => !c.group && c.members?.[0]?.id === last.peer.id)?.id) ? <HushLockInline><CCard style={{ marginBottom: 14, gap: 10 }}><CRow lead={<CAvatar name={last.peer.name} h={last.peer.hue ?? 180} size={48} uri={last.peer.avatar} />} title={last.peer.name} sub={`${last.status === 'missed' && last.direction !== 'out' ? $t('app.chat.ElderMode.missed', 'Missed call') : $t('app.chat.ElderMode.last_call', 'Last call')} · ${when(last.startedAt)}`} />
       <CBtn title={$t('app.chat.ElderMode.call_back', 'Call back')} icon="phone" onPress={() => navigation.navigate('Call', { peer: last.peer, media: 'audio' })} /></CCard></HushLockInline> : null}
+    {careOn ? <View style={{ marginBottom: 14 }}><CBtn title={$t('app.chat.ElderMode.care', 'Medicine and “I reached home”')} icon="clock" onPress={() => navigation.navigate('ElderCare')} /></View> : null}
     {raji ? <CBtn title={$t('app.chat.ElderMode.speak', 'Speak to RAJI')} icon="mic" onPress={() => navigation.navigate('RjiAi')} /> : null}</CScreen>;
 }
 
@@ -103,9 +107,9 @@ function Settings({ navigation }: any) {
     <CCard style={{ marginBottom: 12 }}><CToggleRow label={$t('app.chat.ElderMode.title', 'Elder Mode')} value={on} onChange={setOn} /><Text style={ct.small}>{$t('app.chat.ElderMode.what', 'Four big buttons when you open LoopVib: Call, Messages, Photos and Help. Nothing is deleted.')}</Text>
       <CToggleRow label={$t('app.chat.ElderMode.big', 'Extra large words')} value={big} onChange={setBig} /><CToggleRow label={$t('app.chat.ElderMode.aloud', 'Read messages aloud')} value={aloud} onChange={setAloud} /><Text style={ct.small}>{$t('app.chat.ElderMode.aloud_why', 'A new message is read out while its chat is open.')}</Text></CCard>
     <CCard style={{ marginBottom: 12, gap: 8 }}><Text style={ct.h3}>{$t('app.chat.ElderMode.four', 'Four people on the call page')}</Text>
-      {people.map(p => <View key={p.id} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}><View style={{ flex: 1 }}><CInput label={p.name} value={p.label} maxLength={20} placeholder={$t('app.chat.ElderMode.who_is', 'Daughter, son, doctor')} onChangeText={x => setPeople(people.map(y => y.id === p.id ? { ...y, label: x } : y))} /></View><CBtn small kind="ghost" title={$t('app.chat.ElderMode.remove', 'Remove')} onPress={() => setPeople(people.filter(y => y.id !== p.id))} /></View>)}
+      {people.map(p => <FieldRow key={p.id}><View style={{ flex: 1 }}><CInput label={p.name} value={p.label} maxLength={20} placeholder={$t('app.chat.ElderMode.who_is', 'Daughter, son, doctor')} onChangeText={x => setPeople(people.map(y => y.id === p.id ? { ...y, label: x } : y))} /></View><CBtn small kind="ghost" title={$t('app.chat.ElderMode.remove', 'Remove')} onPress={() => setPeople(people.filter(y => y.id !== p.id))} /></FieldRow>)}
       {people.length < 4 ? <CBtn small kind="ghost" icon="plus" title={$t('app.chat.ElderMode.add', 'Add a person')} onPress={() => setPick(!pick)} /> : null}
-      {pick && people.length < 4 ? can.length ? can.slice(0, 40).map(c => { const m = c.members[0]; return <CRow key={c.id} lead={<CAvatar name={m.name} h={m.hue ?? 180} size={40} uri={m.avatar} />} title={m.name} sub={m.handle} onPress={() => { setPeople([...people, { id: m.id, name: m.name, label: '' }]); setPick(false); }} />; }) : <Text style={ct.small}>{$t('app.chat.ElderMode.no_one', 'Start a chat with somebody first.')}</Text> : null}</CCard>
+      {pick && people.length < 4 ? can.length ? can.slice(0, 40).map(c => { const m = c.members[0]; return <CRow key={c.id} lead={<CAvatar name={m.name} h={m.hue ?? 180} size={40} uri={m.avatar} />} title={m.name} sub={m.handle} onPress={() => { setPeople([...people, { id: m.id, name: m.name, label: '' }]); setPick(false); }} />; }) : <PartEnd part="convs" none={<Text style={ct.small}>{$t('app.chat.ElderMode.no_one', 'Start a chat with somebody first.')}</Text>} /> : null}</CCard>
     {shield ? <CCard style={{ marginBottom: 12 }}><CRow icon="shield" title={$t('app.chat.ElderMode.shield', 'Scam Shield')} sub={$t('app.chat.ElderMode.shield_sub', 'Choose somebody you trust')} onPress={() => navigation.navigate(SHIELD)} /></CCard> : null}
     <CBtn title={$t('app.chat.ElderMode.save', 'Save')} disabled={busy || !d} onPress={save} />{toast}</CScreen>;
 }

@@ -7,6 +7,7 @@ import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, LoadState, Screen } from '../components/UI';
 import { call } from '../lib/api';
 import { Side, adminOpen, useTravel, useTravelOn } from '../lib/travel';
+import { TravelOff } from '../components/TravelOff';
 import { dropCost, loadCost, saveCost } from '../lib/tripCostSaved';
 import { showIsoDate } from '../lib/whenField';
 import { BY, By, CostInfo, FUEL_WORDS, Vehicle, costOf, num, priceOld, rupees, tollFree } from '../lib/tripRoute';
@@ -29,10 +30,10 @@ export function TripCost({ route }: any) {
   useEffect(() => { if (info && (!v || v.kind !== kind || !info.vehicles.some(x => x.id === v.id))) choose(list[0] ?? null); setToll(x => (tollFree(kind) ? '0' : x === '0' ? '' : x)); }, [info, kind]);
   const staff = v ? info?.price?.[v.fuel] : undefined;
   useEffect(() => { if (!own) setPrice(staff != null ? String(staff) : ''); }, [staff, own, v?.id]);
-  if (!open) return <Screen><Header title={$t(K + 'title', "Trip cost")} /><Text style={T.small}>{$t(K + 'off', "Trip cost isn't available right now.")}</Text></Screen>;
+  if (!open) return <TravelOff of="travelCost" side={side} title={$t(K + 'title', "Trip cost")} words={$t(K + 'off', "Trip cost isn't available right now.")} />;
   const f = FUEL_WORDS[v?.fuel ?? 'petrol']; const r = costOf({ km: num(km), per: num(per), price: num(price), toll: num(toll) || 0, people: num(people) || 1, left: left.trim() ? num(left) : null, back });
   const day = info?.price?.at ? showIsoDate(new Date(info.price.at + 19_800_000).toISOString().slice(0, 10)) : '';
-  const two = { flexDirection: 'row' as const, gap: 10 }, half = { flex: 1 };
+  const two = { flexDirection: 'row' as const, alignItems: 'flex-end' as const, gap: 10 }, half = { flex: 1 };
   return <Screen>
     <Header title={$t(K + 'title', "Trip cost")} sub={$t(K + 'sub', "Fuel or charge, toll and each person's share")} />
     <LoadState loading={!info && !err} err={info ? null : err} onRetry={() => load()} />

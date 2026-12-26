@@ -7,6 +7,6 @@ test('Silence unknown callers: setting defaults off, toggle sits in "Who can cal
   const hs = __RFS('src/chat/screens/HushSettings.tsx', 'utf8'); const i = hs.indexOf('Silence unknown callers');
   assert.ok(i > hs.indexOf('id="who-can-call"') && i < hs.indexOf('</CCard>', hs.indexOf('id="who-can-call"')));
   assert.match(hs, /value=\{st.settings.silenceUnknown === true\} onChange=\{v => patch\(\{ silenceUnknown: v \}\)\}/);
-  const call = __RFS('src/chat/screens/Parity.tsx', 'utf8'); assert.match(call, /incoming\?\.silent === true \? `Silenced/);
+  const call = __RFS('src/chat/screens/Parity.tsx', 'utf8'); assert.match(call, /incoming\?\.silent === true \? \(cam \? \$t\('app\.chat\.screens\.Parity\.st_silenced_video', 'Silenced/);
   assert.doesNotMatch(call, /Vibration\.vibrate|ringtone/i);
 });

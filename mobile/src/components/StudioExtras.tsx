@@ -12,6 +12,9 @@ import { t as $t } from '../lib/config';
 import { pickMany } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
 import * as E from '../lib/studioEdit';
+import { unsafeParts } from '../lib/studioSafe';
+import { switchAngle, type Pair } from '../lib/studioAngles';
+import { call } from '../lib/api';
 
 const K = 'app.components.StudioExtras.'; const w = (k: string, en: string) => $t(K + k, en);
 const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: 8 } as const, gap = { marginBottom: S.md } as const;
@@ -69,4 +72,43 @@ export function StudioFinish({ p, edit, lim, v, onChange, show, onBusy }: { p: E
     <Text style={[T.h3, { marginTop: 14, marginBottom: 6 }]}>{w('sound', 'Sound')}</Text><Choices options={(lim.sounds ?? [192]).map((x, i, a) => ({ key: String(x), label: a.length < 3 ? String(x) : [w('s_small', 'Small file'), w('s_good', 'Good'), w('s_best', 'Best')][i] }))} value={String(v.sound)} onChange={x => onChange({ ...v, sound: Number(x) })} />
     <Text style={[T.h3, { marginTop: 14, marginBottom: 6 }]}>{w('kind', 'File kind')}</Text><Choices options={(lim.formats ?? ['mp4']).map(x => ({ key: x, label: x === 'webm' ? 'WebM' : x.toUpperCase() }))} value={v.format} onChange={x => onChange({ ...v, format: x })} />
     <Text style={[T.small, { marginTop: 8 }]}>{v.format === 'webm' ? w('k_webm', 'WebM is for websites. Some iPhones can’t play it.') : v.format === 'mov' ? w('k_mov', 'MOV is for other editing programs.') : w('k_mp4', 'MP4 plays everywhere.')}</Text></Card>;
+}
+
+/** Charts in videos (owner 21 Dec; features.studioCharts OFF): a bar chart card from the creator's own numbers, drawn by the server (studio_render.chart_pic). */
+export const isChart = (i: E.Item) => i.layer?.kind === 'chart';
+export function StudioChart({ p, t, all, edit, open }: { p: E.Project; t: number; all: number; edit: Edit; open: boolean }) {
+  const [title, setTitle] = useState(''); const [rows, setRows] = useState('');
+  const xs = E.items(p, 'overlay').filter(isChart); if (!open && !xs.length) return null;
+  const bars = rows.split('\n').map(r => r.split(/[:=,]/)).filter(r => r.length >= 2 && r[0].trim() && isFinite(Number(r[1]))).slice(0, 8).map(r => ({ label: r[0].trim().slice(0, 24), value: Math.max(0, Number(r[1])) }));
+  return <Card style={gap}><Text style={[T.h3, { marginBottom: 6 }]}>{w('chart', 'Chart')}</Text>
+    {open ? <><Field label={w('chart_title', 'Title (optional)')} value={title} onChangeText={setTitle} maxLength={50} />
+      <Field label={w('chart_rows', 'One bar a line, e.g. Mon: 12')} value={rows} onChangeText={setRows} multiline />
+      <Btn small icon="plus" title={w('put_chart', 'Put the chart on')} disabled={!bars.length || t >= all - 0.2} onPress={() => { edit(q => E.addItem(q, 'overlay', { at: t, until: Math.min(all, t + 5), layer: { kind: 'chart', value: title.trim(), bars, color: BARS[0], y: 0.3, scale: 1 } })); setTitle(''); setRows(''); }} /></> : null}
+    {xs.map(x => <View key={x.id} style={{ borderTopWidth: 1, borderTopColor: C.line, marginTop: 12, paddingTop: vsp(8) }}><Text style={T.body}>{x.layer.value || w('chart', 'Chart')} · {(x.layer.bars ?? []).length} {w('bars_n', 'bars')}  <Text style={T.small}>{E.clock(x.at)}</Text></Text>
+      <LevelBar label={w('height', 'Top to bottom')} value={Math.round((x.layer.y ?? 0.3) * 100)} onChange={v => edit(q => E.setItem(q, 'overlay', x.id, { layer: { ...x.layer, y: v / 100 } }), 'cy' + x.id)} />
+      <Colours label={w('colour', 'Colour')} all={BARS} value={x.layer.color} onChange={v => edit(q => E.setItem(q, 'overlay', x.id, { layer: { ...x.layer, color: v } }))} />
+      <View style={[wrap, { marginTop: 8 }]}><Btn small kind="ghost" title={w('start', 'Start here')} onPress={() => edit(q => E.setItem(q, 'overlay', x.id, { at: t }))} /><Btn small kind="ghost" title={w('end', 'End here')} onPress={() => edit(q => E.setItem(q, 'overlay', x.id, { until: t }))} /><Btn small kind="ghost" icon="trash" title={w('out', 'Take out')} onPress={() => edit(q => E.dropItem(q, 'overlay', x.id))} /></View></View>)}
+  </Card>;
+}
+
+export function StudioSafe({ p, edit, open }: { p: E.Project; edit: Edit; open: boolean }) {
+  if (!open) return null; const xs = unsafeParts(p);
+  return <Card style={gap}><Text style={[T.h3, { marginBottom: 6 }]}>{w('safe_h', 'Clear of the buttons')}</Text>
+    {xs.length ? <>{xs.map(x => <View key={x.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}><Text style={[T.body, { flex: 1 }]}>{x.kind === 'captions' ? w('safe_caps', 'Captions sit under the buttons at the bottom') : `${x.kind === 'overlay' ? w('safe_layer', 'Text on the picture') : w('safe_extra', 'Picture over the film')}${x.label ? ` “${x.label}”` : ''} ${E.clock(x.at)}`}</Text><Btn small kind="ghost" title={w('safe_fix', 'Move it')} onPress={() => edit(x.fix)} /></View>)}
+      {xs.length > 1 ? <Btn small title={w('safe_all', 'Move all')} style={{ marginTop: 8 }} onPress={() => edit(q => xs.reduce((z, x) => x.fix(z), q))} /> : null}</>
+      : <Text style={T.small}>{w('safe_ok', 'Nothing sits under the buttons.')}</Text>}</Card>;
+}
+
+/** Two-camera cut (owner 21 Dec, idea 3; features.studioAngles, OFF): line up two videos of the same moment by their sound, then switch angle at a tap. */
+export function StudioAngles({ p, t, edit, open, show }: { p: E.Project; t: number; edit: Edit; open: boolean; show: (m: string, k?: any) => void }) {
+  const vids = p.files.filter(f => f.kind === 'video'); const [b, setB] = useState<string | null>(null); const [pair, setPair] = useState<Pair | null>(null); const [busy, setBusy] = useState(false);
+  if (!open || vids.length < 2) return null;
+  const a = p.clips[E.at(p.clips, t).i]; const A = vids.find(f => f.url === a?.url) ?? vids[0];
+  const line = (other: E.File) => { setBusy(true); setB(other.url); call<{ offset: number; ok: boolean; says: string }>('POST', '/studio/angles/sync', { a: A.url, b: other.url })
+    .then(r => { show(r.says, r.ok ? undefined : 'err'); setPair(r.ok ? { a: A, b: other, offset: r.offset } : null); }).catch(e => show(e?.message ?? w('fail', 'That did not work'), 'err')).finally(() => setBusy(false)); };
+  return <Card style={gap}><Text style={[T.h3, { marginBottom: 6 }]}>{w('angles', 'Two cameras')}</Text>
+    <Text style={T.small}>{w('angles_pick', 'The other video of the same moment')}</Text>
+    <View style={[wrap, { marginTop: 6 }]}>{vids.filter(f => f.url !== A.url).map(f => <Btn key={f.url} small kind={b === f.url ? 'ink' : 'ghost'} title={f.name} disabled={busy} onPress={() => line(f)} />)}</View>
+    {pair ? <Btn small icon="copy" title={w('angle_here', 'Switch angle here')} style={{ marginTop: 10 }} onPress={() => { if (switchAngle(p, t, pair) === p) show(w('angle_no', 'The other camera was not filming at this moment'), 'err'); else edit(q => switchAngle(q, t, pair)); }} /> : null}
+  </Card>;
 }

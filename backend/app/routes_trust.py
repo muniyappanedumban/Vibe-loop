@@ -33,6 +33,9 @@ router.include_router(_RT.router)
 from .perms import perm, STAFF_ROLES
 STAFF = perm("moderation")
 HOUR, DAY = 3_600_000, 86_400_000
+from .config_resolver import BASE as _BASE  # noqa: E402
+from .feature_registry import META as _META  # noqa: E402
+_BASE["features"].setdefault("standingWhatWorks", False); _META["standingWhatWorks"] = ("core", "vibeloop8", "normal", [])      # 26 Dec UX gap 11: what still works on a limited or suspended account
 
 def ua(db: Session, path: str, user=None):
     from .user_app import setting
@@ -339,7 +342,7 @@ def purge_loop(stop: threading.Event, every_sec: int = 3600):
             from .routes_uploads import cleanup_abandoned; cleanup_abandoned()
         from . import jobs, ai_feed, ai_search, ai_suggest, assistant, chat_games, chat_privacy, game_play, local_ai, push, trust
         try:      # each on its own: an erasure that fails never keeps a location shared, an ID picture or a message past its time
-            jobs.each(db, erase, chat_privacy.sweep_all, __import__("app.social_extras", fromlist=["x"]).purge, __import__("app.more_glow", fromlist=["x"]).run_empty, __import__("app.chat_story_extras", fromlist=["x"]).purge, __import__("app.photo_paper_extras", fromlist=["x"]).purge, chat_games.sweep, game_play.sweep, ai_search.sweep, ai_feed.sweep, ai_suggest.sweep, local_ai.sweep, assistant.purge, __import__("app.near_copies", fromlist=["x"]).same_pass, __import__("app.view_quality", fromlist=["x"]).close_day, __import__("app.ads_plan", fromlist=["x"]).stop_ended, moods, places, trust.sweep_all, uploads, push.sweep_caps)
+            jobs.each(db, erase, chat_privacy.sweep_all, __import__("app.engine_friends", fromlist=["x"]).sweep, __import__("app.social_extras", fromlist=["x"]).purge, __import__("app.more_glow", fromlist=["x"]).run_empty, __import__("app.chat_story_extras", fromlist=["x"]).purge, __import__("app.photo_paper_extras", fromlist=["x"]).purge, chat_games.sweep, game_play.sweep, ai_search.sweep, ai_feed.sweep, ai_suggest.sweep, local_ai.sweep, assistant.purge, __import__("app.near_copies", fromlist=["x"]).same_pass, __import__("app.view_quality", fromlist=["x"]).close_day, __import__("app.ads_plan", fromlist=["x"]).stop_ended, moods, places, trust.sweep_all, uploads, push.sweep_caps)
         finally: db.close()
 
 @router.get("/admin/privacy/purge-left")
@@ -468,7 +471,22 @@ def my_standing(u: M.User = Depends(current_user_any), db: Session = Depends(get
             "removedPosts": [{"id": p.id, "text": (p.text or "")[:140], "at": p.at} for p in removed if not db.get(M.KV, ("post_deleted", p.id))],
             "removedItems": [{"id": x["id"], "text": x["label"][:140], "at": x["at"]} for x in reversed(__import__("app.removed_content", fromlist=["x"]).items(db, u.id))],
             "heldMedia": [{"id": m.id, "kind": m.kind, "status": m.scan_status, "note": m.scan_note, "at": m.at} for m in blocked if m.scan_note != "owner deleted"],
-            "appeals": [appeal_json(a) for a in apps]}
+            "appeals": [appeal_json(a) for a in apps],
+            **({"limits": what_works(db, u, s, now)} if __import__("app.realtime", fromlist=["feature"]).feature(db, u, "standingWhatWorks") else {})}
+
+def what_works(db: Session, u: M.User, s: dict, now: int) -> dict | None:
+    """What still works and what doesn't, from the same marks the server obeys: a suspension lets through only current_user_any's pages
+    (standing, appeals, export, deletion); a limit (restrictedUntil) stops what calls assert_not_restricted. None: nothing is limited."""
+    appeals = bool(ua(db, "safety.appeals"))
+    if u.suspended:
+        r = db.get(M.KV, ("suspend_until", u.id)); v = (r.value if r else None) or {}
+        until = v.get("until") if v.get("since") == s.get("suspendedAt") and (v.get("until") or 0) > now else None
+        closed = bool(s.get("suspendedAt")) and now - s["suspendedAt"] > ua(db, "safety.appealWindowDays") * DAY
+        return {"kind": "suspended", "until": until, "works": ["standing", *(["appeal"] if appeals and not closed else []), "export", "delete"], "paused": ["everything"]}
+    if t := restricted(u):
+        return {"kind": "limited", "until": t, "works": ["browse", "settings", *(["appeal"] if appeals else []), "export"],
+                "paused": ["posts", "messages", "live", "reposts", "orders"]}
+    return None
 
 def appeal_json(a: M.Appeal, u: M.User | None = None) -> dict:
     d = {"id": a.id, "kind": a.kind, "target": a.target, "reason": a.reason, "status": a.status, "note": a.note, "at": a.at, "decidedAt": a.decided_at}
@@ -607,18 +625,26 @@ def check_message(db: Session, u: M.User, c: M.Conv, text: str, broadcast: bool 
     from .safety_signals import first_message
     first_message(db, u, c)      # last: the checks above commit their own flag and can refuse the message
 
-def suspicion(db: Session, u: M.User) -> tuple[int, list[str]]:
-    now = M.now_ms(); score, why = 0, []
+def suspicion(db: Session, u: M.User) -> tuple[int, list[str]]: return suspicions(db, [u])[u.id]
+
+def suspicions(db: Session, people: list[M.User]) -> dict[str, tuple[int, list[str]]]:
+    """How suspicious each of these accounts looks, 0-100, and why: three counts for all of them together."""
+    from .db import among
+    now, ids = M.now_ms(), {u.id for u in people}
+    n = lambda col, *where: dict(db.execute(select(col, func.count()).where(among(col, ids), *where).group_by(col)).all())
+    flags = n(M.SpamFlag.user_id, M.SpamFlag.status.not_in(("cleared", "counting")))      # counting: safety_signals
+    reports = n(M.Report.target); sent = n(M.ChatMsg.sender, M.ChatMsg.at > now - DAY, M.ChatMsg.at <= now)
+    return {u.id: _suspicion(u, now, flags.get(u.id, 0), reports.get(u.id, 0), sent.get(u.id, 0)) for u in people}
+
+def _suspicion(u: M.User, now: int, flags: int, reports: int, sent: int) -> tuple[int, list[str]]:
+    score, why = 0, []
     age_h = (now - (u.created_at or now)) / HOUR
     if age_h < 24: score += 25; why.append("account < 1 day old")
     elif age_h < 24 * 7: score += 10; why.append("account < 1 week old")
     if not u.verified: score += 15; why.append("email not verified")
     if not (getattr(u, "avatar_social", None) or getattr(u, "avatar_chat", None)): score += 5; why.append("no avatar")
-    flags = db.scalar(select(func.count()).select_from(M.SpamFlag).where(M.SpamFlag.user_id == u.id, M.SpamFlag.status.not_in(("cleared", "counting")))) or 0   # counting: safety_signals
     if flags: score += min(40, 20 * flags); why.append(f"{flags} spam flag(s)")
-    reports = db.scalar(select(func.count()).select_from(M.Report).where(M.Report.target == u.id)) or 0
     if reports: score += min(30, 10 * reports); why.append(f"{reports} report(s)")
-    sent = db.scalar(select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.sender == u.id, M.ChatMsg.at > now - DAY, M.ChatMsg.at <= now)) or 0
     if sent > 300: score += 20; why.append(f"{sent} messages in 24 h")
     return min(100, score), why
 
@@ -626,13 +652,13 @@ def suspicion(db: Session, u: M.User) -> tuple[int, list[str]]:
 def admin_spam(status: str = "open", a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     q = select(M.SpamFlag, M.User).join(M.User, M.User.id == M.SpamFlag.user_id).order_by(M.SpamFlag.at.desc()).limit(200)
     q = q.where(M.SpamFlag.status == status) if status not in ("all", "counting") else q.where(M.SpamFlag.status != "counting")
-    flags = []
-    for f, usr in db.execute(q).all():
-        sc, why = suspicion(db, usr)
+    flags = []; rows = db.execute(q).all(); looks = suspicions(db, [x for _, x in rows])
+    for f, usr in rows:
+        sc, why = looks[usr.id]
         flags.append({"id": f.id, "kind": f.kind, "detail": f.detail, "status": f.status, "at": f.at,
                       "user": {"id": usr.id, "handle": usr.handle, "name": usr.name, "suspended": usr.suspended, "restrictedUntil": restricted(usr), "score": sc, "why": why}})
     recent = db.scalars(select(M.User).where(M.User.created_at > M.now_ms() - 7 * DAY, M.User.suspended == False).order_by(M.User.created_at.desc()).limit(200)).all()  # noqa: E712
-    watch = sorted(({"id": x.id, "handle": x.handle, "name": x.name, "score": s, "why": w} for x in recent for s, w in [suspicion(db, x)] if s >= 40), key=lambda r: -r["score"])[:50]
+    watch = sorted(({"id": x.id, "handle": x.handle, "name": x.name, "score": s, "why": w} for looks in [suspicions(db, recent)] for x in recent for s, w in [looks[x.id]] if s >= 40), key=lambda r: -r["score"])[:50]
     return {"flags": flags, "watchlist": watch}
 
 class SpamActIn(BaseModel): action: str = Field(pattern=r"^(clear|restrict|unrestrict|suspend)$")
@@ -957,11 +983,14 @@ def verify_guardian_consent(b: CodeIn, u: M.User = Depends(current_user), db: Se
 PRIV = perm("privacy")
 @router.get("/admin/guardian-consent")
 def admin_guardian_list(status: str | None = None, a: M.User = Depends(PRIV), db: Session = Depends(get_db)):
-    rows = [u for u in db.scalars(select(M.User).where(M.User.profile["teen"].as_boolean() == True).order_by(M.User.created_at.desc()).limit(500))]  # noqa: E712
-    kv = {r.key: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == GC_NS, M.KV.key.in_([u.id for u in rows])))} if rows else {}
-    out = [{"id": u.id, "handle": u.handle, "name": u.name, **gc_json(db, u, dict(kv.get(u.id) or {}))} for u in rows]
-    counts = {k: sum(1 for x in out if x["status"] == k) for k in ("none", "requested", "granted", "revoked")}
-    return {"items": [x for x in out if not status or x["status"] == status][:200], "counts": counts}
+    from sqlalchemy import case
+    from .kvutil import kv_ms
+    st = func.coalesce(M.KV.value["status"].as_string(), "none"); asked = st == "requested"; on = and_(M.KV.ns == GC_NS, M.KV.key == M.User.id)
+    teens = lambda *cols: select(*cols).select_from(M.User).outerjoin(M.KV, on).where(M.User.profile["teen"].as_boolean() == True)      # noqa: E712, E731
+    n = dict(db.execute(teens(st, func.count()).group_by(st)).all()); q = teens(M.User, M.KV.value)
+    if status: q = q.where(st == status)
+    rows = db.execute(q.order_by(case((asked, 0), else_=1), case((asked, kv_ms("requestedAt")), else_=-M.User.created_at), M.User.id).limit(200)).all()      # a code was sent and nobody answered: the longest wait first
+    return {"items": [{"id": u.id, "handle": u.handle, "name": u.name, **gc_json(db, u, dict(v or {}))} for u, v in rows], "counts": {k: n.get(k, 0) for k in ("none", "requested", "granted", "revoked")}}
 
 class GuardianAdminIn(BaseModel):
     action: str = Field(pattern=r"^(grant|revoke)$"); note: str = Field(min_length=3, max_length=300)  # e.g. how the guardian was verified

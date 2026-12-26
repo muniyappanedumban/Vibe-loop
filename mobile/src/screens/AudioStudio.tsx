@@ -15,7 +15,7 @@ import { Ev } from '../lib/motionEvent';
 import { View, Text, Pressable, ActivityIndicator } from 'react-native';
 import { useAudioRecorder, RecordingPresets, AudioModule, useAudioRecorderState } from 'expo-audio';
 import { C } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Field, useToast } from '../components/UI';
+import { Screen, Header, Card, Btn, Chip, Field, LoadState, useToast } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { AudioPlayer } from '../components/AudioPlayer';
 import { call } from '../lib/api';
@@ -50,17 +50,18 @@ export function AudioStudio() {
 }
 
 function Library({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
-  const [q, setQ] = useState(''); const [items, setItems] = useState<Sound[]>([]); const [busy, setBusy] = useState(false);
+  const [q, setQ] = useState(''); const [items, setItems] = useState<Sound[]>([]); const [busy, setBusy] = useState(false); const [bad, setBad] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null); const pick = useSoundPick(); const [hot, setHot] = useState<Sound[]>([]);
   // VibeReach SN2: real trending (last 7 days of public posts, growth-boosted) from GET /sounds/trending
   useEffect(() => { call<{ items: Sound[] }>('GET', '/sounds/trending?days=7&limit=10').then(r => setHot(r.items)).catch(() => setHot([])); }, []);
   const nearOn = useConfig(x => (x.cfg.features as any).soundsNearMe === true); const [near, setNear] = useState<Sound[]>([]);      // popular in my state (STUDIO-020)
   useEffect(() => { if (nearOn) call<{ items: Sound[] }>('GET', '/sounds/trending?days=7&limit=10&near=true').then(r => setNear(r.items)).catch(() => setNear([])); else setNear([]); }, [nearOn]);
+  const turn = useRef(0);
   const load = async (query: string) => {
-    setBusy(true);
-    try { const r = await call<{ items: Sound[] }>('GET', `/sounds${query.trim() ? `?q=${encodeURIComponent(query.trim())}` : ''}`); setItems(r.items); }
-    catch (e: any) { show(e?.message ?? 'Could not load sounds', 'err'); }
-    finally { setBusy(false); }
+    const mine = ++turn.current; setBusy(true); setBad(null);      // a slow answer to the words before never replaces the newer one
+    try { const r = await call<{ items: Sound[] }>('GET', `/sounds${query.trim() ? `?q=${encodeURIComponent(query.trim())}` : ''}`); if (mine === turn.current) setItems(r.items); }
+    catch (e: any) { if (mine === turn.current) setBad(e?.message ?? 'Could not load sounds'); }
+    finally { if (mine === turn.current) setBusy(false); }
   };
   useEffect(() => { load(''); }, []);
   const t = useRef<any>(null);
@@ -101,7 +102,8 @@ function Library({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
       </>) : null}
       <Text style={{ color: C.inkSoft, fontWeight: '700', marginTop: 14, marginBottom: 8, fontSize: vfs(12) }}>{q.trim() ? 'RESULTS' : 'MOST USED'}</Text>
       {busy && !items.length ? <ListLoading /> : null}
-      {!busy && !items.length ? <><EmptyArt k="both.r132_screen_audio_library_empty_art" icon="music" /><Text style={{ color: C.inkSoft }}>{q.trim() ? 'No sounds match that.' : 'No sounds yet. Record one to start the library.'}</Text></> : null}
+      {!busy && bad ? <LoadState err={bad} onRetry={() => load(q)} /> : null}
+      {!busy && !bad && !items.length ? <><EmptyArt k="both.r132_screen_audio_library_empty_art" icon="music" /><Text style={{ color: C.inkSoft }}>{q.trim() ? 'No sounds match that.' : 'No sounds yet. Record one to start the library.'}</Text></> : null}
       {items.map(s => renderSound(s))}
       <SoundRights />
     </View>
@@ -207,7 +209,7 @@ function RightsForm({ d, set }: { d: Decl; set: (d: Decl) => void }) {
       {d.kind === 'licensed' || d.kind === 'permission' ? <Field placeholder={$t("app.screens.AudioStudio.licence_name_e_g_cc_by_4_0_or_your_licen", "Licence name (e.g. CC BY 4.0, or your licence)")} value={d.licenseName} onChangeText={v => set({ ...d, licenseName: v })} maxLength={120} /> : null}
       {d.kind === 'permission' ? <Field placeholder={$t("app.screens.AudioStudio.where_the_permission_is_recorded_link_or", "Where the permission is recorded (link or reference)")} value={d.evidenceRef} onChangeText={v => set({ ...d, evidenceRef: v })} maxLength={300} autoCapitalize="none" /> : null}
       <Field placeholder={$t("app.screens.AudioStudio.in_a_sentence_who_made_it_and_how_you_ca", "In a sentence: who made it and how you can use it")} value={d.statement} onChangeText={v => set({ ...d, statement: v })} maxLength={2000} multiline />
-      <Pressable onPress={() => set({ ...d, agree: !d.agree })} accessibilityRole="checkbox" accessibilityState={{ checked: d.agree }} aria-checked={d.agree} style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 6 }}>
+      <Pressable hitSlop={{ top: 10, bottom: 10, left: 12, right: 12 }} onPress={() => set({ ...d, agree: !d.agree })} accessibilityRole="checkbox" accessibilityState={{ checked: d.agree }} aria-checked={d.agree} style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 6 }}>
         <View style={{ width: 20, height: 20, borderRadius: 6, borderWidth: 2, borderColor: C.violet, backgroundColor: d.agree ? C.violet : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{d.agree ? <Icon name="check" size={12} color="#fff" /> : null}</View>
         <Text style={{ flex: 1, color: C.inkSoft, fontSize: vfs(12) }}>{$t("app.screens.AudioStudio.this_is_true_sounds_are_checked_before_o", "This is true. Sounds are checked before others can use them; non-commercial or no-derivatives licences (CC BY-NC / BY-ND) aren't accepted.")}</Text>
       </Pressable>

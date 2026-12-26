@@ -5,7 +5,7 @@ Admin switches (User App Settings → Global):
   security.newDeviceAlerts  push + activity entry when an account signs in on a device it hasn't used before
   security.sessionList      users can see and sign out their devices
 """
-import base64, hashlib, hmac, secrets, struct, time
+import base64, hashlib, hmac, re, secrets, struct, time
 from urllib.parse import quote
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, Request, Header
@@ -24,6 +24,9 @@ router = APIRouter()
 from .perms import perm
 from .stepup import require_step_up
 STAFF = perm("security")
+from .config_resolver import BASE as _BASE  # noqa: E402
+from .feature_registry import META as _META  # noqa: E402
+_BASE["features"].setdefault("activityChanges", False); _META["activityChanges"] = ("core", "vibeloop8", "normal", [])      # 26 Dec UX gap 14: profile and settings changes in My activity
 MFA_TICKET_SEC = 300
 RECOVERY_COUNT = 10
 
@@ -141,11 +144,40 @@ def _peppered(pin: str) -> str:
 def event(db: Session, u: M.User, kind: str, detail: str = "", ip: str = ""):
     db.add(M.SecurityEvent(user_id=u.id, kind=kind, detail=detail[:300], ip=mask_ip(ip) if ip else ""))
 
+ANDROID = {21: "5", 22: "5.1", 23: "6", 24: "7", 25: "7.1", 26: "8", 27: "8.1", 28: "9", 29: "10", 30: "11", 31: "12", 32: "12", 33: "13", 34: "14", 35: "15", 36: "16", 37: "17"}
+def plain_device(name: str | None) -> str:
+    """Apps up to Dec 2026 send the number programmers use ("V2058 (Android 33)"), and older rows keep it: the owner knows the phone as Android 13."""
+    return re.sub(r"\(Android (\d\d)\)", lambda m: f"(Android {ANDROID.get(int(m[1]), m[1])})", name or "")
+
+# What a change is called in My activity: words only, never the value. The app says each word in the person's language.
+_PROFILE_WORDS = {"name": "name", "social_bio": "bio", "chat_bio": "bio", "avatar_social": "photo", "avatar_chat": "photo", "cover": "cover", "profile_video": "photo",
+                  "links": "links", "tagline": "bio", "pronouns": "bio", "state": "place", "country": "place", "city": "place",
+                  "social_private": "privacy", "last_seen_visible": "privacy", "who_can_message": "privacy", "chat_read_receipts": "privacy", "hidden": "privacy"}
+CHANGE_MERGE_MS = 10 * 60_000      # several saves close together are one line
+
+def change_word(kind: str, key: str) -> str:
+    k = str(key)
+    if kind == "profile_change": return _PROFILE_WORDS.get(k, "other")
+    low = k.lower()
+    return "bio" if low == "bio" else "privacy" if "privacy" in low or "private" in low else "notifications" if "notif" in low or "push" in low or "quiet" in low else "language" if low.startswith("lang") else "other"
+
+def changed(db: Session, u: M.User, kind: str, keys) -> None:
+    """A profile or settings save, for My activity beside the sign-ins (features.activityChanges, OFF). No new table: one security_events row;
+    saves within CHANGE_MERGE_MS join the line before. The caller commits."""
+    from .realtime import feature
+    if kind not in ("profile_change", "settings_change") or not feature(db, u, "activityChanges"): return
+    words = {change_word(kind, k) for k in keys or ()}
+    if not words: return
+    last = db.scalar(select(M.SecurityEvent).where(M.SecurityEvent.user_id == u.id).order_by(M.SecurityEvent.at.desc(), M.SecurityEvent.id.desc()).limit(1))
+    if last and last.kind == kind and M.now_ms() - (last.at or 0) < CHANGE_MERGE_MS:
+        last.detail = ",".join(sorted(set(filter(None, (last.detail or "").split(","))) | words))[:300]; last.at = M.now_ms(); return
+    event(db, u, kind, ",".join(sorted(words)))
+
 def device_of(req: Request) -> tuple[str, str]:
     did = (req.headers.get("x-device-id") or "").strip()[:64]
     name = (req.headers.get("x-device-name") or req.headers.get("user-agent") or "Unknown device").strip()[:120]
     if not did: did = "ua-" + hashlib.sha256(name.encode()).hexdigest()[:24]
-    return did, name
+    return did, plain_device(name)
 
 def start_session(db: Session, u: M.User, req: Request, how: str, proved: bool = False, stay: bool = False) -> str:
     """Create the session row, log the sign-in, alert on a new device. Returns the access token. Caller commits.
@@ -288,13 +320,15 @@ def mfa_new_codes(b: CodeIn, req: Request, u: M.User = Depends(current_user), db
 
 # ---------- sessions ----------
 def session_json(s: M.AuthSession, cur: str | None) -> dict:
-    return {"id": s.id, "device": s.device_name, "ip": s.ip, "createdAt": s.created_at, "lastSeen": s.last_seen, "current": s.id == cur}
+    return {"id": s.id, "device": plain_device(s.device_name), "ip": s.ip, "createdAt": s.created_at, "lastSeen": s.last_seen, "current": s.id == cur}
 
 @router.get("/me/sessions")
 def my_sessions(u: M.User = Depends(current_user), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
     if not ua(db, "security.sessionList"): raise HTTPException(403, "Device list is turned off")
     rows = db.scalars(select(M.AuthSession).where(M.AuthSession.user_id == u.id, M.AuthSession.revoked_at == None).order_by(M.AuthSession.last_seen.desc()).limit(50)).all()  # noqa: E711
-    return {"items": [session_json(s, sid) for s in rows]}
+    from .trusted_devices import TRUSTED, on as offered, trusted
+    keep = set(trusted(u)) if offered(db, TRUSTED) else None      # only while trusting a device is offered, and only for a device that can be told apart
+    return {"items": [{**session_json(s, sid), **({"trusted": s.device_id in keep} if keep is not None and s.device_id else {})} for s in rows]}
 
 @router.delete("/me/sessions/{ses_id}")
 def revoke_session(ses_id: str, req: Request, u: M.User = Depends(current_user), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
@@ -332,7 +366,7 @@ def logout(b: LogoutIn | None = None, u: M.User = Depends(current_user), sid: st
 @router.get("/me/security-events")
 def my_events(limit: int = 50, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     rows = db.scalars(select(M.SecurityEvent).where(M.SecurityEvent.user_id == u.id).order_by(M.SecurityEvent.at.desc()).limit(max(1, min(limit, 200)))).all()
-    return {"items": [{"id": e.id, "at": e.at, "kind": "Wrong password" if e.kind == "password_wrong" else e.kind, "detail": e.detail, "ip": e.ip} for e in rows]}
+    return {"items": [{"id": e.id, "at": e.at, "kind": "Wrong password" if e.kind == "password_wrong" else e.kind, "detail": plain_device(e.detail), "ip": e.ip} for e in rows]}
 
 # ---------- admin ----------
 def looked(db: Session, a: M.User, what: str, uid: str) -> None:
@@ -384,6 +418,34 @@ def admin_revoke_all(uid: str, a: M.User = Depends(STAFF), db: Session = Depends
     u.token_version = (u.token_version or 0) + 1
     event(db, u, "sessions_revoked", f"by staff {a.handle}"); audit(db, a.handle, "security.sessions_revoke", uid); db.commit()
     return {"ok": True}
+
+class EndOne(BaseModel): reason: str = Field(min_length=5, max_length=300)
+@router.post("/admin/users/{uid}/sessions/{ses_id}/end")
+def admin_end_one(uid: str, ses_id: str, b: EndOne, a: M.User = Depends(STAFF), db: Session = Depends(get_db), _s=Depends(require_step_up("admin_change", always=True))):
+    """One device only; the others stay signed in. The person sees it in their own list of events."""
+    u = db.get(M.User, uid)
+    if not u: raise HTTPException(404, "No such user")
+    _may_touch(a, u)
+    from .session_end import end
+    if not end(db, uid, [ses_id]): raise HTTPException(404, "This device is signed out already")
+    event(db, u, "session_revoked", f"by staff {a.handle}"); audit(db, a.handle, "security.session_end", f"{uid}: {b.reason.strip()}"); db.commit()
+    return {"ok": True}
+
+@router.get("/admin/staff/sign-ins")
+def staff_sign_ins(a: M.User = Depends(perm("security.read")), db: Session = Depends(get_db)):
+    """Everybody with a staff role: the second step, the devices that are signed in, the last sign-in and failed tries. Only the owner sees the owner's devices."""
+    from .perms import STAFF_ROLES
+    from .user_app import setting
+    from .staff_news import failed_tries
+    from .staff_security import _owner_or_security
+    _owner_or_security(a); S = M.AuthSession; most = 300
+    people = list(db.scalars(select(M.User).where(M.User.role.in_(STAFF_ROLES)).order_by(M.User.name, M.User.id).limit(most + 1))); more = len(people) > most; people = people[:most]; ids = [p.id for p in people]
+    last = dict(db.execute(select(S.user_id, func.max(S.created_at)).where(S.user_id.in_(ids)).group_by(S.user_id)).all()); bad = failed_tries(db, ids, M.now_ms() - 30 * 86_400_000); open_: dict[str, list] = {}
+    for s in db.scalars(select(S).where(S.user_id.in_(ids), S.revoked_at.is_(None)).order_by(S.last_seen.desc()).limit(3000)): open_.setdefault(s.user_id, []).append(session_json(s, None))
+    from .security import audit as kept
+    kept(db, a.handle, "staff.signins.view", f"{len(ids)} people"); db.commit()
+    return {"stepNeeded": bool(setting(db, "security.staffMfaRequired", a)), "more": more, "items": [{"id": p.id, "name": p.name, "handle": p.handle, "role": p.role, "suspended": bool(p.suspended), "twoFactor": bool(p.totp_secret), "last": last.get(p.id), "failed30": bad.get(p.id, 0),
+             "hidden": (hide := p.role == "owner" and a.role != "owner"), "devices": [] if hide else open_.get(p.id, [])[:20], "canEnd": a.role == "owner"} for p in people]}
 
 
 class PinIn(BaseModel): pin: str = Field(pattern=r"^\d{6}$"); password: str = Field(min_length=1, max_length=200)

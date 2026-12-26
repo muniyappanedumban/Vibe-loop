@@ -31,4 +31,6 @@ paths = [
 # Matched against the secret value only (dotted lowercase place name, e.g. glow.r72_live_zoom): a real key with case or digits is still reported.
 regexes = [
   '''^[a-z]+\.[a-z0-9_.]+$''',
+  # The same kind of name in the effects list (backend/app/data/effects.json, mobile/src/lib/effects/3d.json): "3d.badge_spin" begins with a digit (reviewed by vibeloop1, 26 Dec 2026). Only small letters and _ : anything with capitals or digits is still reported.
+  '''^3d\.[a-z_]+$''',
 ]

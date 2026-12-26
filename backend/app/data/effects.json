@@ -1,0 +1,4546 @@
+{
+ "about": "LoopVib effects engine (owner yes 26 Dec). Every family plays in 18 presets: 3 speeds x 3 strengths x 2 feels. n = the phone's movement (t 0..1; tx ty in steps of 9 px x strength; r rx ry in degrees x strength; s sx sy added to 1 x strength; a key ending in ! is not scaled; o = how visible). kf = the owner's web keyframe, web = the in-app web keyframe (effects.css). Ready movements come from motion_presets.py.",
+ "presets": {
+  "speed": [
+   [
+    "slow",
+    1.7
+   ],
+   [
+    "base",
+    1
+   ],
+   [
+    "fast",
+    0.55
+   ]
+  ],
+  "strength": [
+   [
+    "soft",
+    0.55
+   ],
+   [
+    "mid",
+    1
+   ],
+   [
+    "bold",
+    1.8
+   ]
+  ],
+  "feel": [
+   [
+    "smooth",
+    "cubic-bezier(.4,0,.2,1)"
+   ],
+   [
+    "spring",
+    "cubic-bezier(.34,1.56,.64,1)"
+   ]
+  ]
+ },
+ "groups": [
+  [
+   "motion",
+   "Motion"
+  ],
+  [
+   "reveal",
+   "Reveal"
+  ],
+  [
+   "vibe",
+   "Sound and vibe"
+  ],
+  [
+   "loading",
+   "Loading"
+  ],
+  [
+   "touch",
+   "Touch"
+  ],
+  [
+   "ambient",
+   "Ambient"
+  ],
+  [
+   "feedback",
+   "Feedback"
+  ],
+  [
+   "3d",
+   "3D"
+  ],
+  [
+   "kit",
+   "Motion kit"
+  ]
+ ],
+ "sides": [
+  [
+   "glow",
+   "Glow"
+  ],
+  [
+   "hush",
+   "Hush"
+  ],
+  [
+   "ads",
+   "Ads Manager"
+  ],
+  [
+   "shop",
+   "Shop"
+  ],
+  [
+   "lift",
+   "Lift"
+  ],
+  [
+   "raji",
+   "RAJI"
+  ],
+  [
+   "web",
+   "Web app"
+  ]
+ ],
+ "named": [
+  [
+   "fx_001_float",
+   "Float",
+   "motion.float"
+  ],
+  [
+   "fx_002_breathe",
+   "Breathe",
+   "motion.breathe"
+  ],
+  [
+   "fx_003_orbit",
+   "Orbit",
+   "motion.spin"
+  ],
+  [
+   "fx_004_wobble",
+   "Wobble",
+   "motion.wobble"
+  ],
+  [
+   "fx_005_bounce",
+   "Bounce",
+   "motion.bounce"
+  ],
+  [
+   "fx_006_flip",
+   "Flip",
+   "motion.flip_y"
+  ],
+  [
+   "fx_007_rise_in",
+   "Rise in",
+   "reveal.rise_in"
+  ],
+  [
+   "fx_008_wipe",
+   "Wipe",
+   "reveal.wipe"
+  ],
+  [
+   "fx_009_blur_in",
+   "Blur in",
+   "reveal.blur_in"
+  ],
+  [
+   "fx_010_stagger_letters",
+   "Stagger letters",
+   "reveal.stagger_letters"
+  ],
+  [
+   "fx_011_scale_pop",
+   "Scale pop",
+   "reveal.scale_in"
+  ],
+  [
+   "fx_012_unfold",
+   "Unfold",
+   "reveal.unfold"
+  ],
+  [
+   "fx_013_equalizer",
+   "Equalizer",
+   "vibe.equalizer"
+  ],
+  [
+   "fx_014_pulse_rings",
+   "Pulse rings",
+   "vibe.pulse_rings"
+  ],
+  [
+   "fx_015_waveform",
+   "Waveform",
+   "vibe.waveform"
+  ],
+  [
+   "fx_016_heartbeat",
+   "Heartbeat",
+   "vibe.heartbeat"
+  ],
+  [
+   "fx_017_vinyl_spin",
+   "Vinyl spin",
+   "vibe.vinyl_spin"
+  ],
+  [
+   "fx_018_scrub_bar",
+   "Scrub bar",
+   "vibe.scrub"
+  ],
+  [
+   "fx_019_spinner",
+   "Spinner",
+   "loading.spinner"
+  ],
+  [
+   "fx_020_skeleton_shimmer",
+   "Skeleton shimmer",
+   "loading.skeleton_shimmer"
+  ],
+  [
+   "fx_021_dot_jump",
+   "Dot jump",
+   "loading.dot_jump"
+  ],
+  [
+   "fx_022_indeterminate_bar",
+   "Indeterminate bar",
+   "loading.indeterminate"
+  ],
+  [
+   "fx_023_morph_loader",
+   "Morph loader",
+   "loading.morph"
+  ],
+  [
+   "fx_024_blink",
+   "Blink",
+   "loading.blink"
+  ],
+  [
+   "fx_025_lift",
+   "Lift",
+   "touch.lift"
+  ],
+  [
+   "fx_026_letter_spread",
+   "Letter spread",
+   "touch.letter_spread"
+  ],
+  [
+   "fx_027_card_flip",
+   "Card flip",
+   "touch.flip"
+  ],
+  [
+   "fx_028_glow",
+   "Glow",
+   "touch.glow"
+  ],
+  [
+   "fx_029__d_tilt",
+   "3D tilt",
+   "touch.tilt_3d"
+  ],
+  [
+   "fx_030_shine_sweep",
+   "Shine sweep",
+   "touch.shine_sweep"
+  ],
+  [
+   "fx_031_aurora",
+   "Aurora",
+   "ambient.aurora"
+  ],
+  [
+   "fx_032_film_grain",
+   "Film grain",
+   "ambient.film_grain"
+  ],
+  [
+   "fx_033_scanline",
+   "Scanline",
+   "ambient.scanline"
+  ],
+  [
+   "fx_034_rising_particles",
+   "Rising particles",
+   "ambient.rising_particles"
+  ],
+  [
+   "fx_035_grid_pan",
+   "Grid pan",
+   "ambient.grid_pan"
+  ],
+  [
+   "fx_036_light_sweep",
+   "Light sweep",
+   "ambient.light_sweep"
+  ],
+  [
+   "fx_037_error_shake",
+   "Error shake",
+   "feedback.error_shake"
+  ],
+  [
+   "fx_038_success_pop",
+   "Success pop",
+   "feedback.success_pop"
+  ],
+  [
+   "fx_039_toast",
+   "Toast",
+   "feedback.toast"
+  ],
+  [
+   "fx_040_badge_ping",
+   "Badge ping",
+   "feedback.badge_ping"
+  ],
+  [
+   "fx_041_confetti",
+   "Confetti",
+   "feedback.confetti"
+  ],
+  [
+   "fx_042_heart_beat",
+   "Heart beat",
+   "feedback.heart_beat"
+  ]
+ ],
+ "ads": {
+  "entrance": [
+   "fx_007_rise_in",
+   "fx_008_wipe",
+   "fx_009_blur_in",
+   "fx_011_scale_pop",
+   "fx_012_unfold",
+   "reveal.slide_in",
+   "reveal.zoom_blur",
+   "3d.perspective_rise",
+   "3d.door_swing",
+   "3d.cover_flow"
+  ],
+  "highlight": [
+   "fx_030_shine_sweep",
+   "fx_036_light_sweep",
+   "fx_031_aurora",
+   "fx_002_breathe",
+   "fx_001_float",
+   "fx_028_glow",
+   "fx_034_rising_particles",
+   "ambient.glow_pulse",
+   "3d.glass_tilt",
+   "3d.float_depth"
+  ]
+ },
+ "places": {
+  "glow.unseen_ring": {
+   "fx": "fx_014_pulse_rings"
+  },
+  "glow.live_badge_discover": {
+   "fx": "fx_002_breathe"
+  },
+  "glow.grid_load": {
+   "fx": "fx_007_rise_in"
+  },
+  "glow.explore_grid": {
+   "fx": "fx_007_rise_in"
+  },
+  "glow.like_on_flick": {
+   "fx": "fx_042_heart_beat"
+  },
+  "glow.loading_flick": {
+   "fx": "fx_020_skeleton_shimmer"
+  },
+  "glow.verified_badge": {
+   "fx": "fx_030_shine_sweep"
+  },
+  "glow.follow_button": {
+   "fx": "fx_025_lift"
+  },
+  "glow.r72_glow_live_new_follower_toast": {
+   "fx": "fx_039_toast"
+  },
+  "glow.r72_discover_search_explore_tile_hover_lift": {
+   "fx": "fx_025_lift"
+  },
+  "glow.r72_glow_feed_card_tilt_on_scroll": {
+   "fx": "3d.tilt_on_scroll"
+  },
+  "hush.online_dot": {
+   "fx": "fx_002_breathe"
+  },
+  "hush.r72_hush_messages_new_messages_divider": {
+   "fx": "fx_009_blur_in"
+  },
+  "hush.voice_playback": {
+   "fx": "fx_015_waveform"
+  },
+  "hush.photo_send": {
+   "fx": "3d.chat_bubble_pop"
+  },
+  "hush.r72_hush_safety_privacy_setting_row_confirm_tick": {
+   "fx": "fx_038_success_pop"
+  },
+  "both.intro_typing": {
+   "fx": "fx_021_dot_jump"
+  },
+  "glow.r72_kiosk_shop_paid_files_wishlist_heart_fill": {
+   "fx": "fx_042_heart_beat"
+  },
+  "glow.promo_banner": {
+   "fx": "fx_034_rising_particles"
+  },
+  "ads.r72_ads_manager_web_creatives_panels_rise": {
+   "fx": "fx_012_unfold"
+  },
+  "ads.r72_ads_manager_web_spend_pacing_bar": {
+   "fx": "fx_018_scrub_bar"
+  },
+  "ads.r72_ads_manager_web_validation_jump_scroll": {
+   "fx": "fx_037_error_shake"
+  }
+ },
+ "families": [
+  {
+   "key": "motion.float",
+   "name": "Float",
+   "group": "motion",
+   "play": "loop",
+   "ms": 2400,
+   "n": {
+    "ty": [
+     [
+      0,
+      -1
+     ],
+     [
+      0.5,
+      1
+     ],
+     [
+      1,
+      -1
+     ]
+    ]
+   },
+   "kf": "k_float",
+   "look": "box",
+   "heavy": false,
+   "web": "kn_motion_float"
+  },
+  {
+   "key": "motion.float_x",
+   "name": "Float X",
+   "group": "motion",
+   "play": "loop",
+   "ms": 2400,
+   "n": {
+    "tx": [
+     [
+      0,
+      -1
+     ],
+     [
+      0.5,
+      1
+     ],
+     [
+      1,
+      -1
+     ]
+    ]
+   },
+   "kf": "k_floatx",
+   "look": "box",
+   "heavy": false,
+   "web": "kn_motion_float_x"
+  },
+  {
+   "key": "motion.breathe",
+   "name": "Breathe",
+   "group": "motion",
+   "play": "loop",
+   "ms": 2400,
+   "n": {
+    "s": [
+     [
+      0,
+      0
+     ],
+     [
+      0.5,
+      0.06
+     ],
+     [
+      1,
+      0
+     ]
+    ]
+   },
+   "kf": "k_breathe",
+   "look": "ball",
+   "heavy": false,
+   "web": "kn_motion_breathe"
+  },
+  {
+   "key": "motion.spin",
+   "name": "Spin",
+   "group": "motion",
+   "play": "loop",
+   "ms": 2400,
+   "n": {
+    "r!": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      360
+     ]
+    ]
+   },
+   "kf": "k_spin",
+   "look": "box",
+   "turns": true,
+   "linear": true,
+   "heavy": false,
+   "web": "kn_motion_spin"
+  },
+  {
+   "key": "motion.spin_reverse",
+   "name": "Spin Reverse",
+   "group": "motion",
+   "play": "loop",
+   "ms": 2400,
+   "n": {
+    "r!": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      -360
+     ]
+    ]
+   },
+   "kf": "k_spinr",
+   "look": "box",
+   "turns": true,
+   "linear": true,
+   "heavy": false,
+   "web": "kn_motion_spin_reverse"
+  },
+  {
+   "key": "motion.wobble",
+   "name": "Wobble",
+   "group": "motion",
+   "play": "loop",
+   "ms": 2400,
+   "n": {
+    "r": [
+     [
+      0,
+      -4
+     ],
+     [
+      0.5,
+      4
+     ],
+     [
+      1,
+      -4
+     ]
+    ]
+   },
+   "kf": "k_wobble",
+   "look": "box",
+   "heavy": false,
+   "web": "kn_motion_wobble"
+  },
+  {
+   "key": "motion.bounce",
+   "name": "Bounce",
+   "group": "motion",
+   "play": "loop",
+   "ms": 2400,
+   "n": {
+    "ty": [
+     [
+      0,
+      0
+     ],
+     [
+      0.42,
+      -2.4
+     ],
+     [
+      0.58,
+      0
+     ],
+     [
+      0.74,
+      -0.7
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "sy": [
+     [
+      0,
+      0
+     ],
+     [
+      0.42,
+      0.05
+     ],
+     [
+      0.58,
+      -0.12
+     ],
+     [
+      0.74,
+      0
+     ],
+     [
+      1,
+      0
+     ]
+    ]
+   },
+   "kf": "k_bounce",
+   "look": "ball",
+   "heavy": false,
+   "web": "kn_motion_bounce"
+  },
+  {
+   "key": "motion.flip_y",
+   "name": "Flip Y",
+   "group": "motion",
+   "play": "loop",
+   "ms": 2400,
+   "n": {
+    "ry!": [
+     [
+      0,
+      0
+     ],
+     [
+      0.42,
+      0
+     ],
+     [
+      0.58,
+      360
+     ],
+     [
+      1,
+      360
+     ]
+    ]
+   },
+   "kf": "k_flip",
+   "look": "box",
+   "turns": true,
+   "heavy": false,
+   "web": "kn_motion_flip_y"
+  },
+  {
+   "key": "motion.flip_x",
+   "name": "Flip X",
+   "group": "motion",
+   "play": "loop",
+   "ms": 2400,
+   "n": {
+    "rx!": [
+     [
+      0,
+      0
+     ],
+     [
+      0.42,
+      0
+     ],
+     [
+      0.58,
+      360
+     ],
+     [
+      1,
+      360
+     ]
+    ]
+   },
+   "kf": "k_flipx",
+   "look": "box",
+   "turns": true,
+   "heavy": false,
+   "web": "kn_motion_flip_x"
+  },
+  {
+   "key": "motion.swing",
+   "name": "Swing",
+   "group": "motion",
+   "play": "loop",
+   "ms": 2400,
+   "n": {
+    "r": [
+     [
+      0,
+      0
+     ],
+     [
+      0.25,
+      6
+     ],
+     [
+      0.75,
+      -6
+     ],
+     [
+      1,
+      0
+     ]
+    ]
+   },
+   "kf": "k_swing",
+   "look": "box",
+   "heavy": false,
+   "web": "kn_motion_swing"
+  },
+  {
+   "key": "motion.jelly",
+   "name": "Jelly",
+   "group": "motion",
+   "play": "loop",
+   "ms": 2400,
+   "n": {
+    "sx": [
+     [
+      0,
+      0
+     ],
+     [
+      0.3,
+      0.12
+     ],
+     [
+      0.6,
+      -0.08
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "sy": [
+     [
+      0,
+      0
+     ],
+     [
+      0.3,
+      -0.1
+     ],
+     [
+      0.6,
+      0.12
+     ],
+     [
+      1,
+      0
+     ]
+    ]
+   },
+   "kf": "k_jelly",
+   "look": "box",
+   "heavy": false,
+   "web": "kn_motion_jelly"
+  },
+  {
+   "key": "motion.pendulum",
+   "name": "Pendulum",
+   "group": "motion",
+   "play": "loop",
+   "ms": 2400,
+   "n": {
+    "r": [
+     [
+      0,
+      -9
+     ],
+     [
+      0.5,
+      9
+     ],
+     [
+      1,
+      -9
+     ]
+    ]
+   },
+   "kf": "k_pendulum",
+   "look": "box",
+   "heavy": false,
+   "web": "kn_motion_pendulum"
+  },
+  {
+   "key": "motion.zigzag",
+   "name": "Zigzag",
+   "group": "motion",
+   "play": "loop",
+   "ms": 2400,
+   "n": {
+    "tx": [
+     [
+      0,
+      -1
+     ],
+     [
+      0.25,
+      0
+     ],
+     [
+      0.5,
+      1
+     ],
+     [
+      0.75,
+      0
+     ],
+     [
+      1,
+      -1
+     ]
+    ],
+    "ty": [
+     [
+      0,
+      0
+     ],
+     [
+      0.25,
+      -1
+     ],
+     [
+      0.5,
+      0
+     ],
+     [
+      0.75,
+      1
+     ],
+     [
+      1,
+      0
+     ]
+    ]
+   },
+   "kf": "k_zigzag",
+   "look": "ball",
+   "heavy": false,
+   "web": "kn_motion_zigzag"
+  },
+  {
+   "key": "reveal.rise_in",
+   "name": "Rise In",
+   "group": "reveal",
+   "play": "in",
+   "ms": 480,
+   "n": {
+    "ty": [
+     [
+      0,
+      2.4
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "o": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "kf": "k_rise",
+   "look": "text",
+   "heavy": false,
+   "web": "kn_reveal_rise_in"
+  },
+  {
+   "key": "reveal.drop_in",
+   "name": "Drop In",
+   "group": "reveal",
+   "play": "in",
+   "ms": 480,
+   "n": {
+    "ty": [
+     [
+      0,
+      -2.4
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "o": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "kf": "k_drop",
+   "look": "text",
+   "heavy": false,
+   "web": "kn_reveal_drop_in"
+  },
+  {
+   "key": "reveal.slide_in",
+   "name": "Slide In",
+   "group": "reveal",
+   "play": "in",
+   "ms": 480,
+   "n": {
+    "tx": [
+     [
+      0,
+      -3
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "o": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "kf": "k_slidein",
+   "look": "text",
+   "heavy": false,
+   "web": "kn_reveal_slide_in"
+  },
+  {
+   "key": "reveal.wipe",
+   "name": "Wipe",
+   "group": "reveal",
+   "play": "in",
+   "ms": 520,
+   "n": {
+    "sx!": [
+     [
+      0,
+      0.05
+     ],
+     [
+      1,
+      1
+     ]
+    ],
+    "o": [
+     [
+      0,
+      0.3
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "kf": "k_wipe",
+   "look": "text",
+   "origin": "left",
+   "heavy": false,
+   "web": "kn_reveal_wipe"
+  },
+  {
+   "key": "reveal.wipe_vertical",
+   "name": "Wipe Vertical",
+   "group": "reveal",
+   "play": "in",
+   "ms": 520,
+   "n": {
+    "sy!": [
+     [
+      0,
+      0.05
+     ],
+     [
+      1,
+      1
+     ]
+    ],
+    "o": [
+     [
+      0,
+      0.3
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "kf": "k_wipev",
+   "look": "text",
+   "origin": "top",
+   "heavy": false,
+   "web": "kn_reveal_wipe_vertical"
+  },
+  {
+   "key": "reveal.blur_in",
+   "name": "Blur In",
+   "group": "reveal",
+   "play": "in",
+   "ms": 520,
+   "n": {
+    "s": [
+     [
+      0,
+      0.06
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "o": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "kf": "k_blurin",
+   "look": "text",
+   "heavy": false,
+   "web": "kn_reveal_blur_in"
+  },
+  {
+   "key": "reveal.scale_in",
+   "name": "Scale In",
+   "group": "reveal",
+   "play": "in",
+   "ms": 420,
+   "n": {
+    "s!": [
+     [
+      0,
+      0.6
+     ],
+     [
+      0.7,
+      1.04
+     ],
+     [
+      1,
+      1
+     ]
+    ],
+    "o": [
+     [
+      0,
+      0
+     ],
+     [
+      0.4,
+      1
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "kf": "k_scalein",
+   "look": "pill",
+   "heavy": false,
+   "web": "kn_reveal_scale_in"
+  },
+  {
+   "key": "reveal.unfold",
+   "name": "Unfold",
+   "group": "reveal",
+   "play": "in",
+   "ms": 520,
+   "n": {
+    "sy!": [
+     [
+      0,
+      0.05
+     ],
+     [
+      1,
+      1
+     ]
+    ],
+    "o": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "kf": "k_unfold",
+   "look": "card",
+   "origin": "top",
+   "heavy": false,
+   "web": "kn_reveal_unfold"
+  },
+  {
+   "key": "reveal.roll_in",
+   "name": "Roll In",
+   "group": "reveal",
+   "play": "in",
+   "ms": 620,
+   "n": {
+    "tx": [
+     [
+      0,
+      -3
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "r!": [
+     [
+      0,
+      -180
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "o": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "kf": "k_rollin",
+   "look": "text",
+   "heavy": false,
+   "web": "kn_reveal_roll_in"
+  },
+  {
+   "key": "reveal.zoom_blur",
+   "name": "Zoom Blur",
+   "group": "reveal",
+   "play": "in",
+   "ms": 560,
+   "n": {
+    "s!": [
+     [
+      0,
+      1.5
+     ],
+     [
+      1,
+      1
+     ]
+    ],
+    "o": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "kf": "k_zoomblur",
+   "look": "text",
+   "heavy": false,
+   "web": "kn_reveal_zoom_blur"
+  },
+  {
+   "key": "reveal.stagger_letters",
+   "name": "Stagger Letters",
+   "group": "reveal",
+   "play": "in",
+   "ms": 560,
+   "n": {
+    "ty": [
+     [
+      0,
+      1.2
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "sx": [
+     [
+      0,
+      -0.06
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "o": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "kf": "k_rise",
+   "look": "text",
+   "heavy": false,
+   "web": "kn_reveal_stagger_letters"
+  },
+  {
+   "key": "vibe.equalizer",
+   "name": "Equalizer",
+   "group": "vibe",
+   "play": "loop",
+   "ms": 900,
+   "n": {
+    "sy!": [
+     [
+      0,
+      0.82
+     ],
+     [
+      0.5,
+      1
+     ],
+     [
+      1,
+      0.82
+     ]
+    ]
+   },
+   "kf": "k_eq",
+   "look": "bars",
+   "it": 6,
+   "heavy": false,
+   "web": "kn_vibe_equalizer"
+  },
+  {
+   "key": "vibe.waveform",
+   "name": "Waveform",
+   "group": "vibe",
+   "play": "loop",
+   "ms": 1100,
+   "n": {
+    "sy!": [
+     [
+      0,
+      0.85
+     ],
+     [
+      0.5,
+      1
+     ],
+     [
+      1,
+      0.85
+     ]
+    ]
+   },
+   "kf": "k_wave",
+   "look": "bars",
+   "it": 6,
+   "heavy": false,
+   "web": "kn_vibe_waveform"
+  },
+  {
+   "key": "vibe.vu_meter",
+   "name": "VU Meter",
+   "group": "vibe",
+   "play": "loop",
+   "ms": 1000,
+   "n": {
+    "sy!": [
+     [
+      0,
+      0.88
+     ],
+     [
+      0.5,
+      1.04
+     ],
+     [
+      1,
+      0.88
+     ]
+    ]
+   },
+   "kf": "k_vu",
+   "look": "bars",
+   "it": 6,
+   "heavy": false,
+   "web": "kn_vibe_vu_meter"
+  },
+  {
+   "key": "vibe.heartbeat",
+   "name": "Heartbeat",
+   "group": "vibe",
+   "play": "loop",
+   "ms": 1600,
+   "n": {
+    "s": [
+     [
+      0,
+      0
+     ],
+     [
+      0.12,
+      0.12
+     ],
+     [
+      0.26,
+      0
+     ],
+     [
+      0.4,
+      0.07
+     ],
+     [
+      1,
+      0
+     ]
+    ]
+   },
+   "kf": "k_beat",
+   "look": "ball",
+   "heavy": false,
+   "web": "kn_vibe_heartbeat"
+  },
+  {
+   "key": "vibe.pulse_rings",
+   "name": "Pulse Rings",
+   "group": "vibe",
+   "play": "loop",
+   "ms": 1800,
+   "n": {},
+   "kf": "k_ring",
+   "look": "rings",
+   "ov": "ring",
+   "web": "kn_ov_ring",
+   "heavy": false
+  },
+  {
+   "key": "vibe.scrub",
+   "name": "Scrub",
+   "group": "vibe",
+   "play": "loop",
+   "ms": 2400,
+   "n": {},
+   "kf": "k_scrub",
+   "look": "fill",
+   "ov": "scrub",
+   "web": "kn_ov_fill",
+   "heavy": false
+  },
+  {
+   "key": "vibe.sweep_bar",
+   "name": "Sweep Bar",
+   "group": "vibe",
+   "play": "loop",
+   "ms": 1600,
+   "n": {},
+   "kf": "k_sweepbar",
+   "look": "track",
+   "ov": "bar",
+   "web": "kn_ov_slide",
+   "heavy": false
+  },
+  {
+   "key": "vibe.vinyl_spin",
+   "name": "Vinyl Spin",
+   "group": "vibe",
+   "play": "loop",
+   "ms": 3000,
+   "n": {
+    "r!": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      360
+     ]
+    ]
+   },
+   "kf": "k_spin",
+   "look": "ball",
+   "turns": true,
+   "linear": true,
+   "heavy": false,
+   "web": "kn_vibe_vinyl_spin"
+  },
+  {
+   "key": "loading.spinner",
+   "name": "Spinner",
+   "group": "loading",
+   "play": "loop",
+   "ms": 1000,
+   "n": {
+    "r!": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      360
+     ]
+    ]
+   },
+   "kf": "k_spin",
+   "look": "ring",
+   "turns": true,
+   "linear": true,
+   "it": 8,
+   "heavy": false,
+   "web": "kn_loading_spinner"
+  },
+  {
+   "key": "loading.skeleton_shimmer",
+   "name": "Skeleton Shimmer",
+   "group": "loading",
+   "play": "loop",
+   "ms": 1400,
+   "n": {
+    "o": [
+     [
+      0,
+      0.55
+     ],
+     [
+      0.5,
+      1
+     ],
+     [
+      1,
+      0.55
+     ]
+    ]
+   },
+   "kf": "k_shimmer",
+   "look": "skel",
+   "it": 8,
+   "heavy": false,
+   "web": "kn_loading_skeleton_shimmer"
+  },
+  {
+   "key": "loading.dot_jump",
+   "name": "Dot Jump",
+   "group": "loading",
+   "play": "loop",
+   "ms": 1200,
+   "n": {
+    "ty": [
+     [
+      0,
+      0
+     ],
+     [
+      0.33,
+      -1.6
+     ],
+     [
+      0.66,
+      0
+     ],
+     [
+      1,
+      0
+     ]
+    ]
+   },
+   "kf": "k_dotjump",
+   "look": "dots",
+   "it": 8,
+   "heavy": false,
+   "web": "kn_loading_dot_jump"
+  },
+  {
+   "key": "loading.blink",
+   "name": "Blink",
+   "group": "loading",
+   "play": "loop",
+   "ms": 1400,
+   "n": {
+    "o": [
+     [
+      0,
+      0.5
+     ],
+     [
+      0.5,
+      1
+     ],
+     [
+      1,
+      0.5
+     ]
+    ]
+   },
+   "kf": "k_blink",
+   "look": "dots",
+   "it": 6,
+   "heavy": false,
+   "web": "kn_loading_blink"
+  },
+  {
+   "key": "loading.morph",
+   "name": "Morph",
+   "group": "loading",
+   "play": "loop",
+   "ms": 1600,
+   "n": {
+    "r!": [
+     [
+      0,
+      0
+     ],
+     [
+      0.5,
+      180
+     ],
+     [
+      1,
+      360
+     ]
+    ],
+    "s": [
+     [
+      0,
+      0
+     ],
+     [
+      0.5,
+      -0.08
+     ],
+     [
+      1,
+      0
+     ]
+    ]
+   },
+   "kf": "k_morph",
+   "look": "box",
+   "turns": true,
+   "it": 8,
+   "heavy": false,
+   "web": "kn_loading_morph"
+  },
+  {
+   "key": "loading.indeterminate",
+   "name": "Indeterminate",
+   "group": "loading",
+   "play": "loop",
+   "ms": 1600,
+   "n": {},
+   "kf": "k_sweepbar",
+   "look": "track",
+   "ov": "bar",
+   "web": "kn_ov_slide",
+   "it": 8,
+   "heavy": false
+  },
+  {
+   "key": "loading.progress_fill",
+   "name": "Progress Fill",
+   "group": "loading",
+   "play": "loop",
+   "ms": 2400,
+   "n": {},
+   "kf": "k_scrub",
+   "look": "fill",
+   "ov": "scrub",
+   "web": "kn_ov_fill",
+   "heavy": false
+  },
+  {
+   "key": "ambient.glow_pulse",
+   "name": "Glow Pulse",
+   "group": "ambient",
+   "play": "loop",
+   "ms": 2400,
+   "n": {},
+   "kf": "k_glowpulse",
+   "look": "ball",
+   "ov": "halo",
+   "web": "kn_ov_halo",
+   "heavy": false
+  },
+  {
+   "key": "ambient.hue_shift",
+   "name": "Hue Shift",
+   "group": "ambient",
+   "play": "loop",
+   "ms": 2400,
+   "n": {},
+   "kf": "k_hueshift",
+   "look": "box",
+   "ov": "tint",
+   "web": "kn_ov_tint",
+   "heavy": false
+  },
+  {
+   "key": "ambient.aurora",
+   "name": "Aurora",
+   "group": "ambient",
+   "play": "loop",
+   "ms": 6000,
+   "n": {},
+   "kf": "k_aurora",
+   "look": "glow",
+   "ov": "blob",
+   "heavy": true,
+   "web": null
+  },
+  {
+   "key": "ambient.scanline",
+   "name": "Scanline",
+   "group": "ambient",
+   "play": "loop",
+   "ms": 2400,
+   "n": {},
+   "kf": "k_scanline",
+   "look": "scan",
+   "ov": "scan",
+   "web": null,
+   "heavy": false
+  },
+  {
+   "key": "ambient.rising_particles",
+   "name": "Rising Particles",
+   "group": "ambient",
+   "play": "loop",
+   "ms": 2400,
+   "n": {},
+   "kf": "k_drift",
+   "look": "parts",
+   "ov": "dots",
+   "heavy": true,
+   "web": null
+  },
+  {
+   "key": "ambient.grid_pan",
+   "name": "Grid Pan",
+   "group": "ambient",
+   "play": "loop",
+   "ms": 2400,
+   "n": {},
+   "kf": "k_gridpan",
+   "look": "grid",
+   "ov": "grid",
+   "heavy": true,
+   "web": null
+  },
+  {
+   "key": "ambient.film_grain",
+   "name": "Film Grain",
+   "group": "ambient",
+   "play": "loop",
+   "ms": 1200,
+   "n": {},
+   "kf": "k_grain",
+   "look": "grain",
+   "ov": "grain",
+   "heavy": true,
+   "web": null
+  },
+  {
+   "key": "ambient.flicker",
+   "name": "Flicker",
+   "group": "ambient",
+   "play": "loop",
+   "ms": 2400,
+   "n": {
+    "o": [
+     [
+      0,
+      1
+     ],
+     [
+      0.04,
+      0.6
+     ],
+     [
+      0.08,
+      1
+     ],
+     [
+      0.42,
+      0.8
+     ],
+     [
+      0.46,
+      1
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "kf": "k_flicker",
+   "look": "text",
+   "heavy": false,
+   "web": "kn_ambient_flicker"
+  },
+  {
+   "key": "ambient.glitch",
+   "name": "Glitch",
+   "group": "ambient",
+   "play": "loop",
+   "ms": 2400,
+   "n": {
+    "tx": [
+     [
+      0,
+      0
+     ],
+     [
+      0.2,
+      -0.6
+     ],
+     [
+      0.4,
+      1
+     ],
+     [
+      0.6,
+      -0.4
+     ],
+     [
+      0.8,
+      0
+     ],
+     [
+      1,
+      0
+     ]
+    ]
+   },
+   "kf": "k_glitch",
+   "look": "text",
+   "heavy": false,
+   "web": "kn_ambient_glitch"
+  },
+  {
+   "key": "ambient.light_sweep",
+   "name": "Light Sweep",
+   "group": "ambient",
+   "play": "loop",
+   "ms": 2800,
+   "n": {},
+   "kf": null,
+   "look": "pill",
+   "ov": "sweep",
+   "web": null,
+   "heavy": false
+  },
+  {
+   "key": "feedback.error_shake",
+   "name": "Error Shake",
+   "group": "feedback",
+   "play": "once",
+   "ms": 480,
+   "n": {
+    "tx": [
+     [
+      0,
+      0
+     ],
+     [
+      0.2,
+      -1.4
+     ],
+     [
+      0.4,
+      1.4
+     ],
+     [
+      0.6,
+      -0.9
+     ],
+     [
+      0.8,
+      0.9
+     ],
+     [
+      1,
+      0
+     ]
+    ]
+   },
+   "kf": "k_shake",
+   "look": "pill",
+   "heavy": false,
+   "web": "kn_feedback_error_shake"
+  },
+  {
+   "key": "feedback.success_pop",
+   "name": "Success Pop",
+   "group": "feedback",
+   "play": "in",
+   "ms": 460,
+   "n": {
+    "s!": [
+     [
+      0,
+      0.6
+     ],
+     [
+      0.6,
+      1.08
+     ],
+     [
+      1,
+      1
+     ]
+    ],
+    "o": [
+     [
+      0,
+      0
+     ],
+     [
+      0.3,
+      1
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "kf": "k_pop",
+   "look": "check",
+   "heavy": false,
+   "web": "kn_feedback_success_pop"
+  },
+  {
+   "key": "feedback.toast",
+   "name": "Toast",
+   "group": "feedback",
+   "play": "in",
+   "ms": 420,
+   "n": {
+    "ty": [
+     [
+      0,
+      3
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "o": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "kf": "k_toast",
+   "look": "toast",
+   "heavy": false,
+   "web": "kn_feedback_toast"
+  },
+  {
+   "key": "feedback.badge_ping",
+   "name": "Badge Ping",
+   "group": "feedback",
+   "play": "loop",
+   "ms": 2200,
+   "n": {
+    "s": [
+     [
+      0,
+      0
+     ],
+     [
+      0.14,
+      0.3
+     ],
+     [
+      0.3,
+      0
+     ],
+     [
+      1,
+      0
+     ]
+    ]
+   },
+   "kf": "k_badge",
+   "look": "badge",
+   "heavy": false,
+   "web": "kn_feedback_badge_ping"
+  },
+  {
+   "key": "feedback.confetti",
+   "name": "Confetti",
+   "group": "feedback",
+   "play": "once",
+   "ms": 1600,
+   "n": {},
+   "kf": "k_fall",
+   "look": "conf",
+   "ov": "confetti",
+   "heavy": true,
+   "web": null
+  },
+  {
+   "key": "feedback.tada",
+   "name": "Tada",
+   "group": "feedback",
+   "play": "once",
+   "ms": 900,
+   "n": {
+    "s": [
+     [
+      0,
+      0
+     ],
+     [
+      0.1,
+      -0.08
+     ],
+     [
+      0.3,
+      0.1
+     ],
+     [
+      0.5,
+      0.1
+     ],
+     [
+      0.7,
+      0.1
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "r": [
+     [
+      0,
+      0
+     ],
+     [
+      0.1,
+      -3
+     ],
+     [
+      0.3,
+      3
+     ],
+     [
+      0.5,
+      -3
+     ],
+     [
+      0.7,
+      3
+     ],
+     [
+      1,
+      0
+     ]
+    ]
+   },
+   "kf": "k_tada",
+   "look": "pill",
+   "heavy": false,
+   "web": "kn_feedback_tada"
+  },
+  {
+   "key": "feedback.rubber_band",
+   "name": "Rubber Band",
+   "group": "feedback",
+   "play": "once",
+   "ms": 800,
+   "n": {
+    "sx": [
+     [
+      0,
+      0
+     ],
+     [
+      0.3,
+      0.2
+     ],
+     [
+      0.5,
+      -0.12
+     ],
+     [
+      0.7,
+      0.08
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "sy": [
+     [
+      0,
+      0
+     ],
+     [
+      0.3,
+      -0.15
+     ],
+     [
+      0.5,
+      0.16
+     ],
+     [
+      0.7,
+      0
+     ],
+     [
+      1,
+      0
+     ]
+    ]
+   },
+   "kf": "k_rubber",
+   "look": "box",
+   "heavy": false,
+   "web": "kn_feedback_rubber_band"
+  },
+  {
+   "key": "feedback.heart_beat",
+   "name": "Heart Beat",
+   "group": "feedback",
+   "play": "loop",
+   "ms": 1600,
+   "n": {
+    "s": [
+     [
+      0,
+      0
+     ],
+     [
+      0.14,
+      0.22
+     ],
+     [
+      0.28,
+      0
+     ],
+     [
+      0.42,
+      0.12
+     ],
+     [
+      0.7,
+      0
+     ],
+     [
+      1,
+      0
+     ]
+    ]
+   },
+   "kf": "k_beat",
+   "look": "ball",
+   "heavy": false,
+   "web": "kn_feedback_heart_beat"
+  },
+  {
+   "key": "touch.lift",
+   "name": "Lift",
+   "group": "touch",
+   "play": "once",
+   "ms": 520,
+   "n": {
+    "ty": [
+     [
+      0,
+      0
+     ],
+     [
+      0.4,
+      -1.6
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "s": [
+     [
+      0,
+      0
+     ],
+     [
+      0.4,
+      0.04
+     ],
+     [
+      1,
+      0
+     ]
+    ]
+   },
+   "kf": "h_lift",
+   "look": "hv",
+   "touch": true,
+   "heavy": false,
+   "web": "kn_touch_lift"
+  },
+  {
+   "key": "touch.tilt_3d",
+   "name": "3D Tilt",
+   "group": "touch",
+   "play": "once",
+   "ms": 700,
+   "n": {
+    "rx": [
+     [
+      0,
+      0
+     ],
+     [
+      0.4,
+      12
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "ry": [
+     [
+      0,
+      0
+     ],
+     [
+      0.4,
+      -14
+     ],
+     [
+      1,
+      0
+     ]
+    ]
+   },
+   "kf": "h_tilt",
+   "look": "hvc",
+   "touch": true,
+   "d3": true,
+   "heavy": true,
+   "web": "kn_touch_tilt_3d"
+  },
+  {
+   "key": "touch.glow",
+   "name": "Glow",
+   "group": "touch",
+   "play": "once",
+   "ms": 600,
+   "n": {},
+   "kf": "h_glow",
+   "look": "hv",
+   "touch": true,
+   "ov": "halo",
+   "web": "kn_ov_halo",
+   "heavy": false
+  },
+  {
+   "key": "touch.flip",
+   "name": "Flip",
+   "group": "touch",
+   "play": "once",
+   "ms": 700,
+   "n": {
+    "ry!": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      360
+     ]
+    ]
+   },
+   "kf": "h_flip",
+   "look": "hv",
+   "touch": true,
+   "turns": true,
+   "heavy": false,
+   "web": "kn_touch_flip"
+  },
+  {
+   "key": "touch.letter_spread",
+   "name": "Letter Spread",
+   "group": "touch",
+   "play": "once",
+   "ms": 520,
+   "n": {
+    "sx": [
+     [
+      0,
+      0
+     ],
+     [
+      0.4,
+      0.06
+     ],
+     [
+      1,
+      0
+     ]
+    ]
+   },
+   "kf": "h_spread",
+   "look": "hvt",
+   "touch": true,
+   "heavy": false,
+   "web": "kn_touch_letter_spread"
+  },
+  {
+   "key": "touch.shrink",
+   "name": "Shrink",
+   "group": "touch",
+   "play": "once",
+   "ms": 420,
+   "n": {
+    "s": [
+     [
+      0,
+      0
+     ],
+     [
+      0.4,
+      -0.05
+     ],
+     [
+      1,
+      0
+     ]
+    ]
+   },
+   "kf": "h_shrink",
+   "look": "hv",
+   "touch": true,
+   "heavy": false,
+   "web": "kn_touch_shrink"
+  },
+  {
+   "key": "touch.brighten",
+   "name": "Brighten",
+   "group": "touch",
+   "play": "once",
+   "ms": 520,
+   "n": {},
+   "kf": "h_bright",
+   "look": "hv",
+   "touch": true,
+   "ov": "tint",
+   "web": "kn_ov_tint",
+   "heavy": false
+  },
+  {
+   "key": "touch.rotate",
+   "name": "Rotate",
+   "group": "touch",
+   "play": "once",
+   "ms": 600,
+   "n": {
+    "r": [
+     [
+      0,
+      0
+     ],
+     [
+      0.4,
+      8
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "s": [
+     [
+      0,
+      0
+     ],
+     [
+      0.4,
+      0.06
+     ],
+     [
+      1,
+      0
+     ]
+    ]
+   },
+   "kf": "h_rot",
+   "look": "hv",
+   "touch": true,
+   "heavy": false,
+   "web": "kn_touch_rotate"
+  },
+  {
+   "key": "touch.shine_sweep",
+   "name": "Shine Sweep",
+   "group": "touch",
+   "play": "loop",
+   "ms": 3000,
+   "n": {},
+   "kf": null,
+   "look": "pill",
+   "ov": "sweep",
+   "web": null,
+   "heavy": false
+  },
+  {
+   "key": "3d.flip_x",
+   "name": "3D flip X",
+   "group": "3d",
+   "play": "loop",
+   "ms": 2400,
+   "n": {
+    "rx!": [
+     [
+      0,
+      0
+     ],
+     [
+      0.45,
+      0
+     ],
+     [
+      0.7,
+      360
+     ],
+     [
+      1,
+      360
+     ]
+    ]
+   },
+   "look": "card",
+   "turns": true,
+   "it": 2,
+   "d3": true,
+   "heavy": true,
+   "web": "kn_3d_flip_x"
+  },
+  {
+   "key": "3d.flip_y",
+   "name": "3D flip Y",
+   "group": "3d",
+   "play": "loop",
+   "ms": 2400,
+   "n": {
+    "ry!": [
+     [
+      0,
+      0
+     ],
+     [
+      0.45,
+      0
+     ],
+     [
+      0.7,
+      360
+     ],
+     [
+      1,
+      360
+     ]
+    ]
+   },
+   "look": "card",
+   "turns": true,
+   "it": 2,
+   "d3": true,
+   "heavy": true,
+   "web": "kn_3d_flip_y"
+  },
+  {
+   "key": "3d.cube_turn",
+   "name": "Cube turn",
+   "group": "3d",
+   "play": "in",
+   "ms": 620,
+   "n": {
+    "ry!": [
+     [
+      0,
+      -90
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "tx": [
+     [
+      0,
+      -2
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "o": [
+     [
+      0,
+      0
+     ],
+     [
+      0.4,
+      1
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "look": "card",
+   "origin": "left",
+   "d3": true,
+   "heavy": true,
+   "web": "kn_3d_cube_turn"
+  },
+  {
+   "key": "3d.card_tilt_follow",
+   "name": "Card tilt follow",
+   "group": "3d",
+   "play": "loop",
+   "ms": 4000,
+   "n": {
+    "rx": [
+     [
+      0,
+      -6
+     ],
+     [
+      0.25,
+      0
+     ],
+     [
+      0.5,
+      6
+     ],
+     [
+      0.75,
+      0
+     ],
+     [
+      1,
+      -6
+     ]
+    ],
+    "ry": [
+     [
+      0,
+      0
+     ],
+     [
+      0.25,
+      8
+     ],
+     [
+      0.5,
+      0
+     ],
+     [
+      0.75,
+      -8
+     ],
+     [
+      1,
+      0
+     ]
+    ]
+   },
+   "look": "card",
+   "d3": true,
+   "heavy": true,
+   "web": "kn_3d_card_tilt_follow"
+  },
+  {
+   "key": "3d.page_curl",
+   "name": "Page curl",
+   "group": "3d",
+   "play": "in",
+   "ms": 700,
+   "n": {
+    "ry!": [
+     [
+      0,
+      -100
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "o": [
+     [
+      0,
+      0
+     ],
+     [
+      0.3,
+      1
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "look": "card",
+   "origin": "left",
+   "d3": true,
+   "heavy": true,
+   "web": "kn_3d_page_curl"
+  },
+  {
+   "key": "3d.door_swing",
+   "name": "Door swing",
+   "group": "3d",
+   "play": "in",
+   "ms": 680,
+   "n": {
+    "ry!": [
+     [
+      0,
+      -75
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "o": [
+     [
+      0,
+      0
+     ],
+     [
+      0.3,
+      1
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "look": "card",
+   "origin": "left",
+   "d3": true,
+   "heavy": true,
+   "web": "kn_3d_door_swing"
+  },
+  {
+   "key": "3d.coin_spin",
+   "name": "Coin spin",
+   "group": "3d",
+   "play": "loop",
+   "ms": 1800,
+   "n": {
+    "ry!": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      360
+     ]
+    ]
+   },
+   "look": "ball",
+   "turns": true,
+   "linear": true,
+   "d3": true,
+   "heavy": true,
+   "web": "kn_3d_coin_spin"
+  },
+  {
+   "key": "3d.fold",
+   "name": "Fold 3D",
+   "group": "3d",
+   "play": "once",
+   "ms": 900,
+   "n": {
+    "rx!": [
+     [
+      0,
+      0
+     ],
+     [
+      0.5,
+      55
+     ],
+     [
+      1,
+      0
+     ]
+    ]
+   },
+   "look": "card",
+   "origin": "top",
+   "d3": true,
+   "heavy": true,
+   "web": "kn_3d_fold"
+  },
+  {
+   "key": "3d.unfold",
+   "name": "Unfold 3D",
+   "group": "3d",
+   "play": "in",
+   "ms": 640,
+   "n": {
+    "rx!": [
+     [
+      0,
+      -90
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "o": [
+     [
+      0,
+      0
+     ],
+     [
+      0.3,
+      1
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "look": "card",
+   "origin": "top",
+   "d3": true,
+   "heavy": true,
+   "web": "kn_3d_unfold"
+  },
+  {
+   "key": "3d.carousel",
+   "name": "Carousel 3D",
+   "group": "3d",
+   "play": "loop",
+   "ms": 3600,
+   "n": {
+    "ry": [
+     [
+      0,
+      -18
+     ],
+     [
+      0.5,
+      18
+     ],
+     [
+      1,
+      -18
+     ]
+    ],
+    "tx": [
+     [
+      0,
+      -1.5
+     ],
+     [
+      0.5,
+      1.5
+     ],
+     [
+      1,
+      -1.5
+     ]
+    ]
+   },
+   "look": "card",
+   "d3": true,
+   "heavy": true,
+   "web": "kn_3d_carousel"
+  },
+  {
+   "key": "3d.depth_parallax",
+   "name": "Depth parallax",
+   "group": "3d",
+   "play": "loop",
+   "ms": 4800,
+   "n": {
+    "s": [
+     [
+      0,
+      0
+     ],
+     [
+      0.5,
+      0.05
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "ty": [
+     [
+      0,
+      0.6
+     ],
+     [
+      0.5,
+      -0.6
+     ],
+     [
+      1,
+      0.6
+     ]
+    ]
+   },
+   "look": "card",
+   "d3": true,
+   "heavy": true,
+   "web": "kn_3d_depth_parallax"
+  },
+  {
+   "key": "3d.orbit",
+   "name": "Orbit 3D",
+   "group": "3d",
+   "play": "loop",
+   "ms": 3000,
+   "n": {
+    "tx": [
+     [
+      0,
+      0
+     ],
+     [
+      0.25,
+      1.5
+     ],
+     [
+      0.5,
+      0
+     ],
+     [
+      0.75,
+      -1.5
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "s": [
+     [
+      0,
+      0
+     ],
+     [
+      0.25,
+      -0.06
+     ],
+     [
+      0.5,
+      0
+     ],
+     [
+      0.75,
+      0.06
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "ry": [
+     [
+      0,
+      0
+     ],
+     [
+      0.25,
+      12
+     ],
+     [
+      0.5,
+      0
+     ],
+     [
+      0.75,
+      -12
+     ],
+     [
+      1,
+      0
+     ]
+    ]
+   },
+   "look": "ball",
+   "d3": true,
+   "heavy": true,
+   "web": "kn_3d_orbit"
+  },
+  {
+   "key": "3d.zoom_tunnel",
+   "name": "Zoom tunnel",
+   "group": "3d",
+   "play": "in",
+   "ms": 700,
+   "n": {
+    "s!": [
+     [
+      0,
+      0.3
+     ],
+     [
+      1,
+      1
+     ]
+    ],
+    "r!": [
+     [
+      0,
+      -25
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "o": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "look": "card",
+   "d3": true,
+   "heavy": true,
+   "web": "kn_3d_zoom_tunnel"
+  },
+  {
+   "key": "3d.perspective_rise",
+   "name": "Perspective rise",
+   "group": "3d",
+   "play": "in",
+   "ms": 560,
+   "n": {
+    "rx!": [
+     [
+      0,
+      50
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "ty": [
+     [
+      0,
+      2.4
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "o": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "look": "text",
+   "d3": true,
+   "heavy": true,
+   "web": "kn_3d_perspective_rise"
+  },
+  {
+   "key": "3d.perspective_drop",
+   "name": "Perspective drop",
+   "group": "3d",
+   "play": "in",
+   "ms": 560,
+   "n": {
+    "rx!": [
+     [
+      0,
+      -50
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "ty": [
+     [
+      0,
+      -2.4
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "o": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "look": "text",
+   "d3": true,
+   "heavy": true,
+   "web": "kn_3d_perspective_drop"
+  },
+  {
+   "key": "3d.roll",
+   "name": "Roll 3D",
+   "group": "3d",
+   "play": "in",
+   "ms": 700,
+   "n": {
+    "ry!": [
+     [
+      0,
+      -120
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "r!": [
+     [
+      0,
+      -30
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "tx": [
+     [
+      0,
+      -3
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "o": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "look": "card",
+   "d3": true,
+   "heavy": true,
+   "web": "kn_3d_roll"
+  },
+  {
+   "key": "3d.twist",
+   "name": "Twist",
+   "group": "3d",
+   "play": "loop",
+   "ms": 2800,
+   "n": {
+    "ry": [
+     [
+      0,
+      -12
+     ],
+     [
+      0.5,
+      12
+     ],
+     [
+      1,
+      -12
+     ]
+    ],
+    "r": [
+     [
+      0,
+      3
+     ],
+     [
+      0.5,
+      -3
+     ],
+     [
+      1,
+      3
+     ]
+    ]
+   },
+   "look": "box",
+   "d3": true,
+   "heavy": true,
+   "web": "kn_3d_twist"
+  },
+  {
+   "key": "3d.accordion",
+   "name": "Accordion 3D",
+   "group": "3d",
+   "play": "in",
+   "ms": 600,
+   "n": {
+    "rx!": [
+     [
+      0,
+      -80
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "sy!": [
+     [
+      0,
+      0.3
+     ],
+     [
+      1,
+      1
+     ]
+    ],
+    "o": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "look": "card",
+   "origin": "top",
+   "d3": true,
+   "heavy": true,
+   "web": "kn_3d_accordion"
+  },
+  {
+   "key": "3d.tilt_shine",
+   "name": "Tilt shine",
+   "group": "3d",
+   "play": "once",
+   "ms": 1200,
+   "n": {
+    "rx": [
+     [
+      0,
+      0
+     ],
+     [
+      0.4,
+      8
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "ry": [
+     [
+      0,
+      0
+     ],
+     [
+      0.4,
+      -10
+     ],
+     [
+      1,
+      0
+     ]
+    ]
+   },
+   "look": "card",
+   "ov": "sweep",
+   "d3": true,
+   "heavy": true,
+   "web": "kn_3d_tilt_shine"
+  },
+  {
+   "key": "3d.float_depth",
+   "name": "Float in depth",
+   "group": "3d",
+   "play": "loop",
+   "ms": 3200,
+   "n": {
+    "s": [
+     [
+      0,
+      0
+     ],
+     [
+      0.5,
+      0.04
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "ty": [
+     [
+      0,
+      0
+     ],
+     [
+      0.5,
+      -1
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "rx": [
+     [
+      0,
+      0
+     ],
+     [
+      0.5,
+      4
+     ],
+     [
+      1,
+      0
+     ]
+    ]
+   },
+   "look": "card",
+   "d3": true,
+   "heavy": true,
+   "web": "kn_3d_float_depth"
+  },
+  {
+   "key": "3d.stack_shuffle",
+   "name": "Stack shuffle",
+   "group": "3d",
+   "play": "once",
+   "ms": 900,
+   "n": {
+    "tx": [
+     [
+      0,
+      0
+     ],
+     [
+      0.3,
+      2.4
+     ],
+     [
+      0.6,
+      -0.8
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "r": [
+     [
+      0,
+      0
+     ],
+     [
+      0.3,
+      6
+     ],
+     [
+      0.6,
+      -2
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "ry": [
+     [
+      0,
+      0
+     ],
+     [
+      0.3,
+      18
+     ],
+     [
+      1,
+      0
+     ]
+    ]
+   },
+   "look": "card",
+   "d3": true,
+   "heavy": true,
+   "web": "kn_3d_stack_shuffle"
+  },
+  {
+   "key": "3d.cover_flow",
+   "name": "Cover flow",
+   "group": "3d",
+   "play": "in",
+   "ms": 640,
+   "n": {
+    "ry!": [
+     [
+      0,
+      45
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "tx": [
+     [
+      0,
+      3
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "s!": [
+     [
+      0,
+      0.85
+     ],
+     [
+      1,
+      1
+     ]
+    ],
+    "o": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "look": "card",
+   "d3": true,
+   "heavy": true,
+   "web": "kn_3d_cover_flow"
+  },
+  {
+   "key": "3d.room_turn",
+   "name": "Room turn",
+   "group": "3d",
+   "play": "in",
+   "ms": 800,
+   "n": {
+    "ry!": [
+     [
+      0,
+      90
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "s!": [
+     [
+      0,
+      0.8
+     ],
+     [
+      1,
+      1
+     ]
+    ],
+    "o": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "look": "card",
+   "origin": "right",
+   "d3": true,
+   "heavy": true,
+   "web": "kn_3d_room_turn"
+  },
+  {
+   "key": "3d.glass_tilt",
+   "name": "Glass tilt",
+   "group": "3d",
+   "play": "loop",
+   "ms": 4200,
+   "n": {
+    "rx": [
+     [
+      0,
+      4
+     ],
+     [
+      0.5,
+      -4
+     ],
+     [
+      1,
+      4
+     ]
+    ],
+    "ry": [
+     [
+      0,
+      -6
+     ],
+     [
+      0.5,
+      6
+     ],
+     [
+      1,
+      -6
+     ]
+    ]
+   },
+   "look": "card",
+   "d3": true,
+   "heavy": true,
+   "web": "kn_3d_glass_tilt"
+  },
+  {
+   "key": "3d.pop_out",
+   "name": "Pop out",
+   "group": "3d",
+   "play": "once",
+   "ms": 600,
+   "n": {
+    "s": [
+     [
+      0,
+      0
+     ],
+     [
+      0.4,
+      0.08
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "ty": [
+     [
+      0,
+      0
+     ],
+     [
+      0.4,
+      -1
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "rx": [
+     [
+      0,
+      0
+     ],
+     [
+      0.4,
+      -8
+     ],
+     [
+      1,
+      0
+     ]
+    ]
+   },
+   "look": "card",
+   "d3": true,
+   "heavy": true,
+   "web": "kn_3d_pop_out"
+  },
+  {
+   "key": "3d.sink_in",
+   "name": "Sink in",
+   "group": "3d",
+   "play": "once",
+   "ms": 600,
+   "n": {
+    "s": [
+     [
+      0,
+      0
+     ],
+     [
+      0.4,
+      -0.06
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "rx": [
+     [
+      0,
+      0
+     ],
+     [
+      0.4,
+      10
+     ],
+     [
+      1,
+      0
+     ]
+    ]
+   },
+   "look": "card",
+   "d3": true,
+   "heavy": true,
+   "web": "kn_3d_sink_in"
+  },
+  {
+   "key": "3d.hinge",
+   "name": "Hinge",
+   "group": "3d",
+   "play": "in",
+   "ms": 720,
+   "n": {
+    "r!": [
+     [
+      0,
+      70
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "o": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "look": "card",
+   "origin": "top left",
+   "d3": true,
+   "heavy": true,
+   "web": "kn_3d_hinge"
+  },
+  {
+   "key": "3d.ribbon_wave",
+   "name": "Ribbon wave",
+   "group": "3d",
+   "play": "loop",
+   "ms": 2600,
+   "n": {
+    "rx": [
+     [
+      0,
+      -10
+     ],
+     [
+      0.5,
+      10
+     ],
+     [
+      1,
+      -10
+     ]
+    ],
+    "ty": [
+     [
+      0,
+      -0.4
+     ],
+     [
+      0.5,
+      0.4
+     ],
+     [
+      1,
+      -0.4
+     ]
+    ]
+   },
+   "look": "text",
+   "d3": true,
+   "heavy": true,
+   "web": "kn_3d_ribbon_wave"
+  },
+  {
+   "key": "3d.spiral_in",
+   "name": "Spiral in",
+   "group": "3d",
+   "play": "in",
+   "ms": 800,
+   "n": {
+    "r!": [
+     [
+      0,
+      -540
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "s!": [
+     [
+      0,
+      0.1
+     ],
+     [
+      1,
+      1
+     ]
+    ],
+    "o": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "look": "box",
+   "d3": true,
+   "heavy": true,
+   "web": "kn_3d_spiral_in"
+  },
+  {
+   "key": "3d.flip_book",
+   "name": "Flip book",
+   "group": "3d",
+   "play": "once",
+   "ms": 1200,
+   "n": {
+    "ry!": [
+     [
+      0,
+      0
+     ],
+     [
+      0.33,
+      -25
+     ],
+     [
+      0.5,
+      0
+     ],
+     [
+      0.83,
+      -25
+     ],
+     [
+      1,
+      0
+     ]
+    ]
+   },
+   "look": "card",
+   "origin": "left",
+   "d3": true,
+   "heavy": true,
+   "web": "kn_3d_flip_book"
+  },
+  {
+   "key": "3d.ring_loader",
+   "name": "3D ring loader",
+   "group": "3d",
+   "play": "loop",
+   "ms": 1400,
+   "n": {
+    "rx!": [
+     [
+      0,
+      60
+     ],
+     [
+      1,
+      60
+     ]
+    ],
+    "r!": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      360
+     ]
+    ]
+   },
+   "look": "ring",
+   "turns": true,
+   "linear": true,
+   "it": 8,
+   "d3": true,
+   "heavy": true,
+   "web": "kn_3d_ring_loader"
+  },
+  {
+   "key": "3d.cube_loader",
+   "name": "3D cube loader",
+   "group": "3d",
+   "play": "loop",
+   "ms": 2400,
+   "n": {
+    "rx!": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      360
+     ]
+    ],
+    "ry!": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      360
+     ]
+    ]
+   },
+   "look": "box",
+   "turns": true,
+   "linear": true,
+   "it": 8,
+   "d3": true,
+   "heavy": true,
+   "web": "kn_3d_cube_loader"
+  },
+  {
+   "key": "3d.heart",
+   "name": "3D heart",
+   "group": "3d",
+   "play": "loop",
+   "ms": 2000,
+   "n": {
+    "ry!": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      360
+     ]
+    ],
+    "s": [
+     [
+      0,
+      0
+     ],
+     [
+      0.15,
+      0.2
+     ],
+     [
+      0.3,
+      0
+     ],
+     [
+      1,
+      0
+     ]
+    ]
+   },
+   "look": "ball",
+   "turns": true,
+   "d3": true,
+   "heavy": true,
+   "web": "kn_3d_heart"
+  },
+  {
+   "key": "3d.badge_spin",
+   "name": "3D badge spin",
+   "group": "3d",
+   "play": "once",
+   "ms": 900,
+   "n": {
+    "ry!": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      360
+     ]
+    ]
+   },
+   "look": "badge",
+   "turns": true,
+   "d3": true,
+   "heavy": true,
+   "web": "kn_3d_badge_spin"
+  },
+  {
+   "key": "3d.confetti",
+   "name": "3D confetti",
+   "group": "3d",
+   "play": "once",
+   "ms": 1800,
+   "n": {},
+   "look": "conf",
+   "ov": "confetti",
+   "web": null,
+   "d3": true,
+   "heavy": true
+  },
+  {
+   "key": "3d.tilt_on_scroll",
+   "name": "Tilt on scroll",
+   "group": "3d",
+   "play": "in",
+   "ms": 500,
+   "n": {
+    "rx!": [
+     [
+      0,
+      18
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "ty": [
+     [
+      0,
+      1.2
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "o": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "look": "card",
+   "d3": true,
+   "heavy": true,
+   "web": "kn_3d_tilt_on_scroll"
+  },
+  {
+   "key": "3d.story_turn",
+   "name": "3D story turn",
+   "group": "3d",
+   "play": "in",
+   "ms": 650,
+   "n": {
+    "ry!": [
+     [
+      0,
+      -90
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "o": [
+     [
+      0,
+      0
+     ],
+     [
+      0.3,
+      1
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "look": "card",
+   "origin": "left",
+   "d3": true,
+   "heavy": true,
+   "web": "kn_3d_story_turn"
+  },
+  {
+   "key": "3d.chat_bubble_pop",
+   "name": "3D chat bubble pop",
+   "group": "3d",
+   "play": "in",
+   "ms": 380,
+   "n": {
+    "rx!": [
+     [
+      0,
+      40
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "s!": [
+     [
+      0,
+      0.8
+     ],
+     [
+      1,
+      1
+     ]
+    ],
+    "o": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "look": "pill",
+   "origin": "bottom",
+   "d3": true,
+   "heavy": true,
+   "web": "kn_3d_chat_bubble_pop"
+  },
+  {
+   "key": "kit.rise",
+   "name": "Rise",
+   "group": "kit",
+   "play": "in",
+   "ms": 280,
+   "n": {
+    "ty": [
+     [
+      0,
+      1.33
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "o": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "look": "text",
+   "heavy": false,
+   "web": "kn_kit_rise"
+  },
+  {
+   "key": "kit.pop",
+   "name": "Pop",
+   "group": "kit",
+   "play": "once",
+   "ms": 360,
+   "n": {
+    "s!": [
+     [
+      0,
+      1
+     ],
+     [
+      0.4,
+      1.18
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "look": "pill",
+   "heavy": false,
+   "web": "kn_kit_pop"
+  },
+  {
+   "key": "kit.drop",
+   "name": "Drop",
+   "group": "kit",
+   "play": "in",
+   "ms": 420,
+   "n": {
+    "ty": [
+     [
+      0,
+      -2
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "o": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "look": "pill",
+   "heavy": false,
+   "web": "kn_kit_drop"
+  },
+  {
+   "key": "kit.shake",
+   "name": "Shake",
+   "group": "kit",
+   "play": "once",
+   "ms": 360,
+   "n": {
+    "tx": [
+     [
+      0,
+      0
+     ],
+     [
+      0.17,
+      -0.9
+     ],
+     [
+      0.33,
+      0.9
+     ],
+     [
+      0.5,
+      -0.67
+     ],
+     [
+      0.67,
+      0.67
+     ],
+     [
+      0.83,
+      -0.33
+     ],
+     [
+      1,
+      0
+     ]
+    ]
+   },
+   "look": "pill",
+   "heavy": false,
+   "web": "kn_kit_shake"
+  },
+  {
+   "key": "kit.stamp",
+   "name": "Stamp",
+   "group": "kit",
+   "play": "in",
+   "ms": 420,
+   "n": {
+    "s!": [
+     [
+      0,
+      1.6
+     ],
+     [
+      1,
+      1
+     ]
+    ],
+    "o": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "look": "check",
+   "heavy": false,
+   "web": "kn_kit_stamp"
+  },
+  {
+   "key": "kit.flip_in",
+   "name": "Flip in",
+   "group": "kit",
+   "play": "in",
+   "ms": 520,
+   "n": {
+    "ry!": [
+     [
+      0,
+      90
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "o": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "look": "card",
+   "d3": true,
+   "heavy": true,
+   "web": "kn_kit_flip_in"
+  },
+  {
+   "key": "kit.shine",
+   "name": "Shine",
+   "group": "kit",
+   "play": "loop",
+   "ms": 1400,
+   "n": {
+    "o": [
+     [
+      0,
+      1
+     ],
+     [
+      0.5,
+      0.55
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "look": "badge",
+   "heavy": false,
+   "web": "kn_kit_shine"
+  },
+  {
+   "key": "kit.swing",
+   "name": "Swing",
+   "group": "kit",
+   "play": "once",
+   "ms": 600,
+   "n": {
+    "r": [
+     [
+      0,
+      0
+     ],
+     [
+      0.2,
+      10
+     ],
+     [
+      0.4,
+      -7
+     ],
+     [
+      0.6,
+      4
+     ],
+     [
+      0.8,
+      -2
+     ],
+     [
+      1,
+      0
+     ]
+    ]
+   },
+   "look": "pill",
+   "origin": "top",
+   "heavy": false,
+   "web": "kn_kit_swing"
+  },
+  {
+   "key": "kit.slide",
+   "name": "Slide",
+   "group": "kit",
+   "play": "in",
+   "ms": 420,
+   "n": {
+    "ty": [
+     [
+      0,
+      4.4
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "o": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "look": "card",
+   "heavy": false,
+   "web": "kn_kit_slide"
+  },
+  {
+   "key": "kit.settle",
+   "name": "Settle",
+   "group": "kit",
+   "play": "in",
+   "ms": 1200,
+   "n": {
+    "s!": [
+     [
+      0,
+      1.08
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "look": "card",
+   "heavy": false,
+   "web": "kn_kit_settle"
+  },
+  {
+   "key": "kit.sway",
+   "name": "Sway",
+   "group": "kit",
+   "play": "loop",
+   "ms": 2600,
+   "n": {
+    "r": [
+     [
+      0,
+      -8
+     ],
+     [
+      0.5,
+      8
+     ],
+     [
+      1,
+      -8
+     ]
+    ]
+   },
+   "look": "box",
+   "heavy": false,
+   "web": "kn_kit_sway"
+  },
+  {
+   "key": "kit.nudge",
+   "name": "Nudge",
+   "group": "kit",
+   "play": "loop",
+   "ms": 2600,
+   "n": {
+    "ty": [
+     [
+      0,
+      0
+     ],
+     [
+      0.5,
+      -0.67
+     ],
+     [
+      1,
+      0
+     ]
+    ]
+   },
+   "look": "box",
+   "heavy": false,
+   "web": "kn_kit_nudge"
+  },
+  {
+   "key": "kit.spin",
+   "name": "Spin in",
+   "group": "kit",
+   "play": "in",
+   "ms": 420,
+   "n": {
+    "r!": [
+     [
+      0,
+      -180
+     ],
+     [
+      1,
+      0
+     ]
+    ]
+   },
+   "look": "box",
+   "heavy": false,
+   "web": "kn_kit_spin"
+  },
+  {
+   "key": "kit.float",
+   "name": "Float",
+   "group": "kit",
+   "play": "loop",
+   "ms": 2600,
+   "n": {
+    "ty": [
+     [
+      0,
+      0
+     ],
+     [
+      0.5,
+      -0.9
+     ],
+     [
+      1,
+      0
+     ]
+    ]
+   },
+   "look": "box",
+   "heavy": false,
+   "web": "kn_kit_float"
+  },
+  {
+   "key": "kit.shimmer",
+   "name": "Shimmer",
+   "group": "kit",
+   "play": "once",
+   "ms": 420,
+   "n": {
+    "o": [
+     [
+      0,
+      1
+     ],
+     [
+      0.5,
+      0.5
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "look": "text",
+   "heavy": false,
+   "web": "kn_kit_shimmer"
+  },
+  {
+   "key": "kit.fan",
+   "name": "Fan",
+   "group": "kit",
+   "play": "in",
+   "ms": 280,
+   "n": {
+    "tx": [
+     [
+      0,
+      -1.33
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "o": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "look": "card",
+   "heavy": false,
+   "web": "kn_kit_fan"
+  },
+  {
+   "key": "kit.wobble",
+   "name": "Wobble",
+   "group": "kit",
+   "play": "once",
+   "ms": 420,
+   "n": {
+    "tx": [
+     [
+      0,
+      0
+     ],
+     [
+      0.25,
+      -0.67
+     ],
+     [
+      0.5,
+      0.55
+     ],
+     [
+      0.75,
+      -0.33
+     ],
+     [
+      1,
+      0
+     ]
+    ]
+   },
+   "look": "box",
+   "heavy": false,
+   "web": "kn_kit_wobble"
+  },
+  {
+   "key": "kit.pulse",
+   "name": "Pulse",
+   "group": "kit",
+   "play": "loop",
+   "ms": 2400,
+   "n": {
+    "s": [
+     [
+      0,
+      0
+     ],
+     [
+      0.5,
+      0.05
+     ],
+     [
+      1,
+      0
+     ]
+    ]
+   },
+   "look": "ball",
+   "heavy": false,
+   "web": "kn_kit_pulse"
+  },
+  {
+   "key": "kit.pop_in",
+   "name": "Pop in",
+   "group": "kit",
+   "play": "in",
+   "ms": 420,
+   "n": {
+    "s!": [
+     [
+      0,
+      0.6
+     ],
+     [
+      0.6,
+      1.05
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "look": "pill",
+   "heavy": false,
+   "web": "kn_kit_pop_in"
+  },
+  {
+   "key": "kit.ripple",
+   "name": "Ripple",
+   "group": "kit",
+   "play": "once",
+   "ms": 700,
+   "n": {},
+   "look": "rings",
+   "ov": "ring",
+   "web": "kn_ov_ring",
+   "heavy": false
+  },
+  {
+   "key": "kit.celebrate",
+   "name": "Celebrate",
+   "group": "kit",
+   "play": "once",
+   "ms": 1400,
+   "n": {},
+   "look": "conf",
+   "ov": "confetti",
+   "heavy": true,
+   "web": null
+  }
+ ]
+}

@@ -17,6 +17,7 @@ import { Btn, Header, LoadState, Screen, Segmented, useToast } from '../componen
 import { Seals } from '../components/Seals';
 import { shareMessage } from '../components/ShareProfileCard';
 import { S, T } from '../theme/tokens';
+import { num } from '../lib/locale';
 
 type Variant = 'glow' | 'hush' | 'combined';
 const ACCENT: Record<Variant, string> = { glow: '#C13CA8', hush: noGreen('#0E8C8C'), combined: '#5B3FD6' };
@@ -31,7 +32,7 @@ export function Passport() {
   const words: Record<string, string> = { followers: $t("app.screens.Passport.followers", "followers"), following: $t("app.screens.Passport.following", "following"), posts: $t("app.screens.Passport.drops", "Drops") };
   const save = async () => { if (busy) return; setBusy(true); try { show(await downloadPdf(`/me/profile-card.pdf?variant=${v}`, 'loopvib-card')); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const [image, setImage] = useState(false); useEffect(() => setImage(false), [d]);
-  const stats = d?.glow ? (['followers', 'following', 'posts'] as const).map(k => `${Number(d.glow[k]).toLocaleString('en-IN')} ${words[k]}`).join('  ·  ') : '';
+  const stats = d?.glow ? (['followers', 'following', 'posts'] as const).map(k => `${num(Number(d.glow[k]), 3)} ${words[k]}`).join('  ·  ') : '';
   const note = $t("app.screens.Passport.note", "Profile card. Not an identity document or official verification.");
   const picture = async (png: string) => { setImage(false); try { if (!png) throw new Error($t("app.screens.Passport.no_picture", "The picture couldn’t be made. Use the PDF.")); if (await savePng(png, 'loopvib-card')) show($t("app.screens.Passport.saved", "Picture ready")); } catch (e: any) { show(e.message, 'err'); } };
   return <Screen>
@@ -40,7 +41,7 @@ export function Passport() {
       {!hushShown() || !glowShown() ? null : <Segmented value={v} onChange={setV} options={[{ key: 'glow', label: 'Glow' }, { key: 'hush', label: 'Hush' }, { key: 'combined', label: $t("app.screens.Passport.both", "Both") }]} />}
       {!d ? <LoadState loading={!err} err={err} onRetry={() => setN(x => x + 1)} /> : <>
         <Ev motionKey="glow.creator_passport" kind="rise" trigger={v}><View style={[s.card, { borderTopColor: ACCENT[v] }]}>
-          <Text style={s.brand}>LoopVib</Text><Text style={s.soft}>{kinds[v]}</Text>
+          <Text style={s.brand}>{$t("app.screens.Passport.loopvib", "LoopVib")}</Text><Text style={s.soft}>{kinds[v]}</Text>
           <View style={s.name}><Text accessibilityRole="header" style={s.big}>{d.name}</Text><Seals of={d} side={v === 'hush' ? 'hush' : 'glow'} size={20} /></View>
           <Text style={s.soft}>{d.handle}</Text>
           {[d.tagline, d.bio, d.chatBio].filter(Boolean).map((x, i) => <Text key={i} style={s.soft}>{x}</Text>)}

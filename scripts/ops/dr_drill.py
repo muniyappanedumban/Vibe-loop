@@ -32,7 +32,7 @@ def main():
     ap.add_argument("--messages", type=int, default=300000); a = ap.parse_args()
     admin, db, url, env0, why = target(os.environ)
     if why: print(f"REFUSED: {why}"); return 2
-    subprocess.run(["psql", admin, "-qc", f"CREATE DATABASE {db}"], check=True, env=env0)   # a new random name: an existing database is never dropped
+    subprocess.run(["psql", admin, "-qc", f"CREATE DATABASE {db} ENCODING 'UTF8' TEMPLATE template0"], check=True, env=env0)   # a new random name: an existing database is never dropped
     try: return drill(a, admin, db, url, env0)
     finally: subprocess.run(["psql", admin, "-qc", f"DROP DATABASE IF EXISTS {db}"], env=env0)
 

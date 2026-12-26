@@ -147,7 +147,8 @@ def gift_json(g: E.GiftItem) -> dict: return {"id": g.id, "name": g.name, "icon"
 @router.get("/earn/gifts")
 def catalog(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not earn_settings(db)["gifts"]: return []
-    return [gift_json(g) for g in db.scalars(select(E.GiftItem).where(E.GiftItem.active == True).order_by(E.GiftItem.sort, E.GiftItem.price))]  # noqa: E712
+    from .place_prices import price_at
+    return [{**gift_json(g), "price": price_at(db, u, f"gift:{g.id}", g.price)} for g in db.scalars(select(E.GiftItem).where(E.GiftItem.active == True).order_by(E.GiftItem.sort, E.GiftItem.price))]  # noqa: E712
 
 class SendGiftIn(BaseModel):
     to: str = Field(max_length=40); giftId: str = Field(max_length=40); postId: str | None = Field(default=None, max_length=40)
@@ -174,11 +175,13 @@ def send_gift(b: SendGiftIn, u: M.User = Depends(current_user), db: Session = De
     import json
     note = json.dumps({"gift": g.id, "post": b.postId, "msg": b.message.strip()[:140]}, separators=(",", ":"))[:200]
     from .pay_orders import replay
-    if (same := replay(db, u, "gift", g.id, to.id, g.price, "INR", note)): return same  # before the daily limit, which already counts it
+    from .place_prices import price_at
+    price = price_at(db, u, f"gift:{g.id}", g.price)      # what the list showed them
+    if (same := replay(db, u, "gift", g.id, to.id, price, "INR", note)): return same  # before the daily limit, which already counts it
     since = M.now_ms() - DAY
     spent = db.scalar(select(func.coalesce(func.sum(M.Order.amount), 0)).where(M.Order.user_id == u.id, M.Order.kind == "gift", M.Order.at >= since, M.Order.status.in_(("created", "creating", "unknown", "paid")))) or 0
-    if spent + g.price > s["maxGiftSpendPerDay"]: raise HTTPException(429, f"Daily gift limit is ₹{s['maxGiftSpendPerDay'] / 100:g}")
-    return create_order(db, u, kind="gift", ref_id=g.id, creator_id=to.id, amount=g.price, currency="INR", provider=b.provider, description=f"{g.name} for {to.handle}", note=note)
+    if spent + price > s["maxGiftSpendPerDay"]: raise HTTPException(429, f"Daily gift limit is ₹{s['maxGiftSpendPerDay'] / 100:g}")
+    return create_order(db, u, kind="gift", ref_id=g.id, creator_id=to.id, amount=price, currency="INR", provider=b.provider, description=f"{g.name} for {to.handle}", note=note)
 
 
 # ---------- memberships ----------

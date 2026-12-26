@@ -92,7 +92,7 @@ def test_one_list_for_both():
         for f in ast.walk(ast.parse(p.read_text())):
             if isinstance(f, ast.FunctionDef) and any(isinstance(n, ast.Assign) and any(isinstance(t, ast.Attribute) and t.attr == "password_hash" for t in n.targets) for n in ast.walk(f)): out.add((p.name, f.name))
     assert out == {("signup_proof.py", "strip"), ("routes_trust.py", "purge_user"), ("review_account.py", "off"), ("review_account.py", "set_password"),
-                   ("routes_password.py", "_apply"), ("set_password.py", "set_password")}, out   # these two set a NEW password (by the person, by the owner's server command) and end every sign-in; review_account (#389): staff set or turn off the store-review account's own password
+                   ("routes_password.py", "_apply"), ("set_password.py", "set_password"), ("main.py", "login")}, out   # login: the same password, just proved right, kept as a stronger hash. The two before it set a NEW password (by the person, by the owner's server command) and end every sign-in; review_account (#389): staff set or turn off the store-review account's own password
 
 # ---- the address staff typed may be somebody's ----
 def owner_of(client, email=NEW):

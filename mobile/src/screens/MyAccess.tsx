@@ -37,7 +37,7 @@ function AccessBody() {
   return <Screen><MoneyHead sub={$t('app.access.sub', 'What your account can use, and what it costs, before you pay')} />
     <Segmented options={[{ key: 'glow', label: 'Glow' }, { key: 'hush', label: 'Hush' }]} value={mode} onChange={setMode} style={{ marginBottom: S.sm }} />
     {groups.length ? <Card style={{ marginBottom: S.sm }}><Text style={T.small}>{$t('app.kept.account', 'Your account')}</Text><Text style={[T.body, { fontWeight: '700' }]}>{[...new Set(groups.map(g => g.name))].join(' · ')}</Text></Card> : null}
-    {!items ? <LoadState loading={!err} err={err} onRetry={load} /> : !items.length ? <Text style={T.body}>Nothing extra applies to your account here yet.</Text>
+    {!items ? <LoadState loading={!err} err={err} onRetry={load} /> : !items.length ? <Text style={T.body}>{$t("app.screens.MyAccess.nothing_extra_applies_to_your_account_he", "Nothing extra applies to your account here yet.")}</Text>
       : <Card>{items.map(i => { const l = accessLine(i, $t); return <Row key={i.feature} icon={l.state === 'on' ? 'check' : l.state === 'price' ? 'cash' : 'lock'} title={labelOf(i.feature)} sub={l.words}
           right={showsPref(i) ? <Toggle value={i.pref !== false && i.allowed} onChange={v => setPref(i, v)} label={labelOf(i.feature)} /> : asks.can(i) ? <Btn small kind="ghost" title={$t('app.access.ask', 'Ask')} disabled={asks.busy} onPress={() => asks.ask(i.feature)} /> : undefined} />; })}</Card>}
     <AsksCard a={asks} />
@@ -60,15 +60,15 @@ function WalletBody() {
   return <Screen><MoneyHead />
     {!w ? <LoadState loading={!err} err={err} onRetry={() => load()} /> : <>
       <TourSpot id="wallet.balance"><Card style={{ marginBottom: S.sm, ...(ml?.total ?? {}) }}>
-        <Text style={T.small}>Available</Text><Fx on={moCredits} kind="pop" trigger={w.available}><Text style={{ fontSize: vfs(28), fontWeight: '700', color: C.ink }}>{w.available} credits</Text></Fx>
-        {w.expired ? <Text style={T.small}>{w.expired} expired</Text> : null}
+        <Text style={T.small}>{$t("app.screens.MyAccess.available", "Available")}</Text><Fx on={moCredits} kind="pop" trigger={w.available}><Text style={{ fontSize: vfs(28), fontWeight: '700', color: C.ink }}>{w.available} {$t("app.screens.MyAccess.credits", "credits")}</Text></Fx>
+        {w.expired ? <Text style={T.small}>{w.expired} {$t("app.screens.MyAccess.expired", "expired")}</Text> : null}
         <Text style={[T.small, { marginTop: S.sm }]}>{NOT_CASH}</Text>
-        {w.eligible.length ? <Text style={[T.small, { marginTop: S.xs }]}>Can be used for: {w.eligible.join(', ')}</Text> : null}
+        {w.eligible.length ? <Text style={[T.small, { marginTop: S.xs }]}>{$t("app.screens.MyAccess.can_be_used_for", "Can be used for:")} {w.eligible.join(', ')}</Text> : null}
       </Card></TourSpot>
-      {!w.history.length ? <Text style={T.body}>Nothing added or used yet.</Text>
+      {!w.history.length ? <Text style={T.body}>{$t("app.screens.MyAccess.nothing_added_or_used_yet", "Nothing added or used yet.")}</Text>
         : <Card style={ml?.card}>{w.history.map(e => { const l = walletLine(e); return <Row key={e.id} icon={e.kind === 'credit' ? 'plus' : e.kind === 'expire' ? 'clock' : 'cash'} title={l.title} sub={l.sub} />; })}</Card>}
       {more ? <Btn kind="ghost" title={busy ? $t('app.loading', 'Loading…') : $t('app.wallet.older', 'Older')} disabled={busy} onPress={() => load(w.history[w.history.length - 1]?.at)} style={{ marginTop: S.sm }} /> : null}
-      {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
+      {err ? <LoadState err={err} onRetry={() => load()} /> : null}
     </>}
   </Screen>;
 }

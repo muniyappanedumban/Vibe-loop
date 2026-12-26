@@ -67,7 +67,7 @@ def test_limits_reach_the_model_and_the_plan_or_feature_picks_it(monkeypatch):
     class Resp:
         status_code = 200
         def json(self): return {"message": {"content": "Please look in the app."}}
-    monkeypatch.setattr(httpx, "post", lambda url, json, **k: sent.append(json) or Resp())
+    monkeypatch.setattr(httpx, "post", lambda url, json, **k: sent.append(json) or Resp()); monkeypatch.setattr(R, "installed", lambda cfg: None)      # not the server list here
     c = {"contextTokens": 2048, "temperature": 0.2, "keepAliveMin": 3, "modelByPlan": {"pro": "llama3.2:3b"}, "modelByFeature": {"translate": "gemma2:2b"}}
     R.server_reply(me(tier="pro", **c), [{"from": "user", "text": "Where is my order?"}]); R.server_reply(me(feat="translate", tier="pro", **c), [{"from": "system", "text": "x"}, *MSG]); R.server_reply(me(**c), [{"from": "user", "text": "Where is my order?"}])
     assert [x["model"] for x in sent] == ["llama3.2:3b", "gemma2:2b", "qwen2.5:7b"] and sent[0]["keep_alive"] == "3m" and sent[0]["options"] == {"num_predict": 400, "num_ctx": 2048, "temperature": 0.2}
@@ -109,3 +109,62 @@ def test_counts_name_no_person_and_no_words(client, admin, monkeypatch):
     assert j["paidSpendInr"] == 0 and j["total"]["asked"] == 2 and j["total"]["failed"] == 1 and {x["name"] for x in j["plan"]} == {"pro", "free"} and j["model"][0]["name"] == "qwen2.5:7b" and j["feature"][0]["name"] == "chat"
     with SessionLocal() as db: rows = [(r.key, str(r.value)) for r in db.query(M.KV).filter(M.KV.ns == G.FIGS)]
     assert len(rows) == 1 and "usr_" not in rows[0][1] and "private" not in rows[0][1]      # and the old day is gone
+
+def test_a_server_that_is_away_is_said_plainly_to_the_person_and_the_admin(client, admin, riya, monkeypatch):
+    monkeypatch.undo(); monkeypatch.setattr(R, "generate", lambda *a, **k: None)      # the real counter
+    with SessionLocal() as db: db.query(M.KV).filter(M.KV.ns == G.FIGS).delete(); db.commit()
+    for i in range(6): G.reset(); G.run(me(f"usr_w{i}"), "qwen2.5:7b", "s", [{"from": "user", "text": f"q{i}"}], lambda: None)
+    monkeypatch.setattr(G, "resting", lambda url: True)
+    w = client.get("/admin/rji/models/figures", headers=admin).json()["warnings"]
+    assert any("rests" in x for x in w) and any("half" in x for x in w)
+    r = client.post("/rji/chat", headers=riya, json={"text": "zqxv plimb"})
+    if r.status_code == 200 and r.json()["reply"].get("intent") == "nomodel":
+        rep = r.json()["reply"]; assert "paused" in rep["text"] and {"label": "Get help from a person", "route": "ContactSupport"} in rep["actions"]
+
+class _Tags:
+    status_code = 200
+    def __init__(self, names): self.names = names
+    def json(self): return {"models": [{"name": n} for n in self.names]}
+
+def test_a_model_the_server_lacks_is_never_asked_and_health_says_so(client, admin, monkeypatch):
+    """Live 26 Dec: the setting named qwen2.5:1.5b-instruct, the server had qwen2.5:3b, so every question got a 404."""
+    import httpx
+    have = ["moondream:latest", "nomic-embed-text:latest", "qwen2.5:3b", "qwen2.5:7b"]
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: _Tags(have)); monkeypatch.setattr("app.paid_ai.url_allowed", lambda u: True); R._TAGS.clear(); R._WARNED.clear()
+    cfg = {**CFG, "disabledModels": []}
+    assert R.usable(cfg, "qwen2.5:1.5b-instruct") == "qwen2.5:7b"      # 3b is research-only under its short name too
+    R._TAGS.clear(); assert R.usable({**cfg, "disabledModels": ["qwen2.5:7b"]}, "qwen2.5:1.5b-instruct") == "qwen2.5:1.5b-instruct"      # never a disabled, picture, embedding or research-only model
+    have[:] = ["nomic-embed-text:latest", "moondream:latest", "qwen2.5:3b"]; R._TAGS.clear()      # the live list, 26 Dec: nothing may stand in
+    assert R.usable(cfg, "qwen2.5:1.5b-instruct") == "qwen2.5:1.5b-instruct" and not R.may_use("qwen2.5:3b") and R.canon("qwen2.5:3b") == "qwen2.5:3b-instruct"
+    with pytest.raises(Exception): R.must_allow("qwen2.5:3b")
+    R._TAGS.clear(); assert not R.same("qwen2.5:3b", "qwen2.5:1.5b-instruct") and R.same("llama3", "llama3:latest")
+    j = client.get("/admin/rji/models/health", headers=admin).json()
+    if j["reachable"]: assert j["hasModel"] is any(R.same(h, j["serverModel"]) for h in have) and (j["hasModel"] or "not installed" in j["warning"])
+
+def test_a_slow_model_is_not_asked_again_and_again(monkeypatch):
+    """The app waits 60 seconds at most: after a slow first answer there is no second try and no second model, the rules answer instead."""
+    asked, clock = [], [100.0]
+    class T:      # only rji_models' own clock moves
+        monotonic = staticmethod(lambda: clock[0])
+    monkeypatch.setattr(R, "time", T)
+    def ask(cfg, model, system, messages): asked.append(model); clock[0] += 18; return "Open the Settings tab."      # breaks a rule (names a section), so a quick one would be asked again
+    monkeypatch.setattr(R, "_ask", ask); q = [{"from": "user", "text": "Where is my order?"}]
+    assert R.server_reply(me(timeoutSec=20), q) is None and len(asked) == 1
+    asked.clear(); monkeypatch.setattr(R, "_ask", lambda cfg, model, system, messages: asked.append(model) or "Open the Settings tab.")
+    assert R.server_reply(me(timeoutSec=20), q) is None and len(asked) == 2      # quick: one more try, as before
+
+def test_every_part_asks_the_model_in_the_right_shape():
+    """26 Dec: two parts never got an answer, one by naming "prefer" twice, one by sending "role" where the model layer reads "from". Every call in the code is read here."""
+    import ast, glob
+    n, bad = 0, []
+    for p in sorted(glob.glob("app/**/*.py", recursive=True)):
+        tree = ast.parse(open(p, encoding="utf-8").read())
+        for c in ast.walk(tree):
+            if not isinstance(c, ast.Call) or getattr(c.func, "attr", getattr(c.func, "id", "")) not in ("generate", "server_reply"): continue
+            base = getattr(getattr(c.func, "value", None), "id", "rji_models")
+            if base not in ("rji_models", "R"): continue
+            n += 1; named = {k.arg for k in c.keywords}; takes = ["db", "u", "tier", "messages", "prefer", "feature"][:len(c.args)] if getattr(c.func, "attr", getattr(c.func, "id", "")) == "generate" else ["cfg", "messages"][:len(c.args)]
+            if set(takes) & named: bad.append((p, c.lineno, "given twice"))
+            for d in ast.walk(c):
+                if isinstance(d, ast.Dict) and d.keys and not {k.value for k in d.keys if isinstance(k, ast.Constant)} >= {"from", "text"}: bad.append((p, c.lineno, "not from and text"))
+    assert n >= 20 and not bad, bad

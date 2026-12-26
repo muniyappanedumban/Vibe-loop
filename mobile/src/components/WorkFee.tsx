@@ -11,9 +11,10 @@ import { t as $t } from '../lib/config';
 import { Btn, Card, Chip } from './UI';
 import { PaySheet, type PayOrder } from './PaySheet';
 import { S, T } from '../theme/tokens';
+import { inr } from '../lib/locale';
 
 type Item = { code: string; name: string; price: number };
-const rupees = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+const rupees = (p: number) => inr(p);
 
 export function WorkFee({ sections, title, onPaid, kind }: { sections: string[]; title: string; onPaid: (orderId: string) => void; kind?: VerifyKind }) {
   const shown = usePayShown('service'); const [items, setItems] = useState<Item[] | null>(null); const [pick, setPick] = useState<string | null>(null);

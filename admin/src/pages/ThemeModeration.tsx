@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
+import { codeWord } from '../plainWords';
 
 type Theme = { code: string; name: string; module: string; colors: Record<string, string>; wallpaper?: string | null; font?: string; at: number; hidden: boolean; reports: number; owner: string };
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -22,7 +23,7 @@ export function ThemeModeration() {
     <p className="muted small">People can share their own colours (sharing is OFF until switched on). A theme holds only colours, a preset wallpaper and a font. Hiding is kept in the history.</p>
     {msg ? <p className="small" role="status">{msg}</p> : null}
     <table className="tbl"><thead><tr><th>Name</th><th>Code</th><th>Section</th><th>Colours</th><th>Reports</th><th>State</th><th /></tr></thead><tbody>
-      {rows.map(t => <tr key={t.code}><td>{t.name}</td><td><code>{t.code}</code></td><td>{t.module}</td>
+      {rows.map(t => <tr key={t.code}><td>{t.name}</td><td><code>{t.code}</code></td><td>{codeWord(t.module)}</td>
         <td><span className="row">{Object.values(t.colors ?? {}).filter(c => HEX.test(c)).slice(0, 6).map((c, i) => <span key={i} title={c} style={{ width: 14, height: 14, borderRadius: 3, background: c, display: 'inline-block', border: '1px solid #8884' }} />)}</span></td>
         <td>{t.reports}</td><td><Pill tone={t.hidden ? 'coral' : 'mint'}>{t.hidden ? 'hidden' : 'shown'}</Pill></td>
         <td>{t.hidden ? <button className="btn sm ghost" disabled={busy} onClick={() => act(t, 'unhide')}>Show</button> : <button className="btn sm" disabled={busy} onClick={() => act(t, 'hide')}>Hide</button>}</td></tr>)}

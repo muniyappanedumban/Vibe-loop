@@ -2,6 +2,8 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { Off } from '../TurnOn';
+import { SavedFilterBar } from './SavedFilterBar';
 
 type Item = { id: string; area: string; level: number; lang: string; question: string; options: string[]; active: boolean };
 const AREAS = { knowledge: 'General knowledge', logic: 'Logic', language: 'Language', job: 'Job skills' } as Record<string, string>;
@@ -19,8 +21,9 @@ export function AssessmentItems() {
     {msg ? <p className="small" role="status">{msg}</p> : null}
     <Card title="Questions" extra={<div className="row"><select aria-label="Area" value={area} onChange={e => setArea(e.target.value)}>{Object.entries(AREAS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
       <select aria-label="Level" value={level} onChange={e => setLevel(Number(e.target.value))}>{LEVELS.map(n => <option key={n} value={n}>Level {n}</option>)}</select></div>}>
+      <SavedFilterBar table="questions" f={{ area: [area, setArea, 'knowledge'], level: [String(level), v => setLevel(Number(v)), '1'] }} />
       <p className="muted small">A test opens once it has enough published questions (10 unless the limit was changed). Published here: {live}.</p>
-      {list.error ? <p className="muted">{list.error}</p> : !list.data ? <p className="muted">Loading…</p> : !list.data.items.length ? <p className="muted">No questions yet.</p> : <table className="tbl"><thead><tr><th>Question</th><th>Options</th><th>Status</th><th /></tr></thead><tbody>
+      {list.error ? <Off r={list} /> : !list.data ? <p className="muted">Loading…</p> : !list.data.items.length ? <p className="muted">No questions yet.</p> : <table className="tbl"><thead><tr><th>Question</th><th>Options</th><th>Status</th><th /></tr></thead><tbody>
         {list.data.items.map(i => <tr key={i.id}><td>{i.question}</td><td className="small">{i.options.join(' · ')}</td><td><Pill tone={i.active ? 'green' : 'amber'}>{i.active ? 'Published' : 'Draft'}</Pill></td>
           <td><button className="btn sm ghost" disabled={busy} onClick={() => run(() => api(`/admin/assessments/items/${i.id}`, { method: 'PATCH', body: { active: !i.active } }), i.active ? 'Taken back' : 'Published')}>{i.active ? 'Take back' : 'Publish'}</button></td></tr>)}</tbody></table>}
     </Card>

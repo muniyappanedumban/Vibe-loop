@@ -22,3 +22,9 @@ test('the button under a message leads to the same order, also while the new pag
 test('one page, not a third list: Transactions is the Receipts tab', () => {
   assert.match(src('screens/MyReceipts.tsx'), /export const Transactions = MyReceipts;/); assert.match(src('screens/MyReceipts.tsx'), /useSwitch\('transactions'\) \? <TransactionsBody/);
 });
+test('txLines: our words for known lines, the server name for others, GST only as the bill says it', async () => {
+  const { lineName, gstRows } = await import('../src/lib/bills.ts'); const t = (_k: string, en: string) => en;
+  assert.equal(lineName({ key: 'fee', name: 'LoopVib fee' }, t), 'Platform fee'); assert.equal(lineName({ key: 'night', name: 'Night' }, t), 'Night'); assert.equal(lineName({ key: 'item', name: 'Monthly plan' }, t), 'Monthly plan');
+  assert.deepEqual(gstRows(null, t), []); assert.deepEqual(gstRows({ tax: 0, taxable: 100 }, t), []);
+  assert.deepEqual(gstRows({ tax: 18, taxable: 100, cgst: 9, sgst: 9, igst: 0 }, t), [['CGST', 9], ['SGST', 9]]); assert.deepEqual(gstRows({ tax: 18, taxable: 100, igst: 18 }, t), [['IGST', 18]]); assert.deepEqual(gstRows({ tax: 5, taxable: 95 }, t), [['GST in it', 5]]);
+});

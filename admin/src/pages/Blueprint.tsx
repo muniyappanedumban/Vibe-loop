@@ -9,6 +9,7 @@ import { istToMs } from '../schedules';
 import { api, useApi } from '../api';
 import { BlueprintEditor } from './BlueprintEditor';
 import { readLayout, type Block } from '../blueprintEdit';
+import { codeWord } from '../plainWords';
 
 type Layout = { id: string; screen: string; platform: 'hush' | 'glow'; version: number; status: string; spec: unknown; note: string;
   rolloutPct: number; rolloutUsers: string[]; publishAt: number | null; createdBy: string; publishedBy: string | null; at: number };
@@ -24,7 +25,7 @@ function PhonePreview({ spec, platform }: { spec: string; platform: 'hush' | 'gl
   const doc = layout.doc as { title?: unknown; theme?: { background?: string } };
   const bg = /^#[0-9A-Fa-f]{6}$/.test(doc.theme?.background ?? '') ? doc.theme!.background! : platform === 'hush' ? '#F2F7F7' : '#FFFFFF';
   const label = (x: Block) => { const p = x.props ?? {}; const t = p.title ?? p.body ?? p.text ?? p.label ?? p.source ?? p.handle ?? p.topic ?? '';
-    return typeof t === 'string' ? t.slice(0, 60) : ''; };
+    return typeof t === 'string' ? (t === p.source ? codeWord(t) : t.slice(0, 60)) : ''; };
   return (
     <div aria-label="Phone preview" style={{ width: 240, minHeight: 420, border: '8px solid #222', borderRadius: 28, padding: 10, background: bg, overflow: 'hidden' }}>
       {typeof doc.title === 'string' && doc.title ? <div style={{ fontWeight: 700, marginBottom: 8 }}>{doc.title}</div> : null}
@@ -64,7 +65,7 @@ export function Blueprint() {
         {msg ? <p className="small" role="status">{msg}</p> : null}
         <BlueprintEditor spec={spec} onChange={setSpec} platform={platform} />
         <input placeholder="What changed (optional)" maxLength={200} value={note} onChange={e => setNote(e.target.value)} />
-        <details><summary className="small">As text (also title, description, theme, access, errors, minAppVersion)</summary><textarea aria-label="Layout JSON" rows={14} spellCheck={false} style={{ fontFamily: 'monospace' }} value={spec} onChange={e => setSpec(e.target.value)} /></details>
+        <details><summary className="small">As text, for developers</summary><textarea aria-label="Layout JSON" rows={14} spellCheck={false} style={{ fontFamily: 'monospace' }} value={spec} onChange={e => setSpec(e.target.value)} /></details>
         <PhonePreview spec={spec} platform={platform} />
         <div className="row">
           <button className="btn sm ghost" disabled={!okScreen} onClick={() => go(async () => { await api('/admin/blueprint/validate', { method: 'POST', body: body() }); return 'Layout is valid'; })}>Check</button>

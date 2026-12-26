@@ -73,4 +73,6 @@ def test_choose_cover_frame(client, riya, admin, tmp_path):
     assert client.post(f"/posts/{p['id']}/cover", headers=admin, json={"at": 1}).status_code == 404
     r = client.post(f"/posts/{p['id']}/cover", headers=riya, json={"at": 99}); assert r.status_code == 200, r.text
     assert r.json()["at"] <= 4 and r.json()["poster"].endswith(".jpg") and client.get(r.json()["poster"]).status_code == 200
-    db = SessionLocal(); post = db.get(M.Post, p["id"]); assert post.media[0]["poster"] == r.json()["poster"]; db.close()
+    db = SessionLocal(); post = db.get(M.Post, p["id"]); assert post.media[0]["poster"] == r.json()["poster"]; post.audience = "circle"; db.commit(); db.close()
+    r = client.post(f"/posts/{p['id']}/cover", headers=riya, json={"at": 1}).json()      # for some people only: the new cover opens by the author's link, not by its address
+    assert client.get(r["poster"]).status_code == 404 and client.get(r["view"][r["poster"]]).status_code == 200

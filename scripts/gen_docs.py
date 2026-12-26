@@ -2,6 +2,9 @@
 
     cd backend && DATABASE_URL=postgresql+psycopg://… python ../scripts/gen_docs.py
 
+Only some papers: name how their file starts, e.g. `gen_docs.py 11_ 13_` (openapi.json is the saved contract of
+tests/test_api_contract.py: write it again only when an old app version is meant to stop working).
+
 Writes (relative to the repo root):
   docs/api/openapi.json                    full OpenAPI 3.1 from the FastAPI app
   docs/13_API_CONTRACTS.md                 every endpoint: method, path, area, auth, summary
@@ -11,7 +14,7 @@ Writes (relative to the repo root):
   docs/06_PRODUCT_SCREEN_INVENTORY.md      mobile screens (routes.ts), admin pages (App.tsx), public site pages
 Nothing here reads data rows; it only inspects code and metadata.
 """
-import csv, inspect, io, json, os, re, sys
+import csv, inspect, io, json, os, re, runpy, subprocess, sys
 from collections import defaultdict
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -26,9 +29,20 @@ out = lambda p: os.path.join(ROOT, p)
 os.makedirs(out("docs/api"), exist_ok=True); os.makedirs(out("docs/registers"), exist_ok=True)
 
 
+ONLY = tuple(sys.argv[1:])
+SINCE = "a17b02e26"      # the first set of these papers, 26 November 2026: "What changed" counts from it
+
 def write(path, text):
+    if ONLY and not os.path.basename(path).startswith(ONLY): return
     with open(out(path), "w", encoding="utf-8") as f: f.write(text)
     print("wrote", path)
+
+def before(path) -> str:
+    """The paper as it was on 26 November; "" where git doesn't have it (then there is no "What changed")."""
+    r = subprocess.run(["git", "show", f"{SINCE}:{path}"], cwd=ROOT, capture_output=True, text=True)
+    return r.stdout if r.returncode == 0 else ""
+
+def listed(names) -> str: return ", ".join(f"`{n}`" for n in sorted(names)) or "none"
 
 
 # ---------------------------------------------------------------- API
@@ -90,14 +104,29 @@ for path, methods, endpoint, dependant, in_schema in all_routes():
 rows.sort(key=lambda x: (x[0], x[2], x[1]))
 by = defaultdict(list)
 for x in rows: by[x[0]].append(x)
-md = [f"# 13 · API contracts\n\n{STAMP}\n", f"**{len(rows)} operations** across {len(by)} areas. Full schemas (request/response models, parameters) are in "
-      "[`api/openapi.json`](api/openapi.json), OpenAPI 3.1. Conventions:",
-      "- **Auth:** `Authorization: Bearer <JWT>` from `/auth/login` or the OTP flow. *member* = any signed-in account. *staff: area.read/write* = permission matrix (see `registers/role_permissions.csv`). Owner always passes.",
+md = [f"# 13 · API contracts\n\n{STAMP}\n", f"**{len(rows)} operations** across {len(by)} areas. [`api/openapi.json`](api/openapi.json) is the saved contract that installed apps rely on "
+      "(checked by `backend/tests/test_api_contract.py`), so it holds the older operations only; a development server gives the full, newest ones at `/openapi.json`. Conventions:",
+      "- **Auth:** `Authorization: Bearer <JWT>` from `/auth/login` or the OTP flow. *member* = any signed-in account. *staff: area.read/write* = permission matrix (see `registers/role_permissions.csv`). Owner always passes. *public* = no sign-in is asked for at the door; webhooks, links and codes are checked by the handler itself.",
       "- **Errors:** `{\"detail\": \"human message\"}` with the HTTP status. 401 not signed in, 403 forbidden or switched off (Kill-Switch Grid), 404 not found *or not allowed to know*, 409 conflict, 422 validation, 429 rate limited (`Retry-After`), 202 sent for maker-checker approval.",
       "- **Kill switches:** paths listed in `10_KILL_SWITCH_GRID.md` return 403 when their flag is off, before the handler runs. `/admin/*` is never gated.",
       "- **Pagination:** feeds and long lists use `cursor` / `nextCursor` or keyset `before` / `nextBefore`.",
       "- **Idempotency:** posts, comments and messages accept a client `id`; repeating it returns the original. Payment webhooks dedupe on the provider event id.",
       "- **Versioning:** additive changes only on existing paths; breaking changes get a new path (`/search/v2`). Old app builds are gated by `x-app-version` (426 Upgrade).", ""]
+from app import middleware as MW, ratelimit as RL          # noqa: E402
+_old = {(m, p) for m, p in re.findall(r"^\| ([A-Z]+) \| `([^`]+)` \|", before("docs/13_API_CONTRACTS.md"), re.M)}
+if _old:
+    _areas = lambda ps: {("admin/" + (p.strip("/").split("/") + [""])[1]) if p.startswith("/admin") else p.strip("/").split("/")[0] or "root" for _, p in ps}
+    _now = {(m, p) for _, m, p, *_ in rows}; _gone = _old - _now
+    md.append(f"## What changed since 26 November 2026\n\nOperations: {len(_old)} then, {len(_now)} now ({len(_now - _old)} new, {len(_gone)} gone). "
+              f"Address groups: {len(_areas(_old))} then, {len(by)} now.\n\n**New groups:** {listed(set(by) - _areas(_old))}\n\n"
+              f"**Gone:** {listed(f'{m} {p}' for m, p in _gone)}\n")
+md.append("## Address groups\n\n| Group | Operations |\n|---|---|\n" + "\n".join(f"| `{a}` | {len(by[a])} |" for a in sorted(by)) + "\n")
+_mb = lambda n: f"{n / 1048576:.1f} MB"
+md.append("## Limits\n\nOver a limit the answer is 429 with `Retry-After`. The counts are shared by all servers when Redis is set. Sign-in, codes and "
+          "recovery have their own, stricter limits per account and per network address.\n\n"
+          f"**Size of one request:** {_mb(MW.MAX_BODY)}; a document {_mb(MW.DOC_BODY)}; one piece of a long upload {_mb(MW.CHUNK_BODY)}; a photo or video in one go {_mb(MW.MEDIA_BODY)}.\n\n"
+          "**Writes and heavy reads:**\n\n| Limit | Per person | Per network address | In |\n|---|---|---|---|\n"
+          + "\n".join(f"| `{k}` | {a} | {b} | {f'{w // 60} min' if w >= 60 else f'{w} s'} |" for k, (a, b, w) in sorted(RL.WRITE_LIMITS.items())) + "\n")
 for area in sorted(by):
     md.append(f"\n## {area}\n\n| Method | Path | Auth | Module | Summary |\n|---|---|---|---|---|")
     for _, m, p, a, mod, d in by[area]: md.append(f"| {m} | `{p}` | {a} | {mod} | {d.replace('|', '/')} |")
@@ -108,7 +137,29 @@ tables = sorted(Base.metadata.tables.values(), key=lambda t: t.name)
 md = [f"# 11 · Database ERD and data dictionary\n\n{STAMP}\n",
       f"PostgreSQL 16, managed by Alembic (`backend/migrations/versions`, one head). **{len(tables)} tables.** Money columns are integer "
       "minor units (paise) unless noted. Timestamps are epoch milliseconds (UTC). IDs are prefixed strings (`usr_…`, `p_…`).\n",
-      "## Relationships\n\n```mermaid\nerDiagram"]
+      ]
+_was = {n: set(re.findall(r"^\| (\w+) \| ", b, re.M)) - {"Column"} for n, b in re.findall(r"^### `(\w+)`\n(.*?)(?=^### |\Z)", before("docs/11_DATABASE_ERD.md"), re.M | re.S)}
+if _was:
+    _is = {t.name: {c.name for c in t.columns} for t in tables}
+    _more = {n: _is[n] - c for n, c in _was.items() if n in _is and _is[n] - c}; _less = {n: c - _is[n] for n, c in _was.items() if n in _is and c - _is[n]}
+    md.append(f"## What changed since 26 November 2026\n\nTables: {len(_was)} then, {len(_is)} now.\n\n**New tables ({len(set(_is) - set(_was))}):** {listed(set(_is) - set(_was))}\n\n"
+              f"**Tables gone:** {listed(set(_was) - set(_is))}\n\n**Columns gone:** {listed(f'{n}.{c}' for n, cs in _less.items() for c in cs)}\n\n**New columns in older tables:**\n\n| Table | Columns |\n|---|---|\n"
+              + "\n".join(f"| `{n}` | {listed(c)} |" for n, c in sorted(_more.items())) + "\n")
+_uniq = lambda t: [c for c in t.constraints if c.__class__.__name__ == "UniqueConstraint"]
+md.append(f"## Keys and indexes\n\n{sum(len(t.foreign_keys) for t in tables)} foreign keys, {sum(len(_uniq(t)) for t in tables)} unique rules and "
+          f"{sum(len(t.indexes) for t in tables)} indexes, listed with each table below. Many settings and small lists live in the `kv` table (kind and key), not in tables of their own.\n")
+_have = {i.name for t in tables for i in t.indexes} | {c.name for t in tables for c in t.constraints}; _extra = {}
+_dir = out("backend/migrations/versions")
+for f in sorted(os.listdir(_dir)):
+    if not f.endswith(".py"): continue
+    up = open(os.path.join(_dir, f), encoding="utf-8").read().split("def downgrade")[0]
+    for n, t in re.findall(r"CREATE (?:UNIQUE )?INDEX (?:CONCURRENTLY )?(?:IF NOT EXISTS )?(\w+)\s+ON (\w+)", up) + re.findall(r"""["'](ix_\w+)["'],\s*f?["'](\w+)""", up): _extra[n] = t
+    if re.search(r"^INDEXES = ", up, re.M):      # names made in a loop: the file's own list
+        _extra |= {x[0]: x[1].split()[0] for x in runpy.run_path(os.path.join(_dir, f))["INDEXES"] if isinstance(x[1], str)}
+    for n in re.findall(r"DROP INDEX (?:CONCURRENTLY )?(?:IF EXISTS )?(\w+)", up): _extra.pop(n, None) if n not in re.findall(r"CREATE [^\n]*?(\w+)\s+ON ", up) else None
+_extra = {n: t for n, t in _extra.items() if n not in _have and t in Base.metadata.tables}
+if _extra: md.append("Made by a migration only (search and other special indexes):\n\n| Index | Table |\n|---|---|\n" + "\n".join(f"| `{n}` | `{t}` |" for n, t in sorted(_extra.items(), key=lambda x: (x[1], x[0]))) + "\n")
+md.append("## Relationships\n\n```mermaid\nerDiagram")
 for t in tables:
     for fk in t.foreign_keys:
         md.append(f"    {fk.column.table.name} ||--o{{ {t.name} : \"{fk.parent.name}\"")
@@ -119,9 +170,10 @@ for t in tables:
         key = "PK" if c.primary_key else (f"FK → {list(c.foreign_keys)[0].column.table.name}.{list(c.foreign_keys)[0].column.name}" if c.foreign_keys else "")
         dflt = c.server_default.arg.text if c.server_default is not None and hasattr(c.server_default.arg, "text") else ("python" if c.default is not None else "")
         md.append(f"| {c.name} | {str(c.type).split('(')[0].lower()} | {'yes' if c.nullable else 'no'} | {key} | {dflt} |")
-    idx = [f"`{i.name}` ({', '.join(c.name for c in i.columns)}){' unique' if i.unique else ''}" for i in t.indexes]
+    idx = [f"`{i.name}` ({', '.join(getattr(c, 'name', None) or str(c) for c in i.expressions)}){' unique' if i.unique else ''}" for i in t.indexes]
     cons = [str(c.sqltext) for c in t.constraints if c.__class__.__name__ == "CheckConstraint"]
     if idx: md.append("\nIndexes: " + "; ".join(sorted(idx)))
+    if _uniq(t): md.append("\nUnique: " + "; ".join(sorted("(" + ", ".join(c.name for c in u.columns) + ")" for u in _uniq(t))))
     if cons: md.append("\nChecks: " + "; ".join(f"`{c}`" for c in cons))
 write("docs/11_DATABASE_ERD.md", "\n".join(md) + "\n")
 

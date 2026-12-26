@@ -5,6 +5,10 @@
   GET /glow/foodie?state=        L996 Foodie Streets: food Drops most viewed by people of the picked state (regional_trends.compute). features.foodieStreets
   GET /glow/desi?state=&lang=    L991 Desi Vibes: Drops most viewed by people of the picked state, in the picked language (text_lang, from the words). features.desiVibes
   GET /glow/most?by=saved|discussed&days=   L1591 Most Saved / Most Discussed: counted in different people, at least MIN_VIEWERS. features.mostLists
+  GET /glow/league?state=        NP 46 State League: this week's creators of the picked state, ranked by different people who viewed their Drops
+                                 (the same regional_trends.compute counts). features.stateLeague (next_phase.py; admin + per person + per state)
+  GET /glow/creator-map          NP 36 Creator Map: per state, how many creators had a public Drop seen by MIN_VIEWERS people this week (counts only,
+                                 no names). features.creatorMap
   GET /glow/look?emoji=          L1571 search by emoji. features.lookSearch (colour and mood: colour_search.py G16, not repeated here)
 
 The state is the one the person picks now (?state=; the app remembers the pick); never the profile state, never a position. Counted lists are cached KEEP seconds. Every Drop shown passes
@@ -130,7 +134,8 @@ def look(emoji: str = Query(..., min_length=1, max_length=8), cursor: int = Quer
     if cursor: q = q.where(M.Post.at < cursor)
     rows = list(db.scalars(q.order_by(M.Post.at.desc()).limit(SCAN)))
     items = _show(db, u, [p.id for p in rows]); at = {p.id: p.at for p in rows}
-    return {"items": items, "next": at[items[-1]["id"]] if len(items) == PAGE else None}
+    # twenty found: go on after the last of them; fewer found among all that were looked at: go on after the last one looked at
+    return {"items": items, "next": at[items[-1]["id"]] if len(items) == PAGE else rows[-1].at if len(rows) == SCAN else None}
 
 
 # ---------- L304 regional calendar (features.regionalCalendar, OFF) ----------
@@ -150,3 +155,59 @@ def regional_calendar(state: str | None = Query(None, max_length=4), u: M.User =
     _on(db, u, "regionalCalendar"); st = _state(db, u, state)
     return {"state": st, "items": upcoming_festivals(db, st) if st else []}
 
+
+
+@router.get("/glow/league")
+def state_league(state: str | None = Query(None, max_length=4), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u, "stateLeague"); st = _state(db, u, state)
+    if not st: return {"state": None, "items": [], "note": "Pick a state"}
+    from .cache import cache
+    from .regional_trends import compute
+    def board():
+        tot: dict[str, int] = {}
+        for x in compute(db, 168, st, None, 200)["posts"]: tot[x["authorId"]] = tot.get(x["authorId"], 0) + x["viewers"]
+        return sorted(tot.items(), key=lambda kv: (-kv[1], kv[0]))[:50]
+    rows = cache.get_or_set(f"glow:league:{st}", KEEP, board)
+    from .routes_feed import blocked_ids
+    blocked = blocked_ids(db, u)
+    who = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_([a for a, _ in rows])))} if rows else {}
+    items = [{"rank": i + 1, "userId": a, "name": who[a].name, "viewers": n} for i, (a, n) in enumerate(r for r in rows if r[0] in who and r[0] not in blocked)][:PAGE]
+    return {"state": st, "days": 7, "items": items}
+
+@router.get("/glow/creator-map")
+def creator_map(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u, "creatorMap")
+    from .cache import cache
+    from .geo_india import STATES
+    from .regional_trends import compute
+    def counts():
+        out = []
+        for code, name, *_ in STATES:
+            n = len({x["authorId"] for x in compute(db, 168, code, None, 200)["posts"]})
+            if n: out.append({"state": code, "name": name, "creators": n})
+        return out
+    return {"days": 7, "states": cache.get_or_set("glow:creatormap", 3600, counts)}
+
+
+# idea 8 (owner yes 21 Dec via vibeloop4; features.sellerLeague OFF, per person and per state): the state's sellers by DELIVERED orders in
+# 7 days, beside the creators' league above. Open stores only; a count of real finished order parts, never money or stars.
+BASE["features"].setdefault("sellerLeague", False)
+from .feature_registry import META as _META  # noqa: E402
+_META["sellerLeague"] = ("glow", "vibeloop4", "normal", [])
+
+@router.get("/glow/league/sellers")
+def seller_league(state: str | None = Query(None, max_length=4), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u, "sellerLeague"); st = _state(db, u, state)
+    if not st: return {"state": None, "items": [], "note": "Pick a state"}
+    from sqlalchemy import func
+    from .cache import cache
+    from . import models_shop as S
+    def board():
+        since = M.now_ms() - 7 * 86_400_000
+        q = (select(S.ShopStore.id, S.ShopStore.name, S.ShopStore.town, func.count(S.ShopOrderPart.id))
+             .join(S.ShopOrderPart, S.ShopOrderPart.store_id == S.ShopStore.id)
+             .where(S.ShopStore.state_code == st, S.ShopStore.state == "open", S.ShopOrderPart.state == "delivered", S.ShopOrderPart.state_at >= since)
+             .group_by(S.ShopStore.id, S.ShopStore.name, S.ShopStore.town).order_by(func.count(S.ShopOrderPart.id).desc(), S.ShopStore.id).limit(PAGE))
+        return [list(r) for r in db.execute(q).all()]
+    rows = cache.get_or_set(f"glow:sellers:{st}", KEEP, board)
+    return {"state": st, "days": 7, "items": [{"rank": i + 1, "storeId": a, "name": n, "town": t, "delivered": c} for i, (a, n, t, c) in enumerate(rows)]}

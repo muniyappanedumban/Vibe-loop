@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { startSpeed, readPreset } from '../src/lib/editorPreset.ts';
 
-const src = (p: string) => readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');
+const src = (p: string) => __RFS(new URL(`../src/${p}`, import.meta.url), 'utf8');
 
 test('a new video clip starts at 1x unless a template asked for another speed', () => {
   assert.equal(startSpeed({}, 'video'), 1);
@@ -30,6 +30,9 @@ test('the viewer chip starts at 1x and playback defaults to 1 at every site', ()
 // separate system screen ("plays like an outside player"). Every player starts at 1x and every VideoView stays in the app.
 import { readdirSync, statSync } from 'node:fs';
 import * as PS from '../src/lib/playerState.ts';
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
 test('the shared player starts at 1x and a new video or close goes back to 1x', () => {
   assert.equal(PS.initial.speed, 1);
   let s = PS.reduce(PS.initial, { t: 'load', source: { uri: '/media/a.mp4' } } as any);
@@ -41,7 +44,7 @@ test('no VideoView can open the system fullscreen player, and no video is handed
   const walk = (d: string): string[] => readdirSync(d).flatMap(n => { const p = `${d}/${n}`; return statSync(p).isDirectory() ? walk(p) : /\.tsx?$/.test(n) ? [p] : []; });
   const root = new URL('../src', import.meta.url).pathname;
   for (const f of walk(root)) {
-    const s = readFileSync(f, 'utf8');
+    const s = __RFS(f, 'utf8');
     for (const m of s.matchAll(/<VideoView[^>]*>/g)) if (/\bnativeControls(?!=\{false\})/.test(m[0])) assert.match(m[0], /fullscreenOptions=\{\{ enable: false \}\}/, `${f}: native controls without fullscreen off`);
     assert.doesNotMatch(s, /presentFullscreenPlayer|enterFullscreen\(/, `${f}: system fullscreen`);
     assert.doesNotMatch(s, /openURL\([^)]*\.(mp4|m3u8|mov|webm)/i, `${f}: a video handed to another app`);

@@ -94,3 +94,35 @@ def test_a_third_person_comes_into_the_call(client, riya, admin):
         for w in (rws, ws, zws): w.send_json({"type": "call.group.leave", "callId": g["callId"]})
         _ring(rws, ws, "cp_add2"); ws.send_json({"type": "call.answer", "callId": "cp_add2", "sdp": "a"}); recv_until(rws, "call.answer")
         again = client.post("/calls/cp_add2/add", headers=riya, json={"id": "u4"}).json(); assert again["convId"] == g["convId"] and again["callId"] != g["callId"]      # the same three: the same group
+
+
+def test_call_board_lines_between_the_two(client, riya, admin):
+    """Next phase 30 callBoard (OFF): both people on an answered call share lines; a third person and an unanswered call get nothing."""
+    a1, a4 = u(client, "u1"), u(client, "u4")
+    ids = {"riya": client.get("/me", headers=riya).json()["id"], "u1": client.get("/me", headers=a1).json()["id"]}
+    with SessionLocal() as db:
+        db.add(M.Call(id="cb_1", caller_id=ids["riya"], callee_id=ids["u1"], media="video", status="answered")); db.commit()
+    line = {"color": "#112233", "width": 0.01, "points": [[0.1, 0.1], [0.5, 0.5]]}
+    assert client.post("/calls/cb_1/board", headers=riya, json={"strokes": [line]}).status_code == 404          # switch off
+    set_features(client, admin, callBoard=True)
+    assert client.post("/calls/cb_1/board", headers=riya, json={"strokes": [line]}).json()["count"] == 1
+    assert client.get("/calls/cb_1/board", headers=a4).status_code == 404                                      # not in the call
+    got = client.get("/calls/cb_1/board", headers=a1).json(); assert len(got["lines"]) == 1 and got["lines"][0]["color"] == "#112233"
+    assert client.get(f"/calls/cb_1/board?after={got['lines'][0]['at']}", headers=a1).json()["lines"] == []
+    assert client.post("/calls/cb_1/board", headers=a1, json={"clear": True}).json()["count"] == 0
+    with SessionLocal() as db: db.get(M.Call, "cb_1").status = "ringing"; db.commit()
+    assert client.post("/calls/cb_1/board", headers=riya, json={"strokes": [line]}).status_code == 409
+
+def test_call_agenda_caller_writes_both_read(client, riya, admin):
+    """vl6 preview idea 11 callAgenda (OFF): the caller writes up to three points; both people read them; nobody else does."""
+    a1, a4 = u(client, "u1"), u(client, "u4")
+    ids = {"riya": client.get("/me", headers=riya).json()["id"], "u1": client.get("/me", headers=a1).json()["id"]}
+    with SessionLocal() as db:
+        db.add(M.Call(id="ca_1", caller_id=ids["riya"], callee_id=ids["u1"], media="voice", status="ringing")); db.commit()
+    assert client.put("/calls/ca_1/agenda", headers=riya, json={"points": ["Rent"]}).status_code == 404        # switch off
+    set_features(client, admin, callAgenda=True)
+    assert client.put("/calls/ca_1/agenda", headers=riya, json={"points": ["  Rent  due ", "", "Trip"]}).json()["points"] == ["Rent due", "Trip"]
+    assert client.put("/calls/ca_1/agenda", headers=a1, json={"points": ["x"]}).status_code == 404              # only the caller writes
+    assert client.put("/calls/ca_1/agenda", headers=riya, json={"points": ["a", "b", "c", "d"]}).status_code == 422
+    got = client.get("/calls/ca_1/agenda", headers=a1).json(); assert got == {"points": ["Rent due", "Trip"], "mine": False}
+    assert client.get("/calls/ca_1/agenda", headers=a4).status_code == 404

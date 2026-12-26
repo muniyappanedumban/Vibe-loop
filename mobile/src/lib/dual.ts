@@ -3,6 +3,11 @@
 // once (as liveShot.ts does), never through the route, where a link could name any file.
 export type Pair = [string, string];
 let waiting: Pair | null = null;
+/** Two-way photo (features.twoWayPhoto, OFF): how the small picture looks and how often the two swap by themselves (0 = only by a tap). */
+export type DualLook = { shape: 'rounded' | 'circle' | 'heart'; size: number; every: number };
+export const dualLook = (l: Partial<DualLook> | null | undefined, own: { twoShape: string; twoSize: number; twoEvery: number }): DualLook => { const n = (v: unknown, a: number, b: number, d: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d); const s = l?.shape ?? own.twoShape; return { shape: s === 'circle' || s === 'heart' ? s : 'rounded', size: n(l?.size, 22, 50, own.twoSize), every: n(l?.every, 0, 10, own.twoEvery) }; };
+let chosen: Pick<DualLook, 'shape'> | null = null;
+export const chooseLook = (l: Pick<DualLook, 'shape'> | null) => { chosen = l; }; export const chosenLook = () => chosen;
 export const handPair = (p: Pair) => { waiting = p; };
 export const takePair = (): Pair | null => { const p = waiting; waiting = null; return p; };
 
@@ -12,9 +17,10 @@ export const stillPair = (pair: Pair | null, items: { file: { uri: string } }[])
 /** A viewer shows it as one picture only when it is two photos. */
 export const isDual = (canvas: any, media?: { kind: string }[] | null): boolean => dualLayout(canvas, media) !== null;
 /** How: one in the other's corner, next to each other, or one above the other. Anything unknown is an ordinary Drop of two photos. */
-export type DualLayout = 'corner' | 'side' | 'stack';
+export type DualLayout = 'corner' | 'side' | 'stack' | 'slider';   // slider: before and after, a line to drag (beforeAfter, OFF; post_extras.py)
 export const dualLayout = (canvas: any, media?: { kind: string }[] | null): DualLayout | null => {
   if (media?.length !== 2 || !media.every(m => m.kind === 'image')) return null;
+  if ((canvas as any)?.__layout === 'beforeAfter') return 'slider';
   const d = canvas?.dual; return d === true ? 'corner' : d === 'side' || d === 'stack' ? d : null;
 };
 

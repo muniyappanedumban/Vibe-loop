@@ -1,8 +1,11 @@
 // Shown over the app when the server says a required document (Terms, Privacy) needs your consent: first sign-in, or a
 // new version was published. Nothing shows on older servers without /me/consents. Declining means signing out — the
 // service can't run without Terms + Privacy — and says so plainly.
+import { sayWith } from '../lib/sayWith';
 import { vsp } from '../theme/tokens';
+import { linkInk } from '../lib/linkInk';
 import { t as $t } from '../lib/config';
+import { PAGE_COL } from '../lib/sheetRoom';
 import { MoModal } from '../lib/motion';
 import React, { useEffect, useState } from 'react';
 import { Modal, View, Text, Pressable, ScrollView, Linking } from 'react-native';
@@ -34,18 +37,18 @@ export function ConsentGate() {
   return (
     <MoModal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={() => {}}>
       {sky?.glass ? <SkyGlassGround glass={sky.glass} base={sky.c.bg} /> : null}{/* conform check 13 Dec: the same ground as the sign-up step before it */}
-      <ScrollView style={{ flex: 1, backgroundColor: sky?.glass ? 'transparent' : C.bg }} contentContainerStyle={{ padding: S.lg, paddingTop: vsp(56) }}>
+      <ScrollView style={{ flex: 1, backgroundColor: sky?.glass ? 'transparent' : C.bg }} contentContainerStyle={{ ...PAGE_COL, padding: S.lg, paddingTop: vsp(56) }}>
         <Text style={T.h1}>{first ? 'Before you start' : 'We updated our terms'}</Text>
         <Text style={[T.small, { marginTop: 6, marginBottom: S.lg }]}>{first ? 'Please read and accept these to use LoopVib.' : 'Please read what changed and accept to keep using LoopVib.'} {$t("app.components.ConsentGate.we_keep_a_record_of_what_you_accepted_an", "We keep a record of what you accepted and when, and you can review it any time in Privacy → Consents.")}</Text>
         {need.map(d => (
           <Card key={d} style={{ marginBottom: 10 }}>
             <Text style={T.h3}>{DOCS[d].title} <Text style={T.tiny}>· version {c!.documents[d].current}</Text></Text>
             <Text style={[T.small, { marginTop: 4 }]}>{DOCS[d].what}</Text>
-            <Pressable onPress={() => openDoc(d).then(ok => !ok && setMissing(m => ({ ...m, [d]: true })))} accessibilityRole="link" style={{ marginTop: 6 }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.components.ConsentGate.read_the_full", "Read the full")} {DOCS[d].title} →</Text></Pressable>
+            <Pressable hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }} onPress={() => openDoc(d).then(ok => !ok && setMissing(m => ({ ...m, [d]: true })))} accessibilityRole="link" style={{ marginTop: 6 }}><Text style={{ color: linkInk(), fontWeight: '700' }}>{$t("app.components.ConsentGate.read_the_full", "Read the full")} {DOCS[d].title} →</Text></Pressable>
             {missing[d] ? <Text style={[T.small, { marginTop: 4 }]}>{NOT_PUBLISHED}</Text> : null}
-            <Pressable onPress={() => setTicked(t => ({ ...t, [d]: !t[d] }))} accessibilityRole="checkbox" accessibilityState={{ checked: !!ticked[d] }} aria-checked={!!ticked[d]} style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 10 }}>
+            <Pressable hitSlop={{ top: 10, bottom: 10, left: 12, right: 12 }} onPress={() => setTicked(t => ({ ...t, [d]: !t[d] }))} accessibilityRole="checkbox" accessibilityState={{ checked: !!ticked[d] }} aria-checked={!!ticked[d]} style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 10 }}>
               <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: C.violet, backgroundColor: ticked[d] ? C.violet : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{ticked[d] ? <Icon name="check" size={13} color="#fff" /> : null}</View>
-              <Text style={[T.body, { flex: 1 }]}>{$t("app.components.ConsentGate.i_have_read_and_accept_the", "I have read and accept the")} {DOCS[d].title}</Text>
+              <Text style={[T.body, { flex: 1 }]}>{sayWith($t('app.components.ConsentGate.i_have_read_and_accept_the', "I have read and accept the {x}"), DOCS[d].title)}</Text>
             </Pressable>
           </Card>))}
         {c?.documents?.marketing && !c.documents.marketing.accepted ? <Card style={{ marginBottom: 10 }}>

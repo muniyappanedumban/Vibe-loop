@@ -9,11 +9,12 @@
 // Env: PORT, HOST, DIST_DIR, DATA_DIR, VIBELOOP_API_ORIGIN, CONTACT_WEBHOOK_URL, ALLOWED_ORIGINS (comma list), TRUST_PROXY=1
 import { createServer, request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
-import { readFile, appendFile, mkdir, open } from 'node:fs/promises';
+import { readFile, appendFile, mkdir, open, rename, writeFile } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import { extname, join, normalize, resolve } from 'node:path';
 import { brotliCompressSync, gzipSync, constants as zc } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import { builtQuestions, dressed, llmsWith, sitemapAsked, wordsOf } from './words.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 export const config = () => ({
@@ -31,7 +32,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 const COMPRESSIBLE = /^(text\/|application\/(json|xml|manifest)|image\/svg)/;
 
 // ---------- contact validation (mirrors src/lib/validation.ts) ----------
-const TOPICS = new Set(['support', 'creators', 'business', 'advertising', 'safety', 'press', 'other']);
+export const TOPICS = new Set(['support', 'creators', 'business', 'advertising', 'safety', 'press', 'partners', 'other']);      // the same list as the form's (tests/server/contact_topics.test.mjs)
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 export function validateContact(b) {
   const e = {};
@@ -65,7 +66,7 @@ async function readBody(req, max = 16_384) {
 }
 
 function clientIp(req, cfg) {
-  if (cfg.trustProxy) { const f = req.headers['x-forwarded-for']; if (f) return String(f).split(',')[0].trim(); }
+  if (cfg.trustProxy) { const f = req.headers['x-forwarded-for']; if (f) return String(f).split(',').pop().trim(); }      // the last one is what our own proxy saw; the ones before it are the caller's words
   return req.socket.remoteAddress || 'unknown';
 }
 
@@ -106,8 +107,8 @@ async function handleContact(req, res, cfg) {
 // CodeQL js/request-forgery: the outbound host is only ever the configured API origin (allow-list of one); http(s) only.
 // Every address the website's own pages ask for, by method (tests/server/proxy_paths.test.mjs reads them from src/): an address missing here answers 404, and
 // the page then quietly falls back to its built-in words, so a staff switch or text would never reach the live site (found live, 15 Dec 2026).
-const PROXY_GET = ['/app-config', '/_site/apps.json', '/plain-names', '/web-properties', '/legal/company', '/public/legal', '/public/promos/web', '/public/learn-route/categories', '/public/help/ask', '/public/help/ask/status', '/public/taglines'];      // taglines: the headline line, only when the admin's switch is on (19 Dec)
-const PROXY_POST = ['/auth/login', '/auth/signup', '/auth/logout', '/auth/mfa/verify', '/public/help/ask/vote', '/public/site/visit', '/public/promos/count', '/client-errors'];      // website faults reach the error desk (deep test 20 Dec: was 404 through this proxy)
+const PROXY_GET = ['/app-config', '/_site/apps.json', '/plain-names', '/web-properties', '/legal/company', '/public/legal', '/public/promos/web', '/public/learn-route/categories', '/public/help/ask', '/public/help/ask/status', '/public/taglines', '/public/member-count', '/health/ready', '/status/public', '/ads/web/web_landing'];      // vl9: member-count (landingCounter) and health (landingStatus), both OFF. status/public: the parts on /status (statusPage, OFF).      // taglines: the headline line, only when the admin's switch is on (19 Dec)
+const PROXY_POST = ['/auth/login', '/auth/signup', '/auth/logout', '/auth/mfa/verify', '/public/help/ask/vote', '/public/site/visit', '/public/promos/count', '/client-errors', '/ads/web/event'];      // website faults reach the error desk (deep test 20 Dec: was 404 through this proxy)
 const POLICY = ['/pages/privacy', '/pages/terms'];      // the two policies staff publish; the pages keep their own words as the fallback
 export const proxied = (method, path) => (method === 'GET' ? [...PROXY_GET, ...POLICY] : method === 'POST' ? PROXY_POST : []).includes(path);
 const PROXY_PATHS = [...PROXY_GET, ...PROXY_POST, ...POLICY];
@@ -123,6 +124,33 @@ export function proxyTarget(path, apiOrigin) {
   return out;
 }
 
+// The answers every visitor gets alike, on every page. Asked once for all of them and kept 15 seconds, so a busy day asks our API a few times a minute and
+// not once per visitor. While the API restarts or fails, the last good answer (at most 10 minutes old) stays. A signed-in request is never answered from here.
+export const SHARED = ['/app-config', '/web-properties', '/plain-names', '/legal/company', '/public/legal', '/_site/apps.json', '/public/taglines?place=website', '/public/help/ask/status'];
+const SHARED_MS = 15_000, LAST_GOOD_MS = 10 * 60_000, PAUSE_MS = 5_000;      // PAUSE: after a failure nobody waits for the next try
+const answers = new Map();      // address → { last, good, failed, asking }
+export const _resetShared = () => answers.clear();
+/** The website reads two things from the app's settings: the assistant's words, and which switches are on. The whole answer is 130 KB; this is 8. */
+export function smallConfig(text) {
+  try { const j = JSON.parse(text); return JSON.stringify({ assistant: j.assistant, features: Object.fromEntries(Object.entries(j.features ?? {}).filter(([, v]) => v === true)) }); } catch { return text; }
+}
+async function askShared(address, cfg) {
+  const r = await fetch(proxyTarget(address, cfg.apiOrigin), { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
+  const text = await r.text();
+  return { at: Date.now(), status: r.status, type: r.headers.get('content-type') || 'application/json', text: r.ok && address === '/app-config' ? smallConfig(text) : text };
+}
+export async function sharedAnswer(address, cfg, now = Date.now()) {
+  const k = `${cfg.apiOrigin} ${address}`; const a = answers.get(k) ?? {}; answers.set(k, a);
+  if (a.last && now - a.last.at < SHARED_MS) return a.last;
+  const lastGood = () => (a.good && now - a.good.at < LAST_GOOD_MS ? a.good : null);
+  if (a.failed && now - a.failed < PAUSE_MS) return lastGood();
+  a.asking ??= askShared(address, cfg).finally(() => { a.asking = null; });
+  let got = null; try { got = await a.asking; } catch { /* no answer */ }
+  if (!got || got.status >= 500 || got.status === 429 || !/json/.test(got.type)) { a.failed = now; return lastGood(); }
+  a.last = got; a.failed = 0; if (got.status < 300) a.good = got;
+  return got;
+}
+
 async function proxyApi(req, res, cfg) {
   if (!cfg.apiOrigin) return json(res, 503, { detail: 'LoopVib accounts are not connected on this site.' });
   const path = req.url.replace(/^\/api\/vibeloop/, '') || '/';
@@ -132,6 +160,11 @@ async function proxyApi(req, res, cfg) {
   if (part && await sectionOff(cfg, part)) { req.resume(); return json(res, 404, { detail: 'Not found' }); }
   const target = proxyTarget(path, cfg.apiOrigin);
   if (!target) return json(res, 404, { detail: 'Not found' });
+  if (req.method === 'GET' && !req.headers.authorization && SHARED.includes(path)) {
+    const a = await sharedAnswer(path, cfg);
+    if (!a) return json(res, 502, { detail: 'LoopVib is having trouble right now. Please try again shortly.' });
+    res.writeHead(a.status, { 'Content-Type': a.type, 'Cache-Control': 'no-store' }); return res.end(a.text);
+  }
   const headers = { 'content-type': req.headers['content-type'] || 'application/json', accept: 'application/json', 'x-forwarded-for': clientIp(req, cfg) };
   if (req.headers.authorization) headers.authorization = req.headers.authorization;
   const fwd = (target.protocol === 'https:' ? httpsRequest : httpRequest)(target, { method: req.method, headers, timeout: 15_000 }, r => {
@@ -145,28 +178,38 @@ async function proxyApi(req, res, cfg) {
 
 // A member's post, profile or invite link, and the two files phones read to open such links in the installed app, live on the API's public pages (/_site).
 // The marketing pages have none of them, so before this every shared link answered "page not found" (found live, 15 Dec 2026).
-const MEMBER = [/^\/p\/[A-Za-z0-9_-]{1,64}(?:\/captions\.vtt)?$/, /^\/@[A-Za-z0-9._-]{1,64}$/, /^\/qr\/[A-Za-z0-9_-]{10,64}$/, /^\/embed\/p\/[A-Za-z0-9_-]{1,64}$/, /^\/player\.js$/, /^\/\.well-known\/(?:assetlinks\.json|apple-app-site-association)$/];
+// The blog and the price page are public pages of the API too (staff write the posts and set the plans in admin); switched off or empty, they answer 404.
+const MEMBER = [/^\/pricing$/, /^\/blog(?:\/[a-z0-9-]{1,80})?$/, /^\/p\/[A-Za-z0-9_-]{1,64}(?:\/captions\.vtt)?$/, /^\/@[A-Za-z0-9._-]{1,64}$/, /^\/qr\/[A-Za-z0-9_-]{10,64}$/, /^\/form\/[A-Za-z0-9_-]{8,40}$/, /^\/embed\/p\/[A-Za-z0-9_-]{1,64}$/, /^\/player\.js$/, /^\/\.well-known\/(?:assetlinks\.json|apple-app-site-association)$/,
+  // 26 Dec: what those pages load and link to, and every other page people are given an address of (a business's page, a member's site, an invitation, the notes of a call).
+  // Here they all ended in "page not found": also the picture and the tab icon of a shared link, and its search box. backend/tests/test_site_addresses.py holds this list against the API's own pages.
+  /^\/(?:site\.js|og\.png|manifest\.webmanifest|sitemap-pages\.xml)$/, /^\/(?:search|watch|flicks|trending|categories|communities|calm|videos|ad-library|transparency)$/, /^\/(?:c|festival)\/[A-Za-z0-9-]{1,60}$/,
+  /^\/help\/[a-z0-9-]{1,80}$/, /^\/(?:l|call|invitation)\/[A-Za-z0-9_-]{1,64}$/, /^\/open\/[pu]\/[A-Za-z0-9._-]{1,64}$/, /^\/b\/[A-Za-z0-9_-]{1,64}(?:\/ad\/[A-Za-z0-9_-]{1,64})?$/, /^\/s\/[A-Za-z0-9_-]{1,64}(?:\/file\/[a-z0-9]{2,8})?$/];
+// What a visitor sends from them: an ad that was seen, a report, an answer to an invitation, a message to a site's owner.
+const SENT = [/^\/ad$/, /^\/report\/[A-Za-z0-9_-]{1,64}$/, /^\/invitation\/[A-Za-z0-9_-]{1,64}\/(?:reply|report)$/, /^\/s\/[A-Za-z0-9_-]{1,64}\/form$/];
+// The settings in an address that go along, each only in its own shape. exp and sig open a private file for a few minutes; without them it stays closed.
+const ASK = { look: /^(?:light|dark|glass)$/, get: /^1$/, q: /^[^\u0000-\u001f]{1,60}$/, type: /^(?:all|videos|people)$/, tab: /^[a-z]{2,10}$/, page: /^\d{1,2}$/, part: /^1$/, lang: /^[a-z]{2,3}$/, state: /^[A-Z]{2,3}$/, exp: /^\d{1,12}$/, sig: /^[0-9a-f]{1,64}$/, w: /^\d{1,5}$/, e: /^\d{1,12}$/, end: /^\d{1,6}(?:\.\d{1,2})?$/, t: /^(?:\d{1,6}(?:\.\d{1,2})?|[0-9a-f]{16,64})$/ };
 // The photos and videos on those pages: the API decides who may see a file (a visitor gets only what is open to everybody); here it only passes through.
 const FILES = [/^\/media\/[A-Za-z0-9_-]{6,64}\.[a-z0-9]{2,5}$/, /^\/hls\/[A-Za-z0-9_-]{6,64}\/(?:master|\d{3,4})(?:_\d{3,5})?\.(?:m3u8|ts)$/];
 const fileOf = path => FILES.some(r => r.test(path));
-export const memberPath = path => MEMBER.some(r => r.test(path)) || fileOf(path);
+export const memberPath = (path, method = 'GET') => method === 'POST' ? SENT.some(r => r.test(path)) : MEMBER.some(r => r.test(path)) || fileOf(path);
 const KEEP = ['content-length', 'content-range', 'accept-ranges', 'etag', 'last-modified', 'location', 'content-type', 'cache-control', 'x-robots-tag', 'referrer-policy', 'vary', 'content-language'];
 async function memberPage(req, res, cfg) {
-  const [path, q] = req.url.split('?'); const look = /(?:^|&)look=(light|dark|glass)(?:&|$)/.exec(q || '')?.[1]; const get = /(?:^|&)get=1(?:&|$)/.test(q || '');
+  const [path, q] = req.url.split('?'); const asks = new URLSearchParams(q || ''), sends = req.method === 'POST', size = Number(req.headers['content-length'] ?? NaN);
+  if (sends && !(size >= 0 && size <= 8192)) return json(res, 413, { detail: 'Too much text' });
   const file = fileOf(path); const api = new URL(cfg.apiOrigin).origin;
   const safe = path.split('/').map(x => encodeURIComponent(x).replace(/%40/g, '@')).join('/');
   const to = new URL(`${api}${file ? '' : '/_site'}${safe}`);   // the host is always ours, and no part of the path can leave its place
   if (to.origin !== api) return json(res, 404, { detail: 'Not found' });
-  if (look) to.searchParams.set('look', look); if (get) to.searchParams.set('get', '1');
-  const fwd = (to.protocol === 'https:' ? httpsRequest : httpRequest)(to, { method: req.method, timeout: 15_000, headers: { 'user-agent': req.headers['user-agent'] || '', accept: '*/*', 'x-forwarded-for': clientIp(req, cfg), ...(file ? Object.fromEntries(['range', 'if-range', 'if-none-match'].filter(k => req.headers[k]).map(k => [k, req.headers[k]])) : {}) } }, r => {
+  for (const [k, shape] of Object.entries(ASK)) if (shape.test(asks.get(k) ?? '')) to.searchParams.set(k, asks.get(k));
+  const fwd = (to.protocol === 'https:' ? httpsRequest : httpRequest)(to, { method: req.method, timeout: 15_000, headers: { 'user-agent': req.headers['user-agent'] || '', accept: '*/*', 'x-forwarded-for': clientIp(req, cfg), ...(sends ? { 'content-type': req.headers['content-type'] || 'application/json', 'content-length': size } : {}), ...(file ? Object.fromEntries(['range', 'if-range', 'if-none-match'].filter(k => req.headers[k]).map(k => [k, req.headers[k]])) : {}) } }, r => {
     const h = Object.fromEntries(KEEP.filter(k => r.headers[k]).map(k => [k, r.headers[k]]));
-    if (/html/.test(h['content-type'] || '')) h['Content-Security-Policy'] = `default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' https: ${to.origin}; media-src 'self' https: ${to.origin}; base-uri 'none'; form-action 'self'; frame-ancestors ${path.startsWith('/embed/') ? '*' : "'none'"}`;
+    if (/html/.test(h['content-type'] || '')) h['Content-Security-Policy'] = `default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' https: ${to.origin}; media-src 'self' https: ${to.origin}; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors ${path.startsWith('/embed/') ? '*' : "'none'"}`;
     if (file) { h['Content-Security-Policy'] = "default-src 'none'; sandbox"; h['X-Content-Type-Options'] = 'nosniff'; }
     res.writeHead(r.statusCode || 502, h); r.pipe(res); res.on('close', () => r.destroy());
   });
   fwd.on('timeout', () => fwd.destroy(new Error('timeout')));
   fwd.on('error', () => { if (!res.headersSent) json(res, 502, { detail: 'LoopVib is having trouble right now. Please try again shortly.' }); });
-  fwd.end();
+  if (sends) req.pipe(fwd); else fwd.end();
 }
 
 let cspCache;
@@ -178,11 +221,11 @@ export async function csp(cfg) {
     const html = await readFile(join(cfg.dist, 'index.html'), 'utf8');
     hashes = [...html.matchAll(/<script(\s[^>]*)?>([\s\S]*?)<\/script[^>]*>/gi)].filter(m => !/\bsrc\s*=/i.test(m[1] || '')).map(m => [m[0], m[2]]).map(m => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`);
   } catch { /* no build yet */ }
-  const api = (() => { try { return cfg.apiOrigin ? new URL(cfg.apiOrigin).origin : ''; } catch { return ''; } })();
+  const api = (() => { try { const u = cfg.apiOrigin ? new URL(cfg.apiOrigin) : null; return u?.protocol === 'https:' ? u.origin : ''; } catch { return ''; } })();
   return (cspCache = [
     "default-src 'self'", `script-src 'self' ${hashes.join(' ')}`.trim(), "style-src 'self' 'unsafe-inline'", `img-src 'self' data: ${api}`.trim(),
     // The pages call the API through this server's own proxy (/api/vibeloop, same origin: VITE_API_BASE_URL=/api/vibeloop in both compose files),
-    // so 'self' covers them. The API origin is added only for a build whose VITE_API_BASE_URL is a full https address.
+    // so 'self' covers them. The API origin is added only when it is a public https address (never the inner name http://api:8000, which no browser can open) for a build whose VITE_API_BASE_URL is a full https address.
     "font-src 'self'", `connect-src 'self' ${api}`.trim(),
     "frame-ancestors 'none'", "base-uri 'self'", "form-action 'self' mailto:", "object-src 'none'",
   ].join('; '));
@@ -204,10 +247,20 @@ export const PRODUCTS = {
   ads: ['/advertisers'],
   adsApp: [],
   adsWeb: [],
+  statePages: ['/in'],      // next phase 57: one page per state, OFF
+  // Pages with a switch of their own, all OFF. Before 26 Dec they answered 200 with "We couldn't find that page" and stood in the sitemap.
+  compare: ['/compare'],
+  press: ['/press'],
+  status: ['/status'],
+  accessibility: ['/accessibility'],
+  stories: ['/stories'],
+  partners: ['/partners'],
+  search: ['/find'],
+  enterprise: ['/enterprise'],
 };
 // Owner 19 Dec: "admin off, not shown; not shown by default". Until the API has answered once, every product behind a main switch is
 // treated as OFF (its pages 404 and leave the sitemap); after that the last answer stays, as before.
-const CLOSED = () => ({ at: 0, pages: Object.values(PRODUCTS).flat().map(x => x.slice(1)), off: [], gone: Object.keys(PRODUCTS) });
+const CLOSED = () => ({ at: 0, pages: Object.values(PRODUCTS).flat().map(x => x.slice(1)), staff: [], off: [], gone: Object.keys(PRODUCTS), words: wordsOf(null) });
 let hidden = CLOSED();
 /** Is this address inside one of the hidden pages ("features" hides "/features/hush", "features/raji" only itself)? */
 export const isHidden = (rel, pages) => { const p = rel.replace(/^[/\\]+/, '').replace(/\\/g, '/').replace(/\/index\.html$/i, ''); return pages.some(h => p === h || p.startsWith(h + '/')); };
@@ -215,9 +268,11 @@ export const isHidden = (rel, pages) => { const p = rel.replace(/^[/\\]+/, '').r
 export async function sectionOff(cfg, part, now = Date.now()) { await hiddenPages(cfg, now); return hidden.off.includes(part); }
 export async function hiddenPages(cfg, now = Date.now()) {
   // No admin address set (a build check or a copy without the app): the build's own pages are shown. With one set, nothing of a product shows until it answers.
-  if (!cfg.apiOrigin) { if (!hidden.at) hidden = { at: 1, pages: [], off: [], gone: [] }; return hidden.pages; }
+  if (!cfg.apiOrigin) { if (!hidden.at) hidden = { at: 1, pages: [], staff: [], off: [], gone: [], words: wordsOf(null) }; return hidden.pages; }
   if (now - hidden.at < 60_000) return hidden.pages;
-  hidden.at = now;
+  const first = !hidden.at; hidden.at = now;
+  if (first) await remembered(cfg);
+  let known = false;
   try {
     const r = await fetch(`${cfg.apiOrigin}/web-properties`, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(3000) });
     const j = r.ok ? await r.json() : null; const l = Array.isArray(j) ? j.find(x => x?.key === 'landing')?.look : null;
@@ -225,12 +280,31 @@ export async function hiddenPages(cfg, now = Date.now()) {
     if (r.ok) {
       hidden.off = (Array.isArray(p?.off) ? p.off : []).filter(x => typeof x === 'string' && SECTIONS.includes(x));
       hidden.gone = (Array.isArray(p?.modulesOff) ? p.modulesOff : []).filter(x => typeof x === 'string' && Object.hasOwn(PRODUCTS, x));
-      hidden.pages = [...(Array.isArray(l?.hidePages) ? l.hidePages : []).filter(x => typeof x === 'string' && HIDEABLE.includes(x)), ...hidden.off.filter(x => SECTION_PAGES.includes(x)), ...hidden.gone.flatMap(k => PRODUCTS[k]).map(x => x.slice(1))];
+      hidden.staff = (Array.isArray(l?.hidePages) ? l.hidePages : []).filter(x => typeof x === 'string' && HIDEABLE.includes(x));
+      hidden.words = wordsOf(l);
+      hidden.pages = pagesOf(hidden); known = true;
+      await remember(cfg);
     }
   } catch { /* the last answer stays */ }
+  if (!known) hidden.at = now - 55_000;      // no answer: asked again in 5 seconds, not in a minute
   return hidden.pages;
 }
-export const _resetHidden = () => { hidden = CLOSED(); };
+const pagesOf = h => [...h.staff, ...h.off.filter(x => SECTION_PAGES.includes(x)), ...h.gone.flatMap(k => PRODUCTS[k]).map(x => x.slice(1))];
+/** The last answer, kept in DATA_DIR. A release starts this website and the API together, and the API takes longer: without it every product page answered
+ *  "not found" until the API was up, to visitors and to search engines. Names we don't know are left out, as in an answer from the API. */
+const KEPT = 'last-switches.json', NONE = JSON.stringify(wordsOf(null)); let written = '';
+async function remembered(cfg) {
+  try {
+    const k = JSON.parse(await readFile(join(cfg.dataDir, KEPT), 'utf8')); const list = (v, ok) => (Array.isArray(v) ? v : []).filter(x => typeof x === 'string' && ok(x));
+    if (!Array.isArray(k?.gone) || !Array.isArray(k.off) || !Array.isArray(k.staff)) return;
+    hidden.staff = list(k.staff, x => HIDEABLE.includes(x)); hidden.off = list(k.off, x => SECTIONS.includes(x)); hidden.gone = list(k.gone, x => Object.hasOwn(PRODUCTS, x)); hidden.words = wordsOf(k.words); hidden.pages = pagesOf(hidden);
+  } catch { /* nothing kept yet: every product stays closed until the first answer */ }
+}
+async function remember(cfg) {
+  const text = JSON.stringify({ staff: HIDEABLE.filter(x => hidden.staff.includes(x)), off: SECTIONS.filter(x => hidden.off.includes(x)), gone: Object.keys(PRODUCTS).filter(x => hidden.gone.includes(x)), ...(JSON.stringify(hidden.words) === NONE ? {} : { words: hidden.words }) }); if (text === written || !cfg.dataDir) return;
+  try { await mkdir(cfg.dataDir, { recursive: true }); const to = join(cfg.dataDir, KEPT), part = `${to}.${process.pid}`; await writeFile(part, text, { mode: 0o600 }); await rename(part, to); written = text; } catch { /* a read-only copy: asked again after the next restart */ }
+}
+export const _resetHidden = () => { hidden = CLOSED(); written = ''; made.clear(); };
 /** sitemap.xml without the hidden pages' entries. */
 const esc = p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** sitemap.xml without the hidden pages: whole <url> blocks whose <loc> is the page or under it, on one line or many (vibeloop5). */
@@ -253,12 +327,17 @@ async function loadFile(path) {
     body = await fh.readFile();
   } finally { await fh.close(); }
   const type = TYPES[extname(path)] || 'application/octet-stream';
-  const entry = { body, type, mtime: s.mtimeMs, etag: `"${createHash('sha1').update(body).digest('base64url')}"` };
+  const entry = { ...packed(body, type), mtime: s.mtimeMs };
+  if (fileCache.size < 500) fileCache.set(path, entry);
+  return entry;
+}
+/** A body with its name for "not changed" and its compressed copies. */
+function packed(body, type) {
+  const entry = { body, type, etag: `"${createHash('sha1').update(body).digest('base64url')}"` };
   if (COMPRESSIBLE.test(type) && body.length > 1024) {
     entry.br = brotliCompressSync(body, { params: { [zc.BROTLI_PARAM_QUALITY]: 10 } });
     entry.gz = gzipSync(body, { level: 9 });
   }
-  if (fileCache.size < 500) fileCache.set(path, entry);
   return entry;
 }
 
@@ -273,6 +352,27 @@ export function oneSlash(p) {
   while (a < b && (p[a] === '/' || p[a] === '\\')) a++;
   for (;;) { if (b > a && p[b - 1] === '/') b--; else if (b - a >= 3 && p.slice(b - 3, b).toLowerCase() === '%2f') b -= 3; else break; }
   return '/' + p.slice(a, b);
+}
+
+/** Short addresses people type or that older links use, and the page each one means. Only used when the website has no page of its own there. */
+const SHORT = { '/hush': '/features/hush', '/glow': '/features/glow', '/app': '/download', '/ads': '/advertisers', '/legal/privacy': '/privacy', '/legal/terms': '/terms' };
+export const shortAddress = p => (Object.hasOwn(SHORT, p.toLowerCase()) ? SHORT[p.toLowerCase()] : null);
+
+/** The file with what staff set in the admin: the products that are off, hidden pages, search words and questions. Made once for each change, not for each visitor; the file as built stays in fileCache. */
+const made = new Map();
+async function asStaffHaveIt(cfg, file, rel, hide) {
+  const key = JSON.stringify([file.etag, hide, hidden.gone, hidden.words]); const hit = made.get(rel); if (hit?.key === key) return hit.file;
+  const was = file.body.toString('utf8'); let text = was;
+  if (rel === '/sitemap.xml') text = sitemapAsked(sitemapWithout(was, hide), hidden.words);
+  else if (rel === '/llms.txt') text = llmsWithout(was, hide);
+  else if (rel === '/llms-full.txt') { const help = await loadFile(join(cfg.dist, 'help/index.html')); text = llmsWith(llmsWithout(was, hide), help ? builtQuestions(help.body.toString('utf8')) : [], hidden.words); }
+  else {      // the page is built once with every product: say which are off, so the styles hide them before the script has run
+    if (hidden.gone.length) text = text.replace(/<html([^>]*)>/, (_, a) => `<html${a} data-off="${hidden.gone.join(' ')}">`);
+    text = dressed(text, rel, hidden.words);
+  }
+  const now = text === was ? file : packed(Buffer.from(text), file.type);
+  if (made.size < 500 || made.has(rel)) made.set(rel, { key, file: now });
+  return now;
 }
 
 async function serveStatic(req, res, cfg) {
@@ -291,15 +391,10 @@ async function serveStatic(req, res, cfg) {
   if (plain) { res.writeHead(301, { Location: plain + url.search }); return res.end(); }
   const hide = await hiddenPages(cfg);
   let file = isHidden(rel, hide) ? null : await loadFile(abs) || await loadFile(join(abs, 'index.html'));
+  const meant = file ? null : shortAddress(url.pathname);
+  if (meant && !isHidden(meant, hide) && await loadFile(join(cfg.dist, meant, 'index.html'))) { res.writeHead(302, { Location: meant + url.search }); return res.end(); }
   let status = 200;
-  if (file && (rel === '/sitemap.xml' || rel === '/llms.txt' || rel === '/llms-full.txt') && hide.length) {      // a fresh body: the cached file and its compressed copies stay as built
-    const body = Buffer.from((rel === '/sitemap.xml' ? sitemapWithout : llmsWithout)(file.body.toString('utf8'), hide));
-    file = { body, type: file.type, etag: `"${createHash('sha1').update(body).digest('base64url')}"` };
-  }
-  if (file && hidden.gone.length && file.type.startsWith('text/html')) {      // the page is built once with every product: say which are off, so the styles hide them before the script has run
-    const body = Buffer.from(file.body.toString('utf8').replace(/<html([^>]*)>/, (_, a) => `<html${a} data-off="${hidden.gone.join(' ')}">`));
-    file = { body, type: file.type, etag: `"${createHash('sha1').update(body).digest('base64url')}"` };
-  }
+  if (file && (rel === '/sitemap.xml' || rel === '/llms.txt' || rel === '/llms-full.txt' || file.type.startsWith('text/html'))) file = await asStaffHaveIt(cfg, file, rel, hide);
   if (!file) { file = await loadFile(join(cfg.dist, '404.html')); status = 404; }
   if (!file) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Not found'); }
   const immutable = rel.startsWith('/assets/');
@@ -334,7 +429,7 @@ export function createApp(cfg = config()) {
       if (path === '/api/contact') return await handleContact(req, res, cfg);
       if (path.startsWith('/api/vibeloop/')) return await proxyApi(req, res, cfg);
       if (path.startsWith('/api/')) return json(res, 404, { detail: 'Not found' });
-      if (cfg.apiOrigin && ['GET', 'HEAD'].includes(req.method) && memberPath(path)) return await memberPage(req, res, cfg);
+      if (cfg.apiOrigin && ['GET', 'HEAD', 'POST'].includes(req.method) && memberPath(path, req.method)) return await memberPage(req, res, cfg);
       return await serveStatic(req, res, cfg);
     } catch (e) {
       console.error('[server]', e);

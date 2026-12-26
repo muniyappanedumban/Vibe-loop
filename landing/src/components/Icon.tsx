@@ -1,6 +1,7 @@
 // One stroke-icon set (24px grid, 1.8 stroke) so every icon shares weight and style.
 const P: Record<string, string> = {
   arrow: 'M5 12h14M13 6l6 6-6 6',
+  search: 'M11 4a7 7 0 100 14 7 7 0 000-14zM16.2 16.2L21 21',
   check: 'M5 12.5l4.2 4.2L19 7',
   plus: 'M12 5v14M5 12h14',
   close: 'M6 6l12 12M18 6L6 18',

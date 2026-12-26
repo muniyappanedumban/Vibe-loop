@@ -27,7 +27,7 @@ RING_MAX = 200
 _lock = Lock(); _local: dict[int, dict] = {}; _ring: deque = deque(maxlen=RING_MAX)
 SCRUB = [(re.compile(r"Failing row contains \(.*", re.S), "Failing row contains ‹row›"), (re.compile(r"input_value=.*?(?=, input_type=|\n|$)"), "input_value=‹value›"), (re.compile(r"(invalid input (?:syntax|value) for [^:]{1,40}): \"[^\"]*\""), r"\1: ‹value›"),
          (re.compile(r"(?i)bearer\s+[\w\-.]+"), "Bearer ‹redacted›"), (re.compile(r"(?i)(token|code|password|secret|key)=[^&\s\"']+"), r"\1=‹redacted›"),
-         (re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+"), "‹email›"), (re.compile(r"Key \(([^)]*)\)=\([^)]*\)"), r"Key (\1)=‹value›"), (re.compile(r"(?<!\d)(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}(?!\d)"), "‹phone›"),      # Postgres repeats a value itself
+         (re.compile(r"[\w.+-]{1,64}@[\w-]+\.[\w.]+"), "‹email›"), (re.compile(r"Key \(([^)]*)\)=\([^)]*\)"), r"Key (\1)=‹value›"), (re.compile(r"(?<!\d)(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}(?!\d)"), "‹phone›"),      # Postgres repeats a value itself
          (re.compile(r"eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]+"), "‹jwt›")]
 SENTRY = False
 
@@ -322,4 +322,4 @@ def availability(days: int = 30, staff: M.User = Depends(perm("ops.read"))):
     n = sum(r["requests"] for r in out); e = sum(r["errors5xx"] for r in out); pct = round(100 * (1 - e / n), 4) if n else None
     return {"target": TARGET_AVAILABILITY, "windowDays": days, "requests": n, "errors5xx": e, "availabilityPct": pct,
             "meetsTarget": None if pct is None else pct >= TARGET_AVAILABILITY, "days": out,
-            "note": "Server-side success rate only; downtime when the API is unreachable needs the external uptime probe."}
+            "note": "Counts only requests that reached our server. When the server itself is down, only the outside check notices it."}

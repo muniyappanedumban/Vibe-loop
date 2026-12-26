@@ -26,8 +26,8 @@ jobs:
     defaults: { run: { working-directory: mobile } }
     env:
       APP_VARIANT: production
-      EXPO_PUBLIC_API_URL: https://api.vibeloop.dendoadd.in
-      EXPO_PUBLIC_SITE_HOST: vibeloop.dendoadd.in      # links to the website open the app
+      EXPO_PUBLIC_API_URL: https://api.loopvib.com      # LoopVib domains (21 Dec); production also answers on api.vibeloop.dendoadd.in
+      EXPO_PUBLIC_SITE_HOST: loopvib.com,vibeloop.dendoadd.in      # links to the website open the app (new and old address)
       EXPO_PUBLIC_PIN_SIGN_KEY: ${{ vars.PIN_SIGN_KEY }}      # certificate check: the PUBLIC key from admin, Certificate pinning. Empty: this build never pins
       ANDROID_VERSION_CODE: ${{ inputs.version_code }}
     steps:
@@ -60,6 +60,12 @@ jobs:
           name: VibeLoop-Production-${{ inputs.version_code }}-resign-me
           path: mobile/android/app/build/outputs/apk/release/app-release.apk
           retention-days: 14
+      - uses: actions/upload-artifact@v7    # the R8 map: without it a phone crash trace can't be read (build 2114, 22 Dec)
+        with:
+          name: VibeLoop-Production-${{ inputs.version_code }}-mapping
+          path: mobile/android/app/build/outputs/mapping/release/mapping.txt
+          retention-days: 90
+          if-no-files-found: warn
       - name: Build the Google Play file (AAB, debug-signed)
         working-directory: mobile/android
         env: { EXPO_PUBLIC_STORE: play }      # this file says at sign-up that it came from Google Play; the own APK above doesn't

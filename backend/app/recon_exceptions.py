@@ -42,10 +42,10 @@ def current(db: Session) -> list[dict]:
 
 @router.get("/admin/money/exceptions")
 def inbox(status: Literal["open", "investigating", "resolved", "all"] = "open", a: M.User = Depends(FIN), db: Session = Depends(get_db)):
-    rows = [r for r in current(db) if status == "all" or r["status"] == status]
+    every = current(db); rows = [r for r in every if status == "all" or r["status"] == status]
     order = {"error": 0, "warn": 1, "info": 2}
     rows.sort(key=lambda r: (order.get(r.get("severity"), 3), -r["seenAt"]))
-    return {"items": rows, "counts": {s: sum(r["status"] == s for r in current(db)) for s in ("open", "investigating", "resolved")}}
+    return {"items": rows, "counts": {s: sum(r["status"] == s for r in every) for s in ("open", "investigating", "resolved")}}
 
 
 class ExIn(BaseModel):

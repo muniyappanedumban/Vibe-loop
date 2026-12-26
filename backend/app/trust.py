@@ -108,8 +108,8 @@ def _on(db: Session, u: M.User | None, key: str = "trust") -> None:
     if not feature(db, u, "trust") or not part(): raise HTTPException(404, "Trust & Seals is turned off")
 
 def _adult(u: M.User) -> None:
-    from .adult import is_known_adult
-    if not is_known_adult(u): raise HTTPException(403, "Trust & Seals is for people with a confirmed age of 18 or more")
+    from .adult import need_adult
+    need_adult(u, "Trust & Seals is for people aged 18 or more")      # without a date of birth it says where to add one
 
 def priced(db: Session, item: str) -> bool:
     """Has a live price-book row: such an item may never be Needed (a paid plan is never mandatory)."""
@@ -702,7 +702,7 @@ def staff_seals(show: Literal["all", "on", "soon", "ended", "taken"] = "all", af
     xs = db.execute(q.order_by(S.user_id, S.type).limit(51)).all(); more, xs = len(xs) > 50, xs[:50]
     paid = {(o.user_id, o.type) for o in db.scalars(select(TrustSealOrder).where(TrustSealOrder.user_id.in_([s.user_id for s, _ in xs]), TrustSealOrder.refunded == False))} if xs else set()  # noqa: E712
     state = lambda s: "taken" if s.status == "revoked" else "ended" if not _live(s, now, grace) else "soon" if s.until and s.until < soon else "on"
-    return {"items": [{"userId": s.user_id, "handle": h, "type": s.type, "state": state(s), "from": s.from_at, "until": s.until, "paid": (s.user_id, s.type) in paid, "reason": s.revoked_reason or None} for s, h in xs],
+    return {"items": [{"userId": s.user_id, "handle": h, "type": s.type, "state": state(s), "from": s.from_at, "until": s.until, "paid": (s.user_id, s.type) in paid, "reason": s.revoked_reason or None, "checkId": s.check_id or None} for s, h in xs],
             "next": f"{xs[-1][0].user_id}:{xs[-1][0].type}" if more else None}
 
 @router.post("/admin/trust/seals/{uid}/{t}/revoke")
@@ -938,3 +938,7 @@ def _apply_retention(db: Session, p: dict, ap: M.User):
 
 from . import makerchecker as _MC  # noqa: E402
 _MC.register("trust.retention")(_apply_retention); _MC.register("trust.needed")(_apply_needed)
+
+from .config_resolver import BASE as _BASE_UX  # noqa: E402
+from .feature_registry import META as _META_UX  # noqa: E402
+_BASE_UX["features"].setdefault("trustHistory", False); _META_UX["trustHistory"] = ("core", "vibeloop8", "normal", ["trust"])   # UX gap 29: decisions on my checks with day and reason, "Send again" (app only; GET /me/trust/checks already has them), OFF

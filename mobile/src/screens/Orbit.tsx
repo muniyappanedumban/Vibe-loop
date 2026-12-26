@@ -2,6 +2,8 @@
 // Approximate (~1 km) by default; precise only if you pick it. No history is kept. Your position is sent while this
 // screen is open (and once when you start), so friends see "updated N min ago" instead of silent tracking.
 // Server: /orbit/* (features.orbit, off until the admin enables it). Also exports <OrbitActivePill/> for module headers.
+import { FirstLine } from '../components/Glyph';
+import { linkInk } from '../lib/linkInk';
 import { ListLoading, EmptyNote } from '../components/ListStates';
 import { vsp } from '../theme/tokens';
 import { svgFace } from '../theme/skylineFonts';
@@ -14,20 +16,21 @@ import { View, Text, Pressable, ActivityIndicator } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import * as Location from 'expo-location';
 import { C, R, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Avatar, Tag, ToggleRow, useToast } from '../components/UI';
+import { Screen, Header, Card, Btn, Chip, Avatar, LoadError, Tag, ToggleRow, useToast } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { MapPreview } from '../components/LocationPicker';
 import { call, online } from '../lib/api';
 import { outgoing } from '../lib/orbitPos';
 import { ago } from '../lib/util';
 import Svg, { Circle, Text as SvgText } from 'react-native-svg';
-import { useConfig } from '../lib/config';
+import { useConfig, useSwitch } from '../lib/config';
+import { FriendMap } from '../components/engines/FriendMap';
 import { distanceWords, dot, type At } from '../lib/friendRadar';
 
 type U = { id: string; handle: string; name: string; hue: number; avatar?: string | null };
-type Share = { id: string; viewer: U; precision: 'approx' | 'precise'; startedAt: number; expiresAt: number };
-type Incoming = { id: string; owner: U; precision: 'approx' | 'precise'; expiresAt: number; position: { lat: number; lng: number; at: number; stale: boolean } | null };
-type Status = { enabled: boolean; ttlOptionsMin: number[]; maxViewers: number; mine: { active: boolean; lastUpdate: number | null; shares: Share[] }; withMe: Incoming[] };
+type Share = { id: string; viewer: U; precision: 'approx' | 'precise'; startedAt: number; expiresAt: number; /** friendMapAreas: metres */ area?: number };
+type Incoming = { id: string; owner: U; precision: 'approx' | 'precise'; expiresAt: number; position: { lat: number; lng: number; at: number; stale: boolean; area?: number } | null };
+type Status = { enabled: boolean; ttlOptionsMin: number[]; maxViewers: number; mine: { active: boolean; lastUpdate: number | null; shares: Share[] }; withMe: Incoming[]; /** friendMapAreas: how large an approximate place is now, and what the admin lets friends show */ area?: number; show?: string };
 
 const left = (t: number) => { const m = Math.max(0, Math.round((t - Date.now()) / 60000)); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; };
 const span = (m: number) => (m >= 60 ? `${m / 60} h` : `${m} min`);
@@ -45,7 +48,7 @@ export function OrbitActivePill({ navigation }: { navigation: any }) {
   }, []));
   if (!s?.active) return null;
   const end = Math.max(...s.shares.map(x => x.expiresAt));
-  return <Pressable onPress={() => navigation.navigate('Orbit')} accessibilityRole="button" accessibilityLabel={`Sharing your location, ends in ${left(end)}. Open Orbit Map`}
+  return <Pressable hitSlop={{ top: 9, bottom: 9, left: 4, right: 4 }} onPress={() => navigation.navigate('Orbit')} accessibilityRole="button" accessibilityLabel={`Sharing your location, ends in ${left(end)}. Open Orbit Map`}
     style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.mintSoft, borderRadius: R.pill, paddingHorizontal: vsp(12), paddingVertical: vsp(6) }}>
     <Icon name="pin" size={14} color={C.ink} /><Text style={[T.tiny, { color: C.ink }]}>{$t("app.screens.Orbit.sharing_location", "SHARING LOCATION ·")} {left(end).toUpperCase()}</Text></Pressable>;
 }
@@ -58,7 +61,7 @@ export function Orbit({ navigation }: any) {
 
   const load = useCallback(() => {
     if (!online()) { setErr('Sign in to use Orbit Map.'); return; }
-    call<Status>('GET', '/orbit/status').then(d => { setSt(d); setErr(''); setTtl(t => t ?? d.ttlOptionsMin[1] ?? d.ttlOptionsMin[0]); }).catch(e => setErr(e.message));
+    setErr(''); call<Status>('GET', '/orbit/status').then(d => { setSt(d); setErr(''); setTtl(t => t ?? d.ttlOptionsMin[1] ?? d.ttlOptionsMin[0]); }).catch(e => setErr(e.message));
     call<{ friends: U[] }>('GET', '/friends').then(d => { setFriends(d.friends); setFriendsErr(null); setFriendsDone(true); }).catch(e => setFriendsErr(e?.message || 'Could not load your friends'));
   }, []);
   usePulled(load);
@@ -85,7 +88,7 @@ export function Orbit({ navigation }: any) {
     try {
       const pos = await here();
       if (!pos) { show('Location permission is off — Orbit needs it only while you share', 'err'); return; }
-      const out = outgoing(pos, [...running.current, { precision: precise ? 'precise' : 'approx' }]);
+      const out = outgoing(pos, [...running.current, precise ? { precision: 'precise' } : { precision: 'approx', area: st?.area }]);
       if (!out) { show($t("app.screens.Orbit.no_usable_position", "Your phone gave no usable position. Nothing was sent."), 'err'); return; }
       setSt(await call<Status>('POST', '/orbit/shares', { viewerIds: pick, ttlMin: ttl, precision: precise ? 'precise' : 'approx', ...out }));
       setPick([]); show(`Sharing for ${span(ttl)} — it stops by itself`);
@@ -95,15 +98,16 @@ export function Orbit({ navigation }: any) {
     try { await call('DELETE', id ? `/orbit/shares/${id}` : '/orbit/shares'); load(); show(id ? 'Stopped' : 'Stopped sharing with everyone'); } catch (e: any) { show(e.message, 'err'); }
   };
 
+  const areas = useSwitch('friendMapAreas');
   const mine = st?.mine; const sharingWith = new Set(mine?.shares.map(s => s.viewer.id));
   return (
     <Screen>
       <Header title={$t("app.screens.Orbit.orbit_map", "Orbit Map")} sub={$t("app.screens.Orbit.share_where_you_are_with_friends_for_a_l", "Share where you are with friends, for a little while")} />
-      {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : !st ? <ListLoading style={{ marginTop: S.xl }} /> : <>
+      {err ? <LoadError msg={err} onRetry={load} /> : !st ? <ListLoading style={{ marginTop: S.xl }} /> : <>
         <Card>
           <View style={{ flexDirection: 'row', gap: S.md, alignItems: 'flex-start' }}>
-            <Icon name="shield" size={20} color={C.violet} />
-            <Text style={[T.small, { flex: 1 }]}>{$t("app.screens.Orbit.only_friends_you_pick_can_see_you_only_u", "Only friends you pick can see you, only until the timer ends. Approximate area (about 1 km) unless you choose precise. Your location is updated while this screen is open; nothing is kept after sharing stops. LoopVib staff can't see where you are.")}</Text>
+            <FirstLine of={T.small.fontSize}><Icon name="shield" size={20} color={C.violet} /></FirstLine>
+            <Text style={[T.small, { flex: 1 }]}>{st.area ? $t("app.screens.Orbit.only_friends_area", "Only friends you pick can see you, only until the timer ends. They see an area of about {n} m, never the spot, unless you choose precise. Your location is updated while this screen is open; nothing is kept after sharing stops. LoopVib staff can't see where you are.").replace('{n}', String(st.area)) : $t("app.screens.Orbit.only_friends_you_pick_can_see_you_only_u", "Only friends you pick can see you, only until the timer ends. Approximate area (about 1 km) unless you choose precise. Your location is updated while this screen is open; nothing is kept after sharing stops. LoopVib staff can't see where you are.")}</Text>
           </View>
         </Card>
 
@@ -114,13 +118,13 @@ export function Orbit({ navigation }: any) {
             {mine.shares.map(s => (
               <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, marginTop: S.md }}>
                 <Avatar name={s.viewer.name} hue={s.viewer.hue} uri={s.viewer.avatar ?? undefined} size={34} />
-                <View style={{ flex: 1 }}><Text style={T.body}>{s.viewer.name}</Text><Ev motionKey="hush.r72_orbit_location_sharing_share_ends_soon_ring" kind="pop" when={s.expiresAt - Date.now() < 300000}><Ev motionKey="hush.share_timer" kind="pop" trigger={s.expiresAt}><Text style={T.small}>{s.precision === 'precise' ? 'Precise' : 'Approximate'} · ends in {left(s.expiresAt)}</Text></Ev></Ev></View>
+                <View style={{ flex: 1 }}><Text style={T.body}>{s.viewer.name}</Text><Ev motionKey="hush.r72_orbit_location_sharing_share_ends_soon_ring" kind="pop" when={s.expiresAt - Date.now() < 300000}><Ev motionKey="hush.share_timer" kind="pop" trigger={s.expiresAt}><Text style={T.small}>{s.precision === 'precise' ? 'Precise' : s.area ? $t("app.screens.Orbit.area_of", "Area of about {n} m").replace('{n}', String(s.area)) : 'Approximate'} · ends in {left(s.expiresAt)}</Text></Ev></Ev></View>
                 <Btn small kind="ghost" title={$t("app.screens.Orbit.stop", "Stop")} onPress={() => stop(s.id)} />
               </View>))}
             <Btn kind="danger" title={$t("app.screens.Orbit.stop_sharing_with_everyone", "Stop sharing with everyone")} onPress={() => stop()} style={{ marginTop: S.md }} />
           </Card>) : null}
 
-        {st.enabled ? (
+        {st.enabled && st.show === 'Nothing' ? <Card style={{ marginTop: S.md }}><Text style={T.body}>{$t("app.screens.Orbit.hidden_now", "Friends' places are hidden right now, so you can't start sharing.")}</Text></Card> : st.enabled ? (
           <Card style={{ marginTop: S.md }}>
             <Ev motionKey="hush.stop_sharing" kind="pop" when={!mine?.active} trigger={!!mine?.active}><Text style={T.h3}>{mine?.active ? 'Add friends' : 'Share my location'}</Text></Ev>
             {friendsErr && !friends.length ? <View style={{ marginTop: S.sm }}><Text style={[T.small, { color: C.danger }]}>{friendsErr}</Text><Btn small kind="ghost" title={$t("app.screens.Orbit.try_again", "Try again")} onPress={load} style={{ marginTop: 6 }} /></View>
@@ -138,7 +142,7 @@ export function Orbit({ navigation }: any) {
           <Card style={{ marginTop: S.md }}><Text style={T.h3}>{$t("app.screens.Orbit.orbit_map_is_off_right_now", "Orbit Map is off right now")}</Text><Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Orbit.it_will_appear_here_when_it_s_available_", "It will appear here when it’s available. Nothing is shared while it’s off.")}</Text></Card>)}
 
         <Text style={[T.tiny, { marginTop: S.xl, marginBottom: S.sm }]}>{$t("app.screens.Orbit.friends_sharing_with_you", "FRIENDS SHARING WITH YOU")}</Text>
-        <FriendRadar withMe={st.withMe} />
+        {areas ? <FriendMap withMe={st.withMe} reload={load} locate={here} say={show} /> : <FriendRadar withMe={st.withMe} />}
         {!st.withMe.length ? <Text style={T.small}>{$t("app.screens.Orbit.no_one_is_sharing_with_you_right_now", "No one is sharing with you right now.")}</Text> : st.withMe.map(s => (
           <Card key={s.id} style={{ marginBottom: S.md }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, marginBottom: S.sm }}>
@@ -148,7 +152,7 @@ export function Orbit({ navigation }: any) {
               {s.position?.stale ? <Tag label={$t("app.screens.Orbit.old", "OLD")} color={C.inkSoft} bg={C.line} /> : <Tag label={s.precision === 'precise' ? 'PRECISE' : 'APPROX'} />}
             </View>
             {s.position ? <Ev motionKey="hush.r72_orbit_location_sharing_friend_dot_glide" kind="slide" trigger={s.position.at}><MapPreview lat={s.position.lat} lng={s.position.lng} name={`${s.owner.name} — ${s.precision === 'precise' ? 'here' : 'around here'}`} h={140} /></Ev> : null}
-            <Pressable onPress={() => stop(s.id)} accessibilityRole="button" style={{ marginTop: S.sm }}><Text style={[T.small, { color: C.violet }]}>{$t("app.screens.Orbit.hide_from_my_list", "Hide from my list")}</Text></Pressable>
+            <Pressable hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }} onPress={() => stop(s.id)} accessibilityRole="button" style={{ marginTop: S.sm }}><Text style={[T.small, { color: linkInk() }]}>{$t("app.screens.Orbit.hide_from_my_list", "Hide from my list")}</Text></Pressable>
           </Card>))}
       </>}
       {toast}

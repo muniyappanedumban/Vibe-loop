@@ -12,7 +12,8 @@ Admin artwork slots (catalogue rows with upload=true):
   GET  /admin/motion/assets               all slots + current artwork   (perm config)
   PUT  /admin/motion/assets/{key} {mediaUrl|null, startAt?, endAt?, alt}   image already uploaded via /uploads; audited
 Images only (PNG/WebP/SVG/GIF) that passed the safety scan; no Lottie or executable content."""
-import json, os
+import json
+from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -24,7 +25,7 @@ from .perms import perm
 
 router = APIRouter()
 STAFF = perm("config")
-CATALOGUE: list[dict] = json.load(open(os.path.join(os.path.dirname(__file__), "data", "motion_catalogue.json")))
+CATALOGUE: list[dict] = json.loads(Path(__file__).with_name("data").joinpath("motion_catalogue.json").read_text(encoding="utf-8"))
 KEYS = {r["key"]: r for r in CATALOGUE}
 GAMES = "games"   # R124 item 6: games have their own area switch even before their keys are listed (never on a game loop's critical path)
 AREAS = sorted({r["area"] for r in CATALOGUE} | {GAMES})
@@ -34,9 +35,14 @@ IMAGE_MIMES = {"image/png", "image/webp", "image/gif", "image/jpeg"}   # no SVG:
 DEFAULT = {"master": True, "areas": {}, "places": {r["key"]: r["default"] for r in CATALOGUE},
            "reduced": {"social": False, "chat": False}, "userControl": {"social": False, "chat": False},
            "heavyLowEnd": False}      # R190 Skyline (preview "Heavy motion on low-end phones"): OFF = places marked heavy stay still on low-end phones
+_FX = json.loads(Path(__file__).with_name("data").joinpath("effects.json").read_text(encoding="utf-8"))   # effects engine (effects_engine.py): everything OFF, places = today's movement until a side is on
+DEFAULT["effects"] = {"sides": {k: False for k, _ in _FX["sides"]}, "groups": {}, "families": {}, "items": {}, "speed": 1, "strength": 1, "presets": {}, "places": _FX["places"], "ads": {}}
 
 def validate(v: dict) -> str | None:
-    bad = set(v) - {"master", "areas", "places", "reduced", "userControl", "heavyLowEnd"}
+    bad = set(v) - {"master", "areas", "places", "reduced", "userControl", "heavyLowEnd", "effects"}
+    if "effects" in v:
+        from .effects_engine import validate as _fx
+        if (err := _fx(v["effects"])): return err
     if "master" in v and not isinstance(v["master"], bool): return "motion.master must be true/false"
     if "heavyLowEnd" in v and not isinstance(v["heavyLowEnd"], bool): return "motion.heavyLowEnd must be true/false"
     if bad: return f"motion: unknown keys {sorted(bad)} (master switch and speed are Theme Studio motion tokens)"
@@ -52,11 +58,15 @@ def validate(v: dict) -> str | None:
 def _kv(db, key):
     r = db.get(M.KV, ("motionAssets", key)); return r.value if r else None
 
+def _all(db) -> dict:
+    """Every picture at once: the app asks for this list each time it starts, and it was one question for each of the 57 places."""
+    return {r.key: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == "motionAssets"))}
+
 @router.get("/motion/assets")
 def live_assets(db: Session = Depends(get_db)):
-    now = M.now_ms(); out = {}
+    now = M.now_ms(); out = {}; have = _all(db)
     for k in SLOTS:
-        a = _kv(db, k)
+        a = have.get(k)
         if a and a.get("mediaUrl") and (a.get("startAt") or 0) <= now and (not a.get("endAt") or now < a["endAt"]):
             out[k] = {"url": a["mediaUrl"], "alt": a.get("alt", "")}
     return out
@@ -68,7 +78,7 @@ def catalogue(a: M.User = Depends(STAFF)):
 
 @router.get("/admin/motion/assets")
 def admin_assets(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    return [{"key": k, "area": KEYS[k]["area"], "asset": _kv(db, k)} for k in SLOTS]
+    have = _all(db); return [{"key": k, "area": KEYS[k]["area"], "asset": have.get(k)} for k in SLOTS]
 
 def clean_image(db: Session, url: str) -> M.MediaFile:
     """The uploaded image behind a /media/ link staff want to show to everybody."""

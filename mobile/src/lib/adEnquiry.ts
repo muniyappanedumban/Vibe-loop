@@ -22,8 +22,12 @@ export function area(cities: string, at: { lat: number; lng: number; label: stri
   const list = towns(cities);
   return list.length ? { cities: list } : {};
 }
-export type Part = { id: string; format: string; status: string; reviewNote?: string | null; title: string; body: string; cta: string; url?: string; media: { mediaId: string; headline?: string | null; link?: string | null }[]; leadForm?: object | null; style?: string | null; event?: object | null; group?: { id: string } | null };
+/** The extra words of a part (ads 26 Dec): sent back with every change, or the server takes them for removed. */
+const WORD_KEYS = ['tagline', 'offer', 'brand', 'hashtags', 'terms', 'alt', 'captions', 'langs'] as const;
+export type Part = Partial<Record<typeof WORD_KEYS[number], unknown>> & { job?: { id: string } | null; shop?: { items?: { id: string }[] } | null; service?: { id: string } | null; showFrom?: number | null; showUntil?: number | null; id: string; format: string; status: string; reviewNote?: string | null; title: string; body: string; cta: string; url?: string; media: { mediaId: string; headline?: string | null; link?: string | null }[]; leadForm?: object | null; style?: string | null; event?: object | null; group?: { id: string } | null };
 /** The same part of the ad with new words, and a new picture when one was chosen: what PUT /business/creatives takes. */
 export const partBody = (p: Part, title: string, body: string, mediaUrl?: string) => ({ format: p.format, title: title.trim(), body: body.trim(), cta: p.cta, url: p.url ?? '',
   media: mediaUrl && p.media.length === 1 ? [{ mediaId: mediaIdOf(mediaUrl) }] : p.media.map(m => ({ mediaId: m.mediaId, ...(m.headline ? { headline: m.headline } : {}), ...(m.link ? { url: m.link } : {}) })),
-  ...(p.leadForm ? { leadForm: p.leadForm } : {}), ...(p.style ? { style: p.style } : {}), ...(p.event ? { event: p.event } : {}), ...(p.group ? { groupId: p.group.id } : {}) });
+  ...(p.leadForm ? { leadForm: p.leadForm } : {}), ...(p.style ? { style: p.style } : {}), ...(p.event ? { event: p.event } : {}), ...(p.group ? { groupId: p.group.id } : {}),
+  ...(p.job ? { jobId: p.job.id } : {}), ...(p.service ? { serviceId: p.service.id } : {}), ...(p.shop?.items?.length ? p.format === 'product_ad' ? { productId: p.shop.items[0].id } : { productIds: p.shop.items.map(x => x.id) } : {}),
+  ...Object.fromEntries(WORD_KEYS.filter(k => p[k] != null).map(k => [k, p[k]])) });

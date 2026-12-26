@@ -7,6 +7,7 @@ import { call, online } from '../lib/api';
 import { same, scope } from '../lib/accountScope';
 import { isGone } from '../lib/gone';
 import { mediaUri } from '../lib/mediaUri';
+import { pictureOf } from '../lib/uploads';
 import { leftOf, partOf } from '../lib/playlist';
 import { creator, useSocial, type Post } from '../store/useSocial';
 import { Btn } from './UI';
@@ -32,7 +33,7 @@ export function ContinueRow() {
     {list.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }}>{list.map(i => { const who = creator(i.post.by, i.post.authors).name; const left = leftOf(i.at, i.dur);
       return <View key={i.post.id} style={{ width: 132 }}>
         <Pressable accessibilityRole="button" accessibilityLabel={`${$t(K + 'title', 'Continue watching')}: ${who}${i.post.text ? `, ${i.post.text}` : ''}`} onPress={() => setOpen(i.post.id)} style={{ height: 176, borderRadius: R.lg, overflow: 'hidden', backgroundColor: C.surface, borderWidth: 1, borderColor: C.line }}>
-          <Media uri={mediaUri(i.post.mediaUrl ?? null)} hue={i.post.hue} lens={lensOf(i.post)} h={176} />
+          <Media uri={pictureOf(i.post)} hue={i.post.hue} lens={lensOf(i.post)} h={176} />
           {partOf(i.at, i.dur) !== null ? <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 4, backgroundColor: 'rgba(0,0,0,0.45)' }}><View style={{ width: `${partOf(i.at, i.dur)! * 100}%`, height: 4, backgroundColor: C.violet }} /></View> : null}
         </Pressable>
         <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44 }}><View style={{ flex: 1, minWidth: 0 }}><Text style={[T.small, { color: C.ink }]} numberOfLines={1}>{who}</Text>{left ? <Text style={T.small} numberOfLines={1}>{$t(K + 'left', '{m} min left').replace('{m}', String(left))}</Text> : null}</View>

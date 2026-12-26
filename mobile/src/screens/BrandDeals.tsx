@@ -1,5 +1,6 @@
 // RAJI platform rows M5, M10 and M14: a creator's rate card, quotations with the whole agreement in plain words, creators like me, and the agency's page.
 // Switches rateCard, brandQuotes, creatorPeers, creatorAgency, all OFF. Server: creator_deals.py, creator_peers.py, creator_team.py. No money moves here.
+import { sayWith } from '../lib/sayWith';
 import React, { useEffect, useState } from 'react';
 import { Share, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -7,7 +8,7 @@ import { Btn, Card, Chip, Field, Header, LoadError, Screen, ToggleRow, useToast 
 import { SkeletonCard } from '../lib/motion';
 import { call } from '../lib/api';
 import { t as $t, useSwitch } from '../lib/config';
-import { date, inr } from '../lib/locale';
+import { date, inr, num } from '../lib/locale';
 import { usePulled } from '../lib/usePulled';
 import { canAnswer, canRewrite, canSend, canWithdraw, linesOf, total, typed, type QState, type Quote, type TypedLine } from '../lib/brandDeals';
 import { C, S, T } from '../theme/tokens';
@@ -56,7 +57,7 @@ function WriteQuote({ eid, brand, from, days, done, show }: { eid: string; brand
   const [rows, setRows] = useState<TypedLine[]>(from ? typed(from.lines) : [{ what: '', price: '' }]); const [more, setMore] = useState(!!(from?.due || from?.usage || from?.terms)); const [v, setV] = useState({ due: from?.due ?? '', usage: from?.usage ?? '', terms: from?.terms ?? '' }); const [busy, setBusy] = useState(false);
   const lines = linesOf(rows, false);
   const send = () => { setBusy(true); call<Quote>('POST', `/me/enquiries/${eid}/quote`, { lines, ...v }).then(q => { show(q.state === 'draft' ? $t('app.screens.BrandDeals.draft_saved', 'Saved for the creator to check and send') : $t('app.screens.BrandDeals.quote_sent', 'Quotation sent')); done(); }).catch(e => show(fail(e), 'err')).finally(() => setBusy(false)); };
-  return <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{$t('app.screens.BrandDeals.quote_for', 'Quotation for')} {brand}</Text>
+  return <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{sayWith($t('app.screens.BrandDeals.quote_for', 'Quotation for {x}'), brand)}</Text>
     <Lines rows={rows} set={setRows} optional={false} />
     {!more ? <View style={row}><Chip label={$t('app.screens.BrandDeals.more', 'More (optional)')} onPress={() => setMore(true)} /></View> : <>
       <Field label={$t('app.screens.BrandDeals.due', 'When it will be ready (optional)')} value={v.due} onChangeText={due => setV({ ...v, due })} maxLength={80} />
@@ -81,7 +82,7 @@ export function BrandDeals({ route }: any) {
       {err ? <LoadError msg={err} onRetry={load} /> : !d ? <SkeletonCard media={false} /> : !d.items.length && !write ? <Text style={T.small}>{$t('app.screens.BrandDeals.none', 'No quotations yet. A creator writes one from a brand enquiry.')}</Text>
         : d.items.map(q => <Card key={`${q.id}${q.mine}`} style={{ marginBottom: S.sm }}>
           <Text style={T.h3}>{q.mine ? q.brand : q.other.name} · {inr(q.totalPaise)}</Text>
-          <Text style={T.small}>{stateWord(q.state)}{q.state === 'sent' ? ` · ${$t('app.screens.BrandDeals.until', 'open until')} ${date(q.until)}` : ''}{q.byAgency ? ` · ${$t('app.screens.BrandDeals.by_agency', 'written by your agency')}` : ''}</Text>
+          <Text style={T.small}>{stateWord(q.state)}{q.state === 'sent' ? ` · ${sayWith($t('app.screens.BrandDeals.until', 'open until {x}'), date(q.until))}` : ''}{q.byAgency ? ` · ${$t('app.screens.BrandDeals.by_agency', 'written by your agency')}` : ''}</Text>
           {open === q.id ? <Text selectable style={[T.body, { marginTop: S.sm }]}>{q.text}</Text> : null}
           <View style={row}>
             <Chip label={open === q.id ? $t('app.screens.BrandDeals.close', 'Close') : $t('app.screens.BrandDeals.read', 'Read the agreement')} onPress={() => setOpen(open === q.id ? null : q.id)} />
@@ -104,7 +105,7 @@ export function SimilarCreators() {
   usePulled(load); useEffect(load, [on]);
   const choose = (v: boolean) => call('PUT', '/me/similar-creators', { on: v }).then(load).catch(e => show(fail(e), 'err'));
   const two = (label: string, me: number, mid: number) => { const top = Math.max(me, mid, 1); return <View style={{ marginTop: S.md }}><Text style={T.body}>{label}</Text>
-    {([[$t('app.screens.BrandDeals.you', 'You'), me, C.violet], [$t('app.screens.BrandDeals.middle', 'Creators like you'), mid, C.inkSoft]] as const).map(([w, n, c]) => <View key={w} style={{ marginTop: 4 }}><Text style={T.small}>{w}: {n.toLocaleString('en-IN')}</Text><View style={{ height: 8, borderRadius: 4, backgroundColor: c, width: `${Math.max(2, Math.round(n / top * 100))}%` }} /></View>)}</View>; };
+    {([[$t('app.screens.BrandDeals.you', 'You'), me, C.violet], [$t('app.screens.BrandDeals.middle', 'Creators like you'), mid, C.inkSoft]] as const).map(([w, n, c]) => <View key={w} style={{ marginTop: 4 }}><Text style={T.small}>{w}: {num(n, 3)}</Text><View style={{ height: 8, borderRadius: 4, backgroundColor: c, width: `${Math.max(2, Math.round(n / top * 100))}%` }} /></View>)}</View>; };
   return <View style={{ flex: 1 }}><Screen><Header title={$t('app.screens.BrandDeals.peers', 'Creators like you')} sub={$t('app.screens.BrandDeals.peers_sub', 'Your last 30 days next to the middle of a group. Nobody is named.')} />
     {!on ? <Off /> : err ? <LoadError msg={err} onRetry={load} /> : !d ? <SkeletonCard media={false} /> : <>
       <Card><ToggleRow label={$t('app.screens.BrandDeals.count_me', 'Count me in, without my name')} value={d.on} onChange={choose} /></Card>
@@ -124,7 +125,7 @@ function CreatorCard({ c, show }: { c: Creator; show: (m: string, k?: any) => vo
   const nav = useNavigation<any>(); const [e, setE] = useState<{ items: any[]; mayQuote: boolean } | null>(null); const [write, setWrite] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const load = () => { setBusy(true); call<any>('GET', `/me/agency/${c.id}/enquiries`).then(setE).catch(x => show(fail(x), 'err')).finally(() => setBusy(false)); };
   return <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{c.name}</Text><Text style={T.small}>@{c.handle.replace(/^@/, '')}</Text>
-    {c.followers != null ? <Text style={[T.body, { marginTop: 6 }]}>{$t('app.screens.BrandDeals.followers', 'Followers')}: {c.followers.toLocaleString('en-IN')} · {$t('app.screens.BrandDeals.drops30', 'Drops in 30 days')}: {c.drops30} · {$t('app.screens.BrandDeals.views30', 'Views')}: {(c.views30 ?? 0).toLocaleString('en-IN')}</Text> : null}
+    {c.followers != null ? <Text style={[T.body, { marginTop: 6 }]}>{$t('app.screens.BrandDeals.followers', 'Followers')}: {num(c.followers)} · {$t('app.screens.BrandDeals.drops30', 'Drops in 30 days')}: {c.drops30} · {$t('app.screens.BrandDeals.views30', 'Views')}: {num(c.views30 ?? 0, 3)}</Text> : null}
     <Text style={[T.small, { marginTop: 6 }]}>{$t('app.screens.BrandDeals.allowed', 'You may')}: {c.can.length ? c.can.map(canWord).join(', ') : $t('app.screens.BrandDeals.nothing_yet', 'nothing yet')}</Text>
     <View style={row}><Chip label={$t('app.screens.BrandDeals.profile', 'Profile')} onPress={() => nav.navigate('CreatorProfile', { id: c.id })} />
       {c.can.includes('brands.read') ? <Chip label={e ? $t('app.screens.BrandDeals.close', 'Close') : $t('app.screens.BrandDeals.enquiries', 'Brand enquiries')} onPress={() => { if (busy) return; if (e) setE(null); else load(); }} /> : null}</View>

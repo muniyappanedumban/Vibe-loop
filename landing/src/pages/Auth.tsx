@@ -128,12 +128,12 @@ export function Login() {
               <>
                 <div className="field">
                   <label htmlFor="l-id">Email or @ID</label>
-                  <input id="l-id" name="identifier" className="input" autoComplete="username" maxLength={200} value={v.identifier} onChange={e => setV(s => ({ ...s, identifier: e.target.value }))} aria-invalid={!!errors.identifier} aria-describedby={errors.identifier ? 'l-id-err' : undefined} />
+                  <input id="l-id" name="identifier" className="input" autoComplete="username" maxLength={200} value={v.identifier} onChange={e => setV(s => ({ ...s, identifier: e.target.value }))} aria-required aria-invalid={!!errors.identifier} aria-describedby={errors.identifier ? 'l-id-err' : undefined} />
                   <FieldError id="l-id-err" msg={errors.identifier} />
                 </div>
                 <div className="field">
                   <label htmlFor="l-pw">Password</label>
-                  <input id="l-pw" name="password" type="password" className="input" autoComplete="current-password" maxLength={200} value={v.password} onChange={e => setV(s => ({ ...s, password: e.target.value }))} aria-invalid={!!errors.password} aria-describedby={errors.password ? 'l-pw-err' : undefined} />
+                  <input id="l-pw" name="password" type="password" className="input" autoComplete="current-password" maxLength={200} value={v.password} onChange={e => setV(s => ({ ...s, password: e.target.value }))} aria-required aria-invalid={!!errors.password} aria-describedby={errors.password ? 'l-pw-err' : undefined} />
                   <FieldError id="l-pw-err" msg={errors.password} />
                 </div>
               </>
@@ -160,6 +160,7 @@ export function Signup() {
   const formRef = useRef<HTMLFormElement>(null);
   const connected = isAuthConnected();
   const [birth, setBirth] = useState('');   // the server decides who is old enough; it refuses in its own words when the date is needed
+  const check = (k: 'name' | 'handle' | 'email' | 'password') => () => { if (v[k].trim()) setErrors(x => ({ ...x, [k]: validateSignup(v)[k] })); };      // on leaving a field that has words in it
   const set = (k: 'name' | 'handle' | 'email' | 'password') => (e: { target: { value: string } }) => { setV(s => ({ ...s, [k]: e.target.value })); if (errors[k]) setErrors(x => ({ ...x, [k]: undefined })); };
 
   async function submit(e: FormEvent) {
@@ -193,25 +194,26 @@ export function Signup() {
           </div>
         ) : (
           <form ref={formRef} className="form" noValidate onSubmit={submit}>
+            <p className="hint">Please fill in every field.</p>
             <div className="field">
               <label htmlFor="s-name">Your name</label>
-              <input id="s-name" name="name" className="input" autoComplete="name" maxLength={60} value={v.name} onChange={set('name')} aria-invalid={!!errors.name} aria-describedby={errors.name ? 's-name-err' : undefined} />
+              <input id="s-name" name="name" className="input" autoComplete="name" maxLength={60} value={v.name} onChange={set('name')} onBlur={check('name')} aria-required aria-invalid={!!errors.name} aria-describedby={errors.name ? 's-name-err' : undefined} />
               <FieldError id="s-name-err" msg={errors.name} />
             </div>
             <div className="field">
               <label htmlFor="s-handle">Choose your @ID</label>
-              <input id="s-handle" name="handle" className="input" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={21} placeholder="@yourname" value={v.handle} onChange={set('handle')} aria-invalid={!!errors.handle} aria-describedby={`s-handle-hint${errors.handle ? ' s-handle-err' : ''}`} />
+              <input id="s-handle" name="handle" className="input" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={21} placeholder="@yourname" value={v.handle} onChange={set('handle')} onBlur={check('handle')} aria-required aria-invalid={!!errors.handle} aria-describedby={`s-handle-hint${errors.handle ? ' s-handle-err' : ''}`} />
               <p id="s-handle-hint" className="hint">3–20 letters, numbers, dots or underscores. People can find you by it.</p>
               <FieldError id="s-handle-err" msg={errors.handle} />
             </div>
             <div className="field">
               <label htmlFor="s-email">Email</label>
-              <input id="s-email" name="email" type="email" inputMode="email" className="input" autoComplete="email" maxLength={200} value={v.email} onChange={set('email')} aria-invalid={!!errors.email} aria-describedby={errors.email ? 's-email-err' : undefined} />
+              <input id="s-email" name="email" type="email" inputMode="email" className="input" autoComplete="email" maxLength={200} value={v.email} onChange={set('email')} onBlur={check('email')} aria-required aria-invalid={!!errors.email} aria-describedby={errors.email ? 's-email-err' : undefined} />
               <FieldError id="s-email-err" msg={errors.email} />
             </div>
             <div className="field">
               <label htmlFor="s-pw">Password</label>
-              <input id="s-pw" name="password" type="password" className="input" autoComplete="new-password" maxLength={200} value={v.password} onChange={set('password')} aria-invalid={!!errors.password} aria-describedby={`s-pw-hint${errors.password ? ' s-pw-err' : ''}`} />
+              <input id="s-pw" name="password" type="password" className="input" autoComplete="new-password" maxLength={200} value={v.password} onChange={set('password')} onBlur={check('password')} aria-required aria-invalid={!!errors.password} aria-describedby={`s-pw-hint${errors.password ? ' s-pw-err' : ''}`} />
               <p id="s-pw-hint" className="hint">At least 8 characters, with upper- and lower-case letters and a number.</p>
               <FieldError id="s-pw-err" msg={errors.password} />
             </div>
@@ -221,7 +223,7 @@ export function Signup() {
             </div>
             <div className="field">
               <label className="check" htmlFor="s-agree">
-                <input id="s-agree" name="agree" type="checkbox" checked={v.agree} onChange={e => { setV(s => ({ ...s, agree: e.target.checked })); if (errors.agree) setErrors(x => ({ ...x, agree: undefined })); }} aria-invalid={!!errors.agree} aria-describedby={errors.agree ? 's-agree-err' : undefined} />
+                <input id="s-agree" name="agree" type="checkbox" aria-required checked={v.agree} onChange={e => { setV(s => ({ ...s, agree: e.target.checked })); if (errors.agree) setErrors(x => ({ ...x, agree: undefined })); }} aria-invalid={!!errors.agree} aria-describedby={errors.agree ? 's-agree-err' : undefined} />
                 <span>I'm at least 18 years old.</span>
               </label>
               <FieldError id="s-agree-err" msg={errors.agree} />

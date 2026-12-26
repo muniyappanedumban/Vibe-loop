@@ -3,12 +3,15 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { S, T } from '../theme/tokens';
-import { Btn, Header, Screen } from '../components/UI';
+import { Btn, Header, LoadState, Screen } from '../components/UI';
 import { Card } from '../components/CompactCard';
 import { ApiError } from '../lib/api';
-import { t as $t } from '../lib/config';
+import { t as $t, useSwitch } from '../lib/config';
+import { nextStep } from '../lib/nextStep';
 import { Advertiser, Campaign, Invoice, loadAccount, loadCampaigns, loadInvoices } from './api';
-import { rupees, statusLabel, statusOf } from './model';
+import { rupees, statusLabel } from './model';
+import { statusText, sayText } from './adExtras';
+import { sayOf } from './adWords';
 import { mayOpen, shownPages } from './gates';
 import { samePages } from '../lib/adSame';
 import { sameTitle } from './samePages';
@@ -17,10 +20,13 @@ import { LeadChatBtn, FormGroups } from './leadChat';
 import { AdPicture } from './adPicture';
 import { AdRun, useAdOptions } from './shopAd';
 import { CampaignLevels } from './levels';
+import { AdSizes } from './adSizes';   // adsPhonePreview (OFF): feed, story and reel sizes with what is missing
+import { dayWord, reachWord, type FinalWord } from '../lib/finalLabel';   // finalLabels (OFF)
 import { Fx, useMotion } from '../lib/motion';
 import { Billing, BizNotice, NoticeCursor, CampaignFull, CreativeRow, GoalResults, Guide, InvoiceFull, Lead, LibraryAd, Report, Suggestion, archiveCampaign, campaignAction, changeBudget, loadOrg, loadNotices, markNoticeRead, setLeadStage, unarchiveCampaign, loadAdLibrary, loadBilling, loadCreatives, loadFeatures, loadGuide, loadGuides, loadSuggestions, loadInvoice, loadLeads, loadReport, loadResults } from './readApi';
 import { ACTION_WORDS, CampaignAction, budgetOn, checkBudget, mayEditBudget, STAGES, STAGE_LABEL, campaignActions, canSetStage, stageError, stageOf } from './actModel';
 import { countOrDash, ctrText, dayText, dayTotals, leadLine, paragraphs, rateText, taxRows } from './readModel';
+import { num } from '../lib/locale';
 
 function useLoad<X>(fn: () => Promise<X>, deps: unknown[] = []) {
   const [data, setData] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
@@ -30,7 +36,9 @@ function useLoad<X>(fn: () => Promise<X>, deps: unknown[] = []) {
   return { data, err, run };
 }
 
-const Note = ({ text }: { text: string }) => <Card style={{ marginBottom: S.md }}><Text style={T.body}>{text}</Text></Card>;
+const Note = ({ text, retry }: { text: string; retry?: () => void }) => <Card style={{ marginBottom: S.md }}><Text style={T.body} accessibilityRole={retry ? 'alert' : undefined}>{text}</Text>{retry ? <Btn small kind="ghost" icon="undo" title={$t('app.components.UI.try_again', 'Try again')} style={{ alignSelf: 'flex-start', marginTop: S.sm }} onPress={retry} /> : null}</Card>;
+/** One place for "still loading" and "could not load" of a page that reads one thing. */
+const Wait = ({ q }: { q: { data: unknown; err: string | null; run: () => void } }) => q.err ? <Note text={q.err} retry={q.run} /> : q.data === null ? <LoadState loading /> : null;
 /** No business account yet: say so with a way to make one (the same page Business shows). */
 export const noAccount = (e?: string | null) => !!e && /no business account/i.test(e);
 export const CreateAccount = ({ open }: { open: () => void }) => <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{$t('app.ads.no_account', 'No business account yet')}</Text>
@@ -121,8 +129,10 @@ export function CampaignDetail({ campaign, onBack }: { campaign: Campaign; onBac
   const hold = opts?.on.hold === true && !!now.state;
   const tot = rep.data ? dayTotals(rep.data.byDay ?? []) : null;
   const c = { data: ({ ...(rep.data ?? campaign), status: now.status }) as CampaignFull, err: null as string | null };
+  const fl = useSwitch('finalLabels'); const shut = fl ? (rep.data as { closedBefore?: string } | null)?.closedBefore : null;      // finalLabels (OFF): days the server closed are final
+  const fw = (w: FinalWord | null) => (w ? ` · ${w === 'final' ? $t("app.ads.final", "Final") : $t("app.ads.estimated", "Estimated")}` : '');
   return <Screen>
-    <Fx on={moLive && now.status === 'active'} kind="stamp" trigger={now.status}><Header title={c.data?.name ?? 'Campaign'} sub={c.data ? statusLabel(statusOf(c.data)) : undefined} onBack={onBack} /></Fx>
+    <Fx on={moLive && now.status === 'active'} kind="stamp" trigger={now.status}><Header title={c.data?.name ?? 'Campaign'} sub={c.data ? sayText(sayOf(c.data)) : undefined} onBack={onBack} /></Fx>
     {c.err ? <Note text={c.err} /> : null}
     {hold ? <AdRun c={now} can={!acct.data?.can || acct.data.can.includes('campaigns.write')} onChanged={x => setNow(v => ({ ...v, ...x }))} /> : null}
     <CampaignActions campaign={now} can={acct.data?.can} hold={hold} onChanged={setNow} />
@@ -146,11 +156,12 @@ export function CampaignDetail({ campaign, onBack }: { campaign: Campaign; onBac
       <Row label="Impressions" value={countOrDash(rep.data.impressions)} />
       <Row label="Clicks" value={countOrDash(rep.data.clicks)} />
       <Row label="Click rate" value={ctrText(rep.data.impressions, rep.data.clicks)} />
-      <Row label="Reach" value={countOrDash(rep.data.reach)} />
+      <Row label="Reach" value={countOrDash(rep.data.reach) + fw(reachWord(now.status, shut))} />
       {rep.data.refunded ? <Row label="Refunded" value={rupees(rep.data.refunded)} /> : null}
       {rep.data.metricsNote ? <Text style={T.small}>{rep.data.metricsNote}</Text> : null}
-      {(rep.data.byDay ?? []).slice(-14).reverse().map(d => <Row key={d.day} label={d.day} value={`${d.impressions.toLocaleString('en-IN')} seen · ${d.clicks} clicks · ${rupees(d.spend)}`} />)}
+      {(rep.data.byDay ?? []).slice(-14).reverse().map(d => <Row key={d.day} label={d.day + fw(dayWord(d.day, shut))} value={`${num(d.impressions)} seen · ${d.clicks} clicks · ${rupees(d.spend)}`} />)}
     </Card> : null}
+    <AdSizes c={{ ...(rep.data ?? campaign), id: cid }} />
     <CampaignLevels id={cid} budget={now.budget} ended={['cancelled', 'completed', 'rejected', 'archived'].includes(now.status)} />
   </Screen>;
 }
@@ -169,7 +180,7 @@ function LeadsView({ onBack }: { onBack: () => void }) {
   return <Screen>
     <Fx on={moLead && !!q.data?.leads.length} kind="pop" trigger={q.data?.leads.length}><Header title="Leads" sub={q.data ? `Kept for ${q.data.retentionDays} days` : undefined} onBack={onBack} /></Fx>
     <OutreachLeads />
-    {q.err ? <Note text={q.err} /> : null}
+    <Wait q={q} />
     {q.data && !q.data.leads.length ? <Note text="No leads yet." /> : null}
     {q.data?.leads.map(l => <Card key={l.id}>
       <Text style={T.body}>{leadLine(l.fields)}</Text>
@@ -195,7 +206,7 @@ function InvoiceView({ iid, onBack }: { iid: string; onBack: () => void }) {
   const i = q.data;
   return <Screen>
     <Header title={i ? i.number : 'Invoice'} sub={i ? `${i.taxInvoice ? 'Tax invoice' : 'Invoice'} · ${i.month}` : undefined} onBack={onBack} />
-    {q.err ? <Note text={q.err} /> : null}
+    <Wait q={q} />
     {i ? <Card>
       {i.seller ? <Text style={T.small}>{i.seller.legalName} · GSTIN {i.seller.gstin}</Text> : null}
       {i.buyer ? <Text style={T.small}>To {i.buyer.name}{i.buyer.gstin ? ` · GSTIN ${i.buyer.gstin}` : ''}</Text> : null}
@@ -213,7 +224,7 @@ function InvoicesView({ onBack }: { onBack: () => void }) {
   if (open) return <InvoiceView iid={open} onBack={() => setOpen(null)} />;
   return <Screen>
     <Header title="Invoices" onBack={onBack} />
-    {q.err ? <Note text={q.err} /> : null}
+    <Wait q={q} />
     {q.data && !q.data.length ? <Note text="No invoices yet." /> : null}
     {q.data?.map(i => <Pressable key={i.id} onPress={() => setOpen(i.id)} accessibilityRole="button" accessibilityLabel={`Invoice ${i.number}, ${rupees(i.gross)}`}>
       <Card><Text style={T.h3}>{i.number}</Text><Text style={T.small}>{i.month} · {rupees(i.gross)} (GST {rupees(i.tax)})</Text></Card>
@@ -227,8 +238,8 @@ export function ReportsView({ onBack }: { onBack: () => void }) {
   if (pick) return <CampaignDetail campaign={pick} onBack={() => setOpen(null)} />;
   return <Screen>
     <Header title="Reports" sub="Pick a campaign to see its numbers" onBack={onBack} />
-    {q.err ? <Note text={q.err} /> : null}
-    {q.data && !q.data.length ? <Note text="No campaigns yet." /> : null}
+    <Wait q={q} />
+    {q.data && !q.data.length ? <LoadState empty="No campaigns yet." {...nextStep({ route: 'BusinessCampaignNew', title: $t('app.next.ad', 'Make an ad') })} /> : null}
     {q.data?.map(c => <Pressable key={c.id} onPress={() => setOpen(c.id)} accessibilityRole="button" accessibilityLabel={`${c.name}, report`}>
       <Card><Text style={T.h3}>{c.name}</Text><Text style={T.small}>{countOrDash(c.impressions)} seen · {countOrDash(c.clicks)} clicks · {rupees(c.spent)}</Text></Card>
     </Pressable>)}
@@ -245,9 +256,9 @@ export function CreativesView({ onBack }: { onBack: () => void }) {
   return <Screen>
     <Header title="Creatives" onBack={onBack} />
     <AdPicture />
-    {err ? <Note text={err} /> : null}
-    {done && !rows.length ? <Note text="No creatives yet." /> : null}
-    {rows.map(c => <Card key={c.id}><Text style={T.h3}>{c.headline || c.title || c.format || c.kind || c.id}</Text><Text style={T.small}>{statusLabel(c.status)} · {dayText(c.at)}</Text></Card>)}
+    {err ? <Note text={err} retry={() => more(rows.length ? next : null)} /> : !done ? <LoadState loading /> : null}
+    {done && !rows.length ? <LoadState empty="No creatives yet." {...nextStep({ route: 'BusinessCampaignNew', title: $t('app.next.ad', 'Make an ad') })} /> : null}
+    {rows.map(c => <Card key={c.id}><Text style={T.h3}>{c.headline || c.title || c.format || c.kind || c.id}</Text><Text style={T.small}>{statusText(c.status)} · {dayText(c.at)}</Text></Card>)}
     {next ? <Btn small kind="ghost" title="Show more" onPress={() => more(next)} /> : null}
   </Screen>;
 }
@@ -257,7 +268,7 @@ function BillingView({ onBack }: { onBack: () => void }) {
   const q = useLoad<Billing>(loadBilling); const b = q.data;
   return <Screen>
     <Header title="Billing summary" onBack={onBack} />
-    {q.err ? <Note text={q.err} /> : null}
+    <Wait q={q} />
     {b ? <Card>
       <Row label="Wallet" value={rupees(b.wallet)} />
       <Row label="Can spend now" value={rupees(b.spendable)} />
@@ -280,7 +291,7 @@ export function AdLibraryView({ onBack }: { onBack: () => void }) {
   return <Screen>
     <Header title="Ad library" sub={got?.note} onBack={onBack} />
     <TextInput value={find} onChangeText={setFind} onSubmitEditing={() => go(null)} placeholder="Find a business" accessibilityLabel="Find a business" maxLength={80} returnKeyType="search" style={[T.body, { paddingVertical: S.sm }]} />
-    {err ? <Note text={err} /> : null}
+    {err ? <Note text={err} retry={() => go(null)} /> : !got ? <LoadState loading /> : null}
     {got && !got.ads.length ? <Note text="No ads found." /> : null}
     {got?.ads.map(a => <Card key={a.campaignId}>
       <Text style={T.h3}>{a.sponsor}{a.verified ? ' · verified' : ''}</Text>
@@ -298,13 +309,13 @@ export function AiView({ onBack }: { onBack: () => void }) {
   const tips = useLoad<{ enabled: boolean; items: Suggestion[] } | null>(() => (open ? loadSuggestions(open) : Promise.resolve(null)), [open]);
   if (open) return <Screen>
     <Header title="RAJI insights" sub={list.data?.find(c => c.id === open)?.name} onBack={() => setOpen(null)} />
-    {tips.err ? <Note text={tips.err} /> : null}
+    <Wait q={tips} />
     {tips.data && (!tips.data.enabled || !tips.data.items.length) ? <Note text="No suggestions for this campaign right now." /> : null}
     {tips.data?.items.map((t, k) => <Card key={k}><Text style={T.h3}>{t.title}</Text><Text style={T.small}>{t.explain}</Text></Card>)}
   </Screen>;
   return <Screen>
     <Header title="RAJI insights" sub="Pick a campaign" onBack={onBack} />
-    {list.err ? <Note text={list.err} /> : null}
+    <Wait q={list} />
     {list.data?.map(c => <Pressable key={c.id} onPress={() => setOpen(c.id)} accessibilityRole="button" accessibilityLabel={`${c.name}, insights`}><Card><Text style={T.h3}>{c.name}</Text></Card></Pressable>)}
   </Screen>;
 }
@@ -316,13 +327,13 @@ export function LearnView({ onBack }: { onBack: () => void }) {
   const one = useLoad<Guide | null>(() => (open ? loadGuide(open) : Promise.resolve(null)), [open]);
   if (open) return <Screen>
     <Header title={one.data?.title ?? 'Guide'} sub={one.data?.minutes ? `${one.data.minutes} min read` : undefined} onBack={() => setOpen(null)} />
-    {one.err ? <Note text={one.err} /> : null}
+    <Wait q={one} />
     {one.data ? <Card>{paragraphs(one.data.body).map((p, k) => <Text key={k} style={[T.body, { marginBottom: S.xs }]}>{p.kind === 'li' ? '•  ' : ''}{p.text}</Text>)}</Card> : null}
   </Screen>;
   const items = [...(a.data?.items ?? []), ...(b.data?.items ?? [])];
   return <Screen>
     <Header title="Learn" onBack={onBack} />
-    {a.err && b.err ? <Note text={a.err} /> : null}
+    {a.err && b.err ? <Note text={a.err} retry={() => { a.run(); b.run(); }} /> : !a.data && !b.data ? <LoadState loading /> : null}
     {a.data && b.data && !items.length ? <Note text="No guides yet." /> : null}
     {items.map(g => <Pressable key={g.slug} onPress={() => setOpen(g.slug)} accessibilityRole="button" accessibilityLabel={g.title}><Card><Text style={T.h3}>{g.title}</Text>{g.summary ? <Text style={T.small}>{g.summary}</Text> : null}</Card></Pressable>)}
   </Screen>;
@@ -340,7 +351,7 @@ export function NoticesView({ onBack }: { onBack: () => void }) {
     markNoticeRead(n.id).catch(() => setRows(x => x.map(y => (y.id === n.id ? { ...y, read: false } : y)))); };   // a failed mark shows it unread again
   return <Screen>
     <Header title="Notifications" onBack={onBack} />
-    {err ? <Note text={err} /> : null}
+    {err ? <Note text={err} retry={() => more(rows.length ? next : null)} /> : !done ? <LoadState loading /> : null}
     {done && !rows.length ? <Note text="No notifications yet." /> : null}
     {rows.map(n => <Pressable key={n.id} onPress={() => open(n)} accessibilityRole="button" accessibilityLabel={`${n.read ? '' : 'Unread. '}${n.title}`}>
       <Card><Text style={[T.h3, { opacity: n.read ? 0.7 : 1 }]}>{n.title}</Text>{n.body ? <Text style={T.small}>{n.body}</Text> : null}<Text style={T.small}>{dayText(n.at)}</Text></Card>
@@ -369,7 +380,7 @@ export function MoreScreen({ open, only, openSame }: { open?: (page: string) => 
   if (may('notifications')) return <NoticesView onBack={back} />;
   return <Screen>
     <Header title={open ? 'Ads Manager' : 'More'} back={!!open} />
-    {open && noAccount(a.err) ? <CreateAccount open={() => open('business')} /> : f.err || a.err ? <Note text={(f.err || a.err)!} /> : null}
+    {open && noAccount(a.err) ? <CreateAccount open={() => open('business')} /> : f.err || a.err ? <Note text={(f.err || a.err)!} retry={() => { f.run(); a.run(); }} /> : !f.data || !a.data ? <LoadState loading /> : null}
     {f.data && a.data && !pages.length ? <Note text="Nothing more here for your role." /> : null}
     {[...(open && !noAccount(a.err) ? [{ page: 'business', title: 'Your ads and wallet' }] : []), ...pages].map(p => <Pressable key={p.page} onPress={() => (open ? open(p.page) : setPage(p.page))} accessibilityRole="button" accessibilityLabel={p.title} style={{ marginBottom: 10 }}>
       <Card><Text style={T.h3}>{p.title}</Text></Card>

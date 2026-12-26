@@ -22,7 +22,7 @@ READ = perm("finance.read")
 KINDS = {"subscription": "subscriptions", "product": "store", "tip": "tips"}
 
 def _orders(db: Session, months: list[str]):
-    """Live paid orders with what was paid back on each. month = its place in `months` (India's months, as on invoices); None = earlier."""
+    """Live paid orders (not those paid with service credits: the money came with the pack) with what was paid back on each. month = its place in `months` (India's months, as on invoices); None = earlier."""
     from .routes_advertisers import month_range
     back = select(R.Refund.order_id, func.sum(R.Refund.amount).label("back")).where(R.Refund.status == "processed").group_by(R.Refund.order_id).subquery()
     at = func.coalesce(M.Order.paid_at, M.Order.at); rf = func.coalesce(back.c.back, 0)
@@ -30,13 +30,14 @@ def _orders(db: Session, months: list[str]):
     share = case((M.Order.amount > 0, big - (rf * big + M.Order.amount // 2) // M.Order.amount), else_=big)
     place = case(*[(at >= month_range(m)[0], i) for i, m in reversed(list(enumerate(months)))])
     return select(M.Order.kind, M.Order.provider, M.Order.creator_id, M.Order.amount, M.Order.fee, rf.label("back"), share.label("share"), place.label("month")).outerjoin(
-        back, back.c.order_id == M.Order.id).where(M.Order.status.in_(("paid", "refunded")), M.Order.test_mode.is_(False), ~M.Order.note.startswith("demo")).subquery()
+        back, back.c.order_id == M.Order.id).where(M.Order.status.in_(("paid", "refunded")), M.Order.test_mode.is_(False), M.Order.provider != "credits", ~M.Order.note.startswith("demo")).subquery()
 
 @router.get("/admin/finance/overview")
 def overview(months: int = Query(6, ge=1, le=24), top: int = Query(10, ge=1, le=50), a: M.User = Depends(READ), db: Session = Depends(get_db)):
     """The database adds up: there can be millions of orders."""
     from .routes_advertisers import IST
     from . import journal as J, pay_orders as PO
+    from .ledger import NOT_OURS
     now = M.now_ms(); month_keys = []; d = dt.datetime.fromtimestamp(now / 1000, IST).replace(day=1)
     for _ in range(months): month_keys.insert(0, d.strftime("%Y-%m")); d = (d - dt.timedelta(days=1)).replace(day=1)
     o = _orders(db, month_keys); own = o.c.creator_id.is_(None)
@@ -44,8 +45,8 @@ def overview(months: int = Query(6, ge=1, le=24), top: int = Query(10, ge=1, le=
     by_month = {m: {"month": m, "gross": 0, "fees": 0, "refunded": 0, "orders": 0} for m in month_keys}
     for kind, provider, ours, month, n, amount, fee, back in db.execute(select(o.c.kind, o.c.provider, own, o.c.month, func.count(), func.sum(o.c.amount), func.sum(o.c.fee), func.sum(o.c.back))
                                                                         .group_by(o.c.kind, o.c.provider, own, o.c.month)):
-        amount, fee, back = int(amount), int(fee), int(back); gross += amount; fees += fee; refunded += back; count += n
-        if kind == "subscription" and ours: platform_plans += amount - back             # LoopVib's own plans are its revenue in full; creator-linked orders earn it the fee
+        amount, fee, back = int(amount), 0 if kind in NOT_OURS else int(fee), int(back); gross += amount; fees += fee; refunded += back; count += n
+        if ours and kind not in NOT_OURS: platform_plans += amount - back - fee          # LoopVib's own sales (plans, RAJI, services, joining fees) are its revenue in full, their fee stands in `fees` already; creator-linked orders earn it the fee
         rows = [by_kind.setdefault(KINDS.get(kind, kind), {"gross": 0, "fees": 0, "orders": 0, "refunded": 0})] + ([by_month[month_keys[month]]] if month is not None else [])
         for x in rows: x["gross"] += amount; x["fees"] += fee; x["orders"] += n; x["refunded"] += back
         p = by_provider.setdefault(provider, {"gross": 0, "orders": 0}); p["gross"] += amount; p["orders"] += n
@@ -55,7 +56,8 @@ def overview(months: int = Query(6, ge=1, le=24), top: int = Query(10, ge=1, le=
                          .where(J.JournalLine.account == "tax_payable", J.JournalEntry.test_mode.is_(False))) or 0)
 
     # ---- refunds ----
-    by_state = {st: {"count": n, "amount": int(x)} for st, n, x in db.execute(select(R.Refund.status, func.count(), func.sum(R.Refund.amount)).group_by(R.Refund.status))}
+    by_state = {st: {"count": n, "amount": int(x)} for st, n, x in db.execute(select(R.Refund.status, func.count(), func.sum(R.Refund.amount)).join(M.Order, M.Order.id == R.Refund.order_id)
+                                                                                      .where(M.Order.test_mode.is_(False), M.Order.provider != "credits", ~M.Order.note.startswith("demo")).group_by(R.Refund.status))}      # live money, as everything on this page
     refund_block = {**{st: by_state.get(st, {"count": 0, "amount": 0}) for st in ("requested", "processing", "processed", "failed")}, "rate": round(refunded / gross, 4) if gross else 0.0}
 
     # ---- settlements (from reconciliation runs) ----
@@ -91,4 +93,4 @@ def overview(months: int = Query(6, ge=1, le=24), top: int = Query(10, ge=1, le=
             "refunds": refund_block, "settlements": settlements, "liabilities": liabilities,
             "notes": ["Live-mode, non-demo orders only; test-mode payments are excluded.",
                       "Creator share = order amount − platform fee, reduced pro rata by processed refunds. Payouts in review count as pending, approved ones as paid out.",
-                      "Settlement figures come from the latest comparison run in Reconcile — run one after each provider settlement."]}
+                      "These numbers come from the last check on the page Match payments. Run it again after each payout of the payment company."]}

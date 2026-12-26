@@ -1,13 +1,16 @@
 // Shared business inbox (41 decisions #31; server: backend/app/biz_inbox.py, features.bizInbox OFF). A business's team answers the chats
 // whose customers said yes. Those chats are not end-to-end encrypted while shared, and both the chat and this screen say so.
+import { sayWith } from '../../lib/sayWith';
 import { vfs } from '../../theme/tokens';
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { CScreen, CHeader, CCard, CBtn, CInput, CNotReady, CRow, CSegmented, useCToast, ct } from '../ui';
+import { Again } from '../Again';
 import { CC } from '../theme';
 import { S } from '../../theme/tokens';
 import { call } from '../../lib/api';
+import { useNewest } from '../../lib/newest';
 import { confirm } from '../../lib/dialog';
 import { t as $t, useConfig } from '../../lib/config';
 import { dateTime } from '../../lib/locale';
@@ -25,7 +28,7 @@ const words = (m: Line | null) => (!m ? $t('app.chat.BizInbox.nothing_yet', 'No 
 
 export function BizInbox({ navigation }: any) {
   const on = useInboxOn(); const [box, setBox] = useState<Box | null>(null); const [no, setNo] = useState<string | null>(null); const [f, setF] = useState<'all' | 'mine' | 'free'>('all');
-  const load = useCallback(() => { if (on) call<Box>('GET', `/biz-inbox?filter=${f}`).then(x => { setBox(x); setNo(null); }).catch(e => setNo(said(e))); }, [on, f]);
+  const ask = useNewest(); const load = useCallback(() => { if (on) ask(call<Box>('GET', `/biz-inbox?filter=${f}`), x => { setBox(x); setNo(null); }, e => setNo(said(e))); }, [on, f]);
   useFocusEffect(useCallback(() => { load(); const h = setInterval(load, 20_000); return () => clearInterval(h); }, [load]));
   const title = $t('app.chat.BizInbox.title', 'Team inbox');
   if (!on) return <CScreen><CHeader title={title} /><CNotReady what={$t('app.chat.BizInbox.off', 'The team inbox is switched off')} why={$t('app.chat.BizInbox.off_why', "LoopVib hasn't turned this on yet.")} /></CScreen>;
@@ -49,13 +52,13 @@ export function BizInboxChat({ navigation, route }: any) {
   const [text, setText] = useState(''); const [busy, setBusy] = useState(false); const [pick, setPick] = useState(false); const [log, setLog] = useState<Log[] | null>(null); const [older, setOlder] = useState<Line[]>([]); const [more, setMore] = useState<boolean | null>(null);
   const load = useCallback(() => { if (!on) return; call<One>('GET', `/biz-inbox/${id}`).then(x => { setD(x); setNo(null); }).catch(e => { setNo(said(e)); if (e?.status === 404 || e?.status === 403) setD(null); }); call<Box>('GET', '/biz-inbox').then(setBox).catch(() => {}); }, [on, id]);
   useFocusEffect(useCallback(() => { load(); const h = setInterval(load, 10_000); return () => clearInterval(h); }, [load]));
-  if (!on || !d) return <CScreen><CHeader title={$t('app.chat.BizInbox.title', 'Team inbox')} /><Text style={ct.small}>{no ?? $t('app.chat.BizInbox.loading', 'Loading…')}</Text></CScreen>;
+  if (!on || !d) return <CScreen><CHeader title={$t('app.chat.BizInbox.title', 'Team inbox')} />{no ? <Again text={no} onPress={load} /> : <Text style={ct.small}>{$t('app.chat.BizInbox.loading', 'Loading…')}</Text>}</CScreen>;
   const run = async (fn: () => Promise<unknown>) => { if (busy) return; setBusy(true); try { await fn(); load(); } catch (e) { show(said(e), true); } finally { setBusy(false); } };
   const mine = d.assignee?.id === box?.me; const taken = !!d.assignee && !mine; const give = (userId: string | null) => run(async () => { await call('POST', `/biz-inbox/${id}/assign`, { userId }); setPick(false); });
   const seen = new Set(d.messages.map(m => m.id)); const all = [...older.filter(m => !seen.has(m.id)), ...d.messages];
   const back = () => run(async () => { const x = await call<One>('GET', `/biz-inbox/${id}?before=${all[0].at}`); setOlder([...x.messages, ...all]); setMore(x.more); });
   return <View style={{ flex: 1 }}><CScreen>
-    <CHeader title={d.customer?.name ?? ''} sub={d.assignee ? `${$t('app.chat.BizInbox.answered_by', 'Answered by')} ${d.assignee.name}` : $t('app.chat.BizInbox.nobody', 'Nobody yet')} />
+    <CHeader title={d.customer?.name ?? ''} sub={d.assignee ? sayWith($t('app.chat.BizInbox.answered_by', 'Answered by {x}'), d.assignee.name) : $t('app.chat.BizInbox.nobody', 'Nobody yet')} />
     <Text style={[ct.small, { marginBottom: S.sm }]}>{PLAIN()}</Text>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }}>
       {!d.assignee && box ? <CBtn small title={$t('app.chat.BizInbox.take', 'I’ll answer')} disabled={busy} onPress={() => give(box.me)} /> : null}

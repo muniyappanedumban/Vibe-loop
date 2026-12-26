@@ -1,7 +1,10 @@
 // Community Premiere (audit B/59; server: glow_premiere.py): a public video everybody watches at the same second. The server says where the
 // video is; the phone asks again every 15 seconds while the screen is open. Switch: features.communityPremiere (off).
+import { SpeakerBtn } from '../components/SpeakerBtn';
+import { useFlickMuted, setFlickMuted } from '../lib/sound';
 import { useOneSound } from '../lib/oneSound';
 import { t as $t } from '../lib/config';
+import { nextStep } from '../lib/nextStep';
 import { clipSource } from '../lib/showUrl';
 import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -14,10 +17,11 @@ import { jumpTo } from '../lib/glowFinds';
 import { useGet } from '../lib/useGet';
 import type { Post } from '../store/useSocial';
 import { mediaUri } from '../lib/mediaUri';
+import { dateTime } from '../lib/locale';
 
 type Msg = { id: string; by: string; name: string; text: string };
 type Prem = { id: string; postId: string; title: string; startAt: number; status: 'upcoming' | 'live' | 'ended'; positionSec: number; viewers: number; chat: boolean; mine: boolean; host: { name: string } | null; messages?: Msg[] };
-const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
+const when = (ms: number) => dateTime(new Date(ms), { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
 const video = (p?: Post | null) => (p && (p.media?.[0]?.kind === 'video' || p.mediaKind === 'video') ? mediaUri(p.media?.[0]?.url ?? p.mediaUrl) : null);
 
 export function Premieres({ navigation }: any) {
@@ -30,7 +34,7 @@ export function Premieres({ navigation }: any) {
     <Header title={$t("app.screens.Premieres.premieres", "Premieres")} sub={$t("app.screens.Premieres.watch_together_at_the_same_moment", "Watch together, at the same moment")} right={<Btn small kind="ghost" title={make ? 'Close' : 'Plan one'} icon={make ? 'close' : 'plus'} onPress={() => setMake(!make)} />} />
     {make ? <Card style={{ marginBottom: S.md }}>
       <Text style={T.h3}>{$t("app.screens.Premieres.your_video", "Your video")}</Text>
-      {mine.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: S.sm }}>{mine.map(p => <Chip key={p.id} label={(p.text || 'Video').slice(0, 30)} active={pick === p.id} onPress={() => setPick(p.id)} />)}</View> : <LoadState loading={!own.d && !own.err} err={own.err} onRetry={own.load} empty={own.d ? 'You have no public video posts yet.' : null} />}
+      {mine.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: S.sm }}>{mine.map(p => <Chip key={p.id} label={(p.text || 'Video').slice(0, 30)} active={pick === p.id} onPress={() => setPick(p.id)} />)}</View> : <LoadState loading={!own.d && !own.err} err={own.err} onRetry={own.load} empty={own.d ? 'You have no public video posts yet.' : null} {...nextStep({ route: 'NewPost', params: { mode: 'post' }, title: $t('app.next.post', 'Make a post') })} />}
       <Text style={T.h3}>{$t("app.screens.Premieres.starts_in", "Starts in")}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: S.sm }}>{[1, 3, 24].map(x => <Chip key={x} label={x === 24 ? '1 day' : `${x} h`} active={h === x} onPress={() => setH(x)} />)}</View>
       <Btn small title={$t("app.screens.Premieres.plan_premiere", "Plan premiere")} disabled={busy || !pick} onPress={create} /></Card> : null}
@@ -43,7 +47,9 @@ export function Premieres({ navigation }: any) {
 function Together({ uri, at, playing }: { uri: string; at: { sec: number; got: number }; playing: boolean }) {
   const player = useVideoPlayer(clipSource(uri), p => { p.loop = false; }); useOneSound(player);   // one sound app-wide, stops behind other screens
   useEffect(() => { try { const to = jumpTo(player.currentTime, at.sec + (Date.now() - at.got) / 1000); if (to !== null) player.currentTime = to; if (playing) player.play(); else player.pause(); } catch { /* the player is gone */ } }, [at, playing, player]);
-  return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls={false} />;
+  const [muted, setMuted] = useFlickMuted(); useEffect(() => { try { player.muted = muted; } catch { /* gone */ } }, [player, muted]); const mute = () => setMuted(!muted);
+  return <><VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls={false} />
+    <View style={{ position: 'absolute', right: S.sm, bottom: S.sm }}><SpeakerBtn muted={muted} onPress={mute} /></View></>;
 }
 
 export function PremiereView({ navigation, route }: any) {

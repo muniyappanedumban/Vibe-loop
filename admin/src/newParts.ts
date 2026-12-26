@@ -9,11 +9,20 @@ export const NEW_PARTS: [string, string[]][] = [
   ['Read and save', ['reads', 'readsPage', 'boardParts', 'knownAboutMe']],
   ['Chat', ['chatActs', 'listPerson', 'movingWallpaper']],
   ['Creators and ads', ['commentLink', 'commentLinkAds']],
-  ['Payments (test mode only)', ['savedPay', 'autoRenew']]];
+  ['Payments (test mode only)', ['savedPay', 'autoRenew']],
+  ['New engines (26 Dec)', ['privateGuard', 'touchMessages', 'stickerBounce', 'kolamMaker', 'beatMaker', 'gameMaker', 'pathStats', 'fairDraw', 'streetIssues', 'townWall', 'fairQueue', 'stockForecast', 'stepDown', 'whatIf', 'ifThen',
+    'liveSky', 'exploreFog', 'starMap', 'photoColours', 'doodleSnap', 'spinView', 'calmSounds', 'swaraTutor', 'mathSteps', 'deckShare', 'pictureWords', 'editedSigns', 'soundAlert', 'lowSignal', 'spaceSaver', 'handSigns', 'poseCoach', 'knowIt', 'handWrite', 'nearbyMesh', 'liveWallpaper', 'buttonTips']],
+  ['Handy answers (26 Dec): the page Handy answers has each one', ['handy']],
+  ['My town (26 Dec)', ['askTown', 'nearNow', 'cartHere', 'areaCuts', 'bloodHelp']],
+  ['Family, friends and voice (26 Dec)', ['elderCare', 'storyBook', 'capsulePair', 'skillPairs', 'chatPlan', 'shieldMore', 'voiceMode']],
+  ['Posts and shops (26 Dec)', ['dubTracks', 'videoBuy', 'captionCheck', 'bestTime', 'shopWords', 'creditRepost', 'waTaps']],
+  ['Posting to other apps (26 Dec)', ['crossPost', 'crossTelegram', 'crossInstagram', 'crossFacebook', 'crossThreads', 'crossYoutube', 'crossInbox']]];
 /** What else must be on before a switch does anything. */
 export const NEEDS: Record<string, string> = { autoRenew: 'savedPay', storyFinder: 'storyViewers', listenTogether: 'sounds', quizPolls: 'polls',
   myDayRings: 'myDayHabits', myDayGarden: 'myDayVibe', myDayRoutines: 'myDay', myDayFriend: 'myDay', myDayJars: 'myDay', jarTogether: 'myDayJars', myDayTimer: 'myDay', myDayHead: 'rji', myDayEnergy: 'rji', myDayBrief: 'rji', rajiParts: 'raji01', rajiOwnTasks: 'rjiScheduling',
-  videoColour: 'studioJobs', proCamera: 'makeCamera', moodSplit: 'studioJobs', fileChange: 'studioJobs', birthdayNumber: 'photoMaker', sideBySide: 'designMaker', readsPage: 'reads', boardParts: 'saveStack', commentLinkAds: 'commentLink' };
+  videoColour: 'studioJobs', proCamera: 'makeCamera', moodSplit: 'studioJobs', fileChange: 'studioJobs', birthdayNumber: 'photoMaker', sideBySide: 'designMaker', readsPage: 'reads', boardParts: 'saveStack', commentLinkAds: 'commentLink',
+  chatPlan: 'rji', shieldMore: 'rjiShield', voiceMode: 'voiceSearch', dubTracks: 'autoDub', elderCare: 'elderMode', skillPairs: 'skillSwap', capsulePair: 'vibeCapsule', captionCheck: 'captionLangs', shopWords: 'commentLink', creditRepost: 'reposts', waTaps: 'shortLinks', gameMaker: 'chatGames', pathStats: 'loopPaths', fairQueue: 'shopFlash', stockForecast: 'shop', spinView: 'shop', deckShare: 'flashcards',
+  crossInbox: 'crossPost', crossTelegram: 'crossPost', crossInstagram: 'crossPost', crossFacebook: 'crossPost', crossThreads: 'crossPost', crossYoutube: 'crossPost' };
 export const allKeys = NEW_PARTS.flatMap(g => g[1]);
 export type Row = { id: string; switchOn: boolean; name?: string; purpose?: string; rule?: Rule; controls?: string[] };
 /** Waiting for a switch that is off, by name; null: nothing in the way. */

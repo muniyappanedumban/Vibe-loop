@@ -1,23 +1,26 @@
 // R167-08 VibeCapsule, Glow part (tab vibeloop7): capsules to myself and on my own Drop (GET/POST /vibe-capsules). A capsule into a chat is a planned
 // message (tab vibeloop2's chat). features.vibeCapsule (strict OFF), Time Capsules' own switch and my own off, asked by the server.
+import { sayWith } from '../lib/sayWith';
 import React, { useEffect, useState } from 'react';
 import { askPlace } from '../lib/placePerm';
 import { Text } from 'react-native';
 import { call, online } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { Mo } from '../lib/motionKit';
+import { PageLink } from '../ideas/Hooks';
 import { Btn, Field, Header, LoadState, Row, Screen } from '../components/UI';
 import { S, T } from '../theme/tokens';
 import { capsulePlaceOn, vibeCapsuleOn, within } from '../lib/vibeModules';
 import * as Location from 'expo-location';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { date } from '../lib/locale';
 
 type Cap = { id: string; title: string; unlockAt: number; sealed: boolean; text: string | null; postId?: string | null };
 const WEEK = 7 * 86_400_000;
 const SPOTS = 'vl.capsulePlaces';   // capsule id -> the place's position, kept on this phone only (the server has only its id and name)
 type Spot = { placeId: string; name: string; lat: number; lng: number };
 
-export function VibeCapsules({ route }: any) {
+export function VibeCapsules({ route, navigation }: any) {
   const on = useConfig(s => vibeCapsuleOn(s.cfg.features)); const postId: string | undefined = route?.params?.postId;
   const [d, setD] = useState<Cap[] | null>(null); const [err, setErr] = useState<string | null>(null); const [title, setTitle] = useState(''); const [text, setText] = useState('');
   const load = () => { if (!online()) return; setErr(null); call<{ items: Cap[] }>('GET', '/vibe-capsules').then(r => setD(r.items)).catch(e => setErr(e?.message ?? 'Could not load')); };
@@ -40,6 +43,7 @@ export function VibeCapsules({ route }: any) {
   return <Screen onRefresh={on && online() ? async () => load() : undefined}>
     <Header title={$t("app.screens.VibeCapsules.title", "Capsules")} sub={postId ? $t("app.screens.VibeCapsules.sub_drop", "Opens on your Drop in a week") : $t("app.screens.VibeCapsules.sub", "Words for your future self")} />
     {!on ? <Text style={T.small}>{$t("app.screens.VibeCapsules.off", "Capsules aren't available right now.")}</Text> : <LoadState offline={!online()} loading={!d && !err} err={d ? null : err} onRetry={load} />}
+    {on && !postId ? <PageLink sw="capsulePair" route="CapsulePair" navigation={navigation} /> : null}
     {on ? <>
       <Field value={title} onChangeText={setTitle} maxLength={80} placeholder={$t("app.screens.VibeCapsules.title_ph", "Title")} />
       <Field value={text} onChangeText={setText} maxLength={5000} multiline placeholder={$t("app.screens.VibeCapsules.text_ph", "What should it say?")} />
@@ -48,10 +52,10 @@ export function VibeCapsules({ route }: any) {
     {on && placeOn && !postId ? <>
       <Field value={q} onChangeText={setQ} maxLength={80} placeholder={$t("app.screens.VibeCapsules.place_ph", "Or open it at a place")} onSubmitEditing={find} />
       {found.map(p => <Row key={p.placeId} icon="search" title={p.name} onPress={() => { setSpot(p); setFound([]); }} />)}
-      {spot ? <Btn title={`${$t("app.screens.VibeCapsules.seal_at", "Seal for a week, open at")} ${spot.name}`} disabled={!title.trim() || !text.trim()} onPress={makeAt} style={{ marginTop: S.sm }} /> : null}
+      {spot ? <Btn title={sayWith($t('app.screens.VibeCapsules.seal_at', "Seal for a week, open at {x}"), spot.name)} disabled={!title.trim() || !text.trim()} onPress={makeAt} style={{ marginTop: S.sm }} /> : null}
     </> : null}
     {on && d ? d.filter(c => c.sealed && spots[c.id] && c.unlockAt <= Date.now()).map(c => <Btn key={`here-${c.id}`} kind="ghost" title={`${$t("app.screens.VibeCapsules.im_here", "I'm here")}: ${c.title}`} onPress={() => here(c.id)} style={{ marginTop: S.sm }} />) : null}
-    {on && d ? d.map(c => <Mo key={c.id} motionKey="glow.interest_chips" trigger={c.sealed}><Row icon="library" title={c.title} sub={c.sealed ? new Date(c.unlockAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' }) : (c.text ?? '')} /></Mo>) : null}
+    {on && d ? d.map(c => <Mo key={c.id} motionKey="glow.interest_chips" trigger={c.sealed}><Row icon="library" title={c.title} sub={c.sealed ? date(new Date(c.unlockAt), { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' }) : (c.text ?? '')} /></Mo>) : null}
     {d && err ? <Text style={T.small}>{err}</Text> : null}
   </Screen>;
 }

@@ -82,7 +82,7 @@ test('F3: only a refusal from /auth/refresh signs out; a server error keeps the 
 
 test('api.ts: the late-401 reuse is reachable, guarded by sameSignIn, and the chain resets on every sign-in or sign-out', () => {
   const src = readFileSync(new URL('../src/api.ts', import.meta.url), 'utf8');
-  assert.match(src, /if \(sameSignIn\(rotated, tok, cur\)\) return api<T>\(path, opts, stepUp, true\)/);
+  assert.match(src, /if \(sameSignIn\(rotated, tok, cur\)\) return send<T>\(path, opts, stepUp, true\)/);
   assert.doesNotMatch(src, /shouldRefresh\([^\n]*\) && getToken\(\) === tok\)/);    // F1: the outer guard that made it dead code
   assert.match(src, /rotated\.clear\(\)/);
   assert.match(src, /if \(!res\.ok\) return refreshRefused\(res\.status\) \? null : OFFLINE/);

@@ -9,7 +9,7 @@ with no order lock held. One order has one gateway and at most one create call; 
 """
 import contextvars, hashlib, logging, threading
 from fastapi import HTTPException
-from sqlalchemy import and_, or_, select
+from sqlalchemy import BigInteger, and_, cast, or_, select
 from sqlalchemy.orm import Session
 from . import models as M
 from .money_limits import link_ttl_ms
@@ -244,3 +244,63 @@ def loop(stop: threading.Event, every_sec: int = 60):
             send_due(db)
         except Exception: log.exception("payment mails failed"); db.rollback()
         finally: db.close()
+
+
+# ---------------------------------------------------------------- status history (owner payment spec §4, vl5 22 Dec)
+# Every change of an order's status is written down, append-only, with the change it was and whether the move is an allowed one.
+# Nothing is refused here (the callers keep their own rules); a move outside ALLOWED is kept with "unexpected" and shows in the
+# daily control check (GET /admin/money/order-history/unexpected). KV ns "orderhist", one row per order: {"steps": [...]}.
+ALLOWED = {
+    None: {"creating", "created"},
+    "creating": {"created", "unknown", "failed"},
+    "created": {"paid", "failed", "expired", "voided", "unknown", "cancelled"},
+    "unknown": {"created", "paid", "failed", "expired"},
+    "failed": {"paid"}, "expired": {"paid"},
+    "paid": {"refunded", "partially_refunded", "chargeback", "disputed"},
+    "partially_refunded": {"refunded", "chargeback", "disputed"},
+    "disputed": {"paid", "chargeback", "refunded"},
+    "chargeback": {"paid"}, "voided": set(), "refunded": set(), "cancelled": set(),
+}
+HIST = "orderhist"
+ODD = "orderodd"      # one row for each order with a move outside ALLOWED, so the daily check finds the few without reading every order
+
+def allowed(was: str | None, now: str) -> bool:
+    return now in ALLOWED.get(was, set())
+
+def _note_changes(session, flush_context, instances=None) -> None:
+    from sqlalchemy import inspect as _insp
+    for o in list(session.new) + list(session.dirty):
+        if not isinstance(o, M.Order): continue
+        h = _insp(o).attrs.status.history
+        if not h.has_changes() and o not in session.new: continue
+        was = h.deleted[0] if h.deleted else None; now = o.status
+        if was == now: continue
+        session.info.setdefault("order_steps", []).append((o, was, now))      # the id of a new order is set by the flush
+
+def _write_steps(session, flush_context) -> None:
+    steps = session.info.pop("order_steps", None)
+    if not steps: return
+    from sqlalchemy.dialects.postgresql import insert as pg_insert
+    t = M.KV.__table__; now = M.now_ms()
+    for o, was, st in steps:
+        oid = o.id
+        if not oid: continue
+        step = {"from": was, "to": st, "at": now, **({} if allowed(was, st) else {"unexpected": True})}
+        session.execute(pg_insert(t).values(ns=HIST, key=oid, value={"steps": []}).on_conflict_do_nothing(index_elements=[t.c.ns, t.c.key]))
+        if "unexpected" in step: session.execute(pg_insert(t).values(ns=ODD, key=oid, value={"at": now}).on_conflict_do_update(index_elements=[t.c.ns, t.c.key], set_={"value": {"at": now}}))
+        cur = session.execute(select(t.c.value).where(t.c.ns == HIST, t.c.key == oid).with_for_update()).scalar() or {}
+        session.execute(t.update().where(t.c.ns == HIST, t.c.key == oid).values(value={"steps": [*(cur.get("steps") or []), step][-200:]}))
+
+def history(db: Session, oid: str) -> list[dict]:
+    r = db.get(M.KV, (HIST, oid)); return list((r.value or {}).get("steps", [])) if r else []
+
+def odd_moves(db: Session, since: int = 0, most: int = 500) -> list[dict]:
+    """The moves outside ALLOWED, newest first."""
+    at = cast(M.KV.value["at"].as_string(), BigInteger); ids = list(db.scalars(select(M.KV.key).where(M.KV.ns == ODD, at > since).order_by(at.desc()).limit(most)))
+    out = [{"orderId": r.key, **x} for r in db.scalars(select(M.KV).where(M.KV.ns == HIST, M.KV.key.in_(ids))) for x in (r.value or {}).get("steps", []) if x.get("unexpected") and x.get("at", 0) > since]
+    return sorted(out, key=lambda x: -x["at"])[:most]
+
+from sqlalchemy import event as _event  # noqa: E402
+from sqlalchemy.orm import Session as _S  # noqa: E402
+_event.listen(_S, "before_flush", _note_changes)
+_event.listen(_S, "after_flush", _write_steps)

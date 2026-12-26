@@ -9,8 +9,9 @@ import { useFeature } from '../lib/config';
 import { LinkCard } from '../components/LinkCard';
 
 export function AskOrShare({ route, navigation }: any) {
-  const [mode, setMode] = useState<'question' | 'link'>(route?.params?.mode === 'link' ? 'link' : 'question');
+  const [asked, setMode] = useState<'question' | 'link'>(route?.params?.mode === 'link' ? 'link' : 'question');
   const qOn = useFeature('questionPosts'); const lOn = useFeature('linkPosts');
+  const both = qOn && lOn, mode = both || qOn === lOn ? asked : qOn ? 'question' : 'link';   // one of the two is switched off: the page is the other one
   const [text, setText] = useState(''); const [url, setUrl] = useState(''); const [busy, setBusy] = useState(false); const { toast, show } = useToast();
   const on = mode === 'question' ? qOn : lOn;
   const post = () => { setBusy(true);
@@ -20,10 +21,10 @@ export function AskOrShare({ route, navigation }: any) {
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={mode === 'question' ? 'Ask a question' : 'Share a link'} sub={mode === 'question' ? 'Answers come in as comments — pin the best one' : 'People see the site name and open it outside LoopVib'} />
-      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+      {both ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
         <Chip label={$t("app.screens.AskOrShare.question", "Question")} active={mode === 'question'} onPress={() => setMode('question')} />
         <Chip label={$t("app.screens.AskOrShare.link", "Link")} active={mode === 'link'} onPress={() => setMode('link')} />
-      </View>
+      </View> : null}
       {!on ? <Text style={T.small}>{mode === 'question' ? 'Question posts' : 'Link posts'} {$t("app.screens.AskOrShare.aren_t_switched_on_yet", "aren't switched on yet.")}</Text> : <>
         {mode === 'link' ? <Field label={$t("app.screens.AskOrShare.link_https", "Link (https://…)")} value={url} onChangeText={setUrl} autoCapitalize="none" keyboardType="url" maxLength={500} /> : null}
         {mode === 'link' ? <LinkCard url={url} /> : null}

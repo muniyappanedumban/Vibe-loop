@@ -5,6 +5,7 @@ _first = os.environ.get("VL_CONFTEST_PID") != str(os.getpid()); os.environ["VL_C
 if _first: os.environ["SEED_PASSWORD"] = "Aa1" + secrets.token_urlsafe(24)      # new every run; never a fixed value
 from tests.db_guard import apply as _guard
 if _refused := _guard(os.environ): pytest.exit(_refused, returncode=4)   # before the app is imported or anything connects
+os.environ.setdefault("REQUEST_TIMEOUT_SEC", "240")      # the first request of a cold process took longer than the 30 s of the real server while this Mac was full: a 504 that said nothing about the code
 os.environ["RANK_COUNTS_SEC"] = "0"      # a test that reacts and looks at the order at once sees its own reaction
 os.environ.setdefault("SANDBOX_MONEY", "0")  # tests exercise the real "not configured" paths; sandbox tests switch it on explicitly
 # Parallel runs (pytest -n N): every xdist worker gets its own database (<name>_gw0, _gw1, …) so the per-test
@@ -17,6 +18,9 @@ if _first and os.environ.get("PYTEST_XDIST_WORKER"):
         if not _c.execute("select 1 from pg_database where datname = %s", (_name,)).fetchone():
             _c.execute(f'create database "{_name}"')
     os.environ["DATABASE_URL"] = _u.set(database=_name).render_as_string(hide_password=False)
+    # ... and its own folder for photos and videos: with one folder for all, a test that looks at what is lying there saw the file another worker had just saved (26 Dec)
+    import tempfile
+    os.environ["MEDIA_DIR"] = os.path.realpath(tempfile.mkdtemp(prefix=f"vl_media_{os.environ['PYTEST_XDIST_WORKER']}_"))      # the real path: on a Mac /var is a link, and a link out of the folder is refused
 from fastapi.testclient import TestClient
 from app import seed
 from app.main import app
@@ -25,12 +29,21 @@ from app.main import app
 # depending on timing). Here every unstubbed send fails at once, as on a machine without a network. Tests that stub httpx.post are unchanged.
 from app import push as _push
 _push.EXPO_URL = _push.RECEIPT_URL = "http://127.0.0.1:9/no-expo-in-tests"
+# Tests never ask a real model. An unstubbed question to RAJI went to the Ollama of the computer the tests ran on: a 3 GB model was loaded for it (26 Dec), each answer
+# took 20 seconds and depended on the machine. Port 11434 is closed here, as on GitHub; a test that wants an answer gives its own.
+import socket as _socket
+if _first:
+    _connect = _socket.create_connection
+    def _no_model(address, *a, **k):
+        if address[1] == 11434: raise ConnectionRefusedError("no real model server in tests")
+        return _connect(address, *a, **k)
+    _socket.create_connection = _no_model
 
 from app import security as _security
 class _QuickHash:
-    """Every test signs somebody in. Here a password costs one round instead of 310,000; the app's own number is proven by test_one_list_server_rows (row 1520)."""
+    """Every test signs somebody in. Here a password costs one round instead of 600,000; the app's own number is proven by test_one_list_server_rows (row 1520)."""
     def __getattr__(self, n): return getattr(hashlib, n)
-    def pbkdf2_hmac(self, name, pw, salt, rounds): return hashlib.pbkdf2_hmac(name, pw, salt, 1 if rounds == 310_000 else rounds)
+    def pbkdf2_hmac(self, name, pw, salt, rounds): return hashlib.pbkdf2_hmac(name, pw, salt, 1 if rounds >= 290_000 else rounds)
 _security.hashlib = _QuickHash()
 
 @contextlib.contextmanager
@@ -41,13 +54,6 @@ def one_loop(c):
         c.portal = p
         try: yield c
         finally: c.portal = None
-
-from app import security as _security
-class _QuickHash:
-    """Every test signs somebody in. Here a password costs one round instead of 310,000; the app's own number is proven by test_one_list_server_rows (row 1520)."""
-    def __getattr__(self, n): return getattr(hashlib, n)
-    def pbkdf2_hmac(self, name, pw, salt, rounds): return hashlib.pbkdf2_hmac(name, pw, salt, 1 if rounds == 310_000 else rounds)
-_security.hashlib = _QuickHash()
 
 @pytest.fixture()
 def client():
@@ -158,13 +164,45 @@ def _end_other_backends() -> int:
         c.commit()
     engine.dispose(); return n
 
+_MADE = {"shape": None}      # what the tables looked like when this process last made all of them
+
+def _shape(c) -> str | None:
+    """One word for every table, column, index, rule, trigger and function: any change a test makes to them changes it. None: this user may not switch triggers off, so tables are always made anew."""
+    return c.exec_driver_sql("""SELECT CASE WHEN (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) THEN md5(string_agg(x, ',' ORDER BY x)) END FROM (
+        SELECT concat_ws(' ', 'table', oid, relname, relkind, relnatts, relrowsecurity, reloptions::text) FROM pg_class WHERE relnamespace = 'public'::regnamespace
+        UNION ALL SELECT concat_ws(' ', 'column', attrelid, attnum, attname, atttypid, atttypmod, attnotnull, atthasdef, attisdropped) FROM pg_attribute WHERE attnum > 0 AND attrelid IN (SELECT oid FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r')
+        UNION ALL SELECT concat_ws(' ', 'rule', oid, conname) FROM pg_constraint WHERE connamespace = 'public'::regnamespace
+        UNION ALL SELECT concat_ws(' ', 'trigger', oid, tgname, tgenabled) FROM pg_trigger WHERE NOT tgisinternal
+        UNION ALL SELECT concat_ws(' ', 'function', oid, proname, md5(prosrc)) FROM pg_proc WHERE pronamespace = 'public'::regnamespace) q(x)""").scalar()
+
+def _empty(c):
+    """Every row goes, every counter starts again, the tables stay: 0.1 s, where dropping and making 454 tables took 3 to 8 s before every test (26 Dec). Afterwards a table is
+    as if it were just made: no pages (VACUUM gives them back, so rows are found in the order a test writes them), no size and no statistics for the planner."""
+    c.exec_driver_sql("SELECT setval(s.seqrelid::regclass, s.seqstart, false) FROM pg_sequence s JOIN pg_class c ON c.oid = s.seqrelid WHERE c.relnamespace = 'public'::regnamespace AND pg_sequence_last_value(s.seqrelid) IS NOT NULL")
+    used = c.exec_driver_sql("SELECT oid, oid::regclass::text FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r' AND relname <> 'alembic_version' AND pg_relation_size(oid) > 0").all()
+    if not used: return
+    ids, names = ", ".join(str(i) for i, _ in used), [n for _, n in used]
+    c.exec_driver_sql("BEGIN; SET LOCAL session_replication_role = replica; " + " ".join(f"DELETE FROM {n};" for n in names) + " COMMIT")
+    c.exec_driver_sql(f"VACUUM (TRUNCATE) {', '.join(names)}")
+    c.exec_driver_sql(f"UPDATE pg_class SET reltuples = -1 WHERE oid IN ({ids}); DELETE FROM pg_statistic WHERE starelid IN ({ids})")
+
+def _fresh_tables():
+    """The demo database as at the start: made anew the first time and after a test that changed a table, else only emptied and filled."""
+    from app.db import engine
+    if engine.dialect.name != "postgresql": return seed.run(reset=True)
+    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as c:
+        if same := _MADE["shape"] is not None and _shape(c) == _MADE["shape"]: _empty(c)
+    if same: return seed.fill()
+    seed.run(reset=True)
+    with engine.connect() as c: _MADE["shape"] = _shape(c)
+
 def _reset_db(tries: int = 3):
-    """seed.run(reset=True) with nothing else holding a lock on this test database. A background thread may connect again between the ending and the
+    """_fresh_tables() with nothing else holding a lock on this test database. A background thread may connect again between the ending and the
     DROP: a reset cancelled by statement_timeout ends the others again and tries once more (at most `tries`), so the failure is never silent."""
     from sqlalchemy.exc import OperationalError
     for i in range(tries):
         _end_other_backends()
-        try: seed.run(reset=True); return
+        try: _fresh_tables(); return
         except OperationalError as e:
             if i == tries - 1 or "statement timeout" not in str(e) and "canceling statement" not in str(e): raise
             import sys; print(f"conftest: the reset waited on a lock ({str(e).splitlines()[0][:160]}); ending the other connections and trying again", file=sys.stderr)
@@ -235,7 +273,9 @@ def plans_on(c, admin):
 
 
 def plan_approved(c, r):
-    """Someone else approves the plan change `r` asked for; u5 is borrowed for it and gets their own role back."""
+    """Someone else approves the plan change `r` asked for; u5 is borrowed for it and gets their own role back.
+    The owner's own change is saved at once (26 Dec 2026) while maker-checker is off: then there is nothing to approve."""
+    if r.status_code == 200: return r.json()
     from app import models as M
     from app.db import SessionLocal
     from tests.test_price_book import second

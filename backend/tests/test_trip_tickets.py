@@ -34,5 +34,5 @@ def test_tickets_refunds_people(client, riya, admin, on, monkeypatch):
     assert v["people"][0]["name"] == "Amma" and "id_number" not in v["people"][0]
     other = login(client, "u4@demo.vibeloop.app")
     assert client.get("/travel/tickets", headers=other).json()["ahead"] == []
-    assert client.delete(f"/travel/tickets/{tid}", headers=other).status_code == 404
-    assert client.delete(f"/travel/tickets/{tid}", headers=riya).status_code == 200
+    no = client.delete(f"/travel/tickets/{tid}", headers=other); assert no.status_code == 404
+    gone = client.delete(f"/travel/tickets/{tid}", headers=riya); assert gone.status_code == 200

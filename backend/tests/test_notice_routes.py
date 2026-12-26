@@ -9,11 +9,15 @@ import pathlib, re
 
 APP_ROUTES = {
     "JoinFee",
+    "ShopGifts", "RajiCrew",      # shop_gift.py: a gift card that came; raji_crew2.py: a planned skill is done (extras/index.ts)
+    "Handy", "VoiceMode", "TownAsk", "NearNow", "AreaCuts", "BloodHelp", "ElderCare", "StoryBook", "SkillPairs", "CrossPost", "CrossInbox", "PostTimes",      # the 21 new features of 26 Dec (App.tsx STACK); RAJI's lessons open them
     "AllBusiness",      # Growth 05 (businessList OFF)
+    "LiftMine", "MeetingView", "MyDay", "SpecialAccounts",      # order_open.py: a payment opens the thing it was for (extras/index.ts)
     "ShopCase", "ShopCases",
     "Transactions",      # transactions.py: the bill is ready (MyReceipts.tsx)
     "LunchWeek", "RjiAds", "ShopHome", "RjiSites",
     "ShopPlans", "ShopStoreOrder",      # the store's plan; an order that rings
+    "ShopHygiene",      # shop_hygiene.py: a kitchen check opened or decided (ShopHygiene.tsx, extras/index.ts)
     "ShopCart",      # shop_cart_remind.py: the waiting cart (screens/shop/Buy.tsx, extras/index.ts)
     "ShopHome", "ShopCase", "ShopOrder", "ShopProduct", "ShopStorePage", "ShopRepeats", "ShopStoreHome", "ShopStoreOrders", "ShopStoreProducts", "ShopStoreStock", "ShopStoreMoney", "ShopStoreOffers", "ShopReviews", "MyDayJars",      # version 23
     "DriverJoin", "DriverWork", "ShopDriverMoney", "ShopTrack", "ShopParcel", "HelpNow", "LiftWork", "LiftVehicles",      # shop_drivers.py: a driver's papers and work, the buyer's map (extras/index.ts)
@@ -28,6 +32,9 @@ APP_ROUTES = {
     "OneTap", "OneTapShop",      # onetap_requests.py: the person's requests, the business's
     "BusinessComplain", "BusinessCases", "OwnApp", "OwnFamily", "FamilyPeople",      # own_apps.py, own_people.py: our own apps (extras/index.ts)
     "LiftOrder",      # lift.py: the person's order (extras/index.ts)
+    "Sites",      # sites_manager.py contact-form notice; App.tsx needs('sites', Sites)
+    "VouchAsk",      # trusted_contacts.py notice (vibeloop3); App.tsx VouchAsk: needs(.trustedContacts., ...)
+
     "CreatorTeam",      # L1557 creator_team.py invite notice; App.tsx needs('creatorTeams', CreatorTeam)
     "CompanyEnquiry", "HiringApplication", "HiringJob", "HiringNewJob", "Meeting", "Meetings", "OrgEnquiries", "ProProfile", "ProVerify",
     "AccountActivity", "AccountMode", "AccountRecovery", "AccountStanding", "Accounts", "AdPreferences", "AddPhone", "Archive", "AskBox", "AskOrShare", "Asks",
@@ -68,6 +75,8 @@ APP_ROUTES = {
     "Trust", "TwoFactor", "TwoTruthsGame", "TwoTruthsRound", "Vault", "VaultTab", "VibeMeter", "VibeSafe", "VibeSwap", "Vibes", "VideoTimeline",
     "VoteToPin", "WakeUpBuddy", "WanderList", "WanderListEdit", "WanderLists", "WatchParty", "WatchQueue", "Wellbeing", "WishShelf", "Work", "WorkWithMe",
     "WorkoutPair", "BusinessHome", "CreatorPlan", "Trip", "Trips", "Applicants", "MyApplications", "MyMeetings", "OrgEnquiries", "ProProfile", "ProVerify",      # hiring, meetings and companies (screens/Jobs.tsx, screens/pro)
+    "KolamMaker", "BeatMaker", "GameMaker", "StreetIssues", "TownWall",      # engines (vibeloop9, 26 Dec)
+    "HandWrite", "NearChat", "LiveWall", "KnowIt", "PoseCoach", "StarMap", "CalmSounds", "MathSteps", "SwaraTutor", "StudyDecks", "MakeSpace", "PhotoColours", "MistMap", "SoundAlert", "SpinMake", "EditedSigns", "PictureWords",
     "RjiAds",      # pushOpen.ts ROUTE_ALIAS: opens BusinessCampaign
     "CreatorRewards", "RjiAi", "RjiInbox", "RjiTasks", "RjiShield", "RjiStudio", "RjiSupport", "RjiRules", "RjiIntegrations", "RjiPlans", "RjiSettings", "RjiWrite", "RjiPhone", "RjiVision", "RjiTeam", "RjiLearn", "RjiTools", "RajiPictures",      # R192 RAJI screens (mobile/src/navigation/routes.ts; registered behind features.rji)
 }

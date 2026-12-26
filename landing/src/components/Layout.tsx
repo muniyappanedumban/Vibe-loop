@@ -6,9 +6,12 @@ import { CtaLink, useSeo } from './ui';
 import { config } from '../config';
 import { track } from '../lib/analytics';
 import { MADE_IN } from '../content/company';
-import { brandLine, pathHidden, sectionOff, useSiteLook, type SiteLook } from '../lib/siteLook';
+import { brandLine, pageWords, pathHidden, sectionOff, siteLang, useSiteLook, type SiteLook } from '../lib/siteLook';
+import { LangPicker } from './SiteExtras';
 import { useAssistantWords } from '../lib/assistant';
 import { useVisit } from '../lib/visit';
+import { isMissing } from '../lib/missing';
+import { NotFound } from '../pages/Legal';
 /** R160: a link to a page staff have hidden is left out (the first part of its address names the page). */
 const shows = (look: SiteLook | null) => (to: string) => !pathHidden(look, to);
 
@@ -103,7 +106,7 @@ function MobileMenu({ look, onClose, returnFocusTo }: { look: SiteLook | null; o
         </div>
         <nav aria-label="Mobile">
           <ul>{NAV.filter(n => shows(look)(n.to)).map(n => <li key={n.to}><NavLink to={n.to} onClick={onClose}>{n.label}<Icon name="arrow" size={20} /></NavLink></li>)}</ul>
-          <ul className="mobile-menu__sub">{MENU_EXTRA.filter(n => shows(look)(n.to)).map(n => <li key={n.to}><NavLink to={n.to} onClick={onClose}>{n.label}</NavLink></li>)}{look?.header.map(l => <li key={l.link + l.text}><a href={l.link}>{l.text}</a></li>)}</ul>
+          <ul className="mobile-menu__sub">{look?.live?.landingSearch === true ? <li><NavLink to="/find" onClick={onClose}>Search</NavLink></li> : null}{MENU_EXTRA.filter(n => shows(look)(n.to)).map(n => <li key={n.to}><NavLink to={n.to} onClick={onClose}>{n.label}</NavLink></li>)}{look?.header.map(l => <li key={l.link + l.text}><a href={l.link}>{l.text}</a></li>)}</ul>
         </nav>
         <div className="mobile-menu__actions">
           {shows(look)('/signup') && <CtaLink to="/signup" id="menu_get_started" variant="prism" className="btn--block">Join the loop</CtaLink>}
@@ -139,6 +142,7 @@ function Header({ look }: { look: SiteLook | null }) {
           <ul>{NAV.filter(n => shows(look)(n.to)).map(n => <li key={n.to}><NavLink to={n.to}>{n.label}</NavLink></li>)}{look?.header.map(l => <li key={l.link + l.text}><a href={l.link}>{l.text}</a></li>)}</ul>
         </nav>
         <div className="header-actions">
+          {look?.live?.landingSearch === true ? <Link to="/find" className="icon-btn" aria-label="Search" title="Search"><Icon name="search" size={20} /></Link> : null}{/* landingSearch (OFF) */}
           <ThemeToggle />
           {shows(look)('/login') && <CtaLink to="/login" id="header_login" variant="secondary" size="sm">Log in</CtaLink>}
           {shows(look)('/signup') && <CtaLink to="/signup" id="header_get_started" variant="prism" size="sm">Join the loop</CtaLink>}
@@ -157,8 +161,12 @@ const FOOT = [
   { h: 'For you', links: [['/creators', 'Creators'], ['/business', 'Business'], ['/advertisers', 'Advertisers'], ['/safety', 'Safety & privacy'], ['/features/wellbeing', 'Wellbeing']] },
   { h: 'Our other apps', links: [['/products/nxa-ride', 'NXA Ride'], ['/products/nxa-ride-partner', 'NXA Ride Partner'], ['/products', 'All our apps']] },
   { h: 'Company', links: [['/about', 'About LoopVib'], ['/help', 'Help'], ['/contact', 'Contact']] },
-  { h: 'Legal', links: [['/privacy', 'Privacy'], ['/terms', 'Terms'], ['/refund', 'Refunds & cancellation'], ['/shipping', 'Shipping & delivery'], ['/cookies', 'Cookies'], ['/delete-account', 'Delete your account'], ['/child-safety', 'Child safety standards'], ['/contact', 'Contact']] },
+  { h: 'Legal', links: [['/privacy', 'Privacy'], ['/terms', 'Terms'], ['/refund', 'Refunds & cancellation'], ['/shipping', 'Shipping & delivery'], ['/cookies', 'Cookies'], ['/delete-account', 'Delete your account'], ['/child-safety', 'Child safety standards'], ['/licences', 'Free software'], ['/contact', 'Contact']] },
 ];
+
+/** Pages with a switch of their own (all OFF): in the footer only while the server says the switch is on, so a page that is on can be found. */
+const OWN_SWITCH: [string, string, string][] = [['/compare', 'Why LoopVib', 'landingCompare'], ['/stories', 'Creator stories', 'landingStories'], ['/partners', 'Partner with us', 'landingPartners'], ['/press', 'Press kit', 'landingPress'],
+  ['/accessibility', 'Accessibility', 'landingA11y'], ['/status', 'Is LoopVib working?', 'landingStatus'], ['/find', 'Search', 'landingSearch']];
 
 type Fam = { play: string; ios: string; apps: { name: string; url: string }[] };
 /** Owner 15 Dec: the store links and sister apps staff set in admin (App Family). Nothing from the server: the fixed list stays. */
@@ -174,7 +182,7 @@ function useFamily(): Fam | null {
 }
 
 function Footer({ look }: { look: SiteLook | null }) {
-  const fam = useFamily();
+  const fam = useFamily(); const { pathname } = useLocation();
   return (
     <footer className="site-footer">
       <div className="container">
@@ -184,7 +192,7 @@ function Footer({ look }: { look: SiteLook | null }) {
             {brandLine(look, 'brand.tagline') ? <p><strong>{brandLine(look, 'brand.tagline')}</strong></p> : null}
             <p>LoopVib is crafted in Dharmapuri, Tamil Nadu. Share in Glow, talk privately in Hush, and find your people in local groups.</p>
           </div>
-          {FOOT.filter(col => !(col.h === 'Our other apps' && sectionOff(look, 'otherApps'))).map(col => col.h === 'Our other apps' && fam ? { ...col, links: [...fam.apps.map(a => [a.url, a.name] as [string, string]), ...(fam.play ? [[fam.play, 'Get LoopVib on Google Play'] as [string, string]] : []), ...(fam.ios ? [[fam.ios, 'Get LoopVib on the App Store'] as [string, string]] : []), ['/products', 'All our apps']] } : col).map(col => ({ ...col, links: [...col.links, ...(col.h === 'For you' && look?.enterprise ? [['/enterprise', 'Enterprise']] : [])].filter(([to]) => shows(look)(to)) })).filter(col => col.links.length).map(col => (
+          {FOOT.filter(col => !(col.h === 'Our other apps' && sectionOff(look, 'otherApps'))).map(col => col.h === 'Our other apps' && fam ? { ...col, links: [...fam.apps.map(a => [a.url, a.name] as [string, string]), ...(fam.play ? [[fam.play, 'Get LoopVib on Google Play'] as [string, string]] : []), ...(fam.ios ? [[fam.ios, 'Get LoopVib on the App Store'] as [string, string]] : []), ['/products', 'All our apps']] } : col).map(col => ({ ...col, links: [...col.links, ...(col.h === 'For you' && look?.enterprise ? [['/enterprise', 'Enterprise']] : []), ...(col.h === 'Company' ? OWN_SWITCH.filter(x => look?.live?.[x[2]] === true).map(x => [x[0], x[1]]) : [])].filter(([to]) => shows(look)(to)) })).filter(col => col.links.length).map(col => (
             <nav key={col.h} aria-label={col.h}>
               <h2>{col.h}</h2>
               <ul>{col.links.map(([to, label]) => <li key={to}>{to.startsWith('https://') ? <a href={to} rel="noopener">{label}</a> : <Link to={to}>{label}</Link>}</li>)}</ul>
@@ -196,6 +204,7 @@ function Footer({ look }: { look: SiteLook | null }) {
         <div className="footer-bottom">
           <span>© {new Date().getFullYear()} LoopVib.{brandLine(look, 'brand.maker') ? ` ${brandLine(look, 'brand.maker')}.` : ''}</span>
           <span>{MADE_IN}</span>
+          {pathname !== '/' ? <LangPicker look={look} /> : null}{/* landingLanguages (OFF): every page; the home page has its own */}
         </div>
       </div>
     </footer>
@@ -225,14 +234,17 @@ function useReveal(pathname: string) {
 export function Layout() {
   const { pathname, hash } = useLocation();
   const look = useSiteLook();
-  useSeo();
+  useSeo(isMissing(pathname) ? '/__not-found__' : undefined);
   useVisit(pathname);       // page-open total for the admin; counted only while its switch is on
   useAssistantWords();      // the assistant's name and line from the admin, wherever a page prints them
-  useEffect(() => {   // after useSeo: staff's words for the home page, and "hide from search" for every page
+  useEffect(() => {   // after useSeo: staff's words for this page, and "hide from search". The server writes the same into the page it sends (server/index.mjs)
     if (!look) return; const set = (sel: string, v: string) => document.head.querySelector(sel)?.setAttribute('content', v);
-    if (pathname === '/' && look.title) { document.title = look.title; set('meta[property="og:title"]', look.title); }
-    if (pathname === '/' && look.description) { set('meta[name="description"]', look.description); set('meta[property="og:description"]', look.description); }
-    if (look.hideFromSearch) set('meta[name="robots"]', 'noindex,follow');
+    document.getElementById('first-look')?.remove();      // the server's line that hid parts until now
+    const w = pageWords(look, pathname);
+    if (w?.title) { document.title = w.title; set('meta[property="og:title"]', w.title); }
+    if (w?.description) { set('meta[name="description"]', w.description); set('meta[property="og:description"]', w.description); }
+    if (look.hideFromSearch || w?.hide) set('meta[name="robots"]', 'noindex,follow');
+    if (siteLang(look) !== 'en') document.documentElement.lang = siteLang(look);      // landingLanguages: screen readers read the picked language
   }, [look, pathname]);
   useEffect(() => { track({ name: 'page_view', path: pathname }); }, [pathname]);
   useEffect(() => {
@@ -247,7 +259,7 @@ export function Layout() {
       <Announcement look={look} />
       <Header look={look} />
       <main id="main" tabIndex={-1}>
-        <Outlet />
+        {isMissing(pathname) ? <NotFound /> : <Outlet />}
       </main>
       <Footer look={look} />
       <HelpAsk />

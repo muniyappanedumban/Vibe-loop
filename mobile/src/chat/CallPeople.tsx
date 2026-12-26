@@ -4,26 +4,29 @@ import { liveSheet } from '../theme/liveSheet';
 import React, { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { t as $t } from '../lib/config';
+import { useKeyboardLift } from '../lib/useKeyboardLift';
 import { useChat } from './useChat';
+import { usePart } from './PartEnd';
 import { CAvatar } from './ui';
 import { ChatIcon, type ChatIconName } from './ChatIcon';
 
 export type Seat = { id: string; name: string; hue?: number; note: string; muted?: boolean; camOff?: boolean; video?: boolean };
 const Small = ({ title, onPress, main, busy }: { title: string; onPress: () => void; main?: boolean; busy?: boolean }) => <Pressable accessibilityRole="button" disabled={busy} onPress={onPress} style={[st.small, main && { backgroundColor: '#fff' }]}>{busy ? <ActivityIndicator color={main ? '#1F5CFF' : '#fff'} /> : <Text style={{ color: main ? '#1F5CFF' : '#fff', fontWeight: '800' }}>{title}</Text>}</Pressable>;
-const Sheet = ({ title, onClose, right, children }: { title: string; onClose: () => void; right?: React.ReactNode; children: React.ReactNode }) => <View style={st.sheet} accessibilityViewIsModal>
-  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}><Text accessibilityRole="header" style={{ flex: 1, color: '#fff', fontSize: vfs(18), fontWeight: '800' }}>{title}</Text>{right}<IconBtn icon="close" label={$t('app.chat.CallParts.close', 'Close')} onPress={onClose} /></View>{children}</View>;
+const Sheet = ({ title, onClose, right, children }: { title: string; onClose: () => void; right?: React.ReactNode; children: React.ReactNode }) => { const up = useKeyboardLift(); return <View style={[st.sheet, up ? { bottom: up + 8, maxHeight: '50%' } : null]} accessibilityViewIsModal>{/* above the keyboard: with few friends found the sheet is short, and the box you type in was under it */}
+  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}><Text accessibilityRole="header" style={{ flex: 1, color: '#fff', fontSize: vfs(18), fontWeight: '800' }}>{title}</Text>{right}<IconBtn icon="close" label={$t('app.chat.CallParts.close', 'Close')} onPress={onClose} /></View>{children}</View>; };
 const IconBtn = ({ icon, label, onPress }: { icon: ChatIconName; label: string; onPress: () => void }) => <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={st.icon}><ChatIcon name={icon} size={20} color="#fff" /></Pressable>;
 
 /** Pick a friend to bring in. `not`: whoever is on the call already. */
 export function AddToCall({ not, onAdd, onClose }: { not: string[]; onAdd: (id: string) => Promise<unknown>; onClose: () => void }) {
-  const friends = useChat(s => s.friends); const [q, setQ] = useState(''); const [busy, setBusy] = useState<string | null>(null); const [err, setErr] = useState('');
+  const friends = useChat(s => s.friends), read = usePart('friends'); const [q, setQ] = useState(''); const [busy, setBusy] = useState<string | null>(null); const [err, setErr] = useState('');
   const list = friends.filter(f => !not.includes(f.id) && `${f.name} ${f.handle}`.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 60);
   const add = (id: string) => { setBusy(id); setErr(''); onAdd(id).catch(e => setErr(e?.message ?? '')).finally(() => setBusy(null)); };
   return <Sheet title={$t('app.chat.CallPeople.add', 'Add a person')} onClose={onClose}>
     {friends.length > 8 ? <TextInput value={q} onChangeText={setQ} placeholder={$t('app.chat.CallPeople.find', 'Find a friend')} placeholderTextColor="rgba(255,255,255,.7)" accessibilityLabel={$t('app.chat.CallPeople.find', 'Find a friend')} style={st.find} /> : null}
     {err ? <Text style={st.err} accessibilityLiveRegion="polite">{err}</Text> : null}
     <ScrollView style={{ maxHeight: 300 }} keyboardShouldPersistTaps="handled">{list.map(f => <View key={f.id} style={st.row}><CAvatar name={f.name} h={f.hue ?? 190} size={40} /><Text numberOfLines={1} style={st.name}>{f.name}</Text><Small main title={$t('app.chat.CallPeople.add_one', 'Add')} busy={busy === f.id} onPress={() => { if (!busy) add(f.id); }} /></View>)}
-      {list.length ? null : <Text style={st.note}>{$t('app.chat.CallPeople.nobody', 'No friend to add here.')}</Text>}</ScrollView></Sheet>;
+      {list.length ? null : <Text style={st.note}>{friends.length || read.got ? $t('app.chat.CallPeople.nobody', 'No friend to add here.') : read.no ?? $t('app.chat.screens.HushSettings.loading', 'Loading…')}</Text>}
+      {!friends.length && read.no ? <Small title={$t('app.components.UI.try_again', 'Try again')} onPress={read.again} /> : null}</ScrollView></Sheet>;
 }
 
 /** Screen 35. Everyone sees who is here; the host also lets people in, mutes all and locks. */
@@ -37,7 +40,7 @@ export function CallPeople({ seats, waiting, away, host, locked, rooms, onAdd, o
       {waiting.map(w => <View key={w.id} style={st.row}><CAvatar name={w.name} h={190} size={40} /><Text numberOfLines={1} style={st.name}>{w.name}</Text><Small main title={$t('app.chat.CallPeople.let_in', 'Let in')} onPress={() => onLetIn(w.id)} /></View>)}
       {seats.map(x => <View key={x.id} style={st.row} accessible accessibilityLabel={`${x.name}, ${x.note}${x.muted ? `, ${$t('app.chat.CallPeople.mic_off', 'microphone off')}` : ''}`}><CAvatar name={x.name} h={x.hue ?? 190} size={40} />
         <View style={{ flex: 1 }}><Text numberOfLines={1} style={st.name}>{x.name}</Text><Text style={st.note}>{x.note}</Text></View>
-        {x.video ? <ChatIcon name="video" size={20} color={x.camOff ? 'rgba(255,255,255,.35)' : '#fff'} /> : null}<ChatIcon name={x.muted ? 'mute' : 'mic'} size={20} color="#fff" /></View>)}
+        {x.video ? <ChatIcon name="video" size={20} color={x.camOff ? 'rgba(255,255,255,.35)' : '#fff'} /> : null}<ChatIcon name={x.muted ? 'micOff' : 'mic'} size={20} color="#fff" /></View>)}
       {locked ? <Text style={[st.note, { marginTop: 8 }]}>{$t('app.chat.CallPeople.is_locked', 'This call is locked. Nobody else can join.')}</Text> : null}
       {away.length ? <Text style={st.head}>{$t('app.chat.CallPeople.away', 'Not on the call')}</Text> : null}
       {away.map(a => <View key={a.id} style={st.row}><CAvatar name={a.name} h={a.hue ?? 190} size={40} /><View style={{ flex: 1 }}><Text numberOfLines={1} style={st.name}>{a.name}</Text>{rung[a.id] ? <Text style={st.note} accessibilityLiveRegion="polite">{rung[a.id]}</Text> : null}</View>{locked ? null : <Small title={$t('app.chat.CallPeople.ring', 'Ring')} onPress={() => { ring(a.id); }} />}</View>)}

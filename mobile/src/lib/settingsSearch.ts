@@ -2,6 +2,7 @@
 // Ranking: exact title > title prefix > a word starting with it > keyword or synonym > contains > one typo (words of 5+ letters).
 // Favourites and recent uses are boosted. Own side first, then the other side (marked). Sections switched off never show.
 import { sectionOn } from './sectionSwitches';
+import { ROUTE_NEEDS } from './meGate';
 import { hushShown } from './sides';
 import { sectionShownByAdmin, type SectionCfg } from './sectionsOpen';
 
@@ -60,7 +61,7 @@ function score(x: Indexed, q: string, qWords: string[]): number {
 
 // Routes App.tsx wraps in needs(flag) that are not in SECTION_SWITCH (vibeloop4, 30 Nov): hidden from search when the flag is off.
 const HUSH_SETTINGS = ['HushSettings', 'HushProfile', 'HushPrivacy', 'HushBlocked', 'HushNotifications', 'HushChats', 'HushArchive', 'HushCalls', 'HushSecurity', 'HushStorage', 'HushAbout'];
-export const NEEDS: Record<string, string> = { ...Object.fromEntries(HUSH_SETTINGS.map(r => [r, 'hushSettings'])), SoundSettings: 'clearSound' };
+export const NEEDS: Record<string, string> = { ...Object.fromEntries(ROUTE_NEEDS), ...Object.fromEntries(HUSH_SETTINGS.map(r => [r, 'hushSettings'])), SoundSettings: 'clearSound' };      // every page that has its own switch: a row never leads to "Switched off" (Elder Mode did, on the phone)
 const routeOn = (route: string, f?: Record<string, boolean>) => sectionOn(route, f) && !(NEEDS[route] && f?.[NEEDS[route]] === false);
 // Hush switched off: the chat list and the chat lock have nothing left to set. Hush privacy stays (what others see is still the person's own).
 const sideOk = (e: SettingEntry) => hushShown() || !['ChatMain', 'HushSecurity', 'ChatSecurity'].includes(e.route);

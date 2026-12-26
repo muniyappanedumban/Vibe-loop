@@ -3,8 +3,9 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
+import { RolloutCompare } from './CheckCards';
 
-export type Rollout = { state?: string; pct?: number; version?: number; states?: string[]; cities?: string[]; exclude?: { states?: string[]; cities?: string[] }; pending?: { pct: number; reason: string }; lastKnownGood?: { pct: number }; history?: { pct: number }[] };
+export type Rollout = { state?: string; pct?: number; holdout?: number; version?: number; states?: string[]; cities?: string[]; exclude?: { states?: string[]; cities?: string[] }; pending?: { pct: number; holdout?: number; reason: string }; lastKnownGood?: { pct: number }; history?: { pct: number }[] };
 
 export function RolloutCard({ k, r, off, reason, run }: { k: string; r: Rollout | null; off: boolean; reason: string; run: (f: () => Promise<unknown>, done: string) => Promise<unknown> }) {
   const { Card } = KIT; const [pct, setPct] = useState(String(r?.pending?.pct ?? r?.pct ?? 10)); const st = r?.state; const n = Number(pct); const good = pct.trim() !== '' && Number.isInteger(n) && n >= 0 && n <= 100;
@@ -27,5 +28,5 @@ export function RolloutCard({ k, r, off, reason, run }: { k: string; r: Rollout 
     <div className="row mt">{st === 'review' ? <>{b('Approve as the second person', 'publish', 'Published')}{b('Withdraw', 'withdraw', 'Withdrawn')}</> : null}
       {st === 'published' ? b('Pause', 'pause', 'Paused: no new people get it') : null}{st === 'paused' ? b('Continue', 'resume', 'Continues') : null}
       {st === 'published' || st === 'paused' ? <>{b('This version works well', 'mark-good', 'Remembered')}{r?.history?.length ? b(`Back to ${r.history[0].pct}%`, 'rollback', 'Went back') : null}{r?.lastKnownGood ? b(`Back to the good version (${r.lastKnownGood.pct}%)`, 'rollback', 'Went back', { to: 'good' }) : null}</> : null}
-      {st === 'published' || st === 'paused' || st === 'draft' ? b('End the rollout: everybody follows the switch', 'archive', 'Ended') : null}</div></Card>;
+      {st === 'published' || st === 'paused' || st === 'draft' ? b('End the rollout: everybody follows the switch', 'archive', 'Ended') : null}</div><RolloutCompare k={k} r={r} off={off} reason={reason} run={run} /></Card>;
 }

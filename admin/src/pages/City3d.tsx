@@ -2,6 +2,7 @@
    trains, and the limits of the map video maker. Old phones always keep the flat map. GET/PUT /admin/travel/city3d */
 import { useState } from 'react';
 import { KIT } from '../App';
+import { SwitchHere } from '../TurnOn';
 import { api, useApi } from '../api';
 
 export type City3dRules = { cities: string[]; moving: boolean; perDay: number; maxSec: number };
@@ -18,10 +19,10 @@ export function City3dCard() {
       {msg ? <p className="note" role="status">{msg}</p> : null}
       <p className="note">Cities in 3D{v.date ? `, from the open map of ${v.date}` : ''}. Only the ones you tick are open.</p>
       {v.have.length ? v.have.map(h => <label key={h.name} className="row" style={{ gap: 8 }}><input type="checkbox" disabled={busy} checked={c.cities.includes(h.name)} onChange={x => set({ cities: x.target.checked ? [...c.cities, h.name] : c.cities.filter(n => n !== h.name) })} />{h.name}</label>)
-        : <p className="note">No city has been cut yet. On the server run scripts/osm_city3d.py with the India map file and put the result in the folder CITY3D_DIR.</p>}
+        : <p className="note">No city has been prepared yet. The technical team does this once on the server, from the India map file.</p>}
       <div className="row mt"><Toggle on={c.moving} disabled={busy} label="Moving cars and trains" onClick={() => set({ moving: !c.moving })} /><span>Moving cars and trains. For looks, not live traffic. Each person can turn them on.</span></div>
       <div className="row mt"><label>Free map videos a day for each person <input type="number" min={0} max={100} style={{ width: 80 }} value={c.perDay} disabled={busy} onChange={x => set({ perDay: num(x.target.value, 0, 100) })} /></label>
         <label>Longest video, seconds <input type="number" min={10} max={60} style={{ width: 80 }} value={c.maxSec} disabled={busy} onChange={x => set({ maxSec: Number(x.target.value) || 0 })} onBlur={x => set({ maxSec: num(x.target.value, 10, 60) })} /></label></div>
       <button className="btn mt" disabled={busy || !e} onClick={save}>Save</button>
-      <p className="note mt">Old phones keep the flat map. “Computer-made” and the map credit are on every video and can’t be turned off. RAJI’s first words for the points have their own switch (rajiMapWords).</p></>; }}</Gate></Card>;
+      <p className="note mt">Old phones keep the flat map. “Computer-made” and the map credit are on every video and can’t be turned off.</p> <SwitchHere k={'rajiMapWords'} /></>; }}</Gate></Card>;
 }

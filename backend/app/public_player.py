@@ -29,9 +29,9 @@ def levels(db: Session, p: M.Post) -> list[str]:
     return [f"/hls/{m.id}/{r[:-1]}.m3u8" for r in v.get("renditions") or []] if v.get("status") == "done" and hls.servable(m, db) else []
 
 
-def video(db: Session, c: dict, p: M.Post, poster: str | None) -> str:
+def video(db: Session, c: dict, p: M.Post, poster: str | None, at: str = "") -> str:
     track = f'<track kind="captions" src="{E(c["base"])}/p/{E(p.id)}/captions.vtt" label="Captions" default>' if captions(db, p) else ""
-    return (f'<video data-player data-levels="{E(" ".join(levels(db, p)))}" src="{E(p.media_url)}{"" if poster else "#t=0.1"}"' + (f' poster="{E(poster)}"' if poster else "")
+    return (f'<video data-player data-levels="{E(" ".join(levels(db, p)))}" src="{E(p.media_url)}{at or ("" if poster else "#t=0.1")}"' + (f' poster="{E(poster)}"' if poster else "")
             + f' controls playsinline preload="metadata" style="width:100%;border-radius:14px">{track}</video>{CSS}<script src="{E(c["base"])}/player.js" defer></script>')
 
 

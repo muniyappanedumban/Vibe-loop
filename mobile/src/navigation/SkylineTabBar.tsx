@@ -35,7 +35,7 @@ export function OwnBar({ sky, items, make, left }: { sky: Sky; items: { key: str
       <View style={[st.own, { borderRadius: 30 }, panel, glass && Platform.OS === 'web' ? ({ backdropFilter: `blur(${glass.blur}px)` } as any) : null]} accessibilityRole="tablist">
         {items.map(t => { const tint = t.focused ? c.onAccent : c.inkSoft; return <Pressable key={t.key} onPress={t.onPress} accessibilityRole="tab" accessibilityState={{ selected: t.focused }} accessibilityLabel={t.badge ? `${t.label}, ${t.badge}` : t.label} style={st.ownItem}>
           <View style={[st.ownDot, t.focused ? { backgroundColor: c.accent } : null]}>{t.iconEl ? t.iconEl(tint, 20) : <Icon name={t.icon ?? ownIcon(t.key)} size={20} color={tint} />}</View>
-          {t.focused ? <View style={[st.ownMark, { backgroundColor: c.accent }]} /> : null}{/* owner 19 Dec: icons only; the word is the accessibility name */}
+          {t.focused ? <View style={[st.ownMark, { backgroundColor: c.accent }]} /> : null}{/* owner 19 Dec: icons only; the word is the accessibility name. The mark lies over the tab: in the flow it pushed the chosen icon up */}
           {t.badge ? <View style={[st.badge, { top: 0, right: 6, backgroundColor: c.accent2 }]}><Text style={[st.badgeT, { color: c.onAccent }]}>{t.badge > 99 ? '99+' : t.badge}</Text></View> : null}</Pressable>; })}
       </View>
       <TourSpot id="glow.make"><Pressable onPress={make.onPress} accessibilityRole="button" accessibilityLabel={make.label}><LinearGradient colors={c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[st.ownMake, sky.mode === 'light' ? shadow.cta : null]}>
@@ -82,7 +82,7 @@ export function SkylineTabBar({ sky, items, onVideo }: { sky: Sky; items: SkyTab
 const st = liveSheet(() => StyleSheet.create({
   wrap: { position: 'absolute', left: 14, right: 14 },
   bar: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', paddingVertical: vsp(10), paddingHorizontal: vsp(6), width: '100%', maxWidth: 692, alignSelf: 'center' },
-  own: { flex: 1, maxWidth: 420, flexDirection: 'row', alignItems: 'center', padding: 5 }, ownItem: { flex: 1, minHeight: 48, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center' }, ownMark: { width: 14, height: 3, borderRadius: 2, marginTop: 3 }, ownDot: { width: 40, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }, ownMake: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', minWidth: 56, maxWidth: 56 },
+  own: { flex: 1, maxWidth: 420, flexDirection: 'row', alignItems: 'center', padding: 5 }, ownItem: { flex: 1, minHeight: 48, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center' }, ownMark: { position: 'absolute', bottom: 1, width: 14, height: 3, borderRadius: 2 }, ownDot: { width: 40, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }, ownMake: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', minWidth: 56, maxWidth: 56 },
   item: { alignItems: 'center', gap: 3, minWidth: 48, minHeight: 44, justifyContent: 'center' },
   lbl: { fontSize: vfs(10), fontWeight: '600' }, lblOn: { fontWeight: '800' },
   pill: { paddingHorizontal: vsp(14), paddingVertical: vsp(4), borderRadius: 14, borderWidth: 1, borderColor: 'transparent' },

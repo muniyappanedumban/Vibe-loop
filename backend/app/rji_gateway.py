@@ -57,6 +57,7 @@ def _mark(url: str, ok: bool):
     with _lock:
         if ok: _bad.pop(url, None); return
         n = _bad.get(url, (0, 0.0))[0] + 1; _bad[url] = (n, time.monotonic() + BREAK_SEC if n >= BREAK_AFTER else 0.0)
+    if n == BREAK_AFTER: log.error("ALARM the RAJI model server failed %s times in a row: RAJI answers by rules until it is back", n)      # once per outage, for the error page and the admin
 
 def free_ram_mb() -> int | None:
     try:
@@ -134,7 +135,7 @@ def figures(days: int = Query(7, ge=1, le=KEEP_DAYS), a: M.User = Depends(STAFF)
     def out(d): n = max(1, d["asked"]); return {k: d[k] for k in ("asked", "failed", "refused", "shared")} | {"avgMs": round(d["tookMs"] / n) if d["asked"] else None, "avgWaitMs": round(d["waitMs"] / n) if d["asked"] else None}
     disk = shutil.disk_usage("/"); cpus = os.cpu_count() or 1; load = os.getloadavg()[0]; ram = free_ram_mb()
     warn = [w for c, w in ((load > cpus, "The processor is full."), (ram is not None and ram < 500, "Less than 500 MB of memory is free."), (disk.free / disk.total < .1, "The disk is over 90% full."),
-                           (resting(cfg["serverUrl"]), "The model server failed several times, so it rests for a minute. RAJI answers by rules."), (total["refused"] > total["asked"] * .1 and total["refused"] > 9, "More than 1 in 10 requests got no place in the queue.")) if c]
+                           (resting(cfg["serverUrl"]), "The model server failed several times, so it rests for a minute. RAJI answers by rules."), (total["asked"] > 4 and total["failed"] * 2 > total["asked"], "More than half of RAJI's requests failed: the model server may be off or too small. RAJI answers by rules."), (total["refused"] > total["asked"] * .1 and total["refused"] > 9, "More than 1 in 10 requests got no place in the queue.")) if c]
     return {"days": days, "paidSpendInr": 0, "total": out(total), **{p: [{"name": k, **out(d)} for k, d in sorted(by[p].items(), key=lambda x: -x[1]["asked"])] for p in by},
             "now": {"answering": _q.running, "waiting": len(_q.waiting), "resting": resting(cfg["serverUrl"]), "load": round(load, 2), "processors": cpus, "freeRamMb": ram, "freeDiskGb": round(disk.free / 1e9, 1)},
             "warnings": warn, "installs": {r.key: r.value for r in db.query(M.KV).filter(M.KV.ns == PULLS)}, "note": "Queue, load, memory and disk are of the server process that answered this page."}

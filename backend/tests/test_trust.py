@@ -44,7 +44,9 @@ def test_off_by_default_and_adults_only(client, admin, riya):
     assert client.get("/trust/seals/catalogue").status_code == 404
     on(client, admin)
     with SessionLocal() as db: u = db.get(M.User, "usr_riya"); keep = dict(u.profile or {}); u.profile = {}; db.commit()
-    try: assert client.get("/me/trust/docs", headers=riya).status_code == 403 and upload(client, riya).status_code == 403   # MED-2
+    try:
+        r = client.get("/me/trust/docs", headers=riya); assert r.status_code == 403 and upload(client, riya).status_code == 403   # MED-2
+        assert "Add your date of birth first" in r.json()["detail"]      # no dead end: the next step is said
     finally:
         with SessionLocal() as db: db.get(M.User, "usr_riya").profile = keep; db.commit()
 
@@ -66,7 +68,7 @@ def test_upload_strips_gps_encrypts_and_is_own_only(client, admin, riya):
     assert upload(client, riya, b"\xff\xd8\xff" + b"0" * (10 * 1024 * 1024 + 1)).status_code == 413
     f = upload(client, riya).json()["fileId"]
     raw = open(T._blob_path(f), "rb").read()
-    assert b"IMAGEDATA" not in raw and b"GPS" not in raw                       # encrypted before the first write
+    assert b"IMAGEDATA" not in raw      # encrypted before the first write (three letters like GPS can turn up in the cipher by chance)
     clear = T.C.fernet().decrypt(raw); assert b"GPS" not in clear and b"IMAGEDATA" in clear   # EXIF gone, picture kept
     other = login(client, "u3@demo.vibeloop.app")
     assert client.post("/me/trust/docs", headers=other, json={"kind": "pan", "number": "ABCDE1234F", "files": [f]}).status_code == 404   # MED-3
@@ -383,6 +385,6 @@ def test_staff_see_every_mark_and_its_state_in_one_list(client, admin, riya, sta
     got = lambda show: {x["type"]: x for x in client.get(f"/admin/trust/seals?show={show}", headers=staff).json()["items"] if x["userId"] == "usr_riya"}
     al = got("all")
     assert {t: al[t]["state"] for t in ("maker", "pro", "seva", "inner_circle")} == {"maker": "on", "pro": "soon", "seva": "ended", "inner_circle": "taken"}
-    assert al["seva"]["paid"] and not al["maker"]["paid"] and al["inner_circle"]["reason"] == "Wrong papers"
+    assert al["seva"]["paid"] and not al["maker"]["paid"] and al["inner_circle"]["reason"] == "Wrong papers" and al["maker"]["checkId"] is None      # the check it came from: staff can look at it again
     assert "pro" in got("soon") and "maker" not in got("soon") and "maker" in got("on") and "seva" in got("ended") and set(got("taken")) == {"inner_circle"}
     assert client.get("/admin/trust/seals", headers=riya).status_code in (401, 403)

@@ -14,6 +14,7 @@ import { MyWatermark } from './MyWatermark';
 import { C, S, T } from '../theme/tokens';
 import { call, online, useSession } from '../lib/api';
 import { same, scope } from '../lib/accountScope';
+import { date } from '../lib/locale';
 
 type Item = { item: number; kind: string; clean: boolean; uhd: boolean; review?: boolean; original?: boolean; edited?: boolean };
 type Options = { mine: boolean; downloads: boolean; items: Item[]; cleanFree?: boolean; /** a save without the watermark, by plan or price (cleanSaves, OFF) */ cleanOffer?: MakerStatus };
@@ -41,7 +42,7 @@ export function SaveMedia({ postId, done }: { postId: string; done: () => void }
   const setEmbed = () => run(async () => { if (!share) return; const who = scope(), r = await call<{ allowEmbed: boolean }>('PUT', `${path}/embed-settings`, { allow: !share.allowEmbed }); if (same(who)) setShare({ ...share, allowEmbed: r.allowEmbed }); });
   const setDefault = () => run(async () => { const who = scope(), r = await call<{ allow: boolean }>('PUT', '/me/downloads-default', { allow: !def }); if (same(who)) setDef(r.allow); });
   // R179: a copy inside the app, to watch without internet (Library > Downloads); the runner asks the server again for the author's setting
-  const keep = () => { downloads.resume(); downloads.add(`${postId}:${it.item}`, `${video ? $t("app.components.SaveMedia.video", "Video") : $t("app.components.SaveMedia.photo", "Photo")} ${it.item + 1}, ${new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}.${video ? 'mp4' : 'jpg'}`, video ? 'video' : 'image'); setKept(true); };
+  const keep = () => { downloads.resume(); downloads.add(`${postId}:${it.item}`, `${video ? $t("app.components.SaveMedia.video", "Video") : $t("app.components.SaveMedia.photo", "Photo")} ${it.item + 1}, ${date(Date.now(), { day: 'numeric', month: 'short' })}.${video ? 'mp4' : 'jpg'}`, video ? 'video' : 'image'); setKept(true); };
   const it = o.items[at] ?? o.items[0]; const video = it?.kind === 'video';
   const row = (label: string, go: () => void, sw?: boolean) => <Pressable key={label} disabled={busy} onPress={go} accessibilityRole={sw === undefined ? 'button' : 'switch'} accessibilityState={sw === undefined ? { disabled: busy } : { checked: sw, disabled: busy }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: S.md, paddingVertical: vsp(11), minHeight: 44, opacity: busy ? 0.6 : 1 }}>
     <Icon name="download" size={16} color={C.ink} /><Text style={{ fontWeight: '700', color: C.ink, flex: 1 }}>{label}</Text>{sw === undefined ? null : <Text style={T.small}>{sw ? $t("app.components.SaveMedia.on", "On") : $t("app.components.SaveMedia.off", "Off")}</Text>}</Pressable>;
