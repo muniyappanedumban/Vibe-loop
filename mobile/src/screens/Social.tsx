@@ -184,6 +184,7 @@ import { PathChoices } from '../components/PostPaths';
 import { DrawCard } from '../engines/Draw';
 import { MadeGameCard } from '../engines/Games';
 import { flicksPath } from '../lib/chatExtras';
+import { num } from '../lib/locale';
 
 /** A grid tile is 47% of the page: ask for a picture that size (was 400 points, about 2x the tile, decoded on the first scroll). */
 /** A post's place on our own VibeMap city view (owner: no Google map); hidden when travelMap is off. */
@@ -618,7 +619,7 @@ export function Home({ navigation }: any) {
     hello: <View style={home?.box?.(pal)}><Text style={[s.hello, home?.hello, home && { fontFamily: home.hello.fontFamily ? headFont(eleven) : undefined }]} accessibilityRole="header">{greeting()}, {(me?.name ?? 'there').split(' ')[0]}</Text>
       <Text style={[T.small, { marginBottom: home ? 0 : S.md }, home && { marginTop: 6, textAlign: home.hello.textAlign }, home?.light && { color: 'rgba(255,255,255,0.9)' }, (home?.hello.color === '#2A1657') && { color: '#2A1657' }]}>{unread ? `${unread} new notification${unread === 1 ? '' : 's'} · ` : ''}{week ? `${compact(week.totals.views)} views on your posts this week` : 'Share a post, story or video today'}</Text></View>,
     stats: <>{feature('brandDrops') ? <BrandDropsRail navigation={navigation} /> : null}{week && !plain ? <Pressable onPress={() => navigation.navigate('CreatorInsights')} accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.open_creator_insights", "Open creator insights")}>
-        <StatStrip style={{ marginBottom: S.md }} items={[{ label: 'Views · 7d', value: compact(week.totals.views) }, { label: 'New fans', value: `+${week.followers.new}` }, { label: 'Earned', value: `₹${Math.round(week.earnings?.net ?? 0).toLocaleString('en-IN')}`, money: true }]} />
+        <StatStrip style={{ marginBottom: S.md }} items={[{ label: 'Views · 7d', value: compact(week.totals.views) }, { label: 'New fans', value: `+${week.followers.new}` }, { label: 'Earned', value: `₹${num(Math.round(week.earnings?.net ?? 0))}`, money: true }]} />
       </Pressable> : null}</>,
     blinks: <><MyDayPin navigation={navigation} /><SparkRow navigation={navigation} /><GlowMoods navigation={navigation} /></>,
     tabs: <><TourSpot id="glow.tabs"><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.md }}>{tabs.map(f => <Chip key={f} label={latestOn && f === 'Fresh' ? $t('app.screens.Social.latest_first', 'Latest first') : f} active={feed === f} onPress={() => setFeed(f)} />)}</View></TourSpot>

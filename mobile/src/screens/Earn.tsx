@@ -24,7 +24,7 @@ import { skyHero } from '../theme/skylineTheme';
 // R190 Skyline ON: the cash-out card takes the Skyline hero colour (white text keeps 4.5:1); OFF ('' back) = the dark card as before.
 const skyFill = () => skyHero(['', ''])[0] || null;
 import type { IconName } from '../components/Icon';
-import { date, num } from '../lib/locale';
+import { date, num, rupees } from '../lib/locale';
 
 type Balances = { currency: string; available: number; pending: number; held: number; payoutRequested: number; paid: number; gross: number; commission: number;
   byKind: Record<string, number>; onHold: boolean; minPayout: number; holdDays: number; canRequestPayout: boolean };
@@ -32,7 +32,7 @@ type Entry = { id: string; kind: string; orderId: string | null; gross: number; 
 type Status = { status: string; features: Record<string, boolean>; note: string; requireApproval: boolean; checks: Record<string, boolean>; explain: string };
 type Statement = { month: string; opening: number; closing: number; gross: number; commission: number; totalsByKind: Record<string, number>; lines: any[]; note: string };
 
-export const paise = (n: number) => '₹' + (n / 100).toLocaleString('en-IN', { minimumFractionDigits: n % 100 ? 2 : 0, maximumFractionDigits: 2 });
+export const paise = (n: number) => rupees(n);
 const KIND_LABEL: Record<string, string> = { tip: 'Props', membership: 'Memberships', gift: 'Gifts', digital: 'Shop', subscription: 'Backstage Pass', campaign: 'Campaigns', refund: 'Refunds', adjustment: 'Adjustments', payout: 'Payouts' };
 const KIND_ICON: Record<string, IconName> = { tip: 'spark', membership: 'user', gift: 'gift', digital: 'download', subscription: 'star', campaign: 'chart', refund: 'undo', adjustment: 'gear', payout: 'send' };
 const STATUS_TONE: Record<string, string> = { pending: C.inkSoft, available: C.money, held: C.warn, paid: C.violet, requested: C.violet, reversed: C.danger };

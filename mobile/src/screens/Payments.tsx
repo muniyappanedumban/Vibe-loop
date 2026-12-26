@@ -24,13 +24,13 @@ import { CancelPay, DirectPay, PayProblem, type Direct } from '../components/Dir
 import { useFiles } from '../components/useFiles';
 import { downloadFile } from '../lib/downloadPdf';
 import { payShort, paySay, payTitle, phaseOf, startsAgain, stillOpen, wasPaid, wentWrong, type Phase } from '../lib/paySay';
-import { dateTime } from '../lib/locale';
+import { dateTime, rupees } from '../lib/locale';
 
 type Order = { direct?: Direct; canCancel?: boolean; id: string; kind: string; label: string; amount: number; currency: string; status: 'pending' | 'paid' | 'failed' | 'refunded' | 'cancelled' | 'expired';
   testMode: boolean; at: number; paidAt: number | null; canRetry: boolean; restartRoute: string | null; restartParams?: { id: string } | null; providerRef?: string | null; note?: string;
   /** what became of it (pay_words.py), and what went back or is on its way back */ phase?: Phase; word?: string; title?: string; say?: string; back?: { done: number; coming: number }; credits?: boolean; statusNote?: string | null; receipt?: { number: string; paidTotal: number; isTaxInvoice: boolean } | null; support?: string; /** the page of the same order, and who still has to say yes */ open?: { route: string; params: Record<string, string>; waits: 'store' | 'driver' | 'helper' | 'creator' | null } | null };
 
-const inr = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
+const inr = (p: number) => rupees(p);
 const when = (ms?: number | null) => ms ? dateTime(new Date(ms), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' IST' : '—';
 const TONE: Record<Order['status'], string> = { pending: C.inkSoft, paid: C.money, failed: C.danger, refunded: C.inkSoft, cancelled: C.inkSoft, expired: C.inkSoft };
 

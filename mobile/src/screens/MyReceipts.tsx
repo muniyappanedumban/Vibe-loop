@@ -14,12 +14,12 @@ import { TransactionsBody } from './Transactions';
 import { useFiles } from '../components/useFiles';   // R193: the server makes the PDF from the saved record
 import { C, T, S } from '../theme/tokens';
 import { call, online } from '../lib/api';
-import { date } from '../lib/locale';
+import { date, rupees } from '../lib/locale';
 
 export type Receipt = { id: string; orderId: string; label: string; amount: number; currency: string; paidAt: number; status: string; taxDetails: boolean; document: string; testMode?: boolean;
   tax?: { supplier: { legalName: string; gstin: string; address?: string }; placeOfSupply: string; taxable: number; cgst: number; sgst: number; igst: number; total: number } | null;
   creditNotes?: { ref: string; refundId?: string; amount: number; taxable?: number; tax?: number }[] };
-export const money = (paise: number, cur = 'INR') => `${cur === 'INR' ? '₹' : cur + ' '}${(paise / 100).toLocaleString('en-IN', { minimumFractionDigits: paise % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
+export const money = (paise: number, cur = 'INR') => rupees(paise, cur === 'INR' ? '₹' : cur + ' ');
 /** Never "Tax invoice": the server decides the document name (vibeloop2 legal read). */
 export const isTaxInvoice = (r: Partial<Receipt> & { taxInvoice?: boolean }) => r.taxInvoice === true && !!(r.tax as any)?.number;   // only once the GST series is on (vibeloop5 c8ef4d47)
 export const docName = (r: Pick<Receipt, 'document'> & { taxInvoice?: boolean; tax?: any }) => (isTaxInvoice(r) ? r.document : /invoice/i.test(r.document ?? '') ? 'Receipt' : r.document || 'Receipt');
