@@ -16,9 +16,10 @@ import { ChatIcon } from '../ChatIcon';
 import { CC } from '../theme';
 import { CScreen, CHeader, CCard, CBtn, CChip, CRow, useCToast } from '../ui';
 import { call } from '../../lib/api';
+import { dateTime } from '../../lib/locale';
 
 const off = (e: any) => (e?.status === 404 ? 'This isn’t switched on yet, or the link has expired.' : e?.message ?? $t('app.chat.screens.CallLinks.something_went_wrong', 'Something went wrong'));
-const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const when = (t: number) => dateTime(new Date(t), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
 export function CallLinks() {
   const [media, setMedia] = useState<'audio' | 'video'>('audio'); const [hours, setHours] = useState(24); const [uses, setUses] = useState(1);

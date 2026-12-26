@@ -13,7 +13,7 @@ import { shortWords } from '../shortWords';
 import { maySignOut } from '../../lib/maySignOut';
 import { usePulled } from '../../lib/usePulled';
 import { fileKind, saysNothing } from '../../lib/fileName';
-import { date } from '../../lib/locale';
+import { date, dateTime } from '../../lib/locale';
 import { sizeText } from '../../lib/moreParts';
 import { t as $t } from '../../lib/config';
 import { block } from '../../lib/blocked';   // R114 port: unblock sends 'off', never a toggle that could block again
@@ -587,7 +587,7 @@ function PausePings() {
   const live = until && until > Date.now();
   return (
     <View style={{ marginVertical: 6 }} accessibilityLiveRegion="polite">
-      <Text style={ct.small}>{live ? `Notifications paused until ${new Date(until!).toLocaleString('en-IN', { weekday: 'short', hour: '2-digit', minute: '2-digit' })} · security alerts still arrive` : 'Pause all notifications'}</Text>
+      <Text style={ct.small}>{live ? `Notifications paused until ${dateTime(new Date(until!), { weekday: 'short', hour: '2-digit', minute: '2-digit' })} · security alerts still arrive` : 'Pause all notifications'}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
         {live ? <CChip icon="bell" label={$t("app.chat.screens.HushSettings.resume_now", "Resume now")} onPress={() => set()} /> : ([[30, '30 min'], [60, '1 hour'], [480, '8 hours'], [1440, '1 day']] as const).map(([m, l]) => <CChip key={m} icon="mute" label={`Pause ${l}`} onPress={() => set(m)} />)}
       </View>

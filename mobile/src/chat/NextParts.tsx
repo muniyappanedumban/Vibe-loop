@@ -10,9 +10,10 @@ import { flash } from '../lib/flash';
 import { t as $t, useFeature } from '../lib/config';
 import { CBtn, CCard, CInput, ct } from './ui';
 import { CC } from './theme';
+import { date, clockTime } from '../lib/locale';
 
 type Season = { state: string; festivals?: { name: string; date: string; today: boolean }[]; language?: string; exam?: { label: string; until: string } };
-const day = (d: string) => new Date(d + 'T00:00:00+05:30').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
+const day = (d: string) => date(new Date(d + 'T00:00:00+05:30'), { day: 'numeric', month: 'short' });
 
 /** Hush home: today's festival, the next ones, and the state's exam weeks. */
 export function SeasonCard() {
@@ -45,7 +46,7 @@ export function FamilyBoard({ cid, nameOf }: { cid: string; nameOf: (id: string)
   if (!b.on) return <CBtn small kind="ghost" title={$t('app.chat.NextParts.mark', 'Mark as family')} onPress={() => act(call('PUT', `/conv/${cid}/family`, { on: true }))} />;
   return <CCard style={{ marginBottom: 12, gap: 8 }}>
     <Text style={ct.h3}>{$t('app.chat.NextParts.family', 'Family check-in')}</Text>
-    {b.people.map(p => <Text key={p.id} style={ct.small}>{nameOf(p.id)}: {$t('app.chat.NextParts.q_' + p.kind, QUICK[p.kind] ?? p.kind)}{p.note ? ` · ${p.note}` : ''} · {new Date(p.at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}</Text>)}
+    {b.people.map(p => <Text key={p.id} style={ct.small}>{nameOf(p.id)}: {$t('app.chat.NextParts.q_' + p.kind, QUICK[p.kind] ?? p.kind)}{p.note ? ` · ${p.note}` : ''} · {clockTime(new Date(p.at))}</Text>)}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{(b.quick ?? Object.keys(QUICK)).map(k => <CBtn key={k} small title={$t('app.chat.NextParts.q_' + k, QUICK[k] ?? k)} onPress={() => act(call('POST', `/conv/${cid}/family/checkin`, { kind: k }))} />)}</View>
     {err ? <Text style={[ct.small, { color: CC.ink }]} accessibilityLiveRegion="polite">{err}</Text> : null}
   </CCard>;

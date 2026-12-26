@@ -16,6 +16,7 @@ import { uploadMedia } from '../../lib/uploads';
 import { paiseOf } from '../../lib/chatToolRules';
 import { orderWord, repliesFor, rupeesOf } from '../../lib/bizShopRules';
 import { SendItem } from '../ChatParts';
+import { dateTime } from '../../lib/locale';
 
 const useOn = (k: string) => useConfig(x => (x.cfg.features as any)[k] === true);
 const failed = (e: any) => e?.message ?? $t('app.chat.BizShopKeep.failed', 'That didn’t work. Try again.');
@@ -59,7 +60,7 @@ export function BizCatalogue() {
 }
 
 type Row = { id: string; kind: 'order' | 'booking'; status: string; at: number; when: number | null; note: string | null; total: number; items: { title: string; qty: number }[]; with: string | null; convId: string | null; moves: string[] };
-const whenText = (ms: number) => new Date(ms).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+const whenText = (ms: number) => dateTime(new Date(ms), { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 /** Orders and bookings: the ones a shop got, and the ones this person made. */
 export function BizOrders({ navigation }: any) {
   const photos = useOn('orderProof');
