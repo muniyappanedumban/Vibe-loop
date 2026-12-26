@@ -31,7 +31,7 @@ def say(client, h, text, **k): r = client.post("/rji/chat", headers=h, json={"te
 
 def test_everything_is_off(client, riya, admin):
     assert not any(BASE["features"][k] for k in NEW)
-    for m, p, b in (("get", "/raji/topics/lines", None), ("post", "/raji/topics/lines", {"text": "make a film", "topic": "make_film", "yes": True}), ("get", "/raji/plans", None), ("post", "/raji/plans", {"text": "make a film"}), ("post", "/raji/fault", {})):
+    for m, p, b in (("post", "/raji/topics/lines", {"text": "make a film", "topic": "make_film", "yes": True}), ("get", "/raji/plans", None), ("post", "/raji/plans", {"text": "make a film"}), ("post", "/raji/fault", {})):
         assert getattr(client, m)(p, headers=riya, **({"json": b} if b is not None else {})).status_code == 404, p
     assert client.get("/admin/rji/texts", headers=admin).status_code == 404 and client.get("/admin/rji/fair", headers=admin).status_code == 404
 
@@ -66,9 +66,10 @@ def test_a_model_that_answers_stays_first_when_the_sorter_is_unsure(client, riya
     r = say(client, riya, "naalaikku enna plan"); assert r["topic"].get("near") or r["topic"].get("key")      # Tamil in English letters: buttons, not the server's refusal
 
 def test_a_sentence_is_kept_only_with_a_yes(client, riya, admin, on):
-    on("rajiTopicLines"); L = "/raji/topics/lines"; body = {"text": "naalaikku oru reel podanum", "topic": "publish", "yes": True}; post = lambda **k: client.post(L, headers=riya, json={**body, **k})
+    on("rajiTopicLines"); L = "/raji/topics/lines"; body = {"text": "naalaikku oru reel podanum", "topic": "publish", "yes": True}; post = lambda **k: client.post(L, headers=riya, json={**body, "shown": body["text"], **k})
     assert client.get(L, headers=riya).json()["items"] == []
-    assert post(yes=False).status_code == 422 and post(topic="x").status_code == 422 and post(text="a").status_code == 422
+    assert post(yes=False).json()["would"] == body["text"] and post(shown=None).json()["would"] == body["text"] and post(shown="something else").json()["items"] == []      # shown first, kept only with a yes for exactly these words
+    assert post(topic="x").status_code == 422 and post(text="a").status_code == 422
     assert post(text="refund my money now").status_code == 422 and post(text="my password is hunter22").status_code == 422
     assert post().json()["items"][0]["text"] == body["text"] and len(post().json()["items"]) == 1
     other = login(client, "u4@demo.vibeloop.app"); assert client.get(L, headers=other).json()["items"] == []
@@ -224,7 +225,7 @@ def test_find_the_fault(client, riya, on):
     assert f(part="x").status_code == 422 and f(part="calls", how="x").status_code == 422
     assert f(part="calls", how="nothing", tried="no").json()["why"] == "restart" and f(part="calls", how="nothing", tried="yes").json()["why"] == "steps"
     from app import observability as O; from app.error_desk import NS
-    with SessionLocal() as db: db.merge(M.KV(ns=NS, key="mind1", value={"module": "calls", "source": "api", "days": {O._ist_day(M.now_ms()): 5}})); db.commit()
+    with SessionLocal() as db: db.merge(M.KV(ns=NS, key="mind1", value={"module": "calls", "source": "api", "days": {O._ist_day(M.now_ms()): 12}})); db.commit()
     assert f(part="calls", how="nothing", tried="yes").json() == {"done": True, "part": "calls", "partName": "Calls", **W.fault_step(SessionLocal(), "calls", "nothing", "yes")} and f(part="calls", how="slow", tried="no").json()["why"] == "ours"
     with SessionLocal() as db: db.query(M.KV).filter_by(ns=NS, key="mind1").delete(); db.commit()
 

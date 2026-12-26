@@ -70,7 +70,7 @@ import { confirm } from '../lib/dialog';
 import { saveFile } from '../lib/savePng';
 import { talkOn } from './RajiTalk';
 import { RajiHelpMore } from './RajiHelpMore';
-import { KeepLine, RajiFault, RajiManyLangs, RajiMarks } from './RajiMind';
+import { KeepLine, RajiFault, RajiLinesLeft, RajiManyLangs, RajiMarks } from './RajiMind';
 import { changes, type Mark } from '../lib/textMarks';
 import { fromRji } from '../lib/clearSound';
 import { setSound, soundCfg, useSoundPrefs } from '../lib/soundPrefs';
@@ -310,6 +310,7 @@ export function RjiSettings({ navigation, route }: any) {
         <RjiLeadsCard /><RajiLifeEntry navigation={navigation} />
         <RjiPlansRow navigation={navigation} />
         <Row title={$t("app.screens.RjiAi.memory_and_data", "Memory and data")} sub={$t('app.screens.RjiSettings.memory', 'See, delete, export')} onPress={() => navigation.navigate('RjiPanel')} /></Card> : null}
+      <RajiLinesLeft k={k} />
       <Btn title={$t('app.screens.RjiSettings.stop', 'Stop all RAJI activity')} kind="danger" onPress={stopAll} disabled={busy} />
       {before ? <Btn title={$t('app.screens.RjiSettings.put_back', 'Turn my switches back on')} kind="ghost" onPress={putBack} disabled={busy} style={{ marginTop: 8 }} /> : null}
       <View style={{ height: 8 }} /><Btn title={s.paused ? $t('app.screens.RjiSettings.resume', 'Resume automations') : $t('app.screens.RjiSettings.pause', 'Pause all automations')} kind="ghost" onPress={() => pause(!s.paused)} disabled={busy} />

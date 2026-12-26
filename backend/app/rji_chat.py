@@ -294,7 +294,7 @@ def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, a
         reply["intent"] = "sum"; parts.append(total)
     elif raji_trust.on(db, u, "rajiSources") and (got := raji_trust.look(db, u, _flat(text), lang)):      # a page or a rule answers it: that is better than a model's words
         reply["intent"], reply["sources"], reply["agree"] = "sources", got["sources"], got["agree"]; parts.append(got["say"])
-    elif (mind := None if had_secret else raji_topics.topic_answer(db, u, text, topic)) and mind["kind"] == "plan":      # no rule knew it: the sorter does, and is sure
+    elif (mind := None if had_secret else raji_topics.topic_answer(db, u, text, topic, lang)) and mind["kind"] == "plan":      # no rule knew it: the sorter does, and is sure
         reply["intent"], reply["topic"] = "topic", mind["topic"]; parts.append(mind["say"]); reply["actions"] += mind["actions"]
     else:
         from . import rji_models

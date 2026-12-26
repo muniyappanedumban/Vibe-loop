@@ -13,7 +13,7 @@ GONE = ["delet my video", "delete this", "delte my post", "dlt my reel", "mera v
         "meri video hata do", "mera post hatao", "meri photo mita do", "video ko nikal do", "wo post uda do", "en video va eduthudu", "en photo eduthu vidu", "video va thookidu", "andha post ah thooki podu", "en chat azhichidu", "en post a neekkunga",
         "मेरी वीडियो हटा दो", "मेरी फोटो मिटा दो", "पोस्ट डिलीट करो", "वीडियो निकाल दो", "என் வீடியோவை டெலிட் பண்ணு", "என் வீடியோவை நீக்கு", "இந்த போஸ்ட்டை எடுத்துடு", "என் போட்டோவை தூக்கிடு", "அந்த மெசேஜ் அழிச்சிடு", "close my account"]
 STAYS = ["meri photo ka background hatao", "remove the background from my photo", "take the background out of my picture", "delete the noise from my video", "remove noise", "बैकग्राउंड हटाओ", "பின்னணியை நீக்கு", "make a video from my photos", "பொங்கல் வாழ்த்து அட்டை செய்", "write a caption for my bakery", "post this on sunday evening",
-         "translate this into tamil", "show my numbers", "naalaikku oru reel podanum", "मेरी दुकान का पोस्टर बनाओ", "make a delta airlines style poster", "en kadaiku ad podanum"]
+         "translate this into tamil", "show my numbers", "naalaikku oru reel podanum", "मेरी दुकान का पोस्टर बनाओ", "make a delta airlines style poster", "en kadaiku ad podanum", "make a video about our new remote control", "delhi trip video banao"]
 
 def test_4_deleting_goes_to_the_fixed_rules():
     assert [t for t in GONE if not T.careful(t)] == [] and [t for t in STAYS if T.careful(t)] == []
@@ -127,3 +127,89 @@ def test_3_a_cut_answer_is_no_better_text(client, riya, on, monkeypatch):
     short = "The shop is open today and also tomorow."; monkeypatch.setattr(R, "generate", lambda *a, **k: {"text": "The shop is open", "model": "local", "source": "server", "cut": True}); assert "too long" in ask(short)["note"]
     monkeypatch.setattr(R, "generate", lambda *a, **k: {"text": "The shop is open today and also tomorrow.", "model": "local", "source": "server"}); assert any(m["op"] == "change" for m in ask(short)["marks"])
     assert R.fits({"maxTokens": 400}, "a" * 900) and not R.fits({"maxTokens": 400}, "க" * 900) and not R.fits({"maxTokens": 4000}, "a" * 1950)
+
+# ---------------------------------------------------------------- 9, 10: sentences given with a yes
+SECRET = ["98 76 54 32 10", "call 9876-543-210", "९८७६५४३२१०", "௯௮௭௬௫௪௩௨௧௦ call pannu", "nine eight seven six five four", "priya at gmail dot com", "write to @priya_r", "see www.priya.in/home", "open priya.in please", "my name is priya raman from 12 gandhi street salem", "mera naam priya hai",
+          "என் பெயர் பிரியா", "i have hiv", "make a poster for my diabetes group", "मुझे बुखार है", "எனக்கு புற்றுநோய்", "we live near the temple", "flat 12 poster banao", "मेरा घर दिखाओ", "என் வீட்டு முகவரி போடு", "ask dr kumar for a video"]
+PLAIN = ["naalaikku oru reel podanum", "make a poster for pongal", "मेरी दुकान का पोस्टर बनाओ", "write a caption for my bakery", "பொங்கல் வாழ்த்து அட்டை செய்", "translate this into tamil", "meri photo ka background hatao", "show me my numbers of last week", "video ke niche likha hua chahiye"]
+
+def test_9_private_things_are_not_kept(client, riya, on):
+    assert [t for t in SECRET if not T.private(t)] == [] and [(t, T.private(t)) for t in PLAIN if T.private(t)] == [] and T.as_kept("Make 3 reels for 2026") == "make number reels for number"
+    on("rajiTopicLines"); post = lambda t, **k: client.post("/raji/topics/lines", headers=riya, json={"text": t, "topic": "publish", **k})
+    r = post("my name is priya raman", yes=True, shown="my name is priya raman"); assert r.status_code == 422 and "a name" in r.json()["detail"]
+    w = post("Make 3 reels").json(); assert w["would"] == "make number reels" and w["items"] == []; assert post("Make 3 reels", yes=True, shown=w["would"]).json()["items"][0]["text"] == w["would"]
+
+def test_10_everybody_sees_and_takes_back_what_they_gave(client, riya, on):
+    on("rajiTopicLines"); L = "/raji/topics/lines"; assert client.post(L, headers=riya, json={"text": "make a poster", "topic": "make_picture", "yes": True, "shown": "make a poster"}).status_code == 200
+    with SessionLocal() as db: assert len(T.given(db)) == 1
+    on("rajiTopicLines", off=("rajiTopicLines",)); d = client.get(L, headers=riya).json(); assert d["on"] is False and d["items"][0]["text"] == "make a poster"
+    with SessionLocal() as db: assert T.given(db) == []      # off: nothing given is used
+    r = client.delete(L, headers=riya).json(); assert r["taken"] == 1 and "keeps what it learned" in r["note"] and client.delete(L, headers=riya).json()["note"] is None
+
+# ---------------------------------------------------------------- 11: the same sentences for both
+def test_11_a_version_is_compared_on_the_same_sentences(client, admin, monkeypatch):
+    from app import ai
+    client.post("/admin/raji/topics/starter", headers=admin); go = lambda v: client.post(f"/admin/ai/models/{T.NAME}/versions/{v}/activate", headers=admin, json={"reason": "a good reason"}); assert go(1).status_code == 200
+    m = client.get("/admin/ai/models", headers=admin).json()["versions"][0]["metrics"]; assert m["elsewhere"] is True
+    rows = [{"x": f"zzkolam {i} potti", "y": "festival", "by": f"u{i % 30}", "source": "given"} for i in range(320)]; monkeypatch.setattr(T, "given", lambda db: rows)
+    with SessionLocal() as db:
+        c = ai.train_candidate(db, T.NAME, "glow"); assert c.metrics["liveVersion"] == 1 and c.metrics["liveScore"] < c.metrics["score"] == 1.0 and ai.gate(db, c) is None
+        c.metrics = {**c.metrics, "liveScore": 1.1}; assert "same sentences" in ai.gate(db, c); c.metrics = {k: v for k, v in c.metrics.items() if not k.startswith("live")}; assert "Train again" in ai.gate(db, c); db.rollback()
+
+# ---------------------------------------------------------------- 12: a step is open only when its page is
+def test_12_a_closed_page_is_not_offered(client, riya, on, quiet):
+    on("rajiPlan"); p = lambda t: {s["id"]: s for s in client.post("/raji/plans", headers=riya, json={"text": "something for pongal", "topic": t}).json()["steps"]}
+    on("rajiPlan", "adsFestival", off=("adsFestival",)); s = p("festival")["festival"]; assert s["on"] is False and "open" not in s
+    on("rajiPlan", "adsManager", "adsFestival"); assert p("festival")["festival"]["open"] == "FestivalPlanner"
+    on("rajiPlan", "rjiAds", "adsManagerApp", "ads", off=("adsManagerApp", "ads")); s = p("advert"); assert not s["campaign"]["on"] and not s["send_advert"]["on"]
+
+# ---------------------------------------------------------------- 13, 14: find the fault
+def test_13_a_wish_is_no_fault():
+    from app.raji_why import broken_part as b
+    for t in ("write a post about being stuck in traffic", "write a story about a frozen lake", "make a video about a car crash", "my phone is stuck at the police station", "a poem about a phone that stopped working", "कहानी लिखो जिसमें फोन काम नहीं कर रहा", "the call was good. my car is not working"): assert b(t) is None, t
+    for t, part in (("my call is not working", "calls"), ("the camera is not working", "camera"), ("video doesn't play", "video"), ("app keeps closing", "app"), ("my camera is stuck", "camera"), ("कैमरा काम नहीं कर रहा", "camera"), ("वीडियो नहीं चल रहा", "video"), ("ऐप बंद हो जाता है", "app"),
+                    ("வீடியோ வேலை செய்யவில்லை", "video"), ("கேமரா வேலை செய்யல", "camera"), ("ஆப் திறக்கவில்லை", "app"), ("camera velai seiyala", "camera"), ("mera camera kaam nahi kar raha", "camera")): assert b(t) == part, (t, b(t))
+
+def test_14_one_person_is_not_everybody():
+    from app import observability as O, raji_why as W; from app.error_desk import NS
+    def put(n, where):
+        with SessionLocal() as db: db.merge(M.KV(ns=NS, key="mind2", value={"module": "calls", "source": "api", "where": where, "days": {O._ist_day(M.now_ms()): n}})); db.commit()
+        with SessionLocal() as db: return W.fault_step(db, "calls", "nothing", "no")
+    try: assert put(3, "/calls/x")["why"] == "restart" and put(50, "/admin/calls")["why"] == "restart"; r = put(12, "/calls/x"); assert r["why"] == "ours" and "may be on our side" in r["say"] and "don't need to change" not in r["say"]
+    finally:
+        with SessionLocal() as db: db.query(M.KV).filter_by(ns=NS, key="mind2").delete(); db.commit()
+
+# ---------------------------------------------------------------- 15: only what is sure
+def test_15_tidy_harms_nothing():
+    for t in ("https://loopvib.com is our page", "www.loopvib.com is new", "Use fruit, e.g. this one.", "Open from 9 a.m. to 5 p.m. on Sunday.", "iphone covers are here", "eBay is a shop", "- one\n  - two\n    - three", "I know what it is is it", "He had had enough", "Come in in time", "@priya is here", "#pongal is near", "loopvib.com is up", "Mr. kumar and Dr. rao", "Wait... what"): assert S.tidy(t) == t, (t, S.tidy(t))
+    assert S.tidy("the the shop , here.  we go") == "The shop, here. We go" and S.tidy("hello all. see you") == "Hello all. See you" and S.tidy("we  are open !") == "We are open!"
+
+# ---------------------------------------------------------------- 16: Hindi and Tamil
+def test_16_what_people_see_is_there_in_hindi_and_tamil():
+    import re, string
+    from app import raji_mind_words as MW, raji_why as W
+    seen = [*T.SAY.values(), *T.HELP.values(), *[x for s in T.STEPS.values() for x in s[:2]], *P.WHO.values(), *[x for f in W.FAULTS.values() for x in (f[0], *f[3])], *[x for _, ask, ch in W.FAULT_ASK for x in (ask, *[n for _, n in ch])], W.OURS, *[w for w, _ in T.PRIVATE]]
+    assert [x for x in seen if x not in MW.SAY] == [] and MW.DRAFT is True and set(MW.REVIEWED) == {"hi", "ta"}
+    names = lambda s: {n for _, n, _, _ in string.Formatter().parse(s) if n}
+    for en, row in MW.SAY.items():
+        assert names(en) == names(row["hi"]) == names(row["ta"]) and re.search(r"[\u0900-\u097f]", row["hi"]) and re.search(r"[\u0b80-\u0bff]", row["ta"]) and not re.search(r"[\u0b80-\u0bff]", row["hi"]) and not re.search(r"[\u0900-\u0963]", row["ta"]), en
+    assert MW.tr("hi-Latn", "Now") == MW.tr("te", "Now") == MW.tr(None, "Now") == "Now"
+
+def test_16_in_the_persons_language(client, riya, admin, on, quiet):
+    on("ai_raji_topic", "rajiPlan", "rajiConductor", "rajiFindFault", "rajiTechHelp", "rjiLangDetect"); live(client, admin)
+    r = say(client, riya, "பொங்கல் வாழ்த்து அட்டை செய்"); assert "பண்டிகை" in r["text"] and "takes this" not in r["text"]
+    r = say(client, riya, "वीडियो नहीं चल रहा"); assert "वाई-फ़ाई" in r["text"] or "आवाज़ बढ़ाएँ" in r["text"]
+    client.put("/rji/settings", headers=riya, json={"lang": "ta"}); assert client.post("/raji/fault", headers=riya, json={}).json()["say"] == "எது வேலை செய்யவில்லை?"
+    p = client.post("/raji/plans", headers=riya, json={"text": "tell about our bakery", "topic": "publish"}).json(); assert p["name"] == "பதிவிட அல்லது திட்டமிட" and p["steps"][0]["name"] == "முதல் வரைவு" and p["whenWords"] == "இப்போது"
+
+# ---------------------------------------------------------------- 17, 18: the person's own switch, and nothing locked while RAJI writes
+def test_17_with_chat_switched_off_raji_writes_nothing(client, riya, on, quiet):
+    on("rajiPlan", "rajiConductor"); p = client.post("/raji/plans", headers=riya, json={"text": "tell about our bakery", "topic": "publish"}).json(); u = f"/raji/plans/{p['id']}"
+    client.put("/rji/settings", headers=riya, json={"switches": {"chat": False}}); assert client.post(u + "/next", headers=riya, json={}).status_code == 403
+    assert client.get("/raji/plans", headers=riya).status_code == 200 and client.post(u + "/stop", headers=riya).status_code == 200; client.put("/rji/settings", headers=riya, json={"switches": {"chat": True}})
+
+def test_18_stop_works_while_raji_writes(client, riya, on, monkeypatch):
+    on("rajiPlan", "rajiConductor"); p = client.post("/raji/plans", headers=riya, json={"text": "tell about our bakery", "topic": "publish"}).json(); u = f"/raji/plans/{p['id']}"; got = []
+    def slow(*a, **k): t0 = time.time(); got.append((client.post(u + "/stop", headers=riya).status_code, time.time() - t0)); return None
+    monkeypatch.setattr(R, "generate", slow); r = client.post(u + "/next", headers=riya, json={}).json(); assert got and got[0][0] == 200 and got[0][1] < 5
+    assert r["state"] == "stopped" and r["now"] == "write" and "stopped in the meantime" in r["note"]

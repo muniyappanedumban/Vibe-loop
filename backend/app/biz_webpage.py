@@ -168,6 +168,7 @@ def words(b: WordsIn, u: M.User = Depends(current_user), db: Session = Depends(g
     adv = _mine(db, u, True)
     if not raji_on(db, u): raise HTTPException(404, "Not available")
     from .assistant import mask
+    from .raji_mind_words import mine, tr
     from .rji_ai import gate
     from .rji_biz import keeps_to_facts
     from .rji_content import _lang_for, draft
@@ -175,7 +176,7 @@ def words(b: WordsIn, u: M.User = Depends(current_user), db: Session = Depends(g
     if secret: raise HTTPException(422, "Leave out passwords, codes and card numbers")
     d = draft(db, u, g["tier"], kind, f"{adv.business_name}: {points}", _lang_for(db, u, points, b.lang)); own = d["source"] != "rules" and keeps_to_facts(d["text"], points + adv.business_name)
     text = d["text"] if own else points if b.what != "title" else " ".join(points.split()[:8]); db.commit()
-    return {"text": text if len(text) <= most else text[:most].rsplit(" ", 1)[0].rstrip(" ,;"), "source": d["source"] if own else "rules", "note": "A draft by RAJI. Check every word." if own else "RAJI can't write more right now. These are your own words, cut to fit."}
+    return {"text": text if len(text) <= most else text[:most].rsplit(" ", 1)[0].rstrip(" ,;"), "source": d["source"] if own else "rules", "note": tr(mine(db, u), "A draft by RAJI. Check every word." if own else "RAJI can't write more right now. These are your own words, cut to fit.")}
 
 def _change(db: Session, adv: A.Advertiser, **new) -> None:
     r = kv_lock(db, NS, adv.id); r.value = {**_turn(dict(r.value or {})), "owner": adv.owner_id, **new}
