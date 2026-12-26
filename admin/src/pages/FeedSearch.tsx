@@ -6,25 +6,22 @@ import { useEffect, useState } from 'react';
 import PulseCard from './PulseCard';
 import { KIT } from '../App';
 import { keyInWords } from '../plainWords';
+import { WEIGHT, moved, wName } from '../rankWords';
 import { SwitchHere } from '../TurnOn';
 import { api, useApi } from '../api';
 import { Interests } from './Interests';
 import { FsiAnalytics } from './FsiAnalytics';
 
 type Cfg = { version: number; weights: Record<string, number> } & Record<string, unknown>;
-type CfgRes = { module: string; current: Cfg; defaults: Cfg; limits: Record<string, [number, number]> };
+type CfgRes = { module: string; current: Cfg; defaults: Cfg; limits: Record<string, [number, number]>; presets?: Record<string, Record<string, number>>; surfaces?: string[] };
+type Sim = { people: number; top: number; keptShare: number | null; placesChanged: number; authorsNow: number; authorsAfter: number };
 type Hist = { version: number; by: string; at: number; note: string };
 type Hit = { type: string; id: string; title: string; sub: string; match: string };
 type Test = { normalized: string; expandedWith: string[]; results: Hit[]; related: Hit[]; restricted?: boolean };
-/** What each number does, in words: [name, what a higher number means]. */
-const WEIGHT: Record<string, [string, string]> = { recency: ['New posts', 'Higher: fresh posts come first.'], relationship: ['People they know', 'Higher: more posts from friends and people they follow.'], interaction: ['Authors they like', 'Higher: more from authors whose posts they like or answer.'], engagement: ['Posts with good talk', 'Higher: more posts with many comments and answers.'],
-  completion: ['Watched to the end', 'Higher: more videos that people finish.'], category: ['Their interests', 'Higher: more posts about topics they chose.'], search: ['What they searched', 'Higher: more posts about their last searches.'], skip: ['Authors they skip', 'Higher: such authors are shown less.'], language: ['Their language', 'Higher: more posts in the languages they read.'], location: ['Their state', 'Higher: more posts from where they live.'],
-  organicReach: ['Shared by people', 'Higher: more posts that others pass on.'], newCreator: ['New creators', 'Higher: new creators are seen more.'], followConversion: ['Posts that win followers', 'Higher: more posts after which people followed the author.'], quality: ['Complete posts', 'Higher: more posts with a picture, words, tags and a place.'], spamBurst: ['Too many posts at once', 'Higher: somebody with more than 5 posts in an hour is shown less.'],
-  keyword: ['Words people search', 'Higher: more posts that fit what people search. 0 = off.'], originality: ['Own work', 'Higher: more posts that are not copied. 0 = off.'], reliability: ['Correct posts', 'Higher: misleading posts are shown less. 0 = off.'] };
 const NUM: Record<string, [string, string]> = { activityDays: ['Days of history we look at', 'What somebody did in these days decides their feed.'], seenDays: ['Days a post counts as seen', 'A post they saw is shown less for this long.'], seenPenalty: ['How far a seen post sinks', '0 = not at all, 1 = to the bottom.'],
   coldStartViews: ['Views before we know somebody', 'Until then a new person sees popular posts.'], discoveryShare: ['Posts from people they don’t follow', '0.3 means 3 of 10 posts.'], halfLifeHours: ['Hours until a post is half as fresh', 'Lower: older posts sink faster.'],
   maxPerAuthorPerPage: ['Most posts of one author on a page', 'So one person does not fill the feed.'], maxSameCategoryRun: ['Most posts in a row on one topic', 'So the feed stays mixed.'], pageSize: ['Posts loaded at a time', 'More is slower on a weak network.'], windowDays: ['Oldest post that may be shown (days)', 'Older posts are found by search only.'] };
-const wName = (k: string) => WEIGHT[k]?.[0] ?? keyInWords(k); const nName = (k: string) => NUM[k]?.[0] ?? keyInWords(k);
+const nName = (k: string) => NUM[k]?.[0] ?? keyInWords(k);
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata',  day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 export function FeedSearch() {
@@ -53,6 +50,11 @@ export function FeedSearch() {
       </Card>
       {tab === 'analytics' ? <FsiAnalytics module={module} /> : tab === 'interests' ? <Interests module={module} /> : tab === 'ranking' ? <>
         <Card title="What decides the order of posts">
+          {c && module === 'glow' && cfg.data?.presets?.content ? <div className="mb">
+            <div className="row wrap"><button className="btn sm ghost" onClick={() => { setW({ ...c.weights, ...cfg.data!.presets!.content }); setNote(n => n || 'Content first'); }}>Content first</button>
+              <button className="btn sm ghost" onClick={() => { setW({ ...c.weights, ...cfg.data!.defaults.weights }); setNote(n => n || 'As at the start'); }}>As at the start</button></div>
+            <p className="muted small">Content first: a strong start, watched to the end, words people like and care in the post lead; friends still count, and nobody can pay for a place here. It only fills the numbers below. Try it, then press Save.</p>
+            <SwitchHere k={['contentKeywords', 'rankingSimulator']} /></div> : null}
           {!c ? <p className="muted">{cfg.error ?? 'Loading…'}</p> : <table><tbody>
             {Object.keys(c.weights).map(k => <tr key={k}><td><b>{wName(k)}</b><div className="small muted">{WEIGHT[k]?.[1] ?? ''}</div></td>
               <td><input type="range" min={0} max={5} step={0.1} value={w[k] ?? c.weights[k]} onChange={e => setW({ ...w, [k]: +e.target.value })} aria-label={wName(k)} /></td>
@@ -61,11 +63,12 @@ export function FeedSearch() {
               <td colSpan={2}><input type="number" step="any" min={cfg.data!.limits[k]?.[0]} max={cfg.data!.limits[k]?.[1]} value={edit[k] ?? (c[k] as number)} onChange={e => setEdit({ ...edit, [k]: +e.target.value })} aria-label={nName(k)} />
                 <span className="small muted"> {cfg.data!.limits[k]?.join('–')}</span></td></tr>)}
           </tbody></table>}
+          {c && module === 'glow' && Object.keys(w).length ? <TryFirst w={w} was={c.weights} /> : null}
           <div className="row mt"><input placeholder="What changed and why" value={note} onChange={e => setNote(e.target.value)} />
             <button className="btn sm prism" disabled={!Object.keys(edit).length && !Object.keys(w).length} onClick={() => go(() => api('/admin/ranking/config', { method: 'PUT', body: { module, note, changes: { ...edit, ...(Object.keys(w).length ? { weights: w } : {}) } } }),
               'Saved as a new version', () => { setEdit({}); setW({}); setNote(''); cfg.reload(); hist.reload(); })}>Save</button></div>
         </Card>
-        {c ? <Profiles c={c} module={module} note={note} done={() => { cfg.reload(); hist.reload(); }} /> : null}
+        {c && module === 'glow' ? <Profiles c={c} module={module} note={note} surfaces={cfg.data?.surfaces ?? ['feed', 'flicks']} done={() => { cfg.reload(); hist.reload(); }} /> : null}
         <Card title="History">
           {!hist.data?.length ? <p className="muted small">No changes yet — defaults are in use.</p> : <table><thead><tr><th>Version</th><th>By</th><th>When</th><th>Note</th><th /></tr></thead><tbody>
             {hist.data.map(h => <tr key={h.version}><td>v{h.version} {c && h.version === c.version ? <Pill tone="green">current</Pill> : null}</td><td>{h.by}</td><td className="small">{when(h.at)}</td><td className="small">{h.note}</td>
@@ -74,6 +77,7 @@ export function FeedSearch() {
         </Card>
       </> : <>
         <Card title="Test a search">
+          {module === 'glow' ? <><p className="muted small">With this on, posts that are really about the searched words come first, not only the newest ones.</p><SwitchHere k={'keywordSignal'} /></> : null}
           <div className="row"><input placeholder="e.g. kovai, கோவை, @handle" value={q} onChange={e => setQ(e.target.value)} />
             <button className="btn sm prism" disabled={!q.trim()} onClick={() => go(async () => setTest(await api<Test>(`/admin/search/test?module=${module}&q=${encodeURIComponent(q.trim())}`)), 'Results below')}>Run</button></div>
           {test ? <>
@@ -100,19 +104,32 @@ export function FeedSearch() {
   );
 }
 
+/** What these numbers would do, before they are saved: the first 20 posts of up to 20 people of this week, now and with the new numbers (rankingSimulator). Counts only, nobody is named. */
+function TryFirst({ w, was }: { w: Record<string, number>; was: Record<string, number> }) {
+  const [r, setR] = useState<Sim | null>(null); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false); const now = JSON.stringify(w);
+  useEffect(() => { setR(null); setMsg(''); }, [now]);
+  const go = async () => { setBusy(true); setMsg(''); try { setR(await api<Sim>('/admin/ranking/simulate', { method: 'POST', body: { weights: w } })); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  return <div className="mt"><p className="small muted">Not saved yet: {moved(was, w) || 'nothing is different'}</p>
+    <button className="btn sm ghost" disabled={busy} onClick={go}>{busy ? 'Trying…' : 'Try it first'}</button>
+    {msg ? <p className="small" role="alert">{msg}</p> : null}
+    {r ? <p className="small" role="status">{!r.people ? 'Nobody was active this week, so there is nothing to compare yet.' : `For ${r.people} people active this week: ${Math.round((r.keptShare ?? 0) * 100)}% of their first ${r.top} posts stay, ${r.placesChanged} places change, and they see ${r.authorsAfter} different authors instead of ${r.authorsNow}.`}</p> : null}
+  </div>;
+}
+
+const PLACE: Record<string, string> = { feed: 'Home', flicks: 'Videos' };
 /** Owner 21 Dec: each surface may rank by its own weights (features.rankingProfiles; off = every surface uses the weights above) */
-function Profiles({ c, module, note, done }: { c: Cfg; module: string; note: string; done: () => void }) {
+function Profiles({ c, module, note, surfaces, done }: { c: Cfg; module: string; note: string; surfaces: string[]; done: () => void }) {
   const { Card } = KIT;
-  const SURF = ['feed', 'flicks', 'search', 'business', 'jobs'] as const; const [sf, setSf] = useState<string>('search');
+  const [sf, setSf] = useState<string>('flicks');
   const all = ((c as any).profiles ?? {}) as Record<string, Record<string, number>>; const [p, setP] = useState<Record<string, number>>({}); const [msg, setMsg] = useState('');
   const cur = { ...(all[sf] ?? {}), ...p };
-  const save = () => api('/admin/ranking/config', { method: 'PUT', body: { module, note: note || `ranking profile: ${sf}`, changes: { profiles: { ...all, [sf]: cur } } } })
+  const save = () => api('/admin/ranking/config', { method: 'PUT', body: { module, note: note || `${PLACE[sf] ?? sf}: own numbers`, changes: { profiles: { ...all, [sf]: cur } } } })
     .then(() => { setP({}); setMsg('Saved as a new version'); done(); }).catch((e: any) => setMsg(e?.message ?? 'Not saved'));
-  return <Card title="Ranking by surface" extra={<div className="row">{SURF.map(x => <button key={x} className={'btn sm ' + (sf === x ? 'prism' : 'ghost')} onClick={() => { setSf(x); setP({}); }}>{x}</button>)}</div>}>
-    <p className="muted small">A weight left unset here uses the main weight above.</p> <SwitchHere k={'rankingProfiles'} />
+  return <Card title="Home and Videos with their own numbers" extra={<div className="row">{surfaces.map(x => <button key={x} className={'btn sm ' + (sf === x ? 'prism' : 'ghost')} onClick={() => { setSf(x); setP({}); }}>{PLACE[x] ?? x}</button>)}</div>}>
+    <p className="muted small">A number you don't move here is the one from above. Search goes by the words people type, not by these numbers.</p> <SwitchHere k={'rankingProfiles'} />
     <table><tbody>{Object.keys(c.weights).map(k => <tr key={k}><td><b>{wName(k)}</b></td>
       <td><input type="range" min={0} max={5} step={0.1} value={cur[k] ?? c.weights[k]} onChange={e => setP({ ...p, [k]: +e.target.value })} aria-label={`${sf} ${k}`} /></td>
       <td className="num">{(cur[k] ?? c.weights[k]).toFixed(1)}{k in cur ? '' : ' (main)'}</td></tr>)}</tbody></table>
-    <div className="row mt"><button className="btn sm prism" disabled={!Object.keys(p).length} onClick={save}>Save {sf}</button>{msg ? <span className="small">{msg}</span> : null}</div>
+    <div className="row mt"><button className="btn sm prism" disabled={!Object.keys(p).length} onClick={save}>Save {PLACE[sf] ?? sf}</button>{msg ? <span className="small">{msg}</span> : null}</div>
   </Card>;
 }

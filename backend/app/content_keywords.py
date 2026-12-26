@@ -6,7 +6,8 @@ Switches, all OFF:
                     post. 1 primary, up to 5 secondary, up to 10 long-tail, 3-5 hashtags; each with a score and where it came from. Hush is never read.
   keywordSuggest    the creator's helper before posting: keywords, 5 title ideas, 3 caption shapes, hashtags, an SEO score with plain reasons, and
                     warnings for stuffing, repeated or unrelated hashtags. Suggestions only: nothing replaces what the creator wrote.
-  keywordSignal     post.canvas["signals"] {keyword, originality} for the feed engine, and keyword_match(db, pid, query) 0..1 that search and the feed engine may read as a signal (they keep their own weights).
+  keywordSignal     search puts the posts that are really about the searched words first (by_match, read by routes_search2.text_posts); newest first when off.
+The feed engine reads post.canvas["signals"] {keyword, originality}, written with the keywords; staff's weight for them (0 as shipped) decides whether they count.
 Admin: GET/PUT /admin/keywords {blocked: [...restricted hashtags], maxTags, minScore}. Stored: KV "postkw"/<pid> (recomputed when the post's words change).
 """
 import hashlib
@@ -47,6 +48,11 @@ def _on(db: Session, u: M.User | None, key: str) -> bool:
 
 def tokens(text: str) -> list[str]:
     return [w.lower() for w in WORD.findall(text or "") if not w.startswith("@")]
+
+def post_words(text: str | None, tags=()) -> set[str]:
+    """The words a post is about: its caption and hashtags without the small words. For the feed's "words they like" (ranking.taste_of)."""
+    got = {w.lstrip("#") for w in tokens(text or "")} | {str(x).lower().lstrip("#") for x in tags or []}
+    return {w for w in got if len(w) >= 3 and w not in STOP and w not in GENERIC_TAGS and not w.isdigit()}
 
 def extract(text: str, sources: dict[str, str] | None = None, blocked: list[str] | None = None, max_tags: int = 5) -> dict:
     """Keywords from the content's own words. A word scores by how often it appears, how early, and in how many sources (caption, captions, transcript);
@@ -166,16 +172,23 @@ def _signals(db: Session, p: M.Post, kw: dict) -> None:
     w = checks(p.text or "", kw); cv = dict(p.canvas or {}); sig = dict(cv.get("signals") or {})
     sig.update(keyword=round(seo_score(p.text or "", kw, w)["score"] / 100, 3), originality=originality(db, p)); cv["signals"] = sig; p.canvas = cv; flag_modified(p, "canvas")
 
-def keyword_match(db: Session, pid: str, query: str) -> float:
-    """0..1: how much of the query is in the post's keywords (primary counts most). 0 while keywordSignal is off."""
-    if not _on(db, None, "keywordSignal"): return 0.0
-    p = db.get(M.Post, pid)
-    if not p: return 0.0
-    kw = for_post(db, p); q = [w for w in tokens(query) if w not in STOP]
+def match(kw: dict, query: str) -> float:
+    """0..1: how much of the query is in these keywords (the main topic counts most)."""
+    q = [w.lstrip("#") for w in tokens(query) if w.lstrip("#") not in STOP]
     if not q: return 0.0
-    bag = set((kw.get("primary") or "").split()) | set(kw.get("secondary") or []) | {w for t in kw.get("longTail") or [] for w in t.split()}
-    prim = set((kw.get("primary") or "").split())
+    prim = set((kw.get("primary") or "").split()); bag = prim | set(kw.get("secondary") or []) | {w for t in kw.get("longTail") or [] for w in t.split()}
     return round(min(1.0, sum(1.0 if w in prim else 0.6 if w in bag else 0 for w in q) / len(q)), 3)
+
+def words_first(db: Session) -> bool: return _on(db, None, "keywordSignal")
+
+def by_match(db: Session, posts: list, query: str) -> list:
+    """Search results with the posts that are about these words first; equal ones keep their order. Reads only: a post whose keywords aren't kept yet is read on the spot.
+    keywordSignal off: the list as it came."""
+    if len(posts) < 2 or not words_first(db): return posts
+    from sqlalchemy import select
+    kept = {k: (v or {}).get("kw") for k, v in db.execute(select(M.KV.key, M.KV.value).where(M.KV.ns == NS, M.KV.key.in_([p.id for p in posts]))).all()}
+    got = {p.id: match(kept.get(p.id) or extract("", _post_sources(p)), query) for p in posts}
+    return sorted(posts, key=lambda p: -got[p.id])
 
 class SuggestIn(BaseModel): text: str = Field(min_length=1, max_length=5000); transcript: str = Field("", max_length=20000); place: str | None = Field(None, max_length=40)
 
@@ -211,8 +224,8 @@ def sweep(db: Session, limit: int = 200) -> int:
     if not _on(db, None, "contentKeywords"): return 0
     from sqlalchemy import select
     since = M.now_ms() - 2 * 86_400_000
-    done = select(M.KV.key).where(M.KV.ns == NS)
-    rows = db.scalars(select(M.Post).where(M.Post.at >= since, M.Post.audience == "public", M.Post.id.not_in(done)).order_by(M.Post.at.desc()).limit(limit)).all()
+    done = select(M.KV.key).where(M.KV.ns == NS, M.KV.key == M.Post.id).exists()      # one look by key for each new post, not the list of all posts ever read
+    rows = db.scalars(select(M.Post).where(M.Post.at >= since, M.Post.audience == "public", ~done).order_by(M.Post.at.desc()).limit(limit)).all()
     for p in rows: for_post(db, p)
     db.commit(); return len(rows)
 

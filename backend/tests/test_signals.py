@@ -54,7 +54,7 @@ def test_summary_needs_analytics_perm(client, riya):
 
 
 def test_completion_rates_helper(client, riya):
-    from app.models_signals import completion_rates
+    from app.ranking import completion_rates
     p = _post_by_other(client, riya)
     client.post(f"/posts/{p['id']}/view", headers=riya, json={"watchMs": 100, "completed": True})
     db = SessionLocal()
