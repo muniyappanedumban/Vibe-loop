@@ -28857,5 +28857,17 @@
   "app.screens.SafetyCentre.child_in_danger_sub": "It goes in as urgent",
   "app.screens.SafetyCentre.money_taken": "My money was taken",
   "app.screens.SafetyCentre.money_taken_sub": "Opens your phone to call 1930, the cyber crime helpline",
-  "app.raji.c.loop_care": "RAJI can be wrong. Look before you say yes."
+  "app.raji.c.loop_care": "RAJI can be wrong. Look before you say yes.",
+  "app.components.PageGuard.title": "This page stopped working",
+  "app.components.PageGuard.safe": "Your data is safe, and the rest of the app still works.",
+  "app.rate.w0": "Tap the ring",
+  "app.rate.w1": "Not for me",
+  "app.rate.w2": "So so",
+  "app.rate.w3": "Good",
+  "app.rate.w4": "Very good",
+  "app.rate.w5": "I tell everybody",
+  "app.rate.label": "Your rating, one to five",
+  "app.poll.vote_for": "Vote for {a}",
+  "app.screens.extras.B9.awake": "awake",
+  "app.screens.extras.B9.asleep": "asleep"
 }
