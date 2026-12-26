@@ -1201,6 +1201,131 @@ export const LIVE = {
    }
   ]
  },
+ "fitFilm": {
+  "id": "fit",
+  "own": [
+   {
+    "s": "fitShine",
+    "c": "f",
+    "t": "enum",
+    "def": "Ikat",
+    "options": [
+     "Silk",
+     "Denim",
+     "Brocade",
+     "Sequins",
+     "Ikat",
+     "Velvet"
+    ]
+   },
+   {
+    "s": "fitLine",
+    "c": "n",
+    "t": "int",
+    "def": 0,
+    "min": -20,
+    "max": 20,
+    "by": 1
+   },
+   {
+    "s": "fitSize",
+    "c": "z",
+    "t": "int",
+    "def": 100,
+    "min": 50,
+    "max": 200,
+    "by": 100
+   }
+  ]
+ },
+ "clothTouch": {
+  "id": "cloth",
+  "own": [
+   {
+    "s": "clothShine",
+    "c": "f",
+    "t": "enum",
+    "def": "Ikat",
+    "options": [
+     "Silk",
+     "Denim",
+     "Brocade",
+     "Sequins",
+     "Ikat",
+     "Velvet"
+    ]
+   },
+   {
+    "s": "clothSize",
+    "c": "z",
+    "t": "int",
+    "def": 100,
+    "min": 50,
+    "max": 200,
+    "by": 100
+   }
+  ]
+ },
+ "jewelLight": {
+  "id": "jewel",
+  "own": [
+   {
+    "s": "jewelTurn",
+    "c": "sp",
+    "t": "int",
+    "def": 25,
+    "min": 0,
+    "max": 150,
+    "by": 100
+   }
+  ]
+ },
+ "livingWindow": {
+  "id": "window9",
+  "own": [
+   {
+    "s": "windowSign",
+    "c": "c",
+    "t": "enum",
+    "def": "Pink",
+    "options": [
+     "Pink",
+     "Amber",
+     "Ice"
+    ]
+   }
+  ]
+ },
+ "playableAd": {
+  "id": "playad",
+  "own": [
+   {
+    "s": "playadRub",
+    "c": "n",
+    "t": "int",
+    "def": 100,
+    "min": 50,
+    "max": 150,
+    "by": 100
+   }
+  ]
+ },
+ "dropCurtain": {
+  "id": "curtain",
+  "own": [
+   {
+    "s": "curtainColour",
+    "c": "c",
+    "t": "enum",
+    "def": "Red",
+    "options": [
+     "Red",
+     "Blue",
+     "Green"
+    ]
+   }
+  ]
+ },
  "chatCinema": {
   "id": "cinema",
   "own": [

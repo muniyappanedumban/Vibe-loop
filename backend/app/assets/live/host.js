@@ -38,7 +38,7 @@ window.LVin=async m=>{try{
   if(typeof m.sound==='boolean'){SND.on=m.sound;SND.live=m.sound;if(!m.sound&&SND.a)SND.a.suspend();}
   if(typeof m.photo==='string'&&/^data:image\/(jpeg|png|webp);base64,/.test(m.photo)){Mine.set(await im(m.photo));LV.turn++;begin();out({cut:true});}
   if(m.at===null||typeof m.at==='number')LV.at=m.at===null?null:clamp(m.at);
-  if(m.data&&typeof m.data==='object'&&REALLY[e.id]){const q=REALLY[e.id](m.data);if(!q)throw 0;if(Array.isArray(m.album))await album(m.album,true);const on=m.keep&&LV.data&&v;LV.data=q;if(!on){LV.turn++;begin();}out({cut:true});}
+  if(m.data&&typeof m.data==='object'&&REALLY[e.id]){const q=REALLY[e.id](m.data);if(!q)throw 0;if(Array.isArray(m.album))await album(m.album,!m.data.close);const on=m.keep&&LV.data&&v;LV.data=q;if(!on){LV.turn++;begin();}out({cut:true});}
   else if(Array.isArray(m.album))await album(m.album);
   if(m.fix!==undefined&&Mine.photo){fix=m.fix==='keep'||m.fix==='drop'?m.fix:null;cut.style.display=fix?'block':'none';if(fix)showCut();else{LV.turn++;begin();}}
   if(v&&LV.run==='still'&&(m.data||m.o||m.say))v.idle=-2;      // something new: a standing picture moves for a moment, until it shows it

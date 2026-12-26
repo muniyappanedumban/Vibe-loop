@@ -26,7 +26,7 @@ import { Fresh } from '../Fresh';
 type Adv = { id: string; businessName: string; legalName: string; email: string; category: string; website: string; taxId: string; status: string; reviewNote: string; wallet: number; creditLimit?: number; creditTermsDays?: number; at: number };
 type Cmp = { id: string; name: string; advertiser: string; objective: string; status: string; budget?: number; spent?: number; impressions: number; clicks: number; ctr: number | null; placements: string[]; targeting: Record<string, unknown>; creative: Record<string, string>; startAt: number; endAt: number; at?: number; sentAt?: number | null; reviewNote: string; label?: string;
   seen?: string | null; post?: { text: string; media: string[] } | null; assignee?: string | null; firstApproval?: string | null };
-type Cr = { id: string; campaign: string; advertiser: string; format: string; title: string; body: string; cta: string; url: string; media: { mediaId: string; url: string; /** a link that opens a file nobody approved yet */ view?: string; kind: string; headline?: string | null }[]; status?: string; targeting: Record<string, unknown>; words?: AdWordsV | null; at?: number; sentAt?: number | null };
+type Cr = { id: string; /** playableAd (OFF): the small game on its picture */ game?: 'cold' | 'wipe'; campaign: string; advertiser: string; format: string; title: string; body: string; cta: string; url: string; media: { mediaId: string; url: string; /** a link that opens a file nobody approved yet */ view?: string; kind: string; headline?: string | null }[]; status?: string; targeting: Record<string, unknown>; words?: AdWordsV | null; at?: number; sentAt?: number | null };
 const inr = (p?: number | null) => `₹${((p ?? 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const day = (t?: number) => (t ? new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata',  day: 'numeric', month: 'short' }) : '—');
 const sandbox = /staging|localhost|127\.0\.0\.1/.test(API_URL);
@@ -127,7 +127,7 @@ export function AdsDesk() {
             <table className="mt"><thead><tr><th>Creative</th><th>Media</th><th>Campaign</th><th /></tr></thead>
               <tbody>{firstFile(crs.data.creatives, x => x.id).map(x => (
                 <tr key={x.id}>
-                  <td style={{ maxWidth: 280 }}><b>{x.title}</b> <Pill tone="amber">{x.format}</Pill><div className="small">{x.body}</div><AdWords w={x.words} /><div className="small muted">{x.cta} → {x.url}</div><WorkLine q="adpictures" id={x.id} at={x.sentAt ?? x.at} label={x.title} /></td>
+                  <td style={{ maxWidth: 280 }}><b>{x.title}</b> <Pill tone="amber">{x.format}</Pill><div className="small">{x.body}</div>{x.game ? <div className="small"><b>{x.game === 'cold' ? 'Small game: people rub the picture until it is ice cold.' : 'Small game: people wipe frost off the picture.'}</b> Your yes covers the game too.</div> : null}<AdWords w={x.words} /><div className="small muted">{x.cta} → {x.url}</div><WorkLine q="adpictures" id={x.id} at={x.sentAt ?? x.at} label={x.title} /></td>
                   <td><AdFiles x={x} ok={seen[x.id] ?? []} set={l => setSeen(o => ({ ...o, [x.id]: l }))} /></td>
                   <td className="small">{x.advertiser}<br />{x.campaign}<br /><TargetChips t={x.targeting} /></td>
                   <td><div className="row" style={{ gap: 6, alignItems: 'center' }}>{noteBox(x.id)}

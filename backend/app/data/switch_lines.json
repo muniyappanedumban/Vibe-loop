@@ -6339,5 +6339,11 @@
   "searchFilters": {"line": "On the search page: only checked accounts, people I follow, this week, or my state.", "name": "Search: Filters"},
   "myAvatar": {"name": "My own avatar", "line": "A person's own drawn and 3D avatar from their own photo, worked out on their phone. The photo is not sent and not kept."},
   "festivalLooks": {"name": "Festival days and looks", "line": "Festivals of every Indian state change the colours, greeting and small art by themselves. Moving days wait for a named staff member."},
-  "festivalScene": {"name": "Festival scene", "line": "The festival of the day drawn stroke by stroke, with its greeting, your name and your photo if you like."}
+  "festivalScene": {"name": "Festival scene", "line": "The festival of the day drawn stroke by stroke, with its greeting, your name and your photo if you like."},
+  "fitFilm": {"name": "Fit film", "line": "A person puts the cloth of a product on their own photo. It is a drawing, not the real fit, and the photo stays on their phone."},
+  "clothTouch": {"name": "Cloth touch", "line": "The photo of a cloth in the shop becomes cloth that folds under the finger."},
+  "jewelLight": {"name": "Jewel light", "line": "A stone to turn in the light, drawn from the stone, size and metal the shop wrote on the product."},
+  "livingWindow": {"name": "Living shopfront", "line": "The page of a store gets a shop window with its own things in it. A tap picks one up."},
+  "playableAd": {"name": "Playable ad", "line": "An approved ad can hold a small game with its own picture. It always says it is an ad. Only for known adults, no reward."},
+  "dropCurtain": {"name": "Drop curtain", "line": "A curtain in front of a flash sale or a planned live. It opens at the real start, with the true number left."}
 }
