@@ -5578,6 +5578,27 @@
   "place": "Glow",
   "status": "development"
  },
+ "fiveFeels": {
+  "name": "Five feelings",
+  "purpose": "A like as before; held a moment it offers Obsessed, Iconic, Crying, Calm and Unreal. The number of likes stays one number.",
+  "category": "future",
+  "place": "Glow",
+  "status": "development"
+ },
+ "moodWheel": {
+  "name": "Mood wheel in search",
+  "purpose": "The moods of the search page as a ring to turn. It shows posts of that mood and who made them. Needs the switch Search by mood.",
+  "category": "future",
+  "place": "Glow",
+  "status": "development"
+ },
+ "friendRings": {
+  "name": "Friend rings",
+  "purpose": "A ring round each friend over the chat list closes when both wrote on the same day. Nothing is lost when it stays open.",
+  "category": "future",
+  "place": "Messages",
+  "status": "development"
+ },
  "liveWallpaper": {
   "name": "Live wallpaper",
   "purpose": "The home screen follows the time of day: the sky, an own photo or an own video. Moves on Android; a picture to save elsewhere.",

@@ -46,6 +46,9 @@ ENGINES = [
     # the new app look the owner sent on 26 Dec 2026 (steps 57 and 59), tab vibeloop14
     ("dayArc", "glow", "normal", [], "Day arc", "Stories of the last 24 hours stand on a ring at the hour they were posted. Pull the sun to move through the day. The same people see them."),
     ("loopPrint", "glow", "normal", [], "Loop print and My card", "Each @name draws its own pattern: behind a profile without a cover picture, and on My card (switch Share profile card) to save as a picture."),
+    ("fiveFeels", "glow", "normal", [], "Five feelings", "A like as before; held a moment it offers Obsessed, Iconic, Crying, Calm and Unreal. The number of likes stays one number."),
+    ("moodWheel", "glow", "normal", ["moodSearch"], "Mood wheel in search", "The moods of the search page as a ring to turn. It shows posts of that mood and who made them. Needs the switch Search by mood."),
+    ("friendRings", "hush", "normal", [], "Friend rings", "A ring round each friend over the chat list closes when both wrote on the same day. Nothing is lost when it stays open."),
 ]
 NEW_KEYS = [e[0] for e in ENGINES]
 META_ROWS = {e[0]: (e[1], "vibeloop9", e[2], e[3]) for e in ENGINES}
@@ -80,7 +83,7 @@ LIMITS = [("limits.dayArcPeople", "glow", "Day arc: most people on the ring (the
           ("limits.nearbyKb", "hush", "Nearby chat: largest picture (KB, 0 = no pictures)", 300, 0, 2000), ("limits.wallFps", "global", "Live wallpaper: moves per second (0 = stands still)", 12, 0, 30), ("limits.wallMb", "global", "Live wallpaper: largest own video (MB)", 60, 5, 200), ("limits.writeLetters", "global", "Write by hand: longest text (letters)", 300, 50, 2000)]
 _E = "defaults.engines."
 # What the admin may choose for them, same page: path, section, words, type, usual, options
-CHOICES = [(_E + "printSets", "glow", "Loop print: which colours", "multi", *[["loopvib", "coral", "lime", "lilac", "bubble", "lagoon", "marigold", "sky", "paper", "ultra", "cherry", "ice"]] * 2), (_E + "snapStrength", "global", "Clean shapes: how easily a drawn line becomes a clean shape", "enum", "middle", ["light", "middle", "strong"]), (_E + "doodleStickers", "global", "Clean shapes: a doodle can become a sticker", "bool", True, None),
+CHOICES = [(_E + "feelKinds", "glow", "Five feelings: which ones", "multi", *[["obsessed", "iconic", "crying", "calm", "unreal"]] * 2), (_E + "printSets", "glow", "Loop print: which colours", "multi", *[["loopvib", "coral", "lime", "lilac", "bubble", "lagoon", "marigold", "sky", "paper", "ultra", "cherry", "ice"]] * 2), (_E + "snapStrength", "global", "Clean shapes: how easily a drawn line becomes a clean shape", "enum", "middle", ["light", "middle", "strong"]), (_E + "doodleStickers", "global", "Clean shapes: a doodle can become a sticker", "bool", True, None),
            (_E + "photoPlaces", "global", "Colours from a photo: where they can be used", "multi", ["app", "chats", "bubbles", "profile", "sites", "ads", "stories"], ["app", "chats", "bubbles", "profile", "sites", "ads", "stories"]),
            (_E + "spinSellers", "global", "Turn it round: which stores may", "enum", "all", ["all", "business"]), (_E + "spinReview", "global", "Turn it round: staff look at the photos first", "bool", True, None),
            (_E + "skyWeather", "global", "Sky: weather and warnings from the sky desk", "bool", True, None), (_E + "skyPlaces", "global", "Sky: where it shows", "multi", ["home", "myday", "travel", "chat"], ["home", "myday", "travel", "chat"]),
