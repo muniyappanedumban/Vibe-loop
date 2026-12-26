@@ -9,6 +9,7 @@ import { reasonOk } from '../simplePlaces';
 import { WhoForm } from './NewParts';
 import { deskOf } from '../exact';
 import LiftAsk from './LiftAsk';
+import { ShopReports } from './ShopReports';
 import { LiftAreas, LiftRides } from './ListDesks';
 import { Quiet } from '../TurnOn';
 import { named, PaperHistory } from '../PaperHistory';
@@ -172,7 +173,7 @@ function Today({ h, go }: { h: Home; go: (desk: string) => void }) {
   return h.tiles.length ? <div className="kpis">{h.tiles.map(t => <button key={t.name} className="kpi" style={{ textAlign: 'left', cursor: t.desk ? 'pointer' : 'default' }} disabled={!t.desk} onClick={() => t.desk && go(t.desk)}><span className="kpi-l">{t.name}</span><strong>{cellText(t.value) || NOT_SET}</strong>{t.note ? <span className="kpi-s">{t.note}</span> : null}</button>)}</div> : <KIT.Card><p className="muted">Nothing is waiting.</p></KIT.Card>;
 }
 
-const BUILT: Record<string, () => React.ReactNode> = { '@places': Places, '@switches': Switches, '@must': Must, '@staff': Staff };
+const BUILT: Record<string, () => React.ReactNode> = { '@places': Places, '@switches': Switches, '@must': Must, '@staff': Staff, reports: ShopReports };
 export function ShopDesk() {
   const r = useApi<Home>('/admin/shop'); const [tab, setTab] = useState(''); const [sub, setSub] = useState(''); const [hash, setHash] = useState(location.hash);
   useEffect(() => { const f = () => setHash(location.hash); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);

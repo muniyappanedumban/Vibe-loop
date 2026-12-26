@@ -1471,6 +1471,7 @@ from . import makerchecker; app.include_router(makerchecker.router)  # maker-che
 from . import routes_journal; app.include_router(routes_journal.router)  # double-entry journal: entries, trial balance, integrity, reversal, backfill
 from . import place_prices as _places; app.include_router(_places.router)  # prices by place
 from . import sales_report as _sales; app.include_router(_sales.router)  # audit C-72: sold by item and state
+from . import sales_split as _sales_split; app.include_router(_sales_split.router)  # owner 27 Dec: sales by month, zone, place, step and plan; renewals ahead (salesSplit OFF, staff)
 from . import routes_risk; app.include_router(routes_risk.router)  # MC7 fraud & financial risk flags, scan, review, auto payout holds
 from . import risk_cases; app.include_router(risk_cases.router)  # owner 20 Dec: who works each flag + staff notes (riskCases, OFF)
 from . import approval_flows; app.include_router(approval_flows.router)  # owner 20 Dec: approval steps on top of maker-checker (approvalFlows, OFF)

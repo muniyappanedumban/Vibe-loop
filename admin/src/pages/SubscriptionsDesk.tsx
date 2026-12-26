@@ -5,6 +5,7 @@ import { KIT } from '../App';
 import { api, downloadCsv, useApi, useShows } from '../api';
 import { TurnOn } from '../TurnOn';
 import { SealPrices } from './SealPrices';
+import { PlansOutlook } from './SalesSplit';
 
 type Sub = { id: string; planName: string; status: string; renewsAt: number; cancelAtPeriodEnd: boolean; graceUntil: number | null; failedRenewals: number; userId: string; handle: string };
 type Rules = { graceDays: number; renewalNoticeDays: number; allowPlanChange: boolean; advanceEverySec: number };
@@ -65,7 +66,7 @@ export function SubscriptionsDesk() {
     </> : <p className="muted small">Not available.</p>}</Card>
     <PauseDays />
     <SealPrices />
-    <Files />
+    <PlansOutlook /><Files />
     <Card title="Subscriptions">
       <select aria-label="Status" value={status} onChange={e => { setFrom(0); setStatus(e.target.value); }}>{STATUS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
       <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr><th>Person</th><th>Plan</th><th>Renews or ends</th><th>Notes</th><th /></tr></thead><tbody>
