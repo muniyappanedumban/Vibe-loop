@@ -6,7 +6,6 @@ from app.config_resolver import BASE
 from app.db import SessionLocal
 from app.kvutil import kv_put
 from tests.test_shop_orders import buy, k, ok, put, shop      # noqa: F401
-from tests.test_v6 import u
 
 ROLE = {"by": "t"}
 def me(c, h): return ok(c.get("/me", headers=h))["id"]
