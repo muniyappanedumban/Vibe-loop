@@ -17,7 +17,8 @@ def test_the_list_of_businesses_shows_the_credit_line_and_keeps_its_limits(clien
 
 def test_staff_cancel_a_payment_nobody_made_and_the_person_reads_the_steps(client, admin, riya, monkeypatch):
     from app import pay_orders as PO
-    from app.config_resolver import BASE, cache
+    from app.cache import cache
+    from app.config_resolver import BASE
     monkeypatch.setitem(BASE["features"], "payHelpDesk", True); cache.clear(); monkeypatch.setattr(PO, "may_ask", lambda db, o: False)      # the fake gateway has no answer to give
     setup(client, admin); advertiser(client, admin, riya, topup=0); oid = client.post("/business/wallet/topup", json={"amount": 500000}, headers=riya).json()["orderId"]
     void = lambda h, why="asked twice by mistake": client.post(f"/admin/money/orders/{oid}/void", headers=h, json={"why": why})
