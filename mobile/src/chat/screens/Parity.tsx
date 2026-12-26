@@ -49,6 +49,8 @@ import { useSocial } from '../../store/useSocial';
 import * as WebCam from '../webCamera';
 import { webCameraAvailable } from '../webCamera';
 import { snapOptions } from '../snapOptions';
+import { HoldPeek } from '../../components/engines/HoldPeek';
+import { useEngineValues } from '../../lib/socialEngines';
 import { ZapTools } from '../ZapTools';
 import { CallBack, CallsTop, PlannedCalls, useCallsHub, usePlans } from '../CallsTop';
 import { ZOOMS, type Flash } from '../../lib/zapTools';
@@ -555,7 +557,7 @@ function ShutterFlash() { const on = useMotion('hush.capture'); const v = useRef
   useEffect(() => { if (on) Animated.timing(v, { toValue: 0, duration: DUR.base, useNativeDriver: true }).start(); }, [on]);
   return on ? <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#fff', opacity: v }]} /> : null; }
 /** Opens a snap once: the signed URL lives 60 s, then the server stops serving it. */
-function SnapViewScreen({ navigation, route }: any) {
+function SnapOnce({ navigation, route }: any) {
   // Moments (#335): show for the sender's chosen time (1–60 s); say how many replays are left
   const winH = useWindowDimensions().height;
   const { url, kind, msgId, showSec, replaysLeft, look } = route?.params ?? {}; const base = useSession(s => s.apiUrl); const [left, setLeft] = useState<number>(Math.max(1, Math.min(3600, Number(showSec) || 10)));
@@ -580,6 +582,17 @@ function SnapViewScreen({ navigation, route }: any) {
       {typeof replaysLeft === 'number' ? <Text style={{ position: 'absolute', bottom: 40, alignSelf: 'center', color: 'rgba(255,255,255,.8)', fontSize: vfs(13) }}>{replaysLeft ? `${replaysLeft} replay${replaysLeft === 1 ? '' : 's'} left` : 'No replays left'}</Text> : null}
     </Pressable></Animated.View>
   );
+}
+/** peekHold: the same photo or video, shown only while the finger holds. */
+function SnapHeld({ navigation, msgId, convId, kind }: any) {
+  const winH = useWindowDimensions().height; const base = useSession(s => s.apiUrl); const own = useEngineValues('peekHold'); const trueOn = useTrueLooks(); const me = useSession(s => s.accounts.find(a => a.id === s.activeId)?.handle); const mark = useConfig(s => (s.cfg.features as any).viewOnceMark === true);
+  return <HoldPeek cover={own.peekCover} seed={String(msgId)} onClose={() => navigation.goBack()} open={async () => { const r = await chat.openSnap(convId, msgId); return { url: r.mediaUrl?.startsWith('/') ? base + r.mediaUrl : r.mediaUrl, showSec: Math.max(1, Math.min(3600, Number(r.showSec) || 10)), left: r.replaysLeft ?? 0, look: r.look }; }}
+    draw={(o, on) => <>{kind === 'video' ? <VideoClip uri={o.url} active={on.play} lens={trueOn ? o.look?.lens : undefined} h={winH} sound fit="contain" onReady={on.ready} onError={on.bad} /> : <LookPic lens={o.look?.lens} source={{ uri: o.url }} style={StyleSheet.absoluteFill} resizeMode="contain" onLoad={on.ready} onError={on.bad} />}
+      {o.look ? <View pointerEvents="none" style={StyleSheet.absoluteFill}>{kind === 'video' && trueOn ? null : <LensOverlay lens={o.look.lens} />}<CanvasText stickers={o.look.layers} /></View> : null}{mark && me ? <ViewerMark name={me} /> : null}</>} />;
+}
+function SnapViewScreen({ navigation, route }: any) {
+  const { peek, msgId, convId, kind } = route?.params ?? {};
+  return peek ? <SnapHeld navigation={navigation} msgId={msgId} convId={convId} kind={kind} /> : <SnapOnce navigation={navigation} route={route} />;
 }
 export const SnapView = withVault('SnapView', SnapViewScreen);
 

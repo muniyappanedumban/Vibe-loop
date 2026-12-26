@@ -12,7 +12,7 @@ const src = (f: string) => readFileSync(new URL('../src/' + f, import.meta.url),
 /** The calls themselves, run with stand-ins: what is in the body that leaves the phone. */
 test('both places that send ask the rule; the raw coordinates are in no body', () => {
   const o = src('screens/Orbit.tsx'); assert.match(o, /const out = outgoing\(\{ lat: pos\.coords\.latitude, lng: pos\.coords\.longitude \}, running\.current\); if \(!out\) return; call\('PUT', '\/orbit\/me\/location', out\)/);
-  assert.match(o, /const out = outgoing\(pos, \[\.\.\.running\.current, \{ precision: precise \? 'precise' : 'approx' \}\]\);/); assert.match(o, /precision: precise \? 'precise' : 'approx', \.\.\.out \}/); assert.doesNotMatch(o, /\.\.\.pos \}/); assert.equal([...o.matchAll(/pos\.coords\.latitude/g)].length, 1);
+  assert.match(o, /const out = outgoing\(pos, \[\.\.\.running\.current, precise \? \{ precision: 'precise' \} : \{ precision: 'approx', area: st\?\.area \}\]\);/); assert.match(o, /precision: precise \? 'precise' : 'approx', \.\.\.out \}/); assert.doesNotMatch(o, /\.\.\.pos \}/); assert.equal([...o.matchAll(/pos\.coords\.latitude/g)].length, 1);
 });
 test('the running shares the watcher looks at are today’s, not those of when it began', () => assert.match(src('screens/Orbit.tsx'), /running\.current = st\?\.mine\.shares \?\? \[\];/));
 test('"Sponsored" on a full-screen ad has a dark ground behind it, whatever the picture', () => assert.match(src('components/Sponsored.tsx'), /st\.scrim/));

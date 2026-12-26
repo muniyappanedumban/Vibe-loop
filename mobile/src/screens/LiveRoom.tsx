@@ -10,13 +10,15 @@ import { Mo } from '../lib/motionKit';
 import { useReduceMotion } from '../lib/motion';
 import { usePulled } from '../lib/usePulled';
 import { t as $t } from '../lib/config';
+import { LiveHearts, type HeartsRef } from '../components/engines/LiveHearts';
+import { SlideBar } from '../components/SlideBar';
 import { ReportFlag } from '../components/ReportFlag';
 import { KeptSpeaker } from '../components/SpeakerBtn';
 import { useFlickMuted } from '../lib/sound';
 import React, { useEffect, useRef, useState } from 'react';
 import { AppState, View, Text, Platform, ScrollView } from 'react-native';
 import { C, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Field, LoadError, LoadState, Row, useToast } from '../components/UI';
+import { Screen, Header, Card, Btn, Chip, Field, LoadError, LoadState, Row, Toggle, useToast } from '../components/UI';
 import { FieldRow } from '../components/FieldRow';
 import { call, online, useSession } from '../lib/api';
 import { confirm } from '../lib/dialog';
@@ -109,6 +111,7 @@ export function LiveRoom({ navigation, route }: any) {
     return () => { alive = false; clearTimeout(again); clearInterval(poll); clearInterval(peak); try { roomRef.current?.disconnect(); } catch {} };
   }, [id, turn]);
   const send = () => { const t = txt.trim(); if (!t) return; setTxt(''); low.current = true; call('POST', `/live/${id}/comments`, { text: t }).then(look).catch(e => { setTxt(now => now || t); show(e.message, 'err'); }); };      // my own words are there at once, not at the next look
+  const hearts = useSwitch('liveHearts'); const flying = useRef<HeartsRef>(null); const [tots, setTots] = useState<Record<string, number> | null>(null);      // OFF: only the reaction chips under the picture
   const [ended, setEnded] = useState(false); const [rp, setRp] = useState<string | null>(null);
   const end = async () => { if (!(await confirm({ title: $t('app.screens.LiveRoom.end_ask', 'End this live?'), message: $t('app.screens.LiveRoom.end_what', 'Everybody who is watching leaves. You cannot start it again.'), ok: $t('app.screens.LiveRoom.end_live', 'End live'), destructive: true }))) return; over.current = true; call('POST', `/live/${id}/end`).then(() => { show($t('app.screens.LiveRoom.ended', 'Live ended')); setEnded(true); }).catch(e => { over.current = false; show(e.message, 'err'); }); };
   const replay = async () => {
@@ -125,16 +128,18 @@ export function LiveRoom({ navigation, route }: any) {
       <Header title={v?.title ?? $t('app.screens.LiveRoom.live', 'Live')} sub={err && !retry ? undefined : v?.host ? `${v.host.name} · ${$t('app.screens.LiveRoom.tag_live', 'LIVE')}` : $t('app.screens.LiveRoom.tag_live', 'LIVE')} />
       {err ? <Ev motionKey="glow.r72_glow_live_live_ended_fade_card" kind="rise" when={!retry}><Card><Text style={T.body} accessibilityLiveRegion="polite">{err}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}>{retry ? <Btn small title={$t('app.components.UI.try_again', 'Try again')} onPress={() => { setErr(null); setRetry(false); setMedia('none'); setTurn(n => n + 1); }} /> : null}<Btn small kind="ghost" title={$t('app.components.Gate.go_back', 'Go back')} onPress={() => navigation.goBack()} /></View></Card></Ev> : <>
-        {v?.mode === 'audio' ? <Card style={{ marginBottom: 10, alignItems: 'center', paddingVertical: vsp(30) }}><Text style={T.h3}>{$t("app.screens.LiveRoom.audio_room", "Audio room")}</Text><Text style={T.small}>{media === 'on' ? $t('app.screens.LiveRoom.listening', 'Listening live') : media === 'connecting' ? $t('app.screens.LiveRoom.connecting', 'Connecting…') : $t('app.screens.LiveRoom.no_listen', 'You can’t listen here. Comments work.')}</Text>{Platform.OS === 'web' ? <View ref={box} style={{ height: 0, overflow: 'hidden' }} /> : null}{media === 'on' ? <KeptSpeaker style={{ marginTop: S.sm }} /> : null}</Card> : <View style={{ height: 260, borderRadius: 18, backgroundColor: '#111', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginBottom: 10 }}>
+        {v?.mode === 'audio' ? <Card style={{ marginBottom: 10, alignItems: 'center', paddingVertical: vsp(30) }}><Text style={T.h3}>{$t("app.screens.LiveRoom.audio_room", "Audio room")}</Text><Text style={T.small}>{media === 'on' ? $t('app.screens.LiveRoom.listening', 'Listening live') : media === 'connecting' ? $t('app.screens.LiveRoom.connecting', 'Connecting…') : $t('app.screens.LiveRoom.no_listen', 'You can’t listen here. Comments work.')}</Text>{Platform.OS === 'web' ? <View ref={box} style={{ height: 0, overflow: 'hidden' }} /> : null}{hearts && !ended ? <LiveHearts ref={flying} id={id} onTotals={setTots} show={show} /> : null}{media === 'on' ? <KeptSpeaker style={{ marginTop: S.sm }} /> : null}</Card> : <View style={{ height: 260, borderRadius: 18, backgroundColor: '#111', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginBottom: 10 }}>
           {Platform.OS === 'web' ? <View ref={box} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} /> : null}
-          {media !== 'on' ? <Text style={{ color: '#fff', textAlign: 'center', padding: vsp(20) }}>{media === 'connecting' ? $t('app.screens.LiveRoom.connecting', 'Connecting…') : media === 'unsupported' ? $t('app.screens.LiveRoom.no_watch', 'You can’t watch here. Comments work.') : $t('app.screens.LiveRoom.loading', 'Loading…')}</Text> : <KeptSpeaker style={{ position: 'absolute', right: 10, bottom: 10 }} />}
+          {media !== 'on' ? <Text style={{ color: '#fff', textAlign: 'center', padding: vsp(20) }}>{media === 'connecting' ? $t('app.screens.LiveRoom.connecting', 'Connecting…') : media === 'unsupported' ? $t('app.screens.LiveRoom.no_watch', 'You can’t watch here. Comments work.') : $t('app.screens.LiveRoom.loading', 'Loading…')}</Text> : null}
+          {hearts && !ended ? <LiveHearts ref={flying} id={id} onTotals={setTots} show={show} /> : null}{/* under the speaker button, which stays reachable */}
+          {media === 'on' ? <KeptSpeaker style={{ position: 'absolute', right: 10, bottom: 10 }} /> : null}
         </View>}
         {sigOn && (sig === 'poor' || sig === 'lost') ? <Mo motionKey="glow.r72_glow_live_connection_weak_bars" style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 3, marginBottom: 8 }}>
           {[6, 10, 14].map((h, i) => <View key={h} style={{ width: 5, height: h, borderRadius: 2, backgroundColor: i === 0 && sig === 'poor' ? C.tangerine : C.line }} />)}
           <Text style={[T.small, { marginLeft: 6 }]} accessibilityLiveRegion="polite">{mine ? $t("app.screens.LiveRoom.your_signal_weak", "Your connection is weak") : $t("app.screens.LiveRoom.host_signal_weak", "The host's connection is weak")}</Text></Mo> : null}
         {folOn && mine && newFol > 0 ? <Mo motionKey="glow.r72_glow_live_new_follower_toast" trigger={newFol} style={{ alignSelf: 'flex-start', marginBottom: 8 }}><Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{(newFol === 1 ? $t("app.screens.LiveRoom.one_new_follower", "1 new follower since you went live") : $t("app.screens.LiveRoom.n_new_followers", "{n} new followers since you went live")).replace('{n}', String(newFol))}</Text></Mo> : null}
         <StageCard id={id} host={!!mine} show={show} />
-        <LiveExtras id={id} host={!!mine} show={show} />
+        <LiveExtras id={id} host={!!mine} show={show} fresh={tots} onTotals={t => flying.current?.total(Number(t.heart) || 0)} />
         {mine && !ended ? <LiveShield id={id} show={show} /> : null}
         {(v as any)?.guest ? <Ev motionKey="glow.host_joins_guest" kind="rise"><Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.LiveRoom.you_re_a_guest_on_this_live_your_camera_", "You're a guest on this live — your camera and mic are on.")}</Text></Ev> : null}
         <Card style={{ maxHeight: 260, marginBottom: 8 }}>{stuck ? <Text style={[T.small, { marginBottom: 6, color: C.tangerine }]} accessibilityLiveRegion="polite">{$t('app.screens.LiveRoom.stuck', 'New comments are not coming in. Trying again…')}</Text> : null}<ScrollView ref={list} nestedScrollEnabled scrollEventThrottle={100} onScroll={e => { low.current = atEnd(e.nativeEvent); }} onContentSizeChange={() => { if (low.current) list.current?.scrollToEnd({ animated: !still }); }}>{msgs.length ? msgs.map(m => <Ev key={m.id} motionKey="glow.live_comments" kind="rise" when={m.at > (opened.current ?? Infinity)}><Text style={[T.small, { marginBottom: 4 }]}><Text style={{ fontWeight: '700', color: C.ink }}>@{m.by.replace(/^@/, '')}</Text> {m.text}</Text><ReportFlag id={`livecomment:${m.id}`} mine={m.mine} /></Ev>) : <Text style={T.small}>{$t("app.screens.LiveRoom.no_comments_yet", "No comments yet.")}</Text>}</ScrollView></Card>
@@ -153,8 +158,9 @@ type Q = { id: string; text: string; author: { handle: string; name: string } | 
 type Vote = { id: string; question: string; options: { text: string; votes: number }[]; open: boolean; myChoice: number | null; total: number } | null;
 
 /** Reactions, Live Questions and Live Vote (vibeloop1 #284). Each part hides itself if the server doesn't have it. */
-function LiveExtras({ id, host, show }: { id: string; host: boolean; show: (m: string, k?: any) => void }) {
+function LiveExtras({ id, host, show, fresh, onTotals }: { id: string; host: boolean; show: (m: string, k?: any) => void; /** counted meanwhile by the taps on the picture */ fresh?: Record<string, number> | null; onTotals?: (t: Record<string, number>) => void }) {
   const [tot, setTot] = useState<Record<string, number> | null>(null); const [qs, setQs] = useState<Q[] | null>(null); const [vote, setVote] = useState<Vote | undefined>(undefined);
+  useEffect(() => { if (fresh) setTot(fresh); }, [fresh]); useEffect(() => { if (tot) onTotals?.(tot); }, [tot]);   // eslint-disable-line react-hooks/exhaustive-deps
   const [q, setQ] = useState(''); const [vq, setVq] = useState(''); const [opts, setOpts] = useState(['', '']);
   const off = (hide: () => void) => (e: any) => { if (e?.status === 403 || e?.status === 404) hide(); };   // switched off; a short network gap hides nothing
   const load = () => {
@@ -198,7 +204,8 @@ function LiveExtras({ id, host, show }: { id: string; host: boolean; show: (m: s
 
 /** Host controls (SOC-100 Live Shield + guests, vibeloop1 #284): remove/let back viewers, up to 3 guests, word filter. */
 function LiveShield({ id, show }: { id: string; show: (m: string, k?: any) => void }) {
-  const [sh, setSh] = useState<{ removed: string[]; guests: string[]; mods?: string[]; words: string[] } | null>(null);
+  const [sh, setSh] = useState<{ removed: string[]; guests: string[]; mods?: string[]; words: string[]; slow?: number; clean?: boolean } | null>(null); const calmOn = useSwitch('liveHearts');
+  const calm = (slow: number, clean: boolean) => { setSh(x => (x ? { ...x, slow, clean } : x)); call<any>('PUT', `/live/${id}/calm`, { slow, clean }).then(setSh).catch(e => { show(e.message, 'err'); load(); }); };
   const [h, setH] = useState(''); const [w, setW] = useState('');
   const [bad, setBad] = useState<string | null>(null);
   const load = () => call<any>('GET', `/live/${id}/shield`).then(r => { setSh(r); setBad(null); }).catch(e => { if (e?.status !== 403 && e?.status !== 404) setBad(e?.message ?? $t('app.screens.LiveRoom.shield_failed', 'Host controls could not be loaded.')); });      // what was loaded stays; a host always sees why the controls are missing
@@ -221,6 +228,9 @@ function LiveShield({ id, show }: { id: string; show: (m: string, k?: any) => vo
       {sh.guests.map(g => <Ev key={g} motionKey="glow.r72_glow_live_split_screen_guest_slide" kind="slide"><Row icon="user" title={`@${g.replace(/^@/, '')}`} right={<Chip label={$t("app.screens.LiveRoom.remove_guest", "Remove guest")} onPress={() => act('guests', { handle: g, on: false }, $t('app.screens.LiveRoom.guest_removed', 'Guest removed'))} />} /></Ev>)}
       {sh.removed.length ? <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.LiveRoom.removed", "Removed")}</Text> : null}
       {sh.removed.map(r => <Row key={r} icon="close" title={`@${r.replace(/^@/, '')}`} right={<Chip label={$t("app.screens.LiveRoom.let_back_in", "Let back in")} onPress={() => act('unremove', { handle: r }, $t('app.screens.LiveRoom.back_in_now', 'Can watch again'))} />} />)}
+      {calmOn ? <View style={{ marginTop: 8 }}><SlideBar label={$t("app.screens.LiveRoom.slow_mode", "Slow mode")} value={sh.slow ?? 0} min={0} max={10} step={1} unit=" s" onChange={slow => setSh(x => (x ? { ...x, slow } : x))} onDone={slow => calm(slow, !!sh.clean)} />
+        <Text style={T.small}>{sh.slow ? $t("app.screens.LiveRoom.slow_mode_sub", "Each viewer waits {n} s between two comments.").replace('{n}', String(sh.slow)) : $t("app.screens.LiveRoom.slow_mode_off", "Viewers can comment as fast as they like.")}</Text>
+        <Row icon="shield" title={$t("app.screens.LiveRoom.hide_spam", "Hide spam")} sub={$t("app.screens.LiveRoom.hide_spam_sub", "Links, selling and the same words again are shown only to their writer.")} right={<Toggle value={!!sh.clean} onChange={v => calm(sh.slow ?? 0, v)} label={$t("app.screens.LiveRoom.hide_spam", "Hide spam")} />} /></View> : null}
       <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.LiveRoom.blocked_words_in_comments", "Blocked words in comments")}</Text>
       <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginVertical: 4 }}>{sh.words.map(x => <Chip key={x} label={x} icon="close" onPress={() => saveWords(sh.words.filter(y => y !== x))} />)}</View>
       <FieldRow><View style={{ flex: 1 }}><Field value={w} onChangeText={setW} placeholder={$t("app.screens.LiveRoom.add_a_word", "Add a word")} maxLength={30} /></View>

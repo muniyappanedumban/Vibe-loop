@@ -200,6 +200,7 @@ const BadgeDesk = lazy(() => import('./pages/BadgeDesk').then(m => ({ default: m
 const GlowTools = lazy(() => import('./pages/GlowTools').then(m => ({ default: m.GlowTools })));
 const MotionGraphics = lazy(() => import('./pages/MotionGraphics').then(m => ({ default: m.MotionGraphics })));
 const EffectsDesk = lazy(() => import('./pages/EffectsDesk').then(m => ({ default: m.EffectsDesk })));   // effects engine (owner yes 26 Dec)
+const EnginesDesk = lazy(() => import('./pages/EnginesDesk').then(m => ({ default: m.EnginesDesk })));   // the 36 social engines (owner, 26 Dec)
 const VibeMarks = lazy(() => import('./pages/VibeMarks').then(m => ({ default: m.VibeMarks })));
 const StickerPacks = lazy(() => import('./pages/StickerPacks').then(m => ({ default: m.StickerPacks })));
 const HookTemplatesPage = lazy(() => import('./pages/HookTemplates').then(m => ({ default: m.HookTemplatesPage })));
@@ -432,6 +433,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['glowtools', 'Glow staff tools'],
   ['motion', 'Motion & Graphics'],
   ['effects', 'Effects'],
+  ['socialengines', 'Social engines'],
   ['vibemarks', 'Vibe Marks'],
   ['stickerpacks', 'Sticker packs'],
   ['hooks', 'Hook Templates'],
@@ -642,6 +644,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   badges: 'users.read',
   glowtools: 'config.read',
   motion: 'config.read',
+  socialengines: 'config.read',
   vibemarks: 'config.read',
   stickerpacks: 'config.read',
   hooks: 'config.read',
@@ -2899,9 +2902,10 @@ function AnalyticsPage() {
 type AdminSticker = { id: string; kind: string; config: Record<string, any>; status: 'active' | 'hidden' | 'removed'; moderatedBy: string | null; moderatedAt: number | null; note: string | null; at: number;
   responses: number; reports: number; blink: { id: string; text: string; at: number; expiresAt: number | null; close: boolean } | null; author: { id: string; handle: string; name: string } | null };
 type StickerResp = { userId: string; handle: string; value: Record<string, any>; at: number };
-const STICKER_KINDS = ['', 'quiz', 'slider', 'question', 'countdown', 'link'];
+const STICKER_KINDS = ['', 'poll', 'quiz', 'slider', 'question', 'countdown', 'link', 'mention', 'music'];
 const stickerSummary = (s: AdminSticker) => { const c = s.config ?? {};
   if (s.kind === 'quiz') return `${c.prompt || 'Quiz'} — ${(c.options ?? []).map((o: string, i: number) => (i === c.correct ? `${o} (correct)` : o)).join(' / ')}`;
+  if (s.kind === 'poll') return `${c.prompt || 'Poll'} — ${(c.options ?? []).join(' / ')}`;
   if (s.kind === 'slider') return `${c.emoji ?? ''} ${c.prompt || 'Slider'}`;
   if (s.kind === 'link') return `${c.label || 'Link'} → ${c.url ?? ''}`;
   if (s.kind === 'countdown') return `${c.prompt || 'Countdown'}${c.endsAt ? ' · ends ' + when(c.endsAt) : ''}`;
@@ -3408,6 +3412,7 @@ const VIEWS: Record<Slug, ComponentType> = {  // one page per line (sorted): add
   glowtools: GlowTools,
   motion: MotionGraphics,
   effects: EffectsDesk,
+  socialengines: EnginesDesk,
   vibemarks: VibeMarks,
   stickerpacks: StickerPacks,
   hooks: HookTemplatesPage,

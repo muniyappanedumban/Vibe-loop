@@ -177,6 +177,7 @@ export const V2_GROUP_OF: Record<string, V2Group> = {
   glowtools: 'App',
   motion: 'App',
   effects: 'App',
+  socialengines: 'App',
   vibemarks: 'App',
   stickerpacks: 'App',
   hooks: 'App',

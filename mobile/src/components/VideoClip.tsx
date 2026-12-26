@@ -29,7 +29,7 @@ import { PlaySample, SeekLink } from '../lib/seek';
 import { trimOf, correct, nextLook, ownEdit, pastEnd } from '../lib/trim';
 import { useStream, useQuality } from '../lib/stream';
 import { useWatchTune } from '../lib/soundNative';
-import { useConfig, shownLang, t as $t } from '../lib/config';
+import { useConfig, useSwitch, shownLang, t as $t } from '../lib/config';
 import { call } from '../lib/api';
 import { mmss } from '../lib/captionTrack';
 import { trackLine } from '../lib/captionTrack';
@@ -40,11 +40,16 @@ import { FlickParts } from './FlickParts';
 import { Mo } from '../lib/motionKit';
 import { reduceMotion, useMotion } from '../lib/motion';
 import { usePlayerSwitches } from '../lib/playerSwitches';
+import { endOf, isMoving, type Moving } from '../lib/movingWords';
+import { MovingWords } from './MovingWords';
 
-export type Caption = { text: string; align: 'left' | 'center' | 'right'; at: number; style: 'pop' | 'clean' | 'neon'; until?: number; alt?: string; /** px from the bottom, where words cover the lower part (video ads) */ up?: number };
+export type Caption = { text: string; align: 'left' | 'center' | 'right'; at: number; style: 'pop' | 'clean' | 'neon' | Moving; until?: number; alt?: string; /** px from the bottom, where words cover the lower part (video ads) */ up?: number };
 export type VideoEdit = { trimStart: number; trimEnd: number; speed: number; captions: Caption[]; coverAt?: number; /** R171 video tools (render-time, features.videoTools) */ bright?: number; contrast?: number; saturation?: number; rotate?: 0 | 90 | 180 | 270; quality?: 'auto' | 'hd' | 'sd'; own?: { trimStart: number; trimEnd: number }; denoise?: boolean; loudness?: 'off' | 'auto'; voice?: 'deep' | 'high' | 'robot' | 'echo'; /** clear sound and picture (components/CleanVideo) */ noise?: 'off' | 'less' | 'least'; eq?: number[]; picture?: number; /** percent of the sound as filmed; 0 = posted without sound (features.postVolume) */ volume?: number };  // denoise/loudness: R71 area 12 (server applies only while features.mediaHelpers is ON)  // coverAt: #366 cover frame (source s)
 
-export function CaptionView({ c }: { c: Caption }) {
+export function CaptionView({ c, sec, until }: { c: Caption; /** where the video is, and when this caption is over: a moving caption needs both */ sec?: number; until?: number }) {
+  const moves = useSwitch('captionStyles');      // OFF: a caption saved with a moving style reads like a plain one
+  if (moves && isMoving(c.style) && sec !== undefined && until !== undefined) return <View pointerEvents="none" accessible accessibilityLabel={c.text} style={[s.capWrap, { alignItems: c.align === 'left' ? 'flex-start' : c.align === 'right' ? 'flex-end' : 'center' }]}>
+    <MovingWords key={c.at} text={c.text} kind={c.style} at={c.at} until={until} sec={sec} />{c.alt ? <Text style={[s.altT, { textAlign: c.align }]}>{c.alt}</Text> : null}</View>;
   const box = c.style === 'pop' ? [s.pop, { backgroundColor: noGreen('#2FB67C') }] : c.style === 'neon' ? s.neon : s.clean;
   const txt = c.style === 'pop' ? s.popT : c.style === 'neon' ? s.neonT : s.cleanT;
   return <View style={[s.capWrap, c.up ? { bottom: c.up } : null, { alignItems: c.align === 'left' ? 'flex-start' : c.align === 'right' ? 'flex-end' : 'center' }]}><View style={box}><Text style={[txt, { textAlign: c.align }]}>{c.text}</Text>{c.alt ? <Text style={[s.altT, { textAlign: c.align }]}>{c.alt}</Text> : null}</View></View>;
@@ -198,7 +203,7 @@ function Clip({ poster, keepPlace: _keep, spot, flick, uri, edit, lens, city, si
       {seek && !once ? <SeekBar key={uri} player={player} t={t} trim={tr} paused={paused} onPaused={pauseBy} onSeek={seekBy} bottom={seekBottom} /> : null}
       {extra ? <ClipControls player={player} muted={wantsMute} top={(ctlTop ?? 64) + (stream.renditions.length ? 88 : 44)} onReplay={() => { const at = tr?.a ?? 0; seekBy(at); try { player.currentTime = at; } catch {} pauseBy(false); }} /> : null}
       {host && !flick?.clean && !once && active && untouched(edit, lens) ? <OpenInPlayer uri={uri} {...host} at={() => player.currentTime} style={[{ position: 'absolute', left: 14, top: (ctlTop ?? 64) }, host.style]} /> : null}
-      {cap ? (sound && karaoke ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><Mo motionKey="glow.r72_flicks_video_caption_line_karaoke" now trigger={cap.at} key={cap.at} style={StyleSheet.absoluteFill}><CaptionView c={cap} /></Mo></View> : <CaptionView c={cap} />) : null}
+      {cap ? (sound && karaoke ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><Mo motionKey="glow.r72_flicks_video_caption_line_karaoke" now trigger={cap.at} key={cap.at} style={StyleSheet.absoluteFill}><CaptionView c={cap} sec={t} until={endOf(cap, e.captions)} /></Mo></View> : <CaptionView c={cap} sec={t} until={endOf(cap, e.captions)} />) : null}
       {flick ? <FlickParts player={player} uri={uri} baseSpeed={e.speed || 1} trimmed={!!tr} chipStyle={sideTop != null ? { right: 'auto', left: 14, top: ctlTop, height: 36, borderRadius: 18, minWidth: 44 } : undefined} onTap={flick.onTap} plain={flick.plain} clean={flick.clean} /> : null}
       {once || flick?.clean || !active || !untouched(edit, lens) ? null : <Look360 uri={uri} kind="video" side={side} player={player} style={seek ? { bottom: (seekBottom ?? 60) + 60 } : sound ? { bottom: undefined, top: 150 } : null} />}
       {sound && ownSpeaker && !flick?.clean && stream.renditions.length ? <Pressable onPress={() => { const opts = ['auto', ...stream.renditions]; setQuality(opts[(opts.indexOf(quality) + 1) % opts.length]); }} hitSlop={12} accessibilityRole="button"

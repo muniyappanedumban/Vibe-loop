@@ -119,6 +119,7 @@ KEPT = {
     "split orders (shop_order_split.py, vibeloop5): the only names are of products in the caller's own order part (buyer or that store's people); nobody's person name": ["GET /shop/orders/{oid}/parts/{pid}/ships", "POST /shop/orders/{oid}/parts/{pid}/lines/{lid}/cancel", "POST /shop/stores/{sid}/parts/{pid}/lines/{lid}/cancel", "POST /shop/stores/{sid}/parts/{pid}/split"],
     "suppliers (shop_supply.py, vibeloop8): names and phones of a store's own suppliers, typed by that store's managers, shown only to its stock people": ["PUT /shop/stores/{sid}/suppliers"],
     "loyalty points (shop_loyalty.py, vibeloop10): the only name is the store's own, on the caller's own points line; a store that left or is closed gets 404": ["POST /shop/points/spend", "GET /shop/points/stores"],
+    "chat engines (engine_chat.py, vibeloop10, all OFF): get_conv/get_msg let only the members in; the only name is the caller's own, in the chat's own system line; the flame names the other member as the chat's own streak page does": ["PUT /conv/{cid}/vanish", "POST /conv/{cid}/flame/freeze"],
     "secret chat (secret_chat.py, vibeloop10): get_conv lets only the two members in; the only name is the caller's own, in the chat's own system line": ["PUT /conv/{cid}/secret"],
     "ride share link (track_links.py, vibeloop10, trackLinks OFF): lift_more.share_view answers only the rider, with the driver's first name and car, never a phone, plate or address": ["POST /lift/rides/{rid}/links", "GET /lift/rides/{rid}/links", "DELETE /lift/rides/{rid}/links/{token}"],
     "tracking link (track_links.py, vibeloop10, trackLinks OFF): only the driver's first name while bringing it, on a link the buyer made; ends with the buyer's account or the switch": ["POST /t/{token}"],
@@ -346,7 +347,7 @@ KEPT = {
         "GET /live", "POST /live", "POST /live/{lid}/join",
     ],
     "the host's own live, and who helps or was removed in it": [
-        "GET /live/{lid}/shield", "POST /live/{lid}/end", "POST /live/{lid}/mods", "POST /live/{lid}/remove", "POST /live/{lid}/unremove", "PUT /live/{lid}/filter",
+        "GET /live/{lid}/shield", "POST /live/{lid}/end", "POST /live/{lid}/mods", "POST /live/{lid}/remove", "POST /live/{lid}/unremove", "PUT /live/{lid}/calm", "PUT /live/{lid}/filter",
     ],
     "the person themselves: signing in, one's own profile, standing and settings": [
         "GET /me", "GET /me/pro-profile", "GET /me/profile", "GET /me/shield", "GET /me/standing", "PATCH /me/profile", "POST /appeals", "POST /auth/google", "POST /auth/passkey/finish", "POST /me/passkeys", "POST /auth/login",

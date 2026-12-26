@@ -2,7 +2,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, View, Text, Pressable } from 'react-native';
 import { call } from '../lib/api';
-import { t as $t, useConfig } from '../lib/config';
+import { t as $t, useConfig, useSwitch } from '../lib/config';
+import { AvatarMoods } from './engines/AvatarMoods';
 import { BG, CHOICES, HAIR, SKIN, START, surprise, type AvatarSpec } from '../lib/avatarSpec';
 import { C, S, T } from '../theme/tokens';
 import { colourName } from '../lib/colourName';
@@ -12,7 +13,10 @@ const Swatches = ({ list, value, onPick, label }: { list: string[]; value: numbe
   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginVertical: S.xs }}>{list.map((c, i) => <Pressable key={c} onPress={() => onPick(i)} accessibilityRole="button" accessibilityState={{ selected: value === i }} accessibilityLabel={`${label}: ${colourName(c)}`} hitSlop={6}
     style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: c, borderWidth: value === i ? 3 : 1, borderColor: value === i ? C.ink : C.line }} />)}</View>);
 
-export function AvatarMaker({ onUse }: { onUse: (field: 'avatar_social' | 'avatar_chat', url: string) => void }) {
+type Use = { onUse: (field: 'avatar_social' | 'avatar_chat', url: string) => void };
+/** With features.avatarMoods (OFF) the maker with moods takes this one's place. */
+export function AvatarMaker(p: Use) { return useSwitch('avatarMoods') ? <AvatarMoods {...p} /> : <Classic {...p} />; }
+function Classic({ onUse }: Use) {
   const on = useConfig(s => (s.cfg.features as any).avatarMaker === true);
   const [open, setOpen] = useState(false); const [spec, setSpec] = useState<AvatarSpec>(START); const [img, setImg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const turn = useRef(0);

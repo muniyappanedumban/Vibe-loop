@@ -138,6 +138,7 @@ import { LearnRouteHome, LearnRouteList, LearnRouteDetail } from './src/learn/Le
 import { HushCatchUp } from './src/chat/screens/HushCatchUp';
 import { startImportantDigest } from './src/chat/importantDigest';
 import { startMyDayReminders } from './src/lib/myDayReminders';
+import { startMomentBell } from './src/lib/momentBell';
 import { startStyleWeekly } from './src/lib/styleWeekly';
 import { PostQr } from './src/screens/PostQr';
 import { InviteLink } from './src/screens/InviteLink';
@@ -382,6 +383,7 @@ export default function App() {
   useEffect(() => startImportantDigest(), []);   // 034 (features.importantDigest, OFF)
   useEffect(() => startStyleWeekly(), []);   // My Style once a week (features.myStyle, OFF)
   useEffect(() => startMyDayReminders(), []);   // My Day (features.myDayReminders, OFF)
+  useEffect(() => startMomentBell(), []);   // the daily moment (features.dailyMoment, OFF)
   useEffect(() => startFocusRing(), []);   // 045 (features.focusRing, OFF)
   useEffect(() => startComfortSync(), []);   // P19 (features.comfortSync, OFF)
   useEffect(() => {

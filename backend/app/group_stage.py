@@ -70,7 +70,11 @@ def put_stage(cid: str, b: dict = Body(...), u: M.User = Depends(current_user), 
     sp = b.get("speakers", (d.get("stage") or {}).get("speakers") or [])
     if not isinstance(sp, list) or any(x not in (conv.members or []) for x in sp): raise HTTPException(400, "Speakers must be members of the group")
     sp = list(dict.fromkeys([u.id, *sp]))
-    if len(sp) > MAX_SPEAKERS: raise HTTPException(400, f"Up to {MAX_SPEAKERS} speakers")
+    most = MAX_SPEAKERS
+    if _on(db, u, "audioRoomPlus") and c.media == "audio":      # the audio room of the social engines page: two to six people on the stage
+        from .engine_friends import number
+        most = min(6, max(2, number(db, u, "roomStage", 4)))
+    if len(sp) > most: raise HTTPException(400, f"Up to {most} speakers")
     d["stage"] = {"on": bool(b.get("on", True)), "speakers": sp}; save(db, cid, d); db.commit()
     _tell([p["id"] for p in _live(c)], {"type": "call.group.stage", "callId": cid, **d["stage"]})
     return d["stage"]

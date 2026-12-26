@@ -114,6 +114,8 @@ def wallpaper_ok(cfg: dict, value: str | None, owner_media: bool) -> str | None:
     if kind in ("personal", "video"):
         if not kinds.get("personal", True): return "Personal photo wallpapers are turned off"
         return None if MEDIA.match(arg) and owner_media else "Use a video you uploaded" if kind == "video" else "Use a photo you uploaded"
+    if kind == "sky":      # the living theme (social_engines.py): only its three lands, only while its switch is on
+        return None if arg in ("Hills", "Sea", "City") and (cfg.get("features") or {}).get("skyTheme") is True else "That background is turned off"
     return "wallpaper is none | preset:<id> | color:#RRGGBB | personal:/media/…"
 
 

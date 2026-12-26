@@ -21,12 +21,18 @@ router = APIRouter()
 MAX_SLOW = 10.0
 
 
+class Curve(BaseModel):
+    slow: int = Field(ge=5, le=100); fast: int = Field(ge=100, le=400); at: int = Field(ge=15, le=85); w: int = Field(ge=5, le=40)      # percent
+
+
 class SlowIn(BaseModel):
     start: float = Field(ge=0, le=600); end: float = Field(gt=0, le=600); factor: Literal[0.25, 0.5, 1.5, 2.0] = 0.5
     ramp: bool = False      # L1108: ease into and out of the new speed
+    curve: Curve | None = None      # features.speedCurve (OFF): the whole clip on a drawn line instead of one part; start, end and factor are not used then
 
     @model_validator(mode="after")
     def _span(self):
+        if self.curve: return self
         if self.end - self.start < 0.3: raise ValueError("Pick at least 0.3 seconds")
         if self.end - self.start > MAX_SLOW: raise ValueError(f"Slow down at most {MAX_SLOW:g} seconds")
         return self
@@ -47,7 +53,17 @@ def set_slow(pid: str, b: SlowIn, u: M.User = Depends(current_user), db: Session
     base = (p.edit or {}).get("fxBase") or p.media_url
     mf = db.get(M.MediaFile, str(base).split("/")[-1].split(".")[0])
     from .user_app import setting
+    if b.curve:
+        if not feature(db, u, "speedCurve"): raise HTTPException(404, "Not available")
+        if not mf or not mf.duration_sec: raise HTTPException(400, "This video's length isn't known yet. Try again in a moment")
     lim = setting(db, "limits.shortVideoMaxSec" if (p.canvas or {}).get("videoFormat") == "short" else "limits.postVideoMaxSec", u)
+    if b.curve:
+        from .render import curve_parts
+        c = b.curve.model_dump(); long = sum((e - s) / k for s, e, k in curve_parts(mf.duration_sec, c))
+        if lim and long > lim: raise HTTPException(400, f"That makes the video {round(long)} s, longer than the {lim} s allowed. Make the slow part shorter")
+        from .video_fx import set_effect
+        if not set_effect(db, p, u, "slowMagic", {"curve": c}): raise HTTPException(503, "Video rendering is turned off")
+        db.commit(); return {"slowMagic": p.edit["slowMagic"], "render": "queued", "seconds": round(long, 1)}
     if mf and mf.duration_sec:
         if b.start >= mf.duration_sec: raise HTTPException(400, f"Your video is {mf.duration_sec:g} s long: start inside it")
         longer = mf.duration_sec + (min(b.end, mf.duration_sec) - b.start) * max(0.0, 1 / b.factor - 1)
@@ -77,6 +93,11 @@ def apply(db: Session, p: M.Post, video: str, go) -> bool:
     from . import render
     out = video[:-4] + f"-sm{secrets.token_hex(3)}.mp4"
     try:
+        if isinstance(s.get("curve"), dict):
+            if not feature(db, author, "speedCurve"): return False
+            from .routes_uploads import probe_duration
+            c = Curve(**s["curve"]).model_dump(); go(render.build_speed_cmd(video, out, render.curve_parts(float(probe_duration(video) or 0) or 1.0, c), render.has_audio(video)))
+            os.replace(out, video); return True
         f = s.get("factor") if s.get("factor") in (0.25, 0.5, 1.5, 2.0) else 0.5
         go(render.build_slowmo_cmd(video, out, float(s.get("start") or 0), float(s.get("end") or 0), float(f), render.has_audio(video), s.get("ramp") is True))
         os.replace(out, video); return True

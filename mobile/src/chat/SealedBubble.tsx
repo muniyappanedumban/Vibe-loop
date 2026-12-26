@@ -14,7 +14,7 @@ const useOpened = (f: SealedFile) => { const [uri, setUri] = useState<string | n
 const wait = (uri: string | null | undefined) => uri === undefined ? $t('app.chat.SealedBubble.opening', 'Opening…') : $t('app.chat.SealedBubble.cant_open', 'Can’t be opened on this phone');
 function Note({ f, me }: { f: SealedFile; me: boolean }) {
   const uri = useOpened(f);
-  return uri ? <VoicePlayer uri={uri} me={me} durationSec={f.dur} /> : <Text style={{ color: me ? '#fff' : CC.ink }}>{wait(uri)}</Text>;
+  return uri ? <VoicePlayer uri={uri} me={me} durationSec={f.dur} wave={f.wave} /> : <Text style={{ color: me ? '#fff' : CC.ink }}>{wait(uri)}</Text>;
 }
 // The ending comes from the kind of file, never from the sender's name for it ("bill.pdf.apk" is saved as a .pdf).
 const ENDS: Record<string, string> = { 'application/pdf': 'pdf', 'text/plain': 'txt', 'application/msword': 'doc', 'application/vnd.ms-excel': 'xls', 'application/vnd.ms-powerpoint': 'ppt',

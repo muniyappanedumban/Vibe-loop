@@ -13,7 +13,7 @@ from .security import current_user
 router = APIRouter(tags=["games"])
 NS, LAST, FIRST, STEP = "ghist", 50, 1000, 32
 BASE["features"].setdefault("gameHistory", False); BASE["features"].setdefault("gameSkill", False)
-OWN = {"line3": "Three in a row", "guess": "Guess the number", "chain": "Word chain"}      # the chat games that aren't in the registry
+OWN = {"line3": "Three in a row", "guess": "Guess the number", "chain": "Word chain", "four": "Four in a row"}      # the chat games that aren't in the registry
 log = logging.getLogger("vibeloop.games")
 
 
@@ -29,6 +29,7 @@ def outcome(g: M.GameSession) -> tuple[set[str], bool] | None:
     st, pl = g.state or {}, list(g.players or []); res = st.get("result") or {}
     if res: return ({res["winner"]} if res.get("winner") else set()), bool(res.get("draw"))
     if st.get("winner"): return {st["winner"]}, False
+    if G.engine(g.game) in ("line3", "four"): return set(), all(x is not None for x in st.get("cells") or [None])      # a full board without a winner is a draw
     end = (st.get("log") or [{}])[-1]
     if G.engine(g.game) != "relay" or (end.get("m") or {}).get("end") is not True or end.get("by") not in pl: return set(), False
     by, claim = end["by"], (st.get("claim") or {}).get("winner")

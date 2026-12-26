@@ -6,7 +6,7 @@ import { useSession } from '../lib/api';
 import { uploadMedia } from '../lib/uploads';
 import type { PickedMedia } from '../lib/media';
 /** What can be sealed: a photo, a video, a voice note or a paper. */
-export type ToSeal = Omit<PickedMedia, 'kind'> & { kind: PickedMedia['kind'] | 'voice' | 'paper' };
+export type ToSeal = Omit<PickedMedia, 'kind'> & { kind: PickedMedia['kind'] | 'voice' | 'paper'; wave?: string };
 import { cleanMeta, maySeal, seal, unseal, type SealedFile } from './sealMediaCore';
 
 async function read(uri: string): Promise<Uint8Array> {
@@ -27,7 +27,7 @@ export async function sealAndUpload(m: ToSeal, onProgress?: (p: number) => void)
   const base = m.name.replace(/\.[^.]*$/, '').slice(0, 60) || 'media';
   const tmp = await keep(sealed, `${base}.vlenc`, 'application/octet-stream');
   try { const r = await uploadMedia(tmp, 'application/octet-stream', `${base}.vlenc`, onProgress);
-    return { url: r.url, key: encodeBase64(key), mime: m.mime, name: m.name, size: sealed.length, w: m.width, h: m.height, dur: m.durationSec };
+    return { url: r.url, key: encodeBase64(key), mime: m.mime, name: m.name, size: sealed.length, w: m.width, h: m.height, dur: m.durationSec, ...(m.wave ? { wave: m.wave } : {}) };
   } finally { if (Platform.OS === 'web') URL.revokeObjectURL(tmp); else try { const { File } = require('expo-file-system'); new File(tmp).delete(); } catch {} }
 }
 

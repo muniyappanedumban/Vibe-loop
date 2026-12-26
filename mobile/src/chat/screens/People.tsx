@@ -59,6 +59,7 @@ import { Mo } from '../../lib/motionKit';
 import { VibeMeterCard } from '../../components/OwnScores';
 import { TalkCardButton } from '../../components/VoiceBits';
 import { FriendCodeCard } from '../FriendCode';
+import { FriendRows } from '../../components/engines/FriendRows';
 import { VibeLinkCard } from '../VibeLinkCard';
 import { vibeCircleOn } from '../../lib/vibeModules';
 import { TownBoardCard } from '../TownBoard';
@@ -89,7 +90,7 @@ function FriendsFull({ navigation }: any) {
         : ask ? <CBtn small title={$t('app.chat.screens.PeopleSimple.request', 'Request')} onPress={() => person(p.id)} />
         : <CBtn small title={$t("app.chat.screens.People.add", "Add")} icon="plus" onPress={() => chat.friendRequest('@' + p.handle.replace(/^@/, '')).then(() => { show($t('app.chat.screens.People.sent', 'Friend request sent')); setSentN(n => n + 1); }).catch(e => show(e.message, true))} />}
         onPick={p => person(p.id)} /></Fx>
-      <FriendCodeCard show={show} />
+      <FriendCodeCard show={show} /><FriendRows navigation={navigation} />
       <VibeLinkCard show={show} navigation={navigation} />
       {circleOn ? <CCard style={{ marginBottom: S.md }}><CRow icon="friends" title={$t("app.screens.VibeCircle.title", "My Circle")} sub={$t("app.screens.VibeCircle.sub", "The friends you trust most")} onPress={() => navigation.navigate('VibeCircle')} /></CCard> : null}
       {besties.length ? (<><Text style={[ct.tiny, { marginBottom: S.sm }]}>{$t("app.chat.screens.People.besties", "Besties")}</Text>
