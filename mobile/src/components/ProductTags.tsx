@@ -12,6 +12,7 @@ import { Chip } from './UI';
 import { call, useSession } from '../lib/api';
 import { useFeature, useSwitch } from '../lib/config';
 import { showUrl } from '../lib/showUrl';
+import { PauseDoor } from './engines/live27/shop';
 import { plural } from '../lib/plural';
 
 export type TagProduct = { id: string; creatorId: string; title: string; price: { amount: number; currency: string; display: string }; mediaUrl: string | null; kind: string; demo: boolean; shop?: boolean; picture?: string | null; stock?: number | null; store?: { id: string; name: string } };
@@ -47,6 +48,7 @@ export function ProductTags({ postId, count, navigation, dark, by, onOpen }: { o
               <Text style={{ fontWeight: '800', color: noGreen('#0E7A4F') }}>{p.price.display}</Text>
             </Pressable>))}
           {earns ? <Pressable hitSlop={{ top: 10, bottom: 10, left: 12, right: 12 }} accessibilityRole="link" onPress={() => navigation.navigate('ShopCorner', { id: by!.id })}><Text style={{ color: dark ? 'rgba(255,255,255,0.9)' : C.inkSoft, fontSize: vfs(12) }}>{$t('app.components.ProductTags.earns', '{name} may earn when you buy this. See their corner').replace('{name}', by!.name)}</Text></Pressable> : null}
+          {items.length ? <PauseDoor post={postId} navigation={navigation} /> : null}
           {!items.length ? <Text style={{ color: C.inkSoft, fontSize: vfs(12) }}>{$t("app.components.ProductTags.these_products_are_no_longer_available", "These products are no longer available.")}</Text> : null}
         </View>)) : null}
     </View>

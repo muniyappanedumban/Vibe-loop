@@ -301,7 +301,9 @@ def recipes(diet: str | None = Query(None, max_length=8), region: str | None = Q
     e = may_see_energy(db, u)
     items = [x for x in checked_only(_all(db)) if (not diet or x["diet"] == diet) and (not region or x["region"].lower() == region.lower())
              and (not maxMinutes or x["minutes"] <= maxMinutes) and (not goal or goal in x["goals"])]
-    return {"items": [shown(x, e, full=False) for x in items], "diets": DIETS, "goals": GOALS, "regions": sorted({x["region"] for x in checked_only(_all(db)) if x["region"]})}
+    from .realtime import feature
+    names = feature(db, u, "fridgeLight") is True      # live engine: what goes into each, names only
+    return {"items": [{**shown(x, e, full=False), **({"has": [i["name"] for i in x["ingredients"]]} if names else {})} for x in items], "diets": DIETS, "goals": GOALS, "regions": sorted({x["region"] for x in checked_only(_all(db)) if x["region"]})}
 
 def _one(db: Session, slug: str) -> dict:
     r = db.get(M.KV, (RECIPE, slug)) if SLUG.match(slug) else None

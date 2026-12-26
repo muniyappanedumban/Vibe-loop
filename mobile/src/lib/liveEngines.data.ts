@@ -414,6 +414,345 @@ export const LIVE = {
     "by": 100
    }
   ]
+ },
+ "doorClock": {
+  "id": "race",
+  "own": [
+   {
+    "s": "doorClockCount",
+    "c": "c",
+    "t": "enum",
+    "def": "Time gone",
+    "options": [
+     "Time gone",
+     "Time left"
+    ]
+   }
+  ]
+ },
+ "partyBox": {
+  "id": "party",
+  "own": [
+   {
+    "s": "partyNight",
+    "c": "m",
+    "t": "enum",
+    "def": "Film night",
+    "options": [
+     "Film night",
+     "Birthday",
+     "Match day"
+    ]
+   },
+   {
+    "s": "partyPeople",
+    "c": "n",
+    "t": "int",
+    "def": 8,
+    "min": 2,
+    "max": 30,
+    "by": 1
+   },
+   {
+    "s": "partyDrinks",
+    "c": "dr",
+    "t": "int",
+    "def": 15,
+    "min": 5,
+    "max": 30,
+    "by": 10
+   },
+   {
+    "s": "partySnacks",
+    "c": "sn",
+    "t": "int",
+    "def": 100,
+    "min": 50,
+    "max": 200,
+    "by": 100
+   }
+  ]
+ },
+ "shopAisle": {
+  "id": "aisle",
+  "own": [
+   {
+    "s": "aisleDrift",
+    "c": "sp",
+    "t": "int",
+    "def": 50,
+    "min": 0,
+    "max": 150,
+    "by": 100
+   },
+   {
+    "s": "aisleNeon",
+    "c": "c",
+    "t": "enum",
+    "def": "Pink",
+    "options": [
+     "Pink",
+     "Blue",
+     "Lime"
+    ]
+   }
+  ]
+ },
+ "groupStreet": {
+  "id": "deal",
+  "own": [
+   {
+    "s": "streetSpeed",
+    "c": "sp",
+    "t": "int",
+    "def": 100,
+    "min": 30,
+    "max": 300,
+    "by": 100
+   }
+  ]
+ },
+ "fridgeLight": {
+  "id": "fridge",
+  "own": [
+   {
+    "s": "fridgeSpeed",
+    "c": "sp",
+    "t": "int",
+    "def": 100,
+    "min": 40,
+    "max": 200,
+    "by": 100
+   },
+   {
+    "s": "fridgeMissing",
+    "c": "mx",
+    "t": "int",
+    "def": 2,
+    "min": 0,
+    "max": 5,
+    "by": 1
+   }
+  ]
+ },
+ "cartBeat": {
+  "id": "beat",
+  "own": [
+   {
+    "s": "cartBeatSpeed",
+    "c": "b",
+    "t": "int",
+    "def": 104,
+    "min": 80,
+    "max": 140,
+    "by": 1
+   }
+  ]
+ },
+ "productDuel": {
+  "id": "duel",
+  "own": [
+   {
+    "s": "duelSpeed",
+    "c": "sp",
+    "t": "int",
+    "def": 100,
+    "min": 50,
+    "max": 200,
+    "by": 100
+   }
+  ]
+ },
+ "unboxMoment": {
+  "id": "unbox",
+  "own": [
+   {
+    "s": "unboxInside",
+    "c": "g",
+    "t": "enum",
+    "def": "Headphones",
+    "options": [
+     "Headphones",
+     "Camera",
+     "Helmet",
+     "Flowers"
+    ]
+   }
+  ]
+ },
+ "dishApart": {
+  "id": "apart",
+  "own": [
+   {
+    "s": "apartGap",
+    "c": "g",
+    "t": "int",
+    "def": 100,
+    "min": 50,
+    "max": 140,
+    "by": 100
+   },
+   {
+    "s": "apartTurn",
+    "c": "sp",
+    "t": "int",
+    "def": 40,
+    "min": 0,
+    "max": 100,
+    "by": 100
+   }
+  ]
+ },
+ "craveMap": {
+  "id": "crave",
+  "own": [
+   {
+    "s": "cravePull",
+    "c": "p",
+    "t": "int",
+    "def": 100,
+    "min": 40,
+    "max": 160,
+    "by": 100
+   },
+   {
+    "s": "craveVeg",
+    "c": "veg",
+    "t": "bool",
+    "def": false
+   }
+  ]
+ },
+ "surpriseDish": {
+  "id": "cloche",
+  "own": [
+   {
+    "s": "surpriseVeg",
+    "c": "veg",
+    "t": "bool",
+    "def": false
+   },
+   {
+    "s": "surpriseSteam",
+    "c": "st",
+    "t": "int",
+    "def": 100,
+    "min": 30,
+    "max": 150,
+    "by": 100
+   }
+  ]
+ },
+ "warmClock": {
+  "id": "heat",
+  "own": [
+   {
+    "s": "warmMinutes",
+    "c": "s",
+    "t": "int",
+    "def": 60,
+    "min": 30,
+    "max": 120,
+    "by": 1
+   }
+  ]
+ },
+ "kitchenCity": {
+  "id": "kitchens",
+  "own": [
+   {
+    "s": "citySpeed",
+    "c": "sp",
+    "t": "int",
+    "def": 70,
+    "min": 0,
+    "max": 200,
+    "by": 100
+   },
+   {
+    "s": "cityGlow",
+    "c": "sh",
+    "t": "enum",
+    "def": "Near",
+    "options": [
+     "Near",
+     "Fast"
+    ]
+   }
+  ]
+ },
+ "dishTable": {
+  "id": "susan",
+  "own": [
+   {
+    "s": "tableTurns",
+    "c": "fr",
+    "t": "int",
+    "def": 100,
+    "min": 40,
+    "max": 200,
+    "by": 100
+   }
+  ]
+ },
+ "flameDial": {
+  "id": "flame",
+  "own": [
+   {
+    "s": "flameDish",
+    "c": "d",
+    "t": "enum",
+    "def": "Ramen",
+    "options": [
+     "Ramen",
+     "Biryani",
+     "Momo"
+    ]
+   },
+   {
+    "s": "flameHeight",
+    "c": "h",
+    "t": "int",
+    "def": 100,
+    "min": 50,
+    "max": 150,
+    "by": 100
+   }
+  ]
+ },
+ "pauseShop": {
+  "id": "pause",
+  "own": [
+   {
+    "s": "pauseHold",
+    "c": "h",
+    "t": "int",
+    "def": 9,
+    "min": 4,
+    "max": 20,
+    "by": 10
+   }
+  ]
+ },
+ "hourMenu": {
+  "id": "hours",
+  "own": [
+   {
+    "s": "hourRain",
+    "c": "rain",
+    "t": "bool",
+    "def": false
+   },
+   {
+    "s": "hourRoom",
+    "c": "zm",
+    "t": "int",
+    "def": 125,
+    "min": 100,
+    "max": 160,
+    "by": 100
+   }
+  ]
  }
 } as const;
 export const CLIP = {"s": "liveClipSecs", "def": 5, "min": 2, "max": 10} as const;

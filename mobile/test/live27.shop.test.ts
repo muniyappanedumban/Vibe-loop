@@ -1,0 +1,45 @@
+import { test } from 'node:test'; import assert from 'node:assert/strict';
+import { albumOf, boxOf, cityOf, doorFacts, drawnOf, duelRounds, fitting, minuteOf, othersShares, pantry, pictureList, placeIn, sameThing, spiceOf, tableShares, warmFacts, warmNow } from '../src/lib/live27/shopReal';
+const step = (state: any, at: number) => ({ state, at });
+test('pictures: each once, a missing one leaves its thing without', () => {
+  const p = pictureList(['a', null, 'b', 'a', 'c'], 2); assert.deepEqual(p, { list: ['a', 'b'], at: [0, -1, 1, 0, -1] });
+  assert.deepEqual(albumOf([null, 'B']), { album: ['B', 'B'], to: [-1, 0] }); assert.deepEqual(albumOf([null]), { to: [-1] });
+  assert.equal(drawnOf('Onions, sliced'), ''.concat('f_L_onio')); assert.equal(drawnOf('Onion powder'), ''); assert.equal(drawnOf('Coconut milk'), ''); assert.equal(drawnOf('Eggplant'), ''); assert.equal(drawnOf('Rice'), '');
+});
+test('the door clock knows only what happened, and a time only from the store', () => {
+  const word = (s: any) => s.state; const f = doorFacts({ state: 'accepted', steps: [step('placed', 10), step('accepted', 20)], collect: null, times: null }, word)!;
+  assert.equal(f.steps.length, 5); assert.deepEqual(f.steps.map(s => s.at), [10, 20, null, null, null]); assert.ok(f.steps.every(s => s.about === null) && !f.over);
+  const t = doorFacts({ state: 'packed', steps: [step('placed', 10), step('packed', 30)], collect: null, times: { ready: { about: 25, at: 30, late: 0 }, picked: { about: 40, at: null, late: 0 }, arrive: { about: 60, at: null, late: 0 } } }, word)!; assert.deepEqual(t.steps.map(s => s.about), [null, null, 40, 60]);
+  const end = doorFacts({ state: 'cancelled', steps: [step('placed', 10), step('cancelled', 20)], collect: null, times: null }, word)!; assert.ok(end.over && end.steps.length === 2);
+  assert.equal(doorFacts({ state: 'placed', steps: [], collect: null, times: null }, word), null);
+});
+test('minutes since the kitchen: not before it is packed, not for one that was cancelled, not for hours', () => {
+  assert.equal(warmFacts({ state: 'accepted', steps: [step('placed', 1), step('accepted', 2)] }), null); assert.deepEqual(warmFacts({ state: 'picked_up', steps: [step('packed', 5), step('picked_up', 9)] }), { packed: 5, left: 9, here: null });
+  assert.equal(warmFacts({ state: 'came_back', steps: [step('packed', 5)] }), null); assert.ok(warmNow({ state: 'packed', steps: [step('packed', 5)] }, 1000)); assert.ok(!warmNow({ state: 'delivered', steps: [step('packed', 5)] }, 5 * 3_600_000));
+});
+test('two in the ring: only facts both have; the same is the same; a swap has no price round', () => {
+  const say = { price: 'P', stars: 'S', near: 'N', money: String, km: (n: number) => n.toFixed(1), star: (s: number) => String(s) }, a = { price: 100, stars: 4, reviews: 3, km: 1.01 }, b = { price: 90, stars: 4.5, reviews: 2, km: 1.02 };
+  assert.deepEqual(duelRounds(a, b, say).map(r => [r.name, r.w]), [['P', 1], ['S', 1], ['N', -1]]); assert.deepEqual(duelRounds(a, { ...b, stars: null, km: null }, say, false), []); assert.equal(duelRounds({ ...a, price: 90 }, b, say)[0].w, -1);
+});
+test('the town: every kitchen has its own square, and no time is made up', () => {
+  const s = Array.from({ length: 12 }, (_, i) => ({ id: `s${i}`, name: `K${i}`, lat: 12 + (i % 2) * 0.0001, lng: 78, km: i + 1 })), c = cityOf(s, id => (id === 's1' ? { from: 10, to: 20 } : null)); assert.equal(new Set(c.map(q => q.y * 16 + q.x)).size, 12); assert.ok(c.every(q => q.x >= 0 && q.x < 16 && q.y >= 0 && q.y < 16));
+  assert.ok(c[0].near! > c[11].near!); assert.equal(c[0].fast, null); assert.ok(c[1].fast! > 0); assert.deepEqual(cityOf([{ id: 'x', name: 'X', lat: null, lng: null, km: null }], () => null), []);
+});
+test('the table: the parts add up to the paisa, nobody pays for a dish nobody shares, under a rupee is not asked', () => {
+  const r = tableShares([{ name: 'Dosa', price: 10000, who: ['me', 'a', 'b'] }, { name: 'Tea', price: 500, who: [] }, { name: 'Water', price: 90, who: ['b'] }], ['me', 'a', 'b']); assert.deepEqual(r.of, { me: 3334, a: 3333, b: 3423 }); assert.equal(r.total, 10590); assert.equal(r.open, 500); assert.equal(r.of.me + r.of.a + r.of.b + r.open, r.total);
+  assert.deepEqual(othersShares({ me: 5, a: 99, b: 100, c: 0 }, 'me'), { shares: { b: 100 }, small: ['a'] });
+  const gone = tableShares([{ name: 'Dosa', price: 300, who: ['left', 'me'] }], ['me']); assert.equal(gone.of.me, 300);
+});
+test('the fridge: the same thing, not a word that is only in it', () => {
+  assert.ok(sameThing('Onion', 'Onions, sliced') && sameThing('tomato', 'Fresh tomatoes')); assert.ok(!sameThing('Milk', 'Coconut milk') && !sameThing('Rice', 'Rice flour') && !sameThing('', 'Salt'));
+  const R = [{ slug: 'b', title: 'B', has: ['Rice', 'Dal', 'Salt'] }, { slug: 'a', title: 'A', has: ['Rice', 'Salt'] }, { slug: 'z', title: 'Z', has: ['Fish'] }, { slug: 'n', title: 'N' }]; assert.deepEqual(fitting(R, ['Rice', 'Salt'], 1).map(f => [f.slug, f.miss]), [['a', []], ['b', ['Dal']]]); assert.deepEqual(fitting(R, ['Oil'], 5), []);
+  assert.deepEqual(pantry(R, 2), ['Rice', 'Salt']);
+});
+test('spice: only real levels, calm to fire', () => {
+  const c = (...n: string[]) => n.map((name, i) => ({ id: String(i), name })); assert.deepEqual(spiceOf(c('Extra spicy', 'Less spicy', 'Extra cheese', 'Medium')).map(x => x.name), ['Less spicy', 'Medium', 'Extra spicy']);
+  assert.deepEqual(spiceOf(c('Small', 'Medium', 'Large')), []); assert.deepEqual(spiceOf(c('Extra cheese', 'Less spicy')), []); assert.deepEqual(spiceOf(undefined), []);
+});
+test('what the page says is checked', () => {
+  assert.deepEqual(boxOf('can:12,chips:4,<b>:1,x:0,tub:9999'), [{ k: 'can', n: 12 }, { k: 'chips', n: 4 }]); assert.deepEqual(boxOf(4), []); assert.equal(placeIn(2, 2), null); assert.equal(placeIn(1.5, 9), null); assert.equal(placeIn('1', 9), null); assert.equal(placeIn(0, 1), 0);
+  assert.equal(minuteOf('07:30'), 450); assert.equal(minuteOf('25:00'), null); assert.equal(minuteOf('24:00'), 1439); assert.equal(minuteOf(null), null);
+});

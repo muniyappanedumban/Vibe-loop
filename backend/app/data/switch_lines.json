@@ -6260,5 +6260,22 @@
   "weekAura": {"name": "Your week as a glow", "line": "A person's last seven days as a glow: loud days burn, calm days breathe. Counted from their own messages and posts, for their eyes."},
   "livingTicket": {"name": "Shiny travel keepsake", "line": "A ticket saved in My tickets becomes a shiny card to tilt and tear. It says it is a keepsake, and the booking code is not on it."},
   "voiceSculpture": {"name": "Voice note as a shape", "line": "A voice note in a chat becomes a glowing shape that turns while it plays. For looking only."},
-  "photoTunnel": {"name": "Fly through a chat's photos", "line": "The newest photos of a chat, flown through month by month, inside the chat's own media page. For looking only."}
+  "photoTunnel": {"name": "Fly through a chat's photos", "line": "The newest photos of a chat, flown through month by month, inside the chat's own media page. For looking only."},
+  "doorClock": {"name": "Door clock", "line": "An order on its way as a clock: each step lights up when the shop or the driver really marks it."},
+  "partyBox": {"name": "Party in a box", "line": "Say how many people and what kind of night, and about the right amount of everything flies out of a box."},
+  "shopAisle": {"name": "Endless aisle", "line": "Walk through a neon street of real products from the shop. A tap puts one into the cart."},
+  "groupStreet": {"name": "Street deal", "line": "A group buy as a small street: one window lights up for each person who joined."},
+  "fridgeLight": {"name": "Fridge light", "line": "Tick what is at home, slide a light over the fridge and see which checked recipes fit it now."},
+  "cartBeat": {"name": "Cart beat", "line": "Each thing in the cart is an instrument, and together they play a small tune."},
+  "productDuel": {"name": "Two in the ring", "line": "Two products side by side, one round for each fact their shops give: price, stars, distance."},
+  "unboxMoment": {"name": "Unbox", "line": "Cut the tape with a finger and the present rises in light, with a photo of your own if you like."},
+  "dishApart": {"name": "Take it apart", "line": "A checked recipe pulled apart in the air. Leave parts out and put the rest on the shopping list."},
+  "craveMap": {"name": "Craving map", "line": "Put a finger between soft and crunchy, calm and fire, and a dish comes to you."},
+  "surpriseDish": {"name": "Lift the lid", "line": "Lift a silver lid and find a dish that a kitchen near you sells."},
+  "warmClock": {"name": "Since the kitchen", "line": "How many minutes ago the food of an order was packed, shown as a glow that fades."},
+  "kitchenCity": {"name": "Kitchen city", "line": "Fly over the town at night. Each glowing tower is a kitchen near you that is open now."},
+  "dishTable": {"name": "Group table", "line": "The shared bill of a group chat on a round table: choose who shares which dish, and each part counts itself."},
+  "flameDial": {"name": "Flame dial", "line": "Turn a flame to choose the spice of a dish. Your own photo can feel the heat too."},
+  "pauseShop": {"name": "Pause and look", "line": "The products tagged on a video, one at a time. Holding the button opens one."},
+  "hourMenu": {"name": "Hour menu", "line": "Turn a clock, and the room, the light and the dish change with the hour."}
 }

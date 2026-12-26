@@ -2,7 +2,7 @@
 
 A part goes placed -> accepted -> packed -> picked_up -> delivered; refused, cancelled and came_back are its other ends and turns. Who may do what is in MOVES, nowhere else.
 Nothing here takes money: a way to pay online is open only when vibeloop5's closed gateway part registers it in PAY, and paid() is called only from the verified payment path."""
-import logging, secrets
+import logging, re, secrets
 from datetime import datetime, timedelta
 from fastapi import HTTPException
 from sqlalchemy import and_, delete, func, or_, select, text, update
@@ -279,6 +279,7 @@ def proof(db: Session, part_id: str, step: str, urls: list[str], u: M.User) -> N
 
 
 # ---------------------------------------------------------------- what is shown
+COOKS = re.compile(r"food|kitchen|restaurant|cafe|bakery|sweet", re.I)      # a store whose kind says that it cooks
 class Around:
     """What lies around these parts, asked once for the whole list: lines, stores and their owners, drivers, the last problem, photos."""
     def __init__(self, db: Session, ps: list[P], me: M.User):
@@ -298,6 +299,7 @@ class Around:
         self.refunds = B.on(db, me, "shopRefundSteps")      # vibeloop8 UX: money back step by step (shop_pay.refund_steps)
         from .realtime import feature
         self.fails = feature(db, me, "shopFailReasons") is True      # vibeloop8 UX: the buyer reads why the driver brought it back
+        self.warm = feature(db, me, "warmClock") is True      # live engine: only the parts of a kitchen get the clock
         self.asks = {r.key: dict(r.value) for r in db.scalars(select(M.KV).where(M.KV.ns == ASK, M.KV.key.in_(ids or [""])))} if B.on(db, me, "shopCancelAsk") else None
 
 def part_json(db: Session, o: O, p: P, me: M.User, a: Around) -> dict:
@@ -308,7 +310,7 @@ def part_json(db: Session, o: O, p: P, me: M.User, a: Around) -> dict:
     lines = a.lines.get(p.id, []); s = a.stores[p.store_id]; j = a.jobs.get(p.id); d = a.people.get(j.driver_id) if j and j.driver_id else None; pr = a.problems.get(p.id)
     since = p.state_at if p.state == "delivered" else None; late = since is not None and M.now_ms() > since + (p.report_days or B.rule(db, "reportDays", s)) * B.DAY; away = a.away[s.id]
     tm = of_part(o, p, s, j, a.vehicles.get(j.driver_id) if j else None, a.cook.get(p.id)) if s.id in a.times and o.way != "outside" else None; there = tm["arrive"]["about"] if tm else None
-    return {"id": p.id, "store": {"id": s.id, "name": s.name, "chat": None if away else s.owner_id, "lat": s.lat, "lng": s.lng}, "state": p.state, "service": p.service, "reach": p.reach or None, "total": p.total or 0, "answerBy": p.answer_by,
+    return {"id": p.id, "store": {"id": s.id, "name": s.name, "chat": None if away else s.owner_id, "lat": s.lat, "lng": s.lng, **({"food": True} if getattr(a, "warm", False) and COOKS.search(s.kind or "") else {})}, "state": p.state, "service": p.service, "reach": p.reach or None, "total": p.total or 0, "answerBy": p.answer_by,
             "lines": [{"id": l.id, "productId": l.product_id, "variantId": l.variant_id or None, "name": l.name, "variant": l.variant or None, "picture": l.picture, "qty": l.qty, "price": l.price, "canReview": p.state == "delivered" and not l.review_id} for l in lines],
             "steps": [{"state": x["to"], "at": x["at"], **({"why": x["why"]} if x.get("why") and (x["who"] in "SA" or (x["who"] == "D" and x["to"] == "came_back" and getattr(a, "fails", False))) else {})} for x in p.steps or []], "collect": {"code": decrypt(p.collect_code), "until": None} if p.collect_code and p.state in ("accepted", "packed") else None,
             "driver": {"name": d.name.split(" ")[0], "minutes": max(1, round((there - M.now_ms()) / B.MIN)) if there and p.state == "picked_up" else None} if d and not gone_for(me, d) else None, "doorCode": decrypt(p.door_code) if p.door_code and p.state in ("packed", "picked_up") else None,
