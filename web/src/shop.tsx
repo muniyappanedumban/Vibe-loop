@@ -13,7 +13,7 @@ import { go } from './router';
 import { ReachPanel, takeOffer } from './adTools';
 import { easyReach } from './adToolsModel';
 import { easyBody, heldFor, holdMode, fromRaji, shows, span, DEVICES, type Area, type People, type RajiForm, type Times, type AdState, type Easy, type Options, type Part } from './shopModel';
-import { Field, FormError, Loading, notThere, useAction, useLoad } from './ui';
+import { ErrorBox, Field, FormError, Loading, notThere, useAction, useLoad } from './ui';
 
 export const loadOptions = () => api<Options>('/business/ads/options').catch(() => null);
 /** For a whole page: "switched off" and "could not be read" are two different things. */
@@ -76,7 +76,8 @@ function AreasPick({ areas, max, set, bg }: { areas: Area[]; max: number; set: (
 const BLANK: Easy = { line: '', photo: null, how: 'circle', circle: null, pins: '', budget: '', days: '7' };
 
 export function EasyAd({ adv }: { adv: Advertiser }) {
-  const o = useLoad(loadOptions, []);
+  const o = useLoad(readOptions, []);
+  if (o.error) return <ErrorBox error={o.error} retry={o.reload} />;      // not read is not the same as turned off
   if (o.loading) return <Loading rows={4} />;
   return shows(o.data, 'easy') ? <EasyForm adv={adv} o={o.data!} /> : <section className="page narrow" data-mscreen="EasyAd"><h1>This page is turned off</h1><p><a className="btn" href="#/campaigns/new">Make a campaign</a></p></section>;
 }

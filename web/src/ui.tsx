@@ -49,6 +49,10 @@ export function Gate<T>({ q, children }: { q: { data: T | null; error: ApiError 
   return q.data == null ? null : <div data-mscreen="Gate" style={{ display: 'contents' }}>{children(q.data)}</div>;
 }
 
+/** India's states for a picker. A list that did not come says so beside the picker and can be asked for again: an empty picker nobody can answer is a dead end. */
+export const StatesMissing = ({ q }: { q: { error: ApiError | null; loading: boolean; reload: () => void } }) => q.error && !q.loading
+  ? <span className="small" role="alert">The list of states did not come. <button type="button" className="btn btn--link" onClick={q.reload}>Try again</button></span> : null;
+
 /** Runs an action with busy + error state; returns true on success. */
 export function useAction() {
   const [busy, setBusy] = useState(false);

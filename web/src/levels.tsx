@@ -16,6 +16,8 @@ type All = { c: Report; groups: Group[]; ads: Creative[] };
 export function Levels({ id, adv }: { id: string; adv: Advertiser }) {
   const q = useLoad<All>(async () => { const [c, g, a] = await Promise.all([api<Report>(`/business/campaigns/${id}/report`), api<{ groups: Group[] }>(`/business/campaigns/${id}/groups`), api<Creative[] | { creatives: Creative[] }>(`/business/campaigns/${id}/creatives`)]);
     return { c, groups: g.groups, ads: Array.isArray(a) ? a : a.creatives ?? [] }; }, [id]);
+  // 404: the campaign is gone, or ad groups are switched off. Asking again would answer the same, so the way on is the campaign.
+  if (q.error?.status === 404) return <section className="page narrow"><h1>No ad groups here</h1><p className="muted">This part is switched off, or the campaign was removed.</p><p className="row"><a className="btn" href={`#/campaigns/${id}`}>Back to the campaign</a><a className="btn" href="#/campaigns">All campaigns</a></p></section>;
   return <Gate q={q}>{d => <Board key={id} d={d} adv={adv} />}</Gate>;
 }
 

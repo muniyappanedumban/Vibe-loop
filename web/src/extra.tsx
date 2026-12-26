@@ -18,7 +18,7 @@ import { anyone, nextKm, noTimes, peopleOf, peopleOut, type People, shows, times
 import type { MapBg } from './mapMath';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { api, ApiError, download, getRefresh, getToken, mediaSrc, num, rupees, saveBlob, setToken, toCsv, WEB_APP_URL, type Campaign, type Report } from './api';
-import { Empty, ErrorBox, Field, FormError, Gate, Loading, Stat, Status, statusOf, useAction, useLoad } from './ui';
+import { Empty, ErrorBox, Field, FormError, Gate, Loading, Stat, StatesMissing, Status, statusOf, useAction, useLoad } from './ui';
 
 export const missing = (e: unknown) => e instanceof ApiError && (e.status === 404 || e.status === 405);
 const optional = <T,>(p: Promise<T>) => p.catch(e => { if (missing(e)) return null; throw e; });
@@ -327,7 +327,7 @@ function PolygonPicker({ g, set, bg }: { bg?: MapBg | null; g: ExtraTargeting['p
 /** One search box for states, PIN codes and places (owner 28 Nov): pick one or several, include or exclude, shown as chips.
  *  Codes still go to the same zone fields (states / pins / excludeStates / excludePins), so nothing changes on the server. */
 function LocationPanel({ x, set, radiusOn: rOn, km: [kMin, kMax] }: { x: ExtraTargeting; set: (x: ExtraTargeting) => void; radiusOn: boolean; km: [number, number] }) {
-  const st = useLoad(() => api<{ code: string; name: string }[]>('/geo/states').catch(() => []), []);
+  const st = useLoad(() => api<{ code: string; name: string }[]>('/geo/states'), []);
   const [q, setQ] = useState(''); const [pin, setPin] = useState<{ pin: string; district: string | null; state: { name: string } | null } | null>(null);
   const [places, setPlaces] = useState<{ name: string; address: string; lat: number; lng: number }[]>([]); const [multi, setMulti] = useState(true); const [busy, setBusy] = useState(false);
   const l = (v: string) => v.split(',').map(t => t.trim()).filter(Boolean);
@@ -355,7 +355,7 @@ function LocationPanel({ x, set, radiusOn: rOn, km: [kMin, kMax] }: { x: ExtraTa
     <fieldset data-mscreen="LocationPanel" className="field loc">
       <legend className="field__label">Where <span className="muted small">(optional — leave empty for all of India)</span></legend>
       <div className="row"><label className="check"><input type="radio" checked={!multi} onChange={() => setMulti(false)} /> One place</label><label className="check"><input type="radio" checked={multi} onChange={() => setMulti(true)} /> Several places</label></div>
-      <input className="loc__search" value={q} onChange={e => search(e.target.value)} placeholder="Search a state, city, area or 6-digit PIN code" aria-label="Search location" />
+      <input className="loc__search" value={q} onChange={e => search(e.target.value)} placeholder="Search a state, city, area or 6-digit PIN code" aria-label="Search location" /><StatesMissing q={st} />
       {(stHits.length > 0 || pin || places.length > 0 || busy || said) && <ul className="loc__hits" role="listbox">
         {stHits.map(s => <li key={s.code}><span><b>{s.name}</b> <span className="muted small">state / UT</span></span><span><button type="button" className="btn btn--sm" onClick={() => add('states', s.code)}>Include</button><button type="button" className="btn btn--link" onClick={() => add('excludeStates', s.code)}>Exclude</button></span></li>)}
         {pin && <li><span><b>{pin.pin}</b> <span className="muted small">{pin.district ?? ''}{pin.state ? `, ${pin.state.name}` : ''}</span></span><span><button type="button" className="btn btn--sm" onClick={() => add('pins', pin.pin)}>Include</button><button type="button" className="btn btn--link" onClick={() => add('excludePins', pin.pin)}>Exclude</button></span></li>}

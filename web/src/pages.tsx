@@ -37,7 +37,7 @@ import { MOTION_KEY, applyMotion } from './motion/runtime';
 import { BUCKETS, audienceText, bucketStep, type Audience } from './audience';
 import { deviceName, endsHere, sortSessions, type Ses } from './sessions';
 import { goalsOffered, isGoalResults, canArchive, goalHint, goalLabel, pkgSummary, resultView, returnView, type GoalResults, type Pkg } from './goals';
-import { addressProblem, countriesLabel, INDIA_ONLY, notOnlyIndia, indianMobile, isPin, joinAddress, taxIdProblem, type IndianAddress } from './india';
+import { addressProblem, birthText, countriesLabel, INDIA_ONLY, notOnlyIndia, indianMobile, isPin, joinAddress, taxIdProblem, type IndianAddress } from './india';
 import {
   api, ApiError, download, CATEGORIES, CTAS, FORMATS, TEXT_STYLES, PLACEMENTS, PLACE_LABEL, HUSH_PLACEMENTS, WEB_APP_URL, day, fromIstInput, mediaSrc, uploadMedia, num, rupees, saveBlob, setToken, toCsv, toIstInput, when,
   type Advertiser, type Billing, type Campaign, type Creative, type Invoice, type Lead, type Report,
@@ -48,7 +48,7 @@ import { STAGES, STAGE_LABEL, canSetStage, hasStages, stageError, stageOf, stage
 import { dailyRows } from './csv';
 import { LookPicker } from './looks';
 import { SizeGuide, CaptionChecks, readAsDataUrl, type SizeKey } from './creativeTools';
-import { AlertLogo, CopyButton, Empty, ErrorBox, Field, FormError, Gate, Loading, Stat, Status, statusOf, useAction, useLoad } from './ui';
+import { AlertLogo, CopyButton, Empty, ErrorBox, Field, FormError, Gate, Loading, Stat, StatesMissing, Status, statusOf, useAction, useLoad } from './ui';
 import { BRAND_STOP, GUIDE, clampStop, findStop, guideLabel, guideOn } from './guide21';
 import { TargetingExtra, emptyExtra, extraToTargeting, type ExtraTargeting } from './extra';
 import { go, useRoute } from './router';
@@ -139,7 +139,9 @@ const EMPTY_ADV = { businessName: '', legalName: '', email: '', phone: '', categ
 export function Onboard({ done }: { done: () => void }) {
   const [f, setF] = useState(EMPTY_ADV); const a = useAction();
   const [addr, setAddr] = useState<IndianAddress>({ line: '', city: '', state: '', pin: '' });
-  const states = useLoad(() => api<{ code: string; name: string }[]>('/geo/states').catch(() => []), []);
+  const states = useLoad(() => api<{ code: string; name: string }[]>('/geo/states'), []);
+  // Business accounts are for adults. A person whose date of birth is missing gives it here, once; before, the page only said "Edit profile", which this website does not have.
+  const birth = useLoad(() => api<{ canSet: boolean }>('/me/birth-date').catch(() => null), []), [born, setBorn] = useState(''), needsBirth = birth.data?.canSet === true;
   const simple = useSimple(); const [whole, setWhole] = useState(false); const short = simple && !whole;
   const set = (k: keyof typeof EMPTY_ADV) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const phone = indianMobile(f.phone), taxErr = taxIdProblem(f.taxId), addrErr = addressProblem(addr);
@@ -150,7 +152,12 @@ export function Onboard({ done }: { done: () => void }) {
       <form className="card grid2" onSubmit={e => { e.preventDefault(); a.run(async () => {
         const first = short ? firstFormProblem(f, addr.city, phone) : null; if (first) throw new Error(first);
         if (phone === null) throw new Error('Enter a 10-digit Indian mobile number.');
-        if (taxErr) throw new Error(taxErr); if (addrErr) throw new Error(addrErr);
+        if (taxErr) throw new Error(taxErr); if (!short && addrErr) throw new Error(addrErr);      // the short form asks for the town only
+        if (needsBirth) {
+          if (!born) throw new Error('Enter your date of birth. Business accounts are for adults.');
+          if (!await ask(`Is ${birthText(born)} your date of birth? It can be set once.`, 'Yes, it is right')) return;
+          await api('/me/birth-date', { method: 'PUT', body: { birthDate: born } }); birth.reload();
+        }
         await api('/business/account', { method: 'POST', body: { ...f, category: f.category || undefined, phone, taxId: f.taxId.trim().toUpperCase(), address: joinAddress(addr) } }); done(); }); }}>
         <Field label="Business name *"><input value={f.businessName} onChange={set('businessName')} required minLength={2} maxLength={120} /></Field>
         {short ? null : <Field label="Legal name"><input value={f.legalName} onChange={set('legalName')} maxLength={160} /></Field>}
@@ -160,10 +167,11 @@ export function Onboard({ done }: { done: () => void }) {
         {short ? null : <Field label="Website" hint="https:// only"><input type="url" value={f.website} onChange={set('website')} pattern="https://.*" /></Field>}
         {short ? null : <Field label="Address"><input value={addr.line} onChange={e => setAddr({ ...addr, line: e.target.value })} maxLength={200} autoComplete="street-address" /></Field>}
         <Field label="City or town"><input value={addr.city} onChange={e => setAddr({ ...addr, city: e.target.value })} maxLength={60} autoComplete="address-level2" /></Field>
-        {short ? null : <Field label="State or union territory"><select value={addr.state} onChange={e => setAddr({ ...addr, state: e.target.value })}><option value="">Choose…</option>{(states.data ?? []).map(s => <option key={s.code} value={s.name}>{s.name}</option>)}</select></Field>}
+        {short ? null : <Field label="State or union territory"><select value={addr.state} onChange={e => setAddr({ ...addr, state: e.target.value })}><option value="">Choose…</option>{(states.data ?? []).map(s => <option key={s.code} value={s.name}>{s.name}</option>)}</select><StatesMissing q={states} /></Field>}
         {short ? null : <Field label="PIN code" hint={addr.pin && !isPin(addr.pin) ? '6 digits' : undefined}><input inputMode="numeric" autoComplete="postal-code" value={addr.pin} onChange={e => setAddr({ ...addr, pin: e.target.value.replace(/\D/g, '').slice(0, 6) })} aria-invalid={!!addr.pin && !isPin(addr.pin)} /></Field>}
         {short ? null : <Field label="GSTIN or PAN" hint={taxErr ?? undefined}><input value={f.taxId} onChange={set('taxId')} maxLength={15} aria-invalid={!!taxErr} style={{ textTransform: 'uppercase' }} /></Field>}
         {short ? null : <Field label="Authorised representative"><input value={f.representative} onChange={set('representative')} maxLength={120} /></Field>}
+        {needsBirth ? <Field label="Your date of birth *" hint="Only LoopVib sees it. It can be set once."><input type="date" value={born} max={new Date().toISOString().slice(0, 10)} min="1900-01-01" onChange={e => setBorn(e.target.value)} required /></Field> : null}
         <div className="span2"><FormError err={a.err} /><button className="btn btn--primary" disabled={a.busy}>{a.busy ? 'Creating…' : short ? 'Start' : 'Create business account'}</button>{short ? <button type="button" className="btn btn--link" onClick={() => setWhole(true)}>Fill in everything now</button> : null}</div>
       </form>
     </section>
