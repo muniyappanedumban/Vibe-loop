@@ -178,6 +178,27 @@ def test_real_numbers_for_every_staff_answer_that_can(client, riya, admin, on, m
     assert real("video-flash-guard") == 404
     monkeypatch.setattr(R, "user_perms", lambda db, a: {"config.read"}); assert real("admin-the-day-in-sentences") == 403 and real("admin-forgotten-switches") == 200 and client.get("/admin/handy", headers=admin).json()["real"] == ["admin-before-you-press", "admin-forgotten-switches"]
 
+def test_the_staff_numbers_count_the_right_rows(client, riya, admin, on, rows):
+    from app.models_shop_drivers import ShopJob as J
+    client.post("/admin/handy/all", headers=admin, json={"on": True, "reason": "open every part"}); get = lambda i: client.get(f"/admin/handy/{i}/real", headers=admin).json()      # noqa: E731
+    now, me = M.now_ms(), client.get("/me", headers=riya).json()["id"]; boss = client.get("/me", headers=admin).json()["id"]
+    q0, turns0 = get("admin-honest-waiting-time")["v"]["q"], get("move-whose-turn-to-earn")["v"].get("a", "")
+    pid = rows(post(me))[0]; tick = lambda n, **kw: M.Ticket(code=f"HX{n}", reporter_id=me, **{"category": "payment", "at": now, **kw})      # noqa: E731
+    rows(tick(1), tick(2, category="grievance"), tick(3, priority="urgent", at=now - DAY), tick(4, status="closed"))
+    rows(M.Report(reporter_id=me, target=pid, reason="A threat to kill"), M.Report(reporter_id=me, target=boss, reason="handy: about the reader", at=now - 900 * DAY))
+    assert get("admin-honest-waiting-time")["v"]["q"] == q0 + 2      # the desk's own kinds only, open ones only
+    a = get("admin-shift-notes")["v"]["a"]; assert "Help request HX3 payment 24 3" in a and "Report: post 0 3" in a and "21600" not in a and "HX4" not in a
+    job = lambda n, **kw: J(order_ref=f"handy{n}", work="stores", driver_id=me, pay_paise=64_000, at=now - 2 * 3_600_000, over_at=now, **{"state": "delivered", **kw})      # noqa: E731
+    rows(job(1, state="cancelled")); assert get("move-whose-turn-to-earn")["v"].get("a", "") == turns0
+    rows(job(2)); a = get("move-whose-turn-to-earn")["v"]["a"]; assert "Driver A " in a and " 640 2.0" in a and "Driver 1" not in a
+    who = lambda h, **kw: M.User(id=M.nid("u"), email=f"{h[1:]}@example.com", password_hash="x", handle=h, name="H", **{"created_at": now, "verified": True, **kw})      # noqa: E731
+    rows(who("@handyreal", badge=True, created_at=now - 90 * DAY), who("@handyrea1", verified=False)); assert get("safe-look-alike-names")["v"].get("b") != "handyrea1"      # sign-up never finished
+    rows(who("@handyr3al")); assert get("safe-look-alike-names")["v"] == {"a": "handyreal", "b": "handyr3al"}
+    assert " have none open" in get("group-even-helper-desk")["from"] and "the days since the last change" in get("admin-forgotten-switches")["from"]
+
+def test_a_box_never_ends_in_half_a_row():
+    a, cut = R._said(["abcd"] * 10, ", ", 20); assert a == "abcd, abcd, abcd" and cut == " The first 3 of 10 are shown." and R._said(["x"]) == ("x", "")
+
 def test_a_search_of_one_person_is_never_shown_to_staff(client, admin, on):
     put(client, admin, "web-searches-without-an-answer")
     from app.search_ux import SearchLog as Q
