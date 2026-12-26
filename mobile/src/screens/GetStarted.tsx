@@ -6,7 +6,7 @@
 import { t as $t } from '../lib/config';
 import { pushAnswered, registerPush } from '../lib/push';
 import { catalogOn, itemId } from '../lib/catalog10k';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Avatar, Row, LoadError, useToast } from '../components/UI';
@@ -51,7 +51,7 @@ export function GetStarted({ navigation }: any) {
     if (!online()) { setErr($t('app.screens.GetStarted.sign_in_first', 'Sign in to set up your account.')); return; }
     setErr(null);
     call<Ob>('GET', '/onboarding').then(r => {
-      setOb(r); setPicked(r.interests ?? []); setPreset(r.preset ?? 'balanced');
+      setOb(r); setPicked(r.interests ?? []); setPreset(r.preset ?? null);      // null: the person's own mix. Nothing is picked for them, or Continue would open a private account
       const mine = ORDER.filter(x => r.steps.includes(x) && (x !== 'vibeQuiz' || (r.quiz?.length ?? 0) >= 3) && (x !== 'privacy' || (r.presets?.length ?? 0) > 0));
       setSteps(mine);
       if (!mine.length) setErr($t('app.screens.GetStarted.nothing_to_set_up', 'Nothing to set up right now.')); else setStep(mine.includes(r.step as Step) ? (r.step as Step) : mine[0]);
@@ -59,16 +59,19 @@ export function GetStarted({ navigation }: any) {
   };
   useEffect(load, []);
   const [steps, setSteps] = useState<Step[]>([]); const [ans, setAns] = useState<Record<string, string>>({});
-  const [vibe, setVibe] = useState<{ title: string; blurb: string } | null>(null); const [preset, setPreset] = useState('balanced');
-  const [dial, setDial] = useState<{ friends: number; hype: number }>({ friends: 0.5, hype: 0.5 });
+  const [vibe, setVibe] = useState<{ title: string; blurb: string } | null>(null); const [preset, setPreset] = useState<string | null>(null);
+  const [dial, setDial] = useState<{ friends: number; hype: number }>({ friends: 0.5, hype: 0.5 }); const dialMine = useRef(false);      // changed here (a chip or the quiz): only then is it saved
+  // the person's own dial is shown first; Continue without a tap changes nothing
+  useEffect(() => { if (step !== 'feedPrefs' || dialMine.current) return; call<any>('GET', '/me/feed-dial').then(d => { if (!dialMine.current) setDial({ friends: d?.friends ?? 0.5, hype: d?.hype ?? 0.5 }); }).catch(() => {}); }, [step]);
   const next = async (from: Step) => { const i = steps.indexOf(from); const n = steps[i + 1]; if (!n) return finish(); void progress({ step: n }); setStep(n); };      // the place is saved behind the page: a slow line never holds the next step up
   const run = async (fn: () => Promise<void>) => { setBusy(true); try { await fn(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const saveQuiz = () => run(async () => {
     const r = await call<{ vibe: { title: string; blurb: string }; interests: string[]; feedDial: { friends: number; hype: number } }>('POST', '/onboarding/quiz', { answers: ans });
-    setVibe(r.vibe); setPicked(r.interests ?? picked); if (r.feedDial) setDial(r.feedDial);
+    setVibe(r.vibe); setPicked(r.interests ?? picked);
+    if (r.feedDial && (ans.pace || ans.circle)) { const mine = await call<any>('GET', '/me/feed-dial').catch(() => null); if (mine) { dialMine.current = true; setDial({ friends: ans.circle ? r.feedDial.friends : mine.friends ?? 0.5, hype: ans.pace ? r.feedDial.hype : mine.hype ?? 0.5 }); } }      // only what was answered moves the dial
   });
-  const savePreset = () => run(async () => { await call('POST', '/me/privacy-preset', { preset }); await next('privacy'); });
-  const saveDial = () => run(async () => { const d = await call<any>('GET', '/me/feed-dial').catch(() => ({})); await call('PUT', '/me/feed-dial', { ...d, friends: dial.friends, hype: dial.hype }); await next('feedPrefs'); });
+  const savePreset = () => run(async () => { if (preset && preset !== ob?.preset) await call('POST', '/me/privacy-preset', { preset }); await next('privacy'); });
+  const saveDial = () => run(async () => { if (dialMine.current) { const d = await call<any>('GET', '/me/feed-dial'); await call('PUT', '/me/feed-dial', { ...d, friends: dial.friends, hype: dial.hype }); } await next('feedPrefs'); });
   const [sugErr, setSugErr] = useState<string | null>(null);
   const loadSug = () => { setSugErr(null); call<Sug[]>('GET', '/onboarding/suggestions?limit=12').then(r => { setSug(r); setSel(r.filter(x => !x.private).slice(0, 5).map(x => x.user.id)); }).catch((e: any) => setSugErr(e?.message || 'Could not load suggestions')); };
   useEffect(() => { if (step === 'follow' && !sug) loadSug(); }, [step]);
@@ -91,7 +94,7 @@ export function GetStarted({ navigation }: any) {
   const toggle = (arr: string[], v: string, max = 99) => (arr.includes(v) ? arr.filter(x => x !== v) : arr.length >= max ? arr : [...arr, v]);
   return (
     <View style={{ flex: 1 }}><Screen key={step /* each step begins at its top, not where the last one was scrolled to */}>
-      <Header title={$t("app.screens.GetStarted.get_started", "Get started")} sub={steps.length > 1 ? `Step ${steps.indexOf(step) + 1} of ${steps.length}` : 'Quick setup'} />
+      <Header title={$t("app.screens.GetStarted.get_started", "Get started")} sub={steps.length > 1 ? `Step ${steps.indexOf(step) + 1} of ${steps.length}` : 'Quick setup'} onBack={steps.indexOf(step) > 0 ? () => setStep(steps[steps.indexOf(step) - 1]) : undefined} />
       <MyShortId onCopied={() => show($t('app.screens.GetStarted.id_copied', 'ID copied'))} />
       <StepArt step={step} />
       {err ? <LoadError msg={err} onRetry={load} /> : !ob ? <SkeletonCard media={false} /> : step === 'vibeQuiz' ? (vibe ? (<>
@@ -111,6 +114,7 @@ export function GetStarted({ navigation }: any) {
         <Text style={[T.h3, { marginBottom: 6 }]}>{$t("app.screens.GetStarted.how_open_do_you_want_to_be", "How open do you want to be?")}</Text>
         <Text style={[T.small, { marginBottom: S.md }]}>{$t("app.screens.GetStarted.one_tap_sets_your_profile_messages_and_c", "One tap sets your profile, messages and calls. You can change each one later in Settings.")}</Text>
         {ob.presets!.map(x => <Card key={x.id} style={{ marginBottom: 8, borderWidth: 2, borderColor: preset === x.id ? C.violet : 'transparent' }} onPress={() => setPreset(x.id)}><Row icon={preset === x.id ? 'check' : 'lock'} title={x.label} sub={x.blurb} /></Card>)}
+        {preset ? null : <Text style={T.small}>{$t("app.screens.GetStarted.keep_mine", "You have your own mix now. It stays as it is unless you choose one here.")}</Text>}
         <Btn title={busy ? 'Saving…' : 'Continue'} icon="check" disabled={busy} style={{ marginTop: S.md }} onPress={savePreset} />
       </>) : step === 'notifications' ? (<>
         {/* EM-17-013: say why before the phone's own permission prompt appears; skipping is fine */}
@@ -124,7 +128,7 @@ export function GetStarted({ navigation }: any) {
         {([['friends', 'Posts from people you follow'], ['hype', 'Trending and new creators']] as const).map(([k, label]) => (
           <Card key={k} style={{ marginBottom: 8 }}>
             <Text style={[T.h3, { marginBottom: 8 }]}>{label}</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{LEVELS.map(l => <Chip key={l.l} label={l.l} active={Math.abs(dial[k] - l.v) < 0.17} onPress={() => setDial(d => ({ ...d, [k]: l.v }))} />)}</View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{LEVELS.map(l => <Chip key={l.l} label={l.l} active={Math.abs(dial[k] - l.v) < 0.17} onPress={() => { dialMine.current = true; setDial(d => ({ ...d, [k]: l.v })); }} />)}</View>
           </Card>))}
         <Btn title={busy ? 'Saving…' : 'Continue'} icon="check" disabled={busy} style={{ marginTop: S.md }} onPress={saveDial} />
       </>) : step === 'interests' ? (<>

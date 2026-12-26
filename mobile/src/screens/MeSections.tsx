@@ -59,6 +59,7 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
     { route: 'SkillPairs', label: 'Skill swap pairs', sub: 'Teach one thing, learn another', icon: 'bulb', needs: 'skillPairs' },
     { route: 'YourActivity', label: 'Your activity', sub: 'Your likes and comments, and take back many at once', icon: 'clock', needs: 'yourActivity' },
     { route: 'PrivateLink', label: 'Open a private link', sub: 'A Drop someone shared with you', icon: 'link', needs: 'privateShareLinks' },
+    { route: 'MyLinks', label: 'My links', sub: 'Read later, short links, is a link safe', icon: 'link', needs: 'readLater|shortLinks|linkCardStyle|deadLinks|rjiLinkCheck' },
     { route: 'TravelHome', label: 'Travel', sub: 'Map, petrol, hospitals, rental and more', icon: 'compass', needs: 'travelHome' },
     { route: 'TravelList', label: 'Travel list', sub: 'Places you want to see', icon: 'pin', needs: 'travelList' },
     { route: 'CityMap', label: 'City view', sub: 'Public places on a map', icon: 'layers', needs: 'travelMap' },
@@ -117,6 +118,7 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
     { route: 'BizChatTools', label: 'Business chat tools', sub: 'Greeting, away, replies, labels, broadcasts', icon: 'chat', needs: 'bizGreeting|bizAway|bizReplies|bizLabels|bizStats|bizBroadcast|bizCatalog|bizBooking' },
     { route: 'BizOrders', label: 'Orders and bookings', sub: 'With businesses you chat with, and from your customers', icon: 'shop', needs: 'bizCatalog|bizBooking' },
     { route: 'Starred', label: 'Star Box', sub: 'Starred messages', icon: 'star' }, { route: 'Outbox', label: 'Outbox', sub: 'Messages waiting to send', icon: 'send' },
+    { route: 'MyLinks', label: 'My links', sub: 'Read later, short links, is a link safe', icon: 'link', needs: 'readLater|shortLinks|linkCardStyle|deadLinks|rjiLinkCheck' },
     { route: 'CallLog', label: 'Ring Log', sub: 'Your calls', icon: 'clock', needs: 'calls' },
     { route: 'MakeSpace', label: 'Make space', sub: 'Same photo twice, blurred photos, big videos', icon: 'trash', needs: 'spaceSaver' }] },
   { key: 'hush-privacy', label: 'Privacy & security', icon: 'shield', module: 'chat', rows: [

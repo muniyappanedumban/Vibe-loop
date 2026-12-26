@@ -5,6 +5,7 @@ import { Text, View } from 'react-native';
 import { call, online } from '../lib/api';
 import { same, scope } from '../lib/accountScope';
 import { t as $t, useConfig } from '../lib/config';
+import { nextStep } from '../lib/nextStep';
 import { vibeBridgeOn, vibeCircleOn, vibeSphereOn } from '../lib/vibeModules';
 import { Btn, Header, LoadState, Row, Screen, Toggle, useToast } from '../components/UI';
 import { chat, useChat } from '../chat/useChat';
@@ -33,7 +34,7 @@ export function VibeSphere({ navigation }: any) {
       {d.friends ? <Row icon="pin" title={$t("app.screens.VibeSphere.friends", "Friends on the map")} sub={n ? $t("app.screens.VibeSphere.sharing", "{n} sharing their place with you now").replace('{n}', String(n)) : $t("app.screens.VibeSphere.nobody", "Nobody is sharing their place with you now")} onPress={() => navigation.navigate('Orbit')} /> : null}
       {d.hoods ? <><Head>{$t("app.screens.VibeSphere.hoods", "Your Hoods")}</Head>
         {d.hoods.length ? d.hoods.map(h => <Row key={h.id} icon="users" title={h.name} sub={$t("app.screens.VibeSphere.hood_line", "Members: {m}. New posts today: {p}").replace('{m}', String(h.members)).replace('{p}', String(h.postsToday))} onPress={() => navigation.navigate('TownRoom', { id: h.id })} />)
-          : <Text style={T.small}>{$t("app.screens.VibeSphere.no_hoods", "You haven't joined a Hood yet.")}</Text>}</> : null}
+          : <LoadState empty={$t("app.screens.VibeSphere.no_hoods", "You haven't joined a Hood yet.")} {...nextStep({ route: 'Towns', title: $t('app.next.hoods', 'Find a Hood') })} />}</> : null}
       {d.places.active ? <><Head>{$t("app.screens.VibeSphere.places", "Active places")}</Head>
         {d.places.active.length ? d.places.active.map(p => <Row key={p.place} icon="compass" title={p.place} sub={$t("app.screens.VibeSphere.people", "{n} people posted Blinks in the last day").replace('{n}', String(p.people))} onPress={() => navigation.navigate('PlaceBlinks', { name: p.place })} />)
           : <Text style={T.small}>{$t("app.screens.VibeSphere.quiet", "No place is busy enough to show today.")}</Text>}</> : null}

@@ -12,7 +12,7 @@ import { useShallow } from 'zustand/react/shallow';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { seal as sealCache, open as openCache, forget as forgetCacheKey } from './cacheSeal';
 import { starredAllPath } from './starRules';
-import { call, online, useSession, ApiError, onForgetAccount } from '../lib/api';
+import { call, keepName, online, useSession, ApiError, onForgetAccount } from '../lib/api';
 onForgetAccount(id => { forgetCacheKey(id).catch(() => {}); });   // L1512: every way out of an account takes its cache key (a sealed cache left behind can't be read)
 import { enqueue, flush, isNetworkError, onSent, outGate, useOutbox } from '../lib/outbox';
 import { textsWaiting } from '../lib/outOrder';
@@ -313,7 +313,7 @@ export const chat = {
   async search(q: string, convId?: string, f: { sender?: string; since?: number; type?: string } = {}) {
     const extra = Object.entries(f).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => `&${k}=${encodeURIComponent(String(v))}`).join('');
     return wrap(call<Msg[]>('GET', `/search/messages?q=${encodeURIComponent(q)}${convId ? `&convId=${encodeURIComponent(convId)}` : ''}${extra}`)); },
-  async saveProfile(p: Partial<Profile>) { const r = await wrap(call<Profile>('PATCH', '/me/profile', p)); set(s => ({ profile: r, ...got(s, 'profile') })); return r; },
+  async saveProfile(p: Partial<Profile>) { const r = await wrap(call<Profile>('PATCH', '/me/profile', p)); set(s => ({ profile: r, ...got(s, 'profile') })); keepName(r as any); return r; },
   async changeHandle(handle: string) { const r = await wrap(call<any>('POST', '/me/handle', { handle })); await shown(chat.loadAll()); return r; },
 };
 /** The safe word (features.safeWord, OFF; the word is only on this phone). Asked for all words the person sends, in every kind of chat; not again when kept words go out later. */

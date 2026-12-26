@@ -3,6 +3,7 @@ import { hushShown } from '../lib/sides';
 import { Mo } from '../lib/motionKit';
 import { liveSheet } from '../theme/liveSheet';
 import { useSwitch } from '../lib/config';
+import { nextStep } from '../lib/nextStep';
 import { InviteCard } from './LoopInvite';
 import { t as $t, useConfig } from '../lib/config';
 import { useFeature } from '../lib/config';
@@ -69,7 +70,7 @@ export function LoopsScreen({ navigation }: any) {
             </Card>
           );
         })}
-        {!loops.length ? <SyncEmpty empty={$t("app.screens.Loops.no_loops_here_yet", "No Loops here yet.")} /> : !list.length ? <LoadState empty={$t("app.screens.Loops.no_loops_here_yet", "No Loops here yet.")} /> : null}
+        {!loops.length ? <SyncEmpty empty={$t("app.screens.Loops.no_loops_here_yet", "No Loops here yet.")} {...nextStep({ route: 'NewLoop', title: $t('app.next.loop', 'Make a Loop') })} /> : !list.length ? <LoadState empty={$t("app.screens.Loops.no_loops_here_yet", "No Loops here yet.")} action={$t('app.next.all', 'Show all')} onAction={() => setF('all')} /> : null}
       </View>
     </Screen>
   );

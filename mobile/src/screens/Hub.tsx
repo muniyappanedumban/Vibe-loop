@@ -20,6 +20,7 @@ import { useSectionOn } from '../lib/useSection';
 import { ProductHeart, ProductSwatches, ZoomablePicture, useReadProgress } from '../components/HubParts';
 import { Presentation } from '../lib/multiIdentity';
 import { plain, useSwitch } from '../lib/config';
+import { flash } from '../lib/flash';
 import { WaOnProfile } from '../ideas/Hooks';
 import { glowShown, hushShown, pageSideOpen } from '../lib/sides';
 import { speakUp } from '../lib/speakUp';
@@ -137,7 +138,7 @@ export function PageView({ navigation, route }: any) {
   const slug = route?.params?.slug; const [p, setP] = useState<Page | null>(null); const [open, setOpen] = useState<number | null>(0); const [err, setErr] = useState<string | null>(null);
   const followOn = useConfig(c => (c.cfg.features as any).pageFollow === true); const [follows, setFollows] = useState<boolean | null>(null);   // features.pageFollow (OFF)
   useEffect(() => { setFollows(null); if (followOn && slug && online()) call<any>('GET', `/pages/${slug}/follow`).then(r => setFollows(!!r.on)).catch(() => setFollows(null)); }, [slug, followOn]);
-  const flipFollow = () => { const want = !follows; call<any>(want ? 'POST' : 'DELETE', `/pages/${slug}/follow`).then(r => setFollows(!!r.on)).catch(() => {}); };
+  const flipFollow = () => { const want = !follows; call<any>(want ? 'POST' : 'DELETE', `/pages/${slug}/follow`).then(r => setFollows(!!r.on)).catch((e: any) => flash(e?.message || $t("app.ux6.not_saved", "Not saved. Try again."), 'err')); };
   const readOn = useSwitch('blogReadProgress'); const rp = useReadProgress(readOn && !!p && ['blog', 'news'].includes(p.kind));   // R72 slice 3 (OFF = as before)
   const [missing, setMissing] = useState(false); const load = () => { setErr(null); setMissing(false); call<Page>('GET', `/pages/${slug}`).then(x => setP(plainPage(x))).catch(e => { setMissing(e?.status === 404); setErr(e.message); }); }; useEffect(load, [slug]);
   if (slug === 'sos-lane' && !p) return (

@@ -19,6 +19,7 @@ import { openLinkSafely } from '../../lib/linkSafety';
 import { pickMedia } from '../../lib/media';
 import { uploadMedia } from '../../lib/uploads';
 import { t as $t, useSwitch } from '../../lib/config';
+import { nextStep } from '../../lib/nextStep';
 import { canBuy, isVideo, kmText, notNow, pickCompare, starsText } from '../../shop/rules';
 import { shop, useShop, usePart } from '../../shop/api';
 import type { Product, Review, Reviews } from '../../shop/types';
@@ -157,7 +158,7 @@ export function ShopCompare({ navigation }: any) {
   const drop = (id: string) => useShop.setState({ compare: ids.filter(x => x !== id) });
   const add = async (id: string) => { if (busy) return; setBusy(true); try { await putLine(id, null, 1); show($t('app.shop.added', 'Added to the cart')); } catch (e) { if (needsSize(e)) navigation.push('ShopProduct', { id }); else show(failed(e), 'err'); } finally { setBusy(false); } };
   const col = { width: 150 };
-  if (!on || ids.length < 2) return <ShopPage><Header title={$t("app.screens.shop.Product.compare", "Compare")} /><LoadState empty={on ? $t('app.shop.compare_two', 'Pick two products first: open one and tap Compare.') : $t('app.shop.part_off', 'This part is turned off.')} /></ShopPage>;
+  if (!on || ids.length < 2) return <ShopPage><Header title={$t("app.screens.shop.Product.compare", "Compare")} /><LoadState empty={on ? $t('app.shop.compare_two', 'Pick two products first: open one and tap Compare.') : $t('app.shop.part_off', 'This part is turned off.')} {...(on ? nextStep({ route: 'ShopHome', title: $t('app.next.shop', 'Look in the shop') }) : {})} /></ShopPage>;
   return <ShopPage wide onRefresh={load} toast={toast}><Header title={$t('app.shop.compare_n', 'Compare {n}').replace('{n}', String(ids.length))} right={<CartButton navigation={navigation} />} />{state}
     {d ? <ScrollView horizontal showsHorizontalScrollIndicator={false}><Card><View style={{ flexDirection: 'row', gap: S.md }}>{d.items.map(p => <View key={p.id} style={[col, { gap: 6 }]}><Pressable onPress={() => navigation.push('ShopProduct', { id: p.id })} accessibilityRole="button" accessibilityLabel={p.name}><Pic uri={p.picture} kind={p.kind} size={150} /><Text numberOfLines={2} style={[bold(), { marginTop: 6 }]}>{p.name}</Text></Pressable><Price price={p.price} was={p.was} /><Text style={T.small}>{p.store.name}</Text>
       {canBuy(p) ? <Btn small title={$t("app.screens.shop.Product.add_to_cart", "Add to cart")} disabled={busy} onPress={() => add(p.id)} /> : null}<Chip label={$t("app.screens.shop.Product.take_out", "Take out")} onPress={() => drop(p.id)} /></View>)}</View>

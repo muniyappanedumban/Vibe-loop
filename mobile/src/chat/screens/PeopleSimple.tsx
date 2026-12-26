@@ -7,6 +7,7 @@ import { Share, Text, View } from 'react-native';
 import { call, online, useSession } from '../../lib/api';
 import { same, scope } from '../../lib/accountScope';
 import { t as $t, useConfig } from '../../lib/config';
+import { nextStep } from '../../lib/nextStep';
 import { connectionsOn } from '../../lib/connections';
 import { confirm } from '../../lib/dialog';
 import { vibeCircleOn } from '../../lib/vibeModules';
@@ -56,7 +57,7 @@ export default function PeopleSimple({ navigation }: { navigation: any }) {
     : <CBtn small icon="plus" title={$t(K + 'add', 'Add')} disabled={busy} onPress={() => run(() => chat.friendRequest(at(p.handle)), $t(K + 'sent', 'Friend request sent'))} />;
   const friends = useMemo(() => [...st.friends].sort((a, b) => Number(!!b.bestie) - Number(!!a.bestie)), [st.friends]);
   const privateMe = useSocial(s => s.privacy?.privateAccount === true); const waiting = st.incoming.length; const pal = menu ? st.friends.find(x => x.id === menu) : undefined;
-  const nobody = (words: string) => <Text style={[ct.small, { textAlign: 'center', marginVertical: S.lg }]}>{words}</Text>;
+  const nobody = (words: string, step: ReturnType<typeof nextStep> = {}) => <View style={{ alignItems: 'center', marginVertical: S.lg, gap: S.sm }}><Text style={[ct.small, { textAlign: 'center' }]}>{words}</Text>{step.action ? <CBtn small kind="ghost" title={step.action} onPress={step.onAction} /> : null}</View>;
 
   const body = tab === 'friends' ? <>
       {privateMe ? <CCard style={{ marginBottom: S.md }}><CRow icon="friends" title={$t(K + 'follow_requests', 'People who want to follow you')} onPress={() => navigation.navigate('FollowRequests')} /></CCard> : null}
@@ -72,7 +73,7 @@ export default function PeopleSimple({ navigation }: { navigation: any }) {
           right={connectionsOn(f) ? <CBtn small kind="ghost" title={$t(K + 'cancel', 'Cancel')} disabled={busy} onPress={() => run(async () => { await call('POST', `/me/friend-requests/${encodeURIComponent(o.id)}/cancel`); await chat.loadAll(); }, $t(K + 'cancelled', 'Request cancelled'))} /> : undefined} />)}</CCard></> : null}</>
     : err ? <CCard><Text accessibilityRole="alert" style={ct.small}>{err}</Text><CBtn small title={$t(K + 'retry', 'Try again')} onPress={() => load()} /></CCard>
     : !list ? nobody($t(K + 'loading', 'Loading…'))
-    : !list.items.length ? nobody(tab === 'followers' ? $t(K + 'no_followers', 'Nobody follows you yet.') : $t(K + 'no_following', 'You follow nobody yet.'))
+    : !list.items.length ? nobody(tab === 'followers' ? $t(K + 'no_followers', 'Nobody follows you yet.') : $t(K + 'no_following', 'You follow nobody yet.'), nextStep({ route: 'SearchAll', params: { tab: 'people' }, title: $t('app.next.people', 'Find people') }))
     : <CCard>{list.items.map(p => <CRow key={p.id} lead={face(p)} title={p.name} sub={at(p.handle)} onPress={() => profile(p.id)}
         right={tab === 'following' ? <CBtn small kind="ghost" title={$t(K + 'unfollow', 'Unfollow')} disabled={busy} onPress={() => { unfollow(p).catch(fail); }} />
           : connectionsOn(f) ? <CBtn small kind="ghost" title={$t(K + 'remove_ok', 'Remove')} disabled={busy} onPress={() => { dropFollower(p).catch(fail); }} /> : undefined} />)}

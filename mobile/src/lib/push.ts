@@ -9,6 +9,7 @@ import { feature, t as $t } from './config';
 import { landing, tapped } from './pushOpen';
 import { makeChannels } from './pushChannels';
 import { mayTry, permitted, type Try } from './pushTry';
+import { offInSettings } from './permission';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 /** The address this phone gets its notifications at: kept on the phone only, to tell whose a tapped one is (restacked from 05777c3c for vibeloop5; server 05fce019 sends data.for). */
@@ -35,6 +36,12 @@ async function mayAsk(): Promise<boolean> {
   return confirm({ title: $t('app.lib.push.why_title', 'Get told when it matters?'), message: $t('app.lib.push.why', 'Messages and calls from people you know, replies to your Drops, and sign-in alerts. You choose each type in Settings.'), ok: $t('app.lib.push.allow', 'Allow notifications'), cancel: $t('app.lib.comfortSync.not_now', 'Not now') });
 }
 /** By itself, without anybody asking for it: only when the phone already allows it. */
+/** The button on a settings page: asks now. A phone that no longer asks shows the way to its own settings instead. */
+export async function allowPush(): Promise<PushState> {
+  pushAnswered(); const r = await registerPush();
+  if (!r.ok && Platform.OS !== 'web' && feature('push') && !(await Notifications.getPermissionsAsync().catch(() => ({ granted: true }))).granted) await offInSettings('push');
+  return r;
+}
 export async function registerPushQuietly(): Promise<void> { try { if (Platform.OS !== 'web' && (await Notifications.getPermissionsAsync()).granted) await registerPush(); } catch {} }
 export async function registerPush(): Promise<PushState> {
   if (!feature('push')) return { ok: false, message: 'Push is switched off by LoopVib' };

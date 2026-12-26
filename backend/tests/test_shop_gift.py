@@ -33,3 +33,14 @@ def test_limits(shop, monkeypatch):
     x = shop; monkeypatch.setitem(BASE["features"], "shopGifts", True)
     assert x.c.post("/shop/gifts", headers=x.buyer, json={"amount": 5000, "key": "giftkey-2"}).status_code == 422      # under ₹100
     assert x.c.post("/shop/gifts", headers=x.buyer, json={"amount": 50000, "to": "@nobody_here", "key": "giftkey-3"}).status_code == 404
+
+
+def test_receiver_hears_of_it_once(shop, monkeypatch):
+    x = shop; monkeypatch.setitem(BASE["features"], "shopGifts", True); to = x.c.get("/me", headers=u(x.c, "u2")).json()["id"]
+    heard = lambda db, who: len(db.scalars(select(M.Notice).where(M.Notice.user_id == who, M.Notice.route == "ShopGifts")).all())
+    with SessionLocal() as db:
+        uid = x.c.get("/me", headers=x.buyer).json()["id"]; assert uid != to; was, own = heard(db, to), heard(db, uid)
+        for who, key in ((to, "k7"), (uid, "k8")):
+            o = M.Order(id=M.nid("ord"), user_id=uid, kind="shop_wallet", ref_id=who, amount=30000, currency="INR", status="paid", note=f"gift:{who}:{key}", test_mode=True)
+            G.on_paid(db, o, f"{who}:{key}"); G.on_paid(db, o, f"{who}:{key}")
+        db.commit(); assert heard(db, to) == was + 1 and heard(db, uid) == own      # paid twice: told once; a card for oneself: no notice

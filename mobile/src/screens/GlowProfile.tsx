@@ -6,6 +6,7 @@ import { ArrangePosts, FriendsLikesChoice } from '../components/SocialExtras';
 // Glow gaps batch 2 (tab vibeloop7; server backend/app/glow_profile.py): Profile Preview + Preview Grid, Thought Chain, profile layout and
 // hidden numbers. Each reads its own switch with === true.
 import { t as $t } from '../lib/config';
+import { nextStep } from '../lib/nextStep';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -41,7 +42,7 @@ export function ProfilePreview() {
         <Chip label={$t("app.screens.GlowProfile.as_others", "As others see it")} active={as === 'stranger'} onPress={() => setAs('stranger')} />
         <Chip label={$t("app.screens.GlowProfile.my_grid", "My grid with scheduled")} active={as === 'grid'} onPress={() => setAs('grid')} />
       </View>
-      {err || !items ? <LoadState loading={!err} err={err} onRetry={load} /> : items.length ? <Grid items={items} /> : <Text style={T.small}>{as === 'stranger' ? $t("app.screens.GlowProfile.nothing_public", "Someone who doesn't follow you sees no Drops.") : $t("app.screens.GlowProfile.no_drops", "No Drops yet.")}</Text>}
+      {err || !items ? <LoadState loading={!err} err={err} onRetry={load} /> : items.length ? <Grid items={items} /> : <LoadState empty={as === 'stranger' ? $t("app.screens.GlowProfile.nothing_public", "Someone who doesn't follow you sees no Drops.") : $t("app.screens.GlowProfile.no_drops", "No Drops yet.")} {...nextStep({ route: 'NewPost', params: { mode: 'post' }, title: $t('app.next.post', 'Make a post') })} />}
     </>}</Screen>;
 }
 

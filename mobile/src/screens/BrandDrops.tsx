@@ -9,7 +9,8 @@ import { Screen, Header, Card, Tag, Btn, LoadState } from '../components/UI';
 import { call, online } from '../lib/api';
 import { mediaUri } from '../lib/mediaUri';
 import { linkKey } from '../lib/linkKey';
-import { useConfig } from '../lib/config';
+import { t as $t, useConfig } from '../lib/config';
+import { flash } from '../lib/flash';
 import { Mo } from '../lib/motionKit';
 
 type Drop = { id: string; title: string; body?: string; mediaUrl?: string | null; link?: string | null; launchAt: number; label: string; brand: { id: string; name: string; logoUrl?: string | null; verified?: boolean } };
@@ -44,7 +45,7 @@ export function BrandPage({ route }: any) {
   const id: string = route?.params?.id; const [b, setB] = useState<any>(null); const [items, setItems] = useState<Drop[] | null>(null); const [err, setErr] = useState<{ msg: string; gone?: boolean } | null>(null); const [dropErr, setDropErr] = useState<string | null>(null); const [again, setAgain] = useState(0); const retry = () => setAgain(n => n + 1);
   const alertsOn = useConfig(c => (c.cfg.features as any).dropAlerts === true); const [bell, setBell] = useState<boolean | null>(null);   // features.dropAlerts (OFF)
   useEffect(() => { setBell(null); if (alertsOn && online()) call<any>('GET', `/brands/${id}/drop-alerts`).then(r => setBell(!!r.on)).catch(() => setBell(null)); }, [id, alertsOn]);
-  const ring = () => { const want = !bell; call<any>(want ? 'POST' : 'DELETE', `/brands/${id}/drop-alerts`).then(r => setBell(!!r.on)).catch(() => {}); };
+  const ring = () => { const want = !bell; call<any>(want ? 'POST' : 'DELETE', `/brands/${id}/drop-alerts`).then(r => setBell(!!r.on)).catch((e: any) => flash(e?.message || $t("app.ux6.not_saved", "Not saved. Try again."), 'err')); };
   useEffect(() => {
     let live = true; setErr(null); setDropErr(null); setItems(null);
     call<any>('GET', `/brands/${id}`).then(r => { if (live) setB(r); }).catch(e => { if (live) setErr(e?.status === 404 ? { msg: 'This brand isn’t available.', gone: true } : { msg: e.message }); });

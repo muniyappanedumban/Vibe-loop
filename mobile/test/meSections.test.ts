@@ -9,10 +9,10 @@ const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) =>
 const read = (p: string) => __RFS(new URL(p, import.meta.url), 'utf8');
 
 test('every default Me row carries the switch of the screen it opens', () => {
-  const gates = new Map([...read('../App.tsx').matchAll(/(\w+):\s*needs\('(\w+)'/g)].map(m => [m[1], m[2]]));
+  const gates = new Map([...read('../App.tsx').matchAll(/(\w+):\s*needs\('([\w|]+)'/g)].map(m => [m[1], m[2]]));
   const src = read('../src/screens/MeSections.tsx');
   const block = src.slice(src.indexOf('export const DEFAULT_SECTIONS'), src.indexOf('export function useMeSections'));
-  const rows = [...block.matchAll(/\{ route: '(\w+)'[^}]*\}/g)].map(m => ({ route: m[1], needs: /needs: '(\w+)'/.exec(m[0])?.[1] }));
+  const rows = [...block.matchAll(/\{ route: '(\w+)'[^}]*\}/g)].map(m => ({ route: m[1], needs: /needs: '([\w|]+)'/.exec(m[0])?.[1] }));
   assert.equal(rows.length, (block.match(/route: '/g) ?? []).length, 'a row was not read');
   const gated = rows.filter(r => gates.has(r.route));
   for (const r of ['CallLog', 'HushSettings', 'LiveCamera', 'FollowRequests']) assert.ok(gated.some(g => g.route === r), `${r} was not found`);
@@ -20,7 +20,7 @@ test('every default Me row carries the switch of the screen it opens', () => {
 });
 
 test("ROUTE_NEEDS is App.tsx's list, and agrees with the default rows", () => {
-  const gates = new Map([...read('../App.tsx').matchAll(/(\w+):\s*needs\('(\w+)'/g)].map(m => [m[1], m[2]]));
+  const gates = new Map([...read('../App.tsx').matchAll(/(\w+):\s*needs\('([\w|]+)'/g)].map(m => [m[1], m[2]]));
   const extra = new Map([['CashFlow', 'money'], ['Features', 'trendcheck']]);
   assert.deepEqual(Object.fromEntries([...ROUTE_NEEDS].sort()), Object.fromEntries([...gates, ...extra].sort()));
   const src = read('../src/screens/MeSections.tsx'); assert.match(src, /rowOk = \(r: MeRow\) => rowShown\(r, feats, screens, names\)/);
@@ -28,7 +28,7 @@ test("ROUTE_NEEDS is App.tsx's list, and agrees with the default rows", () => {
 });
 test("an admin's row without needs follows the screen's switch", () => {
   const show = (r: any, f: any = {}, s: any = {}, n: string[] = []) => rowShown(r, f, s, n);
-  for (const [route, flag] of ROUTE_NEEDS) { assert.equal(show({ route }, { [flag]: false }), false, route); assert.equal(show({ route }, { [flag]: true }), true, route); }
+  for (const [route, flag] of ROUTE_NEEDS) { const all = (v: boolean) => Object.fromEntries(flag.split('|').map(x => [x, v])); assert.equal(show({ route }, all(false)), false, route); assert.equal(show({ route }, { ...all(false), [flag.split('|').at(-1)!]: true }), true, route); }
   assert.equal(show({ route: 'CallLog' }), true); assert.equal(show({ route: 'CashFlow' }), false); assert.equal(show({ route: 'Features' }), false);   // money and trendcheck are opt-in
 });
 test('what a row names still counts, also next to the screen switch', () => {

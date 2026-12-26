@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { ScrollView, Text, TextInput, View, Share, Linking } from 'react-native';
 import { Header, Screen, Card, Btn, LoadState, useToast } from '../components/UI';
-import { call } from '../lib/api';
+import { call, useSession } from '../lib/api';
 import { t as $t, useFeature } from '../lib/config';
 import { C, S, T } from '../theme/tokens';
 
@@ -21,7 +21,7 @@ export function MyLinks({ navigation }: any) {
   const wait = (path: string, got: unknown) => (bad[path] || !got ? <LoadState loading={!bad[path]} err={bad[path]} onRetry={load} /> : null);
   useEffect(load, [styleOn, laterOn, shortOn, deadOn]);
   const act = async (fn: () => Promise<any>, ok: string) => { try { await fn(); show(ok); load(); } catch (e: any) { show(e.message, 'err'); } };
-  const base = (require('../lib/api') as any).API_URL ?? '';
+  const base = useSession(s => s.apiUrl).replace(/\/+$/, '');
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t('app.screens.MyLinks.title', 'My links')} />
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: S.md, gap: S.sm }}>

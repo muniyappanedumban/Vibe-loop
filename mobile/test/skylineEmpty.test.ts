@@ -12,6 +12,6 @@ test('Skyline empty state: icon tile, centred words, staff art still first', () 
   assert.match(body, /\{mark \? <StateMark id=\{mark\} \/> : null\}\s*<View/);
 });
 test('without Skyline the empty state is the plain words, as before', () => {
-  assert.match(body, /: <>\{mark \? <StateMark id=\{mark\} \/> : null\}<Text style=\{T\.small\}>\{empty\}<\/Text><\/>\) : null;/);
+  assert.match(body, /: <>\{mark \? <StateMark id=\{mark\} \/> : null\}<Text style=\{T\.small\}>\{empty\}<\/Text>\{next\}<\/>\) : null;/);
   assert.match(body, /return <Fx on kind="rise">\{emptyBody\}<\/Fx>;/);
 });
