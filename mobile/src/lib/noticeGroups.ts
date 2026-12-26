@@ -15,3 +15,5 @@ export const groupsIn = (list: readonly { kind: string }[]): NoticeGroup[] => { 
 export const inFilter = (f: string, n: { kind: string; read: boolean }): boolean => (f === 'all' ? true : f === 'unread' ? !n.read : groupOf(n.kind) === f);
 /** Older ones are added once, however often the button was pressed. */
 export const addOlder = <N extends { id: string }>(have: readonly N[], got: readonly N[]): N[] => { const ids = new Set(have.map(n => n.id)); return [...have, ...got.filter(n => !ids.has(n.id) && !!ids.add(n.id))]; };
+/** The next older page. The id goes along: several notices can share one millisecond, and by time alone the rest of them was skipped. */
+export const olderPath = (last: { id: string; at: number }) => `/notices?before=${last.at}&beforeId=${encodeURIComponent(last.id)}&limit=30`;
