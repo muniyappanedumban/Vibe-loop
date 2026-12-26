@@ -147,7 +147,7 @@ def test_a_doodle_becomes_a_sticker_with_a_clear_ground(client, on, people, monk
     from app import doodle as DD
     h = people["u1"]; go = lambda strokes, **k: client.post("/media/doodle-sticker", headers=h, json={"strokes": strokes, **k}); s = ok(go([ring()])); assert s.get("url", "").split("?")[0].endswith(".png")      # noqa: E731
     im = DD.draw([ring(tool="pen")], 1.25); assert im.mode == "RGBA" and im.getpixel((0, 0))[3] == 0 and max(im.size) == 512 and im.getpixel((im.width // 2, im.height // 2))[3] == 0      # clear around it and inside the ring
-    assert go([ring(r=0.004)]).status_code == 422; assert go([ring()] * 41).status_code == 400; assert go([{**ring(), "color": "red"}]).status_code == 422
+    assert go([{**ring(r=0.004), "width": 0.004}]).status_code == 422; assert go([ring()] * 41).status_code == 400; assert go([{**ring(), "color": "red"}]).status_code == 422
     pick(monkeypatch, "defaults.engines.doodleStickers", False); assert go([ring()]).status_code == 404
 
 
