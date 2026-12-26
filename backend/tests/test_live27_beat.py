@@ -43,7 +43,7 @@ def test_a_voice_is_given_heard_changed_and_taken_back(client, riya, choir_on):
     url = audio("cho1", "usr_riya"); assert put(client, riya, cid, url, False).status_code == 422
     r = put(client, riya, cid, url); assert r.status_code == 200, r.text
     [x] = client.get(f"/conv/{cid}/choir", headers=ha).json()["items"]; assert x["id"] == "usr_riya" and not x["mine"] and x["sec"] == 4 and "gsig=" in x["url"]
-    assert put(client, riya, cid, url).status_code == 409      # a file that is in a chat already was not made for this
+    r = put(client, riya, cid, url); assert r.status_code == 200 and [(q["id"], q["mine"]) for q in r.json()["items"]] == [("usr_riya", True)]      # the same one again: its first answer was lost on the way
     assert put(client, riya, cid, audio("cho2", "usr_riya")).status_code == 200 and len(client.get(f"/conv/{cid}/choir", headers=riya).json()["items"]) == 1
     with SessionLocal() as db: assert db.get(M.MediaFile, "cho1").scan_status == "blocked" and db.get(M.MediaGrant, ("cho1", cid)) is None and db.get(M.MediaGrant, ("cho2", cid)) is None
     assert client.delete(f"/conv/{cid}/choir/usr_riya", headers=ha).status_code == 403      # not a friend, not an admin
@@ -125,7 +125,8 @@ def test_a_clip_opens_only_in_the_choir(client, riya, choir_on, monkeypatch):
     monkeypatch.setitem(BASE["features"], "mediaLibrary", True)
     cid, (a, b) = group_conv(client, riya); ha, hb = as_u(client, a), as_u(client, b); url = audio("cho25", a); path = os.path.join(RM.MEDIA_DIR, "cho25.m4a"); open(path, "wb").write(b"x" * 50)
     assert put(client, ha, cid, url).status_code == 200; [x] = items(client, hb, cid)
-    assert client.get(x["url"]).status_code == 200 and client.get(url, headers=hb).status_code == 404 and client.get(url).status_code == 404 and client.get(x["url"].replace(f"gv={b}", "gv=usr_riya")).status_code == 404
+    r = client.get(x["url"]); assert r.status_code == 200 and r.headers["cache-control"] == "no-store" and "etag" in r.headers and client.get(x["url"], headers={"If-None-Match": r.headers["etag"]}).status_code == 200      # nothing kept with the listener
+    assert client.get(url, headers=hb).status_code == 404 and client.get(url).status_code == 404 and client.get(x["url"].replace(f"gv={b}", "gv=usr_riya")).status_code == 404
     assert "cho25" not in client.get("/me/media-library?section=received", headers=hb).text and "cho25" not in client.get("/me/export", headers=hb).text and "cho25" not in client.get(f"/conv/{cid}/media", headers=hb).text
     with SessionLocal() as db: db.add(M.Edge(user_id=a, target=b, kind="block")); db.commit()
     try: assert client.get(x["url"]).status_code == 404      # the link of a moment ago, after a block
@@ -133,6 +134,20 @@ def test_a_clip_opens_only_in_the_choir(client, riya, choir_on, monkeypatch):
         with SessionLocal() as db: db.query(M.Edge).filter_by(user_id=a, target=b, kind="block").delete(); db.commit()
     assert client.delete(f"/conv/{cid}/members/{b}", headers=riya).status_code == 200 and client.get(x["url"]).status_code == 404
     assert client.delete(f"/conv/{cid}/choir/me", headers=ha).status_code == 200 and not os.path.exists(path)
+
+
+def test_the_same_recording_again_after_a_lost_answer(client, riya, choir_on, monkeypatch):
+    cid, (a, b) = group_conv(client, riya); ha = as_u(client, a); url = audio("cho40", a); assert put(client, ha, cid, url).status_code == 200; at = row(cid, a).value["at"]
+    with monkeypatch.context() as m:
+        m.setattr(EC, "_measured", lambda u: pytest.fail("measured twice")); r = put(client, ha, cid, url); assert r.status_code == 200 and len(r.json()["items"]) == 1
+    assert row(cid, a).value["at"] == at and file("cho40") == "clean"
+    two, tries = audio("cho41", a), []      # the first try finishes while the second one is still measuring
+    def slow(u):
+        if not tries: tries.append(1); assert put(client, ha, cid, two).status_code == 200
+        return 4.0, 9000
+    with monkeypatch.context() as m: m.setattr(EC, "_measured", slow); r = put(client, ha, cid, two)
+    assert r.status_code == 200 and [q["clip"] for q in r.json()["items"]] == ["cho41"] and file("cho41") == "clean" and file("cho40") == "blocked"
+    assert put(client, riya, cid, two).status_code == 404 and client.delete(f"/conv/{cid}/choir/me", headers=ha).status_code == 200 and put(client, ha, cid, two).status_code == 409      # not somebody else's, and not after it was taken back
 
 
 def test_the_sound_itself_is_measured(tmp_path):
