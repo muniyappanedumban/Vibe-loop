@@ -142,7 +142,8 @@ def _since(days: int) -> int: return M.now_ms() - days * 86_400_000
 @router.get("/admin/shop/stores/{sid}/reconcile")
 def reconcile(sid: str, days: int = Query(7, ge=1, le=90), a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):
     _desk(db, a)
-    if not db.get(S.ShopStore, sid): raise HTTPException(404, "Not found")
+    s = db.get(S.ShopStore, sid); w = SA.where_of(db, a)
+    if not s or not w.covers(s.state_code, s.district): raise HTTPException(404, "Not found")
     rows = []
     for p in db.scalars(select(S.ShopOrderPart).where(S.ShopOrderPart.store_id == sid, S.ShopOrderPart.at >= _since(days))):
         o = db.get(S.ShopOrder, p.order_id); q = p.quote or {}
@@ -154,6 +155,7 @@ def reconcile(sid: str, days: int = Query(7, ge=1, le=90), a: M.User = Depends(p
 @router.get("/admin/shop/driver-earnings")
 def earnings(days: int = Query(7, ge=1, le=90), a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):
     _desk(db, a); by: dict = {}
+    if not SA.where_of(db, a).all: raise HTTPException(403, "This list is about all of India, and your access covers some places only")
     for j in db.scalars(select(ShopJob).where(ShopJob.state == "delivered", ShopJob.driver_id.is_not(None), ShopJob.at >= _since(days))):
         x = by.setdefault(j.driver_id, {"driverId": j.driver_id, "jobs": 0, "paise": 0, "notSet": 0, "cash": 0})
         x["jobs"] += 1; x["cash"] += j.cash_taken or 0
