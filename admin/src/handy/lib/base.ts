@@ -32,11 +32,11 @@ const cut = (s: unknown, by: RegExp) => String(s).split(by).map(x => x.trim()).f
 export const typedNum = (s: string): number | null => { const t = s.trim(), n = Number(/^-?\d{1,3}(,\d{2,3})*,\d{3}(\.\d*)?$/.test(t) ? t.replace(/,/g, '') : t.replace(',', '.')); return t && Number.isFinite(n) ? n : null; };
 export const list = (s: unknown) => cut(s, /[,;\n]/);
 export const lines = (s: unknown) => cut(s, /[;|\n]/);
-export const nums = (s: unknown): number[] => (String(s).match(/-?\d+(?:\.\d+)?/g) || []).slice(0, 200).map(Number).map(x => clamp(x, -1e9, 1e9));
+export const nums = (s: unknown): number[] => (String(s).match(/-?(?:\d+(?:\.\d+)?|(?<![\w.])\.\d+)/g) || []).slice(0, 200).map(Number).map(x => clamp(x, -1e9, 1e9));
 export const words = (s: unknown): string[] => String(s).toLowerCase().match(/[\p{L}\p{M}\p{N}']+/gu) || [];
 /** 1,250 and 1,00,000 behind a name are one amount; the comma between two entries stays. */
 const joined = (s: unknown) => String(s).replace(/([^\d\s,;][ \t]*)(\d{1,3}(?:,\d{2,3})*,\d{3})(?!\d|,\d)/g, (_, a, b) => a + b.replace(/,/g, ''));
-export const pairs = (s: unknown): Pair[] => list(joined(s)).map((x): Pair => { const m = x.match(/^(.*?)[\s:=₹]*((?<![\p{L}\p{M}])-)?(?:-\s*)?(\d+(?:\.\d+)?)\s*(?:₹|%|°c?|\/-|w|watts?|min|mins|minutes?|h|hours?|days?|km|kg|g|times?)?$/iu); return m ? [m[1] || 'item', clamp(+((m[2] || '') + m[3]), -1e9, 1e9)] : [x, 0]; });
+export const pairs = (s: unknown): Pair[] => list(joined(s)).map((x): Pair => { const m = x.match(/^(.*?)[\s:=₹]*((?<![\p{L}\p{M}])-)?(?:-\s*)?(\d+(?:\.\d+)?|(?<![\w.])\.\d+)\s*(?:₹|%|°c?|\/-|w|watts?|min|mins|minutes?|h|hours?|days?|km|kg|g|times?)?$/iu); return m ? [m[1] || 'item', clamp(+((m[2] || '') + m[3]), -1e9, 1e9)] : [x, 0]; });
 /** One line with a name and then numbers: "Gym 1,200 1". */
 export const rowNums = (s: unknown) => nums(joined(s));
 export const rowName = (s: unknown) => String(s).replace(/[\d.,:₹\s]+$/, '').trim();

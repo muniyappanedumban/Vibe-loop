@@ -89,6 +89,10 @@ const R=(k,l,a,b,d,s=.01)=>({k,l,t:'r',a,b,def:d,s}),K=(k,l,op,d)=>({k,l,t:'k',o
 const MODS={},ENG=[];const mod_=(id,name,sub,c)=>{MODS[id]={id,name,sub,c};};
 const E=(id,m,name,does,stay,set,need,make)=>ENG.push({id,m,name,does,stay,set,need:need.flat(),make});
 const fresh=e=>Object.fromEntries(e.set.map(s=>[s.k,s.def]));
+/* light that jumps: never more than three jumps in any one second, counted for the whole picture, whatever the song or the setting; none for people who asked for less motion.
+   Every drawing whose light goes with a beat, a tap or a sound asks here: pulse() for one jump (1 = yes, 0 = leave the light as it is), lamp() for a light that follows a loudness */
+const PULSE=[],pulse=()=>{if(LV.run==='still')return 0;while(PULSE.length&&(NOW-PULSE[0]>1||NOW<PULSE[0]))PULSE.shift();if(PULSE.length&&PULSE[PULSE.length-1]===NOW)return 1;if(PULSE.length>2)return 0;PULSE.push(NOW);return 1;};
+const lamp=()=>{let y=0,up=false;return(v,dt)=>{if(LV.run==='still')return y=near(y,.3,2,dt);if(up&&v-y<.05)up=false;if(v<=y)return y=max(v,y-dt*3.1);if(!up){if(v-y<.08)return y=near(y,v,1,dt);if(!pulse())return y;up=true;}return y=near(y,v,40,dt);};};
 /* one running engine on one canvas */
 class View{constructor(e,o,cv){this.e=e;this.o=o;this.cv=cv;this.x=cv.getContext('2d');this.id=e.id+(View.n=(View.n||0)+1);this.hits=[];this.old=[];this.idle=9;this.dt=0;this.p={x:W/2,y:H/2,d:0,j:0,u:0,dx:0,dy:0,vx:0,vy:0,tap:'',t:0,real:0,mv:0,at:n=>this.old.some(h=>h[0]===n&&inr(this.p.x,this.p.y,h[1],h[2],h[3],h[4])),on:n=>this.p.from===n};this.q=null;this.S=null;this.t=0;}
 ready(){let k=0;for(const n of this.e.need){const q=IMG[n];if(!q)load(n);else{q.u=NOW;if(q.b||q.bad)k++;}}return k===this.e.need.length;}
@@ -97,7 +101,8 @@ at(p){for(let i=this.old.length-1;i>=0;i--){const h=this.old[i];if(inr(p.x,p.y,h
 put(x,y,d,real){const p=this.p,was=p.d;const nx=clamp(x,-20,W+20),ny=clamp(y,-20,H+20);if(d&&!was){p.x=nx;p.y=ny;p.j=1;p.mv=0;p.t=0;p.sx=nx;p.sy=ny;p.dx=p.dy=0;p.from=this.at(p);}else{p.dx+=nx-p.x;p.dy+=ny-p.y;if(d)p.mv=max(p.mv,hypot(nx-p.sx,ny-p.sy));p.x=nx;p.y=ny;}if(!d&&was){p.u=1;if(p.mv<14)p.tap=(p.from&&this.at(p)===p.from)?p.from:p.from?'':'.';}p.d=d?1:0;p.real=real?1:0;}
 user(x,y,d){this.idle=0;LV.quiet=true;this.put(x,y,d,1);}
 demo(dt){const D=this.S.demo;if(!D)return;if(typeof D==='function'){this.dt+=dt;const q=D(this.dt);if(q)this.put(q[0],q[1],q[2],0);else if(this.p.d)this.put(this.p.x,this.p.y,0,0);return;}const end=D[D.length-1][0];this.dt+=dt;if(this.dt>=end){this.dt=0;}let i=0;while(i<D.length-1&&D[i+1][0]<=this.dt)i++;const a=D[i],b=D[i+1];if(a.length<3)return;if(!b||b.length<3){this.put(a[1],a[2],a[3],0);return;}const k=eio((this.dt-a[0])/(b[0]-a[0]));this.put(mix(a[1],b[1],k),mix(a[2],b[2],k),a[3],0);}
-step(dt){const c=C;C=this;try{this.t+=dt;this.idle+=dt;if(!LV.quiet&&!LV.own&&this.idle>(this.hold||5)){if(this.idle-dt<=(this.hold||5)&&this.p.d)this.put(this.p.x,this.p.y,0,0);this.demo(dt);}const p=this.p;p.vx=mix(p.vx,p.dx/max(dt,.004),.35);p.vy=mix(p.vy,p.dy/max(dt,.004),.35);if(p.d)p.t+=dt;this.S.step&&this.S.step(dt,p,this.t);p.j=p.u=0;p.dx=p.dy=0;p.tap='';}finally{C=c;}}
+step(dt){const c=C;C=this;try{this.t+=dt;this.idle+=dt;if(!LV.quiet&&!LV.own&&this.idle>(this.hold||5)){if((SND.on||this.idle-dt<=(this.hold||5))&&this.p.d)this.put(this.p.x,this.p.y,0,0);if(!SND.on)this.demo(dt);}   /* with the sound on nothing moves by itself: what is heard is the person's */
+const p=this.p;p.vx=mix(p.vx,p.dx/max(dt,.004),.35);p.vy=mix(p.vy,p.dy/max(dt,.004),.35);if(p.d)p.t+=dt;this.S.step&&this.S.step(dt,p,this.t);p.j=p.u=0;p.dx=p.dy=0;p.tap='';}finally{C=c;}}
 draw(){const c=C;C=this;const x=this.x,k=this.cv.width/W;try{this.hits=[];this.gr=[];x.setTransform(k,0,0,k,0,0);x.globalAlpha=1;x.globalCompositeOperation='source-over';x.save();this.S.draw(x,this.t,this.p);x.restore();this.old=this.hits;}finally{C=c;}}
 say(){const c=C;C=this;try{return this.S.say?this.S.say():'';}finally{C=c;}}}
 /* person with film light and lens blur */

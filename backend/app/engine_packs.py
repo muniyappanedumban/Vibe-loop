@@ -25,12 +25,12 @@ _G, _T = "https://storage.googleapis.com/mediapipe-models/", "https://cdn.jsdeli
 _I = "https://raw.githubusercontent.com/google-coral/test_data/104342d2d3480b3e66203073dac24f4e2dbb4c41/"
 # pack: (name, what needs it, {file: (address, bytes, SHA-256)})
 PACKS: dict[str, tuple[str, tuple[str, ...], dict[str, tuple[str, int, str]]]] = {
-    "eye": ("The eye itself", ("handSigns", "poseCoach", "knowIt", "myAvatar"), {
+    "eye": ("The eye itself", ("handSigns", "poseCoach", "knowIt", "myAvatar", "danceTrail"), {
         "vision.mjs": (_T + "vision_bundle.mjs", 168229, "841243fae6e875aabc14ee1578edb8ca3eb718aaa2914685dedb9ad198a5e43e"),
         "vision.js": (_T + "wasm/vision_wasm_internal.js", 345233, "67b4ad679449712b3711f2979a580f893980e05e6ccec74c89149094387ed8b4"),
         "vision.wasm": (_T + "wasm/vision_wasm_internal.wasm", 13793926, "19a52123f13011bc106556d5c40f5deda922e01220ebb9acca9b2c7292bd0122")}),
     "hands": ("Hand signs", ("handSigns",), {"hands.task": (_G + "gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task", 8373440, "97952348cf6a6a4915c2ea1496b4b37ebabc50cbbf80571435643c455f2b0482")}),
-    "poses": ("How a body stands", ("poseCoach",), {"poses.task": (_G + "pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task", 5777746, "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a")}),
+    "poses": ("How a body stands", ("poseCoach", "danceTrail"), {"poses.task": (_G + "pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task", 5777746, "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a")}),
     # finds the shape of a face (478 points) in a photo the person picked: no names, no comparing of people. Apache-2.0, said in the three model cards of Google (face detector short range, face mesh V2, blendshape V2), read 26 Dec 2026
     "face": ("The shape of a face, for my own avatar", ("myAvatar",), {"face.task": (_G + "face_landmarker/face_landmarker/float16/1/face_landmarker.task", 3758596, "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff")}),
     "things": ("Everyday things", ("knowIt",), {"things.tflite": (_G + "image_classifier/efficientnet_lite0/int8/1/efficientnet_lite0.tflite", 5434517, "bc2ffe19c1118de0c0c2a9088992da5589722656e0fba81421385300a4a34b16")}),

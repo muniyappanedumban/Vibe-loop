@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { call, useSession } from '../../../lib/api';
 import { t as $t, useConfig, useSwitch } from '../../../lib/config';
 import { CAMS, heart, keyFor, lineOf, showOf, TINT, type Point, type Show } from '../../../lib/live27/cityReal';
+import { useReduceMotion } from '../../../lib/motion';
 import { mediaUri } from '../../../lib/mediaUri';
 import { onEvent, rtSend } from '../../../lib/realtime';
 import { dayOf, dayShort } from '../../../lib/shopBookRules';
@@ -33,12 +34,12 @@ function OverCall({ title, onClose, children }: { title: string; onClose: () => 
 }
 /** The two looks of a call. window: both draw on one glass; the lines go only through the running call. film: only on this phone. */
 export function useCallLooks({ callId, live, seen, name, hue }: { callId: string | null | undefined; live: boolean; /** the friend's camera picture is on */ seen: boolean; name: string; hue?: number }) {
-  const mayWin = useSwitch('callWindow'), mayFilm = useSwitch('callStage'), sent = useConfig(c => (c.cfg.defaults as any)?.social), mine = useSession(s => (s.accounts.find(a => a.id === s.activeId) as any)?.hue ?? 200);
+  const mayWin = useSwitch('callWindow'), mayFilm = useSwitch('callStage'), sent = useConfig(c => (c.cfg.defaults as any)?.social), still = useReduceMotion(), mine = useSession(s => (s.accounts.find(a => a.id === s.activeId) as any)?.hue ?? 200);
   const [win, setWin] = useState(false), [film, setFilm] = useState(false), [cam, setCam] = useState(1), [lines, setLines] = useState<Line[]>([]), [ok, setOk] = useState(true), [asked, setAsked] = useState(false); const n = useRef(0), secs = Math.max(3, Number(sent?.stageSecs) || 6), { height, width } = useWindowDimensions();
   const add = (p: Point[], me: boolean, id: string) => setLines(l => [...l, { id, me, p }].slice(-60));
   useEffect(() => { setWin(false); setFilm(false); setLines([]); setAsked(false); setOk(true); }, [callId]); useEffect(() => { if (!live) { setWin(false); setFilm(false); } }, [live]);
   useEffect(() => { if (!mayWin || !callId) return; const a = onEvent('call.glass', (e: any) => { if (e.callId !== callId) return; setOk(true); setAsked(true); if (e.w === 'line' && Array.isArray(e.p)) add(e.p, false, `t${n.current++}`); }), b = onEvent('error', (e: any) => { if (e.ref === 'call.glass') setOk(false); }); return () => { a(); b(); }; }, [mayWin, callId]);
-  useEffect(() => { if (!film || !seen) return; const t = setInterval(() => setCam(c => (c + 1) % 4), secs * 1000); return () => clearInterval(t); }, [film, seen, secs, cam]);
+  useEffect(() => { if (!film || !seen || still) return; const t = setInterval(() => setCam(c => (c + 1) % 4), secs * 1000); return () => clearInterval(t); }, [film, seen, secs, cam, still]);
   const send = (p: Point[]) => { if (!rtSend({ type: 'call.glass', callId, w: 'line', id: String(n.current++), p })) setOk(false); };
   const openWin = useCallback(() => { setFilm(false); setWin(true); setAsked(false); if (!rtSend({ type: 'call.glass', callId, w: 'open' })) setOk(false); }, [callId]), closeWin = useCallback(() => setWin(false), []), closeFilm = useCallback(() => setFilm(false), []);
   const draw = () => { for (const p of heart()) { send(p); add(p, true, `m${n.current++}`); } }, wide = Math.min(width - 24, (height - 230) * 0.75), who = { name, hue: hue ?? 190 }, look = String(sent?.stageFilm ?? 'Night train'), c = CAMS[cam], on = film && seen && live;

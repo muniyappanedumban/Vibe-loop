@@ -80,6 +80,8 @@ def red_routes(root=None, routes=None) -> dict:
     return red
 
 KEPT = {
+    "Walk me home (walk_home.py, vl15, 26 Dec, walkHome OFF; tests/test_live27_city.py). Every name passes walk_home._with, which asks gone_for and the block. One exception, as in Help in danger: while a walk runs, the walker is still shown to the friends they chose for it, also when they are leaving LoopVib (never erased or stopped): an alarm must not open an empty page. After its end gone_for holds again": [
+        "GET /me/walk-home", "POST /me/walk-home", "PUT /me/walk-home", "POST /me/walk-home/fine", "POST /me/walk-home/more", "POST /me/walk-home/take", "POST /me/walk-home/off", "POST /me/walk-home/stop", "GET /walk-home/{wid}", "POST /walk-home/{wid}/answer"],
     "festival words (festival_looks.words, festival_more.make, vl15, festivalLooks / festivalMaker OFF): approved greetings from the festival book; {name} is filled only with the caller's own name; no other person is read or shown, nothing is sent": ["GET /me/festivals/words", "GET /business/festivals", "POST /me/festivals/make"],
     "Page 99 (26 Dec, OFF): the cells of the person's own bill or form, read from their own photo (raji_paper.row); and names of public accounts in another app that the person typed (cross_more.py). Nobody of LoopVib is named or written to": ["POST /raji/papers/row", "PUT /me/cross/rivals"],
     "Secret chat (secret_chat.py, vibeloop10, secretChat OFF): the phone says it has a text, inside a chat the person is in (get_conv); the answer is a count, nobody is named or written to": ["POST /conv/{cid}/secret/got"],
@@ -124,6 +126,7 @@ KEPT = {
     "suppliers (shop_supply.py, vibeloop8): names and phones of a store's own suppliers, typed by that store's managers, shown only to its stock people": ["PUT /shop/stores/{sid}/suppliers"],
     "loyalty points (shop_loyalty.py, vibeloop10): the only name is the store's own, on the caller's own points line; a store that left or is closed gets 404": ["POST /shop/points/spend", "GET /shop/points/stores"],
     "chat engines (engine_chat.py, vibeloop10, all OFF): get_conv/get_msg let only the members in; the only name is the caller's own, in the chat's own system line; the flame names the other member as the chat's own streak page does": ["PUT /conv/{cid}/vanish", "POST /conv/{cid}/flame/freeze"],
+    "crowd choir (engine_chat.py, LoopVib15, crowdChoir OFF): get_conv lets only the members in and the answer leaves out who is blocked or away (Away); hiding and taking back name nobody, and one's own voice can be taken back after leaving": ["PUT /conv/{cid}/choir", "PUT /conv/{cid}/choir/{uid}/hide", "DELETE /conv/{cid}/choir/{uid}"],
     "secret chat (secret_chat.py, vibeloop10): get_conv lets only the two members in; the only name is the caller's own, in the chat's own system line": ["PUT /conv/{cid}/secret"],
     "ride share link (track_links.py, vibeloop10, trackLinks OFF): lift_more.share_view answers only the rider, with the driver's first name and car, never a phone, plate or address": ["POST /lift/rides/{rid}/links", "GET /lift/rides/{rid}/links", "DELETE /lift/rides/{rid}/links/{token}"],
     "tracking link (track_links.py, vibeloop10, trackLinks OFF): only the driver's first name while bringing it, on a link the buyer made; ends with the buyer's account or the switch": ["POST /t/{token}"],

@@ -144,3 +144,7 @@ test('Shop and work by hand: boxes, packs, addresses, seats, job offers, contrac
   assert.match(ask('work-skills-you-lack', { a: 'Excel, Java', b: 'ms excel, javascript' }), /^1 of 2/); assert.match(ask('creator-contract-red-pen', { x: 'A non-exclusive right for 3 months.' }), /^Nothing marked/); assert.match(ask('creator-contract-red-pen', {}), /^4 lines|^3 lines/);
   assert.match(ask('play-live-commentator', { a: 'wd, 4, W' }), /^5 for 1.*0\.1  Wide.*0\.1.*0\.2/);
 });
+test('Sites by hand: a question block that cannot leave its place, and numbers like .5', () => {
+  const o = ask('web-answer-block', { q: 'Open?', a: 'Yes </script><b>' }); assert.ok(!o.includes('<') && o.includes('\\u003c')); assert.match(ask('web-answer-block', { a: '' }), /^Write both first/);
+  assert.match(ask('shop-can-i-carry-it', { a: 'Tea .5, Salt 1' }), /^1.5 kg/); assert.match(ask('pay-fewest-payments', { a: 'Asha Rs.400, Ravi 0' }), /₹200/);
+});
