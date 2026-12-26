@@ -7,7 +7,8 @@ import { flash } from '../lib/flash';
 import { liveSheet } from '../theme/liveSheet';
 import { navItems, t as $t } from '../lib/config';
 import { useSkyline } from '../theme/skylineHooks';
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { useBubbleUp } from '../lib/rajiSide';
 import { View, Text, Pressable, PanResponder, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { getFocusedRouteNameFromRoute, useNavigation, useNavigationState } from '@react-navigation/native';
@@ -103,6 +104,7 @@ const BUBBLE_FREE = new Set(['Home', 'Today', 'Profile', 'Me']);
 export function ChatBubble({ start }: { start?: string }) {
   const nav = useNavigation<any>(); const p = usePulse(); const mode = useSession(s => s.mode); const skH = useSkyline('hush');
   const tab = useNavigationState(x => { const r: any = x?.routes?.[x.index ?? 0]; return r ? getFocusedRouteNameFromRoute(r) : undefined; }) ?? start;
+  const up = mode === 'online' && tab !== 'Create' && !BUBBLE_FREE.has(tab ?? 'Home'); useEffect(() => { useBubbleUp.setState({ up }); return () => useBubbleUp.setState({ up: false }); }, [up]);
   if (mode !== 'online' || tab === 'Create') return null;   // on Create it lay over Publish and over the message that says why a post can't go
   if (BUBBLE_FREE.has(tab ?? 'Home')) return null;   // home has the Glow/Hush switch and the profile its own chat button, so it no longer lies over a post or a card
   return (

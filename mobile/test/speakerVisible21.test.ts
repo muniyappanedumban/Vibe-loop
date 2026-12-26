@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 test('speaker shown in the clean picture, only the bar hides', () => {
   const clip = readFileSync(new URL('../src/components/VideoClip.tsx', import.meta.url), 'utf8');
   assert.doesNotMatch(clip, /flick\?\.clean \? null : <SideVolume/);
-  assert.match(clip, /<SideVolume [^>]*bar=\{barOn && !flick\?\.clean\}/);
+  assert.match(clip, /<SideVolume [^>]*bar=\{barOn && sideBar && !flick\?\.clean\}/);
   const side = readFileSync(new URL('../src/components/ClipControls.tsx', import.meta.url), 'utf8');
   assert.match(side, /accessibilityLabel=\{speakerWord\(muted\)\}/);
 });

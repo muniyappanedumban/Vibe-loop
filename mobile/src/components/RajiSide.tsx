@@ -4,7 +4,7 @@ import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { NavigationContext } from '@react-navigation/native';
 import { useDesk } from '../chat/WebDesk';
 import { useSwitch, t as $t } from '../lib/config';
-import { sideNav, sideWidth, useRajiSide } from '../lib/rajiSide';
+import { sideNav, sideWidth, useBubbleUp, useRajiSide } from '../lib/rajiSide';
 import { RajiAsk } from '../screens/RajiAsk';
 import { C, R, S, T } from '../theme/tokens';
 import { useStore } from '../store/useStore';
@@ -31,12 +31,12 @@ export function RajiSide({ navRef }: { navRef: any }) {
 const NO_DOT = new Set(['Onboarding', 'SignIn', 'AccountRecovery', 'RajiAsk', 'RjiAi', 'RajiTalk']);
 export function RajiDot({ navRef }: { navRef: any }) {
   const desk = useDesk(); const e = useSwitch('rajiEverywhere'), a = useSwitch('raji01'), b = useSwitch('rji'); const on = e && a && b; const talk = useSwitch('rajiTalk');
-  const own = useStore(s => s.settings.aiEnabled); const [route, setRoute] = useState(''); const [menu, setMenu] = useState(false);
+  const own = useStore(s => s.settings.aiEnabled); const [route, setRoute] = useState(''); const [menu, setMenu] = useState(false); const beside = useBubbleUp(x => x.up);
   useEffect(() => { const f = () => { try { setRoute(navRef.getCurrentRoute()?.name || ''); } catch {} }; f(); return navRef.addListener?.('state', f); }, [navRef]);
   if (desk || !on || !own || !route || NO_DOT.has(route)) return null;
   const go = (r: string) => { setMenu(false); try { if (navRef.isReady()) navRef.navigate(r); } catch {} };
   const row = (label: string, r: string) => <Pressable key={r} accessibilityRole="button" accessibilityLabel={label} onPress={() => go(r)} style={{ minHeight: 44, paddingHorizontal: S.md, justifyContent: 'center' }}><Text style={[T.body, { color: C.ink }]}>{label}</Text></Pressable>;
-  return <View pointerEvents="box-none" style={{ position: 'absolute', right: S.md, bottom: 96, alignItems: 'flex-end' }}>
+  return <View pointerEvents="box-none" style={{ position: 'absolute', right: beside ? 82 : S.md, bottom: beside ? 112 : 96, alignItems: 'flex-end' }}>
     {menu ? <View style={{ backgroundColor: C.surface, borderRadius: R.md, borderWidth: 1, borderColor: C.line, marginBottom: S.xs }}>
       {row($t('app.components.RajiSide.ask', 'Ask RAJI'), 'RajiAsk')}
       {row($t('app.components.RajiSide.assistant', 'RAJI, your personal agent'), 'RjiAi')}
