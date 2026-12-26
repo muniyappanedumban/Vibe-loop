@@ -31,14 +31,34 @@ def test_google_is_asked_only_when_everything_says_yes(client, admin, riya, monk
     client.put("/admin/integrations", headers=admin, json={"maps": {"provider": "google", "key": "k-123"}})
     assert find() == "vibeloop" and _sw(client, admin, "mapGoogle", True).status_code == 409      # a key alone never spends money
     quota = lambda n: client.put("/admin/connect/plugs/maps", headers=admin, json={"dailyCallQuota": n, "reason": "test"})
-    quota(2); assert _sw(client, admin, "mapGoogle", True).status_code == 200 and find() == "vibeloop"      # the part is still off
+    quota(2); assert _sw(client, admin, "mapGoogle", True).status_code == 409      # no price and no budget
+    client.put("/admin/connect/plugs/maps", headers=admin, json={"callCostPaise": 100, "monthlySpendCapPaise": 100_000, "reason": "test"})
+    assert _sw(client, admin, "mapGoogleSearch", True).status_code == 409      # a part never opens before the second person
+    r = _sw(client, admin, "mapGoogle", True); assert r.status_code == 202 and find() == "vibeloop" and _sw(client, admin, "mapGoogle", True).status_code == 409      # the owner too waits for a second person
+    d = client.get("/admin/vibemap", headers=admin).json()["google"]; assert d["waiting"] and not d["agreed"] and not d["master"]["on"]
+    with SessionLocal() as db:
+        from app import makerchecker as MC
+        with pytest.raises(Exception): MC.decide(db, r.json()["request"]["id"], db.get(M.User, "usr_admin"), True, "")      # not one's own
+        db.rollback()
+    with SessionLocal() as db:
+        fin = M.User(id="usr_vmfin", handle="vmfin", name="Fin", email="vmfin@x.test", role="owner"); db.merge(fin); db.commit()
+        MC.decide(db, r.json()["request"]["id"], db.get(M.User, "usr_vmfin"), True, "")
+    assert client.get("/admin/vibemap", headers=admin).json()["google"]["master"]["on"] is True and find() == "vibeloop"      # the part is still off
     assert _sw(client, admin, "mapGoogleSearch", True).status_code == 200 and asked == []
     assert client.get("/places/search?q=farfortzz", headers=riya).json()["provider"] == "vibeloop" and asked == []      # a page that needs a position
     assert find() == "google" and find() == "google" and find() == "vibeloop" and len(asked) == 2      # two a day, not three
     d = client.get("/admin/vibemap", headers=admin).json(); assert d["google"]["today"] == 2 and any("daily quota" in x["say"] for x in d["problems"])
     assert "k-123" not in str(d) and any(c["what"] == "vibemap.switch" for c in d["changes"])
     quota(0); K._local.clear(); assert find() == "vibeloop"      # none typed is none, not "no limit"
-    quota(50); assert _sw(client, admin, "mapGoogle", False).status_code == 200 and find() == "vibeloop" and len(asked) == 2
+    K._local.clear(); quota(3); assert find() == "vibeloop"      # raised after the yes: a new yes
+    quota(2); n = len(asked); src = lambda **k: client.put("/admin/vibemap/source", headers=admin, json={"service": "search", **k})
+    assert src(where="city", name="Nowherezz", on=True).status_code == 422 and src(where="device", name="fridge", on=True).status_code == 422
+    r = src(where="device", name="android", on=False); assert r.status_code == 200 and r.json()["google"]["choices"][0]["say"] == "app Android"
+    app = {**riya, "X-Platform": "android", "X-App-Version": "1.0.0"}
+    assert client.get("/places/search?names=1&q=farfortzz", headers=app).json()["provider"] == "vibeloop" and find() == "google" and len(asked) == n + 1      # one app only
+    assert src(where="device", name="android", on=None).json()["google"]["choices"] == []
+    assert client.get("/admin/vibemap", headers=admin).json()["google"]["month"] == 100; asked.pop()
+    assert _sw(client, admin, "mapGoogle", False).status_code == 200 and find() == "vibeloop" and len(asked) == 2
 
 
 def test_what_is_under_way_is_asked_about_first(client, admin):

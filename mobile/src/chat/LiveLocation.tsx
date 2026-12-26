@@ -20,7 +20,7 @@ import { useTravelOn } from '../lib/travel';
 import { clockTime } from '../lib/locale';
 
 type Show = (m: string, err?: boolean) => void;
-type Mine = { available: boolean; longest: number; groups: boolean; way?: boolean; sharing: Share[] };
+type Mine = { available: boolean; longest: number; groups: boolean; way?: boolean; seen?: boolean; sharing: Share[] };
 const K = 'app.chat.LiveLocation.';
 const useSwitch = () => useConfig(x => (x.cfg.features as any).liveLocation === true);
 /** What this account shares now, for the bar, the card and the sheet. null = not asked yet. */
@@ -64,7 +64,7 @@ export function LiveAsk({ cid, onClose, show, coded }: { coded?: boolean; cid: s
     {d?.way ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}><CChip icon="pin" label={goal ? $t(K + 'way_to', 'On my way to {p}').replace('{p}', goal.place) : $t(K + 'way', "I'm on my way")} active={!!goal} onPress={() => (goal ? setGoal(null) : setPick(true))} />
       {goal ? <CChip label={$t(K + 'tell', 'Tell this chat when I am there')} active={tell} onPress={() => setTell(!tell)} /> : null}</View> : null}
     {pick ? <LocationPicker visible onClose={() => setPick(false)} onPick={p => { setPick(false); if (p && p.lat != null && p.lng != null) setGoal(p); else if (p) show($t(K + 'no_point', 'We know the name but not the point on the map. Choose another place.'), true); }} /> : null}
-    <Text style={ct.small}>{$t(K + 'why', 'Only this chat can see it. It stops by itself, and you can stop it at any moment. It updates while LoopVib is open.')}{coded ? ' ' + $t(K + 'not_coded', "Your place goes through LoopVib's server: it isn't end-to-end encrypted like your words here.") : ''}</Text>
+    <Text style={ct.small}>{$t(K + 'why', 'Only this chat can see it. It stops by itself, and you can stop it at any moment. It updates while LoopVib is open.')}{d?.seen ? ' ' + $t(K + 'you_see', 'You see who opened it, until one day after the end.') : ''}{coded ? ' ' + $t(K + 'not_coded', "Your place goes through LoopVib's server: it isn't end-to-end encrypted like your words here.") : ''}</Text>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}><CBtn small title={busy ? $t(K + 'finding', 'Finding your place…') : $t(K + 'start', 'Start sharing')} disabled={busy} onPress={go} /><CBtn small kind="ghost" title={$t(K + 'close', 'Close')} onPress={onClose} /></View>
   </CCard>;
 }
@@ -81,6 +81,12 @@ export function Map({ at, you, bg, letter, tall, youName }: { youName?: string; 
   </View>;
 }
 
+/** Only on the sharer's own card: who of the chat opened it, and when first. */
+function Openers({ list }: { list?: { name: string; at: number }[] }) {
+  if (!list) return null;
+  return <Text style={ct.small}>{list.length ? $t(K + 'opened', 'Opened by {p}').replace('{p}', list.map(x => `${x.name}, ${clock(x.at)}`).join(' · ')) : $t(K + 'not_opened', 'Nobody has opened it yet')}</Text>;
+}
+
 /** Under the message that started it: the map while it runs, one line after. */
 export function LiveCard({ sid, until, me, show, conv }: { sid: string; until: number; me: boolean; show: Show; conv?: string }) {
   const on = useSwitch(), nav = useNavigation<any>(), maps = useTravelOn('travelMap', 'hush'), last = useMine(s => s.last), sharing = useMine(s => s.d?.sharing); const [d, setD] = useState<Look | null>(null), [tall, setTall] = useState(false), [busy, setBusy] = useState(false), [now, setNow] = useState(Date.now());
@@ -89,7 +95,7 @@ export function LiveCard({ sid, until, me, show, conv }: { sid: string; until: n
   useEffect(() => { if (!on) return; look(); }, [on, look]); useEffect(() => { if (!live) return; const t = setInterval(look, LOOK_MS); return () => clearInterval(t); }, [live, look]);
   const box = { gap: S.sm, marginTop: S.xs, alignSelf: me ? 'flex-end' : 'flex-start', width: 280 } as const;
   if (!on || !d) return null;
-  if (!live || d.lat == null || d.lng == null) return <CCard style={box}><Text style={ct.small}>{$t(K + 'ended', 'Live location ended')}</Text></CCard>;
+  if (!live || d.lat == null || d.lng == null) return <CCard style={box}><Text style={ct.small}>{$t(K + 'ended', 'Live location ended')}</Text>{me ? <Openers list={d.seen} /> : null}</CCard>;
   const at = { lat: d.lat, lng: d.lng }, a = ageOf(d.at ?? now, now), km = !me && last ? kmBetween(last, at) : null;
   const stop = async () => { if (busy) return; setBusy(true); try { await call('POST', `/live-location/${encodeURIComponent(sid)}/stop`); await load(); look(); } catch (e: any) { show(e.message, true); } finally { setBusy(false); } };
   return <CCard style={box}>
@@ -97,6 +103,7 @@ export function LiveCard({ sid, until, me, show, conv }: { sid: string; until: n
     {d.goal ? <Text style={ct.h3}>{[$t(K + 'way_to', 'On my way to {p}').replace('{p}', d.goal.name), d.metres != null ? $t(K + 'about', 'about {n} min').replace('{n}', String(aboutMin(d.metres))) : ''].filter(Boolean).join(', ')}</Text> : null}
     <Text style={d.goal ? ct.small : ct.h3}>{$t(K + 'until', 'Live until {t}').replace('{t}', clock(d.until))}</Text>
     <Text style={ct.small}>{a.kind === 'now' ? $t(K + 'now', 'Updated just now') : (a.kind === 'min' ? $t(K + 'ago', 'Updated {n} min ago') : $t(K + 'old', 'Last place, {n} min ago. Their app may be closed.')).replace('{n}', String(a.n))}{km == null ? '' : ` · ${$t(K + 'away', '{n} km away').replace('{n}', km < 10 ? km.toFixed(1) : String(Math.round(km)))}`}</Text>
+    {me ? <Openers list={d.seen} /> : d.tells ? <Text style={ct.small}>{$t(K + 'tells', '{p} can see that you opened this').replace('{p}', d.name ?? '')}</Text> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
       {d.map?.url ? <CBtn small kind="ghost" title={tall ? $t(K + 'smaller', 'Smaller map') : $t(K + 'bigger', 'Bigger map')} onPress={() => setTall(!tall)} /> : null}
       {maps ? <CBtn small kind="ghost" title={$t(K + 'open', 'Open in VibeMap')} onPress={() => nav.navigate('CityMap', at)} /> : null}

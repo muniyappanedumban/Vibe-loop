@@ -363,6 +363,10 @@
     "name": "Shared board",
     "line": "People of a chat, a call or a class draw together on one board. It is sealed: LoopVib never sees the drawing."
   },
+  "liveSeen": {
+    "name": "Who opened my live location",
+    "line": "A person who shares where they are sees who of the chat opened it. It goes one day after the end."
+  },
   "liveLocation": {
     "name": "Live location in a chat",
     "line": "A person can share where they are with one chat for a set time. It ends by itself."

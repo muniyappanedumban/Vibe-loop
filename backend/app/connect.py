@@ -1,7 +1,7 @@
 """Vibe Connect (EM-10, vlq #206): one control layer in front of every external provider ("plug").
 
 Policy per plug (kv ns "connect", key = plug name; edited in Admin → All Keys → Vibe Connect, audited):
-  enabled · timeoutSec · retries · ratePerMin · dailyCallQuota · dailySpendCapPaise · monthlySpendCapPaise ·
+  enabled · timeoutSec · retries · ratePerMin · dailyCallQuota · dailySpendCapPaise · monthlySpendCapPaise · callCostPaise (what one question costs; used by vibemap) ·
   modules (allow-list, empty = all) · zones (allow-list of zone/state codes, empty = all)
 Per capability (kv ns "connect", key "routes"): {capability: {primary: plug, fallback: plug|None}} — e.g. email: smtp → msg91.
 Global emergency shutdown (kv ns "connect", key "global": {emergencyOff, reason}) stops every metered external call at once;
@@ -22,7 +22,7 @@ from . import models as M
 NS = "connect"
 IST = timezone(timedelta(hours=5, minutes=30))
 DEFAULT = {"enabled": True, "timeoutSec": 15, "retries": 1, "ratePerMin": 0, "dailyCallQuota": 0, "dailySpendCapPaise": 0,
-           "monthlySpendCapPaise": 0, "modules": [], "zones": []}   # 0 = no limit
+           "monthlySpendCapPaise": 0, "callCostPaise": 0, "modules": [], "zones": []}   # 0 = no limit
 CAPABILITIES = {  # capability → plugs that can serve it (order = suggested primary first)
     "sms": ["msg91", "jioTrueConnect"], "email": ["smtp", "msg91"], "push": ["expo"], "maps": ["maps"], "payments": ["razorpay", "cashfree", "phonepe", "paytm", "payu"],
     "payouts": ["razorpayx", "cashfreePayouts"], "calls": ["turn"], "moderation": ["scanner"], "ai": ["ai"]}

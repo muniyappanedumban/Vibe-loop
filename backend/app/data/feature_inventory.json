@@ -304,6 +304,13 @@
     "place": "A chat, a call or a class",
     "status": "development"
   },
+  "liveSeen": {
+    "name": "Who opened my live location",
+    "purpose": "The person who shares sees who of the chat opened it, kept one day after the end. The others are told so on the card",
+    "category": "future",
+    "place": "A chat",
+    "status": "development"
+  },
   "liveLocation": {
     "name": "Live location in a chat",
     "purpose": "A person shares where they are with one chat, for a time they pick. It ends by itself, and they can stop it at any moment. Adults only",

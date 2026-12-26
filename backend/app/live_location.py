@@ -29,6 +29,8 @@ NAME, NS, MOST, DAY = "liveLocation", "liveloc", 5, 86_400_000
 BASE["features"].setdefault(NAME, False); META[NAME] = ("hush", "vibeloop5", "safety", [])
 WAY, THERE_M = "onMyWay", 120      # "I'm on my way" with the same share: where to, about how long, and it ends on arrival (owner 16 Dec; OFF)
 BASE["features"].setdefault(WAY, False); META[WAY] = ("hush", "vibeloop6", "safety", [NAME])
+SEEN = "liveSeen"      # who opened it, said to the person who shares; the others are told so on the card (owner's VibeMap list, 27 Dec; OFF)
+BASE["features"].setdefault(SEEN, False); META[SEEN] = ("hush", "vibeloop2", "safety", [NAME])
 router = APIRouter(tags=["live-location"])
 
 
@@ -64,8 +66,8 @@ def _mine(db: Session, uid: str) -> list[M.KV]:
     return [r for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.startswith(f"{uid}:", autoescape=True))) if r.value.get("until", 0) > M.now_ms() and not r.value.get("end")]
 
 def _over(v: dict, at: int | None = None) -> dict:
-    """Ended: the place and the list of people go, only the times stay for a day."""
-    return {"conv": v.get("conv"), "from": v.get("from"), "until": v.get("until"), "end": at or M.now_ms()}
+    """Ended: the place and the list of people go. The times, and who opened it, stay for a day."""
+    return {"conv": v.get("conv"), "from": v.get("from"), "until": v.get("until"), "end": at or M.now_ms(), **({"seen": v["seen"]} if v.get("seen") else {})}
 
 def _end(db: Session, key: str) -> dict:
     r = kv_lock(db, NS, key)
@@ -75,9 +77,10 @@ def _end(db: Session, key: str) -> dict:
 
 @router.get("/me/live-location")
 def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .realtime import feature
     from .user_app import setting
     rows = _mine(db, u.id)
-    return {"available": _why_not(db, u) is None, "longest": longest(db, u), "groups": setting(db, "limits.liveLocationGroups", u) is True, "way": way_on(db, u),
+    return {"available": _why_not(db, u) is None, "longest": longest(db, u), "groups": setting(db, "limits.liveLocationGroups", u) is True, "way": way_on(db, u), "seen": feature(db, u, SEEN) is True,
             "sharing": [{"id": r.key, "convId": r.value["conv"], "until": r.value["until"]} for r in rows]}
 
 @router.post("/me/live-location/stop")
@@ -130,13 +133,29 @@ def _seen(db: Session, sid: str, u: M.User) -> tuple[dict, M.User]:
     if not v.get("end") and (u.id not in (v.get("to") or []) or not is_known_adult(u)): raise no
     return v, who
 
+def _openers(db: Session, who: M.User, v: dict) -> list[dict]:
+    """For the person who shares, nobody else: who opened it and when first. Not somebody who left, or is blocked either way."""
+    from .leaving import Blocked, gone_for
+    seen = v.get("seen") or {}; hide = Blocked(db, who.id).among(set(seen)) if seen else set()
+    people = {p.id: p for p in db.scalars(select(M.User).where(M.User.id.in_(seen)))} if seen else {}
+    return [{"name": people[i].name, "at": at} for i, at in sorted(seen.items(), key=lambda x: -x[1]) if i in people and i not in hide and not people[i].suspended and not gone_for(who, people[i])]
+
+def _note(db: Session, sid: str, uid: str) -> None:
+    """The first time this person sees the place. Written once, not at every look."""
+    r = kv_lock(db, NS, sid)
+    if r.value and not r.value.get("end") and uid not in (r.value.get("seen") or {}): r.value = {**r.value, "seen": {**(r.value.get("seen") or {}), uid: M.now_ms()}}
+    db.commit()
+
 @router.get("/live-location/{sid}")
 def look(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    v, who = _seen(db, sid, u); mine_ = who.id == u.id
-    if v.get("end") or v["until"] <= M.now_ms(): return {"id": sid, "live": False, "mine": mine_, "until": v.get("end") or v["until"]}
+    from .realtime import feature
+    v, who = _seen(db, sid, u); mine_ = who.id == u.id; tells = feature(db, who, SEEN) is True
+    extra = {} if not tells else {"seen": _openers(db, who, v)} if mine_ else {"tells": True}
+    if v.get("end") or v["until"] <= M.now_ms(): return {"id": sid, "live": False, "mine": mine_, "until": v.get("end") or v["until"], **(extra if mine_ else {})}
     if _why_not(db, who) is not None: raise HTTPException(404, "Not found")      # the switch, their own switch or the gate closed since
     from .map_shapes import map_tiles
-    return {"id": sid, "live": True, "mine": mine_, "name": who.name, "until": v["until"], "at": v["at"], "lat": v["lat"], "lng": v["lng"], "map": map_tiles(db), **({"goal": v["goal"], "metres": _left(v), "tell": bool(v.get("tell"))} if v.get("goal") else {})}
+    if tells and not mine_ and u.id not in (v.get("seen") or {}): _note(db, sid, u.id)
+    return {"id": sid, "live": True, **extra, "mine": mine_, "name": who.name, "until": v["until"], "at": v["at"], "lat": v["lat"], "lng": v["lng"], "map": map_tiles(db), **({"goal": v["goal"], "metres": _left(v), "tell": bool(v.get("tell"))} if v.get("goal") else {})}
 
 @router.put("/live-location/{sid}")
 def move(sid: str, b: At, u: M.User = Depends(write_limit("live_location_move")), db: Session = Depends(get_db)):
