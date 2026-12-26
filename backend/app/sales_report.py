@@ -18,14 +18,22 @@ FEW = 10
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 
 
-@router.get("/admin/finance/sales")
-def sales(months: int = Query(3, ge=1, le=36), includeTest: bool = False, kind: str = Query("", max_length=20, pattern="^[a-z_]*$"), format: Literal["json", "csv", "xlsx", "pdf"] = "json", a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):
-    n = dt.datetime.now(IST); y, m = divmod(n.year * 12 + n.month - months, 12); start = int(dt.datetime(y, m + 1, 1, tzinfo=IST).timestamp() * 1000); O = M.Order
-    sold = and_(O.status.in_(("paid", "refunded", "chargeback")), O.paid_at >= start, O.currency == "INR", ~O.note.startswith("demo"), *((O.kind == kind,) if kind else ()), *(() if includeTest else (O.test_mode.is_(False),))); w = and_(sold, O.provider != "credits")      # sold with service credits: a service sold, but no money, that came with the pack
+def base(kind: str, test: bool, start: int, end: int | None = None):
+    """(paid with money, sold in any way, the four sums, a query over them): one meaning of "sold" for every sales report (also sales_split.py)."""
+    O = M.Order
+    sold = and_(O.status.in_(("paid", "refunded", "chargeback")), O.paid_at >= start, *((O.paid_at < end,) if end else ()), O.currency == "INR", ~O.note.startswith("demo"), *((O.kind == kind,) if kind else ()), *(() if test else (O.test_mode.is_(False),))); w = and_(sold, O.provider != "credits")      # sold with service credits: a service sold, but no money, that came with the pack
     back = select(R.Refund.order_id.label("i"), func.sum(R.Refund.amount).label("n")).where(R.Refund.status == "processed", R.Refund.order_id.in_(select(O.id).where(w))).group_by(R.Refund.order_id).subquery()
     kept = select(L.LedgerEntry.order_id.label("i"), func.sum(L.LedgerEntry.net).label("n")).where(L.LedgerEntry.account == "platform", L.LedgerEntry.order_id.in_(select(O.id).where(w))).group_by(L.LedgerEntry.order_id).subquery()
     sums = (func.count(O.id), func.sum(O.amount), func.coalesce(func.sum(back.c.n), 0), func.coalesce(func.sum(kept.c.n), 0))
-    q = lambda *by: select(*by, *sums).select_from(O).outerjoin(back, back.c.i == O.id).outerjoin(kept, kept.c.i == O.id)
+    def q(*by, people=None): return select(*by, *(() if people is None else (people,)), *sums).select_from(O).outerjoin(back, back.c.i == O.id).outerjoin(kept, kept.c.i == O.id)
+    q.back, q.kept = back, kept
+    return w, sold, sums, q
+
+
+@router.get("/admin/finance/sales")
+def sales(months: int = Query(3, ge=1, le=36), includeTest: bool = False, kind: str = Query("", max_length=20, pattern="^[a-z_]*$"), format: Literal["json", "csv", "xlsx", "pdf"] = "json", a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):
+    n = dt.datetime.now(IST); y, m = divmod(n.year * 12 + n.month - months, 12); start = int(dt.datetime(y, m + 1, 1, tzinfo=IST).timestamp() * 1000); O = M.Order
+    w, sold, sums, q = base(kind, includeTest, start); back, kept = q.back, q.kept
     row = lambda r: {"orders": int(r[0]), "collected": int(r[1] or 0), "refunded": int(r[2]), "kept": int(r[3])}
     from .money_pauses import NAMES
     items = [{"kind": k, "name": NAMES.get(k, k), **row(r)} for k, *r in db.execute(q(O.kind).where(w).group_by(O.kind))]

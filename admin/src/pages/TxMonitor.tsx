@@ -9,6 +9,7 @@ import { Off } from '../TurnOn';
 import { todayIST } from '../financeHome';
 import { usePeriod } from '../period';
 import { Sales } from './Figures';
+import { SalesSplit } from './SalesSplit';
 import { RiskFlags } from './RiskFlags';
 import { SavedFilterBar } from './SavedFilterBar';
 import { PageActions } from '../PageHead';
@@ -73,7 +74,7 @@ export function TxMonitor() {
                 <td>{h.stuck ? <Pill tone="amber">{h.stuck}</Pill> : 0}</td><td>{h.webhooks}</td></tr>))}</tbody></table>)}
       </Card>
       <RiskFlags />
-      <Sales />
+      <Sales /><SalesSplit />
       <Card title="Transactions" extra={<div className="row"><span className="small muted">{list.data ? `${list.data.total} found` : ''}</span><PageActions><button className="btn sm ghost" disabled={!list.data?.total} onClick={() => { setErr(''); exportLater(`/admin/money/orders.csv?${qs}`, 'loopvib-orders.csv').catch(e => setErr(e instanceof Error ? e.message : String(e))); }}>Download</button></PageActions></div>}>
         {err ? <p className="small error" role="alert">{err}</p> : null}
         <LiveChecks />

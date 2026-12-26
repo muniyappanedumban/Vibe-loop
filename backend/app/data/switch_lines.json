@@ -6512,5 +6512,9 @@
   "moreRewards": {"name": "Points: visits, lifts, plans, campaigns", "line": "Points also for visits, lifts and parcels, more for members or in a campaign. Limits and places are set by admin."},
   "friendRewards": {"name": "Points for bringing a friend", "line": "Both get points once, after the new person's first order or booking. Points are not money."},
   "plannedWork": {"name": "Planned maintenance", "line": "Staff set a start and an end to pause the app, one part or one feature, everywhere or in some zones. People are told before."},
-  "sectionsBuild": {"name": "Build the sections of a page", "line": "Staff move the sections of an app page and add their own, with words and a button to a page from Page Studio."}
+  "sectionsBuild": {"name": "Build the sections of a page", "line": "Staff move the sections of an app page and add their own, with words and a button to a page from Page Studio."},
+  "salesSplit": {"name": "Sales by place, plan and time", "line": "Staff see money by month, quarter or year, by place, slab and plan, with renewals ahead and plans that ended."},
+  "bookingReports": {"name": "More shop reports", "line": "Staff see more reports of bookings, tables, stores, drivers, offers and payments, and can save them as files."},
+  "phoneAllows": {"name": "What the phone lets us do", "line": "On the privacy page people see camera, microphone, notifications and place in one list, and can allow or change each."},
+  "bigOnWifi": {"name": "Big posts only on Wi-Fi", "line": "In the Outbox a person can choose that waiting posts with a big file go only on Wi-Fi. Messages go at once."}
 }

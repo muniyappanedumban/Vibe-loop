@@ -6,6 +6,7 @@ import { api, downloadCsv, useApi, useShows } from '../api';
 import { TurnOn } from '../TurnOn';
 import { SealPrices } from './SealPrices';
 import { Many, Pick, PickAll, type BulkAct } from './BulkBar';
+import { PlansOutlook } from './SalesSplit';
 
 type Sub = { id: string; planName: string; status: string; renewsAt: number; cancelAtPeriodEnd: boolean; graceUntil: number | null; failedRenewals: number; userId: string; handle: string };
 type Rules = { graceDays: number; renewalNoticeDays: number; allowPlanChange: boolean; advanceEverySec: number };
@@ -73,7 +74,7 @@ export function SubscriptionsDesk() {
     </> : <p className="muted small">Not available.</p>}</Card>
     <PauseDays />
     <SealPrices />
-    <Files />
+    <PlansOutlook /><Files />
     <Card title="Subscriptions">
       <select aria-label="Status" value={status} onChange={e => { setFrom(0); setStatus(e.target.value); }}>{STATUS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
       <Many ids={(rows ?? []).map(s => s.id)} name={id => { const s = row(id); return s ? `${s.handle || s.userId}, ${s.planName}` : id; }} acts={acts} done={() => void load()} extra={<label className="small">Days to add <input inputMode="numeric" style={{ width: 60 }} value={free} onChange={e => setFree(e.target.value)} /></label>}>{p =>

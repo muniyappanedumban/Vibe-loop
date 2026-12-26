@@ -284,7 +284,7 @@ SETTINGS_PAGES = """overview me/permissions permission-groups custom-roles roles
  search/synonyms site/settings smart-filters/templates speakup/canned status/notices subscriptions/settings support/contacts support/departments support/hours support/reasons support/routing trust/rules
  web-properties break-glass approvals/settings
  bookings bookings.csv bookings/one bookings/numbers bookings/words
- shop/dispatch shop/hubs shop/stores/{}/reconcile"""      # no people in these; the shop's own ask shop_admin.where_of for the places (tests/test_shop_places_guard.py)
+ shop/reports/{} shop/dispatch shop/hubs shop/stores/{}/reconcile"""      # no people in these; the shop's own ask shop_admin.where_of for the places (tests/test_shop_places_guard.py)
 OPEN = re.compile("/admin/(?:" + "|".join(re.escape(x).replace(r"\{\}", "[^/]+") for x in (PEOPLE_PAGES + " " + SETTINGS_PAGES).split()) + ")/?")
 def may_read(request: Request, path: str) -> bool:
     p = request.path_params
