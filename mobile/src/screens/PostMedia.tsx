@@ -113,7 +113,7 @@ function BeforeAfter({ items, h, pic, width, onLayoutW }: { items: any[]; h: num
   const pan = useRef(PanResponder.create({ onStartShouldSetPanResponder: () => true, onMoveShouldSetPanResponder: () => true, onPanResponderGrant: () => { x0.current = atRef.current; },
     onPanResponderMove: (_e, g) => { const v = Math.max(0.02, Math.min(0.98, x0.current + g.dx / Math.max(1, wRef.current))); atRef.current = v; setAt(v); } })).current;
   const move = (d: number) => { const v = Math.max(0.02, Math.min(0.98, atRef.current + d)); atRef.current = v; setAt(v); };
-  return <View onLayout={e => onLayoutW(e.nativeEvent.layout.width)} style={{ height: h, overflow: 'hidden' }} {...pan.panHandlers}
+  return <View onLayout={e => onLayoutW(e.nativeEvent.layout.width)} style={{ height: h, overflow: 'hidden', direction: 'ltr' }} {...pan.panHandlers}
     accessible accessibilityRole="adjustable" accessibilityLabel={$t('app.screens.PostMedia.before_after', 'Before and after')} accessibilityValue={{ min: 0, max: 100, now: Math.round(at * 100) }}
     onAccessibilityAction={e => move(e.nativeEvent.actionName === 'increment' ? 0.1 : -0.1)} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}>
     {pic(0, width, h)}

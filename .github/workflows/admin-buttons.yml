@@ -1,10 +1,10 @@
 # Every page of the admin panel is opened and every button pressed once, on a throw-away copy inside the runner (owner, 26 Dec: "every button must work").
-# Fails on a script error, a 5xx answer or an empty page. Nothing is deployed; no key or secret is used.
+# Fails on a script error, a 5xx answer or an empty page, and when the server does not send what a page reads. Nothing is deployed; no key or secret is used.
 name: Admin buttons
 
 on:
   pull_request:
-    paths: ["admin/**", "backend/app/**", ".github/workflows/admin-buttons.yml"]
+    paths: ["admin/**", "backend/app/**", "backend/scripts/panel_reads.py", ".github/workflows/admin-buttons.yml"]
   workflow_dispatch:
 
 concurrency:
@@ -51,10 +51,19 @@ jobs:
           VITE_API_URL=http://127.0.0.1:8000 npx vite build
           nohup npx vite preview --host 127.0.0.1 --port 4173 --strictPort > ../web.log 2>&1 &
           for _ in $(seq 1 20); do curl -sf -o /dev/null http://127.0.0.1:4173 && break; sleep 1; done
+      # Before the buttons change the sample data. Every read of the panel, all switches on (in this check only): the address exists, and the fields the page's code expects are there.
+      # Typescript 6: version 7, which the panel is built with, can't be asked about types from a script yet.
+      - name: Every page gets the fields it reads
+        if: ${{ matrix.part == 1 }}
+        run: |
+          npm i --no-save --ignore-scripts --prefix "$RUNNER_TEMP/ts" typescript@6.0.3
+          node admin/scripts/panel-reads.mjs "$RUNNER_TEMP/ts/node_modules/typescript" > "$RUNNER_TEMP/reads.json"
+          cd backend && ENV=dev WORKER_MODE=off python scripts/panel_reads.py "$RUNNER_TEMP/reads.json" 2> /dev/null
       - name: Press every button
+        if: ${{ !cancelled() }}
         working-directory: admin
         run: node scripts/press-buttons.mjs ${{ matrix.part }} 4
-      # Once, not in all four parts: 3 is the shortest. Only warns until it was green here once (vibeloop14, 26 Dec), then "continue-on-error" goes.
+      # Once, not in all four parts: 3 is the shortest.
       - name: Ads desk, Money and Payments on a phone (320 to 390 px, light and dark, full, empty and with a broken connection)
         if: ${{ !cancelled() && matrix.part == 3 }}
         working-directory: admin

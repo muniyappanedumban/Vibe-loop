@@ -1,6 +1,7 @@
 // Creator PRD tools (API backend/app/routes_creator_tools.py, switch creatorTools): your caption habits, best posting
 // times, repeated-idea check, watermark, prompt and lesson templates, cited research and removal requests — all from
 // your own data with plain rules, no AI.
+import { arrows } from '../lib/rtlRules';
 import { t as $t } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
@@ -43,7 +44,7 @@ export function CreatorTools({ navigation }: any) {
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{([['tl', 'Top left'], ['tr', 'Top right'], ['bl', 'Bottom left'], ['br', 'Bottom right']] as const).map(([k, l]) => <Chip key={k} label={l} active={wm.corner === k} onPress={() => saveWm({ corner: k })} />)}</View></Card> : null}
     {lc && lc.loops ? <Card style={{ marginBottom: 10 }}><Row icon="loops" title={$t("app.screens.CreatorTools.loop_public", "Loop → public")} sub={`${lc.released} of ${lc.loops} Loops released${lc.rate != null ? ` · ${Math.round(lc.rate * 100)}%` : ''}`} /></Card> : null}
     {edu.length ? <Card style={{ marginBottom: 10 }}><Text style={[T.h3, { marginBottom: 4 }]}>{$t("app.screens.CreatorTools.lesson_structures", "Lesson structures")}</Text>
-      {edu.map(e => <Row key={e.key} icon="book" title={e.title} sub={e.steps.join(' → ')} />)}</Card> : null}
+      {edu.map(e => <Row key={e.key} icon="book" title={e.title} sub={arrows(e.steps.join(' → '))} />)}</Card> : null}
     {fans.length ? <Card style={{ marginBottom: 10 }}><Text style={[T.h3, { marginBottom: 4 }]}>{$t("app.screens.CreatorTools.closest_fans", "Closest fans")}</Text>{fans.slice(0, 5).map(f => <Row key={f.handle} icon="heart" title={f.name} sub={`${f.handle} · strength ${f.strength}`} />)}</Card> : null}
     {gaps.length ? <Card style={{ marginBottom: 10 }}><Text style={[T.h3, { marginBottom: 4 }]}>{$t("app.screens.CreatorTools.topics_you_ve_drifted_from", "Topics you've drifted from")}</Text>{gaps.slice(0, 5).map(g => <Row key={g.tag} icon="clock" title={`#${g.tag}`} sub={`${g.drops} posts · last ${g.daysSince} days ago`} />)}</Card> : null}
     <Card><Row icon="film" title={$t("app.screens.CreatorTools.planning", "Planning")} sub={$t("app.screens.CreatorTools.series_outlines_reviews", "Series, outlines and reviews")} onPress={() => navigation.navigate('CreatorPlan')} />

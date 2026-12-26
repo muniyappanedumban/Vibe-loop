@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { bodyOf, EMPTY, firstTo, may, problem, toEveryone, type Make, type Place } from '../src/makeSend.ts';
+import { bodyOf, EMPTY, firstTo, limitOf, may, problem, toEveryone, type Make, type Place } from '../src/makeSend.ts';
 const pic = { url: '/media/a.jpg', kind: 'image' }; const P = (id: string, on = true, ready = true): Place => ({ id, name: id, on, ready });
 
 test('what is missing is said in plain words', () => {
@@ -17,4 +17,7 @@ test('a place that is off or not ready is never chosen for you; roles limit', ()
   assert.deepEqual(firstTo('poster', [P('glow'), P('hoods', false)]), ['glow']); assert.deepEqual(firstTo('notice', [P('notice', true, false)]), []); assert.deepEqual(firstTo('banner', [P('shown')]), ['shown']);
   const m = (roles: string[]) => ({ mine: { roles, areas: [] } }) as unknown as Make; assert.ok(may(m([]), 'sender')); assert.ok(!may(m(['writer']), 'sender'));
   assert.ok(toEveryone(EMPTY)); assert.ok(!toEveryone({ ...EMPTY, states: ['TN'] }));
+});
+test('a limit is a number from 1 to 100; an empty box takes it away again', () => {
+  assert.deepEqual(['', ' ', '1', '100', '0', '101', 'null', '2.5'].map(limitOf), [null, null, 1, 100, undefined, undefined, undefined, undefined]);
 });

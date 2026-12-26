@@ -209,7 +209,7 @@ export function CRow({ icon, lead, title, sub, right, onPress, tint = CC.teal }:
         <Text style={[sky.type.body, { fontWeight: '600', color: sky.c.ink, fontFamily: sky.font.body, textAlign: 'left' }]}>{rowTitle}</Text>
         {sub ? <Text style={[sky.type.small, { color: sky.c.inkSoft, fontFamily: sky.font.body, textAlign: 'left' }]} numberOfLines={PixelRatio.getFontScale() > 1.2 ? undefined : right ? 4 : 2}>{lexText(sub)}</Text> : null}
       </View>
-      {right ?? (onPress ? <View style={{ transform: [{ scaleX: isRtl() ? 1 : -1 }] }} accessibilityElementsHidden importantForAccessibility="no"><ChatIcon name="back" size={16} color={sky.c.inkSoft} /></View> : null)}
+      {right ?? (onPress ? <View style={{ transform: [{ scaleX: -1 }] }} accessibilityElementsHidden importantForAccessibility="no"><ChatIcon name="back" size={16} color={sky.c.inkSoft} /></View> : null)}
     </>);
     const box = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: sky.space.md, minHeight: 56, paddingVertical: sky.space.sm };
     return onPress ? <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={sub ? `${rowTitle}, ${lexText(sub)}` : rowTitle} style={({ pressed }) => [box, pressed && { opacity: 0.7 }]}>{line}</Pressable> : <View style={box}>{line}</View>;

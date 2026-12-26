@@ -5557,6 +5557,13 @@
   "place": "Me",
   "status": "development"
  },
+ "nearbyMesh": {
+  "name": "Nearby chat without internet",
+  "purpose": "Phones in the same Wi-Fi or hotspot chat without internet. Two codes join them, messages hop on. Nothing is kept.",
+  "category": "future",
+  "place": "Me",
+  "status": "development"
+ },
  "knowIt": {
   "name": "Know it",
   "purpose": "Point the camera at a bird, a plant, an insect or a thing and read its name. It can be wrong. The picture stays on the phone.",

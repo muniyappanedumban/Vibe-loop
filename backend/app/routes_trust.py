@@ -625,18 +625,26 @@ def check_message(db: Session, u: M.User, c: M.Conv, text: str, broadcast: bool 
     from .safety_signals import first_message
     first_message(db, u, c)      # last: the checks above commit their own flag and can refuse the message
 
-def suspicion(db: Session, u: M.User) -> tuple[int, list[str]]:
-    now = M.now_ms(); score, why = 0, []
+def suspicion(db: Session, u: M.User) -> tuple[int, list[str]]: return suspicions(db, [u])[u.id]
+
+def suspicions(db: Session, people: list[M.User]) -> dict[str, tuple[int, list[str]]]:
+    """How suspicious each of these accounts looks, 0-100, and why: three counts for all of them together."""
+    from .db import among
+    now, ids = M.now_ms(), {u.id for u in people}
+    n = lambda col, *where: dict(db.execute(select(col, func.count()).where(among(col, ids), *where).group_by(col)).all())
+    flags = n(M.SpamFlag.user_id, M.SpamFlag.status.not_in(("cleared", "counting")))      # counting: safety_signals
+    reports = n(M.Report.target); sent = n(M.ChatMsg.sender, M.ChatMsg.at > now - DAY, M.ChatMsg.at <= now)
+    return {u.id: _suspicion(u, now, flags.get(u.id, 0), reports.get(u.id, 0), sent.get(u.id, 0)) for u in people}
+
+def _suspicion(u: M.User, now: int, flags: int, reports: int, sent: int) -> tuple[int, list[str]]:
+    score, why = 0, []
     age_h = (now - (u.created_at or now)) / HOUR
     if age_h < 24: score += 25; why.append("account < 1 day old")
     elif age_h < 24 * 7: score += 10; why.append("account < 1 week old")
     if not u.verified: score += 15; why.append("email not verified")
     if not (getattr(u, "avatar_social", None) or getattr(u, "avatar_chat", None)): score += 5; why.append("no avatar")
-    flags = db.scalar(select(func.count()).select_from(M.SpamFlag).where(M.SpamFlag.user_id == u.id, M.SpamFlag.status.not_in(("cleared", "counting")))) or 0   # counting: safety_signals
     if flags: score += min(40, 20 * flags); why.append(f"{flags} spam flag(s)")
-    reports = db.scalar(select(func.count()).select_from(M.Report).where(M.Report.target == u.id)) or 0
     if reports: score += min(30, 10 * reports); why.append(f"{reports} report(s)")
-    sent = db.scalar(select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.sender == u.id, M.ChatMsg.at > now - DAY, M.ChatMsg.at <= now)) or 0
     if sent > 300: score += 20; why.append(f"{sent} messages in 24 h")
     return min(100, score), why
 
@@ -644,13 +652,13 @@ def suspicion(db: Session, u: M.User) -> tuple[int, list[str]]:
 def admin_spam(status: str = "open", a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     q = select(M.SpamFlag, M.User).join(M.User, M.User.id == M.SpamFlag.user_id).order_by(M.SpamFlag.at.desc()).limit(200)
     q = q.where(M.SpamFlag.status == status) if status not in ("all", "counting") else q.where(M.SpamFlag.status != "counting")
-    flags = []
-    for f, usr in db.execute(q).all():
-        sc, why = suspicion(db, usr)
+    flags = []; rows = db.execute(q).all(); looks = suspicions(db, [x for _, x in rows])
+    for f, usr in rows:
+        sc, why = looks[usr.id]
         flags.append({"id": f.id, "kind": f.kind, "detail": f.detail, "status": f.status, "at": f.at,
                       "user": {"id": usr.id, "handle": usr.handle, "name": usr.name, "suspended": usr.suspended, "restrictedUntil": restricted(usr), "score": sc, "why": why}})
     recent = db.scalars(select(M.User).where(M.User.created_at > M.now_ms() - 7 * DAY, M.User.suspended == False).order_by(M.User.created_at.desc()).limit(200)).all()  # noqa: E712
-    watch = sorted(({"id": x.id, "handle": x.handle, "name": x.name, "score": s, "why": w} for x in recent for s, w in [suspicion(db, x)] if s >= 40), key=lambda r: -r["score"])[:50]
+    watch = sorted(({"id": x.id, "handle": x.handle, "name": x.name, "score": s, "why": w} for looks in [suspicions(db, recent)] for x in recent for s, w in [looks[x.id]] if s >= 40), key=lambda r: -r["score"])[:50]
     return {"flags": flags, "watchlist": watch}
 
 class SpamActIn(BaseModel): action: str = Field(pattern=r"^(clear|restrict|unrestrict|suspend)$")

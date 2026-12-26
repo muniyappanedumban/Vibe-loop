@@ -24,8 +24,8 @@ export function GroupHelp({ msgs, people, nameOf, txt, setTxt, onReply, navigati
 }
 /** On the shared checklists: one person has done far more than a fair share. Said kindly, and with who could go next. */
 export function WorkHelp({ items, names, navigation }: { items: { done: boolean; by: string | null }[]; names: Record<string, string>; navigation: any }) {
-  const on = useHandy('group-who-does-the-work'); const w = useMemo(() => { if (!on) return null; const n: Record<string, number> = Object.fromEntries(Object.values(names).map(x => [x, 0])); for (const i of items) if (i.done && i.by && names[i.by]) n[names[i.by]]++; return carries(Object.entries(n)); }, [on, items, names]);
-  if (!w?.one || w.all < 6) return null; return <Strip id="group-who-does-the-work" icon="heart" navigation={navigation} style={{ marginTop: S.md }} big={fill($t(K + 'carries', '{name} did {n}% of it'), { name: w.one, n: Math.round(w.share * 100) })} sub={fill($t(K + 'carries_words', 'A thank you is nice. Next could be {name}.'), { name: w.next && w.next !== w.one ? w.next : $t(K + 'somebody', 'somebody else') })} />;
+  const on = useHandy('group-who-does-the-work'); const w = useMemo(() => { if (!on) return null; const n: Record<string, number> = Object.fromEntries(Object.keys(names).map(x => [x, 0])); for (const i of items) if (i.done && i.by && names[i.by]) n[i.by]++; return carries(Object.entries(n)); }, [on, items, names]);
+  if (!w?.one || w.all < 6) return null; return <Strip id="group-who-does-the-work" icon="heart" navigation={navigation} style={{ marginTop: S.md }} big={fill($t(K + 'carries', '{name} did {n}% of it'), { name: names[w.one], n: Math.round(w.share * 100) })} sub={fill($t(K + 'carries_words', 'A thank you is nice. Next could be {name}.'), { name: w.next && w.next !== w.one ? names[w.next] : $t(K + 'somebody', 'somebody else') })} />;
 }
 /** On the group's page, for admins: half the talk is about something else, or there is so much of it that people stop reading. */
 export function GroupCare({ msgs, about, admin, navigation }: { msgs: M[]; about: string; admin: boolean; navigation: any }) {

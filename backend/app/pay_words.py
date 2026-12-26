@@ -30,13 +30,15 @@ WORDS: dict[str, tuple[str, str, str, list[str]]] = {
                 ["Start the payment again", "Finish it while the page is open"]),
     "cancelled": ("Payment cancelled", "Cancelled", "This payment was stopped and can't be paid any more. If money left your account for it, write to us with the number {id} and we send it back.",
                   ["Start again when you are ready"]),
+    "owed": ("Cancelled, your money goes back", "Cancelled, money goes back", "This payment was cancelled, but your money reached us. All of what reached us goes back to you, and you do not need to do anything for it. A bank can take 5 to 7 working days to show it.",
+             ["Start again when you are ready"]),
     "taken_back": ("Your bank took this payment back", "Taken back by the bank", "The money is no longer with us, because the bank was asked to take it back. What it paid for can be closed. If that is a mistake, write to us with the number {id}.",
                    ["If that is a mistake, write to us with the number {id}"]),
 }
 # An order paid with service credits: no bank is in it, and what is given back is credits again (service_credits.paid_back).
 CREDITS = {"paid": "Paid with your service credits.", "part_back": "{back} of your {amount} was given back to you as service credits.", "back": "{amount} was given back to you as service credits."}
 OVER = {"refunded": "back", "partially_refunded": "part_back", "disputed": "paid", "failed": "failed", "expired": "expired", "voided": "cancelled", "cancelled": "cancelled", "chargeback": "taken_back"}
-STARTS_AGAIN = ("failed", "expired", "cancelled", "late")      # nothing is open and nothing was bought
+STARTS_AGAIN = ("failed", "expired", "cancelled", "owed", "late")      # nothing is open and nothing was bought
 
 
 def rs(p: int) -> str:
@@ -59,6 +61,9 @@ def open_until(db: Session, o: M.Order) -> int:
 def phase(db: Session, o: M.Order, back: int = 0) -> str:
     """back: paise given back already (given)."""
     if o.status == "paid": return "part_back" if back else "paid"
+    if o.status == "voided":      # owed: the money came all the same, and we give it back (routes_money.owe_back)
+        from .routes_money import AFTER
+        return "owed" if db.get(M.KV, (AFTER, o.id)) else OVER[o.status]
     if o.status in OVER: return OVER[o.status]
     from .money_limits import pending_ttl_ms
     from .pay_direct import NS, PROVIDER

@@ -30,10 +30,10 @@ def _on(db: Session, u: M.User):
 def _people(db: Session, u: M.User, ids: set) -> dict:
     """The sellers this person may see: not suspended, not leaving, no block either way."""
     from .leaving import gone_for
-    from .v2common import blocked_between
-    out = {}
+    from .v2common import blocked_with
+    shut = blocked_with(db, u.id, ids); out = {}      # asked for all of them together
     for x in db.scalars(select(M.User).where(M.User.id.in_(ids or {""}))):
-        if x.suspended or gone_for(u, x) or (x.id != u.id and blocked_between(db, u.id, x.id)): continue
+        if x.suspended or gone_for(u, x) or x.id in shut: continue
         out[x.id] = x
     return out
 

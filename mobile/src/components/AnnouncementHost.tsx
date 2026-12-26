@@ -3,6 +3,7 @@
 // requireAck items stay until "I understand"; others can be dismissed. Never shown over calls, sign-in or payments
 // (they wait), except "security" items which may show anywhere except during an active call.
 // Older servers (404) → nothing. The server applies audience, ZoneLock, once-per-account/device and the kill switch.
+import { arrows } from '../lib/rtlRules';
 import { topEdge } from '../lib/topEdge';
 import { vfs, vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
@@ -58,7 +59,7 @@ export function AnnouncementHost() {
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 12, top: topEdge(56) }}>
       <View accessibilityRole="alert" style={{ backgroundColor: t.bg, borderRadius: 16, padding: vsp(12), flexDirection: 'row', gap: 10, alignItems: 'flex-start', shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 10 }}>
         <View style={{ flex: 1 }}><Text style={{ fontSize: vfs(10), fontWeight: '800', color: t.fg, letterSpacing: 0.8 }}>{t.label}</Text><Text style={[T.h3, { color: '#111' }]}>{a.title}</Text><Text style={{ color: '#333', marginTop: 2 }} numberOfLines={3}>{a.body}</Text>
-          {a.cta ? <Pressable hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }} onPress={() => send('cta')} accessibilityRole="link"><Text style={{ color: t.fg, fontWeight: '700', marginTop: 6 }}>{a.cta.label} →</Text></Pressable> : null}</View>
+          {a.cta ? <Pressable hitSlop={{ top: 13, bottom: 13, left: 12, right: 12 }} onPress={() => send('cta')} accessibilityRole="link"><Text style={{ color: t.fg, fontWeight: '700', marginTop: 6 }}>{arrows(`${a.cta.label} →`)}</Text></Pressable> : null}</View>
         <Pressable onPress={() => send('dismiss')} accessibilityRole="button" accessibilityLabel={$t("app.components.AnnouncementHost.dismiss", "Dismiss")} hitSlop={{ top: 13, bottom: 13, left: 4, right: 4 }}><Icon name="close" size={18} color="#333" /></Pressable>
       </View>
     </View>);
@@ -106,7 +107,7 @@ export function PastAnnouncements() {
             </View>
             <Text style={[T.h3, { marginTop: 6 }]} accessibilityRole="header">{p.title}</Text>
             <Text style={[T.body, { marginTop: 4 }]} numberOfLines={on ? undefined : 2}>{p.body}</Text>
-            {on && p.cta && !p.expired ? <Pressable onPress={() => openLink(p.cta!.deepLink || p.cta!.url)} accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: t.fg, fontWeight: '700' }}>{p.cta.label} →</Text></Pressable> : null}
+            {on && p.cta && !p.expired ? <Pressable onPress={() => openLink(p.cta!.deepLink || p.cta!.url)} accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: t.fg, fontWeight: '700' }}>{arrows(`${p.cta.label} →`)}</Text></Pressable> : null}
             <Text style={[T.small, { marginTop: 6, color: C.inkSoft }]}>{said(p)}</Text>
           </Card>); })}
     </Screen>

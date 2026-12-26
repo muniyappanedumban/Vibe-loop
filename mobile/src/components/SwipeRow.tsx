@@ -1,6 +1,7 @@
 // Simple version, touch first (owner, 13 Dec, H3). SwipeRow: pull a row sideways for its buttons. SwipeToReply: pull a message to answer it.
 // Built-in PanResponder, like SwipeReveal (one action, Ring Log); no package. Every action here is also in the hold menu and is
 // announced to screen readers as an action, so nobody has to know the gesture. Reduce Motion: no spring, the row just moves.
+import { along, isRtl } from '../lib/rtl';
 import { vfs } from '../theme/tokens';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, PanResponder, Pressable, Text, View } from 'react-native';
@@ -25,8 +26,8 @@ export function SwipeRow({ left = [], right = [], children }: { left?: SwipeActi
     onMoveShouldSetPanResponder: (e, g) => e.nativeEvent.touches.length <= 1 && sideways(g.dx, g.dy),
     onPanResponderGrant: () => { if (shutOpen && shutOpen !== mine) shutOpen(); shutOpen = mine; },
     onPanResponderTerminationRequest: () => false,      // once sideways, the list doesn't take the finger back
-    onPanResponderMove: (_, g) => x.setValue(clampX(at.current + g.dx, n.current[0], n.current[1])),
-    onPanResponderRelease: (_, g) => { pulledAt = Date.now(); to(restAt(at.current + g.dx, n.current[0], n.current[1])); },
+    onPanResponderMove: (_, g) => x.setValue(clampX(at.current + along(g.dx), n.current[0], n.current[1])),
+    onPanResponderRelease: (_, g) => { pulledAt = Date.now(); to(restAt(at.current + along(g.dx), n.current[0], n.current[1])); },
     onPanResponderTerminate: () => to(0),
   }), []);      // eslint-disable-line react-hooks/exhaustive-deps
   const side = (list: SwipeAction[], s: 'left' | 'right') => list.length ? (
@@ -37,7 +38,7 @@ export function SwipeRow({ left = [], right = [], children }: { left?: SwipeActi
   return (
     <View style={{ overflow: 'hidden' }}>
       {side(left, 'left')}{side(right, 'right')}
-      <Animated.View {...pan.panHandlers} style={{ transform: [{ translateX: x }] }}>{children}</Animated.View>
+      <Animated.View {...pan.panHandlers} style={{ transform: [{ translateX: isRtl() ? Animated.multiply(x, -1) : x }] }}>{children}</Animated.View>
     </View>
   );
 }
@@ -46,10 +47,10 @@ export function SwipeToReply({ on, onReply, icon, children }: { on: boolean; onR
   const x = useRef(new Animated.Value(0)).current; const far = useRef(false); const now = useRef({ on, onReply }); now.current = { on, onReply };
   const back = () => { far.current = false; if (reduceMotion()) x.setValue(0); else Animated.spring(x, { toValue: 0, useNativeDriver: true, bounciness: 0, speed: 24 }).start(); };
   const pan = useMemo(() => PanResponder.create({
-    onMoveShouldSetPanResponder: (e, g) => now.current.on && e.nativeEvent.touches.length <= 1 && g.dx > 0 && sideways(g.dx, g.dy),
+    onMoveShouldSetPanResponder: (e, g) => now.current.on && e.nativeEvent.touches.length <= 1 && along(g.dx) > 0 && sideways(g.dx, g.dy),
     onPanResponderTerminationRequest: () => false,
-    onPanResponderMove: (_, g) => { const v = pullX(g.dx); x.setValue(v); if (v >= REPLY_AT !== far.current) { far.current = v >= REPLY_AT; if (far.current) buzz(); } },
-    onPanResponderRelease: (_, g) => { const go = pullX(g.dx) >= REPLY_AT; back(); if (go) now.current.onReply(); },
+    onPanResponderMove: (_, g) => { const v = pullX(along(g.dx)); x.setValue(v); if (v >= REPLY_AT !== far.current) { far.current = v >= REPLY_AT; if (far.current) buzz(); } },
+    onPanResponderRelease: (_, g) => { const go = pullX(along(g.dx)) >= REPLY_AT; back(); if (go) now.current.onReply(); },
     onPanResponderTerminate: back,
   }), []);      // eslint-disable-line react-hooks/exhaustive-deps
   if (!on) return <>{children}</>;
@@ -57,7 +58,7 @@ export function SwipeToReply({ on, onReply, icon, children }: { on: boolean; onR
     <View>
       <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
         style={{ position: 'absolute', left: 4, top: 0, bottom: 0, justifyContent: 'center', opacity: x.interpolate({ inputRange: [0, 20, REPLY_AT], outputRange: [0, 0.3, 1] }) }}>{icon}</Animated.View>
-      <Animated.View {...pan.panHandlers} style={{ transform: [{ translateX: x }] }}>{children}</Animated.View>
+      <Animated.View {...pan.panHandlers} style={{ transform: [{ translateX: isRtl() ? Animated.multiply(x, -1) : x }] }}>{children}</Animated.View>
     </View>
   );
 }

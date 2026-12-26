@@ -23,3 +23,11 @@ async function webCopy(uri: string, side: number, ratio: number): Promise<Copy> 
   const img = await new Promise<HTMLImageElement>((ok, no) => { const i = new (globalThis as any).Image(); i.onload = () => ok(i); i.onerror = no; i.src = uri; }); const c = middle(img.naturalWidth, img.naturalHeight, ratio), k = Math.min(1, side / Math.max(c.w, c.h)), w = Math.max(1, Math.round(c.w * k)), h = Math.max(1, Math.round(c.h * k));
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h; cv.getContext('2d')!.drawImage(img, c.x, c.y, c.w, c.h, 0, 0, w, h); const b = await new Promise<Blob | null>(ok => cv.toBlob(ok, 'image/jpeg', 0.76)); if (!b) throw new Error('empty'); return { uri: URL.createObjectURL(b), w, h };
 }
+/** A small copy of a photo as text (data:image/jpeg;base64,…): for the camera page, and for the phones close by in the nearby chat. */
+export async function asText(uri: string, w: number, h: number, side: number): Promise<string | null> {
+  const c = await smallCopy(uri, w, h, side); if (!c) return null;
+  try {
+    if (Platform.OS !== 'web') { const { File } = require('expo-file-system'); return `data:image/jpeg;base64,${await new File(c.uri).base64()}`; }
+    const b = await (await fetch(c.uri)).blob(); return await new Promise(ok => { const r = new (globalThis as any).FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => ok(null); r.readAsDataURL(b); });
+  } catch { return null; } finally { forget(c.uri); }
+}

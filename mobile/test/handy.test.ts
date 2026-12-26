@@ -1,6 +1,6 @@
 // Handy answers (owner's yes, 26 Dec): every answer with example, edge and strange inputs, and answers whose result is known from a book or by hand.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs';
-import { BOOK, SECTIONS, answer, first, handy, within } from '../src/handy/lib/index.ts'; import { faults } from '../src/handy/lib/check.ts'; import * as L from '../src/handy/lib/core.ts';
+import { BOOK, SECTIONS, answer, first, handy, within } from '../src/handy/lib/index.ts'; import { faults } from '../src/handy/lib/check.ts'; import * as L from '../src/handy/lib/core.ts'; import { typedNum } from '../src/handy/lib/base.ts';
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const ask = (id: string, v: Record<string, unknown> = {}) => { const x = handy(id); assert.ok(x, id); const o = answer(x!, { ...first(x!), ...v }); return [o.big, o.sub, (o.l ?? []).join('; ')].join(' | '); };
 
@@ -85,3 +85,16 @@ test('an answer read ahead is used once, never after a change, and only from lis
   const s = read('../src/handy/live/speed.ts'), l = s.slice(s.indexOf('READS = new Set('), s.indexOf(']);')); for (const bad of ['/pay', 'wallet', 'upi', 'otp', 'conv', 'notif', '/feed', 'token', 'code']) assert.ok(!l.includes(bad), bad); assert.ok(!/:\w|\{|\?/.test(l), 'whole addresses only');
   const api = read('../src/lib/api.ts'); assert.match(api, /if \(method === 'GET'\) quick\.heard\(path\); else BB\.dropEarly\(\);/); assert.match(api, /method === 'GET' && e\?\.name !== 'AbortError' \? quick\.again\(asked\) : null/);
 });
+test('a number typed by hand: thousands, a comma as a point, and no number', () => {
+  assert.deepEqual(['1,000', '1,00,000', '12,34,567.5', '1,5', '2.50', '-3', '', ' ', 'abc', '1,2,3'].map(typedNum), [1000, 100000, 1234567.5, 1.5, 2.5, -3, null, null, null, null]);
+});
+test('switched off while the page is open: nothing loads for ever, and the answer is closed', () => {
+  const s = read('../src/handy/Hub.tsx'); assert.match(s, /!main \? <LoadState empty/); assert.match(s, /main && part && it\) return <One/); assert.match(s, /loading=\{main && !got && !at\}/);
+});
+test('a word inside another word is no sign', () => {
+  assert.equal(L.pressure('I know, we know him'), 0); assert.equal(L.pressure('Send now, do not tell anyone, last chance'), 3); assert.equal(L.pressure('Urgently! The police is here'), 2);
+  assert.equal(L.heatOf('Whatever you like'), 0); assert.equal(L.heatOf('I hate this'), 40);
+  assert.deepEqual(['Thanks a lot', 'It worked', 'It has not worked', "It didn't work", 'No thanks', 'Not solved yet', 'Network is slow'].map(L.thankful), [true, true, false, false, false, false, false]);
+  assert.deepEqual([L.runs(['Lasts a long time', 'As long as you wash it cold', 'Not tight at all', 'I belong to the fans']), L.runs(['Too tight', 'Runs small', 'Good'])].map(r => [r.small, r.large]), [[0, 0], [2, 0]]);
+});
+test('who does the work is counted for each person, also when two have the same first name', () => { assert.match(read('../src/handy/live/Group.tsx'), /Object\.keys\(names\)\.map\(x => \[x, 0\]\)/); assert.equal(L.carries([['u1', 3], ['u2', 3]]).one, null); });

@@ -1,5 +1,6 @@
 // The tab bars of the eleven designs (theme/eleven.ts). Same tabs, same order, same presses as today's bar; each design has its own way of holding them.
 // Used by Glow and Hush: Hush passes its own colours, icons and unread badges.
+import { turn } from '../lib/rtl';
 import { vfs, vsp } from '../theme/tokens';
 import { MarkOr } from '../components/Mark';
 import { NAV_MARK } from '../lib/vibemarks';
@@ -48,7 +49,7 @@ export function ElevenBar({ kind, items, pal = glow() }: { kind: Eleven; items: 
       <View style={{ width: it.focused ? 50 : 42, height: it.focused ? 50 : 42, borderRadius: 25, alignItems: 'center', justifyContent: 'center', backgroundColor: it.focused ? '#FF7A1A' : 'transparent' }}><Ico it={it} color={it.focused ? '#1C1357' : pal.ink} size={24} /></View>{it.focused ? null : <Lbl max={1.1} s={{ fontSize: vfs(11), color: pal.soft, fontWeight: '600', marginTop: -5 }}>{it.label}</Lbl>}</Tab>; })}</View>; }
 
   if (kind === 'sunday') return <View style={{ ...strip, backgroundColor: pal.bg, borderTopWidth: 1, borderColor: pal.ink, alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: vsp(20), paddingTop: vsp(8) }}>
-    <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${on.label}. ${$t("app.navigation.ElevenBar.index", "Open the index")}`} style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: pal.ink, paddingHorizontal: vsp(20), borderRadius: 24 }}><Lbl s={[{ color: pal.bg, fontSize: vfs(20) }, font]}>{on.label}</Lbl><View style={{ transform: [{ rotate: '-90deg' }] }}><Icon name="chevron" size={16} color={pal.bg} /></View><Badge n={items.reduce((a, i) => a + (i.badge ?? 0), 0)} flat /></Pressable>
+    <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${on.label}. ${$t("app.navigation.ElevenBar.index", "Open the index")}`} style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: pal.ink, paddingHorizontal: vsp(20), borderRadius: 24 }}><Lbl s={[{ color: pal.bg, fontSize: vfs(20) }, font]}>{on.label}</Lbl><View style={{ transform: [{ rotate: turn('-90deg') }] }}><Icon name="chevron" size={16} color={pal.bg} /></View><Badge n={items.reduce((a, i) => a + (i.badge ?? 0), 0)} flat /></Pressable>
     {make ? <Tab it={make} style={{ paddingHorizontal: vsp(4) }}><Lbl s={[{ color: pal.main, fontSize: vfs(20), textDecorationLine: 'underline' }, font]}>{make.label}</Lbl></Tab> : null}
     {sheet(<View {...list}>{items.map(it => <Tab key={it.key} it={it} done={() => setOpen(false)} style={{ alignItems: 'flex-start', borderBottomWidth: 1, borderColor: pal.line, paddingVertical: vsp(10) }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><Lbl s={[{ fontSize: vfs(40), lineHeight: 58, letterSpacing: -1, color: it.focused ? pal.main : pal.ink }, font]}>{it.label}</Lbl><Badge n={it.badge} flat /></View></Tab>)}</View>, { backgroundColor: pal.bg, paddingHorizontal: vsp(24), paddingTop: vsp(24), paddingBottom: low + 20 })}</View>;
 

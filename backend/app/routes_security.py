@@ -419,6 +419,34 @@ def admin_revoke_all(uid: str, a: M.User = Depends(STAFF), db: Session = Depends
     event(db, u, "sessions_revoked", f"by staff {a.handle}"); audit(db, a.handle, "security.sessions_revoke", uid); db.commit()
     return {"ok": True}
 
+class EndOne(BaseModel): reason: str = Field(min_length=5, max_length=300)
+@router.post("/admin/users/{uid}/sessions/{ses_id}/end")
+def admin_end_one(uid: str, ses_id: str, b: EndOne, a: M.User = Depends(STAFF), db: Session = Depends(get_db), _s=Depends(require_step_up("admin_change", always=True))):
+    """One device only; the others stay signed in. The person sees it in their own list of events."""
+    u = db.get(M.User, uid)
+    if not u: raise HTTPException(404, "No such user")
+    _may_touch(a, u)
+    from .session_end import end
+    if not end(db, uid, [ses_id]): raise HTTPException(404, "This device is signed out already")
+    event(db, u, "session_revoked", f"by staff {a.handle}"); audit(db, a.handle, "security.session_end", f"{uid}: {b.reason.strip()}"); db.commit()
+    return {"ok": True}
+
+@router.get("/admin/staff/sign-ins")
+def staff_sign_ins(a: M.User = Depends(perm("security.read")), db: Session = Depends(get_db)):
+    """Everybody with a staff role: the second step, the devices that are signed in, the last sign-in and failed tries. Only the owner sees the owner's devices."""
+    from .perms import STAFF_ROLES
+    from .user_app import setting
+    from .staff_news import failed_tries
+    from .staff_security import _owner_or_security
+    _owner_or_security(a); S = M.AuthSession; most = 300
+    people = list(db.scalars(select(M.User).where(M.User.role.in_(STAFF_ROLES)).order_by(M.User.name, M.User.id).limit(most + 1))); more = len(people) > most; people = people[:most]; ids = [p.id for p in people]
+    last = dict(db.execute(select(S.user_id, func.max(S.created_at)).where(S.user_id.in_(ids)).group_by(S.user_id)).all()); bad = failed_tries(db, ids, M.now_ms() - 30 * 86_400_000); open_: dict[str, list] = {}
+    for s in db.scalars(select(S).where(S.user_id.in_(ids), S.revoked_at.is_(None)).order_by(S.last_seen.desc()).limit(3000)): open_.setdefault(s.user_id, []).append(session_json(s, None))
+    from .security import audit as kept
+    kept(db, a.handle, "staff.signins.view", f"{len(ids)} people"); db.commit()
+    return {"stepNeeded": bool(setting(db, "security.staffMfaRequired", a)), "more": more, "items": [{"id": p.id, "name": p.name, "handle": p.handle, "role": p.role, "suspended": bool(p.suspended), "twoFactor": bool(p.totp_secret), "last": last.get(p.id), "failed30": bad.get(p.id, 0),
+             "hidden": (hide := p.role == "owner" and a.role != "owner"), "devices": [] if hide else open_.get(p.id, [])[:20], "canEnd": a.role == "owner"} for p in people]}
+
 
 class PinIn(BaseModel): pin: str = Field(pattern=r"^\d{6}$"); password: str = Field(min_length=1, max_length=200)
 class PinOffIn(BaseModel): password: str = Field(min_length=1, max_length=200)

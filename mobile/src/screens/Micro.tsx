@@ -1,3 +1,4 @@
+import { turn } from '../lib/rtl';
 import { vsp, TAP44 } from '../theme/tokens';
 import { linkInk } from '../lib/linkInk';
 import { guardWords } from '../engines/guard';
@@ -262,8 +263,8 @@ function StackTools({ c, i, n, cols, moveCol, reload, show, navigation }: { c: a
   const others = cols.filter(x => x.id !== c.id);
   return <View style={{ marginTop: 6, gap: 6 }}>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
-      <Pressable disabled={i <= 0} onPress={() => moveCol(i, -1)} accessibilityRole="button" accessibilityState={{ disabled: i <= 0 }} accessibilityLabel={$t(K + 'move_up', 'Move {name} up').replace('{name}', c.name)} style={[TAP44, { opacity: i <= 0 ? 0.35 : 1 }]}><View style={{ transform: [{ rotate: '-90deg' }] }}><Icon name="chevron" size={18} color={C.inkSoft} /></View></Pressable>
-      <Pressable disabled={i >= n - 1} onPress={() => moveCol(i, 1)} accessibilityRole="button" accessibilityState={{ disabled: i >= n - 1 }} accessibilityLabel={$t(K + 'move_down', 'Move {name} down').replace('{name}', c.name)} style={[TAP44, { opacity: i >= n - 1 ? 0.35 : 1 }]}><View style={{ transform: [{ rotate: '90deg' }] }}><Icon name="chevron" size={18} color={C.inkSoft} /></View></Pressable>
+      <Pressable disabled={i <= 0} onPress={() => moveCol(i, -1)} accessibilityRole="button" accessibilityState={{ disabled: i <= 0 }} accessibilityLabel={$t(K + 'move_up', 'Move {name} up').replace('{name}', c.name)} style={[TAP44, { opacity: i <= 0 ? 0.35 : 1 }]}><View style={{ transform: [{ rotate: turn('-90deg') }] }}><Icon name="chevron" size={18} color={C.inkSoft} /></View></Pressable>
+      <Pressable disabled={i >= n - 1} onPress={() => moveCol(i, 1)} accessibilityRole="button" accessibilityState={{ disabled: i >= n - 1 }} accessibilityLabel={$t(K + 'move_down', 'Move {name} down').replace('{name}', c.name)} style={[TAP44, { opacity: i >= n - 1 ? 0.35 : 1 }]}><View style={{ transform: [{ rotate: turn('90deg') }] }}><Icon name="chevron" size={18} color={C.inkSoft} /></View></Pressable>
       {mine ? <Chip label={edit ? $t(K + 'cancel', 'Cancel') : $t(K + 'rename', 'Rename')} onPress={() => { setName(c.name); setEdit(!edit); }} /> : null}
       <Chip label={open ? $t(K + 'close_items', 'Hide posts') : $t(K + 'open_items', 'See posts')} onPress={() => { const o = !open; setOpen(o); if (o && !posts) loadPosts(); }} />
     </View>

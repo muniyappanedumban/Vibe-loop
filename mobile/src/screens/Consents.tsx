@@ -23,8 +23,8 @@ export function Consents({ navigation }: any) {
   const loadHist = () => { setHistErr(false); call<{ items: any[] }>('GET', '/me/consents/history').then(r => setHist(r.items ?? [])).catch(() => setHistErr(true)); };
   const read = () => { setLoaded(false); load().finally(() => setLoaded(true)); }; useEffect(read, []);  // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (histOn) loadHist(); }, [histOn, c?.documents?.marketing?.at, c?.documents?.voice?.at]);      // a change here shows up in the list
-  const setMarketing = async (on: boolean) => { setBusy(true); try { await give('marketing', on); show(on ? 'Offers & news on' : 'Withdrawn — no more offers or news'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
-  const setVoice = async (on: boolean) => { setBusy(true); try { await give('voice', on); show(on ? 'Voice help on' : 'Withdrawn — voice help off'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
+  const setMarketing = async (on: boolean) => { setBusy(true); try { await give('marketing', on); show(on ? $t('app.screens.Consents.offers_on', 'Offers and news are on') : $t('app.screens.Consents.offers_off', 'Withdrawn. No more offers or news')); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
+  const setVoice = async (on: boolean) => { setBusy(true); try { await give('voice', on); show(on ? $t('app.screens.Consents.voice_on', 'Voice help is on') : $t('app.screens.Consents.voice_off', 'Withdrawn. Voice help is off')); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.Consents.consents", "Consents")} sub={$t("app.screens.Consents.what_you_agreed_to_and_when", "What you agreed to, and when")} />
@@ -34,7 +34,7 @@ export function Consents({ navigation }: any) {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <View style={{ flex: 1 }}>
                 <Text style={T.h3}>{DOCS[d].title}</Text>
-                <Text style={[T.small, { marginTop: 2 }]}>{x.accepted ? `Accepted version ${x.acceptedVersion} · ${when(x.at)}` : x.acceptedVersion ? `Accepted an older version (${x.acceptedVersion}) — current is ${x.current}` : d === 'marketing' || d === 'voice' ? 'Not given' : 'Not accepted yet'}</Text>
+                <Text style={[T.small, { marginTop: 2 }]}>{x.accepted ? $t('app.screens.Consents.accepted_v', 'Accepted version {v} · {when}').replace('{v}', String(x.acceptedVersion)).replace('{when}', when(x.at)) : x.acceptedVersion ? $t('app.screens.Consents.accepted_old', 'You accepted version {v}. The current one is {now}').replace('{v}', String(x.acceptedVersion)).replace('{now}', String(x.current)) : d === 'marketing' || d === 'voice' ? $t('app.screens.Consents.not_given', 'Not given') : $t('app.screens.Consents.not_yet', 'Not accepted yet')}</Text>
               </View>
               {d === 'marketing' ? <Toggle value={!!x.accepted} onChange={v => !busy && setMarketing(v)} label={$t("app.screens.Consents.offers_and_news", "Offers and news")} /> : d === 'voice' ? <Toggle value={!!x.accepted} onChange={v => !busy && setVoice(v)} label={$t("app.screens.Consents.voice_help", "Voice help")} /> : null}
             </View>

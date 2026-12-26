@@ -1,6 +1,7 @@
 // Next phase, shop lane (owner 21 Dec), every part OFF behind its own switch. Server: backend/app/next_shop.py.
 // StarterPart (kiranaCatalogue) on the store's products · StoreExtras (shopCounter, groupBuy) on a store's page · CounterInbox (shopCounter) for the store
 // HelperRecord (homeTrust, shopHero) on a helper's page · TripShopJobs (multiStop) under a Lift driver's own trip.
+import { arrows } from '../lib/rtlRules';
 import React, { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Btn, Card, Chip, Field, LoadError, Row, Section } from '../components/UI';
@@ -97,6 +98,6 @@ export function TripShopJobs({ trip, show }: { trip: { id: string; parcels?: boo
   const look = () => run(async () => setItems((await call<{ items: any[] }>('GET', `/lift/trips/${enc(trip.id)}/shop-jobs`)).items));
   const take = (jid: string) => run(async () => { await call('POST', `/shop-jobs/${enc(jid)}/take`); setItems(x => x && x.filter(j => j.id !== jid)); show($t(K + 'taken', 'Added to your stops')); });
   return <View style={{ marginTop: S.sm }}>{items === null ? <Btn small kind="ghost" icon="layers" title={$t(K + 'on_way', 'Shop deliveries on my way')} disabled={busy} onPress={look} />
-    : items.length ? items.map(j => <Row key={j.id} icon="gift" title={`${j.from} → ${j.to}`} sub={[j.packets > 1 ? $t(K + 'packets', '{n} packets').replace('{n}', String(j.packets)) : '', j.pay != null ? rupeeText(j.pay) : ''].filter(Boolean).join(', ') || undefined} right={<Chip label={$t(K + 'take', 'Take')} onPress={() => take(j.id)} />} />)
+    : items.length ? items.map(j => <Row key={j.id} icon="gift" title={arrows(`${j.from} → ${j.to}`)} sub={[j.packets > 1 ? $t(K + 'packets', '{n} packets').replace('{n}', String(j.packets)) : '', j.pay != null ? rupeeText(j.pay) : ''].filter(Boolean).join(', ') || undefined} right={<Chip label={$t(K + 'take', 'Take')} onPress={() => take(j.id)} />} />)
     : <Text style={T.small}>{$t(K + 'none_on_way', 'No shop delivery on your way now.')}</Text>}</View>;
 }

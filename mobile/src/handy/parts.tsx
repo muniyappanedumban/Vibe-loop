@@ -9,7 +9,7 @@ import { LevelBar } from '../components/LevelBar';
 import { t as $t } from '../lib/config';
 import { C, R, S, T } from '../theme/tokens';
 import { useSkyline } from '../theme/skylineHooks';
-import type { Ans, Handy, Inp } from './lib/base';
+import { typedNum, type Ans, type Handy, type Inp } from './lib/base';
 
 export const K = 'app.handy.';
 export const ICON: Record<string, IconName> = { feed: 'home', video: 'film', make: 'wand', chat: 'chat', call: 'mic', group: 'users', raji: 'spark', day: 'calendar', family: 'heart', shop: 'shop', move: 'bolt', trip: 'compass', work: 'archive', play: 'trophy', creator: 'star', biz: 'chart', ads: 'graph', pay: 'cash', safe: 'shield', set: 'gear', web: 'globe', fast: 'motion', home: 'home' };
@@ -48,7 +48,8 @@ export function Box({ x, i, v, onChange }: { x: Handy; i: Inp; v: any; onChange:
 /** A number typed by hand: kept as typed until it is left, then put inside the limits. */
 function NumberBox({ label, v, lo, hi, onChange }: { label: string; v: number; lo: number; hi: number; onChange: (n: number) => void }) {
   const [typed, setTyped] = React.useState<string | null>(null);
-  return <Field accessibilityLabel={label} value={typed ?? String(v)} keyboardType={lo < 0 ? 'numbers-and-punctuation' : 'decimal-pad'} maxLength={12} onChangeText={s => { setTyped(s); const n = Number(s.replace(',', '.')); if (s.trim() && Number.isFinite(n) && n >= lo && n <= hi) onChange(n); }} onBlur={() => { const n = Number((typed ?? '').replace(',', '.')); if ((typed ?? '').trim() && Number.isFinite(n)) onChange(Math.min(hi, Math.max(lo, n))); setTyped(null); }} />;
+  React.useEffect(() => { setTyped(t => (t !== null && typedNum(t) !== v ? null : t)); }, [v]);      // a step, the slider or the example changed it meanwhile: that one counts, not what was typed before
+  return <Field accessibilityLabel={label} value={typed ?? String(v)} keyboardType={lo < 0 ? 'numbers-and-punctuation' : 'decimal-pad'} maxLength={12} onChangeText={s => { setTyped(s); const n = typedNum(s); if (n !== null && n >= lo && n <= hi) onChange(n); }} onBlur={() => { const n = typedNum(typed ?? ''); if (n !== null) onChange(Math.min(hi, Math.max(lo, n))); setTyped(null); }} />;
 }
 /** One answer in a list. */
 export function Line({ x, onPress, right }: { x: Handy; onPress?: () => void; right?: React.ReactNode }) {

@@ -43,9 +43,11 @@ def test_our_own_upi_id_money_found_after_the_cancel_is_kept(client, admin, monk
 
 
 @pytest.mark.parametrize("came", [9_900, 12_000])
-def test_another_amount_than_the_price_came_to_our_upi_id(client, admin, riya, came):
+def test_another_amount_than_the_price_came_to_our_upi_id(client, admin, riya, monkeypatch, came):
     """Too little or too much: it buys nothing, stands in the books as owed to the payer, and exactly that much goes back."""
     from app import pay_direct as PD
+    from app.cache import cache
+    from app.config_resolver import BASE
     oid, utr = f"ord_other_{came}", f"8123456{came:05d}"; client.put("/admin/approvals/settings", headers=admin, json={"enabled": False})
     with SessionLocal() as db:
         db.merge(M.Order(id=oid, user_id="usr_riya", kind="subscription", ref_id="plus", amount=10_000, currency="INR", status="created", provider=PD.PROVIDER, provider_ref=None, test_mode=False, at=M.now_ms(), note=""))
@@ -56,7 +58,8 @@ def test_another_amount_than_the_price_came_to_our_upi_id(client, admin, riya, c
         with SessionLocal() as db: now = J.balances(db); return [now.get(a, 0) - was.get(a, 0) for a in ("bank", "to_give_back")]
     assert say(came=10_000).status_code == 422 and say(came=0).status_code == 422 and moved() == [0, 0]      # the right amount is not another amount
     assert say(came=came).json()["state"] == "other_amount" and say(came=came).status_code == 409             # once
-    assert moved() == [came, -came] and owed() == came and client.get(f"/me/orders/{oid}", headers=riya).json()["phase"] == "cancelled"
+    assert moved() == [came, -came] and owed() == came and client.get(f"/me/orders/{oid}", headers=riya).json()["phase"] == "owed"      # not "write to us": we have the money and send it back
+    [monkeypatch.setitem(BASE["features"], k, True) for k in ("money", "transactions")]; cache.clear(); t = client.get(f"/me/transactions/{oid}", headers=riya).json(); assert (t.get("phase"), t.get("state")) == ("owed", "waiting"), t      # never "Not paid": the money did come
     assert client.post("/admin/money/refunds", headers=admin, json={"orderId": oid, "amount": came + 1, "reason": "too much"}).status_code == 400
     rid = client.post("/admin/money/refunds", headers=admin, json={"orderId": oid, "reason": "another amount"}).json()["id"]
     assert client.put(f"/admin/money/refunds/{rid}", headers=admin, json={"status": "processed", "providerRef": f"5123456{came:05d}"}).status_code == 200 and moved() == [0, 0] and owed() == 0

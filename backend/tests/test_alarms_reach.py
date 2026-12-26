@@ -1,6 +1,6 @@
 """What somebody has to know now reaches the phone, not only the list in the app: the safe word and Help in danger go past quiet hours; orders and lifts say it in our own fixed words;
 meetings, jobs and RAJI only with features.pushMoreKinds (OFF)."""
-import glob
+import glob, time
 import pytest
 from app import help_now as H, models as M, push
 from app.config_resolver import BASE
@@ -12,8 +12,9 @@ pytestmark = pytest.mark.usefixtures("dated")
 @pytest.fixture
 def u1(client):
     h = login(client, "u1@demo.vibeloop.app")
+    hour = time.gmtime().tm_hour
     with SessionLocal() as db:
-        x = db.get(M.User, "u1"); keep = dict(x.settings or {}); x.settings = {**keep, "quietHours": {"on": True, "from": 0, "to": 24, "tzOffsetMin": 0}}; db.commit()
+        x = db.get(M.User, "u1"); keep = dict(x.settings or {}); x.settings = {**keep, "quietHours": {"on": True, "from": (hour - 1) % 24, "to": (hour + 2) % 24, "tzOffsetMin": 0}}; db.commit()      # now, whatever the time is; "to": 24 is no hour and was dropped, so this ended at 7 in the morning
     yield h
     with SessionLocal() as db: db.get(M.User, "u1").settings = keep; db.query(M.Edge).filter_by(kind="block", user_id="usr_riya").delete(); db.commit()
 

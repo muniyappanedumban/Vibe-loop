@@ -1,4 +1,5 @@
 // D-Switch (tap) + Swipe Worlds (swipe the track) + Dual Pulse (separate badges) + Chat Bubble (floating shortcut).
+import { along } from '../lib/rtl';
 import { vfs, vsp } from '../theme/tokens';
 import { ROUTE_ALIAS } from '../lib/pushOpen';
 import { landing, pageFor } from '../lib/pushOpen';
@@ -77,7 +78,7 @@ function TwoSides({ dark, active }: { dark?: boolean; active?: 'social' | 'chat'
   const goRef = useRef(go); goRef.current = go;
   const pan = useRef(PanResponder.create({
     onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 8,
-    onPanResponderRelease: (_, g) => { if (g.dx > 24) goRef.current('chat'); else if (g.dx < -24) goRef.current('social'); },
+    onPanResponderRelease: (_, g) => { if (along(g.dx) > 24) goRef.current('chat'); else if (along(g.dx) < -24) goRef.current('social'); },
   })).current;
   const [sheet, setSheet] = useState(false);   // round D: hold the switch for every side
   const [wide, setWide] = useState(true);   // in a narrow bar (more buttons beside it) the words stay and the small icon goes; the switch never lies over its neighbours

@@ -109,7 +109,7 @@ def test_a_cancelled_payment_is_never_completed(client, riya, admin, monkeypatch
     for k in ("money", "payDirectUpi"): monkeypatch.setitem(BASE["features"], k, True)
     cache.clear(); oid = order("ord_words_void", provider="upi_direct", provider_ref=None, pay_url=None); at = f"/admin/money/utr-checks/{oid}"
     assert client.post(f"/me/orders/{oid}/utr", headers=riya, json={"utr": "555566667777"}).status_code == 200 and client.post(at, headers=admin, json={"ok": False, "note": "not in the bank"}).status_code == 200 and client.post(f"/me/orders/{oid}/cancel", headers=riya, json={}).status_code == 200
-    r = client.post(at, headers=admin, json={"ok": True, "note": "found"}); assert r.status_code == 409 and r.json()["detail"]["code"] == "cancelled" and "give it back" in r.text and client.get(f"/me/orders/{oid}", headers=riya).json()["phase"] == "cancelled"
+    r = client.post(at, headers=admin, json={"ok": True, "note": "found"}); assert r.status_code == 409 and r.json()["detail"]["code"] == "cancelled" and "give it back" in r.text and client.get(f"/me/orders/{oid}", headers=riya).json()["phase"] == "owed"
     assert oid not in client.get("/admin/money/utr-checks?state=refused", headers=admin).text
 
 
