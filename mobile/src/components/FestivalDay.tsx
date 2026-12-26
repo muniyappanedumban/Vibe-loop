@@ -37,7 +37,7 @@ export function FestPic({ pic, style }: { pic?: string; style?: any }) {
 /** The scene, very light, behind a page: so light that every word stays readable (backend test: .16 at night, .12 by day). It drifts once when the page opens, then stands still. Not on weak phones, and not on pages about money or safety. */
 export function FestBack({ side, page }: { side: 'glow' | 'hush'; page?: string }) {
   const f = useFestival(), worn = f && wornFestival(side)?.id === f.id && !PLAIN.has((page ?? '').split('-')[0]) && !!f.pic && !lowEndNow(useConfig.getState().cfg), still = useStillFor('both.festival_theme_fall') || !f?.fall, [go] = useState(() => new Animated.Value(0));
-  useEffect(() => { if (!worn || still) return; const a = Animated.timing(go, { toValue: 1, duration: 9000, useNativeDriver: true }); a.start(); return () => a.stop(); }, [worn, still, go]);
+  useEffect(() => { if (!worn || still) return; const a = Animated.timing(go, { toValue: 1, duration: FALL_MS, useNativeDriver: true }); a.start(); return () => a.stop(); }, [worn, still, go]);
   return worn ? <Animated.View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={[StyleSheet.absoluteFill, { overflow: 'hidden', opacity: isDark(side === 'hush' ? 'chat' : 'social') ? 0.16 : 0.12, transform: [{ scale: still ? 1 : go.interpolate({ inputRange: [0, 1], outputRange: [1.08, 1] }) }] }]}><FestPic pic={f!.pic} style={{ width: '100%', height: '100%' }} /></Animated.View> : null;
 }
 /** The opening page and the first pages before sign-in: the scene of the festival kept on this phone, standing still, with a shade for the words over it. */

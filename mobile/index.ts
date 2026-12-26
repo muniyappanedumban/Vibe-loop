@@ -31,7 +31,8 @@ function Boot() {
     const dress = () => {
       wearFestival(sky);
       if (sky) { applyTheme(skylineTheme()); applyAppearance(m); skylineSoftInk(C, CC, { social: isDark('social'), chat: isDark('chat') }); wearSkyFonts(T, cui.ct); skylineType(T, SKY_TYPE as any); }   // R190 Skyline (switch ON): its colours, fonts and type
-      else { applyTheme(dressed(t)); applyAppearance(m); paintFestival(C, CC, tok.PRISM, cth.AQUA, { social: isDark('social'), chat: isDark('chat') }); }
+      else { applyTheme(dressed(t)); applyAppearance(m); }
+      if (!sky) paintFestival(C, CC, tok.PRISM, cth.AQUA, { social: isDark('social'), chat: isDark('chat') });
       inkChat();
     };
     dress(); rebuildSheets(); setDresser(() => { dress(); applyA11y(); });

@@ -7,7 +7,7 @@ import { FestArt, FestPic } from '../components/FestivalDay';
 import { EmptyNote, ListLoading } from '../components/ListStates';
 import { Btn, Card, Chip, Choices, Field, Header, LoadError, Row, Screen, Section, useToast } from '../components/UI';
 import { call } from '../lib/api';
-import { LANG_NAMES, loadConfigNow, t as $t, useConfig, useSwitch } from '../lib/config';
+import { LANG_NAMES, loadConfig, t as $t, useConfig, useSwitch } from '../lib/config';
 import { IN_STATES, stateName } from '../lib/india';
 import { date } from '../lib/locale';
 import { wearNow } from '../theme/festivalWear';
@@ -43,7 +43,7 @@ export function FestivalDays({ navigation }: any) {
   const on = useSwitch('festivalLooks'), scene = useSwitch('festivalScene'), posters = useSwitch('posterMaker'), stickers = useSwitch('photoSticker'), uid = useConfig(s => s.loadedAt); const { toast, show } = useToast();
   const [d, setD] = useState<Page | null>(null), [err, setErr] = useState<string | null>(null), [open, setOpen] = useState<string | null>(null), [busy, setBusy] = useState(false), [more, setMore] = useState(false), [all, setAll] = useState(12);
   const load = useCallback(() => { if (!on) return; setErr(null); call<Page>('GET', '/me/festivals').then(setD).catch(e => setErr(e?.message ?? '')); }, [on]); useEffect(load, [load, uid === 0]);
-  const put = async (b: Record<string, unknown>) => { if (busy) return; setBusy(true); try { setD(await call<Page>('PUT', '/me/festivals', b)); await loadConfigNow().catch(() => {}); const c = useConfig.getState().cfg; await wearNow(c.festival ?? null); } catch (e: any) { show(e?.message ?? $t(K + 'not_saved', 'Not saved. Try again.'), 'err'); } finally { setBusy(false); } };
+  const put = async (b: Record<string, unknown>) => { if (busy) return; setBusy(true); try { setD(await call<Page>('PUT', '/me/festivals', b)); await loadConfig().catch(() => {}); const c = useConfig.getState().cfg; await wearNow(c.festival ?? null); } catch (e: any) { show(e?.message ?? $t(K + 'not_saved', 'Not saved. Try again.'), 'err'); } finally { setBusy(false); } };
   const used = (id: string, what: string) => { call('POST', '/me/festivals/used', { id, what }).catch(() => {}); };
   const card = (id: string) => { used(id, 'card'); navigation.push('Engines', { kind: 'festivalScene', id }); };
   const poster = (x: { id: string; name: string; greet?: string; own?: string; pic?: string }) => { used(x.id, 'poster'); navigation.navigate('PosterMaker', { lines: { title: x.own ?? x.greet ?? x.name, detail: x.own ? x.greet : '' }, scene: x.pic }); };
