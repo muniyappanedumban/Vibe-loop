@@ -1,7 +1,9 @@
 """Places group (places_next.py): OFF hides; on, owners only write, people tap, ask and tip; town page counts."""
+from app import models as M
 from app.db import SessionLocal
 from app.travel import TravelPlace
 from app.places_next import KEYS
+from tests.conftest import login
 from tests.test_trust_safety import cfg
 
 
@@ -21,5 +23,16 @@ def test_places_next(client, admin, riya):
     assert len(client.get("/places/pn_1/tips", headers=riya).json()["items"]) == 1
     assert client.get("/places/pn_1/badges", headers=riya).json()["missing"] == ["claimed", "gst", "visited"]
     assert client.post("/admin/places/pn_1/visited", headers=admin).json()["visited"] is True
+    said = lambda q="": client.get(f"/admin/places/said?q={q}", headers=admin).json()["items"]      # noqa: E731
+    p = next(x for x in said("tea sh") if x["id"] == "pn_1"); assert p["visited"]["by"] and {x["kind"] for x in p["said"]} == {"tips", "questions"} and any(x["id"] == "pn_1" for x in said())
+    assert client.get("/admin/places/said", headers=riya).status_code == 403
+    other = login(client, "u4@demo.vibeloop.app"); n = lambda: [len(client.get(f"/places/pn_1/{k}", headers=other).json()["items"]) for k in ("tips", "questions")]      # noqa: E731
+    assert n() == [1, 1]
+    with SessionLocal() as db: db.add(M.Edge(user_id="usr_riya", kind="block", target="u4")); db.commit()
+    try: assert n() == [0, 0]      # a block hides the words, both ways
+    finally:
+        with SessionLocal() as db: db.query(M.Edge).filter_by(user_id="usr_riya", kind="block", target="u4").delete(); db.commit()
+    for x in p["said"]: assert client.delete(f"/admin/places/pn_1/{x['kind']}/{x['id']}", headers=admin).json() == {"hidden": True}
+    assert n() == [0, 0] and client.delete("/admin/places/pn_1/visited", headers=admin).json() == {"visited": False}
     t = client.get("/town-pages/Chennai", headers=riya).json(); assert t["places"] >= 1 and t["byKind"]["food"] >= 1
     assert client.get("/places/offers?district=Chennai", headers=riya).json()["items"] == []
