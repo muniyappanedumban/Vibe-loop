@@ -6,7 +6,7 @@ import { View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useNavigation } from '@react-navigation/native';
 import { Screen, Header, Btn, Field, LoadState, Row, ToggleRow, useToast } from '../components/UI';
-import { Card, Text } from './rjiKit';
+import { Card, Text, Head } from './rjiKit';
 import { C, S, T } from '../theme/tokens';
 import { call } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
@@ -55,9 +55,9 @@ export function RajiBusiness() {
           {draft.draft ? <Btn small kind="ghost" style={{ marginTop: S.xs, alignSelf: 'flex-start' }} title={$t(K + 'copy', 'Copy')} onPress={() => copy(draft.draft as string)} /> : null}</View> : null}
       </View> : null}</Card> : null}
     {r && r.why !== 'admin' && r.why !== 'you' ? <ShopAnswers show={show} asked={asked} /> : null}
-    {opens.length ? <Card><Text style={[T.tiny, { color: C.inkSoft }]}>{$t(K + 'make', 'MAKE FOR YOUR SHOP')}</Text>
+    {opens.length ? <Card><Head soft={C.inkSoft}>{$t(K + 'make', 'MAKE FOR YOUR SHOP')}</Head>
       {opens.map(x => <Row key={x.id} title={x.name} sub={x.on ? x.sub : whyLine(x)} onPress={x.on ? () => navigation.navigate(x.open as string, x.params ?? undefined) : undefined} />)}</Card> : null}
-    {hub ? <Card><Text style={[T.tiny, { color: C.inkSoft }]}>{$t(K + 'mine', 'YOUR CHOICE')}</Text>
+    {hub ? <Card><Head soft={C.inkSoft}>{$t(K + 'mine', 'YOUR CHOICE')}</Head>
       {hub.tools.filter(x => x.why !== 'admin').map(x => <ToggleRow key={x.id} label={x.name} value={x.why !== 'you'} onChange={(v: boolean) => run(call('PUT', '/raji/business/me', { tools: { [x.id]: v } }), () => {})} />)}</Card> : null}
     {err && hub ? <Text style={[T.small, { color: C.pink }]}>{err}</Text> : null}
   </Screen>{toast}</View>;

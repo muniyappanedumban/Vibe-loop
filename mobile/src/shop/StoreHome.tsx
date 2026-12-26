@@ -7,6 +7,7 @@ import { AppState, Image, Linking, Platform, Pressable, Text, View } from 'react
 import { Btn, Card, Chip, Field, KeptReset, LoadState, Row, Section, ToggleRow, useToast } from '../components/UI';
 import { useKept } from '../lib/recovery';
 import { online } from '../lib/api';
+import { ShopBanners } from './Banners';
 import { t as $t, useSwitch } from '../lib/config';
 import { inr, dateTime } from '../lib/locale';
 import { addressLink } from '../lib/raji';
@@ -25,6 +26,7 @@ import { OrderNumber, OrderTimes } from '../components/OrderTimes';
 import { timeNames } from './timeNames';
 import { StoreDriver } from './StoreDriver';
 import { DoorTiles, OpenTop, OrderLine, TodayOrders } from './StoreTop';
+import { TrialRows } from './StoreTrial';
 import { PaperFiles, billOf } from './PaperFiles';
 
 const K = 'app.shop.store.';
@@ -42,10 +44,12 @@ export function ShopStoreHome({ navigation, route }: any) {
   return <View style={{ flex: 1 }}><Frame id={id} page="ShopStoreHome" store={store} title={store?.name ?? $t(K + 'my_store', 'My store')} sub={store ? [STATE(store.state, store.open), store.open && store.until ? store.until === '24:00' ? $t(K + 'until_midnight', 'until midnight') : $t(K + 'until', 'until {t}').replace('{t}', store.until) : ''].filter(Boolean).join(' ') : undefined}>
     <Wait v={store} err={err} load={load} />
     {store ? <>
+      {working(store) ? null : <TrialRows navigation={navigation} only={store.id} />}
       {store.state === 'waiting' ? <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{$t(K + 'checking', 'We are checking your store')}</Text><Text style={T.small}>{$t(K + 'checking_note', 'You get a message with the answer. You can add products now.')}</Text></Card> : null}
       {store.reason && (store.state === 'blocked' || store.state === 'refused') ? <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{STATE(store.state)}</Text><Text style={T.body}>{store.reason}</Text>{store.state === 'refused' ? <Btn small style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t(K + 'put_right', 'Put it right')} onPress={go('ShopStoreOpen')} /> : null}</Card> : null}
       {look && working(store) ? <OpenTop store={store} on={on} busy={busy} flip={['owner', 'manager'].includes(store.role) ? flip : undefined} /> : null}
       {!look && working(store) && ['owner', 'manager'].includes(store.role) ? <Card style={{ marginBottom: S.md }}><ToggleRow value={on} onChange={flip} label={$t(K + 'taking', 'Taking orders')} /><Text style={T.small}>{on ? store.open ? $t(K + 'taking_yes', 'People can order now.') : $t(K + 'taking_shut', 'Outside your opening hours. People see when you open.') : $t(K + 'taking_no', 'No new orders. The ones you have go on.')}</Text></Card> : null}
+      {working(store) ? <ShopBanners page="desk" /> : null}
       {setupOn && working(store) && ['owner', 'manager'].includes(store.role) ? <SetupList id={id} navigation={navigation} /> : null}
       {look && working(store) && sees(store.role, 'orders') ? <TodayOrders id={id} navigation={navigation} show={show} onDone={t.load} /> : null}
       <Wait v={d} err={t.err} load={t.load} />

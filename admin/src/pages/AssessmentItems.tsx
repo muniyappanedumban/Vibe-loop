@@ -1,4 +1,5 @@
 /* Questions of the Assessment Centre (R78, backend/app/assessments.py; features.assessments OFF). The right answer is stored encrypted and never shown again. */
+import { Many, Pick, PickAll } from './BulkBar';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
@@ -23,9 +24,9 @@ export function AssessmentItems() {
       <select aria-label="Level" value={level} onChange={e => setLevel(Number(e.target.value))}>{LEVELS.map(n => <option key={n} value={n}>Level {n}</option>)}</select></div>}>
       <SavedFilterBar table="questions" f={{ area: [area, setArea, 'knowledge'], level: [String(level), v => setLevel(Number(v)), '1'] }} />
       <p className="muted small">A test opens once it has enough published questions (10 unless the limit was changed). Published here: {live}.</p>
-      {list.error ? <Off r={list} /> : !list.data ? <p className="muted">Loading…</p> : !list.data.items.length ? <p className="muted">No questions yet.</p> : <table className="tbl"><thead><tr><th>Question</th><th>Options</th><th>Status</th><th /></tr></thead><tbody>
-        {list.data.items.map(i => <tr key={i.id}><td>{i.question}</td><td className="small">{i.options.join(' · ')}</td><td><Pill tone={i.active ? 'green' : 'amber'}>{i.active ? 'Published' : 'Draft'}</Pill></td>
-          <td><button className="btn sm ghost" disabled={busy} onClick={() => run(() => api(`/admin/assessments/items/${i.id}`, { method: 'PATCH', body: { active: !i.active } }), i.active ? 'Taken back' : 'Published')}>{i.active ? 'Take back' : 'Publish'}</button></td></tr>)}</tbody></table>}
+      {list.error ? <Off r={list} /> : !list.data ? <p className="muted">Loading…</p> : !list.data.items.length ? <p className="muted">No questions yet.</p> : <Many ids={list.data.items.map(i => i.id)} name={id => list.data!.items.find(i => i.id === id)?.question ?? id} done={list.reload} acts={([[true, 'Publish'], [false, 'Take back']] as const).map(([v, n]) => ({ key: String(v), name: n, plain: true, no: (id: string) => list.data!.items.find(i => i.id === id)?.active === v ? 'Already so' : null, each: (id: string) => api(`/admin/assessments/items/${id}`, { method: 'PATCH', body: { active: v } }), undo: (id: string) => api(`/admin/assessments/items/${id}`, { method: 'PATCH', body: { active: !v } }) }))}>{pk => <table className="tbl"><thead><tr><PickAll p={pk} /><th>Question</th><th>Options</th><th>Status</th><th /></tr></thead><tbody>
+        {list.data!.items.map(i => <tr key={i.id}><Pick p={pk} id={i.id} name={i.question} /><td>{i.question}</td><td className="small">{i.options.join(' · ')}</td><td><Pill tone={i.active ? 'green' : 'amber'}>{i.active ? 'Published' : 'Draft'}</Pill></td>
+          <td><button className="btn sm ghost" disabled={busy} onClick={() => run(() => api(`/admin/assessments/items/${i.id}`, { method: 'PATCH', body: { active: !i.active } }), i.active ? 'Taken back' : 'Published')}>{i.active ? 'Take back' : 'Publish'}</button></td></tr>)}</tbody></table>}</Many>}
     </Card>
     <Card title={`New question: ${AREAS[area]}, level ${level}`}>
       <textarea aria-label="Question" placeholder="Question" maxLength={1000} value={f.question} onChange={e => setF({ ...f, question: e.target.value })} />

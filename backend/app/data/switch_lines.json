@@ -15,6 +15,10 @@
     "name": "Backup keys kept safe",
     "line": "On System health the owner notes the day they checked that each key is also kept outside the server. Never the key itself."
   },
+  "adminBulk": {
+    "name": "Change many rows at once",
+    "line": "Lists in the admin get boxes to choose some or all rows, and one bar to change, switch or remove them together."
+  },
   "integrationHealth": {
     "name": "Provider health and key age",
     "line": "The keys page shows when each provider last worked or failed, and when a key is due to be changed. Dates only, never key values."
@@ -6472,6 +6476,13 @@
   "shopAgreements": {"name": "Agreements", "line": "Staff write agreements with stores, delivery people and partners. A second person approves, and the other side says yes in the app."},
   "shopDays": {"name": "Special days of a store", "line": "A store can set days when it is closed or has other hours, fewer places or other offers. Buyers see it before they order."},
   "shopPickupPlan": {"name": "Collect at the store", "line": "Stores set pickup hours and see what waits. People hear when it is ready and get a reminder."},
+  "shopFoodFind": {"name": "Finding food", "line": "People find places with food near them by cuisine, veg, open now, a table, or where they can collect the order."},
   "shopSlotPlan": {"name": "Only free times to choose", "line": "At checkout people see only the times that still have a free place, and the next free time."},
-  "shopSettle": {"name": "When money is sent", "line": "Set the days money goes to stores and delivery people, hold it with a reason, correct it, and answer their questions."}
+  "shopSettle": {"name": "When money is sent", "line": "Set the days money goes to stores and delivery people, hold it with a reason, correct it, and answer their questions."},
+  "rajiHelpers": {"name": "RAJI: 15 helpers for staff", "line": "Each helper counts what stands still in one part: bookings, lifts, prices, bills. It changes nothing. Each one has its own on and off."},
+  "rajiBookingHelp": {"name": "Help pages: bookings and bills", "line": "Help pages about bookings, lifts, prices, GST, opening a store and driving. Only pages a person published are shown."},
+  "shopContact": {"name": "Contact person of a store", "line": "A new store names who we may call. Staff see stores with the same details and can ask for a paper from the same page."},
+  "storeJoinStop": {"name": "No new stores", "line": "Stops new stores everywhere, in chosen places or for some kinds. Stores that are open go on."},
+  "priceJump": {"name": "Warning when a price jumps", "line": "A store is asked once more when a price moves a lot, and staff see it in a list. You set the percent."},
+  "storeTrial": {"name": "Test store", "line": "Staff let a store that is not open yet try test orders with people they name. No money and no real buyers."}
 }

@@ -34,7 +34,7 @@ import { behindLock } from '../starRules';
 import { chat, Conv, Msg, useChat, useChatParts } from '../useChat';
 import { useShown, useVault } from '../vault';
 import { ConvRow, SignInNeeded } from './Chats';
-import { NightTop, useNight } from '../night/NightKit';
+import { NightTop, useNight } from '../night/NightKit'; import { loopWorn } from '../../theme/skyline'; import { bigFaces } from '../loopRoom'; import { Segmented } from '../../components/UI';
 import { HushRaji } from '../night/HushRaji';
 import { ElderOffer } from '../ElderMode';
 import { SeasonCard } from '../NextParts'; import { FestivalDay } from '../../components/FestivalDay';
@@ -43,7 +43,7 @@ const K = 'app.chat.screens.ChatListSimple.';
 const PAGE = 30;
 
 export default function ChatListSimple({ navigation, side = 'hush', pushed }: { navigation: any; side?: Side; /** opened as its own page (Elder Mode): a back button, not the side switch */ pushed?: boolean }) {
-  const night = useNight();
+  const night = useNight(), loop = loopWorn();
   const st = useChatParts('convs', 'error', 'ready'); const shown = useShown(); const marked = useChatPrefs(s => s.unread); const lists = useChatLists(s => s.lists);
   const glowOn = useConfig(s => (s.cfg.features as any)?.glowMessages === true); const vaultOn = useFeature('hiddenVault'); const lockOn = useFeature('chatLock');
   const sky = useSkyline('hush'); const { toast, show } = useCToast();
@@ -61,7 +61,7 @@ export default function ChatListSimple({ navigation, side = 'hush', pushed }: { 
   if (!online()) return <SignInNeeded navigation={navigation} />;
 
   const pick = { side, glowOn, shown, marked, filter: f, q };
-  const all = rowsOf(st.convs, { ...pick, view }); const top = own && !faceOff && view === 'chats' && f === 'all' && !q.trim() ? facesOf(all) : null; const rows = top ? top.rest : all; const wrote = own ? hushUnreadChats(all, []) : 0; const asks = rowsOf(st.convs, { ...pick, q: '', filter: 'all', view: 'requests' }); const kept = rowsOf(st.convs, { ...pick, q: '', filter: 'all', view: 'archived' });
+  const all = rowsOf(st.convs, { ...pick, view }); const top = own && !faceOff && view === 'chats' && f === 'all' && !q.trim() ? facesOf(all) : null; const rows = top ? top.rest : all; const big = loop && !top && view === 'chats' && !q.trim() ? facesOf(all, bigFaces(all.length)).faces : []; const wrote = own ? hushUnreadChats(all, []) : 0; const asks = rowsOf(st.convs, { ...pick, q: '', filter: 'all', view: 'requests' }); const kept = rowsOf(st.convs, { ...pick, q: '', filter: 'all', view: 'archived' });
   const mine = new Set(st.convs.filter(c => shown(c.id) && inInbox(c, side, glowOn) && !c.request).map(c => c.id));      // message hits only from this inbox
   const hits = view === 'chats' ? (found ?? []).filter(m => mine.has(m.convId) && shown(m.convId) && !behindLock(st.convs, lockOn, m.convId)).slice(0, 20) : [];
   const fail = (e: any) => show(e?.message ?? $t(K + 'failed', 'That did not work. Try again.'), true);
@@ -88,28 +88,31 @@ export default function ChatListSimple({ navigation, side = 'hush', pushed }: { 
   const tools = <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}>
     <CIconBtn size={44} name="more" label={$t(K + 'more', 'More')} onPress={() => setMore(!more)} />
     <TourSpot id="hush.new"><CIconBtn size={44} name="plus" label={$t(K + 'new_chat', 'New chat')} onPress={write} /></TourSpot></View>;
-  const card = sky ? { backgroundColor: sky.glass ? sky.glass.fill : sky.c.surface, borderRadius: sky.radius.card, borderWidth: sky.glass ? 1 : 0, borderColor: sky.glass ? sky.glass.line : sky.c.line, paddingHorizontal: sky.space.l, paddingVertical: sky.space.xs, overflow: 'hidden' as const } : undefined;
+  const card = sky && !loop ? { backgroundColor: sky.glass ? sky.glass.fill : sky.c.surface, borderRadius: sky.radius.card, borderWidth: sky.glass ? 1 : 0, borderColor: sky.glass ? sky.glass.line : sky.c.line, paddingHorizontal: sky.space.l, paddingVertical: sky.space.xs, overflow: 'hidden' as const } : undefined;
   const line = { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: sky?.c.line ?? CC.line };
   const none = q.trim() ? $t(K + 'none_found', 'Nothing found') : view === 'requests' ? $t(K + 'no_requests', 'No message requests') : view === 'archived' ? $t(K + 'no_archived', 'Nothing archived') : f !== 'all' ? $t(K + 'none_here', 'No chats here') : $t(K + 'no_chats', 'No chats yet');
 
+  const cards = side === 'hush' && !back ? <><HushRaji navigation={navigation} /><ElderOffer navigation={navigation} /><FestivalDay side="hush" /><SeasonCard /><BackupNudge navigation={navigation} /></> : null;      // LoopVib look: search, faces and tabs first, these below them
+  const tabs = [['all', $t(K + 'all', 'All')], ['unread', $t(K + 'unread', 'Unread')], ['groups', $t(K + 'groups', 'Groups')]] as const;
   return (
     <View style={{ flex: 1 }}>
       <CScreen onNearEnd={() => setDrawn(n => (n < rows.length ? n + PAGE : n))} onRefresh={() => Promise.all([chat.loadAll(), chat.refreshConvs()])}>
         {back ? <CHeader title={title} onBack={back} />
           : side === 'glow' || pushed ? <CHeader title={pushed ? $t(K + 'messages', 'Messages') : title} right={tools} />
-          : night && side === 'hush' ? <NightTop title={title} right={<><DSwitch active="chat" dark />{tools}</>}
+          : night && !loop && side === 'hush' ? <NightTop title={title} right={<><DSwitch active="chat" dark />{tools}</>}
               sub={wrote ? (wrote === 1 ? $t('app.components.OwnLook.one_wrote', '1 person wrote') : $t('app.components.OwnLook.n_wrote', '{n} people wrote').replace('{n}', String(wrote))) : $t('app.chat.night.calm', 'All caught up')}
               faces={all.filter(c => !c.archived).slice(0, 8).map(c => ({ id: c.id, name: c.title, seed: c.members[0]?.id ?? c.id }))}
               pinned={all.filter(c => c.pinned).map(c => ({ id: c.id, name: c.title, seed: c.members[0]?.id ?? c.id }))}
               onOpen={id => navigation.navigate('ChatRoom', { id })} />
           : <CTop title={title} sub={wrote ? (wrote === 1 ? $t('app.components.OwnLook.one_wrote', '1 person wrote') : $t('app.components.OwnLook.n_wrote', '{n} people wrote').replace('{n}', String(wrote))) : undefined} right={tools} onTitleLongPress={vaultOn ? () => navigation.navigate('HushVault') : undefined} />}
-        {side === 'hush' && !back ? <HushRaji navigation={navigation} /> : null}
-        {side === 'hush' && !back ? <><ElderOffer navigation={navigation} /><FestivalDay side="hush" /><SeasonCard /><BackupNudge navigation={navigation} /></> : null}
-        {view !== 'requests' ? <CInput value={q} onChangeText={setQ} placeholder={$t(K + 'search', 'Search')} accessibilityLabel={$t(K + 'search_label', 'Search people and messages')} style={sky ? { borderRadius: sky.radius.pill } : undefined} /> : null}
+        {loop ? null : cards}
+        {view !== 'requests' ? <CInput value={q} onChangeText={setQ} placeholder={$t(K + 'search', 'Search')} accessibilityLabel={$t(K + 'search_label', 'Search people and messages')} style={sky ? { borderRadius: sky.radius.pill, ...(loop ? { paddingHorizontal: 20 } : null) } : undefined} /> : null}
+        {big.length ? <TalkFaces rows={big} marked={marked} onOpen={open} onHold={setMenu} /> : null}
         {!back && !q ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginVertical: S.md }}>
-          {([['all', $t(K + 'all', 'All')], ['unread', $t(K + 'unread', 'Unread')], ['groups', $t(K + 'groups', 'Groups')]] as const).map(([k, l]) => <CChip key={k} label={l} active={f === k} onPress={() => setF(k)} />)}
+          {loop ? <Segmented options={tabs.map(([key, label]) => ({ key: key as Filter, label }))} value={f} onChange={setF} style={{ width: '100%' }} /> : tabs.map(([k, l]) => <CChip key={k} label={l} active={f === k} onPress={() => setF(k)} />)}
           {!['all', 'unread', 'groups'].includes(f) ? <CChip label={f === 'pinned' ? $t(K + 'pinned', 'Pinned') : f === 'muted' ? $t(K + 'muted', 'Muted') : lists.find(l => l.id === f)?.name ?? FOLDER[f]?.() ?? f} active onPress={() => setF('all')} /> : null}
         </View> : null}
+        {loop && !q ? cards : null}
         {more && !back ? <CCard style={{ marginBottom: S.md }}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
             <CChip icon="pin" label={$t(K + 'pinned', 'Pinned')} active={f === 'pinned'} onPress={() => { setF('pinned'); setMore(false); }} />
@@ -127,7 +130,7 @@ export default function ChatListSimple({ navigation, side = 'hush', pushed }: { 
           right={<Text style={{ fontWeight: '700', color: CC.ink }}>{asks.length}</Text>} /></CCard> : null}
 
         {rows.length ? <View style={card}>{rows.slice(0, drawn).map((c, i) => view === 'requests' ? (
-          <View key={c.id} style={i ? line : undefined}>
+          <View key={c.id} style={i && !loop ? line : undefined}>
             <ConvRow c={c} first onPress={() => open(c)} />
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, paddingBottom: S.md }}>
               <CBtn small title={$t(K + 'accept', 'Accept')} onPress={() => chat.patchConv(c.id, { accept: true }).then(() => show($t(K + 'accepted', 'Accepted'))).catch(fail)} />

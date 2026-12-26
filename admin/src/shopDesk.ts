@@ -2,7 +2,7 @@
 export type Cell = string | number | boolean | null | { paise: number } | { at: number } | { unset: true } | { person: string; name: string };
 export type Field = { key: string; name: string; note?: string; kind: 'switch' | 'paise' | 'number' | 'text' | 'choice' | 'date' | 'time' | 'paper' | 'long'; value: string | number | boolean | null; locked?: boolean; choices?: [string, string][] };
 export type Desk = { key: string; name: string; group: string };
-export type DeskPage = { key: string; name: string; canChange: boolean; opens: boolean; /** the open list holds what waits for staff */ work?: boolean; byPlace?: boolean; head?: string[]; rows?: { id: string; cells: Cell[] }[]; settings?: Field[]; next?: string | null; note?: string; from?: number; until?: number; calendar?: Lane[]; tabs?: ([string, string] | { key: string; name: string })[] };
+export type DeskPage = { key: string; name: string; canChange: boolean; opens: boolean; /** the open list holds what waits for staff */ work?: boolean; /** several rows may be changed at once */ many?: boolean; byPlace?: boolean; head?: string[]; rows?: { id: string; cells: Cell[] }[]; settings?: Field[]; next?: string | null; note?: string; from?: number; until?: number; calendar?: Lane[]; tabs?: ([string, string] | { key: string; name: string })[] };
 export type Lane = { place: string; area: string; lane: number; bars: { id: string; name: string; from: number; until: number; waits?: boolean }[] };
 export type Home = { on: boolean; desks: Desk[]; tiles: { name: string; value: Cell; note?: string; desk?: string }[]; switches: boolean; places: boolean; roles: boolean };
 export type Part = { key: string; name: string; line: string; group: string; on: boolean };

@@ -1,7 +1,7 @@
 // Social roadmap originals (vlq #248; API routes_soc_originals.py, switch socOriginals): Secret Cheer, First 100 Club,
 // Color Day, 60-Second Fame. Each screen says plainly when the server has the feature off.
 import { vfs } from '../theme/tokens';
-import { t as $t } from '../lib/config';
+import { t as $t, useSwitch } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
@@ -48,14 +48,17 @@ export function First100({ route }: any) {
 }
 
 export function ColorDay({ navigation }: any) {
+  const loop = useSwitch('loopLook');
   const [d, setD] = useState<any>(null); const [err, setErr] = useState<string | null>(null);
   const load = () => { setErr(null); call<any>('GET', '/colorday').then(setD).catch(e => setErr(off(e))); };
   useEffect(load, []);
   return (<View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.SocOriginals.color_day", "Color Day")} sub={$t("app.screens.SocOriginals.one_colour_a_day_post_something_in_it_wi", "One colour a day — post something in it with #colorday")} />
     {err ? <LoadError msg={err} onRetry={load} /> : d ? <>
-      <View style={{ height: 120, borderRadius: 18, backgroundColor: d.color.hex, alignItems: 'center', justifyContent: 'center', marginBottom: 10 }} accessibilityLabel={`Today's colour: ${d.color.name}`}>
-        <Text style={{ color: '#fff', fontWeight: '800', fontSize: vfs(22) }}>{d.color.name}</Text></View>
+      {loop ? <View accessible accessibilityLabel={`Today's colour: ${d.color.name}`} style={{ minHeight: 320, borderRadius: 34, backgroundColor: d.color.hex, justifyContent: 'flex-end', padding: 16, marginBottom: 10 }}>
+        <View style={{ backgroundColor: '#0A0F1E', borderRadius: 28, padding: 20 }}><Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: vfs(36) }}>{d.color.name}</Text></View></View>
+      : <View style={{ height: 120, borderRadius: 18, backgroundColor: d.color.hex, alignItems: 'center', justifyContent: 'center', marginBottom: 10 }} accessibilityLabel={`Today's colour: ${d.color.name}`}>
+        <Text style={{ color: '#fff', fontWeight: '800', fontSize: vfs(22) }}>{d.color.name}</Text></View>}
       <Btn title={$t("app.screens.SocOriginals.post_in_today_s_colour", "Post in today's colour")} icon="camera" onPress={() => navigation.navigate('NewPost', { text: '#colorday ' })} />
       <Card style={{ marginTop: 10 }}>{d.posts.length ? d.posts.map((id: string) => <Row key={id} icon="image" title={$t("app.screens.SocOriginals.color_day_drop", "Color Day Drop")} onPress={() => navigation.navigate('PostDetail', { id })} />) : <Text style={T.small}>{$t("app.screens.SocOriginals.no_color_day_drops_yet_today", "No Color Day Drops yet today.")}</Text>}</Card>
     </> : <LoadState loading />}

@@ -3,7 +3,7 @@ import { sayWith } from '../lib/sayWith';
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Btn, Chip, Row } from './UI';
-import { Card, Text } from '../screens/rjiKit';
+import { Card, Text, Head } from '../screens/rjiKit';
 import { S, T } from '../theme/tokens';
 import { call } from '../lib/api';
 import { confirm } from '../lib/dialog';
@@ -31,7 +31,7 @@ export function Receipts({ accent, soft, when, again }: { accent: string; soft: 
   if (err) return <Text style={[T.small, { color: soft }]}>{err}</Text>; if (!d) return null;
   const pick = (h: number) => call<{ hours: number }>('PUT', '/rji/yes/time', { hours: h }).then(r => setD({ ...d, hours: r.hours })).catch(e => setErr(e?.message ?? ''));
   const clear = async () => { if (await confirm({ title: $t('app.components.RajiYes.clear_q', 'Delete all receipts?'), message: $t('app.components.RajiYes.clear_sub', 'This cannot be undone.'), ok: $t('app.components.RajiYes.clear', 'Delete') })) call('DELETE', '/rji/receipts').then(() => setD({ ...d, items: [] })).catch(e => setErr(e?.message ?? '')); };
-  return <Card><Text style={[T.tiny, { color: soft }]}>{$t('app.components.RajiYes.keep', 'HOW LONG A REQUEST WAITS FOR ME')}</Text>
+  return <Card><Head soft={soft}>{$t('app.components.RajiYes.keep', 'HOW LONG A REQUEST WAITS FOR ME')}</Head>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6, marginBottom: S.sm }}>{[...new Set([1, 8, 24, 72, 168, d.longest, d.hours])].filter(h => h <= d.longest).sort((a, b) => a - b).map(h => <Chip key={h} label={`${h} ${$t('app.components.RajiYes.hours', 'h')}`} active={d.hours === h} color={accent} onPress={() => pick(h)} />)}</View>
     <Row title={$t('app.components.RajiYes.receipts', 'My receipts')} sub={d.items.length ? `${d.items.length}` : $t('app.components.RajiYes.none', 'None yet')} right={d.items.length ? <Chip label={open ? $t('app.components.RajiYes.hide', 'Hide') : $t('app.components.RajiYes.show', 'Show')} color={accent} onPress={() => setOpen(!open)} /> : undefined} />
     {open ? d.items.map(r => <Row key={r.id + r.at} title={`${r.title} · ${words(r.status)}`} sub={[r.words, r.where, cost(r.costPaise), r.result, when(r.at)].filter(Boolean).join(' · ')} />) : null}

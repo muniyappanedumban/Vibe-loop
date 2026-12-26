@@ -6,7 +6,7 @@ import { CtaLink, useSeo } from './ui';
 import { config } from '../config';
 import { track } from '../lib/analytics';
 import { MADE_IN } from '../content/company';
-import { brandLine, pageWords, pathHidden, sectionOff, siteLang, useSiteLook, type SiteLook } from '../lib/siteLook';
+import { brandLine, pageWords, pathHidden, ringOn, sectionOff, siteLang, useSiteLook, type SiteLook } from '../lib/siteLook';
 import { LangPicker } from './SiteExtras';
 import { useAssistantWords } from '../lib/assistant';
 import { useVisit } from '../lib/visit';
@@ -14,6 +14,14 @@ import { isMissing } from '../lib/missing';
 import { NotFound } from '../pages/Legal';
 /** R160: a link to a page staff have hidden is left out (the first part of its address names the page). */
 const shows = (look: SiteLook | null) => (to: string) => !pathHidden(look, to);
+
+type Frame = typeof import('./RingMenu');
+/** The new look's menus (landingRing, OFF): fetched only while it is on; if they don't come, the present ones stay. */
+function useFrame(on: boolean): Frame | null {
+  const [frame, setFrame] = useState<Frame | null>(null);
+  useEffect(() => { let live = true; if (on) import('./RingMenu').then(m => { if (live) setFrame(m); }).catch(() => undefined); return () => { live = false; }; }, [on]);
+  return on ? frame : null;
+}
 
 const NAV = [
   { to: '/features', label: 'Features' },
@@ -23,6 +31,8 @@ const NAV = [
   { to: '/products', label: 'Our other apps' },
   { to: '/about', label: 'About' },
 ];
+/** Pages that stand in none of the new look's menus: they keep their own line in the phone menu. */
+const IN_NO_MENU = ['/features', '/products'];
 const MENU_EXTRA = [
   { to: '/advertisers', label: 'Advertisers' },
   { to: '/help', label: 'Help' },
@@ -74,7 +84,7 @@ function Announcement({ look }: { look: SiteLook | null }) {
   );
 }
 
-function MobileMenu({ look, onClose, returnFocusTo }: { look: SiteLook | null; onClose: () => void; returnFocusTo: React.RefObject<HTMLButtonElement | null> }) {
+function MobileMenu({ look, frame, onClose, returnFocusTo }: { look: SiteLook | null; frame: Frame | null; onClose: () => void; returnFocusTo: React.RefObject<HTMLButtonElement | null> }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current; if (!el) return;
@@ -105,8 +115,9 @@ function MobileMenu({ look, onClose, returnFocusTo }: { look: SiteLook | null; o
           </div>
         </div>
         <nav aria-label="Mobile">
-          <ul>{NAV.filter(n => shows(look)(n.to)).map(n => <li key={n.to}><NavLink to={n.to} onClick={onClose}>{n.label}<Icon name="arrow" size={20} /></NavLink></li>)}</ul>
-          <ul className="mobile-menu__sub">{look?.live?.landingSearch === true ? <li><NavLink to="/find" onClick={onClose}>Search</NavLink></li> : null}{MENU_EXTRA.filter(n => shows(look)(n.to)).map(n => <li key={n.to}><NavLink to={n.to} onClick={onClose}>{n.label}</NavLink></li>)}{look?.header.map(l => <li key={l.link + l.text}><a href={l.link}>{l.text}</a></li>)}</ul>
+          <ul>{(frame ? [{ to: '/', label: 'Home' }, ...NAV.filter(n => IN_NO_MENU.includes(n.to))] : NAV).filter(n => shows(look)(n.to)).map(n => <li key={n.to}><NavLink to={n.to} end={n.to === '/'} onClick={onClose}>{n.label}<Icon name="arrow" size={20} /></NavLink></li>)}</ul>
+          {frame ? <frame.RingSheet look={look} onClose={onClose} /> : null}
+          <ul className="mobile-menu__sub">{look?.live?.landingSearch === true ? <li><NavLink to="/find" onClick={onClose}>Search</NavLink></li> : null}{MENU_EXTRA.filter(n => shows(look)(n.to) && (!frame || n.to === '/privacy')).map(n => <li key={n.to}><NavLink to={n.to} onClick={onClose}>{n.label}</NavLink></li>)}{look?.header.map(l => <li key={l.link + l.text}><a href={l.link}>{l.text}</a></li>)}</ul>
         </nav>
         <div className="mobile-menu__actions">
           {shows(look)('/signup') && <CtaLink to="/signup" id="menu_get_started" variant="prism" className="btn--block">Join the loop</CtaLink>}
@@ -117,7 +128,7 @@ function MobileMenu({ look, onClose, returnFocusTo }: { look: SiteLook | null; o
   );
 }
 
-function Header({ look }: { look: SiteLook | null }) {
+function Header({ look, frame }: { look: SiteLook | null; frame: Frame | null }) {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -130,17 +141,17 @@ function Header({ look }: { look: SiteLook | null }) {
     return () => window.removeEventListener('scroll', on);
   }, []);
   useEffect(() => {
-    const mq = window.matchMedia('(min-width: 1024px)');
+    const mq = window.matchMedia(frame ? '(min-width: 1240px)' : '(min-width: 1024px)');
     const on = () => { if (mq.matches) setOpen(false); };
     mq.addEventListener('change', on); return () => mq.removeEventListener('change', on);
-  }, []);
+  }, [frame]);
   return (
     <header className="site-header" data-scrolled={scrolled}>
       <div className="container site-header__bar">
         <Brand />
-        <nav className="nav" aria-label="Main">
+        {frame ? <frame.RingNav look={look} /> : <nav className="nav" aria-label="Main">
           <ul>{NAV.filter(n => shows(look)(n.to)).map(n => <li key={n.to}><NavLink to={n.to}>{n.label}</NavLink></li>)}{look?.header.map(l => <li key={l.link + l.text}><a href={l.link}>{l.text}</a></li>)}</ul>
-        </nav>
+        </nav>}
         <div className="header-actions">
           {look?.live?.landingSearch === true ? <Link to="/find" className="icon-btn" aria-label="Search" title="Search"><Icon name="search" size={20} /></Link> : null}{/* landingSearch (OFF) */}
           <ThemeToggle />
@@ -151,7 +162,7 @@ function Header({ look }: { look: SiteLook | null }) {
           <Icon name="menu" size={24} />
         </button>
       </div>
-      {open && <MobileMenu look={look} onClose={close} returnFocusTo={toggleRef} />}
+      {open && <MobileMenu look={look} frame={frame} onClose={close} returnFocusTo={toggleRef} />}
     </header>
   );
 }
@@ -181,8 +192,10 @@ function useFamily(): Fam | null {
   return fam;
 }
 
-function Footer({ look }: { look: SiteLook | null }) {
+function Footer({ look, frame }: { look: SiteLook | null; frame: Frame | null }) {
   const fam = useFamily(); const { pathname } = useLocation();
+  // The new look's columns are the header's menus; our other apps and the legal pages stay as they are.
+  const cols: { h: string; links: string[][] }[] = frame ? [...frame.menusFor(look).map(g => ({ h: g.title, links: [...(g.title === 'The app' ? [['/features', 'All features']] : []), ...g.links.map(l => [l.to, l.name])] })), ...FOOT.filter(c => ['Our other apps', 'Legal'].includes(c.h))] : FOOT;
   return (
     <footer className="site-footer">
       <div className="container">
@@ -192,7 +205,7 @@ function Footer({ look }: { look: SiteLook | null }) {
             {brandLine(look, 'brand.tagline') ? <p><strong>{brandLine(look, 'brand.tagline')}</strong></p> : null}
             <p>LoopVib is crafted in Dharmapuri, Tamil Nadu. Share in Glow, talk privately in Hush, and find your people in local groups.</p>
           </div>
-          {FOOT.filter(col => !(col.h === 'Our other apps' && sectionOff(look, 'otherApps'))).map(col => col.h === 'Our other apps' && fam ? { ...col, links: [...fam.apps.map(a => [a.url, a.name] as [string, string]), ...(fam.play ? [[fam.play, 'Get LoopVib for Android'] as [string, string]] : []), ...(fam.ios ? [[fam.ios, 'Get LoopVib for iPhone'] as [string, string]] : []), ['/products', 'All our apps']] } : col).map(col => ({ ...col, links: [...col.links, ...(col.h === 'For you' && look?.enterprise ? [['/enterprise', 'Enterprise']] : []), ...(col.h === 'Company' ? OWN_SWITCH.filter(x => look?.live?.[x[2]] === true).map(x => [x[0], x[1]]) : [])].filter(([to]) => shows(look)(to)) })).filter(col => col.links.length).map(col => (
+          {cols.filter(col => !(col.h === 'Our other apps' && sectionOff(look, 'otherApps'))).map(col => col.h === 'Our other apps' && fam ? { ...col, links: [...fam.apps.map(a => [a.url, a.name] as [string, string]), ...(fam.play ? [[fam.play, 'Get LoopVib for Android'] as [string, string]] : []), ...(fam.ios ? [[fam.ios, 'Get LoopVib for iPhone'] as [string, string]] : []), ['/products', 'All our apps']] } : col).map(col => ({ ...col, links: [...col.links, ...(col.h === 'For you' && look?.enterprise ? [['/enterprise', 'Enterprise']] : []), ...(col.h === 'Company' ? OWN_SWITCH.filter(x => look?.live?.[x[2]] === true).map(x => [x[0], x[1]]) : [])].filter(([to]) => shows(look)(to)) })).filter(col => col.links.length).map(col => (
             <nav key={col.h} aria-label={col.h}>
               <h2>{col.h}</h2>
               <ul>{col.links.map(([to, label]) => <li key={to}>{to.startsWith('https://') ? <a href={to} rel="noopener">{label}</a> : <Link to={to}>{label}</Link>}</li>)}</ul>
@@ -233,7 +246,7 @@ function useReveal(pathname: string) {
 
 export function Layout() {
   const { pathname, hash } = useLocation();
-  const look = useSiteLook();
+  const look = useSiteLook(); const frame = useFrame(ringOn(look));
   useSeo(isMissing(pathname) ? '/__not-found__' : undefined);
   useVisit(pathname);       // page-open total for the admin; counted only while its switch is on
   useAssistantWords();      // the assistant's name and line from the admin, wherever a page prints them
@@ -257,11 +270,11 @@ export function Layout() {
     <>
       <a className="skip-link" href="#main">Skip to content</a>
       <Announcement look={look} />
-      <Header look={look} />
+      <Header look={look} frame={frame} />
       <main id="main" tabIndex={-1}>
         {isMissing(pathname) ? <NotFound /> : <Outlet />}
       </main>
-      <Footer look={look} />
+      <Footer look={look} frame={frame} />
       <HelpAsk />
     </>
   );

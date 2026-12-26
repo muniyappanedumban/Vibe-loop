@@ -52,3 +52,9 @@ def test_not_for_others_and_not_while_off(client, riya, store, monkeypatch):
 
 def test_who_leaves_takes_the_list_along(store):
     with SessionLocal() as db: owner = db.get(S.ShopStore, store).owner_id; db.add(M.KV(ns=G.NS, key=store, value={"rows": []})); db.commit(); G.erase(db, owner); db.commit(); assert not db.scalar(select(M.KV.key).where(M.KV.ns == G.NS))
+
+def test_a_big_jump_of_all_prices_is_seen_by_staff_too(client, riya, store, monkeypatch):
+    from app import shop_base as B, shop_checks as CK
+    monkeypatch.setitem(BASE["features"], "priceJump", True); real = B.rule; monkeypatch.setattr(B, "rule", lambda db, k, *a: 20 if k == "priceJumpPct" else real(db, k, *a))
+    u = f"/shop/stores/{store}/prices/change"; b = {"percent": 40, "key": "tap-00000003"}; look = client.post(u, json=b, headers=riya).json(); assert client.post(u, json={**b, "seen": look["seen"]}, headers=riya).status_code == 200
+    with SessionLocal() as db: assert CK.flag(db, "prd_pm_a")["now"] == 14000; db.execute(delete(M.KV).where(M.KV.ns == CK.JUMP, M.KV.key.like("prd_pm_%"))); db.commit()

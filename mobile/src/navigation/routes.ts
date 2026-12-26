@@ -370,6 +370,7 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'ShopStoreKitchen', folder: '66l-shopstorekitchen' },
   { name: 'ShopStoreDays', folder: '66l2-shopstoredays' },
   { name: 'ShopStorePickups', folder: '66l3-shopstorepickups' },
+  { name: 'ShopTrial', folder: '66l4-shoptrial' },
   { name: 'ShopStoreLogo', folder: '66m-shopstorelogo' },
   { name: 'ShopStoreMoney', folder: '66n-shopstoremoney' },
   { name: 'ShopStoreOffers', folder: '66o-shopstoreoffers' },

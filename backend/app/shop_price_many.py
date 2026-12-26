@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
-from . import models as M, models_shop as S, shop_admin as SA, shop_base as B, shop_prices as H
+from . import models as M, models_shop as S, shop_admin as SA, shop_base as B, shop_checks as CK, shop_prices as H
 from .config_resolver import BASE
 from .db import get_db
 from .feature_registry import META
@@ -45,9 +45,10 @@ def _plan(db: Session, rows: list, percent: int) -> tuple[list[dict], list[dict]
     return go, stay
 def _print(go: list[dict]) -> str: return hashlib.sha256(json.dumps([[x["productId"], x["variantId"], x["old"], x["new"]] for x in go]).encode()).hexdigest()
 
-def _set(db: Session, rows: dict, line: dict, to: int) -> None:
-    i, p = rows[line["productId"]]
-    if line["variantId"]: db.get(V, line["variantId"]).price = to
+def _set(db: Session, s: S.ShopStore, rows: dict, line: dict, to: int) -> None:
+    i, p = rows[line["productId"]]; size = db.get(V, line["variantId"]) if line["variantId"] else None
+    CK.jumped(db, s, p.id, f"{p.title}, {size.name}" if size else p.title, size.price if size else p.price, to, True, line["variantId"])      # the store saw the list before it said yes; staff see a jump as with one price
+    if size: size.price = to
     else: old = p.price; p.price = to; H.noted(db, p, old)      # who waits for this price is told, as with a change by hand
     db.add(T(product_id=p.id, variant_id=line["variantId"], price=to)); i.updated_at = M.now_ms()
 
@@ -74,7 +75,7 @@ def change(sid: str, b: Change, u: M.User = Depends(write_limit("shop")), db: Se
     if mark != b.seen: raise HTTPException(409, "A price changed in between. Look at the list again")
     if not go: raise HTTPException(422, "Nothing changes")
     by = {p.id: (i, p) for i, p in rows}
-    for x in go: _set(db, by, x, x["new"])
+    for x in go: _set(db, s, by, x, x["new"])
     kv.value = {"key": b.key, "at": M.now_ms(), "percent": b.percent, "rows": [[x["productId"], x["variantId"], x["old"], x["new"]] for x in go]}
     db.commit(); return {"done": True, "n": len(go)}
 
@@ -87,7 +88,7 @@ def undo(sid: str, u: M.User = Depends(write_limit("shop")), db: Session = Depen
         if pid not in by: continue
         size = db.get(V, vid) if vid else None; now = size.price if size else None if vid else by[pid][1].price; mrp = size.was if size and size.was is not None else by[pid][0].was
         if now != new or (mrp is not None and old > mrp): continue      # changed by hand since
-        _set(db, by, {"productId": pid, "variantId": vid}, old); n += 1
+        _set(db, s, by, {"productId": pid, "variantId": vid}, old); n += 1
     kv.value = {**v, "rows": []}; db.commit(); return {"n": n, "left": len(v["rows"]) - n}
 
 def erase(db: Session, uid: str) -> None: db.execute(delete(M.KV).where(M.KV.ns == NS, M.KV.key.in_(select(S.ShopStore.id).where(S.ShopStore.owner_id == uid))))
