@@ -146,9 +146,8 @@ def _any(a: M.User = Depends(perm()), db: Session = Depends(get_db)) -> M.User:
     """Staff with the right of at least one of the desks, whether the switch is on or not."""
     if a.role != "owner" and not user_perms(db, a) & {f"{x.area}.read" for x in KINDS.values()}: raise HTTPException(403, "None of the bookings are part of your work")
     return a
-STAFF = _any
 @router.get("/admin/bookings")
-def rows(f: Find = Depends(_find), after: int = Query(0, ge=0, le=100_000), limit: int = Query(50, ge=1, le=100), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def rows(f: Find = Depends(_find), after: int = Query(0, ge=0, le=100_000), limit: int = Query(50, ge=1, le=100), a: M.User = Depends(_any), db: Session = Depends(get_db)):
     need(db); w = SA.where_of(db, a); mine = kinds_for(db, a, w)
     if not mine: raise HTTPException(403, "None of the bookings are part of your work")
     t, c = query(db, a, f); got = []; n = 0
@@ -159,7 +158,7 @@ def rows(f: Find = Depends(_find), after: int = Query(0, ge=0, le=100_000), limi
             "zones": [{"key": k, "name": z.get("name") or k} for k, z in R.zones(db).items() if z.get("shapes")] if w.all else [], "canExport": mine_p is None or any(f"{KINDS[k].area}.export" in mine_p for k in mine)}
 
 @router.get("/admin/bookings.csv")
-def file(f: Find = Depends(_find), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def file(f: Find = Depends(_find), a: M.User = Depends(_any), db: Session = Depends(get_db)):
     need(db); w = SA.where_of(db, a); mine = kinds_for(db, a, w); have = user_perms(db, a) if a.role != "owner" else None
     ok = [k for k in mine if have is None or f"{KINDS[k].area}.export" in have]; asked = [x for x in f.kind.split(",") if x]
     if not ok or any(k in mine and k not in ok for k in asked): raise HTTPException(403, "Your role doesn't include taking this list out")
@@ -183,7 +182,7 @@ def pay_ref(db: Session, kind: str, id: str) -> str | None:
     if kind in ("ride", "parcel"): o = db.get(LO, id); return o.pay_id if o else None
 
 @router.get("/admin/bookings/one")
-def one(kind: str = Query(max_length=10), id: str = Query(max_length=90), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def one(kind: str = Query(max_length=10), id: str = Query(max_length=90), a: M.User = Depends(_any), db: Session = Depends(get_db)):
     need(db); w = SA.where_of(db, a)
     if kind not in kinds_for(db, a, w): raise HTTPException(404, "Not found")
     t = table_of([kind]); r = db.execute(select(t).where(t.c.kind == kind, t.c.id == id, *near(t, w))).first()
@@ -200,7 +199,7 @@ def one(kind: str = Query(max_length=10), id: str = Query(max_length=90), a: M.U
     return out
 
 @router.get("/admin/bookings/words")
-def words(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def words(a: M.User = Depends(_any), db: Session = Depends(get_db)):
     need(db); return {"words": [{"key": k, "name": v, "from": [f"{x.name}: {s}" for x in KINDS.values() for s, y in x.words.items() if y == k]} for k, v in WORDS.items()]}
 
 
@@ -252,7 +251,7 @@ def by_zone(db: Session, a: M.User, w: SA.Where, since: int, until: int | None =
     return [{"zone": (zs.get(z) or {}).get("name", z) if z else "Outside the drawn zones", "all": n, "done": d, "off": c, "lost": x} for z, n, d, c, x in db.execute(q)]
 
 @router.get("/admin/bookings/numbers")
-def numbers(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def numbers(a: M.User = Depends(_any), db: Session = Depends(get_db)):
     need(db); w = SA.where_of(db, a); have = user_perms(db, a) if a.role != "owner" else None; now = M.now_ms()
     return {"groups": numbers_of(db, w, have), "zones": by_zone(db, a, w, now - 30 * DAY), "asOf": now, "place": "All India" if w.all else ", ".join((SA._names(db, k) or {}).get("name", k) for k in (*w.states, *w.districts))}
 
