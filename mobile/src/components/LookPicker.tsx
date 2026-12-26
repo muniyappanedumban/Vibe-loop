@@ -34,7 +34,7 @@ export function useLookList(kind: 'photo' | 'video'): LookItem[] {
 }
 /** The 30 photo filters (features.artFilters, OFF). */
 export function useArtList(): LookItem[] {
-  const on = useConfig(c => (c.cfg.features as any)?.artFilters === true) && useTrueLooks(); const list = useAll('photo'); return useMemo(() => (on ? list.filter(x => x.art) : []), [on, list]);
+  const art = useConfig(c => (c.cfg.features as any)?.artFilters === true), looks = useTrueLooks(), on = art && looks; const list = useAll('photo'); return useMemo(() => (on ? list.filter(x => x.art) : []), [on, list]);
 }
 /** Your photo with each of these filters, small. Null until they are drawn. */
 function useTiles(pic: Pic | null, ids: string[]) {
