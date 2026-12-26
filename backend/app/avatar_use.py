@@ -29,22 +29,28 @@ GONE = "Your avatar is not here any more. Choose somebody else or make it again.
 # ---------------------------------------------------------------- our people
 @functools.lru_cache(1)
 def library() -> dict[str, dict]:
-    """{id: {id, name, alt, ratio, files, wears}}: only people with all four faces. The film-size pictures of tools/people3d go into assets/people; until they are there the drawn people of the live pages stand in.
-    The only place that knows who there is: a list of rights is asked here."""
+    """{id: {id, asset, name, alt, ratio, files, wears}}: only people with all four faces, from the avatar maker's folder and, for anybody who is not there, from the live pages. id: the person, the same in both; asset: whose rights record it is (assets/people/people.json).
+    The only place that knows who there is; who of them may be offered: offered()."""
     from PIL import Image
     said = {}
     try:
-        with open(os.path.join(_A, "people", "people.json"), encoding="utf-8") as f: said = {x["id"]: x for x in json.load(f)}
+        with open(os.path.join(_A, "people", "people.json"), encoding="utf-8") as f: said = {k: x for x in json.load(f) for k in (x["person"], x["id"])}
     except (OSError, ValueError, KeyError, TypeError): pass
     out: dict = {}
     for folder, pre in ((os.path.join(_A, "people"), ""), (os.path.join(_A, "live", "a"), "p_")):
         have = {f[len(pre):-5] for f in (os.listdir(folder) if os.path.isdir(folder) else ()) if f.startswith(pre) and f.endswith(".webp")}
-        for i in sorted(x for x in have if re.fullmatch(r"[A-Za-z0-9]{1,24}", x) and x != "mine" and x not in out and {f"{x}-talk", f"{x}-blink", f"{x}-laugh"} <= have):
+        for i in sorted(x for x in have if re.fullmatch(r"[A-Za-z0-9]{1,24}", x) and x != "mine" and (said.get(x) or {}).get("person", x) not in out and {f"{x}-talk", f"{x}-blink", f"{x}-laugh"} <= have):
             files = {p: os.path.join(folder, f"{pre}{i}{'' if p == 'plain' else '-' + p}.webp") for p in POSES}; wears = {x.split("-wear-")[1]: os.path.join(folder, f"{pre}{x}.webp") for x in sorted(have) if x.startswith(f"{i}-wear-")}
             with Image.open(files["plain"]) as im: ratio = round(im.width / im.height, 4)
-            name = str((said.get(i) or {}).get("name") or re.sub(r"(?<=[a-z])(?=[A-Z])", " ", i).capitalize()); out[i] = {"id": i, "name": name, "alt": str((said.get(i) or {}).get("alt") or f"{name}, a drawn person"), "ratio": ratio, "files": files, "wears": wears}
-        if out: break
+            s = said.get(i) or {}; who = s.get("person", i); name = str(s.get("name") or re.sub(r"(?<=[a-z])(?=[A-Z])", " ", i).capitalize()); out[who] = {"id": who, "asset": s.get("id", i), "name": name, "alt": str(s.get("alt") or f"{name}, a drawn person"), "ratio": ratio, "files": files, "wears": wears}
     return out
+
+
+def offered(db: Session) -> dict[str, dict]:
+    """The people a reviewer has approved; everybody while rights are not enforced (as in avatar_maker._people)."""
+    from . import rights as R
+    if not R.settings(db)["enforce"]: return library()
+    ok = R.usable_ids(db, "avatar"); return {i: x for i, x in library().items() if x["asset"] in ok}
 
 
 @functools.lru_cache(1)
@@ -84,7 +90,7 @@ def need(db: Session, u: M.User, place: str, who: str | None = None) -> None:
     if on is not None and K.PLACES[place] not in on: raise HTTPException(403, f"{K.PLACES[place]} with a person: switched off just now")
     if who is None: return
     if ("mine" if who == "mine" else "ours") not in whom(db, u): raise HTTPException(403, "This person can't be used just now")
-    if who != "mine" and who not in library(): raise HTTPException(400, "We don't have this person")
+    if who != "mine" and who not in offered(db): raise HTTPException(400, "We don't have this person")
 
 
 def kept(db: Session, uid: str) -> dict: return dict(db.scalar(select(M.KV.value).where(M.KV.ns == K.NS, M.KV.key == uid)) or {})
@@ -100,7 +106,7 @@ def pictures(db: Session, uid: str, who: str, wear: str = "") -> dict:
     def open_(path: str):
         with Image.open(path) as im: return im.convert("RGBA")
     if who != "mine":
-        if not (x := library().get(who)): raise CantMake("This person is not here any more. Choose somebody else.")
+        if not (x := offered(db).get(who)): raise CantMake("This person is not here any more. Choose somebody else.")
         return {**{p: open_(f) for p, f in x["files"].items()}, "over": open_(x["wears"][wear]) if wear in x["wears"] else None}
     s = (kept(db, uid).get("sets") or {}).get(wear)
     if not s or A.mine(db, uid) is None: raise CantMake(GONE)
@@ -203,7 +209,7 @@ def people(place: str = "films", u: M.User = Depends(current_user), db: Session 
                 if any(s[p] not in rows for p in POSES): continue      # one was refused or is gone: that set can't be used
                 wait = any(rows[s[p]].scan_status != "clean" for p in POSES); have["waiting"] |= wait; have["ratio"] = s.get("ratio", 1)
                 have["sets"][w] = {"at": s["at"], "waiting": wait, **({} if wait else {p: link(db, f"/media/{s[p]}.png", u.id) for p in POSES})}
-    ours = [{"id": x["id"], "name": x["name"], "alt": x["alt"], "ratio": x["ratio"], "pics": {p: f"/avatar-film/{mark_}/{x['id']}{'' if p == 'plain' else '-' + p}.webp" for p in POSES}, "wears": list(x["wears"])} for x in library().values()] if "ours" in may else []
+    ours = [{"id": x["id"], "name": x["name"], "alt": x["alt"], "ratio": x["ratio"], "pics": {p: f"/avatar-film/{mark_}/{x['id']}{'' if p == 'plain' else '-' + p}.webp" for p in POSES}, "wears": list(x["wears"])} for x in offered(db).values()] if "ours" in may else []
     most, fall = value(db, u, "most"), value(db, u, "fallMost"); off = A.offered(db, u)
     return {"items": ours, "mine": have, **off, "things": [x for x in A.WEAR.get("things", []) if A.value(db, u, "wear") or not x["festival"]], "most": 2 if most is None else most, "fallMost": 24 if fall is None else fall}
 

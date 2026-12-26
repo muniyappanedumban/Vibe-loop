@@ -41,3 +41,32 @@ def test_the_check_passes_a_good_head_and_names_each_fault():
     d, skin = head(); d["faces"][0] = skin[0]; assert bad(d) == {"flat"}
     d, _ = head(); d["person"].update(age=16, wear=[]); assert bad(d) == {"adult", "dressed"}
     d, _ = head(); d["frame"] = {"top": 0}; assert bad(d) == {"frame"}
+
+
+# ---------- from head to toe ----------
+def stands():
+    """Two bones, one over the other, and a point on each; a picture of one skin colour."""
+    d = dict(W=np.eye(2), p=np.array([[0, .5, 0], [0, 4.5, 0.]]), J=np.array([[0, 0, 0], [0, 4., 0]]), T=np.array([[0, 1, 0], [0, 5., 0]])); return d, np.full((512, 512, 3), .6)
+
+
+def test_the_check_of_a_whole_person_names_each_fault():
+    say = lambda d, im: {r["id"]: r["hint"] for r in C.body(d, im) if not r["ok"]}      # noqa: E731
+    d, im = stands(); assert say(d, im) == {}
+    im[:, 0] = .1; assert "around()" in say(d, im)["skinPicture"]; im[:] = .6; im[:40, :40] = 1; assert "too light" in say(d, im)["skinPicture"]; im[:40, :40] = 0; assert "painted()" in say(d, im)["skinPicture"]; assert "512" in say(d, im[:200])["skinPicture"]
+    d, im = stands(); d["W"] = d["W"][::-1]; assert "far away" in say(d, im)["bones"]; d, im = stands(); d["W"] = d["W"] * .8; assert "bones" in say(d, im)
+
+
+def test_every_whole_person_of_the_app_was_checked_and_all_movements_work():
+    import sys
+    sys.path.insert(0, str(D)); import bodyfile, moves, pack
+    app = D.parents[1] / "backend/app"; ids = moves.names(app / "assets/eye/body_fit.mjs"); from app.user_app import AVATAR_MOVES; assert list(ids.values()) == AVATAR_MOVES
+    for f in (app / "assets/live/p").glob("*.bin"):
+        c = json.loads((D / f"checks/{pack.BUSTS[f.stem]}-body.json").read_text()); assert c["body"] == hashlib.sha256(f.read_bytes()).hexdigest(), f"{f.stem}: python3 tools/people3d/pack.py checked backend/app/assets/live/p"; assert {r["id"]: r["ok"] for r in c["rows"]} == {"skinPicture": True, "bones": True, "movements": True}
+    b = bodyfile.read(app / "assets/live/p/longHair.bin"); assert b["W"].shape == (b["n"], 52) and np.abs(b["W"].sum(1) - 1).max() < 1e-6 and len(b["shape"]) == 12 and bodyfile.PARENT[0] is None and all(p in pack.BONES for p in bodyfile.PARENT[1:]) and b["f"].max() < b["n"]
+
+
+def test_every_set_of_clothes_can_be_drawn_and_chosen():
+    """wears.json: the ids are clothes of the avatar maker, the people have a recipe, and each piece is one that wear.py knows how to cut."""
+    w = json.loads((D / "wears.json").read_text()); known = {c["id"] for c in json.loads((D.parents[1] / "backend/app/data/avatar_wear.json").read_text())["clothes"]}; cut = set(re.findall(r"(\w+)=\w+", re.search(r"^PIECES = dict\((.*)\)$", (D / "wear.py").read_text(), re.M)[1]))
+    assert set(w["sets"]) <= known and len([s for s in w["sets"].values() if s["for"] == "festival"]) >= 5 and all(s["for"] in w["who"] and {p["piece"] for b in ("female", "male") for p in s[b]} <= cut for s in w["sets"].values())
+    assert len(w["who"]["festival"]) >= 6 and all((D / "people" / f"{i}.json").exists() for l in w["who"].values() for i in l)

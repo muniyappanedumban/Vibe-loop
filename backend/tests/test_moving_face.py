@@ -1,12 +1,14 @@
 """The drawn Glow photo that moves on a profile (moving_face.py, avatarMoods OFF): five choices beside the photo they belong to, nothing else."""
 from app.config_resolver import BASE
+from tests.conftest import login
 from tests.test_v4 import upload
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 YOU = {"hair": "Curls", "colour": 5, "skin": 2, "extra": "Glasses", "mood": "Happy"}
 
 
-def test_the_face_belongs_to_its_photo(client, riya, arjun, monkeypatch):
+def test_the_face_belongs_to_its_photo(client, riya, monkeypatch):
+    arjun = login(client, "u1@demo.vibeloop.app")
     save = lambda **b: client.patch("/me/profile", headers=riya, json=b); me = lambda: client.get("/me/profile", headers=riya).json(); uid = me()["id"]; seen = lambda h=arjun: client.get(f"/users/{uid}/posts", headers=h).json()["user"].get("movingFace")
     a, b = (upload(client, riya, f"{n}.png", PNG)["url"] for n in "ab")
     assert save(avatar_social=a, moving_face=YOU).status_code == 200 and me()["moving_face"] is None and seen() is None      # the switch is off: nothing is even kept

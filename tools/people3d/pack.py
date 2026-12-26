@@ -67,8 +67,9 @@ def wears(src, out, plain=None):
     soft = lambda m, grow, blur: np.asarray(I.fromarray((m * 255).astype("u1")).filter(X.MaxFilter(grow)).filter(X.GaussianBlur(blur))).astype("f") / 255; plain = plain or src; ids = {w: i for i, w in BUSTS.items()}
     far = lambda a, b: (np.abs(a[..., :3] * a[..., 3:] - b[..., :3] * b[..., 3:]).max(2) + np.abs(a[..., 3] - b[..., 3])); arr = lambda f: np.asarray(I.open(f).convert("RGBA")).astype("f") / 255; low = {}
     for f in sorted(x for x in os.listdir(src) if "-wear-" in x and x.endswith(".png")):
-        who, wear = f[:-4].split("-wear-"); im = I.open(f"{src}/{f}").convert("RGBA"); a, p = arr(f"{src}/{f}"), arr(f"{plain}/{who}.png"); moves = np.max([far(arr(f"{plain}/{who}-{n}.png"), p) for n in ("talk", "blink", "laugh")], 0)
-        same = np.asarray(I.fromarray(((far(a, p) > .06) * 255).astype("u1")).filter(X.MedianFilter(5))) > 0; face = np.asarray(I.fromarray(((moves > .05) * 255).astype("u1")).filter(X.MedianFilter(5))) > 0; k = soft(same, 7, 2) * (1 - soft(face, 9, 3)); poke = float(((p[..., 3] - a[..., 3]) > .5).mean())
+        who, wear = f[:-4].split("-wear-"); a, p = arr(f"{src}/{f}"), arr(f"{plain}/{who}.png"); moves = np.max([far(arr(f"{plain}/{who}-{n}.png"), p) for n in ("talk", "blink", "laugh")], 0)
+        same = np.asarray(I.fromarray(((far(a, p) > .06) * 255).astype("u1")).filter(X.MedianFilter(5))) > 0; face = np.asarray(I.fromarray(((moves > .05) * 255).astype("u1")).filter(X.MedianFilter(5))) > 0; thick = np.asarray(I.fromarray((same * 255).astype("u1")).filter(X.GaussianBlur(9))) > 110; same &= np.asarray(I.fromarray((thick * 255).astype("u1")).filter(X.MaxFilter(15))) > 0; k = soft(same, 7, 2) * (1 - soft(face, 9, 3));      # single hairs that fell otherwise are no clothes
+        poke = float(((p[..., 3] - a[..., 3]) > .5).mean())
         a[..., 3] *= k; b = box(I.open(f"{plain}/{who}.png").convert("RGBA")); g = f"{out}/{ids[who]}-wear-{wear}.webp"; put(small(I.fromarray((a * 255).round().astype("u1"), "RGBA"), (512, 512), b), g, 80, 26000); low[g] = poke; print(os.path.basename(g), os.path.getsize(g), "old clothes seen beside the new:", round(poke * 100, 2), "%")
     return low
 
