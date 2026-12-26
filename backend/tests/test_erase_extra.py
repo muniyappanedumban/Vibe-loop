@@ -98,6 +98,7 @@ def test_what_is_erased_is_written_down_twice():
                                 "profile_layout", "worth_ask", "contact_note", "identity",
                                 "matchban", "matchside", "matchreacted", "campus_code",
                                 "filterhide",
+                                "work_meta",   # UX 49: what staff noted on a request of this person (vibeloop8)
                                 "app_feedback_any",   # feedback any time, UX lane 2 (vibeloop8)
                                 "callpart",   # call parts, 15 Dec (vibeloop2)
                                     "forge", "forge_off",   # R167-06 VibeForge (vibeloop6tab)   # Glow gaps L67 / L1542 / L1699 (vibeloop7tab)
