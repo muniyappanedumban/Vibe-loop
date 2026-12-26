@@ -108,7 +108,7 @@ async function withSealedSender(convId: string) {
 }
 // owner 22 Dec, speed: a text shows at once with a "sending" tick (pending); the list refresh after the send replaces it with the stored copy (same id)
 const draftMsg = (convId: string, mid: string, b: { text: string; kind?: string; sendAt?: number; replyTo?: string; effect?: string }) => { if ((b.kind && b.kind !== 'text') || b.sendAt) return;
-  useChat.setState(s => ({ msgs: { ...s.msgs, [convId]: [...(s.msgs[convId] ?? []).filter(m => m.id !== mid), { id: mid, convId, from: 'me', text: b.text, kind: 'text', at: Date.now(), pending: true, replyTo: b.replyTo, ...(b.effect ? { effect: b.effect } : {}) } as any] } })); };
+  useChat.setState(s => ({ msgs: { ...s.msgs, [convId]: [...(s.msgs[convId] ?? []).filter(m => m.id !== mid), { id: mid, convId, from: 'me', text: b.text, kind: 'text', at: Date.now(), pending: true, replyTo: b.replyTo ?? null, reactions: [], starred: false, pinned: false, edited: false, deleted: false, expiresAt: null, sendAt: null, poll: null, ref: null, opened: false, ...(b.effect ? { effect: b.effect } : {}) } as any] } })); };
 const undraftMsg = (convId: string, mid?: string) => { if (mid) useChat.setState(s => ({ msgs: { ...s.msgs, [convId]: (s.msgs[convId] ?? []).filter(m => !(m.id === mid && m.pending)) } })); };
 const afterSend = (convId: string) => Promise.all([chat.openConv(convId), chat.refreshConvs()]);
 export const useChat = create<S>()(() => init); loaded.msgs = () => useChat.getState().msgs;

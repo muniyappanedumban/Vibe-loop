@@ -3,10 +3,11 @@ import { DIRECTIONAL, useRtl } from '../lib/rtl';
 import React from 'react';
 import Svg, { Path, Circle, Rect, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { AQUA } from './theme';
-export type ChatIconName = 'chats' | 'speaker' | 'friends' | 'vibes' | 'towns' | 'me' | 'send' | 'mic' | 'clip' | 'camera' | 'reply' | 'star' | 'pin' | 'edit' | 'undo' | 'fade' | 'lock'
+export type ChatIconName = 'copy' | 'chats' | 'speaker' | 'friends' | 'vibes' | 'towns' | 'me' | 'send' | 'mic' | 'clip' | 'camera' | 'reply' | 'star' | 'pin' | 'edit' | 'undo' | 'fade' | 'lock'
   | 'unlock' | 'poll' | 'forward' | 'search' | 'mute' | 'bell' | 'plus' | 'back' | 'qr' | 'scan' | 'wave' | 'heart' | 'shield' | 'switch' | 'eye' | 'check' | 'close' | 'clock'
   | 'folder' | 'phone' | 'video' | 'link' | 'user' | 'gear' | 'globe' | 'hash' | 'board' | 'crown' | 'key' | 'ghost' | 'moon' | 'share' | 'more' | 'spark' | 'trash' | 'pause' | 'play' | 'tune' | 'micOff';
 const D: Record<ChatIconName, (c: string, f: string) => React.ReactNode> = {
+  copy: (c, f) => <><Rect x="8.5" y="8.5" width="11.5" height="11.5" rx="3" fill={f} stroke={c} /><Path d="M15.5 5.5A2 2 0 0 0 13.7 4H6.5A2.5 2.5 0 0 0 4 6.5v7.2a2 2 0 0 0 1.5 1.8" stroke={c} /></>,
   chats: (c, f) => <><Path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h8A2.5 2.5 0 0 1 17 6.5v5a2.5 2.5 0 0 1-2.5 2.5H9l-4 3v-3.2A2.5 2.5 0 0 1 4 11.5z" fill={f} stroke={c} /><Path d="M19 9.5a2 2 0 0 1 1 1.7V15a2 2 0 0 1-1 1.7V19l-3-2h-3.5" stroke={c} /></>,
   friends: (c, f) => <><Circle cx="9" cy="8.5" r="3.5" fill={f} stroke={c} /><Path d="M3 19.5c.8-3.3 3.2-5 6-5s5.2 1.7 6 5z" fill={f} stroke={c} /><Path d="M16 5.5a3 3 0 0 1 0 6M18 14.5c1.6.6 2.6 2 3 5" stroke={c} /></>,
   vibes: (c, f) => <><Circle cx="12" cy="12" r="8.5" stroke={c} strokeDasharray="3.2 2.2" /><Circle cx="12" cy="12" r="5" fill={f} stroke={c} /></>,

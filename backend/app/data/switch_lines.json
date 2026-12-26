@@ -6147,6 +6147,8 @@
   "chatMoodSet": {"name": "Mood emoji in chats", "line": "Our own 5,376 drawn mood emoji: inside messages, big on their own, as reactions, and in the picker beside normal emoji."},
   "chatSendFx": {"name": "Send effects", "line": "People can send a message with an effect such as ember, paper plane or foggy window. Each of the 37 effects has its own switch."},
   "chatRoomMood": {"name": "Chat mood", "line": "A person picks a mood for a chat and that chat takes its colours, wallpaper pattern and picture, for them only."},
+  "chatMenuList": {"name": "Message menu as a list", "line": "A long press on a chat message opens one list beside it, with the emoji row on top and every rarer choice under More."},
+  "chatAskRaji": {"name": "Ask RAJI about a message", "line": "Ask RAJI in the message menu opens RAJI with that message as the question. In an encrypted chat the person agrees first."},
   "chatMagicWords": {"name": "Magic words", "line": "A phrase from the admin's list, such as happy birthday, in a new message plays its effect full screen, once, when it arrives."},
   "storyTurns": {"name": "Story turns", "line": "Stories turn into each other as a cube, a slide or a fade, and photos move slowly closer."},
   "pollLive": {"name": "Live poll bar", "line": "People can put a poll on a story. It is one bar with two answers that keeps moving while friends vote."},
