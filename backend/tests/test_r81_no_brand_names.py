@@ -17,6 +17,7 @@ ALLOWED = {                                     # file → why a provider must b
     "admin/src/App.tsx": "admin integrations / keys",
     "backend/app/routes_keys.py": "provider key slots",
     "backend/app/routes_integrations.py": "provider tests",
+    "backend/app/ads_outside.py": "names of the outside ad services staff may connect (the same slots as routes_keys.py); shown to staff only",
     "backend/app/link_preview.py": "reads other sites' meta tags",
     "backend/app/site_check.py": "Check my website: the marks of measuring tags on the person's own site, named so they can find them, and link kinds that are skipped",
     "backend/app/public_site.py": "twitter:* meta tags (web standard)",

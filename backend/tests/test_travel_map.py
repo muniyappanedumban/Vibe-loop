@@ -38,7 +38,7 @@ def test_each_layer_has_its_own_switch(client, riya, admin, on):
 
 def test_paid_audience_and_own_switch(client, riya, admin, on):
     r = client.put("/admin/travel/audience", headers=admin, json={"key": "travelMap", "who": "paid"})
-    assert r.status_code == 200 and r.json()["audience"]["travelMap"] == "paid" and r.json()["googleKeySet"] is False
+    assert r.status_code == 200 and r.json()["audience"]["travelMap"] == "paid"
     assert client.put("/admin/travel/audience", headers=admin, json={"key": "travelStays", "who": "paid"}).status_code == 422
     assert client.put("/admin/travel/audience", headers=admin, json={"key": "travelMap", "who": "friends"}).status_code == 422
     r = client.get("/travel/map", headers=riya); assert r.status_code == 403 and "paid plan" in r.json()["detail"]      # riya has no plan

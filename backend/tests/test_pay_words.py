@@ -153,7 +153,7 @@ def test_paid_with_credits_is_not_money_a_second_time(client, riya, admin, monke
     from app import finance_close as FC, growth_metrics as G, money_next as N, raji_bills as RJ, routes_books as RB, routes_recon as RC
     from app.activity import today
     from app.cache import cache
-    for k in ("money", "transactions", "moneyStatement", "rji", "rajiBills"): monkeypatch.setitem(BASE["features"], k, True)
+    for k in ("money", "transactions", "moneyStatement", "rji", "rajiBills", "personBilling"): monkeypatch.setitem(BASE["features"], k, True)
     cache.clear(); month, day = today()[:7], today(); now = M.now_ms(); order("ord_words_cash", "paid", kind="service", ref_id="x", creator_id=None); look = lambda p: (r := client.get(p, headers=admin), r.raise_for_status(), r.json())[2]      # noqa: E731
     def sums() -> dict:
         with SessionLocal() as db:

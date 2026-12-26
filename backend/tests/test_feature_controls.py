@@ -67,6 +67,7 @@ FINE = {"safeWord", "lookColourSafe", "staffBuild", "studioSafeZone", "rajiScree
         "siteReport",   # public-site report button (vibeloop9 21 Dec); OFF = no button on the website, in-app reporting stays on; no safety path closed
 
         "abuseRadar",   # next phase #41: staff report map only; turning it off closes no safety path (vibeloop3 looked, 21 Dec)
+        "privateGuard",   # vibeloop9 engine: a hint on the person's own phone before a card or ID number is sent; OFF = no hint, as before. No protection is switched off (vibeloop1 looked, 26 Dec)
         "walkUnlock",   # next phase #24: shop offers on arrival; "unlock" is not a lock or safety control (vibeloop3 looked, 21 Dec)
         "electionSafe",   # next phase #54: calms political ads; off = ads as today, no safety path closed (vibeloop3 looked, 21 Dec)
         "deletedPosts",   # a list to put one's own deleted post back; OFF, a deleted post stays hidden and what was promised to go for good still goes (vibeloop5, 16 Dec)
