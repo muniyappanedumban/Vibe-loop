@@ -380,3 +380,12 @@
 /admin/money/upis/{i}
 /admin/money/upis/{i}/default
 /admin/money/upis/{i}/remove
+/admin/announcements/{aid}/whats-new
+/admin/campaigns/{cid}/more-days
+/admin/if-then/rules/{i}
+/admin/if-then/rules/{i}/on
+/admin/if-then/rules/{i}/test
+/admin/made-games/{i}
+/admin/street/issues/{i}
+/admin/walls/{w}
+/admin/walls/{w}/wipe

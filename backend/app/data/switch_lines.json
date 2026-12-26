@@ -6123,7 +6123,7 @@
   "adsOutside": {"name": "Outside ad services", "line": "A place for the keys of Google Analytics, Google Ads and Meta, with a check and an error list. Nothing about people is sent."},
   "adsVersionDates": {"name": "Dates for one version of an ad", "line": "The festival picture from Friday to Sunday, the usual one before and after. The ad goes on and its versions change by themselves."},
   "adsMoreDays": {"name": "Staff give an ad more days", "line": "People who check ads can let one run up to 90 days longer, with a reason the business reads. No money moves."},
-  "privateGuard": {"name": "Private number check", "line": "Before a message, comment or post goes, the phone spots a card, Aadhaar or PAN number or a one-time code and offers to hide it. Nothing is sent to us to check."},
+  "privateGuard": {"name": "Private number check", "line": "The phone spots a card, Aadhaar, PAN or one-time code before a message, comment or post goes, and offers to hide it. We never see it."},
   "touchMessages": {"name": "Touch messages", "line": "A heartbeat, a knock, a hug, rain or a wave. The other person sees it move, and on Android feels it when they tap, if their vibration is on. Both need the newest app."},
   "stickerBounce": {"name": "Bouncing stickers", "line": "Stickers that fall, bounce and pile up inside the chat bubble. A tap throws them up again, to the side the phone leans. Both need the newest app."},
   "kolamMaker": {"name": "Kolam maker", "line": "Draws a new dot kolam each time, in one line, or the one that belongs to a name. To post, save or send in a chat, where it draws itself. Made on the phone."},

@@ -3,7 +3,7 @@ feature_registry can both read it. Every switch is OFF. Admin control is the exi
 holds, undo), and a person may switch each one off for themselves. Batch 1 runs on the phone: no server work, no paid service, nothing about the person is sent.
 (key, module, kind, needs, name, line). `needs` are switches that must be on too: the part extends them and builds no second copy."""
 ENGINES = [
-    ("privateGuard", "both", "safety", [], "Private number check", "Before a message, comment or post goes, the phone spots a card, Aadhaar or PAN number or a one-time code and offers to hide it. Nothing is sent to us to check."),
+    ("privateGuard", "both", "safety", [], "Private number check", "The phone spots a card, Aadhaar, PAN or one-time code before a message, comment or post goes, and offers to hide it. We never see it."),
     ("touchMessages", "hush", "normal", [], "Touch messages", "A heartbeat, a knock, a hug, rain or a wave. The other person sees it move, and on Android feels it when they tap, if their vibration is on. Both need the newest app."),
     ("stickerBounce", "hush", "normal", [], "Bouncing stickers", "Stickers that fall, bounce and pile up inside the chat bubble. A tap throws them up again, to the side the phone leans. Both need the newest app."),
     ("kolamMaker", "both", "normal", [], "Kolam maker", "Draws a new dot kolam each time, in one line, or the one that belongs to a name. To post, save or send in a chat, where it draws itself. Made on the phone."),

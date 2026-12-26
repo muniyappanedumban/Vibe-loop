@@ -733,7 +733,7 @@ def put_settings(s: dict, u: M.User = Depends(current_user), db: Session = Depen
     if "minPayout" in s and (not isinstance(s["minPayout"], (int, float)) or s["minPayout"] < 500): raise HTTPException(400, "minPayout must be a number ≥ 500")
     from .private_account import fresh_settings; fresh_settings(db, u)
     if s.get("aiEnabled") is False: from .ai_stop import forget; forget(db, u)
-    was = u.settings or {}; u.settings = small_dict({**was, **s}, "settings", 200, 65_536); audit(db, u.handle, "settings.change", ",".join(s))
+    was = {**(u.settings or {})}; u.settings = small_dict({**was, **s}, "settings", 200, 65_536); audit(db, u.handle, "settings.change", ",".join(s))
     from .routes_security import changed; changed(db, u, "settings_change", [k for k, v in s.items() if was.get(k) != v])      # My activity (activityChanges, OFF): only what really changed
     db.commit(); return public_settings(u.settings)
 @app.put("/social-prefs")
@@ -1187,6 +1187,7 @@ from . import stepup as _stepup  # noqa: E402  HGV2-05 step-up + scoped codes
 app.include_router(_stepup.router)
 @app.patch("/admin/users/{uid}")
 def admin_user(uid: str, b: dict, a: M.User = Depends(perm("users")), db: Session = Depends(get_db), _s=Depends(_stepup.require_step_up("admin_change")), was: str | None = Query(None, max_length=20)):
+    was = was if isinstance(was, str) else None      # our own code calls this too, without the question what the page showed
     u = db.get(M.User, uid, with_for_update=bool(was))
     if not u: raise HTTPException(404, "Not found")
     if was:

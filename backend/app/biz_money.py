@@ -56,7 +56,7 @@ def _month(m: str) -> tuple[int, int]:
     b = dt.datetime(y + (mo == 12), mo % 12 + 1, 1, tzinfo=IST); return int(a.timestamp() * 1000), int(b.timestamp() * 1000)
 
 @router.get("/shop/stores/{sid}/gst-month")
-def gst_month(sid: str, month: str = Query(pattern=r"^20\d\d-(0[1-9]|1[0-2])$"), fmt: str = Query("json", pattern="^(json|csv)$"),
+def gst_month(sid: str, month: str = Query(pattern=r"^20\d\d-(0[1-9]|1[0-2])$"), fmt: str = Query("json", pattern="^(json|csv|xlsx|pdf)$"),
               u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     st = _store(db, u, sid, "bizGstMonth"); s, e = _month(month); L = S.ShopOrderLine; rates: dict[int, list[int]] = {}
     for p, _w in _parts(db, sid, s, e):
@@ -67,10 +67,10 @@ def gst_month(sid: str, month: str = Query(pattern=r"^20\d\d-(0[1-9]|1[0-2])$"),
     rows = [{"ratePct": k / 100, "taxable": v[0], "gst": v[1], "lines": v[2]} for k, v in sorted(rates.items())]
     tot = {"taxable": sum(x["taxable"] for x in rows), "gst": sum(x["gst"] for x in rows)}
     audit(db, u.handle, "shop.gst_month", f"{sid} {month} {fmt}"); db.commit()
-    if fmt == "csv":
-        from .money_next import _csv
-        return _csv([["GST rate %", "taxable (₹)", "GST (₹)", "lines"]] + [[x["ratePct"], f"{x['taxable'] / 100:.2f}", f"{x['gst'] / 100:.2f}", x["lines"]] for x in rows]
-                    + [["total", f"{tot['taxable'] / 100:.2f}", f"{tot['gst'] / 100:.2f}", ""]], f"{st.name[:20]}-gst-{month}")
+    if fmt != "json":
+        from .money_book import as_file
+        return as_file({"title": f"GST of {st.name}, {month}", "header": ["GST rate %", "Taxable (₹)", "GST (₹)", "Lines"], "rows": [[x["ratePct"], f"{x['taxable'] / 100:.2f}", f"{x['gst'] / 100:.2f}", x["lines"]] for x in rows],
+                        "total": ["Total", f"{tot['taxable'] / 100:.2f}", f"{tot['gst'] / 100:.2f}", ""], "below": ["From delivered orders' prices as sold (GST included). For your accountant; LoopVib files nothing."]}, f"loopvib-gst-{month}", fmt)
     return {"month": month, "store": st.name, "gstin": (st.settings or {}).get("gstin"), "rates": rows, "total": tot,
             "note": "From delivered orders' prices as sold (GST included). Give this to your accountant; LoopVib files nothing."}
 

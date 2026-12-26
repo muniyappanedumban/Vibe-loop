@@ -272,3 +272,14 @@ def test_a_match_room_message_and_ban_are_about_a_person(client):
         assert people_named(db, rm, "/admin/match-vibes/mt_a/messages/msg1") == {"u3"}
         ban = N(query_params={}, path_params={"mid": "mt_a"}, _json={"userId": "u4", "on": True})
         assert people_named(db, ban, "/admin/match-vibes/mt_a/ban") == {"u4"}
+
+
+def test_what_staff_decide_about_a_street_a_game_or_a_draw_is_about_its_sender(client):
+    """A state limit and "not about yourself" have to find the person behind each of them (engines, 26 Dec)."""
+    from types import SimpleNamespace as N
+    from app.staff_security import people_named
+    with SessionLocal() as db:
+        for ns, i, by in (("street", "st_a", "u1"), ("madegame", "mg_a", "u2")): db.merge(M.KV(ns=ns, key=i, value={"by": by}))
+        db.flush(); ask = lambda path, **p: people_named(db, N(query_params={}, path_params=p, _json=None), path)  # noqa: E731
+        assert ask("/admin/street/issues/st_a", i="st_a") == {"u1"} and ask("/admin/made-games/mg_a", i="mg_a") == {"u2"} and ask("/admin/made-games/settings") == set()
+        p = db.query(M.Post).first(); assert p and ask(f"/admin/draws/{p.id}/stop", pid=p.id) == {p.author_id}

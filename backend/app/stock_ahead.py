@@ -76,7 +76,7 @@ def ahead(db: Session, s: S.ShopStore, warn: int, now: int | None = None) -> lis
         best = max(range(7), key=lambda w: week[w]); why = [{"k": "usual", "n": max(1, round(usual))}]      # the app puts these into the person's own language
         if week[best] >= 1.3: why.append({"k": "best", "day": best})
         if fs: why.append({"k": "festival", "name": fs[0], "times": round(lift, 1) if lift and lift >= 1.15 else None})
-        out.append({"id": t.id, "productId": t.product_id, "variantId": t.variant_id, "name": name, "left": left, "date": day.isoformat(), "days": (day - today).days, "add": max(1, math.ceil(usual * 14)), "why": why})
+        out.append({"id": t.id, "productId": t.product_id, "variantId": t.variant_id, "name": name, "left": left, "date": day.isoformat(), "days": (day - today).days, "add": max(1, math.ceil(round(usual * 14, 6))), "why": why})
     return sorted(out, key=lambda x: (x["days"], x["left"]))[:30]
 
 def _warn(db: Session, u: M.User) -> int: return N.count(db, u, "limits.stockWarnDays", 10, 2, 30)
