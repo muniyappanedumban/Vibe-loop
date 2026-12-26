@@ -1,4 +1,5 @@
 // My Day > Workouts and yoga (server: myday_moves.py). Our own words only; people see a routine only after a named person has checked it and staff show it.
+import { Many, Pick, PickAll } from './BulkBar';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
@@ -16,13 +17,13 @@ export function MyDayMoves({ kind, title, who, say }: { kind: 'workouts' | 'yoga
   const items = list.data?.items ?? [];
   return <Card title={title} extra={<button className="btn sm ghost" disabled={busy} onClick={() => void run(() => api(`${url}/drafts`, { method: 'POST' }), 'Our first texts are in the list. They stay hidden until checked.')}>Add our first texts</button>}>
     {list.error ? <ApiErr msg={list.error} off={list.off} retry={list.reload} /> : null}
-    {items.length ? <table><thead><tr><th>Name</th><th>Level</th><th>State</th><th>Checked by</th><th /></tr></thead><tbody>{items.map(r => { const st = recipeState(r);
-      return <tr key={r.slug}><td><b>{r.title}</b><div className="muted small">{r.steps.length} steps{r.seated ? ' · on a chair' : ''}</div></td><td>{r.level}</td>
+    {items.length ? <Many ids={items.map(r => r.slug)} name={id => items.find(r => r.slug === id)?.title ?? id} done={list.reload} acts={[{ key: 'del', name: 'Delete', danger: true, plain: true, no: id => items.find(r => r.slug === id)?.published ? 'People see it now. Hide it first' : null, each: id => api(`${url}/${id}`, { method: 'DELETE' }) }]}>{pk => <table><thead><tr><PickAll p={pk} /><th>Name</th><th>Level</th><th>State</th><th>Checked by</th><th /></tr></thead><tbody>{items.map(r => { const st = recipeState(r);
+      return <tr key={r.slug}><Pick p={pk} id={r.slug} name={r.title} /><td><b>{r.title}</b><div className="muted small">{r.steps.length} steps{r.seated ? ' · on a chair' : ''}</div></td><td>{r.level}</td>
         <td><Pill tone={st === 'shown' ? 'mint' : st === 'checked' ? 'amber' : 'gray'}>{RECIPE_WORDS[st]}</Pill></td><td>{r.checkedBy?.name ? `${r.checkedBy.name}, ${r.checkedBy.role}` : <span className="muted">Nobody yet</span>}</td>
         <td className="row" style={{ gap: 6, flexWrap: 'wrap' }}><button className="btn sm ghost" disabled={busy} onClick={() => { setSlug(r.slug); setF(moveForm(r)); }}>Change</button>
           {st === 'waiting' ? <button className="btn sm" disabled={busy || check.name.trim().length < 3 || check.role.trim().length < 3} onClick={() => void run(() => api(`${url}/${r.slug}/check`, { method: 'POST', body: check }), 'Check recorded.')}>Record the check</button>
             : <button className="btn sm" disabled={busy} onClick={() => void run(() => api(`${url}/${r.slug}/publish`, { method: 'POST', body: { on: !r.published } }), r.published ? 'Taken off.' : 'People can see it now.')}>{r.published ? 'Take off' : 'Show to people'}</button>}
-          {!r.published ? <button className="btn sm ghost" disabled={busy} onClick={async () => { if (await ask(`Delete "${r.title}"? Type yes to delete.`) === 'yes') void run(() => api(`${url}/${r.slug}`, { method: 'DELETE' }), 'Deleted.'); }}>Delete</button> : null}</td></tr>; })}</tbody></table>
+          {!r.published ? <button className="btn sm ghost" disabled={busy} onClick={async () => { if (await ask(`Delete "${r.title}"? Type yes to delete.`) === 'yes') void run(() => api(`${url}/${r.slug}`, { method: 'DELETE' }), 'Deleted.'); }}>Delete</button> : null}</td></tr>; })}</tbody></table>}</Many>
       : <div className="empty"><b>Nothing here yet.</b> Add our first texts, or write one below.</div>}
     <div className="row" style={{ gap: 10, flexWrap: 'wrap', margin: '10px 0' }}>
       <label>Who checked it (full name)<input maxLength={80} value={check.name} onChange={e => setCheck({ ...check, name: e.target.value })} /></label>

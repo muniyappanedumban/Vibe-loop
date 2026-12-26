@@ -1475,6 +1475,7 @@ from . import routes_journal; app.include_router(routes_journal.router)  # doubl
 from . import place_prices as _places; app.include_router(_places.router)  # prices by place
 from . import sales_report as _sales; app.include_router(_sales.router)  # audit C-72: sold by item and state
 from . import routes_risk; app.include_router(routes_risk.router)  # MC7 fraud & financial risk flags, scan, review, auto payout holds
+from . import settings_centre as _setc; app.include_router(_setc.router)  # the 24 kinds of settings, each with its one place (settingsCentre, OFF)
 from . import risk_more  # noqa: F401,E402  more fraud warnings (bookings, drivers, invites, new accounts, staff; each OFF on the fraud page)
 from . import risk_cases; app.include_router(risk_cases.router)  # owner 20 Dec: who works each flag + staff notes (riskCases, OFF)
 from . import approval_flows; app.include_router(approval_flows.router)  # owner 20 Dec: approval steps on top of maker-checker (approvalFlows, OFF)
@@ -1914,6 +1915,7 @@ from . import rji_label as _rji_label; app.include_router(_rji_label.router)  # 
 from . import rji_tools; app.include_router(rji_tools.router)
 from . import raji_crew; app.include_router(raji_crew.router)
 from . import raji_crew2; app.include_router(raji_crew2.router)
+from . import raji_helpers; app.include_router(raji_helpers.router)
 from . import raji_topics, raji_plans, rji_texts; app.include_router(raji_topics.router); app.include_router(raji_plans.router); app.include_router(rji_texts.router)  # page 99 (26 Dec): finds the topic, plans step by step, fair questions and text versions; all OFF
 from . import studio_chapters; app.include_router(studio_chapters.router)
 from . import studio_angles; app.include_router(studio_angles.router)
@@ -2003,6 +2005,7 @@ from . import shop_creators as _shop_creators; app.include_router(_shop_creators
 from . import home_services as _home; app.include_router(_home.router)  # owner 17 Dec: home helpers, cooks and guides (shop + shopHome, OFF)
 from . import shop_days as _shop_days; app.include_router(_shop_days.router)  # special days of stores and staff (shopDays, OFF)
 from . import shop_pickup as _shop_pickup; app.include_router(_shop_pickup.router)  # collecting at the store, planned (shopPickupPlan, OFF)
+from . import shop_finding as _shop_finding; app.include_router(_shop_finding.router)  # finding food: cuisines, veg, open now, collect near me (shopFoodFind, OFF)
 from . import shop_book as _shop_book; app.include_router(_shop_book.router)  # owner 16 Dec: bookings with a QR (shop + shopBookings, OFF)
 from . import shop_reviews as _shop_reviews; app.include_router(_shop_reviews.router)  # the shop: reviews, compare, other stores, prices, reporting (shopReviews, shopCompare OFF)
 from . import shop_cases as _shop_cases; app.include_router(_shop_cases.router)  # warnings, money off, blocking and "my side" (owner 16 Dec): never behind a switch for the person

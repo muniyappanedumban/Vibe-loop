@@ -7,6 +7,7 @@ import { noted } from '../noted';
 import { RjiLimits, RjiPrices } from './RjiLimits';
 import { RajiYesCard } from './RajiYesCard';
 import { MorningNote } from './MorningNote';
+import { RajiHelpers } from './RajiHelpers';
 import RjiOutreachCard from './RjiOutreachCard';
 import RjiLeadsCard from './RjiLeadsCard';
 import RajiSitesCard from './RajiSitesCard';
@@ -262,6 +263,7 @@ export function RjiAi() {
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{shield.takeMeThere.map(l => <a key={l.page} className="chip" href={'#' + l.page}>{l.label}</a>)}</div>
     </Card>}
     {tab === 'Admin desk' && <MorningNote />}
+    {tab === 'Admin desk' && <RajiHelpers />}
     {tab === 'Admin desk' && <LiftAsk />}
     {tab === 'Admin desk' && (desk ? <>
       <Card title="RAJI for admin: what waits for your click" extra={<Pill tone="gray">read-only</Pill>}>

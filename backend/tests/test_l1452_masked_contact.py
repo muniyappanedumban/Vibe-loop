@@ -46,4 +46,4 @@ def test_admin_reveal_log(client, admin, riya):
     rid = _ans(client, f, riya)["id"]; client.post(f"/lead-forms/{f['id']}/responses/{rid}/reveal", headers=riya)
     log = client.get("/admin/leads/reveals", headers=admin).json()
     assert log["on"] is True and len(log["items"]) == 1 and log["items"][0]["response"] == rid and log["items"][0]["by"]
-    assert "9876" not in str(log)                                     # staff never see the contact
+    assert "9876" not in __import__("re").sub(r"\b1\d{12}\b", "", str(log))      # without the times: a clock can show 9876 too. Staff never see the contact

@@ -4,7 +4,7 @@
 // The switch is saved on the phone (like the chosen design) and a change reloads the app once, as a new theme does.
 import { Platform, DevSettings } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { skyColors } from './skyline';
+import { mainOf, skyColors } from './skyline';
 import { C as C0 } from './tokens';
 import { inkOn } from '../lib/contrast';
 import type { Theme, ModTheme } from './applyTheme';
@@ -63,9 +63,9 @@ export function skylineSoftInk(C: any, CC: any, dark: { social: boolean; chat: b
   if ('aquaSoft' in CC) CC.aquaSoft = h.surface2;
   if ('sun' in CC) CC.sun = h.accent;
   setMojiSky({ solid: h.accent, soft: h.accent2 });      // BubbleMoji tick and its mint/lime bodies
-  (AQUA as unknown as string[]).splice(0, 2, h.gradient[0], h.gradient[1]);      // the array every Hush gradient reads, changed in place
+  (AQUA as unknown as string[]).splice(0, 2, ...mainOf(h).grad);      // the array every Hush gradient reads, changed in place
   // Hush bubble/wallpaper gradients: 'night' and 'lime' were sea-green; 'lime' takes the Hush brand pair, 'night' a deep indigo.
-  BUBBLE_THEMES.lime = [h.gradient[0], h.gradient[1]]; { const n = skyColors('hush', 'dark'); BUBBLE_THEMES.night = [n.bg, n.surface2]; } BUBBLE_THEMES.aqua = [g.accent, h.accent];   // a different blue pair from lime, so the two choices don't look the same      // dark Hush sets a teal-green sunSoft after applyTheme (tab vibeloop4)
+  BUBBLE_THEMES.lime = [mainOf(h).grad[0], mainOf(h).grad[1]]; { const n = skyColors('hush', 'dark'); BUBBLE_THEMES.night = [n.bg, n.surface2]; } BUBBLE_THEMES.aqua = [g.accent, h.accent];   // a different blue pair from lime, so the two choices don't look the same      // dark Hush sets a teal-green sunSoft after applyTheme (tab vibeloop4)
 }
 
 /** Nothing saved yet (a new install, a new browser): assume the server's own default, which is ON since 12 Dec (owner). So a new

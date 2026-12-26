@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Btn, Chip, Field, LoadState, Row } from '../components/UI';
-import { Card, Text } from './rjiKit';
+import { Card, Text, Step, Head } from './rjiKit';
 import { C, S, T } from '../theme/tokens';
 import { call } from '../lib/api';
 import { useGet } from '../lib/useGet';
@@ -19,7 +19,7 @@ type Step = { id: string; state: string; name: string; line: string; do: 'page' 
 type Plan = { id: string; wish: string; topic: string; state: string; text: string | null; steps: Step[]; now: string | null; name: string; helper: string; finished: boolean; note?: string | null; publishAt?: number | null; audience: 'public' | 'circle' | 'quiet'; whenWords: string; whoWords: string };
 type Plans = { items: Plan[]; topics: Record<string, string>; steps: Record<string, { name: string; line: string }>; runs: boolean };
 const wrap = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 8, marginVertical: 8 };
-const H = ({ k, t }: { k: Look; t: string }) => <Text accessibilityRole="header" style={[T.tiny, { color: k.soft }]}>{t}</Text>;
+const H = ({ k, t }: { k: Look; t: string }) => <Head soft={k.soft}>{t}</Head>;
 
 // ---------------------------------------------------------------- plans
 export function RajiPlans({ kit, start }: { kit: Kit; start?: { wish?: string; topic?: string } }) {
@@ -59,9 +59,10 @@ function OnePlan({ p, kit, all, runs, put, close, drop }: { p: Plan; kit: Kit; a
       <H k={k} t={$t('app.screens.RajiMind.add_h', 'ADD A STEP')} />
       <View style={wrap}>{Object.keys(all).filter(id => !ids.includes(id)).map(id => <Chip key={id} label={all[id].name} onPress={() => setIds(x => (x.length < 12 ? [...x, id] : x))} />)}</View>
       <View style={wrap}><Btn small title={$t('app.screens.RajiMind.save', 'Save the steps')} disabled={busy} onPress={() => run(call<Plan>('PUT', url, { steps: ids }).then(r => { put(r); setEdit(false); }))} /><Btn small kind="ghost" title={$t('app.screens.RajiMind.cancel', 'Cancel')} onPress={() => setEdit(false)} /></View></>
-      : <>{p.steps.map((s, i) => <View key={s.id} style={{ marginTop: 10, opacity: s.on || s.state === 'done' ? 1 : 0.6 }}>
+      : <>{p.steps.map((s, i) => <Step key={s.id} n={i + 1} title={`${s.name}${stateWord(s.state) ? ` · ${stateWord(s.state)}` : ''}`} now={s.id === p.now} dim={!s.on && s.state !== 'done'}
+        sub={`${s.on ? s.line : $t('app.screens.RajiMind.closed', 'Not open yet')}${s.asks ? ` · ${$t('app.screens.RajiMind.asks', 'RAJI asks you first')}` : ''}`} plain={<View style={{ marginTop: 10, opacity: s.on || s.state === 'done' ? 1 : 0.6 }}>
         <Text style={[T.small, { color: s.id === p.now ? k.accent : k.ink, fontWeight: '700' }]}>{i + 1}. {s.name}{stateWord(s.state) ? ` · ${stateWord(s.state)}` : ''}</Text>
-        <Text style={[T.tiny, { color: k.soft }]}>{s.on ? s.line : $t('app.screens.RajiMind.closed', 'Not open yet')}{s.asks ? ` · ${$t('app.screens.RajiMind.asks', 'RAJI asks you first')}` : ''}</Text></View>)}
+        <Text style={[T.tiny, { color: k.soft }]}>{s.on ? s.line : $t('app.screens.RajiMind.closed', 'Not open yet')}{s.asks ? ` · ${$t('app.screens.RajiMind.asks', 'RAJI asks you first')}` : ''}</Text></View>} />)}
         {words ? <Field label={$t('app.screens.RajiMind.words', 'The words')} value={text} onChangeText={setText} multiline maxLength={4000} /> : null}
         {runs && now?.on && now.do === 'time' && !p.finished ? <><Field label={$t('app.screens.RajiMind.when', 'When? For example: tomorrow 6 pm. Empty means now')} value={when} onChangeText={setWhen} maxLength={60} />
           <View style={wrap}>{(['public', 'circle', 'quiet'] as const).map(a => <Chip key={a} label={whoName(a)} active={who === a} color={k.accent} onPress={() => setWho(a)} />)}</View></> : null}

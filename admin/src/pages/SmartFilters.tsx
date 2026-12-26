@@ -5,6 +5,7 @@
    2. Templates: create, edit (a new version, back to draft), preview, publish, disable, restore any kept version, delete; category,
       languages, font, animation, default style, plans. Every action needs a reason and is kept in the history by the server.
    Places and times are placeholders ({city}, {time}, …) the phone fills from what the person chose; the server refuses coordinates. */
+import { Many, Pick, PickAll } from './BulkBar';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, useSettingsChanged } from '../api';
 import { PhotoLooks, FilterPerson } from './StaffTools';
@@ -100,14 +101,16 @@ export function SmartFilters() {
         <div className="row"><select aria-label="Filter by type" value={ftype} onChange={e => setFtype(e.target.value)}><option value="">All types</option>{list.types.map(t => <option key={t} value={t}>{codeWord(t)}</option>)}</select>
           <label className="small">Reason for publish / disable / restore / delete <input aria-label="Reason" value={reason} maxLength={300} onChange={e => setReason(e.target.value)} /></label></div>
         {msg ? <p className="muted">{msg}</p> : null}
-        <table className="tbl"><thead><tr><th>Name</th><th>Type</th><th>Category</th><th>Languages</th><th>State</th><th>v</th><th></th></tr></thead>
-          <tbody>{list.items.filter(t => !ftype || t.type === ftype).map(t => <tr key={t.id}>
+        <Many ids={list.items.filter(t => !ftype || t.type === ftype).map(t => t.id)} name={id => list.items.find(t => t.id === id)?.name ?? id} done={() => void load()} acts={[
+          ...([['publish', 'Publish'], ['disable', 'Disable']] as const).map(([k, n]) => ({ key: k, name: n, no: (id: string) => (list.items.find(t => t.id === id)?.state === 'published') === (k === 'publish') ? 'Already so' : null, each: (id: string, why: string) => api(`/admin/smart-filters/templates/${id}/${k}`, { method: 'POST', body: { reason: why } }) })),
+          { key: 'del', name: 'Delete', danger: true, each: (id, why) => api(`/admin/smart-filters/templates/${id}`, { method: 'DELETE', body: { reason: why } }) }]}>{pk => <table className="tbl"><thead><tr><PickAll p={pk} /><th>Name</th><th>Type</th><th>Category</th><th>Languages</th><th>State</th><th>v</th><th></th></tr></thead>
+          <tbody>{list.items.filter(t => !ftype || t.type === ftype).map(t => <tr key={t.id}><Pick p={pk} id={t.id} name={t.name} />
             <td><button className="btn sm ghost" onClick={() => setPick(t.id)}>{t.name}</button></td><td>{codeWord(t.type)}</td><td>{codeWord(t.category)}</td><td>{Object.keys(t.text).join(', ')}</td>
             <td><Pill tone={t.state === 'published' ? 'mint' : t.state === 'disabled' ? 'gray' : 'amber'}>{t.state}</Pill></td><td>{t.version}</td>
             <td className="row">
               {t.state !== 'published' ? <button className="btn sm ghost" disabled={busy || !ok} onClick={() => act(t, 'publish')}>Publish</button> : <button className="btn sm ghost" disabled={busy || !ok} onClick={() => act(t, 'disable')}>Disable</button>}
               <button className="btn sm ghost" disabled={busy || !ok} onClick={() => run(() => api(`/admin/smart-filters/templates/${t.id}`, { method: 'DELETE', body: { reason: reason.trim() } }), 'Deleted')}>Delete</button>
-            </td></tr>)}</tbody></table>
+            </td></tr>)}</tbody></table>}</Many>
       </Card>
       {cur ? <Card title={`${cur.name} · preview and history`}>
         <div style={{ padding: 24, borderRadius: 12, background: '#1b1530', textAlign: 'center' }}>

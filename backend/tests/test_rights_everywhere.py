@@ -14,6 +14,7 @@ SHOWS = {("get", "/admin/me/permissions"), ("get", "/admin/overview"), ("get", "
          ("get", "/admin/export/reports")}      # only the reports this person may take out as a file; nobody's figures in it (report_files._may asks for the right of each)
 # INSIDE refuse a real record by the right for it (report_desk.may_decide, makerchecker._may_decide, shop_admin._staff); this test names records that don't exist.
 INSIDE = {("get", "/admin/work-meta/queue"), ("put", "/admin/work-meta/queue/item"),      # each queue asks the right of its own desk (work_meta._may)
+          ("get", "/admin/rji/helpers"), ("get", "/admin/rji/helpers/key"), ("post", "/admin/rji/helpers/key/prepare"),      # only the helpers whose right this person has; each other one is refused by its right (raji_helpers._mine; test_raji_helpers asks it)
           ("post", "/admin/exports"), ("get", "/admin/exports/jid/file"), ("delete", "/admin/exports/jid"),      # the file is made by asking its own address again as this person; only one's own files
           ("get", "/admin/export/reports/name"), ("get", "/admin/academy/lessons/lid"), ("post", "/admin/academy/lessons/lid/check"), ("post", "/admin/announcements/gated"), ("patch", "/admin/speakup/tid"), ("get", "/admin/brand-desk"),
           ("post", "/admin/approvals/requests/rid/approve"), ("post", "/admin/approvals/requests/rid/reject"), ("post", "/admin/approvals/requests/rid/cancel"), ("post", "/admin/break-glass"), ("put", "/admin/announcements/aid/rules"),

@@ -1,9 +1,14 @@
 // The shop, the buyer's side: small rules without a screen (test/shopRules.test.ts).
 import type { Cart, Cost, OrderPart, PartState, PayWay, Product } from './types';
 type T = (key: string, english: string) => string;
-export type Find = { q: string; kind: string | null; sort: Sort; min: number | null; max: number | null; reach: string | null; shop: string | null; km: number | null; stock: boolean; stars: number | null };
+export type Find = { q: string; kind: string | null; sort: Sort; min: number | null; max: number | null; reach: string | null; shop: string | null; km: number | null; stock: boolean; stars: number | null; cuisine: string | null; veg: Veg | null };
+export type Veg = 'veg' | 'egg' | 'nonveg';
 export type Sort = 'best' | 'trending' | 'cheap' | 'dear' | 'new' | 'stars';
-export const NOTHING: Find = { q: '', kind: null, sort: 'best', min: null, max: null, reach: null, shop: null, km: null, stock: false, stars: null };
+export const NOTHING: Find = { q: '', kind: null, sort: 'best', min: null, max: null, reach: null, shop: null, km: null, stock: false, stars: null, cuisine: null, veg: null };
+/** Finding food (shopFoodFind): what is asked of the places near a person. */
+export type FoodAsk = { food: boolean; open: boolean; way: 'collect' | 'table' | null; cuisine: string | null; veg: Veg | null; q: string };
+export const ANY_FOOD: FoodAsk = { food: true, open: false, way: null, cuisine: null, veg: null, q: '' };
+export const nearQuery = (a: FoodAsk | null): string => (!a ? '' : [a.food ? '&food=1' : '', a.open ? '&open=1' : '', a.way ? `&way=${a.way}` : '', a.cuisine ? `&cuisine=${encodeURIComponent(a.cuisine)}` : '', a.veg ? `&veg=${a.veg}` : '', a.q.trim() ? `&q=${encodeURIComponent(a.q.trim().slice(0, 80))}` : ''].join(''));
 /** The question to the server: only what was chosen. Rupees on the screen, paise on the wire. */
 export const findQuery = (f: Find, cursor?: string | null): string => {
   const p: [string, string][] = [];
@@ -17,11 +22,13 @@ export const findQuery = (f: Find, cursor?: string | null): string => {
   if (f.km !== null) p.push(['km', String(f.km)]);
   if (f.stock) p.push(['stock', '1']);
   if (f.stars !== null) p.push(['stars', String(f.stars)]);
+  if (f.cuisine) p.push(['cuisine', f.cuisine]);
+  if (f.veg) p.push(['veg', f.veg]);
   if (cursor) p.push(['cursor', cursor]);
   return p.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
 };
 /** How many filters are chosen (the words, the kind and the order are not filters). */
-export const filtersOn = (f: Find): number => [f.min !== null || f.max !== null, f.reach, f.shop, f.km !== null, f.stock, f.stars !== null].filter(Boolean).length;
+export const filtersOn = (f: Find): number => [f.min !== null || f.max !== null, f.reach, f.shop, f.km !== null, f.stock, f.stars !== null, f.cuisine, f.veg].filter(Boolean).length;
 /** Percent off, rounded down so it never promises more than it is; null when there is nothing off. */
 export const percentOff = (price: number | null, was: number | null): number | null => { if (price === null || was === null || was <= price || price < 0) return null; const n = Math.floor(((was - price) * 100) / was); return n > 0 ? n : null; };
 /** "4.6 from 38": no stars are shown before somebody gave one. */

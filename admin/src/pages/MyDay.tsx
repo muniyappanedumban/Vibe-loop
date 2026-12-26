@@ -1,5 +1,6 @@
 // My Day (server: my_day.py). Switches per part, who gets each part, prices and the plan, and the recipes.
 // Health data stays on people's phones: nothing on this page shows a person's steps, food, sleep or mood.
+import { Many, Pick, PickAll } from './BulkBar';
 import { noted } from '../noted';
 import { useState } from 'react';
 import { KIT } from '../App';
@@ -109,15 +110,15 @@ function Recipes({ say, done }: { say: (m: string) => void; done: () => void }) 
   const items = list.data?.items ?? [];
   return <Card title="Recipes" extra={<span className="muted small">Our own words and pictures only. Nothing copied.</span>}>
     {list.error ? <KIT.ApiErr msg={list.error} retry={list.reload} /> : null}
-    {items.length ? <table><thead><tr><th>Recipe</th><th>Kind</th><th>State</th><th>Checked by</th><th /></tr></thead><tbody>{items.map(r => { const st = recipeState(r);
-      return <tr key={r.slug}><td><b>{r.title}</b><div className="muted small">{r.minutes} min · serves {r.servings}{r.energyLow != null ? ` · ${r.energyLow} to ${r.energyHigh} kcal a serving (estimate)` : ''}</div></td>
+    {items.length ? <Many ids={items.map(r => r.slug)} name={id => items.find(r => r.slug === id)?.title ?? id} done={list.reload} acts={[{ key: 'del', name: 'Delete', danger: true, plain: true, no: id => items.find(r => r.slug === id)?.published ? 'People see it now. Hide it first' : null, each: id => api(`/admin/myday/recipes/${id}`, { method: 'DELETE' }) }]}>{pk => <table><thead><tr><PickAll p={pk} /><th>Recipe</th><th>Kind</th><th>State</th><th>Checked by</th><th /></tr></thead><tbody>{items.map(r => { const st = recipeState(r);
+      return <tr key={r.slug}><Pick p={pk} id={r.slug} name={r.title} /><td><b>{r.title}</b><div className="muted small">{r.minutes} min · serves {r.servings}{r.energyLow != null ? ` · ${r.energyLow} to ${r.energyHigh} kcal a serving (estimate)` : ''}</div></td>
         <td>{r.diet}{r.region ? ` · ${r.region}` : ''}</td><td><Pill tone={st === "shown" ? "mint" : st === "checked" ? "amber" : "gray"}>{RECIPE_WORDS[st]}</Pill></td>
         <td>{r.checkedBy?.name ? `${r.checkedBy.name}, ${r.checkedBy.role}` : <span className="muted">Nobody yet</span>}</td>
         <td className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
           <button className="btn sm ghost" disabled={busy} onClick={() => edit(r)}>Change</button>
           {st !== 'waiting' ? <button className="btn sm" disabled={busy} onClick={() => void run(() => api(`/admin/myday/recipes/${r.slug}/publish`, { method: 'POST', body: { on: !r.published } }), r.published ? 'Taken off.' : 'Now shown to people.')}>{r.published ? 'Take off' : 'Show to people'}</button> : null}
           {st === 'waiting' ? <button className="btn sm" disabled={busy || check.name.trim().length < 3 || check.role.trim().length < 3} onClick={() => void run(() => api(`/admin/myday/recipes/${r.slug}/check`, { method: 'POST', body: check }), 'Check recorded.')}>Record the check</button> : null}
-          {!r.published ? <button className="btn sm ghost" disabled={busy} onClick={async () => { if (await ask(`Delete "${r.title}"? Type yes to delete.`) === 'yes') void run(() => api(`/admin/myday/recipes/${r.slug}`, { method: 'DELETE' }), 'Deleted.'); }}>Delete</button> : null}</td></tr>; })}</tbody></table>
+          {!r.published ? <button className="btn sm ghost" disabled={busy} onClick={async () => { if (await ask(`Delete "${r.title}"? Type yes to delete.`) === 'yes') void run(() => api(`/admin/myday/recipes/${r.slug}`, { method: 'DELETE' }), 'Deleted.'); }}>Delete</button> : null}</td></tr>; })}</tbody></table>}</Many>
       : <div className="empty"><b>No recipes yet.</b> Add the first one below. People see a recipe only after a named person has checked it and you choose "Show to people".</div>}
     <div className="row" style={{ gap: 10, flexWrap: 'wrap', margin: '10px 0' }}>
       <label>Who checked it (full name)<input maxLength={80} value={check.name} onChange={e => setCheck({ ...check, name: e.target.value })} placeholder="Name of the person" /></label>

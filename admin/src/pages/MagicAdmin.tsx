@@ -1,6 +1,7 @@
 /* Magic Edit (owner, 13 Dec; features.magicEdit and one switch per tool, all OFF): where each tool works, how many a day, who may buy more, one person's
    own limit, and the fonts. The main switches stay in the Feature Center and the amounts in the price book; nothing is kept twice. */
-import { useCallback, useEffect, useState } from 'react';
+import { Many, Pick, PickAll } from './BulkBar';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { sure } from '../Ask';
@@ -12,6 +13,7 @@ type Font = { id: string; name: string; by: string };
 type Person = { handle: string; free: boolean; perDay: number | null; usedToday: Record<string, number>; extraThisMonth: number };
 
 export function MagicAdmin() {
+  const gone = useRef(new Set<string>());
   const { Card, Pill, Toggle } = KIT;
   const [d, setD] = useState<MagicData | null>(null); const [dirty, setDirty] = useState<Set<string>>(new Set()); const [st, setSt] = useState<Styles | null>(null); const [fonts, setFonts] = useState<Font[]>([]);
   const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
@@ -51,8 +53,9 @@ export function MagicAdmin() {
         <input aria-label="Own daily limit" type="number" min={0} max={1000} placeholder="Own daily limit (empty = usual)" value={day} onChange={e => setDay(e.target.value)} /> <input aria-label="Reason" placeholder="Reason" maxLength={200} value={why} onChange={e => setWhy(e.target.value)} />
         <button className="btn sm" disabled={busy || why.trim().length < 3} onClick={savePerson}>Save</button></> : null}</Card>
     {st ? <Card title="Fonts and text styles">
-      <table className="tbl"><tbody>{st.items.map(x => <tr key={x.id}><td>{x.name}</td><td>{codeWord(x.kind)}</td><td><Toggle label={`${x.name} ${x.kind}`} on={x.on} disabled={busy} onClick={() => styles({ off: st.items.filter(y => (y.id === x.id ? x.on : !y.on)).map(y => y.id) })} /></td></tr>)}</tbody></table>
+      <Many ids={st.items.map(x => x.id)} name={id => st.items.find(x => x.id === id)?.name ?? id} done={() => undefined} acts={([['on', 'Switch on'], ['off', 'Switch off']] as const).map(([k, n]) => ({ key: k, name: n, plain: true, no: (id: string) => st.items.find(x => x.id === id)?.on === (k === 'on') ? 'Already so' : null,
+        many: async ids => { setSt(await api<Styles>('/admin/text-styles', { method: 'PUT', body: { off: st.items.filter(x => (ids.includes(x.id) ? k === 'off' : !x.on)).map(x => x.id) } })); return { done: ids }; } }))}>{pk => <table className="tbl"><tbody>{st.items.map(x => <tr key={x.id}><Pick p={pk} id={x.id} name={x.name} /><td>{x.name}</td><td>{codeWord(x.kind)}</td><td><Toggle label={`${x.name} ${x.kind}`} on={x.on} disabled={busy} onClick={() => styles({ off: st.items.filter(y => (y.id === x.id ? x.on : !y.on)).map(y => y.id) })} /></td></tr>)}</tbody></table>}</Many>
       <p className="small">Fonts a person may add: <select aria-label="Fonts a person may add" disabled={busy} value={st.ownMax} onChange={e => styles({ ownMax: Number(e.target.value) })}>{[...new Set([0, 1, 3, 5, 10, 20, 50, st.ownMax])].sort((a, b) => a - b).map(n => <option key={n} value={n}>{codeWord(n)}</option>)}</select></p>
-      {fonts.length ? <table className="tbl"><thead><tr><th>Font people added</th><th>By</th><th></th></tr></thead><tbody>{fonts.map(f => <tr key={f.id}><td>{f.name}</td><td>{f.by}</td><td><button className="btn sm ghost" disabled={busy} onClick={() => removeFont(f)}>Remove</button></td></tr>)}</tbody></table> : <p className="muted small">Nobody has added a font yet.</p>}</Card> : null}
+      {fonts.length ? <Many ids={fonts.map(x => x.id)} name={id => fonts.find(x => x.id === id)?.name ?? id} done={() => setFonts(l => l.filter(x => !gone.current.has(x.id)))} acts={[{ key: 'del', name: 'Remove', danger: true, plain: true, note: 'Words that use them are shown in the usual font.', each: async id => { await api(`/admin/text-styles/fonts/${id}`, { method: 'DELETE' }); gone.current.add(id); } }]}>{pk => <table className="tbl"><thead><tr><PickAll p={pk} /><th>Font people added</th><th>By</th><th></th></tr></thead><tbody>{fonts.map(f => <tr key={f.id}><Pick p={pk} id={f.id} name={f.name} /><td>{f.name}</td><td>{f.by}</td><td><button className="btn sm ghost" disabled={busy} onClick={() => removeFont(f)}>Remove</button></td></tr>)}</tbody></table>}</Many> : <p className="muted small">Nobody has added a font yet.</p>}</Card> : null}
   </>;
 }

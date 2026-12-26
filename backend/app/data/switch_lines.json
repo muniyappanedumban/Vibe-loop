@@ -7,6 +7,18 @@
     "name": "Comments under channel posts",
     "line": "A channel owner can let readers comment under each post. Blocks hold; the owner can remove any comment."
   },
+  "settingsCentre": {
+    "name": "Settings centre",
+    "line": "One card in Settings lists every kind of setting, where it is and when it was last changed."
+  },
+  "backupKeyCheck": {
+    "name": "Backup keys kept safe",
+    "line": "On System health the owner notes the day they checked that each key is also kept outside the server. Never the key itself."
+  },
+  "adminBulk": {
+    "name": "Change many rows at once",
+    "line": "Lists in the admin get boxes to choose some or all rows, and one bar to change, switch or remove them together."
+  },
   "integrationHealth": {
     "name": "Provider health and key age",
     "line": "The keys page shows when each provider last worked or failed, and when a key is due to be changed. Dates only, never key values."
@@ -6467,10 +6479,13 @@
   "bookingDesk": {"name": "All bookings in one list", "line": "Staff see orders, tables, visits, rides and parcels in one list with common words, a search, filters and the day's numbers."},
   "shopDays": {"name": "Special days of a store", "line": "A store can set days when it is closed or has other hours, fewer places or other offers. Buyers see it before they order."},
   "shopPickupPlan": {"name": "Collect at the store", "line": "Stores set pickup hours and see what waits. People hear when it is ready and get a reminder."},
+  "shopFoodFind": {"name": "Finding food", "line": "People find places with food near them by cuisine, veg, open now, a table, or where they can collect the order."},
   "shopSlotPlan": {"name": "Only free times to choose", "line": "At checkout people see only the times that still have a free place, and the next free time."},
   "shopSettle": {"name": "When money is sent", "line": "Set the days money goes to stores and delivery people, hold it with a reason, correct it, and answer their questions."},
   "planTransfer": {"name": "Hand a plan to another person", "line": "A person offers their paid plan to somebody, who says yes or no. The paid days go along. No money moves."},
   "ruleChanges": {"name": "Plan price changes by day", "line": "Staff write new prices, see now and after, a second person says yes, and it counts from the day they chose. It can go back."},
   "couponWhy": {"name": "Why a code fails", "line": "A coupon that is real but does not work here says why: ended, not begun yet, or for another plan. A wrong code still says only no."},
-  "payParts": {"name": "Pay in parts", "line": "People pay a dear thing in parts and begin each one. It opens when all is paid. Staff set the numbers for each kind. No credit, no interest."}
+  "payParts": {"name": "Pay in parts", "line": "People pay a dear thing in parts and begin each one. It opens when all is paid. Staff set the numbers for each kind. No credit, no interest."},
+  "rajiHelpers": {"name": "RAJI: 15 helpers for staff", "line": "Each helper counts what stands still in one part: bookings, lifts, prices, bills. It changes nothing. Each one has its own on and off."},
+  "rajiBookingHelp": {"name": "Help pages: bookings and bills", "line": "Help pages about bookings, lifts, prices, GST, opening a store and driving. Only pages a person published are shown."}
 }
