@@ -11,6 +11,7 @@ import { Screen, Header, Card, LoadState, Toggle, Btn, useToast } from '../compo
 import { SkeletonCard } from '../lib/motion';
 import { online } from '../lib/api';
 import { WorkConsentRow } from './MyWork';
+import { MyVoices } from '../components/MyVoices';
 import { useConsents, DOCS, DocKey, openDoc, NOT_PUBLISHED } from '../lib/consents';
 import { websitePage } from '../lib/links';
 
@@ -51,6 +52,7 @@ export function Consents({ navigation }: any) {
             </>; })() : null}
           </Card>); })}
         <WorkConsentRow navigation={navigation} />
+        <MyVoices />
         <Card style={{ marginTop: S.sm }}>
           <Text style={T.h3}>{$t("app.screens.Consents.withdraw_terms_or_privacy_consent", "Withdraw Terms or Privacy consent")}</Text>
           <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Consents.these_are_needed_to_run_your_account_so_", "These are needed to run your account, so withdrawing them means leaving LoopVib. You can delete your account (with a grace period) and download your data first.")}</Text>

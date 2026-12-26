@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Platform, Pressable, Text, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
+import { File } from 'expo-file-system';
 import { encodeBase64 } from 'tweetnacl-util';
 import { useChat, chat } from '../../../chat/useChat';
 import { useVaultView } from '../../../chat/vault';
@@ -19,7 +20,7 @@ import { t as $t, useConfig, useFeature, useSwitch } from '../../../lib/config';
 import { isLowEnd } from '../../../lib/deviceClass';
 import { confirm } from '../../../lib/dialog';
 import { startValues } from '../../../lib/liveEngines';
-import { LINE_SEC, limbs, lineOf, placeOf, SOUND_MOST, soundText, voicesFor } from '../../../lib/live27/beatReal';
+import { LINE_SEC, limbs, lineOf, placeOf, SOUND_MOST, soundText, untilChecked, voicesFor } from '../../../lib/live27/beatReal';
 import { num } from '../../../lib/locale';
 import { mediaUri } from '../../../lib/mediaUri';
 import { useScreenFocused } from '../../../lib/oneSound';
@@ -30,6 +31,8 @@ import { uploadMedia } from '../../../lib/uploads';
 import { shownChat } from '../../../lib/vaultRules';
 import { C, S, T } from '../../../theme/tokens';
 import { ListLoading } from '../../ListStates';
+import { askBack, MyVoices } from '../../MyVoices';
+import { ReportFlag } from '../../ReportFlag';
 import { SlideBar } from '../../SlideBar';
 import { Btn, Chip, Field, Row } from '../../UI';
 import { withVault } from '../../VaultGate';
@@ -78,20 +81,26 @@ function BassRoom({ navigation }: any) {
 }
 
 // ---- crowd choir
-type Voice = { id: string; name: string; avatar?: string | null; mine: boolean; sec?: number | null; url: string };
-type Choir = { items: Voice[]; most: number; sec: number; mayRemove: boolean };
+type Voice = { id: string; /** the recording itself, for a report */ clip: string; name: string; avatar?: string | null; mine: boolean; sec?: number | null; url: string };
+type Choir = { items: Voice[]; /** whom I don't want to hear */ hidden?: { id: string; name: string }[]; most: number; sec: number; mayRemove: boolean };
 type Ready = { voices: { id: string; name: string; mine: boolean; sound: string; pic: number }[]; album?: string[] };
+type Take = { uri: string; durationSec: number; /** where it was uploaded to */ url?: string; given?: boolean };
+/** The recording is gone from this phone; one that was uploaded but not given is gone from our server too. */
+function dropTake(c: Take) { try { if (Platform.OS === 'web') (globalThis as any).URL?.revokeObjectURL?.(c.uri); else new File(c.uri).delete(); } catch { /* gone already */ } if (c.url && !c.given) call('POST', '/me/choir/drop', { mediaUrl: c.url }).catch(() => {}); }
 /** The chats I could open a choir in; a hidden chat is never in the list. */
 function ChoirChats({ navigation }: any) {
   const convs = useChat(s => s.convs), vault = useVaultView(), [all, setAll] = useState(false); useEffect(() => { chat.ensure(); }, []); const l = convs.filter(c => shownChat(vault, c.id) && !c.request && !c.archived);
   return <View style={{ gap: S.sm }}><Text style={T.small}>{l.length ? $t(K + 'choir_which', 'A choir belongs to one chat. Choose the chat:') : $t(K + 'choir_no_chat', 'A choir belongs to a chat, and you have none yet. Start one in Hush first.')}</Text>
-    {l.slice(0, all ? 200 : 8).map(c => <Row key={c.id} icon={c.group ? 'users' : 'chat'} title={c.title} onPress={() => navigation.push('Engines', { kind: 'crowdChoir', convId: c.id })} />)}{!all && l.length > 8 ? <Btn small kind="ghost" title={$t(K + 'more_chats', 'More chats')} onPress={() => setAll(true)} /> : null}</View>;
+    {l.slice(0, all ? 200 : 8).map(c => <Row key={c.id} icon={c.group ? 'users' : 'chat'} title={c.title} onPress={() => navigation.push('Engines', { kind: 'crowdChoir', convId: c.id })} />)}{!all && l.length > 8 ? <Btn small kind="ghost" title={$t(K + 'more_chats', 'More chats')} onPress={() => setAll(true)} /> : null}<MyVoices /></View>;
 }
 // These three can show or send into one chat, so the cover of a locked chat comes first.
 export const CrowdChoir = withVault('CrowdChoir', CrowdChoirScreen);
 function CrowdChoirScreen({ navigation, route }: any) { const id = route?.params?.convId as string | undefined; return id ? <ChoirOf key={id} id={id} navigation={navigation} /> : <ChoirChats navigation={navigation} />; }
 function ChoirOf({ id, navigation }: { id: string; navigation: any }) {
-  const [d, setD] = useState<Choir | null>(null), [err, setErr] = useState(''), [said, setSaid] = useState(''), [ready, setReady] = useState<Ready | null>(null), [clip, setClip] = useState<{ uri: string; durationSec: number } | null>(null), [busy, setBusy] = useState(false), kept = useRef<Record<string, string>>({}), here = useRef(true);
+  const [d, setD] = useState<Choir | null>(null), [err, setErr] = useState(''), [said, setSaid] = useState(''), [ready, setReady] = useState<Ready | null>(null), [clip, setClip0] = useState<Take | null>(null), [busy, setBusy] = useState(false), kept = useRef<Record<string, string>>({}), here = useRef(true), take = useRef<Take | null>(null), sending = useRef(false);
+  /** Another recording, or none: the one before is deleted on this phone. */
+  const setClip = (c: Take | null) => { const was = take.current; take.current = c; if (was && was.uri !== c?.uri) dropTake(was); if (here.current) setClip0(c); };
+  useEffect(() => () => { if (!sending.current) { const was = take.current; take.current = null; if (was) dropTake(was); } }, []);      // left the page: nothing stays behind; while it is on its way, act() does it
   const load = useCallback(() => call<Choir>('GET', `/conv/${encodeURIComponent(id)}/choir`).then(r => { if (here.current) { setD(r); setErr(''); } }).catch(e => { if (here.current) { setD(null); setReady(null); setErr(words(e)); } }), [id]);
   useEffect(() => { here.current = true; void load(); const off = onEvent('choir.changed', e => { if (e.convId === id) void load(); }); return () => { here.current = false; off(); }; }, [id, load]);
   const key = d ? d.items.map(v => v.url.split('?')[0]).join() : '';      // the ends of the links change, the sounds don't
@@ -100,11 +109,13 @@ function ChoirOf({ id, navigation }: { id: string; navigation: any }) {
     const now = new Set(l.map(v => v.url.split('?')[0])); for (const k of Object.keys(kept.current)) if (!now.has(k)) delete kept.current[k];      // taken back: gone here too
     if (!on) return; const has = got.filter(x => x.sound), faces = has.filter(x => x.face), album = faces.length > 1 ? faces.map(x => x.face) : undefined;
     setReady({ voices: voicesFor(has.map(x => ({ id: x.v.id, name: x.v.name.slice(0, 40), mine: x.v.mine, sound: x.sound, pic: album && x.face ? faces.indexOf(x) : -1 }))), album }); })(); return () => { on = false; }; }, [key]);
-  const rec = useVoiceRecorder(f => { setClip(f); setSaid(''); }, setSaid, d?.sec ?? 6), mine = d?.items.find(v => v.mine);
-  const act = async (f: () => Promise<unknown>, ok: string) => { if (busy) return; setBusy(true); setSaid(''); try { await f(); if (here.current) { setClip(null); setSaid(ok); } await load(); } catch (e) { if (here.current) setSaid(words(e)); } finally { if (here.current) setBusy(false); } };
-  const give = () => act(async () => { const up = await uploadMedia(clip!.uri, 'audio/m4a', 'choir.m4a'); await call('PUT', `/conv/${encodeURIComponent(id)}/choir`, { mediaUrl: up.url, yes: true }); }, $t(K + 'gave', 'Your voice sings in this choir now.'));
-  const back = async (v: Voice) => { if (await confirm({ title: v.mine ? $t(K + 'back_q', 'Take your voice back?') : $t(K + 'remove_q', 'Take this voice out?'), message: $t(K + 'back_w', 'The recording is deleted for everybody.'), ok: v.mine ? $t(K + 'back', 'Take it back') : $t(K + 'remove', 'Take it out'), destructive: true })) void act(() => call('DELETE', `/conv/${encodeURIComponent(id)}/choir/${encodeURIComponent(v.mine ? 'me' : v.id)}`), $t(K + 'is_gone', 'It is gone for everybody.')); };
-  if (err) return <View style={{ gap: S.md }}><Failed text={err} again={() => void load()} /><Btn kind="ghost" title={$t(K + 'choir_other', 'Choose another chat')} onPress={() => navigation.push('Engines', { kind: 'crowdChoir' })} /></View>;
+  const rec = useVoiceRecorder(f => { setClip({ uri: f.uri, durationSec: f.durationSec }); setSaid(''); }, setSaid, d?.sec ?? 6), mine = d?.items.find(v => v.mine);
+  const act = async (f: () => Promise<unknown>, ok: string) => { if (busy) return; setBusy(true); setSaid(''); sending.current = true; try { await f(); if (here.current) setSaid(ok); await load(); } catch (e) { if (here.current) setSaid(words(e)); } finally { sending.current = false; if (here.current) setBusy(false); else setClip(null); } };
+  /** One upload for one recording, however often it is tapped. While our server still looks at the file the page waits by itself. */
+  const give = () => act(async () => { const c = take.current!; c.url ??= (await uploadMedia(c.uri, 'audio/m4a', 'choir.m4a')).url; await untilChecked(() => call('PUT', `/conv/${encodeURIComponent(id)}/choir`, { mediaUrl: c.url, yes: true }), () => { if (here.current) setSaid($t(K + 'checking', 'Your recording is being checked. This page waits for it…')); }, () => here.current); c.given = true; setClip(null); }, $t(K + 'gave', 'Your voice sings in this choir now.'));
+  const hide = (who: string, on: boolean) => act(() => call('PUT', `/conv/${encodeURIComponent(id)}/choir/${encodeURIComponent(who)}/hide`, { on }), on ? $t(K + 'hid', 'You do not hear this voice any more. Only you see that.') : $t(K + 'unhid', 'You hear this voice again.'));
+  const back = async (v: Voice) => { if (v.mine ? await askBack() : await confirm({ title: $t(K + 'remove_q', 'Take this voice out?'), message: $t(K + 'back_w', 'The recording is deleted for everybody.'), ok: $t(K + 'remove', 'Take it out'), destructive: true })) void act(() => call('DELETE', `/conv/${encodeURIComponent(id)}/choir/${encodeURIComponent(v.mine ? 'me' : v.id)}`), $t(K + 'is_gone', 'It is gone for everybody.')); };
+  if (err) return <View style={{ gap: S.md }}><Failed text={err} again={() => void load()} /><Btn kind="ghost" title={$t(K + 'choir_other', 'Choose another chat')} onPress={() => navigation.push('Engines', { kind: 'crowdChoir' })} /><MyVoices /></View>;
   if (!d) return <ListLoading />; const voices = ready?.voices ?? [], full = !mine && d.items.length >= d.most;
   return <View style={{ gap: S.md }}>
     {rec.on ? null : voices.length ? <LivePhoto key={voices.map(v => v.id + v.sound.length).join()} engine="crowdChoir" navigation={navigation} real={{ look: true, data: { voices }, ...(ready?.album ? { album: ready.album } : {}) }} /> : d.items.length ? ready ? <Text style={T.small}>{$t(K + 'choir_no_open', 'The voices could not be opened. Check your connection and open this page again.')}</Text> : <ListLoading /> : <Text style={T.small}>{$t(K + 'choir_none', 'Nobody has given a voice yet. Hold one note for a few seconds, and you are the first.')}</Text>}
@@ -112,7 +123,8 @@ function ChoirOf({ id, navigation }: { id: string; navigation: any }) {
         <Btn title={$t(K + 'yes', 'Yes, give my voice')} disabled={busy} onPress={() => void give()} /><Btn kind="ghost" title={$t(K + 'drop', 'No, delete it')} disabled={busy} onPress={() => setClip(null)} /></View>
       : full ? <Text style={T.small}>{$t(K + 'choir_full', 'This choir is full.')}</Text> : <Btn icon="mic" kind={mine ? 'ghost' : undefined} title={rec.on ? $t(K + 'rec_stop', 'Stop') : mine ? $t(K + 'rec_new', 'Sing it again') : $t(K + 'rec', 'Give my voice')} disabled={busy} onPress={() => { setSaid(''); if (rec.on) rec.stop(true); else rec.start(); }} />}
     {rec.on ? <Said>{$t(K + 'rec_now', 'Hold one note, up to {n} seconds').replace('{n}', String(d.sec))}</Said> : null}<Said>{said}</Said>
-    <View>{d.items.map(v => <Row key={v.id} icon="mic" title={v.mine ? $t(K + 'you', 'You') : v.name} right={v.mine || d.mayRemove ? <Btn small kind="ghost" title={v.mine ? $t(K + 'back', 'Take it back') : $t(K + 'remove', 'Take it out')} disabled={busy} onPress={() => void back(v)} /> : undefined} />)}</View>
+    <View>{d.items.map(v => <Row key={v.id} icon="mic" title={v.mine ? $t(K + 'you', 'You') : v.name} right={<ReportFlag type="choir" id={v.clip} mine={v.mine}>{v.mine || d.mayRemove ? <Btn small kind="ghost" title={v.mine ? $t(K + 'back', 'Take it back') : $t(K + 'remove', 'Take it out')} disabled={busy} onPress={() => void back(v)} /> : <Btn small kind="ghost" title={$t(K + 'hide', 'Hide for me')} disabled={busy} onPress={() => void hide(v.id, true)} />}</ReportFlag>} />)}
+      {(d.hidden ?? []).map(v => <Row key={v.id} icon="mic" title={v.name} sub={$t(K + 'hidden', 'Hidden for you')} right={<Btn small kind="ghost" title={$t(K + 'unhide', 'Hear again')} disabled={busy} onPress={() => void hide(v.id, false)} />} />)}</View>
     <Note>{$t(K + 'choir_n', '{n} of {m} voices').replace('{n}', String(d.items.length)).replace('{m}', String(d.most))}</Note></View>;
 }
 

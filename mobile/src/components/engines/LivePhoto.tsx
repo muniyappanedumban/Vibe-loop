@@ -65,8 +65,8 @@ export function LivePhoto({ engine, navigation, real, at, onAct, bare, wide, sou
   useEffect(() => { if (gate === undefined) return; const quiet = () => setLoud(false), left = navigation?.addListener?.('blur', quiet), app = AppState.addEventListener('change', s => { if (s !== 'active') quiet(); }); return () => { left?.(); app.remove(); }; }, [gate, navigation]);   // never heard behind another page
   const web = useRef<any>(null), frame = useRef<any>(null), live = useRef(true), own = useRef<{ data?: Record<string, unknown>; album?: string[]; photo?: string }>(real ? { data: real.data, ...(real.album ? { album: real.album } : {}), ...(real.photo ? { photo: real.photo } : {}) } : {}).current, picture = useRef<{ photo?: string; album?: string[]; data?: unknown }>(own), now = useRef(v); now.current = v; const wait = useRef<any>(null);
   const say = useCallback((m: unknown) => { if (Platform.OS === 'web') { try { frame.current?.contentWindow?.postMessage(JSON.stringify(m), new URL(src).origin); } catch { /* not open yet */ } } else web.current?.injectJavaScript(tell(m)); }, [src]);
-  const cant = () => $t(K + 'cant', 'This could not be drawn on this phone'); const free = () => { clearTimeout(wait.current); if (live.current) setBusy(''); };
-  const begin = (what: 'photo' | 'shot' | 'clip', secs: number) => { setErr(''); setBusy(what); clearTimeout(wait.current); wait.current = setTimeout(() => { if (live.current) { setBusy(''); setErr(cant()); } }, secs * 1000); };
+  const cant = () => $t(K + 'cant', 'This could not be drawn on this phone'); const doing = useRef(''), free = () => { clearTimeout(wait.current); doing.current = ''; if (live.current) setBusy(''); };
+  const begin = (what: 'photo' | 'shot' | 'clip', secs: number) => { setErr(''); setBusy(what); doing.current = what; clearTimeout(wait.current); wait.current = setTimeout(() => { doing.current = ''; if (live.current) { setBusy(''); setErr(cant()); } }, secs * 1000); };
   useEffect(() => { live.current = true; return () => { live.current = false; clearTimeout(wait.current); }; }, []);
   useEffect(() => { if (ready) say({ run }); }, [ready, run, say]);
   useEffect(() => { if (ready && at !== undefined) say({ at }); }, [ready, at, say]);
@@ -74,7 +74,7 @@ export function LivePhoto({ engine, navigation, real, at, onAct, bare, wide, sou
   const on = useCallback(async (text: unknown) => {
     const m = heard(text); if (!m || !live.current) return;
     if (m.ready) { if (!m.gl) { setErr(cant()); return; } setReady({ clips: !!m.clips }); say({ say: words(), name: first, handle: me?.handle ?? '', o: forPage(engine, now.current), run, ...picture.current }); return; }
-    if (m.cut) { setPhoto(true); free(); return; } if (m.act === 'own') { const [c, x] = String(m.val).split(':'); if (ownOf(engine).some(o => o.c === c && o.options?.includes(x!))) setV(o => ({ ...o, [c!]: x })); return; }   /* a choice made inside the picture moves the chip under it */
+    if (m.cut) { setPhoto(true); if (doing.current === 'photo') free(); return; }      // the page says this after new facts too (a dancer: 16 times a second); a picture or clip that is being saved goes on if (m.act === 'own') { const [c, x] = String(m.val).split(':'); if (ownOf(engine).some(o => o.c === c && o.options?.includes(x!))) setV(o => ({ ...o, [c!]: x })); return; }   /* a choice made inside the picture moves the chip under it */
     if (m.act) { act.current?.(m.act, m.val!); return; }
     if (m.err) { free(); setErr(m.err === 'photo' ? $t(K + 'bad_photo', 'This photo could not be opened. Try another one.') : m.err === 'clip' ? $t(K + 'no_clip', 'This phone could not save a clip. The picture still works.') : cant()); return; }
     try {

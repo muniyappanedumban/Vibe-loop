@@ -1,6 +1,6 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { beatToken, lineToken, MOODS, parseEngine, relayToken } from '../src/engines/core';
-import { limbs, lineOf, LOW, near, placeOf, soundText, voicesFor } from '../src/lib/live27/beatReal';
+import { limbs, lineOf, LOW, near, placeOf, soundText, untilChecked, voicesFor } from '../src/lib/live27/beatReal';
 const src = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const rings = (n: number) => ({ bpm: 100, grid: [0, 1, 2, 3].map(i => Array.from({ length: 8 }, (_, k) => i < n && k === i)) });
 test('a relay card says how many layers are done, and only when the rings agree', () => {
@@ -35,3 +35,16 @@ test('every word the six draw has its words in the phone\'s language', () => {
   for (const m of six.matchAll(/TR?\((?:x,)?([^;]*?)\)[;,.}]/g)) for (const q of m[1].matchAll(/'([A-Z{][^'#]{2,})'/g)) said.add(q[1]); assert.ok(said.size > 20);
   for (const q of said) assert.ok(w.includes(`'${q}':`) || w.includes(`${q}:`), q);
 });
+test('while the file is being checked the page waits with the same upload', async () => {
+  const no = Object.assign(new Error('x'), { body: { detail: { code: 'checking' } } }); let n = 0, w = 0; const rest = async () => {};
+  assert.equal(await untilChecked(async () => { if (++n < 4) throw no; return 'ok'; }, () => { w++; }, () => true, rest), 'ok'); assert.deepEqual([n, w], [4, 3]);
+  n = 0; await assert.rejects(untilChecked(async () => { n++; throw new Error('full'); }, () => {}, () => true, rest), /full/); assert.equal(n, 1); n = 0; await assert.rejects(untilChecked(async () => { n++; throw no; }, () => {}, () => n < 2, rest)); assert.equal(n, 2);
+  n = 0; await assert.rejects(untilChecked(async () => { n++; throw no; }, () => {}, () => true, rest, 5)); assert.equal(n, 6);
+  assert.match(src('src/components/engines/live27/beat.tsx'), /c\.url \?\?= \(await uploadMedia\(/);
+});
+test('a recording does not stay on the phone, and a given voice can always be taken back', () => {
+  const s = src('src/components/engines/live27/beat.tsx'); assert.match(s, /was\.uri !== c\?\.uri\) dropTake\(was\)/); assert.match(s, /new File\(c\.uri\)\.delete\(\)/); assert.match(s, /useEffect\(\(\) => \(\) => \{ if \(!sending\.current\)/); assert.match(s, /'No, delete it'\)\} disabled=\{busy\} onPress=\{\(\) => setClip\(null\)\}/);
+  const m = src('src/components/MyVoices.tsx'); assert.doesNotMatch(m, /useSwitch|useFeature/); assert.match(m, /'DELETE', `\/conv\/\$\{encodeURIComponent\(m\.convId\)\}\/choir\/me`/); assert.match(src('src/screens/Consents.tsx'), /<MyVoices \/>/); assert.equal(s.split('<MyVoices />').length, 3);      // in the list of chats and beside every refusal
+  assert.match(s, /<ReportFlag type="choir" id=\{v\.clip\} mine=\{v\.mine\}>/); assert.match(s, /hide\(v\.id, true\)/);
+});
+test('new facts for the picture do not end a saving that is under way', () => { assert.match(src('src/components/engines/LivePhoto.tsx'), /if \(m\.cut\) \{ setPhoto\(true\); if \(doing\.current === 'photo'\) free\(\); return; \}/); });

@@ -29,3 +29,8 @@ export const SOUND_MOST = 2_900_000;      // bytes: as text it must stay under w
 export const soundText = (b64: string, mime?: string | null): string => { const m = String(mime ?? '').split(';')[0].trim().toLowerCase(); return `data:${/^audio\/[a-z0-9.+-]{1,40}$/.test(m) ? m : 'audio/mp4'};base64,${b64}`; };
 /** As many voices as fit into one message to the page, mine first. */
 export function voicesFor<V extends { mine: boolean; sound: string }>(l: V[], most = 3_800_000): V[] { let n = 0; return [...l].sort((a, b) => Number(b.mine) - Number(a.mine)).filter(v => (n + v.sound.length <= most ? (n += v.sound.length, true) : false)); }
+
+/** Asks again while the answer is "still being checked" (409, code checking): every three seconds, for about two minutes, as long as somebody waits. Any other answer comes through at once. */
+export async function untilChecked<R>(ask: () => Promise<R>, waiting: () => void, on: () => boolean, rest = (ms: number) => new Promise<void>(ok => setTimeout(ok, ms)), most = 40): Promise<R> {
+  for (let i = 0; ; i++) { try { return await ask(); } catch (e: any) { if (e?.body?.detail?.code !== 'checking' || i >= most || !on()) throw e; waiting(); await rest(3000); if (!on()) throw e; } }
+}
