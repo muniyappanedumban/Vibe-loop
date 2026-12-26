@@ -1,3 +1,4 @@
+import { withParams } from '../components/RouteGuard';
 import { StoreMore } from './MoreParts';
 import { HourDoor } from '../components/engines/live27/shop';
 import { SmallPic } from '../components/SmallPic';
@@ -31,7 +32,7 @@ type Seen = { id: string; name: string; open: boolean; until: string | null; km:
 type Card1 = { id: string; name: string; price: number; was: number | null; picture: string | null; unit?: string; section?: string | null; veg?: 'veg' | 'egg' | 'nonveg' | null };
 export const storeLink = (id: string) => `loopvib://open/ShopStorePage?id=${encodeURIComponent(id)}`;
 
-export function ShopStorePage({ navigation, route }: any) {
+function ShopStorePagePage({ navigation, route }: any) {
   const id = String(route?.params?.id ?? ''), on = useSwitch('shop'), book = useSwitch('shopBookings'), dine = useSwitch('dineIn'); const s = useLoad<Seen>(id && on ? () => keep.seen(id) : null, [id, on]); const [q, setQ] = useState(''), [ask, setAsk] = useState(''), [more, setMore] = useState<Card1[]>([]), [next, setNext] = useState<string | null>(null), [busy, setBusy] = useState(false), [code, setCode] = useState(false); const { toast, show } = useToast();
   useEffect(() => { const t = setTimeout(() => setAsk(q.trim()), 350); return () => clearTimeout(t); }, [q]); const find = (cursor?: string | null) => call<{ items: Card1[]; total: number; next: string | null }>('GET', `/shop/search?store=${encodeURIComponent(id)}${ask ? `&q=${encodeURIComponent(ask)}` : ''}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
   const compact = useFeature('lookCompact');      // the shop's own bar with cart and orders, only in the compact look (OFF = today)
@@ -56,3 +57,5 @@ export function ShopStorePage({ navigation, route }: any) {
     <StoreMore id={id} show={show} products={items.map(x => ({ id: x.id, name: x.name }))} />
     <Section title={$t(K + 'p_share', 'Share this store')}><Card>{code ? <View style={{ alignItems: 'center' }} accessible accessibilityLabel={$t(K + 'p_qr', 'Code of this store')}><View style={{ backgroundColor: '#FFFFFF', padding: S.lg, borderRadius: R.lg }}><QRCode value={storeLink(id)} size={180} color="#0E1838" backgroundColor="#FFFFFF" /></View><Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'p_qr_note', 'Scan it with the camera of a phone that has LoopVib.')}</Text></View> : null}<View style={[wrap, code ? { marginTop: S.md } : null]}>{code ? null : <Btn small kind="ghost" title={$t(K + 'p_code', 'Show the code')} onPress={() => setCode(true)} />}<Btn small kind="ghost" icon="copy" title={$t(K + 'p_copy', 'Copy the link')} onPress={() => Clipboard.setStringAsync(storeLink(id)).then(() => show($t(K + 'p_copied', 'Link copied')))} /></View></Card></Section></> : null}{compact ? <View style={{ height: 84 }} /> : null}</Screen>{compact ? <ShopBar tour={moduleOfStore(v?.kind)} /> : null}{toast}</View>;
 }
+/** Opened without its item (an old link): a plain sentence instead of an empty page. */
+export const ShopStorePage = withParams(ShopStorePagePage, ['id'], 'Store');

@@ -1,6 +1,7 @@
 // Glow gaps batch 3 (tab vibeloop7; server backend/app/glow_creator.py and routes_creator_tools.py): media kit, per-Loop rules, the
 // "worth your time?" question, private contact notes, spoken-word search, and the Memory screen's numbers from the server.
 // Each reads its own switch with === true.
+import { withParams } from '../components/RouteGuard';
 import { noGreen } from '../theme/skylineTheme';
 import { t as $t } from '../lib/config';
 import React, { useCallback, useEffect, useState } from 'react';
@@ -35,7 +36,7 @@ export function MediaKit() {
 }
 
 /** L1618: the creator sets them; members read them. */
-export function LoopRules({ route }: any) {
+function LoopRulesPage({ route }: any) {
   const on = useSwitch('loopRules'); const id: string = route?.params?.loopId ?? ''; const mine = route?.params?.mine === true;
   const [d, setD] = useState<{ note: string; anonymous: boolean; textRequired: boolean } | null>(null); const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => { if (on && id) call<any>('GET', `/loops/${id}/rules`).then(setD).catch(e => setMsg(e?.message ?? 'Error')); }, [on, id]);
@@ -135,3 +136,5 @@ export function ActiveHoursCard() {
     </Mo>}
   </Card>;
 }
+/** Opened without its item (an old link): a plain sentence instead of an empty page. */
+export const LoopRules = withParams(LoopRulesPage, ['loopId'], 'Rules of this Loop');

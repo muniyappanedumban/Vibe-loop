@@ -1,4 +1,5 @@
 // Plan in one chat (ideas26 #4, chatPlan + rji, OFF): one line to RAJI in a group makes one plan. Only that line is read, never the chat. Nothing is booked here.
+import { withParams } from '../components/RouteGuard';
 import { arrows } from '../lib/rtlRules';
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
@@ -43,4 +44,4 @@ function GroupPlanScreen({ route, navigation }: any) {
         <View style={wrap}><Btn small kind="ghost" title={$t(K + 'edit', 'Edit the plan')} onPress={open} />{p.mayEnd ? <Btn small kind="ghost" title={$t(K + 'end', 'End the plan')} onPress={() => setSure(true)} /> : null}</View>
         {sure ? <Sure words={$t(K + 'end_sure', 'End this plan for the whole group?')} yes={$t(K + 'end', 'End the plan')} busy={busy} onNo={() => setSure(false)} onYes={() => put('DELETE', '', undefined, () => setSure(false))} /> : null}</>}</Page>;
 }
-export const GroupPlan = withVault('GroupPlan', GroupPlanScreen);
+export const GroupPlan = withVault('GroupPlan', withParams(GroupPlanScreen, ['convId'], 'Plan together'));

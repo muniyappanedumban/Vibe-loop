@@ -1,3 +1,4 @@
+import { withParams } from '../../components/RouteGuard';
 import { vfs, vsp } from '../../theme/tokens';
 import { inkOn } from '../../lib/contrast';
 import { t as $t } from '../../lib/config';
@@ -89,7 +90,7 @@ export function Channels({ navigation }: any) {
   );
 }
 
-export function Channel({ navigation, route }: any) {
+function ChannelPage({ navigation, route }: any) {
   const id: string = route?.params?.id; const on = useFeature('broadcastChannels');
   const [c, setC] = useState<Channel | null>(null); const [posts, setPosts] = useState<CPost[]>([]); const [next, setNext] = useState<number | null>(null);
   const [err, setErr] = useState<string | null>(null); const [text, setText] = useState(''); const [busy, setBusy] = useState(false);
@@ -156,3 +157,5 @@ export function Channel({ navigation, route }: any) {
     </CScreen>{toast}</View>
   );
 }
+/** Opened without its item (an old link): a plain sentence instead of an empty page. */
+export const Channel = withParams(ChannelPage, ['id'], 'Channel');

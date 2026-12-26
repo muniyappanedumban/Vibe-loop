@@ -4,16 +4,14 @@ import { t as $t } from '../lib/config';
 import React from 'react';
 import { Text } from 'react-native';
 import { S, T } from '../theme/tokens';
-import { useLexLabel } from '../lib/lexicon';
 import { Screen, Header, Card, Btn } from './UI';
 
 export function MissingParam({ navigation, what }: { navigation?: any; what: string }) {
-  const word = useLexLabel(what);   // the name people see (Blink → Story), same as the title
   const back = () => (navigation?.canGoBack?.() ? navigation.goBack() : navigation?.navigate?.('Main'));
   return (
     <Screen>
       <Header title={what} />
-      <Card><Text style={T.small}>{`We couldn't find this ${word.toLowerCase()} — the link may be old or incomplete.`}</Text></Card>
+      <Card><Text style={T.small}>{$t("app.components.RouteGuard.opens_from", "Nothing to show here. This page opens from another page, or the link is old.")}</Text></Card>
       <Btn title={$t("app.components.RouteGuard.go_back", "Go back")} icon="back" style={{ marginTop: S.lg }} onPress={back} />
     </Screen>
   );

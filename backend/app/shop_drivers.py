@@ -63,9 +63,9 @@ def on(db: Session, u: M.User | None, key: str = "shopDrivers") -> bool:
 
 def _need(db: Session, u: M.User, join: bool = False):
     """join: one driver account for all work, so joining and being on duty also work where only lifts are on."""
-    from .adult import is_known_adult
+    from .adult import need_adult
     if not on(db, u) and not (join and _lifts(db, u)): raise HTTPException(404, "Not available")
-    if not is_known_adult(u): raise HTTPException(403, "Driving for the shop is for people aged 18 or over")
+    need_adult(u, "Driving for the shop is for people aged 18 or over")
 
 def _lifts(db: Session, u: M.User) -> bool:
     from .lift import on as lifts

@@ -1,5 +1,6 @@
 // Places and travel (R154, off): what is around the place of a Drop or a Place Drop, a private travel list, and the person's own switches.
 // Real places only (open map data). What the list doesn't say isn't shown: no prices, free rooms or ratings are made up.
+import { withParams } from '../components/RouteGuard';
 import { vfs, vsp } from '../theme/tokens';
 import { linkInk } from '../lib/linkInk';
 import { noGreen } from '../theme/skylineTheme';
@@ -40,7 +41,7 @@ export function PlaceStrip({ p, navigation, light }: { p: { id: string; place?: 
     <Icon name="pin" size={16} color={c} /><Text style={{ flex: 1, color: light ? '#fff' : C.ink, fontWeight: '700' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{p.place}</Text><Text style={{ color: c, fontWeight: '700', fontSize: vfs(13) }}>{$t("app.screens.Travel.what_s_near", "What’s near")}</Text><Icon name="chevron" size={14} color={c} /></Pressable>;
 }
 
-export function TravelPlace({ navigation, route }: any) {
+function TravelPlacePage({ navigation, route }: any) {
   // a place from Glow search (params.side 'glow') opens on the Glow side
   const q = route?.params ?? {}; const side: Side = q.post || q.side === 'glow' ? 'glow' : 'hush'; const trips = useTravelOn('travelTrips', 'glow'); const guide = useTravelOn('travelGuide', side); const cityOn = useTravelOn('travelMap', side);
   const [v, setV] = useState<TravelView | null>(null); const [err, setErr] = useState<string | null>(null); const [tab, setTab] = useState(''); const [saved, setSaved] = useState(false); const { toast, show } = useToast(); const [me, setMe] = useState<At>(null);
@@ -146,3 +147,5 @@ export function TravelSettings() {
     <Text style={[T.small, { marginTop: S.lg }]}>{$t("app.screens.Travel.we_never_read_your_phone_s_location_for_", "We never read your phone’s location for this.")}</Text>
   </Screen>{toast}</View>;
 }
+/** Opened without its item (an old link): a plain sentence instead of an empty page. */
+export const TravelPlace = withParams(TravelPlacePage, [], 'Place', (p: any) => !!p.route?.params?.post || p.route?.params?.lat != null);

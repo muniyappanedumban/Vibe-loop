@@ -1,6 +1,7 @@
 // A person's page in Hush (owner, 16 Dec; features.hushPerson, OFF): calm, no follower numbers, and Glow only if they link it. What was shared with them is the page
 // that exists (ChatMedia) shown inside; a chat that is hidden or locked is not opened from here. Somebody who is not a friend yet gets one request with a few words
 // (features.findRequest). Server: GET /people/{id}/hush, POST /friends/request {text}.
+import { withParams } from '../../components/RouteGuard';
 import { vfs, vsp } from '../../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -24,7 +25,7 @@ const K = 'app.chat.screens.HushPerson.';
 type Tab = 'media' | 'files' | 'links' | 'groups';
 type Page = { user: { id: string; handle: string; name: string; hue: number; bio?: string; avatar?: string | null }; friend: boolean; pending: boolean; me: boolean; line: { text?: string } | null; since: number | null; groups: { id: string; title: string }[]; glow: boolean; aiPerson: boolean; request: { id: string; text: string } | null };
 
-export function HushPerson({ route, navigation }: any) {
+function HushPersonPage({ route, navigation }: any) {
   const id = String(route.params?.id ?? ''); const pageOn = useSwitch('hushPerson'), askOn = useSwitch('findRequest'); const calls = useFeature('calls'); const me = useSession(s => s.activeId); const ready = useSession(s => s.mode === 'online' && !!s.token);      // opened from a link: the sign-in can come after the page
   const [d, setD] = useState<Page | null>(null); const [err, setErr] = useState<string | null>(null); const [tab, setTab] = useState<Tab>('media'); const [text, setText] = useState(''); const [busy, setBusy] = useState(false); const { toast, show } = useCToast();
   const shown = useShown(); const convs = useChat(s => s.convs); const turn = React.useRef(0);
@@ -64,3 +65,5 @@ export function HushPerson({ route, navigation }: any) {
     {d.glow ? <CCard style={{ marginTop: S.md }}><CRow icon="star" title={$t(K + 'glow', 'Glow profile')} sub={$t(K + 'glow_by', 'Linked by {who}').replace('{who}', u.name.split(' ')[0])} onPress={() => navigation.navigate('CreatorProfile', { id: u.id })} /></CCard> : null}
   </CScreen>{toast}</View>;
 }
+/** Opened without its item (an old link): a plain sentence instead of an empty page. */
+export const HushPerson = withParams(HushPersonPage, ['id'], 'Profile');
