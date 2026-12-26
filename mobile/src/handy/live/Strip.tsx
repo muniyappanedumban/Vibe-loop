@@ -33,7 +33,7 @@ export function Strip({ id, big, sub, icon = 'bulb', acts, side = 'glow', dark, 
 }
 /** One tap is one action: while it is still working, more taps do nothing. */
 function Go({ a, accent, ink, dark, on }: { a: Act; accent: string; ink: string; dark?: boolean; on?: string }) {
-  const busy = useRef(false); const press = () => { if (busy.current) return; busy.current = true; Promise.resolve(a.on()).catch(() => {}).finally(() => { busy.current = false; }); };
+  const busy = useRef(false); const press = () => { if (busy.current) return; busy.current = true; let r: unknown; try { r = a.on(); } catch { /* the next tap tries again */ } Promise.resolve(r).catch(() => {}).finally(() => { busy.current = false; }); };
   return <Pressable accessibilityRole="button" onPress={press} style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', paddingHorizontal: S.lg, borderRadius: 22, backgroundColor: a.main ? accent : 'transparent', borderWidth: a.main ? 0 : 1, borderColor: accent, opacity: pressed ? 0.6 : 1 })}>
     <Text style={[T.small, { fontWeight: '700', color: a.main ? (dark ? '#17133B' : on ?? '#fff') : dark ? ink : accent }]}>{a.label}</Text></Pressable>;
 }

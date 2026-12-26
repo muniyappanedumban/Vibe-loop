@@ -7,7 +7,7 @@ import { t as $t } from '../../lib/config';
 import { flash } from '../../lib/flash';
 import { C, S, T } from '../../theme/tokens';
 import { ignored } from '../lib/core';
-import { chooseHandy, useHandy, useHandyStore } from '../store';
+import { chooseHandy, closedHandy, useHandy, useHandyStore } from '../store';
 import { SpeedOwn } from './DataLeft';
 import { Strip } from './Strip';
 
@@ -23,7 +23,7 @@ export function NoticeHelp({ list, navigation }: { list: { kind: string; at: num
   const on = useHandy(ID), opens = useHandyStore(s => s.opens), quiet = useHandyStore(s => s.got?.quiet); const [no, setNo] = useState<string[]>([]);
   const k = useMemo(() => (on ? ignored(list.filter(n => NAME[n.kind] && !quiet?.includes(n.kind) && !no.includes(n.kind)), opens, Date.now()) : null), [on, list, opens, quiet, no]); if (!k) return null;
   return <Strip key={k} id={ID} navigation={navigation} big={$t(K + 'ignored', 'You hardly ever open: {kind}').replace('{kind}', kindName(k))} sub={$t(K + 'ignored_words', 'It can come without a sound. You still find it here.')}
-    acts={[{ label: $t(K + 'make_quiet', 'Make it quiet'), main: true, on: () => quieter([...(quiet ?? []), k], quiet ?? []) }, { label: $t(K + 'let_ring', 'Let it ring'), on: () => setNo(x => [...x, k]) }]} />;
+    acts={[{ label: $t(K + 'make_quiet', 'Make it quiet'), main: true, on: () => quieter([...(quiet ?? []), k], quiet ?? []) }, { label: $t(K + 'let_ring', 'Let it ring'), on: () => { setNo(x => [...x, k]); void closedHandy(ID); } }]} />;
 }
 /** Under the answer in the list "Works by itself": the kinds that are quiet now, and one's own number. */
 export function Own({ id }: { id: string }) {

@@ -28,6 +28,8 @@ export const O = (big: string | number, sub: string | number = '', x: Pick<Ans, 
 export type Pair = [string, number];
 export const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 const cut = (s: unknown, by: RegExp) => String(s).split(by).map(x => x.trim()).filter(Boolean).slice(0, 60);
+/** A number as people type it: 1,000 and 1,00,000 are thousands, 1,5 is one and a half. Null: no number. */
+export const typedNum = (s: string): number | null => { const t = s.trim(), n = Number(/^-?\d{1,3}(,\d{2,3})*,\d{3}(\.\d*)?$/.test(t) ? t.replace(/,/g, '') : t.replace(',', '.')); return t && Number.isFinite(n) ? n : null; };
 export const list = (s: unknown) => cut(s, /[,;\n]/);
 export const lines = (s: unknown) => cut(s, /[;|\n]/);
 export const nums = (s: unknown): number[] => (String(s).match(/-?\d+(?:\.\d+)?/g) || []).slice(0, 200).map(Number).map(x => clamp(x, -1e9, 1e9));

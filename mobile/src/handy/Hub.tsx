@@ -7,7 +7,7 @@ import { online } from '../lib/api';
 import { t as $t, useSwitch } from '../lib/config';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Segmented, Toggle, useToast } from '../components/UI';
 import { S, T } from '../theme/tokens';
-import { BOOK, SECTIONS, answer, first, handy } from './lib/index';
+import { BOOK, SECTIONS, answer, first, handy, within } from './lib/index';
 import type { Handy } from './lib/base';
 import { chooseHandy, loadHandy, openedHandy, swOf, useHandyStore, countUse } from './store';
 import { mineFor } from './mine';
@@ -30,9 +30,9 @@ export function HandyHome({ route, navigation }: any) {
   const open = (x: Handy) => navigation.navigate('HandyAnswer', { id: x.id }); const w = q.trim().toLowerCase(); const here = (l: Handy[]) => (sec ? l.filter(x => x.sec === sec) : l);
   const found = w.length < 2 ? null : here(b.tools).filter(x => `${nameOf(x)} ${sayOf(x)} ${secName(x.sec)}`.toLowerCase().includes(w)); const parts = SECTIONS.filter(s => b.tools.some(x => x.sec === s.id));
   const choose = (x: Handy, v: { off: boolean }) => chooseHandy(x.id, v).catch(e => show(e?.message ?? $t(K + 'failed', 'Not saved. Try again.'), 'err'));
-  const own = [...here(b.autos), ...here(b.hidden).filter(x => x.how === 'auto')].sort((p, r) => BOOK.indexOf(p) - BOOK.indexOf(r));
+  const main = useSwitch('handy'); const own = [...here(b.autos), ...here(b.hidden).filter(x => x.how === 'auto')].sort((p, r) => BOOK.indexOf(p) - BOOK.indexOf(r));
   return <View style={{ flex: 1 }}><Screen onRefresh={() => loadHandy(true)}><Header title={sec ? secName(sec) : $t(K + 'title', 'Handy answers')} sub={sec ? undefined : $t(K + 'sub', 'Small answers for everyday questions')} />
-    {!b.got ? <LoadState loading={!b.at} offline={!online()} err={b.at ? $t(K + 'no_list', 'Your answers could not be read.') : null} onRetry={() => loadHandy(true)} /> : <View style={{ gap: S.md }}>
+    {!main ? <LoadState empty={$t(K + 'none', 'Nothing is open for you yet.')} /> : !b.got ? <LoadState loading={!b.at} offline={!online()} err={b.at ? $t(K + 'no_list', 'Your answers could not be read.') : null} onRetry={() => loadHandy(true)} /> : <View style={{ gap: S.md }}>
       {own.length ? <Segmented options={[{ key: 'ask', label: $t(K + 'tab_ask', 'You ask') }, { key: 'self', label: $t(K + 'tab_self', 'Works by itself') }]} value={tab} onChange={setTab} /> : null}
       {tab === 'self' && own.length ? <><Text style={T.small}>{$t(K + 'self_words', 'These help you while you use LoopVib. Turn off what you do not want. They are worked out on your phone.')}</Text>
           {own.map(x => { const hid = b.got!.off.includes(x.id), fixed = b.got!.items[x.id]?.own === false; return <View key={x.id} style={{ gap: S.sm }}><Line x={x} right={fixed ? <Text style={T.small}>{$t(K + 'fixed', 'Always on')}</Text> : <Toggle label={nameOf(x)} value={!hid} onChange={v => { void choose(x, { off: !v }); }} />} />{hid ? null : <Own id={x.id} />}</View>; })}</>
@@ -47,13 +47,13 @@ export function HandyHome({ route, navigation }: any) {
 }
 
 export function HandyAnswer({ route, navigation }: any) {
-  const id: string = route?.params?.id ?? ''; const x = handy(id); const got = useHandyStore(s => s.got), at = useHandyStore(s => s.at); const part = useSwitch(swOf(id || 'x-')); useEffect(() => { void loadHandy(); }, []);
-  const it = got?.items[id]; if (x && x.how === 'tool' && part && it) return <One key={id} x={x} left={it.left} own={it.own} fav={got!.fav.includes(id)} given={route?.params?.v} navigation={navigation} />;
-  return <View style={{ flex: 1 }}><Screen><Header title={x ? nameOf(x) : $t(K + 'title', 'Handy answers')} /><LoadState loading={!got && !at} offline={!online() && !got} err={!got && at ? $t(K + 'no_list', 'Your answers could not be read.') : null} empty={got ? $t(K + 'not_open', 'This answer is not open for you now.') : null} onRetry={() => loadHandy(true)} /></Screen></View>;
+  const id: string = route?.params?.id ?? ''; const x = handy(id); const got = useHandyStore(s => s.got), at = useHandyStore(s => s.at); const main = useSwitch('handy'), part = useSwitch(swOf(id || 'x-')); useEffect(() => { void loadHandy(); }, []);
+  const it = got?.items[id]; if (x && x.how === 'tool' && main && part && it) return <One key={id} x={x} left={it.left} own={it.own} fav={got!.fav.includes(id)} given={route?.params?.v} navigation={navigation} />;
+  return <View style={{ flex: 1 }}><Screen><Header title={x ? nameOf(x) : $t(K + 'title', 'Handy answers')} /><LoadState loading={main && !got && !at} offline={main && !online() && !got} err={main && !got && at ? $t(K + 'no_list', 'Your answers could not be read.') : null} empty={got || !main ? $t(K + 'not_open', 'This answer is not open for you now.') : null} onRetry={() => loadHandy(true)} /></Screen></View>;
 }
 
 function One({ x, left, own, fav, given, navigation }: { x: Handy; left?: number; own: boolean; fav: boolean; given?: Record<string, unknown>; navigation: any }) {
-  const start = useMemo(() => ({ ...first(x), ...(given && typeof given === 'object' ? given : {}) }), [x]); const [v, setV] = useState<Record<string, any>>(start); const [touched, setTouched] = useState(!!given); const spent = useRef(false); const [over, setOver] = useState(left === 0);
+  const start = useMemo(() => ({ ...first(x), ...Object.fromEntries(x.ins.filter(i => given && typeof given === 'object' && given[i.k] !== undefined).map(i => [i.k, within(i, given![i.k])])) }), [x]); const [v, setV] = useState<Record<string, any>>(start); const [touched, setTouched] = useState(!!given); const spent = useRef(false); const [over, setOver] = useState(left === 0);
   const raji = useSwitch('rji'); const { toast, show } = useToast(); const [mine, setMine] = useState<Record<string, unknown> | null>(null); const [busy, setBusy] = useState(false);
   useEffect(() => { openedHandy(x.id); let live = true; mineFor(x.id).then(m => { if (live) setMine(m); }).catch(() => {}); return () => { live = false; }; }, [x]);
   // One opening is one use, and only when the person puts in something of their own.
