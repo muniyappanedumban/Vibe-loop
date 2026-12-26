@@ -200,3 +200,11 @@ export function right(s: Solved, typed: string): boolean {
   const near = (a: number, b: number) => Math.abs(a - b) <= Math.max(0.006, Math.abs(b) * 1e-6), keep = point, got: { s: string; v: number }[] = []; try { for (const x of clean(t).replace(/(\.\d{9})\d+/g, '$1').split(/\s*(?:[;,\n&]|\band\b|\bor\b)\s*/).filter(Boolean)) { const m = /^(?:([a-z]|lcm|hcf|gcd)\s*=)?\s*(.+)$/.exec(x); if (!m) return false; const v = value(read(m[2])); got.push({ s: m[1] && m[1].length === 1 ? m[1] : '', v: v.n / v.d }); } } catch { return false; } finally { point = keep; }
   if (s.kind === 'two') return got.length === 2 && s.values.every((w, i) => got.some((g, j) => near(g.v, w.v) && (g.s ? g.s === w.s : i === j))); return got.length === s.values.length && s.values.every(w => got.some(g => near(g.v, w.v))) && got.every(g => s.values.some(w => near(g.v, w.v)));
 }
+/** A problem of the same kind with other numbers and an answer that is as easy to write: for practising. Null when none is found. */
+export function another(raw: string, rnd: () => number, upTo = 12): string | null {
+  const a = solve(raw, upTo); if ('fault' in a || a.end !== 'one') return null; const whole = a.values.every(v => Number.isInteger(v.v)), ask = a.ask;
+  for (let i = 0; i < 500; i++) {
+    const q = ask.replace(/\d+/g, d => { const top = 10 ** Math.min(3, d.length), low = d.length > 1 ? top / 10 : +d < 2 ? 0 : 2; return d.length > 3 ? String(+d + Math.floor((rnd() - 0.5) * +d * 0.4)) : String(Math.max(d === '0' ? 0 : 1, Math.floor(low + rnd() * (top - low)))); }); if (q === ask) continue;
+    const b = solve(q, upTo); if ('fault' in b || b.end !== 'one' || b.kind !== a.kind || Math.abs(b.steps.length - a.steps.length) > 1 || b.answer.length > a.answer.length + 2 || b.answer === a.answer) continue; if (whole && !b.values.every(v => Number.isInteger(v.v))) continue; if (a.steps[0] && b.steps[0] && a.steps[0].why.k !== b.steps[0].why.k) continue; return b.ask;
+  } return null;
+}

@@ -53,3 +53,14 @@ test('what it can not do it says, in a plain way, and never guesses', () => {
   const r = seeded(2), bits = '0123456789xy+-*/^()=%. ,√×÷'; for (let i = 0; i < 3000; i++) { const q = Array.from({ length: 1 + Math.floor(r() * 14) }, () => bits[Math.floor(r() * bits.length)]).join(''); const s = solve(q); assert.ok('fault' in s || (s.steps.length <= 40 && !/NaN|undefined|Infinity/.test(JSON.stringify(s))), q); }
   const c = solve('x² - 5x + 6 = 0', 8); assert.deepEqual(c, { fault: 'class', from: CLASS.square }); assert.equal(ok('3x + 5 = 20', 8).answer, 'x = 5');
 });
+import { another } from '../src/engines/maths.ts';
+test('practising: another problem of the same kind, with an answer as easy to write', () => {
+  const r = seeded(77); for (const q of ['3x + 5 = 20', '2 + 3 x (8 - 3)', '1/2 + 1/3', 'x² - 5x + 6 = 0', 'x + y = 10, x - y = 2', 'LCM of 12, 18', '15% of 240', '12 ÷ 4 × 3']) { const a = ok(q); for (let i = 0; i < 8; i++) { const b = another(q, r); assert.ok(b, q); assert.notEqual(b, a.ask); const s = ok(b!); assert.equal(s.kind, a.kind); if (a.values.every(v => Number.isInteger(v.v))) assert.ok(s.values.every(v => Number.isInteger(v.v)), b!); } } assert.equal(another('hello', r), null);
+});
+import { readFileSync } from 'node:fs';
+test('every reason a step can give has words, and every place in the words is filled', () => {
+  const src = readFileSync(new URL('../src/engines/maths.ts', import.meta.url), 'utf8'), words = readFileSync(new URL('../src/engines/mathWords.ts', import.meta.url), 'utf8'), have = new Set([...words.matchAll(/^\s+|(\w+): \(\) => \$t/gm)].map(m => m[1]).filter(Boolean)); assert.ok(have.size > 45, String(have.size));
+  const used = new Set([...src.matchAll(/why[:(][^;]*/g)].flatMap(m => [...m[0].split('v:')[0].matchAll(/'([a-z_]{2,})'/g)].map(x => x[1])).filter(x => !['of', 'lcm', 'one'].includes(x))); used.add('of'); for (const k of used) assert.ok(have.has(k), k);
+  const seen = new Map<string, Set<string>>(), r = seeded(5); const probe = ['2 + 3 x (8 - 3)^2 / 5', '1/2+1/3', '3/4 ÷ 3/8', '√144', '5 - (-3)', '-3^2', '2^-1', '15% of 240', '2(x+3) = 4x - 8', 'x/2 + x/3 = 10', '5 = 2y - 1', '7 - x = 10', 'x² - 5x + 6 = 0', '2x² = 50', 'x² + 1 = 0', '3x² - 12x = 0', 'x² - 4x + 1 = 0', 'x + y = 10, x - y = 2', '2x + 3y = 12, 3x + 2y = 13', '3x + y = 7, x + 2y = 4', 'x+y=3,2x+2y=7', 'LCM of 12, 18', 'HCF of 8 and 9', 'HCF of 24 36'];
+  for (const q of probe) { const s = solve(q); if ('fault' in s) continue; for (const x of s.steps) seen.set(x.why.k, new Set([...(seen.get(x.why.k) ?? []), ...Object.keys(x.why.v ?? {})])); } void r; for (const [k, v] of seen) { const w = new RegExp(`\\b${k}: \\(\\) => \\$t\\(K \\+ '${k}', '((?:[^'\\\\]|\\\\.)*)'`).exec(words)![1]; for (const m of w.matchAll(/\{(\w+)\}/g)) assert.ok(v.has(m[1]), `${k} needs {${m[1]}}`); }
+});

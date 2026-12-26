@@ -64,7 +64,7 @@ function Countdown({ at }: { at: number }) {
 }
 export function TokenCard({ tk, me, onOpenId, fresh, convId }: { tk: Token; me: boolean; onOpenId?: (h: string) => void; /** it came a moment ago: it may move by itself once */ fresh?: boolean; convId?: string }) {
   const [open, setOpen] = useState(false); const fg = me ? '#fff' : CC.ink; const soft = me ? 'rgba(255,255,255,.8)' : CC.inkSoft;
-  if (tk.t === 'touch' || tk.t === 'bounce' || tk.t === 'beat' || tk.t === 'kolam' || tk.t === 'game') return <EngineCardView tk={tk} me={me} fresh={fresh} convId={convId} />;
+  if (tk.t === 'touch' || tk.t === 'bounce' || tk.t === 'beat' || tk.t === 'kolam' || tk.t === 'game' || tk.t === 'deck' || tk.t === 'swara') return <EngineCardView tk={tk} me={me} fresh={fresh} convId={convId} />;
   if (tk.t === 'mystery') return (
     <Pressable onPress={() => setOpen(true)} style={{ minWidth: 200 }} accessibilityRole="button" accessibilityLabel={$t("app.chat.smart.reveal_mystery_drop", "Reveal Mystery Drop")}>
       <Text style={{ fontWeight: '700', color: fg }}>{$t("app.chat.smart.mystery_drop", "Mystery Drop")}</Text>
