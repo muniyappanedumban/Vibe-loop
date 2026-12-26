@@ -16,11 +16,13 @@ import { tempTurns, type ChatLine } from '../lib/rajiChat';
 import { helpHear } from '../lib/hearHelp';
 import { speakLang, type Deaf } from '../lib/speechLang';
 import { RajiWait } from '../components/RajiWait';
+import { BrandRing } from '../components/BrandMark';
+import { Fx, useMotion } from '../lib/motion';
 import { SpeakLang } from '../components/SpeakLang';
 import { Btn, Field, Header, Screen, ToggleRow } from '../components/UI';
 import { dateTime } from '../lib/locale';
 import { inkOn } from '../lib/contrast';
-import { Card, Text } from './rjiKit';
+import { Card, Text, Care } from './rjiKit';
 import { useSkyline } from '../theme/skylineHooks';
 import { C, S, T } from '../theme/tokens';
 import { OrbLook } from '../components/engines/live27/craft';
@@ -39,7 +41,7 @@ export function RajiTalk({ navigation }: any) {
   const load = () => { setErr(null); call<Mine>('GET', '/rji/settings').then(setMine).catch(e => setErr(e?.message ?? $t('app.screens.RajiTalk.load', 'Could not load'))); };
   useFocusEffect(useCallback(() => { if (on) load(); }, [on]));      // also when they come back from RAJI settings: what was switched on there counts at once
   useEffect(() => { if (!live) return; const i = setInterval(() => setSec(s => s + 1), 1000); return () => clearInterval(i); }, [live]);
-  const orb = useSwitch('rajiOrb');
+  const orb = useSwitch('rajiOrb'), loop = useSwitch('loopLook'), mo = useMotion('both.raji_orb_breath');
   const quiet = () => { turn.current++; Speech.stop(); setSpeaking(false); setBusy(false); };
   const end = () => { quiet(); setLive(false); setOffline(false); };
   useEffect(() => { const a = AppState.addEventListener('change', s => { if (s === 'background') end(); }); return () => { a.remove(); turn.current++; Speech.stop(); }; }, []);      // a real call or another app takes over: the talk ends
@@ -77,7 +79,7 @@ export function RajiTalk({ navigation }: any) {
   return <Screen>
     <Header title={title} sub={$t('app.screens.RajiTalk.sub', 'RAJI is an automated assistant. No sound is sent or kept.')} />
     <Card><View accessibilityLiveRegion="polite" style={{ alignItems: 'center', paddingVertical: S.lg }}>
-      {orb && can && !!mine && !blocked ? <><OrbLook state={state} line={state === 'speaking' ? said.current : ''} tap={() => { if (state === 'ended') void start(); else if (state === 'speaking' || state === 'thinking') quiet(); }} /><Text style={[T.small, { color: soft }]}>{live ? clock(sec) : ''}</Text></> : <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: accent, borderWidth: state === 'listening' || state === 'speaking' ? 6 : 0, borderColor: C.line, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: inkOn(accent), fontSize: vfs(22), fontWeight: '800' }}>{live ? clock(sec) : 'RAJI'}</Text></View>}
+      {orb && can && !!mine && !blocked ? <><OrbLook state={state} line={state === 'speaking' ? said.current : ''} tap={() => { if (state === 'ended') void start(); else if (state === 'speaking' || state === 'thinking') quiet(); }} /><Text style={[T.small, { color: soft }]}>{live ? clock(sec) : ''}</Text></> : loop ? <Fx on={mo && (state === 'listening' || state === 'speaking')} kind="float" loop><BrandRing size={120} line={C.violet} /></Fx> : <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: accent, borderWidth: state === 'listening' || state === 'speaking' ? 6 : 0, borderColor: C.line, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: inkOn(accent), fontSize: vfs(22), fontWeight: '800' }}>{live ? clock(sec) : 'RAJI'}</Text></View>}
       {state === 'thinking' ? <View style={{ marginTop: S.md }}><RajiWait first={says} color={ink} /></View> : <Text style={[T.body, { color: ink, marginTop: S.md, textAlign: 'center' }]}>{says}</Text>}</View>
       {!can ? <Text style={[T.small, { color: soft }]}>{$t('app.screens.RajiTalk.cannot', 'This device cannot turn speech into words by itself. You can still type to RAJI.')}</Text>
         : blocked ? <Text style={[T.small, { color: soft, textAlign: 'center' }]}>{$t('app.screens.RajiTalk.allow_why', 'RAJI listens only while this page is open and you are talking. You can switch it off again in RAJI settings.')}</Text> : null}
@@ -103,5 +105,6 @@ export function RajiTalk({ navigation }: any) {
     <RajiScreen lang={lang} rate={mine?.speechRate ?? 1} speak={mine?.switches.voiceReplies !== false} />
     {left !== null && left < 120 && live ? <Text style={[T.small, { color: soft }]}>{$t('app.screens.RajiTalk.left', 'About {n} seconds of talking left today.').replace('{n}', String(left))}</Text> : null}
     <Text style={[T.small, { color: soft }]}>{keep ? $t('app.screens.RajiTalk.kept', 'The words of this talk are kept in your RAJI history. You can turn that off in RAJI settings, Voice.') : $t('app.screens.RajiTalk.notkept', 'The words of this talk are not saved.')}</Text>
+    <Care />
   </Screen>;
 }

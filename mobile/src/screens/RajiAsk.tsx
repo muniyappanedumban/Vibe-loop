@@ -1,6 +1,6 @@
 // RAJI 1.0: ask anything basic (owner approved the preview, 13 Dec 2026). Behind features.rji + features.raji01 (OFF) and the person's own switch.
 // Everything shown comes from POST /raji/ask: the app adds no answer of its own.
-import { t as $t, shownLang, useConfig, useShownLang } from '../lib/config';
+import { t as $t, shownLang, useConfig, useShownLang, useSwitch } from '../lib/config';
 import { askPlace } from '../lib/placePerm';
 import React, { useEffect, useRef, useState } from 'react';
 import { isDefault } from '../lib/assistantLabel';
@@ -16,6 +16,7 @@ import { RajiFestLine } from '../components/FestivalDay';
 import { RajiWait } from '../components/RajiWait';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, Chip, Row, Toggle, LoadState } from '../components/UI';
+import { Care } from './rjiKit';
 import { call, online } from '../lib/api';
 import { PlacesMap } from '../components/PlacesMap';
 import { recentWhy } from '../lib/push';
@@ -27,7 +28,7 @@ import { num } from '../lib/locale';
 const K = 'app.screens.RajiAsk.';
 export function RajiAsk({ navigation, route }: any) {
   const full = route?.params?.full === true;      // opened by "Show" under an answer on the RAJI home: that answer in full, and no second box or count
-  const as = useAssistant();      // the name, version and line the admin set (lib/assistantLabel)
+  const loop = useSwitch('loopLook'), as = useAssistant();      // the name, version and line the admin set (lib/assistantLabel)
   const [st, setSt] = useState<RajiStatus | null>(null); const [err, setErr] = useState<string | null>(null);
   const [turns, setTurns] = useState<RajiTurn[]>([]); const [txt, setTxt] = useState<string>(typeof route?.params?.text === 'string' ? route.params.text.slice(0, RAJI_MAX) : ''); const [busy, setBusy] = useState(false);
   const load = () => { setErr(null); call<RajiStatus>('GET', '/raji/status').then(setSt).catch(e => setErr(e?.message ?? $t('app.screens.RajiAsk.fb1', 'Could not load'))); };
@@ -75,7 +76,7 @@ export function RajiAsk({ navigation, route }: any) {
         {st.mine === false ? null : <>
           <View style={{ gap: S.sm, marginBottom: S.md }}>
             {turns.map((t, i) => <View key={i} style={{ gap: S.xs }}>
-              <View style={{ alignSelf: 'flex-end', maxWidth: '86%', backgroundColor: C.violet, borderRadius: 18, paddingHorizontal: S.md, paddingVertical: S.sm }}><Text style={[T.body, { color: inkOn(C.violet) }]}>{t.q}</Text></View>
+              <View style={{ alignSelf: 'flex-end', maxWidth: '86%', backgroundColor: C.violet, borderRadius: loop ? 24 : 18, borderBottomRightRadius: loop ? 8 : 18, paddingHorizontal: S.md, paddingVertical: S.sm }}><Text style={[T.body, { color: inkOn(C.violet) }]}>{t.q}</Text></View>
               {t.a ? <Card style={{ alignSelf: 'flex-start', maxWidth: '92%' }}>
                 <Text style={T.body} selectable>{t.a.say}</Text>
                 {t.a.kind === 'products' ? (t.a.cards ?? []).map(c => <View key={c.id} style={{ marginTop: S.sm, paddingTop: S.sm, borderTopWidth: 1, borderTopColor: C.line }}>
@@ -133,7 +134,7 @@ export function RajiAsk({ navigation, route }: any) {
             {STARTERS.map(q => <Chip key={q} label={q} onPress={() => send(q)} />)}</View>}
           </>}
         </>}
-        {full ? null : <View style={{ height: S.md }} />}
+        {st.mine === false ? null : <Care />}{full ? null : <View style={{ height: S.md }} />}
         {full && st.mine !== false ? null : <Card style={{ marginBottom: S.md }}>
           <Row icon="spark" title={st.label ?? 'RAJI'} sub={st.mine === false ? $t(K + 'mine_off', 'You switched RAJI off. Switch it on to ask.') : leftToday(st.left) || $t(K + 'ready', 'Ask a question in simple words.')}
             right={<Toggle value={st.mine !== false} onChange={mine} label={$t(K + 'mine', 'RAJI on for me')} />} />
