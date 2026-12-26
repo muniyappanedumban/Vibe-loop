@@ -6,7 +6,8 @@ import { Changes, ReviewSave } from './pages/ReviewSave';
 import { ReportFiles } from './pages/ReportFiles';      // vl5: the open page's reports as CSV, Excel or PDF, OFF
 import { riskyChanges } from './settingsDiff';
 import { PEOPLE_FILTERS, PEOPLE_FIRST, PEOPLE_PAGE, peopleQuery } from './peopleList';
-import { activeCount, addSaved, readSaved, renameSaved, writeSaved, type Saved as SavedF } from './savedFilters';
+import { type Choice } from './savedFilters';
+import { PermCtx, type MyPerms } from './permCtx';
 import { AskWindow, ask, sure, tell, typed } from './Ask';
 import { WhyDoor } from './WhyDoor';
 import { FormChanges } from './FormChanges';
@@ -58,6 +59,7 @@ import { PayoutRail, PayoutSend } from './pages/PayoutSend';
 import { ButtonSwitches } from './pages/ButtonSwitches';
 import { ReconDaily } from './pages/ReconDaily';
 import { RefundsPage } from './pages/Refunds';
+import { SavedFilterBar } from './pages/SavedFilterBar';
 import { PlaceLanguages } from './pages/PlaceRules';
 import { Translations } from './pages/Translations';
 import { IncomeDesk } from './pages/IncomeDesk';
@@ -664,8 +666,6 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   health: 'ops.read',
   costs: 'finance.read',
 };
-type MyPerms = { role: string; perms: string[]; granular: boolean; closed?: string[] };
-const PermCtx = createContext<MyPerms | null>(null);
 /** Does this staff member's role include a permission? A page asks only for what the role may read, so the rest of it still works. */
 const useMay = () => { const p = useContext(PermCtx)?.perms; return (k: string) => !!p?.includes(k); };
 function CreatorIncome() { return <IncomeDesk may={useMay()} />; }
@@ -878,21 +878,6 @@ function Dashboard() {
   }}</Gate>;
 }
 
-/** 26 Dec (owner OK six gaps): save the filters on a table under a name; how many are on; one tap to use or delete. Switch adminSavedFilters (OFF).
-    UX 53: each staff member keeps their own list, and a saved set can be renamed. */
-function SavedFilterBar({ table, f, apply }: { table: string; f: Record<string, string>; apply: (f: Record<string, string>) => void }) {
-  const sw = useFeatureSwitches(); const uid = getUser()?.id; const [list, setList] = useState<SavedF[]>(() => readSaved(table, uid)); const [name, setName] = useState('');
-  if (!sw.on('adminSavedFilters')) return null;
-  const n = activeCount(f); const put = (l: SavedF[]) => { setList(l); writeSaved(table, l, uid); };
-  const rename = async (s: SavedF) => { const to = await ask(`New name for "${s.name}"`, s.name); if (to?.trim()) put(renameSaved(list, s.name, to)); };
-  return <div className="row mb" style={{ flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-    <span className="small muted">{n ? `${n} filter${n === 1 ? '' : 's'} on` : 'No filters on'}</span>
-    {list.map(s => <span key={s.name} className="row" style={{ gap: 4 }}><button className="linkbtn" onClick={() => apply(s.f)}>{s.name}</button><button className="linkbtn" aria-label={`Rename saved filter ${s.name}`} onClick={() => void rename(s)}>rename</button><button className="linkbtn" aria-label={`Delete saved filter ${s.name}`} onClick={() => put(list.filter(x => x.name !== s.name))}>x</button></span>)}
-    {n ? <><input aria-label="Name for these filters" placeholder="Name these filters" value={name} maxLength={40} onChange={e => setName(e.target.value)} style={{ width: 180 }} />
-      <button className="btn sm" disabled={!name.trim()} onClick={() => { put(addSaved(list, name, f)); setName(''); }}>Save filters</button></> : null}
-  </div>;
-}
-
 /** UX 54: the People list's columns. Each staff member shows, hides and orders them; the first four are the list as it is, the rest start hidden. */
 const USER_COLS: Record<string, string> = { user: 'Person', status: 'Status', place: 'Place', seen: 'Last seen', twofa: 'Two-step sign-in', kind: 'Kind', phone: 'Phone', signin: 'Last sign-in', joined: 'Joined' };
 const USER_COLS_HIDDEN = ['twofa', 'kind', 'phone', 'signin', 'joined'];
@@ -931,7 +916,7 @@ function Users() {
       {hidden.length ? <button className="linkbtn" onClick={() => setAll(true)}>More filters</button> : null}
       {Object.values(f).some(Boolean) ? <button className="linkbtn" onClick={() => { setF({}); setFrom(0); }}>Clear filters</button> : null}
       <ColumnPicker cols={cols} names={USER_COLS} normal={normalCols} set={setCols} /></div>
-    <SavedFilterBar table="users" f={f} apply={v => { setF(v); setFrom(0); }} />
+    <SavedFilterBar table="users" f={Object.fromEntries([...PEOPLE_FILTERS.map(x => x[0]), 'state'].map(k => [k, [f[k] ?? '', (v: string) => filter(k, v)] as Choice]))} />
     {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> :
     <>{picked.length ? <div className="row mb" style={{ flexWrap: 'wrap' }}><b>{picked.length} selected</b>
       <input aria-label="Reason" placeholder="Reason (kept in the audit log)" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} />
@@ -1590,6 +1575,7 @@ function Emoji() {
     <div className={'grid ' + (d ? 'g2-1' : '')}>
       <Card title={`${list.length} of ${VIBEMOJI.length} VibeMoji`} extra={<div className="row"><LivePill /><span className="muted small">{offCount} disabled</span><Search v={q} set={setQ} ph="Search name or #id" /></div>}>
         <div className="row catrow"><Tabs v={cat} set={setCat} opts={[['All', 'All'], ...VIBEMOJI_CATEGORIES.map(c => [c, c] as [string, string])]} /></div>
+        <SavedFilterBar table="emoji" f={{ cat: [cat, setCat, 'All'], q: [q, setQ] }} />
         <div className="mojigrid">{list.map(e => <button key={e.id} title={e.name} className={'mcell' + (sel === e.id ? ' on' : '') + (off(e.id) ? ' off' : '')} onClick={() => setSel(e.id)}><Moji id={e.id} uid={'g'} /></button>)}
           {!list.length && <p className="empty">No VibeMoji match “{q}”.</p>}</div>
       </Card>
@@ -3767,6 +3753,7 @@ function PageList({ kinds, title, intro, extra }: { kinds: string[]; title: stri
         <div className="row mb"><Tabs v={mod} set={setMod} opts={[['all', 'All modules'], ['glow', 'Glow'], ['hush', 'Hush'], ['both', 'Both only']]} />
           <select aria-label="kind filter" value={kind} onChange={e => setKind(e.target.value)}><option value="">All kinds</option>{kinds.map(k => <option key={k} value={k}>{codeWord(k)}</option>)}</select>
           <span className="muted small">{rows.length} of {list.data!.filter(p => kinds.includes(p.kind)).length}</span></div>
+        <SavedFilterBar table={`pages-${kinds[0]}`} f={{ module: [mod, v => setMod(v as typeof mod), 'all'], kind: [kind, setKind] }} />
         <table><thead><tr><th>Page</th><th>Module</th><th>Kind</th><th className="c">Order</th><th>Version</th><th>Updated</th><th>Status</th><th /></tr></thead><tbody>
           {rows.map(p => <tr key={p.slug} className={(p.published ? '' : 'dim') + (edit === p.slug ? ' sel' : '')}>
             <td><button className="linkrow" onClick={() => open(p.slug)}><b>{p.title}</b><small className="mono">/{p.slug}</small></button></td>
@@ -3814,6 +3801,7 @@ function ReviewsPage() {
     </Card>
     <Card title="Moderation queue" extra={<div className="row"><Tabs v={type} set={setType} opts={[['', 'All'], ['vouch', 'Vouches'], ['product', 'Real Talk'], ['partner', 'Compared products']]} />
       <select aria-label="status filter" value={status} onChange={e => setStatus(e.target.value)}><option value="">Any status</option><option value="visible">Visible</option><option value="hidden">Hidden</option></select></div>}>
+      <SavedFilterBar table="reviews" f={{ type: [type, v => setType(v as typeof type)], status: [status, setStatus] }} />
       <Gate rs={[r]}>{() => <table><thead><tr><th>Review</th><th>About</th><th>Rating</th><th>By</th><th>When</th><th>Status</th><th /></tr></thead><tbody>
         {r.data!.map(x => <tr key={x.id} className={x.status === 'hidden' ? 'dim' : ''}>
           <td className="rvtext"><span className="row"><Pill tone={x.type === 'vouch' ? 'violet' : 'gray'}>{REVIEW_NAME[x.type]}</Pill>{x.context && <span className="tag">{x.context}</span>}{x.verifiedPurchase && <Pill tone="mint">verified buyer</Pill>}</span><small>{x.text || <i>no text</i>}</small></td>
@@ -3853,6 +3841,7 @@ function SpeakUpPage() {
         <select aria-label="category filter" value={cat} onChange={e => setCat(e.target.value)}><option value="">Any category</option>{SU_CATS.map(x => <option key={x} value={x}>{nice(x)}</option>)}</select>
         <select aria-label="status filter" value={st} onChange={e => setSt(e.target.value)}><option value="">Any status</option>{['open', 'reviewing', 'actioned', 'closed'].map(x => <option key={x} value={x}>{cap(x)}</option>)}</select>
         <label className="row"><input type="checkbox" checked={late} onChange={e => setLate(e.target.checked)} /> Overdue only{q.data?.overdue ? <Pill tone="red">{q.data.overdue}</Pill> : null}</label></div>
+      <SavedFilterBar table="speakup" f={{ status: [st, setSt], category: [cat, setCat], priority: [pri, setPri], overdue: [late ? 'yes' : '', v => setLate(!!v)] }} />
       <LegalOrderForm onDone={q.reload} />
       <p className="note">Grievance timers (IT Rules 2021): confirm within 24 hours, solve within 7 days · content-removal requests within 36 h · intimate or morphed imagery and impersonation within 2 h · court or government orders within 3 h (2026 amendment). The first staff update counts as the acknowledgement.</p>
     </Card>

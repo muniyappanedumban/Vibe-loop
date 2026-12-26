@@ -6,6 +6,7 @@ import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { KINDS, LIMITS, evidence, fits, kept, shown } from '../riskFlags';
 import { WorkLine, useUrgentFirst } from './WorkMeta';
+import { SavedFilterBar } from './SavedFilterBar';
 
 type Flag = { id: string; kind: string; severity: string; subjectType: string; subjectId: string; subjectHandle: string | null; evidence: Record<string, unknown>; status: string; action: string; reviewedBy: string | null; note: string; at: number; likely?: { score: number; why: string[] } };
 type Sum = { open: Record<string, number>; payoutHolds: number; riskHolds: number };
@@ -46,6 +47,7 @@ export function RiskFlags() {
     <div className="row mt"><select aria-label="State" value={status} onChange={e => setStatus(e.target.value)}><option value="open">Open</option><option value="confirmed">Confirmed</option><option value="dismissed">Closed</option></select>
       <select aria-label="Kind" value={kind} onChange={e => setKind(e.target.value)}><option value="">Every kind</option>{Object.entries(KINDS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
       {likely || list.data?.some(f => f.likely) ? <button className={'btn sm ' + (likely ? '' : 'ghost')} aria-pressed={likely} onClick={() => setLikely(!likely)}>Likeliest first</button> : null}</div>
+    <SavedFilterBar table="risk" f={{ status: [status, setStatus, 'open'], kind: [kind, setKind], likely: [likely ? 'yes' : '', v => setLikely(!!v)] }} />
     {msg ? <p className="small" role="status">{msg}</p> : null}
     <Gate rs={[list]}>{() => list.data!.length ? <table className="mt stack"><thead><tr><th>What</th><th>Account</th><th>When</th><th /></tr></thead><tbody>{first(list.data!, f => f.status === 'open' && f.id).map(f => <tr key={f.id}>
       <td><Pill tone={TONE[f.severity] ?? 'gray'}>{f.severity}</Pill> <b>{KINDS[f.kind] ?? f.kind}</b><br /><small className="muted">{evidence(f.evidence)}</small>

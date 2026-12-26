@@ -5,6 +5,7 @@ import { Quiet } from '../TurnOn';
 import { api, useApi } from '../api';
 import { codeWord } from '../plainWords';
 import { WorkLine, useUrgentFirst } from './WorkMeta';
+import { SavedFilterBar } from './SavedFilterBar';
 
 type Fault = { id: string; source: string; place: string; message: string; stack: string; where: string; method?: string | null; rid: string; version?: string | null; platform?: string | null; module: string; severity: 'high' | 'medium' | 'low';
   first: number; last: number; count: number; solved: boolean; back: boolean; log: { at: number; by: string; solved: boolean; note: string }[] };
@@ -23,6 +24,7 @@ export function ErrorDesk() {
       <select aria-label="Solved or open" value={state} onChange={e => setState(e.target.value)}><option value="open">Open</option><option value="solved">Solved</option><option value="all">All</option></select>
       <select aria-label="How long back" value={days} onChange={e => setDays(e.target.value)}><option value="1">1 day</option><option value="7">7 days</option><option value="30">30 days</option><option value="365">1 year</option><option value="3650">All</option></select>
       <input aria-label="Search errors" placeholder="Words, page or request number" maxLength={120} value={typed} onChange={e => setTyped(e.target.value)} /><button className="btn sm">Search</button><button type="button" className="btn sm ghost" onClick={r.reload}>Refresh</button></form>
+      <SavedFilterBar table="errors" f={{ source: [source, setSource], sev: [sev, setSev], state: [state, setState, 'open'], days: [days, setDays, '30'] }} />
     <Gate rs={[r]}>{() => !r.data!.items.length ? <p className="muted mt">Nothing here.</p> : <><table className="tbl stack mt"><thead><tr><th>Last</th><th>Where</th><th>What</th><th>Times</th><th /></tr></thead><tbody>
       {first(r.data!.items, f => !f.solved && f.id).map(f => <Line key={f.id} f={f} write={may.includes('ops.write')} reload={r.reload} />)}</tbody></table>{r.data!.more ? <p className="note">{r.data!.more} more. Use the filters to see them.</p> : null}</>}</Gate></Card>;
 }

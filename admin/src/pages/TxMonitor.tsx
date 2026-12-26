@@ -10,6 +10,7 @@ import { todayIST } from '../financeHome';
 import { usePeriod } from '../period';
 import { Sales } from './Figures';
 import { RiskFlags } from './RiskFlags';
+import { SavedFilterBar } from './SavedFilterBar';
 
 type Order = { id: string; userId: string; kind: string; amount: number; provider: string; providerRef: string | null; status: string; testMode: boolean; sandbox: boolean; at: number; way?: string | null; failReason?: string | null };
 type Health = { hours: number; providers: Record<string, { byStatus: Record<string, number>; total: number; paidRate: number | null; paidValue: number; stuck: number; webhooks: number }> };
@@ -81,6 +82,7 @@ export function TxMonitor() {
           <select aria-label="real or test" value={real} onChange={e => setReal(e.target.value)}><option value="">real and test</option><option value="false">real only</option><option value="true">test only</option></select>
           <input type="date" aria-label="from" max={p.to} value={p.from} onChange={e => e.target.value && setP({ from: e.target.value })} /><input type="date" aria-label="to" min={p.from} value={p.to} onChange={e => e.target.value && setP({ to: e.target.value })} />
         </div>
+        <SavedFilterBar table="transactions" f={{ status: [status, setStatus], provider: [provider, setProvider], kind: [kind, setKind], way: [way, setWay], plan: [plan, setPlan], real: [real, setReal] }} />
         {q.trim() ? <p className="muted small">A search looks at every day.</p> : null}
         {by.error ? <Off r={by} /> : by.data?.gateway.length ? <details><summary>Counted by gateway, way to pay, plan and day</summary>{PARTS.map(([k, name]) => by.data![k].length ? <table className="tbl" key={k}>
           <thead><tr><th>{name}</th><th>Orders</th><th>Paid</th><th>Paid rate</th><th>Money paid</th></tr></thead><tbody>{by.data![k].map(x => <tr key={x.key ?? ''}><td>{x.name ?? x.key ?? 'not told by the gateway'}</td><td>{x.orders}</td><td>{x.paid}</td><td>{Math.round(x.paidRate * 100)}%</td><td>{inr(x.value)}</td></tr>)}</tbody></table> : null)}</details> : null}

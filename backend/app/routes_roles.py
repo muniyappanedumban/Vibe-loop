@@ -18,7 +18,9 @@ def owner_only(u: M.User = Depends(perm())) -> M.User:
 
 @router.get("/admin/me/permissions")
 def my_perms(u: M.User = Depends(perm()), db: Session = Depends(get_db)):
+    from .realtime import feature
     return {"role": u.role, "perms": sorted(user_perms(db, u)), "granular": granular_on(db, u),
+            "tools": {"savedFilters": feature(db, u, "adminSavedFilters") is True},      # helpers of the admin itself: every list asks here, not one by one
             "closed": [k for k, v in (("ads", first_release.no_ads()), ("payments", first_release.no_payments())) if v]}      # held by the server itself; the pages say so
 
 @router.get("/admin/roles")

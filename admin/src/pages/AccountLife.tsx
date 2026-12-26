@@ -5,6 +5,7 @@ import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { Off } from '../TurnOn';
 import { sure } from '../Ask';
+import { SavedFilterBar } from './SavedFilterBar';
 
 type Life = { state: string; reason: string; since: number | null; until: number | null; review: number | null; by: string | null; features: string[] };
 type Lists = { states: Record<string, string>; moves: Record<string, string[]>; high: string[]; stops: string[]; people: ({ id: string; handle: string } & Life)[] };
@@ -48,6 +49,7 @@ export function AccountLife() {
     <Card title="Find accounts by state">
       <div className="row"><select aria-label="State" value={state} onChange={e => setState(e.target.value)}><option value="">Choose a state</option>{Object.entries(S).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         <input aria-label="Reason has" placeholder="Words in the reason" value={reason} onChange={e => setReason(e.target.value)} /></div>
+        <SavedFilterBar table="account-states" f={{ state: [state, setState], reason: [reason, setReason] }} />
       {!state && !reason ? <p className="muted small">Choose a state or type words from a reason to list the people.</p> : !q.data.people.length ? <p className="muted small">Nobody here.</p> : null}
       {q.data.people.map(p => <div key={p.id} className="frow"><input type="checkbox" aria-label={`Pick ${p.handle}`} checked={pick.includes(p.id)} onChange={e => setPick(e.target.checked ? [...pick, p.id] : pick.filter(x => x !== p.id))} />
         <div className="grow"><b>@{p.handle}</b><small>{name(p.state)} · {p.reason}{p.until ? ` · until ${day(p.until)}` : ''}{p.by ? ` · by ${p.by}` : ''}</small></div>
