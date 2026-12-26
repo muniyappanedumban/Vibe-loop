@@ -17,6 +17,7 @@ from .ads_quote import QuoteIn
 from .db import get_db
 from .perms import perm
 from .ratelimit import write_limit
+from .realtime import feature
 from .security import audit, current_user
 
 router = APIRouter(tags=["ads-tools"])
@@ -51,6 +52,14 @@ def festivals(state: str = Query("", pattern="^([A-Za-z]{2})?$"), u: M.User = De
         if not c or (c["states"] and st not in c["states"]): continue
         d = dt.date.fromisoformat(x["date"])
         out.append({"id": _key(x["date"], x["name"]), "name": x["name"], "date": x["date"], "daysAway": (d - today).days, "allIndia": not c["states"], "checkedOn": c["at"], "steps": _plan(d, today)})
+    from . import festival_looks as FL
+    if feature(db, u, "festivalLooks") is True:      # the catalogue's sure days too, with ready words; never a day of remembrance, and a day already checked above once
+        v = FL.pack(db); have = {FL.find(x["name"], st) for x in out}
+        for x in FL.ahead(v, [st], today, 400):
+            if x["id"] in have or x["kind"] == "remembrance": continue
+            d = max(dt.date.fromisoformat(x["date"]), today); r = FL.row(v, x["id"])
+            out.append({"id": _key(x["date"], x["name"]), "name": x["name"], "date": x["date"], "daysAway": (d - today).days, "allIndia": not x["states"], "checkedOn": 0, "steps": _plan(d, today), "words": [w for w in FL.words(v, r, st, u.name or "") if w["who"] == "business"]})
+        out.sort(key=lambda x: x["date"])
     return {"state": st, "items": out}
 
 class FestIn(BaseModel):
@@ -75,6 +84,7 @@ def check_festival(b: FestIn, a: M.User = Depends(STAFF), db: Session = Depends(
     if len(b.source.strip()) < 4: raise HTTPException(400, "Say where you checked the date")
     h = hours(db)
     if not any(x["date"] == b.date and x["name"] == name for x in _rows(db)): kv_put(db, "support", "hours", {**h, "holidays": [*h["holidays"], {"date": b.date, "name": name, "kind": "festival"}]})
+    from .config_resolver import invalidate; invalidate(db)      # festival_looks reads the checked days with the settings
     kv_put(db, CHECKS, _key(b.date, name), {"states": states, "by": a.handle, "at": M.now_ms(), "source": b.source.strip()})
     audit(db, a.handle, "ads.festival.check", f"{b.date} {name} {','.join(states) or 'IN'}"); db.commit()
     return admin_festivals(a, db)
@@ -84,7 +94,7 @@ def uncheck_festival(date: str = Query(max_length=10), name: str = Query(max_len
     """Takes the check back: the planner stops showing it. The holiday itself stays on the staff's list."""
     r = db.get(M.KV, (CHECKS, _key(date, name)))
     if not r: raise HTTPException(404, "Not checked")
-    db.delete(r); audit(db, a.handle, "ads.festival.uncheck", f"{date} {name}"); db.commit()
+    from .config_resolver import invalidate; invalidate(db); db.delete(r); audit(db, a.handle, "ads.festival.uncheck", f"{date} {name}"); db.commit()
     return admin_festivals(a, db)
 
 

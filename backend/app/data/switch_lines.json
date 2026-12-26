@@ -4614,8 +4614,8 @@
     "line": "A post, or words and pictures, as a card for a story in 9 looks. Other people's posts only if they allow reposts. Needs Story maker."
   },
   "searchMore": {
-    "line": "One search also finds home helpers and your own shop orders. Nobody else's order is ever shown.",
-    "name": "Search: helpers and my orders"
+    "line": "Search also finds things and stores of the Shop, home helpers, your own orders and the parts of the app.",
+    "name": "Search: Shop, helpers, orders, app parts"
   },
   "rajiShopping": {
     "name": "RAJI shopping in Hush",
@@ -6334,8 +6334,12 @@
   "beatRain": {"name": "Beat the rain", "line": "A person says what falls and how long the way is. The app says how much longer it takes, and when. It is no forecast."},
   "brightWay": {"name": "The way with working lights", "line": "Ways to a place, with the broken street lights people of the town reported on them. Other lights are not known."},
   "riderHud": {"name": "Next turn on the road", "line": "The next turn of a way in big letters on a drawn road, following the person's place while the page is open."},
-  "wayTogether": {"name": "Ways that run together", "line": "Found own-way drops as lines, with the part a person would ride along. The lines are rough, about a kilometre."},
+  "wayTogether": {"name": "Ways that run together", "line": "Found own-way drops as lines, with the part a person would ride along. Rough lines, without the start and end of a drive."},
   "fareWave": {"name": "Busy hours as a wave", "line": "The busy hours of lifts for the next half day as a sea, from the hours the admin set. It guesses no fares."},
+  "searchFilters": {"line": "On the search page: only checked accounts, people I follow, this week, or my state.", "name": "Search: Filters"},
+  "myAvatar": {"name": "My own avatar", "line": "A person's own drawn and 3D avatar from their own photo, worked out on their phone. The photo is not sent and not kept."},
+  "festivalLooks": {"name": "Festival days and looks", "line": "Festivals of every Indian state change the colours, greeting and small art by themselves. Moving days wait for a named staff member."},
+  "festivalScene": {"name": "Festival scene", "line": "The festival of the day drawn stroke by stroke, with its greeting, your name and your photo if you like."},
   "cleanCut": {"name": "Finer cut-outs", "line": "Stickers and pictures without a background are cut finer, also at hair. Needs its file; without it, as before."},
   "newBackground": {"name": "New background", "line": "The person in an own photo gets a new background: a colour, another own photo or the colours of a festival."},
   "enlargePhoto": {"name": "Enlarge a photo", "line": "Makes an own photo twice as wide and high. No detail is made up, and the app says so."},

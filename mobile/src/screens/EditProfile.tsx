@@ -1,4 +1,5 @@
 import { vfs, vsp } from '../theme/tokens';
+import { readOn } from '../lib/contrast';
 import { MomentArt } from '../components/MomentArt';
 import { hushShown } from '../lib/sides';
 import { EditMore, LineCard } from './ProfileParts';
@@ -30,6 +31,7 @@ import { call, keepName, online, useSession } from '../lib/api';
 import { useChat, chat } from '../chat/useChat';
 import { useStore } from '../store/useStore';
 import { uploadMedia } from '../lib/uploads';
+import { clearMine, sendMine } from '../lib/avatarFiles';
 import { CollapsibleSection } from '../components/Collapsible';
 import { useSectionsOpen } from '../lib/sectionsOpenStore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -67,8 +69,10 @@ export function EditProfile({ navigation, route }: any) {
   const ins = useSafeAreaInsets(); const [f, setF] = useState<any>({}); const passportOn = usePassportOn(), loopPass = useSwitch('loopPassport'); const [busy, setBusy] = useState(false);
   const gBio = useMojiField(f.social_bio ?? '', v => setF((x: any) => (v.length > 160 ? x : { ...x, social_bio: v }))); const hBio = useMojiField(f.chat_bio ?? '', v => setF((x: any) => (v.length > 140 ? x : { ...x, chat_bio: v })));   /* an emoji that would pass the limit is not put in (never cut half-way) */   // L124: the same emoji keyboard as captions and comments (its own admin switch)
   useEffect(() => { if (!p) chat.loadAll().catch(() => {}); }, []);
-  const base = React.useRef<string>('');
+  const base = React.useRef<string>(''); const mineOn = useSwitch('myAvatar'), made = route?.params?.made as { field: 'avatar_social' | 'avatar_chat'; uri: string } | undefined, madeKept = React.useRef(false);
+  useEffect(() => () => { if (made?.uri && !madeKept.current) clearMine(); }, [made?.uri]);      // left without Save: nothing was sent, and the file goes
   useEffect(() => { if (p) setF({ name: p.name, tagline: (p as any).tagline ?? '', social_bio: p.social_bio, chat_bio: p.chat_bio, pronouns: p.pronouns ?? '', links: (p.links ?? []).join(' '), state: p.state ?? '', last_seen_visible: p.last_seen_visible !== false, avatar_social: p.avatar_social, avatar_chat: p.avatar_chat, cover: p.cover, profile_video: p.profile_video }); }, [p]);
+  useEffect(() => { if (!p || !made?.uri || !['avatar_social', 'avatar_chat'].includes(made.field)) return; setF((x: any) => ({ ...x, [made.field]: made.uri })); show($t('app.screens.EditProfile.avatar_ready', 'Avatar ready. Tap Save.')); }, [!!p, made?.uri]);      // from My avatar: a file on this phone; it is sent with Save, not before
   // Rules of hooks: the baseline effect and the unsaved guard stay ABOVE the signed-out early return.
   useEffect(() => { if (!base.current && Object.keys(f).length) base.current = JSON.stringify(f); }, [f]);
   const signedIn = useSession(x => x.mode === 'online' && !!x.token);   // reactive: online() read once could miss the session arriving after the first paint
@@ -87,7 +91,8 @@ export function EditProfile({ navigation, route }: any) {
   const save = async () => {
     if (!p) return show('Your profile hasn’t loaded yet. Nothing was changed.', 'err');   // else empty fields would be saved over it
     setBusy(true);
-    try { const links = String(f.links || '').split(/\s+/).filter(Boolean).slice(0, linksMost); const r = await call<any>('PATCH', '/me/profile', { ...f, links }); base.current = '';   /* what came back is the new starting point: nothing is unsaved */ useChat.setState({ profile: r }); keepName(r); setSaved(n => n + 1); show('Profile saved'); markClean(); setTimeout(() => navigation.goBack(), 600); }
+    try { const links = String(f.links || '').split(/\s+/).filter(Boolean).slice(0, linksMost); const mine = made?.uri && [f.avatar_social, f.avatar_chat].includes(made.uri) ? await sendMine(made.uri) : null, sent = mine ? { ...f, avatar_social: f.avatar_social === made!.uri ? mine : f.avatar_social, avatar_chat: f.avatar_chat === made!.uri ? mine : f.avatar_chat } : f; if (mine) { madeKept.current = true; setF(sent); }
+      const r = await call<any>('PATCH', '/me/profile', { ...sent, links }); base.current = '';   /* what came back is the new starting point: nothing is unsaved */ useChat.setState({ profile: r }); keepName(r); setSaved(n => n + 1); show('Profile saved'); markClean(); setTimeout(() => navigation.goBack(), 600); }
     catch (e: any) { revealFor(e.message); show(e.message, 'err'); } finally { setBusy(false); }
   };
   // A refused field may sit in a closed section: open the section the error is about, so the person sees what to fix.
@@ -99,7 +104,7 @@ export function EditProfile({ navigation, route }: any) {
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.EditProfile.edit_profile", "Edit profile")} sub={sky ? undefined : which === 'chat' ? 'Your Hush face' : 'Your Glow face'}
         right={sky ? <Pressable onPress={save} disabled={busy} accessibilityRole="button" accessibilityLabel={$t("app.screens.EditProfile.save", "Save")} hitSlop={14}>
-          <Text style={{ color: sky.c.accent, fontSize: vfs(15), fontWeight: '700', opacity: busy ? 0.5 : 1 }}>{busy ? $t("app.screens.EditProfile.saving", "Saving…") : saved ? $t("app.screens.EditProfile.saved", "Saved") : $t("app.screens.EditProfile.save", "Save")}</Text></Pressable> : undefined} />
+          <Text style={{ color: readOn(sky.c.accent, sky.c.surface2), fontSize: vfs(15), fontWeight: '700', opacity: busy ? 0.5 : 1 }}>{busy ? $t("app.screens.EditProfile.saving", "Saving…") : saved ? $t("app.screens.EditProfile.saved", "Saved") : $t("app.screens.EditProfile.save", "Save")}</Text></Pressable> : undefined} />
       {sky ? <Pressable onPress={() => pick(which === 'chat' ? 'avatar_chat' : 'avatar_social')} accessibilityRole="button" accessibilityLabel={$t("app.screens.EditProfile.change_photo", "Change photo")}
         style={{ alignSelf: 'center', marginVertical: 12 }}>
         <Avatar name={f.name || me.name} hue={280} size={86} radius={30} uri={((k: 'avatar_chat' | 'avatar_social') => (k in f ? f[k] : (p as any)?.[k]) ?? undefined)(which === 'chat' ? 'avatar_chat' : 'avatar_social')} />
@@ -122,6 +127,7 @@ export function EditProfile({ navigation, route }: any) {
       {f.avatar_social || f.avatar_chat ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
         {f.avatar_social ? <Btn small kind="ghost" icon="trash" title={$t('app.screens.EditProfile.remove_glow_photo', 'Remove Glow photo')} onPress={() => setF((x: any) => ({ ...x, avatar_social: null }))} /> : null}
         {f.avatar_chat ? <Btn small kind="ghost" icon="trash" title={$t('app.screens.EditProfile.remove_hush_photo', 'Remove Hush photo')} onPress={() => setF((x: any) => ({ ...x, avatar_chat: null }))} /> : null}</View> : null}
+      {mineOn ? <Btn small kind="ghost" icon="user" title={$t('app.screens.EditProfile.my_avatar', 'My avatar from my photo')} onPress={() => navigation.navigate('MyAvatar')} style={{ marginTop: S.sm }} /> : null}
       <AvatarMaker onUse={(field, url) => { setF((x: any) => ({ ...x, [field]: url })); show('Avatar ready — tap Save'); }} />
       {hushShown() ? <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.EditProfile.two_faces_friends_in_hush_see_your_hush_", "Two Faces: friends in Hush see your Hush photo & bio; everyone in Glow sees the Glow ones.")}</Text> : null}
       <Card style={{ marginTop: 12 }}>

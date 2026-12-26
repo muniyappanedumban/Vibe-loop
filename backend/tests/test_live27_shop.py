@@ -45,3 +45,8 @@ def test_the_list_of_recipes_names_what_goes_in_only_for_the_fridge(client, date
 
 def test_what_belongs_to_a_chat_or_a_store_page_has_no_page_of_its_own():
     assert set(L.IN_PLACE) == {"groupStreet", "dishTable"} and not set(L.IN_PLACE) & set(L.WORDS); assert len(L.ENGINES) == 17
+
+def test_cooked_meals_are_a_kind_of_their_own_beside_home_food():
+    """Lift the lid asks for both (DISH_KINDS in shopReal.ts), and leaves out batter and pickles."""
+    from app.shop_kinds_start import KINDS, STORES
+    assert {"meals", "food", "food.batter", "food.pickles"} <= set(KINDS) and "food.meals" not in KINDS; assert set(next(s["kinds"] for s in STORES if s["id"] == "kitchen")) == {"meals", "food"}

@@ -205,18 +205,19 @@ def counter_bill(sid: str, cid: str, b: BillIn, u: M.User = Depends(current_user
 @router.get("/lift/trips/{tid}/shop-jobs")
 def trip_jobs(tid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from sqlalchemy import select
-    from .lift import along
+    from .lift import HOLE, _hide_about, along, metres
     from .models_lift import LiftTrip
     from .models_shop_drivers import ShopJob as J
     t = db.get(LiftTrip, tid)
     if not t or t.driver_id != u.id or t.state != "open" or not t.parcels: raise HTTPException(404, "Not found")
     if not (B.on(db, u, "shop") and B.on(db, u, "multiStop", None) and SA_open(db, t)): raise HTTPException(404, "Not available")
-    near = B.settings(db)["multiStopM"]; out = []
-    for j in db.scalars(select(J).where(J.state == "open", J.driver_id.is_(None), J.own_only.is_(False), J.work.in_(("stores", "food")), J.from_lat.between(t.lat0, t.lat1), J.from_lng.between(t.lng0, t.lng1)).limit(200)):
-        if j.to_lat is None or j.from_lat is None: continue
-        a, z = along(t.line, j.from_lat, j.from_lng, near), along(t.line, j.to_lat, j.to_lng, near)
-        if a is not None and z is not None and a <= z: out.append({"id": j.id, "from": j.from_name, "to": j.to_area, "packets": j.packets, "pay": j.pay_paise})
-    return {"items": out[:20]}
+    near = B.settings(db)["multiStopM"]; e = near / 85_000; out = []
+    for j in db.scalars(select(J).where(J.state == "open", J.driver_id.is_(None), J.own_only.is_(False), J.work.in_(("stores", "food")), J.from_lat.between(t.lat0 - e, t.lat1 + e), J.from_lng.between(t.lng0 - e, t.lng1 + e)).order_by(J.at, J.id).limit(200)):
+        if j.to_lat is None or j.from_lat is None or (a := along(t.line, j.from_lat, j.from_lng, near)) is None: continue      # a store is a public place: exact
+        # The customer's door is not. A driver can lay one trip after another beside it, so only the middle of its moved circle is ever compared (as in lift._open), and 2 km more still fit: nobody on the way is lost
+        c = _hide_about(f"door:{j.buyer_id or ''}", [j.to_lat, j.to_lng]); z = along(t.line, *c, near + 2000)
+        if z is not None and (a <= z or metres(j.from_lat, j.from_lng, *c) <= HOLE): out.append((min((k for k in range(near, near + 2000, 500) if along(t.line, *c, k) is not None), default=near + 2000), {"id": j.id, "from": j.from_name, "to": j.to_area, "packets": j.packets, "pay": j.pay_paise}))
+    return {"items": [x for _, x in sorted(out, key=lambda x: x[0])[:20]]}      # the ones least out of the way first, in steps of half a kilometre
 
 def SA_open(db: Session, t) -> bool:
     from .shop_admin import open_at

@@ -105,4 +105,5 @@ export const LIVE_GROUPS: [string, EngineRow[]][] = [
     {"k": "frontRow", "n": 0, "needs": [], "own": ["rowBeat"]},
     {"k": "endlessDive", "n": 0, "needs": [], "own": ["diveSpeed"]},
     {"k": "peakRibbon", "n": 0, "needs": ["autoHighlights"], "own": ["peakBest"]},
-    {"k": "photoWall", "n": 0, "needs": [], "own": ["wallCurve", "wallTurn"]}]]];
+    {"k": "photoWall", "n": 0, "needs": [], "own": ["wallCurve", "wallTurn"]},
+    {"k": "festivalScene", "n": 0, "needs": ["festivalLooks"], "own": ["festivalDrawSpeed", "festivalNameOn"]}]]];

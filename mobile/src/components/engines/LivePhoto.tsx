@@ -8,13 +8,14 @@ import { useEngineRun } from '../../lib/engineRun';
 import { bakeFrag, PLAIN } from '../../lib/glBake';
 import { ALBUM, clipSecs, forPage, heard, LiveKey, MAY_PHOTO, NO_CUT, Own, ownOf, pageAddress, startValues, tell, TYPED, WORDS_ONLY } from '../../lib/liveEngines';
 import { pickMany, pickMedia } from '../../lib/media';
+import { FILE as MINE } from '../../lib/myAvatar';
 import { toCreate } from '../../lib/toCreate';
 import { C, S, T } from '../../theme/tokens';
 import { SlideBar } from '../SlideBar';
 import { Btn, Chip, Field, ToggleRow } from '../UI';
-import { craftWords } from './live27/craftWords'; import { crowdWords } from './live27/crowdWords'; import { roadWords } from './live27/roadWords'; import { shopWords } from './live27/shopWords'; import type { LiveWords } from './live27/words';
+import { craftWords } from './live27/craftWords'; import { crowdWords } from './live27/crowdWords'; import { festWords } from './live27/festWords'; import { roadWords } from './live27/roadWords'; import { shopWords } from './live27/shopWords'; import type { LiveWords } from './live27/words';
 const K = 'app.components.engines.LivePhoto.';
-const more = () => [crowdWords(), shopWords(), roadWords(), craftWords()], among = (what: keyof LiveWords, s: string) => { for (const p of more()) if (p[what][s] !== undefined) return p[what][s]; return s; };
+const more = () => [crowdWords(), shopWords(), roadWords(), craftWords(), festWords()], among = (what: keyof LiveWords, s: string) => { for (const p of more()) if (p[what][s] !== undefined) return p[what][s]; return s; };
 const label = (s: string): string => (({
   rackBlur: $t(K + 'blur', 'Softness'), insideDepth: $t(K + 'depth', 'Depth'), mixerWarm: $t(K + 'warmth', 'Warmth'), cineSpeed: $t(K + 'speed', 'Speed'), studioRim: $t(K + 'rim', 'Light from the back'), holoBeam: $t(K + 'beam', 'Beam'),
   portalTo: $t(K + 'other_side', 'The other side'), portalSize: $t(K + 'size', 'Size'), materSpin: $t(K + 'light_turns', 'Light turns'), sliceCount: $t(K + 'strips', 'Strips'), behindStyle: $t(K + 'letters', 'Letters'), multiMost: $t(K + 'copies', 'Most copies'),
@@ -41,7 +42,8 @@ const words = (): Record<string, string> => ({
   Whip: $t(K + 'p_whip', 'Whip'), Punch: $t(K + 'p_punch', 'Punch'), Burn: $t(K + 'p_burn', 'Burn'), Shatter: $t(K + 'p_shatter', 'Shatter'), Drip: $t(K + 'p_drip', 'Drip'), Liquid: $t(K + 'p_liquid', 'Liquid'), Melt: $t(K + 'p_melt', 'Melt'), ...Object.assign({}, ...more().map(p => p.drawn)),
 });
 /** The picked photo as text for the page, not larger than it needs. */
-async function asText(f: { uri: string; width?: number; height?: number }, most = 1600): Promise<string> {
+async function asText(f: { uri: string; width?: number; height?: number; name?: string }, most = 1600): Promise<string> {
+  if (f.name?.startsWith(MINE)) { if (f.uri.startsWith('data:image/png')) return f.uri; if (Platform.OS !== 'web') { const F: any = await import('expo-file-system/legacy'); return `data:image/png;base64,${await F.readAsStringAsync(f.uri, { encoding: 'base64' })}`; } }      // my own avatar keeps its see-through background: the page cuts along it
   const p = await bakeFrag(f.uri, f.width ?? 0, f.height ?? 0, PLAIN, {}, most); if (p.uri.startsWith('data:')) return p.uri;
   const F: any = await import('expo-file-system/legacy'); const b = await F.readAsStringAsync(p.uri, { encoding: 'base64' }); F.deleteAsync(p.uri, { idempotent: true }).catch(() => {}); return `data:image/jpeg;base64,${b}`;
 }
@@ -69,7 +71,8 @@ export function LivePhoto({ engine, navigation, real, at, onAct, bare, wide, sou
   const on = useCallback(async (text: unknown) => {
     const m = heard(text); if (!m || !live.current) return;
     if (m.ready) { if (!m.gl) { setErr(cant()); return; } setReady({ clips: !!m.clips }); say({ say: words(), name: first, handle: me?.handle ?? '', o: forPage(engine, now.current), run, ...picture.current }); return; }
-    if (m.cut) { setPhoto(true); free(); return; } if (m.act) { act.current?.(m.act, m.val!); return; }
+    if (m.cut) { setPhoto(true); free(); return; } if (m.act === 'own') { const [c, x] = String(m.val).split(':'); if (ownOf(engine).some(o => o.c === c && o.options?.includes(x!))) setV(o => ({ ...o, [c!]: x })); return; }   /* a choice made inside the picture moves the chip under it */
+    if (m.act) { act.current?.(m.act, m.val!); return; }
     if (m.err) { free(); setErr(m.err === 'photo' ? $t(K + 'bad_photo', 'This photo could not be opened. Try another one.') : m.err === 'clip' ? $t(K + 'no_clip', 'This phone could not save a clip. The picture still works.') : cant()); return; }
     try {
       if (m.shot) { const uri = await asPlace(m.shot, `live-${Date.now()}.jpg`); free(); if (live.current) await toCreate(navigation, { uri, w: m.w ?? 1080, h: m.h ?? 1440 }, engine); }

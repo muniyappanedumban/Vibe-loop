@@ -22,20 +22,26 @@ export function roomThings(kinds: Kind[]): { id: string; name: string; kind: str
   return FITS.flatMap(([id, ids, re]) => { const k = ids.map(i => kinds.find(x => x.id === i)).find(Boolean) ?? kinds.find(x => re.test(x.name)); return k?.name ? [{ id, name: k.name.slice(0, 60), kind: k.id }] : []; });
 }
 /** A visit on its way: how far, by the helper's own time only. "At the door" comes from the helper's button, never from a clock, so the way stops just before the end. */
-export type OnWay = { state: string; step: string | null; store: { name: string }; times: Record<string, number>; about: number | null; delay: { minutes: number } | null };
+export type OnWay = { state: string; step: string | null; store: { name: string }; times: Record<string, number>; about: number | null; delay: { minutes: number; /** when the helper said so */ at?: number } | null };
 export function doorOf(v: OnWay, now: number): { name: string; state: 'way' | 'here'; part: number | null; mins: number } | null {
   if (v.state !== 'yes' || (v.step !== 'way' && v.step !== 'here') || !v.store?.name) return null; if (v.step === 'here') return { name: v.store.name, state: 'here', part: 1, mins: 0 };
-  const all = (v.about ?? 0) + (v.about ? v.delay?.minutes ?? 0 : 0), gone = v.times?.way ? (now - v.times.way) / 60_000 : null; if (!all || gone === null || gone < 0) return { name: v.store.name, state: 'way', part: null, mins: 0 };
+  // `about` is worked out when they set out: a delay told before that is in it already
+  const late = v.delay && (v.delay.at === undefined || v.delay.at >= (v.times?.way ?? 0)) ? v.delay.minutes : 0, all = v.about ? v.about + late : 0, gone = v.times?.way ? (now - v.times.way) / 60_000 : null; if (!all || gone === null || gone < 0) return { name: v.store.name, state: 'way', part: null, mins: 0 };
   return { name: v.store.name, state: 'way', part: Math.min(0.95, gone / all), mins: Math.max(0, Math.round(all - gone)) };
 }
 /** The photos of the feed for the wall: one for each post, nothing locked, paid, hidden behind a video or from somebody I blocked (the caller gives the list without those). */
 export const WALL = 22;
+/** Only photos, and as a plain page: no paid boosts in it, and nothing is charged or counted as seen, because most of a page never hangs here. */
+export const wallPath = (next: string | null) => `/feed/v2?mode=foryou&kind=photo&plain=true${next ? `&cursor=${encodeURIComponent(next)}` : ''}`;
 export function wallOf(posts: any[], abs: (u: string) => string): { id: string; url: string; say: string }[] {
   const seen = new Set<string>(); return posts.flatMap(p => {
-    if (!p?.id || seen.has(p.id) || p.sponsored || p.earlyAccess?.locked || ['thought', 'audio', 'question', 'link'].includes(p.kind)) return [];
+    if (!p?.id || seen.has(p.id) || p.sponsored || p.boosted || p.earlyAccess?.locked || ['thought', 'audio', 'question', 'link'].includes(p.kind)) return [];
     const one = p.media?.[0] ?? (p.mediaUrl ? { url: p.mediaUrl, kind: p.mediaKind } : null); if (!one?.url || (one.kind ?? p.mediaKind ?? 'image') !== 'image') return [];
     seen.add(p.id); return [{ id: p.id as string, url: abs(one.url), say: String(p.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 60) }]; }).slice(0, WALL);
 }
+/** Why the door eye shows nobody: which of the four words a visit gets that is not on its way. */
+export const noDoor = (v: { state: string; step: string | null }): 'wait' | 'working' | 'finished' | 'asked' | 'off' =>
+  v.state === 'yes' && !v.step ? 'wait' : v.state === 'yes' && v.step === 'started' ? 'working' : v.state === 'came' || v.step === 'ended' ? 'finished' : v.state === 'asked' || v.state === 'search' ? 'asked' : 'off';
 /** The things of a drawn evening, as the page numbers them. */
 export const nightList = (val: unknown): number[] => (typeof val === 'string' ? val.split(',').map(Number).filter(n => Number.isInteger(n) && n >= 0 && n < 8).slice(0, 6) : []);
 /** How lively each part is, made short enough for the page: the loudest of each step stays. */

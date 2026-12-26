@@ -49,6 +49,7 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
     { route: 'Scheduled', label: 'Scheduled', sub: 'Posts set to go live later', icon: 'clock' },
     { route: 'Saved', label: 'Saved', sub: 'Stacks and quick-saved posts', icon: 'bookmark' },
     { route: 'LoveTrail', label: 'Love Trail', sub: 'Everything you reacted to', icon: 'heart' },
+    { route: 'MyAvatar', label: 'My avatar', sub: 'A drawn you, and a 3D head', icon: 'user', needs: 'myAvatar' },
     { route: 'KolamMaker', label: 'Kolam', sub: 'A new one each time, or the one of your name', icon: 'star', needs: 'kolamMaker' },
     { route: 'BeatMaker', label: 'Beat maker', sub: 'Tap squares, make a loop, send it to a friend', icon: 'music', needs: 'beatMaker' },
     { route: 'GameMaker', label: 'Game maker', sub: 'Your own small game in one minute', icon: 'trophy', needs: 'gameMaker' },

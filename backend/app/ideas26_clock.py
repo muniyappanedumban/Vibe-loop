@@ -2,8 +2,9 @@
 import importlib, logging
 
 log = logging.getLogger("vibeloop")
+from .avatar_keys import CLOCK as MINE
 from .engines26 import CLOCK
-PARTS = ("near_now", "town_ask", "town_needs", "family_care", *CLOCK)
+PARTS = ("near_now", "town_ask", "town_needs", "family_care", *CLOCK, *MINE)
 
 
 def once(db) -> dict:

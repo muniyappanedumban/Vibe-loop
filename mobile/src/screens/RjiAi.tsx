@@ -42,7 +42,7 @@ import React, { useEffect, useState } from 'react';
 import { isDefault } from '../lib/assistantLabel';
 import { useAssistant } from '../lib/useAssistant';
 import { inkOn } from '../lib/contrast';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { OpenInPlayer } from '../components/OpenInPlayer';
 import { Share, View, ScrollView, Linking, Platform } from 'react-native';
 import { syncAlways, setupNow, modelReady } from '../lib/rjiAlways';
@@ -641,6 +641,7 @@ export function RjiStudio() {
   const on = useConfig(x => (x.cfg.features as any).rji === true && (x.cfg.features as any).rjiStudio === true); const k = useSky(); const fx = useConfig(x => (x.cfg.features as any).videoRender === true); const { toast, show } = useToast(); const navigation = useNavigation<any>();
   const [cap, setCap] = useState<StudioCap | null>(null); const [clips, setClips] = useState<Clip[] | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [photo, setPhoto] = useState<string | null>(null); const [script, setScript] = useState(''); const [likeness, setLikeness] = useState(false); const [character, setCharacter] = useState(false);
+  const given = (useRoute<any>().params ?? {}) as { photoUrl?: string; character?: boolean }; useEffect(() => { if (typeof given.photoUrl === 'string' && given.photoUrl) { setPhoto(given.photoUrl); setCharacter(given.character === true); } }, [given.photoUrl]);      // from My avatar: the person still says yes to the rest
   const load = () => Promise.all([call<StudioCap>('GET', '/rji/studio/capabilities'), call<{ items: Clip[] }>('GET', '/rji/studio/jobs')]).then(([c, j]) => { setCap(c); setClips(j.items); }).catch(e => setErr(e?.message ?? $t('app.screens.RjiAi.fb31', 'Could not load')));
   useEffect(() => { if (on) load(); }, [on]);
   const pick = async () => { try { const m = await pickMedia('gallery', 'images'); if (!m) return; setBusy(true); const up = await uploadMedia(m.uri, m.mime, m.name); setPhoto(up.url); } catch (e: any) { setErr(e?.message ?? $t('app.screens.RjiAi.fb32', 'Not uploaded')); } finally { setBusy(false); } };

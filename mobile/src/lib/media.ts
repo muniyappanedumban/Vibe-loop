@@ -68,7 +68,8 @@ export async function pickMany(source: 'gallery' | 'camera', o: PickOpts = {}): 
   const ready = tool ? await smaller(got, tool, q, $t('app.lib.media.photo_not_opened', 'This photo is too big or damaged, so it can’t be opened on this phone. Try a smaller one.'), u => { try { new File(u).delete(); } catch {} }) : got;
   const vtool: VideoShrinker | null = Platform.OS === 'android' && !o.original && (useConfig.getState().cfg.features as any)?.videoShrink === true ? requireOptionalNativeModule('VlVideo') : null;   // M09, OFF; no part in the build = as picked
   const sent = vtool ? await smallerVideos(ready, vtool, u => { try { new File(u).delete(); } catch {} }) : ready;
-  return sent.map(a => ({ ...toPicked(a, maxVid, maxBytes), ...(film ? { film } : {}) }));
+  try { return sent.map(a => ({ ...toPicked(a, maxVid, maxBytes), ...(film ? { film } : {}) })); }
+  catch (e) { if (Platform.OS !== 'web') for (const u of [...sent.map(a => a.uri), film]) if (u?.includes('/ImagePicker/')) try { new File(u).delete(); } catch { /* gone */ } throw e; }      // refused (too big, too long): nobody gets the copies, so they don't stay
 }
 
 /** The film of one picked photo as a file of its own, or undefined: an iPhone hands it over, an Android phone keeps it at the end of the photo. */

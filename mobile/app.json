@@ -189,6 +189,270 @@
               "foregroundImage": "./assets/icon-sunrise-foreground.png",
               "backgroundColor": "#2F6BFF"
             }
+          },
+          {
+            "name": "Baisakhi",
+            "ios": "./assets/icon-baisakhi.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundImage": "./assets/festival/baisakhi.jpg"
+            }
+          },
+          {
+            "name": "Bathukamma",
+            "ios": "./assets/icon-bathukamma.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundImage": "./assets/festival/bathukamma.jpg"
+            }
+          },
+          {
+            "name": "Bihu",
+            "ios": "./assets/icon-bihu.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundImage": "./assets/festival/bihu.jpg"
+            }
+          },
+          {
+            "name": "ChapcharKut",
+            "ios": "./assets/icon-chapcharkut.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundImage": "./assets/festival/chapcharkut.jpg"
+            }
+          },
+          {
+            "name": "Chhath",
+            "ios": "./assets/icon-chhath.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundImage": "./assets/festival/chhath.jpg"
+            }
+          },
+          {
+            "name": "DurgaPuja",
+            "ios": "./assets/icon-durgapuja.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundImage": "./assets/festival/durgapuja.jpg"
+            }
+          },
+          {
+            "name": "Easter",
+            "ios": "./assets/icon-easter.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundImage": "./assets/festival/easter.jpg"
+            }
+          },
+          {
+            "name": "GaneshChaturthi",
+            "ios": "./assets/icon-ganeshchaturthi.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundImage": "./assets/festival/ganeshchaturthi.jpg"
+            }
+          },
+          {
+            "name": "Gangaur",
+            "ios": "./assets/icon-gangaur.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundImage": "./assets/festival/gangaur.jpg"
+            }
+          },
+          {
+            "name": "GudiPadwa",
+            "ios": "./assets/icon-gudipadwa.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundImage": "./assets/festival/gudipadwa.jpg"
+            }
+          },
+          {
+            "name": "Gurpurab",
+            "ios": "./assets/icon-gurpurab.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundImage": "./assets/festival/gurpurab.jpg"
+            }
+          },
+          {
+            "name": "Harela",
+            "ios": "./assets/icon-harela.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundImage": "./assets/festival/harela.jpg"
+            }
+          },
+          {
+            "name": "Hornbill",
+            "ios": "./assets/icon-hornbill.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundImage": "./assets/festival/hornbill.jpg"
+            }
+          },
+          {
+            "name": "Karthigai",
+            "ios": "./assets/icon-karthigai.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundImage": "./assets/festival/karthigai.jpg"
+            }
+          },
+          {
+            "name": "Lohri",
+            "ios": "./assets/icon-lohri.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundImage": "./assets/festival/lohri.jpg"
+            }
+          },
+          {
+            "name": "Losar",
+            "ios": "./assets/icon-losar.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundImage": "./assets/festival/losar.jpg"
+            }
+          },
+          {
+            "name": "Lotus",
+            "ios": "./assets/icon-lotus.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundImage": "./assets/festival/lotus.jpg"
+            }
+          },
+          {
+            "name": "Navratri",
+            "ios": "./assets/icon-navratri.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundImage": "./assets/festival/navratri.jpg"
+            }
+          },
+          {
+            "name": "NewYear",
+            "ios": "./assets/icon-newyear.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundImage": "./assets/festival/newyear.jpg"
+            }
+          },
+          {
+            "name": "Nuakhai",
+            "ios": "./assets/icon-nuakhai.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundImage": "./assets/festival/nuakhai.jpg"
+            }
+          },
+          {
+            "name": "PoilaBoishakh",
+            "ios": "./assets/icon-poilaboishakh.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundImage": "./assets/festival/poilaboishakh.jpg"
+            }
+          },
+          {
+            "name": "Puthandu",
+            "ios": "./assets/icon-puthandu.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundImage": "./assets/festival/puthandu.jpg"
+            }
+          },
+          {
+            "name": "Raja",
+            "ios": "./assets/icon-raja.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundImage": "./assets/festival/raja.jpg"
+            }
+          },
+          {
+            "name": "Rajyotsava",
+            "ios": "./assets/icon-rajyotsava.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundImage": "./assets/festival/rajyotsava.jpg"
+            }
+          },
+          {
+            "name": "Rakhi",
+            "ios": "./assets/icon-rakhi.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundImage": "./assets/festival/rakhi.jpg"
+            }
+          },
+          {
+            "name": "RathYatra",
+            "ios": "./assets/icon-rathyatra.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundImage": "./assets/festival/rathyatra.jpg"
+            }
+          },
+          {
+            "name": "Sankranti",
+            "ios": "./assets/icon-sankranti.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundImage": "./assets/festival/sankranti.jpg"
+            }
+          },
+          {
+            "name": "Sarhul",
+            "ios": "./assets/icon-sarhul.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundImage": "./assets/festival/sarhul.jpg"
+            }
+          },
+          {
+            "name": "Teej",
+            "ios": "./assets/icon-teej.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundImage": "./assets/festival/teej.jpg"
+            }
+          },
+          {
+            "name": "Nationalday",
+            "ios": "./assets/icon-nationalday.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundImage": "./assets/festival/nationalday.jpg"
+            }
+          },
+          {
+            "name": "Ugadi",
+            "ios": "./assets/icon-ugadi.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundImage": "./assets/festival/ugadi.jpg"
+            }
+          },
+          {
+            "name": "Vishu",
+            "ios": "./assets/icon-vishu.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundImage": "./assets/festival/vishu.jpg"
+            }
+          },
+          {
+            "name": "Wangala",
+            "ios": "./assets/icon-wangala.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundImage": "./assets/festival/wangala.jpg"
+            }
           }
         ]
       ]

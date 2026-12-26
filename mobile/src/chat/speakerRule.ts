@@ -4,3 +4,7 @@ export function loudest(levels: [string, number][]): string | null {
   let best: [string, number] | null = null; for (const l of levels) if (l[1] >= SPEAKING && (!best || l[1] > best[1])) best = l;
   return best ? best[0] : null;
 }
+/** Round table (live engine roundTable, OFF): the same with my own microphone. A level that can't be read is null; then it is not sure that nobody speaks. */
+export function tableSpeaker(others: [string, number][], me: string, own: number | null, muted: boolean): { by: string | null; sure: boolean } {
+  return { by: loudest(muted || own === null ? others : [...others, [me, own]]), sure: muted || own !== null };
+}
