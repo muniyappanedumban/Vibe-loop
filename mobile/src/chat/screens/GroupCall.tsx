@@ -104,7 +104,7 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
   useEffect(() => { const off = onEvent('call.group.stage', ev => { if (ev.callId === callId.current) { setStage({ on: ev.on, speakers: ev.speakers }); loadRoom(); } }); return () => { off(); }; }, []);
   const tableOn = useSwitch('roundTable') && media === 'audio', [table, setTable] = useState(false);      // the round table look (OFF)
   // Hangout (OFF): one floor, a voice is as loud as its person is near. walk = where I stand; null = never walked in this call, so nothing about it is told
-  const hangOn = useSwitch('hangout') && media === 'audio', [hang, setHang] = useState(false), [walk, setWalk] = useState<At | null>(null), walkRef = useRef<At | null>(null), hung = useRef(false); if (hang) hung.current = true;
+  const hangOn = useSwitch('hangout') && media === 'audio', [hang, setHang] = useState(prm.hang === true), [walk, setWalk] = useState<At | null>(null), walkRef = useRef<At | null>(null), hung = useRef(false); if (hang) hung.current = true;
   const teller = useRef<ReturnType<typeof sender> | null>(null); teller.current ??= sender(a => tell({ at: a })); useEffect(() => () => teller.current?.stop(), []);
   const walkTo = (a: At) => { walkRef.current = a; setWalk(a); teller.current!.put(a); };
   const roomOn = useSwitch('audioRoomPlus') && media === 'audio';      // the audio room look (OFF)

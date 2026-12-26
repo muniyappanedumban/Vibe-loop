@@ -27,6 +27,10 @@ test('walking tells the others at most five times a second, and always the last 
   s.put([13, 20]); s.stop(); await new Promise(r => setTimeout(r, 40)); assert.equal(got.length, 2);
 });
 test('five places, one after the other', () => { let p: any = 'night'; const seen = new Set<string>(); for (let i = 0; i < 5; i++) { seen.add(p); p = nextPlace(p); } assert.equal(p, 'night'); assert.equal(seen.size, Object.keys(PLACES).length); });
+test('the door on the home: only calls of chats that are not hidden, opened by a tap, nothing joined before', () => {
+  const d = src('chat/HangDoor.tsx'); assert.match(d, /vault \? list\.find\(x => shown\(x\.convId\)\) : undefined/); assert.match(d, /hang = useSwitch\('hangout'\), calls = useSwitch\('groupCalls'\); return hang && calls \?/); assert.doesNotMatch(d, /rtSend|setInterval\(ask, [1-9]_/);
+  assert.match(src('chat/screens/GroupCall.tsx'), /useState\(prm\.hang === true\)/);
+});
 test('one call, another view: off = the call as it was, and leaving the floor gives every voice its loudness back', () => {
   const g = src('chat/screens/GroupCall.tsx'); assert.match(g, /const hangOn = useSwitch\('hangout'\) && media === 'audio'/); assert.match(g, /: hung\.current \? 1 : undefined\)/);
   assert.doesNotMatch(src('chat/HangFloor.tsx'), /RTCPeerConnection|rtSend/); assert.match(src('chat/HangFloor.tsx'), /not private/);

@@ -5606,6 +5606,27 @@
   "place": "Hush",
   "status": "development"
  },
+ "msgMarksLoop": {
+  "name": "Status style: the loop",
+  "purpose": "Half a ring when sent, the open ring of the logo when delivered; it closes round a small sun when seen.",
+  "category": "future",
+  "place": "Hush",
+  "status": "development"
+ },
+ "chainFilm": {
+  "name": "Chain film",
+  "purpose": "A story chain plays as one film: each friend is one piece of a ring, with pause, replay and a tap to a friend's part. Needs story chains.",
+  "category": "future",
+  "place": "Glow",
+  "status": "development"
+ },
+ "allPages": {
+  "name": "All of LoopVib",
+  "purpose": "One page from the menu: a ring with the open parts of the app, the pages of each, and a search over every page. Closed pages are not shown.",
+  "category": "future",
+  "place": "LoopVib",
+  "status": "development"
+ },
  "fiveFeels": {
   "name": "Five feelings",
   "purpose": "A like as before; held a moment it offers Obsessed, Iconic, Crying, Calm and Unreal. The number of likes stays one number.",
