@@ -439,4 +439,6 @@ def loop(stop) -> None:
             with SessionLocal() as db: lift_sweep(db)
             from .lift_chat import alerts as lift_alerts
             with SessionLocal() as db: lift_alerts(db)
+            from .bookings_all import sweep as booking_sweep
+            with SessionLocal() as db: booking_sweep(db)
         except Exception: log.exception("shop clock")
