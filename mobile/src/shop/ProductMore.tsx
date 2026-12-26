@@ -40,7 +40,7 @@ export function ProductMore({ id, product }: { id: string; product: string }) {
       <Text style={T.small}>{$t(K + 'hours_note', 'Empty: whenever the store is open.')}</Text></Card></Section> : null}
     {m.editions ? <Section title={$t(K + 'edition', 'Special edition')}><Card>
       <Field label={$t(K + 'first_day', 'On sale from')} value={from} placeholder="2026-12-24 10:00" onChangeText={setFrom} maxLength={16} />
-      <Field label={$t(K + 'pieces', 'How many were made')} value={n} keyboardType="number-pad" onChangeText={x => setN(x.replace(/\D/g, '').slice(0, 7))} />
+      <Field label={$t(K + 'pieces_made', 'How many were made')} value={n} keyboardType="number-pad" onChangeText={x => setN(x.replace(/\D/g, '').slice(0, 7))} />
       {m.ours ? <Field label={$t(K + 'only', 'Only for these groups')} value={only} placeholder="list:friends" onChangeText={setOnly} /> : null}
       <Text style={T.small}>{$t(K + 'edition_note', 'People can ask to be told on the first day. What is left to sell is the stock.')}</Text></Card></Section> : null}
     <Btn kind="ghost" style={{ marginTop: S.md }} title={$t(K + 'more_save', 'Save choices and edition')} disabled={busy} onPress={save} />{toast}</View>;

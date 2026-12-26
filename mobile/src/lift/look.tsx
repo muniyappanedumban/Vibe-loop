@@ -59,7 +59,7 @@ export const shadow: ViewStyle = Platform.select({ web: { boxShadow: '0 10px 28p
 
 /** The code to say to the driver, one big tile for each digit. */
 export function CodeTiles({ code }: { code: string }) {
-  return <View accessible accessibilityLabel={`${$t('app.lift.code', 'Code')} ${code.split('').join(' ')}`} style={{ flexDirection: 'row', gap: 10, justifyContent: 'center' }}>{code.split('').map((d, i) => <View key={i} style={{ width: 56, height: 64, borderRadius: 18, backgroundColor: C.track, alignItems: 'center', justifyContent: 'center' }}><Text style={serif(32)}>{d}</Text></View>)}</View>;
+  return <View accessible accessibilityLabel={`${$t('app.lift.code_word', 'Code')} ${code.split('').join(' ')}`} style={{ flexDirection: 'row', gap: 10, justifyContent: 'center' }}>{code.split('').map((d, i) => <View key={i} style={{ width: 56, height: 64, borderRadius: 18, backgroundColor: C.track, alignItems: 'center', justifyContent: 'center' }}><Text style={serif(32)}>{d}</Text></View>)}</View>;
 }
 
 /** The coral-to-violet bar of a trip that is on its way; the vehicle glides along it. */

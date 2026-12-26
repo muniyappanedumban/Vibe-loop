@@ -221,7 +221,7 @@ const GROUPS: [string, [string, string][]][] = [
 ];
 
 /** The texts of the "RAJI is listening" notice, and where "Hello RAJI" opens. */
-export const alwaysText = (nav: { navigate: (r: string) => void }) => ({ title: $t('app.screens.RjiSettings.listening', 'RAJI is listening'), body: $t('app.screens.RjiSettings.listeningsub', 'Say “Hello RAJI”. Only these words are heard.'), stop: $t('app.screens.RjiSettings.stop', 'Stop'), onWake: () => nav.navigate('RajiAsk') });
+export const alwaysText = (nav: { navigate: (r: string) => void }) => ({ title: $t('app.screens.RjiSettings.listening', 'RAJI is listening'), body: $t('app.screens.RjiSettings.listeningsub', 'Say “Hello RAJI”. Only these words are heard.'), stop: $t('app.screens.RjiSettings.stop_now', 'Stop'), onWake: () => nav.navigate('RajiAsk') });
 
 const TABS: ['main' | 'voice' | 'language' | 'approvals', string][] = [['main', 'Main'], ['voice', 'Voice'], ['language', 'Language'], ['approvals', 'What RAJI may do']];
 /** The person's own switch for RAJI 1.0 questions. It was on the RAJI 1.0 page; the RAJI home has no room for it. */

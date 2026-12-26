@@ -38,7 +38,7 @@ export function AllBusiness({ navigation }: any) {
   const nearMe = async () => { try { const p = (await askPlace(Location)).granted ? await placeNow(Location as any) : null; if (!p) { show($t(K + 'no_place', 'LoopVib may not use your place. Choose a district or a PIN code.'), 'err'); return; } near(p, km); } catch (x) { show(failed(x), 'err'); } };
   const go = (i: Item) => { setOpen(null); navigation.navigate(i.type === 'store' ? 'ShopStorePage' : 'CompanyPage', { id: i.type === 'place' ? i.claimed?.id : i.id }); };
   const title = $t(K + 'title', 'All businesses');
-  if (!on) return <Screen><Header title={title} /><LoadState empty={$t('app.shop.part_off', 'This part is off.')} /></Screen>;
+  if (!on) return <Screen><Header title={title} /><LoadState empty={$t('app.shop.part_off', 'This part is turned off.')} /></Screen>;
   return <View style={{ flex: 1 }}><Screen onRefresh={() => load()}><Header title={title} sub={place || d?.where || $t(K + 'sub', 'Shops, food, stays, health and more')} />
     <Card><View style={wrap}><Btn small title={$t(K + 'near_me', 'Near me')} onPress={nearMe} />{here ? [1, 2, 5, 10, 25].map(k => <Chip key={k} label={`${k} km`} active={km === k && at.startsWith('lat')} onPress={() => near(here, k)} />) : null}</View>
       <View style={gap}><Field label={$t(K + 'pin', 'PIN code')} value={pin} onChangeText={v => { const x = v.replace(/\D/g, ''); setPin(x); if (x.length === 6) { setPlace(''); setHere(null); setAt(`pin=${x}`); } }} keyboardType="number-pad" maxLength={6} /></View>

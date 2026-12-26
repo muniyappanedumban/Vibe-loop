@@ -69,7 +69,7 @@ function Schedule({ kit }: { kit: Kit }) {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 }}>{mine.map(s => <Chip key={s.id} label={s.name} active={skill === s.id} onPress={() => setSkill(s.id)} />)}</View>
       <Field label={tr('sch_hour', 'Hour, 0 to 23 (India time)')} value={hour} onChangeText={setHour} keyboardType="number-pad" />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 }}>{DAYS.map((n, i) => <Chip key={n} label={tr(`d${i}`, n)} active={days.includes(i)} onPress={() => setDays(x => x.includes(i) ? x.filter(y => y !== i) : [...x, i])} />)}</View>
-      <Btn title={tr('sch_save', 'Save time')} disabled={busy || !ok} onPress={() => run(call('PUT', '/raji/schedule', { skill, hour: h, days }).then(() => { show(tr('saved', 'Saved')); load(); }))} />
+      <Btn title={tr('sch_save', 'Save time')} disabled={busy || !ok} onPress={() => run(call('PUT', '/raji/schedule', { skill, hour: h, days }).then(() => { show(tr('saved_all', 'Saved')); load(); }))} />
       <Text style={[T.tiny, { color: k.soft, marginTop: 8 }]}>{tr('sch_note', 'The result waits here and in your notices. Nothing is sent.')}</Text></Card>
     {d?.items.length ? <Card><H k={k} t={tr('sch_list', 'TIMES')} />{d.items.map(p => <Row key={p.id} title={p.name} sub={`${String(p.hour).padStart(2, '0')}:00 · ${p.days.map((i: number) => tr(`d${i}`, DAYS[i])).join(' ')}`}
       right={<Btn small kind="ghost" title={tr('remove', 'Remove')} disabled={busy} onPress={() => run(call('DELETE', `/raji/schedule/${p.id}`).then(load))} />} />)}</Card> : null}
