@@ -68,7 +68,8 @@ function Start({ upis, slots, own, live, write, go }: P) {
   const left = steps.filter(x => !x[2]).length;
   return <div className="grid"><Card title="Get paid in five steps" extra={<Pill tone={left ? 'amber' : 'mint'}>{left ? `${left} to do` : 'Everything is ready'}</Pill>}>
     <ol className="paysteps">{steps.map(([name, note, done, act], i) => <li key={name}><span className={done ? 'done' : ''} aria-hidden>{i + 1}</span><div className="grow"><b>{name}</b><small>{note}</small></div><Pill tone={done ? 'mint' : 'gray'}>{done ? 'Done' : 'To do'}</Pill><div className="act">{act}</div></li>)}</ol>
-    {a.msg ? <p className="note" role="status">{a.msg}</p> : null}</Card></div>;
+    {a.msg ? <p className="note" role="status">{a.msg}</p> : null}</Card>
+    <PayReady /></div>;
 }
 
 // ---------------------------------------------------------------- my UPI IDs

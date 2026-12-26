@@ -7,8 +7,7 @@ import { Off, SwitchHere } from '../TurnOn';
 import { KINDS, WHO, amountWords, dayMs, hundredths, indiaMonth, missing, optional, rupees } from '../incomeDesk';
 import { WorkLine, useUrgentFirst } from './WorkMeta';
 import { dueFromDay } from '../workMeta';
-import { GroupPick, useKinds } from './GroupPick';
-import { groupWords } from '../groupPick';
+import { GroupPick, useGroupWords } from './GroupPick';
 
 type Rules = { dayMax: number | null; monthMax: number | null; first: 'ads' | 'views'; pay: 'views' | 'minutes'; countedTo?: string; sources: { key: string; name: string; switch: string }[] };
 type Budget = { name: string; title: string; source: string; total: number; spent: number; from: number | null; to: number | null };
@@ -56,10 +55,10 @@ function Budgets({ q, sources }: { q: { data: { items: Budget[] } | null; error:
 }
 
 function Rates({ q, sources }: { q: { data: { items: Rate[] } | null; error: string | null; reload: () => void }; sources: Rules['sources'] }) {
-  const { Pill } = KIT; const s = useSend(q.reload); const kinds = useKinds(!!q.data?.items.some(x => x.who === 'group')).data?.items ?? []; const none = { source: 'views', who: 'everyone', whoId: '', kind: 'any', category: '', amount: '', from: '', reason: '' }; const [f, setF] = useState(none), [old, setOld] = useState(false), [end, setEnd] = useState<string | null>(null), [why, setWhy] = useState(''); const amount = hundredths(f.amount);
+  const { Pill } = KIT; const s = useSend(q.reload); const inWords = useGroupWords((q.data?.items ?? []).filter(x => x.who === 'group').map(x => x.whoId)); const none = { source: 'views', who: 'everyone', whoId: '', kind: 'any', category: '', amount: '', from: '', reason: '' }; const [f, setF] = useState(none), [old, setOld] = useState(false), [end, setEnd] = useState<string | null>(null), [why, setWhy] = useState(''); const amount = hundredths(f.amount);
   return <Part q={q} title="Amounts">{r => <><p className="small muted">The closest one counts: a campaign, a person, a level, a plan, a state, then everyone. An amount never begins in the past; for views it begins with the next day in India.</p>
     {r.items.filter(x => old || x.state !== 'ended').map(x => <div key={x.id} className="frow"><div className="grow"><b>{sources.find(y => y.key === x.source)?.name ?? x.source}: {amountWords(x.source, x.amount)}</b> <Pill tone={x.state === 'now' ? 'violet' : 'gray'}>{x.state === 'now' ? 'now' : x.state === 'coming' ? 'coming' : 'ended'}</Pill>
-      <div className="small">{name(WHO, x.who)} {x.who === 'group' ? groupWords(x.whoId, kinds) : x.whoId} · {name(KINDS, x.kind)}{x.category ? ` · ${x.category}` : ''} · version {x.version} · {when(x.from)}{x.to ? ` to ${when(x.to)}` : ''}</div><div className="small muted">{x.reason} · asked by {x.by}, agreed by {x.approvedBy}</div>
+      <div className="small">{name(WHO, x.who)} {x.who === 'group' ? inWords(x.whoId) : x.whoId} · {name(KINDS, x.kind)}{x.category ? ` · ${x.category}` : ''} · version {x.version} · {when(x.from)}{x.to ? ` to ${when(x.to)}` : ''}</div><div className="small muted">{x.reason} · asked by {x.by}, agreed by {x.approvedBy}</div>
       {end === x.id ? <div className="row"><input aria-label="Reason to end it" placeholder="Reason" value={why} onChange={e => setWhy(e.target.value)} /><button className="btn sm" disabled={s.busy || why.trim().length < 5} onClick={async () => { if (await s.send(`/admin/income/rates/${x.id}/end`, 'POST', { reason: why })) { setEnd(null); setWhy(''); } }}>Send for approval</button><button className="btn sm" onClick={() => setEnd(null)}>Back</button></div> : null}</div>
       {x.state !== 'ended' && end !== x.id ? <button className="btn sm" onClick={() => { setEnd(x.id); setWhy(''); }}>End</button> : null}</div>)}
     {!r.items.length ? <p className="small muted">No amount yet. Nothing is earned.</p> : <button className="btn sm" onClick={() => setOld(!old)}>{old ? 'Hide ended ones' : 'Show ended ones'}</button>}

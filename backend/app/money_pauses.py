@@ -54,7 +54,11 @@ def _f(db: Session, u, flag: str) -> bool:
 def shown(db: Session, u: M.User | None, kind: str) -> bool:
     """The one answer: may this person see and begin this kind of payment now? Also no when no way to pay is left for it."""
     from . import pay_methods as PM
-    return kind in KINDS and _f(db, u, MAIN) and _f(db, u, f"pay_{kind}") and bool(PM.ways(db, kind))
+    return kind in KINDS and _f(db, u, MAIN) and _f(db, u, f"pay_{kind}") and bool(PM.ways(db, kind)) and not _stopped(db)
+
+def _stopped(db: Session) -> bool:
+    from .pay_direct import stopped
+    return stopped(db)
 
 def check_shown(db: Session, u: M.User | None, kind: str) -> None:
     if not shown(db, u, kind):
@@ -82,7 +86,7 @@ def check_sees(db: Session, u: M.User, item: str) -> None:
 
 class _Once:
     """The money settings read once for all kinds: the start-up call of the app made about 200 small reads before (load check, 26 Dec). Everything else goes to the real session."""
-    KEYS = ("modes", "direct", "direct_next", "methods", "settings", "payTimes", "subs", "cash", "see")
+    KEYS = ("modes", "direct", "direct_next", "methods", "settings", "payTimes", "subs", "cash", "see", "goLive")
 
     def __init__(self, db: Session):
         from sqlalchemy import select
@@ -98,8 +102,9 @@ class _Once:
 def public(db: Session, u: M.User | None) -> dict:
     """/app-config "pay". What isn't in a list is not shown at all: no price, no button, no promise."""
     from . import money_limits as ML, pay_methods as PM
+    from .pay_open import hidden
     if not _f(db, u, MAIN): return {"shown": [], "minutes": {}, "ways": {}, "cash": [], "see": [k for k in SEE if _see(db)[k]], "own": []}      # the usual case today: nothing to look up for each kind
-    db = _Once(db); ks = [k for k in KINDS if shown(db, u, k)]; most = cash_most(db); every = PM.ways(db)
+    db = _Once(db); ks = [k for k in KINDS if shown(db, u, k)]; no = hidden(db) if ks else set(); ks = [k for k in ks if k not in no]; most = cash_most(db); every = PM.ways(db)
     return {"shown": ks, "minutes": {k: ML.times(db, k)["page"] for k in ks}, "ways": {k: w for k in ks if (w := PM.ways(db, k)) != every},
             "cash": [{"what": k, "most": most[k]} for k in CASH if cash(db, u, k)], "see": [k for k in SEE if sees(db, u, k)], "own": [k for k in ks if _own(db, u, k)]}      # own: paid to the company's UPI ID, so no card or netbanking is promised
 

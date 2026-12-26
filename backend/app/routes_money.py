@@ -145,6 +145,7 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
     from . import money_next; money_next.check_pause_day(db, u, kind); money_next.check_self(db, u, amount)   # vl5 next phase: pause days, own freeze/limit (all OFF)
     from . import pay_direct      # owner 21 Dec: the admin may send this kind to the company's own UPI ID (payDirectUpi, OFF): no gateway then
     if pay_direct.mode(db, u, kind) == "direct":
+        gate(db, u, "money")      # the main money switch holds for our own UPI ID as for a gateway
         money_pauses.check_shown(db, u, kind); return pay_direct.start(db, u, kind=kind, ref_id=ref_id, creator_id=creator_id, amount=amount, currency=currency, note=note, on_created=on_created)
     from .providers.adapters import ADAPTERS
     if provider and provider not in ADAPTERS: raise HTTPException(400, "Unknown payment gateway")   # a name no gateway has is refused, never swapped (test_pay_order_safety)
@@ -519,13 +520,17 @@ def ad_revenue(db: Session) -> int:
     return int(db.scalar(select(func.coalesce(func.sum(L.LedgerEntry.net), 0)).where(L.LedgerEntry.account == "platform", L.LedgerEntry.note.startswith("campaign "))) or 0)
 
 # ---------- admin ----------
+def _flags_now(db: Session) -> dict:
+    """The money switches as they are. They are also changed elsewhere (Activate, the switch desk): the copy kept with these settings must not put an old answer back when somebody saves the fee."""
+    s, f = settings(db), (R.layers(db).get("base") or {}).get("features") or {}; return {k: bool(f.get(k, s[k])) for k in FLAGS}
+
 @router.get("/admin/money/settings")
-def get_settings(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return {**money_limits.DEFAULTS, **settings(db)}      # the times and limits too, so staff see what applies
+def get_settings(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return {**money_limits.DEFAULTS, **settings(db), **_flags_now(db)}      # the times and limits too, so staff see what applies
 
 @router.put("/admin/money/settings")
 def put_settings(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     from .settings_guard import hold_settings; hold_settings(db)      # onto the settings as they are now, not as they were when this request began
-    s = settings(db); before = dict(s); b = dict(b); reason = str(b.pop("reason", "") or "").strip()[:300]
+    s = {**settings(db), **_flags_now(db)}; before = dict(s); b = dict(b); reason = str(b.pop("reason", "") or "").strip()[:300]
     changes = {k: (s.get(k), v) for k, v in b.items() if s.get(k) != v}
     if "ads" in changes and len(reason) < 5: raise HTTPException(400, "Turning ads on or off needs a reason (≥ 5 characters)")  # A13 master kill switch
     for k, v in b.items():

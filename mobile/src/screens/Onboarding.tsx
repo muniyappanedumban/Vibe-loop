@@ -1,3 +1,4 @@
+import { DoorTop } from '../components/DoorTop';
 import { rowAt, pageX } from '../lib/rtl';
 import { vfs, vsp } from '../theme/tokens';
 import { LightStatusBar } from '../components/LightStatusBar';
@@ -114,6 +115,7 @@ function OnboardingInner({ navigation }: any) {
       <ScrollView ref={ref} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={e => setI(Math.round(rowAt(e.nativeEvent) / width))} onLayout={e => setPageH(e.nativeEvent.layout.height)} style={{ flex: 1 }}>
         {SLIDES.map((sl, n) => { const art = <Ev motionKey="both.intro_tiles_fan" kind="pop" when={n === i && sl.key === 'glow'}><Ev motionKey="both.intro_bubbles" kind="pop" when={n === i && sl.key === 'hush'}><Art k={sl.key} on={n === i} /></Ev></Ev>; return (
           <ScrollView key={sl.key} style={[{ width }, pageH ? { height: pageH } : null]} contentContainerStyle={{ paddingHorizontal: Math.max(22, (width - 720) / 2), paddingBottom: vsp(20) }}>{/* a fixed page height so the text scrolls on small screens (web too); a centred column of at most 720 on tablets: side padding, which web honours */}
+            <DoorTop at={n / SLIDES.length + 0.1} who={sl.key} style={{ marginBottom: 8 }} />
             <MotionArt slot="admin.onboarding_slides" motionKey="admin.onboarding_slides" kind="slide" style={{ width: '100%', height: 180, marginBottom: 8 }} />
             {lay.copyFirst ? null : art}
             <Text style={[s.tag, mid, lay.copyFirst && { marginTop: 24 }]}>{sl.tag}</Text>

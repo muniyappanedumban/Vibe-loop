@@ -1,3 +1,4 @@
+import { tileOf } from '../theme/loopRules';
 import { useHeldTip } from '../components/ButtonTips';
 import { vfs, vsp } from '../theme/tokens';
 import { NightBand, OnBand, useNight } from './night/NightKit';
@@ -18,7 +19,7 @@ import { skyHue, noGreen } from '../theme/skylineTheme';
 import { GlassBlur } from '../theme/GlassBlur';
 import { inkOn, readOn } from '../lib/contrast';
 import { tall } from '../lib/tall';
-import { t as $t, useConfig, useFeature } from '../lib/config';
+import { t as $t, useConfig, useFeature, useSwitch } from '../lib/config';
 import { remarkFor } from '../lib/remarks';
 import { useScrollHost, ScrollHostCtx, BackToTop, TopEdge } from '../components/ScrollHost';
 import { useMotion } from '../lib/motion';
@@ -203,11 +204,11 @@ export function CChip({ label, active, onPress, icon, count }: { label: string; 
 }
 export function CRow({ icon, lead, title, sub, right, onPress, tint = CC.teal }: { icon?: ChatIconName; /** a picture in place of the icon tile */ lead?: React.ReactNode; title: string; sub?: string; right?: React.ReactNode; onPress?: () => void; tint?: string }) {
   const s = useStyles(makeS, 'chat.ui');      // R190: built from the live tokens (Skyline switch, no restart)
-  const sky = useSkyline('hush'); const rowTitle = useLexTitle(title);
+  const sky = useSkyline('hush'); const rowTitle = useLexTitle(title); const loop = useSwitch('loopLook') && tint === CC.teal;      // LoopVib look: the same full colours as the lines on Glow (components/UI.tsx)
   // R190 full rebuild (Hush): the kit's list line. Soft square icon tile, title and note on the left, chevron on the right.
   if (sky) {
     const line = (<>
-      {lead}{icon ? <View style={{ width: 40, height: 40, borderRadius: sky.radius.chip, alignItems: 'center', justifyContent: 'center', backgroundColor: tint + '1F' }}><ChatIcon name={icon} size={19} color={tint} /></View> : null}
+      {lead}{icon ? <View style={{ width: 40, height: 40, borderRadius: sky.radius.chip, alignItems: 'center', justifyContent: 'center', backgroundColor: loop ? tileOf(icon) : tint + '1F' }}><ChatIcon name={icon} size={19} color={loop ? '#0A0F1E' : tint} /></View> : null}
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={[sky.type.body, { fontWeight: '600', color: sky.c.ink, fontFamily: sky.font.body, textAlign: 'left' }]}>{rowTitle}</Text>
         {sub ? <Text style={[sky.type.small, { color: sky.c.inkSoft, fontFamily: sky.font.body, textAlign: 'left' }]} numberOfLines={PixelRatio.getFontScale() > 1.2 ? undefined : right ? 4 : 2}>{lexText(sub)}</Text> : null}

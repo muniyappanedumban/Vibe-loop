@@ -1,5 +1,6 @@
 // Redesigned sign-in (owner order, 7 Dec): phone or email, a 6-digit code, then in. Reuses today's sign-in API (requestOtp, verifyOtp).
 // Shown only while features.newAuthUI is ON. Sign-up has one engine: the full SignIn sign-up (age, name, @ID, phone and email codes), opened from "Create an account". MFA and passkeys stay in SignIn too.
+import { DoorTop } from '../components/DoorTop';
 import { sayWith } from '../lib/sayWith';
 import { vfs, vsp } from '../theme/tokens';
 import { SignInPromo } from '../components/SignInPromo';
@@ -58,10 +59,10 @@ export default function NewSignIn({ navigation }: { navigation: any }) {
     <Screen>
       {/* Brand block (approved preview): wordmark on a soft navy card; the card stays dark in both themes. */}
       {/* Colours, radius and alignment come from the chosen design (authLook, all 11 designs, light + dark). */}
-      <Ev motionKey="both.signin_bg" kind="rise"><LinearGradient colors={look.hero as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[st.brand, { borderRadius: look.heroRadius, alignItems: look.align === 'center' ? 'center' : 'flex-start' }]}>
+      <DoorTop at={step === 'id' ? 0.3 : 0.7}><Ev motionKey="both.signin_bg" kind="rise"><LinearGradient colors={look.hero as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[st.brand, { borderRadius: look.heroRadius, alignItems: look.align === 'center' ? 'center' : 'flex-start' }]}>
         <Text style={st.wordmark} accessibilityRole="header">LoopVib</Text>
         <Text style={[st.wordmarkSub, { color: C.white }]}>HUSH & GLOW</Text>
-      </LinearGradient></Ev>
+      </LinearGradient></Ev></DoorTop>
       <View style={[st.hero, { alignItems: look.align === 'center' ? 'center' : 'flex-start' }]}><Text style={st.eyebrow}>{$t('app.screens.NewSignIn.welcome', 'Welcome back')}</Text>
         <Text style={st.h1}>{step === 'id' ? $t('app.screens.NewSignIn.title', 'Sign in to LoopVib') : $t('app.screens.NewSignIn.enter_code', 'Enter the code')}</Text>
         <Text style={st.sub}>{step === 'id' ? $t('app.screens.NewSignIn.sub', 'We send a 6-digit code. No password needed.') : sayWith($t('app.screens.NewSignIn.sent_to', 'Sent to {x}'), ident)}</Text></View>
