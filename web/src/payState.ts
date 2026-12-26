@@ -9,7 +9,7 @@ const OLD: Record<string, string> = { paid: 'paid', failed: 'failed', refunded: 
 export const phaseOf = (o: Seen | null): string => o?.phase ?? (o ? OLD[o.status] ?? (o.canRetry ? 'unpaid' : 'checking') : 'checking');
 /** No answer yet: the page looks again by itself. */
 export const stillOpen = (o: Seen | null, credited: boolean): boolean => !credited && OPEN.includes(phaseOf(o));
-export const startsAgain = (o: Seen | null): boolean => ['late', 'failed', 'expired', 'cancelled'].includes(phaseOf(o));
+export const startsAgain = (o: Seen | null): boolean => ['late', 'failed', 'expired', 'cancelled', 'owed'].includes(phaseOf(o));
 /** Our own UPI ID: the code to pay, or the form to send the right number again. */
 export const upiToPay = (o: Seen | null): boolean => !!o?.direct?.intent && ['unpaid', 'utr_refused'].includes(phaseOf(o));
 

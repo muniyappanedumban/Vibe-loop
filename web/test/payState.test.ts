@@ -6,10 +6,10 @@ import { whyNoFile } from '../src/fileSay.ts';
 const read = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8');
 const rs = (p: number) => `₹${p / 100}`;
 const o = (x: Partial<Seen>): Seen => ({ id: 'or_1', kind: 'ad_topup', status: 'pending', amount: 50000, ...x });
-const OPEN = ['unpaid', 'checking', 'utr', 'utr_refused', 'late', 'unsure'], AGAIN = ['late', 'failed', 'expired', 'cancelled'], PAID = ['paid', 'part_back', 'back', 'taken_back'];
+const OPEN = ['unpaid', 'checking', 'utr', 'utr_refused', 'late', 'unsure'], AGAIN = ['late', 'failed', 'expired', 'cancelled', 'owed'], PAID = ['paid', 'part_back', 'back', 'taken_back'];
 
 test('every phase of the server is known: it waits, starts again, or is over', () => {
-  const py = read('../../backend/app/pay_words.py'), all = [...py.slice(py.indexOf('WORDS:'), py.indexOf('\nOVER')).matchAll(/^ {4}"(\w+)": \(/gm)].map(m => m[1]); assert.equal(all.length, 13);
+  const py = read('../../backend/app/pay_words.py'), all = [...py.slice(py.indexOf('WORDS:'), py.indexOf('\nOVER')).matchAll(/^ {4}"(\w+)": \(/gm)].map(m => m[1]); assert.equal(all.length, 14);
   assert.deepEqual([...new Set([...OPEN, ...AGAIN, ...PAID])].sort(), [...all].sort());
   for (const phase of all) { const x = o({ phase, title: 'T', say: 'S' }); assert.equal(stillOpen(x, false), OPEN.includes(phase), phase); assert.equal(startsAgain(x), AGAIN.includes(phase), phase); assert.equal(stillOpen(x, true), false, phase); }
 });

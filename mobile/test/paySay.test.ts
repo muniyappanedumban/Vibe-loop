@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { askedAmount, askedSay, lineSay, lineWord, paySay, payShort, payTitle, phaseOf, startsAgain, stillOpen, wasPaid, wentWrong, type Phase } from '../src/lib/paySay.ts';
 const src = (p: string) => readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');
 const t = (_: string, en: string) => en, rs = (p: number) => `₹${p / 100}`;
-const ALL: Phase[] = ['unpaid', 'checking', 'utr', 'utr_refused', 'late', 'unsure', 'paid', 'part_back', 'back', 'failed', 'expired', 'cancelled', 'taken_back'];
+const ALL: Phase[] = ['unpaid', 'checking', 'utr', 'utr_refused', 'late', 'unsure', 'paid', 'part_back', 'back', 'failed', 'expired', 'cancelled', 'owed', 'taken_back'];
 
 test('every phase has a heading, a short word and a sentence, with no gap left in it', () => {
   const seen = new Set<string>();
