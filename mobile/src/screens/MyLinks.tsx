@@ -10,7 +10,7 @@ import { C, S, T } from '../theme/tokens';
 import { checkLink } from '../lib/linkSafety';
 
 export function MyLinks({ navigation }: any) {
-  const { show } = useToast();
+  const { toast, show } = useToast();
   const styleOn = useFeature('linkCardStyle'), laterOn = useFeature('readLater'), shortOn = useFeature('shortLinks'), deadOn = useFeature('deadLinks'), checkOn = useFeature('rjiLinkCheck');
   const [style, setStyle] = useState<string | null>(null); const [later, setLater] = useState<any[]>([]); const [short, setShort] = useState<any[]>([]); const [dead, setDead] = useState<any[]>([]);
   const [url, setUrl] = useState('');
@@ -23,7 +23,7 @@ export function MyLinks({ navigation }: any) {
   useEffect(load, [styleOn, laterOn, shortOn, deadOn]);
   const act = async (fn: () => Promise<any>, ok: string) => { try { await fn(); show(ok); load(); } catch (e: any) { show(e.message, 'err'); } };
   const base = (require('../lib/api') as any).API_URL ?? '';
-  return <Screen>
+  return <View style={{ flex: 1 }}><Screen>
     <Header title={$t('app.screens.MyLinks.title', 'My links')} />
     <ScrollView contentContainerStyle={{ padding: S.md, gap: S.sm }}>
       {styleOn ? <Card>
@@ -68,5 +68,5 @@ export function MyLinks({ navigation }: any) {
         {dead.map(x => <Text key={x.post + x.url} style={[T.small, { marginTop: 6 }]} onPress={() => navigation.navigate('EditPost', { id: x.post })}>{x.url} · {$t('app.screens.MyLinks.fix', 'tap to edit the post')}</Text>)}
       </Card> : null}
     </ScrollView>
-  </Screen>;
+  </Screen>{toast}</View>;
 }
