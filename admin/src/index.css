@@ -657,14 +657,14 @@ nav .navfold > button em { margin-left: 0; }
 /* ===== Skyline look (Skyline check, 13 Dec). On only while the server's Skyline switch is on (main.tsx sets data-skyline).
    Glow light tokens of mobile/src/theme/skyline.ts: sky-blue canvas, blue-to-violet accent, card radius 16, no pink and no green. ===== */
 :root[data-skyline] {
-  --bg: #EAF2FF; --surface: #FFFFFF; --ink: #0E1C44; --inkSoft: #46557F; --muted: #46557F; --line: #CBDAF6;
-  --accent: #2F6BFF; --accentSoft: #DCE8FF; --accentInk: #1F4FD6; --vivid: #7C5CFF; --money: #1F56D6; --moneySoft: #E3ECFF; --danger: #C80013;
-  --violet: var(--accent); --pink: var(--vivid); --lime: var(--vivid); --mint: #1F56D6; --prism: linear-gradient(135deg, #2F6BFF, #7C5CFF);
+  --bg: #F3F6FF; --surface: #FFFFFF; --ink: #0E1838; --inkSoft: #4A557E; --muted: #4A557E; --line: #E3E8F7;
+  --accent: #2F6BFF; --accentSoft: #E6ECFF; --accentInk: #1F4FD6; --vivid: #6A4DFF; --money: #1F56D6; --moneySoft: #E3ECFF; --danger: #C80013;
+  --violet: var(--accent); --pink: var(--vivid); --lime: var(--vivid); --mint: #1F56D6; --prism: linear-gradient(135deg, #2F6BFF, #6A4DFF);
   --r1: 11px; --r2: 16px; --r3: 22px;
   font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
 }
 :root[data-skyline] h1, :root[data-skyline] h2, :root[data-skyline] h3 { font-family: Manrope, "Plus Jakarta Sans", -apple-system, system-ui, sans-serif; font-weight: 800; }
-:root[data-skyline] .top { background: rgba(234,242,255,.92); }
+:root[data-skyline] .top { background: rgba(243,246,255,.92); }
 :root[data-skyline] .card { box-shadow: 0 6px 18px rgba(20,40,110,.08); }
 :root[data-skyline] .btn.prism { box-shadow: 0 6px 16px -8px rgba(47,107,255,.6); }
 :root[data-skyline] .tabs { background: #DCE8FF; }

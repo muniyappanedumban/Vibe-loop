@@ -22,7 +22,7 @@ test('it sets and clears data-skyline on <html>', () => {
 });
 test('the colours are the Glow tokens and the app reads /app-config once for motion and Skyline', () => {
   const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
-  for (const c of ['#EAF2FF', '#2F6BFF', '#7C5CFF', '#0C1638', '#6FA8FF', '#A58BFF', '#0A0C1E']) assert.ok(css.includes(c), c);
+  for (const c of ['#F3F6FF', '#2F6BFF', '#6A4DFF', '#0B1022', '#7FA2FF', '#A38FFF', '#0A0C1E']) assert.ok(css.includes(c), c);
   const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
   assert.match(app, /then\(c => \{ applyMotion\(c\); applySkyline\(c\); \}\)/);
 });
@@ -53,4 +53,17 @@ test('Skyline success colour is blue in light, dark, auto and glass (owner: no g
     const ok = /--ok:(#[0-9A-Fa-f]{6})/.exec(l.slice(l.indexOf(sel)))?.[1]; assert.ok(ok, sel + ' sets --ok');
     const [r, g, b] = [1, 3, 5].map(i => parseInt(ok.slice(i, i + 2), 16)); assert.ok(b > g && b > r, `${sel} --ok ${ok} is blue`);
   }
+});
+
+test('one look (U27): the Ads Manager, the website and the admin panel wear the colours of the app\'s own token file', () => {
+  const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
+  const app = read('mobile/src/theme/skyline.ts').split('const GLOW')[1].split('const HUSH')[0]; const [light, dark] = [app.split('dark:')[0], app.split('dark:')[1]];
+  const c = (from: string, k: string) => new RegExp(`\\b${k}: '(#[0-9A-F]{6})'`).exec(from)![1].toLowerCase();
+  const of = (css: string, sel: string, name: string) => new RegExp(`--${name}: ?(#[0-9a-f]{6})`).exec(css.toLowerCase().split(sel)[1].split('}')[0])?.[1];
+  const web = read('web/src/index.css'), site = read('landing/src/styles/tokens.css'), panel = read('admin/src/index.css');
+  for (const [css, sel, from, names] of [
+    [web, ':root[data-skyline]{', light, { bg: 'bg', ink: 'text', inkSoft: 'muted', line: 'line', accent: 'brand', accent2: 'accent2' }], [web, ':root[data-skyline="dark"]{', dark, { bg: 'bg', surface: 'surface', ink: 'text', inkSoft: 'muted', line: 'line', accent: 'brand', accent2: 'accent2' }],
+    [site, ':root[data-skyline] {', light, { bg: 'bg', ink: 'ink', inkSoft: 'ink-soft', line: 'line', accent: 'accent', accent2: 'vl-violet-2' }], [site, ':root[data-skyline][data-theme="dark"] {', dark, { bg: 'bg', surface: 'surface', ink: 'ink', inkSoft: 'ink-soft', line: 'line', accent: 'accent' }],
+    [panel, ':root[data-skyline] {', light, { bg: 'bg', ink: 'ink', inkSoft: 'inksoft', line: 'line', accent: 'accent', accent2: 'vivid' }],
+  ] as [string, string, string, Record<string, string>][]) for (const [k, name] of Object.entries(names)) assert.equal(of(css, sel, name), c(from, k), `${sel} --${name}`);
 });
