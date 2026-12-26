@@ -91,3 +91,12 @@ test('with less motion the picture stands and the rhythm goes on; with the sound
   const v = (n: number) => ({ voices: Array.from({ length: n }, (_, i) => ({ id: 'v' + i, name: 'x', mine: false, sound: 's', pic: -1 })) }); assert.equal(engine('choir', v(3), { m: 'Warm', n: 16 }).at.demo, undefined);
   const page = readFileSync(new URL('../../backend/app/assets/live/g_craft.js', import.meta.url), 'utf8'); assert.match(page, /if\(n!==many1\)\{many1=n;master\.gain\.setTargetAtTime\(1\.1\/Math\.sqrt\(max\(1,n\)\)/);      // as loud with two voices as with twenty
 });
+test('a choice made inside the picture moves its chip under it; a cut ends only the loading of a photo', async () => {
+  const ts: any = (await import('typescript')).default, src = readFileSync(new URL('../src/components/engines/LivePhoto.tsx', import.meta.url), 'utf8'), a = src.indexOf('const on = useCallback(') + 'const on = useCallback('.length, b = src.indexOf('}, [engine, first', a) + 1; assert.ok(a > 100 && b > a);
+  const js = ts.transpileModule(`const on = ${src.slice(a, b)};`, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText, { heard, ownOf } = await import('../src/lib/liveEngines');      // the page's messages are read by the code as it is, not by its words
+  let v: Record<string, unknown> = { a: 1 }, freed = 0; const told: unknown[] = [], doing = { current: 'shot' }, own = ownOf('lampMood' as any).find((o: any) => o.t === 'enum' || o.options)!; assert.ok(own.options!.length > 1);
+  const have = { heard, ownOf, engine: 'lampMood', live: { current: true }, act: { current: (n: string, x: unknown) => told.push([n, x]) }, setV: (f: any) => { v = f(v); }, before: { current: 1 }, setPhoto() {}, doing, free: () => { freed++; } };
+  const on = new Function(...Object.keys(have), `${js}; return on;`)(...Object.values(have)) as (t: string) => Promise<void>, say = (m: object) => on(JSON.stringify(m));
+  await say({ act: 'own', val: `${own.c}:${own.options![1]}` }); assert.deepEqual(v, { a: 1, [own.c]: own.options![1] }); await say({ act: 'own', val: `${own.c}:nonsense` }); await say({ act: 'own', val: 'other:x' }); assert.equal(Object.keys(v).length, 2); assert.deepEqual(told, []);
+  await say({ act: 'way', val: 2 }); assert.deepEqual(told, [['way', 2]]); await say({ cut: true }); assert.equal(freed, 0); doing.current = 'photo'; await say({ cut: true }); assert.equal(freed, 1);
+});

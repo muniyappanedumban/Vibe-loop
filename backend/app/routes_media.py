@@ -373,6 +373,7 @@ def serve(name: str, w: int | None = Query(default=None, ge=1, le=10000), exp: i
     m, mid, ext, path, on_disk = _file(db, name)
     private, scanner = _access(db, m, name, authorization, exp, sig, v, vsig, gc, gv, gsig)
     hdr = _headers(m, mid, ext, private, scanner)
+    if gc and gv and exp and gsig and _eq(gsig, _choir_sig(name, gv, gc, exp)): hdr["Cache-Control"] = "no-store"      # a voice of a choir can be taken back at any moment: no copy stays with the listener
     small = None      # a smaller copy of the picture (media_sizes), by the same rules: every check above has passed
     if w and m.kind == "image" and not m.view_once and not scanner and m.scan_status == "clean":
         from . import media_sizes

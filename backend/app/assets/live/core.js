@@ -89,9 +89,13 @@ const R=(k,l,a,b,d,s=.01)=>({k,l,t:'r',a,b,def:d,s}),K=(k,l,op,d)=>({k,l,t:'k',o
 const MODS={},ENG=[];const mod_=(id,name,sub,c)=>{MODS[id]={id,name,sub,c};};
 const E=(id,m,name,does,stay,set,need,make)=>ENG.push({id,m,name,does,stay,set,need:need.flat(),make});
 const fresh=e=>Object.fromEntries(e.set.map(s=>[s.k,s.def]));
-/* light that jumps: never more than three jumps in any one second, counted for the whole picture, whatever the song or the setting; none for people who asked for less motion.
+/* light that jumps: never more than three jumps in any one second (counted over 1.1, because a jump needs a moment to be seen), counted for the whole picture, whatever the song or the setting; none for people who asked for less motion.
    Every drawing whose light goes with a beat, a tap or a sound asks here: pulse() for one jump (1 = yes, 0 = leave the light as it is), lamp() for a light that follows a loudness */
-const PULSE=[],pulse=()=>{if(LV.run==='still')return 0;while(PULSE.length&&(NOW-PULSE[0]>1||NOW<PULSE[0]))PULSE.shift();if(PULSE.length&&PULSE[PULSE.length-1]===NOW)return 1;if(PULSE.length>2)return 0;PULSE.push(NOW);return 1;};
+const PULSE=[],pulse=()=>{if(LV.run==='still')return 0;while(PULSE.length&&(NOW-PULSE[0]>1.1||NOW<PULSE[0]))PULSE.shift();if(PULSE.length&&PULSE[PULSE.length-1]===NOW)return 1;if(PULSE.length>2)return 0;PULSE.push(NOW);return 1;};
+/* a tap that puts another picture in place of this one counts as a jump too, also with less motion (the person asked for it): 0 = too soon after the last ones, the picture stays */
+/* a shiny thing follows the finger, but not faster than v a second: it must not flicker under quick taps */
+const tilt=(a,b,k,dt,v=2)=>a+clamp((b-a)*(1-exp(-k*dt)),-v*dt,v*dt);
+const swap=()=>{const r=LV.run;LV.run='full';try{return pulse();}finally{LV.run=r;}};
 const lamp=()=>{let y=0,up=false;return(v,dt)=>{if(LV.run==='still')return y=near(y,.3,2,dt);if(up&&v-y<.05)up=false;if(v<=y)return y=max(v,y-dt*3.1);if(!up){if(v-y<.08)return y=near(y,v,1,dt);if(!pulse())return y;up=true;}return y=near(y,v,40,dt);};};
 /* one running engine on one canvas */
 class View{constructor(e,o,cv){this.e=e;this.o=o;this.cv=cv;this.x=cv.getContext('2d');this.id=e.id+(View.n=(View.n||0)+1);this.hits=[];this.old=[];this.idle=9;this.dt=0;this.p={x:W/2,y:H/2,d:0,j:0,u:0,dx:0,dy:0,vx:0,vy:0,tap:'',t:0,real:0,mv:0,at:n=>this.old.some(h=>h[0]===n&&inr(this.p.x,this.p.y,h[1],h[2],h[3],h[4])),on:n=>this.p.from===n};this.q=null;this.S=null;this.t=0;}
