@@ -28301,5 +28301,7 @@
   "app.engines.QuietLook.wrong": "What went wrong?",
   "app.engines.QuietLook.wrong_small": "Say it in your own words, or write to a person.",
   "app.engines.QuietLook.looked": "times people looked at your posts",
-  "app.engines.QuietLook.in_days": "In the last {n} days"
+  "app.engines.QuietLook.in_days": "In the last {n} days",
+  "app.engines.MyCard.no_avatar": "Your avatar could not be loaded.",
+  "app.engines.MyCard.avatar": "My avatar on it"
 }

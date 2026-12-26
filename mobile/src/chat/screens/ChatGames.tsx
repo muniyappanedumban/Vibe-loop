@@ -97,4 +97,4 @@ function ChatGameRoomScreen({ route, navigation }: any) {
 }
 export const ChatGamesList = withVault('ChatGamesList', ChatGamesListScreen);
 /** Opened without its item (an old link): a plain sentence instead of an empty page. */
-export const ChatGameRoom = withParams(withVault('ChatGameRoom', ChatGameRoomScreen), ['id'], 'Game');
+export const ChatGameRoom = withVault('ChatGameRoom', withParams(ChatGameRoomScreen, ['id'], 'Game'));

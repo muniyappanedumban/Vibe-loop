@@ -8,3 +8,7 @@ test('on the five pages, with real numbers only; picking a stack for a post stay
   for (const f of ['System', 'Drafts', 'Micro', 'Hub', 'Insights']) assert.match(src(`screens/${f}.tsx`), /<QuietHead who=/, f);
   assert.match(src('screens/Insights.tsx'), /big=\{num\(d\.totals\.views, 0\)\}/); assert.match(src('screens/System.tsx'), /big=\{num\(unreadNotices\(/); assert.match(src('screens/Micro.tsx'), /add \? null : <QuietHead/);
 });
+test('My card: the own avatar only checked, only by a tap, and marked; the day arc gives way to a festival', () => {
+  const a = src('engines/MyCard.tsx'); assert.match(a, /mine\?\.allowed && !people\.mine\.stale && !people\.mine\.sets\[''\]\?\.waiting/); assert.match(a, /useState\(false\);\n\s+useEffect\(\(\) => \{ if \(!want/); assert.match(a, /MyAvatar\.mark/); assert.match(a, /disabled=\{busy \|\| \(want && !me\)\}/);
+  assert.match(src('engines/DayArc.tsx'), /fest = wornFestival\(\), sky = fest \? whiteOn\(fest\) : skyOf/);
+});
