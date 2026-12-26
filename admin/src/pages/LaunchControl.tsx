@@ -3,13 +3,14 @@
 import { noted } from '../noted';
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
-import { ask, sure } from '../Ask';
+import { ask } from '../Ask';
 import { api, useApi } from '../api';
 import { Off } from '../TurnOn';
+import { BulkPanel } from './BulkPanel';
 import { LAUNCH_TABS, LAUNCH_WORD, pickLaunch, proofProblem, type LaunchRow } from '../launch';
 
 type Page = { items: LaunchRow[]; counts: Record<string, number>; last: { at: number; by: string; reason: string; n: number } | null };
-type OnReply = { on?: { id: string; name: string }[]; left?: number };
+type OnReply = { on?: { id: string; name: string; why?: string }[]; left?: number };
 type OffReply = { off?: string[]; left?: string[] };
 const day = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const WAITS = 'Sent to a second person. Nothing changes until they approve.';
@@ -23,13 +24,11 @@ export function LaunchControl() {
   useEffect(() => { void load(); }, [load]);
   if (!d) return <Card title="Launch control"><p className="muted">{msg ?? 'Loading…'}</p></Card>;
   const run = async (f: () => Promise<string | null>) => { setBusy(true); setMsg(null); try { const m = await f(); if (m) setMsg(m); await load(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  const [ready, setReady] = useState<{ on: { id: string; name: string; why?: string }[]; left: number } | null>(null);      // UX 50: the list first
   const allOn = () => run(async () => {
-    const c = await api<OnReply>('/admin/launch/on', { method: 'POST', body: { reason: 'Check before turning on', dryRun: true } }); const on = c.on ?? [];
-    if (!on.length) return 'Nothing is ready to turn on.';
-    if (!await sure(`Turn on ${on.length} ${on.length === 1 ? 'feature' : 'features'} for everyone?\n\n${on.map(x => x.name).join('\n')}\n\n${c.left ?? 0} others stay off.`)) return null;
-    const reason = await noted(`Launch control: turn on ${on.length}`);
-    const r = await api<OnReply>('/admin/launch/on', { method: 'POST', body: { reason, keys: on.map(x => x.id) } });
-    return r.on ? `${r.on.length} turned on.` : WAITS; });
+    const c = await api<OnReply>('/admin/launch/on', { method: 'POST', body: { reason: 'Check before turning on', dryRun: true } });
+    if (!c.on?.length) return 'Nothing is ready to turn on.'; setReady({ on: c.on, left: c.left ?? 0 }); return null; });
+  const sendAll = async (keys: string[]) => { const r = await api<OnReply>('/admin/launch/on', { method: 'POST', body: { reason: await noted(`Launch control: turn on ${keys.length}`), keys } }); return r.on ? { done: r.on.map(x => x.id) } : { waits: WAITS }; };
   const undo = () => run(async () => {
     const reason = (await ask(`Turn off the ${d.last?.n} that were turned on last? Reason (kept in the history)`))?.trim(); if (!reason || reason.length < 5) return 'Write a reason of 5 letters or more. Nothing was changed.';
     const r = await api<OffReply>('/admin/launch/undo', { method: 'POST', body: { reason } });
@@ -41,6 +40,7 @@ export function LaunchControl() {
     <div className="row mt"><button className="btn" disabled={busy || !d.counts.ready} onClick={allOn}>Turn on all ready{d.counts.ready ? ` (${d.counts.ready})` : ''}</button>
       <button className="btn ghost" disabled={busy || !d.last} onClick={undo}>Undo the last change</button></div>
     {d.last ? <p className="muted small">Last: {d.last.n} turned on by {d.last.by}, {day(d.last.at)}. {d.last.reason}</p> : null}
+    {ready ? <BulkPanel verb="Turn on for everyone:" rows={ready.on.map(x => ({ id: x.id, label: x.name, note: x.why }))} note={`${ready.left} others stay off.`} send={sendAll} onClose={changed => { setReady(null); if (changed) void load(); }} /> : null}
     {msg ? <p className="small" role="status">{msg}</p> : null}
     <div className="row mt" role="group" aria-label="Show">{LAUNCH_TABS.map(([k, w]) => <button key={k} className={`btn sm${tab === k ? '' : ' ghost'}`} aria-pressed={tab === k} onClick={() => { setTab(k); setMore(60); }}>{w} {k === 'all' ? d.items.length : d.counts[k] ?? 0}</button>)}</div>
     <input className="mt" aria-label="Find a feature" placeholder="Find a feature" value={find} onChange={e => setFind(e.target.value)} />

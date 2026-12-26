@@ -4,13 +4,15 @@ import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { Off } from '../TurnOn';
-import { sure } from '../Ask';
+import { inParts, type BulkAnswer } from '../bulkRun';
+import { BulkPanel } from './BulkPanel';
 import { SavedFilterBar } from './SavedFilterBar';
 
 type Life = { state: string; reason: string; since: number | null; until: number | null; review: number | null; by: string | null; features: string[] };
 type Lists = { states: Record<string, string>; moves: Record<string, string[]>; high: string[]; stops: string[]; people: ({ id: string; handle: string } & Life)[] };
 type One = Life & { label: string; next: string[]; running: { shopOrders: number; rides: number }; history: (Life & { from: string; at: number })[] };
 type Row = { id: string; handle: string | null; from: string | null; ok: boolean; why: string | null; running: { shopOrders: number; rides: number } | null };
+const MOST = 100;      // the server takes 100 accounts at a time
 const day = (t: number | null) => (t ? new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' }) : '');
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
 const ms = (d: string) => (d ? new Date(d + 'T00:00:00').getTime() : undefined);
@@ -31,11 +33,12 @@ export function AccountLife() {
     setMsg(r.approvalRequired ? 'Sent for approval: a second staff member must approve it.' : `Changed ${r.done?.length ?? 0}.${r.failed && Object.keys(r.failed).length ? ` Not changed: ${Object.entries(r.failed).map(([k, v]) => `${k} (${v})`).join(', ')}` : ''}`);
   const moveOne = async () => { if (!one) return; setBusy(true); setMsg(null);
     try { done(await api(`/admin/users/${one.id}/life`, { method: 'POST', body: body() })); await open(one.id); q.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
-  const preview = async () => { setBusy(true); setMsg(null);
-    try { setRows((await api<{ rows: Row[] }>('/admin/account-life/preview', { method: 'POST', body: { ids: pick, move: body() } })).rows); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
-  const confirm = async () => { if (!await sure(`Move ${rows?.filter(r => r.ok).length ?? 0} account(s) to "${name(to)}"?`)) return; setBusy(true);
-    try { done(await api('/admin/account-life/bulk', { method: 'POST', body: { ids: rows!.filter(r => r.ok).map(r => r.id), move: body(), confirm: true } })); setRows(null); setPick([]); q.reload(); }
+  const preview = async () => { setBusy(true); setMsg(null); const all: Row[] = [];
+    try { for (let i = 0; i < pick.length; i += MOST) all.push(...(await api<{ rows: Row[] }>('/admin/account-life/preview', { method: 'POST', body: { ids: pick.slice(i, i + MOST), move: body() } })).rows); setRows(all); }
     catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  const send = (ids: string[]) => inParts(ids, MOST, async part => { const r = await api<BulkAnswer & { approvalRequired?: boolean }>('/admin/account-life/bulk', { method: 'POST', body: { ids: part, move: body(), confirm: true } });
+    return r.approvalRequired ? { waits: 'Sent for approval: a second staff member must approve it. Nothing is changed until then.' } : r; });
+  const says = (r: Row) => `${name(r.from)} → ${name(to)}${r.running && (r.running.shopOrders || r.running.rides) ? `, running now: ${r.running.shopOrders} orders, ${r.running.rides} rides` : ''}`;
   const targets = one ? one.next : Object.keys(S);
   const form = <div className="grid" style={{ gap: 8 }}>
     <label>New state <select value={to} onChange={e => setTo(e.target.value)}><option value="">Choose</option>{targets.map(k => <option key={k} value={k}>{name(k)}{q.data!.high.includes(k) ? ' (second approval)' : ''}</option>)}</select></label>
@@ -63,8 +66,8 @@ export function AccountLife() {
     </Card> : null}
     {pick.length && !one ? <Card title={`Move ${pick.length} account(s)`}>{form}
       <button className="btn mt" disabled={busy || !to || why.trim().length < 5} onClick={preview}>Preview</button>
-      {rows ? <><h4 className="mt">Preview</h4>{rows.map(r => <p key={r.id} className="small">{r.handle ? `@${r.handle}` : r.id}: {r.ok ? `${name(r.from)} → ${name(to)}` : `not changed (${r.why})`}{r.running && (r.running.shopOrders || r.running.rides) ? ` · running: ${r.running.shopOrders} orders, ${r.running.rides} rides` : ''}</p>)}
-        <button className="btn mt" disabled={busy || !rows.some(r => r.ok)} onClick={confirm}>Confirm</button></> : null}
+      {rows ? <BulkPanel verb={`Move to ${name(to)}:`} rows={rows.map(r => ({ id: r.id, label: r.handle ? `@${r.handle}` : r.id, note: says(r), no: r.ok ? null : r.why }))} send={send}
+        note={q.data.stops.includes(to) ? 'They are signed out everywhere.' : undefined} onClose={changed => { setRows(null); if (changed) { setPick([]); q.reload(); } }} /> : null}
     </Card> : null}
     {msg ? <p className="muted" role="status">{msg}</p> : null}
   </div>;

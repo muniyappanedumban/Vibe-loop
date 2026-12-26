@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { SwitchHere } from '../TurnOn';
 import { KIT } from '../App';
+import { BulkPanel } from './BulkPanel';
 import { SavedFilterBar } from './SavedFilterBar';
 
 export type Look = { id: string; name: string; cat: string; source: 'look' | 'art'; kind: string; on: boolean; premium: boolean; order: number; catOn: boolean; amt: number; v?: number; does?: string; own?: { label: string; min: number; max: number; step: number } };
@@ -19,10 +20,11 @@ function Num({ label, value, min, max, step, busy, onSave }: { label: string; va
   const put = () => { const n = Number(t); if (!t.trim() || !Number.isFinite(n)) return setT(String(value)); const v = Math.min(max, Math.max(min, n)); setT(String(v)); if (v !== value) onSave(v); };
   return <input type="number" aria-label={label} value={t} min={min} max={max} step={step} disabled={busy} style={{ width: 76 }} onChange={e => setT(e.target.value)} onBlur={put} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />;
 }
-export function NewFilters({ looks, cats, busy, save }: { looks: Look[]; cats: Cat[]; busy: boolean; save: (p: LookPatch) => void }) {
+export function NewFilters({ looks, cats, busy, save, put }: { looks: Look[]; cats: Cat[]; busy: boolean; save: (p: LookPatch) => void; /** the same, but a refusal comes back to who asked */ put: (p: LookPatch) => Promise<void> }) {
   const { Card, Toggle } = KIT; const [cat, setCat] = useState('all'); const [q, setQ] = useState('');
   const rows = looks.filter(x => (cat === 'all' || x.cat === cat) && (!q || `${x.name} ${x.cat} ${x.id}`.toLowerCase().includes(q.toLowerCase()))); const on = looks.filter(x => x.on && x.catOn).length;
-  const all = (v: boolean) => save({ items: Object.fromEntries(rows.map(x => [x.id, { on: v }])) });
+  const [many, setMany] = useState<boolean | null>(null);      // UX 50: the list first
+  const all = (v: boolean) => async (ids: string[]) => { await put({ items: Object.fromEntries(ids.map(id => [id, { on: v }])) }); return { done: ids }; };
   return <Card title={`New filters: ${on} of ${looks.length} on`}>
     <p style={{ opacity: 0.75 }}>Colour looks lie over a photo or video. Photo filters make a new photo on the phone. How strong they may all be, the grain, the dark edges and the swipe are in User app settings, under Filters.</p>
     <SwitchHere k={'trueFilters'} /> <SwitchHere k={'artFilters'} />
@@ -30,7 +32,8 @@ export function NewFilters({ looks, cats, busy, save }: { looks: Look[]; cats: C
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
       <input aria-label="Search new filters" placeholder="Search name, group or id" value={q} onChange={e => setQ(e.target.value)} />
       <select aria-label="Group" value={cat} onChange={e => setCat(e.target.value)}><option value="all">All groups</option>{cats.map(c => <option key={c.name}>{c.name}</option>)}</select>
-      <button disabled={busy || !rows.length} onClick={() => all(true)}>Turn these {rows.length} on</button><button disabled={busy || !rows.length} onClick={() => all(false)}>Turn these {rows.length} off</button></div>
+      <button disabled={busy || !rows.length} onClick={() => setMany(true)}>Turn these {rows.length} on</button><button disabled={busy || !rows.length} onClick={() => setMany(false)}>Turn these {rows.length} off</button></div>
+    {many === null ? null : <BulkPanel verb={many ? 'Turn on:' : 'Turn off:'} rows={rows.map(x => ({ id: x.id, label: x.name, note: x.cat, no: x.on === many ? (many ? 'on already' : 'off already') : null }))} send={all(many)} onClose={() => setMany(null)} />}
     <SavedFilterBar table="new-filters" f={{ cat: [cat, setCat, 'all'], q: [q, setQ] }} />
     {rows.length ? <table><thead><tr><th>Name</th><th>Group</th><th>For</th><th>On</th><th>Premium</th><th>Starts at (%)</th><th>Own control</th><th>Order</th></tr></thead>
       <tbody>{rows.map((x, i) => <tr key={x.id} style={{ opacity: x.catOn ? 1 : 0.5 }}>
