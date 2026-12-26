@@ -1,6 +1,7 @@
 // Handy answers: 240 small answers for every part of LoopVib (owner's yes, 26 Dec 2026). Each one is a pure function: what a person types goes in, a plain
 // answer comes out. Nothing here reads the network, the clock of the server or a file, so it works without a line and nothing a person types leaves the phone.
 // The admin panel keeps an identical copy of this folder (admin/src/handy/lib), so that staff can try each one before it is switched on; a test compares the two.
+import { num } from '../../lib/locale';
 export type V = Record<string, any>;
 export type Inp = { k: string; label: string; type: 'n' | 't' | 'c' | 'col'; def: number | string; min?: number; max?: number; step?: number; opts?: string[] };
 export type Bar = [string, number, string?];
@@ -40,7 +41,7 @@ export const tally = (a: string[]): Pair[] => { const m = new Map<string, number
 export const r1 = (x: number) => Math.round(x * 10) / 10;
 export const r0 = (x: number) => Math.round(x);
 export const pc = (x: number) => r0(x * 100) + '%';
-export const inr = (x: number) => '₹' + r0(x).toLocaleString('en-IN');
+export const inr = (x: number) => '₹' + num(x);
 export const min2t = (x: number) => { const m = ((r0(x) % 1440) + 1440) % 1440, h = (m / 60) | 0; return (h % 12 || 12) + ':' + String(m % 60).padStart(2, '0') + (h < 12 ? ' am' : ' pm'); };
 export const t2min = (s: unknown) => { const m = String(s).match(/(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?/i); if (!m) return 0; let h = +m[1]; if (m[3]) h = (h % 12) + (/pm/i.test(m[3]) ? 12 : 0); return clamp(h, 0, 23) * 60 + clamp(+(m[2] || 0), 0, 59); };
 export const dur = (x: number) => { const m = r0(x); return m < 60 ? m + ' min' : ((m / 60) | 0) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : ''); };

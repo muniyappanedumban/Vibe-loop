@@ -38,7 +38,6 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
     { route: 'HomeServices', label: 'Home services', sub: 'Helpers, cooks and guides, book by the hour', icon: 'home', needs: 'shopHome' },
     { route: 'TravelGuide', label: 'Travel guide', sub: 'Stays, food, sights and local guides', icon: 'search', needs: 'travelGuide' },
     { route: 'ShopOrders', label: 'Orders', sub: 'Follow, bills, money back', icon: 'archive', needs: 'shop' },
-    { route: 'Handy', label: 'Handy answers', sub: 'Small answers for shop, travel, money and more', icon: 'bulb', needs: 'handy' },
     { route: 'TownAsk', label: 'Ask my town', sub: 'People who live here answer', icon: 'comment', needs: 'askTown' },
     { route: 'NearNow', label: 'Right now nearby', sub: 'What your town posts now', icon: 'live', needs: 'nearNow' },
     { route: 'CartHere', label: 'Carts near me', sub: 'Sellers who are out now', icon: 'pin', needs: 'cartHere' },
@@ -104,6 +103,7 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
   { key: 'help', label: 'Help', icon: 'bulb', module: 'social', rows: [
     { route: 'ContentHub', label: 'Help & Support', sub: 'Help Hub, House Rules, Privacy Promise, SOS Lane', icon: 'bulb' },
     { route: 'Learn', label: 'Level Up', sub: 'Short lessons', icon: 'book' },
+    { route: 'Handy', label: 'Handy answers', sub: 'Small answers for shop, travel, money and more', icon: 'bulb', needs: 'handy' },
     { route: 'Features', label: "What's In", sub: 'Every feature and its status (staff / testing)', icon: 'star', needs: 'trendcheck' }] },
   { key: 'settings', label: 'Settings', icon: 'gear', module: 'social', rows: [{ route: 'SettingsHub', label: 'Control Room', sub: 'Account, privacy, notifications and more', icon: 'gear' },
     { route: 'PhotoColours', label: 'Colours from a photo', sub: 'Your photo gives the app its colours', icon: 'palette', needs: 'photoColours' },

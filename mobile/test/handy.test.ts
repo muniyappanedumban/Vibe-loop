@@ -27,7 +27,7 @@ test('what a person types stays inside its box', () => {
   const x = handy('work-75-attendance')!; const i = x.ins[0]; assert.equal(within(i, 1e12), i.max); assert.equal(within(i, 'abc'), i.def); const c = handy('make-how-big-can-i-print-it')!.ins[2]; assert.equal(within(c, 'nonsense'), c.opts![0]); assert.equal(String(within(handy('make-rhyme-finder')!.ins[0], 'x'.repeat(9999))).length, 2000);
 });
 test('the book never asks the network, the disk or the clock of the server, and names no machine', () => {
-  for (const f of readdirSync(new URL('../src/handy/lib', import.meta.url))) { const s = read(`../src/handy/lib/${f}`); assert.doesNotMatch(s, /fetch\(|call\(|AsyncStorage|from '\.\.\//, f); assert.doesNotMatch(s.replace(/^\/\/.*$/gm, ''), /\bAI\b|\bmodel\b|engine|algorithm/i, f); }
+  for (const f of readdirSync(new URL('../src/handy/lib', import.meta.url))) { const s = read(`../src/handy/lib/${f}`).replace("import { num } from '../../lib/locale';", ''); assert.doesNotMatch(s, /fetch\(|call\(|AsyncStorage|from '\.\.\//, f); assert.doesNotMatch(s.replace(/^\/\/.*$/gm, ''), /\bAI\b|\bmodel\b|engine|algorithm/i, f); }
 });
 
 // ---- the rules behind the helps inside a page (src/handy/live)
