@@ -19,7 +19,7 @@ function Off({ title }: { title: string }) { return <Screen><Header title={title
 type PhoneCaps = { on: boolean; wakeWords: string[]; actions: Record<string, boolean>; upiMaxRupees: number; apps: string[]; limits: string[] };
 const ACT_NAMES: Record<string, string> = { alarm: 'Alarms', openApp: 'Open apps', call: 'Calls', message: 'Messages', upiPay: 'UPI pay', sos: 'Emergency call' };
 type Intent = { kind: string; say: string; android?: string; ios?: string };
-export function RjiPhone({ navigation }: any) {
+export function RjiPhone() {
   const on = useOn('rjiPhone'); const k = useSky();
   const [caps, setCaps] = useState<PhoneCaps | null>(null); const [err, setErr] = useState<string | null>(null); const [text, setText] = useState(''); const [it, setIt] = useState<Intent | null>(null); const [say, setSay] = useState(''); const [busy, setBusy] = useState(false);
   const load = () => { setErr(null); return call<PhoneCaps>('GET', '/rji/phone/capabilities').then(setCaps).catch(e => setErr(e?.message ?? $t('app.screens.RjiMore.fb1', 'Could not load'))); };

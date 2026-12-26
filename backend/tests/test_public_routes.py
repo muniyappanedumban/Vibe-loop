@@ -179,6 +179,7 @@ PUBLIC = {
     "POST /webhooks/paytm",
     "POST /webhooks/payu",
     "POST /webhooks/phonepe",
+    "POST /webhooks/play",
     "POST /webhooks/razorpay",
     "POST /webhooks/razorpayx",
     "POST /hooks/msg91/dlr",      # MSG91's delivery reports (smsTrack, OFF): no sign-in, checked against the admin's token, refused without one; matches only by MSG91's request id
