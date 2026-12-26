@@ -9,7 +9,7 @@ from app import kv_once, models as M
 from app.db import SessionLocal, engine, get_db
 from app.db_held import FreeDb
 
-NS = "test_once"
+NS, RIYA = "test_once", "usr_riya"
 
 
 @pytest.fixture()
@@ -106,6 +106,45 @@ def test_a_list_asks_for_all_its_rows_at_once_and_a_request_that_writes_asks_as_
 def test_help_needs_few_questions_however_many_articles_it_has(client, asked):
     for page_ in ("/support/help/home", "/support/help/popular"):
         asked.clear(); r = client.get(page_); assert r.status_code == 200 and len(asked) < 30, (page_, len(asked))      # was 104: two for each article; the rest are the switches of the app
+
+
+@pytest.fixture()
+def plan(client):
+    """A person with a plan, and how often the plan was asked for."""
+    seen: list = []
+    def look(conn, cursor, st, params, context, many):
+        if "FROM subscriptions" in st: seen.append(st)
+    with SessionLocal() as db:
+        db.execute(update(M.Subscription).where(M.Subscription.user_id == RIYA).values(status="expired"))
+        s = M.Subscription(user_id=RIYA, plan_id="gold", status="active", renews_at=M.now_ms() + 86_400_000 * 20, order_id="ord_once"); db.add(s); db.commit(); sid = s.id
+    event.listen(engine, "before_cursor_execute", look); yield RIYA, sid, seen
+    event.remove(engine, "before_cursor_execute", look)
+
+
+def test_a_page_works_out_a_plan_once_and_never_shows_one_that_ended(plan):
+    from app.routes_subs import current_sub
+    me, sid, seen = plan; ids = lambda db, n=5: [getattr(current_sub(db, me), "id", None) for _ in range(n)]
+    assert page(ids) == [sid] * 5 and len(seen) == 1      # was: once for each feature a page asks about
+    seen.clear(); assert page(ids, "POST") == [sid] * 5 and len(seen) == 5      # a request that writes asks as before
+    with SessionLocal() as db: assert ids(db) == [sid] * 5 and "facts" not in db.info
+    def ends(how):
+        def work(db): before = ids(db, 1); how(db); return before + ids(db, 2)
+        return work
+    for how in (lambda db: setattr(current_sub(db, me), "status", "expired"), lambda db: (setattr(current_sub(db, me), "status", "expired"), db.flush())):
+        assert page(ends(how)) == page(ends(how), "POST")      # changed on the object, not written yet; and written: the same answer as the plain way
+    assert page(ends(lambda db: db.execute(update(M.Subscription).where(M.Subscription.id == sid).values(status="expired")))) == [sid, None, None]
+    def elsewhere(db):
+        with SessionLocal() as other: other.execute(update(M.Subscription).where(M.Subscription.id == sid).values(status="expired")); other.commit()
+        db.scalar(select(M.Subscription.id).where(M.Subscription.id == sid).with_for_update())      # what another request saved is seen after a lock
+    assert page(ends(elsewhere)) == [sid, None, None]
+
+
+def test_who_a_person_is_for_the_rules_is_worked_out_once(client, monkeypatch):
+    from app import access
+    n = []; who = access._who; monkeypatch.setattr(access, "_who", lambda db, u: n.append(1) or who(db, u))
+    def work(db): u = db.get(M.User, RIYA); return [access._subjects(db, u) for _ in range(6)]
+    got = page(work); assert len(n) == 1 and got == [got[0]] * 6 and ("user", RIYA) in got[0]
+    n.clear(); page(work, "POST"); assert len(n) == 6
 
 
 def test_what_ends_it():
