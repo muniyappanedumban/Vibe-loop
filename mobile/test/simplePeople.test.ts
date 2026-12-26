@@ -12,7 +12,7 @@ test('My code and Scan share one page; an opened link and a switched-off scanner
 });
 test('nothing from the old pages is lost', () => {
   const s = rd('chat/screens/PeopleSimple.tsx');
-  for (const w of ['chat.answer(r.id, true)', 'chat.answer(r.id, false)', 'chat.unfriend(', "'wave'", "'heart'", 'bestie: !', 'close: !', 'FriendCodeCard', 'VibeLinkCard', "'VibeCircle'", "'Orbit'", "'HushBlocked'", "'FollowRequests'", '/me/followers/', '/me/friend-requests/', "'MyCode'", 'Share.share']) assert.ok(s.includes(w), w);
+  for (const w of ['chat.answer(r.id, true)', 'chat.answer(r.id, false)', 'chat.unfriend(', "'wave'", "'heart'", 'bestie: !', 'close: !', 'FriendCodeCard', 'VibeLinkCard', "'VibeCircle'", "'Orbit'", "'MutedAndBlocked', { module: 'hush' }", "'FollowRequests'", '/me/followers/', '/me/friend-requests/', "'MyCode'", 'Share.share']) assert.ok(s.includes(w), w);
 });
 test('"Unfollowed" is said only when the server says so', () => { assert.match(rd('chat/screens/PeopleSimple.tsx'), /r\?\.state === 'following'\) throw/); });
 test('the simple Mood page folds the rarer choices away but never one that is in use', () => {

@@ -28,7 +28,7 @@ function useAct() {
 /** The rows of these pages on the Creator tools page. */
 export function LearnRows({ navigation }: any) {
   const memory = useConfig(s => (s.cfg.features as any).creatorMemory === true);
-  return <>{memory ? <Row icon="bulb" title={$t("app.screens.CreatorMemory.title", "What worked for me")} sub={$t("app.screens.CreatorMemory.sub", "Your own notes. Only you see them")} onPress={() => navigation.navigate('CreatorMemory')} /> : null}<Row icon="calendar" title={$t("app.screens.CreatorLearn.planner", "Planner")} sub={$t("app.screens.CreatorLearn.planner_sub", "Dates for the kinds of Drops that work for you")} onPress={() => navigation.navigate('CreatorPlanner')} />
+  return <>{memory ? <Row icon="bulb" title={$t("app.screens.CreatorMemory.title", "What worked for me")} sub={$t("app.screens.CreatorMemory.sub", "Your own notes. Only you see them")} onPress={() => navigation.navigate('CreatorMemory')} /> : null}<Row icon="calendar" title={$t("app.screens.CreatorLearn.planner", "Planner")} sub={$t("app.screens.CreatorLearn.planner_sub", "Dates for the kinds of Drops that work for you")} onPress={() => navigation.navigate('CreatorPlan', { tab: 'dates' })} />
     <Row icon="chart" title={$t("app.screens.CreatorLearn.learn", "What works")} sub={$t("app.screens.CreatorLearn.learn_sub", "Best openings, languages, festivals and partners")} onPress={() => navigation.navigate('CreatorLearn')} /></>;
 }
 
@@ -43,11 +43,17 @@ function SeriesViewScreen({ navigation, route }: any) {
 
 type Plan = { items: { id: string; date: string; format: string; title: string }[] };
 export function CreatorPlanner() {
-  const cal = useGet<Plan>('/me/calendar'); const fm = useGet<{ proven: string[] }>('/me/proven-formats'); const { busy, act, toast } = useAct();
+  const { busy, act, toast } = useAct();
+  return <View style={{ flex: 1 }}><Screen><Header title={$t("app.screens.CreatorLearn.planner", "Planner")} sub={$t("app.screens.CreatorLearn.planner_sub", "Dates for the kinds of Drops that work for you")} />
+    <PlannerDates busy={busy} act={act} /></Screen>{toast}</View>;
+}
+/** The dates themselves: the Dates tab of Planning, and the page above for its old address. */
+export function PlannerDates({ busy, act }: { busy: boolean; act: (f: () => Promise<unknown>, done?: string) => Promise<unknown> }) {
+  const cal = useGet<Plan>('/me/calendar'); const fm = useGet<{ proven: string[] }>('/me/proven-formats');
   const sky = useSkyline('glow');      // R190 Skyline: formats as pills; null (switch OFF) = today's chips
   const [date, setDate] = useState(''); const [title, setTitle] = useState(''); const [format, setFormat] = useState<string | null>(null); const iso = toIsoDate(date);
   const add = () => act(async () => { await call('POST', '/me/calendar', { date: iso, title: title.trim(), format }); setDate(''); setTitle(''); await cal.load(); });
-  return <View style={{ flex: 1 }}><Screen><Header title={$t("app.screens.CreatorLearn.planner", "Planner")} sub={$t("app.screens.CreatorLearn.planner_sub", "Dates for the kinds of Drops that work for you")} />
+  return <>
     {fm.d?.proven.length ? <Card style={{ marginBottom: S.md }}>
       <Field label={$t("app.screens.CreatorLearn.date", "Date (DD-MM-YYYY)")} value={date} onChangeText={setDate} maxLength={10} placeholder="24-12-2026" />
       <Field label={$t("app.screens.CreatorLearn.about", "What it's about")} value={title} onChangeText={setTitle} maxLength={80} />
@@ -57,7 +63,7 @@ export function CreatorPlanner() {
     {cal.d?.items.length ? <Card>{cal.d.items.map(x => <Row key={x.id} icon="calendar" title={x.title || x.format} sub={`${showIsoDate(x.date)} · ${x.format}`}
       right={<Btn small kind="ghost" title={$t("app.screens.CreatorLearn.remove", "Remove")} disabled={busy} onPress={() => act(async () => { await call('DELETE', `/me/calendar/${x.id}`); await cal.load(); })} />} />)}</Card>
       : <LoadState loading={!cal.d && !cal.err} err={cal.err} onRetry={cal.load} empty={$t("app.screens.CreatorLearn.no_plans", "Nothing planned yet.")} />}
-  </Screen>{toast}</View>;
+  </>;
 }
 
 const script = (k: string) => (k === 'latin' ? $t("app.screens.CreatorLearn.latin", "English letters") : LANG_NAMES[k] ?? k);
