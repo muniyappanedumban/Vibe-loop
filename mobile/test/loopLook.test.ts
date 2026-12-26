@@ -1,3 +1,4 @@
+import * as fs27 from 'node:fs';
 // The LoopVib look (step 56 of the owner's package): colours, corners and Anek letters, each behind its own switch.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -71,4 +72,9 @@ test('the icons of the look: every text can be drawn, twins exist, Hush keeps it
   for (const [k, v] of Object.entries(LOOP_ICONS)) for (const p of loopParts(v)) { if (p.at === 'path') assert.match(p.d, /^[Mm]/, k); else { assert.ok(p.n.every(Number.isFinite), k); assert.equal(p.n.length, p.at === 'circle' ? 3 : 5, k); } }
   for (const n of ['search', 'close', 'chevron', 'home', 'bell']) assert.ok(loopIcon(n), n);
   assert.equal(loopIcon('pin', true), null); assert.equal(loopIcon('wave', true), null); assert.equal(loopIcon('phone', true), LOOP_ICONS.phonecall); assert.equal(loopIcon('heart'), null);
+});
+test('the chat wears the look only while it is on: header, own bubbles and send button blue, the approved violet otherwise', () => {
+  const read = (f: string) => fs27.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'), kit = read('chat/night/NightKit.tsx'), room = read('chat/screens/Chats.tsx');
+  assert.match(kit, /const VIOLET = \{\s*violet: '#6A4DFF', violet2: '#9B7BFF', deep: '#3A22B8'/); assert.match(kit, /nightInk = \(\) => \(loopWorn\(\) \? BLUE : VIOLET\)/);
+  assert.match(room, /loopWorn\(\) \? \[nightInk\(\)\.violet, nightInk\(\)\.violet\] : \[nightInk\(\)\.violet2, nightInk\(\)\.deep\]/); assert.match(room, /loopWorn\(\) \? theme : skyG && isDark\('chat'\) \? DEEP_SENT/);
 });

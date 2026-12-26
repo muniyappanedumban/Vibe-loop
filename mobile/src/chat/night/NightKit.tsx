@@ -12,29 +12,34 @@ import Svg, { Circle, Rect } from 'react-native-svg';
 import { useConfig } from '../../lib/config';
 import { isDark } from '../../theme/appearance';
 import { ChatIcon, ChatIconName } from '../ChatIcon';
+import { loopWorn, skyColors } from '../../theme/skyline';
 
-export const NIGHT = {
+const VIOLET = {
   violet: '#6A4DFF', violet2: '#9B7BFF', deep: '#3A22B8', blue: '#2F6BFF', sun: '#FFB21E', coral: '#FF6A4D', rose: '#FF8FB3',
   light: { bg: '#F8F6FF', ink: '#120F2E', soft: '#6A6790', card: '#FFFFFF', tint: '#EFEAFF', line: '#E6E0FB' },
   dark: { bg: '#0B0920', ink: '#F1EEFF', soft: '#A9A4D3', card: '#16123A', tint: '#1C1746', line: '#2A2458' },
 };
-export type NightPal = typeof NIGHT.light & { dark: boolean };
+/** The LoopVib look (features.loopLook): the same places in the look's blue, white words on it 4.8:1 or more. */
+const loopPal = (mode: 'light' | 'dark') => { const c = skyColors('hush', mode); return { bg: c.bg, ink: c.ink, soft: c.inkSoft, card: c.surface, tint: c.surface2, line: c.line }; };
+const BLUE = { ...VIOLET, violet: '#2A66FA', violet2: '#2A66FA', deep: '#143A9E', get light() { return loopPal('light'); }, get dark() { return loopPal('dark'); } };
+export const nightInk = () => (loopWorn() ? BLUE : VIOLET);
+export type NightPal = typeof VIOLET.light & { dark: boolean };
 
 /** The approved look is the default (owner 19 Dec: "the real app still looks old"); admin can turn hushNight off to get the old look back. */
 export function useNight(): NightPal | null {
   const on = useConfig(s => (s.cfg.features as any)?.hushNight !== false);
   if (!on) return null;
   const dark = isDark('chat');
-  return { ...(dark ? NIGHT.dark : NIGHT.light), dark };
+  return { ...(dark ? nightInk().dark : nightInk().light), dark };
 }
 
 /** The LoopVib mark the owner chose on 19 Dec: a sun in an open ring, on the blue tile. Decorative: "Hush" is written beside it. */
 export function SunMark({ size = 34 }: { size?: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 64 64" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Rect width={64} height={64} rx={16} fill={NIGHT.blue} />
+      <Rect width={64} height={64} rx={16} fill={nightInk().blue} />
       <Circle cx={32} cy={32} r={18} fill="none" stroke="#fff" strokeWidth={6.5} strokeLinecap="round" strokeDasharray="86 27" transform="rotate(-20 32 32)" />
-      <Circle cx={32} cy={32} r={7.5} fill={NIGHT.sun} />
+      <Circle cx={32} cy={32} r={7.5} fill={nightInk().sun} />
     </Svg>
   );
 }
@@ -43,8 +48,8 @@ export function SunMark({ size = 34 }: { size?: number }) {
 export function Aurora({ height = 330 }: { height?: number }) {
   return (
     <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height, overflow: 'hidden' }}>
-      <LinearGradient colors={[NIGHT.violet2, NIGHT.violet, NIGHT.deep]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', inset: 0 } as any} />
-      <LinearGradient colors={['#FF8FB366', '#FF8FB300']} start={{ x: 1, y: 0 }} end={{ x: 0.4, y: 0.6 }} style={{ position: 'absolute', inset: 0 } as any} />
+      <LinearGradient colors={[nightInk().violet2, nightInk().violet, nightInk().deep]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', inset: 0 } as any} />
+      {loopWorn() ? null : <LinearGradient colors={['#FF8FB366', '#FF8FB300']} start={{ x: 1, y: 0 }} end={{ x: 0.4, y: 0.6 }} style={{ position: 'absolute', inset: 0 } as any} />}
       <LinearGradient colors={['#2F6BFF00', '#2F6BFF55']} start={{ x: 0, y: 0.3 }} end={{ x: 0.6, y: 1 }} style={{ position: 'absolute', inset: 0 } as any} />
     </View>
   );
@@ -62,7 +67,7 @@ export function NightFace({ name, seed, size = 52, online }: { name: string; see
         style={{ width: size, height: size, borderRadius: size * 0.35, alignItems: 'center', justifyContent: 'center' }}>
         <Text style={{ color: '#fff', fontWeight: '800', fontSize: size * 0.37 }}>{(name.trim()[0] ?? '?').toUpperCase()}</Text>
       </LinearGradient>
-      {online ? <View style={{ position: 'absolute', right: -2, bottom: -2, width: size * 0.27, height: size * 0.27, borderRadius: 99, backgroundColor: NIGHT.blue, borderWidth: 3, borderColor: '#fff' }} /> : null}
+      {online ? <View style={{ position: 'absolute', right: -2, bottom: -2, width: size * 0.27, height: size * 0.27, borderRadius: 99, backgroundColor: nightInk().blue, borderWidth: 3, borderColor: '#fff' }} /> : null}
     </View>
   );
 }
@@ -92,13 +97,13 @@ export function NightSheet({ open, onClose, head, big, rows, pal }: { open: bool
         {big.length ? <View style={{ flexDirection: 'row', gap: vsp(8), marginVertical: 8 }}>{big.slice(0, 4).map(a => (
           <Pressable key={a.label} onPress={() => run(a)} accessibilityRole="button" accessibilityLabel={a.label}
             style={({ pressed }) => ({ flex: 1, borderRadius: 20, paddingVertical: vsp(14), alignItems: 'center', gap: vsp(7), backgroundColor: pal.tint, opacity: pressed ? 0.8 : 1 })}>
-            <ChatIcon name={a.icon} size={22} color={NIGHT.violet} />
+            <ChatIcon name={a.icon} size={22} color={nightInk().violet} />
             <Text style={{ color: pal.ink, fontWeight: '700', fontSize: vfs(12) }} numberOfLines={1}>{a.label}</Text>
           </Pressable>))}</View> : null}
         {rows.map(a => (
           <Pressable key={a.label} onPress={() => run(a)} accessibilityRole="button" style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: vsp(12), paddingVertical: vsp(13), paddingHorizontal: vsp(6), borderRadius: 16, backgroundColor: pressed ? pal.tint : 'transparent' })}>
-            <ChatIcon name={a.icon} size={21} color={a.danger ? NIGHT.coral : NIGHT.violet} />
-            <Text style={{ color: a.danger ? NIGHT.coral : pal.ink, fontWeight: '600', fontSize: vfs(15), flex: 1 }}>{a.label}</Text>
+            <ChatIcon name={a.icon} size={21} color={a.danger ? nightInk().coral : nightInk().violet} />
+            <Text style={{ color: a.danger ? nightInk().coral : pal.ink, fontWeight: '600', fontSize: vfs(15), flex: 1 }}>{a.label}</Text>
             {a.note ? <Text style={{ flexShrink: 1, color: pal.soft, fontSize: vfs(12) }}>{a.note}</Text> : null}
           </Pressable>))}
       </View>
@@ -130,7 +135,7 @@ export function NightTop({ title, sub, right, faces, pinned, onOpen }: {
       </View>
       {faces.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: vsp(16) }} contentContainerStyle={{ gap: vsp(14) }}>
         {faces.map(f => <Pressable key={f.id} onPress={() => onOpen(f.id)} accessibilityRole="button" accessibilityLabel={f.name} style={{ alignItems: 'center', width: 62 }}>
-          <View style={{ padding: vsp(3), borderRadius: 24, borderWidth: 2, borderColor: NIGHT.sun }}><NightFace name={f.name} seed={f.seed} size={50} online={f.online} /></View>
+          <View style={{ padding: vsp(3), borderRadius: 24, borderWidth: 2, borderColor: nightInk().sun }}><NightFace name={f.name} seed={f.seed} size={50} online={f.online} /></View>
           <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: '#fff', fontSize: vfs(12), marginTop: vsp(5), fontWeight: '600' }}>{f.name.split(' ')[0]}</Text>
         </Pressable>)}
       </ScrollView> : null}
