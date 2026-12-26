@@ -142,6 +142,8 @@ def optimise(cid: str, u: M.User = Depends(current_user), db: Session = Depends(
     o = own(db, cid); r = _cpr(db, c); t = o.get("targetCpr"); now = float(o.get("optFactor") or 1.0); sug = now
     if t and r["costPerResult"]:
         sug = round(max(0.8, min(1.2, now * (1.05 if r["costPerResult"] < t else 0.95))), 2)
+    from .ad_numbers import few
+    if (n := few(db, r["results"])) != r["results"]: r = {**r, "results": n, "costPerResult": c.spent // n if n else None}
     return {**r, "target": t, "factor": now, "suggested": sug, "log": (o.get("optLog") or [])[-10:],
             "note": "The factor changes how often the ad wins a place, between 0.8 and 1.2. It never changes your bid or budget."}
 
@@ -166,6 +168,9 @@ def auto_places(cid: str, u: M.User = Depends(current_user), db: Session = Depen
     good = [r for r in rows if r["ctr"] is not None and r["impressions"] >= 200]
     best = max((r["ctr"] for r in good), default=None)
     keep = [r["placement"] for r in rows if r["ctr"] is None or r["impressions"] < 200 or best is None or r["ctr"] >= best * 0.4]
+    from .ad_numbers import campaign, on
+    if on(db):      # too few to say; a place that isn't judged yet has no numbers either
+        none = campaign(db, c.id)["reach"] is None; rows = [{**r, "impressions": None, "clicks": None, "ctr": None} if none or r["impressions"] < 200 else r for r in rows]
     return {"places": rows, "keep": keep or [p for p in c.placements], "note": "A place needs 200 views before it is judged."}
 
 
@@ -183,7 +188,8 @@ def funnel(cid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
     def ppl(ev): return _conv(db, cid=c.id, event=ev, what=func.count(func.distinct(C.user_id)))
     steps = [("Saw the ad", _count(db, c.id, "impression", people=True)), ("Tapped", _count(db, c.id, "click", people=True)),
              ("Left details", ppl("lead")), ("Added to cart", ppl("add_to_cart")), ("Bought", ppl("purchase"))]
-    return {"steps": [{"step": n, "people": v} for n, v in steps], "note": "People LoopVib could match; others are counted in totals only."}
+    from .ad_numbers import few
+    return {"steps": [{"step": n, "people": few(db, v)} for n, v in steps], "note": "People LoopVib could match; others are counted in totals only."}
 
 
 @router.get("/business/measure/analytics")
@@ -207,11 +213,13 @@ def metrics(days: int = Query(30, ge=1, le=365), u: M.User = Depends(current_use
     def n(kind): return db.scalar(select(func.count()).select_from(A.AdEvent).where(A.AdEvent.campaign_id.in_(ids), A.AdEvent.kind == kind, A.AdEvent.at >= since)) or 0
     spend = db.scalar(select(func.coalesce(func.sum(A.AdEvent.cost), 0)).where(A.AdEvent.campaign_id.in_(ids), A.AdEvent.at >= since)) or 0
     imp, clk = n("impression"), n("click")
+    from .ad_numbers import few
+    if few(db, heads := db.scalar(select(func.count(func.distinct(A.AdEvent.user_id))).where(A.AdEvent.campaign_id.in_(ids), A.AdEvent.kind == "impression", A.AdEvent.at >= since)) or 0) is None and heads: imp = clk = None
     conv = _conv(db, adv=a.id, since=since, what=func.count()); value = _conv(db, adv=a.id, event="purchase", since=since, what=func.coalesce(func.sum(C.value), 0))
     buyers = _conv(db, adv=a.id, event="purchase", since=since, what=func.count(func.distinct(C.user_id)))
     orders = _conv(db, adv=a.id, event="purchase", since=since)
     aov = value // orders if orders else None; per = orders / buyers if buyers else None
-    r = lambda x, y, k=1: round(x * k / y, 2) if y else None   # noqa: E731
+    r = lambda x, y, k=1: round(x * k / y, 2) if y and x is not None else None   # noqa: E731
     return {"days": days, "spend": spend, "impressions": imp, "clicks": clk, "conversions": conv, "purchaseValue": value,
             "ctr": r(clk, imp, 100), "cpc": r(spend, clk), "cpm": r(spend, imp, 1000), "cpa": r(spend, conv), "roas": r(value, spend),
             "cac": r(spend, buyers), "ltv": round(aov * per) if aov and per else None,
@@ -226,9 +234,10 @@ def fatigue(cid: str, u: M.User = Depends(current_user), db: Session = Depends(g
     tapped = set(db.scalars(select(A.AdEvent.user_id).where(A.AdEvent.campaign_id == c.id, A.AdEvent.kind == "click")))
     b: dict[str, list[int]] = {"1": [0, 0], "2": [0, 0], "3": [0, 0], "4+": [0, 0]}
     for uid, k in seen.items(): x = b["4+" if k >= 4 else str(k)]; x[0] += 1; x[1] += uid in tapped
-    rows = [{"seen": k, "people": p, "tapRate": round(t * 100 / p, 2) if p else None} for k, (p, t) in b.items()]
+    from .ad_numbers import few
+    rows = [{"seen": k, "people": (n := few(db, p)), "tapRate": round(t * 100 / p, 2) if n else None} for k, (p, t) in b.items()]
     first, last = rows[0]["tapRate"], rows[-1]["tapRate"]
-    tired = bool(first and last is not None and rows[-1]["people"] >= 50 and last < first * 0.5)
+    tired = bool(first and last is not None and (rows[-1]["people"] or 0) >= 50 and last < first * 0.5)
     return {"byTimesSeen": rows, "tired": tired, "advice": "People who saw it 4 times or more tap much less: try a new picture or words." if tired else None}
 
 
@@ -271,8 +280,9 @@ def attribution(model: str = Query("last", pattern="^(first|last|linear|decay)$"
             raw = [(t[0], 0.5 ** ((at - t[1]) / DAY)) for t in taps]; s = sum(x for _, x in raw) or 1; w = {}
             for k, x in raw: w[k] = w.get(k, 0) + x / s
         for k, x in w.items(): credit[k] = credit.get(k, 0) + x
+    from .ad_numbers import few
     names = dict(db.execute(select(A.Campaign.id, A.Campaign.name).where(A.Campaign.id.in_(list(credit)))).all()) if credit else {}
-    return {"model": model, "days": days, "campaigns": [{"campaignId": k, "name": names.get(k, k), "conversions": round(v, 2)} for k, v in sorted(credit.items(), key=lambda x: -x[1])], "notMatched": none}
+    return {"model": model, "days": days, "campaigns": [{"campaignId": k, "name": names.get(k, k), "conversions": round(v, 2) if few(db, int(v)) == int(v) else few(db, int(v))} for k, v in sorted(credit.items(), key=lambda x: -x[1])], "notMatched": none}
 
 
 @router.get("/business/campaigns/{cid}/utm")
@@ -296,6 +306,8 @@ def lift(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_
     held = {x for x in conv_users if in_holdout(c.id, x, pct)}; exposed = len(conv_users & seen)
     held_size = round(reach * pct / (100 - pct)) if pct < 100 else 0
     re_, rh = (exposed / reach if reach else None), (len(held) / held_size if held_size else None)
+    from .ad_numbers import few
+    if few(db, exposed) is None or few(db, len(held)) is None: re_ = rh = None      # a share of a known number of people is a count
     return {"holdoutPct": pct, "exposedRate": re_, "holdoutRate": rh, "lift": round((re_ - rh) / rh, 3) if re_ is not None and rh else None,
             "note": "Estimate: the holdout group's size is worked out from the share, not counted person by person."}
 

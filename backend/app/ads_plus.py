@@ -104,9 +104,11 @@ def health(cid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
     c = _mine(db, u, cid); fixes: list[dict] = []; score = 100
     imp = db.scalar(select(func.count()).select_from(A.AdEvent).where(A.AdEvent.campaign_id == c.id, A.AdEvent.kind == "impression")) or 0
     clk = db.scalar(select(func.count()).select_from(A.AdEvent).where(A.AdEvent.campaign_id == c.id, A.AdEvent.kind == "click")) or 0
+    from .ad_numbers import campaign, on
+    if on(db): v = campaign(db, c.id); imp, clk = v["impressions"], v["clicks"]
     ctr = clk * 100 / imp if imp else None
     if c.status not in ("active", "approved"): score -= 30; fixes.append({"key": "status", "text": "The campaign is not running"})
-    if imp >= 200 and ctr is not None and ctr < 0.5: score -= 25; fixes.append({"key": "creative", "text": "Few people tap it: try a clearer picture or shorter words"})
+    if ctr is not None and imp >= 200 and ctr < 0.5: score -= 25; fixes.append({"key": "creative", "text": "Few people tap it: try a clearer picture or shorter words"})
     if c.budget and c.spent >= c.budget * 0.9: score -= 20; fixes.append({"key": "budget", "text": "The budget is almost used: add more or end it"})
     if len(c.placements or []) == 1: score -= 10; fixes.append({"key": "places", "text": "Add another place, such as Explore"})
     if not (c.creative or {}).get("mediaUrl") and not c.post_id: score -= 15; fixes.append({"key": "media", "text": "Add a picture or video"})
