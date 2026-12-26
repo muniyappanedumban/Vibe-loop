@@ -51,13 +51,6 @@ def one_loop(c):
         try: yield c
         finally: c.portal = None
 
-from app import security as _security
-class _QuickHash:
-    """Every test signs somebody in. Here a password costs one round instead of 600,000; the app's own number is proven by test_one_list_server_rows (row 1520)."""
-    def __getattr__(self, n): return getattr(hashlib, n)
-    def pbkdf2_hmac(self, name, pw, salt, rounds): return hashlib.pbkdf2_hmac(name, pw, salt, 1 if rounds >= 290_000 else rounds)
-_security.hashlib = _QuickHash()
-
 @pytest.fixture()
 def client():
     from app.ratelimit import limiter
@@ -167,13 +160,45 @@ def _end_other_backends() -> int:
         c.commit()
     engine.dispose(); return n
 
+_MADE = {"shape": None}      # what the tables looked like when this process last made all of them
+
+def _shape(c) -> str | None:
+    """One word for every table, column, index, rule, trigger and function: any change a test makes to them changes it. None: this user may not switch triggers off, so tables are always made anew."""
+    return c.exec_driver_sql("""SELECT CASE WHEN (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) THEN md5(string_agg(x, ',' ORDER BY x)) END FROM (
+        SELECT concat_ws(' ', 'table', oid, relname, relkind, relnatts, relrowsecurity, reloptions::text) FROM pg_class WHERE relnamespace = 'public'::regnamespace
+        UNION ALL SELECT concat_ws(' ', 'column', attrelid, attnum, attname, atttypid, atttypmod, attnotnull, atthasdef, attisdropped) FROM pg_attribute WHERE attnum > 0 AND attrelid IN (SELECT oid FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r')
+        UNION ALL SELECT concat_ws(' ', 'rule', oid, conname) FROM pg_constraint WHERE connamespace = 'public'::regnamespace
+        UNION ALL SELECT concat_ws(' ', 'trigger', oid, tgname, tgenabled) FROM pg_trigger WHERE NOT tgisinternal
+        UNION ALL SELECT concat_ws(' ', 'function', oid, proname, md5(prosrc)) FROM pg_proc WHERE pronamespace = 'public'::regnamespace) q(x)""").scalar()
+
+def _empty(c):
+    """Every row goes, every counter starts again, the tables stay: 0.1 s, where dropping and making 454 tables took 3 to 8 s before every test (26 Dec). Afterwards a table is
+    as if it were just made: no pages (VACUUM gives them back, so rows are found in the order a test writes them), no size and no statistics for the planner."""
+    c.exec_driver_sql("SELECT setval(s.seqrelid::regclass, s.seqstart, false) FROM pg_sequence s JOIN pg_class c ON c.oid = s.seqrelid WHERE c.relnamespace = 'public'::regnamespace AND pg_sequence_last_value(s.seqrelid) IS NOT NULL")
+    used = c.exec_driver_sql("SELECT oid, oid::regclass::text FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r' AND relname <> 'alembic_version' AND pg_relation_size(oid) > 0").all()
+    if not used: return
+    ids, names = ", ".join(str(i) for i, _ in used), [n for _, n in used]
+    c.exec_driver_sql("BEGIN; SET LOCAL session_replication_role = replica; " + " ".join(f"DELETE FROM {n};" for n in names) + " COMMIT")
+    c.exec_driver_sql(f"VACUUM (TRUNCATE) {', '.join(names)}")
+    c.exec_driver_sql(f"UPDATE pg_class SET reltuples = -1 WHERE oid IN ({ids}); DELETE FROM pg_statistic WHERE starelid IN ({ids})")
+
+def _fresh_tables():
+    """The demo database as at the start: made anew the first time and after a test that changed a table, else only emptied and filled."""
+    from app.db import engine
+    if engine.dialect.name != "postgresql": return seed.run(reset=True)
+    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as c:
+        if same := _MADE["shape"] is not None and _shape(c) == _MADE["shape"]: _empty(c)
+    if same: return seed.fill()
+    seed.run(reset=True)
+    with engine.connect() as c: _MADE["shape"] = _shape(c)
+
 def _reset_db(tries: int = 3):
-    """seed.run(reset=True) with nothing else holding a lock on this test database. A background thread may connect again between the ending and the
+    """_fresh_tables() with nothing else holding a lock on this test database. A background thread may connect again between the ending and the
     DROP: a reset cancelled by statement_timeout ends the others again and tries once more (at most `tries`), so the failure is never silent."""
     from sqlalchemy.exc import OperationalError
     for i in range(tries):
         _end_other_backends()
-        try: seed.run(reset=True); return
+        try: _fresh_tables(); return
         except OperationalError as e:
             if i == tries - 1 or "statement timeout" not in str(e) and "canceling statement" not in str(e): raise
             import sys; print(f"conftest: the reset waited on a lock ({str(e).splitlines()[0][:160]}); ending the other connections and trying again", file=sys.stderr)
