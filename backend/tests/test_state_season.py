@@ -33,8 +33,8 @@ def test_family_checkins(client, riya, admin, monkeypatch):
     uid = _riya(); db = SessionLocal(); c = M.Conv(title="Home", group=True, members=[uid, "someone"]); d = M.Conv(title="Other", group=True, members=["x"]); db.add_all([c, d]); db.commit(); cid, did = c.id, d.id; db.close()
     assert client.get(f"/conv/{cid}/family", headers=riya).status_code == 404                 # switch off
     _on(monkeypatch, "familyCircle")
-    assert client.get(f"/conv/{did}/family", headers=riya).status_code == 404                 # not a member
-    assert client.post(f"/conv/{cid}/family/checkin", headers=riya, json={"kind": "home"}).status_code == 409
+    r = client.get(f"/conv/{did}/family", headers=riya); assert (r.status_code, r.json()["detail"]) == (404, "Conversation not found")      # not a member (a closed switch says "Not found")
+    r = client.post(f"/conv/{cid}/family/checkin", headers=riya, json={"kind": "home"}); assert r.status_code == 409, r.text      # was 404 once on GitHub, 26 Dec 20:10: the text says which one
     assert client.put(f"/conv/{cid}/family", headers=riya, json={"on": True}).json() == {"on": True}
     assert client.post(f"/conv/{cid}/family/checkin", headers=riya, json={"kind": "moon"}).status_code == 422
     assert client.post(f"/conv/{cid}/family/checkin", headers=riya, json={"kind": "home", "note": " back "}).json()["note"] == "back"
