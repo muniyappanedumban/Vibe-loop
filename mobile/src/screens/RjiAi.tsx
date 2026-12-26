@@ -69,6 +69,8 @@ import { confirm } from '../lib/dialog';
 import { saveFile } from '../lib/savePng';
 import { talkOn } from './RajiTalk';
 import { RajiHelpMore } from './RajiHelpMore';
+import { KeepLine, RajiFault, RajiManyLangs, RajiMarks } from './RajiMind';
+import { changes, type Mark } from '../lib/textMarks';
 import { fromRji } from '../lib/clearSound';
 import { setSound, soundCfg, useSoundPrefs } from '../lib/soundPrefs';
 import { AudioPlayer } from '../components/AudioPlayer';
@@ -76,8 +78,8 @@ import { AnswerMarks, AskHelp, HandNote, TrustStep, UndoLine } from '../handy/li
 import { answeredRaji } from '../handy/store';
 
 type Trust = { sources?: Source[]; agree?: boolean; unsourced?: boolean };
-type Reply = Trust & { text: string; label: string; intent: string; source: string; model: string | null; actions: { label: string; route?: string; url?: string; android?: string | null; ios?: string | null }[] };
-type Line = { from: 'user' | 'rji'; text: string; label?: string; source?: string; actions?: Reply['actions'] } & Trust;
+type Reply = Trust & { text: string; label: string; intent: string; source: string; model: string | null; actions: { label: string; route?: string; url?: string; android?: string | null; ios?: string | null; topic?: string }[]; topic?: { key?: string; picked?: boolean } };
+type Line = { from: 'user' | 'rji'; text: string; label?: string; source?: string; actions?: Reply['actions']; topic?: Reply['topic'] } & Trust;
 type Status = { on: boolean; name: string; tier?: string; stopped?: boolean; ownAiOff?: boolean; engines?: Record<string, boolean>; features?: Record<string, { name: string; value: string | number; used: number; engineOn: boolean }>; settings?: Settings };
 type Settings = { awayText?: string; switches: Record<string, boolean>; approval: 'suggest' | 'approve' | 'chat' | 'auto'; paused: boolean; lang: string; voice: string; model: string; autoDetect?: boolean; saveVoiceTranscripts?: boolean; speechRate?: number; wakeWord?: boolean; memoryDays?: number };
 type Speak = { engine: 'server' | 'device' | 'none'; url?: string; text?: string; lang: string; rate?: number };
@@ -120,18 +122,18 @@ export function RjiAi({ navigation, route }: any) {
   const stop = () => { turn.current++; rest.current = []; Speech.stop(); setBusy(false); };
   const fresh = (asTemp: boolean) => { stop(); setLines([]); setCid(null); setTemp(asTemp); setEditing(false); setTxt(''); setErr(null); setHeardUrl(null); };
   const askNew = async (asTemp: boolean) => { if (temp && lines.length && !(await confirm({ title: $t('app.screens.RjiAi.temp_leave', 'Leave this temporary chat?'), message: $t('app.screens.RjiAi.temp_leave_sub', 'It was not saved, so it cannot be opened again.'), ok: $t('app.screens.RjiAi.new_chat', 'New chat') }))) return; fresh(asTemp); };
-  const send = (text?: string, notifyWhy?: string, again = false) => { const t = (text ?? txt).trim(); if (!t || busy) return; const me = ++turn.current, live = () => me === turn.current;
+  const send = (text?: string, notifyWhy?: string, again = false, topic?: string) => { const t = (text ?? txt).trim(); if (!t || busy) return; const me = ++turn.current, live = () => me === turn.current;
     const redo = (again || editing) && !temp && !!cid && savedPair(lines); const base = again || editing ? lines.slice(0, Math.max(0, lastAsk(lines))) : lines;
     setBusy(true); setTxt(''); setEditing(false); setErr(null); voiceAgain.current = null; Speech.stop(); setLines([...base, { from: 'user', text: t }]);
     // The model on this phone (lib/rjiLocal) answers when the server has no model, or when there is no internet. Nothing is sent anywhere then.
     const onPhone = () => RjiLocal.answer([...base, { from: 'user' as const, text: t }].filter(x => x.from === 'user' || x.from === 'rji').map(x => ({ from: x.from as 'user' | 'rji', text: x.text })));
     const showPhone = (a: string) => live() && setLines(l => [...l, { from: 'rji', text: a, label: 'RAJI · on this phone', source: 'phone', actions: [] }]);
     // One door: with RAJI 1.0 on, the fixed rules (refusals, fixed answers, near me, makers) speak first; the rest goes to the chat as before.
-    const rules = raji01 && askable(t) ? call<any>('POST', '/raji/ask', { text: t, rulesOnly: true, ...(notifyWhy ? { notifyWhy } : {}) }).then(a => ruleLine(a, t, $t)).catch(() => null) : Promise.resolve(null);
+    const rules = !topic && raji01 && askable(t) ? call<any>('POST', '/raji/ask', { text: t, rulesOnly: true, ...(notifyWhy ? { notifyWhy } : {}) }).then(a => ruleLine(a, t, $t)).catch(() => null) : Promise.resolve(null);
     rules.then(rl => { if (!live()) return; if (rl) { setLines(l => [...l, { from: 'rji', text: rl.text, label: rl.label, source: 'rules', actions: rl.actions }]); return; }
-    return call<{ conversationId: string; reply: Reply }>('POST', '/rji/chat', temp ? { text: t, temporary: true, turns: tempTurns(base) } : { text: t, conversationId: cid, ...(redo ? { redo: true } : {}) }, 60000).then(async r => { if (!live()) return; setCid(r.conversationId);
-      const a = (r.reply as any).intent === 'nomodel' ? await onPhone() : null;
-      if (a) showPhone(a); else if (live()) setLines(l => [...l, { from: 'rji', text: r.reply.text, label: r.reply.label, source: r.reply.source, actions: r.reply.actions, sources: r.reply.sources, agree: r.reply.agree, unsourced: r.reply.unsourced }]); })
+    return call<{ conversationId: string; reply: Reply }>('POST', '/rji/chat', { ...(temp ? { text: t, temporary: true, turns: tempTurns(base) } : { text: t, conversationId: cid, ...(redo ? { redo: true } : {}) }), ...(topic ? { topic } : {}) }, 60000).then(async r => { if (!live()) return; setCid(r.conversationId);
+      const a = r.reply.intent === 'nomodel' ? await onPhone() : null;
+      if (a) showPhone(a); else if (live()) setLines(l => [...l, { from: 'rji', text: r.reply.text, label: r.reply.label, source: r.reply.source, actions: r.reply.actions, sources: r.reply.sources, agree: r.reply.agree, unsourced: r.reply.unsourced, topic: r.reply.topic }]); })
       .catch(async e => { const a = await onPhone(); if (a) showPhone(a); else if (live()) { rest.current = []; setErr(e?.message ?? $t('app.screens.RjiAi.fb3', 'Not sent. Please try again.')); } }); }).finally(() => { if (live()) setBusy(false); }); };
   useEffect(() => { if (!busy && rest.current.length) send(rest.current.shift()); }, [busy]);
   const saveOn = useConfig(x => (x.cfg.features as any).rajiSaveAnswer === true);
@@ -148,13 +150,14 @@ export function RjiAi({ navigation, route }: any) {
     try { const up = await uploadMedia(f.uri, 'audio/m4a', 'voice.m4a'); const r = await call<VoiceTurn>('POST', '/rji/voice/turn', { url: up.url, conversationId: cid });
       if (!r.reply) { setErr(r.message ?? $t('app.screens.RjiAi.fb4', 'Not heard')); return; }
       if (r.conversationId) setCid(r.conversationId);
-      setLines(l => [...l, { from: 'user', text: r.heard }, { from: 'rji', text: r.reply!.text, label: r.reply!.label, source: r.reply!.source, actions: r.reply!.actions, sources: r.reply!.sources, agree: r.reply!.agree, unsourced: r.reply!.unsourced }]);
+      setLines(l => [...l, { from: 'user', text: r.heard }, { from: 'rji', text: r.reply!.text, label: r.reply!.label, source: r.reply!.source, actions: r.reply!.actions, sources: r.reply!.sources, agree: r.reply!.agree, unsourced: r.reply!.unsourced, topic: r.reply!.topic }]);
       if (r.speak?.engine === 'device' && r.speak.text) Speech.speak(r.speak.text, { language: r.speak.lang, rate: r.speak.rate ?? 1 });
       else if (r.speak?.engine === 'server' && r.speak.url) setHeardUrl(r.speak.url);
     } catch (e: any) { voiceAgain.current = f; setErr(e?.message ?? $t('app.screens.RjiAi.fb5', 'Not sent. Please try again.')); } finally { setBusy(false); } };
   const rec = useVoiceRecorder(voiceTurn, m => setErr(m));
   // A phone action from RAJI is a link the person taps; nothing opens by itself. iOS has no alarm link: RAJI offers its reminder instead.
   const openAction = (a: Reply['actions'][number]) => {
+    if (a.topic) { const q = lines[lastAsk(lines)]?.text; if (q) send(q, undefined, true, a.topic); return; }      // "is it one of these?": the same question again, with the topic the person picked
     const ask = (a as any).sound; if (ask) {   // clear sound: changed only by this tap, only what the admin and the person allow; else their own page
       const next = fromRji(soundCfg(), useSoundPrefs.getState().p, ask); if (next) { setSound(next); show($t('app.screens.RjiAi.sound_changed', 'Sound changed')); return; } navigation.navigate('SoundSettings'); return; }
     const pl = (a as any).player; if (pl) {   // the player: the same rules as sound, one tap at a time
@@ -193,7 +196,8 @@ export function RjiAi({ navigation, route }: any) {
         <Text style={{ color: l.from === 'user' ? inkOn(k.accent) : k.ink, fontSize: T.body.fontSize, lineHeight: 22 }}>{l.text}</Text>
         {l.from === 'rji' ? <Text style={{ color: k.soft, fontSize: vfs(11), marginTop: 4 }}>{l.label}</Text> : null}
         {l.from === 'rji' ? <RajiSources items={l.sources} agree={l.agree} unsourced={l.unsourced} /> : null}{l.from === 'rji' ? <AnswerMarks l={l} ink={k.ink} soft={k.soft} /> : null}
-        {l.actions?.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{l.actions.map(a => <Chip key={a.route ?? a.url ?? a.label} label={a.label} color={k.accent} onPress={() => openAction(a)} />)}</View> : null}
+        {l.actions?.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{l.actions.filter(a => !a.topic || i === lines.length - 1).map(a => <Chip key={a.topic ?? a.route ?? a.url ?? a.label} label={a.label} color={k.accent} onPress={() => openAction(a)} />)}</View> : null}
+        {l.topic?.picked && l.topic.key && !temp && lines[i - 1]?.from === 'user' ? <View style={{ marginTop: 6 }}><KeepLine text={lines[i - 1].text} topic={l.topic.key} color={k.soft} /></View> : null}
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4, justifyContent: l.from === 'user' ? 'flex-end' : 'flex-start' }}>
         {l.from === 'rji' ? <><Chip label={$t('app.screens.RjiAi.copy', 'Copy')} onPress={() => copy(l.text)} /><Chip label={$t('app.screens.RjiAi.share', 'Share')} onPress={() => { Share.share({ message: `${l.text}\n\n${l.label ?? 'RAJI'}` }).catch(() => {}); }} />{saveOn ? (['pdf', 'xlsx'] as const).map(x => <Chip key={x} label={x === 'pdf' ? $t('app.screens.RjiAi.save_pdf', 'Save as PDF') : $t('app.screens.RjiAi.save_xlsx', 'Save as Excel')} onPress={() => saveAs(i, x)} />) : null}</> : null}
@@ -630,6 +634,7 @@ export function RjiSupport({ route }: any) {
       {!a.next?.ticket && !a.ticket ? writeUs() : null}</Card> : null}
     {url ? <AudioPlayer url={url} title={$t("app.screens.RjiAi.rji_ai", "RAJI")} start /> : null}
     {err ? <><Text style={[T.small, { color: C.pink }]} accessibilityLiveRegion="polite">{err}</Text>{!a ? writeUs() : null}</> : null}
+    <RajiFault />
     <RajiHelpMore navigation={nav} />
     <AccountCard />
   </Screen>{toast}</View>;
@@ -728,13 +733,13 @@ export function RjiAds({ navigation, route }: any) {
   </Screen>{toast}</View>;
 }
 
-type Assist = { kind: string; available: boolean; text: string | null; items: string[]; note: string | null; found?: { text: string; when: string; dueAt: number }[] };
+type Assist = { marks?: Mark[]; factsChanged?: string[]; kind: string; available: boolean; text: string | null; items: string[]; note: string | null; found?: { text: string; when: string; dueAt: number }[] };
 const XLATE_LANGS: [string, string][] = [['en', 'English'], ['hi', 'हिन्दी'], ['ta', 'தமிழ்'], ['te', 'తెలుగు'], ['bn', 'বাংলা'], ['mr', 'मराठी'], ['gu', 'ગુજરાતી'], ['kn', 'ಕನ್ನಡ'], ['ml', 'മലയാളം'], ['pa', 'ਪੰਜਾਬੀ']];
 
 export function RjiWrite() {
   const on = useConfig(x => (x.cfg.features as any).rji === true && (x.cfg.features as any).rjiAssist === true); const k = useSky(); const { toast, show } = useToast();
   const [text, setText] = useState(''); const [kind, setKind] = useState('summary'); const [tone, setTone] = useState('friendly'); const [doc, setDoc] = useState('email'); const [out, setOut] = useState<Assist | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
-  const xlateOn = useConfig(x => (x.cfg.features as any).rjiTranslate === true); const [to, setTo] = useState('hi'); const isX = kind === 'translate' || kind === 'script';
+  const xlateOn = useConfig(x => (x.cfg.features as any).rjiTranslate === true); const manyOn = useConfig(x => (x.cfg.features as any).rajiManyLangs === true); const [to, setTo] = useState('hi'); const isX = kind === 'translate' || kind === 'script';
   if (!on) return <Screen><Header title={$t("app.screens.RjiAi.writing_help", "Writing help")} /><Text style={T.small}>{$t('app.screens.RjiWrite.off', 'Writing help by RAJI is not available right now.')}</Text></Screen>;
   const go = () => { if (busy) return; setBusy(true); setErr(null); setOut(null);
     (isX ? call<{ available: boolean; text: string | null; note: string | null }>('POST', kind === 'translate' ? '/rji/translate' : '/rji/transliterate', { text: text.trim(), to }).then(r => ({ kind, items: [], ...r } as Assist))
@@ -748,9 +753,11 @@ export function RjiWrite() {
       {kind === 'draft' ? <><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>{docNames($t).map(([id, n]) => <Chip key={id} label={n} active={doc === id} color={k.accent} onPress={() => setDoc(id)} />)}</View>
         <Text style={[T.small, { color: k.soft }]}>{$t('app.screens.RjiWrite.points', 'Type your points above, one on each line. RAJI adds no names, prices or dates of its own.')}</Text></> : null}
       {kind === 'tone' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6, marginBottom: 8 }}>{toneNames($t).map(([x, n]) => <Chip key={x} label={n} active={tone === x} color={k.accent} onPress={() => setTone(x)} />)}</View> : null}
-      <Btn small title={busy ? '…' : $t('app.screens.RjiWrite.go', 'Go')} disabled={busy || text.trim().length < 2} style={{ marginTop: 8 }} onPress={go} /></Card>
+      <Btn small title={busy ? '…' : $t('app.screens.RjiWrite.go', 'Go')} disabled={busy || text.trim().length < 2} style={{ marginTop: 8 }} onPress={go} />
+      {kind === 'translate' && xlateOn && manyOn ? <View style={{ marginTop: 16 }}><RajiManyLangs text={text} langs={XLATE_LANGS} k={k} onCopied={() => show($t('app.screens.RjiAi.copied', 'Copied'))} /></View> : null}</Card>
     {out ? <Card><Text style={[T.tiny, { color: k.soft }]}>{$t("app.screens.RjiAi.rji_ai", "RAJI")}</Text>
-      {out.available && out.text ? <><Text style={[T.body, { color: k.ink, marginTop: 4 }]}>{out.text}</Text>
+      {out.marks && changes(out.marks) ? <RajiMarks marks={out.marks} facts={out.factsChanged} note={out.note} k={k} onCopied={() => show($t('app.screens.RjiAi.copied', 'Copied'))} />
+        : out.available && out.text ? <><Text style={[T.body, { color: k.ink, marginTop: 4 }]}>{out.text}</Text>
         <Btn small kind="ghost" title={$t('app.screens.RjiWrite.copy', 'Copy')} style={{ marginTop: 8 }} onPress={() => Clipboard.setStringAsync(out.text ?? '').then(() => show($t('app.screens.RjiAi.copied', 'Copied')))} />{out.kind === 'draft' && out.note ? <Text style={[T.small, { color: k.soft, marginTop: 6 }]}>{out.note}</Text> : null}</> : <Text style={[T.small, { color: k.ink, marginTop: 4 }]}>{out.note}</Text>}
       {(out.found ?? []).map((f, i) => <Row key={i} title={f.text} sub={when(f.dueAt)} right={<Chip label={$t('app.screens.RjiWrite.remind', 'Remind me')} color={k.accent} onPress={() => remind(f)} />} />)}</Card> : null}
     {err ? <Text style={[T.small, { color: C.pink }]}>{err}</Text> : null}

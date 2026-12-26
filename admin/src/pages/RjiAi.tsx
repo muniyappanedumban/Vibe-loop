@@ -22,6 +22,7 @@ import { FamilyShieldCard, MessagePlansCard, ShopVisitsCard, WinBackCard } from 
 import PetCareCard from './PetCareCard';
 import RajiPicturesCard from './RajiPicturesCard';
 import RajiSourcesCard from './RajiSourcesCard';
+import { RajiFairCard, RajiOthersCard, RajiTextsCard, RajiTopicCard, type Other } from './RajiMindCard';
 import RjiEmergencyCard, { RjiModelRollbackCard } from './RjiEmergencyCard';
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApprovalPending, useApi } from '../api';
@@ -33,7 +34,7 @@ type Overview = { on: boolean; stopped: boolean; emergency?: { on: boolean; reas
 type Ent = { tiers: string[]; catalogue: Record<string, { name: string; engine: string; risk: string; lockedFree: boolean }>; values: Record<string, Record<string, string | number>> };
 type Plans = Record<string, { name: string; month: number; year: number; trialDays: number; on: boolean; custom: boolean; blurb: string }>;
 type Person = { user: { id: string; handle: string }; tier: string; admin: { tier?: string; until?: number; limits?: Record<string, number>; off?: string[]; suspended?: boolean; note?: string }; usageToday: Record<string, number> };
-type Models = { paidOpen?: boolean; servers?: string[]; disabledModels?: string[]; serverUrl: string; serverModel: string; serverOn: boolean; externalOn: boolean; externalModel: string; timeoutSec: number; maxTokens: number; serverPerDay: Record<string, number>; phoneOn: boolean; phoneModelName: string; phoneModelUrl: string; phoneModelMb: number; phoneModelSha256: string; phoneMinRamGb: number; phoneWifiOnly: boolean };
+type Models = { others?: Other[]; paidOpen?: boolean; servers?: string[]; disabledModels?: string[]; serverUrl: string; serverModel: string; serverOn: boolean; externalOn: boolean; externalModel: string; timeoutSec: number; maxTokens: number; serverPerDay: Record<string, number>; phoneOn: boolean; phoneModelName: string; phoneModelUrl: string; phoneModelMb: number; phoneModelSha256: string; phoneMinRamGb: number; phoneWifiOnly: boolean };
 type VoiceCfg = { wakeModel?: { version: string; files: unknown[] }; wakeFetch?: { quiet: boolean; cellular: boolean; userButton: boolean }; maxClipSec: number; languages: string[]; deviceSpeech: boolean; maxSayChars: number; listen: boolean; serverVoices: string[]; all: { code: string; name: string; native: string }[]; disclosure: Record<string, string>; note: string };
 type Integ = { items: { id: string; name: string; available: boolean; configured: boolean; note: string }[]; note: string };
 type ShieldKind = 'chat' | 'call' | 'video' | 'link' | 'file';
@@ -208,6 +209,7 @@ export function RjiAi() {
     {tab === 'Voice' && <RajiExtra />}
     {tab === 'Voice' && <RajiSourcesCard />}
     {tab === 'Models' && models && <RjiGatewayCard installed={health?.models ?? []} />}
+    {tab === 'Models' && <><RajiTopicCard /><RajiFairCard /><RajiTextsCard /><RajiOthersCard others={models?.others} /></>}
     {tab === 'Voice' && voice && <Card title="Voice and languages" extra={<Pill tone={voice.listen ? 'mint' : 'amber'}>{voice.listen ? 'listening works here (whisper.cpp)' : 'no whisper on this server: typing only'}</Pill>}>
       <p className="muted">{voice.note} Indian languages first: the language spoken or written is detected (Hinglish too) when the rjiLangDetect switch and the person's own auto-detect are on; the reply comes in that language, with ₹, lakh and crore.</p>
       <table className="tbl"><tbody>
