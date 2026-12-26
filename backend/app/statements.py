@@ -13,7 +13,7 @@ import csv, datetime as dt, io
 from collections import defaultdict
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 from . import journal as J
 from . import models as M
@@ -28,9 +28,9 @@ SWITCH = "financeStatements"
 BASE["features"].setdefault(SWITCH, False); META[SWITCH] = ("both", "vibeloop5", "normal", ["finance"])
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30)); DAY = r"^20\d\d-\d\d-\d\d$"
 LABEL = {"gateway_clearing": "Money at payment gateways, not yet in the bank", "bank": "Bank", "gst_input_credit": "GST on gateway fees we can claim back", "receivable": "Still owed to us (debit notes, shop cash with drivers)",
-         "creator_payable": "Owed to creators", "to_give_back": "Paid after the payment was cancelled, to give back", "advertiser_wallet": "Advertisers' prepaid balances", "shop_wallet": "Stores' and delivery people's wallets", "shop_held": "Shop orders not delivered yet", "shop_payable": "Owed to stores", "shop_delivery_cost": "Paid to delivery people", "tax_payable": "GST owed to the government", "tds_payable": "Tax held back from creators (TDS), owed to the government",
-         "driver_payable": "Corrections owed to delivery people", "deferred_revenue": "Plans paid for, not yet earned", "revenue_commission": "Share of creators' sales, and our own fees and services", "revenue_subscription": "Plans",
-         "revenue_ads": "Ads and leads", "gateway_fees": "Payment gateway fees", "adjustments_expense": "Goodwill and corrections", "creator_rewards": "Creators' income for views, ads and rewards"}
+         "creator_payable": "Owed to creators", "to_give_back": "Paid after the payment was cancelled, to give back", "advertiser_wallet": "Advertisers' prepaid balances", "shop_wallet": "Stores' and delivery people's wallets", "shop_held": "Shop orders not delivered yet", "shop_payable": "Owed to stores", "shop_delivery_cost": "Pay of delivery people", "tax_payable": "GST owed to the government", "tds_payable": "Tax held back from creators (TDS), owed to the government",
+         "driver_payable": "Owed to delivery people", "deferred_revenue": "Plans paid for, not yet earned", "revenue_commission": "Share of creators' sales, and our own fees and services", "revenue_subscription": "Plans",
+         "revenue_ads": "Ads and leads", "gateway_fees": "Payment gateway fees", "adjustments_expense": "Goodwill and corrections", "offer_funding": "Offers and codes paid by LoopVib", "creator_rewards": "Creators' income for views, ads and rewards"}
 
 
 def _ms(day: str, end: bool = False) -> int:
@@ -50,10 +50,18 @@ def sums(db: Session, start: int | None, end: int, include_test: bool) -> dict[s
 def _rows(b: dict, kind: str, flip: bool) -> list[dict]:
     return [{"account": a, "label": LABEL.get(a, a), "amount": -v if flip else v} for a, v in sorted(b.items()) if J.ACCOUNTS.get(a) == kind and v]
 
+def given_back(db: Session, start: int, end: int, include_test: bool) -> list[dict]:
+    """Refunds as figures of their own: what refunds took out of each income account in this time. The income rows are after this."""
+    E, L = J.JournalEntry, J.JournalLine; income = [a for a, k in J.ACCOUNTS.items() if k == "revenue"]
+    q = select(L.account, func.sum(L.amount)).join(E, E.id == L.entry_id).where(E.at >= start, E.at < end, L.account.in_(income), or_(E.kind.in_(("refund", "ad_refund", "lead_refund", "shop_fee_back")), and_(E.kind == "shop_settle", L.amount > 0)))      # shop_settle: a debit is money back on a delivered order
+    if not include_test: q = q.where(E.test_mode.is_(False))
+    return _rows({a: int(n or 0) for a, n in db.execute(q.group_by(L.account))}, "revenue", False)
+
 def profit_and_loss(db: Session, start: int, end: int, include_test: bool) -> dict:
     b = sums(db, start, end, include_test); inc = _rows(b, "revenue", True); cost = _rows(b, "expense", False)
     ti, tc = sum(r["amount"] for r in inc), sum(r["amount"] for r in cost)
-    return {"income": inc, "costs": cost, "totalIncome": ti, "totalCosts": tc, "profit": ti - tc}
+    back = given_back(db, start, end, include_test)
+    return {"givenBack": back, "totalGivenBack": sum(r["amount"] for r in back), "income": inc, "costs": cost, "totalIncome": ti, "totalCosts": tc, "profit": ti - tc}
 
 def balance_sheet(db: Session, end: int, include_test: bool) -> dict:
     b = sums(db, None, end, include_test); assets = _rows(b, "asset", False); liab = _rows(b, "liability", True)
@@ -85,7 +93,7 @@ def pnl(start: str = Query(alias="from", pattern=DAY), to: str = Query(pattern=D
     if format == "json": return out
     audit(db, a.handle, "finance.export", f"profit and loss {start}..{to}"); db.commit()
     return _csv(f"profit-and-loss-{start}-to-{to}", [("Part", "Account", "Rupees")] + [("Income", r["label"], R(r["amount"])) for r in out["income"]]
-                + [("Cost", r["label"], R(r["amount"])) for r in out["costs"]] + [("Total income", "", R(out["totalIncome"])), ("Total costs", "", R(out["totalCosts"])), ("Profit", "", R(out["profit"]))], format, f"Profit and loss, {start} to {to}" + (", with test money" if includeTest else ""))
+                + [("Cost", r["label"], R(r["amount"])) for r in out["costs"]] + [("Refunds, already taken off the income", r["label"], R(r["amount"])) for r in out["givenBack"]] + [("Total income", "", R(out["totalIncome"])), ("Total costs", "", R(out["totalCosts"])), ("Profit", "", R(out["profit"]))], format, f"Profit and loss, {start} to {to}" + (", with test money" if includeTest else ""))
 
 @router.get("/admin/journal/balance-sheet")
 def bs(asOf: str = Query(pattern=DAY), includeTest: bool = False, format: str = Query("json", pattern="^(json|csv|xlsx|pdf)$"),

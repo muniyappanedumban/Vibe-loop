@@ -176,7 +176,8 @@ def decide(db: Session, rid: str, approver: M.User, approve: bool, note: str) ->
     fn = EXECUTORS.get(r.target)
     if not fn: raise HTTPException(500, f"No executor for {r.target}")
     r.status = "executing"; db.commit()   # who decided is final BEFORE anything is carried out: the executor commits, and the row's lock ends there
-    tok = _executing.set(True)
+    from .security import APPROVAL
+    tok = _executing.set(True); tap = APPROVAL.set(rid)
     try:
         res = fn(db, r.payload, approver)
         if isinstance(res, Response):   # e.g. a 202: it asked for something instead of doing it
@@ -189,7 +190,7 @@ def decide(db: Session, rid: str, approver: M.User, approve: bool, note: str) ->
     except Exception:
         db.rollback(); _finish(db, rid, "unclear", {"error": "It broke off. Check what was done before asking again.", "status": 500}, "approval.broke_off"); raise
     finally:
-        _executing.reset(tok)
+        _executing.reset(tok); APPROVAL.reset(tap)
     return _finish(db, rid, *out)
 
 def _payout(db: Session, r: ApprovalRequest) -> str | None:

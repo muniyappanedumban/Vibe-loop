@@ -4117,6 +4117,9 @@
   "payBankTransfer": {"name": "Pay by bank transfer", "line": "Shows the company bank account and IFSC, typed by the admin, only to people this is on for."},
   "payConfigGuard": {"name": "Guarded business payment details", "line": "UPI ID, QR and bank account change only with a second finance person and a waiting time."},
   "payDailyChecks": {"name": "Daily money checks", "line": "One finance page each day: unbalanced books, duplicates, stale payments, late refunds and open tickets."},
+  "auditFields": {"name": "Action log with more columns", "line": "Each change staff make keeps the role, the value before and after, the record, the second person's request and its source."},
+  "payMatch": {"name": "Compare payments each day", "line": "Asks the payment companies about each payment and refund, and keeps bank lines nobody can explain."},
+  "payStatuses": {"name": "One word for each payment", "line": "The list of transactions says where each payment stands, also a refund on its way or a dispute, and filters by it."},
   "payStrictApprovals": {"name": "Two people for book corrections", "line": "Reversing a journal entry needs a second finance person to approve it."},
   "leadPriceRules": {
     "name": "Leads: price rules",

@@ -182,7 +182,8 @@ def label(o: M.Order) -> str:
 
 def sweep(db: Session, limit: int = 25) -> dict:
     """Re-check unresolved orders with growing waits; after the last one finance is alerted and the order stays as it is."""
-    out = {"checked": 0, "resolved": 0, "gaveUp": 0}; now = M.now_ms(); ttl = link_ttl_ms(db)
+    from .money_limits import get as limit_of
+    out = {"checked": 0, "resolved": 0, "gaveUp": 0}; now = M.now_ms(); ttl = link_ttl_ms(db); waits = BACKOFF_MS[:max(1, limit_of(db, "recheckTimes"))]      # how often: the admin's number under Times and limits
     for oid, at, was in db.execute(select(M.Order.id, M.Order.at, M.Order.status).where(or_(
             M.Order.status.in_(UNRESOLVED),  # plus links past their expiry: expired only once the gateway says so
             and_(M.Order.status == "created", M.Order.at < now - ttl - GRACE_MS, M.Order.at > now - 14 * ttl,
@@ -191,7 +192,7 @@ def sweep(db: Session, limit: int = 25) -> dict:
         if out["checked"] >= limit: break
         k = db.get(M.KV, (NS, oid), populate_existing=True); v = dict(k.value) if k else {}
         n = v.get("tries", 0)
-        if n > len(BACKOFF_MS) or now < v.get("next", at + GRACE_MS): continue
+        if n > len(waits) or now < v.get("next", at + GRACE_MS): continue
         o = db.get(M.Order, oid, populate_existing=True)
         if not may_ask(db, o):   # no call, no try used up: finance is told instead, once
             if o.status in UNRESOLVED and now - at > ABSENT_MS: alert(db, o, "unresolved, and automatic checks are off (no key, or live checks not switched on)"); db.commit()
@@ -200,8 +201,8 @@ def sweep(db: Session, limit: int = 25) -> dict:
         try: o, _ = check(db, oid, "job:payorders", by_order=was == "created")
         except Exception: log.exception("order %s check failed", oid); db.rollback(); o = db.get(M.Order, oid, populate_existing=True)
         if not o or o.status not in OPEN or (was != "created" and o.status == "created"): out["resolved"] += 1; continue
-        if n >= len(BACKOFF_MS): out["gaveUp"] += 1; o.status in UNRESOLVED and alert(db, o, "still unresolved after the last automatic check"); nxt = 0
-        else: nxt = M.now_ms() + BACKOFF_MS[n]
+        if n >= len(waits): out["gaveUp"] += 1; o.status in UNRESOLVED and alert(db, o, "still unresolved after the last automatic check"); nxt = 0
+        else: nxt = M.now_ms() + waits[n]
         k = db.get(M.KV, (NS, oid), populate_existing=True)
         db.merge(M.KV(ns=NS, key=oid, value={**(k.value if k else {}), "tries": n + 1, "next": nxt})); db.commit()
     db.rollback(); return out

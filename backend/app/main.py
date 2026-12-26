@@ -1321,12 +1321,13 @@ def admin_approval(b: ApprovalIn, a: M.User = Depends(perm("finance.write")), db
     signed, tok = issue_approval(db, a, b.action, b.payload); audit(db, a.handle, "token.issue", f"{b.action} · {tok.jti}"); db.commit()
     return {"token": signed, "id": tok.jti, "expiresAt": tok.expires_at}
 @app.get("/admin/audit")
-def admin_audit(q: str = Query("", max_length=100), limit: int = Query(PAGE_MAX, ge=1), before: int | None = None, a: M.User = Depends(perm("audit.read")), db: Session = Depends(get_db)):
+def admin_audit(q: str = Query("", max_length=100), limit: int = Query(PAGE_MAX, ge=1), before: int | None = None, ref: str = Query("", max_length=80), role: str = Query("", max_length=40), a: M.User = Depends(perm("audit.read")), db: Session = Depends(get_db)):
     """Newest first, ≤100 per page (larger limits are clamped); page back with before=<smallest id seen>."""
     s = select(M.Audit).order_by(M.Audit.id.desc()).limit(page(limit))
     if before is not None: s = s.where(M.Audit.id < before)
-    if q: s = s.where(or_(M.Audit.actor.ilike(f"%{q}%"), M.Audit.action.ilike(f"%{q}%"), M.Audit.detail.ilike(f"%{q}%")))
-    return [{"id": x.id, "at": x.at, "actor": x.actor, "action": x.action, "detail": x.detail} for x in db.scalars(s)]
+    if q: s = s.where(or_(M.Audit.actor.ilike(f"%{q}%"), M.Audit.action.ilike(f"%{q}%"), M.Audit.detail.ilike(f"%{q}%"), M.Audit.more["ref"].as_string() == q))
+    from . import audit_fields as AF
+    return [{"id": x.id, "at": x.at, "actor": x.actor, "action": x.action, "detail": x.detail, **({"more": m} if (m := AF.shown(x)) else {})} for x in db.scalars(s.where(*AF.where(ref, role)))]
 @app.get("/admin/kv/{ns}")
 def kv_get(ns: str, a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
     if ns == "integrations": raise HTTPException(400, "Use /admin/integrations")  # never hand out (even encrypted) provider secrets
@@ -1727,6 +1728,8 @@ from . import shop_shipping as _shop_ship; app.include_router(_shop_ship.router)
 from . import shop_proof as _shop_proof; app.include_router(_shop_proof.router)  # owner 16 Dec: packing photos and the buyer's answer (orderProof, OFF)
 from . import shop_print as _shop_print; app.include_router(_shop_print.router)  # owner 16 Dec: printing and Xerox at a store (shop + shopPrint, OFF)
 from . import plan_pause as _plan_pause, buyer_gst as _buyer_gst, debit_notes as _debit_notes; app.include_router(_plan_pause.router); app.include_router(_buyer_gst.router); app.include_router(_debit_notes.router)  # OFF
+from . import audit_fields as _audit_fields, pay_standing as _pay_standing; assert _audit_fields and _pay_standing      # auditFields (OFF): the action log with fields of its own
+from . import money_match as _money_match; app.include_router(_money_match.router)  # payMatch (OFF)
 from . import pay_more as _pay_more; app.include_router(_pay_more.router)  # events, files, month close (PAYMENTS_GAPS_16DEC)
 from . import company_account as _company_account; app.include_router(_company_account.router)  # owner 16 Dec: all income goes to the company's own account
 from . import own_bills as _own_bills; app.include_router(_own_bills.router)  # one list of bills: our apps and the shop (ownBills OFF)

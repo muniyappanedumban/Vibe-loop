@@ -38,7 +38,7 @@ export function FinanceStatements() {
       <button className="btn sm" onClick={() => void csv(`/admin/journal/profit-and-loss?from=${from}&to=${to}`, `profit-and-loss-${from}-to-${to}.xlsx`)}>Excel</button>
       <button className="btn sm" onClick={() => void csv(`/admin/journal/profit-and-loss?from=${from}&to=${to}`, `profit-and-loss-${from}-to-${to}.pdf`)}>PDF</button></div>
     {p.error ? <Off r={p} /> : !p.data ? <p className="loading">Loading…</p> : <table><tbody>
-      <tr><th colSpan={2}>Income</th></tr>{rows(p.data.income)}<tr><td><b>Total income</b></td><td className="r num"><b>{rupees(p.data.totalIncome)}</b></td></tr>
+      <tr><th colSpan={2}>Income</th></tr>{rows(p.data.income)}<tr><td><b>Total income</b></td><td className="r num"><b>{rupees(p.data.totalIncome)}</b></td></tr>{!!p.data.totalGivenBack && <tr><td className="muted">Refunds, already taken off above</td><td className="r num muted">{rupees(p.data.totalGivenBack)}</td></tr>}
       <tr><th colSpan={2}>Costs</th></tr>{rows(p.data.costs)}<tr><td><b>Total costs</b></td><td className="r num"><b>{rupees(p.data.totalCosts)}</b></td></tr>
       <tr><td><b>Profit</b></td><td className="r num"><b>{rupees(p.data.profit)}</b></td></tr></tbody></table>}
     <h4>Balance sheet</h4>

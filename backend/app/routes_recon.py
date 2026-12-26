@@ -414,6 +414,7 @@ def ledger_check(db: Session) -> tuple[dict, list]:
         issues.append(_issue("refund_unclear", "error", r.order_id, f"Refund {r.id}: no clear answer from the gateway. It may have been paid out. Check its dashboard"))
     from . import journal
     issues += journal.integrity_issues(db)  # double-entry book: unbalanced entries, creator_payable vs sub-ledger
+    from . import money_sending; issues += money_sending.book_issues(db)      # what stores and delivery people are to get
     tb = journal.trial_balance(db, include_test=True)
     count = db.scalar(select(func.count()).select_from(O).where(~O.note.startswith("demo"))) or 0
     real, gross, fees, refunds = (int(x or 0) for x in db.execute(select(func.count(), func.sum(O.amount), func.sum(O.fee), func.sum(rf)).select_from(O).outerjoin(back, back.c.order_id == O.id)
@@ -533,6 +534,10 @@ def recon_loop(stop: threading.Event, every_sec: int = 600):
             from . import settlements
             if _settle_due(db): settlements.sync(db); db.commit()  # LS-7: gateway settlements, once a day
         except Exception: log.exception("gateway settlements failed"); db.rollback()
+        try:
+            from . import money_match
+            money_match.daily(db)      # payMatch: each payment and refund against the payment company
+        except Exception: log.exception("comparing with the payment companies failed"); db.rollback()
         try: scheduled_run(db)
         except Exception: log.exception("scheduled reconciliation failed"); db.rollback()
         finally: db.close()

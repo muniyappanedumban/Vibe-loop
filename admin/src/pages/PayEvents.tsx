@@ -42,11 +42,24 @@ export function MoneyFiles() {
     <table className="tbl"><tbody>{FILES.map(([k, n]) => <tr key={k}><td>{n}</td><td className="r"><button className="btn sm" aria-label={`${n}, CSV`} onClick={() => void get(k, 'csv')}>CSV</button> <button className="btn sm" aria-label={`${n}, Excel`} onClick={() => void get(k, 'xlsx')}>Excel</button></td></tr>)}</tbody></table></Card>;
 }
 
+type Match = { rows: { kind: string; name: string; at: number | null; by: string | null; problems: number | null; checked: Record<string, number | string> }[]; days: number; asked: boolean };
+const CHECKED: Record<string, string> = { payments: 'payments asked for', refunds: 'refunds asked for', noAnswer: 'without a clear answer', notAllowed: 'not asked: asking about real payments is not allowed yet', left: 'not reached, too many', agree: 'agree', matched: 'agree', provider: '' };
+/** payMatch: what was compared with whom, when, and how much differs (backend money_match.py). */
+export function CompareState() {
+  const { Card } = KIT; const r = useApi<Match>('/admin/money/match'); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
+  const go = async () => { setBusy(true); try { await api('/admin/money/match/run', { method: 'POST' }); setMsg('It starts within ten minutes. The result stands here.'); r.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  return <Card title="What was compared" extra={r.data ? <button className="btn sm" disabled={busy || r.data.asked} onClick={() => void go()}>{r.data.asked ? 'Asked, starts soon' : 'Ask the payment companies now'}</button> : undefined}>{r.error ? <Off r={r} /> : !r.data ? <p className="muted">Loading…</p> : <>
+    <p className="muted small">Each day every payment and refund of the last {r.data.days} days is asked for at its payment company. Disputes come by the company’s own messages.</p>{msg ? <p className="small" role="status">{msg}</p> : null}
+    <table className="tbl"><thead><tr><th>With</th><th>Last time</th><th>Checked</th><th>Problems</th></tr></thead><tbody>{r.data.rows.map(x => <tr key={x.kind}><td>{x.name}</td><td>{x.at ? `${when(x.at)}, ${x.by}` : 'Not yet'}</td>
+      <td className="small">{Object.entries(x.checked).filter(([, n]) => n !== 0).map(([k, n]) => k === 'provider' ? NAME[String(n)] ?? n : `${n} ${CHECKED[k]}`).join(', ')}</td><td className="num">{x.problems ?? ''}</td></tr>)}</tbody></table>
+    <p className="small"><a href="#/openwork">Payments that do not match</a></p></>}</Card>;
+}
+
 export function BankCheck() {
-  const { Card } = KIT; const [raw, setRaw] = useState(''); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const p = bankRows(raw);
+  const { Card } = KIT; const [raw, setRaw] = useState(''); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const both = useApi<Match>('/admin/money/match'); const p = bankRows(raw, !!both.data);
   const [r, setR] = useState<{ agree: number; notAtBank: { ref: string; amount: number; day: string; memo: string }[]; notInBooks: { day: string; amount: number; text: string }[]; from: string; to: string; utrSeen?: { orderId: string; utr: string; amount: number; state: string }[] } | null>(null);
   const go = async () => { setBusy(true); setMsg(''); try { setR(await api('/admin/money/bank-check', { method: 'POST', body: { rows: p.rows } })); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
-  return <Card title="Compare with the bank"><p className="muted small">Paste only the payments that came in, one line each: date, text, amount in rupees. They are compared with the settlements in our books. The lines are not kept.</p>
+  return <Card title="Compare with the bank"><p className="muted small">{both.data ? 'Paste the bank’s lines, one each: date, text, amount in rupees. Money out has a minus or the word Dr. Lines nobody can explain stay in “Payments that do not match” until a later file explains them. Only their date, amount and reference are kept, no names.' : 'Paste only the payments that came in, one line each: date, text, amount in rupees. They are compared with the settlements in our books. The lines are not kept.'}</p>
     <label className="small">Lines from the bank’s file<textarea rows={5} style={{ width: '100%' }} value={raw} onChange={e => { setRaw(e.target.value); setR(null); }} placeholder="15/12/2026, NEFT settlement setl_123, 12,500.00" /></label>
     {raw.trim() ? <p className="small">{p.rows.length} payment(s) read{p.left ? `, ${p.left} line(s) left out because they have no date or no amount` : ''}.</p> : null}
     <button className="btn sm" disabled={busy || !p.rows.length} onClick={() => void go()}>Compare</button>{msg ? <p className="note" role="alert">{msg}</p> : null}

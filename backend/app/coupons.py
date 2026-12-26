@@ -138,7 +138,7 @@ _register()
 # POST /admin/money/ad-coupons                      a new code: a second person always approves it (makerchecker coupons.ad_add)
 # DELETE /admin/money/ad-coupons/{code}?reason=     ends it at once
 # The credit is ad spend only: a wallet entry kind "promo" (routes_advertisers.wallet_add, no second ledger) booked as marketing expense
-# (journal adjustments_expense → advertiser_wallet). Nothing pays it out: a refund goes back only against a paid top-up order and never
+# (journal offer_funding → advertiser_wallet). Nothing pays it out: a refund goes back only against a paid top-up order and never
 # above it (routes_advertisers refund rules), so promo credit can't turn into money. Caps: amount per use, uses in total, and the
 # budget (amount × uses) is fixed when the code is approved; an expiry; one use per business (the wallet entry's idem is unique).
 BASE["features"].setdefault("adCoupons", False)
@@ -211,7 +211,7 @@ def redeem(b: PromoIn, req: Request, u: M.User = Depends(current_user), db: Sess
     e = wallet_add(db, adv.id, "promo", v["amount"], idem=f"promo:{code}:{adv.id}", note=f"promo code {code} (ad spend only)")
     if e is None: raise HTTPException(409, NO)
     from . import journal
-    journal.post(db, "ad_promo", [("adjustments_expense", None, v["amount"]), ("advertiser_wallet", adv.id, -v["amount"])], idem=f"adpromo:{code}:{adv.id}", ref=code, memo=f"promo ad credit {code}")
+    journal.post(db, "ad_promo", [("offer_funding", None, v["amount"]), ("advertiser_wallet", adv.id, -v["amount"])], idem=f"adpromo:{code}:{adv.id}", ref=code, memo=f"promo ad credit {code}")
     r.value = {**v, "used": v["used"] + 1, "given": v["given"] + v["amount"]}
     audit(db, u.handle, "coupon.ad_redeem", f"{code} {adv.id} +{v['amount']}"); db.commit()
     return {"credited": v["amount"], "wallet": wallet(db, adv.id), "note": "Promo credit pays for ads only. It can't be refunded or paid out."}
