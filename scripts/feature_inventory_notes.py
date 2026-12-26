@@ -114,6 +114,8 @@ greenScreen|Green screen|Your own picture behind you in a video filmed in front 
 slowMagic|Slow Magic|Slow down or speed up one part of your own video, with an optional ease in and out
 stitch|Stitch|Start your video with up to 5 seconds of someone else's public one, when they allow it
 avatarMaker|Avatar maker|Draw your own avatar from parts; the picture is made on our server and stays yours
+avatarPeople|3D people|Pick one of 24 ready 3D characters and a background colour as your photo (needs Avatar maker)
+avatarMove|Moving 3D people|One of the 24 ready 3D characters stands, waves, walks or dances and speaks your words; drawn on the phone, words and voice stay there (needs 3D people)
 faceLenses|Face tints|Drawn tints that follow your face on the front camera; the face is found on the phone only
 faceLens_shades|Face tint: shades|Sunglasses on your eyes (needs Face tints)
 faceLens_crown|Face tint: crown|A crown above your head (needs Face tints)

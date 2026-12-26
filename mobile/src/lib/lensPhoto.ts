@@ -2,6 +2,7 @@
 import type { Eyes } from './faceTrack';
 import { fromDetector, type Face } from './faceLens';
 import { offScreen } from './glBake';
+import { madeFrom } from './mineMark';
 import { openPic } from './artStage';
 import { LENS30, drawLens } from './lens30';
 import { Pen } from './pen';
@@ -19,7 +20,7 @@ export async function facesIn(uri: string): Promise<Found[]> {
 /** The photo and what the pens drew over it (drawn in a view of W by H), in the photo's size. */
 export async function bakeLens(photo: { uri: string; w: number; h: number }, layers: Layer[], W: number, H: number) {
   const { w, h } = bakeSize(photo.w, photo.h); if (!w) throw new Error("This photo's size is unknown"); const src = await openPic(photo.uri);
-  return offScreen(w, h, gl => { const st = new PenStage(gl); st.picture(src); st.draw(layers, W, H, w, h, true); return true; });
+  const made = await offScreen(w, h, gl => { const st = new PenStage(gl); st.picture(src); st.draw(layers, W, H, w, h, true); return true; }); if (made) madeFrom(made.uri, photo.uri); return made;
 }
 const COLS = 6, T = 132, WARM = new Set(['cloud', 'reef', 'frost', 'peacock', 'gum', 'confetti', 'echo', 'balloon']); let tiles: Promise<{ uri: string; cols: number; rows: number } | null> | null = null;
 /** All 30 lenses on a drawn face, in one small picture for the row. Made once; the page stays awake between two of them. */

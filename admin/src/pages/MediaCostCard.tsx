@@ -7,7 +7,7 @@ import { api, useApi } from '../api';
 import { Off, TurnOn } from '../TurnOn';
 import { GUESSES, PRICES, rateProblem, type Model, type Rates } from '../mediaCost';
 
-const NAMES: Record<string, string> = { storage: 'Storage', traffic: 'Traffic', transcoding: 'Video sizes', turn: 'Call relay (TURN)', sfu: 'Group calls (SFU)' };
+const NAMES: Record<string, string> = { storage: 'Storage', traffic: 'Traffic', transcoding: 'Video sizes', turn: 'Call relay (TURN)', sfu: 'Group calls (SFU)', work: 'Films and 3D work' };
 const inr = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 export function MediaCostCard() {
   const { Card } = KIT; const rr = useApi<{ rates: Rates; on: boolean }>('/admin/media-costs/rates'); const [month, setMonth] = useState('');

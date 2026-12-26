@@ -7,7 +7,7 @@ The app reads GET /app-config → sound: {calls, modes, boost, edit, picture, rj
 (200 = twice, about 6 dB); headphones have their own, never higher, limit.
 Editing: Post.edit.noise (off|less|least), eq (five bands, dB) and picture (0-200 %) are used when the video is rendered, plain FFmpeg on our own
 server, and only while `clearEdit` / `clearPicture` are on for the author."""
-import base64, os, re, subprocess, tempfile, threading
+import base64, logging, os, re, subprocess, tempfile, threading, time
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile
@@ -30,6 +30,10 @@ PARTS = {"calls": "clearCalls", "modes": "soundModes", "boost": "soundBoost", "e
          "compare": "soundCompare", "notes": "clearNotes", "watch": "soundWatch", "headset": "headsetDetect", "strong": "strongClean", "place": "noiseControl"}
 for _k in (MAIN, *PARTS.values()):
     BASE["features"].setdefault(_k, False); META[_k] = ("both", "vibeloop7", "normal", [] if _k == MAIN else [MAIN])
+
+# page 99, M15: a stronger clean-up of voice notes with the pack "quiet" (engine_packs.py). Without the file, when it takes too long or goes wrong in any way: the usual one
+BASE["features"].setdefault("noteFiner", False); META["noteFiner"] = ("both", "LoopVib15", "normal", ["clearNotes"])
+FINER_SEC, FINER_WAIT = 20, 12      # a longer note goes the usual way; all steps of the finer way together, so that the usual one still fits into the 30 s of a request
 
 BANDS = (60, 170, 1000, 3000, 9000)   # deep bass, bass, middle, voice, treble (Hz)
 EQ_MAX = 8
@@ -133,6 +137,19 @@ class _Slot:
         if not _SLOTS.acquire(blocking=False): raise HTTPException(429, "Many people are doing this now. Please try again in a moment")
     def __exit__(self, *a): _SLOTS.release()
 
+def _finer(src: str, d: str, file: str, out: str) -> bool:
+    """Writes the note with less noise to `out`. False, whatever went wrong: not done, go the usual way."""
+    end = time.monotonic() + FINER_WAIT
+    try: return _finer_steps(src, d, file, out, end)
+    except Exception as e: logging.getLogger("vibeloop.sound").warning("finer note not made: %s", type(e).__name__); return False
+
+def _finer_steps(src: str, d: str, file: str, out: str, end: float) -> bool:
+    import numpy as np
+    from . import see_files
+    raw = os.path.join(d, "note.raw"); _ffmpeg("-t", str(FINER_SEC + 1), "-i", src, "-vn", "-ac", "1", "-ar", "16000", "-f", "f32le", raw, secs=3); x = np.fromfile(raw, np.float32)
+    if not 1600 < len(x) <= FINER_SEC * 16000 or (left := end - time.monotonic() - 2) < 1 or (y := see_files.ask("quiet", file, x, left)) is None: return False
+    y.tofile(raw); _ffmpeg("-f", "f32le", "-ar", "16000", "-ac", "1", "-i", raw, "-c:a", "aac", "-b:a", "64k", "-movflags", "+faststart", out, secs=max(1, end - time.monotonic())); return os.path.getsize(out) > 0
+
 def _b64(path: str) -> str:
     with open(path, "rb") as f: return base64.b64encode(f.read()).decode()
 
@@ -164,7 +181,10 @@ def try_edit(b: TryIn, u: M.User = Depends(write_limit("sound_try")), db: Sessio
 def clean_note(file: UploadFile, u: M.User = Depends(write_limit("sound_try")), db: Session = Depends(get_db)):
     """A voice note with less background noise, before it is sent. The app never asks this for an encrypted chat (lib/soundNative.ts)."""
     if not on(db, u, "notes"): raise HTTPException(404, "Not found")
+    from . import engine_packs
+    from .realtime import feature
     from .routes_uploads import family
+    pack = engine_packs.file_of(db, "quiet") if feature(db, u, "noteFiner") is True else None
     db.commit(); db.close()
     if family(file.file.read(4096)) not in ("ftyp", "ebml", "ogg", "wav", "mp3"): raise HTTPException(415, "Send a sound recording")
     file.file.seek(0)
@@ -172,8 +192,26 @@ def clean_note(file: UploadFile, u: M.User = Depends(write_limit("sound_try")), 
         src, out = os.path.join(d, "in"), os.path.join(d, "out.m4a")
         with open(src, "wb") as f:
             while part := file.file.read(1 << 20): f.write(part)
-        _ffmpeg("-t", "1800", "-i", src, "-vn", "-af", NOISE["less"], "-ac", "1", "-c:a", "aac", "-b:a", "64k", "-movflags", "+faststart", out, secs=NOTE_SEC)
+        start = time.monotonic()
+        if not (pack and _finer(src, d, pack, out)): _ffmpeg("-t", "1800", "-i", src, "-vn", "-af", NOISE["less"], "-ac", "1", "-c:a", "aac", "-b:a", "64k", "-movflags", "+faststart", out, secs=min(NOTE_SEC, 28 - (time.monotonic() - start)))
         return {"audio": _b64(out), "mime": "audio/mp4"}
+
+
+@router.post("/sound/check")
+def check_sound(file: UploadFile, u: M.User = Depends(write_limit("sound_try")), db: Session = Depends(get_db)):
+    """A recording before it is sent: too loud, too quiet, noisy (media_checks.sound_rows). Looked at once and not kept; never asked for an encrypted chat."""
+    from . import media_checks as MC
+    from .realtime import feature
+    from .routes_uploads import family
+    if feature(db, u, "soundCheck") is not True: raise HTTPException(404, "Not found")
+    db.commit(); db.close()
+    if family(file.file.read(4096)) not in ("ftyp", "ebml", "ogg", "wav", "mp3"): raise HTTPException(415, "Send a sound recording")
+    file.file.seek(0)
+    with _Slot(), tempfile.TemporaryDirectory() as d:
+        src = os.path.join(d, "in")
+        with open(src, "wb") as f:
+            while part := file.file.read(1 << 20): f.write(part)
+        return {"groups": [{"key": "sound", "checks": MC.sound_of(src)}], "note": MC.NOTE}
 
 
 @router.get("/admin/sound/range")

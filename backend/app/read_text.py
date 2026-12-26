@@ -22,8 +22,9 @@ def _small(src: str | bytes) -> bytes:
     import io
     from PIL import Image, ImageOps
     from . import image_limits  # noqa: F401  a picture that is too big is refused
+    from .magic_edit import TURNS
     with Image.open(io.BytesIO(src) if isinstance(src, bytes) else src) as i:
-        i.draft("L", (SIDE, SIDE)); g = ImageOps.autocontrast(ImageOps.exif_transpose(i).convert("L")); g.thumbnail((SIDE, SIDE)); out = io.BytesIO(); g.save(out, "PNG"); return out.getvalue()
+        i.draft("L", (SIDE, SIDE)); turn = TURNS.get(i.getexif().get(274, 1)); g = i.convert("L"); g = ImageOps.autocontrast(g); g.thumbnail((SIDE, SIDE)); g = g.transpose(Image.Transpose[turn]) if turn else g; out = io.BytesIO(); g.save(out, "PNG"); return out.getvalue()
 
 def words(src: str | bytes) -> str | None:
     from .render import media_dir

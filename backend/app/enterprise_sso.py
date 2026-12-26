@@ -49,7 +49,7 @@ GET /business/campaigns|POST /business/campaigns|GET /business/campaigns/archive
 PUT /business/campaigns/*|DELETE /business/campaigns/*|POST /business/campaigns/*/*|GET /business/campaigns/*/groups|PUT /business/campaigns/*/groups|GET /business/campaigns/*/billing-events|POST /business/campaigns/*/billing-events/*/dispute
 GET /business/campaigns/*/delivery|GET /business/campaigns/*/results|GET /business/campaigns/*/bill-preview|GET /business/campaigns/*/suggestions|PUT /business/campaigns/*/budget|GET /business/campaigns/*/versions
 GET /business/campaigns/*/creatives|GET /business/campaigns/*/measurement|GET /business/campaigns/*/audience|POST /business/campaigns/*/qr/*|GET /business/campaigns/*/qr-codes
-GET /business/campaigns/*/report|GET /business/campaigns/*/report.csv|GET /business/campaigns/*/placements|GET /business/campaigns/*/bid|PUT /business/campaigns/*/bid
+GET /business/campaigns/*/report|GET /business/campaigns/*/report.csv|GET /business/campaigns/*/report.pdf|GET /business/campaigns/*/placements|GET /business/campaigns/*/bid|PUT /business/campaigns/*/bid
 GET /business/creatives|POST /business/creatives/*/copy|PUT /business/creatives/*|POST /business/creatives/*/submit|DELETE /business/creatives/*|GET /business/packages|POST /business/promo
 GET /business/leads|PATCH /business/leads/*|GET /business/learn-route/listings|GET /business/ads/options|POST /business/ads/easy
 GET /business/billing|PUT /business/billing|GET /business/billing/statement|GET /business/billing/receipts/*/pdf|POST /business/billing/recharge|GET /business/invoices|GET /business/invoices/*|GET /business/invoices/*/pdf|POST /business/wallet/topup|GET /business/wallet/auto-topup

@@ -15,6 +15,7 @@ import { useConfig } from '../lib/config';
 import { Fx, useMotion } from '../lib/motion';
 import { gamesOn } from '../lib/games';
 import { tabAlias } from '../lib/tabs';
+import { LightGames } from '../components/engines/live27/play';
 import { mineNow, tookOne, tookRegistry } from '../lib/myGames';
 import { regModes, regRules } from '../lib/gameRegShape';
 import { gameSoundsOn, useMySounds } from '../components/GameSound';
@@ -53,6 +54,7 @@ export function GamesHub({ navigation }: any) {
     </View>
     {sounds ? <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: S.md }}><Text style={[T.body, { flex: 1 }]}>{$t("app.screens.GamesHub.game_sounds", "Game sounds")}</Text><Toggle label={$t("app.screens.GamesHub.game_sounds", "Game sounds")} value={mySounds} onChange={setMySounds} /></View> : null}
     {reg && !list.length ? <><EmptyArt k="both.r132_screen_gaming_section_empty_art" icon="spark" /><Text style={T.small}>{$t("app.screens.GamesHub.no_games_are_on_right_now", "No games are on right now.")}</Text></> : null}
+    <LightGames navigation={navigation} />
     <TourSpot id="games.play">{list.map(g => <Card key={g.id} style={{ marginBottom: S.sm }}><View testID={`games-hub-${g.id}`}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}>
         <View style={{ flex: 1 }}><Text style={T.h3}>{g.name}</Text>

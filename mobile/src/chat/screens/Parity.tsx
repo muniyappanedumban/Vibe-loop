@@ -87,6 +87,7 @@ import { hasControls, SoundSheet } from '../../components/SoundControls';
 import { LiveShot, handOver, type LiveShotState } from '../../lib/liveShot';
 import { RajiCallLayer } from '../../components/RajiCallLayer';
 import { HandyRow } from '../../handy/Row';
+import { useCallLooks } from '../../components/engines/live27/city';
 
 // ---------- WebRTC (native: react-native-webrtc, web: browser APIs) ----------
 const RTC: any = Platform.OS === 'web' ? { RTCPeerConnection: (globalThis as any).RTCPeerConnection, RTCSessionDescription: (globalThis as any).RTCSessionDescription, RTCIceCandidate: (globalThis as any).RTCIceCandidate, mediaDevices: (globalThis as any).navigator?.mediaDevices } : (() => { try { return require('react-native-webrtc'); } catch { return null; } })();
@@ -350,6 +351,7 @@ function CallRoom({ navigation, route, mini = false, front = true, line, onMini,
   const wake = () => { setIdle(false); if (idleT.current) clearTimeout(idleT.current); idleT.current = setTimeout(() => setIdle(true), 4000); };
   useEffect(() => { AccessibilityInfo.isScreenReaderEnabled().then(setReader).catch(() => {}); const sub = AccessibilityInfo.addEventListener('screenReaderChanged', setReader); wake(); return () => { sub?.remove?.(); if (idleT.current) clearTimeout(idleT.current); }; }, []);
   const seen = media === 'video' && !!remote && callVideoWorks && !peerSt.camOff;
+  const looks = useCallLooks({ callId: callId.current, live: live && state === 'connected' && !onHold, seen: seen && !peerSt.sharing, name: first, hue: who?.hue });      // live engines, 26 Dec (OFF)
   const hiddenIds = useVaultForCounts(); const convs = useChat(x => x.convs); const [barH, setBarH] = useState(72); const [nameEnd, setNameEnd] = useState(0); const [extra, setExtra] = useState(false);   // a chat in the vault, or a vault not read yet: the name is never said aloud
   useSayCaller(state === 'incoming' && !route?.params?.auto, { name: who?.name, media, silent: incoming?.silent === true, hidden: !who?.id || !hiddenIds || convs.some(c => !c.group && c.members?.some(m => m.id === who.id) && hiddenIds.includes(c.id)) });
   const hideCtl = !extra && autoHideOn && Platform.OS !== 'web' && seen && live && !onHold && !reader && idle;   // web: a mouse sends no touches, so never hidden there (vibeloop5 FIX 1)   // R72 (OFF): a watched video call hides its buttons after 4 s; a tap shows them
@@ -362,7 +364,7 @@ function CallRoom({ navigation, route, mini = false, front = true, line, onMini,
     onAgain={() => navigation.replace('Call', { peer: who, media })} onChat={p => { close(); navigation.navigate('ChatRoom', p); }} /></CallLook>;
   return (
     <>{sound}<CallLook onTouchStart={wake}>
-      {seen && !onHold ? <CallVideo key={`r${remoteN}`} stream={remote} style={StyleSheet.absoluteFill} fit={peerSt.sharing ? 'contain' : 'cover'} /> : null}
+      {seen && !onHold ? <View style={[StyleSheet.absoluteFill, looks.cam]}><CallVideo key={`r${remoteN}`} stream={remote} style={StyleSheet.absoluteFill} fit={peerSt.sharing ? 'contain' : 'cover'} /></View> : null}{looks.veil}
       {media === 'video' && local && callVideoWorks && !camOff && !onHold ? onMini
         ? <DragBox w={110} h={160} label={$t("app.chat.CallParts.my_picture", "Your picture. Drag it anywhere.")}><CallVideo key={`l${localN}`} stream={local} style={{ width: 110, height: 160, borderRadius: 16, overflow: 'hidden' }} mirror /></DragBox>
         : <CallVideo key={`l${localN}`} stream={local} style={{ position: 'absolute', right: 16, top: 70, width: 110, height: 160, borderRadius: 16, overflow: 'hidden' }} mirror /> : null}
@@ -397,6 +399,8 @@ function CallRoom({ navigation, route, mini = false, front = true, line, onMini,
         {live && xtra && media === 'video' && mayShare ? <Btn on={sharing} icon="share" label={sharing ? $t('app.chat.screens.Parity.stop_share', 'Stop sharing screen') : $t('app.chat.screens.Parity.share_screen', 'Share screen')} onPress={toggleShare} /> : null}
         {live && xtra && media === 'video' && Platform.OS !== 'web' ? <Ev motionKey="hush.camera_flip" kind="pop" trigger={flips}><Btn icon="switch" label={$t("app.chat.screens.Parity.switch_camera", "Switch camera")} onPress={() => { stream.current?.getVideoTracks().forEach((t: any) => t._switchCamera?.()); setFlips(n => n + 1); }} /></Ev> : null}
         {live && xtra && boardOn && boardCid ? <Btn icon="edit" label={$t('app.chat.Board.title', 'Shared board')} onPress={() => setBoard(true)} /> : null}
+        {xtra && looks.window ? <Btn icon="edit" label={$t('app.components.engines.live27.city.win_btn', 'One window')} onPress={looks.window} /> : null}
+        {xtra && looks.film ? <Btn on={looks.filming} icon="spark" label={$t('app.components.engines.live27.city.film_title', 'Call as a film')} onPress={looks.film} /> : null}
         {live && addOn && !onHold ? <Ev motionKey="hush.add_to_call" kind="fan"><Btn icon="plus" label={$t('app.chat.CallPeople.add', 'Add a person')} onPress={() => setAdding(true)} /></Ev> : null}
         {live && simpleBar ? <Btn on={more} icon="more" label={more ? $t('app.chat.screens.Parity.less', 'Fewer buttons') : $t('app.chat.screens.Parity.more', 'More')} onPress={() => setMore(v => !v)} /> : null}
         {state !== 'ended' ? <Cap word={state === 'incoming' ? $t('app.chat.CallHost.decline', 'Decline') : $t('app.chat.CallParts.c_end', 'End')}><Pressable accessibilityRole="button" onPress={() => end()} style={[cs.btn, { backgroundColor: '#E5484D' }]} accessibilityLabel={state === 'incoming' ? $t('app.chat.CallHost.decline', 'Decline') : $t('app.chat.screens.Parity.end_call', 'End call')}><ChatIcon name="close" size={30} color="#fff" /></Pressable></Cap> : null}
@@ -406,6 +410,7 @@ function CallRoom({ navigation, route, mini = false, front = true, line, onMini,
       {hideCtl ? null : <CallExtrasLayer callId={callId.current} live={live && state === 'connected' && !onHold} people={who?.id ? [{ id: who.id, name: who.name }] : []} host bottom={60 + barH + 14} onOpen={setExtra} />}
       {sndCfg ? <SoundSheet open={sndOpen && live} onClose={() => setSndOpen(false)} c={sndCfg} p={snd} speaker={loudOut} live video={media === 'video'} /> : null}
       {board && boardOn && live && boardCid ? <BoardOver cid={boardCid} onClose={shutBoard} /> : null}
+      {looks.layer}
       {adding && live ? <AddToCall not={[who?.id]} onClose={() => setAdding(false)} onAdd={id => call('POST', `/calls/${callId.current}/add`, { id })} /> : null}
     </CallLook></>
   );

@@ -8,6 +8,7 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import { clipSource } from '../lib/showUrl';
 import { mediaUri } from './AudioPlayer';
 import { t as $t } from '../lib/config';
+import { PeopleOver, FallOver } from './StudioPerson';
 import { arriving, at, items, len, starts, total, type Clip, type Item, type Project } from '../lib/studioEdit';
 
 const FILE_PIC = /\.(png|jpe?g|webp|heic)$/i;      // extra pictures show here at once; extra videos show in the quick look the server makes
@@ -52,6 +53,7 @@ export function StudioPlayer({ p, t, playing, height, onTime, onEnd, words = tru
     {bad === c.url ? <Text style={{ position: 'absolute', top: 12, left: 12, right: 12, color: '#fff' }}>{c.name}</Text> : null}
     {words ? items(p, 'broll').filter(i => (i.w ?? 1) < 1 && FILE_PIC.test(String(i.src)) && t >= i.at && t < i.until).map(i => { const z = w * i.w, g = (t - i.at) / Math.max(0.1, i.until - i.at), x = (i.x ?? 0.5) + (typeof i.xTo === 'number' ? (i.xTo - (i.x ?? 0.5)) * g : 0); const tall = i.mask ? z : undefined;
       return <Image key={i.id} source={{ uri: mediaUri(i.src) }} resizeMode={i.mask ? 'cover' : 'contain'} style={{ position: 'absolute', width: z, height: tall ?? z, left: (w - z) * x, top: (height - z) * (i.y ?? 0.5), opacity: i.see ?? 1, borderRadius: i.mask === 'circle' ? z / 2 : i.mask === 'round' ? z / 8 : 0 }} />; }) : null}
+    {words ? <><FallOver p={p} t={t} w={wide || w} h={height} /><PeopleOver p={p} t={t} w={wide || w} h={height} /></> : null}
     {words ? items(p, 'overlay').filter(i => i.layer?.kind === 'text' && t >= i.at && t < i.until).map(i => <Text key={i.id} pointerEvents="none" style={{ position: 'absolute', left: 8, right: 8, top: (i.layer.y ?? 0.5) * height - 18, textAlign: 'center', color: i.layer.color ?? '#fff', fontWeight: '800', fontSize: Math.max(12, w * 0.09 * (i.layer.scale ?? 1)), textShadowColor: '#000', textShadowRadius: 6 }}>{i.layer.value}</Text>) : null}
     {words ? items(p, 'overlay').filter(i => i.layer?.kind === 'image' && typeof i.layer.src === 'string' && t >= i.at && t < i.until).map(i => { const z = w * 0.3 * (i.layer.scale ?? 1); return <Image key={i.id} source={{ uri: mediaUri(i.layer.src) }} resizeMode="contain" style={{ position: 'absolute', width: z, height: z, left: (i.layer.x ?? 0.5) * w - z / 2, top: (i.layer.y ?? 0.5) * height - z / 2 }} />; }) : null}
     {words ? items(p, 'overlay').filter(i => (i.layer?.kind === 'name' || i.layer?.kind === 'point') && t >= i.at && t < i.until).map(i => <BarOrArrow key={i.id} i={i} t={t} w={wide || w} h={height} over={k.place === 'bottom' && items(p, 'captions').some(c => c.at < i.until && c.until > i.at)} />) : null}

@@ -26,6 +26,7 @@ JAR_IN = re.compile(r"\b(?:put|add|save|saved|keep|kept|note|move)\s+(?:aside\s+
 JAR_OUT = re.compile(r"\b(?:take|took|remove)\s+(?:out\s+)?" + _AMT + r"\s+(?:out\s+)?(?:of|from)\s+(?:the |my |our )?(.{2,40}?)(?:\s+(?:savings? )?jar)\W*$", re.I)
 FOCUS = re.compile(r"\b(?:focus|concentrate|work without (?:noise|calls|notifications))\b(?:.{0,12}?\b(\d{1,3})\s?(?:min|mins|minutes))?(?:.{0,12}?\bon (?:the |my )?(.{2,60}))?|\b(?:start|set)\b.{0,12}\b(?:(\d{1,3})\s?(?:min|mins|minutes)\s)?focus timer\b", re.I)
 SCENE = re.compile(r"\b(?:make|create|design|prepare)\b.{0,20}\b(?:3d|three d|3-d)\b|\b3d (?:story|video|invitation|invite|banner)\b", re.I)
+PERSON = re.compile(r"\b(?:make|create|prepare)\b.{0,60}\b(?:film|video|clip|greeting|reel)\b.{0,60}\bwith (?:my (?:own )?avatar|a (?:drawn )?person|([a-z]{3,24}))\b", re.I)
 HEAD = re.compile(r"^(?:raji[, ]+)?(?:please )?(?:empty my head|sort (?:this|these|it all) out|sort my thoughts)\W*(.*)$", re.I | re.S)
 AD = re.compile(r"\b(?:make|create|design|prepare)\b.{0,16}\b(?:ad|ads|advert|advertisement)\b\s*(?:picture |image |poster )?(?:for|about|of)\b.{2,}", re.I)
 # (what the person may say, the switches that must be on for them, the screen, RAJI's line). The first that fits and is on wins.
@@ -48,6 +49,19 @@ def _on(db: Session, u: M.User, *keys: str) -> bool:
 def _part(db: Session, u: M.User, switches: tuple, screen: str, say: str, params: dict | None = None) -> dict | None:
     return {"kind": "part", "say": say, "open": screen, **({"params": params} if params else {})} if _on(db, u, *switches) else None
 
+def _person(db: Session, u: M.User, q: str, m) -> dict | None:
+    """A ready-made film with a person, filled in: nothing is made or posted here."""
+    from . import avatar_use as U, festival_looks as F
+    named = (m[1] or "").lower(); who = "mine" if re.search(r"\bavatar\b", q[m.start():m.end()], re.I) else next((i for i, x in U.library().items() if named and named in (i.lower(), x["name"].lower())), None)
+    if named and not who: return None
+    fest = None
+    if _on(db, u, "festivalLooks"):
+        ws = re.findall(r"[a-z]+", q.lower()); fest = next((i for n in (4, 3, 2, 1) for k in range(len(ws) - n + 1) if (n > 1 or len(ws[k]) > 3) and (i := F.find(" ".join(ws[k:k + n]), (u.state or "").upper()) or F.find(" ".join(ws[k:k + n])))), None)
+        if fest and F.book()["by"][fest].get("calm"): fest = None      # a quiet day gets no greeting film
+    say = m2[1].strip(" .\"'“”") if (m2 := re.search(r"\b(?:saying|that says|with the words)\s+(.{2,300})$", q, re.I)) else ""
+    return _part(db, u, ("avatarUse", "studioProjects", "studioTemplates"), "StudioTemplates", "I have put your words in. Choose the person, check every word, then make it. Nothing is posted before you do it.",
+                 {"template": "personWish" if fest or re.search(r"\bgreeting\b", q, re.I) else "personTalk", **({"say": say} if say else {}), **({"fest": fest} if fest else {}), **({"who": who} if who else {})})
+
 def part_answer(db: Session, u: M.User, q: str) -> dict | None:
     """The part this sentence asks for, filled in, or None: then RAJI goes on as before."""
     if not _on(db, u, "rajiParts"): return None
@@ -60,6 +74,7 @@ def part_answer(db: Session, u: M.User, q: str) -> dict | None:
     if m := FOCUS.search(q):
         n = int(m[1] or m[3] or 30); what = (m[2] or "").strip(" .?!")
         return _part(db, u, ("myDay", "myDayTimer"), "MyDayTimer", f"The timer is ready for {max(5, min(n, 180))} minutes. Tap Start when you are.", {"min": max(5, min(n, 180)), **({"text": what[:60]} if what else {})})
+    if (m := PERSON.search(q)) and (got := _person(db, u, q, m)): return got
     if SCENE.search(q) and (got := _part(db, u, ("story3d", "storyMaker"), "StoryMaker", "I've filled in what you said. Check every word, then make it. Nothing is posted before you do it.", {"scene3d": {"ask": q[:300]}})): return got
     if AD.search(q) and (got := _part(db, u, ("adPictures",), "AdPictures", "I've put your words in. Choose the picture you like. Nothing is shown to anybody or paid before you approve it.", {"text": q[:300]})): return got
     for rx, sw, scr, say in _OPENS:

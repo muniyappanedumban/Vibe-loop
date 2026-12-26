@@ -1,5 +1,6 @@
 // Four tools for a business (owner's yes 16 Dec, drawn in LoopVib before we build): festival planner, offer maker, reach estimate, two versions.
 // Each shows only while the admin has it on for this person. They make ordinary posts, stories and ad drafts: no second kind of anything.
+import { madeFrom } from '../lib/mineMark';
 import { vsp } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { Platform, ScrollView, Text, View } from 'react-native';
@@ -10,7 +11,7 @@ import { Card } from '../components/CompactCard';
 import { CanvasText } from '../components/CanvasText';
 import { Media } from '../components/Lens';
 import { moduleCall, online, useSession } from '../lib/api';
-import { t as $t, useDefaults, useFeature, useLimit } from '../lib/config';
+import { t as $t, useDefaults, useFeature, useLimit, useSwitch } from '../lib/config';
 import { IN_STATES, stateName } from '../lib/india';
 import { pickMedia } from '../lib/media';
 import { postOnce } from '../lib/postOnce';
@@ -48,7 +49,7 @@ function PhotoBox({ photo, onPick, lens, children, h = 320, quiet }: { /** the p
       const one = await call<{ view?: string | null; out?: string }>('GET', `/studio/jobs/${encodeURIComponent(js[0].id)}`); const ext = (one.out ?? '').split('.').pop() ?? 'png';
       if (!one.view) { setErr($t(K + 'studio_wait', 'That picture is still being checked. Try again in a minute.')); return; }
       const name = `studio-${js[0].id}.${ext}`; let uri = mediaUri(one.view);
-      if (Platform.OS !== 'web') { const F: any = await import('expo-file-system/legacy'); const r = await F.downloadAsync(uri, `${F.cacheDirectory}${name}`); if (r.status !== 200) throw new Error('That picture could not be opened. Try again.'); uri = r.uri; }
+      if (Platform.OS !== 'web') { const F: any = await import('expo-file-system/legacy'); const r = await F.downloadAsync(uri, `${F.cacheDirectory}${name}`); if (r.status !== 200) throw new Error('That picture could not be opened. Try again.'); uri = madeFrom(r.uri, uri); }
       onPick({ uri, mime: ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg', name });
     } catch (e: any) { setErr(e?.message ?? 'Not loaded'); } };
   return <>{photo ? <Card style={{ padding: 0, overflow: 'hidden' }}><Media uri={photo.uri} hue={30} lens={lens === 'none' ? undefined : lens} h={h}>{children}</Media></Card> : null}
@@ -108,7 +109,7 @@ export function FestivalPlanner({ navigation, route }: any) {
 }
 
 function OnePlan({ f, navigation, easy, onBack }: { f: Festival; navigation: any; easy: boolean; onBack: () => void }) {
-  const [maxDays, setMaxDays] = useState(30), sched = useDefaults()?.glow?.schedulePosts !== false;
+  const briefs = useSwitch('partnerships'), [maxDays, setMaxDays] = useState(30), sched = useDefaults()?.glow?.schedulePosts !== false;
   useEffect(() => { let live = true; call<{ maxDays: number }>('GET', '/posts/scheduled').then(r => { if (live && r.maxDays) setMaxDays(r.maxDays); }, () => {}); return () => { live = false; }; }, []);      // the admin's own limit
   const [words, setWords] = useState<Record<string, string>>(() => Object.fromEntries(f.steps.map(s => [s.step, stepWords(s, f.name)]))), [off, setOff] = useState<string[]>([]), [made, setMade] = useState<string[]>([]), [photo, setPhoto] = useState<Photo | null>(null), [busy, setBusy] = useState(false); const { toast, show } = useToast(); const [up, setUp] = useState<{ from: string; url: string } | null>(null);
   const can = (s: Festival['steps'][number]) => sched && canPlan(s, maxDays), go = f.steps.filter(s => can(s) && !off.includes(s.step) && !made.includes(s.step) && words[s.step].trim());
@@ -126,6 +127,7 @@ function OnePlan({ f, navigation, easy, onBack }: { f: Festival; navigation: any
     <PhotoBox quiet photo={photo} onPick={setPhoto} h={200} />
     <Btn style={{ marginTop: S.md }} title={busy ? '…' : $t(K + 'make_posts', 'Make these posts')} disabled={busy || !go.length || !online()} onPress={make} />
     {easy && f.daysAway > 0 ? <Btn kind="ghost" style={{ marginTop: S.sm }} title={$t(K + 'also_ad', 'Make an ad for it too')} onPress={() => navigation.navigate('BusinessCampaignNew', { easy: { line: `${f.name}: ${words.early}`.slice(0, 80) } })} /> : null}
+    {briefs && f.daysAway > 0 ? <Btn kind="ghost" style={{ marginTop: S.sm }} title={$t(K + 'ask_creators', 'Ask creators for posts')} onPress={() => navigation.navigate('Marketplace', { tab: 'offers', brief: { title: f.name, body: `${f.name}, ${dateText(f.date)}. ${words[f.steps[0]?.step] ?? ''}`.trim() } })} /> : null}
     {made.length ? <Btn kind="ghost" style={{ marginTop: S.sm }} title={$t(K + 'see', 'See planned posts')} onPress={() => navigation.navigate('Scheduled')} /> : null}</Screen>{toast}</View>;
 }
 

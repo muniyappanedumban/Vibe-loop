@@ -1,13 +1,15 @@
 """R164 avatar maker (tab vibeloop6): a drawn avatar made from parts, drawn on the server as a PNG with Pillow (no outside service, no cost).
 features.avatarMaker (strict OFF; per user / place / account / plan through the usual layers). The spec is checked part by part; nothing the
 person types is drawn, so the picture can't carry words. The PNG is private like any upload; the app then sets it as the photo. Unused ones are tidied (_tidy)."""
-import io, os, secrets
+import hashlib, io, os, secrets
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from fastapi.responses import Response
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from . import models as M
 from .db import get_db
+from .security import current_user
 from .ratelimit import write_limit
 
 router = APIRouter(tags=["avatar"])
@@ -57,6 +59,70 @@ def draw(s: Spec) -> bytes:
     out = io.BytesIO(); im.save(out, "PNG", optimize=True); return out.getvalue()
 
 
+# ---------- 3D people (features.avatarPeople, OFF; needs avatarMaker). Invented people made with tools/people3d; recipes, source and licence: assets/people/CREDITS.md and assets.json ----------
+from .user_app import AVATAR_PEOPLE as PEOPLE
+_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "people")
+def _file(pid: str) -> bytes:
+    with open(os.path.join(_DIR, pid + ".webp"), "rb") as f: return f.read()
+PICTURES = {i: _file(i) for i in PEOPLE}
+MARK = hashlib.sha256(b"".join(hashlib.sha256(PICTURES[i]).digest() for i in PEOPLE)).hexdigest()[:12]
+
+
+def offered(db: Session, u: M.User) -> list[str]:
+    """The people the admin offers, the chosen one first."""
+    from . import rights
+    from .user_app import setting
+    on, first = setting(db, "defaults.avatar.people", u), setting(db, "defaults.avatar.peopleFirst", u); ids = [i for i in PEOPLE if i in (on or [])]
+    if "avatar" in getattr(rights, "TYPES", ()) and rights.settings(db)["enforce"]: ok = rights.usable_ids(db, "avatar"); ids = [i for i in ids if i in ok]      # with rights records for people: only those a reviewer approved
+    return [i for i in ids if i == first] + [i for i in ids if i != first]
+
+
+class PersonIn(BaseModel):
+    person: str = Field(max_length=30); bg: int = 0
+    model_config = {"extra": "forbid"}
+
+
+def draw_person(p: PersonIn) -> bytes:
+    from PIL import Image
+    if p.person not in PICTURES: raise HTTPException(400, "Unknown person")
+    im = Image.new("RGB", (SIZE, SIZE), _pick(BG, p.bg, "background")); who = Image.open(io.BytesIO(PICTURES[p.person])).convert("RGBA"); im.paste(who, (0, 0), who)
+    out = io.BytesIO(); im.save(out, "PNG", optimize=True); return out.getvalue()
+
+
+def _people(db: Session, u: M.User) -> list[str]:
+    from .realtime import feature
+    if not feature(db, u, "avatarMaker") or not feature(db, u, "avatarPeople"): raise HTTPException(404, "Not available")
+    return offered(db, u)
+
+
+@router.get("/me/avatar-maker/people")
+def people(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    return {"people": [{"id": i, "image": f"/avatar-people/{MARK}/{i}.webp"} for i in _people(db, u)]}
+
+
+@router.get("/me/avatar-maker/moves")
+def moves(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """For the page of moving people (features.avatarMove): who and which movements the admin offers. What somebody makes with them never comes here."""
+    from .realtime import feature
+    from .user_app import AVATAR_MOVES, setting
+    if not feature(db, u, "avatarMove"): raise HTTPException(404, "Not available")
+    ids = _people(db, u); on = setting(db, "defaults.avatar.moves", u) or []
+    return {"people": [{"id": i, "image": f"/avatar-people/{MARK}/{i}.webp"} for i in ids], "moves": [m for m in AVATAR_MOVES if m in on]}
+
+
+@router.get("/avatar-people/{mark}/{pid}.webp")
+def person_picture(mark: str, pid: str):
+    """The picture itself, see-through: like a font it says nothing about anybody, so it needs no sign-in."""
+    if mark != MARK or pid not in PICTURES: raise HTTPException(404, "Not available")
+    return Response(PICTURES[pid], media_type="image/webp", headers={"cache-control": "public, max-age=31536000, immutable", "x-content-type-options": "nosniff"})
+
+
+@router.post("/me/avatar-maker/person")
+def make_person(p: PersonIn, u: M.User = Depends(write_limit("search")), db: Session = Depends(get_db)):
+    if p.person not in _people(db, u): raise HTTPException(400, "Unknown person")
+    return _keep(db, u, draw_person(p))
+
+
 KEEP = 3   # made but not used: the newest few stay (a person may go back to one), older ones go
 
 
@@ -71,11 +137,8 @@ def _tidy(db: Session, u: M.User, new: str):
         from . import storage; storage.erase([f"{f.id}.png" for f in gone], db)   # the local copy and, with S3, the object
 
 
-@router.post("/me/avatar-maker")
-def make(s: Spec, u: M.User = Depends(write_limit("search")), db: Session = Depends(get_db)):
-    from .realtime import feature
-    if not feature(db, u, "avatarMaker"): raise HTTPException(404, "Not available")
-    png = draw(s)
+def _keep(db: Session, u: M.User, png: bytes) -> dict:
+    """Stores the finished picture as the person's own private file."""
     from .render import media_dir
     mid = secrets.token_hex(12); path = os.path.join(media_dir(), f"{mid}.png")
     with open(path, "wb") as f: f.write(png)
@@ -83,6 +146,13 @@ def make(s: Spec, u: M.User = Depends(write_limit("search")), db: Session = Depe
     _tidy(db, u, mid); db.commit()
     from . import storage; storage.commit(path, f"{mid}.png", "image/png")   # s3 mode: the row first, then the bucket
     return {"url": f"/media/{mid}.png"}
+
+
+@router.post("/me/avatar-maker")
+def make(s: Spec, u: M.User = Depends(write_limit("search")), db: Session = Depends(get_db)):
+    from .realtime import feature
+    if not feature(db, u, "avatarMaker"): raise HTTPException(404, "Not available")
+    return _keep(db, u, draw(s))
 
 
 @router.post("/me/avatar-maker/preview")

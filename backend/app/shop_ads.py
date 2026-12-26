@@ -239,7 +239,10 @@ def easy(b: EasyIn, u: M.User = Depends(current_user), db: Session = Depends(get
     from .routes_advertisers import CampaignIn, cmp_json, drafts_open, make_campaign, my_adv, policy
     need(db, u, "easy"); drafts_open(db, u)
     price = lambda c: None if c.pricing == "free" else quote(QuoteIn(budget=c.budget, startAt=c.start_at, endAt=c.end_at, placements=c.placements, targeting=dict(c.targeting or {})), u, db)
-    adv = my_adv(db, u); row = None
+    adv = my_adv(db, u); row = None; pics = {}; mid = b.photo.split("/")[-1].split(".")[0] if b.photo else ""
+    if mid and not (b.key and db.get(M.KV, ("adtry", f"{adv.id}:{b.key}"))):      # the picture is looked at before anything is locked or written (adsPictureArea, OFF); only one of their own
+        from .ad_place_rules import look
+        mf = db.get(M.MediaFile, mid); pics = look(db, [{"mediaId": mid}]) if mf and mf.owner_id in (u.id, adv.owner_id) else {}
     if b.key:
         from .kvutil import kv_lock
         row = kv_lock(db, "adtry", f"{adv.id}:{b.key}"); old = db.get(A.Campaign, (row.value or {}).get("id") or "")
@@ -264,11 +267,11 @@ def easy(b: EasyIn, u: M.User = Depends(current_user), db: Session = Depends(get
     chat = kinds is None or "click_to_chat" in kinds      # a free ad may be of the kinds staff opened for it; a picture without a page then opens the business's profile
     if b.photo and not b.url and chat and not format_on(db, "click_to_chat"): raise HTTPException(400, "Add your website address: opening a chat from an ad is switched off right now")
     if b.photo and not b.url and not chat and not CRV.more_buttons(db, db.get(M.User, adv.owner_id)): raise HTTPException(400, "Add your website address, or leave the photo out: a free ad can't open a chat right now")
-    pic = [{"mediaId": b.photo.split("/")[-1].split(".")[0]}] if b.photo else []
+    pic = [{"mediaId": mid}] if mid else []
     words = CRV.CreativeIn(format="text", title=adv.business_name[:80], body=line, url=b.url or "") if not pic else CRV.CreativeIn(format="image", title=line, media=pic, url=b.url) if b.url \
         else CRV.CreativeIn(format="click_to_chat", title=line, media=pic, cta="Message us") if chat else CRV.CreativeIn(format="image", title=line, media=pic, cta="View profile")
     cr = CRV.AdCreative(campaign_id=c.id, advertiser_id=adv.id, format=words.format)
-    CRV._apply(db, adv, c, cr, words); db.add(cr); db.flush(); CRV.send(db, u, adv, c, cr)
+    CRV._apply(db, adv, c, cr, words); cr.safety = {"pictures": pics} if pics else cr.safety; db.add(cr); db.flush(); CRV.send(db, u, adv, c, cr)
     if row is not None: row.value = {"id": c.id, "at": M.now_ms()}
     audit(db, u.handle, "campaign.easy", c.id); db.commit()
     return {"campaign": cmp_json(c), "quote": price(c)}

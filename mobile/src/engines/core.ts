@@ -77,16 +77,26 @@ export const gameToken = (id: string) => `[[game:${id}]]`;
 export type SwaraAt = { lesson: number; raga: number; sa: number };
 export const swaraToken = (a: SwaraAt) => `[[swara:${a.lesson}.${a.raga}.${a.sa}]]`;
 export const deckToken = (id: string) => `[[deck:${id}]]`;
-export type EngineCard = { t: 'game'; id: string } | { t: 'deck'; id: string } | { t: 'swara'; at: SwaraAt } | { t: 'touch'; k: Touch } | { t: 'bounce'; k: BounceKind; n: number } | { t: 'beat'; beat: Beat } | ({ t: 'kolam' } & KolamSpec);
+/** Beat relay: a beat of which the first `done` rings are filled, one by each friend. Duet line: 48 heights of a friend's singing, never the voice. */
+export const LINE_STEPS = 48; const HIGH = '0123456789abcdefghijklmnopqrstuvwxyz';
+export const relayToken = (b: Beat, done: number) => `[[relay:${beatToken(b).slice(7, -2)}|${done}]]`;
+export const lineToken = (l: number[]) => `[[line:${l.map(v => (v < 0 ? '-' : HIGH[v])).join('')}]]`;
+export type EngineCard = { t: 'relay'; beat: Beat; done: number } | { t: 'line'; line: number[] } | { t: 'game'; id: string } | { t: 'deck'; id: string } | { t: 'swara'; at: SwaraAt } | { t: 'touch'; k: Touch } | { t: 'bounce'; k: BounceKind; n: number } | { t: 'beat'; beat: Beat } | ({ t: 'kolam' } & KolamSpec);
+/** "112|8a25aa92" as a beat, null when it is not one or empty. */
+function beatOf(w: string): Beat | null {
+  const m = /^(\d{2,3})\|([0-9a-f]{8})$/.exec(w); if (!m) return null; const bpm = +m[1], hex = m[2]; return bpm >= 60 && bpm <= 160 && hex !== '00000000' ? { bpm, grid: TRACKS.map((_, i) => [...parseInt(hex.slice(i * 2, i * 2 + 2), 16).toString(2).padStart(STEPS, '0')].map(c => c === '1')) } : null;
+}
 /** null for everything that is not exactly one of these cards: a changed card is shown as plain words. Nothing here is a file: the phone that gets it draws the kolam and plays the beat itself, also in an encrypted chat. */
 export function parseEngine(text: string | null | undefined): EngineCard | null {
-  const s = text ?? ''; if (s.length > 32 || !s.startsWith('[[')) return null; let m = /^\[\[touch:([a-z]{3,6})\]\]$/.exec(s);
+  const s = text ?? ''; if (s.length > 57 || !s.startsWith('[[')) return null; let m = /^\[\[touch:([a-z]{3,6})\]\]$/.exec(s);
   if (m) return Object.hasOwn(TOUCHES, m[1]) ? { t: 'touch', k: m[1] as Touch } : null;
   m = /^\[\[game:(mg_[0-9a-f]{12})\]\]$/.exec(s); if (m) return { t: 'game', id: m[1] };
   m = /^\[\[deck:(dk_[0-9a-f]{12})\]\]$/.exec(s); if (m) return { t: 'deck', id: m[1] };
   m = /^\[\[swara:([0-5])\.([0-5])\.(\d|1[01])\]\]$/.exec(s); if (m) return { t: 'swara', at: { lesson: +m[1], raga: +m[2], sa: +m[3] } };
   m = /^\[\[bounce:([a-z]{4,5})\|(\d{1,2})\]\]$/.exec(s); if (m) { const n = +m[2]; return (BOUNCE as readonly string[]).includes(m[1]) && n >= 3 && n <= 14 ? { t: 'bounce', k: m[1] as BounceKind, n } : null; }
-  m = /^\[\[beat:(\d{2,3})\|([0-9a-f]{8})\]\]$/.exec(s); if (m) { const bpm = +m[1], hex = m[2]; return bpm >= 60 && bpm <= 160 && hex !== '00000000' ? { t: 'beat', beat: { bpm, grid: TRACKS.map((_, i) => [...parseInt(hex.slice(i * 2, i * 2 + 2), 16).toString(2).padStart(STEPS, '0')].map(c => c === '1')) } } : null; }
+  m = /^\[\[beat:([^\]]+)\]\]$/.exec(s); if (m) { const beat = beatOf(m[1]); return beat ? { t: 'beat', beat } : null; }
+  m = /^\[\[relay:([^\]]+)\|([1-4])\]\]$/.exec(s); if (m) { const beat = beatOf(m[1]), done = +m[2]; return beat && beat.grid.every((r, i) => r.some(Boolean) === i < done) ? { t: 'relay', beat, done } : null; }
+  m = /^\[\[line:([0-9a-z-]{48})\]\]$/.exec(s); if (m) { const line = [...m[1]].map(c => HIGH.indexOf(c)); return line.filter(v => v >= 0).length > 7 ? { t: 'line', line } : null; }
   m = /^\[\[kolam:(\d{1,10})\|(4|6|8|10)\|([om])(\d)\]\]$/.exec(s); return m && +m[1] < 2 ** 32 ? { t: 'kolam', seed: +m[1], n: +m[2], style: m[3] === 'o' ? 'one' : 'mirror', look: +m[4] } : null;
 }
 

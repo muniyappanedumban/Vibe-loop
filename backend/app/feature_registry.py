@@ -166,7 +166,9 @@ META["vibeEcho"] = ("glow", "vibeloop7", "normal", ["echoes"])   # R167-09
 META["vibeArchive"] = ("glow", "vibeloop7", "normal", [])   # R167-10
 META["vibeFlow"] = ("glow", "vibeloop7", "normal", [])   # R167-15
 META["vibeStage"] = ("glow", "vibeloop3", "normal", [])   # R167-16
+META["avatarWorkshop"] = ("both", "LoopVib15", "normal", ["admin"])   # staff only
 META["avatarMaker"] = ("core", "vibeloop6", "normal", [])
+META["avatarPeople"] = ("core", "LoopVib15", "normal", ["avatarMaker"])
 META["tonePreview"] = ("hush", "vibeloop6", "normal", [])
 META["chatMultiSelect"] = ("hush", "vibeloop6", "normal", [])
 META["mentionJump"] = ("hush", "vibeloop6", "normal", [])
@@ -1059,3 +1061,5 @@ from .social_engines import META_ROWS as _SE; META.update({k: v for k, v in _SE.
 from .engines26 import META_ROWS as _E26; META.update({k: v for k, v in _E26.items() if k not in META})   # owner yes 26 Dec: new engines, all OFF
 from .handy_keys import META_ROWS as _HM; META.update({k: v for k, v in _HM.items() if k not in META})   # Handy answers, owner yes 26 Dec: 25 switches, all OFF
 from .engines27 import META_ROWS as _E27; META.update({k: v for k, v in _E27.items() if k not in META})   # owner 26 Dec: the live engines, all OFF
+from .avatar_keys import META_ROWS as _MA; META.update(_MA)   # owner 26 Dec: my own avatar, OFF
+from .avatar_use_keys import META_ROWS as _MU; META.update(_MU)   # and what is made with it, OFF

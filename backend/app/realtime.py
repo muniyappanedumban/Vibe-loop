@@ -109,7 +109,7 @@ def parse_since(raw: str, ep: str) -> int | None:
     if e: return v if e == ep else -1
     return v if REDIS_URL else -1
 def ephemeral(evt: dict) -> bool:
-    t = str(evt.get("type", "")); return t in ("typing", "touch", "presence", "hello", "pong", "error", "resync", "hours") or t.startswith(("call.", "party.", "board."))
+    t = str(evt.get("type", "")); return t in ("typing", "touch", "kite", "presence", "hello", "pong", "error", "resync", "hours") or t.startswith(("call.", "party.", "board."))
 
 class Hub:
     def __init__(self):
@@ -795,13 +795,16 @@ def handle(uid: str, msg: dict) -> dict | None:
     """One client frame (runs in a worker thread with its own DB session)."""
     t = msg["type"]
     if t == "ping": return {"type": "pong", "at": M.now_ms()}
+    if t == "kite":
+        from .live_home import kite_room
+        if not kite_room(uid): return None
     db = SessionLocal()
     try:
         u = db.get(M.User, uid)
         if not u or u.suspended: return err("auth", "Session ended", t)
         from .review_account import frame_ok
         if not frame_ok(db, uid, msg): return err("not_allowed", "This test account can't do that", t)
-        if t in ("typing", "touch", "read", "delivered") or t.startswith("call."):
+        if t in ("typing", "touch", "kite", "read", "delivered") or t.startswith("call."):
             from .calls import ENDS
             from .v2common import side_off
             if t not in ENDS and side_off(db, u, "chat"): return err("disabled", "Hush is switched off right now", t)      # main switch; a call that is on can always be hung up
@@ -817,16 +820,21 @@ def handle(uid: str, msg: dict) -> dict | None:
             from .v2common import blocked_ids
             blocked = blocked_ids(db, uid)   # R114 port (57e88ad39): typing never reaches someone blocked either way
             hub.publish([m for m in c.members if m != uid and m not in blocked], {"type": "typing", "convId": c.id, "userId": uid, "on": bool(msg.get("on"))}); return None
-        if t == "touch":      # live engine touchSync (OFF): where a finger is on the glass, to the one other person of the chat; never stored. Whoever hides their typing here hides this too
+        if t in ("touch", "kite"):      # live engines touchSync and kiteDuel (OFF): where a finger is on the glass, or a kite in the sky, to the one other person of the chat; never stored. Whoever hides their typing here hides this too
             from . import privacy_rules as PR
             from .v2common import blocked_ids, ghost_now
-            if not feature(db, u, "touchSync"): return err("disabled", "Not enabled", t)
-            c = db.get(M.Conv, str(msg.get("convId", ""))[:40]); at = [msg.get("x"), msg.get("y")]
+            if not feature(db, u, "touchSync" if t == "touch" else "kiteDuel"): return err("disabled", "Not enabled", t)
+            if t == "kite":
+                from .live_home import kite_day
+                if not kite_day(db, u): return err("disabled", "Kites fly on a kite festival", t)
+            c = db.get(M.Conv, str(msg.get("convId", ""))[:40]); at = [msg.get("x"), msg.get("y"), *([msg.get("w")] if t == "kite" else [])]
             if not c or uid not in c.members or c.group or len(c.members) != 2: return err("not_found", "Conversation not found", t)
             if any(isinstance(q, bool) or not isinstance(q, (int, float)) or not 0 <= q <= 1 for q in at): return err("rejected", "Not a place on the glass", t)
-            if ghost_now(u) or (((u.settings or {}).get("hush") or {}).get("typingVisible")) is False or PR.typing_off(db, u, c.id): return None
+            more = {k: msg.get(k) for k in ("n", "c")} if t == "kite" else {}      # how often their own string was cut, and which colour they fly
+            if any(isinstance(q, bool) or not isinstance(q, int) or not 0 <= q <= 99 for q in more.values()): return err("rejected", "Not a kite", t)
+            if ghost_now(u) or (((u.settings or {}).get("hush") or {}).get("typingVisible")) is False or PR.typing_off(db, u, c.id): return err("hidden", "You hide when you write here, so your kite is not seen", t) if t == "kite" else None      # only the sender is told, about their own choice
             other = next(m for m in c.members if m != uid)
-            if other not in blocked_ids(db, uid): hub.publish([other], {"type": "touch", "convId": c.id, "userId": uid, "x": round(at[0], 3), "y": round(at[1], 3), "on": msg.get("on") is True})
+            if other not in blocked_ids(db, uid): hub.publish([other], {"type": t, "convId": c.id, "userId": uid, "x": round(at[0], 3), "y": round(at[1], 3), **({"w": round(at[2], 2), **more} if t == "kite" else {"on": msg.get("on") is True})})
             return None
         if t in ("read", "delivered"):
             from . import receipts

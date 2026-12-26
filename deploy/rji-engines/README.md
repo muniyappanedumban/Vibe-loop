@@ -38,3 +38,21 @@ Each person is still asked for a fresh consent before their voice is cloned, and
 - `rji-voiceclone --model <dir> --ref <sample.wav> --text <script> --lang <code> --out <out.wav>` → writes `out.wav`
 - `rji-lipsync   --model <pth> --face <photo> --audio <wav> --out <out.mp4>` → writes `out.mp4`
 Exit non-zero (or write nothing) when it cannot; the app then falls back to the honest Piper + zoom clip.
+
+## The 3D workshop (switch "3D workshop", OFF; not installed by `install.sh`)
+Draws our own invented people (`tools/people3d`) for staff, in admin: Studio Tools, Avatars, Workshop. This helper **fetches nothing**: it only copies the scripts and writes down
+where the program and the files are that you put on the server yourself.
+
+You need: Blender 4.5 (GPL, blender.org), the free body files the scripts name (MakeHuman, MPFB and face units, CC0; folders `mpfb`, `fu`, `sys`, `shirts`), `python3`, and tools/people3d of the version that is live.
+```
+python3 deploy/rji-engines/people3d_cli.py --setup --data /srv/rji-engines/people3d --bin /srv/rji-engines/bin/rji-people3d \
+  --scripts tools/people3d --files /srv/rji-engines/people3d-files --blender /srv/rji-engines/blender/blender
+```
+It prints two paths. Save them on the card, make the test picture, look at it and press Good, then switch it on. The switch is refused before that. Run the helper again after every release that
+changes `tools/people3d`; otherwise the check "source" says that the recipe is older than ours.
+
+- Containers: both the api and the worker have to see `/srv/rji-engines` (read-only is enough) and share the media folder. The base image also needs the system libraries that Blender asks for (`ldd blender`).
+- A normal processor is slow: expect minutes for one picture of 900 points (estimate; the test picture shows the real time). Work waits while less memory is free than the value on the card. "A graphics card" needs a card Blender knows.
+- It makes pictures (PNG) and Blender files. GLB, FBX, OBJ and films are not made yet: the scripts can't write them.
+- Contract: `rji-people3d --data DIR --person ID --as png,blend --poses plain,blink --move "" --side N --samples N --device cpu|gpu --threads N --out DIR` writes `progress.json {n, of}`,
+  the files and `result.json {files, checks: [{key, ok, says, todo}], note}`; `DIR/list.json` holds `{kinds, poses, moves, people: [{id, sha256}]}`. It gets none of the server's settings or keys.

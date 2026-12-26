@@ -286,7 +286,7 @@ export const HELP: Record<string, string> = {  // one page per line
   publicwebsite: 'Choose what visitors see on the public website, loopvib.com.',
   professioncerts: 'Which papers a doctor, lawyer or other professional has to show: needed, optional or not asked.',
   safetydesk: 'Warnings about accounts that may be harmful. Look, decide, and write the reason.',
-  studioadmin: 'The photo and video editing tools: which are on, the best quality, how many a day, and the LoopVib mark on the result.',
+  studioadmin: 'The photo and video editing tools: which are on, the best quality, how many a day, the LoopVib mark on the result, and the avatars: invented people, rights, checks and the 3D workshop.',
   trustdesk: 'Check people’s documents and give the verified seal. Opening an ID picture needs a reason and is recorded.',
   leads: 'A lead is a customer who fills in a business’s form. Set what a business pays for one, and settle the ones it disputes.',
   workdesk: 'Job posts, companies, professional profiles and forms that wait for your yes or no. Write a note each time; the person is told.',

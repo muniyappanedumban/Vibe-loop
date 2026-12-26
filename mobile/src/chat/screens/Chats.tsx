@@ -6,7 +6,7 @@ import { vfs, vsp } from '../../theme/tokens';
 import { payTitle, usePayShown } from '../../lib/payShown';
 import { MotionArt } from '../../components/MotionArt';
 import { ElderOffer, useElderVoice } from '../ElderMode';
-import { FamilyBoard, SeasonCard } from '../NextParts';
+import { FamilyBoard, SeasonCard } from '../NextParts'; import { FestivalDay } from '../../components/FestivalDay';
 import { MovingAsk, PaperScan, PlayOnceRow } from '../PaperAndMore';
 import { MsgActs } from '../MsgActs'; import { WordLinkBar } from '../../screens/CommentLinks';
 import { allMembers, memberTotal, memberWords, useGroupNames } from '../groupMembers';
@@ -195,6 +195,7 @@ import { OrderCard, SplitCard, UpiAsk, UpiCard } from '../MoneyCards';
 import { DishTable, TableChip } from '../../components/engines/live27/shop';
 import { LiveAsk, LiveCard, useLiveHere } from '../LiveLocation';
 import { ChatLooks, TouchInvite } from '../../components/engines/live27/roadChat';
+import { KiteDoor, KiteInvite } from '../../components/engines/live27/homeChat';
 import { rupeesOf } from '../../lib/bizShopRules';
 import { BizCard } from '../BizCard';
 import { BizApiBar } from '../BizApiBar';
@@ -267,7 +268,7 @@ export function ChatListClassic({ navigation }: any) {
     <View style={splitOn && wide && side ? { flex: 1, flexDirection: 'row' } : { flex: 1 }}><View style={{ flex: 1 }}>
       <CScreen onNearEnd={() => setDrawn(n => n < list.length ? n + 30 : n)} onRefresh={() => Promise.all([chat.loadAll(), chat.refreshConvs()])}>
         <CTop title={own ? word('talks', 'Chats') : tr('nav.Chats', 'Hush')} sub={(() => { const u = hushUnreadChats(st.convs, vaultIds); const on = st.convs.filter(c => !c.group && c.members[0]?.lastSeen && Date.now() - c.members[0].lastSeen! < 120_000).length; return [u ? nOf(u, $t('app.chat.screens.Chats.n_unread_1', '{n} unread chat'), $t('app.chat.screens.Chats.n_unread', '{n} unread chats')) : st.ready ? $t('app.chat.screens.Chats.caught_up', 'All caught up') : null, on ? $t('app.chat.screens.Chats.n_online', '{n} online now').replace('{n}', num(on)) : null].filter(Boolean).join(' · '); })()} onTitleLongPress={vaultOn ? () => navigation.navigate('HushVault') : undefined} right={<View style={{ flexDirection: 'row', gap: S.sm }}><CIconBtn name="search" label={$t("app.chat.screens.Chats.find_messages", "Find messages")} onPress={() => navigation.navigate('ChatSearch')} />{lean ? null : <CIconBtn name="star" label={$t("app.chat.screens.Chats.starred", "Starred")} onPress={() => navigation.navigate('Starred')} />}</View>} />
-        <ElderOffer navigation={navigation} /><SeasonCard /><BackupNudge navigation={navigation} />
+        <ElderOffer navigation={navigation} /><FestivalDay side="hush" /><SeasonCard /><BackupNudge navigation={navigation} />
         <Tip id="hush-longpress" app="hush" dark text="Long-press a chat to archive it or move it to your Vault." />
         {/* Notes (vlq #119): one entry per person — their newest Mood; a text Mood shows as a little note bubble above the avatar */}
         {(() => {
@@ -787,7 +788,7 @@ function ChatRoomScreen({ navigation, route }: any) {
           {useChat.getState().convs.filter(x => shown(x.id) && x.id !== id && !x.request).slice(0, 6).map(x => <Ev key={x.id} motionKey="hush.forward" kind="slide"><CRow icon="chats" title={x.title} onPress={() => { run(async () => { const r = await chat.forward(id, fwd.id, x.id); if (r && r.keyChanged) show(keyChangedWarning(x.title), true); else show(`Forwarded to ${x.title}`); }); setFwd(null); }} /></Ev>)}
           <CBtn small kind="ghost" title={$t("app.chat.screens.Chats.cancel", "Cancel")} onPress={() => setFwd(null)} /></View>) : null}
       {c.canPost === false ? <Text accessibilityRole="text" style={[ct.small, { textAlign: 'center', padding: S.md, paddingBottom: Math.max(ins.bottom, S.md) }]}>{$t('app.chat.screens.Chats.only_admins_post', "Only admins and people they pick can post here. You can still read everything.")}</Text> : null}
-      <TouchInvite c={c} /><BoardBar convId={id} />{c.shopOrder ? <OrderStrip c={c} show={(x, k) => show(x, k === 'err')} /> : null}
+      <TouchInvite c={c} /><KiteInvite c={c} /><BoardBar convId={id} />{c.shopOrder ? <OrderStrip c={c} show={(x, k) => show(x, k === 'err')} /> : null}
       <View onLayout={e => setCompH(Math.round(e.nativeEvent.layout.height))} style={[s.composerWrap, c.canPost === false && { display: 'none' }, roomGlass && { backgroundColor: 'transparent' }, typing && { borderTopWidth: 3, borderTopColor: typing.bar }, { paddingBottom: kbOpen ? 8 : Math.max(ins.bottom, 10) + 4 }]}>
         {reply || editing ? <Mo motionKey="hush.r72_hush_messages_reply_preview_dismiss" now trigger={reply?.id ?? editing?.id}><View style={s.replyBar}><Ev motionKey="hush.edit_message" kind="pop" when={!!editing}><Ev motionKey="hush.quoted_reply" kind="pop" when={!!reply && !editing}><ChatIcon name={editing ? 'edit' : 'reply'} size={16} color={CC.teal} /></Ev></Ev><Text style={[ct.small, { flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{editing ? 'Editing message' : <>{`Replying to ${nameOf(reply!.from)}: `}<MoodLine s={shortWords(reply!.text)} hushed={isHideFx(reply!.effect) && reply!.from !== 'me' && !isOpened(reply!.id)} size={16} /></>}</Text><Pressable accessibilityRole="button" accessibilityLabel={$t("app.chat.screens.Chats.close", "Close")} hitSlop={12} onPress={() => { setReply(null); setEditing(null); setTxt(''); }}><ChatIcon name="close" size={16} color={CC.inkSoft} /></Pressable></View></Mo> : null}
         <EditNotice m={editing} />
@@ -1149,7 +1150,7 @@ function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: 
       {c.group || c.request || !c.members[0]?.id ? null : <><BizCard uid={c.members[0].id} show={show} /><BizApiBar uid={c.members[0].id} show={show} /></>}
       <CollapsibleSection hush screen="ChatInfo" id="shared" index={0} title={$t("app.chat.screens.Chats.shared_in_this_chat", "Shared in this chat")}>
       <CRow icon="folder" title={$t("app.chat.screens.Chats.media_files_links", "Media, files & links")} sub={$t("app.chat.screens.Chats.everything_shared_in_this_chat", "Everything shared in this chat")} onPress={() => { onDone(); nav.navigate('ChatMedia', { id: c.id, title: c.title }); }} />
-      <ChatLooks c={c} />
+      <ChatLooks c={c} /><KiteDoor c={c} />
       {exportOn ? <Fx on={moExport && exported > 0} kind="stamp" trigger={exported} changesOnly><CRow icon="share" title={exporting ? 'Exporting…' : 'Export chat (PDF)'} sub={$t("app.chat.screens.Chats.your_own_copy_encrypted_messages_stay_en", "Your own copy; encrypted messages stay encrypted")} onPress={exportPdf} /></Fx> : null}
       <CRow icon="poll" title={$t("app.chat.screens.Chats.decisions", "Decisions")} sub={$t("app.chat.screens.Chats.what_this_chat_decided_in_polls", "What this chat decided in polls")} onPress={() => { onDone(); nav.navigate('ChatDecisions', { id: c.id, title: c.title }); }} />
       {addons?.pacts !== false ? <CRow icon="check" title={$t("app.chat.screens.Chats.pacts", "Pacts")} sub={$t("app.chat.screens.Chats.shared_checklists_for_this_chat", "Shared checklists for this chat")} onPress={() => nav.navigate('Pacts', { convId: c.id })} /> : null}

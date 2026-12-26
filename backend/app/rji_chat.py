@@ -55,6 +55,11 @@ PEOPLE = re.compile(r"^(?:find|search(?:\sfor)?|look\sfor|add)\s(?:new\s|my\s|so
 
 from .engines27 import NAV as _LIVE  # noqa: E402
 NAV.update({k: v for k, v in _LIVE.items() if k not in NAV})      # the live engines (LoopVib15): each opens only while its switch is on
+from .avatar_keys import NAV as _MINE  # noqa: E402
+NAV.update(_MINE)
+from .avatar_use_keys import NAV as _WITH  # noqa: E402
+NAV.update(_WITH)
+MAKE_ME = re.compile(r"^(?:make|create|build)\s(?:me\s)?(?:my\s(?:own\s)?|an\s|a\s)?(?:3d\s)?avatar(?:\s(?:from|of)\s(?:my\s(?:own\s)?photos?|me))?$", re.I)      # "make my avatar" is the same page as "open my avatar"
 
 def take_me(text: str, on=None) -> dict | None:
     """{label, route, params?, say} for a search or a named screen; None for anything else."""
@@ -62,6 +67,7 @@ def take_me(text: str, on=None) -> dict | None:
     if PEOPLE.match(text): return {"label": "Find people", "route": "Friends", "say": "Open Find people? You can search by name, @ID or number there."}
     if (m := FIND.match(text)):
         q = (m.group(1) or m.group(2)).strip(" \"'“”"); return {"label": f"Search “{q}”", "route": "Search", "params": {"q": q}, "say": f"Search LoopVib for “{q}”?"}
+    if MAKE_ME.match(text.rstrip(" .!?")): text = "open avatar"
     if (m := GOTO.match(text)) and (hit := NAV.get((m.group(1) or m.group(2)).strip().lower())) and (len(hit) < 3 or (on is not None and on(hit[2]))):
         return {"label": f"Open {hit[1]}", "route": hit[0], **({"params": dict(hit[3])} if len(hit) > 3 else {}), "say": f"Open {hit[1]}?"}
     return None
@@ -251,7 +257,7 @@ def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, a
     except HTTPException as e:
         if e.status_code != 404 and (alone := care_alone(db, u, text_in, asked_lang)): return alone      # a used-up day, a pause or a missing plan never stands before the care answer
         raise
-    from . import clear_sound, media_player, raji_basics, raji_care, raji_parts, raji_remind, raji_topics, raji_trust, raji_why, rji_phone
+    from . import clear_sound, festival_looks, media_player, raji_basics, raji_care, raji_parts, raji_remind, raji_topics, raji_trust, raji_why, rji_phone
     s = settings_of(db, u); text, had_secret = mask(text_in.strip()); text, woke = rji_phone.strip_wake(text, rji_phone.config(db)) if voice or text[:2].lower() in ("rj", "he", "ok", "आर") else (text, False)
     from .rji_languages import answers_in
     lang = answers_in(db, pick_lang(db, u, s, text or text_in, asked_lang, heard))
@@ -277,6 +283,8 @@ def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, a
         reply["intent"] = "sound"; parts.append(ask["say"]); reply["actions"].append({"label": ask["label"], "sound": ask["sound"]})
     elif (ask := media_player.raji_ask(db, u, _flat(text))):
         reply["intent"] = "player"; parts.append(ask["say"]); reply["actions"].append({"label": ask["label"], "player": ask["player"]})
+    elif (nav := festival_looks.raji_ask(db, u, _flat(text))):      # the next festival day, or the card of today's: told and suggested, never switched
+        reply["intent"] = "festival"; parts.append(nav["say"]); reply["actions"].append({"label": "Open it", "route": nav["open"], **({"params": nav["params"]} if nav.get("params") else {})})
     elif (nav := take_me(text, lambda k: feature(db, u, k) is True) or (take_me_own(text, plain_names.own(db)["words"]) if feature(db, u, "ownNames") is True and feature(db, u, "skyline") is True else None)):
         reply["intent"] = "navigate"; parts.append(nav["say"]); reply["actions"].append({k: nav[k] for k in ("label", "route", "params") if k in nav})
     elif (nav := raji_parts.part_answer(db, u, _flat(text))):      # the new parts, filled in with the person's own words; they tap Save there

@@ -15,6 +15,8 @@ import { useSession } from '../lib/api';
 import { t as $t } from '../lib/config';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BrandRing } from './BrandMark';
+import { FestOpen } from './FestivalDay';
+import { wornFestival } from '../theme/festivalWear';
 
 /** Round C/D design: every side opens on its own colour with the Sun ring and its name. Used while the app starts and,
  *  unchanged, by the logo cover after it mounts, so the two never blink (owner 19 Dec). Admin splashes still win. */
@@ -27,7 +29,9 @@ const LOOKS: Record<string, { c: [string, string, ...string[]]; name: [string, s
 };
 export function ModuleSplash({ module }: { module: string }) {
   const k = LOOKS[module] ? module : 'social'; const l = LOOKS[k];
+  const f = wornFestival(k === 'chat' ? 'hush' : 'glow');      // features.festivalLooks: the festival kept on this phone, also before the settings came
   return <LinearGradient colors={l.c} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+    {f?.pic ? <FestOpen words /> : null}
     <BrandRing size={86} />
     <Text style={{ color: '#fff', fontSize: vfs(44), fontWeight: '900', marginTop: 10, fontStyle: l.italic ? 'italic' : 'normal', letterSpacing: -1 }}>{$t(l.name[0], l.name[1])}</Text>
     <Text style={{ color: '#fff', opacity: 0.9, fontSize: vfs(14), marginTop: 4 }}>{$t(l.line[0], l.line[1])}</Text>

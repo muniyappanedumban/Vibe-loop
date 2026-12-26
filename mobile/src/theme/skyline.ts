@@ -6,6 +6,7 @@
 // Shown only while features.skyline is ON (default OFF). With it OFF nothing here is read and the app looks as today.
 // Pure: no React. useSkyline() (skylineHooks.ts) picks the mode for the person; screens take tokens from it.
 
+import { festColors, type Festival } from './festivalLook';
 export type SkyModule = 'glow' | 'hush';
 export type SkyMode = 'light' | 'dark' | 'glass';
 
@@ -22,6 +23,7 @@ export type SkyColors = {
   /** brand gradient, 135deg: primary buttons, the raised centre tab, selected states */ gradient: readonly [string, string];
   /** danger stays red (not part of the brand palette) */ danger: string;
   /** warning / story ring warm tones (orange to pink to violet), never green */ warm: readonly [string, string, string];
+  /** today's festival lends the colours (festivalLooks, OFF) */ fest?: boolean;
 };
 
 export type SkyGlass = {
@@ -61,9 +63,12 @@ const GLASS: Record<SkyModule, SkyGlass> = {
     fill: 'rgba(255,255,255,0.13)', fillStrong: 'rgba(255,255,255,0.16)', line: 'rgba(255,255,255,0.24)', inkSoft: 'rgba(255,255,255,0.80)', blur: 20, alpha: 0.35, accent: '#E4E2FF' },
 };
 
+let FEST: Record<SkyModule, Festival | null> | null = null;
+/** Today's festival for each side, or none (theme/festivalWear.ts). Every screen reads its colours here, so this is the only place that changes. */
+export const setFestival = (f: typeof FEST) => { FEST = f; };
 /** Colours for one module in one mode. Glass keeps the dark accents and reads white text on the frosted panels. */
 export function skyColors(m: SkyModule, mode: SkyMode): SkyColors {
-  const base = (m === 'glow' ? GLOW : HUSH)[mode === 'light' ? 'light' : 'dark'];
+  const own = (m === 'glow' ? GLOW : HUSH)[mode === 'light' ? 'light' : 'dark'], f = FEST?.[m]; const base: SkyColors = f ? { ...own, ...festColors(f, mode !== 'light', m === 'hush'), fest: true } : own;
   if (mode !== 'glass') return base;
   const g = GLASS[m];
   return { ...base, bg: GLASS_BASE, surface: g.fill, surface2: g.fillStrong, ink: '#FFFFFF', inkSoft: g.inkSoft, line: g.line, accent: g.accent };   // buttons keep the gradient + onAccent

@@ -1,7 +1,7 @@
 // Three business tools whose server part had no page (register of 14 Dec): automatic top-up (adAutoTopup, test mode only), events to the
 // business's own system (bizWebhooks) and the public page (publicSite.business). Each draws nothing while its switch is off or this role may not use it.
 import { useState } from 'react';
-import { api, ApiError, API_URL, fromIstInput, rupees, toIstInput, uploadMedia, when } from './api';
+import { api, ApiError, API_URL, download, fromIstInput, rupees, toIstInput, uploadMedia, when } from './api';
 import { ask } from './ask';
 import { CopyButton, Field, FormError, useAction, useLoad } from './ui';
 import { eventName, hookProblem, pageLink, readAuto, resultText, webProblem, webState, type Auto, type Hook, type Page, type Web, type WebPage } from './bizToolsModel';
@@ -70,6 +70,34 @@ export function BusinessEvents() {
         <div className="table-wrap"><table><thead><tr><th scope="col">When (IST)</th><th scope="col">Event</th><th scope="col">Result</th></tr></thead>
           <tbody>{c.log.map((x, i) => { const r = resultText(x.result); return <tr key={`${x.id}-${i}`}><td className="nowrap">{when(x.at * 1000)}</td><td>{eventName(x.event)}</td><td><span className={`pill pill--${r.ok ? 'ok' : 'warn'}`}>{r.text}</span></td></tr>; })}</tbody></table></div>
         <button type="button" className="btn btn--link" onClick={q.reload}>Refresh</button></details>}
+    </section>
+  );
+}
+
+/** The report as a PDF (features.adsReportPdf, OFF): the button is there only while the switch is on; the server asks for the switch again. */
+export function ReportPdf({ id }: { id: string }) {
+  const q = useLoad(() => quiet(api<{ features?: Record<string, boolean> }>('/app-config')), []); const a = useAction(); if (q.data?.features?.adsReportPdf !== true) return null;
+  return <><button className="btn" disabled={a.busy} onClick={() => a.run(() => download(`/business/campaigns/${id}/report.pdf`, `campaign-${id}-report.pdf`))}>Full report PDF</button><FormError err={a.err} /></>;
+}
+
+type ListApp = { app: string; owner: boolean; on: boolean; hasKey: boolean; hint: string | null; sent: number; log: { at: number; say: string }[]; state: string; waits: string[]; note: string };
+/** New leads into the business's own customer list (features.leadListLink, OFF; server lead_list.py). Only the owner changes it; the key is never shown again. */
+export function CustomerListApp() {
+  const q = useLoad(() => quiet(api<ListApp>('/business/list-app')), []); const a = useAction(); const [key, setKey] = useState(''), [yes, setYes] = useState(false), [note, setNote] = useState(''); const c = q.data; if (!c) return null;
+  const save = (on: boolean) => a.run(async () => { setNote(''); await api('/business/list-app', { method: 'PUT', body: { on, agree: yes, ...(key.trim() ? { key: key.trim() } : {}) } }); setKey(''); setNote(on ? 'On. The next new lead goes there.' : 'Saved. It is off.'); q.reload(); });
+  const drop = () => a.run(async () => { setNote(''); if (!await ask('Remove the key? New leads no longer go to your list.', 'Remove it')) return; await api('/business/list-app', { method: 'DELETE' }); setNote('Removed.'); q.reload(); });
+  return (
+    <section className="card" data-mscreen="CustomerListApp" aria-labelledby="listapp-title">
+      <h2 id="listapp-title">New leads into your {c.app} list <span className={`pill pill--${c.state === 'Works' ? 'ok' : 'muted'}`}>{c.state}</span></h2>
+      <p className="muted small">{c.note}</p>{c.waits.map(w => <p key={w} className="small">Needed: {w}</p>)}
+      {c.owner ? <form onSubmit={e => { e.preventDefault(); save(c.on); }}>
+        <Field label={c.hasKey ? `New key (the one in use ends in ${c.hint ?? '…'})` : 'Key of your own account there'}><input type="password" value={key} onChange={e => setKey(e.target.value)} maxLength={300} autoComplete="off" /></Field>
+        {!c.on && <label className="small"><input type="checkbox" checked={yes} onChange={e => setYes(e.target.checked)} /> I answer for these details in our own list, and delete them when a person asks</label>}
+        <FormError err={a.err} />{note && !a.err && <p className="small" role="status">{note}</p>}
+        <div className="row"><button className="btn" disabled={a.busy || key.trim().length < 8}>Save the key</button><button type="button" className={c.on ? 'btn' : 'btn btn--primary'} disabled={a.busy || (!c.on && (!yes || (!c.hasKey && key.trim().length < 8)))} onClick={() => save(!c.on)}>{c.on ? 'Turn off' : 'Turn on'}</button>
+          {c.hasKey && <button type="button" className="btn" disabled={a.busy} onClick={drop}>Remove the key</button>}</div>
+      </form> : <p className="small">Only the owner of the business can change this.</p>}
+      {c.log.length > 0 && <details><summary>Last leads ({c.sent} sent in all)</summary><ul>{c.log.map((x, i) => <li key={i} className="small">{when(x.at * 1000)}: {x.say}</li>)}</ul><button type="button" className="btn btn--link" onClick={q.reload}>Refresh</button></details>}
     </section>
   );
 }

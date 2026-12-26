@@ -123,3 +123,9 @@ test('pop-ups of a chat and its players close under the cover', () => {
 test('the old list is never deleted, and written in one place only (its hashes made slow)', () => { const t = read('src/lib/vaultStore.ts'); assert.equal([...t.matchAll(/put\(OLD_KEY/g)].length, 1); for (const f of ['lib/vaultStore.ts', 'chat/vault.tsx']) assert.doesNotMatch(read('src/' + f), /deleteItemAsync|removeItem/); });
 test('the text does not promise more than it does', () => { const s = read('src/chat/vault.tsx'); assert.match(s, /this phone only/); assert.doesNotMatch(s, /open only behind a separate PIN/); });
 test('screens named for one chat exist', () => { const all = read('App.tsx') + read('src/screens/extras/index.ts'); for (const n of [...CHAT_SCREENS, ...NOT_GATED, RING_SCREEN]) assert.match(all, new RegExp(`\\b${n}\\b`)); });
+test('a game of a hidden chat is as hidden as the chat: every door into it says which chat, and the room covers itself', () => {
+  const s = read('src/chat/screens/ChatGames.tsx'); assert.match(s, /^export const ChatGameRoom = withVault\('ChatGameRoom', ChatGameRoomScreen\);$/m);
+  for (const f of files) for (const m of read('src/' + f).matchAll(/(?:navigate|push|replace)\((?:'ChatGameRoom'|boardOf\([^)]*\)!\.route), (\{[^}]*\})/g)) assert.match(m[1], /convId/, f);
+  assert.match(s, /if \(cid !== x\.convId\) navigation\.setParams\(\{ convId: x\.convId \}\)/); assert.match(s, /if \(!g \|\| g\.convId !== cid\) return <CScreen>/);      // opened with the game alone (a link): its chat first, nothing of it until then
+  const o = { screen: 'ChatGameRoom', on: true, ready: true, ids: ['cv_h'], open: null as null }; assert.equal(gateFor({ ...o, params: { id: 'gm_1', convId: 'cv_h' } }), 'pad'); assert.equal(gateFor({ ...o, params: { id: 'gm_1', convId: 'cv_x' } }), 'show'); assert.equal(gateFor({ ...o, open: 'decoy', params: { id: 'gm_1', convId: 'cv_h' } }), 'gone');
+});

@@ -113,7 +113,8 @@ def copy(crid: str, b: CopyIn, u: M.User = Depends(current_user), db: Session = 
     if c.status in ("completed", "cancelled"): raise HTTPException(409, f"Campaign is {c.status}")
     new = AdCreative(campaign_id=c.id, advertiser_id=a.id, format=src.format)
     _apply(db, a, c, new, as_input(src))      # all of it: a text ad keeps its look, an event its date
-    db.add(new); audit(db, u.handle, "creative.copy", f"{src.id} -> {new.id} in {c.id}"); db.commit(); return cr_json(db, new)
+    from .playable_ad import copied
+    db.add(new); db.flush(); game = copied(db, u, src, new); audit(db, u.handle, "creative.copy", f"{src.id} -> {new.id} in {c.id}"); db.commit(); return {**cr_json(db, new), **game}
 
 # ---------------- versions ----------------
 REVIEW = {"approve", "reject", "request_changes"}   # legacy entries without "role": these were staff steps

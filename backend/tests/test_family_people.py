@@ -47,6 +47,9 @@ def test_a_yes_first_then_only_what_is_shared(client, riya, u1, on):
     client.put("/family/share", headers=u1, json={"share": ["plan"]}); m = who(client, riya, "u1"); assert m["shows"]["plan"]["name"] == "Plan of u1" and m["share"] == []
     assert client.put("/family/share", headers=u1, json={"share": ["messages"]}).status_code == 404
     client.put("/family/share", headers=u1, json={"share": []}); assert who(client, riya, "u1")["shows"] == {}
+    put = lambda **b: client.put("/family/share", headers=u1, json=b); mine = lambda: who(client, u1, "u1")["share"]      # noqa: E731      one thing at a time: what another phone changed meanwhile stays
+    put(item="photo", on=True); put(item="plan", on=True); assert mine() == ["photo", "plan"]; put(item="photo", on=False); assert mine() == ["plan"]; put(item="photo", on=False); put(item="plan", on=True); assert mine() == ["plan"]
+    assert put(item="messages", on=True).status_code == 404 and put(item="plan").status_code == put().status_code == put(item="plan", on=True, share=[]).status_code == 422; put(item="plan", on=False); assert mine() == []
     assert client.put("/family/usr_riya/rel", headers=u1, json={"rel": "child"}).status_code == 404 and client.put("/family/u1/rel", headers=riya, json={"rel": "other"}).status_code == 200
 
 

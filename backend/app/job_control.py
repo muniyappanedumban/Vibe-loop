@@ -28,6 +28,7 @@ PAYS = {"subs", "autotopup", "shopmoney"}      # they may take or promise money 
 NAMES = {
     "ideas26": ("Town, family and carts", "Closes old questions, carts and reports, and tells the family about a medicine not ticked"), "crosspost": ("Posts to other apps", "Sends a post to the person's own linked apps"),
     "keywords": ("Post keywords", "Finds keywords and ranking signals for new public posts"), "rajisched": ("RAJI crew schedule", "Runs RAJI crew jobs at their set times"),
+    "people3d": ("3D workshop", "Draws what staff asked for, files the rights of our own pictures, clears old files"),
     "exports": ("Files made for staff", "Takes away the files staff had made, an hour later"),
     "accountlife": ("Account states", "Ends timed account states when their time is up"),
     "playcheck": ("Google Play plans", "Asks Google about renewals and returned money"),
@@ -40,7 +41,7 @@ NAMES = {
     "members": ("Chat members", "Keeps the list of who is in a chat"), "adoption": ("Use of parts", "Keeps 35 days of counts"), "hushbiz": ("Hush Business offers", "Sends the next part of an offer"), "supportage": ("Help tickets by age", "Moves tickets that wait too long"),
     "followalerts": ("Follow alerts", "Tells people about what they follow, once"), "payorders": ("Payments without an answer", "Asks the payment company again"), "mediascope": ("Who may see a file", "Puts it right after a change"), "addeliv": ("Ad counts", "Writes down what was shown"),
     "houseads": ("Own ad counts", "Writes down our own ads"), "feedpool": ("For You", "Prepares what may be shown"), "rajilinks": ("Shop links of RAJI", "Looks whether they still open"), "callsummary": ("Call summaries", "Sends them at their time"), "callplans": ("Planned calls", "Reminders at their time"),
-    "chatdue": ("Planned messages", "Chat messages go out at their time"), "onetap": ("One-tap orders", "Closes orders whose time is over"), "orgverify": ("Checked organisations", "Ends a check that is too old"), "studiojobs": ("Studio", "Makes films, pictures and sounds"),
+    "chatdue": ("Planned messages", "Chat messages go out at their time"), "onetap": ("One-tap orders", "Closes orders whose time is over"), "orgverify": ("Checked organisations", "Ends a check that is too old"), "studiojobs": ("Studio", "Makes films, pictures and sounds"), "studiovoice": ("Studio voices", "Reads words aloud, beside the films"),
     "adlocation": ("Places for ads", "Deletes old places"), "autotopup": ("Automatic top-up", "Adds ad money where a business asked for it"), "adholds": ("Ads on hold", "Ends a hold at its time"), "shoplinks": ("Other shops' pages", "Looks at them again each day"),
     "addons-b8": ("Reminders", "Reminds people once"), "addons-b15": ("Wake-up calls and countdowns", "At their time"), "postcolour": ("Colours of photos", "Finds the main colours"), "campaigns": ("Messages to many", "Sends a campaign in parts"), "modulestats": ("Numbers of yesterday", "Counts them once"),
     "shopmoney": ("Store money", "Store plans that end, money that is ready"), "suspenddays": ("End of a suspension", "Opens an account again on its day"), "shop": ("Shop clock", "Orders nobody answered, weekly orders"), "postexpiry": ("Posts that end", "Takes them away on time"), "rji": ("RAJI tasks", "Reminders and summaries at their time")}

@@ -124,6 +124,17 @@ def _grp_sig(name: str, viewer: str, conv: str, exp: int) -> str:
     return hmac.new(_mk(), f"grp:{name}:{viewer}:{conv}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
 
 
+def _choir_sig(name: str, viewer: str, conv: str, exp: int) -> str:
+    return hmac.new(_mk(), f"choir:{name}:{viewer}:{conv}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def choir_link_ok(db: Session, m: M.MediaFile, name: str, gc: str | None, gv: str | None, exp: int | None, gsig: str | None) -> bool:
+    """A voice given for the choir of a chat (engine_chat): signed for this listener and chat, and asked again at every opening."""
+    if not (gc and gv and exp and gsig and exp >= time.time()) or m.view_once or not _eq(gsig, _choir_sig(name, gv, gc, exp)): return False
+    from .engine_chat import choir_may
+    return choir_may(db, m, name, gc, gv)
+
+
 def members_only(db: Session | None) -> bool:
     """R23 (c), features.groupMediaLinks (OFF by default): a group's files open only for its CURRENT members, by a link bound to that member."""
     if db is None: return False
@@ -249,7 +260,7 @@ def backfill_paid(db: Session):
 
 def can_read_private(db: Session, m: M.MediaFile, name: str, authorization: str, exp: int | None, sig: str | None,
                      gc: str | None = None, gv: str | None = None, gsig: str | None = None) -> bool:
-    if signed_ok(m, name, exp, sig, db) or group_link_ok(db, m, name, gc, gv, exp, gsig): return True
+    if signed_ok(m, name, exp, sig, db) or group_link_ok(db, m, name, gc, gv, exp, gsig) or choir_link_ok(db, m, name, gc, gv, exp, gsig): return True
     uid = _viewer_id(db, authorization)
     if not uid: return False
     if uid == m.owner_id: return True

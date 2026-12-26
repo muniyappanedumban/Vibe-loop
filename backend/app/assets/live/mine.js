@@ -39,10 +39,13 @@ const Mine={
   photo:null,said:new Int8Array(SW*SH0),F:null,mask:null,
   /* a 3:4 piece of the photo, a little above the middle, where faces are */
   crop(im,size=1080){const w=im.width,h=im.height,q=min(w/3,h/4),cw=q*3,ch=q*4,k=min(1,size/cw),c=CV(max(360,cw*k),max(480,ch*k));c.x.drawImage(im,(w-cw)/2,(h-ch)*.35,cw,ch,0,0,c.w,c.h);return c;},
-  set(im){this.photo=this.crop(im);this.said.fill(0);this.F=CutOut.small(this.photo.c);this.again();},
+  clear:null,
+  /* a picture that brings its own see-through background (my own avatar) is cut along it, and gets a calm colour behind */
+  edge(P){const c=CV(MW,MH);c.x.drawImage(P.c,0,0,MW,MH);const d=c.x.getImageData(0,0,MW,MH).data,m=new Float32Array(MW*MH);let n=0;for(let i=0;i<MW*MH;i++){m[i]=d[i*4+3]/255;if(m[i]<.5)n++;}if(n<MW*MH*.05||n>MW*MH*.95)return null;P.x.globalCompositeOperation='destination-over';P.x.fillStyle='#e9edf6';P.x.fillRect(0,0,P.w,P.h);P.x.globalCompositeOperation='source-over';return m;},
+  set(im){this.photo=this.crop(im);this.clear=this.edge(this.photo);this.said.fill(0);this.F=CutOut.small(this.photo.c);this.again();},
   /* the person paints on the cut: X, Y in the picture's own 360 × 480 */
   dab(X,Y,keep,r=16){const cx=X/4,cy=Y/4,R0=r/4;for(let y=floor(cy-R0);y<=cy+R0;y++)for(let x=floor(cx-R0);x<=cx+R0;x++)if(x>=0&&y>=0&&x<SW&&y<SH0&&hypot(x-cx,y-cy)<=R0)this.said[y*SW+x]=keep?1:-1;},
-  again(){if(!this.photo)return;this.mask=CutOut.large(CutOut.find(this.F,this.said),this.photo.c);this.make();},
+  again(){if(!this.photo)return;this.mask=this.clear&&!this.said.some(Boolean)?this.clear:CutOut.large(CutOut.find(this.F,this.said),this.photo.c);this.make();},
   put(n,c){const o=IMG[n];if(o&&o.t&&GLX.g)GLX.g.deleteTexture(o.t);IMG[n]={u:1e9,b:c,w:c.width,h:c.height,t:null,p:Promise.resolve()};},
   make(){const P=this.photo,m=this.mask,mc0=toMask(m,MW,MH);
     const me=CV(P.w,P.h);me.x.drawImage(P.c,0,0);me.x.globalCompositeOperation='destination-in';me.x.drawImage(mc0.c,0,0,P.w,P.h);this.put('p_me',me.c);
