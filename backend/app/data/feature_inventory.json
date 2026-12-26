@@ -318,6 +318,13 @@
     "place": "When choosing a place",
     "status": "development"
   },
+  "routeStops": {
+    "name": "Stops on a way",
+    "purpose": "Up to eight places on the way in VibeMap directions, in the order the person chose, with the distance and time of each part",
+    "category": "future",
+    "place": "VibeMap",
+    "status": "development"
+  },
   "placeWay": {
     "name": "Send a way in a chat",
     "purpose": "A card with the start and the end of a way, sent in one chat. One tap opens the directions",

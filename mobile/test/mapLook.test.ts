@@ -10,3 +10,6 @@ test('who sees me: from the running shares, one or all can be ended', () => {
   const s = read('components/MapMore.tsx'), l = read('chat/LiveLocation.tsx'); assert.match(s, /onPress=\{\(\) => end\(\)\}/); assert.match(s, /onPress=\{\(\) => end\(l\.id\)\}/);
   assert.match(l, /'\/me\/live-location\/stop'\); await load\(\)/); assert.match(l, /list: running\(d\.sharing, Date\.now\(\)\)/);
 });
+test('stops on a way: only while the server lists them, no more than it takes, and the way is asked again', () => {
+  const r = read('components/MapRoute.tsx'); assert.match(r, /\{stopsOn \? <>/); assert.match(r, /MOST_STOPS = 8/); assert.match(r, /to\.lng, via\]\)/); assert.match(read('screens/CityMap.tsx'), /stopsOn=\{info\.stops === true\}/);
+});

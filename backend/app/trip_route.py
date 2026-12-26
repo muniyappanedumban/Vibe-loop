@@ -14,6 +14,8 @@ from .geo_india import STATES
 from .security import audit, current_user
 from .perms import perm
 from .travel import Side, _need, km, may
+from .config_resolver import BASE
+from .feature_registry import META
 
 router = APIRouter(tags=["travel"]); log = logging.getLogger(__name__)
 READ = perm("config"); WRITE = perm("config")      # named here so the static guard check sees it (test_staff_access)
@@ -24,6 +26,8 @@ By = Literal["walk", "two", "auto", "car", "bus"]
 COSTING = {"walk": "pedestrian", "two": "motorcycle", "auto": "motor_scooter", "car": "auto", "bus": "bus"}
 MOST_KM = {"walk": 60, "two": 3000, "auto": 300, "car": 4500, "bus": 4500}
 PER_HOUR, MAX_STEPS = 120, 400
+STOPS, MOST_STOPS = "routeStops", 8      # places on the way, in the person's own order (owner's VibeMap list, 27 Dec; OFF)
+BASE["features"].setdefault(STOPS, False); META[STOPS] = ("glow", "vibeloop2", "normal", ["travel", "travelMap", "travelRoute"])
 # Typical figures to start from; the person changes them, and the staff edit the list. Not a claim by any maker.
 VEHICLES = [{"id": i, "kind": k, "name": n, "fuel": f, "per": p, "tank": t} for i, k, n, f, p, t in (
     ("splendor", "two", "Everyday bike", "petrol", 60, 9.8), ("activa", "two", "Scooter", "petrol", 45, 5.3), ("classic350", "two", "Big bike (350 cc)", "petrol", 35, 13), ("ola-s1-pro", "two", "Electric scooter", "ev", 30, 4),
@@ -61,20 +65,40 @@ def cost(state: str = "", side: Side = "glow", u: M.User = Depends(current_user)
 class Pt(BaseModel): lat: float = Field(ge=6, le=38); lng: float = Field(ge=68, le=98)      # India
 class RouteIn(BaseModel):
     start: Pt; to: Pt; by: By = "car"; avoidTolls: bool = False; side: Side = "glow"
+    via: list[Pt] = Field(default_factory=list, max_length=MOST_STOPS)
     lang: str = Field("en-IN", pattern=r"^[a-z]{2}(-[A-Z]{2})?$")
 
 TURN = {**{t: "start" for t in (1, 2, 3)}, **{t: "end" for t in (4, 5, 6)}, **{t: "right" for t in (9, 10, 11, 18, 20, 23)}, **{t: "left" for t in (14, 15, 16, 19, 21, 24)}, **{t: "turnback" for t in (12, 13)}, 26: "circle", 27: "circle", 28: "ferry", 29: "ferry"}
 
+def _nums(s: str) -> list[int]:
+    out, r, sh = [], 0, 0
+    for ch in s:
+        b = ord(ch) - 63; r |= (b & 31) << sh; sh += 5
+        if b < 32: out.append(~(r >> 1) if r & 1 else r >> 1); r = sh = 0
+    return out
+
+def _one_line(shapes: list[str]) -> tuple[str, list[int]]:
+    """The lines of the legs as one encoded line, and at which point of it each leg begins."""
+    out, first, n, la, ln = [], [], 0, 0, 0
+    def put(v: int):
+        v = ~(v << 1) if v < 0 else v << 1
+        while v >= 32: out.append(chr((32 | (v & 31)) + 63)); v >>= 5
+        out.append(chr(v + 63))
+    for s in shapes:
+        a = _nums(s); y = x = 0; first.append(n)
+        for i in range(0, len(a) - 1, 2): y += a[i]; x += a[i + 1]; put(y - la); put(x - ln); la, ln = y, x; n += 1
+    return "".join(out), first
+
 def _way(t: dict) -> dict:
     """One way from the road server's answer, in our own shape. Raises on anything we don't understand."""
-    legs = t["legs"]; leg = legs[0]; s = t["summary"]
-    steps = [{"text": str(m.get("instruction") or "")[:200], "turn": TURN.get(m.get("type"), "straight"), "m": round(float(m.get("length") or 0) * 1000), "s": round(float(m.get("time") or 0)), "at": int(m.get("begin_shape_index") or 0), "toll": bool(m.get("toll"))} for m in leg["maneuvers"][:MAX_STEPS]]
-    return {"km": round(float(s["length"]), 2), "min": max(1, round(float(s["time"]) / 60)), "toll": bool(s.get("has_toll")), "ferry": bool(s.get("has_ferry")), "highway": bool(s.get("has_highway")), "line": str(leg["shape"]), "steps": steps}
+    legs = t["legs"]; s = t["summary"]; line, first = (str(legs[0]["shape"]), [0]) if len(legs) == 1 else _one_line([str(x["shape"]) for x in legs])
+    steps = [{"text": str(m.get("instruction") or "")[:200], "turn": TURN.get(m.get("type"), "straight"), "m": round(float(m.get("length") or 0) * 1000), "s": round(float(m.get("time") or 0)), "at": first[i] + int(m.get("begin_shape_index") or 0), "toll": bool(m.get("toll"))} for i, m in [(i, m) for i, leg in enumerate(legs) for m in leg["maneuvers"]][:MAX_STEPS]]
+    return {"km": round(float(s["length"]), 2), "min": max(1, round(float(s["time"]) / 60)), "toll": bool(s.get("has_toll")), "ferry": bool(s.get("has_ferry")), "highway": bool(s.get("has_highway")), "line": line, "steps": steps, **({"stops": [{"km": round(float(x["summary"]["length"]), 2), "min": max(1, round(float(x["summary"]["time"]) / 60))} for x in legs]} if len(legs) > 1 else {})}
 
 def ask(b: RouteIn, wait: float = 12) -> list[dict]:
     import httpx
     opts = {"use_tolls": 0.0} if b.avoidTolls and b.by != "walk" else {}
-    body = {"locations": [{"lat": b.start.lat, "lon": b.start.lng}, {"lat": b.to.lat, "lon": b.to.lng}], "costing": COSTING[b.by], "units": "kilometers", "language": b.lang, "alternates": 2, **({"costing_options": {COSTING[b.by]: opts}} if opts else {})}
+    body = {"locations": [{"lat": p.lat, "lon": p.lng} for p in (b.start, *b.via, b.to)], "costing": COSTING[b.by], "units": "kilometers", "language": b.lang, **({} if b.via else {"alternates": 2}), **({"costing_options": {COSTING[b.by]: opts}} if opts else {})}
     url = router_url()
     if not _server():
         from .safe_links import outbound_problem
@@ -92,7 +116,11 @@ def ask(b: RouteIn, wait: float = 12) -> list[dict]:
 def route(b: RouteIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _need(db, u, "travelMap", b.side); _need(db, u, "travelRoute", b.side)
     if not router_url(db): raise HTTPException(503, "Directions aren't set up on this server yet.")
-    if km(b.start.lat, b.start.lng, b.to.lat, b.to.lng) > MOST_KM[b.by]: raise HTTPException(422, "That is too far to walk. Choose a vehicle." if b.by == "walk" else "That is too far for this vehicle.")
+    if b.via:
+        from .realtime import feature
+        if feature(db, u, STOPS) is not True: raise HTTPException(403, "This isn't available right now")
+    all_ = [b.start, *b.via, b.to]
+    if sum(km(p.lat, p.lng, q.lat, q.lng) for p, q in zip(all_, all_[1:])) > MOST_KM[b.by]: raise HTTPException(422, "That is too far to walk. Choose a vehicle." if b.by == "walk" else "That is too far for this vehicle.")
     from .ratelimit import _deny, limiter
     if (retry := limiter.hit(f"route:{u.id}", PER_HOUR, 3600)): _deny(retry)
     db.commit()      # no connection is held while the road server works

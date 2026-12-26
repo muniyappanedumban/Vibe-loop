@@ -5,7 +5,7 @@ import { clockTime, num as fmtNum } from './locale';
 export type By = 'walk' | 'two' | 'auto' | 'car' | 'bus';
 export const BY: { key: By; name: string }[] = [{ key: 'walk', name: 'Walk' }, { key: 'two', name: 'Two-wheeler' }, { key: 'auto', name: 'Auto' }, { key: 'car', name: 'Car' }, { key: 'bus', name: 'Bus' }];
 export type Step = { text: string; turn: 'start' | 'left' | 'right' | 'straight' | 'turnback' | 'circle' | 'ferry' | 'end'; m: number; s: number; at: number; toll: boolean };
-export type Way = { km: number; min: number; toll: boolean; ferry: boolean; highway: boolean; line: string; steps: Step[] };
+export type Way = { km: number; min: number; toll: boolean; ferry: boolean; highway: boolean; line: string; steps: Step[]; stops?: { km: number; min: number }[] };      // stops: each part, when there are places on the way
 export type Fuel = 'petrol' | 'diesel' | 'cng' | 'ev';
 export type Vehicle = { id: string; kind: Exclude<By, 'walk'>; name: string; fuel: Fuel; per: number; tank: number };
 export type Price = Partial<Record<Fuel, number>> & { at?: number };

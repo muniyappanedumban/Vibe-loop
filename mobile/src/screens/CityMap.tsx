@@ -101,14 +101,14 @@ export function CityMap({ route, navigation }: any) {
   const [vq, setVq] = useState(''); const [found, setFound] = useState<Village[] | null>(null); const [finding, setFinding] = useState(false);
   const findVillage = () => { if (!findable(vq) || finding) return; setFinding(true);
     call<{ found: Village[] }>('GET', `/travel/map/find?side=${side}&q=${encodeURIComponent(vq.trim())}`).then(r => setFound(r.found)).catch(e => { setFound(null); show(e?.message ?? $t('app.screens.CityMap.not_found', 'Not found'), 'err'); }).finally(() => setFinding(false)); };
-  const goWay = useRef(false); const [dir, setDir] = useState(false); const [way, setWay] = useState<At[]>([]);      // directions inside the map (travelRoute, OFF)
+  const goWay = useRef(false); const [dir, setDir] = useState(false); const [way, setWay] = useState<At[]>([]), [via, setVia] = useState<At[]>([]);      // directions inside the map (travelRoute, OFF)
   useEffect(() => { setDir(goWay.current); goWay.current = false; }, [sel?.id]);
   // "Show me the way" (WayButton, RAJI) opens this map on one place: its card is there at once, with the way when the map can draw it. It can be a person's home, so it is not
   // kept in the places looked at, and its card offers only the way there.
   const goal = route?.params?.routeTo as Goal | undefined; const isGoal = !!sel?.id.startsWith('goal:');
   useEffect(() => { if (!info || goal?.lat == null || goal?.lng == null) return; const at = { lat: Number(goal.lat), lng: Number(goal.lng) }; goWay.current = !!info.route && !off;
     setMid(at); setZ(15); setSel({ id: `goal:${at.lat},${at.lng}`, name: goal.name || $t('app.screens.CityMap.goal', 'Where you are going'), kind: '', hours: '', phone: '', site: '', ...at }); }, [!!info, goal?.lat, goal?.lng]);
-  const onWay = (x: Way | null) => { const pts = x ? decodeLine(x.line) : []; setWay(pts); const f = fitWay(pts, w, H); if (f) { setMid(f.mid); setZ(f.z); } };
+  const onWay = (x: Way | null, v?: At[]) => { setVia(x ? v ?? [] : []); const pts = x ? decodeLine(x.line) : []; setWay(pts); const f = fitWay(pts, w, H); if (f) { setMid(f.mid); setZ(f.z); } };
   const fogOn = useSwitch('exploreFog'), [fog, setFog] = useState(false), mist = useMist(fogOn && fog);      // squares that clear where one has been: on this phone only (engines/Mist.tsx, OFF)
   const toMe = async () => { const c = await myPlace(); if (c) { setMid(c); setZ(NEAR_ZOOM); } };
   const myPlace = async (): Promise<At | null> => { setLocating(true);
@@ -213,7 +213,7 @@ export function CityMap({ route, navigation }: any) {
         style={{ height: H, borderRadius: look ? MAP_CORNER : R.md, overflow: 'hidden', backgroundColor: C.violet + '14', borderWidth: look ? 0 : 1, borderColor: C.line }}>
         <View pointerEvents="box-none" style={{ position: 'absolute', left: pl.left, top: pl.top, width: pl.w, height: pl.h, transform: up ? [{ perspective: TILT.perspective }, { rotateX: `${TILT.deg}deg` }] : undefined }}>
         {tiles.map(t => { const u = src(t); return u ? <Image key={`${t.z}/${t.x}/${t.y}`} source={{ uri: u }} accessible={false} style={{ position: 'absolute', left: t.left, top: t.top, width: TILE + 0.5, height: TILE + 0.5 }} /> : null; })}
-        <RouteLine pts={way} mid={mid} z={z} w={w} h={H} />
+        <RouteLine pts={way} via={via} mid={mid} z={z} w={w} h={H} />
         {fog && mist.k.on ? <MistLayer seen={mist.k.seen} mid={mid} z={z} w={pl.w} h={pl.h} me={mist.me} pulse={mist.fresh.at} /> : null}
         {look ? pins.map(p => { const s = pinSize(pins.length); return <Pressable key={p.i.id} onPress={() => pickPin(p.i)} accessibilityRole="button" accessibilityLabel={`${p.i.name}, ${word(p.i.kind)}`} accessibilityState={{ selected: sel?.id === p.i.id }} hitSlop={s < 44 ? 6 : 0}
           style={{ position: 'absolute', left: p.left - s / 2, top: p.top - s / 2, zIndex: sel?.id === p.i.id ? 1 : 0, transform: up ? [{ rotateX: `-${TILT.deg}deg` }] : undefined }}><MapPin icon={signOf(p.i.kind) === 'pin' ? pinIcon : signOf(p.i.kind)} size={s} chosen={sel?.id === p.i.id} /></Pressable>; })
@@ -271,7 +271,7 @@ export function CityMap({ route, navigation }: any) {
           {canSave && !isGoal ? <Btn small kind="ghost" icon="bookmark" disabled={busy} title={$t("app.screens.CityMap.save", "Save")} onPress={() => save(sel)} /> : null}
         </View>
         {own && !isGoal && !/^(mark|post):/.test(sel.id) ? <View style={{ marginTop: S.sm }}><KeepPlace name={sel.name} at={{ lat: sel.lat, lng: sel.lng }} onErr={m => show(m, 'err')} /></View> : null}
-        {dir && info.route && !off ? <RoutePanel key={`way-${sel.id}`} side={side} to={sel} middle={mid} myPlace={myPlace} onWay={onWay} onCost={info.cost ? (km, by) => navigation.navigate('TripCost', { side, km, by }) : undefined} /> : null}
+        {dir && info.route && !off ? <RoutePanel key={`way-${sel.id}`} side={side} to={sel} middle={mid} myPlace={myPlace} onWay={onWay} stopsOn={info.stops === true} places={own?.items} onCost={info.cost ? (km, by) => navigation.navigate('TripCost', { side, km, by }) : undefined} /> : null}
         {info.reviews && !isGoal ? <PlaceReviews placeId={sel.id} side={side} /> : null}
         {info.suggest?.length && !off && !isGoal ? <ReportPlace key={sel.id} side={side} place={sel} /> : null}</Card> : null}
       {look ? <MapMore onGo={a => { setMid(a); setZ(16); setSel(null); }} onErr={m => show(m, 'err')} /> : null}

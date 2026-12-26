@@ -371,6 +371,10 @@
     "name": "Movable pin",
     "line": "After choosing a place, the map can be moved under the pin until the spot is right: for a ride, a delivery address or a place sent in a chat."
   },
+  "routeStops": {
+    "name": "Stops on a way",
+    "line": "Up to eight places on the way in VibeMap directions, in the order the person chose, with the distance and time of each part."
+  },
   "placeWay": {
     "name": "Send a way in a chat",
     "line": "A card with the start and the end of a way, sent in one chat. One tap opens the directions."
