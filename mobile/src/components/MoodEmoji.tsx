@@ -5,6 +5,7 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { Animated, Easing, Platform, View, type StyleProp, type ViewStyle } from 'react-native';
 import { SvgAst, parse } from 'react-native-svg';
+import { useReduceMotion } from '../lib/motion';
 import { moodSvg, moveOf, readToken, tokName } from '../lib/moodSet';
 
 type Ast = ReturnType<typeof parse>;
@@ -28,7 +29,8 @@ export const MoodEmoji = React.memo(function MoodEmoji({ tok, size = 24, label, 
 
 /** A mood that moves (big emoji alone in a message, the chat's header picture, the picker's preview). on: the caller's literal useMotion place.
  *  Loops a while, then rests (a long chat of big emoji does not run for ever); off or Reduce Motion: the still picture. */
-export function MoodMoving({ tok, size, on, loops = 8, label, hidden }: { tok: string; size: number; on: boolean; loops?: number; label?: string; hidden?: boolean }) {
+export function MoodMoving({ tok, size, on: wanted, loops = 8, label, hidden }: { tok: string; size: number; on: boolean; loops?: number; label?: string; hidden?: boolean }) {
+  const still = useReduceMotion(), on = wanted && !still;      // asks itself too: a caller that forgets never moves a picture for somebody who chose Less motion
   const t = readToken(tok); const mv = useMemo(() => (t && !t.icon ? moveOf(t.id) : null), [t?.id]);   // eslint-disable-line react-hooks/exhaustive-deps
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {

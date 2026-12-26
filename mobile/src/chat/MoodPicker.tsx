@@ -47,7 +47,7 @@ function TokGrid({ icon, onPick }: { icon: boolean; onPick: (s: string) => void 
   return <View style={{ flex: 1 }}>
     <View style={s.preview}>
       {shown ? <MoodMoving tok={shown} size={40} on={moCell} hidden /> : null}
-      <Text style={s.previewT} numberOfLines={1} accessibilityLiveRegion="polite">{t ? tokName(t) : ''}</Text>
+      <Text style={s.previewT} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} accessibilityLiveRegion="polite">{t ? tokName(t) : ''}</Text>
       <PressScale onPress={() => choose(surprise(subj ? [subj] : subjects, shade ? [shade] : shades, pat ? [pat] : patterns, icon))} accessibilityRole="button" style={s.surprise} {...hover('icon')}>
         <Text style={s.surpriseT}>{$t('app.chat.MoodPicker.surprise', 'Surprise me')}</Text></PressScale>
     </View>
@@ -104,7 +104,7 @@ function StdGrid({ onPick }: { onPick: (s: string) => void }) {
 const StdCell = React.memo(function StdCell({ e, tone, mo, size, onPick }: { e: StdEmoji; tone: number; mo: boolean; size: number; onPick: (s: string) => void }) {
   const ch = toned(e, tone);
   return <PressScale scaleTo={mo ? 0.88 : 1} onPress={() => onPick(ch)} accessibilityRole="button" accessibilityLabel={e.name} style={[s.cell, cellBox(size)]} {...hover('cell')}>
-    <Text style={{ fontSize: vfs(26) }} allowFontScaling={false}>{ch}</Text></PressScale>;
+    <Text style={{ fontSize: vfs(26), color: C.ink }} allowFontScaling={false}>{ch}</Text></PressScale>;
 });
 
 const s = liveSheet(() => StyleSheet.create({

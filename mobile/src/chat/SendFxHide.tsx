@@ -12,6 +12,7 @@ import { t as $t } from '../lib/config';
 import { useMotion } from '../lib/motion';
 import { C, vfs } from '../theme/tokens';
 import { liveSheet } from '../theme/liveSheet';
+import { DUR } from '../theme/motionTokens';
 import { isHideFx, type EffectId } from '../lib/moodSet';
 import { useMoodGates, useSendFxOn } from '../lib/moodGates';
 import { cellAt, clearedShare, isOpened, onOpened, OPEN_SHARE, openHushed, wipe } from '../lib/sendFxRule';
@@ -103,7 +104,7 @@ function Wipe({ kind, open, a11y, children }: P & { kind: 'fog' | 'silver' | 'ca
 // ---------------------------------------------------------------- mirror_note: written backwards, a tap turns it round
 function Mirror({ open, a11y, children }: P) {
   const v = useRef(new Animated.Value(0)).current; const [turning, setTurning] = useState(false);
-  const go = () => { if (turning) return; setTurning(true); Animated.timing(v, { toValue: 1, duration: 700, easing: Easing.inOut(Easing.cubic), useNativeDriver: ND }).start(() => open()); };
+  const go = () => { if (turning) return; setTurning(true); Animated.timing(v, { toValue: 1, duration: DUR.gentle, easing: Easing.inOut(Easing.cubic), useNativeDriver: ND }).start(() => open()); };
   return <Pressable onPress={go} {...a11y} accessibilityHint={$t('app.chat.SendFx.turn', 'Tap to turn it round')} style={s.veil}>
     <Animated.View style={{ transform: [{ perspective: 600 }, { rotateY: v.interpolate({ inputRange: [0, 1], outputRange: ['180deg', '360deg'] }) }] }}><Under>{children}</Under></Animated.View>
     {!turning ? <Text style={s.hint}>{$t('app.chat.SendFx.turn', 'Tap to turn it round')}</Text> : null}
@@ -113,7 +114,7 @@ function Mirror({ open, a11y, children }: P) {
 // ---------------------------------------------------------------- ribbon_box: pull the bow and the lid pops off
 function Ribbon({ open, a11y, children }: P) {
   const lid = useRef(new Animated.Value(0)).current; const pull = useRef(new Animated.ValueXY()).current; const gone = useRef(false);
-  const pop = () => { if (gone.current) return; gone.current = true; Animated.timing(lid, { toValue: 1, duration: 800, easing: Easing.out(Easing.cubic), useNativeDriver: ND }).start(() => open()); };
+  const pop = () => { if (gone.current) return; gone.current = true; Animated.timing(lid, { toValue: 1, duration: DUR.calm, easing: Easing.out(Easing.cubic), useNativeDriver: ND }).start(() => open()); };
   const pan = useRef(PanResponder.create({
     onStartShouldSetPanResponder: () => false,
     onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) + Math.abs(g.dy) > 4,
@@ -140,8 +141,8 @@ function Thumbs({ open, a11y, children }: P) {
   const v = useRef(new Animated.Value(0)).current; const run = useRef<Animated.CompositeAnimation | null>(null);
   const touches = (e: any) => {
     const n = e.nativeEvent.touches?.length ?? 0;
-    if (n >= 2 && !run.current) { run.current = Animated.timing(v, { toValue: 1, duration: 700, easing: Easing.linear, useNativeDriver: ND }); run.current.start(({ finished }) => { if (finished) open(); }); }
-    if (n < 2 && run.current) { run.current.stop(); run.current = null; Animated.timing(v, { toValue: 0, duration: 150, useNativeDriver: ND }).start(); }
+    if (n >= 2 && !run.current) { run.current = Animated.timing(v, { toValue: 1, duration: DUR.gentle, easing: Easing.linear, useNativeDriver: ND }); run.current.start(({ finished }) => { if (finished) open(); }); }
+    if (n < 2 && run.current) { run.current.stop(); run.current = null; Animated.timing(v, { toValue: 0, duration: DUR.micro, useNativeDriver: ND }).start(); }
   };
   return <Pressable onPress={open} {...a11y} accessibilityHint={$t('app.chat.SendFx.thumbs', 'Hold it with two fingers to open')}>
     <View onTouchStart={touches} onTouchMove={touches} onTouchEnd={touches} onTouchCancel={touches} style={[s.veil, s.thumbs]}>

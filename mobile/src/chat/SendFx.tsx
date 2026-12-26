@@ -15,6 +15,7 @@ import { t as $t } from '../lib/config';
 import { PressScale, useMotion } from '../lib/motion';
 import { C, vfs, vsp } from '../theme/tokens';
 import { liveSheet } from '../theme/liveSheet';
+import { DUR } from '../theme/motionTokens';
 import { EFFECTS, FX_GROUPS, fxPic, home, isEffect, isHideFx, moodPlain, MOODS, onEffects, onPatterns, onShades, PHONE_RAIN_MAX, QUICK_MOODS, rainSet, remix, type EffectId, type FxGroup } from '../lib/moodSet';
 import { useMagicOn, useMoodGates, useMoodSetOn, useSendFxOn } from '../lib/moodGates';
 import { askMagic, askRain, chatQuake, excerpt, fxClose, fxShouldPlay, fxTrack, magicMatch, magicOnce, onMagic, onQuake, onRain, onReplay, onShake, openedHere, QUAKE_MS, QUOTE_SHAKE_MS, rainRoom, replayFx, shakeMsg, type RainAsk } from '../lib/sendFxRule';
@@ -296,7 +297,7 @@ export function FxRain() {
 // ---------------------------------------------------------------- a reaction's burst
 function Spark({ tok, size, onEnd }: { tok: string; size: number; onEnd?: () => void }) {
   const v = useRef(new Animated.Value(0)).current; const d = useRef({ x: Math.random() * 160 - 80, y: -40 - Math.random() * 90 }).current;
-  useEffect(() => { const a = Animated.timing(v, { toValue: 1, duration: 900, easing: Easing.bezier(0.2, 0.9, 0.25, 1), useNativeDriver: ND }); a.start(() => onEnd?.()); return () => a.stop(); }, []);
+  useEffect(() => { const a = Animated.timing(v, { toValue: 1, duration: DUR.long, easing: Easing.bezier(0.2, 0.9, 0.25, 1), useNativeDriver: ND }); a.start(() => onEnd?.()); return () => a.stop(); }, []);
   const i = (o: any[]) => v.interpolate({ inputRange: [0, 1], outputRange: o });
   return <Animated.View style={{ position: 'absolute', left: -size / 2, top: -size / 2, opacity: i([1, 0]), transform: [{ translateX: i([0, d.x]) }, { translateY: i([0, d.y]) }, { scale: i([0.3, 1.4]) }] }}><MoodEmoji tok={tok} size={size} hidden /></Animated.View>;
 }
@@ -335,7 +336,7 @@ export function MoodQuote({ q, cid, box, ink, words, onJump }: { q: { id?: strin
   const hushed = useHushed(parent?.effect, q.id ?? '', parent?.from === 'me');
   useMoodCss(on);
   if (!on) return <View style={box}><Text style={ink} numberOfLines={2}>{words(q.text)}</Text></View>;
-  if (parent?.deleted) return <View style={box}><Text style={[ink, { fontStyle: 'italic' }]} numberOfLines={1}>{$t('app.chat.SendFx.removed', 'Message removed')}</Text></View>;
+  if (parent?.deleted) return <View style={box}><Text style={[ink, { fontStyle: 'italic' }]}>{$t('app.chat.SendFx.removed', 'Message removed')}</Text></View>;
   const ex = excerpt(q.text);
   const line = <Text style={ink} numberOfLines={2}><MoodLine s={ex} hushed={hushed} size={16} /></Text>;
   if (!q.id || !parent || !onJump) return <View style={box}>{line}</View>;

@@ -9,6 +9,7 @@ import { t as $t, useConfig } from '../lib/config';
 import { vibeRoomsOn, type RoomTheme } from '../lib/vibeModules';
 import { C, S } from '../theme/tokens';
 import { PressScale, useMotion } from '../lib/motion';
+import { liveSheet } from '../theme/liveSheet';
 import { home, iconTok, MOODS, onMoods, roomLook, wallSvg } from '../lib/moodSet';
 import { useMoodGates, useRoomMoodOn } from '../lib/moodGates';
 import { MoodEmoji, MoodMoving } from '../components/MoodEmoji';
@@ -74,7 +75,7 @@ export function RoomMoodWall({ mood }: { mood?: string | null }) {
   return <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill, { backgroundColor: l.light + '33' }]}>
     {xml ? <SvgXml xml={xml} width="100%" height="100%" /> : null}</View>;
 }
-const rs = StyleSheet.create({
+const rs = liveSheet(() => StyleSheet.create({
   cell: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'transparent' },
   badge: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-});
+}));

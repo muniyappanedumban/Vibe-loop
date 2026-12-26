@@ -83,7 +83,7 @@ export function MojiKeyboard({ f, hush = false }: { f: ReturnType<typeof useMoji
     : tab === 'favs' ? $t('app.components.MojiKeyboard.no_favs', 'Press and hold an emoji to keep it here.') : $t('app.components.MojiKeyboard.no_recent', 'Emojis you use show here.');
   const kinds = moodOn ? <View style={[s.row, { marginBottom: 4 }]} accessibilityRole="tablist">
     {(['drawn', 'mood', 'icon', 'std'] as const).map(k => <Pressable key={k} onPress={() => setKind(k)} accessibilityRole="tab" accessibilityState={{ selected: kind === k }} style={[s.chip, kind === k && s.chipOn, { flexShrink: 1 }]}>
-      <Text numberOfLines={1} style={{ fontWeight: '700', fontSize: vfs(12), color: kind === k ? C.white : C.ink }}>{k === 'drawn' ? $t('app.components.MojiKeyboard.drawn', 'Ours') : pickTabName(k)}</Text></Pressable>)}
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ fontWeight: '700', fontSize: vfs(12), color: kind === k ? C.white : C.ink }}>{k === 'drawn' ? $t('app.components.MojiKeyboard.drawn', 'Ours') : pickTabName(k)}</Text></Pressable>)}
   </View> : null;
   if (moodOn && kind !== 'drawn') return <View style={[s.panel, { height: 380 }]}>{kinds}<MoodPicker tab={kind} onPick={f.putText} /></View>;
   return <View style={s.panel}>
