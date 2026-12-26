@@ -46,7 +46,7 @@ export const LIVE_GROUPS: [string, EngineRow[]][] = [
     {"k": "scoreScene", "n": 0, "needs": [], "own": ["scoreBeat"]},
     {"k": "cameraRail", "n": 0, "needs": [], "own": ["railTenths"]},
     {"k": "foleyPads", "n": 0, "needs": [], "own": ["foleySpeed", "foleyHelp"]},
-    {"k": "crowdLights", "n": 0, "needs": ["live"], "own": ["crowdBeat"]},
+    {"k": "stageLights", "n": 0, "needs": ["live"], "own": ["crowdBeat"]},
     {"k": "frontRow", "n": 0, "needs": [], "own": ["rowBeat"]},
     {"k": "endlessDive", "n": 0, "needs": [], "own": ["diveSpeed"]},
     {"k": "peakRibbon", "n": 0, "needs": ["autoHighlights"], "own": ["peakBest"]},

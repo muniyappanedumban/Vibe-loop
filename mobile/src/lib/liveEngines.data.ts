@@ -678,7 +678,7 @@ export const LIVE = {
    }
   ]
  },
- "crowdLights": {
+ "stageLights": {
   "id": "cue",
   "own": [
    {

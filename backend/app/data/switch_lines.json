@@ -6276,9 +6276,9 @@
   "scoreScene": {"name": "Music for a scene", "line": "Slide a finger over a scene. It becomes calm, uneasy or a storm, and the sound and the light follow."},
   "cameraRail": {"name": "Camera on rails", "line": "Draw a path and the camera rides along it over your photo, slow at both ends."},
   "foleyPads": {"name": "Make the sounds", "line": "A silent little film and four sounds under your thumbs. Tap a step just when the foot lands."},
-  "crowdLights": {"name": "Lights of the crowd", "line": "In a live show the hearts and claps of everybody move the lights. Tap a light and your reaction goes out."},
   "frontRow": {"name": "Stand in the front row", "line": "Walk through a drawn hall with your finger, from the stage to the back. The view and the sound change with you."},
   "endlessDive": {"name": "Endless dive", "line": "Fall from one of your photos into the next, on and on. Hold for more speed."},
   "peakRibbon": {"name": "Ribbon of best parts", "line": "Your long video as a ribbon: it runs past the calm parts and stops at the lively ones. Tap one to mark it."},
-  "photoWall": {"name": "Wall of photos", "line": "The newest photos of your feed on a curved wall around you. Turn it with a finger and tap one to open the post."}
+  "photoWall": {"name": "Wall of photos", "line": "The newest photos of your feed on a curved wall around you. Turn it with a finger and tap one to open the post."},
+  "stageLights": {"name": "Lights of the crowd", "line": "In a live show the hearts and claps of everybody move the lights. Tap a light and your reaction goes out."}
 }

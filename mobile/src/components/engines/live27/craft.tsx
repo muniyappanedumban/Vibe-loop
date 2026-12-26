@@ -160,9 +160,9 @@ export function FilmDoor({ id }: { id?: string }) { const on = useSwitch('filmCh
 // ---- stars and the feed
 /** The lights of a live, from the counts the live page has already; a tap is one of its five reactions (LiveRoom.tsx). Opened by hand, so nobody pays for the drawing who doesn't want it. */
 export function CrowdLights({ sent, react }: { sent: Record<string, number>; react: (k: string) => void }) {
-  const on = useSwitch('crowdLights'), [open, setOpen] = useState(false); if (!on) return null;
+  const on = useSwitch('stageLights'), [open, setOpen] = useState(false); if (!on) return null;
   return <View style={{ gap: S.sm, marginBottom: 8 }}><Btn small kind="ghost" icon="bulb" style={{ alignSelf: 'flex-start' }} title={open ? $t(K + 'cue_close', 'Close the lights') : $t(K + 'cue_open', 'Lights of the crowd')} onPress={() => setOpen(!open)} />
-    {open ? <LivePhoto engine="crowdLights" navigation={null} bare wide={300} real={{ look: true, data: { sent } }} onAct={(n, v) => { if (n === 'react' && typeof v === 'string' && ['heart', 'fire', 'laugh', 'clap', 'wow'].includes(v)) react(v); }} /> : null}</View>;
+    {open ? <LivePhoto engine="stageLights" navigation={null} bare wide={300} real={{ look: true, data: { sent } }} onAct={(n, v) => { if (n === 'react' && typeof v === 'string' && ['heart', 'fire', 'laugh', 'clap', 'wow'].includes(v)) react(v); }} /> : null}</View>;
 }
 /** The energy line and the clip picks of my own video as a ribbon; a clip is marked by the same button as before (TimelineSync.tsx). */
 export function PeakRibbon({ energy, clips, mark }: { energy: number[]; clips: { at: number; until: number }[]; mark: (c: { at: number; until: number }) => void }) {

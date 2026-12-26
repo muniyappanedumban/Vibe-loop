@@ -5,5 +5,5 @@ export const CRAFT: LivePart = {
   mayPhoto: ['washFloor', 'stickyMarks', 'lampMood', 'hallSeat', 'scoreScene', 'cameraRail', 'foleyPads', 'frontRow'],
   album: { endlessDive: [2, 12] }, typed: {},
   // only two cut the person out: who walks in the silent film and who stands on the stage
-  noCut: ['rajiOrb', 'holdYes', 'circleAsk', 'wayRace', 'nightCurve', 'washFloor', 'pointRoom', 'stickyMarks', 'doorEye', 'lampMood', 'hallSeat', 'filmChoices', 'scoreScene', 'cameraRail', 'crowdLights', 'endlessDive', 'peakRibbon', 'photoWall'],
+  noCut: ['rajiOrb', 'holdYes', 'circleAsk', 'wayRace', 'nightCurve', 'washFloor', 'pointRoom', 'stickyMarks', 'doorEye', 'lampMood', 'hallSeat', 'filmChoices', 'scoreScene', 'cameraRail', 'stageLights', 'endlessDive', 'peakRibbon', 'photoWall'],
 };

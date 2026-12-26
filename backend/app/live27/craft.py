@@ -16,7 +16,7 @@ ENGINES = [
     ("scoreScene", "score", "glow", "normal", [], "Music for a scene", "Slide a finger over a scene. It becomes calm, uneasy or a storm, and the sound and the light follow."),
     ("cameraRail", "rail", "glow", "normal", [], "Camera on rails", "Draw a path and the camera rides along it over your photo, slow at both ends."),
     ("foleyPads", "foley", "glow", "normal", [], "Make the sounds", "A silent little film and four sounds under your thumbs. Tap a step just when the foot lands."),
-    ("crowdLights", "cue", "glow", "normal", ["live"], "Lights of the crowd", "In a live show the hearts and claps of everybody move the lights. Tap a light and your reaction goes out."),
+    ("stageLights", "cue", "glow", "normal", ["live"], "Lights of the crowd", "In a live show the hearts and claps of everybody move the lights. Tap a light and your reaction goes out."),
     ("frontRow", "front", "glow", "normal", [], "Stand in the front row", "Walk through a drawn hall with your finger, from the stage to the back. The view and the sound change with you."),
     ("endlessDive", "dive", "glow", "normal", [], "Endless dive", "Fall from one of your photos into the next, on and on. Hold for more speed."),
     ("peakRibbon", "peaks", "glow", "normal", ["autoHighlights"], "Ribbon of best parts", "Your long video as a ribbon: it runs past the calm parts and stops at the lively ones. Tap one to mark it."),
@@ -46,14 +46,14 @@ OPTIONS = [
     ("cameraRail", "railTenths", "s", "Camera on rails: length of the ride (tenths of a second)", "int", 46, _C, {"min": 20, "max": 90}, 10),
     ("foleyPads", "foleySpeed", "sp", "Make the sounds: speed of the film (%)", "int", 100, _C, {"min": 50, "max": 160}, 100),
     ("foleyPads", "foleyHelp", "help", "Make the sounds: play the ones you missed", "bool", True, _C, {}, 0),
-    ("crowdLights", "crowdBeat", "b", "Lights of the crowd: beats a minute", "int", 110, "How fast the lights breathe.", {"min": 60, "max": 150}, 1),
+    ("stageLights", "crowdBeat", "b", "Lights of the crowd: beats a minute", "int", 110, "How fast the lights breathe.", {"min": 60, "max": 150}, 1),
     ("frontRow", "rowBeat", "b", "Stand in the front row: beats a minute", "int", 112, _C, {"min": 80, "max": 140}, 1),
     ("endlessDive", "diveSpeed", "s", "Endless dive: speed (%)", "int", 80, _C, {"min": 30, "max": 200}, 100),
     ("peakRibbon", "peakBest", "k", "Ribbon of best parts: how much counts as the best (%)", "int", 38, _C, {"min": 10, "max": 90}, 100),
     ("photoWall", "wallCurve", "r", "Wall of photos: how curved (%)", "int", 100, _C, {"min": 50, "max": 140}, 100),
     ("photoWall", "wallTurn", "mir", "Wall of photos: turns slowly by itself", "bool", True, _C, {}, 0),
 ]
-IN_PLACE = ("crowdLights", "peakRibbon")      # they open inside another part of the app: no page of their own, no way in for RAJI
+IN_PLACE = ("stageLights", "peakRibbon")      # they open inside another part of the app: no page of their own, no way in for RAJI
 WORDS = {
     "rajiOrb": ("raji light", "raji as a light"), "holdYes": ("hold to say yes", "one yes"), "circleAsk": ("circle and ask", "ask about a part of a photo"), "wayRace": ("race of the ways", "way race"),
     "nightCurve": ("draw your evening", "evening line"), "washFloor": ("clean with a finger", "wash the floor"), "pointRoom": ("point at the trouble", "point at the broken thing"),
