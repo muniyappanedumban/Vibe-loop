@@ -81,3 +81,11 @@ def test_the_pickers_are_for_staff(client, admin, riya):
     assert client.get("/admin/people-groups", headers=riya).status_code == 403 and "club" in [x["kind"] for x in client.get("/admin/people-groups", headers=admin).json()["items"]]
     assert client.get("/admin/people-groups/club?q=r", headers=admin).json()["items"] == [{"id": "red", "name": "Red club"}] and client.get("/admin/people-groups/nokind", headers=admin).status_code == 404
     assert client.get("/admin/people-groups/list", headers=admin).json()["items"] == []
+    assert client.get("/admin/people-groups?keys=club:red,club:gone,club:*,x", headers=admin).json()["names"] == {"club:red": "Red club"}
+    with SessionLocal() as db:
+        db.add_all([M.KV(ns="access_groups", key="pg_a", value={"groups": ["doctors", "testers"]}), M.KV(ns="access_groups", key="pg_b", value={"groups": ["doctors"]}), M.KV(ns="access_groups", key="pg_c", value={})]); db.commit()
+    try: assert [[x["id"] for x in client.get(f"/admin/people-groups/list?q={q}", headers=admin).json()["items"]] for q in ("", "doc")] == [["doctors", "testers"], ["doctors"]]
+    finally:
+        with SessionLocal() as db:
+            for k in ("pg_a", "pg_b", "pg_c"): db.delete(db.get(M.KV, ("access_groups", k)))
+            db.commit()
