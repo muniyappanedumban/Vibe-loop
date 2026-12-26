@@ -45,6 +45,7 @@ import { ExportTray, exportLater } from './pages/ExportTray';
 import { envLine } from './envBanner';
 import { freshText } from './freshness';
 import { criticalLines, queueRows } from './dashQueues';
+import { numberHelp, pageOf } from './numberHelp';
 import { loadCols, saveCols, shownCols, type Cols } from './tableColumns';
 import { ColumnPicker } from './pages/ColumnPicker';
 import { roleChangeLines, type CanDo } from './staffScope';
@@ -708,8 +709,10 @@ function Fresh({ at, reload, loading }: { at: number | null; reload: () => void;
 function Card({ title, extra, children, className = '' }: { title?: string; extra?: ReactNode; children: ReactNode; className?: string }) {
   return <section className={'card ' + className}>{title && <header className="card-h"><h3>{title}</h3>{extra}</header>}{children}</section>;
 }
+/** UX 57: every number says what it counts: help= in place, else this page's line in numberHelp.ts. */
 function Kpi({ label, value, sub, tone, help }: { label: string; value: string; sub?: string; tone?: string; help?: string }) {
-  return <div className={'kpi ' + (tone ?? '')}><span className="kpi-l">{label}{help ? <details className="kpihelp"><summary aria-label={`What “${label}” means`}>?</summary><small>{help}</small></details> : null}</span><strong>{value}</strong>{sub && <span className="kpi-s">{sub}</span>}</div>;
+  const what = help ?? numberHelp(pageOf(location.hash), label);
+  return <div className={'kpi ' + (tone ?? '')}><span className="kpi-l">{label}{what ? <details className="kpihelp"><summary aria-label={`What “${label}” means`}>?</summary><small>{what}</small></details> : null}</span><strong>{value}</strong>{sub && <span className="kpi-s">{sub}</span>}</div>;
 }
 const Pill = ({ tone, children }: { tone: string; children: ReactNode }) => <span className={'pill ' + tone}>{children}</span>;
 const Toggle = ({ on, onClick, danger, label, disabled }: { on: boolean; onClick: () => void; danger?: boolean; label: string; disabled?: boolean }) =>
@@ -2137,7 +2140,7 @@ function OtpPage() {
     const rows = o.data!; const shown = rows.filter(r => f === 'all' || (f === 'limited' ? r.rateLimited : !r.verified));
     return <>
       <div className="kpis">
-        <Kpi label="OTP requests (last 200)" value={String(rows.length)} sub={`${new Set(rows.map(r => r.identifier)).size} identifiers`} />
+        <Kpi label="OTP requests (newest 100)" value={String(rows.length)} sub={`${new Set(rows.map(r => r.identifier)).size} identifiers`} />
         <Kpi label="Verified" value={String(rows.filter(r => r.verified).length)} sub={rows.length ? `${Math.round(100 * rows.filter(r => r.verified).length / rows.length)}% success` : '—'} tone="good" />
         <Kpi label="Rate-limited" value={String(rows.filter(r => r.rateLimited).length)} sub="5 per identifier / IP per 15 min" tone={rows.some(r => r.rateLimited) ? 'bad' : 'good'} />
         <Kpi label="Wrong attempts" value={String(rows.reduce((a, r) => a + r.attempts, 0))} sub="Code locks after 5" />
@@ -2862,6 +2865,7 @@ function RefundsPage() {
 
 type ReconIssue = { kind: string; severity: string; orderId: string | null; detail: string };
 type ReconRun = { id: string; kind: string; by: string; at: number; summary: Record<string, any>; issueCount?: number; issues?: ReconIssue[] };
+const RECON_WORDS: Record<string, string> = { orders: 'Orders checked', paidOrders: 'Paid orders', gross: 'Paid in total', fees: 'Fees', refunded: 'Given back', net: 'After refunds', pendingRefunds: 'Refunds waiting', issues: 'Issues', errors: 'Serious issues', rows: 'Rows in the file', matched: 'Rows that fit' };
 function ReconPage() {
   const runs = useApi<ReconRun[]>('/admin/money/reconcile/runs'); const { run, busy } = useAct();
   const [open, setOpen] = useState<ReconRun | null>(null);
@@ -2883,7 +2887,7 @@ function ReconPage() {
         <button className="btn prism" disabled={busy || !csv.trim()} onClick={settle}>Compare with our records</button></Card>
     </div>
     {open && <Card title={`${open.kind === 'ledger' ? 'Ledger check' : 'Settlement compare'} · ${when(open.at)}`} extra={<button className="btn sm ghost" onClick={() => setOpen(null)}>Close</button>}>
-      <div className="kpis">{Object.entries(open.summary).filter(([, v]) => typeof v === 'number').map(([k, v]) => <Kpi key={k} label={k} value={['gross', 'fees', 'refunded', 'net'].includes(k) ? paise(v as number) : n0(v as number)} />)}</div>
+      <div className="kpis">{Object.entries(open.summary).filter(([, v]) => typeof v === 'number').map(([k, v]) => <Kpi key={k} label={RECON_WORDS[k] ?? k} value={['gross', 'fees', 'refunded', 'net'].includes(k) ? paise(v as number) : n0(v as number)} />)}</div>
       {open.summary.note ? <p className="note">{String(open.summary.note)}</p> : null}
       {(open.issues ?? []).length ? <table><thead><tr><th>Severity</th><th>Issue</th><th>Order</th><th>Detail</th></tr></thead><tbody>{open.issues!.map((i, n) => <tr key={n}><td><Pill tone={sevTone[i.severity] ?? 'gray'}>{i.severity}</Pill></td><td><code>{i.kind}</code></td><td className="mono">{i.orderId ?? '—'}</td><td>{i.detail}</td></tr>)}</tbody></table>
         : <p className="empty">No issues — the books balance.</p>}

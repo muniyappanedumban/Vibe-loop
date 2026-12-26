@@ -21,7 +21,7 @@ def active(days: int = Query(30, ge=1, le=365), a: M.User = Depends(READ), db: S
     dau = A.distinct_between(db, t, t); wau = A.distinct_between(db, A.day_add(t, -6), t); mau = A.distinct_between(db, A.day_add(t, -29), t)
     return {"today": t, "dau": dau, "wau": wau, "mau": mau, "stickiness": round(dau / mau, 3) if mau else 0.0,
             "series": A.series(db, days, t),
-            "note": "An account counts as active on a UTC day when it made at least one signed-in request. No content is recorded."}
+            "note": "An account counts as active on an India day when it made at least one signed-in request. No content is recorded."}
 
 
 @router.get("/admin/analytics/retention")
