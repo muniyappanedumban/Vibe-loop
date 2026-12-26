@@ -179,7 +179,7 @@ async function proxyApi(req, res, cfg) {
 // A member's post, profile or invite link, and the two files phones read to open such links in the installed app, live on the API's public pages (/_site).
 // The marketing pages have none of them, so before this every shared link answered "page not found" (found live, 15 Dec 2026).
 // The blog and the price page are public pages of the API too (staff write the posts and set the plans in admin); switched off or empty, they answer 404.
-const MEMBER = [/^\/pricing$/, /^\/blog(?:\/[a-z0-9-]{1,80})?$/, /^\/p\/[A-Za-z0-9_-]{1,64}(?:\/captions\.vtt)?$/, /^\/@[A-Za-z0-9._-]{1,64}$/, /^\/qr\/[A-Za-z0-9_-]{10,64}$/, /^\/embed\/p\/[A-Za-z0-9_-]{1,64}$/, /^\/player\.js$/, /^\/\.well-known\/(?:assetlinks\.json|apple-app-site-association)$/,
+const MEMBER = [/^\/pricing$/, /^\/blog(?:\/[a-z0-9-]{1,80})?$/, /^\/p\/[A-Za-z0-9_-]{1,64}(?:\/captions\.vtt)?$/, /^\/@[A-Za-z0-9._-]{1,64}$/, /^\/qr\/[A-Za-z0-9_-]{10,64}$/, /^\/form\/[A-Za-z0-9_-]{8,40}$/, /^\/embed\/p\/[A-Za-z0-9_-]{1,64}$/, /^\/player\.js$/, /^\/\.well-known\/(?:assetlinks\.json|apple-app-site-association)$/,
   // 26 Dec: what those pages load and link to, and every other page people are given an address of (a business's page, a member's site, an invitation, the notes of a call).
   // Here they all ended in "page not found": also the picture and the tab icon of a shared link, and its search box. backend/tests/test_site_addresses.py holds this list against the API's own pages.
   /^\/(?:site\.js|og\.png|manifest\.webmanifest|sitemap-pages\.xml)$/, /^\/(?:search|watch|flicks|trending|categories|communities|calm|videos|ad-library|transparency)$/, /^\/(?:c|festival)\/[A-Za-z0-9-]{1,60}$/,
