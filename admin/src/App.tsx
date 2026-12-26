@@ -856,10 +856,6 @@ function DashPeriods({ by, fresh }: { by: NonNullable<Overview['periods']>; fres
 function MoreRows({ r }: { r: { full: boolean; busy: boolean; fault: string; more: () => Promise<void> } }) {
   return r.full || r.fault ? <div className="row mt"><button className="btn sm ghost" disabled={r.busy} onClick={() => void r.more()}>{r.busy ? 'Loading…' : 'Show more'}</button>{r.fault ? <small role="alert">{r.fault}</small> : null}</div> : null;
 }
-/** Under a long list: the next part of it (useMore). Nothing when all of it is there. */
-function MoreRows({ r }: { r: { full: boolean; busy: boolean; fault: string; more: () => Promise<void> } }) {
-  return r.full || r.fault ? <div className="row mt"><button className="btn sm ghost" disabled={r.busy} onClick={() => void r.more()}>{r.busy ? 'Loading…' : 'Show more'}</button>{r.fault ? <small role="alert">{r.fault}</small> : null}</div> : null;
-}
 /** Owner, 26 Dec: plans, payments and refunds on the first page. Each line opens the page where it is worked on. */
 const MONEY_NOW: [keyof MoneyNow, string, string, string][] = [['paymentsToCheck', 'Payments to check', 'recon', 'myupi'], ['paymentsWaiting', 'Payments not finished today', 'txmon', 'txmon'], ['refundsAsked', 'Refunds asked for', 'refunds', 'refunds'], ['refundsWaiting', 'Refunds approved, not paid back yet', 'refunds', 'refunds'],
   ['plansRunning', 'Plans running', 'plans', 'subsdesk'], ['plansLate', 'Plans waiting for a renewal payment', 'plans', 'subsdesk'], ['plansEnded', 'Plans ended', 'plans', 'subsdesk']];
