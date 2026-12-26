@@ -24,7 +24,7 @@ import { MODE_WORDS, SWITCH_GROUPS, stateLine, switchFind, switchGroup, switchWo
 import { codeWord } from '../plainWords';
 import { Off } from '../TurnOn';
 
-type Item = About & { notReady?: boolean; switchOn: boolean; mode?: string; hold?: { kind: string } | null; essential?: boolean };
+type Item = About & { notReady?: boolean; switchOn: boolean; mode?: string; hold?: { kind: string } | null; essential?: boolean; locked?: boolean };
 
 type Reg = { key: string; module?: string; default?: boolean; sensitivity?: string; dependsOn?: string[]; sides?: string[] };
 type Mode = { mode: string; platforms?: string[]; minAppVersion?: string; reason?: string; by?: string; at?: number };

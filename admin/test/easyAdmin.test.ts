@@ -40,6 +40,7 @@ test('"story" lists Story switches before a switch that only has it inside a wor
 });
 test('the line under a switch says what is true now, without machine words', () => {
   assert.equal(stateLine({ switchOn: true, mode: 'on' }), 'On'); assert.equal(stateLine({ switchOn: false }), 'Off');
+  assert.match(stateLine({ switchOn: true, locked: true }), /^Saved as On, but a server lock/); assert.equal(stateLine({ switchOn: false, locked: true }), 'Off');
   assert.match(stateLine({ switchOn: true, mode: 'read_only' }), /^Look only/); assert.match(stateLine({ switchOn: true, hold: { kind: 'legal' } }), /legal reason/);
   assert.match(stateLine({ switchOn: true, essential: true }), /^Always on/); assert.equal(stateLine(undefined), '');
 });
