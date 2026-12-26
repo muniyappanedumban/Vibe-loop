@@ -300,6 +300,72 @@ export const LIVE = {
     "def": true
    }
   ]
+ },
+ "photoTrailer": {
+  "id": "trailer",
+  "own": [
+   {
+    "s": "trailerBeat",
+    "c": "b",
+    "t": "int",
+    "def": 118,
+    "min": 90,
+    "max": 150,
+    "by": 1
+   }
+  ]
+ },
+ "photoTable": {
+  "id": "photos",
+  "own": [
+   {
+    "s": "tableSlide",
+    "c": "fr",
+    "t": "int",
+    "def": 150,
+    "min": 50,
+    "max": 300,
+    "by": 100
+   }
+  ]
+ },
+ "photoCuts": {
+  "id": "cut",
+  "own": [
+   {
+    "s": "cutsSpeed",
+    "c": "sp",
+    "t": "int",
+    "def": 100,
+    "min": 40,
+    "max": 200,
+    "by": 100
+   },
+   {
+    "s": "cutsChange",
+    "c": "au",
+    "t": "bool",
+    "def": true
+   }
+  ]
+ },
+ "wallPaint": {
+  "id": "paint",
+  "own": [
+   {
+    "s": "wallRoller",
+    "c": "r",
+    "t": "int",
+    "def": 30,
+    "min": 14,
+    "max": 46,
+    "by": 1
+   }
+  ]
+ },
+ "sceneWords": {
+  "id": "write",
+  "own": []
  }
 } as const;
 export const CLIP = {"s": "liveClipSecs", "def": 5, "min": 2, "max": 10} as const;

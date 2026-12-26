@@ -51,6 +51,11 @@ export const enginePages = (): EnginePage[] => [
   live('holoPass', $t(K + 'live_holoPass', 'Shiny card'), $t(K + 'live_holoPass_sub', 'You inside a card that shines'), 'star'),
   live('chromeName', $t(K + 'live_chromeName', 'Name in metal'), $t(K + 'live_chromeName_sub', 'Your name in liquid metal'), 'text'),
   live('signGlass', $t(K + 'live_signGlass', 'Sign the photo'), $t(K + 'live_signGlass_sub', 'Your own hand on your photo'), 'text'),
+  live('photoTrailer', $t(K + 'live_photoTrailer', 'Trailer from photos'), $t(K + 'live_photoTrailer_sub', 'Your photos, cut on the beat'), 'film'),
+  live('photoTable', $t(K + 'live_photoTable', 'Photos on a table'), $t(K + 'live_photoTable_sub', 'Push them, pile them, pick one up'), 'layers'),
+  live('photoCuts', $t(K + 'live_photoCuts', 'Film cuts by hand'), $t(K + 'live_photoCuts_sub', 'Slide from one photo to the next'), 'film'),
+  live('wallPaint', $t(K + 'live_wallPaint', 'Try a wall colour'), $t(K + 'live_wallPaint_sub', 'Roll a colour on your own wall'), 'image'),
+  live('sceneWords', $t(K + 'live_sceneWords', 'A scene from one line'), $t(K + 'live_sceneWords_sub', 'Write one line and see the place'), 'text'),
 ];
 function Page({ e, ...p }: any) { const on = useSwitch(e.key); const Body = e.page; return <Screen scroll={!e.own}><Header title={e.title} />{on ? <Body {...p} engine={e.key} /> : <OffNote text={$t(K + 'off', 'It opens here when it is switched on.')} />}</Screen>; }
 function Line({ e, navigation }: { e: EnginePage; navigation: any }) { return useSwitch(e.key) ? <Row icon={e.icon} title={e.title} sub={e.sub} onPress={() => navigation.push('Engines', { kind: e.key })} /> : null; }

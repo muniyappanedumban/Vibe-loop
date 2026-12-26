@@ -24,6 +24,12 @@ ENGINES = [
     ("holoPass", "pass", "glow", "normal", [], "Shiny card", "A card with the person inside it and foil that shines where the finger is. It is a picture, not a ticket."),
     ("chromeName", "chrome", "glow", "normal", [], "Name in metal", "A name in liquid metal, with a light that people move around it."),
     ("signGlass", "sign", "glow", "normal", [], "Sign the photo", "A person signs their own photo with ink that follows the speed of the hand."),
+    # part 2: several own photos, an own wall, one line of words
+    ("photoTrailer", "trailer", "glow", "normal", [], "Trailer from photos", "Four to twelve photos become a short film trailer, cut on the beat, with the person's own lines and title."),
+    ("photoTable", "photos", "glow", "normal", [], "Photos on a table", "People's own photos lie on a table. They push them, pile them up, and tap one to pick it up."),
+    ("photoCuts", "cut", "glow", "normal", [], "Film cuts by hand", "A finger slides from one photo to the next in one of eight film cuts, such as whip, ink or melt."),
+    ("wallPaint", "paint", "glow", "normal", [], "Try a wall colour", "Roll a new colour on a photo of your own wall. The light of the room stays on it. It is a picture, not a promise of the shade."),
+    ("sceneWords", "write", "glow", "normal", [], "A scene from one line", "One line of words sets the place, the hour and the weather of a drawn scene. The person's own photo can stand in it."),
 ]
 # (engine, setting, control on the page, label, type, default, help, limits, steps in one). The path is defaults.social.<setting>; a whole number of the admin divided by the last field is what the page gets.
 OPTIONS = [
@@ -48,6 +54,11 @@ OPTIONS = [
     ("chromeName", "chromeFinish", "m", "Name in metal: finish", "enum", "Chrome", "People can choose another.", {"options": ["Chrome", "Gold", "Pearl", "Night blue"]}, 0),
     ("signGlass", "signInk", "i", "Sign the photo: ink", "enum", "Gold", "People can choose another.", {"options": ["Gold", "Neon", "White"]}, 0),
     ("signGlass", "signReplay", "rp", "Sign the photo: writes itself again", "bool", True, "People can switch it off.", {}, 0),
+    ("photoTrailer", "trailerBeat", "b", "Trailer from photos: beats a minute", "int", 118, "Faster beats make a shorter trailer.", {"min": 90, "max": 150}, 1),
+    ("photoTable", "tableSlide", "fr", "Photos on a table: how far they slide (%)", "int", 150, "People can change it.", {"min": 50, "max": 300}, 100),
+    ("photoCuts", "cutsSpeed", "sp", "Film cuts by hand: speed (%)", "int", 100, "People can change it.", {"min": 40, "max": 200}, 100),
+    ("photoCuts", "cutsChange", "au", "Film cuts by hand: another cut each time", "bool", True, "People can switch it off.", {}, 0),
+    ("wallPaint", "wallRoller", "r", "Try a wall colour: size of the roller", "int", 30, "People can change it.", {"min": 14, "max": 46}, 1),
 ]
 CLIP = ("liveClipSecs", "Live photos: length of a saved clip (seconds)", 5, 2, 10)      # one value for all of them
 NEW_KEYS = [e[0] for e in ENGINES]
@@ -61,5 +72,6 @@ SETTINGS = [("defaults.social." + s, MODULE[k], label, kind, default, f"features
 WORDS = {"rackFocus": ("move the focus", "rack focus"), "stepInside": ("step inside", "step inside a photo"), "lightMixer": ("light mixer",), "cinemagraph": ("cinemagraph", "moving part"),
          "studioLight": ("studio light", "face light"), "hologram": ("hologram",), "portalWindow": ("portal", "photo window"), "materialMe": ("gold me", "material me", "chrome me"), "timeSlice": ("time slice", "day in strips"),
          "titleBehind": ("title behind", "title behind me"), "multiMe": ("multi me", "many of me"), "longExposure": ("long exposure", "draw with light"), "innerWorld": ("inner world",), "colourWheels": ("colour wheels", "color wheels"),
-         "filmPoster": ("film poster", "movie poster"), "dollyZoom": ("dolly zoom",), "struckMedal": ("medal", "medal maker"), "holoPass": ("shiny card", "holo pass"), "chromeName": ("chrome name", "name in metal"), "signGlass": ("sign my photo", "sign a photo", "sign photo")}
+         "filmPoster": ("film poster", "movie poster"), "dollyZoom": ("dolly zoom",), "struckMedal": ("medal", "medal maker"), "holoPass": ("shiny card", "holo pass"), "chromeName": ("chrome name", "name in metal"), "signGlass": ("sign my photo", "sign a photo", "sign photo"),
+         "photoTrailer": ("trailer", "trailer maker", "photo trailer"), "photoTable": ("photo table", "photos on a table"), "photoCuts": ("film cuts", "photo cuts"), "wallPaint": ("wall colour", "wall color", "paint my wall"), "sceneWords": ("type a scene", "scene maker")}
 NAV = {w: ("Engines", BY_KEY[k]["name"], k, {"kind": k}) for k, ws in WORDS.items() for w in ws}

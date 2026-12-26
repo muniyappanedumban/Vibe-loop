@@ -21,4 +21,9 @@ export const LIVE_GROUPS: [string, EngineRow[]][] = [
     {"k": "struckMedal", "n": 0, "needs": [], "own": ["medalMetal"]},
     {"k": "holoPass", "n": 0, "needs": [], "own": []},
     {"k": "chromeName", "n": 0, "needs": [], "own": ["chromeFinish"]},
-    {"k": "signGlass", "n": 0, "needs": [], "own": ["signInk", "signReplay"]}]]];
+    {"k": "signGlass", "n": 0, "needs": [], "own": ["signInk", "signReplay"]},
+    {"k": "photoTrailer", "n": 0, "needs": [], "own": ["trailerBeat"]},
+    {"k": "photoTable", "n": 0, "needs": [], "own": ["tableSlide"]},
+    {"k": "photoCuts", "n": 0, "needs": [], "own": ["cutsSpeed", "cutsChange"]},
+    {"k": "wallPaint", "n": 0, "needs": [], "own": ["wallRoller"]},
+    {"k": "sceneWords", "n": 0, "needs": [], "own": []}]]];

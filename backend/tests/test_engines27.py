@@ -22,7 +22,7 @@ def test_every_switch_is_off_known_and_can_be_put_away():
 
 
 def test_admin_values_have_limits_and_are_controls_of_the_page():
-    have = {s["path"]: s for s in UA.SETTINGS}; js = L.FILES["photo.js"].decode(); names = [o[1] for o in E.OPTIONS]; assert len(names) == len(set(names))
+    have = {s["path"]: s for s in UA.SETTINGS}; js = (L.FILES["photo.js"] + L.FILES["album.js"]).decode(); names = [o[1] for o in E.OPTIONS]; assert len(names) == len(set(names))
     for k, s, ctrl, label, kind, default, help, more, by in E.OPTIONS:
         r = have["defaults.social." + s]; assert k in E.NEW_KEYS and r["enforced"] and r["type"] == kind and BASE["defaults"]["social"][s] == default
         row = next(l for l in js.splitlines() if l.startswith(f"E('{E.BY_KEY[k]['id']}'")); assert f"('{ctrl}'," in row, (k, ctrl)
@@ -33,7 +33,7 @@ def test_admin_values_have_limits_and_are_controls_of_the_page():
 
 def test_the_page_is_locked_and_serves_only_its_own_files():
     for k, i, *_ in E.ENGINES:
-        r = web.get("/live-engine", params={"k": k}); assert r.status_code == 200 and f'"k":"{i}"' in r.text and f"E('{i}'" in L.FILES["photo.js"].decode() and "__" not in re.sub(r"live-engine/\w+/", "", r.text)
+        r = web.get("/live-engine", params={"k": k}); assert r.status_code == 200 and f'"k":"{i}"' in r.text and f"E('{i}'" in (L.FILES["photo.js"] + L.FILES["album.js"]).decode() and "__" not in re.sub(r"live-engine/\w+/", "", r.text)
     rules = r.headers["content-security-policy"]; assert "default-src 'none'" in rules and "form-action 'none'" in rules and "frame-ancestors" in rules and "unsafe-eval" not in rules and "script-src 'self';" in rules
     assert web.get("/live-engine", params={"k": "nothing"}).status_code == 404
     for f in re.findall(r'(?:src|href)="(live-engine/[^"]+)"', r.text): g = web.get("/" + f); assert g.status_code == 200 and "immutable" in g.headers["cache-control"], f

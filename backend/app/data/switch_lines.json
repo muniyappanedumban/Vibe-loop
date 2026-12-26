@@ -6250,5 +6250,10 @@
   "struckMedal": {"name": "Struck medal", "line": "Type the words, hit it once, and a metal medal is struck for somebody. It is a picture and has no money value."},
   "holoPass": {"name": "Shiny card", "line": "A card with the person inside it and foil that shines where the finger is. It is a picture, not a ticket."},
   "chromeName": {"name": "Name in metal", "line": "A name in liquid metal, with a light that people move around it."},
-  "signGlass": {"name": "Sign the photo", "line": "A person signs their own photo with ink that follows the speed of the hand."}
+  "signGlass": {"name": "Sign the photo", "line": "A person signs their own photo with ink that follows the speed of the hand."},
+  "photoTrailer": {"name": "Trailer from photos", "line": "Four to twelve photos become a short film trailer, cut on the beat, with the person's own lines and title."},
+  "photoTable": {"name": "Photos on a table", "line": "People's own photos lie on a table. They push them, pile them up, and tap one to pick it up."},
+  "photoCuts": {"name": "Film cuts by hand", "line": "A finger slides from one photo to the next in one of eight film cuts, such as whip, ink or melt."},
+  "wallPaint": {"name": "Try a wall colour", "line": "Roll a new colour on a photo of your own wall. The light of the room stays on it. It is a picture, not a promise of the shade."},
+  "sceneWords": {"name": "A scene from one line", "line": "One line of words sets the place, the hour and the weather of a drawn scene. The person's own photo can stand in it."}
 }

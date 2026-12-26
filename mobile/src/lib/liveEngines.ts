@@ -5,12 +5,17 @@ export type Own = { s: string; c: string; t: 'int' | 'enum' | 'bool'; def: numbe
 export const ownOf = (key: LiveKey): Own[] => LIVE[key].own as unknown as Own[];
 /** Drawn from words alone: no photo is needed. */
 export const WORDS_ONLY: readonly LiveKey[] = ['struckMedal', 'chromeName'];
+/** Works from words, and takes a photo too if the person wants. */
+export const MAY_PHOTO: readonly LiveKey[] = ['sceneWords'];
+/** Takes several photos: the fewest and the most. */
+export const ALBUM: Partial<Record<LiveKey, [number, number]>> = { photoTrailer: [4, 12], photoTable: [2, 12], photoCuts: [2, 8] };
 /** What the person types: the control on the page and its most letters. */
-export const TYPED: Partial<Record<LiveKey, { c: string; n: number; what: 'word' | 'film' | 'star' | 'medal' | 'card' | 'name' }[]>> = {
+export const TYPED: Partial<Record<LiveKey, { c: string; n: number; what: 'word' | 'line' | 'first' | 'second' | 'last' | 'title' | 'film' | 'star' | 'medal' | 'card' | 'name' }[]>> = {
   titleBehind: [{ c: 'w', n: 8, what: 'word' }], filmPoster: [{ c: 'w', n: 18, what: 'film' }, { c: 'n', n: 22, what: 'star' }], struckMedal: [{ c: 'w', n: 14, what: 'medal' }], holoPass: [{ c: 't', n: 16, what: 'card' }], chromeName: [{ c: 'w', n: 12, what: 'name' }],
+  sceneWords: [{ c: 'w', n: 52, what: 'line' }], photoTrailer: [{ c: 'c1', n: 24, what: 'first' }, { c: 'c2', n: 24, what: 'second' }, { c: 'c3', n: 24, what: 'last' }, { c: 'w', n: 20, what: 'title' }],
 };
 /** The engines that cut the person out: only there is "Fix the cut" of use. */
-export const NO_CUT: readonly LiveKey[] = ['lightMixer', 'cinemagraph', 'timeSlice', 'longExposure', 'colourWheels', 'signGlass', ...WORDS_ONLY];
+export const NO_CUT: readonly LiveKey[] = ['lightMixer', 'cinemagraph', 'timeSlice', 'longExposure', 'colourWheels', 'signGlass', 'photoTrailer', 'photoTable', 'photoCuts', 'wallPaint', ...WORDS_ONLY];
 const good = (o: Own, v: unknown): boolean => o.t === 'int' ? typeof v === 'number' && Number.isFinite(v) && v >= o.min! && v <= o.max! : o.t === 'bool' ? typeof v === 'boolean' : typeof v === 'string' && !!o.options?.includes(v);
 /** The admin's values, each only if it has the right kind and lies inside its limits, else the one it ships with. */
 export function startValues(key: LiveKey, sent: unknown): Record<string, number | string | boolean> { const s = (sent && typeof sent === 'object' ? sent : {}) as Record<string, unknown>; return Object.fromEntries(ownOf(key).map(o => [o.c, (good(o, s[o.s]) ? s[o.s] : o.def) as any])); }
