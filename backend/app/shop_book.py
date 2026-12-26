@@ -83,7 +83,8 @@ def stores(q: str = Query("", max_length=60), u: M.User = Depends(current_user),
 # ---------- free times ----------
 def _open_spans(s: S.ShopStore, d: date) -> list[tuple[int, int]]:
     """The store's hours of that day in milliseconds; hours past midnight belong to the day they start."""
-    if d.isoformat() in offer(s)["closed"]: return []
+    day = d.isoformat()
+    if day in offer(s)["closed"] or any(x["from"] <= day <= x["to"] for x in (s.settings or {}).get("holidays") or []): return []      # the store's holidays count here too
     zero = int(datetime(d.year, d.month, d.day, tzinfo=B.IST).timestamp() * 1000); out = []
     for a, b in (s.hours or {}).get(B.DAYS[d.weekday()], []): x, y = B._minute(a), B._minute(b); out.append((zero + x * B.MIN, zero + (y if y > x else y + 1440) * B.MIN))
     return out
@@ -98,13 +99,13 @@ def _left(busy: list, a: int, b: int, together: int) -> int:
     starts = [a, *(x for x, _ in busy if a < x < b)]; return max(0, together - max(sum(1 for x, y in busy if x <= t < y) for t in starts))
 
 def free(db: Session, s: S.ShopStore, minutes: int, d: date, but: str | None = None) -> list[dict]:
-    v = offer(s); now = M.now_ms(); today = datetime.fromtimestamp(now / 1000, B.IST).date(); out = []
+    v = offer(s); now = M.now_ms(); first = max(now, s.paused_until or 0); today = datetime.fromtimestamp(now / 1000, B.IST).date(); out = []
     if not today <= d <= today + timedelta(days=v["ahead"]): return []
     step = 15 if minutes < 30 else 30
     for a, b in _open_spans(s, d):
         busy = _busy(db, s, a, b, but)
         for at in range(a, b - minutes * B.MIN + 1, step * B.MIN):
-            if at > now and (n := _left(busy, at, at + minutes * B.MIN, v["together"])): out.append({"at": at, "left": n})
+            if at > now and at >= first and (n := _left(busy, at, at + minutes * B.MIN, v["together"])): out.append({"at": at, "left": n})
     return out
 
 def _service(s: S.ShopStore, sid: str) -> dict:

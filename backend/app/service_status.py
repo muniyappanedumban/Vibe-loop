@@ -4,6 +4,7 @@
   GET  /admin/status/notices          staff (ops)
   PUT  /admin/status/notices          staff (ops): [{title, body, level: info|degraded|outage, part, until?}] — audited
 
+`checked` names the parts measured this time; for the others nothing was measured, and the pages say "No problem reported" instead of "Working".
 Parts are measured live where we can (API answering this request, database reachable, realtime/Redis when configured,
 maintenance switch from the access config); anything else comes only from notices staff post. Cached 20 s.
 A notice may say when planned work starts (startsAt): until then it changes no part, and the app shows a soft note that can be closed
@@ -41,13 +42,14 @@ def _notices(db: Session) -> list[dict]:
 @router.get("/status/public")
 def public_status():
     if _cache["v"] and time.time() - _cache["at"] < 20: return _cache["v"]
-    db = SessionLocal(); parts = {p: "operational" for p in PARTS}
+    db = SessionLocal(); parts = {p: "operational" for p in PARTS}; checked = ["api", "database"]
     try:
         notices, maint = [], False
         try: db.execute(select(1))
         except Exception: parts["database"] = "outage"; db.rollback()
         from .config import REDIS_URL
         if REDIS_URL:
+            checked.append("realtime")
             try:
                 from .cache import cache
                 if not cache.ping(): parts["realtime"] = "degraded"
@@ -65,7 +67,7 @@ def public_status():
         if n.get("part") in parts and rank[n["level"]] > rank[parts[n["part"]]]: parts[n["part"]] = n["level"]
     worst = max([rank[v] for v in parts.values()] + [rank[n["level"]] for n in begun if not n.get("part")] + [0])
     overall = "maintenance" if maint else ("outage" if worst == 2 else "degraded" if worst == 1 else "operational")
-    out = {"overall": overall, "parts": parts, "notices": [{k: n.get(k) for k in ("title", "body", "level", "part", "until", "at", "startsAt")} for n in notices],
+    out = {"overall": overall, "parts": parts, "checked": checked, "notices": [{k: n.get(k) for k in ("title", "body", "level", "part", "until", "at", "startsAt")} for n in notices],
            "checkedAt": M.now_ms()}
     _cache.update(at=time.time(), v=out); return out
 

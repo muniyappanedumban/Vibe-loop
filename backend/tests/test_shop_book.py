@@ -88,3 +88,13 @@ def test_the_store_owner_leaves(client, riya, shop):
 
 def test_the_general_settings_door_stays_shut(client, riya, shop):
     r = client.patch(f"/shop/stores/{STORE}", headers=riya, json={"settings": {"print": {"on": True, "prices": {"a4Black": -5}}}}); assert r.status_code == 422
+
+
+def test_a_holiday_or_a_pause_has_no_free_times(client, riya, shop):
+    u1 = login(client, "u1@demo.vibeloop.app"); cut = shop[0]; t = times(client, u1, cut); assert len(t) == 6
+    def put(holidays, paused):
+        with SessionLocal() as db: s = db.get(S.ShopStore, STORE); s.settings = {**s.settings, "holidays": holidays}; s.paused_until = paused; db.commit()
+    put([{"from": DAY.isoformat(), "to": DAY.isoformat(), "name": "Family day"}], None)
+    assert times(client, u1, cut) == [] and book(client, u1, cut, t[0]).status_code == 409 and len(times(client, u1, cut, DAY + timedelta(days=1))) == 6
+    put([], t[2]); assert times(client, u1, cut) == t[2:] and book(client, u1, cut, t[0]).status_code in (404, 409)
+    put([], None); assert times(client, u1, cut) == t
