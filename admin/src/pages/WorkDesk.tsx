@@ -11,6 +11,7 @@ import { LoopReviews } from './LoopSessionReview';
 import { MetaCells, MetaHead, useWorkMeta } from './WorkMeta';
 import { byUrgency } from '../workMeta';
 import { decisionBody, decisionProblem, isStale, questionLines, REASON_MAX, type HeldForm } from '../leadReview';
+import { codeWord } from '../plainWords';
 
 type Org = { page?: { handle: string; about?: string | null; live?: boolean; removed?: { hold?: boolean; reason: string } | null; taken?: { about?: string | null; logo?: string | null; cover?: string | null } | null } | null; legal?: Record<string, string> | null; orgId: string; name: string; businessStatus: string; seats?: number; members: number; verification: { status?: string; at?: number; note?: string; evidence?: string[] } };
 type Pro = { userId: string; handle: string; name: string; headline?: string; skills: string[]; status?: string; at?: number; note?: string; kind?: string; evidence?: string[]; decidedBy?: string; decidedAt?: number };
@@ -38,7 +39,7 @@ function Jobs() {
   const [notes, setNotes] = useState<Record<string, string>>({}); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   const wj = useWorkMeta('jobs');      // UX 49
   const decide = async (j: Job, decision: 'approve' | 'reject' | 'remove' | 'hold') => { setBusy(true); setMsg(''); try { await api(`/admin/hiring/jobs/${encodeURIComponent(j.id)}/review`, { method: 'POST', body: { decision, note: notes[j.id].trim() } }); setMsg('Saved successfully.'); r.reload(); } catch (e) { setMsg((e as Error).message); r.reload(); } finally { setBusy(false); } };
-  return <Card title="Job posts" extra={<div className="tabs">{JOB_TABS.map(([k, l]) => <button key={k} className={status === k ? 'on' : ''} onClick={() => setStatus(k)}>{l}</button>)}</div>}>
+  return <Card title="Job posts" extra={<div className="tabs">{JOB_TABS.map(([k, l]) => <button key={k} className={status === k ? 'on' : ''} aria-pressed={status === k} onClick={() => setStatus(k)}>{l}</button>)}</div>}>
     {msg || wj.msg ? <p className="small" role="status">{msg || wj.msg}</p> : null}
     <Gate rs={[r]}>{() => !r.data!.items.length ? <p className="muted small">Nothing here.</p> : <table className="tbl"><thead><tr><th>Job</th><th>Employer</th><th>Pay and type</th><th>Reports</th><th>Status</th><th>Decide</th><MetaHead wm={wj} /></tr></thead><tbody>
       {byUrgency(r.data!.items, j => wj.meta[j.id], j => j.at).map(j => { const ok = (notes[j.id] ?? '').trim().length >= 3 && !busy; const btn = (d: 'approve' | 'reject' | 'remove' | 'hold', l: string) => <button className={d === 'approve' ? 'btn sm' : 'btn sm ghost'} disabled={!ok} onClick={() => decide(j, d)}>{l}</button>;
@@ -66,7 +67,7 @@ export function WorkDesk() {
     catch (e) { setMsg(e instanceof ApiError && isStale(e.status) ? 'The form changed while you were reading it. The list is reloaded: read it again.' : (e as Error).message); if (e instanceof ApiError && isStale(e.status)) await load(); }
     finally { setBusy(false); } };
   const decide = (f: HeldForm, action: 'approve' | 'refuse') => run(() => api(`/admin/lead-forms/${encodeURIComponent(f.id)}/review`, { method: 'POST', body: decisionBody(f, action, why[f.id] ?? '') }), `${f.name}: ${action === 'approve' ? 'approved' : 'refused'}`);
-  const tabs = (v: string, set: (s: string) => void) => <div className="tabs">{STATUSES.map(s => <button key={s} className={v === s ? 'on' : ''} onClick={() => set(s)}>{s}</button>)}</div>;
+  const tabs = (v: string, set: (s: string) => void) => <div className="tabs">{STATUSES.map(s => <button key={s} className={v === s ? 'on' : ''} aria-pressed={v === s} onClick={() => set(s)}>{codeWord(s)}</button>)}</div>;
   return <div className="grid">
     {msg ? <p className="small" role="status">{msg}</p> : null}{[wo, wp, wf].map(w => w.msg).filter(Boolean).map((m, i) => <p key={i} className="small" role="status">{m}</p>)}
     {noOrgs ? null : <Card title={`Organisations · ${orgs?.length ?? '…'}`} extra={tabs(os, setOs)}>

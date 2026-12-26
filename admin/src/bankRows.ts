@@ -9,3 +9,16 @@ export function bankRows(raw: string): { rows: BankRow[]; left: number } {
     if (date && amount > 0) rows.push({ date, amount, text: text.join(' ').slice(0, 300) }); else left++; }
   return { rows, left };
 }
+/** A payment company's settlement file, pasted as it is: the number of the order, then the amount in rupees; more columns after them do no harm. A line that can't be read
+    for sure is named and never dropped in silence: 1,499 without quotes could be 1 and another column. Only the heading in the first line is no fault. */
+export function settlementRows(raw: string): { rows: { orderId: string; amount: number }[]; left: { line: number; text: string }[] } {
+  const rows: { orderId: string; amount: number }[] = [], left: { line: number; text: string }[] = [];
+  raw.split(/\r?\n/).forEach((text, i) => {
+    if (!text.trim()) return;
+    const sep = text.includes('\t') ? '\t' : text.includes(';') ? ';' : ','; const cells = (sep === ',' ? text.match(/\s*"(?:[^"]|"")*"\s*|[^,]+/g) ?? [] : text.split(sep)).map(x => x.trim());
+    const id = (cells[0] ?? '').replace(/^"|"$/g, '').trim(), whole = sep !== ',' || /^"/.test(cells[1] ?? ''); let n = (cells[1] ?? '').replace(/^"|"$/g, '').replace(/^(?:₹|Rs\.?)\s*/i, '').trim();
+    if (whole) { if (/^\d{1,3}(,\d{2,3})*,\d{3}(\.\d+)?$/.test(n)) n = n.replace(/,/g, ''); } else if (/^(?:₹|Rs\.?)?\s*\d{1,3}(,\d{2,3})*,\d{3}(\.\d+)?\s*(,|$)/i.test(text.slice(text.indexOf(',') + 1).trim())) n = '';
+    if (id && /^\d+(\.\d+)?$/.test(n)) rows.push({ orderId: id, amount: Math.round(Number(n) * 100) }); else if (i || /\d/.test(cells[1] ?? '')) left.push({ line: i + 1, text: text.trim().slice(0, 80) });
+  });
+  return { rows, left };
+}

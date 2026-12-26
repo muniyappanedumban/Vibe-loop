@@ -426,10 +426,15 @@ class SettingsIn(BaseModel):
 
 
 @router.get("/admin/sites")
-def admin_list(q: str = "", a: M.User = Depends(perm("moderation.read")), db: Session = Depends(get_db)):
-    rows = db.scalars(select(M.KV).where(M.KV.ns == NS).limit(2000)).all()
-    out = [r.value for r in rows if isinstance(r.value, dict) and (not q or q.lower() in (r.value.get("title") or "").lower() or q == r.value.get("slug"))]
-    return {"sites": [{k: s.get(k) for k in ("id", "owner", "kind", "title", "slug", "published", "hidden", "created")} | {"paid": sorted((s.get("paid") or {}))} for s in out[:200]],
+def admin_list(q: str = "", offset: int = 0, a: M.User = Depends(perm("moderation.read")), db: Session = Depends(get_db)):
+    from sqlalchemy import func
+    from .kvutil import kv_ms
+    q = q.strip()[:80]; s = select(M.KV).where(M.KV.ns == NS); one = _get(db, sid) if q and (sid := _slug_owner(db, q.lower())) else None      # the exact link first, then the titles
+    if q: s = s.where(M.KV.value["title"].as_string().icontains(q, autoescape=True), M.KV.key != (one["id"] if one else ""))
+    total = (db.scalar(select(func.count()).select_from(s.subquery())) or 0) + bool(one); skip = max(0, offset)
+    rows = db.scalars(s.order_by(kv_ms("created").desc(), M.KV.key).offset(max(0, skip - bool(one))).limit(200 - bool(one and not skip))).all()
+    out = [*([one] if one and not skip else []), *(r.value for r in rows if isinstance(r.value, dict))]
+    return {"total": total, "sites": [{k: s.get(k) for k in ("id", "owner", "kind", "title", "slug", "published", "hidden", "created")} | {"paid": sorted((s.get("paid") or {}))} for s in out],
             "settings": settings(db), "formats": {f: code(f) for f in FORMATS}}
 
 

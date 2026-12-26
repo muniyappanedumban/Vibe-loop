@@ -63,7 +63,7 @@ def _good(b: dict, upi: str, but: str | None = None) -> str:
     if any(x["upiId"].lower() == upi.lower() and x["id"] != but for x in b["items"]): raise HTTPException(409, "This UPI ID is in the list already")
     return upi
 
-class AddIn(BaseModel): upiId: str = Field(max_length=256); payee: str = Field(min_length=1, max_length=50); label: str = Field("", max_length=40); makeDefault: bool = False
+class AddIn(BaseModel): upiId: str = Field(max_length=256); payee: str = Field(min_length=1, max_length=50); label: str = Field("", max_length=40); makeDefault: bool = False; on: bool = True      # on: one that was off comes back off (Undo)
 class EditIn(BaseModel): upiId: str | None = Field(None, max_length=256); payee: str | None = Field(None, min_length=1, max_length=50); label: str | None = Field(None, max_length=40); on: bool | None = None
 
 @router.get("/admin/money/upis")
@@ -73,8 +73,8 @@ def upis(a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db
 def add(b: AddIn, a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)):
     def f(k):
         if len(k["items"]) >= MOST: raise HTTPException(409, f"Up to {MOST} UPI IDs. Remove one first")
-        x = {"id": "u" + secrets.token_hex(4), "upiId": _good(k, b.upiId), "payee": b.payee.strip(), "label": b.label.strip(), "on": True}; k["items"].append(x)
-        if b.makeDefault or not k["def"]: k["def"] = x["id"]
+        x = {"id": "u" + secrets.token_hex(4), "upiId": _good(k, b.upiId), "payee": b.payee.strip(), "label": b.label.strip(), "on": b.on or b.makeDefault}; k["items"].append(x)
+        if b.makeDefault or not k["def"] and b.on: k["def"] = x["id"]
     return _change(db, a, f"added {b.upiId.strip()}", f)
 
 @router.put("/admin/money/upis/{i}")

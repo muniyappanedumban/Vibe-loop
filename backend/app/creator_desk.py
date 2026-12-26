@@ -28,18 +28,18 @@ def _reports(db: Session, ids: list[str]) -> dict:
 def list_creators(q: str | None = Query(None, max_length=60), sort: str = Query("followers", pattern="^(followers|recent|reports)$"),
                   limit: int = Query(50, ge=1, le=200), a: M.User = Depends(READ), db: Session = Depends(get_db)):
     since = M.now_ms() - 30 * DAY
-    recent = dict(db.execute(select(M.Post.author_id, func.count()).where(M.Post.at >= since).group_by(M.Post.author_id)).all())
-    authors = select(M.Post.author_id).distinct()
-    uq = select(M.User).where(M.User.id.in_(authors))
-    if q: uq = uq.where((M.User.handle.ilike(f"%{q}%")) | (M.User.name.ilike(f"%{q}%")))
-    users = db.scalars(uq.limit(2000)).all(); ids = [u.id for u in users]
+    by, E_, T = {"followers": M.Edge.target, "recent": M.Post.author_id, "reports": M.Ticket.target_id}[sort], M.Edge, M.Ticket      # the number the list is sorted by, counted before it is cut
+    of = {"followers": (E_.kind == "follow",), "recent": (M.Post.at >= since,), "reports": (T.target_type == "user", T.status.not_in(("actioned", "closed")))}[sort]
+    top = select(by.label("who"), func.count().label("n")).where(*of).group_by(by).subquery()
+    uq = select(M.User).outerjoin(top, top.c.who == M.User.id).where(M.User.id.in_(select(M.Post.author_id).distinct()))
+    if q: uq = uq.where(M.User.handle.icontains(q, autoescape=True) | M.User.name.icontains(q, autoescape=True))
+    users = db.scalars(uq.order_by(func.coalesce(top.c.n, 0).desc(), M.User.id).limit(limit)).all(); ids = [u.id for u in users]
+    recent = dict(db.execute(select(M.Post.author_id, func.count()).where(M.Post.at >= since, M.Post.author_id.in_(ids or [""])).group_by(M.Post.author_id)).all())
     fol, rep = _followers(db, ids), _reports(db, ids)
     from . import models_earn as E
     mon = {m.creator_id: m.status for m in db.scalars(select(E.CreatorMonetization).where(E.CreatorMonetization.creator_id.in_(ids or [""])))}
-    rows = [{"id": u.id, "handle": u.handle, "name": u.name, "verified": u.verified, "suspended": u.suspended, "followers": fol.get(u.id, 0),
+    return [{"id": u.id, "handle": u.handle, "name": u.name, "verified": u.verified, "suspended": u.suspended, "followers": fol.get(u.id, 0),
              "posts30d": recent.get(u.id, 0), "openReports": rep.get(u.id, 0), "monetization": mon.get(u.id)} for u in users]
-    key = {"followers": lambda r: -r["followers"], "recent": lambda r: -r["posts30d"], "reports": lambda r: -r["openReports"]}[sort]
-    return sorted(rows, key=key)[:limit]
 
 @router.get("/admin/creators/{uid}")
 def creator(uid: str, a: M.User = Depends(READ), db: Session = Depends(get_db)):

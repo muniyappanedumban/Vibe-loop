@@ -23,6 +23,7 @@ def test_kept_only_after_the_person_turned_it_on_and_gone_when_removed(client, r
     assert client.put("/me/comfort", headers=riya, json={"choices": MINE}).json() == {"saved": None}
     assert client.put("/me/comfort", headers=riya, json={"choices": MINE, "turnOn": True}).json() == {"saved": MINE}
     assert client.put("/me/comfort", headers=riya, json={"choices": {**MINE, "text": "l"}}).json()["saved"]["text"] == "l"
+    assert client.put("/me/comfort", headers=riya, json={"choices": {**MINE, "text": "l", "still": True}}).json()["saved"]["still"] is True      # moving pictures wait for a tap: kept too
     assert client.get("/me/comfort", headers=riya).json()["saved"]["text"] == "l"
     client.delete("/me/comfort", headers=riya)
     assert client.put("/me/comfort", headers=riya, json={"choices": MINE}).json() == {"saved": None}      # another phone can't bring it back

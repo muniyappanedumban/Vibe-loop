@@ -59,7 +59,7 @@ function Queue({ go }: { go: Go }) {
           <td>{t.department ?? '—'}</td><td><Pill tone={t.priority === 'high' || t.priority === 'urgent' ? 'red' : 'gray'}>{WORDS[t.status] ?? t.status}</Pill></td><td>{(d => d.text ? <Pill tone={d.late ? 'red' : 'gray'}>{d.text}</Pill> : null)(due(t.sla, Date.now()))}</td><td>{t.assignee ?? 'Nobody'}</td></tr>)}
       </tbody></table>}</Gate>
     </Card>
-    {open && <TicketView id={open} depts={depts.data ?? []} go={go} reload={q.reload} />}
+    {open && <TicketView key={open} id={open} depts={depts.data ?? []} go={go} reload={q.reload} />}
   </>;
 }
 
@@ -73,8 +73,9 @@ function TicketView({ id, depts, go, reload }: { id: string; depts: Dept[]; go: 
   const [cid, setCid] = useState(''); const [lang, setLang] = useState('en'); const [into, setInto] = useState(''); const [who, setWho] = useState('');
   const assign = (handle: string | null) => go(() => api(`/admin/speakup/${id}/assign`, { method: 'POST', body: { handle } }), handle ? `Assigned to ${handle}` : 'Nobody is assigned now', () => { setWho(''); after(); });
   const after = () => { full.reload(); reload(); };
-  const reply = () => go(() => api(`/admin/support/tickets/${id}/reply`, { method: 'POST', body: cid ? { cannedId: cid, lang, internal, waitForUser: wait } : { text, internal, waitForUser: wait } }),
-    internal ? 'Note added' : 'Reply sent', () => { setText(''); setCid(''); after(); });
+  const [sending, setSending] = useState(false);
+  const reply = async () => { setSending(true); await go(() => api(`/admin/support/tickets/${id}/reply`, { method: 'POST', body: cid ? { cannedId: cid, lang, internal, waitForUser: wait } : { text, internal, waitForUser: wait } }),
+    internal ? 'Note added' : 'Reply sent', () => { setText(''); setCid(''); after(); }); setSending(false); };
   const set = (body: object) => go(() => api(`/admin/support/tickets/${id}/set`, { method: 'POST', body }), 'Saved successfully.', after);
   return <Gate rs={[full]}>{() => { const x = full.data!; return <Card title={`${x.ticket} · ${x.subject ?? ''}`}>
     <p>{x.details}</p>
@@ -103,7 +104,7 @@ function TicketView({ id, depts, go, reload }: { id: string; depts: Dept[]; go: 
       {!cid && <textarea value={text} onChange={e => setText(e.target.value)} rows={3} style={{ minWidth: 320 }} />}
       <label className="row"><input type="checkbox" checked={internal} onChange={e => setInternal(e.target.checked)} />Internal note</label>
       <label className="row"><input type="checkbox" checked={wait} disabled={internal} onChange={e => setWait(e.target.checked)} />Wait for member</label>
-      <button className="btn prism" disabled={!cid && !text.trim()} onClick={reply}>{internal ? 'Add note' : 'Send'}</button>
+      <button className="btn prism" disabled={sending || (!cid && !text.trim())} onClick={reply}>{internal ? 'Add note' : 'Send'}</button>
     </div>
     <div className="row wrap mt"><input placeholder="Other ticket id" value={into} onChange={e => setInto(e.target.value)} />
       <button className="btn sm ghost" disabled={!into} onClick={() => go(() => api(`/admin/support/tickets/${id}/merge`, { method: 'POST', body: { into } }), 'Merged', after)}>Merge into it</button>
@@ -126,10 +127,10 @@ function Setup({ go }: { go: Go }) {
   return <Gate rs={[d, r]}>{() => <>
     <Card title="Departments"><p className="note">One per line: <code>id, Name</code></p>
       <textarea rows={6} style={{ width: '100%' }} value={dText ?? d.data!.map(x => `${x.id}, ${x.name}`).join('\n')} onChange={e => setD(e.target.value)} />
-      <button className="btn prism" onClick={() => go(() => api('/admin/support/departments', { method: 'PUT', body: (dText ?? '').split('\n').filter(l => l.trim()).map(l => { const [id, ...n] = l.split(','); return { id: id.trim(), name: n.join(',').trim() }; }) }), 'Saved successfully.', () => { setD(null); d.reload(); })}>Save</button></Card>
+      <button className="btn prism" disabled={dText === null} onClick={() => go(() => api('/admin/support/departments', { method: 'PUT', body: (dText ?? '').split('\n').filter(l => l.trim()).map(l => { const [id, ...n] = l.split(','); return { id: id.trim(), name: n.join(',').trim() }; }) }), 'Saved successfully.', () => { setD(null); d.reload(); })}>Save</button></Card>
     <Card title="Routing rules"><p className="note">One per line: <code>department, category?, module?, keyword?, priority?, tags?</code>. The first match picks the department. Leave a part empty to match anything. Priority can only be <code>high</code>; separate tags with spaces. A # in front switches a rule off. Priority and tags work only while the switch “supportRules” is on. Then tickets that sound like danger skip all rules and come first, for a person.</p>
       <textarea rows={6} style={{ width: '100%' }} value={rText ?? r.data!.map(x => [(x.on === false ? '#' : '') + (x.department ?? ''), x.category ?? '', x.module ?? '', x.keyword ?? '', x.priority ?? '', (x.tags ?? []).join(' ')].join(', ').replace(/[, ]+$/, '')).join('\n')} onChange={e => setR(e.target.value)} />
-      <button className="btn prism" onClick={() => go(() => api('/admin/support/routing', { method: 'PUT', body: (rText ?? '').split('\n').filter(l => l.trim()).map(l => { const off = l.trim().startsWith('#'); const [department, category, module, keyword, priority, tags] = l.trim().replace(/^#/, '').split(',').map(s => s.trim()); return { department: department || null, category: category || null, module: module || null, keyword: keyword || null, priority: priority || null, tags: (tags ?? '').split(/\s+/).filter(Boolean), on: !off }; }) }), 'Saved successfully.', () => { setR(null); r.reload(); })}>Save</button></Card>
+      <button className="btn prism" disabled={rText === null} onClick={() => go(() => api('/admin/support/routing', { method: 'PUT', body: (rText ?? '').split('\n').filter(l => l.trim()).map(l => { const off = l.trim().startsWith('#'); const [department, category, module, keyword, priority, tags] = l.trim().replace(/^#/, '').split(',').map(s => s.trim()); return { department: department || null, category: category || null, module: module || null, keyword: keyword || null, priority: priority || null, tags: (tags ?? '').split(/\s+/).filter(Boolean), on: !off }; }) }), 'Saved successfully.', () => { setR(null); r.reload(); })}>Save</button></Card>
   </>}</Gate>;
 }
 
@@ -168,7 +169,7 @@ function Reports() {
   const [days, setDays] = useState(30); const r = useApi<Report>(`/admin/support/reports?days=${days}`);
   return <Gate rs={[r]}>{() => { const x = r.data!; return <>
     <Card title="Overview" extra={<div className="row"><Fresh r={r} /><select aria-label="Period" value={days} onChange={e => setDays(+e.target.value)}>{[7, 30, 90].map(d => <option key={d} value={d}>Last {d} days</option>)}</select>
-      {x.file ? <PageActions><button className="btn sm ghost" onClick={() => { setErr(''); downloadCsv(`/admin/support/reports.csv?days=${days}`, `vibeloop-support-${days}-days.csv`).catch(e => setErr((e as Error).message)); }}>Download</button></PageActions> : null}</div>}>
+      {x.file ? <PageActions><button className="btn sm ghost" onClick={() => { setErr(''); downloadCsv(`/admin/support/reports.csv?days=${days}`, `loopvib-support-${days}-days.csv`).catch(e => setErr((e as Error).message)); }}>Download</button></PageActions> : null}</div>}>
       {err ? <p className="small" role="alert">{err}</p> : null}
       {x.onlyNewest ? <p className="small" role="status">There are more tickets in this period. Only the newest {x.onlyNewest} are counted: choose a shorter period for complete numbers.</p> : null}
       <div className="kpis"><Kpi label="Tickets" value={String(x.tickets)} /><Kpi label="Satisfaction" value={x.csat.average == null ? '—' : `${x.csat.average}/5`} sub={`${x.csat.ratings} ratings`} />

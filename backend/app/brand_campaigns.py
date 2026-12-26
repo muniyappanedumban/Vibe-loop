@@ -288,9 +288,10 @@ def _waiting(db: Session, bid: str, a: M.User) -> K.Brief:
     if b.owner_id == a.id: raise HTTPException(403, "Somebody else must decide about your own campaign")
     if b.status != "review": raise HTTPException(409, "This campaign isn't waiting")
     return b
+class AllowIn(BaseModel): reason: str = Field("", max_length=300)
 @router.post("/admin/briefs/{bid}/allow")
-def allow(bid: str, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
-    b = _waiting(db, bid, a); b.status, b.note = "open", ""; K._notice(db, b.owner_id, f"Your campaign is open: {b.title}"); audit(db, a.handle, "brief.allow", bid); db.commit(); return K.bj(b, db)
+def allow(bid: str, r: AllowIn | None = None, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
+    b = _waiting(db, bid, a); b.status, b.note = "open", ""; K._notice(db, b.owner_id, f"Your campaign is open: {b.title}"); audit(db, a.handle, "brief.allow", f"{bid} {r.reason.strip() if r else ''}".strip()[:300]); db.commit(); return K.bj(b, db)
 @router.post("/admin/briefs/{bid}/refuse")
 def refuse(bid: str, r: K.RemoveIn, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
     b = _waiting(db, bid, a); b.status, b.note = "draft", r.reason.strip(); K._notice(db, b.owner_id, f"Your campaign needs a change: {b.title}", b.note); audit(db, a.handle, "brief.refuse", f"{bid} {b.note}"); db.commit(); return K.bj(b, db)

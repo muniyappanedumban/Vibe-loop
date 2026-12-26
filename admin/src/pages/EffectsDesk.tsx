@@ -129,7 +129,7 @@ export function EffectsDesk() {
     </Card>
 
     <Card title={`Ready movements for photos and videos · ${d.ready.length}`}>
-      <p className="small muted">They stay under the Studio's own switch (motionLibrary). Untick one to take it out of the Studio list.</p>
+      <p className="small muted">They stay under the Studio's own switch. Untick one to take it out of the Studio list.</p>
       {rgroups.map(g => { const rs = d.ready.filter(r => r.group === g); return <details key={g}><summary className="small">{rs[0].groupName} · {rs.length}
         <label style={{ marginLeft: 12 }}><input type="checkbox" checked={cur.families?.[g] !== false} onChange={e => put('families', g, e.target.checked ? null : false)} /> group</label></summary>
         <div className="row small" style={{ gap: 12, flexWrap: 'wrap' }}>{rs.map(r => <label key={r.id}><input type="checkbox" checked={cur.items?.[r.id] !== false && cur.families?.[g] !== false} onChange={e => put('items', r.id, e.target.checked ? null : false)} /> {r.name}</label>)}</div></details>; })}

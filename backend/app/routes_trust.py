@@ -975,11 +975,14 @@ def verify_guardian_consent(b: CodeIn, u: M.User = Depends(current_user), db: Se
 PRIV = perm("privacy")
 @router.get("/admin/guardian-consent")
 def admin_guardian_list(status: str | None = None, a: M.User = Depends(PRIV), db: Session = Depends(get_db)):
-    rows = [u for u in db.scalars(select(M.User).where(M.User.profile["teen"].as_boolean() == True).order_by(M.User.created_at.desc()).limit(500))]  # noqa: E712
-    kv = {r.key: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == GC_NS, M.KV.key.in_([u.id for u in rows])))} if rows else {}
-    out = [{"id": u.id, "handle": u.handle, "name": u.name, **gc_json(db, u, dict(kv.get(u.id) or {}))} for u in rows]
-    counts = {k: sum(1 for x in out if x["status"] == k) for k in ("none", "requested", "granted", "revoked")}
-    return {"items": [x for x in out if not status or x["status"] == status][:200], "counts": counts}
+    from sqlalchemy import and_, case
+    from .kvutil import kv_ms
+    st = func.coalesce(M.KV.value["status"].as_string(), "none"); asked = st == "requested"; on = and_(M.KV.ns == GC_NS, M.KV.key == M.User.id)
+    teens = lambda *cols: select(*cols).select_from(M.User).outerjoin(M.KV, on).where(M.User.profile["teen"].as_boolean() == True)      # noqa: E712, E731
+    n = dict(db.execute(teens(st, func.count()).group_by(st)).all()); q = teens(M.User, M.KV.value)
+    if status: q = q.where(st == status)
+    rows = db.execute(q.order_by(case((asked, 0), else_=1), case((asked, kv_ms("requestedAt")), else_=-M.User.created_at), M.User.id).limit(200)).all()      # a code was sent and nobody answered: the longest wait first
+    return {"items": [{"id": u.id, "handle": u.handle, "name": u.name, **gc_json(db, u, dict(v or {}))} for u, v in rows], "counts": {k: n.get(k, 0) for k in ("none", "requested", "granted", "revoked")}}
 
 class GuardianAdminIn(BaseModel):
     action: str = Field(pattern=r"^(grant|revoke)$"); note: str = Field(min_length=3, max_length=300)  # e.g. how the guardian was verified

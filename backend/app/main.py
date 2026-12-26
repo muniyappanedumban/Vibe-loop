@@ -1162,18 +1162,20 @@ def admin_overview(a: M.User = Depends(perm()), db: Session = Depends(get_db)):
     from . import activity as A
     from . import money_now as MN
     from .perms import user_perms
+    from .report_desk import seen_by
     money = "finance.read" in user_perms(db, a)      # sums of money only for staff who may see finance
     c = lambda m, *w: db.scalar(select(func.count()).select_from(m).where(*w))
+    mine = seen_by(db, a); O = M.Order
+    sold, fees = db.execute(select(func.coalesce(func.sum(O.amount), 0), func.coalesce(func.sum(O.fee), 0)).where(O.status.in_(("paid", "refunded")), O.test_mode.is_(False), O.provider != "credits", ~O.note.startswith("demo"))).one() if money else (0, 0)
     t = A.today()
     now = M.now_ms()
     def span(days: int, back: int = 0) -> dict:      # today, the last 7 and the last 30 India days, today counted; test payments left out. back: the same length just before, up to the same time of day
-        first, last = A.day_add(t, 1 - days - back), A.day_add(t, -back); lo, hi, O = A.day_start_ms(first), now - back * 86_400_000 + (0 if back else 60_000), M.Order; when = lambda col: (col >= lo, col < hi)      # noqa: E731
+        first, last = A.day_add(t, 1 - days - back), A.day_add(t, -back); lo, hi = A.day_start_ms(first), now - back * 86_400_000 + (0 if back else 60_000); when = lambda col: (col >= lo, col < hi)      # noqa: E731
         n, paise = db.execute(select(func.count(), func.coalesce(func.sum(O.amount), 0)).where(*when(O.paid_at), O.status.in_(("paid", "refunded")), O.test_mode.is_(False), O.provider != "credits")).one()
-        return {"accounts": c(M.User, *when(M.User.created_at)), "active": A.distinct_between(db, first, last), "posts": c(M.Post, *when(M.Post.at)), "reactions": c(M.Reaction, *when(M.Reaction.at)), "reports": c(M.Report, *when(M.Report.at)), "payments": n if money else None, "paidPaise": int(paise) if money else None, **(MN.of_time(db, lo, hi) if money else {})}
+        return {"accounts": c(M.User, *when(M.User.created_at)), "active": A.distinct_between(db, first, last), "posts": c(M.Post, *when(M.Post.at)), "reactions": c(M.Reaction, *when(M.Reaction.at)), "reports": c(M.Report, *when(M.Report.at), *mine), "payments": n if money else None, "paidPaise": int(paise) if money else None, **(MN.of_time(db, lo, hi) if money else {})}
     return {"money": MN.now(db) if money else None, "periods": {k: {**span(n), "before": span(n, n)} for k, n in (("day", 1), ("week", 7), ("month", 30))}, "users": c(M.User), "creators": c(M.User, M.User.role == "creator"), "loops": c(M.Loop), "reactions": c(M.Reaction), "posts": c(M.Post),
-            "openReports": c(M.Report, M.Report.status == "open"), "pendingPayouts": c(M.Payout, M.Payout.status == "pending_review") if money else None,
-            "pendingPrivacy": c(M.PrivacyRequest, M.PrivacyRequest.status == "pending"), "gross": float(db.scalar(select(func.coalesce(func.sum(M.Txn.gross), 0)))) if money else None,
-            "fees": float(db.scalar(select(func.coalesce(func.sum(M.Txn.fee), 0)))) if money else None, "work": _work_meta.home(db, a), "critical": _work_meta.critical(db, a)}      # UX 58: every work queue, and what can't wait
+            "openReports": c(M.Report, M.Report.status.in_(("open", "escalated")), *mine), "pendingPayouts": c(M.Payout, M.Payout.status == "pending_review") if money else None,
+            "pendingPrivacy": c(M.PrivacyRequest, M.PrivacyRequest.status == "pending"), "gross": int(sold) / 100 if money else None, "fees": int(fees) / 100 if money else None, "work": _work_meta.home(db, a), "critical": _work_meta.critical(db, a)}      # UX 58: every work queue, and what can't wait
 
 @app.get("/admin/users")
 def admin_users(q: str = Query("", max_length=100), limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("users")), db: Session = Depends(get_db),
@@ -1249,15 +1251,17 @@ def bulk_suspend(b: BulkSuspendIn, a: M.User = Depends(perm("users")), db: Sessi
     return {"done": done, "failed": failed}
 @app.get("/admin/reports")
 def admin_reports(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
+    from .report_desk import report_order, seen_by
     from .report_target import states
-    from .staff_security import report_in_zones, staff_zones
-    s = select(M.Report).order_by(*__import__("app.report_desk", fromlist=["x"]).report_order()).offset(offset).limit(page(limit))
-    if (z := staff_zones(db, a)): s = s.where(report_in_zones(z))
-    if a.role != "owner":
-        from .report_target import of_person
-        s = s.where(*(M.Report.target.not_in(q) for q in of_person(a.id)))      # who reported them stays unknown to them
+    s = select(M.Report).where(*seen_by(db, a)).order_by(*report_order()).offset(offset).limit(page(limit))
     rows = db.scalars(s).all(); st = states(db, [r.target for r in rows]); who = __import__("app.staff_security", fromlist=["x"]).may_see(db, a, "moderation.write")      # who reported it: for those who decide
     return [{"id": r.id, "reporter": r.reporter_id if who else None, "target": r.target, "targetState": st[r.target], "reason": r.reason, "reasonCode": r.reason_code, "status": r.status, "at": r.at} for r in rows]
+@app.get("/admin/reports-count")
+def admin_reports_count(a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
+    """How many there are in all: the list above is cut after 100."""
+    from .report_desk import seen_by
+    n = dict(db.execute(select(M.Report.status, func.count()).where(*seen_by(db, a)).group_by(M.Report.status)).all())
+    return {"open": n.get("open", 0), "escalated": n.get("escalated", 0), "decided": n.get("approved", 0) + n.get("removed", 0)}
 @app.patch("/admin/reports/{rid}")
 def admin_report(rid: str, b: dict, a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
     r = db.get(M.Report, rid)
@@ -1278,8 +1282,9 @@ def admin_report_content(rid: str, a: M.User = Depends(perm("moderation")), db: 
     d = content(db, r.target); audit(db, a.handle, "moderation.view", f"{r.id}"); db.commit(); return d
 @app.get("/admin/payouts")
 def admin_payouts(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("payouts")), db: Session = Depends(get_db)):
-    rows = db.execute(select(M.Payout, M.User.handle).join(M.User, M.User.id == M.Payout.creator_id).order_by(M.Payout.at.desc(), M.Payout.id).offset(offset).limit(page(limit))).all()
     from .ledger import PayoutHold
+    from .report_desk import payout_order
+    rows = db.execute(select(M.Payout, M.User.handle).join(M.User, M.User.id == M.Payout.creator_id).order_by(*payout_order()).offset(offset).limit(page(limit))).all()
     on = {x.creator_id: {"reason": x.reason, "by": x.by, "at": x.at} for x in db.scalars(select(PayoutHold).where(PayoutHold.creator_id.in_({p.creator_id for p, _ in rows} or {""})))}
     from . import payout_tax as PT; t = PT.many(db, [p.id for p, _ in rows])
     return [{"id": p.id, "creator": h, "creatorId": p.creator_id, "amount": p.amount, "status": p.status, "at": p.at, "reviewedBy": p.reviewed_by, "hold": on.get(p.creator_id), **PT.rupees(p.amount_paise, (t.get(p.id) or {}).get("tax") or 0)} for p, h in rows]   # approving and sending wait while it is on (ledger.payable)
@@ -1346,8 +1351,9 @@ def _mc_kill():
 _mc_kill()
 @app.get("/admin/privacy")
 def admin_privacy(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("privacy")), db: Session = Depends(get_db)):
-    rows = db.execute(select(M.PrivacyRequest, M.User).join(M.User, M.User.id == M.PrivacyRequest.user_id).order_by(M.PrivacyRequest.at.desc(), M.PrivacyRequest.id).offset(offset).limit(page(limit))).all()
     from .privacy_act import open_infos
+    from .report_desk import privacy_order
+    rows = db.execute(select(M.PrivacyRequest, M.User).join(M.User, M.User.id == M.PrivacyRequest.user_id).order_by(*privacy_order()).offset(offset).limit(page(limit))).all()
     return [{"id": r.id, "user": x.handle, "kind": r.kind, "status": r.status, "at": r.at, **i} for (r, x), i in zip(rows, open_infos(db, rows))]
 @app.post("/admin/privacy/{rid}/{action}")
 def admin_privacy_act(rid: str, action: str, b: dict | None = Body(default=None), a: M.User = Depends(perm("privacy")), db: Session = Depends(get_db)):

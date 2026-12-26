@@ -5,7 +5,7 @@ from sqlalchemy.exc import IntegrityError
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Body, Request, Header, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select, func, text
+from sqlalchemy import case, select, func, text
 from sqlalchemy.orm import Session
 from .leaving import gone_for
 from .db import get_db
@@ -275,7 +275,7 @@ def mark_paid(db: Session, order_id: str | None, provider: str, paid: int | None
         p.stock = max(0, p.stock - 1)
     from .routes_advertisers import on_topup_paid
     if on_topup_paid(db, o):  # prepaid ad wallet: revenue is booked when spent, not at top-up
-        audit(db, f"webhook:{provider}", "order.paid", f"{o.id} {o.amount} ad wallet"); return o
+        o.fee = 0; audit(db, f"webhook:{provider}", "order.paid", f"{o.id} {o.amount} ad wallet"); return o
     if o.kind in ("shop_wallet", "shop_order", "shop_fee", "shop_banner", "lift_fee"):
         from .shop_pay import on_paid as _shop_paid
         if _shop_paid(db, o): o.fee = 0; audit(db, f"webhook:{provider}", "order.paid", f"{o.id} {o.amount} {o.kind}"); return o      # held, not earned
@@ -653,16 +653,20 @@ def income(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     """Real paid orders only (verified webhooks). Demo data is never counted."""
     import datetime as dt
     day = ((func.coalesce(M.Order.paid_at, M.Order.at) + 19_800_000) // 86_400_000).label("day")      # India's day; added up by the database: there can be millions of orders
-    o = select(M.Order.kind, M.Order.amount, M.Order.fee, day).where(M.Order.status == "paid", ~M.Order.note.startswith("demo")).subquery()  # v5: labelled demo orders never count
+    from .ledger import NOT_OURS
+    live = (M.Order.test_mode.is_(False), M.Order.provider != "credits", ~M.Order.note.startswith("demo"))      # v5: labelled demo orders never count, nor test payments, nor what was paid from credits
+    what = case((M.Order.creator_id.is_not(None) | M.Order.kind.in_(("subscription", "ad_topup")), M.Order.kind), (M.Order.kind.in_(NOT_OURS), "held"), else_="own").label("kind")      # own: what LoopVib sells itself besides its plans
+    o = select(what, M.Order.amount, M.Order.fee, day).where(M.Order.status == "paid", *live).subquery()
     by_day: dict[int, dict] = {}; sums: dict[str, int] = {}; fees = count = 0
     for n, kind, orders, amount, fee in db.execute(select(o.c.day, o.c.kind, func.count(), func.sum(o.c.amount), func.sum(o.c.fee)).group_by(o.c.day, o.c.kind).order_by(o.c.day)):
-        x = by_day.setdefault(int(n), {"day": (dt.date(1970, 1, 1) + dt.timedelta(days=int(n))).isoformat(), "fees": 0, "subs": 0, "store": 0, "tips": 0, "adTopups": 0, "orders": 0})
-        x["fees"] += int(fee); x["orders"] += orders; fees += int(fee); count += orders; sums[kind] = sums.get(kind, 0) + int(amount)
-        x[{"subscription": "subs", "product": "store", "tip": "tips", "ad_topup": "adTopups"}.get(kind, "store")] += int(amount)
-    tot = {"fees": fees, "subs": sums.get("subscription", 0), "store": sums.get("product", 0), "tips": sums.get("tip", 0), "ads": ad_revenue(db)}
-    tot["platform"] = tot["fees"] + tot["subs"] + tot["ads"]
+        x = by_day.setdefault(int(n), {"day": (dt.date(1970, 1, 1) + dt.timedelta(days=int(n))).isoformat(), "fees": 0, "subs": 0, "own": 0, "store": 0, "tips": 0, "adTopups": 0, "held": 0, "orders": 0})
+        amount, fee = int(amount), 0 if kind in ("ad_topup", "held", "own") else int(fee)      # a fee is what we keep of somebody else's sale; our own sale is ours in full
+        x["fees"] += fee; x["orders"] += orders; fees += fee; count += orders; sums[kind] = sums.get(kind, 0) + amount
+        x[{"subscription": "subs", "own": "own", "held": "held", "tip": "tips", "ad_topup": "adTopups"}.get(kind, "store")] += amount
+    tot = {"fees": fees, "subs": sums.get("subscription", 0), "own": sums.get("own", 0), "store": sums.get("product", 0), "tips": sums.get("tip", 0), "ads": ad_revenue(db)}
+    tot["platform"] = tot["fees"] + tot["subs"] + tot["own"] + tot["ads"]
     return {"currency": "INR", "paidOrders": count, "totals": tot, "byDay": list(by_day.values()),
-            "pending": db.scalar(select(func.count()).select_from(M.Order).where(M.Order.status.in_(("created", "creating", "unknown")))) or 0,
+            "pending": db.scalar(select(func.count()).select_from(M.Order).where(M.Order.status.in_(("created", "creating", "unknown")), *live)) or 0,
             "activeSubscriptions": db.scalar(select(func.count()).select_from(M.Subscription).where(M.Subscription.status == "active")) or 0,
             "adImpressions": db.scalar(select(func.coalesce(func.sum(M.Ad.impressions), 0))) or 0,
             "note": "Counts only orders confirmed by a signature-verified provider webhook. Ads = campaign spend recognised in the ledger (prepaid top-ups are not income until spent)."}
