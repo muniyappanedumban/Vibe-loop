@@ -181,6 +181,8 @@ def busy(db: Session, uid: str, a: int, b: int, trip: str | None = None, but: st
     w = [O.driver_id == uid, O.state.in_(L.HOLDS), O.begin_at < b, O.end_at > a, O.id != but]
     if trip: w.append(or_(O.trip_id.is_(None), O.trip_id != trip))
     if db.scalar(select(O.id).where(*w).limit(1)): return True
+    from .shop_drivers import at_work
+    if not trip and at_work(db, uid, a): return True      # a delivery that runs now; an own-way drop may take deliveries along (multiStop)
     return bool(db.scalar(select(T.id).where(T.driver_id == uid, T.state.in_(("open", "going")), T.id != (trip or ""), T.leave_at < b, T.leave_at + T.km * 90_000 > a).limit(1)))      # about 40 km an hour
 
 def stars_of(db: Session, ids: set[str]) -> dict[str, dict]:
