@@ -56,8 +56,8 @@ export function Press() {
 }
 
 /** statusPage (OFF, UX gap 37): the parts and staff notices of GET /status/public, the same page the apps open when the service is busy. */
-type Pub = { overall: string; parts: Record<string, string>; notices: { title: string; body?: string; until?: number | null }[]; checkedAt: number };
-const OVERALL: Record<string, string> = { operational: 'Everything is working.', degraded: 'Some parts are slow.', outage: 'Some parts are not working.', maintenance: 'LoopVib is being looked after. Back soon.' };
+type Pub = { overall: string; parts: Record<string, string>; checked?: string[]; notices: { title: string; body?: string; until?: number | null }[]; checkedAt: number };
+const OVERALL: Record<string, string> = { operational: 'No problems reported.', degraded: 'Some parts are slow.', outage: 'Some parts are not working.', maintenance: 'LoopVib is being looked after. Back soon.' };
 const LEVEL: Record<string, string> = { operational: 'Working', info: 'Working', degraded: 'Slow', outage: 'Not working' };
 const PART: Record<string, string> = { api: 'Service', database: 'Saving and reading', realtime: 'Live updates', media: 'Photos and videos', payments: 'Payments', notifications: 'Notifications', calls: 'Calls' };
 export function Status() {
@@ -77,7 +77,7 @@ export function Status() {
   return <Page label="Status" title="Is LoopVib working?" lead="This page asks the LoopVib service right now, from your browser.">
     <p role="status" style={{ fontSize: 22, fontWeight: 700 }}>{s === 'checking' ? 'Checking…' : pub ? OVERALL[pub.overall] : s === 'up' ? 'LoopVib is working.' : 'LoopVib could not be reached from here.'}</p>
     {pub ? <>{pub.notices.filter(x => x && typeof x.title === 'string').map((x, i) => <div key={i} role="note"><p><b>{x.title}</b>{x.body ? <><br />{x.body}</> : null}{x.until ? <><br /><small>Until {when(x.until)}</small></> : null}</p></div>)}
-      <ul>{Object.entries(pub.parts).filter(([k, v]) => k in PART && v in LEVEL).map(([k, v]) => <li key={k}>{PART[k]}: {LEVEL[v]}</li>)}</ul>
+      <ul>{Object.entries(pub.parts).filter(([k, v]) => k in PART && v in LEVEL).map(([k, v]) => <li key={k}>{PART[k]}: {LEVEL[v] === 'Working' && !pub.checked?.includes(k) ? 'No problem reported' : LEVEL[v]}</li>)}</ul>
       <p><small>Checked {when(pub.checkedAt)}.</small> <button type="button" onClick={() => setN(x => x + 1)}>Check again</button></p></> : null}
     {s === 'down' && !pub ? <p>It may be your connection. If it stays like this, please <a href="/contact?topic=support">tell us</a>.</p> : null}
   </Page>;

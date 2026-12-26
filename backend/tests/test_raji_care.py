@@ -172,3 +172,18 @@ def test_every_door_with_care_words_uses_told():
     import re
     for f in glob.glob(os.path.join(HERE, "app", "*.py")):
         with open(f, encoding="utf-8") as h: assert not re.search(r"""\bsay\((?:"|')(?:care|urgent|safe|sos)(?:"|')""", h.read()), f
+
+
+def test_a_long_text_of_repeats_is_read_at_once():
+    """26 Dec, CodeQL: a repeat that held "to ", "be " and "to be " could be read in millions of ways, and a long text stopped the chat of a person in need."""
+    import re, time
+    from app import raji_care as K
+    K.level("hello")
+    for start, again in (("jst ", "to be "), ("i want to ", "to be "), ("had ", "all the "), ("standing ", "edge of the ")):
+        text = (start + again * 1500)[:5000]; best = 9.0
+        for _ in range(5): t = time.process_time(); K.level(text); best = min(best, time.process_time() - t)
+        assert best < .5, (again, best)      # it was minutes; the usual reading of 5,000 letters is a few hundredths of a second
+    with open(K.FILE, encoding="utf-8") as f: raw = f.read()
+    for group in re.findall(r"\(\?:((?:[^()]|\(\?:[^()]*\))*)\)[*+]", raw):      # no repeat holds a phrase that its other parts already make
+        parts = re.split(r"\|(?![^()]*\))", group)
+        for p in parts: rest = [x for x in parts if x != p]; assert len(set(parts)) == len(parts) and not (rest and re.fullmatch("(?:" + "|".join(rest).replace("\\\\", "\\") + ")+", p)), (p, group[:80])
