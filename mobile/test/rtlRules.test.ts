@@ -1,6 +1,6 @@
 // U22 (26 Dec): what turns round in Urdu, Kashmiri and Sindhi when the mirrored layout is on (features.rtlLayout, OFF).
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readdirSync, readFileSync } from 'node:fs';
-import { arrows, turnIn, startSide } from '../src/lib/rtlRules.ts';
+import { arrows, fromStart, startSide, toStart, turnIn } from '../src/lib/rtlRules.ts';
 
 test('an arrow between two places points the way the words run', () => {
   assert.equal(arrows('Salem → Hosur'), 'Salem → Hosur'); assert.equal(arrows('சேலம் → ஓசூர்'), 'சேலம் → ஓசூர்');
@@ -15,6 +15,10 @@ test('a tap where reading starts goes one back, on either side', () => {
   assert.equal(startSide(40, 400, false), true); assert.equal(startSide(380, 400, false), false);
   assert.equal(startSide(40, 400, true), false); assert.equal(startSide(380, 400, true), true); assert.equal(startSide(undefined, 400, true), false);
 });
+test('a sideways row counts from its first item, and scrolls back to the same place', () => {
+  assert.equal(fromStart(-390, 390, 1170, true, true), 390); assert.equal(fromStart(780, 390, 1170, true, false), 0); assert.equal(fromStart(0, 390, 1170, true, false), 780); assert.equal(fromStart(390, 390, 1170, false, true), 390);
+  for (const rtl of [true, false]) for (const web of [true, false]) for (const page of [0, 1, 2]) assert.equal(fromStart(toStart(page * 390, 390, 1170, rtl, web), 390, 1170, rtl, web), page * 390);
+});
 const root = new URL('../src/', import.meta.url).pathname;
 const files = (readdirSync(root, { recursive: true }) as string[]).filter(f => /\.tsx$/.test(f)).map(f => [f, readFileSync(root + f, 'utf8')] as const);
 test('every arrow icon a screen turns goes through turn(), and a bar that is dragged keeps one direction', () => {
@@ -23,5 +27,5 @@ test('every arrow icon a screen turns goes through turn(), and a bar that is dra
   assert.deepEqual(bad, []);
   const at = (f: string) => files.find(x => x[0] === f)![1];
   for (const f of ['components/LevelBar.tsx', 'components/SeekBar.tsx', 'components/SlideBar.tsx', 'components/engines/VoiceWave.tsx', 'components/engines/SpeedLine.tsx', 'components/engines/StoryParts.tsx']) assert.match(at(f), /direction: 'ltr'/, f);
-  assert.match(at('chat/ChatIcon.tsx'), /DIRECTIONAL\.has\(name\) && isRtl\(\)/); assert.match(at('components/Icon.tsx'), /DIRECTIONAL\.has\(name\) && isRtl\(\)/);
+  assert.match(at('chat/ChatIcon.tsx'), /DIRECTIONAL\.has\(name\) && rtl \?/); assert.match(at('components/Icon.tsx'), /DIRECTIONAL\.has\(name\) && rtl \?/);
 });

@@ -583,6 +583,7 @@ def act_campaign(db: Session, u: M.User, a: A.Advertiser, c: A.Campaign, action:
     if action == "submit":
         if c.status not in ("draft", "changes", "rejected"): raise HTTPException(409, f"Can't submit a {c.status} campaign")
         goal_on(db, c.objective); never_gambling(c); KIND.may_run(db, c, sending=True); SHOP.check_days(c.targeting or {}, c.start_at, c.end_at)
+        from .ad_place_rules import campaign_ok; campaign_ok(db, c)      # the areas may have changed since the ad was looked at (adsPictureArea, OFF)
         if FREE.is_free(c): FREE.sent(db, u, a, c); WZ.record(db, c, action, u.handle); audit(db, u.handle, "campaign.submit", f"{c.id} free"); return
         if a.status != "verified" and policy(db)["requireVerified"] is not False: raise HTTPException(403, "Your business needs verification first")
         need = c.budget if c.pricing == "fixed" else min(c.budget, c.daily_cap or c.budget)
@@ -651,6 +652,21 @@ def my_report(cid: str, window: Literal["1h", "24h", "7d", "all"] | None = None,
 def my_report_csv(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .ad_numbers import quiet
     _, c = owned_campaign(db, u, cid); return _csv(quiet(db, c, report(db, c)))
+
+from .config_resolver import BASE as _BASE_PDF  # noqa: E402
+from .feature_registry import META as _META_PDF  # noqa: E402
+_BASE_PDF["features"].setdefault("adsReportPdf", False); _META_PDF.setdefault("adsReportPdf", ("glow", "vibeloop15", "normal", ["adsManager"]))      # page 99 E076: the report as a PDF
+
+def _pdf(db: Session, u: M.User, r: dict):
+    from fastapi.responses import Response
+    from .realtime import feature
+    if feature(db, u, "adsReportPdf") is not True: raise HTTPException(404, "Not available")
+    return Response(CR.to_pdf(r), media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="campaign-{r["id"]}.pdf"', "Cache-Control": "no-store"})
+
+@router.get("/business/campaigns/{cid}/report.pdf")
+def my_report_pdf(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .ad_numbers import quiet
+    _, c = owned_campaign(db, u, cid); return _pdf(db, u, quiet(db, c, report(db, c)))
 
 def _csv(r: dict):
     from fastapi.responses import Response
@@ -869,6 +885,7 @@ def campaign_for_slot(db: Session, u: M.User, place: str, at: tuple[float, float
                    **({"seals": sl} if (sl := ad_seals(db, adv.owner_id, "hush" if place in CRV._HUSH else "glow") if adv else []) else {}),
                    "why": PPL.why(db, u, c.targeting or {}), **WORDS.about(db, adv, c, own),
                    **({"effects": fx} if cr and (fx := __import__("app.effects_engine", fromlist=["x"]).for_ad(db, u, cr.id)) else {}),   # adEffects (OFF): the advertiser's entrance + highlight
+                   **({"game": g} if (g := __import__("app.playable_ad", fromlist=["x"]).for_ad(db, u, cr)) else {}),      # playableAd (OFF): a small game staff said yes to, known adults only
                    **({"learnRoute": lr} if old.get("learnRouteId") and (lr := __import__("app.learn_route_ads", fromlist=["x"]).for_viewer(db, u, c, place)) else {}),
                    "billing": w["bid"].bid_type, "token": AU.seal(c.id, u.id, w["bid"].bid_type, w["price"], now, place, cr.id if cr else None)},
             "slab": None, "frequency": pol["minSpacing"], "maxPerSession": pol["maxPerSession"], "placement": place}
@@ -910,7 +927,6 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
             CR.record_invalid(db, cid, u.id, "no_view", now); return {"counted": False, "reason": "no view"}
         key = f"{ {'complete': 'o', 'skip': 'k', 'close': 'z'}.get(b.type, b.type[0])}:{cid}:{u.id}:{day(now)}"  # skip ≠ 's' (store visits use s:)
     if db.scalar(select(A.AdEvent.id).where(A.AdEvent.dedupe == key)): db.rollback(); CR.record_invalid(db, cid, u.id, "duplicate", now); return {"counted": False, "reason": "duplicate"}
-    bid = AU.bid_of(db, c)
     billing = tok["t"]
     cost = 0
     from .ad_pools import is_house
@@ -1210,6 +1226,12 @@ def admin_report_csv(cid: str, a: M.User = Depends(MOD), db: Session = Depends(g
     if not c: raise HTTPException(404, "Campaign not found")
     audit(db, a.handle, "campaign.report_export", cid); db.commit(); return _csv(report(db, c))
 
+@router.get("/admin/campaigns/{cid}/report.pdf")
+def admin_report_pdf(cid: str, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
+    c = db.get(A.Campaign, cid)
+    if not c: raise HTTPException(404, "Campaign not found")
+    out = _pdf(db, a, report(db, c)); audit(db, a.handle, "campaign.report_export", f"{cid} pdf"); db.commit(); return out
+
 class ReviewIn(BaseModel):
     action: Literal["approve", "reject", "request_changes", "pause", "resume", "cancel"]
     note: str = Field(default="", max_length=300); seen: str | None = Field(default=None, max_length=64)      # what GET /admin/ad-review/queue showed
@@ -1226,7 +1248,9 @@ def review(cid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Session = Dep
     if b.action in ("reject", "request_changes") and not b.note.strip(): raise HTTPException(400, "Tell the business why")
     if b.action in ("pause", "cancel") and not b.note.strip() and SHOP.feature(db, None, "adsHold") is True: raise HTTPException(400, "Write the reason. The business reads it")
     if b.action in ("approve", "resume"): never_gambling(c); KIND.may_run(db, c)
-    if b.action == "approve": PPL.check_submit(db, c)
+    if b.action == "approve":
+        from .ad_place_rules import campaign_ok
+        PPL.check_submit(db, c); campaign_ok(db, c)
     if b.action == "approve" and _RV.approve(db, c, a, b.seen, b.note):
         audit(db, a.handle, "campaign.approve_first", f"{cid} {b.note}"); db.commit(); return {**cmp_json(c, True), "awaitingSecondApproval": True}
     if b.action != "approve": _RV.forget(db, c, "first", "hold")      # an approval from before this decision is over

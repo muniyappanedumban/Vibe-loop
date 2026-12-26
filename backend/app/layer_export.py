@@ -342,6 +342,8 @@ def _render(db: Session, u: M.User, p: M.Post, item: int) -> tuple[M.MediaFile, 
         out.convert("RGB").save(tmp, "JPEG", quality=92)
         new, new_url = _new_media(db, u.id, tmp, "image", "image/jpeg", "jpg", mf)     # moves tmp into the media folder
         new.public = False      # private until the author posts or shares it, like every upload
+        from .avatar_use import pass_on
+        pass_on(db, u.id, new.id, *(x.get("value") for x in layers if str(x.get("value") or "").startswith("/media/")))      # pictures laid on it too
     finally:
         release(src); [release(q) for q in held]
         if os.path.exists(tmp): os.remove(tmp)                  # only left when something failed before the move

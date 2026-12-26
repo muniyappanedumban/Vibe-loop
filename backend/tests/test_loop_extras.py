@@ -124,14 +124,13 @@ def test_loop_gift_and_thumbnails(client, riya, monkeypatch):
     db.commit(); db.close()
     t = client.post(f"/loops/{lid}/thumbnails", headers=riya, json={"urls": ["/media/tha.png", "/media/thb.png"]})
     assert t.status_code == 200, t.text
-    if True:
-        from tests.test_api import join
-        join(lid, "m0")
-        fan = login(client, "fan0@demo.vibeloop.app")
-        assert client.post(f"/loops/{lid}/thumbnails/vote", headers=fan, json={"index": 1}).json() == {"ok": True}
-        assert client.post(f"/loops/{lid}/thumbnails/vote", headers=fan, json={"index": 0}).status_code == 409
-        assert client.get(f"/loops/{lid}/thumbnails", headers=riya).json()["test"]["votes"] == [0, 1]
-        assert "votes" not in client.get(f"/loops/{lid}/thumbnails", headers=fan).json()["test"]
+    from tests.test_api import join
+    join(lid, "m0")
+    fan = login(client, "fan0@demo.vibeloop.app")
+    assert client.post(f"/loops/{lid}/thumbnails/vote", headers=fan, json={"index": 1}).json() == {"ok": True}
+    assert client.post(f"/loops/{lid}/thumbnails/vote", headers=fan, json={"index": 0}).status_code == 409
+    assert client.get(f"/loops/{lid}/thumbnails", headers=riya).json()["test"]["votes"] == [0, 1]
+    assert "votes" not in client.get(f"/loops/{lid}/thumbnails", headers=fan).json()["test"]
 
 
 def test_text_another_person_reads_follows_the_safety_rules(client, riya, monkeypatch):

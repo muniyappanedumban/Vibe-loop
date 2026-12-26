@@ -141,6 +141,7 @@ BASE["features"].setdefault("vibeArchive", False)  # R167-10 (tab vibeloop7): co
 BASE["features"].setdefault("vibeFlow", False)  # R167-15 (tab vibeloop7): a discovery journey by interest (vibe_flow.py)
 BASE["features"].setdefault("vibeStage", False)  # R167-16 (vibeloop3): a staged live with scenes, votes and viewers' choices (vibe_stage.py)
 BASE["features"].setdefault("avatarMaker", False)  # R164 (tab vibeloop6): a drawn avatar made from parts, drawn on our server
+BASE["features"].setdefault("avatarPeople", False)  # LoopVib15: ready 3D people in the avatar maker; which ones: defaults.avatar.people
 BASE["features"].setdefault("tonePreview", False)  # R72 (tab vibeloop6): hear the tones the app ships, in Hush notifications; which ones: defaults.hush.tones
 BASE["features"].setdefault("chatMultiSelect", False)  # R72 (tab vibeloop6): pick several Hush chats and archive, mute or mark them read at once
 BASE["features"].setdefault("mentionJump", False)  # R72 (tab vibeloop6): a button that jumps to a message naming me in a Hush chat
@@ -226,7 +227,9 @@ from .handy_keys import NEW_KEYS as _HK   # Handy answers, owner's yes 26 Dec (v
 for _k in _HK: BASE["features"].setdefault(_k, False)
 from .engines27 import NEW_KEYS as _E27   # the live engines of 26 Dec (LoopVib15), all OFF
 for _k in _E27: BASE["features"].setdefault(_k, False)
+BASE["features"].setdefault("avatarWorkshop", False)     # LoopVib15: staff have invented 3D people drawn by a program the owner puts on the server (people3d.py)
 BASE["features"].setdefault("myAvatar", False)     # owner 26 Dec (LoopVib15): a person's own avatar from their own photo, worked out on the phone (my_avatar.py)
+BASE["features"].setdefault("avatarUse", False); BASE["features"].setdefault("studioVoice", False)     # what is made with it or with our drawn people, and words read aloud (avatar_use.py, studio_voice.py)
 BASE["features"].setdefault("postLinks", False)     # owner 21 Dec (next phase): a website on a photo/video/post, shown as a link bar (vibeloop3)
 BASE["features"].setdefault("inAppBrowser", False)  # owner 21 Dec (next phase): links open in a sheet inside the app (posts and Hush), after the link check (vibeloop3)
 BASE["features"]["placeBlinks"] = False  # L1327 (vibeloop4): "Blinks from <place>": live Blinks for everyone with that place name; never under-18s, never coordinates
@@ -511,7 +514,7 @@ BASE["features"]["feedPrecompute"] = False  # scale (vl9 13 Dec): For You reads 
 # blinkRichReplies (vlq #372) was taken out again: it is not in the released app (android-prod-2026120202) and the owner has not approved it, so it stays OFF.
 R112_ON = ("tabEditor", "emojiSections", "smartFolders", "catchUp", "commentThreads", "mentionSuggest", "shareProfileCard",
            "silentMessages", "creatorHeart", "savedSearches", "topicFollow", "wellbeing", "adworks.ai", "adworks.learn")
-R112_MOTION_ON = json.load(open(__import__("os").path.join(__import__("os").path.dirname(__file__), "data", "r112_motion_on.json")))   # vibeloop3's 199 proven web places
+R112_MOTION_ON = json.loads(__import__("pathlib").Path(__file__).with_name("data").joinpath("r112_motion_on.json").read_text(encoding="utf-8"))   # vibeloop3's 199 proven web places
 BASE["motion"] = copy.deepcopy(BASE["motion"]); BASE["motion"]["places"].update(dict.fromkeys(R112_MOTION_ON, True))   # the other places keep their catalogue default
 BASE["designs"].update(dict.fromkeys(_DES.SIX, True))   # R112: every look can be picked; default stays "current" and userChoice True, so nobody's look changes
 NAV_STYLES = {"social": {"pill", "dock"}, "chat": {"dock", "pill"}}
@@ -1027,8 +1030,9 @@ def _resolve_now(db: Session, user: M.User | None = None, country: str | None = 
     if user and any(k.startswith("acct:") for k in ls):
         from .routes_account_mode import account_mode
         acct = account_mode(db, user)
-    cfg = cache.shared_or_set(f"cfg:{m['ver']}:{country}:{zone}:{slab}:{lang}:{camp['key'] if camp else '-'}:{role}:{city}:{device}:{appver}:{plan}:{mode}:{acct}:{state}:{int(spec)}", ttl,
+    made = lambda camp: cache.shared_or_set(f"cfg:{m['ver']}:{country}:{zone}:{slab}:{lang}:{camp['key'] if camp else '-'}:{role}:{city}:{device}:{appver}:{plan}:{mode}:{acct}:{state}:{int(spec)}", ttl,
                            lambda: resolve_with(ls, country, zone, slab, lang, m["ver"], {"available": ["en"], "default": "en"} if eng else m["langs"], camp, role, city, device, appver, plan, mode, acct, state, spec))
+    cfg = made(camp)
     ul = user_layer(db, user.id) if user else None
     if ul: cfg = user_overlay(cfg, ul)
     off = own_off(ul)
@@ -1050,7 +1054,8 @@ def _resolve_now(db: Session, user: M.User | None = None, country: str | None = 
                         m.get("modes") or {}, cfg.get("modules") or {}, client, FR.where_for(db, user, rolls, m.get("where")))
     if feats.get("festivalLooks") is True:      # today's festival and tomorrow's, beside the theme: its hash stays, so no app starts again
         from .festival_looks import for_config
-        cfg = {**cfg, "festival": for_config(db, m["fest"], user, camp)}
+        cfg = {**cfg, "festival": for_config(db, m["fest"], user, camp, lambda k: feats.get(k) is True)}
+        if camp and not ((cfg["festival"]["now"] or {}).get("hand")): cfg = {**{k: x for k, x in cfg.items() if k != "themeCampaign"}, "theme": made(None)["theme"]}      # a quiet day, or the person's own choice: the theme made by hand is not worn either
     cfg = _AP.for_person(overlay({**cfg, "features": feats}))     # R190: Skyline and its glass mode only for people who have it
     from .feature_center import switchable   # R44/AD7: what people may switch off for themselves: the rules' userOff (and the old store, read as it)
     return nav_tabs(_REM.served({**cfg, "featureModes": FR.modes_out(m.get("modes") or {}, cfg["features"]),

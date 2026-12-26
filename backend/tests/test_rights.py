@@ -63,3 +63,14 @@ def test_backfill_is_pending_and_idempotent(client, admin):
     rows = client.get("/admin/rights/assets?q=snd_bf1", headers=admin).json()["assets"]
     assert rows[0]["status"] == "PENDING_REVIEW" and rows[0]["license"]["name"] == "unknown"
     full = client.get(f"/admin/rights/assets/{rows[0]['id']}", headers=admin).json(); assert full["problems"]  # can't be approved as is
+
+def test_retire_from_any_state_and_only_an_edit_brings_it_back(client, admin):
+    rev = staff(client, "u5", "rights_reviewer"); a = client.post("/admin/rights/assets", json={**CC0, "refId": "snd_ret"}, headers=admin).json()["id"]; go = lambda do, h=rev, **b: client.post(f"/admin/rights/assets/{a}/{do}", json=b, headers=h)
+    assert go("approve").status_code == 200 and go("retire").status_code == 400 and go("retire", reason="a newer one is used").json()["status"] == "RETIRED"
+    assert go("retire", reason="again, please").status_code == 409 and go("approve").status_code == 409 and client.get("/admin/rights/check?type=sound&refId=snd_ret", headers=rev).json()["usable"] is False
+    assert client.put(f"/admin/rights/assets/{a}", json={**CC0, "refId": "snd_ret"}, headers=admin).json()["status"] == "PENDING_REVIEW" and client.get("/admin/rights/assets", headers=rev).json()["counts"].get("RETIRED", 0) == 0
+
+def test_many_at_once_keep_the_second_person(client, admin):
+    rev = staff(client, "u5", "rights_reviewer"); mk = lambda h, **k: client.post("/admin/rights/assets", json={**CC0, **k}, headers=h).json()["id"]
+    good, own, bad = mk(admin), mk(rev), mk(admin, recording=None); r = client.post("/admin/rights/approve-many", headers=rev, json={"ids": [good, own, bad]}).json()
+    assert r["approved"] == 1 and {x["id"] for x in r["left"]} == {own, bad} and client.post("/admin/rights/approve-many", headers=rev, json={"ids": []}).status_code == 422

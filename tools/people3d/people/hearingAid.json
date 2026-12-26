@@ -1,0 +1,110 @@
+{
+ "id": "hearingAid",
+ "age": 23,
+ "says": "Dark hair swept to the side, a small blue hearing aid and a striped top",
+ "body": "male",
+ "mix": [
+  0.1,
+  0.5,
+  0.4
+ ],
+ "frame": {
+  "muscle": 0.5,
+  "weight": 0.3
+ },
+ "face": {
+  "eyes/*-eye-scale": 0.7,
+  "eyes/*-eye-corner2": 0.2,
+  "nose/nose-scale-vert": -0.05,
+  "nose/nose-scale-horiz": -0.2,
+  "nose/nose-point-width": -0.2,
+  "nose/nose-scale-depth": 0.5,
+  "mouth/mouth-lowerlip-volume": 0.3,
+  "mouth/mouth-upperlip-volume": 0,
+  "mouth/mouth-angles": 0.4,
+  "mouth/mouth-scale-horiz": -0.15,
+  "neck/neck-scale-horiz": -0.5,
+  "forehead/forehead-scale-vert": -0.3,
+  "head/head-oval": 0.6,
+  "chin/chin-width": -0.2,
+  "chin/chin-bones": -0.2,
+  "head/head-age": -1,
+  "eyes/*-eye-trans-in": 0.2,
+  "eyes/*-eye-epicanthus": -0.2,
+  "chin/chin-triangle": 0.4,
+  "nose/nose-hump": 0.25
+ },
+ "smile": 0.52,
+ "rest": {
+  "mouthSmile": 0.25,
+  "eyeWide": 0.62
+ },
+ "eyeSize": 1.48,
+ "headSize": 1.08,
+ "turn": [
+  14,
+  2,
+  0
+ ],
+ "skin": {
+  "tone": "#C78E68",
+  "flush": 0.35,
+  "lips": 0.4,
+  "lipTone": "#8E5146",
+  "stubble": 0
+ },
+ "eyes": {
+  "colour": "#33200F"
+ },
+ "lashes": {
+  "long": 0.03
+ },
+ "brows": {
+  "height": 1.22,
+  "arch": 0.15,
+  "thick": 0.34,
+  "angle": 0.05,
+  "long": 0.8,
+  "colour": "#2B1C14"
+ },
+ "hair": {
+  "colour": "#140D0A",
+  "comb": "part",
+  "part": -0.3,
+  "long": [
+   0.95,
+   0.1,
+   0.12
+  ],
+  "back": 0.5,
+  "volume": 0.07,
+  "lift": 0.38,
+  "hold": 1.1,
+  "fall": 1.8,
+  "curl": 0.025,
+  "wave": 1.0,
+  "clump": 0.65,
+  "locks": 420,
+  "open": [
+   0.62,
+   0.8
+  ],
+  "line": -0.03
+ },
+ "wear": [
+  {
+   "piece": "tee",
+   "colour": "#F0EBDD",
+   "pattern": "stripes",
+   "second": "#2F6B5E",
+   "size": 0.42,
+   "loose": 0.16
+  },
+  {
+   "piece": "hearing",
+   "colour": "#5FC3E4",
+   "side": -1
+  }
+ ],
+ "seed": 30
+}

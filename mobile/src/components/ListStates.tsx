@@ -7,11 +7,11 @@ import { ListSkeleton } from '../lib/motion';
 import { C, T } from '../theme/tokens';
 import { Icon, type IconName } from './Icon';
 import { Btn } from './UI';
-import { FestMark } from './FestivalDay';
+import { FestLoad, FestMark } from './FestivalDay';
 
 export function ListLoading({ rows = 3, style }: { rows?: number; style?: ViewStyle }) {
   const on = useFeature('lookCompact');
-  return on ? <ListSkeleton rows={rows} /> : <ActivityIndicator color={C.violet} style={style} />;
+  return <FestLoad>{on ? <ListSkeleton rows={rows} /> : <ActivityIndicator color={C.violet} style={style} />}</FestLoad>;
 }
 
 export function EmptyNote({ text, icon = 'spark', action, onAction }: { text: string; icon?: IconName; action?: string; onAction?: () => void }) {

@@ -231,6 +231,8 @@ def test_every_other_door_to_a_business_is_under_business():
     assert seen == sorted([*SHOP_DOORS,
         # message plans (vibeloop3): _seat asks the role for campaigns.write at each call; the admin ones ask the staff right
         "biz_plan.py:decide /admin/message-plans/{owner}/{pid}/{what}", "biz_plan.py:desk /admin/message-plans", "biz_plan.py:drop /me/message-plans/{pid}", "biz_plan.py:one /me/message-plans/{pid}", "biz_plan.py:plans /me/message-plans", "biz_plan.py:set_rules /admin/message-plans", "biz_plan.py:step /me/message-plans/{pid}/{what}", "biz_plan.py:write /me/message-plans/{pid}",
+        # linked apps (page 99, crossAccounts): role_in gives only the caller's own business or team; the answer holds its name for the label beside the caller's own account, nothing else of it
+        "cross_post.py:again /posts/{pid}/cross/{svc}/again", "cross_post.py:check /me/cross/telegram/check", "cross_post.py:mine /me/cross", "cross_post.py:pick /me/cross/{svc}/place", "cross_post.py:send /posts/{pid}/cross", "cross_post.py:status /posts/{pid}/cross", "cross_post.py:whose /me/cross/{svc}/for",
         "ads_free.py:get_allowed /ads/allowed",      # free ads (vibeloop4, 26 Dec): role_in gives only the caller's own business or team; it answers what they may make, no numbers of the business
         # read by vibeloop1, 26 Dec: a flash sale's waiting room (fair_queue._own: store_of with the "products" role), what runs out soon (store_of with "stock"), resting parts (staff with "config")
         # turning photos (spin_view._seller: store_of with the "products" role, then the product is this store's own)

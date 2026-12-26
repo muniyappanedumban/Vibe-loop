@@ -10,7 +10,7 @@ type Step = (typeof NAMES)[number];
 export type Recipe = { shape: Record<Step, number>; style: (typeof STYLES)[number]; skin: string; hair: (typeof HAIRS)[number]; hairColour: string; cloth: string; lips: string; eyes: string; beard: (typeof BEARDS)[number]; glasses: (typeof GLASSES)[number]; brows: number; extra: (typeof EXTRAS)[number] };
 export type Word = 'good' | 'fair' | 'weak'; export type Quality = { word: Word; light: Word; angle: Word; photos: number; mixed?: boolean };
 export type Wearing = { clothes: string | null; ground: string | null };
-export type Clothes = { id: string; name: string; festival: string[]; main: string; trim: string; neck: 'round' | 'vee' | 'collar' | 'open'; drape?: string }; export type Ground = { id: string; name: string; festival: string[]; parts: Part[] };
+export type Clothes = { id: string; name: string; festival: string[]; main: string; trim: string; neck: 'round' | 'vee' | 'collar' | 'open'; drape?: string }; export type Ground = { id: string; name: string; festival: string[]; parts: Part[]; /** in a tall picture everything above this line hangs from the upper edge, the rest stands below */ hang?: number };
 export type Mine = { recipe: Recipe; wear: Wearing; level: 1 | 2; made: 'photo' | 'hand'; quality?: Quality | null; at: number; used: number };
 export type Offer = { mine: Mine | null; agreed: boolean; /** a yes to any text, so it can be taken back */ gave?: boolean; photos: number; styles: string[]; levels: string[]; keepDays: number; clothes: Clothes[]; grounds: Ground[] };
 

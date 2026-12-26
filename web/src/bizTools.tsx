@@ -1,7 +1,7 @@
 // Three business tools whose server part had no page (register of 14 Dec): automatic top-up (adAutoTopup, test mode only), events to the
 // business's own system (bizWebhooks) and the public page (publicSite.business). Each draws nothing while its switch is off or this role may not use it.
 import { useState } from 'react';
-import { api, ApiError, API_URL, fromIstInput, rupees, toIstInput, uploadMedia, when } from './api';
+import { api, ApiError, API_URL, download, fromIstInput, rupees, toIstInput, uploadMedia, when } from './api';
 import { ask } from './ask';
 import { CopyButton, Field, FormError, useAction, useLoad } from './ui';
 import { eventName, hookProblem, pageLink, readAuto, resultText, webProblem, webState, type Auto, type Hook, type Page, type Web, type WebPage } from './bizToolsModel';
@@ -74,6 +74,34 @@ export function BusinessEvents() {
   );
 }
 
+/** The report as a PDF (features.adsReportPdf, OFF): the button is there only while the switch is on; the server asks for the switch again. */
+export function ReportPdf({ id }: { id: string }) {
+  const q = useLoad(() => quiet(api<{ features?: Record<string, boolean> }>('/app-config')), []); const a = useAction(); if (q.data?.features?.adsReportPdf !== true) return null;
+  return <><button className="btn" disabled={a.busy} onClick={() => a.run(() => download(`/business/campaigns/${id}/report.pdf`, `campaign-${id}-report.pdf`))}>Full report PDF</button><FormError err={a.err} /></>;
+}
+
+type ListApp = { app: string; owner: boolean; on: boolean; hasKey: boolean; hint: string | null; sent: number; log: { at: number; say: string }[]; state: string; waits: string[]; note: string };
+/** New leads into the business's own customer list (features.leadListLink, OFF; server lead_list.py). Only the owner changes it; the key is never shown again. */
+export function CustomerListApp() {
+  const q = useLoad(() => quiet(api<ListApp>('/business/list-app')), []); const a = useAction(); const [key, setKey] = useState(''), [yes, setYes] = useState(false), [note, setNote] = useState(''); const c = q.data; if (!c) return null;
+  const save = (on: boolean) => a.run(async () => { setNote(''); await api('/business/list-app', { method: 'PUT', body: { on, agree: yes, ...(key.trim() ? { key: key.trim() } : {}) } }); setKey(''); setNote(on ? 'On. The next new lead goes there.' : 'Saved. It is off.'); q.reload(); });
+  const drop = () => a.run(async () => { setNote(''); if (!await ask('Remove the key? New leads no longer go to your list.', 'Remove it')) return; await api('/business/list-app', { method: 'DELETE' }); setNote('Removed.'); q.reload(); });
+  return (
+    <section className="card" data-mscreen="CustomerListApp" aria-labelledby="listapp-title">
+      <h2 id="listapp-title">New leads into your {c.app} list <span className={`pill pill--${c.state === 'Works' ? 'ok' : 'muted'}`}>{c.state}</span></h2>
+      <p className="muted small">{c.note}</p>{c.waits.map(w => <p key={w} className="small">Needed: {w}</p>)}
+      {c.owner ? <form onSubmit={e => { e.preventDefault(); save(c.on); }}>
+        <Field label={c.hasKey ? `New key (the one in use ends in ${c.hint ?? '…'})` : 'Key of your own account there'}><input type="password" value={key} onChange={e => setKey(e.target.value)} maxLength={300} autoComplete="off" /></Field>
+        {!c.on && <label className="small"><input type="checkbox" checked={yes} onChange={e => setYes(e.target.checked)} /> I answer for these details in our own list, and delete them when a person asks</label>}
+        <FormError err={a.err} />{note && !a.err && <p className="small" role="status">{note}</p>}
+        <div className="row"><button className="btn" disabled={a.busy || key.trim().length < 8}>Save the key</button><button type="button" className={c.on ? 'btn' : 'btn btn--primary'} disabled={a.busy || (!c.on && (!yes || (!c.hasKey && key.trim().length < 8)))} onClick={() => save(!c.on)}>{c.on ? 'Turn off' : 'Turn on'}</button>
+          {c.hasKey && <button type="button" className="btn" disabled={a.busy} onClick={drop}>Remove the key</button>}</div>
+      </form> : <p className="small">Only the owner of the business can change this.</p>}
+      {c.log.length > 0 && <details><summary>Last leads ({c.sent} sent in all)</summary><ul>{c.log.map((x, i) => <li key={i} className="small">{when(x.at * 1000)}: {x.say}</li>)}</ul><button type="button" className="btn btn--link" onClick={q.reload}>Refresh</button></details>}
+    </section>
+  );
+}
+
 export function PublicPage() {
   const q = useLoad(() => quiet(api<Page>('/org/public-page')), []); const web = useLoad(() => quiet(api<Web>('/org/web-page')), []);
   const a = useAction(); const [about, setAbout] = useState<string | null>(null); const [note, setNote] = useState('');
@@ -97,6 +125,15 @@ export function PublicPage() {
 }
 
 /** The same public page with its own address, words, picture and parts (bizWebPage, OFF; backend/app/biz_webpage.py). LoopVib's team checks every version before people see it. */
+/** RAJI's first draft for one box, from a few words of the owner (rajiSiteWords). It fills the box; saving and the check stay as they are. */
+function RajiWords({ what, put }: { what: 'desc' | 'about' | 'part'; put: (t: string) => void }) {
+  const [open, setOpen] = useState(false); const [points, setPoints] = useState(''); const [note, setNote] = useState(''); const a = useAction();
+  const go = () => a.run(async () => { const r = await api<{ text: string; note: string }>('/org/web-page/words', { method: 'POST', body: { what, points: points.trim() } }); put(r.text); setNote(r.note); setOpen(false); });
+  return <div style={{ marginBottom: 16 }}>{open ? <><Field label="What should it say?" hint="A few words, for example: filter coffee since 1980, open from 7"><input value={points} onChange={e => setPoints(e.target.value)} maxLength={600} /></Field>
+    <div className="row"><button type="button" className="btn" disabled={a.busy || points.trim().length < 8} onClick={go}>{a.busy ? 'Writing…' : 'Write it'}</button><button type="button" className="btn btn--link" onClick={() => setOpen(false)}>Cancel</button></div></>
+    : <button type="button" className="btn btn--link" onClick={() => { setNote(''); setOpen(true); }}>Let RAJI write this</button>}<FormError err={a.err} />{note && <p className="muted small" role="status">{note}</p>}</div>;
+}
+
 function WebsitePage({ w, on, done }: { w: Web; on: boolean; done: () => void }) {
   const [p, setP] = useState<WebPage>({ ...w.draft, parts: w.draft.parts ?? [] }); const [at, setAt] = useState(''); const a = useAction(), up = useAction();
   const set = (x: Partial<WebPage>) => setP(o => ({ ...o, ...x })); const wait = w.state === 'waiting'; const s = webState(w); const link = pageLink(API_URL, w.path); const total = w.visits.reduce((n, d) => n + d.n, 0), most = Math.max(1, ...w.visits.map(d => d.n));
@@ -120,11 +157,14 @@ function WebsitePage({ w, on, done }: { w: Web; on: boolean; done: () => void })
           <Field label="Own address word" hint={`The address ends in /b/${p.word || 'your-word'}`}><input value={p.word} onChange={e => set({ word: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-') })} maxLength={40} autoCapitalize="none" /></Field>
         </div>
         <Field label="About your business" hint={`${p.about.length} of 600`}><textarea value={p.about} onChange={e => set({ about: e.target.value })} maxLength={600} rows={4} /></Field>
+        {w.raji && <RajiWords what="about" put={t => set({ about: t })} />}
         {p.parts.map((x, i) => <div key={i} className="card"><Field label={`Part ${i + 1}: title`}><input value={x.title} onChange={e => set({ parts: p.parts.map((y, j) => j === i ? { ...y, title: e.target.value } : y) })} maxLength={70} placeholder="Products, services, offers, opening hours …" /></Field>
           <Field label="Words" hint={`${x.text.length} of 600`}><textarea value={x.text} onChange={e => set({ parts: p.parts.map((y, j) => j === i ? { ...y, text: e.target.value } : y) })} maxLength={600} rows={3} /></Field>
+          {w.raji && <RajiWords what="part" put={t => setP(o => ({ ...o, parts: o.parts.map((y, j) => j === i ? { ...y, text: t } : y) }))} />}
           <button type="button" className="btn btn--link" onClick={() => set({ parts: p.parts.filter((_, j) => j !== i) })}>Remove this part</button></div>)}
         {p.parts.length < 8 && <div className="row" style={{ marginBottom: 16 }}><button type="button" className="btn" onClick={() => set({ parts: [...p.parts, { title: '', text: '' }] })}>Add a part</button></div>}
         <Field label="Words under the title in search results (optional)" hint={`${p.desc.length} of 160`}><input value={p.desc} onChange={e => set({ desc: e.target.value })} maxLength={160} /></Field>
+        {w.raji && <RajiWords what="desc" put={t => set({ desc: t })} />}
         <Field label="Contact line (optional)" hint="One phone number or one e-mail address. Everybody can see it."><input value={p.contact} onChange={e => set({ contact: e.target.value })} maxLength={80} autoComplete="off" /></Field>
         <div className="row" style={{ marginBottom: 16 }}><label className="btn">{up.busy ? 'Uploading…' : p.image ? 'Change the picture' : 'Add a picture'}<input type="file" accept="image/*" className="sr" disabled={up.busy} onChange={e => { pick(e.target.files?.[0]); e.target.value = ''; }} /></label>
           {p.image && <><span className="small">A picture is added.</span><button type="button" className="btn btn--link" onClick={() => set({ image: null, imageText: '' })}>Remove it</button></>}</div><FormError err={up.err} />

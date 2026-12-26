@@ -1,5 +1,6 @@
 // Choose people from the phone's contacts: one, several or all, by name or number (features.contactsPicker, OFF; all at once: contactsPickAll, OFF).
 // The contacts are read after a tap and the phone's own question. Names never leave the phone; only the ticked numbers go to the one look-up.
+import { inkOn } from '../lib/contrast';
 import { vsp } from '../theme/tokens';
 import { linkInk } from '../lib/linkInk';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -16,7 +17,7 @@ export const canPick = Platform.OS !== 'web';      // a browser has no contact l
 
 function Box({ on, some }: { on: boolean; some?: boolean }) {
   return <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: on || some ? C.violet : C.line, backgroundColor: on ? C.violet : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-    {on ? <Icon name="check" size={14} color="#fff" /> : some ? <View style={{ width: 10, height: 2, backgroundColor: C.violet }} /> : null}</View>;
+    {on ? <Icon name="check" size={14} color={inkOn(C.violet)} /> : some ? <View style={{ width: 10, height: 2, backgroundColor: C.violet }} /> : null}</View>;
 }
 
 export function ContactPicker({ first = '', most, busy, onFind, onBack }: { /** a name RAJI was asked for */ first?: string; most: number; busy: boolean; onFind: (numbers: string[]) => void; onBack: () => void }) {

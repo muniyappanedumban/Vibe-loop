@@ -58,11 +58,47 @@ def parse_whisper_json(data: dict) -> list[dict]:
         if len(out) >= MAX_SEGMENTS: break
     return out
 
+# ---- whose turn it is (features.voiceTurns, OFF; asked with GET /studio/turns, studio_smart.py) ----
+LEAST_APART = 8.0      # steps of the wave, about 5 dB: closer than that and two voices can't be told apart
+
+def turns_of(v: dict) -> dict:
+    """The parts of a talk, from what studio_smart.look_at found: a pause ends a part, and parts that are clearly louder or softer than the others are called
+    "Voice 1" and "Voice 2". Only loudness and pauses are used: nothing about a voice itself is measured, kept or compared with anybody. An estimate."""
+    import statistics
+    from .studio_smart import STEP, quiet_parts
+    wave, sec = [float(x) for x in v.get("wave") or []], float(v.get("sec") or 0)
+    if not wave or sec <= 0 or v.get("silent"): return {"voices": 0, "turns": [], "says": "Nobody can be heard here."}
+    step = sec / len(wave)
+    if step > 0.7: return {"voices": 0, "turns": [], "says": "This is too long for it. Choose a part of up to twenty minutes."}
+    gaps, _ = quiet_parts([x * 0.6 - 60 for x in wave], least=max(0.3, step) * STEP / step, floor=0.02); k = step / STEP; at, talk = 0.0, []
+    for a, b in [*([g[0] * k, g[1] * k] for g in gaps), [sec, sec]]:
+        if a - at >= 0.4: talk.append([at, a])
+        at = b
+    level = [statistics.median(wave[int(a / step):max(int(a / step) + 1, int(b / step))]) for a, b in talk]; side = [0] * len(talk); long = [b - a for a, b in talk]
+    if len(talk) >= 2:      # the two groups that lie furthest from each other inside themselves the closest
+        order = sorted(range(len(talk)), key=lambda i: level[i]); mean = lambda xs: sum(level[i] * long[i] for i in xs) / sum(long[i] for i in xs); cost = lambda xs: sum(long[i] * (level[i] - mean(xs)) ** 2 for i in xs)      # noqa: E731
+        n = min(range(1, len(order)), key=lambda n: cost(order[:n]) + cost(order[n:])); soft = set(order[:n])
+        if mean(order[n:]) - mean(order[:n]) >= LEAST_APART and level[order[n]] - level[order[n - 1]] >= LEAST_APART / 2: side = [int((i in soft) != (0 in soft)) for i in range(len(talk))]
+    turns: list[dict] = []
+    for (a, b), w in zip(talk, side):
+        if turns and turns[-1]["voice"] == w + 1: turns[-1]["until"] = round(b, 2)
+        else: turns.append({"voice": w + 1, "at": round(a, 2), "until": round(b, 2)})
+    for t in turns: t["text"] = " ".join(x["w"] for x in v.get("words") or [] if t["at"] - 0.2 <= x["at"] < t["until"])[:400]
+    voices = max(side, default=-1) + 1
+    return {"voices": voices, "turns": turns[:400], "says": "An estimate from pauses and loudness. It doesn't know who anybody is." if voices > 1 else "Only one voice can be told apart here. Two people who are equally loud sound like one."}
+
+
 def _video_post(db: Session, pid: str, u: M.User) -> M.Post:
     p = db.get(M.Post, pid[:40])
     if not p or p.author_id != u.id or p.hidden: raise HTTPException(404, "Post not found")
     if p.media_kind != "video": raise HTTPException(400, "Captions are for video Drops")
     return p
+
+def _place(p: M.Post) -> bool:
+    """Are this video's words for the place on our own machine (own_places.speechIndian)? The language is that of its text."""
+    from . import own_places
+    from .render import FFMPEG
+    return bool(FFMPEG and own_places.hears(p.lang, capable()))
 
 def _job(db: Session, pid: str) -> M.KV | None: return db.get(M.KV, (NS, pid))
 
@@ -77,14 +113,14 @@ def request_auto(pid: str, u: M.User = Depends(current_user), db: Session = Depe
     j = _job(db, p.id)
     if j and (j.value or {}).get("status") in ("queued", "running"): return {"status": j.value["status"], "captions": (p.edit or {}).get("captions") or []}
     val = {"postId": p.id, "src": p.media_url, "status": "queued", "at": M.now_ms(), "by": u.id}
-    if not capable(): val.update(status="unavailable", error=UNAVAILABLE)
+    if not capable() and not _place(p): val.update(status="unavailable", error=UNAVAILABLE)
     db.merge(M.KV(ns=NS, key=p.id, value=val)); audit(db, u.handle, "captions.request", p.id); db.commit()
     return {"status": val["status"], "error": val.get("error"), "captions": (p.edit or {}).get("captions") or []}
 
 @router.get("/posts/{pid}/captions")
 def get_captions(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     p = _video_post(db, pid, u); j = _job(db, p.id); v = (j.value if j else None) or {}
-    return {"status": v.get("status", "none"), "error": v.get("error"), "captions": (p.edit or {}).get("captions") or [], "available": capable()}
+    return {"status": v.get("status", "none"), "error": v.get("error"), "captions": (p.edit or {}).get("captions") or [], "available": capable() or _place(p)}
 
 class Cap(BaseModel):
     text: str = Field(min_length=1, max_length=MAX_TEXT); at: float = Field(ge=0, le=3600); until: float | None = Field(default=None, ge=0, le=3600)
@@ -107,7 +143,9 @@ def process(db: Session, row: M.KV) -> str:
     def finish(status: str, error: str | None = None):
         job.update(status=status, error=error, at=M.now_ms()); row.value = job; db.commit(); return status
     if not p or p.hidden: return finish("dropped", "Post removed")
-    if not capable(): return finish("unavailable", UNAVAILABLE)
+    from . import own_places
+    here = _place(p); lang = p.lang      # a language whisper doesn't know, and staff filled a place for it
+    if not capable() and not here: return finish("unavailable", UNAVAILABLE)
     job["src"] = used = p.media_url or ""   # what people see now: after a render that is the rendered clip
     db.commit()      # nothing is held while S3 and whisper work
     src = path_of(used)
@@ -115,8 +153,10 @@ def process(db: Session, row: M.KV) -> str:
     base = os.path.join(media_dir(), f"cap-{secrets.token_hex(6)}"); wav = base + ".wav"
     try:
         subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-i", src, "-vn", "-ac", "1", "-ar", "16000", "-f", "wav", wav], check=True, timeout=120, capture_output=True)
-        subprocess.run([whisper_bin(), "-m", whisper_model(), "-f", wav, "-oj", "-of", base, "-l", "auto", "-t", str(THREADS), "-np"], check=True, timeout=TIMEOUT_SEC, capture_output=True)
-        with open(base + ".json", encoding="utf-8") as fh: caps = parse_whisper_json(json.load(fh))
+        if here: caps = parse_whisper_json(own_places.listen(wav, lang))
+        else:
+            subprocess.run([whisper_bin(), "-m", whisper_model(), "-f", wav, "-oj", "-of", base, "-l", "auto", "-t", str(THREADS), "-np"], check=True, timeout=TIMEOUT_SEC, capture_output=True)
+            with open(base + ".json", encoding="utf-8") as fh: caps = parse_whisper_json(json.load(fh))
     except subprocess.TimeoutExpired:
         return finish("unavailable", "This server is too slow for auto captions right now — type them instead.")
     except Exception as e:

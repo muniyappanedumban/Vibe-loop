@@ -862,6 +862,130 @@ export const LIVE = {
    }
   ]
  },
+ "ghostRun": {
+  "id": "ghost",
+  "own": [
+   {
+    "s": "ghostSpeed",
+    "c": "s",
+    "t": "int",
+    "def": 100,
+    "min": 60,
+    "max": 160,
+    "by": 100
+   }
+  ]
+ },
+ "shadowPose": {
+  "id": "pose",
+  "own": [
+   {
+    "s": "poseSpeed",
+    "c": "s",
+    "t": "int",
+    "def": 100,
+    "min": 60,
+    "max": 160,
+    "by": 100
+   },
+   {
+    "s": "poseLight",
+    "c": "c",
+    "t": "enum",
+    "def": "Amber",
+    "options": [
+     "Amber",
+     "Violet",
+     "Ice"
+    ]
+   }
+  ]
+ },
+ "voiceFlyer": {
+  "id": "flyer",
+  "own": [
+   {
+    "s": "flyerSpeed",
+    "c": "s",
+    "t": "int",
+    "def": 100,
+    "min": 50,
+    "max": 160,
+    "by": 100
+   },
+   {
+    "s": "flyerOver",
+    "c": "v",
+    "t": "enum",
+    "def": "Coast",
+    "options": [
+     "Coast",
+     "Peaks",
+     "Night town"
+    ]
+   }
+  ]
+ },
+ "secretDoor": {
+  "id": "door",
+  "own": [
+   {
+    "s": "doorMetal",
+    "c": "m",
+    "t": "enum",
+    "def": "Bronze",
+    "options": [
+     "Bronze",
+     "Steel",
+     "Rose"
+    ]
+   }
+  ]
+ },
+ "lightHockey": {
+  "id": "hockey",
+  "own": [
+   {
+    "s": "hockeySpeed",
+    "c": "s",
+    "t": "int",
+    "def": 100,
+    "min": 70,
+    "max": 160,
+    "by": 100
+   }
+  ]
+ },
+ "towerOfUs": {
+  "id": "tower",
+  "own": [
+   {
+    "s": "towerSwing",
+    "c": "s",
+    "t": "int",
+    "def": 100,
+    "min": 60,
+    "max": 180,
+    "by": 100
+   }
+  ]
+ },
+ "laserLine": {
+  "id": "laser",
+  "own": [
+   {
+    "s": "laserLight",
+    "c": "c",
+    "t": "enum",
+    "def": "Red",
+    "options": [
+     "Red",
+     "Green",
+     "Blue"
+    ]
+   }
+  ]
+ },
  "doorClock": {
   "id": "race",
   "own": [
@@ -1198,6 +1322,131 @@ export const LIVE = {
     "min": 100,
     "max": 160,
     "by": 100
+   }
+  ]
+ },
+ "fitFilm": {
+  "id": "fit",
+  "own": [
+   {
+    "s": "fitShine",
+    "c": "f",
+    "t": "enum",
+    "def": "Ikat",
+    "options": [
+     "Silk",
+     "Denim",
+     "Brocade",
+     "Sequins",
+     "Ikat",
+     "Velvet"
+    ]
+   },
+   {
+    "s": "fitLine",
+    "c": "n",
+    "t": "int",
+    "def": 0,
+    "min": -20,
+    "max": 20,
+    "by": 1
+   },
+   {
+    "s": "fitSize",
+    "c": "z",
+    "t": "int",
+    "def": 100,
+    "min": 50,
+    "max": 200,
+    "by": 100
+   }
+  ]
+ },
+ "clothTouch": {
+  "id": "cloth",
+  "own": [
+   {
+    "s": "clothShine",
+    "c": "f",
+    "t": "enum",
+    "def": "Ikat",
+    "options": [
+     "Silk",
+     "Denim",
+     "Brocade",
+     "Sequins",
+     "Ikat",
+     "Velvet"
+    ]
+   },
+   {
+    "s": "clothSize",
+    "c": "z",
+    "t": "int",
+    "def": 100,
+    "min": 50,
+    "max": 200,
+    "by": 100
+   }
+  ]
+ },
+ "jewelLight": {
+  "id": "jewel",
+  "own": [
+   {
+    "s": "jewelTurn",
+    "c": "sp",
+    "t": "int",
+    "def": 25,
+    "min": 0,
+    "max": 150,
+    "by": 100
+   }
+  ]
+ },
+ "livingWindow": {
+  "id": "window9",
+  "own": [
+   {
+    "s": "windowSign",
+    "c": "c",
+    "t": "enum",
+    "def": "Pink",
+    "options": [
+     "Pink",
+     "Amber",
+     "Ice"
+    ]
+   }
+  ]
+ },
+ "playableAd": {
+  "id": "playad",
+  "own": [
+   {
+    "s": "playadRub",
+    "c": "n",
+    "t": "int",
+    "def": 100,
+    "min": 50,
+    "max": 150,
+    "by": 100
+   }
+  ]
+ },
+ "dropCurtain": {
+  "id": "curtain",
+  "own": [
+   {
+    "s": "curtainColour",
+    "c": "c",
+    "t": "enum",
+    "def": "Red",
+    "options": [
+     "Red",
+     "Blue",
+     "Green"
+    ]
    }
   ]
  },
@@ -2119,6 +2368,142 @@ export const LIVE = {
     "c": "f",
     "t": "bool",
     "def": true
+   }
+  ]
+ },
+ "callWindow": {
+  "id": "window1",
+  "own": [
+   {
+    "s": "windowFog",
+    "c": "f",
+    "t": "int",
+    "def": 100,
+    "min": 0,
+    "max": 300,
+    "by": 100
+   }
+  ]
+ },
+ "callStage": {
+  "id": "callset",
+  "own": [
+   {
+    "s": "stageFilm",
+    "c": "g",
+    "t": "enum",
+    "def": "Night train",
+    "options": [
+     "Night train",
+     "First light",
+     "Old studio"
+    ]
+   },
+   {
+    "s": "stageSecs",
+    "c": "s",
+    "t": "int",
+    "def": 6,
+    "min": 3,
+    "max": 20,
+    "by": 1
+   }
+  ]
+ },
+ "streetStage": {
+  "id": "streetst",
+  "own": [
+   {
+    "s": "streetFade",
+    "c": "f",
+    "t": "int",
+    "def": 100,
+    "min": 20,
+    "max": 200,
+    "by": 100
+   }
+  ]
+ },
+ "walkHome": {
+  "id": "walk",
+  "own": [
+   {
+    "s": "walkFriends",
+    "c": "k",
+    "t": "int",
+    "def": 4,
+    "min": 2,
+    "max": 5,
+    "by": 1
+   },
+   {
+    "s": "walkAskSecs",
+    "c": "a",
+    "t": "int",
+    "def": 15,
+    "min": 10,
+    "max": 60,
+    "by": 1
+   },
+   {
+    "s": "walkLostSecs",
+    "c": "l",
+    "t": "int",
+    "def": 90,
+    "min": 60,
+    "max": 300,
+    "by": 1
+   },
+   {
+    "s": "walkRestSecs",
+    "c": "r",
+    "t": "int",
+    "def": 120,
+    "min": 30,
+    "max": 600,
+    "by": 1
+   }
+  ]
+ },
+ "fanRiver": {
+  "id": "river9",
+  "own": [
+   {
+    "s": "fanLights",
+    "c": "n",
+    "t": "int",
+    "def": 420,
+    "min": 150,
+    "max": 600,
+    "by": 1
+   }
+  ]
+ },
+ "skillReel": {
+  "id": "skill",
+  "own": [
+   {
+    "s": "reelSecs",
+    "c": "s",
+    "t": "int",
+    "def": 3,
+    "min": 2,
+    "max": 6,
+    "by": 1
+   }
+  ]
+ },
+ "roomKey": {
+  "id": "roomkey",
+  "own": [
+   {
+    "s": "keyHour",
+    "c": "hr",
+    "t": "int",
+    "def": 186,
+    "min": 60,
+    "max": 235,
+    "by": 10
    }
   ]
  }

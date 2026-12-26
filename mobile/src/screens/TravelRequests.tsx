@@ -17,6 +17,7 @@ import { parcelPhoto } from '../lift/LiftProof';
 import { mediaUri } from '../lib/mediaUri';
 import { kindWord, lateToCancel, stateWord, type Deposit, type Hand, type Req } from '../lib/mobility';
 import { Pics } from './Stays';
+import { RoomKeyDoor } from '../components/engines/live27/city';
 
 const K = 'app.screens.TravelRequests.';
 const failed = (e: any) => e?.message ?? $t(K + 'failed', "That didn't work. Try again.");
@@ -62,6 +63,7 @@ function One({ id, navigation }: { id: string; navigation: any }) {
       <Text style={[T.small, { color: C.inkSoft, marginTop: S.sm }]}>{shop ? r.with ?? $t(K + 'gone', 'This person left LoopVib') : r.shop.name}</Text>{r.note ? <Text style={T.small}>{r.note}</Text> : null}
       {r.place ? <Btn small kind="ghost" icon="pin" title={r.place.area} style={{ alignSelf: 'flex-start', marginTop: S.sm }} onPress={() => openMapApp({ lat: r.place!.lat, lng: r.place!.lng, name: r.what })} /> : null}
       {!shop ? <Btn small kind="ghost" title={$t(K + 'open_shop', 'Open the business')} style={{ alignSelf: 'flex-start', marginTop: S.sm }} onPress={() => navigation.navigate('CompanyPage', { id: r.shop.id })} /> : null}</Card>
+    <RoomKeyDoor r={r} />
     {r.code ? <Card><ShowCode code={r.code} /><Text style={[T.small, { textAlign: 'center' }]}>{$t(K + 'code', 'Show this code only when you are there.')}</Text></Card> : null}
     {can('yes') ? <Btn title={$t(K + 'say_yes', 'Say yes')} disabled={busy} onPress={() => go('yes')} style={{ marginBottom: S.sm }} /> : null}
     {first ? <Text style={[T.body, { marginBottom: S.sm }]}>{$t(K + 'first', 'First write down how the vehicle is handed over. Then ask for the code.')}</Text> : null}

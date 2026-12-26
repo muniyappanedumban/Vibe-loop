@@ -10,6 +10,7 @@ import { call } from '../lib/api';
 import { useConfig, t as $t } from '../lib/config';
 import { useSkyline } from '../theme/skylineHooks';
 import { RajiCrewMore, moreTabs } from './RajiCrewMore';
+import { RajiLinesLeft } from './RajiMind';
 
 type Step = { do: 'research' | 'shop' | 'draft' | 'remind' | 'plan'; arg: string };
 type Skill = { id: string; name: string; steps: Step[]; by?: string };
@@ -23,7 +24,7 @@ function useSky() { const s = useSkyline('glow'); return { accent: s?.c.accent ?
 const tr = (k: string, d: string) => $t(`app.screens.RajiCrew.${k}`, d);
 
 export function RajiCrewEntry({ navigation }: { navigation: any }) {
-  const on = useConfig(x => F(x).rji === true && (F(x).rajiSkills === true || F(x).rajiCrew === true || F(x).rajiLoopResearch === true || F(x).rajiReplyDrafts === true || (F(x).rajiPriceWatch === true && F(x).priceHistory === true)));
+  const on = useConfig(x => F(x).rji === true && (F(x).rajiSkills === true || F(x).rajiCrew === true || F(x).rajiLoopResearch === true || F(x).rajiReplyDrafts === true || (F(x).rajiPriceWatch === true && F(x).priceHistory === true) || F(x).rajiPlan === true || F(x).rajiTopicLines === true));
   return on ? <Row title={tr('title', 'Skills and crew')} sub={tr('entry', 'Ready skills, helpers that work together, research on LoopVib')} onPress={() => navigation.navigate('RajiCrew')} /> : null;
 }
 
@@ -37,7 +38,8 @@ export function RajiCrew({ route }: any = {}) {
   const [q, setQ] = useState(''); const [found, setFound] = useState<Found | null>(null);
   const load = useCallback(() => { setErr(null); if (f.rajiSkills === true) call<Lib>('GET', '/raji/skills').then(setLib).catch(e => setErr(e?.message ?? tr('no_load', 'Could not load'))); }, [f.rajiSkills]);
   useEffect(load, [load]);
-  if (!tabs.length) return <Screen><Header title={tr('title', 'Skills and crew')} /><Text style={T.small}>{tr('off', 'This is not available right now.')}</Text></Screen>;
+  const asked = route?.params?.tab; useEffect(() => { if (tabs.some(t => t[0] === asked)) setTab(asked); }, [asked, route?.params?.wish]);      // opened again from the chat with another plan
+  if (!tabs.length) return <Screen><Header title={tr('title', 'Skills and crew')} /><Text style={T.small}>{tr('off', 'This is not available right now.')}</Text><RajiLinesLeft k={k} /></Screen>;
   const run = (p: Promise<unknown>) => { setBusy(true); p.catch(e => show(e?.message ?? tr('fail', 'That did not work. Try again.'))).finally(() => setBusy(false)); };
   const act = (d: string) => lib?.actions?.[d] ?? d;
   const runSkill = (steps: Step[]) => run(call<{ steps: Ran[] }>('POST', '/raji/skills/run', { steps }).then(r => setRan(r.steps)));
@@ -45,7 +47,7 @@ export function RajiCrew({ route }: any = {}) {
     right={mine ? <Btn small kind="ghost" title={tr('remove', 'Remove')} onPress={() => run(call('DELETE', `/raji/skills/${s.id}`).then(load))} /> : undefined} />;
   return <Screen>
     <Header title={tr('title', 'Skills and crew')} sub={tr('sub', 'RAJI finds, writes and plans. You tap to send.')} />
-    <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>{tabs.map(([id, name]) => <Chip key={id} label={name} active={tab === id} onPress={() => setTab(id)} />)}</View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>{tabs.map(([id, name]) => <Chip key={id} label={name} active={tab === id} onPress={() => setTab(id)} />)}</View>
 
     {tab === 'skills' ? <>
       <LoadState loading={!lib && !err} err={err} onRetry={load} />
@@ -81,7 +83,8 @@ export function RajiCrew({ route }: any = {}) {
       {found ? <><Text style={[T.tiny, { color: k.soft, marginTop: 8 }]}>{found.found} {tr('open', 'open shops found')} · {found.rankedBy}</Text>
         {found.items.map((x, i) => <Row key={x.storeId} title={`${i + 1} · ${x.name}`} sub={`${x.town}${x.stars ? ` · ${x.stars} ${tr('stars', 'stars')}` : ''} · ${x.sold} ${tr('sold', 'sold')}`} />)}</> : null}
     </Card> : null}
-    <RajiCrewMore tab={tab} kit={{ f, k, busy, run, show, mine: lib?.mine ?? [], reload: load }} />
+    <RajiCrewMore key={`${tab}|${route?.params?.wish ?? ''}`} tab={tab} start={route?.params} kit={{ f, k, busy, run, show, mine: lib?.mine ?? [], reload: load }} />
+    <RajiLinesLeft k={k} />
     {toast}
   </Screen>;
 }

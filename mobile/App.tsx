@@ -1,4 +1,6 @@
 import { DialogHost } from './src/components/Dialog';
+import { pageMove } from './src/theme/festivalLook';
+import { wornFestival } from './src/theme/festivalWear';
 import { noteOpened, loadOpened } from './src/lib/recentOpened';
 import { LeaveDialog } from './src/components/LeaveDialog';
 import { onePageBack } from './src/lib/onePageBack';
@@ -68,6 +70,7 @@ import { LinkSheetHost } from './src/components/LinkSheet';
 import { LiveShareHost } from './src/chat/LiveLocation';   // live location in a chat (liveLocation OFF): the bar while one shares
 import { DriverPlaceHost } from './src/shop/DriverScreens';
 import { HelpHost } from './src/screens/HelpNow';
+import { WalkHost } from './src/components/engines/live27/cityWalk';
 import { RingHost } from './src/shop/Ring';
 import { KeyHost } from './src/chat/MoreChat';
 import { PromoSlot } from './src/components/PromoSlot';
@@ -224,6 +227,7 @@ import { SpinMake } from './src/engines/Spin';
 import { MistMap } from './src/engines/Mist';
 import { EditedSigns } from './src/engines/EditedSigns';
 import { CrossPost, CrossInbox, CreditAsks, ShopWords, WaButton, PostTimes } from './src/ideas/Post';
+import { CrossNumbers, CrossRivals } from './src/ideas/CrossMore';
 import { GroupPlan } from './src/ideas/GroupPlan';
 import { VoiceMode } from './src/ideas/VoiceMode';
 import { DropSeries } from './src/screens/DropSeries';   // L850 (dropSeries, OFF)
@@ -284,7 +288,7 @@ const STACK: Record<string, React.ComponentType<any>> = {
   AdsMore: adsScreens.AdsMore, AdsCreatives: adsScreens.AdsCreatives, AdsReports: adsScreens.AdsReports, AdsLibrary: adsScreens.AdsLibrary, AdsAi: adsScreens.AdsAi, AdsLearn: adsScreens.AdsLearn, AdsNotifications: adsScreens.AdsNotifications,
   HushSettings: needs('hushSettings', Hush.HushSettings), HushProfile: needs('hushSettings', Hush.HushProfile), HushPrivacy: needs('hushSettings', Hush.HushPrivacy), HushBlocked: needs('hushSettings', Hush.HushBlocked), HushNotifications: needs('hushSettings', Hush.HushNotifications), HushChats: needs('hushSettings', Hush.HushChats), HushArchive: needs('hushSettings', Hush.HushArchive), HushCalls: needs('hushSettings', Hush.HushCalls), HushSecurity: needs('hushSettings', Hush.HushSecurity), HushStorage: needs('hushSettings', Hush.HushStorage), HushAbout: needs('hushSettings', Hush.HushAbout), HushVault, BlinkChain, WatchParty, Personas, Drafts,
   MyAvatar: needs('myAvatar', MyAvatar), KolamMaker: needs('kolamMaker', KolamMaker), BeatMaker: needs('beatMaker', BeatMaker), FairDraw: needs('fairDraw', FairDraw), GameMaker: needs('gameMaker', GameMaker), StreetIssues: needs('streetIssues', StreetIssues), TownWall: needs('townWall', TownWall), KnowIt: needs('knowIt', KnowIt), HandWrite: needs('handWrite', HandWrite), NearChat: needs('nearbyMesh', NearChat), LiveWall: needs('liveWallpaper', LiveWall), PoseCoach: needs('poseCoach', PoseCoach), CalmSounds: needs('calmSounds', CalmSounds), MathSteps: needs('mathSteps', MathSteps), SwaraTutor: needs('swaraTutor', SwaraTutor), SoundAlert: needs('soundAlert', SoundAlert), StudyDecks: needs('deckShare', StudyDecks), StarMap: needs('starMap', StarMap), MakeSpace: needs('spaceSaver', MakeSpace), PhotoColours: needs('photoColours', PhotoColours), SpinMake: needs('spinView', SpinMake), MistMap: needs('exploreFog', MistMap), EditedSigns: needs('editedSigns', EditedSigns), PictureWords: needs('pictureWords', PictureWords), Handy: needs('handy', HandyHome), HandyAnswer: needs('handy', HandyAnswer),   // Handy answers: all of them, and one
-  TownAsk: needs('askTown', TownAsk), NearNow: needs('nearNow', NearNow), CartHere: needs('cartHere', CartHere), AreaCuts: needs('areaCuts', AreaCuts), BloodHelp: needs('bloodHelp', BloodHelp), GroupPlan: needs('chatPlan', GroupPlan), ElderCare: needs('elderCare', ElderCare), StoryBook: needs('storyBook', StoryBook), SkillPairs: needs('skillPairs', SkillPairs), CapsulePair: needs('capsulePair', CapsulePair), CrossPost: needs('crossPost', CrossPost), CrossInbox: needs('crossInbox', CrossInbox), CreditAsks: needs('creditRepost', CreditAsks), ShopWords: needs('shopWords', ShopWords), WaButton: needs('waTaps', WaButton), PostTimes: needs('bestTime', PostTimes), VoiceMode: needs('voiceMode', VoiceMode),   // owner 26 Dec: 21 new features (each OFF)
+  TownAsk: needs('askTown', TownAsk), NearNow: needs('nearNow', NearNow), CartHere: needs('cartHere', CartHere), AreaCuts: needs('areaCuts', AreaCuts), BloodHelp: needs('bloodHelp', BloodHelp), GroupPlan: needs('chatPlan', GroupPlan), ElderCare: needs('elderCare', ElderCare), StoryBook: needs('storyBook', StoryBook), SkillPairs: needs('skillPairs', SkillPairs), CapsulePair: needs('capsulePair', CapsulePair), CrossPost: needs('crossPost', CrossPost), CrossNumbers: needs('crossNumbers', CrossNumbers), CrossRivals: needs('crossRivals', CrossRivals), CrossInbox: needs('crossInbox', CrossInbox), CreditAsks: needs('creditRepost', CreditAsks), ShopWords: needs('shopWords', ShopWords), WaButton: needs('waTaps', WaButton), PostTimes: needs('bestTime', PostTimes), VoiceMode: needs('voiceMode', VoiceMode),   // owner 26 Dec: 21 new features (each OFF)
   ProfessionDocs: needs('professionPlans', ProfessionDocs),   // audit #37 (professionPlans + trust, OFF)
   PublishPreview: needs('publishRules', PublishPreview),   // R187 s18: per-destination preview (publishRules, OFF)
   PastAnnouncements: needs('pastAnnouncements', PastAnnouncements), SendFeedback: needs('feedbackAnytime', SendFeedback),   // 26 Dec UX gaps 10 and 12 (both OFF)
@@ -466,7 +470,7 @@ export default function App() {
       <NavigationContainer key={rootKey(uiLang, lookV)} initialState={lookState.current} ref={navRef} onReady={() => { onReady(); trackRoute(); }} onStateChange={trackRoute} documentTitle={{ enabled: false }} theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.bg } }}>
         <ShareInbox go={(r, p) => { if (navRef.isReady()) navRef.navigate(r, p); }} />
         {/* a row (RAJI may stand beside the page): the column is centred by the row. alignSelf 'center' centres up and down here and took the page's whole height away on a computer */}<HandyRoot go={p => { if (navRef.isReady()) (navRef as any).navigate(p); }}><View style={{ flex: 1, flexDirection: 'row', justifyContent: 'center' }}><View style={[{ flex: 1, minWidth: 0 }, col && { width: '100%', maxWidth: WEB_COL, paddingTop: vsp(12), overflow: 'hidden' }]}>
-        <Stack.Navigator UNSTABLE_router={onePageBack as any} initialRouteName={initial} screenLayout={desk ? ({ children, route, navigation }: any) => (DESK_HOME.has(route.name) ? children : <DeskPage navigation={navigation} wide={route.name === 'ChatRoom' || /^Shop(Home|Search|Product|Compare)$/.test(route.name)}>{children}</DeskPage>) : undefined} screenOptions={{ headerShown: false, freezeOnBlur: true, contentStyle: { backgroundColor: C.bg }, animation: reduceMotion() ? 'none' : 'slide_from_right' }}>
+        <Stack.Navigator UNSTABLE_router={onePageBack as any} initialRouteName={initial} screenLayout={desk ? ({ children, route, navigation }: any) => (DESK_HOME.has(route.name) ? children : <DeskPage navigation={navigation} wide={route.name === 'ChatRoom' || /^Shop(Home|Search|Product|Compare)$/.test(route.name)}>{children}</DeskPage>) : undefined} screenOptions={{ headerShown: false, freezeOnBlur: true, contentStyle: { backgroundColor: C.bg }, animation: pageMove(wornFestival(), reduceMotion()) }}>
           <Stack.Screen name="Onboarding" component={Onboarding} />
           <Stack.Screen name="SignIn" component={SignIn} />
           <Stack.Screen name="AccountRecovery" component={AccountRecovery} />
@@ -489,7 +493,7 @@ export default function App() {
       <KindNudge /><LowBatteryHost /><LightSignalHost /><PictureWordsHost /><HomeWidgetHost /><ButtonTipHost />
       <BlockedPost navigate={(r, p) => { try { (navRef as any).navigate(r, p); } catch {} }} />
       <AnnouncementHost />
-      <LiveShareHost /><DriverPlaceHost /><HelpHost navRef={navRef} /><RingHost navRef={navRef} /><KeyHost />
+      <LiveShareHost /><DriverPlaceHost /><HelpHost navRef={navRef} /><WalkHost navRef={navRef} /><RingHost navRef={navRef} /><KeyHost />
       <InAppHost />
       <LinkSheetHost />
       <FlashHost />

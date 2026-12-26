@@ -1,5 +1,6 @@
 // RAJI: the few places of one answer as numbered pins on the admin's map background. The numbers match the list under it.
 // No background chosen by the admin: nothing is drawn, the list stays. The person's own position is never drawn.
+import { inkOn } from '../lib/contrast';
 import { vfs, vsp } from '../theme/tokens';
 import React, { useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
@@ -19,7 +20,7 @@ export function PlacesMap({ at, km, places, dots, bg, onOpen }: { at: At; km: nu
       {w ? places.map((p, i) => { const a = pinAt(p, at, z, w, H);
         return <Pressable key={p.id} onPress={() => onOpen(p)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`${i + 1}. ${p.name}`}
           style={{ position: 'absolute', left: a.left - PIN / 2, top: a.top - PIN / 2, width: PIN, height: PIN, borderRadius: PIN / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: C.violet, borderWidth: 2, borderColor: '#fff' }}>
-          <Text style={{ color: '#fff', fontWeight: '800', fontSize: vfs(13) }}>{i + 1}</Text></Pressable>; }) : null}
+          <Text style={{ color: inkOn(C.violet), fontWeight: '800', fontSize: vfs(13) }}>{i + 1}</Text></Pressable>; }) : null}
       {bg.credit ? <Text style={{ position: 'absolute', left: 6, bottom: 4, fontSize: vfs(10), color: C.ink, backgroundColor: C.surface + 'CC', paddingHorizontal: vsp(4), borderRadius: 4 }}>{bg.credit}</Text> : null}
     </View>
   );

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
+import { OwnPlaces } from './OutsideParts';
 
 type Row = { code: string; name: string; native: string; by?: string; at?: string; abilities: Record<string, { there: boolean; what: string; checked: boolean }> };
 type Doc = { onlyChecked: boolean; abilities: string[]; rows: Row[]; engines: { part: string; name: string; licence: string; note: string; there: boolean }[]; note: string };
@@ -28,5 +29,6 @@ export default function RjiLanguagesCard() {
           <td>{r.by ? `${r.by}, ${r.at}` : 'Nobody yet'}</td></tr>)}</tbody></table></div></Card>
     <Card title="Speech, translation and model programs"><div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr><th>For</th><th>Program</th><th>Licence</th><th>On this server</th></tr></thead><tbody>
       {d.engines.map(e => <tr key={e.part}><td>{NAMES[e.part] ?? e.part}</td><td>{e.name}</td><td>{e.licence} <span className="muted">{e.note}</span></td><td><Pill tone={e.there ? 'mint' : 'amber'}>{e.there ? 'there' : 'not there'}</Pill></td></tr>)}</tbody></table></div></Card>
+    <OwnPlaces />
   </>;
 }

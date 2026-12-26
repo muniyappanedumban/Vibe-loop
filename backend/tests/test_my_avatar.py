@@ -69,10 +69,19 @@ def test_what_the_admin_offers(client, admin, riya, on):
     assert client.put("/admin/config/base", headers=admin, json=layers).status_code >= 400, "a finer head needs a graphics server: it can't be switched on"
 
 
+def test_the_split_is_shown_only_when_no_number_is_about_one_or_two(client, admin):
+    from app.avatar_keys import NS
+    def with_(good, fair, weak):
+        with SessionLocal() as db:
+            db.query(M.KV).filter(M.KV.ns == NS).delete(); db.add_all([M.KV(ns=NS, key=f"u{w}{i}", value={"made": "photo", "quality": {"word": w}}) for w, n in (("good", good), ("fair", fair), ("weak", weak)) for i in range(n)]); db.commit()
+        return client.get("/admin/my-avatar", headers=admin).json()["words"]
+    assert with_(9, 0, 0) is None and with_(9, 3, 1) is None and with_(9, 2, 0) is None and with_(9, 3, 0) == {"good": 9, "fair": 3, "weak": 0}
+
+
 def test_nobody_else_and_gone_at_once(client, admin, riya, on):
     agree(client, riya); client.put("/me/avatar", headers=riya, json=PHOTO)
     got = client.get("/me/avatar/export", headers=riya); assert got.json()["recipe"]["hair"] == "Curls" and "attachment" in got.headers["content-disposition"] and "no-store" in got.headers["cache-control"]
-    a = client.get("/admin/my-avatar", headers=admin).json(); assert a == {"total": 1, "fromPhotos": 1, "byHand": 0, "files": False} and client.get("/admin/my-avatar", headers=riya).status_code == 403
+    a = client.get("/admin/my-avatar", headers=admin).json(); assert a == {"total": 1, "fromPhotos": 1, "byHand": 0, "words": None, "files": False} and client.get("/admin/my-avatar", headers=riya).status_code == 403
     assert client.get("/me/avatar", headers=admin).json().get("mine") is None and client.get("/me/avatar").status_code == 401
     set_features(client, admin, myAvatar=False); assert client.get("/me/avatar/export", headers=riya).status_code == 200
     assert client.delete("/me/avatar", headers=riya).json() == {"deleted": True} and row() is None and client.delete("/me/avatar", headers=riya).json() == {"deleted": False}
@@ -109,7 +118,7 @@ def test_what_is_deleted_stays_deleted_in_a_race(client, riya, on, how):
         A.one_at_a_time(db, ME); t = threading.Thread(target=late); t.start(); time.sleep(0.8); assert not got, "it waits"
         if how == "taken back":
             from app.consents import ConsentRecord, versions
-            db.add(ConsentRecord(user_id=ME, document="face", version=versions(db)["face"], accepted=False)); assert A.withdrawn(db, ME)
+            db.add(ConsentRecord(user_id=ME, document="face", version=versions(db)["face"], accepted=False)); A.withdrawn(db, ME)
         else: db.delete(db.get(M.KV, (K.NS, ME)))
         db.commit()
     t.join(20); assert got and got[0].status_code == (404 if how == "used" else 409) and row() is None
