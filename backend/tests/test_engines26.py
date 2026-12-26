@@ -63,7 +63,7 @@ def test_a_notice_never_shows_the_code_of_a_card(key, text, says):
 
 def test_a_person_may_put_each_engine_away(client, riya, admin, under):
     u1 = login(client, "u1@demo.vibeloop.app"); assert client.put("/me/extensions/beatMaker", headers=riya, json={"on": False}).status_code == 404      # the page with the own switches is itself a part the admin opens
-    for k in ("extensions", *E.NEW_KEYS): switch(client, admin, k)
+    for k in ("extensions", "safeSearch", "moodSearch", *E.NEW_KEYS): switch(client, admin, k)
     for k in E.NEW_KEYS:
         r = client.put(f"/me/extensions/{k}", headers=riya, json={"on": False}); assert r.status_code == 200, (k, r.text)
         assert mine(client, riya, k) is False and mine(client, u1, k) is True, k      # only for this person

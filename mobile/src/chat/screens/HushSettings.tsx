@@ -135,7 +135,7 @@ export function HushSettings({ navigation, route }: any) {
         <CRow icon="ghost" title={$t("app.chat.screens.HushSettings.privacy", "Privacy")} sub={$t("app.chat.screens.HushSettings.who_can_whisper_you_last_seen_ghost_hour", "Who can message you, last seen, ghost hours, receipts")} onPress={go('HushPrivacy')} />
         <CRow icon="lock" title={$t("app.chat.screens.HushSettings.screenshot_protection", "Screenshot protection")} sub={$t("app.chat.screens.HushSettings.block_screenshots_in_chats_where_your_ph", "Block screenshots in chats, where your phone allows it")} onPress={go('ScreenProtection')} />
         <CRow icon="shield" title={$t("app.chat.screens.HushSettings.privacy_checkup", "Privacy checkup")} sub={$t("app.chat.screens.HushSettings.six_quick_checks_with_one_tap_fixes", "Six quick checks with one-tap fixes")} onPress={go('PrivacyCheckup')} />
-        <CRow icon="shield" title={$t("app.chat.screens.HushSettings.blocked", "Blocked")} sub={st ? `${st.blocked} blocked` : 'People you blocked'} onPress={go('HushBlocked')} />
+        <CRow icon="shield" title={$t("app.chat.screens.HushSettings.blocked", "Blocked")} sub={st ? `${st.blocked} blocked` : 'People you blocked'} onPress={() => navigation.navigate('MutedAndBlocked', { module: 'hush' })} />
         <CRow icon="bell" title={$t("app.chat.screens.HushSettings.notifications", "Notifications")} sub={st?.quietHours.on ? `Quiet hours ${st.quietHours.from}:00–${st.quietHours.to}:00` : 'Notifications, groups, calls, moods'} onPress={go('HushNotifications')} />
         <CRow icon="chats" title={$t("app.chat.screens.HushSettings.chats", "Chats")} sub={$t("app.chat.screens.HushSettings.fade_timer_bubbles_font_size_downloads", "Fade timer, bubbles, font size, downloads")} onPress={go('HushChats')} />
         <CRow icon="folder" title={$t("app.chat.screens.HushSettings.archive", "Archive")} sub={st ? `${st.archived} archived` : 'Archived chats'} onPress={go('HushArchive')} />
@@ -241,7 +241,7 @@ export function HushPrivacy({ navigation }: any) {
         {p ? <CRow icon="ghost" title={$t("app.chat.screens.HushSettings.hidden_identity", "Hidden identity")} sub={$t("app.chat.screens.HushSettings.only_friends_with_your_exact_id_find_you", "Only friends with your exact @ID find you")} right={<CToggle value={!!p?.hidden} onChange={v => save({ hidden: v })} label={$t("app.chat.screens.HushSettings.hidden_identity", "Hidden identity")} />} /> : null}
       </CCard>
       {growthOn ? <CCard style={{ marginTop: 12 }}><CRow icon="star" title={$t("app.chat.screens.HushSettings.creator_tools", "Creator tools")} sub={$t("app.chat.screens.HushSettings.guides_and_channel_analytics_the_admin_t", "Guides and channel analytics the admin turned on for Hush")} onPress={() => navigation.navigate('CreatorGrowth', { mode: 'hush' })} /></CCard> : null}
-      <CCard style={{ marginTop: 12 }}><Ev motionKey="both.r132_safety_block_done" kind="pop" when={st.blocked > 0} trigger={st.blocked}><CRow icon="shield" title={$t("app.chat.screens.HushSettings.blocked", "Blocked")} sub={`${st.blocked} blocked`} onPress={() => navigation.navigate('HushBlocked')} /></Ev></CCard>
+      <CCard style={{ marginTop: 12 }}><Ev motionKey="both.r132_safety_block_done" kind="pop" when={st.blocked > 0} trigger={st.blocked}><CRow icon="shield" title={$t("app.chat.screens.HushSettings.blocked", "Blocked")} sub={`${st.blocked} blocked`} onPress={() => navigation.navigate('MutedAndBlocked', { module: 'hush' })} /></Ev></CCard>
     </CScreen>{toast}{t1}</View>
   );
 }

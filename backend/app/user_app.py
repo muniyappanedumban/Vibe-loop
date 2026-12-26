@@ -10,6 +10,7 @@ from .engines27 import SETTINGS as _LIVE
 
 FEED_TABS = ["forYou", "circle", "trending", "fresh", "mood", "interests"]
 LEGACY_TABS = {"following": "circle", "nearby": "trending"}  # names saved by older admin builds
+FEELS = ["f_obsessed", "f_iconic", "f_crying", "f_calm", "f_unreal"]   # a like with a feeling (features.fiveFeels, OFF); the same row of the same table, so the number of likes stays one number
 REACTIONS = ["heart", "fire", "laugh", "touch", "clap", "boom"]   # the app's own six (mobile lib/vibemoji.ts)
 OLD_REACTIONS = {"wow", "sad", "hundred", "sparkle"}      # a list saved with one of these is from when the setting did nothing: it counts as all on
 LENSES = sorted(LENS_KEYS)

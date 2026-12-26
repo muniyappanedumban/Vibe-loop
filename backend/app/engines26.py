@@ -43,6 +43,12 @@ ENGINES = [
     ("liveWallpaper", "both", "normal", [], "Live wallpaper", "The home screen follows the time of day: the sky, an own photo or an own video. Moves on Android; a picture to save elsewhere."),
     ("buttonTips", "both", "normal", [], "Names of buttons", "A button with only a picture says its name: when the mouse rests on it, or when it is held on a phone. Buttons also answer the mouse."),
     ("knowIt", "both", "normal", [], "Know it", "Point the camera at a bird, a plant, an insect or a thing and read its name. It can be wrong. The picture stays on the phone."),
+    # the new app look the owner sent on 26 Dec 2026 (steps 57 and 59), tab vibeloop14
+    ("dayArc", "glow", "normal", [], "Day arc", "Stories of the last 24 hours stand on a ring at the hour they were posted. Pull the sun to move through the day. The same people see them."),
+    ("loopPrint", "glow", "normal", [], "Loop print and My card", "Each @name draws its own pattern: behind a profile without a cover picture, and on My card (switch Share profile card) to save as a picture."),
+    ("fiveFeels", "glow", "normal", [], "Five feelings", "A like as before; held a moment it offers Obsessed, Iconic, Crying, Calm and Unreal. The number of likes stays one number."),
+    ("moodWheel", "glow", "normal", ["moodSearch"], "Mood wheel in search", "The moods of the search page as a ring to turn. It shows posts of that mood and who made them. Needs the switch Search by mood."),
+    ("friendRings", "hush", "normal", [], "Friend rings", "A ring round each friend over the chat list closes when both wrote on the same day. Nothing is lost when it stays open."),
 ]
 NEW_KEYS = [e[0] for e in ENGINES]
 META_ROWS = {e[0]: (e[1], "vibeloop9", e[2], e[3]) for e in ENGINES}
@@ -62,7 +68,7 @@ GIVEN = {"fairdraw": (["=by"], ("prize", "ends", "at", "state")), "fairdrawin": 
 LEFT = {"how many street reports and wall tiles they made today, and who put a tile on a wall that is still open (a colour and a place on the picture)": "streetday wallday walltile",
         "how many study cards and sums they did today, the short code of the hidden mark (it only says that a picture is theirs) and the words the server read off their pictures (they stand under the post)": "studyday mathsphoto pichand picwords picnone"}
 # The numbers the admin may change (user_app.py, Admin -> App settings): path, section, words, usual, least, most
-LIMITS = [("limits.fairDrawDays", "glow", "Free draws: longest time a draw runs (days)", 14, 1, 60), ("limits.fairDrawMost", "glow", "Free draws: most people in one draw", 5000, 10, 100_000), ("limits.fairDrawOpen", "glow", "Free draws: how many one person runs at a time", 2, 1, 20),
+LIMITS = [("limits.dayArcPeople", "glow", "Day arc: most people on the ring (the others stay in the row)", 8, 2, 12), ("limits.fairDrawDays", "glow", "Free draws: longest time a draw runs (days)", 14, 1, 60), ("limits.fairDrawMost", "glow", "Free draws: most people in one draw", 5000, 10, 100_000), ("limits.fairDrawOpen", "glow", "Free draws: how many one person runs at a time", 2, 1, 20),
           ("limits.fairQueueMost", "global", "Waiting room: most people in one line", 20_000, 10, 500_000), ("limits.fairQueueAgeHours", "global", "Waiting room: how old an account must be (hours)", 24, 0, 720), ("limits.stockWarnDays", "global", "Stock forecast: how many days ahead a store is told", 10, 2, 30),
           ("limits.streetDay", "global", "Street problems: reports one person can make in a day", 5, 1, 50), ("limits.streetFixedFrom", "global", "Street problems: how many people must say it is repaired", 3, 1, 50), ("limits.wallTilesDay", "glow", "Town wall: tiles for each person in a day", 10, 1, 500),
           ("limits.madeGames", "global", "Game maker: games one person can keep", 20, 1, 200),
@@ -77,7 +83,7 @@ LIMITS = [("limits.fairDrawDays", "glow", "Free draws: longest time a draw runs 
           ("limits.nearbyKb", "hush", "Nearby chat: largest picture (KB, 0 = no pictures)", 300, 0, 2000), ("limits.wallFps", "global", "Live wallpaper: moves per second (0 = stands still)", 12, 0, 30), ("limits.wallMb", "global", "Live wallpaper: largest own video (MB)", 60, 5, 200), ("limits.writeLetters", "global", "Write by hand: longest text (letters)", 300, 50, 2000)]
 _E = "defaults.engines."
 # What the admin may choose for them, same page: path, section, words, type, usual, options
-CHOICES = [(_E + "snapStrength", "global", "Clean shapes: how easily a drawn line becomes a clean shape", "enum", "middle", ["light", "middle", "strong"]), (_E + "doodleStickers", "global", "Clean shapes: a doodle can become a sticker", "bool", True, None),
+CHOICES = [(_E + "feelKinds", "glow", "Five feelings: which ones", "multi", *[["obsessed", "iconic", "crying", "calm", "unreal"]] * 2), (_E + "printSets", "glow", "Loop print: which colours", "multi", *[["loopvib", "coral", "lime", "lilac", "bubble", "lagoon", "marigold", "sky", "paper", "ultra", "cherry", "ice"]] * 2), (_E + "snapStrength", "global", "Clean shapes: how easily a drawn line becomes a clean shape", "enum", "middle", ["light", "middle", "strong"]), (_E + "doodleStickers", "global", "Clean shapes: a doodle can become a sticker", "bool", True, None),
            (_E + "photoPlaces", "global", "Colours from a photo: where they can be used", "multi", ["app", "chats", "bubbles", "profile", "sites", "ads", "stories"], ["app", "chats", "bubbles", "profile", "sites", "ads", "stories"]),
            (_E + "spinSellers", "global", "Turn it round: which stores may", "enum", "all", ["all", "business"]), (_E + "spinReview", "global", "Turn it round: staff look at the photos first", "bool", True, None),
            (_E + "skyWeather", "global", "Sky: weather and warnings from the sky desk", "bool", True, None), (_E + "skyPlaces", "global", "Sky: where it shows", "multi", ["home", "myday", "travel", "chat"], ["home", "myday", "travel", "chat"]),
