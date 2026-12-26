@@ -1,7 +1,7 @@
 // 26 Dec (owner OK six gaps): an admin saves a set of table filters under a name and uses it again (switch adminSavedFilters, OFF).
 // Kept in this browser per table; filters are plain words like status=active, never a person's details.
 export type Saved = { name: string; f: Record<string, string> };
-const key = (table: string, uid?: string) => 'vl.admin.savedFilters.' + table + (uid ? '.' + uid : '');      // UX 53: each staff member's own list
+const key = (table: string, staff?: string) => 'vl.admin.savedFilters.' + table + (staff ? '.' + staff : '');      // UX 53: each staff member's own list
 /** A filter of a list: what it is now, how to set it, and what it is when nothing is chosen ('' unless told). */
 export type Choice = [now: string, set: (v: string) => void, normal?: string];
 /** The filters that are on: a choice, and not the normal one. */
@@ -19,5 +19,5 @@ export function renameSaved(list: Saved[], from: string, to: string): Saved[] {
   if (!n || list.some(s => s.name !== from && s.name.toLowerCase() === n.toLowerCase())) return list;
   return list.map(s => (s.name === from ? { ...s, name: n } : s));
 }
-export function readSaved(table: string, uid?: string): Saved[] { try { const s = localStorage.getItem(key(table, uid)); const v = s ? JSON.parse(s) : []; return Array.isArray(v) ? v : []; } catch { return []; } }
-export function writeSaved(table: string, list: Saved[], uid?: string) { try { localStorage.setItem(key(table, uid), JSON.stringify(list)); } catch { /* private mode: nothing kept */ } }
+export function readSaved(table: string, staff?: string): Saved[] { try { const s = localStorage.getItem(key(table, staff)); const v = s ? JSON.parse(s) : []; return Array.isArray(v) ? v : []; } catch { return []; } }
+export function writeSaved(table: string, list: Saved[], staff?: string) { try { localStorage.setItem(key(table, staff), JSON.stringify(list)); } catch { /* private mode: nothing kept */ } }
