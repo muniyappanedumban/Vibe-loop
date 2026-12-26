@@ -5578,6 +5578,27 @@
   "place": "Glow",
   "status": "development"
  },
+ "loopLook": {
+  "name": "New LoopVib colours",
+  "purpose": "The new colours and rounder corners on every screen, in light, dark and glass. The app starts again once when this is switched.",
+  "category": "future",
+  "place": "LoopVib",
+  "status": "development"
+ },
+ "loopLetters": {
+  "name": "New LoopVib letters",
+  "purpose": "The Anek letters, made for nine Indian scripts and English. Each phone fetches only the file for its own language (0.1 to 0.7 MB).",
+  "category": "future",
+  "place": "LoopVib",
+  "status": "development"
+ },
+ "hangout": {
+  "name": "Hangout: walk near to hear",
+  "purpose": "A group voice call as one floor: walk near somebody to hear them well, walk away and they get quiet. Every voice still reaches everyone.",
+  "category": "future",
+  "place": "Hush",
+  "status": "development"
+ },
  "fiveFeels": {
   "name": "Five feelings",
   "purpose": "A like as before; held a moment it offers Obsessed, Iconic, Crying, Calm and Unreal. The number of likes stays one number.",

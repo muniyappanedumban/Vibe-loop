@@ -6,6 +6,8 @@
 // Shown only while features.skyline is ON (default OFF). With it OFF nothing here is read and the app looks as today.
 // Pure: no React. useSkyline() (skylineHooks.ts) picks the mode for the person; screens take tokens from it.
 
+import { ANEK_WEB, lettersOn } from './skylineFace';
+
 export type SkyModule = 'glow' | 'hush';
 export type SkyMode = 'light' | 'dark' | 'glass';
 
@@ -61,20 +63,34 @@ const GLASS: Record<SkyModule, SkyGlass> = {
     fill: 'rgba(255,255,255,0.13)', fillStrong: 'rgba(255,255,255,0.16)', line: 'rgba(255,255,255,0.24)', inkSoft: 'rgba(255,255,255,0.80)', blur: 20, alpha: 0.35, accent: '#E4E2FF' },
 };
 
+// The LoopVib look (owner's package, step 56; features.loopLook, OFF): the values of its tokens.json, one set for both sides. In dark a filled button is the
+// lighter blue with dark words: one word colour has to read on the accent and on the button (4.5:1 on both).
+const LOOP: Record<'light' | 'dark', SkyColors> = {
+  light: { bg: '#F7F8FC', surface: '#FFFFFF', surface2: '#ECEFF8', ink: '#0A0F1E', inkSoft: '#4A5268', line: '#E2E6F1',
+    accent: '#1A4FE0', accent2: '#2F6BFF', onAccent: '#FFFFFF', gradient: ['#2F6BFF', '#2F6BFF'], danger: '#B3202E', warm: ['#FFB21E', '#E0592A', '#8F3FD1'] },
+  dark: { bg: '#05070D', surface: '#10141F', surface2: '#1A2030', ink: '#F5F7FF', inkSoft: '#A9B3CC', line: '#222A3D',
+    accent: '#8FB0FF', accent2: '#5B8CFF', onAccent: '#05070D', gradient: ['#5B8CFF', '#5B8CFF'], danger: '#FF9EA6', warm: ['#FFB21E', '#EF7446', '#B36BF0'] },
+};
+const LOOP_GLASS_BASE = '#0A1030';
+const LOOP_GLASS: SkyGlass = { glows: [['#2F6BFF', 8, 4, 48], ['#B3541E', 98, 16, 40], ['#1D49C9', 84, 100, 60], ['#7A2A6A', 6, 92, 46]],
+  fill: 'rgba(20,28,66,0.58)', fillStrong: 'rgba(255,255,255,0.12)', line: 'rgba(255,255,255,0.16)', inkSoft: '#D9E1FB', blur: 20, alpha: 0.35, accent: '#C9D8FF' };
+let loop = false;
+
 /** Colours for one module in one mode. Glass keeps the dark accents and reads white text on the frosted panels. */
 export function skyColors(m: SkyModule, mode: SkyMode): SkyColors {
-  const base = (m === 'glow' ? GLOW : HUSH)[mode === 'light' ? 'light' : 'dark'];
+  const base = (loop ? LOOP : m === 'glow' ? GLOW : HUSH)[mode === 'light' ? 'light' : 'dark'];
   if (mode !== 'glass') return base;
-  const g = GLASS[m];
-  return { ...base, bg: GLASS_BASE, surface: g.fill, surface2: g.fillStrong, ink: '#FFFFFF', inkSoft: g.inkSoft, line: g.line, accent: g.accent };   // buttons keep the gradient + onAccent
+  const g = skyGlass(m);
+  return { ...base, bg: loop ? LOOP_GLASS_BASE : GLASS_BASE, surface: g.fill, surface2: g.fillStrong, ink: '#FFFFFF', inkSoft: g.inkSoft, line: g.line, accent: g.accent };   // buttons keep the gradient + onAccent
 }
-export const skyGlass = (m: SkyModule): SkyGlass => GLASS[m];
+export const skyGlass = (m: SkyModule): SkyGlass => (loop ? LOOP_GLASS : GLASS[m]);
 
 /** Type: Manrope for headings, Plus Jakarta Sans for everything else (the preview's two families). Sizes from the preview. */
 export const SKY_FONT = { heading: 'Manrope', body: 'PlusJakartaSans', headingWeb: "'Manrope', sans-serif", bodyWeb: "'Plus Jakarta Sans', sans-serif" } as const;
 /** The fontFamily to set, or undefined: the phone's own font. On iOS and Android the two families need their files loaded first
  *  (an unknown family warns on iOS), so until `loaded` is true they are left unset; the web has them from the CSS stack. */
 export function skyFontFamily(kind: 'heading' | 'body', os: string, loaded: boolean): string | undefined {
+  if (lettersOn()) return os === 'web' ? ANEK_WEB : kind === 'heading' ? 'Anek-Bold' : 'Anek';
   if (os === 'web') return kind === 'heading' ? SKY_FONT.headingWeb : SKY_FONT.bodyWeb;
   return loaded ? (kind === 'heading' ? SKY_FONT.heading : SKY_FONT.body) : undefined;
 }
@@ -95,6 +111,9 @@ export const SKY_TYPE = {
 export const SKY_SPACE = { xxs: 2, xs: 4, s: 6, sm: 8, m: 8, md: 10, l: 12, xl: 16, xxl: 20 } as const;   // round D: tighter (owner 19 Dec)
 /** Corner radii by role. */
 export const SKY_RADIUS = { chip: 10, input: 12, card: 14, sheet: 20, tile: 16, hero: 22, screen: 40, pill: 999 } as const;
+const LOOP_RADIUS = { chip: 10, input: 16, card: 20, sheet: 30, tile: 20, hero: 26, screen: 40, pill: 999 }, OLD_RADIUS = { ...SKY_RADIUS };
+/** Puts the LoopVib colours and corners on, or takes them off. Once at start-up, before a screen builds its styles. */
+export function wearLook(on: boolean) { loop = on; Object.assign(SKY_RADIUS, on ? LOOP_RADIUS : OLD_RADIUS); }
 /** Shadows (light mode; dark and glass use none, the border carries the edge). */
 export const SKY_SHADOW = {
   card: { shadowColor: '#14286E', shadowOpacity: 0.08, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
@@ -106,7 +125,7 @@ export function allSkyColors(): string[] {
   const out: string[] = [];
   for (const m of ['glow', 'hush'] as const) for (const mode of ['light', 'dark', 'glass'] as const) {
     const c = skyColors(m, mode); out.push(c.bg, c.surface, c.surface2, c.ink, c.inkSoft, c.line, c.accent, c.accent2, c.onAccent, ...c.gradient, c.danger, ...c.warm);
-    out.push(...GLASS[m].glows.map(g => g[0]), GLASS[m].accent);
+    const g = skyGlass(m); out.push(...g.glows.map(x => x[0]), g.accent);
   }
   return out.filter(x => x.startsWith('#'));
 }

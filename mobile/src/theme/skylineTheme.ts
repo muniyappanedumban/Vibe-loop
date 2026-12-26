@@ -11,6 +11,8 @@ import type { Theme, ModTheme } from './applyTheme';
 import { AQUA, BUBBLE_THEMES } from '../chat/theme';
 import { setMojiSky } from '../chat/bubblemoji';
 
+import { loadLoopLook, syncLoopLook } from './loopLook';
+
 const KEY = 'vl.skyline';
 
 function mod(m: 'glow' | 'hush'): ModTheme {
@@ -72,17 +74,26 @@ export function skylineSoftInk(C: any, CC: any, dark: { social: boolean; chat: b
 export const SKYLINE_UNSAVED = true;
 export const savedSkyline = (v: string | null): boolean => (v === null ? SKYLINE_UNSAVED : v === '1');
 export async function loadSkyline(): Promise<boolean> {
+  await loadLoopLook();      // which colours, corners and letters (features.loopLook, loopLetters)
   try { return savedSkyline(await AsyncStorage.getItem(KEY)); } catch { return SKYLINE_UNSAVED; }
 }
 
 let reloading = false;
+async function startAgain() {
+  if (Platform.OS === 'web') { (globalThis as any).location?.reload(); return; }
+  try { await require('../lib/resumeScreen').keepForLookChange(); } catch {} try { const U = require('expo-updates'); await U.reloadAsync(); } catch { try { DevSettings.reload(); } catch { reloading = false; } }
+}
+/** The LoopVib look or letters were switched on or off, or the language needs another letter file: once again from the start. */
+export async function syncLook(features: any, lang: string, from: string) {
+  if (reloading || features?.skyline !== true || !(await syncLoopLook(features, lang, from)) || !(await require('./reloadGuard').mayReload())) return false;
+  reloading = true; await startAgain(); return true;
+}
 /** Called when a new /app-config arrives: if the switch changed, keep it and reload once so the styles are built again. */
 export async function syncSkyline(on: boolean) {
   if (reloading) return false;
   const was = await loadSkyline();
   if (was === on) return false;
   await AsyncStorage.setItem(KEY, on ? '1' : '0'); if (!(await require('./reloadGuard').mayReload())) return false; reloading = true;
-  if (Platform.OS === 'web') { (globalThis as any).location?.reload(); return true; }
-  try { await require('../lib/resumeScreen').keepForLookChange(); } catch {} try { const U = require('expo-updates'); await U.reloadAsync(); } catch { try { DevSettings.reload(); } catch { reloading = false; } }
+  await startAgain();
   return true;
 }

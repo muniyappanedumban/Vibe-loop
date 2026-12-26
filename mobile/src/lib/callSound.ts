@@ -6,10 +6,10 @@ import { cameraAsk, micAsk, volumeNow, type SoundCfg, type SoundPrefs } from './
 import { soundCfg, useSoundPrefs } from './soundPrefs';
 
 export const micNow = () => { setStrong(soundCfg(), useSoundPrefs.getState().p); return micAsk(soundCfg(), useSoundPrefs.getState().p, Platform.OS === 'web'); };
-/** Phones only: 1 = as received, 2 = twice (200%). A browser cannot go above normal. */
-export function tuneHeard(stream: any, c: SoundCfg | null, p: SoundPrefs, speaker: boolean) {
-  if (Platform.OS === 'web' || !c?.boost) return;
-  for (const t of stream?.getAudioTracks?.() ?? []) try { t._setVolume?.(volumeNow(c, p, speaker) / 100); } catch { /* not on this phone */ }
+/** Phones only: 1 = as received, 2 = twice (200%). A browser cannot go above normal. level: 0 to 1, how near the person stands (Hangout); not given = as it was. */
+export function tuneHeard(stream: any, c: SoundCfg | null, p: SoundPrefs, speaker: boolean, level?: number) {
+  if (Platform.OS === 'web' || (!c?.boost && level === undefined)) return;
+  for (const t of stream?.getAudioTracks?.() ?? []) try { t._setVolume?.((c?.boost ? volumeNow(c, p, speaker) / 100 : 1) * (level ?? 1)); } catch { /* not on this phone */ }
 }
 export function tuneMine(stream: any, c: SoundCfg | null, p: SoundPrefs) {
   setStrong(c, p);   // Android: acts on the call that is on
