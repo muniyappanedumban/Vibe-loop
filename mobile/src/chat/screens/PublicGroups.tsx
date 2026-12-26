@@ -1,4 +1,5 @@
 // R44 #2: find and join public group chats (GET /groups/discover, POST /groups/{id}/join). No member lists are shown.
+import { AlsoHere } from '../../components/AlsoHere';
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
 import React, { useEffect, useRef, useState } from 'react';
@@ -39,5 +40,6 @@ export function PublicGroups({ navigation, route }: any) {
         : <CBtn small title={g.approval ? 'Ask to join' : 'Join'} onPress={() => join(g)} />}
     </CCard>)}
     {next ? <CBtn small kind="ghost" title={$t("app.chat.screens.PublicGroups.more", "More")} onPress={() => load(next)} /> : null}
+    <AlsoHere hush routes={['RegionalHoods']} navigation={navigation} />
   </CScreen>{toast}</View>;
 }

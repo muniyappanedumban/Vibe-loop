@@ -1,3 +1,4 @@
+import { useSearchRoute } from '../lib/searchPage';
 import { LoopPrint } from '../engines/LoopPrint';
 import { MoneyTop, useMoneyTop } from '../components/MoneyTop';
 import { sayWith } from '../lib/sayWith';
@@ -56,9 +57,10 @@ export default function CreatorHub({ navigation }: any) {
     { icon: 'mic', label: 'Sound Booth', route: 'Audio', colors: skyHero(['#1B2F86', '#0E1838']) },
   ];
   const quick = quick0.filter(q => on(q.route));
+  const find = useSearchRoute();
   const more: { icon: IconName; label: string; route: string }[] = ([
     { icon: 'loops', label: 'Loop Lab', route: 'Loops' }, { icon: 'library', label: 'Locker', route: 'Library' }, { icon: 'graph', label: 'Brain Map', route: 'Memory' },
-    { icon: 'archive', label: 'Flop Files', route: 'Archive' }, { icon: 'wallet', label: 'Bag Check', route: 'Earnings' }, { icon: 'spark', label: 'Tools', route: 'CreateHub' },
+    { icon: 'archive', label: 'Flop Files', route: 'Archive' }, { icon: 'wallet', label: 'Bag Check', route: 'Earnings' }, { icon: 'spark', label: 'Tools', route: on('StudioHub') ? 'StudioHub' : 'CreateHub' },
     { icon: 'live', label: 'Live Lane', route: 'Live' }, { icon: 'chart', label: 'Insights', route: on('CreatorInsights') ? 'CreatorInsights' : 'Growth' }, { icon: 'smile', label: 'VibeMoji', route: 'Emoji' },
     ...((feats as any).stickerStore === true ? [{ icon: 'layers', label: 'Sticker packs', route: 'StickerStore' }] : []), { icon: 'book', label: 'Level Up', route: 'Learn' }, { icon: 'star', label: "What's In", route: 'Features' },
   ] as { icon: IconName; label: string; route: string }[]).filter(m => on(m.route));
@@ -76,7 +78,7 @@ export default function CreatorHub({ navigation }: any) {
           <Text style={T.small}>{tr(greetKey, greet)},</Text>
           <Text style={[T.h3, { fontSize: vfs(19) }]}>{st.user.name.split(' ')[0]} </Text>
         </View>
-        <IconBtn name="search" label={$t("app.screens.CreatorHub.search", "Search")} onPress={() => navigation.navigate('Search')} />
+        <IconBtn name="search" label={$t("app.screens.CreatorHub.search", "Search")} onPress={() => navigation.navigate(find)} />
         <IconBtn name="bell" label={$t("app.screens.CreatorHub.notifications", "Notifications")} badge={unread} onPress={() => navigation.navigate('Notifications')} />
       </View>
 

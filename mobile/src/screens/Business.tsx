@@ -48,6 +48,7 @@ import { useMediaTray } from '../lib/media';
 import { campaignCounts } from '../lib/boostRules';
 import { AdQrCard } from '../components/AdQrCard';
 import { call, online, useSession } from '../lib/api';
+import { useSectionOn } from '../lib/useSection';
 import { area, enquiryCreative, enquiryProblem, LEAD_WORDS, partBody, townsProblem, type Enquiry, type Part } from '../lib/adEnquiry';
 import { LocationPicker } from '../components/LocationPicker';
 import { PaySheet, PayOrder } from '../components/PaySheet';
@@ -86,6 +87,7 @@ export function Business({ navigation }: any) {
   const st = useStyles(make_st, 'screens.Business.st');
   const rjiAds = useConfig(x => (x.cfg.features as any)?.rji === true && (x.cfg.features as any)?.rjiAds === true);      // owner 12 Dec: RAJI helps inside Ads Manager (OFF by default)
   const payOpen = useConfig(x => (x.cfg.features as any)?.money === true && (x.cfg.features as any)?.ads === true);      // payments closed: drafts only, and the page says so
+  const boostsOn = useSectionOn('Boosts');   // S20.7: everything promoted in one place
   const topups = usePayShown('ad_topup');      // owner 17 Dec, Z2: no top-up is seen unless the admin switched it on
   const held = useAdOptions()?.on.hold === true;
   const acc = useLoad<any>('/business/account'); const list = useLoad<any>(acc.d ? '/business/campaigns' : null, [acc.d?.id]); const { toast, show } = useToast();
@@ -138,6 +140,7 @@ export function Business({ navigation }: any) {
             <Text style={T.small}>{isFreeAd(c) ? $t('app.ads.plain.free_short', 'Free ad, no money taken') : <>{sayWith($t('app.screens.Business.of', "{y} of {x}"), inr(c.budget), inr(c.spent))}</>} · {campaignCounts(c).impressions === 'Hidden' ? $t("app.screens.Business.few_yet", "views and clicks show once 50 people have seen it") : <>{campaignCounts(c).impressions} {$t("app.screens.Business.impressions", "impressions ·")} {campaignCounts(c).clicks} {$t("app.screens.Business.clicks", "clicks")}</>}{c.ctr != null ? ` · CTR ${(c.ctr * 100).toFixed(2)}%` : ''}</Text>
           </Card></FadeInUp>)) : <Card><Text style={T.small}>{$t("app.screens.Business.no_campaigns_yet_create_one_it_starts_as", "No campaigns yet. Create one — it starts as a draft until you submit it for review.")}</Text></Card>}
         </CollapsibleSection>
+        {boostsOn ? <Card style={{ marginBottom: S.md }}><Row icon="bolt" title={$t("app.screens.Boost.my_boosts", "My Boosts")} sub={$t("app.screens.Business.boosts_sub", "Posts and stories you promoted")} onPress={() => navigation.navigate('Boosts')} /></Card> : null}
         <CollapsibleSection screen="Business" id="wallet" index={1} title={$t("app.screens.Business.ad_wallet", "Ad wallet")} summary={inr(a.wallet)}>
         {!topups ? <Card><Text style={T.body}>{$t('app.screens.Business.in_wallet', 'In your ad wallet: {x}').replace('{x}', inr(a.wallet))}</Text></Card> : <Card>
           <Text style={T.h3}>{$t("app.screens.Business.add_funds", "Add funds")}</Text>

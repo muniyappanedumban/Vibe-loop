@@ -1,4 +1,5 @@
 // Regional communities (EM-13-120): find Hoods tagged with your state / district; Hood admins tag their own Hood.
+import { AlsoHere } from '../../components/AlsoHere';
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
 import React, { useEffect, useState } from 'react';
@@ -34,6 +35,7 @@ export function RegionalHoods({ navigation, route }: any) {
           <Text style={ct.small}>{t.members} {$t("app.chat.screens.RegionalHoods.members", "members")}{t.region?.district ? ` · ${t.region.district}` : ''}{t.role ? ' · joined' : ''}</Text>
           <CBtn kind="ghost" title={$t("app.chat.screens.RegionalHoods.open", "Open")} onPress={() => navigation.navigate('TownRoom', { id: t.id })} />
         </CCard>)}
+      {tagTown ? null : <AlsoHere hush routes={['PublicGroups']} navigation={navigation} />}
       {toast}
     </CScreen>
   );
