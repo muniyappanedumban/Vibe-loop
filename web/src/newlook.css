@@ -1,0 +1,22 @@
+/* The new look on the Ads Manager and business website (owner 26 Dec, steps 60 and 61; switch adworks.ringLook, OFF): the same colours, letters and round
+   buttons as the admin's newlook.css and the website's ring.css. <html data-newlook> stands on data-skyline (light, dark, glass, auto) and changes only what is here. */
+@font-face{font-family:"LV Anek";font-style:normal;font-weight:400 750;font-display:swap;src:url("./fonts/anek-latin.woff2") format("woff2");unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:"LV Anek";font-style:normal;font-weight:400 750;font-display:swap;src:url("./fonts/anek-rupee.woff2") format("woff2");unicode-range:U+20B9}
+:root[data-newlook]{--bg:#f7f8fc;--surface:#ffffff;--text:#0a0f1e;--muted:#4a5268;--line:#e2e6f1;--brand:#1a4fe0;--brand-ink:#ffffff;--accent2:#8f3fd1;--ok:#0b6b45;--warn:#8a5000;--bad:#b3202e;--focus:#2f6bff;--sky-grad:linear-gradient(#1a4fe0,#1a4fe0);--radius:16px}
+:root[data-newlook][data-skyline="dark"]{--bg:#05070d;--surface:#10141f;--text:#f5f7ff;--muted:#a9b3cc;--line:#222a3d;--brand:#8fb0ff;--brand-ink:#05070d;--accent2:#b36bf0;--ok:#7fe0ae;--warn:#ffb21e;--bad:#ff9ea6;--focus:#ffb21e;--sky-grad:linear-gradient(#8fb0ff,#8fb0ff)}
+@media (prefers-color-scheme:dark){:root[data-newlook][data-skyline="auto"]{--bg:#05070d;--surface:#10141f;--text:#f5f7ff;--muted:#a9b3cc;--line:#222a3d;--brand:#8fb0ff;--brand-ink:#05070d;--accent2:#b36bf0;--ok:#7fe0ae;--warn:#ffb21e;--bad:#ff9ea6;--focus:#ffb21e;--sky-grad:linear-gradient(#8fb0ff,#8fb0ff)}}
+:root[data-newlook][data-skyline="glass"]{--bg:#0a1030;--surface:rgba(20,28,66,.72);--text:#ffffff;--muted:#d9e1fb;--line:rgba(255,255,255,.18);--brand:#c9d8ff;--brand-ink:#05070d;--ok:#7fe0ae;--warn:#ffb21e;--bad:#ffd0d4;--focus:#ffb21e;--sky-grad:linear-gradient(#c9d8ff,#c9d8ff)}
+:root[data-newlook] body{font-family:"LV Anek",system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif}
+@media (min-width:761px){:root[data-newlook] body{font-size:16px}:root[data-newlook] .btn:not(.btn--link){padding-inline:18px}}      /* phones keep the sizes they had */
+:root[data-newlook] :is(h1,h2,h3){font-family:inherit;font-weight:700;letter-spacing:-.01em}
+:root[data-newlook] .btn:not(.btn--link){border-radius:999px}
+:root[data-newlook] .card{box-shadow:0 1px 2px rgba(23,32,58,.08)}
+:root[data-newlook] .side a[aria-current=page]{border-radius:999px}
+/* Quiet where the look before was loud: one plain menu, one blue wallet card, no coloured shadows, no buttons that jump. */
+:root[data-newlook] .side{background:#0a0f1e}
+:root[data-newlook] .side a[aria-current=page]{background:#ffb21e;color:#1c1200;box-shadow:none}
+:root[data-newlook] .btn--primary,:root[data-newlook] .btn--primary:hover:not(:disabled){box-shadow:none;transform:none}
+:root[data-newlook] .stats>.stat:first-child{background:#1a4fe0}
+:root[data-newlook] .stats>.stat:first-child :is(.stat__label,.stat__note){color:#fff}
+:root[data-newlook] .tabs .on{background:var(--brand);color:var(--brand-ink)}
+:root[data-newlook] .auth{background:#1a4fe0}

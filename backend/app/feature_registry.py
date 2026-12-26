@@ -349,6 +349,7 @@ META["leadForms"] = ("glow", "vibeloop3", "normal", [])      # HGV2-13; no depen
 META["adworks.planner"] = ("glow", "vibeloop3", "normal", ["adsManager"])      # L1044 Campaign Planner, OFF
 META["shopGoodsFirst"] = ("glow", "vibeloop4", "normal", ["shop"])      # OFF
 META["adworks.simple"] = ("glow", "vibeloop4", "normal", ["adsManager"])      # OFF
+META["adworks.ringLook"] = ("glow", "vibeloop2", "normal", ["adsManager"])      # OFF
 META["adworks.brandSwitch"] = ("glow", "vibeloop3", "normal", ["adsManager"])      # L347, OFF
 META.update({k: ("glow", "vibeloop3", "normal", ["adsManager", "adNumbersFloor"]) for k in ("adworks.audienceReport", "adworks.abTests")})      # exact reach can give away a small group (vibeloop8)
 META["adworks.testEvents"] = ("glow", "vibeloop3", "normal", ["adsManager", "adworks.measure"])     # owner's screen 13

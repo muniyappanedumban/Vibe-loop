@@ -424,6 +424,7 @@ BASE["features"].update(dict.fromkeys(("adworks.newCampaigns", "adworks.walletTo
 BASE["features"]["adworks.planner"] = False      # L1044 / L926 Campaign Planner: a month calendar of the business's own campaigns (web Ads Manager), OFF
 BASE["features"]["shopGoodsFirst"] = False      # 26 Dec: the Shop opens with kinds, products near you and offers; my orders, shops and the rest come after, OFF
 BASE["features"]["adworks.simple"] = False      # 26 Dec: short first form, menu of five parts, the ad beside the form, lists instead of typed IDs (web Ads Manager), OFF
+BASE["features"]["adworks.ringLook"] = False      # 26 Dec: the owner's new look on the web Ads Manager and business pages (web/src/newlook.css), OFF
 BASE["features"]["adworks.brandSwitch"] = False      # L347 BrandSwitch: work on one brand at a time in the web Ads Manager, OFF
 BASE["features"].update({"adworks.appeals": False, "adworks.audienceReport": False, "adworks.abTests": False, "adworks.teamRoles": False, "adworks.testEvents": False})     # last of the owner's 18 advertiser portal screens (web/src/portal.tsx)
 for _k in ("adworks.trustcheck", "adworks.advertiserType", "adworks.studioCreatives", "adworks.trustedSeal", "adworks.looks", "adworks.autosave", "adworks.measure", "adworks.adLibrary", "adworks.adLibraryPublic", "adworks.linkRecheck"):

@@ -1547,6 +1547,13 @@
     "place": "Shop",
     "status": "development"
   },
+  "adworks.ringLook": {
+   "name": "New look of the Ads Manager website",
+   "purpose": "The Ads Manager and business pages on the web in the new colours, letters and round buttons, in light, dark and glass. Off: they look as before.",
+   "category": "future",
+   "place": "Ads",
+   "status": "development"
+  },
   "adworks.simple": {
     "name": "Simpler Ads Manager",
     "purpose": "Short first form, a menu of five parts, the ad shown beside the form, and lists of your own items and posts instead of typed IDs",
