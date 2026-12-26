@@ -30,7 +30,11 @@ from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base, get_db
 from . import models as M
 from .security import audit, current_user
+from .config_resolver import BASE
+from .feature_registry import META
 from .perms import perm
+
+BASE["features"].setdefault("myServiceCredits", False); META.setdefault("myServiceCredits", ("money", "vibeloop5", "money", []))      # the part in "My money tools"; what a person has is counted with it off too
 
 router = APIRouter()
 MAX_BALANCE = 200_000  # credits (= ₹2,000): two Enterprise packs; above that a top-up is refused
