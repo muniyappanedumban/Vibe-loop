@@ -126,4 +126,11 @@ export const LIVE_GROUPS: [string, EngineRow[]][] = [
     {"k": "candleBlow", "n": 0, "needs": [], "own": ["candleBreath"]},
     {"k": "petStar", "n": 0, "needs": [], "own": ["petKind", "petFilm"]},
     {"k": "storyLamp", "n": 0, "needs": ["voiceNotes"], "own": ["lampStory"]},
-    {"k": "familyFrame", "n": 0, "needs": [], "own": ["frameFades"]}]]];
+    {"k": "familyFrame", "n": 0, "needs": [], "own": ["frameFades"]},
+    {"k": "callWindow", "n": 0, "needs": ["calls"], "own": ["windowFog"]},
+    {"k": "callStage", "n": 0, "needs": ["calls"], "own": ["stageFilm", "stageSecs"]},
+    {"k": "streetStage", "n": 0, "needs": ["live"], "own": ["streetFade"]},
+    {"k": "walkHome", "n": 0, "needs": ["liveLocation", "onMyWay"], "own": ["walkFriends", "walkAskSecs", "walkLostSecs", "walkRestSecs"]},
+    {"k": "fanRiver", "n": 0, "needs": [], "own": ["fanLights"]},
+    {"k": "skillReel", "n": 0, "needs": [], "own": ["reelSecs"]},
+    {"k": "roomKey", "n": 0, "needs": ["travelRequests"], "own": ["keyHour"]}]]];

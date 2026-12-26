@@ -13,9 +13,9 @@ import { toCreate } from '../../lib/toCreate';
 import { C, S, T } from '../../theme/tokens';
 import { SlideBar } from '../SlideBar';
 import { Btn, Chip, Field, ToggleRow } from '../UI';
-import { craftWords } from './live27/craftWords'; import { crowdWords } from './live27/crowdWords'; import { festWords } from './live27/festWords'; import { homeWords } from './live27/homeWords'; import { roadWords } from './live27/roadWords'; import { shopWords } from './live27/shopWords'; import type { LiveWords } from './live27/words';
+import { cityWords } from './live27/cityWords'; import { craftWords } from './live27/craftWords'; import { crowdWords } from './live27/crowdWords'; import { festWords } from './live27/festWords'; import { homeWords } from './live27/homeWords'; import { roadWords } from './live27/roadWords'; import { shopWords } from './live27/shopWords'; import type { LiveWords } from './live27/words';
 const K = 'app.components.engines.LivePhoto.';
-const more = () => [crowdWords(), shopWords(), roadWords(), craftWords(), festWords(), homeWords()], among = (what: keyof LiveWords, s: string) => { for (const p of more()) if (p[what][s] !== undefined) return p[what][s]; return s; };
+const more = () => [crowdWords(), shopWords(), roadWords(), craftWords(), festWords(), homeWords(), cityWords()], among = (what: keyof LiveWords, s: string) => { for (const p of more()) if (p[what][s] !== undefined) return p[what][s]; return s; };
 const label = (s: string): string => (({
   rackBlur: $t(K + 'blur', 'Softness'), insideDepth: $t(K + 'depth', 'Depth'), mixerWarm: $t(K + 'warmth', 'Warmth'), cineSpeed: $t(K + 'speed', 'Speed'), studioRim: $t(K + 'rim', 'Light from the back'), holoBeam: $t(K + 'beam', 'Beam'),
   portalTo: $t(K + 'other_side', 'The other side'), portalSize: $t(K + 'size', 'Size'), materSpin: $t(K + 'light_turns', 'Light turns'), sliceCount: $t(K + 'strips', 'Strips'), behindStyle: $t(K + 'letters', 'Letters'), multiMost: $t(K + 'copies', 'Most copies'),

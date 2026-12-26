@@ -166,6 +166,10 @@ def due_loop(stop, every_sec: int = 10):
             help_over(db)
         except Exception: log.exception("help in danger: the clock failed"); db.rollback()
         try:
+            from .walk_home import sweep as walks_on
+            walks_on(db)
+        except Exception: log.exception("walk me home: the clock failed"); db.rollback()
+        try:
             from .shop_parcels import sweep as parcels_over
             parcels_over(db)
         except Exception: log.exception("parcels: old addresses stayed"); db.rollback()
