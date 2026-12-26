@@ -7,6 +7,7 @@ from app.main import app
 PUBLIC = {
     "GET /engine-packs/{pack}/{mark}/{name}",      # engine_packs: free vision files, the same for everyone; only while staff want the pack (all OFF), the address holds the file's fingerprint
     "GET /eye", "GET /eye/{mark}/{name}",      # eye_page: our own camera page and its script, nothing about a person; "not found" until staff switch a pack on; its rules let it send nothing anywhere
+    "GET /live-engine", "GET /live-engine/{mark}/{name:path}",      # live_page: our own drawing page and its fixed files (a dictionary, never a path on the disk), nothing about a person; its rules let it send nothing anywhere, the photo stays on the phone; the switches (all OFF) decide in the app who gets it
     "GET /cross/{svc}/back",      # cross_post (crossPost OFF): the other app sends the browser back here; works only with the one-time state saved at the start (10 min), which names the person
     "GET /rji/connect/{svc}/back",      # rji_connectors (rajiConnectors OFF): the outside service sends the browser back here; works only with the one-time state saved at start (10 min), which names the person
     "GET /shop/print-file/{pid}",      # shop_print (shopPrint OFF): the store's browser opens one file to print; a ticket given to the signed-in store, hash compared, two minutes, works once
