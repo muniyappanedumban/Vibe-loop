@@ -91,3 +91,10 @@ test('a number typed by hand: thousands, a comma as a point, and no number', () 
 test('switched off while the page is open: nothing loads for ever, and the answer is closed', () => {
   const s = read('../src/handy/Hub.tsx'); assert.match(s, /!main \? <LoadState empty/); assert.match(s, /main && part && it\) return <One/); assert.match(s, /loading=\{main && !got && !at\}/);
 });
+test('a word inside another word is no sign', () => {
+  assert.equal(L.pressure('I know, we know him'), 0); assert.equal(L.pressure('Send now, do not tell anyone, last chance'), 3); assert.equal(L.pressure('Urgently! The police is here'), 2);
+  assert.equal(L.heatOf('Whatever you like'), 0); assert.equal(L.heatOf('I hate this'), 40);
+  assert.deepEqual(['Thanks a lot', 'It worked', 'It has not worked', "It didn't work", 'No thanks', 'Not solved yet', 'Network is slow'].map(L.thankful), [true, true, false, false, false, false, false]);
+  assert.deepEqual([L.runs(['Lasts a long time', 'As long as you wash it cold', 'Not tight at all', 'I belong to the fans']), L.runs(['Too tight', 'Runs small', 'Good'])].map(r => [r.small, r.large]), [[0, 0], [2, 0]]);
+});
+test('who does the work is counted for each person, also when two have the same first name', () => { assert.match(read('../src/handy/live/Group.tsx'), /Object\.keys\(names\)\.map\(x => \[x, 0\]\)/); assert.equal(L.carries([['u1', 3], ['u2', 3]]).one, null); });

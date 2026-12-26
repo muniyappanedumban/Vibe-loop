@@ -6,7 +6,7 @@ import { avg, CN, clamp, r0, sim, sum, tally, words, type Pair } from './base';
 /** Words that stop being true after a day or two. */
 export const goesOld = (x: string) => /\b(today|tonight|tomorrow|now|alert|breaking|last date)\b/i.test(x);
 /** 0 to 100: how hot one comment sounds. Capitals, exclamation marks and a few hard words. */
-export const heatOf = (x: string) => { const L = x.replace(/[^A-Za-z]/g, ''), cap = L.length > 3 ? (L.match(/[A-Z]/g) || []).length / L.length : 0; return clamp((cap > 0.4 ? 35 : 0) + (x.match(/!/g) || []).length * 12 + (/wrong|rude|stupid|stop|liar|hate|shame/i.test(x) ? 40 : 0), 0, 100); };
+export const heatOf = (x: string) => { const L = x.replace(/[^A-Za-z]/g, ''), cap = L.length > 3 ? (L.match(/[A-Z]/g) || []).length / L.length : 0; return clamp((cap > 0.4 ? 35 : 0) + (x.match(/!/g) || []).length * 12 + (/\b(wrong|rude|stupid|stop|liar|hate|shame)/i.test(x) ? 40 : 0), 0, 100); };
 export const heat = (a: string[]) => r0(avg(a.map(heatOf)));
 export const HOT = 45;
 export const WARM = 20;
@@ -23,7 +23,7 @@ export const sameAsk = (a: string[]): { x: string; at: number[] }[] => {
   return g.sort((p, q) => q.at.length - p.at.length).map(({ x, at }) => ({ x, at }));
 };
 export const isQuestion = (x: string) => /\?|^\s*(who|which|what|where|when|how|why)\b/i.test(x);
-export const thankful = (x: string) => /thank|worked|solved|got it|perfect|nandri|dhanyavaad|shukriya/i.test(x);
+export const thankful = (x: string) => /\b(thank|worked|solved|got it|perfect|nandri|dhanyavaad|shukriya)/i.test(x.replace(/\b(not|never|no|nothing|\w+n['’]t)( \w+)? (thank|work|solv|perfect|got it)\w*/gi, ''));
 /** Minutes a hot post written late at night should wait; 0 = it goes out now. */
 export const nightHeat = (x: string) => (x.match(/!/g) || []).length * 8 + (/\b[A-Z]{3,}\b/.test(x) ? 25 : 0) + (/done|hate|never again|useless|sick of/i.test(x) ? 25 : 0);
 export const nightWait = (x: string, hour: number) => { const w = clamp(r0(nightHeat(x) * (hour >= 23 || hour < 5 ? 0.3 : 0.1)), 0, 30); return w >= 5 ? w : 0; };
@@ -136,7 +136,9 @@ export const alsoTook = (baskets: string[][], thing: string): Pair[] => { const 
 /** What this person takes in most orders that have something of today's cart in them, and what is not in it now. It needs three such orders to know a habit. */
 export const forgotten = (baskets: string[][], cart: string[]): string | null => { const B = baskets.map(x => new Set(x)).filter(b => cart.some(c => b.has(c))); return B.length < 3 ? null : tally(B.flatMap(b => [...b])).filter(x => !cart.includes(x[0]) && x[1] / B.length >= 0.6).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null; };
 /** Above 0.2 it runs small, under -0.2 it runs large. */
-export const runs = (reviews: string[]) => { const small = reviews.filter(x => /tight|small|one bigger|size up|short/i.test(x)).length, large = reviews.filter(x => /loose|large|too big|one smaller|size down|long/i.test(x)).length; return { small, large, by: reviews.length ? (small - large) / reviews.length : 0 }; };
+/** Words about time ("a long time", "short wait") and "not tight" say nothing about the size. */
+const NO_SIZE = /\b(as|so|for|before|how) long\b(?! sleeve)|\b(long|short)[- ](time|while|wait|delivery|term|lasting)\b|\b(not|never|nothing|isn['’]t|wasn['’]t)( too| very| at all)? (tight|small|short|loose|large|long|big)\b/gi;
+export const runs = (reviews: string[]) => { const q = reviews.map(x => x.replace(NO_SIZE, '')), small = q.filter(x => /\b(tight|small|one bigger|size up|short)\b/i.test(x)).length, large = q.filter(x => /\b(loose|large|too big|one smaller|size down|long)\b/i.test(x)).length; return { small, large, by: reviews.length ? (small - large) / reviews.length : 0 }; };
 /** Kilograms in the name of a thing: "Rice 5 kg", "Oil 1 L", "Tea 250 g", "Soap 4 x 100 g". 0 = the name says nothing. */
 export const kgIn = (name: string) => { const m = /(?:(\d+)\s*[x×]\s*)?(\d+(?:\.\d+)?)\s*(kg|kilo|kgs|g|gm|gms|gram|grams|l|ltr|litre|litres|liter|ml)\b/i.exec(name); if (!m) return 0; const u = m[3].toLowerCase(), v = +m[2] * (m[1] ? +m[1] : 1); return clamp(/^(g|gm|gms|gram|grams|ml)$/.test(u) ? v / 1000 : v, 0, 500); };
 export const canCarry = (km: number, how: string) => ({ 'On foot': Math.max(3, 10 - km * 3), Scooter: 25, Car: 200 } as Record<string, number>)[how] || 10;
@@ -157,7 +159,7 @@ export const marksIn = (x: string) => [...String(x).matchAll(MARK)].map(m => Num
 export const tellsLater = (x: string, at: number, len: number, part: number) => (/\bspoilers?\b/i.test(x) && !/\b(no|without|any|hate)\s+spoilers?\b/i.test(x)) || (part > 0 && partOf(x) > part && !/\b(wait|waiting|when|want|upload|post|please|need|next)\b/i.test(x)) || (len > 0 && marksIn(x).some(s => s > at + 2 && s <= len));
 
 // ---------------------------------------------------------------- safety, notices
-export const pressure = (x: string) => (x.match(/now|urgent|hurry|last chance|do not tell|don't tell|secret|immediately|blocked|police/gi) || []).length;
+export const pressure = (x: string) => (x.match(/\b(now|urgent(ly)?|hurry|last chance|do not tell|don['’]t tell|secret|immediately|blocked|police)\b/gi) || []).length;
 export const hurryRisk = (paidBefore: boolean, signs: number, rupees: number) => clamp((paidBefore ? 0 : 30) + signs * 18 + (rupees > 10000 ? 15 : 0), 0, 100);
 /** A kind of notice that is hardly ever opened. */
 export const openShare = (sent: number, opened: number) => (Math.max(0, opened) + 1) / (Math.max(0, sent, opened) + 2);
