@@ -1,0 +1,27 @@
+{
+ "body": "6cf0780214660d1b9f603ce0d5192678c4d8577223a594e40848d8b82324a13e",
+ "date": "2026-12-26",
+ "rows": [
+  {
+   "id": "skinPicture",
+   "ok": true,
+   "value": 0.0589,
+   "want": "512 points or more, without empty, burnt or hard places",
+   "hint": "The two edges of the picture don't fit: look at around() in whole.py"
+  },
+  {
+   "id": "bones",
+   "ok": true,
+   "value": 1.286,
+   "want": "weights of 1 in all, at most 26 cm further than the nearest bone",
+   "hint": "A point hangs on a bone far away: look at weights() in whole.py"
+  },
+  {
+   "id": "movements",
+   "ok": true,
+   "value": 30,
+   "want": "all 30",
+   "hint": "Look at "
+  }
+ ]
+}
