@@ -114,8 +114,8 @@ def daily_checks(a: M.User = Depends(perm("finance.read")), db: Session = Depend
     row("payment_tickets_over_2_days", left("pay_problem", "open", 2), "Problems with payments")
     from .routes_money import AFTER
     from .models_recon import Refund
-    gone = select(Refund.order_id).join(M.Order, M.Order.id == Refund.order_id).where(Refund.status == "processed").group_by(Refund.order_id, M.Order.amount).having(func.sum(Refund.amount) >= M.Order.amount)
-    row("money_after_cancel", db.scalar(select(func.count()).select_from(M.KV).where(M.KV.ns == AFTER, M.KV.key.not_in(gone))), "Refunds: paid after the payment was cancelled, to give back")
+    owed = dict(db.execute(select(M.KV.key, M.KV.value["amount"].as_integer()).where(M.KV.ns == AFTER)).all()); back = dict(db.execute(select(Refund.order_id, func.sum(Refund.amount)).where(Refund.status == "processed", Refund.order_id.in_(select(M.KV.key).where(M.KV.ns == AFTER))).group_by(Refund.order_id)).all())
+    row("money_after_cancel", sum(1 for k, n in owed.items() if int(back.get(k) or 0) < n), "Refunds: money of cancelled payments, to give back")
     row("settlements_not_booked", db.scalar(select(func.count()).select_from(M.KV).where(M.KV.ns == "settle_wait")), "Ledger → payouts of the payment companies")
     from .pay_more import coming
     late = coming(db)["late"] or 0; row("bank_payouts_late", 1 if late >= 100 else 0, "Finance Centre → Money on its way to the bank", f"₹{late / 100:,.2f}" if late >= 100 else "")
