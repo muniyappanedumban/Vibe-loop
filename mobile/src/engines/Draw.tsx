@@ -1,5 +1,6 @@
 // Fair draw (features.fairDraw, OFF; owner yes 26 Dec 2026): a creator gives something away under a post, and everybody can check on their own phone that nobody chose the winner.
 // Server: backend/app/fair_draw.py. Entering is always free; LoopVib holds no prize and no money.
+import { withParams } from '../components/RouteGuard';
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -43,7 +44,7 @@ export function DrawCard({ post, dark }: { post: any; dark?: boolean }) {
 const seen = (me: string | null | undefined, id: string) => `vl.draw.${me ?? ''}.${id}`;
 const randomWord = (): string => [...(require('expo-crypto').getRandomBytes(16) as Uint8Array)].map(b => b.toString(16).padStart(2, '0')).join('');
 
-export function FairDraw({ route }: any) {
+function FairDrawPage({ route }: any) {
   const id = String(route?.params?.id ?? ''), p = `/posts/${encodeURIComponent(id)}/draw`, me = useSession(s => s.activeId); const q = useRead<{ draw: Full | null }>(id ? p : null); const { run, busy, toast } = useDo();
   const [said, setSaid] = useState<Verdict | null>(null), [ask, setAsk] = useState<'' | 'off' | 'next' | 'claim'>(''); const d = q.d?.draw; const left = useLeft(d?.state === 'open' ? d.ends : 0); const was = useRef(false);
   useEffect(() => { if (d?.state !== 'open') return; if (left > 0) was.current = true; else if (was.current) { was.current = false; const t = setTimeout(() => void q.load(), 1200); return () => clearTimeout(t); } }, [left <= 0, d?.state]);
@@ -85,3 +86,5 @@ function Start({ id, onDone }: { id: string; onDone: (x: { draw: Full | null }) 
       <Note>{$t(K + 'you_send', 'You send the prize yourself. LoopVib never holds it. For people aged 18 or over.')}</Note>
       <Btn title={$t(K + 'start', 'Start the draw')} disabled={busy || !free || prize.trim().length < 2} onPress={() => run(() => call<{ draw: Full | null }>('PUT', `/posts/${encodeURIComponent(id)}/draw`, { prize: prize.trim(), ends: ends[when][1](), free }), undefined, onDone)} /></Card></Page>;
 }
+/** Opened without a post (an old link): a plain sentence instead of an empty page. */
+export const FairDraw = withParams(FairDrawPage, ['id'], 'Free draw');

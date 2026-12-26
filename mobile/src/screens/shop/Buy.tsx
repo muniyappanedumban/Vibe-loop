@@ -12,6 +12,7 @@ import { inDigits, inr, validINPhone, clockTime } from '../../lib/locale';
 import { t as $t, useSwitch } from '../../lib/config';
 import { PhoneField } from '../../components/PhoneField';
 import { PaySheet } from '../../components/PaySheet';
+import { openPaymentResult } from '../../lib/payResult';
 import { SellerPay } from '../../components/DirectPay';
 import { When } from '../MyPlans';
 import { cartStop, nextQty, openPay, PIN, reachWord, wayStop } from '../../shop/rules';
@@ -135,12 +136,12 @@ export function ShopCheckout({ navigation }: any) {
 
 function Placed({ o, navigation }: { o: Order & { pay?: Pay | null }; navigation: any }) {
   const { toast: payToast, show: tellPay } = useToast();
-  const toPay = !!o.pay?.payUrl; const [open, setOpen] = useState(toPay);      // the shop is told only when the payment is confirmed
+  const link = o.pay?.payUrl, toPay = !!(link || o.pay?.orderId); const [open, setOpen] = useState(!!link);      // the shop is told only when the payment is confirmed
   return <ShopPage><Header title={toPay ? $t('app.shop.pay_now', 'Pay for your order') : $t("app.screens.shop.Buy.order_placed", "Order placed")} sub={$t('app.shop.number', 'Number {n}').replace('{n}', o.number)} onBack={() => navigation.navigate('ShopHome')} />
     <Card style={{ paddingVertical: vsp(4) }}>{o.parts.map(p => <Row key={p.id} icon="clock" title={p.store.name} sub={p.reach ?? undefined} right={<Text style={{ color: linkInk(), fontWeight: '700' }}>{$t("app.screens.shop.Buy.waiting", "Waiting")}</Text>} />)}</Card>
     <View style={gap}><Costs costs={o.costs} total={o.total} /></View>
     {o.payWay === 'seller_upi' ? <View style={gap}><SellerPay orderId={o.id} show={tellPay} /></View> : null}
-    {toPay ? <><Text style={[T.small, gap]}>{$t('app.shop.pay_note', 'The shops are told when your payment is confirmed. Your products are kept for you for a few minutes.')}</Text><Btn style={gap} title={$t('app.shop.pay_amount', 'Pay {p}').replace('{p}', inr(o.total))} onPress={() => setOpen(true)} /><PaySheet order={open ? { ...o.pay!, amount: o.total } : null} title={o.number} onClose={() => setOpen(false)} /></> : <Text style={[T.small, gap]}>{$t("app.screens.shop.Buy.the_shops_have_been_told_you_can_cancel_", "The shops have been told. You can cancel free until a shop accepts.")}</Text>}
+    {toPay ? <><Text style={[T.small, gap]}>{$t('app.shop.pay_note', 'The shops are told when your payment is confirmed. Your products are kept for you for a few minutes.')}</Text><Btn style={gap} title={$t('app.shop.pay_amount', 'Pay {p}').replace('{p}', inr(o.total))} onPress={() => (link ? setOpen(true) : openPaymentResult(o.pay!.orderId!))} /><PaySheet order={open && link ? { ...o.pay!, payUrl: link, amount: o.total } : null} title={o.number} onClose={() => setOpen(false)} /></> : <Text style={[T.small, gap]}>{$t("app.screens.shop.Buy.the_shops_have_been_told_you_can_cancel_", "The shops have been told. You can cancel free until a shop accepts.")}</Text>}
     <Btn style={gap} title={$t("app.screens.shop.Buy.see_my_order", "See my order")} onPress={() => navigation.replace('ShopOrder', { id: o.id })} /><Btn style={gap} kind="ghost" title={$t("app.screens.shop.Buy.keep_shopping", "Keep shopping")} onPress={() => navigation.navigate('ShopHome')} />{payToast}</ShopPage>;
 }
 

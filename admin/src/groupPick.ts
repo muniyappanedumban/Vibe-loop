@@ -9,7 +9,7 @@ export const onlyAll = (kind: string) => kind === 'creator';
 /** Everybody at once makes no sense for groups made by hand: each has its own name. */
 export const canAll = (kind: string) => !!kind && kind !== 'list';
 /** A group in words, for lists. An unknown kind stays as it was saved. */
-export function groupWords(v: string, kinds: Kind[]): string {
+export function groupWords(v: string, kinds: Kind[], names: Record<string, string> = {}): string {
   const [k, id] = split(v), name = kinds.find(x => x.kind === k)?.name;
-  return !name ? v : id === '*' ? `${name}: all` : `${name}: ${id}`;
+  return !name ? v : id === '*' ? `${name}: all` : `${name}: ${names[v] ?? id}`;
 }

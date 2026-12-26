@@ -26683,5 +26683,6 @@
   "app.engines.ChainRing.part_of": "The part of {name}",
   "app.engines.ChainRing.one_film": "One film by {n} friends",
   "app.money.fill_both": "Bring in my store sales and Business API costs of this month",
-  "app.money.fill_api": "Bring in my Business API costs of this month"
+  "app.money.fill_api": "Bring in my Business API costs of this month",
+  "app.components.RouteGuard.opens_from": "Nothing to show here. This page opens from another page, or the link is old."
 }

@@ -45,7 +45,7 @@ def check(db: Session) -> list[dict]:
     paid = [k for k in PAID if on(k)]
     if paid and not on("money"):
         out.append(_row("money:master", "problem", "money", "Paid features are on but Money is off", f"On: {', '.join(paid)}. Nobody can pay until Money is on.", "Money switches"))
-    if on("money") and not sandbox.enabled() and not any(usable(db, p) for p in ("razorpay", "cashfree", "phonepe", "paytm", "payu")):
+    if on("money") and not on("payDirectUpi") and not sandbox.enabled() and not any(usable(db, p) for p in ("razorpay", "cashfree", "phonepe", "paytm", "payu")):
         out.append(_row("money:gateway", "problem", "money", "Money is on but no payment gateway can be used", "Razorpay and Cashfree are each without keys or switched off.", "Plugs"))
     if on("money") and on("subscriptions") and not any(any(isinstance(x, int) and x > 0 for x in (p.prices or {}).values()) for p in db.scalars(select(M.Plan).where(M.Plan.active == True))):  # noqa: E712
         out.append(_row("money:plans", "problem", "money", "Subscriptions are on but no active plan has a price", "There is nothing to buy.", "Backstage Pass"))

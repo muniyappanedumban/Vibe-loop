@@ -11,7 +11,7 @@ test('the side buttons always fit under the tabs, on small and tall phones and w
 test('a tall phone keeps the big buttons with words; a short one never does', () => { const o = { n: 6, words: 5, numbers: 0, room: 579, btn: 50, gap: 18 }; assert.equal(railFit(o), 'full'); assert.equal(railFit({ ...o, short: true }), 'tight'); });
 test('the glass panel is as tall as its buttons, and small sizes win over a look', () => {
   const rail = page.match(/<View style=\{\[s\.rail,[^\n]*/)![0]; assert.doesNotMatch(rail, /top:/);
-  assert.match(page, /vlook && vlook\.btn, tight && s\.railBtnS\]/); assert.doesNotMatch(page, /tight && s\.railBtnS, vlook/);
+  assert.match(page, /wear && wear\.btn, tight && s\.railBtnS\]/); assert.doesNotMatch(page, /tight && s\.railBtnS, (vlook|wear)/);
 });
 
 test('a short phone: only as many buttons as fit, the rest stand in More', async () => { const { railMost } = await import('../src/lib/railFit.ts'); assert.equal(railMost(228), 5); assert.equal(railMost(227), 4);

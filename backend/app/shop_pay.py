@@ -336,7 +336,8 @@ def online(db: Session) -> bool:
     from . import sandbox
     from .providers.adapters import ADAPTERS
     from .routes_money import usable
-    return sandbox.enabled() or any(usable(db, p) for p in ADAPTERS)
+    from .pay_direct import can
+    return can(db, None, "shop_order") or sandbox.enabled() or any(usable(db, p) for p in ADAPTERS)
 
 def on_paid(db: Session, o: M.Order) -> bool:
     """True: booked here, this money isn't ours (yet). Called once for each order, under its lock."""

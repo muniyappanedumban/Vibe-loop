@@ -2,12 +2,13 @@
 
 Nothing is stored here. The owner of a kind registers one function that reads its own table, so who left is out with the next question, and there is no second list.
 A key is "kind:id", or "kind:*" for everybody of that kind. A kind or an id that isn't there is a no. Names and rules for the others: .coord/MULTI_BRAND_GAPS_17DEC.md.
-  GET /admin/people-groups            the kinds, for the admin's picker
+  GET /admin/people-groups?keys=      the kinds, for the admin's picker, and the names of the groups asked for (keys with commas between)
   GET /admin/people-groups/{kind}?q=  the groups of one kind: names of groups, never of people"""
 import re
 from typing import Callable, Iterable
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select
+from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session
 from . import models as M
 from .db import get_db
@@ -58,12 +59,19 @@ def _plans(db: Session, q: str) -> list[dict]:
     P = M.Plan; return [{"id": i, "name": n} for i, n in db.execute(select(P.id, P.name).where(P.name.ilike(f"%{q}%")).order_by(P.name).limit(50))]
 def _hand(db: Session, uid: str) -> list[str]:
     v = db.scalar(select(M.KV.value).where(M.KV.ns == "access_groups", M.KV.key == uid)); return [str(g) for g in (v or {}).get("groups") or []]
-register("creator", "Creators", _creator); register("business", "Business accounts", _business); register("plan", "People with a plan", _plan, _plans); register("list", "Groups made by our team", _hand)
+def _hands(db: Session, q: str) -> list[dict]:
+    g = func.jsonb_array_elements_text(M.KV.value.cast(JSONB)["groups"]).label("g"); s = select(g).where(M.KV.ns == "access_groups", func.jsonb_typeof(M.KV.value.cast(JSONB)["groups"]) == "array").subquery()
+    return [{"id": x, "name": x} for x in db.scalars(select(s.c.g).distinct().where(s.c.g.ilike(f"%{q}%")).order_by(s.c.g).limit(50))]
+register("creator", "Creators", _creator); register("business", "Business accounts", _business); register("plan", "People with a plan", _plan, _plans); register("list", "Groups made by our team", _hand, _hands)
 
 
 STAFF = perm("config.read")
 @router.get("/admin/people-groups")
-def kinds(a: M.User = Depends(STAFF)): return {"items": [{"kind": k, "name": n, "choices": c is not None} for k, (n, _, c) in KINDS.items()]}
+def kinds(keys: str = Query("", max_length=4000), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    want = {k for k in keys.split(",") if valid(k) and not k.endswith(":*")}; names = {}
+    for kind in {k.split(":")[0] for k in want}:
+        if c := KINDS[kind][2]: names |= {key: x["name"] for x in c(db, "") if (key := f"{kind}:{x['id']}") in want}
+    return {"items": [{"kind": k, "name": n, "choices": c is not None} for k, (n, _, c) in KINDS.items()], "names": names}
 
 @router.get("/admin/people-groups/{kind}")
 def choices(kind: str, q: str = Query("", max_length=60), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):

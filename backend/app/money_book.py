@@ -427,7 +427,7 @@ def close(bid: str, x: CloseIn, u: M.User = Depends(write_limit("post")), db: Se
 @router.post("/me/money/{bid}/fill")
 def fill(bid: str, month: str = Q(pattern=r"^20\d\d-(0[1-9]|1[0-2])$"), u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
     """Brings in what LoopVib knows already: the finished orders and rides of a person, or what the store of this business sold and what the Business API cost it, one row a day. Each bill once; what changed since is put right."""
-    b, _ = get(db, u, bid, *BOSS, lock=True); got: list[tuple] = []; n = same = 0
+    b, _ = get(db, u, bid, *BOSS, lock=True); got: list[tuple] = []; n = same = 0; sid = None
     if b.kind == "person":
         from .own_bills import items
         got = [(f"own:{b.id}:{x['source']}:{x['id']}", "out", x["amount"], "Travel" if x["source"] == "ride" else "Food" if x["source"] == "food" else "Shopping", today(x["at"]), x["title"], x["number"]) for x in items(db, u, month) if not x["test"] and (x["amount"] or 0) > 0]
@@ -438,7 +438,7 @@ def fill(bid: str, month: str = Q(pattern=r"^20\d\d-(0[1-9]|1[0-2])$"), u: M.Use
         costs = day_costs(db, adv.id, a, z) if adv and adv.owner_id == b.owner_id and "billing.read" in GRANTS.get(r, set()) else {}      # only somebody who may see the bills of this business
         got = [(f"bizapi:{b.id}:{d}", "out", p, "Tools and software", d, "LoopVib Business API", "") for d, p in sorted(costs.items())]
         if not sid and not costs and not _api(db, b): raise HTTPException(400, "Choose your store in the settings of this book first")
-    if b.kind != "person" and sid:
+    if sid:
         from . import models_shop as S, shop_base as SB
         s = db.get(S.ShopStore, sid)
         if not s or SB.role_in(db, u, s) is None: raise HTTPException(403, "Only somebody of the store can bring in its sales")

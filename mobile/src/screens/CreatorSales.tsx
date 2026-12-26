@@ -1,4 +1,5 @@
 // Earn → Shop links, sessions and shared sales; the same things on the creator's profile and inside a Loop. OFF: features.creatorSales.
+import { PrintBand } from '../components/MoneyTop';
 import { sayWith } from '../lib/sayWith';
 import { AffiliateEntry } from './AffiliateLinks';
 import { t as $t } from '../lib/config';
@@ -81,7 +82,7 @@ function Sessions({ me, show, navigation }: { me: string; show: Show; navigation
   return <>
     <Section title={$t("app.screens.CreatorSales.my_times", "My times")}>
       {a!.length ? [...a!].sort((x, y) => x.startAt - y.startAt).map(x => <Card key={x.id} style={{ marginBottom: 8 }}>
-        <Text style={T.h3}>{x.title}</Text><Text style={T.small}>{slotWhen(x)} · {rupees(x.price)}</Text>
+        <PrintBand who={x.title} /><Text style={T.h3}>{x.title}</Text><Text style={T.small}>{slotWhen(x)} · {rupees(x.price)}</Text>
         {x.state === 'booked' ? <Row icon="user" title={sayWith($t('app.screens.CreatorSales.booked_by', "Booked by {x}"), x.bookedName ?? $t("app.screens.CreatorSales.someone_who_left", "someone who has left"))} sub={$t("app.screens.CreatorSales.paid_write_to_them", "Paid. Write to them to agree how you meet.")} onPress={x.bookedName ? () => navigation.navigate('CreatorProfile', { id: x.bookedBy }) : undefined} /> : null}
         {x.state === 'held' ? <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.CreatorSales.somebody_is_paying", "Somebody is paying for this time now.")}</Text>
           : <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn small kind="ghost" title={$t("app.screens.CreatorSales.change", "Change")} disabled={busy} onPress={() => take(x)} />

@@ -27,7 +27,7 @@ export type Order = { id: string; number: string; at: number; way: OrderWay; pay
 /** One bill of an order: the store's own, LoopVib's for its fee, or a credit note. */
 export type Paper = { number: string; title: string; soldBy: string; gstin: string | null; at: number; lines: { name: string; qty: number; full: number; off: number; amount: number }[]; total: number; tax: number; words: string; credit: boolean; test: boolean };
 export type Bill = { order: string; payWay: string; papers: Paper[]; pdf: string };
-export type Pay = { payUrl?: string; orderId?: string; testMode?: boolean };
+export type Pay = { payUrl?: string | null; orderId?: string; testMode?: boolean };
 export type Offer = { id: string; code: string | null; name: string; text: string; until: number | null; store: { id: string; name: string } | null; arrive?: boolean; lat?: number | null; lng?: number | null };
 export type Points = { points: number; worth: number | null; endsAt: number | null; lines: { id: string; name: string; points: number; at: number }[] };
 export type Home = { address: Address | null; kinds: Kind[]; near: Product[]; picks: Product[]; chosen?: Product[]; offers: Offer[]; counts: { cart: number; coming: number; shops: number } };

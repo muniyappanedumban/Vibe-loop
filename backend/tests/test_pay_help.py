@@ -10,7 +10,7 @@ def test_off(client, riya):
 
 
 def test_help_and_bank(client, admin, riya, monkeypatch):
-    for k in ("payHelpDesk", "payDirectUpi", "payBankTransfer"): monkeypatch.setitem(BASE["features"], k, True)
+    for k in ("money", "payHelpDesk", "payDirectUpi", "payBankTransfer"): monkeypatch.setitem(BASE["features"], k, True)
     client.put("/admin/money/pay-modes", headers=admin, json={"modes": {"subscription": "direct"}, "upiId": "company@bank", "payee": "Test Co", **R})
     oid = _order("ph1")["orderId"]
     h = client.get("/me/pay/help", headers=riya).json()

@@ -1,3 +1,4 @@
+import { tileOf } from '../theme/loopRules';
 import { useHeldTip } from './ButtonTips';
 import { num } from '../lib/locale';
 import { FirstLine } from './Glyph';
@@ -359,11 +360,11 @@ export function Field(p: TextInputProps & { label?: string; labelPlain?: boolean
 Field.isBox = true;   // components/FieldRow puts the buttons beside it on its middle
 
 export function Row({ icon, title, sub, right, onPress, tint = C.violet }: { icon?: IconName; title: string; sub?: string; right?: React.ReactNode; onPress?: () => void; tint?: string }) {
-  const sky = useSkyline('glow'); const skyTitle = useLexTitle(title);
+  const sky = useSkyline('glow'); const skyTitle = useLexTitle(title); const loop = useSwitchUI('loopLook') && tint === C.violet;      // LoopVib look: a full colour made from the sign, so a line keeps its colour everywhere; a warning keeps its own
   // R190 full rebuild: a list line. Soft square icon tile, title and note on the left edge, the control or chevron centred on the right.
   if (sky) {
     const line = (<>
-      {icon ? <View style={{ width: 40, height: 40, borderRadius: sky.radius.chip, alignItems: 'center', justifyContent: 'center', backgroundColor: tint + '1F' }}><Icon name={icon} size={19} color={tint} /></View> : null}
+      {icon ? <View style={{ width: 40, height: 40, borderRadius: sky.radius.chip, alignItems: 'center', justifyContent: 'center', backgroundColor: loop ? tileOf(icon) : tint + '1F' }}><Icon name={icon} size={19} color={loop ? '#0A0F1E' : tint} /></View> : null}
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={[sky.type.body, { fontWeight: '600', color: sky.c.ink, fontFamily: sky.font.body, textAlign: 'left' }]}>{skyWords(skyTitle).text}</Text>
         {sub ? <Text style={[sky.type.small, { color: sky.c.inkSoft, fontFamily: sky.font.body, textAlign: 'left' }]} numberOfLines={PixelRatio.getFontScale() > 1.2 ? undefined : 6}>{skyWords(skyText(sub)).text}</Text> : null}
