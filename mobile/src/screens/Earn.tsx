@@ -25,6 +25,7 @@ import { skyHero } from '../theme/skylineTheme';
 const skyFill = () => skyHero(['', ''])[0] || null;
 import type { IconName } from '../components/Icon';
 import { date, num, rupees } from '../lib/locale';
+import { count } from '../lib/plural';
 
 type Balances = { currency: string; available: number; pending: number; held: number; payoutRequested: number; paid: number; gross: number; commission: number;
   byKind: Record<string, number>; onHold: boolean; minPayout: number; holdDays: number; canRequestPayout: boolean };
@@ -193,7 +194,7 @@ function StatementView() {
           { label: 'Fees', value: paise(s.commission), money: true }, { label: 'Closing', value: paise(s.closing), money: true }]} />
         <Card style={{ marginTop: S.md }}>{Object.keys(s.totalsByKind).length ? Object.entries(s.totalsByKind).map(([k, v]) => <Row key={k} icon={KIND_ICON[k] ?? 'cash'} title={KIND_LABEL[k] ?? k} right={<Text style={{ fontWeight: '700', color: C.ink }}>{paise(v)}</Text>} />)
           : <Text style={T.small}>{$t("app.screens.Earn.no_activity_this_month", "No activity this month.")}</Text>}</Card>
-        <Text style={[T.small, { marginTop: 8 }]}>{s.lines.length} {$t("app.screens.Earn.line", "line")}{s.lines.length === 1 ? '' : 's'} · {s.note}</Text>
+        <Text style={[T.small, { marginTop: 8 }]}>{count(s.lines.length, $t("app.screens.Earn.line", "line"), $t("app.screens.Earn.line_other", "lines"))} · {s.note}</Text>
         {papers ? <MonthButtons key={month} month={month} path={(m, end) => `/me/earnings/statement?month=${m}&format=${end}`} name="loopvib-earnings" show={show} /> : null}
       </>) : null}{toast}
     </View>

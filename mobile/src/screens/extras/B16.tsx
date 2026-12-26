@@ -19,6 +19,7 @@ import { C, S, T } from '../../theme/tokens';
 import { Icon } from '../../components/Icon';
 import { SkyIcon } from '../../components/SkyIcon';
 import { ago } from '../../lib/util';
+import { count } from '../../lib/plural';
 
 type U = { id: string; name: string; handle: string } | null;
 const GREEN = C.money;
@@ -118,7 +119,7 @@ function WorkoutPairScreen({ route }: any) {
   const col = (s: Side, you: boolean, max: number) => <Card style={{ flex: 1, backgroundColor: you ? C.violetSoft : undefined }}>
     <Text style={T.tiny}>{you ? 'YOU' : (s.user?.name ?? 'Friend').toUpperCase()}</Text>
     <Text style={[T.h2, { marginTop: 4 }]}>{s.minutes} {$t("app.screens.extras.B16.min", "min")}</Text>
-    <Text style={T.small}>{s.sessions} {$t("app.screens.extras.B16.session", "session")}{s.sessions === 1 ? '' : 's'}</Text>
+    <Text style={T.small}>{count(s.sessions, $t("app.screens.extras.B16.session", "session"), $t("app.screens.extras.B16.session_other", "sessions"))}</Text>
     <View style={{ flexDirection: 'row', gap: 3, alignItems: 'flex-end', height: 48, marginTop: 8 }}>
       {s.perDay.map((m, i) => <View key={i} style={{ flex: 1, alignItems: 'center' }}>
         <View style={{ width: '100%', height: Math.max(2, Math.round(40 * m / (max || 1))), borderRadius: 3, backgroundColor: m ? (you ? C.violet : C.pink) : C.line }} /></View>)}

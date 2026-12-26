@@ -106,7 +106,7 @@ export function TwoTruthsGame({ navigation }: any) {
       <Btn title={busy ? 'Posting…' : 'Post game'} disabled={busy || !ok} onPress={() => run(() => call('POST', '/addons/b11/truths', { statements: st.map(s => s.trim()), lie }).then(() => { setSt(['', '', '']); setLie(null); }), 'Game posted')} />
     </Card>
     <CollapsibleSection screen="TwoTruthsGame" id="from-you-and-people-you-follow" index={0} title={$t("app.screens.extras.B11.from_you_and_people_you_follow", "From you and people you follow")}>{!d ? <Wait err={err} retry={reload} /> : <Card>
-      {d.map(g => <Row key={g.id} icon="bulb" title={`${nameOf(g.author)}${g.mineGame ? ' (you)' : ''}`} sub={`${g.statements[0]} · ${g.guesses} guess${g.guesses === 1 ? '' : 'es'} · ${g.revealed ? 'revealed' : g.myGuess !== null ? 'you guessed' : 'open'}`}
+      {d.map(g => <Row key={g.id} icon="bulb" title={`${nameOf(g.author)}${g.mineGame ? ' (you)' : ''}`} sub={`${g.statements[0]} · ${count(g.guesses, $t("app.screens.extras.B11.guess_one", "guess"), $t("app.screens.extras.B11.guess_other", "guesses"))} · ${g.revealed ? 'revealed' : g.myGuess !== null ? 'you guessed' : 'open'}`}
         onPress={() => navigation.navigate('TwoTruthsRound', { id: g.id })} right={<Tag label={g.revealed ? 'REVEALED' : 'OPEN'} color={g.revealed ? C.inkSoft : C.violet} bg={g.revealed ? C.track : C.violetSoft} />} />)}
       {!d.length ? <Empty text="No games yet — post one, or follow people to see theirs." /> : null}
     </Card>}</CollapsibleSection>
@@ -117,7 +117,7 @@ export function TwoTruthsRound({ route, navigation }: any) {
   const { toast, show } = useToast(); const [g, err, reload] = useLoad<Game>(id ? `/addons/b11/truths/${id}` : null); const { busy, run } = useAct(show, reload);
   if (!id) return <Screen><Header title={$t("app.screens.extras.B11.two_truths", "Two-Truths")} /><Card><Empty text="Open a game from the list." /></Card></Screen>;
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.extras.B11.spot_the_lie", "Spot the lie")} sub={g ? `${nameOf(g.author)} · ${g.guesses} guess${g.guesses === 1 ? '' : 'es'}${g.revealed ? '' : ` · reveals at ${g.revealAt}`}` : ''} />
+    <Header title={$t("app.screens.extras.B11.spot_the_lie", "Spot the lie")} sub={g ? `${nameOf(g.author)} · ${count(g.guesses, $t("app.screens.extras.B11.guess_one", "guess"), $t("app.screens.extras.B11.guess_other", "guesses"))}${g.revealed ? '' : ` · reveals at ${g.revealAt}`}` : ''} />
     {!g ? <Wait err={err} retry={reload} /> : <>
       {g.revealed && g.gotIt !== null ? <Card style={{ backgroundColor: g.gotIt ? C.moneySoft : C.pinkSoft }}><Text style={T.h2}>{g.gotIt ? 'You spotted it!' : 'You got fooled'}</Text>
         <Text style={T.small}>{g.fooled} {$t("app.screens.extras.B11.of", "of")} {g.guesses} {$t("app.screens.extras.B11.people_were_fooled", "people were fooled.")}</Text></Card> : null}

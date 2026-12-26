@@ -17,6 +17,7 @@ import { parseWhen } from '../lib/whenField';
 import { t as $t, useConfig } from '../lib/config';
 import { ist, num, dateTime, date } from '../lib/locale';
 import { BookingPay, useBookingPay } from '../components/BookingPay';
+import { count } from '../lib/plural';
 
 const MODES: Record<string, string> = { onsite: 'On-site', remote: 'Remote', hybrid: 'Hybrid' };
 const TYPES: Record<string, string> = { full_time: 'Full-time', part_time: 'Part-time', contract: 'Contract', internship: 'Internship', freelance: 'Freelance' };
@@ -81,7 +82,7 @@ export function JobDetail({ route, navigation }: any) {
       <Card style={{ marginBottom: 10 }}>
         <Text style={T.small}>{MODES[j.workMode]}{j.location ? ` · ${j.location}` : ''}{j.state ? `, ${j.state}` : ''} · {TYPES[j.jobType]}{j.durationMonths ? ` · ${j.durationMonths} months` : ''}</Text>
         {j.workMode === 'remote' ? null : <OnMap place={[j.location, j.state].filter(Boolean).join(', ')} />}
-        <Text style={T.small}>{pay(j)} · {j.expMin}{j.expMax != null ? `–${j.expMax}` : '+'} yrs · {j.vacancies} opening{j.vacancies > 1 ? 's' : ''} · apply by {date(new Date(j.deadlineAt), { day: 'numeric', month: 'short', year: 'numeric' })}</Text>
+        <Text style={T.small}>{pay(j)} · {j.expMin}{j.expMax != null ? `–${j.expMax}` : '+'} yrs · {count(j.vacancies, $t("app.screens.Jobs.opening_one", "opening"), $t("app.screens.Jobs.opening_other", "openings"))} · apply by {date(new Date(j.deadlineAt), { day: 'numeric', month: 'short', year: 'numeric' })}</Text>
         {j.skills?.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{j.skills.map((s: string) => <Tag key={s} label={s} />)}</View> : null}
         <Text style={[T.body, { marginTop: 10 }]}>{j.description}</Text>
         <Text style={[T.small, { marginTop: 8 }]}>Real employers never ask you to pay. Report this job if anyone does.</Text>

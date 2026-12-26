@@ -18,6 +18,7 @@ import { C, S, T } from '../../theme/tokens';
 import { ago } from '../../lib/util';
 import { parseWhen } from '../../lib/whenField';
 import { dateTime } from '../../lib/locale';
+import { count } from '../../lib/plural';
 
 type U = { id: string; name: string; handle: string } | null;
 
@@ -229,7 +230,7 @@ export function WakeUpBuddy() {
     <Header title={$t("app.screens.extras.B15.wake_up_buddy", "Wake-up Buddy")} sub={$t("app.screens.extras.B15.wake_a_friend_up_they_confirm_streaks_gr", "Wake a friend up — they confirm, flames grow")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card>
-        <Text style={T.h2}>{d.me.streak} {$t("app.screens.extras.B15.on_time_wake", "on-time wake")}{d.me.streak === 1 ? '' : 's'}</Text>
+        <Text style={T.h2}>{count(d.me.streak, $t("app.screens.extras.B15.on_time_wake", "on-time wake"), $t("app.screens.extras.B15.on_time_wake_other", "on-time wakes"))}</Text>
         <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.extras.B15.best", "Best")} {d.me.best} · {d.me.onTime}/{d.me.total} {$t("app.screens.extras.B15.on_time_confirm_within", "on time · confirm within")} {d.graceMinutes} {$t("app.screens.extras.B15.min_to_count", "min to count")}</Text>
       </Card>
       <Card style={{ marginTop: S.md }}>

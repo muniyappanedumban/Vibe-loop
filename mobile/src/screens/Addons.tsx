@@ -32,6 +32,7 @@ import { extraShown } from '../lib/sectionSwitches';
 import { Mo } from '../lib/motionKit';
 import { VibeSyncCard } from '../components/VibeSyncCard';
 import { dateTime } from '../lib/locale';
+import { count } from '../lib/plural';
 
 type U = { id: string; name: string; handle: string } | null;
 function useLoad<X>(path: string | null): [X | null, string | null, () => void] {
@@ -89,7 +90,7 @@ export function DailySpark() {
   const row = (a: Ans) => <Row key={a.id} icon="user" title={a.user?.name ?? 'Someone'} sub={a.text}
     right={<Pressable onPress={() => cheer(a)} accessibilityRole="button" accessibilityLabel={$t("app.screens.Addons.cheer", "Cheer")}><Tag label={`${a.cheered ? '★' : '☆'} ${a.cheers}`} color={a.cheered ? C.violet : C.inkSoft} bg={a.cheered ? C.violetSoft : C.track} /></Pressable>} />;
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.Addons.daily_spark", "Daily Spark")} sub={d ? `${d.total} answer${d.total === 1 ? '' : 's'} today` : 'Today’s question'} />
+    <Header title={$t("app.screens.Addons.daily_spark", "Daily Spark")} sub={d ? `${count(d.total, $t("app.screens.Addons.answer_one", "answer"), $t("app.screens.Addons.answer_other", "answers"))} today` : 'Today’s question'} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Mo motionKey="glow.r72_glow_extras_spark_of_day_glint"><Card style={{ backgroundColor: C.violetSoft }}><Text style={T.tiny}>{$t("app.screens.Addons.today", "TODAY ·")} {niceDay(d.day)}</Text><Text style={[T.h2, { marginTop: 6 }]}>{d.question}</Text></Card></Mo>
       {!d.answered || edit ? <Card style={{ marginTop: S.md }}>

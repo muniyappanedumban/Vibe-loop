@@ -18,6 +18,7 @@ import { call, useSession } from '../../lib/api';
 import { MoreRows } from '../../components/ShowMore';
 import { ago, DAY, HOUR } from '../../lib/util';
 import { dateTime } from '../../lib/locale';
+import { count } from '../../lib/plural';
 
 export type AddonEntry = { route: string; title: string; sub: string; icon: string; module: 'glow' | 'hush'; flag: string; needsConv?: boolean };
 type U = { id: string; name: string; handle: string } | null;
@@ -195,7 +196,7 @@ function MemoryJarScreen({ route }: any) {
   const row = (j: Jar) => <Row key={j.id} icon="heart" tint={C.pink} title={`“${j.text}”`} sub={`${j.sender?.name ?? 'Someone'} · ${when(j.msgAt)} · saved by ${j.mine ? 'you' : j.savedBy?.name}`}
     right={j.mine ? <Btn small kind="ghost" title={$t("app.screens.extras.B8.remove", "Remove")} onPress={() => remove(j)} /> : undefined} />;
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.extras.B8.memory_jar", "Memory Jar")} sub={d ? `${d.total} saved moment${d.total === 1 ? '' : 's'} in this chat` : 'Favourite messages, kept together'} />
+    <Header title={$t("app.screens.extras.B8.memory_jar", "Memory Jar")} sub={d ? `${count(d.total, $t("app.screens.extras.B8.saved_moment_one", "saved moment"), $t("app.screens.extras.B8.saved_moment_other", "saved moments"))} in this chat` : 'Favourite messages, kept together'} />
     {cands ? <Card>
       <Text style={[T.tiny, { marginBottom: 6 }]}>{$t("app.screens.extras.B8.pick_a_message", "PICK A MESSAGE")}</Text>
       {cands.map(c => <Ev key={c.id} motionKey="hush.r72_hush_extras_memory_jar_shake" kind="wobble"><Row icon="chat" title={c.text} sub={`${c.sender?.name} · ${ago(c.at)}`} right={c.saved ? <Tag label={$t("app.screens.extras.B8.in_jar", "In jar")} /> : <Btn small title={$t("app.screens.extras.B8.save", "Save")} onPress={() => save(c)} />} /></Ev>)}
@@ -231,7 +232,7 @@ export function KindnessStreak() {
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : <CollapsibleSection screen="KindnessStreak" id="your-streaks" index={0} title={$t("app.screens.extras.B8.your_streaks", "Your flames")}><Card>
       {d.pairs.map(p => <Row key={p.user?.id} icon="flame" tint={p.streak ? '#F07B1F' : C.inkSoft} title={p.user?.name ?? 'Friend'} sub={p.sentToday ? 'Sent today ✓' : 'Not sent today'}
-        right={<Tag label={`${p.streak} day${p.streak === 1 ? '' : 's'}`} />} onPress={() => open(p.user!.id)} />)}
+        right={<Tag label={`${count(p.streak, $t("app.screens.extras.B8.day_one", "day"), $t("app.screens.extras.B8.day_other", "days"))}`} />} onPress={() => open(p.user!.id)} />)}
       {!d.pairs.length ? <Empty text="No kind notes yet — start a flame above." /> : null}
     </Card></CollapsibleSection>}
     {hist ? <CollapsibleSection screen="KindnessStreak" id="streak-with" index={1} own title={`With ${hist.user?.name} · ${hist.streak}-day flame`}><Card>

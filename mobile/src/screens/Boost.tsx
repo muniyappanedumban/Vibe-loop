@@ -16,6 +16,7 @@ import { boostCount, boostViews } from '../lib/boostRules';
 import { SandboxBadge } from './Business';
 import { Mo } from '../lib/motionKit';
 import { num, date } from '../lib/locale';
+import { count } from '../lib/plural';
 
 const inr = (p?: number) => `₹${num((p ?? 0) / 100, 2)}`;
 const day = (t?: number) => (t ? date(new Date(t), { day: 'numeric', month: 'short' }) : '—');
@@ -51,7 +52,7 @@ export function BoostCreate({ navigation, route }: any) {
         : q && !q.canBuy ? <Card style={{ marginTop: S.md }}><Text style={T.small}>{$t("app.screens.Boost.boosts_are_for_adults_18", "Boosts are for adults (18+).")}</Text></Card> : (<>
         <Field label={`Budget (₹${q ? `, minimum ₹${num(q.minBudget / 100, 3)}` : ''})`} value={budget} onChangeText={v => setBudget(v.replace(/[^0-9]/g, ''))} keyboardType="number-pad" />
         <Text style={[T.tiny, { marginBottom: 8 }]}>{$t("app.screens.Boost.days", "DAYS")}</Text>
-        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: S.md }}>{[1, 3, 7, 14, 30].filter(d => !q || d <= q.maxDays).map(d => <Chip key={d} label={`${d} day${d > 1 ? 's' : ''}`} active={days === d} onPress={() => setDays(d)} />)}</View>
+        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: S.md }}>{[1, 3, 7, 14, 30].filter(d => !q || d <= q.maxDays).map(d => <Chip key={d} label={`${count(d, $t("app.screens.Boost.day_one", "day"), $t("app.screens.Boost.day_other", "days"))}`} active={days === d} onPress={() => setDays(d)} />)}</View>
         <Text style={[T.tiny, { marginBottom: 8 }]}>{$t("app.screens.Boost.how_much_extra_reach", "HOW MUCH EXTRA REACH")}</Text>
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: S.md }}>{mults.map(m => <Chip key={m} label={`${m}×`} active={mult === m} onPress={() => setMult(m)} />)}</View>
         {q ? <StatStrip items={[{ label: 'Estimated extra views', value: String(q.estimatedImpressions) }, { label: 'Per 1,000', value: inr(q.pricePerImpression * 1000), money: true }, { label: 'Total', value: inr(paise), money: true }]} /> : <SkeletonCard media={false} />}

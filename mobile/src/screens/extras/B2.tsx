@@ -18,6 +18,7 @@ import { call } from '../../lib/api';
 import { ago } from '../../lib/util';
 import { Mo } from '../../lib/motionKit';
 import { date, dateTime } from '../../lib/locale';
+import { count } from '../../lib/plural';
 
 type U = { id: string; name: string; handle: string } | null;
 
@@ -50,7 +51,7 @@ export function VibeMeter() {
     {!d ? <Wait err={err} retry={reload} /> : !d.length ? <Card><Empty text="No posts to rate yet." /></Card> : d.map(p => <Card key={p.id} style={{ marginBottom: S.md }}>
       <Text style={T.tiny}>{p.author?.name ?? 'Someone'}{p.mine ? ' · YOUR POST' : ''}</Text>
       <Text style={[T.body, { marginTop: 4 }]} numberOfLines={3}>{p.text || '(media post)'}</Text>
-      <Text style={[T.small, { marginTop: 8 }]}>{p.vibe.count ? `Average ${p.vibe.average} · ${p.vibe.count} vote${p.vibe.count === 1 ? '' : 's'}` : 'No votes yet'}</Text>
+      <Text style={[T.small, { marginTop: 8 }]}>{p.vibe.count ? `Average ${p.vibe.average} · ${count(p.vibe.count, $t("app.screens.extras.B2.vote_one", "vote"), $t("app.screens.extras.B2.vote_other", "votes"))}` : 'No votes yet'}</Text>
       {p.vibe.count ? <View style={{ flexDirection: 'row', gap: 4, marginTop: 6 }}>{p.vibe.distribution.map((n, i) => <View key={i} style={{ flex: 1 }}>
         <Bar pct={Math.round(100 * n / p.vibe.count)} /><Text style={T.tiny}>{i * 20}+ · {n}</Text></View>)}</View> : null}
       {!p.mine ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
@@ -203,7 +204,7 @@ export function GratitudeJar() {
       <Btn title={busy ? 'Saving…' : 'Drop it in the jar'} disabled={busy || !txt.trim()} onPress={() => run(() => call('POST', '/addons/b2/gratitude', { text: txt.trim() }).then(() => setTxt('')), 'Added to your jar')} />
     </Card>
     {r ? <CollapsibleSection screen="GratitudeJar" id="this-month" index={0} title={$t("app.screens.extras.B2.this_month", "This month")}><Card>
-      <Ev motionKey="hush.r72_squad_moods_hoods_note_into_jar" kind="pop" trigger={r.allTime}><Row icon="heart" title={`${r.notes} note${r.notes === 1 ? '' : 's'} on ${r.days} day${r.days === 1 ? '' : 's'}`} sub={`${r.allTime} in your jar all-time`} /></Ev>
+      <Ev motionKey="hush.r72_squad_moods_hoods_note_into_jar" kind="pop" trigger={r.allTime}><Row icon="heart" title={`${count(r.notes, $t("app.screens.extras.B2.note_one", "note"), $t("app.screens.extras.B2.note_other", "notes"))} on ${count(r.days, $t("app.screens.extras.B2.day_one", "day"), $t("app.screens.extras.B2.day_other", "days"))}`} sub={`${r.allTime} in your jar all-time`} /></Ev>
       {r.throwback ? <Row icon="archive" title={$t("app.screens.extras.B2.from_your_jar", "From your jar")} sub={`${r.throwback.text} · ${r.throwback.day}`} /> : null}
     </Card></CollapsibleSection> : null}
     <CollapsibleSection screen="GratitudeJar" id="notes" index={1} title={$t("app.screens.extras.B2.notes", "Notes")}>{!d ? <Wait err={err} retry={reload} /> : <Card>

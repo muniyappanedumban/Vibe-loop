@@ -26,6 +26,7 @@ import { mediaUri } from '../../lib/mediaUri';
 import { useOpenFormGuard, useUnsavedGuard } from '../../lib/unsaved';
 import { Mo } from '../../lib/motionKit';
 import { num } from '../../lib/locale';
+import { count } from '../../lib/plural';
 
 type U = { id: string; name: string; handle: string } | null;
 const DAY = 86_400_000;
@@ -69,7 +70,7 @@ export function FitCheck({ navigation }: any) {
     <Photo url={f.mediaUrl} label={f.caption || 'Outfit photo'} />
     <Text style={[T.tiny, { marginTop: 8 }]}>{f.user?.name ?? 'Someone'}{f.mine ? ' · YOU' : ''} · {ago(f.at)}</Text>
     {f.caption ? <Text style={T.body}>{f.caption}</Text> : null}
-    <Text style={T.small}>{f.ratings ? CATS.map(c => `${c.label} ${f.averages[c.k]}`).join(' · ') + ` · ${f.ratings} rating${f.ratings === 1 ? '' : 's'}` : 'No ratings yet'}</Text>
+    <Text style={T.small}>{f.ratings ? CATS.map(c => `${c.label} ${f.averages[c.k]}`).join(' · ') + ` · ${count(f.ratings, $t("app.screens.extras.B12.rating_one", "rating"), $t("app.screens.extras.B12.rating_other", "ratings"))}` : 'No ratings yet'}</Text>
   </Card>;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B12.fit_check", "Fit Check")} sub={$t("app.screens.extras.B12.show_today_s_outfit_people_rate_style_co", "Show today's outfit — people rate style, colour and vibe")} />
@@ -98,7 +99,7 @@ export function FitCheckPost({ route, navigation }: any) {
       <Photo url={d.mediaUrl} h={320} label={d.caption || 'Outfit photo'} />
       <Card style={{ marginTop: S.md }}>{d.caption ? <Text style={T.h2}>{d.caption}</Text> : null}
         <Text style={T.tiny}>{$t("app.screens.extras.B12.the_fit", "THE FIT")}</Text>{d.items.map((x, i) => <Row key={i} icon="star" title={x} />)}<ReportFlag id={`fit:${d.id}`} mine={d.mine} /></Card>
-      <CollapsibleSection screen="FitCheckPost" id="scores" index={0} title={`Scores · ${d.ratings} rating${d.ratings === 1 ? '' : 's'}`}><Card>
+      <CollapsibleSection screen="FitCheckPost" id="scores" index={0} title={`Scores · ${count(d.ratings, $t("app.screens.extras.B12.rating_one", "rating"), $t("app.screens.extras.B12.rating_other", "ratings"))}`}><Card>
         {CATS.map(c => <View key={c.k} style={{ marginBottom: 8 }}><Text style={T.small}>{c.label} {d.averages[c.k] ?? '–'} / 5</Text><Bar pct={((d.averages[c.k] ?? 0) / 5) * 100} /></View>)}
       </Card></CollapsibleSection>
       {d.mine ? <Btn kind="danger" title={$t("app.screens.extras.B12.delete_fit", "Delete fit")} disabled={busy} onPress={() => run(() => call('DELETE', `/addons/b12/fits/${id}`).then(() => navigation.goBack()), 'Deleted')} />
@@ -215,7 +216,7 @@ export function PetCornerPet({ route, navigation }: any) {
       <Photo url={d.mediaUrl} h={280} label={d.name} />
       <Card style={{ marginTop: S.md }}>
         <Text style={T.body}>{d.bio || 'No bio yet.'}</Text>
-        <Text style={[T.small, { marginTop: 6 }]}>{d.followers} {$t("app.screens.extras.B12.fan", "Fan")}{d.followers === 1 ? "" : "s"} · {d.likes} {$t("app.screens.extras.B12.glow", "Glow")}{d.likes === 1 ? "" : "s"}</Text>
+        <Text style={[T.small, { marginTop: 6 }]}>{count(d.followers, $t("app.screens.extras.B12.fan", "Fan"), $t("app.screens.extras.B12.fan_other", "Fans"))} · {count(d.likes, $t("app.screens.extras.B12.glow", "Glow"), $t("app.screens.extras.B12.glow_other", "Glows"))}</Text>
         {!d.mine ? <Chips>
           <Btn small kind={d.following ? 'ghost' : 'prism'} title={d.following ? 'Following' : 'Follow'} disabled={busy} onPress={() => run(() => call('POST', `/addons/b12/pets/${id}/follow`), d.following ? 'Unfollowed' : `Following ${d.name}`)} />
           <Btn small kind="ghost" icon="heart" title={d.liked ? 'Glowed' : 'Glow'} disabled={busy} onPress={() => run(() => call('POST', `/addons/b12/pets/${id}/like`))} /><ReportFlag id={`pet:${d.id}`} />
@@ -253,7 +254,7 @@ export function LocalDealsBoard() {
       <Field label={$t("app.screens.extras.B12.the_deal", "The deal")} value={f.text} onChangeText={v => setF({ ...f, text: v })} maxLength={300} placeholder="20% off all cakes after 8 pm" />
       <Field label={$t("app.screens.extras.B12.area", "Area")} value={f.area} onChangeText={v => setF({ ...f, area: v })} maxLength={60} placeholder={d?.myArea ?? 'Your neighbourhood'} />
       <Text style={T.small}>{$t("app.screens.extras.B12.runs_for", "Runs for")}</Text>
-      <Chips>{[1, 3, 7, 14, 30].map(n => <Chip key={n} label={`${n} day${n > 1 ? 's' : ''}`} active={f.days === n} onPress={() => setF({ ...f, days: n })} />)}</Chips>
+      <Chips>{[1, 3, 7, 14, 30].map(n => <Chip key={n} label={`${count(n, $t("app.screens.extras.B12.day_one", "day"), $t("app.screens.extras.B12.day_other", "days"))}`} active={f.days === n} onPress={() => setF({ ...f, days: n })} />)}</Chips>
       <Btn title={busy ? 'Sharing…' : 'Share deal'} disabled={busy || !f.shop.trim() || f.text.trim().length < 3 || (f.area.trim() || d?.myArea || '').length < 2}
         onPress={() => run(() => call('POST', '/addons/b12/deals', { shop: f.shop.trim(), text: f.text.trim(), area: f.area.trim() || d?.myArea, expiresAt: Date.now() + f.days * DAY }).then(() => setF({ ...f, shop: '', text: '' })), 'Deal shared')} />
     </Card>
@@ -295,7 +296,7 @@ export function DailyDoodlePrompt() {
       {d.today ? <Card style={{ marginTop: S.md }}>
         {d.mine ? <>
           <Photo url={d.mine.mediaUrl} h={200} label={$t("app.screens.extras.B12.your_doodle", "Your doodle")} />
-          <Row icon="palette" title={$t("app.screens.extras.B12.your_doodle_is_in", "Your doodle is in")} sub={`${d.mine.likes} Glow${d.mine.likes === 1 ? '' : 's'}${d.mine.caption ? ' · ' + d.mine.caption : ''}`}
+          <Row icon="palette" title={$t("app.screens.extras.B12.your_doodle_is_in", "Your doodle is in")} sub={`${count(d.mine.likes, $t("app.screens.extras.B12.glow", "Glow"), $t("app.screens.extras.B12.glow_other", "Glows"))}${d.mine.caption ? ' · ' + d.mine.caption : ''}`}
             right={<Btn small kind="ghost" title={$t("app.screens.extras.B12.redraw", "Redraw")} disabled={busy} onPress={() => run(() => call('DELETE', `/addons/b12/doodles/${d.mine!.id}`), 'Removed — submit a new one')} />} />
         </> : <>
           <Field label={$t("app.screens.extras.B12.caption_optional", "Caption (optional)")} value={caption} onChangeText={setCaption} maxLength={140} placeholder={$t("app.screens.extras.B12.drawn_on_the_metro", "Drawn on the metro")} />

@@ -22,6 +22,7 @@ import { MoreRows } from '../../components/ShowMore';
 import { SessionsLink } from '../LoopSessions';
 import { ago } from '../../lib/util';
 import { Mo } from '../../lib/motionKit';
+import { count } from '../../lib/plural';
 
 export type AddonEntry = { route: string; title: string; sub: string; icon: string; module: 'glow' | 'hush'; flag: string; needsConv?: boolean };
 type U = { id: string; name: string; handle: string } | null;
@@ -265,7 +266,7 @@ export function WishShelf() {
       <CollapsibleSection screen="WishShelf" id="my-shelf" index={0} title={$t("app.screens.extras.B3.my_shelf", "My shelf")}>{!d.items.length ? <Empty text="Your shelf is empty." /> : <Mo motionKey="glow.r72_glow_extras_wish_shelf_place" trigger={d.items.length}>{d.items.map(w => <Item key={w.id} w={w}>
         <Btn small kind="ghost" title={$t("app.screens.extras.B3.remove", "Remove")} onPress={() => run(() => call('DELETE', `/addons/b3/wishes/${w.id}`), 'Removed', reload)} style={{ marginTop: 6 }} /></Item>)}</Mo>}</CollapsibleSection>
       <CollapsibleSection screen="WishShelf" id="friends-shelves" index={1} title={$t("app.screens.extras.B3.friends_shelves", "Friends’ shelves")}>{!d.friends.length ? <Empty text="No friend has a shelf yet." /> : d.friends.map(x => x.user && <Row key={x.user.id} icon="gift"
-        title={x.user.name} sub={`${x.count} wish${x.count === 1 ? '' : 'es'}`} onPress={() => setOf(x.user!.id)} />)}</CollapsibleSection>
+        title={x.user.name} sub={`${count(x.count, $t("app.screens.extras.B3.wish_one", "wish"), $t("app.screens.extras.B3.wish_other", "wishes"))}`} onPress={() => setOf(x.user!.id)} />)}</CollapsibleSection>
     </>}
   </Screen>{toast}</View>;
 }

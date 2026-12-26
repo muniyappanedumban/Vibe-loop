@@ -9,6 +9,8 @@ import { T } from '../theme/tokens';
 import { Screen, Header, Card, Row, Field, Segmented, Btn, LoadState } from '../components/UI';
 import { call } from '../lib/api';
 import { useNewest } from '../lib/newest';
+import { num } from '../lib/locale';
+import { count } from '../lib/plural';
 
 type P = { id: string; handle: string; name: string; hue: number; avatar?: string | null; verified?: boolean; following: boolean; me: boolean };
 export function FollowList({ navigation, route }: any) {
@@ -25,7 +27,7 @@ export function FollowList({ navigation, route }: any) {
       <Segmented options={[{ key: 'followers', label: 'Followers' }, { key: 'following', label: 'Following' }]} value={tab} onChange={setTab} style={{ marginBottom: 10 }} />
       <Field placeholder={$t("app.screens.FollowList.search_by_name_or_handle", "Search by name or @handle")} value={q} onChangeText={setQ} accessibilityLabel={$t("app.screens.FollowList.search_people", "Search people")} />
       {items === null || err ? <LoadState loading={items === null && !err} err={err} onRetry={() => load(0)} /> : <>
-        <Text style={[T.small, { marginBottom: 6 }]}>{total} {tab === 'followers' ? 'follower' : 'following'}{total === 1 || tab === 'following' ? '' : 's'}</Text>
+        <Text style={[T.small, { marginBottom: 6 }]}>{tab === 'followers' ? count(total, $t("app.screens.FollowList.follower_one", "follower"), $t("app.screens.FollowList.follower_other", "followers")) : `${num(total)} ${$t("app.screens.FollowList.following_word", "following")}`}</Text>
         <Card>{items.length ? items.map(p => <Row key={p.id} icon="user" title={p.name + (p.verified ? ' ✓' : '')} sub={'@' + p.handle.replace(/^@/, '') + (p.me ? ' · you' : p.following ? ' · you follow' : '')}
           onPress={() => navigation.push('CreatorProfile', { id: p.id })} />) : <Text style={T.small}>{q ? 'Nobody matches.' : 'Nobody here yet.'}</Text>}</Card>
         {next != null ? <Btn small kind="ghost" title={$t("app.screens.FollowList.show_more", "Show more")} onPress={() => load(next)} style={{ marginTop: 8 }} /> : null}
