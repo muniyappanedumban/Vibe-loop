@@ -26,6 +26,12 @@ def test_off_then_rules(client, admin, riya):
     assert client.post("/business/ads/yesterday/hush", headers=riya).json()["sent"] is True
 
 
+def test_the_most_for_a_click_outlives_a_phone_that_does_not_know_it(client, admin, riya):
+    _setup(); cfg(client, admin, {"features": {"budgetGuard": True, "regionalAdPacks": True}}); put = lambda **b: client.put("/business/campaigns/na_c/next", headers=riya, json=b).json()      # noqa: E731
+    assert put(stopCpc=500)["stopCpc"] == 500 and put(salaryWeek=True)["stopCpc"] == 500 and "stopCpc" not in put(stopCpc=None)
+    assert "items" in client.get("/ads/packs", headers=riya).json()      # both apps read this name
+
+
 def test_search_words(client, admin, riya):
     _setup(); cfg(client, admin, {"features": {"adKeywords": True}})
     assert client.put("/business/campaigns/na_c/next", headers=riya, json={"keywords": ["Biryani"], "negatives": ["free"]}).json()["keywords"] == ["biryani"]

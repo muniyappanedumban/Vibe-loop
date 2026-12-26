@@ -1,7 +1,7 @@
 // The parts of the simpler Ads Manager (features['adworks.simple'], OFF) and the rules card of a campaign (its own switches: next_ads.py).
 import { useMemo, useState } from 'react';
 import { api, mediaSrc, rupees } from './api';
-import { costs, found, pickOne, rulesBody, rulesProblem, simpleOn, toForm, webPlaces, type Pick, type Rules, type RulesForm } from './simpleModel';
+import { RULE_SWITCHES, costs, found, pickOne, rulesBody, rulesProblem, simpleOn, toForm, webPlaces, type Pick, type Rules, type RulesForm } from './simpleModel';
 import { WordsOn } from './freeAds';
 import type { Words } from './freeAdsModel';
 import { Field, FormError, Loading, Stat, useAction, useLoad } from './ui';
@@ -46,7 +46,7 @@ type Own = Record<string, unknown> & { on: Record<string, boolean>; resting?: st
 export function RulesCard({ id, free = false }: { id: string; free?: boolean }) {
   const q = useLoad(() => api<Own>(`/business/campaigns/${id}/next`).catch(() => null), [id]);
   const saved = q.data && free ? { ...q.data, on: { ...q.data.on, budgetGuard: false }, webOpen: {} } : q.data;      // a free ad has no budget to guard, and is shown in the app only
-  return saved && (['budgetGuard', 'pincodeAds', 'districtAds', 'salaryWeek', 'festivalBooster'].some(k => saved.on[k]) || webPlaces(saved.webOpen).length) ? <RulesForm1 key={JSON.stringify(saved)} id={id} saved={saved} done={q.setData} /> : null;
+  return saved && (RULE_SWITCHES.some(k => saved.on[k]) || webPlaces(saved.webOpen).length) ? <RulesForm1 key={JSON.stringify(saved)} id={id} saved={saved} done={q.setData} /> : null;
 }
 type Counted = { slots: { slot: string; impressions: number; clicks: number }[] };
 /** The same ad on LoopVib's public website. Nobody is signed in there, so an ad for some people only is not shown. */
@@ -56,6 +56,26 @@ function OnWebsite({ id, saved, now, set }: { id: string; saved: Own; now: strin
     <div className="row">{webPlaces(saved.webOpen).map(([k, name]) => <label key={k} className="check"><input type="checkbox" checked={now.includes(k)} onChange={e => set(e.target.checked ? [...now, k] : now.filter(x => x !== k))} /> {name}</label>)}</div>
     <span className="field__hint">Marked Sponsored, with your business name. Views and taps there are counted and cost nothing.{n.v ? ` So far ${n.v.toLocaleString('en-IN')} ${n.v === 1 ? 'view' : 'views'}, ${n.t.toLocaleString('en-IN')} ${n.t === 1 ? 'tap' : 'taps'}.` : ''}</span>
     {saved.webFits === false ? <p className="notice" role="status">This ad is for some people or places only. The website does not know who is reading, so the ad is not shown there. To show it, aim it at everybody.</p> : null}</fieldset>;
+}
+const Pick = ({ label, hint, now, set, all }: { label: string; hint?: string; now: string; set: (v: string) => void; all: [string, string][] }) => <Field label={label} hint={hint}><select value={now} onChange={e => set(e.target.value)}>{all.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></Field>;
+/** When, to whom and next to whom: the same choices as in the app. */
+function MoreRules({ on, f, put }: { on: Record<string, boolean>; f: RulesForm; put: (v: Partial<RulesForm>) => void }) {
+  const packs = useLoad(() => on.regionalAdPacks ? api<{ items: { id: string; name: string }[] }>('/ads/packs').catch(() => null) : Promise.resolve(null), [on.regionalAdPacks]); const list = packs.data?.items ?? [];
+  const [name, setName] = useState(''), [hits, setHits] = useState<{ id: string; name: string }[] | null>(null); const a = useAction();
+  const find = () => a.run(async () => setHits((await api<{ items: { id: string; name: string }[] }>(`/ads/rivals?q=${encodeURIComponent(name.trim())}`)).items));
+  return <><div className="grid2">
+    {on.weatherAds ? <Pick label="Only in this weather" now={f.weather} set={weather => put({ weather })} all={[['', 'Any weather'], ['rain', 'Rain'], ['hot', 'Hot days'], ['cold', 'Cold days']]} /> : null}
+    {on.regionalAdPacks && (list.length || f.pack) ? <Pick label="People of one region" now={f.pack} set={pack => put({ pack })} all={[['', 'Everybody you chose'], ...(f.pack && !list.some(p => p.id === f.pack) ? [[f.pack, 'Your saved region'] as [string, string]] : []), ...list.map((p): [string, string] => [p.id, p.name])]} /> : null}
+    {on.matchMode ? <Pick label="While a big match is on" now={f.matchMode} set={matchMode => put({ matchMode })} all={[['', 'No change'], ['pause', 'Do not show it'], ['boost', 'Show it more']]} /> : null}
+    {on.mkAttribution ? <Pick label="People who never see it, to compare" hint="Shows whether the ad really brings more sales" now={f.holdoutPct} set={holdoutPct => put({ holdoutPct })} all={[['', 'Nobody'], ...[...new Set([10, 20, 30, Number(f.holdoutPct) || 10])].sort((x, y) => x - y).map((n): [string, string] => [String(n), `${n} of 100`])]} /> : null}
+    {on.adKeywords ? <><Field label="Search words that show this ad" hint="Separate with commas. For ads in Search"><textarea rows={2} value={f.keywords} onChange={e => put({ keywords: e.target.value })} /></Field>
+      <Field label="Search words that never show it" hint="Separate with commas"><textarea rows={2} value={f.negatives} onChange={e => put({ negatives: e.target.value })} /></Field></> : null}
+  </div>
+  {on.mkRetention ? <label className="check"><input type="checkbox" checked={f.repeatOnly} onChange={e => put({ repeatOnly: e.target.checked })} /> Only people who bought twice or more from you</label> : null}
+  {on.rivalBlock ? <fieldset className="field"><legend className="field__label">Not right after another business’s ad</legend>
+    <div className="row"><input aria-label="Name of a business" placeholder="Name of a business" value={name} maxLength={60} onChange={e => setName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (name.trim().length >= 2) void find(); } }} /><button type="button" className="btn" disabled={a.busy || name.trim().length < 2} onClick={() => void find()}>Search</button></div>
+    {hits ? hits.length ? <div className="row">{hits.map(h => <label key={h.id} className="check"><input type="checkbox" checked={f.rivals.includes(h.id)} onChange={e => put({ rivals: e.target.checked ? [...f.rivals, h.id] : f.rivals.filter(x => x !== h.id) })} /> {h.name}</label>)}</div> : <p className="muted small">No business with that name.</p> : null}
+    {f.rivals.length ? <p className="small">{f.rivals.length} chosen. <button type="button" className="btn btn--link" onClick={() => put({ rivals: [] })}>Take all away</button></p> : null}<FormError err={a.err} /></fieldset> : null}</>;
 }
 function RulesForm1({ id, saved, done }: { id: string; saved: Own; done: (v: Own) => void }) {
   const [f, setF] = useState<RulesForm>(() => toForm(saved as Rules)); const a = useAction(); const on = saved.on, bad = rulesProblem(f); const [said, setSaid] = useState(false);
@@ -70,6 +90,7 @@ function RulesForm1({ id, saved, done }: { id: string; saved: Own; done: (v: Own
     </div>
     {on.salaryWeek ? <label className="check"><input type="checkbox" checked={f.salaryWeek} onChange={e => put({ salaryWeek: e.target.checked })} /> Show it more in the first week of the month</label> : null}
     {on.festivalBooster ? <label className="check"><input type="checkbox" checked={f.festivalBoost} onChange={e => put({ festivalBoost: e.target.checked })} /> Show it more on festival days</label> : null}
+    <MoreRules on={on} f={f} put={put} />
     {webPlaces(saved.webOpen).length ? <OnWebsite id={id} saved={saved} now={f.webSlots} set={webSlots => put({ webSlots })} /> : null}
     <FormError err={bad ?? a.err} /><div className="row"><button className="btn btn--primary" disabled={a.busy || !!bad}>{a.busy ? 'Saving…' : 'Save rules'}</button>{said ? <span role="status" className="small">Saved</span> : null}</div>
   </form>;
