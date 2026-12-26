@@ -154,6 +154,7 @@ PURGE_KEEP = {
 DETACH = {("travel_requests", "user_id"): None,      # mobility.erase empties the words; the business keeps its day
           ("shop_bookings", "user_id"): None, ("shop_prints", "user_id"): None, ("shop_proofs", "by_id"): None,      # the store's day and its counts stay without the person
           ("lift_orders", "person_id"): None, ("lift_orders", "driver_id"): None, ("lift_fees", "who_id"): None, ("lift_tips", "person_id"): None, ("lift_tips", "driver_id"): None, ("lift_stars", "by_id"): None,      # money records and the other side's history stay without the person
+          ("pantry_moves", "by_id"): None, ("supplier_papers", "by_id"): None,      # the store's own books stay without the name of who worked there
           ("shop_jobs", "sender_id"): None, ("shop_jobs", "buyer_id"): None, ("shop_jobs", "driver_id"): None,
           ("loop_posts", "chosen_id"): ("agreed", "open"), ("b5_office_slots", "booked_by"): ("booked", "open"),
           ("loop_session_items", "user_id"): None,      # the host's task, given to them: nobody does it now

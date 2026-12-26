@@ -32,6 +32,8 @@ def erase(db: Session, uid: str) -> None:
     stores = select(S.ShopStore.id).where(S.ShopStore.owner_id == uid)
     db.execute(update(S.ShopItem).where(S.ShopItem.store_id.in_(stores), S.ShopItem.state != "blocked").values(state="hidden"), execution_options={"synchronize_session": False})
     db.execute(update(S.ShopStore).where(S.ShopStore.owner_id == uid).values(state="closed", about="", logo=None, banner=None, address="", pin="", town="", district="", lat=None, lng=None, hours={}, site_url=None, app_url=None, settings={}))
+    from .shop_supply import erase as supply; supply(db, uid)      # a store's suppliers, their papers and files
+    from .shop_pantry import erase as pantry; pantry(db, uid)
     from .shop_brands import erase as brands; brands(db, uid)      # papers of a brand
     from .shop_banners import erase as banners; banners(db, uid)      # their banners stop; the days and the price stay as a money record
 

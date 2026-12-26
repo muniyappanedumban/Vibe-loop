@@ -1951,6 +1951,7 @@ from . import comms_calendar as _comms_cal; app.include_router(_comms_cal.router
 from . import shop_pay as _shop_pay; app.include_router(_shop_pay.router); _shop_pay.ready()  # the shop's money: wallets, plans, bills, money to stores, reports (features.shop, OFF)
 from . import shop_gift as _shop_gift; app.include_router(_shop_gift.router); _shop_gift.ready()  # gift cards (shopGifts, OFF)
 from . import shop_hubs as _shop_hubs; app.include_router(_shop_hubs.router)  # quick-delivery hubs (shopHubs, OFF)
+from . import shop_pantry as _shop_pantry; app.include_router(_shop_pantry.router)  # LoopVib15 27 Dec: ingredients, waste, what a dish needs (shopPantry, OFF)
 from . import shop_supply as _shop_supply; app.include_router(_shop_supply.router)  # suppliers, stock orders, return pickup (shopSuppliers, shopReturnPickup, OFF)
 from . import next_shop as _next_shop; app.include_router(_next_shop.router)  # next phase shop lane: starter list, helper record, trusted nearby, group buy (all OFF)
 from . import module_rules as _module_rules; app.include_router(_module_rules.router)  # rules, names, icons, hours of modules and sections (moduleRules, OFF)

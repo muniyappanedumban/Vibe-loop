@@ -40,7 +40,7 @@ def build(db: Session, u: M.User, lines: list[dict], ways: dict, addr: S.ShopAdd
             if not p: continue
             st = db.scalar(select(S.ShopStore).join(S.ShopItem, S.ShopItem.store_id == S.ShopStore.id).where(S.ShopItem.product_id == p.id)); price, left, why = None, None, "This isn't sold any more"; sid, sname = (st.id, st.name) if st and not B.seller_gone(db, u, st) else ("", "Not available")
         else:
-            i, p, s = r; price, left = L.price(i, p, v, x["qty"]), L.left(i, x["variantId"]); words, more, there = MR.picked(L, i, s, x.get("picks") or []); words = ", ".join(w for w in (words, MR.cake_words(x.get("cake"))) if w); price = None if price is None else price + more; sid, sname = s.id, s.name
+            i, p, s = r; price, left = L.price(i, p, v, x["qty"]), L.left(i, x["variantId"], x["qty"]); words, more, there = MR.picked(L, i, s, x.get("picks") or []); words = ", ".join(w for w in (words, MR.cake_words(x.get("cake"))) if w); price = None if price is None else price + more; sid, sname = s.id, s.name
             why = ("Choose a size" if L.sizes(p.id) and not v else "The store hasn't set a price" if price is None else "Sold out" if left == 0 else f"Only {left} left" if left is not None and left < x["qty"]
                    else f"At most {i.most_per_order} in one order" if i.most_per_order and x["qty"] > i.most_per_order else "This store doesn't take orders here" if order_way not in L.order_ways(i, s)
                    else "The store has switched combos off" if i.combo and not L.on("shopCombos", s) else "A choice isn't offered any more. Choose again" if not there else L.wait(i, s))

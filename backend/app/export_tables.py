@@ -10,6 +10,7 @@ OWN = {t: cols.split() for t, cols in {
     "shop_staff": "store_id role at", "shop_holds": "stock_id qty until state", "shop_carts": "ways offer use_points call_on_arrival at",
     "shop_cart_lines": "product_id variant_id qty price_seen at", "shop_addresses": "id label pin town district state_code lat lng at",
     "shop_orders": "id number way total costs pay_way pay_state place call_on_arrival later_at url at", "shop_order_parts": "id order_id store_id state state_at service total bill_no report_days at",
+    "pantry_moves": "id store_id item_id kind qty why at", "supplier_papers": "id store_id kind number state at",      # what they wrote in the books of a store they work for
     "travel_requests": "id number kind what from_at until_at many people total_paise deposit_paise terms state state_at why note record steps at",
     "shop_proofs": "part_id step media_url at gone_at", "shop_problems": "id part_id what text media want state answer at",
     "shop_repeats": "id lines every days minute service next_at state at", "shop_plan_uses": "id store_id plan_id state from_at until_at at",
@@ -225,6 +226,7 @@ DROP = {t: cols.split() for t, cols in {
     "lift_vehicles": "user_id plate_enc plate_hash decided_by", "lift_trips": "driver_id key line free state_code district lat0 lat1 lng0 lng1", "lift_answers": "driver_id", "lift_fees": "once who_id ref",
     "shop_cart_lines": "id user_id", "shop_addresses": "user_id body", "shop_orders": "buyer_id key pay_order_id address repeat_id",
     "shop_order_parts": "seller_id reach quote steps answer_by collect_code door_code code_tries",      # steps name the store's people
+    "pantry_moves": "left cost ends_on ref key by_id", "supplier_papers": "supplier_id ref_id lines amount state_at due_at file_id note steps key by_id",
     "shop_proofs": "id by_id", "shop_problems": "line_id buyer_id ticket_id", "shop_repeats": "user_id address_id", "shop_plan_uses": "owner_id key pay_order_id",
     "shop_wallet_lines": "owner_id key by", "shop_cases": "about_id person_id proof decided_by steps", "shop_point_lines": "id user_id key", "shop_wishes": "user_id", "shop_price_watch": "id user_id", "shop_tells": "id user_id", "shop_banners": "person_id creative change quote pay_order_id key promotion_id decided_by",
     "travel_requests": "user_id key org_id item_id cancel_hours code tries", "shop_bookings": "user_id staff_id code data key", "shop_prints": "part_id user_id key files code ticket_hash ticket_until opened data gone_at",

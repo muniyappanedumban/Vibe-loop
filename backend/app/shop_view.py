@@ -113,8 +113,12 @@ class Look:
         if r is None: return None
         if self._own is None: self._own = dict(self.db.execute(select(S.ShopHold.stock_id, func.sum(S.ShopHold.qty)).where(S.ShopHold.user_id == self.u.id, S.ShopHold.state == "held").group_by(S.ShopHold.stock_id)).all())
         return r.on_hand - r.held + self._own.get(r.id, 0)
-    def left(self, i: I, variant: str = "") -> int | None:
-        """Pieces that can be bought now; None = not counted."""
+    def left(self, i: I, variant: str = "", want: int = 1) -> int | None:
+        """Pieces that can be bought now; None = not counted. A dish whose ingredients ran out is sold out (shop_pantry, OFF); how many could be made is said only to somebody who wants more than that."""
+        n = self._left(i, variant)
+        from .shop_pantry import room
+        return n if (can := room(self, i, self.parts_of(i, 1, variant))) is None or can >= max(1, want) else can if n is None else min(n, can)
+    def _left(self, i: I, variant: str = "") -> int | None:
         ps = self.parts_of(i, 1, variant); miss = [(p, v) for p, v, _ in ps if (p, v) not in self.stock]
         if miss:
             got = K.rows(self.db, miss); self.stock |= {k: got.get(k) for k in {*miss, *got}}

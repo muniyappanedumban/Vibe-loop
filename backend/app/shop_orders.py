@@ -417,6 +417,9 @@ def loop(stop) -> None:
             with SessionLocal() as db:
                 sweep(db); n += 1
                 if n % 30 == 1: papers(db)      # every 15 minutes
+            if n % 30 == 2:
+                from . import paper_keep, shop_pantry
+                with SessionLocal() as db: shop_pantry.sweep(db); paper_keep.sweep(db); db.commit()
             from .shop_book import sweep as book_sweep
             with SessionLocal() as db: book_sweep(db)
             from .mobility import sweep as travel_sweep
