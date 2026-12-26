@@ -36,11 +36,8 @@ function googleFile(pkg) {
   if (IS_STAGING || IS_ADS) console.warn(`${why}. This build has no push.`);
   return { googleServicesFile: undefined };
 }
-// 21 Dec, first Play release: no "Hello RAJI" always-listening (rjiVoice247 is OFF) and no video playing in the background,
-// so the Play build declares no microphone or media-playback foreground service (each needs its own Play form and video).
-const plugins = (config) => config.plugins.filter(p => p !== './plugins/withRajiAlways').map(p => Array.isArray(p) && p[0] === 'expo-build-properties' && HTTPS_ONLY
-  ? [p[0], { ...p[1], android: { ...(p[1].android || {}), usesCleartextTraffic: false } }]
-  : Array.isArray(p) && p[0] === 'expo-video' ? [p[0], { ...p[1], supportsBackgroundPlayback: false }] : p);
+const plugins = (config) => config.plugins.map(p => Array.isArray(p) && p[0] === 'expo-build-properties' && HTTPS_ONLY
+  ? [p[0], { ...p[1], android: { ...(p[1].android || {}), usesCleartextTraffic: false } }] : p);
 
 module.exports = ({ config }) => { const androidId = IS_ADS ? 'app.vibeloop.ads' : IS_STAGING ? 'app.vibeloop.mobile.staging' : config.android.package; return {
   ...config,
@@ -53,7 +50,7 @@ module.exports = ({ config }) => { const androidId = IS_ADS ? 'app.vibeloop.ads'
     ...googleFile(androidId),   // Firebase (FCM) config: push notifications
     // Draw-over-other-apps is pulled in by a dependency; LoopVib never needs it (Play policy review flag).
     // The step counter is only for My Day, so the Ads app does not ask for it.
-    blockedPermissions: [...(config.android.blockedPermissions || []), 'android.permission.SYSTEM_ALERT_WINDOW', 'android.permission.ACTIVITY_RECOGNITION', 'android.permission.READ_CONTACTS', 'android.permission.FOREGROUND_SERVICE_MICROPHONE', 'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK'],      // 21 Dec, first Play release: step counter and contact picker are off, so Play gets no health or contacts permission
+    blockedPermissions: [...(config.android.blockedPermissions || []), 'android.permission.SYSTEM_ALERT_WINDOW', ...(IS_ADS ? ['android.permission.ACTIVITY_RECOGNITION'] : [])],
   },
   // iOS: ONE app (app.vibeloop.mobile) for staging and production (owner decision, 27 Nov 2026). Staging builds go to
   // TestFlight only and show as "LoopVib β" on the home screen; Android keeps the separate .staging package.
