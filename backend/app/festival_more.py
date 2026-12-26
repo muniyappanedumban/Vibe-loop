@@ -77,7 +77,7 @@ def make(b: Make, u: M.User = Depends(write_limit("assistant")), db: Session = D
     st = (u.state or "").upper(); day = next((r["date"] for r in F.ahead(v, [st, *(x.get("states") or [])], F.today()) if r["id"] == b.id), None); names = {s[0]: s[1] for s in F.STATES}; about, _ = mask(b.about.strip())
     facts = [x["greet"]["en"], *([dt.date.fromisoformat(day).strftime("%-d %B")] if day else []), *([f"Kept in {', '.join(names.get(s, s) for s in x['states'][:4])}"] if x.get("states") else [])]
     g = gate(db, u, "chat"); idea = f"The festival {x['name']}. Facts: {'; '.join(facts)}.{' The person adds: ' + about if about else ''}"; lang = C._lang_for(db, u, about or idea, b.lang); kind, how = KINDS[b.kind]
-    d = C.draft(db, u, g["tier"], kind, idea, lang, how); text = d["text"]
+    d = C.draft(db, u, g["tier"], kind, idea, lang, how=how); text = d["text"]
     if d["source"] == "rules":      # no writer answered: the approved words, not a sentence made of facts
         ready = next((w["text"] for w in F.words(v, x, st, u.name or "") if w["who"] == "creator"), x["greet"]["en"]); lines = [facts[0], *facts[1:], *([about] if about else []), "How do you keep this day? Tell us below."]
         text = {"post": "\n".join([ready, *([about] if about else [])]), "carousel": "\n".join(f"{i + 1}. {w}" for i, w in enumerate(lines)), "hashtags": " ".join(dict.fromkeys([_tag(x["name"]), _tag(x["greet"]["en"]), *(_tag(names.get(s, s)) for s in x.get("states", [])[:3]), "#LoopVib"]))}.get(b.kind, "\n".join(lines))
