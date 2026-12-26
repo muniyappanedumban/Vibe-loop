@@ -68,7 +68,8 @@ def privacy_dashboard(u: M.User = Depends(current_user), db: Session = Depends(g
         "posts": _count(db, select(func.count()).select_from(M.Post).where(M.Post.author_id == u.id)),
         "comments": _count(db, select(func.count()).select_from(M.Comment).where(M.Comment.by == u.id)),
         "blinks": _count(db, select(func.count()).select_from(M.Spark).where(M.Spark.author_id == u.id)),
-        "chatMessages": _count(db, select(func.count()).select_from(M.Message).where(M.Message.sender == u.id)),
+        "chatMessages": _count(db, select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.sender == u.id, M.ChatMsg.kind != "system", M.ChatMsg.deleted.is_(False)))      # Hush
+        + _count(db, select(func.count()).select_from(M.Message).where(M.Message.sender == u.id)),      # the small chat of before
         "uploads": _count(db, select(func.count()).select_from(M.MediaFile).where(M.MediaFile.owner_id == u.id)),
         "following": _count(db, select(func.count()).select_from(M.Edge).where(M.Edge.user_id == u.id, M.Edge.kind == "follow")),
         "followers": _count(db, select(func.count()).select_from(M.Edge).where(M.Edge.target == u.id, M.Edge.kind == "follow")),

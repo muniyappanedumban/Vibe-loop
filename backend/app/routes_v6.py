@@ -65,12 +65,11 @@ def get_keys(uid: str, u: M.User = Depends(current_user), db: Session = Depends(
 @router.get("/admin/e2ee")
 def admin_e2ee(a: M.User = Depends(perm("security")), db: Session = Depends(get_db)):
     users = db.scalar(select(func.count(func.distinct(M.DeviceKey.user_id)))) or 0
-    keyed = set(db.scalars(select(M.DeviceKey.user_id).distinct()))
     if db.bind.dialect.name == "postgresql":      # scale: counted in SQL, never every 1:1 chat and every keyed id in Python
         from sqlalchemy import text
         convs = db.scalar(text("SELECT count(*) FROM convs c WHERE c.\"group\" = false AND jsonb_array_length(c.members::jsonb) = 2 AND NOT EXISTS "
                                "(SELECT 1 FROM jsonb_array_elements_text(c.members::jsonb) m(uid) WHERE NOT EXISTS (SELECT 1 FROM device_keys k WHERE k.user_id = m.uid))")) or 0
-    else: convs = sum(1 for c in db.scalars(select(M.Conv).where(M.Conv.group == False)) if len(c.members) == 2 and set(c.members) <= keyed)  # noqa: E712
+    else: keyed = set(db.scalars(select(M.DeviceKey.user_id).distinct())); convs = sum(1 for c in db.scalars(select(M.Conv).where(M.Conv.group == False)) if len(c.members) == 2 and set(c.members) <= keyed)  # noqa: E712
     return {"usersWithKeys": users, "devices": db.scalar(select(func.count()).select_from(M.DeviceKey)) or 0, "e2eeConvs": convs,
             "encryptedMessages": db.scalar(select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.enc.is_not(None))) or 0,
             "note": "Staff cannot read, search or check encrypted messages. Who wrote to whom, when, and how large a message was can still be seen. "

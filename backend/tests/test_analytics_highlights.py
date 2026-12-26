@@ -46,6 +46,11 @@ def test_funnel(client, admin):
     r = client.get("/admin/analytics/funnel?days=7", headers=admin).json()
     steps = {s["step"]: s for s in r["steps"]}
     assert steps["new"]["users"] >= 2 and steps["returned"]["users"] >= 1
+    # 26 Dec: a message in Hush counts (until then only the small old chat was looked at, so the last step stayed at nothing)
+    db = SessionLocal(); db.query(M.ChatMsg).filter_by(sender="u3").delete(); db.query(M.Message).filter_by(sender="u3").delete(); cid = db.query(M.Conv.id).limit(1).scalar(); db.commit(); db.close()
+    messaged = lambda: {s["step"]: s["users"] for s in client.get("/admin/analytics/funnel?days=7", headers=admin).json()["steps"]}["messaged"]      # noqa: E731
+    was = messaged(); db = SessionLocal(); db.add(M.ChatMsg(conv_id=cid, sender="u3", text="hello")); db.commit(); db.close()
+    assert messaged() == was + 1
 
 
 # ---------- Blink archive + highlights ----------
