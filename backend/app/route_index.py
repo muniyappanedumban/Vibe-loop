@@ -13,28 +13,28 @@ def _first(path) -> str | None:
     return None if not s or "{" in s else s
 
 
+def addresses(route, before: str = ""):
+    """Every address a route or an included router answers, read from the lists as they were written: nothing is built for it. None: could answer anything (a mount, a host)."""
+    from starlette.routing import Route
+    inner = getattr(route, "original_router", None)
+    if inner is not None:
+        for r in inner.routes: yield from addresses(r, before + route.include_context.prefix)
+    else: yield before + route.path if isinstance(route, Route) else None
+
+
 def _words(route) -> set | None:
     """Every first part a route or an included router can answer; None = ask it always."""
-    inner = getattr(route, "effective_candidates", None)
-    if callable(inner):
-        out: set = set()
-        for c in inner():
-            w = _words(c)
-            if w is None: return None
-            out |= w
-        return out
-    if hasattr(route, "original_route"):      # FastAPI's view of one route inside an included router
-        path = getattr(route, "path", None) or getattr(getattr(route, "starlette_route", None), "path", None)
-        real = route.original_route
-    else: path, real = getattr(route, "path", None), route
-    from starlette.routing import Route
-    s = _first(path) if isinstance(real, Route) else None
-    return None if s is None else {s}
+    out = {_first(a) for a in addresses(route)}
+    return None if None in out else out
 
 
 def warm(app) -> None:
-    """Makes the index before the server takes its first visitor. Left to the first request it took 7 to 18 seconds, and the whole process answered nobody meanwhile."""
+    """Makes the index and every address before the server takes its first visitor. Left to the first request it took 7 to 18 seconds, and the whole process answered nobody meanwhile."""
     if (go := getattr(app.router, "warm", None)) is not None: go()
+    def build(routes):
+        for r in routes:
+            if callable(inner := getattr(r, "effective_candidates", None)): build(inner())      # FastAPI makes the addresses of an included router when it is first asked
+    build(app.router.routes)
 
 
 def install(router) -> None:

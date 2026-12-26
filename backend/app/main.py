@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 import re
 from sqlalchemy import select, func, or_, and_, delete, update
 from sqlalchemy.orm import Session
+from . import quick_routes as _quick_routes; _quick_routes.install()  # before the first router: a check that 5,800 addresses share is worked out once
 from .serial import safe_place as _safe_place, no_coords as _no_coords  # a place is a name, never a position (#64)
 from .config import CORS_ORIGINS, PLATFORM_FEE
 from .db import get_db, engine, Base
