@@ -48,7 +48,7 @@ import { ProfileHero } from '../components/ProfileHero';
 import { dropHeight, dropWidth } from '../lib/profileTheme';
 import { Icon, IconName } from '../components/Icon';
 import { ShortIdChip } from '../components/ShortIdChip';
-import { call, online, useSession } from '../lib/api'; import { ProfileNote } from '../components/ProfileNote';
+import { call, online, useSession } from '../lib/api'; import { ProfileNote } from '../components/ProfileNote'; import { SharedFriends } from '../components/FoundParts';
 import { useConfig, useFeature } from '../lib/config';
 import { VoiceAsk } from './Saathi';
 import { readNext } from '../lib/learnNext';
@@ -259,6 +259,7 @@ function CreatorProfileShown({ navigation, route }: any) {
   const jobsOn = useConfig(x => (x.cfg as any).addons?.glow?.jobs !== false); const [books, setBooks] = useState(false); const bookAs = c?.handle;
   const toggleWork = () => { if (!work) return; const ids = inWork ? work.ids.filter(x => x !== id) : [...work.ids, id];
     call<any>('PUT', '/me/personas', { close: work.all.close, work: work.all.work, workIds: ids }).then(r => { setWork({ ids: r.workIds, all: r }); show(inWork ? 'They now see your public face' : work.all.work ? 'They now see your work face' : 'Added — set up your work face in Personas'); }).catch(e => show(e.message, 'err')); };
+  const bothOn = useConfig(x => (x.cfg.features as any).connectionsCenter === true) && online(); const [both, setBoth] = useState(false);
   const [more, setMore] = useState(false); const [dmGate, setDmGate] = useState<null | 'ask' | 'sent'>(null); const [blockSure, setBlockSure] = useState(false); const [restricted, setRestricted] = useState(false);
   useEffect(() => { setRestricted(!!srv?.user?.restricted); }, [srv?.user?.restricted]);
   useEffect(() => { setBooks(false); if (!more || !jobsOn || !bookAs || !online()) return; let live = true;
@@ -272,13 +273,14 @@ function CreatorProfileShown({ navigation, route }: any) {
   return (
     <View style={{ flex: 1 }}><Screen pad={false} onScrollY={y => { if (y > 40 && !near) setNear(true); }}>
       <View style={{ alignItems: 'flex-end', paddingHorizontal: vsp(20), paddingTop: vsp(8) }}><SearchEntry navigation={navigation} from="profile" who={{ id: srv?.user?.id ?? id, name: shown.name }} /></View>
-      <ProfileHero ours={tabsOn} line={lineOn ? srv?.user?.moodDrop?.text : undefined} onMutuals={undefined} tag={srv?.user?.tagline ? String(srv.user.tagline).toUpperCase() : undefined} onStat={k => navigation.push('FollowList', { uid: srv?.user?.id ?? id, tab: k === 'following' ? 'following' : 'followers', name: shown.name })}
+      <ProfileHero ours={tabsOn} line={lineOn ? srv?.user?.moodDrop?.text : undefined} onMutuals={bothOn ? () => setBoth(v => !v) : undefined} tag={srv?.user?.tagline ? String(srv.user.tagline).toUpperCase() : undefined} onStat={k => navigation.push('FollowList', { uid: srv?.user?.id ?? id, tab: k === 'following' ? 'following' : 'followers', name: shown.name })}
         user={{ name: shown.name, handle: `${c.handle}${c.city ? ` · ${c.city}` : ''}${face && face.face !== 'public' ? ` · ${face.face === 'close' ? 'Inner Circle face' : 'Work face'}` : ''}`, hue: c.hue, avatar: creatorOn && ident!.avatar ? ident!.avatar : (c as any).avatar, cover: srv?.user?.cover,
           profileVideo: srv?.user?.profileVideo, theme: srv?.user?.theme, thanksFrame: srv?.user?.thanksFrame, aiPerson: srv?.user?.aiPerson, numbers: srv?.user?.parts?.numbers, song: srv?.user?.song, pronouns: srv?.user?.pronouns, posts: srv?.user?.posts ?? posts.length, followers: srv?.user?.followers ?? 0, following: srv?.user?.following ?? 0, mutuals: srv?.user?.mutuals, mutualFriends: srv?.user?.mutualFriends }}
         top={<View style={{ flex: 1, flexDirection: 'row', justifyContent: 'space-between' }}><IconBtn dark name="back" label={$t("app.screens.Hub.back", "Back")} onPress={() => navigation.goBack()} /><IconBtn dark name="more" label={$t("app.screens.Hub.more_options", "More options")} onPress={() => setMore(m => !m)} /></View>} />
       <View style={{ paddingHorizontal: vsp(20) }}>
       <ShortIdChip id={srv?.user?.shortId} onCopied={() => show('ID copied')} />
       <VoiceIntroPlayer uid={srv?.user?.id ?? id} />
+      {both && bothOn ? <SharedFriends uid={srv?.user?.id ?? id} navigation={navigation} /> : null}
       {more ? <Card style={{ marginTop: S.md }}>
         <Row icon="eye" title={restricted ? 'Unrestrict' : 'Restrict'} sub={restricted ? 'Their comments show to everyone again' : "Their comments only show to them; they aren't told"} onPress={() => { const want = !restricted; restrict(id, want).then(() => { setRestricted(want); setMore(false); show(want ? 'Restricted' : 'Unrestricted'); }).catch(e => show(e.message, 'err')); }} />
         <Row icon="close" tint={C.danger} title={blockSure ? 'Tap again to block' : 'Block'} sub={$t("app.screens.Hub.they_can_t_find_you_follow_you_or_messag", "They can't find you, follow you or message you")} onPress={() => { if (!blockSure) return setBlockSure(true); block(id, true).then(() => { show('Blocked'); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, 'err')); }} />

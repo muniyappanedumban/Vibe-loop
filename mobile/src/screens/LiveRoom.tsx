@@ -22,6 +22,7 @@ import { call, online, useSession } from '../lib/api';
 import { confirm } from '../lib/dialog';
 import { addNew, atEnd } from '../lib/liveTalk';
 import { mediaWords } from '../chat/callWords';
+import { LiveHelpers } from '../components/FoundParts';
 import { StageCard } from './VibeStage';
 
 type Live = { id: string; title: string; mode?: 'video' | 'audio'; hostId: string; host?: { handle: string; name: string }; status: string; audience: string; startedAt: number; peakViewers?: number; url?: string; token?: string };
@@ -197,7 +198,7 @@ function LiveExtras({ id, host, show }: { id: string; host: boolean; show: (m: s
 
 /** Host controls (SOC-100 Live Shield + guests, vibeloop1 #284): remove/let back viewers, up to 3 guests, word filter. */
 function LiveShield({ id, show }: { id: string; show: (m: string, k?: any) => void }) {
-  const [sh, setSh] = useState<{ removed: string[]; guests: string[]; words: string[] } | null>(null);
+  const [sh, setSh] = useState<{ removed: string[]; guests: string[]; mods?: string[]; words: string[] } | null>(null);
   const [h, setH] = useState(''); const [w, setW] = useState('');
   const [bad, setBad] = useState<string | null>(null);
   const load = () => call<any>('GET', `/live/${id}/shield`).then(r => { setSh(r); setBad(null); }).catch(e => { if (e?.status !== 403 && e?.status !== 404) setBad(e?.message ?? $t('app.screens.LiveRoom.shield_failed', 'Host controls could not be loaded.')); });      // what was loaded stays; a host always sees why the controls are missing
@@ -215,6 +216,7 @@ function LiveShield({ id, show }: { id: string; show: (m: string, k?: any) => vo
         <Btn small kind="danger" title={$t("app.screens.LiveRoom.remove_viewer", "Remove viewer")} disabled={!handle()} onPress={() => act('remove', { handle: handle() }, $t('app.screens.LiveRoom.removed_now', 'Removed from this live'))} />
         <Btn small kind="ghost" title={$t("app.screens.LiveRoom.invite_as_guest", "Invite as guest")} disabled={!handle() || sh.guests.length >= 3} onPress={() => act('guests', { handle: handle(), on: true }, $t('app.screens.LiveRoom.guest_invited', 'Guest invited'))} />
       </View>
+      <LiveHelpers mods={sh.mods} handle={handle()} act={act} />
       {sh.guests.length ? <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.LiveRoom.guests", "Guests (")}{sh.guests.length}/3)</Text> : null}
       {sh.guests.map(g => <Ev key={g} motionKey="glow.r72_glow_live_split_screen_guest_slide" kind="slide"><Row icon="user" title={`@${g.replace(/^@/, '')}`} right={<Chip label={$t("app.screens.LiveRoom.remove_guest", "Remove guest")} onPress={() => act('guests', { handle: g, on: false }, $t('app.screens.LiveRoom.guest_removed', 'Guest removed'))} />} /></Ev>)}
       {sh.removed.length ? <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.LiveRoom.removed", "Removed")}</Text> : null}

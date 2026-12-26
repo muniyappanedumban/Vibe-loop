@@ -10,6 +10,7 @@ import { Screen, Header, Card, Btn, Chip, Row, Section, ToggleRow, Field, LoadEr
 import { SkeletonCard } from '../lib/motion';
 import { call, online } from '../lib/api';
 import { MyAlgorithmRow } from './MyAlgorithm';
+import { KeepSearches } from '../components/FoundParts';
 import { FeedDiscovery } from '../components/FeedDiscovery';
 import { StoryPeople } from '../components/StoryPeople';
 
@@ -83,6 +84,7 @@ export function FeedPrefs({ navigation }: any) {
           <ToggleRow label={$t("app.screens.FeedPrefs.let_hush_and_glow_share_interests", "Let Hush and Glow share interests")} value={pz.crossModule} onChange={v => savePz({ ...pz, crossModule: v })} />
         </Card></Section> : null}
         <Section title={$t("app.screens.FeedPrefs.search_history", "Search history")}><Card>
+          <KeepSearches fail={no} />
           <Text style={T.small}>{hist.length ? `${hist.length} recent searches are kept to suggest results.` : 'No search history.'}</Text>
           {hist.length ? <Btn small kind="ghost" title={$t("app.screens.FeedPrefs.clear_search_history", "Clear search history")} style={{ marginTop: 8 }} onPress={clearHist} /> : null}
         </Card></Section>

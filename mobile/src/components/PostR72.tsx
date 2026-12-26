@@ -86,12 +86,17 @@ export function usePassOn(p: Post, navigation: any, active: boolean, show?: (m: 
 }
 export function Reposts({ p, navigation, show }: { p: Post; navigation: any; show: (m: string, k?: 'ok' | 'err') => void }) {
   const on = useSwitch('reposts'); const of = (p as any).canvas?.repostOf as string | undefined;
-  const [allow, setAllow] = useState<boolean>((p as any).canvas?.allowReposts === true); const [busy, setBusy] = useState(false); const pass = usePassOn(p, navigation, true, show);
+  const [own, setOwn] = useState<boolean | undefined>((p as any).canvas?.allowReposts); const [all, setAll] = useState<boolean | null>(null); const [busy, setBusy] = useState(false); const pass = usePassOn(p, navigation, true, show);
+  // what counts is this Drop's own choice; without one, the choice for all my Drops (it had no button, and this line said "not allowed" where it was)
+  useEffect(() => { if (!on || of || !p.mine || !online()) return; let live = true; call<{ allow: boolean }>('GET', '/me/reposts-default').then(r => { if (live) setAll(r.allow); }).catch(() => {}); return () => { live = false; }; }, [on, of, p.mine]);
   if (!on) return null;
-  const flip = () => { setBusy(true); call('PUT', `/posts/${p.id}/reposts`, { allow: !allow }).then(() => setAllow(!allow)).catch((e: any) => show(e?.message ?? 'Failed', 'err')).finally(() => setBusy(false)); };
+  const allow = own ?? all ?? false;
+  const save = (path: string, v: boolean, set: (v: boolean) => void) => { setBusy(true); call('PUT', path, { allow: v }).then(() => set(v)).catch((e: any) => show(e?.message ?? 'Failed', 'err')).finally(() => setBusy(false)); };
+  const flip = () => save(`/posts/${p.id}/reposts`, !allow, setOwn);
   return (
     <View style={{ marginTop: S.sm }}>
       {!of && p.mine ? <Btn small kind="ghost" disabled={busy} title={allow ? $t("app.components.PostR72.reposts_on", "Reposts allowed. Tap to stop") : $t("app.components.PostR72.reposts_off", "Allow reposts of this Drop")} onPress={flip} style={{ marginTop: 6 }} /> : null}
+      {!of && p.mine && all !== null ? <Btn small kind="ghost" disabled={busy} title={all ? $t("app.components.PostR72.all_on", "All my Drops can be reposted. Tap to stop") : $t("app.components.PostR72.all_off", "Allow reposts of all my Drops")} onPress={() => save('/me/reposts-default', !all, setAll)} style={{ marginTop: 6 }} /> : null}
       {!of && !p.mine && pass.can ? <Btn small kind="ghost" disabled={pass.busy} title={$t("app.components.PostR72.repost", "Repost")} onPress={pass.go} style={{ marginTop: 6 }} /> : null}
     </View>
   );

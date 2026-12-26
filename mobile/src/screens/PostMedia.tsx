@@ -1,7 +1,7 @@
 import { PostExtras } from '../components/PostExtras';
 import { PostIdeas } from '../ideas/Hooks';
 import { PlaceCardPick } from '../components/ProfilePostMore';
-import { VideoOwnerTools } from '../components/VideoMore';
+import { VideoOwnerTools } from '../components/VideoMore'; import { ReelList } from '../components/FoundParts';
 import { vfs, vsp } from '../theme/tokens';
 import { useSession } from '../lib/api';
 import { PostKeywords } from '../components/KeywordHelp';   // vl10 keyword view for the author (contentKeywords, OFF)
@@ -176,6 +176,7 @@ function PostDetailScreen({ navigation, route }: any) {
           {cut ? <Btn small kind="ghost" title={$t("app.screens.PostMedia.whole_drop", "Moment playing. Play the whole Drop")} style={{ marginBottom: S.sm }} onPress={() => setWhole(true)} /> : null}
           <PostCard p={shownPost ?? p} navigation={navigation} inDetail active={focused && !w.open} onWatch={w.onWatch} onHide={w.onHide} />
           <MomentCard p={p} />
+          {p.scheduled ? null : <ReelList pid={p.id} navigation={navigation} show={show} />}
           {tplOn ? <Btn small kind="ghost" icon="palette" title={$t('app.screens.PostMedia.use_layout', 'Use this layout')} style={{ marginBottom: S.sm }} onPress={() => call<any>('GET', `/posts/${p.id}/template`).then(t => navigation.navigate('NewPost', { template: t })).catch(e => show(e?.message ?? 'Not available', 'err'))} /> : null}
           {p.by === me || p.by === 'me' ? <PostKeywords pid={p.id} /> : null}
           <ThoughtLinks p={p} show={show} />

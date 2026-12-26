@@ -9,6 +9,7 @@ import { C, T } from '../theme/tokens';
 import { Icon } from './Icon';
 import { shopPrice, useShopPrice } from './LinkCard';
 import { inkOn } from '../lib/contrast';
+import { ShopPrice } from './FoundParts';
 
 export function QuestionCard({ p, onAnswer }: { p: any; onAnswer?: () => void }) {
   return (
@@ -33,6 +34,7 @@ export function LinkCard({ p }: { p: any }) {
         <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{item?.title ?? l.domain}</Text><Text style={T.small} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{item ? shopPrice(item) : l.url}</Text></View>
         <Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{$t("app.components.PostKinds.opens_outside", "Opens outside")}</Text>
       </Pressable>
+      <ShopPrice url={l.url} />
     </View>
   );
 }
