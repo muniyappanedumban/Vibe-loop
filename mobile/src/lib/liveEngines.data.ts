@@ -862,6 +862,130 @@ export const LIVE = {
    }
   ]
  },
+ "ghostRun": {
+  "id": "ghost",
+  "own": [
+   {
+    "s": "ghostSpeed",
+    "c": "s",
+    "t": "int",
+    "def": 100,
+    "min": 60,
+    "max": 160,
+    "by": 100
+   }
+  ]
+ },
+ "shadowPose": {
+  "id": "pose",
+  "own": [
+   {
+    "s": "poseSpeed",
+    "c": "s",
+    "t": "int",
+    "def": 100,
+    "min": 60,
+    "max": 160,
+    "by": 100
+   },
+   {
+    "s": "poseLight",
+    "c": "c",
+    "t": "enum",
+    "def": "Amber",
+    "options": [
+     "Amber",
+     "Violet",
+     "Ice"
+    ]
+   }
+  ]
+ },
+ "voiceFlyer": {
+  "id": "flyer",
+  "own": [
+   {
+    "s": "flyerSpeed",
+    "c": "s",
+    "t": "int",
+    "def": 100,
+    "min": 50,
+    "max": 160,
+    "by": 100
+   },
+   {
+    "s": "flyerOver",
+    "c": "v",
+    "t": "enum",
+    "def": "Coast",
+    "options": [
+     "Coast",
+     "Peaks",
+     "Night town"
+    ]
+   }
+  ]
+ },
+ "secretDoor": {
+  "id": "door",
+  "own": [
+   {
+    "s": "doorMetal",
+    "c": "m",
+    "t": "enum",
+    "def": "Bronze",
+    "options": [
+     "Bronze",
+     "Steel",
+     "Rose"
+    ]
+   }
+  ]
+ },
+ "lightHockey": {
+  "id": "hockey",
+  "own": [
+   {
+    "s": "hockeySpeed",
+    "c": "s",
+    "t": "int",
+    "def": 100,
+    "min": 70,
+    "max": 160,
+    "by": 100
+   }
+  ]
+ },
+ "towerOfUs": {
+  "id": "tower",
+  "own": [
+   {
+    "s": "towerSwing",
+    "c": "s",
+    "t": "int",
+    "def": 100,
+    "min": 60,
+    "max": 180,
+    "by": 100
+   }
+  ]
+ },
+ "laserLine": {
+  "id": "laser",
+  "own": [
+   {
+    "s": "laserLight",
+    "c": "c",
+    "t": "enum",
+    "def": "Red",
+    "options": [
+     "Red",
+     "Green",
+     "Blue"
+    ]
+   }
+  ]
+ },
  "doorClock": {
   "id": "race",
   "own": [
@@ -1198,6 +1322,131 @@ export const LIVE = {
     "min": 100,
     "max": 160,
     "by": 100
+   }
+  ]
+ },
+ "fitFilm": {
+  "id": "fit",
+  "own": [
+   {
+    "s": "fitShine",
+    "c": "f",
+    "t": "enum",
+    "def": "Ikat",
+    "options": [
+     "Silk",
+     "Denim",
+     "Brocade",
+     "Sequins",
+     "Ikat",
+     "Velvet"
+    ]
+   },
+   {
+    "s": "fitLine",
+    "c": "n",
+    "t": "int",
+    "def": 0,
+    "min": -20,
+    "max": 20,
+    "by": 1
+   },
+   {
+    "s": "fitSize",
+    "c": "z",
+    "t": "int",
+    "def": 100,
+    "min": 50,
+    "max": 200,
+    "by": 100
+   }
+  ]
+ },
+ "clothTouch": {
+  "id": "cloth",
+  "own": [
+   {
+    "s": "clothShine",
+    "c": "f",
+    "t": "enum",
+    "def": "Ikat",
+    "options": [
+     "Silk",
+     "Denim",
+     "Brocade",
+     "Sequins",
+     "Ikat",
+     "Velvet"
+    ]
+   },
+   {
+    "s": "clothSize",
+    "c": "z",
+    "t": "int",
+    "def": 100,
+    "min": 50,
+    "max": 200,
+    "by": 100
+   }
+  ]
+ },
+ "jewelLight": {
+  "id": "jewel",
+  "own": [
+   {
+    "s": "jewelTurn",
+    "c": "sp",
+    "t": "int",
+    "def": 25,
+    "min": 0,
+    "max": 150,
+    "by": 100
+   }
+  ]
+ },
+ "livingWindow": {
+  "id": "window9",
+  "own": [
+   {
+    "s": "windowSign",
+    "c": "c",
+    "t": "enum",
+    "def": "Pink",
+    "options": [
+     "Pink",
+     "Amber",
+     "Ice"
+    ]
+   }
+  ]
+ },
+ "playableAd": {
+  "id": "playad",
+  "own": [
+   {
+    "s": "playadRub",
+    "c": "n",
+    "t": "int",
+    "def": 100,
+    "min": 50,
+    "max": 150,
+    "by": 100
+   }
+  ]
+ },
+ "dropCurtain": {
+  "id": "curtain",
+  "own": [
+   {
+    "s": "curtainColour",
+    "c": "c",
+    "t": "enum",
+    "def": "Red",
+    "options": [
+     "Red",
+     "Blue",
+     "Green"
+    ]
    }
   ]
  },
@@ -2003,6 +2252,120 @@ export const LIVE = {
    {
     "s": "festivalNameOn",
     "c": "nm",
+    "t": "bool",
+    "def": true
+   }
+  ]
+ },
+ "lanternSky": {
+  "id": "lantern",
+  "own": [
+   {
+    "s": "lanternDrift",
+    "c": "sp",
+    "t": "int",
+    "def": 100,
+    "min": 30,
+    "max": 200,
+    "by": 100
+   }
+  ]
+ },
+ "colourStorm": {
+  "id": "storm9",
+  "own": [
+   {
+    "s": "stormCloud",
+    "c": "sz",
+    "t": "int",
+    "def": 100,
+    "min": 60,
+    "max": 150,
+    "by": 100
+   }
+  ]
+ },
+ "kiteDuel": {
+  "id": "kite",
+  "own": [
+   {
+    "s": "kiteColour",
+    "c": "c",
+    "t": "enum",
+    "def": "Red",
+    "options": [
+     "Red",
+     "Green",
+     "Violet"
+    ]
+   }
+  ]
+ },
+ "candleBlow": {
+  "id": "candles",
+  "own": [
+   {
+    "s": "candleBreath",
+    "c": "s",
+    "t": "int",
+    "def": 100,
+    "min": 40,
+    "max": 200,
+    "by": 100
+   }
+  ]
+ },
+ "petStar": {
+  "id": "petstar",
+  "own": [
+   {
+    "s": "petKind",
+    "c": "kd",
+    "t": "enum",
+    "def": "Dog",
+    "options": [
+     "Dog",
+     "Cat",
+     "Bird",
+     "Rabbit",
+     "Other pet"
+    ]
+   },
+   {
+    "s": "petFilm",
+    "c": "fl",
+    "t": "enum",
+    "def": "The Last Biscuit",
+    "options": [
+     "The Last Biscuit",
+     "Star of the North",
+     "Sofa, Interrupted",
+     "Night Watch"
+    ]
+   }
+  ]
+ },
+ "storyLamp": {
+  "id": "lamp9",
+  "own": [
+   {
+    "s": "lampStory",
+    "c": "st",
+    "t": "enum",
+    "def": "The tiger and the boat",
+    "options": [
+     "The tiger and the boat",
+     "The moon thief"
+    ]
+   }
+  ]
+ },
+ "familyFrame": {
+  "id": "frame9",
+  "own": [
+   {
+    "s": "frameFades",
+    "c": "f",
     "t": "bool",
     "def": true
    }

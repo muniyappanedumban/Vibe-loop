@@ -15,7 +15,7 @@ export type Track = { id: string; kind: TrackKind; hidden?: boolean; locked?: bo
 export type CapLook = { place: 'top' | 'middle' | 'bottom'; size: 'small' | 'medium' | 'big'; colour: string; mark: string | null; box: boolean; move?: Move };
 export type File = { url: string; name: string; kind: 'video' | 'image' | 'audio'; dur: number };
 export type Shape = '9:16' | '16:9' | '1:1' | '4:5';
-export type Project = { v: 2; title: string; shape: Shape; fit: 'fill' | 'fit' | 'soft'; files: File[]; clips: Clip[]; tracks: Track[]; captions: CapLook; even: boolean; progress?: { colour: string; place: 'top' | 'bottom' } | null; cover?: { at?: number; url?: string } | null };
+export type Project = { v: 2; title: string; shape: Shape; fit: 'fill' | 'fit' | 'soft'; files: File[]; clips: Clip[]; tracks: Track[]; captions: CapLook; even: boolean; progress?: { colour: string; place: 'top' | 'bottom' } | null; cover?: { at?: number; url?: string } | null; /** its words are a festival's ready ones: which day, who greets, which language */ ready?: { fest: string; who: string; lang: string } | null };
 
 export const LOOK: Look = { light: 0, contrast: 0, colour: 0, temp: 0, tint: 0 };
 export const CAPS: CapLook = { place: 'bottom', size: 'medium', colour: '#FFFFFF', mark: null, box: true };
@@ -40,7 +40,7 @@ export function open(b: any): Project {
   const files = (Array.isArray(b?.files) ? b.files : []).filter((f: any) => FILE.test(f?.url)); const have = new Set(files.map((f: File) => f.url));
   for (const c of clips) if (!have.has(c.url)) { have.add(c.url); files.push({ url: c.url, name: c.name, kind: c.kind === 'photo' ? 'image' : 'video', dur: c.dur }); }
   return { v: 2, title: String(b?.title ?? ''), shape: ['16:9', '1:1', '4:5'].includes(b?.shape) ? b.shape : '9:16', fit: ['fit', 'soft'].includes(b?.fit) ? b.fit : 'fill', files, clips, tracks, captions: { ...CAPS, ...(b?.captions ?? {}) }, even: b?.even !== false,
-    ...(b?.progress && /^#[0-9A-Fa-f]{6}$/.test(b.progress.colour) ? { progress: { colour: b.progress.colour, place: b.progress.place === 'top' ? 'top' : 'bottom' } } : {}), ...(typeof b?.cover?.at === 'number' ? { cover: { at: num(b.cover.at, 0, 7200, 0) } } : FILE.test(b?.cover?.url) ? { cover: { url: b.cover.url } } : {}) };
+    ...(b?.progress && /^#[0-9A-Fa-f]{6}$/.test(b.progress.colour) ? { progress: { colour: b.progress.colour, place: b.progress.place === 'top' ? 'top' : 'bottom' } } : {}), ...(typeof b?.cover?.at === 'number' ? { cover: { at: num(b.cover.at, 0, 7200, 0) } } : FILE.test(b?.cover?.url) ? { cover: { url: b.cover.url } } : {}), ...(typeof b?.ready?.fest === 'string' && typeof b.ready.who === 'string' && typeof b.ready.lang === 'string' ? { ready: { fest: b.ready.fest, who: b.ready.who, lang: b.ready.lang } } : {}) };
 }
 /** Only a video that stands as it was filmed, of up to five minutes, can follow. */
 export const canFollow = (c: Pick<Clip, 'kind' | 'turn' | 'start' | 'end'>) => (c.kind ?? 'video') === 'video' && c.turn !== 90 && c.turn !== 270 && c.end - c.start <= FOLLOW_MOST;

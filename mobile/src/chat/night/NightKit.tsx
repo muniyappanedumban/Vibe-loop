@@ -161,8 +161,7 @@ export function NightBand({ title, sub, mark, right, onBack, logo, onLongPress }
           {sub ? <Text numberOfLines={2} style={{ color: '#ffffffcc', fontSize: vfs(13), fontWeight: '600' }}>{sub}</Text> : null}
         </Pressable>
         </> : null}
-        {right ? <View style={{ flex: 1 }} /> : null}
-        {right ? <OnBand.Provider value><View style={{ flexDirection: 'row', alignItems: 'center', gap: vsp(8), flexShrink: 0 }}>{right}</View></OnBand.Provider> : null}
+        {right ? <OnBand.Provider value><View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: vsp(8) }}>{right}</View></OnBand.Provider> : null}
       </View>
       {/* 21 Dec: the title sits under the buttons when there are any, so a narrow phone (360 dp) never squeezes it to one letter a line */}
       {right ? <View style={{ marginTop: vsp(10) }}><Pressable accessibilityRole="button" disabled={!onLongPress} onLongPress={onLongPress} style={{ flex: 1, minHeight: 44, justifyContent: 'center' }}>

@@ -6,6 +6,7 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from . import models as M
+from .live_games import NAMES as LG_NAMES
 from .config_resolver import BASE
 from .db import get_db
 from .security import current_user
@@ -13,7 +14,7 @@ from .security import current_user
 router = APIRouter(tags=["games"])
 NS, LAST, FIRST, STEP = "ghist", 50, 1000, 32
 BASE["features"].setdefault("gameHistory", False); BASE["features"].setdefault("gameSkill", False)
-OWN = {"line3": "Three in a row", "guess": "Guess the number", "chain": "Word chain", "four": "Four in a row"}      # the chat games that aren't in the registry
+OWN = {"line3": "Three in a row", "guess": "Guess the number", "chain": "Word chain", "four": "Four in a row", **LG_NAMES}      # the chat games that aren't in the registry
 log = logging.getLogger("vibeloop.games")
 
 

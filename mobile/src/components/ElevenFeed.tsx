@@ -1,6 +1,6 @@
 // Glow's first page in the eleven designs (theme/eleven.ts). Each one lays the same Drops out in its own way; what they do is the same everywhere:
 // a tap opens the Drop, and liking, comments and saving work in place. A Drop with a poll, a shop, a song or a paid label keeps the full card.
-import { turn, along } from '../lib/rtl';
+import { turn, along, rowAt } from '../lib/rtl';
 import { vfs, vsp } from '../theme/tokens';
 import { linkInk } from '../lib/linkInk';
 import React from 'react';
@@ -111,7 +111,7 @@ const Raga = ({ b, w, c, big, show }: One) => { const p = b.posts[0]; const pw =
   React.useEffect(() => { if (b.step === 1) see(0); }, [ids.join()]);
   if (b.step === 0) return <View style={{ marginBottom: S.xl, marginRight: -EDGE }}><Tap p={p} nav={c.nav}><Pic p={p} h={w * 0.82} play={c.play} words={big} /><LinearGradient pointerEvents="none" colors={['rgba(28,12,24,0)', 'rgba(28,12,24,0.9)']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: vsp(70), padding: S.lg }}>{hasPicture(p) ? <Text style={[{ color: '#F8E9E4', fontSize: vfs(27), lineHeight: 31 }, big]} numberOfLines={3}>{p.text}</Text> : null}</LinearGradient></Tap>
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', borderBottomWidth: 1, borderColor: '#C08A3A', paddingRight: EDGE }}><Who p={p} nav={c.nav} face={false} /><Acts p={p} nav={c.nav} size={19} /></View></View>;
-  return <ScrollView horizontal showsHorizontalScrollIndicator={false} scrollEventThrottle={200} onScroll={e => see(e.nativeEvent.contentOffset.x)} style={{ marginRight: -EDGE, marginBottom: S.xl }} contentContainerStyle={{ gap: 12, paddingRight: EDGE }}>
+  return <ScrollView horizontal showsHorizontalScrollIndicator={false} scrollEventThrottle={200} onScroll={e => see(rowAt(e.nativeEvent))} style={{ marginRight: -EDGE, marginBottom: S.xl }} contentContainerStyle={{ gap: 12, paddingRight: EDGE }}>
     {b.posts.map(q => <View key={q.id} style={{ width: pw }}><Tap p={q} nav={c.nav}><Pic p={q} h={198} words={big} /><Text style={[{ color: C.ink, fontSize: vfs(17), marginTop: 8 }, big]} numberOfLines={1}>{who(q).name}</Text></Tap><View style={{ marginLeft: -10 }}><Acts p={q} nav={c.nav} size={17} save={false} /></View></View>)}</ScrollView>; };
 // 8 In the Loop: a deck. Swipe or press to turn it; the last one leads back to the first.
 const Loop = ({ b, w, c, big, show }: One) => { const [at, setAt] = React.useState(0); const n = b.posts.length; const i = at % n; const p = b.posts[i]; const turn = (by: number) => setAt(x => (x + by + n) % n); const go = React.useRef(turn); go.current = turn;

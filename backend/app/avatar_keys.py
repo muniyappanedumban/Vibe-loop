@@ -14,7 +14,7 @@ OPTIONS = [
 ]
 SETTINGS = [(P + s, "glow", label, kind, default, f"features.{KEY}: {help}", more) for s, label, kind, default, help, more in OPTIONS]
 NS, NS_PICTURE = "myavatar", "myavatarpic"
-BY_PERSON = {NS: "their own avatar: steps, colours, choices and words about the photos (no photo and no points of a face)"}
+BY_PERSON = {NS: "their own avatar: steps, colours, choices and words about the photos (no photo and no points of a face; its drawn pictures: avatar_use_keys)"}
 BY_OWNER = {NS_PICTURE: "by"}      # key: the media file of a picture of it
 GIVEN = {NS: (["{u}"], ("recipe", "wear", "level", "made", "quality", "at", "used")), NS_PICTURE: (["=by"], ("at",))}
 CLOCK = ("my_avatar",)

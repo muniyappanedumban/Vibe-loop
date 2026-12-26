@@ -1,9 +1,8 @@
 from tests.conftest import login
-from tests.test_v6 import u, upload_png
 
 def test_defaults_and_flag(client):
     assert client.get("/app-config").json()["features"]["hushSettings"] is True
-    h = u(client, "riya") if False else login(client, "riya@vibeloop.app")
+    h = login(client, "riya@vibeloop.app")
     r = client.get("/me/hush-settings", headers=h); assert r.status_code == 200, r.text
     j = r.json(); assert j["settings"]["typingVisible"] is True and j["settings"]["notif"]["messages"] is True
     assert j["quietHours"]["on"] is False and "uploads" in j["storage"]

@@ -1,26 +1,9 @@
 # VibeLoop — Architecture
 
-**Honest status:** the current build is a single-node development setup — one FastAPI process, one local Postgres, media on local
-disk, in-memory rate limits unless `REDIS_URL` is set. It has **not** been load-tested. The "Scaling plan" below is the path to very
-large user counts and says what already supports it; it is not a claim that the system runs at that scale today.
+**What runs today** (parts, how they talk, jobs, live server, releases) is in [03_ARCHITECTURE_AS_IS.md](03_ARCHITECTURE_AS_IS.md), brought up to
+date on 26 Dec 2026. This file holds the main data flows and the path to very large numbers of people. The path is a plan, not a claim about today.
 
-## Components (today)
-
-```
- Mobile app (Expo/React Native)        Admin console (React/Vite)
-            │  HTTPS JSON + bearer JWT            │
-            └──────────────┬──────────────────────┘
-                           ▼
-                 FastAPI app (backend/app)
-   middleware: request id + JSON log + presence → gzip → CORS → security headers / body caps / kill switches / config gates
-   routers: identity+auth · chat (convs, messages, Vibes, Towns) · social (posts, feed, comments, sparks) · uploads + media
-            · money (plans, tips, store, webhooks) · ads/promos · content hub · reviews · Speak Up · admin
-          │                    │                         │                         │
-          ▼                    ▼                         ▼                         ▼
-   Postgres 16          MEDIA_DIR (disk)          Redis (optional)         Providers (Razorpay, Cashfree,
-   SQLAlchemy 2 +       uploads, chunk parts      rate-limit windows        MSG91, Maps) — keys encrypted
-   Alembic migrations                                                       in Postgres (Admin → Plugs)
-```
+## Principles
 
 - **Stateless API**: no server-side sessions. Auth is a signed JWT + one DB read of the user per request (suspension, token version).
 - **Server-driven config**: `/app-config` resolves layered config (base → zone → country → slab) with ETag; kill switches and module/feature gates are enforced in middleware, not just hidden in the UI.
@@ -30,7 +13,7 @@ large user counts and says what already supports it; it is not a claim that the 
 
 - **Sign-in**: `/auth/register` or `/auth/otp/request` → HMAC'd OTP row (+ MSG91 email when configured) → `/auth/otp/verify` → access JWT (12 h). `/auth/logout-all` bumps `token_version`.
 - **App start**: `/app-config` (cacheable) + `/bootstrap` (bounded snapshot: ≤ 100 per list) + `/pulse` (badge counts). Everything larger is paged: `/feed?cursor=`, `/posts/{id}/comments?cursor=`, `/conv/{id}/messages?before=`, `/me/likes?cursor=`.
-- **Chat**: `POST /conv/{id}/messages` (idempotent by client id for the offline outbox) → row in `chat_messages` + notices for other members. Clients poll `/conv` and `/conv/{id}/messages` (no push/WebSocket yet).
+- **Chat**: `POST /conv/{id}/messages` (idempotent by client id for the offline outbox) → row in `chat_messages` + notices for other members. Live delivery over `/ws`, push to sleeping phones; the lists are read again after a gap.
 - **Uploads**: `POST /uploads` → `PUT /uploads/{id}/chunk?offset=` (5 MB, in order, resumable) → `POST /uploads/{id}/complete` → `/media/{id}.{ext}`. Chat attachments get a conv grant and are served only to members (signed link in the message JSON).
 - **Payments**: order + provider payment link → user pays on the provider page → signed webhook (replay-protected) marks the order paid. The client never marks anything paid.
 
@@ -42,7 +25,10 @@ large user counts and says what already supports it; it is not a claim that the 
 - Rate limiter pluggable; Redis backend shared across replicas.
 - `/health` (liveness, no dependencies) vs `/health/ready` (DB + Redis) for orchestrators.
 
-## Scaling plan (the path, not yet built)
+## Scaling plan (the path)
+
+Built since this was written: media in S3 (4), live events over WebSocket and Redis with push (6), a worker with one runner per job (7, without a
+separate queue service), metrics and alerts (9). PgBouncer and a read copy (1, 2) are prepared, not running.
 
 1. **Stateless API replicas behind a load balancer.** Run N containers × M uvicorn/gunicorn workers behind an L7 LB (TLS, HSTS, `TRUST_PROXY=1`). Readiness on `/health/ready`. Requires `REDIS_URL` (shared limits) and shared media storage (step 4). Put **PgBouncer** (transaction pooling) between API and Postgres so connections stay bounded as replicas grow.
 2. **Postgres primary + read replicas.** Route read-heavy endpoints (feed, profiles, comments, pages, store) to replicas with a second engine; keep writes and read-your-own-write paths (chat send/read, auth) on the primary.

@@ -1,4 +1,5 @@
 // Resumable chunked uploads (admin maximum: limits.uploadMaxBytes > uploadMaxMB > 1 GB; R96) to POST /uploads → PUT chunk → complete. Survives app restarts via the outbox.
+import { isMine, noteMine } from './mineMark';
 import { Platform } from 'react-native';
 import { call, useSession, ApiError, refreshAccess } from './api';
 import { within, putOnce } from './retryPolicy';
@@ -43,7 +44,7 @@ export async function fileSize(uri: string): Promise<number> {
 /** Thrown between chunks when the person paused this upload (curated #007); progress is kept on the server. */
 export class UploadPaused extends Error { constructor() { super('Paused'); } }
 export async function uploadResumable(f: UploadFile, st: UploadState, onState: (s: UploadState) => void, onProgress?: (p: number) => void, paused?: () => boolean) {
-  try { return await uploadOnce(f, st, onState, onProgress, paused); } finally { webBlobs.delete(f.uri); }  // free the cached Blob once this upload settles
+  try { const r = await uploadOnce(f, st, onState, onProgress, paused); if (r?.url && isMine(f.uri)) { noteMine(r.url); await call('POST', '/me/avatar/picture', { url: String(r.url).split('?')[0] }).catch(() => {}); } return r; } finally { webBlobs.delete(f.uri); }  // free the cached Blob once this upload settles
 }
 async function uploadOnce(f: UploadFile, st: UploadState, onState: (s: UploadState) => void, onProgress?: (p: number) => void, paused?: () => boolean): Promise<any> {
   const size = await fileSize(f.uri).catch(() => 0);

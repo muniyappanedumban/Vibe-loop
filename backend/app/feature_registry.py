@@ -90,7 +90,7 @@ META.update({"autoDub": ("glow", "vibeloop7", "normal", ["autoEdits", "videoTime
 # Admin audit (tab vibeloop7, ADMIN_SWITCH_GAPS): the AI switches had no META line. Owner lane from each file's own header or first commit;
 # no dependsOn, so nothing that is on today can be closed by a parent, and no default changes.
 META.update({k: ("core" if k in ("ai_saathi", "ai_signup", "ai_abuse", "ai_spam", "ai_fraud") else "glow", "vibeloop2", "normal", [])
-             for k in ("ai_abuse", "ai_feed", "ai_saathi", "ai_search", "ai_signup", "ai_suggest", "ai_spam", "ai_fraud")})       # R71 models (ai.py: features.ai_<name>), OFF
+             for k in ("ai_abuse", "ai_feed", "ai_saathi", "ai_search", "ai_signup", "ai_suggest", "ai_spam", "ai_fraud")}, trainTwoPeople=("core", "vibeloop15", "normal", []))       # R71 models (ai.py: features.ai_<name>), OFF
 META.update({"aiLabels": ("glow", "vibeloop3", "normal", []),            # ONE LIST 1507 "made with AI" label; studioWrite (vibeloop3) depends on it
              "linkPreviews": ("core", "vibeloop5", "normal", []),        # ONE LIST 191; the server fetches pages, so its owner is the security lane
              "emojiSuggest": ("hush", "vibeloop2", "normal", []),        # emoji suggestions while typing (app SuggestBar), ON in the app by default
@@ -167,6 +167,7 @@ META["vibeArchive"] = ("glow", "vibeloop7", "normal", [])   # R167-10
 META["vibeFlow"] = ("glow", "vibeloop7", "normal", [])   # R167-15
 META["vibeStage"] = ("glow", "vibeloop3", "normal", [])   # R167-16
 META["avatarMaker"] = ("core", "vibeloop6", "normal", [])
+META["avatarPeople"] = ("core", "LoopVib15", "normal", ["avatarMaker"])
 META["tonePreview"] = ("hush", "vibeloop6", "normal", [])
 META["chatMultiSelect"] = ("hush", "vibeloop6", "normal", [])
 META["mentionJump"] = ("hush", "vibeloop6", "normal", [])
@@ -516,7 +517,7 @@ V2 = {"F001": "glow.discovery.mood", "F002": "glow.discovery.timebox", "F003": "
       "F026": "glow.reactions", "F027": "glow.follow", "F028": "glow.embed", "F029": "glow.remix"}
 # The owner's dotted name → the ONE real switch (camelCase, like every other features.* key). Built by vibeloop5 (#349) or
 # already existing. A target that isn't on the server yet resolves OFF (fail closed) until its module ships.
-ALIASES = {"game_mokshapatam": "game_snakeladder", "glow.video.live": "live", "glow.follow": "followRequests", "hush.vault": "hiddenVault",          # existing core switches
+ALIASES = {"game_mokshapatam": "game_snakeladder", "batchDrop": "chatMultiSend", "glow.video.live": "live", "glow.follow": "followRequests", "hush.vault": "hiddenVault",          # existing core switches
            "glow.discovery.mood": "moodDiscovery", "glow.discovery.timebox": "timeBox", "glow.trails": "loopTrails",
            "glow.local": "places", "glow.spaces": "towns", "glow.pulse": "loopPulse", "glow.questions": "communityQuestions",
            "glow.moments": "momentCards", "glow.digest": "dailyDigest", "glow.skills": "skillJourney", "glow.requests": "creatorRequests",
@@ -1060,3 +1061,4 @@ from .engines26 import META_ROWS as _E26; META.update({k: v for k, v in _E26.ite
 from .handy_keys import META_ROWS as _HM; META.update({k: v for k, v in _HM.items() if k not in META})   # Handy answers, owner yes 26 Dec: 25 switches, all OFF
 from .engines27 import META_ROWS as _E27; META.update({k: v for k, v in _E27.items() if k not in META})   # owner 26 Dec: the live engines, all OFF
 from .avatar_keys import META_ROWS as _MA; META.update(_MA)   # owner 26 Dec: my own avatar, OFF
+from .avatar_use_keys import META_ROWS as _MU; META.update(_MU)   # and what is made with it, OFF

@@ -95,7 +95,8 @@ def main(file: str) -> int:
             else: break
         return r.status_code, r.json() if "json" in r.headers.get("content-type", "") else None
 
-    reads = json.load(open(file)); got: dict[str, tuple] = {}; pages: dict[str, list] = {}; no_id = bad = told = 0
+    with open(file, encoding="utf-8") as f: reads = json.load(f)
+    got: dict[str, tuple] = {}; pages: dict[str, list] = {}; no_id = bad = told = 0
     gets = [p for p, ways in app.openapi()["paths"].items() if "get" in ways]; there = re.compile("|".join(re.sub(r"\\\{.*?\\\}", "[^/]+", re.escape(p)) for p in gets))
     for r in sorted(reads, key=lambda r: GAP in r["path"].split("?")[0]):      # the lists first: the pages about one thing take their id from them
         path, _, q = r["path"].partition("?"); path = address(path); left = re.findall(rf"([^&=]+)={GAP}(?=&|$)", q); q = re.sub(rf"&?[^&=]*={GAP}(?=&|$)|{GAP}", "", q).strip("&")

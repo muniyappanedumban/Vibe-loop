@@ -73,3 +73,9 @@ def test_an_engine_with_real_facts_draws_nothing_without_them():
         g = L.FILES[f"g_{n}.js"].decode(); real = re.findall(r"^REAL\.push\('(\w+)'\);", g, re.M); assert all(re.search(rf"^REALLY\.{i}=", g, re.M) for i in real), n
         free = (ROOT / f"mobile/src/lib/live27/{n}.ts").read_text(); assert all(e[1] in real or f"'{e[0]}'" in free or f"{e[0]}:" in free for e in E._PARTS[n].ENGINES), n
     for made_up in ("Riya, laughing", "'MAA'", "14F", "Arjun", "Full of talk"): assert made_up not in js, made_up
+
+
+def test_only_the_voice_flyer_may_ask_for_the_microphone():
+    for k in E.NEW_KEYS:
+        h = web.get("/live-engine", params={"k": k}).headers["permissions-policy"]; assert ("microphone=(self)" in h) == (k == "voiceFlyer") and "camera=()" in h
+    assert "MediaRecorder" not in L.FILES["g_crowd.js"].decode()

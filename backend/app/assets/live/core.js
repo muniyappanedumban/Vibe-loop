@@ -62,7 +62,7 @@ function chips(x,id,L,sel,X,Y,w,h=34,o={}){const g=o.g||6,cw=(w-g*(L.length-1))/
 const chipTap=(p,id)=>p.tap&&p.tap.startsWith(id)&&/^\d+$/.test(p.tap.slice(id.length))?+p.tap.slice(id.length):-1;
 function bar(x,X,Y,w,v,o={}){const h=o.h||6,c=onL(x,X+w/2,Y,o.c||'#ffffff'),bb=o.b||'rgba(255,255,255,.22)';rr(x,X,Y-h/2,w,h,h/2);x.fillStyle=onL(x,X+w/2,Y,bb)===bb?bb:'rgba(13,20,48,.20)';x.fill();if(v>0){rr(x,X,Y-h/2,max(h,w*clamp(v)),h,h/2);x.fillStyle=o.g?lg(x,X,0,X+w,0,o.g):c;x.fill();}if(o.k){circ(x,X+w*clamp(v),Y,o.k,'#ffffff');x.strokeStyle='rgba(0,0,0,.2)';x.lineWidth=.7;x.stroke();}}
 /* a face in a circle, or a cut-out person */
-const FXY={arjun:[.5,.455,.30],nila:[.52,.50,.27],gurbaaz:[.5,.46,.29]};
+const FXY={arjun:[.53,.47,.32],nila:[.5,.45,.27],gurbaaz:[.48,.43,.31]};
 function face(x,n,X,Y,r,o={}){const b=PP[n]||PP.meera,k=n+(o.v?'-'+o.v:'');x.save();circ(x,X,Y,r);x.fillStyle=lg(x,X-r,Y-r,X+r,Y+r,[b[2],b[1]]);x.fill();x.clip();const q=FXY[n]||[.5,.45,.27],im=img('p_'+k)||img('p_'+n);if(im){const s=r/(q[2]*im.width)*1.04;x.drawImage(im,X-q[0]*im.width*s,Y-q[1]*im.height*s+r*.10,im.width*s,im.height*s);}if(o.dim){x.fillStyle=`rgba(5,6,12,${o.dim})`;x.fillRect(X-r,Y-r,r*2,r*2);}x.restore();if(o.ring){circ(x,X,Y,r+(o.gap||2.5));x.strokeStyle=o.ring;x.lineWidth=o.rw||2;x.stroke();}}
 const pbg=(x,n,o={})=>{const b=PP[n];fill(x,lg(x,0,0,W,H,[mc(b[1],'#000000',.25),b[1],mc(b[1],b[2],.35)]));glow(x,W*(o.gx===undefined?.75:o.gx),H*.3,260,b[2],.42);glow(x,W*.12,H*.75,220,mc(b[2],b[1],.4),.35);};
 /* a living face: blinks, and speaks when told */

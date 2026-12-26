@@ -10,6 +10,10 @@ import { dayKey, isFuture } from '../lib/chatExtras';
 import { CHOICES, HAIR, SKIN, START, type AvatarSpec } from '../lib/avatarSpec';
 import { useExtras } from '../components/SocialExtras';
 import { CC } from './theme';
+import { Field } from '../components/UI';
+import { PersonPick } from '../components/PersonPick';
+import { nextFor, picsOf, type Who } from '../lib/people';
+import { usePeople } from '../lib/usePeople';
 import { CBtn, CCard, CChip, CIconBtn, CSegmented, CToggleRow, ct } from './ui';
 
 const MOODS = [['happy', 'Happy'], ['laugh', 'Laughing'], ['love', 'Love'], ['sad', 'Sad'], ['wow', 'Wow'], ['cool', 'Cool'], ['sleepy', 'Sleepy'], ['party', 'Party']] as const;
@@ -18,19 +22,22 @@ const key = () => `vl_avatar_spec:${useSession.getState().activeId}`;
 export function AvatarStickers({ onSend }: { onSend: (url: string) => void }) {
   const on = useSwitch('avatarStickers'); const [spec, setSpec] = useState<AvatarSpec | null>(null); const [img, setImg] = useState<Record<string, string>>({}); const [edit, setEdit] = useState(false); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   useEffect(() => { if (on) AsyncStorage.getItem(key()).then(v => setSpec(v ? { ...START, ...JSON.parse(v) } : START)).catch(() => setSpec(START)); }, [on]);
-  useEffect(() => { if (!on || !spec) return; let live = true; const t = setTimeout(async () => { setErr(null);
-    for (const [m] of MOODS) { if (!live) return; try { const r = await call<{ image: string }>('POST', '/me/avatar-stickers/preview', { spec, mood: m }); if (live) setImg(x => ({ ...x, [m]: r.image })); } catch (e: any) { if (live) setErr(e.message); return; } } }, 300);
-    return () => { live = false; clearTimeout(t); }; }, [on, JSON.stringify(spec)]);
+  const [who, setWho] = useState<Who | null>(null), [words, setWords] = useState(''), { people } = usePeople('stickers', on), good = !who || (!!picsOf(people, who.who, who.wear) && (who.who !== 'mine' || nextFor(people?.mine, who.wear) === 'ready')), moods = MOODS.filter(([m]) => !who || m !== 'sad'), ask = who ? { who: who.who, wear: who.wear, words: words.trim() } : { spec };      // a person has no crying picture
+  useEffect(() => { if (!on || !spec || !good) return; setImg({}); let live = true; const t = setTimeout(async () => { setErr(null);
+    for (const [m] of moods) { if (!live) return; try { const r = await call<{ image: string }>('POST', '/me/avatar-stickers/preview', { ...ask, mood: m }); if (live) setImg(x => ({ ...x, [m]: r.image })); } catch (e: any) { if (live) setErr(e.message); return; } } }, who ? 600 : 300);
+    return () => { live = false; clearTimeout(t); }; }, [on, good, JSON.stringify(ask)]);
   if (!on || !spec) return null;
   const set = (p: Partial<AvatarSpec>) => { const n = { ...spec, ...p }; setSpec(n); AsyncStorage.setItem(key(), JSON.stringify(n)).catch(() => {}); };
-  const send = (mood: string) => { if (busy) return; setBusy(true); call<{ url: string }>('POST', '/me/avatar-stickers', { spec, mood }).then(r => onSend(r.url)).catch(e => setErr(e.message)).finally(() => setBusy(false)); };
+  const send = (mood: string) => { if (busy || !good) return; setBusy(true); call<{ url: string }>('POST', '/me/avatar-stickers', { ...ask, mood }).then(r => onSend(r.url)).catch(e => setErr(e.message)).finally(() => setBusy(false)); };
   const dots = (list: string[], v: number, pick: (i: number) => void, label: string) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 6 }}>{list.map((c, i) => <Pressable key={c} onPress={() => pick(i)} accessibilityRole="radio" accessibilityState={{ selected: v === i }} accessibilityLabel={`${label} ${i + 1}`} hitSlop={6} style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: c, borderWidth: v === i ? 3 : 1, borderColor: v === i ? CC.teal : CC.line }} />)}</View>;
   return <View>
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{MOODS.map(([m, l]) => <Pressable key={m} disabled={busy} onPress={() => send(m)} accessibilityRole="button" accessibilityLabel={`${$t("app.chat.ChatExtras.send_sticker", "Send sticker")}: ${l}`} style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: CC.line }}>
+    {people && (people.items.length || people.mine) ? <View style={{ gap: 8, marginBottom: 8 }}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}><CChip label={$t("app.chat.ChatExtras.by_parts", "Drawn from parts")} active={!who} onPress={() => setWho(null)} /><CChip label={$t("app.chat.ChatExtras.with_person", "With a person")} active={!!who} onPress={() => setWho(w => w ?? (people.mine?.have || !people.items.length ? { who: 'mine', wear: '' } : { who: people.items[0].id, wear: '' }))} /></View>
+      {who ? <><PersonPick place="stickers" value={who} onChange={setWho} /><Field label={$t("app.chat.ChatExtras.sticker_words", "Words on the sticker")} value={words} onChangeText={setWords} maxLength={24} /></> : null}</View> : null}
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{moods.map(([m, l]) => <Pressable key={m} disabled={busy || !good} onPress={() => send(m)} accessibilityRole="button" accessibilityLabel={`${$t("app.chat.ChatExtras.send_sticker", "Send sticker")}: ${l}`} style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: CC.line }}>
       {img[m] ? <Image source={{ uri: img[m] }} style={{ width: 72, height: 72 }} /> : null}</Pressable>)}</View>
     {err ? <Text style={[ct.small, { marginTop: 6 }]} accessibilityLiveRegion="polite">{err}</Text> : null}
-    <View style={{ flexDirection: 'row', marginTop: 8 }}><CChip icon="edit" active={edit} label={$t("app.chat.ChatExtras.change_avatar", "Change my avatar")} onPress={() => setEdit(!edit)} /></View>
-    {edit ? <View style={{ marginTop: 6 }}>
+    {who ? null : <View style={{ flexDirection: 'row', marginTop: 8 }}><CChip icon="edit" active={edit} label={$t("app.chat.ChatExtras.change_avatar", "Change my avatar")} onPress={() => setEdit(!edit)} /></View>}
+    {edit && !who ? <View style={{ marginTop: 6 }}>
       <Text style={ct.small}>{$t("app.chat.ChatExtras.skin", "Skin")}</Text>{dots(SKIN, spec.skin, skin => set({ skin }), $t("app.chat.ChatExtras.skin", "Skin"))}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{CHOICES.hair.map(([v, l]) => <CChip key={v} label={l} active={spec.hair === v} onPress={() => set({ hair: v })} />)}</View>
       {dots(HAIR, spec.hairColour, hairColour => set({ hairColour }), $t("app.chat.ChatExtras.hair_colour", "Hair colour"))}

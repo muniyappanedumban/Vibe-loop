@@ -304,6 +304,8 @@ def _run(jid: str):
             try:
                 mf, url = render._new_media(db, v["owner"], tmp, "video", "video/mp4", "mp4", None); tmp = None
                 mf.public = False  # yours, private until you post it
+                from .avatar_use import pass_on
+                pass_on(db, v["owner"], mf.id, *(c["mediaUrl"] for c in v["clips"]), (v.get("audio") or {}).get("mediaUrl"), *(((v.get("mix") or {}).get(k) or {}).get("url") for k in ("music", "voice")))
                 db.commit(); _set(jid, status="done", mediaUrl=url, durationSec=mf.duration_sec)
             finally: db.close()
         except Exception as e:  # noqa: BLE001 — any failure is reported on the job, never raised into the server

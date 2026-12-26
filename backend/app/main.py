@@ -99,15 +99,17 @@ def start_loops(stop):
     from .chat_due import due_loop; jobs.start("chatdue", due_loop, stop)   # planned chat messages: the rules are asked again at their time
     from .routes_onetap_orders import onetap_loop; jobs.start("onetap", onetap_loop, stop)  # old events, orders whose time is over
     from .routes_org import expiry_loop as orgverify_loop; jobs.start("orgverify", orgverify_loop, stop)
-    def _studio_loop(stop):
-        from .db import SessionLocal
-        from . import studio_jobs as SJ
-        while not stop.wait(5):
-            try:
-                with SessionLocal() as db: SJ.run_once(db)
-            except Exception: import logging; logging.getLogger("vibeloop.studio").exception("studio loop")
+    def _studio_loop(lane):
+        def loop(stop):
+            from .db import SessionLocal
+            from . import studio_jobs as SJ
+            while not stop.wait(5):
+                try:
+                    with SessionLocal() as db: SJ.run_once(db, 4 if lane == "films" else 1, lane)
+                except Exception: import logging; logging.getLogger("vibeloop.studio").exception("studio loop")
+        return loop
     from .studio_ffmpeg import install as _ffi; _ffi()     # R142: the FFmpeg engine when STUDIO_FFMPEG points at the binary
-    jobs.start("studiojobs", _studio_loop, stop, leader=False)
+    jobs.start("studiojobs", _studio_loop("films"), stop, leader=False); jobs.start("studiovoice", _studio_loop("voice"), stop, leader=False)      # words read aloud: a worker of their own
     def _adloc_loop(stop):
         from .db import SessionLocal
         from .ad_location import sweep
@@ -425,7 +427,7 @@ def login(b: SignIn, req: Request, db: Session = Depends(get_db)):
     from .ratelimit import client_ip
     if ident.startswith("@"): ident = "@" + bare_handle(ident)      # "@@riya" is the same account: one count for all spellings, here and in ato
     ip = client_ip(req); enforce("login", ident, ip=ip)
-    if (why := ato.blocked(db, ident, ip)):   # EM-20-018: paused after distributed guessing / stuffing — same answer either way
+    if ato.blocked(db, ident, ip):   # EM-20-018: paused after distributed guessing / stuffing — same answer either way
         raise HTTPException(429, "Too many sign-in attempts — use a sign-in code instead, or try again later", headers={"Retry-After": str(ato.LOCK_MIN * 60)})
     from .security import RETIRED_SIGN_IN, retired
     if retired(b.password): raise HTTPException(403, RETIRED_SIGN_IN)      # before any account is looked up: the answer is the same whether there is one or not
@@ -490,7 +492,7 @@ def _feed_and_blinks(db: Session, u: M.User, N: int, hide, follows: list) -> tup
     posts = [p for p in _all if p.author_id not in hide and can_see(db, p, u, circles, hid)]
     sparks = [s for s in db.scalars(select(M.Spark).where(or_(and_(M.Spark.expires_at == None, M.Spark.at > M.now_ms() - 86_400_000), M.Spark.expires_at > M.now_ms()), blocked_sql(M.Spark.author_id, u.id)).order_by(M.Spark.at.desc()).limit(N)) if (s.expires_at or s.at + 86_400_000) > M.now_ms()]  # noqa: E711
     from .content_prefs import active as _prefs, muted_author as _muted  # FSI-3: Blinks muted (stories/all) or hidden stay out
-    _cp = _prefs(db, u, "glow"); _hid = _cp["hide"].get("story", set()) | _cp["ni"].get("story", set())
+    _cp = _prefs(db, u, "glow")
     posts = [p for p in posts if not __import__("app.content_prefs", fromlist=["post_blocked"]).post_blocked(_cp, p)]
     from .blink_rule import Viewer
     _v = Viewer(db, u, circles, set(follows) if len(follows) < 1000 else None); _v.load(s.author_id for s in sparks)
@@ -534,7 +536,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _ek = _my_edges(db, u)
     E = lambda kind: list(_ek.get(kind, []))
     from .leaving import Blocked
-    blocked = set(E("block")); hide = Blocked(db, u.id)     # blocked_ids() asked about the people in hand (scale: no platform-wide set)
+    hide = Blocked(db, u.id)     # blocked_ids() asked about the people in hand (scale: no platform-wide set)
     posts, sparks, boosted, vc, _looks, _limits = _feed_and_blinks(db, u, N, hide, E("follow"))
     from . import spark_boost as SB
     others, fol, _pf, creators = _creators(db, u, N)
@@ -1668,7 +1670,7 @@ from . import media_rights; app.include_router(media_rights.router)  # §5 media
 from . import badges; app.include_router(badges.router)  # #348 verification badge types (admin on/off, paid review SKU off)
 from . import motion_cfg; app.include_router(motion_cfg.router)  # 266-place motion & graphics (owner approved 28 Nov)
 from . import live_page; app.include_router(live_page.router)  # the live engines (owner 26 Dec): the page the app shows in a locked view, all OFF
-from . import effects_engine; app.include_router(effects_engine.router)  # effects engine (owner yes 26 Dec): effectsEngine, adEffects, all OFF
+from . import effects_engine; app.include_router(effects_engine.router); from . import playable_ad; app.include_router(playable_ad.router)  # effects engine (owner yes 26 Dec): effectsEngine, adEffects, all OFF
 from . import vibemarks; app.include_router(vibemarks.router)  # R166 VibeMarks: one VL_* mark library + admin drafts/publish/rollback (features.vibeMarks, OFF)
 from . import creator_team; app.include_router(creator_team.router); from . import creator_deals, creator_peers; app.include_router(creator_deals.router); app.include_router(creator_peers.router); from . import brand_cross; app.include_router(brand_cross.router); from . import creator_rewards; app.include_router(creator_rewards.router)  # gap L1557 creator team roles (features.creatorTeams, OFF)
 from . import biz_inbox; app.include_router(biz_inbox.router)  # 41 decisions #31: shared business inbox (features.bizInbox, OFF)
@@ -1797,7 +1799,7 @@ from . import notice_words; app.include_router(notice_words.router)  # C/77: sta
 from . import site_look; app.include_router(site_look.router)  # C/79: banner, links and search details per website
 from . import call_extras; app.include_router(call_extras.router)  # messages and emoji during a call: switches (OFF), the admin's emoji
 from . import call_summary; app.include_router(call_summary.router)  # the summary of a call: chat, PDF, Word, picture, link (OFF)
-from . import clear_sound; app.include_router(clear_sound.router)  # Clear sound and picture: switches (OFF), the admin's range
+from . import clear_sound, media_checks as _media_checks; app.include_router(clear_sound.router); app.include_router(_media_checks.router)  # Clear sound and picture: switches (OFF), the admin's range
 from . import media_player; app.include_router(media_player.router)  # the media player everywhere: switches (OFF), the admin's limits
 from . import party_plus; app.include_router(party_plus.router)  # Party: join by code, invites, waiting room, admin limits (all OFF)
 from . import simple_places; app.include_router(simple_places.router)  # Simple LoopVib: each tool on Home, under Tools, or not listed
@@ -1883,6 +1885,7 @@ app.include_router(rji_ai.router); app.include_router(rji_plans.router); app.inc
 from . import raji_hush; app.include_router(raji_hush.router)
 from . import look_compact  # noqa: F401  the 19 Dec compact look, features.lookCompact OFF
 from . import track_links, shop_dispatch; app.include_router(track_links.router); app.include_router(shop_dispatch.router)
+from . import live_home; app.include_router(live_home.router)  # lantern sky, colour storm, family frame (live engines)
 from . import engine_friends; app.include_router(engine_friends.router)  # friend orbit, daily moment, week recap, vibe deck (social engines page)
 from . import engine_chat; app.include_router(engine_chat.router)  # voice bubble, vanishing chat, flame freeze (social engines page)
 from . import secret_chat; app.include_router(secret_chat.router)
@@ -1896,6 +1899,7 @@ from . import rji_label as _rji_label; app.include_router(_rji_label.router)  # 
 from . import rji_tools; app.include_router(rji_tools.router)
 from . import raji_crew; app.include_router(raji_crew.router)
 from . import raji_crew2; app.include_router(raji_crew2.router)
+from . import raji_topics, raji_plans, rji_texts; app.include_router(raji_topics.router); app.include_router(raji_plans.router); app.include_router(rji_texts.router)  # page 99 (26 Dec): finds the topic, plans step by step, fair questions and text versions; all OFF
 from . import studio_chapters; app.include_router(studio_chapters.router)
 from . import studio_angles; app.include_router(studio_angles.router)
 from . import version_pairs; app.include_router(version_pairs.router)  # owner 21 Dec: RAJI skills, skill maker, crew, LoopVib research; all OFF
@@ -2065,10 +2069,12 @@ for _m in (_fair_draw, _fair_queue, _stock_ahead, _street_issues, _town_mural, _
            _deck_share, _photo_sums, _live_sky, _photo_colours, _spin_view, _doodle, _edited_signs, _picture_words): app.include_router(_m.router)
 from . import engine_packs as _engine_packs, eye_page as _eye_page; app.include_router(_engine_packs.router); app.include_router(_eye_page.router)      # the camera page and its files (engines26, batch 4)
 from . import my_avatar as _my_avatar; app.include_router(_my_avatar.router)      # my own avatar (owner 26 Dec), OFF
+from . import avatar_use as _avatar_use; app.include_router(_avatar_use.router)      # films, clips, stickers and pictures with it or with our drawn people, OFF
 from . import family_care as _family_care; app.include_router(_family_care.router)  # vibeloop4 26 Dec: medicine and home check; story book (OFF)
 from . import pairs_more as _pairs_more; app.include_router(_pairs_more.router)  # vibeloop4 26 Dec: skill swap pairs; memory capsule for two (OFF)
 from . import post_tools as _post_tools; app.include_router(_post_tools.router)  # vibeloop4 26 Dec: voices, buy from the video, checked captions, best time, shop words, WhatsApp button (OFF)
 from . import cross_post as _cross_post; app.include_router(_cross_post.router)  # vibeloop4 26 Dec: post once everywhere; one inbox (OFF)
+from . import cross_more as _cross_more, ad_place_rules as _ad_place, lead_list as _lead_list, own_places as _own_places; [app.include_router(x.router) for x in (_cross_more, _ad_place, _lead_list, _own_places)]  # page 99, business part: more of the linked apps, picture and area rules, customer list, places for our own machines (all OFF)
 from . import credit_repost as _credit_repost; app.include_router(_credit_repost.router)  # vibeloop4 26 Dec: repost with credit (OFF)
 from . import work_meta as _work_meta; app.include_router(_work_meta.router)  # vibeloop8 26 Dec (UX 49, 59): priority, owner, due date and triage state on staff work queues
 from . import admin_exports as _admin_exports; app.include_router(_admin_exports.router)  # vibeloop8 26 Dec (UX 52): admin files made in the background, kept an hour

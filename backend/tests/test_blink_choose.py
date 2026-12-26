@@ -6,7 +6,7 @@ from app import main, models as M, routes_media as R
 
 import importlib.util, pathlib
 _s = importlib.util.spec_from_file_location("one_rule", pathlib.Path(R.__file__).parent.parent / "tests" / "test_blink_one_rule.py"); O = importlib.util.module_from_spec(_s); _s.loader.exec_module(O)
-A, STRANGER, FOLLOWER, FRIEND, CLOSE = O.A, O.STRANGER, O.FOLLOWER, O.FRIEND, O.CLOSE; ALL = O.ALL; LIVE = O.LIVE[:-1] if False else O.LIVE
+A, STRANGER, FOLLOWER, FRIEND, CLOSE = O.A, O.STRANGER, O.FOLLOWER, O.FRIEND, O.CLOSE; ALL = O.ALL; LIVE = O.LIVE
 class on:
     def __init__(self, yes=True): self.yes = yes
     def __enter__(self):

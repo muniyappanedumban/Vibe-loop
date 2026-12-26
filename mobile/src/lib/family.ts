@@ -21,6 +21,7 @@ export function shareName(k: string, $t: Say): { title: string; sub: string } | 
     case 'plan': return { title: $t(K + 's_plan', 'My plan'), sub: $t(K + 's_plan_sub', 'Its name and when it ends') };
     case 'spending': return { title: $t(K + 's_spending', 'My spending'), sub: $t(K + 's_spending_sub', 'Only the total of this month') };
     case 'bills': return { title: $t(K + 's_bills', 'My bills'), sub: $t(K + 's_bills_sub', 'What I bought this month') };
+    case 'photo': return { title: $t(K + 's_photo', 'My photo in the family frame'), sub: $t(K + 's_photo_sub', 'The one you hung in Family frame') };
     default: return null;
   }
 }

@@ -96,3 +96,30 @@ export const isDish = (p: Pick<Product, 'kind' | 'km' | 'price'>): boolean => p.
 export const minuteOf = (s: unknown): number | null => { const m = typeof s === 'string' ? /^([01]?\d|2[0-4]):([0-5]\d)$/.exec(s) : null; const n = m ? +m[1] * 60 + +m[2] : null; return n === null || n > 1440 ? null : Math.min(n, 1439); };
 /** A touch on the page: a number that really is a place in the list. */
 export const placeIn = (v: unknown, n: number): number | null => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < n ? v : null);
+
+/* ---- style and shop shows ---- */
+type Fact = { name: string; value: string };
+const fact = (l: Fact[], re: RegExp): string => l.find(x => re.test(x.name.trim()) && x.value.trim())?.value.trim() ?? '';
+/** Clothes and cloth, by the kind the store filed it under, or because the store answered the question "Cloth". Shoes are no cloth. */
+export const isCloth = (p: { kind?: string; details?: Fact[] }): boolean => p.kind !== 'fashion.shoes' && (/^fashion(\.|$)/.test(p.kind ?? '') || !!fact(p.details ?? [], /^(cloth|fabric)$/i));
+export const clothSaid = (l: Fact[]): string => fact(l, /^(cloth|fabric)$/i);
+const SHINES: [RegExp, string][] = [[/velvet/, 'Velvet'], [/sequin|mirror ?work|sitara/, 'Sequins'], [/brocade|zari|banaras|kanchi|kanjee/, 'Brocade'], [/denim|jean/, 'Denim'], [/cotton|linen|khadi|ikat|wool|jute|handloom|muslin|mul/, 'Ikat'], [/silk|satin|pattu/, 'Silk']];
+/** How a cloth takes the light, from the store's own word for it; '' = the store does not say. */
+export const shineOf = (said: string): string => { const s = said.toLowerCase(); return SHINES.find(([re]) => re.test(s))?.[1] ?? ''; };
+
+const STONES = [/\bdiamonds?\b|\bheera\b/, /\brub(y|ies)\b/, /\bemeralds?\b/, /\bsapphires?\b/], NOT_STONE = /\b(no|not|without|imitation|fake|glass|look|like|colou?r)\b/;
+export type Jewel = { m: number; stone: string; size: string; metal: string; k: 'gold' | 'rose' | 'white' };
+/** What the store wrote about the stone. null = it is none of the four, or the store does not say: then there is nothing to draw. */
+export function jewelOf(l: Fact[]): Jewel | null {
+  const stone = fact(l, /^(main )?(stone|gem(stone)?)$/i), s = stone.toLowerCase(); if (!stone || NOT_STONE.test(s)) return null; const hits = STONES.map((re, i) => (re.test(s) ? i : -1)).filter(i => i >= 0); if (hits.length !== 1) return null;
+  const metal = fact(l, /^metal$/i), w = metal.toLowerCase(); return { m: hits[0], stone, size: fact(l, /^((stone|gem) (size|weight)|carats?)$/i), metal, k: /rose/.test(w) ? 'rose' : /white|silver|platinum|steel/.test(w) ? 'white' : /gold|brass/.test(w) ? 'gold' : 'white' };
+}
+
+type RoomNow = { open: boolean; from: number; until: number; left: number; waiting: number; price: number; now?: number };
+/** A flash sale with its waiting room behind the curtain. The server's clock decides, rounded to a second so a slow network does not make it jump. */
+export const curtainSale = (r: RoomNow, phone: number): { from: number; until: number; left: number; wait: number; skew: number } | null => (r.open && r.from > 0 ? { from: r.from, until: r.until, left: r.left, wait: r.waiting, skew: r.now ? Math.round((r.now - phone) / 1000) * 1000 : 0 } : null);
+type LiveRow = { id: string; title: string; at: number; reminders?: number };
+/** A planned live: still waiting, or on because its host really started it. null = neither, it is over or was taken back. */
+export const curtainLive = (id: string, planned: LiveRow[], on: { id: string; title: string; at?: number; startedAt?: number | null }[]): { name: string; from: number; asked: number; go: boolean } | null => {
+  const now = on.find(x => x.id === id); if (now) return { name: now.title, from: now.at || now.startedAt || 1, asked: 0, go: true }; const p = planned.find(x => x.id === id); return p ? { name: p.title, from: p.at, asked: p.reminders ?? 0, go: false } : null;
+};

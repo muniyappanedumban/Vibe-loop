@@ -12,7 +12,12 @@ import { savePng, saveFile } from '../lib/savePng';
 import { RajiDraft } from '../components/RajiDraft';
 import { DesignSheet, SheetRef } from '../components/DesignSheet';
 import { LOOKS, lookOf, SLIDE, SLIDE_PX, STORY_TEXT_MAX } from '../lib/designKinds';
-import { comicOf, leftOut, PLACES, quizOf, STORY_KINDS, storyPages, wasCut, type Place, type StoryKind } from '../lib/storyKinds';
+import { mediaUri } from '../components/AudioPlayer';
+import { PersonPick } from '../components/PersonPick';
+import { dataOf } from '../lib/dataOf';
+import { picsOf, type People, type Who } from '../lib/people';
+import { usePeople } from '../lib/usePeople';
+import { comicOf, leftOut, PLACES, quizOf, STORY_KINDS, storyPages, wasCut, type Cast, type Place, type StoryKind } from '../lib/storyKinds';
 import { MapVideo } from '../components/MapVideo';
 import { PostCard } from '../components/PostCard';
 import { Story3D } from '../components/Story3D';
@@ -36,6 +41,12 @@ const SAMPLE: Record<StoryKind, () => string> = {
   quiz: () => $t('app.screens.StoryMaker.sample_quiz', 'Which is the largest planet?\nMars\n*Jupiter\nVenus\n\nHow many days are in a week?\n*Seven\nEight'),
   comic: () => $t('app.screens.StoryMaker.sample_comic', 'Early in the morning\nAsha: Are we late?\nRavi: The bus is here!\n\nAsha: Run!') };
 const PLACE: Record<Place, () => string> = { outside: () => $t('app.screens.StoryMaker.place_outside', 'Outside'), room: () => $t('app.screens.StoryMaker.place_room', 'In a room'), night: () => $t('app.screens.StoryMaker.place_night', 'At night') };
+/** The chosen drawn people as pictures of the pages: loaded first, so a page never becomes a file with a hole in it. */
+function useCast(names: string[], who: Record<string, Who>, p: People | null): { cast: Cast; photos?: string[] } {
+  const [got, setGot] = useState<{ cast: Cast; photos?: string[] }>({ cast: {} }), key = JSON.stringify(names.map(n => [n, who[n], who[n] ? picsOf(p, who[n].who, who[n].wear)?.pics.plain?.split('?')[0] : ''])), word = $t('app.screens.MyAvatar.mark', 'Avatar');
+  useEffect(() => { let on = true; void (async () => { const cast: Cast = {}, photos: string[] = []; for (const n of names) { const w = who[n], x = w && picsOf(p, w.who, w.wear); if (!x?.pics.plain) continue; try { const l = await Promise.all([x.pics.plain, x.pics.laugh ?? x.pics.plain, x.pics.talk ?? x.pics.plain, ...(x.over ? [x.over] : [])].map(u => dataOf(mediaUri(u)))); cast[n] = { n: photos.length, ratio: x.ratio, ...(x.over ? { over: photos.length + 3 } : {}), ...(w.who === 'mine' ? { mark: word } : {}) }; photos.push(...l); } catch { /* not loaded: this one stays as it was drawn before */ } } if (on) setGot(photos.length ? { cast, photos } : { cast: {} }); })(); return () => { on = false; }; }, [key]);
+  return got;
+}
 export function StoryMaker({ navigation, route }: any) {
   const { st, setSt, no: noSt, read: readSt } = useMaker(); const [text, setText] = useState<string>(typeof route?.params?.text === 'string' ? route.params.text.slice(0, STORY_TEXT_MAX) : '');
   const [from, setFrom] = useState(''); const [look, setLook] = useState('sky'); const [busy, setBusy] = useState(false); const [ask, setAsk] = useState<PriceAsk | null>(null); const { toast, show } = useToast();
@@ -48,7 +59,8 @@ export function StoryMaker({ navigation, route }: any) {
   useEffect(() => { if (st?.video || filmOn || threeOn) call<{ items: { id: string; title: string; source: string }[] }>('GET', '/sounds').then(r => setSounds(r.items.filter(x => x.source === 'library').slice(0, 8))).catch(() => setSounds([])); }, [st?.video, filmOn, threeOn]);
   const [kind, setKind] = useState<StoryKind>('slides'); const [place, setPlace] = useState<Place>('outside'); const [play, setPlay] = useState(false);
   const outs = st?.outputs ?? {}; const kinds = STORY_KINDS.filter(k => k === 'slides' || outs[k as 'map'] === true);
-  const L = lookOf(look); const mine = st?.story; const slides = useMemo(() => storyPages(kind, text, lookOf(look), from, place), [kind, text, look, from, place]);
+  const names = useMemo(() => (kind === 'comic' ? comicOf(text).people : []), [kind, text]), [sel, setSel] = useState<string | null>(null), [people4, setPeople4] = useState<Record<string, Who>>({}), { people } = usePeople('stories', kind === 'comic'), cast = useCast(names, people4, people);
+  const L = lookOf(look); const mine = st?.story; const slides = useMemo(() => storyPages(kind, text, lookOf(look), from, place, cast.cast), [kind, text, look, from, place, cast]);
   const quiz = useMemo(() => quizOf(kind === 'quiz' ? text : ''), [kind, text]); const crowded = useMemo(() => (kind === 'comic' ? comicOf(text).crowded : []), [kind, text]); const lost = leftOut(kind, text);
   useEffect(() => { setPlay(false); }, [kind, text]);      // a game of other words is not this one
   const png = (i: number) => sheets.current[i]!.png(SLIDE_PX.width, SLIDE_PX.height);
@@ -88,7 +100,9 @@ export function StoryMaker({ navigation, route }: any) {
     <Field label={$t(K + 'from', 'From')} value={from} onChangeText={setFrom} maxLength={44} />
     <Text style={[T.small, { marginBottom: 6 }]}>{$t(K + 'colour', 'Colour')}</Text>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }}>{LOOKS.map(l => <Chip key={l.key} label={$t(`app.screens.DesignMaker.look_${l.key}`, l.name)} color={l.accent} active={look === l.key} onPress={() => setLook(l.key)} />)}</View>
-    {kind === 'comic' ? <><Text style={[T.small, { marginBottom: 6 }]}>{$t(K + 'place', 'Where it happens')}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }}>{PLACES.map(p => <Chip key={p} label={PLACE[p]()} active={place === p} onPress={() => setPlace(p)} />)}</View></> : null}
+    {kind === 'comic' ? <><Text style={[T.small, { marginBottom: 6 }]}>{$t(K + 'place', 'Where it happens')}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }}>{PLACES.map(p => <Chip key={p} label={PLACE[p]()} active={place === p} onPress={() => setPlace(p)} />)}</View>
+      {people && names.length && (people.items.length || people.mine) ? <><Text style={[T.small, { marginBottom: 6 }]}>{$t(K + 'cast', 'Who plays whom? Tap a name to choose a drawn person.')}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.sm }}>{names.map(n => <Chip key={n} label={n} icon={people4[n] ? 'check' : undefined} active={sel === n} onPress={() => setSel(sel === n ? null : n)} />)}</View>
+        {sel && names.includes(sel) ? <><PersonPick key={sel} place="stories" value={people4[sel] ?? null} onChange={v => setPeople4(m => ({ ...m, [sel]: v }))} title={sel} />{people4[sel] ? <Btn small kind="ghost" title={$t(K + 'cast_none', 'As it was drawn before')} onPress={() => setPeople4(m => { const n = { ...m }; delete n[sel]; return n; })} style={{ alignSelf: 'flex-start', marginBottom: S.md }} /> : null}</> : null}</> : null}</> : null}
     {text.trim() ? <View accessibilityLiveRegion="polite">
       {quiz.wrong.length ? <Text style={[T.small, { color: C.danger, marginBottom: S.sm }]}>{$t(K + 'quiz_fix', 'Not a question yet: part {n}. It needs 2 to 4 answers and one * before the right one.').replace('{n}', quiz.wrong.join(', '))}</Text> : null}
       {crowded.length ? <Text style={[T.small, { color: C.danger, marginBottom: S.sm }]}>{$t(K + 'comic_fix', 'Picture {n}: two people can speak in one picture. Leave an empty line to start the next one.').replace('{n}', crowded.join(', '))}</Text> : null}
@@ -96,7 +110,7 @@ export function StoryMaker({ navigation, route }: any) {
       {wasCut(slides, text) ? <Text style={[T.small, { color: C.danger, marginBottom: S.sm }]}>{$t(K + 'cut', 'Some words don’t fit where you see “…”. Make them shorter.')}</Text> : null}</View>
       : <Btn small kind="ghost" style={{ alignSelf: 'flex-start', marginBottom: S.md }} title={$t(K + 'sample', 'Show me an example')} onPress={() => setText(SAMPLE[kind]())} />}
     {slides.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.md }}>
-      {slides.map((sl, i) => <View key={i}><Card style={{ padding: 0, overflow: 'hidden' }}><DesignSheet ref={r => { sheets.current[i] = r; }} ops={sl} w={SLIDE.w} h={SLIDE.h} shown={240} /></Card>
+      {slides.map((sl, i) => <View key={i}><Card style={{ padding: 0, overflow: 'hidden' }}><DesignSheet ref={r => { sheets.current[i] = r; }} ops={sl} w={SLIDE.w} h={SLIDE.h} shown={240} photos={cast.photos} /></Card>
         <Btn small kind="ghost" icon="image" style={{ alignSelf: 'flex-start', marginTop: 6 }} title={busy && want.current === i ? '…' : $t(K + 'save_one', 'Save this picture')} disabled={stop || (!counted.current && !online())} onPress={() => save(i)} /></View>)}
     </ScrollView> : <Text style={T.small}>{$t(K + 'empty', 'Type your story above to see it here.')}</Text>}
     {kind === 'quiz' && quiz.questions.length ? (play ? <StoryQuizPlay questions={quiz.questions} onClose={() => setPlay(false)} /> : <Btn small icon="play" style={{ alignSelf: 'flex-start', marginTop: S.md }} title={$t(K + 'play', 'Play the quiz')} onPress={() => setPlay(true)} />) : null}

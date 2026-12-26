@@ -56,9 +56,11 @@ RULES = [
     ({"PUT"}, R(r"^/business/billing$"), "billing.write"),
     ({"GET"}, R(r"^/business/(billing|invoices)(/.*)?$"), "billing.read"),
     ({"GET"}, R(r"^/business/leads(\.csv|/export.*)$"), "leads.export"),
+    ({"PUT"}, R(r"^/business/list-app$"), "leads.export"),      # leads go to the business's own customer list (lead_list): like an export, with a fresh check; the route itself asks for the owner
+    ({"GET"}, R(r"^/business/list-app$"), "leads.read"),
     ({"GET"}, R(r"^/business/leads(/.*)?$"), "leads.read"),
     ({"POST", "PUT", "PATCH", "DELETE"}, R(r"^/business/leads(/.*)?$"), "leads.write"),
-    ({"GET"}, R(r"^/business/.*(\.csv|/export)$"), "reports.export"),
+    ({"GET"}, R(r"^/business/.*(\.csv|\.pdf|/export)$"), "reports.export"),
     ({"GET"}, R(r"^/business/campaigns/[^/]+/(report|measurement|audience|versions|two-versions)$"), "reports.read"),
     ({"GET"}, R(r"^/business/(measure|experiments)(/.*)?$"), "reports.read"),
     ({"POST"}, R(r"^/business/(measure/keys|experiments)(/.*)?$"), "measure.write"),

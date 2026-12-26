@@ -6,6 +6,7 @@ import { View, Text, Image } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, Chip, useToast } from '../components/UI';
 import { CanvasText, CanvasSticker } from '../components/CanvasText';
+import { PersonPick } from '../components/PersonPick';
 import { pickMedia } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
 import { call, online } from '../lib/api';
@@ -25,7 +26,7 @@ export function MemeMaker({ navigation }: any) {
     ...(top.trim() ? [{ kind: 'text' as const, value: top.trim().toUpperCase(), x: 0.5, y: 0.09, scale: 1.3, color }] : []),
     ...(bottom.trim() ? [{ kind: 'text' as const, value: bottom.trim().toUpperCase(), x: 0.5, y: 0.9, scale: 1.3, color }] : []),
   ];
-  const pick = async () => { try { const m = await pickMedia('gallery', 'images'); if (m) setPhoto({ uri: m.uri, mime: m.mime, name: m.name, w: m.width ?? 1, h: m.height ?? 1 }); } catch (e: any) { show(e.message, 'err'); } };
+  const pick = async () => { try { const m = await pickMedia('gallery', 'images'); if (m) setPhoto({ uri: m.uri, mime: m.mime, name: m.name, w: m.width || 1, h: m.height || 1 }); } catch (e: any) { show(e.message, 'err'); } };
   const post = async () => {
     if (!photo) return; setBusy(true);
     try {
@@ -43,6 +44,7 @@ export function MemeMaker({ navigation }: any) {
           : <View style={{ height: h, alignItems: 'center', justifyContent: 'center' }}><Text style={T.h3}>{$t("app.screens.MemeMaker.pick_one_of_your_photos", "Pick one of your photos")}</Text><Text style={T.small}>{$t("app.screens.MemeMaker.tap_here", "Tap here")}</Text></View>}
       </Card>
       {photo ? <Btn small kind="ghost" title={$t("app.screens.MemeMaker.change_photo", "Change photo")} icon="image" style={{ alignSelf: 'flex-end', marginTop: 6 }} onPress={pick} /> : null}
+      <PersonPick place="pictures" then={pick} />
       <Field label={`Top text (${top.length}/${MAX})`} value={top} onChangeText={v => setTop(v.slice(0, MAX))} placeholder={$t("app.screens.MemeMaker.when_the_chai_is_just_right", "WHEN THE CHAI IS JUST RIGHT")} />
       <Field label={`Bottom text (${bottom.length}/${MAX})`} value={bottom} onChangeText={v => setBottom(v.slice(0, MAX))} placeholder={$t("app.screens.MemeMaker.and_the_biscuit_doesn_t_break", "AND THE BISCUIT DOESN'T BREAK")} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{COLORS.map(c => <Chip key={c} label={c === '#FFFFFF' ? 'White' : c === '#FFE14D' ? 'Yellow' : 'Mint'} active={color === c} onPress={() => setColor(c)} />)}</View>

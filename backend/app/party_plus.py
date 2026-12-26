@@ -141,7 +141,7 @@ def admit(cid: str, b: WhoIn, u: M.User = Depends(current_user), db: Session = D
         if full(db, c, r.value): raise HTTPException(409, "This party is full")
         st = _set(db, r, waiting=wait, guests=[*(r.value.get("guests") or []), b.userId])
         _tell(db, c, st, {"type": "party.admitted", "convId": c.id, "userId": b.userId, "state": shown(st)})
-    else: st = _set(db, r, waiting=wait)
+    else: _set(db, r, waiting=wait)
     return {"ok": True}
 
 @router.post("/conv/{cid}/party/remove")

@@ -19,6 +19,8 @@ import { PHONE_SCREEN, boardOf, boardStep, phonesFor, switchOf } from '../../lib
 import { Disc, FourBoard } from '../../components/engines/FourRow';
 import { GAME_NAMES, MAX_OPEN, STALE, offered, validMove, myTurn, waitingForPlayers, minPlayers, type ChatGame } from '../../lib/chatGames';
 import { count } from '../../lib/plural';
+import { LightRoom } from '../../components/engines/live27/play';
+import { isLight } from '../../lib/live27/play';
 
 function ChatGamesListScreen({ navigation, route }: any) {
   const features = useConfig(x => x.cfg.features), on = gamesOn(features); const cid: string = route?.params?.convId ?? ''; const { toast, show } = useCToast();
@@ -55,7 +57,7 @@ function ChatGamesListScreen({ navigation, route }: any) {
 export function ChatGameRoom({ route, navigation }: any) {
   const on = useConfig(x => gamesOn(x.cfg.features)); const id: string = route?.params?.id ?? ''; const me = useSession(s => s.activeId); const { toast, show } = useCToast(); const win = useWindowDimensions();
   const [g, setG] = useState<ChatGame | null>(null); const [word, setWord] = useState(''); const [guess, setGuess] = useState(''); const conv = useChat(x => x.convs.find(c => c.id === g?.convId));
-  const [no, setNo] = useState<string | null>(null);
+  const [no, setNo] = useState<string | null>(null); const switchOn = useConfig(x => !!g && (x.cfg.features as Record<string, unknown>)[g.game] === true);
   const load = () => { setNo(null); return call<ChatGame>('GET', `/games/${id}`).then(setG).catch(e => { setNo(e?.message ?? $t('app.chat.screens.ChatGames.could_not_load', 'Could not load')); show(e?.message ?? $t('app.chat.screens.ChatGames.could_not_load', 'Could not load'), true); }); };
   usePulled(() => { if (on && id) load(); });
   useEffect(() => { if (on && id) { load(); const off = onEvent('game.updated', ev => { if (ev?.gameId === id) load(); }); return () => { off(); }; } }, [on, id]);
@@ -66,8 +68,10 @@ export function ChatGameRoom({ route, navigation }: any) {
   const join = () => call<ChatGame>('POST', `/games/${g.id}/join`).then(setG).catch(e => show(e?.message ?? $t('app.chat.screens.ChatGames.could_not_join', 'Could not join'), true));
   const turn = myTurn(g, me); const s = g.state ?? {}; const nameOf = (p?: string) => (!p ? '…' : p === me ? $t('app.chat.screens.ChatGames.you', 'You') : conv?.members.find(m => m.id === p)?.name ?? $t('app.chat.screens.ChatGames.the_other_player', 'The other player'));
   return <View style={{ flex: 1 }}><CScreen><View testID={`chat-game-${g.game}`}>
-    <CHeader title={GAME_NAMES[g.game]} sub={g.status === 'done' ? 'Finished' : g.status === 'expired' ? 'Ended after 24 hours' : waitingForPlayers(g) ? `Waiting for ${count(minPlayers(g) - g.players.length, $t("app.chat.screens.ChatGames.more_player_one", "more player"), $t("app.chat.screens.ChatGames.more_player_other", "more players"))} · they join from this chat's Games` : turn ? 'Your turn' : 'Waiting for the others'} />
+    <CHeader title={GAME_NAMES[g.game]} sub={g.status === 'done' ? 'Finished' : g.status === 'expired' ? 'Ended after 24 hours' : waitingForPlayers(g) ? `Waiting for ${count(minPlayers(g) - g.players.length, $t("app.chat.screens.ChatGames.more_player_one", "more player"), $t("app.chat.screens.ChatGames.more_player_other", "more players"))} · they join from this chat's Games` : isLight(g.game) ? undefined : turn ? 'Your turn' : 'Waiting for the others'} />
     {!g.mine && g.status === 'open' ? <CBtn title={$t("app.chat.screens.ChatGames.join_this_game", "Join this game")} onPress={join} /> : null}
+    {isLight(g.game) && switchOn ? <LightRoom key={g.id} g={g} me={me} nameOf={nameOf} move={move} navigation={navigation} /> : null}
+    {isLight(g.game) && g.mine && g.status === 'open' ? <CBtn small kind="ghost" title={$t("app.chat.screens.ChatGames.leave_game", "Leave this game")} onPress={() => call('POST', `/games/${g.id}/leave`).then(() => navigation.goBack()).catch(e => show(e?.message ?? $t('app.chat.screens.ChatGames.could_not_load', 'Could not load'), true))} style={{ marginTop: 12 }} /> : null}
     {g.game === 'line3' ? <View testID="chat-game-board" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, width: 268, alignSelf: 'center', marginVertical: 16 }}>
       {(s.cells ?? Array(9).fill(null)).map((v: number | null, i: number) => <Pressable key={i} accessibilityRole="button" accessibilityLabel={`Square ${i + 1}${v == null ? '' : v === 0 ? ', X' : ', O'}`} disabled={!turn || v != null} onPress={() => move(i)}
         style={{ width: 84, height: 84, borderRadius: 14, backgroundColor: CC.surface, borderWidth: 1, borderColor: CC.line, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 36, fontWeight: '800', color: CC.ink }}>{v == null ? '' : v === 0 ? 'X' : 'O'}</Text></Pressable>)}

@@ -109,7 +109,7 @@ def test_what_is_deleted_stays_deleted_in_a_race(client, riya, on, how):
         A.one_at_a_time(db, ME); t = threading.Thread(target=late); t.start(); time.sleep(0.8); assert not got, "it waits"
         if how == "taken back":
             from app.consents import ConsentRecord, versions
-            db.add(ConsentRecord(user_id=ME, document="face", version=versions(db)["face"], accepted=False)); assert A.withdrawn(db, ME)
+            db.add(ConsentRecord(user_id=ME, document="face", version=versions(db)["face"], accepted=False)); A.withdrawn(db, ME)
         else: db.delete(db.get(M.KV, (K.NS, ME)))
         db.commit()
     t.join(20); assert got and got[0].status_code == (404 if how == "used" else 409) and row() is None

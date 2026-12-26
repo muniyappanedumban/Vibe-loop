@@ -10,7 +10,7 @@ easy as giving it). Append-only history: every accept/withdraw is a new row.
 Documents: terms, privacy (required for the service), marketing (optional; campaigns can respect it), voice (optional;
 EM-09-048 — only listed while features.saathiVoice is on; see voice_consent.py), face (optional; owner 26 Dec: my own avatar from
 my own photo, my_avatar.py — listed for adults while features.myAvatar is on, and as long as it was given, so it can always be taken back;
-taking it back deletes the avatar that came from it)."""
+taking it back deletes the avatar that came from it, and the drawn pictures kept of it)."""
 import hashlib
 from fastapi import APIRouter, Depends, HTTPException, Request, Query
 from pydantic import BaseModel, Field
@@ -28,7 +28,7 @@ BASE["features"].setdefault("consentHistory", False); META["consentHistory"] = (
 PRIV = perm("privacy")
 DOCS = ("terms", "privacy", "marketing", "voice", "face")
 REQUIRED = ("terms", "privacy")
-DEFAULT_VERSIONS = {"terms": "2026-11-01", "privacy": "2026-11-01", "marketing": "2026-11-01", "voice": "2026-11-28", "face": "2026-12-26"}
+DEFAULT_VERSIONS = {"terms": "2026-11-01", "privacy": "2026-11-01", "marketing": "2026-11-01", "voice": "2026-11-28", "face": "2026-12-26b"}      # b: the words now also name the drawn pictures kept after a second yes (avatar_use.py)
 
 
 class ConsentRecord(Base):
@@ -105,8 +105,11 @@ def give(b: ConsentIn, req: Request, u: M.User = Depends(current_user_any), db: 
     from .ratelimit import client_ip
     ip = client_ip(req); iph = hashlib.sha256(f"consent:{ip}".encode()).hexdigest()[:16] if ip else ""
     db.add(ConsentRecord(user_id=u.id, document=b.document, version=b.version, accepted=b.accepted, ip_hash=iph, user_agent=(req.headers.get("user-agent") or "")[:120]))
-    if b.document == "face" and not b.accepted: withdrawn(db, u.id)
+    gone = withdrawn(db, u.id) if b.document == "face" and not b.accepted else []
     audit(db, u.handle, "consent.accept" if b.accepted else "consent.withdraw", f"{b.document} {b.version}"); db.commit()
+    if gone:
+        from .avatar_use import _erase
+        _erase(db, gone)
     return my_consents(u, db)
 
 @router.get("/admin/privacy/consents")

@@ -373,10 +373,12 @@ def words(v: dict, x: dict, st: str, name: str = "", lang: str = "") -> list[dic
     return out
 
 @router.get("/me/festivals/words")
-def my_words(id: str = Query(max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def my_words(id: str = Query(max_length=40), lang: str = Query("", max_length=3), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _need(db, u); v = pack(db)
     if id not in book()["by"]: raise HTTPException(404, "Unknown festival")
-    return {"items": words(v, row(v, id), u.state or "", u.name or "", mine(db, u.id).get("lang") or "")}
+    x = row(v, id); at = {k.split("|")[1] for k in (v.get("texts") or {}) if "|" in k} | {l for w in WHO for l in book()["texts"][w]}
+    can = ["en", *sorted(l for l in x["greet"] if l != "en" and l in at and shown_words(v, x, l) and any(_text(v, w, l)[1] for w in WHO))] if not x.get("calm") else []      # every language with a greeting and a text somebody approved: no other is offered, and none is ever translated by a machine
+    got = words(v, x, u.state or "", u.name or "", lang or mine(db, u.id).get("lang") or ""); return {"items": [w for w in got if w["lang"] == lang] if lang else got, "langs": can, "calm": bool(x.get("calm"))}
 
 
 # ---------------------------------------------------------------- the admin
