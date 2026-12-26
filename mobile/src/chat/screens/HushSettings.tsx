@@ -1,3 +1,4 @@
+import { AlsoHere } from '../../components/AlsoHere';
 import { TourSpot } from '../../components/Tour';
 import { vfs, vsp } from '../../theme/tokens';
 import { BringChatRow } from './OldChats';
@@ -265,7 +266,7 @@ export function HushBlocked() {
 
 // ---------------- notifications ----------------
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
-export function HushNotifications() {
+export function HushNotifications({ navigation }: any) {
   const { st, err, patch, toast, show, reload } = useHush(); const fPush = useFeature('push'); const fCalls = useFeature('calls');
   if (!st) return <Loading err={err} title={$t("app.chat.screens.HushSettings.notifications", "Notifications")} onRetry={reload} />;
   const n = st.settings.notif; const q = st.quietHours;
@@ -320,6 +321,7 @@ export function HushNotifications() {
         </> : null}
       </CCard>
       </CollapsibleSection>
+      <AlsoHere hush routes={['HushNightOwl', 'FocusModes', 'Wellbeing']} navigation={navigation} />
       {fPush ? <CBtn kind="ghost" icon="bell" title={$t("app.chat.screens.HushSettings.register_this_device_send_a_test_ping", "Send me a test notification")} style={{ marginTop: 16 }} onPress={test} /> : null}
     </CScreen>{toast}</View>
   );

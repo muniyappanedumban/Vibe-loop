@@ -61,6 +61,20 @@ test('my past: My year leads to On this day, Trace and Throwback; Discover shows
 test('identity card: in Tools in the simple version, in Discover otherwise', () => {
   assert.match(src('screens/ProfileTools.tsx'), /\[on && simple && vibeIdOn\(f\)[^\n]*'VibeId'\]/); assert.match(src('screens/Discover.tsx'), /vid && !simple \? <Row/);
 });
+test('pages of one kind: the page that stays leads to the others, each behind its own switch', () => {
+  const where: Record<string, string[]> = { 'chat/screens/HushSettings.tsx': ['HushNightOwl', 'FocusModes', 'Wellbeing'], 'screens/Insights.tsx': ['PrivacyCheckup', 'DataUse', 'RetentionView'], 'screens/VibeSafe.tsx': ['SafetyCentre'],
+    'screens/TravelHome.tsx': ['HiddenGems', 'WanderLists', 'Nearby', 'VibeSphere'], 'screens/extras/B3.tsx': ['MentorMatch', 'TongueSwap', 'OfficeHours'], 'chat/screens/PublicGroups.tsx': ['RegionalHoods'], 'chat/screens/RegionalHoods.tsx': ['PublicGroups'],
+    'screens/Money2.tsx': ['VibeMarket'], 'screens/CollabRequests.tsx': ['CreatorTeam', 'ScriptTogether'], 'screens/StudioHub.tsx': ['AskOrShare', 'CreateHub'], 'screens/SearchAll.tsx': ['Search'], 'chat/screens/PeopleSimple.tsx': ['Connections'] };
+  const card = src('components/AlsoHere.tsx'), extra = src('screens/extras/index.ts');
+  for (const [f, rs] of Object.entries(where)) { const m = src(f).match(/<AlsoHere(?: hush)? routes=\{\[([^\]]*)\]\} navigation=\{navigation\} \/>/); assert.ok(m, f); assert.deepEqual(m![1].split(', ').map(x => x.slice(1, -1)), rs, f);
+    for (const r of rs) { assert.match(card, new RegExp(`^  ${r}: \\[`, 'm'), r); assert.match(app + extra, new RegExp(`\\b${r}\\b`), r); } }
+  for (const [r, sw] of [['PublicGroups', 'publicGroups'], ['VibeMarket', 'vibeMarket'], ['CreatorTeam', 'creatorTeams'], ['Connections', 'connectionsCenter'], ['VibeSphere', 'vibeSphere']]) assert.match(card, new RegExp(`${r}: .*undefined, '${sw}'\\]`), r);
+});
+test('one search: the page that searches everything while it is on, the older one before that', () => {
+  assert.match(src('lib/searchPage.ts'), /unifiedSearch === true \? 'SearchAll' : 'Search'/);
+  for (const f of ['screens/Discover.tsx', 'screens/CreatorHub.tsx']) { assert.match(src(f), /find = useSearchRoute\(\)/); assert.match(src(f), /navigate\(find\)/); }
+});
+test('making: the Tools tile opens Studio, which leads to the creator tools', () => assert.match(src('screens/CreatorHub.tsx'), /on\('StudioHub'\) \? 'StudioHub' : 'CreateHub'/));
 test('old addresses keep working', () => {
   for (const r of ['HushBlocked', 'SaveStack', 'BlinkArchive', 'Capsules', 'IconKit']) { assert.ok(routes.includes(`name: '${r}'`), r); assert.match(app, new RegExp(`\\b${r}\\b`)); }
   for (const r of ['PostArchive', 'CreatorPlanner']) assert.match(src('screens/extras/index.ts') + app, new RegExp(`\\b${r}\\b`));

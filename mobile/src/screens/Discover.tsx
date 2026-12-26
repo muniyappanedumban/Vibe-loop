@@ -1,3 +1,4 @@
+import { useSearchRoute } from '../lib/searchPage';
 import { vsp } from '../theme/tokens';
 import { StormDoor } from '../components/engines/live27/crowd';      // live engines, 26 Dec (each OFF)
 import { linkInk } from '../lib/linkInk';
@@ -74,7 +75,7 @@ export function Explore({ navigation }: any) {
   };
   useEffect(() => { loadPage(true); }, [pkey]);
   // A first page too short to scroll never reaches onEndReached: while the grid ends above the bottom of the screen, load the next page.
-  const simple = useSimple(); const [more, setMore] = useState(false); const reel = useFeature('lifeReel');   // S20.7: the identity card is in Tools (simple), Trace is in My year
+  const simple = useSimple(); const [more, setMore] = useState(false); const reel = useFeature('lifeReel'), find = useSearchRoute();   // S20.7: the identity card is in Tools (simple), Trace is in My year
   const extras = spot || (vid && !simple) || stars || (trace && !reel) || caps || arch || flowOn || sphere || bridge;
   const { height: winH } = useWindowDimensions(); const [gridBottom, setGridBottom] = useState(0);   // measured: does the grid end above the screen's bottom?
   const autoN = React.useRef({ key: '', n: 0 });   // at most 3 automatic pages per tag, so a server that repeats a cursor can't loop us
@@ -88,7 +89,7 @@ export function Explore({ navigation }: any) {
       <Text style={[T.h1, { marginBottom: own ? 0 : S.md }, sk ? { fontFamily: sk.title.fontFamily, color: sk.title.color } : null]}>{own ? word('find', 'Find') : <Lx s={tr('nav.Explore', 'Drift')} />}</Text>
       {own ? <Text style={[T.small, { marginBottom: S.md }]}>{$t("app.components.OwnLook.find_sub", "People, places and posts")}</Text> : null}
       {sk ? null : <View style={{ alignItems: 'flex-end', marginTop: -S.md }}><SearchEntry navigation={navigation} from="explore" /></View>}{/* Skyline: the search bar below is the one search control */}
-      <Pressable onPress={() => navigation.navigate('Search')} style={sk ? sk.bar : s.search} accessibilityRole="search"><Icon name="search" size={18} color={sk ? sk.icon : C.inkSoft} /><Text style={{ flexShrink: 1, color: C.inkSoft, fontWeight: '600' }}>{own ? $t("app.components.OwnLook.find_box", "What are you looking for?") : <Lx s={$t("app.screens.Discover.seek_people_drops_tags_hoods", "Seek people, Drops, #tags, Hoods…")} />}</Text></Pressable>
+      <Pressable onPress={() => navigation.navigate(find)} style={sk ? sk.bar : s.search} accessibilityRole="search"><Icon name="search" size={18} color={sk ? sk.icon : C.inkSoft} /><Text style={{ flexShrink: 1, color: C.inkSoft, fontWeight: '600' }}>{own ? $t("app.components.OwnLook.find_box", "What are you looking for?") : <Lx s={$t("app.screens.Discover.seek_people_drops_tags_hoods", "Seek people, Drops, #tags, Hoods…")} />}</Text></Pressable>
       {own ? <FindDoors navigation={navigation} /> : null}
       <SoundModeBar navigation={navigation} />
       {/* Simple: posts first; the other pages wait behind one row */}
