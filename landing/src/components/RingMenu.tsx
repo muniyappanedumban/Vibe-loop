@@ -10,10 +10,10 @@ export type Group = { title: string; links: Entry[] };
 /** "/features/<slug>" takes its name, icon and line from the feature itself, so staff's words and "not for everyone yet" stand here too. A third word is the page's own switch: listed only while the server says it is on. */
 type Row = string | [to: string, name: string, icon: string, line: string, live?: string];
 export const MENUS: [string, Row[]][] = [
-  ['The app', ['glow', 'hush', 'loops', 'blinks', 'hoods', 'moods', 'watch-together', 'games', 'pets', 'my-day']],
-  ['Out there', ['shop', 'home-services', 'lift', 'travel', 'vibe-map', 'bills', 'colleges', 'passport']],
+  ['The app', ['glow', 'hush', 'loops', 'blinks', 'hoods', 'moods', 'hangout', 'watch-together', 'games', 'pets', 'my-day']],
+  ['Out there', ['shop', 'home-services', 'lift', 'travel', 'vibe-map', 'jobs', 'bills', 'colleges', 'passport']],
   ['Make', ['vibe-studio', 'festcraft', 'echo', 'shared-board', ['/creators', 'For creators', 'creator', 'Try ideas, then show your best']]],
-  ['Grow', [['/business', 'For business', 'store', 'Your shop and your regulars'], ['/advertisers', 'Advertise', 'megaphone', 'The right town, clear rules'], 'creator-campaigns', 'business-api', ['/partners', 'Partner with us', 'people', 'Work with our team', 'landingPartners'], ['/enterprise', 'Enterprise', 'store', 'For larger companies', 'enterprise']]],
+  ['Grow', [['/business', 'For business', 'store', 'Your shop and your regulars'], ['/advertisers', 'Advertise', 'megaphone', 'The right town, clear rules'], 'post-planner', 'creator-campaigns', 'business-api', 'deliver', ['/partners', 'Partner with us', 'people', 'Work with our team', 'landingPartners'], ['/enterprise', 'Enterprise', 'store', 'For larger companies', 'enterprise']]],
   ['RAJI', ['raji']],
   ['In your hands', [['/safety', 'Safety and privacy', 'shield', 'How we guard it'], 'vault', 'personas', 'wellbeing', 'feed-dial', 'circuit-mode', 'scam-shield', 'elder-mode']],
   ['Help', [['/help', 'Help centre', 'help', 'Short answers'], ['/about', 'About', 'pin', 'Made in Dharmapuri'], ['/contact', 'Contact', 'mail', 'Write to us'], ['/download', 'Get the app', 'download', 'For your phone'],
