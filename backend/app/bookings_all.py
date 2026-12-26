@@ -13,9 +13,9 @@ When a booking is made its drawn zone is kept once (shop_orders.zone_id, or KV o
 import dataclasses, datetime as dt
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from sqlalchemy import BigInteger, Boolean, String, and_, case, cast, exists, func, literal, null, or_, select, union_all
+from sqlalchemy import BigInteger, Boolean, String, case, cast, exists, func, literal, null, or_, select, union_all
 from sqlalchemy.orm import Session, aliased
-from . import config_resolver as R, models as M, models_lift as L, models_shop as S, shop_admin as SA, shop_base as B
+from . import config_resolver as R, models as M, models_lift as L, models_shop as S, shop_admin as SA
 from .config_resolver import BASE
 from .db import get_db
 from .feature_registry import META
@@ -165,8 +165,8 @@ def file(f: Find = Depends(_find), a: M.User = Depends(STAFF), db: Session = Dep
     if not ok or any(k in mine and k not in ok for k in asked): raise HTTPException(403, "Your role doesn't include taking this list out")
     from .csv_safe import sheet
     f.kind = ",".join(asked or ok); t, c = query(db, a, f); got = db.execute(select(t).where(*c).order_by(t.c.at.desc(), t.c.id).limit(MOST)).all() if t is not None else []; names = _names(db, got)
-    when = lambda x: f"{dt.datetime.fromtimestamp(x / 1000, IST):%Y-%m-%d %H:%M}" if x else ""; who = lambda x: x["name"] if isinstance(x, dict) else x or ""      # noqa: E731
-    lines = [[h for _, h in HEAD] + ["Zone"], *[[o["kindName"], o["number"], o["wordName"], who(o["person"]), who(o["store"]), who(o["driver"]), when(o["at"]), when(o["begins"]), "" if o["amount"] is None else f"{o['amount'] / 100:.2f}", o["place"] or "", o["zone"] or ""] for o in (_out(r, names) for r in got)]]
+    when = lambda x: f"{dt.datetime.fromtimestamp(x / 1000, IST):%Y-%m-%d %H:%M}" if x else ""; called = lambda x: x["name"] if isinstance(x, dict) else x or ""      # noqa: E731
+    lines = [[h for _, h in HEAD] + ["Zone"], *[[o["kindName"], o["number"], o["wordName"], called(o["person"]), called(o["store"]), called(o["driver"]), when(o["at"]), when(o["begins"]), "" if o["amount"] is None else f"{o['amount'] / 100:.2f}", o["place"] or "", o["zone"] or ""] for o in (_out(r, names) for r in got)]]
     audit(db, a.handle, "bookings.file", f"{len(got)} lines"); db.commit()
     return Response("﻿" + sheet(lines), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": 'attachment; filename="bookings.csv"', "Cache-Control": "no-store"})
 

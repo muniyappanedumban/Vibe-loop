@@ -217,6 +217,9 @@ SHOP_DOORS = ["home_more.py:requests /home/requests", "home_more.py:answer /home
     # read by vibeloop8, 21 Dec (shop_growth.py): _need asks shop_base.store_of with the "products" or "accounts" role first, then the switches
     "shop_growth.py:feed /shop/stores/{sid}/feed", "shop_growth.py:funnel /shop/stores/{sid}/funnel", "shop_growth.py:sales /shop/stores/{sid}/sales",
     "shop_quick.py:missing /shop/stores/{sid}/orders/{pid}/lines/{lid}/missing", "shop_fee_papers.py:months /shop/stores/{sid}/fee-papers", "shop_fee_papers.py:one /shop/stores/{sid}/fee-papers/{month}",
+    # read by vibeloop1, 27 Dec: each asks shop_base.store_of first (days: anyone of the store; pickups: "orders"; the ones that write: "manager", with the row locked)
+    "shop_days.py:days /shop/stores/{sid}/days", "shop_days.py:drop_day /shop/stores/{sid}/days/{rid}", "shop_days.py:put_day /shop/stores/{sid}/days",
+    "shop_pickup.py:pickups /shop/stores/{sid}/pickups", "shop_pickup.py:put_hours /shop/stores/{sid}/pickup-hours",
 ]
 
 def test_every_other_door_to_a_business_is_under_business():

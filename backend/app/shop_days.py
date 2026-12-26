@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
-from . import models as M, models_shop as S, shop_admin as SA, shop_base as B, shop_times as T
+from . import models as M, models_shop as S, shop_admin as SA, shop_base as B
 from .config_resolver import BASE
 from .db import get_db
 from .feature_registry import META
