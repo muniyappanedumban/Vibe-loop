@@ -67,8 +67,10 @@ const HOW: [string, string][] = [['h1', 'Put in your videos and photos. They are
   ['h4', 'Every finished film is looked over: length, sound, black parts and captions.'], ['h5', 'Nothing is posted or sent before you press the button for it.']];
 /** Help, and the parts a person wants to see. What staff switched off isn't in the list. */
 function MyParts({ show }: { show: (m: string, k?: any) => void }) {
-  const [open, setOpen] = useState<'help' | 'parts' | null>(null); const [xs, setXs] = useState<{ key: string; label: string; on: boolean }[] | null>(null);
-  useEffect(() => { call<{ items: typeof xs }>('GET', '/studio/mine').then(r => setXs(r.items), () => {}); }, []); if (!xs) return null;
+  const [open, setOpen] = useState<'help' | 'parts' | null>(null); const [xs, setXs] = useState<{ key: string; label: string; on: boolean }[] | null>(null); const [late, setLate] = useState(false);
+  const ask = (told: boolean) => call<{ items: typeof xs }>('GET', '/studio/mine').then(r => setXs(r.items), e => { setLate(true); if (told) { setOpen(null); show(tell(e), 'err'); } });
+  useEffect(() => { ask(false); }, []);
+  if (!xs) return late ? <View style={[wrap, gap]}><Btn small kind="ghost" title={w('my_parts', 'Parts I use')} onPress={() => { setOpen('parts'); ask(true); }} /></View> : null;      // no answer yet: the button stays and asks again
   const flip = (k: string, v: boolean) => { const was = xs, now = xs.map(x => (x.key === k ? { ...x, on: v } : x)); setXs(now); call<{ items: typeof xs }>('PUT', '/studio/mine', { off: now.filter(x => !x.on).map(x => x.key) }).then(r => setXs(r.items), e => { setXs(was); show(tell(e), 'err'); }); };
   return <View style={gap}><View style={wrap}>{xs.some(x => x.key === 'help' && x.on) ? <Btn small kind="ghost" title={w('how', 'How it works')} onPress={() => setOpen(open === 'help' ? null : 'help')} /> : null}<Btn small kind="ghost" title={w('my_parts', 'Parts I use')} onPress={() => setOpen(open === 'parts' ? null : 'parts')} /></View>
     {open === 'help' ? <Card style={{ marginTop: 10 }}>{HOW.map(([k, t], i) => <Text key={k} style={[T.body, { marginTop: i ? 8 : 0 }]}>{i + 1}. {w(k, t)}</Text>)}</Card> : null}
