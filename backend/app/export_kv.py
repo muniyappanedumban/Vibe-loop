@@ -156,6 +156,8 @@ GIVEN = {
 # Not given, and why.
 from . import engines26 as _E26
 GIVEN |= {k: (p, some(*f)) for k, (p, f) in _E26.GIVEN.items()}      # the engines of 26 Dec
+from .avatar_keys import GIVEN as _MA
+GIVEN |= {k: (p, some(*f)) for k, (p, f) in _MA.items()}      # their own avatar
 BY_THEIR_POST = {"licence_price": some("pricePaise", "note", "days", "at"), "nammaVoice": some("lang", "durationSec")}     # L992: the Namma Voice language of their own audio Drops (key <post id>)
 
 LEFT = {

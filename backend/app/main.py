@@ -2061,6 +2061,7 @@ from . import deck_share as _deck_share, photo_sums as _photo_sums, live_sky as 
 for _m in (_fair_draw, _fair_queue, _stock_ahead, _street_issues, _town_mural, _step_down, _what_if, _if_then,
            _deck_share, _photo_sums, _live_sky, _photo_colours, _spin_view, _doodle, _edited_signs, _picture_words): app.include_router(_m.router)
 from . import engine_packs as _engine_packs, eye_page as _eye_page; app.include_router(_engine_packs.router); app.include_router(_eye_page.router)      # the camera page and its files (engines26, batch 4)
+from . import my_avatar as _my_avatar; app.include_router(_my_avatar.router)      # my own avatar (owner 26 Dec), OFF
 from . import family_care as _family_care; app.include_router(_family_care.router)  # vibeloop4 26 Dec: medicine and home check; story book (OFF)
 from . import pairs_more as _pairs_more; app.include_router(_pairs_more.router)  # vibeloop4 26 Dec: skill swap pairs; memory capsule for two (OFF)
 from . import post_tools as _post_tools; app.include_router(_post_tools.router)  # vibeloop4 26 Dec: voices, buy from the video, checked captions, best time, shop words, WhatsApp button (OFF)

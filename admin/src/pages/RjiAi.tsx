@@ -1,6 +1,7 @@
 /* RAJI (owner GO 12 Dec): the assistant's Super Admin desk. Overview, engine switches (the real rows live in All switches: features.rji + rji*),
    feature × tier entitlements, plans and prices of the separate RAJI subscription, one person's overrides, and the models. Every change is a
    server call that is kept in the history; nothing here is decorative. Everything of RAJI is OFF until the owner turns features.rji on. */
+import { MyAvatarCard } from './MyAvatarCard';
 import { noted } from '../noted';
 import { RjiLimits, RjiPrices } from './RjiLimits';
 import { RajiYesCard } from './RajiYesCard';
@@ -291,6 +292,7 @@ export function RjiAi() {
         <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 8 }}>{desk.takeMeThere.map(l => <a key={l.page} className="chip" href={'#' + l.page}>{l.label}</a>)}</div></Card>
     </> : <Card title="RAJI for admin"><p className="muted">{deskErr ?? 'Loading…'}</p></Card>)}
     {tab === 'Studio' && <RajiPicturesCard />}
+    {tab === 'Studio' && <MyAvatarCard />}
     {tab === 'Studio' && studio && <Card title="Avatar video Studio: lip-sync and voice-clone engines (owner-approved CPU set)">
       <p className="muted">Clips use the person's own photo and our Piper voice by default. Lip-sync and voice clone turn on only after the owner installs a model on the server (deploy/rji-engines/install.sh) and you register its paths below. The switch is refused until the files are really present, so it can never be on while faked. Every clip keeps its AI-made label, and a person is asked for fresh consent before their voice is cloned.</p>
       <table className="tbl"><tbody>
