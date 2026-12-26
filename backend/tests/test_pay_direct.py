@@ -8,7 +8,8 @@ from app.routes_money import create_order
 R = {"reason": "test of the pay ways"}
 
 @pytest.fixture
-def on(monkeypatch): monkeypatch.setitem(BASE["features"], "payDirectUpi", True)
+def on(monkeypatch):
+    for k in ("money", "payDirectUpi"): monkeypatch.setitem(BASE["features"], k, True)      # the main money switch holds for our own UPI ID too
 
 def _order(ref="pd1", amount=100):
     with SessionLocal() as db:

@@ -75,7 +75,8 @@ def payable(db: Session) -> bool:
     """Can anybody pay at this moment? Live payments stopped, every gateway off or without keys: nobody can, so nobody is kept waiting for it."""
     from . import connect, sandbox
     from .routes_money import checkout_provider, usable
-    return usable(db, checkout_provider(db)) or sandbox.enabled() and not connect.global_state(db).get("emergencyOff")
+    from .pay_direct import can
+    return can(db, None, KINDS["join"]) or usable(db, checkout_provider(db)) or sandbox.enabled() and not connect.global_state(db).get("emergencyOff")
 
 def missing(db: Session) -> list[dict]:
     """The words nobody has published yet. While there is one, no fee is taken from anybody."""

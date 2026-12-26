@@ -18,7 +18,7 @@ def test_transitions():
 
 
 def test_history_and_cross_user(client, admin, riya, monkeypatch):
-    for k in ("payDirectUpi", "payHelpDesk"): monkeypatch.setitem(BASE["features"], k, True)
+    for k in ("money", "payDirectUpi", "payHelpDesk"): monkeypatch.setitem(BASE["features"], k, True)
     client.put("/admin/money/pay-modes", headers=admin, json={"modes": {"subscription": "direct"}, "upiId": "company@bank", "payee": "Test Co", **R})
     oid = _order("pc1")["orderId"]
     client.post(f"/me/orders/{oid}/utr", headers=riya, json={"utr": "800000000001"})
