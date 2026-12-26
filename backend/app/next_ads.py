@@ -11,7 +11,8 @@ It extends routes_advertisers.slot (one check per candidate) and ads_auction.run
                       state (ad_tools festivals: a person checked the date and its source)
   53 regionalAdPacks  the admin keeps ready audiences (states + languages); a campaign that names one serves only inside it
    7 district radius  a campaign may list districts; it then serves only to people whose district is known and listed
-  39 budgetGuard      the advertiser sets a share of the total budget for one India day (5-100 %); past it, the campaign sits out
+  39 budgetGuard      the advertiser sets a share of the total budget for one India day (5-100 %); past it, the campaign sits out;
+                      stopCpc: the most one click may cost (paise); dearer than that, the campaign rests until the advertiser changes it
                       until tomorrow (no pause is written, nothing to undo)
   37 footfallAds      a count, never a guess: people who clicked the campaign and then ordered from the advertiser's own shop
                       within 7 days
@@ -21,6 +22,7 @@ It extends routes_advertisers.slot (one check per candidate) and ads_auction.run
   GET|PUT /admin/ads/next                    {elections:[{state, from, to, source}], weather:{state: kind}, packs:[{id, name, states, langs}],
                                               festivalFactor, reason}   marketing.read / marketing.write, audited
   GET     /ads/packs                         the pack names an advertiser may pick"""
+import re
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
@@ -50,6 +52,18 @@ def _on(db: Session, u: M.User | None, k: str) -> bool: return feature(db, u, k)
 def _lang(u: M.User) -> str: return str(((u.settings or {}).get("lang") or (u.settings or {}).get("language") or "")).lower()[:5]
 
 
+def resting(db: Session, c: A.Campaign, o: dict, today: str) -> str | None:
+    """The advertiser's own two limits: too much of the budget in one day, or clicks dearer than they said (looked at once five such clicks could have been paid)."""
+    E = A.AdEvent
+    if o.get("guardPct") and c.budget:
+        spent = db.scalar(select(func.coalesce(func.sum(E.cost), 0)).where(E.campaign_id == c.id, E.day == today)) or 0
+        if spent * 100 >= c.budget * int(o["guardPct"]): return "budgetGuard"
+    if most := int(o.get("stopCpc") or 0):
+        spent, clicks = db.execute(select(func.coalesce(func.sum(E.cost), 0), func.count().filter(E.kind == "click")).where(E.campaign_id == c.id)).one()
+        if spent >= 5 * most and spent > most * clicks: return "costGuard"
+    return None
+
+
 def keep(db: Session, u: M.User, c: A.Campaign, now: int) -> str | None:
     """None when the campaign may serve to this person now; else the reason it sits out (shown in ads_delivery's outcome)."""
     o, st, today = own(db, c.id), (u.state or "").upper(), _ist(now)
@@ -63,9 +77,7 @@ def keep(db: Session, u: M.User, c: A.Campaign, now: int) -> str | None:
     if o.get("districts") and _on(db, u, "districtAds"):
         from .promotions import district_of
         if district_of(u) not in o["districts"]: return "district"
-    if o.get("guardPct") and _on(db, u, "budgetGuard") and c.budget:
-        spent = db.scalar(select(func.coalesce(func.sum(A.AdEvent.cost), 0)).where(A.AdEvent.campaign_id == c.id, A.AdEvent.day == today)) or 0
-        if spent * 100 >= c.budget * int(o["guardPct"]): return "budgetGuard"
+    if (o.get("guardPct") or o.get("stopCpc")) and _on(db, u, "budgetGuard") and (why := resting(db, c, o, today)): return why
     from .ads_plus import keep_more
     return keep_more(db, u, c, now, o)
 
@@ -94,7 +106,7 @@ def _mine(db: Session, u: M.User, cid: str) -> A.Campaign:
 
 class OwnIn(BaseModel):
     weather: str | None = None; pack: str | None = Field(None, max_length=40); districts: list[str] = Field(default_factory=list, max_length=60)
-    guardPct: int | None = Field(None, ge=5, le=100); festivalBoost: bool = False
+    guardPct: int | None = Field(None, ge=5, le=100); stopCpc: int | None = Field(None, ge=100, le=1_000_000); festivalBoost: bool = False
     webSlots: list[str] = Field(default_factory=list, max_length=10)
     pincodes: list[str] = Field(default_factory=list, max_length=200); matchMode: str | None = Field(None, pattern="^(pause|boost)$"); salaryWeek: bool = False
     shelfStore: str | None = Field(None, max_length=40); stockProduct: str | None = Field(None, max_length=40); rivals: list[str] = Field(default_factory=list, max_length=20)   # website placements this campaign may show in (webAds)
@@ -104,8 +116,8 @@ class OwnIn(BaseModel):
 
 @router.get("/business/campaigns/{cid}/next")
 def get_own(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _mine(db, u, cid)
-    return {**own(db, cid), "on": {k: _on(db, u, k) for k in ("weatherAds", "regionalAdPacks", "districtAds", "budgetGuard", "festivalBooster", "footfallAds", "webAds", "pincodeAds", "matchMode", "salaryWeek", "shelfAds", "stockPause", "rivalBlock", "mkAttribution", "mkRetention", "adKeywords")}, "webOpen": web_cfg(db)["slots"] if _on(db, u, "webAds") else {}}
+    c = _mine(db, u, cid); o = own(db, cid)
+    return {**o, "resting": resting(db, c, o, _ist(M.now_ms())) if _on(db, u, "budgetGuard") else None, "on": {k: _on(db, u, k) for k in ("weatherAds", "regionalAdPacks", "districtAds", "budgetGuard", "festivalBooster", "footfallAds", "webAds", "pincodeAds", "matchMode", "salaryWeek", "shelfAds", "stockPause", "rivalBlock", "mkAttribution", "mkRetention", "adKeywords")}, "webOpen": web_cfg(db)["slots"] if _on(db, u, "webAds") else {}, "webFits": for_everybody(c, o)}
 
 
 @router.put("/business/campaigns/{cid}/next")
@@ -189,12 +201,62 @@ def web_cfg(db: Session) -> dict:
 
 def _web_open(db: Session, slot: str) -> bool:
     from .reach_stop import stopped
-    return slot in WEB_SLOTS and feature(db, None, "webAds") is True and web_cfg(db)["slots"][slot] and not stopped(db)
+    from .promo_settings import live
+    return slot in WEB_SLOTS and feature(db, None, "webAds") is True and web_cfg(db)["slots"][slot] and live(db) and not stopped(db)      # live: the one stop for everything we promote
 
 
 def _visitor(req) -> str:
     from .hmac_keys import mac
-    return mac("ads.web", f"{req.client.host if req.client else ''}|{req.headers.get('user-agent', '')[:120]}".encode(), 8)
+    from .ratelimit import client_ip
+    return mac("ads.web", f"{client_ip(req)}|{req.headers.get('user-agent', '')[:120]}".encode(), 8)      # behind our own website server every reader comes from its address
+
+
+OF_SOME = ("zone", "zones", "radius", "polygon", "areas", "cities", "langs", "appVersion", "age", "gender", "devices", "interests", "reach", "adultsOnly")      # nobody is signed in here and nobody is guessed at: an ad for some people or places only isn't shown
+OWN_OF_SOME = ("weather", "pack", "districts", "pincodes", "keywords", "repeatOnly")      # the same, from the campaign's own rules
+WEB_FORMATS = ("image", "video", "carousel", "text", "banner_ad", "audio")      # the ones that open a page; a form, a chat, a group, a job or an item needs the app
+
+
+def for_everybody(c: A.Campaign, o: dict) -> bool:
+    from .routes_advertisers import RESTRICTED, norm_cat
+    t = c.targeting or {}; return not (any(t.get(k) for k in OF_SOME) or any(o.get(k) for k in OWN_OF_SOME) or norm_cat(t.get("category")) in RESTRICTED)
+
+
+def _web_may(db: Session, c: A.Campaign, slot: str, now: int, w: dict) -> bool:
+    """The app's own rules (routes_advertisers.eligible and campaign_for_slot) as far as they don't need to know who is looking. Views here are never charged, but an ad whose money is over rests here too."""
+    if (kv_get(db, "adv_kind", c.advertiser_id) or {}).get("kind") == "political": return False      # it rests by state while people vote, and the state isn't known here
+    from . import ad_pools as AP, ad_seen as SEEN, ad_targeting as AT, ads_plus as PLUS, routes_ad_billing as BILL, routes_advertisers as RA
+    from .routes_money import feature_on
+    from .shop_ads import in_slot
+    t, o, house = c.targeting or {}, own(db, c.id), AP.is_house(db, c)
+    if c.status != "active" or not c.start_at <= now < c.end_at or c.pricing == "free" or RA.prohibited(t.get("category")) or not for_everybody(c, o) or not in_slot(t, now) or not SEEN.same(db, c): return False
+    adv = db.get(A.Advertiser, c.advertiser_id); who = db.get(M.User, adv.owner_id) if adv else None
+    if not who or not AT.allowed(who, t, now, None): return False      # its hours of the day; the rest of that rule is about a person, and such an ad isn't here
+    if house: return bool(w["house"]) and AP.house_may_run(db, c) and not RA.spent_out(db, c, now)
+    if not w["advertisers"] or slot not in (o.get("webSlots") or []) or not feature_on(db, who, "ads") or RA._no_sale(db, c) or RA._ent_stopped(db, c.advertiser_id): return False
+    if PLUS.rests(db, who, c, now, o) or ((o.get("guardPct") or o.get("stopCpc")) and _on(db, who, "budgetGuard") and resting(db, c, o, _ist(now))): return False
+    over = c.pricing == "cpm" and (c.spent >= c.budget or BILL.can_spend(db, c.advertiser_id, 1, now, c.id) < 1) or (c.daily_cap and RA.spent_on(db, c.id, RA.day(now)) >= c.daily_cap)
+    return not over or RA.day_is_paid(db, c, now)      # a fixed price was taken whole at the start, a flat day is bought whole
+
+
+def _web_words(db: Session, c: A.Campaign, now: int) -> dict | None:
+    """What the ad says: an approved version of it, else its own words, else its public post. Never the name the business gave the campaign for itself. None: nothing to show."""
+    import random
+    from . import ads_dates as DATES, ads_words as WORDS, routes_ad_creatives as CRV
+    from .business_brands import sponsor_name
+    from .promo_settings import format_on
+    from .public_site import _post_ok
+    adv = db.get(A.Advertiser, c.advertiser_id); who = db.get(M.User, adv.owner_id); old = c.creative or {}; name = sponsor_name(db, adv, old)
+    if CRV.has_creatives(db, c.id):
+        ok = [x for x in db.scalars(select(CRV.AdCreative).where(CRV.AdCreative.campaign_id == c.id, CRV.AdCreative.status == "approved")) if x.format in WEB_FORMATS and format_on(db, x.format) and CRV._still_valid(db, x) and DATES.now_ok(x, now)]
+        if not ok: return None
+        cr = random.choice(ok); d = CRV.cr_json(db, cr, full=False); pic = next((m["url"] for m in d["media"] if m["kind"] == "image"), ""); said = WORDS.shown(db, (cr.lead_form or {}).get("words"), who)
+        v = {k: d.get(k) or old.get(k) for k in ("cta", "url")} | ({"title": cr.title, "body": cr.body} if cr.title or cr.body else {k: old.get(k) for k in ("title", "body")})
+    else: v = {k: old.get(k) for k in ("title", "body", "cta", "url")}; pic = old.get("mediaUrl"); said = WORDS.shown(db, old, who)
+    if not v["title"] and not v["body"] and _post_ok(p := db.get(M.Post, c.post_id or "")) and p.author_id == adv.owner_id: v["body"] = (p.text or "")[:200]; pic = pic or (p.media_url if p.media_kind == "image" else "")
+    pic = pic if re.fullmatch(r"/media/[\w-]+\.(jpe?g|png|webp|gif)", pic or "") else ""      # our own picture only: one from elsewhere would tell that address who reads this page
+    if not (v["title"] or v["body"] or pic or said.get("tagline")): return None
+    if v["cta"] in ("Call now", "Message us", "Join group", *CRV.PROFILE_CTAS) or not str(v["url"] or "").startswith("https://"): v |= {"cta": "", "url": ""}      # these open something in the app
+    return {"title": v["title"] or name, "body": v["body"] or "", "cta": v["cta"] or "", "url": v["url"] or "", "mediaUrl": pic, "sponsor": name, **{k: said[k] for k in ("tagline", "offer", "alt", "terms") if said.get(k)}}
 
 
 @router.get("/ads/web/{slot}")
@@ -202,19 +264,12 @@ def web_serve(slot: str, db: Session = Depends(get_db)):
     """One ad for a public website slot, or none. No sign-in; no personal targeting."""
     if not _web_open(db, slot): return {"ad": None}
     import random
-    from .ad_pools import is_house
-    from .routes_advertisers import running
-    w = web_cfg(db); now = M.now_ms(); pick = []
-    for c in running(db):
-        if c.status != "active" or not (c.start_at <= now <= c.end_at) or c.spent >= c.budget: continue
-        if (c.targeting or {}).get("adultsOnly"): continue
-        h = is_house(db, c)
-        if (h and w["house"]) or (not h and w["advertisers"] and slot in (own(db, c.id).get("webSlots") or [])): pick.append(c)
-    if not pick: return {"ad": None}
-    c = random.choice(pick); cr = c.creative or {}
     from .hmac_keys import mac
-    return {"ad": {"id": c.id, "slot": slot, "label": "Sponsored", "title": cr.get("title") or c.name, "body": cr.get("body", ""), "cta": cr.get("cta", ""),
-                   "url": cr.get("url", ""), "mediaUrl": cr.get("mediaUrl", ""), "token": mac("ads.web", f"{c.id}|{slot}".encode(), 12)}}
+    from .routes_advertisers import running
+    w, now = web_cfg(db), M.now_ms(); pick = [c for c in running(db) if _web_may(db, c, slot, now, w)]; random.shuffle(pick)
+    for c in pick:
+        if said := _web_words(db, c, now): return {"ad": {"id": c.id, "slot": slot, "label": "Sponsored", **said, "token": mac("ads.web", f"{c.id}|{slot}".encode(), 12)}}
+    return {"ad": None}
 
 
 class WebEv(BaseModel):
@@ -234,6 +289,16 @@ def web_event(slot: str, cid: str, b: WebEv, request: Request, db: Session = Dep
     n = dict(v.get(slot) or {}); n[b.type] = int(n.get(b.type, 0)) + 1
     v.update({slot: n, "h": hour, "seen": [*seen, key][-5000:]}); kv_put(db, WEBC, cid, v); db.commit()
     return {"counted": True}
+
+
+class WebSeen(WebEv): slot: str = Field(max_length=20); id: str = Field(max_length=40)
+
+
+@router.post("/ads/web/event")
+@router.post("/_site/ad", include_in_schema=False)
+def web_seen(b: WebSeen, request: Request, db: Session = Depends(get_db)):
+    """The same count with nothing in the address: the website's own server lets only addresses it knows whole through. /_site/ad: from the public pages, on whichever address they are open."""
+    return web_event(b.slot, b.id, b, request, db)
 
 
 @router.get("/business/campaigns/{cid}/web")

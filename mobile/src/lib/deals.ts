@@ -30,3 +30,15 @@ export const offerSlip = (amount: number | null, what: string, until: number, no
 export const joinPage = <T extends { id: string }>(have: T[], more: T[]): T[] => { const seen = new Set(have.map(x => x.id)); return [...have, ...more.filter(x => !seen.has(x.id))]; };
 /** The question after "?" for the search, without empty parts. */
 export const findQuery = (f: Record<string, string | null | undefined>): string => { const q = Object.entries(f).filter(([, v]) => v && v.trim()).map(([k, v]) => `${k}=${encodeURIComponent(v!.trim())}`).join('&'); return q ? `?${q}` : ''; };
+
+// ---- the business's view of one brief (features.briefProgress, OFF; marketplace.owner_view): counts of every state, a ready check, a removed brief's reason
+export type BriefProgress = Partial<Record<DealStatus, number>>;
+export type ReadyCheck = { key: 'deadline' | 'verified' | 'allowed' | 'room'; ok: boolean; most?: number };
+/** Who hasn't answered an invite, who waits for the business, and how far the work is: handed in = delivered, checked or paid (a work sent back for a change is not). */
+export function briefSteps(p: BriefProgress | null | undefined) {
+  const n = (k: DealStatus) => p?.[k] ?? 0;
+  const taken = n('accepted') + n('delivered') + n('fix') + n('verified') + n('paid');
+  return { notAnswered: n('invited'), waitingForYou: n('applied'), taken, handedIn: n('delivered') + n('verified') + n('paid'), toCheck: n('delivered'), sentBack: n('fix'), paid: n('paid') };
+}
+/** A draft may go live only when every check is right; the server asks the same. No checks sent (switch off): nothing is held back here. */
+export const readyToOpen = (checks: ReadyCheck[] | null | undefined): boolean => !checks || checks.every(c => c.ok);

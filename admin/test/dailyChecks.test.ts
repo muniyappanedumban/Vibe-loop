@@ -14,7 +14,7 @@ test('the three checks have a screen, and each calls a route the server has', ()
 });
 
 test('a switched-off part says so, and a broken history is never sealed over', () => {
-  assert.match(page, /offWords\(list\.error, 'Closing the day'\)/); assert.match(page, /offWords\(c\.error, 'The history check'\)/); assert.match(page, /offWords\(l\.error, 'Ending a pause by staff'\)/);
+  for (const [r, name] of [['list', 'Closing the day'], ['c', 'The history check'], ['l', 'Ending a pause by staff']]) assert.ok(page.includes(`<Off r={${r}} title="${name}"`), `${name} shows its own switch when it is off`);
   assert.match(page, /disabled=\{busy \|\| !!d\.broken \|\| !d\.notYetAnchored\}/);
-  assert.doesNotMatch(page, /\b(anchor|hash|chain|KV|paise)\b[^'"`/]*</i);      // no machine word in a visible sentence
+  assert.doesNotMatch(page.replace(/^type .*$/gm, ''), /\b(anchor|hash|chain|KV|paise)\b[^'"`/]*</i);      // no machine word in a visible sentence
 });

@@ -1,5 +1,7 @@
 // A creator's corner in the shop (server: backend/app/shop_creators.py; switches shop + shopCreators, shopPosts; all OFF): own products and picks from other stores.
 // ShownBy is drawn on the product page: who shows this product, and "add to my picks" where the store allows it.
+import { useEditGuard } from '../lib/unsaved';
+import { useScreenKey } from '../lib/usePulled';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { S, T, R } from '../theme/tokens';
@@ -20,6 +22,7 @@ const Line = ({ x, onPress, right }: { x: Item; onPress: () => void; right?: Rea
     <View style={{ flex: 1 }}><Text style={[T.body, { fontWeight: '700' }]} numberOfLines={2}>{x.name}</Text><Text style={T.small} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{[x.price === null ? $t(K + 'ask', 'Ask the price') : rupeesOf(x.price), x.stock === 0 ? $t(K + 'out', 'Out of stock') : x.store.name].join(', ')}</Text></View></Pressable>{right}</View>;
 
 export function ShopCorner({ navigation, route }: any) {
+  useEditGuard(navigation, useScreenKey());   // 26 Dec: ask before leaving typed, unsaved text
   const shop = useSwitch('shop'); const part = useSwitch('shopCreators'); const on = shop && part; const me = useSession(s => s.activeId); const id: string = route?.params?.id ?? me ?? ''; const { toast, show } = useToast(); const [d, setD] = useState<Corner | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const load = useCallback(() => { if (!on || !id) return; setErr(null); call<Corner>('GET', `/shop/corner/${encodeURIComponent(id)}`).then(setD).catch(e => setErr(failed(e))); }, [on, id]); useEffect(() => { load(); return navigation?.addListener?.('focus', load); }, [load, navigation]);
   const off = async (x: Item) => { if (busy) return; setBusy(true); try { await call('PUT', '/shop/corner/picks', { productId: x.id, on: false }); load(); } catch (e) { show(failed(e), 'err'); } setBusy(false); };

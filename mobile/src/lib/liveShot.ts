@@ -25,6 +25,8 @@ export class LiveShot {
     if (!this.isCurrent(t)) return false;
     this.set({ magic: null, ...(url ? { shot: { ...this.s.shot!, magicUrl: url } } : {}) }); return true;
   }
+  /** A photo filter made a new photo on this phone (or your own one is back). It takes the place of `from` only if that is still the one on screen. */
+  swap(from: string, uri: string): boolean { const { shot, magic, sending } = this.s; if (!shot || shot.uri !== from || magic || sending) return false; this.pick++; this.set({ shot: { ...shot, uri, magicUrl: null } }); return true; }
   original() { if (this.s.sending || !this.s.shot) return; this.pick++; this.set({ magic: null, shot: { ...this.s.shot, magicUrl: null } }); }
   /** `seen` = the photo drawn when Send was tapped. Null when that is no longer the current one, a filter is still being made or a send is running. */
   startSend(seen: Shot | null): Shot | null { const { shot, magic, sending } = this.s; if (!shot || seen !== shot || magic || sending) return null; this.set({ sending: true }); return shot; }

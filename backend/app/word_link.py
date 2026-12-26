@@ -121,7 +121,8 @@ def after_comment(db: Session, p: M.Post, cm: M.Comment, by: M.User) -> bool:
     try:
         if by.id == p.author_id or cm.held or not cm.text: return False
         r = db.get(M.KV, (NS, p.id)); v = (r.value or {}) if r else {}
-        if not v.get("on") or v.get("by") != p.author_id or not says(cm.text, v["word"]): return False
+        if not v.get("on") or v.get("by") != p.author_id or not says(cm.text, v["word"]):
+            from .post_tools import shop_word; return shop_word(db, p, cm, by)      # the post has no word of its own here: the shop's word list (shopWords)
         a = db.get(M.User, p.author_id)
         if not a or a.suspended or not _on(db, a) or not _on(db, by): return False
         key = f"{p.id}:{by.id}"; insert_once(db, M.KV, ns=SENT, key=key, value={"by": a.id, "to": by.id, "at": M.now_ms(), "sent": None}); m = kv_lock(db, SENT, key)

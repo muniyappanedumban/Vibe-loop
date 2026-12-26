@@ -27,12 +27,13 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, Response, JSONRes
 from fastapi.routing import APIRoute
 from pydantic import BaseModel
 from sqlalchemy import select, func, or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 from .db import get_db
 from . import models as M
 from .security import current_user
 from .route_path import route_path
 from . import site_settings as SS
+from .early_access import not_early
 
 E = lambda s: html.escape(str(s if s is not None else ""), quote=True)
 
@@ -154,6 +155,18 @@ def cfg(req: Request) -> dict:
             "play": (fam := family_site()).get("play") or os.environ.get("PLAY_URL", ""), "ios": fam.get("ios", ""), "apps": fam.get("apps", [])}
 
 
+def site_base() -> str:
+    """The address people are given for a public page, where no request is at hand (a post sent to another app, a passport's card). "" while none is set."""
+    from .config import PUBLIC_API_URL
+    return os.environ.get("SITE_URL", "").rstrip("/") or (f"{PUBLIC_API_URL}/_site" if PUBLIC_API_URL else "")
+
+
+def moment(req: Request) -> str:
+    """A link to a moment (?t= seconds; the end of a cut is end= from a Moment card, e= from a clip): the video opens there. Part of the file's address, so it needs no script."""
+    num = lambda k: float(v) if re.fullmatch(r"\d{1,6}(\.\d{1,2})?", v := req.query_params.get(k, "")) else 0.0      # noqa: E731
+    a, z = num("t"), num("end") or num("e"); return f"#t={a:g}{f',{z:g}' if z > a else ''}" if a or z else ""
+
+
 def family_site() -> dict:
     """Owner 15 Dec: the store links staff set for LoopVib itself in App Family (admin) win over PLAY_URL; "apps" is the sister-app list,
     only while staff have the Our apps section ON. 60 s cache; a database that can't be read gives nothing (env link, no list)."""
@@ -192,6 +205,13 @@ def legal_live() -> set[str]:
             return sorted(k for k in ("privacy", "terms") if (p := db.get(M.Page, k)) and p.published and p.kind == "page")
     try: return set(cache.get_or_set("site_legal_live", 60, load))
     except Exception: return set()      # a database that can't be read: no link rather than a broken one
+
+
+with open(os.path.join(os.path.dirname(__file__), "static", "site.js"), "rb") as _f: SITE_JS = _f.read()
+SITE_JS_V = __import__("hashlib").sha256(SITE_JS).hexdigest()[:8]      # a changed file has a new address, so nobody keeps an old copy for a new page
+def site_js(c: dict) -> str:
+    """Everything the public pages do besides showing (static/site.js). A page never holds a script of its own: loopvib.com allows only files of its own address."""
+    return f'<script src="{E(c["base"])}/site.js?v={SITE_JS_V}" defer></script>'
 
 
 def _ld(obj) -> str: return f'<script type="application/ld+json">{json.dumps(obj, ensure_ascii=False).replace("<", chr(92) + "u003c")}</script>'
@@ -261,7 +281,10 @@ def indexable_user(u: M.User | None) -> bool:
     return _visible_user(u) and bool(((u.social or {}).get("privacy") or {}).get("searchEngines"))
 
 
-def _post_ok(p: M.Post | None) -> bool: return bool(p and not p.hidden and p.publish_at is None and p.audience == "public")
+def _post_ok(p: M.Post | None) -> bool:
+    if not (p and not p.hidden and p.publish_at is None and p.audience == "public"): return False
+    from .early_access import windows
+    db = object_session(p); return db is None or p.id not in windows(db)      # its fans pay to see it first (early_access)
 
 
 def in_web_app(db: Session, screen: str, rid: str, words: str) -> str:
@@ -271,6 +294,14 @@ def in_web_app(db: Session, screen: str, rid: str, words: str) -> str:
     from .public_discover import on
     if not on(db, "publicSite.webApp") or not WP.live(p := WP.state(db)["webapp"]): return ""
     return f'<p><a class="cta" href="{E(p["url"])}?s={screen}&amp;id={E(rid)}" rel="nofollow">{words}</a></p>'
+
+
+def open_in_app(db: Session, c: dict, to: str) -> str:
+    """openInApp (OFF, UX gap 36): on a shared post or profile, a button that opens the LoopVib app. It goes through /open/..., which is never
+    cached, so this page stays the same for every phone: Android opens the app or, without it, Google Play (or this page); others get the app link."""
+    from .public_discover import on
+    if not on(db, "openInApp"): return ""
+    return f'<p><a class="cta" href="{E(c["base"])}/open/{E(to)}" rel="nofollow">Open in the LoopVib app</a></p>'
 
 
 def _avatar(c: dict, u: M.User) -> str:
@@ -436,7 +467,25 @@ def help_one(slug: str, req: Request, db: Session = Depends(get_db)): return _on
 
 
 @router.get("/blog", response_class=HTMLResponse)
-def blog_list(req: Request, db: Session = Depends(get_db)): return _list(req, db, ("blog", "news"), "blog", "Blog")
+def blog_list(req: Request, db: Session = Depends(get_db)): return not_found(req) if not _pages(db, ("blog", "news")) else _list(req, db, ("blog", "news"), "blog", "Blog")
+
+
+PER = {"1d": "for 1 day", "week": "a week", "month": "a month", "60d": "for 60 days", "180d": "for 180 days", "year": "a year"}
+
+
+@router.get("/pricing", response_class=HTMLResponse)
+def pricing(req: Request, db: Session = Depends(get_db)):
+    """The plans on sale, as the app shows them. Nothing about payment is public while plans are off in admin: then there is no such page."""
+    from . import money_pauses
+    from .ledger import money_settings
+    from .routes_money import plan_json
+    if not (money_settings(db).get("subscriptions") and money_pauses.shown(db, None, "subscription")): return not_found(req)
+    ps = [plan_json(db, p, "IN") for p in db.scalars(select(M.Plan).where(M.Plan.active.is_(True)).order_by(M.Plan.sort, M.Plan.at))]; ps = [p for p in ps if p["price"] and p["price"].get("amount")]
+    if not ps: return not_found(req)
+    card = lambda p: (f'<article class="card"><h2>{E(p["name"])}</h2><p><b>₹{p["price"]["amount"] / 100:,.2f}</b> {E(PER.get(p["period"], p["period"]))}</p>'.replace(".00</b>", "</b>")      # noqa: E731
+                      + (f'<ul>{"".join(f"<li>{E(x)}</li>" for x in [*p["perks"], *p["included"]])}</ul>' if p["perks"] or p["included"] else "") + "</article>")
+    body = f"<h1>Plans and prices</h1><p>Prices are in Indian rupees{', GST included' if ps[0]['gst'] else ''}. Choose a plan in the LoopVib app: Me, Settings, Plans.</p><div class='grid'>{''.join(card(p) for p in ps)}</div>"
+    return page(req, "Plans and prices · LoopVib", "What each LoopVib plan costs and what is in it.", body, "/pricing")
 
 
 @router.get("/blog/{slug}", response_class=HTMLResponse)
@@ -459,7 +508,7 @@ def profile(handle: str, req: Request, tab: str = Query("all", max_length=10), d
     from . import public_discover as PD
     if PD.discover_on(db) and PD.shown(u): return PD.channel(req, db, u, tab if tab in ("all", "videos", "flicks", "about") else "all")      # vl9 21 Dec: video-site channel page while the public video pages are on
     c = cfg(req); idx = indexable_user(u)
-    posts = db.scalars(select(M.Post).where(M.Post.author_id == u.id, M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public")  # noqa: E712
+    posts = db.scalars(select(M.Post).where(M.Post.author_id == u.id, M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", *not_early(db))  # noqa: E712
                        .order_by(M.Post.at.desc()).limit(24)).all()
     followers = db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.target == u.id)) or 0
     from .share_page import poster_of
@@ -471,7 +520,7 @@ def profile(handle: str, req: Request, tab: str = Query("all", max_length=10), d
                           "interactionStatistic": {"@type": "InteractionCounter", "interactionType": "https://schema.org/FollowAction", "userInteractionCount": followers},
                           **({"image": u.avatar_social} if u.avatar_social else {})}}]
     body = f"""<section class="card" style="display:flex;gap:16px;align-items:center">{_avatar(c, u)}<div><h1 style="margin:0">{E(u.name)}{' ✓' if u.verified else ''}</h1>
-<p class="muted" style="margin:0">{E(u.handle)} · {followers:,} followers</p><p>{E((u.bio or '')[:300])}</p></div></section>{in_web_app(db, 'CreatorProfile', u.id, 'Follow or subscribe')}<h2>Drops</h2><div class="grid">{grid or '<p>No public Drops yet.</p>'}</div>"""
+<p class="muted" style="margin:0">{E(u.handle)} · {followers:,} followers</p><p>{E((u.bio or '')[:300])}</p></div></section>{open_in_app(db, c, 'u/' + h)}{in_web_app(db, 'CreatorProfile', u.id, 'Follow or subscribe')}<h2>Drops</h2><div class="grid">{grid or '<p>No public Drops yet.</p>'}</div>"""
     return page(req, f"{u.name} ({u.handle}) · LoopVib", (u.bio or f"{u.name} on LoopVib")[:200], body, f"/@{h}", index=idx, ld=ld, og_image=u.avatar_social)
 
 
@@ -489,7 +538,7 @@ def like_this(db: Session, c: dict, p: M.Post) -> str:
     tags = [x for x in (p.tags or []) if isinstance(x, str) and re.fullmatch(r"[\w-]{1,40}", x)][:3]
     if not tags or feature(db, None, "glowWeb") is not True: return ""
     from sqlalchemy import String as _S, cast
-    rows = db.scalars(select(M.Post).where(M.Post.id != p.id, M.Post.author_id != p.author_id, M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public",  # noqa: E712
+    rows = db.scalars(select(M.Post).where(M.Post.id != p.id, M.Post.author_id != p.author_id, M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", *not_early(db),  # noqa: E712
                                            M.Post.media_url.is_not(None), or_(*[cast(M.Post.tags, _S).like('%"' + x.replace("_", "\\_") + '"%', escape="\\") for x in tags]),
                                            M.Post.author_id.in_(select(M.User.id).where(M.User.suspended == False, chose_search())))  # noqa: E712
                       .order_by(M.Post.at.desc()).limit(18)).all()
@@ -515,6 +564,27 @@ def invite(token: str, req: Request):
     r.headers["Cache-Control"] = "no-store"; r.headers["Referrer-Policy"] = "no-referrer"
     return r
 
+@router.get("/open/{kind}/{ref}", response_class=HTMLResponse)
+def open_app(kind: str, ref: str, req: Request, db: Session = Depends(get_db)):
+    """openInApp (OFF): Android opens the app by its intent link; a phone without the app goes on to Google Play, or back to the page when no store
+    link is set. Other phones get one page with the app link, the store buttons and the way back. Says nothing more about the post or person.
+    The way on is made from the stored post or person, never from the words of the address; one that the public page does not show is not found here too."""
+    from .public_discover import on
+    from .v2common import find_by_handle, moved_to
+    if kind not in ("p", "u") or not re.fullmatch(r"[A-Za-z0-9._-]{1,64}", ref) or not on(db, "openInApp"): return not_found(req)
+    p = db.get(M.Post, ref) if kind == "p" else None; u = (db.get(M.User, p.author_id) if p and _post_ok(p) else None) if kind == "p" else find_by_handle(db, ref) or moved_to(db, ref)
+    if not _visible_user(u): return not_found(req)
+    c = cfg(req); inside = f"p/{p.id}" if p else "@" + u.handle.lstrip("@"); there = f'{c["base"]}/{inside}'
+    if "Android" in req.headers.get("user-agent", ""):
+        from fastapi.responses import RedirectResponse
+        # The start of the address and the app it opens are ours; only the stored id or name follows, and neither can hold a "/", "#" or ";".
+        to = "intent://" + inside + "#Intent;scheme=loopvib;package=app.vibeloop.mobile;S.browser_fallback_url=" + quote(c["play"] or there, safe="") + ";end"
+        return RedirectResponse(to, status_code=302, headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
+    get = f'<p>{store_buttons(c)}</p>' if c["play"] or c["ios"] else ""
+    r = page(req, "Open in LoopVib", "Open this in the LoopVib app.", f'<h1>Open in LoopVib</h1><p><a class="cta" href="{E("loopvib://" + inside)}">Open in the app</a></p>{get}<p><a href="{E(there)}">Keep reading on the web</a></p>', path="/open", index=False)
+    r.headers["Cache-Control"] = "no-store"; r.headers["Referrer-Policy"] = "no-referrer"
+    return r
+
 @router.get("/p/{pid}", response_class=HTMLResponse)
 def post(pid: str, req: Request, db: Session = Depends(get_db)):
     p = db.get(M.Post, pid)
@@ -532,10 +602,10 @@ def post(pid: str, req: Request, db: Session = Depends(get_db)):
     poster = (next((m.get("poster") for m in (p.media or []) if isinstance(m, dict) and m.get("poster")), None) or (p.edit or {}).get("poster")) if p.media_kind == "video" else None   # ONE LIST 1797: a video shows its first frame, not a black box (the render's poster too)
     poster_attr = (' poster="' + E(poster) + '" preload="none"') if poster else ' preload="metadata"'   # no poster yet: the browser loads the first frame   # pre-computed: no nested same-quote f-string (needs 3.12)
     media = (f'<img src="{E(p.media_url)}" alt="{E((p.text or "Drop by " + u.name)[:100])}" width="720" height="720">' if p.media_url and p.media_kind != "video"
-             else f'<video src="{E(p.media_url)}{"" if poster else "#t=0.1"}"{poster_attr} controls style="width:100%;border-radius:14px;background:#111"></video>' if p.media_url else "")
+             else f'<video src="{E(p.media_url)}{moment(req) or ("" if poster else "#t=0.1")}"{poster_attr} controls style="width:100%;border-radius:14px;background:#111"></video>' if p.media_url else "")
     if p.media_url and p.media_kind == "video":
         from .public_player import player_on, video
-        if player_on(db): media = video(db, c, p, poster)
+        if player_on(db): media = video(db, c, p, poster, moment(req))
     ld = [{"@context": "https://schema.org", "@type": "SocialMediaPosting", "headline": (p.text or "Drop")[:110], "articleBody": p.text or "", "datePublished": when.isoformat(),
            "author": {"@type": "Person", "name": u.name, "alternateName": u.handle, "url": f"{c['base']}/@{u.handle.lstrip('@')}"},
            "interactionStatistic": [*([{"@type": "InteractionCounter", "interactionType": "https://schema.org/LikeAction", "userInteractionCount": reacts}] if reacts is not None else []),
@@ -543,7 +613,7 @@ def post(pid: str, req: Request, db: Session = Depends(get_db)):
            **({"image": p.media_url} if p.media_url and p.media_kind != "video" else {"image": poster} if poster else {}), **({"keywords": ", ".join(p.tags)} if p.tags else {})}]
     tags = " ".join(f"#{E(t)}" for t in (p.tags or []))
     body = f"""<article class="card post"><h1 style="font-size:16px;margin:0 0 8px"><a href="{E(c['base'])}/@{E(u.handle.lstrip('@'))}">{E(u.name)}</a> <span class="muted" style="font-weight:400">{E(u.handle)} · {when.strftime('%d %b %Y')}</span></h1>
-{media}<p style="font-size:18px">{E(p.text or '')}</p><p class="muted">{tags}</p><p class="muted">{'' if reacts is None else f'{reacts} reactions · '}{comments} comments · Open in the LoopVib app to react and comment.</p></article>{in_web_app(db, 'PostDetail', p.id, 'React or comment')}{snippet(req, db, p, u)}{like_this(db, c, p)}"""
+{media}<p style="font-size:18px">{E(p.text or '')}</p><p class="muted">{tags}</p><p class="muted">{'' if reacts is None else f'{reacts} reactions · '}{comments} comments · Open in the LoopVib app to react and comment.</p></article>{open_in_app(db, c, 'p/' + p.id)}{in_web_app(db, 'PostDetail', p.id, 'React or comment')}{snippet(req, db, p, u)}{like_this(db, c, p)}"""
     if p.media_kind == "video" and p.media_url:      # SEO (vl9 21 Dec): search engines read a video as a video
         ld.append({"@context": "https://schema.org", "@type": "VideoObject", "name": (p.text or f"A video by {u.name}")[:110], "description": (p.text or f"A video by {u.name} on LoopVib")[:300],
                    "uploadDate": when.isoformat(), "thumbnailUrl": poster or f"{c['base']}/og-image.png", "url": f"{c['base']}/p/{p.id}", "author": ld[0]["author"]})
@@ -553,9 +623,9 @@ def post(pid: str, req: Request, db: Session = Depends(get_db)):
         from . import web_views; web_views.count(req, db, p.id); return out
     if share:
         face = f'<img class="av" src="{E(u.avatar_social)}" alt="">' if u.avatar_social else f'<span class="av" aria-hidden="true">{E((u.name or "L")[0])}</span>'
-        play = media if "data-player" in media else f'<video src="{E(p.media_url)}#t=0.1" controls playsinline preload="metadata"{poster_attr.split(" preload")[0]}></video>' if p.media_url and p.media_kind == "video" else f'<img class="m" src="{E(p.media_url)}" alt="{E((p.text or "Photo by " + u.name)[:100])}">' if p.media_url else ""
+        play = media if "data-player" in media else f'<video src="{E(p.media_url)}{moment(req) or "#t=0.1"}" controls playsinline preload="metadata"{poster_attr.split(" preload")[0]}></video>' if p.media_url and p.media_kind == "video" else f'<img class="m" src="{E(p.media_url)}" alt="{E((p.text or "Photo by " + u.name)[:100])}">' if p.media_url else ""
         counts = " · ".join(x for x in (None if reacts is None else f"{reacts} likes", f"{comments} comments") if x)
-        inner = f'<article class="c">{play}<div class="p">{face}<div><h1>{E(u.name)}</h1><p class="s">{E(u.handle)} · {when.strftime("%d %b %Y")}</p></div></div><p class="x">{E(p.text or "")}</p><p class="s" style="margin:0 2px">{counts}</p></article>{in_web_app(db, "PostDetail", p.id, "React or comment")}{SP.more(db, c, p, u)}{like_this(db, c, p)}'
+        inner = f'<article class="c">{play}<div class="p">{face}<div><h1>{E(u.name)}</h1><p class="s">{E(u.handle)} · {when.strftime("%d %b %Y")}</p></div></div><p class="x">{E(p.text or "")}</p><p class="s" style="margin:0 2px">{counts}</p></article>{open_in_app(db, c, "p/" + p.id)}{in_web_app(db, "PostDetail", p.id, "React or comment")}{SP.more(db, c, p, u)}{like_this(db, c, p)}'
         out = SP.render(req, c, f"p/{p.id}", f"{(p.text or 'A post')[:60]} · {u.name} on LoopVib", p.text or f"A post by {u.name}", inner, index=indexable_user(u), head="".join(_ld(x) for x in ld),
                         image=p.media_url if p.media_url and p.media_kind != "video" else poster, video=p.media_url if p.media_kind == "video" else None, raji=raji)
         SP.want_poster(db, p)
@@ -585,7 +655,7 @@ def search(req: Request, q: str = Query("", max_length=60), type: str = Query("a
         cand = list(found.values())
         fol = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "follow", M.Edge.target.in_([u.id for u in cand] or [""])).group_by(M.Edge.target)).all())
         people = sorted(cand, key=lambda u: _rank(qq, u, fol.get(u.id, 0)), reverse=True)[:12]
-        rows = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", has(func.lower(M.Post.text), qq),  # noqa: E712
+        rows = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", *not_early(db), has(func.lower(M.Post.text), qq),  # noqa: E712
                                                 M.Post.author_id.in_(select(M.User.id).where(M.User.suspended == False, chose_search())))  # noqa: E712
                           .order_by(M.Post.at.desc()).limit(60)).all()
         authors = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({p.author_id for p in rows} or {""})))}
@@ -629,8 +699,10 @@ def robots(req: Request):
 
 
 @router.get("/sitemap.xml")
+@router.get("/sitemap-pages.xml")
 def sitemap(req: Request, db: Session = Depends(get_db)):
-    c = cfg(req); urls = [(c["base"] + p, None, "weekly") for p in ("/", "/glow", "/hush", "/features", "/safety", "/about", "/help", "/blog", "/delete-account")]
+    """sitemap-pages.xml: the same without our own few pages, for the website's robots.txt (its sitemap.xml lists its own pages; no list there named a post, a person who asked to be found or a business)."""
+    c = cfg(req); urls = [] if route_path(req.scope).endswith("/sitemap-pages.xml") else [(c["base"] + p, None, "weekly") for p in ("/", "/glow", "/hush", "/features", "/safety", "/about", "/help", "/blog", "/delete-account")]
     if c["index"]:
         for p in _pages(db, ("faq", "guide", "blog", "news", "page")):
             base = "blog" if p.kind in ("blog", "news") else "legal" if p.kind == "page" else "help"
@@ -638,7 +710,7 @@ def sitemap(req: Request, db: Session = Depends(get_db)):
         users = [u for u in db.scalars(select(M.User).where(M.User.suspended == False, chose_search()).order_by(M.User.id).limit(20000)) if indexable_user(u)]  # noqa: E712
         for u in users[:5000]: urls.append((f"{c['base']}/@{u.handle.lstrip('@')}", None, "daily"))
         ids = [u.id for u in users] or [""]
-        for p in db.scalars(select(M.Post).where(M.Post.author_id.in_(ids), M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public")  # noqa: E712
+        for p in db.scalars(select(M.Post).where(M.Post.author_id.in_(ids), M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", *not_early(db))  # noqa: E712
                             .order_by(M.Post.at.desc()).limit(20000)):
             urls.append((f"{c['base']}/p/{p.id}", p.at, "monthly"))
         from . import public_discover as PD, sites as SI
@@ -690,6 +762,10 @@ def manifest(req: Request):
                         media_type="application/manifest+json")
 
 
+@router.get("/site.js")
+def site_script(): return Response(SITE_JS, media_type="text/javascript; charset=utf-8", headers={"Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff"})
+
+
 @router.get("/og.png")
 def og():
     p = os.path.join(os.path.dirname(__file__), "static", "og.png")
@@ -697,13 +773,17 @@ def og():
     with open(p, "rb") as f: return Response(f.read(), media_type="image/png", headers={"Cache-Control": "public, max-age=604800"})
 
 
+# Google Play signs the store app with its own key, not the upload key in ANDROID_SHA256: without this line every phone with the store app opened links in the
+# browser (read from the store install on a phone, 26 Dec: pm get-app-links). A certificate's fingerprint is public, never a secret.
+PLAY_SIGNED = {"app.vibeloop.mobile": "52:58:BB:49:6C:E4:90:E1:62:D9:CA:BC:A6:D0:26:57:BC:75:D3:51:54:0E:E4:50:36:64:8C:32:8B:7D:EE:C4"}
+
 @router.get("/.well-known/assetlinks.json")
 def assetlinks():
     """Android App Links: lets https://<site>/@handle and /p/<id> open in the app. Needs the release key fingerprint."""
     fps = [x.strip() for x in os.environ.get("ANDROID_SHA256", "").split(",") if x.strip()]
     ids = ("app.loopvib.mobile", "app.vibeloop.mobile")   # new app ID first; the old one stays while phones still have that app
     pkgs = [*ids, *([f"{i}.staging" for i in ids] if os.environ.get("ENV", "dev") != "prod" else [])]
-    return JSONResponse([{"relation": ["delegate_permission/common.handle_all_urls", *(["delegate_permission/common.get_login_creds"] if os.environ.get("PASSKEY_RP_ID") else [])], "target": {"namespace": "android_app", "package_name": p, "sha256_cert_fingerprints": fps}} for p in pkgs] if fps else [])
+    return JSONResponse([{"relation": ["delegate_permission/common.handle_all_urls", *(["delegate_permission/common.get_login_creds"] if os.environ.get("PASSKEY_RP_ID") else [])], "target": {"namespace": "android_app", "package_name": p, "sha256_cert_fingerprints": [*fps, *(k for k in [PLAY_SIGNED.get(p)] if k and k not in fps)]}} for p in pkgs] if fps else [])
 
 
 @router.get("/.well-known/apple-app-site-association")
@@ -749,3 +829,7 @@ def put_seo(b: SeoIn, u: M.User = Depends(current_user), db: Session = Depends(g
 
 from . import public_discover  # noqa: E402,F401  Watch, Trending, Categories, Communities, embeds: adds its pages to `router`
 from . import public_player  # noqa: E402,F401  the full video player: adds player.js and the captions file
+
+from .config_resolver import BASE as _BASE_UX  # noqa: E402
+from .feature_registry import META as _META_UX  # noqa: E402
+_BASE_UX["features"].setdefault("openInApp", False); _META_UX["openInApp"] = ("website", "vibeloop8", "normal", [])   # UX gap 36: "Open in the LoopVib app" on shared posts and profiles, Google Play or the page when the app isn't there, OFF

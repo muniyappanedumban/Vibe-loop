@@ -3,8 +3,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
 const root = new URL('../src', import.meta.url).pathname; const all: [string, string][] = [];
-const walk = (d: string) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (p.endsWith('.tsx')) all.push([p.slice(root.length + 1), readFileSync(p, 'utf8')]); } }; walk(root);
+const walk = (d: string) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (p.endsWith('.tsx')) all.push([p.slice(root.length + 1), __RFS(p, 'utf8')]); } }; walk(root);
 const src = (f: string) => all.find(x => x[0] === f)![1];
 test('the card gives the hold to its own button, in the chat list and in the vault', () => {
   assert.match(src('chat/ui.tsx'), /<PressScale onPress=\{onPress\} onLongPress=\{onLongPress\}/);

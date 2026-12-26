@@ -5,8 +5,11 @@ import { fileURLToPath } from 'node:url';
 import { CHAT_SCREENS, EMPTY, NOT_GATED, RING_SCREEN, accountKey, backupVaultText, decoyIds, gateFor, hiddenIds, maySetUp, mayLoad, pickSaved, readSaved, shownChat, decoyRooms, shownCalls, texts, vaultChatIn, withRooms, type Open, type Saved } from '../src/lib/vaultRules.ts';
 
 import { RING_MS, callIsReal, callRang, callShown, chatMayLoad } from '../src/lib/vaultState.ts';
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
 
-const root = fileURLToPath(new URL('..', import.meta.url)); const read = (p: string) => readFileSync(root + p, 'utf8');
+const root = fileURLToPath(new URL('..', import.meta.url)); const read = (p: string) => __RFS(root + p, 'utf8');
 const V = 'cv_vault'; const base = { screen: 'ChatRoom', on: true, ready: true, ids: [V], open: null as Open };
 const g = (o: object) => gateFor({ ...base, params: { id: V }, ...o });
 

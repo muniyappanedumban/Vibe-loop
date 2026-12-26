@@ -73,7 +73,7 @@ export function ZoneMap({ zs, setShapes, plain }: { zs: [string, Zone][]; setSha
         {hit ? (() => { const [x, y] = toXY(v, hit.at[0], hit.at[1]); return <g><circle cx={x} cy={y} r={6} className="zmhit" /><text x={x + 9} y={y - 8} className="zmhittext">{hit.text}</text></g>; })() : null}
       </svg>
       <div className="zmzoom"><button type="button" className="btn sm ghost" aria-label="Zoom in" onClick={() => zoom(0.5)}>+</button><button type="button" className="btn sm ghost" aria-label="Zoom out" onClick={() => zoom(2)}>−</button>
-        <button type="button" className="btn sm ghost" onClick={() => setV(INDIA)}>All India</button><span className="small muted">View is about {kmWide.toLocaleString('en-IN')} km tall</span></div>
+        <button type="button" className="btn sm ghost" disabled={v === INDIA} onClick={() => setV(INDIA)}>All India</button><span className="small muted">View is about {kmWide.toLocaleString('en-IN')} km tall</span></div>
     </div>
     <TileCredit cfg={tiles} />
     <form className="zmbar mt" onSubmit={e => { e.preventDefault(); const m = coord.split(/[,\s]+/).filter(Boolean).map(Number);

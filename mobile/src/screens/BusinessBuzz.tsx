@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, Image, Linking } from 'react-native';
 import { T } from '../theme/tokens';
-import { Screen, Header, Btn, Chip, Field, Tag, Segmented, ToggleRow, useToast } from '../components/UI';
+import { Screen, Header, Btn, Chip, Field, LoadError, LoadState, Tag, Segmented, ToggleRow, useToast } from '../components/UI';
 import { Card } from '../components/CompactCard';
 import { usePages } from '../lib/businessPages';
 import { t as $t, useSwitch } from '../lib/config';
@@ -46,14 +46,14 @@ export function UpdateCard({ u, onCompany }: { u: Upd; onCompany?: (id: string) 
 /** "Near you": updates from verified businesses in your state. */
 export function LocalBuzz({ navigation }: any) {
   const [d, setD] = useState<{ needsRegion: boolean; state?: string; items: Upd[] } | null>(null); const [err, setErr] = useState<string | null>(null);
-  const pages = usePages(); const [tab, setTab] = useState<'near' | 'following'>('near');
-  useEffect(() => { let live = true; setD(null); setErr(null); call<any>('GET', `/local/business-updates${tab === 'following' ? '?following=true' : ''}`).then(r => { if (live) setD(r); }).catch(e => { if (live) setErr(off(e)); }); return () => { live = false; }; }, [tab]);
+  const pages = usePages(); const [tab, setTab] = useState<'near' | 'following'>('near'); const [again, setAgain] = useState(0);
+  useEffect(() => { let live = true; setD(null); setErr(null); call<any>('GET', `/local/business-updates${tab === 'following' ? '?following=true' : ''}`).then(r => { if (live) setD(r); }).catch(e => { if (live) setErr(off(e)); }); return () => { live = false; }; }, [tab, again]);
   return (<View style={{ flex: 1 }}><Screen>
     <Header title="Local business" sub={d?.state ? `Updates from verified businesses in ${d.state}` : 'Updates from verified businesses near you'} />
     {pages ? <Segmented options={[{ key: 'near', label: $t('app.screens.BusinessPage.near_you', 'Near you') }, { key: 'following', label: $t('app.screens.BusinessPage.following', 'Following') }]} value={tab} onChange={setTab} style={{ marginBottom: 8 }} /> : null}
-    {err ? <Card><Text style={T.small}>{err}</Text></Card> : d?.needsRegion ? <Card><Text style={T.body}>Add your state to see businesses near you.</Text>
+    {err ? <LoadError msg={err} onRetry={() => setAgain(n => n + 1)} /> : d?.needsRegion ? <Card><Text style={T.body}>Add your state to see businesses near you.</Text>
       <Btn small title="Set my state" onPress={() => navigation.navigate('EditProfile')} style={{ marginTop: 8, alignSelf: 'flex-start' }} /></Card>
-    : d ? (d.items.length ? d.items.map(u => <UpdateCard key={u.id} u={u} onCompany={id => navigation.navigate('CompanyPage', { id })} />) : <Text style={T.small}>{tab === 'following' ? $t('app.screens.BusinessPage.no_followed', 'No updates from businesses you follow yet.') : 'No updates near you yet.'}</Text>) : null}
+    : d ? (d.items.length ? d.items.map(u => <UpdateCard key={u.id} u={u} onCompany={id => navigation.navigate('CompanyPage', { id })} />) : <Text style={T.small}>{tab === 'following' ? $t('app.screens.BusinessPage.no_followed', 'No updates from businesses you follow yet.') : 'No updates near you yet.'}</Text>) : <LoadState loading />}
   </Screen></View>);
 }
 
@@ -62,7 +62,7 @@ export function OrgUpdates() {
   const [rows, setRows] = useState<Upd[] | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
   const [kind, setKind] = useState<Upd['kind']>('news'); const [text, setText] = useState(''); const [days, setDays] = useState('7'); const [link, setLink] = useState(''); const [img, setImg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const events = useSwitch('bizEvents'); const [at, setAt] = useState<number | null>(null); const [place, setPlace] = useState('');
-  const load = () => call<any>('GET', '/org/updates').then(r => setRows(r.items)).catch(e => setErr(off(e)));
+  const load = () => { setErr(null); return call<any>('GET', '/org/updates').then(r => setRows(r.items)).catch(e => setErr(off(e))); };
   useEffect(() => { load(); }, []);
   const pick = async () => { try { const m = await pickMedia('gallery', 'images'); if (!m) return; setBusy(true); setImg((await uploadMedia(m.uri, m.mime, m.name)).url); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const post = () => {
@@ -76,7 +76,7 @@ export function OrgUpdates() {
   const del = (id: string) => call('DELETE', `/org/updates/${id}`).then(load).catch(e => show(off(e), 'err'));
   return (<View style={{ flex: 1 }}><Screen>
     <Header title="Business updates" sub="Shown to people in your state" />
-    {err ? <Card><Text style={T.small}>{err}</Text></Card> : <>
+    {err ? <LoadError msg={err} onRetry={load} /> : <>
       <Card style={{ marginBottom: 10 }}>
         <View style={{ flexDirection: 'row', gap: 8, marginBottom: 6 }}>{(['news', 'offer', 'event'] as const).map(k => <Chip key={k} label={k} active={kind === k} onPress={() => setKind(k)} />)}</View>
         <Field value={text} onChangeText={setText} placeholder="What's new? (5–500 characters)" maxLength={500} multiline />

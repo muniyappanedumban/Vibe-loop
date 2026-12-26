@@ -26,7 +26,7 @@ export function SlowMagic({ route }: any) {
   return <Screen>
     <Header title={$t("app.screens.SlowMagic.title", "Slow Magic")} sub={$t("app.screens.SlowMagic.sub", "Slow down one moment of your video")} />
     {!on ? <Text style={T.small}>{$t("app.screens.SlowMagic.off", "Slow Magic isn't available right now.")}</Text> : <Card>
-      <View style={{ flexDirection: 'row', gap: S.sm }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: S.sm }}>
         <View style={{ flex: 1 }}><Field label={$t("app.screens.SlowMagic.from", "From (seconds)")} value={start} onChangeText={setStart} keyboardType="decimal-pad" /></View>
         <View style={{ flex: 1 }}><Field label={$t("app.screens.SlowMagic.to", "To (seconds)")} value={end} onChangeText={setEnd} keyboardType="decimal-pad" /></View>
       </View>

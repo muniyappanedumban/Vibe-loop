@@ -6,6 +6,7 @@ import { Text } from 'react-native';
 import { call, online } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { Mo } from '../lib/motionKit';
+import { PageLink } from '../ideas/Hooks';
 import { Btn, Field, Header, LoadState, Row, Screen } from '../components/UI';
 import { S, T } from '../theme/tokens';
 import { capsulePlaceOn, vibeCapsuleOn, within } from '../lib/vibeModules';
@@ -17,7 +18,7 @@ const WEEK = 7 * 86_400_000;
 const SPOTS = 'vl.capsulePlaces';   // capsule id -> the place's position, kept on this phone only (the server has only its id and name)
 type Spot = { placeId: string; name: string; lat: number; lng: number };
 
-export function VibeCapsules({ route }: any) {
+export function VibeCapsules({ route, navigation }: any) {
   const on = useConfig(s => vibeCapsuleOn(s.cfg.features)); const postId: string | undefined = route?.params?.postId;
   const [d, setD] = useState<Cap[] | null>(null); const [err, setErr] = useState<string | null>(null); const [title, setTitle] = useState(''); const [text, setText] = useState('');
   const load = () => { if (!online()) return; setErr(null); call<{ items: Cap[] }>('GET', '/vibe-capsules').then(r => setD(r.items)).catch(e => setErr(e?.message ?? 'Could not load')); };
@@ -40,6 +41,7 @@ export function VibeCapsules({ route }: any) {
   return <Screen onRefresh={on && online() ? async () => load() : undefined}>
     <Header title={$t("app.screens.VibeCapsules.title", "Capsules")} sub={postId ? $t("app.screens.VibeCapsules.sub_drop", "Opens on your Drop in a week") : $t("app.screens.VibeCapsules.sub", "Words for your future self")} />
     {!on ? <Text style={T.small}>{$t("app.screens.VibeCapsules.off", "Capsules aren't available right now.")}</Text> : <LoadState offline={!online()} loading={!d && !err} err={d ? null : err} onRetry={load} />}
+    {on && !postId ? <PageLink sw="capsulePair" route="CapsulePair" navigation={navigation} /> : null}
     {on ? <>
       <Field value={title} onChangeText={setTitle} maxLength={80} placeholder={$t("app.screens.VibeCapsules.title_ph", "Title")} />
       <Field value={text} onChangeText={setText} maxLength={5000} multiline placeholder={$t("app.screens.VibeCapsules.text_ph", "What should it say?")} />

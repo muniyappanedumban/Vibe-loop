@@ -34,7 +34,7 @@ import { BubbleMoji } from '../BubbleMojiView';
 import { BUBBLEMOJI, BUBBLE_CATEGORIES } from '../bubblemoji';
 import { FavStar } from '../FavMojis';
 import { CScreen, CTop, CHeader, CAvatar, CCard, CBtn, CChip, CRow, CInput, CToggle, useCToast, ct, CIconBtn } from '../ui';
-import { useChat, chat } from '../useChat';
+import { useChat, useChatParts, chat } from '../useChat';
 import { forgetSealed } from '../sealGate';
 import { useSession, online, MAX_ACCOUNTS, forgetAccount } from '../../lib/api';
 import { useLimit } from '../../lib/config';
@@ -53,7 +53,7 @@ function ChatMeFull({ navigation }: any) {
   const s = useStyles(make_s, 'chat.Me.s');
   const maxAcc = useLimit('maxAccounts', MAX_ACCOUNTS);   // R96: the admin key, not a fixed 5
   const moSplit = useMotion('hush.privacy_split'); const moFan = useMotion('both.account_switcher');
-  const glowOn = useConfig(s => s.cfg.modules.social !== false); const st = useChat(); const sess = useSession(); const tr = useT(); const p = st.profile; const { toast, show } = useCToast(); const feats = useConfig(s => s.cfg.features);
+  const glowOn = useConfig(s => s.cfg.modules.social !== false); const st = useChatParts('convs', 'friends', 'profile', 'towns'); const sess = useSession(); const tr = useT(); const p = st.profile; const { toast, show } = useCToast(); const feats = useConfig(s => s.cfg.features);
   const sky = useSkyline('hush');      // R190 Skyline choice 1; null (switch OFF) = today's ID card
   const shown = useShown();
   const [chatBio, setChatBio] = useState(p?.chat_bio ?? ''); const [socialBio, setSocialBio] = useState(p?.social_bio ?? '');
@@ -83,7 +83,7 @@ function ChatMeFull({ navigation }: any) {
       <CCard>
         {sess.accounts.map((a, i) => (
           <Fx key={a.id} on={moFan} kind="fan" trigger={i}><CRow title={a.name} sub={a.handle + (a.id === sess.activeId ? ' · active' : '')} right={a.id === sess.activeId ? <ChatIcon name="check" size={20} color={CC.teal} /> : (
-            <View style={{ flexDirection: 'row', gap: 6 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <CBtn small title={$t("app.chat.screens.Me.switch", "Switch")} onPress={() => switchAccount(a.id).then(() => { chat.reset(); chat.loadAll(); loadConfig(); show(`Now using ${a.handle}`); }).catch(e => show(e.message, true))} />
               <Pressable accessibilityRole="button" onPress={() => maySignOut(a.id).then(ok => { if (ok) return forgetAccount(a.id).then(() => dropPhoneKey(a.id)).then(() => forgetSealed(a.id)).then(() => show($t('app.chat.screens.Me.account_removed_from_this_devi', 'Account removed from this device'))); })} style={s.x} accessibilityLabel={`Remove ${a.handle}`}><ChatIcon name="close" size={16} color={CC.inkSoft} /></Pressable>
             </View>)} /></Fx>))}

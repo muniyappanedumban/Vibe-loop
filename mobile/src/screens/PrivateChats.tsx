@@ -39,7 +39,7 @@ type Cfg = { enabled: boolean; timeoutMin: number; hideEntry: boolean; privateNo
 export function PrivateChatSettings() {
   const [d, setD] = useState<Cfg | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
   const [pin, setPin] = useState(''); const [cur, setCur] = useState(''); const [code, setCode] = useState<string | null>(null);
-  const load = useCallback(() => { call<Cfg>('GET', '/me/private').then(setD).catch(e => setErr(e.message)); }, []);
+  const load = useCallback(() => { call<Cfg>('GET', '/me/private').then(r => { setD(r); setErr(null); }).catch(e => setErr(e.message)); }, []);
   useFocusEffect(load);
   const put = async (b: any) => { try { const r = await call<any>('PUT', '/me/private', b); setD(r); if (r.recoveryCode) setCode(r.recoveryCode); setPin(''); setCur(''); } catch (e: any) { show(e.message, 'err'); } };
   return (

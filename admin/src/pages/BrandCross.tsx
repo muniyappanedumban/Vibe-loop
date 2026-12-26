@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, downloadCsv, useApi } from '../api';
+import { Off } from '../TurnOn';
 
 type Pair = { from: string; to: string; fromName: string; toName: string; state: 'asked' | 'yes' | 'no' | 'ended'; until: number; note: string; askedBy: string; by: string; mayAnswer: boolean };
 type D = { on: boolean; brands: { id: string; name: string; active: boolean }[]; apps: { id: string; name: string; brand: string }[]; pairs: Pair[] };
@@ -11,7 +12,7 @@ const WORD = { asked: 'waiting for a yes', yes: 'yes', no: 'no', ended: 'ended' 
 export function BrandCross() {
   const { Card, Pill } = KIT; const r = useApi<D>('/admin/brand-cross'); const [days, setDays] = useState(30); const rep = useApi<{ rows: Num[] }>(`/admin/brand-cross/report?days=${days}`);
   const [f, setF] = useState({ from: '', to: '', note: '', days: '30' }); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
-  if (!r.data) return <Card title="Our brands show each other">{r.error ? <p className="note">{r.error}</p> : <p className="loading">Loading…</p>}</Card>;
+  if (!r.data) return <Card title="Our brands show each other">{r.error ? <Off r={r} /> : <p className="loading">Loading…</p>}</Card>;
   const d = r.data, live = d.brands.filter(b => b.active);
   const go = async (fn: () => Promise<unknown>, ok: string) => { setBusy(true); setMsg(''); try { await fn(); setMsg(ok); r.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const act = (what: 'ask' | 'yes' | 'no', p: { from: string; to: string }, ok: string) => go(() => api(`/admin/brand-cross/${what}`, { method: 'POST', body: { from: p.from, to: p.to, days: Math.min(366, Math.max(1, Math.floor(+f.days) || 30)), note: f.note } }), ok);
@@ -29,7 +30,7 @@ export function BrandCross() {
       {msg ? <p className="note" role="status">{msg}</p> : null}
     </Card>
     <Card title="Results for each brand" extra={<><select aria-label="Days" value={days} onChange={e => setDays(+e.target.value)}>{[7, 30, 90].map(x => <option key={x} value={x}>{x} days</option>)}</select> <button className="btn sm ghost" onClick={() => void go(() => downloadCsv(`/admin/brand-cross/report.csv?days=${days}`, 'brands.csv'), 'Downloaded')}>Download</button></>}>
-      {rep.error ? <p className="note">{rep.error}</p> : !rep.data ? <p className="loading">Loading…</p> : !rep.data.rows.length ? <p className="muted small">No promotions of our own brands yet.</p> :
+      {rep.error ? <Off r={rep} /> : !rep.data ? <p className="loading">Loading…</p> : !rep.data.rows.length ? <p className="muted small">No promotions of our own brands yet.</p> :
         <table className="tbl"><thead><tr><th>Shown by</th><th>Brand shown</th><th>Promotions</th><th>Views</th><th>People</th><th>Taps</th><th>Stayed</th></tr></thead><tbody>{rep.data.rows.map(x => <tr key={x.from + x.to}><td>{x.fromName}</td><td>{x.own ? 'itself' : x.toName}</td><td>{x.promotions}</td><td>{x.views}</td><td>{x.people}</td><td>{x.taps}</td><td>{x.stayed}</td></tr>)}</tbody></table>}
       <p className="muted small">Counted from what was really shown. “Stayed” is counted only while tap results are switched on in Settings.</p></Card></>;
 }

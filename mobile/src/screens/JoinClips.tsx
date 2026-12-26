@@ -45,7 +45,7 @@ export function JoinClips({ navigation, route }: any) {
   };
   // ONE LIST 579 (admin switch cutroomLooks)
   const looksOn = useFeature('cutroomLooks'); const [between, setBetween] = useState<'none' | 'fade' | 'black' | 'slide' | 'wipe'>('none'); const [shape, setShape] = useState<'9:16' | '1:1' | '16:9'>('9:16');
-  const loadSounds = () => call<any>('GET', '/sounds').then(r => setSounds(r.items)).catch(e => show(e.message, 'err'));
+  const [soundsIn, setSoundsIn] = useState(false); const loadSounds = () => { setSoundsIn(true); call<any>('GET', '/sounds').then(r => setSounds(r.items)).catch(e => show(e.message, 'err')).finally(() => setSoundsIn(false)); };
   const { useVoiceRecorder } = require('../chat/VoiceNote'); const rec = useVoiceRecorder((f: { uri: string }) => setVo({ uri: f.uri }), (m: string) => show(m, 'err'));
   const [out, setOut] = useState<{ mediaUrl: string; view?: string; durationSec?: number } | null>(null); const [caption, setCaption] = useState(''); const [note, setNote] = useState('');
   const add = async () => {
@@ -78,7 +78,11 @@ export function JoinClips({ navigation, route }: any) {
     setPhase('working'); setNote('Uploading clips…');
     try {
       const ups: Clip[] = [];
-      for (const c of clips) ups.push(c.url ? c : { ...c, url: (await uploadMedia(c.uri, c.mime, c.name)).url });
+      // Each clip that arrived is kept: after a lost connection only the rest goes up again.
+      const todo = clips.filter(c => !c.url).length; let n = 0;
+      for (const c of clips) { if (c.url) { ups.push(c); continue; } n++;
+        const say = (p: number) => here.current && setNote($t('app.screens.JoinClips.sending', 'Uploading clip {i} of {n} · {p}%').replace('{i}', String(n)).replace('{n}', String(todo)).replace('{p}', String(Math.round(p * 100)))); say(0);
+        const url = (await uploadMedia(c.uri, c.mime, c.name, say)).url; ups.push({ ...c, url }); if (here.current) setClips(now => now.map(x => (x.uri === c.uri && !x.url ? { ...x, url } : x))); }
       setClips(ups);
       let audio: any = undefined;
       if (vo) { const url = vo.url ?? (await uploadMedia(vo.uri, 'audio/mp4', 'voiceover.m4a')).url; setVo({ ...vo, url }); audio = { mediaUrl: url, volume: 1, keepOriginal: keepOrig }; }
@@ -110,7 +114,7 @@ export function JoinClips({ navigation, route }: any) {
         <DragList on={touch && phase !== 'working'} keys={clips.map((c, i) => `${c.uri || c.url}:${i}`)} onMove={(a, b) => setClips(x => reordered(x, a, b))}>{clips.map((c, i) => <Card key={i} style={{ marginBottom: 8 }}>
           <Text style={T.h3}>{$t("app.screens.JoinClips.clip", "Clip")} {i + 1}{c.dur ? ` · ${c.dur} s` : ''}</Text>
           {touch && c.dur ? <TrimBar duration={c.dur} start={Number(c.start) || 0} end={Number(c.end) > 0 ? Math.min(Number(c.end), c.dur) : c.dur} maxLen={c.dur} onChange={(a, b) => setClips(x => x.map((y, k) => (k === i ? { ...y, start: String(a), end: String(b) } : y)))} /> : null}
-          <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Field label={$t("app.screens.JoinClips.from_s", "From (sec)")} value={c.start} onChangeText={v => setClips(x => x.map((y, k) => (k === i ? { ...y, start: v.replace(/[^0-9.]/g, '') } : y)))} keyboardType="decimal-pad" /></View>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}><View style={{ flex: 1 }}><Field label={$t("app.screens.JoinClips.from_s", "From (sec)")} value={c.start} onChangeText={v => setClips(x => x.map((y, k) => (k === i ? { ...y, start: v.replace(/[^0-9.]/g, '') } : y)))} keyboardType="decimal-pad" /></View>
             <View style={{ flex: 1 }}><Field label={$t("app.screens.JoinClips.to_s", "To (sec)")} value={c.end} onChangeText={v => setClips(x => x.map((y, k) => (k === i ? { ...y, end: v.replace(/[^0-9.]/g, '') } : y)))} keyboardType="decimal-pad" /></View></View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Btn small kind="ghost" title={$t("app.screens.JoinClips.up", "Up")} onPress={() => move(i, -1)} /><Btn small kind="ghost" title={$t("app.screens.JoinClips.down", "Down")} onPress={() => move(i, 1)} /><Btn small kind="ghost" title={$t("app.screens.JoinClips.remove", "Remove")} onPress={() => setClips(x => x.filter((_, k) => k !== i))} /></View>
         </Card>)}</DragList>
@@ -125,7 +129,7 @@ export function JoinClips({ navigation, route }: any) {
         <Card style={{ marginBottom: S.md }}>
           <Text style={T.h3}>{$t("app.screens.JoinClips.voice_over_optional", "Voice-over (optional)")}</Text>
           <Text style={[T.small, { marginBottom: 6 }]}>{vo ? 'Recorded — it plays over the joined video.' : 'Record your voice to lay over the video.'}</Text>
-          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <Btn small kind="ghost" icon="music" title={rec.on ? 'Stop recording' : vo ? 'Record again' : 'Record voice-over'} onPress={() => (rec.on ? rec.stop(true) : rec.start())} />
             {vo ? <Chip label={keepOrig ? 'Keep clip sound' : 'Voice only'} active={keepOrig} onPress={() => setKeepOrig(!keepOrig)} /> : null}
             {vo ? <Btn small kind="ghost" title={$t("app.screens.JoinClips.remove", "Remove")} onPress={() => setVo(null)} /> : null}
@@ -134,8 +138,8 @@ export function JoinClips({ navigation, route }: any) {
         {mixOn ? <Card style={{ marginBottom: S.md }}>
           <Text style={T.h3}>{$t("app.screens.JoinClips.music_optional", "Music (optional)")}</Text>
           <Text style={[T.small, { marginBottom: 6 }]}>{music ? `${music.title} — it softens while you speak.` : 'Only sounds cleared for use are listed.'}</Text>
-          {music ? <Btn small kind="ghost" title={$t("app.screens.JoinClips.remove_music", "Remove music")} onPress={() => { setMusic(null); setHear(null); }} /> : !sounds ? <Btn small kind="ghost" icon="music" title={$t("app.screens.JoinClips.choose_music", "Choose music")} onPress={loadSounds} /> :
-            <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{sounds.slice(0, 20).map(x => <Chip key={x.id} label={x.title} active={hear === x.id} onPress={() => setHear(x.id)} />)}{!sounds.length ? <Text style={T.small}>{$t("app.screens.JoinClips.no_sounds_yet", "No sounds yet.")}</Text> : null}</View>}
+          {music ? <Btn small kind="ghost" title={$t("app.screens.JoinClips.remove_music", "Remove music")} onPress={() => { setMusic(null); setHear(null); }} /> : !sounds ? <Btn small kind="ghost" icon="music" title={soundsIn ? $t('app.components.UI.loading', 'Loading') : $t("app.screens.JoinClips.choose_music", "Choose music")} disabled={soundsIn} onPress={loadSounds} /> :
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>{sounds.slice(0, 20).map(x => <Chip key={x.id} label={x.title} active={hear === x.id} onPress={() => setHear(x.id)} />)}{!sounds.length ? <Text style={T.small}>{$t("app.screens.JoinClips.no_sounds_yet", "No sounds yet.")}</Text> : null}</View>}
           {song ? <View style={{ marginTop: 10 }}><AudioPlayer key={song.id} url={song.url} title={song.title} sub={song.artist} durationSec={song.durationSec} /></View> : null}
           {song && !music ? <Btn small title={$t("app.screens.JoinClips.use_this_music", "Use this music")} onPress={() => setMusic({ id: song.id, title: song.title })} /> : null}
           {(music && clips.length > 1) || cut?.now === clips ? <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginVertical: 6 }}>

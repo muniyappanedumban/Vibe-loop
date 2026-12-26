@@ -69,12 +69,14 @@ def _month(m: str) -> tuple[int, int]:
     s = dt.datetime(y, mo, 1, tzinfo=z); e = dt.datetime(y + (mo == 12), mo % 12 + 1, 1, tzinfo=z)
     return int(s.timestamp() * 1000), int(e.timestamp() * 1000)
 
-def _csv(rows: list[list], name: str) -> Response:
-    buf = io.StringIO(); w = csv.writer(buf)
-    for r in rows: w.writerow([("'" + c) if isinstance(c, str) and c[:1] in "=+-@" else c for c in r])
-    return Response(buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="{name}.csv"', "Cache-Control": "no-store"})
-
 def _rs(p) -> str: return f"{int(p or 0) / 100:.2f}"
+
+def _spent(db: Session, uid: str, s: int, e: int | None = None, test: bool = False) -> dict[str, int]:
+    """What this person paid in a time, for each kind, less what came back (a part refund too). What was paid with service credits was paid with their pack and isn't counted again. test: a test payment counts as well (a limit must be possible to try out)."""
+    from .models_recon import Refund as RF
+    O = M.Order; back = select(func.coalesce(func.sum(RF.amount), 0)).where(RF.order_id == O.id, RF.status == "processed").correlate(O).scalar_subquery()
+    q = select(O.kind, func.sum(O.amount - back)).where(O.user_id == uid, O.status == "paid", O.provider != "credits", O.at >= s, *(() if e is None else (O.at < e,)), *(() if test else (O.test_mode.is_(False),))).group_by(O.kind)
+    return {k: int(n) for k, n in db.execute(q)}
 
 
 # ================================================================ PAYMENTS
@@ -120,19 +122,13 @@ def counter_qr(sid: str, amount: int = Query(ge=100, le=10_000_000), u: M.User =
     return {"upi": f"upi://pay?pa={quote(vpa)}&pn={quote(s.name[:40])}&am={amount / 100:.2f}&cu=INR&tn={quote('LoopVib counter')}", "amount": amount, "payee": s.name}
 
 # 5: why a payment did not go through, in plain words, with the next steps
-DOCTOR = {"failed": ("The bank or UPI app said no.", ["Check your balance and daily UPI limit", "Try another UPI app or card", "Try again in a few minutes"]),
-          "expired": ("The payment page timed out.", ["Start the payment again", "Finish within the time shown"]),
-          "cancelled": ("The payment was stopped before it finished.", ["Start again when ready"]),
-          "voided": ("This order was cancelled.", ["Make a new order"]),
-          "created": ("We are waiting for the bank to confirm.", ["Wait a few minutes", "If money left your account, it is confirmed or returned by the bank"])}
 @router.get("/me/orders/{oid}/why")
 def why(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u, "payDoctor")
     o = db.get(M.Order, oid)
     if not o or o.user_id != u.id: raise HTTPException(404, "No such order")
-    if o.status == "paid": return {"status": "paid", "reason": "Paid.", "steps": []}
-    r, steps = DOCTOR.get(o.status, ("We could not confirm this payment.", ["Ask for help from the order page"]))
-    return {"status": o.status, "reason": r, "steps": steps, "moneyLeft": "If money left your account, the bank returns it by itself, usually in 5-7 working days."}
+    from .pay_words import of
+    w = of(db, o); return {"status": o.status, "phase": w["phase"], "reason": w["say"], "steps": w["steps"]}
 
 # 6: people and stores this person paid before (from their own paid orders)
 @router.get("/me/wallet/payees")
@@ -176,8 +172,8 @@ def badge(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get
     o = db.get(M.Order, oid)
     if not o or o.user_id != u.id: raise HTTPException(404, "No such order")
     if o.status != "paid": return {"badge": None}
-    return {"badge": "finance" if o.provider == "upi_direct" else "gateway",
-            "text": "UPI payment checked by LoopVib finance" if o.provider == "upi_direct" else f"Paid through {o.provider.title()}, confirmed to our server"}
+    return {"badge": "finance" if o.provider == "upi_direct" else "credits" if o.provider == "credits" else "gateway",
+            "text": "UPI payment checked by LoopVib finance" if o.provider == "upi_direct" else "Paid with your service credits" if o.provider == "credits" else f"Paid through {o.provider.title()}, confirmed to our server"}
 
 
 # ================================================================ GST / AUDIT
@@ -268,7 +264,7 @@ def get_rcm(a: M.User = Depends(READ), db: Session = Depends(get_db)):
 @router.post("/admin/gst/rcm")
 def add_rcm(b: dict = Body(...), a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     _on(db, a, "rcmBook"); why_ = _reason(b); amt, rate = b.get("amount"), b.get("rateBps", 1800)
-    if not isinstance(amt, int) or isinstance(amt, bool) or not 0 < amt <= 10**10 or not isinstance(rate, int) or not 0 <= rate <= 2800: raise HTTPException(422, "amount (paise) and rateBps 0-2800")
+    if not isinstance(amt, int) or isinstance(amt, bool) or not 0 < amt <= 10**10 or not isinstance(rate, int) or not 0 <= rate <= 4000: raise HTTPException(422, "Type an amount, and a GST rate from 0 to 40 per cent")
     r = kv_lock(db, NS, "rcm", []); xs = list(r.value or [])
     x = {"id": M.nid("rcm"), "supplier": str(b.get("supplier") or "")[:80], "amount": amt, "rateBps": rate, "gst": amt * rate // 10_000, "at": M.now_ms(), "by": a.handle, "why": why_}
     r.value = [x, *xs][:2000]; audit(db, a.handle, "gst.rcm", f"{x['id']} {amt}"); db.commit(); return x
@@ -296,8 +292,8 @@ def put_schedule(b: dict = Body(...), a: M.User = Depends(FIN), db: Session = De
     if not isinstance(xs, list) or len(xs) > 200: raise HTTPException(422, "items is a list")
     out = []
     for x in xs:
-        if not isinstance(x, dict) or not isinstance(x.get("from"), int) or not isinstance(x.get("rateBps"), int) or not 0 <= x["rateBps"] <= 2800 or not str(x.get("category") or ""):
-            raise HTTPException(422, "each item is {category, rateBps 0-2800, from (ms)}")
+        if not isinstance(x, dict) or not isinstance(x.get("from"), int) or not isinstance(x.get("rateBps"), int) or not 0 <= x["rateBps"] <= 4000 or not str(x.get("category") or ""):
+            raise HTTPException(422, "Each line needs a kind of payment, a GST rate from 0 to 40 per cent and a date")
         out.append({"category": str(x["category"])[:30], "rateBps": x["rateBps"], "from": x["from"]})
     _put(db, "taxsched", sorted(out, key=lambda x: x["from"])); audit(db, a.handle, "gst.schedule", f"{len(out)} ({why_})"); db.commit(); return {"items": out}
 
@@ -366,7 +362,7 @@ def approve_vendor_bill(bid: str, b: dict = Body(default={}), a: M.User = Depend
 def _by_gateway(db: Session, s: int, e: int) -> dict:
     from .journal import JournalEntry as JE, JournalLine as JL
     out: dict[str, dict] = {}
-    for p, n in db.execute(select(M.Order.provider, func.coalesce(func.sum(M.Order.amount), 0)).where(M.Order.status == "paid", M.Order.paid_at >= s, M.Order.paid_at < e).group_by(M.Order.provider)):
+    for p, n in db.execute(select(M.Order.provider, func.coalesce(func.sum(M.Order.amount), 0)).where(M.Order.status == "paid", M.Order.test_mode.is_(False), M.Order.provider != "credits", M.Order.paid_at >= s, M.Order.paid_at < e).group_by(M.Order.provider)):      # live money only, as the payouts it is held against
         out.setdefault(p, {"taken": 0, "settled": 0, "fees": 0})["taken"] = int(n)
     for je in db.scalars(select(JE).where(JE.kind == "settlement", JE.at >= s, JE.at < e, JE.test_mode.is_(False))):
         p = (je.memo or "").split(" ")[0]; x = out.setdefault(p, {"taken": 0, "settled": 0, "fees": 0})
@@ -409,8 +405,8 @@ def refund_cost(days: int = Query(90, ge=1, le=366), a: M.User = Depends(READ), 
 @router.get("/admin/finance/health")
 def finance_health(a: M.User = Depends(READ), db: Session = Depends(get_db)):
     _on(db, a, "financeScore")
-    utr = db.scalar(select(func.count()).select_from(M.KV).where(M.KV.ns == "utr_check")) or 0
-    probs = db.scalar(select(func.count()).select_from(M.KV).where(M.KV.ns == "pay_problem")) or 0
+    still = lambda ns, st: db.scalar(select(func.count()).select_from(M.KV).where(M.KV.ns == ns, M.KV.value["state"].as_string() == st)) or 0      # noqa: E731  only what waits for an answer: a finished one is no open work
+    utr, probs = still("utr_check", "waiting"), still("pay_problem", "open")
     stuck = db.scalar(select(func.count()).select_from(M.Payout).where(M.Payout.status.in_(("requested", "pending")), M.Payout.at < M.now_ms() - 7 * DAY)) or 0
     fixes = [x for x in (("UPI payments to check", utr), ("Payment problems open", probs), ("Payouts waiting over 7 days", stuck)) if x[1]]
     return {"score": max(0, 100 - 2 * utr - 3 * probs - 5 * stuck), "fixes": [{"what": w, "count": n} for w, n in fixes]}
@@ -444,8 +440,7 @@ def family(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     for uid in _kv(db, f"famshare:{u.id}", []):
         p = db.get(M.User, uid)
         if not p: continue
-        n = db.scalar(select(func.coalesce(func.sum(M.Order.amount), 0)).where(M.Order.user_id == uid, M.Order.status == "paid", M.Order.at >= since)) or 0
-        out.append({"handle": p.handle, "spent30d": int(n)})
+        out.append({"handle": p.handle, "spent30d": sum(_spent(db, uid, since).values())})
     return {"items": out}
 
 # 36: the person's own daily / weekly limit; create_order refuses above it
@@ -466,8 +461,7 @@ def put_limit(b: dict = Body(...), u: M.User = Depends(current_user), db: Sessio
     _put(db, f"limit:{u.id}", {**v, "at": M.now_ms()}); db.commit(); return v
 
 def _used(db: Session, uid: str) -> dict:
-    now = M.now_ms(); q = lambda s: int(db.scalar(select(func.coalesce(func.sum(M.Order.amount), 0)).where(M.Order.user_id == uid, M.Order.status == "paid", M.Order.at >= s)) or 0)
-    return {"usedDay": q(now - DAY), "usedWeek": q(now - 7 * DAY)}
+    now = M.now_ms(); return {k: sum(_spent(db, uid, now - n * DAY, test=True).values()) for k, n in (("usedDay", 1), ("usedWeek", 7))}
 
 def check_self(db: Session, u: M.User | None, amount: int) -> None:
     """Called by routes_money.create_order: the person's own freeze (39) and limit (36)."""
@@ -486,7 +480,7 @@ def check_self(db: Session, u: M.User | None, amount: int) -> None:
 def cashback(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u, "cashbackList")
     from .models_recon import Refund as R
-    rows = db.execute(select(R.amount, R.reason, R.at, M.Order.kind).join(M.Order, M.Order.id == R.order_id).where(M.Order.user_id == u.id).order_by(R.at.desc()).limit(50)).all()
+    rows = db.execute(select(R.amount, R.reason, R.at, M.Order.kind).join(M.Order, M.Order.id == R.order_id).where(M.Order.user_id == u.id, R.status == "processed").order_by(R.at.desc()).limit(50)).all()      # money that came back, not money that was asked for
     return {"items": [{"amount": a_, "why": r or "", "at": t, "kind": k} for a_, r, t, k in rows]}
 
 # 39: freeze my own payments (lost phone); unfreezing is audited
@@ -504,19 +498,28 @@ GROUPS = {"shop": "Shop", "lift": "Lift", "ad": "Ads", "plan": "Plans", "sub": "
 def _group(kind: str) -> str: return next((v for k, v in GROUPS.items() if kind.startswith(k)), "Other")
 
 @router.get("/me/wallet/statement")
-def statement(month: str, fmt: str = Query("json", pattern="^(json|csv)$"), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def statement(month: str, fmt: str = Query("json", pattern="^(json|csv|xlsx|pdf)$"), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """What this person paid in a month and what of it came back, a part refund too. A test payment and one paid with service credits are shown and not counted. The day is the day it was paid, as on Transactions."""
+    from .models_recon import Refund as RF
     _on(db, u, "moneyStatement"); s, e = _month(month)
-    os = list(db.scalars(select(M.Order).where(M.Order.user_id == u.id, M.Order.status.in_(("paid", "refunded")), M.Order.at >= s, M.Order.at < e).order_by(M.Order.at)))
-    if fmt == "csv":
+    day = func.coalesce(M.Order.paid_at, M.Order.at); os = list(db.scalars(select(M.Order).where(M.Order.user_id == u.id, M.Order.status.in_(("paid", "refunded")), day >= s, day < e).order_by(day, M.Order.id)))
+    done = {i: int(n) for i, n in db.execute(select(RF.order_id, func.sum(RF.amount)).where(RF.order_id.in_([o.id for o in os] or [""]), RF.status == "processed").group_by(RF.order_id))}
+    back = {o.id: o.amount if o.status == "refunded" else min(o.amount, done.get(o.id, 0)) for o in os}
+    paid, gone = (sum(f(o) for o in os if not o.test_mode and o.provider != "credits") for f in (lambda o: o.amount, lambda o: back[o.id]))
+    if fmt != "json":
+        from .money_book import as_file
         from .pay_more import _when
-        return _csv([["when (IST)", "what", "status", "amount (₹)", "order"]] + [[_when(o.at), _group(o.kind), o.status, _rs(o.amount), o.id] for o in os], f"loopvib-{month}")
-    return {"month": month, "items": [{"id": o.id, "at": o.at, "group": _group(o.kind), "status": o.status, "amount": o.amount} for o in os], "total": sum(o.amount for o in os if o.status == "paid")}
+        said = lambda o: "Given back" if back[o.id] >= o.amount else "Part given back" if back[o.id] else "Paid"      # noqa: E731
+        return as_file({"title": f"Payments of {u.name or u.handle}, {month}", "header": ["When (IST)", "What", "State", "Paid (₹)", "Given back (₹)", "Payment"],
+                        "rows": [[_when(o.paid_at or o.at), _group(o.kind) + (" (with service credits, not counted)" if o.provider == "credits" else " (test, not counted)" if o.test_mode else ""), said(o), _rs(o.amount), _rs(back[o.id]), o.id] for o in os],
+                        "total": ["Total", "", "", _rs(paid), _rs(gone), ""], "below": [f"Paid and kept: ₹{_rs(paid - gone)}", "This is a list of your payments, not a tax invoice. Each payment has its own receipt."]}, f"loopvib-{month}", fmt)
+    return {"month": month, "items": [{"id": o.id, "at": o.paid_at or o.at, "credits": o.provider == "credits", "group": _group(o.kind), "status": o.status, "amount": o.amount, "back": back[o.id], "test": bool(o.test_mode)} for o in os], "paid": paid, "back": gone, "total": paid - gone}
 
 @router.get("/me/wallet/categories")
 def categories(month: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u, "spendCategories"); s, e = _month(month); out: dict[str, int] = {}
-    for k, n in db.execute(select(M.Order.kind, func.sum(M.Order.amount)).where(M.Order.user_id == u.id, M.Order.status == "paid", M.Order.at >= s, M.Order.at < e).group_by(M.Order.kind)):
-        out[_group(k)] = out.get(_group(k), 0) + int(n)
+    for k, n in _spent(db, u.id, s, e).items():
+        if n: out[_group(k)] = out.get(_group(k), 0) + n
     return {"month": month, "items": [{"group": g, "amount": n} for g, n in sorted(out.items(), key=lambda x: -x[1])]}
 
 

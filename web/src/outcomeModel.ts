@@ -16,6 +16,8 @@ export const MORE_NOTE: Record<string, string> = { cpa: 'You pay once for each c
 export const BID_LABEL: Record<BidType, string> = { cpm: 'Per 1,000 views (CPM)', cpc: 'Per click (CPC)', cpv: 'Per video view (CPV)',
   cpl: 'Per lead (CPL)', cpi: 'Per app install (CPI)', cpd: 'Per download (CPD)',
   cpa: 'Per action (CPA)', cpe: 'Per engagement (CPE)', day: 'Flat price per day', dur: 'Flat price for the whole run' };
+/** How an ad is paid for, in words. A list row, the review page and the ad's own page all say the same. */
+export const priceWords = (p: string) => p === 'free' ? 'Free ad' : p === 'fixed' ? 'Fixed budget' : BID_LABEL[p as BidType] ?? 'Paid ad';
 /** Bid types to offer: outcome types only while the switch is on. A campaign already on an outcome type keeps it listed so it isn't silently changed. */
 export function offeredBids(f: Features, current?: string | null): BidType[] {
   const out = [...BASE_BIDS, ...(outcomeBillingOn(f) ? OUTCOME_BIDS : []), ...(moreBidsOn(f) ? MORE_BIDS : [])];

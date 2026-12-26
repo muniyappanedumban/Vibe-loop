@@ -48,6 +48,7 @@ def _order(db: Session, oid: str, t: str, own: bool = True) -> M.Order:
 def _closed(db: Session, o: M.Order) -> HTMLResponse | None:
     from .money_limits import link_ttl_ms
     if o.status == "paid": return page("Already paid", "You can go back to the LoopVib app.", o.amount)
+    if o.status in ("creating", "unknown"): from .pay_words import of; w = of(db, o); return page(w["title"], w["say"], o.amount, code=409)      # it may have been paid: never "start again"
     if o.status != "created" or M.now_ms() - o.at > link_ttl_ms(db, o.kind): return page("This payment is closed", "Nothing more can be paid here. Start again in the LoopVib app.", code=409)
     return None
 
@@ -98,8 +99,9 @@ def back(oid: str, req: Request, t: str = "", db: Session = Depends(get_db)):
     phone = any(x in req.headers.get("user-agent", "") for x in ("Android", "iPhone", "iPad")); to = f"loopvib://open/PaymentResult?orderId={o.id}"      # on a phone: straight back to this same payment. It carries the order's number only; the app asks the server what became of it
     form = f'<a class=b href="{to}">Back to LoopVib</a>' if phone else ""; auto = to if phone else None
     if o.status == "paid": return page("Payment received", "Thank you. You can go back to the LoopVib app.", o.amount, form, auto=auto)
-    if o.status in ("failed", "expired", "cancelled"): return page("Payment was unsuccessful", "Nothing was bought. You can safely try again in the LoopVib app.", o.amount, form, auto=auto)
-    return page("We are checking your payment", "Go back to the LoopVib app. My payments shows the result. Please don't pay again until it is confirmed.", o.amount, form, auto=auto)
+    if o.status in PO.OPEN: return page("We are checking your payment", "Go back to the LoopVib app. My payments shows the result. Please don't pay again until it is confirmed.", o.amount, form, auto=auto)
+    from .pay_words import of
+    w = of(db, o); return page(w["title"], w["say"] + " You can go back to the LoopVib app.", o.amount, form, auto=auto)
 
 def _handle(db: Session, name: str, raw: bytes, got: dict) -> dict:
     from .routes_money import ask_first, confirm_and_mark, first_time

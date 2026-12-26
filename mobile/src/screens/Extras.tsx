@@ -1,7 +1,8 @@
 import { vfs, vsp } from '../theme/tokens';
 import { SkyTop } from '../lift/look';
 import { MoreTools } from '../components/MoreTools';
-import { DeletedRow, LinksRow, NewPartsRow } from './MoreParts';
+import { DeletedRow, LinksRow, NewPartsRow, WhatsNewRow } from './MoreParts';
+import { NewMark } from '../components/Tip';
 import { hushShown } from '../lib/sides';
 import { noGreen, skyHero, sparkOnHero } from '../theme/skylineTheme';
 import { SettingsSimple } from './SettingsSimple';
@@ -9,6 +10,7 @@ import { useSimple } from '../lib/simple';
 import { liveSheet } from '../theme/liveSheet';
 import { Mo } from '../lib/motionKit';
 import { useSwitch } from '../lib/config';
+import { usePayShown } from '../lib/payShown';
 import { CommentRules } from '../components/PersonRules';
 import { maySignOut } from '../lib/maySignOut';
 import { useGet } from '../lib/useGet';
@@ -40,6 +42,7 @@ import { signedInLabel } from '../lib/signedInLabel';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, PRISM, R, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Section, Row, Toggle, ToggleRow, useToast, Field, Bar, Segmented, LoadState, Choices, Avatar } from '../components/UI';
+import { FieldRow } from '../components/FieldRow';
 import { useNavigation } from '@react-navigation/native';
 import { QuickTapEditor } from '../components/QuickTaps';
 import { TypingThemePick } from '../components/TypingThemePick';
@@ -77,7 +80,7 @@ export function Emoji({ route }: any) {
   const m = sel ? VIBEMOJI[sel - 1] : null;
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <FlatList data={list} numColumns={5} keyExtractor={x => String(x.id)} initialNumToRender={60} columnWrapperStyle={{ gap: 8, paddingHorizontal: vsp(20) }} contentContainerStyle={{ gap: 8, paddingBottom: vsp(160), width: '100%', maxWidth: 720, alignSelf: 'center' }}
+      <FlatList data={list} numColumns={5} keyExtractor={x => String(x.id)} initialNumToRender={60} keyboardShouldPersistTaps="handled" columnWrapperStyle={{ gap: 8, paddingHorizontal: vsp(20) }} contentContainerStyle={{ gap: 8, paddingBottom: vsp(160), width: '100%', maxWidth: 720, alignSelf: 'center' }}
         ListHeaderComponent={<View style={{ paddingHorizontal: vsp(20), paddingTop: ins.top + 8 }}>
           <Header title={$t("app.screens.Extras.vibemoji", "VibeMoji")} sub={`${list.length} to choose from`} />
           <LinearGradient colors={skyHero(['#1B2F86', '#0E1838'])} style={s.packHero}>
@@ -193,7 +196,7 @@ export function Trust({ navigation }: any) {
           <Card>
             <Row icon="shield" title={$t("app.screens.Extras.filter_comments", "Filter comments")} sub={$t("app.screens.Extras.comments_with_these_words_are_hidden", "Comments with these words are hidden")} right={<Toggle value={p.commentGuard} onChange={v => st.setPrivacy('commentGuard', v)} label={$t("app.screens.Extras.comment_guard_2", "Comment guard")} />} />
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 }}>{p.guardWords.map(x => <Chip key={x} label={x} icon="close" onPress={() => st.setPrivacy('guardWords', p.guardWords.filter(y => y !== x))} />)}</View>
-            <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Field placeholder={$t("app.screens.Extras.add_a_word", "Add a word")} value={w} onChangeText={setW} /></View><Btn small kind="ink" title={$t("app.screens.Extras.add", "Add")} style={{ marginTop: 6 }} onPress={() => { if (w.trim()) { st.setPrivacy('guardWords', [...p.guardWords, w.trim()]); setW(''); } }} /></View>
+            <FieldRow><View style={{ flex: 1 }}><Field placeholder={$t("app.screens.Extras.add_a_word", "Add a word")} value={w} onChangeText={setW} /></View><Btn small kind="ink" title={$t("app.screens.Extras.add", "Add")} onPress={() => { if (w.trim()) { st.setPrivacy('guardWords', [...p.guardWords, w.trim()]); setW(''); } }} /></FieldRow>
             <CommentReviewRows navigation={navigation} show={show} />
           </Card>
         </CollapsibleSection>
@@ -326,14 +329,17 @@ function AppearanceCard() {
 }
 /** Owner 21 Dec looks: icon weight, corner style, colour-safe colours. Each shows only when its switch is on; the app restarts once. */
 function LookPack({ a, save }: { a: any; save: (n: any) => void }) {
-  const ic = useSwitch('lookIcons'), co = useSwitch('lookCorners'), cs = useSwitch('lookColourSafe'), rd = useSwitch('lookReading'), sh = useSwitch('lookShare');
+  const ic = useSwitch('lookIcons'), co = useSwitch('lookCorners'), cs = useSwitch('lookColourSafe'), rd = useSwitch('lookReading'), sh = useSwitch('lookShare'); const dn = useSwitch('lookDensity');   // UX lane 1: Comfortable (today) or Compact spacing
   const [paste, setPaste] = useState(''); const [bad, setBad] = useState(false);
-  if (!ic && !co && !cs && !rd && !sh) return null;
+  if (!ic && !co && !cs && !rd && !sh && !dn) return null;
   return <View style={{ marginTop: 12, gap: 10 }}>
+    {dn ? <View><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 }}><Text style={T.small}>{$t("app.screens.Extras.density", "Spacing")}</Text><NewMark id="lookDensity" /></View>
+      <Choices options={[{ key: 'comfortable', label: $t("app.screens.Extras.density_comfortable", "Comfortable") }, { key: 'compact', label: $t("app.screens.Extras.density_compact", "Compact") }]} value={a.density ?? 'comfortable'} onChange={(v: string) => save({ ...a, density: v === 'compact' ? 'compact' : undefined })} />
+      <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Extras.density_sub", "Compact fits more on each screen. The app restarts once to apply it.")}</Text></View> : null}
     {rd ? <Row title={$t("app.screens.Extras.reading_look", "Reading look: roomier lines for long posts")} right={<Toggle label={$t("app.screens.Extras.reading_look", "Reading look: roomier lines for long posts")} value={a.reading === true} onChange={(v: boolean) => save({ ...a, reading: v })} />} /> : null}
     {sh ? <View style={{ gap: 6 }}><Text style={T.small}>{$t("app.screens.Extras.look_code", "My look code, for a friend to paste")}</Text><Text selectable style={[T.body, { color: C.ink }]}>{lookCode(a)}</Text>
-      <TextInput value={paste} onChangeText={x => { setPaste(x); setBad(false); }} placeholder={$t("app.screens.Extras.paste_code", "Paste a look code")} placeholderTextColor={C.inkSoft} accessibilityLabel={$t("app.screens.Extras.paste_code", "Paste a look code")} style={{ minHeight: 44, borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, color: C.ink }} />
-      {paste ? <Btn small title={$t("app.screens.Extras.use_code", "Use this look")} onPress={() => { const n = readLookCode(paste); if (n) save(n); else setBad(true); }} /> : null}
+      <TextInput value={paste} onChangeText={x => { setPaste(x); setBad(false); }} placeholder={$t("app.screens.Extras.paste_code", "Paste a look code")} placeholderTextColor={C.inkSoft} accessibilityLabel={$t("app.screens.Extras.paste_code", "Paste a look code")} style={{ minHeight: 44, paddingVertical: 0, borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, color: C.ink }} />
+      {paste ? <Btn small title={$t("app.screens.Extras.use_code", "Use this look")} onPress={() => { const n = readLookCode(paste); if (n) save({ ...a, ...n }); else setBad(true); }} /> : null}
       {bad ? <Text style={[T.small, { color: C.danger }]}>{$t("app.screens.Extras.bad_code", "That code isn't a look code. Check it and paste again.")}</Text> : null}</View> : null}
     {ic ? <View><Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.Extras.icon_weight", "Icon weight")}</Text>
       <Choices options={[{ key: 'thin', label: $t("app.screens.Extras.thin", "Thin") }, { key: 'regular', label: $t("app.screens.Extras.regular", "Regular") }, { key: 'bold', label: $t("app.screens.Extras.bold", "Bold") }]} value={a.icons ?? 'regular'} onChange={(v: string) => save({ ...a, icons: v })} /></View> : null}
@@ -381,6 +387,7 @@ function SettingsHubFull({ navigation }: any) {
     <Screen>
       <Mo motionKey="both.r72_shared_language_switch_crossfade" trigger={strings}>{/* redesign 19 Dec (page D-settings): the sky header, as on Settings and Pings */}<SkyTop title={$t("app.screens.Extras.settings", "Settings")} sub={$t("app.screens.Extras.everything_in_one_place", "Everything, in one place")} h={210}><HubMe /></SkyTop></Mo>
       <SyncCard navigation={navigation} />
+      <PlanRow navigation={navigation} />
       <SettingsFinder navigation={navigation} side="glow" />
       <MoreTools />
       {(feats as any).vibeControl === true ? <Card style={{ marginBottom: 12 }}><Row icon="spark" title={$t("app.screens.Extras.full_settings_list", "Full settings list")} sub={$t("app.screens.Extras.vibecontrol_sub", "Every setting of yours, in one place")} onPress={() => navigation.navigate('VibeControl')} /></Card> : null}
@@ -440,7 +447,7 @@ function SettingsHubFull({ navigation }: any) {
         {keep('Timers') ? <Row icon="clock" tint={C.pink} title="Timers" sub="Focus and study sessions, weekly summary" onPress={() => navigation.navigate('Timers')} /> : null}
         {keep('Notes') ? <Row icon="text" tint={C.tangerine} title="Notes" sub="Quick notes, saved links, private notes" onPress={() => navigation.navigate('Notes')} /> : null}
         {(feats as any)?.flashcards === true ? <Row icon="book" tint={C.violet} title={$t("app.screens.StudyCards.title", "Study cards")} sub={$t("app.screens.StudyCards.sub", "Only you see them")} onPress={() => navigation.navigate('StudyCards')} /> : null}
-        {keep('PrivateChatSettings') ? <Row icon="lock" tint={C.pink} title="Private chats" sub="PIN for locked chats, hide them, no previews" onPress={() => navigation.navigate('PrivateChatSettings')} /> : null}
+        {keep('PrivateChatSettings') ? <Row icon="lock" tint={C.pink} title={$t("app.screens.Extras.private_chats", "Private chats")} sub={$t("app.screens.Extras.pin_for_locked_chats_hide_them_no_previe", "PIN for locked chats, hide them, no previews")} onPress={() => navigation.navigate('PrivateChatSettings')} /> : null}
         {keep('CreatorInsights') ? <Row icon="chart" tint={C.pink} title={$t("app.screens.Extras.creator_insights", "Creator insights")} sub={$t("app.screens.Extras.views_engagement_followers_earnings", "Views, engagement, followers, earnings")} onPress={() => navigation.navigate('CreatorInsights')} /> : null}
         {keep('BlinkArchive') ? <Row icon="archive" tint={C.tangerine} title={$t("app.screens.Extras.blink_archive_highlights", "Blinkvault & glints")} sub={$t("app.screens.Extras.expired_blinks_profile_highlights_sticke", "Expired Blinks, profile glints, stickers")} onPress={() => navigation.navigate('BlinkArchive')} /> : null}
         {keep('Copyright') ? <Row icon="flag" tint={C.danger} title={$t("app.screens.Extras.copyright", "Copyright")} sub={$t("app.screens.Extras.file_a_notice_or_answer_one_about_your_p", "File a notice or answer one about your post")} onPress={() => navigation.navigate('Copyright')} /> : null}
@@ -456,7 +463,7 @@ function SettingsHubFull({ navigation }: any) {
         {keep('FeedPrefs') ? <Row icon="spark" tint={C.violet} title={$t("app.screens.Extras.stream_preferences", "Stream preferences")} sub={$t("app.screens.Extras.interests_dial_hidden_posts_search_histo", "Interests, dial, hidden posts, search history")} onPress={() => navigation.navigate('FeedPrefs')} /> : null}
         {keep('AdPreferences') ? <Row icon="shop" tint={C.violet} title={$t("app.screens.Extras.ad_preferences", "Ad preferences")} sub={$t("app.screens.Extras.personalised_ads_hide_report", "Personalised ads, hide & report")} onPress={() => navigation.navigate('AdPreferences')} /> : null}
         {(feats as any)?.inviteAttribution === true && keep('InviteLink') ? <Row icon="users" tint={C.violet} title={$t('app.screens.InviteLink.title', 'Invite friends')} sub={$t('app.screens.InviteLink.sub', 'Your own link and code')} onPress={() => navigation.navigate('InviteLink')} /> : null}
-        <NewPartsRow navigation={navigation} /><DeletedRow navigation={navigation} /><LinksRow navigation={navigation} />
+        <WhatsNewRow navigation={navigation} /><NewPartsRow navigation={navigation} /><DeletedRow navigation={navigation} /><LinksRow navigation={navigation} />
         {keep('PostArchive') ? <Row icon="eye" tint={C.violet} title={$t("app.screens.Extras.archive", "Archive")} sub={$t("app.screens.Extras.drops_only_you_can_see", "Drops only you can see")} onPress={() => navigation.navigate('PostArchive')} /> : null}
         {keep('PrivacyCheckup') ? <Row icon="shield" tint={C.violet} title={$t("app.screens.Extras.privacy_safety_checkup", "Privacy & safety checkup")} sub={$t("app.screens.Extras.quick_checks_for_glow_and_hush_one_tap_t", "Quick checks for Glow and Hush, one tap to fix")} onPress={() => navigation.navigate('PrivacyCheckup')} /> : null}
         {keep('Recall') ? <Row icon="clock" tint={C.violet} title={$t("app.screens.Extras.recall", "Recall")} sub={$t("app.screens.Extras.drops_you_viewed_recently", "Drops you viewed recently")} onPress={() => navigation.navigate('Recall')} /> : null}
@@ -471,6 +478,13 @@ function SettingsHubFull({ navigation }: any) {
     </Screen>
   );
 }
+/** Owner 25 Dec: the plans were four taps away. One row at the top of Settings, only while plans are on sale here. */
+function PlanRow({ navigation }: any) {
+  const shown = usePayShown('subscription'), on = useConfig(s => s.cfg.features.money === true && s.cfg.features.subscriptions === true);
+  if (!shown || !on) return null;
+  return <Card style={{ marginBottom: S.lg }}><Row icon="star" title={$t('app.screens.Extras.plans', 'Plans')} sub={$t('app.screens.Extras.plans_sub', 'See every plan, what it opens and its price')} onPress={() => navigation.navigate('BackstagePass')} />
+    <Row icon="cash" title={$t('app.screens.Money2.my_payments', 'My payments')} sub={$t('app.screens.Extras.payments_sub', 'Finish a payment, see receipts')} onPress={() => navigation.navigate('Payments')} /></Card>;
+}
 function SyncCard({ navigation }: any) {
   const ss = useSession(); const on = ss.mode === 'online';
   return (
@@ -478,7 +492,7 @@ function SyncCard({ navigation }: any) {
       <Row icon={on ? 'globe' : 'eye'} tint={on ? noGreen('#0D795C') : C.tangerine} title={on ? signedInLabel(ss.accounts.find(a => a.id === ss.activeId)?.handle, ss.email) : 'Signed out'} sub={on ? `${__DEV__ ? ss.apiUrl + ' · ' : ''}${ss.lastSync ? 'synced ' + new Date(ss.lastSync).toLocaleTimeString('en-IN') : 'not synced'}${ss.error ? ' · ' + ss.error : ''}` : 'Sign in to see your account.'} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {on ? <Btn small kind="ghost" icon="undo" title={$t("app.screens.Extras.sync_now", "Sync now")} onPress={() => refresh()} style={{ flex: 1 }} /> : null}
-        {on ? null : <Btn small kind="prism" title="Sign in" onPress={() => navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] })} style={{ flex: 1 }} />}
+        {on ? null : <Btn small kind="prism" title={$t("app.screens.Extras.sign_in", "Sign in")} onPress={() => navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] })} style={{ flex: 1 }} />}
       </View>
     </Card>
   );
@@ -486,7 +500,7 @@ function SyncCard({ navigation }: any) {
 /** Last on the page, so nobody hits it on the way to a setting. */
 function SignOutButton({ navigation }: any) {
   const on = useSession(x => x.mode === 'online'); if (!on) return null;
-  return <Btn kind="danger" title="Sign out" style={{ marginTop: S.lg }} onPress={async () => { if (!(await maySignOut())) return; await signOut(); if (useSession.getState().activeId) return navigation.reset({ index: 0, routes: [{ name: 'Main' }] }); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] }); }} />;
+  return <Btn kind="danger" title={$t("app.screens.Extras.sign_out", "Sign out")} style={{ marginTop: S.lg }} onPress={async () => { if (!(await maySignOut())) return; await signOut(); if (useSession.getState().activeId) return navigation.reset({ index: 0, routes: [{ name: 'Main' }] }); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] }); }} />;
 }
 export const SETTINGS_SECTIONS = SET_SECTIONS.map(s => s.key);
 

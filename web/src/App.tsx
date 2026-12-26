@@ -17,11 +17,13 @@ import { plannerOn } from './planModel';
 import { useRoute } from './router';
 import { mayOpen } from './roleMenu';
 import { Learn } from './learn';
-import { SiteBanner, SiteFooter, SiteMaker, SiteMenu, useSiteLook } from './siteLook';
+import { SiteBanner, SiteFooter, SiteLangPick, SiteMaker, SiteMenu, useSiteLook } from './siteLook';
+import { navKey, pickedLang, sayWeb } from './siteLookModel';
 import { adLibraryOn, measureOn } from './measureModel';
 import { portalOn } from './portalModel';
 import { aiOn } from './aiModel';
-import { applyMotion, watchScroll } from './motion/runtime';
+import { applyMotion, browserEnv, watchScroll } from './motion/runtime';
+import { applyEffects, type Def as EffectDef } from './effects';   // effects engine (effectsEngine OFF): only the places admin assigned
 import { learnOn } from './learnModel';
 import { looksOn } from './looksModel';
 import { useAppliedLook } from './looks';
@@ -35,6 +37,7 @@ import { ErrorBox, Loading, useLoad, setAlertLogo } from './ui';
 import { Developers, DevShell } from './devPage';
 import { devOn, devPart, onDevSite } from './devModel';
 import { grouped, type Item } from './navGroups';
+import { fiveParts, simpleOn } from './simpleModel';
 import { ModePick } from './looks';
 import { AccountSwitcher, Analytics, Compose, HushLanding, Installs, OrgPage, Preview, forgetCurrent, rememberCurrent } from './extra';
 import {
@@ -59,6 +62,8 @@ const MyWeek = lazy(() => import('./same').then(m => ({ default: m.MyWeek })));
 const Notices = lazy(() => import('./same').then(m => ({ default: m.Notices })));
 const EasyAd = lazy(() => import('./shop').then(m => ({ default: m.EasyAd })));
 import { WebPromo } from './webPromo';
+import { StatusPage } from './statusPage';
+import { remember, remembered } from './statusModel';
 
 // Vibe Reach spec §05 navigation (owner 28 Nov); secondary pages are linked under 'More'.
 const NAV = [['/', 'Overview'], ['/campaigns', 'Campaigns'], ['/create', 'Create'], ['/library', 'Creatives'], ['/audiences', 'Audiences'], ['/leads', 'Leads'], ['/analytics', 'Reports'], ['/billing', 'Billing'], ['/team', 'Team'], ['/settings', 'Settings'], ['/support', 'Helpdesk']] as const;
@@ -69,8 +74,10 @@ export default function App() {
   const [tok, setTok] = useState(getToken);
   useEffect(() => { const f = () => setTok(getToken()); addEventListener('vl-auth', f); return () => removeEventListener('vl-auth', f); }, []);
   const route = useRoute();
-  useEffect(() => { watchScroll(); api<Parameters<typeof applyMotion>[0] & NonNullable<Parameters<typeof applySkyline>[0]>>('/app-config').then(c => { applyButtons(c as Parameters<typeof applyButtons>[0]); return c; }).then(c => { applyMotion(c); applySkyline(c); }).catch(() => undefined); }, [tok]);   // R72: motions the admin switched on (all OFF by default)
+  useEffect(() => { watchScroll(); api<Parameters<typeof applyMotion>[0] & NonNullable<Parameters<typeof applySkyline>[0]>>('/app-config').then(c => { applyButtons(c as Parameters<typeof applyButtons>[0]); return c; }).then(c => { void applyEffects(c, ids => api<{ defs: Record<string, EffectDef> }>(`/effects/defs?ids=${encodeURIComponent(ids.join(','))}`).then(r => r.defs), browserEnv()); return c; }).then(c => { applyMotion(c); applySkyline(c); }).catch(() => undefined); }, [tok]);   // R72: motions the admin switched on (all OFF by default)
   const boot = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').catch(() => null), []);
+  useEffect(() => { remember(boot.data?.features, localStorage); }, [boot.data]);      // statusPage (OFF): kept for the moment the server can't be asked
+  if (route === '/status' && !boot.loading && (boot.data ? boot.data.features?.statusPage === true : remembered(localStorage))) return <main id="main"><StatusPage /></main>;
   if (route.startsWith('/hush') && !boot.loading && pageOn(boot.data?.features, 'adworks.hushLanding')) return <HushLanding />;   // separate Hush business landing (no ads)
   return tok ? <Workspace key={tok} /> : <><SignIn /><div className="page narrow"><Grievance signedOut /></div><div className="page narrow"><ModePick cfg={boot.data} /></div><div className="page narrow"><WebPromo place="signin" /></div></>;   // r.3(2): also for people with no account
 }
@@ -156,6 +163,8 @@ function Workspace() {
     else body = <><Dashboard adv={adv} /><div className="page"><WebPromo place="adsmgr" /></div></>;
   }
   const site = useSiteLook();   // C/79
+  const lang = f?.webLanguages === true ? pickedLang(site, localStorage) : 'en';   // webLanguages (OFF): staff-typed words only
+  useEffect(() => { if (lang !== 'en') document.documentElement.lang = lang; }, [lang]);
   body = <Keeping.Provider value={autosaveOn(cfg.data?.features) ? me.data?.handle ?? null : null}><SiteBanner look={site} /><Suspense fallback={<Loading rows={4} label="Loading" />}>{body}</Suspense><SiteFooter look={site} /></Keeping.Provider>;
   // owner 15 Dec, point 67: the developer website has its own frame, so it also opens while the Ads Manager is switched off (bizApi, OFF)
   if (onDevSite(route, location.hostname) && (cfg.loading || devOn(f))) return <DevShell cfg={cfg.data} part={devPart(route, f)} f={f} business={acc.data?.businessName} signOut={signOut}>
@@ -171,12 +180,15 @@ function Workspace() {
         {acc.data && <span className="muted small biz">{acc.data.businessName}{(() => { const id = advertiserId(cfg.data?.features, me.data?.shortId); return id ? <> · <span className="mono" aria-label={`Advertiser ID ${id.split('').join(' ')}`}>ID {id}</span></> : null; })()}{showSeal(cfg.data?.features, (acc.data as TrustAccount).trustedBusiness) && <> <TrustedSeal /></>}</span>}
         {me.data && <span className="top-switch"><AccountSwitcher current={me.data.handle} /></span>}
         <ModePick cfg={cfg.data} />
-        <button className="btn btn--link" onClick={signOut}>Sign out</button>
+        {f?.webLanguages === true ? <SiteLangPick look={site} lang={lang} /> : null}
+        <button className="btn btn--link" onClick={signOut}>{sayWeb(site, lang, 'web.signOut', 'Sign out')}</button>
       </header>
       <nav id="nav" className={`side${menu ? ' open' : ''}`} aria-label="Ads Manager">
         {ent.data && <a href="#/company" aria-current={active === '/company' ? 'page' : undefined} onClick={() => setMenu(false)}>Company</a>}
-        {!limited && grouped(([...NAV, ...(trust || advType ? [['/trustcheck', 'Trustcheck'] as const] : []), ...(rajiHelp ? [['/raji', 'Ask RAJI'] as const] : []), ...(ai ? [['/ai', 'Ad suggestions'] as const] : []), ...(f?.adsManagerPlan === true && (payShown(cfg.data, 'subscription') || (plan.data?.why === 'plan' && plan.data.open)) ? [['/plan', 'Plan'] as const] : []), ...(same(f, 'bizWeek') ? [['/week', 'My week'] as const] : []), ...(same(f) ? [['/notifications', 'Notifications'] as const] : []), ...(f?.siteCheck === true ? [['/website-check', 'Check my website'] as const] : []), ...(f?.adPictures === true ? [['/ad-pictures', 'Ad pictures'] as const] : []), ...(devOn(f) ? [['/developers', 'Developers'] as const] : []), ...(measure ? [['/measure', 'Website tracking'] as const] : []), ...(abTests ? [['/ab-tests', 'A/B tests'] as const] : []), ...(planner ? [['/planner', 'Planner'] as const] : []), ...(appeals ? [['/policy', 'Ad policy'] as const] : []), ...(adLib ? [['/ad-library', 'Ad Library'] as const] : []), ...(learn ? [['/learn', 'Learn'] as const] : []), ...MORE.filter(([p]) => forms || p !== '/forms')] as Item[]).filter(([p]) => (!PAGE_KEYS[p] || pageOn(f, PAGE_KEYS[p])) && mayOpen(acc.data?.can, p))).map(([name, xs]) => <div key={name} className="side__group" role={name ? 'group' : undefined} aria-label={name || undefined}>
-          {name ? <span className="side__name" aria-hidden="true">{name}</span> : null}{xs.map(([p, l]) => <a key={p} href={`#${p}`} aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}</div>)}
+        {!limited && (simpleOn(f) ? fiveParts : grouped)(([...NAV, ...(trust || advType ? [['/trustcheck', 'Trustcheck'] as const] : []), ...(rajiHelp ? [['/raji', 'Ask RAJI'] as const] : []), ...(ai ? [['/ai', 'Ad suggestions'] as const] : []), ...(f?.adsManagerPlan === true && (payShown(cfg.data, 'subscription') || (plan.data?.why === 'plan' && plan.data.open)) ? [['/plan', 'Plan'] as const] : []), ...(same(f, 'bizWeek') ? [['/week', 'My week'] as const] : []), ...(same(f) ? [['/notifications', 'Notifications'] as const] : []), ...(f?.siteCheck === true ? [['/website-check', 'Check my website'] as const] : []), ...(f?.adPictures === true ? [['/ad-pictures', 'Ad pictures'] as const] : []), ...(devOn(f) ? [['/developers', 'Developers'] as const] : []), ...(measure ? [['/measure', 'Website tracking'] as const] : []), ...(abTests ? [['/ab-tests', 'A/B tests'] as const] : []), ...(planner ? [['/planner', 'Planner'] as const] : []), ...(appeals ? [['/policy', 'Ad policy'] as const] : []), ...(adLib ? [['/ad-library', 'Ad Library'] as const] : []), ...(learn ? [['/learn', 'Learn'] as const] : []), ...MORE.filter(([p]) => forms || p !== '/forms')] as Item[]).filter(([p]) => (!PAGE_KEYS[p] || pageOn(f, PAGE_KEYS[p])) && mayOpen(acc.data?.can, p))).map(([name, xs]) => {
+          const links = xs.map(([p, l]) => <a key={p} href={`#${p}`} aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{sayWeb(site, lang, navKey(p), l)}</a>);
+          if (simpleOn(f)) return xs.length === 1 ? <div key={name}>{links}</div> : <details key={`${name}${xs.some(x => x[0] === active)}`} className="side__fold" open={xs.some(x => x[0] === active)}><summary>{name}</summary>{links}</details>;
+          return <div key={name} className="side__group" role={name ? 'group' : undefined} aria-label={name || undefined}>{name ? <span className="side__name" aria-hidden="true">{name}</span> : null}{links}</div>; })}
         {me.data && <div className="nav-switch"><ModePick cfg={cfg.data} /><AccountSwitcher current={me.data.handle} /></div>}   {/* phones: the business switch lives in the menu (vibeloop3 360 check) */}
         <SiteMenu look={site} />
       </nav>

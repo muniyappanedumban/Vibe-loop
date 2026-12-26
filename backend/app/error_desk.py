@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from . import models as M, observability as O
+from . import models as M
 from .db import get_db
 from .kvutil import kv_lock
 from .perms import perm
@@ -93,3 +93,6 @@ def health_board(days: int = Query(7, ge=2, le=30), a: M.User = Depends(perm("op
                       for k, rows in history(db).items() for h in rows if (h.get("at") or 0) >= since), key=lambda h: -(h["at"] or 0))[:100]
     return {"days": span, "areas": sorted(out, key=lambda x: (not x["rising"], -x["total"])), "changes": changes, "asOf": now,
             "note": "Counts of kept faults per area and day. Rising: the last day is over twice the days before (and over 2). Changes are listed, not blamed."}
+
+
+from . import observability as O  # noqa: E402  last: observability takes this router while it loads, so whoever imports the error desk first needs the router to be there already

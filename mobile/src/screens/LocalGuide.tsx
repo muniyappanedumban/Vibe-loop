@@ -10,6 +10,7 @@ import { Btn, Card, Chip, Header, LoadState, Row, Screen, Section, useToast } fr
 import { call } from '../lib/api';
 import { openLinkSafely } from '../lib/linkSafety';
 import { Side, useTravelOn } from '../lib/travel';
+import { TravelOff } from '../components/TravelOff';
 import { minutes } from '../lib/tripRoute';
 import { Fact, LocalPage, LocalStates, bySeason, clock, gateNow, indiaMinutes, monthLine, priceLine } from '../lib/localGuide';
 
@@ -42,7 +43,7 @@ export function LocalGuide({ route, navigation }: any) {
     try { const L = require('expo-location'); const p = await askPlace(L); if (!p.granted) { show($t(K + 'no_perm', "Location is off for LoopVib. Choose your state instead."), 'err'); return; }
       const c = await L.getCurrentPositionAsync({ accuracy: L.Accuracy.Balanced }); go({ lat: +c.coords.latitude.toFixed(3), lng: +c.coords.longitude.toFixed(3) });
     } catch { show($t(K + 'no_fix', "Couldn't find your place. Choose your state instead."), 'err'); } finally { setBusy(false); } };
-  if (!open) return <Screen><Header title={$t(K + 'title', "Local guide")} /><Text style={T.small}>{$t(K + 'off', "The local guide isn't available right now.")}</Text></Screen>;
+  if (!open) return <TravelOff of="travelLocal" side={side} title={$t(K + 'title', "Local guide")} words={$t(K + 'off', "The local guide isn't available right now.")} />;
   const any = q !== ''; const items = d ? bySeason(d.items.filter(f => !g || f.group === g), new Date(now.getTime() + 330 * 60_000).getUTCMonth() + 1) : []; const mins = indiaMinutes(now);
   return <View style={{ flex: 1 }}><Screen>
     <Header title={any && d ? d.district?.name ?? d.state.name : $t(K + 'title', "Local guide")} sub={any && d?.district ? d.state.name : $t(K + 'sub', "Food, tickets, timings and rules, checked by our team")} />

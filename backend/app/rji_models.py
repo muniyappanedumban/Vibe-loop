@@ -6,7 +6,7 @@ On the phone the app runs its own model (Qwen 2.5 1.5B, GGUF in /models) and ask
 Nothing here is cached across people; what is sent out is scrubbed as claude_ai.scrub does. A model that fails answers None and the next is tried.
   GET/PUT /admin/rji/models        serverUrl, serverModel, serverOn, externalOn, timeoutSec, byTier (config perm, audited)
   GET     /admin/rji/models/health  pings the server model and lists what it has"""
-import logging, os
+import logging, os, time
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -45,12 +45,19 @@ LICENCES = {"qwen2.5:1.5b-instruct": ("Apache-2.0", True, ""), "qwen2.5:7b": ("A
             "llama3.2:1b": ("Llama 3.2 Community License", True, "Business use allowed; \"Built with Llama\" must be shown."), "llama3.2:3b": ("Llama 3.2 Community License", True, "Business use allowed; \"Built with Llama\" must be shown.")}
 for _k, (_l, _b, _n) in LICENCES.items(): MODELS[_k].update(licence=_l, business=_b, licenceNote=_n)
 
+def canon(model: str) -> str:
+    """One name per model: Ollama's short name (qwen2.5:3b) is the -instruct model of the list (qwen2.5:3b-instruct), and "x" is "x:latest"."""
+    m = (model or "").strip(); m = m if ":" in m else m + ":latest"
+    for c in (m, m.removesuffix(":latest"), m + "-instruct", m.removesuffix(":latest") + "-instruct"):
+        if c in MODELS: return c
+    return m
+
 def may_use(model: str) -> bool:
-    """A model of the checked list whose licence allows business use."""
-    return MODELS.get(model, {}).get("business") is True
+    """A model of the checked list whose licence allows business use (under any of its names)."""
+    return MODELS.get(canon(model), {}).get("business") is True
 
 def must_allow(model: str) -> None:
-    if model not in MODELS: raise HTTPException(422, f"{model}: its licence has not been checked, so it cannot be used. Choose a model of the list.")
+    if canon(model) not in MODELS: raise HTTPException(422, f"{model}: its licence has not been checked, so it cannot be used. Choose a model of the list.")
     if not may_use(model): raise HTTPException(422, f"{model}: its licence does not allow business use.")
 
 def chosen(cfg: dict) -> set[str]:
@@ -129,9 +136,41 @@ def reply_faults(answer: str, plan: dict) -> list[str]:
     if plan["lang"] == "hi-Latn" and sum(w.lower() in HINGLISH for w in words) < 2: out.append("lang")
     return out
 
+NOT_CHAT = ("embed", "moondream", "llava", "vision", "clip", "bakllava", "minicpm-v")      # picture and search-index models cannot hold a talk
+_TAGS: dict = {}      # serverUrl -> (until, [installed names]); asked at most once a minute
+
+def installed(cfg: dict) -> list[str] | None:
+    """The model names the server has (full names, with the tag). None when it can't be asked."""
+    url = cfg["serverUrl"]; hit = _TAGS.get(url)
+    if hit and hit[0] > time.monotonic(): return hit[1]
+    try:
+        import httpx
+        from .paid_ai import url_allowed
+        if not url_allowed(url): return None
+        r = httpx.get(url.rstrip("/") + "/api/tags", timeout=3.0, trust_env=False)
+        names = [m.get("name") for m in (r.json().get("models") or []) if m.get("name")] if r.status_code == 200 else None
+    except Exception: names = None
+    _TAGS[url] = (time.monotonic() + (60 if names is not None else 10), names); return names
+
+def same(a: str, b: str) -> bool: return canon(a) == canon(b)
+
+def usable(cfg: dict, model: str) -> str:
+    """The model asked for when the server has it; else an installed chat model the admin has not disabled (live 26 Dec: the setting named a model
+    the server didn't have, so every question got a 404 and RAJI answered nothing). The admin is warned once per name."""
+    have = installed(cfg)
+    if not have or any(same(h, model) for h in have): return model
+    off = cfg.get("disabledModels") or []
+    alt = next((h for h in have if may_use(h) and not any(w in h.lower() for w in NOT_CHAT) and not any(same(h, o) for o in off)), None)      # never a model whose licence forbids business use
+    if _WARNED.get(model) != (alt or "-"):
+        _WARNED[model] = alt or "-"
+        log.error("ALARM RAJI model %s is not installed on the model server: %s", model, f"using {alt} instead" if alt else f"no installed model may be used, so RAJI answers by rules. Install {model} on the model server")
+    return alt or model
+_WARNED: dict = {}
+
 def _ask(cfg: dict, model: str, system: str, messages: list[dict]) -> str | None:
     from .rji_gateway import run
-    if MODELS.get(model, {}).get("business") is False: log.info("server model not used: its licence does not allow business use"); return None
+    model = usable(cfg, model)
+    if MODELS.get(canon(model), {}).get("business") is False: log.info("server model not used: its licence does not allow business use"); return None
     return run(cfg, model, system, messages, lambda: _call(cfg, model, system, messages))
 
 def _call(cfg: dict, model: str, system: str, messages: list[dict]) -> str | None:
@@ -151,6 +190,7 @@ def server_reply(cfg: dict, messages: list[dict]) -> str | None:
     the real list of app sections, the checks, one retry, then None (the caller's rules answer instead of a wrong reply)."""
     off = cfg.get("disabledModels") or []
     if not cfg["serverOn"] or not cfg["serverModel"] or cfg["serverModel"] in off: return None      # a model the admin disabled never answers
+    t0 = time.monotonic()
     try:
         own = [m["text"] for m in messages if m["from"] == "system"]
         base = (cfg.get("modelByFeature") or {}).get(cfg.get("_feature") or "") or (cfg.get("modelByPlan") or {}).get(cfg.get("_tier") or "") or cfg["serverModel"]
@@ -162,6 +202,7 @@ def server_reply(cfg: dict, messages: list[dict]) -> str | None:
         if plan["lang"] == "ta-Latn": return CANT_READ             # 13 Dec: both free models misread Tamil in English letters; an honest line beats a wrong answer
         system = f'{SYSTEM} Never name an app screen, section, tab or menu: say only that it is in the app. Use no quotation marks. {plan["rule"]}'
         for strict in ("", " Your last answer broke a rule. Name no app section at all, use no quotation marks and no English words, and use only the letters of the language asked for."):
+            if strict and time.monotonic() - t0 > float(cfg["timeoutSec"]) * .75: return None      # the person has waited long enough: the rules answer now
             t = _ask(cfg, model, system + strict, messages)
             if not t: return None
             faults = reply_faults(t, plan)
@@ -199,8 +240,8 @@ def generate(db: Session, u: M.User, tier: str, messages: list[dict], prefer: st
         from .rji_ai import usage, count_use
         quota = int(cfg["serverPerDay"].get(tier) or 0)
         if tier == "staff" or int(usage(db, u.id).get("server") or 0) < quota:      # the admin panel's own jobs go first and have no daily number
-            t, name = _one_at_a_time(db, u, tier, cfg, messages), cfg["serverModel"]
-            if not t and cfg["fallbackModel"] and cfg["fallbackModel"] not in (name, *cfg["disabledModels"]):      # the second free model, once, on the same server
+            t0 = time.monotonic(); t, name = _one_at_a_time(db, u, tier, cfg, messages), cfg["serverModel"]
+            if not t and time.monotonic() - t0 < float(cfg["timeoutSec"]) and cfg["fallbackModel"] and cfg["fallbackModel"] not in (name, *cfg["disabledModels"]):      # the second free model, once, on the same server
                 name = cfg["fallbackModel"]; t = _one_at_a_time(db, u, tier, {**cfg, "serverModel": name, "modelByLang": {}, "modelByFeature": {}, "modelByPlan": {}}, messages)
             if t: count_use(db, u.id, "server"); return {"text": t, "model": name, "source": "server"}
     return None
@@ -289,10 +330,11 @@ def model_rollback(b: RollbackIn, a: M.User = Depends(STAFF), db: Session = Depe
 def phone_model(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """What the app needs to fetch and run the model on the phone itself: one file, its size and checksum, and RAJI's rules. 404 while the admin has
     it off. The server sends nothing to the phone by itself: the app downloads only after the person says yes, and they can delete it any time."""
+    from .ai_stop import switch_off
     from .rji_ai import on_for, settings_of
     cfg = config(db)
     if not on_for(db, u) or not cfg["phoneOn"] or not cfg["phoneModelSha256"]: raise HTTPException(404, "Not available")
-    if settings_of(db, u)["switches"].get("chat", True) is False: raise HTTPException(403, "RAJI chat is off in your RAJI settings")
+    if settings_of(db, u)["switches"].get("chat", True) is False: raise switch_off("chat", "RAJI chat is off in your RAJI settings")
     return {"name": cfg["phoneModelName"] or "RAJI on this phone", "url": cfg["phoneModelUrl"], "sizeMb": cfg["phoneModelMb"], "sha256": cfg["phoneModelSha256"],
             "minRamGb": cfg["phoneMinRamGb"], "wifiOnly": cfg["phoneWifiOnly"], "system": SYSTEM, "maxTokens": min(int(cfg["maxTokens"]), 400),
             "note": "Free. Runs on this phone, works with no internet, and what you ask it never leaves the phone. It can chat; it cannot send, post or pay."}
@@ -308,7 +350,9 @@ def health(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
         r = httpx.get(cfg["serverUrl"].rstrip("/") + "/api/tags", timeout=3.0, trust_env=False)
         if r.status_code == 200:
             out["reachable"] = True; out["models"] = [m.get("name") for m in r.json().get("models") or []]
-            out["hasModel"] = any((m or "").split(":")[0] == cfg["serverModel"].split(":")[0] for m in out["models"])
+            out["hasModel"] = any(same(m or "", cfg["serverModel"]) for m in out["models"])      # the full name: qwen2.5:3b is not qwen2.5:1.5b-instruct
+            _TAGS.pop(cfg["serverUrl"], None); out["using"] = usable(cfg, cfg["serverModel"])
+            if not out["hasModel"]: out["warning"] = f'{cfg["serverModel"]} is not installed on the model server. RAJI uses {out["using"]} until you install it or choose another.' if out["using"] != cfg["serverModel"] else f'{cfg["serverModel"]} is not installed and no installed model may be used for business: RAJI answers by rules only. Install {cfg["serverModel"]} on the model server.'
     except Exception as e: out["error"] = type(e).__name__
     try:
         from . import claude_ai

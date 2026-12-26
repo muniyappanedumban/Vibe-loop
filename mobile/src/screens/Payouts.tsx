@@ -20,6 +20,7 @@ import { useSocial, compact } from '../store/useSocial';
 import { VibeMoji } from '../components/VibeMoji';
 import { ago, money, DAY } from '../lib/util';
 import { online, call, useSession } from '../lib/api';
+import { SyncEmpty } from '../components/SyncEmpty';
 import { mayCashOut, mayPublish } from '../lib/askPerson';
 import { thisPhone } from '../lib/thisPhone';
 import { switchModule } from '../components/ModuleSwitch';
@@ -35,7 +36,7 @@ function SignButton({ title, onSigned, disabled }: { title: string; onSigned: ()
     <Pressable disabled={disabled} delayLongPress={900} onPressIn={() => setHolding(true)} onPressOut={() => setHolding(false)} onLongPress={() => { setHolding(false); onSigned(); }} accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ disabled: !!disabled }} style={{ opacity: disabled && !skyOn ? 0.4 : 1 }}>
       <LinearGradient colors={off ? [C.violetSoft, C.violetSoft] : holding ? ([C.money, C.money]) : (PRISM as any)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.sign}>
         <Icon name="fingerprint" color={ink} size={22} />
-        <Text style={{ color: ink, fontWeight: '700', fontSize: vfs(15) }}>{holding ? 'Keep holding…' : title}</Text>
+        <Text style={{ flexShrink: 1, color: ink, fontWeight: '700', fontSize: vfs(15) }}>{holding ? 'Keep holding…' : title}</Text>
       </LinearGradient>
     </Pressable>
   );
@@ -50,7 +51,7 @@ export function ReleaseGate({ navigation, route }: any) {
   const { toast, show } = useToast(); const loopsOn = useFeature('loops');
   const bioPublish = useSwitch('publishBiometric');
   if (!loopsOn) return <Screen><Header title={$t("app.screens.Payouts.release_gate", "Release gate")} /><NotReady always feature={$t("app.screens.Payouts.release_gate", "Release gate")} why={$t("app.screens.Payouts.loops_off", "Loops are turned off right now.")} /></Screen>;   // features.loops (ON, admin)
-  if (!l) return null;
+  if (!l) return <Screen><Header title={$t("app.screens.Payouts.release_gate", "Release gate")} /><SyncEmpty empty={$t("app.screens.Loops.loop_not_found", "Loop not found")} /></Screen>;      // never a blank page
   const sc = loopScore(l); const passes = sc !== null && sc >= l.minScore;
   const synth = l.drafts.some(d => d.synthetic);
   const allChecked = checks.rights && checks.music && checks.consent && (!synth || checks.synthetic);

@@ -10,13 +10,13 @@ import { useSkyline } from '../theme/skylineHooks';
 import { Mo } from '../lib/motionKit';
 import { Ev, Leaving, useLeave } from '../lib/motionEvent';
 import { usePulled } from '../lib/usePulled';
-import { t as $t } from '../lib/config';
+import { t as $t, useSwitch } from '../lib/config';
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, Linking, ActivityIndicator, Platform } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import * as Clipboard from 'expo-clipboard';
 import { C, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Row, Section, Btn, Field, useToast, Tag } from '../components/UI';
+import { Screen, Header, Card, Row, Section, Btn, Field, ToggleRow, LoadError, useToast, Tag, Chip } from '../components/UI';
 import { call, useSession } from '../lib/api';
 import { Fx, useMotion } from '../lib/motion';
 import { signOut } from '../lib/sync';
@@ -44,7 +44,7 @@ const Loading = ({ err, retry }: { err: string | null; retry: () => void }) => e
 export function SecurityCenter({ navigation }: any) {
   const moTick = useMotion('both.r132_settings_security_tick'); const moEnter = useMotion('both.r132_screen_login_security_enter');   // R132 (OFF until the admin)
   const sky = useSkyline('glow');
-  const sec = useSec(); const [mfa] = useLoad<{ enabled: boolean; recoveryCodesLeft: number; available: boolean }>('/me/2fa'); const pwOn = useConfig(s => (s.cfg.features as any).passwordChange === true); const keysOn = useConfig(s => (s.cfg.features as any).passkeys === true);
+  const sec = useSec(); const [mfa, mfaErr] = useLoad<{ enabled: boolean; recoveryCodesLeft: number; available: boolean }>('/me/2fa'); const pwOn = useConfig(s => (s.cfg.features as any).passwordChange === true); const keysOn = useConfig(s => (s.cfg.features as any).passkeys === true);
   const pinOn = useConfig(s => (s.cfg.features as any).duressPin === true), hasPin = useAppPin(s => !!s.pins); const shared = usePhoneAccounts();
   const rootOn = useConfig(s => (s.cfg.features as any).rootedWarning === true); const [rooted, setRooted] = React.useState<boolean | null>(null);      // L1528
   React.useEffect(() => { if (rootOn) require('../lib/rootCheck').rootedNow().then(setRooted).catch(() => setRooted(null)); }, [rootOn]);
@@ -53,7 +53,7 @@ export function SecurityCenter({ navigation }: any) {
       <Fx on={moEnter} kind="rise"><Header title={$t("app.screens.Security.login_security", "Login & security")} sub={$t("app.screens.Security.keep_your_id_yours", "Keep your @ID yours")} /></Fx>
       {rootOn && rooted ? <Card style={{ marginBottom: 12 }}><Row icon="shield" title={$t("app.screens.Security.rooted_title", "This phone looks rooted or jailbroken")} sub={$t("app.screens.Security.rooted_sub", "Apps on it can read more than usual. Keep two-factor sign-in on and avoid unknown apps.")} /></Card> : null}
       <Card>
-        {sec.twoFactor !== false || mfa?.enabled ? <Row icon="lock" title={$t("app.screens.Security.two_factor_sign_in", "Two-factor sign-in")} sub={mfa ? (mfa.enabled ? `On · ${mfa.recoveryCodesLeft} recovery codes left` : 'Off · add an authenticator app') : '…'}
+        {sec.twoFactor !== false || mfa?.enabled ? <Row icon="lock" title={$t("app.screens.Security.two_factor_sign_in", "Two-factor sign-in")} sub={mfa ? (mfa.enabled ? `On · ${mfa.recoveryCodesLeft} recovery codes left` : 'Off · add an authenticator app') : mfaErr ?? '…'}
           right={mfa ? <Fx on={moTick} kind="pop" changesOnly trigger={mfa.enabled}><Tag label={sky ? (mfa.enabled ? 'On' : 'Off') : mfa.enabled ? 'ON' : 'OFF'} color={mfa.enabled ? noGreen('#0D795C') : C.inkSoft} bg={mfa.enabled ? noGreenSoft(C.mintSoft) : C.line} /></Fx> : undefined} onPress={() => navigation.navigate('TwoFactor')} /> : null}
         {sec.sessionList !== false ? <Row icon="layers" title={$t("app.screens.Security.your_devices", "Your devices")} sub={$t("app.screens.Security.see_where_you_re_signed_in_and_sign_devi", "See where you're signed in and sign devices out")} onPress={() => navigation.navigate('Devices')} /> : null}
         <Row icon="clock" title={$t("app.screens.Security.account_activity", "Account activity")} sub={$t("app.screens.Security.sign_ins_new_devices_and_security_change", "Sign-ins, new devices and security changes")} onPress={() => navigation.navigate('AccountActivity')} />
@@ -143,7 +143,7 @@ export function TwoFactor({ navigation }: any) {
   );
 }
 
-type Ses = { id: string; device: string; ip: string; createdAt: number; lastSeen: number; current: boolean };
+type Ses = { id: string; device: string; ip: string; createdAt: number; lastSeen: number; current: boolean; /** only while trusting a device is offered */ trusted?: boolean };
 export function Devices({ navigation }: any) {
   const { going, leave } = useLeave('hush.r72_hush_safety_privacy_device_logged_out_fade');   // R72 (OFF): another device's row fades after its sign-out
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<{ items: Ses[] }>('/me/sessions'); const [busy, setBusy] = useState(false);
@@ -159,6 +159,8 @@ export function Devices({ navigation }: any) {
     try { await call('DELETE', `/me/sessions/${s.id}`); if (s.current) { await signOut(); navigation.reset({ index: 0, routes: [{ name: useSession.getState().activeId ? 'Main' : 'SignIn' }] }); return; } show(`Signed out ${s.device}`); reload(); }
     catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
+  const trust = async (s: Ses) => { setBusy(true); try { await call('PUT', `/me/sessions/${s.id}/trust`, { trusted: !s.trusted }); show(s.trusted ? $t("app.screens.Security.not_trusted_now", "No longer trusted") : $t("app.screens.Security.trusted_now", "Trusted: it stays signed in when you sign out the others")); reload(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
+  const strangers = async () => { setBusy(true); try { const r = await call<{ revoked: number }>('POST', '/me/sessions/revoke-untrusted'); show($t("app.screens.Security.strangers_out", "Signed out: {n}").replace('{n}', String(r.revoked))); reload(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const others = async () => { setBusy(true); try { const r = await call<any>('POST', '/me/sessions/revoke-others'); show(r.revoked === 1 ? 'Signed out 1 other device' : `Signed out ${r.revoked} other devices`); reload(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   return (
     <View style={{ flex: 1 }}>
@@ -175,6 +177,11 @@ export function Devices({ navigation }: any) {
             <Field label={$t("app.screens.Security.device_name", "Device name (only you see it)")} value={naming.name} maxLength={60} onChangeText={t => setNaming({ ...naming, name: t })} />
             <View style={{ flexDirection: 'row', gap: 8 }}><Btn title={$t("app.screens.Security.save", "Save")} disabled={busy || !naming.name.trim()} onPress={rename} /><Btn kind="ghost" title={$t("app.screens.Security.cancel", "Cancel")} onPress={() => setNaming(null)} /></View>
           </Card> : null}
+          {d.items.some(s => s.trusted !== undefined) ? <Card style={{ marginTop: S.md }}>
+            <Text style={T.small}>{$t("app.screens.Security.trust_what", "Trust the devices you use every day. Then you can sign out all the others with one tap.")}</Text>
+            {d.items.filter(s => s.trusted !== undefined).map(s => <ToggleRow key={s.id} label={s.current ? `${s.device} · ${$t("app.screens.Security.this_one", "this device")}` : s.device} value={!!s.trusted} onChange={() => { if (!busy) trust(s); }} />)}
+            {d.items.some(s => !s.current && !s.trusted) ? <Btn small kind="danger" disabled={busy} title={$t("app.screens.Security.sign_out_strangers", "Sign out devices I don't trust")} onPress={strangers} style={{ marginTop: S.sm }} /> : null}
+          </Card> : null}
           {d.items.filter(s => !s.current).length ? <Btn kind="danger" title={$t("app.screens.Security.sign_out_all_other_devices", "Sign out all other devices")} disabled={busy} onPress={others} style={{ marginTop: S.md }} /> : null}
           <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.Security.don_t_recognise_a_device_sign_it_out_the", "Don't recognise a device? Sign it out, then turn on two-factor sign-in.")}</Text>
         </>)}
@@ -189,9 +196,10 @@ export function Devices({ navigation }: any) {
  *  Compare the code on both screens first: it is that device's own key. */
 function DeviceCheck() {
   const on = useConfig(s => (s.cfg.features as any).e2eeDeviceCheck === true); const { toast, show } = useToast();
-  const [list, setList] = useState<MyDevice[] | null>(null); const [busy, setBusy] = useState(false);
-  const load = useCallback(() => { if (on) myDevices().then(setList).catch(() => setList([])); }, [on]);
+  const [list, setList] = useState<MyDevice[] | null>(null); const [busy, setBusy] = useState(false); const [no, setNo] = useState<string | null>(null);
+  const load = useCallback(() => { if (!on) return; setNo(null); myDevices().then(setList).catch((e: any) => { setList(null); setNo(e?.message ?? $t('app.ux6.load_failed', "Couldn't load this. Try again.")); }); }, [on]);
   useFocusEffect(load);
+  if (on && no) return <Section title={$t("app.screens.Security.encrypted_chats_devices", "Encrypted chats on your devices")}><LoadError msg={no} onRetry={load} /></Section>;
   if (!on || !list) return null;
   const self = list.find(d => d.me); const waiting = list.filter(d => !d.trusted && !d.me);
   const ok = async (d: MyDevice) => { setBusy(true); try { await confirmDevice(d); show($t("app.screens.Security.device_confirmed", "Confirmed: it can read your encrypted chats now")); load(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
@@ -214,18 +222,27 @@ const EV: Record<string, { label: string; icon: any; tint: string }> = {
   '2fa_on': { label: 'Two-factor turned on', icon: 'lock', tint: noGreen('#0D795C') }, '2fa_off': { label: 'Two-factor turned off', icon: 'lock', tint: C.danger },
   '2fa_reset_by_staff': { label: 'Two-factor reset by support', icon: 'lock', tint: C.danger }, recovery_codes_new: { label: 'New recovery codes', icon: 'lock', tint: C.violet },
   session_revoked: { label: 'Device signed out', icon: 'layers', tint: C.inkSoft }, sessions_revoked: { label: 'Devices signed out', icon: 'layers', tint: C.inkSoft },
+  profile_change: { label: 'Profile changed', icon: 'user', tint: C.violet }, settings_change: { label: 'Settings changed', icon: 'layers', tint: C.violet },      // UX gap 14 (activityChanges, OFF)
 };
+/** UX gap 14: what changed, in words (the server sends words only, never the values). */
+const CHANGE = (w: string): string => ({ name: $t('app.screens.Security.ch_name', 'name'), bio: $t('app.screens.Security.ch_bio', 'bio'), photo: $t('app.screens.Security.ch_photo', 'photo'), cover: $t('app.screens.Security.ch_cover', 'cover'),
+  links: $t('app.screens.Security.ch_links', 'links'), place: $t('app.screens.Security.ch_place', 'place'), privacy: $t('app.screens.Security.ch_privacy', 'privacy'), notifications: $t('app.screens.Security.ch_notifications', 'notifications'),
+  language: $t('app.screens.Security.ch_language', 'language'), other: $t('app.screens.Security.ch_other', 'other settings') } as Record<string, string>)[w] ?? w;
+const isChange = (k: string) => k === 'profile_change' || k === 'settings_change';
 export function AccountActivity() {
   const [d, err, reload] = useLoad<{ items: { id: number; at: number; kind: string; detail: string; ip: string }[] }>('/me/security-events');
+  const changesOn = useSwitch('activityChanges'); const [only, setOnly] = useState<'all' | 'signin' | 'change'>('all');
+  const shown = (d?.items ?? []).filter(e => !changesOn || only === 'all' || (only === 'change' ? isChange(e.kind) : !isChange(e.kind)));
   const sky = useSkyline('glow');   // Skyline ON: the warm tint is a Skyline warm tone (the old tangerine went dark on the navy tile)
   const tintOf = (t: string) => (sky ? (t === C.tangerine ? sky.c.warm[0] : t === C.inkSoft ? sky.c.inkSoft : t === C.danger ? sky.c.danger : t === C.violet ? sky.c.accent : t) : t);
   return (
     <Screen>
-      <Header title={$t("app.screens.Security.account_activity", "Account activity")} sub={$t("app.screens.Security.last_50_security_events", "Last 50 security events")} />
+      <Header title={$t("app.screens.Security.account_activity", "Account activity")} sub={changesOn ? $t('app.screens.Security.activity_sub_changes', 'Sign-ins and changes to your account') : $t("app.screens.Security.last_50_security_events", "Last 50 security events")} />
+      {changesOn ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.sm }}>{([['all', $t('app.screens.Security.f_all', 'All')], ['signin', $t('app.screens.Security.f_signin', 'Sign-ins and safety')], ['change', $t('app.screens.Security.f_change', 'Changes')]] as const).map(([k, l]) => <Chip key={k} label={l} active={only === k} onPress={() => setOnly(k)} />)}</View> : null}
       {!d ? <Loading err={err} retry={reload} /> : (
         <Card>
-          <Mo motionKey="both.r72_shared_activity_timeline_dots">{d.items.map(e => { const k = EV[e.kind] ?? { label: e.kind, icon: 'clock', tint: C.inkSoft }; return <Row key={e.id} icon={k.icon} tint={tintOf(k.tint)} title={k.label} sub={[e.detail, e.ip, ago(e.at)].filter(Boolean).join(' · ')} />; })}</Mo>
-          {!d.items.length ? <Text style={T.small}>{$t("app.screens.Security.nothing_yet", "Nothing yet.")}</Text> : null}
+          <Mo motionKey="both.r72_shared_activity_timeline_dots">{shown.map(e => { const k = EV[e.kind] ?? { label: e.kind, icon: 'clock', tint: C.inkSoft }; const what = isChange(e.kind) ? e.detail.split(',').filter(Boolean).map(CHANGE).join(', ') : e.detail; return <Row key={e.id} icon={k.icon} tint={tintOf(k.tint)} title={e.kind === 'profile_change' ? $t('app.screens.Security.ev_profile_change', 'Profile changed') : e.kind === 'settings_change' ? $t('app.screens.Security.ev_settings_change', 'Settings changed') : k.label} sub={[what, e.ip, ago(e.at)].filter(Boolean).join(' · ')} />; })}</Mo>
+          {!shown.length ? <Text style={T.small}>{$t("app.screens.Security.nothing_yet", "Nothing yet.")}</Text> : null}
         </Card>)}
     </Screen>
   );
@@ -234,8 +251,9 @@ export function AccountActivity() {
 
 /** R163 two-step PIN (features.twoStepPin, OFF): six digits asked after the password on a new sign-in. Setting and removing need the password. */
 function TwoStepPin() {
-  const { toast, show } = useToast(); const [st, , reload] = useLoad<{ available: boolean; on: boolean }>('/me/two-step-pin');
+  const { toast, show } = useToast(); const [st, noSt, reload] = useLoad<{ available: boolean; on: boolean }>('/me/two-step-pin'); const offered = useConfig(c => (c.cfg.features as any).twoStepPin === true);
   const [pin, setPin] = useState(''); const [pw, setPw] = useState(''); const [busy, setBusy] = useState(false); const [codes, setCodes] = useState<string[] | null>(null);
+  if (!st && noSt && offered) return <Section title={$t("app.screens.Security.two_step_pin", "Two-step PIN")}><Loading err={noSt} retry={reload} /></Section>;
   if (!st || (!st.available && !st.on)) return null;
   const go = async (method: 'PUT' | 'DELETE') => {
     setBusy(true);

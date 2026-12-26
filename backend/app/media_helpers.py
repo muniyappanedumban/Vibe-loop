@@ -47,7 +47,7 @@ def thumbnails(mid: str, u: M.User = Depends(write_limit("insights")), db: Sessi
     mf = db.get(M.MediaFile, mid.split(".")[0][:40])
     if not mf or mf.owner_id != u.id or mf.kind != "video": raise HTTPException(404, "Video not found")
     key = f"{u.id}:{mf.id}"
-    if (r := db.get(M.KV, (NS, key))) and r.value: return r.value
+    if (r := db.get(M.KV, (NS, key))) and r.value: return _shown(db, r.value, u)
     from . import render as R
     import time
     from sqlalchemy.exc import IntegrityError
@@ -63,6 +63,12 @@ def thumbnails(mid: str, u: M.User = Depends(write_limit("insights")), db: Sessi
     try: return _run(db, u, mf, key, R, time.monotonic() + BUDGET)
     finally:
         db.query(M.KV).filter(M.KV.ns == BUSY, M.KV.key == u.id).delete(synchronize_session=False); db.commit()
+
+
+def _shown(db: Session, res: dict, u: M.User) -> dict:
+    """With the author's links: one that was the cover of a video for some people, or was the cover before, no longer opens by its plain address."""
+    from .media_scope import views
+    return {**res, "view": views(db, [c.get("url") for c in res.get("candidates", [])], u.id)}
 
 
 def _run(db: Session, u: M.User, mf: M.MediaFile, key: str, R, deadline: float) -> dict:
@@ -95,7 +101,7 @@ def _run(db: Session, u: M.User, mf: M.MediaFile, key: str, R, deadline: float) 
         raise HTTPException(404, "Video not found")
     res = {"candidates": sorted(out, key=lambda c: -c["score"])}
     db.merge(M.KV(ns=NS, key=key, value=res)); audit(db, u.handle, "media.thumbnails", f"{mf.id} {len(out)}"); db.commit()
-    return res
+    return _shown(db, res, u)
 
 
 def audio_filters(edit: dict) -> list[str]:

@@ -152,3 +152,15 @@ def test_staff_words_and_kinds(client, riya, admin, on):
     with SessionLocal() as db: RM.mark_paid(db, oid, "razorpay", 19900); db.commit()
     assert not [i for i, _ in hush(uid)[1] if oid in i] and ["", "Thank you"] in client.get(f"/me/transactions/{oid}", headers=riya).json()["shared"]
     client.put(u, headers=admin, json={"words": "", "logo": True, "kinds": {"product": True}, "reason": "test"})
+
+
+def test_tx_lines_only_with_their_switch_and_only_what_is_kept(client, riya, on, monkeypatch):
+    uid = me(client, riya); oid = order(uid, "paid", 25000); wait = order(uid)
+    assert "detail" not in client.get(f"/me/transactions/{oid}", headers=riya).json()      # txLines OFF: the page is as before
+    monkeypatch.setitem(BASE["features"], "txLines", True)
+    d = client.get(f"/me/transactions/{oid}", headers=riya).json(); x = d["detail"]
+    assert x["lines"] == [{"key": "item", "name": "Product", "amount": 25000}] or (len(x["lines"]) == 1 and x["lines"][0]["amount"] == 25000)
+    assert x["way"] == "online" and x["ref"] == f"pay_{oid[4:]}" and x["gst"] is None and x["number"] is None and f"pay_{oid[4:]}" not in str(d["shared"])
+    w = client.get(f"/me/transactions/{wait}", headers=riya).json()["detail"]; assert w["way"] is None and w["ref"] is None      # not paid: no way and no reference are made up
+    with SessionLocal() as db: r = Refund(order_id=oid, amount=5000, reason="asked", status="requested", requested_by="@a", provider_ref="rf_x1"); db.add(r); db.commit(); rid = r.id
+    b = client.get(f"/me/transactions/back:{rid}", headers=riya).json()["detail"]; assert b["lines"][0]["amount"] == 5000 and b["ref"] is None      # the reference only once it was sent

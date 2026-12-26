@@ -24,7 +24,7 @@ export function PlanBuy({ planId, price, onBuy }: { planId: string; /** as shown
   const buy = () => { const b = buyStep(on, planId, code, offer?.code ?? null); if (b === 'check') check(); else onBuy(b); };
   const use = on ? offer : null;
   return <View style={{ marginTop: 12, gap: 8 }}>
-    <Btn kind="lime" title={payTitle(use ? money(use.amount, use.currency) : price)} disabled={busy} onPress={buy} />
+    <Btn kind="lime" style={{ borderWidth: 2, borderColor: '#fff' }} title={payTitle(use ? money(use.amount, use.currency) : price)} disabled={busy} onPress={buy} />
     {!on ? null : !open ? <Btn small kind="ghost" title={$t("app.components.PlanBuy.have_a_code", "Have a code?")} onPress={() => setOpen(true)} /> : <Card>
       <Field label={$t("app.components.PlanBuy.code", "Code")} value={code} onChangeText={type} autoCapitalize="characters" autoCorrect={false} maxLength={40} onSubmitEditing={check} />
       <Btn small kind="ghost" title={$t("app.components.PlanBuy.check", "Check the code")} disabled={busy || !code.trim()} onPress={check} />

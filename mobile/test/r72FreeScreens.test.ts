@@ -24,5 +24,5 @@ test('"All sent" moves only when something was waiting', () => assert.match(at('
 test('a live room\'s older comments stay still when it opens; only new ones move', () => {
   const s = readFileSync(new URL('../src/screens/LiveRoom.tsx', import.meta.url), 'utf8');
   assert.ok(s.includes('motionKey="glow.live_comments" kind="rise" when={m.at > (opened.current ?? Infinity)}'));
-  assert.ok(s.indexOf('if (opened.current === null) opened.current') < s.indexOf('setMsgs(m => [...m, ...r]'));
+  assert.ok(s.indexOf('if (opened.current === null) opened.current') < s.indexOf('setMsgs(m => addNew(m, r))'));
 });

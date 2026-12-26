@@ -18,16 +18,23 @@ type Site = { id: string; kind: string; title: string; look: string; fields: Rec
   links: { label: string; url: string }[]; slug: string; published: boolean; search?: boolean; hidden: boolean; link: string | null };
 type Mine = { sites: Site[]; kinds: Record<string, boolean>; looks: string[]; blocks: string[]; downloads: boolean; print: boolean; raji: boolean; manage?: Record<string, boolean> };
 
-const KIND_NAME: Record<string, string> = { resume: 'Resume website', business: 'Business site', portfolio: 'Portfolio', bio: 'Link in bio', card: 'Visiting card', idcard: 'Staff or event ID card' };
-const FIELDS: Record<string, [string, string][]> = {
-  resume: [['role', 'Job title'], ['email', 'E-mail'], ['phone', 'Phone'], ['place', 'Town'], ['summary', 'About you'], ['experience', 'Experience'], ['education', 'Education'], ['skills', 'Skills']],
-  business: [['tagline', 'One line about it'], ['phone', 'Phone'], ['email', 'E-mail'], ['place', 'Address']],
-  portfolio: [['tagline', 'One line about you'], ['email', 'E-mail']],
-  bio: [['about', 'About you']],
-  card: [['role', 'What you do'], ['phone', 'Phone'], ['email', 'E-mail'], ['org', 'Business'], ['place', 'Address'], ['back', 'Back side line']],
-  idcard: [['role', 'Role'], ['org', 'Company or event'], ['phone', 'Emergency phone']],
+/** The words people read for the server's short names. Asked each time they are drawn, so another language is there at once. */
+const K = 'app.screens.Sites.';
+const kindNames = (): Record<string, string> => ({ resume: $t(K + 'kind_resume', 'Resume website'), business: $t(K + 'kind_business', 'Business site'), portfolio: $t(K + 'kind_portfolio', 'Portfolio'),
+  bio: $t(K + 'kind_bio', 'Link in bio'), card: $t(K + 'kind_card', 'Visiting card'), idcard: $t(K + 'kind_idcard', 'Staff or event ID card') });
+const lookNames = (): Record<string, string> => ({ blue: $t(K + 'look_blue', 'Blue'), sun: $t(K + 'look_sun', 'Yellow'), leaf: $t(K + 'look_leaf', 'Green'), rose: $t(K + 'look_rose', 'Red'), ink: $t(K + 'look_ink', 'Black'), plum: $t(K + 'look_plum', 'Purple') });
+const blockNames = (): Record<string, string> => ({ hero: $t(K + 'block_hero', 'Big title'), about: $t(K + 'block_about', 'About'), services: $t(K + 'block_services', 'Services'), gallery: $t(K + 'block_gallery', 'Pictures'),
+  prices: $t(K + 'block_prices', 'Prices'), contact: $t(K + 'block_contact', 'Contact'), map: $t(K + 'block_map', 'Map'), experience: $t(K + 'experience', 'Experience'), skills: $t(K + 'skills', 'Skills'), education: $t(K + 'education', 'Education'), links: $t(K + 'block_links', 'Links') });
+const fieldsOf = (kind: string): [string, string][] => {
+  const phone: [string, string] = ['phone', $t(K + 'phone', 'Phone')], email: [string, string] = ['email', $t(K + 'email', 'E-mail')], address: [string, string] = ['place', $t(K + 'address', 'Address')];
+  return kind === 'resume' ? [['role', $t(K + 'job_title', 'Job title')], email, phone, ['place', $t(K + 'town', 'Town')], ['summary', $t(K + 'about_you', 'About you')], ['experience', $t(K + 'experience', 'Experience')], ['education', $t(K + 'education', 'Education')], ['skills', $t(K + 'skills', 'Skills')]]
+    : kind === 'business' ? [['tagline', $t(K + 'line_about_it', 'One line about it')], phone, email, address]
+    : kind === 'portfolio' ? [['tagline', $t(K + 'line_about_you', 'One line about you')], email]
+    : kind === 'bio' ? [['about', $t(K + 'about_you', 'About you')]]
+    : kind === 'card' ? [['role', $t(K + 'what_you_do', 'What you do')], phone, email, ['org', $t(K + 'business', 'Business')], address, ['back', $t(K + 'back_line', 'Line on the back')]]
+    : kind === 'idcard' ? [['role', $t(K + 'role', 'Role')], ['org', $t(K + 'company_or_event', 'Company or event')], ['phone', $t(K + 'emergency_phone', 'Emergency phone')]] : [];
 };
-const FORMATS: [string, string][] = [['pdf', 'PDF'], ['docx', 'Word'], ['png', 'PNG'], ['jpg', 'JPG'], ['zip', 'Whole website']];
+const FORMATS: [string, string][] = [['pdf', 'PDF'], ['docx', 'Word'], ['png', 'PNG'], ['jpg', 'JPG'], ['zip', '']];
 
 function Field({ label, value, onChange, many }: { label: string; value: string; onChange: (v: string) => void; many?: boolean }) {
   return <View style={{ gap: 4 }}>
@@ -42,8 +49,8 @@ function QR({ value }: { value: string }) {
   return <View style={{ alignSelf: 'center', backgroundColor: '#fff', padding: 10, borderRadius: 12 }}><QRCode value={value} size={160} /></View>;
 }
 
-function Editor({ m, site, onDone }: { m: Mine; site: Partial<Site> & { kind: string }; onDone: () => void }) {
-  const { show } = useToast();
+type Show = (m: string, k?: 'ok' | 'err') => void;      // one message bar for the whole page: a part of its own never showed what it had to say
+function Editor({ m, site, onDone, show }: { m: Mine; site: Partial<Site> & { kind: string }; onDone: () => void; show: Show }) {
   const [title, setTitle] = useState(site.title ?? ''); const [look, setLook] = useState(site.look ?? 'blue');
   const [f, setF] = useState<Record<string, string>>(site.fields ?? {});
   const [pages, setPages] = useState(site.pages?.length ? site.pages : [{ name: 'Home', blocks: [] as Block[] }]);
@@ -60,10 +67,10 @@ function Editor({ m, site, onDone }: { m: Mine; site: Partial<Site> & { kind: st
       show($t('app.screens.Sites.saved', 'Saved')); onDone();
     } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   return <ScrollView contentContainerStyle={{ padding: S.md, gap: S.sm }}>
-    <Text style={T.h2}>{KIND_NAME[site.kind]}</Text>
-    <Field label={site.kind === 'business' ? 'Business name' : 'Name'} value={title} onChange={setTitle} />
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{m.looks.map(l => <Btn key={l} small kind={l === look ? undefined : 'ghost'} title={l} onPress={() => setLook(l)} />)}</View>
-    {(FIELDS[site.kind] ?? []).map(([k, label]) => <View key={k} style={{ gap: 4 }}>
+    <Text style={T.h2}>{kindNames()[site.kind]}</Text>
+    <Field label={site.kind === 'business' ? $t(K + 'business_name', 'Business name') : $t(K + 'name', 'Name')} value={title} onChange={setTitle} />
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{m.looks.map(l => <Btn key={l} small kind={l === look ? undefined : 'ghost'} title={lookNames()[l] ?? l} onPress={() => setLook(l)} />)}</View>
+    {fieldsOf(site.kind).map(([k, label]) => <View key={k} style={{ gap: 4 }}>
       <Field label={label} value={f[k] ?? ''} onChange={v => setF({ ...f, [k]: v })} many={['summary', 'experience', 'education', 'about'].includes(k)} />
       {m.raji && (f[k] ?? '').length > 20 ? <View style={{ flexDirection: 'row', gap: 6 }}>
         <Btn small kind="ghost" title={$t('app.screens.Sites.tidy', 'RAJI: tidy')} onPress={() => ask(k, 'tidy')} />
@@ -73,12 +80,12 @@ function Editor({ m, site, onDone }: { m: Mine; site: Partial<Site> & { kind: st
     {many ? pages.map((p, pi) => <Card key={pi}>
       <Field label={$t('app.screens.Sites.page_name', 'Page name')} value={p.name} onChange={v => setPages(pages.map((x, i) => i === pi ? { ...x, name: v } : x))} />
       {p.blocks.map((b, bi) => <View key={bi} style={{ gap: 4, marginTop: S.sm }}>
-        <Text style={T.small}>{b.type}</Text>
+        <Text style={T.small}>{blockNames()[b.type] ?? b.type}</Text>
         <Field label={$t('app.screens.Sites.block_text', 'Words')} value={b.text} many onChange={v => setPages(pages.map((x, i) => i === pi ? { ...x, blocks: x.blocks.map((y, j) => j === bi ? { ...y, text: v } : y) } : x))} />
         <Btn small kind="ghost" title={$t('app.screens.Sites.remove_block', 'Remove block')} onPress={() => setPages(pages.map((x, i) => i === pi ? { ...x, blocks: x.blocks.filter((_, j) => j !== bi) } : x))} />
       </View>)}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: S.sm }}>{m.blocks.filter(t => !['experience', 'skills', 'education'].includes(t)).map(t =>
-        <Btn key={t} small kind="ghost" title={`+ ${t}`} onPress={() => setPages(pages.map((x, i) => i === pi ? { ...x, blocks: [...x.blocks, { type: t, title: '', text: '' }] } : x))} />)}</View>
+        <Btn key={t} small kind="ghost" title={`+ ${blockNames()[t] ?? t}`} onPress={() => setPages(pages.map((x, i) => i === pi ? { ...x, blocks: [...x.blocks, { type: t, title: '', text: '' }] } : x))} />)}</View>
     </Card>) : null}
     {many && pages.length < 8 ? <Btn kind="ghost" title={$t('app.screens.Sites.add_page', 'Add a page')} onPress={() => setPages([...pages, { name: `Page ${pages.length + 1}`, blocks: [] }])} /> : null}
     {site.kind === 'bio' ? <>
@@ -96,8 +103,8 @@ function Editor({ m, site, onDone }: { m: Mine; site: Partial<Site> & { kind: st
   </ScrollView>;
 }
 
-function One({ m, s, reload, edit }: { m: Mine; s: Site; reload: () => void; edit: () => void }) {
-  const { show } = useToast(); const [qr, setQr] = useState<string | null>(null); const [pay, setPay] = useState<PayOrder | null>(null);
+function One({ m, s, reload, edit, show }: { m: Mine; s: Site; reload: () => void; edit: () => void; show: Show }) {
+  const [qr, setQr] = useState<string | null>(null); const [pay, setPay] = useState<PayOrder | null>(null);
   const [open, setOpen] = useState(false); const [busy, setBusy] = useState(false); const nav = require('../../App').navRef; const payOn = usePayShown('service');   // nothing about paying shows unless the admin shows it
   const publish = async (on: boolean) => { try { await call('POST', `/me/sites/${s.id}/publish?on=${on}`); reload(); } catch (e: any) { show(e.message, 'err'); } };
   const share = async () => { try { const r = await call<{ link: string }>('GET', `/me/sites/${s.id}/share`); setQr(r.link); } catch (e: any) { show(e.message, 'err'); } };
@@ -114,7 +121,7 @@ function One({ m, s, reload, edit }: { m: Mine; s: Site; reload: () => void; edi
     } finally { setBusy(false); } };
   return <Card>
     <Text style={T.h3}>{s.title}</Text>
-    <Text style={T.small}>{KIND_NAME[s.kind]}{s.hidden ? ' · ' + $t('app.screens.Sites.hidden', 'hidden by LoopVib') : s.published ? ' · ' + $t('app.screens.Sites.live', 'published') : ' · ' + $t('app.screens.Sites.draft', 'draft')}</Text>
+    <Text style={T.small}>{kindNames()[s.kind]}{s.hidden ? ' · ' + $t('app.screens.Sites.hidden', 'hidden by LoopVib') : s.published ? ' · ' + $t('app.screens.Sites.live', 'published') : ' · ' + $t('app.screens.Sites.draft', 'draft')}</Text>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: S.sm }}>
       <Btn small title={$t('app.screens.Sites.edit', 'Edit')} onPress={edit} />
       <Btn small kind="ghost" title={s.published ? $t('app.screens.Sites.unpublish', 'Unpublish') : $t('app.screens.Sites.publish', 'Publish')} onPress={() => publish(!s.published)} />
@@ -124,7 +131,7 @@ function One({ m, s, reload, edit }: { m: Mine; s: Site; reload: () => void; edi
       </> : null}
     </View>
     {m.downloads && payOn ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: S.sm }}>
-      {FORMATS.filter(([f]) => f !== 'zip' || s.kind === 'business' || s.kind === 'portfolio').map(([f, n]) => <Btn key={f} small kind="ghost" title={payTitle(n)} disabled={busy} onPress={() => get(f)} />)}
+      {FORMATS.filter(([f]) => f !== 'zip' || s.kind === 'business' || s.kind === 'portfolio').map(([f, n]) => <Btn key={f} small kind="ghost" title={payTitle(n || $t(K + 'whole_site', 'Whole website'))} disabled={busy} onPress={() => get(f)} />)}
     </View> : null}
     {m.print && s.published ? <Btn small kind="ghost" title={$t('app.screens.Sites.print', 'Print at a nearby shop')} onPress={() => nav?.navigate?.('ShopPrint')} /> : null}
     {qr ? <View style={{ gap: S.sm, marginTop: S.sm }}>
@@ -135,13 +142,13 @@ function One({ m, s, reload, edit }: { m: Mine; s: Site; reload: () => void; edi
         <Btn small kind="ghost" title={$t('app.screens.Sites.open', 'Open')} onPress={() => Linking.openURL(qr)} />
       </View>
     </View> : null}
-    {Object.values(m.manage ?? {}).some(Boolean) ? (open ? <Manage m={m} s={s} reload={reload} /> : <Btn small kind="ghost" title={$t('app.screens.Sites.manage', 'Manage site')} onPress={() => setOpen(true)} />) : null}
+    {Object.values(m.manage ?? {}).some(Boolean) ? (open ? <Manage m={m} s={s} reload={reload} show={show} /> : <Btn small kind="ghost" title={$t('app.screens.Sites.manage', 'Manage site')} onPress={() => setOpen(true)} />) : null}
     <PaySheet order={pay} title={$t('app.screens.Sites.pay_title', 'Site download')} onClose={() => { setPay(null); reload(); }} />
   </Card>;
 }
 
-function Manage({ m, s, reload }: { m: Mine; s: Site; reload: () => void }) {
-  const { show } = useToast(); const on = m.manage ?? {}; const [d, setD] = useState<any>(null); const [dom, setDom] = useState(''); const [seo, setSeo] = useState({ title: '', description: '' });
+function Manage({ m, s, reload, show }: { m: Mine; s: Site; reload: () => void; show: Show }) {
+  const on = m.manage ?? {}; const [d, setD] = useState<any>(null); const [dom, setDom] = useState(''); const [seo, setSeo] = useState({ title: '', description: '' });
   const load = async () => {
     const g = (p: string) => call<any>('GET', `/me/sites/${s.id}/${p}`).catch(() => null);
     const [health, versions, stats, forms] = await Promise.all([g('health'), on.versions ? g('versions') : null, on.analytics ? g('stats') : null, on.forms ? g('forms') : null]);
@@ -177,21 +184,21 @@ function Manage({ m, s, reload }: { m: Mine; s: Site; reload: () => void }) {
 }
 
 export function Sites() {
-  const [m, setM] = useState<Mine | null>(null); const [err, setErr] = useState<string | null>(null);
+  const [m, setM] = useState<Mine | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
   const [editing, setEditing] = useState<(Partial<Site> & { kind: string }) | null>(null);
   const load = () => { setErr(null); return call<Mine>('GET', '/me/sites').then(setM).catch(e => setErr(e.message)); };
   usePulled(load);
   useEffect(() => { if (online()) load(); }, []);
-  if (m && editing) return <Screen><Editor m={m} site={editing} onDone={() => { setEditing(null); load(); }} /></Screen>;
-  return <Screen>
+  if (m && editing) return <View style={{ flex: 1 }}><Screen><Editor m={m} site={editing} onDone={() => { setEditing(null); load(); }} show={show} /></Screen>{toast}</View>;
+  return <View style={{ flex: 1 }}><Screen>
     <Header title={$t('app.screens.Sites.title', 'LoopVib Sites')} sub={$t('app.screens.Sites.sub', 'Resume websites, business sites, link pages and cards, each with its own link and QR.')} />
     <LoadState loading={!m && !err} err={err} onRetry={load} />
     {m ? <ScrollView contentContainerStyle={{ padding: S.md, gap: S.sm }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-        {Object.keys(KIND_NAME).filter(k => m.kinds[k]).map(k => <Btn key={k} small title={`+ ${KIND_NAME[k]}`} onPress={() => setEditing({ kind: k })} />)}
+        {Object.entries(kindNames()).filter(([k]) => m.kinds[k]).map(([k, n]) => <Btn key={k} small title={`+ ${n}`} onPress={() => setEditing({ kind: k })} />)}
       </View>
-      {m.sites.length ? m.sites.map(s => <One key={s.id} m={m} s={s} reload={load} edit={() => setEditing(s)} />)
+      {m.sites.length ? m.sites.map(s => <One key={s.id} m={m} s={s} reload={load} edit={() => setEditing(s)} show={show} />)
         : <Text style={T.small}>{$t('app.screens.Sites.empty', 'Nothing made yet. Pick what to make above.')}</Text>}
     </ScrollView> : null}
-  </Screen>;
+  </Screen>{toast}</View>;
 }

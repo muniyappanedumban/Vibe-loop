@@ -70,7 +70,7 @@ export function Channels({ navigation }: any) {
           <CBtn title={$t("app.chat.screens.Channels.create_channel", "Create channel")} disabled={name.trim().length < 3} onPress={create} style={{ marginTop: 8 }} />
         </CCard>
       ) : null}
-      {err ? <Text style={{ color: '#C2334A', marginBottom: 8 }}>{err}</Text> : null}
+      {err ? <View style={{ marginBottom: 8, gap: 6, alignItems: 'flex-start' }}><Text style={{ color: '#C2334A' }} accessibilityLiveRegion="polite">{err}</Text><CBtn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={load} /></View> : null}
       {!mine && !err ? <ListSkeleton rows={3} label={$t("app.chat.screens.Channels.loading_channels", "Loading channels")} /> : null}
       {mine?.owned.length ? <><Text style={[ct.tiny, { marginBottom: 8 }]}>{$t("app.chat.screens.Channels.your_channels", "YOUR CHANNELS")}</Text>{mine.owned.map(c => <Row key={c.id} c={c} onPress={() => navigation.navigate('Channel', { id: c.id })} />)}</> : null}
       {mine?.subscribed.length ? <><Text style={[ct.tiny, { marginVertical: 8 }]}>{$t("app.chat.screens.Channels.subscribed", "SUBSCRIBED")}</Text><Fx on={moCh} kind="rise" changesOnly trigger={mine.subscribed.length}>{mine.subscribed.map(c => <Row key={c.id} c={c} onPress={() => navigation.navigate('Channel', { id: c.id })} />)}</Fx></> : null}
@@ -112,7 +112,7 @@ export function Channel({ navigation, route }: any) {
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={c?.name ?? $t('app.chat.screens.Channels.channel', 'Channel')} sub={c ? `${c.owner?.handle ?? ''} · ${c.subscribers} subscriber${c.subscribers === 1 ? '' : 's'}${c.public ? '' : ' · private'}` : undefined} />
-      {err ? <Text style={{ color: '#C2334A' }}>{err}</Text> : null}
+      {err ? <View style={{ gap: 6, alignItems: 'flex-start' }}><Text style={{ color: '#C2334A' }} accessibilityLiveRegion="polite">{err}</Text><CBtn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={load} /></View> : null}
       {!c && !err ? <ActivityIndicator color={CC.teal} /> : null}
       {c ? <>
         {c.about ? <Text style={[ct.small, { marginBottom: 10 }]}>{c.about}</Text> : null}
@@ -146,7 +146,7 @@ export function Channel({ navigation, route }: any) {
           </CCard>
         ))}
         {c && !posts.length && (c.public || c.subscribed || c.mine) ? <Text style={ct.small}>{$t("app.chat.screens.Channels.no_updates_yet", "No updates yet.")}</Text> : null}
-        {next ? <CBtn small kind="ghost" title={$t("app.chat.screens.Channels.older_updates", "Older updates")} onPress={async () => { const r = await call<any>('GET', `/channels/${id}/posts?before=${next}`); setPosts(xs => [...xs, ...r.items]); setNext(r.next); }} /> : null}
+        {next ? <CBtn small kind="ghost" title={$t("app.chat.screens.Channels.older_updates", "Older updates")} onPress={async () => { try { const r = await call<any>('GET', `/channels/${id}/posts?before=${next}`); setPosts(xs => [...xs, ...r.items]); setNext(r.next); } catch (e: any) { show(e?.message || $t("app.ux6.load_failed", "Couldn't load this. Try again."), true); } }} /> : null}
       </> : null}
     </CScreen>{toast}</View>
   );

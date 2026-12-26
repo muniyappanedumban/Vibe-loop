@@ -23,7 +23,7 @@ def test_history_status_receipt_and_isolation(client, riya):
     by = {o["id"]: o for o in r}
     assert by[pend]["status"] == "pending" and by[pend]["canRetry"]
     assert by[paid]["status"] == "paid" and not by[paid]["canRetry"]
-    assert by[failed]["status"] == "failed" and by[failed]["restartRoute"] == "Money"
+    assert by[failed]["status"] == "failed" and by[failed]["restartRoute"] == "CashFlow"      # a page the app has; "Money" was none
     assert by[old]["status"] == "pending" and not by[old]["canRetry"]
     assert [o["id"] for o in client.get("/me/orders?status=paid", headers=riya).json()["orders"]] == [paid]
     d = client.get(f"/me/orders/{paid}", headers=riya).json()

@@ -63,6 +63,7 @@ export function SiteLook() {
         <label className="small">Google Play <input type="url" placeholder="https://play.google.com/store/apps/details?id=" value={v.stores?.play ?? ''} maxLength={300} style={{ width: 320 }} onChange={e => up({ stores: { play: e.target.value.trim(), appStore: v.stores?.appStore ?? '' } })} /></label>
         <label className="small">App Store <input type="url" placeholder="https://apps.apple.com/in/app/" value={v.stores?.appStore ?? ''} maxLength={300} style={{ width: 320 }} onChange={e => up({ stores: { play: v.stores?.play ?? '', appStore: e.target.value.trim() } })} /></label></div> : null}
       {site === 'landing' ? <LandingText v={v} up={up} /> : null}
+      {site === 'landing' || site === 'adsPortal' ? <LangWords site={site} v={v} up={up} /> : null}
     </div>
     <div className="row" style={{ flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
       <label className="small">Reason <input value={reason} maxLength={300} onChange={e => setReason(e.target.value)} /></label>
@@ -71,6 +72,23 @@ export function SiteLook() {
     </div>
     {msg ? <p className="small" role="status">{msg}</p> : null}
   </Card><EnquiryBands /><CreatorDeals /></>;
+}
+
+/** UX 26 Dec (landingLanguages / webLanguages, OFF): languages a native speaker checked and their words. The websites get them only while the switch is on.
+    Same codes and keys as backend/app/site_look.py LANGS, WEB_KEYS. A word left empty stays English. */
+const LANGS: [string, string][] = [['hi', 'Hindi'], ['ta', 'Tamil'], ['te', 'Telugu'], ['kn', 'Kannada'], ['ml', 'Malayalam'], ['bn', 'Bengali'], ['mr', 'Marathi'], ['gu', 'Gujarati'], ['pa', 'Punjabi'], ['or', 'Odia']];
+const WEB_WORDS: [string, string][] = [['web.nav.overview', 'Overview'], ['web.nav.campaigns', 'Campaigns'], ['web.nav.create', 'Create'], ['web.nav.library', 'Creatives'], ['web.nav.audiences', 'Audiences'], ['web.nav.leads', 'Leads'],
+  ['web.nav.analytics', 'Reports'], ['web.nav.billing', 'Billing'], ['web.nav.team', 'Team'], ['web.nav.settings', 'Settings'], ['web.signOut', 'Sign out']];
+function LangWords({ site, v, up }: { site: string; v: Look; up: (x: Partial<Look>) => void }) {
+  const t = v.texts ?? {}; const list = (t['languages.reviewed'] ?? '').split(',').map(x => x.trim()).filter(Boolean);
+  const set = (k: string, val: string) => up({ texts: { ...t, [k]: val } });
+  const keys: [string, string][] = [...BRAND.map(([k, name]) => [k, name] as [string, string]), ...(site === 'landing' ? TEXTS : WEB_WORDS)];
+  return <details><summary><b>Other languages</b> <span className="muted small">Only words a native speaker checked. Shown while the {site === 'landing' ? 'website' : 'Ads Manager'} language switch is on.</span></summary>
+    <span className="row" style={{ flexWrap: 'wrap', gap: 10, marginTop: 8 }} role="group" aria-label="Checked languages">
+      {LANGS.map(([c, name]) => <label key={c} className="small"><input type="checkbox" checked={list.includes(c)} onChange={e => set('languages.reviewed', (e.target.checked ? [...list, c] : list.filter(x => x !== c)).join(','))} /> {name}</label>)}</span>
+    {list.filter(c => LANGS.some(l => l[0] === c)).map(c => <details key={c} style={{ marginTop: 8 }}><summary>{LANGS.find(l => l[0] === c)?.[1]} words</summary>
+      <div className="grid" style={{ gap: 6, marginTop: 6 }}>{keys.map(([k, name]) => <label key={k} className="small">{name} <input lang={c} value={t[`${c}:${k}`] ?? ''} maxLength={k.startsWith('brand.') || k.startsWith('web.') ? 80 : 600} style={{ width: '100%' }} onChange={e => set(`${c}:${k}`, e.target.value)} /></label>)}</div></details>)}
+  </details>;
 }
 
 /** B30: the landing website's text and feature words. Empty keeps the text the website was built with; plain text only. */

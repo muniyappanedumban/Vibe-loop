@@ -5,9 +5,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, ApiError, postDownload, useApi } from '../api';
+import { Off } from '../TurnOn';
 import { named, PaperHistory } from '../PaperHistory';
 import { TrustRules } from './TrustRules';
+import { CheckAgain } from './CheckCards';
 import { checkDecision, docDecision, keepProblem, viewProblem, type Check, type Doc } from '../trustDesk';
+import { codeWord } from '../plainWords';
 
 const day = (t?: number) => (t ? new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' }) : '-');
 const nFiles = (d: Doc) => (Array.isArray(d.files) ? d.files.length : Number(d.files) || 0);
@@ -23,7 +26,7 @@ function TakeSeal() {
     {msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
 }
 
-type Mark = { userId: string; handle: string; type: string; state: 'on' | 'soon' | 'ended' | 'taken'; from: number; until: number | null; paid: boolean; reason: string | null };
+type Mark = { userId: string; handle: string; type: string; state: 'on' | 'soon' | 'ended' | 'taken'; from: number; until: number | null; paid: boolean; reason: string | null; checkId?: string | null };
 const MARK = { on: ['On', 'mint'], soon: ['Ends soon', 'amber'], ended: ['Ended', 'gray'], taken: ['Taken away', 'coral'] } as const;
 const dayYear = (t: number) => new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' });
 function Marks() {
@@ -31,9 +34,9 @@ function Marks() {
   const r = useApi<{ items: Mark[]; next: string | null }>(`/admin/trust/seals?show=${show}${after ? `&after=${encodeURIComponent(after)}` : ''}`);
   return <Card title="Marks people have" extra={<select aria-label="Which marks" value={show} onChange={e => { setAfter(''); setShow(e.target.value); }}><option value="all">All</option><option value="on">On</option><option value="soon">Ends in 30 days</option><option value="ended">Ended, can be renewed</option><option value="taken">Taken away</option></select>}>
     <p className="muted small">A payment is for the check and for more time. It never gives a mark by itself.</p>
-    {r.error ? <p className="muted">{r.error}</p> : !r.data ? <p className="muted">Loading…</p> : !r.data.items.length ? <p className="muted">Nobody here.</p> : <table className="tbl stack"><thead><tr><th>Person</th><th>Mark</th><th>Now</th><th>From</th><th>Until</th><th>Paid</th></tr></thead><tbody>
+    {r.error ? <Off r={r} /> : !r.data ? <p className="muted">Loading…</p> : !r.data.items.length ? <p className="muted">Nobody here.</p> : <table className="tbl stack"><thead><tr><th>Person</th><th>Mark</th><th>Now</th><th>From</th><th>Until</th><th>Paid</th></tr></thead><tbody>
       {r.data.items.map(x => <tr key={`${x.userId}:${x.type}`}><td data-l="Person"><b>{x.handle}</b><div className="small muted mono">{x.userId}</div></td><td data-l="Mark">{SEALS.find(([k]) => k === x.type)?.[1] ?? x.type}</td><td data-l="Now"><Pill tone={MARK[x.state][1]}>{MARK[x.state][0]}</Pill>{x.reason ? <div className="small muted">{x.reason}</div> : null}</td>
-        <td data-l="From">{dayYear(x.from)}</td><td data-l="Until">{x.until ? dayYear(x.until) : 'No end'}</td><td data-l="Paid">{x.paid ? 'Yes' : 'No'}</td></tr>)}</tbody></table>}
+        <td data-l="From">{dayYear(x.from)}</td><td data-l="Until">{x.until ? dayYear(x.until) : 'No end'}</td><td data-l="Paid">{x.paid ? 'Yes' : 'No'}{x.checkId && (x.state === 'on' || x.state === 'soon') ? <div><CheckAgain check={x.checkId} then={() => {}} /></div> : null}</td></tr>)}</tbody></table>}
     {r.data?.next ? <button className="btn sm ghost" onClick={() => setAfter(r.data!.next!)}>Next</button> : null}{after ? <button className="btn sm ghost" onClick={() => setAfter('')}>Back to the first</button> : null}</Card>;
 }
 
@@ -86,7 +89,7 @@ export function TrustDesk() {
     <Card title={`Checks waiting · ${q?.length ?? '…'}`}>
       <p className="muted small">Oldest first. A refusal or "unable" needs a reason the person sees, and refunds any payment. Your name is never shown to them.</p>
       <table className="tbl stack"><thead><tr><th>Check</th><th>Person</th><th>Documents</th><th>Asked</th><th>Decide</th></tr></thead><tbody>
-        {(q ?? []).map(k => <tr key={`${k.id}:${k.seen}`}><td>{k.kind === 'teacher' ? 'Teacher check' : k.kind}{k.slab ? ` · ${k.slab}` : ''} <span className="muted small">{k.scope}</span>{k.first ? <div className="small muted">{k.first === 'you' ? 'You approved it. Somebody else must too.' : 'Approved once. A second person must approve it.'}</div> : null}</td><td data-l="Person"><code>{k.userId}</code></td>
+        {(q ?? []).map(k => <tr key={`${k.id}:${k.seen}`}><td>{k.kind === 'teacher' ? 'Teacher check' : k.kind}{k.slab ? ` · ${k.slab}` : ''} <span className="muted small">{codeWord(k.scope)}</span>{k.first ? <div className="small muted">{k.first === 'you' ? 'You approved it. Somebody else must too.' : 'Approved once. A second person must approve it.'}</div> : null}</td><td data-l="Person"><code>{k.userId}</code></td>
           <td data-l="Documents">{k.docs.length} <button className="btn sm ghost" onClick={() => { setUser(k.userId); findDocs(k.userId); }}>Open in Document centre</button></td><td data-l="Asked">{day(k.at)}</td>
           <td><span className="row">{reasonBox(k.id, 'Reason (needed to refuse)')}{reasonBox(`r:${k.id}`, 'Note for our team')}
             <button className="btn sm" disabled={busy || k.first === 'you'} onClick={() => decideCheck(k, 'approve')}>Approve</button>

@@ -46,7 +46,7 @@ const SUN_TIMES = ['05:30', '06:00', '06:15', '06:30', '07:00', '07:30'];
 export function SunriseNotes() {
   const { toast, show } = useToast();
   const [d, err, reload] = useLoad<{ scheduled: Sun[]; live: Sun[]; faded: Sun[]; maxPending: number }>('/addons/b10/sunrise');
-  const [f, , reloadF] = useLoad<Sun[]>('/addons/b10/sunrise/following');
+  const [f, fErr, reloadF] = useLoad<Sun[]>('/addons/b10/sunrise/following');
   const { busy, run } = useAct(show, () => { reload(); reloadF(); });
   const [txt, setTxt] = useState(''); const [time, setTime] = useState('06:00');
   const valid = /^0[4-8]:[0-5]\d$/.test(time);
@@ -70,7 +70,7 @@ export function SunriseNotes() {
       {d.faded.length ? <CollapsibleSection screen="SunriseNotes" id="faded" index={1} title={$t("app.screens.extras.B10.faded", "Faded")}><Card>{d.faded.map(n => <Row key={n.id} icon="archive" title={n.text} sub={when(n.showAt)} />)}</Card></CollapsibleSection> : null}
     </>}
     <CollapsibleSection screen="SunriseNotes" id="this-morning-from-people-you-follow" index={2} title={$t("app.screens.extras.B10.this_morning_from_people_you_follow", "This morning from people you follow")}><Card>
-      {!f ? <ListLoading /> : f.length ? f.map(n => <Row key={n.id} icon="spark" title={n.text} sub={`${nm(n.user ?? null)} · ${ago(n.showAt)}`} />) : <Empty text="No sunrise notes from people you follow right now." />}
+      {!f ? <Wait err={fErr} retry={reloadF} /> : f.length ? f.map(n => <Row key={n.id} icon="spark" title={n.text} sub={`${nm(n.user ?? null)} · ${ago(n.showAt)}`} />) : <Empty text="No sunrise notes from people you follow right now." />}
     </Card></CollapsibleSection>
   </Screen>{toast}</View>;
 }

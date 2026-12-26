@@ -45,7 +45,7 @@ export function CompareProduct({ route, navigation }: any) {
   const offers = byPrice(p.offers); const best = cheapestIndex(offers);
   return <Screen><Header title={p.title} sub={[p.brand, p.category].filter(Boolean).join(' · ')} />
     <Text style={[T.small, { marginBottom: S.sm }]}>{p.note || 'Prices come from the partners; check before you buy.'}</Text>
-    {!offers.length ? <Text style={T.body}>No current prices for this product.</Text> : <Card>{offers.map((o, i) => <Row key={o.partner.id} icon="cash"
+    {!offers.length ? <LoadState empty={"No current prices for this product."} /> : <Card>{offers.map((o, i) => <Row key={o.partner.id} icon="cash"
       title={`${money(o.priceMinor, o.currency)} · ${o.partner.name}`} sub={[i === best ? 'Lowest price' : '', ...offerTags(o), `Updated ${ago(o.asOf)}`].filter(Boolean).join(' · ')}
       right={o.inStock ? <Btn small kind={i === best ? 'prism' : 'ghost'} title={going === o.partner.id ? 'Opening…' : 'Go to shop'} disabled={!!going} onPress={() => out(o.partner.id)} /> : undefined} />)}</Card>}
     {p.specs && Object.keys(p.specs).length ? <Card style={{ marginTop: S.sm }}><Text style={T.h3}>Details</Text>{Object.entries(p.specs).map(([k, v]) => <Text key={k} style={T.small}>{k}: {v}</Text>)}</Card> : null}

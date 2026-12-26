@@ -1,4 +1,6 @@
 // Official meetings (features.meetingPages, OFF): a new meeting or interview, and one meeting with its answers, attendance, minutes and feedback.
+import { useEditGuard } from '../lib/unsaved';
+import { useScreenKey } from '../lib/usePulled';
 import { OnMap } from '../components/OnMap';
 import { BookingPay, useBookingPay } from '../components/BookingPay';
 import { WorkFee } from '../components/WorkFee';
@@ -32,6 +34,7 @@ function When({ day, time, set }: { day: string; time: string; set: (d: string, 
 const badTime = () => $t("app.screens.Meetings.bad_time", "Enter a date and time from 5 minutes to a year from now");
 
 export function MeetingNew({ navigation, route }: any) {
+  useEditGuard(navigation, useScreenKey());   // 26 Dec: ask before leaving typed, unsaved text
   const aid = route?.params?.applicationId as string | undefined;   // an interview, from the job board
   const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
   const [f, setF] = useState({ kind: 'business', mode: 'video', title: '', agenda: '', day: '', time: '', mins: '30', place: '', who: '', recording: false }); const put = (x: Partial<typeof f>) => setF(o => ({ ...o, ...x })); const [fee, setFee] = useState(false);   // R149: the server asks the meeting fee

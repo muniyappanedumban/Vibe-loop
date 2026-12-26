@@ -3,10 +3,10 @@
 // Each reads its own switch with === true.
 import { noGreen } from '../theme/skylineTheme';
 import { t as $t } from '../lib/config';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { C, T, S } from '../theme/tokens';
-import { Screen, Header, Card, Field, Btn, Row, Toggle, Chip } from '../components/UI';
+import { Screen, Header, Card, Field, Btn, Row, Toggle, Chip, LoadState } from '../components/UI';
 import { call } from '../lib/api';
 import { useSwitch } from '../lib/config';
 import { Mo } from '../lib/motionKit';
@@ -65,14 +65,15 @@ export function WorthAsk({ postId, mine }: { postId: string; mine: boolean }) {
 /** L1699: only the writer ever sees it. */
 export function ContactNote({ route }: any) {
   const on = useSwitch('contactNotes'); const uid: string = route?.params?.userId ?? ''; const name: string = route?.params?.name ?? '';
-  const [d, setD] = useState({ nick: '', note: '', color: null as string | null }); const [msg, setMsg] = useState<string | null>(null);
-  useEffect(() => { if (on && uid) call<any>('GET', `/me/contacts/${uid}/note`).then(setD).catch(() => {}); }, [on, uid]);
-  const empty = !d.nick.trim() && !d.note.trim() && !d.color;
+  const [d, setD] = useState<{ nick: string; note: string; color: string | null } | null>(null); const [msg, setMsg] = useState<string | null>(null); const [bad, setBad] = useState<string | null>(null);
+  // The form opens only when the note was read: Save on an empty form deletes the note.
+  const load = useCallback(() => { setD(null); setBad(null); if (on && uid) call<any>('GET', `/me/contacts/${uid}/note`).then(setD).catch((e: any) => setBad(e?.message ?? 'Error')); }, [on, uid]); useEffect(load, [load]);
+  const empty = !d?.nick.trim() && !d?.note.trim() && !d?.color;
   const save = () => (empty ? call('DELETE', `/me/contacts/${uid}/note`).then(() => setD({ nick: '', note: '', color: null })) : call<any>('PUT', `/me/contacts/${uid}/note`, d).then(setD))
     .then(() => setMsg(empty ? $t("app.screens.GlowCreator.cleared", "Cleared") : $t("app.screens.GlowCreator.saved", "Saved"))).catch(e => setMsg(e?.message ?? 'Error'));
   const COLORS = [C.violet, C.tangerine, noGreen('#0EA5A0'), C.lime, C.pink];
   return <Screen><Header title={name || $t("app.screens.GlowCreator.contact", "Contact")} sub={$t("app.screens.GlowCreator.contact_sub", "Only you see this")} />
-    {!on ? <Off /> : <Card>
+    {!on ? <Off /> : !d ? <LoadState loading={!bad && !!uid} err={bad} onRetry={load} /> : <Card>
       <Field value={d.nick} onChangeText={nick => setD({ ...d, nick })} placeholder={$t("app.screens.GlowCreator.nickname", "Nickname")} maxLength={40} />
       <Field value={d.note} onChangeText={note => setD({ ...d, note })} placeholder={$t("app.screens.GlowCreator.note", "Note")} maxLength={500} multiline />
       <View style={{ flexDirection: 'row', marginVertical: S.sm }}>{COLORS.map(c => <Chip key={c} label={c === d.color ? '*' : ' '} color={c} active={c === d.color} onPress={() => setD({ ...d, color: c === d.color ? null : c })} />)}</View>
@@ -83,14 +84,14 @@ export function ContactNote({ route }: any) {
 
 /** L1592 */
 export function SpokenSearch({ navigation }: any) {
-  const on = useSwitch('spokenSearch'); const [q, setQ] = useState(''); const [items, setItems] = useState<any[] | null>(null);
-  const go = () => call<any>('GET', `/glow/spoken?q=${encodeURIComponent(q.trim())}`).then(r => setItems(r.items)).catch(() => setItems([]));
+  const on = useSwitch('spokenSearch'); const [q, setQ] = useState(''); const [items, setItems] = useState<any[] | null>(null); const [bad, setBad] = useState<string | null>(null);
+  const go = () => { setBad(null); return call<any>('GET', `/glow/spoken?q=${encodeURIComponent(q.trim())}`).then(r => setItems(r.items)).catch((e: any) => { setItems(null); setBad(e?.message ?? 'Error'); }); };
   return <Screen><Header title={$t("app.screens.GlowCreator.spoken_title", "Search what was said")} sub={$t("app.screens.GlowCreator.spoken_sub", "Words spoken in videos, from their captions")} />
     {!on ? <Off /> : <>
       <Field value={q} onChangeText={setQ} placeholder={$t("app.screens.GlowCreator.spoken_q", "Words")} maxLength={60} />
       <Btn title={$t("app.screens.GlowLists.search", "Search")} disabled={q.trim().length < 3} onPress={go} style={{ marginVertical: S.sm }} />
       {(items ?? []).map(p => <Card key={p.id} style={{ marginBottom: S.sm }}><Text style={T.body} onPress={() => navigation.navigate('PostDetail', { id: p.id })} numberOfLines={2}>{p.text || $t("app.screens.GlowLists.a_drop", "A Drop")}</Text></Card>)}
-      {items && !items.length ? <Text style={T.small}>{$t("app.screens.GlowLists.no_drops", "Nothing here yet.")}</Text> : null}
+      {bad ? <LoadState err={bad} onRetry={go} /> : items && !items.length ? <LoadState empty={$t("app.screens.GlowLists.no_drops", "Nothing here yet.")} /> : null}
     </>}</Screen>;
 }
 

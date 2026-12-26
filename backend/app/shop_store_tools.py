@@ -49,6 +49,29 @@ def asks(kid: str, u: M.User = Depends(current_user), db: Session = Depends(get_
     return {"asks": KS.asks_of(db, kid), "needs": KS.needs_of(db, kid)}
 
 
+# ---------------------------------------------------------------- what is left to set up after opening (vibeloop8 UX, shopSetupList OFF)
+SA.PARTS.setdefault("shopSetupList", ("Store set-up list", "After opening, the owner sees what is still missing: photo and name, hours, delivery area, first products, payout details.", "Who sells"))
+BASE["features"].setdefault("shopSetupList", False); META.setdefault("shopSetupList", ("core", "vibeloop8", "normal", [SA.MASTER]))
+SA.PARTS.setdefault("shopSetupReview", ("Store set-up summary", "Before sending a new store, the last page has an Edit link next to every answer.", "Who sells"))
+BASE["features"].setdefault("shopSetupReview", False); META.setdefault("shopSetupReview", ("core", "vibeloop8", "normal", [SA.MASTER]))
+
+def setup_list(db: Session, s: S.ShopStore, u: M.User) -> list[dict]:
+    """Each line from the store's own data. Delivery area only for a store with Quick; payout details only for the owner, whose own they are."""
+    live = int(db.scalar(select(func.count()).select_from(I).where(I.store_id == s.id, I.state == "live")) or 0); every = int(db.scalar(select(func.count()).select_from(I).where(I.store_id == s.id)) or 0)
+    out = [{"key": "look", "done": bool(s.name and (s.logo or s.banner)), "to": "ShopStoreSettings"}, {"key": "hours", "done": any(bool(v) for v in (s.hours or {}).values()), "to": "ShopStoreSettings"}]
+    if "quick" in (s.services or []): out.append({"key": "area", "done": s.self_delivery is not None and (s.quick_km is not None or bool((s.settings or {}).get("quickPins"))), "to": "ShopStoreSettings"})
+    out.append({"key": "items", "done": live > 0, "waiting": every > live, "to": "ShopStoreProducts" if every else "ShopStoreAdd"})
+    if s.owner_id == u.id:
+        from .payouts import CreatorKyc
+        y = db.get(CreatorKyc, u.id); out.append({"key": "payout", "done": bool(y and y.status == "verified"), "waiting": bool(y and y.status == "pending"), "again": bool(y and y.status == "rejected"), "to": "PayoutDetails"})
+    return out
+
+@router.get("/shop/stores/{sid}/setup")
+def setup(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    s = B.store_of(db, u, sid, "manager")
+    if not B.on(db, u, "shopSetupList", s): raise HTTPException(404, "Not available")
+    xs = setup_list(db, s, u); return {"items": xs, "done": sum(x["done"] for x in xs), "of": len(xs)}
+
 # ---------------------------------------------------------------- today
 @router.get("/shop/stores/{sid}/today")
 def today(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

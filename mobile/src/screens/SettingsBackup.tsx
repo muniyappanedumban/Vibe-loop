@@ -29,15 +29,15 @@ export function SettingsBackup() {
     try { await f(); } catch (e: any) { if (!/cancel/i.test(e?.message ?? '')) show(e?.message ?? $t('app.screens.SettingsBackup.that_didn_t_work_please_try_ag', 'That didn’t work. Please try again.'), 'err'); } finally { setBusy(''); }
   };
   const save = () => {
-    if (p1.length < MIN_PASS) return show(`Use a passphrase of at least ${MIN_PASS} characters`, 'err');
+    if (p1.length < MIN_PASS) return show($t('app.screens.SettingsBackup.too_short', 'Use a passphrase of at least {n} characters').replace('{n}', String(MIN_PASS)), 'err');
     if (p1 !== p2) return show($t('app.screens.SettingsBackup.the_two_passphrases_are_differ', 'The two passphrases are different'), 'err');
-    run('Locking the file…', async () => {
+    run($t('app.screens.SettingsBackup.locking', 'Locking the file…'), async () => {
       const text = await makePrefsFile(p1); const dir = await Directory.pickDirectoryAsync();
-      dir.createFile(`vibeloop-settings-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.vlsettings`, 'application/octet-stream').write(text);
+      dir.createFile(`loopvib-settings-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.vlsettings`, 'application/octet-stream').write(text);
       setP1(''); setP2(''); show($t('app.screens.SettingsBackup.saved_keep_your_passphrase_saf', 'Saved. Keep your passphrase safe: we can’t recover it.'));
     });
   };
-  const open = () => run('Opening the file…', async () => {
+  const open = () => run($t('app.screens.SettingsBackup.opening', 'Opening the file…'), async () => {
     const r = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, type: '*/*' }); if (r.canceled) return;
     const s = scope(); const p = await openPrefsFile(await new File(r.assets[0].uri).text(), pass); mine.current = s; setGot(p); setPass('');
   });
@@ -48,7 +48,7 @@ export function SettingsBackup() {
       {!phone ? <Card><Text style={T.body}>{$t("app.screens.SettingsBackup.settings_backup_works_in_the_phone_app", "Settings backup works in the phone app.")}</Text></Card> : got ? <Card>
         <Text style={T.h3}>{$t("app.screens.SettingsBackup.your_saved_settings", "Your saved settings")}</Text><Text style={T.small}>{date(got.madeAt)}</Text>
         <Text style={[T.small, { marginVertical: 8 }]}>{$t("app.screens.SettingsBackup.your_looks_text_size_motion_tabs_and_upl", "Your looks, text size, motion, tabs and upload quality change to the saved ones. Saved favourites are added to yours. The app restarts once.")}</Text>
-        <Btn title={busy || 'Use these settings'} disabled={!!busy} onPress={() => run('Applying…', () => applyPrefs(got, mine.current))} />
+        <Btn title={busy || $t('app.screens.SettingsBackup.use_these', 'Use these settings')} disabled={!!busy} onPress={() => run($t('app.screens.SettingsBackup.applying', 'Applying…'), () => applyPrefs(got, mine.current))} />
         <Btn kind="ghost" title={$t("app.screens.SettingsBackup.not_now", "Not now")} disabled={!!busy} onPress={() => setGot(null)} style={{ marginTop: 8 }} />
       </Card> : <>
         <Card style={{ marginBottom: 12 }}>
@@ -57,7 +57,7 @@ export function SettingsBackup() {
           <Field label={$t("app.screens.SettingsBackup.passphrase", "Passphrase")} value={p1} onChangeText={setP1} secureTextEntry autoCapitalize="none" />
           <Field label={$t("app.screens.SettingsBackup.passphrase_again", "Passphrase again")} value={p2} onChangeText={setP2} secureTextEntry autoCapitalize="none" />
           <Text style={[T.small, { color: C.inkSoft, marginBottom: 8 }]}>{$t("app.screens.SettingsBackup.if_you_forget_the_passphrase_nobody_can_", "If you forget the passphrase, nobody can open the file, not even LoopVib.")}</Text>
-          <Btn title={busy || 'Save and choose where'} disabled={!!busy || !p1} onPress={save} />
+          <Btn title={busy || $t('app.screens.SettingsBackup.save_where', 'Save and choose where')} disabled={!!busy || !p1} onPress={save} />
         </Card>
         <Card>
           <Text style={T.h3}>{$t("app.screens.SettingsBackup.use_a_saved_file", "Use a saved file")}</Text>

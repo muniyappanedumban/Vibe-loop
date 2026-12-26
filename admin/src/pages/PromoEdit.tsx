@@ -6,6 +6,7 @@ import { promoBody, promoForm, type PromoFull } from '../promoEdit';
 import { ZoneMap } from './ZoneMap';
 import { PromoRules } from './PromoRules';
 import { extraBody, extraOf } from '../promoRules';
+import { codeWord } from '../plainWords';
 
 export function PromoEdit({ p, go, reload }: { p: PromoFull & { id: string; status: string }; go: (fn: () => Promise<unknown>, ok: string, after?: () => void) => Promise<void>; reload: () => void }) {
   const [f, setF] = useState(() => promoForm(p)); const [x, setX] = useState(() => extraOf(p)); const [busy, setBusy] = useState(false); const draft = p.status === 'draft' || p.status === 'changes_requested';
@@ -22,7 +23,7 @@ export function PromoEdit({ p, go, reload }: { p: PromoFull & { id: string; stat
     <label className="small">Order (a higher number comes first) <input type="number" min={-100} max={1000} style={{ width: 80 }} value={f.order} onChange={e => setF({ ...f, order: e.target.value })} /></label>
     {p.cta?.url ? <button className="btn sm ghost" disabled={busy} onClick={() => run(async () => { const r = await api<{ ok: boolean; why: string }>(`/admin/promotions/${p.id}/check-link`, { method: 'POST' }); if (!r.ok) throw new Error(`The link does not open: ${r.why}`); }, 'The link opens', reload)}>Check the saved link</button> : null}
     {p.channel === 'card' && p.format !== 'text' ? <><label className="small">Picture or video <input type="file" accept="image/*,video/*" disabled={busy} onChange={e => { const x = e.target.files?.[0]; if (x) void pick(x); }} /></label>
-      {f.media ? <span className="small">{f.media.kind} added <button className="btn sm ghost" onClick={() => setF({ ...f, media: null })}>Remove it</button></span> : null}</> : null}
+      {f.media ? <span className="small">{codeWord(f.media.kind)} added <button className="btn sm ghost" onClick={() => setF({ ...f, media: null })}>Remove it</button></span> : null}</> : null}
     <button className="btn sm" disabled={busy || !f.title.trim() || (!!f.link.trim() && !f.label.trim())} onClick={save}>Save changes</button></div>
     <PromoRules p={p} x={x} set={setX} busy={busy} run={run} />
     <details className="mt"><summary className="small">Show only inside a map area{f.shapes.length ? ` (${f.shapes.length})` : ''}</summary>

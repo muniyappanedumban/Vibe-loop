@@ -1,22 +1,47 @@
 // L1495 creator affiliate links (features.creatorAffiliate, OFF). Real numbers from the server; nothing is paid from here.
 import { t as $t } from '../lib/config';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Text } from 'react-native';
+import { Linking, Text } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { Screen, Header, Card, Btn, Field, Row, Section, ToggleRow, useToast } from '../components/UI';
-import { T } from '../theme/tokens';
+import { Screen, Header, Card, Btn, Field, LoadState, Row, Section, ToggleRow, useToast } from '../components/UI';
+import { S, T } from '../theme/tokens';
 import { call } from '../lib/api';
-import { useConfig } from '../lib/config';
+import { useConfig, useSwitch } from '../lib/config';
 
 type Link = { code: string; product: string; title?: string | null; paused: boolean; opens: number; paidOrders: number; paidAmount: number; commission: number };
 type Mine = { items: Link[]; percent: number; windowDays: number };
 type Prod = { id: string; title: string; on: boolean };
 const inr = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
+type Owed = { code: string; creator: string | null; commission: number; paid: number; left: number; upiId: string | null; pay: string | null };
+/** The seller pays the creator straight from their own UPI app (features.affiliateUpiDirect, OFF). LoopVib holds no money and does not check the payment. */
+function DirectUpi({ show }: { show: (m: string, kind?: 'err') => void }) {
+  const on = useSwitch('affiliateUpiDirect'); const [upi, setUpi] = useState(''); const [was, setWas] = useState<string | null>(null); const [owed, setOwed] = useState<Owed[]>([]);
+  const [at, setAt] = useState<string | null>(null); const [utr, setUtr] = useState(''); const [busy, setBusy] = useState(false);
+  const load = useCallback(() => { call<{ upiId: string }>('GET', '/affiliate/upi').then(r => { setUpi(r.upiId); setWas(r.upiId); }).catch(() => setWas(null)); call<{ items: Owed[] }>('GET', '/affiliate/owed').then(r => setOwed(r.items)).catch(() => setOwed([])); }, []);
+  useEffect(() => { if (on) load(); }, [on, load]);
+  if (!on || was === null) return null;
+  const run = (p: Promise<unknown>, ok: string) => { if (busy) return; setBusy(true); p.then(() => { show(ok); setAt(null); setUtr(''); load(); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
+  return <>
+    <Section title={$t('app.screens.AffiliateLinks.upi', 'Get paid by UPI')}><Card>
+      <Field label={$t('app.screens.AffiliateLinks.upi_mine', 'My UPI ID')} value={upi} onChangeText={setUpi} autoCapitalize="none" autoCorrect={false} maxLength={320} />
+      <Text style={[T.small, { marginVertical: S.sm }]}>{$t('app.screens.AffiliateLinks.upi_why', 'Sellers whose products you recommend see it and pay you from their own UPI app. LoopVib holds no money.')}</Text>
+      <Btn small title={$t('app.screens.AffiliateLinks.save', 'Save')} disabled={busy || upi.trim() === was} onPress={() => run(call('PUT', '/affiliate/upi', { upiId: upi.trim() }), $t('app.screens.AffiliateLinks.saved', 'Saved successfully.'))} />
+    </Card></Section>
+    {owed.length ? <Section title={$t('app.screens.AffiliateLinks.owe', 'Creators I pay')}>{owed.map(x => <Card key={x.code} style={{ marginBottom: S.sm }}>
+      <Row icon="user" title={`${x.creator ?? $t('app.screens.AffiliateLinks.gone', 'Deleted account')} · ${inr(x.left)}`} sub={$t('app.screens.AffiliateLinks.owe_sub', 'Commission {all}, you noted {paid} as paid').replace('{all}', inr(x.commission)).replace('{paid}', inr(x.paid))} />
+      {!x.left ? null : !x.pay ? <Text style={T.small}>{$t('app.screens.AffiliateLinks.no_upi', 'They have not added a UPI ID yet.')}</Text> : <Btn small title={$t('app.screens.AffiliateLinks.pay', 'Pay in my UPI app')} onPress={() => Linking.openURL(x.pay!).catch(() => show($t('app.screens.AffiliateLinks.no_app', 'No UPI app was found on this phone.'), 'err'))} />}
+      {!x.left ? null : at !== x.code ? <Btn small kind="ghost" style={{ marginTop: S.sm }} title={$t('app.screens.AffiliateLinks.i_paid', 'I have paid')} onPress={() => { setAt(x.code); setUtr(''); }} />
+        : <><Field label={$t('app.screens.AffiliateLinks.utr', '12-digit number from your UPI app (optional)')} value={utr} onChangeText={v => setUtr(v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={12} />
+          <Btn small style={{ marginTop: S.sm }} title={$t('app.screens.AffiliateLinks.note_paid', 'Note {n} as paid').replace('{n}', inr(x.left))} disabled={busy || (utr.length > 0 && utr.length !== 12)} onPress={() => run(call('POST', `/affiliate/owed/${encodeURIComponent(x.code)}/paid`, { amount: x.left, utr }), $t('app.screens.AffiliateLinks.noted', 'Noted. LoopVib does not check the payment.'))} /></>}
+    </Card>)}</Section> : null}
+  </>;
+}
+
 export function AffiliateLinks({ route }: any) {
   const on = useConfig(x => { const f = x.cfg.features as any; return f.creatorAffiliate === true || (f.shop === true && f.shopCreators === true); }); const { toast, show } = useToast();
   const [mine, setMine] = useState<Mine | null>(null); const [prods, setProds] = useState<Prod[]>([]); const [pid, setPid] = useState<string>(route?.params?.productId ?? ''); const [code, setCode] = useState('');
-  const load = useCallback(() => { call<Mine>('GET', '/affiliate/links').then(setMine).catch(() => setMine(null)); call<{ items: Prod[] }>('GET', '/affiliate/products').then(r => setProds(r.items)).catch(() => setProds([])); }, []);
+  const [err, setErr] = useState<string | null>(null); const load = useCallback(() => { setErr(null); call<Mine>('GET', '/affiliate/links').then(setMine).catch(e => { setMine(null); setErr(e?.message ?? $t('app.screens.AffiliateLinks.not_done', 'Not done')); }); call<{ items: Prod[] }>('GET', '/affiliate/products').then(r => setProds(r.items)).catch(() => setProds([])); }, []);
   useEffect(() => { if (on) load(); }, [on, load]);
   if (!on) return <Screen><Header title={$t('app.screens.AffiliateLinks.title', 'Affiliate links')} /><Text style={T.small}>{$t('app.screens.AffiliateLinks.off', 'Affiliate links are not available right now.')}</Text></Screen>;
   const fail = (e: any) => show(e?.message ?? $t('app.screens.AffiliateLinks.not_done', 'Not done'));
@@ -29,7 +54,7 @@ export function AffiliateLinks({ route }: any) {
       {mine?.items.length ? <Card>{mine.items.map(l => <Row key={l.code} icon="link" title={`${l.title ?? l.code}${l.paused ? ` · ${$t('app.screens.AffiliateLinks.paused', 'paused')}` : ''}`}
         sub={`${l.opens} ${$t('app.screens.AffiliateLinks.opens', 'opens')} · ${l.paidOrders} ${$t('app.screens.AffiliateLinks.orders', 'paid orders')} · ${inr(l.paidAmount)} · ${$t('app.screens.AffiliateLinks.rate', 'Commission')} ${inr(l.commission)}`}
         onPress={async () => { await Clipboard.setStringAsync(l.code); show($t('app.screens.AffiliateLinks.copied', 'Link code copied')); }} />)}</Card>
-        : <Text style={T.small}>{$t('app.screens.AffiliateLinks.none', 'You have no links yet.')}</Text>}
+        : mine ? <Text style={T.small}>{$t('app.screens.AffiliateLinks.none', 'You have no links yet.')}</Text> : <LoadState loading={!err} err={err} onRetry={load} />}
       <Card><Field placeholder={$t('app.screens.AffiliateLinks.pid', 'Product code from the seller')} value={pid} onChangeText={setPid} autoCapitalize="none" />
         <Btn small title={$t('app.screens.AffiliateLinks.make', 'Make my link')} disabled={!pid.trim()} onPress={make} /></Card>
     </Section>
@@ -39,6 +64,7 @@ export function AffiliateLinks({ route }: any) {
     </Section>
     {prods.length ? <Section title={$t('app.screens.AffiliateLinks.sell', 'Let others recommend my products')}>
       <Card>{prods.map(p => <ToggleRow key={p.id} label={`${p.title} · ${p.id}`} value={p.on} onChange={v => allow(p, v)} />)}</Card></Section> : null}
+    <DirectUpi show={show} />
     {toast}
   </Screen>;
 }

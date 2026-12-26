@@ -14,7 +14,7 @@ type Gif = { id: string; url: string; tags: string[]; shared?: string | null };
 export function GifPicker({ onPick, onClose }: { onPick: (url: string) => void; onClose: () => void }) {
   const [q, setQ] = useState(''); const [d, setD] = useState<{ mine: Gif[]; shared: Gif[] } | null>(null); const [err, setErr] = useState<string | null>(null);
   const [share, setShare] = useState(false); const [busy, setBusy] = useState(false);
-  const load = () => call<any>('GET', `/gifs?q=${encodeURIComponent(q)}`).then(setD).catch(e => setErr(e.message));
+  const load = () => call<any>('GET', `/gifs?q=${encodeURIComponent(q)}`).then(r => { setD(r); setErr(null); }).catch(e => setErr(e.message));
   useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [q]);
   const add = async () => {
     const r = await DocumentPicker.getDocumentAsync({ type: ['image/gif', 'image/webp', 'image/png'], copyToCacheDirectory: true }); if (r.canceled) return;

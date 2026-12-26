@@ -64,17 +64,19 @@ def poll_atts(poll: dict | None) -> list[dict]:
 STICK, MOST_STICKERS, CUT_SEC = "photostick", 30, 20
 _cutting = threading.BoundedSemaphore(2)      # GrabCut takes about a second of one core
 
-class PhotoIn(BaseModel): url: str = Field(max_length=200, pattern=r"^/media/[A-Za-z0-9]+\.[a-z0-9]+$")
+class PhotoIn(BaseModel):
+    url: str = Field(max_length=200, pattern=r"^/media/[A-Za-z0-9]+\.[a-z0-9]+$")
+    rim: int = Field(0, ge=0, le=10); sense: int = Field(18, ge=4, le=60)      # features.cutoutBorder (OFF): the white border, and how close it is cut (photo_cut.py)
 
 def _cut_busy() -> HTTPException: return HTTPException(503, "Busy just now. Please try again in a moment")
 
-def cut_out(img, out: str, side: int = 512) -> bool:
+def cut_out(img, out: str, side: int = 512, rim: int = 0, sense: int = 18) -> bool:
     """Writes the see-through PNG to `out`. False: nothing stands out (the helper's exit code 3). Too long or a helper that failed is our side: 503, never "your photo"."""
     import cv2
     src = out + ".in.png"
     try:
         if not cv2.imwrite(src, img): raise _cut_busy()
-        r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "photo_cut.py"), src, out, str(int(side))], capture_output=True, timeout=CUT_SEC, env={**{k: v for k, v in os.environ.items() if k in ("PATH", "LD_LIBRARY_PATH", "PYTHONPATH", "TMPDIR")}, "OMP_NUM_THREADS": "1"})
+        r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "photo_cut.py"), src, out, str(int(side)), str(int(rim)), str(int(sense))], capture_output=True, timeout=CUT_SEC, env={**{k: v for k, v in os.environ.items() if k in ("PATH", "LD_LIBRARY_PATH", "PYTHONPATH", "TMPDIR")}, "OMP_NUM_THREADS": "1"})
         if r.returncode not in (0, 3): logging.getLogger(__name__).warning("photo_cut ended with %s: %s", r.returncode, r.stderr[-300:].decode("utf-8", "replace")); raise _cut_busy()
         return r.returncode == 0 and os.path.isfile(out)
     except subprocess.TimeoutExpired: raise _cut_busy()
@@ -97,7 +99,7 @@ def photo_sticker(b: PhotoIn, u: M.User = Depends(write_limit("photo_sticker")),
     try:
         path = render.path_of(b.url)
         if not path: raise HTTPException(404, "This photo isn't here any more")
-        done = cut_out(ME.load(path), tmp)
+        done = cut_out(ME.load(path), tmp, **({"rim": b.rim, "sense": b.sense} if on(db, u, "cutoutBorder") else {}))
     finally:
         _cutting.release(); render.release(path)
     if not done: raise HTTPException(422, "Nothing stands out in this photo. Try one with a clear subject in the middle")

@@ -10,7 +10,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { SkylinePills } from '../components/SkylinePills';
 import { ApiError } from '../lib/api';
 import { Advertiser, Campaign, Invoice, loadAccount, loadCampaigns, loadInvoices } from './api';
-import { Tone, rupees, statusLabel, statusOf, summarize, toneOf } from './model';
+import { Tone, rupees, statusOf, summarize, toneOf } from './model';
+import { KindTag, SayTag, statusText } from './adExtras';
+import { isFreeAd } from './adWords';
 import { CampaignDetail } from './readScreens';
 import { Fx, useMotion } from '../lib/motion';
 import { t as $t } from '../lib/config';
@@ -20,7 +22,7 @@ const TONE_BG: Record<Tone, string> = { ok: C.violetSoft, warn: C.pinkSoft, bad:
 
 function StatusTag({ status }: { status: string }) {
   const t = toneOf(status);
-  return <Tag label={statusLabel(status).toUpperCase()} color={TONE_COLOR[t]} bg={TONE_BG[t]} />;
+  return <Tag label={statusText(status).toUpperCase()} color={TONE_COLOR[t]} bg={TONE_BG[t]} />;   // ads 26 Dec G10: one plain word on every list
 }
 
 function useLoad<T>(fn: () => Promise<T>) {
@@ -109,12 +111,12 @@ export function CampaignsScreen() {
         <Card key={c.id} onPress={() => setOpen(c.id)}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: sky.space.md }}>
             <Text style={[sky.type.label, { color: sky.c.ink, flex: 1, fontWeight: '700', fontSize: vfs(16) }]} numberOfLines={1}>{c.name}</Text>
-            <StatusTag status={statusOf(c)} />
+            <KindTag c={c as any} />{(c as any).say ? <SayTag c={c as any} upper /> : <StatusTag status={statusOf(c)} />}
           </View>
           <Text style={[sky.type.small, { color: sky.c.inkSoft, marginTop: 2 }]} numberOfLines={1}>{c.objective}</Text>
           <SpendBar sky={sky} spent={c.spent} budget={c.budget} />
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
-            <Text style={[sky.type.small, { color: sky.c.ink }]}>{rupees(c.spent)} of {rupees(c.budget)}</Text>
+            <Text style={[sky.type.small, { color: sky.c.ink }]}>{isFreeAd(c as any) ? $t('app.ads.plain.free_short', 'Free ad, no money taken') : `${rupees(c.spent)} of ${rupees(c.budget)}`}</Text>
             {c.impressions != null ? <Text style={[sky.type.small, { color: sky.c.inkSoft }]}>{c.impressions.toLocaleString('en-IN')} seen</Text> : null}
           </View>
           {c.reviewNote ? <Text style={[sky.type.small, { color: sky.c.inkSoft, marginTop: 4 }]}>{c.reviewNote}</Text> : null}
@@ -131,9 +133,9 @@ export function CampaignsScreen() {
         <Pressable key={c.id} onPress={() => setOpen(c.id)} accessibilityRole="button" accessibilityLabel={`${c.name}, open`}><Card>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Text style={[T.h3, { flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{c.name}</Text>
-            <StatusTag status={statusOf(c)} />
+            <KindTag c={c as any} />{(c as any).say ? <SayTag c={c as any} upper /> : <StatusTag status={statusOf(c)} />}
           </View>
-          <Text style={T.small}>Budget {rupees(c.budget)} · Spent {rupees(c.spent)}</Text>
+          <Text style={T.small}>{isFreeAd(c as any) ? $t('app.ads.plain.free_short', 'Free ad, no money taken') : `Budget ${rupees(c.budget)} · Spent ${rupees(c.spent)}`}</Text>
           {c.reviewNote ? <Text style={T.small}>{c.reviewNote}</Text> : null}
         </Card></Pressable>
       ))}

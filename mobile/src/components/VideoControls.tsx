@@ -1,6 +1,7 @@
 // LoopVib's own buttons on a full-screen video (owner, 15 Dec: Android's own bar looked like an outside player). One set for every page that plays one video:
 // play, 10 seconds back and forward, the bar, mute, speed. Slide up or down on the left for a darker or brighter picture, on the right for the volume.
-import { useFlickMuted, setFlickMuted } from '../lib/sound';
+import { setFlickMuted } from '../lib/sound';
+import { SpeakerBtn } from './SpeakerBtn';
 import { vfs, vsp } from '../theme/tokens';
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -75,7 +76,7 @@ export function VideoControls({ player, trim = null, bottom = 12, speeds = true,
         <Round big name={playing ? 'pause' : 'play'} label={playing ? $t(K + 'pause', 'Pause') : $t(K + 'play', 'Play')} onPress={() => toggle()} />
         <Round text="+10" label={$t(K + 'fwd10', 'Forward 10 seconds')} onPress={() => go(at.current + 10)} /></View>
       <View style={[st.foot, { paddingBottom: bottom }]}><View style={{ height: 48 }}><SeekBar player={player} t={t} trim={trim} paused={!playing} onPaused={p => toggle(p)} onSeek={x => { at.current = x; setT(x); }} bottom={0} /></View>
-        <View style={{ flexDirection: 'row', gap: 8 }}><Pill label={muted ? $t(K + 'sound_on', 'Sound on') : $t(K + 'mute', 'Mute')} on={muted} onPress={() => mute(!muted)} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><SpeakerBtn bar muted={muted} onPress={() => mute(!muted)} />
           {speeds ? <Pill label={`${speed}×`} say={$t(K + 'speed', 'Speed')} on={speed !== 1} onPress={() => { const v = SPEEDS[(SPEEDS.indexOf(speed as any) + 1) % SPEEDS.length]; setSpeed(v); try { player.playbackRate = v; } catch {} }} /> : null}</View></View></Fade> : null}
   </View>;
 }

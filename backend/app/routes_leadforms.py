@@ -71,7 +71,7 @@ class LeadResponse(Base):
     dispute: Mapped[str | None] = mapped_column(Text, nullable=True)  # why the business disputed the lead: staff see this
     purge_at: Mapped[int] = mapped_column(BigInteger)
     at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
-    __table_args__ = (UniqueConstraint("form_id", "dedupe_key", name="uq_lead_responses_form_dedupe"), Index("ix_lead_responses_form_at", "form_id", "at"),
+    __table_args__ = (UniqueConstraint("form_id", "dedupe_key", name="uq_lead_responses_form_dedupe"), Index("ix_lead_responses_form_at", "form_id", "at"), Index("ix_lead_responses_purge_at", "purge_at"),
                       Index("ix_lead_responses_disputed", "at", "id", postgresql_where=text("status = 'disputed'")))
 
 

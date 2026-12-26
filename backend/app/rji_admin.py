@@ -101,20 +101,28 @@ def _summary(db: Session, n: dict, q: list[dict], s: list[str]) -> dict | None:
     from .rji_models import config, server_reply
     cfg = config(db)
     if not cfg["serverOn"]: return None
+    db.commit()      # no database connection is held while the model writes
     text = server_reply(cfg, [{"from": "user", "text": "Summarise for the LoopVib admin in 4 short lines, Indian English, no advice beyond these facts and suggestions:\n"
                                                         f"numbers={n}\nqueues={[(x['what'], x['n']) for x in q]}\nsuggestions={s}"}])
     return {"text": text, "model": cfg["serverModel"], "note": "Written by the self-hosted model from the numbers above; it cannot act."} if text else None
 
 @router.get("/admin/rji/desk")
-def desk(db: Session = Depends(get_db), a: M.User = Depends(perm("config"))):
+def desk(summary: bool = True, db: Session = Depends(get_db), a: M.User = Depends(perm("config"))):
+    """summary=false: everything at once, without the lines the model writes (seconds to a minute); the page asks for those after it is drawn."""
     _on(db)
     from .rji_ai import ENGINES
     n = numbers(db); q = queues(db); s = suggestions(n, q)
     live = resolve(db)["features"]      # what the switches say now, not the built-in defaults
     sections = [{"key": k, "name": v, "on": live.get(k) is True, "page": PAGES.get(k, "switches")} for k, v in [("rji", "RAJI (master)"), *ENGINES.items(), ("rjiAdmin", "RAJI for admin (this desk)"), ("lawfulRequestDesk", "Lawful-request desk")]]
-    return {"sections": sections, "queues": q, "numbers": n, "suggestions": s, "summary": _summary(db, n, q, s), "ahead": ahead(db), "takeMeThere": [{"label": l, "page": p} for l, p in TAKE],
+    return {"sections": sections, "queues": q, "numbers": n, "suggestions": s, "summary": _summary(db, n, q, s) if summary else None, "ahead": ahead(db), "takeMeThere": [{"label": l, "page": p} for l, p in TAKE],
             "rules": ["Read-only: every change is a click on the page it links to.", "Admin promotions are free and counted by the server; no advertiser money is involved.",
                       "No targeting by mobile number; State and district come from the profile or PIN."]}
+
+@router.get("/admin/rji/desk/summary")
+def desk_summary(db: Session = Depends(get_db), a: M.User = Depends(perm("config"))):
+    """The model's few lines about the desk's numbers. null when the model is off or gave no good answer."""
+    _on(db); n = numbers(db); q = queues(db)
+    return {"summary": _summary(db, n, q, suggestions(n, q))}
 
 class DraftIn(BaseModel):
     idea: str = Field(min_length=8, max_length=500); brandId: str = Field(min_length=1, max_length=40)
@@ -131,12 +139,15 @@ def promotion_draft(b: DraftIn, db: Session = Depends(get_db), a: M.User = Depen
     from .promotions import PromotionIn, create, Media, Zone
     from .rji_content import draft
     from .rji_lang import detect
+    from pydantic import ValidationError
     lang = b.lang or detect(b.idea, "en")
     title = draft(db, a, "business", "title", b.idea, lang)["text"][:120]
     text = draft(db, a, "business", "caption", b.idea, lang)["text"][:1000]
-    zone = Zone(states=b.states, **({"districts": b.districts} if b.districts and "districts" in Zone.model_fields else {}))
-    pin = PromotionIn(brandId=b.brandId, channel="card", klass="official", title=title or b.idea[:120], text=text, format=b.format, media=Media(url=b.mediaUrl, kind=b.mediaKind) if b.mediaUrl else None,
-                      surfaces=b.surfaces, zone=zone, skippable=b.skippable, maxSec=b.maxSec, mandatoryReason=b.mandatoryReason, perUserDaily=b.perUserDaily, startAt=b.startAt, endAt=b.endAt)
+    try:
+        zone = Zone(states=b.states, **({"districts": b.districts} if b.districts and "districts" in Zone.model_fields else {}))
+        pin = PromotionIn(brandId=b.brandId, channel="card", klass="official", title=title or b.idea[:120], text=text, format=b.format, media=Media(url=b.mediaUrl, kind=b.mediaKind) if b.mediaUrl else None,
+                          surfaces=b.surfaces, zone=zone, skippable=b.skippable, maxSec=b.maxSec, mandatoryReason=b.mandatoryReason, perUserDaily=b.perUserDaily, startAt=b.startAt, endAt=b.endAt)
+    except ValidationError as e: raise HTTPException(422, f"Please check {', '.join(sorted({str(x['loc'][0]) for x in e.errors() if x['loc']})) or 'the draft'}")
     out = create(pin, a, db)
     audit(db, a.handle, "rji.admin.promotionDraft", f"{out.get('id')} {b.format} states={len(b.states)}"); db.commit()
     return {**out, "rji": {"title": title, "text": text, "lang": lang}, "next": "Review and submit it in the Promotion Centre; a second person approves before anyone sees it."}

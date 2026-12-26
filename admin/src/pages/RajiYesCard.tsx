@@ -2,11 +2,12 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { Off } from '../TurnOn';
 
 type D = { on: boolean; hours: number; kinds: { id: string; title: string; feature: string }[] };
 export function RajiYesCard() {
   const { Card, Pill } = KIT; const r = useApi<D>('/admin/rji/yes'); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
-  if (!r.data) return <Card title="A clear yes, with a receipt">{r.error ? <p className="note">{r.error}</p> : <p className="loading">Loading…</p>}</Card>;
+  if (!r.data) return <Card title="A clear yes, with a receipt">{r.error ? <Off r={r} /> : <p className="loading">Loading…</p>}</Card>;
   const d = r.data;
   const save = async (hours: number) => { setBusy(true); setMsg(''); try { await api('/admin/rji/yes', { method: 'PUT', body: { hours } }); setMsg('Saved successfully.'); r.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return <Card title="A clear yes, with a receipt" extra={<Pill tone={d.on ? 'mint' : 'gray'}>{d.on ? 'on' : 'off'}</Pill>}>

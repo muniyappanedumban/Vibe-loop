@@ -7,7 +7,8 @@ import { call, online } from '../lib/api';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Btn } from '../components/UI';
 import { Media } from '../components/Lens';
-import { mediaUri } from '../lib/mediaUri';
+import { Icon } from '../components/Icon';
+import { isVideoUrl, pictureOf } from '../lib/uploads';
 
 export function PlaceBlinks({ navigation, route }: any) {
   const on = useConfig(x => (x.cfg.features as any).placeBlinks === true); const name: string = String(route?.params?.name ?? '').slice(0, 120);
@@ -24,7 +25,7 @@ export function PlaceBlinks({ navigation, route }: any) {
       : !d.items.length ? <Text style={T.small}>{$t("app.screens.PlaceBlinks.none", "No Blinks from here right now.")}</Text>
       : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
         {d.items.map(b => <Pressable key={b.id} accessibilityRole="button" accessibilityLabel={b.text || $t("app.screens.PlaceBlinks.blink", "Blink")} onPress={() => navigation.navigate('Sparks', { id: b.id })} style={{ width: '31%' }}>
-          {b.mediaUrl ? <Media uri={mediaUri(b.mediaUrl)} hue={b.hue} h={160} radius={10} /> : <View style={{ height: 160, borderRadius: 10, backgroundColor: `hsl(${b.hue}, 55%, 32%)`, padding: S.sm, justifyContent: 'flex-end' }}><Text style={{ color: '#fff', fontWeight: '700' }} numberOfLines={4}>{b.text}</Text></View>}
+          {b.mediaUrl ? <Media uri={pictureOf(b)} hue={b.hue} h={160} radius={10}>{isVideoUrl(b.mediaUrl) ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Icon name="play" size={22} color="#fff" /></View> : null}</Media> : <View style={{ height: 160, borderRadius: 10, backgroundColor: `hsl(${b.hue}, 55%, 32%)`, padding: S.sm, justifyContent: 'flex-end' }}><Text style={{ color: '#fff', fontWeight: '700' }} numberOfLines={4}>{b.text}</Text></View>}
         </Pressable>)}
       </View>}
   </Screen>;

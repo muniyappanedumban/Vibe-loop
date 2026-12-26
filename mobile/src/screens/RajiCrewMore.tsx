@@ -1,11 +1,12 @@
 // RAJI crew, part 2 (owner 21 Dec, ideas 8-12; backend raji_crew2.py): skill chains, shared skills, schedule, reply drafts, price watch.
 // Five switches, all OFF. Each step waits for the person: a chain runs one skill per tap, a reply goes out only from Send.
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { Btn, Chip, Field, Row } from '../components/UI';
+import { Btn, Chip, Field, LoadState, Row } from '../components/UI';
 import { Card, Text } from './rjiKit';
 import { T } from '../theme/tokens';
 import { call } from '../lib/api';
+import { useGet } from '../lib/useGet';
 import { t as $t } from '../lib/config';
 
 type Skill = { id: string; name: string; steps: { do: string; arg: string }[] };
@@ -45,14 +46,14 @@ function Chains({ kit }: { kit: Kit }) {
 }
 
 function Shared({ kit }: { kit: Kit }) {
-  const { k, busy, run, show, mine, reload } = kit; const [items, setItems] = useState<any[] | null>(null);
-  const load = useCallback(() => { call<{ items: any[] }>('GET', '/raji/skills/shared').then(r => setItems(r.items)).catch(() => setItems([])); }, []); useEffect(load, [load]);
+  const { k, busy, run, show, mine, reload } = kit; const { d, err, load } = useGet<{ items: any[] }>('/raji/skills/shared'); const items = d?.items ?? null;
   const shared = new Set((items ?? []).filter(x => x.mine).map(x => x.sid));
   return <>
     {mine.length ? <Card><H k={k} t={tr('share_h', 'SHARE ONE OF MY SKILLS')} />{mine.map(s => <Row key={s.id} title={s.name}
-      right={<Btn small kind="ghost" title={shared.has(s.id) ? tr('unshare', 'Stop sharing') : tr('share', 'Share')} disabled={busy}
+      right={<Btn small kind="ghost" title={shared.has(s.id) ? tr('unshare', 'Stop sharing') : tr('share', 'Share')} disabled={busy || !items}
         onPress={() => run(call(shared.has(s.id) ? 'DELETE' : 'POST', `/raji/skills/${s.id}/share`).then(load))} />} />)}</Card> : null}
     <Card><H k={k} t={tr('shared_h', 'SKILLS PEOPLE SHARED')} />
+      {err || !items ? <LoadState loading={!err} err={err} onRetry={load} /> : null}
       {(items ?? []).filter(x => !x.mine).map(x => <Row key={x.id} title={x.name} sub={`${x.handle ?? ''} · ${x.users} ${tr('using', 'using')}`}
         right={<Btn small title={tr('add', 'Add')} disabled={busy} onPress={() => run(call('POST', `/raji/skills/shared/${x.id}/add`).then(() => { show(tr('added', 'Added to your skills')); reload(); load(); }))} />} />)}
       {items && !items.some(x => !x.mine) ? <Text style={[T.small, { color: k.soft }]}>{tr('shared_none', 'No shared skills yet.')}</Text> : null}</Card>
@@ -60,17 +61,17 @@ function Shared({ kit }: { kit: Kit }) {
 }
 
 function Schedule({ kit }: { kit: Kit }) {
-  const { k, busy, run, show, mine } = kit; const [d, setD] = useState<{ items: any[]; runs: any[] } | null>(null);
+  const { k, busy, run, show, mine } = kit; const { d, err, load } = useGet<{ items: any[]; runs: any[] }>('/raji/schedule');
   const [skill, setSkill] = useState<string | null>(null); const [hour, setHour] = useState('8'); const [days, setDays] = useState<number[]>([0, 1, 2, 3, 4]);
-  const load = useCallback(() => { call<{ items: any[]; runs: any[] }>('GET', '/raji/schedule').then(setD).catch(() => setD({ items: [], runs: [] })); }, []); useEffect(load, [load]);
   const h = Number(hour); const ok = !!skill && Number.isInteger(h) && h >= 0 && h <= 23 && days.length > 0;
   return <>
     <Card><H k={k} t={tr('sch_h', 'RUN A SKILL AT A SET TIME')} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 }}>{mine.map(s => <Chip key={s.id} label={s.name} active={skill === s.id} onPress={() => setSkill(s.id)} />)}</View>
       <Field label={tr('sch_hour', 'Hour, 0 to 23 (India time)')} value={hour} onChangeText={setHour} keyboardType="number-pad" />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 }}>{DAYS.map((n, i) => <Chip key={n} label={tr(`d${i}`, n)} active={days.includes(i)} onPress={() => setDays(x => x.includes(i) ? x.filter(y => y !== i) : [...x, i])} />)}</View>
-      <Btn title={tr('sch_save', 'Save time')} disabled={busy || !ok} onPress={() => run(call('PUT', '/raji/schedule', { skill, hour: h, days }).then(() => { show(tr('saved', 'Saved')); load(); }))} />
+      <Btn title={tr('sch_save', 'Save time')} disabled={busy || !ok} onPress={() => run(call('PUT', '/raji/schedule', { skill, hour: h, days }).then(() => { show(tr('saved_all', 'Saved')); load(); }))} />
       <Text style={[T.tiny, { color: k.soft, marginTop: 8 }]}>{tr('sch_note', 'The result waits here and in your notices. Nothing is sent.')}</Text></Card>
+    {err || !d ? <LoadState loading={!err} err={err} onRetry={load} /> : null}
     {d?.items.length ? <Card><H k={k} t={tr('sch_list', 'TIMES')} />{d.items.map(p => <Row key={p.id} title={p.name} sub={`${String(p.hour).padStart(2, '0')}:00 · ${p.days.map((i: number) => tr(`d${i}`, DAYS[i])).join(' ')}`}
       right={<Btn small kind="ghost" title={tr('remove', 'Remove')} disabled={busy} onPress={() => run(call('DELETE', `/raji/schedule/${p.id}`).then(load))} />} />)}</Card> : null}
     {d?.runs.length ? <Card><H k={k} t={tr('sch_runs', 'PAST RUNS')} />{d.runs.map((r, i) => <Row key={i} title={r.name} sub={`${new Date(r.at).toLocaleString('en-IN')} · ${said(r.steps) || tr('nothing', 'nothing found')}`} />)}</Card> : null}
@@ -78,10 +79,11 @@ function Schedule({ kit }: { kit: Kit }) {
 }
 
 function Replies({ kit }: { kit: Kit }) {
-  const { k, busy, run, show } = kit; const [items, setItems] = useState<any[] | null>(null); const [text, setText] = useState<Record<string, string>>({});
-  const load = useCallback(() => { call<{ items: any[] }>('GET', '/raji/replies').then(r => { setItems(r.items); setText(Object.fromEntries(r.items.map(x => [x.comment, x.draft ?? '']))); }).catch(() => setItems([])); }, []); useEffect(load, [load]);
-  const skip = (id: string) => setItems(x => (x ?? []).filter(i => i.comment !== id));
+  const { k, busy, run, show } = kit; const { d, setD, err, load } = useGet<{ items: any[] }>('/raji/replies'); const items = d?.items ?? null; const [text, setText] = useState<Record<string, string>>({});
+  useEffect(() => { if (d) setText(t => ({ ...Object.fromEntries(d.items.map(x => [x.comment, x.draft ?? ''])), ...t })); }, [d]);      // what was typed already stays
+  const skip = (id: string) => setD(x => x && { ...x, items: x.items.filter(i => i.comment !== id) });
   return <Card><H k={k} t={tr('rep_h', 'COMMENTS ON YOUR POSTS WITHOUT A REPLY')} />
+    {err || !items ? <LoadState loading={!err} err={err} onRetry={load} /> : null}
     {items && !items.length ? <Text style={[T.small, { color: k.soft }]}>{tr('rep_none', 'You have answered everyone.')}</Text> : null}
     {(items ?? []).map(x => <View key={x.comment} style={{ marginTop: 10 }}>
       <Text style={[T.small, { color: k.ink }]}>{x.text}</Text>
@@ -94,9 +96,9 @@ function Replies({ kit }: { kit: Kit }) {
 }
 
 function Prices({ kit }: { kit: Kit }) {
-  const { k } = kit; const [items, setItems] = useState<any[] | null>(null);
-  useEffect(() => { call<{ items: any[] }>('GET', '/raji/pricewatch').then(r => setItems(r.items)).catch(() => setItems([])); }, []);
+  const { k } = kit; const { d, err, load } = useGet<{ items: any[] }>('/raji/pricewatch'); const items = d?.items ?? null;
   return <Card><H k={k} t={tr('pw_h', 'YOUR SHOP PRICE ALERTS')} />
+    {err || !items ? <LoadState loading={!err} err={err} onRetry={load} /> : null}
     {items && !items.length ? <Text style={[T.small, { color: k.soft }]}>{tr('pw_none', 'Set a price alert on any Shop item, and it shows here.')}</Text> : null}
     {(items ?? []).map(x => { const ps = x.line.map((l: any) => l.price); const lo = Math.min(...ps, x.below), hi = Math.max(...ps, x.below, lo + 1);
       return <View key={x.item} style={{ marginTop: 10 }}>

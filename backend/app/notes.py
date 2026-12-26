@@ -21,7 +21,7 @@ def on(db, k):
     st = CAT.state(db); i = CAT.item_id(37, AREA[k], 1); return CAT.enabled(st, i, "hush") or CAT.enabled(st, i, "glow")
 def need(db, *ks):
     for k in ks:
-        if not on(db, k): raise HTTPException(403, f"Feature {CAT.item_id(37, AREA[k], 1)} is turned off")
+        if not on(db, k): raise CAT.off(CAT.item_id(37, AREA[k], 1))
 def doc(db, uid):
     r = db.get(M.KV, ("notes", uid)); d = dict(r.value) if r else {}; d.setdefault("items", []); d.setdefault("folders", []); return d
 def held(db, uid, new=True) -> SI.Held: h = SI.Held(db, "notes", uid, new); h.d.setdefault("items", []); h.d.setdefault("folders", []); return h

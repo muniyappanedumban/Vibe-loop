@@ -81,7 +81,7 @@ def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "inte
     """kind narrows the feed before ranking/paging (e.g. Flicks = kind=video): video = motion posts or video uploads,
     photo = photo/carousel posts, text = thoughts."""
     tab_allowed(db, u, mode)
-    cfg = RK.get_config(db); size = int(cfg["pageSize"]); ctx = RK.user_context(db, u, cfg)
+    cfg = RK.get_config(db); size = int(cfg["pageSize"]); ctx = RK.for_surface(RK.user_context(db, u, cfg), "flicks" if kind == "video" else "feed")      # Videos: its own weights (rankingProfiles)
     c = dec(cursor) if cursor else {}
     q = _base(db, u)
     if kind == "video": q = q.where(or_(M.Post.kind == "motion", M.Post.media_kind == "video"))
@@ -107,7 +107,7 @@ def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "inte
     cands = db.scalars(q.order_by(M.Post.at.desc(), M.Post.id).limit(int(cfg["candidateLimit"]))).all()
     cands = _visible(db, u, cands, ctx)
     ids = [p.id for p in cands]
-    eng = RK.engagement_counts(db, ids, cfg); comp = RK.completion_rates(db, ids)
+    eng = RK.engagement_counts(db, ids, cfg, cands); comp = RK.completion_rates(db, ids)
     cands = [p for p in cands if p.author_id == u.id or eng[p.id]["reports"] < cfg["safetyReportThreshold"]]
     RK.attach_states(db, cands, ctx)
     scored = []; feats = {}
@@ -182,6 +182,8 @@ def list_not_interested(u: M.User = Depends(current_user), db: Session = Depends
     rows = db.scalars(select(M.Edge).where(M.Edge.user_id == u.id, M.Edge.kind.in_(list(inv))).order_by(M.Edge.at.desc()).limit(500))
     return [{"reason": inv[e.kind], "target": e.target, "at": e.at} for e in rows]
 
+OTHERS = ("engagement", "completion", "hook", "satisfaction", "organicReach", "followConversion")
+
 @router.get("/posts/{pid}/why")
 def why(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """v7 §8 "Why this post?": plain-language reasons from the same features and weights the ranker uses, strongest
@@ -190,7 +192,7 @@ def why(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
     p = viewable_post(db, pid, u); cfg = RK.get_config(db); ctx = RK.user_context(db, u); RK.attach_states(db, [p], ctx)
     f = RK.features(p, ctx, RK.engagement_counts(db, [p.id]), RK.completion_rates(db, [p.id]), M.now_ms(), cfg)
     w = dict(cfg["weights"]); w["relationship"] *= 2 * ctx["friendsDial"]; w["engagement"] *= 0.5 + ctx["hypeDial"]  # same as RK.score
-    contrib = {k: w[k] * f.get(k, 0.0) for k in w if k != "skip" and not (p.audience == "chosen" and k in ("engagement", "completion"))}      # chosen people: nothing about what others did
+    contrib = {k: w[k] * f.get(k, 0.0) for k in w if k not in RK.DOWN and not (p.audience == "chosen" and k in OTHERS)}      # chosen people: nothing about what others did
     age_h = max(0.0, (M.now_ms() - p.at) / 3_600_000)
     text = {
         "relationship": "You're close friends" if f["relationship"] >= 1.5 else ("You're friends" if p.author_id in ctx["friends"] else "You follow this person"),
@@ -202,8 +204,12 @@ def why(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
         "search": "It matches something you searched for recently",
         "location": "It's from your state (you turned on location discovery)",
         "language": "It's in a language you chose for your feed",
+        "taste": f"You often watch or like posts about “{RK.taste_of(p, ctx.get('taste') or {})[1]}”",
+        "hook": "Most people who see it stay to watch", "quality": "It's a well-finished post", "keyword": "It says clearly what it is about",
+        "satisfaction": "People said it was worth their time", "organicReach": "People are passing it on", "newCreator": "This creator is new here", "followConversion": "People follow this creator after seeing it",
     }
-    floor = {"language": 0.5, "location": 0.1, "relationship": 0.01, "interaction": 0.3, "category": 0.3, "engagement": 0.3, "recency": 0.25, "completion": 0.5, "search": 0.5}
+    if w["hook"] > 0: f["hook"] = RK.stayed_share(db, p.id)      # one post has no others to stand against: here its own share
+    floor = {"hook": 0.6, "taste": 0.3, "quality": 0.75, "keyword": 0.7, "satisfaction": 0.6, "organicReach": 0.3, "newCreator": 1, "followConversion": 0.3, "language": 0.5, "location": 0.1, "relationship": 0.01, "interaction": 0.3, "category": 0.3, "engagement": 0.3, "recency": 0.25, "completion": 0.5, "search": 0.5}
     shown = [k for k in sorted(contrib, key=lambda k: -contrib[k]) if k in text and f.get(k, 0) >= floor.get(k, 1) and contrib[k] > 0][:4]
     details = [{"code": k, "text": text[k]} for k in shown]
     fd, hd = ctx["friendsDial"], ctx["hypeDial"]
@@ -228,7 +234,7 @@ CFG = perm("config")
 
 @router.get("/admin/ranking/config")
 def get_cfg(module: Literal["glow", "hush"] = "glow", a: M.User = Depends(CFG), db: Session = Depends(get_db)):
-    return {"module": module, "current": RK.get_config(db, module), "defaults": RK.DEFAULTS, "limits": RK.LIMITS}
+    return {"module": module, "current": RK.get_config(db, module), "defaults": RK.DEFAULTS, "limits": RK.LIMITS, "presets": RK.PRESETS, "surfaces": RK.RANKED}
 
 class CfgIn(BaseModel):
     changes: dict

@@ -351,7 +351,6 @@ def get_lyrics(cid: str, u: M.User = Depends(current_user), db: Session = Depend
 # No model and no spend: each question is a caption line with one word taken out, and the choices are that word plus three
 # other words from the same captions. Gated by partyJoin and the host's RAJI (rji, the person's own switch); nothing new to switch.
 import random as _rnd
-import re as _re
 _WORD = _re.compile(r"[^\W\d_]{4,}", _re.U)
 
 

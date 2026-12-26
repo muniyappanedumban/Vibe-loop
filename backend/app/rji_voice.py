@@ -20,7 +20,7 @@ from .feature_registry import META
 from .kvutil import kv_lock
 from .perms import perm
 from .ratelimit import client_ip, write_limit
-from .rji_lang import LANGS, base, device_tag, disclosure, label
+from .rji_lang import LANGS, base, device_tag, disclosure, label, voice_lang
 from .security import audit, current_user
 
 router = APIRouter(tags=["rji-voice"])
@@ -53,7 +53,7 @@ def _piper(db: Session, u: M.User, text: str, lang: str) -> str | None:
 
 def speech_for(db: Session, u: M.User, text: str, lang: str, rate: float = 1.0) -> dict:
     """How the app should voice a text: our server's wav when there is one, else the device's own voice in the Indian tag of the language."""
-    cfg = config(db)
+    cfg = config(db); lang = voice_lang(text, lang)
     if (url := _piper(db, u, text, lang)): return {"engine": "server", "url": url, "lang": device_tag(lang), "rate": rate}
     if cfg["deviceSpeech"]: return {"engine": "device", "text": text, "lang": device_tag(lang), "rate": rate}
     return {"engine": "none", "lang": device_tag(lang)}
@@ -83,9 +83,10 @@ class TurnIn(BaseModel):
 def turn(b: TurnIn, req: Request, u: M.User = Depends(write_limit("rji_voice")), db: Session = Depends(get_db)):
     from .rji_ai import gate, settings_of
     from .rji_chat import respond
+    from .ai_stop import switch_off
     from .speech import clip_to_text
     g = gate(db, u, "voice"); s = settings_of(db, u); cfg = config(db)
-    if not s["switches"].get("microphone", True): raise HTTPException(403, "Microphone access is off in your RAJI settings")
+    if not s["switches"].get("microphone", True): raise switch_off("microphone", "Microphone access is off in your RAJI settings")
     want = base(b.lang or s.get("lang")); whisper_lang = "auto" if (s.get("autoDetect", True) and b.lang is None) else want
     from . import rji_limits as RL
     RL.voice_open(db, u, g["tier"]); clip = db.get(M.MediaFile, b.url.split("/")[-1].split("?")[0].split(".")[0]); sec = float(clip.duration_sec or 0) if clip else 0.0
@@ -104,9 +105,10 @@ class SayIn(BaseModel):
 
 @router.post("/rji/voice/say")
 def say(b: SayIn, u: M.User = Depends(write_limit("rji_voice")), db: Session = Depends(get_db)):
+    from .ai_stop import switch_off
     from .rji_ai import gate, settings_of
     gate(db, u, "voice"); s = settings_of(db, u); cfg = config(db)
-    if not s["switches"].get("voiceReplies", True): raise HTTPException(403, "Voice replies are off in your RAJI settings")
+    if not s["switches"].get("voiceReplies", True): raise switch_off("voiceReplies", "Voice replies are off in your RAJI settings")
     lang = b.lang if b.lang in LANGS or b.lang == "hi-Latn" else base(s.get("lang"))
     return speech_for(db, u, b.text[:cfg["maxSayChars"]], lang, float(s.get("speechRate") or 1.0))
 

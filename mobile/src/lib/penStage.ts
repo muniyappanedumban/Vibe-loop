@@ -1,0 +1,33 @@
+// Draws what lib/pen made on one GL context: over the live camera (the canvas is see-through) or over a photo (the photo is painted first, for a finished picture).
+import type { Head } from './faceTrack';
+import { type Mesh, type Pen, STRIDE } from './pen';
+const V = `attribute vec2 p; attribute vec2 q; attribute vec4 c; attribute float k; uniform vec2 S; uniform vec3 X; uniform vec3 Y; uniform vec4 T; varying vec2 P; varying vec2 Q; varying vec4 C; varying float K;
+void main(){ P=vec2(dot(X,vec3(p,1.)),dot(Y,vec3(p,1.))); Q=q; C=vec4(c.rgb*T.rgb,c.a)*T.a; K=k; gl_Position=vec4(P.x/S.x*2.-1.,1.-P.y/S.y*2.,0.,1.); }`;
+// h: the head (x, y, turn, size), g: how much larger the lens was made, v: how much longer this face is. Behind the person = not on the head (hair and all) and not on the neck and shoulders.
+// Only on the face = inside the head's outline, the same outline as HEAD in lens30 (its upper half exact, its lower half within a third of a unit).
+const F = `precision highp float; uniform sampler2D t; uniform vec4 h; uniform float g; uniform float v; varying vec2 P; varying vec2 Q; varying vec4 C; varying float K;
+void main(){ vec4 o=C; if((K>1.5&&K<3.5)||K>4.5){ vec4 z=texture2D(t,Q); vec3 r=z.rgb; if(K>5.5)o=z*C.a; else { if(K>4.5)r=vec3(dot(r,vec3(.3,.59,.11))); o=vec4(r*C.rgb,C.a); } }
+if(h.w>0.&&K>.5){ float s=sin(-h.z),e=cos(h.z); vec2 d=P-h.xy; d=vec2(d.x*e-d.y*s,d.x*s+d.y*e)/h.w;
+if(K>3.5){ d/=g; d.y=(d.y+1.)/v-1.; float y=d.y,x; if(y<-8.){ float w=clamp((-8.-y)/81.,0.,.25),t=(1.-sqrt(1.-4.*w))*.5,u=1.-t; x=y<-28.4?-1.:22.*u*u*u+66.*u*u*t-66.*u*t*t-22.*t*t*t; } else x=y>28.?-1.:22.*pow(max(0.,1.-pow((y+8.)/36.,2.16)),.5); o*=smoothstep(-.3,.3,x-abs(d.x)); }
+else if(K<1.5||K>2.5){ float a=smoothstep(.95,1.05,length((d-vec2(0.,-3.))/vec2(26.,37.))); float w=d.y<38.?15.:min(56.,15.+(d.y-38.)*1.9); if(d.y>20.)a*=smoothstep(w-1.,w+2.,abs(d.x)); o*=a; } } gl_FragColor=o; }`;
+/** One head's drawing. */
+export type Layer = { pen: Pen; head: Head | null; size: number; /** only this part of the view */ box?: { x: number; y: number; w: number; h: number } };
+export class PenStage {
+  private gl: any; private prog: any; private u: Record<string, any> = {}; private at: Record<string, number> = {}; private buf: any; private tex: any; private has = false; private made = new Map<Mesh, { buf: any; seen: number }>(); private frame = 0;
+  constructor(gl: any) { this.gl = gl; const sh = (type: number, src: string) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('This lens could not be drawn on this phone'); return s; };
+    const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, V)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, F)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('This lens could not be drawn on this phone'); gl.useProgram(p); this.prog = p;
+    for (const n of ['S', 'X', 'Y', 'T', 'h', 'g', 'v', 't']) this.u[n] = gl.getUniformLocation(p, n); for (const n of ['p', 'q', 'c', 'k']) { this.at[n] = gl.getAttribLocation(p, n); gl.enableVertexAttribArray(this.at[n]); } this.buf = gl.createBuffer();
+    this.tex = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0])); }
+  /** The picture of the moment (or the photo itself), opened with artStage's openPic. */
+  picture(src: unknown) { const gl = this.gl; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); this.has = true; }
+  get ready() { return this.has; }
+  private use(buf: any) { const gl = this.gl, B = STRIDE * 4, a = this.at; gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.vertexAttribPointer(a.p, 2, gl.FLOAT, false, B, 0); gl.vertexAttribPointer(a.q, 2, gl.FLOAT, false, B, 8); gl.vertexAttribPointer(a.c, 4, gl.FLOAT, false, B, 16); gl.vertexAttribPointer(a.k, 1, gl.FLOAT, false, B, 32); }
+  private plain() { const { gl, u } = this; gl.uniform3f(u.X, 1, 0, 0); gl.uniform3f(u.Y, 0, 1, 0); gl.uniform4f(u.T, 1, 1, 1, 1); }
+  /** W, H: the size the pens drew in; w, h: the canvas. photo: paint the picture first, over the whole canvas. */
+  draw(layers: Layer[], W: number, H: number, w: number, h: number, photo = false, /** over what is there already */ keep = false) { const { gl, u } = this; this.frame++; gl.useProgram(this.prog); gl.viewport(0, 0, w, h); if (!keep) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); } gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.uniform2f(u.S, W, H); gl.uniform1i(u.t, 0);
+    if (photo) { const q = (x: number, y: number) => [x * W, y * H, x, y, 1, 1, 1, 1, 2]; this.use(this.buf); this.plain(); gl.uniform4f(u.h, 0, 0, 0, 0); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([...q(0, 0), ...q(1, 0), ...q(1, 1), ...q(0, 0), ...q(1, 1), ...q(0, 1)]), gl.DYNAMIC_DRAW); gl.drawArrays(gl.TRIANGLES, 0, 6); }
+    for (const { pen, head, size, box } of layers) { const runs = pen.list(); if (box) { gl.enable(gl.SCISSOR_TEST); gl.scissor(Math.round((box.x / W) * w), Math.round(h - ((box.y + box.h) / H) * h), Math.round((box.w / W) * w), Math.round((box.h / H) * h)); } gl.uniform4f(u.h, head?.x ?? 0, head?.y ?? 0, head?.rot ?? 0, head?.z ?? 0); gl.uniform1f(u.g, size); gl.uniform1f(u.v, head?.v ?? 1); if (pen.n) { gl.bindBuffer(gl.ARRAY_BUFFER, this.buf); gl.bufferData(gl.ARRAY_BUFFER, pen.data.subarray(0, pen.n * STRIDE), gl.DYNAMIC_DRAW); } let own = false;
+      for (const r of runs) { if (!r.mesh) { if (!own) { this.use(this.buf); this.plain(); own = true; } gl.drawArrays(gl.TRIANGLES, r.from, r.to - r.from); continue; }
+        own = false; let b = this.made.get(r.mesh); if (!b) { b = { buf: gl.createBuffer(), seen: 0 }; gl.bindBuffer(gl.ARRAY_BUFFER, b.buf); gl.bufferData(gl.ARRAY_BUFFER, r.mesh.data, gl.STATIC_DRAW); this.made.set(r.mesh, b); } b.seen = this.frame; this.use(b.buf); const m = r.m!, t = r.tint; gl.uniform3f(u.X, m[0], m[2], m[4]); gl.uniform3f(u.Y, m[1], m[3], m[5]); gl.uniform4f(u.T, t?.[0] ?? 1, t?.[1] ?? 1, t?.[2] ?? 1, (t?.[3] ?? 1) * (r.a ?? 1)); gl.drawArrays(gl.TRIANGLES, 0, r.mesh.n); } if (box) gl.disable(gl.SCISSOR_TEST); }
+    if (this.made.size > 260) for (const [m, b] of this.made) if (this.frame - b.seen > 60) { gl.deleteBuffer(b.buf); this.made.delete(m); } gl.flush(); }
+}

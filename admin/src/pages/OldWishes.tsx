@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { Off } from '../TurnOn';
 
 type Bundle = { name: string; line: string; placements: string[]; days: number; price: number | null; on: boolean };
 type Row = Omit<Bundle, 'price' | 'days'> & { price: string; days: string };
@@ -9,7 +10,7 @@ const PLACE: Record<string, string> = { feed: 'Glow stream', explore: 'Roam', se
 export function AdBundles() {
   const { Card } = KIT; const d = useApi<{ items: Bundle[]; seen: number; places: string[] }>('/admin/ads/bundles'); const [rows, setRows] = useState<Row[] | null>(null); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
   useEffect(() => { if (d.data) setRows(d.data.items.map(b => ({ ...b, price: b.price == null ? '' : String(b.price / 100), days: String(b.days) }))); }, [d.data]);
-  if (d.error) return <Card title="Ad bundles"><p className="muted small">{d.error}</p></Card>;
+  if (d.error) return <Card title="Ad bundles"><Off r={d} /></Card>;
   if (!rows || !d.data) return null;
   const put = (i: number, p: Partial<Row>) => setRows(rows.map((r, n) => (n === i ? { ...r, ...p } : r)));
   const bad = rows.find(r => r.name.trim().length < 2 || !r.placements.length || !/^[1-9]\d{0,2}$/.test(r.days) || Number(r.days) > 365 || (r.price !== '' && !/^[1-9]\d{0,6}$/.test(r.price)) || (r.on && !r.price));
@@ -28,7 +29,7 @@ type Ask = { town: string; hood: string; id: string; name: string; words: string
 const STATE = { asked: 'Waits for the owner', accepted: 'The owner said yes. Your turn', live: 'Running' };
 export function HoodSponsors() {
   const { Card } = KIT; const d = useApi<{ items: Ask[] }>('/admin/hood-sponsors'); const [why, setWhy] = useState<Record<string, string>>({}); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
-  if (d.error) return <Card title="Hoods with a sponsor"><p className="muted small">{d.error}</p></Card>;
+  if (d.error) return <Card title="Hoods with a sponsor"><Off r={d} /></Card>;
   const act = async (a: Ask, yes: boolean) => { const k = `${a.town}:${a.id}`; setBusy(true); setMsg(''); try { await api(`/admin/hood-sponsors/${encodeURIComponent(a.town)}/${encodeURIComponent(a.id)}`, { method: 'POST', body: { yes, at: a.at, reason: (why[k] ?? '').trim() } }); setMsg('Saved. Both were told.'); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); d.reload(); } };
   return <Card title="Hoods with a sponsor"><p className="muted small">A checked business asks, the Hood’s owner says yes, then you. Look at the words and open the link before you say yes. Nothing is paid here.</p>
     {!d.data ? <p className="loading">Loading…</p> : !d.data.items.length ? <p className="muted">Nobody is waiting.</p> : d.data.items.map(a => { const k = `${a.town}:${a.id}`, short = (why[k] ?? '').trim().length < 5; return <div key={k} style={{ marginBottom: 14 }}>

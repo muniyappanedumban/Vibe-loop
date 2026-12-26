@@ -1,5 +1,6 @@
 // The party in a small window while the person uses other pages (partyWindow, OFF). The same video part as the party page, so it stays in step with everyone.
-import { useFlickMuted, setFlickMuted } from '../lib/sound';
+import { useFlickMuted } from '../lib/sound';
+import { SpeakerBtn } from './SpeakerBtn';
 import { vfs, vsp } from '../theme/tokens';
 import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -42,7 +43,7 @@ function Small({ now, me }: { now: PartyNow; me: string }) {
       <Pressable accessibilityRole="button" accessibilityLabel={$t(K + 'open', 'Open the party')} onPress={full} style={{ flex: 1, backgroundColor: '#000', overflow: 'hidden' }}>
         <SyncedVideo key={state.mediaUrl} ref={ref} small muted={muted} uri={mediaUri(state.mediaUrl)!} initial={{ ...state, pos: partyPos({ pos: state.pos ?? 0, playing: !!state.playing, at }, Date.now()) }} onUser={() => {}} steer={false} compact onHeart={() => {}} /></Pressable>
       <View style={st.bar}><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={st.word}>{state.title || $t(K + 'party', 'Party')}</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel={muted ? $t(K + 'sound_on', 'Sound on') : $t(K + 'sound_off', 'Sound off')} accessibilityState={{ selected: muted }} hitSlop={4} onPress={() => setMuted(!muted)} style={[st.btn, { width: undefined, paddingHorizontal: vsp(10) }, muted && { backgroundColor: '#fff' }]}><Text style={{ fontSize: vfs(12), fontWeight: '800', color: muted ? '#122A83' : '#fff' }}>{$t(K + 'mute', 'Mute')}</Text></Pressable>
+        <SpeakerBtn muted={muted} onPress={() => setMuted(!muted)} disc={{ backgroundColor: 'rgba(255,255,255,.22)' }} />
         <Pressable accessibilityRole="button" accessibilityLabel={$t(K + 'stop', 'Close the small window')} hitSlop={4} onPress={closePartyWindow} style={st.btn}><Icon name="close" size={18} color="#fff" /></Pressable></View></View></DragBox>;
 }
 const st = liveSheet(() => StyleSheet.create({

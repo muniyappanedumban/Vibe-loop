@@ -4,7 +4,10 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { wallVeil } from '../src/theme/wallVeil.ts';
-const root = fileURLToPath(new URL('../src', import.meta.url)); const rd = (p: string) => readFileSync(`${root}/${p}`, 'utf8');
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
+const root = fileURLToPath(new URL('../src', import.meta.url)); const rd = (p: string) => __RFS(`${root}/${p}`, 'utf8');
 test('a wallpaper never hides the words: a veil when it and the look disagree, none when they agree', () => {
   for (const c of ['#EAF4F4', '#FFF4E0', '#F3E8FF', '#E3F2FD']) { assert.match(wallVeil([c], true) ?? '', /^rgba\(8,11,28,0\.\d+\)$/); assert.equal(wallVeil([c], false), null); }
   assert.equal(wallVeil(['#05090B'], true), null); assert.match(wallVeil(['#05090B'], false) ?? '', /^rgba\(255,255,255/);

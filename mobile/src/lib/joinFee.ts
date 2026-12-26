@@ -1,6 +1,6 @@
 // Joining fee (owner 17 Dec, REST_23 Z; contract .coord/JOIN_API.md; server join_fee.py). The server alone says whether an account is
 // open: nothing here decides that something is paid, and there is no list here of what stays free while an account waits.
-export type JoinPay = { orderId: string; status: 'created' | 'unknown' | 'failed' | 'expired' | 'paid' | 'refunded'; payUrl: string; at: number; testMode?: boolean; /** when this payment page closes */ until?: number | null };
+export type JoinPay = { orderId: string; status: 'created' | 'unknown' | 'failed' | 'expired' | 'paid' | 'refunded'; payUrl: string; at: number; testMode?: boolean; /** what became of it so far (paySay.ts) */ phase?: string; /** when this payment page closes */ until?: number | null };
 export type JoinText = { slug: string; title: string; version: number; accepted: boolean };
 export type Join = { state: 'open' | 'wait' | 'stopped'; why?: string | null; kind: 'join' | 'second'; need: null | 'birthDate' | 'idProof' | 'place' | 'parentConsent' | 'placeCheck'; /** what need 'place' asks for */ placeFields?: ('state' | 'district' | 'city' | 'pin')[];
   fee: null | { amount: number; gst: number | null; gstPercent: number | null; currency: string; place: string | null; canSayPlace: boolean };

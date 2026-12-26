@@ -108,7 +108,7 @@ function TimeZoneBoardScreen({ route }: any) {
       <Card style={{ marginTop: S.md }}>
         <Field label={$t("app.screens.extras.B9.your_city", "Your city")} value={city} onChangeText={setCity} maxLength={60} placeholder={$t("app.screens.extras.B9.e_g_pune", "e.g. Pune")} />
         <Field label={$t("app.screens.extras.B9.utc_difference", "Time difference from UTC (India is +5:30)")} value={off} onChangeText={setOff} keyboardType="numbers-and-punctuation" />
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
           <View style={{ flex: 1 }}><Field label={$t("app.screens.extras.B9.wake_hour", "Wake hour")} value={wake} onChangeText={setWake} keyboardType="number-pad" /></View>
           <View style={{ flex: 1 }}><Field label={$t("app.screens.extras.B9.sleep_hour", "Sleep hour")} value={sleep} onChangeText={setSleep} keyboardType="number-pad" /></View></View>
         <Btn title={$t("app.screens.extras.B9.share_my_time", "Share my time")} disabled={busy || !city.trim() || offMin === null} onPress={save} />

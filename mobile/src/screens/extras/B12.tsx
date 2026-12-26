@@ -20,6 +20,7 @@ import { ago } from '../../lib/util';
 import { uploadMedia } from '../../lib/uploads';
 import { pickMedia } from '../../chat/media';
 import { mediaUri } from '../../lib/mediaUri';
+import { useOpenFormGuard, useUnsavedGuard } from '../../lib/unsaved';
 import { Mo } from '../../lib/motionKit';
 
 type U = { id: string; name: string; handle: string } | null;
@@ -40,7 +41,7 @@ const Chips = ({ children }: { children: React.ReactNode }) => <View style={{ fl
 const Photo = ({ url, h = 220, label }: { url: string | null; h?: number; label: string }) => url
   ? <Image source={{ uri: mediaUri(url)! }} style={{ height: h, borderRadius: 14, backgroundColor: C.line }} resizeMode="cover" accessibilityLabel={label} /> : null;
 const Toggle = ({ on, label, onPress, a11y }: { on: boolean; label: string; onPress: () => void; a11y: string }) =>
-  <Pressable accessibilityRole="button" accessibilityLabel={a11y} onPress={onPress}><Tag label={label} color={on ? C.violet : C.inkSoft} bg={on ? C.violetSoft : C.track} /></Pressable>;
+  <Pressable accessibilityRole="button" accessibilityLabel={a11y} onPress={onPress} hitSlop={10}><Tag label={label} color={on ? C.violet : C.inkSoft} bg={on ? C.violetSoft : C.track} /></Pressable>;
 function useAct(show: (m: string, k?: 'ok' | 'err') => void, after: () => void) {
   const [busy, setBusy] = useState(false);
   const run = async (fn: () => Promise<any>, ok?: string) => { if (busy) return; setBusy(true); try { await fn(); after(); if (ok) show(ok); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
@@ -159,6 +160,7 @@ export function PetCorner({ navigation }: any) {
   const qs = [sp ? `species=${sp}` : '', fol ? 'following=true' : ''].filter(Boolean).join('&');
   const [d, err, reload] = useLoad<PetData>(`/addons/b12/pets${qs ? '?' + qs : ''}`); const { busy, run } = useAct(show, reload);
   const [f, setF] = useState({ name: '', species: 'dog', bio: '' }); const [photo, setPhoto] = useState<string | null>(null); const [adding, setAdding] = useState(false);
+  useUnsavedGuard(navigation, adding && (!!f.name.trim() || !!f.bio.trim() || !!photo));   // a half-made pet profile asks before the page closes
   const open = (p: Pet) => navigation.navigate('PetCornerPet', { id: p.id });
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B12.pet_corner", "Pet Corner")} sub={$t("app.screens.extras.B12.profiles_for_the_pets_you_love_follow_gl", "Profiles for the pets you love — follow, Glow, crown Pet of the Week")} />
@@ -199,6 +201,7 @@ export function PetCornerPet({ route, navigation }: any) {
   const id = route?.params?.id as string | undefined;
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<Pet>(id ? `/addons/b12/pets/${id}` : null); const { busy, run } = useAct(show, reload);
   const [edit, setEdit] = useState<{ name: string; bio: string } | null>(null);
+  useOpenFormGuard(navigation, edit);   // leaving with unsaved changes to the pet asks first
   if (!id) return <Screen><Header title={$t("app.screens.extras.B12.pet", "Pet")} /><Card><Empty text="Open a pet from Pet Corner." /></Card></Screen>;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={d?.name ?? 'Pet'} sub={d ? `${cap(d.species)} · looked after by ${d.owner?.name ?? 'someone'}` : ''} />

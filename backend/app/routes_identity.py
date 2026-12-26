@@ -291,6 +291,7 @@ class ProfilePatch(BaseModel):
 def patch_profile(b: ProfilePatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .private_account import fresh; fresh(db, u)
     d = b.model_dump(exclude_unset=True)
+    before = {**(u.profile or {}), "name": u.name, "social_bio": u.bio, "last_seen_visible": getattr(u, "last_seen_visible", None)}      # My activity: what really changed
     if b.ghost_at is not None:      # taking one's own hours back always works
         from .realtime import feature
         if not feature(db, u, "ghostSchedule"): raise HTTPException(403, "Not enabled")
@@ -321,6 +322,7 @@ def patch_profile(b: ProfilePatch, u: M.User = Depends(current_user), db: Sessio
     if private is not None:
         from .private_account import set_private
         set_private(u, private)
+    from .routes_security import changed; changed(db, u, "profile_change", [k for k, v in b.model_dump(exclude_unset=True).items() if k != "ghost_at" and before.get(k) != (v.strip() if isinstance(v, str) else v)])      # My activity (activityChanges, OFF)
     db.commit(); out, uid, now = profile_json(u), u.id, ghost_now(u)
     if now != hid or "ghost_at" in d:      # friends see it at once, not at the next connection
         from .realtime import hub
@@ -439,8 +441,9 @@ def pulse(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
                                                                         M.Notice.kind.not_in(("message", "mention"))))   # the chat itself already counts these
     reqs = db.scalar(select(func.count()).select_from(M.FriendRequest).where(M.FriendRequest.to_id == u.id, M.FriendRequest.status == "pending"))
     convs = [c for c in my_convs(db, u) if not any(my_state(c, u.id).get(k) for k in ("muted", "archived", "request"))]
-    msgs = sum(prefetch_convs(db, convs, u)["unread"].values())   # one query for all chats
-    return {"social": social, "chat": msgs + reqs + chat_n, "detail": {"messages": msgs, "requests": reqs, "notices": chat_n}}
+    un = prefetch_convs(db, convs, u)["unread"]; msgs = sum(un.values())   # one query for all chats
+    glow = sum(un.get(c.id, 0) for c in convs if c.module == "glow")   # of these, in Glow's own inbox: until the chats are loaded the app takes them off the Hush number
+    return {"social": social, "chat": msgs + reqs + chat_n, "detail": {"messages": msgs, "glow": glow, "requests": reqs, "notices": chat_n}}
 
 # ---------- admin additions (owner) ----------
 from .perms import perm

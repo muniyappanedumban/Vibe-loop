@@ -4,8 +4,10 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { Off } from '../TurnOn';
 import { SendConfirm } from './PayoutSend';
 import { ApprovalRules } from './ApprovalRules';
+import { codeWord } from '../plainWords';
 
 type Req = { id: string; action: string; target: string; payload: unknown; amount: number | null; summary: string; status: string;
   requestedBy: string; decidedBy: string | null; note: string; result: unknown; at: number; decidedAt: number | null; mine: boolean; look?: string; stuck?: boolean };
@@ -32,11 +34,11 @@ export function Approvals() {
   };
   return (
     <div className="grid">
-      <Card title="Approvals" extra={<div className="row">{(['pending', 'executing', 'unclear', 'executed', 'failed', 'rejected', 'expired', 'closed'] as const).map(s => <button key={s} className={'btn sm ' + (status === s ? 'prism' : 'ghost')} onClick={() => setStatus(s)}>{s}</button>)}</div>}>
+      <Card title="Approvals" extra={<div className="row">{(['pending', 'executing', 'unclear', 'executed', 'failed', 'rejected', 'expired', 'closed'] as const).map(s => <button key={s} className={'btn sm ' + (status === s ? 'prism' : 'ghost')} aria-pressed={status === s} onClick={() => setStatus(s)}>{codeWord(s)}</button>)}</div>}>
         <p className="muted small">Money actions above the thresholds need a second person. Approving carries the action out immediately; your own requests can only be cancelled.</p>
         {msg ? <p className="small">{msg}</p> : null}
         {need.data && need.data.stuck + need.data.unclear > 0 ? <div className="banner" role="alert">{need.data.stuck + need.data.unclear} approved {need.data.stuck + need.data.unclear === 1 ? 'action needs' : 'actions need'} checking: <button className="btn sm ghost" onClick={() => setStatus('executing')}>never finished {need.data.stuck}</button> <button className="btn sm ghost" onClick={() => setStatus('unclear')}>no clear result {need.data.unclear}</button></div> : null}
-        {list.error ? <p className="muted">{list.error}</p> : list.loading && !list.data ? <p className="muted">Loading…</p> : !list.data?.length ? <p className="muted">Nothing {status}.</p> : (
+        {list.error ? <Off r={list} /> : list.loading && !list.data ? <p className="muted">Loading…</p> : !list.data?.length ? <p className="muted">Nothing {status}.</p> : (
           <table className="mt stack"><thead><tr><th>Action</th><th>What</th><th>Amount</th><th>Requested</th><th>Status</th><th /></tr></thead>
             <tbody>{list.data.map(r => (
               <tr key={r.id}>

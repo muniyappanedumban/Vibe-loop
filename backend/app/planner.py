@@ -28,7 +28,7 @@ def on(db, key, pat=1) -> bool:
     return CAT.enabled(st, i, "hush") or CAT.enabled(st, i, "glow")
 def need(db, *keys):
     for k in keys:
-        if not on(db, k): m, a = A[k]; raise HTTPException(403, f"Feature {CAT.item_id(m, a, 1)} is turned off")
+        if not on(db, k): m, a = A[k]; raise CAT.off(CAT.item_id(m, a, 1))
 
 def doc(db, uid) -> dict:
     r = db.get(M.KV, ("planner", uid)); return full(dict(r.value) if r else {})
@@ -151,7 +151,7 @@ def export_ics(u: M.User = Depends(current_user), db: Session = Depends(get_db))
         if e.get("yearly"): lines.append("RRULE:FREQ=YEARLY")
         lines.append("END:VEVENT")
     lines.append("END:VCALENDAR")
-    return Response("\r\n".join(lines) + "\r\n", media_type="text/calendar", headers={"Content-Disposition": 'attachment; filename="vibeloop.ics"'})
+    return Response("\r\n".join(lines) + "\r\n", media_type="text/calendar", headers={"Content-Disposition": 'attachment; filename="loopvib.ics"'})
 
 # ---------------- Tasks (M036)
 def _task_view(t): return t

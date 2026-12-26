@@ -12,7 +12,7 @@ import { useSession } from '../lib/api';
 import { saveMyDayList, useMyDayList } from '../lib/myDayStore';
 import { fillFor, type Saved } from '../lib/formFill';
 
-const K = 'app.screens.RajiLife.'; const gap = { marginBottom: S.md } as const; const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm } as const;
+const K = 'app.screens.RajiLife.'; const gap = { marginBottom: S.md } as const; const wrap = { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: S.sm } as const;
 const KEYS = ['rajiErrands', 'rajiPacker', 'rajiGifts', 'rajiRecap', 'rajiCoach', 'rajiBillDue', 'rajiFamily', 'rajiFormFill'] as const;
 
 export function RajiLifeEntry({ navigation }: any) {
@@ -81,7 +81,7 @@ function Coach() {
   const [rows, setRows] = useState<{ name: string; days: string }[]>([{ name: '', days: '' }]); const a = useAsk<{ tip: string }>();
   const ok = rows.filter(r => r.name.trim());
   return <Card style={gap}><Text style={T.h3}>{$t(K + 'coach', 'Habit coach')}</Text><Text style={T.small}>{$t(K + 'coach_s', 'Days done in the last 7, for each habit.')}</Text>
-    {rows.map((r, i) => <View key={i} style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 2 }}><Field label={$t(K + 'habit', 'Habit')} value={r.name} onChangeText={v => setRows(rows.map((x, j) => j === i ? { ...x, name: v } : x))} /></View>
+    {rows.map((r, i) => <View key={i} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}><View style={{ flex: 2 }}><Field label={$t(K + 'habit', 'Habit')} value={r.name} onChangeText={v => setRows(rows.map((x, j) => j === i ? { ...x, name: v } : x))} /></View>
       <View style={{ flex: 1 }}><Field label={$t(K + 'days7', 'Days')} value={r.days} keyboardType="number-pad" onChangeText={v => setRows(rows.map((x, j) => j === i ? { ...x, days: v } : x))} /></View></View>)}
     <View style={wrap}><Btn small kind="ghost" title={$t(K + 'add', 'Add a habit')} disabled={rows.length >= 20} onPress={() => setRows([...rows, { name: '', days: '' }])} />
       <Btn small title={$t(K + 'ask', 'Ask RAJI')} disabled={a.busy || !ok.length} onPress={() => a.ask('/rji/life/coach', { habits: Object.fromEntries(ok.map(r => [r.name.trim(), Math.max(0, Math.min(7, +r.days || 0))])) })} /></View>
@@ -110,7 +110,7 @@ function Family() {
       : <Btn key={f.owner} small title={$t(K + 'join', 'Join a family list')} onPress={() => call('POST', `/rji/family/${f.owner}/answer`, { ok: true }).then(() => load(f.owner)).catch(failed)} />)}</View> : null}
     {d && !d.items.length ? <Text style={[T.small, { marginTop: S.xs }]}>{$t(K + 'family_empty', 'Nothing on this list yet.')}</Text> : null}
     {d?.items.map(it => <Row key={it.id} icon={it.done ? 'check' : 'layers'} title={it.text} onPress={can ? () => call<any>('POST', `/rji/family/${owner}/items/${it.id}/done`).then(r => setD({ ...d, items: r.items })).catch(failed) : undefined} />)}
-    {can ? <><Field label={$t(K + 'add_item', 'Add to the list')} value={text} onChangeText={setText} /><Btn small style={{ alignSelf: 'flex-start' }} title={$t(K + 'add', 'Add')} disabled={!text.trim()} onPress={() => call<any>('POST', `/rji/family/${owner}/items`, { text }).then(r => { setD({ ...d!, items: r.items }); setText(''); }).catch(failed)} /></> : null}
+    {can ? <><Field label={$t(K + 'add_item', 'Add to the list')} value={text} onChangeText={setText} /><Btn small style={{ alignSelf: 'flex-start' }} title={$t(K + 'add_one', 'Add')} disabled={!text.trim()} onPress={() => call<any>('POST', `/rji/family/${owner}/items`, { text }).then(r => { setD({ ...d!, items: r.items }); setText(''); }).catch(failed)} /></> : null}
     {owner && owner !== me ? <Btn small kind="ghost" style={{ alignSelf: 'flex-start', marginTop: S.sm }} title={$t(K + 'leave', 'Leave this list')} onPress={() => call('POST', `/rji/family/${owner}/answer`, { ok: false }).then(() => me && load(me)).catch(failed)} /> : null}
     {d?.role === 'owner' ? <><Field label={$t(K + 'member', 'Add a member (their LoopVib ID)')} value={uid} onChangeText={setUid} />
       <Btn small kind="ghost" style={{ alignSelf: 'flex-start' }} title={$t(K + 'invite', 'Invite to add')} disabled={uid.trim().length < 3} onPress={() => call<any>('GET', `/rji/family/${me}/items`).then(r => call('PUT', '/rji/family', { members: [...Object.entries(r.members ?? {}).map(([k, m]: any) => ({ uid: k, role: m.role })), { uid: uid.trim(), role: 'add' }] })).then(() => setUid('')).catch(failed)} /></> : null}

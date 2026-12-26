@@ -73,3 +73,18 @@ test('a product switched off in admin: its pages answer 404 and leave the sitema
     off = []; _resetHidden(); assert.equal((await get('/features/raji'))[0], 200); assert.ok(!(await get('/'))[1].includes('data-off')); assert.ok((await get('/sitemap.xml'))[1].includes('raji'));
   } finally { srv.close(); globalThis.fetch = real; _resetHidden(); }
 });
+
+test('the website starts again while the API is still away: the last known switches hold, from its own disk', async () => {
+  const { mkdtemp, readFile, writeFile } = await import('node:fs/promises'); const { tmpdir } = await import('node:os'); const { join } = await import('node:path');
+  const cfg = { apiOrigin: 'http://api', dataDir: await mkdtemp(join(tmpdir(), 'lv-')) }; const real = globalThis.fetch; let up = true, asked = 0;
+  globalThis.fetch = async () => { asked++; if (!up) throw new Error('refused'); return new Response(JSON.stringify([{ key: 'landing', off: ['signup'], modulesOff: ['raji', 'status'], look: { hidePages: ['about'] } }]), { status: 200 }); };
+  try {
+    _resetHidden(); const was = await hiddenPages(cfg, 5_000_000); assert.deepEqual([...was].sort(), ['about', 'features/raji', 'signup', 'status']);
+    _resetHidden(); up = false; assert.deepEqual(await hiddenPages(cfg, 6_000_000), was);      // a restart, and no API: the glow and hush pages stay open
+    const n = asked; await hiddenPages(cfg, 6_003_000); assert.equal(asked, n); await hiddenPages(cfg, 6_006_000); assert.equal(asked, n + 1);      // asked again after 5 seconds
+    await writeFile(join(cfg.dataDir, 'last-switches.json'), '{"staff":["privacy",7],"off":["nothing"],"gone":["constructor","ads"]}'); _resetHidden();
+    assert.deepEqual(await hiddenPages(cfg, 7_000_000), ['advertisers']);      // names we don't know are left out
+    await writeFile(join(cfg.dataDir, 'last-switches.json'), 'broken'); _resetHidden(); assert.ok((await hiddenPages(cfg, 8_000_000)).includes('features/glow'));      // nothing usable: closed until the first answer, as before
+    up = true; await hiddenPages(cfg, 9_000_000); assert.deepEqual(JSON.parse(await readFile(join(cfg.dataDir, 'last-switches.json'), 'utf8')), { staff: ['about'], off: ['signup'], gone: ['raji', 'status'] });
+  } finally { globalThis.fetch = real; _resetHidden(); }
+});

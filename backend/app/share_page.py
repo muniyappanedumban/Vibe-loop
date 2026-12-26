@@ -6,6 +6,7 @@ from urllib.parse import quote
 from fastapi.responses import HTMLResponse
 from sqlalchemy import select
 from . import models as M
+from .early_access import not_early
 
 E = lambda s: html.escape(str(s if s is not None else ""), quote=True)      # noqa: E731
 LOOKS = ("light", "dark", "glass")
@@ -70,7 +71,7 @@ def poster_of(p: M.Post) -> str | None:
 
 def more(db, c: dict, p: M.Post, u: M.User) -> str:
     """Up to six more open posts by the same person. The caller has already checked that this person is public."""
-    rows = db.scalars(select(M.Post).where(M.Post.author_id == u.id, M.Post.id != p.id, M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public")      # noqa: E712
+    rows = db.scalars(select(M.Post).where(M.Post.author_id == u.id, M.Post.id != p.id, M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", *not_early(db))      # noqa: E712
                       .order_by(M.Post.at.desc()).limit(6)).all()
     def one(q):
         pic = poster_of(q) if q.media_kind == "video" else q.media_url; words = E((q.text or ("Video" if q.media_kind == "video" else "Post"))[:80])

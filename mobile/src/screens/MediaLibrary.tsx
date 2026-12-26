@@ -7,7 +7,7 @@ import React, { useEffect, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { FlatList, Image, Pressable, Text, View } from 'react-native';
 import { MoModal } from '../lib/motion';
-import { Header, Screen, Chip, Btn } from '../components/UI';
+import { Header, Screen, Chip, Btn, LoadState } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { MediaPlayer } from '../components/MediaPlayer';
 import { call, useSession } from '../lib/api';
@@ -49,7 +49,7 @@ export function MediaPreview({ open, title, onClose }: { open: Media | null; tit
 
 export function MediaLibrary() {
   const [section, setSection] = useState<Section>('created'); const [kind, setKind] = useState<Kind>('all');
-  const [items, setItems] = useState<Media[]>([]); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(true); const [open, setOpen] = useState<Media | null>(null);
+  const [items, setItems] = useState<Media[]>([]); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(true); const [again, setAgain] = useState(0); const [open, setOpen] = useState<Media | null>(null);
   const navigation = useNavigation<any>(); const manage = useConfig(c => sectionOn('Downloads', c.cfg.features as any));
   const dl = useDownloads(useShallow(s => queueOf(s).items.filter(i => i.state === 'done')));
   useEffect(() => {
@@ -60,7 +60,7 @@ export function MediaLibrary() {
       : call<{ items: Media[] }>('GET', `/me/media-library?section=${section}${k}`).then(r => r.items);
     let live = true; req.then(x => { if (live) { setItems(x); setBusy(false); } }, (e: any) => { if (live) { setMsg(e.message ?? ''); setBusy(false); } });
     return () => { live = false; };
-  }, [section, kind]);
+  }, [section, kind, again]);
   const shown = section === 'downloads' ? dl.map(d => ({ id: d.id, url: d.localUri ?? '', kind: d.kind === 'document' ? 'file' : d.kind, name: d.name })) : items;
   const list = kind === 'all' ? shown : shown.filter(m => m.kind === kind);
   const label: Record<Section, string> = { created: $t("app.screens.MediaLibrary.created", "Made by you"), received: $t("app.screens.MediaLibrary.received", "Received"), saved: $t("app.screens.MediaLibrary.saved", "Saved"), downloads: $t("app.screens.MediaLibrary.downloads", "Downloads") };
@@ -69,7 +69,7 @@ export function MediaLibrary() {
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{(Object.keys(label) as Section[]).map(s => <Chip key={s} label={label[s]} active={section === s} onPress={() => setSection(s)} />)}</View>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>{(Object.keys(kinds) as Kind[]).map(k => <Chip key={k} label={kinds[k]} active={kind === k} onPress={() => setKind(k)} />)}</View>
     {section === 'downloads' && manage ? <Btn small kind="ghost" title={$t("app.screens.MediaLibrary.manage", "Manage downloads")} onPress={() => navigation.navigate('Downloads')} style={{ marginTop: S.sm, alignSelf: 'flex-start' }} /> : null}
-    {msg ? <Text style={T.small}>{msg}</Text> : null}
+    {msg || (busy && section !== 'downloads') ? <LoadState loading={!msg} err={msg || null} onRetry={() => setAgain(n => n + 1)} /> : null}
     <FlatList data={list} keyExtractor={m => m.id} numColumns={3} style={{ marginTop: S.md }} columnWrapperStyle={{ gap: S.xs }} contentContainerStyle={{ gap: S.xs, paddingBottom: S.xl }}
       ListEmptyComponent={msg || (busy && section !== 'downloads') ? undefined : <Text style={T.small}>{$t("app.screens.MediaLibrary.empty", "Nothing here yet.")}</Text>}
       renderItem={({ item: m }) => <Pressable onPress={() => { if (!playOne(m, list)) setOpen(m); }} style={{ flex: 1 / 3, aspectRatio: 1, backgroundColor: C.line, borderRadius: 8, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}

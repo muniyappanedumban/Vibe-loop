@@ -1,0 +1,19 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'app.loopvib.play'
+version = '1.0.0'
+
+android {
+  namespace "app.loopvib.play"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+dependencies {
+  implementation "com.android.billingclient:billing:9.2.1"   // Google's own library for Google Play payment (owner's yes, 26 Dec 2026)
+}

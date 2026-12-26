@@ -50,6 +50,7 @@
 /admin/ai/models/{name}/train
 /admin/ai/models/{name}/versions/{version}/activate
 /admin/announcements/{aid}/acks
+/admin/announcements/{aid}/acks/people
 /admin/announcements/{aid}/rules
 /admin/app-family/apps/{aid}
 /admin/app-family/apps/{aid}/links
@@ -63,6 +64,7 @@
 /admin/asks/{aid}/{action}
 /admin/assessments/items/{iid}
 /admin/badges/types/{t}
+/admin/blood/requests/{i}
 /admin/blueprint/{lid}/archive
 /admin/blueprint/{lid}/mark-good
 /admin/blueprint/{lid}/publish
@@ -115,6 +117,9 @@
 /admin/earn/gifts/{gid}
 /admin/ent/prices/{pid}
 /admin/ent/templates/{t}
+/admin/export/reports/{name}
+/admin/exports/{jid}
+/admin/exports/{jid}/file
 /admin/features/history/{key}/rollback
 /admin/features/holds/{key}
 /admin/features/modes/{key}
@@ -191,6 +196,7 @@
 /admin/privacy/breaches/{iid}/notify-users
 /admin/features/center/{key}
 /admin/features/center/{key}/switch
+/admin/features/center/{key}/who
 /admin/interests/{iid}
 /admin/interests/{iid}/merge
 /admin/promo-links/{lid}/{action}
@@ -239,6 +245,7 @@
 /admin/towns/{tid}
 /admin/towns/{tid}/rules
 /admin/towns/{tid}/transfer
+/admin/turn-on/{key}
 /admin/users/by-short-id/{sid}
 /admin/vibemoji/pictures/{mid}
 /admin/vibemarks/{mid}
@@ -246,6 +253,8 @@
 /admin/vibemarks/{mid}/publish
 /admin/vibemarks/{mid}/rollback
 /admin/web-properties/{key}
+/admin/work-meta/{queue}
+/admin/work-meta/{queue}/{item}
 /admin/worthit/{pid}
 /admin/adpools/inventory/{place}
 /admin/adzones/{zid}
@@ -367,3 +376,16 @@
 /admin/trip-facts/{table}
 /admin/money/pay-problems/{oid}/take
 /admin/affiliate/payout/credits/{eid}/{act}
+/admin/money/plan-slots/{slot}
+/admin/money/upis/{i}
+/admin/money/upis/{i}/default
+/admin/money/upis/{i}/remove
+/admin/announcements/{aid}/whats-new
+/admin/campaigns/{cid}/more-days
+/admin/if-then/rules/{i}
+/admin/if-then/rules/{i}/on
+/admin/if-then/rules/{i}/test
+/admin/made-games/{i}
+/admin/street/issues/{i}
+/admin/walls/{w}
+/admin/walls/{w}/wipe

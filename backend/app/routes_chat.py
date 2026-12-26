@@ -23,7 +23,8 @@ router = APIRouter()
 from .config_resolver import BASE as _BASE  # noqa: E402
 from .feature_registry import META as _META  # noqa: E402
 _BASE["features"].setdefault("priorityCircle", False); _META["priorityCircle"] = ("hush", "vibeloop2", "normal", [])   # R164 L1282 (OFF)
-CARD_SWITCH = {"mystery": "mysteryDrop", "timer": "togetherTimer", "place": "placeDrop"}   # chat cards ([[kind:…]]) and the admin switch that closes each (L1792)
+CARD_SWITCH = {"mystery": "mysteryDrop", "timer": "togetherTimer", "place": "placeDrop", "touch": "touchMessages", "bounce": "stickerBounce", "beat": "beatMaker", "kolam": "kolamMaker", "game": "gameMaker"}   # chat cards ([[kind:…]]) and the admin switch that closes each (L1792; the last five: engines26)
+CARD_KIND = re.compile(r"^\[\[(" + "|".join(CARD_SWITCH) + "):")
 FOLDERS = ("friends", "family", "work", "groups")
 FADES = (None, 3600, 86400, 604800)
 
@@ -585,11 +586,13 @@ def fade_at(c: M.Conv, base: int, exp: int | None, db: Session | None = None, u:
     fade = (base + sec * 1000) if sec else None
     return min(x for x in (exp, fade) if x) if (exp or fade) else None
 
-STICKER_RE = re.compile(r"\[\[(v|b):\d{1,4}\]\]|\[\[s:\d\.\d\.[^\]]+\]\]"); CARD_RE = re.compile(r"\[\[(mystery|timer|place|id):[\s\S]*\]\]")
+STICKER_RE = re.compile(r"\[\[(v|b):\d{1,4}\]\]|\[\[s:\d\.\d\.[^\]]+\]\]"); CARD_RE = re.compile(r"\[\[(mystery|timer|place|id|touch|bounce|beat|kolam|game):[\s\S]*\]\]")
+CARD_SAYS = {"touch": "Sent you a touch message", "bounce": "Sent bouncing stickers", "beat": "Sent a beat", "kolam": "Sent a kolam", "game": "Sent you a game"}
 def notice_words(text: str | None) -> str:
     """What a notice may say about a message: never a sticker's code, a Mystery Drop's secret or a place's coordinates."""
     t = (text or "").strip()
-    return "Sent a sticker" if STICKER_RE.fullmatch(t) else "Sent a card" if CARD_RE.fullmatch(t) else (text or "New message")[:80]
+    card = CARD_RE.fullmatch(t)
+    return "Sent a sticker" if STICKER_RE.fullmatch(t) else CARD_SAYS.get(card[1], "Sent a card") if card else (text or "New message")[:80]
 
 def priority(db: Session, to: str, frm: str) -> bool:
     """R164 L1282 Priority Circle (features.priorityCircle, OFF): my priority contacts (notifRules.priority) also reach me through a muted chat. Still friends and not blocked, asked now."""
@@ -698,7 +701,7 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
     _mx = int(_setting(db, "limits.messageTextMax", u) or 4000)   # R96: admins may lower it (4000 = the model's ceiling)
     if b.text and len(b.text) > _mx: raise HTTPException(422, f"A message is at most {_mx} characters")
     from .realtime import feature as _feature
-    if b.text and (card := CARD_SWITCH.get((re.match(r"^\[\[(mystery|timer|place):", b.text) or [None, ""])[1])) and not _feature(db, u, card) and not (card == "placeDrop" and _place_from_map(db, u)): raise HTTPException(403, "This card is turned off")      # L1792: the admin's switch, on the server too
+    if b.text and (card := CARD_SWITCH.get((CARD_KIND.match(b.text) or [None, ""])[1])) and not _feature(db, u, card) and not (card == "placeDrop" and _place_from_map(db, u)): raise HTTPException(403, "This card is turned off")      # L1792: the admin's switch, on the server too
     from .review_account import NO, marked
     if b.kind == "contact" and marked(db, u.id): raise HTTPException(403, NO)
     from .teen_quiet import check as _teen_quiet; _teen_quiet(db, c, u)   # owner 21 Dec: teen quiet hours (teenQuiet OFF)

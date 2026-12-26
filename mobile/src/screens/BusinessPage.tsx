@@ -13,6 +13,7 @@ import { closedDays } from '../lib/businessSetup';
 import { FriendOffer } from './BizGrowth';
 import { BusinessReviewBlock } from './BusinessMore';
 import { StampCardBlock } from './BusinessStamps';
+import { useUnsavedGuard } from '../lib/unsaved';
 import { call, online, useSession } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { usePages } from '../lib/businessPages';
@@ -71,6 +72,7 @@ export function BusinessPageEdit({ navigation }: any) {
   const [days, setDays] = useState<string[]>(Array(7).fill('')); const [busy, setBusy] = useState(false); const sending = useRef(false); const [closed, setClosed] = useState('');
   const load = () => { setErr(null); call<Mine>('GET', '/org/page').then(r => { setB(r); setF({ live: true, handle: '', about: '', ...Object.fromEntries(Object.entries(r.page ?? {}).filter(([, v]) => v != null)) } as Page); setDays(Array.from({ length: 7 }, (_, i) => showDay(r.page?.hours?.[i]))); setClosed((r.page?.closed ?? []).join(', ')); }).catch(e => setErr(e.message)); };
   useEffect(load, []);
+  const sig = f ? JSON.stringify([f, days, closed]) : '', base = useRef(''); if (sig && !base.current) base.current = sig; const saved = useUnsavedGuard(navigation, !!sig && sig !== base.current);
   const title = $t('app.screens.BusinessPage.your_page', 'Your business page');
   if (!b || !f) return <Screen><Header title={title} /><LoadState loading={!err} err={err} onRetry={load} /></Screen>;
   const locked = !!b.page && !!b.handleFrom && b.handleFrom > Date.now();
@@ -81,7 +83,7 @@ export function BusinessPageEdit({ navigation }: any) {
     if (bad >= 0) return show(`${DAYS()[bad]}: ${$t('app.screens.BusinessPage.hours_bad', 'write the hours like 9:00-18:00')}`, 'err');
     const shut = closedDays(closed); if (shut === null) return show($t('app.screens.BusinessPage.closed_bad', 'Write a closed day like 2026-12-25'), 'err');
     if (sending.current) return; sending.current = true; setBusy(true);
-    try { await call('PUT', '/org/page', { category: f.category ?? b.category ?? 'other', closed: shut, buttons: { message: !!f.buttons?.message, call: !!f.buttons?.call && !!f.showPhone, directions: !!f.buttons?.directions && !!f.showAddress }, live: f.live, handle: f.handle, about: f.about, logo: f.logo ?? null, cover: f.cover ?? null, showPhone: !!f.showPhone, showAddress: !!f.showAddress, hours: hours.some(Boolean) ? hours : null }); navigation.goBack(); }
+    try { await call('PUT', '/org/page', { category: f.category ?? b.category ?? 'other', closed: shut, buttons: { message: !!f.buttons?.message, call: !!f.buttons?.call && !!f.showPhone, directions: !!f.buttons?.directions && !!f.showAddress }, live: f.live, handle: f.handle, about: f.about, logo: f.logo ?? null, cover: f.cover ?? null, showPhone: !!f.showPhone, showAddress: !!f.showAddress, hours: hours.some(Boolean) ? hours : null }); saved(); navigation.goBack(); }
     catch (e: any) { show(e.message, 'err'); } finally { sending.current = false; setBusy(false); }
   };
   const pic = (k: 'logo' | 'cover', label: string) => <Card style={{ marginBottom: 8 }}><Text style={T.h3}>{label}</Text>

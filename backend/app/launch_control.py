@@ -2,6 +2,7 @@
 It extends the feature centre: the same features, names and switches, the same guards and the same history (config layers).
 
   GET  /admin/launch                 every feature: on | ready | needs | no, with the reason in words
+  GET  /admin/launch/server          which server this is, and what is open or locked on it (words and yes/no only)
   PUT  /admin/launch/{key}           {state, words, reason}: staff record a proof (ready) or what is missing (needs, no)
   POST /admin/launch/on              {reason, dryRun, keys?}: turns on what is Ready, and only that
   POST /admin/launch/undo            {reason}: turns off what the last run turned on, where nobody changed it since
@@ -27,30 +28,49 @@ ALONE_SIDE = {"money", "reach", "ads", "security", "admin", "trust"}
 ALONE_NAME = re.compile(r"^ads?([A-Z.]|$)|Ads|^adworks|[pP]ay|[wW]allet|[uU]pi|[mM]oney|^earn|[pP]aid|[sS]hop(?!List)|[gG]ift|[bB]oost|[pP]rice")
 LICENCE = re.compile(r"[mM]usic|[sS]ong(?!s?Link)|[fF]ilm|[lL]icen")
 
+@router.get("/admin/launch/server")
+def server(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """One look at the server itself. Nothing here can be changed from this page: each line says where it is changed. Never a key or a secret."""
+    from sqlalchemy import text
+    from . import config as C, first_release as F1, money_pauses as MP, rji_models as RM
+    locked = F1.no_payments(); ways = MP._f(db, None, MP.MAIN); m = RM.config(db)
+    def line(key, name, ok, says, page=None, want=True): return {"key": key, "name": name, "ok": bool(ok), "attention": bool(ok) is not want, "says": says, "page": page}
+    v = db.scalar(text("SELECT version_num FROM alembic_version LIMIT 1")) if db.scalar(text("SELECT to_regclass('alembic_version')")) else None
+    return {"environment": "live" if C.IS_PROD else "test", "lines": [
+        line("lock", "Payments lock on the server", locked, "Closed: nobody can pay, whatever the switches say" if locked else "Open: the switches decide", "myupi", want=locked),
+        line("payments", "Payments switch", ways, "On" if ways else "Off", "myupi", want=ways),
+        line("sandbox", "Pretend payments", C.SANDBOX_MONEY, "Allowed: only for testing" if C.SANDBOX_MONEY else "Not allowed", want=not C.IS_PROD),
+        line("otp", "Test codes at sign-in", C.DEMO_OTP, "Shown on the screen: only for testing" if C.DEMO_OTP else "Not shown", want=not C.IS_PROD),
+        line("raji", "RAJI's model", m["serverOn"], f"{m['serverModel']}" if m["serverOn"] else "Off", "rjiai", want=m["serverOn"]),
+        line("database", "Database version", bool(v), v or "Unknown", want=True)]}
+
 def _kv(db: Session, key: str) -> dict:
     r = db.get(M.KV, ("appcfg", key), populate_existing=True); return dict(r.value) if r and isinstance(r.value, dict) else {}
 
-def alone(key: str, seen: tuple = ()) -> str | None:
-    """Why this one is never part of the button, or None. What it needs counts too."""
-    from .settings_guard import money_switches
+def alone(key: str, seen: tuple = (), money: set | None = None) -> str | None:
+    """Why this one is never part of the button, or None. What it needs counts too. A list of switches passes the money switches once (money)."""
+    if money is None:
+        from .settings_guard import money_switches
+        money = money_switches()
     side, _, risk, needs = (*FR.META.get(key, ("core", "", "normal", [])), None, None, None, None)[:4]
-    if key in money_switches() or risk == "money" or side in ("money", "reach", "ads") or ALONE_NAME.search(key.split(".")[-1]) or key.startswith("adworks"): return "Money or ads: switched on alone, on its own page"
+    if key in money or risk == "money" or side in ("money", "reach", "ads") or ALONE_NAME.search(key.split(".")[-1]) or key.startswith("adworks"): return "Money or ads: switched on alone, on its own page"
     if LICENCE.search(key): return "Needs a licence: switched on alone"
     if FC.essential(key) or key in FC.QUIET or risk in ALONE_RISK or side in ALONE_SIDE: return "Protects people or data: switched on alone"
     for n in needs or []:
-        if n not in seen and (w := alone(n, (*seen, key))): return f"Works only with {FC.about(n)['name']}. {w}"
+        if n not in seen and (w := alone(n, (*seen, key), money)): return f"Works only with {FC.about(n)['name']}. {w}"
     return None
 
 def rows(db: Session) -> list[dict]:
     from .config_resolver import resolve
+    from .settings_guard import money_switches
     from .shop_admin import MASTER, PARTS
     from .shop_opening import waits as shop_waits
-    SHOP = {MASTER, *PARTS}; cfg = resolve(db, None, narrow=False); proof = _kv(db, PROOF); holds, modes = FR.holds(db), FR.modes(db); ids = FC.ids(); out = {}
+    SHOP = {MASTER, *PARTS}; cfg = resolve(db, None, narrow=False); proof = _kv(db, PROOF); holds, modes = FR.holds(db), FR.modes(db); ids = FC.ids(); money = money_switches(); out = {}
     def is_on(k):
         b = k.split("."); return (((cfg.get("addons") or {}).get(b[1]) or {}).get(b[2]) if k.startswith("addons.") else cfg["features"].get(k)) is True
     def one(k, seen=()):
         if k in out: return out[k]
-        a = FC.about(k); p = proof.get(k) if isinstance(proof.get(k), dict) else {}; why = alone(k)
+        a = FC.about(k); p = proof.get(k) if isinstance(proof.get(k), dict) else {}; why = alone(k, money=money)
         r = {"id": k, "name": a["name"], "line": a["purpose"], "module": FC.side(k) or "core", "proof": p.get("words") if p.get("state") == "ready" else None, "by": p.get("by"), "at": p.get("at"), "alone": bool(why)}
         if is_on(k): s, w = "on", "On"
         elif a.get("notReady"): s, w = "no", "Not built yet, or no screen uses it"

@@ -53,7 +53,7 @@ def overview(days: int = Query(30, ge=7, le=180), top: int = Query(8, ge=1, le=2
     top_creators = [{"id": i, "handle": users[i].handle, "name": users[i].name, "posts": per_author[i]} for i in top_ids if i in users]
 
     # ---- monetisation ----
-    live = (M.Order.status.in_(("paid", "refunded")), M.Order.test_mode.is_(False), ~M.Order.note.startswith("demo"), func.coalesce(M.Order.paid_at, M.Order.at) >= start_ms)
+    live = (M.Order.status.in_(("paid", "refunded")), M.Order.test_mode.is_(False), M.Order.provider != "credits", ~M.Order.note.startswith("demo"), func.coalesce(M.Order.paid_at, M.Order.at) >= start_ms)
     orders = db.execute(select(M.Order.user_id, M.Order.amount, M.Order.kind, M.Order.paid_at, M.Order.at)
                         .where(*live)).all()
     payers = {o.user_id for o in orders}; gross = sum(o.amount for o in orders)
@@ -78,7 +78,7 @@ def overview(days: int = Query(30, ge=7, le=180), top: int = Query(8, ge=1, le=2
                              "conversion": round(new_payers / new_n, 4) if new_n else 0.0, "currencyUnit": "paise",
                              "byProduct": {k: {"orders": v["orders"], "gross": v["gross"], "payers": len(v["payers"])} for k, v in by_product.items()}},
             "funnel": [{"step": s, "users": x, "pct": round(100 * x / n0, 1)} for s, x in steps],
-            "notes": ["Staff accounts are excluded. Money counts live-mode, non-demo orders paid in the window (amounts in paise).",
+            "notes": ["Staff accounts are excluded. Money counts live-mode, non-demo orders paid in these days.",
                       "Views and watch time come from Pulse Signals (/admin/signals/summary)."]}
 
 

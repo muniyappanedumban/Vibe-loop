@@ -88,9 +88,11 @@ def day_of(ms: int) -> str: from ..activity import today as _t; return _t(ms)
 
 # ============================== Vibe Meter ==============================
 def vibe_json(db: Session, pid: str, me: M.User) -> dict:
-    vals = db.execute(select(VibeVote.value, func.count()).where(VibeVote.post_id == pid).group_by(VibeVote.value)).all(); n = sum(c for _, c in vals)      # never one row per vote
-    mine = db.scalar(select(VibeVote.value).where(VibeVote.post_id == pid, VibeVote.user_id == me.id))
-    dist = [0] * 5  # buckets 0-19, 20-39, 40-59, 60-79, 80-100
+    vals = db.execute(select(VibeVote.value, func.count()).where(VibeVote.post_id == pid).group_by(VibeVote.value)).all()      # never one row per vote
+    return _vibe(pid, vals, db.scalar(select(VibeVote.value).where(VibeVote.post_id == pid, VibeVote.user_id == me.id)))
+
+def _vibe(pid: str, vals: list, mine: int | None) -> dict:
+    n = sum(c for _, c in vals); dist = [0] * 5  # buckets 0-19, 20-39, 40-59, 60-79, 80-100
     for v, c in vals: dist[min(v // 20, 4)] += c
     return {"postId": pid, "count": n, "average": round(sum(v * c for v, c in vals) / n, 1) if n else None, "distribution": dist, "mine": mine}
 
@@ -125,13 +127,13 @@ def vibe_posts(u: M.User = Depends(current_user), db: Session = Depends(get_db))
     from ..leaving import Away as blocked_ids   # asked about the people in hand
     blocked = blocked_ids(db, u)
     rows = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None)).order_by(M.Post.at.desc()).limit(40)).all()  # noqa: E712
-    out = []
-    for p in rows:
-        if p.author_id in blocked: continue
-        try: post_for(db, p.id, u)
-        except HTTPException: continue
-        out.append({"id": p.id, "text": (p.text or "")[:140], "author": who(db, p.author_id), "mine": p.author_id == u.id, "vibe": vibe_json(db, p.id, u)})
-    return out[:25]
+    from ..routes_feed import viewable_posts
+    rows = [p for p in rows if p.author_id not in blocked]; may = viewable_posts(db, [p.id for p in rows], u); rows = [p for p in rows if p.id in may][:25]
+    by = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({p.author_id for p in rows})))}; votes: dict[str, list] = {}; own = {}      # read once for the page, not for each post
+    for pid, v, c in db.execute(select(VibeVote.post_id, VibeVote.value, func.count()).where(VibeVote.post_id.in_([p.id for p in rows])).group_by(VibeVote.post_id, VibeVote.value)): votes.setdefault(pid, []).append((v, c))
+    for pid, v in db.execute(select(VibeVote.post_id, VibeVote.value).where(VibeVote.post_id.in_([p.id for p in rows]), VibeVote.user_id == u.id)): own[pid] = v
+    out = [{"id": p.id, "text": (p.text or "")[:140], "author": who(db, p.author_id) if p.author_id in by else None, "mine": p.author_id == u.id, "vibe": _vibe(p.id, votes.get(p.id, []), own.get(p.id))} for p in rows]
+    return out
 
 # ============================== Streak Garden ==============================
 STAGES = [(0, "Bare soil"), (1, "Seed"), (3, "Sprout"), (7, "Sapling"), (14, "Bloom"), (30, "Blossom tree"), (100, "Ancient grove")]

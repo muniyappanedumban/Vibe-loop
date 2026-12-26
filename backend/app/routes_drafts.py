@@ -138,6 +138,14 @@ def _mine(db: Session, u: M.User, did: str) -> Draft:
 class NameIn(BaseModel): name: str = Field(max_length=80)
 
 
+@router.get("/me/drafts/{did}")
+def one_draft(did: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """One draft: opening a film needs no list of all of them."""
+    d = db.get(Draft, did[:40])
+    if not d or d.user_id != u.id: raise HTTPException(404, "Draft not found")
+    return dj(d, db)
+
+
 @router.patch("/me/drafts/{did}")
 def rename_draft(did: str, b: NameIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     d = _mine(db, u, did); name = " ".join(b.name.split()); body = {k: v for k, v in (d.body or {}).items() if k != "draftName"}

@@ -5,8 +5,8 @@
 import { Appearance, Platform, DevSettings } from 'react-native';
 import { cleanFont, fontStyle, type FontId } from './fonts';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { C, R, T } from './tokens';
-import { isMode, inWindow, startMode, darkNow, inForce, applyChoice, startPair } from './appearanceRules';
+import { C, R, T, S, SCALE as SPACE_SCALE, SIZE_SCALE, sp } from './tokens';
+import { isMode, inWindow, startMode, darkNow, inForce, applyChoice, startPair, densityFactor, type Density } from './appearanceRules';
 import { CC } from '../chat/theme';
 
 export type AppearanceMode = 'light' | 'dark' | 'system' | 'schedule' | 'black' | 'glass';   // R90: 'black' = pure-black (AMOLED), only with features.amoledTheme
@@ -147,20 +147,28 @@ function applyNow() {
 // modules load (index.ts), saved on the device, changing one reloads the app once. System font scaling still applies
 // on top (React Native Text honours the OS setting); this is an extra in-app step for people who want bigger text.
 export type TextSize = 's' | 'm' | 'l' | 'xl';
-export type A11y = { text: TextSize; contrast: boolean; icons?: 'thin' | 'regular' | 'bold'; corners?: 'round' | 'square'; colours?: 'normal' | 'safe'; reading?: boolean };   // owner 21 Dec looks: icon weight, corner style, colour-safe (each its own switch, OFF)
+export type A11y = { text: TextSize; contrast: boolean; icons?: 'thin' | 'regular' | 'bold'; corners?: 'round' | 'square'; colours?: 'normal' | 'safe'; reading?: boolean; density?: Density };   // density: UX lane 1 (lookDensity, OFF)   // owner 21 Dec looks: icon weight, corner style, colour-safe (each its own switch, OFF)
 const A11Y_KEY = 'vl.a11y';
 let a11y: A11y = { text: 'm', contrast: false };
 const SCALE: Record<TextSize, number> = { s: 0.9, m: 1, l: 1.15, xl: 1.3 };
 
 export async function loadA11y(): Promise<A11y> {
-  try { const v = JSON.parse((await AsyncStorage.getItem(A11Y_KEY)) || 'null'); if (v && SCALE[v.text as TextSize]) a11y = { text: v.text, contrast: !!v.contrast, icons: v.icons, corners: v.corners, colours: v.colours, reading: v.reading === true }; } catch {}
+  try { const v = JSON.parse((await AsyncStorage.getItem(A11Y_KEY)) || 'null'); if (v && SCALE[v.text as TextSize]) a11y = { text: v.text, contrast: !!v.contrast, icons: v.icons, corners: v.corners, colours: v.colours, reading: v.reading === true, ...(v.density === 'compact' ? { density: 'compact' as const } : {}) }; } catch {}
+  try { densityAllowed = densitySaved = (await AsyncStorage.getItem(DENSITY_KEY)) === '1'; } catch {}
   return a11y;
 }
 export const a11yPrefs = () => a11y;
+// UX lane 1 density: spacing is drawn when the screens load, so the admin's switch (as last seen) and the choice count from the next start.
+const DENSITY_KEY = 'vl.density.allowed'; let densityAllowed = false, densitySaved: boolean | null = null; const SPACE0 = { s: SPACE_SCALE.space, v: SIZE_SCALE.space };
+export function allowDensity(on: boolean) { if (densitySaved === on) return; densitySaved = on; AsyncStorage.setItem(DENSITY_KEY, on ? '1' : '0').catch(() => {}); }
+function wearDensity(d: Density | undefined) {
+  const f = densityFactor(d, densityAllowed); SPACE_SCALE.space = SPACE0.s * f; SIZE_SCALE.space = SPACE0.v * f;   // from the saved base: applying twice never shrinks twice
+  Object.assign(S, { xs: sp(5), sm: sp(10), md: sp(15), lg: sp(20), xl: sp(30), xxl: sp(40) });
+}
 export const appTextScale = () => SCALE[a11y.text] ?? 1;
 
 export function applyA11y(a: A11y = a11y) {
-  const f = SCALE[a.text] ?? 1;
+  const f = SCALE[a.text] ?? 1; wearDensity(a.density);
   (globalThis as any).__fz = f === 1 ? undefined : (n: number, limit: number) => (n <= limit ? Math.round(n * f) : n);   // sizes written inline (scripts/babel-text-size.js)
   if (f !== 1) for (const k of Object.keys(T) as (keyof typeof T)[]) { const t = T[k] as any; t.fontSize = Math.round(t.fontSize * f); if (t.lineHeight) t.lineHeight = Math.round(t.lineHeight * f); }
   (globalThis as any).__iconStroke = a.icons === 'thin' ? 1.4 : a.icons === 'bold' ? 2.6 : undefined;
@@ -188,7 +196,7 @@ export function allowFont(on: boolean) { if (fontOff === !on) return; fontOff = 
 export async function setFont(next: FontId) { if (next === font) return; font = next; fontOff = false; wearFont(); await keepFont(); await restartToApply(); }
 
 export async function setA11y(next: A11y, restart = true) {
-  if (next.text === a11y.text && next.contrast === a11y.contrast && next.icons === a11y.icons && next.corners === a11y.corners && next.colours === a11y.colours && !!next.reading === !!a11y.reading) return; a11y = next;
+  if (next.text === a11y.text && next.contrast === a11y.contrast && next.icons === a11y.icons && next.corners === a11y.corners && next.colours === a11y.colours && !!next.reading === !!a11y.reading && next.density === a11y.density) return; a11y = next;
   await AsyncStorage.setItem(A11Y_KEY, JSON.stringify(next)); if (!restart) return;
   if (Platform.OS === 'web') { (globalThis as any).location?.reload(); return; }
   try { await require('../lib/resumeScreen').keepForLookChange(); } catch {} try { const U = require('expo-updates'); await U.reloadAsync(); } catch { try { DevSettings.reload(); } catch {} }

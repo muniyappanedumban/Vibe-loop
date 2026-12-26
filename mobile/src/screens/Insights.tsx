@@ -14,10 +14,12 @@ import { TrialsRow } from './TrialVideos';
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, Image } from 'react-native';
 import { mediaUri } from '../lib/mediaUri';
+import { isVideoUrl } from '../lib/uploads';
+import { VideoClip } from '../components/VideoClip';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../theme/tokens';
 import { Mo } from '../lib/motionKit';
-import { Screen, Header, Card, Btn, Field, Row, Toggle, Chip, Bar, Section, Tag, useToast, LoadState } from '../components/UI';
+import { Screen, Header, Card, Btn, Field, Row, Toggle, Chip, Bar, Section, Tag, useToast, LoadError, LoadState } from '../components/UI';
 import { call, online } from '../lib/api';
 import { lexText } from '../lib/lexicon';
 import { ago } from '../lib/util';
@@ -154,7 +156,7 @@ export function Highlights({ navigation, route }: any) {
   return (
     <Screen>
       <Header title={$t("app.screens.Insights.highlights", "Glints")} sub={mine ? 'Collections of your stories shown on your profile' : 'Pinned stories'} right={mine ? <Btn small title={$t("app.screens.Insights.new", "New")} icon="plus" onPress={() => navigation.navigate('BlinkArchive')} /> : undefined} />
-      {h.err ? <Empty text={h.err} /> : null}
+      {h.err ? <LoadError msg={h.err} onRetry={h.reload} /> : !h.data ? <LoadState loading /> : null}
       {(h.data ?? []).map((x: any) => (
         <Card key={x.id} style={{ marginBottom: S.md }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -190,7 +192,7 @@ export function CreatorInsights() {
       <Header title={$t("app.screens.Insights.creator_insights", "Creator insights")} sub={$t("app.screens.Insights.how_your_glow_posts_are_doing", "How your Glow posts are doing")} />
       <TrialsRow />
       <View style={st2.chips}>{WINDOWS.map(w => <Chip key={w} label={`${w} days`} active={days === w} onPress={() => setDays(w)} />)}</View>
-      {a.err ? <Empty text={a.err} /> : !d ? <Empty text="Loading…" /> : (<>
+      {a.err ? <LoadError msg={a.err} onRetry={a.reload} style={{ marginTop: 24 }} /> : !d ? <LoadState loading /> : (<>
         <Card style={{ marginTop: S.md }}>
           <View style={st2.stats}>{stat('Posts', d.totals.posts)}{stat('Views', d.totals.views)}{d.totals.reach != null ? stat('Reach', d.totals.reach) : stat('Reactions', d.totals.reactions)}</View>
           <View style={st2.stats}>{d.totals.reach != null ? stat('Reactions', d.totals.reactions) : null}{stat('Comments', d.totals.comments)}{stat('Shares', d.totals.shares)}{stat('Saves', d.totals.saves)}</View>
@@ -224,7 +226,7 @@ export function PrivacyDashboard({ navigation }: any) {
   return (
     <Screen>
       <Header title={$t("app.screens.Insights.privacy_dashboard", "Privacy dashboard")} sub={$t("app.screens.Insights.what_we_hold_about_you_and_who_can_see_w", "What we hold about you, and who can see what")} />
-      {d.err ? <Empty text={d.err} /> : !x ? <Empty text="Loading…" /> : (<>
+      {d.err ? <LoadError msg={d.err} onRetry={d.reload} style={{ marginTop: 24 }} /> : !x ? <LoadState loading /> : (<>
         <Ev motionKey="hush.r72_hush_safety_privacy_checkup_progress_fill" kind="rise"><CollapsibleSection screen="PrivacyDashboard" id="your-data" index={0} title={$t("app.screens.Insights.your_data", "Your data")}>
           <Card><View style={st2.dataGrid}>{Object.entries(x.data).map(([k, v]) => <View key={k} style={st2.dataCell}><Text style={T.h3}>{String(v)}</Text><Text style={[T.tiny, { letterSpacing: 0 }]} numberOfLines={2}>{DATA_LABELS[k] ?? k}</Text></View>)}</View></Card>
         </CollapsibleSection></Ev>
@@ -270,7 +272,7 @@ export function Copyright({ navigation }: any) {
   return (
     <Screen>
       <Header title={$t("app.screens.Insights.copyright", "Copyright")} sub={$t("app.screens.Insights.notices_you_filed_and_notices_about_your", "Notices you filed and notices about your posts")} right={<Btn small title={$t("app.screens.Insights.report", "Report")} icon="flag" onPress={() => navigation.navigate('CopyrightReport')} />} />
-      {d.err ? <Empty text={d.err} /> : !x ? <Empty text="Loading…" /> : (<>
+      {d.err ? <LoadError msg={d.err} onRetry={d.reload} style={{ marginTop: 24 }} /> : !x ? <LoadState loading /> : (<>
         <CollapsibleSection screen="Copyright" id="about-your-posts" index={0} title={$t("app.screens.Insights.about_your_posts", "About your posts")}>
           {x.againstMe.length ? x.againstMe.map((n: any) => (
             <Card key={n.id} style={{ marginBottom: S.sm }}>
@@ -356,15 +358,16 @@ function ReachBars({ posts }: { posts: any[] }) {
     </View>)}
   </Card></Mo>;
 }
-/** highlightsViewer: a highlight's Blinks full screen, one after another (tap = next, 5 s each). */
+/** highlightsViewer: a highlight's Blinks full screen, one after another (tap = next; a picture stays 5 s, a video plays to its end). */
 function HighlightPlayer({ h, onClose }: { h: any; onClose: () => void }) {
   const [i, setI] = useState(0); const b = h.items[i];
-  useEffect(() => { const t = setTimeout(() => (i + 1 < h.items.length ? setI(i + 1) : onClose()), 5000); return () => clearTimeout(t); }, [i]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const film = isVideoUrl(b?.mediaUrl); const next = () => (i + 1 < h.items.length ? setI(i + 1) : onClose());
+  useEffect(() => { if (film) return; const t = setTimeout(next, 5000); return () => clearTimeout(t); }, [i]);   // eslint-disable-line react-hooks/exhaustive-deps
   if (!b) return null;
   return <MoModal visible transparent={false} animationType="fade" onRequestClose={onClose}>
-    <Pressable style={{ flex: 1, backgroundColor: `hsl(${b.hue}, 70%, 45%)`, padding: vsp(24), justifyContent: 'center' }} onPress={() => (i + 1 < h.items.length ? setI(i + 1) : onClose())} accessibilityRole="button" accessibilityLabel={$t("app.screens.Insights.next_blink", "Next Blink")}>
+    <Pressable style={{ flex: 1, backgroundColor: `hsl(${b.hue}, 70%, 45%)`, padding: vsp(24), justifyContent: 'center' }} onPress={next} accessibilityRole="button" accessibilityLabel={$t("app.screens.Insights.next_blink", "Next Blink")}>
       <Mo motionKey="glow.r72_blinks_stories_highlight_cover_morph" now trigger={i} key={i}>
-        {b.mediaUrl ? <Image source={{ uri: mediaUri(b.mediaUrl)! }} style={{ width: '100%', height: 360, borderRadius: 16 }} resizeMode="cover" /> : null}
+        {film ? <View style={{ height: 360, borderRadius: 16, overflow: 'hidden' }}><VideoClip uri={mediaUri(b.mediaUrl)!} h={360} once sound onEnd={next} onError={next} /></View> : b.mediaUrl ? <Image source={{ uri: mediaUri(b.mediaUrl)! }} style={{ width: '100%', height: 360, borderRadius: 16 }} resizeMode="cover" /> : null}
         <Text style={{ color: '#fff', fontSize: vfs(22), fontWeight: '800', marginTop: 12 }}>{b.text}</Text>
       </Mo>
       <Text style={{ position: 'absolute', top: 50, left: 24, color: '#fff', fontWeight: '700' }}>{h.title} · {i + 1}/{h.items.length}</Text>

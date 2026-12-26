@@ -3,7 +3,11 @@
 export const cellLabels = (heads: string[], cells: number): (string | null)[] =>
   cells === heads.length ? heads.map(h => h.trim() || null) : Array(cells).fill(null);   // a spanning row (empty state, group heading) gets no labels
 
+/** A table with a heading and no line below it says so (index.css, table.norows), instead of a heading over nothing. */
+export const noRows = (heads: number, rows: number): boolean => heads > 0 && rows === 0;
+
 export function labelTable(t: HTMLTableElement): void {
+  const empty = noRows(t.querySelectorAll('thead th').length, t.querySelectorAll('tbody tr').length); if (t.classList.contains('norows') !== empty) t.classList.toggle('norows', empty);
   if (t.classList.contains('strings') || t.classList.contains('nocards')) return;
   const heads = Array.from(t.querySelectorAll('thead th')).map(h => h.textContent ?? '');
   if (!heads.length) return;

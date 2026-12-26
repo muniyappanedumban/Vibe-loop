@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { TurnOn } from '../TurnOn';
 import { ask } from '../Ask';
 
 type Row = { companyId: string; name: string; issuer: string; domains: string[]; status: 'waiting' | 'on' | 'refused' | 'stopped'; note: string; at: number };
@@ -12,7 +13,7 @@ export function CompanySignIn({ say }: { say: (s: string | null) => void }) {
   const run = async (question: string, f: (reason: string) => Promise<unknown>) => {
     const reason = (await ask(question))?.trim(); if (reason == null) return; if (reason.length < 10) { say('Write a reason of at least 10 letters.'); return; }
     setBusy(true); say(null); try { await f(reason); setUrl(null); say('Saved successfully.'); q.reload(); } catch (e) { say((e as Error).message); } finally { setBusy(false); } };
-  if (q.error) return <Card title="Company sign-in"><p className="muted">Company sign-in is switched off. Turn on the "entSso" switch to use this page.</p></Card>;
+  if (q.error) return <Card title="Company sign-in"><TurnOn k="entSso" title="Company sign-in" then={q.reload} /></Card>;
   const d = q.data; if (!d) return <Card title="Company sign-in"><p className="muted">Loading…</p></Card>;
   const site = url ?? d.returnUrl;
   return <><Card title="Address of the Ads website"><p className="muted small">People come back to this page after their company's sign-in. Every company enters the same address in its own system. Until it is saved, no company sign-in works.</p>

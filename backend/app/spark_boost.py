@@ -20,7 +20,7 @@ import datetime as dt
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import String, Integer, BigInteger, and_, or_, select, func, UniqueConstraint
+from sqlalchemy import Index, String, Integer, BigInteger, and_, or_, select, func, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from sqlalchemy.exc import IntegrityError
 from .db import Base, get_db
@@ -37,6 +37,7 @@ DEFAULTS = {"enabled": False, "maxMultiplier": 1.5, "maxPerPage": 2, "cpm": 1000
 
 class SparkBoost(Base):
     __tablename__ = "spark_boosts"
+    __table_args__ = (Index("ix_spark_boosts_advertiser", "advertiser_id"),)
     id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: M.nid("bst"))
     target_kind: Mapped[str] = mapped_column(String(6))                # post | blink
     target_id: Mapped[str] = mapped_column(String(40), index=True)

@@ -1,4 +1,6 @@
 // R155: sessions people plan together (SkillSwap first). Server: loop_sessions.py. Each module has its own switch with a Hush and a Glow side, all OFF.
+import { useEditGuard } from '../lib/unsaved';
+import { useScreenKey } from '../lib/usePulled';
 import { ListLoading, EmptyNote } from '../components/ListStates';
 import { OnMap } from '../components/OnMap';
 import { t as $t, useConfig, useSwitch } from '../lib/config';
@@ -7,7 +9,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../theme/tokens';
-import { Btn, Card, Chip, Field, Header, Row, Screen, Segmented, useToast } from '../components/UI';
+import { Btn, Card, Chip, Field, Header, Row, Screen, Segmented, useToast, LoadState } from '../components/UI';
 import { call } from '../lib/api';
 import { confirm } from '../lib/dialog';
 import { onEvent } from '../lib/realtime';
@@ -53,6 +55,7 @@ export function AlertCard({ module, o, reload }: { module: string; o: { alerts?:
 }
 
 export function LoopSessions({ navigation, route }: any) {
+  useEditGuard(navigation, useScreenKey());   // 26 Dec: ask before leaving typed, unsaved text
   const module: string = route?.params?.module ?? 'skillSwap';
   const [o, setO] = useState<Options | null>(null); const [err, setErr] = useState(''); const [side, setSide] = useState<Side | null>(route?.params?.side === 'hush' || route?.params?.side === 'glow' ? route.params.side : null); const [view, setView] = useState<'open' | 'mine'>('open');      // a link or a notice can open one side (an invitation opens Hush)
   const [items, setItems] = useState<Session[] | null>(null); const [next, setNext] = useState<string | null>(null); const [form, setForm] = useState(false);
@@ -77,7 +80,7 @@ export function LoopSessions({ navigation, route }: any) {
         : form ? <NewSession module={module} side={at} o={o} busy={busy} run={run} say={show} done={(s: Session) => { setForm(false); navigation.navigate('LoopSession', { id: s.id }); }} close={() => setForm(false)} />
         : <Btn title={$t(K + 'plan', 'Plan a session')} icon="calendar" onPress={() => setForm(true)} />}
       {at === 'glow' ? <View style={{ flexDirection: 'row', gap: 8, marginVertical: S.md }}><Chip label={$t(K + 'find', 'Find')} active={view === 'open'} onPress={() => { setItems(null); setView('open'); }} /><Chip label={$t(K + 'mine', 'Mine')} active={view === 'mine'} onPress={() => { setItems(null); setView('mine'); }} /></View> : <View style={{ height: S.md }} />}
-      {!items ? <ListLoading /> : !items.length ? <Text style={T.small}>{shown === 'mine' ? $t(K + 'none_mine', 'You have no sessions yet.') : $t(K + 'none', 'No sessions right now.')}</Text>
+      {!items ? <ListLoading /> : !items.length ? <LoadState empty={shown === 'mine' ? $t(K + 'none_mine', 'You have no sessions yet.') : $t(K + 'none', 'No sessions right now.')} />
         : <Card>{items.map(s => <Row key={s.id} icon="calendar" title={s.title} sub={`${line(s)} · ${s.status === 'open' ? `${s.host.handle}${teacher && s.host.teacherChecked ? ` · ${$t('app.teacher.checked', 'Checked by us')}` : ''}` : statusName(s.status)}`} onPress={() => navigation.navigate('LoopSession', { id: s.id })} />)}</Card>}
       {shown === 'open' && next ? <Btn small kind="ghost" title={$t(K + 'more', 'Show more')} disabled={busy} onPress={more} style={{ marginTop: S.md }} /> : null}
       {TEACH.includes(module) && o.adult ? <TeacherDoor navigation={navigation} /> : null}
@@ -191,7 +194,7 @@ export function LoopSession({ navigation, route }: any) {
         {s.convId && s.status === 'live' && s.module === 'focusRooms' ? <Btn small kind="ghost" title={$t(K + 'timer', 'Shared timer')} icon="clock" onPress={() => navigation.navigate('StudySprint', { convId: s.convId })} /> : null}
         {s.convId && s.status === 'live' && (s.module === 'learnLive' || s.module === 'eventPulse') ? <Btn small kind="ghost" title={$t(K + 'polls', 'Polls')} onPress={() => navigation.navigate('HushDeadlinePolls', { convId: s.convId })} /> : null}
         {s.convId && s.status === 'live' && boardOn ? <Btn small kind="ghost" title={$t('app.chat.Board.title', 'Shared board')} onPress={() => navigation.navigate('SharedBoard', { convId: s.convId })} /> : null}
-        {s.convId && s.status === 'live' && s.module === 'tripCircles' ? <Btn small kind="ghost" title={$t(K + 'plan', 'Trip plan')} onPress={() => navigation.navigate('TripPlanner', { convId: s.convId })} /> : null}
+        {s.convId && s.status === 'live' && s.module === 'tripCircles' ? <Btn small kind="ghost" title={$t(K + 'plan_trip', 'Trip plan')} onPress={() => navigation.navigate('TripPlanner', { convId: s.convId })} /> : null}
         {s.isHost && s.status === 'open' ? <Btn small title={$t(K + 'start', 'Start')} disabled={busy || !ready || !joined.length} onPress={() => run(() => post('start'), $t(K + 'started', 'Session started'))} /> : null}
         {s.isHost && s.status === 'live' ? <Btn small kind="ghost" title={$t(K + 'finish', 'Finish')} disabled={busy} onPress={() => sure($t(K + 'finish_q', 'Finish this session?'), $t(K + 'finish', 'Finish'), 'finish', $t(K + 'finished', 'Session finished'))} /> : null}
         {s.isHost && (s.status === 'open' || s.status === 'review') ? <Btn small kind="danger" title={$t(K + 'cancel', 'Cancel session')} disabled={busy} onPress={() => sure($t(K + 'cancel_q', 'Cancel this session?'), $t(K + 'cancel', 'Cancel session'), 'cancel', $t(K + 'cancelled', 'Cancelled'))} /> : null}

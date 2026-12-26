@@ -21,6 +21,7 @@ import { Media } from './Lens';
 import { VibeMoji } from './VibeMoji';
 import { Translate } from './ReadTranslate';
 import { mediaUri } from '../lib/mediaUri';
+import { pictureOf } from '../lib/uploads';
 import { useSocial, creator, followLabel, type Post } from '../store/useSocial';
 import { canLike } from '../lib/postInteractions';
 import { lensOf } from '../lib/config';
@@ -74,7 +75,7 @@ export function ExplorePeek({ p, onClose, navigation }: { p: Post | null; onClos
       <Pressable style={s.backdrop} onPress={onClose} accessibilityRole="button" accessibilityLabel={$t("app.components.ExploreParts.close", "Close")} />
       <View style={s.sheet}>
         <ScrollView contentContainerStyle={{ padding: S.md, gap: S.sm }}>
-          <Media uri={mediaUri(p.mediaUrl)} hue={p.hue} lens={lensOf(p)} h={320} radius={14} />
+          <Media uri={pictureOf(p)} hue={p.hue} lens={lensOf(p)} h={320} radius={14} />
           <Text style={[T.small, { fontWeight: '700', color: C.ink }]}>{c.handle}{p.collab ? ` × ${p.collab}` : ''}</Text>
           {p.text ? <Text style={[T.body]}>{p.text}</Text> : null}
           {trOn && p.text ? <Mo motionKey="glow.r72_glow_feed_caption_translate_flip" trigger={flips}><View onTouchEnd={() => setFlips(n => n + 1)}><Translate text={p.text} /></View></Mo> : null}

@@ -81,7 +81,7 @@ def approve(db: Session, c: A.Campaign, a: M.User, shown: str | None, note: str)
     forget(db, c, "first", "editedBy"); return False
 
 @router.get("/admin/ad-review/meta")
-def meta(a: M.User = Depends(REVIEW), db: Session = Depends(get_db)): return {"reasonCodes": CODES, "views": VIEWS, "secondApprovalAbove": limit(db)}
+def meta(a: M.User = Depends(REVIEW), db: Session = Depends(get_db)): return {"reasonCodes": CODES, "views": VIEWS, "secondApprovalAbove": limit(db), "moreDays": __import__("app.ads_dates", fromlist=["x"]).more_on(db)}
 
 class SettingsIn(BaseModel): secondApprovalAbove: int | None = Field(ge=100, le=10_000_000_000)
 @router.put("/admin/ad-review/settings")

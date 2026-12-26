@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Btn, Card, Chip, Field, Section, useToast } from '../components/UI';
+import { FieldRow } from '../components/FieldRow';
 import { t as $t } from '../lib/config';
 import { S, T } from '../theme/tokens';
 import { keep } from './storeApi';
@@ -34,13 +35,13 @@ export function ProductMore({ id, product }: { id: string; product: string }) {
       <Field label={$t(K + 'section', 'Menu section, like Starters or Mains')} value={sec} onChangeText={setSec} maxLength={30} />
       <View style={{ flexDirection: 'row', gap: S.xs, marginBottom: S.sm }}>{([['veg', $t(K + 'veg', 'Veg')], ['egg', $t(K + 'egg', 'Egg')], ['nonveg', $t(K + 'nonveg', 'Non-veg')]] as const).map(([k, l]) => <Chip key={k} label={l} active={veg === k} onPress={() => setVeg(v => v === k ? null : k)} />)}</View>
       <Text style={T.small}>{$t(K + 'choices_note', 'Like “less spicy” or “extra cheese”. The kitchen sees what was chosen.')}</Text>
-      {ch.map((c, i) => <View key={c.id || i} style={{ flexDirection: 'row', gap: S.sm, alignItems: 'flex-end' }}><View style={{ flex: 2 }}><Field label={$t(K + 'choice', 'Choice')} value={c.name} maxLength={24} onChangeText={name => setCh(x => x.map((y, j) => (j === i ? { ...y, name } : y)))} /></View><View style={{ flex: 1.2 }}><Field label={$t(K + 'choice_price', 'Extra, ₹')} value={c.price} keyboardType="decimal-pad" onChangeText={price => setCh(x => x.map((y, j) => (j === i ? { ...y, price } : y)))} /></View><View style={{ paddingBottom: S.md }}><Chip icon="close" label={$t(K + 'choice_out', 'Out')} onPress={() => setCh(x => x.filter((_, j) => j !== i))} /></View></View>)}
+      {ch.map((c, i) => <FieldRow key={c.id || i}><View style={{ flex: 2 }}><Field label={$t(K + 'choice', 'Choice')} value={c.name} maxLength={24} onChangeText={name => setCh(x => x.map((y, j) => (j === i ? { ...y, name } : y)))} /></View><View style={{ flex: 1.2 }}><Field label={$t(K + 'choice_price', 'Extra, ₹')} value={c.price} keyboardType="decimal-pad" onChangeText={price => setCh(x => x.map((y, j) => (j === i ? { ...y, price } : y)))} /></View><Chip icon="close" label={$t(K + 'choice_out', 'Out')} onPress={() => setCh(x => x.filter((_, j) => j !== i))} /></FieldRow>)}
       {ch.length < 20 ? <View style={{ alignItems: 'flex-start', marginVertical: S.sm }}><Chip icon="plus" label={$t(K + 'choice_add', 'Add a choice')} onPress={() => setCh(x => [...x, { id: '', name: '', price: '' }])} /></View> : null}
-      <View style={{ flexDirection: 'row', gap: S.sm }}><View style={{ flex: 1 }}><Field label={$t(K + 'made_from', 'Made from')} value={a} placeholder="07:00" onChangeText={setA} maxLength={5} /></View><View style={{ flex: 1 }}><Field label={$t(K + 'made_to', 'Until')} value={b} placeholder="11:00" onChangeText={setB} maxLength={5} /></View></View>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: S.sm }}><View style={{ flex: 1 }}><Field label={$t(K + 'made_from', 'Made from')} value={a} placeholder="07:00" onChangeText={setA} maxLength={5} /></View><View style={{ flex: 1 }}><Field label={$t(K + 'made_to', 'Until')} value={b} placeholder="11:00" onChangeText={setB} maxLength={5} /></View></View>
       <Text style={T.small}>{$t(K + 'hours_note', 'Empty: whenever the store is open.')}</Text></Card></Section> : null}
     {m.editions ? <Section title={$t(K + 'edition', 'Special edition')}><Card>
       <Field label={$t(K + 'first_day', 'On sale from')} value={from} placeholder="2026-12-24 10:00" onChangeText={setFrom} maxLength={16} />
-      <Field label={$t(K + 'pieces', 'How many were made')} value={n} keyboardType="number-pad" onChangeText={x => setN(x.replace(/\D/g, '').slice(0, 7))} />
+      <Field label={$t(K + 'pieces_made', 'How many were made')} value={n} keyboardType="number-pad" onChangeText={x => setN(x.replace(/\D/g, '').slice(0, 7))} />
       {m.ours ? <Field label={$t(K + 'only', 'Only for these groups')} value={only} placeholder="list:friends" onChangeText={setOnly} /> : null}
       <Text style={T.small}>{$t(K + 'edition_note', 'People can ask to be told on the first day. What is left to sell is the stock.')}</Text></Card></Section> : null}
     <Btn kind="ghost" style={{ marginTop: S.md }} title={$t(K + 'more_save', 'Save choices and edition')} disabled={busy} onPress={save} />{toast}</View>;

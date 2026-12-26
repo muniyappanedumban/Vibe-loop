@@ -203,6 +203,14 @@ class AddressIn(BaseModel):
     label: str = Field("Home", min_length=1, max_length=30); name: str = Field(min_length=1, max_length=80); phone: str = Field(pattern=r"^\+?[0-9 ]{10,15}$"); text: str = Field(min_length=5, max_length=300); pin: str = Field(pattern=r"^[1-9][0-9]{5}$"); lat: float | None = Field(None, ge=-90, le=90); lng: float | None = Field(None, ge=-180, le=180)
 @router.get("/shop/addresses")
 def addresses(u: M.User = Depends(current_user), db: Session = Depends(get_db)): return [C.address_json(a) for a in db.scalars(select(S.ShopAddress).where(S.ShopAddress.user_id == u.id).order_by(S.ShopAddress.at.desc()))]
+@router.get("/shop/addresses/reach")
+def address_reach(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """shopAddressReach (OFF): for each saved address, whether the stores in the cart deliver there, from the stores' own area and the admin's limits. Nothing is saved."""
+    if not B.on(db, u, "shopAddressReach"): raise HTTPException(404, "Not available")
+    c = C.cart_of(db, u); ls = C.lines_of(db, u); out = []
+    for a in db.scalars(select(S.ShopAddress).where(S.ShopAddress.user_id == u.id).order_by(S.ShopAddress.at.desc()).limit(20)) if ls else []:
+        js = C.build(db, u, ls, c.ways or {}, a, c.offer)[0]; out.append({"id": a.id, "stores": [{"id": p["store"]["id"], "name": p["store"]["name"], "reach": p.get("reach")} for p in js["parts"]]})
+    db.rollback(); return {"items": out}
 @router.post("/shop/addresses")
 def add_address(b: AddressIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     B.need(db, u)
@@ -273,6 +281,11 @@ class WhyIn(BaseModel): why: str = Field("", max_length=300)
 @router.post("/shop/orders/{oid}/parts/{pid}/cancel")
 def cancel(oid: str, pid: str, b: WhyIn | None = None, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     o, p = _part(db, u, oid, pid); OR.move(db, p.id, "cancelled", u.id, "B", b.why if b else ""); out = OR.order_json(db, o, u); db.commit(); return out
+
+@router.post("/shop/orders/{oid}/parts/{pid}/cancel-ask")
+def ask_cancel(oid: str, pid: str, b: WhyIn | None = None, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    """shopCancelAsk (OFF): after the store said yes, the buyer asks it to cancel. The order says so until the store answers."""
+    o, p = _part(db, u, oid, pid); OR.ask_cancel(db, o, p.id, u, b.why if b else ""); out = OR.order_json(db, o, u); db.commit(); return out
 
 class ProblemIn(BaseModel): what: Literal["damaged", "wrong", "missing", "spoilt", "other", "unwanted", "size"]; text: str = Field("", max_length=1000); media: list[str] = Field(default_factory=list, max_length=6); want: Literal["money", "new"]; lineId: str | None = Field(None, max_length=40)
 @router.post("/shop/orders/{oid}/parts/{pid}/problem")

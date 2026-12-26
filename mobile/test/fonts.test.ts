@@ -1,6 +1,9 @@
 // The person's own font: the phone's fonts only, OFF until the admin turns it on, and never over a font a screen sets.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { createRequire } from 'node:module'; import { readFileSync } from 'node:fs';
 import { cleanFont, fontChoices, fontStyle } from '../src/theme/fonts';
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
 const req = createRequire(import.meta.url); const babel = req('@babel/core'); const plugin = req('../scripts/babel-text-size.js');
 const out = (src: string, file = '/x/src/screens/A.tsx') => babel.transformSync(src, { filename: file, plugins: [plugin], presets: [], parserOpts: { plugins: ['jsx', 'typescript'] }, babelrc: false, configFile: false }).code as string;
 const RN = "import { Text, TextInput } from 'react-native';\n";
@@ -19,7 +22,7 @@ test('other people’s Text, spread styles, games and text on photos are left al
   assert.doesNotMatch(out(`${RN}const a = <Text>a</Text>;`, '/x/src/screens/games16/Ludo.tsx'), /__ff/);
 });
 test('it needs the admin switch, at start and in the settings', () => {
-  const r = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8');
+  const r = (f: string) => __RFS(new URL(f, import.meta.url), 'utf8');
   assert.match(r('../src/screens/Extras.tsx'), /features\.fontChoice === true/); assert.match(r('../index.ts'), /allowFont\(f\.fontChoice === true\)/);
   assert.match(r('../../backend/app/config_resolver.py'), /BASE\["features"\]\["fontChoice"\] = False/);
 });

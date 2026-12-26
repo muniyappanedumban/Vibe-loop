@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, Share } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { CCard, CBtn, CInput, ct } from './ui';
+import { FieldRow } from '../components/FieldRow';
 import { chat } from './useChat';
 import { call } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
@@ -40,10 +41,10 @@ export function FriendCodeCard({ show }: { show: (m: string, err?: boolean) => v
         {live || waiting ? <CBtn small kind="coral" title={$t('app.chat.FriendCode.turn_off', 'Turn it off')} disabled={busy} onPress={off} /> : null}
       </View>
       <Text style={[ct.tiny, { marginTop: S.sm }]}>{$t('app.chat.FriendCode.enter', 'Enter a code')}</Text>
-      <View style={{ flexDirection: 'row', gap: S.sm }}>
+      <FieldRow>
         <View style={{ flex: 1 }}><CInput placeholder={$t('app.chat.FriendCode.placeholder', 'ABCD-EFGH')} value={typed} onChangeText={setTyped} autoCapitalize="characters" autoCorrect={false} maxLength={12} /></View>
         <CBtn title={$t('app.chat.FriendCode.add', 'Add friend')} disabled={busy || !friendCodeReady(typed)} onPress={use} />
-      </View>
+      </FieldRow>
     </CCard>
   );
 }

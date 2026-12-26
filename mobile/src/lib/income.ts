@@ -5,7 +5,7 @@ export const final = (s: Sums): number => s.waiting + s.approved + s.available +
 export type LeftOut = { why: string; words: string; count: number };
 export type Views = { all: number; counted: number; leftOut: LeftOut[]; perThousand?: number | null };
 export type Source = Sums & { key: string; name?: string; how?: string; /** the creator's own yes, where one is asked (views, ads) */ mine?: boolean | null };
-export type Income = { on: boolean; eligible: boolean; whyNot?: string[]; from: string; to: string; total: Sums; sources: Source[]; views: Views | null; bars?: { from: string; net: number }[] };
+export type Income = { on: boolean; eligible: boolean; whyNot?: string[]; from: string; to: string; total: Sums; sources: Source[]; views: Views | null; bars?: { from: string; net: number }[]; /** finalLabels (OFF): every month of the period is closed */ closed?: boolean };
 export type Line = { id: string; ref: string; title: string; postId: string | null; at: number; gross: number; fee: number; tax: number; net: number; state: string; views: Views | null };
 export type Period = 'day' | 'week' | 'month' | 'year';
 type Say = (k: string, d: string) => string;

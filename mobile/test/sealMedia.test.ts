@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import nacl from 'tweetnacl';
-import { cleanMeta, packMedia, parseMedia, seal, unseal, MAGIC } from '../src/chat/sealMediaCore';
+import { cleanMeta, maySeal, packMedia, parseMedia, seal, unseal, MAGIC } from '../src/chat/sealMediaCore';
 
 const f = { url: '/media/ab12.vlenc', key: 'A'.repeat(43) + '=', mime: 'image/jpeg', name: 'p.jpg', size: 10 };
 test('sealed bytes start with the magic and open only with their key, unchanged', () => {
@@ -44,4 +44,9 @@ test('an encrypted photo keeps how it is turned, and nothing else of its EXIF', 
     assert.deepEqual(out.slice(0, 6), [0xff, 0xd8, 0xff, 0xe1, 0, 34]); assert.equal(out[2 + 2 + 2 + 6 + 8 + 2 + 9], 6); assert.equal(2 + 2 + 34, at);
     assert.ok(!Buffer.from(out).includes('GPS')); assert.deepEqual([...cleanMeta(new Uint8Array(out), 'image/jpeg')], out, 'a clean one stays as it is');
   }
+});
+test('voice notes and papers travel sealed; web pages, programs and photos that keep their place do not', () => {
+  for (const mime of ['audio/m4a', 'application/pdf', 'text/plain']) { assert.ok(maySeal(mime)); assert.equal(parseMedia(packMedia('', [{ ...f, mime, name: 'n', dur: 3 }]))!.files[0].mime, mime); }
+  for (const mime of ['text/html', 'application/vnd.android.package-archive', 'application/zip', 'image/heic', 'image/svg+xml']) assert.equal(maySeal(mime), false, mime);
+  assert.equal(parseMedia(packMedia('', [{ ...f, mime: 'application/zip' }])), null);
 });

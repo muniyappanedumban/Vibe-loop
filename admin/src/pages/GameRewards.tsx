@@ -7,6 +7,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, api } from '../api';
 import { KIT } from '../App';
+import { words } from '../blueprintEdit';
+import { codeWord } from '../plainWords';
 
 type Key = { key: string; master: boolean; hush: boolean; glow: boolean };
 type Overview = { keys: Key[]; cashLegal: { cashConfirmed: boolean; reference?: string; by?: string; at?: number }; cashLimits: { min: number; max: number } };
@@ -48,7 +50,7 @@ export function GameRewards() {
       {ov ? <Card title="Game rewards · switches" extra={<Pill tone="amber">all OFF until turned on</Pill>}>
         <p className="muted small">Each needs its master AND the Hush / Glow side on. Change them on Switch desk (every change versioned, kept in the history, put back).</p>
         <table className="tbl"><thead><tr><th>Switch</th><th>Master</th><th>Hush</th><th>Glow</th></tr></thead>
-          <tbody>{ov.keys.map(k => <tr key={k.key}><td><a href="#/switchdesk">{k.key}</a></td>
+          <tbody>{ov.keys.map(k => <tr key={k.key}><td><a href="#/switchdesk">{words(k.key)}</a></td>
             {[k.master, k.hush, k.glow].map((v, i) => <td key={i}><Pill tone={v ? 'mint' : 'gray'}>{v ? 'ON' : 'OFF'}</Pill></td>)}</tr>)}</tbody></table>
       </Card> : null}
 
@@ -65,12 +67,12 @@ export function GameRewards() {
 
       <Card title={`Rewards catalogue · ${items.length}`}>
         <table className="tbl"><thead><tr><th>Id</th><th>Type</th><th>Name</th><th>Amount</th><th>Stock</th><th>Active</th></tr></thead>
-          <tbody>{items.map(r => <tr key={r.id}><td><code>{r.id}</code></td><td>{r.type}</td><td>{r.name}</td><td>{r.amount ? rs(r.amount) : '—'}</td><td>{r.stock ?? '—'}</td>
+          <tbody>{items.map(r => <tr key={r.id}><td><code>{r.id}</code></td><td>{codeWord(r.type)}</td><td>{r.name}</td><td>{r.amount ? rs(r.amount) : '—'}</td><td>{r.stock ?? '—'}</td>
             <td><button className="btn sm ghost" disabled={busy} onClick={() => run(() => api(`/admin/r78/rewards/${encodeURIComponent(r.id)}`, { method: 'PUT', body: { ...r, active: !r.active } }), `${r.name}: ${r.active ? 'off' : 'on'}`)}>{r.active ? 'On' : 'Off'}</button></td></tr>)}
             {!items.length ? <tr><td colSpan={6} className="muted small">No rewards yet.</td></tr> : null}</tbody></table>
         <div className="row">
           <input aria-label="Reward id" placeholder="id (a-z, 0-9, -)" value={nr.id} onChange={e => setNr({ ...nr, id: e.target.value.toLowerCase() })} />
-          <select aria-label="Reward type" value={nr.type} onChange={e => setNr({ ...nr, type: e.target.value as Reward['type'] })}>{['badge', 'skin', 'coupon', 'gift', 'cash'].map(t => <option key={t}>{t}</option>)}</select>
+          <select aria-label="Reward type" value={nr.type} onChange={e => setNr({ ...nr, type: e.target.value as Reward['type'] })}>{['badge', 'skin', 'coupon', 'gift', 'cash'].map(t => <option key={t} value={t}>{codeWord(t)}</option>)}</select>
           <input aria-label="Reward name" placeholder="Name" value={nr.name} maxLength={80} onChange={e => setNr({ ...nr, name: e.target.value })} />
           {nr.type === 'cash' ? <input aria-label="Rupees" type="number" min={10} max={100} placeholder="₹10–₹100" value={nr.rupees} onChange={e => setNr({ ...nr, rupees: e.target.value })} /> : null}
           {nr.type === 'coupon' || nr.type === 'gift' ? <input aria-label="Stock" type="number" min={0} placeholder="How many" value={nr.stock} onChange={e => setNr({ ...nr, stock: e.target.value })} /> : null}

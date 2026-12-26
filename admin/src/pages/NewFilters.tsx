@@ -1,0 +1,43 @@
+/* The new filter list of 26 Dec (backend/app/filter_catalog.py, features.trueFilters and artFilters, OFF), shown on top of the Filter manager: 62 colour looks and
+   30 photo filters in one table. Each has on/off, premium, order, the strength it starts with and, for a photo filter, its own control; groups go on or off too. */
+import { useEffect, useState } from 'react';
+import { SwitchHere } from '../TurnOn';
+import { KIT } from '../App';
+
+export type Look = { id: string; name: string; cat: string; source: 'look' | 'art'; kind: string; on: boolean; premium: boolean; order: number; catOn: boolean; amt: number; v?: number; does?: string; own?: { label: string; min: number; max: number; step: number } };
+export type Cat = { name: string; on: boolean };
+export type LookPatch = { items?: Record<string, { on?: boolean; premium?: boolean; order?: number; amt?: number; v?: number }>; lookCats?: Record<string, boolean> };
+
+/** The rows in their new places: the same order numbers, given out again, each larger than the one before. */
+export function placed(rows: { id: string; order: number }[], from: number, d: -1 | 1): Record<string, { order: number }> {
+  const ids = rows.map(x => x.id); const [m] = ids.splice(from, 1); ids.splice(from + d, 0, m); let last = -1;
+  return Object.fromEntries(ids.map((id, i) => { last = Math.max(last + 1, rows[i].order); return [id, { order: last }]; }));
+}
+function Num({ label, value, min, max, step, busy, onSave }: { label: string; value: number; min: number; max: number; step: number; busy: boolean; onSave: (n: number) => void }) {
+  const [t, setT] = useState(String(value)); useEffect(() => setT(String(value)), [value]);
+  const put = () => { const n = Number(t); if (!t.trim() || !Number.isFinite(n)) return setT(String(value)); const v = Math.min(max, Math.max(min, n)); setT(String(v)); if (v !== value) onSave(v); };
+  return <input type="number" aria-label={label} value={t} min={min} max={max} step={step} disabled={busy} style={{ width: 76 }} onChange={e => setT(e.target.value)} onBlur={put} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />;
+}
+export function NewFilters({ looks, cats, busy, save }: { looks: Look[]; cats: Cat[]; busy: boolean; save: (p: LookPatch) => void }) {
+  const { Card, Toggle } = KIT; const [cat, setCat] = useState('all'); const [q, setQ] = useState('');
+  const rows = looks.filter(x => (cat === 'all' || x.cat === cat) && (!q || `${x.name} ${x.cat} ${x.id}`.toLowerCase().includes(q.toLowerCase()))); const on = looks.filter(x => x.on && x.catOn).length;
+  const all = (v: boolean) => save({ items: Object.fromEntries(rows.map(x => [x.id, { on: v }])) });
+  return <Card title={`New filters: ${on} of ${looks.length} on`}>
+    <p style={{ opacity: 0.75 }}>Colour looks lie over a photo or video. Photo filters make a new photo on the phone. How strong they may all be, the grain, the dark edges and the swipe are in User app settings, under Filters.</p>
+    <SwitchHere k={'trueFilters'} /> <SwitchHere k={'artFilters'} />
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, margin: '10px 0' }}>{cats.map(c => <label key={c.name} style={{ display: 'flex', gap: 6, alignItems: 'center' }}><Toggle on={c.on} disabled={busy} label={`Group ${c.name}`} onClick={() => save({ lookCats: { [c.name]: !c.on } })} />{c.name}</label>)}</div>
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+      <input aria-label="Search new filters" placeholder="Search name, group or id" value={q} onChange={e => setQ(e.target.value)} />
+      <select aria-label="Group" value={cat} onChange={e => setCat(e.target.value)}><option value="all">All groups</option>{cats.map(c => <option key={c.name}>{c.name}</option>)}</select>
+      <button disabled={busy || !rows.length} onClick={() => all(true)}>Turn these {rows.length} on</button><button disabled={busy || !rows.length} onClick={() => all(false)}>Turn these {rows.length} off</button></div>
+    {rows.length ? <table><thead><tr><th>Name</th><th>Group</th><th>For</th><th>On</th><th>Premium</th><th>Starts at (%)</th><th>Own control</th><th>Order</th></tr></thead>
+      <tbody>{rows.map((x, i) => <tr key={x.id} style={{ opacity: x.catOn ? 1 : 0.5 }}>
+        <td title={x.does}>{x.name}</td><td>{x.cat}</td><td>{x.kind === 'both' ? 'Photo and video' : 'Photo'}</td>
+        <td><Toggle on={x.on} disabled={busy} label={`${x.name} on`} onClick={() => save({ items: { [x.id]: { on: !x.on } } })} /></td>
+        <td><Toggle on={x.premium} disabled={busy} label={`${x.name} premium`} onClick={() => save({ items: { [x.id]: { premium: !x.premium } } })} /></td>
+        <td><Num label={`${x.name} strength`} value={Math.round(x.amt * 100)} min={20} max={100} step={5} busy={busy} onSave={n => save({ items: { [x.id]: { amt: n / 100 } } })} /></td>
+        <td>{x.own && x.v !== undefined ? <label>{x.own.label} <Num label={`${x.name} ${x.own.label}`} value={x.v} min={x.own.min} max={x.own.max} step={x.own.step} busy={busy} onSave={n => save({ items: { [x.id]: { v: n } } })} /></label> : null}</td>
+        <td><button disabled={busy || i === 0} aria-label={`Move ${x.name} up`} onClick={() => save({ items: placed(rows, i, -1) })}>↑</button> <button disabled={busy || i === rows.length - 1} aria-label={`Move ${x.name} down`} onClick={() => save({ items: placed(rows, i, 1) })}>↓</button></td>
+      </tr>)}</tbody></table> : <p>No filter with that name.</p>}
+  </Card>;
+}

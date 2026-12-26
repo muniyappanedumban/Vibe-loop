@@ -33,6 +33,9 @@ router.include_router(_RT.router)
 from .perms import perm, STAFF_ROLES
 STAFF = perm("moderation")
 HOUR, DAY = 3_600_000, 86_400_000
+from .config_resolver import BASE as _BASE  # noqa: E402
+from .feature_registry import META as _META  # noqa: E402
+_BASE["features"].setdefault("standingWhatWorks", False); _META["standingWhatWorks"] = ("core", "vibeloop8", "normal", [])      # 26 Dec UX gap 11: what still works on a limited or suspended account
 
 def ua(db: Session, path: str, user=None):
     from .user_app import setting
@@ -468,7 +471,22 @@ def my_standing(u: M.User = Depends(current_user_any), db: Session = Depends(get
             "removedPosts": [{"id": p.id, "text": (p.text or "")[:140], "at": p.at} for p in removed if not db.get(M.KV, ("post_deleted", p.id))],
             "removedItems": [{"id": x["id"], "text": x["label"][:140], "at": x["at"]} for x in reversed(__import__("app.removed_content", fromlist=["x"]).items(db, u.id))],
             "heldMedia": [{"id": m.id, "kind": m.kind, "status": m.scan_status, "note": m.scan_note, "at": m.at} for m in blocked if m.scan_note != "owner deleted"],
-            "appeals": [appeal_json(a) for a in apps]}
+            "appeals": [appeal_json(a) for a in apps],
+            **({"limits": what_works(db, u, s, now)} if __import__("app.realtime", fromlist=["feature"]).feature(db, u, "standingWhatWorks") else {})}
+
+def what_works(db: Session, u: M.User, s: dict, now: int) -> dict | None:
+    """What still works and what doesn't, from the same marks the server obeys: a suspension lets through only current_user_any's pages
+    (standing, appeals, export, deletion); a limit (restrictedUntil) stops what calls assert_not_restricted. None: nothing is limited."""
+    appeals = bool(ua(db, "safety.appeals"))
+    if u.suspended:
+        r = db.get(M.KV, ("suspend_until", u.id)); v = (r.value if r else None) or {}
+        until = v.get("until") if v.get("since") == s.get("suspendedAt") and (v.get("until") or 0) > now else None
+        closed = bool(s.get("suspendedAt")) and now - s["suspendedAt"] > ua(db, "safety.appealWindowDays") * DAY
+        return {"kind": "suspended", "until": until, "works": ["standing", *(["appeal"] if appeals and not closed else []), "export", "delete"], "paused": ["everything"]}
+    if t := restricted(u):
+        return {"kind": "limited", "until": t, "works": ["browse", "settings", *(["appeal"] if appeals else []), "export"],
+                "paused": ["posts", "messages", "live", "reposts", "orders"]}
+    return None
 
 def appeal_json(a: M.Appeal, u: M.User | None = None) -> dict:
     d = {"id": a.id, "kind": a.kind, "target": a.target, "reason": a.reason, "status": a.status, "note": a.note, "at": a.at, "decidedAt": a.decided_at}

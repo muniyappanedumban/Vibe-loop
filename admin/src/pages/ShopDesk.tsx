@@ -9,9 +9,12 @@ import { reasonOk } from '../simplePlaces';
 import { WhoForm } from './NewParts';
 import { deskOf } from '../exact';
 import LiftAsk from './LiftAsk';
+import { LiftAreas, LiftRides } from './ListDesks';
+import { Quiet } from '../TurnOn';
 import { named, PaperHistory } from '../PaperHistory';
 import { whoLine, type Row } from '../newParts';
 import { barAt, cellText, changes, filledIn, indiaDay, isVideo, marks, nextRule, NOT_SET, ruleWord, tabPairs, tabsOf, typedOf, type Cell, type Desk, type Field, type DeskPage, type Home, type Part } from '../shopDesk';
+import { codeWord } from '../plainWords';
 
 type State = { code: string; name: string }; type District = { id: string; name: string };
 /** One change: ask why, send, say what happened. */
@@ -78,7 +81,7 @@ function Rules({ page, path, reload }: { page: DeskPage; path: string; reload: (
 function Calendar({ d, tab, setTab, open }: { d: DeskPage; tab: string; setTab: (t: string) => void; open: (id: string) => void }) {
   const [day, span] = [tab.split(':')[0] || (d.from ? indiaDay(d.from) : ''), tab.split(':')[1] || 'week']; const from = d.from ?? 0, until = d.until ?? 1; const go = (n: number) => setTab(`${indiaDay(n > 0 ? until : from - Math.min(until - from, 366 * 86_400_000))}:${span}`);
   return <><div className="row mb" style={{ flexWrap: 'wrap' }}><button className="btn sm ghost" onClick={() => go(-1)}>Earlier</button><input type="date" aria-label="From" value={day} onChange={e => e.target.value && setTab(`${e.target.value}:${span}`)} /><button className="btn sm ghost" onClick={() => go(1)}>Later</button>
-    <div className="tabs">{[['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year']].map(([k, l]) => <button key={k} className={span === k ? 'on' : ''} onClick={() => setTab(`${day}:${k}`)}>{l}</button>)}</div></div>
+    <div className="tabs">{[['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year']].map(([k, l]) => <button key={k} className={span === k ? 'on' : ''} aria-pressed={span === k} onClick={() => setTab(`${day}:${k}`)}>{l}</button>)}</div></div>
     {d.calendar!.length ? <div style={{ overflowX: 'auto' }} className="mb"><div style={{ minWidth: 640 }}>
       <div style={{ position: 'relative', height: 22, marginLeft: 190 }}>{marks(from, until).map(m => <span key={m.left} className="muted small" style={{ position: 'absolute', left: `${m.left}%` }}>{m.word}</span>)}</div>
       {d.calendar!.map((l, i) => <div key={i} style={{ display: 'flex', alignItems: 'center', borderTop: '1px solid var(--line)' }}><div className="small" style={{ width: 190, flex: 'none', paddingRight: 8 }}><b>{l.place}</b><br /><span className="muted">{l.area}{l.lane > 1 ? `, ${l.lane}` : ''}</span></div>
@@ -97,7 +100,7 @@ function DeskView({ desk }: { desk: Desk }) {
     {d.note && !d.head?.length ? <p className="muted">{d.note}</p> : null}
     {d.head?.length ? <Card title={d.name}>
       <div className="row mb" style={{ flexWrap: 'wrap' }}><Search v={q} set={setQ} ph="Search" />{d.byPlace ? <select aria-label="State" value={state} onChange={e => { setState(e.target.value); setAfter([]); }}><option value="">All places</option>{(states.data ?? []).map(s => <option key={s.code} value={s.code}>{s.name}</option>)}</select> : null}
-        {d.tabs?.length ? <div className="tabs">{tabPairs(d.tabs).map(([k, l]) => <button key={k} className={(tab || tabPairs(d.tabs!)[0][0]) === k ? 'on' : ''} onClick={() => { setTab(k); setDays(['', '']); setAfter([]); }}>{l}</button>)}</div> : null}</div>
+        {d.tabs?.length ? <div className="tabs">{tabPairs(d.tabs).map(([k, l]) => <button key={k} className={(tab || tabPairs(d.tabs!)[0][0]) === k ? 'on' : ''} aria-pressed={(tab || tabPairs(d.tabs!)[0][0]) === k} onClick={() => { setTab(k); setDays(['', '']); setAfter([]); }}>{l}</button>)}</div> : null}</div>
       {ranged ? <div className="row mb" style={{ flexWrap: 'wrap' }}><label className="small">From <input type="date" value={days[0]} onChange={e => dates(e.target.value, days[1])} /></label><label className="small">To <input type="date" value={days[1]} min={days[0]} onChange={e => dates(days[0], e.target.value)} /></label></div> : null}
       {d.note ? <p className="muted">{d.note}</p> : null}
       {d.calendar ? <Calendar d={d} tab={tab} setTab={t => { setTab(t); setAfter([]); }} open={setOpen} /> : null}
@@ -176,7 +179,7 @@ export function ShopDesk() {
       {h.on ? null : <p className="small" role="status">The shop is off. Nobody sees it. Here you prepare the opening.</p>}
       <div className="row" role="tablist" aria-label="Shop" style={{ flexWrap: 'wrap' }}>{tabs.map(x => <button key={x.key} role="tab" aria-selected={x === t} className={'btn sm' + (x === t ? '' : ' ghost')} onClick={() => { setTab(x.key); setSub(''); }}>{x.name}</button>)}</div>
       {t.desks.length > 1 ? <div className="row" style={{ flexWrap: 'wrap' }}>{t.desks.map(d => <button key={d.key} aria-pressed={d === desk} className={'btn sm' + (d === desk ? '' : ' ghost')} onClick={() => setSub(d.key)}>{d.name}</button>)}</div> : null}
-      {desk?.key.startsWith('lift') ? <LiftAsk /> : null}
+      {desk?.key.startsWith('lift') ? <><LiftAsk /><LiftRides /><LiftAreas /></> : null}
       {t.key === 'today' ? <Hubs /> : null}
       {t.key === 'today' ? <ParcelRules /> : null}{t.key === 'today' ? <RuleDesk /> : null}
       {t.key === 'today' ? <Today h={h} go={k => { const to = tabs.find(x => x.desks.some(d => d.key === k)); if (to) { setTab(to.key); setSub(k); } }} /> : Own ? <Own /> : desk ? <DeskView key={desk.key + (deskOf(hash)?.[1] ?? '')} desk={desk} /> : null}
@@ -204,7 +207,7 @@ function RuleDesk() {
   const run = async (fn: () => Promise<unknown>) => { try { setOut(JSON.stringify(await fn(), null, 1)); } catch (e: any) { setOut(e?.message ?? 'Could not do that'); } };
   const tryIt = () => run(() => api('/admin/shop/fee-rules/try', { method: 'POST', body: { kind: f.kind, where: f.store ? { store: f.store } : {}, base: Math.round(Number(f.base || 0) * 100), metres: Number(f.metres || 0) } }));
   return <KIT.Card title="Fee rules: clashes, try a fee, a store's money, delivery earnings">
-    {c.data.clashes.length ? <ul className="small">{c.data.clashes.map(x => <li key={x.rules.join()}>{x.kind}: rules {x.rules.join(' and ')} name the same places; {x.counts} counts</li>)}</ul> : <p className="small muted">No two rules clash.</p>}
+    {c.data.clashes.length ? <ul className="small">{c.data.clashes.map(x => <li key={x.rules.join()}>{codeWord(x.kind)}: rules {x.rules.join(' and ')} name the same places; {x.counts} counts</li>)}</ul> : <p className="small muted">No two rules clash.</p>}
     <div className="row mt">{(['kind', 'store', 'base', 'metres'] as const).map(k => <label key={k} className="small">{({ kind: 'Fee', store: 'Store ID', base: 'Order ₹', metres: 'Metres' })[k]}<input className="input" value={f[k]} onChange={e => setF({ ...f, [k]: e.target.value })} /></label>)}
       <button className="btn" onClick={tryIt}>Try</button></div>
     <div className="row mt"><label className="small">Store ID<input className="input" value={sid} onChange={e => setSid(e.target.value.trim())} /></label><label className="small">Days<input className="input" inputMode="numeric" value={days} onChange={e => setDays(e.target.value.replace(/\D/g, ''))} /></label>
@@ -216,7 +219,7 @@ function RuleDesk() {
 
 function ParcelRules() {
   const r = useApi<PRules>('/admin/shop/parcel-rules'); const [words, setWords] = useState<string | null>(null); const [p, setP] = useState<Record<string, string> | null>(null); const [msg, setMsg] = useState('');
-  if (!r.data) return null;
+  if (!r.data) return <Quiet r={r} title="Parcels" />;
   const w = words ?? r.data.forbidden.join(', '), pr = p ?? Object.fromEntries(PSIZES.map(k => [k, r.data!.sizePaise[k] != null ? String(r.data!.sizePaise[k] / 100) : '']));
   const save = async () => { try { await api('/admin/shop/parcel-rules', { method: 'PUT', body: { forbidden: w.split(',').map(x => x.trim()).filter(Boolean), sizePaise: Object.fromEntries(Object.entries(pr).filter(([, v]) => v.trim() !== '').map(([k, v]) => [k, Math.round(+v * 100)])) } }); setWords(null); setP(null); setMsg('Saved'); r.reload(); } catch (e: any) { setMsg(e?.message ?? 'Could not save'); } };
   return <KIT.Card title="Parcels: forbidden things and price per size"><label className="small">Things that can't be sent, with commas<input className="input" value={w} onChange={e => setWords(e.target.value)} /></label>

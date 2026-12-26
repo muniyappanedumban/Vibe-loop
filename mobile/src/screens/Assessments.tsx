@@ -39,6 +39,7 @@ export function Assessments({ navigation }: any) {
         right={<Btn small kind="ghost" title={$t("app.screens.Assessments.start", "Start")} disabled={busy || !!l.nextAt || !!open} onPress={() => start(a.area, l.level)} />} />)
         : <Text style={T.small}>{$t("app.screens.Assessments.none", "No tests here yet.")}</Text>}
     </Card>)}
+    {d && !mine.d && mine.err ? <LoadState err={mine.err} onRetry={mine.load} /> : null}
     {mine.d?.items.length ? <><Text style={[T.h3, { marginVertical: 8 }]}>{$t("app.screens.Assessments.results", "My results")}</Text>
       <Text style={[T.small, { marginBottom: 8 }]}>{!jobs ? $t("app.screens.Assessments.only_you", "Only you see these. It’s an automatic test, not a verification.") : $t("app.screens.Assessments.who_sees", "Switch a result on to show it to employers when you apply for a job. It’s an automatic test, not a verification.")}</Text>
       {mine.d.items.map(r => <Card key={r.id} style={{ marginBottom: 8 }}><Row title={`${testName(r)}: ${r.score}%`} sub={r.finishedAt ? dateTime(r.finishedAt) : undefined} right={!jobs ? undefined : <Toggle label={$t("app.screens.Assessments.show", "Show to employers")} value={r.shown} onChange={v => { shown(r, v); }} />} /></Card>)}</> : null}

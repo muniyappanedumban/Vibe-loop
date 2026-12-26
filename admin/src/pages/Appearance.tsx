@@ -7,8 +7,9 @@
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { With } from './SmallCards';
-import { api, useApi } from '../api';
+import { API_URL, api, useApi } from '../api';
 import { LABELS as L, SKY, previewGround, type SkyMod, type SkyMode } from '../skylineAdmin';
+import { codeWord } from '../plainWords';
 
 type Mode = 'light' | 'dark' | 'system' | 'schedule' | 'glass';
 type Preset = { id: string; name: string; kind: string; color?: string; colors?: string[]; image?: string; tint?: string; tintOpacity?: number };
@@ -19,6 +20,25 @@ type Ap = { modes?: Partial<Record<'social' | 'chat', Mode[]>>; split?: boolean;
 const MODES: Mode[] = ['light', 'dark', 'system', 'schedule', 'glass'];
 const KINDS = ['plain', 'color', 'gradient', 'photo', 'personal', 'dark', 'filter'];
 const MOD = { social: 'Glow', chat: 'Hush' } as const;
+
+/** The ready wallpapers as a list with a small picture of each: add a colour, two colours or a photo, rename, take out. The text below stays for developers. */
+function Wallpapers({ json, setJson }: { json: string; setJson: (t: string) => void }) {
+  const [kind, setKind] = useState<'color' | 'gradient' | 'photo'>('color'), [name, setName] = useState(''), [a, setA] = useState('#5b4cf5'), [b, setB] = useState('#e0569b'), [image, setImage] = useState('');
+  let list: Preset[]; try { const v: unknown = JSON.parse(json || '[]'); if (!Array.isArray(v)) throw new Error('not a list'); list = v as Preset[]; } catch { return <p className="red small" role="alert">The text below cannot be read as a list of wallpapers. Correct it, or close the page without saving.</p>; }
+  const put = (l: Preset[]) => setJson(JSON.stringify(l, null, 1)), photoOk = image.trim().startsWith('/media/');
+  const look = (p: Preset) => p.image ? { backgroundImage: `url("${encodeURI(p.image.startsWith('/') ? API_URL + p.image : p.image)}")`, backgroundSize: 'cover' } : p.colors?.length ? { background: `linear-gradient(160deg, ${p.colors.join(', ')})` } : { background: p.color ?? 'var(--surface)' };
+  const add = () => { const n = name.trim(), base = n.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 16).replace(/^-|-$/g, '') || 'wallpaper'; let id = base; for (let i = 2; list.some(p => p.id === id); i++) id = `${base}-${i}`;
+    put([...list, kind === 'color' ? { id, name: n, kind, color: a } : kind === 'gradient' ? { id, name: n, kind, colors: [a, b] } : { id, name: n, kind, image: image.trim() }]); setName(''); setImage(''); };
+  return <div>
+    <p className="muted small">Ready wallpapers people can choose from: {list.length} of at most 40.</p>
+    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>{list.map((p, i) => <div key={p.id} style={{ width: 118 }}><div aria-hidden="true" style={{ height: 74, borderRadius: 12, border: '1px solid var(--line)', ...look(p) }} />
+      <input aria-label={`Name of wallpaper ${i + 1}`} value={p.name} maxLength={24} style={{ width: '100%', marginTop: 4 }} onChange={e => put(list.map((x, j) => j === i ? { ...x, name: e.target.value } : x))} />
+      <div className="row small" style={{ justifyContent: 'space-between' }}><span className="muted">{codeWord(p.kind)}</span><button className="btn sm ghost" aria-label={`Take out ${p.name}`} onClick={() => put(list.filter((_, j) => j !== i))}>Take out</button></div></div>)}</div>
+    <div className="row wrap mt" style={{ gap: 8 }}><select aria-label="Kind of wallpaper" value={kind} onChange={e => setKind(e.target.value as typeof kind)}><option value="color">One colour</option><option value="gradient">Two colours</option><option value="photo">A photo</option></select>
+      <input aria-label="Name of the new wallpaper" placeholder="Name" maxLength={24} value={name} onChange={e => setName(e.target.value)} />
+      {kind === 'photo' ? <input aria-label="Photo address" placeholder="/media/… (upload it in Media first)" value={image} onChange={e => setImage(e.target.value)} /> : <><input type="color" aria-label="Colour" value={a} onChange={e => setA(e.target.value)} />{kind === 'gradient' ? <input type="color" aria-label="Second colour" value={b} onChange={e => setB(e.target.value)} /> : null}</>}
+      <button className="btn sm" disabled={list.length >= 40 || name.trim().length < 2 || (kind === 'photo' && !photoOk)} onClick={add}>Add wallpaper</button></div></div>;
+}
 
 export function AppearancePage() {
   const { Card } = KIT;
@@ -50,7 +70,7 @@ export function AppearancePage() {
   return (
     <div className="grid">
       <Card title="Appearance: who it is for">
-        <select value={layer} onChange={e => setLayer(e.target.value)}>{Object.keys(layers.data.layers).filter(k => !k.startsWith('lang:')).map(k => <option key={k}>{k}</option>)}</select>
+        <select value={layer} onChange={e => setLayer(e.target.value)}>{Object.keys(layers.data.layers).filter(k => !k.startsWith('lang:')).map(k => <option key={k} value={k}>{codeWord(k)}</option>)}</select>
         <p className="muted small">India, a zone or a creator tier can have its own look in place of everyone's. A language can't change appearance.</p>
         {msg ? <p className="small">{msg}</p> : null}
       </Card>
@@ -63,7 +83,7 @@ export function AppearancePage() {
         </div>
       </Card>
       <Card title="Motion">
-        <label><input type="checkbox" checked={motion !== false} onChange={e => setMotion(e.target.checked)} /> Animations on (master switch: off stops every motion, games included)</label><br />
+        <label><input type="checkbox" checked={motion !== false} onChange={e => setMotion(e.target.checked)} /> Animations on (off: nothing moves any more, games included)</label><br />
         <label><input type="checkbox" checked disabled /> Respect the phone's reduce-motion setting</label>
         <p className="muted small">Always on: a person's accessibility setting can't be overridden from here. Areas and single places are in Motion &amp; graphics.</p>
       </Card>
@@ -71,16 +91,16 @@ export function AppearancePage() {
         {(['social', 'chat'] as const).map(mod => (
           <div key={mod} style={{ marginBottom: 10 }}>
             <b>{MOD[mod]}</b>{' '}
-            {MODES.map(m => <label key={m} style={{ marginRight: 12 }}><input type="checkbox" checked={(val('modes')?.[mod] ?? MODES).includes(m)} onChange={() => toggleMode(mod, m)} /> {m}</label>)}
+            {MODES.map(m => <label key={m} style={{ marginRight: 12 }}><input type="checkbox" checked={(val('modes')?.[mod] ?? MODES).includes(m)} onChange={() => toggleMode(mod, m)} /> {codeWord(m)}</label>)}
             {' '}default:{' '}
             <select value={val('defaults')?.[mod] ?? (mod === 'chat' ? 'system' : 'light')} onChange={e => setAp({ ...ap, defaults: { ...(val('defaults') ?? {}), [mod]: e.target.value as Mode } })}>
-              {(val('modes')?.[mod] ?? MODES).map(m => <option key={m}>{m}</option>)}</select>
+              {(val('modes')?.[mod] ?? MODES).map(m => <option key={m} value={m}>{codeWord(m)}</option>)}</select>
           </div>))}
         <label><input type="checkbox" checked={val('split') === true} onChange={e => setAp({ ...ap, split: e.target.checked })} /> Let people use different looks for Glow and Hush (e.g. Glow light, Hush dark)</label><br />
         <label><input type="checkbox" checked={val('amoled')?.enabled !== false} onChange={e => setAp({ ...ap, amoled: { enabled: e.target.checked } })} /> Offer pure-black (AMOLED) dark</label><br />
         <span className="small">Night schedule (mode "schedule", phone time): dark from <input type="time" value={val('schedule')?.from ?? '19:00'} onChange={e => setAp({ ...ap, schedule: { ...(val('schedule') ?? {}), from: e.target.value } })} />
           {' '}to <input type="time" value={val('schedule')?.to ?? '07:00'} onChange={e => setAp({ ...ap, schedule: { ...(val('schedule') ?? {}), to: e.target.value } })} /></span><br />
-        <label><input type="checkbox" checked={!!val('colorStudio')?.enabled} onChange={e => setAp({ ...ap, colorStudio: { enabled: e.target.checked } })} /> Personal colour studio (people pick their own Glow/Hush colours; WCAG AA enforced)</label><br />
+        <label><input type="checkbox" checked={!!val('colorStudio')?.enabled} onChange={e => setAp({ ...ap, colorStudio: { enabled: e.target.checked } })} /> Personal colour studio (people pick their own Glow/Hush colours; the text always stays readable)</label><br />
         <label><input type="checkbox" checked={!!val('sharedThemes')?.enabled} onChange={e => setAp({ ...ap, sharedThemes: { ...(val('sharedThemes') ?? {}), enabled: e.target.checked } })} /> Shareable themes (share/import by code; reports go to Speak Up)</label>{' '}
         max per person <input type="number" min={0} max={100} value={val('sharedThemes')?.maxPublished ?? 10} style={{ width: 60 }} onChange={e => setAp({ ...ap, sharedThemes: { ...(val('sharedThemes') ?? {}), maxPublished: Number(e.target.value) } })} /><br />
         <label><input type="checkbox" checked={val('keyboard')?.enabled === true} onChange={e => setAp({ ...ap, keyboard: { enabled: e.target.checked } })} /> Offer a keyboard look choice (iOS; Android follows the phone)</label>
@@ -89,9 +109,9 @@ export function AppearancePage() {
         <label><input type="checkbox" checked={w.enabled !== false} onChange={e => setAp({ ...ap, wallpapers: { ...(ap.wallpapers ?? {}), enabled: e.target.checked } })} /> Wallpapers on</label>{' '}
         <label><input type="checkbox" checked={w.home === true} onChange={e => setAp({ ...ap, wallpapers: { ...(ap.wallpapers ?? {}), home: e.target.checked } })} /> People may also pick a background for Glow home</label>
         <div style={{ margin: '8px 0' }}>{KINDS.map(k => <label key={k} style={{ marginRight: 12 }}><input type="checkbox" checked={w.kinds?.[k] !== false}
-          onChange={e => setAp({ ...ap, wallpapers: { ...(ap.wallpapers ?? {}), kinds: { ...(w.kinds ?? {}), [k]: e.target.checked } } })} /> {k}</label>)}</div>
-        <p className="muted small">Presets (a list in code form, up to 40): kinds plain · color/dark {'{color}'} · gradient {'{colors:[2–3]}'} · photo {'{image:/media/…}'} · filter {'{image, tint, tintOpacity 0.05–0.8}'}. Upload images in Media first.</p>
-        <textarea value={json} onChange={e => setJson(e.target.value)} rows={12} style={{ width: '100%', fontFamily: 'monospace' }} />
+          onChange={e => setAp({ ...ap, wallpapers: { ...(ap.wallpapers ?? {}), kinds: { ...(w.kinds ?? {}), [k]: e.target.checked } } })} /> {codeWord(k)}</label>)}</div>
+        <Wallpapers json={json} setJson={setJson} />
+        <details className="mt"><summary className="small">As text, for developers</summary><textarea aria-label="Wallpapers as text" value={json} onChange={e => setJson(e.target.value)} rows={12} style={{ width: '100%', fontFamily: 'monospace' }} /></details>
       </Card>
       <div><button className="btn" onClick={save}>Save {layer}</button></div>
       <With perm="moderation.read"><ReportedThemes /></With>
@@ -107,7 +127,7 @@ function ReportedThemes() {
     <Card title="Reported shared themes">
       {!r.data ? <p className="muted">{r.error ?? 'Loading…'}</p> : !r.data.length ? <p className="muted">No reports.</p> : (
         <table><thead><tr><th>Code</th><th>Name</th><th>App</th><th>Reports</th><th>Owner</th><th></th></tr></thead><tbody>
-          {r.data.map(t => <tr key={t.code}><td>{t.code}</td><td>{t.name}</td><td>{t.module}</td><td>{t.reports}</td><td>{t.owner}</td>
+          {r.data.map(t => <tr key={t.code}><td>{t.code}</td><td>{t.name}</td><td>{codeWord(t.module)}</td><td>{t.reports}</td><td>{t.owner}</td>
             <td><button className="btn" onClick={() => act(t.code, t.hidden ? 'unhide' : 'hide')}>{t.hidden ? 'Unhide' : 'Hide everywhere'}</button></td></tr>)}
         </tbody></table>)}
       <p className="muted small">Each report is also a Speak Up ticket (target: theme). Hide/unhide is kept in the history.</p>

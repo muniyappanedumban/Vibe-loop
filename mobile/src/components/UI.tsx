@@ -1,17 +1,20 @@
 import { vfs, vsp, TAP44 } from '../theme/tokens';
 import { PageRules } from './RulesButton';
 import { picture } from '../lib/picture';
+import { titleLines } from '../lib/titleLines';
 import { liveSheet } from '../theme/liveSheet';
 import { useSkyline } from '../theme/skylineHooks';
 import { skyHue, onSpark, skylineOn, sparkOnHero, skyTint } from '../theme/skylineTheme';
 import { skyWords, SKY_RADIUS } from '../theme/skyline';
 import { SkyGlassGround } from './SkyGlassGround';
 import { inkOn } from '../lib/contrast';
+import { tellPress } from '../lib/tellPress';
 import { tall } from '../lib/tall';
 import { remarkFor } from '../lib/remarks';
 import { oneTimer } from '../lib/smallRules';
 import { pullScreen } from '../lib/pulled';
 import { useScreenKey } from '../lib/usePulled';
+import { markEdited, clearEdited } from '../lib/unsaved';
 import { usePageMotion } from '../lib/pageMotion';
 import { cardLook, ambientFor, headerLook, avatarLook, sideRoom, controls } from '../theme/designLook';
 import { design, partOf } from '../theme/designs';
@@ -42,7 +45,13 @@ const skyText = (x: string) => skyName(lexText(x));   // Skyline notes: the Lexi
 
 export const hsl = (h: number, s = 80, l = 62) => `hsl(${h}, ${s}%, ${l}%)`;
 
-export function Screen({ children, scroll = true, pad = true, bottom = 120, style, onEndReached, onScrollY, onRefresh, background, glassUnder, noTop = false }: { /** R187: no back-to-top button (a form whose controls it would cover) */ noTop?: boolean; /** R190 glass: paint the glows under this screen's own background too (a wallpaper that may be empty) */ glassUnder?: boolean; children: React.ReactNode; scroll?: boolean; pad?: boolean; bottom?: number; style?: ViewStyle;
+/** UX lane 1 kept place: a small "Reset" beside a screen's filters, shown only while what was kept differs from how the screen starts. */
+export function KeptReset({ show, onPress, style }: { show: boolean; onPress: () => void; style?: any }) {
+  if (!show) return null;
+  return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={$t('app.components.UI.reset_view_label', 'Reset filters and search')} hitSlop={8} style={[{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-end' }, style]}>
+    <Text style={{ color: C.violet, fontWeight: '700', fontSize: vfs(13) }}>{$t('app.components.UI.reset_view', 'Reset')}</Text></Pressable>;
+}
+export function Screen({ children, scroll = true, pad = true, bottom = 120, style, onEndReached, onScrollY, onRefresh, background, glassUnder, noTop = false, keep }: { /** UX lane 1 kept place (keptPlace, OFF): this screen's name, to open where it was scrolled to */ keep?: string; /** R187: no back-to-top button (a form whose controls it would cover) */ noTop?: boolean; /** R190 glass: paint the glows under this screen's own background too (a wallpaper that may be empty) */ glassUnder?: boolean; children: React.ReactNode; scroll?: boolean; pad?: boolean; bottom?: number; style?: ViewStyle;
   /** Optional full-bleed layer drawn behind the content (e.g. the Glow home wallpaper). */ background?: React.ReactNode;
   /** Pull to refresh (both.pull_to_refresh: brand-coloured ring). */ onRefresh?: () => Promise<any> | void;
   /** Infinite scroll: called (at most once per 800 ms) when the user is within ~1.5 screens of the end. */ onEndReached?: () => void;
@@ -60,13 +69,13 @@ export function Screen({ children, scroll = true, pad = true, bottom = 120, styl
     onScrollY?.(contentOffset.y, layoutMeasurement.height, contentSize.height);
     if (onEndReached && contentOffset.y + layoutMeasurement.height > contentSize.height - layoutMeasurement.height * 1.5 && Date.now() - lastEnd.current > 800) { lastEnd.current = Date.now(); onEndReached(); }
   } : undefined;
-  const sh = useScrollHost(extra);
+  const sh = useScrollHost(extra, keep);
   const dsg = design(); const room = sideRoom(partOf('bar')); const inTabs = React.useContext(BottomTabBarHeightContext) !== undefined;   // R110: Tiles keeps the right edge free for its side bar, only on screens that have the bar
   const inner = <View ref={sh.inner} collapsable={false} style={[sky && { width: '100%', maxWidth: 640, alignSelf: 'center' }, { paddingTop: ins.top + 8, paddingHorizontal: pad ? S.lg + 4 : 0, paddingBottom: Math.max(bottom, 58 + Math.max(ins.bottom, 14) + 28) }, inTabs && room.right > 0 && { paddingRight: (pad ? S.lg + 4 : 0) + room.right }, inTabs && room.left > 0 && { paddingLeft: (pad ? S.lg + 4 : 0) + room.left }, sky ? { width: '100%', maxWidth: 720, alignSelf: 'center' } : null, style]}>{children}</View>;   /* R190: Skyline pages keep a readable width on tablets */
   // KeyboardAvoidingView: Android is edge-to-edge, so the keyboard would otherwise cover fields low on the page.
   const plain = usePlain();   // curated #048: no decorative backgrounds
   const outerKav = React.useContext(FooterHostCtx);  // inside FooterHost the outer KAV handles the keyboard (no double padding)
-  return <KeyboardAvoidingView behavior="padding" enabled={!outerKav} style={{ flex: 1, backgroundColor: glass ? glass.c.bg : C.bg }}>{glass && (!background || glassUnder) ? <SkyGlassGround glass={glass.glass!} base={glass.c.bg} /> : null}{!plain && ambientFor(dsg, isDark()) ? <LinearGradient pointerEvents="none" colors={ambientFor(dsg, isDark())! as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} /> : null}{plain ? null : background}{scroll ? <ScrollHostCtx.Provider value={sh.host}><ScrollView ref={sh.scroll} scrollEnabled={!sh.held} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" onScroll={sh.onScroll} scrollEventThrottle={100} refreshControl={pull ? <RefreshControl refreshing={refreshing} onRefresh={pull} colors={moPull ? [C.violet, C.pink, C.mint] : undefined} tintColor={moPull ? C.violet : undefined} progressBackgroundColor={C.surface} /> : undefined}>{inner}</ScrollView><TopEdge show={sh.moved} color={C.bg} /><BackToTop glow show={sh.far && !noTop} onPress={sh.toTop} tint={C.violet} /></ScrollHostCtx.Provider> : inner}
+  return <KeyboardAvoidingView behavior="padding" enabled={!outerKav} style={{ flex: 1, backgroundColor: glass ? glass.c.bg : C.bg }}>{glass && (!background || glassUnder) ? <SkyGlassGround glass={glass.glass!} base={glass.c.bg} /> : null}{!plain && ambientFor(dsg, isDark()) ? <LinearGradient pointerEvents="none" colors={ambientFor(dsg, isDark())! as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} /> : null}{plain ? null : background}{scroll ? <ScrollHostCtx.Provider value={sh.host}><ScrollView ref={sh.scroll} scrollEnabled={!sh.held} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" onScroll={sh.onScroll} onScrollBeginDrag={keep ? () => { sh.mine.current = true; } : undefined} scrollEventThrottle={100} refreshControl={pull ? <RefreshControl refreshing={refreshing} onRefresh={pull} colors={moPull ? [C.violet, C.pink, C.mint] : [C.violet]} tintColor={moPull ? C.violet : undefined} progressBackgroundColor={C.surface} /> : undefined}>{inner}</ScrollView><TopEdge show={sh.moved} color={C.bg} /><BackToTop glow show={sh.far && !noTop} onPress={sh.toTop} tint={C.violet} /></ScrollHostCtx.Provider> : inner}
     <StatusVeil top={ins.top} color={C.bg} side="glow" />{/* L1793: scrolled content no longer runs under the phone clock and icons */}
     {pullErr ? <Text accessibilityRole="alert" style={{ position: 'absolute', top: ins.top + 4, alignSelf: 'center', color: inkOn(C.danger), backgroundColor: C.danger, borderRadius: 12, overflow: 'hidden', paddingHorizontal: vsp(12), paddingVertical: vsp(5), fontWeight: '700' }}>{$t("app.components.UI.couldn_t_refresh_pull_to_try_again", "Couldn’t refresh. Pull to try again.")}</Text> : null}</KeyboardAvoidingView>;
 }
@@ -133,17 +142,17 @@ export const ctl = () => controls(design(), { main: C.violet, ink: C.ink, line: 
 export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, small, iconOnly }: { /** R187: the icon alone (narrow headers); the title stays the screen-reader label */ iconOnly?: boolean; title: string; onPress?: () => void; kind?: 'prism' | 'ink' | 'ghost' | 'lime' | 'danger'; icon?: IconName; disabled?: boolean; style?: ViewStyle; small?: boolean }) {
   // owner 22 Dec (simple): one tap = one action. While the press is still working (a promise) or within 250 ms (a bounce), more taps do nothing; steppers still count every deliberate tap.
   const busy = React.useRef(0);
-  const once = onPress ? () => { const now = Date.now(); if (busy.current > now) return; busy.current = now + 250; let r: any; try { r = (onPress as any)(); } catch (e) { busy.current = 0; throw e; }
-    if (r && typeof r.then === 'function') { busy.current = Infinity; r.then(() => { busy.current = Date.now() + 300; }, () => { busy.current = 0; }); } } : undefined;
+  const bk = useScreenKey(); const once = onPress ? () => { const now = Date.now(); if (busy.current > now) return; busy.current = now + 250; if (kind !== 'ghost') clearEdited(bk); let r: any; try { r = (onPress as any)(); } catch (e) { busy.current = 0; throw e; }
+    if (r && typeof r.then === 'function') { busy.current = Infinity; r.then(() => { busy.current = Date.now() + 300; }, (e: any) => { busy.current = 0; tellPress(e); }); } } : undefined;
   const tap = once && kind !== 'ghost' ? () => { buzz(); once(); } : once;      // owner polish 19 Dec: a light tap on book, pay, send, confirm (hapticControls + the person's choice; off: nothing)
   const sky = useSkyline('glow'); const w = sky ? skyWords(title) : null; if (w?.icon && !icon) icon = w.icon;   // R190: a leading tick/cross/star in the words becomes the icon
-  const h = sky ? (small ? 44 : 50) : small ? 44 : 54; const k = ctl();   // 44: the touch rule (conform check, 13 Dec)
+  const h = sky ? (small ? 44 : 50) : small ? 44 : 54, lines = titleLines(w?.text ?? title); const k = ctl();   // 44: the touch rule (conform check, 13 Dec)
   const off = !!sky && !!disabled && kind === 'prism';   // conform check 13 Dec: a main button that can't be pressed is a quiet flat pill, so its words stay readable in dark and glass
   const fg = sky ? (off ? sky.c.inkSoft : kind === 'ghost' ? sky.c.ink : kind === 'ink' ? sky.c.accent : kind === 'prism' ? sky.c.onAccent : kind === 'danger' ? inkOn(sky.c.danger) : sky.c.onAccent) : kind === 'ghost' ? C.ink : kind === 'lime' ? C.ink : '#fff';
   const content = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: h, paddingHorizontal: iconOnly && icon ? 12 : small ? 14 : 20 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: h, paddingVertical: sky && lines === 2 ? 4 : 0, paddingHorizontal: iconOnly && icon ? 12 : small ? 14 : 20 }}>
       {icon ? <Icon name={icon} size={small ? 16 : 19} color={fg} /> : null}
-      {iconOnly && icon ? null : <Text maxFontSizeMultiplier={1.4} numberOfLines={sky ? 1 : undefined} style={{ color: fg, fontWeight: '700', fontSize: sky ? (small ? 13 : 15) : small ? 14 : 16, letterSpacing: 0, fontFamily: sky?.font.body, flexShrink: 1 }}><Lx s={w?.text ?? title} /></Text>}
+      {iconOnly && icon ? null : <Text maxFontSizeMultiplier={1.4} numberOfLines={sky ? lines : undefined} adjustsFontSizeToFit={!!sky} minimumFontScale={0.7} style={{ color: fg, fontWeight: '700', fontSize: sky ? (small ? 13 : 15) : small ? 14 : 16, letterSpacing: 0, fontFamily: sky?.font.body, flexShrink: 1, textAlign: lines === 2 ? 'center' : undefined }}><Lx s={w?.text ?? title} /></Text>}
     </View>
   );
   const bg = kind === 'ink' ? C.night : kind === 'ghost' ? C.surface : kind === 'lime' ? C.lime : kind === 'danger' ? C.danger : undefined;
@@ -185,7 +194,8 @@ export function Chip({ label, active, onPress, color = C.violet, icon }: { label
 export function Tag({ label, color: given = C.violet, bg = C.violetSoft }: { label: string; color?: string; bg?: string }) {
   const color = bg === C.lime && given === C.ink ? onSpark(given) : bg === C.danger && given === '#fff' ? inkOn(bg) : given;   // the spark is accent blue in Skyline: dark ink on it was hard to read
   const sky = useSkyline('glow'); const w = sky ? skyWords(label) : null;   // R190: a tick/cross/star in the label is drawn as an icon
-  return <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: vsp(9), paddingVertical: vsp(4), borderRadius: R.pill, backgroundColor: bg }}>{w?.icon ? <Icon name={w.icon} size={11} color={color} /> : null}<Text maxFontSizeMultiplier={1.4} style={{ fontSize: vfs(11), fontWeight: '700', color, letterSpacing: 0.2 }}>{w?.text ?? label}</Text></View>;
+  // The outer box follows the place it is put in: beside a title it is centred (pinned to the top in 70 rows before, 26 Dec), under a title it stays left; the pill itself never stretches.
+  return <View style={{ flexDirection: 'row', alignItems: 'center', maxWidth: '100%' }}><View style={{ flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: vsp(9), paddingVertical: vsp(4), borderRadius: R.pill, backgroundColor: bg }}>{w?.icon ? <Icon name={w.icon} size={11} color={color} /> : null}<Text maxFontSizeMultiplier={1.4} style={{ flexShrink: 1, fontSize: vfs(11), fontWeight: '700', color, letterSpacing: 0.2 }}>{w?.text ?? label}</Text></View></View>;
 }
 export const DemoTag = () => <Tag label={$t("app.components.UI.demo_data", "DEMO DATA")} color={C.inkSoft} bg={skyTint('#ECE9F5')} />;
 export const SyntheticTag = () => { const sky = useSkyline('glow'); return <Tag label={sky ? $t("app.components.UI.ai_generated_plain", "AI-generated") : $t("app.components.UI.ai_generated", "AI-GENERATED")} color={C.pink} bg={C.pinkSoft} />; };
@@ -238,7 +248,8 @@ export function ScoreRing({ score, size = 120, stroke = 12, dark, label = 'Loop 
 
 export function Avatar({ name, hue = 260, size = 36, ring, uri, radius }: { name: string; hue?: number; size?: number; ring?: boolean; uri?: string | null; radius?: number }) {
   const al = avatarLook(design(), size); const rad = radius ?? (al ? al.radius : size / 2); const ringC = al?.ring ?? C.lime;   // R110 (vibeloop4): Saffron squares; null = today. radius: a screen's own shape (R190 Skyline profile)
-  if (uri) return <View style={{ width: size, height: size, borderRadius: rad, padding: ring ? 2 : 0, backgroundColor: ring ? ringC : 'transparent' }}><Image source={{ uri: picture(require('../lib/showUrl').showUrl(uri), size) }} style={{ flex: 1, borderRadius: al || radius !== undefined ? rad : size, borderWidth: ring ? 2 : 0, borderColor: C.bg }} accessibilityLabel={`${name} photo`} /></View>;
+  const [broken, setBroken] = React.useState<string | null>(null);      // UX gap 15 (avatarFallback, OFF): a picture that fails to load shows the letter, not an empty circle
+  if (uri && broken !== uri) return <View style={{ width: size, height: size, borderRadius: rad, padding: ring ? 2 : 0, backgroundColor: ring ? ringC : 'transparent' }}><Image source={{ uri: picture(require('../lib/showUrl').showUrl(uri), size) }} onError={() => { if (useConfig.getState().cfg.features?.avatarFallback === true) setBroken(uri); }} style={{ flex: 1, borderRadius: al || radius !== undefined ? rad : size, borderWidth: ring ? 2 : 0, borderColor: C.bg }} accessibilityLabel={`${name} photo`} /></View>;
   return (
     <View style={{ width: size, height: size, borderRadius: rad, padding: ring ? 2 : 0, backgroundColor: ring ? ringC : 'transparent' }}>
       <LinearGradient colors={[hsl(skyHue(hue), 45, 62), hsl(skyHue(hue + 30), 40, 46)]} style={{ flex: 1, borderRadius: al || radius !== undefined ? rad : size, alignItems: 'center', justifyContent: 'center', borderWidth: ring ? 2 : 0, borderColor: C.bg }}>
@@ -317,6 +328,7 @@ export function ToggleRow({ value, onChange, label }: { value: boolean; onChange
 }
 
 export function Field(p: TextInputProps & { label?: string; labelPlain?: boolean; labelStyle?: TextStyle }) {      // labelPlain/labelStyle: a screen's own label (R190 Skyline); none = today
+  const ek = useScreenKey(); if (p.onChangeText) { const own = p.onChangeText; p = { ...p, onChangeText: (v: string) => { markEdited(ek); own(v); } }; }   // 26 Dec: leave-without-saving guard (lib/unsaved)
   const sky = useSkyline('glow'); const [focus, setFocus] = React.useState(false); const host = React.useContext(ScrollHostCtx); const box = React.useRef<any>(null);      // keyboard: the box comes above it
   const lid = 'fld' + React.useId().replace(/[^a-zA-Z0-9]/g, '');     // A11Y-1: the visible label names its box (screen readers, getByLabel)
   const link = p.label ? { 'aria-labelledby': lid, accessibilityLabelledBy: lid } as any : null;
@@ -338,6 +350,7 @@ export function Field(p: TextInputProps & { label?: string; labelPlain?: boolean
     </View>
   );
 }
+Field.isBox = true;   // components/FieldRow puts the buttons beside it on its middle
 
 export function Row({ icon, title, sub, right, onPress, tint = C.violet }: { icon?: IconName; title: string; sub?: string; right?: React.ReactNode; onPress?: () => void; tint?: string }) {
   const sky = useSkyline('glow'); const skyTitle = useLexTitle(title);
@@ -371,7 +384,7 @@ export function Toast({ msg, kind = 'ok' }: { msg: string | null; kind?: 'ok' | 
   if (!msg) return null;
   return (
     <Fx on={mo} kind="rise" trigger={msg} style={[st.toast, { backgroundColor: kind === 'ok' ? C.ink : C.danger }]}>
-      {logo ? <Image source={require('../../assets/icon.png')} style={{ width: 18, height: 18, borderRadius: SKY_RADIUS.chip / 2 }} accessibilityLabel="LoopVib" /> : null /* owner GO 15 Dec: LoopVib logo on toasts (features.notifyLook, OFF) */}
+      {logo ? <Image source={require('../../assets/icon.png')} style={{ width: 18, height: 18, borderRadius: SKY_RADIUS.chip / 2 }} accessibilityLabel={$t("app.components.UI.loopvib", "LoopVib")} /> : null /* owner GO 15 Dec: LoopVib logo on toasts (features.notifyLook, OFF) */}
       <Icon name={kind === 'ok' ? 'check' : 'close'} size={16} color={inkOn(kind === 'ok' ? C.ink : C.danger)} />
       <Text accessibilityLiveRegion="polite" style={{ color: inkOn(kind === 'ok' ? C.ink : C.danger)/* dark: the bar is light, white words vanished on it */, fontWeight: '700', flex: 1 }}>{msg}</Text>
     </Fx>
@@ -417,7 +430,7 @@ export function Segmented<K extends string>({ options, value, onChange, style }:
   // R190 full rebuild: a quiet pill track; the chosen tab is the brand gradient.
   if (sky) return (
     <View style={[seg.track, { borderRadius: sky.radius.pill, backgroundColor: sky.c.surface2, borderWidth: 0, padding: sky.space.xs }, style]} accessibilityRole="tablist">
-      {options.map(o => { const on = o.key === value; const words = <Text style={[sky.type.label, { color: on ? sky.c.onAccent : sky.c.inkSoft, fontWeight: on ? '700' : '600', fontFamily: sky.font.body, textAlign: 'center' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}><Lx s={o.label} />{o.count ? ` · ${o.count}` : ''}</Text>; return (
+      {options.map(o => { const on = o.key === value; const words = <Text style={[sky.type.label, { color: on ? sky.c.onAccent : sky.c.inkSoft, fontWeight: on ? '700' : '600', fontFamily: sky.font.body, textAlign: 'center' }]} numberOfLines={titleLines(o.label, 10)} adjustsFontSizeToFit minimumFontScale={0.7}><Lx s={o.label} />{o.count ? ` · ${o.count}` : ''}</Text>; return (
         <Pressable key={o.key} onPress={() => onChange(o.key)} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={o.label} style={{ flex: 1, minHeight: 40, borderRadius: sky.radius.pill, overflow: 'hidden' }}>
           {on ? <LinearGradient colors={sky.c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: sky.space.sm }}>{words}</LinearGradient>
             : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: sky.space.sm }}>{words}</View>}

@@ -26,7 +26,7 @@ test('callSimpleBar (OFF): four main buttons and More; a held or shared call nev
   const s = readFileSync('src/chat/screens/Parity.tsx', 'utf8');
   assert.match(s, /callSimpleBar === true/); assert.match(s, /const xtra = !simpleBar \|\| more \|\| held \|\| sharing;/);
   for (const k of ['app.chat.screens.Parity.hold', 'app.chat.screens.Parity.switch_to_video', "'Camera look'", "'Share screen'", 'app.chat.screens.Parity.switch_camera']) { const line = s.split('\n').find(l => l.includes(k) && l.includes('<Btn'))!; assert.ok(line.includes('{live && xtra && '), k); }
-  for (const k of ["label={muted ? 'Unmute' : 'Mute'}", "label={camOff ? 'Turn camera on' : 'Turn camera off'}", "label={speaker ? 'Use earpiece' : 'Use speaker'}"]) { const line = s.split('\n').find(l => l.includes(k))!; assert.ok(!line.includes('xtra'), k); }
+  for (const k of ["'Unmute'", "'Turn camera on'", "'Use earpiece'"]) { const line = s.split('\n').find(l => l.includes(k) && l.includes('<Btn'))!; assert.ok(line && !line.includes('xtra'), k); }
   assert.match(s, /\{live && simpleBar \? <Btn on=\{more\} icon="more"/);
 });
 test('callStats (OFF): join time counts once from the answer; nothing is sent for a call that never connected', async () => {

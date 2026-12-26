@@ -119,11 +119,13 @@ export function ProVerify({ route }: any) {
 
 /** EM-17-099 business registration: business account → legal identity → verification */
 export function BusinessRegister({ navigation }: any) {
-  const { toast, show } = useToast(); const [step, setStep] = useState<0 | 1>(0); const [busy, setBusy] = useState(false);
+  const { toast, show } = useToast(); const [step, setStep] = useState<0 | 1 | null>(null); const [no, setNo] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [b, setB] = useState({ businessName: '', email: '', category: 'other' }); const [l, setL] = useState({ legalName: '', address: '', gstin: '', cin: '', udyam: '' });
-  useEffect(() => { call<any>('GET', '/org').then(o => { const g = o.legal ?? {}; setL({ legalName: g.legalName ?? '', address: g.address ?? '', gstin: g.gstin ?? '', cin: g.cin ?? '', udyam: g.udyam ?? '' }); setStep(1); }).catch(() => {}); }, []);
+  const read = () => { setNo(null); call<any>('GET', '/org').then(o => { const g = o.legal ?? {}; setL({ legalName: g.legalName ?? '', address: g.address ?? '', gstin: g.gstin ?? '', cin: g.cin ?? '', udyam: g.udyam ?? '' }); setStep(1); }).catch(e => { if (e?.status === 404) setStep(0); else setNo(e?.message ?? $t('app.ux6.load_failed', "Couldn't load this. Try again.")); }); };      // only 404 means: no business yet. Anything else must not offer an empty legal form to save
+  useEffect(read, []);
   const go = (p: Promise<any>, next: () => void) => { setBusy(true); p.then(next).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
   const clean = (o: any) => Object.fromEntries(Object.entries(o).map(([k, v]: any) => [k, typeof v === 'string' && !v.trim() ? null : typeof v === 'string' ? v.trim().toUpperCase() === v.trim() ? v.trim() : v.trim() : v]));
+  if (step === null) return <Screen><Header title="Register your business" /><LoadState loading={!no} err={no} onRetry={read} /></Screen>;
   return <Screen>
     <Header title="Register your business" sub={step === 0 ? 'Step 1 of 2 · business account' : 'Step 2 of 2 · legal identity'} />
     {step === 0 ? <>
@@ -270,6 +272,7 @@ export function CompanyEnquiry({ route, navigation }: any) {
     <ToggleRow label="Share my email so they can reply directly" value={share} onChange={setShare} />
     <Text style={T.small}>Otherwise they reply through LoopVib. Enquiries are kept for 90 days.</Text>
     <Btn title={busy ? 'Sending…' : 'Send'} disabled={busy || subject.trim().length < 3 || message.trim().length < 10} onPress={send} style={{ marginTop: 8 }} />
+    {past.err && past.status !== 404 ? <LoadError msg={past.err} onRetry={past.load} style={{ marginTop: 12 }} /> : null}
     {past.data?.items?.length ? <Section title={$t("app.screens.pro.Pro.your_questions", "Your questions")}>{past.data.items.map((e: any) => <Card key={e.id} style={{ marginBottom: 8 }}>
       <Text style={T.h3}>{e.subject}</Text><Text style={T.small}>{when(e.at)}</Text><Text style={[T.body, { marginTop: 4 }]}>{e.message}</Text>
       <Text style={[T.body, { marginTop: 8 }]}>{e.reply ? `${name}: ${e.reply}` : $t("app.screens.pro.Pro.no_answer_yet", "No answer yet")}</Text></Card>)}</Section> : null}

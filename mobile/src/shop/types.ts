@@ -13,7 +13,7 @@ export type Reviews = { stars: number | null; count: number; by: Record<'1' | '2
 export type Store = { id: string; name: string; open: boolean; until: string | null; km: number | null; lat: number | null; lng: number | null; checked?: boolean; kind?: string };
 export type Line = { id: string; productId: string; variantId: string | null; name: string; variant: string | null; picture: string | null; qty: number; price: number; was: number | null; problem: string | null; max: number | null };
 export type Cost = { key: string; name: string; amount: number };                       // products, offers (minus), gst, packing, delivery, fee …
-export type CartPart = { store: { id: string; name: string }; lines: Line[]; ways: ReachWay[]; way: string | null; noReturn: string[];
+export type CartPart = { /** shopAddressReach (OFF): does this store deliver to the chosen address */ reach?: Reach | null; store: { id: string; name: string }; lines: Line[]; ways: ReachWay[]; way: string | null; noReturn: string[];
   /** Outside the shop's order limits, and what is missing */ limit?: { why: 'least' | 'most' | 'far'; amount?: number; more?: number; metres?: number } | null; /** Buy so much more and the delivery costs less, or nothing */ next?: { more: number; fee: number } | null };
 export type Cart = { parts: CartPart[]; costs: Cost[]; total: number; mark: string; gstIncluded: boolean; gst?: { before: number; tax: number } | null; count: number; address: Address | null; callOnArrival: boolean; offer: string | null; points: { have: number; worth: number; use: boolean } | null };
 export type Address = { id: string; label: string; name: string; phone: string; text: string; pin: string; lat?: number | null; lng?: number | null };
@@ -22,7 +22,7 @@ export type OrderWay = 'loopvib' | 'outside' | 'store';      // LoopVib takes th
 export type PartState = 'placed' | 'accepted' | 'packed' | 'picked_up' | 'delivered' | 'refused' | 'cancelled' | 'came_back';
 export type ProblemState = 'open' | 'agreed' | 'refused' | 'staff' | 'done' | string;
 export type OrderPart = { id: string; store: { id: string; name: string; chat?: string | null; lat?: number | null; lng?: number | null }; state: PartState; reach: string | null; lines: { productId: string; name: string; variant: string | null; picture: string | null; qty: number; price: number; id: string; variantId?: string | null; canReview: boolean }[]; service: string;
-  steps: { state: PartState; at: number; why?: string }[]; answerBy?: number | null; photos?: { step: string; url: string; at: number }[]; total: number; collect: { code: string; until: number | null } | null; driver: { name: string; minutes: number | null } | null; doorCode: string | null; times?: Times | null; needs?: Needs; canCancel: boolean; canReport: boolean; hasBill: boolean; problem: { id: string; what: string; state: ProblemState; answer: string | null; at: number; want?: string; byStaff?: boolean; back?: { amount: number; byHand: boolean } | null } | null };
+  steps: { state: PartState; at: number; why?: string }[]; answerBy?: number | null; photos?: { step: string; url: string; at: number }[]; total: number; collect: { code: string; until: number | null } | null; driver: { name: string; minutes: number | null } | null; doorCode: string | null; times?: Times | null; needs?: Needs; canCancel: boolean; canReport: boolean; hasBill: boolean; problem: { id: string; what: string; state: ProblemState; answer: string | null; at: number; want?: string; byStaff?: boolean; back?: { amount: number; byHand: boolean } | null } | null; /** shopRefundSteps (OFF): each money back as it stands */ refunds?: RefundStep[]; /** shopCancelAsk (OFF) */ cancelAsk?: CancelAsk | null; canAskCancel?: boolean };
 export type Order = { id: string; number: string; at: number; way: OrderWay; payState: string; /** the payment that waits, while it waits */ payOrderId?: string | null; parts: OrderPart[]; costs: Cost[]; total: number; payWay: string; address: Address | null; url?: string | null; laterAt?: number | null; convId?: string | null };
 /** One bill of an order: the store's own, LoopVib's for its fee, or a credit note. */
 export type Paper = { number: string; title: string; soldBy: string; gstin: string | null; at: number; lines: { name: string; qty: number; full: number; off: number; amount: number }[]; total: number; tax: number; words: string; credit: boolean; test: boolean };
@@ -48,3 +48,11 @@ export type Moment = { about: number | null; at: number | null; late: number };
 export type Times = { ready: Moment; picked: Moment; arrive: Moment };
 /** Whether a code is asked. Never the code. */
 export type Needs = { handover: boolean; door: boolean; collect: boolean };
+
+/** One money back of a part (shop_pay.refund_steps). A day the server doesn't know is null. */
+export type RefundStep = { amount: number; asked: number | null; byHand: boolean; sent: number | null; done: number | null; stopped: boolean; stoppedAt: number | null };
+/** The buyer asked the store to cancel (shop_orders.ask_cancel); the store says yes or no. */
+export type CancelAsk = { state: 'asked' | 'yes' | 'no'; at: number; why: string; answer: string | null; answeredAt: number | null };
+export type Reach = 'yes' | 'far' | 'collect';
+/** shopAddressReach: per saved address, the stores of the cart and whether each delivers there (null: not about the address). */
+export type AddressReach = { id: string; stores: { id: string; name: string; reach: Reach | null }[] };

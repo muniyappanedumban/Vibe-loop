@@ -14,7 +14,7 @@ A = {"lock": 1, "folder": 2, "hidden": 3, "timeout": 4, "biometric": 5, "notif":
 now_ms = lambda: int(time.time() * 1000)
 def on(db, k, p=1): return CAT.enabled(CAT.state(db), CAT.item_id(28, A[k], p), "hush")
 def need(db, k, p=1):
-    if not on(db, k, p): raise HTTPException(403, f"Feature {CAT.item_id(28, A[k], p)} is turned off")
+    if not on(db, k, p): raise CAT.off(CAT.item_id(28, A[k], p))
 def cfg(u): return {"pinHash": None, "recoveryHash": None, "timeoutMin": 5, "hideEntry": False, "privateNotif": True, "audit": [], "unlock": None,
                     "fails": 0, "lockedUntil": 0, **copy.deepcopy((u.settings or {}).get("privateChats") or {})}
 def save(db, u, c):

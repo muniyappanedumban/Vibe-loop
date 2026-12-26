@@ -36,7 +36,8 @@ DOCS = {"email": ("an e-mail with a subject line", "Subject: [what this is about
         "letter": ("a formal letter", "[Your name and address]\n[Date]\n\nTo\n[Name and address]\n\nSubject: [what this is about]\n\nDear Sir or Madam,\n\n{points}\n\nYours faithfully,\n[Your name]"),
         "coverLetter": ("a short cover letter for a job", "Dear [hiring manager],\n\nI am applying for the role of [role] at [company].\n\n{points}\n\nMy resume is attached. I would be glad to speak with you.\n\nSincerely,\n[Your name]"),
         "proposal": ("a short business proposal with the headings Need, What we offer, Price and time, Next step", "Need\n[what the customer needs]\n\nWhat we offer\n{points}\n\nPrice and time\n[price] · [time]\n\nNext step\n[how to say yes]"),
-        "script": ("a short video script with the parts Start, Middle and End", "Start (first 3 seconds)\n[one line that makes people stay]\n\nMiddle\n{points}\n\nEnd\n[what the viewer should do]"),
+        "script": ("a short video script with the parts Start, Middle and End. The Start has four short lines about the same thing: Say (no greeting), Words on the video (six at most), First picture, First sound",
+                   "Start (first 3 seconds)\nSay: [one line that makes people stay]\nWords on the video: [six words at most]\nFirst picture: [what people see at once]\nFirst sound: [what people hear at once]\n\nMiddle\n{points}\n\nEnd\n[one thing the viewer should do]"),
         "caption": ("one social post caption of at most three lines, with no more than three hashtags", "{points}"),
         "week": ("a plan of the week for posts and work, Monday to Sunday, one or two short lines for each day", "{points}")}
 DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
@@ -68,10 +69,11 @@ def draft_of(db: Session, u: M.User, doc: str, text: str, lang: str | None, tone
             "note": "A draft by RAJI. Fill in the [brackets] and check every line before you use it." if ok else "A plain layout with your own points. Fill in the [brackets]."}
 
 def _gate(db: Session, u: M.User):
+    from .ai_stop import switch_off
     from .realtime import feature
     from .rji_ai import on_for, settings_of
     if not on_for(db, u) or feature(db, u, "rjiAssist") is not True: raise HTTPException(404, "Not available")
-    if settings_of(db, u)["switches"].get("chat", True) is False: raise HTTPException(403, "RAJI chat is off in your RAJI settings")
+    if settings_of(db, u)["switches"].get("chat", True) is False: raise switch_off("chat", "RAJI chat is off in your RAJI settings")
 
 class AssistIn(BaseModel):
     kind: Literal["summary", "reply", "polish", "tone", "reminders", "actions", "draft"]; text: str = Field(min_length=2, max_length=4000)

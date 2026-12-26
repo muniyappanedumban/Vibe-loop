@@ -1,4 +1,4 @@
-import { vfs, vsp } from '../theme/tokens';
+import { vsp } from '../theme/tokens';
 import { ListLoading, EmptyNote } from '../components/ListStates';
 import { niceDay } from '../lib/niceDay';
 import { ModuleLinks } from './LoopPosts';
@@ -21,6 +21,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../theme/tokens';
 import { Icon } from '../components/Icon';
 import { Screen, Header, Card, Row, Section, Btn, Field, Chip, useToast, Tag } from '../components/UI';
+import { FieldRow } from '../components/FieldRow';
 import { call, useSession } from '../lib/api';
 import { useConfig } from '../lib/config';
 import { ago } from '../lib/util';
@@ -170,12 +171,12 @@ function PactsScreen({ route }: any) {
     {!d ? <Wait err={err} retry={reload} /> : d.map(p => <Ev key={p.id} motionKey="hush.r72_hush_extras_pact_signed_seal" kind="stamp"><Card style={{ marginTop: S.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={[T.h3, { flex: 1 }]}>{p.title}</Text><Tag label={`${p.done}/${p.total}`} color={p.done === p.total && p.total ? C.money : C.violet} /></View>
       {p.items.map(i => <Pressable key={i.id} {...HOLDS} onPress={() => act(p, { toggle: i.id })} accessibilityRole="checkbox" accessibilityState={{ checked: i.done }} aria-checked={i.done} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: vsp(8) }}>
-        <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: i.done ? C.money : C.line, backgroundColor: i.done ? C.money : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{i.done ? <Text style={{ color: '#fff', fontWeight: '700' }}>✓</Text> : null}</View>
+        <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: i.done ? C.money : C.line, backgroundColor: i.done ? C.money : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{i.done ? <Icon name="check" size={14} color="#fff" /> : null}</View>
         <Text style={[T.body, { flex: 1, textDecorationLine: i.done ? 'line-through' : 'none', color: i.done ? C.inkSoft : C.ink }]}>{i.text}</Text>
-        <Pressable accessibilityRole="button" onPress={() => act(p, { remove: i.id })} accessibilityLabel={$t("app.screens.Addons.remove_item", "Remove item")}><Text style={{ color: C.inkSoft, fontSize: vfs(18) }}>×</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => act(p, { remove: i.id })} accessibilityLabel={$t("app.screens.Addons.remove_item", "Remove item")} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="close" size={18} color={C.inkSoft} /></Pressable>
       </Pressable>)}
-      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}><View style={{ flex: 1 }}><Field value={adds[p.id] ?? ''} onChangeText={t => setAdds({ ...adds, [p.id]: t })} placeholder={$t("app.screens.Addons.add_an_item", "Add an item")} /></View>
-        <Btn small title={$t("app.screens.Addons.add", "Add")} disabled={!(adds[p.id] ?? '').trim()} onPress={() => { act(p, { add: adds[p.id] }); setAdds({ ...adds, [p.id]: '' }); }} style={{ marginBottom: 12 }} /></View>
+      <FieldRow><View style={{ flex: 1 }}><Field value={adds[p.id] ?? ''} onChangeText={t => setAdds({ ...adds, [p.id]: t })} placeholder={$t("app.screens.Addons.add_an_item", "Add an item")} /></View>
+        <Btn small title={$t("app.screens.Addons.add", "Add")} disabled={!(adds[p.id] ?? '').trim()} onPress={() => { act(p, { add: adds[p.id] }); setAdds({ ...adds, [p.id]: '' }); }} /></FieldRow>
     </Card></Ev>)}
     {d && !d.length ? <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.Addons.no_pacts_in_this_chat_yet", "No Pacts in this chat yet.")}</Text> : null}
   </Screen>{toast}</View>;
@@ -219,7 +220,7 @@ type SA = { id: string; note: string; dueAt: number; status: string; user: U; wa
 export function SafeArrival() {
   const moHome = useMotion('hush.safe_arrival'); const [home, setHome] = useState(0);
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<{ mine: SA | null; watching: SA[] }>('/addons/safe-arrival');
-  const [fr] = useLoad<{ friends: { id: string; name: string; handle: string }[] }>('/friends');
+  const [fr, frErr, frLoad] = useLoad<{ friends: { id: string; name: string; handle: string }[] }>('/friends');
   const [mins, setMins] = useState(30); const [w, setW] = useState<string[]>([]); const [note, setNote] = useState('');
   const [choose, setChoose] = useState(false); const [busy, setBusy] = useState(false); const going = useRef(false);
   // Whether someone can be reached changes without us: asked again while the page is open.
@@ -252,7 +253,7 @@ export function SafeArrival() {
       <Field label={$t("app.screens.Addons.note_optional", "Note (optional)")} value={note} onChangeText={setNote} maxLength={120} placeholder={$t("app.screens.Addons.cab_from_airport_ka_01_1234", "Cab from airport · KA-01-1234")} />
       <Text style={T.tiny}>{$t("app.screens.Addons.who_should_know_up_to_5", "WHO SHOULD KNOW (UP TO 5)")}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 }}>{(fr?.friends ?? []).map(f => <Chip key={f.id} label={f.name} active={w.includes(f.id)} onPress={() => setW(w.includes(f.id) ? w.filter(x => x !== f.id) : w.length < 5 ? [...w, f.id] : w)} />)}</View>
-      {fr && !fr.friends.length ? <Text style={T.small}>{$t("app.screens.Addons.add_friends_in_squad_first", "Add friends in Squad first.")}</Text> : null}
+      {!fr ? <Wait err={frErr} retry={frLoad} /> : !fr.friends.length ? <Text style={T.small}>{$t("app.screens.Addons.add_friends_in_squad_first", "Add friends in Squad first.")}</Text> : null}
       <Btn title={$t("app.screens.Addons.start_safe_arrival", "Start Safe Arrival")} icon="clock" disabled={!w.length || busy} onPress={start} />
       {choose ? <Btn small kind="ghost" title={$t("app.screens.Addons.back", "Back")} onPress={() => setChoose(false)} style={{ marginTop: 8 }} /> : null}
       {choose ? <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Addons.safe_runs_on", "The one that is running goes on until the new one has started.")}</Text> : null}

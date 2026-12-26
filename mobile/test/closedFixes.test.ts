@@ -2,7 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-const at = (p: string) => readFileSync(new URL('../src/' + p, import.meta.url), 'utf8');
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
+const at = (p: string) => __RFS(new URL('../src/' + p, import.meta.url), 'utf8');
 
 test('INDIA-006, STUDIO-008: the cover is on Edit profile, optional and removable; only the display name is needed', () => {
   const s = at('screens/EditProfile.tsx');

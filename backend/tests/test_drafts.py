@@ -66,3 +66,11 @@ def test_a_draft_can_be_named_and_copied(client, riya, admin, monkeypatch):
     assert client.patch("/me/drafts/dr_name1", headers=riya, json={"name": ""}).json()["title"] == "changed"
     assert client.patch("/me/drafts/dr_name1", headers=admin, json={"name": "x"}).status_code == 404 and client.post("/me/drafts/dr_name1/copy", headers=admin).status_code == 404
     for i in ("dr_name1", c["id"]): client.delete(f"/me/drafts/{i}", headers=riya)
+
+
+def test_one_draft_is_opened_by_itself_and_only_by_its_owner(client, riya, admin):
+    client.put("/me/drafts/dr_solo", headers=riya, json={"body": {"text": "mine"}})
+    one = client.get("/me/drafts/dr_solo", headers=riya); assert one.status_code == 200 and one.json()["body"]["text"] == "mine" and one.json()["version"] == 1
+    assert client.get("/me/drafts/dr_none", headers=riya).status_code == 404 and client.get("/me/drafts/dr_solo", headers=login(client, "u1@demo.vibeloop.app")).status_code == 404
+    set_features(client, admin, drafts=False)
+    assert client.get("/me/drafts/dr_solo", headers=riya).status_code == 403

@@ -231,10 +231,17 @@ def test_every_other_door_to_a_business_is_under_business():
     assert seen == sorted([*SHOP_DOORS,
         # message plans (vibeloop3): _seat asks the role for campaigns.write at each call; the admin ones ask the staff right
         "biz_plan.py:decide /admin/message-plans/{owner}/{pid}/{what}", "biz_plan.py:desk /admin/message-plans", "biz_plan.py:drop /me/message-plans/{pid}", "biz_plan.py:one /me/message-plans/{pid}", "biz_plan.py:plans /me/message-plans", "biz_plan.py:set_rules /admin/message-plans", "biz_plan.py:step /me/message-plans/{pid}/{what}", "biz_plan.py:write /me/message-plans/{pid}",
+        "ads_free.py:get_allowed /ads/allowed",      # free ads (vibeloop4, 26 Dec): role_in gives only the caller's own business or team; it answers what they may make, no numbers of the business
+        # read by vibeloop1, 26 Dec: a flash sale's waiting room (fair_queue._own: store_of with the "products" role), what runs out soon (store_of with "stock"), resting parts (staff with "config")
+        "fair_queue.py:store_look /shop/stores/{sid}/products/{pid}/room", "fair_queue.py:store_set /shop/stores/{sid}/products/{pid}/room", "stock_ahead.py:look /shop/stores/{sid}/ahead",
+        "step_down.py:by_hand /admin/step-down/level", "step_down.py:look /admin/step-down", "step_down.py:put /admin/step-down",
+        "post_tools.py:put_wa /me/wa-button",      # WhatsApp button (vibeloop4, 26 Dec): only the person's own short link (links_more.make_short); reaches no business
         "enterprise_campaigns.py:check /ent/campaigns/check",      # Enterprise (vibeloop4): WRITE asks the company role campaigns.write; it only checks, writes nothing
         "shop_flash.py:get_flash /shop/stores/{sid}/products/{pid}/flash", "shop_flash.py:set_flash /shop/stores/{sid}/products/{pid}/flash",      # flash sale (vibeloop6): store_of / _may_sell ask the store's own role, _own the product
+        "rji_zero.py:ask /raji/ask",      # RAJI 1.0 (vibeloop6, 26 Dec): "why was my ad refused" (raji_ads.why_refused) asks the role for campaigns.read and reads only the person's own business
         "raji_hush.py:hush_find /rji/hush/find",      # RAJI in Hush (vibeloop10): reaches businesses only through search_all finders, each with its own rule
         "shop_loyalty.py:opt_in /shop/stores/{sid}/loyalty",      # loyalty (vibeloop10): store_of with the manager right; spend reads only an open opted-in store      # RAJI in Hush (vibeloop10): reaches businesses only through search_all finders, each with its own rule
+        "routes_shop_store.py:answer_cancel /shop/stores/{sid}/cancel-ask/{pid}", "routes_shop_store.py:in_stock /shop/stores/{sid}/products/{pid}/in-stock", "shop_store_tools.py:setup /shop/stores/{sid}/setup",      # shop UX lane 3 (vibeloop8): store_of asks the store's own role (orders, stock, manager) and _own the product; nothing reaches another business
         "marketplace.py:create /briefs",
         "routes_leadforms.py:export_csv /lead-forms/{fid}/export.csv",
         "routes_leadforms.py:export_file /lead-forms/{fid}/export.{fmt}",
@@ -244,6 +251,7 @@ def test_every_other_door_to_a_business_is_under_business():
         "public_discover.py:communities /communities", "public_discover.py:flicks /flicks", "public_discover.py:trending /trending", "public_discover.py:watch /watch",
         "site_extras.py:calm /calm", "site_extras.py:festival /festival/{name}", "site_extras.py:playlist /l/{cid}",      # vl9 website ideas: the same public shelves (public_discover._show), public posts only; no business is reached
         "public_site.py:profile /@{handle}", "public_site.py:search /search",
+        "public_site.py:open_app /open/{kind}/{ref}",      # the way into the app (vibeloop8, 26 Dec): an app link and the store buttons, nothing about the post or person
         "spark_boost.py:one /boosts/{bid}",
         # release 23, read (vibeloop4): the public page of one post, and RAJI's marketing ideas and words from the caller's own posts and orders; no business role is involved
         "public_site.py:post /p/{pid}",

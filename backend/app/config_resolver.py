@@ -216,6 +216,12 @@ BASE["features"]["vibeBridge"] = False  # R167.19 (vibeloop8): one hub of opport
 BASE["features"]["worldWindow"] = False  # L484 (vibeloop4): Discover shows what another state the person picks is watching (public posts, k-anonymous counts)
 from .next_phase import NEW_KEYS as _NP_KEYS   # next phase (owner 21 Dec): 45 new switches, all OFF, next release only
 for _k in _NP_KEYS: BASE["features"].setdefault(_k, False)
+from .ideas26 import NEW_KEYS as _I26   # the 21 features of 26 Dec (vibeloop4), all OFF
+for _k in _I26: BASE["features"].setdefault(_k, False)
+from .social_engines import NEW_KEYS as _SE   # the social engines, lenses and filters of 26 Dec (vibeloop10), all OFF
+for _k in _SE: BASE["features"].setdefault(_k, False)
+from .engines26 import NEW_KEYS as _E26   # the new engines of 26 Dec (vibeloop9), all OFF
+for _k in _E26: BASE["features"].setdefault(_k, False)
 BASE["features"].setdefault("postLinks", False)     # owner 21 Dec (next phase): a website on a photo/video/post, shown as a link bar (vibeloop3)
 BASE["features"].setdefault("inAppBrowser", False)  # owner 21 Dec (next phase): links open in a sheet inside the app (posts and Hush), after the link check (vibeloop3)
 BASE["features"]["placeBlinks"] = False  # L1327 (vibeloop4): "Blinks from <place>": live Blinks for everyone with that place name; never under-18s, never coordinates
@@ -410,6 +416,8 @@ BASE["features"]["staff_scopes"] = False  # R136 item 6: per-staff read-only/dra
 BASE["features"].update(dict.fromkeys(("adworks.compose", "adworks.audiences", "adworks.installs", "adworks.creativeLibrary", "adworks.team", "adworks.hushLanding", "adworks.leadsInbox", "adworks.placeRadius"), True))
 BASE["features"].update(dict.fromkeys(("adworks.newCampaigns", "adworks.walletTopup"), True))   # 12 Dec coverage sweep: starting a campaign and adding money, ON as released; running campaigns, bills and invoices stay open
 BASE["features"]["adworks.planner"] = False      # L1044 / L926 Campaign Planner: a month calendar of the business's own campaigns (web Ads Manager), OFF
+BASE["features"]["shopGoodsFirst"] = False      # 26 Dec: the Shop opens with kinds, products near you and offers; my orders, shops and the rest come after, OFF
+BASE["features"]["adworks.simple"] = False      # 26 Dec: short first form, menu of five parts, the ad beside the form, lists instead of typed IDs (web Ads Manager), OFF
 BASE["features"]["adworks.brandSwitch"] = False      # L347 BrandSwitch: work on one brand at a time in the web Ads Manager, OFF
 BASE["features"].update({"adworks.appeals": False, "adworks.audienceReport": False, "adworks.abTests": False, "adworks.teamRoles": False, "adworks.testEvents": False})     # last of the owner's 18 advertiser portal screens (web/src/portal.tsx)
 for _k in ("adworks.trustcheck", "adworks.advertiserType", "adworks.studioCreatives", "adworks.trustedSeal", "adworks.looks", "adworks.autosave", "adworks.measure", "adworks.adLibrary", "adworks.adLibraryPublic", "adworks.linkRecheck"):

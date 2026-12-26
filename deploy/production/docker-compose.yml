@@ -121,7 +121,7 @@ services:
     restart: unless-stopped
 
   livekit:                              # #97 Glow Live + calls above six (SFU). Off until: compose --profile live up -d livekit
-    image: livekit/livekit-server:latest   # pin a tested version before first use
+    image: livekit/livekit-server:v1.14.1   # a fixed version, so a restart never brings an untried one (was latest); try it with four people before first use
     profiles: ["live"]
     network_mode: host
     command: ["--config", "/etc/livekit.yaml"]

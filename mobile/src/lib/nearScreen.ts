@@ -27,3 +27,5 @@ export function atMost(fn: () => void, ms: number) {
   const run = () => { fn(); t = setTimeout(() => { t = null; if (again) { again = false; run(); } }, ms); };
   return () => { if (t) again = true; else run(); };
 }
+/** The same things in the same order: what a row is drawn from has not changed. */
+export const sameOn = (a: readonly unknown[], b: readonly unknown[]): boolean => a.length === b.length && a.every((x, i) => Object.is(x, b[i]));

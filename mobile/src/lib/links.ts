@@ -1,11 +1,13 @@
 // Public share links (#169): built from the server's public site origin (/app-config → links), never a hardcoded domain.
 // Older servers without `links`: fall back to this API's own public site (<apiUrl>/_site), which serves /p/<id> and /@<handle>.
 import { Platform } from 'react-native';
-import { useConfig } from './config';
+import { t, useConfig } from './config';
 import { inCall, isCovered, useRoute } from './guard';
-import { linkHold } from './linkHold';
+import { goneStatus, linkHold } from './linkHold';
+import { flash } from './flash';
 import { call, online, useSession } from './api';
 import { parseIncoming, type Parsed } from './incoming';
+const goneOn = () => (useConfig.getState().cfg.features as any)?.linkGone === true;
 
 export function siteBase(): string {
   const s = (useConfig.getState().cfg as any).links?.site as string | undefined;
@@ -31,13 +33,18 @@ function watch() {
 export async function openIncoming(url: string | null | undefined, nav: Nav): Promise<boolean> {
   if (Platform.OS === 'web') return false;   // on web the "initial URL" is this page's own address; App reads it itself
   const p = parseIncoming(url); if (!p) return false;
-  go = nav; const r = hold.offer(p); if (r === 'held') watch(); return r === 'opened';
+  go = nav; const r = hold.offer(p); if (r === 'held') watch();
+  if (r === 'held' && !online() && goneOn()) flash(t('app.lib.links.after_sign_in', 'Sign in and your link opens right after.'));   // UX lane 1: the person knows it waits
+  return r === 'opened';
 }
 async function open(p: NonNullable<Parsed>, nav: Nav): Promise<boolean> {
   if (p.kind === 'open') { nav(p.target.route, p.target.params); return true; }
   try {
     const r = await call<any>('GET', `/links/resolve?url=${encodeURIComponent(p.url)}`);
     if (r?.route === 'PostDetail' || r?.route === 'CreatorProfile') { if (hold.offer({ kind: 'open', target: { route: r.route, params: r.route === 'PostDetail' ? { ...r.params, ...p.moment } : r.params } }) === 'held') watch(); return true; }  // a call may have started while the server answered; only these two, whatever the server says
-  } catch {}
+  } catch (e: any) {   // UX lane 1 (linkGone, OFF): a removed post or profile says so, instead of nothing happening
+    const st = goneOn() ? goneStatus(e?.status, e?.message) : null;
+    if (st) { if (hold.offer({ kind: 'open', target: { route: 'LinkGone', params: { status: String(st) } } }) === 'held') watch(); return true; }
+  }
   return false;
 }

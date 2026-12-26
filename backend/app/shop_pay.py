@@ -32,6 +32,8 @@ from .db import get_db
 from .kvutil import insert_once, kv_lock, kv_put
 from .ratelimit import write_limit
 from .security import audit, current_user
+from .config_resolver import BASE
+from .feature_registry import META
 
 log = logging.getLogger("vibeloop.shop"); router = APIRouter(tags=["shop-money"])
 DAY = 86_400_000; SIDES = ("store", "driver"); Side = Literal["store", "driver"]
@@ -80,9 +82,11 @@ def post(db: Session, kind: str, lines: list, idem: str, ref: str, memo: str = "
     from . import journal
     journal.post(db, kind, lines, idem=idem, ref=ref, memo=memo, test_mode=test, by=by)
 
-def our_gst(db: Session) -> int:
-    from . import gst
-    return int(gst.settings(db)["rateBps"] or 0) if gst.on(db) else 0
+def our_gst(db: Session, kind: str = "shop_fee") -> int:
+    """The rate finance set for this kind (GST & invoices, Tax rules), else the one GST rate."""
+    from . import gst, tax_rules
+    if not gst.on(db): return 0
+    r = tax_rules.rate_for(db, kind); return int(gst.settings(db)["rateBps"] or 0) if r is None else r
 
 
 # ---------------------------------------------------------------- wallets
@@ -539,6 +543,28 @@ def told(db: Session, r: S.ShopProblem) -> dict:
     """What both sides read after a yes or no: who decided, and how the money goes back. by hand: it was paid in cash, so the store gives it back itself."""
     x = next((x for x in ((db.get(M.KV, (BACK, r.part_id)) or M.KV(value={})).value or {}).get("refunds", []) if x["key"] == f"problem:{r.id}"), None) if r.state == "agreed" and r.want == "money" else None
     return {"want": r.want, "byStaff": r.state in ("agreed", "refused") and any(l.startswith("LoopVib: ") for l in (r.answer or "").splitlines()), "back": {"amount": x["gross"] + x.get("buyerFee", 0), "byHand": x["state"] != "asked"} if x else None}
+
+SA.PARTS.setdefault("shopRefundSteps", ("Refund steps", "A buyer sees money going back step by step: asked, on the way, refunded, each with its day.", "Extras"))
+BASE["features"].setdefault("shopRefundSteps", False); META.setdefault("shopRefundSteps", ("core", "vibeloop8", "normal", [SA.MASTER]))
+
+def refund_steps(db: Session, part_id: str) -> list[dict]:
+    """shopRefundSteps (OFF): each money back of this part as it stands. asked: the store or staff said yes; sent: the refund went to the bank; done: it reached the bank; failed: it was not sent.
+    A day the server doesn't know stays empty. Cash: the store gives it back by hand, so there are no bank steps."""
+    from . import models_recon as RR
+    xs = [x for x in ((db.get(M.KV, (BACK, part_id)) or M.KV(value={})).value or {}).get("refunds", []) if x.get("state") in ("asked", "by hand")]
+    rs = {r.id: r for r in db.scalars(select(RR.Refund).where(RR.Refund.id.in_([x["refundId"] for x in xs if x.get("refundId")] or [""])))}
+    sent: dict[str, int] = {}
+    if live := [i for i, r in rs.items() if r.status in ("processing", "processed")]:
+        from sqlalchemy import or_
+        a, z = min(rs[i].at for i in live), max(rs[i].processed_at or M.now_ms() for i in live)      # only the days of these refunds: the audit log is long
+        for d, at in db.execute(select(M.Audit.detail, M.Audit.at).where(M.Audit.at.between(a, z + 60_000), M.Audit.action.in_(("refund.sending", "refund.sent")), or_(*[M.Audit.detail.startswith(f"{i} ", autoescape=True) for i in live])).order_by(M.Audit.at)): sent.setdefault(d.split(" ", 1)[0], at)
+    out = []
+    for x in xs:
+        r = rs.get(x.get("refundId") or ""); st = r.status if r else None; hand = x.get("state") == "by hand"
+        out.append({"amount": int(x.get("gross") or 0) + int(x.get("buyerFee") or 0), "asked": x.get("at"), "byHand": hand,
+                    "sent": (sent.get(r.id) or (r.processed_at if st == "processed" else None)) if r and st in ("processing", "processed") else None,
+                    "done": r.processed_at if st == "processed" else None, "stopped": st in ("failed", "rejected"), "stoppedAt": r.processed_at if st in ("failed", "rejected") else None})
+    return out
 
 def on_problem(db: Session, o: O, p: P, r: S.ShopProblem) -> None:
     """routes_shop_store.ON_PROBLEM: the store (or our staff) said yes, and the buyer wanted the money."""

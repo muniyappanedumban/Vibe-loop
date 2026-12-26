@@ -209,6 +209,11 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     with monkeypatch.context() as mp:      # a permanent suspension (account_life): always a second person
         mp.setitem(BASE["features"], "accountLife", True); cache.clear()
         assert client.post("/admin/users/u4/life", headers=admin, json={"to": "suspended_perm", "reason": "gate calls"}).status_code == 202
+    with monkeypatch.context() as mp:      # one ad as a gift (ads_free): always a second person
+        for k in ("adsManager", "adsGift"): mp.setitem(BASE["features"], k, True)
+        cache.clear()
+        with SessionLocal() as db: who = db.get(_Mo.User, "u3").handle
+        q = client.post("/admin/ads/gift", headers=admin, json={"to": who, "days": 7, "viewsADay": 1000, "places": ["feed"], "useWithinDays": 30, "reason": "gate calls"}); assert q.status_code == 202, q.text
     cache.clear()
     assert TARGETS - set(asked) == set()
 

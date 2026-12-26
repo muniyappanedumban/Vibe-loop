@@ -15,7 +15,10 @@ from . import models as M
 from . import models_recon as R
 from .security import audit
 from .perms import perm
+from .config_resolver import BASE
+from .feature_registry import META
 
+BASE["features"].setdefault("refundSend", False); META.setdefault("refundSend", ("money", "vibeloop5", "high", []))      # a button for the payment company's own refund; without it staff send the money and write the number
 router = APIRouter()
 from . import refund_requests as _RR  # noqa: E402  EM-17-114/115 refund requests from the payer
 router.include_router(_RR.router)
@@ -33,6 +36,23 @@ def refunded_sum(db: Session, order_id: str, statuses=("processed",)) -> int:
     return db.scalar(select(func.coalesce(func.sum(R.Refund.amount), 0)).where(R.Refund.order_id == order_id, R.Refund.status.in_(statuses))) or 0
 
 
+MISTAKE = "refund_mistake"      # KV, key = refund id: it was written down by mistake and never sent
+
+def over(db: Session, orders) -> dict[str, str]:
+    """Failed refunds nobody waits for any more: {refund: the later one that took its place, or "mistake"}. Given back in parts: once the parts add up to it. The payer is told of what is still missing only,
+    and staff are never led to give the same money back twice."""
+    rows = db.scalars(select(R.Refund).where(R.Refund.order_id.in_({*orders} or {""}), R.Refund.status.in_((*LIVE, "failed"))).order_by(R.Refund.order_id, R.Refund.at, R.Refund.id)).all()
+    out = dict.fromkeys(db.scalars(select(M.KV.key).where(M.KV.ns == MISTAKE, M.KV.key.in_([r.id for r in rows if r.status == "failed"] or [""]))), "mistake"); oid, waits, room = None, [], 0
+    for r in rows:
+        if r.order_id != oid: oid, waits, room = r.order_id, [], 0
+        if r.id in out: continue
+        if waits: room += r.amount
+        while waits and room >= waits[0].amount: f = waits.pop(0); out[f.id] = r.id; room -= f.amount
+        if not waits: room = 0
+        if r.status == "failed": waits.append(r)
+    return out
+
+
 def locked_refund(db: Session, rid: str) -> tuple[R.Refund | None, M.Order | None]:
     """Order row first, then the refund row (the order every payment path uses), both re-read after the lock."""
     from .pay_orders import locked
@@ -43,6 +63,31 @@ def locked_refund(db: Session, rid: str) -> tuple[R.Refund | None, M.Order | Non
     took(db, "refund", rid); return db.get(R.Refund, rid, with_for_update=True, populate_existing=True), o
 
 # ---------- refunds ----------
+def rupees(p: int) -> str:
+    from .raji_bills import rs
+    return rs(p)
+
+def ways(db: Session, orders: list[M.Order]) -> dict[str, str]:
+    """How the money of each payment goes back. test: at once, through the test gateway. gateway: through the payment company, from the Refunds page (refundSend, OFF).
+    hand: staff send it from the payment company's own page or from the bank, and write its number here."""
+    from . import sandbox
+    from .providers.adapters import ADAPTERS
+    from .realtime import feature
+    from .routes_integrations import get_config
+    real = {o.id: o.provider for o in orders if o.provider_ref and not o.provider_ref.startswith("sbx_")}
+    ready = {p for p in set(real.values()) if p in ADAPTERS and get_config(db, p)} if real and feature(db, None, "refundSend") is True else set()
+    return {o.id: "test" if (o.provider_ref or "").startswith("sbx_") and sandbox.enabled() else "gateway" if real.get(o.id) in ready else "hand" for o in orders}
+
+@router.get("/admin/money/orders/{oid}/back")
+def order_back(oid: str, a: M.User = Depends(perm("refunds")), db: Session = Depends(get_db)):
+    """What one payment was, what went back of it already and what can still go back: read before an amount is typed."""
+    from .money_pauses import NAMES
+    o = db.get(M.Order, oid)
+    if not o: raise HTTPException(404, "There is no payment with this number")
+    done, coming = refunded_sum(db, oid), refunded_sum(db, oid, ("requested", "processing"))
+    return {"id": o.id, "name": NAMES.get(o.kind, o.kind), "amount": o.amount, "status": o.status, "paidAt": o.paid_at, "provider": o.provider, "test": o.test_mode, "send": ways(db, [o])[o.id],
+            "back": done, "coming": coming, "left": max(0, o.amount - done - coming) if o.status == "paid" else 0}
+
 class RefundIn(BaseModel):
     orderId: str = Field(max_length=40)
     amount: int | None = Field(default=None, gt=0)  # None = full remaining amount
@@ -64,11 +109,12 @@ def create_refund(b: RefundIn, a: M.User = Depends(perm("refunds")), db: Session
     o = locked(db, b.orderId)   # two requests at once: the second counts the first one's amount
     if not o: raise HTTPException(404, "Order not found")
     if o.status != "paid": raise HTTPException(409, f"Only paid orders can be refunded (status: {o.status})")
+    if o.provider == "play": raise HTTPException(409, "Google Play took this payment. Refund it in Play Console: it is written down here by itself within an hour.")
     case = _RR.case_for(db, o, b.ticket) if b.ticket else None   # under the order's lock: one request is answered once
     remaining = o.amount - refunded_sum(db, o.id, LIVE)
     amount = b.amount or remaining
     if remaining <= 0: raise HTTPException(409, "Order is already fully refunded or has refunds pending")
-    if amount > remaining: raise HTTPException(400, f"Refund exceeds refundable amount ({remaining})")
+    if amount > remaining: raise HTTPException(400, f"Only {rupees(remaining)} of this payment can still go back")
     from . import price_book as PB
     ids = [x["line"] for x in PB.named_lines(db, o)]
     if b.line and b.line != "other" and b.line not in ids: raise HTTPException(400, "That line isn't on this order")
@@ -94,6 +140,7 @@ def create_refund(b: RefundIn, a: M.User = Depends(perm("refunds")), db: Session
 class RefundUpdate(BaseModel):
     status: Literal["processed", "failed"]
     providerRef: str = Field(default="", max_length=80)
+    mistake: bool = False      # with "failed", for one that was not sent: it was written down by mistake (another payment, another amount). The payer isn't told that it is still coming
 
 def finalize(db: Session, r: R.Refund, status: str, ref: str | None, by: str) -> M.Order | None:
     """requested/processing → processed (ledger reversal, order refunded when fully refunded, payer notified) or failed."""
@@ -132,6 +179,14 @@ def finalize(db: Session, r: R.Refund, status: str, ref: str | None, by: str) ->
             from .shop_pay import fee_returned; fee_returned(db, o)
         if o.kind in ("join_fee", "join_second", "edition_fee") and o.status == "refunded":
             from .join_fee import money_gone; money_gone(db, o)
+        if o.kind == "shop_banner" and o.status == "refunded":
+            from .shop_banners import banner_money_back; banner_money_back(db, o)      # the banner stops
+        if o.kind == "shop" and o.status == "refunded":
+            from .biz_tools import shop_money_back; shop_money_back(db, o)      # the chat's pay request says refunded
+        if o.kind == "ticket" and o.status == "refunded":
+            from .live_tickets import on_ticket_back; on_ticket_back(db, o)
+        if o.kind == "brief" and o.status == "refunded":
+            from .marketplace import on_money_back as _brief_back; _brief_back(db, o)
         if o.kind == "rji" and o.status == "refunded":
             from .rji_plans import on_money_back; on_money_back(db, o)      # the RAJI plan this order bought ends with a full refund
         if o.kind == "service":
@@ -154,9 +209,11 @@ def update_refund(rid: str, b: RefundUpdate, a: M.User = Depends(perm("refunds.a
     r, _ = locked_refund(db, rid)
     if not r: raise HTTPException(404, "Refund not found")
     if r.status not in ("requested", "processing"): raise HTTPException(409, f"Refund is already {r.status}")
+    if b.mistake and (b.status != "failed" or r.status != "requested"): raise HTTPException(409, "Only a refund that was not sent yet can be taken back as a mistake")
     if b.status == "processed" and not (b.providerRef.strip() or r.provider_ref): raise HTTPException(400, "providerRef (the provider's refund id) is required")
-    o = finalize(db, r, b.status, b.providerRef.strip() or None, a.handle); db.commit()
-    return {**refund_json(r), "orderStatus": o.status if o else None}
+    o = finalize(db, r, b.status, b.providerRef.strip() or None, a.handle)
+    if b.mistake: db.add(M.KV(ns=MISTAKE, key=r.id, value={"by": a.handle, "at": M.now_ms()})); _RR.again(db, r, a.handle); audit(db, a.handle, "refund.mistake", f"{r.id} order {r.order_id} amount {r.amount}")
+    db.commit(); return {**refund_json(r), "orderStatus": o.status if o else None}
 
 from . import makerchecker as _MC
 
@@ -290,7 +347,9 @@ def list_refunds(status: str | None = None, orderId: str | None = None, limit: i
     q = select(R.Refund).order_by(R.Refund.at.desc()).limit(max(1, min(limit, 500)))
     if status: q = q.where(R.Refund.status == status)
     if orderId: q = q.where(R.Refund.order_id == orderId)
-    return [refund_json(r) for r in db.scalars(q)]
+    from .money_pauses import NAMES
+    rows = db.scalars(q).all(); of = {o.id: o for o in db.scalars(select(M.Order).where(M.Order.id.in_({r.order_id for r in rows})))} if rows else {}; how = ways(db, list(of.values())); done = over(db, {r.order_id for r in rows if r.status == "failed"})      # again: the refund that took a failed one's place, or "mistake"
+    return [{**refund_json(r), **({"again": done[r.id]} if r.id in done else {}), **({"name": NAMES.get(o.kind, o.kind), "orderAmount": o.amount, "orderStatus": o.status, "provider": o.provider, "test": o.test_mode, "send": how[o.id]} if (o := of.get(r.order_id)) else {})} for r in rows]
 
 
 # ---------- reconciliation ----------
@@ -333,11 +392,11 @@ def ledger_check(db: Session) -> tuple[dict, list]:
     tb = journal.trial_balance(db, include_test=True)
     count = db.scalar(select(func.count()).select_from(O).where(~O.note.startswith("demo"))) or 0
     real, gross, fees, refunds = (int(x or 0) for x in db.execute(select(func.count(), func.sum(O.amount), func.sum(O.fee), func.sum(rf)).select_from(O).outerjoin(back, back.c.order_id == O.id)
-                                                                  .where(~O.note.startswith("demo"), done, O.test_mode.is_(False))).one())
+                                                                  .where(~O.note.startswith("demo"), done, O.test_mode.is_(False), O.provider != "credits")).one())
     summary = {"orders": count, "paidOrders": real, "gross": gross, "fees": fees, "refunded": refunds, "more": len(rows) >= MOST,
                "net": gross - refunds, "pendingRefunds": db.scalar(select(func.count()).select_from(R.Refund).where(R.Refund.status == "requested")) or 0,
                "issues": len(issues), "errors": sum(1 for i in issues if i["severity"] == "error"), "currency": "INR",
-               "journalBalanced": tb["balanced"], "note": "Live-mode orders only in money totals; test-mode and labelled demo orders are excluded." + (" There are more issues than these: the counts are minimums." if len(rows) >= MOST else "")}
+               "journalBalanced": tb["balanced"], "note": "Live-mode orders only in money totals; test-mode, labelled demo orders and orders paid with service credits are excluded." + (" There are more issues than these: the counts are minimums." if len(rows) >= MOST else "")}
     issues.sort(key=lambda i: ("error", "warn", "info").index(i["severity"]))      # a stored run keeps the first 2000
     return summary, issues
 

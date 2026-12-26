@@ -35,6 +35,7 @@ from .feature_registry import META
 router = APIRouter(tags=["marketing-plus"])
 KEYS = ("mkOptimise", "mkAutoPlaces", "mkFunnel", "mkAnalytics", "mkEvents", "mkAttribution", "mkRaji", "mkSeo", "mkLanding", "mkRetention", "mkMetrics", "mkFatigue")
 for _k in KEYS: BASE["features"].setdefault(_k, False); META.setdefault(_k, ("ads", "vibeloop4", "normal", []))
+SPENDS = ("mkOptimise", "mkAttribution", "mkRetention")      # the parts that change what a campaign spends (_uses): only these can have a limit or a fee
 NS = "mkPlus"; DAY = 86_400_000
 
 
@@ -312,6 +313,11 @@ def advice(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 
 # ---------------------------------------------------------------- SEO and AI search (public)
+def _at(oid: str) -> str:
+    from .public_site import site_base
+    return f"{site_base() or 'https://loopvib.com'}/b/{oid}"
+
+
 def _pages(db: Session) -> list[tuple[str, str, str]]:
     from .business_site import businesses, mine
     if feature(db, None, "mkSeo") is not True: return []
@@ -322,14 +328,14 @@ def _pages(db: Session) -> list[tuple[str, str, str]]:
 def sitemap(db: Session = Depends(get_db)):
     rows = _pages(db)
     if not rows and feature(db, None, "mkSeo") is not True: raise HTTPException(404, "Not available")
-    body = "".join(f"<url><loc>https://loopvib.com/b/{oid}</loc></url>" for oid, _, _ in rows)
+    body = "".join(f"<url><loc>{_at(oid)}</loc></url>" for oid, _, _ in rows)
     return Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + body + "</urlset>", media_type="application/xml")
 
 
 @router.get("/seo/llms.txt")
 def llms(db: Session = Depends(get_db)):
     if feature(db, None, "mkSeo") is not True: raise HTTPException(404, "Not available")
-    lines = ["# LoopVib businesses", "", "Verified businesses with a public page on LoopVib.", ""] + [f"- [{n}](https://loopvib.com/b/{oid}): {a[:160]}" for oid, n, a in _pages(db)]
+    lines = ["# LoopVib businesses", "", "Verified businesses with a public page on LoopVib.", ""] + [f"- [{n}]({_at(oid)}): {a[:160]}" for oid, n, a in _pages(db)]
     return Response("\n".join(lines) + "\n", media_type="text/plain")
 
 
@@ -337,7 +343,7 @@ def llms(db: Session = Depends(get_db)):
 def schema(oid: str, db: Session = Depends(get_db)):
     row = next((r for r in _pages(db) if r[0] == oid), None)
     if not row: raise HTTPException(404, "No public page")
-    return {"@context": "https://schema.org", "@type": "LocalBusiness", "name": row[1], "description": row[2], "url": f"https://loopvib.com/b/{oid}"}
+    return {"@context": "https://schema.org", "@type": "LocalBusiness", "name": row[1], "description": row[2], "url": _at(oid)}
 
 
 # ---------------------------------------------------------------- landing page
@@ -386,7 +392,8 @@ class CfgIn(BaseModel):
 
 @router.get("/admin/marketing")
 def admin_get(a: M.User = Depends(perm("marketing.read")), db: Session = Depends(get_db)):
-    return {**cfg(db), "keys": list(KEYS), "on": {k: feature(db, None, k) is True for k in KEYS}}
+    v = cfg(db)
+    return {**v, **{f: {k: x for k, x in v[f].items() if k in SPENDS} for f in ("caps", "fees")}, "limitKeys": list(SPENDS), "keys": list(KEYS), "on": {k: feature(db, None, k) is True for k in KEYS}}
 
 
 @router.put("/admin/marketing")
@@ -394,6 +401,7 @@ def admin_put(b: CfgIn, a: M.User = Depends(perm("marketing.write")), db: Sessio
     bad = [k for k in [*b.matrix, *b.caps, *b.fees] if k not in KEYS]
     if bad: raise HTTPException(400, f"Unknown part: {', '.join(bad)}")
     if any(v < 0 for v in [*b.caps.values(), *b.fees.values()]) or any(v > 10_000 for v in b.fees.values()): raise HTTPException(400, "Caps 0 or more; fees 0 to 10000 basis points")
+    if none := sorted({k for d in (b.caps, b.fees) for k, x in d.items() if x and k not in SPENDS}): raise HTTPException(400, f"{', '.join(none)} spends no money, so a limit or a fee would do nothing. Only {', '.join(SPENDS)} can have one")
     kv_put(db, NS, "cfg", {"matrix": {k: v.model_dump() for k, v in b.matrix.items()}, "caps": b.caps, "fees": b.fees, "by": a.handle, "at": M.now_ms()})
     audit(db, a.handle, "mk.cfg", b.reason[:200]); db.commit(); return admin_get(a, db)
 

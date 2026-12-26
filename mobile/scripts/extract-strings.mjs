@@ -17,7 +17,8 @@ const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDi
 const list = files.length ? files.map(f => path.resolve(f)) : walk(path.join(ROOT, 'src'));
 const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40) || 'text';
 const worth = s => /[A-Za-z]{2,}/.test(s) && /^[A-Za-z]/.test(s.trim());
-const catalogue = {}; let total = 0, changed = 0; const split = [];      // text cut by an expression ('Only ', {n}, ' left'): word order differs by language, so these want one key with {n} by hand (vibeloop7)
+const catalogue = {}; let total = 0, changed = 0; const touched = [];      // names of the files this run changed
+const split = [];      // text cut by an expression ('Only ', {n}, ' left'): word order differs by language, so these want one key with {n} by hand (vibeloop7)
 const isT = e => e && ts.isCallExpression(e) && e.expression.getText() === '$t';
 for (const f of list) {
   const src = fs.readFileSync(f, 'utf8'); const sf = ts.createSourceFile(f, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -52,11 +53,12 @@ for (const f of list) {
     const firstImport = out.search(/^import /m); const at = firstImport < 0 ? 0 : firstImport;
     out = out.slice(0, at) + `import { t as $t } from '${spec}';\n` + out.slice(at);   // $t: no clash with local t / tr names
   }
-  fs.writeFileSync(f, out);
+  fs.writeFileSync(f, out); touched.push(path.basename(f, '.tsx'));
 }
 // Tests that read screen source with regexes must keep seeing the English text: wrap their file reads in untr() (test/untr.ts).
 if (write) for (const tf of fs.readdirSync(path.join(ROOT, 'test')).filter(n => n.endsWith('.test.ts'))) {
   const p = path.join(ROOT, 'test', tf); let s = fs.readFileSync(p, 'utf8');
+  if (!touched.some(n => s.includes(n))) continue;      // only a test that names a page this run changed
   if (!/readFileSync\(/.test(s) || s.includes('const __RFS =') || s.includes("from './untr'")) continue;      // a test that already uses untr reads $t calls on purpose
   s = s.replace(/(?<![\w.])readFileSync\(/g, '__RFS(').replace(/\bfs\.readFileSync\(/g, '__RFS(');
   const lines = s.split('\n'); const i = lines.reduce((m, l, k) => (l.startsWith('import ') ? k : m), -1);

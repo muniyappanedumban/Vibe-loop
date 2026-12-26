@@ -5,9 +5,11 @@ import { CompanySignIn } from './EnterpriseSso';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi, ApprovalPending } from '../api';
+import { Off } from '../TurnOn';
 import { ask, sure } from '../Ask';
 import { Prices } from './EnterprisePrices';
 import { keptName, TYPES, LIMIT_NAMES, featureName, limitsPatch, reasonOk, rupees, stateActions, statusWords, type EntCompany, type EntRequest, type EntTemplate } from '../enterpriseDesk';
+import { codeWord } from '../plainWords';
 
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const failed = (e: unknown) => (e instanceof Error ? e.message : 'the server refused');
@@ -26,12 +28,12 @@ function Requests({ say }: { say: Say }) {
     try { await api(`/admin/ent/requests/${encodeURIComponent(r.id)}`, { method: 'POST', body: { decision, note, template } }); say(`${r.companyName}: ${decision === 'approve' ? 'company panel opened' : decision === 'more' ? 'asked for more' : 'not approved'}.`); q.reload(); }
     catch (e) { say(`${r.companyName} was not changed: ${failed(e)}`); } finally { setBusy(false); }
   };
-  return <Card title={`Requests${q.data ? ` · ${q.data.waiting} waiting` : ''}`} extra={<div className="tabs">{[['new', 'New'], ['more', 'Asked for more'], ['approved', 'Approved'], ['rejected', 'Not approved'], ['all', 'All']].map(([k, l]) => <button key={k} className={status === k ? 'on' : ''} onClick={() => setStatus(k)}>{l}</button>)}</div>}>
-    {q.error ? <p className="muted">{q.error}</p> : !q.data ? <p className="muted">Loading…</p> : !q.data.items.length ? <p className="muted">No requests here.</p> :
+  return <Card title={`Requests${q.data ? ` · ${q.data.waiting} waiting` : ''}`} extra={<div className="tabs">{[['new', 'New'], ['more', 'Asked for more'], ['approved', 'Approved'], ['rejected', 'Not approved'], ['all', 'All']].map(([k, l]) => <button key={k} className={status === k ? 'on' : ''} aria-pressed={status === k} onClick={() => setStatus(k)}>{l}</button>)}</div>}>
+    {q.error ? <Off r={q} /> : !q.data ? <p className="muted">Loading…</p> : !q.data.items.length ? <p className="muted">No requests here.</p> :
       <table><thead><tr><th>Company</th><th>Type</th><th>Brands</th><th>Branches</th><th>What they need</th><th>Asked</th><th>Status</th><th /></tr></thead><tbody>
         {q.data.items.map(r => <tr key={r.id}>
           <td><b>{r.companyName}</b>{keptName(r) ? <small>Existing business: {keptName(r)}. The panel keeps this name.</small> : null}<small>{r.handle ? `@${r.handle.replace(/^@/, '')} · ` : ''}{r.email}{r.gstin ? ` · GSTIN ${r.gstin}` : ''}</small></td>
-          <td>{r.type}</td><td>{r.brands}</td><td>{r.branches}</td><td style={{ maxWidth: 280, overflowWrap: 'anywhere' }}>{r.need}{r.note ? <small>Staff note: {r.note}</small> : null}</td><td>{when(r.at)}</td>
+          <td>{codeWord(r.type)}</td><td>{r.brands}</td><td>{r.branches}</td><td style={{ maxWidth: 280, overflowWrap: 'anywhere' }}>{r.need}{r.note ? <small>Staff note: {r.note}</small> : null}</td><td>{when(r.at)}</td>
           <td><Pill tone={r.status === 'rejected' ? 'red' : r.status === 'approved' ? 'mint' : 'gray'}>{r.status === 'more' ? 'asked for more' : r.status === 'rejected' ? 'not approved' : r.status}</Pill></td>
           <td>{r.status === 'new' || r.status === 'more' ? <span className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
             <select aria-label={`Template for ${r.companyName}`} defaultValue={r.type} id={`tpl-${r.id}`}>{TYPES.map(([k, l]) => <option key={k} value={k}>{l} template</option>)}</select>
@@ -46,7 +48,7 @@ function CompanyCard({ id, say, onChange }: { id: string; say: Say; onChange: ()
   const { Card, Pill, Toggle } = KIT; const q = useApi<EntCompany>(`/admin/ent/companies/${encodeURIComponent(id)}`);
   const act = useApi<{ items: { id: string; who: string; action: string; target: string; note: string; at: number }[] }>(`/admin/ent/companies/${encodeURIComponent(id)}/activity`);
   const [typed, setTyped] = useState<Record<string, string>>({}); const [busy, setBusy] = useState(false);
-  if (q.error) return <Card title="Company"><p className="muted">{q.error}</p></Card>;
+  if (q.error) return <Card title="Company"><Off r={q} /></Card>;
   const c = q.data; if (!c) return <Card title="Company"><p className="muted">Loading…</p></Card>;
   const closed = c.status === 'closed';
   const send = async (what: string, path: string, method: 'PUT' | 'POST', body: Record<string, unknown>) => {
@@ -59,7 +61,7 @@ function CompanyCard({ id, say, onChange }: { id: string; say: Say; onChange: ()
   const base = `/admin/ent/companies/${encodeURIComponent(c.id)}`;
   const saveLimits = () => { const p = limitsPatch(c.limits, typed); if (typeof p === 'string') { say(p); return; } if (!p) { say('Nothing was changed.'); return; } void send('changing the limits', base, 'PUT', { limits: p }); };
   return <Card title={c.name || c.id} extra={<Pill tone={c.status === 'on' ? 'mint' : c.status === 'frozen' ? 'gray' : 'red'}>{statusWords(c.status)}</Pill>}>
-    <p className="muted">{c.type} · {c.branches} branches · opened {when(c.at)}{c.businessStatus ? ` · business account ${c.businessStatus}` : ''}</p>
+    <p className="muted">{codeWord(c.type)} · {c.branches} branches · opened {when(c.at)}{c.businessStatus ? ` · business account ${c.businessStatus}` : ''}</p>
     <h3 className="zmh">What this company may use</h3>
     <p className="muted small">A part works only when it is on here and its switch for everyone is on too.</p>
     {Object.keys(c.features).map(k => <div key={k} className="frow"><div className="grow"><b>{featureName(k)}</b></div>
@@ -73,7 +75,7 @@ function CompanyCard({ id, say, onChange }: { id: string; say: Say; onChange: ()
       {stateActions(c.status).map(([k, l]) => <button key={k} className="btn sm ghost" disabled={busy} onClick={async () => { if (k !== 'resume' && !await sure(k === 'close' ? `Close ${c.name} for good? This cannot be opened again. Do it only after the final invoice and the data export.` : `Freeze ${c.name}? Its people cannot use the company panel until it is resumed.`)) return; void send(k === 'freeze' ? 'freezing' : k === 'resume' ? 'resuming' : 'closing', `${base}/${k}`, 'POST', {}); }}>{l}</button>)}
     </div>
     <h3 className="zmh">Activity</h3>
-    {act.error ? <p className="muted">{act.error}</p> : !act.data?.items.length ? <p className="muted">Nothing yet.</p> :
+    {act.error ? <Off r={act} /> : !act.data?.items.length ? <p className="muted">Nothing yet.</p> :
       <table><thead><tr><th>When</th><th>Who</th><th>What</th><th>Note</th></tr></thead><tbody>{act.data.items.slice(0, 30).map(a => <tr key={a.id}><td>{when(a.at)}</td><td>{a.who}</td><td>{a.action}{a.target ? ` · ${a.target}` : ''}</td><td style={{ overflowWrap: 'anywhere' }}>{a.note}</td></tr>)}</tbody></table>}
   </Card>;
 }
@@ -83,9 +85,9 @@ function Companies({ say }: { say: Say }) {
   const q = useApi<{ items: EntCompany[] }>(`/admin/ent/companies?q=${encodeURIComponent(find)}`);
   return <>
     <Card title="Companies" extra={<form className="row" style={{ gap: 6 }} onSubmit={e => { e.preventDefault(); setFind(text.trim()); }}><input aria-label="Company name" placeholder="Company name" value={text} maxLength={60} onChange={e => setText(e.target.value)} /><button className="btn sm ghost">Find</button></form>}>
-      {q.error ? <p className="muted">{q.error}</p> : !q.data ? <p className="muted">Loading…</p> : !q.data.items.length ? <p className="muted">{find ? 'No company with that name.' : 'No company has been opened yet. Approve a request to open one.'}</p> :
+      {q.error ? <Off r={q} /> : !q.data ? <p className="muted">Loading…</p> : !q.data.items.length ? <p className="muted">{find ? 'No company with that name.' : 'No company has been opened yet. Approve a request to open one.'}</p> :
         <table><thead><tr><th>Company</th><th>Type</th><th>Branches</th><th>Spend each month</th><th>Status</th><th /></tr></thead><tbody>
-          {q.data.items.map(c => <tr key={c.id}><td><b>{c.name || c.id}</b></td><td>{c.type}</td><td>{c.branches}</td><td>{rupees(c.limits.monthlySpend)}</td>
+          {q.data.items.map(c => <tr key={c.id}><td><b>{c.name || c.id}</b></td><td>{codeWord(c.type)}</td><td>{c.branches}</td><td>{rupees(c.limits.monthlySpend)}</td>
             <td><Pill tone={c.status === 'on' ? 'mint' : c.status === 'frozen' ? 'gray' : 'red'}>{statusWords(c.status)}</Pill></td>
             <td><button className="btn sm ghost" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? null : c.id)}>{open === c.id ? 'Close' : 'Open'}</button></td></tr>)}</tbody></table>}
     </Card>
@@ -138,7 +140,7 @@ function Templates({ say }: { say: Say }) {
   const { Card } = KIT; const q = useApi<{ items: Record<string, EntTemplate>; features: string[] }>('/admin/ent/templates'); const [edit, setEdit] = useState<string | null>(null);
   return <Card title="Starting templates">
     <p className="muted">What a new company gets when its request is approved, by business type. Staff can change each company afterwards. Changing a template does not change companies that are already open.</p>
-    {q.error ? <p className="muted">{q.error}</p> : !q.data ? <p className="muted">Loading…</p> : <>
+    {q.error ? <Off r={q} /> : !q.data ? <p className="muted">Loading…</p> : <>
       <table><thead><tr><th>Type</th><th>Turned on</th><th>Radius</th><th>Brands</th><th>Branches</th><th>People</th><th>Spend each month</th><th /></tr></thead><tbody>
         {TYPES.filter(([k]) => q.data!.items[k]).map(([k, l]) => { const t = q.data!.items[k]; return <tr key={k}><td><b>{l}</b></td><td style={{ maxWidth: 320 }}>{t.features.map(featureName).join(', ')}</td><td>{(t.radiusM / 1000).toLocaleString('en-IN')} km</td><td>{t.limits.brands}</td><td>{t.limits.branches}</td><td>{t.limits.people}</td><td>{rupees(t.limits.monthlySpend)}</td>
           <td><button className="btn sm ghost" onClick={() => setEdit(edit === k ? null : k)}>{edit === k ? 'Close' : 'Change'}</button></td></tr>; })}</tbody></table>
@@ -149,7 +151,7 @@ function Templates({ say }: { say: Say }) {
 export function Enterprise() {
   const { Card } = KIT; const [tab, setTab] = useState<'requests' | 'companies' | 'templates' | 'prices' | 'sso' | 'help'>('requests'); const [msg, setMsg] = useState<string | null>(null);
   const probe = useApi<unknown>('/admin/ent/templates');
-  if (probe.error) return <Card title="LoopVib for Enterprise"><p className="muted">Enterprise is switched off on the server, or your account may not open it. Turn on the "enterprise" switch in Switch desk to use this page. ({probe.error})</p></Card>;
+  if (probe.error) return <Card title="LoopVib for Enterprise"><Off r={probe} title="LoopVib for Enterprise" /></Card>;
   return <>
     <div className="tabs" role="tablist" aria-label="Enterprise">{([['requests', 'Requests'], ['companies', 'Companies'], ['templates', 'Templates'], ['prices', 'Prices'], ['sso', 'Company sign-in'], ['help', 'Help pages']] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
     {msg ? <p className="muted" role="status">{msg}</p> : null}

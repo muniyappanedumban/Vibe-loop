@@ -2,9 +2,12 @@
    Who gets what is ordinary config in a layer, so every change is versioned; the server's own numbers are studio_desk.py. Staff never see a film here. */
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
+import { sure } from '../Ask';
+import { SwitchHere } from '../TurnOn';
 import { api } from '../api';
 import { was } from '../settingsTag';
 import { WHERE, film, limitOf, withFilm, withPart, type FilmRow, type StudioLayer } from '../studioDesk';
+import { codeWord } from '../plainWords';
 
 type Work = { id: string; what: string; quality: string | null; side: string; status: string; progress: number | null; tries: number; at: number; why: string | null };
 type Desk = { engine: string; today: Record<string, number>; busy: number; freeGb: number; waits: string | null; rules: { stopped: boolean; atOnce: number; cpuMost: number; diskLeftGb: number }; work: Work[];
@@ -15,7 +18,7 @@ const WAITS: Record<string, string> = { stopped: 'All film work is stopped by st
 const STATE: Record<string, [string, string]> = { queued: ['Waiting', 'amber'], running: ['Being made', 'violet'], failed: ['Did not work', 'red'] };
 
 export function StudioDesk() {
-  const { Card, Pill, Toggle, sure } = KIT as any; const [tab, setTab] = useState<(typeof TABS)[number]>('Parts'); const [d, setD] = useState<Desk | null>(null); const [ls, setLs] = useState<Record<string, StudioLayer> | null>(null); const [plans, setPlans] = useState<[string, string][]>([]);
+  const { Card, Pill, Toggle } = KIT as any; const [tab, setTab] = useState<(typeof TABS)[number]>('Parts'); const [d, setD] = useState<Desk | null>(null); const [ls, setLs] = useState<Record<string, StudioLayer> | null>(null); const [plans, setPlans] = useState<[string, string][]>([]);
   const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [q, setQ] = useState(''); const [found, setFound] = useState<Person[] | null>(null); const [typed, setTyped] = useState<Record<string, string>>({});
   const layers = async () => (await api<{ layers: Record<string, StudioLayer> }>('/admin/config/layers')).layers;
   const load = useCallback(async () => { try { const [a, b] = await Promise.all([api<Desk>('/admin/studio/desk'), layers()]); setD(a); setLs(b); } catch (e) { setMsg((e as Error).message); } }, []);
@@ -31,12 +34,12 @@ export function StudioDesk() {
   return <div className="grid"><div className="row" role="tablist" style={{ flexWrap: 'wrap', gap: 8 }}>{TABS.map(t => <button key={t} role="tab" aria-selected={t === tab} className={'btn sm' + (t === tab ? '' : ' ghost')} onClick={() => { setTab(t); setMsg(null); }}>{t}</button>)}</div>
     {msg ? <p className="small" role="status">{msg}</p> : null}
     {d.waits ? <p className="note">{WAITS[d.waits]}</p> : null}{d.engine === 'stub' ? <p className="note">No film engine is installed here. Projects can be saved, films wait.</p> : null}
-    {tab === 'Parts' ? <Card title="Parts: who gets what"><p className="muted small">The studio itself is the switch "Make a video" (studioProjects) on Features. Here are its parts. "Same" follows Everyone. An app's rule wins over the account's, and that over the plan's.</p>
+    {tab === 'Parts' ? <Card title="Parts: who gets what"><p className="muted small">Choose who gets each part of the video studio. "Same" follows Everyone. An app's rule wins over the account's, and that over the plan's.</p> <SwitchHere k={'studioProjects'} />
       <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr><th>Part</th>{who.map(([k, l]) => <th key={k}>{l}</th>)}</tr></thead><tbody>{d.parts.map(p => <tr key={p.key}><td>{p.label}</td>{who.map(([k, l]) => { const v = film(ls[k]).parts?.[p.key]; return <td key={k}>{k === 'base' ? <Toggle label={`${p.label}: everyone`} on={v !== false} disabled={busy} onClick={() => change(k, x => withPart(x, p.key, v === false))} />
         : <select aria-label={`${p.label}: ${l}`} disabled={busy} value={v === undefined ? '' : v ? 'on' : 'off'} onChange={e => change(k, x => withPart(x, p.key, e.target.value ? e.target.value === 'on' : undefined))}><option value="">Same</option><option value="on">On</option><option value="off">Off</option></select>}</td>; })}</tr>)}</tbody></table></div></Card> : null}
     {tab === 'Limits' ? <Card title="Limits for films"><p className="muted small">An empty box has no own limit: it follows Everyone, and Everyone follows the server's safe limit (10 minutes, 20 a day, one at a time, 1080p). Sending files in chats stays as it is.</p>
       <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr><th>Who</th><th>Longest film, minutes</th><th>Films a day</th><th>In the making at once</th><th>Best quality</th></tr></thead><tbody>{who.map(([k, l]) => <tr key={k}><td>{l}</td><Limit k={k} l={l} f="maxMin" u="minutes" /><Limit k={k} l={l} f="perDay" u="films a day" /><Limit k={k} l={l} f="atOnce" u="at once" />
-        <td><select aria-label={`${l}: best quality`} disabled={busy} value={film(ls[k]).maxQuality ?? ''} onChange={e => change(k, x => withFilm(x, { maxQuality: e.target.value || undefined }))}><option value="">{k === 'base' ? 'Server' : 'Same'}</option>{['480p', '720p', '1080p', '2k', '4k'].map(x => <option key={x}>{x}</option>)}</select></td></tr>)}</tbody></table></div></Card> : null}
+        <td><select aria-label={`${l}: best quality`} disabled={busy} value={film(ls[k]).maxQuality ?? ''} onChange={e => change(k, x => withFilm(x, { maxQuality: e.target.value || undefined }))}><option value="">{k === 'base' ? 'Server' : 'Same'}</option>{['480p', '720p', '1080p', '2k', '4k'].map(x => <option key={x} value={x}>{codeWord(x)}</option>)}</select></td></tr>)}</tbody></table></div></Card> : null}
     {tab === 'Work on the server' ? <><div className="kpis">{([['Being made', d.today.running ?? 0], ['Waiting', d.today.queued ?? 0], ['Ready, 24 hours', d.today.done ?? 0], ['Did not work', d.today.failed ?? 0], ['Processor asked for', `${d.busy}%`], ['Space free', `${d.freeGb} GB`]] as [string, number | string][]).map(([l, n]) => <div key={l} className="kpi"><span className="muted small">{l}</span><b>{n}</b></div>)}</div>
       <Card title="Work now">{d.work.length ? <table className="tbl"><thead><tr><th>What</th><th>For</th><th>State</th><th>Tries</th><th /></tr></thead><tbody>{d.work.map(j => <tr key={j.id}><td>{j.what}{j.quality ? `, ${j.quality}` : ''}</td><td>{j.side === 'hush' ? 'Hush' : 'Glow'}</td><td><Pill tone={STATE[j.status]?.[1] ?? 'gray'}>{STATE[j.status]?.[0] ?? j.status}{j.progress ? ` ${Math.round(j.progress * 100)}%` : ''}</Pill>{j.why ? <div className="muted small">{j.why}</div> : null}</td><td>{j.tries}</td>
         <td className="r">{j.what === 'Magic Edit' ? null : j.status === 'failed' ? (j.what === 'A film' ? null : <button className="btn sm ghost" disabled={busy} onClick={() => go(() => api(`/admin/studio/work/${j.id}/again`, { method: 'POST' }), 'Waiting again')}>Try again</button>) : j.status === 'queued' || j.what === 'A film' ? <button className="btn sm ghost" disabled={busy} onClick={() => go(() => api(`/admin/studio/work/${j.id}/stop`, { method: 'POST' }), 'Stopped')}>Stop</button> : null}</td></tr>)}</tbody></table> : <p className="muted">Nothing is being made.</p>}</Card>

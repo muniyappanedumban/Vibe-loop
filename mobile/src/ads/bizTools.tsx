@@ -18,12 +18,15 @@ import { arrived, retryId } from '../lib/retryId';
 import { uploadMedia } from '../lib/uploads';
 import { rupees } from '../lib/billPreview';
 import { awayText, canPlan, dateText, DESIGNS, noReach, offerLine, offerProblem, offerWords, peopleText, postTime, stepSub, stepTitle, stepWords, tapsText, testText, untilChoices, type Festival, type Reach, type Versions } from '../lib/adTools';
-import { useAdOptions } from './shopAd';
+import { useAdOptions, useAdOptionsRead } from './shopAd';
 
 const call = moduleCall('ads'); const K = 'app.ads.bizTools.'; const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm } as const;
 type Photo = { uri: string; mime: string; name: string };
 const Alert = ({ text }: { text: string | null }) => text ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[T.body, { color: C.danger, marginTop: S.sm }]}>{text}</Text> : null;
 const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><LoadState empty={$t(K + 'off', 'This isn’t open right now.')} /></Screen>;
+
+/** While what is allowed is being read, and when it could not be read. */
+const Reading = ({ title, err, retry }: { title: string; err: string | null; retry: () => void }) => <Screen><Header title={title} /><LoadState loading={!err} err={err} onRetry={retry} /></Screen>;
 
 /** The way in, on the Ads Manager page. Nothing while both are off. */
 export function BizToolsCard({ navigation }: { navigation: any }) {
@@ -54,10 +57,10 @@ function PhotoBox({ photo, onPick, lens, children, h = 320, quiet }: { /** the p
 
 // ---------------- offer maker ----------------
 export function OfferMaker({ navigation }: any) {
-  const o = useAdOptions(), [photo, setPhoto] = useState<Photo | null>(null), [f, setF] = useState({ what: '', price: '', until: '' }), [d, setD] = useState(DESIGNS[0]), [ready, setReady] = useState(false), [tried, setTried] = useState(false);
+  const { o, err: noOptions, retry } = useAdOptionsRead(), [photo, setPhoto] = useState<Photo | null>(null), [f, setF] = useState({ what: '', price: '', until: '' }), [d, setD] = useState(DESIGNS[0]), [ready, setReady] = useState(false), [tried, setTried] = useState(false);
   const [to, setTo] = useState({ post: true, story: true, ad: false }), [done, setDone] = useState({ post: false, story: false }), [busy, setBusy] = useState(false); const { toast, show } = useToast(); const uid = useSession(s => s.activeId);
   const [up, setUp] = useState<{ from: string; url: string } | null>(null); const hours = useLimit('blinkHours', 24);
-  const title = $t(K + 'offer_h', 'New offer'); if (o === undefined) return <Screen><Header title={title} /><LoadState loading /></Screen>; if (!o?.on.offer) return <Off title={title} />;
+  const title = $t(K + 'offer_h', 'New offer'); if (o === undefined || noOptions) return <Reading title={title} err={noOptions} retry={retry} />; if (!o?.on.offer) return <Off title={title} />;
   const no = offerProblem(f, !!photo), words = offerWords(f, d), line = offerLine(f);
   // Each part is remembered once it has gone out, so pressing Share again after a failure never sends the same thing twice.
   const share = async () => {
@@ -92,10 +95,10 @@ export function OfferMaker({ navigation }: any) {
 
 // ---------------- festival planner ----------------
 export function FestivalPlanner({ navigation, route }: any) {
-  const o = useAdOptions(), [state, setState] = useState<string>(route?.params?.state ?? ''), [pick, setPick] = useState(!route?.params?.state), [l, setL] = useState<Festival[] | null>(null), [err, setErr] = useState<string | null>(null), [open, setOpen] = useState<Festival | null>(null), [n, again] = useState(0);
+  const { o, err: noOptions, retry } = useAdOptionsRead(), [state, setState] = useState<string>(route?.params?.state ?? ''), [pick, setPick] = useState(!route?.params?.state), [l, setL] = useState<Festival[] | null>(null), [err, setErr] = useState<string | null>(null), [open, setOpen] = useState<Festival | null>(null), [n, again] = useState(0);
   const on = o?.on.festival === true, title = $t(K + 'fest', 'Festival planner');
   useEffect(() => { if (!on || pick) return; let live = true; setL(null); setErr(null); call<{ items: Festival[] }>('GET', `/business/festivals?state=${encodeURIComponent(state)}`).then(r => { if (live) setL(r.items); }, e => { if (live) setErr(e.message); }); return () => { live = false; }; }, [on, state, pick, n]);
-  if (o === undefined) return <Screen><Header title={title} /><LoadState loading /></Screen>; if (!on) return <Off title={title} />;
+  if (o === undefined || noOptions) return <Reading title={title} err={noOptions} retry={retry} />; if (!on) return <Off title={title} />;
   if (open) return <OnePlan f={open} navigation={navigation} easy={o?.on.easy === true} onBack={() => setOpen(null)} />;
   return <Screen><Header title={title} sub={pick ? $t(K + 'pick_state', 'Choose your state') : stateName(state) ?? $t(K + 'india', 'All of India')} />
     {pick ? <Card><View style={wrap}><Chip label={$t(K + 'india', 'All of India')} active={!state} onPress={() => { setState(''); setPick(false); }} />{IN_STATES.map(s => <Chip key={s.code} label={s.name} active={state === s.code} onPress={() => { setState(s.code); setPick(false); }} />)}</View></Card> : <>

@@ -12,6 +12,7 @@ import { Icon, type IconName } from '../../components/Icon';
 import { online } from '../../lib/api';
 import { inr } from '../../lib/locale';
 import { picture } from '../../lib/picture';
+import { twoLines } from '../../lib/tall';
 import { t as $t, useSwitch } from '../../lib/config';
 import { mediaUri } from '../../lib/mediaUri';
 import { columns, isVideo, kmText, notNow, percentOff, starsText } from '../../shop/rules';
@@ -52,9 +53,9 @@ export const iconOf = (k?: string | null): IconName => ICONS[k ?? ''] ?? 'shop';
 
 /** A product's picture; without one, a quiet tile with the kind's mark. */
 export function Pic({ uri, kind, size, ratio = 1, name }: { uri: string | null; kind?: string | null; size?: number; ratio?: number; name?: string }) {
-  const soft = useSoft();
+  const soft = useSoft(); const [bad, setBad] = useState<string | null>(null); if (bad && bad === uri) uri = null;   // a picture that fails to load shows the kind's mark
   const box = { width: size ?? ('100%' as const), aspectRatio: ratio, borderRadius: size && size < 80 ? 12 : 18, backgroundColor: soft, alignItems: 'center' as const, justifyContent: 'center' as const, overflow: 'hidden' as const };
-  return <View style={box}>{uri && !isVideo(uri) ? <Image source={{ uri: picture(mediaUri(uri) ?? uri, size ?? 400) }} resizeMode="cover" style={{ width: '100%', height: '100%' }} accessible={!!name} accessibilityLabel={name} /> : <Icon name={isVideo(uri) ? 'play' : iconOf(kind)} size={size && size < 80 ? 22 : 36} color={C.violet} />}</View>;
+  return <View style={box}>{uri && !isVideo(uri) ? <Image source={{ uri: picture(mediaUri(uri) ?? uri, size ?? 400) }} resizeMode="cover" style={{ width: '100%', height: '100%' }} accessible={!!name} accessibilityLabel={name} onError={() => setBad(uri)} /> : <Icon name={isVideo(uri) ? 'play' : iconOf(kind)} size={size && size < 80 ? 22 : 36} color={C.violet} />}</View>;
 }
 
 export function Price({ price, was, big }: { price: number | null; was: number | null; big?: boolean }) {
@@ -72,7 +73,7 @@ export function ProductCard({ p, width, navigation }: { p: Product; width: numbe
   const plus = async () => { if (p.way === 'online' || notNow(p, $t)) return navigation.push('ShopProduct', { id: p.id }); setBusy(true); try { const c = await shop.cart(); const had = c.parts.flatMap(x => x.lines).find(l => l.productId === p.id && !l.variantId)?.qty ?? 0; await putLine(p.id, null, had + 1); } catch { navigation.push('ShopProduct', { id: p.id }); } finally { setBusy(false); } };
   return <Card style={{ width, padding: vsp(10), gap: 4, borderColor: cmp && picked ? C.violet : C.line }} onPress={() => navigation.push('ShopProduct', { id: p.id })}>
     <View><Pic uri={p.picture} kind={p.kind} />{warm ? <PlusButton busy={busy} onPress={plus} label={$t('app.warm.add', 'Add {n} to the cart').replace('{n}', p.name)} /> : null}</View>
-    <Text numberOfLines={2} style={[bold(), { fontSize: vfs(14), marginTop: 4 }]}>{p.name}</Text>
+    <Text numberOfLines={2} style={[bold(), { fontSize: vfs(14), marginTop: 4 }, twoLines(vfs(14))]}>{p.name}</Text>
     <Price price={p.price} was={p.was} />
     <Text numberOfLines={2} style={T.small}>{[p.store.name, p.km === null ? '' : kmText(p.km)].filter(Boolean).join(', ')}</Text>
     <Text numberOfLines={1} style={{ color: notNow(p, $t) ? C.inkSoft : C.violet, fontWeight: '700', fontSize: vfs(12) }}>{notNow(p, $t) ?? wayText(p)}</Text>

@@ -1,4 +1,5 @@
-import { vsp } from '../theme/tokens';
+import { vsp, TAP44 } from '../theme/tokens';
+import { guardWords } from '../engines/guard';
 import { PhotoPick } from '../components/StoryMore';
 import { shown } from '../lib/gone';
 import { toBox, fromBox } from '../lib/mojiText';
@@ -19,7 +20,7 @@ import { MojiInline } from '../components/MojiText';
 import { MojiKeyButton, MojiKeyboard, useMojiField } from '../components/MojiKeyboard';
 import { View, Text, Pressable, FlatList, Image } from 'react-native';
 import { pickMedia } from '../lib/media';
-import { uploadMedia, isVideoUrl } from '../lib/uploads';
+import { uploadMedia, isVideoUrl, pictureOf } from '../lib/uploads';
 import { VideoClip } from '../components/VideoClip';
 import { ReactionSheet } from '../components/ReactionSheet';
 import { useFeature, useConfig, useSwitch } from '../lib/config';
@@ -31,8 +32,11 @@ import { useHushPrefs } from '../chat/hushPrefs';
 import * as Clipboard from 'expo-clipboard';
 import { useHiddenMoji, offered } from '../lib/mojiOffer';
 import { C, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Field, Row, Avatar, useToast, Tag, LoadState } from '../components/UI';
+import { Screen, Header, Card, Btn, Chip, Field, Row, Avatar, useToast, Tag, LoadState, Toggle } from '../components/UI';
+import { confirm } from '../lib/dialog';
+import { FieldRow } from '../components/FieldRow';
 import { useSession } from '../lib/api';
+import { CommentToGroup } from '../components/FoundParts';
 import { Icon } from '../components/Icon';
 import { VibeMoji } from '../components/VibeMoji';
 import { Media } from '../components/Lens';
@@ -95,10 +99,11 @@ export function Comments({ route, navigation }: any) {
     } catch (e: any) { show(e.message, 'err'); } finally { setBusyPhoto(false); }
   };
   const sending = React.useRef(false);      // a second tap on a slow connection
-  const send = async (text: string) => {
-    if (!text.trim() || sending.current) return;
-    const what = `${scope().account}:${pid}:${replyTo?.id ?? ''}:${text}`; sending.current = true;
+  const send = async (typed: string) => {
+    if (!typed.trim() || sending.current) return; sending.current = true;
     try {
+      const text = await guardWords(typed, { open: true }); if (text === null) return;      // privateGuard (OFF)
+      const what = `${scope().account}:${pid}:${replyTo?.id ?? ''}:${text}`;
       if (editing) await call('PATCH', `/comments/${editing.id}`, { text });
       else { await kindly(call)('POST', `/posts/${pid}/comments`, { id: retryId(what), text, replyTo: replyTo?.id, ...at }); arrived(what); }
       reset(); load().catch(() => {});
@@ -132,7 +137,7 @@ export function Comments({ route, navigation }: any) {
         {child && byId(c.replyTo) ? <Text style={[T.small, { color: C.violet }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>↳ {(byId(c.replyTo)!.user ?? creator(byId(c.replyTo)!.by))?.handle ?? ''}</Text> : null}
         {stk ? <VibeMoji id={stk.id} size={44} /> : c.text ? <Folded folded={(c as any).folded} style={{ marginTop: 2, lineHeight: 20, ...(sky ? { color: sky.c.ink } : null) }}><MojiInline s={c.text} /></Folded> : null}
         {c.moji ? <View style={{ marginTop: 4 }}><VibeMoji id={c.moji} size={56} /></View> : null}
-        {c.mediaUrl ? (isVideoUrl(c.mediaUrl) ? <View style={{ width: 200, marginTop: 6, borderRadius: 14, overflow: 'hidden' }} accessibilityLabel={$t("app.screens.Micro.video_reply", "Video reply")}><VideoClip uri={mediaUri(c.mediaUrl)!} h={260} /></View>
+        {c.mediaUrl ? (isVideoUrl(c.mediaUrl) ? <View style={{ width: 200, marginTop: 6, borderRadius: 14, overflow: 'hidden' }} accessibilityLabel={$t("app.screens.Micro.video_reply", "Video reply")}><VideoClip uri={mediaUri(c.mediaUrl)!} h={260} localSound /></View>
           : <Image source={{ uri: mediaUri(c.mediaUrl)! }} style={{ width: 180, height: 180, borderRadius: 14, marginTop: 6, backgroundColor: C.line }} accessibilityLabel={$t("app.screens.Micro.photo_reply", "Photo reply")} />) : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 4 }}>
           <Pressable onPress={() => act(() => call('POST', `/comments/${c.id}/like`))} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: vsp(4) }} accessibilityState={{ selected: !!c.liked }} accessibilityLabel={$t("app.screens.Micro.glow_comment", "Glow comment")}><Mo motionKey="glow.r72_glow_feed_comment_like_pip" trigger={c.liked}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name="heart" size={14} color={c.liked ? C.violet : C.inkSoft} /><Text style={[T.small, c.liked && { color: C.violet }]}>{c.likes || ''}</Text></View></Mo></Pressable>
@@ -140,6 +145,7 @@ export function Comments({ route, navigation }: any) {
           {copyOn && c.text && !stk ? <Pressable onPress={() => Clipboard.setStringAsync(c.text).then(() => show($t("app.screens.Micro.copied", "Copied")))} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: vsp(4) }} accessibilityLabel={$t("app.screens.Micro.copy_comment", "Copy comment")}><Text style={T.small}>{$t("app.screens.Micro.copy", "Copy")}</Text></Pressable> : null}
           {vidOn && isAuthor && !c.mine ? <Pressable onPress={() => setAnsFor(c)} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: vsp(4) }}><Text style={T.small}>{$t("app.screens.Micro.answer_video", "Answer with a video")}</Text></Pressable> : null}
           {!c.mine ? <ReportComment id={c.id} refused={w => show(w, 'err')} /> : null}
+          {isAuthor && !child && pid ? <CommentToGroup pid={pid} cid={c.id} navigation={navigation} show={show} /> : null}
           {c.mine && !stk ? <Pressable onPress={() => { setReplyTo(null); setEditing(c); setTxt(c.text); }} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: vsp(4) }} accessibilityLabel={$t("app.screens.Micro.edit_comment", "Edit comment")}><Text style={T.small}>{$t("app.screens.Micro.edit", "Edit")}</Text></Pressable> : null}
           {isAuthor && !child ? <Pressable onPress={() => act(() => call('POST', `/comments/${c.id}/pin`))} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: vsp(4) }} accessibilityLabel={c.pinned ? 'Unpin comment' : 'Pin comment'}><Text style={T.small}>{c.pinned ? 'Unpin' : 'Pin'}</Text></Pressable> : null}
           {c.mine || isAuthor ? <Pressable onPress={() => { if (sureDel !== c.id) { setSureDel(c.id); return; } setSureDel(null); act(() => call('DELETE', `/comments/${c.id}`)); }} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: vsp(4) }} accessibilityLabel={sureDel === c.id ? 'Confirm delete comment' : 'Delete comment'}><Text style={[T.small, sureDel === c.id && { color: C.danger, fontWeight: '700' }]}>{sureDel === c.id ? 'Tap again to delete' : 'Delete'}</Text></Pressable> : null}
@@ -171,7 +177,7 @@ export function Comments({ route, navigation }: any) {
       {gifOn && gifOpen && richOn && !editing ? <GifPicker onClose={() => setGifOpen(false)} onPick={url => { setGifOpen(false); sendRich({ mediaUrl: url }); }} /> : null}
       {ansFor ? <AnswerVideo comment={{ id: ansFor.id, text: ansFor.text, handle: ansFor.user?.handle }} onDone={() => setAnsFor(null)} show={show} /> : null}
       <ReactionSheet kind="vibe" open={mojiOpen} onClose={() => setMojiOpen(false)} onPick={m => { setMojiOpen(false); sendRich({ moji: m }); }} />
-      {commentsOff ? <Text style={T.small}>{COMMENTS_OFF}</Text> : <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}>{mentionOn && mq && ment.length ? <Mo motionKey="glow.r72_glow_feed_mention_autocomplete_rise" trigger={ment.length}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.xs }}>{ment.map((p: any) => <Chip key={p.id ?? p.handle} icon="user" label={`@${String(p.handle).replace(/^@/, '')}`} onPress={() => { setTxt(applyMention(txt, p.handle)); setMent([]); }} />)}</View></Mo> : null}<Field placeholder={replyTo ? 'Write a reply…' : 'Add a comment…'} value={toBox(txt)} onChangeText={v => setTxt(fromBox(v))} onSelectionChange={mf.onSelectionChange} onFocus={() => mf.setOpen(false)} maxLength={1000} /></View><MojiKeyButton f={mf} /><Btn small title={editing ? 'Save' : 'Post'} onPress={() => send(txt)} style={{ marginTop: 6 }} /></View>}
+      {commentsOff ? <Text style={T.small}>{COMMENTS_OFF}</Text> : <FieldRow><View style={{ flex: 1 }}>{mentionOn && mq && ment.length ? <Mo motionKey="glow.r72_glow_feed_mention_autocomplete_rise" trigger={ment.length}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.xs }}>{ment.map((p: any) => <Chip key={p.id ?? p.handle} icon="user" label={`@${String(p.handle).replace(/^@/, '')}`} onPress={() => { setTxt(applyMention(txt, p.handle)); setMent([]); }} />)}</View></Mo> : null}<Field placeholder={replyTo ? 'Write a reply…' : 'Add a comment…'} value={toBox(txt)} onChangeText={v => setTxt(fromBox(v))} onSelectionChange={mf.onSelectionChange} onFocus={() => mf.setOpen(false)} maxLength={1000} /></View><MojiKeyButton f={mf} /><Btn small title={editing ? 'Save' : 'Post'} onPress={() => send(txt)} /></FieldRow>}
       {commentsOff ? null : <MojiKeyboard f={mf} />}
     </Screen>{toast}</View>
   );
@@ -186,7 +192,7 @@ export function LoveTrail({ navigation }: any) {
     <Screen>
       <Header title={$t("app.screens.Micro.love_trail", "Love Trail")} sub={$t("app.screens.Micro.everything_you_reacted_to_private_to_you", "Everything you reacted to — private to you")} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {items.map(p => <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={pictureLabel(p as any, creator(p.by, p.authors).name)} style={{ width: '31.5%' }} onPress={() => navigation.navigate('Comments', { id: p.id })}><Media uri={mediaUri(p.mediaUrl)} hue={p.hue ?? 200} lens={lensOf(p)} h={130} radius={12} /></Pressable>)}
+        {items.map(p => <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={pictureLabel(p as any, creator(p.by, p.authors).name)} style={{ width: '31.5%' }} onPress={() => navigation.navigate('Comments', { id: p.id })}><Media uri={pictureOf(p)} hue={p.hue ?? 200} lens={lensOf(p)} h={130} radius={12} /></Pressable>)}
       </View>
       <LoadState offline={phase === 'offline'} loading={phase === 'loading'} err={phase === 'err' ? err : null} onRetry={load} empty={phase === 'ok' && !items.length ? "React to posts and they'll show up here." : null} />
     </Screen>
@@ -204,15 +210,20 @@ export function SaveStack({ navigation, route, topSlot }: any) {
   const openShare = (id: string) => { setShareFor(shareFor === id ? null : id); if (!friends.length) call<any[]>('GET', '/friends').then(r => setFriends((r as any).friends ?? r)).catch(() => {}); };
   const share = (cid: string, uid: string) => call('POST', `/collections/${cid}/members`, { userId: uid }).then(() => { show('Shared'); load(); }).catch(e => show(e.message, 'err'));
   const unshare = (cid: string, uid: string) => call('DELETE', `/collections/${cid}/members/${uid}`).then(() => load()).catch(e => show(e.message, 'err'));
+  // UX lane 1 (stackTools, OFF): rename, reorder, move saved posts between collections, private or shared
+  const tools = useSwitch('stackTools') && !add;
+  const moveCol = (i: number, dir: -1 | 1) => { const j = i + dir; if (j < 0 || j >= cols.length) return; const next = [...cols]; [next[i], next[j]] = [next[j], next[i]]; setCols(next);
+    call('PATCH', '/collections', { order: next.map(c => c.id) }).catch(e => { show(e.message, 'err'); load(); }); };
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.Micro.save_stack", "Save Stack")} sub={add ? 'Pick a stack for this post' : 'Your collections'} />
       {topSlot}
-      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}><View style={{ flex: 1, minWidth: 0 }}><Field placeholder={$t("app.screens.Micro.new_stack_name_e_g_food_spots", "New stack name (e.g. Food spots)")} value={name} onChangeText={setName} maxLength={40} /></View><Btn small title={$t("app.screens.Micro.create", "Create")} style={{ marginTop: 6 }} onPress={() => name.trim() && call('POST', '/collections', { name: name.trim() }).then(() => { setName(''); load(); }).catch(e => show(e.message, 'err'))} /></View>
+      <FieldRow><View style={{ flex: 1, minWidth: 0 }}><Field placeholder={$t("app.screens.Micro.new_stack_name_e_g_food_spots", "New stack name (e.g. Food spots)")} value={name} onChangeText={setName} maxLength={40} /></View><Btn small title={$t("app.screens.Micro.create", "Create")} disabled={!name.trim()} onPress={() => name.trim() && call('POST', '/collections', { name: name.trim() }).then(() => { setName(''); load(); }).catch(e => show(e.message, 'err'))} /></FieldRow>
       {cols.map(c => (
         <Card holds key={c.id} style={{ marginBottom: 10 }} onPress={add ? () => call('POST', `/collections/${c.id}/items`, { postId: add }).then(() => { show(`Saved to ${c.name}`); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, 'err')) : undefined}>
           <Row icon="bookmark" title={c.name} sub={`${c.count ?? (c.items?.length ?? 0)} saved${c.mine === false ? ` · shared by ${c.owner?.name ?? 'a friend'}` : c.shared ? ` · with ${c.members.map((m: any) => m.name.split(' ')[0]).join(', ')}` : ''}`} right={add ? <Tag label={$t("app.screens.Micro.add_here", "ADD HERE")} /> : undefined} />
-          {!add && c.mine !== false ? <Btn small kind="ghost" title={shareFor === c.id ? 'Done' : 'Share with friends'} onPress={() => openShare(c.id)} /> : null}
+          {tools ? <StackTools c={c} i={cols.indexOf(c)} n={cols.length} cols={cols} moveCol={moveCol} reload={load} show={show} navigation={navigation} /> : null}
+          {!add && c.mine !== false && !(tools && c.private) ? <Btn small kind="ghost" title={shareFor === c.id ? 'Done' : 'Share with friends'} onPress={() => openShare(c.id)} /> : null}
           {!add && c.mine === false ? <Btn small kind="ghost" title={$t("app.screens.Micro.leave", "Leave")} onPress={() => call('DELETE', `/collections/${c.id}/members/${useSession.getState().activeId}`).then(() => { show('Left the stack'); load(); }).catch(e => show(e.message, 'err'))} /> : null}
           {!add && partsOn ? <Btn small kind="ghost" title={$t('app.screens.Reads.open_board', 'Open the board')} onPress={() => navigation.navigate('BoardParts', { id: c.id })} /> : null}
           {!add && playOn ? <Btn small kind="ghost" style={{ marginTop: 8 }} title={playing === c.id ? $t('app.components.PlaylistPart.hide', 'Close the playlist') : $t('app.components.PlaylistPart.show', 'Play its videos')} onPress={() => setPlaying(playing === c.id ? null : c.id)} /> : null}
@@ -224,6 +235,38 @@ export function SaveStack({ navigation, route, topSlot }: any) {
       <LoadState offline={phase === 'offline'} loading={phase === 'loading' && !cols.length} err={phase === 'err' ? err : null} onRetry={load} empty={phase === 'ok' && !cols.length ? 'No stacks yet — create one above.' : null} />
     </Screen>{toast}</View>
   );
+}
+
+/** UX lane 1 (stackTools): one collection's tools. Every change waits for the server; one tap at a time. */
+function StackTools({ c, i, n, cols, moveCol, reload, show, navigation }: { c: any; i: number; n: number; cols: any[]; moveCol: (i: number, d: -1 | 1) => void; reload: () => void; show: (m: string, k?: any) => void; navigation: any }) {
+  const K = 'app.screens.Micro.'; const mine = c.mine !== false;
+  const [edit, setEdit] = useState(false); const [name, setName] = useState(c.name); const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false); const [posts, setPosts] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null); const [moving, setMoving] = useState<string | null>(null);
+  const once = (f: () => Promise<any>) => { if (busy) return; setBusy(true); f().catch(e => show(e?.message ?? $t(K + 'not_saved', 'Not saved. Try again.'), 'err')).finally(() => setBusy(false)); };
+  const loadPosts = () => { setErr(null); call<{ posts: any[] }>('GET', `/collections/${encodeURIComponent(c.id)}/posts`).then(r => setPosts(r.posts)).catch(e => setErr(e?.message ?? $t(K + 'not_loaded', "That didn't load. Try again."))); };
+  const rename = () => { const v = name.trim(); if (!v || v === c.name) { setEdit(false); return; } once(() => call('PATCH', `/collections/${encodeURIComponent(c.id)}`, { name: v }).then(() => { setEdit(false); show($t(K + 'renamed', 'Renamed')); reload(); })); };
+  const privacy = async (v: boolean) => { if (v && c.shared && !(await confirm({ title: $t(K + 'make_private', 'Make it private?'), message: $t(K + 'make_private_sub', 'Friends you shared it with will no longer see it.'), ok: $t(K + 'make_private_ok', 'Make private'), cancel: $t(K + 'cancel', 'Cancel') }))) return;
+    once(() => call('PATCH', `/collections/${encodeURIComponent(c.id)}`, { private: v }).then(() => { show(v ? $t(K + 'now_private', 'Only you can see it now') : $t(K + 'now_shared', 'You can share it with friends now')); reload(); })); };
+  const move = (pid: string, to: any) => once(() => call('POST', `/collections/${encodeURIComponent(c.id)}/items/${encodeURIComponent(pid)}/move`, { to: to.id }).then(() => { setPosts(p => (p ?? []).filter(x => x.id !== pid)); setMoving(null); show($t(K + 'moved_to', 'Moved to {name}').replace('{name}', to.name)); reload(); }));
+  const others = cols.filter(x => x.id !== c.id);
+  return <View style={{ marginTop: 6, gap: 6 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+      <Pressable disabled={i <= 0} onPress={() => moveCol(i, -1)} accessibilityRole="button" accessibilityState={{ disabled: i <= 0 }} accessibilityLabel={$t(K + 'move_up', 'Move {name} up').replace('{name}', c.name)} style={[TAP44, { opacity: i <= 0 ? 0.35 : 1 }]}><View style={{ transform: [{ rotate: '-90deg' }] }}><Icon name="chevron" size={18} color={C.inkSoft} /></View></Pressable>
+      <Pressable disabled={i >= n - 1} onPress={() => moveCol(i, 1)} accessibilityRole="button" accessibilityState={{ disabled: i >= n - 1 }} accessibilityLabel={$t(K + 'move_down', 'Move {name} down').replace('{name}', c.name)} style={[TAP44, { opacity: i >= n - 1 ? 0.35 : 1 }]}><View style={{ transform: [{ rotate: '90deg' }] }}><Icon name="chevron" size={18} color={C.inkSoft} /></View></Pressable>
+      {mine ? <Chip label={edit ? $t(K + 'cancel', 'Cancel') : $t(K + 'rename', 'Rename')} onPress={() => { setName(c.name); setEdit(!edit); }} /> : null}
+      <Chip label={open ? $t(K + 'close_items', 'Hide posts') : $t(K + 'open_items', 'See posts')} onPress={() => { const o = !open; setOpen(o); if (o && !posts) loadPosts(); }} />
+    </View>
+    {edit ? <FieldRow><Field value={name} onChangeText={setName} maxLength={40} placeholder={$t(K + 'stack_name', 'Collection name')} /><Btn small title={busy ? $t(K + 'saving', 'Saving…') : $t(K + 'save', 'Save')} disabled={busy || !name.trim()} onPress={rename} /></FieldRow> : null}
+    {mine ? <Row title={$t(K + 'private', 'Private')} sub={c.private ? $t(K + 'private_on', 'Only you can see it') : $t(K + 'private_off', 'You can share it with friends')} right={<Toggle label={$t(K + 'private', 'Private')} value={c.private === true} onChange={v => { if (!busy) privacy(v); }} />} /> : null}
+    {open ? <View style={{ gap: 4 }}>
+      <LoadState loading={!posts && !err} err={err} onRetry={loadPosts} empty={posts && !posts.length ? $t(K + 'stack_empty', 'Nothing saved here yet.') : null} />
+      {(posts ?? []).map(p => <View key={p.id}>
+        <Row icon="bookmark" title={(p.text || '').trim().slice(0, 60) || $t(K + 'a_post', 'A post')} sub={p.at ? ago(p.at) : undefined} onPress={() => navigation.navigate('Comments', { id: p.id })}
+          right={others.length ? <Chip label={moving === p.id ? $t(K + 'cancel', 'Cancel') : $t(K + 'move', 'Move')} onPress={() => setMoving(moving === p.id ? null : p.id)} /> : undefined} />
+        {moving === p.id ? <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}><Text style={[T.small, { width: '100%' }]}>{$t(K + 'move_to', 'Move to')}</Text>{others.map(o => <Chip key={o.id} label={o.name} onPress={() => move(p.id, o)} />)}</View> : null}
+      </View>)}
+    </View> : null}
+  </View>;
 }
 
 export function MoodDrop({ navigation }: any) {

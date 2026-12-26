@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text } from 'react-native';
 import { Btn, Chip } from './UI';
 import { LENSES } from './Lens';
+import { lookName } from './TrueLook';
 import { DubPanel } from './DubPanel';
 import { teaserClips } from '../lib/teaser';
 import { quotesOf, type Quote } from '../lib/quotes';
@@ -117,7 +118,7 @@ export function TimelineSync({ id, h, setH, ask, onOpen, onTeaser }: { id: strin
         : <Text style={T.small}>{$t("app.components.TimelineSync.no_quotes", "No quotes yet: add captions to this video first.")}</Text>) : null}
       {story.chapters.map(c => <Text key={c.n} style={T.small}>{`${$t("app.components.TimelineSync.part", "Part")} ${c.n}  ${mmss(c.at)}–${mmss(c.until)}`}</Text>)}
     </View> : null}
-    {lookOn && looks?.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{looks.map(l => <Chip key={l.lens} label={`${LENSES.find(x => x.key === l.lens)!.name} · ${WHY()[l.why]}`} onPress={() => run(async () => { await call('PATCH', path, { lens: l.lens }); if (alive.current) { setLooks(null); setMsg($t("app.components.TimelineSync.look_set", "Look changed. Suggest again to pick another.")); } })} />)}</View> : null}
+    {lookOn && looks?.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{looks.map(l => <Chip key={l.lens} label={`${lookName(l.lens, LENSES.find(x => x.key === l.lens)!.name)} · ${WHY()[l.why]}`} onPress={() => run(async () => { await call('PATCH', path, { lens: l.lens }); if (alive.current) { setLooks(null); setMsg($t("app.components.TimelineSync.look_set", "Look changed. Suggest again to pick another.")); } })} />)}</View> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
       <Btn small kind="ghost" title={$t("app.components.TimelineSync.save", "Save")} disabled={busy || !dirty} onPress={() => run(async () => { await save(); })} />
       <Btn small title={making ? $t("app.components.TimelineSync.making", "Making the video…") : $t("app.components.TimelineSync.put_on_video", "Put on the video")} disabled={busy || making || (!dirty && srv.shown === srv.version)} onPress={put} />

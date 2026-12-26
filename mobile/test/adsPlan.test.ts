@@ -7,6 +7,6 @@ test('a tool closes only when the server says so', () => {
 });
 test('each state has its own page', () => {
   assert.equal(lookOf(null, true), 'open'); assert.equal(lookOf(P({}), false), 'ask'); assert.equal(lookOf(P({ owner: false }), false), 'team');
-  assert.equal(lookOf(P({ waiting: { orderId: 'o', payUrl: 'https://x' } }), true), 'waiting'); assert.equal(lookOf(P({ waiting: { orderId: 'o', payUrl: null } }), true), 'ask');
+  assert.equal(lookOf(P({ waiting: { orderId: 'o', payUrl: 'https://x' } }), true), 'waiting'); assert.equal(lookOf(P({ waiting: { orderId: 'o', payUrl: null, phase: 'utr' } }), true), 'waiting');      // paid to our own UPI ID: no page to open again, and no second payment asked for
   assert.equal(lookOf(P({ open: true }), true), 'done'); assert.equal(lookOf(P({ open: true }), false), 'open');
 });

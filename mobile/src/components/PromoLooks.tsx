@@ -14,7 +14,7 @@ export function PromoLook({ look, frames, at, setAt, subs }: { /** lines for the
   const [held, setHeld] = useState(false);
   useEffect(() => { if (look !== 'story' || still || held || at >= n - 1) return; const t = setTimeout(() => setAt(at + 1), STORY_MS); return () => clearTimeout(t); }, [look, at, still, held, n]);
   const h = look === 'carousel' ? 220 : look === 'blink' ? 200 : 400;
-  const pic = (x: PromoFrame, live: boolean) => x.kind === 'video' ? <VideoClip uri={fullUrl(x.url, api)} h={h} active={live} edit={look === 'tall' || look === 'blink' ? subsEdit(subs) : undefined} />
+  const pic = (x: PromoFrame, live: boolean) => x.kind === 'video' ? <VideoClip uri={fullUrl(x.url, api)} h={h} active={live} localSound={live} ctlTop={n > 1 ? 34 : 14} edit={look === 'tall' || look === 'blink' ? subsEdit(subs) : undefined} />
     : <Image source={{ uri: fullUrl(x.url, api) }} style={{ width: '100%', height: h }} resizeMode="cover" accessible={!!x.alt} accessibilityLabel={x.alt || undefined} />;
   const words = (x: PromoFrame) => x.title || x.text ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: vsp(12), backgroundColor: 'rgba(0,0,0,0.82)' }}>
     {x.title ? <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: vfs(16) }}>{x.title}</Text> : null}{x.text ? <Text style={{ color: '#FFFFFF', fontSize: vfs(13), marginTop: 2 }}>{x.text}</Text> : null}</View> : null;
@@ -23,7 +23,7 @@ export function PromoLook({ look, frames, at, setAt, subs }: { /** lines for the
     {look === 'carousel' ? (w ? <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={e => setAt(Math.round(e.nativeEvent.contentOffset.x / w))}>
       {frames.map((x, i) => <View key={x.url + i} style={{ width: w, height: h }}>{pic(x, i === at)}{words(x)}</View>)}</ScrollView> : null)
       : <>{pic(f, true)}{words(f)}</>}
-    {look === 'story' ? <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, flexDirection: 'row' }}>
+    {look === 'story' ? <View style={{ position: 'absolute', top: f.kind === 'video' ? 80 : 0 /* the speaker stays free */, left: 0, right: 0, bottom: 0, flexDirection: 'row' }}>
       <Pressable style={{ flex: 1 }} onPress={() => step(-1)} onPressIn={() => setHeld(true)} onPressOut={() => setHeld(false)} accessibilityRole="button" accessibilityLabel={$t('app.components.PromoLooks.back', 'Previous page')} />
       <Pressable style={{ flex: 2 }} onPress={() => step(1)} onPressIn={() => setHeld(true)} onPressOut={() => setHeld(false)} accessibilityRole="button" accessibilityLabel={$t('app.components.PromoLooks.next', 'Next page')} /></View> : null}
     {n > 1 ? <View pointerEvents="none" style={{ position: 'absolute', top: 8, left: 8, right: 8, flexDirection: 'row', gap: 4, padding: vsp(5), borderRadius: 8, backgroundColor: 'rgba(0,0,0,0.6)' }}>

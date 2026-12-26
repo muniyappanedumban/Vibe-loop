@@ -312,6 +312,12 @@
     "index": true
   },
   {
+    "path": "/enterprise",
+    "title": "LoopVib for Enterprise",
+    "description": "One panel for a company with many brands and branches that runs ads on LoopVib: people with set roles, spending limits and the same ad rules.",
+    "index": true
+  },
+  {
     "path": "/partners",
     "title": "Partner with LoopVib",
     "description": "Colleges, shops, groups and NGOs: work with LoopVib on pages, events and community drives.",

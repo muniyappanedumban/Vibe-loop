@@ -1,6 +1,7 @@
 import { useOneSound } from '../lib/oneSound';
 import { vfs } from '../theme/tokens';
 import { AllAnswers } from '../components/StoryMore';
+import { StoryLine } from '../components/StoryLine';
 import { useSwitch } from '../lib/config';
 import { t as $t } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
@@ -21,6 +22,8 @@ import { TourSpot } from '../components/Tour';
 import { Icon } from '../components/Icon';
 import { Media } from '../components/Lens';
 import { VideoClip } from '../components/VideoClip';
+import { KeptSpeaker, SpeakerBtn } from '../components/SpeakerBtn';
+import { useFlickMuted } from '../lib/sound';
 import { CanvasText } from '../components/CanvasText';
 import { VibeMoji } from '../components/VibeMoji';
 import { MoodAvatar } from '../components/Signature';
@@ -45,21 +48,20 @@ import { Mo } from '../lib/motionKit';
 export const BlinkChain = withParams(BlinkChainScreen, ['id'], 'Story chain');
 function BlinkChainScreen({ navigation, route }: any) {
   const ins = useSafeAreaInsets(); const [chain, setChain] = useState<{ rootId: string; open: boolean; frames: any[] } | null>(null); const [err, setErr] = useState('');
-  const [i, setI] = useState(0); const [prog, setProg] = useState(0); const [held, setHeld] = useState(false); const allOn = useSwitch('storyAddYours'); const [grid, setGrid] = useState(true);
-  useEffect(() => { call<any>('GET', `/chains/${route?.params?.id}`).then(setChain).catch(e => setErr(e.message)); }, [route?.params?.id]);
-  useEffect(() => { setProg(0); }, [i]);
-  useEffect(() => { if (!chain || held || (allOn && grid)) return; const t = setInterval(() => setProg(p => p + 0.02), 100); return () => clearInterval(t); }, [chain, i, held]);
-  useEffect(() => { if (prog >= 1 && chain) (i < chain.frames.length - 1 ? setI(i + 1) : setProg(1)); }, [prog]);
-  if (err || !chain) return <Screen><Header title={$t("app.screens.Chains.blink_chain", "Blink Chain")} /><Text style={T.small}>{err || 'Loading…'}</Text></Screen>;
+  const [i, setI] = useState(0); const [ran, setRan] = useState(false); const [held, setHeld] = useState(false); const allOn = useSwitch('storyAddYours'); const [grid, setGrid] = useState(true);
+  const read = () => { setErr(''); call<any>('GET', `/chains/${route?.params?.id}`).then(setChain).catch(e => setErr(e.message)); };
+  useEffect(read, [route?.params?.id]);
+  useEffect(() => { setRan(false); }, [i]);
+  if (err || !chain) return <Screen><Header title={$t("app.screens.Chains.blink_chain", "Blink Chain")} /><LoadState loading={!err} err={err || null} onRetry={read} /></Screen>;
   if (allOn && grid) return <AllAnswers chain={chain} onPlay={n => { setI(n); setGrid(false); }} onAdd={() => navigation.navigate('NewPost', { mode: 'story', chainOf: chain.rootId })} />;
-  const f = chain.frames[i]; const last = i === chain.frames.length - 1 && prog >= 1;
+  const f = chain.frames[i]; const last = i === chain.frames.length - 1 && ran;
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
-      <View style={StyleSheet.absoluteFill}>{isVideoUrl(f.mediaUrl) ? <VideoClip key={f.id} uri={mediaUri(f.mediaUrl)!} lens={lensOf(f)} city={f.place} h={2000} /> : <Media uri={mediaUri(f.mediaUrl)} hue={f.hue} lens={lensOf(f)} city={f.place} h={2000} />}<CanvasText stickers={f.layers} base={30} play={!held} /></View>
+      <View style={StyleSheet.absoluteFill}>{isVideoUrl(f.mediaUrl) ? <VideoClip key={f.id} uri={mediaUri(f.mediaUrl)!} lens={lensOf(f)} city={f.place} h={2000} sound ownSpeaker={false} active={!held} /> : <Media uri={mediaUri(f.mediaUrl)} hue={f.hue} lens={lensOf(f)} city={f.place} h={2000} />}<CanvasText stickers={f.layers} base={30} play={!held} /></View>
       <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.next_blink", "Next Blink")} accessibilityActions={[{ name: 'previous', label: $t("app.screens.Social.previous_blink", "Previous Blink") }]} onAccessibilityAction={() => setI(Math.max(0, i - 1))} style={StyleSheet.absoluteFill} onPressIn={() => setHeld(true)} onPressOut={() => setHeld(false)} onLongPress={() => {}} delayLongPress={250}
         onPress={e => { const x = (e.nativeEvent as any).locationX ?? 300; x < 120 ? setI(Math.max(0, i - 1)) : i < chain.frames.length - 1 ? setI(i + 1) : navigation.goBack(); }} />
       <View style={{ position: 'absolute', top: ins.top + 8, left: 12, right: 12 }} pointerEvents="box-none">
-        <View style={{ flexDirection: 'row', gap: 3 }}>{chain.frames.map((_, j) => <View key={j} style={st.progBg}><View style={[st.progFg, { width: `${j < i ? 100 : j === i ? Math.min(100, prog * 100) : 0}%` }]} /></View>)}</View>
+        <View style={{ flexDirection: 'row', gap: 3 }}>{chain.frames.map((_, j) => <View key={j} style={st.progBg}>{j === i ? <StoryLine id={i} runs={!held} part={() => 0.02} onEnd={() => (i < chain.frames.length - 1 ? setI(i + 1) : setRan(true))} full={last} style={st.progFg} /> : j < i ? <View style={[st.progFg, { width: '100%' }]} /> : null}</View>)}</View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 }}>
           <MoodAvatar userId={f.user?.id} name={f.user?.name ?? 'You'} hue={f.user?.hue} size={36} uri={f.user?.avatar} />
           <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700' }} numberOfLines={1}>{f.by === 'me' ? 'You' : f.user?.name}</Text>
@@ -67,6 +69,7 @@ function BlinkChainScreen({ navigation, route }: any) {
           <IconBtn dark name="close" label={$t("app.screens.Chains.close", "Close")} size={38} onPress={() => navigation.goBack()} />
         </View>
       </View>
+      {isVideoUrl(f.mediaUrl) ? <KeptSpeaker style={{ position: 'absolute', right: 9, top: ins.top + 72 }} /> : null}
       <View style={st.center} pointerEvents="none"><Text style={st.text}>{f.text}</Text></View>
       {chain.open ? <View style={[st.bottom, { bottom: ins.bottom + 24 }]}>
         <Btn title={last ? 'Add your frame to the chain' : 'Add your frame'} icon="plus" onPress={() => navigation.navigate('NewPost', { mode: 'story', chainOf: chain.rootId })} />
@@ -145,7 +148,7 @@ export const SyncedVideo = React.forwardRef(function SyncedVideo({ uri, initial,
   const player = useVideoPlayer(clipSource(uri), (p: any) => { p.loop = false; p.currentTime = initial?.pos ?? 0; if (initial?.playing) p.play(); }); useOneSound(player);   // one sound app-wide, stops behind other screens
   const talking = useLines(s => s.lines.length > 0); const tap = useRef(0);
   useEffect(() => { try { player.volume = talking ? 0.35 : 1; } catch {} }, [talking, player]);      // the video goes quieter while people talk
-  useEffect(() => { try { player.muted = !!muted; } catch {} }, [muted, player]);
+  const [kept, setKept] = useFlickMuted(); const quiet = small ? !!muted : kept; useEffect(() => { try { player.muted = quiet; } catch {} }, [quiet, player]);      // the same choice on the page and in the small window
   const follow = () => {
     const want = partyPos(base.current, Date.now(), player.duration); const drift = Math.abs((player.currentTime ?? 0) - want);
     if (drift > 1.2) player.currentTime = want;  // only jump when we're noticeably out of sync
@@ -178,7 +181,7 @@ export const SyncedVideo = React.forwardRef(function SyncedVideo({ uri, initial,
   return (
     <View>
       <Pressable accessibilityRole="button" onPress={touch} accessibilityLabel={own.tapPause && steer ? $t('app.screens.Chains.double_tap_pause', 'Double tap the video to pause it for everyone') : $t('app.screens.Chains.double_tap', 'Double tap the video to react')} style={{ backgroundColor: '#000', borderRadius: R.lg, overflow: 'hidden' }}><VideoView player={player} pointerEvents="none" style={{ width: '100%', height: compact ? 300 : 400 }} contentFit="contain" nativeControls={false} />
-        {shown ? <View pointerEvents="none" style={{ position: 'absolute', left: S.sm, top: S.sm, backgroundColor: 'rgba(0,0,0,.6)', borderRadius: R.sm, paddingHorizontal: S.sm, paddingVertical: S.xs }}><Text style={{ color: '#fff', fontSize: vfs(12), fontWeight: '700' }}>{`${look.ok ? $t('app.screens.Chains.in_step', 'In step') : $t('app.screens.Chains.catching_up', 'Catching up')} · ${clock(look.pos)}`}</Text></View> : null}</Pressable>
+        {shown ? <View pointerEvents="none" style={{ position: 'absolute', left: S.sm, top: S.sm, backgroundColor: 'rgba(0,0,0,.6)', borderRadius: R.sm, paddingHorizontal: S.sm, paddingVertical: S.xs }}><Text style={{ color: '#fff', fontSize: vfs(12), fontWeight: '700' }}>{`${look.ok ? $t('app.screens.Chains.in_step', 'In step') : $t('app.screens.Chains.catching_up', 'Catching up')} · ${clock(look.pos)}`}</Text></View> : null}</Pressable><SpeakerBtn muted={quiet} onPress={() => setKept(!quiet)} style={{ position: 'absolute', right: 4, top: 4 }} />
       {steer ? hides && !shown ? null : <View style={hides ? { position: 'absolute', left: 0, right: 0, bottom: 14, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 18 } : { flexDirection: 'row', justifyContent: 'center', gap: 18, marginTop: 12 }} pointerEvents="box-none">
         <IconBtn dark={hides} name="undo" label={$t("app.screens.Chains.back_10_seconds", "Back 10 seconds")} onPress={() => { setBars(true); jump(-10); }} />
         <IconBtn dark={hides} name={look.playing ? 'pause' : 'play'} label={$t("app.screens.Chains.play_or_pause_for_everyone", "Play or pause for everyone")} size={56} onPress={toggle} />

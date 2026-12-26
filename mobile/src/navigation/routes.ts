@@ -440,6 +440,8 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'DeletedPosts', folder: '31j-recently-deleted' },
   { name: 'LinksOpened', folder: '31l-links-i-opened' },
   { name: 'NewParts', folder: '31k-new-features' },
+  { name: 'WhatsNew', folder: '31l-whats-new' },
+  { name: 'LinkGone', folder: '31m-link-gone' },
   { name: 'AllFiles', folder: '64z-all-chat-files' },
   { name: 'MyTrust', folder: '31a-my-trust' },
   { name: 'DriverDay', folder: '31m-driver-day' },

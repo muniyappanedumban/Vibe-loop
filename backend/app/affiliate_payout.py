@@ -50,6 +50,11 @@ def _reason(b: dict) -> str:
 
 
 # ---------------------------------------------------------------- settling
+def _book(db: Session, creator_id: str, net: int, key: str) -> None:
+    """The journal side (vl5 26 Dec: credits reached the creator ledger only): a marketing cost owed to the creator; a reversal undoes it."""
+    from . import journal
+    journal.post(db, "affiliate", [("creator_rewards", None, net), ("creator_payable", creator_id, -net)], idem=f"jr:{key}", ref=creator_id, memo="affiliate commission" if net > 0 else "affiliate commission reversed")
+
 def settle(db: Session, now: int | None = None) -> dict:
     """Credit what is due and reverse what was refunded. Safe to run again: every line has its own idempotency key."""
     from .creator_affiliate import cfg as aff_cfg
@@ -72,7 +77,8 @@ def settle(db: Session, now: int | None = None) -> dict:
         refunded = part.state == "came_back" or (o.pay_order_id and db.scalar(select(RF.id).where(RF.order_id == o.pay_order_id, RF.status == "processed").limit(1)))
         if done:
             if refunded and L._add(db, account="creator", creator_id=done.creator_id, kind="aff_reverse", order_id=done.order_id, gross=-done.gross, net=-done.net,
-                                   status="available", idem=f"aff:rev:{ln.id}", note=f"Refund of affiliate line {ln.id}"[:200], available_at=now): out["reversed"] += 1
+                                   status="available", idem=f"aff:rev:{ln.id}", note=f"Refund of affiliate line {ln.id}"[:200], available_at=now):
+                out["reversed"] += 1; _book(db, done.creator_id, -done.net, f"aff:rev:{ln.id}")
             continue
         if refunded: continue
         item = db.get(SI, ln.product_id); days = 0 if ln.no_return else int((getattr(item, "return_days", None) if item else None) or c["returnDays"])
@@ -82,7 +88,8 @@ def settle(db: Session, now: int | None = None) -> dict:
         if net <= 0: continue
         status = "held" if c["holdNew"] or L.held(db, link["by"]) else "available"
         if L._add(db, account="creator", creator_id=link["by"], kind="affiliate", order_id=o.pay_order_id, gross=gross, commission=0, net=net, status=status,
-                  idem=key, note=f"Affiliate link {link.get('code', '')} · {ln.name}"[:200], available_at=now): out["credited"] += 1
+                  idem=key, note=f"Affiliate link {link.get('code', '')} · {ln.name}"[:200], available_at=now):
+            out["credited"] += 1; _book(db, link["by"], net, key)
     db.commit(); return out
 
 def settle_job(db: Session) -> dict | None:

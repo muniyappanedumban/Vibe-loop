@@ -12,7 +12,7 @@ from .security import current_user, current_sid
 router = APIRouter()
 def on(db, area, p=1): return CAT.enabled(CAT.state(db), CAT.item_id(27, area, p), "hush") or CAT.enabled(CAT.state(db), CAT.item_id(27, area, p), "glow")
 def need(db, area, p=1):
-    if not on(db, area, p): raise HTTPException(403, f"Feature {CAT.item_id(27, area, p)} is turned off")
+    if not on(db, area, p): raise CAT.off(CAT.item_id(27, area, p))
 TRUSTED = 8
 def trusted_devices(u) -> list: return trusted(u)
 def trusted(u) -> list: return list(copy.deepcopy((u.settings or {}).get("trustedDevices") or []))

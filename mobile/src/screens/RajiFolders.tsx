@@ -10,6 +10,8 @@ import { C, S, T } from '../theme/tokens';
 import { call } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { confirm } from '../lib/dialog';
+import { heldText, holdText } from '../lib/keepText';
+import { heldPage } from '../lib/keepTextRule';
 import { dateTime } from '../lib/locale';
 import { uploadMedia } from '../lib/uploads';
 import { placeOf, type Thing } from '../lib/rajiFolders';
@@ -63,10 +65,11 @@ function OneFolder({ id, navigation }: { id: string; navigation: any }) {
 
 function OnePage({ id }: { id: string }) {
   const [p, setP] = useState<Page | null>(null), [err, setErr] = useState<string | null>(null), [title, setTitle] = useState(''), [body, setBody] = useState(''), [busy, setBusy] = useState(false), [old, setOld] = useState<{ version: number; at: number; title: string; body: string } | null>(null), [list, setList] = useState(false); const { toast, show } = useToast();
-  const take = (x: Page) => { setP(x); setTitle(x.title); setBody(x.body); setOld(null); }; const load = () => { setErr(null); call<Page>('GET', `/raji/pages/${id}`).then(take, e => setErr(say(e))); }; useEffect(load, [id]);
+  const take = (x: Page) => { setP(x); setTitle(x.title); setBody(x.body); setOld(null); }; const drop = useRef<() => void>(() => {}); const HELD = `raji.page.${id}`;
+  const load = () => { setErr(null); call<Page>('GET', `/raji/pages/${id}`).then(async x => { take(x); const h = await heldText(HELD); drop.current = h.drop; const mine = heldPage(h.t, x); if (mine) { setTitle(mine.title); setBody(mine.body); show(w('back_again', 'Your words from last time are back. Tap Save to keep them.')); } else if (h.t) h.drop(); }, e => setErr(say(e))); }; useEffect(load, [id]);
   const now = useRef({ p, title, body }); now.current = { p, title, body }; const changed = !!p && (p.title !== title.trim() || p.body !== body);
-  useEffect(() => () => { const n = now.current; if (n.p && (n.p.title !== n.title.trim() || n.p.body !== n.body)) call('PUT', `/raji/pages/${id}`, { title: n.title, body: n.body, baseVersion: n.p.version }).catch(() => {}); }, [id]);      // leaving the page keeps what was written
-  const run = async (f: () => Promise<Page>, done: string) => { if (busy) return; setBusy(true); try { take(await f()); show(done); } catch (e) { show(say(e), 'err'); } finally { setBusy(false); } };
+  useEffect(() => () => { const n = now.current; if (n.p && (n.p.title !== n.title.trim() || n.p.body !== n.body)) call('PUT', `/raji/pages/${id}`, { title: n.title, body: n.body, baseVersion: n.p.version }).then(holdText(HELD, JSON.stringify({ title: n.title, body: n.body }))).catch(() => {}); }, [id]);      // leaving the page keeps what was written; without internet it stays on the phone and is back next time
+  const run = async (f: () => Promise<Page>, done: string) => { if (busy) return; setBusy(true); try { take(await f()); drop.current(); show(done); } catch (e) { show(say(e), 'err'); } finally { setBusy(false); } };
   if (!p) return <Screen><Header title={w('a_page', 'Page')} /><LoadState loading={!err} err={err} onRetry={load} /></Screen>;
   return <View style={{ flex: 1 }}><Screen><Header title={title.trim() || w('a_page', 'Page')} sub={changed ? w('not_saved', 'Not saved yet') : w('saved_at', 'Saved {t}').replace('{t}', dateTime(p.at))} right={<Btn small title={w('save', 'Save')} disabled={busy || !changed} onPress={() => run(() => call<Page>('PUT', `/raji/pages/${id}`, { title, body, baseVersion: p.version }), w('saved', 'Saved'))} />} />
     <Card><Field label={w('heading', 'Title')} value={title} onChangeText={setTitle} maxLength={120} /><Field label={w('text', 'Text')} value={body} onChangeText={setBody} multiline maxLength={20000} style={{ minHeight: 220, textAlignVertical: 'top' }} /></Card>

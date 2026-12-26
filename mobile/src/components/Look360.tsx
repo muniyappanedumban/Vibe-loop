@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { MoModal } from '../lib/motion';
 import { Side, isFullTurn, useTravelOn } from '../lib/travel';
+import { Glyph } from './Glyph';
 
 type Kind = 'image' | 'video';
 const WEB = Platform.OS === 'web';
@@ -42,19 +43,19 @@ export function Around({ uri, kind, onClose }: { uri: string; kind: Kind; onClos
     onPanResponderGrant: () => { from.current = now.current; }, onPanResponderMove: (_, g) => turn(from.current.yaw - g.dx * 0.2 / z.current, from.current.pitch + g.dy * 0.2 / z.current) }), []);
   const step = (d: number) => turn(now.current.yaw + d, now.current.pitch);
   const props = { uri, yaw: at.yaw, pitch: at.pitch, zoom, W, H };
-  if (sphereOn && !WEB && kind === 'image') return <View style={{ flex: 1, backgroundColor: '#000' }}><Sphere360 uri={uri} /><Pressable onPress={onClose} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close" style={{ position: 'absolute', top: ins.top + 12, right: 16, padding: vsp(10), borderRadius: 20, backgroundColor: 'rgba(0,0,0,.5)' }}><Text style={{ color: '#fff', fontWeight: '700' }}>✕</Text></Pressable></View>;   // features.view360Sphere: the real sphere on phones
+  if (sphereOn && !WEB && kind === 'image') return <View style={{ flex: 1, backgroundColor: '#000' }}><Sphere360 uri={uri} /><Pressable onPress={onClose} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close" style={{ position: 'absolute', top: ins.top + 12, right: 16, padding: vsp(10), borderRadius: 20, backgroundColor: 'rgba(0,0,0,.5)' }}><Glyph t="close" style={{ color: '#fff' }} /></Pressable></View>;   // features.view360Sphere: the real sphere on phones
   return <View style={{ flex: 1, backgroundColor: '#000' }}>
     <View style={[StyleSheet.absoluteFill, WEB ? ({ cursor: 'grab', touchAction: 'none' } as any) : null]} {...pan.panHandlers} accessible accessibilityRole="adjustable" accessibilityLabel="360 degree view. Drag to look around"
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]} onAccessibilityAction={e => step(e.nativeEvent.actionName === 'increment' ? 30 : -30)}>
       {!flat ? <Sphere {...props} kind={kind} onFail={() => setFlat(true)} /> : kind === 'image' ? <Strip {...props} /> : <VideoStrip {...props} />}
     </View>
-    <View style={[st.row, { top: ins.top + 10 }]} pointerEvents="box-none"><B t="✕" label={$t("app.components.Look360.close", "Close")} on={onClose} /><Text style={st.hint}>{$t("app.components.Look360.drag_to_look_around", "Drag to look around")}</Text></View>
+    <View style={[st.row, { top: ins.top + 10 }]} pointerEvents="box-none"><B t="close" label={$t("app.components.Look360.close", "Close")} on={onClose} /><Text style={st.hint}>{$t("app.components.Look360.drag_to_look_around", "Drag to look around")}</Text></View>
     <View style={[st.row, { bottom: ins.bottom + 24, justifyContent: 'center' }]} pointerEvents="box-none">
-      <B t="‹" label={$t("app.components.Look360.turn_left", "Turn left")} on={() => step(-30)} /><B t="−" label={$t("app.components.Look360.zoom_out", "Zoom out")} on={() => setZoom(v => Math.max(1, v - 0.5))} /><B t="+" label={$t("app.components.Look360.zoom_in", "Zoom in")} on={() => setZoom(v => Math.min(3, v + 0.5))} /><B t="›" label={$t("app.components.Look360.turn_right", "Turn right")} on={() => step(30)} />
+      <B t="back" label={$t("app.components.Look360.turn_left", "Turn left")} on={() => step(-30)} /><B t="minus" label={$t("app.components.Look360.zoom_out", "Zoom out")} on={() => setZoom(v => Math.max(1, v - 0.5))} /><B t="plus" label={$t("app.components.Look360.zoom_in", "Zoom in")} on={() => setZoom(v => Math.min(3, v + 0.5))} /><B t="chevron" label={$t("app.components.Look360.turn_right", "Turn right")} on={() => step(30)} />
     </View>
   </View>;
 }
-const B = ({ t, label, on }: { t: string; label: string; on: () => void }) => <Pressable onPress={on} accessibilityRole="button" accessibilityLabel={label} style={st.b}><Text style={st.bt}>{t}</Text></Pressable>;
+const B = ({ t, label, on }: { t: string; label: string; on: () => void }) => <Pressable onPress={on} accessibilityRole="button" accessibilityLabel={label} style={st.b}><Glyph t={t} style={st.bt} /></Pressable>;
 
 type P = { uri: string; yaw: number; pitch: number; zoom: number; W: number; H: number };
 const size = ({ H, zoom }: P) => { const h = H * 1.4 * zoom; return { h, w: h * 2 }; };

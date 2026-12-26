@@ -8,14 +8,15 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 import { call, online, useSession } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
-import { Screen, Header, Card, Chip, Row, useToast } from '../components/UI';
+import { Screen, Header, Card, Chip, Row, useToast, KeptReset, IconBtn } from '../components/UI';
+import { useKept } from '../lib/recovery';
 import { C, S, T } from '../theme/tokens';
 import { resultRoute } from '../lib/searchRoute';
 import { useSkyline } from '../theme/skylineHooks';
 import { searchLook } from '../lib/searchSkyline';
 import { Icon } from '../components/Icon';
-import { clearRecent, loadRecent, saveRecent } from '../lib/recentSearches';
-import { withRecent } from '../lib/recentSearchList';
+import { clearRecent, loadRecent, removeRecent, saveRecent } from '../lib/recentSearches';
+import { noResultHelp, withRecent } from '../lib/recentSearchList';
 
 const K = 'app.screens.SearchAll.';
 const TITLES: Record<string, string> = {
@@ -45,11 +46,15 @@ function label(c: string, x: any): { title: string; sub?: string } {
 export function SearchAll({ navigation, route }: any) {
   const on = useConfig(s => (s.cfg.features as any).unifiedSearch === true);
   const feats = useConfig(s => s.cfg.features as Record<string, unknown>);
-  const tabs = TABS.filter(x => (!x.flag || feats?.[x.flag] === true) && (glowShown() || !['posts', 'videos', 'hashtags', 'audio'].includes(x.key))); const [tabPick, setTab] = useState(String(route?.params?.tab ?? 'all'));
+  const tabs = TABS.filter(x => (!x.flag || feats?.[x.flag] === true) && (glowShown() || !['posts', 'videos', 'hashtags', 'audio'].includes(x.key))); 
+  // UX lane 1 kept place (keptPlace, OFF): the words and the tab stay when the person comes back; a link that asked for a tab or a profile starts fresh
+  const place = route?.params?.tab || route?.params?.author ? null : 'SearchAll'; const kv = useKept(place, { q: '', tab: String(route?.params?.tab ?? 'all') });
+  const tabPick = kv.view.tab; const setTab = (t: string) => kv.set({ tab: t });
   // from a profile: only that person's posts (the server keeps to its own visibility rules); the chip clears it
   const [author, setAuthor] = useState(String(route?.params?.author ?? '')); const authorName = route?.params?.authorName;
   const tab = tabs.some(x => x.key === tabPick) ? tabPick : 'all';
-  const [q, setQ] = useState(''); const [priv, setPriv] = useState(false); const [d, setD] = useState<Answer | null>(null); const [err, setErr] = useState('');
+  // a private search is never written down
+  const q = kv.view.q; const setQ = (x: string) => kv.set({ q: x }, !priv); const [priv, setPriv] = useState(false); const [d, setD] = useState<Answer | null>(null); const [err, setErr] = useState('');
   const { toast, show } = useToast();
   // R187 §3: recent searches on this device (never a private search), a retry after an error, suggestions while typing
   const account = useSession(x => x.activeId);
@@ -84,6 +89,9 @@ export function SearchAll({ navigation, route }: any) {
   const loadHome = () => { if (!on || !online()) return;
     call<{ q: string }[]>('GET', '/search/trending?limit=8').then(setTrend).catch(() => setTrend([])); };
   useEffect(loadHome, [on]);
+  const oneOff = useConfig(s => (s.cfg.features as any).searchRecentRemove === true);   // R72's remove-one switch, now here too
+  const noneHelp = useConfig(s => (s.cfg.features as any).searchNoneHelp === true);   // UX lane 1: a search with no results offers other words
+  const dropOne = (r: string) => { setMine(removeRecent(account, mine, r)); call('DELETE', `/me/search-history?q=${encodeURIComponent(r)}&module=all`).catch(() => {}); };
   const clearAll = () => { setMine([]); clearRecent(account);
     call('DELETE', '/me/search-history?module=all').then(() => show($t(K + 'cleared', 'Search history cleared'))).catch(e => show(e.message, 'err')); };
   const report = (r: { targetType: string; targetId: string }) => call('POST', '/speakup', { category: 'other', targetType: r.targetType, targetId: r.targetId, details: 'Reported from search' })
@@ -92,28 +100,29 @@ export function SearchAll({ navigation, route }: any) {
   if (!on) return <Screen><Header title={$t(K + 'title', 'Search')} /><Text style={T.small}>{$t(K + 'off', 'Not available yet.')}</Text></Screen>;
   const cats = d ? Object.keys(d.results).filter(c => d.results[c]?.length) : [];
   return (
-    <View style={{ flex: 1 }}><Screen>
+    <View style={{ flex: 1 }}><Screen keep={place ?? undefined}>
       <SkyTop title={$t(K + 'title', 'Search')} />
+      <KeptReset show={kv.changed} onPress={kv.reset} style={{ marginTop: -8 }} />
       <View style={sk ? sk.bar : undefined}>{sk ? <Icon name="search" size={18} color={sk.icon} /> : null}
       <TextInput value={q} onChangeText={setQ} onSubmitEditing={() => remember(q)} returnKeyType="search" placeholder={$t(K + 'placeholder', 'Search people, places, food, jobs…')} placeholderTextColor={C.inkSoft}
         accessibilityLabel={$t(K + 'title', 'Search')} style={sk ? sk.input : { borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: S.md, color: C.ink, marginBottom: S.md }} /></View>
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}>
-        <Chip label={$t(K + 'private', 'Private search')} active={priv} onPress={() => setPriv(!priv)} />
+        <Chip label={$t(K + 'private', 'Private search')} active={priv} onPress={() => { const p = !priv; setPriv(p); if (p) kv.set({ q }, false); }} />
         {feats.rji === true && feats.rjiEverywhere === true ? <Chip label={$t(K + 'ask_rji', 'Ask RAJI')} onPress={() => navigation.navigate('RjiSupport', { screen: 'Search', q: q.trim() || undefined })} /> : null}
       </View>
-      {author ? <View style={{ flexDirection: 'row', marginBottom: S.md }}><Chip active label={`${$t(K + 'only', 'Only')} ${authorName ?? $t(K + 'this_profile', 'this profile')} ✕`} onPress={() => setAuthor('')} /></View> : null}
+      {author ? <View style={{ flexDirection: 'row', marginBottom: S.md }}><Chip active icon="close" label={`${$t(K + 'only', 'Only')} ${authorName ?? $t(K + 'this_profile', 'this profile')}`} onPress={() => setAuthor('')} /></View> : null}
       {tabs.length > 1 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>
         {tabs.map(x => <Chip key={x.key} label={$t(K + 'tab_' + x.key, x.label)} active={tab === x.key} onPress={() => setTab(x.key)} />)}</View> : null}
       {q.trim() && !online() ? <Card style={{ marginBottom: S.md }}><Text style={T.body}>{$t(K + 'offline', "You're offline. Search needs a connection.")}</Text></Card> : null}
       {err ? <Card style={{ marginBottom: S.md }}><Text style={T.small}>{err}</Text><Chip label={$t(K + 'retry', 'Try again')} onPress={() => { setErr(''); setTries(n => n + 1); }} /></Card> : null}
-      {q.trim() && sugg.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{sugg.map(x => <Chip key={'s' + x.kind + x.text} label={x.text} onPress={() => setQ(x.text)} />)}</View> : null}
+      {q.trim() && sugg.length && !(noneHelp && d && !cats.length) ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{sugg.map(x => <Chip key={'s' + x.kind + x.text} label={x.text} onPress={() => setQ(x.text)} />)}</View> : null}
       {!q.trim() && mine.length ? <Card style={sk ? sk.card : { marginBottom: S.md }}><Text style={sk ? sk.title : [T.h3, { marginBottom: 6 }]}>{$t(K + 'recent', 'Recent searches')}</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{mine.map(r => <Chip key={'r' + r} label={r} onPress={() => setQ(r)} />)}</View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{mine.map(r => oneOff ? <View key={'r' + r} style={{ flexDirection: 'row', alignItems: 'center' }}><Chip label={r} onPress={() => setQ(r)} /><IconBtn name="close" size={32} label={$t('app.screens.Connect.remove_recent', 'Remove {q} from recent searches').replace('{q}', r)} onPress={() => dropOne(r)} /></View> : <Chip key={'r' + r} label={r} onPress={() => setQ(r)} />)}</View>
         <Chip label={$t(K + 'clear', 'Clear history')} onPress={clearAll} /></Card> : null}
       {!q.trim() && trend.length ? <Card style={sk ? sk.card : { marginBottom: S.md }}><Text style={sk ? sk.title : [T.h3, { marginBottom: 6 }]}>{$t(K + 'trending', 'Trending')}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{trend.map(r => <Chip key={'t' + r.q} label={r.q} onPress={() => setQ(r.q)} />)}</View></Card> : null}
       {!q.trim() && !priv ? <PromoSlot placement="search" /> : null}
-      {d && !cats.length ? <Card><Text style={T.body}>{$t(K + 'none', 'Nothing found. Try other words.')}</Text></Card> : null}
+      {d && !cats.length ? noneHelp ? <NoneHelp q={d.q} sugg={sugg} trend={trend} pick={setQ} sk={sk} /> : <Card><Text style={T.body}>{$t(K + 'none', 'Nothing found. Try other words.')}</Text></Card> : null}
       {cats.map(c => <Card key={c} style={sk ? sk.card : { marginBottom: S.md }}>
         <Text style={sk ? sk.title : [T.h3, { marginBottom: 6 }]}>{$t(K + c, TITLES[c] ?? c)}</Text>
         {[...d!.results[c], ...(extra[c]?.items ?? [])].filter(x => !(c === 'creators' && tab === 'all' && (d!.results.people ?? []).some((p: any) => p.id === x.id))).map((x, i) => { const l = label(c, x); const to = resultRoute(c, x, feats); return <Row key={`${c}${x.id ?? i}`} title={l.title} sub={l.sub}
@@ -124,4 +133,16 @@ export function SearchAll({ navigation, route }: any) {
       {d?.failed?.length ? <Text style={T.small}>{$t(K + 'failed', 'Some kinds of results could not be searched just now.')}</Text> : null}
     </Screen>{toast}</View>
   );
+}
+
+/** UX lane 1 (searchNoneHelp, OFF): no results, so other words to try: fewer words, close names and what many look for today. */
+function NoneHelp({ q, sugg, trend, pick, sk }: { q: string; sugg: { kind: string; text: string }[]; trend: { q: string }[]; pick: (x: string) => void; sk: any }) {
+  const h = noResultHelp(q, sugg, trend); const row = (xs: string[], key: string) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>{xs.map(x => <Chip key={key + x} label={x} onPress={() => pick(x)} />)}</View>;
+  return <Card style={sk ? sk.card : { marginBottom: S.md }}>
+    <Text accessibilityRole="header" style={sk ? sk.title : T.h3}>{$t(K + 'none_for', 'Nothing found for “{q}”').replace('{q}', q)}</Text>
+    {h.fewer ? <><Text style={[T.small, { marginTop: 10 }]}>{$t(K + 'try_fewer', 'Try fewer words')}</Text>{row([h.fewer], 'f')}</> : null}
+    {h.close.length ? <><Text style={[T.small, { marginTop: 10 }]}>{$t(K + 'close_names', 'Did you mean')}</Text>{row(h.close, 'c')}</> : null}
+    {h.popular.length ? <><Text style={[T.small, { marginTop: 10 }]}>{$t(K + 'popular_now', 'Popular right now')}</Text>{row(h.popular, 'p')}</> : null}
+    {!h.fewer && !h.close.length && !h.popular.length ? <Text style={[T.small, { marginTop: 6 }]}>{$t(K + 'check_spelling', 'Check the spelling, or try other words.')}</Text> : null}
+  </Card>;
 }

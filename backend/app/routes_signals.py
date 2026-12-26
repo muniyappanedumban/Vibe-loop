@@ -11,7 +11,7 @@ Admin: GET /admin/signals/summary?days=7 (analytics.read): totals, avg watch, co
 import datetime as dt
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import select, func, update
+from sqlalchemy import select, func, or_, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 from .db import get_db
@@ -19,6 +19,7 @@ from . import models as M
 from .models_signals import PostView
 from .security import current_user
 from .perms import perm
+from .ranking import STAY_MS
 from .ratelimit import client_ip
 
 router = APIRouter()
@@ -95,21 +96,25 @@ def summary(days: int = Query(7, ge=1, le=90), _: M.User = Depends(perm("analyti
     from .activity import IST
     since = (dt.datetime.now(IST) - dt.timedelta(days=days - 1)).strftime("%Y-%m-%d")      # India days, as _today
     w = PostView.day >= since
-    views, viewers, watch, done = db.execute(select(func.count(), func.count(func.distinct(PostView.viewer_id)),
+    stay = func.count().filter(or_(PostView.watch_ms >= STAY_MS, PostView.completed))
+    views, viewers, watch, done, stayed = db.execute(select(func.count(), func.count(func.distinct(PostView.viewer_id)),
                                                     func.coalesce(func.sum(PostView.watch_ms), 0),
-                                                    func.count().filter(PostView.completed)).where(w)).one()
+                                                    func.count().filter(PostView.completed), stay).where(w)).one()
+    before = (dt.datetime.now(IST) - dt.timedelta(days=2 * days - 1)).strftime("%Y-%m-%d")      # as many days before these, to see whether a change of the feed helped
+    n0, s0 = db.execute(select(func.count(), stay).where(PostView.day >= before, PostView.day < since)).one()
     by_day = [{"day": d, "views": n, "watchMs": int(ms)} for d, n, ms in
               db.execute(select(PostView.day, func.count(), func.coalesce(func.sum(PostView.watch_ms), 0)).where(w)
                          .group_by(PostView.day).order_by(PostView.day)).all()]
-    top = db.execute(select(PostView.post_id, func.count().label("n"), func.avg(PostView.watch_ms), func.count().filter(PostView.completed))
+    top = db.execute(select(PostView.post_id, func.count().label("n"), func.avg(PostView.watch_ms), func.count().filter(PostView.completed), stay)
                      .where(w).group_by(PostView.post_id).order_by(func.count().desc()).limit(20)).all()
     meta = {p.id: p for p in db.scalars(select(M.Post).where(M.Post.id.in_([t[0] for t in top]))).all()} if top else {}
     return {"days": days, "views": views, "viewers": viewers, "watchMs": int(watch),
             "avgWatchMs": int(watch / views) if views else None, "completionRate": round(done / views, 4) if views else None,
+            "stayedRate": round(stayed / views, 4) if views else None, "stayedBefore": round(s0 / n0, 4) if n0 else None,      # stayed past the first 3 seconds, or to the end
             "byDay": by_day,
-            "top": [{"postId": pid, "views": n, "avgWatchMs": int(avg or 0), "completionRate": round(c / n, 4) if n else None,
+            "top": [{"postId": pid, "views": n, "avgWatchMs": int(avg or 0), "completionRate": round(c / n, 4) if n else None, "stayedRate": round(s / n, 4) if n else None,
                      "authorId": meta[pid].author_id if pid in meta else None,
-                     "text": ((meta[pid].text or "")[:80] if pid in meta and meta[pid].audience == "public" else "")} for pid, n, avg, c in top]}
+                     "text": ((meta[pid].text or "")[:80] if pid in meta and meta[pid].audience == "public" else "")} for pid, n, avg, c, s in top]}
 
 
 # EM-14-009 Recall: "recently viewed" — your own view history (post_views is already kept per viewer and day, and

@@ -7,7 +7,7 @@ import { useStyles } from '../theme/useStyles';
 import { picture } from '../lib/picture';
 import { clipSource, showUrl } from '../lib/showUrl';
 import { t as $t } from '../lib/config';
-import { MoModal, useMotion } from '../lib/motion';
+import { MoModal, reduceMotion, useMotion } from '../lib/motion';
 import { useConfig } from '../lib/config';
 import { DUR } from '../theme/motionTokens';
 import React, { useState } from 'react';
@@ -20,7 +20,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChatIcon } from './ChatIcon';
 import { CC } from './theme';
 import { useCovered } from '../components/VaultGate';
-import { ensurePlaybackMode } from '../lib/sound';
+import { ensurePlaybackMode, startsMuted, useFlickMuted } from '../lib/sound';
+import { SpeakerBtn } from '../components/SpeakerBtn';
 import { trimOf, correct, nextLook } from '../lib/trim';
 import { usePlayerSwitches } from '../lib/playerSwitches';
 import { untouched } from '../lib/travel';
@@ -48,18 +49,19 @@ function InlineVideo({ uri, h, onError }: { uri: string; h: number; onError?: ()
 export function RoundVideo({ att, onBroken }: { att: { url: string | null; durationSec?: number }; onBroken?: () => Promise<unknown> | void }) {
   const D = 190, uri = absUrl(att.url); const [on, setOn] = useState(false), [bad, setBad] = useState(false); const back = React.useRef(onBroken); back.current = onBroken;
   const player = useVideoPlayer(clipSource(uri), p => { p.loop = false; p.muted = false; }); useOneSound(player);   // one sound app-wide, stops behind other screens
+  const [muted, setMuted] = useFlickMuted(); React.useEffect(() => { try { player.muted = muted; } catch {} }, [player, muted]);
   React.useEffect(() => { setBad(false); setOn(false); const subs: any[] = []; try { subs.push(player.addListener('playToEnd', () => { setOn(false); try { player.currentTime = 0; } catch {} }), player.addListener('statusChange', (e: any) => { if (e?.status === 'error') setBad(true); })); } catch {} return () => { subs.forEach(s => { try { s.remove(); } catch {} }); }; }, [player]);
   const tap = async () => {
     if (bad) { await back.current?.(); setBad(false); return; }
     if (on) { try { player.pause(); } catch {} setOn(false); return; }
     await ensurePlaybackMode(); safePlay(player); setOn(true);
   };
-  return <Pressable onPress={tap} accessibilityRole="button" accessibilityLabel={bad ? $t('app.chat.media.round_again', 'Couldn’t load. Tap to try again') : on ? $t('app.chat.media.round_stop', 'Stop the video message') : $t('app.chat.media.round_play', 'Play the video message')}
+  return <View style={{ width: D, height: D }}><Pressable onPress={tap} accessibilityRole="button" accessibilityLabel={bad ? $t('app.chat.media.round_again', 'Couldn’t load. Tap to try again') : on ? $t('app.chat.media.round_stop', 'Stop the video message') : $t('app.chat.media.round_play', 'Play the video message')}
     style={{ width: D, height: D, borderRadius: D / 2, overflow: 'hidden', borderWidth: 3, borderColor: CC.teal, backgroundColor: '#14161c', alignItems: 'center', justifyContent: 'center' }}>
     {uri && !bad ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} /></View> : null}
     {bad ? <Text style={{ color: '#fff', fontWeight: '700', textAlign: 'center', paddingHorizontal: vsp(20) }}>{$t('app.chat.media.round_again', 'Couldn’t load. Tap to try again')}</Text> : on ? null : <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(0,0,0,.5)', alignItems: 'center', justifyContent: 'center' }}><Icon name="play" size={22} color="#fff" /></View>}
     {att.durationSec && !on ? <Text style={{ position: 'absolute', bottom: 14, color: '#fff', fontSize: vfs(13), fontWeight: '700', backgroundColor: 'rgba(0,0,0,.5)', borderRadius: 8, overflow: 'hidden', paddingHorizontal: vsp(7), paddingVertical: vsp(2) }}>{fmtDur(att.durationSec)}</Text> : null}
-  </Pressable>;
+  </Pressable>{on && !bad ? <SpeakerBtn muted={muted} onPress={() => setMuted(!muted)} style={{ position: 'absolute', right: -4, bottom: -4 }} /> : null}</View>;
 }
 
 /** Inline photo/video in a chat bubble. Pending (outbox) items show the local file with an upload overlay. */
@@ -72,7 +74,7 @@ export function ChatMediaBubble({ att, caption, me, pending, progress, failed, o
   if (hold && !pending) return (  // Hush auto-download off for this network: nothing is fetched until the user taps
     <View style={{ width: 230 }}>
       <Pressable onPress={onLoad} accessibilityRole="button" accessibilityLabel={`Load ${kind === 'video' ? 'video' : 'photo'}`} style={[st.frame, { height: 120, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,.08)' }]}>
-        <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>Tap to load {kind === 'video' ? 'video' : 'photo'}</Text>
+        <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{$t("app.chat.media.tap_to_load", "Tap to load")} {kind === 'video' ? 'video' : 'photo'}</Text>
         {att.size ? <Text style={{ fontSize: vfs(11), color: me ? 'rgba(255,255,255,.8)' : CC.inkSoft, marginTop: 4 }}>{(att.size / 1048576).toFixed(1)} {$t("app.chat.media.mb", "MB")}</Text> : null}
       </Pressable>
       {caption ? <Text style={{ marginTop: 6, color: me ? '#fff' : CC.ink, fontWeight: '600' }}>{caption}</Text> : null}
@@ -100,7 +102,7 @@ function FullVideo({ uri, edit, cap, hush, onClose }: { hush: boolean; onClose: 
   const ins = useSafeAreaInsets();
   const tr = trimOf(edit);
   const sw = usePlayerSwitches();      // R184 item 3: presentation switches (app-enforced)
-  const player = useVideoPlayer(clipSource(uri), p => { p.loop = !tr; p.playbackRate = edit?.speed || 1; p.muted = !sw.soundOnDefault; if (tr?.a) p.currentTime = tr.a; }); useOneSound(player);   // one sound app-wide, stops behind other screens
+  const player = useVideoPlayer(clipSource(uri), p => { p.loop = !tr; p.playbackRate = edit?.speed || 1; p.muted = startsMuted(sw.soundOnDefault); if (tr?.a) p.currentTime = tr.a; }); useOneSound(player);   // one sound app-wide, stops behind other screens
   React.useEffect(() => { let on = true; ensurePlaybackMode().then(() => on && safePlay(player)); return () => { on = false; }; }, [player]);
   // the author's trim holds here too: seeking past it or looping goes back to the trimmed start
   React.useEffect(() => {
@@ -136,14 +138,15 @@ export function ZoomImage({ uri, edit }: { uri: string; edit?: any }) {
 function SwipeDown({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
   const on = useConfig(c => (c.cfg.features as any).viewerSwipeDown === true); const moves = useMotion('hush.r72_hush_media_private_media_viewer_swipe_down');
   const { height } = useWindowDimensions(); const dy = React.useRef(new Animated.Value(0)).current;
+  const back = () => { if (reduceMotion()) dy.setValue(0); else Animated.spring(dy, { toValue: 0, useNativeDriver: true }).start(); };      // Less motion: back in place at once
   const pan = React.useMemo(() => PanResponder.create({
     onMoveShouldSetPanResponder: (e, g) => on && e.nativeEvent.touches.length <= 1 && g.dy > 12 && Math.abs(g.dy) > 2 * Math.abs(g.dx),
     onPanResponderMove: (_, g) => dy.setValue(Math.max(0, g.dy)),
     onPanResponderRelease: (_, g) => {
       if (g.dy > height / 4) { if (moves) Animated.timing(dy, { toValue: height, duration: DUR.micro, useNativeDriver: true }).start(() => { dy.setValue(0); onClose(); }); else { dy.setValue(0); onClose(); } }
-      else Animated.spring(dy, { toValue: 0, useNativeDriver: true }).start();
+      else back();
     },
-    onPanResponderTerminate: () => Animated.spring(dy, { toValue: 0, useNativeDriver: true }).start(),
+    onPanResponderTerminate: back,
   }), [on, moves, height, onClose, dy]);
   const scale = dy.interpolate({ inputRange: [0, height], outputRange: [1, 0.6], extrapolate: 'clamp' });
   return <Animated.View {...(on ? pan.panHandlers : {})} style={{ flex: 1, backgroundColor: '#000', transform: on ? [{ translateY: dy }, { scale }] : [] }}>{children}</Animated.View>;
@@ -172,11 +175,12 @@ export function useMediaViewer(theme: 'hush' | 'glow' = 'hush') {
   return { open: setMedia, isOpen: !!media, viewer: <MediaViewer media={media} theme={theme} onClose={() => setMedia(null)} /> };
 }
 
-/** Autoplaying full-bleed video for Mood viewing (sound on, loops). */
+/** Autoplaying full-bleed video for Mood viewing (loops; sound as last chosen, with the speaker in the corner). */
 export function MoodVideo({ uri, h }: { uri: string; h: number }) {
   const player = useVideoPlayer(clipSource(absUrl(uri)), p => { p.loop = true; }); useOneSound(player);   // one sound app-wide, stops behind other screens
   React.useEffect(() => { let on = true; ensurePlaybackMode().then(() => on && safePlay(player)); return () => { on = false; }; }, [player]);
-  return <VideoView player={player} style={{ width: '100%', height: h, borderRadius: 22 }} contentFit="contain" nativeControls={false} />;
+  const [muted, setMuted] = useFlickMuted(); React.useEffect(() => { try { player.muted = muted; } catch {} }, [player, muted]);
+  return <View style={{ width: '100%', height: h }}><VideoView player={player} style={{ width: '100%', height: h, borderRadius: 22 }} contentFit="contain" nativeControls={false} /><SpeakerBtn muted={muted} onPress={() => setMuted(!muted)} style={{ position: 'absolute', right: 8, top: 8 }} /></View>;
 }
 export function MoodThumb({ uri, kind }: { uri: string; kind: 'image' | 'video' }) {
   const st = useStyles(make_st, 'chat.media.st');

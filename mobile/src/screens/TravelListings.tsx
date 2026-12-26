@@ -1,4 +1,5 @@
 // A business lists its stays, tours and parking places (server: backend/app/mobility.py; travelListings, OFF). People see one only after our team accepted it.
+import { useOpenFormGuard } from '../lib/unsaved';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Btn, Chip, Field, Header, LoadState, Screen, ToggleRow, useToast } from '../components/UI';
@@ -24,6 +25,7 @@ const Days = ({ label, value, onChange }: { label: string; value: string[]; onCh
 export function TravelListings({ navigation }: any) {
   const on = useSwitch('travelListings'); const { toast, show } = useToast(); const title = $t(K + 'title', 'Stays, tours and parking'); const [list, setList] = useState<Mine[] | null>(null); const [err, setErr] = useState<string | null>(null); const [f, setF] = useState<Form | null>(null); const [sure, setSure] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const load = useCallback(() => { if (!on) return; setErr(null); call<{ items: Mine[] }>('GET', '/org/listings').then(r => setList(r.items)).catch(e => setErr(failed(e))); }, [on]); useEffect(load, [load]);
+  useOpenFormGuard(navigation, f);   // leaving with a half-filled listing asks first
   if (!on) return <Screen><Header title={title} /><Text style={T.small}>{$t(K + 'off', "This isn't available right now.")}</Text></Screen>;
   const run = async (fn: () => Promise<unknown>) => { if (busy) return; setBusy(true); try { await fn(); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
   const set = (x: Partial<Form>) => setF(y => y && { ...y, ...x }); const num = (v: string) => v.replace(/\D/g, ''); const lack = f ? lackOf(f) : null;

@@ -310,19 +310,21 @@ def _reconcile(db: Session, v: int) -> int:
     audit(db, "system", "price.reconcile", f"v{v} {'; '.join(did)}"[:300])
     db.flush(); return v
 
-def _can_be_live(i: PriceItem) -> dict:
+def _slabs(db: Session) -> dict: return {r.key: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == "priceSlabs"))}      # all of them in one read, for a whole list
+
+def _can_be_live(i: PriceItem, slabs: dict | None = None) -> dict:
     """Would publish accept this line as live (draft over current)? Same check_live, so the page never has its own copy."""
     from sqlalchemy.orm import object_session
-    d = i.draft or {}; slab = d["slab"] if "slab" in d else slab_of(object_session(i), i.code)
+    d = i.draft or {}; slab = d["slab"] if "slab" in d else slabs.get(i.code) if slabs is not None else slab_of(object_session(i), i.code)
     try: check_live(i.section, i.code, d.get("price", i.price), True, slab); return {"canBeLive": True, "whyNot": None}
     except HTTPException as e: return {"canBeLive": False, "whyNot": str(e.detail)}
 
-def ij(i: PriceItem, admin: bool = False) -> dict:
+def ij(i: PriceItem, admin: bool = False, slabs: dict | None = None) -> dict:
     d = {"code": i.code, "section": i.section, "audience": i.audience, "name": i.name, "price": i.price, "refundable": i.refundable, "note": NOTE.get(i.section),
          "status": status_of(i.section, i.code), **META.get(i.section, {})}
     from sqlalchemy.orm import object_session
-    if (sl := slab_of(object_session(i), i.code)): d["slab"] = sl
-    if admin: d |= {"active": i.active, "draft": i.draft, "draftBy": i.draft_by or None, "updatedAt": i.updated_at, **_can_be_live(i)}
+    if (sl := slabs.get(i.code) if slabs is not None else slab_of(object_session(i), i.code)): d["slab"] = sl
+    if admin: d |= {"active": i.active, "draft": i.draft, "draftBy": i.draft_by or None, "updatedAt": i.updated_at, **_can_be_live(i, slabs)}
     return d
 
 _SEED_CODES: frozenset[str] = frozenset()
@@ -403,21 +405,40 @@ def _where(db: Session, u: M.User) -> dict:
     st = ((u.profile or {}).get("state") or getattr(u, "state", "") or "").strip().upper()   # same order as gst.state_of_user
     try: zone = R.resolve(db, u).get("resolvedFor", {}).get("zone", "")
     except Exception: zone = ""
-    return {"state": st, "zone": zone, "now": M.now_ms()}
+    from .geo_india import GeoDistrict, where_of
+    w = where_of(db, u); d = db.get(GeoDistrict, w["city"]) if w["city"] else None; name = d.name if d else ""      # the home place they chose (no GPS): its PIN code and district
+    return {"state": st or w["state"], "zone": zone, "now": M.now_ms(), "person": u.id, "area": w["pin"], "district": name, "city": str((u.profile or {}).get("city") or name)}
 
 OWN = {"people": ("person", 7), "areas": ("area", 6), "cities": ("city", 5), "districts": ("district", 4)}
 
-def rule_for(db: Session, code: str, where: dict) -> dict | None:
-    best = None; best_rank = -1
-    for r in rules(db, code):
+def any_rules(db: Session, code: str) -> bool:
+    from .place_prices import chain
+    return db.scalar(select(M.KV.key).where(M.KV.ns == "priceRules", M.KV.key.in_(chain(code)), func.json_array_length(M.KV.value) > 0).limit(1)) is not None
+
+def rule_for(db: Session, code: str, where: dict, base: int | None = None, book: dict | None = None) -> dict | None:
+    """The rule for this price at this place: its own, else its group's, else the one for every price (place_prices.chain). A percentage is worked out from the base price."""
+    from .place_prices import chain
+    ks = chain(code)
+    if book is None: book = {r.key: list(r.value or []) for r in db.scalars(select(M.KV).where(M.KV.ns == "priceRules", M.KV.key.in_(ks)))}
+    r = next((x for k in ks if (x := _best(book.get(k) or [], where))), None)
+    if r is None or r.get("pct") is None: return r
+    if base is None: i = db.get(PriceItem, code); base = i.price if i else 0
+    return {**r, "price": by_pct(base, r["pct"])}
+
+def by_pct(amount: int, pct: int) -> int: return amount * (100 + pct) // 100
+
+def _best(rows: list[dict], where: dict) -> dict | None:
+    from .india_states import codes
+    best = None; best_rank = -1; mine_states = codes(where.get("state"))
+    for r in rows:
         if r.get("startAt") and where["now"] < r["startAt"]: continue
         if r.get("endAt") and where["now"] >= r["endAt"]: continue
-        if (own := next((k for k in OWN if r.get(k)), None)):      # only the joining fee: one person, a PIN code, a city, a district
+        if (own := next((k for k in OWN if r.get(k)), None)):      # one person, a PIN code, a city, a district
             mine = str(where.get(OWN[own][0]) or "").strip(); mine = mine if own == "people" else mine.casefold()
             if not mine or mine not in r[own]: continue
             rank = OWN[own][1]
         elif r.get("states"):
-            if where["state"] not in r["states"]: continue
+            if not mine_states & set(r["states"]): continue
             rank = 3
         elif r.get("zones"):
             if where["zone"] not in r["zones"]: continue
@@ -427,10 +448,12 @@ def rule_for(db: Session, code: str, where: dict) -> dict | None:
     return best
 
 class RuleIn(BaseModel):
-    price: int = Field(ge=0, le=10_000_000); states: list[__import__('app.india_types', fromlist=['INState']).INState] = Field(default_factory=list, max_length=40)
+    price: int | None = Field(default=None, ge=0, le=10_000_000); pct: int | None = Field(default=None, ge=-90, le=200)      # one of the two: the price there, or so much per cent more or less than the usual one
+    slab: dict | None = None      # prices by quantity at this place (slabs.py); only for a price-book line
+    states: list[__import__('app.india_types', fromlist=['INState']).INState] = Field(default_factory=list, max_length=40)
     zones: list[str] = Field(default_factory=list, max_length=20); startAt: int | None = None; endAt: int | None = None
     note: str = Field(default="", max_length=200)
-    people: list[str] = Field(default_factory=list, max_length=100); areas: list[str] = Field(default_factory=list, max_length=200)      # these four: only for the joining fee
+    people: list[str] = Field(default_factory=list, max_length=100); areas: list[str] = Field(default_factory=list, max_length=200)
     cities: list[str] = Field(default_factory=list, max_length=100); districts: list[str] = Field(default_factory=list, max_length=100)
 
 def _seen(db: Session, i: PriceItem) -> dict:
@@ -531,15 +554,33 @@ def rule_cancel(rid: str, a: M.User = Depends(perm("pricing.write")), db: Sessio
     r.status, r.decided_by, r.decided_at, r.note = "rejected", a.handle, M.now_ms(), "cancelled by requester"
     audit(db, a.handle, "approval.cancel", f"{r.id} {r.target}"); db.commit(); return MC.req_json(r)
 
+def _any(db: Session, code: str):
+    """A line of the price book, or a price or group outside it (place_prices)."""
+    from .place_prices import find
+    if ":" not in code: return _item(db, code)
+    if (x := find(db, code)) is None: raise HTTPException(404, "Unknown price item")
+    return x
+
+def _say(r: dict) -> str: return f"{r['pct']:+d}%" if r.get("pct") is not None else f"₹{(r['price'] or 0) / 100:g}" + (" with tiers" if r.get("slab") else "")
+
 @router.get("/admin/prices/{code}/rules")
 def list_rules(code: str, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
-    _item(db, code); return rules(db, code)
+    _any(db, code); return rules(db, code)
 
 @router.post("/admin/prices/{code}/rules")
 def add_rule(code: str, b: RuleIn, a: M.User = Depends(perm("pricing.write")), db: Session = Depends(get_db)):
-    ensure(db); i = _item(db, code)
+    ensure(db); i = _any(db, code); other = ":" in code
     own = {k: sorted({str(x).strip() if k == "people" else str(x).strip().casefold() for x in getattr(b, k)} - {""}) for k in OWN if getattr(b, k)}
-    if own and i.section != "join": raise HTTPException(400, "A price for a person, PIN code, city or district is only for the joining fee")
+    if (b.price is None) == (b.pct is None): raise HTTPException(400, "Give a price, or a percentage more or less")
+    if b.pct == 0: raise HTTPException(400, "0% changes nothing")
+    if i.section == "all" and b.pct is None: raise HTTPException(400, "A rule for a whole group is a percentage")
+    if other and b.price is not None and b.price < 100: raise HTTPException(400, "The price is at least ₹1")
+    if i.section == "join" and b.pct is not None: raise HTTPException(400, "The joining fee takes a price, not a percentage")
+    if b.slab:
+        from .slabs import SlabError, validate
+        if other or i.section == "join" or b.pct is not None: raise HTTPException(400, "Tiers go with a price of the price book, not with a percentage")
+        try: validate(b.slab)
+        except SlabError as e: raise HTTPException(400, str(e))
     if own and (len(own) > 1 or b.states or b.zones): raise HTTPException(400, "Pick one: people, PIN codes, cities, districts, states or zones")
     if any(not re.fullmatch(r"[1-9][0-9]{5}", x) for x in own.get("areas", [])): raise HTTPException(400, "A PIN code has six digits")
     if any(len(x) > 60 for xs in own.values() for x in xs): raise HTTPException(400, "A name is too long")
@@ -549,18 +590,18 @@ def add_rule(code: str, b: RuleIn, a: M.User = Depends(perm("pricing.write")), d
     if any(not re.fullmatch(r"[A-Z]{2}", s.strip().upper()) for s in b.states): raise HTTPException(400, "States are 2-letter codes like TN")
     # Owner decision 29 Nov (.coord/OWNER_DECISION_FEE_RULE_AMOUNTS_2026-11-29.md): rule amounts are free (₹0–₹1,00,000,
     # INR paise) — no approved-range / locked-amount check — but only for SKUs that can be live, with a reason note.
-    st = status_of(i.section, code)
+    st = "approved" if other else status_of(i.section, code)
     if st != "approved": raise HTTPException(409, f"{code}: {st} price — it is off, so a rule can't apply")
     if len(b.note.strip()) < 3: raise HTTPException(400, "Add a short note saying why (shown in the audit log)")
     if b.endAt and b.endAt <= M.now_ms(): raise HTTPException(400, "That end date has already passed")
     from . import makerchecker as MC   # owner, 29 Nov: adding or deleting a rule always needs a second person
-    if (g := MC.gate(db, a, "policy", "prices.rule_add", {"code": code, "seen": _seen(db, i), **b.model_dump()}, b.price, f"add price rule {code} ₹{b.price / 100:g} {','.join(b.states or b.zones or next(iter(own.values()), [])) or 'all India'}: {b.note}", always=True)): return g
+    if (g := MC.gate(db, a, "policy", "prices.rule_add", {"code": code, "seen": _seen(db, i), **b.model_dump()}, b.price or 0, f"add price rule {code} {_say(b.model_dump())} {','.join(b.states or b.zones or next(iter(own.values()), [])) or 'all India'}: {b.note}", always=True)): return g
     rows = rules(db, code)
     if len(rows) >= 50: raise HTTPException(409, "Up to 50 rules per price")
-    r = {"id": _uuid.uuid4().hex[:10], "price": b.price, "states": sorted({s.strip().upper() for s in b.states}), "zones": b.zones,
+    r = {"id": _uuid.uuid4().hex[:10], "price": b.price, **({"pct": b.pct} if b.pct is not None else {}), **({"slab": b.slab} if b.slab else {}), "states": sorted({s.strip().upper() for s in b.states}), "zones": b.zones,
          "startAt": b.startAt, "endAt": b.endAt, "note": b.note.strip(), "by": a.handle, "at": M.now_ms(), **own}
     db.merge(M.KV(ns="priceRules", key=code, value=[*rows, r]))
-    audit(db, a.handle, "price.rule_add", f"{code} {r['id']} ₹{b.price / 100:g} states={r['states']} zones={b.zones} {b.startAt}-{b.endAt} {b.note}"[:300]); db.commit()
+    audit(db, a.handle, "price.rule_add", f"{code} {r['id']} {_say(r)} states={r['states']} zones={b.zones} {b.startAt}-{b.endAt} {b.note}"[:300]); db.commit()
     return r
 
 @router.delete("/admin/prices/{code}/rules/{rid}")
@@ -568,8 +609,8 @@ def delete_rule(code: str, rid: str, a: M.User = Depends(perm("pricing.write")),
     rows = rules(db, code); keep = [r for r in rows if r["id"] != rid]
     if len(keep) == len(rows): raise HTTPException(404, "Rule not found")
     from . import makerchecker as MC
-    i = _item(db, code); gone = next(r for r in rows if r["id"] == rid)
-    if (g := MC.gate(db, a, "policy", "prices.rule_delete", {"code": code, "rid": rid, "seen": _seen(db, i)}, gone["price"], f"delete price rule {code} ₹{gone['price'] / 100:g} {','.join(gone['states'] or gone['zones']) or 'all India'}: {gone.get('note', '')}", always=True)): return g
+    i = _any(db, code); gone = next(r for r in rows if r["id"] == rid)
+    if (g := MC.gate(db, a, "policy", "prices.rule_delete", {"code": code, "rid": rid, "seen": _seen(db, i)}, gone["price"] or 0, f"delete price rule {code} {_say(gone)} {','.join(gone['states'] or gone['zones']) or 'all India'}: {gone.get('note', '')}", always=True)): return g
     db.merge(M.KV(ns="priceRules", key=code, value=keep)); audit(db, a.handle, "price.rule_delete", f"{code} {rid}"); db.commit()
     return {"deleted": rid}
 
@@ -578,13 +619,18 @@ def delete_rule(code: str, rid: str, a: M.User = Depends(perm("pricing.write")),
 def pricing(section: str | None = Query(None, max_length=20), authorization: str = Header(default=""), db: Session = Depends(get_db)):
     v = ensure(db); q = select(PriceItem).where(PriceItem.active.is_(True)).order_by(PriceItem.order_no)
     if section: q = q.where(PriceItem.section == section)
-    out = {"version": v, "currency": "INR", "gstInclusive": True, "minDirect": MIN_DIRECT, "items": [ij(i) for i in db.scalars(q)]}
+    sl = _slabs(db); out = {"version": v, "currency": "INR", "gstInclusive": True, "minDirect": MIN_DIRECT, "items": [ij(i, slabs=sl) for i in db.scalars(q)]}
     from .routes_config import optional_user
     u = optional_user(db, authorization) if authorization else None; where = _where(db, u) if u else None
+    from .place_prices import chain
+    book = {r.key: list(r.value or []) for r in db.scalars(select(M.KV).where(M.KV.ns == "priceRules"))}
     for d in out["items"]:
-        r = rule_for(db, d["code"], where) if where else None
-        if r: d["price"], d["ruleApplied"] = r["price"], True; d.pop("slab", None)   # a rule replaces the tiers too
-        d["priceVaries"] = bool(rules(db, d["code"]))                                  # signed out: the app says it depends on place and time
+        r = rule_for(db, d["code"], where, d["price"], book) if where else None
+        if r:
+            d["price"], d["ruleApplied"] = r["price"], True; sl = d.pop("slab", None)   # a rule replaces the tiers too, with its own if it has them
+            if r.get("slab"): d["slab"] = r["slab"]
+            elif sl and r.get("pct") is not None: d["slab"], d["slabPct"] = sl, r["pct"]
+        d["priceVaries"] = any(book.get(k) for k in chain(d["code"]))                                  # signed out: the app says it depends on place and time
     db.commit(); return out
 
 class Line(BaseModel):
@@ -634,15 +680,13 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
     from .slabs import compute, SlabError
     where = _where(db, u)
     for x in lines.values():
-        rule = rule_for(db, x["code"], where)
-        if rule:  # location/time rule wins over the base price and slab; frozen into the quote line
-            x["unitPrice"], x["amount"], x["rule"] = rule["price"], rule["price"] * x["qty"], {"id": rule["id"], "note": rule.get("note", "")}
-            continue
-        sl = slab_of(db, x["code"])
+        rule = rule_for(db, x["code"], where, x["unitPrice"]); pct = rule.get("pct") if rule else None
+        if rule: x["unitPrice"], x["rule"] = rule["price"], {"id": rule["id"], "note": rule.get("note", "")}  # location/time rule wins over the base price and slab; frozen into the quote line
+        sl = slab_of(db, x["code"]) if not rule or pct is not None else rule.get("slab")
         if sl:
             try: r = compute(sl, x["qty"])
             except SlabError as e: raise HTTPException(400, f"{x['code']}: {e}")
-            x["amount"], x["slab"] = r["total"], {"type": r["type"], "lines": r["lines"]}  # frozen into the quote
+            x["amount"], x["slab"] = r["total"] if pct is None else by_pct(r["total"], pct), {"type": r["type"], "lines": r["lines"]}  # frozen into the quote
         else: x["amount"] = x["unitPrice"] * x["qty"]
     sub = sum(x["amount"] for x in lines.values())
     packs = sum(x["amount"] for x in lines.values() if x["code"].startswith("credit_packs."))
@@ -858,7 +902,7 @@ def receipt(oid: str, u: M.User = Depends(current_user), db: Session = Depends(g
 # ---------------- admin ----------------
 @router.get("/admin/prices")
 def admin_list(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
-    v = ensure(db); items = [ij(i, True) for i in db.scalars(select(PriceItem).order_by(PriceItem.order_no))]
+    v = ensure(db); sl = _slabs(db); items = [ij(i, True, sl) for i in db.scalars(select(PriceItem).order_by(PriceItem.order_no))]
     db.commit(); return {"version": v, "canAnyoneElseApprove": _someone_else_approves(db, a), "sections": list(SECTIONS), "items": items, "drafts": sum(1 for i in items if i["draft"])}
 
 class DraftIn(BaseModel):
@@ -973,7 +1017,7 @@ def _register():
     from . import makerchecker as MC
     may = may_approve_prices
     def same(db, p):
-        i = db.get(PriceItem, p["code"], with_for_update=True, populate_existing=True)   # two approvals for one price: one at a time
+        i = db.get(PriceItem, p["code"], with_for_update=True, populate_existing=True) if ":" not in p["code"] else _any(db, p["code"])   # two approvals for one price: one at a time
         if not i or _seen(db, i) != p["seen"]: raise HTTPException(409, "This price or its rules changed since the request. Ask again.")
     def rule_add(db, p, ap): may(db, ap); same(db, p); return add_rule(p["code"], RuleIn(**{k: v for k, v in p.items() if k not in ("code", "seen")}), ap, db)
     def rule_delete(db, p, ap): may(db, ap); same(db, p); return delete_rule(p["code"], p["rid"], ap, db)

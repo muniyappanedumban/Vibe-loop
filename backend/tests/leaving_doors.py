@@ -80,6 +80,8 @@ def red_routes(root=None, routes=None) -> dict:
     return red
 
 KEPT = {
+    "Look after an elder (family_care.py, elderCare OFF): the only name in the answer is that of the person's own medicine": ["PUT /me/elder/care"],
+    "Swap skills (pairs_more.py, skillPairs OFF): a listing is shown only after near_base.meets(), which asks gone_for, the block and the age": ["GET /skills/pairs"],
     "refund-request rule (rji_auto.on_ticket, vibeloop10, rajiTicketRules OFF): the shop owner's own notice names the buyer's handle on that owner's own order; nothing is sent to the buyer": ["POST /me/refund-requests"],
     "claim a place by SMS code (places_next.py, vibeloop4, placeClaimSms OFF): the person claims for their own checked business; the answer is only {claimed: true}, nobody else is named": ["POST /business-list/{pid}/sms-check"],
     "LoopVib Sites (sites.py, vibeloop9, sites OFF): the maker's own site only (mine()); the phone and e-mail are what the maker types for their own resume, site or card, published only when they choose": ["POST /me/sites", "PUT /me/sites/{sid}", "POST /me/sites/{sid}/backup"],
@@ -135,6 +137,8 @@ KEPT = {
     "the caller's own account, joining fee and plan (join_fee.py, routes_money.py, vibeloop5): no other person is read or named": ["GET /me/join/access", "POST /me/join/pay"],
     "my own work and the institution I ask for (employees.py, institutions.py, vibeloop9): the one name is the caller's own, or the name of the place": ["GET /me/work", "POST /me/work/{eid}/yes", "POST /institutions"],
     "a collection played in order (glow_library.py, vibeloop7): _visible leaves out posts of people who left, are suspended or blocked before posts_json gets them": ["GET /collections/{cid}/playlist"],
+    "Google's own server tells us about a purchase (play_billing.hook, vibeloop6): no person reads the answer; the buyer and the creator get their own notices": ["POST /webhooks/play"],
+    "one's own earnings of a month as a file (routes_books._to_read, vibeloop5): it names only the person who asks": ["GET /me/earnings/statement"],
     "listen together (more_chat.py, vibeloop5): only for people of that chat; _listen asks gone_for before it names who is listening, and who added a song is an id. The scan reaches publish_msg through get_conv's own calls": [
         "GET /conv/{cid}/listen", "POST /conv/{cid}/listen"],
     "all my chat files (more_chat.py, vibeloop5): only files of chats the caller is in now; the one name is the chat's title, as the chat list shows it (chats stay for the other side); who sent a file is an id": [
@@ -185,6 +189,8 @@ KEPT = {
         "PUT /business/campaigns/{cid}/budget"],
     "Ads Manager ad groups (tab vibeloop3): PUT /business/campaigns/{cid}/groups answers the campaign's owner with their own groups, placements, targeting words and their own creatives; nobody else is named": [
         "PUT /business/campaigns/{cid}/groups"],
+    "the website's price page: LoopVib's own plans on sale (plan_json names no person)": [
+        "GET /_site/pricing"],
     "Glow Business (R169, tab vibeloop3): the plan tiers are LoopVib's own plans set by staff (plan_json names no person); PUT /business/community answers the business owner with a Town they run themselves (community_of checks owner_id), so nobody else is named": [
         "GET /business/plan-tiers", "GET /business/ads-plan", "PUT /business/community"],
     "the person's own capsules: every capsule on these routes is the caller's own (owner_id == the caller), so capsule_json/who names only them; names nobody else (R167-08, tab vibeloop7)": [
@@ -320,6 +326,8 @@ KEPT = {
         "POST /me/subscription/resume", "POST /me/subscription/trial", "POST /qr/scan/{tok}", "POST /uploads/{sid}/complete", "PUT /business/brands/{bid}",
         "PUT /business/campaigns/{cid}", "PUT /lead-forms/{fid}", "PUT /me/earn/tiers/{tid}",
     ],
+    "free ads (ads_free, ads_links, ads_help, ads_dates; vibeloop4, 26 Dec): one's own business, its own campaign, its own published pages and one's own help ticket; nobody else is named": [
+        "GET /business/ads/my-pages", "POST /business/campaigns/{cid}/ask", "POST /business/campaigns/{cid}/renew"],
     "find_by_handle only compares the post's collaborator with the writer (no own review of one's own product); the answer is the writer's own review": [
         "POST /posts/{pid}/worthit/reviews",   # R114 WorthIt port; the post itself passes visible() first
     ],
@@ -546,4 +554,6 @@ KEPT = {
     "One's own folders with RAJI (raji_folders.py, vibeloop2, 17 Dec; nobody else read it yet): titles of one's own chats with RAJI, drafts, films, notes, files and pages; nobody else's words or name": [
         "GET /raji/folders/pick", "GET /raji/folders/{fid}", "PATCH /raji/folders/{fid}", "POST /raji/folders", "POST /raji/folders/{fid}/items", "DELETE /raji/folders/{fid}/items/{kind}/{rid}"],
     "Ways to pay and what opening a vehicle costs, read by vibeloop4 (17 Dec): shop_pay.sold and cash_ok only fetch the caller's own account to ask their switches; nobody is named": ["GET /shop/pay-ways", "GET /lift/vehicles/{vid}/fee", "GET /home/helpers/{sid}/times", "POST /home/helpers/{sid}/price"],
+    "Shop UX lane 3 (vibeloop8, 26 Dec): a store's own people only (shop_base.store_of, the same 404 for everybody else): in or out of stock and the set-up list answer with the store's own products and data; its yes or no to a cancel request goes through move() like any step. The address check answers the buyer with their own addresses and the stores already in their cart (shop_cart.build, as GET /shop/cart)": [
+        "GET /shop/addresses/reach", "PUT /shop/stores/{sid}/products/{pid}/in-stock", "POST /shop/stores/{sid}/cancel-ask/{pid}", "GET /shop/stores/{sid}/setup"],
 }

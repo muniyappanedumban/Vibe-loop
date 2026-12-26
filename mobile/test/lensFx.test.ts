@@ -1,6 +1,7 @@
 // Owner 2 Dec (R52): Movie, Slow Zoom, Soft Blur, Portrait Blur, added once, OFF until the admin allows them.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { lensFx, NEW_LENSES, PORTRAIT_WINDOW, ZOOM, offeredFor } from '../src/lib/lensFx';
+import { LOOKS, forKind } from '../src/lib/newLooks';
 const lens = fs.readFileSync(new URL('../src/components/Lens.tsx', import.meta.url), 'utf8');
 const keys = [...lens.matchAll(/\{ key: '([a-z]+)'/g)].map(m => m[1]);
 test('each new look is a lens once, and no look the owner named is added twice', () => {
@@ -27,7 +28,7 @@ test('photos and videos draw the looks; Slow Zoom stops when motion is reduced',
   const sz = fs.readFileSync(new URL('../src/components/SlowZoom.tsx', import.meta.url), 'utf8');
   assert.match(sz, /if \(!on \|\| rm\) \{ v\.setValue\(0\); return; \}/); assert.match(sz, /return \(\) => loop\.stop\(\)/);
   const vc = fs.readFileSync(new URL('../src/components/VideoClip.tsx', import.meta.url), 'utf8');
-  assert.match(vc, /<SlowZoom on=\{!!lensFx\(lens\)\.zoom\}>/); assert.match(lens, /<SlowZoom on=\{!!fx\.zoom\}><Image/);
+  assert.match(vc, /<SlowZoom on=\{!!lensFx\(lens\)\.zoom\}>/); assert.match(lens, /<SlowZoom on=\{!!fx\.zoom\}><LookPic lens=\{lens\}/);
 });
 test('the zoom stays inside the frame: every frame it sits in clips (vibeloop4 MED)', () => {
   const em = fs.readFileSync(new URL('../src/components/EditedMedia.tsx', import.meta.url), 'utf8');
@@ -39,6 +40,9 @@ test('blur looks are offered for photos only, never promised on a video (vibeloo
   assert.equal(offeredFor('softblur', 'video'), false); assert.equal(offeredFor('portraitblur', 'video'), false);
   assert.equal(offeredFor('softblur', 'image'), true); assert.equal(offeredFor('zoomin', 'video'), true); assert.equal(offeredFor('movie', undefined), true);
   const ed = fs.readFileSync(new URL('../src/components/MediaEditor.tsx', import.meta.url), 'utf8');
-  assert.equal((ed.match(/offeredFor\(/g) ?? []).length, 3);
+  assert.match(ed, /const presetOk = \(f: string\) => offeredFor\(f, it\?\.file\.kind\) &&/); assert.match(ed, /const filters = LENSES\.filter\([^\n]*offeredFor\(l\.key, it\?\.file\.kind\)\);/);
+  assert.equal((ed.match(/presetOk\(p\.filter\)/g) ?? []).length, 2, 'the admin’s presets and the person’s own ones ask the same rule');
+  assert.match(ed, /<LookPicker [^\n]*kind=\{it\.file\.kind === 'video' \? 'video' : 'photo'\}/);
+  for (const l of LOOKS) assert.equal(forKind(l, 'video'), l.fx !== 'blur' && l.fx !== 'portrait', l.key);
   assert.match(fs.readFileSync(new URL('../src/screens/Studio.tsx', import.meta.url), 'utf8'), /lenses\.filter\(l => offeredFor\(l\.key, local\?\.kind\)\)/);
 });

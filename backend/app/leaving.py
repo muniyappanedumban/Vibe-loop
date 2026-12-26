@@ -9,7 +9,8 @@ NS, LIST, TELL_AGAIN = "purge_wait", "leaving", 30 * 86_400_000
 DEACT_KEY = "_deactivatedAt"   # routes_deactivate.KEY (a server-owned settings key), named here so the registry scan can read it
 DEACT = "deactivated"      # self-deactivated accounts, beside users like LIST: hidden lists read this, never a scan of users
 WORDS = {"payment": "a payment that isn't finished", "payout": "a payout that isn't finished", "refund": "a refund that isn't finished",
-         "refund_request": "a refund request that isn't answered", "dispute": "a dispute about a payment", "session": "a paid session that hasn't taken place (hold it, or cancel it so the money goes back)"}
+         "refund_request": "a refund request that isn't answered", "dispute": "a dispute about a payment", "session": "a paid session that hasn't taken place (hold it, or cancel it so the money goes back)",
+         "play": "a Google Play plan that still renews (we are stopping it, so you aren't charged again)"}
 
 def leaving(u: M.User | None) -> bool:
     s = (u.settings if u else None) or {}; at = s.get("deleteAt")
@@ -75,6 +76,11 @@ def away_sql(col, uid: str):
     return and_(col.not_in(select(E.target).where(E.user_id == uid, E.kind == "block")), col.not_in(select(E.user_id).where(E.target == uid, E.kind == "block")),
                 col.not_in(select(M.KV.key).where(M.KV.ns.in_((LIST, DEACT)), M.KV.key != uid)),
                 col.not_in(_scheduled(uid)))     # vibeloop5: pending_deletion's scheduled part asked itself, so a row the list hook missed (raw SQL, old rows) is still hidden
+
+
+def gone_ids():
+    """SQL: the ids of people who are suspended or erased, for a NOT IN of any list (index ix_users_gone: keep the words of the condition the same as there)."""
+    return select(M.User.id).where((M.User.suspended == True) | M.User.settings["deletedAt"].as_string().is_not(None))  # noqa: E712
 
 
 def blocked_sql(col, uid: str):

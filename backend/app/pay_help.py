@@ -20,9 +20,6 @@ from .security import current_user
 BASE["features"].setdefault("payHelpDesk", False); META.setdefault("payHelpDesk", ("money", "vibeloop5", "money", []))
 BASE["features"].setdefault("payBankTransfer", False); META.setdefault("payBankTransfer", ("money", "vibeloop5", "money", ["payDirectUpi"]))
 router = APIRouter(tags=["money"])
-WHY = {"failed": "The payment didn't go through. No money was taken, or the bank gives it back by itself within 5–7 working days.",
-       "created": "The payment was started and not finished.", "voided": "This payment was cancelled; nothing can pay it now.",
-       "refunded": "This payment was given back.", "charged_back": "Your bank reversed this payment."}
 
 
 def _on(db: Session, u: M.User, k: str) -> bool:
@@ -31,9 +28,11 @@ def _on(db: Session, u: M.User, k: str) -> bool:
 
 def summary(db: Session, u: M.User) -> dict:
     """Only the person's own records; plain words; no references, cards, banks or keys."""
+    from . import pay_words as W
     from .refund_requests import rj
     os = db.scalars(select(M.Order).where(M.Order.user_id == u.id, M.Order.test_mode.is_(False)).order_by(M.Order.at.desc()).limit(15)).all()
-    orders = [{"id": o.id, "kind": o.kind, "amount": o.amount, "status": o.status, "at": o.at, "why": WHY.get(o.status)} for o in os]
+    back = W.given(db, [o.id for o in os if o.status == "paid"]); said = {o.id: W.of(db, o, back) for o in os}
+    orders = [{"id": o.id, "kind": o.kind, "amount": o.amount, "status": o.status, "at": o.at, "why": said[o.id]["say"], "phase": said[o.id]["phase"], "back": said[o.id]["back"]} for o in os]
     refunds = [{k: v for k, v in rj(db, t).items() if k in ("id", "ticket", "orderId", "orderAmount", "status", "reason", "message", "at")}
                for t in db.scalars(select(M.Ticket).where(M.Ticket.reporter_id == u.id, M.Ticket.category == "refund").order_by(M.Ticket.at.desc()).limit(10))]
     paid = [o["id"] for o in orders if o["status"] == "paid"]
@@ -77,7 +76,8 @@ def staff_history(oid: str, a: M.User = Depends(perm("finance.read")), db: Sessi
     from .pay_orders import history
     o = db.get(M.Order, oid)
     if not o: raise HTTPException(404, "Not found")
-    return {"orderId": oid, "status": o.status, "steps": history(db, oid)}
+    from . import pay_words as W
+    t = W.of(db, o); return {"orderId": oid, "status": o.status, "steps": history(db, oid), "payer": {"title": t["title"], "say": t["say"]}}      # payer: what this person reads about it now
 
 @router.get("/admin/money/order-history/unexpected")
 def unexpected(a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):

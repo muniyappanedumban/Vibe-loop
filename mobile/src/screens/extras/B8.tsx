@@ -35,9 +35,10 @@ const NoConv = () => <Card><Text style={T.body}>{$t("app.screens.extras.B8.open_
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const parseHM = (s: string) => { const m = /^(\d{1,2}):(\d{2})$/.exec(s.trim()); if (!m) return null; const v = +m[1] * 60 + +m[2]; return +m[1] < 24 && +m[2] < 60 ? v : null; };
-function useFriends() { const [d] = useLoad<{ friends: Friend[] }>('/friends'); return d?.friends ?? null; }
-const FriendPick = ({ friends, picked, onPick }: { friends: Friend[] | null; picked: string[]; onPick: (id: string) => void }) => !friends
-  ? <ListLoading /> : friends.length === 0 ? <Empty text="Add friends first." />
+type Friends = { list: Friend[] | null; err: string | null; retry: () => void };
+function useFriends(): Friends { const [d, err, retry] = useLoad<{ friends: Friend[] }>('/friends'); return { list: d?.friends ?? null, err, retry }; }
+const FriendPick = ({ friends: { list: friends, err, retry }, picked, onPick }: { friends: Friends; picked: string[]; onPick: (id: string) => void }) => !friends
+  ? <Wait err={err} retry={retry} /> : friends.length === 0 ? <Empty text="Add friends first." />
   : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{friends.map(f => <Chip key={f.id} label={f.name} active={picked.includes(f.id)} onPress={() => onPick(f.id)} />)}</View>;
 
 // ---------------- Emergency Card ----------------
@@ -260,7 +261,7 @@ export function QuietReply() {
       </Card> : <Card><Text style={T.body}>{$t("app.screens.extras.B8.no_away_note_yet_write_one_below", "No away note yet — write one below.")}</Text></Card>}
       <Card style={{ marginTop: S.md }}>
         <Field label={$t("app.screens.extras.B8.away_note", "Away note")} value={form.text} onChangeText={v => setF({ ...form, text: v })} maxLength={280} multiline placeholder={$t("app.screens.extras.B8.offline_for_the_evening_i_ll_reply_tomor", "Offline for the evening — I'll reply tomorrow")} />
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
           <View style={{ flex: 1 }}><Field label={$t("app.screens.extras.B8.from_hh_mm", "From (HH:MM)")} value={form.start} onChangeText={v => setF({ ...form, start: v })} maxLength={5} /></View>
           <View style={{ flex: 1 }}><Field label={$t("app.screens.extras.B8.until_hh_mm", "Until (HH:MM)")} value={form.end} onChangeText={v => setF({ ...form, end: v })} maxLength={5} /></View></View>
         <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.extras.B8.same_start_and_end_quiet_all_day", "Same start and end = quiet all day.")}</Text>

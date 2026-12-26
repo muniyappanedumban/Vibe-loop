@@ -20,8 +20,9 @@ import { Accessibility, Compare, Partners, Press, Status, Stories } from './page
 /** R160: a page staff hid in admin Websites answers as not found; while the answer is on its way it shows as built. */
 function Hideable({ children }: { page: string; children: React.ReactElement }) { return pathHidden(useSiteLook(), useLocation().pathname) ? <NotFound /> : children; }
 
-/** LoopVib for Enterprise: the page exists only while the admin has both switches on (enterprise, entRequestForm). */
-function EnterpriseGate() { return useSiteLook()?.enterprise === true ? <Enterprise /> : <NotFound />; }
+/** LoopVib for Enterprise: the page exists only while the admin has both switches on (enterprise, entRequestForm). Off, the website's server answers "not found"
+ *  before this runs; built like every page, so a shared link shows its own name and words. */
+function EnterpriseGate() { const look = useSiteLook(); return look?.live && look.enterprise !== true ? <NotFound /> : <Enterprise />; }
 
 export function AppRoutes() {
   return (

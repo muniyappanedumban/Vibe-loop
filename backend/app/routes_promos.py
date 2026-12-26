@@ -2,7 +2,7 @@
 Targeting: global, or AND of the non-empty lists (countries, zones, states) — e.g. countries [IN] + states [TN] = Tamil Nadu only.
 Window: startAt ≤ now ≤ endAt (either optional). Order: priority desc, newest first. Config feature `promos` switches it off globally."""
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Header
+from fastapi import APIRouter, Depends, HTTPException, Header, Query
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -113,9 +113,14 @@ class PromoPatch(BaseModel):
 def check_target(t: dict):
     if not t["global"] and not (t["countries"] or t["zones"] or t["states"]): raise HTTPException(400, "Pick Global or at least one country, zone or state")
 
+def _tagged(p) -> dict:
+    """UX 56: the admin copy of a promo with the tag of what it shows; a save from an older copy is refused (edit_tag)."""
+    from .edit_tag import tag
+    j = promo_json(p, True); return {**j, "tag": tag(j)}
+
 @router.get("/admin/promos")
 def admin_list(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    return [promo_json(p, True) for p in db.scalars(select(M.Promo).order_by(M.Promo.priority.desc(), M.Promo.at.desc()).limit(100))]
+    return [_tagged(p) for p in db.scalars(select(M.Promo).order_by(M.Promo.priority.desc(), M.Promo.at.desc()).limit(100))]
 
 @router.post("/admin/promos")
 def admin_create(b: PromoIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
@@ -126,12 +131,14 @@ def admin_create(b: PromoIn, a: M.User = Depends(STAFF), db: Session = Depends(g
     p = M.Promo(title=b.title.strip(), body=b.body.strip(), kind=b.kind, media_url=b.mediaUrl, url=b.url, cta=b.cta, placement=list(dict.fromkeys(b.placement)),
                 target=t, start_at=b.startAt, end_at=b.endAt, active=b.active, priority=b.priority, by=a.handle)
     if p.active: from .media_publish import goes_live; goes_live(db, p.media_url, a.id)
-    db.add(p); db.flush(); audit(db, a.handle, "promo.create", f"{p.id} {p.title}"); db.commit(); return promo_json(p, True)
+    db.add(p); db.flush(); audit(db, a.handle, "promo.create", f"{p.id} {p.title}"); db.commit(); return _tagged(p)
 
 @router.patch("/admin/promos/{pid}")
-def admin_patch(pid: str, b: PromoPatch, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    p = db.get(M.Promo, pid)
+def admin_patch(pid: str, b: PromoPatch, a: M.User = Depends(STAFF), db: Session = Depends(get_db), was: str | None = Query(None, max_length=20)):
+    p = db.get(M.Promo, pid, with_for_update=bool(was))
     if not p: raise HTTPException(404, "Promo not found")
+    if was:
+        from .edit_tag import check; check(was, promo_json(p, True), "promo")
     d = b.model_dump(exclude_unset=True, by_alias=False)
     if d.get("active") or (d.get("active") is None and p.active):
         from . import makerchecker as MC
@@ -145,7 +152,7 @@ def admin_patch(pid: str, b: PromoPatch, a: M.User = Depends(STAFF), db: Session
         else: setattr(p, m.get(k, k), v)
     if p.start_at and p.end_at and p.end_at <= p.start_at: raise HTTPException(400, "endAt must be after startAt")
     if p.active: from .media_publish import goes_live; goes_live(db, p.media_url, a.id)
-    audit(db, a.handle, "promo.update", f"{p.id} {','.join(d)}"); db.commit(); return promo_json(p, True)
+    audit(db, a.handle, "promo.update", f"{p.id} {','.join(d)}"); db.commit(); return _tagged(p)
 
 def _register():
     from . import makerchecker as MC
@@ -153,7 +160,7 @@ def _register():
     def change(db, p, ap):
         x = db.get(M.Promo, p["pid"], with_for_update=True, populate_existing=True)
         if not x or promo_json(x, True) != p["seen"]: raise HTTPException(409, "It was changed meanwhile. Nothing was published")
-        return admin_patch(p["pid"], PromoPatch(**p["b"]), MC.asker(db, p, "marketing.write"), db)
+        return admin_patch(p["pid"], PromoPatch(**p["b"]), MC.asker(db, p, "marketing.write"), db, was=None)
     MC.register("promos.edit")(change)
 _register()
 

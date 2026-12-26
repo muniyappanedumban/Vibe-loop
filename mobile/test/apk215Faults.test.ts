@@ -57,7 +57,7 @@ test('APK 215: quick-tap labels go through the plain-names list', () => {
 test('first start, 14 Dec: one permission question a day, the place question on the Glow side only, and the other-ways link opens the full page', () => {
   const h = src('components/LocationConsentHost.tsx'), p = src('lib/push.ts'), s = src('screens/SignIn.tsx');
   assert.match(h, /module !== 'social' \|\| await P\.askedToday\(\)\) return; await P\.markAsked\(\)/); assert.match(p, /if \(await askedToday\(\)\) return false;/);
-  assert.match(s, /if \(prm\?\.other\) return <SignInLegacy/); assert.doesNotMatch(src('screens/SkySignIn.tsx'), />VL</);
+  assert.match(s, /!prm\?\.other && on && !prm\?\.add && prm\?\.tab !== 'up' \? 'new' : 'all'/); assert.doesNotMatch(src('screens/SkySignIn.tsx'), />VL</);
 });
 
 test('a place answer given before is still sent at start (14 Dec: a comment had swallowed that line)', () => {

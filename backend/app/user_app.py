@@ -5,6 +5,7 @@ import copy
 from .config import IS_PROD as _IS_PROD  # ENT-02: staff MFA is required by default in production
 from fastapi import HTTPException
 from .v2common import LENS_KEYS
+from .social_engines import SETTINGS as _SOCIAL
 
 FEED_TABS = ["forYou", "circle", "trending", "fresh", "mood", "interests"]
 LEGACY_TABS = {"following": "circle", "nearby": "trending"}  # names saved by older admin builds
@@ -151,7 +152,7 @@ SETTINGS = [
     _s("defaults.hush.typing", "hush", "Default: typing indicators on", "bool", True),
     _s("defaults.hush.fadeTimer", "hush", "Default fade timer", "enum", "off", options=["off", "1h", "24h", "7d"]),
     _s("limits.autoEditMinutes", "glow", "Automatic edits: minutes of video a month (free)", "int", 0, True, "R49. 0 = none without a plan.", min=0, max=6000),
-    _s("limits.autoEditMinutesPlus", "glow", "Automatic edits: minutes of video a month (plan with auto_edits)", "int", 120, True, min=0, max=60000),
+    _s("limits.autoEditMinutesPlus", "glow", "Automatic edits: minutes of video a month (plans that include them)", "int", 120, True, min=0, max=60000),
     _s("limits.fadeMinSec", "hush", "Chat privacy mode: shortest removal time (s)", "int", 3600, True, "Options are 1 h / 24 h / 7 d; only those inside min…max are offered (R44).", min=3600, max=604800),
     _s("limits.fadeMaxSec", "hush", "Chat privacy mode: longest removal time (s)", "int", 604800, True, min=3600, max=604800),
     _s("defaults.hush.screenshotProtection", "hush", "Screenshot protection offered in Hush chats", "bool", False, True,
@@ -289,10 +290,24 @@ SETTINGS = [
     _s("access.forceUpdate", "global", "Force update", "bool", False, True),
     _s("access.latestAppVersion", "global", "Latest app version (optional update)", "version", "0.0.0", False, "Apps older than this see a dismissible 'update available' note (EM-17-146). Use Minimum + Force update for required updates."),
     _s("access.updateMessage", "global", "Optional update message", "str", "A new version of LoopVib is available.", maxLen=160),
+    _s("limits.askTownDay", "hush", "Ask my town: questions one person can ask in a day", "int", 3, True, min=1, max=50),
+    _s("limits.askTownTell", "hush", "Ask my town: most people told about one question", "int", 20, True, min=1, max=200),
+    _s("limits.askTownTellDay", "hush", "Ask my town: most questions one person is told about in a day", "int", 3, True, min=1, max=50),
+    _s("limits.askTownHours", "hush", "Ask my town: hours a question stays open", "int", 24, True, min=1, max=168),
+    _s("limits.nearNowHours", "glow", "Right now nearby: posts of the last hours", "int", 3, True, min=1, max=24),
+    _s("limits.cartMinutes", "global", "My cart is here: longest time it stays on (minutes)", "int", 480, True, min=15, max=720),
+    _s("limits.cutHours", "hush", "Is it only my house: hours a report counts", "int", 8, True, min=1, max=48),
+    _s("limits.cutsShowFrom", "hush", "Is it only my house: show the number from how many homes on", "int", 3, True, min=2, max=50),
+    _s("limits.cutsBackFrom", "hush", "Is it only my house: how many must say it is back", "int", 3, True, min=1, max=50),
+    _s("limits.bloodGapDays", "hush", "Blood help: days since the last time before a person is asked again", "int", 120, True, min=56, max=365),
+    _s("limits.elderLateMinutes", "hush", "Medicine check: minutes before the family is told", "int", 45, True, min=10, max=240),
+    _s("limits.bestTimeLeast", "glow", "Best time to post: fewest people in an hour before it is shown", "int", 30, True, min=10, max=1000),
+    _s("limits.crossPostsDay", "glow", "Post once everywhere: posts a day for each app", "int", 2, True, min=1, max=20),
     _s("limits.wordLinksPerDay", "global", "Links by message one creator can send in a day (comment a word)", "int", 200, True, min=0, max=10000),
     _s("limits.commentVideoMaxSec", "global", "Longest video reply in comments (seconds)", "int", 30, False, min=5, max=120),
     _s("limits.autoHideReports", "global", "Auto-hide a post after N reports (0 = off)", "int", 5, True, min=0, max=1000),
 ]
+SETTINGS += [_s(p, m, label, kind, d, True, h, **more) for p, m, label, kind, d, h, more in _SOCIAL]      # the social engines (owner 26 Dec): each engine's own values
 # R96 (owner: everything admin-controlled) — vibeloop5's lane; defaults equal the old constants, bounds keep them sane
 SETTINGS += [
     _s("limits.supportReopenDays", "global", "Days a closed support ticket can be reopened", "int", 7, True, "R96: was REOPEN_DAYS", min=1, max=60),
@@ -329,6 +344,8 @@ for _n in range(2, 19):  # add-on batches contribute their own switches
     except ModuleNotFoundError: pass
 from .addons.addon_settings_sessions import SETTINGS as _SES  # noqa: E402  R155
 SETTINGS += _SES
+from .engines26 import LIMITS as _E26L
+SETTINGS += [_s(p, m, w, "int", d, True, min=lo, max=hi) for p, m, w, d, lo, hi in _E26L]      # the engines of 26 Dec
 # R50 Smart Filters, per mode (vibeloop5): a collection shows in Hush / Glow only where that mode has it on (all OFF by default).
 def _rate_settings():
     """R96 write-rate table (vibeloop2): every write bucket's per-person and per-IP limit is an admin key, kept inside a security floor/ceiling."""

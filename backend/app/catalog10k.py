@@ -56,9 +56,13 @@ def enabled(st: dict, iid: str, app: str) -> bool:
     if app not in ("hush", "glow"): raise HTTPException(400, "app must be hush or glow")
     return all(switch_on(st, k, app) for k in chain(iid))
 
+def off(iid: str) -> HTTPException:
+    """What people read when an entry is switched off: no number of ours in it (a phone said "Feature 03501 is turned off", 26 Dec). The number is in the header."""
+    return HTTPException(403, "This part is turned off right now.", headers={"X-Catalogue-Entry": iid})
+
 def require_on(db: Session, iid: str, app: str):
     """Route guard: 403 when the entry (or its section/module/catalogue) is switched off for this app."""
-    if not enabled(state(db), iid, app): raise HTTPException(403, f"Feature {iid} is turned off")
+    if not enabled(state(db), iid, app): raise off(iid)
 
 def public(db: Session) -> dict:
     """/app-config payload: only the OFF switches per app (compact). Clients turn an entry off if any of its chain keys is listed."""

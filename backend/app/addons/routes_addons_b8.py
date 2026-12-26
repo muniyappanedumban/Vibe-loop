@@ -12,7 +12,7 @@ from datetime import datetime, timezone, timedelta
 from ..activity import today_date as _today_date  # one India-day helper (DUP-backend-1)
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, select, func, or_, and_, tuple_, String, Integer, Boolean, JSON, BigInteger, ForeignKey, Text, UniqueConstraint
+from sqlalchemy import Index, delete, select, func, or_, and_, tuple_, String, Integer, Boolean, JSON, BigInteger, ForeignKey, Text, UniqueConstraint
 from sqlalchemy.orm import Session, Mapped, mapped_column
 from ..db import get_db, SessionLocal, Base
 from ..v2common import by_itself
@@ -38,6 +38,7 @@ class EmergencyCard(Base):
     meds: Mapped[str] = mapped_column(String(300), default=""); notes: Mapped[str] = mapped_column(String(500), default="")
     contacts: Mapped[list] = mapped_column(JSON, default=list); shared_with: Mapped[list] = mapped_column(JSON, default=list)
     at: Mapped[int] = mapped_column(BigInteger, default=now_ms); updated_at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
+Index("ix_b8_emergency_shared_gin", M.cast(EmergencyCard.shared_with, M.JSONB), postgresql_using="gin")      # "shared with me" (M.has_member)
 
 class Reminder(Base):
     __tablename__ = "b8_reminders"

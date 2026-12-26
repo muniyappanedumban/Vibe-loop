@@ -17,7 +17,7 @@ async function press(anchor: string, prop: string, mode: 'box' | 'v3' | 'normal'
   const env: any = { id: 'c1', q: 'on my way', r: 'Yes!', txt: 'secret', sealed: mode !== 'normal', v3: mode === 'v3', v3Ready: true, c: { members: [{ id: 'u2', name: 'A' }] }, urgentNext: false, silentOn: false, silentNext: false, expSec: 0,
     chat: { sendOrKeep: async (_c: string, _t: string, _m: any, now: () => Promise<any>) => (await now()) ?? {}, send: async (...a: any[]) => { log.push(['plain', ...a]); }, sendSealed: async (_: string, t: string) => { log.push(['v3', t]); }, sendEncrypted: async (_: string, __: string, t: string) => { log.push(['box', t]); return {}; } },
     run: p, show: no, setTxt: no, onType: no, setAttach: no, opening: no, setNewDevs: no, setUrgentNext: no, setSilentNext: no, setKeyTurn: no, keyChangedWarning: no, NewDeviceError: class {}, stickerToken: () => '[[b:7]]',
-    customToken: () => '[[s:0.0.Hi]]',
+    customToken: () => '[[s:0.0.Hi]]', guardWords: async (t: string) => t,
     tok: { place: () => '[[place]]', id: () => '[[id]]', mystery: (t: string) => `[[mystery:${t}]]`, timer: () => '[[timer]]' }, useSession: { getState: () => ({ activeId: 'u1', accounts: [{ id: 'u1', handle: '@a', name: 'A' }] }) },
     askPlace: async (L: any) => L.requestForegroundPermissionsAsync(),
     placeNow: async () => ({ lat: 13, lng: 80, name: '' }), $t: (_k: string, en: string) => en,
@@ -37,7 +37,12 @@ test('no other button sends bare words', () => {
 test('Edit is not offered on an encrypted message; cards are drawn from the opened text', () => {
   assert.match(src, /sel\.kind === 'text' && !sel\.enc && !sel\.deleted \? <CChip icon="edit"/); assert.match(src, /const said = \(msg\.enc \? msg\.plain : msg\.text\) \?\? '';/); assert.match(src, /\|\| !!parseToken\(said\);/);
 });
+test('a voice note or paper that can be sealed is sealed, and is never sent open after a failure', () => {
+  assert.match(src, /if \(sealMediaRef\.current\) return sendSealedFile\(/); assert.match(src, /if \(sealMedia\) \{[^\n]*return sendSealedFile\(\{[^\n]*kind: 'paper' \}\); \}/);
+  const sb = readFileSync(new URL('../src/chat/SealedBubble.tsx', import.meta.url), 'utf8');
+  assert.match(sb, /SEALABLE_NOTES\.includes\(f\.mime\) \? <Note/); assert.match(sb, /end = ENDS\[f\.mime\]/);   // the ending comes from the kind, not from the sender's name
+});
 test('a No or a failed send never erases what was typed; voice and planned messages ask or hide first', () => {
-  assert.doesNotMatch(src, /\)\)\.then\(\(\) => (?:\{ )?setTxt\(''\)/); assert.match(src, /if \(!sealed \|\| voiceOk\.current\) \{ voiceTold\.current = voiceOk\.current; voiceOk\.current = false; return voice\.start\(\); \}/);
+  assert.doesNotMatch(src, /\)\)\.then\(\(\) => (?:\{ )?setTxt\(''\)/); assert.match(src, /if \(!sealed \|\| sealMedia \|\| voiceOk\.current\) \{ voiceTold\.current = voiceOk\.current; voiceOk\.current = false; return voice\.start\(\); \}/);
   assert.match(readFileSync(new URL('../src/chat/PlannedStrip.tsx', import.meta.url), 'utf8'), /!m\.notSent && !m\.enc && m\.text != null/);
 });

@@ -129,12 +129,12 @@ def _open(u: M.User = Depends(current_user), db: Session = Depends(get_db)) -> N
 def describe(file: UploadFile, u: M.User = Depends(write_limit("photo_sticker")), db: Session = Depends(get_db)):
     """The person's own picture, before it is posted. It is looked at in memory and not kept; nothing here says who or what is in it."""
     from . import read_text
-    from .ai_stop import refuse, refuse_own
+    from .ai_stop import refuse, refuse_own, switch_off
     from .assistant import mask
     from .perms import is_staff
     from .rji_ai import count_use, settings_of, usage
     refuse_own(u); refuse(db); cfg = ensure(db, "altText")["cfg"]; most = int(cfg["describePerDay"])
-    if not settings_of(db, u)["switches"]["pictures"]: raise HTTPException(403, "Describing pictures is off in your RAJI settings")
+    if not settings_of(db, u)["switches"]["pictures"]: raise switch_off("pictures", "Describing pictures is off in your RAJI settings")
     if not is_staff(u) and int(usage(db, u.id).get("describe") or 0) >= most: raise HTTPException(429, f"RAJI describes {most} pictures a day for you. Come back tomorrow, or type the words yourself.")
     data = file.file.read(MOST_BYTES + 1)
     if len(data) > MOST_BYTES: raise HTTPException(413, "This picture is too big. Please type the words yourself")

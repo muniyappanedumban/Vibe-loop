@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import { KIT } from '../App';
+import { codeWord } from '../plainWords';
 
 type PlaceRate = { id: string; name: string; states: string[]; districts?: string[]; pins?: string[]; cpmRate: number };
 type Fee = { id: string; name: string; bps: number; places?: { states?: string[]; districts?: string[]; pins?: string[] } };
@@ -77,7 +78,7 @@ export function AdPlacePrices() {
         <input aria-label="Fee places (optional)" placeholder="Places: TN, TN:coimbatore or 641001 (blank = all India)" value={nf.places} onChange={e => setNf({ ...nf, places: e.target.value })} />
         <button className="btn sm" disabled={busy || nf.name.trim().length < 2 || !(Number(nf.pct) >= 0 && Number(nf.pct) <= 50)} onClick={addFee}>Add fee</button>
       </div>
-      <p className="muted small">Every change is recorded in the audit log. A fee with places is charged only on campaigns aimed at those places; a change to platform fees waits for a second person.</p>
+      <p className="muted small">Every change is kept in the history. A fee with places is charged only on campaigns aimed at those places; a change to platform fees waits for a second person.</p>
     </Card>
   );
 }
@@ -108,7 +109,7 @@ export function GstSeriesCard() {
         <label className="small">Invoice prefix <input aria-label="Invoice prefix" value={f.invoicePrefix} maxLength={6} onChange={e => setF({ ...f, invoicePrefix: e.target.value.toUpperCase() })} /></label>
         <label className="small">Credit note prefix <input aria-label="Credit note prefix" value={f.creditPrefix} maxLength={6} onChange={e => setF({ ...f, creditPrefix: e.target.value.toUpperCase() })} /></label>
         <label className="small">Debit note prefix <input aria-label="Debit note prefix" value={f.debitPrefix} maxLength={6} onChange={e => setF({ ...f, debitPrefix: e.target.value.toUpperCase() })} /></label>
-        <label className="small">Digits <select aria-label="Digits" value={f.digits} onChange={e => setF({ ...f, digits: Number(e.target.value) })}>{[3, 4, 5, 6].map(n => <option key={n}>{n}</option>)}</select></label>
+        <label className="small">Digits <select aria-label="Digits" value={f.digits} onChange={e => setF({ ...f, digits: Number(e.target.value) })}>{[3, 4, 5, 6].map(n => <option key={n} value={n}>{codeWord(n)}</option>)}</select></label>
       </div>
       <label className="small">CA confirmation (who, date, document) <input aria-label="CA confirmation" value={f.caReference} maxLength={200} onChange={e => setF({ ...f, caReference: e.target.value })} /></label>
       <label className="small">Reason (kept in the history) <input aria-label="Reason" value={f.reason} maxLength={300} onChange={e => setF({ ...f, reason: e.target.value })} /></label>

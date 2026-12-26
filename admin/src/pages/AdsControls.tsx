@@ -36,12 +36,13 @@ export function AdsControls() {
     <Card title="Ad switches" extra={<Pill tone={p.hushAds ? 'amber' : 'gray'}>{p.hushAds ? 'Hush ads on' : 'Hush ads off'}</Pill>}>
       {msg ? <p className="small" role="status">{msg}</p> : null}
       <h4>Glow</h4>
-      {GLOW.map(([k, label]) => <div key={k} className="frow"><div className="grow"><b>{label}</b><small>{k}</small></div>
+      {GLOW.map(([k, label]) => <div key={k} className="frow"><div className="grow"><b>{label}</b></div>
         <Toggle disabled={busy} label={`Glow ${label}`} on={glowOn(k)} onClick={() => {
           const next = glowOn(k) ? p.placements.filter(x => x !== k) : [...p.placements, k];
           if (!next.length) { setMsg('Keep at least one Glow place on, or use the master ads switch in Money switches to stop all ads.'); return; }
           save({ placements: next }, `Glow ${label}`);
         }} /></div>)}
+      <p className="small muted">Off works at once, also for ads that run there now. A campaign that has only this place, and paid one price for its whole time, may need money back: Ads desk, Refund.</p>
       <h4 className="mt">Hush</h4>
       <div className="frow"><div className="grow"><b>All Hush ads</b><small>Master switch. When off, no Hush place shows ads whatever is set below.</small></div>
         <Toggle danger disabled={busy} label="All Hush ads" on={!!p.hushAds} onClick={async () => {
@@ -49,12 +50,12 @@ export function AdsControls() {
           const reason = await askReason('the Hush master switch'); if (!reason) { setMsg('Not changed: a reason of at least 5 characters is needed.'); return; }
           save({ hushAds: !p.hushAds, reason }, 'Hush master switch');
         }} /></div>
-      {HUSH.map(([k, label]) => <div key={k} className="frow"><div className="grow"><b>{label}</b><small>{k}{!p.hushAds ? ' · inactive while the master switch is off' : ''}</small></div>
+      {HUSH.map(([k, label]) => <div key={k} className="frow"><div className="grow"><b>{label}</b>{!p.hushAds ? <small>Shows nothing while “All Hush ads” is off.</small> : null}</div>
         <Toggle disabled={busy} label={`Hush ${label}`} on={hushOn(k)} onClick={async () => {
           const reason = await noted(`Hush ${label}`);
           save({ hushPlacements: { [k]: !hushOn(k) }, reason }, `Hush ${label}`);
         }} /></div>)}
-      <p className="small mt">Never inside a chat, call, Vault, payment, security, support or sign-in screen. Hush ads go only to people known to be adults and never use what they write, who they talk to or their contacts. Every change is in the audit log.</p>
+      <p className="small mt">Never inside a chat, call, Vault, payment, security, support or sign-in screen. Hush ads go only to people known to be adults and never use what they write, who they talk to or their contacts. Every change is kept in the history.</p>
       <h4 className="mt">Limits</h4>
       {LIMITS.map(([k, label, lo, hi]) => <div key={k} className="frow"><div className="grow"><b>{label}</b><small>{lo} to {hi}{p[k] === undefined ? ' · not set here: the app default applies' : ''}</small></div>
         <input type="number" aria-label={label} min={lo} max={hi} style={{ width: 90 }} disabled={busy} value={lim[k] ?? (p[k] === undefined ? '' : String(p[k]))} onChange={e => setLim({ ...lim, [k]: e.target.value })} /></div>)}

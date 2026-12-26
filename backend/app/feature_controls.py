@@ -28,7 +28,7 @@ SCREENS = {k: f"addons.{v}" for k, v in (x.split("=") for x in (
     "TongueSwap=glow.tongueSwap TripPlanner=hush.tripPlanner TwoTruthsRound=glow.twoTruths VibeSwap=glow.vibeSwap VoteToPin=hush.voteToPin "
     "WakeUpBuddy=hush.wakeUpBuddy WanderList=glow.wanderLists WatchQueue=hush.watchQueue WorkoutPair=hush.workoutPair ").split())}
 # switches the server also asks for itself, without a person (a clock, a bill, a public page): a rule about people would switch them off for everybody
-NOBODY = {"affiliatePayout", "payDailyChecks", "payStrictApprovals", "payConfigGuard", "utrStatementMatch", "utrStatementOnly", "fakeSignals", "contentKeywords", "keywordSignal", "mkEvents", "mkLanding", "mkSeo", "accountLife", "taxSchedule", "payPauseDays", "leadPriceRules", "studioCharts", "versionPairs", "webAds", "opsDesk", "adminGovernance", "placeLaunch", "rajiAhead", "taglines", "smsTrack", "zoneHeat", "liftPriority", "abuseRadar", "healthBoard",   # abuseRadar: staff report map, no person (vibeloop3). smsTrack: staff desk and MSG91 reports, no person (vibeloop6)
+NOBODY = {"affiliatePayout", "playBilling", "reportFiles", "refundSend", "payDailyChecks", "payStrictApprovals", "payConfigGuard", "utrStatementMatch", "utrStatementOnly", "fakeSignals", "contentKeywords", "keywordSignal", "mkEvents", "mkLanding", "mkSeo", "accountLife", "taxSchedule", "payPauseDays", "leadPriceRules", "studioCharts", "versionPairs", "webAds", "opsDesk", "adminGovernance", "placeLaunch", "rajiAhead", "taglines", "smsTrack", "zoneHeat", "liftPriority", "abuseRadar", "healthBoard", "adsOutside", "adsMoreDays", "adsTaglineIdeas",   # adsOutside: staff check of the outside services' keys; adsTaglineIdeas: one list for everybody (vibeloop4). abuseRadar: staff report map, no person (vibeloop3). smsTrack: staff desk and MSG91 reports, no person (vibeloop6)
               # contentKeywords, keywordSignal: the "keywords" job and ranking ask them with no person (vibeloop10, 21 Dec)
               # versionPairs: the post card asks once for the whole site before looking up a pair; the person's own switch is asked on every pair route (vibeloop2)
               # leadPriceRules: finance sets lead prices for the platform; one server-wide price list, no person (vibeloop5)
@@ -41,6 +41,7 @@ NOBODY = {"affiliatePayout", "payDailyChecks", "payStrictApprovals", "payConfigG
           "quietAccount",  # staff: an account reads but does not post for some days; asked when a report is decided (suspend_days.py)
           "jobsDesk",      # staff: holding back or waking an automatic job (job_control.py)
           "rajiSources",      # the hourly round reads the admin's pages for everybody (raji_trust.read_pages); whether an answer shows its source is asked per person
+          "adsOrder",      # which ad comes first when several fit: one order for everybody (ads_order.py)
           "adStoryPages",      # how many pages a story ad may have: the same for every business (routes_ad_creatives.format_limits)
           "travelBookLinks",      # is a station's own site shown: asked while a place is written out, no person in it (travel._site)
           "financeRepeating",      # staff: one line on the money page (statements.py)
@@ -56,6 +57,9 @@ NOBODY = {"affiliatePayout", "payDailyChecks", "payStrictApprovals", "payConfigG
           "mapCrowds",      # asked with no person (public website / landing)
           "landingStories",      # asked with no person (public website / landing)
           "landingLanguages",      # asked with no person (public website / landing)
+          "statusPage",      # asked with no person (public website / landing)
+          "openInApp",      # asked with no person (public website / landing): the shared-link pages
+          "webLanguages",      # asked with no person: the Ads Manager website words in /web-properties
           "landingCounter",      # asked with no person (public website / landing)
           "deadLinks",      # asked with no person (public website / landing)
           "linkStats",      # asked with no person (public website / landing)

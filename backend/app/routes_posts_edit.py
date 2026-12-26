@@ -124,7 +124,7 @@ def _media(db: Session, u: M.User, b: PostPatch, p: M.Post) -> None:
     kept = [prev[old.index(url)] if url in old and old.index(url) < len(prev) else None for url in urls]
     if any(kept): cv["photos"] = kept
     else: cv.pop("photos", None)
-    if urls != old: cv.pop("dual", None)   # other photos, or another order: an ordinary Drop
+    if urls != old: cv.pop("dual", None); cv.pop("dualLook", None)   # other photos, or another order: an ordinary Drop
     p.canvas = cv or None
 
 

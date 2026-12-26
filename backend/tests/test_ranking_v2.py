@@ -29,6 +29,9 @@ def test_seen_skips_search_signals(client):
     assert s2 < s1  # an already-seen post sinks
     x, y = post("u6"), post("u6"); view(x, watch=500, done=False); assert "u6" not in ctx()["skips"]  # one quick skip isn't a signal
     view(y, watch=300, done=False); assert ctx()["skips"].get("u6") == 2
+    c = ctx(); z = post("u6")      # the next post of somebody you keep skipping stands lower (from 4 to 26 Dec this part of the sum stood behind a #)
+    with SessionLocal() as db: fz = RK.features(db.get(M.Post, z), c, {}, {}, M.now_ms(), cfg)
+    assert fz["skip"] == 0.5 and abs(RK.score({**fz, "skip": 0.0}, cfg, c) - RK.score(fz, cfg, c) - 0.5 * cfg["weights"]["skip"]) < 1e-9 and cfg["weights"]["skip"] > 0
     db = SessionLocal(); db.add(SearchHistory(user_id="usr_riya", module="glow", q="dosa", at=M.now_ms())); db.commit(); db.close()
     c = ctx(); assert "dosa" in c["searchTerms"]
     with SessionLocal() as db: fb = RK.features(db.get(M.Post, b), c, {}, {}, M.now_ms(), RK.get_config(db))

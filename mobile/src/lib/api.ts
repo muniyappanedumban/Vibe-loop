@@ -75,7 +75,7 @@ export const APP_VERSION = '1.1.0';
 /** Stable random id for this install (sent as x-device-id so the server can list devices and spot new ones). */
 let DEVICE_ID = '';
 // HTTP header values must be plain ASCII (Android's OkHttp rejects anything else), so strip the rest.
-const DEVICE_NAME = (Platform.OS === 'android' ? `${(Platform as any).constants?.Model ?? 'Android phone'} (Android ${Platform.Version})` : Platform.OS === 'ios' ? `iPhone (iOS ${Platform.Version})` : 'Web browser').replace(/[^\x20-\x7E]/g, '').slice(0, 120);
+const DEVICE_NAME = (Platform.OS === 'android' ? `${(Platform as any).constants?.Model ?? 'Android phone'} (Android ${(Platform as any).constants?.Release ?? Platform.Version})` : Platform.OS === 'ios' ? `iPhone (iOS ${Platform.Version})` : 'Web browser').replace(/[^\x20-\x7E]/g, '').slice(0, 120);
 export async function loadDeviceId() {
   if (DEVICE_ID) return DEVICE_ID;
   try { DEVICE_ID = (await AsyncStorage.getItem('vibeloop.deviceId')) || ''; } catch {}
@@ -174,6 +174,8 @@ async function send<T>(method: string, path: string, body?: any, timeoutMs = 120
     else if (r.status === 451) useGate.setState({ kind: 'region', message: String(data.detail ?? "LoopVib isn't available in your region yet.") });
     else if (r.ok && useGate.getState().kind && useGate.getState().kind !== 'suspended') useGate.setState({ kind: null, message: '' });
     const no = readBlocked(r.status, data?.detail); if (no) useBlocked.setState({ b: no });   // R132 screen 60
+    { const sw = r.status === 403 && asked < 9 ? r.headers?.get?.('x-raji-switch') : null, RS = sw ? require('./rajiSwitch') : null;      // the person's own RAJI switch is off: offered in one tap, then this goes on
+      if (RS?.mayOffer({ method, path, status: 403, sw, who: callerId })) { clearTimeout(timer); const on = await RS.offer(sw, plainNames(plainError(String(data?.detail ?? ''))), callerId, require('./dialog').confirm, call, require('./config').t); if (gone()) throw changed(); if (on) return send<T>(method, path, body, timeoutMs, stepUp, retried, extra, 9); } }
     if (!r.ok && r.status === 403 && typeof data?.detail === 'string' && /guardian/i.test(data.detail)) { try { require('../../App').navRef?.navigate?.('GuardianConsent'); } catch { /* not mounted yet */ } }
     { const w = busyWait(method, r.status, data, asked); if (w !== null) { clearTimeout(timer); await new Promise(f => setTimeout(f, w)); if (gone()) throw changed(); return send<T>(method, path, body, timeoutMs, stepUp, retried, extra, asked + 1); } }   // the server is full for a moment
     if (shouldRefresh(r.status, !!token, retried, data?.detail?.code, path)) {
@@ -190,6 +192,8 @@ async function send<T>(method: string, path: string, body?: any, timeoutMs = 120
       throw new ApiError(401, String(data.detail.message ?? "Confirm it's you to continue"), undefined, data);
     }
     if (!r.ok) { const ra = parseInt(r.headers.get('retry-after') ?? '', 10); throw new ApiError(r.status, typeof data.detail === 'string' ? plainNames(plainError(data.detail)) : typeof data.detail?.message === 'string' ? plainNames(data.detail.message) : `Request failed (${r.status})`, isFinite(ra) ? ra : (data.detail?.retryAfterSec ?? undefined), data); }
+    // Paid to the company's own UPI ID (backend pay_direct): there is no payment page to open, so every way of buying ends on the one page with the QR and the UPI apps.
+    if (method === 'POST' && data?.payUrl === null && typeof data.orderId === 'string' && !path.startsWith('/me/')) { try { require('./payResult').openPaymentResult(data.orderId); } catch { /* not mounted yet */ } }
     return data as T;
   } catch (e: any) {
     if (e instanceof ApiError) throw e; if (gone()) throw changed();

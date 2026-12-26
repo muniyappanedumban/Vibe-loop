@@ -28,8 +28,8 @@ const reasonWords = (): [string, string][] => [['spam', $t("app.components.Flick
   ['hate', $t("app.components.FlickMore.r_hate", "Hate or harassment")], ['violence', $t("app.components.FlickMore.r_violence", "Violence")], ['child_safety', $t("app.components.FlickMore.r_child_safety", "Child safety")],
   ['misinformation', $t("app.components.FlickMore.r_misinformation", "Misinformation")], ['other', $t("app.components.FlickMore.r_other", "Something else")]];
 
-type P = { post: any; navigation: any; onHidden: (id: string) => void };
-function FlickMoreRaw({ post: p, navigation, onHidden }: P) {
+type P = { post: any; navigation: any; onHidden: (id: string) => void; /** opens the sound panel, on a page where the speaker stands alone */ onSound?: () => void };
+function FlickMoreRaw({ post: p, navigation, onHidden, onSound }: P) {
   const on = useSwitch('flicksMoreSheet'); const algoOn = useSwitch('myAlgorithm'); const templateOn = useSwitch('flicksTemplate'); const duetOk = useSwitch('duets'); const dlOn = useSwitch('mediaDownloads'); const flickDlOn = useSwitch('flicksDownloads'); const saveOn = dlOn && flickDlOn;   // R187 §20 (both hooks always run)
   const [open, setOpen] = useState(false); const [view, setView] = useState<'menu' | 'why' | 'speed' | 'report' | 'save' | 'info'>('menu'); const rajiOn = useSwitch('rji');
   const [why, setWhy] = useState<string[] | null>(null); const [msg, setMsg] = useState<string | null>(null); const [rep, setRep] = useState<ReportState>('idle');
@@ -75,6 +75,7 @@ function FlickMoreRaw({ post: p, navigation, onHidden }: P) {
           {view === 'menu' ? sheetRows({ video, duetOk, templateOn, mine, saveOn, algoOn, rajiOn, hasSound: !!p.sound?.id }).map(k => (
             <Pressable key={k} onPress={() => { setMsg(null); if (!online()) return setMsg($t("app.components.FlickMore.offline", "You are offline.")); act[k](); }} style={s.row} accessibilityRole="button">
               {k === 'remix' ? <Ev motionKey="glow.remix_button" kind="fan"><Icon name={LABEL[k][0] as any} size={18} color={C.ink} /></Ev> : <Icon name={LABEL[k][0] as any} size={18} color={C.ink} />}<Text style={s.rowT}>{LABEL[k][1]}{k === 'speed' && rate != null ? ` · ${rate}×` : ''}</Text></Pressable>)) : null}
+          {view === 'menu' && video && onSound ? <Pressable onPress={() => { close(); onSound(); }} style={s.row} accessibilityRole="button"><Icon name="music" size={18} color={C.ink} /><Text style={s.rowT}>{$t('app.components.FlickMore.sound_settings', 'Sound settings')}</Text></Pressable> : null}
           {view === 'why' ? <View><Text style={T.h3}>{LABEL.why[1]}</Text>{why === null ? <Text style={T.small}>{$t("app.components.FlickMore.loading", "Loading...")}</Text>
             : why.length ? why.map((w, i) => <Text key={i} style={[T.small, { marginTop: 6 }]}>{w}</Text>) : <Text style={T.small}>{$t("app.components.FlickMore.fresh", "It is a fresh Flick from your network.")}</Text>}</View> : null}
           {view === 'info' ? <View style={{ gap: S.xs }}><Text style={T.h3}>{LABEL.info[1]}</Text>
@@ -105,4 +106,4 @@ const s = liveSheet(() => StyleSheet.create({
 }));
 
 /** vl2 20 Dec: the menu's rows blinked while it opened (the video page draws again often); same post, same menu. */
-export const FlickMore = React.memo(FlickMoreRaw, (a, b) => a.post === b.post);
+export const FlickMore = React.memo(FlickMoreRaw, (a, b) => a.post === b.post && !a.onSound === !b.onSound);

@@ -62,3 +62,8 @@ const day = (t: number) => new Date(t).toLocaleDateString('en-IN', { day: 'numer
 export const docLine = (d: Doc) => [DOC_WORDS[d.status] ?? d.status, d.status === 'reupload' && d.reuploadDue ? `by ${day(d.reuploadDue)}` : '', d.reason ?? ''].filter(Boolean).join(' · ');
 export const checkLine = (c: Check) => [CHECK_WORDS[c.status] ?? c.status, c.reason ?? ''].filter(Boolean).join(' · ');
 export const usable = (d: Doc) => ['added', 'in_review', 'accepted'].includes(d.status);
+/** trustHistory (OFF): every check that was decided or withdrawn, newest decision first, and whether it can be sent again (not approved, or not possible to check). */
+export const decided = (cs: Check[]) => cs.filter(c => c.status !== 'in_review').map(c => ({ ...c, again: c.status === 'refused' || c.status === 'unable' }))
+  .sort((a, b) => (b.decidedAt ?? b.at) - (a.decidedAt ?? a.at));
+/** The documents of a check sent again: only those that can still be used, at most six. */
+export const againDocs = (want: unknown, docs: Doc[]): string[] => (Array.isArray(want) ? docs.filter(d => usable(d) && want.includes(d.id)).map(d => d.id).slice(0, 6) : []);

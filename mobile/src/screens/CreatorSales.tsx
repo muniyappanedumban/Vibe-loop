@@ -123,7 +123,7 @@ function SplitOf({ me, route, navigation }: any) {
       return <Card style={{ marginTop: S.md }}>
         <Text style={T.h3}>{pct(x.bps)} {$t("app.screens.CreatorSales.of_the_sales_of", "of what is earned from")} {s.title}</Text>
         <Text style={[T.body, { marginTop: 6 }]}>{$t("app.screens.CreatorSales.offered_by", "Offered by")} {s.creatorName ?? ''}. {$t("app.screens.CreatorSales.after_fee", "It is counted after LoopVib’s fee, for new sales only.")}</Text>
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
           {x.accepted ? <Text style={[T.body, { alignSelf: 'center' }]}>{$t("app.screens.CreatorSales.you_accepted", "You accepted this.")}</Text> : on ? <Btn small title={$t("app.screens.CreatorSales.accept", "Accept")} disabled={busy} onPress={() => answer(true)} /> : null}
           <Btn small kind="ghost" title={x.accepted ? $t("app.screens.CreatorSales.stop_sharing", "Stop my share") : $t("app.screens.CreatorSales.decline", "Decline")} disabled={busy} onPress={() => answer(false)} />
         </View></Card>;

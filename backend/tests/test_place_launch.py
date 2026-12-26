@@ -16,7 +16,7 @@ def test_place_launch(client, admin, monkeypatch):
     assert client.put("/admin/place-launch/Coimbatore", json={"step": "nope", "done": True}, headers=admin).status_code == 422
     assert client.put("/admin/place-launch/%3Cx%3E", json={"step": "zones", "done": True}, headers=admin).status_code == 422
     assert [p["place"] for p in client.get("/admin/place-launch", headers=admin).json()["places"]] == ["Coimbatore"]
-    assert client.delete("/admin/place-launch/Coimbatore", headers=admin).json()["ok"]
+    gone = client.delete("/admin/place-launch/Coimbatore", headers=admin); assert gone.json()["ok"]
 
 
 def test_place_launch_staff_only(client, monkeypatch):

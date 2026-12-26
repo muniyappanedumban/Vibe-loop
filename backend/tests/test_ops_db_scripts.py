@@ -78,7 +78,7 @@ def test_the_drill_creates_a_new_name_and_drops_only_that_even_when_it_fails(mon
     monkeypatch.setattr(m, "subprocess", types.SimpleNamespace(run=run_)); monkeypatch.setattr(sys, "argv", ["dr_drill.py"]); monkeypatch.setenv("DR_ADMIN_URL", OK)
     for k, v in {"DATABASE_URL": "postgresql://real/x", "DATABASE_READ_URL": "postgresql://real/x", "MIGRATE_DATABASE_URL": "postgresql://real/x", "REDIS_URL": "redis://real"}.items(): monkeypatch.setenv(k, v)
     with pytest.raises(RuntimeError): m.main()
-    sql = [c[-1] for c, _ in ran if c[0] == "psql"]; name = sql[0].removeprefix("CREATE DATABASE "); assert sql == [f"CREATE DATABASE {name}", f"DROP DATABASE IF EXISTS {name}"] and len(name) == 28
+    sql = [c[-1] for c, _ in ran if c[0] == "psql"]; name = sql[0].removeprefix("CREATE DATABASE ").split()[0]; assert sql == [f"CREATE DATABASE {name} ENCODING 'UTF8' TEMPLATE template0", f"DROP DATABASE IF EXISTS {name}"] and len(name) == 28
     for c, e in ran:
         assert e is not None and "real" not in str({k: v for k, v in e.items() if "URL" in k}) and set(k for k in e if k.startswith(("PG", "DATABASE_"))) <= {"DATABASE_URL"}
     assert m.target(dict(os.environ))[1] != name

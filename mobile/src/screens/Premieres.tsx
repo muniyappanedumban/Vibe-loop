@@ -1,6 +1,6 @@
 // Community Premiere (audit B/59; server: glow_premiere.py): a public video everybody watches at the same second. The server says where the
 // video is; the phone asks again every 15 seconds while the screen is open. Switch: features.communityPremiere (off).
-import { SpeakerBtn } from '../components/VideoClip';
+import { SpeakerBtn } from '../components/SpeakerBtn';
 import { useFlickMuted, setFlickMuted } from '../lib/sound';
 import { useOneSound } from '../lib/oneSound';
 import { t as $t } from '../lib/config';

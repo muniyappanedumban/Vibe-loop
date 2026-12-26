@@ -124,12 +124,14 @@ def test_the_first_posts_are_the_same_when_only_those_are_asked_for():
 def test_the_shared_settings_are_never_changed_and_a_copy_is_the_callers_own(client, riya):
     with SessionLocal() as db:
         u = db.get(M.User, "usr_riya"); R.resolve(db, u)
-        kept = {k: json.dumps(v[1], sort_keys=True) for k, v in cache.parsed.items()}; assert kept
+        assert cache.parsed
         a = R.resolve(db, u); a["features"]["e2ee"] = "spoilt"; a["languages"]["strings"]["x"] = "spoilt"; a["nav"].clear()
         b = R.resolve(db, u); assert b["features"]["e2ee"] != "spoilt" and "x" not in b["languages"]["strings"] and b["nav"]
         f = R.features_of(db, u); assert f == b["features"]; f.clear(); assert R.features_of(db, u)
     for p in ("/app-config", "/bootstrap", "/feed/v2", "/feed", "/conv"): assert client.get(p, headers=riya).status_code == 200
-    assert all(json.dumps(v[1], sort_keys=True) == kept[k] for k, v in cache.parsed.items() if k in kept)
+    # Each shared object still says exactly what its stored text says. Comparing with the text kept above failed on a slow run: the entry had
+    # ended meanwhile and was stored anew, which is allowed; changing a shared object is not.
+    assert cache.parsed and all(v[1] == json.loads(v[0]) for v in cache.parsed.values())
 
 
 def test_a_new_text_is_read_at_once():

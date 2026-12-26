@@ -27,3 +27,9 @@ export function linkHold(o: { now: () => number; ttl: number; state: () => AppSt
     },
   };
 }
+/** UX lane 1 (linkGone, OFF): the "This isn't available" page for a link whose post or profile is removed or not for this person.
+ *  A link that isn't ours ("Not one of our links") stays ignored, as before. Pure: the server's status and words are passed in. */
+export function goneStatus(status: number | undefined, message: string | undefined): number | null {
+  if (status === 404 && /not one of our links/i.test(message ?? '')) return null;
+  return status === 403 || status === 404 || status === 410 ? status : null;
+}

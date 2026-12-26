@@ -48,7 +48,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .prose h3 { font-size: 1.15rem; margin-top: var(--s-5); }
 .prose ul, .prose ol { padding-left: 1.25rem; }      /* numbered steps sat outside the text column on phones (vibeloop3, 1 Dec screenshots) */
 .prose li + li { margin-top: var(--s-2); }
-.prose a { color: var(--accent); text-underline-offset: 3px; }
+.prose a:not(:where(.btn)) { color: var(--accent); text-underline-offset: 3px; }      /* a button in a text page keeps its own words' colour */
 
 /* ---------- buttons ---------- */
 .btn {
@@ -76,6 +76,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .link-arrow:hover { text-decoration: underline; text-underline-offset: 4px; }
 .link-arrow svg { transition: transform var(--dur-2) var(--ease); }
 .link-arrow:hover svg { transform: translateX(3px); }
+@media (max-width: 640px), (pointer: coarse) { .link-arrow { min-height: 44px; } }      /* room for a thumb (tests/e2e/sizes.mjs) */
 
 /* ---------- header ---------- */
 .announce { background: var(--ink); color: var(--bg); font-size: var(--fs-label); }
@@ -308,7 +309,7 @@ a.card:focus-visible { box-shadow: var(--ring); border-radius: var(--r-lg); }
 .store-btn { display: inline-grid; line-height: 1.1; padding: 0.5rem 0.95rem; border-radius: 12px; background: var(--ink); color: var(--bg); text-decoration: none; min-height: 44px; align-content: center; transition: transform var(--dur-1), box-shadow var(--dur-2); }
 .store-btn:hover { box-shadow: var(--shadow-md); transform: translateY(-1px); }
 .store-btn:focus-visible { box-shadow: var(--ring); border-radius: 12px; }
-.store-btn__small { font-size: 0.68rem; opacity: 0.8; }
+.store-btn__small { font-size: 0.72rem; opacity: 0.8; }
 .store-btn__big { font-weight: 800; font-size: 0.95rem; }
 .org-dl { display: grid; gap: var(--s-3); }
 @media (min-width: 720px) { .org-dl { grid-template-columns: repeat(2, 1fr); } }
@@ -520,9 +521,10 @@ a.card .card__more { color: var(--accent); }
 /* ---------- themed tour, map graphic, store row, extra motion (13 Dec) ---------- */
 .ttour__bar { display: flex; flex-wrap: wrap; gap: var(--s-3); justify-content: center; margin-bottom: var(--s-6); }
 .seg { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); }
-.seg__btn { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: transparent; color: var(--ink-soft); font: inherit; font-weight: 700; cursor: pointer; transition: background var(--dur-2) var(--ease), color var(--dur-2) var(--ease), transform var(--dur-2) var(--ease); }
+.seg__btn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: transparent; color: var(--ink-soft); font: inherit; font-weight: 700; cursor: pointer; transition: background var(--dur-2) var(--ease), color var(--dur-2) var(--ease), transform var(--dur-2) var(--ease); }
 .seg__btn:hover { color: var(--ink); transform: translateY(-1px); }
 .seg__btn[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+@media (max-width: 400px) { .seg__btn { padding: 0 10px; gap: 6px; } }      /* one row also with two-figure numbers: the page jumped when the numbers came */
 .seg__btn:focus-visible { outline: none; box-shadow: var(--ring); }
 .seg__n { font-size: 0.72rem; }
 .seg__dot { width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgb(127 127 127 / 0.5); }

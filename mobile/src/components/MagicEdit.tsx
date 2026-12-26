@@ -31,7 +31,7 @@ export function MagicEdit({ tray, use, onError, onSwap }: { tray: any; use: Use;
   if (!on || !tools || !toolsFor(tools, false).length) return null;
   const put = (f: File) => { const ok = tray.swapDone(at, { url: f.url!, uri: f.uri, kind: f.kind, width: f.width, height: f.height }); if (!ok) onError($t('app.components.MagicEdit.changed', 'The photo changed meanwhile, so this was not applied')); else onSwap?.(at.file.uri, f.uri); setAt(null); };
   const addAll = (l: File[]) => { if (!tray.appendRemote(l.map(f => ({ url: f.url!, uri: f.uri, kind: f.kind, width: f.width, height: f.height })))) { onError(`Up to ${tray.max} items`); return; } setAt(null); };
-  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>
+  return <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>
     {(tray.items as any[]).map((x, i) => toolsFor(tools, x.file.kind === 'video').length ? <Btn key={x.id} small kind="ghost" icon="wand" disabled={tray.locked} title={tray.items.length > 1 ? `${$t('app.components.MagicEdit.magic', 'Magic')} ${i + 1}` : $t('app.components.MagicEdit.magic', 'Magic')} onPress={() => setAt(x)} /> : null)}
     {at ? <MagicScreen file={{ uri: at.file.uri, url: at.url, kind: at.file.kind, mime: at.file.mime, name: at.file.name, width: at.file.width, height: at.file.height }} tools={tools} use={use} onUse={put} onAddAll={addAll} onClose={() => setAt(null)} /> : null}
   </View>;

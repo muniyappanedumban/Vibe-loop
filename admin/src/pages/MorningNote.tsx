@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { useApi } from '../api';
+import { Off } from '../TurnOn';
 
 type From = { what: string; n?: number; paise?: number };
 type D = { day: string; lines: { id: string; say: string; from: From[]; page: string }[]; rule: string };
@@ -11,7 +12,7 @@ const num = (f: From) => [f.n === undefined ? null : f.n.toLocaleString('en-IN')
 
 export function MorningNote() {
   const { Card, Pill } = KIT; const r = useApi<D>('/admin/rji/morning'); const [open, setOpen] = useState<string | null>(null);
-  if (!r.data) return <Card title="Morning note">{r.error ? <p className="note">{r.error}</p> : <p className="loading">Loading…</p>}</Card>;
+  if (!r.data) return <Card title="Morning note">{r.error ? <Off r={r} /> : <p className="loading">Loading…</p>}</Card>;
   return <Card title="Morning note" extra={<Pill tone="gray">{r.data.day.split('-').reverse().join('-')}</Pill>}>
     {r.data.lines.map(l => <div key={l.id} style={{ padding: '8px 0' }}>
       <b>{NAME[l.id] ?? l.id}</b><div>{l.say}</div>

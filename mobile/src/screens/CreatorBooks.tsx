@@ -7,19 +7,20 @@ import { ActivityIndicator, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Field, Header, LoadError, Row, Screen, Section, Segmented, useToast } from '../components/UI';
 import { call, useSession } from '../lib/api';
-import { costReady, monthBy, monthName, monthNow, type Cost, type Fan, type Forecast, type Month } from '../lib/creatorMoney';
+import { useFiles } from '../components/useFiles';
+import { costReady, fyName, fyNow, monthBy, monthName, monthNow, type Cost, type Fan, type Forecast, type Month } from '../lib/creatorMoney';
 import { day, rupees } from '../lib/earnTools';
 
-type Tab = 'month' | 'fans' | 'next';
+type Tab = 'month' | 'year' | 'fans' | 'next';
 /** Starts again for another account: one person's money never stays on the screen for the next. */
 export function CreatorBooks(p: any) { const me = useSession(s => s.activeId); return <Books key={me} {...p} />; }
 function Books({ navigation }: any) {
-  const [tab, setTab] = useState<Tab>('month'); const { toast, show } = useToast();
+  const [tab, setTab] = useState<Tab>('month'); const { toast, show } = useToast(); const yearOn = useSwitch('creatorTaxDocs');
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.CreatorBooks.title", "Costs and profit")} sub={$t("app.screens.CreatorBooks.only_you_see_this", "Only you see this")} />
-      <Segmented<Tab> value={tab} onChange={setTab} options={[{ key: 'month', label: $t("app.screens.CreatorBooks.month", "Month") }, { key: 'fans', label: $t("app.screens.CreatorBooks.supporters", "Supporters") }, { key: 'next', label: $t("app.screens.CreatorBooks.estimate", "Estimate") }]} />
-      {tab === 'month' ? <MonthView show={show} /> : tab === 'fans' ? <Fans navigation={navigation} /> : <Next />}
+      <Segmented<Tab> value={tab} onChange={setTab} options={[{ key: 'month', label: $t("app.screens.CreatorBooks.month", "Month") }, ...(yearOn ? [{ key: 'year' as Tab, label: $t("app.screens.CreatorBooks.year", "Year") }] : []), { key: 'fans', label: $t("app.screens.CreatorBooks.supporters", "Supporters") }, { key: 'next', label: $t("app.screens.CreatorBooks.estimate", "Estimate") }]} />
+      {tab === 'month' ? <MonthView show={show} /> : tab === 'year' && yearOn ? <YearView show={show} /> : tab === 'fans' ? <Fans navigation={navigation} /> : <Next />}
     </Screen>{toast}</View>
   );
 }
@@ -70,6 +71,30 @@ function MonthView({ show }: { show: any }) {
         <Btn title={busy ? $t("app.screens.CreatorBooks.saving", "Saving…") : $t("app.screens.CreatorBooks.add_cost", "Add cost")} disabled={busy} onPress={add} />
       </Section>
     </>}
+  </>;
+}
+
+/** April to March, as it is asked for a tax filing: the server's own totals, and the months in one file. OFF: features.creatorTaxDocs. */
+function YearView({ show }: { show: any }) {
+  type Y = { totals: Record<'gross' | 'commission' | 'tax' | 'earned' | 'paidOut', number>; note: string };
+  const now = fyNow(); const [y, setY] = useState(now); const files = useFiles(show); const { a, wait } = useGet<Y>(`/me/earnings/tax-summary?fy=${fyName(y)}`);
+  const file = () => files.get(`/me/earnings/tax-summary?fy=${fyName(y)}&format=csv`, `loopvib-earnings-${fyName(y)}.csv`);
+  const line = (label: string, n: number, strong?: boolean) => <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: vsp(6) }}><Text style={[T.body, { flex: 1 }, strong && { fontWeight: '700' }]}>{label}</Text><Text style={[T.body, strong && { fontWeight: '700' }]}>{rupees(n)}</Text></View>;
+  return <>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: S.md }}>
+      <Btn small kind="ghost" title={$t("app.screens.CreatorBooks.earlier", "Earlier")} onPress={() => setY(y - 1)} />
+      <Text style={[T.h3, { flex: 1, textAlign: 'center' }]} accessibilityLiveRegion="polite">{monthName(`${y}-04`)} – {monthName(`${y + 1}-03`)}</Text>
+      <Btn small kind="ghost" title={$t("app.screens.CreatorBooks.later", "Later")} disabled={y >= now} onPress={() => setY(y + 1)} />
+    </View>
+    {wait ?? <Card style={{ marginTop: S.md }}>
+      {line($t("app.screens.CreatorBooks.people_paid", "People paid"), a!.totals.gross)}
+      {line($t("app.screens.CreatorBooks.our_fee", "LoopVib’s fee"), a!.totals.commission)}
+      {line($t("app.screens.CreatorBooks.tax", "Tax"), a!.totals.tax)}
+      {line($t("app.screens.CreatorBooks.you_earned", "You earned"), a!.totals.earned, true)}
+      {line($t("app.screens.CreatorBooks.sent_to_bank", "Sent to your bank"), a!.totals.paidOut)}
+      <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.CreatorBooks.not_a_certificate", "For your own records and your tax filing. This is not a tax certificate, and LoopVib has not taken off or paid any tax for you.")}</Text>
+      <Btn small kind="ghost" title={files.busy ? $t("app.screens.CreatorBooks.making_file", "Making the file…") : $t("app.screens.CreatorBooks.months_file", "Save all months as a file")} disabled={files.busy} onPress={file} style={{ marginTop: 8 }} />{files.note}
+    </Card>}
   </>;
 }
 

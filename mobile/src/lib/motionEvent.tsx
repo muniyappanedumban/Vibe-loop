@@ -2,8 +2,13 @@
 import React from 'react';
 import { Animated, StyleProp, ViewStyle } from 'react-native';
 import { Fx, FxKind, useMotion } from './motion';
+import { EffectPlay, useEffectFor } from './effectsKit';
 type P = { motionKey: string; kind: Exclude<FxKind, 'sway' | 'float' | 'nudge'>; when?: boolean; trigger?: unknown; children: React.ReactNode; style?: StyleProp<ViewStyle> };
 export function Ev(p: P) {
+  const play = useEffectFor(p.motionKey);      // effects engine (owner yes 26 Dec): the admin's effect for this place, else today's movement
+  return play ? <EffectPlay play={play} active={p.when !== false} changesOnly={'trigger' in p} trigger={p.trigger} style={p.style}>{p.children}</EffectPlay> : <EvToday {...p} />;
+}
+function EvToday(p: P) {
   const on = useMotion(p.motionKey);
   return <Fx on={on && p.when !== false} kind={p.kind} changesOnly={'trigger' in p} trigger={p.trigger} style={p.style}>{p.children}</Fx>;
 }

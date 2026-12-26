@@ -2,7 +2,8 @@
 import { ask } from '../Ask';
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
-import { api, downloadCsv, useApi } from '../api';
+import { api, downloadCsv, useApi, useShows } from '../api';
+import { TurnOn } from '../TurnOn';
 import { SealPrices } from './SealPrices';
 
 type Sub = { id: string; planName: string; status: string; renewsAt: number; cancelAtPeriodEnd: boolean; graceUntil: number | null; failedRenewals: number; userId: string; handle: string };
@@ -18,7 +19,7 @@ const ms = (d: string) => Date.parse(`${d}T00:00:00+05:30`);
 function Files() {
   const { Card } = KIT; const [from, setFrom] = useState(() => `${today().slice(0, 8)}01`); const [to, setTo] = useState(today); const [test, setTest] = useState(false); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   const get = async (by: string) => { setBusy(true); setMsg(''); try { await downloadCsv(`/admin/money/plans.csv?by=${by}&from=${ms(from)}&to=${ms(to) + 86_400_000}&testMode=${test}`, `subscriptions-${by}-${from}-${to}.csv`); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
-  const ok = !!from && !!to && from <= to;
+  const ok = !!from && !!to && from <= to; useShows(ok ? `/admin/money/plans.csv?from=${ms(from)}&to=${ms(to) + 86_400_000}&testMode=${test}` : null);
   return <Card title="Files"><div className="row"><label className="small">From <input type="date" value={from} onChange={e => setFrom(e.target.value)} /></label><label className="small">To <input type="date" value={to} onChange={e => setTo(e.target.value)} /></label>
     <label className="small"><input type="checkbox" checked={test} onChange={e => setTest(e.target.checked)} /> Test payments instead</label></div>
     <div className="row mt">{FILES.map(([k, l]) => <button key={k} className="btn sm ghost" disabled={busy || !ok} onClick={() => get(k)}>{l}</button>)}</div>
@@ -29,7 +30,7 @@ function Files() {
 function PauseDays() {
   const { Card } = KIT; const r = useApi<{ days: number; on: boolean; pausedNow: number }>('/admin/subscriptions/pause-days'); const [v, setV] = useState(''); const [msg, setMsg] = useState(''); const n = Number(v);
   const save = async () => { setMsg(''); try { await api('/admin/subscriptions/pause-days', { method: 'PUT', body: { days: n } }); setV(''); r.reload(); setMsg('Saved successfully.'); } catch (e) { setMsg((e as Error).message); } };
-  return <Card title="Pausing a plan">{!r.data ? <p className="muted small">{r.error ?? 'Loading…'}</p> : <><p className="muted small">{r.data.on ? 'On.' : 'Off. Turn on “Pause a plan” in Switches.'} {r.data.pausedNow} paused now. After {r.data.days} days a paused plan starts again by itself.</p>
+  return <Card title="Pausing a plan">{!r.data ? <p className="muted small">{r.error ?? 'Loading…'}</p> : <>{r.data.on ? null : <TurnOn k="planPause" title="Pausing a plan" then={r.reload} />}<p className="muted small">{r.data.pausedNow} paused now. After {r.data.days} days a paused plan starts again by itself.</p>
     <div className="row"><label className="small">Longest pause in days (1 to 90) <input inputMode="numeric" style={{ width: 70 }} value={v} onChange={e => setV(e.target.value)} /></label><button className="btn sm" disabled={!Number.isInteger(n) || n < 1 || n > 90} onClick={() => void save()}>Save</button></div></>}{msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
 }
 
@@ -42,7 +43,7 @@ export function SubscriptionsDesk() {
     setRows(null);
     try { setRows(await api<Sub[]>(`/admin/subscriptions?status=${status}&limit=${PAGE}&offset=${from}`)); } catch (e) { setRows([]); setMsg((e as Error).message); }
   }, [status, from]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); }, [load]); useShows(rows ? `/admin/subscriptions?status=${status}` : null);
   useEffect(() => { api<Rules>('/admin/subscriptions/settings').then(setR).catch(e => setMsg((e as Error).message)); }, []);
   const run = async (f: () => Promise<unknown>, ok: string) => { setBusy(true); setMsg(null); try { await f(); setMsg(ok); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const put = (body: object) => run(async () => { setR(await api<Rules>('/admin/subscriptions/settings', { method: 'PUT', body })); setDays({}); }, 'Saved successfully.');

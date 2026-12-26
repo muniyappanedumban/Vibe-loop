@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
 import { sure } from '../Ask';
+import { codeWord } from '../plainWords';
 
 type Cfg = { server: string; servers: string[]; ready: boolean; state: string; perDay: number; perMonth: Record<string, number>; perDayAll: number; waiting: number; people: boolean; refuse: string[]; test: { ok: boolean; say: string; at: number } | null;
   parts: { key: string; name: string; on: boolean; state: string }[]; jobs: Record<string, number>; tools: { name: string; ready: boolean; say: string; where: string }[]; note: string };
@@ -23,7 +24,7 @@ export default function RajiPicturesCard() {
   return <Card title="Pictures from words" extra={d ? <Pill tone={d.ready ? 'mint' : 'amber'}>{d.state}</Pill> : null}>
     {d ? <><p className="muted">{d.note}</p>
       <table className="tbl"><tbody>
-        <tr><td>Our picture server</td><td><select aria-label="Our picture server" value={d.server} disabled={busy} onChange={e => save({ server: e.target.value })}><option value="">None: waits for the server</option>{d.servers.map(s => <option key={s} value={s}>{s}</option>)}</select></td></tr>
+        <tr><td>Our picture server</td><td><select aria-label="Our picture server" value={d.server} disabled={busy} onChange={e => save({ server: e.target.value })}><option value="">None: waits for the server</option>{d.servers.map(s => <option key={s} value={s}>{codeWord(s)}</option>)}</select></td></tr>
         <tr><td>Test</td><td className="row" style={{ gap: 8 }}><button type="button" className="btn sm" disabled={busy || !d.server} onClick={() => run(async () => (await api<{ say: string }>('/admin/raji/pictures/test', { method: 'POST' })).say)}>Test the server</button><span>{d.test ? `${d.test.say} (${new Date(d.test.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })})` : 'Not tested yet'}</span></td></tr>
         {d.parts.map(p => <tr key={p.key}><td>{p.name}</td><td className="row" style={{ gap: 8 }}><button type="button" className="btn sm" aria-pressed={p.on} disabled={busy || (!p.on && !d.ready)} onClick={() => turn(p.key, !p.on)}>{p.on ? 'Turn off' : 'Turn on for everyone'}</button><Pill tone={p.state === 'On' ? 'mint' : p.state === 'Off' ? 'gray' : 'amber'}>{p.state}</Pill><span className="muted">For one place, plan or person: the Switches page, {p.key}</span></td></tr>)}
         {num('Pictures a person can make a day', d.perDay, n => save({ perDay: n }))}{Object.entries(d.perMonth).map(([k, v]) => <FragmentRow key={k}>{num(`A month, plan ${k}`, v, n => save({ perMonth: { [k]: n } }))}</FragmentRow>)}

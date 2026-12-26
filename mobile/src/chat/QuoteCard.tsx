@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { call } from '../lib/api';
+import { flash } from '../lib/flash';
 import { t as $t } from '../lib/config';
 import { S, vfs } from '../theme/tokens';
 
@@ -12,7 +13,7 @@ export function QuoteCard({ id, me, text, ink, soft, accent }: { id: string; me:
   const [q, setQ] = useState<Quote | null>(null); const [busy, setBusy] = useState(false);
   useEffect(() => { call<Quote>('GET', `/quotes/${id}`).then(setQ).catch(() => setQ(null)); }, [id]);
   if (!q) return <Text style={{ color: ink }}>{text}</Text>;
-  const answer = (yes: boolean) => { setBusy(true); call<Quote>('POST', `/quotes/${id}/answer`, { yes }).then(setQ).catch(() => undefined).finally(() => setBusy(false)); };
+  const answer = (yes: boolean) => { setBusy(true); call<Quote>('POST', `/quotes/${id}/answer`, { yes }).then(setQ).catch((e: any) => flash(e?.message || $t("app.ux6.not_sent", "Not sent. Try again."), 'err')).finally(() => setBusy(false)); };
   return <View style={{ gap: S.xs, minWidth: 200 }}>
     <Text style={{ fontWeight: '700', color: ink }}>{$t('app.chat.QuoteCard.title', 'Quotation')}</Text>
     {q.lines.map((l, i) => <Text key={i} style={{ color: ink }}>{l.qty} × {l.title} · {rs(l.qty * l.paise)}</Text>)}

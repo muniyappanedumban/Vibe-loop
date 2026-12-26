@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client';
 import './fonts/fonts.css';
 import './index.css';
 import './motion/motions.css';
+import './effects.css';   // effects engine: keyframes only; nothing moves until admin turns it on
 import App from './App';
 
 // One page-open for the admin's totals: site name and path only, no cookie or id; counted only while the "Website visit counter" switch is on.

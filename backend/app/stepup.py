@@ -31,6 +31,7 @@ from .route_path import route_path
 router = APIRouter()
 STEP_SCOPES = ("payment", "export", "owner_transfer", "admin_change", "payout_details", "trust_docs", "passkey", "two_factor", "phone_change")
 STEP_TTL, FRESH_SIGNIN = 300, 300
+STAFF_TTL = 1800      # a staff "payment" proof: 30 minutes for ordinary settings (perms.ROUTINE), its first 5 for everything else
 CODE_NS = "scoped_code"
 
 
@@ -46,7 +47,10 @@ def _token(uid: str, tv: int, scope: str, exp: int) -> str:
     body = f"{uid}.{tv}.{scope}.{exp}"
     return body + "." + hmac.new(_key(), body.encode(), hashlib.sha256).hexdigest()[:40]
 
-def _token_ok(tok: str, u: M.User, scope: str) -> bool:
+def _token_ok(tok: str, u: M.User, scope: str, routine: bool = False) -> bool:
+    """A staff proof for "payment" lives longer, but only for ordinary settings (routine); anywhere else it must be from the last five minutes."""
+    from .perms import STAFF_ROLES
+    left = STAFF_TTL - STEP_TTL if scope == "payment" and not routine and u.role in (*STAFF_ROLES, "owner") else 0
     try: uid, tv, sc, exp, sig = tok.split(".")
     except ValueError: return False
     body = f"{uid}.{tv}.{sc}.{exp}"
@@ -54,7 +58,7 @@ def _token_ok(tok: str, u: M.User, scope: str) -> bool:
     good = hmac.compare_digest(sig, hmac.new(_key(), body.encode(), hashlib.sha256).hexdigest()[:40]) or (
         legacy_ok() and hmac.compare_digest(sig, hmac.new(_legacy_key(), body.encode(), hashlib.sha256).hexdigest()[:40]))
     return (good and uid == u.id
-            and int(tv) == (u.token_version or 0) and sc == scope and int(exp) >= time.time())
+            and int(tv) == (u.token_version or 0) and sc == scope and int(exp) >= time.time() + left)
 
 def _on(db: Session) -> bool:
     from .user_app import setting
@@ -135,8 +139,9 @@ def step_up(b: StepIn, req: Request, u: M.User = Depends(current_user_any), db: 
         from .routes_security import ONCE
         from fastapi.responses import JSONResponse   # the words stay a plain "detail" (app 206 shows them); the code beside it tells it from an expired token
         return JSONResponse({"detail": "That didn't match — try again" + (f". {ONCE}" if b.totp and not b.password else ""), "code": "step_up_wrong"}, status_code=401)
-    exp = int(time.time()) + STEP_TTL
-    return {"stepUpToken": _token(u.id, u.token_version or 0, b.scope, exp), "scope": b.scope, "expiresIn": STEP_TTL}
+    from .perms import STAFF_ROLES
+    ttl = STAFF_TTL if b.scope == "payment" and u.role in (*STAFF_ROLES, "owner") else STEP_TTL; exp = int(time.time()) + ttl
+    return {"stepUpToken": _token(u.id, u.token_version or 0, b.scope, exp), "scope": b.scope, "expiresIn": ttl}
 
 
 # ---------------- scoped single-use codes ----------------

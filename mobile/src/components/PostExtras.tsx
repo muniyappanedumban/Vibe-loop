@@ -11,7 +11,8 @@ const K = 'app.components.PostExtras.';
 const LANGS: [string, string][] = [['ta', 'தமிழ்'], ['hi', 'हिन्दी'], ['en', 'English'], ['te', 'తెలుగు'], ['kn', 'ಕನ್ನಡ'], ['ml', 'മലയാളം']];
 
 export function PostExtras({ post }: { post: any }) {
-  const capOn = useSwitch('captionLangs'), baOn = useSwitch('beforeAfter'), frOn = useSwitch('festivalFrame');
+  const capOn = [useSwitch('captionLangs'), !useSwitch('captionCheck')].every(Boolean),      // captionCheck: the checked list (ideas/Hooks CaptionCheck) takes its place
+     baOn = useSwitch('beforeAfter'), frOn = useSwitch('festivalFrame');
   const [caps, setCaps] = useState<Record<string, string>>({}); const [lang, setLang] = useState('ta'); const [msg, setMsg] = useState<string | null>(null); const [fest, setFest] = useState<any>(null);
   const two = (post?.media?.length ?? 0) === 2;
   useEffect(() => { if (frOn) call<any>('GET', '/me/festival-frame').then(r => setFest(r.frame)).catch(() => {}); }, [frOn]);

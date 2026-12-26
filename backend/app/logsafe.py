@@ -25,7 +25,9 @@ class RedactFilter(logging.Filter):
         try:
             msg = record.getMessage()
             clean = redact(msg)
-            if clean != msg: record.msg, record.args = clean, None
+            if clean == msg: return True
+            if record.name == "uvicorn.access" and isinstance(record.args, tuple): record.args = tuple(redact(a) if isinstance(a, str) else a for a in record.args)      # its formatter reads the five parts, not the text
+            else: record.msg, record.args = clean, None
         except Exception: pass
         return True
 

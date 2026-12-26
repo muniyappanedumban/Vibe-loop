@@ -11,6 +11,7 @@ import { confirm } from '../lib/dialog';
 import { t as $t, useConfig } from '../lib/config';
 import { S } from '../theme/tokens';
 import { topicsOf } from '../lib/chatToolRules';
+import { openLinkSafely } from '../lib/linkSafety';
 
 type Show = (m: string, err?: boolean) => void;
 const useOn = (k: string) => useConfig(x => (x.cfg.features as any)[k] === true);
@@ -59,6 +60,30 @@ export function SparkCard({ tid, role, show, navigation }: { tid: string; role: 
         {d.every !== 'off' ? <><CInput label={$t('app.chat.Spark.own', 'Ask your own question')} value={own} onChangeText={setOwn} maxLength={160} /><CBtn small kind="ghost" title={$t('app.chat.Spark.own_save', 'Use this question')} disabled={busy || own.trim().length < 5} onPress={ask} /></> : null}
       </View> : null}
     </CCard>);
+}
+
+type Shelf = { items: { id: string; title: string; url: string; note: string }[]; max: number };
+/** Useful links the group keeps (features.townLibrary, OFF). Every member reads and opens them after the link check; owner, admins and moderators add and remove. */
+export function GroupLibrary({ tid, role, show }: { tid: string; role: string; show: Show }) {
+  const on = useOn('townLibrary'); const keeper = ['owner', 'admin', 'moderator'].includes(role); const [d, setD] = useState<Shelf | null>(null); const [add, setAdd] = useState(false); const [all, setAll] = useState(false);
+  const [title, setTitle] = useState(''); const [url, setUrl] = useState(''); const [note, setNote] = useState(''); const [busy, setBusy] = useState(false); const now = useRef(tid); now.current = tid;
+  useEffect(() => { setD(null); setAdd(false); setAll(false); if (on) call<Shelf>('GET', `/towns/${tid}/library`).then(r => { if (now.current === tid) setD(r); }).catch(() => {}); }, [on, tid]);
+  if (!on || !d || (!d.items.length && !keeper)) return null;
+  const run = (p: Promise<Shelf>, after?: () => void) => { if (busy) return; setBusy(true); p.then(r => { if (now.current === tid) setD(r); after?.(); }).catch(e => show(e.message, true)).finally(() => setBusy(false)); };
+  const save = () => run(call<Shelf>('POST', `/towns/${tid}/library`, { title: title.trim(), url: url.trim(), note: note.trim() || null }), () => { setTitle(''); setUrl(''); setNote(''); setAdd(false); });
+  const remove = async (id: string) => { if (await confirm({ title: $t('app.chat.GroupLibrary.remove_ask', 'Remove this link from the library?'), ok: $t('app.chat.GroupLibrary.remove', 'Remove'), destructive: true })) run(call<Shelf>('DELETE', `/towns/${tid}/library/${id}`)); };
+  return <CCard>
+    <Text style={ct.h3}>{$t('app.chat.GroupLibrary.title', 'Group library')}</Text>
+    {d.items.length ? (all ? d.items : d.items.slice(0, 4)).map(x => <CRow key={x.id} icon="link" title={x.title} sub={x.note || x.url.replace(/^https?:\/\//, '')} onPress={() => { void openLinkSafely(x.url); }}
+      right={keeper ? <CChip label={$t('app.chat.GroupLibrary.remove', 'Remove')} onPress={() => { void remove(x.id); }} /> : undefined} />)
+      : <Text style={ct.small}>{$t('app.chat.GroupLibrary.none', 'Add links your group needs often: rules, forms, maps.')}</Text>}
+    {!all && d.items.length > 4 ? <CBtn small kind="ghost" title={$t('app.chat.GroupLibrary.all', 'Show all {n}').replace('{n}', String(d.items.length))} onPress={() => setAll(true)} /> : null}
+    {!keeper || d.items.length >= d.max ? null : !add ? <CBtn small kind="ghost" icon="plus" title={$t('app.chat.GroupLibrary.add', 'Add a link')} onPress={() => setAdd(true)} /> : <View style={{ gap: S.sm, marginTop: S.sm }}>
+      <CInput label={$t('app.chat.GroupLibrary.name', 'Name')} value={title} onChangeText={setTitle} maxLength={80} />
+      <CInput label={$t('app.chat.GroupLibrary.link', 'Link (https)')} value={url} onChangeText={setUrl} maxLength={500} autoCapitalize="none" autoCorrect={false} keyboardType="url" />
+      <CInput label={$t('app.chat.GroupLibrary.note', 'What it is for (optional)')} value={note} onChangeText={setNote} maxLength={300} />
+      <View style={wrap}><CBtn small title={$t('app.chat.GroupLibrary.save', 'Save')} disabled={busy || !title.trim() || !/^https:\/\/\S+\.\S+/i.test(url.trim())} onPress={save} /><CBtn small kind="ghost" title={$t('app.chat.GroupLibrary.cancel', 'Cancel')} onPress={() => setAdd(false)} /></View></View>}
+  </CCard>;
 }
 
 /** Owner and admins: ask several friends in at once. Each gets the ordinary invitation. */

@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import { Icon } from '../components/Icon';
 import { config } from '../config';
 import { CtaLink, Crumbs } from '../components/ui';
@@ -21,7 +20,6 @@ export const ENTERPRISE_POINTS: [string, string][] = [
 ];
 
 export function Enterprise() {
-  useEffect(() => { const was = document.title; document.title = 'LoopVib for Enterprise'; return () => { document.title = was; }; }, []);
   const form = requestFormUrl(useSiteOpen('adsPortal') ? config.adsManagerUrl : '');
   return (
     <>

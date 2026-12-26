@@ -136,6 +136,7 @@ WRITE_LIMITS = {
     "lift_search":    (30, 300, 3600),
     "shop_driver":    (120, 1200, 3600), # a driver's steps, papers and costs; the buyer's wishes
     "shop_place":     (20, 2000, 60),    # a driver's phone while a job runs, and the list of jobs
+    "play_verify":    (20, 2000, 600),   # a phone asks us to look at a Google Play purchase
     "upi_request":    (10, 100, 3600),   # payment requests in a chat (chat_upi.ask)
     "post":           (30, 300, 600),
     "trust_write":    (10, 100, 3600),   # R123 vault documents, files and checks (vibeloop2)

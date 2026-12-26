@@ -24,6 +24,13 @@ describe('api client', () => {
     const f = vi.fn(() => Promise.reject(new TypeError('Failed to fetch')));
     await expect(post('/x', {}, { base: 'https://api.test', fetchImpl: f as unknown as typeof fetch })).rejects.toMatchObject({ kind: 'network' });
   });
+  it('never takes a page for a yes, and says a broken server in plain words', async () => {
+    const say = (status: number, body: string) => post('/x', {}, { base: 'https://api.test', fetchImpl: (() => Promise.resolve(new Response(body, { status }))) as unknown as typeof fetch }).then(r => r, (e: ApiError) => e.message);
+    expect(await say(200, '<html>Sign in to this Wi-Fi</html>')).toBe('LoopVib is having trouble right now. Please try again shortly.');
+    expect(await say(500, '{"detail":"Server error"}')).toBe('LoopVib is having trouble right now. Please try again shortly.');
+    expect(await say(503, '{"detail":"LoopVib is being looked after until 6 pm"}')).toBe('LoopVib is being looked after until 6 pm.');
+    expect(await say(201, '')).toBeNull();      // an empty answer is allowed for a form that needs none
+  });
   it('detects an MFA challenge', () => {
     expect(isMfa({ mfaRequired: true, mfaTicket: 'abc', expiresIn: 300 })).toBe(true);
     expect(isMfa({ token: 't' })).toBe(false);

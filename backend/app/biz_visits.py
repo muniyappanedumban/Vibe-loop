@@ -24,6 +24,7 @@ from .ratelimit import write_limit
 from .security import audit, current_user
 
 BASE["features"].setdefault("bizQrVisits", False); META["bizQrVisits"] = ("business", "vibeloop8", "normal", ["loopvibBusiness"])
+BASE["features"].setdefault("bizSetupReview", False); META["bizSetupReview"] = ("business", "vibeloop8", "normal", ["loopvibBusiness"])  # UX: Edit links on the last setup page
 router = APIRouter(tags=["business"])
 NS = "shopvisit"; SEEN = "shopvisit_d"; ADMIN = {"codes": 5, "oncePerDay": True}
 

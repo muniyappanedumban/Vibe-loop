@@ -540,9 +540,9 @@ import { HushPerson } from '../../chat/screens/HushPerson';
 Object.assign(ADDON_SCREENS, { WhatOthersSee, WhoFindsMe, HushPerson });
 import { AdPictures } from '../AdPictures';      // ad pictures and short ad videos (ad_pictures.py; adPictures and adPictureVideo, OFF)
 Object.assign(ADDON_SCREENS, { AdPictures });
-import { DeletedPosts, LinksOpened, NewParts, PostAlerts } from '../MoreParts';      // who I hear about, recently deleted, the new features page (more_glow.py, OFF)
+import { DeletedPosts, LinkGone, LinksOpened, NewParts, PostAlerts, WhatsNew } from '../MoreParts';      // who I hear about, recently deleted, the new features page (more_glow.py, OFF)
 import { AllFiles } from '../../chat/MoreChat';      // files from all my chats (more_chat.py, OFF)
-Object.assign(ADDON_SCREENS, { DeletedPosts, LinksOpened, NewParts, PostAlerts, AllFiles });
+Object.assign(ADDON_SCREENS, { DeletedPosts, LinksOpened, NewParts, PostAlerts, AllFiles, WhatsNew, LinkGone });   // WhatsNew: UX lane 1 (whatsNew, OFF)
 import { PhotoLight, SwipeSplit } from '../PhotoWork';      // photo light and slides, worked out on the phone (photoLight, swipeSplit, OFF)
 Object.assign(ADDON_SCREENS, { PhotoLight, SwipeSplit });
 // The shop: the store's own side, the store as people see it, and the one help page (features.shop and its parts, OFF)
@@ -558,6 +558,8 @@ import { CommentLinks, WordMessages } from '../CommentLinks';      // word_link.
 Object.assign(ADDON_SCREENS, { CommentLinks, WordMessages });
 import { PostChoices } from '../../components/PostPaths';      // loop_paths.py, OFF
 Object.assign(ADDON_SCREENS, { PostChoices });
+import { ShopFlash } from '../../engines/Room';      // a store's flash sale and its waiting room (shop_flash.py, fair_queue.py, OFF)
+Object.assign(ADDON_SCREENS, { ShopFlash });
 import { ShopPlans } from '../../shop/StorePlans';
 import { ShopStoreGrow, ShopStoreOneList } from '../../shop/StoreOwn';
 import { LunchWeek } from '../LunchWeek';      // own_raji.py, OFF

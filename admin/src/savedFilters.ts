@@ -1,0 +1,18 @@
+// 26 Dec (owner OK six gaps): an admin saves a set of table filters under a name and uses it again (switch adminSavedFilters, OFF).
+// Kept in this browser per table; filters are plain words like status=active, never a person's details.
+export type Saved = { name: string; f: Record<string, string> };
+const key = (table: string, uid?: string) => 'vl.admin.savedFilters.' + table + (uid ? '.' + uid : '');      // UX 53: each staff member's own list
+export const activeCount = (f: Record<string, string>) => Object.values(f).filter(Boolean).length;
+export function addSaved(list: Saved[], name: string, f: Record<string, string>): Saved[] {
+  const n = name.trim().slice(0, 40); const clean = Object.fromEntries(Object.entries(f).filter(([, v]) => v));
+  if (!n || !activeCount(clean)) return list;
+  return [{ name: n, f: clean }, ...list.filter(s => s.name.toLowerCase() !== n.toLowerCase())].slice(0, 12);
+}
+/** UX 53: a saved set gets a new name; an empty name, or one another set has (any case), changes nothing. */
+export function renameSaved(list: Saved[], from: string, to: string): Saved[] {
+  const n = to.trim().slice(0, 40);
+  if (!n || list.some(s => s.name !== from && s.name.toLowerCase() === n.toLowerCase())) return list;
+  return list.map(s => (s.name === from ? { ...s, name: n } : s));
+}
+export function readSaved(table: string, uid?: string): Saved[] { try { const s = localStorage.getItem(key(table, uid)); const v = s ? JSON.parse(s) : []; return Array.isArray(v) ? v : []; } catch { return []; } }
+export function writeSaved(table: string, list: Saved[], uid?: string) { try { localStorage.setItem(key(table, uid), JSON.stringify(list)); } catch { /* private mode: nothing kept */ } }

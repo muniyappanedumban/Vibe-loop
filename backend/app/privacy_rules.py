@@ -13,7 +13,7 @@ router = APIRouter()
 AREA = {"online": 1, "lastseen": 2, "receipts": 3, "typing": 4, "profile": 5}
 def on(db, k, p): return CAT.enabled(CAT.state(db), CAT.item_id(26, AREA[k], p), "hush")
 def need(db, k, p):
-    if not on(db, k, p): raise HTTPException(403, f"Feature {CAT.item_id(26, AREA[k], p)} is turned off")
+    if not on(db, k, p): raise CAT.off(CAT.item_id(26, AREA[k], p))
 def rules(u): return {"hideOnlineFrom": [], "hideLastSeenFrom": [], "typingOffChats": [], "receiptsOffChats": [], **copy.deepcopy((u.settings or {}).get("privacyRules") or {})}
 
 def hidden_presence(db, u) -> tuple[set, set]:

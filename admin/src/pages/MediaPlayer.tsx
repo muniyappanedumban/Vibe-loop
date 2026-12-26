@@ -3,6 +3,7 @@ import { noted } from '../noted';
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { Off } from '../TurnOn';
 import { reasonOk } from '../simplePlaces';
 import { HEIGHTS, SWITCHES, limitChanges, limitsError, type Limits } from '../mediaPlayer';
 
@@ -21,10 +22,10 @@ export function MediaPlayerCard() {
   return <Card title="Media player">
     <p className="muted">Videos, movies and sound in the app, in the background and during calls. To limit a row to plans, places or people, open it on the Features page. Bass, volume and noise control are in Clear sound and picture.</p>
     {msg ? <p role="status" className="small">{msg}</p> : null}
-    {sw.error ? <p className="muted">{sw.error}</p> : !sw.data ? <p className="muted">Loading…</p> : <table className="tbl"><tbody>{SWITCHES.map(([k, l, d], i) => <tr key={k}><td><b>{l}</b><br /><span className="muted small">{d}{on(k) && ((i > 0 && !main) || (i > 1 && !every)) ? ' Waiting for the switch above.' : ''}</span></td>
+    {sw.error ? <Off r={sw} /> : !sw.data ? <p className="muted">Loading…</p> : <table className="tbl"><tbody>{SWITCHES.map(([k, l, d], i) => <tr key={k}><td><b>{l}</b><br /><span className="muted small">{d}{on(k) && ((i > 0 && !main) || (i > 1 && !every)) ? ' Waiting for the switch above.' : ''}</span></td>
       <td><button className={on(k) ? 'btn' : 'btn ghost'} role="switch" aria-checked={on(k)} aria-label={l} disabled={busy} onClick={() => save(`Turn ${on(k) ? 'off' : 'on'}: ${l}.`, reason => api(`/admin/features/center/${k}/switch`, { method: 'PUT', body: { on: !on(k), reason } }), sw.reload)}>{on(k) ? 'On' : 'Off'}</button></td></tr>)}</tbody></table>}
     <h4>Limits</h4>
-    {q.error ? <p className="muted">{q.error}</p> : !now || !was ? <p className="muted">Loading…</p> : <>
+    {q.error ? <Off r={q} /> : !now || !was ? <p className="muted">Loading…</p> : <>
       <table className="tbl"><tbody>
         <tr><td><label htmlFor="mp-h">Highest picture for videos on LoopVib</label></td><td><select id="mp-h" value={now.maxHeight} disabled={busy} onChange={e => setNow({ ...now, maxHeight: Number(e.target.value) })}>{HEIGHTS.map(h => <option key={h} value={h}>{h}{h >= 720 ? ' HD' : ''}</option>)}</select></td></tr>
         <tr><td><label htmlFor="mp-d">Days a phone remembers where a video was left</label></td><td><input id="mp-d" type="number" min={1} max={365} value={Number.isNaN(now.resumeDays) ? '' : now.resumeDays} disabled={busy} onChange={e => setNow({ ...now, resumeDays: e.target.value === '' ? NaN : Number(e.target.value) })} /></td></tr>

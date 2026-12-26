@@ -89,6 +89,9 @@ def test_the_answer_is_what_the_server_recorded(client, riya, on, q, rows, why):
         for o in db.query(M.Order).filter(M.Order.user_id == u.id): o.status = "voided"      # what the demo person bought before; rolled back below
         db.flush(); _orders(db, u.id, *rows); before = db.query(M.Order).count(); tickets = db.query(M.Ticket).count()
         r = W.pay_answer(db, u, q); assert r and r["why"] == why, r
+        if why in ("paid", "waiting", "failed"):      # RAJI says the payment page's own words, and calls nothing a success that isn't paid
+            from app import pay_words as P
+            o = db.get(M.Order, r["params"]["orderId"]); assert P.of(db, o)["say"] in r["say"] and ("success" in r["say"].lower()) == (why == "paid"), r
         assert not db.new and db.query(M.Order).count() == before and db.query(M.Ticket).count() == tickets and "razorpay" not in str(r).lower(); db.rollback()
 
 def test_a_secret_is_refused_and_not_repeated(client, riya, on):

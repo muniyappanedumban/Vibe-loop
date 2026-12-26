@@ -14,8 +14,9 @@ export const appealReady = (reason: string) => reason.trim().length >= 10 && rea
 export const needsWork = <T extends { status: string }>(all: T[]) => all.filter(x => x.status === 'rejected' || x.status === 'changes');
 
 // ---------- wallet history (11): why money moved, also when it belongs to a campaign ----------
-const MOVED: Record<string, string> = { topup: 'Top-up', spend: 'Ad spend', refund: 'Refund', topup_back: 'Top-up returned', bizapi: 'API messages' };
-export const movedText = (kind: string) => Object.hasOwn(MOVED, kind) ? MOVED[kind] : kind.replace(/_/g, ' ');
+const MOVED: Record<string, string> = { topup: 'Top-up', auto_topup: 'Automatic top-up', spend: 'Ad spend', refund: 'Refund', topup_back: 'Top-up returned', promo: 'Promo credit', adjust: 'Corrected by our team', bizapi: 'API messages' };
+/** A gift of ad credit is written as a correction with "Gift to" or "Gift from" (ads_plus.py): it is no mistake that was put right. */
+export const movedText = (e: { kind: string; note?: string | null }) => e.kind === 'adjust' && /^Gift (to|from) /.test(e.note ?? '') ? 'Gift of ad credit' : Object.hasOwn(MOVED, e.kind) ? MOVED[e.kind] : e.kind.replace(/_/g, ' ');
 /** The text after the campaign's link. A charge's own note is an internal ID; a refund's says why. */
 export const movedWhy = (e: { kind: string; campaignId?: string | null; note?: string | null }) => !e.campaignId ? e.note || '—' : e.kind === 'refund' && e.note ? `: ${e.note}` : '';
 

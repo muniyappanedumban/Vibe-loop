@@ -1,10 +1,12 @@
 /** Campaign, its ad groups and its ads on one page (adGroups, OFF), what worked with ideas (adsDayReports, OFF) and choosing how an ad looks (adsFormatPage, OFF). */
 import { useEffect, useState } from 'react';
-import { api, mediaSrc, num, rupees, type Advertiser, type Creative, type Report } from './api';
+import { api, mediaSrc, num, placeNames, rupees, type Advertiser, type Creative, type Report } from './api';
 import { firstPicture } from './firstPicture';
 import { RadiusPicker } from './extra';
 import { dayName, groupLine, groupsProblem, loose, MAX_GROUPS, newGroup, openLooks, putAd, share, type Group, type Idea, type PartRow, type Parts } from './levelsModel';
 import { formatLabel } from './adFormats';
+import { WordsOn } from './freeAds';
+import type { Words } from './freeAdsModel';
 import { clampKm, radiusOn } from './placeTargets';
 import { Open } from './shop';
 import { AlertLogo, Empty, Field, FormError, Gate, Status, statusOf, useAction, useLoad } from './ui';
@@ -16,6 +18,8 @@ type All = { c: Report; groups: Group[]; ads: Creative[] };
 export function Levels({ id, adv }: { id: string; adv: Advertiser }) {
   const q = useLoad<All>(async () => { const [c, g, a] = await Promise.all([api<Report>(`/business/campaigns/${id}/report`), api<{ groups: Group[] }>(`/business/campaigns/${id}/groups`), api<Creative[] | { creatives: Creative[] }>(`/business/campaigns/${id}/creatives`)]);
     return { c, groups: g.groups, ads: Array.isArray(a) ? a : a.creatives ?? [] }; }, [id]);
+  // 404: the campaign is gone, or ad groups are switched off. Asking again would answer the same, so the way on is the campaign.
+  if (q.error?.status === 404) return <section className="page narrow"><h1>No ad groups here</h1><p className="muted">This part is switched off, or the campaign was removed.</p><p className="row"><a className="btn" href={`#/campaigns/${id}`}>Back to the campaign</a><a className="btn" href="#/campaigns">All campaigns</a></p></section>;
   return <Gate q={q}>{d => <Board key={id} d={d} adv={adv} />}</Gate>;
 }
 
@@ -40,7 +44,7 @@ function Board({ d, adv }: { d: All; adv: Advertiser }) {
         {!ads.length ? <p className="muted small">No ads yet.</p> : null}<a className="btn btn--link" href={`#/campaigns/${c.id}`}>Add or change an ad</a>
       </nav>
       {g == null ? <div className="card"><h2>The campaign</h2><p>An ad group is a part of this campaign with its own place, people, hours and budget for a day. It can only narrow what the campaign already allows, so nothing needs a new check by our team.</p>
-        <dl className="dl"><div><dt>Budget</dt><dd>{rupees(c.budget)}, {rupees(c.spent)} spent</dd></div><div><dt>Shown in</dt><dd>{c.placements.map(formatLabel).join(', ')}</dd></div></dl>
+        <dl className="dl"><div><dt>Budget</dt><dd>{c.pricing === 'free' ? c.label ?? 'Free ad' : `${rupees(c.budget)}, ${rupees(c.spent)} spent`}</dd></div><div><dt>Shown in</dt><dd>{placeNames(c.placements)}</dd></div></dl>
         {gs.length && free.length ? <p className="muted small">{free.length} {free.length === 1 ? 'ad is' : 'ads are'} in no group: shown wherever the campaign is.</p> : null}{!gs.length ? <Empty title="No ad groups yet">Add one to try two places or two kinds of people side by side.</Empty> : null}</div>
       : <div className="levels__edit"><div className="card">
           <div className="grid2"><Field label="Name"><input value={g.name} maxLength={60} disabled={ended} onChange={e => set({ name: e.target.value })} /></Field>
@@ -79,11 +83,11 @@ function Worked({ id }: { id: string }) {
 }
 
 // ---------------- how it looks ----------------
-export function LookPick({ now, on, pick, title, body, cta, photo }: { now: string; on: (f: string) => boolean; pick: (f: string) => void; title: string; body: string; cta: string; photo?: string }) {
+export function LookPick({ now, on, pick, title, body, cta, photo, words }: { now: string; on: (f: string) => boolean; pick: (f: string) => void; title: string; body: string; cta: string; photo?: string; words?: Words }) {
   const cards = now === 'carousel' ? 3 : now === 'collection_ad' ? 4 : 1; const pic = (i: number) => <span key={i} className="lookpic" style={i === 0 && photo ? { backgroundImage: `url("${photo}")` } : undefined} />;
   return <fieldset className="field" data-mscreen="LookPick"><legend className="field__label">How should it look?</legend>
     <div className="looks" role="radiogroup">{openLooks(on, now).map(([k, n, line, icon]) => <label key={k} className={`look${k === now ? ' on' : ''}`}><input type="radio" name="look" className="sr" checked={k === now} onChange={() => pick(k)} /><i aria-hidden="true"><svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" focusable="false"><path d={icon} /></svg></i><b>{n}</b><span>{line}</span></label>)}</div>
     <p className="field__label">How people will see it</p>
-    <div className={`lookshow lookshow--${now}`} role="group" aria-label="Preview"><small>Sponsored</small>{now === 'text' ? null : now === 'audio' ? <span className="lookaudio" aria-hidden="true"><i /><i /><i /><i /><i /></span> : <div className="lookpics">{Array.from({ length: cards }, (_, i) => pic(i))}</div>}
-      <b>{title || 'Your headline'}</b>{body || now === 'text' ? <p>{body || 'Your words come here.'}</p> : null}{now === 'lead_form' ? <p className="lookform"><span>Name</span><span>Phone</span></p> : null}<span className="btn btn--primary">{cta}</span></div></fieldset>;
+    <div className={`lookshow lookshow--${now}`} role="group" aria-label="Preview"><small>Sponsored{words?.brand ? ` · ${words.brand}` : ''}</small>{now === 'text' ? null : now === 'audio' ? <span className="lookaudio" aria-hidden="true"><i /><i /><i /><i /><i /></span> : <div className="lookpics">{Array.from({ length: cards }, (_, i) => pic(i))}</div>}
+      <b>{title || 'Your headline'}</b>{body || now === 'text' ? <p>{body || 'Your words come here.'}</p> : null}<WordsOn w={words} />{now === 'lead_form' ? <p className="lookform"><span>Name</span><span>Phone</span></p> : null}<span className="btn btn--primary">{cta}</span></div></fieldset>;
 }

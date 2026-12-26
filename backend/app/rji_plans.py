@@ -95,7 +95,7 @@ def sub_json(db: Session, u: M.User) -> dict:
     from .rji_ai import user_admin
     a = user_admin(db, u.id); p = plans(db)
     return {"tier": tier_of(db, u), "name": p[tier_of(db, u)]["name"], "paid": ({"id": s.id, "tier": s.tier, "period": s.period, "source": s.source, "endsAt": s.ends_at, "status": s.status} if s else None),
-            "bundled": b, "adminGrant": ({"tier": a["tier"], "until": a.get("until")} if a.get("tier") else None), "renewsItself": False}
+            "bundled": b, "adminGrant": ({"tier": a["tier"], "until": a.get("until")} if a.get("tier") else None), "renewsItself": False, **__import__("app.play_billing", fromlist=["x"]).rji_view(db, u.id, s)}
 
 def on_paid(db: Session, o: M.Order) -> bool:
     """mark_paid: an order of kind "rji" (ref_id "<tier>:<period>") starts the tier, or extends the same tier from its current end."""
@@ -158,6 +158,7 @@ def subscribe(b: SubscribeIn, req: Request, u: M.User = Depends(current_user), d
     if amount <= 0: raise HTTPException(409, "This plan has no price yet")
     from .routes_money import create_order, gate
     gate(db, u, "subscriptions")
+    from .play_billing import stop_double; stop_double(db, u.id, "rji")
     note = ""; used = None
     if b.coupon:
         from . import coupons as CP
@@ -185,6 +186,8 @@ def cancel(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
     s = current(db, u.id)
     if not s or s.source == "admin": raise HTTPException(404, "No RAJI plan to cancel")
+    from .play_billing import rji_view
+    if rji_view(db, u.id, s): raise HTTPException(409, "This plan is paid through Google Play. Stop it in Google Play, under Payments and subscriptions.")
     for later in db.scalars(select(RjiSub).where(RjiSub.user_id == u.id, RjiSub.status == "active", RjiSub.source == "paid", RjiSub.ends_at > M.now_ms())): later.status = "cancelled"
     s.status = "cancelled"; audit(db, u.handle, "rji.plan.cancel", s.id); db.commit()
     return {"cancelled": True, "keepsUntil": s.ends_at, "message": "Your plan is not charged again. It ends on the end date shown."}

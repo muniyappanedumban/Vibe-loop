@@ -6,7 +6,7 @@ import { t as $t, useFeature } from '../lib/config';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, View, Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Field, Chip, useToast } from '../components/UI';
+import { Screen, Header, Card, Btn, Field, Chip, LoadState, useToast } from '../components/UI';
 import { call, online, useSession } from '../lib/api';
 import { savePng, saveFile } from '../lib/savePng';
 import { RajiDraft } from '../components/RajiDraft';
@@ -17,7 +17,8 @@ import { MapVideo } from '../components/MapVideo';
 import { PostCard } from '../components/PostCard';
 import { Story3D } from '../components/Story3D';
 import { StoryQuizPlay } from '../components/StoryQuizPlay';
-import { MakerState, leftLine, canMake, PriceAsk, newIdem, askFrom, canPay, askLine } from '../lib/maker';
+import { useMaker } from '../lib/useMaker';
+import { leftLine, canMake, PriceAsk, newIdem, askFrom, canPay, askLine } from '../lib/maker';
 import { rupeeText } from '../lib/applyFee';
 
 const K = 'app.screens.StoryMaker.';
@@ -36,7 +37,7 @@ const SAMPLE: Record<StoryKind, () => string> = {
   comic: () => $t('app.screens.StoryMaker.sample_comic', 'Early in the morning\nAsha: Are we late?\nRavi: The bus is here!\n\nAsha: Run!') };
 const PLACE: Record<Place, () => string> = { outside: () => $t('app.screens.StoryMaker.place_outside', 'Outside'), room: () => $t('app.screens.StoryMaker.place_room', 'In a room'), night: () => $t('app.screens.StoryMaker.place_night', 'At night') };
 export function StoryMaker({ navigation, route }: any) {
-  const [st, setSt] = useState<MakerState | null | undefined>(undefined); const [text, setText] = useState<string>(typeof route?.params?.text === 'string' ? route.params.text.slice(0, STORY_TEXT_MAX) : '');
+  const { st, setSt, no: noSt, read: readSt } = useMaker(); const [text, setText] = useState<string>(typeof route?.params?.text === 'string' ? route.params.text.slice(0, STORY_TEXT_MAX) : '');
   const [from, setFrom] = useState(''); const [look, setLook] = useState('sky'); const [busy, setBusy] = useState(false); const [ask, setAsk] = useState<PriceAsk | null>(null); const { toast, show } = useToast();
   const sheets = useRef<(SheetRef | null)[]>([]); const idem = useRef(newIdem()); const counted = useRef(false); const want = useRef<number | 'pdf' | 'video'>('pdf');
   const [film, setFilm] = useState(!!route?.params?.mapVideo); const f1 = useFeature('travelMapVideo'), f2 = useFeature('travelCity3d'), filmOn = f1 && f2; const myId = useSession(x => x.accounts.find(a => a.id === x.activeId)?.handle);      // map video (16 Dec): the flight over a 3D place; its own page part
@@ -45,7 +46,6 @@ export function StoryMaker({ navigation, route }: any) {
   // Sound under the video: only our own library sounds (staff-added, rights in order). None chosen = a silent video, and the page says so.
   const [sounds, setSounds] = useState<{ id: string; title: string; source: string }[]>([]); const [sound, setSound] = useState<string | null>(null);
   useEffect(() => { if (st?.video || filmOn || threeOn) call<{ items: { id: string; title: string; source: string }[] }>('GET', '/sounds').then(r => setSounds(r.items.filter(x => x.source === 'library').slice(0, 8))).catch(() => setSounds([])); }, [st?.video, filmOn, threeOn]);
-  useEffect(() => { call<MakerState>('GET', '/maker').then(setSt).catch(() => setSt(null)); }, []);
   const [kind, setKind] = useState<StoryKind>('slides'); const [place, setPlace] = useState<Place>('outside'); const [play, setPlay] = useState(false);
   const outs = st?.outputs ?? {}; const kinds = STORY_KINDS.filter(k => k === 'slides' || outs[k as 'map'] === true);
   const L = lookOf(look); const mine = st?.story; const slides = useMemo(() => storyPages(kind, text, lookOf(look), from, place), [kind, text, look, from, place]);
@@ -75,7 +75,7 @@ export function StoryMaker({ navigation, route }: any) {
   const cardOn = useFeature('postCards'); const [card, setCard] = useState(!!route?.params?.card); useEffect(() => { if (route?.params?.card) setCard(true); }, [route?.params?.card]);      // a post as a card for a story (17 Dec)
   const cardChip = cardOn ? <Chip label={$t(K + 'kind_card', 'Post card')} active={card} onPress={() => { if (!busy) setCard(!card); }} /> : null;
   if (card && cardOn) return <View style={{ flex: 1 }}><Screen><Header title={$t(K + 'card_title', 'Post card')} sub={$t(K + 'card_sub', 'A post or your own words as a picture for your story.')} /><PostCard key={String(route?.params?.card?.of ?? '')} start={route?.params?.card} show={show} navigation={navigation} /></Screen>{toast}</View>;
-  if (st === undefined) return <Screen><Header title={$t(K + 'title', 'Story maker')} /></Screen>;
+  if (st === undefined || noSt) return <Screen><Header title={$t(K + 'title', 'Story maker')} /><LoadState loading={!noSt} err={noSt} onRetry={readSt} /></Screen>;
   if (!mine?.on) return <Screen><Header title={$t(K + 'title', 'Story maker')} /><Text style={T.small}>{$t(K + 'off', "The story maker isn't available right now.")}</Text></Screen>;
   const may = counted.current || canMake(mine); const stop = busy || !slides.length || !may || !!ask;
   return <View style={{ flex: 1 }}><Screen>

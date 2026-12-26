@@ -5,6 +5,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi, useSettingsChanged } from '../api';
+import { codeWord } from '../plainWords';
 
 type Place = { key: string; area: string; default: boolean; upload: boolean; heavy: boolean };
 type Motion = { master?: boolean; areas: Record<string, boolean>; places: Record<string, boolean>; [k: string]: unknown };
@@ -44,7 +45,7 @@ export function MotionGraphics() {
         </div>
         {msg ? <p className="small" role="status">{msg}</p> : null}
         <div className="row">
-          <label className="small">Layer <select value={layer} onChange={e => { setLayer(e.target.value); setDraft(null); }}>{Object.keys(layers.data.layers ?? { base: {} }).map(k => <option key={k}>{k}</option>)}</select></label>
+          <label className="small">Layer <select value={layer} onChange={e => { setLayer(e.target.value); setDraft(null); }}>{Object.keys(layers.data.layers ?? { base: {} }).map(k => <option key={k} value={k}>{codeWord(k)}</option>)}</select></label>
           <select aria-label="Which places" value={set} onChange={e => setSet(e.target.value as keyof typeof SETS)}>{Object.entries(SETS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
           <select aria-label="Module" value={mod} onChange={e => setMod(e.target.value as keyof typeof MODS)}>{Object.entries(MODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
           <input placeholder="Search places" value={q} onChange={e => setQ(e.target.value)} aria-label="Search places" />
@@ -57,8 +58,8 @@ export function MotionGraphics() {
         if (!ps.length) return null; const areaOn = cur.areas?.[a] !== false;
         return <Card key={a} title={`${nice(a)} · ${ps.filter(eff).length}/${ps.length}`}>
           <div className="row small"><label><input type="checkbox" checked={areaOn} onChange={e => setArea(a, e.target.checked)} /> Whole area on</label>
-            <button className="btn sm ghost" disabled={!areaOn} onClick={() => setMany(ps, true)}>Turn these {ps.length} on</button>
-            <button className="btn sm ghost" disabled={!areaOn} onClick={() => setMany(ps, false)}>Turn these off</button></div>
+            <button className="btn sm ghost" disabled={!areaOn || ps.every(eff)} onClick={() => setMany(ps, true)}>Turn these {ps.length} on</button>
+            <button className="btn sm ghost" disabled={!areaOn || !ps.some(eff)} onClick={() => setMany(ps, false)}>Turn these off</button></div>
           <div className="row" style={{ flexWrap: 'wrap', gap: 10, opacity: areaOn ? 1 : 0.5 }}>
             {ps.map(p => <label key={p.key} className="small" style={{ minWidth: 190 }}><input type="checkbox" disabled={!areaOn} checked={cur.places?.[p.key] ?? p.default} onChange={e => setPlace(p.key, e.target.checked)} /> {label(p.key)}{p.heavy ? ' · heavy' : ''}{p.upload ? ' · artwork' : ''}</label>)}
           </div>
@@ -66,7 +67,7 @@ export function MotionGraphics() {
       })}
       <Card title="Artwork slots">
         <p className="small muted">Upload the image in Media first, then paste its /media/… link. Images only (PNG, WebP, SVG, GIF, JPEG) that passed the safety check. Optional start/end dates for festivals.</p>
-        {slots.error ? <ApiErr msg={slots.error} retry={slots.reload} /> : (slots.data ?? []).map(s => <SlotRow key={s.key} s={s} done={() => slots.reload()} />)}
+        {slots.error ? <ApiErr msg={slots.error} off={slots.off} retry={slots.reload} /> : (slots.data ?? []).map(s => <SlotRow key={s.key} s={s} done={() => slots.reload()} />)}
       </Card>
     </div>
   );

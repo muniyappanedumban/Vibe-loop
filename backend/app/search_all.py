@@ -41,6 +41,7 @@ TAB_SWITCH = {t: "searchTab" + t.capitalize() for t in TABS}
 for _t, _k in TAB_SWITCH.items():
     BASE["features"].setdefault(_k, _t != "audio"); META[_k] = ("core", "vibeloop9", "normal", ["unifiedSearch"])
 BASE["features"].setdefault("searchPaging", False); META["searchPaging"] = ("core", "vibeloop9", "normal", ["unifiedSearch"])   # R187: page=N on one category, no repeats
+BASE["features"].setdefault("searchNoneHelp", False); META["searchNoneHelp"] = ("core", "vibeloop8", "normal", ["unifiedSearch"])   # UX lane 1: no results → fewer words, close names, popular now (app only; words the server already gives)
 router = APIRouter()
 CATS = ("people", "creators", "posts", "flicks", "blinks", "hashtags", "groups", "hoods", "places", "travel", "food", "stays", "events", "jobs", "ads",
         "businesses", "products", "services", "offers", "partnerships", "audio", "helpers", "orders")      # R169 s10: business search is part of this one search, not a second one

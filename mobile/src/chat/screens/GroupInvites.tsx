@@ -31,7 +31,7 @@ export function GroupInvites() {
           <Text style={ct.h3}>{i.title}</Text>
           <Text style={ct.small}>{i.kind === 'group' ? 'Hush group' : 'Glow Town'} · expires {new Date(i.expiresAt).toLocaleDateString('en-IN')}</Text>
           <Text style={ct.small}>{$t("app.chat.screens.GroupInvites.members_won_t_see_your_phone_number", "Members won't see your phone number.")}</Text>
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
             <Fx on={moGroup} kind="pop"><CBtn small title={$t("app.chat.screens.GroupInvites.join", "Join")} disabled={busy === i.formId} onPress={() => answer(i, 'accept')} /></Fx>
             <CBtn small kind="ghost" title={$t("app.chat.screens.GroupInvites.decline", "Decline")} disabled={busy === i.formId} onPress={() => answer(i, 'decline')} />
           </View>

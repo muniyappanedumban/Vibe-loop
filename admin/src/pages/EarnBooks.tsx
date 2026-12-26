@@ -9,7 +9,8 @@ import { useState } from 'react';
 import { usePeriod } from '../period';
 import { CreatorMoney, StoreAccess } from './StaffTools';
 import { KIT } from '../App';
-import { api, useApi, downloadCsv } from '../api';
+import { api, useApi, downloadCsv, useShows } from '../api';
+import { codeWord } from '../plainWords';
 
 const paise = (n: number) => '₹' + (n / 100).toLocaleString('en-IN', { minimumFractionDigits: n % 100 ? 2 : 0, maximumFractionDigits: 2 });
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
@@ -55,7 +56,7 @@ function Queue() {
     try { await api(`/admin/earn/creators/${c.creatorId}/members`, { method: 'POST', body: { paused: !c.pausedNew, reason } }); setMsg('Saved successfully.'); r.reload(); sum.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(''); }
   };
   return <Card title="Requests to start earning" extra={<select aria-label="status filter" value={status} onChange={e => setStatus(e.target.value)}>
-    {['pending', 'approved', 'rejected', 'suspended', ''].map(x => <option key={x || 'all'} value={x}>{x || 'all'}</option>)}</select>}>
+    {['pending', 'approved', 'rejected', 'suspended', ''].map(x => <option key={x || 'all'} value={x}>{x ? codeWord(x) : 'All'}</option>)}</select>}>
     <p className="note">Creators apply from the app (Earn → Monetization). Nothing is switched on from follower counts alone. Teens can't be approved, and the server refuses it.</p>
     {sum.data ? <p className="note">{sum.data.members.toLocaleString('en-IN')} running memberships at {sum.data.creators.toLocaleString('en-IN')} creators. {sum.data.paused.toLocaleString('en-IN')} can’t take new members now (paused).</p> : null}
     {msg && <p className="note" role="status">{msg}</p>}
@@ -100,7 +101,7 @@ function Statement() {
   const { Card, Kpi } = KIT;
   const [cid, setCid] = useState(''); const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
   const [s, setS] = useState<Stmt | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
-  const path = `/admin/books/statements/${encodeURIComponent(cid.trim())}?month=${month}`;
+  const path = `/admin/books/statements/${encodeURIComponent(cid.trim())}?month=${month}`; useShows(s ? path : null);
   const load = async () => {
     if (!cid.trim()) return setErr('Enter a creator id (from Owed to creators or People)');
     setBusy(true); setErr(null);
@@ -116,8 +117,8 @@ function Statement() {
     {s && <>
       <div className="kpis mt"><Kpi label="Opening" value={paise(s.opening)} /><Kpi label="Gross" value={paise(s.gross)} /><Kpi label="Fees" value={paise(s.commission)} /><Kpi label="Closing" value={paise(s.closing)} /></div>
       <table className="mt"><thead><tr><th>Date</th><th>Kind</th><th>Order / payout</th><th className="r">Gross</th><th className="r">Fee</th><th className="r">Tax</th><th className="r">Net</th><th>Status</th></tr></thead><tbody>
-        {s.lines.map((l, i) => <tr key={i}><td className="muted">{l.date}</td><td>{l.kind}</td><td className="mono">{l.orderId || l.payoutId || '—'}</td><td className="r num">{paise(l.gross)}</td>
-          <td className="r num">{paise(l.commission)}</td><td className="r num">{paise(l.tax)}</td><td className="r num">{paise(l.net)}</td><td>{l.status}</td></tr>)}
+        {s.lines.map((l, i) => <tr key={i}><td className="muted">{l.date}</td><td>{codeWord(l.kind)}</td><td className="mono">{l.orderId || l.payoutId || '—'}</td><td className="r num">{paise(l.gross)}</td>
+          <td className="r num">{paise(l.commission)}</td><td className="r num">{paise(l.tax)}</td><td className="r num">{paise(l.net)}</td><td>{codeWord(l.status)}</td></tr>)}
         {!s.lines.length && <tr><td colSpan={8} className="empty">No activity in {s.month}.</td></tr>}
       </tbody></table>
       <p className="note">{s.note}</p></>}
@@ -130,7 +131,7 @@ function Settlement() {
   const [{ from, to }, setP] = usePeriod({ from: first.toISOString().slice(0, 10), to: today.toISOString().slice(0, 10) }); const setFrom = (v: string) => setP({ from: v }), setTo = (v: string) => setP({ to: v });
   const [provider, setProvider] = useState(''); const [s, setS] = useState<Settle | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const fromMs = Date.parse(from + 'T00:00:00Z'), toMs = Date.parse(to + 'T00:00:00Z') + 86_400_000;
-  const path = `/admin/books/settlement?fromMs=${fromMs}&toMs=${toMs}${provider ? '&provider=' + provider : ''}`;
+  const path = `/admin/books/settlement?fromMs=${fromMs}&toMs=${toMs}${provider ? '&provider=' + provider : ''}`; useShows(s ? path : null);
   const load = async () => { setBusy(true); setErr(null); try { setS(await api<Settle>(path)); } catch (e: any) { setS(null); setErr(e?.message ?? 'Could not load'); } finally { setBusy(false); } };
   return <Card title="Settlement report (live paid orders)">
     <div className="row"><input aria-label="from date" type="date" value={from} onChange={e => setFrom(e.target.value)} /><input aria-label="to date" type="date" value={to} onChange={e => setTo(e.target.value)} />
@@ -143,8 +144,8 @@ function Settlement() {
       <div className="kpis mt"><Kpi label="Orders" value={String(s.orders)} /><Kpi label="Gross" value={paise(s.totals.gross)} /><Kpi label="Refunded" value={paise(s.totals.refunded)} />
         <Kpi label="Creator share" value={paise(s.totals.creatorShare)} /><Kpi label="Platform net" value={paise(s.totals.platformNet)} /></div>
       <table className="mt"><thead><tr><th>Paid</th><th>Order</th><th>Provider</th><th>Kind</th><th className="r">Gross</th><th className="r">Refunded</th><th className="r">Creator</th><th className="r">Platform</th><th>Status</th></tr></thead><tbody>
-        {s.rows.slice(0, 500).map(o => <tr key={o.orderId}><td className="muted">{o.paidAt}</td><td className="mono">{o.orderId}</td><td>{o.provider}</td><td>{o.kind}</td><td className="r num">{paise(o.gross)}</td>
-          <td className="r num">{paise(o.refunded)}</td><td className="r num">{paise(o.creatorShare)}</td><td className="r num">{paise(o.platformNet)}</td><td>{o.status}</td></tr>)}
+        {s.rows.slice(0, 500).map(o => <tr key={o.orderId}><td className="muted">{o.paidAt}</td><td className="mono">{o.orderId}</td><td>{codeWord(o.provider)}</td><td>{codeWord(o.kind)}</td><td className="r num">{paise(o.gross)}</td>
+          <td className="r num">{paise(o.refunded)}</td><td className="r num">{paise(o.creatorShare)}</td><td className="r num">{paise(o.platformNet)}</td><td>{codeWord(o.status)}</td></tr>)}
         {!s.rows.length && <tr><td colSpan={9} className="empty">No live paid orders in this window (test-mode and demo orders are excluded).</td></tr>}
       </tbody></table>
       <p className="note">{s.note}</p></>}

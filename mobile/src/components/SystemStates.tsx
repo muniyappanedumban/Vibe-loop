@@ -14,6 +14,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { useConfig, versionLt } from '../lib/config';
 import { APP_VERSION } from '../lib/api';
+import { quiet, useRoute } from '../lib/guard';
+import { dateTime } from '../lib/locale';
+import { nextPlanned, soonKey } from '../lib/plannedWork';
 
 /** lib/api reports each request's duration here; a rolling median over 8 requests > 4 s = slow. */
 export const useNetSpeed = create<{ samples: number[]; slow: boolean }>(() => ({ samples: [], slow: false }));
@@ -65,6 +68,35 @@ export function UpdateNote() {
       <Text style={{ color: '#fff', flex: 1, fontWeight: '600' }}>{d.message || (d.required ? 'Please update LoopVib to keep using it.' : 'A new version of LoopVib is available.')} ({d.latest})</Text>
       <Pressable onPress={() => Linking.openURL(url).catch(() => {})} accessibilityRole="button"><Text style={{ color: '#6FA8FF', fontWeight: '800' }}>{$t("app.components.SystemStates.update", "Update")}</Text></Pressable>
       {d.required ? null : <Pressable onPress={dismiss} accessibilityRole="button" accessibilityLabel={$t("app.components.SystemStates.not_now", "Not now")} hitSlop={10}><Text style={{ color: 'rgba(255,255,255,.7)', fontWeight: '700' }}>{$t("app.components.SystemStates.later", "Later")}</Text></Pressable>}
+    </View>
+  );
+}
+
+/** UX gap 10 (features.maintenanceHeadsUp, OFF): a soft note before planned work, from the start time staff gave a status notice (GET /status/public).
+ *  It can be closed (per notice), opens Service status, and stays out of calls, sign-in and payments. The full-screen block stays for the work itself. */
+export function MaintenanceSoon({ navigate }: { navigate: (route: string) => void }) {
+  const on = useConfig(s => (s.cfg.features as any)?.maintenanceHeadsUp === true); useRoute(x => x.name);      // drawn again on each page: never over a call, sign-in or payment
+  const [list, setList] = useState<any[] | null>(null); const [closed, setClosed] = useState<string | null>(null); const [tick, setTick] = useState(0);
+  useEffect(() => { AsyncStorage.getItem('vibeloop.maintSoonClosed').then(setClosed).catch(() => {}); }, []);
+  useEffect(() => {
+    if (!on) return; let live = true; const { call } = require('../lib/api');
+    const get = () => call('GET', '/status/public', undefined, 8000).then((r: any) => { if (live) setList(r?.notices ?? []); }).catch(() => {});
+    get(); const t = setInterval(() => { get(); setTick(x => x + 1); }, 600_000); return () => { live = false; clearInterval(t); };
+  }, [on]);
+  const n = on ? nextPlanned(list, Date.now(), closed) : null; void tick;      // tick: asked again every 10 minutes, and the clock moves on
+  if (!n || quiet()) return null;
+  const close = () => { const k = soonKey(n); setClosed(k); AsyncStorage.setItem('vibeloop.maintSoonClosed', k).catch(() => {}); };
+  const when = dateTime(n.startsAt) + (n.until ? ` – ${dateTime(n.until, { hour: '2-digit', minute: '2-digit' })}` : '');
+  return (
+    <View accessibilityRole="alert" style={{ position: 'absolute', left: 12, right: 12, bottom: 160, backgroundColor: C.surface, borderRadius: 16, borderWidth: 1, borderColor: C.line, padding: vsp(12), flexDirection: 'row', gap: 10, alignItems: 'flex-start', shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 10, elevation: 4 }}>
+      <Icon name="clock" size={18} color={C.violet} />
+      <View style={{ flex: 1 }}>
+        <Text style={{ color: C.ink, fontWeight: '800' }}>{$t('app.components.SystemStates.planned_work', 'Planned work')} · {when}</Text>
+        <Text style={{ color: C.ink, marginTop: 2 }} numberOfLines={3}>{n.title}{n.body ? ` — ${n.body}` : ''}</Text>
+        <Text style={{ color: C.inkSoft, marginTop: 2, fontSize: vfs(12) }}>{$t('app.components.SystemStates.planned_pause', 'LoopVib may pause for a while then. Your data is safe.')}</Text>
+        <Pressable onPress={() => navigate('ServiceStatus')} accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}><Text style={{ color: C.violet, fontWeight: '800' }}>{$t('app.components.SystemStates.planned_details', 'Service status')} →</Text></Pressable>
+      </View>
+      <Pressable onPress={close} accessibilityRole="button" accessibilityLabel={$t('app.components.SystemStates.planned_close', 'Close this note')} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="close" size={18} color={C.inkSoft} /></Pressable>
     </View>
   );
 }

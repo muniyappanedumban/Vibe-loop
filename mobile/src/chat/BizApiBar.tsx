@@ -47,7 +47,7 @@ export function BizApiBar({ uid, show }: { uid: string; show: (m: string, err?: 
       {b.state === 'stop' ? <CBtn small title={$t(K + 'allow', 'Allow again')} onPress={() => go('allow')} disabled={busy} /> : <CBtn small kind="coral" title={$t(K + 'stop', 'Stop')} onPress={() => go('stop')} disabled={busy} />}
       <CBtn small kind="ghost" title={$t(K + 'report', 'Report')} onPress={report} disabled={busy} />
     </View>
-    {raji ? <View style={{ flexDirection: 'row', gap: S.sm, flexWrap: 'wrap', marginTop: S.sm }}>
+    {raji ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, flexWrap: 'wrap', marginTop: S.sm }}>
       <Text style={[ct.small, { alignSelf: 'center' }]}>{$t(K + 'raji', 'Ask RAJI, any time:')}</Text>
       {RAJI_BIZ.map(([k, d]) => <CBtn key={k} small kind="ghost" title={$t(K + 'raji_' + k, d)} onPress={() => nav.navigate('RajiAsk', { text: `${$t(K + 'raji_' + k, d)}: ${b.name}` })} />)}
     </View> : null}

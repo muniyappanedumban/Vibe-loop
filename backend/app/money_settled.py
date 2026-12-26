@@ -17,6 +17,7 @@ REFUND_OVER = ("processed", "failed")
 def unsettled(db: Session, uid: str) -> list[str]:
     from .models_recon import Refund
     from .money_limits import link_ttl_ms
+    from .play_billing import renewing
     O = M.Order; mine = or_(O.user_id == uid, O.creator_id == uid); out: list[str] = []
     with db.no_autoflush:
         # A link nobody paid is asked about for 14 times its life; after that no payment can come from it, and it holds nobody.
@@ -31,6 +32,7 @@ def unsettled(db: Session, uid: str) -> list[str]:
         out += [f"dispute:{k}" for k, v in sorted(ds.items()) if isinstance(v, dict) and str(v.get("orderId")) in of]   # unmatched ones belong to nobody yet
         ahead = {s["orderId"]: s["id"] for s in getattr(db.get(M.KV, ("creator", "slots:" + uid), populate_existing=True), "value", None) or [] if s.get("orderId") and s["startAt"] > M.now_ms()}      # as the coach: held, or cancelled and paid back
         out += [f"session:{ahead[i]}" for i in db.scalars(select(O.id).where(O.id.in_(ahead), O.status == "paid").order_by(O.id))] if ahead else []
+        out += [f"play:{i}" for i in renewing(db, uid)]      # Google would go on charging somebody who is gone; play_billing.look stops it within minutes
     return out
 
 def money_settled(db: Session, uid: str) -> bool: return not unsettled(db, uid)

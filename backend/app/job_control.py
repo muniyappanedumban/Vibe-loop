@@ -23,11 +23,14 @@ router = APIRouter(tags=["job-control"]); STAFF = perm("config"); NS, KEY, GAP_M
 
 SAFE, LAW, MONEY, COUNT = "It protects people.", "The law or a promise to people needs it.", "It keeps the money books right.", "Without it, data or files would be lost."
 KEPT = {"safe_raise": SAFE, "safe_tell": SAFE, "suspenddays": SAFE, "purge": LAW, "retention": LAW, "leavers": LAW, "adlocation": LAW, "mediascope": LAW, "alerts": SAFE, "dbwatch": SAFE,
-        "recon": MONEY, "payorders": MONEY, "shopmoney": MONEY, "subs": MONEY, "addeliv": COUNT, "houseads": COUNT, "storage": COUNT, "members": COUNT}
+        "recon": MONEY, "payorders": MONEY, "shopmoney": MONEY, "subs": MONEY, "playcheck": MONEY, "addeliv": COUNT, "houseads": COUNT, "storage": COUNT, "members": COUNT}
 PAYS = {"subs", "autotopup", "shopmoney"}      # they may take or promise money at their own time only
 NAMES = {
+    "ideas26": ("Town, family and carts", "Closes old questions, carts and reports, and tells the family about a medicine not ticked"), "crosspost": ("Posts to other apps", "Sends a post to the person's own linked apps"),
     "keywords": ("Post keywords", "Finds keywords and ranking signals for new public posts"), "rajisched": ("RAJI crew schedule", "Runs RAJI crew jobs at their set times"),
+    "exports": ("Files made for staff", "Takes away the files staff had made, an hour later"),
     "accountlife": ("Account states", "Ends timed account states when their time is up"),
+    "playcheck": ("Google Play plans", "Asks Google about renewals and returned money"),
     "moneybook": ("Bills in the books", "Reminds of bills that are due soon or late"), "creatorrewards": ("Creator rewards", "Works out levels, milestones and seasons"),
     "purge": ("Delete accounts", "Accounts whose last day has passed"), "safe_raise": ("Safe Arrival: late", "Notices that somebody did not arrive"), "safe_tell": ("Safe Arrival: tell", "Tells the people who watch over them"),
     "schedule": ("Planned posts", "Posts go out at their time"), "risk": ("Fraud look", "Looks for accounts that behave oddly"), "subs": ("Plans", "Plans that renew or end"), "recon": ("Nightly money check", "Compares the money books with each other"),

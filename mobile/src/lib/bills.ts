@@ -1,7 +1,7 @@
 // Bills (REST_23 Z3; server: transactions.py): the pure parts, tested in test/bills.test.ts.
 export type State = 'paid' | 'refunded' | 'failed' | 'waiting' | 'received';
 export type Can = { file: boolean; photo: boolean; send: boolean; auto: boolean };
-export type Pay = { id: string; kind: string; what: string; state: State; amount: number | null; currency: string; at: number; test: boolean; hasBill: boolean; open: { screen: string; id: string } | null };
+export type Pay = { id: string; kind: string; what: string; state: State; amount: number | null; currency: string; at: number; test: boolean; hasBill: boolean; open: { screen: string; id: string } | null; /** what became of it (paySay.ts) */ phase?: string | null; /** paid with service credits: shown, not counted */ credits?: boolean };
 export type Pays = { items: Pay[]; next: string | null; kinds: { id: string; name: string }[]; totals: Partial<Record<State, number>> | null; can: Can; auto: boolean };
 export type Format = 'pdf' | 'png';
 /** own: for the person's own papers, with the order number. share: for somebody else, without it. */
@@ -17,3 +17,10 @@ export const billWay = (sealed: 'v3' | 'box' | null, format: Format, sealedPhoto
 export const takesBills = (c: { request?: unknown; canPost?: boolean }): boolean => !c.request && c.canPost !== false;
 /** Where the button under LoopVib's message leads: the store's order, the payment's own page, or the older pages while the new one is off. */
 export const billPage = (ref: { bill?: string; order?: string }, on: boolean): { name: string; params: Record<string, string> } => { const id = ref.bill ?? ''; return ref.order ? { name: 'ShopOrder', params: { id: ref.order } } : on ? { name: 'Transaction', params: { id } } : id.startsWith('ord_') ? { name: 'MyReceipt', params: { oid: id } } : { name: 'Payments', params: {} }; };
+/** txLines (OFF): the lines of one payment as the server keeps them. A line it doesn't know isn't there. */
+export type Detail = { at: number; lines: { key: string; name: string; amount: number }[]; gst: { tax: number; taxable: number; cgst?: number; sgst?: number; igst?: number; rateBps?: number | null } | null; way: string | null; ref: string | null; number: string | null };
+type Tr = (k: string, en: string) => string;
+/** The words of a cost line: our own for the kinds we know, the server's name for the rest. Nothing is added or worked out here. */
+export const lineName = (l: { key: string; name: string }, t: Tr): string => (({ goods: t('app.pay.l_goods', 'Price'), item: l.name, offer: t('app.pay.l_offer', 'Discount'), packing: t('app.pay.l_packing', 'Packing'), delivery: t('app.pay.l_delivery', 'Delivery fee'), courier: t('app.pay.l_courier', 'Courier'), fee: t('app.pay.l_fee', 'Platform fee'), refund: t('app.pay.l_refund', 'Money back') } as Record<string, string>)[l.key] || l.name || t('app.pay.l_other', 'Other'));
+/** GST rows: CGST and SGST, or IGST, when the bill names them; else the one sum the bill gives. */
+export const gstRows = (g: Detail['gst'], t: Tr): [string, number][] => !g || !g.tax ? [] : g.igst ? [[t('app.pay.igst', 'IGST'), g.igst]] : g.cgst || g.sgst ? [[t('app.pay.cgst', 'CGST'), g.cgst ?? 0], [t('app.pay.sgst', 'SGST'), g.sgst ?? 0]] : [[t('app.pay.gst_in', 'GST in it'), g.tax]];

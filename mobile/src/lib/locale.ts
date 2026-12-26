@@ -6,7 +6,7 @@ export const IST = 'Asia/Kolkata';
 
 export const num = (n?: number | null, max = 0) => (n == null ? '—' : n.toLocaleString(LOCALE, { maximumFractionDigits: max }));
 /** Paise → "₹1,23,456.50". */
-export const inr = (paise?: number | null) => (paise == null ? '—' : `₹${(paise / 100).toLocaleString(LOCALE, { maximumFractionDigits: 2 })}`);
+export const inr = (paise?: number | null) => (paise == null ? '—' : `₹${(paise / 100).toLocaleString(LOCALE, { minimumFractionDigits: paise % 100 ? 2 : 0, maximumFractionDigits: 2 })}`);
 export const date = (t: number | Date, o: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' }) => new Date(t).toLocaleDateString(LOCALE, { timeZone: IST, ...o });
 /** The one clock style for chats: 9:46 pm, India time. */
 export const clockTime = (t: number | Date) => new Date(t).toLocaleTimeString(LOCALE, { timeZone: IST, hour: 'numeric', minute: '2-digit' });

@@ -19,3 +19,7 @@ test('a full API origin is allowed for calls and images, and nothing else is wid
   assert.equal(p['connect-src'], "connect-src 'self' https://api.example.test"); assert.equal(p['img-src'].split(' ').at(-1), 'https://api.example.test');
   assert.equal(p['script-src'], "script-src 'self'"); _resetCsp();
 });
+
+test('the inner name of the API never reaches a browser', async () => {
+  _resetCsp(); assert.ok(!(await csp({ dist: '/nonexistent', apiOrigin: 'http://api:8000' })).includes('api:8000')); _resetCsp();
+});

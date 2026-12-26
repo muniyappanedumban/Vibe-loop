@@ -16,7 +16,7 @@ export type Tone = 'ok' | 'warn' | 'bad' | 'muted';
 const TONE: Record<string, Tone> = {
   active: 'ok', approved: 'ok', paid: 'ok', verified: 'ok', credited: 'ok', scheduled: 'ok',
   pending: 'warn', changes: 'warn', draft: 'muted', paused: 'muted', completed: 'muted',
-  rejected: 'bad', cancelled: 'bad', failed: 'bad',
+  rejected: 'bad', cancelled: 'bad', failed: 'bad', on_hold: 'bad', suspended: 'bad', archived: 'muted', ended: 'muted',
 };
 
 export function toneOf(status: string): Tone {

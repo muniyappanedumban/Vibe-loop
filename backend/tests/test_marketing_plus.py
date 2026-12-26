@@ -37,3 +37,21 @@ def test_marketing_plus(client, admin, riya):
     assert client.put("/admin/marketing", headers=admin, json={"fees": {"mkAttribution": 500}, "reason": "test"}).status_code == 200
     f = client.get("/business/campaigns/na_c/fees", headers=riya).json(); assert f["mode"] == "test" and f["charged"] is False
     assert client.get("/admin/marketing/fees", headers=admin).json()["charged"] is False
+
+
+def test_every_limit_that_can_be_saved_is_kept_to(client, admin, riya):
+    """A limit for a part that spends nothing is refused; for each of the others the campaign stops at it on the day."""
+    _setup()
+    from app import marketing_plus as MP
+    from app.activity import today
+    for k in MP.KEYS:
+        r = client.put("/admin/marketing", headers=admin, json={"caps": {k: 500}, "reason": "test"}); assert r.status_code == (200 if k in MP.SPENDS else 400), k
+        assert client.put("/admin/marketing", headers=admin, json={"fees": {k: 100}, "reason": "test"}).status_code == (200 if k in MP.SPENDS else 400), k
+    choice = {"mkAttribution": {"holdoutPct": 5}, "mkRetention": {"repeatOnly": True}, "mkOptimise": {"optFactor": 1.1}}; assert set(choice) == set(MP.SPENDS)
+    for k, o in choice.items():
+        client.put("/admin/marketing", headers=admin, json={"caps": {k: 500}, "reason": "test"})
+        with SessionLocal() as db:
+            u, c = db.get(M.User, "usr_riya"), db.get(A.Campaign, "na_c"); assert MP.keep_more(db, u, c, o) != "mkCap", k
+            db.add(A.AdEvent(campaign_id="na_c", user_id="usr_riya", kind="impression", dedupe=f"cap-{k}", cost=500, day=today(M.now_ms()))); db.flush()
+            assert MP.keep_more(db, u, c, o) == "mkCap", k; db.rollback()
+    client.put("/admin/marketing", headers=admin, json={"reason": "test"})

@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from . import models as M
 
 R135_KEYS = ("studio_video", "studio_audio", "hd_export", "uhd_export", "watermark_free", "exclusive_access", "community_boost")      # community_boost: R164 group boosts (group_boost)
+COMPLETE = ("studio_video", "studio_audio", "hd_export", "uhd_export", "watermark_free")
 LEDGER_KINDS = {      # category -> LedgerEntry.kind (<= 14 chars); one category per kind of money, never mixed
     "subscription": "subscription", "studio_sub": "studio_sub", "hd_export": "hd_export", "exclusive": "exclusive",
     "creator_membership": "membership", "creator_fee": "creator_fee", "user_badge": "badge_user", "creator_badge": "badge_creator",
@@ -57,6 +58,10 @@ def has(db: Session, u: M.User | None, key: str, rules: bool = True) -> bool:
         from .plan_extras import seat_sub
         from .routes_subs import entitled, plan_features
         if (ss := seat_sub(db, u.id)) and entitled(ss) and key in plan_features(db, ss.plan_id): return True
+    if key in COMPLETE:      # LoopVib's own tools belong to the Complete plan too; other creators' content and group boosts don't
+        from .routes_subs import current_sub, entitled, settle_time
+        settle_time(db, u.id)
+        if (s := current_sub(db, u.id)) and s.plan_id == "std_all" and entitled(s): return True
     g = ((db.get(M.KV, (NS, u.id)) or M.KV(value={})).value or {}).get(key) or {}
     if bool(g) and (g.get("until") is None or g["until"] > M.now_ms()): return True
     from .special_accounts import gives; return key not in FEATURE_KEYS and gives(db, u, key)      # the plan keys were asked in has_feature

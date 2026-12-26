@@ -88,7 +88,7 @@ export function VideoTrimSheet({ video, onDone }: { video: PickedMedia | null; o
     </ScrollView></ScrollHostCtx.Provider>
     <View style={{ backgroundColor: C.bg, paddingHorizontal: S.lg, paddingTop: S.sm, paddingBottom: S.md + ins.bottom }}>
       {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}>
         {busy ? <ActivityIndicator /> : <Btn title={changed ? $t(K + 'send_trimmed', 'Send trimmed video') : $t(K + 'send_plain', 'Send as is')} onPress={send} />}
         <Btn kind="ghost" title={$t(K + 'cancel', 'Cancel')} disabled={busy} onPress={() => onDone(null)} />
       </View>

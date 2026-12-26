@@ -25,6 +25,7 @@ import { addSeen, clearSeen, loadSeen } from '../lib/placeHistory';
 import { call } from '../lib/api';
 import { openLinkSafely } from '../lib/linkSafety';
 import { Side, TravelItem, far, mapLink, useTravelOn } from '../lib/travel';
+import { TravelOff } from '../components/TravelOff';
 import { activeFirst, startLayer } from '../lib/cityMap';
 import { CREDIT_MS, FUEL_NAMES, KM_STEPS, MORE_ICON, MapFilter, PLUG_NAMES, filterFor, filterOn, filterParts, filterQuery, mapName, moreLines, wheelName } from '../lib/cityMap';
 import { At, INDIA, LAYER_NAMES, MapInfo, TILT, plane, NEAR_ICON, NEAR_ZOOM, nearLayer, SavedMap, Seen, TILE, Village, VILLAGE_ZOOM, findable, villageLine, holderOf, packMb, pan, pinsIn, savedPlacesNear, tileUrl, tilesFor, zoomBy } from '../lib/cityMap';
@@ -121,7 +122,7 @@ export function CityMap({ route, navigation }: any) {
     onPanResponderGrant: () => { from.current = midR.current; },
     onPanResponderMove: (_, g) => setMid(pan(from.current, zr.current, g.dx, g.dy)),
   }), []);
-  if (!open) return <Screen><Header title={$t("app.screens.CityMap.title", "City view")} /><Text style={T.small}>{$t("app.screens.CityMap.off", "The map isn't available right now.")}</Text></Screen>;
+  if (!open) return <TravelOff of="travelMap" side={side} title={$t("app.screens.CityMap.title", "City view")} words={$t("app.screens.CityMap.off", "The map isn't available right now.")} />;
   const up = tilt && !!info?.tilt; const pl = plane(w, H, up);
   const tiles = (info?.tiles || kept.length) && w ? tilesFor(mid, z, pl.w, pl.h) : []; const src = (t: { z: number; x: number; y: number; left: number; top: number }) => { const h = holderOf(kept, t); return h ? localTile(h.area, t) : info?.tiles ? tileUrl(info.tiles.url, t) : null; };
   const credit = info?.tiles?.credit || (off ? kept[0]?.credit : ''); const all = extra ? [...items, ...extra.pins] : items; const pins = w ? pinsIn(sel && !all.some(i => i.id === sel.id) ? [...all, sel] : all, mid, z, pl.w, pl.h) : [];
@@ -208,7 +209,7 @@ export function CityMap({ route, navigation }: any) {
             <Text style={{ fontWeight: '800', fontSize: vfs(13), color: tilt ? '#fff' : C.ink }}>{tilt ? '2D' : '3D'}</Text></Pressable> : null}
         </View>
         <View style={{ position: 'absolute', left: 6, bottom: 4, right: 6, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Text maxFontSizeMultiplier={1.3} style={{ fontSize: vfs(12), fontWeight: '700', color: C.ink, backgroundColor: C.surface + "E6", paddingHorizontal: vsp(6), paddingVertical: vsp(2), borderRadius: 6, overflow: 'hidden' }}>{mapName(info)}</Text>
+          <Text maxFontSizeMultiplier={1.3} style={{ flexShrink: 1, fontSize: vfs(12), fontWeight: '700', color: C.ink, backgroundColor: C.surface + "E6", paddingHorizontal: vsp(6), paddingVertical: vsp(2), borderRadius: 6, overflow: 'hidden' }}>{mapName(info)}</Text>
           {credit ? <Pressable onPress={() => setCreditOpen(!creditOpen)} accessibilityRole="button" accessibilityLabel={$t("app.screens.CityMap.credit", "Map data credit")} accessibilityState={{ expanded: creditOpen }} hitSlop={12}
             style={{ width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface + "E6", borderWidth: 1, borderColor: C.line }}><Text style={{ fontSize: vfs(12), fontWeight: '700', color: C.ink }}>i</Text></Pressable> : null}
           {credit && creditOpen ? <Text numberOfLines={2} style={{ flexShrink: 1, fontSize: vfs(10), color: C.ink, backgroundColor: C.surface + "E6", paddingHorizontal: vsp(4), paddingVertical: vsp(2), borderRadius: 4, overflow: 'hidden' }}>{credit}</Text> : null}

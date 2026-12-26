@@ -6,6 +6,8 @@ import { ask } from '../Ask';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi, uploadFile, API_URL } from '../api';
+import { Off } from '../TurnOn';
+import { codeWord } from '../plainWords';
 
 type Link = { url: string; enabled: boolean; appUrl?: string; latestVersion?: string; minVersion?: string; kind?: string };
 type App = { name: string; tagline?: string; iconUrl?: string; enabled: boolean; order: number; selfApp?: boolean; people?: 'everyone' | 'stores' | 'drivers'; android: Link; ios: Link; web: Link;
@@ -76,7 +78,7 @@ function Editor({ id, app, onDone }: { id: string; app: App; onDone: () => void 
     {!a.selfApp ? <label className="mt">Who gets it <select value={a.people ?? 'everyone'} onChange={e => setA({ ...a, people: e.target.value as App['people'] })}>
       <option value="everyone">Everyone</option><option value="stores">Stores only (partner app)</option><option value="drivers">Drivers only (partner app)</option></select></label> : null}
     {!a.selfApp ? <div className="mt">
-      <div className="row">{(['global', 'regions'] as const).map(s => <button key={s} className={'btn sm ' + (a.where?.scope === s ? 'prism' : 'ghost')} onClick={() => setA({ ...a, where: { ...a.where!, scope: s } })}>{s === 'global' ? 'Everywhere' : 'Only in chosen states / cities'}</button>)}</div>
+      <div className="row">{(['global', 'regions'] as const).map(s => <button key={s} className={'btn sm ' + (a.where?.scope === s ? 'prism' : 'ghost')} aria-pressed={a.where?.scope === s} onClick={() => setA({ ...a, where: { ...a.where!, scope: s } })}>{s === 'global' ? 'Everywhere' : 'Only in chosen states / cities'}</button>)}</div>
       {a.where?.scope === 'regions' ? <div className="grid mt oaf" style={{ gridTemplateColumns: '1fr 1fr', gap: 10 }}>
         <label>States (codes or names, comma separated)<input value={a.where.states.join(', ')} onChange={e => setA({ ...a, where: { ...a.where!, states: e.target.value.split(',').map(x => x.trim()).filter(Boolean) } })} placeholder="TN, Karnataka" /></label>
         <label>Cities (comma separated)<input value={a.where.cities.join(', ')} onChange={e => setA({ ...a, where: { ...a.where!, cities: e.target.value.split(',').map(x => x.trim()).filter(Boolean) } })} placeholder="Dharmapuri, Chennai" /></label>
@@ -97,7 +99,7 @@ export function AppFamily() {
   const { Card, Pill, Toggle } = KIT;
   const v = useApi<View>('/admin/app-family'); const [edit, setEdit] = useState<string | null>(null); const [msg, setMsg] = useState<string | null>(null);
   const [sec, setSec] = useState<(Section & { reason: string }) | null>(null);
-  if (v.error) return <p className="muted">{v.error}</p>;
+  if (v.error) return <Off r={v} />;
   if (!v.data) return <p className="muted">Loading…</p>;
   const { live, pending, history, taps, secondPerson, canSwitchSecondPerson, confirmOff, me } = v.data;
   const own = (c: any) => c.byId === me; const canSelf = (c: any) => !secondPerson && c.needsSecond === false;
@@ -122,7 +124,7 @@ export function AppFamily() {
         <label>Where it appears<select value={cur().placement ?? 'home'} onChange={e => patch({ placement: e.target.value as any })}>
           <option value="home">Section in the Home feed</option><option value="top">Icon in the top corner (opens a sheet)</option><option value="both">Both</option></select></label>
         <label>Style<select value={cur().style ?? 'cards'} onChange={e => patch({ style: e.target.value as any })}><option value="cards">Cards (logo, name, tagline, button)</option><option value="icons">Icon grid (logo + name)</option></select></label>
-        <label>Top-corner icon<select value={cur().topIcon ?? 'library'} onChange={e => patch({ topIcon: e.target.value })}>{['library', 'spark', 'home', 'plus', 'loops', 'film', 'bell', 'user'].map(i => <option key={i} value={i}>{i}</option>)}</select></label>
+        <label>Top-corner icon<select value={cur().topIcon ?? 'library'} onChange={e => patch({ topIcon: e.target.value })}>{['library', 'spark', 'home', 'plus', 'loops', 'film', 'bell', 'user'].map(i => <option key={i} value={i}>{codeWord(i)}</option>)}</select></label>
         <LogoField label="Top-corner image (replaces the icon)" value={cur().topImageUrl} onChange={u => patch({ topImageUrl: u })} />
         <label>Top-corner label (screen readers)<input value={cur().topLabel ?? ''} onChange={e => patch({ topLabel: e.target.value })} /></label>
         <label>Button text (blank = "Get it on Google Play" / "Download on the App Store")<input value={cur().openLabel ?? ''} onChange={e => patch({ openLabel: e.target.value })} /></label>
@@ -135,11 +137,11 @@ export function AppFamily() {
       <p className="muted small">The switch hides the whole thing (section and top-corner icon). {secondPerson ? 'Every change goes live only after a second person approves.' : 'Second person is off: whoever proposes a change can approve it, as a separate step.'}</p>
     </Card>
     <Card title="Second person must approve" extra={canSwitchSecondPerson ? <Toggle label="Second person must approve" on={secondPerson} onClick={switchSecond} /> : <Pill tone={secondPerson ? 'green' : 'amber'}>{secondPerson ? 'on' : 'off'}</Pill>}>
-      <p className="muted small">Only the owner can change this, and every change is in the audit trail. It covers Our Apps only: prices and price rules always need a second person.</p>
+      <p className="muted small">Only the owner can change this, and every change is kept in the history. It covers Our Apps only: prices and price rules always need a second person.</p>
     </Card>
     <Card title={`Waiting for approval (${pending.length})`}>
       {!pending.length ? <p className="muted">Nothing waiting.</p> : <table><thead><tr><th>Change</th><th>By</th><th>Reason</th><th>When</th><th /></tr></thead><tbody>
-        {pending.map(c => <tr key={c.id}><td><b>{c.kind}</b> {c.target}{c.payload?.enabled !== undefined ? <span className="small muted"> · {c.payload.enabled ? 'on' : 'off'}</span> : null}</td>
+        {pending.map(c => <tr key={c.id}><td><b>{codeWord(c.kind)}</b> {c.target}{c.payload?.enabled !== undefined ? <span className="small muted"> · {c.payload.enabled ? 'on' : 'off'}</span> : null}</td>
           <td className="small">{c.by}</td><td className="small">{c.reason}</td><td className="small">{when(c.at)}</td>
           <td className="row" style={{ gap: 6 }}>{!own(c) || canSelf(c) ? <button className="btn sm prism" onClick={() => decide(c.id, 'approve')}>{own(c) ? 'Approve my own change' : 'Approve'}</button> : <span className="small muted">Needs another person</span>}{!own(c) ? <button className="btn sm ghost" onClick={() => decide(c.id, 'reject')}>Reject</button> : <button className="btn sm ghost" onClick={() => decide(c.id, 'withdraw')}>Withdraw</button>}</td></tr>)}
       </tbody></table>}
@@ -156,6 +158,6 @@ export function AppFamily() {
           <td className="row" style={{ gap: 6 }}><button className="btn sm ghost" onClick={() => setEdit(id)}>Edit</button><button className="btn sm ghost" onClick={() => void links(id)}>Check links</button>{!a.selfApp ? <button className="btn sm ghost" onClick={() => remove(id)}>Remove</button> : null}</td>
         </tr>)}</tbody></table>
     </Card>
-    <Card title="Recent decisions">{!history.length ? <p className="muted">None yet.</p> : <ul className="small">{history.slice(0, 15).map(c => <li key={c.id}>{when(c.decidedAt)} · {c.kind} {c.target} · <b>{c.status}</b> by {c.decidedBy} (proposed by {c.by}){c.selfApproved ? <b> · self-approved</b> : null}</li>)}</ul>}</Card>
+    <Card title="Recent decisions">{!history.length ? <p className="muted">None yet.</p> : <ul className="small">{history.slice(0, 15).map(c => <li key={c.id}>{when(c.decidedAt)} · {codeWord(c.kind)} {c.target} · <b>{codeWord(c.status)}</b> by {c.decidedBy} (proposed by {c.by}){c.selfApproved ? <b> · self-approved</b> : null}</li>)}</ul>}</Card>
   </div>;
 }

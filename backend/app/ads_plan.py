@@ -121,10 +121,21 @@ def stop_ended(db: Session) -> int:
     db.commit(); return n
 
 
+def _waiting(db: Session, u: M.User) -> dict | None:
+    """The plan's payment that was begun and has no answer yet, in the payment page's words (pay_words), also one to our own UPI ID, which has no page of its own to go back to.
+    One whose page has closed is not in the way of a new one; one the gateway gave no answer about is: create_order refuses a second. canCancel: the person may stop it and choose another plan."""
+    from . import pay_words as W
+    from .first_release import open_link
+    from .pay_orders import OPEN
+    o = db.scalar(select(M.Order).where(M.Order.user_id == u.id, M.Order.kind == "subscription", M.Order.status.in_(OPEN), M.Order.ref_id.in_([p["id"] for p in offers(db, u)])).order_by(M.Order.at.desc()).limit(1))
+    w = W.of(db, o) if o else None
+    if not w or (o.status == "created" and w["phase"] in ("late", "expired")): return None
+    return {"orderId": o.id, "payUrl": open_link(o.pay_url) if w["phase"] == "unpaid" else None, "amount": o.amount, "phase": w["phase"], "title": w["title"], "say": w["say"], "canCancel": o.status == "created" and w["phase"] != "utr"}
+
+
 @router.get("/business/ads-plan")
 def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .biz_access import resolve, role_in
     a = resolve(db, u); s = state(db, a); own = role_in(db, u)[1] == "owner"; db.commit()
-    waits = db.scalar(select(M.Order).where(M.Order.user_id == u.id, M.Order.kind == "subscription", M.Order.status == "created", M.Order.ref_id.in_([p["id"] for p in offers(db, u)])).order_by(M.Order.at.desc()).limit(1)) if own and not s["open"] else None
     paused = len(db.scalars(select(A.Campaign.id).join(M.KV, (M.KV.ns == "ad_hold") & (M.KV.key == A.Campaign.id)).where(A.Campaign.advertiser_id == a.id, A.Campaign.status == "paused", M.KV.value["by"].as_string() == "plan")).all())
-    return {**s, "on": s["why"] != "off", "owner": own, "plans": offers(db, u) if own and not s["open"] else [], "replaces": _other(db, u) if own and not s["open"] else None, "waiting": {"orderId": waits.id, "payUrl": waits.pay_url} if waits else None, "pausedAds": paused}
+    return {**s, "on": s["why"] != "off", "owner": own, "plans": offers(db, u) if own and not s["open"] else [], "replaces": _other(db, u) if own and not s["open"] else None, "waiting": _waiting(db, u) if own and not s["open"] else None, "pausedAds": paused}

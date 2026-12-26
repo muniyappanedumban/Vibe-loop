@@ -6,4 +6,4 @@ for (const n of ['CHeader', 'CCard', 'CBtn', 'CChip', 'CRow', 'CInput', 'CSegmen
   const b = body(n); assert.match(b, /useSkyline\('hush'\)/); assert.match(b, /sky\.(c|radius|space|type)\./);
 });
 test('Hush Skyline text is left-aligned in CHeader, CRow and CInput', () => { for (const n of ['CHeader', 'CRow', 'CInput']) assert.match(body(n), /textAlign: 'left'/); });
-test('Hush Skyline buttons are one-line pills', () => { const b = body('CBtn'); assert.match(b, /sky\.radius\.pill/); assert.match(b, /numberOfLines=\{1\}/); });
+test('Hush Skyline buttons are one-line pills; a long title gets a second line before it is cut', () => { const b = body('CBtn'); assert.match(b, /sky\.radius\.pill/); assert.match(b, /numberOfLines=\{lines\}/); });

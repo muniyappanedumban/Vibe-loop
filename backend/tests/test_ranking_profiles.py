@@ -41,7 +41,7 @@ def test_quality_burst_and_comment_mood(client, riya, monkeypatch):
     ids = [client.post("/posts", headers=riya, json={"kind": "thought", "text": f"burst {i} with a long enough caption"}).json()["id"] for i in range(7)]
     db = SessionLocal(); cfg = {**R.DEFAULTS, "weights": {**R.DEFAULTS["weights"], "quality": 1, "spamBurst": 1}}
     e = R.engagement_counts(db, ids[:1], cfg)[ids[0]]; db.close()
-    assert e["spamBurst"] == 1.0 and e["quality"] == 0.3
+    assert e["spamBurst"] == 1.0 and e["quality"] == 0.6      # words alone are their own kind (0.3) and there are enough of them (0.3)
     assert R.score({"spamBurst": 1.0}, cfg, {"friendsDial": 0.5, "hypeDial": 0.5}) == -1.0
     assert CM.mood("semma super ❤") == "good" and CM.mood("bakwas, waste") == "bad" and CM.mood("ok") == "neutral"
     assert client.get(f"/me/posts/{ids[0]}/comment-mood", headers=riya).status_code == 404

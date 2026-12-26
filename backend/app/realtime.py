@@ -613,6 +613,8 @@ def feature(db: Session, u: M.User | None, flag: str, side: str | None = None) -
     from .feature_registry import CLIENT, asked
     if ck not in db.info: db.info[ck] = R.features_of(db, u, client=CLIENT.get())      # the phone asking: device and app version layers hold here too, as in /app-config
     ok = asked(db.info[ck], flag, side)
+    if not ok:
+        from .turn_on import note_off; note_off(flag)      # an admin page that meets a closed part shows its switch
     if ok and u is not None:
         from .pulse import note_use; note_use(db, u.id, flag)
     return ok

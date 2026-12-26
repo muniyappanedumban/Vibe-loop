@@ -55,6 +55,13 @@ def detect(text: str | None, fallback: str = "en") -> str:
         return "en" if len(words) >= 1 else base(fallback)
     return fallback if fallback in LANGS or fallback == "hi-Latn" else "en"
 
+SAME_LETTERS = ({"hi", "mr"}, {"bn", "as"})
+def voice_lang(text: str, lang: str) -> str:
+    """The language a text is really written in, for the voice that reads it: a Tamil voice can't read an English answer. Languages that share their letters keep the one that was asked for."""
+    d = detect(text, lang); b = base(lang)
+    if d == b or lang in ("en", "hi-Latn") and d in ("en", "hi-Latn") or any({d, b} <= g for g in SAME_LETTERS): return lang
+    return d
+
 def device_tag(code: str) -> str: return LANGS[base(code)][2]
 
 def inr(minor: int, lang: str = "en", words: bool = False) -> str:

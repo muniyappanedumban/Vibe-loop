@@ -27,6 +27,11 @@ from .security import audit, current_user
 F, TP, LO, V = L.LiftFee, L.LiftTip, L.LiftOrder, L.LiftVehicle; router = APIRouter(tags=["lift-money"]); WRITE = write_limit("lift"); KIND = "lift_fee"
 NAMES = {"person": "Lift fee", "driver": "Driver's fee", "open": "Opening a vehicle"}
 KEYS = {"person": "lift_person", "driver": "lift_driver", "open": "lift_open"}
+from . import lift as _LF  # noqa: E402
+from .config_resolver import BASE as _BASE  # noqa: E402
+from .feature_registry import META as _META  # noqa: E402
+_LF.PARTS.setdefault("liftDriverDesk", ("Driver's papers and earnings", "Lift drivers see how their papers stand and what lifts brought this day, week or month, as Shop drivers do."))      # vibeloop8 UX: the app part; /lift/driver/money stays always there
+_BASE["features"].setdefault("liftDriverDesk", False); _META.setdefault("liftDriverDesk", ("core", "vibeloop8", "normal", [_LF.MASTER]))
 
 
 # ---------------------------------------------------------------- the fees

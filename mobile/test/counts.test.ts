@@ -21,6 +21,12 @@ test('badge before chats load: server messages only with an empty vault', () => 
   assert.equal(hushBadge({ convs: [], loaded: false, vault: [], pulse }), 25);
   for (const vault of [['v'], null]) assert.equal(hushBadge({ convs: [], loaded: false, vault, pulse }), 5);
 });
+test('badge before chats load: what waits in the inbox of Glow is not said to be in Hush', () => {
+  const p = { detail: { messages: 3, glow: 1, requests: 0, notices: 0 } }, of = (o: object) => hushBadge({ convs: [], loaded: false, vault: [], pulse: p, ...o });
+  assert.equal(of({ glowApart: true }), 2); assert.equal(of({}), 3, 'one inbox for both: all of them');
+  assert.equal(hushBadge({ convs: [], loaded: false, vault: [], glowApart: true, pulse: { detail: { messages: 3 } } }), 3, 'an older server does not name them');
+  assert.equal(hushBadge({ convs: [], loaded: false, vault: [], glowApart: true, pulse: { detail: { messages: 1, glow: 4 } } }), 0, 'never below nothing');
+});
 test('badge with nothing known', () => { for (const p of [null, undefined, {}, { chat: 7 }]) assert.equal(hushBadge({ convs: [], loaded: false, vault: null, pulse: p }), 0); });
 test('tab and switch agree when there is nothing but messages', () => { const v = ['v']; assert.equal(hushBadge({ convs: ALL, loaded: true, vault: v, pulse: { detail: {} } }), hushUnread(ALL, v)); });
 test('no other file adds up unread or uses the server total', () => {

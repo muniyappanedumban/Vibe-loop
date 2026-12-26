@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { Off } from '../TurnOn';
+import { codeWord } from '../plainWords';
 
 type Policy = { contact: string; agencyRegistered: boolean };
 type Ready = { policy: Policy; launchReady: boolean; checks: { key: string; label: string; ok: boolean; count?: number }[] };
@@ -14,7 +16,7 @@ function CaseRow({ c, agencies, act, busy }: { c: Case; agencies: Record<string,
   const [why, setWhy] = useState(''); const [agency, setAgency] = useState('ncrp'); const [ref, setRef] = useState(''); const [sure, setSure] = useState(false);
   const base = `/admin/child-safety/cases/${encodeURIComponent(c.id)}`;
   return <tr><td><b>{c.title}</b><br /><small className="muted">{when(c.at)} · <code>{c.id}</code>{c.userId ? <> · person <code>{c.userId}</code></> : null}</small></td>
-    <td>{c.status}<br /><small>{c.hold ? `Evidence kept until ${when(c.hold.until)}` : 'Evidence is not on hold'}</small></td>
+    <td>{codeWord(c.status)}<br /><small>{c.hold ? `Evidence kept until ${when(c.hold.until)}` : 'Evidence is not on hold'}</small></td>
     <td className="small">{c.reports.length ? c.reports.map((x, i) => <div key={i}>{agencies[x.agency] ?? x.agency}: {x.reference} ({when(x.at)})</div>) : 'Not reported'}</td>
     <td><input aria-label={`Reason for ${c.id}`} placeholder="Reason (needed)" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} />
       <div className="row" style={{ flexWrap: 'wrap' }}><button className="btn sm" disabled={busy || !long(why)} onClick={async () => { if (await act(`${base}/hold`, { reason: why.trim() }, 'The evidence is on hold for 90 days')) setWhy(''); }}>{c.hold ? 'Extend the hold' : 'Put evidence on hold'}</button></div>
@@ -34,11 +36,11 @@ export function ChildSafety() {
     {msg ? <p className="small" role="status">{msg}</p> : null}
     <Card title="Cases">
       <p className="note">File the report on the authority’s own site first, then record its number here. Nothing is sent from this page.</p>
-      {cs.error ? <p role="alert">{cs.error}</p> : !cs.data ? <p className="muted">Loading…</p> : !cs.data.items.length ? <p className="muted">No child-safety cases.</p> : <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr><th>Case</th><th>Status</th><th>Reports</th><th>Act</th></tr></thead>
+      {cs.error ? <Off r={cs} /> : !cs.data ? <p className="muted">Loading…</p> : !cs.data.items.length ? <p className="muted">No child-safety cases.</p> : <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr><th>Case</th><th>Status</th><th>Reports</th><th>Act</th></tr></thead>
         <tbody>{cs.data.items.map(c => <CaseRow key={c.id} c={c} agencies={cs.data!.agencies} act={act} busy={busy} />)}</tbody></table></div>}
     </Card>
     <Card title="Ready for the public launch?" extra={rd.data ? <Pill tone={rd.data.launchReady ? 'mint' : 'red'}>{rd.data.launchReady ? 'Ready' : 'Not ready'}</Pill> : null}>
-      {rd.error ? <p role="alert">{rd.error}</p> : <ul className="small">{(rd.data?.checks ?? []).map(c => <li key={c.key}><b>{c.ok ? 'Done' : 'Missing'}:</b> {c.label}{c.count != null ? ` (${c.count})` : ''}</li>)}</ul>}
+      {rd.error ? <Off r={rd} /> : <ul className="small">{(rd.data?.checks ?? []).map(c => <li key={c.key}><b>{c.ok ? 'Done' : 'Missing'}:</b> {c.label}{c.count != null ? ` (${c.count})` : ''}</li>)}</ul>}
       <div className="row" style={{ flexWrap: 'wrap' }}><input aria-label="Who files reports" placeholder="Who files reports (name or role)" maxLength={120} value={pol.contact} onChange={e => setEdit({ ...edit, contact: e.target.value })} />
         <label className="small"><input type="checkbox" checked={pol.agencyRegistered} onChange={e => setEdit({ ...edit, agencyRegistered: e.target.checked })} /> Our account with the authority is registered</label>
         <input aria-label="Reason for the change" placeholder="Reason (needed)" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} />

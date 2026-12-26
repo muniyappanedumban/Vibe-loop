@@ -7,11 +7,12 @@ import { DetailsForm } from './Winners';
 import { Ev } from '../lib/motionEvent';
 import { usePulled } from '../lib/usePulled';
 import { t as $t } from '../lib/config';
+import { dateTime } from '../lib/locale';
 import React, { useCallback, useState } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../theme/tokens';
-import { Screen, Header, Row, Section, Btn, Field, useToast, Tag } from '../components/UI';
+import { Screen, Header, Row, Section, Btn, Field, LoadError, useToast, Tag } from '../components/UI';
 import { Card } from '../components/CompactCard';
 import { confirmsHandle } from '../lib/confirmHandle';
 import { call, useSession, useGate } from '../lib/api';
@@ -58,7 +59,7 @@ export function DeleteAccount({ navigation }: any) {
     <View style={{ flex: 1 }}>
       <Screen>
         <Header title={$t("app.screens.Privacy.delete_account", "Delete account")} sub={$t("app.screens.Privacy.leave_vibeloop_for_good", "Leave LoopVib for good")} />
-        {!d ? (err ? <Card><Text style={T.body}>{err}</Text></Card> : <ListLoading />) : d.scheduled ? (
+        {!d ? (err ? <LoadError msg={err} onRetry={reload} /> : <ListLoading />) : d.scheduled ? (
           <Mo motionKey="both.r72_shared_delete_steps_plain" now><Card style={{ borderColor: C.danger }}>
             <Text style={T.h3}>{$t("app.screens.Privacy.your_account_is_scheduled_for_deletion", "Your account is scheduled for deletion")}</Text>
             <Text style={[T.small, { marginVertical: 8 }]}>{d.erasureHeld ? 'It will be fully erased after a review, within the period the law allows.' : `It will be erased on ${d.deleteAt ? when(d.deleteAt) : 'soon'}.`} {$t("app.screens.Privacy.changed_your_mind_keep_it", "Changed your mind? Keep it.")}</Text>
@@ -155,7 +156,13 @@ export function MyData() {
 }
 
 type Appeal = { id: string; kind: string; target: string; reason: string; status: string; note: string; at: number };
-type Standing = { suspended: boolean; restrictedUntil: number | null; appealsOn: boolean; removedPosts: { id: string; text: string; at: number }[]; removedItems?: { id: string; text: string; at: number }[]; heldMedia: { id: string; kind: string; status: string; note: string | null; at: number }[]; appeals: Appeal[] };
+type Standing = { suspended: boolean; restrictedUntil: number | null; appealsOn: boolean; removedPosts: { id: string; text: string; at: number }[]; removedItems?: { id: string; text: string; at: number }[]; heldMedia: { id: string; kind: string; status: string; note: string | null; at: number }[]; appeals: Appeal[];
+  limits?: { kind: 'suspended' | 'limited'; until: number | null; works: string[]; paused: string[] } | null };      // UX gap 11 (standingWhatWorks, OFF): from the same marks the server obeys
+/** UX gap 11: what the server's limit keys mean, in plain words. */
+const WORKS = (k: string): string => ({ standing: $t('app.screens.Privacy.w_standing', 'This page: why, and your appeals'), appeal: $t('app.screens.Privacy.w_appeal', 'Appealing the decision'), export: $t('app.screens.Privacy.w_export', 'Downloading your data'),
+  delete: $t('app.screens.Privacy.w_delete', 'Deleting your account'), browse: $t('app.screens.Privacy.w_browse', 'Looking at posts, stories and your chats'), settings: $t('app.screens.Privacy.w_settings', 'Changing your settings and profile') } as Record<string, string>)[k] ?? k;
+const PAUSED = (k: string): string => ({ everything: $t('app.screens.Privacy.p_everything', 'Everything else in LoopVib'), posts: $t('app.screens.Privacy.p_posts', 'New posts and stories'), messages: $t('app.screens.Privacy.p_messages', 'Sending messages'),
+  live: $t('app.screens.Privacy.p_live', 'Going live'), reposts: $t('app.screens.Privacy.p_reposts', 'Reposting'), orders: $t('app.screens.Privacy.p_orders', 'Shop orders') } as Record<string, string>)[k] ?? k;
 const KIND: Record<string, string> = { ban: 'Account suspension', post: 'Removed post', media: 'Removed file', restrict: 'Account limit', item: 'Removed content' };
 export function AccountStanding({ navigation }: any) {
   const signedIn = useSession(s => !!s.token);   // a password sign-in is refused before it gives a token
@@ -183,6 +190,13 @@ export function AccountStanding({ navigation }: any) {
               sub={d.suspended ? 'You broke the House Rules. You can appeal if you think we got it wrong.' : d.restrictedUntil ? `Sending and posting are paused until ${new Date(d.restrictedUntil).toLocaleString('en-IN')} because of unusual activity.` : 'No actions against your account.'}
               right={d.suspended ? <AppealBtn kind="ban" /> : d.restrictedUntil ? <AppealBtn kind="restrict" /> : undefined} /></Ev>
           </Card>
+          {d.limits ? <Card style={{ marginTop: S.sm }}>
+            <Text style={T.h3} accessibilityRole="header">{$t('app.screens.Privacy.still_works', 'What still works')}</Text>
+            {d.limits.works.map(k => <Row key={k} icon="check" tint={noGreen('#0D795C')} title={WORKS(k)} />)}
+            <Text style={[T.h3, { marginTop: S.sm }]} accessibilityRole="header">{$t('app.screens.Privacy.paused_now', 'Paused for now')}</Text>
+            {d.limits.paused.map(k => <Row key={k} icon="lock" tint={C.tangerine} title={PAUSED(k)} />)}
+            <Text style={[T.small, { marginTop: S.sm }]}>{d.limits.until ? $t('app.screens.Privacy.back_on', 'Everything comes back on {when}.').replace('{when}', dateTime(d.limits.until)) : d.limits.kind === 'suspended' ? $t('app.screens.Privacy.no_end', 'There is no end date. An appeal is the way back.') : ''}</Text>
+          </Card> : null}
           {d.suspended ? null : <ShopCasesRow navigation={navigation} />}
           {d.removedPosts.length ? <Section title={$t("app.screens.Privacy.removed_posts", "Removed posts")}><Card>{d.removedPosts.map(p => <Row key={p.id} icon="flag" tint={C.danger} title={p.text || 'Post'} sub={ago(p.at)} right={<AppealBtn kind="post" target={p.id} />} />)}</Card></Section> : null}
           {d.removedItems?.length ? <Section title={$t("app.screens.Privacy.removed_items", "Also taken down")}><Card>{d.removedItems.map(p => <Row key={p.id} icon="flag" tint={C.danger} title={p.text} sub={ago(p.at)} right={<AppealBtn kind="item" target={p.id} />} />)}</Card></Section> : null}

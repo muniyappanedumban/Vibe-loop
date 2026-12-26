@@ -191,6 +191,10 @@ def _direct(db: Session, u: M.User):
 class UpiIn(BaseModel):
     upiId: str = Field("", max_length=320)
 
+@router.get("/affiliate/upi")
+def upi_of_mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _direct(db, u); r = db.get(M.KV, ("aff_upi", u.id)); return {"upiId": str((r.value or {}).get("upiId") or "") if r else ""}
+
 @router.put("/affiliate/upi")
 def my_upi(b: UpiIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _direct(db, u); v = b.upiId.strip()

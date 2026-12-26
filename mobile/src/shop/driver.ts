@@ -60,3 +60,5 @@ export const hourWord = (h: number) => `${h % 12 || 12} ${h % 24 < 12 ? 'am' : '
 export const goalPart = (m: More) => (m.goal ? Math.min(1, Math.max(0, m.earned / m.goal)) : 0);
 /** What the phone says about a new job: only what is on the screen, never a name or a door. */
 export const spoken = (j: Job, say: { job: string; to: string; cash: string }) => [say.job.replace('{f}', j.from), j.area ? say.to.replace('{t}', j.area) : '', j.cashPaise ? say.cash.replace('{a}', String(Math.round(j.cashPaise / 100))) : ''].filter(Boolean).join('. ');
+/** shopFailReasons: why a driver brings it back (shop_drivers.FAIL). Nobody at home keeps its rings and waiting; the others go back at once. */
+export const FAIL: [string, string][] = [['nobody', 'Nobody at home'], ['address', 'Address not found'], ['refused', 'The buyer refused it'], ['unsafe', 'Not safe here'], ['other', 'Something else']];

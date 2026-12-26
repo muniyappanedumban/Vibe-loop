@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { CCard, CBtn, CInput, CToggle, ct, when } from './ui';
+import { FieldRow } from '../components/FieldRow';
 import { ChatIcon } from './ChatIcon';
 import { CC } from './theme';
 import { call } from '../lib/api';
@@ -49,14 +50,14 @@ export function TownBoardCard({ tid, role, show }: { tid: string; role: string |
               {cs.map(c => (
                 <View key={c.id} style={{ flexDirection: 'row', gap: S.sm }}><Text style={{ flex: 1, color: CC.ink }}><Text style={{ fontWeight: '700', color: CC.ink }}>{c.user?.name ?? ''} </Text>{c.text}</Text>
                   {canRemoveComment(role, c.mine) ? <Pressable accessibilityRole="button" accessibilityLabel={$t('app.chat.TownBoard.remove_comment', 'Remove comment')} onPress={() => call('DELETE', `/towns/${tid}/board/posts/${b.id}/comments/${c.id}`).then(() => { loadC(b.id); load(); }).catch(e => show(e.message, true))}><ChatIcon name="close" size={14} color={CC.inkSoft} /></Pressable> : null}</View>))}
-              <View style={{ flexDirection: 'row', gap: S.sm }}><View style={{ flex: 1 }}><CInput placeholder={$t('app.chat.TownBoard.comment_ph', 'Add a comment')} value={cText} onChangeText={setCText} /></View>
-                <CBtn small title={$t('app.chat.TownBoard.send', 'Send')} style={{ height: 50 }} onPress={() => cText.trim() && call('POST', `/towns/${tid}/board/posts/${b.id}/comments`, { text: cText.trim() }).then(() => { setCText(''); loadC(b.id); load(); }).catch(e => show(e.message, true))} /></View>
+              <FieldRow><View style={{ flex: 1 }}><CInput placeholder={$t('app.chat.TownBoard.comment_ph', 'Add a comment')} value={cText} onChangeText={setCText} /></View>
+                <CBtn small title={$t('app.chat.TownBoard.send', 'Send')} disabled={!cText.trim()} onPress={() => cText.trim() && call('POST', `/towns/${tid}/board/posts/${b.id}/comments`, { text: cText.trim() }).then(() => { setCText(''); loadC(b.id); load(); }).catch(e => show(e.message, true))} /></FieldRow>
             </View>) : null}
         </View>{after === i + 1 ? <BannerPlace p={paid.places[0]} hide={paid.hide} /> : null}</React.Fragment>))}
       {admin && data && boardFull(items.length, data.max) ? <Text style={ct.small}>{$t('app.chat.TownBoard.full', 'The board is full. Remove a post to add another.')}</Text> : null}
       {admin && data && !boardFull(items.length, data.max) ? (
-        <View style={{ flexDirection: 'row', gap: S.sm, marginTop: 6 }}><View style={{ flex: 1 }}><CInput placeholder={$t('app.chat.screens.People.post_an_announcement', 'Post an announcement')} value={draft} onChangeText={setDraft} /></View>
-          <CBtn small title={$t('app.chat.screens.People.post', 'Post')} kind="ink" style={{ height: 50 }} onPress={() => draft.trim() && act(call('POST', `/towns/${tid}/board/posts`, { text: draft.trim() }).then(() => setDraft('')))} /></View>) : null}
+        <FieldRow style={{ gap: S.sm, marginTop: 6 }}><View style={{ flex: 1 }}><CInput placeholder={$t('app.chat.screens.People.post_an_announcement', 'Post an announcement')} value={draft} onChangeText={setDraft} /></View>
+          <CBtn small title={$t('app.chat.screens.People.post', 'Post')} kind="ink" disabled={!draft.trim()} onPress={() => draft.trim() && act(call('POST', `/towns/${tid}/board/posts`, { text: draft.trim() }).then(() => setDraft('')))} /></FieldRow>) : null}
       {data ? <HoodShopBar tid={tid} rules={data.shop} admin={admin} full={boardFull(items.length, data.max)} on={items.flatMap(i => i.product?.id ?? [])} reload={load} show={show} /> : null}
       {admin && data ? <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: S.sm }}><Text style={ct.small}>{$t('app.chat.TownBoard.allow_comments', 'Members can comment')}</Text><CToggle label={$t('app.chat.TownBoard.allow_comments', 'Members can comment')} value={data.comments} onChange={(v: boolean) => act(call('PUT', `/towns/${tid}/board/settings`, { comments: v }))} /></View> : null}
       {admin && data ? <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: S.sm }}><Text style={ct.small}>{$t('app.chat.TownBoard.official', 'News from LoopVib')}</Text><CToggle label={$t('app.chat.TownBoard.official', 'News from LoopVib')} value={data.official !== false} onChange={(v: boolean) => act(call('PUT', `/towns/${tid}/board/settings`, { comments: data.comments, official: v }))} /></View> : null}

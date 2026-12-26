@@ -1,5 +1,5 @@
 """Payments reconciliation + refund records. Kept in its own module so it never touches models.py."""
-from sqlalchemy import String, Integer, BigInteger, JSON, ForeignKey
+from sqlalchemy import String, Integer, BigInteger, JSON, ForeignKey, Index
 from sqlalchemy.orm import Mapped, mapped_column
 from .db import Base
 from .models import now_ms, nid
@@ -9,6 +9,7 @@ class Refund(Base):
     """A refund against a paid order. Money is returned in the provider dashboard; this row is the ledger record.
     status: requested -> processed | failed."""
     __tablename__ = "refunds"
+    __table_args__ = (Index("ix_refunds_status_at", "status", "at"),)
     id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: nid("rfd"))
     order_id: Mapped[str] = mapped_column(ForeignKey("orders.id"), index=True)
     amount: Mapped[int] = mapped_column(Integer)  # minor units

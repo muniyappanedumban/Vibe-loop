@@ -7,11 +7,11 @@ import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
 import { View, Text, ActivityIndicator, Share } from 'react-native';
 import { BillingDetails } from '../components/BillingDetails';
-import { Screen, Header, Card, Row, Btn, Chip, useToast } from '../components/UI';
+import { Screen, Header, Card, Row, Btn, Chip, useToast, LoadState } from '../components/UI';
 import { useSwitch } from '../lib/config';
 import { MoneyHead, moneyPage } from '../components/MoneyTabs';
 import { TransactionsBody } from './Transactions';
-import { downloadPdf } from '../lib/downloadPdf';   // R193: the server makes the PDF from the saved record
+import { useFiles } from '../components/useFiles';   // R193: the server makes the PDF from the saved record
 import { C, T, S } from '../theme/tokens';
 import { call, online } from '../lib/api';
 import { date } from '../lib/locale';
@@ -34,35 +34,37 @@ function ReceiptList({ navigation }: any) {
   usePulled(() => load());
   useEffect(() => { load(); }, []);
   return <Screen><MoneyHead sub={$t("app.screens.MyReceipts.every_payment_that_went_through_newest_f", "Every payment that went through, newest first")} />
-    {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : rows === null ? <ListLoading style={{ marginTop: S.lg }} />
-      : !rows.length ? <Text style={T.body}>{$t("app.screens.MyReceipts.no_receipts_yet_they_appear_here_once_a_", "No receipts yet. They appear here once a payment goes through.")}</Text>
+    {err && !rows ? <LoadState err={err} onRetry={() => load()} /> : rows === null ? <ListLoading style={{ marginTop: S.lg }} />
+      : !rows.length ? <LoadState empty={$t("app.screens.MyReceipts.no_receipts_yet_they_appear_here_once_a_", "No receipts yet. They appear here once a payment goes through.")} />
       : <><View style={{ flexDirection: 'row', gap: 6, marginBottom: S.sm }}>{(['all', 'paid', 'refunded'] as const).map(k => <Chip key={k} label={k === 'all' ? 'All' : k === 'paid' ? 'Paid' : 'Refunded'} active={f === k} onPress={() => setF(k)} />)}</View>
       <Card>{rows.filter(r => f === 'all' || (f === 'refunded') === (r.status === 'refunded')).map(r => <Row key={r.id} icon="book" title={`${r.label} · ${money(r.amount, r.currency)}`} sub={`${(r as any).taxInvoice === true ? r.document : docName(r)} · ${date(r.paidAt)}${r.status === 'refunded' ? ' · refunded' : ''}${r.testMode ? ' · test' : ''}`} onPress={() => navigation.navigate('MyReceipt', { oid: r.orderId })} />)}</Card></>}
-    {next ? <Btn kind="ghost" title={busy ? $t('app.MyReceipts.loading', 'Loading…') : $t('app.MyReceipts.older_receipts', 'Older receipts')} disabled={busy} onPress={() => load(next)} style={{ marginTop: S.sm }} /> : null}
+    {err && rows ? <LoadState err={err} onRetry={() => load(next ?? undefined)} /> : null}
+    {next && !err ? <Btn kind="ghost" title={busy ? $t('app.MyReceipts.loading', 'Loading…') : $t('app.MyReceipts.older_receipts', 'Older receipts')} disabled={busy} onPress={() => load(next)} style={{ marginTop: S.sm }} /> : null}
     <BillingDetails />
   </Screen>;
 }
 
 export function MyReceipt({ route }: any) {
-  const pdfOn = useSwitch('invoicePdf'); const { toast, show } = useToast(); const [dl, setDl] = useState(false);
+  const pdfOn = useSwitch('invoicePdf'); const { toast, show } = useToast(); const files = useFiles(show);
   const oid = String(route?.params?.oid ?? ''); const [r, setR] = useState<Receipt | null>(null); const [err, setErr] = useState<string | null>(null);
-  useEffect(() => { call<Receipt>('GET', `/me/invoices/${encodeURIComponent(oid)}`).then(setR).catch(e => setErr(e.message)); }, [oid]);
+  const load = () => { setErr(null); call<Receipt>('GET', `/me/invoices/${encodeURIComponent(oid)}`).then(setR).catch(e => setErr(e.message)); };
+  useEffect(load, [oid]);
   const badgeOn = useSwitch('trustBadge'); const [badge, setBadge] = useState<string | null>(null);      // vl5 next phase: how this payment was checked
   useEffect(() => { if (badgeOn && r?.orderId) call<{ text?: string }>('GET', `/me/orders/${encodeURIComponent(r.orderId)}/badge`).then(b => setBadge(b.text ?? null)).catch(() => {}); }, [badgeOn, r?.orderId]);
   const line = (k: string, v: string) => <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: vsp(4) }}><Text style={T.small}>{k}</Text><Text style={{ fontWeight: '700', color: C.ink }}>{v}</Text></View>;
   return <Screen><Header title={r ? docName(r) : 'Receipt'} sub={r?.id ?? ''} />
-    {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : !r ? <ListLoading /> : <>
+    {err ? <LoadState err={err} onRetry={load} /> : !r ? <ListLoading /> : <>
       <Card style={{ marginBottom: S.sm }}><View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}><Text style={T.h3}>LoopVib</Text><Chip label={r.status === 'refunded' ? $t('app.screens.MyReceipts.refunded', 'Money back') : $t('app.screens.MyReceipts.paid', 'Paid')} active /></View>{line('For', r.label)}{line('Paid', money(r.amount, r.currency))}{line('Date', date(r.paidAt))}{line('Status', r.status)}{r.testMode ? line('Mode', 'Test (not a real payment)') : null}</Card>
       {badge ? <Chip label={badge} icon="check" /> : null}
       {r.tax ? <Card style={{ marginBottom: S.sm }}><Text style={T.h3}>{$t("app.screens.MyReceipts.tax_details", "Tax details")}</Text>
         {line('Seller', r.tax.supplier.legalName)}{line('GSTIN', r.tax.supplier.gstin)}{line('Place of supply', r.tax.placeOfSupply)}{line('Taxable value', money(r.tax.taxable))}
         {r.tax.igst ? line('IGST', money(r.tax.igst)) : <>{line('CGST', money(r.tax.cgst))}{line('SGST', money(r.tax.sgst))}</>}{line('Total', money(r.tax.total))}
         {isTaxInvoice(r as any) ? <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.MyReceipts.tax_invoice_number", "Tax invoice number")} {(r.tax as any).number}</Text> : <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.MyReceipts.this_is_a_receipt_with_tax_details_not_a", "This is a receipt with tax details, not a tax invoice.")}</Text>}</Card> : null}
-      {(r.creditNotes ?? []).length ? <Card><Text style={T.h3}>{$t("app.screens.MyReceipts.refunds", "Refunds")}</Text>{r.creditNotes!.map(n => <React.Fragment key={n.ref}>{line(n.ref, `− ${money(n.amount, r.currency)}`)}{pdfOn && n.refundId ? <Btn small kind="ghost" disabled={dl} title={$t("app.screens.MyReceipts.refund_pdf", "Refund PDF")} style={{ alignSelf: 'flex-start' }} onPress={async () => { setDl(true); try { show(await downloadPdf(`/me/refunds/${encodeURIComponent(n.refundId!)}/pdf`, n.refundId!)); } catch (e: any) { show(e.message, 'err'); } finally { setDl(false); } }} /> : null}</React.Fragment>)}</Card> : null}
+      {(r.creditNotes ?? []).length ? <Card><Text style={T.h3}>{$t("app.screens.MyReceipts.refunds", "Refunds")}</Text>{r.creditNotes!.map(n => <React.Fragment key={n.ref}>{line(n.ref, `− ${money(n.amount, r.currency)}`)}{pdfOn && n.refundId ? <Btn small kind="ghost" disabled={files.busy} title={$t("app.screens.MyReceipts.refund_pdf", "Refund PDF")} style={{ alignSelf: 'flex-start' }} onPress={() => { void files.get(`/me/refunds/${encodeURIComponent(n.refundId!)}/pdf`, `${n.refundId}.pdf`); }} /> : null}</React.Fragment>)}</Card> : null}
        <Btn small kind="ghost" title={$t("app.screens.MyReceipts.share", "Share receipt")} style={{ marginTop: S.sm, alignSelf: 'flex-start' }}
         onPress={() => Share.share({ message: [docName(r), r.id, `${r.label} · ${money(r.amount, r.currency)}`, date(r.paidAt), r.tax ? `GSTIN ${r.tax.supplier.gstin}` : ''].filter(Boolean).join('\n') }).catch(() => {})} />
-      {pdfOn ? <Btn small kind="ink" disabled={dl} title={$t("app.screens.MyReceipts.pdf", "Download PDF")} style={{ marginTop: S.sm, alignSelf: 'flex-start' }}
-        onPress={async () => { setDl(true); try { show(await downloadPdf(`/me/invoices/${encodeURIComponent(oid)}/pdf`, r.id)); } catch (e: any) { show(e.message, 'err'); } finally { setDl(false); } }} /> : null}
+      {pdfOn ? <Btn small kind="ink" disabled={files.busy} title={files.busy ? $t('app.file.making', 'Making the file…') : $t("app.screens.MyReceipts.pdf", "Download PDF")} style={{ marginTop: S.sm, alignSelf: 'flex-start' }}
+        onPress={() => { void files.get(`/me/invoices/${encodeURIComponent(oid)}/pdf`, `${r.id}.pdf`); }} /> : null}{files.note}
     </>}{toast}
   </Screen>;
 }

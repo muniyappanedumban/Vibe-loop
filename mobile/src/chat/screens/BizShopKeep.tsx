@@ -4,6 +4,7 @@ import { usePayShown } from '../../lib/payShown';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Image, ScrollView, Text, View } from 'react-native';
 import { CBtn, CCard, CChip, CHeader, CInput, CRow, CScreen, CSegmented, CToggleRow, ct, useCToast } from '../ui';
+import { Again } from '../Again';
 import { CC } from '../theme';
 import { pickMedia } from '../media';
 import { When } from '../../screens/MyPlans';
@@ -14,6 +15,7 @@ import { t as $t, useConfig } from '../../lib/config';
 import { uploadMedia } from '../../lib/uploads';
 import { paiseOf } from '../../lib/chatToolRules';
 import { orderWord, repliesFor, rupeesOf } from '../../lib/bizShopRules';
+import { SendItem } from '../ChatParts';
 
 const useOn = (k: string) => useConfig(x => (x.cfg.features as any)[k] === true);
 const failed = (e: any) => e?.message ?? $t('app.chat.BizShopKeep.failed', 'That didn’t work. Try again.');
@@ -68,7 +70,7 @@ export function BizOrders({ navigation }: any) {
   const older = async () => { if (!d || busy) return; setBusy(true); try { const r = await call<{ items: Row[]; more: boolean }>('GET', `/me/biz-orders?side=${side}&before=${d.items[d.items.length - 1].at}`); setD({ items: [...d.items, ...r.items], more: r.more }); } catch (e) { show(failed(e), true); } setBusy(false); };
   return <View style={{ flex: 1 }}><CScreen><CHeader title={$t('app.chat.BizOrders.title', 'Orders and bookings')} />
     <CSegmented value={side} onChange={setSide} style={{ marginBottom: S.md }} options={[{ key: 'shop', label: $t('app.chat.BizOrders.from_customers', 'From customers') }, { key: 'buyer', label: $t('app.chat.BizOrders.mine', 'Mine') }]} />
-    {!d ? <Text style={ct.small}>{no ?? loading()}</Text> : !d.items.length ? <Text style={ct.small}>{$t('app.chat.BizOrders.empty', 'Nothing here yet.')}</Text> : null}
+    {!d ? no ? <Again text={no} onPress={() => { void load(side); }} /> : <Text style={ct.small}>{loading()}</Text> : !d.items.length ? <Text style={ct.small}>{$t('app.chat.BizOrders.empty', 'Nothing here yet.')}</Text> : null}
     {d?.items.map(x => <CCard key={x.id} style={{ marginBottom: S.sm }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.sm }}><Text style={[ct.h3, { flex: 1 }]}>{x.with ?? $t('app.chat.BizOrders.left', 'Someone who left')}</Text><Text style={[ct.small, { fontWeight: '700' }]}>{orderWord(x.status, $t)}</Text></View>
       <Text style={ct.small}>{x.kind === 'booking' && x.when ? `${$t('app.chat.BizOrders.booking', 'Booking')} · ${whenText(x.when)}` : `${x.items.map(i => `${i.qty} × ${i.title}`).join(', ')} · ${rupeesOf(x.total) ?? ''}`}</Text>
@@ -116,7 +118,7 @@ function BizQuote({ cid, onClose }: { cid: string; onClose: () => void }) {
     call('POST', `/conv/${cid}/quotes`, { lines: ok.map(l => ({ title: l.title.trim(), qty: Number(l.qty), paise: paiseOf(l.price) })), gstPct: gst, validDays: Math.max(1, Math.min(60, Number(days) || 7)), note: note.trim() })
       .then(onClose).catch(e => setErr(failed(e))).finally(() => setBusy(false)); };
   return <CCard style={{ marginTop: S.sm, gap: S.sm }}>
-    {lines.map((l, i) => <View key={i} style={{ flexDirection: 'row', gap: S.sm }}>
+    {lines.map((l, i) => <View key={i} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: S.sm }}>
       <View style={{ flex: 3 }}><CInput label={$t('app.chat.BizQuote.item', 'Item')} value={l.title} onChangeText={v => set(i, 'title', v)} maxLength={80} /></View>
       <View style={{ flex: 1 }}><CInput label={$t('app.chat.BizQuote.qty', 'Qty')} keyboardType="number-pad" value={l.qty} onChangeText={v => set(i, 'qty', v)} maxLength={6} /></View>
       <View style={{ flex: 2 }}><CInput label={$t('app.chat.BizQuote.price', 'Price ₹ each')} keyboardType="decimal-pad" value={l.price} onChangeText={v => set(i, 'price', v)} maxLength={10} /></View></View>)}
@@ -130,7 +132,7 @@ function BizQuote({ cid, onClose }: { cid: string; onClose: () => void }) {
 }
 /** Above the typing box of a 1:1 chat. A customer: the shop, a booking, messages to its customers. A business: its labels, and saved replies after "/". */
 export function BizBar({ convId, group, draft, setDraft, navigation }: { convId: string; group?: boolean; draft: string; setDraft: (t: string) => void; navigation: any }) {
-  const on = [useOn('bizCatalog'), useOn('bizBooking'), useOn('bizLabels'), useOn('bizReplies'), useOn('bizBroadcast'), useOn('bizPay'), useOn('bizQuotes')].some(Boolean) && !group; const [ask, setAsk] = useState(false); const plans = useOn('bizMessagePlan'); const quotes = useOn('bizQuotes'); const [quote, setQuote] = useState(false);
+  const on = [useOn('bizCatalog'), useOn('bizBooking'), useOn('bizLabels'), useOn('bizReplies'), useOn('bizBroadcast'), useOn('bizPay'), useOn('bizQuotes')].some(Boolean) && !group; const [ask, setAsk] = useState(false); const plans = useOn('bizMessagePlan'); const quotes = useOn('bizQuotes'); const [quote, setQuote] = useState(false); const items = useOn('bizCatalog'); const [item, setItem] = useState(false);
   const payNow = usePayShown('shop'); const [d, setD] = useState<InChat | null>(null); const [pick, setPick] = useState(false); const [err, setErr] = useState('');
   const load = useCallback(() => call<InChat>('GET', `/conv/${convId}/business`).then(setD).catch(() => setD(null)), [convId]);
   useEffect(() => { if (on) load(); else setD(null); return navigation?.addListener?.('focus', () => { if (on) load(); }); }, [on, load, navigation]);
@@ -149,8 +151,10 @@ export function BizBar({ convId, group, draft, setDraft, navigation }: { convId:
       {mine?.labels.length ? <CChip label={$t('app.chat.BizBar.label', 'Label')} onPress={() => setPick(v => !v)} /> : null}
       {mine?.pay && payNow ? <CChip label={$t('app.chat.BizBar.ask_pay', 'Ask for payment')} active={ask} onPress={() => setAsk(v => !v)} /> : null}
       {mine && quotes ? <CChip label={$t('app.chat.BizBar.quote', 'Send a quotation')} active={quote} onPress={() => setQuote(v => !v)} /> : null}
+      {mine && items ? <CChip label={$t('app.chat.ChatParts.send_item', 'Send an item')} active={item} onPress={() => setItem(v => !v)} /> : null}
     </ScrollView>
     {quote && mine && quotes ? <BizQuote cid={convId} onClose={() => setQuote(false)} /> : null}
+    {item && mine && items ? <SendItem cid={convId} onClose={() => setItem(false)} show={m => setErr(m)} /> : null}
     {ask && mine?.pay && payNow ? <BizAskPay cid={convId} onClose={() => setAsk(false)} /> : null}
     {pick && mine ? <CCard style={{ marginTop: S.sm }}>{mine.labels.map(l => <CToggleRow key={l.id} label={l.name} value={mine.picked.includes(l.id)} onChange={v => put(`/conv/${convId}/biz-labels`, { labels: v ? [...mine.picked, l.id] : mine.picked.filter(x => x !== l.id) })} />)}</CCard> : null}
     {err ? <Text style={ct.small}>{err}</Text> : null}</View>;

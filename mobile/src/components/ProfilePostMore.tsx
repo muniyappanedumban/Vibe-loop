@@ -50,7 +50,7 @@ export function DraftTools({ text, media, alts, show }: { text: string; media: n
       onPress={() => call<{ tips: string[] }>('POST', '/me/draft-check', { text, media, alts }).then(r => setTips(r.tips)).catch((e: any) => show(e?.message ?? 'Error', 'err'))} />
       {tips ? (tips.length ? tips.map((t, i) => <Text key={i} style={[T.small, gap]}>{'• ' + t}</Text>) : <Text style={[T.small, gap]}>{$t(K + 'looks_good', 'Looks good.')}</Text>) : null}</> : null}
     {voteOn ? <View style={gap}><Field label={$t(K + 'other_draft', 'Another version, for followers to choose')} value={b} onChangeText={setB} maxLength={500} />
-      {vid ? <Btn small kind="ghost" title={res ? `A ${res.a} · B ${res.b}` : $t(K + 'see_votes', 'See votes')} style={{ alignSelf: 'flex-start' }} onPress={() => call<any>('GET', `/draft-votes/${vid}`).then(r => setRes(r.count)).catch(() => {})} />
+      {vid ? <Btn small kind="ghost" title={res ? `A ${res.a} · B ${res.b}` : $t(K + 'see_votes', 'See votes')} style={{ alignSelf: 'flex-start' }} onPress={() => call<any>('GET', `/draft-votes/${vid}`).then(r => setRes(r.count)).catch((e: any) => show(e?.message || $t("app.ux6.load_failed", "Couldn't load this. Try again."), 'err'))} />
         : <Btn small kind="ghost" title={$t(K + 'ask_vote', 'Ask followers to choose (24 h)')} disabled={!text.trim() || !b.trim()} style={{ alignSelf: 'flex-start' }}
           onPress={() => call<{ id: string }>('POST', '/me/draft-votes', { a: text, b }).then(r => { setVid(r.id); show($t(K + 'vote_open', 'Followers can choose for 24 hours')); }).catch((e: any) => show(e?.message ?? 'Error', 'err'))} />}</View> : null}
     <RajiHelpRow screen="Studio" />

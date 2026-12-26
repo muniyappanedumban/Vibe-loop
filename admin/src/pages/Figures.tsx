@@ -3,18 +3,17 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { downloadCsv, useApi } from '../api';
-import { SWITCHED_OFF } from '../api';
 
 const n = (x: number) => x.toLocaleString('en-IN');
 export const rupees = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 export const share = (x: number | null) => x === null ? 'Not yet' : `${Math.round(x * 100)}%`;
 const SOURCE: Record<string, string> = { feed: 'Home feed', loops: 'Loops', profile: 'Profiles', search: 'Search', share: 'Shared links' };
 export const words = (k: string) => SOURCE[k] ?? (k ? k[0].toUpperCase() + k.slice(1).replace(/_/g, ' ') : 'Not known');
-type R<T> = { data: T | null; error: string | null; reload: () => void };
+type R<T> = { data: T | null; error: string | null; off?: string | null; reload: () => void };
 /** Loading, switched off (the server answers "Not found") or the figures. */
 export function Got<T>({ r, children }: { r: R<T>; children: (d: T) => React.ReactNode }) {
   const { ApiErr } = KIT;
-  return r.data ? <>{children(r.data)}</> : r.error === SWITCHED_OFF ? <p className="empty">Switched off. Turn it on in Feature Control to see figures.</p> : r.error ? <ApiErr msg={r.error} retry={r.reload} /> : <p className="muted" role="status">Loading…</p>;
+  return r.data ? <>{children(r.data)}</> : r.error ? <ApiErr msg={r.error} off={r.off} retry={r.reload} /> : <p className="muted" role="status">Loading…</p>;
 }
 const Pick = ({ v, set, opts, unit }: { v: number; set: (x: number) => void; opts: number[]; unit: string }) => <div className="row">{opts.map(x => <button key={x} aria-pressed={v === x} className={'btn sm ' + (v === x ? 'ink' : 'ghost')} onClick={() => set(x)}>{x} {x === 1 ? unit.slice(0, -1) : unit}</button>)}</div>;
 

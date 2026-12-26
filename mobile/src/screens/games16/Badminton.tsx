@@ -23,6 +23,7 @@ import { useComputer } from '../../lib/useComputer';
 import { useBoard } from '../../lib/useBoard';
 import { useLiveGame } from '../../lib/useGameLink';
 import { BAD_LIVE, BAD_LIVE4, badDoubles, badNew, myServe, openX, hit, step, shuttle, reach, NET_Y, type Bad, type Shot } from '../../lib/games16/badminton';
+import { Glyph } from '../../components/Glyph';
 
 const COURT = '#2E8B57', COURT2 = '#267A4C', LINE = '#F4F1E8';
 
@@ -108,10 +109,10 @@ export function GameBadminton({ route, navigation }: any = {}) {
     <Fx on={moServe && !!s.sh && s.rally === 1} kind="slide" changesOnly trigger={s.sh?.t0}><Fx on={moSmash && s.sh?.kind === 'smash'} kind="wobble" changesOnly trigger={s.sh?.t0}><Fx on={moPoint} kind="pop" changesOnly trigger={s.score[0] + s.score[1]}><Fx on={moWin && s.winner != null} kind="rise" changesOnly trigger={s.winner}><Text style={[T.small, { textAlign: 'center', marginTop: 6 }]}>{s.winner != null ? s.msg : serving ? 'Your serve: Clear (high) or Soft (low).' : canHit ? 'In reach: hit now!' : s.msg || (s.pair && s.sh?.by === 1 && s.sh.to === 1 ? 'Your partner has this one.' : 'Move under the shuttle.')}</Text></Fx></Fx></Fx></Fx>
     {s.winner == null ? <>
       <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: S.sm }}>
-        <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Badminton.move_left", "Move left")} {...hold(-1, 0)} style={pad}><Text style={padT}>←</Text></Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Badminton.move_to_the_net", "Move to the net")} {...hold(0, -1)} style={pad}><Text style={padT}>▲</Text></Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Badminton.move_back", "Move back")} {...hold(0, 1)} style={pad}><Text style={padT}>▼</Text></Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Badminton.move_right", "Move right")} {...hold(1, 0)} style={pad}><Text style={padT}>→</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Badminton.move_left", "Move left")} {...hold(-1, 0)} style={pad}><Glyph t="back" style={padT} /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Badminton.move_to_the_net", "Move to the net")} {...hold(0, -1)} style={pad}><Glyph t="up" style={padT} /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Badminton.move_back", "Move back")} {...hold(0, 1)} style={pad}><Glyph t="down" style={padT} /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Badminton.move_right", "Move right")} {...hold(1, 0)} style={pad}><Glyph t="chevron" style={padT} /></Pressable>
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: S.sm }}>
         {(['clear', 'drop', 'drive', 'smash'] as Shot[]).map(k => <Btn small key={k} title={k === 'drop' ? 'Soft' : k[0].toUpperCase() + k.slice(1)} kind={canHit || (serving && (k === 'clear' || k === 'drop')) ? 'prism' : 'ghost'} onPress={() => shoot(k)} />)}

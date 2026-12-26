@@ -80,3 +80,16 @@ export const ownFits = (o: { name: string; ref: string | null; text?: string | n
 export function spots(d: { lat: number; lng: number }[]): { lat: number; lng: number; n: number }[] {
   const by = new Map<string, { lat: number; lng: number; n: number }>(); for (const x of d) { const k = `${x.lat},${x.lng}`, y = by.get(k); if (y) y.n++; else by.set(k, { lat: x.lat, lng: x.lng, n: 1 }); } return [...by.values()];
 }
+
+/** shopRefundSteps: Asked, On the way, Refunded, each with its day when the server has one. Cash goes back by hand, so it has one step. A stopped one ends the line. */
+export const refundLine = (r: { asked: number | null; byHand: boolean; sent: number | null; done: number | null; stopped: boolean; stoppedAt: number | null }, t: T): { word: string; at: number | null; on: boolean; bad?: boolean }[] =>
+  r.byHand ? [{ word: t('app.shop.rf_asked', 'Asked'), at: r.asked, on: true }, { word: t('app.shop.rf_hand', 'The shop gives it back in cash'), at: null, on: false }]
+    : [{ word: t('app.shop.rf_asked', 'Asked'), at: r.asked, on: true }, ...(r.stopped ? [{ word: t('app.shop.rf_stopped', 'Not sent yet. LoopVib staff are looking at it'), at: r.stoppedAt, on: true, bad: true }]
+      : [{ word: t('app.shop.rf_way', 'On the way'), at: r.sent, on: r.sent !== null || r.done !== null }, { word: t('app.shop.rf_done', 'Refunded'), at: r.done, on: r.done !== null }])];
+/** shopAddressReach: one sentence for an address. far wins: one store that can't come is what the buyer must know. Nothing when the server said nothing about it. */
+export const reachWord = (stores: { name: string; reach: 'yes' | 'far' | 'collect' | null }[], t: T): { text: string; bad: boolean } | null => {
+  const far = stores.filter(s => s.reach === 'far'), only = stores.filter(s => s.reach === 'collect');
+  if (far.length) return { text: (far.length === stores.length && stores.length > 1 ? t('app.shop.reach_none', 'No store in your cart delivers here') : t('app.shop.reach_far', '{n} doesn’t deliver here').replace('{n}', far.map(s => s.name).join(', '))), bad: true };
+  if (only.length) return { text: t('app.shop.reach_collect', '{n}: collect from the store only').replace('{n}', only.map(s => s.name).join(', ')), bad: false };
+  return stores.length && stores.every(s => s.reach === 'yes') ? { text: stores.length > 1 ? t('app.shop.reach_all', 'All stores deliver here') : t('app.shop.reach_yes', 'Delivers here'), bad: false } : null;
+};

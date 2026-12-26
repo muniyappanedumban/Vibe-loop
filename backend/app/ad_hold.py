@@ -41,3 +41,7 @@ def resume(db: Session, c: A.Campaign, staff: bool) -> None:
     if off(db, c.advertiser_id): raise HTTPException(403, "This business account can't advertise at the moment")
     if stopped(db): raise HTTPException(409, "Advertising is stopped at the moment. Try again later")
     c.status = "pending" if kept(db, c.id).get("from") == "pending" else "approved"; forget(db, c)
+
+from .config_resolver import BASE as _BASE  # noqa: E402
+from .feature_registry import META as _META  # noqa: E402
+_BASE["features"].setdefault("adProblemCards", False); _META["adProblemCards"] = ("ads", "vibeloop8", "normal", [])   # UX gap 27: budget used up, wallet hold, numbers held back, each with a next step (app only; read from the campaign answer), OFF

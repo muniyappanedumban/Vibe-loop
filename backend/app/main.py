@@ -68,6 +68,7 @@ def start_loops(stop):
     from .watch import database_loop; jobs.start("dbwatch", database_loop, stop, leader=False)  # tells the webhook when the database doesn't answer
     from .ads_plus import daily_loop as ads_daily; jobs.start("adsdaily", ads_daily, stop)   # adDailyHush (OFF): yesterday's ads at 9 for those who chose it
     from .biz_growth import loop as biz_auto; jobs.start("bizauto", biz_auto, stop)   # bizAutomation (OFF): Hush messages of the business rules
+    from .admin_exports import sweep_loop as exports_loop; jobs.start("exports", exports_loop, stop)   # UX 52: admin files made in the background go after an hour
     from .media_costs import loop as mediacost_loop; jobs.start("mediacost", mediacost_loop, stop)   # media traffic counted for the cost model (only while mediaCostModel is on)
     from .content_keywords import loop as keywords_loop; jobs.start("keywords", keywords_loop, stop)   # keywords + ranking signals for new public posts (only while contentKeywords is on)
     from .after_restore import loop as leavers_loop; jobs.start("leavers", leavers_loop, stop)  # who was erased, kept outside the database: a restored backup has forgotten it
@@ -76,6 +77,8 @@ def start_loops(stop):
     from .pulse import adoption_loop; jobs.start("adoption", adoption_loop, stop)  # #54: feature_use keeps 35 days
     from .hush_business import loop as hushbiz_loop; jobs.start("hushbiz", hushbiz_loop, stop)  # Hush Business offers beyond the first batch (OFF unless hushBusiness)
     from .raji_crew2 import loop as rajisched_loop; jobs.start("rajisched", rajisched_loop, stop)  # RAJI crew schedule (OFF unless rajiCrewSchedule)
+    from .ideas26_clock import loop as ideas26_loop; jobs.start("ideas26", ideas26_loop, stop)  # vibeloop4 26 Dec: old questions, carts, cuts and blood requests go; late medicines, weekly story question
+    from .cross_post import loop as crosspost_loop; jobs.start("crosspost", crosspost_loop, stop)  # posts to the person's own other apps (OFF unless crossPost)
     from .support_age import loop as supportage_loop; jobs.start("supportage", supportage_loop, stop)  # R67 ticket rules by age (OFF unless supportAgeRules)
     for name, fn in (("purge", purge_loop), ("safe_raise", sa_raise_loop), ("safe_tell", sa_tell_loop), ("schedule", schedule_loop), ("risk", risk_loop),
                      ("subs", subs_loop), ("recon", recon_loop), ("alerts", alert_loop),
@@ -119,6 +122,7 @@ def start_loops(stop):
     from .colour_search import loop as colour_loop; jobs.start("postcolour", colour_loop, stop)  # G16: main colours of photo posts (features.colourSearch)
     from .campaigns import loop as campaign_loop; jobs.start("campaigns", campaign_loop, stop, leader=False)  # ADMIN-7: every campaign's row is locked while a batch goes out
     from .module_stats import loop as module_loop; jobs.start("modulestats", module_loop, stop)   # item 34: yesterday's numbers, once
+    from .play_billing import loop as play_loop; jobs.start("playcheck", play_loop, stop)      # Google Play plans: renewals and returned money whose message was lost
     from .money_book import loop as moneybook_loop; jobs.start("moneybook", moneybook_loop, stop)      # bills to pay that are due soon or late (hourly)
     from .shop_pay import loop as shoppay_loop; jobs.start("shopmoney", shoppay_loop, stop)      # shop plans that end, store money that is ready (hourly)
     from .suspend_days import loop as suspend_loop; jobs.start("suspenddays", suspend_loop, stop)   # R132 screen 62
@@ -210,9 +214,6 @@ app.add_middleware(FeatureGateMiddleware)  # Switchboard v2: admin kill switches
 from . import locks  # noqa: F401,E402  registers a session listener: at start, never in the middle of another thread's commit
 from . import notice_grouping  # noqa: F401,E402  Quiet Stack: collapse repeat notifications (features.noticeGrouping)
 app.add_middleware(SecurityMiddleware)
-app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-                   allow_headers=["Authorization", "Content-Type", "X-Request-ID", "Idempotency-Key", "X-Country", "If-None-Match", "Accept-Language", "X-App-Version", "X-Device-Id", "X-Module", "X-Device-Name", "X-Platform", "X-Step-Up", "X-Private-Unlock", "X-Access-Key", "X-Chunk-SHA256", "X-App-Channel"],
-                   expose_headers=["X-Request-ID", "X-Order-Id", "ETag", "Retry-After", "X-Next-Cursor", "X-Error-Code", "X-Config-Version"], max_age=600)
 from .middleware import RequestContextMiddleware, JsonGZipMiddleware
 from .middleware import TimeoutMiddleware
 app.add_middleware(JsonGZipMiddleware)
@@ -344,6 +345,7 @@ from . import routes_signature; app.include_router(routes_signature.router)
 from . import routes_render; app.include_router(routes_render.router)  # video render queue  # Blink Chains, Canvas, Watch-party, Personas  # comments v2, Mood viewers, notices v2, Hood kick/ban
 from . import routes_duet; app.include_router(routes_duet.router)  # EM-13-052 duets (side-by-side remix)
 from . import routes_app_family; app.include_router(routes_app_family.router)  # Our apps section (NXA Ride…) + LoopVib update info
+from . import routes_staff_build; app.include_router(routes_staff_build.router)  # 26 Dec: staff-only build line
 from .perms import perm, STAFF_ROLES, EDITABLE_ROLES
 STAFF = ("owner",)  # kept for old imports; admin routes use perm()
 
@@ -351,7 +353,8 @@ STAFF = ("owner",)  # kept for old imports; admin routes use perm()
 @app.get("/health/live")
 def health():
     """Liveness: the process is up and serving. No dependencies — a DB outage must not get healthy pods killed."""
-    return {"ok": True, "version": app.version}
+    from .config import IS_PROD
+    return {"ok": True, "version": app.version, "environment": "live" if IS_PROD else "test"}
 
 @app.get("/health/ready")
 def health_ready():
@@ -424,6 +427,8 @@ def login(b: SignIn, req: Request, db: Session = Depends(get_db)):
         ato.failed(db, ident, ip, cands)
         raise HTTPException(401, "Wrong email or password")
     ato.succeeded(db, u, ident, req)
+    from .security import hash_password, old_hash
+    if old_hash(u.password_hash): u.password_hash = hash_password(b.password)      # made stronger; saved with the audit line below
     from .routes_deactivate import refused
     if refused(u): raise HTTPException(403, "Account suspended")   # a self-deactivated account comes back on sign-in
     audit(db, u.handle, "auth.login")
@@ -728,11 +733,13 @@ def put_settings(s: dict, u: M.User = Depends(current_user), db: Session = Depen
     if "minPayout" in s and (not isinstance(s["minPayout"], (int, float)) or s["minPayout"] < 500): raise HTTPException(400, "minPayout must be a number ≥ 500")
     from .private_account import fresh_settings; fresh_settings(db, u)
     if s.get("aiEnabled") is False: from .ai_stop import forget; forget(db, u)
-    u.settings = small_dict({**(u.settings or {}), **s}, "settings", 200, 65_536); audit(db, u.handle, "settings.change", ",".join(s)); db.commit(); return public_settings(u.settings)
+    was = {**(u.settings or {})}; u.settings = small_dict({**was, **s}, "settings", 200, 65_536); audit(db, u.handle, "settings.change", ",".join(s))
+    from .routes_security import changed; changed(db, u, "settings_change", [k for k, v in s.items() if was.get(k) != v])      # My activity (activityChanges, OFF): only what really changed
+    db.commit(); return public_settings(u.settings)
 @app.put("/social-prefs")
 def put_social(s: dict, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .private_account import fresh; fresh(db, u)
-    small_dict(s, "social prefs")
+    small_dict(s, "social prefs"); was = {**(u.social or {}), "bio": u.bio}      # My activity: what really changed
     from .user_json import accept
     from .private_account import echoed, is_private
     s = echoed(accept("social", s), (u.social or {}).get("privacy") or {})
@@ -743,6 +750,7 @@ def put_social(s: dict, u: M.User = Depends(current_user), db: Session = Depends
     check_write(db, u, {f"social.privacy.{k}": v for k, v in (s.get("privacy") or {}).items()} | {f"social.{k}": v for k, v in s.items() if k != "privacy"})
     u.social = small_dict({**(u.social or {}), **s}, "social prefs", 200, 65_536)
     if is_private(u): u.profile = {**(u.profile or {}), "social_private": True}   # the one truth; off only in the profile route
+    from .routes_security import changed; changed(db, u, "settings_change", [f"privacy.{k}" for k, v in (s.get("privacy") or {}).items() if (was.get("privacy") or {}).get(k) != v] + [k for k, v in s.items() if k != "privacy" and was.get(k) != v] + (["bio"] if u.bio != was["bio"] else []))      # My activity (activityChanges, OFF)
     db.commit(); return u.social
 class InsightIn(BaseModel): text: str | None = Field(default=None, max_length=2000); note: str | None = Field(default=None, max_length=2000)
 @app.patch("/insights/{iid}")
@@ -1138,17 +1146,32 @@ def vote(sid: str, b: dict, u: M.User = Depends(current_user), db: Session = Dep
 @app.get("/admin/overview")
 def admin_overview(a: M.User = Depends(perm()), db: Session = Depends(get_db)):
     from . import activity as A
+    from . import money_now as MN
     from .perms import user_perms
     money = "finance.read" in user_perms(db, a)      # sums of money only for staff who may see finance
     c = lambda m, *w: db.scalar(select(func.count()).select_from(m).where(*w))
     t = A.today()
-    def span(days: int) -> dict:      # today, the last 7 and the last 30 India days, today counted; test payments left out
-        d = A.day_add(t, 1 - days); lo = A.day_start_ms(d); O = M.Order; n, paise = db.execute(select(func.count(), func.coalesce(func.sum(O.amount), 0)).where(O.paid_at >= lo, O.status.in_(("paid", "refunded")), O.test_mode.is_(False))).one()
-        return {"accounts": c(M.User, M.User.created_at >= lo), "active": A.distinct_between(db, d, t), "posts": c(M.Post, M.Post.at >= lo), "reactions": c(M.Reaction, M.Reaction.at >= lo), "reports": c(M.Report, M.Report.at >= lo), "payments": n if money else None, "paidPaise": int(paise) if money else None}
-    return {"periods": {k: span(n) for k, n in (("day", 1), ("week", 7), ("month", 30))}, "users": c(M.User), "creators": c(M.User, M.User.role == "creator"), "loops": c(M.Loop), "reactions": c(M.Reaction), "posts": c(M.Post),
+    now = M.now_ms()
+    def span(days: int, back: int = 0) -> dict:      # today, the last 7 and the last 30 India days, today counted; test payments left out. back: the same length just before, up to the same time of day
+        first, last = A.day_add(t, 1 - days - back), A.day_add(t, -back); lo, hi, O = A.day_start_ms(first), now - back * 86_400_000 + (0 if back else 60_000), M.Order; when = lambda col: (col >= lo, col < hi)      # noqa: E731
+        n, paise = db.execute(select(func.count(), func.coalesce(func.sum(O.amount), 0)).where(*when(O.paid_at), O.status.in_(("paid", "refunded")), O.test_mode.is_(False), O.provider != "credits")).one()
+        return {"accounts": c(M.User, *when(M.User.created_at)), "active": A.distinct_between(db, first, last), "posts": c(M.Post, *when(M.Post.at)), "reactions": c(M.Reaction, *when(M.Reaction.at)), "reports": c(M.Report, *when(M.Report.at)), "payments": n if money else None, "paidPaise": int(paise) if money else None, **(MN.of_time(db, lo, hi) if money else {})}
+    return {"money": MN.now(db) if money else None, "periods": {k: {**span(n), "before": span(n, n)} for k, n in (("day", 1), ("week", 7), ("month", 30))}, "users": c(M.User), "creators": c(M.User, M.User.role == "creator"), "loops": c(M.Loop), "reactions": c(M.Reaction), "posts": c(M.Post),
             "openReports": c(M.Report, M.Report.status == "open"), "pendingPayouts": c(M.Payout, M.Payout.status == "pending_review") if money else None,
             "pendingPrivacy": c(M.PrivacyRequest, M.PrivacyRequest.status == "pending"), "gross": float(db.scalar(select(func.coalesce(func.sum(M.Txn.gross), 0)))) if money else None,
-            "fees": float(db.scalar(select(func.coalesce(func.sum(M.Txn.fee), 0)))) if money else None}
+            "fees": float(db.scalar(select(func.coalesce(func.sum(M.Txn.fee), 0)))) if money else None, "queues": _queues(db, a)}
+
+def _queues(db: Session, a: M.User) -> dict:
+    """UX 58: how many wait in each work queue, only those this staff member may open, and what is critical now (shown in red on the first page)."""
+    from .perms import user_perms
+    mine = user_perms(db, a); c = lambda m, *w: db.scalar(select(func.count()).select_from(m).where(*w))
+    out: dict = {}
+    if "moderation.read" in mine:
+        out |= {"appeals": c(M.Appeal, M.Appeal.status == "open"), "spam": c(M.SpamFlag, M.SpamFlag.status == "open"), "scan": c(M.MediaFile, M.MediaFile.scan_status == "pending"),
+                "incidents": c(M.Incident, M.Incident.status.in_(("open", "investigating"))), "incidentsSerious": c(M.Incident, M.Incident.status.in_(("open", "investigating")), M.Incident.severity.in_(("high", "critical")))}
+    if "support.read" in mine:
+        out |= {"tickets": c(M.Ticket, M.Ticket.status.in_(("open", "reviewing"))), "ticketsUrgent": c(M.Ticket, M.Ticket.status.in_(("open", "reviewing")), M.Ticket.priority == "urgent")}
+    return out
 @app.get("/admin/users")
 def admin_users(q: str = Query("", max_length=100), limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("users")), db: Session = Depends(get_db),
                 state: str = Query("", max_length=10), status: str = Query("", max_length=12), kind: str = Query("", max_length=14), phone: str = Query("", max_length=8), paid: bool | None = None, plan: str = Query("", max_length=40), group: str = Query("", max_length=60), checked: bool | None = None, verified: bool | None = None, newest: bool = False, more: bool = False):
@@ -1163,9 +1186,13 @@ def admin_users(q: str = Query("", max_length=100), limit: int = Query(PAGE_MAX,
 from . import stepup as _stepup  # noqa: E402  HGV2-05 step-up + scoped codes
 app.include_router(_stepup.router)
 @app.patch("/admin/users/{uid}")
-def admin_user(uid: str, b: dict, a: M.User = Depends(perm("users")), db: Session = Depends(get_db), _s=Depends(_stepup.require_step_up("admin_change"))):
-    u = db.get(M.User, uid)
+def admin_user(uid: str, b: dict, a: M.User = Depends(perm("users")), db: Session = Depends(get_db), _s=Depends(_stepup.require_step_up("admin_change")), was: str | None = Query(None, max_length=20)):
+    was = was if isinstance(was, str) else None      # our own code calls this too, without the question what the page showed
+    u = db.get(M.User, uid, with_for_update=bool(was))
     if not u: raise HTTPException(404, "Not found")
+    if was:
+        from .serial import person_tag
+        if was != person_tag(u): raise HTTPException(409, {"code": "changed", "message": "Someone else changed this person after you opened the list, so nothing was saved. The newest is loaded now: check and save again."})
     moved = False
     small_dict(b, "body", 10, 1000)
     if u.role in STAFF_ROLES and a.role != "owner" and u.id != a.id: raise HTTPException(403, "Only the owner can change staff accounts")
@@ -1214,7 +1241,7 @@ def bulk_suspend(b: BulkSuspendIn, a: M.User = Depends(perm("users")), db: Sessi
             except HTTPException as e: db.rollback(); failed[uid] = str(e.detail)
             continue
         if uid in kept: failed[uid] = "Restore one by one"; continue      # a child-safety report is on record
-        try: admin_user(uid, {"suspended": b.suspended}, a, db, None); done.append(uid)
+        try: admin_user(uid, {"suspended": b.suspended}, a, db, None, was=None); done.append(uid)
         except HTTPException as e: db.rollback(); failed[uid] = str(e.detail)
     return {"done": done, "failed": failed}
 @app.get("/admin/reports")
@@ -1391,6 +1418,7 @@ from . import join_fee as _join_fee; app.include_router(_join_fee.router)  # the
 from . import verify_text as _verify_text; app.include_router(_verify_text.router)  # words of each verification amount
 from . import coupons as _cpn; app.include_router(_cpn.router)  # coupon codes for plans (OFF)
 from . import costs as _costs; app.include_router(_costs.router)  # E/099 what LoopVib itself costs
+from . import burn_rate; app.include_router(burn_rate.router)  # money out, money in and months of money left (finance staff)
 from . import media_costs; app.include_router(media_costs.router)  # what photos, videos and calls would cost a month (mediaCostModel OFF)
 from . import stream_margin as _stream_margin; app.include_router(_stream_margin.router)  # L1498 cost and margin per income stream (OFF)
 from . import creator_affiliate as _creator_affiliate; app.include_router(_creator_affiliate.router)  # L1495 creator affiliate links (OFF, statement only, no payouts)
@@ -1416,6 +1444,7 @@ app.add_middleware(_SandboxBase)
 from . import payouts; app.include_router(payouts.router)  # creator KYC + provider payouts (RazorpayX / Cashfree Payouts)
 from . import makerchecker; app.include_router(makerchecker.router)  # maker-checker approvals for sensitive money actions
 from . import routes_journal; app.include_router(routes_journal.router)  # double-entry journal: entries, trial balance, integrity, reversal, backfill
+from . import place_prices as _places; app.include_router(_places.router)  # prices by place
 from . import sales_report as _sales; app.include_router(_sales.router)  # audit C-72: sold by item and state
 from . import routes_risk; app.include_router(routes_risk.router)  # MC7 fraud & financial risk flags, scan, review, auto payout holds
 from . import risk_cases; app.include_router(risk_cases.router)  # owner 20 Dec: who works each flag + staff notes (riskCases, OFF)
@@ -1621,6 +1650,7 @@ from . import routes_qr; app.include_router(routes_qr.router)  # HGV2-09 scoped 
 from . import media_rights; app.include_router(media_rights.router)  # §5 media downloads + watermark-free/UHD entitlements (features.mediaDownloads)
 from . import badges; app.include_router(badges.router)  # #348 verification badge types (admin on/off, paid review SKU off)
 from . import motion_cfg; app.include_router(motion_cfg.router)  # 266-place motion & graphics (owner approved 28 Nov)
+from . import effects_engine; app.include_router(effects_engine.router)  # effects engine (owner yes 26 Dec): effectsEngine, adEffects, all OFF
 from . import vibemarks; app.include_router(vibemarks.router)  # R166 VibeMarks: one VL_* mark library + admin drafts/publish/rollback (features.vibeMarks, OFF)
 from . import creator_team; app.include_router(creator_team.router); from . import creator_deals, creator_peers; app.include_router(creator_deals.router); app.include_router(creator_peers.router); from . import brand_cross; app.include_router(brand_cross.router); from . import creator_rewards; app.include_router(creator_rewards.router)  # gap L1557 creator team roles (features.creatorTeams, OFF)
 from . import biz_inbox; app.include_router(biz_inbox.router)  # 41 decisions #31: shared business inbox (features.bizInbox, OFF)
@@ -1836,6 +1866,8 @@ from . import track_links, shop_dispatch; app.include_router(track_links.router)
 from . import secret_chat; app.include_router(secret_chat.router)
 from . import shop_loyalty; app.include_router(shop_loyalty.router)  # loyalty points (owner 19 Dec), features.shopLoyalty OFF  # Secret chat (owner 19 Dec), features.secretChat OFF
 from . import rji_limits as _rji_limits; app.include_router(_rji_limits.router); from . import raji_yes as _raji_yes; app.include_router(_raji_yes.router); from . import raji_tasks as _raji_tasks; app.include_router(_raji_tasks.router); from . import raji_why as _raji_why, raji_bills as _raji_bills; assert _raji_bills; app.include_router(_raji_why.router)  # prices by area and person, monthly limits (OFF)
+from . import play_billing as _play; app.include_router(_play.router)  # Google Play payment for plans in the Play Store app (playBilling, OFF)
+from . import raji_ads as _raji_ads; app.include_router(_raji_ads.router)  # ideas for taglines and headlines (adsTaglineIdeas, OFF)
 from . import rji_call; app.include_router(rji_call.router)  # RAJI on a call (owner 15 Dec): both say yes, adults, no sound kept; rjiOnCall OFF
 from . import rji_party; app.include_router(rji_party.router)  # RAJI suggests the next party video (host only; partyHost + raji01, OFF)
 from . import rji_label as _rji_label; app.include_router(_rji_label.router)  # the assistant's name, version and line from admin (rajiLabel release, OFF)
@@ -1905,7 +1937,12 @@ from . import ads_guide21  # noqa: F401  R191 part 5: the 21-step campaign guide
 from . import shop_me; app.include_router(shop_me.router)
 from . import shop_quick; app.include_router(shop_quick.router)  # gap part 9: missing items and swaps (quickStore OFF)
 from . import shop_prices; app.include_router(shop_prices.router)  # gap part 11: price history + alerts (priceHistory OFF)  # the shop: what one person wants to see (shop OFF)
-from . import main_switches; app.include_router(main_switches.router); app.add_middleware(main_switches.RjiOff)  # owner 13 Dec: the six main switches on one card, each writing the switch that already exists (vibeloop5)
+from . import main_switches; app.include_router(main_switches.router); app.add_middleware(main_switches.RjiOff); from . import turn_on; app.include_router(turn_on.router); app.add_middleware(turn_on.SwitchOffHeader); from . import admin_helper; app.include_router(admin_helper.router)  # owner 13 Dec: the six main switches on one card, each writing the switch that already exists (vibeloop5)
+# The browser reads an answer only with this layer's header, so it stands outside all the others: a closed RAJI door, a full server (503), a slow one (504) and too many
+# calls (429) are then said in words in the admin panel, the Ads Manager and the web app, not as "no internet". A layer added below this line fails tests/test_browser_answers.py.
+app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+                   allow_headers=["Authorization", "Content-Type", "X-Request-ID", "Idempotency-Key", "X-Country", "If-None-Match", "Accept-Language", "X-App-Version", "X-Device-Id", "X-Module", "X-Device-Name", "X-Platform", "X-Step-Up", "X-Private-Unlock", "X-Access-Key", "X-Chunk-SHA256", "X-App-Channel"],
+                   expose_headers=["X-Request-ID", "X-Order-Id", "ETag", "Retry-After", "X-Next-Cursor", "X-Error-Code", "X-Config-Version", "X-Switch-Off", "X-Raji-Switch"], max_age=600)
 from . import config_person_layer; app.include_router(config_person_layer.router)  # R67: read one person's settings layer for the admin editor (vibeloop5)
 from . import support_age; app.include_router(support_age.router)  # R67 row 62: support ticket rules by age (features.supportAgeRules OFF; vibeloop5)
 from . import enterprise, enterprise_admin, enterprise_budgets, enterprise_campaigns, enterprise_money; app.include_router(enterprise.router); app.include_router(enterprise_budgets.router); app.include_router(enterprise_campaigns.router); app.include_router(enterprise_money.router); app.include_router(enterprise_admin.router)  # LoopVib for Enterprise: companies, branches, requests (features.enterprise OFF; vibeloop4)
@@ -1961,12 +1998,15 @@ from . import paper_log as _paper_log; app.include_router(_paper_log.router)  # 
 from . import pay_upi as _pay_upi; app.include_router(_pay_upi.router)  # pay with the person's own UPI app (upiIntent, OFF)
 from . import profile_post_more as _ppm; app.include_router(_ppm.router)  # vl5: profile + posting ideas from vl7 preview, all OFF
 from . import videos_more as _vm; app.include_router(_vm.router)  # vl5: Videos 10 ideas (vl3 preview), all OFF
+from . import report_files as _rf; app.include_router(_rf.router)  # vl5: every admin report as CSV, Excel or PDF, OFF
 from . import affiliate_payout as _ap; app.include_router(_ap.router)  # vl5: affiliate commission payout rule, OFF
 from . import utr_statement as _us; app.include_router(_us.router)  # vl5: direct UPI paid only on the bank statement, OFF
 from . import pay_help as _ph; app.include_router(_ph.router)  # vl5: payment help centre + bank transfer details, OFF
 from . import pay_config as _pc; app.include_router(_pc.router)  # vl5: business UPI/bank details, encrypted, maker-checker + cooling-off, OFF
 from . import biz_money as _biz_money; app.include_router(_biz_money.router)  # vl5: business morning card, GST month, khata reminder, closing (OFF)
 from . import money_next as _money_next; app.include_router(_money_next.router)  # vl5 next phase: 31 money switches, all OFF
+from . import pay_accounts; app.include_router(pay_accounts.router)  # the company's UPI IDs, one the default (payDirectUpi, OFF)
+from . import plan_slots; app.include_router(plan_slots.router)  # the eight plans on the Payments page
 from . import pay_direct as _pay_direct; app.include_router(_pay_direct.router)  # pay way per kind; company UPI ID + UTR check (payDirectUpi, OFF)
 from . import teacher_check as _teacher_check; app.include_router(_teacher_check.router)  # "Checked by us" for tutors (teacherCheck, OFF)
 from . import ad_bundles as _ad_bundles, hood_sponsor as _hood_sponsor, loop_paths as _loop_paths; app.include_router(_ad_bundles.router); app.include_router(_hood_sponsor.router); app.include_router(_loop_paths.router)  # old wishes of 25 Nov (adBundles, hoodSponsor, loopPaths, all OFF)
@@ -1982,7 +2022,7 @@ from . import post_extras as _post_extras; app.include_router(_post_extras.route
 from . import map_notes as _map_notes; app.include_router(_map_notes.router)
 from . import map_marks as _map_marks; app.include_router(_map_marks.router)
 from . import comment_mood as _comment_mood; app.include_router(_comment_mood.router)
-import importlib as _il; _il.import_module(".teen_quiet", __package__)  # registers teenQuiet
+_il.import_module(".teen_quiet", __package__)  # registers teenQuiet
 from . import safety_more as _safety_more; app.include_router(_safety_more.router)  # proof on reports, safe-word SOS, fake-account facts (vibeloop3, OFF)
 from . import glow_more as _glow_more; app.include_router(_glow_more.router)  # street of the day, then and now, photo walk, drafts on two phones, local hero (vibeloop3, OFF)
 from . import studio_more as _studio_more; app.include_router(_studio_more.router)  # old photo fix, background blur, colour collage, brand kit, post template (vibeloop3, OFF)
@@ -1990,3 +2030,17 @@ from . import trusted_contacts as _trusted; app.include_router(_trusted.router) 
 from . import shop_hygiene as _shop_hygiene; app.include_router(_shop_hygiene.router)  # owner 21 Dec: kitchen hygiene checks (shopHygiene OFF)
 from . import more_parts as _more_parts; app.include_router(_more_parts.router)  # owner 21 Dec: vl8 preview ideas, 29 parts for Shop, Vibe Store, Lift and home (all OFF)
 from . import shop_growth as _shop_growth; app.include_router(_shop_growth.router)  # owner growth spec 21 Dec: product feed, outside shop sync, cart to order, sales (all OFF)
+from . import town_ask as _town_ask; app.include_router(_town_ask.router)  # vibeloop4 26 Dec: Ask my town (OFF)
+from . import near_now as _near_now; app.include_router(_near_now.router)  # vibeloop4 26 Dec: Right now nearby, My cart is here (OFF)
+from . import town_needs as _town_needs; app.include_router(_town_needs.router)  # vibeloop4 26 Dec: power, water and network cuts; blood help (OFF)
+from . import group_plan as _group_plan; app.include_router(_group_plan.router)  # vibeloop4 26 Dec: Plan in one chat (OFF)
+from . import fair_draw as _fair_draw, fair_queue as _fair_queue, stock_ahead as _stock_ahead, street_issues as _street_issues, town_mural as _town_mural  # vibeloop9 26 Dec: engines, batch 2 (all OFF)
+from . import made_games as _made_games, step_down as _step_down, what_if as _what_if, if_then as _if_then
+for _m in (_fair_draw, _fair_queue, _stock_ahead, _street_issues, _town_mural, _made_games, _step_down, _what_if, _if_then): app.include_router(_m.router)
+from . import family_care as _family_care; app.include_router(_family_care.router)  # vibeloop4 26 Dec: medicine and home check; story book (OFF)
+from . import pairs_more as _pairs_more; app.include_router(_pairs_more.router)  # vibeloop4 26 Dec: skill swap pairs; memory capsule for two (OFF)
+from . import post_tools as _post_tools; app.include_router(_post_tools.router)  # vibeloop4 26 Dec: voices, buy from the video, checked captions, best time, shop words, WhatsApp button (OFF)
+from . import cross_post as _cross_post; app.include_router(_cross_post.router)  # vibeloop4 26 Dec: post once everywhere; one inbox (OFF)
+from . import credit_repost as _credit_repost; app.include_router(_credit_repost.router)  # vibeloop4 26 Dec: repost with credit (OFF)
+from . import work_meta as _work_meta; app.include_router(_work_meta.router)  # vibeloop8 26 Dec (UX 49, 59): priority, owner, due date and triage state on staff work queues
+from . import admin_exports as _admin_exports; app.include_router(_admin_exports.router)  # vibeloop8 26 Dec (UX 52): admin files made in the background, kept an hour

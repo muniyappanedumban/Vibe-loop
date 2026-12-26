@@ -6,6 +6,7 @@ import { DrawPad, type DrawStroke } from '../components/DrawPad';
 import { toMarkup } from './MarkupSheet';
 import { MoModal } from '../lib/motion';
 import { call } from '../lib/api';
+import { flash } from '../lib/flash';
 import { t as $t, useFeature } from '../lib/config';
 import { CBtn, CCard, CInput, ct } from './ui';
 import { CC } from './theme';
@@ -19,7 +20,7 @@ export function SeasonCard() {
   useEffect(() => { if (on) call<Season>('GET', '/me/season').then(setS).catch(() => setS(null)); }, [on]);
   if (!on || !s || (!s.festivals?.length && !s.exam)) return null;
   const now = s.festivals?.find(f => f.today); const next = (s.festivals ?? []).filter(f => !f.today).slice(0, 2);
-  const hide = (k: 'noFestivals' | 'noExam') => call<Season>('PUT', '/me/season', { [k]: true }).then(() => call<Season>('GET', '/me/season')).then(setS).catch(() => {});
+  const hide = (k: 'noFestivals' | 'noExam') => call<Season>('PUT', '/me/season', { [k]: true }).then(() => call<Season>('GET', '/me/season')).then(setS).catch((e: any) => flash(e?.message || $t("app.ux6.not_saved", "Not saved. Try again."), 'err'));
   return <CCard style={{ marginBottom: 12, gap: 6 }}>
     {now ? <Text style={ct.h3}>{$t('app.chat.NextParts.happy', 'Happy {name}!').replace('{name}', now.name)}</Text> : null}
     {next.length ? <Text style={ct.small}>{$t('app.chat.NextParts.coming', 'Coming up')}: {next.map(f => `${f.name} · ${day(f.date)}`).join('  ·  ')}</Text> : null}
@@ -77,16 +78,16 @@ export function CallBoard({ callId }: { callId: string | null }) {
 
 // vl6 preview idea 11 (callAgenda, OFF): the caller writes up to three points; both people see them on the call screen.
 export function CallAgenda({ callId, caller }: { callId: string | null; caller: boolean }) {
-  const on = useFeature('callAgenda'); const [pts, setPts] = useState<string[]>([]); const [text, setText] = useState(''); const [edit, setEdit] = useState(false); const [err, setErr] = useState(false);
+  const on = useFeature('callAgenda'); const [pts, setPts] = useState<string[] | null>(null); const [text, setText] = useState(''); const [edit, setEdit] = useState(false); const [err, setErr] = useState(false);
   useEffect(() => { if (!on || !callId) return; const get = () => call<{ points: string[] }>('GET', `/calls/${callId}/agenda`).then(r => setPts(r.points)).catch(() => {}); get(); const t = setInterval(get, 5000); return () => clearInterval(t); }, [on, callId]);
   if (!on || !callId) return null;
   const save = () => call<{ points: string[] }>('PUT', `/calls/${callId}/agenda`, { points: text.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 3) }).then(r => { setPts(r.points); setEdit(false); setErr(false); }).catch(() => setErr(true));
   const white = { color: '#fff' };
   return <View style={{ alignSelf: 'stretch', paddingHorizontal: 16, gap: 4 }}>
-    {pts.map((p, i) => <Text key={i} style={[ct.small, white]}>• {p}</Text>)}
+    {(pts ?? []).map((p, i) => <Text key={i} style={[ct.small, white]}>• {p}</Text>)}
     {caller && edit ? <><CInput value={text} onChangeText={setText} multiline maxLength={250} placeholder={$t('app.chat.NextParts.agenda_hint', 'Up to 3 points, one per line')} />
       {err ? <Text style={[ct.small, white]}>{$t('app.chat.NextParts.not_saved', 'Not saved. Try again.')}</Text> : null}
       <CBtn small title={$t('app.chat.NextParts.agenda_save', 'Save points')} onPress={save} /></>
-      : caller ? <CBtn small kind="ghost" title={pts.length ? $t('app.chat.NextParts.agenda_edit', 'Change points') : $t('app.chat.NextParts.agenda_add', 'Add call points')} onPress={() => { setText(pts.join('\n')); setEdit(true); }} /> : null}
+      : caller && pts /* read first (asked again every 5 seconds): saving sends all points at once */ ? <CBtn small kind="ghost" title={pts.length ? $t('app.chat.NextParts.agenda_edit', 'Change points') : $t('app.chat.NextParts.agenda_add', 'Add call points')} onPress={() => { setText(pts.join('\n')); setEdit(true); }} /> : null}
   </View>;
 }

@@ -295,8 +295,8 @@ def user_posts(uid: str, cursor: int = Query(0, ge=0), u: M.User = Depends(curre
     if not t or t.suspended or (t.id != u.id and t.id in __import__("app.leaving", fromlist=["Blocked"]).Blocked(db, u.id)): raise HTTPException(404, "User not found")
     from .leaving import hidden_from
     if hidden_from(u, t): raise HTTPException(404, "User not found")
-    followers = db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.target == t.id)) or 0
-    following = db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.user_id == t.id)) or 0
+    from .follow_lists import number
+    followers, following = number(db, t.id, "followers", u.id), number(db, t.id, "following", u.id)      # the same people as on the two lists
     from .routes_schedule import publish_due
     publish_due(db)
     q = select(M.Post).where(M.Post.author_id == t.id, M.Post.hidden == False, M.Post.publish_at.is_(None), *(() if t.id == u.id else (M.Post.audience != "trial",))).order_by(*__import__("app.social_extras", fromlist=["x"]).order_by(db, t), M.Post.at.desc(), M.Post.id)  # noqa: E712

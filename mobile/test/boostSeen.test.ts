@@ -45,7 +45,9 @@ test('a switch of account takes everything with it, also while an answer is on i
 });
 test('every list with tokens remembers them under its own name, and forgets them when it is emptied or fails', () => {
   const read = (f: string) => readFileSync(f, 'utf8'); const s = read('src/screens/Social.tsx'), w = read('src/screens/useWatch.tsx');
-  assert.equal((s.match(/rememberBoosts\('feed', r\.items, !cursor\)/g) ?? []).length, 1); assert.equal((s.match(/rememberBoosts\('flicks', r\.items, /g) ?? []).length, 2);
+  assert.equal((s.match(/rememberBoosts\('feed', r\.items, !cursor\)/g) ?? []).length, 1); assert.equal((s.match(/rememberBoosts\('flicks', r\.items[,.]/g) ?? []).length, 2);
+  assert.match(s, /rememberBoosts\('flicks', srv\.items as any, true\); return; \} dropBoosts\('flicks'\); load\(\)/);      // a tab found again as it was left: the server's own cards, with their tokens
+  assert.match(s, /r\.items\.filter\(\(p: any\) => !keep\.some\(q => q\.id === p\.id\)\), !cursor\)/);      // never for the phone's own copy that stayed on the screen
   assert.equal((s.match(/dropBoosts\('feed'\)/g) ?? []).length, 2); assert.equal((s.match(/dropBoosts\('flicks'\)/g) ?? []).length, 2);
   assert.match(w, /gen\.current\+\+; forgetBoosts\(mine\); \}, \[\]\)/); assert.match(w, /rememberBoosts\(mine, r\.items\.filter\(\(q: any\) => q\.id !== p\?\.id\), !cursor\)/); assert.match(read('src/components/WatchFeed.tsx'), /viewStart\(id, 'feed', list\)/);
   assert.match(s, /rememberBoosts\('blink', \[sp as any\], true\); boostStart\(sp\.id, 'blink'\); return \(\) => boostEnd\(sp\.id\)/);

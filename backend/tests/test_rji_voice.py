@@ -40,6 +40,9 @@ def test_language_detection_indian_first():
     assert detect("நாளை நினைவூட்டு") == "ta" and detect("నాకు గుర్తు చేయి") == "te" and detect("ನನಗೆ ನೆನಪಿಸು") == "kn"
     assert detect("എന്നെ ഓർമ്മിപ്പിക്കൂ") == "ml" and detect("আমাকে মনে করিয়ে দাও") == "bn" and detect("મને યાદ કરાવો") == "gu" and detect("ਮੈਨੂੰ ਯਾਦ ਕਰਾਓ") == "pa" and detect("ମୋତେ ମନେ ପକାଅ") == "or"
     assert detect("", "ta") == "ta" and detect("12345", "kn") == "kn"
+    from app.rji_lang import voice_lang as v      # a Tamil voice can't read an English answer; numbers and languages that share their letters keep the one asked for
+    assert v("Your plan ends on 3 January", "ta") == "en" and v("உங்கள் திட்டம்", "en") == "ta" and v("aapka plan hai", "ta") == "hi-Latn" and v("Your plan", "hi-Latn") == "hi-Latn"
+    assert v("₹200", "ta") == "ta" and v("आपका प्लान", "mr") == "mr" and v("আপোনাৰ", "as") == "as" and v("உங்கள் திட்டம்", "ta") == "ta"
     assert inr(12345678900) == "₹12,34,56,789" and inr(99900) == "₹999" and inr(150000000, "hi", words=True) == "₹15 लाख" and inr(2500000000, words=True) == "₹2.5 crore"
     assert "AI" in disclosure("ta", "Riya") and "Riya" in disclosure("hi-Latn", "Riya") and label("hi-Latn") == "RAJI · automated" and label("te") != label("en")
 
@@ -67,7 +70,7 @@ def test_a_voice_turn_answers_in_the_language_heard_and_keeps_nothing_without_co
     assert r["heardLang"] == "hi-Latn" and r["speak"]["lang"] == "hi-IN" and r["label"] == "RAJI · automated"
     ears["text"] = "நாளை நினைவூட்டு"
     r = client.post("/rji/voice/turn", headers=riya, json={"url": "/media/a.m4a"}).json()
-    assert r["heardLang"] == "ta" and r["reply"]["label"] == "RAJI · தானியங்கி" and r["speak"]["lang"] == "ta-IN"
+    assert r["heardLang"] == "ta" and r["reply"]["label"] == "RAJI · தானியங்கி" and r["speak"]["lang"] == ("ta-IN" if detect(r["reply"]["text"]) == "ta" else "en-IN")      # the voice that can read these words
     # consent: transcripts kept; the person's chosen language wins once auto-detect is off for them
     client.put("/rji/settings", headers=riya, json={"saveVoiceTranscripts": True, "autoDetect": False, "lang": "hi-IN", "speechRate": 1.2})
     ears["text"] = "remind me to pay rent"

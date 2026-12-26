@@ -1,7 +1,10 @@
 // Listed motions, each played by one real change, OFF by default and off under Reduce Motion.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { placeAllowed } from '../src/lib/motionAllow';
-const at = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
+const at = (p: string) => __RFS(new URL(p, import.meta.url), 'utf8');
 const ROWS = Object.fromEntries(JSON.parse(at('../src/lib/motionCatalogue.json')).map((r: any) => [r.key, r]));
 const PLAYS: [string, string, string][] = [
   ['screens/Saathi', 'both.thinking', 'when={busy} trigger={busy}'],
@@ -62,5 +65,5 @@ for (const [file, key, rule] of PLAYS) test(`${key} plays on its own event only`
 });
 test('hush.invite_qr plays for each new invite code', () => assert.ok(at('../src/chat/screens/QrJoin.tsx').includes('<Ev key={fresh.link} motionKey="hush.invite_qr" kind="pop">')));
 test('the reminder motion plays once: a section opened again later has nothing left to play', () => {
-  assert.match(readFileSync(new URL('../src/screens/extras/B10.tsx', import.meta.url), 'utf8'), /setTimeout\(\(\) => setAsked\(null\), 1500\)[^\n]*\[d\]\)/);
+  assert.match(__RFS(new URL('../src/screens/extras/B10.tsx', import.meta.url), 'utf8'), /setTimeout\(\(\) => setAsked\(null\), 1500\)[^\n]*\[d\]\)/);
 });

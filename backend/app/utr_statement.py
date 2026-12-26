@@ -5,7 +5,7 @@ Switches, all OFF, staff only (no person):
   utrStatementOnly   the staff "paid" button on a UTR check is refused unless the bank statement already showed that UTR and amount.
                      A screenshot or a typed reference alone never pays an order.
 Each import reports: matched (paid), already paid, amount different (alert, not paid), UTR seen twice in the file or used before
-(alert, not paid), and credits with no waiting order. What is kept: per UTR, the amount, the day and who imported it (KV "utr_stmt"),
+(alert, not paid), a UTR that staff turned down before and the bank shows after all (alert, a person looks again), and credits with no waiting order. What is kept: per UTR, the amount, the day and who imported it (KV "utr_stmt"),
 so the same credit can never pay two orders; no account numbers, names or balances from the statement.
   POST /admin/money/utr-statement {csv?: text, rows?: [{utr, amount (paise), date?}]}     finance write
   GET  /admin/money/utr-statement/alerts                                                  finance read"""
@@ -35,6 +35,12 @@ def seen(db: Session, utr: str, amount: int | None) -> bool:
     r = db.get(M.KV, (NS, utr)); v = r.value if r else None
     return bool(v) and (amount is None or int(v.get("amount", -1)) == int(amount))
 
+def in_bank(db: Session, checks: list[dict]) -> dict[str, str]:
+    """{order: the payer's UTR a statement has shown with the right amount}, for the list staff work through."""
+    from .pay_direct import sent
+    seen_ = {r.key: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.in_({n for c in checks for n in sent(c)} or {""})))}
+    return {c["orderId"]: n for c in checks for n in reversed(sent(c)) if n in seen_ and int(seen_[n].get("amount", -1)) == int(c.get("amount") or 0) and seen_[n].get("order") in (None, c["orderId"])}
+
 def _paise(s) -> int | None:
     t = re.sub(r"[₹,\s]|INR|Rs\.?", "", str(s or ""), flags=re.I)
     try: return round(float(t) * 100) if t else None
@@ -57,7 +63,7 @@ def _alerts(db: Session, new: list[dict]) -> None:
 
 @router.post("/admin/money/utr-statement")
 def import_statement(b: dict = Body(...), a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)):
-    from .pay_direct import NS as CHECKS, PROVIDER
+    from .pay_direct import NS as CHECKS, PROVIDER, sent
     from .routes_money import mark_paid
     if not on(db, "utrStatementMatch"): raise HTTPException(404, "Not found")
     rows = parse_csv(b["csv"]) if isinstance(b.get("csv"), str) else [{"utr": str(x.get("utr", "")), "amount": int(x.get("amount") or 0), "date": str(x.get("date", ""))[:20]} for x in (b.get("rows") or []) if isinstance(x, dict)]
@@ -67,17 +73,22 @@ def import_statement(b: dict = Body(...), a: M.User = Depends(perm("finance")), 
     if any(f["hash"] == digest for f in past): raise HTTPException(409, {"code": "same_file", "message": "This statement file was imported before"})
     rows = [x for x in rows if re.fullmatch(r"\d{12}", x["utr"]) and x["amount"] > 0][:5000]
     if not rows: raise HTTPException(422, "No credits with a 12-digit UTR were found")
-    waiting = {(r.value or {}).get("utr"): r for r in db.scalars(select(M.KV).where(M.KV.ns == CHECKS)) if (r.value or {}).get("state") == "waiting"}
+    open_ = db.scalars(select(M.KV).where(M.KV.ns == CHECKS, M.KV.value["state"].as_string().in_(("waiting", "refused")))).all()
+    waiting = {r.value.get("utr"): r for r in open_ if r.value["state"] == "waiting"}
+    once = {n: r for r in open_ for n in sent(r.value) if n not in waiting}      # a person turned this number down before: the file alone never overrules them, they are told and look again
+    used = set(db.scalars(select(M.KV.value["utr"].as_string()).where(M.KV.ns == CHECKS, M.KV.value["state"].as_string() == "paid", M.KV.value["utr"].as_string().in_([x["utr"] for x in rows]))))      # paid by a person's look since: one credit never pays two orders
     count: dict[str, int] = {}; new: list[dict] = []
     def _alert(_db, kind, utr, detail, by): new.append({"kind": kind, "utr": utr, "detail": detail[:200], "by": by, "at": M.now_ms()})
     for x in rows: count[x["utr"]] = count.get(x["utr"], 0) + 1
-    out = {"rows": len(rows), "matched": [], "alreadyPaid": 0, "amountDifferent": 0, "duplicates": 0, "noOrder": 0}
+    out = {"rows": len(rows), "matched": [], "alreadyPaid": 0, "amountDifferent": 0, "duplicates": 0, "noOrder": 0, "foundLater": 0}
     for x in rows:
         u, amt = x["utr"], x["amount"]; before = db.get(M.KV, (NS, u))
         if count[u] > 1: out["duplicates"] += 1; _alert(db, "twice_in_file", u, f"{count[u]} credits with one UTR", a.handle); continue
-        if before and (before.value or {}).get("order"): out["alreadyPaid"] += 1; continue
+        if u in used or (before and (before.value or {}).get("order")): out["alreadyPaid"] += 1; continue
         r = waiting.get(u)
-        if not r: out["noOrder"] += 1; kv_lock(db, NS, u, {}).value = {"amount": amt, "date": x["date"], "by": a.handle, "at": M.now_ms()}; continue
+        if not r and u in once and int(once[u].value.get("amount") or 0) == amt: out["foundLater"] += 1; _alert(db, "found_later", u, f"order {once[u].key}: this UTR was turned down before, and now the bank shows it with the right amount. Look at it again under Payments to your UPI ID", a.handle)
+        elif not r: out["noOrder"] += 1
+        if not r: kv_lock(db, NS, u, {}).value = {"amount": amt, "date": x["date"], "by": a.handle, "at": M.now_ms()}; continue
         v = dict(r.value or {})
         if int(v.get("amount") or 0) != amt: out["amountDifferent"] += 1; _alert(db, "amount_different", u, f"order {r.key}: expected {v.get('amount')}, bank {amt}", a.handle); continue
         o = mark_paid(db, r.key, PROVIDER, amt)

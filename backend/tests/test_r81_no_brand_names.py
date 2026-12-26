@@ -17,6 +17,7 @@ ALLOWED = {                                     # file → why a provider must b
     "admin/src/App.tsx": "admin integrations / keys",
     "backend/app/routes_keys.py": "provider key slots",
     "backend/app/routes_integrations.py": "provider tests",
+    "backend/app/ads_outside.py": "names of the outside ad services staff may connect (the same slots as routes_keys.py); shown to staff only",
     "backend/app/link_preview.py": "reads other sites' meta tags",
     "backend/app/site_check.py": "Check my website: the marks of measuring tags on the person's own site, named so they can find them, and link kinds that are skipped",
     "backend/app/public_site.py": "twitter:* meta tags (web standard)",
@@ -24,6 +25,7 @@ ALLOWED = {                                     # file → why a provider must b
     "mobile/src/lib/linkSafety.ts": "lookalike-domain check: the real hosts it protects people from imitations of",
     "backend/app/web_views.py": "tells link-preview robots (by their user-agent) from people, to send them a small page; never shown",
     "backend/app/rji_zero.py": "RAJI 1.0 question patterns: words people type (matched against the question, never shown)",
+    "backend/app/ads_links.py": "link kinds of an ad (owner's ads text 26 Dec, part 8): the advertiser must see which kind of page the button opens; the words come from the server only",
     "backend/app/ai_spam.py": "spam/scam DETECTION patterns (chat-link hosts like t.me / wa.me), matched against comments, never shown to people",
 }
 IMPORT = ("WhatsApp", "the approved chat import (features.waImport, owner 16 Dec) must say which app the file comes from")
@@ -33,6 +35,10 @@ ONLY = {                                        # file -> (the one word it may u
     "backend/app/studio_smart.py": ("youtube", "a word people type to ask for a wide film (matched, never shown)"),
     "backend/app/share_page.py": ("twitter", "twitter:* meta tags (web standard)"),
 }
+# Owner's yes, 26 Dec: a person connects their OWN account in these apps, or shows a button to their own chat there. The app has to be named, or nobody knows which account it is.
+OWN_ACCOUNT = {f: ("telegram", "instagram", "facebook", "youtube", "whatsapp") for f in ("mobile/src/ideas/Post.tsx", "mobile/src/ideas/Hooks.tsx", "admin/src/pages/OtherApps.tsx", "backend/app/post_tools.py", "backend/app/ideas26.py",
+    "backend/app/cross_post.py", "backend/app/cross_net.py", "backend/app/erase_extra.py", "backend/app/data/switch_lines.json", "backend/app/data/feature_inventory.json", "backend/app/i18n_packs/_app_strings.json")}
+OWN_ACCOUNT["backend/app/cross_net.py"] += ("reels", "messenger")      # words of the other side's interface, never shown
 PENDING = {  # R81 part B, routed by vibeloop1 (vibeloop2 server message, vibeloop4 app text); remove a line when it's made generic
     "mobile/src/navigation/routes.ts",                  # vibeloop4: screenshot folder name 21-motion-reels
 }
@@ -51,6 +57,7 @@ def hits() -> dict[str, list[str]]:
                 if s.startswith(("//", "#", "*", "/*")): continue
                 for m in STR.finditer(ln):
                     v = m.group(2)
+                    if rel in OWN_ACCOUNT and {w.lower() for w in re.findall(r"\b(?:" + WORDS + r")\b", v, re.I)} <= set(OWN_ACCOUNT[rel]): continue
                     if rel in ONLY and {w.lower() for w in re.findall(r"\b(?:" + WORDS + r")\b", v, re.I)} <= {ONLY[rel][0].lower()}: continue
                     if not re.search(r"\s", v) and ("://" in v or re.fullmatch(r"[\w.-]+\.[a-z]{2,}(/\S*)?", v)): continue   # a URL or host in code (link allow-lists)
                     out.setdefault(rel, []).append(m.group(2)[:80])

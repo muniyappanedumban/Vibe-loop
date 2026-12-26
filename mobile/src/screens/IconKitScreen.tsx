@@ -19,7 +19,7 @@ export function IconKitScreen({ route }: any) {
   const item = sel ? ICONKIT[kit][sel - 1] : null;
   return (
     <View style={{ flex: 1, backgroundColor: kit === 'glow' ? C.bg : CC.bg }}>
-      <FlatList data={list} numColumns={6} keyExtractor={i => kit + i.id} initialNumToRender={72} windowSize={5} columnWrapperStyle={{ gap: 8, paddingHorizontal: vsp(18) }} contentContainerStyle={{ gap: 8, paddingBottom: vsp(140), width: '100%', maxWidth: 720, alignSelf: 'center' }}
+      <FlatList keyboardShouldPersistTaps="handled" data={list} numColumns={6} keyExtractor={i => kit + i.id} initialNumToRender={72} windowSize={5} columnWrapperStyle={{ gap: 8, paddingHorizontal: vsp(18) }} contentContainerStyle={{ gap: 8, paddingBottom: vsp(140), width: '100%', maxWidth: 720, alignSelf: 'center' }}
         ListHeaderComponent={<View style={{ paddingHorizontal: vsp(18), paddingTop: ins.top + 8 }}>
           <Header title={$t("app.screens.IconKitScreen.iconkit", "IconKit")} sub={`1000 original icons per module · ${list.length} shown`} />
           <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}><Chip label={$t("app.screens.IconKitScreen.glow_kit", "Glow kit")} active={kit === 'glow'} onPress={() => { setKit('glow'); setSel(null); }} /><Chip label={$t("app.screens.IconKitScreen.hush_kit", "Hush kit")} active={kit === 'hush'} onPress={() => { setKit('hush'); setSel(null); }} /></View>
@@ -32,7 +32,7 @@ export function IconKitScreen({ route }: any) {
   );
 }
 const s = liveSheet(() => StyleSheet.create({
-  search: { height: 46, borderRadius: 14, backgroundColor: C.surface, paddingHorizontal: vsp(14), marginBottom: 10, fontWeight: '600', borderWidth: 1, borderColor: C.line },
+  search: { height: 46, paddingVertical: 0, borderRadius: 14, backgroundColor: C.surface, paddingHorizontal: vsp(14), marginBottom: 10, fontWeight: '600', borderWidth: 1, borderColor: C.line },
   cell: { flex: 1, maxWidth: '16.66%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: C.surface, borderWidth: 1.5, borderColor: C.line },
   sheet: { position: 'absolute', left: 12, right: 12, bottom: 24, flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: C.surface, borderRadius: 24, padding: vsp(16), borderWidth: 1, borderColor: C.line },
 }));

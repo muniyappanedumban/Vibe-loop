@@ -209,7 +209,8 @@ def text_posts(db: Session, u: M.User, q: str, limit: int, where: tuple = ()) ->
     from .leaving import away_sql
     body = func.lower(M.Post.text)
     ok = (M.Post.hidden == False, M.Post.publish_at.is_(None), away_sql(M.Post.author_id, u.id), is_open(M.Post.author_id, u), *where)  # noqa: E712
-    cands = list(db.scalars(select(M.Post).where(*ok, has(body, q)).order_by(M.Post.at.desc()).limit(limit * 3)))
+    from .content_keywords import by_match, words_first
+    cands = list(db.scalars(select(M.Post).where(*ok, has(body, q)).order_by(M.Post.at.desc()).limit(limit * (8 if words_first(db) else 3))))      # a wider choice when the best match goes first
     if len(cands) < limit and len(q) >= 4 and has_trgm(db):      # too few: a word of the caption spelt nearly so
         db.execute(text("SET LOCAL pg_trgm.word_similarity_threshold = 0.5"))
         close = select(M.Post.id).where(*ok, body.bool_op("%>")(q), M.Post.id.not_in([p.id for p in cands])).limit(POOL)
@@ -217,7 +218,7 @@ def text_posts(db: Session, u: M.User, q: str, limit: int, where: tuple = ()) ->
     from .content_prefs import active, post_blocked
     prefs = active(db, u, "glow")
     circles, hid = _seen(db, u, cands)
-    return [p for p in cands if can_see(db, p, u, circles, hid) and not post_blocked(prefs, p)][:limit]
+    return by_match(db, [p for p in cands if can_see(db, p, u, circles, hid) and not post_blocked(prefs, p)], q)[:limit]      # keywordSignal (OFF): posts about these words first
 
 
 def loops(db: Session, u: M.User, q: str, limit: int) -> list[M.Loop]:

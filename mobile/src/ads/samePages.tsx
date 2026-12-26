@@ -10,7 +10,8 @@ import { t as $t } from '../lib/config';
 import { confirm } from '../lib/dialog';
 import { rupees } from '../lib/billPreview';
 import { audienceWords, canStart, few, result, siteCode, testable, toFix, type Pack, type Site, type Test } from '../lib/adSame';
-import { statusLabel, statusOf } from './model';
+import { sayText } from './adExtras';
+import { sayOf } from './adWords';
 import type { Campaign } from './api';
 
 const call = moduleCall('ads'); const K = 'app.ads.same.'; const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: 8 } as const;
@@ -94,7 +95,7 @@ function SiteCheck() {
 function Policy({ navigation }: Nav) {
   const q = useGet<Campaign[]>('/business/campaigns'), bad = toFix(q.d ?? []);
   return <Frame title={$t(K + 'policy', 'Ad rules and what to fix')} q={q}><Card style={gap}><Text style={T.h3}>{$t(K + 'not_ok', 'What isn’t allowed')}</Text>{[$t(K + 'p1', 'Nudity and sexual content are never allowed.'), $t(K + 'p2', 'Betting, gambling and online money games are never allowed.'), $t(K + 'p3', 'Ads for alcohol, dating and risky finance are shown to adults only, and our team decides on each one.')].map(x => <Text key={x} style={[T.body, { marginTop: 4 }]}>{x}</Text>)}</Card>
-    {bad.length ? bad.map(c => <Card key={c.id} style={gap} onPress={() => navigation.navigate('BusinessCampaign', { id: c.id })}><Row icon="flag" title={c.name} sub={`${statusLabel(statusOf(c)).replace(/^./, x => x.toUpperCase())}. ${c.reviewNote || $t(K + 'no_reason', 'Open it to see why.')}`} /></Card>) : <None text={$t(K + 'nothing_to_fix', 'No campaign needs a change.')} />}</Frame>;
+    {bad.length ? bad.map(c => <Card key={c.id} style={gap} onPress={() => navigation.navigate('BusinessCampaign', { id: c.id })}><Row icon="flag" title={c.name} sub={`${sayText(sayOf(c as any))}. ${c.reviewNote || $t(K + 'no_reason', 'Open it to see why.')}`} /></Card>) : <None text={$t(K + 'nothing_to_fix', 'No campaign needs a change.')} />}</Frame>;
 }
 function Archived({ navigation }: Nav) {
   const q = useGet<Campaign[]>('/business/campaigns/archived');

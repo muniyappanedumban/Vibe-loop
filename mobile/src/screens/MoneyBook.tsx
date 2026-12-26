@@ -1,5 +1,7 @@
 // My money (moneyBook, OFF; server: money_book.py): one private book for a person; with moneyTogether also a book for a family or a business, shared only with people who said yes.
 // What came in, what went out, bills to pay, limits, reports as files. No money moves here and no amount is suggested.
+import { useEditGuard } from '../lib/unsaved';
+import { useScreenKey } from '../lib/usePulled';
 import { SavingsGoals } from '../ads/nextPhase';
 import { vsp } from '../theme/tokens';
 import React, { useState } from 'react';
@@ -8,7 +10,7 @@ import { C, S, T } from '../theme/tokens';
 import { Bar, Btn, Card, Chip, Choices, Field, Header, LoadState, Row, Screen, Segmented, StatStrip, Tag, ToggleRow, useToast } from '../components/UI';
 import { t as $t, useSwitch } from '../lib/config';
 import { call, online } from '../lib/api';
-import { downloadFile } from '../lib/downloadPdf';
+import { useFiles } from '../components/useFiles';
 import { date, inr } from '../lib/locale';
 import { mediaUri } from '../lib/mediaUri';
 import { pickMany } from '../lib/media';
@@ -88,13 +90,14 @@ function RowLine({ x, book, decide, after }: { x: MoneyRow; book: BookInfo; deci
 }
 
 export function MoneyBook({ navigation, route }: any) {
+  useEditGuard(navigation, useScreenKey());   // 26 Dec: ask before leaving typed, unsaved text
   const id: string = route?.params?.id ?? 'me'; const on = useSwitch('moneyBook'); const { toast, show } = useToast(); const { busy, run } = useRun(show); const [span, setSpan] = useState<'day' | 'week' | 'month' | 'year'>('month'); const [at, setAt] = useState(today()); const [q, setQ] = useState(''); const [find, setFind] = useState(''); const [cat, setCat] = useState('');
   const [add, setAdd] = useState<'in' | 'out' | null>(null); const [files, setFiles] = useState(false); const [old, setOld] = useState<MoneyRow[]>([]); const [more, setMore] = useState(false); const query = `span=${span}&day=${at}${find ? `&q=${e(find)}` : ''}${cat ? `&category=${e(cat)}` : ''}`;
   const { d, load, state } = useLoad<BookPage | null>(() => (on && online() ? call<BookPage>('GET', `/me/money/${e(id)}?${query}`).then(r => { setOld([]); setMore(r.more); return r; }) : Promise.resolve(null)), [on, id, query]);
   const step = (n: number) => { const t = new Date(`${at}T00:00:00Z`); if (span === 'day') t.setUTCDate(t.getUTCDate() + n); else if (span === 'week') t.setUTCDate(t.getUTCDate() + 7 * n); else { t.setUTCDate(1); if (span === 'month') t.setUTCMonth(t.getUTCMonth() + n); else t.setUTCFullYear(t.getUTCFullYear() + n); } setAt(t.toISOString().slice(0, 10)); };
   const after = (words: string | null) => { setAdd(null); if (words) show(words); load(); }; const b = d?.book; const t = d?.totals; const rows = [...(d?.rows ?? []), ...old]; const title = !b || b.kind === 'person' ? $t('app.money.mine', 'My own book') : b.name;
   const older = () => run(async () => { const last = rows[rows.length - 1]; if (!last) return; const r = await call<BookPage>('GET', `/me/money/${e(id)}?${query}&before=${Number(last.number.slice(1))}`); setOld(o => [...o, ...r.rows]); setMore(r.more); });
-  const file = (by: string, format: string) => run(async () => show(await downloadFile(`/me/money/${e(id)}/file?${query}&by=${by}&format=${format}`, `money-${at}.${format}`)));
+  const saver = useFiles(show), file = (by: string, format: string) => saver.get(`/me/money/${e(id)}/file?${query}&by=${by}&format=${format}`, `money-${at}.${format}`);
   const fill = () => run(async () => { const r = await call<{ added: number }>('POST', `/me/money/${e(id)}/fill?month=${at.slice(0, 7)}`); show(r.added ? $t('app.money.filled', '{n} added').replace('{n}', String(r.added)) : $t('app.money.filled_none', 'Nothing new in this month')); await load(); });
   if (!on) return <Screen><Header title={$t('app.money.title', 'My money')} /><LoadState empty={$t('app.shop.part_off', 'This part is turned off.')} /></Screen>;
   const list = (name: string, xs: MoneyRow[]) => (xs.length ? <><Text style={head()}>{name}</Text><Card style={{ paddingVertical: vsp(4) }}>{xs.map(x => <RowLine key={x.id} x={x} book={b!} decide={d!.can.decide} after={after} />)}</Card></> : null);
@@ -112,11 +115,12 @@ export function MoneyBook({ navigation, route }: any) {
       {more ? <Btn small kind="ghost" title={$t('app.money.older', 'Show more')} disabled={busy} onPress={older} style={gap} /> : null}
       <Card style={{ ...gap, paddingVertical: vsp(4) }}>{b.kind === 'person' || b.storeId ? <Row icon="redo" title={b.kind === 'person' ? $t('app.money.fill', 'Bring in my finished orders of this month') : $t('app.money.fill_shop', 'Bring in what my store sold this month')} onPress={fill} /> : null}
         {d.can.bills || b.kind === 'business' && b.role === 'adds' ? <Row icon="archive" title={$t('app.money.bills', 'Bills and invoices')} sub={$t('app.money.bills_sub', 'Write them, see what is paid')} onPress={() => navigation.navigate('MoneyBills', { id: b.id })} /> : null}
-        <Row icon="download" title={$t('app.money.reports', 'Reports as a file')} onPress={() => setFiles(!files)} />{files ? <View style={{ gap: S.sm, paddingBottom: S.md }}>{[['rows', $t('app.money.f_rows', 'Every row')], ['category', $t('app.money.f_cat', 'By category')], ['month', $t('app.money.f_month', 'By month')], ...(b.kind === 'person' ? [] : [['person', $t('app.money.f_person', 'By person')]]), ...(b.departments.length ? [['department', $t('app.money.f_dep', 'By department')]] : [])].map(([k, n]) => <View key={k} style={[wrap, { alignItems: 'center' }]}><Text style={[T.body, { flex: 1 }]}>{n}</Text>{['pdf', 'xlsx', 'csv'].map(f => <Chip key={f} label={f === 'xlsx' ? 'Excel' : f.toUpperCase()} onPress={() => file(k, f)} />)}</View>)}</View> : null}
+        <Row icon="download" title={$t('app.money.reports', 'Reports as a file')} onPress={() => setFiles(!files)} />{files ? <View style={{ gap: S.sm, paddingBottom: S.md }}>{[['rows', $t('app.money.f_rows', 'Every row')], ['category', $t('app.money.f_cat', 'By category')], ['month', $t('app.money.f_month', 'By month')], ...(b.kind === 'person' ? [] : [['person', $t('app.money.f_person', 'By person')]]), ...(b.departments.length ? [['department', $t('app.money.f_dep', 'By department')]] : [])].map(([k, n]) => <View key={k} style={[wrap, { alignItems: 'center' }]}><Text style={[T.body, { flex: 1 }]}>{n}</Text>{['pdf', 'xlsx', 'csv'].map(f => <Chip key={f} label={f === 'xlsx' ? 'Excel' : f.toUpperCase()} onPress={() => file(k, f)} />)}</View>)}{saver.note}</View> : null}
         {d.can.decide ? <Row icon="gear" title={$t('app.money.set', 'Limits and settings')} onPress={() => navigation.navigate('MoneySetup', { id })} /> : null}{b.kind !== 'person' ? <Row icon="users" title={$t('app.money.members', 'People in this book')} onPress={() => navigation.navigate('MoneyPeople', { id })} /> : null}</Card></> : null}</Screen>{toast}</View>;
 }
 
 export function MoneySetup({ navigation, route }: any) {
+  useEditGuard(navigation, useScreenKey());   // 26 Dec: ask before leaving typed, unsaved text
   const id: string = route?.params?.id ?? 'me'; const { toast, show } = useToast(); const { busy, run } = useRun(show); const { d, load, state } = useLoad<BookPage>(() => call<BookPage>('GET', `/me/money/${e(id)}`), [id]); const stores = useLoad<{ id: string; name: string }[]>(() => call<{ items: { id: string; name: string; role: string }[] }>('GET', '/shop/mine').then(r => r.items.filter(s => s.role === 'owner')).catch(() => []), []);
   const [span, setSpan] = useState<Limit['span']>('month'); const [by, setBy] = useState<Limit['by']>('all'); const [of, setOf] = useState(''); const [amount, setAmount] = useState(''); const [word, setWord] = useState(''); const [way, setWay] = useState<'in' | 'out'>('out'); const [dep, setDep] = useState(''); const [close, setClose] = useState(''); const b = d?.book;
   const put = (body: object) => run(async () => { await call('PUT', `/me/money/${e(id)}`, body); await load(); }); const keep = (ls: Limit[]) => ls.map(({ id: i, span: s, by: y, of: o, amount: a }) => ({ id: i, span: s, by: y, of: o, amount: a }));
@@ -136,6 +140,7 @@ export function MoneySetup({ navigation, route }: any) {
 
 type Member = { id: string; name: string; handle: string; role: string; state: string; department: string; askOver: number | null };
 export function MoneyPeople({ navigation, route }: any) {
+  useEditGuard(navigation, useScreenKey());   // 26 Dec: ask before leaving typed, unsaved text
   const id: string = route?.params?.id; const { toast, show } = useToast(); const { busy, run } = useRun(show); const { d, load, state } = useLoad<{ members: Member[]; can: boolean }>(() => call('GET', `/me/money/${e(id)}/members`), [id]); const book = useLoad<BookPage>(() => call('GET', `/me/money/${e(id)}`), [id]);
   const [who, setWho] = useState(''); const [role, setRole] = useState<'manager' | 'adds' | 'sees'>('adds'); const [over, setOver] = useState(''); const [dep, setDep] = useState(''); const deps = book.d?.book.departments ?? []; const own = book.d?.book.role === 'owner';
   const save = (h: string) => run(async () => { const n = over.trim() ? (over.trim() === '0' ? 0 : toPaise(over)) : null; if (n === undefined) return show($t('app.money.need_amount', 'Type the amount'), 'err'); await call('PUT', `/me/money/${e(id)}/members/${e(h.trim().replace(/^@/, ''))}`, { role, department: dep, askOver: role === 'adds' ? n : null }); setWho(''); await load(); });

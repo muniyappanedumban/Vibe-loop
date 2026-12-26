@@ -19,7 +19,7 @@ const day = (ms: number) => new Date(ms).toLocaleDateString('en-IN', { timeZone:
 
 function useThing<D>(on: boolean, path: string) {
   const { toast, show } = useToast(); const [d, setD] = useState<D | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const last = useRef(path); last.current = path;
-  const load = useCallback(() => { if (on) call<D>('GET', path).then(x => { if (last.current === path) { setD(x); setErr(null); } }).catch(e => { if (last.current === path) setErr(failed(e)); }); }, [on, path]);
+  const load = useCallback(() => { setErr(null); if (on) call<D>('GET', path).then(x => { if (last.current === path) { setD(x); setErr(null); } }).catch(e => { if (last.current === path) setErr(failed(e)); }); }, [on, path]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
   const act = async (f: () => Promise<void>) => { if (busy) return; setBusy(true); try { await f(); } catch (e) { show(failed(e), 'err'); load(); } finally { setBusy(false); } };
   return { toast, show, d, setD, err, busy, load, act };

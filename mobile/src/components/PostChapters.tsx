@@ -3,7 +3,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
-import { Btn, Card, Field } from './UI';
+import { Btn, Card, Field, LoadState } from './UI';
+import { FieldRow } from './FieldRow';
 import { call } from '../lib/api';
 import { t as $t, useSwitch } from '../lib/config';
 
@@ -13,10 +14,12 @@ export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s
 const secs = (v: string) => { const m = v.trim().match(/^(\d{1,3}):([0-5]\d)$/); return m ? Number(m[1]) * 60 + Number(m[2]) : /^\d+$/.test(v.trim()) ? Number(v) : NaN; };
 
 export function PostChapters({ id, mine, video, onJump, show }: { id: string; mine: boolean; video: boolean; onJump?: (at: number) => void; show?: (m: string, k?: any) => void }) {
-  const on = useSwitch('studioChapters'); const auto = useSwitch('autoHighlights'); const [xs, setXs] = useState<Mark[] | null>(null);
+  const on = useSwitch('studioChapters'); const auto = useSwitch('autoHighlights'); const [xs, setXs] = useState<Mark[] | null>(null); const [bad, setBad] = useState<string | null>(null);
   const [edit, setEdit] = useState(false); const [draft, setDraft] = useState<{ at: string; name: string }[]>([]); const [busy, setBusy] = useState(false);
-  const load = useCallback(() => { if (on && video) call<{ items: Mark[] }>('GET', `/posts/${id}/chapters`).then(r => setXs(r.items)).catch(() => setXs([])); }, [on, video, id]);
-  useEffect(load, [load]);
+  // Not read = not shown: Save sends every chapter at once, so an empty list after an error would replace the real one.
+  const load = useCallback(() => { setBad(null); if (on && video) call<{ items: Mark[] }>('GET', `/posts/${id}/chapters`).then(r => setXs(r.items)).catch((e: any) => { if (e?.status !== 403 && e?.status !== 404) setBad(e?.message ?? w('fail', 'That did not work')); }); }, [on, video, id]);
+  useEffect(() => { setXs(null); setEdit(false); load(); }, [load]);
+  if (on && video && mine && !xs && bad) return <LoadState err={bad} onRetry={load} />;
   if (!on || !video || !xs || (!xs.length && !mine)) return null;
   const open = () => { setDraft(xs.map(x => ({ at: clock(x.at), name: x.name }))); setEdit(true); };
   const save = () => { const items = draft.map(d => ({ at: secs(d.at), name: d.name.trim() })).filter(d => isFinite(d.at) && d.name);
@@ -33,10 +36,10 @@ export function PostChapters({ id, mine, video, onJump, show }: { id: string; mi
         <Text style={[T.small, { color: C.violet, fontWeight: '700', minWidth: 44 }]}>{clock(x.at)}</Text><Text style={[T.body, { flex: 1 }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85}>{x.name}</Text></Pressable>)}
       {mine ? <Btn small kind="ghost" title={xs.length ? w('edit', 'Change chapters') : w('add', 'Add chapters')} onPress={open} /> : null}
     </> : <>
-      {draft.map((d, i) => <View key={i} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
+      {draft.map((d, i) => <FieldRow key={i}>
         <View style={{ width: 80 }}><Field label={w('at', 'At (m:ss)')} value={d.at} onChangeText={v => setDraft(x => x.map((y, j) => j === i ? { ...y, at: v } : y))} /></View>
         <View style={{ flex: 1 }}><Field label={w('name', 'Name')} value={d.name} maxLength={60} onChangeText={v => setDraft(x => x.map((y, j) => j === i ? { ...y, name: v } : y))} /></View>
-        <Btn small kind="ghost" icon="trash" title={w('remove', 'Remove')} onPress={() => setDraft(x => x.filter((_, j) => j !== i))} /></View>)}
+        <Btn small kind="ghost" icon="trash" title={w('remove', 'Remove')} onPress={() => setDraft(x => x.filter((_, j) => j !== i))} /></FieldRow>)}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
         <Btn small kind="ghost" icon="plus" title={w('one_more', 'One more')} disabled={draft.length >= 30} onPress={() => setDraft(x => [...x, { at: '', name: '' }])} />
         {auto ? <Btn small kind="ghost" title={w('find', 'RAJI: find them at scene changes')} disabled={busy} onPress={find} /> : null}

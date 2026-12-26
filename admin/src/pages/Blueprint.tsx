@@ -64,7 +64,7 @@ export function Blueprint() {
         {msg ? <p className="small" role="status">{msg}</p> : null}
         <BlueprintEditor spec={spec} onChange={setSpec} platform={platform} />
         <input placeholder="What changed (optional)" maxLength={200} value={note} onChange={e => setNote(e.target.value)} />
-        <details><summary className="small">As text (also title, description, theme, access, errors, minAppVersion)</summary><textarea aria-label="Layout JSON" rows={14} spellCheck={false} style={{ fontFamily: 'monospace' }} value={spec} onChange={e => setSpec(e.target.value)} /></details>
+        <details><summary className="small">As text, for developers</summary><textarea aria-label="Layout JSON" rows={14} spellCheck={false} style={{ fontFamily: 'monospace' }} value={spec} onChange={e => setSpec(e.target.value)} /></details>
         <PhonePreview spec={spec} platform={platform} />
         <div className="row">
           <button className="btn sm ghost" disabled={!okScreen} onClick={() => go(async () => { await api('/admin/blueprint/validate', { method: 'POST', body: body() }); return 'Layout is valid'; })}>Check</button>

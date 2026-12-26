@@ -16,8 +16,6 @@ from .perms import perm
 BASE["features"].setdefault("rajiSpendGuard", False); META["rajiSpendGuard"] = ("core", "vibeloop10", "high", ["rji"])   # per-task spending limit (owner via vibeloop4, 21 Dec)
 BASE["features"].setdefault("rajiPayHelp", False); META["rajiPayHelp"] = ("core", "vibeloop10", "high", ["rji"])
 router = APIRouter(tags=["rji"])
-STATE = {"pending": "waiting for the payment check", "paid": "confirmed by our payment check", "failed": "not completed",
-         "refunded": "refunded", "cancelled": "cancelled", "expired": "expired (no payment came)"}
 
 
 def _on(db: Session, u: M.User) -> None:
@@ -34,8 +32,8 @@ def _sure(ok: bool) -> None:
 def order(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
     from .routes_my_orders import my_order
-    o = my_order(oid, u, db); st = o.get("status")
-    return {"order": o, "say": f"Order {oid}: {STATE.get(st, st)}.", "raji": "reads only"}
+    o = my_order(oid, u, db)
+    return {"order": o, "say": f"Order {oid}: {o['title']}. {o['say']}", "raji": "reads only"}      # the payment page's own words (pay_words)
 
 
 class CancelIn(BaseModel): confirm: bool = False; why: str = Field("I changed my mind", min_length=3, max_length=200)

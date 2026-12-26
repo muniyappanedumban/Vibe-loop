@@ -67,7 +67,7 @@ export function MyPlans({ route }: any) {
           {n.private ? <Text style={T.small}>{$t("app.screens.MyPlans.private_hint", "Private. Open it to read.")}</Text> : n.body ? <Text selectable style={T.body} numberOfLines={6}>{n.body}</Text> : null}
           {n.url && !n.private ? <Text selectable style={T.small}>{n.url}</Text> : null}
           {n.tags?.length ? <Text style={T.small}>{n.tags.map(x => `#${x}`).join(' ')}</Text> : null}
-          {isMine(n, me) ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}><Btn small kind="ghost" title={$t("app.screens.MyPlans.open", "Open")} onPress={() => setEdit(n)} />
+          {isMine(n, me) ? <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: S.sm }}><Btn small kind="ghost" title={$t("app.screens.MyPlans.open", "Open")} onPress={() => setEdit(n)} />
             <Btn small kind="ghost" disabled={busy} title={n.pinned ? $t("app.screens.MyPlans.unpin", "Unpin") : $t("app.screens.MyPlans.pin", "Pin")} onPress={() => run('PATCH', `/me/notes/${me}/${n.id}`, { pinned: !n.pinned })} />{n.private ? null : <ShareWith shared={n.shared ?? []} path={`/me/notes/${me}/${n.id}`} run={run} busy={busy} />}{remove(n.id, () => run('DELETE', `/me/notes/${n.id}`))}</View>
             : <View style={{ gap: S.sm }}><View style={{ flexDirection: 'row' }}><Btn small kind="ghost" title={$t("app.screens.MyPlans.open", "Open")} onPress={() => setEdit(n)} /></View>{theirs(n, '/me/notes')}</View>}
         </Card>)}</Mo> : null}
@@ -82,7 +82,7 @@ export function MyPlans({ route }: any) {
           <Text style={[T.h3, t.done && { textDecorationLine: 'line-through' }]}>{t.title}</Text>
           {t.due ? <Text style={T.small}>{new Date(t.due).toLocaleDateString('en-IN', { day: 'numeric', month: 'long' })}</Text> : null}
           {t.remindAt && !t.done ? <Text style={T.small}>{$t("app.screens.MyPlans.reminder", "Reminder")}: {said(t.remindAt)}</Text> : null}
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}><Btn small kind={t.done ? 'ghost' : 'lime'} disabled={busy} title={t.done ? $t("app.screens.MyPlans.not_done", "Not done") : $t("app.screens.MyPlans.done", "Done")} onPress={() => run('PATCH', `/me/planner/tasks/${t.owner ?? me}/${t.id}`, { done: !t.done })} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: S.sm }}><Btn small kind={t.done ? 'ghost' : 'lime'} disabled={busy} title={t.done ? $t("app.screens.MyPlans.not_done", "Not done") : $t("app.screens.MyPlans.done", "Done")} onPress={() => run('PATCH', `/me/planner/tasks/${t.owner ?? me}/${t.id}`, { done: !t.done })} />
             {isMine(t, me) ? <ShareWith shared={t.shared ?? []} path={`/me/planner/tasks/${me}/${t.id}`} run={run} busy={busy} /> : null}{isMine(t, me) ? remove(t.id, () => run('DELETE', `/me/planner/tasks/${t.id}`)) : theirs(t, '/me/planner')}</View>
         </Card>) : null}
       </>}

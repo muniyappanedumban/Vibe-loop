@@ -18,7 +18,7 @@ def test_off_by_default(client, riya):
 def test_map_shows_places_and_layers(client, riya, admin, on):
     assert client.post("/admin/travel/places", headers=admin, json={**KOCHI, "places": KOCHI["places"] + STOPS["places"]}).status_code == 200
     m = client.get("/travel/map", headers=riya).json()
-    assert m["tiles"] is None and m["googleMap"] is False and m["googleLink"] is True     # no background chosen, no Google key entered
+    assert m["tiles"] is None and "googleMap" not in m and m["googleLink"] is True     # no background chosen; Google's own map was taken out (26 Dec), its link stays
     assert set(m["layers"]) == set(T.LAYERS) and any(c["area"] == "Testpur" and abs(c["lat"] - 9.96) < 0.2 and abs(c["lng"] - 76.24) < 0.05 for c in m["cities"])
     names = lambda layer: {p["name"] for p in client.get(f"/travel/map/places?lat=9.967&lng=76.24&layer={layer}", headers=riya).json()["places"]}
     assert {"Sunset View", "Tea Corner", "Testpur Metro"} <= names("places")      # "Getting there" already lists stations
@@ -38,7 +38,7 @@ def test_each_layer_has_its_own_switch(client, riya, admin, on):
 
 def test_paid_audience_and_own_switch(client, riya, admin, on):
     r = client.put("/admin/travel/audience", headers=admin, json={"key": "travelMap", "who": "paid"})
-    assert r.status_code == 200 and r.json()["audience"]["travelMap"] == "paid" and r.json()["googleKeySet"] is False
+    assert r.status_code == 200 and r.json()["audience"]["travelMap"] == "paid"
     assert client.put("/admin/travel/audience", headers=admin, json={"key": "travelStays", "who": "paid"}).status_code == 422
     assert client.put("/admin/travel/audience", headers=admin, json={"key": "travelMap", "who": "friends"}).status_code == 422
     r = client.get("/travel/map", headers=riya); assert r.status_code == 403 and "paid plan" in r.json()["detail"]      # riya has no plan
@@ -48,9 +48,10 @@ def test_paid_audience_and_own_switch(client, riya, admin, on):
     assert client.get("/travel/map", headers=riya).status_code == 403 and client.get("/travel/map?side=hush", headers=riya).status_code == 200
 
 
-def test_parts_with_no_screen_yet_are_marked_and_not_offered(client, riya, admin, on):
-    rows = {r["key"]: r["built"] for r in client.get("/admin/travel", headers=admin).json()["switches"]}
-    assert {k for k, b in rows.items() if not b} == T.NOT_BUILT == {"travelGoogleMap"}
+def test_parts_with_no_screen_yet_are_marked_and_not_offered(client, riya, admin, on, monkeypatch):
+    rows = lambda: {r["key"]: r["built"] for r in client.get("/admin/travel", headers=admin).json()["switches"]}      # noqa: E731
+    assert all(rows().values()) and T.NOT_BUILT == set() and "travelGoogleMap" not in rows()      # every part has its screen
+    monkeypatch.setattr(T, "NOT_BUILT", {"travelMetro"}); assert {k for k, b in rows().items() if not b} == {"travelMetro"}
     mine = {x["key"] for x in client.get("/travel/me", headers=riya).json()["glow"]}
     assert "travelMap" in mine and not (mine & T.NOT_BUILT)
 

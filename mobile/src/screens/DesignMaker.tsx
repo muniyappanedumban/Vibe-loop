@@ -3,10 +3,10 @@
 // the server, which keeps nothing. One finished design counts once (free ones a day, then the admin's price: asked before paying).
 import { Ev } from '../lib/motionEvent';
 import { t as $t, useSwitch } from '../lib/config';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Platform, View, Text, useWindowDimensions } from 'react-native';
 import { C, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Field, Chip, useToast } from '../components/UI';
+import { Screen, Header, Card, Btn, Field, Chip, LoadState, useToast } from '../components/UI';
 import { call, online } from '../lib/api';
 import { pickMedia } from '../lib/media';
 import { savePng, saveFile } from '../lib/savePng';
@@ -15,7 +15,8 @@ import { DesignSheet, SheetRef } from '../components/DesignSheet';
 import { DesignKind, KINDS, KIND_ORDER, LOOKS, layout, lookOf, pixels, ready, fileName } from '../lib/designKinds';
 import { LSet, Template, drawTemplate, templateFile, templatePixels, templateReady } from '../lib/designLibrary';
 import { TemplatePicker } from '../components/TemplatePicker';
-import { MakerState, leftLine, canMake, PriceAsk, newIdem, askFrom, canPay, askLine } from '../lib/maker';
+import { useMaker } from '../lib/useMaker';
+import { leftLine, canMake, PriceAsk, newIdem, askFrom, canPay, askLine } from '../lib/maker';
 import { rupeeText } from '../lib/applyFee';
 
 type SizeKey = 'post' | 'story' | 'square' | 'cover';
@@ -24,11 +25,10 @@ const SIZE_NAMES: [SizeKey | '', string][] = [['', 'As designed'], ['post', 'Pos
 const K = 'app.screens.DesignMaker.';
 export function DesignMaker({ route, navigation }: any) {
   const two = useSwitch('sideBySide'), order = KIND_ORDER.filter(x => x !== 'compare' || two); const start: DesignKind = order.includes(route?.params?.kind) ? route.params.kind : 'resume';
-  const [st, setSt] = useState<MakerState | null | undefined>(undefined); const [kind, setKind] = useState<DesignKind>(start); const [look, setLook] = useState<string>(route?.params?.template?.t?.look ?? 'sky');
+  const { st, setSt, no: noSt, read: readSt } = useMaker(); const [kind, setKind] = useState<DesignKind>(start); const [look, setLook] = useState<string>(route?.params?.template?.t?.look ?? 'sky');
   const [v, setV] = useState<Record<string, string>>(route?.params?.values ?? {}); const [photo, setPhoto] = useState<string | null>(null);
   const [busy, setBusy] = useState(false); const [ask, setAsk] = useState<PriceAsk | null>(null); const { toast, show } = useToast(); const { width } = useWindowDimensions();
   const sheet = useRef<SheetRef>(null); const idem = useRef(newIdem()); const counted = useRef(false); const want = useRef<'png' | 'pdf'>('png');
-  useEffect(() => { call<MakerState>('GET', '/maker').then(setSt).catch(() => setSt(null)); }, []);
   const [tpl, setTpl] = useState<{ t: Template; set: LSet } | null>(route?.params?.template?.t?.ops && route.params.template.set ? route.params.template : null); const [browse, setBrowse] = useState(!!route?.params?.find);      // a ready-made design (designLibrary); null = the four plain kinds
   const k = tpl ? tpl.set : KINDS[kind]; const part = tpl ? tpl.t.set : kind; const mine = st?.design;
   const ops = useMemo(() => (tpl ? drawTemplate(tpl.t, tpl.set, v, lookOf(look), !Object.values(v).some(x => x?.trim())) : layout(kind, v, lookOf(look))), [tpl, kind, v, look]);
@@ -60,7 +60,7 @@ export function DesignMaker({ route, navigation }: any) {
       else show(e?.message ?? 'Not saved. Please try again.', 'err');
     } finally { setBusy(false); }
   };
-  if (st === undefined) return <Screen><Header title={$t(K + 'title', 'Design maker')} /></Screen>;
+  if (st === undefined || noSt) return <Screen><Header title={$t(K + 'title', 'Design maker')} /><LoadState loading={!noSt} err={noSt} onRetry={readSt} /></Screen>;
   if (!mine?.on) return <Screen><Header title={$t(K + 'title', 'Design maker')} /><Text style={T.small}>{$t(K + 'off', "The design maker isn't available right now.")}</Text></Screen>;
   const shown = Math.min(width - S.lg * 2, 420); const may = counted.current || canMake(mine);
   if (browse) return <Screen><Header title={$t(K + 'lib_title', 'Ready-made designs')} sub={$t(K + 'lib_sub', 'Tap one, then put in your own words.')} onBack={() => setBrowse(false)} /><TemplatePicker first={route?.params?.find} onPick={pickTpl} /></Screen>;

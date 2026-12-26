@@ -11,7 +11,7 @@ import { usePulled } from '../lib/usePulled';
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, ActivityIndicator, ScrollView } from 'react-native';
 import { C, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Row, Section, Segmented, StatStrip, useToast } from '../components/UI';
+import { Screen, Header, Card, Btn, Chip, LoadError, Row, Section, Segmented, StatStrip, useToast } from '../components/UI';
 import { call, useSession } from '../lib/api';
 import { ago } from '../lib/util';
 import { useMoney } from './Money2';
@@ -19,6 +19,7 @@ import { useSkyline } from '../theme/skylineHooks';
 import { SkylinePills } from '../components/SkylinePills';
 import { useAdsEntry } from '../ads/section';
 import { IncomeSources, useIncome } from '../components/IncomeSources';
+import { MonthButtons, monthName } from '../components/MonthFiles';
 import { skyHero } from '../theme/skylineTheme';
 // R190 Skyline ON: the cash-out card takes the Skyline hero colour (white text keeps 4.5:1); OFF ('' back) = the dark card as before.
 const skyFill = () => skyHero(['', ''])[0] || null;
@@ -149,7 +150,7 @@ function Activity() {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingBottom: vsp(8) }}>
         {['', 'tip', 'gift', 'membership', 'digital', 'refund', 'payout', 'adjustment'].map(k => <Chip key={k || 'all'} label={k ? KIND_LABEL[k] : 'All'} active={kind === k} onPress={() => setKind(k)} />)}
       </ScrollView>
-      {err ? <Text style={{ color: C.danger }}>{err}</Text> : null}
+      {err ? <LoadError msg={err} onRetry={() => load(items.length ? next : null)} /> : null}
       {items.map(e => (
         <Card key={e.id} style={{ marginBottom: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -171,20 +172,20 @@ function Activity() {
 
 function StatementView() {
   const [month, setMonth] = useState(thisMonth()); const [s, setS] = useState<Statement | null>(null);
-  const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null); const [n, setN] = useState(0); const { toast, show } = useToast(); const papers = useSwitch('invoicePdf');
   useEffect(() => {
-    let live = true; setBusy(true); setErr(null);
-    call<Statement>('GET', `/me/earnings/statement?month=${month}`).then(r => live && setS(r)).catch(e => live && setErr(e?.message ?? 'Could not load the statement')).finally(() => live && setBusy(false));
+    let live = true; setBusy(true); setErr(null); setS(null);      // never last month's numbers under this month's name
+    call<Statement>('GET', `/me/earnings/statement?month=${month}`).then(r => live && setS(r)).catch(e => live && setErr(e?.message ?? $t('app.screens.Earn.no_statement', 'Could not load the statement'))).finally(() => live && setBusy(false));
     return () => { live = false; };
-  }, [month]);
+  }, [month, n]);
   return (
     <View style={{ marginTop: S.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Btn small kind="ghost" title="‹ Prev" onPress={() => setMonth(shiftMonth(month, -1))} />
-        <Text style={{ fontWeight: '800', color: C.ink, fontSize: vfs(16) }}>{month}</Text>
+        <Btn small kind="ghost" title={$t('app.screens.Earn.prev', '‹ Prev')} onPress={() => setMonth(shiftMonth(month, -1))} />
+        <Text style={{ flexShrink: 1, textAlign: 'center', fontWeight: '800', color: C.ink, fontSize: vfs(16) }}>{monthName(month)}</Text>
         <Btn small kind="ghost" title={$t("app.screens.Earn.next", "Next ›")} disabled={month >= thisMonth()} onPress={() => setMonth(shiftMonth(month, 1))} />
       </View>
-      {err ? <Text style={{ color: C.danger, marginTop: 8 }}>{err}</Text> : null}
+      {err ? <LoadError msg={err} onRetry={() => setN(n + 1)} style={{ marginTop: 8 }} /> : null}
       {busy && !s ? <ListLoading style={{ marginTop: 20 }} /> : null}
       {s ? (<>
         <StatStrip style={{ marginTop: S.md }} items={[{ label: 'Opening', value: paise(s.opening), money: true }, { label: 'Gross', value: paise(s.gross), money: true },
@@ -192,7 +193,8 @@ function StatementView() {
         <Card style={{ marginTop: S.md }}>{Object.keys(s.totalsByKind).length ? Object.entries(s.totalsByKind).map(([k, v]) => <Row key={k} icon={KIND_ICON[k] ?? 'cash'} title={KIND_LABEL[k] ?? k} right={<Text style={{ fontWeight: '700', color: C.ink }}>{paise(v)}</Text>} />)
           : <Text style={T.small}>{$t("app.screens.Earn.no_activity_this_month", "No activity this month.")}</Text>}</Card>
         <Text style={[T.small, { marginTop: 8 }]}>{s.lines.length} {$t("app.screens.Earn.line", "line")}{s.lines.length === 1 ? '' : 's'} · {s.note}</Text>
-      </>) : null}
+        {papers ? <MonthButtons key={month} month={month} path={(m, end) => `/me/earnings/statement?month=${m}&format=${end}`} name="loopvib-earnings" show={show} /> : null}
+      </>) : null}{toast}
     </View>
   );
 }

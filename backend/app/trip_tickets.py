@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from . import models as M
 from . import travel as T
 from .db import get_db
+from .kvutil import kv_lock
 from .security import current_user
 
 KEY, NS, MAX_TIX, MAX_PEOPLE = "travelTickets", "triptix", 200, 20
@@ -30,8 +31,8 @@ class Person(BaseModel): name: str = Field(min_length=1, max_length=60); age: in
 class PeopleIn(BaseModel): people: list[Person] = Field(max_length=MAX_PEOPLE)
 
 
-def _load(db: Session, uid: str) -> dict:
-    r = db.get(M.KV, (NS, uid)); v = r.value if r and isinstance(r.value, dict) else {}
+def _load(db: Session, uid: str, change: bool = False) -> dict:      # change: the row is held, so two changes at the same moment both stay
+    r = kv_lock(db, NS, uid) if change else db.get(M.KV, (NS, uid)); v = r.value if r and isinstance(r.value, dict) else {}
     return {"tickets": [t for t in v.get("tickets", []) if isinstance(t, dict)], "people": [p for p in v.get("people", []) if isinstance(p, dict)]}
 
 def _save(db: Session, uid: str, v: dict): db.merge(M.KV(ns=NS, key=uid, value=v)); db.commit()
@@ -52,22 +53,22 @@ def tickets(side: T.Side = "glow", u: M.User = Depends(current_user), db: Sessio
 
 @router.post("/travel/tickets")
 def add(b: TicketIn, side: T.Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _need(db, u, side); v = _load(db, u.id)
+    _need(db, u, side); v = _load(db, u.id, change=True)
     if len(v["tickets"]) >= MAX_TIX: raise HTTPException(409, f"You keep {MAX_TIX} tickets already. Remove old ones first.")
     v["tickets"].append({"id": M.nid("tix"), **b.model_dump(), "at": M.now_ms()}); _save(db, u.id, v); return _view(v)
 
 @router.put("/travel/tickets/people")
 def people(b: PeopleIn, side: T.Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _need(db, u, side); v = _load(db, u.id); v["people"] = [p.model_dump() for p in b.people]; _save(db, u.id, v); return _view(v)
+    _need(db, u, side); v = _load(db, u.id, change=True); v["people"] = [p.model_dump() for p in b.people]; _save(db, u.id, v); return _view(v)
 
 @router.put("/travel/tickets/{tid}")
 def change(tid: str, b: TicketIn, side: T.Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _need(db, u, side); v = _load(db, u.id); t = next((t for t in v["tickets"] if t.get("id") == tid), None)
+    _need(db, u, side); v = _load(db, u.id, change=True); t = next((t for t in v["tickets"] if t.get("id") == tid), None)
     if t is None: raise HTTPException(404, "Not found")
     t.update(b.model_dump()); _save(db, u.id, v); return _view(v)
 
 @router.delete("/travel/tickets/{tid}")
 def remove(tid: str, side: T.Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _need(db, u, side); v = _load(db, u.id); n = len(v["tickets"]); v["tickets"] = [t for t in v["tickets"] if t.get("id") != tid]
+    _need(db, u, side); v = _load(db, u.id, change=True); n = len(v["tickets"]); v["tickets"] = [t for t in v["tickets"] if t.get("id") != tid]
     if len(v["tickets"]) == n: raise HTTPException(404, "Not found")
     _save(db, u.id, v); return _view(v)

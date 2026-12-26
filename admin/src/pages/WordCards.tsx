@@ -3,6 +3,7 @@
    GET/PUT /admin/word-cards. Needs content.read (view) / content.write (change). */
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
+import { SwitchHere } from '../TurnOn';
 import { api, useApi } from '../api';
 
 type WCard = { word: string; lang: string; other: string; otherLang: string; note: string; checkedBy: string };
@@ -19,7 +20,7 @@ export function WordCardsPage() {
     setBusy(true); setMsg(null);
     try { await api('/admin/word-cards', { method: 'PUT', body: { items } }); setMsg('Saved successfully.'); r.reload(); } catch (e: any) { setMsg(e?.message ?? 'Not saved'); } finally { setBusy(false); }
   };
-  return <Card title="Word cards" extra={<span className="muted small">People see them on Tongue Swap while the switch wordCards is on</span>}>
+  return <Card title="Word cards"><p className="muted small">People see these cards on Tongue Swap.</p> <SwitchHere k={'wordCards'} />
     <Gate rs={[r]}>{() => <>
       <table><thead><tr><th>Word</th><th>Language</th><th>Other word</th><th>Language</th><th>Note</th><th>Checked by</th><th /></tr></thead><tbody>
         {items.map((c, i) => <tr key={i}>

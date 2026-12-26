@@ -3,6 +3,7 @@ import { noted } from '../noted';
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { Off, SwitchHere } from '../TurnOn';
 
 type L = { en: string; ta: string; hi: string };
 type H = { days: number[]; from: string; to: string };
@@ -18,7 +19,7 @@ export function ModuleRules() {
   const { Card } = KIT; const q = useApi<{ items: Record<string, RuleItem> }>('/admin/module-rules');
   const [now, setNow] = useState<Record<string, RuleItem> | null>(null), [open, setOpen] = useState(''), [add, setAdd] = useState(''), [busy, setBusy] = useState(false), [msg, setMsg] = useState<string | null>(null), [hrs, setHrs] = useState('');
   useEffect(() => { if (q.data) setNow(q.data.items); }, [q.data]);
-  if (q.error) return <Card title="Rules, names and hours"><p className="muted">{q.error}</p></Card>;
+  if (q.error) return <Card title="Rules, names and hours"><Off r={q} /></Card>;
   if (!q.data || !now) return <Card title="Rules, names and hours"><p className="muted">Loading…</p></Card>;
   const set = (k: string, f: (x: RuleItem) => RuleItem) => setNow(n => ({ ...n!, [k]: f(n![k]) }));
   const it = open ? now[open] : null;
@@ -30,7 +31,7 @@ export function ModuleRules() {
     catch (e) { setMsg(`Not saved: ${(e as Error).message}`); q.reload(); } finally { setBusy(false); }
   };
   return <Card title="Rules, names and hours">
-    <p className="muted">For a module (shop, lift, hush, glow, food, parcel, travel, home, ads) or a section (Screen.section, the same ids as Sections). Names and rules in English, Tamil and Hindi; an icon name from the app's icon set; open hours in India time (none = always open; safety sections are never closed). Prices come from the price book codes, read only. Works only while the switch moduleRules is on.</p>
+    <p className="muted">For a module (shop, lift, hush, glow, food, parcel, travel, home, ads) or a section (Screen.section, the same ids as Sections). Names and rules in English, Tamil and Hindi; an icon name from the app's icon set; open hours in India time (none = always open; safety sections are never closed). Prices come from the price book codes, read only.</p> <SwitchHere k={'moduleRules'} />
     {msg ? <p className="muted" role="status">{msg}</p> : null}
     <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>{Object.keys(now).sort().map(k => <button key={k} className={'btn sm' + (k === open ? '' : ' ghost')} onClick={() => { setOpen(k); setHrs(hoursText(now[k].hours)); }}>{now[k].name.en || k}</button>)}</div>
     <div className="row" style={{ gap: 8, marginTop: 8 }}><input aria-label="New module or section" placeholder="shop or ShopHome.near" value={add} onChange={e => setAdd(e.target.value.trim())} />
@@ -45,6 +46,6 @@ export function ModuleRules() {
       <label style={{ display: 'block' }}>Price book codes or lift:bike, lift:auto, lift:car, lift:way, lift:parcel (comma separated) <input value={it.prices.join(', ')} onChange={e => set(open, x => ({ ...x, prices: e.target.value.split(',').map(s => s.trim()).filter(Boolean).slice(0, 12) }))} /></label>
       <button className="btn sm ghost" onClick={() => { const { [open]: _gone, ...rest } = now; setNow(rest); setOpen(''); }}>Remove {open}</button></div> : null}
     <div className="row" style={{ gap: 8, marginTop: 12 }}><button className="btn" disabled={busy || JSON.stringify(now) === JSON.stringify(q.data.items)} onClick={save}>{busy ? 'Saving…' : 'Save'}</button>
-      <button className="btn ghost" disabled={busy} onClick={() => { setNow(q.data!.items); setMsg(null); }}>Undo changes</button></div>
+      <button className="btn ghost" disabled={busy || JSON.stringify(now) === JSON.stringify(q.data.items)} onClick={() => { setNow(q.data!.items); setMsg(null); }}>Undo changes</button></div>
   </Card>;
 }

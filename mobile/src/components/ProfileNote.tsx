@@ -17,7 +17,7 @@ export function ProfileNote({ uid, own }: { uid: string; own?: boolean }) {
   const drop = () => call('DELETE', '/me/profile-note').then(() => { setN(null); setEdit(false); }).catch(e => setErr(e.message));
   if (own && edit) return <View style={{ marginTop: S.sm, gap: vsp(6) }}>
     <TextInput value={txt} onChangeText={setTxt} maxLength={60} placeholder="Share a thought for 24 hours" accessibilityLabel="Your note" style={{ borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: S.sm, paddingVertical: vsp(8), fontSize: vfs(14), color: C.ink }} />
-    <View style={{ flexDirection: 'row', gap: vsp(6), flexWrap: 'wrap' }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: vsp(6), flexWrap: 'wrap' }}>
       <Chip label="Everyone" active={aud === 'everyone'} onPress={() => setAud('everyone')} /><Chip label="Inner Circle" active={aud === 'close'} onPress={() => setAud('close')} />
       <Btn small title="Share" disabled={!txt.trim()} onPress={save} />{n ? <Btn small kind="ghost" title="Remove" onPress={drop} /> : null}<Btn small kind="ghost" title="Cancel" onPress={() => setEdit(false)} /></View>
     {err ? <Text style={{ color: C.danger, fontSize: vfs(12) }}>{err}</Text> : null}</View>;

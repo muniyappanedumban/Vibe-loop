@@ -136,7 +136,7 @@ def overview(days: int = Query(7, ge=1, le=90), a: M.User = Depends(ANA), db: Se
            "playbackStartMsAvg": round(ev.get("startupMsTotal", 0) / plays) if plays else None, "rebuffersPerPlay": round(ev.get("rebuffers", 0) / plays, 3) if plays else None}
     return {"days": days, "people": people, "modules": modules, "content": content, "messaging": messaging, "calls": calls, "support": support, "push": push,
             "money": {"subscriptionRevenueByDay": dict(sorted(rev.items())), "serviceRevenueByDay": dict(sorted(srev.items())), "serviceOrders": len(svc)}, "storage": storage, "database": {"probeMs": probe, "connections": conns}, "app": app,
-            "notes": {"privacy": f"Counts only; groups under {K_MIN} people are folded.", "notMeasuredHere": "Host CPU/memory/disk and AI costs come from CloudWatch / the AI provider when configured."}}
+            "notes": {"privacy": f"Counts only; groups under {K_MIN} people are folded.", "notMeasuredHere": "How busy the server is and what the AI costs are not measured here."}}
 
 
 

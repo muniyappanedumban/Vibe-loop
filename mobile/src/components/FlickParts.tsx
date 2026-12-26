@@ -14,6 +14,7 @@ import { MoModal } from '../lib/motion';
 import { call, online } from '../lib/api';
 import { C, S, T } from '../theme/tokens';
 import { Icon } from './Icon';
+import { LoadState } from './UI';
 import { useFlickRate } from './FlickMore';
 
 import { nextChipRate, playRate, rateLabel } from '../lib/flickRate';
@@ -92,7 +93,7 @@ export function FlickSound({ postId, has, navigation, children }: { postId: stri
     {open ? <MoModal visible transparent animationType="slide" onRequestClose={() => setOpen(false)}>
       <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' }} onPress={() => setOpen(false)} accessibilityRole="button" accessibilityLabel={$t("app.components.FlickParts.close", "Close")} />
       <View style={{ maxHeight: '60%', backgroundColor: C.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: S.md }}>
-        {err ? <Text style={T.small}>{err}</Text> : !d ? <ActivityIndicator color={C.violet} /> : <>
+        {err ? <LoadState err={err} onRetry={go} /> : !d ? <ActivityIndicator color={C.violet} /> : <>
           <Text style={T.h3}>{d.sound.title}</Text><Text style={T.small}>{d.sound.artist}{d.sound.uses ? ` · ${d.sound.uses} ${$t("app.components.FlickParts.uses", "uses")}` : ''}</Text>
           <ScrollView style={{ marginTop: S.sm }}>{d.posts.map((x: any) => <Pressable key={x.id} onPress={() => { setOpen(false); navigation.navigate('Comments', { id: x.id }); }} accessibilityRole="button" style={{ paddingVertical: vsp(8), borderBottomWidth: 1, borderColor: C.line }}><Text style={T.body} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{x.text || $t("app.components.FlickParts.untitled", "A Drop")}</Text></Pressable>)}</ScrollView>
         </>}

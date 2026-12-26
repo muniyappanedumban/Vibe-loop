@@ -9,3 +9,8 @@ export function useFirstTime(key: string, show: boolean): boolean {
     return () => { live = false; }; }, [key, show]);
   return first && show;
 }
+
+/** UX lane 1 What's new: the newest change this person saw, on this phone (per account). A phone that can't remember shows them as new again. */
+const seenKey = (who: string | null | undefined) => `vl.whatsNew.seen.${who || '-'}`;
+export const whatsNewSeen = async (who: string | null | undefined): Promise<number> => Number(await AsyncStorage.getItem(seenKey(who)).catch(() => null)) || 0;
+export const markWhatsNewSeen = (who: string | null | undefined, at: number) => { if (at > 0) AsyncStorage.setItem(seenKey(who), String(at)).catch(() => {}); };

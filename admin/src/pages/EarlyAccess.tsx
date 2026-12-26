@@ -1,6 +1,7 @@
 /* L1415 creator early access (early_access.py; switch earlyAccess in the feature centre, OFF). Price and the longest window are set here. */
 import { useState } from 'react';
 import { KIT } from '../App';
+import { SwitchHere } from '../TurnOn';
 import { api, useApi } from '../api';
 
 type S = { pricePaise: number | null; maxHours: number };
@@ -16,7 +17,7 @@ export function EarlyAccess() {
       try { await api('/admin/early-access/settings', { method: 'PUT', body: { pricePaise: p, maxHours: h } }); setE({}); setMsg('Saved successfully.'); r.reload(); }
       catch (err) { setMsg((err as Error).message); } finally { setBusy(false); } };
     return <Card title="Creator early access">
-      <p className="small">Creators can open a Drop to paying fans first; everyone else sees a locked card until the window ends. Turn it on or off with the switch "Creator early access" (earlyAccess) in the feature centre. With no price, nobody can sell it.</p>
+      <p className="small">Creators can open a Drop to paying fans first; everyone else sees a locked card until the window ends. With no price, nobody can sell it.</p> <SwitchHere k={'earlyAccess'} />
       <div className="fgrid mt">
         <label><small>Price for a fan (₹, empty = not for sale)</small><input inputMode="decimal" value={rupees} onChange={ev => setE({ ...e, rupees: ev.target.value })} /></label>
         <label><small>Longest early window a creator may set (hours, 1–720)</small><input inputMode="numeric" value={hours} onChange={ev => setE({ ...e, hours: ev.target.value })} /></label></div>

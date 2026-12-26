@@ -2,7 +2,9 @@
    waiting to be connected. Switches stay on the Switch desk; prices stay on the Prices page (section "sites"). Nothing here charges anyone. */
 import { useState } from 'react';
 import { KIT } from '../App';
+import { SwitchHere } from '../TurnOn';
 import { api, useApi } from '../api';
+import { codeWord } from '../plainWords';
 
 type Row = { id: string; owner: string; kind: string; title: string; slug: string; published: boolean; hidden: boolean; created: number; paid: string[] };
 type List = { sites: Row[]; settings: { free: string[]; max: number }; formats: Record<string, string> };
@@ -18,7 +20,8 @@ export function SitesDesk() {
   const run = async (p: Promise<unknown>, ok: string) => { try { await p; setMsg(ok); r.reload(); } catch (e) { setMsg('Error: ' + (e as Error).message); } };
   return <>
     <Card title="LoopVib Sites">
-      <p className="note">Resume websites, business sites, link pages, visiting cards and staff or event ID cards. Each part has its own switch, OFF until you turn it on: {SW.map(k => <a key={k} href={'#/switchdesk?q=' + k}> {k}</a>)}. Download prices are on the <a href="#/prices">Prices</a> page, section "sites".</p>
+      <p className="note">Resume websites, business sites, link pages, visiting cards and staff or event ID cards. What a download costs is on the page <a href="#/workpricing">All prices</a>, under “sites”.</p>
+      <SwitchHere k={SW} />
       {msg ? <p className="note">{msg}</p> : null}
       <h3>Downloads and limits</h3>
       <p className="note">A format ticked here is free for everyone; the rest open only after payment at the price you set.</p>
@@ -28,17 +31,17 @@ export function SitesDesk() {
     </Card>
     <Card title="Sites people made">
       <Search v={q} set={setQ} ph="Name or link name" />
-      {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : null}
+      {r.error ? <ApiErr msg={r.error} off={r.off} retry={r.reload} /> : null}
       <table><thead><tr><th>Name</th><th>Kind</th><th>Link</th><th>State</th><th>Paid</th><th></th></tr></thead><tbody>
-        {(r.data?.sites ?? []).map(x => <tr key={x.id}><td>{x.title}</td><td>{x.kind}</td><td>/s/{x.slug}</td>
+        {(r.data?.sites ?? []).map(x => <tr key={x.id}><td>{x.title}</td><td>{codeWord(x.kind)}</td><td>/s/{x.slug}</td>
           <td>{x.hidden ? <Pill tone="red">hidden</Pill> : x.published ? <Pill tone="mint">published</Pill> : <Pill tone="gray">draft</Pill>}</td><td>{x.paid.join(', ') || '—'}</td>
           <td><button className="btn sm" onClick={() => run(api(`/admin/sites/${x.id}/hide?hide=${!x.hidden}`, { method: 'PUT' }), x.hidden ? 'Shown again' : 'Hidden')}>{x.hidden ? 'Show' : 'Hide'}</button></td></tr>)}
       </tbody></table>
       {r.data && !r.data.sites.length ? <p className="muted">No sites yet.</p> : null}
     </Card>
     <Card title="Custom domains">
-      <p className="note">A domain shows "verified" when its owner's token was found over HTTPS. Connecting it to the server is done by staff; nothing is pointed automatically.</p>
-      {d.error ? <ApiErr msg={d.error} retry={d.reload} /> : null}
+      <p className="note">A web address shows “verified” when its owner has proved it is theirs. Staff then connect it by hand.</p>
+      {d.error ? <ApiErr msg={d.error} off={d.off} retry={d.reload} /> : null}
       <table><thead><tr><th>Domain</th><th>Site</th><th>State</th></tr></thead><tbody>
         {(d.data?.domains ?? []).map(x => <tr key={x.domain}><td>{x.domain}</td><td>/s/{x.slug}</td><td>{x.state === 'verified' ? <Pill tone="mint">verified</Pill> : <Pill tone="gray">waiting</Pill>}</td></tr>)}
       </tbody></table>

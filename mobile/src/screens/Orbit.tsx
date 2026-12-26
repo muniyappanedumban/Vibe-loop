@@ -14,7 +14,7 @@ import { View, Text, Pressable, ActivityIndicator } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import * as Location from 'expo-location';
 import { C, R, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Avatar, Tag, ToggleRow, useToast } from '../components/UI';
+import { Screen, Header, Card, Btn, Chip, Avatar, LoadError, Tag, ToggleRow, useToast } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { MapPreview } from '../components/LocationPicker';
 import { call, online } from '../lib/api';
@@ -58,7 +58,7 @@ export function Orbit({ navigation }: any) {
 
   const load = useCallback(() => {
     if (!online()) { setErr('Sign in to use Orbit Map.'); return; }
-    call<Status>('GET', '/orbit/status').then(d => { setSt(d); setErr(''); setTtl(t => t ?? d.ttlOptionsMin[1] ?? d.ttlOptionsMin[0]); }).catch(e => setErr(e.message));
+    setErr(''); call<Status>('GET', '/orbit/status').then(d => { setSt(d); setErr(''); setTtl(t => t ?? d.ttlOptionsMin[1] ?? d.ttlOptionsMin[0]); }).catch(e => setErr(e.message));
     call<{ friends: U[] }>('GET', '/friends').then(d => { setFriends(d.friends); setFriendsErr(null); setFriendsDone(true); }).catch(e => setFriendsErr(e?.message || 'Could not load your friends'));
   }, []);
   usePulled(load);
@@ -99,7 +99,7 @@ export function Orbit({ navigation }: any) {
   return (
     <Screen>
       <Header title={$t("app.screens.Orbit.orbit_map", "Orbit Map")} sub={$t("app.screens.Orbit.share_where_you_are_with_friends_for_a_l", "Share where you are with friends, for a little while")} />
-      {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : !st ? <ListLoading style={{ marginTop: S.xl }} /> : <>
+      {err ? <LoadError msg={err} onRetry={load} /> : !st ? <ListLoading style={{ marginTop: S.xl }} /> : <>
         <Card>
           <View style={{ flexDirection: 'row', gap: S.md, alignItems: 'flex-start' }}>
             <Icon name="shield" size={20} color={C.violet} />

@@ -12,10 +12,13 @@ import { MoneyHead } from '../components/MoneyTabs';
 import { t as $t, useSwitch } from '../lib/config';
 import { useMoneyLook } from '../lib/moneyLook';
 import { call, online } from '../lib/api';
-import { date, inr } from '../lib/locale';
+import { date, inr, ist } from '../lib/locale';
 import { monthNow, monthStep } from '../lib/myBills';
-import { listPath, takesBills, type Can, type Format, type Pay, type Pays, type State } from '../lib/bills';
+import { gstRows, lineName, listPath, takesBills, type Can, type Detail, type Format, type Pay, type Pays, type State } from '../lib/bills';
+import { payWord } from '../shop/rules';
+import { useFiles } from '../components/useFiles';
 import { saveBill, sendBill, shareBill, sharesFiles } from '../lib/billFile';
+import { lineSay, lineWord } from '../lib/paySay';
 import { useChat } from '../chat/useChat';
 import { PickChat } from './MyBills';
 import { openPaymentResult } from './Payments';
@@ -25,7 +28,8 @@ const STATES: State[] = ['paid', 'waiting', 'refunded', 'failed', 'received'];
 const ICON: Record<State, IconName> = { paid: 'check', waiting: 'clock', refunded: 'undo', failed: 'close', received: 'cash' };
 const stateName = (s: State): string => ({ paid: $t('app.pay.paid', 'Paid'), waiting: $t('app.pay.waiting', 'Waiting'), refunded: $t('app.pay.refunded', 'Money back'), failed: $t('app.pay.failed', 'Not paid'), received: $t('app.pay.received', 'Sent to you') })[s];
 const sum = (p: Pick<Pay, 'amount' | 'currency'>): string => (p.amount === null ? $t('app.bills.unknown', 'Not told') : p.currency === 'INR' ? inr(p.amount) : `${p.currency} ${(p.amount / 100).toFixed(2)}`);
-const about = (p: Pay): string => [stateName(p.state), date(p.at), p.test ? $t('app.bills.test', 'Test, not counted') : ''].filter(Boolean).join(', ');
+const wordOf = (p: Pay): string => lineWord(p, $t) ?? stateName(p.state);
+const about = (p: Pay): string => [wordOf(p), date(p.at), p.credits ? $t('app.bills.credits', 'With service credits, not counted') : p.test ? $t('app.bills.test', 'Test, not counted') : ''].filter(Boolean).join(', ');
 
 export function TransactionsBody({ navigation }: any) {
   const bills = useSwitch('ownBills'); const { toast, show } = useToast();
@@ -58,27 +62,42 @@ export function TransactionsBody({ navigation }: any) {
     <BillingDetails /></Screen>{toast}</View>;
 }
 
-type One = Pay & { bill: { tax?: unknown } | null; shared: string[][]; can: Can };
+type One = Pay & { bill: { tax?: unknown } | null; shared: string[][]; can: Can; detail?: Detail };
 /** The lines of a bill as they stand on it. */
 const Lines = ({ of }: { of: string[][] }) => <>{of.map(([k, v], i) => <View key={i} style={{ flexDirection: 'row', gap: S.md, paddingVertical: vsp(3) }}><Text style={[T.small, { width: 110 }]}>{k}</Text><Text style={[T.body, { flex: 1 }]}>{v}</Text></View>)}</>;
 
 export function Transaction({ route, navigation }: any) {
-  const id = String(route?.params?.id ?? ''); const { toast, show } = useToast(); const [busy, setBusy] = useState(false); const [fmt, setFmt] = useState<Format>('pdf');
+  const id = String(route?.params?.id ?? ''); const { toast, show } = useToast(); const { busy, run, note } = useFiles(show); const [fmt, setFmt] = useState<Format>('pdf');
   const { d, load, state } = useLoad<One>(() => call('GET', `/me/transactions/${encodeURIComponent(id)}`), [id]);
-  const run = async (fn: () => Promise<unknown>) => { if (busy) return; setBusy(true); try { const r = await fn(); if (typeof r === 'string') show(r); } catch (x) { show(failed(x), 'err'); } finally { setBusy(false); } };
-  const f: Format = d?.can.photo ? fmt : 'pdf';
+  const f: Format = d?.can.photo ? fmt : 'pdf'; const lined = useSwitch('txLines');
   return <View style={{ flex: 1 }}><Screen onRefresh={load}><Header title={d?.what ?? $t('app.pay.one', 'Payment')} sub={d ? about(d) : undefined} />{state}
-    {d ? <><Card><Text style={T.h2}>{sum(d)}</Text><Text style={[T.small, { marginTop: 4 }]}>{stateName(d.state)}</Text></Card>
-      {d.state === 'waiting' ? <Text style={[T.body, gap]}>{$t('app.pay.wait_note', 'This isn’t finished yet. The bill comes once it is.')}</Text> : null}
+    {d ? <><Card><Text style={T.h2}>{sum(d)}</Text><Text style={[T.small, { marginTop: 4 }]}>{wordOf(d)}</Text></Card>
+      {lined && d.detail ? <TxLines d={d.detail} /> : null}
+      {lineSay(d, $t, inr) ? <Text style={[T.body, gap]}>{lineSay(d, $t, inr)}</Text> : d.state === 'waiting' ? <Text style={[T.body, gap]}>{$t('app.pay.wait_note', 'This isn’t finished yet. The bill comes once it is.')}</Text> : null}
       {(d.state === 'waiting' || d.state === 'failed') && d.id.startsWith('ord_') ? <Btn small title={$t('app.pay.look', 'Check or try again')} style={{ ...gap, alignSelf: 'flex-start' }} onPress={() => openPaymentResult(d.id)} /> : null}
       {d.hasBill && d.can.file ? <Card style={gap}><Text style={bold()}>{$t('app.pay.bill', 'Bill')}</Text>
         {d.can.photo ? <View style={gap}><Segmented options={[{ key: 'pdf', label: 'PDF' }, { key: 'png', label: $t('app.pay.photo', 'Photo') }]} value={f} onChange={setFmt} /></View> : null}
         <View style={[wrap, gap]}><Btn small icon="download" title={$t('app.pay.save', 'Save')} disabled={busy} onPress={() => run(() => saveBill(d.id, f))} />
           <Btn small kind="ghost" title={sharesFiles() ? $t('app.pay.share', 'Share') : $t('app.pay.open', 'Open')} disabled={busy} onPress={() => run(() => shareBill(d.id, f))} />
-          {d.can.send ? <Btn small kind="ghost" icon="chat" title={$t('app.pay.send', 'Send in Hush')} disabled={busy} onPress={() => navigation.navigate('BillSend', { id: d.id })} /> : null}</View>
+          {d.can.send ? <Btn small kind="ghost" icon="chat" title={$t('app.pay.send', 'Send in Hush')} disabled={busy} onPress={() => navigation.navigate('BillSend', { id: d.id })} /> : null}</View>{note}
         <Text style={[T.small, gap]}>{$t('app.pay.copy_note', 'Save keeps your own copy. A copy for others has no payment number.')}</Text></Card> : null}
       {d.hasBill && d.id.startsWith('ord_') ? <Btn small kind="ghost" title={$t('app.pay.details', 'Details and refunds')} style={{ ...gap, alignSelf: 'flex-start' }} onPress={() => navigation.navigate('MyReceipt', { oid: d.id })} /> : null}
     </> : null}</Screen>{toast}</View>;
+}
+
+const wayWord = (w: string): string => (w === 'online' ? $t('app.pay.way_online', 'Paid online') : w === 'credits' ? $t('app.pay.way_credits', 'Paid with credits') : w === 'back' ? $t('app.pay.way_back', 'Back to where you paid from') : payWord(w, $t));
+/** txLines (OFF): line by line, as the server keeps it. A line it doesn't know is not shown. */
+function TxLines({ d }: { d: Detail }) {
+  const row = (key: string, k: string, v: string, strong = false) => <View key={key} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md, paddingVertical: vsp(3) }}><Text style={[strong ? bold() : T.body, { flex: 1 }]}>{k}</Text><Text style={strong ? bold() : T.body}>{v}</Text></View>;
+  const g = gstRows(d.gst, $t);
+  return <Card style={gap}><Text style={bold()}>{$t('app.pay.what_in_it', 'What you paid for')}</Text>
+    {d.lines.map((l, i) => row(`l${i}`, lineName(l, $t), (l.amount < 0 ? '− ' : '') + inr(Math.abs(l.amount))))}
+    {g.length ? <View style={{ borderTopWidth: 1, borderTopColor: C.line, marginTop: vsp(4), paddingTop: vsp(4) }}>{d.gst!.taxable ? row('tx', $t('app.pay.before_gst', 'Before GST'), inr(d.gst!.taxable)) : null}{g.map(([k, v]) => row(k, k, inr(v)))}</View> : null}
+    <View style={{ borderTopWidth: 1, borderTopColor: C.line, marginTop: vsp(4), paddingTop: vsp(4) }}>
+      {d.way ? row('w', $t('app.pay.how_paid', 'How'), wayWord(d.way)) : null}
+      {d.number ? row('n', $t('app.pay.order_no', 'Order'), d.number) : null}
+      {d.ref ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md, paddingVertical: vsp(3) }}><Text style={T.body}>{$t('app.pay.reference', 'Reference')}</Text><Text selectable style={[T.body, { flexShrink: 1, textAlign: 'right' }]}>{d.ref}</Text></View> : null}
+      {row('t', $t('app.pay.time', 'Time'), ist(d.at, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}</View></Card>;
 }
 
 /** First what the other person will see, then the chat. Nothing leaves before the last tap. */

@@ -201,11 +201,10 @@ def forms(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get
 def form_html(db: Session, s: dict) -> str:
     o = db.get(M.User, s["owner"])
     if s["kind"] not in ("business", "portfolio", "resume") or not o or not SI.may(db, o, "sitesForms"): return ""
-    return ('<form class="b sf" method="post" onsubmit="event.preventDefault();var f=new FormData(this);fetch(location.pathname.replace(/\\/$/,\'\')+\'/form\','
-            '{method:\'POST\',headers:{\'Content-Type\':\'application/json\'},body:JSON.stringify(Object.fromEntries(f))}).then(function(r){this.innerHTML=r.ok?\'<p>Sent. Thank you.</p>\':\'<p>Not sent. Try again later.</p>\'}.bind(this))">'
+    return ('<form class="b sf" method="post">'      # sent by static/site.js: loopvib.com runs no script that is written inside a page
             '<h2>Write to us</h2><input name="name" required maxlength="80" placeholder="Your name" aria-label="Your name">'
             '<input name="contact" required maxlength="120" placeholder="Phone or e-mail" aria-label="Phone or e-mail">'
-            '<textarea name="message" maxlength="1000" placeholder="Message" aria-label="Message"></textarea><button>Send</button></form>'
+            '<textarea name="message" maxlength="1000" placeholder="Message" aria-label="Message"></textarea><button>Send</button><p role="status" style="margin:0"></p></form>'
             '<style>.sf{display:grid;gap:8px;max-width:520px}.sf input,.sf textarea,.sf button{font:inherit;padding:10px;border-radius:10px;border:1px solid #8886}'
             '.sf button{background:var(--a);color:#fff;border:0;font-weight:700}</style>')
 

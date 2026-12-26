@@ -10,16 +10,17 @@ import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Toggle, useToas
 import { Seal } from '../components/Seal';
 import { Ev } from '../lib/motionEvent';
 import { call, online, useSession } from '../lib/api';
-import { useConfig } from '../lib/config';
+import { t as $t, useConfig, useSwitch } from '../lib/config';
+import { date } from '../lib/locale';
 import { pickMedia } from '../lib/media';
 import { uploadTrustFile, TRUST_MIME } from '../lib/trustUpload';
-import { BUSINESS, CHECKS, DOCS, SLABS, checkBody, checkLine, docBody, docLine, docProblem, usable, type Catalogue, type Check, type Doc, type Draft, type MySeal } from '../lib/trust';
+import { BUSINESS, CHECKS, DOCS, SLABS, againDocs, checkBody, checkLine, decided, docBody, docLine, docProblem, usable, type Catalogue, type Check, type Doc, type Draft, type MySeal } from '../lib/trust';
 
 const on = (k: string) => (x: any) => x.cfg.features.trust === true && x.cfg.features[k] === true;
 const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><Text style={T.small}>This isn’t available yet.</Text></Screen>;
 
 export function MyTrust({ navigation }: any) {
-  const vault = useConfig(on('trustVault')), seals = useConfig(on('realmark')), prof = useConfig(on('professionPlans')); const account = useSession(s => s.activeId); const { toast, show } = useToast();
+  const vault = useConfig(on('trustVault')), seals = useConfig(on('realmark')), prof = useConfig(on('professionPlans')); const hist = useSwitch('trustHistory'); const account = useSession(s => s.activeId); const { toast, show } = useToast();
   const [d, setD] = useState<{ docs: Doc[]; checks: Check[]; seals: MySeal[] } | null>(null); const [err, setErr] = useState<string | null>(null); const [sure, setSure] = useState<string | null>(null); const [busy, setBusy] = useState(false); const asked = useRef(0);
   const load = () => { if (!vault && !seals) return; if (!online()) { setErr('Connect to the internet to see this.'); return; } const n = ++asked.current; setErr(null);
     Promise.all([vault ? call<Doc[]>('GET', '/me/trust/docs') : [], vault ? call<Check[]>('GET', '/me/trust/checks') : [], seals ? call<MySeal[]>('GET', '/me/trust/seals') : []])
@@ -43,6 +44,13 @@ export function MyTrust({ navigation }: any) {
           right={c.status === 'in_review' ? <Btn small kind="ghost" disabled={busy} title={sure === c.id ? 'Tap again' : 'Withdraw'} onPress={() => twice(c.id, () => act(() => call('POST', `/me/trust/checks/${c.id}/withdraw`), 'Withdrawn'))} /> : undefined} /></Ev></Ev></Ev></React.Fragment>)}
         {seals ? <Btn title="Ask for a seal" style={{ marginTop: S.sm }} onPress={() => navigation.navigate('MyTrustAsk')} /> : null}
         {prof ? <Row icon="shield" title="Profession documents" onPress={() => navigation.navigate('ProfessionDocs')} /> : null}</Card>
+      {hist && decided(d.checks).length ? <Card style={{ marginBottom: S.sm }}><Text style={T.h3} accessibilityRole="header">{$t("app.screens.MyTrust.decisions", "Decisions")}</Text>
+        {decided(d.checks).map(c => <View key={c.id} style={{ marginTop: S.sm }} accessible={!c.again} accessibilityLabel={`${CHECKS.find(x => x.kind === c.kind)?.label ?? c.kind}, ${checkLine(c)}`}>
+          <Text style={[T.body, { fontWeight: '700' }]}>{CHECKS.find(x => x.kind === c.kind)?.label ?? c.kind}</Text>
+          <Text style={T.small}>{$t("app.screens.MyTrust.sent_on", "Sent {day}").replace('{day}', date(c.at))}{c.decidedAt ? ` · ${$t("app.screens.MyTrust.decided_on", "Decided {day}").replace('{day}', date(c.decidedAt))}` : ''}</Text>
+          <Text style={[T.small, { color: c.again ? C.danger : C.inkSoft }]}>{checkLine(c)}</Text>
+          {c.again && seals ? <Btn small kind="ghost" title={$t("app.screens.MyTrust.send_again", "Send again")} style={{ alignSelf: 'flex-start', marginTop: S.xs }} onPress={() => navigation.navigate('MyTrustAsk', { kind: c.kind, docs: c.docs })} /> : null}
+        </View>)}</Card> : null}
       <Card><Text style={T.h3}>My documents</Text><Text style={T.small}>Encrypted, and used only for a check you agree to.</Text>
         {d.docs.map(x => <React.Fragment key={x.id}><Ev motionKey="glow.r132_trust_vault_doc_verified" kind="pop" when={x.status === 'accepted'} trigger={x.status}><Ev motionKey="glow.r132_trust_vault_doc_again" kind="wobble" when={x.status === 'reupload'} trigger={x.status}><Ev motionKey="glow.r132_trust_vault_doc_review" kind="rise" when={x.status === 'in_review'} trigger={x.status}><Row icon="lock" title={`${DOCS[x.kind]?.label ?? x.kind}${x.last4 ? ` ending ${x.last4}` : ''}`} sub={sure === x.id ? 'Also stops a check that uses it' : docLine(x)}
           right={<Btn small kind="ghost" disabled={busy} title={sure === x.id ? 'Tap again' : 'Remove'} onPress={() => twice(x.id, () => act(() => call('DELETE', `/me/trust/docs/${x.id}`), 'Removed'))} />} /></Ev></Ev></Ev></React.Fragment>)}
@@ -83,7 +91,7 @@ export function MyTrustAsk({ navigation, route }: any) {
   const seals = useConfig(on('realmark')), vault = useConfig(on('trustVault')); const ready = seals && vault; const business = useConfig(on('trustcheck')); const [slab, setSlab] = useState(''); const account = useSession(s => s.activeId); const { toast, show } = useToast();
   const [c, setC] = useState<Catalogue | null>(null); const [docs, setDocs] = useState<Doc[]>([]); const [needs, setNeeds] = useState<{ item: string; level: string; have: boolean }[]>([]); const [err, setErr] = useState<string | null>(null);
   const [kind, setKind] = useState<string>(route?.params?.kind ?? ''); const [scope, setScope] = useState<'glow' | 'hush' | 'both'>('both'); const [pick, setPick] = useState<string[]>([]); const [ok, setOk] = useState(false); const [busy, setBusy] = useState(false); const asked = useRef(0);
-  const load = () => { if (!ready) return; const n = ++asked.current; setErr(null); setOk(false); Promise.all([call<Catalogue>('GET', '/trust/seals/catalogue'), call<Doc[]>('GET', '/me/trust/docs')]).then(([a, b]) => { if (n === asked.current) { setC(a); setDocs(b.filter(usable)); } }).catch(e => { if (n === asked.current) setErr(e.message); }); };
+  const load = () => { if (!ready) return; const n = ++asked.current; setErr(null); setOk(false); Promise.all([call<Catalogue>('GET', '/trust/seals/catalogue'), call<Doc[]>('GET', '/me/trust/docs')]).then(([a, b]) => { if (n === asked.current) { setC(a); setDocs(b.filter(usable)); const again = againDocs(route?.params?.docs, b); if (again.length) setPick(p => (p.length ? p : again)); } }).catch(e => { if (n === asked.current) setErr(e.message); }); };
   useEffect(() => { setC(null); setPick([]); setKind(route?.params?.kind ?? ''); setSlab(''); load(); const off = navigation?.addListener?.('focus', load); return () => { asked.current++; off?.(); }; }, [ready, account]);      // back from adding a document: it is in the list
   const purpose = CHECKS.find(x => x.kind === kind)?.purpose;
   useEffect(() => { setNeeds([]); if (!ready || !purpose) return; let live = true; call<any>('GET', `/trust/needs?purpose=${purpose}&side=${scope === 'hush' ? 'hush' : 'glow'}`).then(r => { if (live) setNeeds((r.items ?? []).filter((i: any) => i.level !== 'off')); }).catch(() => {}); return () => { live = false; }; }, [purpose, scope, ready]);

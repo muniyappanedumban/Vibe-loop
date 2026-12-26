@@ -24,7 +24,12 @@ def set_dual(pid: str, b: dict = Body(default={}), u: M.User = Depends(current_u
     if not p or p.author_id != u.id: raise HTTPException(404, "Post not found")
     if [(m or {}).get("kind") for m in (p.media or [])] != ["image", "image"]: raise HTTPException(400, "This needs a Drop with exactly two photos")
     labels = b.get("labels")      # L1157 Now & Then (features.nowThen, OFF): a short word on each photo, e.g. "2019" / "Today"
-    cv = {k: v for k, v in (p.canvas or {}).items() if k != "dualLabels"}
+    cv = {k: v for k, v in (p.canvas or {}).items() if k not in ("dualLabels", "dualLook")}
+    look = b.get("look")      # two-way photo (features.twoWayPhoto, OFF): the small picture's shape and size, and how often the two swap by themselves
+    if look is not None and lay == "corner" and feature(db, u, "twoWayPhoto"):
+        num = lambda k, lo, hi: k not in look or (type(look[k]) is int and lo <= look[k] <= hi)
+        if not isinstance(look, dict) or set(look) - {"shape", "size", "every"} or look.get("shape", "rounded") not in ("rounded", "circle", "heart") or not num("size", 22, 50) or not num("every", 0, 10): raise HTTPException(400, "Unknown look")
+        if look: cv["dualLook"] = dict(look)
     if labels is not None and lay in ("side", "stack"):
         if not feature(db, u, "nowThen"): raise HTTPException(403, "This feature is switched off")
         import unicodedata as _ud

@@ -100,7 +100,7 @@ export function CuriousQuestion({ route, navigation }: any) {
         <Text style={T.h2}>{d.title}</Text>
         {d.body ? <Text style={[T.body, { marginTop: 6 }]}>{d.body}</Text> : null}
         <Text style={[T.small, { marginTop: 6 }]}>{d.user?.name ?? 'Someone'} · {ago(d.at)}</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{d.tags.map(t => <Tag key={t} label={`#${t}`} />)}<ReportFlag id={`question:${d.id}`} mine={d.mine} /></View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{d.tags.map(t => <Tag key={t} label={`#${t}`} />)}<ReportFlag id={`question:${d.id}`} mine={d.mine} /></View>
       </Card>
       {!d.mine ? <Card style={{ marginTop: S.md }}>
         <Field label={d.myAnswer ? 'Edit your answer' : 'Your answer'} value={txt} onChangeText={setTxt} multiline maxLength={1000} placeholder={d.myAnswer?.text ?? 'Share what you know'} />
@@ -114,7 +114,7 @@ export function CuriousQuestion({ route, navigation }: any) {
             {a.best ? <Tag label={$t("app.screens.extras.B13.best_answer", "BEST ANSWER")} color={C.money} bg={C.moneySoft} /> : null}
           </View>
           <Text style={[T.body, { marginTop: 4 }]}>{a.text}</Text>
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
             {a.mine ? <Tag label={`▲ ${a.upvotes}`} /> : <Pill label={`${a.upvoted ? '▲' : '△'} ${a.upvotes}`} active={a.upvoted} a11y="Upvote answer" onPress={() => !busy && run(() => call('POST', `/addons/b13/answers/${a.id}/upvote`))} />}
             {d.mine ? <Pill label={a.best ? 'Unmark best' : 'Pick best'} active={a.best} a11y="Mark best answer" onPress={() => !busy && run(() => call('POST', `/addons/b13/answers/${a.id}/best`), a.best ? 'Unmarked' : 'Marked as best')} /> : null}
             {a.mine ? <Pill label={$t("app.screens.extras.B13.delete", "Delete")} a11y="Delete my answer" onPress={() => !busy && run(() => call('DELETE', `/addons/b13/answers/${a.id}`), 'Answer deleted')} /> : null}<ReportFlag id={`answer:${a.id}`} mine={a.mine} />
@@ -163,7 +163,7 @@ export function WanderList({ route, navigation }: any) {
     <Header title={d?.title ?? 'Wander List'} sub={d ? `${d.city} · by ${d.mine ? 'you' : d.user?.name ?? 'someone'} · updated ${ago(d.updatedAt)}` : ''} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       {d.blurb ? <Card style={{ backgroundColor: C.violetSoft }}><Text style={T.body}>{d.blurb}</Text></Card> : null}
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: S.md }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: S.md }}>
         {d.mine ? <>
           <Btn small title={$t("app.screens.extras.B13.edit", "Edit")} icon="wand" style={{ flex: 1 }} onPress={() => navigation.navigate('WanderListEdit', { id })} />
           <Btn small kind="danger" title={$t("app.screens.extras.B13.delete", "Delete")} style={{ flex: 1 }} disabled={busy} onPress={() => run(() => call('DELETE', `/addons/b13/guides/${id}`).then(() => navigation.goBack()), 'List deleted')} />
@@ -290,7 +290,7 @@ export function TongueSwap({ navigation }: any) {
     {d.incoming.length ? <CollapsibleSection screen="TongueSwap" id="requests-for-you" index={0} title={$t("app.screens.extras.B13.requests_for_you", "Requests for you")}><Card>
       {d.incoming.map(r => <View key={r.id} style={{ paddingVertical: vsp(8) }}>
         <Row icon="users" title={r.user?.name ?? 'Someone'} sub={`${r.message || 'Wants to swap languages'} · ${ago(r.at)}`} />
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Btn small title={$t("app.screens.extras.B13.accept", "Accept")} style={{ flex: 1 }} disabled={busy} onPress={() => run(() => call('POST', `/addons/b13/lang/requests/${r.id}/respond`, { accept: true }), 'New buddy!')} />
           <Btn small kind="ghost" title={$t("app.screens.extras.B13.decline", "Decline")} style={{ flex: 1 }} disabled={busy} onPress={() => run(() => call('POST', `/addons/b13/lang/requests/${r.id}/respond`, { accept: false }), 'Declined')} /><ReportFlag id={`langreq:${r.id}`} />
         </View>

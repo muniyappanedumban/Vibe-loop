@@ -3,7 +3,7 @@
 // HelperRecord (homeTrust, shopHero) on a helper's page · TripShopJobs (multiStop) under a Lift driver's own trip.
 import React, { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
-import { Btn, Card, Chip, Field, Row, Section } from '../components/UI';
+import { Btn, Card, Chip, Field, LoadError, Row, Section } from '../components/UI';
 import { call } from '../lib/api';
 import { rupeeText } from '../lib/applyFee';
 import { t as $t, useSwitch } from '../lib/config';
@@ -70,12 +70,12 @@ export function GroupStart({ store, product, show }: { store: string; product: s
 
 /** 15 for the store: its counter chats, and a bill from its own live products. */
 export function CounterInbox({ id, navigation, show }: { id: string; navigation: any; show: Show }) {
-  const on = useSwitch('shopCounter'); const [products, setProducts] = useState<{ id: string; name: string }[]>([]); const [rows, setRows] = useState<{ chat: string; billed: boolean }[] | null>(null); const [bill, setBill] = useState<{ chat: string; qty: Record<string, number> } | null>(null); const { busy, run } = useRun(show);
-  const load = () => { if (on) call<{ items: { chat: string; billed: boolean }[] }>('GET', `/shop/stores/${enc(id)}/bill-counters`).then(r => setRows(r.items)).catch(() => setRows([])); };
+  const on = useSwitch('shopCounter'); const [products, setProducts] = useState<{ id: string; name: string }[]>([]); const [rows, setRows] = useState<{ chat: string; billed: boolean }[] | null>(null); const [bill, setBill] = useState<{ chat: string; qty: Record<string, number> } | null>(null); const [no, setNo] = useState<string | null>(null); const { busy, run } = useRun(show);
+  const load = () => { if (!on) return; setNo(null); call<{ items: { chat: string; billed: boolean }[] }>('GET', `/shop/stores/${enc(id)}/bill-counters`).then(r => setRows(r.items)).catch(e => setNo(e?.message ?? $t('app.ux6.load_failed', "Couldn't load this. Try again."))); };
   useEffect(load, [id, on]);
   if (!on) return null;
   const send = () => run(async () => { const lines = Object.entries(bill!.qty).filter(([, q]) => q > 0).map(([productId, qty]) => ({ productId, qty })); await call('POST', `/shop/stores/${enc(id)}/bill-counters/${enc(bill!.chat)}/bill`, { lines }); setBill(null); show($t(K + 'bill_sent', 'Bill sent in the chat')); load(); });
-  return <Section title={$t(K + 'counters', 'Counter chats')}><Card>{rows === null ? null : rows.length ? rows.map((r, n) => <View key={r.chat}><Row icon="chat" title={$t(K + 'customer_n', 'Customer {n}').replace('{n}', String(rows.length - n))} sub={r.billed ? $t(K + 'billed', 'Bill sent') : $t(K + 'no_bill', 'No bill yet')} onPress={() => navigation.navigate('ChatRoom', { id: r.chat })} right={<Chip label={$t(K + 'bill', 'Bill')} onPress={() => { setBill({ chat: r.chat, qty: {} }); if (!products.length) keep.products(id, 'live', '').then(x => setProducts(x.items.map(i => ({ id: i.id, name: i.name })))).catch(() => {}); }} />} />
+  return <Section title={$t(K + 'counters', 'Counter chats')}>{no ? <LoadError msg={no} onRetry={load} style={{ marginBottom: S.sm }} /> : null}<Card>{rows === null ? null : rows.length ? rows.map((r, n) => <View key={r.chat}><Row icon="chat" title={$t(K + 'customer_n', 'Customer {n}').replace('{n}', String(rows.length - n))} sub={r.billed ? $t(K + 'billed', 'Bill sent') : $t(K + 'no_bill', 'No bill yet')} onPress={() => navigation.navigate('ChatRoom', { id: r.chat })} right={<Chip label={$t(K + 'bill', 'Bill')} onPress={() => { setBill({ chat: r.chat, qty: {} }); if (!products.length) keep.products(id, 'live', '').then(x => setProducts(x.items.map(i => ({ id: i.id, name: i.name })))).catch(() => {}); }} />} />
     {bill?.chat === r.chat ? <View style={{ paddingVertical: S.sm }}>{products.slice(0, 60).map(p => <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}><Text style={[T.body, { flex: 1 }]}>{p.name}</Text><Chip label="−" onPress={() => setBill(b => b && { ...b, qty: { ...b.qty, [p.id]: Math.max(0, (b.qty[p.id] ?? 0) - 1) } })} /><Text style={T.body}>{bill.qty[p.id] ?? 0}</Text><Chip label="+" onPress={() => setBill(b => b && { ...b, qty: { ...b.qty, [p.id]: (b.qty[p.id] ?? 0) + 1 } })} /></View>)}
       <Btn small style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t(K + 'send_bill', 'Send the bill')} disabled={busy || !Object.values(bill.qty).some(q => q > 0)} onPress={send} /></View> : null}</View>)
     : <Text style={T.small}>{$t(K + 'no_counters', 'No customer has opened a chat yet.')}</Text>}</Card></Section>;

@@ -117,7 +117,7 @@ def passed_on(uid: str, cursor: int = Query(0, ge=0, le=10_000), u: M.User = Dep
                       .order_by(M.Post.at.desc(), M.Post.id.desc()).offset(cursor).limit(PAGE + 1)).all()
     more = len(rows) > PAGE; rows = [p for p in rows[:PAGE] if can_see(db, p, u)]
     first = {p.id: p for p in db.scalars(select(M.Post).where(M.Post.id.in_([str(p.canvas["repostOf"]) for p in rows] or [""])))}
-    pairs = [(p, o) for p in rows if (o := first.get(str(p.canvas["repostOf"]))) and showable(db, o, u)]
+    pairs = [(p, o) for p in rows if (o := first.get(str(p.canvas["repostOf"]))) and showable(db, o, u, p.author_id)]
     cards = {c["id"]: c for c in posts_json(db, list({o.id: o for _, o in pairs}.values()), u)}
     by = {a.id: a for a in db.scalars(select(M.User).where(M.User.id.in_({o.author_id for _, o in pairs} or {""})))}
     return {"items": [{"id": p.id, "at": p.at, "words": p.text or "", "post": cards[o.id], "author": {"id": by[o.author_id].id, "handle": by[o.author_id].handle, "name": by[o.author_id].name}}

@@ -15,6 +15,8 @@ import { Btn, Card, Field, Header, LoadState, Row, Screen, Section, useToast } f
 import { DropGrid } from '../components/DropGrid';
 import { Icon } from '../components/Icon';
 import { OffNote } from '../components/OffNote';
+import { SlideBar } from '../components/SlideBar';
+import { useEngineValues } from '../lib/socialEngines';
 
 type Show = (m: string, k?: 'err') => void;
 const abs = (u: string) => (u.startsWith('/') ? useSession.getState().apiUrl + u : u);
@@ -23,10 +25,10 @@ const abs = (u: string) => (u.startsWith('/') ? useSession.getState().apiUrl + u
 type Duo = { user: { id: string; name: string; handle?: string }; state: 'on' | 'asked' | 'asks' };
 export function DuoFeed({ navigation, route }: any) {
   const on = useSwitch('duoFeed'); const id: string | undefined = route?.params?.id; const { toast, show } = useToast(); const turn = useRef(0);
-  const [duos, setDuos] = useState<Duo[] | null>(null); const [friends, setFriends] = useState<any[]>([]); const [items, setItems] = useState<any[] | null>(null); const [next, setNext] = useState<number | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const [duos, setDuos] = useState<Duo[] | null>(null); const [friends, setFriends] = useState<any[] | null>(null); const [noFriends, setNoFriends] = useState<string | null>(null); const [items, setItems] = useState<any[] | null>(null); const [next, setNext] = useState<number | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const mine = duos?.find(d => d.user.id === id); const state = mine?.state;
   const list = useCallback(() => { const me = scope(); setErr(null); if (!on || !online()) return; call<{ items: Duo[] }>('GET', '/me/duo').then(r => { if (same(me)) setDuos(r.items); }).catch(e => { if (same(me)) setErr(e.message); });
-    if (!id) call<any>('GET', '/friends').then(r => { if (same(me)) setFriends(r?.friends ?? []); }).catch(() => {}); }, [on, id]);
+    if (!id) { setNoFriends(null); call<any>('GET', '/friends').then(r => { if (same(me)) setFriends(r?.friends ?? []); }).catch(e => { if (same(me)) setNoFriends(e.message); }); } }, [on, id]);
   useEffect(() => { setDuos(null); setItems(null); list(); }, [list]);
   const feed = useCallback((off: number) => { const me = scope(), n = ++turn.current; setErr(null);
     call<{ items: any[]; next: number | null }>('GET', `/me/duo/${id}/feed?off=${off}`).then(r => { if (n === turn.current && same(me)) { setItems(x => (off && x ? [...x, ...r.items.filter(p => !x.some(y => y.id === p.id))] : r.items)); setNext(r.next); } }).catch(e => { if (n === turn.current && same(me)) setErr(e.message); }); }, [id]);
@@ -37,8 +39,9 @@ export function DuoFeed({ navigation, route }: any) {
   if (!id) return <><Screen><Header title={title} sub={$t('app.screens.SocialMore.duo_sub', "Picked for you and a friend, when you both say yes")} />
     <LoadState loading={!duos && !err} err={err} onRetry={list} offline={!online()} />
     {(duos ?? []).map(d => <Row key={d.user.id} icon="users" title={d.user.name} sub={d.state === 'on' ? $t('app.screens.SocialMore.duo_on', "Ready to watch") : d.state === 'asked' ? $t('app.screens.SocialMore.duo_asked', "Waiting for their yes") : $t('app.screens.SocialMore.duo_asks', "Wants to watch with you")} onPress={() => navigation.push('DuoFeed', { id: d.user.id })} />)}
-    {duos && friends.some(f => !duos.some(d => d.user.id === f.id)) ? <Section title={$t('app.screens.SocialMore.duo_ask_friend', "Ask a friend")}>{friends.filter(f => !duos.some(d => d.user.id === f.id)).slice(0, 50).map(f => <Row key={f.id} icon="user" title={f.name} sub={f.handle ? '@' + String(f.handle).replace(/^@/, '') : undefined} right={<Btn small kind="ghost" title={$t('app.screens.SocialMore.ask', "Ask")} disabled={busy} onPress={() => act('POST', f.id, $t('app.screens.SocialMore.duo_sent', "Asked. It starts when they say yes"))} />} />)}</Section> : null}
-    {duos && !duos.length && !friends.length ? <Text style={T.small}>{$t('app.screens.SocialMore.duo_none', "Add a friend first, then ask them here.")}</Text> : null}
+    {duos && !friends ? <LoadState loading={!noFriends} err={noFriends} onRetry={list} /> : null}
+    {duos && friends?.some(f => !duos.some(d => d.user.id === f.id)) ? <Section title={$t('app.screens.SocialMore.duo_ask_friend', "Ask a friend")}>{friends.filter(f => !duos.some(d => d.user.id === f.id)).slice(0, 50).map(f => <Row key={f.id} icon="user" title={f.name} sub={f.handle ? '@' + String(f.handle).replace(/^@/, '') : undefined} right={<Btn small kind="ghost" title={$t('app.screens.SocialMore.ask', "Ask")} disabled={busy} onPress={() => act('POST', f.id, $t('app.screens.SocialMore.duo_sent', "Asked. It starts when they say yes"))} />} />)}</Section> : null}
+    {duos && !duos.length && friends && !friends.length ? <Text style={T.small}>{$t('app.screens.SocialMore.duo_none', "Add a friend first, then ask them here.")}</Text> : null}
   </Screen>{toast}</>;
   return <><Screen onEndReached={() => { if (next !== null && state === 'on') feed(next); }}><Header title={mine ? $t('app.screens.SocialMore.duo_with', "You and {name}").replace('{name}', mine.user.name) : title} sub={$t('app.screens.SocialMore.duo_both', "Videos that suit you both")} />
     <LoadState loading={!err && (!duos || (state === 'on' && !items))} err={err} onRetry={() => (state === 'on' ? feed(0) : list())} offline={!online()} empty={items && !items.length ? $t('app.screens.SocialMore.duo_empty', "Nothing new for you both just now. Look again later.") : null} />
@@ -99,14 +102,18 @@ export function CodePosts({ uid, navigation, show }: { uid: string; navigation: 
 /** Stickers cut from one's own photos, in the sticker part of a chat. */
 type Stick = { id: string; url: string; show: string };
 export function PhotoStickers({ onSend }: { onSend: (url: string) => void }) {
+  const edge = useSwitch('cutoutBorder'); const own = useEngineValues('cutoutBorder'); const [rim, setRim] = useState(own.cutRim); const [sense, setSense] = useState(own.cutSense); const last = useRef<{ url: string; stick: string } | null>(null);
   const on = useSwitch('photoSticker'); const [items, setItems] = useState<Stick[]>([]); const [made, setMade] = useState<Stick | null>(null); const [busy, setBusy] = useState(false); const [said, setSaid] = useState<string | null>(null);
   useEffect(() => { if (!on || !online()) return; let live = true; const me = scope(); call<{ items: Stick[] }>('GET', '/me/photo-stickers').then(r => { if (live && same(me)) setItems(r.items); }).catch(() => {}); return () => { live = false; }; }, [on]);
   if (!on) return null;
-  const make = async () => { if (busy) return; setSaid(null); const me = scope(); try { const f = await pickMedia('gallery', 'images'); if (!f) return; setBusy(true); const up = await uploadMedia(f.uri, f.mime, f.name); const s = await call<Stick>('POST', '/media/photo-sticker', { url: up.url }); if (same(me)) { setMade(s); setItems(x => [s, ...x]); } } catch (e: any) { if (same(me)) setSaid(e.message); } finally { setBusy(false); } };
+  const make = async () => { if (busy) return; setSaid(null); const me = scope(); try { const f = await pickMedia('gallery', 'images'); if (!f) return; setBusy(true); const up = await uploadMedia(f.uri, f.mime, f.name); const s = await call<Stick>('POST', '/media/photo-sticker', { url: up.url, ...(edge ? { rim, sense } : {}) }); if (same(me)) { last.current = { url: up.url, stick: s.id }; setMade(s); setItems(x => [s, ...x]); } } catch (e: any) { if (same(me)) setSaid(e.message); } finally { setBusy(false); } };
+  // the same photo cut again with the new border; the one before it goes
+  const again = async () => { const l = last.current; if (!l || busy) return; setSaid(null); setBusy(true); const me = scope(); try { const s = await call<Stick>('POST', '/media/photo-sticker', { url: l.url, rim, sense }); if (same(me)) { last.current = { url: l.url, stick: s.id }; setMade(s); setItems(x => [s, ...x.filter(y => y.id !== l.stick)]); } await call('DELETE', `/me/photo-stickers/${l.stick}`).catch(() => {}); } catch (e: any) { if (same(me)) setSaid(e.message); } finally { setBusy(false); } };
   const drop = async (s: Stick) => { const me = scope(); try { await call('DELETE', `/me/photo-stickers/${s.id}`); if (same(me)) { setItems(x => x.filter(y => y.id !== s.id)); setMade(m => (m?.id === s.id ? null : m)); } } catch (e: any) { if (same(me)) setSaid(e.message); } };
   return <View style={{ marginBottom: S.md }}>
     {made ? <View style={{ alignItems: 'center', marginBottom: S.sm }}><Image source={{ uri: abs(made.show) }} style={{ width: 160, height: 160 }} resizeMode="contain" accessibilityLabel={$t('app.screens.SocialMore.your_sticker', "Your new sticker")} />
-      <View style={{ flexDirection: 'row', gap: S.sm }}><Btn small title={$t('app.screens.SocialMore.send', "Send")} icon="send" onPress={() => { onSend(made.url); setMade(null); }} /><Btn small kind="ghost" title={$t('app.screens.SocialMore.remove', "Remove")} onPress={() => drop(made)} /></View></View> : null}
+      <View style={{ flexDirection: 'row', gap: S.sm }}><Btn small title={$t('app.screens.SocialMore.send', "Send")} icon="send" onPress={() => { onSend(made.url); setMade(null); }} /><Btn small kind="ghost" title={$t('app.screens.SocialMore.remove', "Remove")} onPress={() => drop(made)} />{edge && last.current?.stick === made.id ? <Btn small kind="ghost" title={$t('app.screens.SocialMore.cut_again', "Cut again")} disabled={busy} onPress={again} /> : null}</View></View> : null}
+    {edge ? <View style={{ marginBottom: S.sm }}><SlideBar label={$t('app.screens.SocialMore.border', "White border")} min={0} max={10} step={1} unit="" value={rim} onChange={setRim} /><SlideBar label={$t('app.screens.SocialMore.closeness', "Cut closer")} min={4} max={60} step={2} unit="" value={sense} onChange={setSense} /></View> : null}
     {items.length ? <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingBottom: vsp(10) }}>{items.filter(x => x.id !== made?.id).map(x => <View key={x.id} style={{ alignItems: 'center' }}>
       <Pressable accessibilityRole="button" accessibilityLabel={$t('app.screens.SocialMore.send_sticker', "Send this photo sticker")} onPress={() => onSend(x.url)}><Image source={{ uri: abs(x.show) }} style={{ width: 76, height: 76 }} resizeMode="contain" /></Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel={$t('app.screens.SocialMore.remove_sticker', "Remove this photo sticker")} hitSlop={8} onPress={() => drop(x)} style={{ padding: vsp(8) }}><Text style={T.small}>{$t('app.screens.SocialMore.remove', "Remove")}</Text></Pressable></View>)}</ScrollView> : null}

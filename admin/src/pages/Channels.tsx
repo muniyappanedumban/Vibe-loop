@@ -3,6 +3,7 @@
 import { ask } from '../Ask';
 import { useState } from 'react';
 import { KIT } from '../App';
+import { SwitchHere } from '../TurnOn';
 import { api, useApi } from '../api';
 
 type Ch = { id: string; name: string; about: string; public: boolean; subscribers: number; posts: number; lastPostAt: number | null;
@@ -21,7 +22,7 @@ export function ChannelsPage() {
     catch (e: any) { setMsg(e?.message ?? 'Failed'); } finally { setBusy(''); }
   };
   return <Card title="Broadcast channels" extra={<input aria-label="search channels" placeholder="Search by name" value={q} onChange={e => setQ(e.target.value)} />}>
-    <p className="note">One-to-many Hush channels. Only the owner posts; there are no ads. Suspending hides a channel from everyone and notifies the owner. Switch: <code>features.broadcastChannels</code>. A single update is removed from the Speak Up ticket that reported it. A private channel's updates can be opened by staff only while a report about it is open; every opening is logged.</p>
+    <p className="note">One-to-many Hush channels. Only the owner posts; there are no ads. Suspending hides a channel from everyone and notifies the owner. A single update is removed from the Speak Up ticket that reported it. A private channel's updates can be opened by staff only while a report about it is open; every opening is logged.</p> <SwitchHere k={'broadcastChannels'} />
     {msg && <p className="note">{msg}</p>}
     <Gate rs={[r]}>{() => <table><thead><tr><th>Channel</th><th>Owner</th><th>Visibility</th><th className="r">Subscribers</th><th className="r">Updates</th><th>Last update</th><th>Status</th><th /></tr></thead><tbody>
       {r.data!.map(c => <tr key={c.id}><td><b>{c.name}</b>{c.about && <small className="muted"> · {c.about.slice(0, 60)}</small>}</td>

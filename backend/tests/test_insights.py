@@ -31,4 +31,7 @@ def test_privacy_dashboard(client, riya):
     assert {s["key"] for s in r["settings"]} >= {"privateProfile", "whoCanMessage", "twoFactor"}
     assert next(b for b in r["blinkViews"] if b["id"] == sid)["viewers"] == 1
     assert len(r["sessions"]) >= 1
+    db = SessionLocal(); cid = db.query(M.Conv.id).limit(1).scalar()      # 26 Dec: what I wrote in Hush is counted (not only the small old chat); a message I took back is not
+    db.add(M.ChatMsg(conv_id=cid, sender="usr_riya", text="one")); db.add(M.ChatMsg(conv_id=cid, sender="usr_riya", text="", deleted=True)); db.commit(); db.close()
+    assert client.get("/me/privacy/dashboard", headers=riya).json()["data"]["chatMessages"] == r["data"]["chatMessages"] + 1
     assert client.get("/me/privacy/dashboard").status_code == 401

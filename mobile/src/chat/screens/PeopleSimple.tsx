@@ -17,7 +17,7 @@ import { FriendCodeCard } from '../FriendCode';
 import { PeopleFinder } from '../PeopleFinder';
 import type { Person } from '../people';
 import { asker } from '../sealGate';
-import { chat, useChat } from '../useChat';
+import { chat, useChatParts } from '../useChat';
 import { VibeLinkCard } from '../VibeLinkCard';
 
 const K = 'app.chat.screens.PeopleSimple.';
@@ -27,7 +27,7 @@ const at = (h: string) => '@' + h.replace(/^@/, '');
 const face = (p: { name: string; hue?: number | null; avatar?: string | null }) => <CAvatar name={p.name} h={p.hue ?? 180} size={40} uri={p.avatar} />;
 
 export default function PeopleSimple({ navigation }: { navigation: any }) {
-  const st = useChat(); const me = useSession(s => s.activeId) ?? ''; const f = useConfig(s => s.cfg.features as any);
+  const st = useChatParts('friends', 'incoming', 'outgoing'); const me = useSession(s => s.activeId) ?? ''; const f = useConfig(s => s.cfg.features as any);
   const { toast, show } = useCToast(); const [tab, setTab] = useState<Section>('friends'); const [more, setMore] = useState(false); const [menu, setMenu] = useState<string | null>(null);
   const [list, setList] = useState<List | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const turn = useRef(0);
   const follows = tab === 'followers' || tab === 'following';

@@ -154,7 +154,8 @@ def _json(db: Session, r: M.KV, u: M.User, staff: bool = False) -> dict:
 
 # ---------------- the person ----------------
 def _open(db: Session, u: M.User) -> None:
-    if resolve(db, u)["features"].get(KEY) is not True: raise HTTPException(404, "Not available")
+    from .turn_on import is_on
+    if not is_on(resolve(db, u), KEY): raise HTTPException(404, "Not available")
 
 def _log(v: dict, what: str, by: str, why: str = "") -> None: v["history"] = [*(v.get("history") or []), {"what": what, "by": by, "at": M.now_ms(), "why": why[:300]}][-60:]
 

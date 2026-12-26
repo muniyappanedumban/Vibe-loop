@@ -35,6 +35,12 @@ NAV = {"trips": ("Trips", "your trips"), "trip": ("Trips", "your trips"), "trip 
        "towns": ("Towns", "Towns"), "ads manager": ("Business", "Ads Manager"), "ads": ("RjiAds", "your ads with RAJI"), "campaigns": ("RjiAds", "your ads with RAJI"),
        "notifications": ("Notifications", "your notifications"), "earnings": ("Earnings", "your earnings"), "explore": ("Explore", "Explore"), "safe arrival": ("SafeArrival", "Safe Arrival"),
        "plans": ("RjiPlans", "RAJI plans"), "inbox": ("RjiInbox", "your RAJI inbox"), "reminders": ("RjiTasks", "your reminders"), "tasks": ("RjiTasks", "your tasks"), "support": ("RjiSupport", "Help by RAJI"),
+       **{k: ("TownAsk", "Ask my town", "askTown") for k in ("ask my town", "ask town", "town questions")}, **{k: ("NearNow", "Right now nearby", "nearNow") for k in ("right now nearby", "near now", "what is happening nearby")},      # vibeloop4 26 Dec
+       **{k: ("CartHere", "carts near you", "cartHere") for k in ("cart here", "carts near me", "cart is here")}, **{k: ("AreaCuts", "Is it only my house?", "areaCuts") for k in ("power cut", "water cut", "network cut")}, "blood help": ("BloodHelp", "Blood help", "bloodHelp"),
+       **{k: ("ElderCare", "Medicine and home check", "elderCare") for k in ("medicine", "medicines", "medicine reminder")}, "story book": ("StoryBook", "the story book", "storyBook"), "skill pairs": ("SkillPairs", "Skill swap pairs", "skillPairs"), "memory capsule": ("CapsulePair", "capsules for two", "capsulePair"),
+       **{k: ("CrossPost", "your linked apps", "crossPost") for k in ("other apps", "linked apps", "post everywhere")}, "one inbox": ("CrossInbox", "one inbox for all apps", "crossInbox"), "shop words": ("ShopWords", "words that open a chat", "shopWords"), "whatsapp button": ("WaButton", "your WhatsApp button", "waTaps"), "best time to post": ("PostTimes", "the best time to post", "bestTime"),
+       **{k: ("KolamMaker", "the kolam maker", "kolamMaker") for k in ("kolam", "kolam maker", "rangoli", "kolams")}, **{k: ("BeatMaker", "the beat maker", "beatMaker") for k in ("beat maker", "beats", "make a beat")},      # engines26
+       **{k: ("GameMaker", "the game maker", "gameMaker") for k in ("game maker", "make a game", "my own game")}, **{k: ("StreetIssues", "Street problems", "streetIssues") for k in ("street problem", "street problems", "street light", "pothole", "broken road")}, **{k: ("TownWall", "the town wall", "townWall") for k in ("town wall", "wall of my town")},
        "family shield": ("RjiShield", "RAJI Shield", "familyShield"), "trusted person": ("RjiShield", "RAJI Shield", "familyShield"), "win back": ("WinBack", "Win back customers", "bizWinBack"),
        "message plan": ("MessagePlans", "Message plan", "bizMessagePlan"), "my week": ("BusinessWeek", "My week", "bizWeek"), "messages from businesses": ("BusinessMessages", "Messages from businesses", "bizMessagePlan"), "win back customers": ("WinBack", "Win back customers", "bizWinBack"), "shop visits": ("ShopVisits", "Shop visits", "bizQrVisits"), "counter code": ("ShopVisits", "your counter code", "bizQrVisits"),
        **{k: ("CityMap", "the 3D map", "travelCity3d", {"side": "glow", "three": True}) for k in ("3d map", "map in 3d", "3d vibemap", "vibemap in 3d", "vibemap 3d", "map 3d")},      # owner 16 Dec: RAJI opens the new pages
@@ -267,7 +273,10 @@ def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, a
             t, acts = _help(db, u, text, lang); reply["intent"] = "help"; parts.append(t); reply["actions"] += acts
         else:
             reply["intent"] = "nomodel"
-            parts.append("I can't answer that right now. I can still set reminders, remember things and find help pages.")
+            from .rji_gateway import resting
+            away = rji_models.config(db).get("serverOn") and resting(rji_models.config(db)["serverUrl"])      # the model server is down, not this question: say so honestly
+            parts.append("My full answers are paused for a minute. Please ask again shortly. I can still set reminders, remember things and find help pages." if away else "I can't answer that right now. I can still set reminders, remember things and find help pages.")
+            if away: reply["actions"].append({"label": "Get help from a person", "route": "ContactSupport"})
     if reply["intent"] in ("sources", "about", "help", "chat"): from .raji_paywords import answer as no_closed_prices; reply = no_closed_prices(db, u, {**reply, "text": "\n".join(parts)})      # no price or plan whose kind of payment is off
     else: reply["text"] = "\n".join(parts)
     v["messages"].append({k: reply[k] for k in ("from", "text", "at", "intent", "source")}); v["messages"] = v["messages"][-KEEP:]; v["at"] = now

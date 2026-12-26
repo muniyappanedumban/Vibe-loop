@@ -3,12 +3,13 @@ import { useState } from 'react';
 import { KIT } from '../App';
 import { api, ApprovalPending, useApi } from '../api';
 import { ask, sure } from '../Ask';
+import { TurnOn, failOf } from '../TurnOn';
 import { Got, words } from './Figures';
 
 export function useRun(after: () => void = () => {}) {
-  const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const run = async (f: () => Promise<string | void>) => { setBusy(true); setMsg(null); try { const t = await f(); if (t) setMsg({ ok: true, text: t }); after(); } catch (e) { setMsg(e instanceof ApprovalPending ? { ok: true, text: 'Sent to a second person (Approvals). Nothing has changed yet.' } : { ok: false, text: e instanceof Error ? e.message : String(e) }); } finally { setBusy(false); } };
-  return { busy, run, said: msg ? <p className={msg.ok ? 'small' : 'small error'} role={msg.ok ? 'status' : 'alert'}>{msg.text}</p> : null };
+  const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<{ ok: boolean; text: string; off?: string | null } | null>(null);
+  const run = async (f: () => Promise<string | void>) => { setBusy(true); setMsg(null); try { const t = await f(); if (t) setMsg({ ok: true, text: t }); after(); } catch (e) { setMsg(e instanceof ApprovalPending ? { ok: true, text: 'Sent to a second person (Approvals). Nothing has changed yet.' } : { ok: false, text: failOf(e).error, off: failOf(e).off }); } finally { setBusy(false); } };
+  return { busy, run, said: msg?.off ? <TurnOn k={msg.off} then={() => { setMsg(null); after(); }} /> : msg ? <p className={msg.ok ? 'small' : 'small error'} role={msg.ok ? 'status' : 'alert'}>{msg.text}</p> : null };
 }
 export const why = async (q: string, least = 3) => { const t = (await ask(q))?.trim(); if (t === undefined) return null; if (t.length < least) throw new Error(`Give a reason (${least} characters or more).`); return t; };
 const num = (x: number) => x.toLocaleString('en-IN');

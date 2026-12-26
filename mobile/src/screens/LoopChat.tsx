@@ -85,7 +85,7 @@ function ChatRecords({ chat, kind, navigation }: { chat: string; kind: 'tasks' |
           : r.hasFile ? <Text style={[T.small, { marginTop: 6 }]}>{$t(K + 'file_gone', 'The file isn’t available to you any more.')}</Text> : null}
         {r.people.map((p, i) => <Text key={i} style={[T.small, { marginTop: 4 }]}>{tasks ? `${$t(K + 'does', 'Does it')}: ${left(p.user)}` : `${i + 1}. ${left(p.user)}: ${p.status === 'yes' ? statusName('approved') : p.status === 'no' ? statusName('rejected') : statusName('waiting')}${p.text ? ` · ${p.text}` : ''}`}</Text>)}
         {!tasks && r.myTurn ? <View style={{ marginTop: S.md }}><Field label={$t(K + 'why', 'Comment (needed to say no)')} value={why[r.id] ?? ''} onChangeText={v => setWhy({ ...why, [r.id]: v })} maxLength={300} /></View> : null}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}>
           {tasks && (r.mine || r.myTurn) ? (['open', 'doing', 'done'] as const).map(x => <Chip key={x} label={statusName(x)} active={r.status === x} onPress={() => { if (r.status !== x) act(r, { status: x }); }} />) : null}
           {!tasks && r.myTurn ? <><Btn small title={$t(K + 'approve', 'Approve')} disabled={busy} onPress={() => act(r, { approve: true, text: (why[r.id] ?? '').trim() })} />
             <Btn small kind="danger" title={$t(K + 'refuse', 'Say no')} disabled={busy || !(why[r.id] ?? '').trim()} onPress={() => act(r, { approve: false, text: why[r.id].trim() })} /></> : null}

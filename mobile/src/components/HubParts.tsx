@@ -14,6 +14,7 @@ import { MoModal } from '../lib/motion';
 import { Mo } from '../lib/motionKit';
 import { ZoomImage } from '../chat/media';
 import { Icon } from './Icon';
+import { LoadState } from './UI';
 import { C } from '../theme/tokens';
 
 import { ownKey } from '../lib/ownPhoneKeys';
@@ -27,7 +28,7 @@ export function ProductHeart({ id }: { id: string }) {
   const toggle = () => { const next = has ? list.filter(x => x !== id) : [id, ...list].slice(0, 300); setList(next); setN(x => x + 1); AsyncStorage.setItem(WISH(), JSON.stringify(next)).catch(() => {}); };
   return <Pressable onPress={toggle} hitSlop={10} accessibilityRole="button" accessibilityState={{ checked: has }} accessibilityLabel={has ? $t("app.components.HubParts.remove_wishlist", "Remove from wishlist") : $t("app.components.HubParts.add_wishlist", "Add to wishlist")} style={s.heart}>
     <Mo motionKey="glow.r72_kiosk_shop_paid_files_wishlist_heart_fill" trigger={n}><Icon name="heart" size={20} color={has ? C.danger : C.inkSoft} /></Mo>
-    <Text style={{ fontSize: vfs(12), fontWeight: '700', color: has ? C.danger : C.inkSoft }}>{has ? $t("app.components.HubParts.wishlisted", "In your wishlist") : $t("app.components.HubParts.wishlist", "Wishlist")}</Text></Pressable>;
+    <Text style={{ flexShrink: 1, fontSize: vfs(12), fontWeight: '700', color: has ? C.danger : C.inkSoft }}>{has ? $t("app.components.HubParts.wishlisted", "In your wishlist") : $t("app.components.HubParts.wishlist", "Wishlist")}</Text></Pressable>;
 }
 
 function Look360({ uri, ratio }: { uri: string; ratio: number }) {
@@ -72,7 +73,7 @@ export function useReadProgress(on: boolean) {
 }
 
 const s = liveSheet(() => StyleSheet.create({
-  input: { flex: 1, borderWidth: 1, borderColor: C.line, borderRadius: 10, paddingHorizontal: vsp(10), height: 38, color: C.ink },
+  input: { flex: 1, borderWidth: 1, borderColor: C.line, borderRadius: 10, paddingHorizontal: vsp(10), height: 38, paddingVertical: 0, color: C.ink },
   add: { backgroundColor: C.violet, borderRadius: 10, paddingHorizontal: vsp(14), height: 38, alignItems: 'center', justifyContent: 'center' },
   ring: { width: 34, height: 34, borderRadius: 17, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   swatch: { width: 26, height: 26, borderRadius: 13, borderWidth: 1, borderColor: 'rgba(0,0,0,0.15)' },
@@ -86,11 +87,13 @@ const s = liveSheet(() => StyleSheet.create({
  *  the price, the file and the order are the product's own (see backend product_variants.py). */
 export function ProductSwatches({ id, mine, onPick }: { id: string; mine?: boolean; /** the chosen colour, sent with the order (the server sets its price) */ onPick?: (v: { id: string; name: string; price?: number | null; stock?: number | null } | null) => void }) {
   const [name, setName] = useState(''); const [hex, setHex] = useState('#'); const [err, setErr] = useState<string | null>(null);
-  const on = useSwitch('productVariants'); const [vs, setVs] = useState<{ id: string; name: string; hex: string; previewUrl?: string | null; price?: number | null; stock?: number | null }[]>([]); const [pick, setPick] = useState<string | null>(null);
-  useEffect(() => { setVs([]); setPick(null); onPick?.(null); if (on && id) call<any>('GET', `/store/products/${id}/variants`).then(r => setVs(r.variants ?? [])).catch(() => setVs([])); }, [on, id]);
-  if (!on || (!vs.length && !mine)) return null;
+  const on = useSwitch('productVariants'); const [vs, setVs] = useState<{ id: string; name: string; hex: string; previewUrl?: string | null; price?: number | null; stock?: number | null; fileUrl?: string | null }[] | null>(null); const [pick, setPick] = useState<string | null>(null); const [bad, setBad] = useState<string | null>(null), [again, setAgain] = useState(0);
+  // null = not read yet. The seller saves the whole list at once, and a buyer's colour sets the price, so an error is said and never shown as "no colours".
+  useEffect(() => { let live = true; setVs(null); setBad(null); setPick(null); onPick?.(null); if (on && id) call<any>('GET', `/store/products/${id}/variants`).then(r => { if (live) setVs(r.variants ?? []); }).catch((e: any) => { if (live) e?.status === 403 || e?.status === 404 ? setVs([]) : setBad(e?.message || $t('app.ux6.load_failed', "Couldn't load this. Try again.")); }); return () => { live = false; }; }, [on, id, again]);
+  if (on && !vs && bad) return <LoadState err={bad} onRetry={() => setAgain(n => n + 1)} />;
+  if (!on || !vs || (!vs.length && !mine)) return null;
   const cur = vs.find(v => v.id === pick);
-  const save = (next: typeof vs) => call<any>('PUT', `/store/products/${id}/variants`, { variants: next.map(v => ({ id: v.id, name: v.name, hex: v.hex, previewUrl: v.previewUrl ?? null })) }).then(r => { setVs(r.variants); setErr(null); }).catch((e: any) => setErr(e?.message ?? 'Not saved'));
+  const save = (next: NonNullable<typeof vs>) => call<any>('PUT', `/store/products/${id}/variants`, { variants: next.map(v => ({ id: v.id, name: v.name, hex: v.hex, previewUrl: v.previewUrl ?? null, price: v.price ?? null, stock: v.stock ?? null, fileUrl: v.fileUrl ?? null })) }).then(r => { setVs(r.variants); setErr(null); }).catch((e: any) => setErr(e?.message ?? 'Not saved'));
   const editor = mine ? <View style={{ marginTop: 8, gap: 6 }}>
     <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
       <TextInput value={name} onChangeText={setName} placeholder={$t("app.components.HubParts.colour_name", "Colour name")} maxLength={30} style={s.input} />

@@ -15,6 +15,9 @@ export type Split = { creator: string; creatorName: string | null; title: string
 /** The server counts months in UTC; so does the fees card. */
 export const monthNow = (ms = Date.now()): string => new Date(ms).toISOString().slice(0, 7);
 export const monthBy = (m: string, d: number): string => { const [y, mo] = m.split('-').map(Number); return new Date(Date.UTC(y, mo - 1 + d, 1)).toISOString().slice(0, 7); };
+/** The first year of the Indian financial year (April to March) a moment is in, and how the server names it: 2026-27. */
+export const fyNow = (ms = Date.now()): number => { const [y, m] = monthNow(ms).split('-').map(Number); return m >= 4 ? y : y - 1; };
+export const fyName = (y: number): string => `${y}-${String(y + 1).slice(2)}`;
 export const monthName = (m: string): string => new Date(`${m}-15T12:00:00Z`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 export function costReady(month: string, amount: string, note: string): Said<{ month: string; amount: number; note: string }> {
   const a = paiseOf(amount);

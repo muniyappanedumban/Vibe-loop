@@ -4,6 +4,7 @@ import { KIT } from '../App';
 import { api } from '../api';
 import { SECTION_NAMES } from '../publicWebsite';
 import { BusinessPagesCard } from './BusinessPagesCard';
+import { CalmTopics } from './ListDesks';
 
 type Site = { enabled: boolean; message: string; sections: Record<string, boolean>; sectionKeys: string[]; history: { at: number; by: string; enabled: boolean }[] };
 export function PublicWebsite() {
@@ -28,6 +29,7 @@ export function PublicWebsite() {
     <Card title="Sections"><table className="tbl"><tbody>{s.sectionKeys.map(k => <tr key={k}><td>{SECTION_NAMES[k] ?? k}</td>
       <td><Toggle label={SECTION_NAMES[k] ?? k} on={s.sections[k]} disabled={busy} onClick={() => put({ sections: { [k]: !s.sections[k] } })} /></td></tr>)}</tbody></table></Card>
     <BusinessPagesCard />
+    <CalmTopics />
     <Card title="Earlier versions">{s.history.length ? <><p className="small">Last changed by {s.history[0].by}, {new Date(s.history[0].at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}.</p>
       <button className="btn sm" disabled={busy} onClick={() => run(() => api<Site>('/admin/site/rollback', { method: 'POST' }), 'The version before is back')}>Undo the last change</button></> : <p className="muted small">No changes yet.</p>}</Card>
   </div>;

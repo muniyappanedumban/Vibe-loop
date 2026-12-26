@@ -3,7 +3,7 @@ name: CI
 
 on:
   push:
-    branches: [main, develop, Krishna35250]   # every merge is tested; Krishna35250 = the Mac's one working branch (R43); parthiban is tested by its pull request (no second push run); deploying is a separate, manual workflow
+    branches: [main, develop]   # every merge is tested. Krishna35250 (the one working branch) is tested by its pull request into main, which is always open: the same 16 backend runners used to start twice for every push (26 Dec)
     paths-ignore: ["**/*.md", "VIBELOOP-DOCUMENTATION/**", ".coord/**", "docs/**"]   # docs-only pushes cost no Actions minutes
   pull_request:
   workflow_call:          # lets the deploy workflows reuse these checks
@@ -121,9 +121,13 @@ jobs:
           echo "shard $SHARD/16: ${#files[@]} files"
           # 4 parallel workers (own DB each); slowest 15; any test stuck >2 min fails
           python -m pytest -q -n 4 -rs --durations=15 --timeout=120 --junitxml="$RUNNER_TEMP/times-$SHARD.xml" "${files[@]}"
-      # Read by `python scripts/ci_shards.py --record DIR`, which keeps the split even. Never decides whether the job passes.
+      # Read by `python scripts/ci_shards.py --record`, which keeps the split even: the line in the log, or the file. Never decides whether the job passes.
+      - name: Write the test times in the log
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: python scripts/ci_shards.py --print "$RUNNER_TEMP/times-${{ matrix.shard }}.xml"
       - name: Keep the test times
-        if: success()
+        if: ${{ !cancelled() }}
         continue-on-error: true
         uses: actions/upload-artifact@v4
         with: { name: "backend-times-${{ matrix.shard }}", path: "${{ runner.temp }}/times-${{ matrix.shard }}.xml", retention-days: 7 }
@@ -212,6 +216,8 @@ jobs:
       - run: |
           npm run preview &
           npx --yes wait-on -t 60000 http://localhost:5289 && npm run e2e -- http://localhost:5289
+      - name: Every page at 320, 360, 768 and 1280 px (nothing cut off, no button without an effect)
+        run: node tests/e2e/sizes.mjs http://localhost:5289
 
   secrets:
     name: Secret scan
@@ -236,7 +242,11 @@ jobs:
       - uses: actions/setup-python@v7
         with: { python-version: "3.12" }
       - name: pip-audit (locked backend requirements)
-        run: pipx run pip-audit -r backend/requirements.lock --require-hashes --disable-pip
+        # CVE-2026-137940 (pillow 13.0.0, ImageMath divides INT32_MIN by -1): no fixed pillow exists yet and the app never uses ImageMath
+        # (the grep fails this step if that changes). Remove the ignore as soon as a fixed release is out.
+        run: |
+          if grep -rn "ImageMath" backend/app; then echo "::error::ImageMath is used: CVE-2026-137940 applies"; exit 1; fi
+          pipx run pip-audit -r backend/requirements.lock --require-hashes --disable-pip --ignore-vuln CVE-2026-137940
       # ENT-15: Python SAST; HIGH severity with medium+ confidence fails the job
       - name: bandit (backend/app)
         run: pipx run bandit -q -r backend/app --severity-level high --confidence-level medium

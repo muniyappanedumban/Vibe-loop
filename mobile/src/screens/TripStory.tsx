@@ -13,7 +13,7 @@ import { useReduceMotion } from '../lib/motion';
 import { AskRajiBtn } from '../components/AskRajiBtn';
 import { T } from '../theme/tokens';
 import { Icon } from '../components/Icon';
-import { Btn, Chip, Screen, Header, useToast } from '../components/UI';
+import { Btn, Chip, LoadError, Screen, Header, useToast } from '../components/UI';
 
 export type Mode = 'car' | 'bike' | 'train' | 'bus' | 'flight' | 'walk' | 'boat' | 'metro' | 'cycle' | 'auto';
 export type Stop = { id: string; lat: number; lng: number; place?: string | null; photo?: string | null; at: number; note?: string; with?: string[]; rain?: number };
@@ -66,11 +66,11 @@ export function TripStoryCard({ ts, h = 420 }: { ts: TripStoryData; h?: number }
         {pts.map((q, i) => <Circle key={i} cx={q.x} cy={q.y} r={i === at ? 7 : 5} fill={i <= at ? '#fff' : '#ffffff66'} stroke="#11161d" strokeWidth={2} />)}
       </Svg>
       <View style={{ position: 'absolute', top: 10, left: 10, right: 10, backgroundColor: '#000a', borderRadius: 12, padding: 8, flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Text style={{ color: '#fff', fontWeight: '700' }} numberOfLines={1} adjustsFontSizeToFit>{$t('app.screens.TripStory.loop', 'Loop')} <Text style={{ color: look.c }}>{pct}%</Text> · {s?.place ?? ''}</Text>
+        <Text style={{ flexShrink: 1, color: '#fff', fontWeight: '700' }} numberOfLines={1} adjustsFontSizeToFit>{$t('app.screens.TripStory.loop', 'Loop')} <Text style={{ color: look.c }}>{pct}%</Text> · {s?.place ?? ''}</Text>
         <Text style={{ color: '#fff' }}>{String(at + 1).padStart(2, '0')} / {String(ts.stops.length).padStart(2, '0')}</Text>
       </View>
       {s?.photo ? <View style={{ position: 'absolute', left: 12, bottom: 54, width: 120, backgroundColor: '#fff', padding: 6, paddingBottom: 20, transform: [{ rotate: '-4deg' }] }}>
-        <Image source={{ uri: mediaUri(s.photo)! }} style={{ width: '100%', height: 90 }} /><Text style={{ fontSize: 12, fontWeight: '700', color: '#14161a' }} numberOfLines={1} adjustsFontSizeToFit>{String(at + 1).padStart(2, '0')} / {s.place ?? ''}</Text></View> : null}
+        <Image source={{ uri: mediaUri(s.photo)! }} style={{ width: '100%', height: 90, backgroundColor: 'rgba(20,22,26,0.08)' }} /><Text style={{ fontSize: 12, fontWeight: '700', color: '#14161a' }} numberOfLines={1} adjustsFontSizeToFit>{String(at + 1).padStart(2, '0')} / {s.place ?? ''}</Text></View> : null}
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: '#000c', padding: 10 }}>
         <Text style={{ color: '#fff', fontWeight: '800', fontSize: 18 }} numberOfLines={1} adjustsFontSizeToFit>{ts.title || `${ts.km} km · ${ts.stops.length} ${$t('app.screens.TripStory.stops', 'stops')}`}</Text>
         <Text style={{ color: look.c }}>{look.word} · {ts.days} {$t('app.screens.TripStory.days', 'days')}</Text>
@@ -90,7 +90,7 @@ export function TripCards({ ts }: { ts: TripStoryData }) {
     {c.includes('board') ? <View style={box}>{ts.stops.map((s, i) => <View key={s.id} style={{ flexDirection: 'row', gap: 10 }}><Text style={{ color: look.c, fontVariant: ['tabular-nums'] }}>{hm(s.at)}</Text><Text style={[w, { flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit>{s.place ?? '—'}</Text>{c.includes('rain') && s.rain ? <Text style={{ color: '#3aa0ff' }}>{$t('app.screens.TripStory.rain_n', '{n} rain posts').replace('{n}', String(s.rain))}</Text> : null}</View>)}</View> : null}
     {c.includes('days') ? <View style={[box, { flexDirection: 'row', flexWrap: 'wrap' }]}>{Array.from({ length: ts.days }, (_, d) => { const n = ts.stops.filter(s => Math.floor((s.at - day0) / 86400000) === d); const night = n.filter(s => { const h = new Date(s.at).getHours(); return h < 6 || h >= 19; }).length;
       return <View key={d} style={{ flex: 1, minWidth: 60, padding: 6, borderRadius: 8, backgroundColor: night > n.length / 2 ? '#1d2440' : '#2a2f1d' }}><Text style={w}>{$t('app.screens.TripStory.day_n', 'Day {n}').replace('{n}', String(d + 1))}</Text><Text style={{ color: look.c }}>{n.length}</Text></View>; })}</View> : null}
-    {c.includes('photos') ? <ScrollView horizontal contentContainerStyle={{ gap: 8 }}>{ts.stops.filter(s => s.photo).map(s => <Image key={s.id} source={{ uri: mediaUri(s.photo)! }} style={{ width: 120, height: 90, borderRadius: 8 }} accessibilityLabel={s.place ?? ''} />)}</ScrollView> : null}
+    {c.includes('photos') ? <ScrollView horizontal contentContainerStyle={{ gap: 8 }}>{ts.stops.filter(s => s.photo).map(s => <Image key={s.id} source={{ uri: mediaUri(s.photo)! }} style={{ width: 120, height: 90, borderRadius: 8, backgroundColor: 'rgba(20,22,26,0.08)' }} accessibilityLabel={s.place ?? ''} />)}</ScrollView> : null}
     {c.includes('stamps') ? <View style={[box, { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }]}>{[...new Set(named.map(s => s.place!))].map(p => <View key={p} style={{ borderWidth: 2, borderColor: look.c, borderRadius: 40, paddingHorizontal: 12, paddingVertical: 6, transform: [{ rotate: '-6deg' }] }}><Text style={{ color: look.c, fontWeight: '800' }}>{p}</Text></View>)}</View> : null}
     {c.includes('crew') ? <View style={box}><Text style={{ color: look.c }}>{$t('app.screens.TripStory.with', 'On this trip')}</Text><Text style={w}>{[...new Set(ts.stops.flatMap(s => s.with ?? []))].map(x => '@' + x).join('  ') || '—'}</Text></View> : null}
     {c.includes('notes') ? <View style={box}>{ts.stops.filter(s => s.note).map((s, i) => <Text key={s.id} style={w}>{String(i + 1).padStart(2, '0')} · {s.note}</Text>)}</View> : null}
@@ -101,10 +101,10 @@ export function TripStory({ navigation, route }: any) {
   const { toast, show } = useToast(); const modes: string[] = useConfig(c => (c.cfg as any).defaults?.travel?.routeModes) ?? MODES;
   const [days, setDays] = useState<number>(Number(route?.params?.days) || 3); const [mode, setMode] = useState<Mode>(MODES.includes(route?.params?.mode) ? route.params.mode : 'car');
   const [ts, setTs] = useState<TripStoryData | null>(null); const [order, setOrder] = useState<string[]>([]); const [busy, setBusy] = useState(false); const allowed: string[] = useConfig(c => (c.cfg as any).defaults?.travel?.routeCards) ?? Object.keys(CARD_WORDS); const [cards, setCards] = useState<string[]>(['totals', 'hideHome']); const [cover, setCover] = useState('');
-  const [steps, setSteps] = useState<number | null>(null);
+  const [steps, setSteps] = useState<number | null>(null); const [no, setNo] = useState<string | null>(null);      // could not be asked: not the same as "too few photos"
   const body = () => ({ fromAt: Date.now() - days * 86400000, toAt: Date.now(), mode, order, cards, cover, ...(steps && cards.includes('steps') ? { steps } : {}) });
-  const load = (o = order) => { setBusy(true); call<TripStoryData>('POST', '/me/route-story/preview', { ...body(), order: o }).then(r => { setTs(r); if (!o.length) setOrder(r.stops.map(x => x.id)); })
-    .catch(e => { setTs(null); show(e?.message ?? 'Could not make the story', 'err'); }).finally(() => setBusy(false)); };
+  const load = (o = order) => { setBusy(true); setNo(null); call<TripStoryData>('POST', '/me/route-story/preview', { ...body(), order: o }).then(r => { setTs(r); if (!o.length) setOrder(r.stops.map(x => x.id)); })
+    .catch(e => { setTs(null); if (e?.status >= 400 && e.status < 500) show(e?.message ?? 'Could not make the story', 'err'); else setNo(e?.message ?? $t('app.ux6.load_failed', "Couldn't load this. Try again.")); }).finally(() => setBusy(false)); };
   useEffect(() => { setOrder([]); load([]); }, [days, mode, cards.join(), steps]);
   const drop = (id: string) => { const o = order.filter(x => x !== id); setOrder(o); load(o); };
   const up = (i: number) => { if (!i) return; const o = [...order]; [o[i - 1], o[i]] = [o[i], o[i - 1]]; setOrder(o); load(o); };
@@ -124,7 +124,7 @@ export function TripStory({ navigation, route }: any) {
         {factsOn ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{Object.keys(FACT_WORDS).filter(k => allowed.includes(k)).map(k => <Chip key={k} label={FACT_WORDS[k]()} active={cards.includes(k)} onPress={() => setCards(cards.includes(k) ? cards.filter(x => x !== k) : [...cards, k])} />)}</View> : null}
         {factsOn && cards.includes('steps') ? <StepsAsk onSteps={setSteps} /> : null}
         {cards.includes('ticket') ? <TextInput value={cover} onChangeText={setCover} onEndEditing={() => load()} maxLength={60} placeholder={$t('app.screens.TripStory.cover', 'Your ticket line, e.g. Coach S4, seat 32')} style={[T.body, { borderWidth: 1, borderColor: '#8886', borderRadius: 12, padding: 12, fontSize: 16 }]} /> : null}
-        {ts ? <><TripStoryCard ts={ts} /><TripCards ts={ts} /><TripFactCards facts={ts.facts} stops={ts.stops} /></> : <Text style={T.body}>{busy ? $t('app.screens.TripStory.making', 'Making your story…') : $t('app.screens.TripStory.none', 'Post at least two photos with a place on your trip, then come back.')}</Text>}
+        {ts ? <><TripStoryCard ts={ts} /><TripCards ts={ts} /><TripFactCards facts={ts.facts} stops={ts.stops} /></> : no ? <LoadError msg={no} onRetry={() => load()} /> : <Text style={T.body}>{busy ? $t('app.screens.TripStory.making', 'Making your story…') : $t('app.screens.TripStory.none', 'Post at least two photos with a place on your trip, then come back.')}</Text>}
         {ts?.stops.map((s, i) => <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Text style={[T.body, { flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit>{String(i + 1).padStart(2, '0')} · {s.place ?? `${s.lat}, ${s.lng}`}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel={$t('app.screens.TripStory.earlier', 'Move earlier')} onPress={() => up(i)} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 }}><View style={{ transform: [{ rotate: '-90deg' }] }}><Icon name="chevron" size={20} /></View></Pressable>

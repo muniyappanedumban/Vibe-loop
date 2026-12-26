@@ -1,0 +1,24 @@
+{
+  "plugins": ["react", "typescript", "oxc", "unicorn"],
+  "categories": { "correctness": "warn" },
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "off",
+    "react/globals": "off",
+    "react/immutability": "off",
+    "react/preserve-manual-memoization": "off",
+    "react/purity": "off",
+    "react/refs": "off",
+    "react/set-state-in-effect": "off",
+    "react/use-memo": "off",
+    "no-control-regex": "off",
+    "no-misleading-character-class": ["warn", { "allowEscape": true }],
+    "no-unused-expressions": "off",
+    "no-useless-escape": "off",
+    "unicorn/no-new-array": "off",
+    "unicorn/no-thenable": "off",
+    "unicorn/no-useless-fallback-in-spread": "off",
+    "unicorn/no-useless-spread": "off",
+    "unicorn/prefer-string-starts-ends-with": "off"
+  }
+}

@@ -225,6 +225,7 @@ def _texts(db: Session, u: M.User) -> list[dict]:
     return out
 
 def view(db: Session, u: M.User) -> dict:
+    from . import pay_words
     from .realtime import feature
     v = _settle(db, u); st = "stopped" if u.suspended else v["state"]; waits = st == "wait"
     kind = v.get("kind") or (kind_of(db, u) if waits else "join"); need = _need(db, u, kind) if waits else None; n = amount(db, u, kind, v.get("place")) if waits and not need else 0
@@ -235,7 +236,8 @@ def view(db: Session, u: M.User) -> dict:
     return {"state": st, "why": None if waits else v.get("why", "old"), "kind": kind, "need": need,
             "fee": {"amount": n, "gst": tax, "gstPercent": pct, "currency": "INR", "place": ", ".join(x for x in (p.get("city"), p.get("district"), p.get("state")) if x) or None, "canSayPlace": not v.get("place") and not v.get("orders")} if n else None,
             "placeFields": place_fields(db, s, kind) if waits and need == "place" else [], "refund": s["refund"] if n else None,
-            "pay": {"orderId": o.id, "status": _status(db, o), "payUrl": open_link(o.pay_url) if o.status == "created" else None, "at": o.at, "until": o.at + link_ttl_ms(db, o.kind) if o.status == "created" else None, "testMode": bool(o.test_mode)} if o else None,
+            "pay": {"orderId": o.id, "status": _status(db, o), "payUrl": open_link(o.pay_url) if o.status == "created" else None, "at": o.at, "phase": pay_words.phase(db, o),
+                    "until": o.at + link_ttl_ms(db, o.kind) if o.status == "created" and o.provider != "upi_direct" else None, "testMode": bool(o.test_mode)} if o else None,      # our own UPI ID has no page that closes
             "texts": _texts(db, u) if n else [], "coupons": bool(n) and feature(db, u, "joinCoupons") is True, "free": ["help", "export", "delete", "terms", "signout", "number", "emergency", "pay"],
             "paid": {"amount": v["amount"], "orderId": v["order"], "at": v["openAt"]} if v.get("why") == "paid" else None}
 

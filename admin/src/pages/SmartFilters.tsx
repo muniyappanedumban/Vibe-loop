@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, useSettingsChanged } from '../api';
 import { PhotoLooks, FilterPerson } from './StaffTools';
 import { KIT } from '../App';
+import { codeWord } from '../plainWords';
 
 type Layer = Record<string, unknown>;
 type Tpl = { id: string; type: string; name: string; category: string; text: Record<string, string>; style: Record<string, unknown>; plans: string[];
@@ -76,32 +77,32 @@ export function SmartFilters() {
       </Card>
       <Card title="New template (saved as a draft)">
         <div className="row">
-          <select aria-label="Type" value={draft.type} onChange={e => setDraft({ ...draft, type: e.target.value })}>{list.types.map(t => <option key={t}>{t}</option>)}</select>
+          <select aria-label="Type" value={draft.type} onChange={e => setDraft({ ...draft, type: e.target.value })}>{list.types.map(t => <option key={t} value={t}>{codeWord(t)}</option>)}</select>
           <input aria-label="Name" placeholder="Name" value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} />
           <input aria-label="Category" placeholder="Category (e.g. Golden hour)" value={draft.category} onChange={e => setDraft({ ...draft, category: e.target.value })} />
         </div>
         <div className="row">
           <input aria-label="English text" placeholder="English text, e.g. GOLDEN HOUR · {time}" value={draft.en} onChange={e => setDraft({ ...draft, en: e.target.value })} style={{ minWidth: 280 }} />
-          <select aria-label="Second language" value={draft.otherLang} onChange={e => setDraft({ ...draft, otherLang: e.target.value })}>{list.langs.filter(l => l !== 'en').map(l => <option key={l}>{l}</option>)}</select>
+          <select aria-label="Second language" value={draft.otherLang} onChange={e => setDraft({ ...draft, otherLang: e.target.value })}>{list.langs.filter(l => l !== 'en').map(l => <option key={l} value={l}>{codeWord(l)}</option>)}</select>
           <input aria-label="Second language text" placeholder="Same in that language (optional)" value={draft.other} onChange={e => setDraft({ ...draft, other: e.target.value })} />
         </div>
         <div className="row">
-          <select aria-label="Font" value={draft.font} onChange={e => setDraft({ ...draft, font: e.target.value })}>{list.fonts.map(f => <option key={f}>{f}</option>)}</select>
+          <select aria-label="Font" value={draft.font} onChange={e => setDraft({ ...draft, font: e.target.value })}>{list.fonts.map(f => <option key={f} value={f}>{codeWord(f)}</option>)}</select>
           <input aria-label="Size" type="number" min={8} max={200} value={draft.size} onChange={e => setDraft({ ...draft, size: Number(e.target.value) })} style={{ width: 70 }} />
           <input aria-label="Colour" value={draft.color} onChange={e => setDraft({ ...draft, color: e.target.value })} style={{ width: 90 }} />
-          <select aria-label="Animation" value={draft.animation} onChange={e => setDraft({ ...draft, animation: e.target.value })}>{list.animations.map(a => <option key={a}>{a}</option>)}</select>
+          <select aria-label="Animation" value={draft.animation} onChange={e => setDraft({ ...draft, animation: e.target.value })}>{list.animations.map(a => <option key={a} value={a}>{codeWord(a)}</option>)}</select>
           <input aria-label="Plans" placeholder="Plans (ids, comma separated; empty = everyone)" value={draft.plans} onChange={e => setDraft({ ...draft, plans: e.target.value })} />
         </div>
         <p className="muted small">Placeholders the phone fills: {list.placeholders.map(p => `{${p}}`).join(' ')}. Preview: <b style={{ color: draft.color }}>{fill(draft.en) || '—'}</b></p>
         <button className="btn sm prism" disabled={busy || !draft.name || !draft.category || !draft.en} onClick={create}>Create draft</button>
       </Card>
       <Card title={`Templates · ${list.items.length}`}>
-        <div className="row"><select aria-label="Filter by type" value={ftype} onChange={e => setFtype(e.target.value)}><option value="">All types</option>{list.types.map(t => <option key={t}>{t}</option>)}</select>
+        <div className="row"><select aria-label="Filter by type" value={ftype} onChange={e => setFtype(e.target.value)}><option value="">All types</option>{list.types.map(t => <option key={t} value={t}>{codeWord(t)}</option>)}</select>
           <label className="small">Reason for publish / disable / restore / delete <input aria-label="Reason" value={reason} maxLength={300} onChange={e => setReason(e.target.value)} /></label></div>
         {msg ? <p className="muted">{msg}</p> : null}
         <table className="tbl"><thead><tr><th>Name</th><th>Type</th><th>Category</th><th>Languages</th><th>State</th><th>v</th><th></th></tr></thead>
           <tbody>{list.items.filter(t => !ftype || t.type === ftype).map(t => <tr key={t.id}>
-            <td><button className="btn sm ghost" onClick={() => setPick(t.id)}>{t.name}</button></td><td>{t.type}</td><td>{t.category}</td><td>{Object.keys(t.text).join(', ')}</td>
+            <td><button className="btn sm ghost" onClick={() => setPick(t.id)}>{t.name}</button></td><td>{codeWord(t.type)}</td><td>{codeWord(t.category)}</td><td>{Object.keys(t.text).join(', ')}</td>
             <td><Pill tone={t.state === 'published' ? 'mint' : t.state === 'disabled' ? 'gray' : 'amber'}>{t.state}</Pill></td><td>{t.version}</td>
             <td className="row">
               {t.state !== 'published' ? <button className="btn sm ghost" disabled={busy || !ok} onClick={() => act(t, 'publish')}>Publish</button> : <button className="btn sm ghost" disabled={busy || !ok} onClick={() => act(t, 'disable')}>Disable</button>}

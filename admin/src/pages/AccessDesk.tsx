@@ -8,9 +8,10 @@ import { ShortIds, WalletFix } from './StaffTools';
 import { PersonGroups, WalletGiven, WhoseNumber } from './SmallCards';
 import { AccessRequests } from './AccessRequests';
 import { PointsCard } from './PointsCard';
+import { InviteAsks } from './ListDesks';
 import { istToMs } from '../schedules';
 import { EMPTY, MODELS, SUBJECTS, WHY, creditProblem, grantBody, hasUses, stateOf, timesWords, type Credit, type Grant } from '../accessGrants';
-import { loadError } from '../api';
+import { type Fail, failOf, Off } from '../TurnOn';
 import { FeatureCard } from './FeatureCard';
 
 const day = (t: number | null) => (t ? new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' }) : 'no end');
@@ -23,7 +24,8 @@ export function AccessDesk() {
   const [ask, setAsk] = useState({ user: '', feature: '', mode: 'glow' }); const [said, setSaid] = useState<string | null>(null);
   const [c, setC] = useState<Credit>({ uid: '', kind: 'credit', amount: '', reason: '' }); const [idem, setIdem] = useState(key);
   const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
-  const load = useCallback(async () => { try { setItems((await api<{ items: Grant[] }>('/admin/access/grants')).items); } catch (e) { setItems([]); setMsg(loadError(e as Error)); } }, []);
+  const [fail, setFail] = useState<Fail | null>(null);
+  const load = useCallback(async () => { try { setItems((await api<{ items: Grant[] }>('/admin/access/grants')).items); setFail(null); } catch (e) { setItems([]); setFail(failOf(e)); } }, []);
   useEffect(() => { load(); api<{ key: string }[]>('/admin/features/registry').then(r => setFeats(r.map(x => x.key).sort()), () => {}); }, [load]);
   const run = async (fn: () => Promise<void>) => { setBusy(true); setMsg(null); try { await fn(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const add = () => { const r = grantBody(f, istToMs(ends), Date.now(), istToMs(starts)); if (r.problem) { setMsg(r.problem); return; }
@@ -40,6 +42,7 @@ export function AccessDesk() {
   const sel = (label: string, v: string, opts: [string, string][], set: (v: string) => void) => <select aria-label={label} value={v} onChange={e => set(e.target.value)}>{opts.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>;
   return <div className="grid">
     {msg ? <p className="small" role="status">{msg}</p> : null}
+    {fail ? <Off r={{ ...fail, reload: () => void load() }} /> : null}
     <datalist id="access-features">{feats.map(x => <option key={x} value={x} />)}</datalist>
     <FeatureCard />
     <Card title="Can this person use it?">
@@ -49,7 +52,7 @@ export function AccessDesk() {
       {said ? <p role="status">{said}</p> : null}
     </Card>
     <Card title="Give or refuse access">
-      <p className="muted small">A rule for one person beats a rule for a zone or group. Nothing here can override the law, safety rules or a feature that is switched off.</p>
+      <p className="muted small">A rule for one person beats a rule for a zone or group. The law, the safety rules and a feature that is switched off always win.</p>
       <div className="row">{sel('Who', f.subject, SUBJECTS, subject => setF({ ...f, subject }))}<input aria-label="Their id" placeholder="Their id" value={f.subjectId} onChange={e => setF({ ...f, subjectId: e.target.value })} />
         <input aria-label="Feature" list="access-features" placeholder="Feature" value={f.feature} onChange={e => setF({ ...f, feature: e.target.value })} />{sel('App', f.mode, MODES, mode => setF({ ...f, mode }))}{sel('Access', f.model, MODELS, model => setF({ ...f, model }))}</div>
       <div className="row">{f.model === 'partial' ? <input aria-label="Parts" placeholder="Parts, separated by commas" value={f.parts} onChange={e => setF({ ...f, parts: e.target.value })} /> : null}
@@ -70,6 +73,7 @@ export function AccessDesk() {
     <ShortIds />
     <AccessRequests />
     <PointsCard />
+    <InviteAsks />
     <Card title="Wallet credits">
       <p className="muted small">Not cash: they can't be withdrawn or sent to anyone. Points are separate. Larger changes wait for a second finance person.</p>
       <div className="row"><input aria-label="Whose credits" placeholder="Person id" value={c.uid} onChange={e => edit({ uid: e.target.value })} />{sel('Add or take', c.kind, [['credit', 'Add'], ['debit', 'Take away']], k => edit({ kind: k as Credit['kind'] }))}

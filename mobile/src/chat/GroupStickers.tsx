@@ -30,7 +30,7 @@ export function GroupStickers({ cid, onPick }: { cid: string; onPick?: (s: Group
       {ARTS.map(a => <Pressable key={a} onPress={() => setArt(a)} accessibilityRole="radio" accessibilityState={{ checked: art === a }} accessibilityLabel={a} style={{ padding: 4, borderRadius: 10, borderWidth: art === a ? 2 : 0, borderColor: '#2F45F5' }}><CanvasArt art={a} size={32} /></Pressable>)}
     </ScrollView>
     <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-      <TextInput value={text} onChangeText={setText} maxLength={24} placeholder={$t("app.chat.GroupStickers.placeholder", "Words for the sticker")} accessibilityLabel={$t("app.chat.GroupStickers.placeholder", "Words for the sticker")} style={{ flex: 1, minHeight: 44, borderWidth: 1, borderColor: '#C9D0DC', borderRadius: 10, paddingHorizontal: 10 }} />
+      <TextInput value={text} onChangeText={setText} maxLength={24} placeholder={$t("app.chat.GroupStickers.placeholder", "Words for the sticker")} accessibilityLabel={$t("app.chat.GroupStickers.placeholder", "Words for the sticker")} style={{ flex: 1, minHeight: 44, paddingVertical: 0, borderWidth: 1, borderColor: '#C9D0DC', borderRadius: 10, paddingHorizontal: 10 }} />
       <CBtn small title={$t("app.chat.GroupStickers.add", "Add")} disabled={busy || !text.trim()} onPress={add} />
     </View>
     {err ? <Text accessibilityRole="alert" style={ct.small}>{err}</Text> : null}

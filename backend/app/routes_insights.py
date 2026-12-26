@@ -12,6 +12,7 @@ from .db import get_db
 from . import models as M
 from .security import current_user
 from .private_account import is_private
+from .routes_security import plain_device
 
 router = APIRouter()
 DAY = 86_400_000
@@ -41,7 +42,8 @@ def creator_analytics(days: int = Query(30, ge=1, le=365), u: M.User = Depends(c
     tot = {k: sum(r[k] for r in rows) for k in ("views", "reactions", "comments", "shares", "saves", "engagement")}
     tot["reach"] = total_reach  # distinct accounts across all your posts in the period (not the sum per post)
     tot["posts"] = len(rows); tot["engagementRate"] = round(tot["engagement"] / tot["views"], 4) if tot["views"] else None
-    followers = _count(db, select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.target == u.id))
+    from .follow_lists import number
+    followers = number(db, u.id, "followers", u.id)
     import datetime as dt
     new_f: dict[str, int] = {}
     for at in db.scalars(select(M.Edge.at).where(M.Edge.kind == "follow", M.Edge.target == u.id, M.Edge.at >= since)):
@@ -66,7 +68,8 @@ def privacy_dashboard(u: M.User = Depends(current_user), db: Session = Depends(g
         "posts": _count(db, select(func.count()).select_from(M.Post).where(M.Post.author_id == u.id)),
         "comments": _count(db, select(func.count()).select_from(M.Comment).where(M.Comment.by == u.id)),
         "blinks": _count(db, select(func.count()).select_from(M.Spark).where(M.Spark.author_id == u.id)),
-        "chatMessages": _count(db, select(func.count()).select_from(M.Message).where(M.Message.sender == u.id)),
+        "chatMessages": _count(db, select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.sender == u.id, M.ChatMsg.kind != "system", M.ChatMsg.deleted.is_(False)))      # Hush
+        + _count(db, select(func.count()).select_from(M.Message).where(M.Message.sender == u.id)),      # the small chat of before
         "uploads": _count(db, select(func.count()).select_from(M.MediaFile).where(M.MediaFile.owner_id == u.id)),
         "following": _count(db, select(func.count()).select_from(M.Edge).where(M.Edge.user_id == u.id, M.Edge.kind == "follow")),
         "followers": _count(db, select(func.count()).select_from(M.Edge).where(M.Edge.target == u.id, M.Edge.kind == "follow")),
@@ -87,8 +90,8 @@ def privacy_dashboard(u: M.User = Depends(current_user), db: Session = Depends(g
     views = dict(db.execute(select(M.SparkView.spark_id, func.count()).where(M.SparkView.spark_id.in_([s.id for s in recent] or [""])).group_by(M.SparkView.spark_id)).all())
     return {
         "data": data, "settings": settings,
-        "sessions": [{"id": s.id, "device": s.device_name or "Unknown device", "lastSeen": s.last_seen} for s in sessions],
-        "securityEvents": [{"kind": e.kind, "detail": e.detail, "at": e.at} for e in events],
+        "sessions": [{"id": s.id, "device": plain_device(s.device_name) or "Unknown device", "lastSeen": s.last_seen} for s in sessions],
+        "securityEvents": [{"kind": e.kind, "detail": plain_device(e.detail), "at": e.at} for e in events],
         "blinkViews": [{"id": s.id, "text": s.text[:60], "at": s.at, "viewers": views.get(s.id, 0)} for s in recent],
         "actions": {"download": "GET /me/export", "deleteAccount": "POST /me/delete", "sessions": "Settings → Security → Sessions"},
         "notes": ["Private (end-to-end encrypted) chat content is not readable by LoopVib and is not listed here, only counted.",

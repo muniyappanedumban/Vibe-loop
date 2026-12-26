@@ -25,7 +25,7 @@ class Look:
     def __init__(self, db: Session, u: M.User, at: dict | None = None, when: int | None = None):
         """when: the time the order is for (later), so the hours of that time count."""
         self.when = when; self.db, self.u, self.at, self.now = db, u, at or {}, M.now_ms(); self._on: dict = {}; self._ways: dict = {}; self.stock: dict = {}; self.kinds: dict = {}; self._var: dict = {}
-        self._may: dict = {}; self._rules: dict = {}; self._asked: set = set(); self.wished: set = set(); self.told: set = set(); self._own: dict | None = None; self.more: dict = {}; self.own: set = set()
+        self._may: dict = {}; self._rules: dict = {}; self._asked: set = set(); self.wished: set = set(); self.told: set = set(); self._own: dict | None = None; self.more: dict = {}; self.own: set = set(); self.shut: dict = {}      # shut: the sale price waits behind a room (fair_queue)
     def on(self, part: str, s: S.ShopStore | None = None) -> bool:
         k = (part, s.id if s else None)
         if k not in self._on:
@@ -54,6 +54,9 @@ class Look:
         flashing = any(self.on("shopFlash", s) for s in {s.id: s for _, _, s in rows}.values())
         got = F.rows(self.db, ids) if flashing else {}
         self._flash |= {i: F.shown(got.get(i), self.now) for i in ids}      # one read for the whole page, none when the switch is off
+        if flashing and any(self.on("fairQueue", s) for s in {s.id: s for _, _, s in rows}.values()):
+            from .fair_queue import closed
+            no = closed(self.db, self.u.id, ids); self.shut |= {i: i in no for i in ids}
         for v in self.db.scalars(select(S.ShopVariant).where(S.ShopVariant.product_id.in_(ids), S.ShopVariant.active.is_(True)).order_by(S.ShopVariant.pos)): self._var.setdefault(v.product_id, []).append(v)
         if miss := {i.kind_id for i, _, _ in rows if i.kind_id} - set(self.kinds): self.kinds |= {k.id: k for k in self.db.scalars(select(S.ShopKind).where(S.ShopKind.id.in_(miss)))}
         if self.on("shopWishes"): self.wished |= set(self.db.scalars(select(S.ShopWish.product_id).where(S.ShopWish.user_id == self.u.id, S.ShopWish.product_id.in_(ids))))
@@ -81,7 +84,14 @@ class Look:
             if not self.on("shopFlash"): return None      # switched off: not even read
             self._flash[p.id] = F.shown(F.rows(self.db, [p.id]).get(p.id), self.now)
         s = getattr(self, "_fstore", {}).get(p.id)
-        return self._flash[p.id] if self._flash[p.id] and self.on("shopFlash", s or self.db.get(S.ShopStore, i.store_id)) else None
+        if not self._flash[p.id] or not self.on("shopFlash", s := s or self.db.get(S.ShopStore, i.store_id)) or self._shut(p.id, s): return None
+        return self._flash[p.id]
+    def _shut(self, pid: str, s: S.ShopStore) -> bool:
+        """The store let people stand in line for this sale, and it isn't this person's turn (fairQueue, OFF): the usual price."""
+        if pid not in self.shut:
+            from .fair_queue import closed
+            self.shut[pid] = self.on("fairQueue", s) and bool(closed(self.db, self.u.id, [pid]))
+        return self.shut[pid]
     def store_stars(self, s: S.ShopStore) -> dict | None:
         """vl6 19 Dec: the store's own stars for buyers, from the same counts as each product's (only shown with reviews on). One read per page."""
         if not self.on("shopReviews", s): return None

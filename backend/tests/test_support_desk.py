@@ -42,6 +42,31 @@ def test_escalate_resolve_rate_reopen(client, admin, riya):
     assert r["csat"]["average"] == 4.0 and r["tickets"] >= 1
 
 
+def test_an_answer_after_resolved_brings_the_ticket_back_and_everybody_hears_about_it(client, admin, riya):
+    """"Resolved. If it isn't, reply": the answer used to stay in a resolved ticket that no queue shows (26 Dec)."""
+    me = client.get("/me", headers=admin).json()["handle"]; t = client.post("/support/tickets", headers=riya, json={**T, "subject": "My plan is missing"}).json()
+    notes = lambda uid: _notes(uid, t["ticket"])  # noqa: E731
+    with SessionLocal() as db: boss = db.query(M.User).filter(M.User.handle == me).one().id
+    client.post(f"/admin/speakup/{t['id']}/assign", json={"handle": me}, headers=admin); assert notes(boss) == []           # taken by the person themselves: nothing to tell
+    client.post(f"/admin/support/tickets/{t['id']}/reply", headers=admin, json={"text": "It is there now"})
+    said = notes("usr_riya"); assert said == [(f"Support answered you ({t['ticket']})", "It is there now", "SupportTicket", {"id": t["id"]})]      # plain words, and a tap opens the ticket itself
+    client.post(f"/admin/support/tickets/{t['id']}/set", headers=admin, json={"status": "actioned"}); assert notes("usr_riya")[-1][0] == f"Your request is solved ({t['ticket']})"
+    r = client.post(f"/support/tickets/{t['id']}/reply", headers=riya, json={"text": "It is still missing"}).json()
+    assert r["status"] == "reopened" and r["conversation"][-1]["text"] == "It is still missing" and t["id"] in [x["id"] for x in client.get("/admin/support/queue", headers=admin).json()]
+    client.post(f"/support/tickets/{t['id']}/reply", headers=riya, json={"text": "And the bill too"})
+    assert [n[0] for n in notes(boss)] == [f"A person answered on your ticket ({t['ticket']})"]                               # once, not for every line
+    client.post(f"/admin/support/tickets/{t['id']}/reply", headers=admin, json={"text": "Which phone?", "waitForUser": True}); assert notes("usr_riya")[-1][0] == f"Support needs something from you ({t['ticket']})"
+    client.post(f"/support/tickets/{t['id']}/reply", headers=riya, json={"text": "A realme"}); assert len(notes(boss)) == 2
+    client.post(f"/admin/support/tickets/{t['id']}/set", headers=admin, json={"status": "actioned"})
+    with SessionLocal() as db:
+        x = db.get(M.Ticket, t["id"]); x.history = [{**h, "at": h["at"] - 30 * 86_400_000} for h in x.history]; db.commit()
+    late = client.post(f"/support/tickets/{t['id']}/reply", headers=riya, json={"text": "Again"}); assert late.status_code == 409 and "open a new one" in late.json()["detail"]      # said plainly, not lost
+
+
+def _notes(uid: str, code: str) -> list:
+    with SessionLocal() as db: return [(n.title, n.body, n.route, n.params) for n in db.query(M.Notice).filter(M.Notice.user_id == uid, M.Notice.title.contains(code)).order_by(M.Notice.at, M.Notice.id)]
+
+
 def test_duplicates_merge_link_and_canned(client, admin, riya):
     a = client.post("/support/tickets", headers=riya, json=T).json()
     b = client.post("/support/tickets", headers=riya, json={**T, "subject": "charged twice for plan", "details": "Same problem again, charged two times."}).json()

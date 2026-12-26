@@ -1,6 +1,7 @@
 // Group info (HGV2-08, #266): settings, members with roles, add / remove / leave, admins, hand-over, linked Hoods community.
 // GET/PATCH /conv/{cid}/group, POST/DELETE /conv/{cid}/members, POST /conv/{cid}/leave, PUT /conv/{cid}/admins/{uid},
 // POST /conv/{cid}/owner, PUT /conv/{cid}/community. The server enforces every rule; buttons only show what your role allows.
+import { useUnsavedGuard } from '../../lib/unsaved';
 import { vfs, vsp } from '../../theme/tokens';
 import { HistoryCard } from '../PaperAndMore';
 import { HandOver, OfferCard, type OwnerOffer } from '../GroupOwner';
@@ -11,11 +12,13 @@ import React, { useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { withVault } from '../../components/VaultGate';
 import { View, Text, Share } from 'react-native';
-import { GroupExtrasCard } from '../cat10kCards';
+import { GroupExtrasCard } from '../cat10kCards'; import { GroupLog, GroupStoryCard } from '../ChatParts';
+import { GroupPlanRow } from '../../ideas/Hooks';
 import { GroupStickers } from '../GroupStickers';  // CAT10K M029/M030 extras
 import { TopicsCard, RolesCard, AutomodCard, BotsCard, VoiceRoomCard, BoostNicknameCard } from '../CommunityCards';  // R164 (each OFF until its switch)
 import { KINDS, kindName, type GroupKind } from '../groupKinds';
 import { CScreen, CHeader, CCard, CBtn, CChip, CRow, CInput, CToggleRow, CAvatar, useCToast, ct } from '../ui';
+import { LoadState } from '../../components/UI';
 import { CC } from '../theme';
 import { useConfig } from '../../lib/config';
 import { CATEGORIES, catLabel, publicGroupsOn, LABEL_GROUP } from '../../lib/publicGroups';
@@ -62,6 +65,7 @@ function GroupInfoScreen({ navigation, route }: any) {
   usePulled(() => load());
   useEffect(load, [id]);
   useEffect(() => { if (g && g.myRole !== 'member') call<any[]>('GET', '/towns').then(xs => setTowns(xs.filter(t => ['owner', 'admin'].includes(t.myRole ?? t.role)))).catch(() => {}); }, [g?.myRole]);
+  useUnsavedGuard(navigation, !!g && (title.trim() !== (g.title ?? '').trim() || purpose !== (g.purpose ?? '') || rules !== (g.rules ?? '')));   // typed name, purpose or rules not saved yet: leaving asks first
   const act = async (fn: () => Promise<any>, ok?: string) => { setBusy(true); try { const r = await fn(); if (r && r.id) setG(r); if (ok) show(ok); chat.loadAll?.(); } catch (e: any) { show(e.message, true); } finally { setBusy(false); } };
   const actOwner = (path: string, body: object, ok?: (r: any) => string) => { act(async () => { const r = await call<any>('POST', `/conv/${id}/${path}`, body); if (ok) show(ok(r)); return r; }); };
   if (err) return <CScreen><CHeader title={$t("app.chat.screens.GroupInfo.group_info", "Group info")} /><Text style={ct.small}>{err}</Text><CBtn small kind="ghost" title={$t("app.chat.screens.GroupInfo.try_again", "Try again")} onPress={load} /></CScreen>;
@@ -128,7 +132,10 @@ function GroupInfoScreen({ navigation, route }: any) {
       <CollapsibleSection hush screen="GroupInfo" id="rooms" index={3} title={$t("app.chat.screens.GroupInfo.rooms_plans", "Rooms & plans")}>
       {!(g as any).parent ? <RoomsPanel cid={id} members={people} admin={admin} navigation={navigation} /> : null}
       <CCard style={{ marginBottom: 10 }}><CRow icon="clock" title={$t("app.chat.screens.GroupInfo.plans_events", "Plans & events")} sub={$t("app.chat.screens.GroupInfo.make_a_plan_everyone_answers_yes_maybe_n", "Make a plan, everyone answers Yes / Maybe / No")} onPress={() => navigation.navigate('PlanBoard', { convId: id })} /></CCard>
+      <GroupPlanRow cid={id} navigation={navigation} />{/* ideas26 #4 (chatPlan, OFF) */}
       <GroupExtrasCard cid={id} members={plain} admin={admin} show={show} />
+      <GroupLog cid={id} members={people} admin={admin} />
+      <GroupStoryCard cid={id} show={show} open={sid => navigation.navigate('BlinkChain', { id: sid })} />
       <GroupStickers cid={id} />{/* L736 Inside Joke: built but never shown; draws nothing while groupStickers is off */}
       <TopicsCard cid={id} admin={admin} show={show} open={tp => navigation.navigate('GroupThread', { convId: id, topic: tp, title: g.title })} />
       <VoiceRoomCard cid={id} admin={admin} show={show} join={callId => navigation.navigate('GroupCall', { convId: id, callId, media: 'audio', title: g.title })} />
@@ -216,23 +223,23 @@ export function JoinCode({ navigation, route }: any) {
 
 /** Rooms inside a group (HGV2-11): list, open, and (admins) make a room from group members. */
 export function RoomsPanel({ cid, members, admin, navigation }: { cid: string; members: Member[]; admin: boolean; navigation: any }) {
-  const { toast, show } = useCToast(); const [rooms, setRooms] = useState<any[]>([]); const [title, setTitle] = useState(''); const [pick, setPick] = useState<string[]>([]); const [making, setMaking] = useState(false);
-  const load = () => call<any[]>('GET', `/conv/${cid}/rooms`).then(setRooms).catch(() => setRooms([]));
+  const { toast, show } = useCToast(); const [rooms, setRooms] = useState<any[]>([]); const [got, setGot] = useState(false), [err, setErr] = useState<string | null>(null); const [title, setTitle] = useState(''); const [pick, setPick] = useState<string[]>([]); const [making, setMaking] = useState(false);
+  const load = () => call<any[]>('GET', `/conv/${cid}/rooms`).then(r => { setRooms(r); setGot(true); setErr(null); }).catch(e => setErr(e.message));
   usePulled(() => load());
-  useEffect(() => { load(); }, [cid]);
+  useEffect(() => { setRooms([]); setGot(false); setErr(null); load(); }, [cid]);
   const make = () => call<any>('POST', `/conv/${cid}/rooms`, { title: title.trim(), members: pick }).then(r => { setMaking(false); setTitle(''); setPick([]); chat.loadAll(); navigation.navigate('ChatRoom', { id: r.id }); }).catch(e => show(e.message, true));
   const enter = (r: any) => (r.joined ? Promise.resolve() : call('POST', `/conv/${cid}/rooms/${r.id}/join`)).then(() => { chat.loadAll(); navigation.navigate('ChatRoom', { id: r.id }); }).catch(e => show(e.message, true));
   const tmplOn = useConfig(x => (x.cfg.features as any).roomTemplates === true); const [busy, setBusy] = useState(false);
   const fromTemplate = (template: string) => { setBusy(true); call<any>('POST', `/conv/${cid}/rooms/template`, { template }).then(r => { show(r.rooms.length ? `${$t("app.chat.screens.GroupInfo.rooms_made", "Rooms made:")} ${r.rooms.map((x: any) => x.title).join(', ')}` : $t("app.chat.screens.GroupInfo.rooms_there", "These rooms are already there.")); load(); chat.loadAll(); }).catch(e => show(e.message, true)).finally(() => setBusy(false)); };
   const [sure, setSure] = useState<string | null>(null);   // removing someone takes a second tap
   const removeOutsider = (path: string) => call('DELETE', path).then(() => { show($t('app.chat.screens.GroupInfo.removed_from_the_room', 'Removed from the room')); load(); }).catch(e => show(e.message, true)).finally(() => setSure(null));
-  if (!rooms.length && !admin) return null;
+  if (!rooms.length && !admin && !err) return null;
   return (
     <CCard style={{ marginBottom: 10 }}>
       <Text style={[ct.h3, { marginBottom: 6 }]}>{$t("app.chat.screens.GroupInfo.rooms", "Rooms")}</Text>
       {rooms.map(r => <CRow key={r.id} icon="chats" title={r.title} sub={`${r.members} members${r.joined ? '' : ' · not in it'}`} onPress={() => enter(r)} />)}
       {admin ? outsiderRows(rooms).map(o => <CRow key={o.key} icon="user" title={o.title} sub={o.sub} right={o.path ? <CBtn small kind="coral" title={sure === o.key ? 'Tap again to remove' : 'Remove from room'} onPress={() => { if (o.path) sure === o.key ? removeOutsider(o.path) : setSure(o.key); }} /> : undefined} />) : null}
-      {!rooms.length ? <Text style={ct.small}>{$t("app.chat.screens.GroupInfo.split_the_group_into_smaller_rooms_only_", "Split the group into smaller rooms — only group members can be in them.")}</Text> : null}
+      {err || !got ? <LoadState loading={!err} err={err} onRetry={() => { setErr(null); load(); }} /> : !rooms.length ? <Text style={ct.small}>{$t("app.chat.screens.GroupInfo.split_the_group_into_smaller_rooms_only_", "Split the group into smaller rooms — only group members can be in them.")}</Text> : null}
       {admin && !making ? <CBtn small kind="ghost" icon="plus" title={$t("app.chat.screens.GroupInfo.new_room", "New room")} onPress={() => setMaking(true)} /> : null}
       {admin && tmplOn ? <><Text style={[ct.small, { marginTop: 10 }]}>{$t("app.chat.screens.GroupInfo.rooms_from", "Or make several rooms at once:")}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
         {([['class', $t("app.chat.screens.GroupInfo.rooms_class", "Class")], ['club', $t("app.chat.screens.GroupInfo.rooms_club", "Club")], ['event', $t("app.chat.screens.GroupInfo.rooms_event", "Event")], ['work', $t("app.chat.screens.GroupInfo.rooms_work", "Work")]] as const).map(([k, l]) => <CBtn key={k} small kind="ghost" disabled={busy} title={l} onPress={() => fromTemplate(k)} />)}</View></> : null}
@@ -249,7 +256,7 @@ export function RoomsPanel({ cid, members, admin, navigation }: { cid: string; m
 /** R44 #2: people banned from a public group chat (owner/admin). A ban removes them and stops re-adding, requests and codes. */
 export function GroupBans({ cid }: { cid: string }) {
   const [rows, setRows] = useState<{ userId: string; name?: string; reason?: string; at?: number }[] | null>(null); const [err, setErr] = useState<string | null>(null);
-  const load = () => call<any>('GET', `/conv/${cid}/bans`).then(r => setRows(Array.isArray(r) ? r : r?.items ?? [])).catch(e => setErr(e.message));
+  const load = () => call<any>('GET', `/conv/${cid}/bans`).then(r => { setRows(Array.isArray(r) ? r : r?.items ?? []); setErr(null); }).catch(e => setErr(e.message));
   usePulled(() => load());
   useEffect(() => { load(); }, [cid]);
   if (!rows?.length && !err) return null;

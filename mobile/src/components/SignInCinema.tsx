@@ -35,7 +35,7 @@ export function CinemaLayer({ hot }: { hot: boolean }) {
     const s = Animated.loop(Animated.sequence([Animated.delay(DUR.breath), Animated.timing(sweep, { toValue: 1, duration: DUR.story, easing: EASE.out, useNativeDriver: ND })]));   // loop resets to 0 each round
     s.start(); return () => s.stop();
   }, [sweep]);
-  useEffect(() => { Animated.timing(glow, { toValue: hot ? 1 : 0, duration: DUR.quick, useNativeDriver: ND }).start(); }, [hot, glow]);
+  useEffect(() => { if (reduceMotion()) { glow.setValue(0); return; } Animated.timing(glow, { toValue: hot ? 1 : 0, duration: DUR.quick, useNativeDriver: ND }).start(); }, [hot, glow]);
   const orb = (v: Animated.Value, dx: number, dy: number) => ({ transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [0, dx] }) }, { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, dy] }) }, { scale: glow.interpolate({ inputRange: [0, 1], outputRange: [1, 1.18] }) }] });
   return <View pointerEvents="none" style={StyleSheet.absoluteFill}>
     <View style={[StyleSheet.absoluteFill, { overflow: 'hidden', borderRadius: 30 }]}>
@@ -56,7 +56,7 @@ function Spark({ x, y, delay }: { x: number; y: number; delay: number }) {
 /** One moji that bobs and tilts on its own beat, and hops a little when the hero is hovered. */
 export function CinemaBob({ i, hot, children }: { i: number; hot: boolean; children: React.ReactNode }) {
   const v = useLoop(DUR.story + i * DUR.flick, i * DUR.quick), h = useRef(new Animated.Value(0)).current;
-  useEffect(() => { Animated.spring(h, { toValue: hot ? 1 : 0, friction: 5, useNativeDriver: ND }).start(); }, [hot, h]);
+  useEffect(() => { if (reduceMotion()) { h.setValue(0); return; } Animated.spring(h, { toValue: hot ? 1 : 0, friction: 5, useNativeDriver: ND }).start(); }, [hot, h]);
   return <Animated.View style={{ transform: [
     { translateY: Animated.add(v.interpolate({ inputRange: [0, 1], outputRange: [0, -6] }), h.interpolate({ inputRange: [0, 1], outputRange: [0, -4 - i * 2] })) },
     { rotate: v.interpolate({ inputRange: [0, 1], outputRange: [i % 2 ? '-5deg' : '5deg', i % 2 ? '4deg' : '-4deg'] }) },
@@ -66,7 +66,7 @@ export function CinemaBob({ i, hot, children }: { i: number; hot: boolean; child
 /** Sign in / Create account inside the hero: a white pill slides under the chosen one; hover lifts, press squeezes. */
 export function CinemaTabs({ tab, signupOpen, onTab }: { tab: 'in' | 'up'; signupOpen: boolean; onTab: (t: 'in' | 'up') => void }) {
   const [w, setW] = useState(0); const x = useRef(new Animated.Value(tab === 'up' ? 1 : 0)).current;
-  useEffect(() => { Animated.spring(x, { toValue: tab === 'up' ? 1 : 0, friction: 7, tension: 70, useNativeDriver: ND }).start(); }, [tab, x]);
+  useEffect(() => { const at = tab === 'up' ? 1 : 0; if (reduceMotion()) { x.setValue(at); return; } Animated.spring(x, { toValue: at, friction: 7, tension: 70, useNativeDriver: ND }).start(); }, [tab, x]);      // Less motion: the pill is there at once
   const items = signupOpen ? (['in', 'up'] as const) : (['in'] as const);
   return <View style={st.tabs} onLayout={e => setW(e.nativeEvent.layout.width)} accessibilityRole="tablist">
     {w ? <Animated.View pointerEvents="none" style={[st.pill, { width: (w - 8) / items.length, transform: [{ translateX: x.interpolate({ inputRange: [0, 1], outputRange: [0, (w - 8) / items.length] }) }] }]} /> : null}
@@ -76,7 +76,7 @@ export function CinemaTabs({ tab, signupOpen, onTab }: { tab: 'in' | 'up'; signu
 
 function TabBtn({ on, label, onPress }: { on: boolean; label: string; onPress: () => void }) {
   const s = useRef(new Animated.Value(0)).current; const [hov, setHov] = useState(false);
-  const to = (v: number) => Animated.spring(s, { toValue: v, friction: 6, useNativeDriver: ND }).start();
+  const to = (v: number) => { if (reduceMotion()) { s.setValue(0); return; } Animated.spring(s, { toValue: v, friction: 6, useNativeDriver: ND }).start(); };
   return <Pressable onPress={onPress} onHoverIn={() => { setHov(true); to(1); }} onHoverOut={() => { setHov(false); to(0); }} onPressIn={() => to(-1)} onPressOut={() => to(hov ? 1 : 0)}
     accessibilityRole="tab" accessibilityState={{ selected: on }} style={{ flex: 1 }}>
     <Animated.View style={[st.tab, { transform: [{ translateY: s.interpolate({ inputRange: [-1, 0, 1], outputRange: [1, 0, -2] }) }, { scale: s.interpolate({ inputRange: [-1, 0, 1], outputRange: [0.95, 1, 1.03] }) }] }]}>

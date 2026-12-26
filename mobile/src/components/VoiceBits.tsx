@@ -34,7 +34,7 @@ export function VoiceIntroEditor({ me }: { me?: string }) {
     <Text style={T.h3}>{$t("app.components.VoiceBits.voice_intro", "Voice intro")}</Text>
     <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.components.VoiceBits.voice_intro_sub", "Say hello in up to 30 seconds. Only people who can see your profile hear it.")}</Text>
     {clip ? <AudioPlayer url={clip.url} title={$t("app.components.VoiceBits.voice_intro", "Voice intro")} durationSec={clip.sec} /> : null}
-    <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
       <Recorder title={clip ? $t("app.components.VoiceBits.record_again", "Record again") : $t("app.components.VoiceBits.record", "Record")} show={setMsg}
         onClip={c => call<Clip>('PUT', '/me/voice-intro', { mediaUrl: c.url }).then(setClip)} />
       {clip ? <Btn small kind="ghost" title={$t("app.components.VoiceBits.remove", "Remove")} onPress={() => call('DELETE', '/me/voice-intro').then(() => setClip(null)).catch(e => setMsg(e.message))} /> : null}
@@ -58,7 +58,7 @@ export function PostVoiceNote({ pid, mine }: { pid?: string; mine?: boolean }) {
   if (!ok || (!clip && !mine)) return null;
   return <View style={{ marginBottom: S.md }}>
     {clip ? <AudioPlayer url={clip.url} title={$t("app.components.VoiceBits.voice_note", "Voice note")} durationSec={clip.sec} /> : null}
-    {mine ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+    {mine ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}>
       <Recorder title={clip ? $t("app.components.VoiceBits.record_again", "Record again") : $t("app.components.VoiceBits.add_voice_note", "Add a voice note")} show={setMsg}
         onClip={c => call<Clip>('PUT', `/posts/${pid}/voice-caption`, { mediaUrl: c.url }).then(setClip)} />
       {clip ? <Btn small kind="ghost" title={$t("app.components.VoiceBits.remove", "Remove")} onPress={() => call('DELETE', `/posts/${pid}/voice-caption`).then(() => setClip(null)).catch(e => setMsg(e.message))} /> : null}

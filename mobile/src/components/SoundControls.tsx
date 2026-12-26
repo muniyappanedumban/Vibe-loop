@@ -85,6 +85,11 @@ export function WatchSound({ style, onOpen, label }: { style?: any; onOpen?: (op
   return <>{label ? <View style={{ alignItems: 'center', gap: S.xs }}>{btn}<Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12), textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 4 }}>{label}</Text></View> : btn}
     <SoundSheet open={open} onClose={() => go(false)} c={c} p={p} place="watch" /></>;
 }
+/** The same panel for a page that has its own speaker button: the More menu opens it. open = undefined: nothing to set. */
+export function useWatchSheet(): { open?: () => void; panel: React.ReactNode } {
+  const [c, p] = useSound(); const [open, setOpen] = React.useState(false); if (!c || !hasWatch(c)) return { panel: null };
+  return { open: () => setOpen(true), panel: <SoundSheet open={open} onClose={() => setOpen(false)} c={c} p={p} place="watch" /> };
+}
 /** Search: previews stay silent; one line says that a mode is on and opens its page. */
 export function SoundModeBar({ navigation }: { navigation: any }) {
   const [c, p] = useSound(); const h = useHeadset(); const m = c ? modeNow(c, p, h) : 'normal'; if (m === 'normal') return null;

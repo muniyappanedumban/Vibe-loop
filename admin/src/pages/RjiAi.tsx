@@ -14,6 +14,8 @@ import RjiInsightsCard, { RjiLessonsCard } from './RjiInsightsCard';
 import PaidAiCard from './PaidAiCard';
 import RajiLabelCard from './RajiLabelCard';
 import RajiCrewCard from './RajiCrewCard';
+import { RajiFacts, RajiPlaces } from './RajiFactsCard';
+import { PetDiet } from './ListDesks';
 import LiftAsk from './LiftAsk';
 import RajiBusinessCard from './RajiBusinessCard';
 import { FamilyShieldCard, MessagePlansCard, ShopVisitsCard, WinBackCard } from './ShieldWinBackCards';
@@ -23,7 +25,9 @@ import RajiSourcesCard from './RajiSourcesCard';
 import RjiEmergencyCard, { RjiModelRollbackCard } from './RjiEmergencyCard';
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApprovalPending, useApi } from '../api';
+import { SwitchHere } from '../TurnOn';
 import { KIT } from '../App';
+import { codeWord } from '../plainWords';
 
 type Overview = { on: boolean; stopped: boolean; emergency?: { on: boolean; reason: string; by: string; at: number | null }; engines: Record<string, boolean>; parts?: Record<string, boolean>; people: { withSettings: number; activeToday: number; paidByTier: Record<string, number> }; requestsToday: number; actionsToday: number; plans: Plans };
 type Ent = { tiers: string[]; catalogue: Record<string, { name: string; engine: string; risk: string; lockedFree: boolean }>; values: Record<string, Record<string, string | number>> };
@@ -42,7 +46,7 @@ type Phone = { wakeWords: string[]; actions: Record<string, boolean>; upiMaxRupe
 type Studio = { maxSec: number; lipSync: boolean; voiceClone: boolean; textToVideo?: boolean; textToImage?: boolean; device?: string; textVideoMaxSec?: number; renderer: string; piper: boolean; engines: Record<string, string>; enginePaths: Record<string, { bin: string | null; model: string | null }>; jobs: Record<string, number> };
 type ShieldOv = { days: number; flags: number; byLevel: Record<string, number>; byCategory: Record<string, number>; byState: Record<string, number>; openAdminAlerts: number; note: string };
 type Health = { reachable: boolean; models: string[]; hasModel: boolean; error?: string; external?: { on: boolean; configured: boolean } };
-const ENGINES: [string, string][] = [['rji', 'RAJI master'], ['rjiChat', 'RAJI chat'], ['rjiVoice', 'Voice assistant'], ['rjiAutomation', 'Automation engine'], ['rjiSocial', 'Social media automation'], ['rjiMessaging', 'Messaging automation'], ['rjiPhone', 'Phone assistant'], ['rjiAds', 'Advertising assistant'], ['rjiVideo', 'Video assistance'], ['rjiScheduling', 'Scheduling'], ['rjiIntegrations', 'External integrations'], ['rjiMemory', 'AI memory'], ['rjiLearning', 'AI learning'], ['rjiExternalModels', 'External AI models'], ['rjiStudio', 'Avatar video and voice studio'], ['rjiSupport', 'AI support desk']];
+const ENGINES: [string, string][] = [['rji', 'RAJI itself'], ['rjiChat', 'RAJI chat'], ['rjiVoice', 'Voice assistant'], ['rjiAutomation', 'Automation engine'], ['rjiSocial', 'Social media automation'], ['rjiMessaging', 'Messaging automation'], ['rjiPhone', 'Phone assistant'], ['rjiAds', 'Advertising assistant'], ['rjiVideo', 'Video assistance'], ['rjiScheduling', 'Scheduling'], ['rjiIntegrations', 'External integrations'], ['rjiMemory', 'AI memory'], ['rjiLearning', 'AI learning'], ['rjiExternalModels', 'External AI models'], ['rjiStudio', 'Avatar video and voice studio'], ['rjiSupport', 'AI support desk']];
 /** The ten new parts of the RAJI page (owner's yes, 16 Dec). Each session adds one line for its own part; the switch must be registered in the rji group on the server. */
 export const NEW_PARTS: [string, string][] = [
   ['rjiYes', 'A clear yes, with a receipt'],
@@ -68,7 +72,7 @@ export function RjiAi() {
   const { Card, Kpi, Pill, Toggle } = KIT;
   const [tab, setTab] = useState<(typeof TABS)[number]>('Overview'); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [ov, setOv] = useState<Overview | null>(null); const [ent, setEnt] = useState<Ent | null>(null); const [plans, setPlans] = useState<Plans | null>(null);
-  const [voice, setVoice] = useState<VoiceCfg | null>(null); const [integ, setInteg] = useState<Integ | null>(null); const [shield, setShield] = useState<Shield | null>(null); const [phone, setPhone] = useState<Phone | null>(null); const [desk, setDesk] = useState<Desk | null>(null); const [editor, setEditor] = useState<Editor | null>(null); const [studio, setStudio] = useState<Studio | null>(null); const [aud, setAud] = useState<Audience | null>(null); const [audPid, setAudPid] = useState(''); const [audNums, setAudNums] = useState(''); const [audConsent, setAudConsent] = useState(''); const [audAttest, setAudAttest] = useState(false); const [audMsg, setAudMsg] = useState<string | null>(null); const [deskErr, setDeskErr] = useState<string | null>(null);
+  const [voice, setVoice] = useState<VoiceCfg | null>(null); const [integ, setInteg] = useState<Integ | null>(null); const [shield, setShield] = useState<Shield | null>(null); const [phone, setPhone] = useState<Phone | null>(null); const [desk, setDesk] = useState<Desk | null>(null); const [writing, setWriting] = useState(false); const [editor, setEditor] = useState<Editor | null>(null); const [studio, setStudio] = useState<Studio | null>(null); const [aud, setAud] = useState<Audience | null>(null); const [audPid, setAudPid] = useState(''); const [audNums, setAudNums] = useState(''); const [audConsent, setAudConsent] = useState(''); const [audAttest, setAudAttest] = useState(false); const [audMsg, setAudMsg] = useState<string | null>(null); const [deskErr, setDeskErr] = useState<string | null>(null);
   const [idea, setIdea] = useState({ idea: '', brandId: '', format: 'card', states: '', skippable: true, maxSec: 0, mandatoryReason: '' }); const [drafted, setDrafted] = useState<string | null>(null); const [shieldOv, setShieldOv] = useState<ShieldOv | null>(null);
   const [agent, setAgent] = useState<Agent | null>(null); const [vision, setVision] = useState<Vision | null>(null); const [sup, setSup] = useState<SupportCfg | null>(null);
   const [models, setModels] = useState<Models | null>(null); const [health, setHealth] = useState<Health | null>(null);
@@ -89,7 +93,8 @@ export function RjiAi() {
   };
   const open = (t: (typeof TABS)[number]) => { setTab(t); if (t === 'Entitlements' && !ent) run(async () => setEnt(await api<Ent>('/admin/rji/entitlements')));
     if (t === 'Plans' && !plans && fin) run(async () => setPlans(await api<Plans>('/admin/rji/plans')));
-    if (t === 'Admin desk' && !desk) run(async () => { try { setDesk(await api<Desk>('/admin/rji/desk')); } catch (e) { setDeskErr((e as Error).message); } });
+    if (t === 'Admin desk' && !desk) run(async () => { try { setDesk(await api<Desk>('/admin/rji/desk?summary=false')); } catch (e) { setDeskErr((e as Error).message); return; }
+      setWriting(true); api<Pick<Desk, 'summary'>>('/admin/rji/desk/summary').then(r => { if (r.summary) setDesk(d => d && { ...d, summary: r.summary }); }).catch(() => undefined).finally(() => setWriting(false)); });      // the model needs seconds: the desk is drawn first
     // Audience tab loads on demand by promotion id
     if (t === 'Super agent' && !agent) run(async () => { setAgent(await api<Agent>('/admin/rji/agent')); setSup(await api<SupportCfg>('/admin/rji/support')); });
     if (t === 'Vision' && !vision) run(async () => setVision(await api<Vision>('/admin/rji/vision')));
@@ -133,7 +138,7 @@ export function RjiAi() {
       <div className="kpis"><Kpi label="People with RAJI settings" value={String(ov.people.withSettings)} /><Kpi label="Active today" value={String(ov.people.activeToday)} /><Kpi label="Requests today" value={String(ov.requestsToday)} /><Kpi label="Actions today (medium/high risk)" value={String(ov.actionsToday)} /></div>
       <Card title="Engines" extra={ov.stopped ? <Pill tone="coral">AI emergency stop is ON</Pill> : null}>
         <table className="tbl"><tbody>{ENGINES.map(([k, n]) => <tr key={k}><td>{n}</td><td style={{ textAlign: 'right' }}><Toggle label={`${n}: turn ${isOn(k) ? 'off' : 'on'}`} on={isOn(k)} disabled={busy} onClick={() => void turn(k, n)} /></td></tr>)}</tbody></table>
-        <p className="note">For everyone. Each change asks for a reason and is kept in the history; some wait for a second person. An engine works only while RAJI master is on.</p>
+        <p className="note">For everyone. Each change asks for a reason and is kept in the history; some wait for a second person. An engine works only while RAJI itself is on.</p>
       </Card>
       <Card title="New parts">
         <table className="tbl"><tbody>{NEW_PARTS.map(([k, n]) => <tr key={k}><td>{n}</td><td style={{ textAlign: 'right' }}><Toggle label={`${n}: turn ${isOn(k) ? 'off' : 'on'}`} on={isOn(k)} disabled={busy} onClick={() => void turn(k, n)} /></td></tr>)}</tbody></table>
@@ -167,7 +172,7 @@ export function RjiAi() {
       {person && <>
         <p><b>{person.user.handle}</b> · tier now: <Pill tone="violet">{person.tier}</Pill>{person.admin.suspended ? <> <Pill tone="coral">suspended</Pill></> : null}</p>
         <table className="tbl"><tbody>
-          <tr><td>Grant a tier</td><td>{['free', 'plus', 'pro', 'business', 'enterprise'].map(t => <button key={t} className={'chip' + (person.admin.tier === t ? ' on' : '')} disabled={busy} onClick={() => setPerson_({ tier: t, until: null })}>{t}</button>)}<button className="chip" disabled={busy} onClick={() => setPerson_({ clearTier: true })}>clear</button></td></tr>
+          <tr><td>Grant a tier</td><td>{['free', 'plus', 'pro', 'business', 'enterprise'].map(t => <button key={t} className={'chip' + (person.admin.tier === t ? ' on' : '')} disabled={busy} onClick={() => setPerson_({ tier: t, until: null })}>{codeWord(t)}</button>)}<button className="chip" disabled={busy} onClick={() => setPerson_({ clearTier: true })}>clear</button></td></tr>
           <tr><td>Grant for 7 days</td><td><button className="btn" disabled={busy} onClick={() => setPerson_({ tier: 'pro', until: Date.now() + 7 * 86_400_000 })}>Pro for 7 days</button></td></tr>
           <tr><td>Daily chat limit</td><td><input className="narrow" aria-label="chat limit" defaultValue={person.admin.limits?.chat ?? ''} disabled={busy} onBlur={e => e.target.value && setPerson_({ limits: { ...(person.admin.limits ?? {}), chat: Number(e.target.value) } })} /></td></tr>
           <tr><td>Suspend RAJI for this person</td><td><Toggle on={!!person.admin.suspended} danger label="suspend" disabled={busy} onClick={() => setPerson_({ suspended: !person.admin.suspended })} /></td></tr>
@@ -175,6 +180,8 @@ export function RjiAi() {
           <tr><td>Off for this person</td><td className="muted">{(person.admin.off ?? []).join(', ') || 'nothing'} (the Free plan's core cannot be taken from one person)</td></tr>
         </tbody></table></>}
     </Card>}
+    {tab === 'Overview' && <RajiFacts />}
+    {tab === 'Overview' && <RajiPlaces />}
     {tab === 'Overview' && <RajiLabelCard />}
     {tab === 'Overview' && <RajiCrewCard />}
     {tab === 'Models' && <PaidAiCard />}
@@ -184,7 +191,7 @@ export function RjiAi() {
       <table className="tbl"><tbody>
         <tr><td>Server model on</td><td><Toggle on={models.serverOn} label="server on" disabled={busy} onClick={() => saveModels({ serverOn: !models.serverOn })} /></td></tr>
         <tr><td>Model server</td><td><select aria-label="model server" value={(models.servers ?? []).includes(models.serverUrl) ? models.serverUrl : ''} disabled={busy} onChange={e => e.target.value && saveModels({ serverUrl: e.target.value })}>
-          {(models.servers ?? []).includes(models.serverUrl) ? null : <option value="">Not on the list, not used: {models.serverUrl}</option>}{(models.servers ?? []).map(x => <option key={x} value={x}>{x}</option>)}</select> <span className="muted">Only our own servers. A new one is added on the server (RJI_MODEL_SERVERS), not here.</span></td></tr>
+          {(models.servers ?? []).includes(models.serverUrl) ? null : <option value="">Not on the list, not used: {models.serverUrl}</option>}{(models.servers ?? []).map(x => <option key={x} value={x}>{codeWord(x)}</option>)}</select> <span className="muted">Only our own servers. A new one is added on the server (RJI_MODEL_SERVERS), not here.</span></td></tr>
         <tr><td>Server model</td><td><input aria-label="server model" defaultValue={models.serverModel} disabled={busy} onBlur={e => e.target.value !== models.serverModel && saveModels({ serverModel: e.target.value })} /> <span className="muted">{health?.models.length ? '' : 'no models pulled yet'}</span></td></tr>
         {(health?.models ?? []).map(m => { const off = (models.disabledModels ?? []).includes(m); return <tr key={m}><td>Installed: {m} {m === models.serverModel ? <Pill tone="mint">in use</Pill> : null}</td>
           <td><Toggle on={!off} label={`${m} enabled`} disabled={busy} onClick={() => saveModels({ disabledModels: off ? (models.disabledModels ?? []).filter(x => x !== m) : [...(models.disabledModels ?? []), m] })} />{' '}
@@ -233,7 +240,7 @@ export function RjiAi() {
     {tab === 'Shield' && shield && <Card title="RAJI Shield: scam, phishing and threat checks" extra={shieldOv ? <Pill tone={shieldOv.openAdminAlerts ? 'amber' : 'mint'}>{shieldOv.openAdminAlerts} open alerts</Pill> : null}>
       <p className="muted">{shield.limits}</p>
       <table className="tbl"><tbody>
-        <tr><td>Admin gets an alert from level</td><td className="row" style={{ gap: 6 }}>{(['caution', 'warning', 'danger'] as const).map(l => <button key={l} className={'chip' + (shield.adminAlertLevel === l ? ' on' : '')} disabled={busy} onClick={() => saveShield({ adminAlertLevel: l })}>{l}</button>)}</td></tr>
+        <tr><td>Admin gets an alert from level</td><td className="row" style={{ gap: 6 }}>{(['caution', 'warning', 'danger'] as const).map(l => <button key={l} className={'chip' + (shield.adminAlertLevel === l ? ' on' : '')} disabled={busy} onClick={() => saveShield({ adminAlertLevel: l })}>{codeWord(l)}</button>)}</td></tr>
         <tr><td>People get a notification (warning and danger)</td><td><Toggle on={shield.notifyUsers} label="notify people" disabled={busy} onClick={() => saveShield({ notifyUsers: !shield.notifyUsers })} /></td></tr>
         {(['chat', 'call', 'video', 'link', 'file'] as ShieldKind[]).map(k => <tr key={k}><td>{({ chat: 'Likely spam label on chats', call: 'Likely spam on incoming calls', video: 'Likely spam label on videos', link: 'Warning before a bad link or page opens', file: 'Warning before an APK or risky file opens' })[k]}</td><td><Toggle on={shield.kinds?.[k] !== false} label={k} disabled={busy} onClick={() => saveShield({ kinds: { [k]: shield.kinds?.[k] === false } })} /></td></tr>)}
         <tr><td>Extra words to watch (comma separated)</td><td><input aria-label="extra keywords" defaultValue={shield.extraKeywords.join(', ')} disabled={busy} onBlur={e => saveShield({ extraKeywords: e.target.value.split(',').map(x => x.trim()).filter(Boolean) })} /></td></tr>
@@ -266,17 +273,18 @@ export function RjiAi() {
         {desk.numbers.leads && <p className="muted">Lead responses, 7 days: {desk.numbers.leads.week}</p>}
         <h4>RAJI suggests (you decide)</h4><ul>{desk.suggestions.map(s => <li key={s}>{s}</li>)}</ul>
         {desk.summary && <p className="muted"><b>{desk.summary.model}:</b> {desk.summary.text} <i>{desk.summary.note}</i></p>}
+        {writing && !desk.summary && <p className="muted" role="status">RAJI is writing a short summary…</p>}
       </Card>
       <Card title="Draft a promotion with RAJI (goes to the Promotion Centre as a draft; a second person approves)">
         <input aria-label="idea" placeholder="What to tell people (RAJI writes the title and text)" value={idea.idea} onChange={e => setIdea({ ...idea, idea: e.target.value })} />
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
           <input aria-label="brand id" placeholder="Brand id (Promotion Centre → Brands)" value={idea.brandId} onChange={e => setIdea({ ...idea, brandId: e.target.value })} />
-          <select aria-label="format" value={idea.format} onChange={e => setIdea({ ...idea, format: e.target.value })}>{['card', 'image', 'video', 'banner', 'text', 'fullscreen'].map(f => <option key={f}>{f}</option>)}</select>
+          <select aria-label="format" value={idea.format} onChange={e => setIdea({ ...idea, format: e.target.value })}>{['card', 'image', 'video', 'banner', 'text', 'fullscreen'].map(f => <option key={f} value={f}>{codeWord(f)}</option>)}</select>
           <input aria-label="states" placeholder="States, e.g. TN, KA (empty = everyone)" value={idea.states} onChange={e => setIdea({ ...idea, states: e.target.value })} />
           <Toggle on={idea.skippable} label="skippable" disabled={busy} onClick={() => setIdea({ ...idea, skippable: !idea.skippable })} />
           {!idea.skippable && <><input className="narrow" aria-label="max seconds" placeholder="sec ≤ 6" value={idea.maxSec || ''} onChange={e => setIdea({ ...idea, maxSec: Number(e.target.value) || 0 })} /><input aria-label="reason" placeholder="Why people cannot skip it" value={idea.mandatoryReason} onChange={e => setIdea({ ...idea, mandatoryReason: e.target.value })} /></>}
         </div>
-        <button disabled={busy || idea.idea.length < 8 || !idea.brandId} onClick={draftPromo}>Draft it</button>
+        <button className="btn sm" disabled={busy || idea.idea.length < 8 || !idea.brandId} onClick={draftPromo}>Draft it</button>
         {drafted && <p className="muted">{drafted}</p>}
       </Card>
       <Card title="RAJI sections (on/off is in All switches)"><table className="tbl"><tbody>{desk.sections.map(s => <tr key={s.key}><td>{s.name}</td><td><Pill tone={s.on ? 'mint' : 'gray'}>{s.on ? 'on' : 'off'}</Pill></td><td><a className="chip" href={'#' + s.page}>Take me there</a></td></tr>)}</tbody></table>
@@ -319,19 +327,19 @@ export function RjiAi() {
       <table className="tbl"><thead><tr><th>Category</th><th>How</th><th>Tool · switch</th><th>Where</th><th>On</th><th>From tier</th></tr></thead><tbody>
         {Object.entries(editor.cats).map(([id, c]) => <tr key={id}><td>{c.name}{c.waiting && <Pill tone="amber">waiting for an engine</Pill>}</td><td>{c.how}</td><td className="muted">{c.tool} · {c.switch}</td><td className="muted">{c.where}</td>
           <td><Toggle on={c.on} label={id} disabled={busy} onClick={() => saveEditor(id, { on: !c.on })} /></td>
-          <td><select aria-label={`${id} tier`} value={c.tier} disabled={busy} onChange={e => saveEditor(id, { tier: e.target.value })}>{editor.tiers.map(t => <option key={t}>{t}</option>)}</select></td></tr>)}
+          <td><select aria-label={`${id} tier`} value={c.tier} disabled={busy} onChange={e => saveEditor(id, { tier: e.target.value })}>{editor.tiers.map(t => <option key={t} value={t}>{codeWord(t)}</option>)}</select></td></tr>)}
       </tbody></table>
     </Card>}
     {tab === 'Audience' && <Card title="Matched audience for your own promotions (mobile numbers)">
-      <p className="muted">Show a promotion only to people whose numbers you upload, if enough of them match. Numbers are turned into the app's blind index and never stored or shown back; you see only a count. A promotion needs at least the floor of matched people, so it can never target one person. You confirm a lawful basis. This switch (rjiMatchedAudience) is off until the owner signs off the data-protection basis.</p>
-      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}><input aria-label="promotion id" placeholder="Promotion id (Promotion Centre)" value={audPid} onChange={e => setAudPid(e.target.value)} /><button disabled={busy || !audPid} onClick={loadAud}>Load</button></div>
+      <p className="muted">Show a promotion only to people whose numbers you upload, if enough of them match. Numbers are turned into the app's blind index and never stored or shown back; you see only a count. A promotion needs at least the floor of matched people, so it can never target one person. You confirm a lawful basis. It stays off until the owner has approved the data-protection reason.</p>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}><input aria-label="promotion id" placeholder="Promotion id (Promotion Centre)" value={audPid} onChange={e => setAudPid(e.target.value)} /><button className="btn sm ghost" disabled={busy || !audPid} onClick={loadAud}>Load</button></div>
       {aud?.dpdpNote && <p className="muted" style={{ fontStyle: 'italic' }}>{aud.dpdpNote}</p>}
       {aud && (aud.has ? <p className="muted">Reaches {aud.matched} people · floor {aud.floor} · attested · basis: {aud.consent}</p> : <p className="muted">No matched audience on this promotion.</p>)}
       <textarea aria-label="numbers" placeholder="Phone numbers, one per line or comma separated" value={audNums} onChange={e => setAudNums(e.target.value)} />
       <input aria-label="consent" placeholder="Lawful basis / consent for holding these numbers" value={audConsent} onChange={e => setAudConsent(e.target.value)} />
       <label className="row" style={{ gap: 6, alignItems: 'flex-start' }}><input type="checkbox" aria-label="consent attestation" checked={audAttest} onChange={e => setAudAttest(e.target.checked)} /><span className="muted">I confirm every number's owner consented to hear from LoopVib and I can show that consent (DPDP).</span></label>
-      <div className="row" style={{ gap: 6 }}><button disabled={busy || !audPid || audNums.trim().length < 3 || audConsent.trim().length < 15 || !audAttest} onClick={attachAud}>Attach audience</button>
-        {aud?.has && <button disabled={busy} onClick={removeAud}>Remove audience</button>}</div>
+      <div className="row" style={{ gap: 6 }}><button className="btn sm" disabled={busy || !audPid || audNums.trim().length < 3 || audConsent.trim().length < 15 || !audAttest} onClick={attachAud}>Attach audience</button>
+        {aud?.has && <button className="btn sm ghost" disabled={busy} onClick={removeAud}>Remove audience</button>}</div>
       {audMsg && <p className="muted">{audMsg}</p>}
     </Card>}
     {tab === 'Phone' && phone && <Card title="Phone actions: wake word, alarm, open app, call, message, UPI link">
@@ -345,12 +353,12 @@ export function RjiAi() {
       <h4>App links the person may open by voice</h4>
       <table className="tbl"><thead><tr><th>Say</th><th>Opens</th></tr></thead><tbody>{Object.entries(phone.apps).map(([k, v]) => <tr key={k}><td>{k}</td><td><input aria-label={`${k} link`} defaultValue={v} disabled={busy} onBlur={e => e.target.value !== v && savePhone({ apps: { ...phone.apps, [k]: e.target.value } })} /></td></tr>)}</tbody></table>
     </Card>}
-    {tab === 'Super agent' && agent && <Card title="Super agent: one help desk, people and RAJI" extra={<Pill tone="gray">switch: rjiSuperAgent</Pill>}>
+    {tab === 'Super agent' && agent && <Card title="Super agent: one help desk, people and RAJI"> <SwitchHere k={'rjiSuperAgent'} />
       <p className="muted">{agent.note} Each person can also turn Help or Account checks off in their own RAJI settings; their OFF wins.</p>
       <table className="tbl"><tbody>
         <tr><td>Open a ticket by itself when a person is needed</td><td><Toggle on={agent.autoQueue} label="auto queue" disabled={busy} onClick={() => saveAgent({ autoQueue: !agent.autoQueue })} /></td></tr>
         <tr><td>Topics that always go to a person</td><td className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{agent.categories.map(c => { const on = agent.humanOnly.includes(c); return <button key={c} className={'chip' + (on ? ' on' : '')} disabled={busy} onClick={() => saveAgent({ humanOnly: on ? agent.humanOnly.filter(x => x !== c) : [...agent.humanOnly, c] })}>{c}</button>; })}</td></tr>
-        <tr><td>Reply tone (a model rewords; with no model the help text goes out unchanged)</td><td className="row" style={{ gap: 6 }}>{agent.tones.map(t => <button key={t} className={'chip' + (agent.tone === t ? ' on' : '')} disabled={busy} onClick={() => saveAgent({ tone: t })}>{t}</button>)}</td></tr>
+        <tr><td>Reply tone (a model rewords; with no model the help text goes out unchanged)</td><td className="row" style={{ gap: 6 }}>{agent.tones.map(t => <button key={t} className={'chip' + (agent.tone === t ? ' on' : '')} disabled={busy} onClick={() => saveAgent({ tone: t })}>{codeWord(t)}</button>)}</td></tr>
         <tr><td>Languages (none chosen = all)</td><td className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{agent.languages.map(l => { const on = agent.langs.includes(l); return <button key={l} className={'chip' + (on ? ' on' : '')} disabled={busy} onClick={() => saveAgent({ langs: on ? agent.langs.filter(x => x !== l) : [...agent.langs, l] })}>{l}</button>; })}</td></tr>
       </tbody></table>
       {sup ? <><h4>Help by RAJI</h4><table className="tbl"><tbody>
@@ -362,10 +370,10 @@ export function RjiAi() {
       <table className="tbl"><thead><tr><th>Topic</th><th>Reply (empty = RAJI answers from the help pages)</th></tr></thead><tbody>{agent.categories.filter(c => !agent.humanOnly.includes(c)).map(c => <tr key={c}><td>{c}</td>
         <td><input aria-label={`${c} saved reply`} style={{ width: '100%' }} defaultValue={agent.playbooks[c] ?? ''} disabled={busy} onBlur={e => e.target.value !== (agent.playbooks[c] ?? '') && saveAgent({ playbooks: { ...agent.playbooks, [c]: e.target.value } })} /></td></tr>)}</tbody></table>
     </Card>}
-    {tab === 'Vision' && vision && <Card title="Vision and media AI (15 features)" extra={<Pill tone="gray">switch: rjiVision</Pill>}>
+    {tab === 'Vision' && vision && <Card title="Vision and media AI (15 features)"> <SwitchHere k={'rjiVision'} />
       <p className="muted">{vision.note}</p>
       <table className="tbl"><tbody>
-        <tr><td>Runs on</td><td className="row" style={{ gap: 6 }}>{vision.devices.map(d => <button key={d} className={'chip' + (vision.device === d ? ' on' : '')} disabled={busy} onClick={() => saveVision({ device: d })}>{d}</button>)}</td></tr>
+        <tr><td>Runs on</td><td className="row" style={{ gap: 6 }}>{vision.devices.map(d => <button key={d} className={'chip' + (vision.device === d ? ' on' : '')} disabled={busy} onClick={() => saveVision({ device: d })}>{codeWord(d)}</button>)}</td></tr>
         <tr><td>Uses a day, all features together</td><td><input className="narrow" aria-label="vision uses a day" defaultValue={vision.perDayAll} disabled={busy} onBlur={e => Number(e.target.value) !== vision.perDayAll && saveVision({ perDayAll: Number(e.target.value) })} /></td></tr>
         <tr><td>Pictures one person can have described a day. RAJI names colours and counts faces; {vision.readsWords?.length ? `it reads words in: ${vision.readsWords.join(', ')}` : 'it reads no words, because the free reading program (Tesseract) is not on this server'}</td><td><input className="narrow" aria-label="pictures described a day" defaultValue={vision.describePerDay} disabled={busy} onBlur={e => Number(e.target.value) !== vision.describePerDay && saveVision({ describePerDay: Number(e.target.value) })} /></td></tr>
       </tbody></table>
@@ -377,6 +385,7 @@ export function RjiAi() {
     {tab === 'Insights' && <><RjiInsightsCard /><RjiLessonsCard /></>}
     {tab === 'Business' && <><RajiBusinessCard /><MessagePlansCard /><WinBackCard /><ShopVisitsCard /></>}
     {tab === 'Pets' && <PetCareCard />}
+    {tab === 'Pets' && <PetDiet />}
   </>;
 }
 

@@ -4,7 +4,7 @@ import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { Screen, Header, Btn, Chip, Field, Row, Section, Segmented, useToast } from '../components/UI';
+import { Screen, Header, Btn, Chip, Field, LoadState, Row, Section, Segmented, useToast } from '../components/UI';
 import { Card, Text } from './rjiKit';
 import { C, S, T } from '../theme/tokens';
 import { useSkyline } from '../theme/skylineHooks';
@@ -25,7 +25,11 @@ export function RjiCreate() {
   const [tab, setTab] = useState<Tab>('write'); const cur = tabs.some(x => x.key === tab) ? tab : tabs[0]?.key;
   const [idea, setIdea] = useState(''); const [kind, setKind] = useState<typeof KINDS[number]>('caption'); const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null); const [text, setText] = useState(''); const [plan, setPlan] = useState<Plan | null>(null); const [sec, setSec] = useState('30'); const [tools, setTools] = useState<Tool[] | null>(null); const [vis, setVis] = useState<Vis[]>([]);
-  useEffect(() => { if (cur === 'tools' && !tools) call<{ items: Tool[] }>('GET', '/rji/studio/edits').then(r => setTools(r.items)).catch(() => setTools([])).then(() => call<{ items: Vis[] }>('GET', '/rji/vision/capabilities')).then(r => setVis(r.items)).catch(() => setVis([])); }, [cur, tools]);
+  const [toolsErr, setToolsErr] = useState<string | null>(null);
+  // The two lists have their own switches: one that is off is empty (404 or 403), anything else is an error and is said.
+  const part = <X,>(path: string) => call<{ items: X[] }>('GET', path).then(r => r.items).catch((e: any) => { if (e?.status === 404 || e?.status === 403) return [] as X[]; throw e; });
+  const loadTools = () => { setToolsErr(null); Promise.all([part<Tool>('/rji/studio/edits'), part<Vis>('/rji/vision/capabilities')]).then(([a, b]) => { setVis(b); setTools(a); }).catch((e: any) => setToolsErr(e?.message ?? $t('app.ux6.load_failed', "Couldn't load this. Try again."))); };
+  useEffect(() => { if (cur === 'tools' && !tools) loadTools(); }, [cur, tools]);
   const title = $t('app.screens.RjiCreate.title', 'Create with RAJI');
   if (!cur) return <Screen><Header title={title} /><Text style={[T.small, { color: soft }]}>{$t('app.screens.RjiCreate.off', 'Create is not available right now.')}</Text></Screen>;
   const fail = (e: any) => show(e?.message ?? $t('app.screens.RjiCreate.not_done', 'Not done'));
@@ -58,7 +62,7 @@ export function RjiCreate() {
       <Card><Btn small kind="ghost" title={$t('app.screens.RjiCreate.copy_srt', 'Copy subtitles (SRT)')} onPress={() => copy(plan.subtitlesSrt)} /><Text style={[T.small, { color: soft }]}>{plan.note}</Text></Card>
     </Section> : null}
     {cur === 'tools' ? <Section title={$t('app.screens.RjiCreate.tools', 'Editing tools')}>
-      {tools === null ? <Text style={[T.small, { color: soft }]}>{$t('app.screens.RjiCreate.loading', 'Loading')}</Text> : tools.length === 0 && vis.length === 0 ? <Text style={[T.small, { color: soft }]}>{$t('app.screens.RjiCreate.no_tools', 'No tools to show.')}</Text> :
+      {tools === null ? <LoadState loading={!toolsErr} err={toolsErr} onRetry={loadTools} /> : tools.length === 0 && vis.length === 0 ? <Text style={[T.small, { color: soft }]}>{$t('app.screens.RjiCreate.no_tools', 'No tools to show.')}</Text> :
         <Card>{tools.map(x => <Row key={x.id} icon="link" title={`${x.name} · ${x.how}`} sub={x.ready && x.allowed ? x.where : !x.allowed ? `${$t('app.screens.RjiCreate.needs_plan', 'Needs plan')}: ${x.tier}` : `${$t('app.screens.RjiCreate.waiting', 'Not ready')}: ${x.why}`} />)}{vis.map(v => <Row key={v.key} icon="link" title={v.name} sub={v.status === 'ready' ? $t('app.screens.RjiCreate.ready', 'Ready') : v.status === 'off' ? $t('app.screens.RjiCreate.off_admin', 'Switched off') : `${$t('app.screens.RjiCreate.waiting', 'Not ready')}: ${v.needs}`} />)}</Card>}
     </Section> : null}
     {toast}

@@ -17,8 +17,18 @@ Row: [name, category, brightness, contrast, saturate, hueRotateDeg, sepia, grays
   GET  /admin/filters                every item with on / premium / order, categories        perm config
   PUT  /admin/filters {items: {id: {on?, premium?, order?}}, cats: {Cat: bool}}   merged, audited "filters.catalog"
   GET/PUT /me/filters/hidden {ids}   a person's own hidden filters (KV "filterhide", erased with them and in their download)
-Admin choices: KV ns "filtercat" key "cfg" (no migration)."""
+Admin choices: KV ns "filtercat" key "cfg" (no migration).
+
+New list (owner 26 Dec 2026, features.trueFilters, OFF): 62 colour looks ("lk…", drawn over the photo or video) and, with features.artFilters, 30 photo filters
+("ar…", a new photo made on the phone) take the place of everything above. data/new_looks.json is the one source, shared with the app (lib/newLooks.data.ts).
+  GET /filters?set=new               only an app that knows the new list asks for it; an older app keeps the old one
+  GET /admin/filters                 has both: items/cats (old) and looks/lookCats (new); the same PUT changes both. `amt` = where the strength starts, `v` =
+                                     where a photo filter's own control starts
+Old posts keep their key; the app draws it as the look that data/new_looks.json "old" names."""
+import json
 import re
+from functools import lru_cache
+from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -198,10 +208,31 @@ def items() -> list[dict]:
     return out
 
 
+@lru_cache(maxsize=1)
+def looks_file() -> dict:
+    return json.loads((Path(__file__).parent / "data" / "new_looks.json").read_text())
+
+
+def new_items() -> list[dict]:
+    """The list of 26 Dec: the colour looks, then the photo filters. Fresh dicts, so a caller may change them."""
+    d = looks_file()
+    return [{"id": r[0], "source": "look", "kind": "photo" if r[13] in ("blur", "portrait") else "both", "name": r[1], "cat": r[2], "premium": False, "order": i, "amt": 1.0} for i, r in enumerate(d["rows"]) if r[0] != "none"] \
+        + [{"id": a[0], "source": "art", "kind": "photo", "name": a[1], "cat": a[2], "does": a[3], "own": {"label": a[4], "min": a[5], "max": a[6], "step": a[7]}, "premium": False, "order": 1000 + i, "amt": 1.0, "v": a[8]} for i, a in enumerate(d["arts"])]
+
+
+def new_cats() -> list[str]:
+    d = looks_file(); return list(dict.fromkeys(a[2] for a in d["arts"])) + list(d["cats"])
+
+
+def is_look(key: str | None) -> bool:
+    """A new colour look: what a post may carry. (A photo filter is a new photo; its id is never on a post.)"""
+    return bool(key) and key != "none" and any(r[0] == key for r in looks_file()["rows"])
+
+
 def known(key: str | None) -> bool:
-    """A look key a post, Blink or edit may carry: an old lens key, or a catalog key."""
+    """A look key a post, Blink or edit may carry: an old lens key, a catalog key or a new look."""
     from .v2common import LENS_KEYS
-    return bool(key) and (key in LENS_KEYS or bool(ID.match(key)) and _index(key) is not None)
+    return bool(key) and (key in LENS_KEYS or is_look(key) or bool(ID.match(key)) and _index(key) is not None)
 
 
 def _index(key: str):
@@ -211,7 +242,16 @@ def _index(key: str):
 
 def _cfg(db: Session) -> dict:
     r = db.get(M.KV, (NS, KEY)); v = (r.value or {}) if r else {}
-    return {"items": dict(v.get("items") or {}), "cats": dict(v.get("cats") or {})}
+    return {"items": dict(v.get("items") or {}), "cats": dict(v.get("cats") or {}), "ncats": dict(v.get("ncats") or {})}
+
+
+def merged_new(db: Session) -> list[dict]:
+    c = _cfg(db); out = []
+    for it in new_items():
+        o = c["items"].get(it["id"]) or {}
+        out.append({**it, "on": o.get("on", True) is not False, "premium": bool(o.get("premium", False)), "order": int(o.get("order", it["order"])), "amt": float(o.get("amt", it["amt"])),
+                    **({"v": min(it["own"]["max"], max(it["own"]["min"], float(o.get("v", it["v"]))))} if "own" in it else {}), "catOn": c["ncats"].get(it["cat"], True) is not False})
+    return sorted(out, key=lambda x: (x["order"], x["id"]))
 
 
 def merged(db: Session) -> list[dict]:
@@ -233,8 +273,9 @@ def _on(db: Session, u: M.User | None):
 
 def usable(db: Session, u: M.User, key: str) -> bool:
     """A catalog key ("fc_…") the admin left on, in a category that is on, while the switch is on."""
-    if not ID.match(key or "") or _index(key) is None: return False
     from .realtime import feature
+    if is_look(key): return bool(feature(db, u, "trueFilters")) and any(x["id"] == key and x["on"] and x["catOn"] for x in merged_new(db))
+    if not ID.match(key or "") or _index(key) is None: return False
     if not feature(db, u, "filterCatalog"): return False
     return any(x["id"] == key and x["on"] and x["catOn"] for x in merged(db))
 
@@ -245,7 +286,7 @@ def allowed(db: Session, u: M.User, key: str) -> bool:
     until a paid path exists. A key that is not in the catalog is left to the caller's validity check."""
     from .realtime import feature
     if not key or key == "none" or not feature(db, u, "filterCatalog"): return True      # "Raw" (no look) can never be refused
-    it = next((x for x in merged(db) if x["id"] == key), None)
+    it = next((x for x in (merged_new(db) if is_look(key) else merged(db)) if x["id"] == key), None)
     if it is None: return True
     if not (it["on"] and it["catOn"]): return False
     from .perms import is_staff
@@ -254,8 +295,9 @@ def allowed(db: Session, u: M.User, key: str) -> bool:
 
 
 @router.get("/filters")
-def app_list(kind: str = Query("photo", pattern="^(photo|video)$"), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def app_list(kind: str = Query("photo", pattern="^(photo|video)$"), set: str = Query("old", pattern="^(old|new)$"), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
+    if set == "new": return _new_list(kind, u, db)
     live = [x for x in merged(db) if x["on"] and x["catOn"] and x["kind"] in (kind, "both")]
     if kind == "video": live = [x for x in live if x["source"] != "magic"]
     from .perms import is_staff
@@ -264,38 +306,50 @@ def app_list(kind: str = Query("photo", pattern="^(photo|video)$"), u: M.User = 
             "items": [{**{k: v for k, v in x.items() if k not in ("on", "catOn")}, "locked": x["premium"] and not staff} for x in live], "hidden": _hidden(db, u)}
 
 
+def _new_list(kind: str, u: M.User, db: Session) -> dict:
+    from .perms import is_staff
+    from .realtime import feature
+    if not feature(db, u, "trueFilters"): raise HTTPException(404, "Not available")
+    art = bool(feature(db, u, "artFilters")) and kind == "photo"; staff = is_staff(u)
+    live = [x for x in merged_new(db) if x["on"] and x["catOn"] and x["kind"] in (kind, "both") and (art or x["source"] != "art")]
+    return {"kind": kind, "categories": [c for c in new_cats() if any(x["cat"] == c for x in live)],
+            "items": [{**{k: v for k, v in x.items() if k not in ("on", "catOn", "own", "does")}, "locked": x["premium"] and not staff} for x in live], "hidden": _hidden(db, u)}
+
+
 @router.get("/admin/filters")
 def admin_list(a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
     c = _cfg(db)
-    return {"items": merged(db), "cats": [{"name": k, "on": c["cats"].get(k, True) is not False} for k in CATS]}
+    return {"items": merged(db), "cats": [{"name": k, "on": c["cats"].get(k, True) is not False} for k in CATS],
+            "looks": merged_new(db), "lookCats": [{"name": k, "on": c["ncats"].get(k, True) is not False} for k in new_cats()]}
 
 
 class ItemIn(BaseModel):
     on: bool | None = None; premium: bool | None = None; order: int | None = Field(default=None, ge=0, le=100000)
+    amt: float | None = Field(default=None, ge=0.2, le=1, allow_inf_nan=False); v: float | None = Field(default=None, ge=-1000, le=1000, allow_inf_nan=False)
 class AdminIn(BaseModel):
-    items: dict[str, ItemIn] = Field(default_factory=dict, max_length=400); cats: dict[str, bool] = Field(default_factory=dict, max_length=len(CATS))
+    items: dict[str, ItemIn] = Field(default_factory=dict, max_length=400); cats: dict[str, bool] = Field(default_factory=dict, max_length=len(CATS)); lookCats: dict[str, bool] = Field(default_factory=dict, max_length=40)
 
 
 @router.put("/admin/filters")
 def admin_put(b: AdminIn, a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
-    ids = {x["id"]: x for x in items()}
-    bad = [k for k in b.items if k not in ids] + [k for k in b.cats if k not in CATS]
+    ids = {x["id"]: x for x in items() + new_items()}; ncats = new_cats()
+    bad = [k for k in b.items if k not in ids] + [k for k in b.cats if k not in CATS] + [k for k in b.lookCats if k not in ncats]
     if bad: raise HTTPException(400, f"Unknown filter or category {bad[0]}")
     from .kvutil import kv_lock
     row, mrow = kv_lock(db, NS, KEY), kv_lock(db, "magic_filters", "off")      # both rows locked before merging: no lost update
-    v = row.value or {}; c = {"items": dict(v.get("items") or {}), "cats": dict(v.get("cats") or {})}
+    v = row.value or {}; c = {"items": dict(v.get("items") or {}), "cats": dict(v.get("cats") or {}), "ncats": dict(v.get("ncats") or {})}
     moff = set((mrow.value or {}).get("off", [])); moff0 = set(moff)
     for k, v in b.items.items():
         o = dict(c["items"].get(k) or {})
-        for f in ("on", "premium", "order"):
+        for f in ("on", "premium", "order", *(("amt",) if ids[k]["source"] in ("look", "art") else ()), *(("v",) if "own" in ids[k] else ())):
             if getattr(v, f) is not None: o[f] = getattr(v, f)
         if ids[k]["source"] == "magic" and v.on is not None:
             (moff.discard if v.on else moff.add)(ids[k]["magic"]); o.pop("on", None)
         c["items"][k] = o
-    c["cats"].update(b.cats)
+    c["cats"].update(b.cats); c["ncats"].update(b.lookCats)
     row.value = c
     if moff != moff0: mrow.value = {"off": sorted(moff)}
-    audit(db, a.handle, "filters.catalog", (",".join(sorted(b.items)) + ";" + ",".join(f"{k}={v}" for k, v in sorted(b.cats.items())))[:500]); db.commit()
+    audit(db, a.handle, "filters.catalog", (",".join(sorted(b.items)) + ";" + ",".join(f"{k}={v}" for k, v in sorted({**b.cats, **b.lookCats}.items())))[:500]); db.commit()
     return admin_list(a, db)
 
 
@@ -313,7 +367,7 @@ def my_hidden(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 @router.put("/me/filters/hidden")
 def set_hidden(b: HiddenIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u); ids = {x["id"] for x in items()}
+    _on(db, u); ids = {x["id"] for x in items() + new_items()}
     bad = [k for k in b.ids if k not in ids]
     if bad: raise HTTPException(400, f"Unknown filter {bad[0]}")
     clean = sorted(set(b.ids))

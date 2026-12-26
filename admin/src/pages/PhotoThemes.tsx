@@ -1,12 +1,13 @@
 /* Photo Maker themes: which show, their order and names, and quotes your staff wrote. GET/PUT /admin/maker/photo. The switch and the free and paid rules are on the same page. */
 import { useState } from 'react';
 import { KIT } from '../App';
+import { Quiet } from '../TurnOn';
 import { api, useApi } from '../api';
 
 type Theme = { key: string; name: string; on: boolean }; type View = { themes: Theme[]; quotes: string[] };
 export function PhotoThemes() {
   const { Card, Toggle } = KIT; const r = useApi<View>('/admin/maker/photo'); const [e, setE] = useState<{ themes: Theme[]; quotes: string } | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
-  if (!r.data) return null; const v = e ?? { themes: r.data.themes, quotes: r.data.quotes.join('\n') };
+  if (!r.data) return <Quiet r={r} title="Photo Maker: themes and quotes" />; const v = e ?? { themes: r.data.themes, quotes: r.data.quotes.join('\n') };
   const edit = (i: number, x: Partial<Theme>) => setE({ ...v, themes: v.themes.map((t, n) => (n === i ? { ...t, ...x } : t)) });
   const move = (i: number, d: number) => { const a = [...v.themes]; [a[i], a[i + d]] = [a[i + d], a[i]]; setE({ ...v, themes: a }); };
   const save = async () => { setBusy(true); setMsg(''); try { await api('/admin/maker/photo', { method: 'PUT', body: { themes: v.themes, quotes: v.quotes.split('\n').map(q => q.trim()).filter(Boolean) } }); setMsg('Saved successfully.'); setE(null); r.reload(); } catch (x) { setMsg(x instanceof Error ? x.message : 'That did not work'); } setBusy(false); };

@@ -7,9 +7,11 @@ import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen } from '../components/UI';
 import { TourSpot } from '../components/Tour';
 import { call } from '../lib/api';
+import { flash } from '../lib/flash';
 import { confirm } from '../lib/dialog';
 import { MOODS, cap, guessLine, tabsOf, week, words, type Care, type Food, type Guess, type Kept, type Mood } from '../lib/petCare';
 
+const oops = (e: any) => flash(e?.message || $t("app.ux6.not_saved", "Not saved. Try again."), 'err');   // a change that did not save is said, not dropped
 const K = 'app.screens.PetCare.'; const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm } as const; const gap = { marginBottom: S.md } as const;
 const TAB = { mood: () => $t(K + 'feelings', 'Feelings'), health: () => $t(K + 'health', 'Health signs'), food: () => $t(K + 'food', 'Food') };
 const ASK: Record<string, () => string> = { sound: () => $t(K + 'sound', 'What do you hear?'), look: () => $t(K + 'look', 'What do you see?'), now: () => $t(K + 'now', 'What is happening?') };
@@ -116,7 +118,7 @@ function PetStories({ id, open }: { id: string; open: (post: string) => void }) 
   useEffect(() => { call<{ posts: string[] }>('GET', `/pets/fun/${id}/posts`).then(r => setIds(r.posts)).catch(() => setIds(null)); }, [id]);
   if (!ids) return null;
   const add = () => { setErr(''); const p = link.trim().split('/').pop() ?? ''; call<{ posts: string[] }>('POST', `/pets/fun/${id}/posts`, { post: p }).then(r => { setIds(r.posts); setLink(''); }).catch(e => setErr(e?.message ?? $t(K + 'fb5', 'That did not work. Try again.'))); };
-  const drop = (p: string) => call<{ posts: string[] }>('DELETE', `/pets/fun/${id}/posts/${p}`).then(r => setIds(r.posts)).catch(() => {});
+  const drop = (p: string) => call<{ posts: string[] }>('DELETE', `/pets/fun/${id}/posts/${p}`).then(r => setIds(r.posts)).catch(oops);
   return <Card style={gap}><Text style={T.h3}>{$t(K + 'stories', 'Pet stories and Loops')}</Text>
     {ids.length ? ids.map((p, i) => <Row key={p} icon="image" title={$t(K + 'post_n', 'Post {n}').replace('{n}', String(ids.length - i))} onPress={() => open(p)} right={<Btn small kind="ghost" title={$t(K + 'remove', 'Remove')} onPress={() => drop(p)} />} />) : <Text style={T.small}>{$t(K + 'stories_none', 'Link your own posts to this pet.')}</Text>}
     <Field label={$t(K + 'post_link', 'Your post link')} value={link} onChangeText={setLink} />
@@ -142,20 +144,20 @@ function PetBook({ id }: { id: string }) {
       <Btn small kind="ghost" icon="send" style={{ alignSelf: 'flex-start', marginTop: S.sm }} title={$t(K + 'show_vet', 'Share with the vet')} onPress={() => Share_.share({ message: [`${pp.code}`, ...pp.done.map(d => `${d.title}: ${dateOf(d.at)}`)].join('\n') })} /></Card> : null}
     {vs ? <Card style={gap}><Text style={T.h3}>{$t(K + 'visits', 'Vet visits')}</Text>{vs.visits.map(v => <Row key={v.id} title={v.short} sub={dateOf(v.at)} />)}
       <Field label={$t(K + 'visit_note', 'What the vet said')} value={note} onChangeText={setNote} multiline />
-      <Btn small style={{ alignSelf: 'flex-start' }} title={$t(K + 'save', 'Save')} disabled={!note.trim()} onPress={() => call<any>('POST', `/pets/fun/${id}/visits`, { at: Date.now(), text: note }).then(r => { setVs(r); setNote(''); }).catch(() => {})} /></Card> : null}
+      <Btn small style={{ alignSelf: 'flex-start' }} title={$t(K + 'save', 'Save')} disabled={!note.trim()} onPress={() => call<any>('POST', `/pets/fun/${id}/visits`, { at: Date.now(), text: note }).then(r => { setVs(r); setNote(''); }).catch(oops)} /></Card> : null}
     {sp ? <Card style={gap}><Text style={T.h3}>{$t(K + 'spend', 'Spending')}</Text>{sp.months.slice(0, 6).map(m => <Row key={m.month} title={m.month} sub={inr(m.total)} />)}
       <View style={wrap}>{sp.kinds.map(k => <Chip key={k} label={cap(k)} active={kind === k} onPress={() => setKind(k)} />)}</View>
       <Field label={$t(K + 'amount', 'Amount in ₹')} value={amt} onChangeText={setAmt} keyboardType="number-pad" />
-      <Btn small style={{ alignSelf: 'flex-start' }} title={$t(K + 'add', 'Add')} disabled={!(+amt > 0)} onPress={() => call<any>('POST', `/pets/fun/${id}/spend`, { kind, paise: Math.round(+amt * 100), at: Date.now() }).then(r => { setSp(r); setAmt(''); }).catch(() => {})} /></Card> : null}
+      <Btn small style={{ alignSelf: 'flex-start' }} title={$t(K + 'add', 'Add')} disabled={!(+amt > 0)} onPress={() => call<any>('POST', `/pets/fun/${id}/spend`, { kind, paise: Math.round(+amt * 100), at: Date.now() }).then(r => { setSp(r); setAmt(''); }).catch(oops)} /></Card> : null}
     {bd ? <Card style={gap}><Text style={T.h3}>{$t(K + 'birthday', 'Birthday')}</Text>
       {bd.daysTo != null ? <Text style={T.body}>{bd.daysTo === 0 ? $t(K + 'today', 'Today!') : $t(K + 'days_to', '{n} days to go').replace('{n}', String(bd.daysTo))}</Text> : null}
       <View style={wrap}>{bd.captions.map(c => <Chip key={c} label={c} onPress={() => Share_.share({ message: c })} />)}</View>
       <Field label={$t(K + 'bday_q', 'Birthday (day/month)')} value={bday} onChangeText={setBday} />
-      <Btn small style={{ alignSelf: 'flex-start' }} title={$t(K + 'save', 'Save')} disabled={!/^\d{1,2}\/\d{1,2}$/.test(bday.trim())} onPress={() => { const [d, m] = bday.trim().split('/').map(Number); call<any>('PUT', `/pets/fun/${id}/birthday`, { day: d, month: m }).then(setBd).catch(() => {}); }} /></Card> : null}
+      <Btn small style={{ alignSelf: 'flex-start' }} title={$t(K + 'save', 'Save')} disabled={!/^\d{1,2}\/\d{1,2}$/.test(bday.trim())} onPress={() => { const [d, m] = bday.trim().split('/').map(Number); return call<any>('PUT', `/pets/fun/${id}/birthday`, { day: d, month: m }).then(setBd).catch(oops); }} /></Card> : null}
     {mm ? <Card style={gap}><Text style={T.h3}>{$t(K + 'memory', 'In memory')}</Text>{mm.memory ? <Text style={T.body}>{mm.memory.words}</Text> : null}
       <Field label={$t(K + 'memory_q', 'Your words')} value={words} onChangeText={setWords} multiline />
-      <View style={wrap}><Btn small title={$t(K + 'save', 'Save')} disabled={!words.trim()} onPress={() => call<any>('PUT', `/pets/fun/${id}/memory`, { words }).then(setMm).catch(() => {})} />
-        {mm.memory ? <Btn small kind="ghost" title={$t(K + 'remove', 'Remove')} onPress={() => call<any>('PUT', `/pets/fun/${id}/memory`, { on: false }).then(setMm).catch(() => {})} /> : null}</View></Card> : null}
+      <View style={wrap}><Btn small title={$t(K + 'save', 'Save')} disabled={!words.trim()} onPress={() => call<any>('PUT', `/pets/fun/${id}/memory`, { words }).then(setMm).catch(oops)} />
+        {mm.memory ? <Btn small kind="ghost" title={$t(K + 'remove', 'Remove')} onPress={() => call<any>('PUT', `/pets/fun/${id}/memory`, { on: false }).then(setMm).catch(oops)} /> : null}</View></Card> : null}
     {st ? <Card style={gap}><Text style={T.h3}>{$t(K + 'sitter', 'Sheet for a sitter')}</Text><Text style={T.small}>{st.text}</Text>
       <Btn small kind="ghost" icon="send" style={{ alignSelf: 'flex-start', marginTop: S.sm }} title={$t(K + 'share', 'Share')} onPress={() => Share_.share({ message: st.text })} /></Card> : null}
   </>;

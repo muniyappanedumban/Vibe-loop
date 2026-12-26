@@ -9,7 +9,7 @@ import { isLowEffort, quality, loopScore, MIN_REACTIONS } from '../src/lib/score
 import { polish } from '../src/chat/textTools.ts';
 
 test('rupees are shown from paise in Indian grouping', () => {
-  assert.equal(inr(12345678), '₹1,23,456.78');
+  assert.equal(inr(12345678), '₹1,23,456.78'); assert.equal(inr(9950), '₹99.50'); assert.equal(inr(50000), '₹500');
   assert.equal(inr(null), '—');
   assert.equal(num(1234567), '12,34,567');
   assert.match(money(150000), /^₹\s?1,50,000$/);

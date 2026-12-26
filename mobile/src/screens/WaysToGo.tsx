@@ -11,6 +11,7 @@ import { openLinkSafely } from '../lib/linkSafety';
 import { openMapApp } from '../lib/openMapApp';
 import { Found } from '../lib/placeFind';
 import { Side, useTravelOn } from '../lib/travel';
+import { TravelOff } from '../components/TravelOff';
 import { rupees } from '../lib/tripRoute';
 import { End, GoInfo, Site, aboutTime, goUrl } from '../lib/tripGo';
 import { showIsoDate } from '../lib/whenField';
@@ -21,7 +22,7 @@ export function WaysToGo({ route }: any) {
   const [a, setA] = useState<Found | null>(null); const [b, setB] = useState<Found | null>(null); const [info, setInfo] = useState<GoInfo | null>(null); const [err, setErr] = useState<string | null>(null); const [n, setN] = useState(0);
   useEffect(() => { setInfo(null); setErr(null); if (!on || !a || !b) return; let live = true;
     call<GoInfo>('GET', goUrl(side, a, b)).then(r => { if (live) setInfo(r); }).catch(e => { if (live) setErr(e?.message ?? 'Could not load'); }); return () => { live = false; }; }, [a, b, on, n]);
-  if (!on) return <Screen><Header title={$t(K + 'title', "Ways to go")} /><Text style={T.small}>{$t(K + 'off', "This isn't available right now.")}</Text></Screen>;
+  if (!on) return <TravelOff of="travelGo" side={side} title={$t(K + 'title', "Ways to go")} words={$t(K + 'off', "This isn't available right now.")} />;
   const pick = (label: string, v: Found | null, set: (f: Found | null) => void) => <View style={{ marginBottom: S.sm }}><Text style={[T.small, { marginBottom: 4 }]}>{label}</Text>
     {v ? <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}><Chip icon="pin" active label={v.name} onPress={() => set(null)} /></View> : <PlaceFind side={side} at={null} ask={false} onPick={set} onErr={m => show(m, 'err')} />}</View>;
   const stop = (label: string, e?: End) => (e ? <Text style={[T.small, { marginTop: 2 }]}>{`${label}: ${e.name}, ${e.km < 1 ? '1' : Math.round(e.km)} km`}</Text> : null);

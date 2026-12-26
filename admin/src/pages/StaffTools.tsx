@@ -5,6 +5,8 @@ import { api, useApi } from '../api';
 import { sure } from '../Ask';
 import { Got, rupees, words } from './Figures';
 import { useRun, why, With } from './SmallCards';
+import { codeWord } from '../plainWords';
+import { NewShortId } from './CheckCards';
 
 const num = (x: number) => x.toLocaleString('en-IN');
 const Rows = ({ of }: { of: [string, string][] }) => <>{of.map(([k, v]) => <div key={k} className="frow"><span className="grow">{k}</span><b>{v}</b></div>)}</>;
@@ -15,7 +17,7 @@ export function RefundTools({ reload }: { reload: () => void }) {
   const { Card } = KIT; const { busy, run, said } = useRun(reload); const [days, setDays] = useState(''); const d = Number(days); const ok = Number.isInteger(d) && d >= 1 && d <= 180;
   return <Card title="Refund rules and status">{said}<div className="row" style={{ flexWrap: 'wrap' }}>
     <With perm="refunds.write"><button className="btn sm ghost" disabled={busy} onClick={() => run(async () => { await api('/admin/money/refunds/sync', { method: 'POST' }); return 'Asked the payment company about refunds on their way'; })}>Check refunds on their way</button></With>
-    <With perm="finance.write"><label className="small">People can ask for a refund for <input aria-label="Days to ask for a refund" inputMode="numeric" placeholder="7" style={{ width: 64 }} value={days} onChange={e => setDays(e.target.value)} /> days after paying</label>
+    <With perm="finance.write"><label className="small inline">People can ask for a refund for <input aria-label="Days to ask for a refund" inputMode="numeric" placeholder="7" style={{ width: 64 }} value={days} onChange={e => setDays(e.target.value)} /> days after paying</label>
     <button className="btn sm" disabled={busy || !ok} onClick={() => run(async () => { await api('/admin/money/refund-requests/settings', { method: 'PUT', body: { windowDays: d } }); setDays(''); return `Saved: ${d} days`; })}>Save</button></With></div></Card>;
 }
 
@@ -53,8 +55,8 @@ export function ConnectRoutes({ o, reload }: { o: Conn; reload: () => void }) {
   return <Card title="Which service is used" extra={<button className={'btn sm ' + (off ? '' : 'danger')} disabled={busy} onClick={stop}>{off ? 'Use outside services again' : 'Stop all outside services'}</button>}>
     {said}{off ? <p className="small error" role="status">All outside services are stopped. {o.global.reason}</p> : null}
     <table className="stack"><thead><tr><th>For</th><th>First</th><th>If that fails</th></tr></thead><tbody>{caps.map(([c, ps]) => { const r = o.routes[c] ?? {}; return <tr key={c}><td>{words(c)}</td>
-      <td data-l="First"><select aria-label={`${words(c)}: first`} disabled={busy} value={r.primary ?? ''} onChange={e => put(c, e.target.value, r.fallback === e.target.value ? null : r.fallback ?? null)}>{r.primary ? null : <option value="" disabled>Not chosen</option>}{ps.map(p => <option key={p}>{p}</option>)}</select></td>
-      <td data-l="If that fails"><select aria-label={`${words(c)}: if that fails`} disabled={busy || !r.primary} value={r.fallback ?? ''} onChange={e => put(c, r.primary!, e.target.value || null)}><option value="">Nothing</option>{ps.filter(p => p !== r.primary).map(p => <option key={p}>{p}</option>)}</select></td></tr>; })}</tbody></table></Card>;
+      <td data-l="First"><select aria-label={`${words(c)}: first`} disabled={busy} value={r.primary ?? ''} onChange={e => put(c, e.target.value, r.fallback === e.target.value ? null : r.fallback ?? null)}>{r.primary ? null : <option value="" disabled>Not chosen</option>}{ps.map(p => <option key={p} value={p}>{codeWord(p)}</option>)}</select></td>
+      <td data-l="If that fails"><select aria-label={`${words(c)}: if that fails`} disabled={busy || !r.primary} value={r.fallback ?? ''} onChange={e => put(c, r.primary!, e.target.value || null)}><option value="">Nothing</option>{ps.filter(p => p !== r.primary).map(p => <option key={p} value={p}>{codeWord(p)}</option>)}</select></td></tr>; })}</tbody></table></Card>;
 }
 
 /* ---- Ads desk ---- */
@@ -100,7 +102,7 @@ function ShortIdCard() {
   const all = () => run(async () => { let n = 0; for (;;) { const r = await api<{ given: number; more: boolean }>('/admin/short-ids/backfill?batch=1000', { method: 'POST' }); n += r.given; if (!r.more || !r.given) return `${num(n)} people got an ID`; } });
   return <Card title="Short IDs">{said}<div className="row"><input aria-label="Short ID" placeholder="Short ID" maxLength={5} style={{ width: 120 }} value={id} onChange={e => setId(e.target.value)} />
     <button className="btn sm" disabled={busy || id.trim().length < 5} onClick={() => run(async () => { const u = await api<{ id: string; handle: string; name: string }>(`/admin/users/by-short-id/${encodeURIComponent(id.trim())}`); return `${u.handle} · ${u.name} · ${u.id}`; })}>Find the person</button>
-    <With perm="users.write"><button className="btn sm ghost" disabled={busy} onClick={all}>Give an ID to everybody without one</button></With></div></Card>;
+    <With perm="users.write"><button className="btn sm ghost" disabled={busy} onClick={all}>Give an ID to everybody without one</button></With></div><NewShortId /></Card>;
 }
 
 /* ---- Vitals page ---- */

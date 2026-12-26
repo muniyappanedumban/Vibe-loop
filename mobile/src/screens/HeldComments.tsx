@@ -58,7 +58,7 @@ export function HeldComments({ navigation }: any) {
       <Row icon="user" title={c.user?.name ?? ''} sub={c.postText ? `${$t("app.screens.HeldComments.on_drop", "On your Drop")}: ${c.postText}` : $t("app.screens.HeldComments.on_drop", "On your Drop")} onPress={() => navigation.navigate('CreatorProfile', { id: c.by })} />
       {c.text ? <Text selectable style={T.body}>{c.text}</Text> : null}
       {c.moji ? <VibeMoji id={c.moji} size={56} /> : null}
-      {c.mediaUrl ? (isVideoUrl(c.mediaUrl) ? <View accessibilityLabel={$t("app.screens.HeldComments.video", "Video in this comment")} style={{ width: 200, borderRadius: 14, overflow: 'hidden' }}><VideoClip uri={mediaUri(c.mediaUrl)!} h={260} autoPlay={false} /></View>
+      {c.mediaUrl ? (isVideoUrl(c.mediaUrl) ? <View accessibilityLabel={$t("app.screens.HeldComments.video", "Video in this comment")} style={{ width: 200, borderRadius: 14, overflow: 'hidden' }}><VideoClip uri={mediaUri(c.mediaUrl)!} h={260} autoPlay={false} localSound seek /></View>
         : <Image source={{ uri: mediaUri(c.mediaUrl)! }} accessible accessibilityLabel={$t("app.screens.HeldComments.photo", "Photo in this comment")} style={{ width: 180, height: 180, borderRadius: 14, backgroundColor: C.line }} />) : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{sure === c.id
         ? <><Btn small kind="danger" disabled={busy} title={$t("app.screens.HeldComments.yes_delete", "Yes, delete")} onPress={() => act(c, 'DELETE')} /><Btn small kind="ghost" title={$t("app.screens.HeldComments.keep", "Keep")} onPress={() => setSure(null)} /></>

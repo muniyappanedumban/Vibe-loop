@@ -61,3 +61,22 @@ def test_landing_enterprise_page_is_off_by_default_and_needs_both_switches(clien
     monkeypatch.setitem(BASE["features"], "entRequestForm", False); cache.clear()
     with SessionLocal() as db: assert W.landing_enterprise(db) is False
     cache.clear()
+
+
+def test_a_page_with_its_own_switch_is_named_while_it_is_off(client, monkeypatch):
+    """26 Dec: /status, /press and five more answered 200 with "We couldn't find that page" on the live website, because its server was never told they are off."""
+    from app import site_look
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); cache.clear()
+    monkeypatch.setattr(W, "state", lambda db: {"landing": {"key": "landing", "label": "Website", "url": "https://vibeloop.example", "enabled": True}})
+    off = lambda: set(client.get("/web-properties").json()[0].get("modulesOff") or [])
+    pages = {**W.LANDING_PAGES}
+    assert set(pages) <= off() and "enterprise" in off() and all(BASE["features"][k] is False for k in pages.values())
+    for page, k in pages.items():
+        if page == "stories": continue
+        monkeypatch.setitem(BASE["features"], k, True); cache.clear()
+        assert page not in off(), page
+    monkeypatch.setitem(BASE["features"], "landingStories", True); cache.clear()
+    assert "stories" in off()                                                       # on, but no story typed in yet: nothing to show
+    monkeypatch.setattr(site_look, "shown", lambda db, site: {"texts": {"stories": "Riya | I post my drawings here."}} if site == "landing" else None)
+    assert "stories" not in off()
+    cache.clear()

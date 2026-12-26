@@ -5,12 +5,13 @@ import { vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
-import { Screen, Header, Card, Row, Btn, Chip } from '../components/UI';
+import { Screen, Header, Card, Row, Btn, Chip, LoadState } from '../components/UI';
 import { C, T, S } from '../theme/tokens';
 import { useNavigation } from '@react-navigation/native';
 import { call, online, useSession } from '../lib/api';
 import { IN_STATES } from '../lib/india';
 import { useConfig } from '../lib/config';
+import { OpeningCard, stayedLabel, type OpeningResult } from '../components/OpeningCard';
 import { visibleSections, sectionOn, WINDOWS, showCount, sameAge, more, type WinRow, type Win } from '../lib/creatorGrowth';
 const useMode = (route: any): 'hush' | 'glow' => (route?.params?.mode === 'hush' ? 'hush' : 'glow');
 // Two plain selectors: a selector that builds a new object each time re-renders forever (React #185 on Creator Growth and Guides).
@@ -34,11 +35,11 @@ export function GuideList({ navigation, route }: any) {
   const mode = useMode(route); const section = String(route?.params?.section ?? 'learningCentre'); const cfg = useCfg();
   const key = ({ growth: 'learningCentre', video: 'videoGuide', captions: 'captionGuide', algorithm: 'algorithmGuide', ads: 'adsGuide' } as Record<string, string>)[section] ?? 'learningCentre';
   const on = sectionOn(cfg, mode, key); const [items, setItems] = useState<any[] | null>(null); const [err, setErr] = useState('');
-  useEffect(() => { if (on && online()) call<any>('GET', `/learn/guides?module=${mode}&section=${section}`).then(r => setItems(r?.items ?? [])).catch(e => setErr(e?.message ?? 'Could not load')); }, [on, mode, section]);
+  const load = () => { if (!on || !online()) return; setErr(''); call<any>('GET', `/learn/guides?module=${mode}&section=${section}`).then(r => setItems(r?.items ?? [])).catch(e => setErr(e?.message ?? 'Could not load')); }; useEffect(load, [on, mode, section]);
   if (!on) return <Off title={$t("app.screens.CreatorGrowth.guides", "Guides")} />;
   return <Screen><View testID="guide-list"><Header title={$t("app.screens.CreatorGrowth.guides", "Guides")} sub={$t("app.screens.CreatorGrowth.written_by_the_vibeloop_team", "Written by the LoopVib team")} />
-    {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
-    {items && !items.length ? <Text style={T.small}>{$t("app.screens.CreatorGrowth.no_guides_here_yet", "No guides here yet.")}</Text> : null}
+    {err ? <LoadState err={err} onRetry={load} /> : null}
+    {items && !items.length ? <LoadState empty={$t("app.screens.CreatorGrowth.no_guides_here_yet", "No guides here yet.")} /> : null}
     {(items ?? []).map(i => <Card key={i.slug} style={{ marginBottom: S.sm }} onPress={() => navigation.navigate('HelpArticle', { slug: i.slug, module: mode })}><Text style={T.h3}>{i.title}</Text><Text style={T.small}>{i.summary}{i.minutes ? ` · ${i.minutes} min` : ''}</Text></Card>)}
   </View></Screen>;
 }
@@ -46,11 +47,11 @@ export function GuideList({ navigation, route }: any) {
 /** No post chosen yet: the person's own newest posts, one tap to the numbers of each. */
 function PickPost({ mode, against }: { mode: 'hush' | 'glow'; against?: string }) {
   const navigation = useNavigation<any>(); const me = useSession(x => x.activeId); const [own, setOwn] = useState<{ id: string; text?: string; at: number; mediaKind?: string | null }[] | null>(null); const [err, setErr] = useState('');
-  useEffect(() => { if (me && online()) call<any>('GET', `/users/${encodeURIComponent(me)}/posts`).then(r => setOwn(r.items ?? [])).catch(e => setErr(e?.message ?? 'Could not load')); }, [me]);
+  const load = () => { if (!me || !online()) return; setErr(''); call<any>('GET', `/users/${encodeURIComponent(me)}/posts`).then(r => setOwn(r.items ?? [])).catch(e => setErr(e?.message ?? 'Could not load')); }; useEffect(load, [me]);
   const day = (at: number) => new Date(at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
   const kind = (k?: string | null) => (k === 'video' ? $t("app.components.SaveMedia.video", "Video") : k === 'image' ? $t("app.components.SaveMedia.photo", "Photo") : $t("app.screens.CreatorLearn.drop", "Drop"));
   return <Screen><Header title={$t("app.screens.CreatorGrowth.analytics", "Analytics")} sub={against ? $t("app.screens.CreatorGrowth.pick_other", "Choose the post to compare with") : $t("app.screens.CreatorGrowth.pick_post", "Choose a post to see its numbers")} />
-    {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
+    {err ? <LoadState err={err} onRetry={load} /> : null}
     {own && !own.length ? <Text style={T.small}>{$t("app.screens.CreatorGrowth.no_posts", "You haven't posted yet.")}</Text> : null}
     {own?.length ? <Card>{own.filter(p => p.id !== against).slice(0, 20).map(p => <Row key={p.id} icon="chart" title={(p.text ?? '').split('\n')[0].slice(0, 60) || kind(p.mediaKind)} sub={day(p.at)} onPress={() => against ? navigation.replace('ReachWindows', { postId: against, other: p.id, mode }) : navigation.push('ReachWindows', { postId: p.id, mode })} />)}</Card> : null}
   </Screen>;
@@ -58,22 +59,23 @@ function PickPost({ mode, against }: { mode: 'hush' | 'glow'; against?: string }
 
 /** Two of the person's own posts side by side, at the same age (features.comparePosts, OFF). The numbers are the ones Analytics shows for each. */
 function TwoPosts({ ids }: { ids: [string, string] }) {
-  const me = useSession(x => x.activeId); const [d, setD] = useState<WinRow[][] | null>(null); const [names, setNames] = useState<Record<string, string>>({}); const [w, setW] = useState<Win | null>(null); const [err, setErr] = useState('');
+  const me = useSession(x => x.activeId); const [d, setD] = useState<WinRow[][] | null>(null); const [names, setNames] = useState<Record<string, string>>({}); const [w, setW] = useState<Win | null>(null); const [err, setErr] = useState(''); const [start, setStart] = useState<(number | undefined)[]>([]); const [nth, setNth] = useState(0);
   useEffect(() => { if (!online()) return; let live = true;
-    Promise.all(ids.map(i => call<{ windows: WinRow[] }>('GET', `/posts/${encodeURIComponent(i)}/insights`))).then(r => { if (live) { const x = r.map(y => y.windows); setD(x); setW(sameAge(x[0], x[1])); } }).catch(e => { if (live) setErr(e?.message ?? 'Could not load'); });
+    Promise.all(ids.map(i => call<{ windows: WinRow[]; opening?: OpeningResult }>('GET', `/posts/${encodeURIComponent(i)}/insights`))).then(r => { if (live) { const x = r.map(y => y.windows); setD(x); setStart(r.map(y => y.opening?.stayed)); setW(sameAge(x[0], x[1])); } }).catch(e => { if (live) setErr(e?.message ?? 'Could not load'); });
     if (me) call<any>('GET', `/users/${encodeURIComponent(me)}/posts`).then(r => { if (live) setNames(Object.fromEntries((r.items ?? []).map((p: any) => [p.id, (p.text ?? '').split('\n')[0].slice(0, 40)]))); }).catch(() => undefined);
-    return () => { live = false; }; }, [ids[0], ids[1], me]);
+    return () => { live = false; }; }, [ids[0], ids[1], me, nth]);
   const at = (i: 0 | 1) => d?.[i].find(x => x.label === w); const a = at(0), b = at(1); const both = WINDOWS.filter(x => d?.every(y => y.some(r => r.label === x && r.reached)));
   const cell = (v: any, win: boolean) => <Text style={[T.body, { flex: 1, textAlign: 'right', fontWeight: win ? '800' : '400' }]}>{showCount(v)}</Text>;
   const line = (l: string, x: any, y: any) => { const m = more(x, y); return <View style={{ flexDirection: 'row', gap: 8, paddingVertical: vsp(6) }}><Text style={[T.body, { flex: 1.3 }]}>{l}</Text>{cell(x, m === 'a')}{cell(y, m === 'b')}</View>; };
   const name = (i: 0 | 1) => names[ids[i]] || `${$t("app.screens.CreatorGrowth.post_n", "Post")} ${i + 1}`;
   return <Screen><View testID="two-posts"><Header title={$t("app.screens.CreatorGrowth.compare", "Compare two posts")} sub={$t("app.screens.CreatorGrowth.compare_sub", "Both at the same age")} />
-    {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
+    {err ? <LoadState err={err} onRetry={() => { setErr(''); setNth(n => n + 1); }} /> : null}
     {d && !w ? <Text style={T.small}>{$t("app.screens.CreatorGrowth.too_new", "One of these posts is too new. Look again 15 minutes after it was posted.")}</Text> : null}
     {both.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: S.md }}>{both.map(x => <Chip key={x} label={x} active={w === x} onPress={() => setW(x)} />)}</View> : null}
     {a && b ? <Card><View style={{ flexDirection: 'row', gap: 8, paddingBottom: vsp(6) }}><View style={{ flex: 1.3 }} />{([0, 1] as const).map(i => <Text key={i} numberOfLines={2} style={[T.small, { flex: 1, textAlign: 'right' }]}>{name(i)}</Text>)}</View>
       {line($t("app.screens.CreatorGrowth.reach_people", "Reach"), a.total?.reach, b.total?.reach)}{line($t("app.screens.CreatorGrowth.organic", "Without a boost"), a.organic?.reach, b.organic?.reach)}{line($t("app.screens.CreatorGrowth.paid", "With a boost"), a.paid?.reach, b.paid?.reach)}
-      {line($t("app.screens.CreatorGrowth.engagement", "Comments and reactions"), a.total?.engagement, b.total?.engagement)}{line($t("app.screens.CreatorGrowth.saves", "Saves"), a.total?.saves, b.total?.saves)}{line($t("app.screens.CreatorGrowth.new_followers", "New followers"), a.followsAfterView, b.followsAfterView)}</Card> : null}
+      {line($t("app.screens.CreatorGrowth.engagement", "Comments and reactions"), a.total?.engagement, b.total?.engagement)}{line($t("app.screens.CreatorGrowth.saves", "Saves"), a.total?.saves, b.total?.saves)}{line($t("app.screens.CreatorGrowth.new_followers", "New followers"), a.followsAfterView, b.followsAfterView)}
+      {start[0] !== undefined && start[1] !== undefined ? <View style={{ flexDirection: 'row', gap: 8, paddingVertical: vsp(6) }}><Text style={[T.body, { flex: 1.3 }]}>{stayedLabel()}</Text>{start.map((x, i) => <Text key={i} style={[T.body, { flex: 1, textAlign: 'right', fontWeight: (x ?? 0) > (start[1 - i] ?? 0) ? '800' : '400' }]}>{x}%</Text>)}</View> : null}</Card> : null}
     <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.CreatorGrowth.compare_note", "Counts under 5 people show as “fewer than 5”. Two posts are too few to say why one did better.")}</Text>
   </View></Screen>;
 }
@@ -81,11 +83,12 @@ function TwoPosts({ ids }: { ids: [string, string] }) {
 export function ReachWindows({ route }: any) {
   const navigation = useNavigation<any>(); const canCompare = useConfig(x => (x.cfg.features as any).comparePosts === true); const other = String(route?.params?.other ?? '');
   const mode = useMode(route); const cfg = useCfg(); const on = sectionOn(cfg, mode, 'creatorAnalytics'); const pid = String(route?.params?.postId ?? '');
-  const [d, setD] = useState<{ windows: WinRow[]; method?: string } | null>(null); const [w, setW] = useState<Win>('3h'); const [err, setErr] = useState(''); const [site, setSite] = useState<number | null>(null);      // opened on the website without signing in: only when the server counts it
+  const [d, setD] = useState<{ windows: WinRow[]; method?: string; opening?: OpeningResult } | null>(null); const [w, setW] = useState<Win>('3h'); const [err, setErr] = useState(''); const [site, setSite] = useState<number | null>(null);      // opened on the website without signing in: only when the server counts it
   useEffect(() => { setSite(null); if (on && pid && online()) call<any>('GET', `/posts/${encodeURIComponent(pid)}/web-views`).then(x => setSite(x?.on === true ? Number(x.webViews) || 0 : null)).catch(() => undefined); }, [on, pid]);
   const moodOn = useConfig(x => (x.cfg.features as any).commentMood === true); const [cm, setCm] = useState<{ good: number; bad: number; neutral: number; total: number } | null>(null);   // owner 21 Dec: comment mood, own post only
   useEffect(() => { setCm(null); if (on && moodOn && pid && online()) call<any>('GET', `/me/posts/${encodeURIComponent(pid)}/comment-mood`).then(setCm).catch(() => undefined); }, [on, moodOn, pid]);
-  useEffect(() => { if (on && pid && online()) call<any>('GET', `/posts/${encodeURIComponent(pid)}/insights`).then(setD).catch(e => setErr(e?.message ?? 'Could not load')); }, [on, pid]);
+  const load = () => { if (!on || !pid || !online()) return; setErr(''); call<any>('GET', `/posts/${encodeURIComponent(pid)}/insights`).then(setD).catch(e => setErr(e?.message ?? 'Could not load')); };
+  useEffect(load, [on, pid]);
   if (!on) return <Off title={$t("app.screens.CreatorGrowth.analytics", "Analytics")} />;
   if (!pid) return <PickPost mode={mode} />;
   if (canCompare && route?.params?.compare === true) return <PickPost mode={mode} against={pid} />;
@@ -93,8 +96,9 @@ export function ReachWindows({ route }: any) {
   const row = d?.windows.find(x => x.label === w);
   const line = (l: string, a: any, b: any) => <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: vsp(6) }}><Text style={T.body}>{l}</Text><Text style={T.body}>{showCount(a)}{b !== undefined ? ` · ${showCount(b)}` : ''}</Text></View>;
   return <Screen><View testID="reach-windows"><Header title={$t("app.screens.CreatorGrowth.analytics", "Analytics")} sub={$t("app.screens.CreatorGrowth.reports_not_delivery_promises", "Reports, not delivery promises")} />
-    {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
+    {err || !d ? <LoadState loading={!err} err={err} onRetry={load} offline={!online()} /> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: S.md }}>{WINDOWS.map(x => <Chip key={x} label={x} active={w === x} onPress={() => setW(x)} />)}</View>
+    {d?.opening ? <OpeningCard o={d.opening} /> : null}
     {cm && cm.total ? <Card style={{ marginBottom: S.sm }}><Text style={T.h3}>{$t("app.screens.CreatorGrowth.comment_mood", "Comment mood")}</Text>{line($t("app.screens.CreatorGrowth.mood_good", "Warm"), cm.good, undefined)}{line($t("app.screens.CreatorGrowth.mood_bad", "Harsh"), cm.bad, undefined)}{line($t("app.screens.CreatorGrowth.mood_neutral", "Neutral"), cm.neutral, undefined)}<Text style={T.small}>{$t("app.screens.CreatorGrowth.mood_how", "Counted from common words in English, Hindi and Tamil: a guide, not a judgement.")}</Text></Card> : null}
     {site !== null ? <Card style={{ marginBottom: S.sm }}>{line($t("app.screens.CreatorGrowth.website_views", "Opened on the website, all time"), site, undefined)}</Card> : null}
     {row && !row.reached ? <Text style={T.small}>{$t("app.screens.CreatorGrowth.not_yet_this_window_hasn_t_passed_since_", "Not yet — this window hasn't passed since you posted.")}</Text> : null}
@@ -109,10 +113,11 @@ export function ReachWindows({ route }: any) {
 
 export function AudienceGrowth({ route }: any) {
   const mode = useMode(route); const cfg = useCfg(); const on = sectionOn(cfg, mode, 'audienceGrowth'); const [q, setQ] = useState<any>(null); const [sent, setSent] = useState(false); const [err, setErr] = useState('');
-  useEffect(() => { if (on && online()) call<any>('GET', '/me/audience/quality').then(setQ).catch(e => setErr(e?.message ?? 'Could not load')); }, [on]);
+  const load = () => { if (!on || !online()) return; setErr(''); call<any>('GET', '/me/audience/quality').then(setQ).catch(e => setErr(e?.message ?? 'Could not load')); };
+  useEffect(load, [on]);
   if (!on) return <Off title={$t("app.screens.CreatorGrowth.audience_growth", "Audience growth")} />;
   return <Screen><View testID="audience-growth"><Header title={$t("app.screens.CreatorGrowth.audience_growth", "Audience growth")} sub={$t("app.screens.CreatorGrowth.grow_real_followers_a_person_reviews_any", "Grow real followers. A person reviews anything suspicious; nobody is removed automatically.")} />
-    {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
+    {!q ? <LoadState loading={!err} err={err} onRetry={load} offline={!online()} /> : err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
     {q ? <Card><Text style={T.h3}>{$t("app.screens.CreatorGrowth.audience", "Audience:")} {q.band ?? '—'}</Text>{q.unusual != null ? <Text style={T.small}>{showCount(q.unusual)} {$t("app.screens.CreatorGrowth.accounts_look_unusual", "accounts look unusual")}</Text> : null}<Text style={T.small}>{$t("app.screens.CreatorGrowth.review", "Review:")} {q.reviewState ?? 'none'}{q.method ? ` · ${q.method}` : ''}</Text>
       {!sent && q.reviewState !== 'requested' ? <Btn small kind="ghost" title={$t("app.screens.CreatorGrowth.ask_for_a_human_review", "Ask for a human review")} onPress={() => call('POST', '/me/audience/review-request').then(() => setSent(true)).catch(e => setErr(e?.status === 429 ? 'You can ask again later' : e?.message ?? 'Not sent'))} style={{ marginTop: S.sm }} /> : <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.CreatorGrowth.review_requested", "Review requested.")}</Text>}</Card> : null}
   </View></Screen>;

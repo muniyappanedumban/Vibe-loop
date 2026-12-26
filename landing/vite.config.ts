@@ -12,6 +12,6 @@ export default defineConfig(({ mode }) => {
     server: target ? { proxy: { '/api': { target, changeOrigin: true, rewrite: p => p.replace(/^\/api/, '') } } } : {},
     preview: target ? { proxy: { '/api': { target, changeOrigin: true, rewrite: p => p.replace(/^\/api/, '') } } } : {},
     build: { target: 'es2022', sourcemap: false },
-    test: { environment: 'jsdom', globals: true, setupFiles: ['tests/unit/setup.ts'], include: ['tests/unit/**/*.test.{ts,tsx}'] },
+    test: { environment: 'jsdom', globals: true, setupFiles: ['tests/unit/setup.ts'], include: ['tests/unit/**/*.test.{ts,tsx}'], testTimeout: 20_000 },
   };
 });

@@ -5,6 +5,7 @@ the public site, help, geo lookups, public config and the media/HLS readers (the
 from app.main import app
 
 PUBLIC = {
+    "GET /cross/{svc}/back",      # cross_post (crossPost OFF): the other app sends the browser back here; works only with the one-time state saved at the start (10 min), which names the person
     "GET /rji/connect/{svc}/back",      # rji_connectors (rajiConnectors OFF): the outside service sends the browser back here; works only with the one-time state saved at start (10 min), which names the person
     "GET /shop/print-file/{pid}",      # shop_print (shopPrint OFF): the store's browser opens one file to print; a ticket given to the signed-in store, hash compared, two minutes, works once
     "GET /sealed-sender/key",      # L1514 sealed sender (sealedSender OFF): the server's public verify key, the same for everyone; nothing private in it
@@ -45,6 +46,7 @@ PUBLIC = {
     "GET /public/legal",      # R111a: the registered business name the legal pages show, the same for everyone (legal_settings)
     "GET /legal/company",      # Company & legal details: published by law (IT Rules 2021 / DPDP): business name, grievance officer name, email, postal address, support email, court city, refund policy; never the registered address, CIN, nodal contact or a private phone (legal_settings.public_company, test_company_legal)
     "GET /motion/assets",      # admin artwork for motion slots: the same for everyone, no personal data (motion_cfg)
+    "GET /effects/defs",      # effects engine (effectsEngine OFF): how an effect of our own list looks (names, times, colours), at most 60 at once, the same for everyone; needed before a sign-in on the sign-in screens and link pages
     "POST /auth/session/end",      # a sign-out told later: proven by its own end code, never a bearer (session_end)
     "GET /auth/google/config",      # what a sign-in screen needs to show the Google button: on/off and the public client id, the same for everyone (google_signin)
     "GET /auth/company/config", "POST /auth/company/start", "POST /auth/company/finish",      # company sign-in (entSso, OFF): before a sign-in there is nobody; start and finish share the login limit
@@ -79,8 +81,10 @@ PUBLIC = {
     "GET /_site/llms.txt",
     "GET /_site/manifest.webmanifest",
     "GET /_site/og.png",
+    "GET /_site/open/{kind}/{ref}",      # the way from a page on the web into the app (openInApp, OFF): says nothing about the post or person
     "GET /_site/p/{pid}",
     "GET /_site/qr/{token}",      # where an invite link lands: one button that opens the app, the same page for every well-formed code (R164)
+    "GET /_site/pricing",      # the plans on sale; 404 while plans are off in admin
     "GET /_site/robots.txt",
     "GET /_site/safety",
     "GET /_site/search",
@@ -91,7 +95,8 @@ PUBLIC = {
     "GET /_site/sitemap.xml",
     "GET /_site/trending",
     "GET /_site/watch",
-    "GET /_site/player.js",
+    "GET /_site/sitemap-pages.xml", "GET /_site/player.js", "GET /_site/site.js",      # the public pages' two script files, the same for everyone
+    "POST /_site/ad", "POST /ads/web/event",      # website ads: a seen or tapped ad, with the token the ad came with; once for a visitor and hour, never charged
     "GET /_site/p/{pid}/captions.vtt",      # only what /p/{pid} already shows; OFF = not found
     "GET /_site/transparency",      # published half-year numbers only (small counts are hidden); OFF = not found
     "GET /app-config",
@@ -174,6 +179,7 @@ PUBLIC = {
     "POST /webhooks/paytm",
     "POST /webhooks/payu",
     "POST /webhooks/phonepe",
+    "POST /webhooks/play",
     "POST /webhooks/razorpay",
     "POST /webhooks/razorpayx",
     "POST /hooks/msg91/dlr",      # MSG91's delivery reports (smsTrack, OFF): no sign-in, checked against the admin's token, refused without one; matches only by MSG91's request id

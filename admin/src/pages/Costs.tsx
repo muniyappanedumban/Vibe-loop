@@ -1,7 +1,7 @@
 /* What LoopVib itself costs: bills staff type in per month, beside the spend recorded per call. GET /admin/costs, PUT /admin/costs/{month} */
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
-import { api } from '../api';
+import { api, useShows } from '../api';
 import AffiliateCard from './AffiliateCard';
 import { MediaCostCard } from './MediaCostCard';
 
@@ -23,7 +23,7 @@ export function Costs() {
   const open = (x: Data, key: string) => { const m = x.months.find(i => i.month === key); setMonth(key); setV(m?.v ?? 0); setBudget(m?.budget ? String(m.budget / 100) : '');
     setRows(m?.bills.length ? m.bills.map(b => ({ service: b.service, rupees: String(b.amount / 100) })) : [{ service: '', rupees: '' }]); };
   const load = useCallback(async (key?: string) => { try { const x = await api<Data>('/admin/costs'); setD(x); open(x, key || x.now); } catch (e) { setMsg((e as Error).message); } }, []);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); }, [load]); useShows(d ? '/admin/costs' : null);
   if (!d) return <Card title="What LoopVib costs"><p className="muted" role="status">{msg ?? 'Loading…'}</p></Card>;
   const set = (i: number, r: Partial<Row>) => setRows(rows.map((x, n) => n === i ? { ...x, ...r } : x));
   const save = async () => { setBusy(true); setMsg(null); try {

@@ -175,7 +175,7 @@ def count(db: Session, source: str, rows: list[dict]) -> list[dict]:
         b = bs[name].value or {}; c = r["creator"]; pd, pm = ps[f"who:{c}:{d}"], ps[f"who:{c}:{d[:7]}"]; used = lambda p: (p.value or {}).get("milli", 0)  # noqa: E731
         if not b.get("total") or (b.get("source") or source) != source or (b.get("from") and at < b["from"]) or (b.get("to") and at >= b["to"]):
             out[n] = {"key": k, "state": "no", "milli": 0, "why": "No budget for this at that time", "twice": False}; continue
-        room, why = min((b["total"] * MILLI - b.get("spent", 0), "budget"), (s["dayMax"] * MILLI - used(pd), "day limit"), (s["monthMax"] * MILLI - used(pm), "month limit")); fit = units; over = 0
+        room, why = min((b["total"] * MILLI - b.get("spent", 0), "budget"), (s["dayMax"] * MILLI - used(pd), "day limit"), (s["monthMax"] * MILLI - used(pm), "month limit")); over = 0
         if milli <= room: why = ""
         elif units > 1 and rt and source != "ads" and (fit := max(0, room // rt.amount)): over, units, milli, kept, why = units - fit, fit, fit * rt.amount, why, ""
         if why and r.get("paise") is not None: out[n] = {"key": k, "state": "no", "milli": 0, "why": WHY[why], "twice": False}; continue      # a reward isn't lost: it may be counted when there is room

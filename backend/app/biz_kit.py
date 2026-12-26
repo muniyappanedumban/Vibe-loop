@@ -89,5 +89,6 @@ def admin_tips_put(b: TipsIn, u: M.User = Depends(perm("marketing.write")), db: 
 @router.get("/org/card-kit")
 def card_kit(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     adv = _org(db, u, "bizCardKit")
-    base = "https://loopvib.com"
+    from .public_site import site_base
+    base = site_base() or "https://loopvib.com"
     return {"name": adv.business_name, "phone": adv.phone, "email": adv.email, "address": adv.address, "website": adv.website, "link": adv.website or f"{base}/b/{adv.id}"}

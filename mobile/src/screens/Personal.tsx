@@ -7,9 +7,10 @@ import { View, Text, ActivityIndicator } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, T } from '../theme/tokens';
 import { t as $t } from '../lib/config';
-import { Screen, Header, Card, Row, Btn, Field, Chip, ToggleRow, useToast, LoadError } from '../components/UI';
+import { Screen, Header, Card, Row, Btn, Field, Chip, Tag, ToggleRow, useToast, LoadError } from '../components/UI';
 import { call, useSession } from '../lib/api';
 import { itemId, useCatalogOn } from '../lib/catalog10k';
+import { downloadFile } from '../lib/downloadPdf';
 import { toIsoDate } from '../lib/whenField';
 
 function useLoad<X>(path: string): [X | null, string | null, () => void] {
@@ -133,7 +134,8 @@ type Ev = { id: string; owner?: string; kind: string; title: string; at: number;
 export function Calendar() {
   const [d, err, reload] = useLoad<{ items: Ev[] }>('/me/planner/events'); const { toast, show } = useToast();
   const [title, setTitle] = useState(''); const [date, setDate] = useState(''); const [time, setTime] = useState('10:00'); const [kind, setKind] = useState<'event' | 'birthday' | 'anniversary'>('event');
-  const bdayOn = useCatalogOn(itemId(35, 3, 1), 'hush'), annOn = useCatalogOn(itemId(35, 4, 1), 'hush'), alertOn = useCatalogOn(itemId(35, 9, 1), 'hush');
+  const bdayOn = useCatalogOn(itemId(35, 3, 1), 'hush'), annOn = useCatalogOn(itemId(35, 4, 1), 'hush'), alertOn = useCatalogOn(itemId(35, 9, 1), 'hush'), outOn = useCatalogOn(itemId(35, 10, 1), 'hush'); const [sure, setSure] = useState('');
+  const file = () => downloadFile('/me/planner/events.ics', 'loopvib-events.ics').then(m => show(m)).catch(e => show(e.message, 'err'));      // the server had it, no screen did (26 Dec)
   const add = async () => {
     const at = new Date(`${toIsoDate(date) ?? ''}T${time || '00:00'}:00`).getTime();
     if (!isFinite(at)) { show('Write the date as DD-MM-YYYY, for example 25-12-2026', 'err'); return; }
@@ -162,9 +164,10 @@ export function Calendar() {
             <View key={e.id}>
               <Row icon={e.kind === 'event' ? 'clock' : 'spark'} title={e.title}
                 sub={[new Date(e.at).toLocaleString('en-IN', e.kind === 'event' ? { dateStyle: 'medium', timeStyle: 'short' } : { day: 'numeric', month: 'long' }), e.kind !== 'event' ? 'every year' : null, e.location, e.countdownMs ? `in ${Math.ceil(e.countdownMs / 86400000)} days` : null, e.owner ? `invited · ${e.myRsvp ?? 'no answer yet'}` : null].filter(Boolean).join(' · ')}
-                onPress={e.owner ? undefined : () => del(e)} />
+                right={sure === e.id ? <Tag label={$t("app.screens.Personal.tap_again_remove", "Tap again to remove")} /> : undefined} onPress={e.owner ? undefined : () => { if (sure === e.id) { setSure(''); del(e); } else setSure(e.id); }} />
               {e.owner ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>{['yes', 'maybe', 'no'].map(a => <Chip key={a} label={a} active={e.myRsvp === a} onPress={() => rsvp(e, a)} />)}</View> : null}
-            </View>))}<Text style={[T.small, { marginTop: 6 }]}>Tap your own event to remove it.</Text></Card>)}
+            </View>))}<Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Personal.tap_to_remove", "Tap your own event twice to remove it.")}</Text>
+            {outOn ? <Btn small kind="ghost" title={$t("app.screens.Personal.other_calendar", "Put them in my phone's calendar")} onPress={file} style={{ marginTop: 8 }} /> : null}</Card>)}
       </Screen>
       {toast}
     </View>

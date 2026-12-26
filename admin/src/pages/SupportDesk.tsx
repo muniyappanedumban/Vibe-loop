@@ -4,14 +4,16 @@
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, downloadCsv, useApi } from '../api';
+import { Off } from '../TurnOn';
 import { SupportProblems } from './SupportProblems';
 import { Bills } from './PersonBilling';
 import { due, ruleLine, rulesProblem, STEPS, WHEN_WORDS, DO_WORDS, type AgeRule, type Sla } from '../supportDue';
+import { codeWord } from '../plainWords';
 
 type Row = { tags?: string[]; personFirst?: boolean; id: string; ticket: string; status: string; priority: string; category: string; module: string | null; subject: string | null;
   department: string | null; assignee: string | null; possibleDuplicateOf: string | null; updatedAt: number; sla?: Sla };
 type Msg = { at: number; from: string; by: string | null; text: string; internal?: boolean };
-type Ticket = Row & { reporter?: { id: string } | null; details: string; conversation: Msg[]; related: string[]; live?: boolean; mergedInto: string | null; rating: { stars: number; note: string } | null };
+type Ticket = Row & { reporter?: { id: string } | null; details: string; conversation: Msg[]; related: string[]; live?: boolean; mergedInto: string | null; rating: { stars: number; note: string } | null; campaign?: { id: string; name: string; what: string; status: string; free: boolean } };
 type Dept = { id: string; name: string };
 type Rule = { tags?: string[]; priority?: string | null; on?: boolean; department: string | null; category?: string | null; module?: string | null; keyword?: string | null };
 type Report = { file?: boolean; onlyNewest?: number | null; tickets: number; pendingByDepartment: Record<string, number>; csat: { ratings: number; average: number | null; distribution: Record<string, number> };
@@ -28,7 +30,7 @@ export function SupportDesk() {
   const go = async (fn: () => Promise<unknown>, ok: string, after?: () => void) => { try { await fn(); setMsg(ok); after?.(); } catch (e) { setMsg((e as Error).message); } };
   return <div className="grid">
     <Card title="Vibe Desk" extra={<div className="row">{(['queue', 'problems', 'setup', 'reports'] as const).map(t =>
-      <button key={t} className={'btn sm ' + (tab === t ? 'prism' : 'ghost')} onClick={() => setTab(t)}>{{ queue: 'Tickets', problems: 'Repeated problems', setup: 'Departments & routing', reports: 'Reports' }[t]}</button>)}</div>}>
+      <button key={t} className={'btn sm ' + (tab === t ? 'prism' : 'ghost')} aria-pressed={tab === t} onClick={() => setTab(t)}>{{ queue: 'Tickets', problems: 'Repeated problems', setup: 'Departments & routing', reports: 'Reports' }[t]}</button>)}</div>}>
       <p className="note">Support tickets share one system with Speak Up. A ticket holds only what the person sent — never their chats.</p>
       {msg && <p className="small" role="status">{msg}</p>}
     </Card>
@@ -48,7 +50,7 @@ function Queue({ go }: { go: Go }) {
       <select value={status} onChange={e => setStatus(e.target.value)}><option value="">All open</option>{STATUSES.map(s => <option key={s} value={s}>{WORDS[s]}</option>)}</select></div>}>
       <Gate rs={[q]}>{() => q.data!.length === 0 ? <p className="muted">No tickets.</p> : <table className="tbl"><thead><tr><th>Ticket</th><th>Subject</th><th>Dept</th><th>Status</th><th>Due</th><th>Assignee</th></tr></thead><tbody>
         {q.data!.map(t => <tr key={t.id} onClick={() => setOpen(t.id)} style={{ cursor: 'pointer' }}>
-          <td>{t.ticket}<div className="muted small">{t.module} · {t.category}</div></td>
+          <td>{t.ticket}<div className="muted small">{codeWord(t.module)} · {codeWord(t.category)}</div></td>
           <td>{t.personFirst ? <div><Pill tone="red">Person first</Pill></div> : null}{t.subject}{t.tags?.length ? <div className="muted small">{t.tags.join(' · ')}</div> : null}{t.possibleDuplicateOf && <div><Pill tone="amber">maybe duplicate of {t.possibleDuplicateOf}</Pill></div>}</td>
           <td>{t.department ?? '—'}</td><td><Pill tone={t.priority === 'high' || t.priority === 'urgent' ? 'red' : 'gray'}>{WORDS[t.status] ?? t.status}</Pill></td><td>{(d => d.text ? <Pill tone={d.late ? 'red' : 'gray'}>{d.text}</Pill> : null)(due(t.sla, Date.now()))}</td><td>{t.assignee ?? 'Nobody'}</td></tr>)}
       </tbody></table>}</Gate>
@@ -72,11 +74,12 @@ function TicketView({ id, depts, go, reload }: { id: string; depts: Dept[]; go: 
   const set = (body: object) => go(() => api(`/admin/support/tickets/${id}/set`, { method: 'POST', body }), 'Saved successfully.', after);
   return <Gate rs={[full]}>{() => { const x = full.data!; return <Card title={`${x.ticket} · ${x.subject ?? ''}`}>
     <p>{x.details}</p>
+    {x.campaign ? <p className="note">About the ad “{x.campaign.name}” ({x.campaign.free ? 'free ad' : 'paid ad'}, {x.campaign.status} when they asked). ID {x.campaign.id}. <a className="link" href="#/campaigns">Ads and review</a>{x.campaign.what === 'refund' ? <> · <a className="link" href="#/refunds">Refunds</a></> : null}</p> : null}
     {x.mergedInto && <p className="note">Merged into {x.mergedInto}.</p>}
     {x.rating && <p className="note">Rated {x.rating.stars}/5{x.rating.note ? ` — “${x.rating.note}”` : ''}</p>}
     <div className="row wrap">
       <select value={x.status} onChange={e => set({ status: e.target.value })}>{STATUSES.map(s => <option key={s} value={s}>{WORDS[s]}</option>)}</select>
-      <select value={x.priority} onChange={e => set({ priority: e.target.value })}>{['urgent', 'high', 'normal'].map(s => <option key={s}>{s}</option>)}</select>
+      <select value={x.priority} onChange={e => set({ priority: e.target.value })}>{['urgent', 'high', 'normal'].map(s => <option key={s} value={s}>{codeWord(s)}</option>)}</select>
       <select value={x.department ?? ''} onChange={e => set({ department: e.target.value })}><option value="">No department</option>{depts.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
     </div>
     <div className="row wrap mt">
@@ -92,7 +95,7 @@ function TicketView({ id, depts, go, reload }: { id: string; depts: Dept[]; go: 
       <div key={i} className={m.internal ? 'note' : ''}><b className="small">{m.from === 'user' ? 'Member' : m.from === 'raji' ? 'RAJI (automatic, from the help pages)' : m.by ?? 'Staff'}{m.internal ? ' · internal' : ''}</b> <span className="muted small">{when(m.at)}</span><div>{m.text}</div></div>)}
     <div className="row wrap mt">
       <select value={cid} onChange={e => setCid(e.target.value)}><option value="">Write a reply…</option>{canned.data?.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}</select>
-      {cid && <select value={lang} onChange={e => setLang(e.target.value)}>{['en', ...Object.keys(canned.data?.find(c => c.id === cid)?.texts ?? {})].map(l => <option key={l}>{l}</option>)}</select>}
+      {cid && <select value={lang} onChange={e => setLang(e.target.value)}>{['en', ...Object.keys(canned.data?.find(c => c.id === cid)?.texts ?? {})].map(l => <option key={l} value={l}>{codeWord(l)}</option>)}</select>}
       {!cid && <textarea value={text} onChange={e => setText(e.target.value)} rows={3} style={{ minWidth: 320 }} />}
       <label className="row"><input type="checkbox" checked={internal} onChange={e => setInternal(e.target.checked)} />Internal note</label>
       <label className="row"><input type="checkbox" checked={wait} disabled={internal} onChange={e => setWait(e.target.checked)} />Wait for member</label>
@@ -130,7 +133,7 @@ function AgeRules({ go }: { go: Go }) {
   const { Card, Toggle } = KIT;
   const q = useApi<AgeRule[]>('/admin/support/age-rules'); const [rs, setRs] = useState<AgeRule[] | null>(null); const [ran, setRan] = useState<string | null>(null);
   useEffect(() => { if (q.data) setRs(q.data); }, [q.data]);
-  if (q.error) return <Card title="Rules by age"><p className="muted">{q.error}</p></Card>;
+  if (q.error) return <Card title="Rules by age"><Off r={q} /></Card>;
   if (!rs) return null;
   const upd = (i: number, p: Partial<AgeRule>) => setRs(rs.map((r, j) => j === i ? { ...r, ...p, ...(p.when ? { do: STEPS[p.when][0] } : {}) } : r));
   const bad = rulesProblem(rs); const dirty = JSON.stringify(rs) !== JSON.stringify(q.data);

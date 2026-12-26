@@ -61,7 +61,7 @@ export function GetStarted({ navigation }: any) {
   const [steps, setSteps] = useState<Step[]>([]); const [ans, setAns] = useState<Record<string, string>>({});
   const [vibe, setVibe] = useState<{ title: string; blurb: string } | null>(null); const [preset, setPreset] = useState('balanced');
   const [dial, setDial] = useState<{ friends: number; hype: number }>({ friends: 0.5, hype: 0.5 });
-  const next = async (from: Step) => { const i = steps.indexOf(from); const n = steps[i + 1]; if (!n) return finish(); await progress({ step: n }); setStep(n); };
+  const next = async (from: Step) => { const i = steps.indexOf(from); const n = steps[i + 1]; if (!n) return finish(); void progress({ step: n }); setStep(n); };      // the place is saved behind the page: a slow line never holds the next step up
   const run = async (fn: () => Promise<void>) => { setBusy(true); try { await fn(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const saveQuiz = () => run(async () => {
     const r = await call<{ vibe: { title: string; blurb: string }; interests: string[]; feedDial: { friends: number; hype: number } }>('POST', '/onboarding/quiz', { answers: ans });
@@ -90,7 +90,7 @@ export function GetStarted({ navigation }: any) {
   };
   const toggle = (arr: string[], v: string, max = 99) => (arr.includes(v) ? arr.filter(x => x !== v) : arr.length >= max ? arr : [...arr, v]);
   return (
-    <View style={{ flex: 1 }}><Screen>
+    <View style={{ flex: 1 }}><Screen key={step /* each step begins at its top, not where the last one was scrolled to */}>
       <Header title={$t("app.screens.GetStarted.get_started", "Get started")} sub={steps.length > 1 ? `Step ${steps.indexOf(step) + 1} of ${steps.length}` : 'Quick setup'} />
       <MyShortId onCopied={() => show('ID copied')} />
       <StepArt step={step} />

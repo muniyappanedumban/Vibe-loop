@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { KIT } from '../App';
 import { sure } from '../Ask';
 import { API_URL, api, useApi } from '../api';
+import { Off } from '../TurnOn';
 import { GATEWAYS, keysBody, stateOf, type Gateway } from '../payReady';
 
 type Ready = { live: boolean; ready: boolean; serverLock: boolean; stopped: boolean; reminders: string[]; gateways: Gateway[] };
@@ -11,7 +12,7 @@ type Ready = { live: boolean; ready: boolean; serverLock: boolean; stopped: bool
 export function PayReady() {
   const { Card, Pill } = KIT; const r = useApi<Ready>('/admin/money/live'); const me = useApi<{ role: string }>('/admin/me/permissions');
   const [pick, setPick] = useState(''); const [v, setV] = useState<Record<string, string>>({}); const [test, setTest] = useState(false); const [ours, setOurs] = useState(false); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
-  const d = r.data; if (!d) return <Card title="Payments">{r.error ? <p className="note">{r.error}</p> : <p className="loading">Loading…</p>}</Card>;
+  const d = r.data; if (!d) return <Card title="Payments">{r.error ? <Off r={r} /> : <p className="loading">Loading…</p>}</Card>;
   const name = pick || d.gateways.find(g => g.first)?.name || d.gateways.find(g => g.set)?.name || 'razorpay'; const g = d.gateways.find(x => x.name === name)!, spec = GATEWAYS[name], owner = me.data?.role === 'owner';
   const go = async (f: () => Promise<string>) => { setBusy(true); setMsg(''); try { setMsg(await f()); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); r.reload(); } };
   const body = keysBody(name, v, test);

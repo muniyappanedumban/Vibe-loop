@@ -3,7 +3,9 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { Off } from '../TurnOn';
 import { named, PaperHistory } from '../PaperHistory';
+import { codeWord } from '../plainWords';
 
 type Row = { creatorId: string; handle: string; status: 'pending' | 'verified' | 'rejected'; legalName: string; pan: string;
   bank: { account: string; ifsc: string } | null; vpa: string | null; note: string; at: number; reviewedAt: number | null };
@@ -26,9 +28,9 @@ export function KycDesk() {
       <Card title="KYC required for payouts" extra={settings.data ? <Toggle label="KYC required" on={settings.data.required} onClick={() => setRequired(!settings.data!.required)} /> : null}>
         <p className="muted small">When on (recommended), a creator can't request a cashout until their payout details are verified, and nothing is sent to an unverified account.</p>
       </Card>
-      <Card title="Payout details" extra={<div className="row">{(['pending', 'verified', 'rejected'] as const).map(s => <button key={s} className={'btn sm ' + (status === s ? 'prism' : 'ghost')} onClick={() => setStatus(s)}>{s}</button>)}</div>}>
+      <Card title="Payout details" extra={<div className="row">{(['pending', 'verified', 'rejected'] as const).map(s => <button key={s} className={'btn sm ' + (status === s ? 'prism' : 'ghost')} aria-pressed={status === s} onClick={() => setStatus(s)}>{codeWord(s)}</button>)}</div>}>
         {msg ? <p className="small">{msg}</p> : null}
-        {list.error ? <p className="muted">{list.error}</p> : list.loading && !list.data ? <p className="muted">Loading…</p> : !list.data?.length ? <p className="muted">Nothing {status}.</p> : (
+        {list.error ? <Off r={list} /> : list.loading && !list.data ? <p className="muted">Loading…</p> : !list.data?.length ? <p className="muted">Nothing {status}.</p> : (
           <table className="mt"><thead><tr><th>Creator</th><th>Legal name</th><th>PAN</th><th>Pay to</th><th>Submitted</th><th>Status</th><th /></tr></thead>
             <tbody>{list.data.map(r => (
               <tr key={r.creatorId}>

@@ -1,0 +1,71 @@
+# Every page of the admin panel is opened and every button pressed once, on a throw-away copy inside the runner (owner, 26 Dec: "every button must work").
+# Fails on a script error, a 5xx answer or an empty page. Nothing is deployed; no key or secret is used.
+name: Admin buttons
+
+on:
+  pull_request:
+    paths: ["admin/**", "backend/app/**", ".github/workflows/admin-buttons.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: admin-buttons-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  press:
+    name: Every admin button (${{ matrix.part }}/4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: { part: [1, 2, 3, 4] }
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: vibeloop, POSTGRES_PASSWORD: vibeloop, POSTGRES_DB: vibeloop_e2e }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U vibeloop" --health-interval 5s --health-retries 20
+    env:
+      DATABASE_URL: postgresql+psycopg://vibeloop:vibeloop@localhost:5432/vibeloop_e2e
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: backend/requirements.lock }
+      - run: pip install --require-hashes -r backend/requirements.lock
+      - name: Start the API with sample data
+        working-directory: backend
+        run: |
+          SEED_PASSWORD="Aa1$(openssl rand -hex 16)"; echo "::add-mask::$SEED_PASSWORD"; echo "SEED_PASSWORD=$SEED_PASSWORD" >> "$GITHUB_ENV"; export SEED_PASSWORD
+          alembic upgrade head && python -c "from app import seed; seed.run()"
+          ENV=dev DEMO_OTP=1 WORKER_MODE=off nohup python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 > ../api.log 2>&1 &
+          for _ in $(seq 1 30); do curl -sf http://127.0.0.1:8000/health && break; sleep 1; done
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm, cache-dependency-path: admin/package-lock.json }
+      - name: Build and serve the panel
+        working-directory: admin
+        run: |
+          npm ci && npx playwright install --with-deps chromium
+          VITE_API_URL=http://127.0.0.1:8000 npx vite build
+          nohup npx vite preview --host 127.0.0.1 --port 4173 --strictPort > ../web.log 2>&1 &
+          for _ in $(seq 1 20); do curl -sf -o /dev/null http://127.0.0.1:4173 && break; sleep 1; done
+      - name: Press every button
+        working-directory: admin
+        run: node scripts/press-buttons.mjs ${{ matrix.part }} 4
+      # Once, not in all four parts: 3 is the shortest. Only warns until it was green here once (vibeloop14, 26 Dec), then "continue-on-error" goes.
+      - name: Ads desk, Money and Payments on a phone (320 to 390 px, light and dark, full, empty and with a broken connection)
+        if: ${{ !cancelled() && matrix.part == 3 }}
+        continue-on-error: true
+        working-directory: admin
+        run: node scripts/phone-check.mjs
+      # Only a list for the repairs (in the run's summary), it fails nothing: these pages were not all repaired yet.
+      - name: Every page on a phone (a list)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        working-directory: admin
+        run: PART=${{ matrix.part }} PARTS=4 MODES=full,broken LOOKS=light node scripts/phone-check.mjs all | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: API log on failure
+        if: failure()
+        run: tail -100 api.log

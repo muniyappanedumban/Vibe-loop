@@ -5,8 +5,8 @@ import { t as $t, useFeature } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
-import { S, T, C } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Field, useToast } from '../components/UI';
+import { S, T } from '../theme/tokens';
+import { Screen, Header, Card, Btn, Field, LoadState, useToast } from '../components/UI';
 import { call, online } from '../lib/api';
 import { PaySheet, PayOrder } from '../components/PaySheet';
 
@@ -18,7 +18,7 @@ export function Badges({ navigation }: any) {
   const { toast, show } = useToast(); const shown = usePayShown('service');
   const [types, setTypes] = useState<BType[] | null>(null); const [mine, setMine] = useState<Mine | null>(null); const [err, setErr] = useState<string | null>(null);
   const [note, setNote] = useState<Record<string, string>>({}); const [busy, setBusy] = useState(false); const [pay, setPay] = useState<PayOrder | null>(null);
-  const load = () => Promise.all([call<BType[]>('GET', '/badges/types'), call<Mine>('GET', '/me/badges')]).then(([t, m]) => { setTypes(t); setMine(m); }).catch(e => setErr(e.message));
+  const load = () => Promise.all([call<BType[]>('GET', '/badges/types'), call<Mine>('GET', '/me/badges')]).then(([t, m]) => { setTypes(t); setMine(m); setErr(null); }).catch(e => setErr(e.message));
   const sealsOn = useFeature('trust');   // one badge system: badges are seals then, the server refuses here
   usePulled(load);
   useEffect(() => { if (online() && !sealsOn) load(); }, [sealsOn]);
@@ -35,7 +35,7 @@ export function Badges({ navigation }: any) {
   return (
     <Screen>
       <Header title={$t("app.screens.Badges.badges", "Badges")} sub={$t("app.screens.Badges.show_people_your_account_is_who_it_says_", "Show people your account is who it says it is")} />
-      {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
+      {err ? <LoadState err={err} onRetry={load} /> : null}
       {mine?.badges.length ? <Card><Text style={T.h3}>{$t("app.screens.Badges.your_badges", "Your badges")}</Text><Text style={T.body}>{mine.badges.map(b => types?.find(t => t.type === b)?.label ?? b).join(' · ')}</Text></Card> : null}
       {types && !types.length ? <Card><Text style={T.small}>{$t("app.screens.Badges.no_badges_are_open_for_requests_right_no", "No badges are open for requests right now.")}</Text></Card> : null}
       {(types ?? []).filter(b => shown || !b.paid || req(b.type) || mine?.badges.includes(b.type)).map(b => { const r = req(b.type); const has = mine?.badges.includes(b.type); return (

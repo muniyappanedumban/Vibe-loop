@@ -12,6 +12,7 @@ import { withVault } from '../../components/VaultGate';
 import { View, Text, ActivityIndicator, Pressable } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Screen, Header, Card, Btn, Field, Chip, Tag, Bar, useToast } from '../../components/UI';
+import { FieldRow } from '../../components/FieldRow';
 import { call } from '../../lib/api';
 import { C, S, T } from '../../theme/tokens';
 import { Icon } from '../../components/Icon';
@@ -35,7 +36,7 @@ const Empty = ({ text }: { text: string }) => <Text style={[T.small, { marginTop
 function useAct(reload: () => void, show: (m: string, k?: 'ok' | 'err') => void) {
   const [busy, setBusy] = useState(false);
   const act = (method: string, path: string, body?: any, ok?: string) => { setBusy(true);
-    return call(method, path, body).then(r => { reload(); if (ok) show(ok); return r; }).catch(e => { show(e.message, 'err'); throw e; }).finally(() => setBusy(false)); };
+    return call(method, path, body).then(r => { reload(); if (ok) show(ok); return r; }).catch(e => { show(e.message, 'err'); e.told = true; throw e; }).finally(() => setBusy(false)); };
   return { busy, act: (m: string, p: string, b?: any, ok?: string) => act(m, p, b, ok).catch(() => undefined) };
 }
 const lines = (s: string) => s.split('\n').map(x => x.trim()).filter(Boolean);
@@ -91,7 +92,7 @@ function RecipeSwapScreen({ route }: any) {
       <Field label={$t("app.screens.extras.B16.recipe_name", "Recipe name")} value={title} onChangeText={setTitle} maxLength={80} placeholder={$t("app.screens.extras.B16.grandma_s_rasam", "Grandma's rasam")} />
       <Field label={$t("app.screens.extras.B16.ingredients_one_per_line", "Ingredients (one per line)")} value={ing} onChangeText={setIng} multiline placeholder={'Tamarind\nTomato\nPepper'} />
       <Field label={$t("app.screens.extras.B16.steps_one_per_line", "Steps (one per line)")} value={steps} onChangeText={setSteps} multiline placeholder={'Boil tamarind water\nAdd tomatoes'} />
-      <View style={{ flexDirection: 'row', gap: 8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
         <View style={{ flex: 1 }}><Field label={$t("app.screens.extras.B16.minutes", "Minutes")} value={mins} onChangeText={t => setMins(t.replace(/\D/g, '').slice(0, 4))} keyboardType="number-pad" placeholder="25" /></View>
         <View style={{ flex: 1 }}><Field label={$t("app.screens.extras.B16.serves", "Serves")} value={serv} onChangeText={t => setServ(t.replace(/\D/g, '').slice(0, 2))} keyboardType="number-pad" /></View>
       </View>
@@ -176,13 +177,13 @@ function PackingKitsScreen({ route }: any) {
         onPress={() => act('PATCH', `/addons/b16/packing/${p.id}`, { toggle: i.id })} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: vsp(8) }}>
         <Ev motionKey="hush.r72_hush_extras_pack_item_tick" kind="pop" trigger={i.done} style={{ flex: 1 }}><Text style={[T.body, { textDecorationLine: i.done ? 'line-through' : 'none', color: i.done ? C.inkSoft : C.ink }]}>{i.done ? <SkyGlyph name="check" off="✓" /> : '☐'} {i.text}</Text></Ev>
         {i.done && i.byUser ? <Text style={T.tiny}>{i.byUser.name}</Text> : null}
-        <Pressable accessibilityRole="button" hitSlop={8} accessibilityLabel={`Remove ${i.text}`} disabled={busy} onPress={() => act('PATCH', `/addons/b16/packing/${p.id}`, { remove: i.id })}><Text style={[T.small, { marginLeft: 10 }]}>✕</Text></Pressable>
+        <Pressable accessibilityRole="button" hitSlop={8} accessibilityLabel={`Remove ${i.text}`} disabled={busy} onPress={() => act('PATCH', `/addons/b16/packing/${p.id}`, { remove: i.id })}><View style={{ marginLeft: 10 }}><Icon name="close" size={16} color={C.inkSoft} /></View></Pressable>
       </Pressable>)}
-      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
+      <FieldRow>
         <View style={{ flex: 1 }}><Field value={adds[p.id] ?? ''} onChangeText={t => setAdds({ ...adds, [p.id]: t })} maxLength={100} placeholder={$t("app.screens.extras.B16.add_an_item", "Add an item")} /></View>
-        <Btn small title={$t("app.screens.extras.B16.add", "Add")} disabled={busy || !(adds[p.id] ?? '').trim()} style={{ marginBottom: 12 }}
+        <Btn small title={$t("app.screens.extras.B16.add", "Add")} disabled={busy || !(adds[p.id] ?? '').trim()}
           onPress={() => act('PATCH', `/addons/b16/packing/${p.id}`, { add: (adds[p.id] ?? '').trim() }).then(r => { if (r) setAdds({ ...adds, [p.id]: '' }); })} />
-      </View>
+      </FieldRow>
       {p.mine ? <Btn small kind="ghost" title={$t("app.screens.extras.B16.delete_list", "Delete list")} disabled={busy} onPress={() => act('DELETE', `/addons/b16/packing/${p.id}`, undefined, 'Deleted')} /> : null}
     </Card>)}
     {lists && !lists.length ? <Empty text="No packing lists here yet. Unpack one of your kits below." /> : null}

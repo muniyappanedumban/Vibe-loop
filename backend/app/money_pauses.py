@@ -80,12 +80,32 @@ def sees(db: Session, u: M.User | None, item: str) -> bool:
 def check_sees(db: Session, u: M.User, item: str) -> None:
     if not sees(db, u, item): raise HTTPException(409, f"{SEE[item]}: this page is closed at the moment. Nothing was deleted. Write to us in Help and you get it")
 
+class _Once:
+    """The money settings read once for all kinds: the start-up call of the app made about 200 small reads before (load check, 26 Dec). Everything else goes to the real session."""
+    KEYS = ("modes", "direct", "direct_next", "methods", "settings", "payTimes", "subs", "cash", "see")
+
+    def __init__(self, db: Session):
+        from sqlalchemy import select
+        from .pay_config import promote
+        promote(db); self._db = db; self._rows = {r.key: r for r in db.scalars(select(M.KV).where(M.KV.ns == "money", M.KV.key.in_(self.KEYS)).execution_options(populate_existing=True))}
+
+    def get(self, model, key, **kw):
+        return self._rows.get(key[1]) if model is M.KV and key[0] == "money" and key[1] in self.KEYS else self._db.get(model, key, **kw)
+
+    def __getattr__(self, name): return getattr(self._db, name)
+
+
 def public(db: Session, u: M.User | None) -> dict:
     """/app-config "pay". What isn't in a list is not shown at all: no price, no button, no promise."""
     from . import money_limits as ML, pay_methods as PM
-    ks = [k for k in KINDS if shown(db, u, k)]; most = cash_most(db); every = PM.ways(db)
+    if not _f(db, u, MAIN): return {"shown": [], "minutes": {}, "ways": {}, "cash": [], "see": [k for k in SEE if _see(db)[k]], "own": []}      # the usual case today: nothing to look up for each kind
+    db = _Once(db); ks = [k for k in KINDS if shown(db, u, k)]; most = cash_most(db); every = PM.ways(db)
     return {"shown": ks, "minutes": {k: ML.times(db, k)["page"] for k in ks}, "ways": {k: w for k in ks if (w := PM.ways(db, k)) != every},
-            "cash": [{"what": k, "most": most[k]} for k in CASH if cash(db, u, k)], "see": [k for k in SEE if sees(db, u, k)]}
+            "cash": [{"what": k, "most": most[k]} for k in CASH if cash(db, u, k)], "see": [k for k in SEE if sees(db, u, k)], "own": [k for k in ks if _own(db, u, k)]}      # own: paid to the company's UPI ID, so no card or netbanking is promised
+
+def _own(db: Session, u: M.User | None, kind: str) -> bool:
+    from .pay_direct import mode
+    return mode(db, u, kind) == "direct"
 
 def check_order(db: Session, kind: str, note: str | None):
     """The kind as well: the note of a tip is typed by the person."""
@@ -133,7 +153,7 @@ def _layers(db: Session, flag: str) -> bool:
 @router.get("/admin/money/pay-kinds")
 def pay_kinds(a: M.User = Depends(READ), db: Session = Depends(get_db)):
     from . import money_limits as ML, pay_methods as PM
-    p = paused(db); most = cash_most(db); cash_of = {c[1]: k for k, c in CASH.items()}
+    db = _Once(db); p = paused(db); most = cash_most(db); cash_of = {c[1]: k for k, c in CASH.items()}
     return {"main": _f(db, None, MAIN), "kinds": [{"kind": k, "name": n, "switch": f"pay_{k}", "on": _f(db, None, f"pay_{k}"), "some": _layers(db, f"pay_{k}"), "paused": f"buy.{k}" in p or "purchases" in p, "open": shown(db, None, k),
                                                    "ways": PM.ways(db, k), "cash": cash_of.get(k), **ML.times(db, k)} for k, n in NAMES.items()],
             "cash": [{"what": k, "name": n, "switch": s, "on": _f(db, None, s), "some": _layers(db, s), "most": most[k], "needs": None if most[k] else "Set the highest amount first"} for k, (s, _o, n) in CASH.items()],

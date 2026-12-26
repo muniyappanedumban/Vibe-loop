@@ -6,7 +6,7 @@ import { useRoute } from '@react-navigation/native';
 import { t as $t } from '../lib/config';
 import { call } from '../lib/api';
 import { pickMedia, uploadPicked } from '../lib/media';
-import { Screen, Header, Card, Btn, Field } from '../components/UI';
+import { Screen, Header, Card, Btn, Field, LoadState } from '../components/UI';
 import { MissingParam } from '../components/RouteGuard';
 import { C, S, T } from '../theme/tokens';
 
@@ -17,7 +17,7 @@ const hm = (ms: number) => { const m = Math.ceil(ms / 60000); return m >= 60 ? `
 export function ShopHygiene({ navigation }: any) {
   const sid = (useRoute<any>().params ?? {}).id as string | undefined;
   const [d, setD] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState<number | null>(null); const [why, setWhy] = useState('');
-  const load = useCallback(() => { if (sid) call<any>('GET', `/shop/stores/${sid}/hygiene`).then(r => { setD(r); setErr(null); }).catch(e => setErr(e?.message ?? 'Error')); }, [sid]);
+  const load = useCallback(() => { setErr(null); if (sid) call<any>('GET', `/shop/stores/${sid}/hygiene`).then(r => { setD(r); setErr(null); }).catch(e => setErr(e?.message ?? 'Error')); }, [sid]);
   useEffect(load, [load]);
   if (!sid) return <MissingParam navigation={navigation} what="Store" />;
   const items: Check[] = d?.items ?? []; const now = items.find(c => c.status === 'open' || c.status === 'fix');
@@ -30,7 +30,7 @@ export function ShopHygiene({ navigation }: any) {
   const send = (c: Check) => call('POST', `/shop/stores/${sid}/hygiene/${c.id}/send`).then(load).catch(e => setErr(e?.message ?? 'Error'));
   const appeal = (c: Check) => call('POST', `/shop/stores/${sid}/hygiene/${c.id}/appeal`, { why }).then(() => { setWhy(''); load(); }).catch(e => setErr(e?.message ?? 'Error'));
   return <Screen><Header title={$t(K + 'title', 'Kitchen check')} sub={$t(K + 'sub', 'Six photos, twice a week. A person decides.')} />
-    {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, marginBottom: S.sm }]}>{err}</Text> : null}
+    {!d ? <LoadState loading={!err} err={err} onRetry={load} /> : err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, marginBottom: S.sm }]}>{err}</Text> : null}
     {d?.blocked || d?.hidden ? <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{d.blocked ? $t(K + 'blocked', 'Your store is blocked') : $t(K + 'hidden', 'Buyers can’t see your store now')}</Text><Text style={T.small}>{$t(K + 'hidden_note', 'Send a clean check, or ask for a second look.')}</Text></Card> : null}
     {d?.warnings ? <Text style={[T.small, { marginBottom: S.sm }]}>{$t(K + 'strikes', 'Strikes in the last weeks: {n}').replace('{n}', String(d.warnings))}</Text> : null}
     {now ? <Card style={{ marginBottom: S.md }}>

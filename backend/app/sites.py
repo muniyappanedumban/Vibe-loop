@@ -338,10 +338,10 @@ def public(slug: str, req: Request, page: int = 0, db: Session = Depends(get_db)
     sid = _slug_owner(db, slug[:40]); s = _get(db, sid) if sid else None
     o = db.get(M.User, s["owner"]) if s else None
     if not s or not s.get("published") or s.get("hidden") or not o or o.suspended or not may(db, o, KINDS[s["kind"]]): raise HTTPException(404, "Not found")
-    from .public_site import page as P, cfg
+    from .public_site import page as P, cfg, site_js
     from . import sites_manager as SM
     SM.count_open(db, s); seo = SM.seo_of(db, s)
-    return P(req, seo.get("title") or s["title"], seo.get("description") or (s["fields"].get("summary") or s["fields"].get("tagline") or s["fields"].get("about") or s["title"])[:160], page_html(s, page) + SM.form_html(db, s),
+    return P(req, seo.get("title") or s["title"], seo.get("description") or (s["fields"].get("summary") or s["fields"].get("tagline") or s["fields"].get("about") or s["title"])[:160], page_html(s, page) + (form + site_js(cfg(req)) if (form := SM.form_html(db, s)) else ""),
              f"/s/{slug}" + (f"?page={page}" if page else ""), index=bool(s.get("search")) and s["kind"] != "idcard", ld=[ld(s, cfg(req)["base"])])
 
 

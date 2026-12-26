@@ -1,7 +1,7 @@
 // Finance Centre additions (pages/FinanceHome.tsx): the money pages, grouped, and the shapes of the two statements. Pure, so it can be tested.
 /** [admin page key, name, group]. Each key is a page in App.tsx's list; a test checks they all exist. */
 export const MONEY_PAGES: [string, string, string][] = [
-  ['txmon', 'Payment monitor', 'Payments'], ['paymethods', 'Payment methods', 'Payments'], ['money', 'Money switches', 'Payments'], ['recon', 'Match payments', 'Payments'], ['cashflow', 'Cashflow', 'Payments'],
+  ['myupi', 'Payments', 'Payments'], ['burnrate', 'Burn Rate', 'Payments'], ['txmon', 'Payment monitor', 'Payments'], ['paymethods', 'Ways to pay', 'Payments'], ['money', 'Money switches', 'Payments'], ['recon', 'Match payments', 'Payments'], ['cashflow', 'Cashflow', 'Payments'],
   ['refunds', 'Refunds', 'Refunds and disputes'], ['disputes', 'Disputes', 'Refunds and disputes'],
   ['taxdesk', 'GST & invoices', 'Tax and books'], ['earn', 'Earn & Books', 'Tax and books'], ['costs', 'What LoopVib costs', 'Tax and books'],
   ['payouts', 'Payouts', 'Creators'], ['kyc', 'Payout identity checks (KYC)', 'Creators'], ['monetization', 'Earning eligibility', 'Creators'], ['creatorincome', 'Creators’ income', 'Creators'], ['brandbooks', 'Books of our brands', 'Tax and books'],

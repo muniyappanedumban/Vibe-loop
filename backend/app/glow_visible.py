@@ -34,10 +34,8 @@ class Viewer:
 
     def authors(self, col):
         """SQL condition for a list's LIMIT, so blocked or suspended authors don't use it up."""
-        from .leaving import LIST
-        gone = select(M.User.id).where(M.User.suspended.is_(True) | M.User.settings["deletedAt"].as_string().is_not(None))
-        from .leaving import blocked_sql
-        return blocked_sql(col, self.me.id) & col.notin_(gone) & (col.notin_(select(M.KV.key).where(M.KV.ns == LIST)) | (col == self.me.id))
+        from .leaving import LIST, blocked_sql, gone_ids
+        return blocked_sql(col, self.me.id) & col.notin_(gone_ids()) & (col.notin_(select(M.KV.key).where(M.KV.ns == LIST)) | (col == self.me.id))
 
     def warm(self, uids):
         """One query for many people, so person() asks no more (the identity map answers db.get)."""

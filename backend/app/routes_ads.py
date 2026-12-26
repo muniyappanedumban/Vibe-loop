@@ -33,7 +33,8 @@ def slot(place: Literal["feed", "explore", "search", "settings", "flicks", "blin
     if place == "chat_list": return {"ad": None, "slab": None}  # older app builds still ask: they never get one (new builds ask hush_inbox)
     from .promo_settings import live
     if not live(db): return {"ad": None, "slab": None}  # Promotion Centre kill switch / master off
-    if not feature_on(db, u, "ads"): raise HTTPException(403, "Not enabled")
+    from . import ads_free as FREE, ads_order as ORDER
+    if (free_only := not feature_on(db, u, "ads")) and not FREE.serving(db, u): raise HTTPException(403, "Not enabled")      # paid ads are closed: only free ones, where they are open
     from .routes_advertisers import campaign_for_slot
     from .ads_auction import personalized
     # coarse ~1 km, used for this request only, never stored; and only for a person who agreed to personalised ads (an adult with consent on
@@ -48,8 +49,16 @@ def slot(place: Literal["feed", "explore", "search", "settings", "flicks", "blin
             from .ad_location import for_ads as kept_point
             at = kept_point(db, u)
     # Hush: paid campaigns only, and only while the admin has that placement open (campaign_for_slot checks hush_on + known adult)
-    if place != "settings" and (c := campaign_for_slot(db, u, place, at)): return c  # paid business campaigns first (own frequency/pacing rules)
-    if place.startswith("hush_"): return {"ad": None, "slab": None}  # Hush: no house ads
+    split = ORDER.on(db) and place != "settings" and not place.startswith("hush_")      # adsOrder: our small own ads may stand between the campaigns
+    if place != "settings" and (c := campaign_for_slot(db, u, place, at, free_only, True if split else None)): return c  # paid business campaigns first (own frequency/pacing rules)
+    if place.startswith("hush_") or free_only: return {"ad": None, "slab": None}  # Hush: no house ads
+    small = _small(db, u, place)
+    if small["ad"] or not split: return small
+    if c := campaign_for_slot(db, u, place, at, free_only, False): return c
+    return {**small, "ad": ORDER.own_ad(db)}
+
+def _small(db: Session, u: M.User, place: str) -> dict:
+    """Our small own ads, by the person's slab."""
     slab = R.slab_for(R.followers(db, u.id), R.slabs(db)); rule = ad_slabs(db).get(slab) or {}
     if not rule.get("enabled") or place not in rule.get("places", []): return {"ad": None, "slab": slab}
     ads = [a for a in db.scalars(select(M.Ad).where(M.Ad.active == True)) if place in (a.places or [])]  # noqa: E712

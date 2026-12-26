@@ -2,7 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { addLoader, pullScreen, reading } from '../src/lib/pulled';
-const src = (f: string) => readFileSync(`src/${f}`, 'utf8');
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
+const src = (f: string) => __RFS(`src/${f}`, 'utf8');
 test('a pull runs the loaders of that screen only, and waits for what they read (row 642)', async () => {
   const ran: string[] = []; let answer = () => {};
   const a = addLoader('a', { current: () => { ran.push('a'); reading(new Promise<void>(ok => { answer = ok; })).then(() => ran.push('a read')); } });

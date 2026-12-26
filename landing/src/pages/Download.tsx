@@ -54,21 +54,22 @@ export function Download() {
             <p>Or install the file yourself:</p>
             <a className="btn btn--ghost" href={`/get/${app.file}`} download>Download the Android file</a>
             <p>Version {app.version}, {app.date}. {Math.round(app.bytes / 1e6)} MB. For {app.android} and newer.</p>
-          </> : app === null ? <p>The app file is not here yet. Please come back soon.</p> : <p>Looking for the newest version…</p>}
+          </> : null}
           {config.webAppUrl ? <p>No Android phone? <a href={config.webAppUrl}>Use LoopVib in your browser</a>.</p> : null}
         </div>
         <div className="prose" style={{ marginTop: 'var(--s-6)' }}>
           <h2>How to install</h2>
           <ol>
-            <li>The easiest way: tap <strong>Get it on Google Play</strong> and install from there. Updates then come by themselves. To use the file instead, tap <strong>Download the Android file</strong>.</li>
+            <li>The easiest way: tap <strong>Get it on Google Play</strong> and install from there. Updates then come by themselves.</li>
+            {app ? <><li>To use the file instead, tap <strong>Download the Android file</strong>.</li>
             <li>Open the file when the download is finished.</li>
             <li>Android may ask if your browser is allowed to install apps. Allow it for this one time, then go back and tap <strong>Install</strong>.</li>
-            <li>Afterwards you can take that permission away again in the settings of your phone.</li>
+            <li>Afterwards you can take that permission away again in the settings of your phone.</li></> : null}
           </ol>
           <h2>Updating</h2>
-          <p>Install the new file over the old app. Please don't delete the old app first: things kept only on your phone would be lost.</p>
+          <p>{app ? 'Install the new file over the old app.' : 'Google Play updates LoopVib for you, or open it there and tap Update.'} Please don't delete the old app first: things kept only on your phone would be lost.</p>
           <h2>Stay safe</h2>
-          <p>Download LoopVib only from this website. If somebody sends you the file in a chat, don't install it. We never ask for a password or a sign-in code.</p>
+          <p>Download LoopVib only from Google Play or this website. If somebody sends you the file in a chat, don't install it. We never ask for a password or a sign-in code.</p>
           {app ? <p>To check the file, compare its SHA-256: <code style={{ overflowWrap: 'anywhere' }}>{app.sha256}</code></p> : null}
           <p>A problem with the installation? Write to <SupportMail subject="Installing LoopVib" />. See also our <Link to="/privacy">privacy policy</Link>.</p>
         </div>
