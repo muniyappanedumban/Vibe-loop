@@ -14,6 +14,7 @@ import { AskWindow, ask, sure, tell, typed } from './Ask';
 import { WhyDoor } from './WhyDoor';
 import { FormChanges } from './FormChanges';
 import { APP_SCREENS, ESSENTIAL_SCREENS } from './appScreens';
+import { Areas } from './pages/Areas';
 import { type ComponentType, Fragment, Suspense, lazy, createContext, useCallback, useContext, useEffect, useMemo, useState, useRef } from 'react';
 import { actionWords, codeWord, detailWords } from './plainWords';
 import { MADE_BY } from './madeBy';
@@ -1958,6 +1959,7 @@ function ScreensPage() {
   const [q, setQ] = useState('');
   return <Gate rs={e.rs}>{() => <>
     <LayerBar e={e} note="A screen that is off is hidden in the app. Its server routes close only through the feature switch it belongs to (Features page). Account, safety, law and money-owed screens are always on." />
+    <Areas e={e} />
     <ButtonSwitches e={e} />
     <Card title={`Screens · ${SCREEN_KEYS.length}`} extra={<div className="row"><Pill tone="red">{SCREEN_KEYS.filter(k => e.eff.screens[k] === false).length} off</Pill><Search v={q} set={setQ} ph="Filter screens…" /></div>}>
       {e.isLang && <div className="notready"><Icon name="key" size={16} /><span>A language can’t switch screens. Pick everyone, a zone or a creator tier above.</span></div>}

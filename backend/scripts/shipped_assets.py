@@ -109,11 +109,13 @@ def build(root: Path) -> dict:
     def registered(x):
         if not any(fnmatch.fnmatch(x, p) for p in re.findall(r"backend/app/assets/[\w./*-]+", art)): raise Stop(f"{x}: write it into {REGISTER} first")
 
+    book = root / "backend/app/assets/fonts/OFL.txt"; ofl = book.read_text(encoding="utf-8").splitlines() if book.is_file() and "SIL Open Font License" in book.read_text(encoding="utf-8") else []
     for x in [x for x in here if x.startswith("backend/app/assets/fonts/") and x.endswith((".ttf", ".otf"))]:
         n = names_of(root / x)
-        if "Open Font License" not in n.get(13, ""): raise Stop(f"{x}: the font does not name the SIL Open Font License. Write its licence down first")
+        told = next((l for l in ofl if f"({Path(x).stem.split('-')[0]}-*.ttf" in l), None)      # a font we cut smaller and gave our own name lost its licence line; the licence file beside it names its makers and the files
+        if "Open Font License" not in n.get(13, "") and not told: raise Stop(f"{x}: the font does not name the SIL Open Font License. Write its licence down first")
         if "/style-" in x or "/emoji" in x: registered(x)
-        out.append(row("font-" + Path(x).stem.lower(), "font", n.get(1) or Path(x).stem, [x], dict(OPEN, holder=n.get(0, "")[:160], licenceUrl=n.get(14) or OPEN["licenceUrl"], evidence=f"The name table inside {x}")))
+        out.append(row("font-" + Path(x).stem.lower(), "font", n.get(1) or Path(x).stem, [x], dict(OPEN, holder=(told or n.get(0, ""))[:160], licenceUrl=n.get(14) or OPEN["licenceUrl"], evidence="backend/app/assets/fonts/OFL.txt" if told else f"The name table inside {x}")))
     pictures = lambda rid: [x for x in here if x.startswith(LIVE) and re.fullmatch(rf"[pndl]_{re.escape(rid)}(-[a-z0-9-]+)?\.webp", x[len(LIVE):])]      # noqa: E731
     made = {p.stem for p in (root / MADE / "people").glob("*.json") if not p.name.startswith("w_")} if (root / MADE / "people").is_dir() else set(); ids = busts(root)
     for pid, rid in [*ids.items(), *((r, r) for r in sorted(made - set(ids.values())))]:

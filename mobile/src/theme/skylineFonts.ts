@@ -2,7 +2,8 @@
 // type scale uses are bundled. Loaded at boot only while Skyline is ON; a failure keeps the phone's own font (nothing breaks).
 import { Platform } from 'react-native';
 import { withSkyFont } from './skylineFace';
-import { SKY_FONT } from './skyline';
+import { skyFontFamily } from './skyline';
+import { loadLetters } from './loopLook';
 import { addWebFonts } from './skylineWebFonts';
 
 let loaded = false, bold = false;
@@ -11,6 +12,7 @@ export const skyFontsLoaded = () => loaded;
 
 export async function loadSkyFonts(): Promise<boolean> {
   if (loaded) return loaded;
+  await loadLetters();      // the LoopVib letters, only while their switch is on; Skyline's stay loaded behind them
   if (Platform.OS === 'web') return (loaded = addWebFonts());      // the browser fetches each weight when a page first uses it
   try {
     const Font = require('expo-font');
@@ -46,9 +48,9 @@ const HEADINGS = new Set(['h1', 'h2', 'h3', 'title', 'display']);
  *  Does nothing until the files are loaded. A font the person picked in Settings is drawn on top and still wins. */
 export function wearSkyFonts(...sets: Record<string, any>[]) {
   if (!loaded) return;
-  const web = Platform.OS === 'web', heading = web ? SKY_FONT.headingWeb : 'Manrope', body = web ? SKY_FONT.bodyWeb : 'PlusJakartaSans';
+  const heading = skyFontFamily('heading', Platform.OS, true), body = skyFontFamily('body', Platform.OS, true);
   for (const set of sets) for (const [k, st] of Object.entries(set)) if (st && typeof st === 'object' && typeof st.fontSize === 'number') st.fontFamily = HEADINGS.has(k) ? heading : body;
 }
 
 /** The family for text drawn inside an SVG (charts, boards): the JSX wrap only reaches Text, so browsers drew it in a serif. Undefined = as it was. */
-export const svgFace = (): string | undefined => !loaded ? undefined : Platform.OS === 'web' ? SKY_FONT.bodyWeb : 'PlusJakartaSans';
+export const svgFace = (): string | undefined => !loaded ? undefined : skyFontFamily('body', Platform.OS, true);

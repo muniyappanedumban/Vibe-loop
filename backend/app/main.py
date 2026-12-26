@@ -226,6 +226,7 @@ from .flags_enforce import FeatureGateMiddleware
 from .signup_id import SignupIdMiddleware, router as signup_id_router; app.add_middleware(SignupIdMiddleware); app.include_router(signup_id_router)  # R193
 from .adult_posts import router as adult_posts_router; app.include_router(adult_posts_router)  # R193 (c)
 from .section_age import SectionAgeMiddleware; app.add_middleware(SectionAgeMiddleware)  # R193 section ages
+from .areas import AreasMiddleware, router as _areas_router; app.add_middleware(AreasMiddleware); app.include_router(_areas_router)  # step 67: a closed area is refused
 app.add_middleware(FeatureGateMiddleware)  # Switchboard v2: admin kill switches for newer modules
 from . import locks  # noqa: F401,E402  registers a session listener: at start, never in the middle of another thread's commit
 from . import notice_grouping  # noqa: F401,E402  Quiet Stack: collapse repeat notifications (features.noticeGrouping)
