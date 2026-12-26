@@ -3,11 +3,11 @@
 import { between } from './crumbs';
 import { BEHIND, BODY, FRONT, HEAD, box, darker, oval, type Face, type Part } from './moods';
 
-export const NAMES = ['wide', 'jaw', 'chin', 'top', 'high', 'low', 'eyeW', 'eyeH', 'eyeGap', 'eyeTilt', 'browUp', 'browTilt', 'noseW', 'noseL', 'noseOut', 'lipW', 'lipFull', 'chinOut'] as const, MOST = 8;
+export const NAMES = ['wide', 'jaw', 'chin', 'top', 'high', 'low', 'eyeW', 'eyeH', 'eyeGap', 'eyeTilt', 'browUp', 'browTilt', 'noseW', 'noseL', 'noseOut', 'lipW', 'lipFull', 'chinOut'] as const, MOST = 8, BODY_MOST = 2;
 export const HAIRS = ['None', 'Short', 'Fade', 'Curls', 'Waves', 'Bob', 'Long', 'Bun', 'Headscarf', 'Turban'] as const, BEARDS = ['None', 'Stubble', 'Moustache', 'Beard'] as const, GLASSES = ['None', 'Round', 'Square'] as const, EXTRAS = ['None', 'Earrings', 'Bindi'] as const, STYLES = ['Soft', 'Clay', 'Comic'] as const;
 export const SKINS = ['#F8D8C0', '#E8B890', '#C88860', '#A87048', '#906040', '#603828'], HAIR_COLOURS = ['#181010', '#382018', '#582818', '#906030', '#888888', '#D8D8D8', '#A83030'], LIPS = ['#C07070', '#A85050', '#884038', '#C03050', '#E07888'], EYES = ['#201810', '#402818', '#685028', '#587058', '#5878A0'], CLOTHS = ['#20A098', '#F08828', '#B02030', '#3070F8', '#F8D048', '#F8F8F8', '#702888', '#202830'];
 type Step = (typeof NAMES)[number];
-export type Recipe = { shape: Record<Step, number>; style: (typeof STYLES)[number]; skin: string; hair: (typeof HAIRS)[number]; hairColour: string; cloth: string; lips: string; eyes: string; beard: (typeof BEARDS)[number]; glasses: (typeof GLASSES)[number]; brows: number; extra: (typeof EXTRAS)[number] };
+export type Recipe = { shape: Record<Step, number>; style: (typeof STYLES)[number]; skin: string; hair: (typeof HAIRS)[number]; hairColour: string; cloth: string; lips: string; eyes: string; beard: (typeof BEARDS)[number]; glasses: (typeof GLASSES)[number]; brows: number; extra: (typeof EXTRAS)[number]; /** of the body under the head, on the page of moving people: -2 to 2 */ build: number; height: number };
 export type Word = 'good' | 'fair' | 'weak'; export type Quality = { word: Word; light: Word; angle: Word; photos: number; mixed?: boolean };
 export type Wearing = { clothes: string | null; ground: string | null };
 export type Clothes = { id: string; name: string; festival: string[]; main: string; trim: string; neck: 'round' | 'vee' | 'collar' | 'open'; drape?: string }; export type Ground = { id: string; name: string; festival: string[]; parts: Part[]; /** in a tall picture everything above this line hangs from the upper edge, the rest stands below */ hang?: number };
@@ -16,13 +16,14 @@ export type Offer = { mine: Mine | null; agreed: boolean; /** a yes to any text,
 
 const one = <T,>(l: readonly T[], v: unknown, d: T): T => (l.includes(v as T) ? (v as T) : d), colour = (v: unknown, d: string) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toUpperCase() : d), obj = (v: unknown): any => (v && typeof v === 'object' ? v : {});
 export const step = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? Math.max(-MOST, Math.min(MOST, Math.round(v))) + 0 : 0);
-export const START: Recipe = { shape: Object.fromEntries(NAMES.map(n => [n, 0])) as Recipe['shape'], style: 'Soft', skin: SKINS[2], hair: 'Short', hairColour: HAIR_COLOURS[0], cloth: CLOTHS[0], lips: LIPS[1], eyes: EYES[1], beard: 'None', glasses: 'None', brows: 1, extra: 'None' };
+const body = (v: unknown): number => Math.max(-BODY_MOST, Math.min(BODY_MOST, step(v))) + 0;
+export const START: Recipe = { shape: Object.fromEntries(NAMES.map(n => [n, 0])) as Recipe['shape'], style: 'Soft', skin: SKINS[2], hair: 'Short', hairColour: HAIR_COLOURS[0], cloth: CLOTHS[0], lips: LIPS[1], eyes: EYES[1], beard: 'None', glasses: 'None', brows: 1, extra: 'None', build: 0, height: 0 };
 /** Only what can be drawn and kept; anything else (points, a picture) is dropped here already. */
 export const cleanRecipe = (v: any, d: Recipe = START): Recipe => { const o = obj(v), s = obj(o.shape); return { shape: Object.fromEntries(NAMES.map(n => [n, step(s[n] ?? d.shape[n])])) as Recipe['shape'], style: one(STYLES, o.style, d.style), skin: colour(o.skin, d.skin), hair: one(HAIRS, o.hair, d.hair), hairColour: colour(o.hairColour, d.hairColour), cloth: colour(o.cloth, d.cloth), lips: colour(o.lips, d.lips), eyes: colour(o.eyes, d.eyes),
-  beard: one(BEARDS, o.beard, d.beard), glasses: one(GLASSES, o.glasses, d.glasses), brows: one([0, 1, 2], o.brows, d.brows), extra: one(EXTRAS, o.extra, d.extra) }; };
+  beard: one(BEARDS, o.beard, d.beard), glasses: one(GLASSES, o.glasses, d.glasses), brows: one([0, 1, 2], o.brows, d.brows), extra: one(EXTRAS, o.extra, d.extra), build: body(o.build ?? d.build), height: body(o.height ?? d.height) }; };
 export const cleanQuality = (v: any): Quality | null => { const o = obj(v), w: Word[] = ['good', 'fair', 'weak']; return w.includes(o.word) && w.includes(o.light) && w.includes(o.angle) && Number.isInteger(o.photos) && o.photos >= 1 && o.photos <= 5 ? { word: o.word, light: o.light, angle: o.angle, photos: o.photos, ...(o.mixed === true ? { mixed: true } : {}) } : null; };
-/** What was found in photos goes over the avatar one has; what no photo can say (style, clothes, earrings) stays. */
-export const fromPhotos = (found: any, was: Recipe = START): Recipe => cleanRecipe({ ...was, ...obj(found), style: was.style, cloth: was.cloth, extra: was.extra }, was);
+/** What was found in photos goes over the avatar one has; what no photo can say (style, clothes, earrings, build, height) stays. */
+export const fromPhotos = (found: any, was: Recipe = START): Recipe => cleanRecipe({ ...was, ...obj(found), style: was.style, cloth: was.cloth, extra: was.extra, build: was.build, height: was.height }, was);
 export const plainWear = (o: Pick<Offer, 'clothes' | 'grounds'>, w?: Wearing | null): Wearing => ({ clothes: o.clothes.some(c => c.id === w?.clothes) ? w!.clothes : null, ground: o.grounds.some(g => g.id === w?.ground) ? w!.ground : null });
 
 /** The head to begin with: the kept one when it is offered, else one that is. */
