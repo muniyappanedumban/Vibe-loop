@@ -101,7 +101,7 @@ const fxHint = (f: EffectId): string => ({
   popcorn: $t('app.chat.SendFx.popcorn_hint', 'Letters pop up out of the pan'), jelly: $t('app.chat.SendFx.jelly_hint', 'Wobbles like jelly every time it is touched'),
   key_clack: $t('app.chat.SendFx.key_clack_hint', 'Each letter is a key that gets pressed'), magnet: $t('app.chat.SendFx.magnet_hint', 'Scattered letters fly together'),
   crowd_wave: $t('app.chat.SendFx.crowd_wave_hint', 'A tiny crowd holds up your letters'), heartline: $t('app.chat.SendFx.heartline_hint', 'Beats in time with a pulse line'),
-  slot_spin: $t('app.chat.SendFx.slot_spin_hint', 'Letters spin like reels and lock in'), sand: $t('app.chat.SendFx.sand_hint', 'Grains blow in and settle into words'),
+  slot_spin: $t('app.chat.SendFx.slot_spin_hint', 'Letters spin round and lock in'), sand: $t('app.chat.SendFx.sand_hint', 'Grains blow in and settle into words'),
   sign_shop: $t('app.chat.SendFx.sign_shop_hint', 'Flickers on like a shop sign at night'), ink_drop: $t('app.chat.SendFx.ink_drop_hint', 'A drop falls, spreads and shows the words'),
   sky_lanterns: $t('app.chat.SendFx.sky_lanterns_hint', 'Every word floats up on its own lantern'), kite_tail: $t('app.chat.SendFx.kite_tail_hint', 'Your words fly on the tail of a kite'),
   rangoli_burst: $t('app.chat.SendFx.rangoli_burst_hint', 'A powder pattern blooms behind your words'), word_train: $t('app.chat.SendFx.word_train_hint', 'Your words roll in, one carriage each'),

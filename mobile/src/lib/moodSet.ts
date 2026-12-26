@@ -251,7 +251,7 @@ export const FX_TEXT: Record<EffectId, readonly [name: string, line: string]> = 
   heavy: ['Heavy', 'Lands so hard that the chat shakes and cracks'], drift: ['Drift', 'Floats in from the side'], slam: ['Slam', 'Smashes in oversized'],
   post: ['Post', 'Unfolds like a notice board'], popcorn: ['Popcorn', 'Letters pop up out of the pan'], jelly: ['Jelly', 'Wobbles like jelly every time it is touched'],
   key_clack: ['Key clack', 'Each letter is a key that gets pressed'], magnet: ['Magnet', 'Scattered letters fly together'], crowd_wave: ['Crowd wave', 'A tiny crowd holds up your letters'],
-  heartline: ['Heartline', 'Beats in time with a pulse line'], slot_spin: ['Slot spin', 'Letters spin like reels and lock in'], sand: ['Sand', 'Grains blow in and settle into words'],
+  heartline: ['Heartline', 'Beats in time with a pulse line'], slot_spin: ['Slot spin', 'Letters spin round and lock in'], sand: ['Sand', 'Grains blow in and settle into words'],
   sign_shop: ['Sign shop', 'Flickers on like a shop sign at night'], ink_drop: ['Ink drop', 'A drop falls, spreads and shows the words'],
   sky_lanterns: ['Sky lanterns', 'Every word floats up on its own lantern'], kite_tail: ['Kite tail', 'Your words fly on the tail of a kite'],
   rangoli_burst: ['Rangoli burst', 'A powder pattern blooms behind your words'], word_train: ['Word train', 'Your words roll in, one carriage each'],
