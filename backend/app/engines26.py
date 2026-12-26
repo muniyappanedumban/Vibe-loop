@@ -5,20 +5,20 @@ holds, undo), and a person may switch each one off for themselves. Batch 1 runs 
 ENGINES = [
     ("privateGuard", "both", "safety", [], "Private number check", "The phone spots a card, Aadhaar, PAN or one-time code before a message, comment or post goes, and offers to hide it. We never see it."),
     ("touchMessages", "hush", "normal", [], "Touch messages", "A heartbeat, a knock, a hug, rain or a wave. The other person sees it move and can feel it on Android. Both need the newest app."),
-    ("stickerBounce", "hush", "normal", [], "Bouncing stickers", "Stickers that fall, bounce and pile up inside the chat bubble. A tap throws them up again, to the side the phone leans. Both need the newest app."),
-    ("kolamMaker", "both", "normal", [], "Kolam maker", "Draws a new dot kolam each time, in one line, or the one that belongs to a name. To post, save or send in a chat, where it draws itself. Made on the phone."),
-    ("beatMaker", "both", "normal", [], "Beat maker", "Taps on a grid make an original loop of drum, tabla, shaker and flute. A friend can play it in the chat, change it and send it back. Made on the phone."),
+    ("stickerBounce", "hush", "normal", [], "Bouncing stickers", "Stickers fall, bounce and pile up inside the chat bubble. A tap throws them up again. Both need the newest app."),
+    ("kolamMaker", "both", "normal", [], "Kolam maker", "Draws a new dot kolam in one line, or the one that belongs to a name. To post, save or send in a chat. Made on the phone."),
+    ("beatMaker", "both", "normal", [], "Beat maker", "Taps on a grid make an original loop of drum, tabla, shaker and flute. A friend can change it in the chat and send it back."),
     # batch 2: with the server
-    ("fairDraw", "glow", "normal", [], "Free draws under a post", "A creator gives something away. Entering is always free, and anybody can check on their own phone that nobody chose the winner. Adults only. Open it state by state."),
+    ("fairDraw", "glow", "normal", [], "Free draws under a post", "A creator gives something away. Entering is free and anybody can check how the winner was drawn. Adults only, opened state by state."),
     ("fairQueue", "core", "normal", ["shop", "shopFlash"], "Waiting room for flash sales", "Everybody who comes before the sale starts has the same chance, and a few people at a time get their turn to buy at the sale price."),
     ("stockForecast", "core", "normal", ["shop"], "Stock forecast", "Tells a store which products will run out, on which day and why, from its own sales, its closed days and the festivals of its state."),
     ("pathStats", "glow", "normal", ["loopPaths"], "Which way people choose", "The creator of a choose-what-happens-next story sees its map and how many people took each way. Only numbers, never who."),
-    ("streetIssues", "both", "normal", [], "Street problems", "A broken street light, a hole in the road, rubbish or a leak, with a photo. People of the town say they see it too, and later that it is repaired. The app writes a message for the office in charge."),
-    ("townWall", "glow", "normal", [], "Town wall", "One picture that a whole town makes together: everybody puts a few coloured tiles on it each day. You start a wall, choose its size and its last day, and can wipe a corner."),
-    ("gameMaker", "both", "normal", ["chatGames"], "Game maker", "People make a small game without code: catch, jump, tap fast or a quiz race, with drawn figures or their own photos, and share it in a chat or on Glow."),
+    ("streetIssues", "both", "normal", [], "Street problems", "A photo of a broken light, a hole in the road, rubbish or a leak. The town confirms it, and the app writes to the office in charge."),
+    ("townWall", "glow", "normal", [], "Town wall", "One picture that a whole town makes, a few coloured tiles a day. Whoever starts it chooses its size and last day."),
+    ("gameMaker", "both", "normal", ["chatGames"], "Game maker", "People make a small game without code: catch, jump, tap fast or a quiz race, and share it in a chat or on Glow."),
     ("stepDown", "core", "high", [], "Rest heavy parts under strain", "When the servers are busy, heavy parts rest in the order you set and come back when it is calm. Chats, calls and payments never rest."),
     ("whatIf", "core", "normal", [], "What would this switch do?", "Before you turn a switch on, it shows about how many people would get it, in which states, and how much work it brings. It only reads."),
-    ("ifThen", "core", "high", [], "Rules in plain words", "Write a rule without code: when something happens too often, tell these staff, put it on the risk desk or hold the payouts. Every rule is tested on the last 30 days first."),
+    ("ifThen", "core", "high", [], "Rules in plain words", "A rule without code: when something happens too often, tell staff or hold payouts. It is tested on the last 30 days first."),
 ]
 NEW_KEYS = [e[0] for e in ENGINES]
 META_ROWS = {e[0]: (e[1], "vibeloop9", e[2], e[3]) for e in ENGINES}
