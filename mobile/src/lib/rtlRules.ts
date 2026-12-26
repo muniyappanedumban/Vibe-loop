@@ -11,3 +11,7 @@ export const arrows = (text: string): string => {
 export const turnIn = (deg: string, rtl: boolean): string => (!rtl || !parseFloat(deg) ? deg : deg.startsWith('-') ? deg.slice(1) : `-${deg}`);
 /** A tap on the side where reading starts goes one back (stories, ads, chains). */
 export const startSide = (x: number | undefined, width: number, rtl: boolean, edge = 120): boolean => x !== undefined && (rtl ? x > width - edge : x < edge);
+/** How far a sideways row has gone from its first item. Mirrored, a browser counts down from 0 and a phone counts from the left edge of the whole row. */
+export const fromStart = (x: number, view: number, content: number, rtl: boolean, web: boolean): number => (!rtl ? x : web ? Math.abs(x) : Math.max(0, content - view - x));
+/** The other way: where to scroll so that the row stands `far` from its first item. */
+export const toStart = (far: number, view: number, content: number, rtl: boolean, web: boolean): number => (!rtl ? far : web ? -far || 0 : Math.max(0, content - view - far));
