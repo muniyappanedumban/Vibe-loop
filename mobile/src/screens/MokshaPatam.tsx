@@ -2,6 +2,7 @@
 // snake "Naga" and ladders, a lotus at 100, player tokens with the real person's name and initial, a rolling die, hop-by-hop moves and a
 // win celebration. Reduce Motion: moves and the die change at once. Same rules and switch as before (game_snakeladder, OFF by default).
 import { sayWith } from '../lib/sayWith';
+import { readOn } from '../lib/contrast';
 import { svgFace } from '../theme/skylineFonts';
 import { skyTint } from '../theme/skylineTheme';
 import { t as $t } from '../lib/config';
@@ -25,7 +26,7 @@ import { useReduceMotion, Celebrate, Fx, useMotion } from '../lib/motion';
 import { DUR, EASE } from '../theme/motionTokens';
 
 const SAFFRON = '#F4A62A', CREAM = '#FFF3DC', TERRA = '#C8553D', LEAF = '#2F8F5B', INDIGO = '#2B2D6E';
-const TOKEN = ['#3E63DD', '#E5484D', '#30A46C', '#B05CE0'];
+const TOKEN = ['#3E63DD', '#E5484D', '#30A46C', '#B05CE0'].map(c => readOn(c, '#FFFFFF'));   // dark enough for the white letter on it
 const PIPS: Record<number, [number, number][]> = { 1: [[1, 1]], 2: [[0, 0], [2, 2]], 3: [[0, 0], [1, 1], [2, 2]], 4: [[0, 0], [2, 0], [0, 2], [2, 2]], 5: [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]], 6: [[0, 0], [2, 0], [0, 1], [2, 1], [0, 2], [2, 2]] };
 
 export function Die({ n, spin }: { n: number; spin: Animated.Value }) {

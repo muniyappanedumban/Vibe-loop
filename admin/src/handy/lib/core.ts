@@ -34,10 +34,10 @@ export const restless = (swipes: number, seconds: number) => swipes * Math.max(0
 const UNCLEAR: [string, string][] = [['tomorrow', 'write the date'], ['there', 'name the place'], ['evening', 'give a time'], ['morning', 'give a time'], ['soon', 'say when'], ['later', 'say when'], ['that one', 'say which'], ['he said', 'say who'], ['usual', 'say what']];
 export const unclear = (x: string) => UNCLEAR.filter(y => new RegExp('\\b' + y[0] + '\\b', 'i').test(x));
 /** A plan with something left open: "come there tomorrow". A sentence that is no plan is left alone. */
-export const openPlan = (x: string) => { const q = unclear(x); return q.length && /\b(meet|come|coming|call|bring|pick|reach|start|see you|let'?s|let us|join|go|visit|send)\b/i.test(x) && !/\d\s*(am|pm)\b|\b\d{1,2}[:.]\d{2}\b/i.test(x) ? q : []; };
+export const openPlan = (x: string) => { const q = unclear(x); return q.length && /\b(meet|come|coming|call|bring|pick|reach|start|see you|let['’]?s|let us|join|go|visit|send)\b/i.test(x) && !/\d\s*(am|pm)\b|\b\d{1,2}[:.]\d{2}\b/i.test(x) ? q : []; };
 export const isSorry = (x: string) => /\b(sorry|apolog\w*|forgive me)\b/i.test(x);
 /** [what a real apology has, is it there]. */
-export const apology = (x: string): [string, boolean][] => [['Says sorry', /sorry|apolog|forgive/i.test(x)], ['Names what happened', /\b(i|we)\b.{2,}(forgot|broke|missed|said|shouted|lost|hurt|late|did)/i.test(x)], ['Offers to put it right', /let me|i will|i'll|make it up|can i/i.test(x)], ['Has no "but"', !/\bbut\b|\bif you\b/i.test(x)]];
+export const apology = (x: string): [string, boolean][] => [['Says sorry', /sorry|apolog|forgive/i.test(x)], ['Names what happened', /\b(i|we)\b.{2,}(forgot|broke|missed|said|shouted|lost|hurt|late|did)/i.test(x)], ['Offers to put it right', /let me|i will|i['’]ll|make it up|can i/i.test(x)], ['Has no "but"', !/\bbut\b|\bif you\b/i.test(x)]];
 export type Bit = { what: string; when: string; sec: number };      // sec 0: better not sent at all
 const BITS: [RegExp, Bit][] = [
   [/\b(code|otp|passcode|lock)\b\D{0,16}\d{3,8}\b|\b\d{3,8}\b\D{0,12}\b(code|otp|passcode)\b/i, { what: 'a code', when: 'after 1 hour', sec: 3600 }],
@@ -70,7 +70,7 @@ export const agreed = (a: string[], people: number) => { const against = (x: str
 type Line = { id: string; from: string; text: string; at: number; note?: boolean };      // note: a line of the app itself ("Nila joined")
 /** The newest thing somebody proposed to a group, and what the others say to it: each person's newest answer counts once. null: nothing is proposed, or it was written down already. */
 export const proposal = (m: Line[], people: number): { id: string; x: string; yes: number; no: number; decided: boolean } | null => {
-  const at = m.reduce((k, x, i) => (!x.note && /\?\s*$/.test(x.text) && /\b(shall|should|let'?s|let us|can we|we (go|meet|take|do|buy|book)|how about|ok|okay|fine|then|agree|podalama|polama|chalo|karein)\b/i.test(x.text) ? i : k), -1); if (at < 0) return null;
+  const at = m.reduce((k, x, i) => (!x.note && /\?\s*$/.test(x.text) && /\b(shall|should|let['’]?s|let us|can we|we (go|meet|take|do|buy|book)|how about|ok|okay|fine|then|agree|podalama|polama|chalo|karein)\b/i.test(x.text) ? i : k), -1); if (at < 0) return null;
   const by: Record<string, string> = {}; for (const x of m.slice(at + 1)) { if (x.note) continue; if (/^\s*decided\b/i.test(x.text)) return null; if (x.from !== m[at].from) by[x.from] = x.text; }
   const { yes, no } = agreed(Object.values(by), people); return { id: m[at].id, x: m[at].text, yes, no, decided: yes >= 2 && (yes + 1) / Math.max(2, people) > 0.5 && yes > no * 2 };
 };

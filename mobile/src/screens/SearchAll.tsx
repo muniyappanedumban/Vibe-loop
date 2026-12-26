@@ -4,7 +4,7 @@
 import { SkyTop } from '../lift/look';
 import { PromoSlot } from '../components/PromoSlot';
 import { glowShown } from '../lib/sides';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 import { call, online, useSession } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
@@ -19,15 +19,23 @@ import { clearRecent, loadRecent, removeRecent, saveRecent } from '../lib/recent
 import { noResultHelp, withRecent } from '../lib/recentSearchList';
 import { FitCategories, TopCategories } from '../components/TopCategories';
 import { goes, type Cat, type Fits } from '../lib/topCategories';
+import { findParts } from '../lib/appParts';
+import { inr } from '../lib/locale';
+import { lexName } from '../lib/lexicon';
+import { useMeSections } from './MeSections';
+import { ENTRIES } from './extras/entries';
+import { extraShown } from '../lib/sectionSwitches';
 
 const K = 'app.screens.SearchAll.';
 const TITLES: Record<string, string> = {
   people: 'People', creators: 'Creators', posts: 'Posts', flicks: 'Videos', blinks: 'Stories', hashtags: 'Hashtags', groups: 'Groups', hoods: 'Local groups',
   places: 'Places', travel: 'Travel', food: 'Food', stays: 'Stays', events: 'Events', jobs: 'Jobs', ads: 'Sponsored',
   businesses: 'Businesses', products: 'Products', services: 'Services', offers: 'Offers', partnerships: 'Creator partnerships', audio: 'Audio',
+  items: 'In the Shop', stores: 'Stores', helpers: 'Help at home', orders: 'My orders',
 };
 type Answer = { q: string; results: Record<string, any[]>; failed: string[]; /** top categories that fit (searchCategories, OFF) */ categories?: Fits; /** nothing was called that: the results are for this word (searchBestFirst, OFF) */ instead?: string; marks?: Record<string, string>; emptyMark?: string; more?: Record<string, boolean> };
 type Extra = { items: any[]; page: number; more: boolean };
+const FILTERS = [['checked=1', 'f_checked', 'Checked accounts'], ['following=1', 'f_follow', 'People I follow'], ['since=7', 'f_week', 'Last 7 days'], ['mystate=1', 'f_state', 'My state']] as const;
 const LAST_PAGE = 9;
 // R187 §2: the tabs; each shows only while its switch is on (the server refuses a tab that's off and leaves its kinds out of All)
 const TABS: { key: string; label: string; flag: string | null }[] = [
@@ -40,6 +48,9 @@ function label(c: string, x: any): { title: string; sub?: string } {
   if (c === 'people' || c === 'creators') return { title: x.name ?? x.handle, sub: x.handle };
   if (c === 'hashtags') return { title: `#${String(x.tag ?? '').replace(/^#/, '')}`, sub: x.posts != null ? `${x.posts}` : undefined };
   if (c === 'businesses') return { title: x.name, sub: x.category };
+  if (c === 'items') return { title: x.name, sub: [x.price == null ? null : inr(x.price), x.store].filter(Boolean).join(' · ') };
+  if (c === 'stores' || c === 'helpers') return { title: x.name, sub: x.town ?? undefined };
+  if (c === 'orders') return { title: x.number, sub: inr(x.total) };
   if (c === 'offers') return { title: x.text, sub: x.business?.name };
   if (c === 'ads') return { title: x.title, sub: `${$t(K + 'sponsored', 'Sponsored')} · ${x.sponsor ?? ''}` };
   return { title: x.title ?? x.name ?? x.text ?? '', sub: x.area ?? x.place ?? x.category ?? x.kind ?? undefined };
@@ -65,7 +76,9 @@ export function SearchAll({ navigation, route }: any) {
   const remember = (text: string) => { if (priv || !text.trim()) return; const next = withRecent(mine, text); setMine(next); saveRecent(account, next); };
   // R187: "Show more" for one kind (features.searchPaging, OFF): the next page of that kind only; a result already shown is never shown again.
   const paging = useConfig(s => (s.cfg.features as any).searchPaging === true);
-  const bestOn = feats?.searchBestFirst === true; const [sort, setSort] = useState<'best' | 'new'>('best'); const bySort = bestOn && sort === 'new' ? '&sort=new' : '';
+  const bestOn = feats?.searchBestFirst === true; const [sort, setSort] = useState<'best' | 'new'>('best'); const by1 = bestOn && sort === 'new' ? '&sort=new' : '';
+  // UX 10 (searchFilters, OFF): the server leaves out a kind that can't answer a chosen filter
+  const filtersOn = feats?.searchFilters === true; const [flt, setFlt] = useState<string[]>([]); const picked = filtersOn ? flt : []; const bySort = by1 + picked.map(k => '&' + k).join('');
   const [extra, setExtra] = useState<Record<string, Extra>>({}); const [busy, setBusy] = useState('');
   const shownQ = useRef(''); useEffect(() => { setExtra({}); shownQ.current = d?.q ?? ''; }, [d]);
   const showMore = (c: string) => { if (!d || busy) return;
@@ -99,6 +112,9 @@ export function SearchAll({ navigation, route }: any) {
     call('DELETE', '/me/search-history?module=all').then(() => show($t(K + 'cleared', 'Search history cleared'))).catch(e => show(e.message, 'err')); };
   const report = (r: { targetType: string; targetId: string }) => call('POST', '/speakup', { category: 'other', targetType: r.targetType, targetId: r.targetId, details: 'Reported from search' })
     .then(() => show($t(K + 'reported', 'Reported. Staff will look at it.'))).catch(e => show(e.message, 'err'));
+  const glowRows = useMeSections('social', navigation), hushRows = useMeSections('chat', navigation); const partsOn = feats?.searchMore === true; const addons = useConfig(c => (c.cfg as any).addons);
+  const rows = [...[...glowRows, ...hushRows].flatMap(x => x.rows), ...ENTRIES.filter(x => !x.needsConv && extraShown(x, addons, feats as Record<string, boolean>)).map(x => ({ route: x.route, label: x.title, sub: x.sub, icon: x.icon }))], rowsKey = rows.map(r => r.route).join();
+  const parts = useMemo(() => (partsOn && tab === 'all' && !author && !picked.length ? findParts(rows, q, lexName) : []), [partsOn, tab, author, q, rowsKey, picked.length]);
   const sk = searchLook(useSkyline('glow'));   // R190 Skyline (choice 1); null while skyline is OFF = today's look
   if (!on) return <Screen><Header title={$t(K + 'title', 'Search')} /><Text style={T.small}>{$t(K + 'off', 'Not available yet.')}</Text></Screen>;
   const cats = d ? Object.keys(d.results).filter(c => d.results[c]?.length) : [];
@@ -128,10 +144,13 @@ export function SearchAll({ navigation, route }: any) {
       {!q.trim() && trend.length ? <Card style={sk ? sk.card : { marginBottom: S.md }}><Text style={sk ? sk.title : [T.h3, { marginBottom: 6 }]}>{$t(K + 'trending', 'Trending')}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{trend.map(r => <Chip key={'t' + r.q} label={r.q} onPress={() => setQ(r.q)} />)}</View></Card> : null}
       {!q.trim() && !priv ? <PromoSlot placement="search" /> : null}
+      {parts.length ? <Card style={sk ? sk.card : { marginBottom: S.md }}><Text style={sk ? sk.title : [T.h3, { marginBottom: 6 }]}>{$t(K + 'parts', 'In LoopVib')}</Text>
+        {parts.map(p => <Row key={p.route} icon={p.icon as any} title={lexName(p.label)} sub={p.sub} onPress={() => { remember(q); navigation.navigate(p.route); }} />)}</Card> : null}
+      {filtersOn && q.trim() ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{FILTERS.map(([k, id, name]) => <Chip key={k} label={$t(K + id, name)} active={flt.includes(k)} onPress={() => setFlt(l => (l.includes(k) ? l.filter(x => x !== k) : [...l, k]))} />)}</View> : null}
       {d?.instead && q.trim() ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginBottom: S.md }]}>{$t(K + 'instead', 'Nothing for “{q}”. Showing “{w}”.').replace('{q}', d.q).replace('{w}', d.instead)}</Text> : null}
       {bestOn && q.trim() && cats.length ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}><Chip label={$t(K + 'sort_best', 'Best match')} active={sort === 'best'} onPress={() => setSort('best')} /><Chip label={$t(K + 'sort_new', 'Newest')} active={sort === 'new'} onPress={() => setSort('new')} /></View> : null}
       {q.trim() && d && tab === 'all' && !author ? <FitCategories d={d.categories} open={openCat} look={sk} /> : null}
-      {d && !cats.length && !d.categories?.fits.length ? noneHelp ? <NoneHelp q={d.q} sugg={sugg} trend={trend} pick={setQ} sk={sk} /> : <Card><Text style={T.body}>{$t(K + 'none', 'Nothing found. Try other words.')}</Text></Card> : null}
+      {d && !cats.length && !parts.length && !d.categories?.fits.length ? noneHelp ? <NoneHelp q={d.q} sugg={sugg} trend={trend} pick={setQ} sk={sk} /> : <Card><Text style={T.body}>{$t(K + 'none', 'Nothing found. Try other words.')}</Text></Card> : null}
       {cats.map(c => <Card key={c} style={sk ? sk.card : { marginBottom: S.md }}>
         <Text style={sk ? sk.title : [T.h3, { marginBottom: 6 }]}>{$t(K + c, TITLES[c] ?? c)}</Text>
         {[...d!.results[c], ...(extra[c]?.items ?? [])].filter(x => !(c === 'creators' && tab === 'all' && (d!.results.people ?? []).some((p: any) => p.id === x.id))).map((x, i) => { const l = label(c, x); const to = resultRoute(c, x, feats); return <Row key={`${c}${x.id ?? i}`} title={l.title} sub={l.sub}
