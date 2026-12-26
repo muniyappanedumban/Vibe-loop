@@ -44,7 +44,7 @@ ONLY = {                                        # file -> (the one word it may u
 OWN_ACCOUNT = {f: ("telegram", "instagram", "facebook", "youtube", "whatsapp") for f in ("admin/src/pages/OtherApps.tsx", "mobile/src/ideas/Post.tsx", "backend/app/post_tools.py", "backend/app/ideas26.py",
     "backend/app/cross_post.py", "backend/app/cross_more.py", "backend/app/cross_net.py")}
 OWN_ACCOUNT["backend/app/cross_net.py"] += ("reels", "messenger")      # words of the other side's interface, never shown
-SHARE_LIST = {"mobile/src/lib/shareApps.ts": ("instagram", "whatsapp", "youtube"), "backend/app/rji_chat.py": ("instagram", "youtube", "whatsapp")}      # ids, and words people type to RAJI
+SHARE_LIST = {"mobile/src/lib/shareApps.ts": ("instagram", "whatsapp", "youtube", "facebook", "telegram", "twitter"), "backend/app/rji_chat.py": ("instagram", "youtube", "whatsapp")}      # ids, and words people type to RAJI
 PENDING = {  # R81 part B, routed by vibeloop1 (vibeloop2 server message, vibeloop4 app text); remove a line when it's made generic
     "mobile/src/navigation/routes.ts",                  # vibeloop4: screenshot folder name 21-motion-reels
 }

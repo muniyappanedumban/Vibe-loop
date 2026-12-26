@@ -21,7 +21,8 @@ function Limits({ can }: { can: boolean }) {
   const [edit, setEdit] = useState<Record<string, string>>({}); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   const put = async (body: Settings) => { setBusy(true); setMsg(''); try { await api('/admin/risk/settings', { method: 'PUT', body }); setEdit({}); setMsg('Saved successfully.'); r.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return <Gate rs={[r]}>{() => { const s = r.data!; return <div className="mt">
-    {([['enabled', 'Check by itself'], ['autoHoldOnHigh', 'Hold a creator’s payouts at once on a high flag'], ['adClickCheck', 'Check ad clicks once a day'], ['couponCheck', 'Check coupons for several accounts on one device'], ['failedCheck', 'Check for many payments that didn’t go through']] as const).map(([k, l]) =>
+    {([['enabled', 'Check by itself'], ['autoHoldOnHigh', 'Hold a creator’s payouts at once on a high flag'], ['adClickCheck', 'Check ad clicks once a day'], ['couponCheck', 'Check coupons for several accounts on one device'], ['failedCheck', 'Check for many payments that didn’t go through'],
+      ['bookingCheck', 'Check for people who often don’t come or call off'], ['driverCheck', 'Check for odd deliveries and lifts'], ['inviteCheck', 'Check invited accounts on one phone'], ['signupCheck', 'Check for many new accounts on one phone'], ['staffCheck', 'Check for odd changes by staff']] as const).map(([k, l]) =>
       <div key={k} className="row" style={{ marginBottom: 8 }}><Toggle label={l} on={!!s[k]} disabled={busy || !can} onClick={() => put({ [k]: !s[k] })} /><span className="small">{l}</span></div>)}
     <table className="mt stack"><tbody>{LIMITS.map(([k, l, u]) => <tr key={k}><td><label htmlFor={`risk-${k}`}>{l}</label></td>
       <td className="r"><input id={`risk-${k}`} type="number" min={0} step="any" style={{ width: 120 }} disabled={!can} value={edit[k] ?? shown(Number(s[k]), u)} onChange={e => setEdit({ ...edit, [k]: e.target.value })} /></td></tr>)}</tbody></table>
@@ -29,7 +30,21 @@ function Limits({ can }: { can: boolean }) {
     {msg ? <span className="small" role="status"> {msg}</span> : null}</div>; }}</Gate>;
 }
 
+/** What staff looked at and found for one warning (switch riskCases: OFF, nothing is shown). Notes can't be changed or taken away. */
+function CaseNotes({ id, can, label }: { id: string; can: boolean; label: string }) {
+  const [open, setOpen] = useState(false); const [c, setC] = useState<{ notes: { by: string; at: number; text: string }[] } | null>(null); const [text, setText] = useState(''); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
+  const path = `/admin/risk/flags/${encodeURIComponent(id)}`;
+  const run = async (f: () => Promise<{ notes: { by: string; at: number; text: string }[] }>) => { setBusy(true); setMsg(''); try { setC(await f()); setText(''); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  return <div><button type="button" className="linkbtn" aria-expanded={open} aria-label={`Notes about ${label}`} onClick={() => { setOpen(!open); if (!open) void run(() => api(`${path}/case`)); }}>{open ? 'Close notes' : 'Notes'}</button>
+    {open ? <>{c?.notes.map((n, i) => <p key={i} className="small" style={{ margin: '4px 0' }}><b>{n.by}</b> <span className="muted">{when(n.at)}</span><br />{n.text}</p>)}
+      {c && !c.notes.length ? <p className="small muted">No notes yet. Write what you looked at and what you found.</p> : null}
+      {can && c ? <div className="row"><input aria-label="New note" placeholder="What did you look at?" maxLength={500} value={text} onChange={e => setText(e.target.value)} />
+        <button type="button" className="btn sm" disabled={busy || text.trim().length < 2} onClick={() => run(() => api(`${path}/notes`, { method: 'POST', body: { text: text.trim() } }))}>Add note</button></div> : null}
+      {msg ? <p className="small" role="status">{msg}</p> : null}</> : null}</div>;
+}
+
 export function RiskFlags() {
+  const cases = useApi<unknown[]>('/admin/risk/cases');      // answers only while riskCases is on
   const { Card, Gate, Pill } = KIT; const first = useUrgentFirst('risk');
   const [status, setStatus] = useState('open'); const [kind, setKind] = useState(''); const [limits, setLimits] = useState(false); const [likely, setLikely] = useState(false);
   const list = useApi<Flag[]>(`/admin/risk/flags?status=${status}${kind ? `&kind=${kind}` : ''}${likely ? '&sort=likely' : ''}`); const sum = useApi<Sum>('/admin/risk/summary');
@@ -52,7 +67,7 @@ export function RiskFlags() {
     <Gate rs={[list]}>{() => list.data!.length ? <table className="mt stack"><thead><tr><th>What</th><th>Account</th><th>When</th><th /></tr></thead><tbody>{first(list.data!, f => f.status === 'open' && f.id).map(f => <tr key={f.id}>
       <td><Pill tone={TONE[f.severity] ?? 'gray'}>{f.severity}</Pill> <b>{KINDS[f.kind] ?? f.kind}</b><br /><small className="muted">{evidence(f.evidence)}</small>
         {f.likely ? <><br /><small>{Math.round(f.likely.score * 100)}% likely real{f.likely.why.length ? `: ${f.likely.why.join(', ')}` : ''}</small></> : null}
-        {f.action === 'auto_hold' ? <><br /><small>Payouts were put on hold by the check</small></> : null}{f.reviewedBy ? <><br /><small>{f.reviewedBy}: {f.note}</small></> : null}{f.status === 'open' ? <WorkLine q="risk" id={f.id} at={f.at} label={KINDS[f.kind] ?? f.kind} /> : null}</td>
+        {f.action === 'auto_hold' ? <><br /><small>Payouts were put on hold by the check</small></> : null}{f.reviewedBy ? <><br /><small>{f.reviewedBy}: {f.note}</small></> : null}{f.status === 'open' ? <WorkLine q="risk" id={f.id} at={f.at} label={KINDS[f.kind] ?? f.kind} /> : null}{cases.data ? <CaseNotes id={f.id} can={can} label={KINDS[f.kind] ?? f.kind} /> : null}</td>
       <td>{f.subjectHandle ?? <code>{f.subjectId}</code>}</td><td className="small">{when(f.at)}</td>
       <td className="r">{!can ? null : open !== f.id ? <button className="btn sm ghost" onClick={() => { setOpen(f.id); setAct('dismiss'); setNote(''); }}>Decide</button> : <div className="grid" style={{ gap: 6 }}>
         <select aria-label="Decision" value={act} onChange={e => setAct(e.target.value)}>{ACTIONS.filter(([a]) => fits(f, a, me.data?.perms ?? [])).map(([a, l]) => <option key={a} value={a}>{l}</option>)}</select>

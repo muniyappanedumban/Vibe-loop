@@ -2,6 +2,8 @@
 So every key the app asks for by name must be one the server sends, or the app would hide something the admin has ON."""
 import os, re
 
+REAL_MONEY_DEFAULTS = True      # conftest: the values as shipped
+
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..", "mobile")
 ASKS = re.compile(r"""\b(?:useFeature|useFlag|feature|needs)\(\s*['"]([A-Za-z0-9_.]+)['"]|\bneeds:\s*['"]([A-Za-z0-9_.]+)['"]""")      # useFlag: Chats.tsx's name for useFeature
 
