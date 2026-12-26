@@ -29,7 +29,7 @@ const meansText = (c: One) => c.state === 'dropped' ? '' : c.kind === 'warning' 
   : c.state !== 'decided' ? $t('app.shop.case.m_block', 'You can go on until a person has decided.')
   : c.about === 'buyer' ? $t('app.shop.case.m_buyer', 'You can’t place new orders. Your old orders, bills, help and money back stay open.') : $t('app.shop.case.m_stopped', 'No new orders or jobs come. Open ones go on to their end, and what you earned is still paid.');
 
-function useGet<A>(path: string) {
+export function useGet<A>(path: string) {
   const [d, setD] = useState<A | null>(null); const [err, setErr] = useState<string | null>(null); const n = useRef(0);
   const load = useCallback(async () => { const me = ++n.current; setErr(null); try { const r = await call<A>('GET', path); if (me === n.current) setD(r); } catch (e) { if (me === n.current) setErr(failed(e)); } }, [path]);
   useFocusEffect(useCallback(() => { load(); return () => { n.current++; }; }, [load]));

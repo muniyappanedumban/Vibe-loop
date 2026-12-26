@@ -605,6 +605,8 @@ import { ShopTrack } from '../../shop/ShopTrack';
 Object.assign(ADDON_SCREENS, { DriverCard, DriverDay, HelpNow, DriverJob, DriverJoin, DriverSafety, DriverWork, ShopDriverMoney, ShopParcel, ShopParcelNew, ShopParcels, ShopSend, ShopSendSetup, ShopTrack });
 import { ShopCase, ShopCases } from '../shop/Cases';      // a warning, money off or a stop in the shop, and "my side" (shop_cases.py); open also while the shop is off
 Object.assign(ADDON_SCREENS, { ShopCase, ShopCases });
+import { ShopAgreement, ShopAgreements } from '../shop/Agreements';      // agreements with stores, delivery people and partners (shop_agreements.py); reading and answering stay open while shopAgreements is off
+Object.assign(ADDON_SCREENS, { ShopAgreement, ShopAgreements });
 import { EventPlan } from '../../own/EventPlan';
 import { ShopGuides } from '../../shop/ShopGuides';
 import { ShopStoreManyPictures } from '../../shop/StoreManyPictures';

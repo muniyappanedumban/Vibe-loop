@@ -25,6 +25,7 @@ import { canServer } from '../lib/capabilities';
 import { useConfig, useFeature } from '../lib/config';
 import { Mo } from '../lib/motionKit';
 import { ShopCasesRow } from './shop/Cases';
+import { ShopAgreementsRow } from './shop/Agreements';
 
 function useLoad<X>(path: string): [X | null, string | null, () => void] {
   const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
@@ -199,6 +200,7 @@ export function AccountStanding({ navigation }: any) {
             <Text style={[T.small, { marginTop: S.sm }]}>{d.limits.until ? $t('app.screens.Privacy.back_on', 'Everything comes back on {when}.').replace('{when}', dateTime(d.limits.until)) : d.limits.kind === 'suspended' ? $t('app.screens.Privacy.no_end', 'There is no end date. An appeal is the way back.') : ''}</Text>
           </Card> : null}
           {d.suspended ? null : <ShopCasesRow navigation={navigation} />}
+          {d.suspended ? null : <ShopAgreementsRow navigation={navigation} />}
           {d.removedPosts.length ? <Section title={$t("app.screens.Privacy.removed_posts", "Removed posts")}><Card>{d.removedPosts.map(p => <Row key={p.id} icon="flag" tint={C.danger} title={p.text || 'Post'} sub={ago(p.at)} right={<AppealBtn kind="post" target={p.id} />} />)}</Card></Section> : null}
           {d.removedItems?.length ? <Section title={$t("app.screens.Privacy.removed_items", "Also taken down")}><Card>{d.removedItems.map(p => <Row key={p.id} icon="flag" tint={C.danger} title={p.text} sub={ago(p.at)} right={<AppealBtn kind="item" target={p.id} />} />)}</Card></Section> : null}
           {d.heldMedia.length ? <Section title={$t("app.screens.Privacy.held_or_removed_files", "Held or removed files")}><Card>{d.heldMedia.map(m => <Row key={m.id} icon={m.status === 'pending' ? 'clock' : 'flag'} tint={m.status === 'pending' ? C.tangerine : C.danger} title={m.status === 'pending' ? `${m.kind} waiting for a safety check` : `${m.kind} removed`} sub={`${m.note ?? ''} · ${ago(m.at)}`} right={m.status === 'blocked' ? <AppealBtn kind="media" target={m.id} /> : undefined} />)}</Card></Section> : null}
