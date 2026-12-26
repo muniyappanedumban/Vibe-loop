@@ -31,9 +31,9 @@ export function GlowTools() {
           {x.status === 'running' ? <button className="btn" onClick={() => save({ ...x, status: 'stopped' })}>Stop</button> : null}
         </div>)}
         <div className="row small">
-          <input className="cc" aria-label="key" placeholder="key" value={e.key} onChange={x => setE({ ...e, key: x.target.value })} />
-          <input className="cc" aria-label="name" placeholder="name" value={e.name} onChange={x => setE({ ...e, name: x.target.value })} />
-          <input className="cc" aria-label="variants" placeholder="a,b" value={e.variants} onChange={x => setE({ ...e, variants: x.target.value })} />
+          <input aria-label="key" placeholder="key" size={14} value={e.key} onChange={x => setE({ ...e, key: x.target.value })} />
+          <input aria-label="name" placeholder="name" size={14} value={e.name} onChange={x => setE({ ...e, name: x.target.value })} />
+          <input aria-label="variants" placeholder="a,b" size={10} value={e.variants} onChange={x => setE({ ...e, variants: x.target.value })} />
           <input className="cc" aria-label="percent" value={e.percent} onChange={x => setE({ ...e, percent: x.target.value })} size={3} />
           <button className="btn" onClick={() => save({ key: e.key, name: e.name, variants: e.variants.split(',').map(s => s.trim()).filter(Boolean), percent: Number(e.percent), status: 'draft' })}>Add draft</button>
         </div>
