@@ -5,6 +5,7 @@ import { Pressable, Share, Text, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import { t as $t, useFeature } from '../lib/config';
 import { call, useSession } from '../lib/api';
+import { flash } from '../lib/flash';
 import { onEvent, rtSend } from '../lib/realtime';
 import { block } from '../lib/blocked';
 import { blockAndReport } from '../lib/blockReport';
@@ -44,7 +45,7 @@ export function PartyBreak({ convId, state, host }: { convId: string; state: any
   const left = Math.max(0, Math.ceil(((state?.breakUntil ?? 0) - Date.now()) / 60_000));
   useEffect(() => { if (!left) return; const t = setInterval(() => tick(x => x + 1), 15_000); return () => clearInterval(t); }, [left]);
   if (!on) return null;
-  const go = (minutes: number) => call('POST', `/conv/${convId}/party/break`, { minutes }).catch(() => {});
+  const go = (minutes: number) => call('POST', `/conv/${convId}/party/break`, { minutes }).catch((e: any) => flash(e?.message || $t('app.ux6.not_done', "That didn't work. Try again."), 'err'));
   return <View style={[wrap, { marginTop: S.sm, alignItems: 'center' }]}>
     {left ? <Text style={T.small}>{$t('app.screens.PartyParts.break_left', 'Break: back in {n} min').replace('{n}', String(left))}</Text> : null}
     {host ? (left ? <Btn small kind="ghost" title={$t('app.screens.PartyParts.break_end', 'End the break')} onPress={() => go(0)} />

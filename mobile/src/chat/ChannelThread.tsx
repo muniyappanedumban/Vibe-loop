@@ -24,7 +24,7 @@ export function ChannelThread({ cid, pid, owner }: { cid: string; pid: string; o
   if (!on) return null;
   const base = `/channels/${cid}/posts/${pid}/comments`;
   const load = () => call<{ on: boolean; items: Cm[] }>('GET', base).then(setD).catch(() => setD({ on: false, items: [] }));
-  const send = () => { const s = text.trim(); if (!s) return; call('POST', base, { text: s, ...(reply ? { replyTo: reply.id } : {}) }).then(() => { setText(''); setReply(null); load(); }).catch(() => {}); };
+  const send = () => { const s = text.trim(); if (!s) return; call('POST', base, { text: s, ...(reply ? { replyTo: reply.id } : {}) }).then(() => { setText(''); setReply(null); load(); }).catch((e: any) => flash(e?.message || $t('app.ux6.not_sent', 'Not sent. Try again.'), 'err')); };
   if (!open) return <Pressable accessibilityRole="button" onPress={() => { setOpen(true); load(); }} style={{ marginTop: vsp(8) }}><Text style={[ct.small, { color: CC.teal, fontWeight: '700' }]}>{$t(K + 'open', 'Comments')}</Text></Pressable>;
   if (d && !d.on) return <Text style={[ct.tiny, { marginTop: vsp(8) }]}>{$t(K + 'off', 'Comments are off in this channel.')}</Text>;
   return (

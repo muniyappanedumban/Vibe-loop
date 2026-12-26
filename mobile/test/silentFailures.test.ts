@@ -24,3 +24,16 @@ test('muting, undo, reply in chat, pet book saves, Hush cards and quotes say whe
   assert.doesNotMatch(src('chat/cat10kCards.tsx'), /\.then\(reload\)\.catch\(\(\) => \{\}\)/);
   assert.match(src('chat/ui.tsx'), /export function CBtn[\s\S]{0,700}busy\.current > now\) return/);   // Hush buttons: one tap, one action
 });
+
+// vibeloop4, 26 Dec: a tap that failed and said nothing.
+test('comments under a channel post, notification look, rules, looks, saved lessons, series, party break, RAJI and leads say when they fail; "Thank you" only when it arrived', () => {
+  for (const [f, path] of [
+    ['chat/ChannelThread.tsx', "call('POST', base, { text: s"], ['components/NotifyLook.tsx', "call<Look>('PATCH', '/me/notify-look'"], ['components/RulesButton.tsx', "`/me/module-rules/${encodeURIComponent(key)}`, { off }"],
+    ['learn/LearnRoute.tsx', "`/learn-route/saved/${encodeURIComponent(l.id)}`"], ['learn/LearnRoute.tsx', "call('PUT', '/learn-route/plan', { stops: inPlan"], ['screens/DropSeries.tsx', "call('DELETE', `/me/drop-series/${sid}`)"],
+    ['screens/PartyParts.tsx', "`/conv/${convId}/party/break`"], ['screens/RajiAsk.tsx', "call<{ mine: boolean }>('PUT', '/raji/me'"], ['screens/RjiLeads.tsx', "call<Mine>('PUT', '/rji/leads'"],
+  ]) {
+    const s = src(f), i = s.indexOf(path); assert.ok(i > 0, path);
+    assert.match(s.slice(i, i + 420).split('.catch(')[1] ?? '', /^\(e: any\) => flash\(e\?\.message \|\| \$t\(/, path);
+  }
+  assert.match(src('components/FeedbackPrompt.tsx'), /\.then\(\(\) => \(s \? setDone\(true\) : setDue\(false\)\), \(e: any\) => \(s \? flash\(/);
+});

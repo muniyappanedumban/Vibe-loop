@@ -6,6 +6,7 @@ import { Icon } from './Icon';
 import { Btn } from './UI';
 import { MoModal } from '../lib/motion';
 import { call } from '../lib/api';
+import { flash } from '../lib/flash';
 import { loadConfig, useConfig, useShownLang, t as $t } from '../lib/config';
 import { useRoute } from '@react-navigation/native';
 import { inLang, mustAsk, nextOpen, type RuleItem, type RulesCfg } from '../lib/moduleRules';
@@ -19,7 +20,7 @@ export function RulesButton({ k, color = C.inkSoft, screen }: { k: string; color
   if (!it || (!text && !prices.length)) return null;
   const read = async () => { setBusy(true); try { await call('POST', `/me/module-rules/${encodeURIComponent(k)}/read`, { v: it.v ?? 0 }); await loadConfig(); setOpen(false); } catch { await loadConfig(); } finally { setBusy(false); } };
   const name = inLang(it.name, lang) || $t('app.rules.title', 'Rules');
-  const own = (key: string, off: boolean) => { setBusy(true); call('PUT', `/me/module-rules/${encodeURIComponent(key)}`, { off }).then(() => loadConfig()).catch(() => {}).finally(() => setBusy(false)); };
+  const own = (key: string, off: boolean) => { setBusy(true); call('PUT', `/me/module-rules/${encodeURIComponent(key)}`, { off }).then(() => loadConfig()).catch((e: any) => flash(e?.message || $t('app.ux6.not_saved', 'Not saved. Try again.'), 'err')).finally(() => setBusy(false)); };
   const hidden = screen ? (cfg?.off ?? []).filter(x => x.startsWith(screen + '.')) : [];
   return <>
     <Pressable accessibilityRole="button" accessibilityLabel={$t('app.rules.open', 'Rules of {n}').replace('{n}', name)} hitSlop={10} onPress={() => setOpen(true)} style={{ padding: 4 }}><Icon name="library" size={20} color={color} /></Pressable>
