@@ -40,6 +40,8 @@ import { FixedFooter, FooterHost } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { BillCard, useBill } from '../components/BillPreview';
 import { SkeletonCard, FadeInUp } from '../lib/motion';
+import { MonthFiles } from '../components/MonthFiles';
+import { useFiles } from '../components/useFiles';
 import { MediaTray } from '../components/MediaTray';
 import { useMediaTray } from '../lib/media';
 import { campaignCounts } from '../lib/boostRules';
@@ -435,8 +437,13 @@ function SetUpBusiness({ what, navigation }: { what: string; navigation: any }) 
     <Btn small title={$t("app.screens.Business.set_up_a_business_account", "Set up a business account")} icon="shop" style={{ marginTop: 10, alignSelf: 'flex-start' }} onPress={() => navigation.navigate('Business')} /></Card>;
 }
 
+/** One for each invoice, so a file that failed never speaks for another. */
+function InvoicePdf({ i, show }: { i: { id: string; number: string }; show: (m: string, k?: 'ok' | 'err') => void }) {
+  const files = useFiles(show);
+  return <View style={{ marginTop: 8 }}><Btn small icon="download" title={$t('app.file.pdf', 'Download PDF')} disabled={files.busy} style={{ alignSelf: 'flex-start' }} onPress={() => files.get(`/business/invoices/${encodeURIComponent(i.id)}/pdf`, `loopvib-invoice-${i.number}.pdf`)} />{files.note}</View>;
+}
 export function BusinessBilling({ navigation }: any) {
-  const topups = usePayShown('ad_topup');      // off: it shows only to switch off what is on
+  const topups = usePayShown('ad_topup'), papers = useSwitch('invoicePdf');      // off: it shows only to switch off what is on
   const b = useLoad<any>('/business/billing'); const inv = useLoad<any>('/business/invoices'); const { toast, show } = useToast(); const [f, setF] = useState<any>(null); const [busy, setBusy] = useState(false);
   useEffect(() => { if (b.d && !f) setF({ gstin: b.d.gstin ?? '', stateCode: b.d.stateCode ?? '', spendLimitMonth: b.d.spendLimitMonth != null ? String(b.d.spendLimitMonth / 100) : '', rechargeOn: !!b.d.recharge?.on, rechargeBelow: String((b.d.recharge?.below ?? 0) / 100), rechargeAmount: String((b.d.recharge?.amount ?? 0) / 100) }); }, [b.d]);
   const save = async () => { setBusy(true); try { await call('PUT', '/business/billing', { gstin: f.gstin.trim(), stateCode: f.stateCode.trim(), spendLimitMonth: f.spendLimitMonth ? Math.round(Number(f.spendLimitMonth) * 100) : null, rechargeOn: f.rechargeOn, rechargeBelow: Math.round(Number(f.rechargeBelow || 0) * 100), rechargeAmount: Math.round(Number(f.rechargeAmount || 0) * 100) }); show('Billing saved'); b.reload(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
@@ -473,8 +480,12 @@ export function BusinessBilling({ navigation }: any) {
         <Text style={T.small}>{open.seller?.legalName}{open.seller?.gstin ? ` · GSTIN ${open.seller.gstin}` : ''}</Text>
         <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Business.billed_to", "Billed to")} {open.buyer?.name}{open.buyer?.gstin ? ` · GSTIN ${open.buyer.gstin}` : ''} · SAC {open.sac}</Text>
         <StatStrip style={{ marginTop: 8 }} items={[{ label: 'Taxable', value: inr(open.taxable) }, { label: open.igst ? 'IGST' : 'CGST + SGST', value: inr(open.igst || open.cgst + open.sgst) }, { label: 'Total', value: inr(open.gross), money: true }]} />
-        <Btn small kind="ghost" title={$t("app.screens.Business.close", "Close")} style={{ marginTop: 8 }} onPress={() => setOpen(null)} />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+          <Btn small kind="ghost" title={$t("app.screens.Business.close", "Close")} onPress={() => setOpen(null)} /></View>{papers ? <InvoicePdf key={open.id} i={open} show={show} /> : null}
       </Card> : null}
+      {papers && b.d ? <><Text style={[T.tiny, { marginTop: S.lg, marginBottom: 8 }]}>{$t('app.screens.Business.wallet_month', 'STATEMENT OF MY AD WALLET')}</Text>
+        <Card><Text style={[T.small, { marginBottom: 8 }]}>{$t('app.screens.Business.wallet_month_note', 'What the month began with, every payment and every cost, and what was left.')}</Text>
+          <MonthFiles path={(m, end) => `/business/billing/statement?month=${m}&fmt=${end}`} name="loopvib-ad-wallet" show={show} /></Card></> : null}
     </Screen>{toast}</View>
   );
 }

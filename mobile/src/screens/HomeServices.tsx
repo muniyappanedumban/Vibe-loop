@@ -15,7 +15,7 @@ import { AskCode, ShowCode } from '../components/ShopCode';
 import { Icon } from '../components/Icon';
 import { SkyStars } from '../components/SkyGlyph';
 import { call } from '../lib/api';
-import { downloadFile } from '../lib/downloadPdf';
+import { useFiles } from '../components/useFiles';
 import { t as $t, useSwitch } from '../lib/config';
 import { confirm } from '../lib/dialog';
 import { paiseOf } from '../lib/chatToolRules';
@@ -144,7 +144,7 @@ export function HomeHelper({ navigation, route }: any) {
 
 /** One visit, for the customer and for the helper. The buttons are the server's `can`. */
 export function HomeBooking({ navigation, route }: any) {
-  const id: string = route?.params?.id ?? ''; const { toast, show, busy, run } = useRun(); const { d: v, state, load, put } = useLoad<Visit>(() => call('GET', `/home/bookings/${e(id)}`), [id]); const safe = useSwitch('helpNow'), maps = useSwitch('travelMap');
+  const id: string = route?.params?.id ?? ''; const { toast, show, busy, run } = useRun(), files = useFiles(show); const { d: v, state, load, put } = useLoad<Visit>(() => call('GET', `/home/bookings/${e(id)}`), [id]); const safe = useSwitch('helpNow'), maps = useSwitch('travelMap');
   const [ask, setAsk] = useState<string | null>(null); const [urgent, setUrgent] = useState(false); const [text, setText] = useState(''); const [amount, setAmount] = useState(''); const [stars, setStars] = useState(0); const [pass, setPass] = useState<Pass | null>(null); const [move, setMove] = useState<{ day: string; free: { at: number }[] | null; days: string[] } | null>(null);
   const title = $t(K + 'visit', 'Visit'); if (!v) return <Screen><Header title={title} />{state}</Screen>;
   const store = v.side === 'store'; const can = (s: string) => v.can.includes(s); const last = v.offers[v.offers.length - 1]; const word = (s: string) => stateWord(s, null, $t);
@@ -179,7 +179,7 @@ export function HomeBooking({ navigation, route }: any) {
     {v.bill ? <Card style={gap}><Text style={bold()}>{$t(K + 'price', 'Price')}</Text><Money q={v.bill} />{(['first', 'rest'] as const).map(k => (v.bill![k] ? <View key={k}>{v.got[k] ? <Text style={[T.small, { fontWeight: '700' }]}>{$t(K + 'got', 'The helper got {p}.').replace('{p}', inr(v.bill![k]))}</Text> : v.paid[k] ? <Text style={T.small}>{store ? $t(K + 'they_paid', 'The customer said they paid {p}.').replace('{p}', inr(v.bill![k])) : $t(K + 'you_paid', 'You said you paid {p}.').replace('{p}', inr(v.bill![k]))}</Text> : null}
         {can(`paid:${k}`) ? <Btn small kind="ghost" title={$t(K + 'paid', 'I paid {p}').replace('{p}', inr(v.bill![k]))} disabled={busy} style={{ alignSelf: 'flex-start', marginTop: 6 }} onPress={() => go('paid', { which: k })} /> : null}{can(`got:${k}`) ? <Btn small kind="ghost" title={$t(K + 'i_got', 'I got {p}').replace('{p}', inr(v.bill![k]))} disabled={busy} style={{ alignSelf: 'flex-start', marginTop: 6 }} onPress={() => go('got', { which: k })} /> : null}</View> : null))}
       {v.tip ? <Text style={[T.small, gap]}>{store ? $t(K + 'tip_they', 'They said they gave {p} as a thank-you.').replace('{p}', inr(v.tip)) : $t(K + 'tip_you', 'You said you gave {p} as a thank-you.').replace('{p}', inr(v.tip))}</Text> : null}{v.owes ? <Text style={[T.body, gap]}>{$t(K + 'owes', 'Agreed for this case: {p} to the helper, paid directly.').replace('{p}', inr(v.owes))}</Text> : null}
-      {v.state === 'came' ? <Btn small kind="ghost" icon="download" title={$t(K + 'receipt', 'Receipt')} disabled={busy} style={{ alignSelf: 'flex-start', marginTop: S.sm }} onPress={() => run(() => downloadFile(`/home/bookings/${v.id}/receipt?format=pdf`, 'home-services.pdf'))} /> : null}</Card> : null}
+      {v.state === 'came' ? <Btn small kind="ghost" icon="download" title={$t(K + 'receipt', 'Receipt')} disabled={files.busy} style={{ alignSelf: 'flex-start', marginTop: S.sm }} onPress={() => { void files.get(`/home/bookings/${v.id}/receipt?format=pdf`, 'home-services.pdf'); }} /> : null}{files.note}</Card> : null}
     {!store && ['came', 'cancelled', 'no'].includes(v.state) && v.place ? <Btn title={$t(K + 'again', 'Book {p} again').replace('{p}', v.store.name)} icon="calendar" style={gap} onPress={() => navigation.navigate('HomeHelper', { id: v.store.id, kind: v.kind, again: againOf(v) })} /> : null}
     {can('stars') ? <Card style={gap}><Text style={bold()}>{$t(K + 'how', 'How was it?')}</Text><View style={[wrap, gap]}>{[1, 2, 3, 4, 5].map(n => <Chip key={n} label={String(n)} icon="star" active={stars >= n} onPress={() => setStars(n)} />)}</View>{stars ? <><Field label={$t(K + 'words', 'Your honest words (optional)')} value={text} maxLength={500} multiline onChangeText={setText} style={gap} /><Btn small title={$t(K + 'send', 'Send')} disabled={busy} style={{ alignSelf: 'flex-start' }} onPress={() => go('stars', { stars, note: text.trim() }).then(() => setStars(0))} /></> : null}</Card> : null}
     {can('tip') ? <Card style={gap}><Text style={bold()}>{$t(K + 'tip', 'Did you give a thank-you? (optional)')}</Text><Field label={$t(K + 'tip_l', 'Amount in ₹')} value={amount} keyboardType="decimal-pad" maxLength={8} onChangeText={setAmount} /><Btn small kind="ghost" title={$t(K + 'note_it', 'Note it')} disabled={busy || !paiseOf(amount)} style={{ alignSelf: 'flex-start' }} onPress={() => go('tip', { amount: paiseOf(amount) })} /></Card> : null}

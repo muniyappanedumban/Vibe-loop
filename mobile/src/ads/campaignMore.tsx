@@ -8,7 +8,7 @@ import { Card } from '../components/CompactCard';
 import { ApiError, moduleCall } from '../lib/api';
 import { t as $t, useConfig, useSwitch } from '../lib/config';
 import { rupees } from '../lib/billPreview';
-import { downloadFile } from '../lib/downloadPdf';
+import { useFiles } from '../components/useFiles';
 import { adProblems, type AdProblem } from '../lib/adProblems';
 import { ageRows, bodyOf, canCopy, canEdit, changesOf, copyBody, deliveryRows, editOf, editProblem, lastAppeal, refused, type AdCamp, type Appeal, type Delivery, type Earned, type Seen, type Step } from '../lib/adMore';
 
@@ -76,7 +76,7 @@ function EditPart({ c, done, close }: { c: AdCamp; done: () => void; close: () =
 
 export function CampaignMore({ c, navigation, onChanged }: { c: AdCamp; navigation: any; onChanged: () => void }) {
   const on = useSwitch('adsSamePages'), sales = useSwitch('adsEarnings'), why = useSwitch('adsDelivery'), who = useSwitch('adworks.audienceReport'), appeals = useSwitch('adworks.appeals');
-  const [open, setOpen] = useState(c.status === 'rejected'), [edit, setEdit] = useState(false), [busy, setBusy] = useState(false), [msg, setMsg] = useState<string | null>(null);
+  const [open, setOpen] = useState(c.status === 'rejected'), [edit, setEdit] = useState(false), [busy, setBusy] = useState(false), [msg, setMsg] = useState<string | null>(null); const files = useFiles(setMsg);
   const run = async (f: () => Promise<string | null>) => { setBusy(true); setMsg(null); try { setMsg(await f()); } catch (e) { setMsg(e instanceof Error ? e.message : said(e)); } finally { setBusy(false); } };
   const copy = () => run(async () => {      // the ads of the first one come along; one that can't is said, the copy itself stays
     const now = await call<AdCamp>('POST', '/business/campaigns', copyBody(c, Date.now())); let left = 0;
@@ -92,8 +92,8 @@ export function CampaignMore({ c, navigation, onChanged }: { c: AdCamp; navigati
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.md }}>
         {canEdit(c) && !edit ? <Btn small title={$t(K + 'edit', 'Change it')} icon="text" disabled={busy} onPress={() => setEdit(true)} /> : null}
         {canCopy(c) ? <Btn small kind="ghost" title={$t(K + 'copy', 'Make a copy')} icon="copy" disabled={busy} onPress={copy} /> : null}
-        {ran ? <Btn small kind="ghost" title={$t(K + 'report', 'Save the report')} icon="download" disabled={busy} onPress={() => run(() => downloadFile(`${path(c.id)}/report.csv`, `campaign-${c.id}-report.csv`))} /> : null}
-      </View>
+        {ran ? <Btn small kind="ghost" title={$t(K + 'report', 'Save the report')} icon="download" disabled={busy || files.busy} onPress={() => { setMsg(null); void files.get(`${path(c.id)}/report.csv`, `campaign-${c.id}-report.csv`); }} /> : null}
+      </View>{files.note}
       {msg ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: S.sm }]}>{msg}</Text> : null}
       {edit && canEdit(c) ? <EditPart c={c} close={() => setEdit(false)} done={() => { setEdit(false); onChanged(); }} /> : null}
       {appeals && c.status === 'rejected' ? <AppealPart id={c.id} /> : null}

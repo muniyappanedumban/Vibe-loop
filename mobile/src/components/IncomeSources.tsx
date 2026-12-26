@@ -12,7 +12,7 @@ import { call } from '../lib/api';
 import { useGet } from '../lib/useGet';
 import { rupees } from '../lib/earnTools';
 import { dayText } from '../ads/readModel';
-import { downloadFile } from '../lib/downloadPdf';
+import { useFiles } from './useFiles';
 import { final, K, move, objection, sorted, sourceName, stateName, steps, today, viewsFit, viewsTyped, type Income, type Line, type Period, type Views } from '../lib/income';
 
 const ICON: Record<string, IconName> = { views: 'play', ads: 'chart', premium: 'star', month: 'user', year: 'user', brand: 'shop', sponsored: 'shop', gifts: 'gift', tips: 'spark', affiliate: 'link', courses: 'book', digital: 'download', referral: 'users', campaign: 'calendar' };
@@ -25,7 +25,7 @@ type P = { navigation: any; show: (m: string, k?: 'ok' | 'err') => void };
 export function IncomeSources({ navigation, show }: P) {
   const [period, setPeriod] = useState<Period>('month'); const [at, setAt] = useState(today()); const [open, setOpen] = useState(''); const [busy, setBusy] = useState(false);
   const q = `period=${period}&at=${at}`; const { d, err, load } = useGet<Income>(`/me/income?${q}`); const fl = useSwitch('finalLabels');
-  const save = async () => { if (busy) return; setBusy(true); try { show(await downloadFile(`/me/income/report.csv?${q}`, `income-${d?.from ?? at}-${d?.to ?? at}.csv`)); } catch (e: any) { show(e?.message ?? $t(K + 'wrong', 'Something went wrong'), 'err'); } finally { setBusy(false); } };
+  const files = useFiles(show), save = () => files.get(`/me/income/report.csv?${q}`, `income-${d?.from ?? at}-${d?.to ?? at}.csv`);
   if (d && !d.on) return null;
   const yes = async (key: string, on: boolean) => { if (busy) return; setBusy(true); try { await call('PUT', `/me/income/sources/${encodeURIComponent(key)}`, { on }); await load(); } catch (e: any) { show(e?.message ?? $t(K + 'wrong', 'Something went wrong'), 'err'); } finally { setBusy(false); } };
   const tap = (k: string) => setOpen(open === k ? '' : k); const next = move(at, period, 1); const list = d ? sorted(d.sources) : [];
@@ -47,7 +47,7 @@ export function IncomeSources({ navigation, show }: P) {
       {d.views ? <><Row icon="eye" title={$t(K + 'views_counted', 'Which views counted')} sub={$t(K + 'views_sub', '{a} of {b} views').replace('{a}', num(d.views.counted)).replace('{b}', num(d.views.all))} onPress={() => tap('#views')} />{open === '#views' ? <Why v={d.views} /> : null}</> : null}
       <Row icon="book" title={$t(K + 'rules', 'The rules')} onPress={() => tap('#rules')} />{open === '#rules' ? <Rules /> : null}
       <Row icon="chart" title={$t(K + 'calc', 'What could I earn?')} onPress={() => tap('#calc')} />{open === '#calc' ? <Calculator /> : null}
-      <Row icon="download" title={busy ? $t(K + 'saving', 'Making the file…') : $t(K + 'save', 'Download this list')} onPress={save} /></Card> : null}
+      <Row icon="download" title={files.busy ? $t(K + 'saving', 'Making the file…') : $t(K + 'save', 'Download this list')} onPress={save} />{files.note}</Card> : null}
   </Section>;
 }
 

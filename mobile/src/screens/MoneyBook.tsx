@@ -10,7 +10,7 @@ import { C, S, T } from '../theme/tokens';
 import { Bar, Btn, Card, Chip, Choices, Field, Header, LoadState, Row, Screen, Segmented, StatStrip, Tag, ToggleRow, useToast } from '../components/UI';
 import { t as $t, useSwitch } from '../lib/config';
 import { call, online } from '../lib/api';
-import { downloadFile } from '../lib/downloadPdf';
+import { useFiles } from '../components/useFiles';
 import { date, inr } from '../lib/locale';
 import { mediaUri } from '../lib/mediaUri';
 import { pickMany } from '../lib/media';
@@ -97,7 +97,7 @@ export function MoneyBook({ navigation, route }: any) {
   const step = (n: number) => { const t = new Date(`${at}T00:00:00Z`); if (span === 'day') t.setUTCDate(t.getUTCDate() + n); else if (span === 'week') t.setUTCDate(t.getUTCDate() + 7 * n); else { t.setUTCDate(1); if (span === 'month') t.setUTCMonth(t.getUTCMonth() + n); else t.setUTCFullYear(t.getUTCFullYear() + n); } setAt(t.toISOString().slice(0, 10)); };
   const after = (words: string | null) => { setAdd(null); if (words) show(words); load(); }; const b = d?.book; const t = d?.totals; const rows = [...(d?.rows ?? []), ...old]; const title = !b || b.kind === 'person' ? $t('app.money.mine', 'My own book') : b.name;
   const older = () => run(async () => { const last = rows[rows.length - 1]; if (!last) return; const r = await call<BookPage>('GET', `/me/money/${e(id)}?${query}&before=${Number(last.number.slice(1))}`); setOld(o => [...o, ...r.rows]); setMore(r.more); });
-  const file = (by: string, format: string) => run(async () => show(await downloadFile(`/me/money/${e(id)}/file?${query}&by=${by}&format=${format}`, `money-${at}.${format}`)));
+  const saver = useFiles(show), file = (by: string, format: string) => saver.get(`/me/money/${e(id)}/file?${query}&by=${by}&format=${format}`, `money-${at}.${format}`);
   const fill = () => run(async () => { const r = await call<{ added: number }>('POST', `/me/money/${e(id)}/fill?month=${at.slice(0, 7)}`); show(r.added ? $t('app.money.filled', '{n} added').replace('{n}', String(r.added)) : $t('app.money.filled_none', 'Nothing new in this month')); await load(); });
   if (!on) return <Screen><Header title={$t('app.money.title', 'My money')} /><LoadState empty={$t('app.shop.part_off', 'This part is turned off.')} /></Screen>;
   const list = (name: string, xs: MoneyRow[]) => (xs.length ? <><Text style={head()}>{name}</Text><Card style={{ paddingVertical: vsp(4) }}>{xs.map(x => <RowLine key={x.id} x={x} book={b!} decide={d!.can.decide} after={after} />)}</Card></> : null);
@@ -115,7 +115,7 @@ export function MoneyBook({ navigation, route }: any) {
       {more ? <Btn small kind="ghost" title={$t('app.money.older', 'Show more')} disabled={busy} onPress={older} style={gap} /> : null}
       <Card style={{ ...gap, paddingVertical: vsp(4) }}>{b.kind === 'person' || b.storeId ? <Row icon="redo" title={b.kind === 'person' ? $t('app.money.fill', 'Bring in my finished orders of this month') : $t('app.money.fill_shop', 'Bring in what my store sold this month')} onPress={fill} /> : null}
         {d.can.bills || b.kind === 'business' && b.role === 'adds' ? <Row icon="archive" title={$t('app.money.bills', 'Bills and invoices')} sub={$t('app.money.bills_sub', 'Write them, see what is paid')} onPress={() => navigation.navigate('MoneyBills', { id: b.id })} /> : null}
-        <Row icon="download" title={$t('app.money.reports', 'Reports as a file')} onPress={() => setFiles(!files)} />{files ? <View style={{ gap: S.sm, paddingBottom: S.md }}>{[['rows', $t('app.money.f_rows', 'Every row')], ['category', $t('app.money.f_cat', 'By category')], ['month', $t('app.money.f_month', 'By month')], ...(b.kind === 'person' ? [] : [['person', $t('app.money.f_person', 'By person')]]), ...(b.departments.length ? [['department', $t('app.money.f_dep', 'By department')]] : [])].map(([k, n]) => <View key={k} style={[wrap, { alignItems: 'center' }]}><Text style={[T.body, { flex: 1 }]}>{n}</Text>{['pdf', 'xlsx', 'csv'].map(f => <Chip key={f} label={f === 'xlsx' ? 'Excel' : f.toUpperCase()} onPress={() => file(k, f)} />)}</View>)}</View> : null}
+        <Row icon="download" title={$t('app.money.reports', 'Reports as a file')} onPress={() => setFiles(!files)} />{files ? <View style={{ gap: S.sm, paddingBottom: S.md }}>{[['rows', $t('app.money.f_rows', 'Every row')], ['category', $t('app.money.f_cat', 'By category')], ['month', $t('app.money.f_month', 'By month')], ...(b.kind === 'person' ? [] : [['person', $t('app.money.f_person', 'By person')]]), ...(b.departments.length ? [['department', $t('app.money.f_dep', 'By department')]] : [])].map(([k, n]) => <View key={k} style={[wrap, { alignItems: 'center' }]}><Text style={[T.body, { flex: 1 }]}>{n}</Text>{['pdf', 'xlsx', 'csv'].map(f => <Chip key={f} label={f === 'xlsx' ? 'Excel' : f.toUpperCase()} onPress={() => file(k, f)} />)}</View>)}{saver.note}</View> : null}
         {d.can.decide ? <Row icon="gear" title={$t('app.money.set', 'Limits and settings')} onPress={() => navigation.navigate('MoneySetup', { id })} /> : null}{b.kind !== 'person' ? <Row icon="users" title={$t('app.money.members', 'People in this book')} onPress={() => navigation.navigate('MoneyPeople', { id })} /> : null}</Card></> : null}</Screen>{toast}</View>;
 }
 

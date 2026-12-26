@@ -8,7 +8,7 @@ import { Bar, Btn, Card, Chip, Choices, Header, LoadState, Row, Screen, Segmente
 import { BillingDetails } from '../components/BillingDetails';
 import { t as $t, useConfig, useSwitch } from '../lib/config';
 import { call, online } from '../lib/api';
-import { downloadFile } from '../lib/downloadPdf';
+import { useFiles } from '../components/useFiles';
 import { date, inr } from '../lib/locale';
 import { useChat } from '../chat/useChat';
 import { useShown } from '../chat/vault';
@@ -34,7 +34,7 @@ export function MyBills({ navigation }: any) {
   const source = d?.sources.some(s => s.id === src) ? src : 'all'; const list = d?.items.filter(x => source === 'all' || x.source === source) ?? []; const office = d?.items.filter(x => x.office && !x.test) ?? [];
   const run = async (fn: () => Promise<unknown>) => { if (busy) return; setBusy(true); try { await fn(); } catch (x) { show(failed(x), 'err'); } finally { setBusy(false); } };
   const step = (n: number) => { setMonth(monthStep(month, n)); setAt(null); setPick(false); };
-  const file = (format: 'pdf' | 'xlsx', forOffice: boolean) => run(async () => show(await downloadFile(`/me/all-bills/file?month=${month}&format=${format}${forOffice ? '&office=true' : source === 'all' ? '' : `&source=${e(source)}`}`, `${forOffice ? 'office' : 'bills'}-${month}.${format}`)));
+  const files = useFiles(show), file = (format: 'pdf' | 'xlsx', forOffice: boolean) => files.get(`/me/all-bills/file?month=${month}&format=${format}${forOffice ? '&office=true' : source === 'all' ? '' : `&source=${e(source)}`}`, `${forOffice ? 'office' : 'bills'}-${month}.${format}`);
   const mark = (x: Item) => run(async () => { await call('PUT', '/me/all-bills/office', { on: !x.office, ids: [`${x.source}:${x.id}`] }); await load(); });
   const put = (x: Item, convId: string) => run(async () => { await call('POST', `/me/all-bills/${e(x.source)}/${e(x.id)}/share`, { convId }); setPick(false); await load(); navigation.navigate('HushTab', { convId }); });
   const title = $t('app.bills.title', 'My bills'); const options = [{ key: 'all', label: $t('app.bills.all', 'All') }, ...(d?.sources ?? []).map(s => ({ key: s.id, label: s.name }))];
@@ -53,9 +53,9 @@ export function MyBills({ navigation }: any) {
           {!x.test && can.office ? <Chip icon="archive" active={x.office} label={x.office ? $t('app.bills.office_off', 'Not for the office') : $t('app.bills.office_on', 'The office pays this')} onPress={() => mark(x)} /> : null}
           {x.shared && tab ? <Chip icon="users" label={$t('app.bills.open_tab', 'See who owes')} onPress={() => navigation.navigate('HushTab', { convId: x.shared })} /> : tab && can.share && !x.test && (x.amount ?? 0) > 0 ? <Chip icon="users" active={pick} label={$t('app.bills.split', 'Share the cost')} onPress={() => setPick(!pick)} /> : null}</View>
           {pick && !x.shared ? <><Text style={T.small}>{$t('app.bills.which_chat', 'Choose the chat. The cost is split equally and everyone there is told.')}</Text><PickChat busy={busy} onPick={id => put(x, id)} /></> : null}</View> : null}</View>; })}</Card>}
-      {can.files && list.some(x => !x.test) ? <View style={[wrap, gap]}><Btn small icon="download" title="PDF" disabled={busy} onPress={() => file('pdf', false)} /><Btn small kind="ghost" icon="download" title="Excel" disabled={busy} onPress={() => file('xlsx', false)} /></View> : null}
+      {can.files && list.some(x => !x.test) ? <View style={[wrap, gap]}><Btn small icon="download" title="PDF" disabled={files.busy} onPress={() => file('pdf', false)} /><Btn small kind="ghost" icon="download" title="Excel" disabled={files.busy} onPress={() => file('xlsx', false)} /></View> : null}
       {can.files && can.office && office.length ? <><Card style={gap}><Text style={bold()}>{$t('app.bills.office', 'For the office')}</Text><Text style={[T.small, { marginTop: 4 }]}>{$t('app.bills.office_n', '{n} chosen, {m}').replace('{n}', String(office.length)).replace('{m}', inr(office.reduce((a, x) => a + (x.amount ?? 0), 0)))}</Text>
-        <View style={[wrap, gap]}><Btn small icon="download" title="PDF" disabled={busy} onPress={() => file('pdf', true)} /><Btn small kind="ghost" icon="download" title="Excel" disabled={busy} onPress={() => file('xlsx', true)} /></View></Card><BillingDetails /></> : null}
+        <View style={[wrap, gap]}><Btn small icon="download" title="PDF" disabled={files.busy} onPress={() => file('pdf', true)} /><Btn small kind="ghost" icon="download" title="Excel" disabled={files.busy} onPress={() => file('xlsx', true)} /></View></Card><BillingDetails /></> : null}{files.note}
       <Text style={[T.small, gap, { color: C.inkSoft }]}>{$t('app.bills.note', 'This list is not a tax invoice. Each bill comes from the app or the shop. Orders of our other apps stay here for a limited time, so save the month you need.')}</Text>
     </> : null}</Screen>{toast}</View>;
 }

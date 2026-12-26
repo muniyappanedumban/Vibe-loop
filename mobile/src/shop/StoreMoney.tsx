@@ -7,6 +7,7 @@ import { online } from '../lib/api';
 import { t as $t, useSwitch } from '../lib/config';
 import { confirm } from '../lib/dialog';
 import { downloadFile } from '../lib/downloadPdf';
+import { useFiles } from '../components/useFiles';
 import { inr } from '../lib/locale';
 import { C, S, T } from '../theme/tokens';
 import { PaperFiles } from './PaperFiles';
@@ -60,12 +61,12 @@ function FeePapers({ id, show }: { id: string; show: (m: string, k?: 'err') => v
   return <Section title={$t(K + 'fee_papers', 'Invoices from LoopVib')}>{l.v.items.map(x => <Card key={x.month} style={{ marginBottom: S.sm }}><Text style={T.h3}>{x.name}</Text>{x.papers.map((d, i) => <Text key={i} style={T.small}>{[d.credit ? $t(K + 'fee_credit', 'Credit note') : $t(K + 'fee_invoice', 'Tax invoice'), d.number, inr(d.total), $t(K + 'fee_gst', 'GST {t}').replace('{t}', inr(d.tax))].filter(Boolean).join(', ')}</Text>)}<View style={{ marginTop: S.sm }}><PaperFiles path={`/shop/stores/${encodeURIComponent(id)}/fee-papers/${x.month}`} name={`loopvib-fees-${x.month}`} show={show} /></View></Card>)}</Section>;
 }
 function Reports({ id, owner }: { id: string; owner: boolean }) {
-  const { toast, show } = useToast(), { busy, run } = useRun(show); const [name, setName] = useState('store_sales'), [span, setSpan] = useState('month'), [from, setFrom] = useState(isoDay()), [to, setTo] = useState(isoDay());
-  const get = (format: 'pdf' | 'xlsx' | 'csv' | 'png') => run(async () => { if (!goodDay(from) || (span === 'dates' && (!goodDay(to) || to < from))) throw new Error($t(K + 'h_bad', 'Write the days like 2027-01-14')); show(await downloadFile(keep.reportPath(id, name, from, span, format, span === 'dates' ? to : undefined), `${name}-${from}.${format}`)); });
+  const { toast, show } = useToast(); const [name, setName] = useState('store_sales'), [span, setSpan] = useState('month'), [from, setFrom] = useState(isoDay()), [to, setTo] = useState(isoDay());
+  const files = useFiles(show), get = (format: 'pdf' | 'xlsx' | 'csv' | 'png') => files.run(async () => { if (!goodDay(from) || (span === 'dates' && (!goodDay(to) || to < from))) throw new Error($t(K + 'h_bad', 'Write the days like 2027-01-14')); return downloadFile(keep.reportPath(id, name, from, span, format, span === 'dates' ? to : undefined), `${name}-${from}.${format}`); });
   return <><Card><Text style={T.h3}>{$t(K + 'r_which', 'Which report?')}</Text><View style={[wrap, { marginTop: S.sm }]}>{REPORTS.filter(r => owner || (r !== 'plans' && r !== 'opening')).map(r => <Chip key={r} label={REPORT(r)} active={name === r} onPress={() => setName(r)} />)}</View>
     <Text style={[T.h3, { marginTop: S.lg }]}>{$t(K + 'r_when', 'For when?')}</Text><View style={[wrap, { marginTop: S.sm }]}>{['day', 'week', 'month', 'gstyear', 'dates'].map(k => <Chip key={k} label={SPAN(k)} active={span === k} onPress={() => setSpan(k)} />)}</View>
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: S.md }}><View style={{ flex: 1 }}><Field label={span === 'dates' ? $t(K + 'h_first', 'First day') : $t(K + 'r_inday', 'A day in it')} value={from} onChangeText={setFrom} maxLength={10} /></View>{span === 'dates' ? <View style={{ flex: 1 }}><Field label={$t(K + 'h_last', 'Last day')} value={to} onChangeText={setTo} maxLength={10} /></View> : null}</View>
-    <View style={[wrap, { marginTop: S.lg }]}><Btn small icon="download" title="PDF" disabled={busy} onPress={() => get('pdf')} /><Btn small kind="ghost" title="Excel" disabled={busy} onPress={() => get('xlsx')} /><Btn small kind="ghost" title="CSV" disabled={busy} onPress={() => get('csv')} /><Btn small kind="ghost" title={$t('app.shop.PaperFiles.picture', 'Picture')} disabled={busy} onPress={() => get('png')} /></View></Card><FeePapers id={id} show={show} />{toast}</>;
+    <View style={[wrap, { marginTop: S.lg }]}><Btn small icon="download" title="PDF" disabled={files.busy} onPress={() => get('pdf')} /><Btn small kind="ghost" title="Excel" disabled={files.busy} onPress={() => get('xlsx')} /><Btn small kind="ghost" title="CSV" disabled={files.busy} onPress={() => get('csv')} /><Btn small kind="ghost" title={$t('app.shop.PaperFiles.picture', 'Picture')} disabled={files.busy} onPress={() => get('png')} /></View>{files.note}</Card><FeePapers id={id} show={show} />{toast}</>;
 }
 
 // ---------------------------------------------------------------- offers
