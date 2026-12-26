@@ -202,7 +202,10 @@ def ph(w, monkeypatch):
         for i, s in was.items(): db.get(M.User, i).settings = s
         db.commit()
 def night(who):
-    with SessionLocal() as db: u = db.get(M.User, who); u.settings = {**(u.settings or {}), "quietHours": {"on": True, "from": 0, "to": 24, "days": {str(i): {"from": 0, "to": 24} for i in range(7)}}}; db.commit()
+    """Quiet hours round the hour it is now: 0 to 23 was not quiet when the test ran after 23:00, and 0 to 24 counts as none."""
+    from datetime import datetime, timedelta, timezone
+    h = (datetime.now(timezone.utc) + timedelta(minutes=330)).hour; w = {"from": (h - 2) % 24, "to": (h + 3) % 24}
+    with SessionLocal() as db: u = db.get(M.User, who); u.settings = {**(u.settings or {}), "quietHours": {"on": True, **w, "days": {str(i): w for i in range(7)}}}; db.commit()
 def again():
     """A minute later: the loop that tries letters again (it has the real clock)."""
     from app.deadletter import run_once
