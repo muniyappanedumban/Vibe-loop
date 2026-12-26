@@ -72,7 +72,7 @@ export const APP_SCREENS: string[] = [
   'RjiPlans', 'RjiRules', 'RjiSettings', 'RjiShield', 'RjiSites', 'RjiStudio', 'RjiSupport', 'RjiTasks', 'RjiTeam', 'RjiTools',
   'RjiVision', 'RjiWrite', 'Rooms', 'Saathi', 'SafeArrival', 'SafeCircle', 'SafeSearch', 'SafetyCentre', 'SafetyNumber', 'SaleSplit',
   'SaveStack', 'Saved', 'Scheduled', 'ScreenProtection', 'ScriptTogether', 'Search', 'SearchAll', 'SecretSanta', 'SecurityCenter',
-  'SendToDevices', 'SeriesView', 'ServiceStatus', 'Settings', 'SettingsBackup', 'SettingsHub', 'ShareToChat', 'SharedBoard',
+  'SendFeedback', 'SendToDevices', 'SeriesView', 'ServiceStatus', 'Settings', 'SettingsBackup', 'SettingsHub', 'ShareToChat', 'SharedBoard',
   'SharedBudget', 'SharedNotesPad', 'ShopBannerChoice', 'ShopBill', 'ShopBook', 'ShopBookingSetup', 'ShopBookings', 'ShopBrand',
   'ShopBrandChoice', 'ShopBrandList', 'ShopBrands', 'ShopCart', 'ShopCases', 'ShopCheckout', 'ShopGifts', 'ShopCompare', 'ShopCorner',
   'ShopDriverMoney', 'ShopGuides', 'ShopHelp', 'ShopHome', 'ShopHygiene', 'ShopKinds', 'ShopMine', 'ShopMyBanners', 'ShopNear', 'ShopOffers',
