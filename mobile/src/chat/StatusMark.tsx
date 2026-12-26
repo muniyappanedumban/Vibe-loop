@@ -6,7 +6,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { t as $t } from '../lib/config';
 import type { MarkStyle } from '../lib/statusMarks';
 
-const READ = '#5CE1E6';
+const READ = '#5CE1E6', SUN = '#FFB21E', LOOP = 2 * Math.PI * 5.4;
 export function StatusMark({ status, style, onBubble, dim, read, face }: { status: string; style: MarkStyle; onBubble: boolean; dim: string; read: string; face?: string }) {
   const label = status === 'read' ? $t('app.chat.StatusMark.seen', 'Seen') : status === 'delivered' ? $t('app.chat.StatusMark.delivered', 'Delivered') : $t('app.chat.StatusMark.sent', 'Sent');
   if (style === 'ticks') return <Text accessibilityLabel={`Message ${status}`} style={{ fontSize: vfs(12), fontWeight: '800', color: status === 'read' ? read : dim }}>{status === 'sent' ? '✓' : '✓✓'}</Text>;
@@ -18,6 +18,10 @@ export function StatusMark({ status, style, onBubble, dim, read, face }: { statu
     <View accessibilityLabel={label} style={{ width: 15, height: 15, borderRadius: 8, backgroundColor: '#F4B183', alignItems: 'center', justifyContent: 'center' }}>
       <Text style={{ fontSize: vfs(9), fontWeight: '800', color: '#3A1D00' }}>{(face || '•').trim().charAt(0).toUpperCase()}</Text>
     </View>);
+  // loop: our own ring. Sent = half of it, delivered = the open ring of the logo, seen = it closes round the sun
+  if (style === 'loop') return <View accessibilityLabel={label}><Svg width={14} height={14} viewBox="0 0 14 14">
+    <Circle cx={7} cy={7} r={5.4} fill="none" stroke={status === 'read' ? READ : dim} strokeWidth={status === 'read' ? 2 : 1.7} strokeLinecap="round" strokeDasharray={status === 'read' ? undefined : `${LOOP * (status === 'delivered' ? 0.76 : 0.45)} ${LOOP}`} transform="rotate(-20 7 7)" />
+    {status === 'read' ? <Circle cx={7} cy={7} r={2.3} fill={SUN} /> : status === 'delivered' ? <Circle cx={7} cy={7} r={1.7} fill={dim} /> : null}</Svg></View>;
   // rings, and face before it is read: ring = sent; ring with a dot (rings) or a filled ring (face) = delivered; filled circle with a check = read
   return (
     <View accessibilityLabel={label}><Svg width={13} height={13} viewBox="0 0 14 14">

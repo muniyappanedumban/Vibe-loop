@@ -19,7 +19,7 @@ export type HushPrefs = {
   doubleTap?: boolean; pullReply?: boolean;      // messageGestures.ts
   defaultFadeSec: number | null; bubbleTheme: string; fontSize: 's' | 'm' | 'l' | 'xl'; enterToSend: boolean;
   autoDownload: { wifi: boolean; cellular: boolean }; chatLock: boolean;
-  marks?: 'ticks' | 'rings' | 'face' | 'words' | null;   // owner 15 Dec: this person's message-status style (lib/statusMarks)
+  marks?: 'ticks' | 'rings' | 'face' | 'words' | 'loop' | null;   // owner 15 Dec: this person's message-status style (lib/statusMarks)
 };
 export const HUSH_DEFAULTS: HushPrefs = {
   typingVisible: true, privateReactions: false, photoVisibility: 'everyone', whoCanCall: 'friends', callDataSaver: false, callChat: true, callEmoji: true, callSayName: false, callEffects: true, callSummaryShare: true, hideCallAddress: false, silenceUnknown: false,

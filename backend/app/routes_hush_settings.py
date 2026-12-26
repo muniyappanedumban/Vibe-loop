@@ -91,7 +91,7 @@ class HushPatch(BaseModel):
     fontSize: Literal["s", "m", "l", "xl"] | None = None; enterToSend: bool | None = None; autoDownload: AutoDlIn | None = None
     chatLock: bool | None = None; blinkUnseen: bool | None = None; quietHours: QuietIn | None = None
     doubleTap: bool | None = None; pullReply: bool | None = None
-    marks: Literal["ticks", "rings", "face", "words"] | None = None
+    marks: Literal["ticks", "rings", "face", "words", "loop"] | None = None
     blockScreenshots: bool | None = None   # R44 item 3: only while the admin offers it (screen_protect)
 
 @router.get("/me/hush-settings")

@@ -773,7 +773,7 @@ BASE["features"].setdefault("callBackground", False); META.setdefault("callBackg
 # Owner decision 11 (12 Dec, expo-gl): beauty looks on photos (smooth skin, portrait blur, face light), baked on the phone. OFF.
 BASE["features"].setdefault("beautyFilters", False); META.setdefault("beautyFilters", ("glow", "vibeloop7", "normal", []))
 # Owner 15 Dec: three round message-status styles (our own). Master + one switch per style, all OFF; each person picks (Hush prefs "marks").
-for _k in ("msgMarks", "msgMarksRings", "msgMarksFace", "msgMarksWords"):
+for _k in ("msgMarks", "msgMarksRings", "msgMarksFace", "msgMarksWords", "msgMarksLoop"):
     BASE["features"].setdefault(_k, False); META.setdefault(_k, ("hush", "vibeloop2", "normal", ["msgMarks"] if _k != "msgMarks" else []))
 # Owner 15 Dec: tap the reactions under a message to see who reacted with what. OFF.
 BASE["features"].setdefault("chatWhoReacted", False); META.setdefault("chatWhoReacted", ("hush", "vibeloop2", "normal", []))

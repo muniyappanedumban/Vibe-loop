@@ -26638,5 +26638,6 @@
   "app.components.ShareSheet.copied": "Copied",
   "app.components.ShareSheet.not_copied": "Could not copy",
   "app.components.ShareSheet.copy_first": "Copied first, then you paste it there",
-  "app.components.ShareSheet.other": "More apps"
+  "app.components.ShareSheet.other": "More apps",
+  "app.engines.AllPages.title": "All of LoopVib"
 }
