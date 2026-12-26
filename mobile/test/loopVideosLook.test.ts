@@ -22,5 +22,5 @@ test('RAJI chat: the ring, one sentence and pills only with the look on; nothing
   const hero = src('src/components/RajiHero.tsx'), chat = src('src/screens/RjiAi.tsx'), mark = src('src/components/BrandMark.tsx');
   assert.match(hero, /loop = useSwitch\('loopLook'\)/); assert.match(hero, /if \(loop\) return[\s\S]*BrandRing[\s\S]*asks\.map[\s\S]*if \(compact\) return/);
   assert.match(hero, /\$\{title\}\. \$\{sub\}/); assert.match(mark, /line = '#fff'/);   // everywhere else the ring stays white
-  assert.match(chat, /<Care \/>/);      // the line itself and its switch: rajiCare.test.ts
+  assert.match(chat, /<Care \/>/);      // the line itself and its switch: rajiCareLine.test.ts
 });
