@@ -48,7 +48,7 @@ words($t);
 type Check = { id: string; asker: U; target: U; answer: 'ok' | 'not_now' | 'need_help' | null; note: string; answeredAt: number | null; at: number; mine: boolean; forMe: boolean; alerted: number; sent?: number | null; nobodyTold?: boolean };
 type Silent = { friends: U[]; helpers: U[]; incoming: Check[]; sent: Check[]; alerts: Check[]; leftToday: number; maxHelpers: number };
 const ANS: Record<string, { label: string; color: string }> = { ok: { label: 'I’m ok', color: C.money }, not_now: { label: 'Not now', color: '#C9A400' }, need_help: { label: 'Need help', color: '#E5484D' } };
-export function SilentCheck() {
+export function SilentCheck({ navigation }: any) {
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<Silent>('/addons/b17/silent'); const { busy, act } = useAct(reload, show);
   const [note, setNote] = useState<Record<string, string>>({}); const [editHelpers, setEditHelpers] = useState<string[] | null>(null);
   // A call for help is asked about again as long as the page is open: how far it was sent changes; a failed question changes nothing.
@@ -64,6 +64,9 @@ export function SilentCheck() {
       {d.alerts.length ? <Section title={$t("app.screens.extras.B17.someone_needs_you", "Someone needs you")}>{d.alerts.map(a => <Card key={a.id} style={{ marginBottom: S.sm, borderColor: '#E5484D', borderWidth: 1 }}>
         <Text style={T.h3}>{a.target?.name ?? 'A friend'} {$t("app.screens.extras.B17.asked_for_help", "asked for help")}</Text>
         <Text style={[T.small, { marginTop: 4 }]}>{a.note ? `“${a.note}” · ` : ''}{a.answeredAt ? ago(a.answeredAt) : ''}</Text>
+        {a.target ? <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginTop: S.sm }}>
+          <Btn small icon="phone" title={$t('app.screens.extras.B17.call_them', 'Call')} onPress={() => navigation.navigate('Call', { peer: a.target, media: 'audio' })} />
+          {a.asker?.id === a.target.id ? <Btn small kind="ghost" title={$t('app.screens.LoopLive.im_coming', 'I’m coming')} disabled={busy} onPress={() => act('POST', `/safe-circle/${a.id}/answer`, { status: 'coming' }, $t('app.screens.extras.B17.told_them', 'They know you are coming'))} /> : null}</View> : null}
       </Card>)}</Section> : null}
       <Section title={$t("app.screens.extras.B17.checks_for_you", "Checks for you")}>
         {!d.incoming.length ? <Card><Empty text="No one has checked on you lately." /></Card> : d.incoming.map(c => <Card key={c.id} style={{ marginBottom: S.sm }}>
