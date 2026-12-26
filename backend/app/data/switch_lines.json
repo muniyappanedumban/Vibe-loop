@@ -5831,6 +5831,10 @@
     "name": "Search by meaning",
     "line": "Glow post results ordered by what the words mean, using a free model on our own server. Off as shipped."
   },
+  "answerSorter": {
+    "name": "Second look at search answers",
+    "line": "Reads the first ten posts of a search once more and puts the best first. Needs its files on our own server. Off as shipped."
+  },
   "teenQuiet": {
     "name": "Teen quiet hours",
     "line": "At night, under-18s get no new 1:1 messages from people who are not mutual followers."

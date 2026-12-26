@@ -15,7 +15,7 @@ SHORT = frozenset("rs dr mr mrs ms no nos st prof smt sri shri vs रु रू 
 def voices() -> list[dict]:
     d = os.environ.get("PIPER_VOICES") or ""
     if not (local_ai.piper_bin() and d and os.path.isdir(d)): return []
-    out = [(m[1], m[2], f[:-5]) for f in os.listdir(d) if (m := re.fullmatch(r"([a-z]{2,3})(?:-([A-Za-z0-9]{1,20}))?\.onnx", f)) and m[1] in local_ai.CODES]
+    out = [(m[1], m[2], f[:-5]) for f in os.listdir(d) if (m := re.fullmatch(r"([a-z]{2,3})(?:-([A-Za-z0-9]{1,20}))?\.onnx", f)) and m[1] in local_ai.CODES and local_ai.allowed(os.path.join(d, f))]
     return [{"id": i, "lang": l, "name": n or ""} for l, n, i in sorted(out, key=lambda x: (local_ai.CODES.index(x[0]), x[1] or ""))]
 
 

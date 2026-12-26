@@ -172,7 +172,7 @@ def _srt(script: str, sec: int) -> str:
 def _clone_there(cfg: dict) -> bool:
     """Can a person's own voice be made at all: a program on this server, or the place staff filled for it (own_places.voiceOwnPlace)."""
     from . import own_places, rji_avatar
-    return bool(cfg.get("voiceClone") and rji_avatar.present(cfg, "voiceClone") or own_places.place("voice"))
+    return bool(cfg.get("voiceClone") and rji_avatar.usable(cfg, "voiceClone") or own_places.place("voice"))
 
 def _clone_wav(db: Session, owner: M.User, j: dict, cfg: dict, out_wav: str) -> str | None:
     """The person's cloned voice, only when: admin voiceClone on, engine really installed, and the person left a consent sample they marked OK to clone."""
@@ -183,7 +183,7 @@ def _clone_wav(db: Session, owner: M.User, j: dict, cfg: dict, out_wav: str) -> 
     if not v.get("cloneOk") or not v.get("url"): return None
     ref = next((p for ext in (".wav", ".m4a", ".mp3", ".ogg") if (p := path_of(v["url"] + ext)) and os.path.exists(p)), path_of(v["url"]))
     if not ref or not os.path.exists(ref): return None
-    if not (cfg.get("voiceClone") and rji_avatar.present(cfg, "voiceClone")):
+    if not (cfg.get("voiceClone") and rji_avatar.usable(cfg, "voiceClone")):
         from . import own_places
         db.commit(); return own_places.own_voice(ref, v.get("cloneConsent") or v.get("consent") or "", j["script"], j["lang"], out_wav)
     return rji_avatar.clone_voice(cfg, ref, j["script"], j["lang"], out_wav)     # raises engine_waiting if it can't
@@ -297,7 +297,7 @@ def _try(db: Session, r: M.KV) -> None:
         voice = "cloned" if cloned else ("piper" if wav else "none")
         # video: lip-sync the face when the engine is really installed and switched on, else the honest slow-zoom clip
         lipped = False
-        if cfg.get("lipSync") and rji_avatar.present(cfg, "lipSync"):
+        if cfg.get("lipSync") and rji_avatar.usable(cfg, "lipSync"):
             if not wav: raise RuntimeError("engine_waiting: lip-sync needs a voice track; no voice for this language is installed")
             rji_avatar.lipsync(cfg, photo, wav, out); lipped = True           # raises engine_waiting if it can't
         else:
@@ -395,7 +395,7 @@ def capabilities(u: M.User = Depends(current_user), db: Session = Depends(get_db
     cap = _cap(db, u, g["tier"])
     used = db.get(M.KV, {"ns": NS, "key": _month_key(u.id)})
     smp = db.get(M.KV, {"ns": NS, "key": f"voicesample:{u.id}"})
-    lip_live = bool(cfg["lipSync"]) and rji_avatar.present(cfg, "lipSync"); clone_live = _clone_there(cfg)
+    lip_live = bool(cfg["lipSync"]) and rji_avatar.usable(cfg, "lipSync"); clone_live = _clone_there(cfg)
     return {"tier": g["tier"], "clipsPerMonth": cap, "usedThisMonth": int(((used.value if used else {}) or {}).get("n") or 0), "maxSec": cfg["maxSec"], "renderer": "ffmpeg" if FFMPEG else "waiting",
             "voices": [k for k in LANGS if local_ai.can_speak(k)], "lipSync": lip_live, "voiceClone": clone_live, "textToVideo": bool(cfg.get("textToVideo")) and rji_avatar.present(cfg, "textToVideo"), "textVideoMaxSec": cfg.get("textVideoMaxSec"), "hasVoiceSample": bool(smp), "cloneAllowed": bool((smp.value if smp else {} or {}).get("cloneOk")),
             "limits": ["Your own photo or a character you made; never another person.",
@@ -411,7 +411,7 @@ class CfgIn(BaseModel):
 def _engine_status(cfg: dict) -> dict:
     from . import rji_avatar
     out = {}
-    for name, cls in (("lipSync", "Wav2Lip/SadTalker class"), ("voiceClone", "XTTS/OpenVoice class"), ("textToVideo", "open text-to-video class"), ("textToImage", "open text-to-picture class"), ("people3d", "Blender 4.5, for the staff's 3D workshop")):
+    for name, cls in (("lipSync", "none may be used yet, see its licence"), ("voiceClone", "OpenVoice class"), ("textToVideo", "open text-to-video class"), ("textToImage", "open text-to-picture class"), ("people3d", "Blender 4.5, for the staff's 3D workshop")):
         e = (cfg.get("engines") or {}).get(name) or {}
         out[name] = (f"installed: {e.get('bin')}" if rji_avatar.present(cfg, name) else (f"registered but files missing ({e.get('bin')})" if e.get("bin") else f"none installed ({cls}: owner's yes needed)"))
     return out
@@ -419,12 +419,12 @@ def _engine_status(cfg: dict) -> dict:
 @router.get("/admin/rji/studio")
 def admin_get(db: Session = Depends(get_db), _=Depends(perm("config"))):
     from .render import FFMPEG
-    from . import local_ai
+    from . import local_ai, rji_avatar
     cfg = config(db)
     n = {s: 0 for s in ("queued", "running", "done", "failed", "engine_waiting")}
     for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.like("studio:%"))): n[(r.value or {}).get("status", "queued")] = n.get((r.value or {}).get("status", "queued"), 0) + 1
     return {**{k: v for k, v in cfg.items() if k != "engines"}, "renderer": "ffmpeg" if FFMPEG else "waiting", "piper": bool(local_ai.piper_bin()), "voices": [k for k in LANGS if local_ai.can_speak(k)], "jobs": n,
-            "engines": _engine_status(cfg), "enginePaths": {k: {"bin": (e or {}).get("bin"), "model": (e or {}).get("model")} for k, e in (cfg.get("engines") or {}).items()}}
+            "engines": _engine_status(cfg), "licences": rji_avatar.LICENCES, "voiceFiles": local_ai.voice_files(), "enginePaths": {k: {"bin": (e or {}).get("bin"), "model": (e or {}).get("model")} for k, e in (cfg.get("engines") or {}).items()}}
 
 @router.put("/admin/rji/studio")
 def admin_put(b: CfgIn, db: Session = Depends(get_db), staff=Depends(perm("config"))):
@@ -435,6 +435,7 @@ def admin_put(b: CfgIn, db: Session = Depends(get_db), staff=Depends(perm("confi
             if not (rji_avatar.allowed_path(eng.bin) and rji_avatar.allowed_path(eng.model)): raise HTTPException(422, "An engine must be inside the server's engines folder (RJI_ENGINES_DIR)")
             v["engines"][name] = {"bin": eng.bin, "model": eng.model}       # register the owner's installed paths
     for name, want in (("lipSync", b.lipSync), ("voiceClone", b.voiceClone), ("textToVideo", b.textToVideo), ("textToImage", b.textToImage)):
+        if want and not rji_avatar.may_use(name): lic = rji_avatar.LICENCES[name]; raise HTTPException(409, f"This can’t be turned on: {lic['program']} may not be used by a business. {lic['licence']}.")
         if want and not rji_avatar.present(v, name):
             raise HTTPException(409, f"{dict(lipSync='Lip-sync', voiceClone='Voice clone', textToVideo='Text to video', textToImage='Pictures from words')[name]} can’t be turned on yet: no engine is installed on the server. Put the program and its model there first, then fill in both paths here.")
     for k in ("maxSec", "lipSync", "voiceClone", "textToVideo", "textToImage", "device", "textVideoMaxSec", "perDayAll"):

@@ -10,7 +10,8 @@ self-hosted, nothing sent to an outside company.
 The 22 scheduled languages of India and English. The engine is ours (owner, 4 Dec: no paid service, no new package); a language it lacks
 gets an honest 422, a missing engine 503, a slow one 503 with Retry-After. limits.translatePerDay counts every translation of a person.
 
-Piper: PIPER_BIN (default `piper` on PATH) + PIPER_VOICES, a folder of `<lang>.onnx` voices (e.g. en.onnx, hi.onnx).
+Piper: PIPER_BIN (default `piper` on PATH) + PIPER_VOICES, a folder of `<lang>.onnx` voices (e.g. en.onnx, hi.onnx), each with its own `<lang>.onnx.json` beside it: it names the data set, and a voice whose
+licence does not allow business use is refused by that name (rji_avatar.VOICES).
 A second speaker (features.secondVoice, OFF; page 99, M10): Kokoro 82M, code and voices Apache 2.0, for English and Hindi. KOKORO_BIN is a small start file on the server that runs
 `python -m kokoro "$@"`; it needs that package, its voices kept on the server, about 1.2 GB of memory while it speaks, and espeak-ng (GPL, a program of its own) for Hindi. Without it: Piper.
 LibreTranslate: LIBRETRANSLATE_URL, an internal URL of the self-hosted container (default unset = off). Speech is
@@ -46,7 +47,16 @@ def piper_bin() -> str | None: return os.environ.get("PIPER_BIN") or shutil.whic
 def voice(lang: str) -> str | None:
     from .storage import inside
     d = os.environ.get("PIPER_VOICES"); p = inside(d, f"{lang}.onnx") if d and lang in CODES else None
-    return p if p and os.path.isfile(p) else None
+    return p if p and os.path.isfile(p) and allowed(p) else None
+def allowed(path: str) -> bool:
+    """Not a voice whose licence forbids business use, or isn't settled (rji_avatar.VOICES), whatever name its file was given."""
+    from .rji_avatar import voice_facts
+    return voice_facts(path)["used"]
+def voice_files() -> list[dict]:
+    """For staff: every voice in the folder, whose it is and whether it is used."""
+    from .rji_avatar import voice_facts
+    d = os.environ.get("PIPER_VOICES") or ""
+    return [{"file": f, **voice_facts(os.path.join(d, f))} for f in sorted(os.listdir(d)) if f.endswith(".onnx")] if d and os.path.isdir(d) else []
 @contextlib.contextmanager
 def _alone(sec: float):
     """The second speaker takes over a gigabyte: one at a time over all workers of this server. False: somebody else has it."""
@@ -114,7 +124,7 @@ class SayIn(BaseModel):
 def capabilities():
     """What this server can do, so the app shows only working buttons."""
     d = os.environ.get("PIPER_VOICES") or ""
-    voices = sorted(f[:-5] for f in os.listdir(d) if f.endswith(".onnx")) if d and os.path.isdir(d) else []
+    voices = sorted(f[:-5] for f in os.listdir(d) if f.endswith(".onnx") and allowed(os.path.join(d, f))) if d and os.path.isdir(d) else []
     voices = sorted({*(voices if piper_bin() else []), *(c for c in CODES if can_speak(c) and not voice(c))})
     return {"speak": bool(voices), "voices": voices, "second": sorted(SECOND) if second_bin() else [], "translate": bool(lt_url())}
 
