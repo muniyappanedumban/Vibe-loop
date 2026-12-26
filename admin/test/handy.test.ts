@@ -17,6 +17,9 @@ test('the answers for staff hold with any input', () => {
 });
 const KNOWN: [string, Record<string, unknown>, RegExp][] = [
   ['fast-weakest-link', { a: 'A 99, B 99' }, /98\.01%/], ['admin-same-case-same-answer', { a: 'h h; k k; h h; k k' }, /They agree/], ['video-even-loudness', { a: '-14' }, /All play at -14/], ['safe-look-alike-names', { a: 'loopvib', b: 'priya.k' }, /different name/],
+  ['video-flash-guard', { a: '10 90 10 90 10 90 10 90 ' + '50 '.repeat(190), f: 10 }, /^4 flashes .*Over 3/], ['video-flash-guard', { a: '10 90 10 90', f: 10 }, /Not over 3/], ['admin-what-a-switch-costs', { a: 'Search 40000 .4' }, /^₹480 a month/],
+  ['raji-smallest-helper', { x: 'Sometimes I feel sad after 3 exercises', b: 90 }, /by itself/], ['raji-smallest-helper', { x: 'What time is it' }, /Fixed rule/], ['safe-look-alike-names', { a: '777', b: '888' }, /different name/],
+  ['web-lost-link-walker', { a: '/shop/, /contact#map, https://example.com/x', b: '/shop, /contact' }, /Every link works/], ['web-right-language-first', { a: 'ta; q=0, hi; q=0.5', b: 'ta, hi' }, /^Hindi/], ['move-whose-turn-to-earn', { a: 'Ravi 1,640 5; Meena 300 4' }, /^Meena/],
 ];
 test('answers for staff that are known', () => {
   for (const [id, v, re] of KNOWN) { const x = byId.get(id)!; const o = answer(x, { ...first(x), ...v }); assert.match([o.big, o.sub, (o.l ?? []).join('; ')].join(' | '), re, id); }

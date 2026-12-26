@@ -26,6 +26,7 @@ import { useSimple } from '../lib/simple';
 import { isOwn, useOwn, useOwnWord } from '../lib/own';
 import { useSkyline } from '../theme/skylineHooks';
 import { Icon } from './Icon';
+import { PrintOr } from '../engines/LoopPrint';
 
 const abs = (u?: string | null) => showUrl(u);
 const fmt = (n?: number) => (n === undefined ? '–' : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${Math.round(n / 1e3)}K` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : String(n));
@@ -55,11 +56,12 @@ export function ProfileHero({ user, top, tag, onStat, onMutuals, onAvatar, paral
   const own = useOwn(), ownWord = useOwnWord();      // our own names for the numbers (ownNames, OFF)
   const stats = [{ label: simple || own ? 'Posts' : 'Drops', value: fmt(user.posts) }, { label: own ? ownWord('supporters', 'Followers') : 'Followers', value: fmt(user.followers) }, { label: own ? ownWord('picks', 'Following').replace(/^My (.)/, (_, c) => c.toUpperCase()) : 'Following', value: fmt(user.following) }].slice(0, user.numbers === false ? 1 : 3);
   const sky = useSkyline('glow'); const c = sky?.c;      // R190 Skyline choice 1 (cover with left avatar); null while the skyline switch is OFF: today's header
+  const plain = <LinearGradient colors={(paint ?? c?.gradient ?? VIVID) as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />, ground = paint ? plain : <PrintOr who={user.handle ?? ''}>{plain}</PrintOr>;      // loopPrint (OFF): the pattern of the @name; a look the person chose stays
   return (
     <View>
       <View style={[st.cover, lc ? { height: undefined, aspectRatio: 3 } : null, look?.cover, c && { ...(lc ? { aspectRatio: 3 } : { height: ours ? 232 : 120 }), borderBottomLeftRadius: 0, borderBottomRightRadius: 0, backgroundColor: c.accent }]} accessibilityLabel={video ? 'Profile video' : cover ? 'Cover photo' : undefined}>
-        {parallax ? <Mo motionKey="glow.r72_profile_creator_header_parallax" style={StyleSheet.absoluteFill}><Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateY: parallax.interpolate({ inputRange: [-200, 0, 400], outputRange: [-100, 0, 200], extrapolate: 'clamp' }) }, { scale: parallax.interpolate({ inputRange: [-200, 0], outputRange: [1.4, 1], extrapolate: 'clamp' }) }] }]}>{video ? <CoverVideo uri={video} /> : cover ? <Settle motionKey="glow.cover_photo" style={StyleSheet.absoluteFill}><Image source={{ uri: cover }} style={StyleSheet.absoluteFill} resizeMode="cover" onError={() => setBadCover(cover)} /></Settle> : <LinearGradient colors={(paint ?? c?.gradient ?? VIVID) as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}</Animated.View></Mo> : null}
-        {parallax ? null : video ? <CoverVideo uri={video} /> : cover ? <Settle motionKey="glow.cover_photo" style={StyleSheet.absoluteFill}><Image source={{ uri: cover }} style={StyleSheet.absoluteFill} resizeMode="cover" onError={() => setBadCover(cover)} /></Settle> : <LinearGradient colors={(paint ?? c?.gradient ?? VIVID) as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}
+        {parallax ? <Mo motionKey="glow.r72_profile_creator_header_parallax" style={StyleSheet.absoluteFill}><Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateY: parallax.interpolate({ inputRange: [-200, 0, 400], outputRange: [-100, 0, 200], extrapolate: 'clamp' }) }, { scale: parallax.interpolate({ inputRange: [-200, 0], outputRange: [1.4, 1], extrapolate: 'clamp' }) }] }]}>{video ? <CoverVideo uri={video} /> : cover ? <Settle motionKey="glow.cover_photo" style={StyleSheet.absoluteFill}><Image source={{ uri: cover }} style={StyleSheet.absoluteFill} resizeMode="cover" onError={() => setBadCover(cover)} /></Settle> : ground}</Animated.View></Mo> : null}
+        {parallax ? null : video ? <CoverVideo uri={video} /> : cover ? <Settle motionKey="glow.cover_photo" style={StyleSheet.absoluteFill}><Image source={{ uri: cover }} style={StyleSheet.absoluteFill} resizeMode="cover" onError={() => setBadCover(cover)} /></Settle> : ground}
         <LinearGradient colors={['rgba(0,0,0,0.25)', 'rgba(0,0,0,0)']} style={[StyleSheet.absoluteFill, { height: 80 }]} pointerEvents="none" />
         {video ? <View style={st.vBadge}><Text style={st.vBadgeT}>Profile video</Text></View> : null}
         <View style={st.topRow}>{top}</View>
