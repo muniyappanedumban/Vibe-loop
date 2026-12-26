@@ -28,6 +28,7 @@ import { RingSetup, ReadAloudRow, useRingOn } from './Ring';
 import { Pic, guidesFirst, photosUp } from './storeKit';
 import { sharing, useLiftWork, wakeLift } from '../lift/driveNow';
 import { here, loadJobs, useDrive, wake } from './driveNow';
+import { date, clockTime } from '../lib/locale';
 
 const K = 'app.shop.Driver.';
 export const useDriverOn = () => useConfig(x => (x.cfg.features as any).shop === true && (x.cfg.features as any).shopDrivers === true);
@@ -39,8 +40,8 @@ const useMapOn = () => useConfig(x => (x.cfg.features as any).shopLiveMap === tr
 const useAids = () => useConfig(x => (x.cfg.features as any).driverAids === true);
 const ALOUD = 'vibeloop.drive.aloud';
 const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><Text style={T.small}>{$t(K + 'off', "This isn't available yet.")}</Text></Screen>;
-const day = (t: number) => new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
-const time = (t: number) => new Date(t).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+const day = (t: number) => date(new Date(t), { day: 'numeric', month: 'short', year: 'numeric' });
+const time = (t: number) => clockTime(new Date(t));
 const gap = { marginBottom: S.sm } as const, wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: S.xs } as const;
 const say = (e: any) => (typeof e?.message === 'string' ? e.message : $t(K + 'failed', "That didn't work. Try again."));
 
@@ -213,7 +214,7 @@ export function DriverDay({ navigation }: any) {
   const add = async () => { const p = rupees(sum); if (!p) return show($t(K + 'sum_bad', 'Type an amount, for example 250.'), 'err'); if (busy) return; setBusy(true); try { await call('POST', '/me/driver/cost', { what, paise: p }); setSum(''); load(); } catch (e) { show(say(e), 'err'); } finally { setBusy(false); } };
   const spent = (d?.costs ?? []).reduce((a, c) => a + c.paise, 0);
   return <Screen><Header title={$t(K + 'day_title', "Day's money")} sub={back ? day(at) : $t(K + 'today', 'Today')} />
-    <View style={[wrap, gap]}>{[0, 1, 2, 3, 4, 5, 6].map(b => <Chip key={b} label={b === 0 ? $t(K + 'today', 'Today') : new Date(Date.now() - b * 86_400_000).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', timeZone: 'Asia/Kolkata' })} active={back === b} onPress={() => setBack(b)} />)}</View>
+    <View style={[wrap, gap]}>{[0, 1, 2, 3, 4, 5, 6].map(b => <Chip key={b} label={b === 0 ? $t(K + 'today', 'Today') : date(new Date(Date.now() - b * 86_400_000), { weekday: 'short', day: 'numeric' })} active={back === b} onPress={() => setBack(b)} />)}</View>
     {!d ? <LoadState loading={!err} err={err} onRetry={load} /> : <>
       {d.more ? <MyDay m={d.more} today={back === 0} show={show} again={load} navigation={navigation} /> : null}
       <Card style={gap}>{WORKS.filter(([k]) => d.trips[k]).map(([k, name]) => <Row key={k} icon={k === 'stores' ? 'shop' : k === 'rides' ? 'user' : 'layers'} title={$t(K + 'work_' + k, name)} right={<Text style={T.h3}>{d.trips[k]}</Text>} />)}
