@@ -14,4 +14,5 @@ Full detail: [RELIABILITY_AND_DISASTER_RECOVERY.md](../RELIABILITY_AND_DISASTER_
 | Photos and videos (production) | One copy in S3, no old versions: a file deleted by mistake is gone | OWNER DECISION |
 | Photos and videos (staging) | Not backed up | MISSING |
 | Keys of `.env` (production) | Secrets Manager and the owner's private keys folder; in no backup | Written in the README, not checked |
+| Is each key kept outside the server too? | Admin, System health, "Keys of the backups" (`backupKeyCheck`, OFF): the owner notes the day for `MASTER_KEY`, the server's `.env` and the key of the second copy; due again after 180 days. No key is ever typed or shown | Built, waits for the owner |
 | After a restore | `python -m app.after_restore` erases again who was erased since, and stops what went out already; background jobs wait for it | Built, tests queued |
