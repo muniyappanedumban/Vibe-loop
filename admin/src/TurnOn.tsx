@@ -1,6 +1,6 @@
 /* A part of a page that is switched off, with its switch in the same place. One press turns it on, together with what it needs (backend turn_on.py).
    No question is asked. What comes on with it is written beside the switch before it is pressed. */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { KIT } from './App';
 import { type ApiError, ApprovalPending, SWITCHED_OFF, api, loadError, useApi } from './api';
 import { noted } from './noted';
@@ -57,9 +57,12 @@ export function Quiet({ r, title }: { r: { error: string | null; off?: string | 
 export function SwitchHere({ k }: { k: string | string[] }) {
   return <div className="switchhere">{(Array.isArray(k) ? k : [k]).map(x => <OneSwitch key={x} k={x} />)}</div>;
 }
+const FLIPPED = 'vl-switch-flipped';
 function OneSwitch({ k }: { k: string }) {
   const look = useApi<Look>(`/admin/turn-on/${encodeURIComponent(k)}`);
-  return look.data ? <SwitchRow d={look.data} reload={look.reload} /> : null;
+  const again = useRef(look.reload); again.current = look.reload;      // switching on one also switches on what it needs: every row of the page asks again, so none shows an old state
+  useEffect(() => { const f = () => again.current(); addEventListener(FLIPPED, f); return () => removeEventListener(FLIPPED, f); }, []);
+  return look.data ? <SwitchRow d={look.data} reload={() => dispatchEvent(new Event(FLIPPED))} /> : null;
 }
 /** One switch whose state is already loaded. */
 export function SwitchRow({ d, reload }: { d: Look; reload: () => void }) {
