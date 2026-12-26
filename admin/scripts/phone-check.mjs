@@ -72,7 +72,7 @@ for (const lookName of LOOKS) for (const mode of MODES) await Promise.all([0, 1]
   const settle = async () => { let was = -1; for (let i = 0; i < 100; i++) { await p.waitForTimeout(250); const now = await p.evaluate(() => { const t = document.querySelector('.content')?.innerText ?? ''; return /Loading/.test(t) ? -2 : t.length; }); if (now > 0 && now === was) return; was = now; } };
   await p.goto(W + '/#/dashboard'); await settle();
   for (const key of PAGES.filter((_, i) => i % 2 === part)) {
-    on = `${key} ${lookName}${mode === 'full' ? '' : ' ' + mode}`; await p.setViewportSize({ width: 360, height: 780 }); cut = mode === 'broken';
+    on = `${key} ${lookName}${mode === 'full' ? '' : ' ' + mode}`; await p.setViewportSize({ width: 360, height: 780 }); if (mode === 'broken' && key === 'dashboard') { await p.evaluate(() => { location.hash = '#/audit'; }); await settle(); }      /* it is the page we start on: leave it first */ cut = mode === 'broken';
     await p.evaluate(h => { location.hash = h; }, '#/' + key); await p.waitForTimeout(150); await settle();
     const tabs = mode === 'broken' ? 0 : await p.locator('.content .tabs[role=tablist]').first().locator('[role=tab]').count().catch(() => 0), only = key.includes('?');
     for (let t = 0; t < Math.max(1, only ? 1 : tabs); t++) {

@@ -883,7 +883,7 @@ html[data-compact="1"] .grid { gap: 12px; }
 @media (max-width: 640px) {
   .navrow { flex-wrap: wrap; } .navrow .grow { flex: 1 1 calc(100% - 90px); } .navrow .grow input { max-width: none; } .navrow .grow + .iconbtn { margin-left: auto; }
   .content :is(p, .card) > label:has(> select) { width: 100%; }
-  .content .row > input[style*="flex: 1"] { flex-basis: min(180px, 100%) !important; }      /* a reason was 9px wide beside a long button */
+  .content .row > input:is(.grow, [style*="flex: 1"]) { flex-basis: min(180px, 100%) !important; }      /* a reason was 9px wide beside a long button */
   .content .cmd-row { flex-wrap: wrap; } .content .cmd-row > * { min-width: 0; overflow-wrap: anywhere; }      /* Chat moods and effects */
   .content .row > label:has(> select) { flex: 1 1 max-content; max-width: 100%; }      /* two filters beside each other only where both show their words */
   .easytop__card small { display: block; } .sures small { white-space: normal; }      /* there is room below: a line is not cut */
