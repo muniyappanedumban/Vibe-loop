@@ -14,6 +14,7 @@ import { t as $t, useConfig } from '../../lib/config';
 import { uploadMedia } from '../../lib/uploads';
 import { paiseOf } from '../../lib/chatToolRules';
 import { orderWord, repliesFor, rupeesOf } from '../../lib/bizShopRules';
+import { SendItem } from '../ChatParts';
 
 const useOn = (k: string) => useConfig(x => (x.cfg.features as any)[k] === true);
 const failed = (e: any) => e?.message ?? $t('app.chat.BizShopKeep.failed', 'That didn’t work. Try again.');
@@ -130,7 +131,7 @@ function BizQuote({ cid, onClose }: { cid: string; onClose: () => void }) {
 }
 /** Above the typing box of a 1:1 chat. A customer: the shop, a booking, messages to its customers. A business: its labels, and saved replies after "/". */
 export function BizBar({ convId, group, draft, setDraft, navigation }: { convId: string; group?: boolean; draft: string; setDraft: (t: string) => void; navigation: any }) {
-  const on = [useOn('bizCatalog'), useOn('bizBooking'), useOn('bizLabels'), useOn('bizReplies'), useOn('bizBroadcast'), useOn('bizPay'), useOn('bizQuotes')].some(Boolean) && !group; const [ask, setAsk] = useState(false); const plans = useOn('bizMessagePlan'); const quotes = useOn('bizQuotes'); const [quote, setQuote] = useState(false);
+  const on = [useOn('bizCatalog'), useOn('bizBooking'), useOn('bizLabels'), useOn('bizReplies'), useOn('bizBroadcast'), useOn('bizPay'), useOn('bizQuotes')].some(Boolean) && !group; const [ask, setAsk] = useState(false); const plans = useOn('bizMessagePlan'); const quotes = useOn('bizQuotes'); const [quote, setQuote] = useState(false); const items = useOn('bizCatalog'); const [item, setItem] = useState(false);
   const payNow = usePayShown('shop'); const [d, setD] = useState<InChat | null>(null); const [pick, setPick] = useState(false); const [err, setErr] = useState('');
   const load = useCallback(() => call<InChat>('GET', `/conv/${convId}/business`).then(setD).catch(() => setD(null)), [convId]);
   useEffect(() => { if (on) load(); else setD(null); return navigation?.addListener?.('focus', () => { if (on) load(); }); }, [on, load, navigation]);
@@ -149,8 +150,10 @@ export function BizBar({ convId, group, draft, setDraft, navigation }: { convId:
       {mine?.labels.length ? <CChip label={$t('app.chat.BizBar.label', 'Label')} onPress={() => setPick(v => !v)} /> : null}
       {mine?.pay && payNow ? <CChip label={$t('app.chat.BizBar.ask_pay', 'Ask for payment')} active={ask} onPress={() => setAsk(v => !v)} /> : null}
       {mine && quotes ? <CChip label={$t('app.chat.BizBar.quote', 'Send a quotation')} active={quote} onPress={() => setQuote(v => !v)} /> : null}
+      {mine && items ? <CChip label={$t('app.chat.ChatParts.send_item', 'Send an item')} active={item} onPress={() => setItem(v => !v)} /> : null}
     </ScrollView>
     {quote && mine && quotes ? <BizQuote cid={convId} onClose={() => setQuote(false)} /> : null}
+    {item && mine && items ? <SendItem cid={convId} onClose={() => setItem(false)} show={m => setErr(m)} /> : null}
     {ask && mine?.pay && payNow ? <BizAskPay cid={convId} onClose={() => setAsk(false)} /> : null}
     {pick && mine ? <CCard style={{ marginTop: S.sm }}>{mine.labels.map(l => <CToggleRow key={l.id} label={l.name} value={mine.picked.includes(l.id)} onChange={v => put(`/conv/${convId}/biz-labels`, { labels: v ? [...mine.picked, l.id] : mine.picked.filter(x => x !== l.id) })} />)}</CCard> : null}
     {err ? <Text style={ct.small}>{err}</Text> : null}</View>;
