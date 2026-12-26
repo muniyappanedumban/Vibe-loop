@@ -39,11 +39,24 @@ def balance(db: Session, uid: str) -> int:
     return max(0, db.scalar(select(func.coalesce(func.sum(T.points), 0)).where(T.user_id == uid, or_(T.ends_at.is_(None), T.ends_at > now))) or 0)
 
 
+def take(db: Session, uid: str, name: str, n: int, key: str) -> None:
+    """Points that are used leave with the day they would have ended, the soonest first: a used point that never ends would go on eating new points. The caller holds the person's row."""
+    T = S.ShopPointLine; now = M.now_ms(); left = n; k = 0
+    rows = db.execute(select(T.ends_at, func.sum(T.points)).where(T.user_id == uid, or_(T.ends_at.is_(None), T.ends_at > now)).group_by(T.ends_at).order_by(T.ends_at.asc().nulls_last())).all()
+    debt = -sum(min(0, int(p)) for _, p in rows)      # lines from before this rule: their minus is paid from the soonest points first
+    for end, have in rows:
+        have = int(have); pay = min(debt, max(0, have)); debt -= pay; use = min(left, max(0, have - pay))
+        if use: db.add(T(user_id=uid, name=name, points=-use, key=key + (f":{k}" if k else ""), ends_at=end, at=now)); left -= use; k += 1
+    if left: raise HTTPException(409, "You don't have that many points")
+
+
 def on_move(db: Session, o, p, frm: str, to: str) -> None:
     if to != "delivered": return
     u = db.get(M.User, o.buyer_id); s = db.get(S.ShopStore, p.store_id)
     if not u or not opted(s) or not _on(db, u): return
     r = rules(db); n = min(int(r["cap"]), (p.total or 0) // 10_000 * int(r["per100"]))
+    from .shop_rewards import boosted
+    n = boosted(db, u, "order", s.state_code, s.district, n)      # a plan, a campaign, the chosen places (moreRewards, OFF: as it is)
     if n <= 0: return
     from .kvutil import insert_once
     insert_once(db, S.ShopPointLine, user_id=u.id, name=s.name[:80], points=n, key=f"earn:{p.id}", ends_at=M.now_ms() + int(r["days"]) * DAY, at=M.now_ms())
@@ -83,11 +96,12 @@ def spend(b: SpendIn, u: M.User = Depends(current_user), db: Session = Depends(g
     if not opted(s) or s.state != "open": raise HTTPException(404, "This store doesn't take points")
     db.get(M.User, u.id, with_for_update=True)      # one spend at a time for this person
     if balance(db, u.id) < b.points: raise HTTPException(409, "You don't have that many points")
+    from .shop_rewards import may_use; may_use(db, u, b.points)
     r = rules(db); now = M.now_ms(); code = "PT" + "".join(secrets.choice("23456789ABCDEFGHJKLMNPQRSTUVWXYZ") for _ in range(10))
     off = S.ShopOffer(store_id=s.id, code=code, name="Your points", text=f"{b.points} points", rule={"amount": b.points * int(r["worth"]), "perPerson": 1, "onlyFor": u.id},
                       from_at=now, until_at=now + int(r["days"]) * DAY, most_uses=1, state="live")
     db.add(off); db.flush()
-    db.add(S.ShopPointLine(user_id=u.id, name=s.name[:80], points=-b.points, key=f"spend:{off.id}", ends_at=None, at=now)); db.commit()
+    take(db, u.id, s.name[:80], b.points, f"spend:{off.id}"); db.commit()
     return {"code": code, "amount": b.points * int(r["worth"]), "until": off.until_at, "points": balance(db, u.id)}
 
 

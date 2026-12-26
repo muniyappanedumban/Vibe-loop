@@ -1,3 +1,4 @@
+import { StarsDoor } from './StoreRatings';
 import { StoreGrowth, StoreOwnerMore } from './MoreParts';
 import { StoreOwnerMoney } from './BizMoney';
 // One store, every day: today, its orders, one order (server: routes_shop_store.py, /today in shop_store_tools.py).
@@ -59,6 +60,7 @@ export function ShopStoreHome({ navigation, route }: any) {
           {d.problems ? <Row icon="flag" title={$t(K + 'n_problems', 'Problems reported: {n}').replace('{n}', n(d.problems))} onPress={go('ShopStoreOrders', { state: 'problem' })} /> : null}{d.cameBack ? <Row icon="undo" title={$t(K + 'n_back', 'Came back: {n}').replace('{n}', n(d.cameBack))} onPress={go('ShopStoreOrders', { state: 'came_back' })} /> : null}
           {d.low?.map(l => <Row key={l.productId + l.variantId} icon="layers" title={l.name} sub={l.left > 0 ? $t(K + 'left', '{n} left').replace('{n}', n(l.left)) : $t(K + 'none_left', 'None left')} onPress={go('ShopStoreStock', { low: true })} />)}</Card> : null}</> : null}
       {['owner', 'manager', 'stock'].includes(store.role) ? <StockAhead id={id} onPick={q => navigation.navigate('ShopStoreStock', { id, q })} /> : null}
+      <StarsDoor id={id} name={store.name} navigation={navigation} />
       <Section title={$t(K + 'run', 'Run my store')}>{look ? <DoorTiles items={pages} /> : <Card>{pages.map(x => <Row key={x.key} icon={x.icon} title={x.name} sub={x.sub} onPress={x.onPress} />)}</Card>}</Section></> : null}
   </Frame>{toast}</View>;
 }

@@ -1903,7 +1903,7 @@ from . import live_home; app.include_router(live_home.router)  # lantern sky, co
 from . import engine_friends; app.include_router(engine_friends.router)  # friend orbit, daily moment, week recap, vibe deck (social engines page)
 from . import engine_chat; app.include_router(engine_chat.router)  # voice bubble, vanishing chat, flame freeze (social engines page)
 from . import secret_chat; app.include_router(secret_chat.router)
-from . import shop_loyalty; app.include_router(shop_loyalty.router)  # loyalty points (owner 19 Dec), features.shopLoyalty OFF  # Secret chat (owner 19 Dec), features.secretChat OFF
+from . import shop_loyalty; app.include_router(shop_loyalty.router); from . import shop_rewards; app.include_router(shop_rewards.router)  # loyalty points (owner 19 Dec), features.shopLoyalty OFF  # Secret chat (owner 19 Dec), features.secretChat OFF
 from . import rji_limits as _rji_limits; app.include_router(_rji_limits.router); from . import raji_yes as _raji_yes; app.include_router(_raji_yes.router); from . import raji_tasks as _raji_tasks; app.include_router(_raji_tasks.router); from . import raji_why as _raji_why, raji_bills as _raji_bills; assert _raji_bills; app.include_router(_raji_why.router)  # prices by area and person, monthly limits (OFF)
 from . import play_billing as _play; app.include_router(_play.router)  # Google Play payment for plans in the Play Store app (playBilling, OFF)
 from . import raji_ads as _raji_ads; app.include_router(_raji_ads.router)  # ideas for taglines and headlines (adsTaglineIdeas, OFF)
@@ -2027,6 +2027,7 @@ from . import driver_day as _driver_day, help_now as _help_now; app.include_rout
 from . import shop_drivers_desk as _shop_drivers_desk  # noqa: F401  Desks: drivers, drivers who need help
 from . import models_lift as _models_lift, lift as _lift, lift_drive as _lift_drive; app.include_router(_lift.router); app.include_router(_lift_drive.router)  # noqa: F401  Lift: go or send with people on the way (features.lift and its parts, all OFF)
 from . import business_cases as _biz_cases; app.include_router(_biz_cases.router)  # a complaint about a business without an order (bizCases, OFF)
+from . import shop_store_reviews as _ssr; app.include_router(_ssr.router)  # stars for a store, a visit and a delivery, and the rules of reviews (storeReviews, reviewRules, OFF)
 from . import shop_ask as _shop_ask  # noqa: F401  asking for a review after an order or a visit (shopReviewAsk, OFF); runs with the shop's clock
 from . import lift_stars as _lift_stars; app.include_router(_lift_stars.router)  # stars after it, one for each side (lift, OFF)
 from . import lift_more as _lift_more; app.include_router(_lift_more.router)  # split fare, driver targets, rest (vibeloop6, OFF)

@@ -474,6 +474,7 @@ def my_standing(u: M.User = Depends(current_user_any), db: Session = Depends(get
             "appealsOn": bool(ua(db, "safety.appeals")),
             "removedPosts": [{"id": p.id, "text": (p.text or "")[:140], "at": p.at} for p in removed if not db.get(M.KV, ("post_deleted", p.id))],
             "removedItems": [{"id": x["id"], "text": x["label"][:140], "at": x["at"]} for x in reversed(__import__("app.removed_content", fromlist=["x"]).items(db, u.id))],
+            **({"removedReviews": rv} if (rv := __import__("app.shop_store_reviews", fromlist=["x"]).taken(db, u)) else {}),
             "heldMedia": [{"id": m.id, "kind": m.kind, "status": m.scan_status, "note": m.scan_note, "at": m.at} for m in blocked if m.scan_note != "owner deleted"],
             "appeals": [appeal_json(a) for a in apps],
             **({"limits": what_works(db, u, s, now)} if __import__("app.realtime", fromlist=["feature"]).feature(db, u, "standingWhatWorks") else {})}
@@ -498,7 +499,7 @@ def appeal_json(a: M.Appeal, u: M.User | None = None) -> dict:
     return d
 
 class AppealIn(BaseModel):
-    kind: str = Field(pattern=r"^(ban|post|media|restrict|campaign|creative|item|business)$"); target: str = Field(default="", max_length=80); reason: str = Field(min_length=10, max_length=1000)
+    kind: str = Field(pattern=r"^(ban|post|media|restrict|campaign|creative|item|business|review)$"); target: str = Field(default="", max_length=80); reason: str = Field(min_length=10, max_length=1000)
 @router.post("/appeals")
 def create_appeal(b: AppealIn, req: Request, u: M.User = Depends(current_user_any), db: Session = Depends(get_db)):
     if not ua(db, "safety.appeals"): raise HTTPException(403, "Appeals are closed right now")
@@ -521,6 +522,9 @@ def create_appeal(b: AppealIn, req: Request, u: M.User = Depends(current_user_an
     elif b.kind == "business":      # R169 (vibeloop5 bg): a business account staff refused (features.businessAppeals, OFF); its owner only
         from .business_appeals import may_appeal
         if not may_appeal(db, u, target): raise HTTPException(404, "No refused business of yours with that id")
+    elif b.kind == "review":      # a review staff took down for a written reason (features.reviewRules, OFF)
+        from .shop_store_reviews import may_appeal as review_ok
+        if not review_ok(db, u, target): raise HTTPException(404, "No review of yours with that id was taken down")
     elif b.kind in ("campaign", "creative"):  # R114 port (#176): a rejected ad (owner of the business only)
         from .campaign_wizard import appeal_target_ok
         if not appeal_target_ok(db, u, b.kind, target): raise HTTPException(404, f"No rejected {b.kind} of yours with that id")
@@ -541,6 +545,7 @@ def admin_appeals(status: str = "open", a: M.User = Depends(STAFF), db: Session 
     for ap, usr in db.execute(q).all():
         d = {**appeal_json(ap, usr), "dueAt": ap.at + due, "overdue": (ap.decided_at or M.now_ms()) > ap.at + due}
         if ap.kind == "post" and (p := db.get(M.Post, ap.target)): d["content"] = {"text": p.text, "media": p.media_url, **_on_photo(p)}
+        if ap.kind == "review" and (r := db.get(M.Review, ap.target)): d["content"] = {"text": f"{r.rating} stars. {r.text}"}
         if ap.kind == "item":
             from .removed_content import item
             if (x := item(db, usr.id, ap.target)): d["content"] = {"text": x["label"]}
@@ -574,6 +579,9 @@ def decide_appeal(aid: str, b: DecideIn, a: M.User = Depends(STAFF), db: Session
             from .campaign_wizard import appeal_reverse; appeal_reverse(db, ap.kind, ap.target, a.handle)  # back to review, never approved by an appeal
         elif ap.kind == "business":
             from .business_appeals import reverse; reverse(db, ap.target, a.handle)      # back to review (pending), never verified by an appeal
+        elif ap.kind == "review":
+            from .shop_store_reviews import reverse as show_again
+            if not show_again(db, ap.target): raise HTTPException(409, "Nothing is left to bring back.")
     ap.status = "reversed" if b.decision == "reverse" else "upheld"; ap.note = b.note.strip(); ap.decided_by = a.handle; ap.decided_at = M.now_ms()
     sec_event(db, u, "appeal_decided", ap.status); audit(db, a.handle, f"appeal.{ap.status}", f"{ap.id} {ap.kind} {ap.target}"); db.commit()
     from .privacy_act import told_later; told_later(moved, u.id)

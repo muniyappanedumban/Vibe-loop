@@ -82,6 +82,7 @@ def upsert(db: Session, u: M.User, type_: str, target: str, rating: int, text: s
             with db.begin_nested(): db.add(r); db.flush()
         except IntegrityError: r, new = db.scalar(q), False   # tapped twice: the other one was first, this one changes it
         if r is None: raise HTTPException(409, "Please try again")
+    if not new: from . import shop_store_reviews as SSR; SSR.before(db, r, rating, text)
     r.rating, r.text, r.updated_at = rating, text.strip(), M.now_ms()
     for k, v in kw.items(): setattr(r, k, v)
     db.flush()
@@ -155,7 +156,7 @@ def delete_mine(rid: str, u: M.User = Depends(current_user), db: Session = Depen
 
 # ---------- admin ----------
 @router.get("/admin/reviews")
-def admin_reviews(type: Literal["vouch", "product", "partner", "place"] | None = None, status: Literal["visible", "hidden"] | None = None, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def admin_reviews(type: Literal["vouch", "product", "partner", "place", "store", "visit", "delivery"] | None = None, status: Literal["visible", "hidden"] | None = None, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     q = select(M.Review).order_by(M.Review.at.desc()).limit(100)
     if type: q = q.where(M.Review.type == type)
     if status: q = q.where(M.Review.status == status)
@@ -169,7 +170,8 @@ def admin_reviews(type: Literal["vouch", "product", "partner", "place"] | None =
         out.append(d)
     return out
 
-def _told(db: Session, r: M.Review) -> None:
+def _told(db: Session, r: M.Review, why: str = "") -> None:
+    if why: db.add(M.Notice(user_id=r.author_id, kind="system", title="Your review was taken down", body=f"The reason: {why}. Others can't see it any more. If you think this is wrong, ask for a second look here.", route="AccountStanding")); return
     db.add(M.Notice(user_id=r.author_id, kind="system", title="Your review was taken down", body="Our team took it down, so others can't see it any more. If you think this is wrong, tell us.", route="SpeakUp"))
 
 class ReviewPatch(BaseModel): status: Literal["visible", "hidden"]

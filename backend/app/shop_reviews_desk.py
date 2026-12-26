@@ -40,15 +40,21 @@ def one(db, a, rid) -> dict | None:
     facts = [["Words", "", r.text or "No words"], ["Stars", "", r.rating], ["Bought here", "", "Yes" if r.verified_purchase or (m and m.line_id) else "No"], ["Reports", "", n], ["Written", "", {"at": r.at}]]
     if m and m.gifted: facts.append(["Got the product free", "Shown with the review", "Yes"])
     if m and m.answer: facts.append(["The store's answer", "", str(m.answer.get("text", ""))])
-    acts = ([] if r.status == "visible" else [{"key": "show", "name": "Show"}]) + ([] if r.status == "hidden" else [{"key": "hide", "name": "Take down", "danger": True}]) + ([{"key": "keep", "name": "Reports are not right"}] if n and r.status == "visible" else [])
+    from .shop_store_reviews import hides, more_facts
+    facts += more_facts(db, rid)
+    acts = ([] if r.status == "visible" else [{"key": "show", "name": "Show"}]) + ([] if r.status == "hidden" else hides(db)) + ([{"key": "keep", "name": "Reports are not right"}] if n and r.status == "visible" else [])
     return {"title": title, "tags": [st.name, _kind(m), _state(r)], "place": {"state": st.state_code, "district": st.district}, "facts": facts, "actions": acts}
 
 @SA.act("reviews")
 def act(db, a, rid, action, reason, values) -> dict:
     from .routes_reviews import _told
     r = db.get(M.Review, rid)
+    why = ""
+    if action.startswith("hide-"):      # one of the written reasons (reviewRules)
+        from .shop_store_reviews import REASONS
+        why, action = REASONS[action[5:]], "hide"
     if action == "hide":
-        if r.status == "visible": _told(db, r)
+        if r.status == "visible": _told(db, r, why)
         r.status = "hidden"
     elif action == "show": r.status = "visible"
     if action in ("hide", "show"):      # the stars count only what is shown

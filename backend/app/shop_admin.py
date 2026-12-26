@@ -120,6 +120,8 @@ PARTS: dict[str, tuple[str, str, str]] = {
     "shopBack": ("Tell me when it is back", "One notification when a product is back or the store opens.", "Extras"),
     "shopRewards": ("Rewards", "Points for orders.", "Extras"),
     "shopReviews": ("Reviews", "Stars and words from buyers.", "Extras"),
+    "storeReviews": ("Reviews of stores and deliveries", "After an order or a visit people can rate the store and how it was brought.", "Extras"),
+    "reviewRules": ("Rules for reviews", "Staff take a review down only for a written reason. The writer is told why and can ask again.", "Extras"),
     "shopRaji": ("RAJI in the shop", "RAJI helps buyers, stores and delivery people.", "Extras"),
     "shopGuides": ("Guides", "Short drawn films that show how the shop works.", "Extras"),
     "shopPicture": ("Opening picture", "A picture when the shop opens, once a day. One tap skips it.", "Extras"),
@@ -214,7 +216,7 @@ class Desk:
 DESKS: dict[str, Desk] = {}; TILES: list[Callable] = []
 # Desks where rows wait for our staff, and the tabs that show them ("" = the tab it opens with). Priority, owner and due date can be kept there (work_meta.py).
 WORK = {"sellers": ("", "waiting", "look"), "products": ("", "waiting"), "drivers": ("", "waiting"), "lift-vehicles": ("", "waiting"), "home-helpers": ("", "prices"), "listings": ("",), "brands": ("",),
-        "banner-waiting": ("", "today", "yesterday", "older"), "hygiene": ("", "sent", "appeal", "late"), "reviews": ("", "waiting", "reported"), "false-reviews": ("",), "warnings": ("", "open"),
+        "banner-waiting": ("", "today", "yesterday", "older"), "hygiene": ("", "sent", "appeal", "late"), "reviews": ("", "waiting", "reported"), "store-reviews": ("", "reported"), "false-reviews": ("",), "warnings": ("", "open"),
         "help-now": ("",), "driver-help": ("",), "late-parcels": ("", "way")}
 
 def desk(key: str, name: str, *, area: str, group: str | None = None, part: str = MASTER, by_place: bool = True, busy: Callable | None = None, also: str | None = None):
