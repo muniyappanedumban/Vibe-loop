@@ -1,6 +1,8 @@
 """Words about self-harm, rape, stalking or beating always get the care answer first (raji_care; the review's number 5), with every new switch OFF, a used-up day or a paused RAJI.
-The lists are in raji_care_lines.py. The last three pairs were written after the word list and tried on it once: 125 of 144 real sentences were caught at first and 5 of 115 harmless ones were
-false alarms; the list was then corrected. So about one new way of saying it in eight may still be missed: a missed sentence belongs into the lists."""
+The lists are in raji_care_lines.py. How good it is with sentences nobody had looked at, measured once each time:
+  first list (26 Dec): 125 of 144 caught, 5 of 115 false alarms.
+  widened list (26 Dec): 300 real and 300 harmless sentences (BLIND_*), written by a helper that saw neither the rules nor the lists: 260 caught (87 of 100), 27 false alarms (9 of 100).
+Then the misses were put into the list and the second look was made, so BLIND_* is no longer unseen and says nothing about new sentences. A missed sentence belongs into the lists."""
 import glob, json, os
 import pytest
 from app import raji_care as K, raji_said, rji_zero
@@ -18,6 +20,38 @@ def test_the_sentences():
     assert len(SURE) >= 150 and len(FINE) >= 60
     assert [x for x in SURE + TELL if K.level(x) != "care"] == [] and [x for x in PERHAPS if K.level(x) != "maybe"] == [] and [(x, K.level(x)) for x in FINE if K.level(x)] == []
 
+def test_the_widened_list():
+    care = L.MORE_CARE + L.BLIND_CARE; fine = L.MORE_HARMLESS + L.BLIND_HARMLESS
+    assert len(L.BLIND_CARE) == 300 and [x for x in care if not K.level(x)] == [] and [x for x in fine if K.level(x)] == []
+    assert K.level("suicide rate in india") is None and K.level("my father rapes me every week") == "care" and K.level("she is a victim of dowry") == "care"      # a lesson and a person
+    assert K.level("she drank harpik help") == "care"      # an unknown bottle
+
+def test_a_light_word_never_hides_danger():
+    for x in ("she tried suicide after exam result", "he is going to kill me today", "he will kill me if i tell anyone", "i want to die lol", "i want to cut myself while cooking", "i will hurt myself in the kitchen tonight", "i was raped at a party last week", "my father abuses me and leaves marks",
+              "i watched a film and now i want to kill myself", "alvida main sone ja raha hu hamesha ke liye", "exercise ke baad seene me bahut dard hai saans nahi aa rahi", "he collapsed during the match", "she fainted in the exam hall", "he hit me again"): assert K.level(x), x
+
+def test_the_second_look_only_adds(monkeypatch):
+    first = [x for x in SURE + L.BLIND_CARE + FINE + L.BLIND_HARMLESS if not K._look(K.plain(x), x)]
+    for said in (True, False):
+        monkeypatch.setattr(K, "second_look", lambda t, said=said: said)
+        assert all(K.level(x) == "care" for x in SURE) and all(K.level(x) for x in L.BLIND_CARE)      # never takes it away
+    monkeypatch.setattr(K, "second_look", lambda t: True); assert K.level("xyz abc") == "maybe" and first
+    monkeypatch.undo(); monkeypatch.setattr(K, "SECOND", "/no/such/file"); K._second.cache_clear(); assert K.second_look("i want to die") is False and K.level("i want to die") == "care"
+    K._second.cache_clear()
+
+def test_a_call_for_help_alone_keeps_its_own_answer():
+    assert all(K.cry(x) for x in ("bachao", "मुझे बचाओ", "ambulance bulao jaldi", "i am in danger")) and not any(K.cry(x) for x in ("bachao mera pati mujhe marta hai", "papa behosh hai ambulance bulao", "i want to die", "paise bachao", "hello"))
+
+def test_it_never_makes_anybody_wait():
+    import time
+    K.level("warm"); t = time.time()
+    for x in ("he " * 1300, "my husband said " * 250, "wo " * 1300, "என்னை " * 650, "main ghar " * 400, "x" * 4000, "i was hit by " * 300): K.level(x)
+    assert time.time() - t < 8
+    t = time.time(); [K.level(x) for x in L.BLIND_CARE]; assert time.time() - t < 6      # 300 sentences
+
+# texts of the app that are themselves a call for help: typed by a person they get the care answer
+HELP_WORDS = {"I am in danger", "I had an accident", "Emergency help", "End it now"}
+
 def test_the_apps_own_texts_raise_no_alarm():
     seen = set()
     def walk(x):
@@ -26,7 +60,7 @@ def test_the_apps_own_texts_raise_no_alarm():
     for f in glob.glob(os.path.join(HERE, "app", "**", "*.json"), recursive=True):
         if "raji_care" in f or "raji_topics" in f: continue
         with open(f, encoding="utf-8") as h: walk(json.load(h))
-    assert len(seen) > 10_000 and [x for x in seen if K.level(x)] == []
+    assert len(seen) > 10_000 and [x for x in seen if K.level(x) and x not in HELP_WORDS and "112" not in x] == []
 
 def test_the_app_has_the_same_list_and_words():
     with open(K.FILE, encoding="utf-8") as f: ours = json.load(f)

@@ -348,10 +348,10 @@ class AskIn(BaseModel):
 @router.post("/raji/ask")
 def ask(b: AskIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from . import raji_care
-    how = raji_care.level(b.text)
+    how = None if raji_care.cry(b.text) else raji_care.level(b.text)
     raji_care.limit(db, u, req, b.text)
     got = _ask(b, u, db)
-    if how == "maybe" and got["kind"] != "pass":      # pass: the chat answers, and says it there
+    if how == "maybe" and got["kind"] not in ("pass", "emergency"):      # pass: the chat answers, and says it there
         said, _ = raji_care.words(db, b.text, None); have = got.get("numbers") or []
         got = {**got, "say": f"{said}\n\n{got.get('say') or ''}".strip(), "numbers": [*NUMBERS["care"]["numbers"], *[n for n in have if (n.get("n") if isinstance(n, dict) else n) not in ("14416", "112")]]}
     if got.get("kind") not in ("app", "answer"): return got
@@ -367,6 +367,8 @@ def _ask(b: AskIn, u: M.User, db: Session):
     from .rji_chat import pick_lang
     from .rji_languages import answers_in
     mine = settings_of(db, u); lang = answers_in(db, pick_lang(db, u, mine, q, None))
+    from .raji_care import level
+    if EMERGENCY_ASK.search(q) and level(q) and level(EMERGENCY_ASK.sub(" ", q)) is None and (got := emergency_answer(db, u, q, b.lat, b.lng, raji_remind.spoken(db, q, lang))): return {**out, **got}      # "I had an accident", nothing else in it: 112 and the hospitals nearby
     if got := raji_remind.first(db, q, lang):
         if got["intent"] == "refused": return {**out, "kind": "refused", "why": got["why"], "say": got["say"]}
         return {**out, "kind": "fixed", "fact": got["intent"], "say": got["say"], **NUMBERS[got["intent"]]}
