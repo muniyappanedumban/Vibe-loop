@@ -20,7 +20,7 @@ if _first and os.environ.get("PYTEST_XDIST_WORKER"):
     os.environ["DATABASE_URL"] = _u.set(database=_name).render_as_string(hide_password=False)
     # ... and its own folder for photos and videos: with one folder for all, a test that looks at what is lying there saw the file another worker had just saved (26 Dec)
     import tempfile
-    os.environ["MEDIA_DIR"] = tempfile.mkdtemp(prefix=f"vl_media_{os.environ['PYTEST_XDIST_WORKER']}_")
+    os.environ["MEDIA_DIR"] = os.path.realpath(tempfile.mkdtemp(prefix=f"vl_media_{os.environ['PYTEST_XDIST_WORKER']}_"))      # the real path: on a Mac /var is a link, and a link out of the folder is refused
 from fastapi.testclient import TestClient
 from app import seed
 from app.main import app
