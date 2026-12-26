@@ -12,6 +12,7 @@ import { uploadMedia } from '../lib/uploads';
 import { C, R, S, T } from '../theme/tokens';
 import { HoursEdit } from './HoursEdit';
 import { keep } from './storeApi';
+import { StockAhead } from '../engines/Ahead';
 import { SupplyPart } from './StoreSupply';
 import { LOGO_COLOURS, LOGO_SHAPES, initials, type LogoShape } from './logoRules';
 import { ROLE, SERVICE, WAY } from './StoreOpen';
@@ -32,6 +33,7 @@ export function ShopStoreStock({ route }: any) {
   const tap = (r: StockRow) => { const k = kid(r); setOpen(open === k ? null : k); setN(''); setMark(r.lowAt == null ? '' : String(r.lowAt)); setLines(null); key.current = newKey(); };
   const save = (r: StockRow) => run(async () => { const qty = toCount(n), at = toCount(mark); if (qty == null && at === r.lowAt) return; if (qty === undefined || at === undefined) throw new Error($t(K + 'whole', 'Write a whole number')); const x = await keep.setStock(id, { productId: r.productId, variantId: r.variantId, kind: qty == null ? 'fixed' : kind, qty: qty ?? r.onHand, key: key.current, lowAt: at }); key.current = newKey(); const y = { ...r, ...x, name: r.name }; l.set({ ...l.v!, items: l.v!.items.map(i => (kid(i) === kid(r) ? y : i)) }); setMore(m => m.map(i => (kid(i) === kid(r) ? y : i))); setN(''); setLines(null); show($t(K + 'saved', 'Saved')); });
   return <View style={{ flex: 1 }}><Frame id={id} page="ShopStoreStock" store={store} title={$t(K + 'stock', 'Stock')} sub={$t(K + 'stock_sub', 'Free means: people can buy it now.')}>
+    {!q && !low ? <StockAhead id={id} onPick={setQ} /> : null}
     <Field label={$t(K + 'find_product', 'Find a product')} value={q} onChangeText={setQ} /><View style={[wrap, { marginVertical: S.md }]}><Chip label={$t(K + 'all', 'All')} active={!low} onPress={() => setLow(false)} /><Chip label={$t(K + 'almost', 'Almost out')} active={low} onPress={() => setLow(true)} /></View>
     <LoadState loading={!l.v && !l.err} err={l.err} onRetry={l.load} offline={!online()} empty={l.v && !items.length ? (low ? $t(K + 'none_low', 'Nothing is almost out.') : $t(K + 'none_counted', 'Nothing is counted yet. Write how many you have when you add a product.')) : null} />
     {items.map(r => <Card key={kid(r)} style={{ marginBottom: S.sm }}><Pressable accessibilityRole="button" accessibilityState={{ expanded: open === kid(r) }} accessibilityLabel={`${r.name}, ${r.free}`} onPress={() => tap(r)} style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, minHeight: 48 }}><View style={{ flex: 1 }}><Text style={[T.body, { fontWeight: '700' }]}>{r.name}</Text><Text style={T.small}>{[$t(K + 's_held', '{n} in open orders').replace('{n}', String(r.held)), r.damaged ? $t(K + 's_damaged', '{n} damaged').replace('{n}', String(r.damaged)) : ''].filter(Boolean).join(', ')}</Text></View>

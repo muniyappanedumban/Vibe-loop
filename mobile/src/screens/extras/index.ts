@@ -558,6 +558,8 @@ import { CommentLinks, WordMessages } from '../CommentLinks';      // word_link.
 Object.assign(ADDON_SCREENS, { CommentLinks, WordMessages });
 import { PostChoices } from '../../components/PostPaths';      // loop_paths.py, OFF
 Object.assign(ADDON_SCREENS, { PostChoices });
+import { ShopFlash } from '../../engines/Room';      // a store's flash sale and its waiting room (shop_flash.py, fair_queue.py, OFF)
+Object.assign(ADDON_SCREENS, { ShopFlash });
 import { ShopPlans } from '../../shop/StorePlans';
 import { ShopStoreGrow, ShopStoreOneList } from '../../shop/StoreOwn';
 import { LunchWeek } from '../LunchWeek';      // own_raji.py, OFF

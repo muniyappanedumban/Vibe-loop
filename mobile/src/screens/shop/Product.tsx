@@ -1,6 +1,7 @@
 import { GroupStart } from '../../shop/NextShop';
 import { toIsoDate } from '../../lib/whenField';
 import { BestBeforeLine } from '../../shop/Gap20';
+import { RoomCard } from '../../engines/Room';      // waiting room of a flash sale (fair_queue.py, OFF)
 import { ShopHeader as Header } from './bits';
 // The shop: one product, its reviews, writing one, and two to four products next to each other (features.shop, OFF).
 import { vfs, vsp } from '../../theme/tokens';
@@ -46,6 +47,7 @@ export function ShopProduct({ route, navigation }: any) {
   const right = <View style={{ flex: wide ? 1 : undefined }}>
     <View style={gap}>{d.flash ? <FlashLine f={d.flash} /> : null}<Price price={price === null ? null : price + extra} was={was === null ? null : was + extra} big />{d.gst && price !== null ? <Text style={T.small}>{$t("app.screens.shop.Product.gst_is_included", "GST is included")}</Text> : null}</View>
     {d.variants.length ? <View style={[wrap, gap]}>{d.variants.map(x => <Chip key={x.id} label={x.stock === 0 ? `${x.name} (${$t('app.shop.sold_out', 'Sold out')})` : x.name} active={x.id === v?.id} onPress={() => setV(x.id)} />)}</View> : null}
+    <RoomCard pid={d.id} onTurn={load} />
     <BestBeforeLine pid={d.id} />
     {cakeOn ? <View style={gap}><Text style={bold()}>{$t('app.shop.cake', 'Your cake')}</Text><Field label={$t('app.shop.cake_write', 'Written on the cake')} value={cake.write} onChangeText={w => setCake(c => ({ ...c, write: w }))} maxLength={40} /><ToggleRow label={$t('app.shop.cake_eggless', 'Eggless')} value={cake.eggless} onChange={(e: boolean) => setCake(c => ({ ...c, eggless: e }))} />{cakeDays ? <Field label={$t('app.shop.cake_day', 'For which day (DD-MM-YYYY)')} value={cake.day} onChangeText={day => setCake(c => ({ ...c, day }))} maxLength={10} /> : null}</View> : null}
     {picksOf.length ? <View style={gap}><Text style={bold()}>{$t('app.shop.choices', 'How would you like it?')}</Text><View style={[wrap, gap]}>{picksOf.map(c => <Chip key={c.id} label={c.price ? `${c.name} +${rupees(c.price)}` : c.name} active={picks.includes(c.id)} onPress={() => setPicks(x => (x.includes(c.id) ? x.filter(y => y !== c.id) : [...x, c.id]))} />)}</View></View> : null}

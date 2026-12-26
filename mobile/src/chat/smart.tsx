@@ -16,6 +16,8 @@ import { CC } from './theme';
 import { ChatIcon } from './ChatIcon';
 import { areaName } from '../lib/smallRules';
 import { MojiInline } from '../components/MojiText';
+import { parseEngine, type EngineCard } from '../engines/core';
+import { EngineCardView } from '../engines/Touch';
 
 // ---------- rich text: *bold* _italic_ ~strike~ `code` ||spoiler|| @mention ----------
 export function RichText({ text, me, onMention, scale = 1 }: { text: string; me: boolean; onMention?: (h: string) => void; scale?: number }) {
@@ -38,13 +40,13 @@ export function RichText({ text, me, onMention, scale = 1 }: { text: string; me:
 }
 
 // ---------- token cards ----------
-export type Token = { t: 'mystery'; text: string } | { t: 'timer'; at: number; label: string } | { t: 'place'; lat: number; lng: number; name: string } | { t: 'id'; handle: string; name: string };
+export type Token = { t: 'mystery'; text: string } | { t: 'timer'; at: number; label: string } | { t: 'place'; lat: number; lng: number; name: string } | { t: 'id'; handle: string; name: string } | EngineCard;
 export function parseToken(text: string): Token | null {
   let m = /^\[\[mystery:([\s\S]{1,500})\]\]$/.exec(text); if (m) return { t: 'mystery', text: m[1] };
   m = /^\[\[timer:(\d{10,14})\|([^\]]{0,60})\]\]$/.exec(text); if (m) return { t: 'timer', at: Number(m[1]), label: m[2] };
   m = /^\[\[place:(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)\|([^\]]{0,80})\]\]$/.exec(text); if (m) return { t: 'place', lat: Number(m[1]), lng: Number(m[2]), name: m[3] };
   m = /^\[\[id:(@[a-z0-9._]{3,20})\|([^\]]{0,40})\]\]$/i.exec(text); if (m) return { t: 'id', handle: m[1], name: m[2] };
-  return null;
+  return parseEngine(text);      // touch, bouncing stickers, a beat, a kolam, a game (engines26)
 }
 export const tok = {
   mystery: (text: string) => `[[mystery:${text}]]`, timer: (at: number, label: string) => `[[timer:${at}|${label.replace(/[\]|]/g, '')}]]`,
@@ -60,8 +62,9 @@ function Countdown({ at }: { at: number }) {
   const d = Math.max(0, at - now); const h = Math.floor(d / 3600000), m = Math.floor((d % 3600000) / 60000), s = Math.floor((d % 60000) / 1000);
   return <Text style={{ fontSize: vfs(26), fontWeight: '700', fontVariant: ['tabular-nums'], color: CC.ink }}>{d ? `${h}h ${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s` : "It's time!"}</Text>;
 }
-export function TokenCard({ tk, me, onOpenId }: { tk: Token; me: boolean; onOpenId?: (h: string) => void }) {
+export function TokenCard({ tk, me, onOpenId, fresh, convId }: { tk: Token; me: boolean; onOpenId?: (h: string) => void; /** it came a moment ago: it may move by itself once */ fresh?: boolean; convId?: string }) {
   const [open, setOpen] = useState(false); const fg = me ? '#fff' : CC.ink; const soft = me ? 'rgba(255,255,255,.8)' : CC.inkSoft;
+  if (tk.t === 'touch' || tk.t === 'bounce' || tk.t === 'beat' || tk.t === 'kolam' || tk.t === 'game') return <EngineCardView tk={tk} me={me} fresh={fresh} convId={convId} />;
   if (tk.t === 'mystery') return (
     <Pressable onPress={() => setOpen(true)} style={{ minWidth: 200 }} accessibilityRole="button" accessibilityLabel={$t("app.chat.smart.reveal_mystery_drop", "Reveal Mystery Drop")}>
       <Text style={{ fontWeight: '700', color: fg }}>{$t("app.chat.smart.mystery_drop", "Mystery Drop")}</Text>

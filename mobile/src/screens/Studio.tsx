@@ -1,4 +1,5 @@
 import { vfs } from '../theme/tokens';
+import { guardWords } from '../engines/guard';
 import { KeywordHelp } from '../components/KeywordHelp';   // vl10 keyword help (keywordSuggest, OFF)
 import { ActingAsChip } from '../components/ActingAsChip';
 import { PublishCheck, type CheckFacts } from '../components/PublishCheck'; import { publishWarnings } from '../lib/publishCheck';
@@ -362,7 +363,8 @@ export function NewPost({ navigation, route }: any) {
   };
   const postChecked = async () => { webAck = true; try { await publish(); } finally { setCheckOpen(false); } };
   const openPreview = () => { const cur = tray.current(); navigation.navigate('PublishPreview', { mode, text, photos: cur.filter(x => x.file.kind === 'image').length, videos: cur.filter(x => x.file.kind === 'video').length }); };
-  const publishChecked = () => {
+  const publishChecked = async () => {
+    const words = await guardWords(text, { open: audience === 'public', post: true }); if (words === null) return; if (words !== text) { setText(words); return show($t('app.screens.Studio.hidden_look', 'Hidden. Look at your words once more, then post.')); }      // privateGuard (OFF)
     if (audience !== 'public' || mode === 'story' || ((webAck || simple) && !fromHush)) return publish();      // simple: the line under Everyone says it; a copy of a private Hush file still asks
     const msg = fromHush ? 'A public copy of your Hush photo/video will appear in Glow and on the LoopVib website. The chat stays private.' : 'Public posts appear in Glow and on the LoopVib website. Use Circle or Quiet share to keep it in the app.';
     const ok = () => { webAck = true; publish(); };

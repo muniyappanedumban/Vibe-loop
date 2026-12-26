@@ -95,7 +95,7 @@ export function ProductForm({ d, put, isNew, tried, sizes }: { d: Draft; put: (x
 
 type SizeRow = { id?: string; name: string; price: string; stock: string; picture: string | null };
 export function ShopStoreProduct({ navigation, route }: any) {
-  const id = String(route?.params?.id ?? ''), pid = route?.params?.product as string; const { store } = useStore(id); const { toast, show } = useToast(); const [p, setP] = useState<Item | null>(null), [err, setErr] = useState<string | null>(null), [d, setD] = useState<Draft | null>(null), [sz, setSz] = useState<SizeRow[]>([]), [busy, setBusy] = useState(false), [tried, setTried] = useState(false); const asks = useAsks(d?.kindId ?? null);
+  const id = String(route?.params?.id ?? ''), pid = route?.params?.product as string; const { store } = useStore(id); const { toast, show } = useToast(); const [p, setP] = useState<Item | null>(null), [err, setErr] = useState<string | null>(null), [d, setD] = useState<Draft | null>(null), [sz, setSz] = useState<SizeRow[]>([]), [busy, setBusy] = useState(false), [tried, setTried] = useState(false); const asks = useAsks(d?.kindId ?? null), flash = useSwitch('shopFlash');
   const take = (x: Item) => { setP(x); setD(draftOf(x)); setSz(x.variants.filter(v => v.active).map(v => ({ id: v.id, name: v.name, price: fromPaise(v.price), stock: v.stock == null ? '' : String(v.stock), picture: v.picture }))); };
   const load = () => { setErr(null); keep.products(id, '', '').then(async r => { let x = r.items.find(i => i.id === pid), n = r.next; while (!x && n) { const m = await keep.products(id, '', '', n); x = m.items.find(i => i.id === pid); n = m.next; } if (x) take(x); else setErr($t(K + 'gone', 'This product is not here any more.')); }).catch(e => setErr(failed(e))); }; useEffect(load, [id, pid]);
   const run = async (f: () => Promise<void>) => { if (busy) return; setBusy(true); try { await f(); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
@@ -114,7 +114,7 @@ export function ShopStoreProduct({ navigation, route }: any) {
       <ProductMore id={id} product={p.id} />
       <View style={{ marginTop: S.lg, gap: S.sm }}><Btn title={p.state === 'draft' || p.state === 'refused' ? $t(K + 'send', 'Send to be checked') : $t(K + 'save', 'Save')} disabled={busy || p.state === 'blocked'} onPress={() => save(['draft', 'refused'].includes(p.state) ? 'live' : undefined)} />
         {p.state === 'live' ? <Btn kind="ghost" icon="eye" title={$t(K + 'hide', 'Hide it from people')} disabled={busy} onPress={() => save('hidden')} /> : p.state === 'hidden' ? <Btn kind="ghost" icon="eye" title={$t(K + 'show_again', 'Show it again')} disabled={busy} onPress={() => save('live')} /> : null}
-        <Btn kind="ghost" icon="layers" title={$t(K + 'stock', 'Stock')} onPress={() => navigation.navigate('ShopStoreStock', { id, q: p.name })} /></View></> : null}</Frame>{toast}</View>;
+        <Btn kind="ghost" icon="layers" title={$t(K + 'stock', 'Stock')} onPress={() => navigation.navigate('ShopStoreStock', { id, q: p.name })} />{flash && p.state === 'live' ? <Btn kind="ghost" icon="bolt" title={$t('app.engines.Room.flash', 'Flash sale')} onPress={() => navigation.navigate('ShopFlash', { id, product: p.id, name: p.name })} /> : null}</View></> : null}</Frame>{toast}</View>;
 }
 
 const BACKS = [['own', ''], ['white', '#FFFFFF'], ['grey', '#EEF0F4'], ['yellow', '#FFCD68'], ['blue', '#D6E4FF'], ['green', '#D8F0DE'], ['pink', '#FFDEE6']] as const;

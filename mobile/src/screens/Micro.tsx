@@ -1,4 +1,5 @@
 import { vsp, TAP44 } from '../theme/tokens';
+import { guardWords } from '../engines/guard';
 import { PhotoPick } from '../components/StoryMore';
 import { shown } from '../lib/gone';
 import { toBox, fromBox } from '../lib/mojiText';
@@ -98,10 +99,11 @@ export function Comments({ route, navigation }: any) {
     } catch (e: any) { show(e.message, 'err'); } finally { setBusyPhoto(false); }
   };
   const sending = React.useRef(false);      // a second tap on a slow connection
-  const send = async (text: string) => {
-    if (!text.trim() || sending.current) return;
-    const what = `${scope().account}:${pid}:${replyTo?.id ?? ''}:${text}`; sending.current = true;
+  const send = async (typed: string) => {
+    if (!typed.trim() || sending.current) return; sending.current = true;
     try {
+      const text = await guardWords(typed, { open: true }); if (text === null) return;      // privateGuard (OFF)
+      const what = `${scope().account}:${pid}:${replyTo?.id ?? ''}:${text}`;
       if (editing) await call('PATCH', `/comments/${editing.id}`, { text });
       else { await kindly(call)('POST', `/posts/${pid}/comments`, { id: retryId(what), text, replyTo: replyTo?.id, ...at }); arrived(what); }
       reset(); load().catch(() => {});

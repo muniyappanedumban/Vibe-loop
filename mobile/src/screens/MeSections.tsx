@@ -41,12 +41,17 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
     { route: 'TownAsk', label: 'Ask my town', sub: 'People who live here answer', icon: 'comment', needs: 'askTown' },
     { route: 'NearNow', label: 'Right now nearby', sub: 'What your town posts now', icon: 'live', needs: 'nearNow' },
     { route: 'CartHere', label: 'Carts near me', sub: 'Sellers who are out now', icon: 'pin', needs: 'cartHere' },
-    { route: 'AreaCuts', label: 'Is it only my house?', sub: 'Power, water and network in your area', icon: 'bolt', needs: 'areaCuts' }] },
+    { route: 'AreaCuts', label: 'Is it only my house?', sub: 'Power, water and network in your area', icon: 'bolt', needs: 'areaCuts' },
+    { route: 'StreetIssues', label: 'Street problems', sub: 'A light is out, a road is broken: tell your town', icon: 'flag', needs: 'streetIssues' },
+    { route: 'TownWall', label: 'Town wall', sub: 'One big picture that your whole town makes', icon: 'palette', needs: 'townWall' }] },
   { key: 'content', label: 'Content', icon: 'bookmark', module: 'social', rows: [
     { route: 'Connections', label: 'Connections', sub: 'Friends, follows and invitations', icon: 'users', needs: 'connectionsCenter' },   // R172
     { route: 'Scheduled', label: 'Scheduled', sub: 'Posts set to go live later', icon: 'clock' },
     { route: 'Saved', label: 'Saved', sub: 'Stacks and quick-saved posts', icon: 'bookmark' },
     { route: 'LoveTrail', label: 'Love Trail', sub: 'Everything you reacted to', icon: 'heart' },
+    { route: 'KolamMaker', label: 'Kolam', sub: 'A new one each time, or the one of your name', icon: 'star', needs: 'kolamMaker' },
+    { route: 'BeatMaker', label: 'Beat maker', sub: 'Tap squares, make a loop, send it to a friend', icon: 'music', needs: 'beatMaker' },
+    { route: 'GameMaker', label: 'Game maker', sub: 'Your own small game in one minute', icon: 'trophy', needs: 'gameMaker' },
     { route: 'StoryBook', label: 'Story book', sub: 'One question a week, in your own voice', icon: 'book', needs: 'storyBook' },
     { route: 'CapsulePair', label: 'Capsule for two', sub: 'Close a memory with a friend', icon: 'gift', needs: 'capsulePair' },
     { route: 'SkillPairs', label: 'Skill swap pairs', sub: 'Teach one thing, learn another', icon: 'bulb', needs: 'skillPairs' },

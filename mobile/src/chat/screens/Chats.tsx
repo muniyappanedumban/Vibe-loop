@@ -114,6 +114,8 @@ import { MessageInfo } from '../MessageInfo';
 import { EditHistory, EditNotice, forwardedWords } from '../EditHistory';
 import { behindLock, starBox } from '../starRules';
 import { RichText, TokenCard, parseToken, tok, SLASH, runSlash, smartReplies, suggestOn, useChatPrefs } from '../smart';
+import { EngineTray } from '../../engines/Touch';
+import { guardWords } from '../../engines/guard';
 import { CatchUpRow } from './HushCatchUp';
 import { CatchMeUpBar } from './CatchMeUp';
 import { SMART, isSmart, inSmart, smartOn } from '../smartFolders';
@@ -530,8 +532,8 @@ function ChatRoomScreen({ navigation, route }: any) {
   });
   const closeOnce = () => { const v = onceView; setOnceView(null); if (v?.media.length) import('../sealMedia').then(x => x.forgetOpened(v.media)).catch(() => {}); };
   const sendCard = (text: string): Promise<any> => (sealed ? sendText(text) : chat.send(id, { text }));
-  const send = () => { if (sendingNow.current) return; sendingNow.current = true; buzz(); return run(sendOnce).finally(() => { sendingNow.current = false; }); };
-  const sendOnce = async () => {
+  const send = () => { if (sendingNow.current) return; sendingNow.current = true; buzz(); return run(async () => { const words = mode === 'poll' ? txt : await guardWords(txt); if (words !== null) await sendOnce(words); }).finally(() => { sendingNow.current = false; }); };      // privateGuard (OFF): a card or Aadhaar number or a code is asked about first
+  const sendOnce = async (txt: string) => {
     if (slashOn && txt.trim().startsWith('/')) { const r = runSlash(txt, 'I'); if (!r) throw new Error('Unknown or incomplete command'); if (r.kind === 'poll') { await chat.send(id, { text: r.q, kind: 'poll', poll: { q: r.q, options: r.options } }); if (sealed) show($t('app.chat.screens.Chats.poll_sent_polls_are_not_end_to', 'Poll sent · polls are not end-to-end encrypted')); } else await sendText(r.text, { sendAt: r.sendAt }); setTxt(''); return; }
     if (editing) { await chat.edit(id, editing.id, txt); setEditing(null); setTxt(''); return; }
     if (mode === 'poll') { const opts = pollO.split(',').map(x => x.trim()).filter(Boolean); if (!pollQ.trim() || opts.length < 2) throw new Error('A poll needs a question and 2+ options'); await chat.send(id, { text: pollQ, kind: 'poll', poll: { q: pollQ, options: opts, ...(pollPicsOn && picsFor(opts, pollPics) ? { pics: picsFor(opts, pollPics) } : {}), ...quizBody(opts, quizRight, quizWhy) } }); setPollPics({}); setQuizRight(null); setQuizWhy(''); setPollQ(''); setMode('text'); return; }
@@ -570,6 +572,7 @@ function ChatRoomScreen({ navigation, route }: any) {
   leaveDo.current = w => { if (w === 'video') return sendMedia('camera', 'videos'); if (!canVoice) return show($t('app.chat.screens.Chats.voice_phone', 'Voice notes can be recorded in the LoopVib app on your phone.')); setHands(true); record(true); };
   const sendMedia = (source: 'gallery' | 'camera', allow: 'all' | 'images' | 'videos' = 'all', cropFirst = false, to: Msg | null = reply) => {   // to: named by the button that also sets it (a photo chain), because `reply` here is still the old one
     setAttach(false); run(async () => {
+    const words = (await guardWords(txt))?.trim(); if (words === undefined) return;
     if (onceNoMedia) throw new Error($t('app.chat.screens.Chats.once_words_only', 'In this Sealed chat, view-once is for words only, so photos and videos are hidden.'));
     // V7 media: pick up to 10 photos/videos at once; each is its own message (caption on the first), uploads queue in order
     const many = multiOn && !sealMedia && source === 'gallery' && !cropFirst;
@@ -579,32 +582,33 @@ function ChatRoomScreen({ navigation, route }: any) {
     if (sealMedia) {   // encrypted on this phone: cleaned, sealed, uploaded, then one encrypted message carries the keys
       if (!(await okToUploadNow(list.reduce((n, f) => n + (f.size ?? 0), 0), 'hush'))) return;
       show(list.length === 1 ? (list[0].kind === 'video' ? $t('app.chat.screens.Chats.encrypting_the_video', 'Encrypting the video…') : $t('app.chat.screens.Chats.encrypting_the_photo', 'Encrypting the photo…')) : `Encrypting ${list.length} items…`);
-      const asOnce = mode === 'viewonce' && once === 'sealed'; const r = await chat.sendEncryptedMedia(id, c.members[0].id, txt.trim(), list, { replyTo: to?.id, ...(asOnce ? { viewOnce: true } : {}) }); if (asOnce) setMode('text');
+      const asOnce = mode === 'viewonce' && once === 'sealed'; const r = await chat.sendEncryptedMedia(id, c.members[0].id, words, list, { replyTo: to?.id, ...(asOnce ? { viewOnce: true } : {}) }); if (asOnce) setMode('text');
       if (r.keyChanged) { show(keyChangedWarning(c.members[0].name), true); setKeyTurn(x => x + 1); }
       setTxt(''); setReply(null); return;
     }
     await mayGoPlain(c, 'photo');   // one question for the whole pick
     if (list.length === 1 && list[0].film) { const m = await askMoving(list[0]); if (!m) return;
-      if (m.moving) { if (!(await okToUploadNow(m.size ?? 0, 'hush'))) return; show($t('app.chat.screens.Chats.moving_up', 'Sending the moving photo…')); const up = await uploadPicked(m); await chat.send(id, { text: txt.trim(), kind: 'file', replyTo: to?.id, ...(expSec ? { expireAfterSec: expSec } : {}), attachment: { url: up.url, name: m.name, mime: m.mime } } as any, undefined, true); setTxt(''); setReply(null); return; } }
+      if (m.moving) { if (!(await okToUploadNow(m.size ?? 0, 'hush'))) return; show($t('app.chat.screens.Chats.moving_up', 'Sending the moving photo…')); const up = await uploadPicked(m); await chat.send(id, { text: words, kind: 'file', replyTo: to?.id, ...(expSec ? { expireAfterSec: expSec } : {}), attachment: { url: up.url, name: m.name, mime: m.mime } } as any, undefined, true); setTxt(''); setReply(null); return; } }
     if (!(await okToUploadNow(list.reduce((n, f) => n + (f.size ?? 0), 0), 'hush'))) return;   // big, and on mobile data
-    if (many && list.length > 1) { await sendMany(list, to); return; }
-    for (let i = 0; i < list.length; i++) { const f = list[i]; await chat.send(id, { text: i === 0 ? txt.trim() : '', kind: 'file', replyTo: i === 0 ? to?.id : undefined, ...(expSec ? { expireAfterSec: expSec } : {}), ...((f as any).coverUrl ? { attachmentPoster: (f as any).coverUrl } : {}) }, { uri: f.uri, name: f.name, mime: f.mime, size: f.size }, true); }
+    if (many && list.length > 1) { await sendMany(list, words, to); return; }
+    for (let i = 0; i < list.length; i++) { const f = list[i]; await chat.send(id, { text: i === 0 ? words : '', kind: 'file', replyTo: i === 0 ? to?.id : undefined, ...(expSec ? { expireAfterSec: expSec } : {}), ...((f as any).coverUrl ? { attachmentPoster: (f as any).coverUrl } : {}) }, { uri: f.uri, name: f.name, mime: f.mime, size: f.size }, true); }
     const one = list.length === 1 ? (list[0].kind === 'video' ? 'Video' : 'Photo') : `${list.length} items`;
     setTxt(''); setReply(null); show(netOn ? `${one} uploading — keep chatting` : 'Saved offline — sends when you reconnect');
   }); };
-  const sendMany = async (list: { uri: string; name: string; mime: string; size?: number }[], to: Msg | null = reply) => {
+  const sendMany = async (list: { uri: string; name: string; mime: string; size?: number }[], words: string, to: Msg | null = reply) => {
     show($t("app.chat.screens.Chats.multi_sending", "Sending {n} files…").replace('{n}', String(list.length)));
     const album = albumsOn && list.length >= 2 && list.every(f => /^(image|video)\//.test(f.mime));
-    await chat.sendBatch(id, list.map(f => ({ uri: f.uri, name: f.name, mime: f.mime, size: f.size ?? 0 })), { text: txt.trim(), replyTo: to?.id, expireAfterSec: expSec || undefined, album, noForward: noFwdOn && noFwd });
+    await chat.sendBatch(id, list.map(f => ({ uri: f.uri, name: f.name, mime: f.mime, size: f.size ?? 0 })), { text: words, replyTo: to?.id, expireAfterSec: expSec || undefined, album, noForward: noFwdOn && noFwd });
     setTxt(''); setReply(null); show($t("app.chat.screens.Chats.multi_sent", "{n} files sent").replace('{n}', String(list.length)));
   };
   const pickFiles = () => { setAttach(false); run(async () => {
+    const words = (await guardWords(txt))?.trim(); if (words === undefined) return;
     const r = await (opening(), DocumentPicker).getDocumentAsync({ copyToCacheDirectory: true, multiple: true, type: '*/*' }); const list = !r.canceled ? r.assets : []; if (!list.length) return;
     if (list.length > multiCap) throw new Error($t("app.chat.screens.Chats.multi_too_many", "Up to {n} files at once").replace('{n}', String(multiCap)));
     for (const a of list) { const no = pickProblem(a.name); if (no) throw new Error(no); if ((a.size ?? 0) > fileMB * 1048576) throw new Error(`Files can be up to ${fileMB} MB`); }
     await mayGoPlain(c, 'photo');
     if (!(await okToUploadNow(list.reduce((n, a) => n + (a.size ?? 0), 0), 'hush'))) return;
-    await sendMany(list.map(a => ({ uri: a.uri, name: a.name, mime: a.mimeType ?? 'application/octet-stream', size: a.size ?? 0 })));
+    await sendMany(list.map(a => ({ uri: a.uri, name: a.name, mime: a.mimeType ?? 'application/octet-stream', size: a.size ?? 0 })), words);
   }); };
   const nameOf = (from: string) => (from === 'me' ? 'You' : named(from) ?? $t('app.chat.screens.Chats.member', 'Member'));
   // Everything a message row is drawn from. What is new in the row's drawing below must be in here too, or the row stays as it was.
@@ -818,13 +822,14 @@ function ChatRoomScreen({ navigation, route }: any) {
             {!sealed && !c.group ? <CChip icon="bell" label={urgentNext ? $t('app.chat.screens.Chats.urgent_next_message', 'Urgent: next message') : $t('app.chat.screens.Chats.mark_next_message_urgent', 'Mark next message urgent')} active={urgentNext} onPress={() => { setUrgentNext(!urgentNext); if (!urgentNext) { setSilentNext(false); } if (!urgentNext) show($t('app.chat.screens.Chats.only_works_if_they_allow_urgen', 'Only works if they allow urgent messages from friends. Up to 3 a day.')); }} /> : null}
             {!sealed ? <CChip icon="fade" label={`Disappears: ${({ 0: 'off', 3600: '1 hour', 86400: '1 day', 604800: '1 week' } as Record<number, string>)[expSec]}`} active={!!expSec}
               onPress={() => { const n = ({ 0: 3600, 3600: 86400, 86400: 604800, 604800: 0 } as Record<number, number>)[expSec]; setExpSec(n); show(n ? $t('app.chat.screens.Chats.your_next_messages_and_files_d', 'Your next messages and files disappear after that time. People could still have saved a copy.') : $t('app.chat.screens.Chats.messages_stay', 'Messages stay')); }} /> : null}
-            {cards.mysteryDrop ? <CChip icon="spark" label={$t("app.chat.screens.Chats.mystery_drop", "Mystery Drop")} onPress={() => { setAttach(false); if (!txt.trim()) return show($t('app.chat.screens.Chats.type_the_secret_first_then_tap', 'Type the secret first, then tap Mystery message'), true); run(async () => { await sendCard(tok.mystery(txt.trim())); setTxt(''); }); }} /> : null}
+            {cards.mysteryDrop ? <CChip icon="spark" label={$t("app.chat.screens.Chats.mystery_drop", "Mystery Drop")} onPress={() => { setAttach(false); if (!txt.trim()) return show($t('app.chat.screens.Chats.type_the_secret_first_then_tap', 'Type the secret first, then tap Mystery message'), true); run(async () => { const words = await guardWords(txt.trim()); if (words === null) return; await sendCard(tok.mystery(words)); setTxt(''); }); }} /> : null}
             {cards.togetherTimer ? <CChip icon="clock" label={$t("app.chat.screens.Chats.together_timer_1h", "Together Timer · 1h")} onPress={() => { setAttach(false); run(async () => { await sendCard(tok.timer(Date.now() + 3600_000, txt.trim() || 'Starts in')); setTxt(''); }); }} /> : null}
             {chainOn ? <CChip icon="camera" label={$t("app.chat.screens.Chats.photo_chain", "Photo chain")} onPress={() => { setAttach(false); if (!txt.trim()) return show($t("app.chat.screens.Chats.type_the_prompt_first", "Type the prompt first, e.g. show your desk"), true); run(async () => { await call('POST', `/conv/${id}/photo-chain`, { text: txt.trim().slice(0, 200) }); setTxt(''); }); }} /> : null}
             <CChip icon="poll" label={$t("app.chat.screens.Chats.decision_tap", "Decision Tap")} onPress={() => { setAttach(false); if (!txt.trim()) return show($t('app.chat.screens.Chats.type_the_question_first', 'Type the question first'), true); run(async () => { await chat.send(id, { text: txt.trim(), kind: 'poll', poll: { q: txt.trim(), options: ['Yes', 'No'] } }); setTxt(''); }); }} />
+            <EngineTray convId={id} onSend={words => { setAttach(false); run(() => sendCard(words)); }} onOpen={(route, p) => { setAttach(false); navigation.navigate(route, p); }} />
             </View></CollapsibleSection> : null}
             {secOn('later') ? <CollapsibleSection hush screen="AttachSheet" id="later" index={3} title={$t("app.chat.screens.Chats.future_drop", "Future Drop")}><View style={s.attach}>
-            {[['Tonight 9pm', () => { const d = new Date(); d.setHours(21, 0, 0, 0); return d.getTime() > Date.now() ? d.getTime() : d.getTime() + 86400_000; }], ['Tomorrow 9am', () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); return d.getTime(); }], ['In a week', () => Date.now() + 7 * 86400_000]].map(([l, f]: any) => <CChip key={l} icon="clock" label={`Send Later · ${l}`} onPress={() => { setAttach(false); if (!txt.trim()) return show($t('app.chat.screens.Chats.type_the_message_first', 'Type the message first'), true); run(async () => { await sendText(txt.trim(), { sendAt: f() }); setTxt(''); show(`Scheduled · ${l}`); }); }} />)}
+            {[['Tonight 9pm', () => { const d = new Date(); d.setHours(21, 0, 0, 0); return d.getTime() > Date.now() ? d.getTime() : d.getTime() + 86400_000; }], ['Tomorrow 9am', () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); return d.getTime(); }], ['In a week', () => Date.now() + 7 * 86400_000]].map(([l, f]: any) => <CChip key={l} icon="clock" label={`Send Later · ${l}`} onPress={() => { setAttach(false); if (!txt.trim()) return show($t('app.chat.screens.Chats.type_the_message_first', 'Type the message first'), true); run(async () => { const words = await guardWords(txt.trim()); if (words === null) return; await sendText(words, { sendAt: f() }); setTxt(''); show(`Scheduled · ${l}`); }); }} />)}
             </View></CollapsibleSection> : null}
             {secOn('media') ? <CollapsibleSection hush screen="AttachSheet" id="media" index={0} title={$t("app.chat.screens.Chats.photos_gifs_files", "Photos, GIFs & files")}><View style={s.attach}>
             {gifOn && !sealedOn ? <CChip icon="spark" label={$t("app.chat.screens.Chats.gif", "GIF")} onPress={() => { setAttach(false); setGifOpen(true); }} /> : null}
@@ -1023,12 +1028,12 @@ function Bubble({ nameOf, peer, run, mood, m, me, theme, name, onLong, onVote, o
     : msg.kind === 'snap' ? (
       <Pressable accessibilityRole="button" onPress={me ? undefined : onSnap} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }} accessibilityLabel={(msg.ref as any)?.type === 'voiceOnce' ? $t("app.chat.screens.Chats.listen_once", "Listen to the voice message. It plays once") : $t("app.chat.screens.Chats.open_zap", "Open Zap")}>{(msg.ref as any)?.type === 'voiceOnce' ? <ChatIcon name="mic" size={18} color={me ? '#fff' : CC.aqua} /> : <Ev motionKey="hush.moment_sent" kind="rise" when={me && justNow(msg.at)}><Ev motionKey="hush.moment_opened" kind="pop" when={!!msg.opened} trigger={!!msg.opened}><View style={{ width: 14, height: 14, borderRadius: 4, backgroundColor: msg.opened ? 'transparent' : (me ? '#fff' : '#E5484D'), borderWidth: 2, borderColor: me ? '#fff' : '#E5484D' }} /></Ev></Ev>}<Text style={{ flexShrink: 1, fontWeight: '700', color: me ? '#fff' : CC.ink }}>{(msg.ref as any)?.type === 'voiceOnce' ? `${$t('app.chat.screens.Chats.voice_message', 'Voice message')} · ${msg.opened ? $t('app.chat.screens.Chats.played', 'Played') : msg.pending ? $t('app.chat.screens.Chats.sending', 'Sending…') : me ? $t('app.chat.screens.Chats.not_played', 'Not played yet') : $t('app.chat.screens.Chats.plays_once_tap', 'Plays once. Tap to listen')}` : msg.pending ? 'Quick Look · sending' : msg.opened ? 'Quick Look opened' : me ? $t('app.chat.screens.Chats.quick_look_delivered', 'Quick Look delivered') : $t('app.chat.screens.Chats.tap_to_view_quick_look', 'Tap to view Quick Look')}</Text></Pressable>)
     : msg.kind === 'call' ? <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{msg.text}</Text>
-    : msg.enc ? <View>{hasLock(msg.enc, msg.plain) ? <Text style={{ fontSize: vfs(10), fontWeight: '700', color: me ? 'rgba(255,255,255,.8)' : CC.teal }}>END-TO-END</Text> : null}{msg.media?.length ? <SealedBubble files={msg.media} caption={msg.plain || undefined} me={me} onOpen={onSealedOpen} /> : parseSticker(said) ? <ToneMoji id={parseSticker(said)!.id} size={84} /> : parseCustom(said) ? <StickerView s={parseCustom(said)!} /> : parseToken(said) ? <TokenCard tk={parseToken(said)!} me={me} onOpenId={onId} /> : <RichText text={msg.plain ?? $t('app.chat.screens.Chats.decrypting', 'Decrypting…')} me={me} onMention={onId} scale={fs} />}{/* an encrypted message is never sent for translation (owner, 4 Dec) */}</View>
+    : msg.enc ? <View>{hasLock(msg.enc, msg.plain) ? <Text style={{ fontSize: vfs(10), fontWeight: '700', color: me ? 'rgba(255,255,255,.8)' : CC.teal }}>END-TO-END</Text> : null}{msg.media?.length ? <SealedBubble files={msg.media} caption={msg.plain || undefined} me={me} onOpen={onSealedOpen} /> : parseSticker(said) ? <ToneMoji id={parseSticker(said)!.id} size={84} /> : parseCustom(said) ? <StickerView s={parseCustom(said)!} /> : parseToken(said) ? <TokenCard tk={parseToken(said)!} me={me} onOpenId={onId} fresh={justNow(msg.at)} convId={msg.convId} /> : <RichText text={msg.plain ?? $t('app.chat.screens.Chats.decrypting', 'Decrypting…')} me={me} onMention={onId} scale={fs} />}{/* an encrypted message is never sent for translation (owner, 4 Dec) */}</View>
     : msg.kind === 'ping' ? <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{msg.text}</Text>
     : msg.ref?.bill || msg.ref?.order ? <View><Text style={{ color: CC.ink }}>{msg.text}</Text><Pressable accessibilityRole="button" onPress={onRef} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: CC.teal, fontWeight: '700' }}>{msg.ref.order ? $t('app.pay.follow', 'Follow your order') : /^cm(_bill_|b)/.test(msg.id) ? $t('app.pay.open_bill', 'Open the bill') : $t('app.pay.open_payment', 'Open the payment')}</Text></Pressable></View>
     : parseSticker(msg.text) ? <ToneMoji id={parseSticker(msg.text)!.id} size={84} />
     : parseCustom(said) ? <StickerView s={parseCustom(said)!} />
-    : parseToken(msg.text) ? <><TokenCard tk={parseToken(msg.text)!} me={me} onOpenId={onId} />{dateOf(msg.text) ? <AddToPlans msg={msg} {...dateOf(msg.text)!} /> : null}</>
+    : parseToken(msg.text) ? <><TokenCard tk={parseToken(msg.text)!} me={me} onOpenId={onId} fresh={justNow(msg.at)} convId={msg.convId} />{dateOf(msg.text) ? <AddToPlans msg={msg} {...dateOf(msg.text)!} /> : null}</>
     : !me && msg.kind === 'text' ? <View><RichText text={msg.text} me={me} onMention={onId} scale={fs} /><MsgTranslate msgId={msg.id} text={msg.text} at={msg.at} /></View>
     : <RichText text={msg.text} me={me} onMention={onId} scale={fs} />;
   const tick = me && msg.status ? <Fx on={moRead} kind="pop" changesOnly trigger={msg.status}><StatusMark status={msg.status} style={marks} onBubble face={peer} dim="rgba(255,255,255,.62)" read="#5CE1E6" /></Fx> : null;
