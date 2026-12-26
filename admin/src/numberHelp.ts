@@ -126,6 +126,7 @@ export const NUMBER_HELP: Record<string, Record<string, string>> = {
     'Live / waiting': 'Campaigns that run now, and campaigns that wait for a check.',
   },
   bi: {
+    'Stay past 3 seconds': 'The part of the views that went on after the first 3 seconds. Only views we know the length of count. It shows how well posts start.',
     'New accounts': 'Accounts made in the chosen days. Staff accounts are left out.',
     'Monthly active': 'Different people who used the app in the last 30 days. The chosen days do not change it.',
     'Active creators': 'People who posted something in the chosen days.',

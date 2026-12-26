@@ -4,6 +4,7 @@ export const ROUTE_NEEDS = new Map<string, string>([
   ['YourActivity', 'yourActivity'], ['ElderMode', 'elderMode'],
   ['PublishPreview', 'publishRules'], ['ProfessionDocs', 'professionPlans'],
   ['AccountHub', 'newAuthUI'],
+  ['PastAnnouncements', 'pastAnnouncements'], ['SendFeedback', 'feedbackAnytime'],
   ['KolamMaker', 'kolamMaker'], ['BeatMaker', 'beatMaker'], ['FairDraw', 'fairDraw'], ['GameMaker', 'gameMaker'], ['StreetIssues', 'streetIssues'], ['TownWall', 'townWall'], ['TownAsk', 'askTown'], ['NearNow', 'nearNow'], ['CartHere', 'cartHere'], ['AreaCuts', 'areaCuts'], ['BloodHelp', 'bloodHelp'], ['GroupPlan', 'chatPlan'], ['ElderCare', 'elderCare'], ['StoryBook', 'storyBook'], ['SkillPairs', 'skillPairs'], ['CapsulePair', 'capsulePair'], ['CrossPost', 'crossPost'], ['CrossInbox', 'crossInbox'], ['CreditAsks', 'creditRepost'], ['ShopWords', 'shopWords'], ['WaButton', 'waTaps'], ['PostTimes', 'bestTime'], ['VoiceMode', 'voiceMode'],
   ['CityMap', 'travelMap'], ['GlowMessages', 'glowMessages'],
   ...['HushSettings', 'HushProfile', 'HushPrivacy', 'HushBlocked', 'HushNotifications', 'HushChats', 'HushArchive', 'HushCalls', 'HushSecurity', 'HushStorage', 'HushAbout'].map(r => [r, 'hushSettings'] as [string, string]),
