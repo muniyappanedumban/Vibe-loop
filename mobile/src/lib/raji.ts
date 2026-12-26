@@ -1,3 +1,4 @@
+import { num } from './locale';
 // RAJI 1.0 (owner approved the preview, 13 Dec 2026): what POST /raji/ask answers and the small rules for showing it.
 // The server decides everything (refusals, fixed answers, help-page answers, the free model, the daily limit); the app only shows it.
 export type RajiCard = { id: string; name: string; line: string; googlePlay?: string; appStore?: string; comingSoon?: boolean };
@@ -57,7 +58,7 @@ export const addressLink = (os: string, address: string): string => (os === 'ios
 
 /** What a RAJI plan gives, in words anyone knows. The numbers are the admin's. */
 export function planWords(f: Record<string, string | number>): string[] {
-  const n = (v: string | number | undefined) => typeof v === 'number' && v > 0 ? v.toLocaleString('en-IN') : null;
+  const n = (v: string | number | undefined) => typeof v === 'number' && v > 0 ? num(v, 3) : null;
   const chat = n(f.chat), mem = n(f.memory), auto = n(f.automations);
   return [chat && `${chat} messages a day`, mem && `Remembers up to ${mem} things you tell it`, auto && `Up to ${auto} ${auto === '1' ? 'job' : 'jobs'} it does for you, like reminders and replies`,
     f.voice === 'advanced' ? 'Talk to RAJI, with more voice choices' : f.voice === 'basic' ? 'Talk to RAJI' : null].filter(Boolean) as string[];
