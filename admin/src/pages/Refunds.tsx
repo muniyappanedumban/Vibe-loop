@@ -14,7 +14,7 @@ import { WorkLine, useUrgentFirst } from './WorkMeta';
 
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const STATE: Record<string, [string, string]> = { requested: ['To send', 'amber'], processing: ['On its way', 'amber'], processed: ['Given back', 'mint'], failed: ['Failed', 'coral'] };
-type Draft = { n: number; orderId: string; amount: string; reason: string };
+type Draft = { n: number; orderId: string; amount: string; reason: string; /** the failed refund it takes the place of */ again?: string };
 
 function NewRefund({ first, done }: { first: Draft; done: () => void }) {
   const { Card } = KIT; const { busy, run, said } = useRun(done); const [id, setId] = useState(first.orderId), [asked, setAsked] = useState(first.orderId), [amount, setAmount] = useState(first.amount), [reason, setReason] = useState(first.reason), [line, setLine] = useState('');
@@ -22,7 +22,7 @@ function NewRefund({ first, done }: { first: Draft; done: () => void }) {
   const seen = asked && asked === id.trim() && b.data?.id === asked ? b.data : null, problem = seen ? amountProblem(amount, seen) : '', why = reason.trim().length >= 3, open = !!seen && seen.status === 'paid' && seen.left > 0, pick = open && paiseOf(amount) !== null && !lines.loading && !!lines.data?.length;
   const record = () => void run(async () => {
     const p = paiseOf(amount); if (!seen || p === undefined) return;
-    const r = await api<Refund & { message: string; remaining: number }>('/admin/money/refunds', { method: 'POST', body: { orderId: seen.id, ...(p === null ? {} : { amount: p }), reason: reason.trim(), line: line || undefined } });
+    const r = await api<Refund & { message: string; remaining: number }>('/admin/money/refunds', { method: 'POST', body: { orderId: seen.id, ...(p === null ? {} : { amount: p }), reason: reason.trim(), line: line || undefined, ...(first.again && seen.id === first.orderId ? { again: first.again } : {}) } });
     setAmount(''); setReason(''); setLine(''); setId(''); setAsked('');      // the next refund starts from nothing: a second tap can't write this payment down again
     return r.status === 'processed' ? r.message : `${money(r.amount)} written down. ${r.remaining > 0 ? `${money(r.remaining)} of this payment is left.` : 'Nothing of this payment is left.'} The next step is in the list below.`;
   });
@@ -58,7 +58,7 @@ function Next({ x, may, done, again }: { x: Refund; /** this person may approve 
 
 export function RefundsPage() {
   const { Card, Gate, Pill } = KIT; const urgent = useUrgentFirst('refunds'); const may = useApi<{ perms: string[] }>('/admin/me/permissions').data?.perms.includes('refunds.approve') === true; const [status, setStatus] = useState(''); const r = useApi<Refund[]>('/admin/money/refunds' + (status ? `?status=${status}` : '')); const [draft, setDraft] = useState<Draft>(() => ({ n: 0, orderId: new URLSearchParams(location.hash.split('?')[1] ?? '').get('order') ?? '', amount: '', reason: '' }));      // #/refunds?order=…: from the list of payments
-  const again = (x: Refund) => { setDraft(d => ({ n: d.n + 1, orderId: x.orderId, amount: String(x.amount / 100), reason: x.reason })); document.getElementById('new-refund')?.scrollIntoView({ block: 'start' }); };
+  const again = (x: Refund) => { setDraft(d => ({ n: d.n + 1, orderId: x.orderId, amount: String(x.amount / 100), reason: x.reason, again: x.id })); document.getElementById('new-refund')?.scrollIntoView({ block: 'start' }); };
   return <>
     <div className="banner">Writing a refund down moves no money by itself. A test payment goes back with one button. A real one is sent in the payment company’s own page or from the bank, and its number is written here.</div>
     <RefundRequests changed={r.reload} />

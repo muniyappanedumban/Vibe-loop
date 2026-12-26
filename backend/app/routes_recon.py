@@ -37,14 +37,20 @@ def refunded_sum(db: Session, order_id: str, statuses=("processed",)) -> int:
 
 
 MISTAKE = "refund_mistake"      # KV, key = refund id: it was written down by mistake and never sent
+AGAIN = "refund_again"      # KV, key = the new refund's id, value.of = the failed one that staff recorded again ("Record it again" on the Refunds page)
 
 def over(db: Session, orders) -> dict[str, str]:
     """Failed refunds nobody waits for any more: {refund: the later one that took its place, or "mistake"}. Given back in parts: once the parts add up to it. The payer is told of what is still missing only,
     and staff are never led to give the same money back twice."""
     rows = db.scalars(select(R.Refund).where(R.Refund.order_id.in_({*orders} or {""}), R.Refund.status.in_((*LIVE, "failed"))).order_by(R.Refund.order_id, R.Refund.at, R.Refund.id)).all()
     out = dict.fromkeys(db.scalars(select(M.KV.key).where(M.KV.ns == MISTAKE, M.KV.key.in_([r.id for r in rows if r.status == "failed"] or [""]))), "mistake"); oid, waits, room = None, [], 0
+    at = {r.id: r for r in rows}; told = {k.key: (k.value or {}).get("of") for k in db.scalars(select(M.KV).where(M.KV.ns == AGAIN, M.KV.key.in_([*at] or [""])))}
+    told = {i: f for i, f in told.items() if out.get(i) != "mistake" and f in at and f not in out}; out |= {f: i for i, f in told.items()}      # staff said which one it is: no guess by amounts
     for r in rows:
         if r.order_id != oid: oid, waits, room = r.order_id, [], 0
+        if r.id in told:
+            if r.id not in out and r.status == "failed": waits.append(r)
+            continue
         if r.id in out: continue
         if waits: room += r.amount
         while waits and room >= waits[0].amount: f = waits.pop(0); out[f.id] = r.id; room -= f.amount
@@ -93,6 +99,7 @@ class RefundIn(BaseModel):
     amount: int | None = Field(default=None, gt=0)  # None = full remaining amount
     reason: str = Field(default="", max_length=200)
     line: str | None = Field(default=None, max_length=120)  # "<sku code> <postId>:<item>": which media unlock this pays back
+    again: str | None = Field(default=None, max_length=40)  # the failed refund this one takes the place of
     ticket: str | None = Field(default=None, max_length=40)  # the person's refund request this answers; closed together with the refund
 
 @router.get("/admin/money/orders/{oid}/media-lines")
@@ -115,6 +122,8 @@ def create_refund(b: RefundIn, a: M.User = Depends(perm("refunds")), db: Session
     amount = b.amount or remaining
     if remaining <= 0: raise HTTPException(409, "Order is already fully refunded or has refunds pending")
     if amount > remaining: raise HTTPException(400, f"Only {rupees(remaining)} of this payment can still go back")
+    was = db.get(R.Refund, b.again) if b.again else None
+    if b.again and (not was or was.order_id != o.id or was.status != "failed"): raise HTTPException(409, "The refund to record again is not a failed one of this payment. Load the page again")
     from . import price_book as PB
     ids = [x["line"] for x in PB.named_lines(db, o)]
     if b.line and b.line != "other" and b.line not in ids: raise HTTPException(400, "That line isn't on this order")
@@ -125,6 +134,7 @@ def create_refund(b: RefundIn, a: M.User = Depends(perm("refunds")), db: Session
     if (g := MC.gate(db, a, "refund", "refund.create", {**b.model_dump(), "amount": amount}, o.amount - remaining + amount, f"refund {amount} on order {o.id} — {b.reason}")): return g
     r = R.Refund(order_id=o.id, amount=amount, reason=b.reason.strip(), requested_by=a.handle)
     db.add(r); db.flush()
+    if was and was.amount == amount: db.add(M.KV(ns=AGAIN, key=r.id, value={"of": was.id}))      # another amount is a part, or something else: then the sums decide (over)
     packs = [x["line"] for x in PB.pack_lines(db, o)]
     if packs and (not b.line or b.line in packs): SC.take_back(db, o.user_id, o.id, r.id, PB.credits_in(db, o, amount, b.line, remaining))      # a refused one leaves no refund either
     if b.line in ids: db.add(M.KV(ns="refundline", key=r.id, value={"line": b.line}))
