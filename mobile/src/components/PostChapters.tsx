@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { linkInk } from '../lib/linkInk';
 import { Pressable, Text, View } from 'react-native';
-import { C, S, T } from '../theme/tokens';
+import { S, T } from '../theme/tokens';
 import { Btn, Card, Field, LoadState } from './UI';
 import { FieldRow } from './FieldRow';
 import { call } from '../lib/api';

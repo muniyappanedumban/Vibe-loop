@@ -6,7 +6,7 @@ import * as Clipboard from 'expo-clipboard';
 import { online } from '../lib/api';
 import { t as $t, useSwitch } from '../lib/config';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Segmented, Toggle, useToast } from '../components/UI';
-import { C, S, T } from '../theme/tokens';
+import { S, T } from '../theme/tokens';
 import { BOOK, SECTIONS, answer, first, handy } from './lib/index';
 import type { Handy } from './lib/base';
 import { chooseHandy, loadHandy, openedHandy, swOf, useHandyStore, countUse } from './store';

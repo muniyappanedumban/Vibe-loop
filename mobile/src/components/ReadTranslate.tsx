@@ -5,7 +5,7 @@ import { linkInk } from '../lib/linkInk';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { useAudioPlayer } from 'expo-audio';
-import { C, T } from '../theme/tokens';
+import { T } from '../theme/tokens';
 import { call, useSession } from '../lib/api';
 import { useConfig, useShownLang } from '../lib/config';
 

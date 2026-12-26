@@ -15,7 +15,7 @@ import { mediaUri } from '../../lib/mediaUri';
 import { useEngineRun } from '../../lib/engineRun';
 import { useEngineValues } from '../../lib/socialEngines';
 import { usePulled } from '../../lib/usePulled';
-import { C, S, T, vfs } from '../../theme/tokens';
+import { S, T, vfs } from '../../theme/tokens';
 import { Avatar, Btn, useToast } from '../UI';
 import { Icon } from '../Icon';
 import { ListLoading } from '../ListStates';
