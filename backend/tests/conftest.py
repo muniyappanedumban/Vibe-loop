@@ -18,6 +18,9 @@ if _first and os.environ.get("PYTEST_XDIST_WORKER"):
         if not _c.execute("select 1 from pg_database where datname = %s", (_name,)).fetchone():
             _c.execute(f'create database "{_name}"')
     os.environ["DATABASE_URL"] = _u.set(database=_name).render_as_string(hide_password=False)
+    # ... and its own folder for photos and videos: with one folder for all, a test that looks at what is lying there saw the file another worker had just saved (26 Dec)
+    import tempfile
+    os.environ["MEDIA_DIR"] = tempfile.mkdtemp(prefix=f"vl_media_{os.environ['PYTEST_XDIST_WORKER']}_")
 from fastapi.testclient import TestClient
 from app import seed
 from app.main import app
