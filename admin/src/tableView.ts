@@ -3,6 +3,7 @@
    match its head, one with a chooser of its own (data-columns="own"), one whose heads are days or numbers, and one without rows. Pure; test/tableView.test.ts. */
 import { Children, Fragment, cloneElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { shownCols, type Cols } from './tableColumns';
+import { sortNames } from './tableSort';
 
 export type El = ReactElement<{ children?: ReactNode; colSpan?: number; 'data-columns'?: string }>;
 /** One column. Without a name (the buttons at the end, a tick box in front) it keeps its place and is always shown. */
@@ -45,10 +46,10 @@ export function arrange(table: El, count: number, places: number[]): El {
   return cloneElement(table, undefined, ...parts);
 }
 /** Looks through what a card shows and gives each such table to `wrap`. Nothing to choose: the very same nodes come back. */
-export function withColumns(n: ReactNode, wrap: (table: El, heads: Head[], key: string) => ReactNode, at = '0'): ReactNode {
+export function withColumns(n: ReactNode, wrap: (table: El, heads: Head[] | null, key: string) => ReactNode, at = '0'): ReactNode {
   if (Array.isArray(n)) { let same = true; const out = n.map((c, i) => { const x = withColumns(c, wrap, `${at}.${i}`); if (x !== c) same = false; return x; }); return same ? n : out; }
   if (!el(n)) return n;
-  if (n.type === 'table') { const heads = headsOf(n); return heads ? wrap(n, heads, n.key ?? `cols${at}`) : n; }
+  if (n.type === 'table') { const heads = headsOf(n); return heads || sortNames(n) ? wrap(n, heads, n.key ?? `cols${at}`) : n; }
   if (typeof n.type !== 'string' && n.type !== Fragment) return n;      // a component has its own card
   const kids = n.props.children, out = withColumns(kids, wrap, at); if (out === kids) return n;
   return Array.isArray(out) ? cloneElement(n, undefined, ...out) : cloneElement(n, undefined, out);

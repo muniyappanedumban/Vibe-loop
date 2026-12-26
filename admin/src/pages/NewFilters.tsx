@@ -35,7 +35,7 @@ export function NewFilters({ looks, cats, busy, save, put }: { looks: Look[]; ca
       <button disabled={busy || !rows.length} onClick={() => setMany(true)}>Turn these {rows.length} on</button><button disabled={busy || !rows.length} onClick={() => setMany(false)}>Turn these {rows.length} off</button></div>
     {many === null ? null : <BulkPanel verb={many ? 'Turn on:' : 'Turn off:'} rows={rows.map(x => ({ id: x.id, label: x.name, note: x.cat, no: x.on === many ? (many ? 'on already' : 'off already') : null }))} send={all(many)} onClose={() => setMany(null)} />}
     <SavedFilterBar table="new-filters" f={{ cat: [cat, setCat, 'all'], q: [q, setQ] }} />
-    {rows.length ? <table><thead><tr><th>Name</th><th>Group</th><th>For</th><th>On</th><th>Premium</th><th>Starts at (%)</th><th>Own control</th><th>Order</th></tr></thead>
+    {rows.length ? <table data-sort="off"><thead><tr><th>Name</th><th>Group</th><th>For</th><th>On</th><th>Premium</th><th>Starts at (%)</th><th>Own control</th><th>Order</th></tr></thead>
       <tbody>{rows.map((x, i) => <tr key={x.id} style={{ opacity: x.catOn ? 1 : 0.5 }}>
         <td title={x.does}>{x.name}</td><td>{x.cat}</td><td>{x.kind === 'both' ? 'Photo and video' : 'Photo'}</td>
         <td><Toggle on={x.on} disabled={busy} label={`${x.name} on`} onClick={() => save({ items: { [x.id]: { on: !x.on } } })} /></td>
