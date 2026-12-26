@@ -81,6 +81,7 @@ PUBLIC = {
     "GET /_site/hush",
     "GET /_site/legal/{slug}",
     "GET /_site/llms.txt",
+    "GET /_site/form/{code}",      # the web link of a lead form: the same words as the open GET /f/{code}, and a button into the app
     "GET /_site/manifest.webmanifest",
     "GET /_site/og.png",
     "GET /_site/open/{kind}/{ref}",      # the way from a page on the web into the app (openInApp, OFF): says nothing about the post or person
