@@ -221,6 +221,10 @@ SHOP_DOORS = ["home_more.py:requests /home/requests", "home_more.py:answer /home
     "shop_quick.py:missing /shop/stores/{sid}/orders/{pid}/lines/{lid}/missing", "shop_fee_papers.py:months /shop/stores/{sid}/fee-papers", "shop_fee_papers.py:one /shop/stores/{sid}/fee-papers/{month}",
     # read by vibeloop1, 27 Dec: each asks shop_base.store_of first (days: anyone of the store; pickups: "orders"; the ones that write: "manager", with the row locked)
     "shop_days.py:days /shop/stores/{sid}/days", "shop_days.py:drop_day /shop/stores/{sid}/days/{rid}", "shop_days.py:put_day /shop/stores/{sid}/days",
+    # vibeloop14, 27 Dec: shop_base.store_of with the "owner" role first
+    "shop_checks.py:get_contact /shop/stores/{sid}/contact", "shop_checks.py:put_contact /shop/stores/{sid}/contact",
+    # test stores: shop_trial._store asks first: the store's own orders role, or a named tester, and only while the test runs; the list shows only those stores
+    "shop_trial.py:one /shop/trials/{sid}", "shop_trial.py:order /shop/trials/{sid}/orders", "shop_trial.py:step /shop/trials/{sid}/orders/{oid}/{step}", "shop_trial.py:trials /shop/trials",
     "shop_pickup.py:pickups /shop/stores/{sid}/pickups", "shop_pickup.py:put_hours /shop/stores/{sid}/pickup-hours",
 ]
 
