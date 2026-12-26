@@ -6,6 +6,7 @@ import { KIT } from '../App';
 import { sure } from '../Ask';
 import { istToMs } from '../schedules';
 import { api, useApi } from '../api';
+import { CampaignReport } from './PushReport';
 
 type Camp = { id: string; title: string; body: string; status: string; push: boolean; segment: { countries: string[]; states: string[]; includeTeens: boolean; audience: string };
   sendAt: number | null; createdBy: string; approvedBy: string | null; sentAt: number | null; targeted: number; opened: number; mine: boolean };
@@ -16,7 +17,7 @@ export function Campaigns() {
   const { Card, Pill } = KIT;
   const rows = useApi<Camp[]>('/admin/campaigns');
   const [f, setF] = useState({ title: '', body: '', route: '', countries: '', states: '', includeTeens: false, creators: false, push: false, sendAt: '' });
-  const [msg, setMsg] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null); const [open, setOpen] = useState('');
   const seg = () => ({ countries: list(f.countries), states: list(f.states), includeTeens: f.includeTeens, audience: f.creators ? 'creators' : 'all' });
   const go = async (fn: () => Promise<string>) => { try { setMsg(await fn()); rows.reload(); } catch (e) { setMsg((e as Error).message); } };
   return (
@@ -52,7 +53,7 @@ export function Campaigns() {
               <tr key={c.id}><td><b>{c.title}</b>{c.push ? <Pill tone="amber">push</Pill> : null}<div className="small muted">{c.body}</div><div className="small muted">by {c.createdBy}{c.mine ? ' (you)' : ''}</div></td>
                 <td className="small">{[c.segment.countries.join(' '), c.segment.states.join(' '), c.segment.audience === 'creators' ? 'creators' : '', c.segment.includeTeens ? '+teens' : ''].filter(Boolean).join(' · ') || 'everyone'}</td>
                 <td><Pill tone={c.status === 'sent' ? 'green' : c.status === 'cancelled' ? 'red' : 'amber'}>{c.status}</Pill><div className="small muted">{c.sentAt ? when(c.sentAt) : c.sendAt ? `at ${when(c.sendAt)}` : ''}{c.approvedBy ? ` · ok ${c.approvedBy}` : ''}</div></td>
-                <td>{c.status === 'sent' ? `${c.targeted} · ${c.opened} opened` : c.targeted ? `${c.targeted} so far` : '—'}</td>
+                <td>{c.status === 'sent' ? `${c.targeted} · ${c.opened} opened` : c.targeted ? `${c.targeted} so far` : '—'}{c.targeted ? <div><button className="btn sm ghost" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? '' : c.id)}>Delivery report</button></div> : null}{open === c.id ? <CampaignReport id={c.id} /> : null}</td>
                 <td>{c.status === 'draft' && !c.mine ? <button className="btn sm prism" onClick={async () => await sure(`Approve “${c.title}”? It is sent ${c.sendAt ? `at ${when(c.sendAt)}` : 'now'}${c.push ? ', also as a phone notification' : ''}. A sent message can’t be taken back.`) && go(async () => { await api(`/admin/campaigns/${c.id}/approve`, { method: 'POST' }); return 'Approved'; })}>Approve</button> : null}
                   {['draft', 'scheduled', 'sending'].includes(c.status) ? <button className="btn sm ghost" onClick={async () => await sure(`${c.status === 'sending' ? 'Stop sending' : 'Cancel'} “${c.title}”? It can’t be started again.`) && go(async () => { await api(`/admin/campaigns/${c.id}/cancel`, { method: 'POST' }); return 'Cancelled'; })}>{c.status === 'sending' ? 'Stop sending' : 'Cancel'}</button> : null}</td></tr>))}</tbody></table>)}
       </Card>

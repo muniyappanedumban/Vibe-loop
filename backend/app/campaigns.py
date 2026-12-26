@@ -213,9 +213,13 @@ def delivery(cid: str, a: M.User = Depends(MKT), db: Session = Depends(get_db)):
         rows = db.execute(select(M.PushSend.status, M.PushSend.error, func.count()).where(M.PushSend.kind == campaign_kind(c.id)).group_by(M.PushSend.status, M.PushSend.error)).all()
         by = lambda *st: sum(n for s, _, n in rows if s in st)  # noqa: E731
         why = lambda st: {(e or "unknown"): n for s, e, n in rows if s == st}  # noqa: E731
+        from .push_report import why as words
+        plain: dict = {}
+        for s, e, n in rows:
+            if s not in ("sent", "delivered"): w = words(s, e or ""); plain[w] = plain.get(w, 0) + n
         people = select(M.Notice.user_id).where(*mine)
         out["push"] = {"peopleWithDevice": db.scalar(select(func.count(func.distinct(M.PushToken.user_id))).where(M.PushToken.user_id.in_(people))) or 0,
                        "devices": db.scalar(select(func.count()).select_from(M.PushToken).where(M.PushToken.user_id.in_(people))) or 0,
                        "accepted": by("sent", "delivered"), "confirmedDelivered": by("delivered"), "failed": by("failed"), "failureReasons": why("failed"),
-                       "skipped": by("skipped"), "skipReasons": why("skipped"), "heldBack": by("capped", "sandboxed")}
+                       "skipped": by("skipped"), "skipReasons": why("skipped"), "heldBack": by("capped", "sandboxed"), "reasons": [{"why": w, "count": n} for w, n in sorted(plain.items(), key=lambda i: -i[1])]}
     return out

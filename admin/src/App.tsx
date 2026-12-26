@@ -61,6 +61,7 @@ import { ColumnPicker } from './pages/ColumnPicker';
 import { Columns, tablesWithColumns } from './pages/AnyTable';
 import { roleChangeLines, type CanDo } from './staffScope';
 import { Campaigns } from './pages/Campaigns';
+import { PushReport } from './pages/PushReport';
 import { PayoutRail, PayoutSend } from './pages/PayoutSend';
 import { ButtonSwitches } from './pages/ButtonSwitches';
 import { ReconDaily } from './pages/ReconDaily';
@@ -3141,6 +3142,7 @@ function PushPage() {
             {!(d.recent ?? []).length && <tr><td colSpan={5} className="empty">No pushes sent yet. Members register Expo tokens from the app; then sends show here.</td></tr>}
           </tbody></table></Card>
       </>; }}</Gate>
+    <PushReport />
     <Card title="Send a test push">
       <p className="note">Sends “Test from LoopVib” to every phone of one member. It can take a minute.</p>
       <form className="row" onSubmit={e => { e.preventDefault(); run(() => api<{ queued: boolean; tokens: number; message: string }>('/admin/push/test', { method: 'POST', body: { userId: uid.trim() } }), undefined, x => { setRes(x); r.reload(); }); }}>
