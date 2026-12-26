@@ -24,6 +24,12 @@ NS, LAST, WEEK, EVERY, KEEP = "app_feedback", "app_feedback_last", 7 * 86_400_00
 ANY, ANY_MAX = "app_feedback_any", 3      # per person: the week and how many were sent in it (no time, no words)
 ITEM = catalog10k.item_id(54, 9, 1)
 
+def nameless(note: str) -> str:
+    """The note without what would name its writer or open their account: phone numbers, e-mail addresses, codes and passwords. The page promises "without your name"."""
+    from .assistant import mask
+    from .push import _scrub
+    return mask(_scrub(note.strip()))[0].strip()
+
 def week() -> int: return M.now_ms() // WEEK
 
 def asked(db: Session, u: M.User, app: str) -> dict:
@@ -63,7 +69,7 @@ def give(b: FeedbackIn, u: M.User = Depends(current_user), db: Session = Depends
     w = week(); db.merge(M.KV(ns=LAST, key=f"{u.id}:{b.app}", value={"week": w, "gave": b.score is not None}))
     if b.score is not None:
         db.execute(delete(M.KV).where(M.KV.ns == NS, stale()).execution_options(synchronize_session=False))
-        db.add(M.KV(ns=NS, key=f"{w:05d}:{secrets.token_hex(8)}", value={"app": b.app, "score": b.score, "note": b.note.strip()}))
+        db.add(M.KV(ns=NS, key=f"{w:05d}:{secrets.token_hex(8)}", value={"app": b.app, "score": b.score, "note": nameless(b.note)}))
     db.commit(); return {"ok": True}
 
 class AnytimeIn(BaseModel):
@@ -78,7 +84,7 @@ def give_anytime(b: AnytimeIn, u: M.User = Depends(current_user), db: Session = 
     if int(v.get("n", 0)) >= ANY_MAX: raise HTTPException(429, "Thank you, we have your notes for this week. Tell us more next week")
     db.merge(M.KV(ns=ANY, key=u.id, value={"week": w, "n": int(v.get("n", 0)) + 1}))
     db.execute(delete(M.KV).where(M.KV.ns == NS, stale()).execution_options(synchronize_session=False))
-    db.add(M.KV(ns=NS, key=f"{w:05d}:{secrets.token_hex(8)}", value={"app": b.app, "score": b.score, "note": b.note.strip(), "anytime": True}))
+    db.add(M.KV(ns=NS, key=f"{w:05d}:{secrets.token_hex(8)}", value={"app": b.app, "score": b.score, "note": nameless(b.note), "anytime": True}))
     db.commit(); return {"ok": True, "left": ANY_MAX - int(v.get("n", 0)) - 1}
 
 @router.get("/admin/feedback")
