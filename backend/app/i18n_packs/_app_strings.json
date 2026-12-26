@@ -25050,5 +25050,21 @@
   "app.engines.HandSigns.not_here": "This is not ready yet. Please look again later.",
   "app.engines.HandSigns.looks": "One moment…",
   "app.engines.HandSigns.once": "The first time it loads {n} MB. After that it is on your phone.",
-  "app.engines.HandSigns.start": "Start the camera"
+  "app.engines.HandSigns.start": "Start the camera",
+  "app.chat.MoreChat.secret": "Secret chat",
+  "app.chat.MoreChat.secret_ask": "Start a secret chat?",
+  "app.chat.MoreChat.secret_what": "New texts leave our server once the other phone has them. After that they are only on your two phones: a new phone or a browser won’t have them, and each phone keeps the newest 200. Photos and voice notes stay on the server until you delete them. RAJI stays out, and nothing can be forwarded or saved from LoopVib.",
+  "app.chat.MoreChat.secret_start": "Start",
+  "app.chat.MoreChat.secret_on": "Secret chat is on",
+  "app.chat.MoreChat.secret_off": "Secret chat is off. New messages are kept as in every chat.",
+  "app.chat.MoreChat.secret_sub": "Texts leave our server once the other phone has them. You both see that it is on.",
+  "app.chat.MoreChat.secret_note": "Secret chat: texts are only on your two phones once they have arrived.",
+  "app.chat.screens.Chats.on_phone_only": "This text has left our server. It is only on your two phones now.",
+  "app.handy.live.hold_no_pay": "We see no earlier payment from you in this chat, and they hurry you. Talk to somebody you trust. The scam helpline is 1930.",
+  "app.screens.System.n_unread": "{n} unread",
+  "app.screens.System.stack_open": "{n} notifications: {what}. Tap to show them all",
+  "app.screens.System.stack_reactions": "{n} reactions",
+  "app.screens.System.stack_n": "{n} notifications",
+  "app.screens.System.stack_more": "{what} and {n} more",
+  "app.screens.System.from_chat": "Chat"
 }
