@@ -1995,6 +1995,7 @@ from . import shop_many_pictures as _shop_many_pictures; app.include_router(_sho
 from . import shop_creators as _shop_creators; app.include_router(_shop_creators.router)  # owner 16 Dec: buying from a post, creators' picks (shopPosts, shopCreators, OFF)
 from . import home_services as _home; app.include_router(_home.router)  # owner 17 Dec: home helpers, cooks and guides (shop + shopHome, OFF)
 from . import shop_book as _shop_book; app.include_router(_shop_book.router)  # owner 16 Dec: bookings with a QR (shop + shopBookings, OFF)
+from . import shop_book_more as _shop_book_more, shop_tables as _shop_tables, shop_wait as _shop_wait; [app.include_router(x.router) for x in (_shop_book_more, _shop_tables, _shop_wait)]  # owner 27 Dec: tables, waiting list, rules and fee of a booking (tablePlan, tableWait, bookRules, bookFee, bookAgain, bookDays, all OFF)
 from . import shop_reviews as _shop_reviews; app.include_router(_shop_reviews.router)  # the shop: reviews, compare, other stores, prices, reporting (shopReviews, shopCompare OFF)
 from . import shop_cases as _shop_cases; app.include_router(_shop_cases.router)  # warnings, money off, blocking and "my side" (owner 16 Dec): never behind a switch for the person
 from . import shop_desks as _shop_desks  # noqa: F401  Desks of the shop's base in the admin: products, kinds, orders, numbers

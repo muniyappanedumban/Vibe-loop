@@ -36,6 +36,8 @@ def given(db: Session, ids: list[str], but: str | None = None) -> dict[str, int]
     if but: s = s.where(P.order_id != but)
     out = {i: int(n or 0) for i, n in db.execute(s.group_by(which))}
     for i, n in _lift_rows(db, ids): out[i] = out.get(i, 0) + n
+    t = S.ShopBooking; tw = t.data["fee"]["offer"].as_string()      # a store's offer on its booking fee
+    for i, n in db.execute(select(tw, func.sum(t.data["fee"]["off"].as_integer())).where(tw.in_(ids), t.state.not_in(("no", "cancelled"))).group_by(tw)): out[i] = out.get(i, 0) + int(n or 0)
     return out
 
 def _accounts(db: Session, uid: str) -> list[str]:
@@ -51,6 +53,9 @@ def not_for(db: Session, uid: str, rows: list[dict]) -> set[str]:
     out |= {o["id"] for o in rows if o.get("onlyFor") and o["onlyFor"] != uid}      # a points code (shop_loyalty) is only for the person who spent them
     for kind in {o.get("for") or "shop" for o in rows if o.get("firstOnly")}:
         ids = _accounts(db, uid)
+        if kind == "table":      # the first booking at that store
+            old = set(db.scalars(select(S.ShopBooking.store_id).where(S.ShopBooking.user_id.in_(ids), S.ShopBooking.state.in_(("asked", "pay", "yes", "came", "missed")), S.ShopBooking.data["home"].as_string().is_(None)).distinct()))
+            out |= {o["id"] for o in rows if o.get("firstOnly") and o.get("for") == "table" and (o.get("scope") or {}).get("store") in old}; continue
         old = db.scalar(select(P.id).join(O, O.id == P.order_id).where(O.buyer_id.in_(ids), P.state.not_in(GONE)).limit(1)) if kind == "shop" else db.scalar(select(L.LiftOrder.id).where(L.LiftOrder.person_id.in_(ids), L.LiftOrder.state.in_(("booked", "here", "riding", "done"))).limit(1))
         if old: out |= {o["id"] for o in rows if o.get("firstOnly") and (o.get("for") or "shop") == kind}
     from .walk_unlock import locked; out |= locked(db, uid, rows)      # next phase #24: arrive offers stay shut until the person came to the store
@@ -85,7 +90,7 @@ def _rows(db: Session) -> list[dict]:
     now = M.now_ms(); offers = list(db.scalars(select(S.ShopOffer).order_by(S.ShopOffer.at.desc()).limit(500))); off = given(db, [o.id for o in offers]); names = dict(db.execute(select(S.ShopStore.id, S.ShopStore.name).where(S.ShopStore.id.in_({o.store_id for o in offers if o.store_id}))).all()); out = []
     for o in offers:
         lift = (o.rule or {}).get("for") == "lift"; used = o.used + (len(_lift_rows(db, [o.id])) if lift else 0)
-        out.append({"id": f"offer-{o.id}", "code": o.code or "", "name": o.name, "for": "Lift fee" if lift else names.get(o.store_id, "Shop"), "gives": (_words(o.rule) or "") + (" free delivery" if o.rule.get("freeDelivery") else ""), "used": used, "most": o.most_uses, "given": off.get(o.id, 0), "budget": o.rule.get("budget"), "state": "ended" if o.until_at and o.until_at <= now else o.state, "at": o.at})
+        out.append({"id": f"offer-{o.id}", "code": o.code or "", "name": o.name, "for": "Lift fee" if lift else f"Booking fee, {names.get(o.store_id, '')}" if (o.rule or {}).get("for") == "table" else names.get(o.store_id, "Shop"), "gives": (_words(o.rule) or "") + (" free delivery" if o.rule.get("freeDelivery") else ""), "used": used, "most": o.most_uses, "given": off.get(o.id, 0), "budget": o.rule.get("budget"), "state": "ended" if o.until_at and o.until_at <= now else o.state, "at": o.at})
     for ns, what in ((CP.NS, "Plans"), (CP.ADNS, "Ad credit")):
         for r in db.scalars(select(M.KV).where(M.KV.ns == ns)):
             v = r.value; st = "ended" if v.get("endedAt") or v["endAt"] <= now else "paused" if v.get("pausedAt") else "live"

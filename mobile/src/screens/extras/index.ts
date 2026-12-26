@@ -281,6 +281,8 @@ import { FamilyAlert } from '../../components/ScamShield';
 import { ShopCorner } from '../ShopCorner';
 Object.assign(ADDON_SCREENS, { ShopCorner });      // shop + shopCreators (OFF)
 import { ShopBook, ShopBookings, ShopBookingSetup } from '../ShopBook';
+import { ShopStoreDays, ShopStoreTables, ShopStoreWaits, ShopWait } from '../ShopTables';
+Object.assign(ADDON_SCREENS, { ShopStoreTables, ShopStoreWaits, ShopStoreDays, ShopWait });      // tablePlan, tableWait, bookDays (OFF)
 Object.assign(ADDON_SCREENS, { ShopBook, ShopBookings, ShopBookingSetup });      // shop + shopBookings (OFF); bookings already made stay reachable
 import { HomeFind, HomeRequests } from '../HomeMore';
 import { HomeBooking, HomeHelper, HomeServices, HomeSetup } from '../HomeServices';

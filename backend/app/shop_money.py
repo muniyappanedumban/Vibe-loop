@@ -171,7 +171,8 @@ def check_offer(r: dict, own: bool) -> dict:
         if r.get(k) is not None: whole(r[k], k, 1, most)
     if r.get("perPerson") is not None: whole(r["perPerson"], "Uses for one person", 1, 1000)
     if r.get("budget") is not None: whole(r["budget"], "Budget", 1, MOST * 100)
-    if r.get("for") not in (None, "shop", "lift") or (own and r.get("for") == "lift") or (r.get("for") == "lift" and r.get("freeDelivery") is True): raise HTTPException(422, "An offer is for the shop, or for LoopVib's fee of a lift")
+    if r.get("for") == "table" and (not own or r.get("freeDelivery") is True): raise HTTPException(422, "Only a store's own offer can be for its booking fee, and nothing is delivered")
+    if r.get("for") not in (None, "shop", "lift", "table") or (own and r.get("for") == "lift") or (r.get("for") == "lift" and r.get("freeDelivery") is True): raise HTTPException(422, "An offer is for the shop, or for LoopVib's fee of a lift")
     if r.get("arrive") is not None or r.get("arriveM") is not None:      # next phase #24 walk-and-unlock (walk_unlock.py): a store's own offer only
         if not own or r.get("arrive") is not True: raise HTTPException(422, "Only a store's own offer can open on arrival")
         if r.get("arriveM") is not None: whole(r["arriveM"], "Metres from the store", 50, 500)

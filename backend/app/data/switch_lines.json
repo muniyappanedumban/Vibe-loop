@@ -4101,6 +4101,30 @@
     "name": "Table booking",
     "line": "A store that serves food shows Book a table for its bookings: a time, how many people and a note; the store says yes or no."
   },
+  "tablePlan": {
+    "name": "Tables and floor plan",
+    "line": "A restaurant draws its tables; each booking gets a real table that nobody else can have at that time."
+  },
+  "tableWait": {
+    "name": "Waiting list for a table",
+    "line": "When a restaurant is full, people stand in line in the app and hear when a table is free for them."
+  },
+  "bookRules": {
+    "name": "Booking rules",
+    "line": "How many people, how early, how late, conditions and missed visits; full times are shown as full."
+  },
+  "bookFee": {
+    "name": "Booking fee",
+    "line": "A booking may cost the fee set in Shop, Fees; it is paid in full before the place is kept for good."
+  },
+  "bookAgain": {
+    "name": "Book as last time",
+    "line": "People book a store again with the same people and hour, after they see the price and the conditions."
+  },
+  "bookDays": {
+    "name": "Booking days for the store",
+    "line": "A store sees its bookings by day and week, and the next ones on its first page."
+  },
   "quickStore": {
     "name": "Missing items and swaps",
     "line": "A store marks a line it can't find; as the buyer chose, it offers something similar for the price paid, or the line goes to money back."
