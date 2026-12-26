@@ -329,7 +329,7 @@ def _send_notice(uid: str, n: dict):
 
 # ---------------- R125 data minimisation (Expo's servers are abroad) ----------------
 import re as _re
-_EMAIL = _re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
+_EMAIL = _re.compile(r"[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,8}")      # the longest an address may be: no text can make this slow
 _PHONE = _re.compile(r"(\+?\d[\d\s-]{8,}\d)")
 _ID = _re.compile(r"^[A-Za-z0-9_.:-]{1,60}$")
 DATA_KEEP = {"ringId", "ringSecs", "kind", "route", "params", "sound", "vibration", "noticeId", "category"}
@@ -337,7 +337,7 @@ PARAMS_KEEP = {"id", "convId", "postId", "userId", "loopId", "sparkId", "townId"
 
 
 def _scrub(t: str) -> str:
-    return _PHONE.sub("•••", _EMAIL.sub("•••", t or ""))
+    return _PHONE.sub("•••", _EMAIL.sub("•••", (t or "")[:2000]))      # at most 180 letters of it are ever shown
 
 
 SYSTEM_WORDS = {"security", "reminder"}   # written by the server, not by another person (a digest's body is other people's notices: never)

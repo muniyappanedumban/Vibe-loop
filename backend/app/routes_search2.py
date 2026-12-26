@@ -89,13 +89,13 @@ def person_is(col, *where):
 CAND, POOL, SCAN = 60, 2000, 50_000      # people per step · spellings compared · rows read where a column has no index
 
 
-def people(db: Session, u: M.User, q: str, limit: int) -> list[M.User]:
+def people(db: Session, u: M.User, q: str, limit: int, where: tuple = ()) -> list[M.User]:
     """In steps that each read an index and stop: the exact name, people one knows, verified and other names that start so; only when these are
     too few also names that contain it, then close spellings. (Comparing the spelling of every account took longer with every new account.)"""
     from .leaving import leaving, away_sql
     handle, name = func.lower(M.User.handle), func.lower(M.User.name); es, hs = [esc(x) for x in typed(q)], esc(q.lstrip("@")); rows: dict[str, M.User] = {}
     like = lambda c, x: c.like(x, escape="\\")   # noqa: E731
-    ok = (M.User.suspended == False, M.User.id != u.id, is_here(u), away_sql(M.User.id, u.id))  # noqa: E712
+    ok = (M.User.suspended == False, M.User.id != u.id, is_here(u), away_sql(M.User.id, u.id), *where)  # noqa: E712
     def add(*where, order=()):
         for x in db.scalars(select(M.User).where(*ok, *where).order_by(*order).limit(CAND)):
             if not leaving(x): rows.setdefault(x.id, x)
@@ -213,8 +213,9 @@ def text_posts(db: Session, u: M.User, q: str, limit: int, where: tuple = ()) ->
     cands = list(db.scalars(select(M.Post).where(*ok, has(body, q)).order_by(M.Post.at.desc()).limit(limit * (8 if words_first(db) else 3))))      # a wider choice when the best match goes first
     if len(cands) < limit and len(q) >= 4 and has_trgm(db):      # too few: a word of the caption spelt nearly so
         db.execute(text("SET LOCAL pg_trgm.word_similarity_threshold = 0.5"))
-        close = select(M.Post.id).where(*ok, body.bool_op("%>")(q), M.Post.id.not_in([p.id for p in cands])).limit(POOL)
-        cands += db.scalars(select(M.Post).where(M.Post.id.in_(close)).order_by(func.word_similarity(q, body).desc(), M.Post.at.desc()).limit(limit * 3))
+        # how near each one is comes from the pool itself: ordering the posts by it made the database work it out for every post there is (vibeloop2, 26 Dec)
+        close = select(M.Post.id, func.word_similarity(q, body).label("near")).where(*ok, body.bool_op("%>")(q), M.Post.id.not_in([p.id for p in cands])).limit(POOL).subquery()
+        cands += db.scalars(select(M.Post).join(close, close.c.id == M.Post.id).order_by(close.c.near.desc(), M.Post.at.desc()).limit(limit * 3))
     from .content_prefs import active, post_blocked
     prefs = active(db, u, "glow")
     circles, hid = _seen(db, u, cands)

@@ -45,9 +45,13 @@ for _t, _k in TAB_SWITCH.items():
 BASE["features"].setdefault("searchPaging", False); META["searchPaging"] = ("core", "vibeloop9", "normal", ["unifiedSearch"])   # R187: page=N on one category, no repeats
 BASE["features"].setdefault("searchNoneHelp", False); META["searchNoneHelp"] = ("core", "vibeloop8", "normal", ["unifiedSearch"])   # UX lane 1: no results → fewer words, close names, popular now (app only; words the server already gives)
 BASE["features"].setdefault("searchBestFirst", False); META["searchBestFirst"] = ("core", "vibeloop10", "normal", ["unifiedSearch"])      # owner 26 Dec: best match first, and a typing slip finds what was meant
+BASE["features"].setdefault("searchFilters", False); META["searchFilters"] = ("core", "vibeloop4", "normal", ["unifiedSearch"])      # UX 10, S5.10: checked accounts, people I follow, last days, my state
+# What each filter can really be asked of. A kind that can't answer a chosen filter is left out: never shown as if it had passed.
+_POSTS = {"checked", "following", "since"}
+CAN = {"people": {"checked", "following"}, "creators": {"checked", "following", "mystate"}, "posts": _POSTS, "flicks": _POSTS, "audio": _POSTS, "businesses": {"checked"}, "stores": {"mystate"}}
 router = APIRouter()
 CATS = ("people", "creators", "posts", "flicks", "blinks", "hashtags", "groups", "hoods", "places", "travel", "food", "stays", "events", "jobs", "ads",
-        "businesses", "products", "services", "offers", "partnerships", "audio", "helpers", "orders")      # R169 s10: business search is part of this one search, not a second one
+        "businesses", "products", "services", "offers", "partnerships", "audio", "items", "stores", "helpers", "orders")      # R169 s10: business search is part of this one search, not a second one
 MARK = {c: f"VL_SEARCH_SEARCH_{n}" for c, n in (("people", "PEOPLE"), ("creators", "CREATORS"), ("posts", "POSTS"), ("flicks", "FLICKS"), ("blinks", "BLINKS"),
           ("hashtags", "HASHTAGS"), ("groups", "GROUPS"), ("hoods", "COMMUNITIES"), ("places", "LOCATIONS"), ("travel", "TRAVEL"), ("food", "FOOD"),
           ("stays", "ACCOMMODATION"), ("events", "EVENTS"), ("jobs", "JOBS"), ("businesses", "BUSINESS_OPPORTUNITIES"), ("services", "BUSINESS_OPPORTUNITIES"))}      # the one id library: data/vibemarks.json (tab vibeloop6); ads carry the "Sponsored" label, no mark
@@ -66,6 +70,15 @@ def _first(db: Session, u: M.User, col, q: str, *then) -> tuple:
     if SORT.get() == "new" or not _on(db, u, "searchBestFirst"): return then
     from .routes_search2 import esc
     c, e = func.lower(col), esc(q); return (case((c == q, 0), (c.like(f"{e}%", escape="\\"), 1), (c.like(f"% {e}%", escape="\\"), 2), else_=3), *then)
+
+
+FLT: ContextVar[dict] = ContextVar("vl_search_filters", default={})      # only the chosen ones
+def _of(u: M.User, col) -> tuple:
+    """The chosen filters about a person, asked of the account in `col` inside the query: the page fills up with what fits."""
+    f, w = FLT.get(), ()
+    if f.get("following"): w += (col.in_(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow")),)
+    if f.get("checked"): w += (M.User.verified.is_(True) if col is M.User.id else select(M.User.id).where(M.User.id == col, M.User.verified.is_(True)).exists(),)
+    return w
 
 
 def _minor(u: M.User) -> bool:
@@ -94,7 +107,9 @@ def _authors_ok(db: Session, u: M.User, ids, users_out: dict | None = None) -> s
 
 def _people(db, u, q, n, creators=False):
     from .routes_search2 import people, person_json
-    rows = people(db, u, q, n * 3 if creators else n)
+    w = _of(u, M.User.id)
+    if creators and FLT.get().get("mystate"): w += (M.User.role == "creator", func.upper(M.User.state) == u.state.upper())
+    rows = people(db, u, q, n * 3 if creators else n, w)
     from .leaving import gone_for
     rows = [x for x in rows if not gone_for(u, x)]      # the leaving rule asked here too (people() already leaves them out in SQL)
     if creators: rows = [x for x in rows if (x.role or "") == "creator"]
@@ -108,6 +123,8 @@ def _posts(db, u, q, n, video=False, audio=False, author: str = ""):
     from .serial import posts_json
     where = (text(M.IS_FLICK),) if video else (text(M.IS_AUDIO),) if audio else ()      # written as the partial indexes are: few videos or audio posts never mean reading every post
     if author: where += (M.Post.author_id == author,)      # search inside one person's posts (their profile); the same visibility as any search
+    where += _of(u, M.Post.author_id)
+    if days := FLT.get().get("since"): where += (M.Post.at >= M.now_ms() - days * 86_400_000,)
     rows = text_posts(db, u, q, n, where)
     return posts_json(db, rows[:n], u)      # one batched load for the page (as the feed), not a few queries per post
 
@@ -204,9 +221,12 @@ def _products(db, u, q, n):
     from .routes_money import feature_on
     if not feature_on(db, u, "store"): return []
     from .routes_search2 import esc
-    like = f"%{esc(q)}%"; P = M.Product
+    like = f"%{esc(q)}%"; P = M.Product; no_shop = ()
+    if SM._shop(db, u):      # what the Shop sells is said under "items", with its own card
+        from .models_shop import ShopItem
+        no_shop = (P.id.not_in(select(ShopItem.product_id)),)
     from .leaving import away_sql
-    rows = db.scalars(select(P).where(P.active == True, P.demo == False, away_sql(P.creator_id, u.id), or_(func.lower(P.title).like(like, escape="\\"), func.lower(P.desc).like(like, escape="\\"))).order_by(*_first(db, u, P.title, q, P.at.desc())).limit(n * 3)).all()  # noqa: E712
+    rows = db.scalars(select(P).where(P.active == True, P.demo == False, *no_shop, away_sql(P.creator_id, u.id), or_(func.lower(P.title).like(like, escape="\\"), func.lower(P.desc).like(like, escape="\\"))).order_by(*_first(db, u, P.title, q, P.at.desc())).limit(n * 3)).all()  # noqa: E712
     ok = _authors_ok(db, u, {p.creator_id for p in rows})
     return [{"id": p.id, "title": p.title, "price": p.price, "currency": p.currency, "kind": p.kind, "sellerId": p.creator_id} for p in rows if p.creator_id in ok][:n]
 
@@ -271,13 +291,14 @@ def finders():
             "blinks": _blinks, "hashtags": lambda db, u, q, n: __import__("app.routes_search2", fromlist=["tags"]).tags(db, u, q, n),
             "groups": _groups, "hoods": _hoods, "places": _places, "travel": lambda db, u, q, n: _travel(db, u, q, n, (), "travel"),
             "food": lambda db, u, q, n: _travel(db, u, q, n, food, "travelFood"), "stays": lambda db, u, q, n: [] if _minor(u) else _travel(db, u, q, n, stays, "travelStays"),
-            "events": _events, "jobs": _jobs, "ads": _ads, "businesses": _businesses, "products": _products, "services": _services, "offers": _offers, "partnerships": _partnerships, "helpers": SM.helpers, "orders": SM.orders}
+            "events": _events, "jobs": _jobs, "ads": _ads, "businesses": _businesses, "products": _products, "services": _services, "offers": _offers, "partnerships": _partnerships, "items": SM.items, "stores": SM.stores, "helpers": SM.helpers, "orders": SM.orders}
 
 
 @router.get("/search/all")
 def search_all(q: str = Query(..., min_length=1, max_length=60), cats: str = Query("", max_length=300), limit: int = Query(5, ge=1, le=20), private: bool = False,
                businessCategory: str = Query("", max_length=40), page: int = Query(0, ge=0, le=9), tab: str = Query("", max_length=20),
                author: str = Query("", max_length=40), sort: Literal["best", "new"] = "best",
+               checked: bool = False, following: bool = False, since: int = Query(0, ge=0, le=365), mystate: bool = False,
                u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Every category asked (or those in cats=a,b), up to `limit` each. A category that fails is named in "failed", the rest still come."""
     if not _on(db, u, "unifiedSearch"): raise HTTPException(404, "Not available")
@@ -294,7 +315,12 @@ def search_all(q: str = Query(..., min_length=1, max_length=60), cats: str = Que
     off = sides_shut(db, u) | {c for t, cs in TABS.items() if not _on(db, u, TAB_SWITCH[t]) for c in cs}
     want = [c for c in (cats.split(",") if cats else CATS) if c in CATS and c not in off]
     if author: want = [c for c in want if c in POST_CATS]      # R187 §3: from a profile, only that person's posts, Videos and Audio
-    paging = _on(db, u, "searchPaging")
+    flt = {k: v for k, v in (("checked", checked), ("following", following), ("since", since), ("mystate", mystate)) if v}
+    if flt:
+        if not _on(db, u, "searchFilters"): raise HTTPException(404, "Not available")
+        if mystate and not u.state: raise HTTPException(400, "Choose your state first (Region & Lingo)")
+        want = [c for c in want if set(flt) <= CAN.get(c, set())]
+    FLT.set(flt); paging = _on(db, u, "searchPaging")
     if page:      # R187: more of ONE category (searchPaging, OFF); the same order every time, so a page never repeats an earlier one
         if not paging: raise HTTPException(404, "Not available")
         if len(want) != 1: raise HTTPException(400, "Ask for one category to see more")
@@ -327,7 +353,7 @@ def search_all(q: str = Query(..., min_length=1, max_length=60), cats: str = Que
         if instead := nearest(db, u, qq):
             for c in want: one(c, instead)
     top = None
-    if not page and not author and _on(db, u, "searchCategories"):      # top categories that fit (search_categories, OFF)
+    if not page and not author and not flt and _on(db, u, "searchCategories"):      # top categories that fit (search_categories, OFF)
         from .search_categories import fits
         sp = db.begin_nested()
         try: top = fits(db, u, instead or qq, alts); sp.commit()
