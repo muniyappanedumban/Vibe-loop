@@ -122,7 +122,7 @@ def build(root: Path) -> dict:
     for pid, rid in [*ids.items(), *((r, r) for r in sorted(made - set(ids.values())))]:
         files = [x for x in [f"{PEOPLE}{pid}.webp"] if x in here] + (pictures(rid) if rid in made else [])
         site, own = f"landing/public/ring/p_{rid}.webp", f"{LIVE}p_{rid}.webp"
-        if site in here and own in files:      # the website's first page shows the same person, not an older drawing of the same name
+        if site in here and own in files:      # the website's first page shows the same person as the app, not an older 3D picture of the same name
             if (root / site).read_bytes() != (root / own).read_bytes(): raise Stop(f"{site}: not our 3D person; copy {own} over it")
             files.append(site)
         if not files: continue      # a recipe without a picture is not shipped
