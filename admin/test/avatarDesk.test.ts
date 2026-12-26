@@ -26,3 +26,6 @@ test('a waiting test picture says its own reason, and what was filed is named', 
   const s = { waits: 'off', testWaits: 'memory', jobs: [{ do: 'test', status: 'queued' }] as any }; assert.equal(waiting(s), WAITS.memory); assert.equal(waiting({ ...s, jobs: [] }), WAITS.off); assert.equal(waiting({ ...s, waits: null, jobs: [] }), null);
   assert.equal(filedWords({ sound: 0, preset: 0, retired: 1 }), 'Records: 1 retired, no longer shipped.'); assert.match(filedWords({ sound: 0 }), /already/);
 });
+test('what the minutes cost comes from the price that was typed, and without one it is not known', async () => {
+  const { costOf } = await import('../src/avatarDesk'); assert.equal(costOf(90, 4000), '₹60.00'); assert.equal(costOf(12, null), 'Not known'); assert.equal(costOf(12, 0), 'Not known'); assert.equal(costOf(0, 4000), '₹0.00'); assert.equal(costOf(0.1, 10), 'Under ₹0.01');
+});

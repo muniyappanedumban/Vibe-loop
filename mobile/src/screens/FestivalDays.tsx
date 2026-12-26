@@ -1,7 +1,7 @@
 // Festivals: the coming days of this person's state, a card and ready words to send, and what they want of it (features.festivalLooks, OFF; server backend/app/festival_looks.py).
 // A state, a community, a district or a language counts only when the person picks it here; nothing is worked out about anyone.
 import React, { useCallback, useEffect, useState } from 'react';
-import { Pressable, Share, Text, View } from 'react-native';
+import { Linking, Pressable, Share, Text, View } from 'react-native';
 import { AppIconPicker } from '../components/AppIconPicker';
 import { FestArt, FestPic } from '../components/FestivalDay';
 import { FestivalMake } from '../components/FestivalMake';
@@ -32,13 +32,15 @@ export function whyLine(w: Why | undefined, state?: string | null): string {
   return [kind, w.states.length ? $t(K + 'why_state', 'kept in {states}').replace('{states}', state && w.states.includes(state) ? stateName(state) ?? state : w.states.slice(0, 3).map(s => stateName(s) ?? s).join(', ')) : $t(K + 'india_day', 'All India'), w.source ? $t(K + 'why_source', 'date from: {source}').replace('{source}', w.source) : $t(K + 'why_fixed', 'the same day every year'), w.moon ? $t(K + 'why_moon', 'the moon can move it by a day') : ''].filter(Boolean).join(' · ');
 }
 
-function Ready({ id, onUsed }: { id: string; onUsed: () => void }) {
-  const slides = useSwitch('storyMaker'), nav = useNavigation<any>(), [w, setW] = useState<Words | null>(null), [err, setErr] = useState<string | null>(null), who = WHO();
+/** A mail in the person's own mail app, written but not sent: they choose who gets it, and LoopVib sends nothing. */
+export const mailOf = (name: string, text: string) => `mailto:?subject=${encodeURIComponent(name)}&body=${encodeURIComponent(text.replace(/\r?\n/g, '\r\n'))}`;
+function Ready({ id, name, onUsed }: { id: string; name: string; onUsed: () => void }) {
+  const slides = useSwitch('storyMaker'), nav = useNavigation<any>(), [w, setW] = useState<Words | null>(null), [err, setErr] = useState<string | null>(null), [noMail, setNoMail] = useState<string | null>(null), who = WHO();
   const load = useCallback(() => { setErr(null); call<{ items: Words }>('GET', `/me/festivals/words?id=${encodeURIComponent(id)}`).then(r => setW(r.items)).catch(e => setErr(e?.message ?? '')); }, [id]); useEffect(load, [load]);
   if (err !== null) return <LoadError msg={err} onRetry={load} />;
   if (!w) return <ListLoading rows={2} />;
   return <View style={{ gap: S.sm }}>{w.map(x => <View key={x.who + x.lang} style={{ gap: 4 }}><Text style={T.tiny}>{who[x.who] ?? x.who} · {LANG_NAMES[x.lang] ?? x.lang}</Text><Text style={T.body} selectable>{x.text}</Text>
-    <Btn small kind="ghost" icon="send" title={$t(K + 'send', 'Send these words')} onPress={() => { Share.share({ message: x.text }).then(r => { if (r.action !== Share.dismissedAction) onUsed(); }).catch(() => {}); }} style={{ alignSelf: 'flex-start' }} />{slides ? <Btn small kind="ghost" icon="image" title={$t(K + 'slides', 'Make slides')} onPress={() => { onUsed(); nav.navigate('StoryMaker', { text: x.text.replace(/([.!?।])\s+/g, '$1\n\n') }); }} style={{ alignSelf: 'flex-start' }} /> : null}</View>)}</View>;
+    <Btn small kind="ghost" icon="send" title={$t(K + 'send', 'Send these words')} onPress={() => { Share.share({ message: x.text }).then(r => { if (r.action !== Share.dismissedAction) onUsed(); }).catch(() => {}); }} style={{ alignSelf: 'flex-start' }} /><Btn small kind="ghost" icon="send" title={$t(K + 'mail', 'As a mail')} onPress={() => { setNoMail(null); Linking.openURL(mailOf(name, x.text)).then(onUsed, () => setNoMail(x.who + x.lang)); }} style={{ alignSelf: 'flex-start' }} />{noMail === x.who + x.lang ? <Text style={T.small} accessibilityLiveRegion="polite">{$t(K + 'no_mail', 'No mail app opened on this phone. You can send the words another way.')}</Text> : null}{slides ? <Btn small kind="ghost" icon="image" title={$t(K + 'slides', 'Make slides')} onPress={() => { onUsed(); nav.navigate('StoryMaker', { text: x.text.replace(/([.!?।])\s+/g, '$1\n\n') }); }} style={{ alignSelf: 'flex-start' }} /> : null}</View>)}</View>;
 }
 
 export function FestivalDays({ navigation }: any) {
@@ -63,11 +65,11 @@ export function FestivalDays({ navigation }: any) {
         {d.now.why ? <Text style={[T.small, { textAlign: 'center' }]}>{$t(K + 'why', 'Why this look')}: {whyLine(d.now.why, d.state)}</Text> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, justifyContent: 'center' }}>{d.now.local ? null : <>{scene ? <Btn small icon="spark" title={$t(K + 'card', 'Make a card')} onPress={() => card(d.now!.id)} /> : null}{makes(d.now)}<Btn small kind="ghost" title={$t(K + 'words', 'Ready words')} onPress={() => setOpen(o => (o === d.now!.id ? null : d.now!.id))} /></>}
           <Btn small kind="ghost" title={$t(K + 'hide', 'Hide this one')} disabled={busy} onPress={() => void put({ hide: [...hide, d.now!.id] })} /></View>
-        {open === d.now.id && !d.now.local ? <View style={{ alignSelf: 'stretch' }}><Ready id={d.now.id} onUsed={() => used(d.now!.id, 'words')} /></View> : null}{writer && !d.now.local ? <FestivalMake id={d.now.id} /> : null}</Card> : null}
+        {open === d.now.id && !d.now.local ? <View style={{ alignSelf: 'stretch' }}><Ready id={d.now.id} name={d.now.name} onUsed={() => used(d.now!.id, 'words')} /></View> : null}{writer && !d.now.local ? <FestivalMake id={d.now.id} name={d.now.name} film={go.film} /> : null}</Card> : null}
       <Section title={$t(K + 'coming', 'Coming up')}><Card>
         {d.items.filter(x => x.id !== d.now?.id).slice(0, all).map(x => <View key={x.id + x.date}><Row title={x.name} sub={`${day(x.date)} · ${x.states.length ? $t(K + 'state_day', 'State festival') : $t(K + 'india_day', 'All India')}${x.hidden ? ' · ' + $t(K + 'hidden', 'hidden') : ''}`} right={<FestArt f={x} size={32} />} onPress={() => setOpen(o => (o === x.id ? null : x.id))} />
           {open === x.id && x.local ? <View style={{ gap: S.sm, paddingBottom: S.md, alignItems: 'flex-start' }}><Text style={T.small}>{$t(K + 'local', 'A day of your district')}: {m.district}</Text><Btn small kind="ghost" disabled={busy} title={x.hidden ? $t(K + 'show', 'Show it again') : $t(K + 'hide', 'Hide this one')} onPress={() => void put({ hide: x.hidden ? hide.filter(i => i !== x.id) : [...hide, x.id] })} /></View> : open === x.id ? <View style={{ gap: S.sm, paddingBottom: S.md }}>{x.why ? <Text style={T.small}>{whyLine(x.why, d.state)}</Text> : null}<View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{scene && !x.calm && x.kind !== 'day' ? <Btn small icon="spark" title={$t(K + 'card', 'Make a card')} onPress={() => card(x.id)} /> : null}{makes(x)}
-            <Btn small kind="ghost" disabled={busy} title={x.hidden ? $t(K + 'show', 'Show it again') : $t(K + 'hide', 'Hide this one')} onPress={() => void put({ hide: x.hidden ? hide.filter(i => i !== x.id) : [...hide, x.id] })} /></View>{x.calm ? <Text style={T.small}>{$t(K + 'quiet', 'A quiet day. LoopVib keeps its usual look, without effects or greetings.')}</Text> : <><Ready id={x.id} onUsed={() => used(x.id, 'words')} />{writer ? <FestivalMake id={x.id} /> : null}</>}</View> : null}</View>)}
+            <Btn small kind="ghost" disabled={busy} title={x.hidden ? $t(K + 'show', 'Show it again') : $t(K + 'hide', 'Hide this one')} onPress={() => void put({ hide: x.hidden ? hide.filter(i => i !== x.id) : [...hide, x.id] })} /></View>{x.calm ? <Text style={T.small}>{$t(K + 'quiet', 'A quiet day. LoopVib keeps its usual look, without effects or greetings.')}</Text> : <><Ready id={x.id} name={x.name} onUsed={() => used(x.id, 'words')} />{writer ? <FestivalMake id={x.id} name={x.name} film={go.film} /> : null}</>}</View> : null}</View>)}
         {!d.items.length ? <EmptyNote text={$t(K + 'none', 'No confirmed festival day is near. Days appear here after our team has checked them.')} /> : null}
         {d.items.length > all ? <Btn small kind="ghost" title={$t(K + 'more_days', 'More days')} onPress={() => setAll(n => n + 20)} /> : null}</Card></Section>
       <Find d={d} busy={busy} makes={makes} onOne={i => void put({ mode: 'one', one: i, noFestivals: null })} />
